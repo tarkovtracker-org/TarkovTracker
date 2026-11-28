@@ -109,15 +109,6 @@
               <DiscordLinkCard />
               <DeviceDataCard />
               <AccountDeletionCard />
-              <div v-if="isAdmin" class="flex justify-center pt-4">
-                <NuxtLink
-                  to="/admin"
-                  class="hover:text-error-400 text-surface-500 flex items-center gap-1.5 text-xs transition-colors"
-                >
-                  <UIcon name="i-mdi-shield-crown" class="size-3.5" />
-                  {{ $t('common.admin_panel') }}
-                </NuxtLink>
-              </div>
             </section>
             <section
               v-if="visitedTabs.imports"
@@ -183,7 +174,6 @@
   import TaskDisplayCard from '@/features/settings/TaskDisplayCard.vue';
   import { useDataManagementSession } from '@/features/settings/useDataManagementSession';
   import StreamerToolsPanel from '@/features/streamer-tools/StreamerToolsPanel.vue';
-  import { useSystemStore, useSystemStoreWithSupabase } from '@/stores/useSystemStore';
   import { useTarkovStore } from '@/stores/useTarkov';
   import { GAME_MODES } from '@/utils/constants';
   import type { TabsProps } from '@nuxt/ui';
@@ -195,8 +185,6 @@
   const { t } = useI18n({ useScope: 'global' });
   const route = useRoute();
   const router = useRouter();
-  const { hasInitiallyLoaded } = useSystemStoreWithSupabase();
-  const systemStore = useSystemStore();
   const tarkovStore = useTarkovStore();
   type SettingsTabId =
     | 'progression'
@@ -343,7 +331,6 @@
     api: false,
     'streamer-tools': false,
   });
-  const isAdmin = computed(() => hasInitiallyLoaded.value && systemStore.isAdmin);
   const mobileTabsUi: TabsProps['ui'] = {
     root: 'w-full',
     list: 'bg-surface-900 flex w-full gap-1 overflow-x-auto rounded-xl border border-white/10 p-2 shadow-sm',

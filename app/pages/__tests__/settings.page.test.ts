@@ -11,7 +11,6 @@ const metadataLoading = ref(false);
 const { mockFns, mockState } = vi.hoisted(() => ({
   mockState: {
     isLoggedIn: false,
-    isAdmin: false,
     gameEdition: 1,
     gameMode: 'pvp',
     prestigeLevel: 0,
@@ -57,16 +56,6 @@ vi.mock('@/stores/useMetadata', () => ({
       { value: 2, title: 'Left Behind' },
       { value: 3, title: 'Prepare for Escape' },
     ],
-  }),
-}));
-vi.mock('@/stores/useSystemStore', () => ({
-  useSystemStore: () => ({
-    get isAdmin() {
-      return mockState.isAdmin;
-    },
-  }),
-  useSystemStoreWithSupabase: () => ({
-    hasInitiallyLoaded: ref(true),
   }),
 }));
 vi.mock('@/stores/useTarkov', () => ({
@@ -177,7 +166,6 @@ const defaultGlobalStubs = {
 const configureMockState = (
   options: {
     isLoggedIn?: boolean;
-    isAdmin?: boolean;
     gameEdition?: number;
     gameMode?: string;
     prestigeLevel?: number;
@@ -186,7 +174,6 @@ const configureMockState = (
   } = {}
 ) => {
   mockState.isLoggedIn = options.isLoggedIn ?? false;
-  mockState.isAdmin = options.isAdmin ?? false;
   mockState.gameEdition = options.gameEdition ?? 1;
   mockState.gameMode = options.gameMode ?? 'pvp';
   mockState.prestigeLevel = options.prestigeLevel ?? 0;
@@ -298,13 +285,6 @@ describe('settings page', () => {
     });
     it('renders logged in state', async () => {
       configureMockState({ isLoggedIn: true });
-      const wrapper = await mountSuspended(SettingsPage, {
-        global: globalConfig,
-      });
-      expect(wrapper.find('[data-testid="display-name-card"]').exists()).toBe(true);
-    });
-    it('renders admin state', async () => {
-      configureMockState({ isLoggedIn: true, isAdmin: true });
       const wrapper = await mountSuspended(SettingsPage, {
         global: globalConfig,
       });
@@ -429,14 +409,6 @@ describe('settings page', () => {
       expect(wrapper.find('[data-testid="profile-sharing-card"]').exists()).toBe(true);
       expect(wrapper.find('[data-testid="account-deletion-card"]').exists()).toBe(true);
       expect(wrapper.find('#progression').exists()).toBe(false);
-    });
-    it('shows the admin link on the account route for admins', async () => {
-      configureMockState({ isAdmin: true, isLoggedIn: true, routePath: '/account' });
-      const wrapper = await mountSuspended(SettingsPage, {
-        global: globalConfig,
-      });
-      await vi.dynamicImportSettled();
-      expect(wrapper.text()).toContain('common.admin_panel');
     });
     it('groups desktop settings tabs and keeps mobile tabs in priority order', async () => {
       const wrapper = await mountSuspended(SettingsPage, {

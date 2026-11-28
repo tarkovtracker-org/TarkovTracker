@@ -27,6 +27,9 @@ direct controls and More as space changes. Discord and GitHub are in More at eve
 The cloud save indicator sits next to the utilities and account controls.
 App bar dropdowns are non-modal so opening the account or utility menus leaves page scrolling intact.
 
+The main navigation drawer shows **Admin** after it confirms admin access for the signed-in
+account. This links to `/admin`, where route middleware independently checks access.
+
 ## Language selection
 
 The app bar shows native language names and marks the current language. The selector appears as a
