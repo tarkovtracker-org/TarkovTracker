@@ -73,6 +73,13 @@
         to="/settings"
         :is-collapsed="props.isCollapsed"
       />
+      <DrawerItem
+        v-if="showAdminLink"
+        icon="i-mdi-shield-crown"
+        locale-key="navigation_drawer.admin"
+        to="/admin"
+        :is-collapsed="props.isCollapsed"
+      />
     </ul>
   </div>
 </template>
@@ -80,6 +87,7 @@
   import DrawerItem from '@/features/drawer/DrawerItem.vue';
   import DrawerItemIcon from '@/features/drawer/DrawerItemIcon.vue';
   import { getDrawerIconClass, isNavigationRouteActive } from '@/features/drawer/navigation';
+  import { useSystemStore, useSystemStoreWithSupabase } from '@/stores/useSystemStore';
   const props = defineProps({
     isCollapsed: {
       type: Boolean,
@@ -88,6 +96,16 @@
   });
   const { t } = useI18n({ useScope: 'global' });
   const route = useRoute();
+  const { $supabase } = useNuxtApp();
+  const { hasInitiallyLoaded } = useSystemStoreWithSupabase();
+  const systemStore = useSystemStore();
+  const showAdminLink = computed(
+    () =>
+      $supabase.user.loggedIn &&
+      hasInitiallyLoaded.value &&
+      systemStore.isAdmin &&
+      systemStore.user_id === $supabase.user.id
+  );
   const primaryLinks = computed(() => [
     { iconSrc: '/img/sidebar/dashboard.svg', localeKey: 'common.dashboard', to: '/' },
     {

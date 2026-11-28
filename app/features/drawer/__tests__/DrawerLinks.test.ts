@@ -2,12 +2,20 @@
 import { mockNuxtImport } from '@nuxt/test-utils/runtime';
 import { mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { reactive, nextTick } from 'vue';
+import { reactive, nextTick, ref } from 'vue';
 import DrawerLinks from '@/features/drawer/DrawerLinks.vue';
 const routeState = reactive({
   path: '/tasks',
 });
 mockNuxtImport('useRoute', () => () => routeState);
+const user = reactive({ loggedIn: false, id: null as string | null });
+const hasInitiallyLoaded = ref(false);
+const systemStore = reactive({ isAdmin: false, user_id: null as string | null });
+mockNuxtImport('useNuxtApp', () => () => ({ $supabase: { user } }));
+vi.mock('@/stores/useSystemStore', () => ({
+  useSystemStore: () => systemStore,
+  useSystemStoreWithSupabase: () => ({ hasInitiallyLoaded }),
+}));
 vi.mock('vue-i18n', async (importOriginal) => ({
   ...(await importOriginal<typeof import('vue-i18n')>()),
   useI18n: () => ({ t: (key: string) => key }),
@@ -37,6 +45,46 @@ const mountDrawerLinks = (isCollapsed = false) =>
       },
     },
   });
+describe('DrawerLinks admin navigation', () => {
+  afterEach(() => {
+    Object.assign(user, { loggedIn: false, id: null });
+    systemStore.isAdmin = false;
+    systemStore.user_id = null;
+    hasInitiallyLoaded.value = false;
+    routeState.path = '/tasks';
+  });
+  it.each([false, true])(
+    'shows Admin only for the confirmed admin (collapsed: %s)',
+    async (collapsed) => {
+      const wrapper = mountDrawerLinks(collapsed);
+      const adminLink = () => wrapper.find('a[href="/admin"]');
+      expect(adminLink().exists()).toBe(false);
+      Object.assign(user, { loggedIn: true, id: 'admin-user' });
+      systemStore.user_id = 'admin-user';
+      systemStore.isAdmin = true;
+      await nextTick();
+      expect(adminLink().exists()).toBe(false);
+      hasInitiallyLoaded.value = true;
+      routeState.path = '/admin';
+      await nextTick();
+      expect(adminLink().attributes('aria-label')).toBe('navigation_drawer.admin');
+      expect(adminLink().attributes('aria-current')).toBe('page');
+      expect(wrapper.get('a[href="/settings"]').attributes('aria-current')).toBeUndefined();
+      user.id = 'regular-user';
+      await nextTick();
+      expect(adminLink().exists()).toBe(false);
+      systemStore.user_id = 'regular-user';
+      systemStore.isAdmin = false;
+      await nextTick();
+      expect(adminLink().exists()).toBe(false);
+      user.loggedIn = false;
+      systemStore.isAdmin = true;
+      await nextTick();
+      expect(adminLink().exists()).toBe(false);
+      wrapper.unmount();
+    }
+  );
+});
 describe('DrawerLinks Resources navigation', () => {
   beforeEach(() => {
     routeState.path = '/tasks';

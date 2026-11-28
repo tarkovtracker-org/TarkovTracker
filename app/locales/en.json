@@ -2470,6 +2470,7 @@
   },
   "navigation_drawer": {
     "main_navigation": "Main Navigation",
+    "admin": "Admin",
     "close_menu": "Close menu",
     "toggle": "Toggle Menu Drawer",
     "brand_name": "TarkovTracker.org",
