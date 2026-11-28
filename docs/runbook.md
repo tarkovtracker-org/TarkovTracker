@@ -449,6 +449,44 @@ Report gaps or changed query IDs as incomplete coverage. If deployment falls
 between sampling times, use windows wholly on each side of the cutover and report their
 actual boundaries. Gateway logs supply request-size cohorts separately.
 
+### Progress sync timing by payload size
+
+`private.progress_sync_payload_timing` records one row per successful authenticated
+PostgREST sync with a valid HTTP `Content-Length`. It records wire bytes, the gateway request
+UUID when available, and three elapsed durations in microseconds:
+
+- `through_account_lock_us` includes validation, rate limiting, and acquiring the account row lock.
+- `read_merge_us` includes reading and locking mode rows and merging the incoming progress.
+- `persist_us` includes sanitization, mode and metadata writes, and building the RPC result.
+
+The three phases measure the RPC body through result construction. The remaining time includes
+collector overhead, gateway and PostgREST work, database connection acquisition, transaction commit
+and response serialization. The collector stores no progress, account identifiers or query text.
+It adds a private append-only write. Ordinary capture errors are isolated from the progress write,
+and PostgreSQL's existing statement timeout and cancellation behavior still applies. The
+`prune-progress-sync-payload-timing` Cron job retains the most recent 72 hours. PostgreSQL
+query logging settings are independent of this collector.
+
+For rollout verification, choose the first 24 complete UTC hours after the migration and
+query both sources within the retention window. In Supabase API Gateway logs, use successful
+timed POSTs to `/rest/v1/rpc/sync_user_game_mode_progress` with a valid
+`request.headers.content_length`. In the timing table, use `started_at`. Group by UTC hour
+and the same wire size bands, including 4–<6, 6–<8, 8–<10, 10–<12, 12–<14 and 14–<16 KiB.
+Use the gateway event time for the final window and fetch a slightly wider database interval
+when matching IDs near its boundaries.
+
+1. Verify collection for all 24 hours and count unmatched gateway and database records.
+   Treat a missing hour with gateway traffic as a collection gap. Check for duplicate IDs
+   or mismatched byte counts before treating a match as valid.
+2. Match timings by gateway `request_id` where available. For each matched request, subtract
+   the sum of the three phase timings from `response.headers.x_envoy_upstream_service_time`
+   after converting the phase timings to milliseconds. Report match coverage with the
+   mean and p95 for each phase and the residual. The residual includes time outside the RPC
+   body and cannot isolate specific upstream components.
+3. If request IDs are unavailable, report the two sources by hour and size along with
+   their counts. Keep their percentiles separate, because subtracting independent
+   percentiles does not give a percentile of the residual.
+
 ## Database Migrations
 
 ### Immutable history and remote synchronization
