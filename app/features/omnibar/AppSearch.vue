@@ -1,6 +1,6 @@
 <template>
   <div
-    class="relative w-full min-w-0"
+    class="@container/search relative w-full min-w-0"
     :class="
       isFocused
         ? 'max-md:absolute max-md:inset-x-2 max-md:top-1/2 max-md:z-50 max-md:w-auto max-md:-translate-y-1/2'
@@ -25,10 +25,14 @@
       :aria-controls="listboxId"
       :aria-activedescendant="activeOption?.domId"
       :aria-keyshortcuts="props.keyShortcuts"
+      :style="{ '--app-search-shortcut-padding': shortcutPadding }"
       :ui="{
-        base: isFocused
-          ? 'h-10'
-          : 'h-10 max-md:h-[34px] max-md:px-0 max-md:text-transparent max-md:placeholder:text-transparent',
+        base: [
+          'h-10',
+          !isFocused &&
+            'max-md:h-[34px] max-md:px-0 max-md:text-transparent max-md:placeholder:text-transparent',
+          !draft && 'md:@min-[320px]/search:pe-(--app-search-shortcut-padding)',
+        ],
         leading: 'pointer-events-none',
         trailing: isFocused ? 'pe-1.5' : 'pe-1.5 max-md:hidden',
       }"
@@ -48,10 +52,15 @@
           @mousedown.prevent
           @click="clearDraft"
         />
-        <span v-else class="hidden items-center gap-0.5 md:flex" aria-hidden="true">
+        <span
+          v-else
+          ref="shortcutHint"
+          class="hidden w-max items-center gap-0.5 md:@min-[320px]/search:flex"
+          aria-hidden="true"
+        >
           <template v-for="(part, index) in props.shortcutParts" :key="index">
             <span v-if="index > 0" class="text-surface-500 text-[10px]">+</span>
-            <UKbd size="sm">{{ part }}</UKbd>
+            <UKbd size="sm" class="max-w-24 truncate">{{ part }}</UKbd>
           </template>
         </span>
       </template>
@@ -74,6 +83,7 @@
   </div>
 </template>
 <script setup lang="ts">
+  import { useElementSize } from '@vueuse/core';
   import { FOCUS_APP_SEARCH_EVENT } from '@/composables/useKeybinds';
   import { useRouteSearchQuery } from '@/composables/useRouteSearchQuery';
   import AppSearchResults from '@/features/omnibar/AppSearchResults.vue';
@@ -90,6 +100,8 @@
     shortcutParts: string[];
     keyShortcuts: string;
   }>();
+  const { width: shortcutWidth } = useElementSize(useTemplateRef('shortcutHint'));
+  const shortcutPadding = computed(() => `${Math.max(64, Math.ceil(shortcutWidth.value) + 12)}px`);
   const MIN_QUERY_LENGTH = 2;
   // Long enough to batch keystrokes into one history entry, short enough to feel live.
   const ROUTE_WRITE_DELAY_MS = 150;

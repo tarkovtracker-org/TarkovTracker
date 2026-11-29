@@ -8,7 +8,7 @@ const localeRef = ref('en');
 const setLocale = vi.fn(async (value: string) => {
   localeRef.value = value;
 });
-const mockSupabase = {
+const mockSupabase = reactive({
   user: {
     id: '',
     loggedIn: false,
@@ -17,7 +17,7 @@ const mockSupabase = {
     username: '',
   },
   signOut: vi.fn(),
-};
+});
 const mockToast = {
   add: vi.fn(),
 };
@@ -417,6 +417,24 @@ describe('AppBar workspace and supporter controls', () => {
     await button.trigger('click');
     expect(wrapper.text()).toContain('app_bar.manage_supporter');
     expect(wrapper.text()).not.toContain('app_bar.explore_supporter');
+  });
+  it('closes Activity across sign-out and keeps it closed when a new account signs in', async () => {
+    mockSupabase.user.id = 'first-user';
+    mockSupabase.user.loggedIn = true;
+    const wrapper = await mountAppBar();
+    await wrapper.get('[aria-label="common.activity_log"]').trigger('click');
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(true);
+    mockSupabase.user.loggedIn = false;
+    await flushPromises();
+    mockSupabase.user.id = 'second-user';
+    mockSupabase.user.loggedIn = true;
+    await flushPromises();
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false);
+    await openPreferences(wrapper);
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(true);
+    mockSupabase.user.id = 'third-user';
+    await flushPromises();
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false);
   });
   it('confirms Light before applying it from an Auto session resolving to dark', async () => {
     mockThemeModeRef.value = 'auto';

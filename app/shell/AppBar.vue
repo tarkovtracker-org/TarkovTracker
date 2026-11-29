@@ -25,11 +25,15 @@
         <ProgressStorageIndicator v-if="!saveStatusKind" :logged-in="isLoggedIn" />
         <AppTooltip v-if="dataStatus" :text="dataStatus.label">
           <span
-            class="flex size-4 shrink-0 items-center justify-center @max-[285px]:absolute @max-[285px]:top-2 @max-[285px]:left-6"
+            class="flex size-4 shrink-0 items-center justify-center @max-[285px]:absolute @max-[285px]:start-10 @max-[285px]:top-0 @max-[285px]:size-2.5"
             role="status"
             :aria-label="dataStatus.label"
           >
-            <UIcon :name="dataStatus.icon" :class="dataStatus.color" class="size-3.5" />
+            <UIcon
+              :name="dataStatus.icon"
+              :class="dataStatus.color"
+              class="size-3.5 @max-[285px]:size-2.5"
+            />
           </span>
         </AppTooltip>
       </div>
@@ -225,6 +229,9 @@
   });
   const { $supabase } = useNuxtApp();
   const isLoggedIn = computed(() => $supabase.user?.loggedIn ?? false);
+  watch([isLoggedIn, () => $supabase.user?.id], () => {
+    openPanel.value = null;
+  });
   const avatarSrc = computed(() => {
     return preferencesStore.getStreamerMode || !$supabase.user.photoURL
       ? '/img/default-avatar.svg'
