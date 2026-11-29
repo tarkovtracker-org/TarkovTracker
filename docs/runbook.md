@@ -277,6 +277,17 @@ integration fails or is unavailable, not the normal path.
 9. If the tarkov.dev profile cleanup migration shipped, note that old manual backups may still
    contain historic imported profile snapshots until users regenerate them.
 
+### Admin audit retention rollout
+
+Record the pre-deploy `data.lastPurgeAt` from `/api/tarkov/cache-meta`. If the latest purge is already
+older than 90 days, verify that the Pages reader has deployed before the first 04:20 UTC cleanup.
+The new reader can use the audit log until the database migration lands.
+
+After both deployments, verify the `tarkov_cache_purge` setting through an authorized server
+connection. Confirm the public endpoint returns the same timestamp or a newer successful purge.
+Check the first `admin-audit-log-retention` job result in Supabase Cron. The migration backfills the
+setting before registering cleanup, so no separate production backfill is needed.
+
 ### Billing deletion cutover
 
 Before merging the billing-safe deletion migration/handler, deploy the prerequisite

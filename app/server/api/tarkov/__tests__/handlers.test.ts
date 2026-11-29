@@ -101,9 +101,28 @@ describe('Tarkov API handlers', () => {
       await expect(handler(event)).rejects.toMatchObject({ statusCode: 503 });
     });
   });
-  it('returns last successful cache purge timestamp from audit log', async () => {
+  it('returns the durable purge timestamp without querying expired audit history', async () => {
     runtimeConfig.supabaseUrl = 'https://test.supabase.co/?ignored=1#fragment';
     runtimeConfig.supabaseServiceKey = 'service-key';
+    mockFetch.mockResolvedValueOnce({
+      json: async () => [{ value: { lastPurgeAt: '2026-02-17T12:00:00.000Z' } }],
+      ok: true,
+    });
+    const { default: handler } = await import('@/server/api/tarkov/cache-meta.get');
+    await expect(handler(event)).resolves.toEqual({
+      data: { lastPurgeAt: '2026-02-17T12:00:00.000Z' },
+    });
+    const settingsUrl = new URL(String(mockFetch.mock.calls[0]?.[0]));
+    expect(settingsUrl.pathname).toBe('/rest/v1/app_settings');
+    expect(settingsUrl.hash).toBe('');
+    expect(settingsUrl.searchParams.get('key')).toBe('eq.tarkov_cache_purge');
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    expect(mockSetResponseHeaders).toHaveBeenCalledWith(event, CACHE_META_HEADERS);
+  });
+  it('reads the legacy audit log when the durable setting does not exist yet', async () => {
+    runtimeConfig.supabaseUrl = 'https://test.supabase.co/?ignored=1#fragment';
+    runtimeConfig.supabaseServiceKey = 'service-key';
+    mockFetch.mockResolvedValueOnce({ json: async () => [], ok: true });
     mockFetch.mockResolvedValueOnce({
       json: async () => [
         { created_at: '2026-02-18T12:00:00.000Z', details: { success: false } },
@@ -113,7 +132,7 @@ describe('Tarkov API handlers', () => {
     });
     const { default: handler } = await import('@/server/api/tarkov/cache-meta.get');
     const result = await handler(event);
-    const auditUrl = new URL(String(mockFetch.mock.calls[0]?.[0]));
+    const auditUrl = new URL(String(mockFetch.mock.calls[1]?.[0]));
     expect(auditUrl.pathname).toBe('/rest/v1/admin_audit_log');
     expect(auditUrl.hash).toBe('');
     const auditQuery = auditUrl.searchParams;
@@ -158,7 +177,7 @@ describe('Tarkov API handlers', () => {
   it('returns null lastPurgeAt when audit log is empty', async () => {
     runtimeConfig.supabaseUrl = 'https://test.supabase.co';
     runtimeConfig.supabaseServiceKey = 'service-key';
-    mockFetch.mockResolvedValueOnce({
+    mockFetch.mockResolvedValue({
       json: async () => [],
       ok: true,
     });
@@ -174,6 +193,7 @@ describe('Tarkov API handlers', () => {
   it('returns null lastPurgeAt when audit log has only unsuccessful entries', async () => {
     runtimeConfig.supabaseUrl = 'https://test.supabase.co';
     runtimeConfig.supabaseServiceKey = 'service-key';
+    mockFetch.mockResolvedValueOnce({ json: async () => [], ok: true });
     mockFetch.mockResolvedValueOnce({
       json: async () => [{ details: { success: false } }],
       ok: true,

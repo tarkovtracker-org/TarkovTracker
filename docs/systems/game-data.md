@@ -62,6 +62,9 @@ the official provisional values change.
 | `/api/tarkov/cache-meta`           | operational      | Browser purge marker                                     |
 | `/api/tarkov/access-check`         | operational      | Browser clearance probe                                  |
 
+`/api/tarkov/cache-meta` reads the durable timestamp of the last successful game-data purge.
+During rollout, it can read the legacy audit log when the settings row is absent.
+
 The ten neutral datasets accept `gameMode`; their release keys have no language
 component. `strings?lang=` covers all modes in one response. Fresh production catalog and strings responses carry
 `Cache-Control: no-store`, `X-Cache-Status: PRECOMPUTE`, and `X-Catalog-Release`.
