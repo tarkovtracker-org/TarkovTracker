@@ -57,39 +57,19 @@
             data-testid="app-bar-discord"
           />
         </AppTooltip>
-        <UPopover
+        <AppBarActivityButton
           v-if="isLoggedIn"
           v-model:open="activityOpen"
-          :reference="compactUtilities ? (overflowAnchor ?? undefined) : undefined"
-          :content="activityContent"
-        >
-          <template v-if="!compactUtilities" #default>
-            <AppTooltip :text="t('common.activity_log')" :disabled="activityOpen">
-              <UButton
-                color="neutral"
-                variant="ghost"
-                icon="i-lucide-bell"
-                :aria-label="t('common.activity_log')"
-                class="relative size-[34px] shrink-0 justify-center rounded-md"
-              >
-                <span
-                  v-if="activityLogStore.hasUnread"
-                  aria-hidden="true"
-                  class="bg-supporter-500 ring-surface-900 absolute top-1.5 right-1.5 size-1.5 rounded-full ring-2"
-                />
-              </UButton>
-            </AppTooltip>
-          </template>
-          <template #content><ActivityLogPanel /></template>
-        </UPopover>
-        <span v-if="isLoggedIn && activityLogStore.hasUnread" class="sr-only" aria-live="polite">
-          {{ t('activity_log.unread_indicator') }}
-        </span>
+          :show-trigger="!compactUtilities"
+          :reference="overflowAnchor"
+          :has-unread="activityLogStore.hasUnread"
+          :on-close-auto-focus="restorePanelFocus"
+        />
         <GlobalHelpLauncher
           v-model:open="helpOpen"
           compact
           :show-trigger="!compactUtilities"
-          :reference="overflowAnchor ?? undefined"
+          :reference="overflowAnchor"
           :on-close-auto-focus="restorePanelFocus"
         />
         <AppBarPreferences
@@ -97,28 +77,16 @@
           v-model:open="preferencesOpen"
           :logged-in="false"
           :show-trigger="!compactUtilities"
-          :reference="overflowAnchor ?? undefined"
+          :reference="overflowAnchor"
           :on-close-auto-focus="restorePanelFocus"
         />
-        <span v-if="compactUtilities" ref="overflowAnchor" class="inline-flex">
-          <AppTooltip :text="t('common.more')">
-            <UDropdownMenu :modal="false" :items="overflowMenuItems" :content="overflowMenuContent">
-              <UButton
-                color="neutral"
-                variant="ghost"
-                icon="i-lucide-ellipsis"
-                :aria-label="t('common.more')"
-                class="relative size-[34px] shrink-0 justify-center rounded-md"
-              >
-                <span
-                  v-if="isLoggedIn && activityLogStore.hasUnread"
-                  aria-hidden="true"
-                  class="bg-supporter-500 ring-surface-900 absolute top-1.5 right-1.5 size-1.5 rounded-full ring-2"
-                />
-              </UButton>
-            </UDropdownMenu>
-          </AppTooltip>
-        </span>
+        <AppBarOverflowMenu
+          v-if="compactUtilities"
+          ref="overflowMenu"
+          :logged-in="isLoggedIn"
+          :has-unread="isLoggedIn && activityLogStore.hasUnread"
+          @select="openPanel = $event"
+        />
         <span
           class="bg-surface-700/60 mx-0.5 hidden h-4 w-px shrink-0 sm:mx-1 sm:block"
           aria-hidden="true"
@@ -164,6 +132,8 @@
   import { useProgressSaveStatus } from '@/composables/useProgressSaveStatus';
   import { useSupporter } from '@/composables/useSupporter';
   import AppSearch from '@/features/omnibar/AppSearch.vue';
+  import AppBarActivityButton from '@/shell/AppBarActivityButton.vue';
+  import AppBarOverflowMenu from '@/shell/AppBarOverflowMenu.vue';
   import AppBarPreferences from '@/shell/AppBarPreferences.vue';
   import AppBarSupporter from '@/shell/AppBarSupporter.vue';
   import ProgressStorageIndicator from '@/shell/ProgressStorageIndicator.vue';
@@ -175,7 +145,6 @@
   import { GAME_MODES } from '@/utils/constants';
   import { DEFAULT_KEYBINDS } from '@/utils/keybinds';
   import { SHELL_DESKTOP_BREAKPOINT_PX } from '@/utils/shellConfig';
-  import type { DropdownMenuItem } from '@nuxt/ui';
   const COMPACT_UTILITIES_BREAKPOINT_PX = 440;
   const { t, te } = useI18n({ useScope: 'global' });
   type Panel = 'activity' | 'help' | 'preferences' | 'support' | 'sync';
@@ -193,37 +162,18 @@
   const preferencesOpen = panelModel('preferences');
   const supportOpen = panelModel('support');
   const rightControls = useTemplateRef<HTMLElement>('rightControls');
-  const overflowAnchor = useTemplateRef<HTMLElement>('overflowAnchor');
-  let selectedOverflowPanel: 'activity' | 'help' | 'preferences' | null = null;
-  function openOverflowPanel(event: Event) {
-    if (!selectedOverflowPanel) return;
-    event.preventDefault();
-    openPanel.value = selectedOverflowPanel;
-    selectedOverflowPanel = null;
-  }
-  const overflowMenuContent = {
-    align: 'end' as const,
-    sideOffset: 8,
-    onCloseAutoFocus: openOverflowPanel,
-  };
+  const overflowMenu = useTemplateRef<InstanceType<typeof AppBarOverflowMenu>>('overflowMenu');
+  const overflowAnchor = computed(() => overflowMenu.value?.anchor ?? undefined);
   const syncOpen = panelModel('sync');
   const { kind: saveStatusKind } = useProgressSaveStatus();
   const restorePanelFocus = (event: Event) => {
     if (openPanel.value) event.preventDefault();
   };
-  const activityContent = computed(() => ({
-    align: 'end' as const,
-    sideOffset: 8,
-    collisionPadding: 8,
-    'aria-label': t('common.activity_log'),
-    onCloseAutoFocus: restorePanelFocus,
-  }));
   const appStore = useAppStore();
   const activityLogStore = useActivityLogStore();
   const metadataStore = useMetadataStore();
   const preferencesStore = usePreferencesStore();
   const tarkovStore = useTarkovStore();
-  const ActivityLogPanel = defineAsyncComponent(() => import('@/shell/ActivityLogPanel.vue'));
   // Initialize global keyboard shortcuts (Undo/Search defaults: Ctrl+Z/Ctrl+K, user-configurable)
   useKeybinds();
   const getOmnibarShortcutParts = () => {
@@ -288,45 +238,7 @@
   const isLoggedIn = computed(() => $supabase.user?.loggedIn ?? false);
   watch([isLoggedIn, () => $supabase.user?.id], () => {
     openPanel.value = null;
-    selectedOverflowPanel = null;
-  });
-  const overflowMenuItems = computed<DropdownMenuItem[][]>(() => {
-    const primaryItem: DropdownMenuItem = isLoggedIn.value
-      ? {
-          icon: 'i-lucide-bell',
-          label: t('common.activity_log'),
-          onSelect: () => {
-            selectedOverflowPanel = 'activity';
-          },
-        }
-      : {
-          icon: 'i-lucide-sliders-horizontal',
-          label: t('app_bar.preferences'),
-          onSelect: () => {
-            selectedOverflowPanel = 'preferences';
-          },
-        };
-    return [
-      [
-        primaryItem,
-        {
-          icon: 'i-lucide-circle-help',
-          label: t('app_bar.help_community_aria'),
-          onSelect: () => {
-            selectedOverflowPanel = 'help';
-          },
-        },
-      ],
-      [
-        {
-          icon: 'i-mdi-discord',
-          label: t('footer.call_to_action.discord'),
-          to: 'https://discord.gg/M8nBgA2sT6',
-          target: '_blank',
-          rel: 'noopener noreferrer',
-        },
-      ],
-    ];
+    overflowMenu.value?.clearPending();
   });
   const avatarSrc = computed(() => {
     return preferencesStore.getStreamerMode || !$supabase.user.photoURL
