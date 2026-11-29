@@ -11,8 +11,11 @@
     <ClientOnly>
       <NavDrawer />
       <AppBar
-        class="transition-[left] duration-300 ease-in-out"
-        :style="{ left: belowMd ? SHELL_DRAWER_COLLAPSED_WIDTH : mainMarginLeft }"
+        class="left-(--shell-mobile-left) min-[960px]:left-(--shell-appbar-left) motion-safe:min-[960px]:transition-[left] motion-safe:min-[960px]:duration-300 motion-safe:min-[960px]:ease-in-out"
+        :style="{
+          '--shell-mobile-left': SHELL_DRAWER_COLLAPSED_WIDTH,
+          '--shell-appbar-left': mainMarginLeft,
+        }"
       />
     </ClientOnly>
     <!-- Main content area -->

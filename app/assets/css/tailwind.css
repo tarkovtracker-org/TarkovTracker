@@ -1134,6 +1134,9 @@ summary {
   --ui-pvp: var(--color-pvp-900);
   --ui-pve: var(--color-pve-900);
 }
+::view-transition-group(root) {
+  animation-duration: 180ms;
+}
 /* Nuxt UI applies dark color-scheme to body via its pinned .dark class; restore light */
 :root[data-theme='light'] body {
   color-scheme: light;

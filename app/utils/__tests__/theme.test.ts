@@ -6,6 +6,7 @@ import {
   normalizeThemeMode,
   persistThemeMode,
   readStoredThemeMode,
+  resolveThemeMode,
   THEME_BOOT_SCRIPT,
   THEME_MODES,
   THEME_STORAGE_KEY,
@@ -30,6 +31,7 @@ describe('theme utils', () => {
     it('keeps supported modes', () => {
       expect(normalizeThemeMode('light')).toBe('light');
       expect(normalizeThemeMode('dark')).toBe('dark');
+      expect(normalizeThemeMode('auto')).toBe('auto');
     });
     it('falls back to dark for unknown or missing values', () => {
       expect(normalizeThemeMode('solarized')).toBe('dark');
@@ -40,9 +42,14 @@ describe('theme utils', () => {
       expect(normalizeThemeMode({ value: 'light' })).toBe('dark');
     });
     it('treats modes and the default as dark-first', () => {
-      expect(THEME_MODES).toEqual(['dark', 'light']);
+      expect(THEME_MODES).toEqual(['dark', 'light', 'auto']);
       expect(DEFAULT_THEME_MODE).toBe('dark');
     });
+  });
+  it('resolves system appearance without changing an explicit choice', () => {
+    expect(resolveThemeMode('auto', true)).toBe('dark');
+    expect(resolveThemeMode('auto', false)).toBe('light');
+    expect(resolveThemeMode('light', true)).toBe('light');
   });
   describe('readStoredThemeMode', () => {
     it('returns the persisted mode', () => {

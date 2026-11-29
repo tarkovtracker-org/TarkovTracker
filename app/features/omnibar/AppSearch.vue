@@ -3,8 +3,8 @@
     class="relative w-full min-w-0"
     :class="
       isFocused
-        ? '@max-[560px]:absolute @max-[560px]:inset-x-2 @max-[560px]:top-1/2 @max-[560px]:z-50 @max-[560px]:w-auto @max-[560px]:-translate-y-1/2'
-        : '@max-[560px]:w-10'
+        ? 'max-md:absolute max-md:inset-x-2 max-md:top-1/2 max-md:z-50 max-md:w-auto max-md:-translate-y-1/2'
+        : 'max-md:w-[34px]'
     "
     data-testid="app-search"
     @focusout="onFocusOut"
@@ -28,9 +28,9 @@
       :ui="{
         base: isFocused
           ? 'h-10'
-          : 'h-10 @max-[560px]:pe-0 @max-[560px]:text-transparent @max-[560px]:placeholder:text-transparent',
+          : 'h-10 max-md:h-[34px] max-md:px-0 max-md:text-transparent max-md:placeholder:text-transparent',
         leading: 'pointer-events-none',
-        trailing: isFocused ? 'pe-1.5' : 'pe-1.5 @max-[560px]:hidden',
+        trailing: isFocused ? 'pe-1.5' : 'pe-1.5 max-md:hidden',
       }"
       data-testid="app-search-input"
       @focus="onFocus"
@@ -48,7 +48,7 @@
           @mousedown.prevent
           @click="clearDraft"
         />
-        <span v-else class="hidden items-center gap-0.5 @min-[900px]:flex" aria-hidden="true">
+        <span v-else class="hidden items-center gap-0.5 md:flex" aria-hidden="true">
           <template v-for="(part, index) in props.shortcutParts" :key="index">
             <span v-if="index > 0" class="text-surface-500 text-[10px]">+</span>
             <UKbd size="sm">{{ part }}</UKbd>
@@ -58,7 +58,7 @@
     </UInput>
     <span
       v-if="draft && !isFocused"
-      class="bg-primary-500 pointer-events-none absolute top-1 right-1 hidden size-1.5 rounded-full @max-[560px]:block"
+      class="bg-primary-500 pointer-events-none absolute top-1 right-1 hidden size-1.5 rounded-full max-md:block"
       aria-hidden="true"
     />
     <AppSearchResults

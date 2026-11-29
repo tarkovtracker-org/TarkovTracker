@@ -7,13 +7,16 @@
  * `color-scheme` before first paint and avoid a wrong-theme flash.
  */
 export const THEME_STORAGE_KEY: string = 'tt_theme';
-export const THEME_MODES = ['dark', 'light'] as const;
+export const THEME_MODES = ['dark', 'light', 'auto'] as const;
 export type ThemeMode = (typeof THEME_MODES)[number];
+export type ResolvedThemeMode = Exclude<ThemeMode, 'auto'>;
 export const DEFAULT_THEME_MODE: ThemeMode = 'dark';
 /** Normalize any persisted/unknown value to a supported theme mode. */
 export const normalizeThemeMode = (value: unknown): ThemeMode => {
-  return value === 'light' ? 'light' : DEFAULT_THEME_MODE;
+  return value === 'light' || value === 'auto' ? value : DEFAULT_THEME_MODE;
 };
+export const resolveThemeMode = (mode: ThemeMode, prefersDark: boolean): ResolvedThemeMode =>
+  mode === 'auto' ? (prefersDark ? 'dark' : 'light') : mode;
 const resolveStorage = <T>(custom?: T): T | Storage | undefined => {
   if (custom) return custom;
   return typeof window !== 'undefined' ? window.localStorage : undefined;
@@ -44,7 +47,7 @@ export const persistThemeMode = (mode: ThemeMode, storage?: Pick<Storage, 'setIt
 };
 /** Apply the theme mode to the document root. Client-only. */
 export const applyThemeMode = (
-  mode: ThemeMode,
+  mode: ResolvedThemeMode,
   root?: Pick<HTMLElement, 'dataset' | 'style'>
 ): void => {
   const element = resolveRootElement(root);
@@ -67,6 +70,7 @@ export const THEME_BOOT_SCRIPT: string = [
   'try{',
   `var s=window.localStorage.getItem(${JSON.stringify(THEME_STORAGE_KEY)});`,
   'if(s==="light"||s==="dark"){t=s;}',
+  'if(s==="auto"&&window.matchMedia){t=window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";}',
   '}catch(e){}',
   'var e=document.documentElement;',
   'e.setAttribute("data-theme",t);',

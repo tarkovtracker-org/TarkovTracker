@@ -13,8 +13,8 @@
             variant="ghost"
             icon="i-lucide-circle-help"
             :aria-label="helpCommunityAriaLabel"
-            :class="buttonToneClass"
-            class="size-10 justify-center"
+            :class="[buttonToneClass, compact ? 'size-[34px] rounded-lg' : 'size-10']"
+            class="justify-center"
           />
         </AppTooltip>
       </template>
@@ -72,6 +72,30 @@
             </NuxtLink>
           </div>
           <div class="space-y-1.5">
+            <div v-if="communityLinks" class="flex flex-wrap gap-1">
+              <UButton
+                to="https://discord.gg/M8nBgA2sT6"
+                target="_blank"
+                rel="noopener noreferrer"
+                icon="i-mdi-discord"
+                color="neutral"
+                variant="ghost"
+                size="sm"
+              >
+                {{ t('footer.call_to_action.discord') }}
+              </UButton>
+              <UButton
+                to="https://github.com/tarkovtracker-org/TarkovTracker"
+                target="_blank"
+                rel="noopener noreferrer"
+                icon="i-mdi-github"
+                color="neutral"
+                variant="ghost"
+                size="sm"
+              >
+                {{ t('footer.call_to_action.github') }}
+              </UButton>
+            </div>
             <button
               type="button"
               class="border-surface-700/70 bg-surface-950/55 hover:border-primary-500/35 hover:bg-surface-800 focus-visible:ring-primary-500/50 flex w-full items-center gap-3 rounded-xl border px-3 py-2 text-left transition focus-visible:ring-2 focus-visible:outline-none"
@@ -126,10 +150,20 @@
     hideout: usePageHelpState('hideout'),
   };
   const buttonId = `global-help-button-${useId()}`;
-  const props = withDefaults(defineProps<{ showTrigger?: boolean; reference?: HTMLElement }>(), {
-    showTrigger: true,
-    reference: undefined,
-  });
+  const props = withDefaults(
+    defineProps<{
+      showTrigger?: boolean;
+      reference?: HTMLElement;
+      compact?: boolean;
+      communityLinks?: boolean;
+      onCloseAutoFocus?: (event: Event) => void;
+    }>(),
+    {
+      showTrigger: true,
+      reference: undefined,
+      onCloseAutoFocus: undefined,
+    }
+  );
   const isMenuOpen = defineModel<boolean>('open', { default: false });
   const copy = (key: string, fallback: string) => (te(key) ? t(key) : fallback);
   const resolvePageHelpKey = (path: string): PageHelpKey | null => {
@@ -173,8 +207,10 @@
   const helpPopoverContent = computed(() => ({
     align: 'end' as const,
     sideOffset: 8,
+    collisionPadding: 8,
     'aria-label': launcherTitle.value,
     onEscapeKeyDown: focusOverflowAnchor,
+    onCloseAutoFocus: props.onCloseAutoFocus,
   }));
   const launcherSummary = computed(() =>
     copy(
