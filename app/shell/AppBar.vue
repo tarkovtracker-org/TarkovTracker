@@ -1,6 +1,6 @@
 <template>
   <header
-    class="light:bg-surface-900 @container fixed top-0 right-0 z-30 h-(--shell-bar-h) border-b bg-[#121214] font-[system-ui]"
+    class="bg-surface-900 @container fixed top-0 right-0 z-30 h-(--shell-bar-h) border-b font-[system-ui]"
     :class="modeHeaderClass"
   >
     <div
@@ -75,7 +75,7 @@
               <span
                 v-if="activityLogStore.hasUnread"
                 aria-hidden="true"
-                class="light:bg-primary-800 light:ring-surface-900 absolute top-1.5 right-1.5 size-1.5 rounded-full bg-[#e5b95c] ring-2 ring-[#121214]"
+                class="ring-surface-900 light:bg-primary-800 absolute top-1.5 right-1.5 size-1.5 rounded-full bg-[#e5b95c] ring-2"
               />
             </UButton>
           </AppTooltip>
