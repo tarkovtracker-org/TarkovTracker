@@ -6,6 +6,15 @@
         <button v-if="item.onClick" type="button" :class="linkClass" @click="item.onClick">
           {{ item.label }}
         </button>
+        <a
+          v-else-if="item.href"
+          :href="item.href"
+          target="_blank"
+          rel="noopener noreferrer"
+          :class="linkClass"
+        >
+          {{ item.label }}
+        </a>
         <NuxtLink v-else :to="item.to" :class="linkClass">{{ item.label }}</NuxtLink>
       </li>
     </ul>

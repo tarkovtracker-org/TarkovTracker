@@ -14,6 +14,7 @@ describe('AppFooterColumn', () => {
         title: 'Legal',
         items: [
           { label: 'Privacy', to: '/privacy' },
+          { label: 'GitHub', href: 'https://github.com/tarkovtracker-org/TarkovTracker' },
           { label: 'Analytics preferences', onClick },
         ],
       },
@@ -21,7 +22,11 @@ describe('AppFooterColumn', () => {
     });
     expect(wrapper.get('nav').attributes('aria-label')).toBe('Legal');
     expect(wrapper.get('ul').classes()).toContain('list-disc');
-    expect(wrapper.get('a').attributes('href')).toBe('/privacy');
+    const links = wrapper.findAll('a');
+    expect(links[0]?.attributes('href')).toBe('/privacy');
+    expect(links[1]?.attributes('href')).toBe('https://github.com/tarkovtracker-org/TarkovTracker');
+    expect(links[1]?.attributes('target')).toBe('_blank');
+    expect(links[1]?.attributes('rel')).toBe('noopener noreferrer');
     await wrapper.get('button').trigger('click');
     expect(onClick).toHaveBeenCalledOnce();
   });

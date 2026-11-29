@@ -4,7 +4,7 @@
     :class="
       isFocused
         ? 'max-md:absolute max-md:inset-x-2 max-md:top-1/2 max-md:z-50 max-md:w-auto max-md:-translate-y-1/2'
-        : 'max-md:w-[34px]'
+        : 'max-md:w-8 sm:max-md:w-9'
     "
     data-testid="app-search"
     @focusout="onFocusOut"
@@ -28,9 +28,8 @@
       :style="{ '--app-search-shortcut-padding': shortcutPadding }"
       :ui="{
         base: [
-          'h-[34px] rounded-md',
-          !isFocused &&
-            'max-md:h-[34px] max-md:px-0 max-md:text-transparent max-md:placeholder:text-transparent',
+          'h-8 rounded-md sm:h-9',
+          !isFocused && 'max-md:px-0 max-md:text-transparent max-md:placeholder:text-transparent',
           !draft && 'md:@min-[320px]/search:pe-(--app-search-shortcut-padding)',
         ],
         leading: 'pointer-events-none',

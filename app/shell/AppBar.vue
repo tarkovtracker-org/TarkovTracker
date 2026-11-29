@@ -1,12 +1,12 @@
 <template>
   <header
-    class="bg-surface-900 @container fixed top-0 right-0 z-30 h-(--shell-bar-h) border-b font-[system-ui]"
+    class="bg-surface-900 @container fixed top-0 right-0 z-30 h-(--shell-bar-h) border-b"
     :class="modeHeaderClass"
   >
     <div
-      class="grid h-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-1 px-1.5 md:grid-cols-[minmax(0,1fr)_clamp(204px,calc(100%_-_508px),520px)_minmax(0,1fr)] md:px-2 @max-[285px]:gap-0 @max-[285px]:px-0.5 @min-[1100px]:gap-2 @min-[1100px]:px-3"
+      class="grid h-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-1 px-1.5 sm:px-2 lg:grid-cols-[minmax(0,1fr)_clamp(200px,calc(100%_-_580px),520px)_minmax(0,1fr)] lg:gap-2 lg:px-3"
     >
-      <div class="flex items-center gap-0.5 justify-self-start @min-[720px]:gap-2">
+      <div class="flex items-center gap-0.5 justify-self-start sm:gap-1.5">
         <AppTooltip :text="t('navigation_drawer.toggle')">
           <UButton
             :icon="drawerToggleIcon"
@@ -14,14 +14,11 @@
             color="neutral"
             :aria-label="t('navigation_drawer.toggle')"
             :aria-expanded="!isDrawerCollapsed"
-            class="size-[34px] shrink-0 justify-center rounded-md"
+            class="size-8 shrink-0 justify-center rounded-md sm:size-9"
             @click.stop="changeNavigationDrawer"
           />
         </AppTooltip>
-        <span
-          class="bg-surface-700/60 hidden h-[18px] w-px shrink-0 @min-[720px]:block"
-          aria-hidden="true"
-        />
+        <span class="bg-surface-700/60 hidden h-4 w-px shrink-0 sm:block" aria-hidden="true" />
         <ProgressSaveStatusIndicator
           v-model:open="syncOpen"
           :on-close-auto-focus="restorePanelFocus"
@@ -29,15 +26,11 @@
         <ProgressStorageIndicator v-if="!saveStatusKind" :logged-in="isLoggedIn" />
         <AppTooltip v-if="dataStatus" :text="dataStatus.label">
           <span
-            class="flex size-4 shrink-0 items-center justify-center @max-[285px]:absolute @max-[285px]:start-10 @max-[285px]:top-0 @max-[285px]:size-2.5"
+            class="flex size-4 shrink-0 items-center justify-center"
             role="status"
             :aria-label="dataStatus.label"
           >
-            <UIcon
-              :name="dataStatus.icon"
-              :class="dataStatus.color"
-              class="size-3.5 @max-[285px]:size-2.5"
-            />
+            <UIcon :name="dataStatus.icon" :class="dataStatus.color" class="size-3.5" />
           </span>
         </AppTooltip>
       </div>
@@ -49,7 +42,7 @@
       </div>
       <div
         ref="rightControls"
-        class="flex max-w-full min-w-0 items-center gap-0.5 justify-self-end @max-[285px]:gap-0 @min-[1000px]:gap-1"
+        class="flex max-w-full min-w-0 items-center gap-0.5 justify-self-end sm:gap-1"
       >
         <AppBarSupporter
           v-model:open="supportOpen"
@@ -59,10 +52,20 @@
           :anchor="rightControls"
           :on-close-auto-focus="restorePanelFocus"
         />
-        <span
-          class="bg-surface-700/60 mx-0.5 h-[18px] w-px shrink-0 @min-[1000px]:mx-1"
-          aria-hidden="true"
-        />
+        <span class="bg-surface-700/60 mx-0.5 h-4 w-px shrink-0 sm:mx-1" aria-hidden="true" />
+        <AppTooltip :text="t('footer.call_to_action.discord')">
+          <UButton
+            to="https://discord.gg/M8nBgA2sT6"
+            target="_blank"
+            rel="noopener noreferrer"
+            color="neutral"
+            variant="ghost"
+            icon="i-mdi-discord"
+            :aria-label="t('footer.call_to_action.discord')"
+            class="size-8 shrink-0 justify-center rounded-md sm:size-9"
+            data-testid="app-bar-discord"
+          />
+        </AppTooltip>
         <UPopover v-if="isLoggedIn" v-model:open="activityOpen" :content="activityContent">
           <AppTooltip :text="t('common.activity_log')" :disabled="activityOpen">
             <UButton
@@ -70,12 +73,12 @@
               variant="ghost"
               icon="i-lucide-bell"
               :aria-label="t('common.activity_log')"
-              class="relative size-[34px] shrink-0 justify-center rounded-md"
+              class="relative size-8 shrink-0 justify-center rounded-md sm:size-9"
             >
               <span
                 v-if="activityLogStore.hasUnread"
                 aria-hidden="true"
-                class="ring-surface-900 light:bg-primary-800 absolute top-1.5 right-1.5 size-1.5 rounded-full bg-[#e5b95c] ring-2"
+                class="bg-primary-400 light:bg-primary-800 ring-surface-900 absolute top-1.5 right-1.5 size-1.5 rounded-full ring-2"
               />
             </UButton>
           </AppTooltip>
@@ -87,36 +90,26 @@
         <GlobalHelpLauncher
           v-model:open="helpOpen"
           compact
-          community-links
           :on-close-auto-focus="restorePanelFocus"
         />
         <AppBarPreferences
-          v-if="!isLoggedIn"
+          :key="isLoggedIn ? 'auth' : 'guest'"
           v-model:open="preferencesOpen"
-          :logged-in="false"
-          :on-close-auto-focus="restorePanelFocus"
-        />
-        <AppBarPreferences
-          v-if="isLoggedIn"
-          v-model:open="preferencesOpen"
-          :logged-in="true"
-          :display-name="userDisplayName"
-          :avatar-src="effectiveAvatarSrc"
-          :tier-label="supporterBadgeLabel"
+          :logged-in="isLoggedIn"
+          :display-name="isLoggedIn ? userDisplayName : undefined"
+          :avatar-src="isLoggedIn ? effectiveAvatarSrc : undefined"
+          :tier-label="isLoggedIn ? supporterBadgeLabel : undefined"
           :on-close-auto-focus="restorePanelFocus"
           @avatar-error="handleAvatarError"
         />
         <NuxtLink
-          v-else
+          v-if="!isLoggedIn"
           to="/login"
           :aria-label="t('app_bar.login_aria')"
-          class="bg-surface-800 hover:bg-surface-700 border-surface-700 text-surface-50 focus-visible:outline-primary-300 flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-md border text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 max-md:@min-[300px]:w-auto max-md:@min-[300px]:px-3 @min-[1180px]:w-auto @min-[1180px]:px-3"
+          class="bg-surface-800 hover:bg-surface-700 border-surface-700 text-surface-50 focus-visible:outline-primary-300 flex h-8 w-8 shrink-0 items-center justify-center rounded-md border text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 sm:h-9 sm:w-9 xl:w-auto xl:px-3"
         >
-          <UIcon
-            name="i-lucide-log-in"
-            class="size-4 shrink-0 max-md:@min-[300px]:hidden @min-[1180px]:hidden"
-          />
-          <span class="hidden whitespace-nowrap max-md:@min-[300px]:inline @min-[1180px]:inline">
+          <UIcon name="i-lucide-log-in" class="size-4 shrink-0 xl:hidden" />
+          <span class="hidden whitespace-nowrap xl:inline">
             {{ t('app_bar.sign_in') }}
           </span>
         </NuxtLink>
@@ -207,7 +200,7 @@
     if (currentMode.value === GAME_MODES.SEASONAL) {
       return 'border-warning-700/60';
     }
-    return 'border-[#d4a853]/28 light:border-pvp-700/60';
+    return 'border-pvp-700/60';
   });
   const { activeTier, isActiveStatus } = useSupporter();
   const supporterTier = computed(() =>

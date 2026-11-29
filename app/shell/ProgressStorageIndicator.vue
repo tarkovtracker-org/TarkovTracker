@@ -2,15 +2,12 @@
   <AppTooltip :text="label">
     <span
       v-if="loggedIn"
-      tabindex="0"
       :aria-label="label"
       role="img"
-      class="text-success-400 flex h-[34px] w-[34px] shrink-0 items-center justify-center gap-1.5 rounded-md @min-[720px]:w-auto @min-[720px]:px-2"
+      class="text-success-400 hidden h-9 w-9 shrink-0 items-center justify-center gap-1.5 rounded-md sm:flex lg:w-auto lg:px-2"
     >
-      <UIcon name="i-lucide-cloud" class="size-3.5 shrink-0" />
-      <span
-        class="text-surface-400 hidden text-[11px] font-medium whitespace-nowrap @min-[720px]:inline"
-      >
+      <UIcon name="i-lucide-cloud" class="size-4 shrink-0" />
+      <span class="text-surface-400 hidden text-xs font-medium whitespace-nowrap lg:inline">
         {{ t('app_bar.cloud_sync_short') }}
       </span>
     </span>
@@ -21,9 +18,9 @@
       variant="ghost"
       icon="i-lucide-cloud-off"
       :aria-label="label"
-      class="text-surface-400 h-[34px] w-[34px] shrink-0 justify-center gap-1.5 rounded-md px-0 @min-[720px]:w-auto @min-[720px]:px-2"
+      class="text-surface-400 hidden h-9 w-9 shrink-0 justify-center gap-1.5 rounded-md px-0 sm:inline-flex lg:w-auto lg:px-2"
     >
-      <span class="hidden text-[11px] font-medium whitespace-nowrap @min-[720px]:inline">
+      <span class="hidden text-xs font-medium whitespace-nowrap lg:inline">
         {{ t('app_bar.local_only') }}
       </span>
     </UButton>

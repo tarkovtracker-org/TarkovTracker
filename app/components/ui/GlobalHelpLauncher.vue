@@ -13,7 +13,7 @@
             variant="ghost"
             icon="i-lucide-circle-help"
             :aria-label="helpCommunityAriaLabel"
-            :class="[buttonToneClass, compact ? 'size-[34px] rounded-md' : 'size-10']"
+            :class="[buttonToneClass, compact ? 'size-8 rounded-md sm:size-9' : 'size-10']"
             class="justify-center"
           />
         </AppTooltip>
@@ -72,30 +72,6 @@
             </NuxtLink>
           </div>
           <div class="space-y-1.5">
-            <div v-if="communityLinks" class="flex flex-wrap gap-1">
-              <UButton
-                to="https://discord.gg/M8nBgA2sT6"
-                target="_blank"
-                rel="noopener noreferrer"
-                icon="i-mdi-discord"
-                color="neutral"
-                variant="ghost"
-                size="sm"
-              >
-                {{ t('footer.call_to_action.discord') }}
-              </UButton>
-              <UButton
-                to="https://github.com/tarkovtracker-org/TarkovTracker"
-                target="_blank"
-                rel="noopener noreferrer"
-                icon="i-mdi-github"
-                color="neutral"
-                variant="ghost"
-                size="sm"
-              >
-                {{ t('footer.call_to_action.github') }}
-              </UButton>
-            </div>
             <button
               type="button"
               class="border-surface-700/70 bg-surface-950/55 hover:border-primary-500/35 hover:bg-surface-800 focus-visible:ring-primary-500/50 flex w-full items-center gap-3 rounded-xl border px-3 py-2 text-left transition focus-visible:ring-2 focus-visible:outline-none"
@@ -155,7 +131,6 @@
       showTrigger?: boolean;
       reference?: HTMLElement;
       compact?: boolean;
-      communityLinks?: boolean;
       onCloseAutoFocus?: (event: Event) => void;
     }>(),
     {
