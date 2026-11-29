@@ -225,9 +225,12 @@ Disable this rule to roll back edge caching.
   already dispatched requests may settle. Pending lifecycle work must not start timers after unmount.
   Older config versions and stale live-request generations must never overwrite the latest shared
   configuration or player state.
-- Twitch-only invalidations must use the `twitch_config_cache_purge` audit action. The `cache_purge`
-  action is reserved for `all` and `tarkov-data` purges because `/api/tarkov/cache-meta` treats its
-  latest successful row as a signal to clear browser game-data caches.
+- Twitch-only invalidations use the `twitch_config_cache_purge` audit action. Successful `cache_purge`
+  events for `all` and `tarkov-data` advance the browser invalidation timestamp in the service-role-only
+  `app_settings` row keyed by `tarkov_cache_purge`. Failed or older events cannot replace it.
+- The migration backfills the timestamp from the latest successful game-data purge before registering
+  the daily 04:20 UTC `admin-audit-log-retention` job. Audit entries older than 90 days expire by
+  `created_at`. The stored timestamp remains available after its original audit entry expires.
 
 The `admin-cache-purge` Edge Function returns `{ error: code, code }` for failures while retaining
 HTTP status and CORS headers. Authentication, authorization, method, purge-type, configuration, and
