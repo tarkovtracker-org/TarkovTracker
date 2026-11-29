@@ -3,8 +3,7 @@
     v-model:open="open"
     :content="content"
     :ui="{
-      content:
-        'rounded-xl border-[#26262a] bg-[#16161a] font-[system-ui] shadow-2xl light:border-surface-700 light:bg-surface-900',
+      content: 'rounded-xl font-[system-ui] shadow-2xl',
     }"
   >
     <AppTooltip :text="displayName || triggerLabel" :disabled="open">
@@ -14,7 +13,7 @@
         :aria-label="triggerLabel"
         :class="
           loggedIn
-            ? 'light:border-surface-700 light:bg-surface-800 light:hover:bg-surface-700 border border-[#26262a] bg-[#18181c] ring-0 hover:bg-[#202026] @min-[1140px]:w-auto @min-[1140px]:min-w-0 @min-[1140px]:shrink @min-[1140px]:px-2.5'
+            ? '@min-[1140px]:w-auto @min-[1140px]:min-w-0 @min-[1140px]:shrink @min-[1140px]:px-2.5'
             : ''
         "
         class="h-[34px] w-[34px] shrink-0 justify-center gap-1.5 rounded-md px-0 text-xs"
@@ -44,7 +43,7 @@
       <div
         class="max-h-[calc(100dvh-4.25rem)] w-[min(19.25rem,calc(100vw-18px))] overflow-y-auto text-xs"
       >
-        <div class="light:bg-surface-800 flex items-center gap-2.5 bg-[#121215] px-3.5 py-3">
+        <div class="flex items-center gap-2.5 px-3.5 py-3">
           <img
             v-if="loggedIn"
             :src="avatarSrc"

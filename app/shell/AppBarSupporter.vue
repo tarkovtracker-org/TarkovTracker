@@ -4,8 +4,7 @@
     :content="content"
     :reference="anchor ?? undefined"
     :ui="{
-      content:
-        'rounded-xl border-[#26262a] bg-[#16161a] font-[system-ui] shadow-2xl light:border-surface-700 light:bg-surface-900',
+      content: 'rounded-xl font-[system-ui] shadow-2xl',
     }"
   >
     <button
@@ -31,7 +30,7 @@
           </p>
           <span
             v-if="!tierLabel"
-            class="text-surface-400 light:border-surface-700 rounded-sm border border-[#26262a] px-1.5 py-0.5 font-mono text-[10px]"
+            class="text-surface-400 border-surface-700/60 rounded-sm border px-1.5 py-0.5 font-mono text-[10px]"
           >
             {{ t('app_bar.supporter_project_badge') }}
           </span>
@@ -54,7 +53,7 @@
         </ul>
         <p
           v-if="!loggedIn"
-          class="light:border-info-500/30 light:bg-info-500/10 light:text-info-800 flex items-start gap-2 rounded-md border border-[#253147] bg-[#121620] px-2.5 py-2 text-[11px] leading-snug text-[#a5b8d4]"
+          class="light:border-info-500/30 light:bg-info-500/10 light:text-info-800 flex items-start gap-2 rounded-md border border-[#a5b8d4]/30 bg-[#a5b8d4]/8 px-2.5 py-2 text-[11px] leading-snug text-[#a5b8d4]"
         >
           <UIcon name="i-lucide-info" class="mt-0.5 size-3 shrink-0" />
           {{ t('app_bar.supporter_guest') }}
@@ -65,7 +64,7 @@
           color="primary"
           :variant="tierLabel ? 'soft' : 'solid'"
           trailing-icon="i-lucide-arrow-right"
-          class="min-h-9 justify-center rounded-md bg-[#d4a853] text-xs font-semibold text-[#0b0b0d] hover:bg-[#e5b95c]"
+          class="text-surface-950 light:text-surface-50 min-h-9 justify-center rounded-md bg-[#d4a853] text-xs font-semibold hover:bg-[#e5b95c]"
           :ui="{ trailingIcon: 'ms-0' }"
           @click="openSupporterPage"
         >

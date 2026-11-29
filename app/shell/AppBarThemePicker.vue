@@ -3,7 +3,7 @@
     <div class="flex flex-wrap items-center justify-between gap-1.5">
       <p class="text-surface-50 font-medium">{{ t('settings.appearance.theme') }}</p>
       <div
-        class="light:border-surface-700 light:bg-surface-800 inline-flex flex-wrap gap-0.5 rounded-md border border-[#26262a] bg-[#101013] p-0.5"
+        class="border-surface-700/60 bg-surface-950/50 inline-flex flex-wrap gap-0.5 rounded-md border p-0.5"
       >
         <UButton
           v-for="option in themeOptions"

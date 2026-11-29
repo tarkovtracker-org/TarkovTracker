@@ -19,7 +19,7 @@
           />
         </AppTooltip>
         <span
-          class="light:bg-surface-700 hidden h-[18px] w-px shrink-0 bg-[#26262a] @min-[720px]:block"
+          class="bg-surface-700/60 hidden h-[18px] w-px shrink-0 @min-[720px]:block"
           aria-hidden="true"
         />
         <ProgressSaveStatusIndicator
@@ -60,7 +60,7 @@
           :on-close-auto-focus="restorePanelFocus"
         />
         <span
-          class="light:bg-surface-700 mx-0.5 h-[18px] w-px shrink-0 bg-[#2a2a2f] @min-[1000px]:mx-1"
+          class="bg-surface-700/60 mx-0.5 h-[18px] w-px shrink-0 @min-[1000px]:mx-1"
           aria-hidden="true"
         />
         <UPopover v-if="isLoggedIn" v-model:open="activityOpen" :content="activityContent">
@@ -110,7 +110,7 @@
           v-else
           to="/login"
           :aria-label="t('app_bar.login_aria')"
-          class="light:bg-surface-800 light:hover:bg-surface-700 light:border-surface-700 text-surface-50 focus-visible:outline-primary-300 flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-md border border-[#26262a] bg-[#1b1b20] text-xs font-medium transition-colors hover:bg-[#232329] focus-visible:outline-2 focus-visible:outline-offset-2 max-md:@min-[300px]:w-auto max-md:@min-[300px]:px-3 @min-[1180px]:w-auto @min-[1180px]:px-3"
+          class="bg-surface-800 hover:bg-surface-700 border-surface-700 text-surface-50 focus-visible:outline-primary-300 flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-md border text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 max-md:@min-[300px]:w-auto max-md:@min-[300px]:px-3 @min-[1180px]:w-auto @min-[1180px]:px-3"
         >
           <UIcon
             name="i-lucide-log-in"
