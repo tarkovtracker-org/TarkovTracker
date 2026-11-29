@@ -175,10 +175,10 @@ const mountAppBar = async () => {
         },
         UIcon: { props: ['name'], template: '<i :class="name" />' },
         UPopover: {
-          props: ['open'],
+          props: ['open', 'content'],
           emits: ['update:open'],
           template:
-            '<div><div @click="$emit(\'update:open\', !open)"><slot /></div><div v-if="open" role="dialog"><slot name="content" /></div></div>',
+            '<div><div @click="$emit(\'update:open\', !open)"><slot /></div><div v-if="open" role="dialog" @keydown.esc="content?.onEscapeKeyDown?.(); $emit(\'update:open\', false)"><slot name="content" /></div></div>',
         },
       },
     },
@@ -547,6 +547,10 @@ describe('AppBar workspace and supporter controls', () => {
     await wrapper.get('[data-menu-item="app_bar.preferences"]').trigger('click');
     await flushPromises();
     expect(wrapper.text()).toContain('app_bar.local_session');
+    const moreButton = wrapper.get('button[aria-label="common.more"]').element as HTMLButtonElement;
+    const focusSpy = vi.spyOn(moreButton, 'focus');
+    await wrapper.get('[role="dialog"]').trigger('keydown', { key: 'Escape' });
+    expect(focusSpy).toHaveBeenCalledTimes(1);
     mockSupabase.user.loggedIn = true;
     await flushPromises();
     expect(wrapper.find('[aria-label="common.activity_log"]').exists()).toBe(false);
@@ -554,6 +558,8 @@ describe('AppBar workspace and supporter controls', () => {
     await wrapper.get('[data-menu-item="common.activity_log"]').trigger('click');
     await flushPromises();
     expect(wrapper.find('[role="dialog"]').exists()).toBe(true);
+    await wrapper.get('[role="dialog"]').trigger('keydown', { key: 'Escape' });
+    expect(focusSpy).toHaveBeenCalledTimes(2);
     wrapper.unmount();
   });
 });

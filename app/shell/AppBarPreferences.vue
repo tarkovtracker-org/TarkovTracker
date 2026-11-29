@@ -130,11 +130,16 @@
     if (!props.loggedIn) return t('app_bar.local_session_note');
     return props.tierLabel || t('app_bar.free_account');
   });
+  function focusOverflowAnchor() {
+    if (props.showTrigger) return;
+    props.reference?.querySelector('button')?.focus({ preventScroll: true });
+  }
   const content = computed(() => ({
     align: 'end' as const,
     sideOffset: 8,
     collisionPadding: 8,
     'aria-label': triggerLabel.value,
+    onEscapeKeyDown: focusOverflowAnchor,
     onCloseAutoFocus: props.onCloseAutoFocus,
   }));
   const accountLinks = computed(() => [

@@ -37,11 +37,16 @@
   const open = defineModel<boolean>('open', { required: true });
   const { t } = useI18n({ useScope: 'global' });
   const ActivityLogPanel = defineAsyncComponent(() => import('@/shell/ActivityLogPanel.vue'));
+  function focusOverflowAnchor() {
+    if (props.showTrigger) return;
+    props.reference?.querySelector('button')?.focus({ preventScroll: true });
+  }
   const popoverContent = computed(() => ({
     align: 'end' as const,
     sideOffset: 8,
     collisionPadding: 8,
     'aria-label': t('common.activity_log'),
+    onEscapeKeyDown: focusOverflowAnchor,
     onCloseAutoFocus: props.onCloseAutoFocus,
   }));
 </script>
