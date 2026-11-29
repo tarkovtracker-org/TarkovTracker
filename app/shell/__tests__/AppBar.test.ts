@@ -159,6 +159,20 @@ const mountAppBar = async () => {
           template:
             '<component :is="to ? \'a\' : \'button\'" :href="to" :data-icon="icon" :disabled="disabled || undefined"><slot>{{ label }}</slot></component>',
         },
+        UDropdownMenu: {
+          props: ['items', 'content', 'modal'],
+          methods: {
+            selectItem(
+              item: { onSelect?: () => void },
+              content?: { onCloseAutoFocus?: (event: Event) => void }
+            ) {
+              item.onSelect?.();
+              content?.onCloseAutoFocus?.(new Event('close-auto-focus', { cancelable: true }));
+            },
+          },
+          template:
+            '<div data-dropdown-menu :data-modal="String(modal)"><slot /><template v-for="(group, gi) in (items || [])" :key="gi"><button v-for="item in group" :key="item.label" type="button" :data-menu-item="item.label" :data-to="item.to" @click="selectItem(item, content)">{{ item.label }}</button></template></div>',
+        },
         UIcon: { props: ['name'], template: '<i :class="name" />' },
         UPopover: {
           props: ['open'],
@@ -521,5 +535,25 @@ describe('AppBar workspace and supporter controls', () => {
       expect(nameSpan.classes()).toContain('truncate');
       wrapper.unmount();
     });
+  });
+  it('collapses utility controls into More on 320px viewports while keeping Supporter and account actions accessible', async () => {
+    windowWidthRef.value = 320;
+    const wrapper = await mountAppBar();
+    expect(wrapper.find('[data-testid="app-bar-discord"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="app-bar-preferences"]').exists()).toBe(false);
+    expect(wrapper.find('[aria-label="common.more"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="app-bar-supporter"]').exists()).toBe(true);
+    expect(wrapper.find('[aria-label="app_bar.login_aria"]').exists()).toBe(true);
+    await wrapper.get('[data-menu-item="app_bar.preferences"]').trigger('click');
+    await flushPromises();
+    expect(wrapper.text()).toContain('app_bar.local_session');
+    mockSupabase.user.loggedIn = true;
+    await flushPromises();
+    expect(wrapper.find('[aria-label="common.activity_log"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="app-bar-preferences"]').exists()).toBe(true);
+    await wrapper.get('[data-menu-item="common.activity_log"]').trigger('click');
+    await flushPromises();
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(true);
+    wrapper.unmount();
   });
 });

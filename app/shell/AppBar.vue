@@ -44,7 +44,7 @@
         ref="rightControls"
         class="flex max-w-full min-w-0 items-center gap-0.5 justify-self-end sm:gap-1"
       >
-        <AppTooltip :text="t('footer.call_to_action.discord')">
+        <AppTooltip v-if="!compactUtilities" :text="t('footer.call_to_action.discord')">
           <UButton
             to="https://discord.gg/M8nBgA2sT6"
             target="_blank"
@@ -57,22 +57,29 @@
             data-testid="app-bar-discord"
           />
         </AppTooltip>
-        <UPopover v-if="isLoggedIn" v-model:open="activityOpen" :content="activityContent">
-          <AppTooltip :text="t('common.activity_log')" :disabled="activityOpen">
-            <UButton
-              color="neutral"
-              variant="ghost"
-              icon="i-lucide-bell"
-              :aria-label="t('common.activity_log')"
-              class="relative size-[34px] shrink-0 justify-center rounded-md"
-            >
-              <span
-                v-if="activityLogStore.hasUnread"
-                aria-hidden="true"
-                class="bg-supporter-500 ring-surface-900 absolute top-1.5 right-1.5 size-1.5 rounded-full ring-2"
-              />
-            </UButton>
-          </AppTooltip>
+        <UPopover
+          v-if="isLoggedIn"
+          v-model:open="activityOpen"
+          :reference="compactUtilities ? (overflowAnchor ?? undefined) : undefined"
+          :content="activityContent"
+        >
+          <template v-if="!compactUtilities" #default>
+            <AppTooltip :text="t('common.activity_log')" :disabled="activityOpen">
+              <UButton
+                color="neutral"
+                variant="ghost"
+                icon="i-lucide-bell"
+                :aria-label="t('common.activity_log')"
+                class="relative size-[34px] shrink-0 justify-center rounded-md"
+              >
+                <span
+                  v-if="activityLogStore.hasUnread"
+                  aria-hidden="true"
+                  class="bg-supporter-500 ring-surface-900 absolute top-1.5 right-1.5 size-1.5 rounded-full ring-2"
+                />
+              </UButton>
+            </AppTooltip>
+          </template>
           <template #content><ActivityLogPanel /></template>
         </UPopover>
         <span v-if="isLoggedIn && activityLogStore.hasUnread" class="sr-only" aria-live="polite">
@@ -81,15 +88,41 @@
         <GlobalHelpLauncher
           v-model:open="helpOpen"
           compact
+          :show-trigger="!compactUtilities"
+          :reference="overflowAnchor ?? undefined"
           :on-close-auto-focus="restorePanelFocus"
         />
         <AppBarPreferences
           v-if="!isLoggedIn"
           v-model:open="preferencesOpen"
           :logged-in="false"
+          :show-trigger="!compactUtilities"
+          :reference="overflowAnchor ?? undefined"
           :on-close-auto-focus="restorePanelFocus"
         />
-        <span class="bg-surface-700/60 mx-0.5 h-4 w-px shrink-0 sm:mx-1" aria-hidden="true" />
+        <span v-if="compactUtilities" ref="overflowAnchor" class="inline-flex">
+          <AppTooltip :text="t('common.more')">
+            <UDropdownMenu :modal="false" :items="overflowMenuItems" :content="overflowMenuContent">
+              <UButton
+                color="neutral"
+                variant="ghost"
+                icon="i-lucide-ellipsis"
+                :aria-label="t('common.more')"
+                class="relative size-[34px] shrink-0 justify-center rounded-md"
+              >
+                <span
+                  v-if="isLoggedIn && activityLogStore.hasUnread"
+                  aria-hidden="true"
+                  class="bg-supporter-500 ring-surface-900 absolute top-1.5 right-1.5 size-1.5 rounded-full ring-2"
+                />
+              </UButton>
+            </UDropdownMenu>
+          </AppTooltip>
+        </span>
+        <span
+          class="bg-surface-700/60 mx-0.5 hidden h-4 w-px shrink-0 sm:mx-1 sm:block"
+          aria-hidden="true"
+        />
         <AppBarSupporter
           v-model:open="supportOpen"
           :tier-label="supporterBadgeLabel"
@@ -142,6 +175,8 @@
   import { GAME_MODES } from '@/utils/constants';
   import { DEFAULT_KEYBINDS } from '@/utils/keybinds';
   import { SHELL_DESKTOP_BREAKPOINT_PX } from '@/utils/shellConfig';
+  import type { DropdownMenuItem } from '@nuxt/ui';
+  const COMPACT_UTILITIES_BREAKPOINT_PX = 440;
   const { t, te } = useI18n({ useScope: 'global' });
   type Panel = 'activity' | 'help' | 'preferences' | 'support' | 'sync';
   const openPanel = ref<Panel | null>(null);
@@ -158,6 +193,19 @@
   const preferencesOpen = panelModel('preferences');
   const supportOpen = panelModel('support');
   const rightControls = useTemplateRef<HTMLElement>('rightControls');
+  const overflowAnchor = useTemplateRef<HTMLElement>('overflowAnchor');
+  let selectedOverflowPanel: 'activity' | 'help' | 'preferences' | null = null;
+  function openOverflowPanel(event: Event) {
+    if (!selectedOverflowPanel) return;
+    event.preventDefault();
+    openPanel.value = selectedOverflowPanel;
+    selectedOverflowPanel = null;
+  }
+  const overflowMenuContent = {
+    align: 'end' as const,
+    sideOffset: 8,
+    onCloseAutoFocus: openOverflowPanel,
+  };
   const syncOpen = panelModel('sync');
   const { kind: saveStatusKind } = useProgressSaveStatus();
   const restorePanelFocus = (event: Event) => {
@@ -240,6 +288,45 @@
   const isLoggedIn = computed(() => $supabase.user?.loggedIn ?? false);
   watch([isLoggedIn, () => $supabase.user?.id], () => {
     openPanel.value = null;
+    selectedOverflowPanel = null;
+  });
+  const overflowMenuItems = computed<DropdownMenuItem[][]>(() => {
+    const primaryItem: DropdownMenuItem = isLoggedIn.value
+      ? {
+          icon: 'i-lucide-bell',
+          label: t('common.activity_log'),
+          onSelect: () => {
+            selectedOverflowPanel = 'activity';
+          },
+        }
+      : {
+          icon: 'i-lucide-sliders-horizontal',
+          label: t('app_bar.preferences'),
+          onSelect: () => {
+            selectedOverflowPanel = 'preferences';
+          },
+        };
+    return [
+      [
+        primaryItem,
+        {
+          icon: 'i-lucide-circle-help',
+          label: t('app_bar.help_community_aria'),
+          onSelect: () => {
+            selectedOverflowPanel = 'help';
+          },
+        },
+      ],
+      [
+        {
+          icon: 'i-mdi-discord',
+          label: t('footer.call_to_action.discord'),
+          to: 'https://discord.gg/M8nBgA2sT6',
+          target: '_blank',
+          rel: 'noopener noreferrer',
+        },
+      ],
+    ];
   });
   const avatarSrc = computed(() => {
     return preferencesStore.getStreamerMode || !$supabase.user.photoURL
@@ -267,6 +354,7 @@
     return $supabase.user.displayName || $supabase.user.username || fallbackLabel;
   });
   const { width } = useWindowSize();
+  const compactUtilities = computed(() => width.value < COMPACT_UTILITIES_BREAKPOINT_PX);
   const mdAndDown = computed(() => width.value < SHELL_DESKTOP_BREAKPOINT_PX);
   const isDrawerCollapsed = computed(() => {
     if (mdAndDown.value) {

@@ -22,7 +22,9 @@ await against context invalidation.
 `app/shell/AppBar.vue` uses equal outer tracks on large screens to center search in the 56 px app bar.
 The left groups the sidebar toggle with cloud or local save status. The right zone groups utility
 controls (Discord, Activity for signed-in players, Help, and guest Preferences) to the left of a
-divider, followed by Supporter and Account or Sign In. GitHub lives in the footer's Project column
+divider, followed by Supporter and Account or Sign In. On narrow mobile viewports (below 440 px),
+those utility controls collapse into a compact More menu so search, save status, Supporter, and
+Account or Sign In remain accessible without overlap. GitHub lives in the footer's Project column
 instead of the app bar. The Supporter button stays available as an icon on mobile, where the search
 icon expands the search field. Account, Preferences, and Supporter popovers use the proportional
 `font-ui` stack, leave the workspace in place, and opening one closes the other app-bar popovers.

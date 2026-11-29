@@ -1,39 +1,42 @@
 <template>
   <UPopover
     v-model:open="open"
+    :reference="showTrigger ? undefined : reference"
     :content="content"
     :ui="{
       content:
         'font-ui rounded-lg border border-white/10 shadow-[0_20px_50px_rgba(0,0,0,0.75)] light:border-surface-700/60 light:shadow-xl',
     }"
   >
-    <AppTooltip :text="displayName || triggerLabel" :disabled="open">
-      <UButton
-        color="neutral"
-        :variant="loggedIn ? 'outline' : 'ghost'"
-        :aria-label="triggerLabel"
-        :class="loggedIn ? 'xl:w-auto xl:min-w-0 xl:shrink xl:px-2.5' : ''"
-        class="font-ui h-[34px] w-[34px] shrink-0 justify-center gap-1.5 rounded-md px-0 text-[13px]"
-        data-testid="app-bar-preferences"
-      >
-        <template v-if="loggedIn">
-          <img
-            :src="avatarSrc"
-            alt=""
-            class="size-5 shrink-0 rounded-full"
-            @error="$emit('avatarError')"
-          />
-          <span class="hidden max-w-24 min-w-0 truncate xl:inline" :title="displayName">
-            {{ displayName }}
-          </span>
-          <UIcon
-            name="i-lucide-chevron-down"
-            class="text-surface-400 hidden size-3.5 shrink-0 xl:block"
-          />
-        </template>
-        <UIcon v-else name="i-lucide-sliders-horizontal" class="size-4" />
-      </UButton>
-    </AppTooltip>
+    <template v-if="showTrigger" #default>
+      <AppTooltip :text="displayName || triggerLabel" :disabled="open">
+        <UButton
+          color="neutral"
+          :variant="loggedIn ? 'outline' : 'ghost'"
+          :aria-label="triggerLabel"
+          :class="loggedIn ? 'xl:w-auto xl:min-w-0 xl:shrink xl:px-2.5' : ''"
+          class="font-ui h-[34px] w-[34px] shrink-0 justify-center gap-1.5 rounded-md px-0 text-[13px]"
+          data-testid="app-bar-preferences"
+        >
+          <template v-if="loggedIn">
+            <img
+              :src="avatarSrc"
+              alt=""
+              class="size-5 shrink-0 rounded-full"
+              @error="$emit('avatarError')"
+            />
+            <span class="hidden max-w-24 min-w-0 truncate xl:inline" :title="displayName">
+              {{ displayName }}
+            </span>
+            <UIcon
+              name="i-lucide-chevron-down"
+              class="text-surface-400 hidden size-3.5 shrink-0 xl:block"
+            />
+          </template>
+          <UIcon v-else name="i-lucide-sliders-horizontal" class="size-4" />
+        </UButton>
+      </AppTooltip>
+    </template>
     <template #content>
       <div
         class="max-h-[calc(100dvh-4.25rem)] w-[min(19.5rem,calc(100vw-16px))] overflow-y-auto text-[13px]"
@@ -115,13 +118,24 @@
   import { useTheme } from '@/composables/useTheme';
   import AppBarLocalePicker from '@/shell/AppBarLocalePicker.vue';
   import AppBarThemePicker from '@/shell/AppBarThemePicker.vue';
-  const props = defineProps<{
-    loggedIn: boolean;
-    displayName?: string;
-    avatarSrc?: string;
-    tierLabel?: string;
-    onCloseAutoFocus: (event: Event) => void;
-  }>();
+  const props = withDefaults(
+    defineProps<{
+      loggedIn: boolean;
+      displayName?: string;
+      avatarSrc?: string;
+      tierLabel?: string;
+      showTrigger?: boolean;
+      reference?: HTMLElement;
+      onCloseAutoFocus: (event: Event) => void;
+    }>(),
+    {
+      displayName: undefined,
+      avatarSrc: undefined,
+      tierLabel: undefined,
+      showTrigger: true,
+      reference: undefined,
+    }
+  );
   defineEmits<{ avatarError: [] }>();
   const open = defineModel<boolean>('open', { required: true });
   const { t } = useI18n({ useScope: 'global' });
