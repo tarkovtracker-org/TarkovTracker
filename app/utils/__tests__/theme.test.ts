@@ -162,5 +162,21 @@ describe('theme utils', () => {
       expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
       expect(document.documentElement.style.colorScheme).toBe('dark');
     });
+    it('resolves auto mode from prefers-color-scheme before paint', () => {
+      const originalMatchMedia = window.matchMedia;
+      try {
+        window.localStorage.setItem(THEME_STORAGE_KEY, 'auto');
+        window.matchMedia = vi.fn().mockReturnValue({ matches: false }) as typeof window.matchMedia;
+        new Function(THEME_BOOT_SCRIPT)();
+        expect(document.documentElement.getAttribute('data-theme')).toBe('light');
+        expect(document.documentElement.style.colorScheme).toBe('light');
+        window.matchMedia = vi.fn().mockReturnValue({ matches: true }) as typeof window.matchMedia;
+        new Function(THEME_BOOT_SCRIPT)();
+        expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
+        expect(document.documentElement.style.colorScheme).toBe('dark');
+      } finally {
+        window.matchMedia = originalMatchMedia;
+      }
+    });
   });
 });
