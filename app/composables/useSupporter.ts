@@ -324,6 +324,7 @@ export function useSupporter() {
     loadedUserId: readonly(statusLoadedForUserId),
     error,
     isSupporter,
+    isActiveStatus,
     isActiveSubscriber,
     isSubscribed,
     billingSubscription,

@@ -3,7 +3,7 @@
   <span class="sr-only" role="status" aria-live="polite" data-testid="progress-save-status-live">
     {{ announcement }}
   </span>
-  <UPopover v-if="kind" :content="{ align: 'end', side: 'bottom', sideOffset: 10 }">
+  <UPopover v-if="kind" v-model:open="open" :content="popoverContent">
     <AppTooltip :text="label">
       <UButton
         color="neutral"
@@ -11,13 +11,13 @@
         size="md"
         :icon="presentation.icon"
         :aria-label="t('progress_save_status.indicator_aria', { status: label })"
-        :class="['h-8 w-8', presentation.iconClass]"
+        :class="['size-[34px] shrink-0 justify-center rounded-md', presentation.iconClass]"
         data-testid="progress-save-status"
         :data-status="kind"
       />
     </AppTooltip>
     <template #content>
-      <div class="w-80 space-y-3 p-4 text-sm">
+      <div class="w-[min(20rem,calc(100vw-16px))] space-y-3 p-4 text-sm">
         <p class="font-semibold" :class="presentation.titleClass">{{ label }}</p>
         <p class="text-surface-300">{{ t(descriptionKey) }}</p>
         <p v-if="localNoteKey" class="text-surface-300">{{ t(localNoteKey) }}</p>
@@ -69,6 +69,8 @@
     type ProgressSaveStatusKind,
   } from '@/composables/useProgressSaveStatus';
   import { logger } from '@/utils/logger';
+  const props = defineProps<{ onCloseAutoFocus?: (event: Event) => void }>();
+  const open = defineModel<boolean>('open', { default: false });
   type Presentation = { icon: string; iconClass: string; titleClass: string };
   const PRESENTATION: Record<ProgressSaveStatusKind, Presentation> = {
     live_updates_delayed: {
@@ -113,11 +115,21 @@
     retryTotal,
     retry,
   } = useProgressSaveStatus();
+  watch(kind, (status) => {
+    if (!status) open.value = false;
+  });
   const showExport = computed(
     () => kind.value !== 'cloud_pending' && kind.value !== 'live_updates_delayed'
   );
   const presentation = computed(() => PRESENTATION[kind.value ?? 'cloud_pending']);
   const label = computed(() => t(`progress_save_status.${kind.value ?? 'cloud_pending'}_label`));
+  const popoverContent = computed(() => ({
+    align: 'start' as const,
+    sideOffset: 10,
+    collisionPadding: 8,
+    'aria-label': label.value,
+    onCloseAutoFocus: props.onCloseAutoFocus,
+  }));
   /** Routine pending saves follow every edit; only warnings are announced. */
   const announcement = computed(() =>
     kind.value && kind.value !== 'cloud_pending' ? label.value : ''

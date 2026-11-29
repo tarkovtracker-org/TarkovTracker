@@ -19,22 +19,24 @@ await against context invalidation.
 
 ## App bar
 
-`app/shell/AppBar.vue` centers the search in the space between the sidebar and a right gutter.
-On wide layouts the gutter grows with the app area up to the current sidebar width. Compact
-layouts use 12 px of edge padding at app bar widths below 760 px and 8 px below 560 px. Search grows
-with the available space and opens across the bar on narrow screens. Activity, theme, help, and language move between
-direct controls and More as space changes. Discord and GitHub are in More at every width.
-The cloud save indicator sits next to the utilities and account controls.
-App bar dropdowns are non-modal so opening the account or utility menus leaves page scrolling intact.
+`app/shell/AppBar.vue` uses equal outer tracks on large screens to center search in the 56 px app bar.
+The left groups the sidebar toggle with cloud or local save status. The right zone groups utility
+controls (Discord, Activity for signed-in players, Help, and guest Preferences) to the left of a
+divider, followed by Supporter and Account or Sign In. On narrow mobile viewports (below 440 px),
+those utility controls collapse into a compact More menu so search, save status, Supporter, and
+Account or Sign In remain accessible without overlap. GitHub lives in the footer's Project column
+instead of the app bar. The Supporter button stays available as an icon on mobile, where the search
+icon expands the search field. Account, Preferences, and Supporter popovers use the proportional
+`font-ui` stack, leave the workspace in place, and opening one closes the other app-bar popovers.
 
 The main navigation drawer shows **Admin** after it confirms admin access for the signed-in
 account. This links to `/admin`, where route middleware independently checks access.
 
 ## Language selection
 
-The app bar shows native language names and marks the current language. The selector appears as a
-direct icon on wide layouts and as a submenu in More at narrower widths. The same menu is available under Settings >
-Preferences > App Preferences. `useLocaleSwitch` shares pending, cooldown, and error feedback
+The app bar shows native language names and marks the current language. The selector appears
+in Account for signed-in players and in Appearance & Language for guests. The setting is also
+available under Settings > Preferences > App Preferences. `useLocaleSwitch` shares pending, cooldown, and error feedback
 across these controls. One shared cache watcher and countdown timer remain active until the last selector
 unmounts. All menu entries are disabled during a switch.
 
@@ -315,8 +317,8 @@ edited, and the editor rejects reputation below the selected loyalty level's min
 
 ## Light/dark theme system
 
-**Summary**: Dark is the default and only mandatory theme; light mode is an opt-in user
-preference (issue #102). The light theme never edits component markup globally: it flips the
+**Summary**: Dark is the default. The device-local appearance preference also supports Light
+and Auto, which follows the system color scheme. The light theme flips the
 neutral `surface` ladder plus companion text/state/border tokens under `[data-theme='light']` on
 `<html>`, so every `surface-*` utility, Nuxt UI `neutral` alias, and the semantic
 `--color-bg/-text/-link` tokens re-render on a warm paper scale. Gameplay accent palettes keep
@@ -333,11 +335,12 @@ so the pre-paint boot script and the in-app `useTheme` composable read the same 
 ```text
 First paint
   → THEME_BOOT_SCRIPT (inline <head> script in nuxt.config)
-      reads tt_theme → validates value (mirrors normalizeThemeMode) → sets <html data-theme> + colorScheme
+      reads tt_theme → resolves Auto against the system setting → sets <html data-theme> + colorScheme
       → pre-hydration skeleton style block matches the light canvas (no dark flash)
 App boot
   → useTheme() restores the client-persisted mode and re-applies it idempotently
-  → toggle (AppBar sun/moon button or Settings > Preferences > App Preferences)
+  → choose a mode (AppBar Account or Appearance & Language menu, or Settings > Preferences)
+      → the app bar confirms an explicit switch to Light when the current theme resolves to Dark
       → setThemeMode persists tt_theme + sets data-theme + colorScheme atomically
 ```
 
@@ -417,5 +420,5 @@ App boot
 - `app/utils/theme.ts` — ThemeMode, normalization, storage, apply, `THEME_BOOT_SCRIPT`
 - `app/composables/useTheme.ts` — singleton state + set/toggle
 - `app/features/settings/AppPreferencesCard.vue` — theme, language, Privacy Mode, and wiki-link preference
-- `app/shell/AppBar.vue` — sun/moon toggle in the utilities group (collapses into More menu on mobile)
+- `app/shell/AppBarPreferences.vue` — app-bar theme and language preferences for both account states
 - `nuxt.config.ts` — boot script, light skeleton fallbacks, pinned `colorMode`

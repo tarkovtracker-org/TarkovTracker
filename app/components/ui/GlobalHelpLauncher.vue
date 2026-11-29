@@ -13,8 +13,8 @@
             variant="ghost"
             icon="i-lucide-circle-help"
             :aria-label="helpCommunityAriaLabel"
-            :class="buttonToneClass"
-            class="size-10 justify-center"
+            :class="[buttonToneClass, compact ? 'size-[34px] rounded-md' : 'size-10']"
+            class="justify-center"
           />
         </AppTooltip>
       </template>
@@ -126,10 +126,19 @@
     hideout: usePageHelpState('hideout'),
   };
   const buttonId = `global-help-button-${useId()}`;
-  const props = withDefaults(defineProps<{ showTrigger?: boolean; reference?: HTMLElement }>(), {
-    showTrigger: true,
-    reference: undefined,
-  });
+  const props = withDefaults(
+    defineProps<{
+      showTrigger?: boolean;
+      reference?: HTMLElement;
+      compact?: boolean;
+      onCloseAutoFocus?: (event: Event) => void;
+    }>(),
+    {
+      showTrigger: true,
+      reference: undefined,
+      onCloseAutoFocus: undefined,
+    }
+  );
   const isMenuOpen = defineModel<boolean>('open', { default: false });
   const copy = (key: string, fallback: string) => (te(key) ? t(key) : fallback);
   const resolvePageHelpKey = (path: string): PageHelpKey | null => {
@@ -173,8 +182,10 @@
   const helpPopoverContent = computed(() => ({
     align: 'end' as const,
     sideOffset: 8,
+    collisionPadding: 8,
     'aria-label': launcherTitle.value,
     onEscapeKeyDown: focusOverflowAnchor,
+    onCloseAutoFocus: props.onCloseAutoFocus,
   }));
   const launcherSummary = computed(() =>
     copy(

@@ -160,6 +160,11 @@
       icon: 'i-heroicons-sun',
       label: t('settings.appearance.theme_light', 'Light'),
     },
+    {
+      value: 'auto',
+      icon: 'i-lucide-monitor',
+      label: t('app_bar.theme_auto'),
+    },
   ]);
   const preferencesStore = usePreferencesStore();
   const privacyModeLabelId = 'settings-privacy-mode-label';

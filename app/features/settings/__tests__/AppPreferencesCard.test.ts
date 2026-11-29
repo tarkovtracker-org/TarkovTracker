@@ -131,13 +131,14 @@ describe('AppPreferencesCard', () => {
       vi.useRealTimers();
     }
   });
-  it('renders dark and light options in a fieldset', () => {
+  it('renders dark, light, and auto options in a fieldset', () => {
     const wrapper = mountCard();
     expect(wrapper.find('fieldset').exists()).toBe(true);
     const options = wrapper.findAll('input[type="radio"]');
-    expect(options).toHaveLength(2);
+    expect(options).toHaveLength(3);
     expect(wrapper.text()).toContain('settings.appearance.theme_dark');
     expect(wrapper.text()).toContain('settings.appearance.theme_light');
+    expect(wrapper.text()).toContain('app_bar.theme_auto');
   });
   it('stacks the selector below the copy on mobile without shrinking the controls', () => {
     const wrapper = mountCard();
@@ -150,7 +151,7 @@ describe('AppPreferencesCard', () => {
   it('uses a separate offset focus outline without replacing the selection ring', () => {
     const wrapper = mountCard();
     const labels = wrapper.findAll('fieldset label');
-    expect(labels).toHaveLength(2);
+    expect(labels).toHaveLength(3);
     for (const label of labels) {
       expect(label.classes()).toContain('focus-within:outline-2');
       expect(label.classes()).toContain('focus-within:outline-offset-2');
@@ -178,6 +179,11 @@ describe('AppPreferencesCard', () => {
     const wrapper = mountCard();
     await wrapper.findAll('input[type="radio"]')[1]!.trigger('change');
     expect(setters.setThemeMode).toHaveBeenCalledWith('light');
+  });
+  it('selects automatic mode when the Auto option is changed', async () => {
+    const wrapper = mountCard();
+    await wrapper.findAll('input[type="radio"]')[2]!.trigger('change');
+    expect(setters.setThemeMode).toHaveBeenCalledWith('auto');
   });
   it('selects dark mode when the dark option is changed', async () => {
     mockState.themeMode = 'light';
