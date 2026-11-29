@@ -19,9 +19,9 @@ await against context invalidation.
 
 ## App bar
 
-`app/shell/AppBar.vue` uses equal outer tracks to center search in the desktop app bar.
-The left groups the sidebar toggle with cloud or local save status. The right pairs Supporter
-with Account or Sign In and exposes Help and, when signed in, Activity. Help includes Discord
+`app/shell/AppBar.vue` uses equal outer tracks to center search in the 54 px desktop app bar.
+The left groups the sidebar toggle with cloud or local save status. Supporter leads the right zone,
+followed by a divider, Activity for signed-in players, Help, and Account or Sign In. Help includes Discord
 and GitHub. The Supporter button stays available as an icon on mobile, where the search icon
 expands the search field. Account, Preferences, and Supporter popovers leave the workspace
 in place and opening a popover closes the other app-bar popovers.

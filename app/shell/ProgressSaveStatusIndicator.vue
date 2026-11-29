@@ -11,7 +11,7 @@
         size="md"
         :icon="presentation.icon"
         :aria-label="t('progress_save_status.indicator_aria', { status: label })"
-        :class="['size-[34px] shrink-0 justify-center rounded-lg', presentation.iconClass]"
+        :class="['size-[34px] shrink-0 justify-center rounded-md', presentation.iconClass]"
         data-testid="progress-save-status"
         :data-status="kind"
       />

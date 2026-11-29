@@ -13,7 +13,7 @@
             variant="ghost"
             icon="i-lucide-circle-help"
             :aria-label="helpCommunityAriaLabel"
-            :class="[buttonToneClass, compact ? 'size-[34px] rounded-lg' : 'size-10']"
+            :class="[buttonToneClass, compact ? 'size-[34px] rounded-md' : 'size-10']"
             class="justify-center"
           />
         </AppTooltip>

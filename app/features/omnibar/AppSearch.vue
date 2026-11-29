@@ -28,7 +28,7 @@
       :style="{ '--app-search-shortcut-padding': shortcutPadding }"
       :ui="{
         base: [
-          'h-10',
+          'h-[34px] rounded-md bg-[#16161a] ring-[#26262a] light:bg-surface-800 light:ring-surface-700',
           !isFocused &&
             'max-md:h-[34px] max-md:px-0 max-md:text-transparent max-md:placeholder:text-transparent',
           !draft && 'md:@min-[320px]/search:pe-(--app-search-shortcut-padding)',

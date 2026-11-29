@@ -1,12 +1,12 @@
 <template>
   <header
-    class="@container fixed top-0 right-0 z-30 h-(--shell-bar-h) border-b"
+    class="light:bg-surface-900 @container fixed top-0 right-0 z-30 h-(--shell-bar-h) border-b bg-[#121214] font-[system-ui]"
     :class="modeHeaderClass"
   >
     <div
       class="grid h-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-1 px-1.5 md:grid-cols-[minmax(0,1fr)_clamp(204px,calc(100%_-_508px),520px)_minmax(0,1fr)] md:px-2 @max-[285px]:gap-0 @max-[285px]:px-0.5 @min-[1100px]:gap-2 @min-[1100px]:px-3"
     >
-      <div class="flex items-center gap-0.5 justify-self-start">
+      <div class="flex items-center gap-0.5 justify-self-start @min-[720px]:gap-2">
         <AppTooltip :text="t('navigation_drawer.toggle')">
           <UButton
             :icon="drawerToggleIcon"
@@ -14,10 +14,14 @@
             color="neutral"
             :aria-label="t('navigation_drawer.toggle')"
             :aria-expanded="!isDrawerCollapsed"
-            class="size-[34px] shrink-0 justify-center rounded-lg"
+            class="size-[34px] shrink-0 justify-center rounded-md"
             @click.stop="changeNavigationDrawer"
           />
         </AppTooltip>
+        <span
+          class="light:bg-surface-700 hidden h-[18px] w-px shrink-0 bg-[#26262a] @min-[720px]:block"
+          aria-hidden="true"
+        />
         <ProgressSaveStatusIndicator
           v-model:open="syncOpen"
           :on-close-auto-focus="restorePanelFocus"
@@ -44,8 +48,21 @@
         />
       </div>
       <div
+        ref="rightControls"
         class="flex max-w-full min-w-0 items-center gap-0.5 justify-self-end @max-[285px]:gap-0 @min-[1000px]:gap-1"
       >
+        <AppBarSupporter
+          v-model:open="supportOpen"
+          :tier-label="supporterBadgeLabel"
+          :icon="supporterBadgeIcon"
+          :logged-in="isLoggedIn"
+          :anchor="rightControls"
+          :on-close-auto-focus="restorePanelFocus"
+        />
+        <span
+          class="light:bg-surface-700 mx-0.5 h-[18px] w-px shrink-0 bg-[#2a2a2f] @min-[1000px]:mx-1"
+          aria-hidden="true"
+        />
         <UPopover v-if="isLoggedIn" v-model:open="activityOpen" :content="activityContent">
           <AppTooltip :text="t('common.activity_log')" :disabled="activityOpen">
             <UButton
@@ -53,12 +70,12 @@
               variant="ghost"
               icon="i-lucide-bell"
               :aria-label="t('common.activity_log')"
-              class="relative size-[34px] shrink-0 justify-center rounded-lg"
+              class="relative size-[34px] shrink-0 justify-center rounded-md"
             >
               <span
                 v-if="activityLogStore.hasUnread"
                 aria-hidden="true"
-                class="bg-error-500 ring-surface-900 absolute top-1.5 right-1.5 size-2 rounded-full ring-2"
+                class="light:bg-primary-800 light:ring-surface-900 absolute top-1.5 right-1.5 size-1.5 rounded-full bg-[#e5b95c] ring-2 ring-[#121214]"
               />
             </UButton>
           </AppTooltip>
@@ -79,17 +96,6 @@
           :logged-in="false"
           :on-close-auto-focus="restorePanelFocus"
         />
-        <span
-          class="bg-surface-700/60 mx-0.5 h-5 w-px shrink-0 @min-[1000px]:mx-1"
-          aria-hidden="true"
-        />
-        <AppBarSupporter
-          v-model:open="supportOpen"
-          :tier-label="supporterBadgeLabel"
-          :icon="supporterBadgeIcon"
-          :logged-in="isLoggedIn"
-          :on-close-auto-focus="restorePanelFocus"
-        />
         <AppBarPreferences
           v-if="isLoggedIn"
           v-model:open="preferencesOpen"
@@ -104,10 +110,13 @@
           v-else
           to="/login"
           :aria-label="t('app_bar.login_aria')"
-          class="bg-primary-500 light:bg-primary-800 hover:bg-primary-400 light:hover:bg-primary-900 border-primary-500 light:border-primary-800 text-surface-950 focus-visible:outline-primary-300 flex h-[34px] w-[34px] shrink-0 items-center justify-center gap-1.5 rounded-lg border text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 @min-[1180px]:w-auto @min-[1180px]:px-2.5"
+          class="light:bg-surface-800 light:hover:bg-surface-700 light:border-surface-700 text-surface-50 focus-visible:outline-primary-300 flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-md border border-[#26262a] bg-[#1b1b20] text-xs font-medium transition-colors hover:bg-[#232329] focus-visible:outline-2 focus-visible:outline-offset-2 max-md:@min-[300px]:w-auto max-md:@min-[300px]:px-3 @min-[1180px]:w-auto @min-[1180px]:px-3"
         >
-          <UIcon name="i-lucide-log-in" class="size-4 shrink-0" />
-          <span class="hidden whitespace-nowrap @min-[1180px]:inline">
+          <UIcon
+            name="i-lucide-log-in"
+            class="size-4 shrink-0 max-md:@min-[300px]:hidden @min-[1180px]:hidden"
+          />
+          <span class="hidden whitespace-nowrap max-md:@min-[300px]:inline @min-[1180px]:inline">
             {{ t('app_bar.sign_in') }}
           </span>
         </NuxtLink>
@@ -149,6 +158,7 @@
   const helpOpen = panelModel('help');
   const preferencesOpen = panelModel('preferences');
   const supportOpen = panelModel('support');
+  const rightControls = useTemplateRef<HTMLElement>('rightControls');
   const syncOpen = panelModel('sync');
   const { kind: saveStatusKind } = useProgressSaveStatus();
   const restorePanelFocus = (event: Event) => {
@@ -193,11 +203,11 @@
   );
   const currentMode = computed(() => tarkovStore.getCurrentGameMode());
   const modeHeaderClass = computed(() => {
-    if (currentMode.value === GAME_MODES.PVE) return 'border-pve-700/60 bg-surface-900';
+    if (currentMode.value === GAME_MODES.PVE) return 'border-pve-700/60';
     if (currentMode.value === GAME_MODES.SEASONAL) {
-      return 'border-warning-700/60 bg-surface-900';
+      return 'border-warning-700/60';
     }
-    return 'border-pvp-700/60 bg-surface-900';
+    return 'border-[#d4a853]/28 light:border-pvp-700/60';
   });
   const { activeTier, isActiveStatus } = useSupporter();
   const supporterTier = computed(() =>
@@ -218,13 +228,13 @@
   const supporterBadgeIcon = computed(() => {
     switch (supporterTier.value) {
       case 'chad':
-        return 'i-mdi-crown';
+        return 'i-mdi-diamond';
       case 'timmy':
         return 'i-mdi-star';
       case 'scav':
         return 'i-mdi-shield-star';
       default:
-        return 'i-lucide-shield';
+        return 'i-lucide-heart';
     }
   });
   const { $supabase } = useNuxtApp();

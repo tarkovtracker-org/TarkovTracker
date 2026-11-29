@@ -290,8 +290,7 @@ export default defineNuxtConfig({
       style: [
         {
           textContent: [
-            `:root{--shell-w:${SHELL_DRAWER_EXPANDED_WIDTH};--shell-bar-h:3.5rem}`,
-            '@media(width >= 640px){:root{--shell-bar-h:4rem}}',
+            `:root{--shell-w:${SHELL_DRAWER_EXPANDED_WIDTH};--shell-bar-h:54px}`,
             'body{background:var(--color-surface-950,hsl(0 0% 4%))}',
             // Light theme pre-hydration: match the warm-paper surface values from
             // tailwind.css so the skeleton never flashes dark for light-theme users.

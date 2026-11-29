@@ -5,9 +5,14 @@
       tabindex="0"
       :aria-label="label"
       role="img"
-      class="text-success-400 flex size-[34px] shrink-0 items-center justify-center rounded-lg"
+      class="text-success-400 flex h-[34px] w-[34px] shrink-0 items-center justify-center gap-1.5 rounded-md @min-[720px]:w-auto @min-[720px]:px-2"
     >
-      <UIcon name="i-lucide-cloud" class="size-4" />
+      <UIcon name="i-lucide-cloud" class="size-3.5 shrink-0" />
+      <span
+        class="text-surface-400 hidden text-[11px] font-medium whitespace-nowrap @min-[720px]:inline"
+      >
+        {{ t('app_bar.cloud_sync_short') }}
+      </span>
     </span>
     <UButton
       v-else
@@ -16,8 +21,12 @@
       variant="ghost"
       icon="i-lucide-cloud-off"
       :aria-label="label"
-      class="text-surface-400 size-[34px] shrink-0 justify-center rounded-lg"
-    />
+      class="text-surface-400 h-[34px] w-[34px] shrink-0 justify-center gap-1.5 rounded-md px-0 @min-[720px]:w-auto @min-[720px]:px-2"
+    >
+      <span class="hidden text-[11px] font-medium whitespace-nowrap @min-[720px]:inline">
+        {{ t('app_bar.local_only') }}
+      </span>
+    </UButton>
   </AppTooltip>
 </template>
 <script setup lang="ts">

@@ -1,20 +1,24 @@
 <template>
   <div role="group" :aria-label="t('settings.appearance.theme')">
-    <p class="text-surface-50 mb-1.5 font-medium">{{ t('settings.appearance.theme') }}</p>
-    <div class="bg-surface-950/50 grid grid-cols-3 gap-0.5 rounded-lg p-0.5">
-      <UButton
-        v-for="option in themeOptions"
-        :key="option.mode"
-        :icon="option.icon"
-        :variant="mode === option.mode ? 'soft' : 'ghost'"
-        :aria-pressed="mode === option.mode"
-        color="neutral"
-        size="xs"
-        class="justify-center"
-        @click="chooseTheme(option.mode, $event)"
+    <div class="flex flex-wrap items-center justify-between gap-1.5">
+      <p class="text-surface-50 font-medium">{{ t('settings.appearance.theme') }}</p>
+      <div
+        class="light:border-surface-700 light:bg-surface-800 inline-flex flex-wrap gap-0.5 rounded-md border border-[#26262a] bg-[#101013] p-0.5"
       >
-        {{ option.label }}
-      </UButton>
+        <UButton
+          v-for="option in themeOptions"
+          :key="option.mode"
+          :icon="option.icon"
+          :variant="mode === option.mode ? 'soft' : 'ghost'"
+          :aria-pressed="mode === option.mode"
+          color="neutral"
+          size="xs"
+          class="justify-center rounded-sm px-2 text-[11px]"
+          @click="chooseTheme(option.mode, $event)"
+        >
+          {{ option.label }}
+        </UButton>
+      </div>
     </div>
     <div
       v-if="confirmLight"
