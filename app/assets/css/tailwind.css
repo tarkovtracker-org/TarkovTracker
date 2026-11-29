@@ -83,6 +83,12 @@ html.no-smooth-scroll {
   --color-brand-800: var(--color-primary-800);
   --color-brand-900: var(--color-primary-900);
   --color-brand-950: var(--color-primary-950);
+  /* Supporter tactical gold accent */
+  --color-supporter-300: #efc46c;
+  --color-supporter-400: #ecc16b;
+  --color-supporter-500: #e5b356;
+  --color-supporter-600: #e2b355;
+  --color-supporter-ink: #141416;
   /* Accent — deep forest/teal drawn from legacy UI */
   --color-accent-50: hsl(180 14% 94%);
   --color-accent-100: hsl(180 14% 86%);
@@ -1121,6 +1127,8 @@ summary {
   --color-pve-200: var(--color-pve-950);
   --color-pve-300: var(--color-pve-900);
   --color-pve-400: var(--color-pve-900);
+  --color-supporter-300: var(--color-primary-800);
+  --color-supporter-500: var(--color-primary-700);
   /* Bare Nuxt UI accent aliases back `text-primary`, `bg-primary/10`, `ring-primary`, ... */
   --ui-primary: var(--color-primary-800);
   --ui-accent: var(--color-accent-800);

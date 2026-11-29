@@ -5,7 +5,7 @@
       variant="ghost"
       icon="i-lucide-languages"
       block
-      class="justify-start"
+      class="light:hover:bg-surface-800/70 justify-start rounded-md px-2 text-[13px] font-medium hover:bg-white/[0.05]"
       :aria-expanded="showLocales"
       :aria-controls="localeListId"
       @click="showLocales = !showLocales"
@@ -22,7 +22,7 @@
     <div
       v-show="showLocales"
       :id="localeListId"
-      class="border-surface-700/60 mt-1 grid max-h-48 overflow-y-auto rounded-lg border p-1"
+      class="light:border-surface-700/60 mt-1 grid max-h-48 overflow-y-auto rounded-md border border-white/[0.08] p-1"
       :aria-busy="pending"
     >
       <UButton
@@ -33,7 +33,7 @@
         size="sm"
         :disabled="isDisabled(code)"
         :aria-pressed="code === locale"
-        class="justify-between"
+        class="light:hover:bg-surface-800/70 justify-between rounded-sm text-xs hover:bg-white/[0.05]"
         @click="selectLocale(code)"
       >
         {{ getLocaleNativeName(code) }}

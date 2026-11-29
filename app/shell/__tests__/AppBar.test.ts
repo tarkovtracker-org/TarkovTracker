@@ -384,29 +384,41 @@ describe('AppBar workspace and supporter controls', () => {
     mockIsLightThemeRef.value = false;
     mockSetThemeMode.mockClear();
   });
-  it('keeps Supporter, Discord, Preferences, Help, and sign-in available to guests', async () => {
+  it('keeps utilities before the primary Supporter and sign-in actions for guests', async () => {
     const wrapper = await mountAppBar();
-    expect(wrapper.get('[data-testid="app-bar-supporter"]').text()).toBe('common.supporter');
     const discord = wrapper.get('[data-testid="app-bar-discord"]');
     expect(discord.attributes('href')).toBe('https://discord.gg/M8nBgA2sT6');
     expect(discord.attributes('target')).toBe('_blank');
     expect(discord.attributes('rel')).toContain('noopener');
-    expect(wrapper.get('[data-testid="app-bar-preferences"]').attributes('aria-label')).toBe(
-      'app_bar.preferences'
-    );
+    const preferences = wrapper.get('[data-testid="app-bar-preferences"]');
+    expect(preferences.attributes('aria-label')).toBe('app_bar.preferences');
+    const supporter = wrapper.get('[data-testid="app-bar-supporter"]');
+    expect(supporter.text()).toBe('common.supporter');
+    const signIn = wrapper.get('[aria-label="app_bar.login_aria"]');
+    expect(signIn.attributes('href')).toBe('/login');
+    expect(
+      discord.element.compareDocumentPosition(supporter.element) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    expect(
+      preferences.element.compareDocumentPosition(supporter.element) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    expect(
+      supporter.element.compareDocumentPosition(signIn.element) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
     expect(wrapper.find('global-help-launcher-stub').exists()).toBe(true);
-    expect(wrapper.get('[aria-label="app_bar.login_aria"]').attributes('href')).toBe('/login');
     expect(wrapper.find('[aria-label="common.activity_log"]').exists()).toBe(false);
     expect(wrapper.find('[aria-label="common.more"]').exists()).toBe(false);
     wrapper.unmount();
   });
-  it('opens Supporter without leaving the current view and closes Preferences', async () => {
+  it('opens Supporter with the guest notice and closes Preferences', async () => {
     const wrapper = await mountAppBar();
     await openPreferences(wrapper);
     expect(wrapper.text()).toContain('app_bar.local_session');
     await wrapper.get('[data-testid="app-bar-supporter"]').trigger('click');
     expect(wrapper.findAll('[role="dialog"]')).toHaveLength(1);
     expect(wrapper.text()).not.toContain('app_bar.local_session');
+    expect(wrapper.text()).toContain('app_bar.supporter_guest');
     expect(wrapper.text()).toContain('app_bar.supporter_cta');
     expect(wrapper.get('[role="dialog"] a').attributes('href')).toBe('/supporter');
     wrapper.unmount();
@@ -416,12 +428,20 @@ describe('AppBar workspace and supporter controls', () => {
     supporterTierRef.value = 'chad';
     supporterActiveRef.value = true;
     const wrapper = await mountAppBar();
-    expect(wrapper.find('[aria-label="common.activity_log"]').exists()).toBe(true);
+    const activity = wrapper.get('[aria-label="common.activity_log"]');
     const button = wrapper.get('[data-testid="app-bar-supporter"]');
+    const account = wrapper.get('[data-testid="app-bar-preferences"]');
+    expect(
+      activity.element.compareDocumentPosition(button.element) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    expect(
+      button.element.compareDocumentPosition(account.element) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
     expect(button.text()).toBe('Chad');
     await button.trigger('click');
     expect(wrapper.text()).toContain('app_bar.manage_supporter');
     expect(wrapper.text()).not.toContain('app_bar.supporter_cta');
+    expect(wrapper.text()).not.toContain('app_bar.supporter_guest');
     await openPreferences(wrapper);
     expect(wrapper.find('[role="dialog"] a[href="/supporter"]').exists()).toBe(false);
     wrapper.unmount();
@@ -456,11 +476,16 @@ describe('AppBar workspace and supporter controls', () => {
     expect(wrapper.find('[role="dialog"]').exists()).toBe(false);
     wrapper.unmount();
   });
-  it('switches to Light mode immediately with a transition from Preferences', async () => {
+  it('confirms Light before applying it from an Auto session resolving to dark', async () => {
     mockThemeModeRef.value = 'auto';
     const wrapper = await mountAppBar();
     await openPreferences(wrapper);
     await findButton(wrapper, 'settings.appearance.theme_light').trigger('click');
+    expect(mockSetThemeMode).not.toHaveBeenCalled();
+    await findButton(wrapper, 'common.cancel').trigger('click');
+    expect(wrapper.text()).not.toContain('app_bar.confirm_light');
+    await findButton(wrapper, 'settings.appearance.theme_light').trigger('click');
+    await findButton(wrapper, 'app_bar.switch_to_light').trigger('click');
     expect(mockSetThemeMode).toHaveBeenCalledWith('light', { transition: true });
     wrapper.unmount();
   });

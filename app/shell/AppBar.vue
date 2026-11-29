@@ -14,7 +14,7 @@
             color="neutral"
             :aria-label="t('navigation_drawer.toggle')"
             :aria-expanded="!isDrawerCollapsed"
-            class="size-8 shrink-0 justify-center rounded-md sm:size-9"
+            class="size-[34px] shrink-0 justify-center rounded-md"
             @click.stop="changeNavigationDrawer"
           />
         </AppTooltip>
@@ -44,15 +44,6 @@
         ref="rightControls"
         class="flex max-w-full min-w-0 items-center gap-0.5 justify-self-end sm:gap-1"
       >
-        <AppBarSupporter
-          v-model:open="supportOpen"
-          :tier-label="supporterBadgeLabel"
-          :icon="supporterBadgeIcon"
-          :logged-in="isLoggedIn"
-          :anchor="rightControls"
-          :on-close-auto-focus="restorePanelFocus"
-        />
-        <span class="bg-surface-700/60 mx-0.5 h-4 w-px shrink-0 sm:mx-1" aria-hidden="true" />
         <AppTooltip :text="t('footer.call_to_action.discord')">
           <UButton
             to="https://discord.gg/M8nBgA2sT6"
@@ -62,7 +53,7 @@
             variant="ghost"
             icon="i-mdi-discord"
             :aria-label="t('footer.call_to_action.discord')"
-            class="size-8 shrink-0 justify-center rounded-md sm:size-9"
+            class="size-[34px] shrink-0 justify-center rounded-md"
             data-testid="app-bar-discord"
           />
         </AppTooltip>
@@ -73,12 +64,12 @@
               variant="ghost"
               icon="i-lucide-bell"
               :aria-label="t('common.activity_log')"
-              class="relative size-8 shrink-0 justify-center rounded-md sm:size-9"
+              class="relative size-[34px] shrink-0 justify-center rounded-md"
             >
               <span
                 v-if="activityLogStore.hasUnread"
                 aria-hidden="true"
-                class="bg-primary-400 light:bg-primary-800 ring-surface-900 absolute top-1.5 right-1.5 size-1.5 rounded-full ring-2"
+                class="bg-supporter-500 ring-surface-900 absolute top-1.5 right-1.5 size-1.5 rounded-full ring-2"
               />
             </UButton>
           </AppTooltip>
@@ -93,20 +84,35 @@
           :on-close-auto-focus="restorePanelFocus"
         />
         <AppBarPreferences
-          :key="isLoggedIn ? 'auth' : 'guest'"
+          v-if="!isLoggedIn"
           v-model:open="preferencesOpen"
+          :logged-in="false"
+          :on-close-auto-focus="restorePanelFocus"
+        />
+        <span class="bg-surface-700/60 mx-0.5 h-4 w-px shrink-0 sm:mx-1" aria-hidden="true" />
+        <AppBarSupporter
+          v-model:open="supportOpen"
+          :tier-label="supporterBadgeLabel"
+          :icon="supporterBadgeIcon"
           :logged-in="isLoggedIn"
-          :display-name="isLoggedIn ? userDisplayName : undefined"
-          :avatar-src="isLoggedIn ? effectiveAvatarSrc : undefined"
-          :tier-label="isLoggedIn ? supporterBadgeLabel : undefined"
+          :anchor="rightControls"
+          :on-close-auto-focus="restorePanelFocus"
+        />
+        <AppBarPreferences
+          v-if="isLoggedIn"
+          v-model:open="preferencesOpen"
+          :logged-in="true"
+          :display-name="userDisplayName"
+          :avatar-src="effectiveAvatarSrc"
+          :tier-label="supporterBadgeLabel"
           :on-close-auto-focus="restorePanelFocus"
           @avatar-error="handleAvatarError"
         />
         <NuxtLink
-          v-if="!isLoggedIn"
+          v-else
           to="/login"
           :aria-label="t('app_bar.login_aria')"
-          class="bg-surface-800 hover:bg-surface-700 border-surface-700 text-surface-50 focus-visible:outline-primary-300 flex h-8 w-8 shrink-0 items-center justify-center rounded-md border text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 sm:h-9 sm:w-9 xl:w-auto xl:px-3"
+          class="font-ui bg-surface-800 hover:bg-surface-700 border-surface-700 text-surface-50 focus-visible:outline-primary-300 flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-md border text-[13px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 xl:w-auto xl:px-3"
         >
           <UIcon name="i-lucide-log-in" class="size-4 shrink-0 xl:hidden" />
           <span class="hidden whitespace-nowrap xl:inline">

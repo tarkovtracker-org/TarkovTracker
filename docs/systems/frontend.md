@@ -20,11 +20,12 @@ await against context invalidation.
 ## App bar
 
 `app/shell/AppBar.vue` uses equal outer tracks on large screens to center search in the 56 px app bar.
-The left groups the sidebar toggle with cloud or local save status. Supporter leads the right zone,
-followed by a divider, Discord, Activity for signed-in players, Help, and Account or Preferences + Sign In.
-GitHub lives in the footer's Project column instead of the app bar. The Supporter button stays available as
-an icon on mobile, where the search icon expands the search field. Account, Preferences, and Supporter
-popovers leave the workspace in place and opening a popover closes the other app-bar popovers.
+The left groups the sidebar toggle with cloud or local save status. The right zone groups utility
+controls (Discord, Activity for signed-in players, Help, and guest Preferences) to the left of a
+divider, followed by Supporter and Account or Sign In. GitHub lives in the footer's Project column
+instead of the app bar. The Supporter button stays available as an icon on mobile, where the search
+icon expands the search field. Account, Preferences, and Supporter popovers use the proportional
+`font-ui` stack, leave the workspace in place, and opening one closes the other app-bar popovers.
 
 The main navigation drawer shows **Admin** after it confirms admin access for the signed-in
 account. This links to `/admin`, where route middleware independently checks access.
@@ -337,6 +338,7 @@ First paint
 App boot
   → useTheme() restores the client-persisted mode and re-applies it idempotently
   → choose a mode (AppBar Account or Appearance & Language menu, or Settings > Preferences)
+      → the app bar confirms an explicit switch to Light when the current theme resolves to Dark
       → setThemeMode persists tt_theme + sets data-theme + colorScheme atomically
 ```
 
