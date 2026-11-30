@@ -21,6 +21,38 @@ For up to 24 hours, retrying a failed request with the same selection in the sam
 same attempt ID. The route scopes that ID to the signed-in user before passing it to Stripe as
 an idempotency key. Clients served before this change can still omit the ID.
 
+#### Supporter funnel reporting
+
+In GA4 Explore, create a closed funnel starting with `page_view` on the `/supporter` page
+(`Page path and screen class` equals `/supporter`). Follow with `support_offer_click`,
+`support_checkout_request`, and `support_checkout_created`. Use indirectly followed steps
+within one day and break down by device category. For the dashboard entry path, start with
+`support_banner_impression`, then `support_banner_click`, then the support page.
+
+For the sign-in step, create a separate funnel from `support_offer_click` with
+`login_required = yes` to `support_login_complete` and then `support_checkout_request`.
+Register event-scoped custom dimensions for `login_required`, `offer_type`, `tier`, and
+`billing_interval` before collecting the baseline. Review `support_checkout_error` alongside
+the handoff rate. GA4 measures the opted-in audience on browsers where its tag loads. A GA4
+handoff means Checkout returned a redirect URL.
+
+For paid, expired, open, and completed-unpaid Checkout Sessions, run the aggregate Stripe report
+with the live TarkovTracker account's restricted key (Checkout Sessions read access only).
+Inject `STRIPE_REPORTING_KEY` from the operator's secret store. The key stays out of app and CI
+configuration.
+
+```sh
+node scripts/ops/supporter-checkout-funnel.mjs YYYY-MM-DD YYYY-MM-DD
+```
+
+The report uses UTC session creation dates, with an exclusive end. Use weekly cohorts and a
+rolling 90-day view ending at least a week ago so payment outcomes have time to settle. Divide
+paid sessions by created sessions for that cohort. A session can expire without a payment
+attempt, and a completed-unpaid session can still settle. The report counts sessions, including
+repeat tips and new subscription checkouts. Renewals, refunds and disputes are tracked in Stripe
+Billing and Payments. Use each system's own denominator because Stripe includes payments from
+people who declined GA4 consent and people who never returned from Checkout.
+
 ### Stripe webhook (Supabase Edge Function `stripe-webhook`)
 
 Receipt completion, fenced retries, migration-before-handler rollout and historical receipt

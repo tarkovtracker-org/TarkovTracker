@@ -3,6 +3,10 @@ import {
   type AnalyticsConsentStatus,
 } from '@/composables/useAnalyticsConsent';
 import {
+  googleAnalyticsReady,
+  useSupporterFunnelAnalytics,
+} from '@/composables/useSupporterFunnelAnalytics';
+import {
   getAnalyticsPageLocation,
   getAnalyticsPagePath,
   getAnalyticsReferrer,
@@ -43,6 +47,7 @@ export default defineNuxtPlugin(() => {
   }
   const router = useRouter();
   const { state } = useAnalyticsConsent();
+  const { flushLoginComplete } = useSupporterFunnelAnalytics();
   let hasConfiguredTracker = false;
   let lastTrackedPageLocation: string | null = null;
   let scriptLoadPromise: Promise<void> | null = null;
@@ -52,6 +57,7 @@ export default defineNuxtPlugin(() => {
   };
   const setGoogleAnalyticsReady = (value: boolean) => {
     window.__ttGoogleAnalyticsReady = value;
+    googleAnalyticsReady.value = value;
   };
   const loadScript = async () => {
     if (scriptLoadPromise) {
@@ -118,7 +124,6 @@ export default defineNuxtPlugin(() => {
       transport_type: 'beacon',
     });
     hasConfiguredTracker = true;
-    setGoogleAnalyticsReady(true);
   };
   const trackPageView = (route = router.currentRoute.value) => {
     if (!hasConfiguredTracker || state.value.status !== 'accepted') {
@@ -161,6 +166,8 @@ export default defineNuxtPlugin(() => {
       return;
     }
     trackPageView();
+    setGoogleAnalyticsReady(true);
+    flushLoginComplete();
   };
   setDisabled(state.value.status !== 'accepted');
   setGoogleAnalyticsReady(false);

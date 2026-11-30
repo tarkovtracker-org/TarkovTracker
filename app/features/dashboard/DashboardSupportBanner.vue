@@ -1,5 +1,5 @@
 <template>
-  <div v-if="variant" class="mb-3" data-testid="dashboard-support-banner">
+  <div v-if="variant" ref="banner" class="mb-3" data-testid="dashboard-support-banner">
     <div
       class="border-success-500/40 border-l-success-500 bg-success-500/10 light:border-success-600/40 light:border-l-success-600 light:bg-success-100 rounded-lg border border-l-4 px-3 py-3"
     >
@@ -45,9 +45,10 @@
   </div>
 </template>
 <script setup lang="ts">
-  import { useNow, useStorage } from '@vueuse/core';
+  import { useIntersectionObserver, useNow, useStorage } from '@vueuse/core';
   import { useAnalyticsEvents } from '@/composables/useAnalyticsEvents';
   import { useSupporter } from '@/composables/useSupporter';
+  import { useSupporterFunnelAnalytics } from '@/composables/useSupporterFunnelAnalytics';
   import { resolveSupportBanner } from '@/features/dashboard/supportBanner';
   import { STORAGE_KEYS } from '@/utils/storageKeys';
   const props = defineProps<{ completedTasks: number }>();
@@ -55,6 +56,17 @@
   const { $supabase } = useNuxtApp();
   const { supporter, loadedUserId } = useSupporter();
   const { trackEvent } = useAnalyticsEvents();
+  const { ready, track } = useSupporterFunnelAnalytics();
+  const banner = useTemplateRef('banner');
+  const bannerVisible = ref(false);
+  useIntersectionObserver(
+    banner,
+    ([entry]) => {
+      bannerVisible.value = (entry?.intersectionRatio ?? 0) >= 0.5;
+    },
+    { threshold: 0.5 }
+  );
+  let impressionTracked = false;
   const dismissedAt = useStorage<string | null>(STORAGE_KEYS.supportBannerDismissedAt, null);
   const now = useNow({ interval: 1000 });
   const variant = computed(() =>
@@ -68,6 +80,10 @@
       nowMs: now.value.getTime(),
     })
   );
+  watch([variant, bannerVisible, ready], ([currentVariant, visible, analyticsReady]) => {
+    if (!currentVariant || !visible || !analyticsReady || impressionTracked) return;
+    impressionTracked = track('support_banner_impression', { variant: currentVariant });
+  });
   function dismiss() {
     trackEvent('support_banner_dismiss', { variant: variant.value });
     dismissedAt.value = new Date().toISOString();
