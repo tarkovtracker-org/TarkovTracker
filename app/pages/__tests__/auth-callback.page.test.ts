@@ -12,6 +12,7 @@ const {
   toastAddMock,
   trackSupporterFunnelMock,
   trackLoginSucceededMock,
+  trackCallbackMock,
 } = vi.hoisted(() => ({
   clearPendingLoginProviderMock: vi.fn(),
   navigateToMock: vi.fn(() => Promise.resolve()),
@@ -19,6 +20,7 @@ const {
   toastAddMock: vi.fn(),
   trackSupporterFunnelMock: vi.fn(),
   trackLoginSucceededMock: vi.fn(),
+  trackCallbackMock: vi.fn(),
 }));
 const mockState = reactive({
   isLoggedIn: false,
@@ -54,6 +56,9 @@ vi.mock('@/composables/useProductAnalytics', () => ({
     trackLoginSucceeded: trackLoginSucceededMock,
   }),
 }));
+vi.mock('@/composables/useOAuthCallbackAnalytics', () => ({
+  useOAuthCallbackAnalytics: () => ({ trackCallback: trackCallbackMock }),
+}));
 vi.mock('@/composables/useSupporterFunnelAnalytics', () => ({
   useSupporterFunnelAnalytics: () => ({ trackLoginComplete: trackSupporterFunnelMock }),
 }));
@@ -69,6 +74,7 @@ describe('auth callback page', () => {
     navigateToMock.mockClear();
     toastAddMock.mockClear();
     trackLoginSucceededMock.mockClear();
+    trackCallbackMock.mockClear();
     trackSupporterFunnelMock.mockClear();
     readyMock.mockReset().mockResolvedValue(undefined);
     vi.useFakeTimers();
@@ -173,6 +179,7 @@ describe('auth callback page', () => {
     expect(toastAddMock).not.toHaveBeenCalled();
     completion.reject(new Error('invalid_grant'));
     await flushPromises();
+    expect(trackCallbackMock.mock.calls).toEqual([['arrived'], ['session_error']]);
     expect(toastAddMock).toHaveBeenCalledWith(
       expect.objectContaining({ description: 'invalid_grant' })
     );
@@ -198,6 +205,7 @@ describe('auth callback page', () => {
     });
     await vi.advanceTimersByTimeAsync(5500);
     await flushPromises();
+    expect(trackCallbackMock.mock.calls).toEqual([['arrived'], ['session_timeout']]);
     expect(trackLoginSucceededMock).not.toHaveBeenCalled();
     expect(clearPendingLoginProviderMock).toHaveBeenCalledTimes(1);
     expect(navigateToMock).toHaveBeenCalledWith(
@@ -228,6 +236,7 @@ describe('auth callback page', () => {
     await flushPromises();
     expect(trackLoginSucceededMock).toHaveBeenCalledTimes(1);
     expect(clearPendingLoginProviderMock).not.toHaveBeenCalled();
+    expect(trackCallbackMock.mock.calls).toEqual([['arrived'], ['success']]);
     expect(navigateToMock).toHaveBeenCalledWith('/tasks?filter=active', { replace: true });
     expect(toastAddMock).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -290,6 +299,7 @@ describe('auth callback page', () => {
       },
       { replace: true }
     );
+    expect(trackCallbackMock.mock.calls).toEqual([['arrived'], ['provider_denied']]);
     expect(toastAddMock).toHaveBeenCalledWith(
       expect.objectContaining({
         description: 'discord_oauth_denied · User denied access',
