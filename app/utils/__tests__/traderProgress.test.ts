@@ -1,13 +1,19 @@
-import { describe, expect, it } from 'vitest';
-import { actions, defaultState } from '@/stores/progressState';
+import assert from 'node:assert/strict';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { actions, defaultState, type UserState } from '@/stores/progressState';
 import { buildPrestigeResetData } from '@/stores/tarkov/prestige';
 import { mergeProgressData } from '@/stores/tarkov/progressMerge';
-import { sanitizeTaskCompletionMap, sanitizeTraderMap } from '@/utils/progressSanitizers';
+import {
+  sanitizeOwnedProgressData,
+  sanitizeTaskCompletionMap,
+  sanitizeTraderMap,
+} from '@/utils/progressSanitizers';
 import {
   effectiveTraderStanding,
   checkpointLegacyTraderStanding,
   traderCatalogForMode,
 } from '@/utils/traderProgress';
+import type { UserProgressData } from '@/types/progress';
 import type { Task, Trader } from '@/types/tarkov';
 const prapor: Trader = {
   id: 'prapor',
@@ -43,6 +49,197 @@ const catalog = {
     },
   ] satisfies Task[],
 };
+const questRewards = {
+  'quest-a': { prapor: 10, fence: 0 },
+  'quest-b': { prapor: 20, fence: -15 },
+  'quest-c': { prapor: -5, fence: 0 },
+} as const;
+type QuestId = keyof typeof questRewards;
+const questIds = Object.keys(questRewards) as QuestId[];
+const questOrders = questIds.flatMap((first) =>
+  questIds
+    .filter((second) => second !== first)
+    .map((second) => [
+      first,
+      second,
+      ...questIds.filter((third) => third !== first && third !== second),
+    ])
+);
+const modes = ['pvp', 'pve', 'seasonal'] as const;
+type Mode = (typeof modes)[number];
+const checkpointTime = 1_800_000_000_000;
+function stateForMode(currentGameMode: Mode): UserState {
+  return { ...structuredClone(defaultState), currentGameMode };
+}
+function importQuestCompletion(state: UserState, id: QuestId, completedAt?: number) {
+  // These are the two progress actions used to apply a dated EFT completion.
+  actions.setTaskComplete.call(state, id);
+  if (completedAt !== undefined) actions.recordEftQuestCompletionTime.call(state, id, completedAt);
+}
+function afterSync(local: UserProgressData, remote: UserProgressData) {
+  const payload: unknown = JSON.parse(JSON.stringify(remote));
+  return mergeProgressData(local, sanitizeOwnedProgressData(payload));
+}
+function assertStanding(
+  progress: UserProgressData,
+  praporHundredths: number,
+  fenceHundredths: number,
+  context: string
+) {
+  const standing = effectiveTraderStanding(progress, catalog);
+  assert.deepEqual(
+    [standing.prapor?.reputation, standing.fence?.reputation],
+    [praporHundredths / 100, fenceHundredths / 100],
+    context
+  );
+}
+function assertDerivedStanding(
+  progress: UserProgressData,
+  completed: Set<QuestId>,
+  context: string
+) {
+  let praporHundredths = 0;
+  let fenceHundredths = 0;
+  for (const id of completed) {
+    praporHundredths += questRewards[id].prapor;
+    fenceHundredths += questRewards[id].fence;
+  }
+  assertStanding(progress, praporHundredths, fenceHundredths, context);
+  assert.deepEqual(progress.traders, {}, context);
+}
+function assertSyncedStanding(
+  left: UserProgressData,
+  right: UserProgressData,
+  completed: Set<QuestId>,
+  context: string
+) {
+  const merged = afterSync(left, right);
+  assertDerivedStanding(merged, completed, `${context}, sync left`);
+  assertDerivedStanding(afterSync(right, left), completed, `${context}, sync right`);
+  return merged;
+}
+function assertOtherModesUntouched(device: UserState, mode: Mode, context: string) {
+  for (const otherMode of modes.filter((candidate) => candidate !== mode)) {
+    assertDerivedStanding(device[otherMode], new Set(), `${context}, ${otherMode}`);
+  }
+}
+describe('trader standing properties', () => {
+  let now = checkpointTime;
+  beforeEach(() => {
+    now = checkpointTime;
+    vi.spyOn(Date, 'now').mockImplementation(() => now);
+  });
+  afterEach(() => vi.restoreAllMocks());
+  function checkCompletionHistory(mode: Mode, order: QuestId[], deviceMask: number) {
+    const context = `${mode}, order ${order.join(', ')}, device assignment ${deviceMask}`;
+    const devices = [stateForMode(mode), stateForMode(mode)] as const;
+    const [left, right] = devices;
+    const completed = [new Set<QuestId>(), new Set<QuestId>()] as const;
+    const assignments = order.map((quest, index) => {
+      const owner = deviceMask & (1 << index) ? 1 : 0;
+      return { quest, owner, importer: owner === 0 ? 1 : 0 } as const;
+    });
+    for (const { quest, owner } of assignments) {
+      actions.setTaskComplete.call(devices[owner], quest);
+      completed[owner].add(quest);
+      assertDerivedStanding(
+        devices[owner][mode],
+        completed[owner],
+        `${context}, complete ${quest}`
+      );
+      now++;
+    }
+    const all = new Set(order);
+    assertSyncedStanding(left[mode], right[mode], all, `${context}, disjoint completions`);
+    for (const { quest, importer } of assignments) {
+      const completedAt = now++;
+      importQuestCompletion(devices[importer], quest, completedAt);
+      completed[importer].add(quest);
+      assertDerivedStanding(
+        devices[importer][mode],
+        completed[importer],
+        `${context}, import ${quest}`
+      );
+      now++;
+      importQuestCompletion(devices[importer], quest, completedAt);
+      assertDerivedStanding(
+        devices[importer][mode],
+        completed[importer],
+        `${context}, repeat ${quest}`
+      );
+      now++;
+    }
+    const synced = assertSyncedStanding(
+      left[mode],
+      right[mode],
+      all,
+      `${context}, overlapping imports`
+    );
+    right[mode] = afterSync(right[mode], left[mode]);
+    left[mode] = synced;
+    for (const quest of order.toReversed()) {
+      actions.setTaskUncompleted.call(left, quest);
+      now++;
+      all.delete(quest);
+      assertDerivedStanding(left[mode], all, `${context}, undo ${quest}`);
+      assertSyncedStanding(
+        left[mode],
+        right[mode],
+        all,
+        `${context}, stale completion for ${quest}`
+      );
+    }
+    assertOtherModesUntouched(left, mode, `${context}, left device`);
+    assertOtherModesUntouched(right, mode, `${context}, right device`);
+  }
+  it.each(modes)('counts unique signed rewards across two devices in %s', (mode) => {
+    for (const order of questOrders) {
+      for (let deviceMask = 0; deviceMask < 2 ** questIds.length; deviceMask++) {
+        checkCompletionHistory(mode, order, deviceMask);
+      }
+    }
+  });
+  function checkCheckpointHistory(mode: Mode, quest: QuestId, offset: number | undefined) {
+    const context = `${mode}, ${quest}, log time offset ${offset}`;
+    const corrected = stateForMode(mode);
+    const importer = stateForMode(mode);
+    now = checkpointTime;
+    actions.correctTraderReputation.call(corrected, 'prapor', 0.4);
+    actions.correctTraderReputation.call(corrected, 'fence', 0.3);
+    now++;
+    const completedAt = offset === undefined ? undefined : checkpointTime + offset;
+    importQuestCompletion(importer, quest, completedAt);
+    now++;
+    importQuestCompletion(importer, quest, completedAt);
+    const reward = questRewards[quest];
+    const counted = offset === -1 ? 0 : 1;
+    const expectedPrapor = 40 + counted * reward.prapor;
+    const expectedFence = 30 + counted * reward.fence;
+    const synced = afterSync(corrected[mode], importer[mode]);
+    assertStanding(synced, expectedPrapor, expectedFence, `${context}, pull import`);
+    assertStanding(
+      afterSync(importer[mode], corrected[mode]),
+      expectedPrapor,
+      expectedFence,
+      `${context}, pull correction`
+    );
+    corrected[mode] = synced;
+    now++;
+    actions.setTaskUncompleted.call(corrected, quest);
+    const undone = afterSync(importer[mode], corrected[mode]);
+    assertStanding(
+      undone,
+      expectedPrapor - reward.prapor,
+      expectedFence - reward.fence,
+      `${context}, sync undo`
+    );
+  }
+  it.each(modes)('keeps historical imports relative to a synced correction in %s', (mode) => {
+    for (const quest of questIds) {
+      for (const offset of [-1, 0, 1, undefined]) checkCheckpointHistory(mode, quest, offset);
+    }
+  });
+});
 describe('effective trader standing', () => {
   it('keeps an existing manual LL2 even when current standing qualifies for LL3', () => {
     const state = structuredClone(defaultState);
