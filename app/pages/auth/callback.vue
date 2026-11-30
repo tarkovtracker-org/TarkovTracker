@@ -32,7 +32,7 @@
     | { authenticated: true }
     | { authenticated: false; description: string; report: string; failure: OAuthCallbackFailure };
   const { clearPendingLoginProvider, trackLoginSucceeded } = useProductAnalytics();
-  const { trackCallback } = useOAuthCallbackAnalytics();
+  const { trackCallback, takePendingCallbacks } = useOAuthCallbackAnalytics();
   const { trackLoginComplete } = useSupporterFunnelAnalytics();
   const { $supabase } = useNuxtApp();
   const { t } = useI18n({ useScope: 'global' });
@@ -182,11 +182,13 @@
     trackCallback(result.authenticated ? 'success' : result.failure);
     finalizeLoginTracking(result.authenticated);
     if (isPopup) {
+      const callbackStages = takePendingCallbacks();
       window.opener.postMessage(
         result.authenticated
-          ? { type: 'OAUTH_SUCCESS' }
+          ? { type: 'OAUTH_SUCCESS', callbackStages }
           : {
               type: 'OAUTH_ERROR',
+              callbackStages,
               description: result.description,
               report: result.report,
             },

@@ -38,6 +38,30 @@ describe('OAuth callback analytics', () => {
       method: 'discord',
     });
   });
+  it('relays only unsent events and validates the stages in the opener', () => {
+    const popup = useOAuthCallbackAnalytics();
+    popup.trackCallback('arrived');
+    popup.trackCallback('provider_denied');
+    const stages = popup.takePendingCallbacks();
+    expect(stages).toEqual(['arrived', 'provider_denied']);
+    const opener = useOAuthCallbackAnalytics();
+    opener.trackPopupCallbacks([...stages, 'raw-provider-error', 'toString'], 'google');
+    expect(window.gtag).not.toHaveBeenCalled();
+    window.__ttGoogleAnalyticsReady = true;
+    opener.flushCallbacks();
+    expect(window.gtag).toHaveBeenCalledTimes(2);
+    expect(window.gtag).toHaveBeenNthCalledWith(1, 'event', 'login_callback', { method: 'google' });
+    expect(window.gtag).toHaveBeenNthCalledWith(2, 'event', 'login_callback_provider_denied', {
+      method: 'google',
+    });
+    expect(popup.takePendingCallbacks()).toEqual([]);
+  });
+  it('does not deliver popup events when the opener has declined analytics', () => {
+    consent.value = { status: 'declined', updatedAt: null };
+    window.__ttGoogleAnalyticsReady = true;
+    useOAuthCallbackAnalytics().trackPopupCallbacks(['arrived', 'success'], 'google');
+    expect(window.gtag).not.toHaveBeenCalled();
+  });
   it('drops pending events across consent changes even when consent is granted again', () => {
     const { trackCallback, flushCallbacks } = useOAuthCallbackAnalytics();
     trackCallback('arrived');

@@ -12,7 +12,7 @@ const callbackEvents = {
 type CallbackStage = keyof typeof callbackEvents;
 export type OAuthCallbackFailure = Exclude<CallbackStage, 'arrived' | 'success'>;
 type CallbackEvent = {
-  name: (typeof callbackEvents)[CallbackStage];
+  stage: CallbackStage;
   method: OAuthProvider | 'unknown';
 };
 type PendingEvent = {
@@ -23,9 +23,9 @@ type PendingEvent = {
 const MAX_PENDING_EVENTS = 8;
 const MAX_WAIT_MS = 30_000;
 const pendingEvents: PendingEvent[] = [];
-const sendEvent = ({ name, method }: CallbackEvent) => {
+const sendEvent = ({ stage, method }: CallbackEvent) => {
   try {
-    window.gtag?.('event', name, { method });
+    window.gtag?.('event', callbackEvents[stage], { method });
   } catch {
     // Analytics cannot interrupt sign-in.
   }
@@ -44,20 +44,31 @@ export function useOAuthCallbackAnalytics() {
     if (pendingEvents.length === MAX_PENDING_EVENTS) pendingEvents.shift();
     pendingEvents.push({ event, consent: state.value, expiresAt: Date.now() + MAX_WAIT_MS });
   };
-  const trackCallback = (stage: CallbackStage) => {
+  const trackCallback = (stage: CallbackStage, method?: OAuthProvider) => {
     if (!import.meta.client || !isAccepted.value) return;
-    const event = { name: callbackEvents[stage], method: getMethod() };
+    const event = { stage, method: method ?? getMethod() };
     if (window.__ttGoogleAnalyticsReady) {
       sendEvent(event);
       return;
     }
     queueEvent(event);
   };
-  const flushCallbacks = () => {
-    if (!isAccepted.value || !window.__ttGoogleAnalyticsReady) return;
-    pendingEvents.splice(0).forEach(({ event, consent, expiresAt }) => {
-      if (state.value === consent && Date.now() <= expiresAt) sendEvent(event);
+  const takePendingEvents = () =>
+    pendingEvents
+      .splice(0)
+      .filter(({ consent, expiresAt }) => state.value === consent && Date.now() <= expiresAt);
+  const takePendingCallbacks = () => takePendingEvents().map(({ event }) => event.stage);
+  const trackPopupCallbacks = (stages: unknown, method: OAuthProvider) => {
+    if (!Array.isArray(stages)) return;
+    stages.slice(0, MAX_PENDING_EVENTS).forEach((stage: unknown) => {
+      if (typeof stage === 'string' && Object.hasOwn(callbackEvents, stage)) {
+        trackCallback(stage as CallbackStage, method);
+      }
     });
   };
-  return { trackCallback, flushCallbacks };
+  const flushCallbacks = () => {
+    if (!isAccepted.value || !window.__ttGoogleAnalyticsReady) return;
+    takePendingEvents().forEach(({ event }) => sendEvent(event));
+  };
+  return { trackCallback, flushCallbacks, takePendingCallbacks, trackPopupCallbacks };
 }
