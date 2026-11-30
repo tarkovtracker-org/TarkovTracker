@@ -183,13 +183,27 @@ describe('shared locale switch', () => {
     expect(tasks).toEqual(['restored']);
     expect(first.error.value).toBe(true);
   });
-  it('shares cache scanning and keeps it alive until the last selector unmounts', async () => {
+  it('checks only the selected locale before any cooldown starts', async () => {
+    const first = controller();
     controller();
     await flushPromises();
-    expect(metadata.hasCriticalLocaleCache).toHaveBeenCalledTimes(3);
+    expect(metadata.hasCriticalLocaleCache).not.toHaveBeenCalled();
+    metadata.hasCriticalLocaleCache.mockResolvedValue(true);
+    metadata.currentGameMode = 'pve';
+    await flushPromises();
+    expect(metadata.hasCriticalLocaleCache).not.toHaveBeenCalled();
+    await first.selectLocale('de');
+    await flushPromises();
+    expect(metadata.hasCriticalLocaleCache.mock.calls).toEqual([['de']]);
+  });
+  it('shares cooldown cache scanning until the last selector unmounts', async () => {
+    const first = controller();
+    await first.selectLocale('de');
+    await flushPromises();
+    expect(metadata.hasCriticalLocaleCache.mock.calls).toEqual([['de'], ['en'], ['de'], ['fr']]);
     controller();
     await flushPromises();
-    expect(metadata.hasCriticalLocaleCache).toHaveBeenCalledTimes(3);
+    expect(metadata.hasCriticalLocaleCache).toHaveBeenCalledTimes(4);
     mounted.shift()!.unmount();
     metadata.hasCriticalLocaleCache.mockClear();
     metadata.currentGameMode = 'pve';
@@ -203,6 +217,11 @@ describe('shared locale switch', () => {
     controller();
     await flushPromises();
     expect(metadata.hasCriticalLocaleCache).toHaveBeenCalledTimes(3);
+    metadata.hasCriticalLocaleCache.mockClear();
+    await vi.advanceTimersByTimeAsync(10_000);
+    metadata.currentGameMode = 'pve';
+    await flushPromises();
+    expect(metadata.hasCriticalLocaleCache).not.toHaveBeenCalled();
   });
   it('reports an i18n failure and releases pending without fetching metadata', async () => {
     setLocale.mockRejectedValueOnce(new Error('failed'));

@@ -166,4 +166,14 @@ describe('metadata plugin', () => {
     await runPluginForPath(path);
     expect(metadataStoreMock.initialize).toHaveBeenCalled();
   });
+  it.each([
+    ['/tasks', true],
+    ['/tasks/', true],
+    ['/tasks/maps', false],
+    ['/needed-items', false],
+    ['/', false],
+  ])('sets item prefetch for %s to %s', async (path, prefetchItems) => {
+    await runPluginForPath(path);
+    expect(metadataStoreMock.initialize).toHaveBeenCalledWith({ gameMode: 'pvp', prefetchItems });
+  });
 });
