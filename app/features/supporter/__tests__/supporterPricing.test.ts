@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
-  calcBaseMonthly,
-  calcIntervalMonths,
   calcOneTimeCharge,
   calcStripeFee,
+  calcSubscriptionBreakdown,
   calcSubscriptionCharge,
   discountPercent,
   parseContributionAmount,
@@ -27,22 +26,19 @@ describe('supporterPricing', () => {
       expect(discountPercent('yearly')).toBe(20);
     });
   });
-  describe('calcIntervalMonths', () => {
-    it('maps interval ids to their month counts', () => {
-      expect(calcIntervalMonths('monthly')).toBe(1);
-      expect(calcIntervalMonths('6month')).toBe(6);
-      expect(calcIntervalMonths('yearly')).toBe(12);
+  describe('calcSubscriptionBreakdown', () => {
+    it('splits a monthly charge into the amount to us and Stripe fees', () => {
+      const breakdown = calcSubscriptionBreakdown(7, 'monthly');
+      expect(breakdown.total).toBe(calcSubscriptionCharge(7, 'monthly'));
+      expect(breakdown.perMonth).toBe(breakdown.total);
+      expect(breakdown.toUs).toBe(7);
+      expect(breakdown.fees).toBeCloseTo(breakdown.total - 7, 10);
     });
-  });
-  describe('calcBaseMonthly', () => {
-    it('returns the base price for monthly billing', () => {
-      expect(calcBaseMonthly(7, 'monthly')).toBe(7);
-    });
-    it('applies the 6-month discount', () => {
-      expect(calcBaseMonthly(10, '6month')).toBeCloseTo(9, 5);
-    });
-    it('applies the yearly discount', () => {
-      expect(calcBaseMonthly(10, 'yearly')).toBeCloseTo(8, 5);
+    it('applies the interval discount and spreads the period total across its months', () => {
+      const breakdown = calcSubscriptionBreakdown(10, 'yearly');
+      expect(breakdown.toUs).toBeCloseTo(96, 10);
+      expect(breakdown.perMonth).toBeCloseTo(breakdown.total / 12, 10);
+      expect(calcSubscriptionBreakdown(10, '6month').toUs).toBeCloseTo(54, 10);
     });
   });
   describe('calcSubscriptionCharge', () => {

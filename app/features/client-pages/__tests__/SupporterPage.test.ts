@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { mockNuxtImport } from '@nuxt/test-utils/runtime';
-import { mount } from '@vue/test-utils';
+import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 const { fetchStatus, replace, add, query, user } = vi.hoisted(() => ({
   fetchStatus: vi.fn(),
@@ -9,14 +9,20 @@ const { fetchStatus, replace, add, query, user } = vi.hoisted(() => ({
   query: { thanks: 'one_time', keep: 'value' } as Record<string, string>,
   user: { id: 'test-user' as string | null },
 }));
+const { getUser } = vi.hoisted(() => ({
+  getUser: vi.fn(async () => ({ data: { user: user.id ? { id: user.id } : null } })),
+}));
 vi.mock('@/composables/useSupporter', () => ({ useSupporter: () => ({ fetchStatus }) }));
-mockNuxtImport('useNuxtApp', () => () => ({ $supabase: { user } }));
+mockNuxtImport('useNuxtApp', () => () => ({
+  $supabase: { user, ready: vi.fn(async () => null), client: { auth: { getUser } } },
+}));
 mockNuxtImport('useRoute', () => () => ({ query }));
 mockNuxtImport('useRouter', () => () => ({ replace }));
 mockNuxtImport('useToast', () => () => ({ add }));
 mockNuxtImport('useI18n', () => () => ({ t: (key: string) => key }));
 afterEach(() => {
   vi.useRealTimers();
+  getUser.mockClear();
   user.id = 'test-user';
   query.thanks = 'one_time';
 });
@@ -29,11 +35,31 @@ const mountPage = async () => {
         SupporterBillingToggle: true,
         SupporterTierCard: true,
         SupporterOneTime: true,
-        SupporterAltPayments: true,
+        UAlert: { props: ['title'], template: '<div role="alert">{{ title }}</div>' },
       },
     },
   });
 };
+describe('supporter sign-in notice', () => {
+  it('shows one page-level login notice only after auth resolves signed out', async () => {
+    delete query.thanks;
+    user.id = null;
+    const wrapper = await mountPage();
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+    await flushPromises();
+    expect(wrapper.findAll('[role="alert"]')).toHaveLength(1);
+    expect(wrapper.get('[role="alert"]').text()).toBe('page.supporter.login_required_title');
+    wrapper.unmount();
+  });
+  it('hides the login notice for signed-in visitors', async () => {
+    delete query.thanks;
+    const wrapper = await mountPage();
+    await flushPromises();
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+    expect(getUser).toHaveBeenCalledOnce();
+    wrapper.unmount();
+  });
+});
 describe('supporter return flow', () => {
   it('cancels return polling when navigating away', async () => {
     vi.useFakeTimers();

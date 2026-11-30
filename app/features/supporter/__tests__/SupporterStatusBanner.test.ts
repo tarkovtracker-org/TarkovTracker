@@ -14,6 +14,7 @@ const composableErrorRef = ref<string | null>(null);
 const mockOpenBillingPortal = vi.fn();
 vi.mock('@/composables/useSupporter', () => ({
   useSupporter: () => ({
+    createCheckout: vi.fn(),
     error: composableErrorRef,
     openBillingPortal: mockOpenBillingPortal,
     supporter: supporterRef,
@@ -24,10 +25,18 @@ vi.mock('vue-i18n', async (importOriginal) => ({
   ...(await importOriginal<typeof import('vue-i18n')>()),
   useI18n: () => ({
     locale: ref('en'),
-    t: (key: string, paramsOrFallback?: Record<string, unknown> | string) => {
-      if (typeof paramsOrFallback === 'string') {
-        return paramsOrFallback;
-      }
+    t: (key: string, paramsOrFallback?: Record<string, unknown>) => {
+      const labels: Record<string, string> = {
+        'page.supporter.status_active_subscription': 'Active subscription',
+        'page.supporter.status_active_one_time': 'Active supporter',
+        'page.supporter.status_cancelled': 'Subscription cancelled',
+        'page.supporter.status_expired': 'Subscription expired',
+        'page.supporter.status_inactive': 'Inactive supporter',
+        'page.supporter.status_summary_inactive': 'Your support has lapsed.',
+        'page.supporter.manage_subscription_cta': 'Manage subscription',
+        'page.supporter.upgrade_cta': 'Pick a tier',
+      };
+      if (labels[key]) return labels[key];
       if (paramsOrFallback && typeof paramsOrFallback === 'object') {
         const templates: Record<string, string> = {
           'page.supporter.status_summary_renews': 'Renews on {date}.',
@@ -56,10 +65,10 @@ const mountBanner = async () => {
       stubs: {
         UAlert: { template: '<div data-testid="alert"><slot /></div>' },
         UButton: {
-          props: ['loading', 'to'],
+          props: ['label', 'loading', 'to'],
           emits: ['click'],
           template:
-            '<button :data-to="to" :data-loading="loading" @click="$emit(\'click\')"><slot /></button>',
+            '<button :data-to="to" :data-loading="loading" @click="$emit(\'click\')">{{ label }}</button>',
         },
         UIcon: true,
       },
