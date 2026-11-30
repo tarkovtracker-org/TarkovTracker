@@ -49,7 +49,7 @@ export function suggestBalance<T extends Modifier>(total: number, available: rea
   }
   return { closest, additions };
 }
-export function groupModifiers(items: ModifierDisplay[], order: ModifierOrder) {
+export function groupModifiers(items: ModifierDisplay[], order: ModifierOrder, locale?: string) {
   if (order === 'category') {
     return modifierCategories.map((key) => ({
       key,
@@ -62,6 +62,19 @@ export function groupModifiers(items: ModifierDisplay[], order: ModifierOrder) {
     key: value,
     entries: items
       .filter((item) => Math.abs(item.netCost) === value)
-      .sort((a, b) => a.name.localeCompare(b.name)),
+      .sort((a, b) => a.name.localeCompare(b.name, locale)),
   }));
+}
+const normalizeSearch = (value: string, locale: string) =>
+  value.toLocaleLowerCase(locale).replaceAll('**', '').replaceAll('\u2019', "'");
+export function matchesSearch(
+  item: ModifierDisplay,
+  term: string,
+  categoryLabel: string,
+  locale: string
+) {
+  const needle = normalizeSearch(term.trim(), locale);
+  return [item.name, item.effect, categoryLabel].some((text) =>
+    normalizeSearch(text, locale).includes(needle)
+  );
 }

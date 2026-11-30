@@ -8,7 +8,14 @@ export interface PreviewPerk<Points extends number | null = number | null> {
   exclusiveToPerks: string[];
   imageLink: string | null;
 }
-export interface SeasonPreview {
+export interface SeasonTexts {
+  data: Record<string, string>;
+}
+// Optional translated tables keyed `season_<language>` (for example `season_de`) with the same
+// keys as `season_en`; any key a table lacks falls back to English.
+export type LocalizedSeasonTexts = { [table: `season_${string}`]: SeasonTexts | undefined };
+export type SeasonPreview = SeasonPreviewBase & LocalizedSeasonTexts;
+interface SeasonPreviewBase {
   provisional: true;
   source: string;
   season: {
@@ -21,5 +28,5 @@ export interface SeasonPreview {
     };
     translations: string[];
   };
-  season_en: { data: Record<string, string> };
+  season_en: SeasonTexts;
 }
