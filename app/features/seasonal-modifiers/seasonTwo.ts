@@ -1,3 +1,4 @@
+import { highlightEffect } from '@/features/seasonal-modifiers/modifierHighlight';
 import { UNTAR_CONTROL_PREVIEW_ID } from '@/types/seasonPreview';
 import type { ModifierCategory, ModifierDisplay } from '@/features/seasonal-modifiers/planner';
 import type { PreviewPerk, SeasonPreview } from '@/types/seasonPreview';
@@ -74,22 +75,51 @@ const categories = new Map(
     ids.map((id) => [UNTAR_CONTROL_PREVIEW_ID + ':' + id, category as ModifierCategory] as const)
   )
 );
-const highlight =
-  /(?:\blevel \d+|[+\u2212-]?\d+(?:\.\d+)?(?:%| health regeneration| arm and leg stamina points| kg| seconds?| days?| Fence reputation)(?: (?:faster|slower|more slowly|more|less|later|each))?|twice as fast|solo play|without inspecting|\bheavy bleed\b|Found in Raid status|\bFresh Wound\b)/gi;
-function displayText(perk: PreviewPerk, dictionary: Record<string, string>) {
-  return { id: perk.id, name: dictionary[perk.name]!, effect: dictionary[perk.description]! };
+const ENGLISH = 'en';
+const LANGUAGE = /^[a-z]{2,3}$/;
+// `de-AT` and `de_AT` read the German table; anything that is not a language code reads English.
+function catalogLanguage(locale: string): string {
+  const base = String(locale).toLowerCase().split(/[-_]/, 1)[0] ?? '';
+  return LANGUAGE.test(base) ? base : ENGLISH;
 }
-export function previewRules(preview: SeasonPreview) {
-  return preview.season.data.perks.common.map((perk) => displayText(perk, preview.season_en.data));
+const usable = (dictionary: unknown, key: string): string | undefined => {
+  if (typeof dictionary !== 'object' || dictionary === null) return undefined;
+  if (!Object.hasOwn(dictionary, key)) return undefined;
+  const text = (dictionary as Record<string, unknown>)[key];
+  return typeof text === 'string' && text.trim() ? text : undefined;
+};
+function tables(preview: SeasonPreview, language: string) {
+  const table = 'season_' + language;
+  const localized =
+    language !== ENGLISH && Object.hasOwn(preview, table) ? preview[`season_${language}`] : null;
+  return { localized: localized?.data, english: preview.season_en.data };
 }
-export function previewModifiers(preview: SeasonPreview): ModifierDisplay[] {
+function displayText(perk: PreviewPerk, preview: SeasonPreview, language: string) {
+  const { localized, english } = tables(preview, language);
+  const text = (key: string) => {
+    const translated = usable(localized, key);
+    return { value: translated ?? english[key]!, language: translated ? language : ENGLISH };
+  };
+  const name = text(perk.name);
+  const effect = text(perk.description);
+  return { id: perk.id, name: name.value, effect: effect.value, effectLanguage: effect.language };
+}
+export function previewRules(preview: SeasonPreview, locale = ENGLISH) {
+  const language = catalogLanguage(locale);
+  return preview.season.data.perks.common.map((perk) => {
+    const { id, name, effect } = displayText(perk, preview, language);
+    return { id, name, effect };
+  });
+}
+export function previewModifiers(preview: SeasonPreview, locale = ENGLISH): ModifierDisplay[] {
+  const language = catalogLanguage(locale);
   return preview.season.data.perks.personal.map((perk) => {
-    const text = displayText(perk, preview.season_en.data);
+    const { effectLanguage, ...text } = displayText(perk, preview, language);
     return {
       ...text,
       category: categories.get(perk.id) ?? 'general',
       netCost: -perk.points,
-      effect: text.effect.replace(highlight, '**$&**'),
+      effect: highlightEffect(text.effect, effectLanguage),
     };
   });
 }

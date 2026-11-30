@@ -21,7 +21,11 @@ from `SUPPORTED_LOCALES` and `LOCALE_TO_API_MAPPING`.
 `/api/tarkov/season-preview` reads a revision-pinned standalone UNTAR Control
 catalog from the overlay repository for the Seasonal Modifiers planner. The
 artifact mirrors Tarkov.dev's `season` and `season_en` envelopes and carries
-Battlestate's provisional source link. The browser loads it from a noindex
+Battlestate's provisional source link. It may also carry optional `season_<language>`
+tables (for example `season_de`) with the same keys as `season_en`; the planner reads the
+table for the active UI language (region variants use their base language) and falls back to
+English per key, and the server drops unusable tables and entries instead of rejecting the
+preview. The browser loads it from a noindex
 client-rendered document. Point suggestions only balance the published preview values.
 Guest Season 2 modifier plans are saved in the current browser. Signed-in
 plans follow the account across browsers. When the account has never saved a

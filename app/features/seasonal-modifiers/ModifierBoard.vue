@@ -52,7 +52,7 @@
     floor: number;
   }>();
   const emit = defineEmits<{ toggle: [modifier: ModifierDisplay, event: Event] }>();
-  const { t } = useI18n({ useScope: 'global' });
+  const { t, locale } = useI18n({ useScope: 'global' });
   const headingId = useId();
   const positive = computed(() => props.side === 'perks');
   const title = computed(() => t(`page.seasonal_modifiers.${props.side}`));
@@ -64,7 +64,7 @@
   const blocked = (entry: ModifierDisplay) =>
     positive.value && !props.selected.has(entry.id) && props.floor + entry.netCost > 0;
   const groups = computed(() =>
-    groupModifiers(props.items, props.order)
+    groupModifiers(props.items, props.order, locale.value)
       .filter((group) => group.entries.length)
       .map((group) => ({
         ...group,
