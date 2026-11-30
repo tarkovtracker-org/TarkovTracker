@@ -159,7 +159,11 @@
   import ModifierBoards from '@/features/seasonal-modifiers/ModifierBoards.vue';
   import ModifierBudget from '@/features/seasonal-modifiers/ModifierBudget.vue';
   import ModifierPlanStatus from '@/features/seasonal-modifiers/ModifierPlanStatus.vue';
-  import { modifierCategories, type ModifierOrder } from '@/features/seasonal-modifiers/planner';
+  import {
+    matchesSearch,
+    modifierCategories,
+    type ModifierOrder,
+  } from '@/features/seasonal-modifiers/planner';
   import { previewModifiers, previewRules } from '@/features/seasonal-modifiers/seasonTwo';
   import { useModifierPlanner } from '@/features/seasonal-modifiers/useModifierPlanner';
   import { UNTAR_CONTROL_POSTER_URL as posterUrl } from '@/types/seasonPreview';
@@ -177,8 +181,10 @@
     '/api/tarkov/season-preview',
     { server: false }
   );
-  const items = computed(() => (preview.value ? previewModifiers(preview.value) : []));
-  const rules = computed(() => (preview.value ? previewRules(preview.value) : []));
+  const items = computed(() =>
+    preview.value ? previewModifiers(preview.value, locale.value) : []
+  );
+  const rules = computed(() => (preview.value ? previewRules(preview.value, locale.value) : []));
   const isLoading = computed(() => status.value === 'idle' || status.value === 'pending');
   const {
     selected,
@@ -212,19 +218,19 @@
       label: t(`page.seasonal_modifiers.order_${value}`),
     }))
   );
-  const normalize = (value: string) =>
-    value.toLocaleLowerCase(locale.value).replaceAll('**', '').replaceAll('’', "'");
-  const matches = computed(() => {
-    const term = normalize(query.value.trim());
-    return items.value
+  const matches = computed(() =>
+    items.value
       .filter((item) => !onlySelected.value || selected.value.has(item.id))
       .filter((item) => category.value === 'all' || item.category === category.value)
       .filter((item) =>
-        [item.name, item.effect, t(`page.seasonal_modifiers.categories.${item.category}`)].some(
-          (text) => normalize(text).includes(term)
+        matchesSearch(
+          item,
+          query.value,
+          t(`page.seasonal_modifiers.categories.${item.category}`),
+          locale.value
         )
-      );
-  });
+      )
+  );
   const visible = computed(() => ({
     drawbacks: matches.value.filter((item) => item.netCost < 0),
     perks: matches.value.filter((item) => item.netCost > 0),

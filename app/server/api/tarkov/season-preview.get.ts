@@ -4,7 +4,7 @@ import { overlayAuthHeaders } from '@/server/utils/overlayAuth';
 import { parseSeasonPreview } from '@/server/utils/seasonPreview';
 import { TARKOVTRACKER_USER_AGENT } from '@/server/utils/userAgent';
 import type { SeasonPreview } from '@/types/seasonPreview';
-const OVERLAY_REVISION = 'a749270dcad82b26334ccf6feb15b8f4a66ff145';
+const OVERLAY_REVISION = 'adf32d9ef6e0a94d74f8ed026249355c3eb269f6';
 const PREVIEW_URL = `https://raw.githubusercontent.com/tarkovtracker-org/tarkov-data-overlay/${OVERLAY_REVISION}/src/previews/untar-control.json`;
 const TTL_SECONDS = 300;
 const logger = createLogger('TarkovSeasonPreview');

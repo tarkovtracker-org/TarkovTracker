@@ -3,9 +3,11 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { computed, defineComponent, reactive, ref, unref } from 'vue';
 import { createAccountModifierPlan } from '@/features/seasonal-modifiers/accountModifierPlan';
+import { previewModifiers } from '@/features/seasonal-modifiers/seasonTwo';
 import { useModifierPlanner } from '@/features/seasonal-modifiers/useModifierPlanner';
 import { seasonTwoModifiersStorageKey } from '@/utils/storageKeys';
 import type { ModifierDisplay } from '@/features/seasonal-modifiers/planner';
+import type { SeasonPreview } from '@/types/seasonPreview';
 const modifier = (id: string, netCost: number): ModifierDisplay => ({
   id,
   name: id,
@@ -52,8 +54,77 @@ function toggle(planner: ReturnType<typeof useModifierPlanner>, item: ModifierDi
   input.addEventListener('change', (event) => planner.toggle(item, event), { once: true });
   input.dispatchEvent(new Event('change'));
 }
+const perkId = (slug: string) => `preview:untar-control:${slug}`;
+const localizedPreview = {
+  season: {
+    data: {
+      perks: {
+        common: [],
+        personal: [
+          { id: perkId('prodigy'), name: 'p name', description: 'p desc', points: -4 },
+          { id: perkId('deadline'), name: 'd name', description: 'd desc', points: 4 },
+        ],
+      },
+    },
+  },
+  season_en: { data: { 'p name': 'Prodigy', 'p desc': 'x', 'd name': 'Deadline', 'd desc': 'y' } },
+  season_de: { data: { 'p name': 'Wunderkind', 'd name': 'Stichtag' } },
+} as unknown as SeasonPreview;
 describe('seasonal modifier selection persistence', () => {
   beforeEach(() => localStorage.clear());
+  it('keeps selections, budget and suggestion when the displayed language changes', () => {
+    const locale = ref('en');
+    const catalog = computed(() => previewModifiers(localizedPreview, locale.value));
+    const planner = openPlanner(undefined, catalog);
+    toggle(planner, catalog.value[0]!);
+    expect(catalog.value.map((item) => item.name)).toEqual(['Prodigy', 'Deadline']);
+    const before = { net: planner.net.value, suggestion: planner.suggestion.value.closest };
+    locale.value = 'de-DE';
+    expect(catalog.value.map((item) => item.name)).toEqual(['Wunderkind', 'Stichtag']);
+    expect([...unref(planner.selected)]).toEqual([perkId('prodigy')]);
+    expect({ net: planner.net.value, suggestion: planner.suggestion.value.closest }).toEqual(
+      before
+    );
+    locale.value = 'en';
+    expect([...unref(planner.selected)]).toEqual([perkId('prodigy')]);
+    planner.close();
+  });
+  it('shows the blocked pick in the current language and survives its removal', () => {
+    const preview = {
+      season: {
+        data: {
+          perks: {
+            common: [],
+            personal: [
+              { id: perkId('big'), name: 'b name', description: 'b desc', points: -9 },
+              { id: perkId('small'), name: 's name', description: 's desc', points: 4 },
+            ],
+          },
+        },
+      },
+      season_en: { data: { 'b name': 'Big', 'b desc': 'x', 's name': 'Small', 's desc': 'y' } },
+      season_de: { data: { 'b name': 'Gross', 's name': 'Klein' } },
+    } as unknown as SeasonPreview;
+    const locale = ref('en');
+    const removed = ref(false);
+    const catalog = computed(() =>
+      previewModifiers(preview, locale.value).filter(
+        (item) => !(removed.value && item.id.endsWith('big'))
+      )
+    );
+    const planner = openPlanner(undefined, catalog);
+    toggle(planner, previewModifiers(preview, 'en')[0]!);
+    expect(planner.blocked.value).toEqual({ name: 'Big', attempted: 9, minimum: 5 });
+    locale.value = 'de';
+    expect(planner.blocked.value).toEqual({ name: 'Gross', attempted: 9, minimum: 5 });
+    removed.value = true;
+    expect(planner.blocked.value).toBeNull();
+    removed.value = false;
+    expect(planner.blocked.value?.name).toBe('Gross');
+    planner.clear();
+    expect(planner.blocked.value).toBeNull();
+    planner.close();
+  });
   it('restores picks when revisiting before the catalog is available', () => {
     const first = openPlanner();
     toggle(first, perk);

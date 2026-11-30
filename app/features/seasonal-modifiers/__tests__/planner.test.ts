@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
 import { describe, expect, it } from 'vitest';
 import {
+  groupModifiers,
   lowestNetCost,
+  matchesSearch,
   suggestBalance,
   type Modifier,
+  type ModifierDisplay,
 } from '@/features/seasonal-modifiers/planner';
 const modifier = (id: string, netCost: number): Modifier => ({ id, netCost, category: 'skills' });
 const costs = [-3, -2, -1, 0, 1, 2, 3];
@@ -84,5 +87,29 @@ describe('seasonal modifier balance', () => {
         checkBalance(reversed, total, closest, best?.count ?? 0);
       }
     }
+  });
+});
+const shown = (id: string, name: string, effect: string, netCost = 1): ModifierDisplay => ({
+  ...modifier(id, netCost),
+  name,
+  effect,
+});
+describe('displayed-text ordering and search', () => {
+  it('sorts equal-cost entries by the displayed name using the UI locale', () => {
+    const items = [shown('a', 'Zeit', ''), shown('b', 'Ärger', ''), shown('c', 'Adler', '')];
+    const names = (locale: string) =>
+      groupModifiers(items, 'low', locale)[0]!.entries.map((item) => item.name);
+    expect(names('de')).toEqual(['Adler', 'Ärger', 'Zeit']);
+    expect(names('sv')).toEqual(['Adler', 'Zeit', 'Ärger']);
+  });
+  it('matches the shown text case-insensitively, ignoring bold markers and typographic quotes', () => {
+    const item = shown('a', 'Größe', 'Erfahrung **20 % schneller**, „Raid“ it\u2019s');
+    expect(matchesSearch(item, 'GRÖSSE', 'Fertigkeiten', 'de')).toBe(false);
+    expect(matchesSearch(item, '  größe ', 'Fertigkeiten', 'de')).toBe(true);
+    expect(matchesSearch(item, '20 % schneller', 'Fertigkeiten', 'de')).toBe(true);
+    expect(matchesSearch(item, "it's", 'Fertigkeiten', 'de')).toBe(true);
+    expect(matchesSearch(item, 'fertig', 'Fertigkeiten', 'de')).toBe(true);
+    expect(matchesSearch(item, '', 'Fertigkeiten', 'de')).toBe(true);
+    expect(matchesSearch(item, 'Grösse', 'Fertigkeiten', 'de')).toBe(false);
   });
 });
