@@ -72,6 +72,22 @@ describe('metadata task readiness ownership', () => {
     await initialization;
     expect(store.tasksCoreRefreshing).toBe(false);
   });
+  it('starts the Needed Items string request without waiting for the bootstrap catalog', async () => {
+    const bootstrap = createDeferred<undefined>();
+    vi.mocked(store.fetchBootstrapData).mockReturnValueOnce(bootstrap.promise);
+    const startup = store.fetchAllData(false, { deferHeavy: true, prioritizeTaskObjectives: true });
+    await flushPromises();
+    try {
+      expect($fetch).toHaveBeenCalledWith(
+        '/api/tarkov/strings',
+        expect.objectContaining({ query: { lang: store.languageCode } })
+      );
+      expect(store.fetchTasksCoreData).not.toHaveBeenCalled();
+    } finally {
+      bootstrap.resolve(undefined);
+      await startup;
+    }
+  });
   it('starts prioritized objectives after task core without delaying startup', async () => {
     const core = createDeferred<undefined>();
     const objectives = createDeferred<undefined>();

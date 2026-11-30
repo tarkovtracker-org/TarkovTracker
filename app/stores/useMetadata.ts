@@ -51,6 +51,7 @@ import {
   invalidateGameDataStrings,
   localizeCachedMetadata,
   localizeMetadata,
+  prefetchGameDataStrings,
 } from '@/utils/metadataLocalization';
 import { perfEnd, perfStart } from '@/utils/perf';
 import { buildPrestigeTaskMap } from '@/utils/prestige';
@@ -367,6 +368,13 @@ function prepareStartupItems(
 }
 const canPrefetchStartupItems = (store: Pick<MetadataState, 'initialized'>, enabled = false) =>
   enabled && !store.initialized && !getPromiseStore(store).itemsLitePromise;
+const prefetchStartupStrings = (
+  store: Pick<MetadataState, 'languageCode'>,
+  cacheApplied: boolean,
+  prioritize: boolean | undefined
+) => {
+  if (prioritize && !cacheApplied) prefetchGameDataStrings(store, store.languageCode);
+};
 const scheduleStartupTaskObjectives = (load: () => void | Promise<void>, prioritize = false) => {
   if (prioritize) {
     void load();
@@ -1495,6 +1503,7 @@ export const useMetadataStore = defineStore('metadata', {
         if (!isCurrent()) return;
         const cacheApplied =
           !forceRefresh && cachedData !== null && this.applyCriticalCachedData(cachedData);
+        prefetchStartupStrings(this, cacheApplied, options.prioritizeTaskObjectives);
         await this.fetchBootstrapData(forceRefresh, options.signal);
         throwIfAborted(options.signal);
         if (!isCurrent()) return;
