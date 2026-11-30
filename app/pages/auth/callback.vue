@@ -18,6 +18,7 @@
 <script setup lang="ts">
   import { useDiagnosticToast } from '@/composables/useDiagnosticToast';
   import { useProductAnalytics } from '@/composables/useProductAnalytics';
+  import { useSupporterFunnelAnalytics } from '@/composables/useSupporterFunnelAnalytics';
   import { buildDiagnosticReport, getErrorSummary } from '@/utils/errorDiagnostics';
   import { sanitizeInternalRedirect } from '@/utils/redirect';
   import { SupabaseCallbackPendingError } from '@/utils/supabaseReadiness';
@@ -26,6 +27,7 @@
   type CallbackResult =
     { authenticated: true } | { authenticated: false; description: string; report: string };
   const { clearPendingLoginProvider, trackLoginSucceeded } = useProductAnalytics();
+  const { track } = useSupporterFunnelAnalytics();
   const { $supabase } = useNuxtApp();
   const { t } = useI18n({ useScope: 'global' });
   const { showErrorToast, showSuccessToast } = useDiagnosticToast();
@@ -195,6 +197,7 @@
       title: t('page.login.success_title'),
     });
     const redirect = sanitizeInternalRedirect(route.query.redirect);
+    if (redirect === '/supporter') track('support_login_complete');
     await navigateTo(redirect, { replace: true });
   });
 </script>

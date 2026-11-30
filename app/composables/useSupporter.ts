@@ -3,6 +3,10 @@ import {
   useSupporterEntitlement,
   useSupporterClock,
 } from '@/composables/useSupporterActivity';
+import {
+  useSupporterFunnelAnalytics,
+  type SupporterCheckoutSelection,
+} from '@/composables/useSupporterFunnelAnalytics';
 import { logger } from '@/utils/logger';
 import {
   createChannelReleaseLatch,
@@ -65,6 +69,7 @@ let initialRead: {
 } | null = null;
 export function useSupporter() {
   const { $supabase } = useNuxtApp();
+  const { track } = useSupporterFunnelAnalytics();
   const isCurrentStatusRequest = (userId: string, requestVersion: number) => {
     if (requestVersion !== statusRequestVersion) return false;
     if ($supabase.user?.loggedIn === false) return false;
@@ -258,23 +263,30 @@ export function useSupporter() {
     checkoutRequest.value = null;
     checkoutAttempt = null;
   }
-  async function createCheckout(params: {
-    mode: 'payment' | 'subscription';
-    tier?: string;
-    interval?: string;
-    amount?: number;
-  }): Promise<string | null> {
+  async function createCheckout(params: SupporterCheckoutSelection): Promise<string | null> {
     if (checkoutRequest.value) return null;
     const request = new AbortController();
     checkoutRequest.value = request;
+    const offer =
+      params.mode === 'payment'
+        ? ({ offer_type: 'one_time' } as const)
+        : ({
+            offer_type: 'subscription',
+            tier: params.tier,
+            billing_interval: params.interval,
+          } as const);
     try {
       const { mode, tier, interval, amount } = params;
       const scope = JSON.stringify([mode, tier, interval, amount]);
+      track('support_checkout_request', offer);
       const result = await postWithAuth<{ url: string }>(
         '/api/stripe/checkout',
         { ...params, checkoutAttemptId: getCheckoutAttemptId(scope) },
         request.signal
       );
+      if (!request.signal.aborted) {
+        track(result?.url ? 'support_checkout_created' : 'support_checkout_error', offer);
+      }
       return finishCheckout(result?.url ?? null, request.signal);
     } finally {
       if (checkoutRequest.value === request) checkoutRequest.value = null;

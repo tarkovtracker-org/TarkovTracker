@@ -91,6 +91,7 @@
           size="lg"
           icon="i-mdi-login"
           :to="loginLink"
+          @click="trackOfferClick(true)"
         >
           {{ t('page.supporter.one_time_login_cta', 'Log in to contribute') }}
         </UButton>
@@ -139,6 +140,7 @@
   const { locale, t } = useI18n({ useScope: 'global' });
   const { $supabase } = useNuxtApp();
   const { createCheckout, checkoutPending, error: composableError } = useSupporter();
+  const { track } = useSupporterFunnelAnalytics();
   const ONE_TIME_BASE = 4;
   const ONE_TIME_MAX = 500;
   const amountId = useId();
@@ -216,8 +218,15 @@
   const formattedOneTimeCharge = computed(() => currencyFormatter.value.format(chargeAmount.value));
   const formattedFee = computed(() => currencyFormatter.value.format(feeAmount.value));
   const formattedNet = computed(() => currencyFormatter.value.format(netAmount.value));
+  function trackOfferClick(loginRequired: boolean) {
+    track('support_offer_click', {
+      offer_type: 'one_time',
+      login_required: loginRequired ? 'yes' : 'no',
+    });
+  }
   async function handleCheckout() {
     if (!isValid.value || !currentUserId.value) return;
+    trackOfferClick(false);
     checkoutLoading.value = true;
     checkoutError.value = null;
     try {

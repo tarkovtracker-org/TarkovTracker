@@ -2,6 +2,7 @@ import {
   useAnalyticsConsent,
   type AnalyticsConsentStatus,
 } from '@/composables/useAnalyticsConsent';
+import { googleAnalyticsReady } from '@/composables/useSupporterFunnelAnalytics';
 import {
   getAnalyticsPageLocation,
   getAnalyticsPagePath,
@@ -52,6 +53,7 @@ export default defineNuxtPlugin(() => {
   };
   const setGoogleAnalyticsReady = (value: boolean) => {
     window.__ttGoogleAnalyticsReady = value;
+    googleAnalyticsReady.value = value;
   };
   const loadScript = async () => {
     if (scriptLoadPromise) {
@@ -118,7 +120,6 @@ export default defineNuxtPlugin(() => {
       transport_type: 'beacon',
     });
     hasConfiguredTracker = true;
-    setGoogleAnalyticsReady(true);
   };
   const trackPageView = (route = router.currentRoute.value) => {
     if (!hasConfiguredTracker || state.value.status !== 'accepted') {
@@ -161,6 +162,7 @@ export default defineNuxtPlugin(() => {
       return;
     }
     trackPageView();
+    setGoogleAnalyticsReady(true);
   };
   setDisabled(state.value.status !== 'accepted');
   setGoogleAnalyticsReady(false);

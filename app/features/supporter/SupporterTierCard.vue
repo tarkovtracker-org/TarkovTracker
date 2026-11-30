@@ -113,6 +113,7 @@
         size="lg"
         icon="i-mdi-login"
         :to="loginLink"
+        @click="trackOfferClick(true)"
       >
         {{ t('page.supporter.tier_login_cta', 'Log in to subscribe') }}
       </UButton>
@@ -166,6 +167,7 @@
     error: composableError,
   } = useSupporter();
   const checkoutLoading = ref(false);
+  const { track } = useSupporterFunnelAnalytics();
   const checkoutError = ref<string | null>(null);
   const manageLoading = ref(false);
   const currentUserId = ref<string | null>(null);
@@ -226,8 +228,17 @@
   const savingsNote = computed(() =>
     t('page.supporter.savings_note', { amount: fmt.value.format(savings.value) })
   );
+  function trackOfferClick(loginRequired: boolean) {
+    track('support_offer_click', {
+      offer_type: 'subscription',
+      tier: props.tier.id,
+      billing_interval: props.interval,
+      login_required: loginRequired ? 'yes' : 'no',
+    });
+  }
   async function handleCheckout() {
     if (!currentUserId.value) return;
+    trackOfferClick(false);
     checkoutLoading.value = true;
     checkoutError.value = null;
     try {
