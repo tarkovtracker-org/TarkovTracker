@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { mockNuxtImport } from '@nuxt/test-utils/runtime';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { effectScope, reactive } from 'vue';
 import * as progressAuthority from '@/stores/tarkov/progressAuthority';
 import { backupWorkerError } from '@/utils/backup/errors';
@@ -709,10 +709,30 @@ describe('useDataBackup', () => {
       ...overrides,
     });
     it('adds every copy to this browser for review instead of applying it', async () => {
+      const gtag = vi.fn();
+      vi.stubGlobal('gtag', gtag);
+      vi.stubGlobal('__ttGoogleAnalyticsReady', true);
+      onTestFinished(() => {
+        vi.unstubAllGlobals();
+      });
       const backup = await loadComposable();
-      await backup.parseBackupFile(supersededFile([fileCopy(), fileCopy({ mode: 'pve' })]));
+      const file = supersededFile([fileCopy(), fileCopy({ mode: 'pve' })]);
+      await backup.parseBackupFile(file);
       expect(backup.importState.value).toBe('idle');
       expect(backup.recoveryCopiesImport.value).toEqual({ added: 2, alreadyPresent: 0 });
+      await backup.parseBackupFile(file);
+      expect(backup.recoveryCopiesImport.value).toEqual({ added: 0, alreadyPresent: 2 });
+      expect(gtag.mock.calls.filter(([, name]) => name === 'progress_import_finished')).toEqual(
+        Array.from({ length: 2 }, () => [
+          'event',
+          'progress_import_finished',
+          {
+            import_source: 'backup',
+            import_surface: 'settings',
+            save_result: 'recovery_copies_available',
+          },
+        ])
+      );
       expect(tarkovStore.$patch).not.toHaveBeenCalled();
       const { listSupersededProgressCopies } = await import('@/stores/tarkov/supersededProgress');
       const copies = listSupersededProgressCopies('user-123');
