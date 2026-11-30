@@ -110,11 +110,149 @@ describe('provisional season catalog', () => {
     expect(previewModifiers(payload)[0]?.effect).toBe('**+2%**,**-5%**,**\u221210%**');
   });
 });
+const textKey = (index: number, field: 'name' | 'description') =>
+  fixture().season.data.perks.personal[index]![field];
+function localized(overrides: Record<string, unknown> = {}) {
+  const payload = fixture();
+  const { personal, common } = payload.season.data.perks;
+  const data = {
+    [payload.season.data.name]: 'UNTAR Kontrolle',
+    [common[0]!.name]: 'Schlaue PMCs',
+    [personal[0]!.name]: 'Wunderkind',
+    [personal[0]!.description]: 'Erfahrung 20 % schneller.',
+    [personal[1]!.name]: 'Stichtag',
+    ...overrides,
+  };
+  return { ...payload, season_de: { data } } as SeasonPreview;
+}
+describe('localized season text', () => {
+  it('shows the active language per key and falls back to English for missing keys', () => {
+    const payload = localized();
+    expect(parseSeasonPreview(payload)).toEqual(payload);
+    expect(previewRules(payload, 'de')).toMatchObject([{ name: 'Schlaue PMCs' }]);
+    expect(previewRules(payload, 'de')[0]?.effect).toBe('Gain skill experience 25% faster.');
+    expect(previewModifiers(payload, 'de')).toMatchObject([
+      { name: 'Wunderkind', effect: 'Erfahrung **20 % schneller**.' },
+      { name: 'Stichtag', effect: 'Reach an ending within **30 days**.' },
+    ]);
+  });
+  it('keeps English output for English, a missing table, and unknown or hostile locales', () => {
+    const payload = localized();
+    const english = previewModifiers(fixture());
+    expect(previewModifiers(payload, 'en')).toEqual(english);
+    expect(previewModifiers(payload)).toEqual(english);
+    expect(previewModifiers(fixture(), 'de')).toEqual(english);
+    for (const locale of ['xx', '', '__proto__', 'constructor', 'season_en', 'toString']) {
+      expect(previewModifiers(payload, locale)).toEqual(english);
+    }
+  });
+  it('maps region variants to the base language', () => {
+    const payload = localized();
+    for (const locale of ['de-AT', 'de_CH', 'DE', 'de-DE']) {
+      expect(previewModifiers(payload, locale)[0]?.name).toBe('Wunderkind');
+    }
+  });
+  it('highlights text with the pattern of the language it is shown in', () => {
+    const payload = localized({
+      [textKey(1, 'description')]: 'Erreiche innerhalb von 30 Tagen ein Ende, Stufe 40, 5 kg mehr.',
+    });
+    expect(previewModifiers(payload, 'de')[1]?.effect).toBe(
+      'Erreiche innerhalb von **30 Tagen** ein Ende, **Stufe 40**, **5 kg mehr**.'
+    );
+    const english = localized({ [textKey(0, 'description')]: '' });
+    expect(previewModifiers(english, 'de')[0]?.effect).toBe(
+      'Gain skill experience **20% faster**.'
+    );
+  });
+  it('highlights German phrases and leaves other languages with plain number highlighting', () => {
+    const phrases = [
+      ['Stufe 40 und doppelt so schnell', '**Stufe 40** und **doppelt so schnell**'],
+      [
+        '25 % schneller, 25\u00a0% weniger, 5 kg später',
+        '**25 % schneller**, **25\u00a0% weniger**, **5 kg später**',
+      ],
+      [
+        '600 Sekunden lang +1 Gesundheitsregeneration',
+        '**600 Sekunden** lang **+1 Gesundheitsregeneration**',
+      ],
+      ['Ansehen von \u22127,0 bei Fence', 'Ansehen von **\u22127,0** bei Fence'],
+      [
+        'im Solospiel; schweren Blutung; Frische Wunde',
+        'im **Solospiel**; **schweren Blutung**; **Frische Wunde**',
+      ],
+      ['Status „In einem Raid gefunden“', 'Status „**In einem Raid gefunden**“'],
+      [
+        'Frische Wundversorgung, Solospielern, 30 Tageslicht',
+        'Frische Wundversorgung, Solospielern, 30 Tageslicht',
+      ],
+    ];
+    for (const [input, expected] of phrases) {
+      const payload = localized({ [textKey(0, 'description')]: input });
+      expect(previewModifiers(payload, 'de')[0]?.effect).toBe(expected);
+    }
+    const other = {
+      ...fixture(),
+      season_fr: { data: { [textKey(0, 'description')]: 'Niveau 40, 25 % de plus, 3,5' } },
+    };
+    expect(previewModifiers(other as SeasonPreview, 'fr-CA')[0]?.effect).toBe(
+      'Niveau **40**, **25 %** de plus, **3,5**'
+    );
+  });
+  it('ignores prototype-chain and malicious keys in a table', () => {
+    const payload = fixture();
+    const table = JSON.parse(
+      `{"data":{"__proto__":{"polluted":"yes"},"constructor":"x","${textKey(0, 'name')}":"Wunderkind"}}`
+    );
+    const preview = { ...payload, season_de: table, season___proto__: table } as SeasonPreview;
+    expect(previewModifiers(preview, 'de')[0]?.name).toBe('Wunderkind');
+    expect(previewModifiers(preview, '__proto__')[0]?.name).toBe('Prodigy');
+    const inherited = fixture();
+    Object.setPrototypeOf(inherited, { season_de: { data: { [textKey(0, 'name')]: 'Geerbt' } } });
+    expect(previewModifiers(inherited, 'de')[0]?.name).toBe('Prodigy');
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+  });
+  it('drops unusable entries and tables without making the preview unavailable', () => {
+    const key = textKey(0, 'name');
+    const parsed = parseSeasonPreview(
+      localized({
+        [key]: '   ',
+        [textKey(0, 'description')]: 42,
+        [textKey(1, 'name')]: 'Stichtag',
+        'not a catalog key': 'Fremd',
+        __proto__x: 'x',
+      })
+    )!;
+    expect(parsed.season_de?.data).toEqual({
+      'preview:untar-control name': 'UNTAR Kontrolle',
+      [fixture().season.data.perks.common[0]!.name]: 'Schlaue PMCs',
+      [textKey(1, 'name')]: 'Stichtag',
+    });
+    expect(previewModifiers(parsed, 'de')[0]?.name).toBe('Prodigy');
+    for (const bad of [null, 'text', 7, [], {}, { data: null }, { data: [] }, { data: {} }]) {
+      const payload = { ...fixture(), season_de: bad, season_fr: bad };
+      const parsedBad = parseSeasonPreview(payload);
+      expect(parsedBad).not.toBeNull();
+      expect(parsedBad).not.toHaveProperty('season_de');
+      expect(previewModifiers(parsedBad!, 'de')).toEqual(previewModifiers(fixture()));
+    }
+  });
+  it('still requires the English table', () => {
+    const { season_en: _english, ...noEnglish } = localized();
+    expect(parseSeasonPreview(noEnglish)).toBeNull();
+    expect(parseSeasonPreview({ ...localized(), season_en: { data: {} } })).toBeNull();
+  });
+  it('does not treat other top-level fields as language tables', () => {
+    const payload = { ...localized(), season_toolong: { data: { x: 'y' } }, extra: 1 };
+    const parsed = parseSeasonPreview(payload) as unknown as Record<string, unknown>;
+    expect(parsed.season_toolong).toEqual({ data: { x: 'y' } });
+    expect(parsed.extra).toBe(1);
+  });
+});
 describe('season preview route', () => {
   const token = 'synthetic-season-preview-token';
   const url = 'https://app.example/api/tarkov/season-preview';
   const upstream =
-    'https://raw.githubusercontent.com/tarkovtracker-org/tarkov-data-overlay/a749270dcad82b26334ccf6feb15b8f4a66ff145/src/previews/untar-control.json';
+    'https://raw.githubusercontent.com/tarkovtracker-org/tarkov-data-overlay/adf32d9ef6e0a94d74f8ed026249355c3eb269f6/src/previews/untar-control.json';
   beforeEach(() => {
     vi.resetModules();
     vi.stubEnv('OVERLAY_TOKEN', token);
@@ -172,6 +310,20 @@ describe('season preview route', () => {
         redirect: 'manual',
       })
     );
+  });
+  it('serves a payload with a large localized table unchanged', async () => {
+    const payload = fixture();
+    const filler = Object.fromEntries(
+      payload.season.data.perks.personal.map((entry) => [entry.description, 'Wort '.repeat(12_000)])
+    );
+    const body = { ...payload, season_de: { data: filler } };
+    expect(JSON.stringify(body).length).toBeGreaterThan(100_000);
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json(body)));
+    const response = await (await webHandler())(new Request(url));
+    expect(response.status).toBe(200);
+    const served = (await response.json()) as SeasonPreview;
+    expect(served.season_de?.data).toEqual(filler);
+    expect(served.season_en).toEqual(payload.season_en);
   });
   it('fails closed without credentials and never exposes the server token', async () => {
     vi.stubEnv('OVERLAY_TOKEN', '');
