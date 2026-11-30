@@ -131,7 +131,7 @@ const previewCommon = [previewPerk('global', null)];
 const previewPersonal = [previewPerk('perk', -2), previewPerk('drawback', 2)];
 function seasonPreviewResponse(url, options) {
   const pinned =
-    'https://raw.githubusercontent.com/tarkovtracker-org/tarkov-data-overlay/a749270dcad82b26334ccf6feb15b8f4a66ff145/src/previews/untar-control.json';
+    'https://raw.githubusercontent.com/tarkovtracker-org/tarkov-data-overlay/adf32d9ef6e0a94d74f8ed026249355c3eb269f6/src/previews/untar-control.json';
   const request = new Request(url.href, options);
   if (
     ![

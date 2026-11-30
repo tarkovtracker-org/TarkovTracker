@@ -919,7 +919,7 @@ export const useMetadataStore = defineStore('metadata', {
       const forceRefresh = options?.forceRefresh ?? false;
       const perfTimer = perfStart('[Metadata] initialize');
       const promiseStore = getPromiseStore(this);
-      this.updateLanguageAndGameMode(undefined, options?.gameMode);
+      this.updateLanguageAndGameMode(useSafeLocale().value, options?.gameMode);
       const scope = `${this.getApiGameMode()}-${this.languageCode}`;
       if (promiseStore.initPromise && promiseStore.initScope === scope && !forceRefresh) {
         perfEnd(perfTimer, { reused: true });
@@ -978,21 +978,13 @@ export const useMetadataStore = defineStore('metadata', {
       })();
       return promiseStore.initPromise;
     },
-    /**
-     * Update language code and game mode based on current state
-     * @param localeOverride - Optional locale override to use instead of useSafeLocale()
-     */
-    updateLanguageAndGameMode(localeOverride?: string, gameModeOverride?: GameMode) {
-      const effectiveLocale = localeOverride || useSafeLocale().value;
-      logger.debug('[MetadataStore] updateLanguageAndGameMode - raw locale:', effectiveLocale);
-      // Update language code
-      const mappedCode = LOCALE_TO_API_MAPPING[effectiveLocale];
-      if (mappedCode) {
-        this.languageCode = mappedCode;
-      } else {
-        this.languageCode = extractLanguageCode(effectiveLocale, [...API_SUPPORTED_LANGUAGES]);
+    /** Update the catalog scope, preserving the active language for mode-only refreshes. */
+    updateLanguageAndGameMode(locale?: string, gameModeOverride?: GameMode) {
+      if (locale) {
+        this.languageCode =
+          LOCALE_TO_API_MAPPING[locale] ??
+          extractLanguageCode(locale, [...API_SUPPORTED_LANGUAGES]);
       }
-      // Update game mode
       this.currentGameMode = gameModeOverride ?? getMetadataGameMode();
       this.seasonalPerks = perksForMode(this.seasonalPerks, this.getApiGameMode());
     },
