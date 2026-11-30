@@ -1,12 +1,15 @@
-// Effect phrases worth bolding, per catalog language. Every pattern is linear: bounded
-// alternations of literals with no nested or overlapping quantifiers.
+// Effect phrases worth bolding, per catalog language. The patterns are bounded alternations of
+// literals plus number branches. A number branch that needs a unit after the digits can fail
+// after consuming a long digit run, and a search that restarts inside that run would be
+// quadratic, so those branches may only start at the beginning of a run: `(?<!\d)` sits after
+// the optional sign so a signed number still starts at its sign.
 const english =
-  /(?:\blevel \d+|[+−-]?\d+(?:\.\d+)?(?:%| health regeneration| arm and leg stamina points| kg| seconds?| days?| Fence reputation)(?: (?:faster|slower|more slowly|more|less|later|each))?|twice as fast|solo play|without inspecting|\bheavy bleed\b|Found in Raid status|\bFresh Wound\b)/gi;
+  /(?:\blevel \d+|[+−-]?(?<!\d)\d+(?:\.\d+)?(?:%| health regeneration| arm and leg stamina points| kg| seconds?| days?| Fence reputation)(?: (?:faster|slower|more slowly|more|less|later|each))?|twice as fast|solo play|without inspecting|\bheavy bleed\b|Found in Raid status|\bFresh Wound\b)/gi;
 const gap = '[ \\u00a0\\u202f]';
 const german = new RegExp(
   [
     '\\bStufe \\d+',
-    `[+\\u2212-]?\\d+(?:,\\d+)?(?:${gap}?%|${gap}(?:Gesundheitsregeneration|(?:zusätzliche )?Ausdauerpunkte(?: in Armen und Beinen)?|kg|Sekunden?|Tag(?:e|en)?)(?!\\p{L}))(?:${gap}(?:schneller|langsamer|mehr|weniger|später|früher)(?!\\p{L}))?`,
+    `[+\\u2212-]?(?<!\\d)\\d+(?:,\\d+)?(?:${gap}?%|${gap}(?:Gesundheitsregeneration|(?:zusätzliche )?Ausdauerpunkte(?: in Armen und Beinen)?|kg|Sekunden?|Tag(?:e|en)?)(?!\\p{L}))(?:${gap}(?:schneller|langsamer|mehr|weniger|später|früher)(?!\\p{L}))?`,
     '(?<![\\p{L}\\p{N}])[+\\u2212-]\\d+(?:,\\d+)?',
     'doppelt so schnell',
     '\\bSolospiel(?!\\p{L})',

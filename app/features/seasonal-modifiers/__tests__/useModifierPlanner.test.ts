@@ -89,6 +89,42 @@ describe('seasonal modifier selection persistence', () => {
     expect([...unref(planner.selected)]).toEqual([perkId('prodigy')]);
     planner.close();
   });
+  it('shows the blocked pick in the current language and survives its removal', () => {
+    const preview = {
+      season: {
+        data: {
+          perks: {
+            common: [],
+            personal: [
+              { id: perkId('big'), name: 'b name', description: 'b desc', points: -9 },
+              { id: perkId('small'), name: 's name', description: 's desc', points: 4 },
+            ],
+          },
+        },
+      },
+      season_en: { data: { 'b name': 'Big', 'b desc': 'x', 's name': 'Small', 's desc': 'y' } },
+      season_de: { data: { 'b name': 'Gross', 's name': 'Klein' } },
+    } as unknown as SeasonPreview;
+    const locale = ref('en');
+    const removed = ref(false);
+    const catalog = computed(() =>
+      previewModifiers(preview, locale.value).filter(
+        (item) => !(removed.value && item.id.endsWith('big'))
+      )
+    );
+    const planner = openPlanner(undefined, catalog);
+    toggle(planner, previewModifiers(preview, 'en')[0]!);
+    expect(planner.blocked.value).toEqual({ name: 'Big', attempted: 9, minimum: 5 });
+    locale.value = 'de';
+    expect(planner.blocked.value).toEqual({ name: 'Gross', attempted: 9, minimum: 5 });
+    removed.value = true;
+    expect(planner.blocked.value).toBeNull();
+    removed.value = false;
+    expect(planner.blocked.value?.name).toBe('Gross');
+    planner.clear();
+    expect(planner.blocked.value).toBeNull();
+    planner.close();
+  });
   it('restores picks when revisiting before the catalog is available', () => {
     const first = openPlanner();
     toggle(first, perk);
