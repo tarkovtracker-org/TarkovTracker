@@ -304,12 +304,6 @@ const decodeSnapshot = (
     ? { ...snapshot, state: stripLegacyStateOffsets(snapshot.state) }
     : snapshot;
 };
-/** Validation for portable recovery records; never treats supplied data as an absent IDB key. */
-export const validateProgressRepositorySnapshot = (
-  value: unknown,
-  owner: string | null,
-  work?: ValidationWork
-): ProgressRepositorySnapshot => decodeSnapshot({ exists: true, value }, owner, work);
 const ownerKey = (owner: Owner): string => `owner:${JSON.stringify(owner)}`;
 const emptySnapshot = (owner: Owner): ProgressRepositorySnapshot => ({
   version: 1,
