@@ -1289,7 +1289,10 @@
       "price_breakdown": "{net} to TarkovTracker, {fees} in Stripe fees",
       "tiers_label": "Subscription tiers",
       "login_required_title": "Log in to support",
-      "kofi_note": "Ko-fi still accepts one-time tips as a backup option:"
+      "kofi_note": "Ko-fi still accepts one-time tips as a backup option:",
+      "tier_login_cta": "Log in to subscribe",
+      "one_time_login_cta": "Log in to contribute",
+      "perk_discord_role_upgrade": "{tier} role in Discord, replacing the {previous} role"
     },
     "tasks": {
       "status_tabs_label": "Task status",

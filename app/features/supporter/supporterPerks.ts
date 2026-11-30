@@ -3,7 +3,7 @@ type TierId = SupporterTier['id'];
 export interface TierPerks {
   /** Lower tier whose perks this tier also includes, shown as "Everything in X, plus". */
   includes: TierId | null;
-  /** Perks this tier adds; `perk_discord_role` is rendered with the tier name. */
+  /** Perks this tier adds, rendered with `tier` and `previous` (the included tier) names. */
   keys: string[];
 }
 export const TIER_PERKS: Record<TierId, TierPerks> = {
@@ -18,11 +18,11 @@ export const TIER_PERKS: Record<TierId, TierPerks> = {
   },
   timmy: {
     includes: 'scav',
-    keys: ['page.supporter.perk_discord_role', 'page.supporter.perk_priority_support'],
+    keys: ['page.supporter.perk_discord_role_upgrade', 'page.supporter.perk_priority_support'],
   },
   chad: {
     includes: 'timmy',
-    keys: ['page.supporter.perk_discord_role', 'page.supporter.perk_feature_voting'],
+    keys: ['page.supporter.perk_discord_role_upgrade', 'page.supporter.perk_feature_voting'],
   },
 };
 export const ONE_TIME_PERKS = [

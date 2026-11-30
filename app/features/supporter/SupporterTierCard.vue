@@ -114,46 +114,52 @@
     const included = tierPerks.value.includes;
     return included ? tierNameFor(included) : null;
   });
-  const perks = computed(() => tierPerks.value.keys.map((key) => t(key, { tier: tierName.value })));
+  const perks = computed(() =>
+    tierPerks.value.keys.map((key) =>
+      t(key, { tier: tierName.value, previous: includedTierName.value ?? '' })
+    )
+  );
   const primaryLook = computed<ButtonProps>(() =>
     props.tier.featured
       ? { color: 'primary', variant: 'solid' }
       : { color: 'neutral', variant: 'soft' }
   );
-  const subscribedCta = (): ButtonProps => {
-    if (isCurrentTier.value) {
-      return {
-        label: t('page.supporter.current_tier_badge'),
-        color: 'success',
-        variant: 'outline',
-        icon: 'i-mdi-check-circle-outline',
-        disabled: true,
-      };
-    }
-    return {
-      ...primaryLook.value,
-      label: t('page.supporter.tier_change_cta'),
-      icon: 'i-mdi-swap-horizontal',
-      loading: pendingAction.value === 'portal',
-      onClick: openPortal,
-    };
-  };
+  const currentTierCta = (): ButtonProps => ({
+    label: t('page.supporter.current_tier_badge'),
+    color: 'success',
+    variant: 'outline',
+    icon: 'i-mdi-check-circle-outline',
+    disabled: true,
+  });
+  const signedOutCta = (): ButtonProps => ({
+    ...primaryLook.value,
+    label: t('page.supporter.tier_login_cta'),
+    icon: 'i-mdi-login',
+    to: SUPPORTER_LOGIN_LINK,
+  });
+  // Every action stays disabled until auth resolves and while any request from this card is open.
+  const isBusy = computed(
+    () => props.auth === 'pending' || pendingAction.value !== null || checkoutPending.value
+  );
+  const changePlanCta = (): ButtonProps => ({
+    ...primaryLook.value,
+    label: t('page.supporter.tier_change_cta'),
+    icon: 'i-mdi-swap-horizontal',
+    loading: props.auth === 'pending' || pendingAction.value === 'portal',
+    disabled: isBusy.value,
+    onClick: openPortal,
+  });
   const checkoutCta = (): ButtonProps => ({
     ...primaryLook.value,
     label: t('page.supporter.tier_cta'),
     loading: props.auth === 'pending' || pendingAction.value === 'checkout',
-    disabled: props.auth === 'pending' || checkoutPending.value,
+    disabled: isBusy.value,
     onClick: () =>
       startCheckout({ mode: 'subscription', tier: props.tier.id, interval: props.interval }),
   });
   const cta = computed<ButtonProps>(() => {
-    if (props.auth === 'signed_out') {
-      return {
-        ...primaryLook.value,
-        label: t('page.supporter.tier_cta'),
-        to: SUPPORTER_LOGIN_LINK,
-      };
-    }
-    return isSubscribed.value ? subscribedCta() : checkoutCta();
+    if (props.auth === 'signed_out') return signedOutCta();
+    if (isCurrentTier.value) return currentTierCta();
+    return isSubscribed.value ? changePlanCta() : checkoutCta();
   });
 </script>

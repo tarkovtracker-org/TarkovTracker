@@ -60,9 +60,9 @@
           class="font-semibold"
           color="primary"
           variant="soft"
-          icon="i-mdi-heart-outline"
+          icon="i-mdi-login"
           :to="SUPPORTER_LOGIN_LINK"
-          :label="giveLabel"
+          :label="t('page.supporter.one_time_login_cta')"
         />
         <UButton
           v-else

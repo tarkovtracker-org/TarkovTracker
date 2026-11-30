@@ -86,16 +86,39 @@ describe('SupporterTierCard', () => {
     expect(wrapper.get('[role="alert"]').text()).toBe('page.supporter.checkout_error_generic');
     wrapper.unmount();
   });
-  it('waits for auth before allowing checkout', async () => {
+  it.each([false, true])(
+    'waits for auth before allowing checkout or plan changes (subscribed: %s)',
+    async (subscribed) => {
+      isSubscribed.value = subscribed;
+      const wrapper = await mountCard('pending');
+      const button = wrapper.get('button');
+      expect(button.attributes('disabled')).toBeDefined();
+      await button.trigger('click');
+      expect(mockOpenBillingPortal).not.toHaveBeenCalled();
+      expect(mockCreateCheckout).not.toHaveBeenCalled();
+      wrapper.unmount();
+    }
+  );
+  it('keeps checkout disabled while this card has a portal request open', async () => {
+    let resolvePortal!: (url: string | null) => void;
+    mockOpenBillingPortal.mockReturnValue(new Promise((resolve) => (resolvePortal = resolve)));
+    const wrapper = await mountCard();
+    await wrapper.get('button').trigger('click');
     isSubscribed.value = false;
-    const wrapper = await mountCard('pending');
-    expect(wrapper.get('button').attributes('disabled')).toBeDefined();
+    await flushPromises();
+    const button = wrapper.get('button');
+    expect(button.text()).toBe('page.supporter.tier_cta');
+    expect(button.attributes('disabled')).toBeDefined();
+    resolvePortal(null);
+    await flushPromises();
+    expect(wrapper.get('button').attributes('disabled')).toBeUndefined();
     wrapper.unmount();
   });
   it('sends signed-out visitors to login instead of checkout', async () => {
     isSubscribed.value = false;
     const wrapper = await mountCard('signed_out');
     const button = wrapper.get('button');
+    expect(button.text()).toBe('page.supporter.tier_login_cta');
     expect(button.attributes('data-to')).toBe('/login?redirect=/supporter');
     await button.trigger('click');
     expect(mockCreateCheckout).not.toHaveBeenCalled();
@@ -129,6 +152,9 @@ describe('SupporterTierCard', () => {
       'page.supporter.perks_includes:{"tier":"page.supporter.tier_timmy_name"}'
     );
     expect(text).toContain('page.supporter.perk_feature_voting');
+    expect(text).toContain(
+      'page.supporter.perk_discord_role_upgrade:{"tier":"page.supporter.tier_chad_name","previous":"page.supporter.tier_timmy_name"}'
+    );
     expect(text).not.toContain('page.supporter.perk_badge');
     wrapper.unmount();
   });
