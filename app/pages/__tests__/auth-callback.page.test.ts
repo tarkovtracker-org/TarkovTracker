@@ -55,7 +55,7 @@ vi.mock('@/composables/useProductAnalytics', () => ({
   }),
 }));
 vi.mock('@/composables/useSupporterFunnelAnalytics', () => ({
-  useSupporterFunnelAnalytics: () => ({ track: trackSupporterFunnelMock }),
+  useSupporterFunnelAnalytics: () => ({ trackLoginComplete: trackSupporterFunnelMock }),
 }));
 describe('auth callback page', () => {
   const mountPage = () =>
@@ -93,7 +93,7 @@ describe('auth callback page', () => {
       await flushPromises();
       expect(navigateToMock).toHaveBeenCalledWith(redirect, { replace: true });
       if (redirect === '/supporter') {
-        expect(trackSupporterFunnelMock).toHaveBeenCalledExactlyOnceWith('support_login_complete');
+        expect(trackSupporterFunnelMock).toHaveBeenCalledExactlyOnceWith();
       } else {
         expect(trackSupporterFunnelMock).not.toHaveBeenCalled();
       }
