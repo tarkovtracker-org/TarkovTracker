@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { describe, expect, it } from 'vitest';
 import {
   lowestNetCost,
@@ -5,6 +6,44 @@ import {
   type Modifier,
 } from '@/features/seasonal-modifiers/planner';
 const modifier = (id: string, netCost: number): Modifier => ({ id, netCost, category: 'skills' });
+const costs = [-3, -2, -1, 0, 1, 2, 3];
+const startingTotals = Array.from({ length: 13 }, (_, index) => index - 6);
+function catalogsOfSize(size: number): Modifier[][] {
+  if (size === 0) return [[]];
+  return catalogsOfSize(size - 1).flatMap((catalog) =>
+    costs.map((cost) => [...catalog, modifier(String(size), cost)])
+  );
+}
+function subsetEffects(catalog: Modifier[]) {
+  return catalog.reduce(
+    (subsets, item) => [
+      ...subsets,
+      ...subsets.map(({ change, count }) => ({ change: change + item.netCost, count: count + 1 })),
+    ],
+    [{ change: 0, count: 0 }]
+  );
+}
+function checkBalance(available: Modifier[], total: number, closest: number, count: number) {
+  const context = `total ${total}, costs [${available.map((item) => item.netCost).join(', ')}]`;
+  const result = suggestBalance(total, available);
+  assert.equal(result.closest, closest, context);
+  assert.equal(result.additions.length, count, context);
+  assert.equal(new Set(result.additions.map((item) => item.id)).size, count, context);
+  for (const item of result.additions) {
+    assert.deepEqual(
+      item,
+      available.find(({ id }) => id === item.id),
+      context
+    );
+  }
+  if (Number.isFinite(closest)) {
+    assert.equal(
+      result.additions.reduce((sum, item) => sum + item.netCost, total),
+      closest,
+      context
+    );
+  }
+}
 describe('seasonal modifier balance', () => {
   it('distinguishes recoverable and impossible positive totals', () => {
     const available = [modifier('first', -10), modifier('second', -5), modifier('perk', 7)];
@@ -31,5 +70,19 @@ describe('seasonal modifier balance', () => {
     });
     expect(suggestBalance(-4, [modifier('cost', 7)])).toEqual({ closest: -4, additions: [] });
     expect(suggestBalance(0, [closest])).toEqual({ closest: 0, additions: [] });
+  });
+  it.each([0, 1, 2, 3, 4])('matches every subset for catalogs of %i modifiers', (size) => {
+    for (const catalog of catalogsOfSize(size)) {
+      const ranked = subsetEffects(catalog).sort(
+        (a, b) => b.change - a.change || a.count - b.count
+      );
+      const reversed = catalog.toReversed();
+      for (const total of startingTotals) {
+        const best = ranked.find(({ change }) => total + change <= 0);
+        const closest = best ? total + best.change : -Infinity;
+        checkBalance(catalog, total, closest, best?.count ?? 0);
+        checkBalance(reversed, total, closest, best?.count ?? 0);
+      }
+    }
   });
 });
