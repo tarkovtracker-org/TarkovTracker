@@ -63,6 +63,7 @@
           icon="i-mdi-login"
           :to="SUPPORTER_LOGIN_LINK"
           :label="t('page.supporter.one_time_login_cta')"
+          @click="trackOfferClick(true)"
         />
         <UButton
           v-else
@@ -111,6 +112,7 @@
   const { locale, t } = useI18n({ useScope: 'global' });
   const { checkoutPending } = useSupporter();
   const { pendingAction, actionError, startCheckout } = useSupporterActions();
+  const { track } = useSupporterFunnelAnalytics();
   const customAmount = ref<string>(ONE_TIME_MIN.toFixed(2));
   const amountTouched = ref(false);
   const coverFees = ref(true);
@@ -144,8 +146,15 @@
   const giveLabel = computed(() =>
     t('page.supporter.one_time_give_cta', { total: currency.value.format(chargeAmount.value) })
   );
+  function trackOfferClick(loginRequired: boolean) {
+    track('support_offer_click', {
+      offer_type: 'one_time',
+      login_required: loginRequired ? 'yes' : 'no',
+    });
+  }
   function handleCheckout() {
     if (!isValid.value) return;
+    trackOfferClick(false);
     void startCheckout({ mode: 'payment', amount: chargeAmount.value });
   }
 </script>

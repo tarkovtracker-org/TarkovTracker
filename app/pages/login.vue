@@ -192,6 +192,7 @@
 <script setup lang="ts">
   import { useDiagnosticToast } from '@/composables/useDiagnosticToast';
   import { toProviderLabel, useOAuthLogin } from '@/composables/useOAuthLogin';
+  import { useSupporterFunnelAnalytics } from '@/composables/useSupporterFunnelAnalytics';
   import { logger } from '@/utils/logger';
   import { sanitizeInternalRedirect } from '@/utils/redirect';
   const { $supabase } = useNuxtApp();
@@ -205,6 +206,10 @@
   const activePopupCleanups = new Set<() => void>();
   let loginPageUnmounted = false;
   const route = useRoute();
+  const { trackLoginComplete } = useSupporterFunnelAnalytics();
+  function trackSupporterRedirect(redirect: string) {
+    if (redirect === '/supporter') trackLoginComplete();
+  }
   const { t } = useI18n({ useScope: 'global' });
   const { showErrorToast, showSuccessToast } = useDiagnosticToast();
   const buildCallbackUrl = () => {
@@ -357,6 +362,7 @@
         }
         showLoginSuccessToast(provider);
         const redirect = sanitizeInternalRedirect(route.query.redirect);
+        trackSupporterRedirect(redirect);
         await navigateTo(redirect, { replace: true });
       } catch (error) {
         logger.error('[Login] Failed to refresh session after popup auth', error);

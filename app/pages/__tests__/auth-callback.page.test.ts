@@ -10,12 +10,14 @@ const {
   navigateToMock,
   readyMock,
   toastAddMock,
+  trackSupporterFunnelMock,
   trackLoginSucceededMock,
 } = vi.hoisted(() => ({
   clearPendingLoginProviderMock: vi.fn(),
   navigateToMock: vi.fn(() => Promise.resolve()),
   readyMock: vi.fn(() => Promise.resolve()),
   toastAddMock: vi.fn(),
+  trackSupporterFunnelMock: vi.fn(),
   trackLoginSucceededMock: vi.fn(),
 }));
 const mockState = reactive({
@@ -52,6 +54,9 @@ vi.mock('@/composables/useProductAnalytics', () => ({
     trackLoginSucceeded: trackLoginSucceededMock,
   }),
 }));
+vi.mock('@/composables/useSupporterFunnelAnalytics', () => ({
+  useSupporterFunnelAnalytics: () => ({ trackLoginComplete: trackSupporterFunnelMock }),
+}));
 describe('auth callback page', () => {
   const mountPage = () =>
     mount(AuthCallbackPage, {
@@ -64,6 +69,7 @@ describe('auth callback page', () => {
     navigateToMock.mockClear();
     toastAddMock.mockClear();
     trackLoginSucceededMock.mockClear();
+    trackSupporterFunnelMock.mockClear();
     readyMock.mockReset().mockResolvedValue(undefined);
     vi.useFakeTimers();
     vi.stubGlobal('close', vi.fn());
@@ -77,6 +83,23 @@ describe('auth callback page', () => {
     vi.useRealTimers();
     window.history.replaceState(null, '', '/');
   });
+  it.each(['/supporter', '/dashboard'])(
+    'tracks a completed supporter login when returning to %s',
+    async (redirect) => {
+      mockState.isLoggedIn = true;
+      mockState.redirect = redirect;
+      const wrapper = mountPage();
+      await vi.advanceTimersByTimeAsync(500);
+      await flushPromises();
+      expect(navigateToMock).toHaveBeenCalledWith(redirect, { replace: true });
+      if (redirect === '/supporter') {
+        expect(trackSupporterFunnelMock).toHaveBeenCalledExactlyOnceWith();
+      } else {
+        expect(trackSupporterFunnelMock).not.toHaveBeenCalled();
+      }
+      wrapper.unmount();
+    }
+  );
   it.each([false, true])(
     'accepts pending callback completion during the grace period with popup=%s',
     async (popup) => {

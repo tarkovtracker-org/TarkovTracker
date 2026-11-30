@@ -88,6 +88,7 @@
   const { locale, t } = useI18n({ useScope: 'global' });
   const { billingSubscription, isSubscribed, checkoutPending } = useSupporter();
   const { pendingAction, actionError, startCheckout, openPortal } = useSupporterActions();
+  const { track } = useSupporterFunnelAnalytics();
   const currency = computed(
     () => new Intl.NumberFormat(locale.value || 'en-US', { style: 'currency', currency: 'USD' })
   );
@@ -124,6 +125,14 @@
       ? { color: 'primary', variant: 'solid' }
       : { color: 'neutral', variant: 'soft' }
   );
+  function trackOfferClick(loginRequired: boolean) {
+    track('support_offer_click', {
+      offer_type: 'subscription',
+      tier: props.tier.id,
+      billing_interval: props.interval,
+      login_required: loginRequired ? 'yes' : 'no',
+    });
+  }
   const currentTierCta = (): ButtonProps => ({
     label: t('page.supporter.current_tier_badge'),
     color: 'success',
@@ -136,6 +145,7 @@
     label: t('page.supporter.tier_login_cta'),
     icon: 'i-mdi-login',
     to: SUPPORTER_LOGIN_LINK,
+    onClick: () => trackOfferClick(true),
   });
   // Every action stays disabled until auth resolves and while any request from this card is open.
   const isBusy = computed(
@@ -154,8 +164,10 @@
     label: t('page.supporter.tier_cta'),
     loading: props.auth === 'pending' || pendingAction.value === 'checkout',
     disabled: isBusy.value,
-    onClick: () =>
-      startCheckout({ mode: 'subscription', tier: props.tier.id, interval: props.interval }),
+    onClick: () => {
+      trackOfferClick(false);
+      void startCheckout({ mode: 'subscription', tier: props.tier.id, interval: props.interval });
+    },
   });
   const cta = computed<ButtonProps>(() => {
     if (props.auth === 'signed_out') return signedOutCta();
