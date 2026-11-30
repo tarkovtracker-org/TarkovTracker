@@ -207,6 +207,9 @@
   let loginPageUnmounted = false;
   const route = useRoute();
   const { trackLoginComplete } = useSupporterFunnelAnalytics();
+  function trackSupporterRedirect(redirect: string) {
+    if (redirect === '/supporter') trackLoginComplete();
+  }
   const { t } = useI18n({ useScope: 'global' });
   const { showErrorToast, showSuccessToast } = useDiagnosticToast();
   const buildCallbackUrl = () => {
@@ -359,7 +362,7 @@
         }
         showLoginSuccessToast(provider);
         const redirect = sanitizeInternalRedirect(route.query.redirect);
-        if (redirect === '/supporter') trackLoginComplete();
+        trackSupporterRedirect(redirect);
         await navigateTo(redirect, { replace: true });
       } catch (error) {
         logger.error('[Login] Failed to refresh session after popup auth', error);
