@@ -30,10 +30,10 @@ describe('supporter policy presentation', () => {
     );
   });
   it('distinguishes retention benefits and preserves material payment qualifications', () => {
-    expect(read('app/features/supporter/SupporterTierCard.vue')).toContain(
+    expect(read('app/features/supporter/supporterPerks.ts')).toContain(
       'page.supporter.perk_subscription_retention'
     );
-    expect(read('app/features/supporter/SupporterOneTime.vue')).toContain(
+    expect(read('app/features/supporter/supporterPerks.ts')).toContain(
       'page.supporter.perk_one_time_retention'
     );
     expect(en.page.supporter.perk_subscription_retention).toContain('qualifying subscription');

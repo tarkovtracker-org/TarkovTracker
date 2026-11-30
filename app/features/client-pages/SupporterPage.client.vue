@@ -1,27 +1,52 @@
 <template>
-  <div class="space-y-8">
+  <div class="space-y-6">
     <SupporterStatusBanner />
-    <div id="tiers" class="flex justify-center">
-      <SupporterBillingToggle v-model="interval" />
-    </div>
-    <p class="text-surface-400 text-center text-sm">
-      {{ t('page.supporter.billing_summary') }}
-    </p>
-    <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
-      <SupporterTierCard v-for="tier in TIERS" :key="tier.id" :tier="tier" :interval="interval" />
-    </div>
-    <SupporterOneTime />
-    <SupporterAltPayments />
+    <UAlert
+      v-if="auth === 'signed_out'"
+      color="warning"
+      variant="subtle"
+      icon="i-mdi-account-alert-outline"
+      :title="t('page.supporter.login_required_title')"
+      :description="t('page.supporter.login_required_warning')"
+      :actions="[
+        {
+          label: t('common.login'),
+          to: SUPPORTER_LOGIN_LINK,
+          color: 'warning',
+          variant: 'solid',
+          icon: 'i-mdi-login',
+        },
+      ]"
+      orientation="horizontal"
+    />
+    <section id="tiers" :aria-label="t('page.supporter.tiers_label')" class="space-y-4">
+      <div class="flex justify-center">
+        <SupporterBillingToggle v-model="interval" />
+      </div>
+      <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <SupporterTierCard
+          v-for="tier in TIERS"
+          :key="tier.id"
+          :tier="tier"
+          :interval="interval"
+          :auth="auth"
+        />
+      </div>
+      <p class="text-surface-400 text-center text-xs">
+        {{ t('page.supporter.billing_summary') }}
+      </p>
+    </section>
+    <SupporterOneTime :auth="auth" />
   </div>
 </template>
 <script setup lang="ts">
   import { useSupporter } from '@/composables/useSupporter';
-  import SupporterAltPayments from '@/features/supporter/SupporterAltPayments.vue';
   import SupporterBillingToggle from '@/features/supporter/SupporterBillingToggle.vue';
   import SupporterOneTime from '@/features/supporter/SupporterOneTime.vue';
   import { TIERS } from '@/features/supporter/supporterPricing';
   import SupporterStatusBanner from '@/features/supporter/SupporterStatusBanner.vue';
   import SupporterTierCard from '@/features/supporter/SupporterTierCard.vue';
+  import { SUPPORTER_LOGIN_LINK, useSupporterAuth } from '@/features/supporter/useSupporterActions';
   import type { BillingInterval } from '@/features/supporter/supporterTypes';
   const { t } = useI18n({ useScope: 'global' });
   const route = useRoute();
@@ -29,6 +54,7 @@
   const toast = useToast();
   const { $supabase } = useNuxtApp();
   const { fetchStatus } = useSupporter();
+  const auth = useSupporterAuth();
   const interval = ref<BillingInterval>('yearly');
   let returnRefreshTimeout: number | undefined;
   const refreshSupporterStatus = () => {
@@ -44,19 +70,10 @@
     window.clearTimeout(returnRefreshTimeout);
   });
   const showThanks = (isOneTime: boolean) => {
+    const kind = isOneTime ? 'one_time' : 'subscription';
     toast.add({
-      title: isOneTime
-        ? t('page.supporter.thanks_one_time_title', 'Thanks for your support!')
-        : t('page.supporter.thanks_subscription_title', 'Welcome aboard!'),
-      description: isOneTime
-        ? t(
-            'page.supporter.thanks_one_time_description',
-            'Your contribution went through. It may take a moment to reflect on your account.'
-          )
-        : t(
-            'page.supporter.thanks_subscription_description',
-            'Your subscription is being activated. Your tier badge will appear shortly.'
-          ),
+      title: t(`page.supporter.thanks_${kind}_title`),
+      description: t(`page.supporter.thanks_${kind}_description`),
       color: 'success',
       icon: 'i-mdi-heart',
     });
