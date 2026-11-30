@@ -2,6 +2,10 @@ import { mount } from '@vue/test-utils';
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { defineComponent, nextTick, ref } from 'vue';
 import type { LeafletMapRef, UseMapObjectivePopupReturn } from '@/composables/useMapObjectivePopup';
+const warn = vi.hoisted(() => vi.fn());
+vi.mock('@/utils/logger', () => ({
+  logger: { warn, error: vi.fn(), debug: vi.fn(), info: vi.fn() },
+}));
 const createMetadataStore = (
   objectives: Array<{
     id: string;
@@ -50,9 +54,6 @@ const mockSetup = (options?: {
   }));
   vi.doMock('@/stores/usePreferences', () => ({
     usePreferencesStore: () => preferencesStore,
-  }));
-  vi.doMock('@/utils/logger', () => ({
-    logger: { warn: vi.fn(), error: vi.fn(), debug: vi.fn(), info: vi.fn() },
   }));
   const rawResult = options?.activateResult;
   const activateResultFn: (id: string) => boolean =
@@ -127,8 +128,7 @@ describe('useMapObjectivePopup', () => {
         await vi.advanceTimersByTimeAsync(150);
       }
       expect(mocks.activateObjectivePopup).toHaveBeenCalledTimes(6);
-      const { logger } = await import('@/utils/logger');
-      expect(logger.warn).toHaveBeenCalledWith(
+      expect(warn).toHaveBeenCalledWith(
         expect.stringContaining('Failed to activate popup for objective obj-1 after 6 attempts')
       );
       result.cleanup();
