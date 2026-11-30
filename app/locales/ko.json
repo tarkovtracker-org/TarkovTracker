@@ -9,6 +9,16 @@
     "sell_scope": "Based on this screenshot and the loaded {mode} task and hideout catalog, including later requirements. Check matches, story chapters, Seasonal perks and other uses before selling. The list gives no estimate of surplus or vendor eligibility. Reviewing it changes no progress.",
     "title": "Import items from a screenshot",
     "description": "Scan a stash or container screenshot on your device, check the items, then update your Needed Items counts.",
+    "window_title": "Scan stash window",
+    "window_destination": "{mode} sell advice · Read-only",
+    "window_hint": "Open your stash or an item container in Tarkov, then share the game window. The preview and scans stay on this device.",
+    "window_position": "Scroll to the items you want to check, then scan the current view.",
+    "window_share": "Share Tarkov window",
+    "window_stop": "Stop sharing",
+    "window_scan": "Scan current view",
+    "window_preview": "Live preview of the shared Tarkov window",
+    "window_review": "Confirm or correct detections to refine sell advice. Saved counts stay unchanged.",
+    "window_another": "Scan another view",
     "destination": "Updates your {mode} progress",
     "steps_label": "Import steps",
     "step_intake": "Screenshot",
@@ -145,6 +155,9 @@
     "saved_detail": "Your Needed Items now reflect this screenshot. Quests are never turned in and hideout stations are never built for you.",
     "import_another": "Import another",
     "errors": {
+      "window_share": "Could not start window sharing. Try again and choose the Tarkov window.",
+      "window_only": "Choose the Tarkov application window in the browser picker.",
+      "window_frame": "Could not capture a frame. Make sure Tarkov is visible and try again.",
       "one_image": "Choose one screenshot at a time. Overlapping screenshots must not be added together.",
       "image_size": "This image is too large or has invalid dimensions. Use a screenshot below 32 MB and 16 megapixels, or crop it first.",
       "image_type": "Choose a PNG, JPEG or WebP screenshot. Renaming a file does not convert it.",
@@ -265,14 +278,36 @@
     "logout_local_only": "이 기기에서 로그아웃되었습니다. 서버에 연결할 수 없어 다른 세션은 여전히 로그인되어 있을 수 있습니다.",
     "hidden_label": "숨김",
     "user_label": "사용자",
-    "user_avatar_alt": "사용자 아바타",
-    "supporter_badge_aria": "후원 구독 관리({tier})",
     "help_community_aria": "도움말 및 커뮤니티",
     "keyboard_shortcuts": "키보드 단축키",
     "report_problem": "문제 보고",
     "login_aria": "계정 로그인",
-    "switch_to_light_theme": "밝은 테마로 전환",
-    "switch_to_dark_theme": "어두운 테마로 전환"
+    "preferences": "Appearance & Language",
+    "local_session": "Local Session",
+    "local_session_note": "Saved in this browser",
+    "local_progress_tooltip": "Saved locally — sign in to sync",
+    "cloud_sync_enabled": "Cloud sync enabled",
+    "cloud_sync_short": "Cloud sync",
+    "local_only": "Local only",
+    "free_account": "Free Account",
+    "api_tokens": "API 토큰",
+    "sign_in": "Sign In",
+    "sign_in_to_sync": "Sign In to Sync",
+    "theme_auto": "Auto",
+    "confirm_light": "Switch to Light mode? Bright surface ahead.",
+    "switch_to_light": "Switch to Light",
+    "supporter_project_badge": "Ad-free & OSS",
+    "supporter_hook": "Community-funded and open source. Your support keeps servers and development running.",
+    "current_supporter_tier": "Supporter: {tier}",
+    "supporter_api": "Higher daily API read/write quotas",
+    "supporter_api_detail": "Built for TarkovMonitor & RatScanner",
+    "supporter_retention": "Inactivity cleanup protection",
+    "supporter_retention_detail": "Exempt on active subscriptions; 1-year window for one-time support",
+    "supporter_recognition": "Scav / Timmy / Chad badges & roles",
+    "supporter_recognition_detail": "Replaces this CTA with your earned tier badge",
+    "supporter_guest": "Sign in to link supporter perks and badges to your account.",
+    "supporter_cta": "Explore Tiers & Perks (from {price})",
+    "manage_supporter": "Manage Supporter"
   },
   "progress_save_status": {
     "live_updates_delayed_label": "Live updates delayed",
@@ -430,6 +465,190 @@
       "title": "작업 취소 실패: {description}"
     }
   },
+  "setup": {
+    "title": "Get started with TarkovTracker",
+    "resume": "Resume setup",
+    "back": "Back",
+    "continue": "Continue",
+    "entry_description": "Import your Tarkov.dev profile and EFT logs for an instant jump-start, or set up your basics in under a minute.",
+    "working_mode": "Active mode: {mode}",
+    "open_dashboard": "Open dashboard",
+    "skip_to_dashboard": "Skip setup for now",
+    "progress_label": "Setup progress",
+    "step_counter": "Step {current} of {total}",
+    "dashboard_welcome_title": "New to TarkovTracker? Get set up in under a minute",
+    "dashboard_welcome_description": "Import your Tarkov.dev profile and EFT game logs to skip manual entry, or configure your mode, faction, and edition directly.",
+    "dashboard_resume_title": "Finish setting up TarkovTracker",
+    "dashboard_resume_description": "Pick up where you left off to finish importing progress or catching up your quests and hideout.",
+    "dashboard_cta": "Start setup",
+    "dashboard_dismiss": "Dismiss setup prompt",
+    "stepper": {
+      "start": "Start",
+      "tarkov_dev": "Tarkov.dev",
+      "profile": "프로필",
+      "eft_logs": "Logs",
+      "catch_up": "Catch-up",
+      "backup": "Backup",
+      "done": "준비됨"
+    },
+    "steps": {
+      "start": "How would you like to get started?",
+      "backup": "Restore a TarkovTracker backup",
+      "eft_logs": "Recover quests from EFT game logs",
+      "tarkov_dev": "Import your Tarkov.dev profile",
+      "profile": "Set up your PMC profile",
+      "catch_up": "Quick catch-up (optional)",
+      "done": "You’re ready to raid"
+    },
+    "start": {
+      "import": {
+        "label": "Quick import (Tarkov.dev + EFT logs)",
+        "description": "Fastest way to start—paste your Tarkov.dev profile URL to auto-fill level, faction, edition, and skills, then optionally import EFT game logs to recover quest history."
+      },
+      "manual": {
+        "label": "Set up manually / Fresh wipe",
+        "description": "Starting at Level 1 or prefer not to import? Pick your game mode(s), edition, faction, and level directly."
+      },
+      "backup": {
+        "label": "Restore a backup",
+        "description": "Upload an exported TarkovTracker JSON backup to restore your saved modes in one step."
+      },
+      "highlights": {
+        "auto_mode": "Auto-detects mode",
+        "profile_skills": "Level, faction, edition & skills",
+        "quest_logs": "Optional quest log recovery"
+      },
+      "reassurance": "Everything can be changed or imported later from Settings."
+    },
+    "fills": {
+      "mode": "게임 모드",
+      "level": "레벨",
+      "faction": "세력",
+      "edition": "Game edition",
+      "skills": "Skills & Prestige"
+    },
+    "tarkov_dev_fills_label": "Auto-fills:",
+    "inline_edition_prompt": "We couldn’t detect your game edition automatically—choose it below:",
+    "profile_imported_summary": "Profile ready for {mode}: {faction} · Lv {level}",
+    "edit_profile_link": "Edit profile",
+    "source_help": {
+      "backup": "Select an exported TarkovTracker backup file to preview the modes and progress it contains.",
+      "eft_logs": "Select your EFT Logs folder, individual .log files, or a ZIP archive. One upload automatically detects PvP, PvE, and Seasonal quest activity.",
+      "tarkov_dev": "Find your character on Tarkov.dev and paste the profile link below. We can check PvP, PvE, and Seasonal PvP together using your account ID."
+    },
+    "skip": {
+      "backup": "Continue without a backup",
+      "eft_logs": "Continue without logs",
+      "tarkov_dev": "Skip — set up profile manually"
+    },
+    "skip_catch_up_finish": "Skip catch-up & finish",
+    "profile": {
+      "subtitle": "Tell TarkovTracker which mode(s) you play and your basic PMC info so quests and hideout unlocks match your account.",
+      "save_failed": "Your profile changes could not be saved. Your entries are still here. Retry saving to continue.",
+      "modes_title": "Which game mode(s) do you play?",
+      "modes_hint": "Select one or more modes. Each mode tracks quests, hideout, and level independently.",
+      "mode_descriptions": {
+        "pvp": "Persistent PvP",
+        "pve": "Solo / Co-op PvE",
+        "seasonal": "Current Seasonal PvP"
+      },
+      "primary_mode_label": "Open tracker into:",
+      "edition_hint": "Applies across all modes and sets your starting Stash, Cultist Circle, and trader rep bonuses.",
+      "character_title": "PMC details",
+      "character_hint": "Used to filter faction-only quests and level-gated tasks.",
+      "faction_hint": "Filters USEC-only and BEAR-only tasks.",
+      "display_name_label": "Display name (optional)",
+      "display_name_placeholder": "Shown in teams and shared profile",
+      "finish_fresh": "Finish setup",
+      "continue_to_imports": "Import logs or set quests",
+      "continue_logs": "Continue to EFT logs",
+      "skip_to_ready": "Skip imports & finish"
+    },
+    "catch_up_subtitle": "Optionally mark quests you’re currently on, set trader loyalty levels, or update built hideout stations.",
+    "traders_tab": "상인",
+    "traders_title": "Trader loyalty levels",
+    "traders_help": "Set your current Loyalty Level (LL1–LL4) for each trader so task and hideout unlocks match your account.",
+    "trader_filter_label": "Filter quests by trader",
+    "catalog_loading": "Loading quests and hideout stations…",
+    "catalog_unavailable": "Quest and hideout data is unavailable for this mode. You can return to setup later.",
+    "details_loading": "Loading quest objectives and rewards…",
+    "details_unavailable": "Quest objectives or rewards are unavailable. Retry loading them to save these selections.",
+    "retry_details": "Retry loading quest data",
+    "quest_title": "Which quests are you on?",
+    "quest_help": "Pick a trader or search by name, then mark quests as Active or Completed. Earlier required quests will be suggested automatically.",
+    "quest_search": "Search by quest or trader",
+    "quest_search_placeholder": "e.g. Debut, Pocket Watch, Gunsmith…",
+    "quest_no_matches": "No matching quests available to add.",
+    "selected_quests_heading": "Selected quests ({count})",
+    "add_quest_active_label": "Mark {quest} as active",
+    "add_quest_completed_label": "Mark {quest} as completed",
+    "remove_quest_label": "Remove {quest}",
+    "quest_status_label": "Status for {quest}",
+    "quest_active": "활성",
+    "quest_completed": "완료",
+    "include_prerequisites_count": "Also mark {count} required earlier quest as completed | Also mark {count} required earlier quests as completed",
+    "review_prerequisites": "Preview {count} suggested earlier quest | Preview {count} suggested earlier quests",
+    "quest_mark_available_tip": "Tip: Anytime on the Tasks page, you can click “Mark available” on any locked quest to backfill its prerequisite chain automatically.",
+    "hideout_title": "Hideout stations",
+    "hideout_help": "Choose the levels you’ve built in-game. Earlier tiers of those stations will be marked built too.",
+    "hideout_search_placeholder": "Filter stations…",
+    "station_level": "Level {level}",
+    "station_unbuilt": "Unbuilt",
+    "station_current": "Built Lv {level}",
+    "hideout_blocked_title": "Some selected hideout tiers need prerequisites first",
+    "hideout_blocked_help": "Include the missing prerequisite stations or set the required trader loyalty below before saving.",
+    "hideout_blocked_tier": "{station} Lv {level}",
+    "hideout_req_station": "Needs {station} Lv {level}",
+    "hideout_req_trader": "Needs {trader} LL{level}",
+    "hideout_req_skill": "Needs {skill} Lv {level}",
+    "hideout_include_prereqs": "Include required stations",
+    "hideout_open_traders": "Set trader loyalty",
+    "save_changes": "Save changes",
+    "retry_save": "Retry saving",
+    "import_mode_switch_failed": "Your progress was imported, but setup could not switch to that game mode. Retry to continue.",
+    "save_failed": "Progress could not be saved. You can retry or continue.",
+    "leave_failed_save_title": "Continue after a failed save?",
+    "leave_failed_save_description": "Unsaved changes may be lost. Cancel to keep your selections and retry.",
+    "leave_failed_save_action": "Continue without retrying",
+    "leave_unsaved_title": "Leave setup with unsaved changes?",
+    "leave_unsaved_description": "You have unsaved quest, trader, or hideout selections. Stay to save them, or discard them and leave.",
+    "stay_on_setup": "Stay on setup",
+    "discard_and_leave": "Discard & leave",
+    "leave_busy_notice": "Please wait for the current import or save to finish before leaving setup.",
+    "saved": "Changes saved.",
+    "finish": "Finish setup",
+    "finish_later": "Skip & finish",
+    "restart": "Start setup again",
+    "draft_pending": "Save or clear your selections to continue.",
+    "clear_selections": "Clear selections",
+    "ready": {
+      "title": "Your tracker is configured",
+      "subtitle": "Here’s a snapshot of your active setup. You can switch modes or refine progress anytime.",
+      "cloud_synced": "Cloud synced",
+      "cloud_unconfirmed": "Cloud save unconfirmed",
+      "local_only": "Saved locally",
+      "local_device": "On this device",
+      "stat_mode": "Mode",
+      "stat_pmc": "PMC",
+      "stat_tracked": "Tracked progress",
+      "tracked_counts": "{tasks} tasks · {hideout} hideout tiers",
+      "edition_fallback": "Standard",
+      "view_tasks": "View available tasks",
+      "sync_title": "Save your progress to the cloud (optional)",
+      "sync_description": "Sign in to sync across devices, join squad teams, and unlock API tokens for TarkovMonitor. Your local progress carries over automatically.",
+      "sign_in_cta": "Sign in & keep progress",
+      "next_steps_title": "What to do first",
+      "cards": {
+        "tasks_title": "Track tasks & backfill chains",
+        "tasks_description": "Check off quests as you raid, or use “Mark available” on any locked quest to backfill earlier tasks.",
+        "items_title": "See needed items & scan stash",
+        "items_description": "Check which Found-in-Raid and hideout items to keep, or import counts from a stash screenshot.",
+        "monitor_title": "Auto-sync with TarkovMonitor",
+        "monitor_description": "Connect the desktop companion app so completed and active quests update automatically."
+      },
+      "adjust_hint": "Need to tweak something?"
+    }
+  },
   "common": {
     "cancel": "취소",
     "close": "닫기",
@@ -569,52 +788,7 @@
       "summary": "이 페이지의 빠른 가이드 또는 전체 설정 절차를 선택하세요.",
       "page_guide": "이 페이지 가이드",
       "page_guide_unavailable": "이 페이지에는 아직 가이드가 없습니다. 온보딩을 이용하세요.",
-      "onboarding": "신규 사용자 온보딩",
-      "onboarding_description": "가져오기로 시작해 기본 설정을 마친 다음 작업을 확인하세요.",
       "keyboard_shortcuts_error": "키보드 단축키를 열 수 없습니다. 다시 시도해 주세요."
-    },
-    "onboarding": {
-      "title": "설정하기",
-      "summary": "신규 또는 돌아온 사용자에게 권장되는 첫 단계입니다. 작업 버튼을 사용해 실제 페이지로 이동하세요.",
-      "actions": {
-        "account": "계정 열기",
-        "login": "로그인"
-      },
-      "steps": {
-        "import": {
-          "title": "먼저 진행도 가져오기",
-          "description": "수동 설정을 하기 전에 가져오기를 사용하세요. 트래커의 대부분을 사용할 수 있는 상태로 만드는 가장 빠른 방법입니다.",
-          "bullets": {
-            "one": "Tarkov.dev 프로필이 있다면 먼저 가져오세요. 보통 계정 기본 정보와 추적 진행도의 대부분이 채워집니다.",
-            "two": "다음으로 EFT 로그를 가져오세요. 클릭을 거의 하지 않고도 퀘스트와 기타 진행도를 채울 수 있습니다.",
-            "three": "두 가져오기가 모두 정상적으로 완료되면 수동 설정은 모든 것을 직접 다시 만드는 대신 빠른 확인 과정이 됩니다."
-          },
-          "actions": {
-            "open": "가져오기 열기"
-          }
-        },
-        "profile": {
-          "title": "기본 설정 완료",
-          "description": "가져온 후 핵심 프로필 정보를 확정하고 진행도를 계정에 동기화할지 결정하세요.",
-          "bullets": {
-            "one": "필터와 잠금 해제 요구사항이 실제 계정과 일치하도록 게임 모드, 에디션, 레벨, 세력 및 표시 이름을 설정하세요.",
-            "two": "로그인하면 팀, API 기반 기능 및 클라우드 저장소를 사용할 수 있어 기기 간 진행도 관리가 쉬워집니다.",
-            "three": "아직 로그인할 준비가 되지 않았다면 로컬에서 먼저 추적하고 나중에 계정에 연결할 수 있습니다."
-          },
-          "actions": {
-            "settings": "설정 열기"
-          }
-        },
-        "tasks": {
-          "title": "작업 점검",
-          "description": "마지막 영향력 큰 정리 단계는 작업 사용 가능 여부입니다. 정확해지면 사이트의 나머지 부분도 훨씬 안정적으로 작동합니다.",
-          "bullets": {
-            "one": "작업 페이지에서 각 상인에 대해 현재 게임에서 수행 가능한 퀘스트를 표시하세요. 이전 작업을 하나씩 수동으로 완료하는 것보다 훨씬 빠르게 선행 조건 체인을 채울 수 있습니다.",
-            "two": "잘못된 내용이 있으면 트래커를 잘못된 상태로 강제하기보다 작업 카드 메뉴를 사용해 데이터 문제를 보고하세요.",
-            "three": "이 단계를 마치면 지원되는 페이지의 앱 바 도움말 버튼을 사용해 페이지 가이드나 이 온보딩 흐름을 다시 여세요."
-          }
-        }
-      }
     },
     "dashboard": {
       "title": "대시보드 가이드",
@@ -727,6 +901,18 @@
     }
   },
   "maps": {
+    "artwork_credit": "Map tiles by {name}",
+    "floor_groups": {
+      "label": "Deck group",
+      "main_decks": "Main Decks",
+      "engine_room": "Engine Room"
+    },
+    "boss_spawns": {
+      "raid_chance": "Configured spawn chance",
+      "area_chance": "{name} · {chance} if spawned",
+      "no_location": "Spawn area unavailable",
+      "no_pin": "No map pin"
+    },
     "extract_requirements": {
       "raid_notice": "Not live raid status",
       "source": "Requirements: EFT {version} data and public references",
@@ -813,6 +999,7 @@
       "hidden_count": "{count} hidden",
       "names_hint": "Otherwise names show when zoomed in, on hover, or on tap",
       "pmc_spawns": "PMC 스폰",
+      "boss_spawns": "Boss Spawns",
       "shared": "Shared",
       "shared_hint": "Either faction",
       "shared_or_unknown": "Shared / unknown",
@@ -940,13 +1127,14 @@
         "tasks": "작업",
         "loyalty_level": "충성 레벨",
         "loyalty_short": "LL{level}",
+        "loyalty_auto": "Auto",
+        "loyalty_auto_level": "Auto (LL{level})",
         "reputation": "평판",
+        "track_quest_reputation": "Apply quest reputation",
         "reputation_short": "{value} rep",
         "minimum_rep_hint": "Minimum {value} rep",
         "next_rep_requirement": "LL{level} requires {value} rep",
         "rep_invalid": "Enter a valid reputation value.",
-        "rep_below_minimum": "Enter at least {value} rep.",
-        "rep_raised": "Reputation raised to {value} in this browser.",
         "standing_saved": "Updated in this browser",
         "scav_karma": "Scav 카르마",
         "karma_short": "Karma {value}",
@@ -1371,6 +1559,9 @@
         "objectives_hidden": "이 지도에 없는 목표 {count}개(미완료 {uncompleted}개)",
         "objectives_load_error": "Could not load objectives.",
         "needed_by": "필요 대상: {names}",
+        "time_gate_acceptance": "Unlocks {duration} after accepting the required task",
+        "time_gate_acceptance_range": "Unlocks {min}–{max} after accepting the required task",
+        "time_gate_acceptance_tooltip": "This is the in-game delay after acceptance. TarkovTracker does not track the remaining time.",
         "time_gate": "Unlocks {duration} after prerequisites are complete",
         "time_gate_range": "Unlocks {min}–{max} after prerequisites are complete",
         "time_gate_tooltip": "The game waits this long after the prerequisites are complete before offering this task, so it can look available here before it appears in game. TarkovTracker does not track the remaining time.",
@@ -1416,6 +1607,8 @@
         "prerequisite": "다음 선행 임무의 상태 요건을 충족하세요: {tasks}.",
         "story_route": "{tasks}의 상태 요건을 충족하거나 다음 스토리 챕터 중 하나를 진행하세요: {chapters}.",
         "failed_branch": "실패한 임무로 인해 차단됨: {task}.",
+        "task_acceptance": "Accept {task} in-game first.",
+        "task_acceptance_closed": "This route is closed because {task} is no longer active.",
         "faction": "{faction} 소속 캐릭터에서 이용 가능합니다.",
         "trader_story_unlock": "Unlock {trader}: {objective} ({chapter})",
         "trader_unlock": "{trader} 해제 조건: {task} 완료",
@@ -1461,6 +1654,7 @@
         "unknown": "Unknown requirement",
         "cycle": "Prerequisite loop",
         "task": "{action} {task}",
+        "task_accepted": "Accepted {task}",
         "you": "you: {value}",
         "story_alternative": "Or progress a story chapter: {chapters}",
         "met": "Met",
@@ -1508,8 +1702,37 @@
       "public_requirements": "PvP station requirements",
       "no_listed_requirements": "No requirements listed for this level.",
       "status_tabs_label": "Station status",
+      "map": {
+        "title": "Hideout map",
+        "layout": "Hideout layout",
+        "cards": "Station cards",
+        "area": "Area",
+        "all_areas": "All areas",
+        "upgrades": "Station upgrades",
+        "navigation": "Drag to pan. Scroll or pinch to zoom. With the map focused, use the arrow keys and + or −.",
+        "area_ready": "{area} · {count} ready",
+        "not_built": "Not built",
+        "level": "Level {level}",
+        "missing": "{count} item type missing | {count} item types missing",
+        "toggle_item": "Toggle collection of {name}",
+        "edit_count": "Edit count for {name}",
+        "record_built": "Mark level {level} built",
+        "states": {
+          "ready": "Ready now",
+          "items": "Needs items",
+          "locked": "잠김",
+          "maxed": "Fully built"
+        },
+        "areas": {
+          "workshop": "Workshop",
+          "gym": "Gym wing",
+          "living": "Living quarters",
+          "water": "Water & nutrition",
+          "utilities": "Utilities",
+          "security": "Security & Cultist Circle"
+        }
+      },
       "loading": "힐아웃 데이터 불러오는 중",
-      "station_link_label": "{name}(으)로 이동",
       "no_stations_found": "스테이션을 찾을 수 없습니다. 필터를 변경해 보세요.",
       "prereq_filters": {
         "title": "사용 가능 요구사항",
@@ -1525,7 +1748,6 @@
         "level_not_ready": "건설 준비되지 않음",
         "next_level": "다음 레벨 요구사항",
         "max_level": "최대 스테이션 레벨 도달",
-        "upgrade_unavailable": "업그레이드 사용 불가",
         "prerequisites": "전제 조건",
         "requirements": {
           "station": "{stationname} 레벨 {level}",
@@ -1884,6 +2106,8 @@
     "profile": {
       "shared_player": "공유된 플레이어",
       "shared_view": "공유 보기",
+      "badge_supporter": "후원자",
+      "badge_active_subscriber": "Active Subscriber",
       "loading_shared_profile": "공유 프로필 불러오는 중...",
       "loading_data": "진행도 메타데이터 불러오는 중...",
       "shared_private": "이 공유 프로필은 비공개입니다.",
@@ -2007,22 +2231,26 @@
         "open_calculator": "계산기 열기",
         "view_changes": "변경 사항 보기",
         "open_tool": "도구 열기",
-        "download_release": "최신 릴리스 다운로드"
+        "download_release": "최신 릴리스 다운로드",
+        "open_planner": "Open planner",
+        "open_imports": "Open Imports",
+        "create_api_token": "Create API token"
       },
       "back_to_hub": "리소스로 돌아가기",
+      "browse_category": "Browse {category}",
       "breadcrumb": "탐색 경로",
       "guide_label": "가이드",
       "on_this_page": "이 페이지에서",
       "compatibility_label": "호환성",
       "guide_not_found": "가이드를 찾을 수 없습니다. 찾는 리소스에는 아직 가이드가 없을 수 있습니다.",
       "meta": {
-        "official_guide": "공식 가이드",
         "maintained_by_team": "TarkovTracker.org 팀에서 관리",
         "windows": "Windows",
         "setup_time": "5분 설정",
         "community_data": "커뮤니티 관리",
+        "free_json_api": "Free JSON API",
         "web_tool": "웹 도구",
-        "companion_app": "동반 앱"
+        "no_account": "No account required"
       },
       "link_types": {
         "website": "웹사이트 열기",
@@ -2032,6 +2260,8 @@
         "download": "다운로드"
       },
       "guide_sections": {
+        "migration_steps": "Move Your Progress to TarkovTracker.org",
+        "ways_to_use": "Ways to Use Tarkov.dev",
         "video_walkthrough": "비디오 둘러보기",
         "troubleshooting": "문제 해결",
         "tips": "팁과 요령",
@@ -2061,6 +2291,10 @@
         "tarkovchanges": {
           "name": "Tarkov 변경 사항",
           "description": "Tarkov 업데이트 사이의 아이템, 퀘스트 및 게임플레이 변경 사항을 검토하세요."
+        },
+        "seasonal_modifiers": {
+          "name": "Seasonal Modifiers",
+          "description": "Plan your Season 2 (UNTAR Control) perks and drawbacks while tracking your point budget."
         }
       },
       "guides": {
@@ -2076,12 +2310,10 @@
           "step_4_desc": "작업 목록과 힐아웃을 확인한 다음 Tarkov.dev와 사용 가능한 게임 로그로 복원할 수 없는 진행도를 수동으로 복원하세요.",
           "step_5_title": "지원되는 동반 도구 연결",
           "step_5_desc": "새로운 TarkovTracker.org 읽기-쓰기 API 토큰으로 TarkovMonitor를 설정하여 향후 지원되는 진행도 업데이트가 .org 계정으로 전송되게 하세요.",
-          "faq_1_q": "TarkovTracker.io와 TarkovTracker.org의 차이는 무엇인가요?",
-          "faq_1_a": "TarkovTracker.io는 원본 사이트입니다. 비교적 안정적이지만 알려진 문제가 있으며 더 이상 유지 관리되지 않습니다. 마지막 배포는 2024년 8월이었고 활성 개발이나 지원이 없습니다. TarkovTracker.org는 활성 상태로 유지되는 포크로, 정기적인 업데이트를 받고 EFT 0.15 이후 게임 변경을 지원하며 새 기능을 추가합니다. 활성 개발 중이기 때문에 가끔 버나 다운타임이 발생할 수 있으며, prevented하더라도 데이터 손실을 완전히 배제할 수는 없습니다.",
-          "faq_2_q": "어떤 사이트를 사용해야 하나요?",
-          "faq_2_a": "TarkovTracker.org를 사용하세요. 현재 Escape from Tarkov 콘텐츠에 대한 업데이트, 버그 수정 및 지원을 받는 유일한 버전입니다. 새 계정은 항상 TarkovTracker.org에서 만들어야 합니다.",
           "faq_3_q": "진행도를 .io에서 .org로 어떻게 이전하나요?",
           "faq_3_a": "TarkovTracker.org는 현재 .io 토큰 직접 가져오기를 제공하지 않습니다. .org 계정을 만들거나 로그인한 다음 설정에서 지원되는 Tarkov.dev 프로필 및 EFT 게임 로그 가져오기를 사용하세요. .io에 기록된 모든 내용이 해당 소스에 포함되어 있지 않을 수 있으므로 작업과 힐아웃 진행도를 직접 확인해야 합니다. 두 사이트 간에는 진행도가 동기화되지 않습니다.",
+          "faq_5_q": "Does progress sync between TarkovTracker.io and TarkovTracker.org?",
+          "faq_5_a": "No. The two sites use completely separate accounts and databases, so changes made on one site do not carry over to the other.",
           "faq_4_q": "TarkovTracker.org 팀이 TarkovTracker.io를 운영하나요?",
           "faq_4_a": "아니요. .io 도메인과 배포는 원래 프로젝트 창립자가 소유하고 관리합니다. 우리는 .io에 접근할 수 없으며 해당 사이트의 문제를 수정, 업데이트하거나 지원할 수 없습니다."
         },
@@ -2094,7 +2326,6 @@
           "step_3_title": "커뮤니티 참여",
           "step_3_desc": "Hideout Discord는 데이터 기여자, 도구 개발자 및 버그 보고의 허브입니다. 오래된 데이터를 발견하거나 기여하려면 여기에서 활동하세요.",
           "tip_1": "JSON 엔드포인트에는 속도 제한이 없습니다. 프로덕션 앱에서는 중복 요청을 피하도록 클라이언트 측에서 응답을 캐시하세요.",
-          "tip_2": "Tarkov.dev 데이터는 리플레이스 시즌 동안 자주 업데이트됩니다. 잘못된 내용이 있으면 최신 데이터 세트에 이미 수정되었을 수 있습니다.",
           "faq_1_q": "Tarkov.dev API는 무료인가요?",
           "faq_1_a": "네, JSON 엔드포인트는 읽기 쿼리에 완전히 무료입니다. 표준 사용에는 API 키나 인증이 필요 없습니다.",
           "faq_2_q": "데이터는 얼마나 자주 업데이트되나요?",
@@ -2135,6 +2366,8 @@
           "step_2_desc": "ZIP 파일을 영구 폴더에 풀고 RatScanner.exe를 실행하세요. 압축 파일 안에서 직접 실행하지 마세요.",
           "step_3_title": "오버레이 설정",
           "step_3_desc": "오버레이에 표시할 아이템 세부 정보를 선택하고 불투명도를 설정하며 스캔 단축키를 확인하세요.",
+          "step_5_title": "Connect TarkovTracker.org (optional)",
+          "step_5_desc": "Open the TarkovTracker section in RatScanner settings, switch the backend from .io to .org, and paste an API token from Settings → API.",
           "step_4_title": "아이템 스캔",
           "step_4_desc": "이름 스캔: 아이템 검사 창을 열고 돋보기를 클릭하세요. 아이콘 스캔: 설정한 보조 키를 누른 상태에서 아이템을 왼쪽 클릭하세요. RatScanner는 아이템을 캡처하고 데이터를 표시합니다.",
           "troubleshooting_1_title": "RatScanner가 시작되지 않음",
@@ -2151,8 +2384,6 @@
           "faq_1_a": "RatScanner는 화면 캡처를 사용하여 아이템 툴팁을 읽고 게임 클라이언트를 수정하거나 게임 서버와 상호작용하지 않습니다. Battlestate Games의 서드파티 도구에 대한 입장은 바뀔 수 있으므로 자체 위험을 감수하고 사용하세요.",
           "faq_2_q": "RatScanner는 플리아마켓에서 작동하나요?",
           "faq_2_a": "네. 현재 플리아마켓 가격을 표시하고 플리아마켓 가격과 상인 가격을 비교하는 데 도움을 줄 수 있습니다.",
-          "faq_3_q": "RatScanner는 TarkovTracker에 필요한 아이템을 표시할 수 있나요?",
-          "faq_3_a": "데이터 제공업체의 일반적인 아이템 정보를 표시할 수 있습니다. 개인 TarkovTracker 진행도에 따른 요구사항은 필요 아이템 페이지를 사용하세요.",
           "faq_4_q": "RatScanner는 TarkovTracker.org에서 작동하나요?",
           "faq_4_a": "네. RatScanner를 설치하고 설정에서 TarkovTracker 섹션을 연 다음 TarkovTracker 백엔드를 .io에서 .org로 전환하고 tarkovtracker.org API 토큰을 입력하세요. TarkovTracker.org 팀이 이제 RatScanner 유지 관리를 돕고 있으므로 .org 연동 및 기본 설정은 향후 릴리스에서 계속 개선됩니다."
         },
@@ -2193,6 +2424,64 @@
       "perk_summary": "섹션 7.3의 계정 보존 규칙에 따른 비활성 상태 삭제 보호(일회성 기여자 및 이전 구독자 포함)",
       "liability": "데이터 손실 또는 개인정보 관련 사고에 대한 책임의 배제 또는 제한은 관련 법률이 허용하는 범위에서만 적용됩니다. 본 정책의 어떤 내용도 법률상 제외 또는 제한될 수 없는 권리나 구제 수단을 배제하거나 제한하지 않습니다.",
       "liability_label": "법률상 허용되는 범위:"
+    },
+    "seasonal_modifiers": {
+      "title": "Seasonal Modifiers",
+      "season": "Season 2 · UNTAR Control",
+      "provisional": "Provisional",
+      "notice": "These preview values and effects may change. Empty exclusion lists mean compatibility is unknown.",
+      "source": "Season 2 poster",
+      "global_rules": "Global rules",
+      "spent": "Perks cost",
+      "net_cost": "Net cost",
+      "earned": "Drawbacks grant",
+      "balanced": "Balanced at zero",
+      "over_budget": "Over budget by {count} point | Over budget by {count} points",
+      "spare": "{count} point to spare | {count} points to spare",
+      "suggestion": "Add {names} to reach {total}.",
+      "suggestion_item": "{name} ({points})",
+      "add_suggestions": "Add suggested picks",
+      "suggestion_scope": "Suggestions check points only. Compatibility is unverified.",
+      "review_suggestions": "{count} suggested picks reach {total}",
+      "no_suggestion": "No additions get closer to zero. Try swapping or removing a pick.",
+      "impossible": "{name} would take net cost to {attempted}. Even all remaining drawbacks would leave {minimum}. Remove a perk to make room.",
+      "search": "Search modifiers",
+      "all_categories": "All categories",
+      "filter_category": "Filter by category",
+      "sort": "Modifier order",
+      "order_category": "카테고리",
+      "order_low": "Points · Low to high",
+      "order_high": "Points · High to low",
+      "selected": "Selected ({count})",
+      "clear_all": "Clear all",
+      "save_failed": "Couldn’t save your modifier selections",
+      "save_failed_description": "Your latest changes may be lost if you leave this page.",
+      "plan_loading": "Loading your saved modifier plan…",
+      "plan_saving": "Saving your modifier plan…",
+      "plan_load_failed": "Couldn’t load your saved modifier plan",
+      "drawbacks": "Negative modifiers",
+      "perks": "Positive modifiers",
+      "drawbacks_hint": "Drawbacks lower net cost",
+      "perks_hint": "Perks raise net cost",
+      "drawbacks_points": "Grants {count} point | Grants {count} points",
+      "perks_points": "Costs {count} point | Costs {count} points",
+      "empty": "No matching modifiers.",
+      "sign_note": "Net cost is points spent minus points earned. Zero or lower is within budget.",
+      "point_rules": "Prior-season point rules",
+      "categories": {
+        "skills": "Skills",
+        "hideout": "힐아웃",
+        "raid_combat": "Raid & Combat",
+        "movement_stamina": "Movement & Stamina",
+        "health_provisions": "Health & Provisions",
+        "traders_economy": "Traders & Economy",
+        "gear_goals": "Starting Gear & Goals",
+        "general": "General"
+      },
+      "catalog_pending": "The Season 2 modifier catalog is temporarily unavailable.",
+      "catalog_loading": "Loading provisional Season 2 modifiers…",
+      "perks_short": "Perks",
+      "drawbacks_short": "Drawbacks"
     }
   },
   "footer": {
@@ -2216,6 +2505,7 @@
   },
   "navigation_drawer": {
     "main_navigation": "기본 탐색",
+    "admin": "Admin",
     "close_menu": "메뉴 닫기",
     "toggle": "메뉴 서랍 열기/닫기",
     "brand_name": "TarkovTracker.org",
@@ -2230,7 +2520,8 @@
     "level_input": "Current level, {min} to {max}",
     "level_summary": "Level {level}",
     "level_prestige_summary": "Level {level} · {prestige}",
-    "prestige_link": "{prestige}, open prestige settings"
+    "prestige_link": "{prestige}, open prestige settings",
+    "resources_toggle": "Toggle resource pages"
   },
   "profile": {
     "season_short": "S{season}"
@@ -2434,6 +2725,9 @@
     },
     "profile_sharing": {
       "handle_label": "Profile handle",
+      "show_supporter_badge": "Show my supporter badge",
+      "show_supporter_badge_help": "Show your supporter or active subscriber badge on public profiles when Streamer Mode is off.",
+      "supporter_badge_failed": "Unable to load or save your supporter badge setting. Try again.",
       "handle_placeholder": "your_handle",
       "handle_help": "Choose 3–24 letters, numbers, or underscores, including at least one letter.",
       "handle_claim": "Claim handle",
@@ -2765,23 +3059,40 @@
     },
     "skills": {
       "title": "스킬 관리",
-      "explanation": "퀘스트 보상은 자동 계산됩니다. 총 스킬 레벨을 입력하여 오프셋을 조정하세요.",
+      "intro": "Levels from completed quests are added automatically. Enter your in-game level (0-{max}) to override it.",
       "no_skills": "게임 데이터에서 스킬을 찾을 수 없습니다.",
-      "show_all": "모두 표시",
-      "show_less": "덜 표시",
-      "quest": "퀘스트:",
-      "offset": "오프셋:",
-      "req_count": "필요:",
-      "reward_count": "보상:",
+      "no_matches": "No skills match your search or filter.",
+      "clear_filters": "필터 지우기",
+      "search_placeholder": "Search skills",
+      "filter_label": "Filter skills",
+      "sort_label": "Skill order",
+      "filter": {
+        "needed": "Needed for quests",
+        "adjusted": "Adjusted"
+      },
+      "categories": {
+        "physical": "Physical",
+        "mental": "Mental",
+        "combat": "Combat",
+        "practical": "Practical",
+        "other": "기타"
+      },
+      "elite": "Elite",
+      "requirement_needed": "Quest needs Lv {level}",
+      "requirement_met": "Quest req. met",
+      "from_quests": "{level} from quests",
+      "manual_adjustment": "{offset} manual",
+      "reset_to_quest": "Reset to quest level ({level})",
+      "reset_all": "Reset all adjustments",
+      "reset_all_title": "Reset all skill adjustments?",
+      "reset_all_body": "Skills to reset: {count}. Each one returns to the level granted by your completed quests. This cannot be undone.",
+      "reset_all_confirm": "Reset skills",
       "limit_exceeded": "한도 초과",
       "max_level": "최대 스킬 레벨은 51입니다.",
       "valid_range": "유효 범위: 0-51",
       "sort": {
         "ingame": "게임 내"
-      },
-      "quest_tooltip": "완료한 임무의 보상으로 자동 지급되는 스킬 레벨입니다.",
-      "offset_tooltip": "임무 보상 레벨에 더해 수동으로 조정하는 값입니다. 양수이면 임무 보상보다 높은 수준으로 스킬을 훈련한 경우입니다.",
-      "collapsed_hint": "스킬 {total}개 중 {shown}개 표시 중입니다. 모두 표시하면 모든 스킬을 볼 수 있습니다."
+      }
     },
     "keybinds": {
       "title": "키보드 단축키",
@@ -2804,6 +3115,8 @@
       "confirm_word": "삭제"
     },
     "log_import": {
+      "dropzone_hint": "Drop your Logs folder, .log files, or a .zip here, or",
+      "browse_files_link": "choose .log / .zip files",
       "reading_logs": "로그를 읽고 미리보기를 준비하는 중…",
       "large_folder_hint": "대규모 폴더는 로컬에서 나누어 읽습니다. 로그를 읽는 동안 이 페이지를 열어 두세요. 읽는 중에도 취소할 수 있습니다.",
       "upload_hint": "Escape from Tarkov 로그 폴더 또는 세션 폴더를 선택하여 퀘스트 시작, 완료 및 실패를 가져오세요.",
@@ -2883,6 +3196,8 @@
         "no_notification_logs_found": "선택한 파일에서 알림 로그를 찾을 수 없습니다.",
         "no_quest_events_found": "선택한 로그에서 퀘스트 시작, 완료 또는 실패 이벤트를 찾을 수 없습니다.",
         "parse_failed": "EFT 로그를 분석하지 못했습니다.",
+        "drop_read_failed": "Some dropped files could not be opened. Drop the folder again or browse for the log files.",
+        "save_not_confirmed": "Your log progress was applied on this device. Retry saving to confirm it reached the cloud.",
         "task_metadata_not_loaded": "작업 메타데이터가 아직 로드되지 않았습니다. 새로 고친 후 다시 시도하세요.",
         "invalid_mode": "유효한 대상 게임 모드를 선택하세요.",
         "invalid_date": "Enter a valid import start time or clear it to include all selected history.",
@@ -2904,12 +3219,56 @@
       "title": "Tarkov.dev 프로필 가져오기",
       "profile_url_label": "Tarkov.dev 프로필 URL",
       "profile_url_placeholder": "https://tarkov.dev/players/regular/8560316",
-      "profile_url_hint": "{link}에서 프로필을 찾고 일치하는 PvP 또는 PvE 프로필을 연 다음 해당 페이지 URL을 여기에 붙여넣으세요.",
-      "profile_url_hint_link": "tarkov.dev/players",
-      "profile_url_refresh_hint": "Tarkov.dev 프로필 페이지를 열면 프로필 JSON을 새로 고칩니다.",
+      "guided_lookup_title": "How to find your Tarkov.dev profile URL",
+      "open_players_search": "Open Tarkov.dev Players",
+      "guided_step_1": "Open Tarkov.dev Players, pick your game mode, search your in-game name, and open your character’s profile page.",
+      "guided_step_2": "Wait for your profile to load so Tarkov.dev refreshes it, then copy the page URL from your browser’s address bar — e.g.",
+      "guided_step_3": "Paste your profile URL below, pick which game modes to check, and click Fetch Profile.",
+      "lookup_opened_hint": "Tarkov.dev opened in a new tab — search your in-game name, open your profile page, then copy its URL and paste it below.",
+      "modes_to_check_label": "Game modes to check",
+      "modes_to_check_hint": "We use your Tarkov account ID to check all selected modes at once. Each mode must have been viewed on Tarkov.dev at least once to have cached data.",
+      "select_all_modes": "All modes",
+      "linked_step_1_title": "1. Refresh your profile on Tarkov.dev",
+      "linked_step_1_hint": "Open your Tarkov.dev profile page first so Tarkov.dev updates your latest level, skills, and stats.",
+      "linked_step_1_hint_multi": "Open any mode you played on Tarkov.dev first so Tarkov.dev refreshes its snapshot, then continue to fetch all selected modes together.",
+      "open_profile_and_continue": "Open Tarkov.dev profile & continue",
+      "continue_to_fetch": "Continue to fetch",
+      "already_viewed_continue": "Already viewed — fetch now",
+      "linked_step_2_title": "2. Fetch your updated profile",
+      "linked_step_2_hint": "Once your Tarkov.dev profile page has loaded, verify below and fetch your updated snapshot.",
+      "stale_recovery_title": "Tarkov.dev profile data is {days} days old",
+      "stale_initial_description": "Refresh your profile on Tarkov.dev so it updates your latest stats, then check for the updated snapshot.",
+      "stale_recovery_description": "Still outdated — Tarkov.dev may be slow to update right now. Check again or continue with the older snapshot.",
+      "open_profile_again": "Open profile on Tarkov.dev",
+      "refresh_on_tarkov_dev": "Refresh on Tarkov.dev",
+      "load_on_tarkov_dev": "Load on Tarkov.dev",
+      "open_again": "Open again",
+      "stale_skip_refresh_link": "Already refreshed or use older data",
+      "check_for_update": "Check for update",
+      "check_again": "Check again",
+      "recheck_mode": "Recheck",
+      "continue_stale_anyway": "Continue with stale data anyway",
+      "include_stale_mode": "Use stale",
+      "multi_preview_title": "Choose game modes to import",
+      "multi_preview_selected_count": "{selected} of {total} ready selected",
+      "include_mode_aria": "Include {mode} in import",
+      "confirm_import_count": "Confirm Import ({count} modes)",
+      "mode_status_ready": "준비됨",
+      "mode_status_aging": "Older snapshot",
+      "mode_status_stale_ok": "Stale (included)",
+      "mode_status_stale": "{days}d old",
+      "mode_status_not_cached": "Not cached",
+      "mode_status_cooldown": "Cooldown",
+      "mode_status_fetchable": "Ready to check",
+      "mode_fetchable_hint": "Check for an updated profile to include this mode.",
+      "mode_status_error": "Unavailable",
+      "multi_mode_stale_hint": "Snapshot is outdated. Refresh it on Tarkov.dev to fetch your latest stats.",
+      "multi_mode_awaiting": "Wait for the Tarkov.dev page to finish loading, then check for the update.",
+      "multi_mode_still_stale": "Still outdated — Tarkov.dev may be slow to update. Recheck or use the older data.",
+      "multi_mode_not_found_hint": "No snapshot cached yet. Open it on Tarkov.dev once to load it.",
+      "multi_mode_error_hint": "Could not load this snapshot. Try again.",
       "fetch_profile": "프로필 가져오기",
-      "nickname": "닉네임",
-      "faction": "세력",
+      "fetch_profiles_count": "Fetch {count} Modes",
       "skills_count": "스킬 {count}개 감지",
       "last_refreshed": "Tarkov.dev 데이터 업데이트됨",
       "last_refreshed_unknown": "알 수 없음",
@@ -2923,12 +3282,13 @@
       "import_target_notice": "이 데이터는 {mode} 프로필로 가져옵니다.",
       "success_title": "프로필 가져옴",
       "success_description": "Tarkov.dev 프로필을 성공적으로 가져왔습니다.",
+      "import_another_mode": "Import or refetch another mode",
       "linked_uid": "Tarkov UID",
-      "refetch_hint": "먼저 Tarkov.dev 프로필을 열어 새로 고친 후 여기에서 다시 가져오세요.",
-      "refetch_mode_label": "다시 가져올 프로필",
+      "refetch_modes_label": "Game modes to refetch",
       "refetch_mode_arena": "아레나",
       "refetch_mode_arena_unavailable": "아레나 가져오기는 곧 제공됩니다.",
       "refetch_profile": "프로필 다시 가져오기",
+      "refetch_selected_profiles": "Refetch {count} Modes",
       "unlink_profile": "연결 해제",
       "errors": {
         "unexpected_profile_flow": "Tarkov.dev 프로필을 가져오는 중 문제가 발생했습니다. 다시 시도하세요.",
@@ -3040,10 +3400,8 @@
     "collect": "Collect"
   },
   "skills": {
-    "req": "필요",
     "required_for": "필요 대상: {items}",
-    "required_levels": "필요 레벨: {items}",
-    "elite_level": "ELITE 레벨"
+    "required_levels": "필요 레벨: {items}"
   },
   "game_settings": {
     "seasonal_label": "Seasonal",
@@ -3107,6 +3465,10 @@
     "site_name": "TarkovTracker",
     "application_description": "타르코프에서 탈출의 임무, 은신처 업그레이드, Kappa 요구 사항, 스토리라인 임무 및 필요한 아이템을 PvP, PvE 및 시즌 모드 전반에서 추적하세요.",
     "routes": {
+      "setup": {
+        "title": "Getting Started Setup · TarkovTracker.org",
+        "description": "Set up your Escape from Tarkov profile, import Tarkov.dev data and EFT logs, and configure quests, traders, and hideout progress."
+      },
       "home": {
         "title": "타르코프에서 탈출 진행도 추적기 · TarkovTracker.org",
         "description": "타르코프에서 탈출의 임무, 은신처 업그레이드, Kappa 요구 사항, 스토리라인 임무 및 필요한 아이템을 PvP, PvE 및 시즌 모드 전반에서 추적하세요.",
@@ -3239,6 +3601,10 @@
       "not_found": {
         "title": "페이지를 찾을 수 없음",
         "description": "요청한 TarkovTracker 페이지를 찾을 수 없습니다."
+      },
+      "seasonal_modifiers": {
+        "title": "Seasonal Modifiers Planner",
+        "description": "Plan a Season 2 UNTAR Control build with provisional perks, drawbacks, and a live point calculator."
       }
     }
   }
