@@ -72,6 +72,20 @@ describe('metadata task readiness ownership', () => {
     await initialization;
     expect(store.tasksCoreRefreshing).toBe(false);
   });
+  it('starts prioritized objectives after task core without delaying startup', async () => {
+    const core = createDeferred<undefined>();
+    const objectives = createDeferred<undefined>();
+    vi.mocked(store.fetchTasksCoreData).mockReturnValueOnce(core.promise);
+    vi.mocked(store.fetchTaskObjectivesData).mockReturnValueOnce(objectives.promise);
+    const startup = store.fetchAllData(false, { deferHeavy: true, prioritizeTaskObjectives: true });
+    await flushPromises();
+    expect(store.fetchTaskObjectivesData).not.toHaveBeenCalled();
+    core.resolve(undefined);
+    await startup;
+    expect(store.fetchTaskObjectivesData).toHaveBeenCalledOnce();
+    expect(store.fetchTaskRewardsData).not.toHaveBeenCalled();
+    objectives.resolve(undefined);
+  });
   it('clears readiness when initialization fails before fetching core data', async () => {
     vi.spyOn(store, 'updateLanguageAndGameMode').mockImplementation(() => undefined);
     vi.spyOn(store, 'loadStaticMapData').mockRejectedValueOnce(new Error('setup failed'));
