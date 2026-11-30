@@ -375,6 +375,27 @@ describe('google analytics plugin', () => {
       '/needed-items?type=hideout'
     );
   });
+  it('omits search terms from tracker defaults, views, and referrers', async () => {
+    currentRoute.value = createRoute('/needed-items?type=hideout&q=private-initial');
+    window.happyDOM.settings.handleDisabledFileLoadingAsSuccess = true;
+    const plugin = (await import('@/plugins/05.google-analytics.client')).default;
+    plugin({} as Parameters<typeof plugin>[0]);
+    await flushAnalyticsSync();
+    await afterEachHandler?.(createRoute('/needed-items?type=hideout&q=private-changed'));
+    await afterEachHandler?.(createRoute('/needed-items?type=hideout'));
+    const views = () =>
+      getNormalizedDataLayer().filter(
+        (entry) => Array.isArray(entry) && entry[0] === 'event' && entry[1] === 'page_view'
+      );
+    expect(views()).toHaveLength(1);
+    expectAnalyticsInitialized(
+      runtimeConfig.public.googleAnalyticsMeasurementId,
+      '/needed-items?type=hideout'
+    );
+    await afterEachHandler?.(createRoute('/tasks?q=private-next'));
+    expect(views()).toHaveLength(2);
+    expect(JSON.stringify(getNormalizedDataLayer())).not.toContain('private-');
+  });
   it('initializes the queueing gtag stub before router readiness completes', async () => {
     window.happyDOM.settings.handleDisabledFileLoadingAsSuccess = true;
     const routerReadyDeferred = createDeferred<undefined>();

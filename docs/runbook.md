@@ -124,6 +124,20 @@ the aggregate progress sink; general, root/local and preview logging stay disabl
 The [approved rollout evidence](https://github.com/tarkovtracker-org/TarkovTracker/issues/960#issuecomment-6908809905)
 records the synthetic delivery/privacy checks and pre-activation PostgreSQL baseline.
 
+## Search and OAuth analytics
+
+App page views omit the `q` search parameter from page paths, locations, and internal referrers.
+Changing or clearing only `q` does not emit a page view. Keep the production web stream's enhanced
+measurement for browser-history page changes and site search disabled. The application sends
+its own page views.
+
+Compare `login_start` with `login_callback` and `login_callback_success` in an ordered funnel.
+Use `login_error` for failures starting OAuth. Callback failures are reported as
+`login_callback_provider_denied`, `login_callback_provider_error`,
+`login_callback_session_timeout`, and `login_callback_session_error`. Callback events carry only
+the known OAuth method (or `unknown`). A start without a callback may reflect abandonment or
+unavailable analytics.
+
 ## Pre-Deploy Validation
 
 1. `pnpm run format:check`
