@@ -367,6 +367,13 @@ function prepareStartupItems(
 }
 const canPrefetchStartupItems = (store: Pick<MetadataState, 'initialized'>, enabled = false) =>
   enabled && !store.initialized && !getPromiseStore(store).itemsLitePromise;
+const scheduleStartupTaskObjectives = (load: () => void | Promise<void>, prioritize = false) => {
+  if (prioritize) {
+    void load();
+    return;
+  }
+  void queueIdleTask(load, { timeout: 3000, minTime: 8, priority: 'normal' });
+};
 interface MetadataState {
   // Initialization and loading states
   initialized: boolean;
@@ -941,8 +948,14 @@ export const useMetadataStore = defineStore('metadata', {
       forceRefresh?: boolean;
       gameMode?: GameMode;
       prefetchItems?: boolean;
+      prioritizeTaskObjectives?: boolean;
     }) {
-      const { forceRefresh = false, gameMode, prefetchItems } = options ?? {};
+      const {
+        forceRefresh = false,
+        gameMode,
+        prefetchItems,
+        prioritizeTaskObjectives,
+      } = options ?? {};
       const perfTimer = perfStart('[Metadata] initialize');
       const promiseStore = getPromiseStore(this);
       this.updateLanguageAndGameMode(useSafeLocale().value, gameMode);
@@ -976,6 +989,7 @@ export const useMetadataStore = defineStore('metadata', {
             cachedData,
             isOwner: isCurrent,
             prefetchItems,
+            prioritizeTaskObjectives,
           });
           // fetchAllData registers its core phase synchronously; release setup ownership now.
           finishTaskCoreRefresh(this, taskCoreRefreshId);
@@ -1448,6 +1462,7 @@ export const useMetadataStore = defineStore('metadata', {
         isOwner?: () => boolean;
         signal?: AbortSignal;
         prefetchItems?: boolean;
+        prioritizeTaskObjectives?: boolean;
       } = {}
     ) {
       throwIfAborted(options.signal);
@@ -1547,7 +1562,7 @@ export const useMetadataStore = defineStore('metadata', {
       let taskObjectivesPromise: Promise<void> = Promise.resolve();
       const deferTaskHydration = this.tasks.length > 0 && deferHeavy;
       if (deferTaskHydration) {
-        queueIdleTask(
+        scheduleStartupTaskObjectives(
           () =>
             isCurrent()
               ? this.fetchTaskObjectivesData(forceRefresh, options.signal).catch((err) =>
@@ -1559,7 +1574,7 @@ export const useMetadataStore = defineStore('metadata', {
                       )
                 )
               : undefined,
-          { timeout: 3000, minTime: 8, priority: 'normal' }
+          options.prioritizeTaskObjectives
         );
       } else {
         taskObjectivesPromise = this.fetchTaskObjectivesData(forceRefresh, options.signal);

@@ -51,6 +51,7 @@ export default defineNuxtPlugin({
         await metadataStore.initialize({
           gameMode: tarkovStore.getCurrentGameMode(),
           prefetchItems: isTaskListPath(route.path),
+          prioritizeTaskObjectives: route.path.replace(/\/+$/, '') === '/needed-items',
         });
       } catch (err) {
         // Safety catch for any unhandled rejections; internal errors are already handled/logged
