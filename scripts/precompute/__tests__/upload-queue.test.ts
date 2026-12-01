@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createUploadQueue } from '../upload-queue';
+import { createUploadQueue, UploadQueueStopped } from '../upload-queue';
 function deferred<T = void>() {
   let resolve!: (value: T) => void;
   let reject!: (error: unknown) => void;
@@ -57,6 +57,30 @@ describe('upload queue', () => {
     expect(drained).toBe(false);
     first.reject(new Error('first failed'));
     await expect(result).rejects.toThrow('first failed');
+    expect(queuedRan).toBe(false);
+  });
+  it('refuses new uploads after a failure so the producer stops', async () => {
+    const queue = createUploadQueue<string>(1);
+    queue.add(async () => {
+      throw new Error('upload failed');
+    });
+    await settle();
+    expect(() => queue.add(async () => 'late')).toThrow(UploadQueueStopped);
+    await expect(queue.drain()).rejects.toThrow('upload failed');
+  });
+  it('stop() skips waiting uploads, lets started ones finish and never reports partial results', async () => {
+    const queue = createUploadQueue<string>(1);
+    const gate = deferred<string>();
+    let queuedRan = false;
+    queue.add(() => gate.promise);
+    queue.add(async () => {
+      queuedRan = true;
+      return 'queued';
+    });
+    queue.stop();
+    expect(() => queue.add(async () => 'late')).toThrow(UploadQueueStopped);
+    gate.resolve('started');
+    await expect(queue.drain()).rejects.toThrow(UploadQueueStopped);
     expect(queuedRan).toBe(false);
   });
   it('drains an empty queue and rejects an invalid limit', async () => {

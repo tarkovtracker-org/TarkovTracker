@@ -13,7 +13,7 @@ import { collectGameDataStrings } from '@/utils/gameDataStrings';
 import { normalizeTaskObjectives } from '@/utils/taskNormalization';
 import { readbackMatches } from './kv';
 import { PRECOMPUTED_TTL_SECONDS } from './precompute';
-import { createUploadQueue } from './upload-queue';
+import { createUploadQueue, UploadQueueStopped } from './upload-queue';
 import type { CatalogStore } from './kv';
 import type { ValidGameMode } from '@/server/utils/tarkov-cache-config';
 import type { TarkovTaskObjectivesQueryResult } from '@/types/tarkov';
@@ -94,16 +94,38 @@ async function buildAndStage(
   }
   if (!references.size) throw new Error('Neutral catalogs contain no translation keys');
   for (const lang of CATALOG_LANGUAGES) {
-    const payload = await builders.buildCatalogStrings(lang, references);
-    if (precomputedOverlayIdentity(payload)?.sha256 !== overlaySha)
-      throw new Error(`Unexpected overlay in strings/${lang}`);
-    const strings = (payload.data as { strings: Record<string, string> }).strings;
-    for (const ref of references) {
-      if (typeof strings?.[ref] !== 'string')
-        throw new Error(`Missing translation for ${lang}: ${ref}`);
-    }
-    stage(queue, kv, `strings/${lang}`, payload);
+    stage(queue, kv, `strings/${lang}`, await buildStrings(builders, lang, references, overlaySha));
   }
+}
+async function buildStrings(
+  builders: Builders,
+  lang: string,
+  references: Set<string>,
+  overlaySha: string
+) {
+  const payload = await builders.buildCatalogStrings(lang, references);
+  if (precomputedOverlayIdentity(payload)?.sha256 !== overlaySha)
+    throw new Error(`Unexpected overlay in strings/${lang}`);
+  const strings = (payload.data as { strings: Record<string, string> }).strings;
+  for (const ref of references) {
+    if (typeof strings?.[ref] !== 'string')
+      throw new Error(`Missing translation for ${lang}: ${ref}`);
+  }
+  return payload;
+}
+/**
+ * Skip queued uploads and let started ones settle; their objects are never referenced.
+ * An upload failure stops the build through add(), so prefer reporting that upload error.
+ */
+async function abandonStaging(queue: StagingQueue, error: unknown) {
+  queue.stop();
+  const uploadError = await queue.drain().then(
+    () => undefined,
+    (failure: unknown) => failure
+  );
+  return uploadError === undefined || uploadError instanceof UploadQueueStopped
+    ? error
+    : uploadError;
 }
 export async function publishCatalogRelease(
   kv: CatalogStore,
@@ -115,9 +137,7 @@ export async function publishCatalogRelease(
   try {
     await buildAndStage(queue, kv, builders, overlaySha);
   } catch (error) {
-    // Let started uploads settle before reporting; their objects are never referenced.
-    await queue.drain().catch(() => {});
-    throw error;
+    throw await abandonStaging(queue, error);
   }
   // Insertion order keeps the manifest identical to a sequential publication.
   const entries: CatalogRelease['entries'] = Object.fromEntries(await queue.drain());

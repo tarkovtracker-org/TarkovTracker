@@ -188,6 +188,58 @@ describe('neutral catalog publication', () => {
       ...CATALOG_LANGUAGES.map((lang) => `strings/${lang}`),
     ]);
   });
+  it('skips queued uploads and reports the build error when a later build fails', async () => {
+    const kv = memoryStore();
+    const build = builders();
+    let calls = 0;
+    const store = {
+      put: kv.put,
+      read: async (key: string) => {
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        return kv.read(key);
+      },
+    };
+    await expect(
+      publishCatalogRelease(
+        store,
+        {
+          ...build,
+          buildNeutralCatalog: async (dataset, mode) => {
+            if (++calls > 10) throw new Error('build failed');
+            return build.buildNeutralCatalog(dataset, mode);
+          },
+        },
+        'sha'
+      )
+    ).rejects.toThrow('build failed');
+    // Ten objects were queued; only those already started were uploaded.
+    expect(kv.put.mock.calls.length).toBeLessThan(10);
+    expect(kv.put).not.toHaveBeenCalledWith(
+      CATALOG_MANIFEST_KEY,
+      expect.anything(),
+      expect.anything()
+    );
+  });
+  it('stops building after an upload fails and reports the upload error', async () => {
+    const kv = memoryStore();
+    const build = builders();
+    const store = { ...kv, read: async () => new ArrayBuffer(0) };
+    await expect(
+      publishCatalogRelease(
+        store,
+        {
+          ...build,
+          buildNeutralCatalog: async (dataset, mode) => {
+            await new Promise((resolve) => setTimeout(resolve, 5));
+            return build.buildNeutralCatalog(dataset, mode);
+          },
+        },
+        'sha'
+      )
+    ).rejects.toThrow('KV readback differs for bootstrap/regular');
+    expect(build.buildNeutralCatalog.mock.calls.length).toBeLessThan(3 * CATALOG_DATASETS.length);
+    expect(build.buildCatalogStrings).not.toHaveBeenCalled();
+  });
   it('reports that the pointer was written if it cannot be confirmed', async () => {
     const kv = memoryStore();
     const read = (key: string) =>
