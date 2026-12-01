@@ -20,7 +20,9 @@ python3 services/leaderboard/leaderboard.py --db ./leaderboard.sqlite publish --
 
 Omit `--mode` to process all three modes. Check the indexes once a day. A pull selects
 the newest outstanding profile versions first. It keeps previous stats when the
-profile has yet to catch up to the index and skips versions already saved. On an
+profile has yet to catch up to the index and skips versions already saved.
+Profiles removed from the timestamp index drop out of the current rankings and
+coverage, with their saved stats available if the profile reappears. On an
 upstream HTTP error other than a missing profile, the pull exits and reports
 `Retry-After` if present. Schedule the next attempt accordingly.
 

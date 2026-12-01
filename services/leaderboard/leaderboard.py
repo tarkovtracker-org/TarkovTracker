@@ -94,21 +94,48 @@ def indexed_rows(mode, data, field):
         yield mode, int(key), value
 
 
+def replace_timestamp_membership(db, mode, rows):
+    db.execute(
+        """CREATE TEMP TABLE IF NOT EXISTS timestamp_members (
+           mode TEXT NOT NULL, id INTEGER PRIMARY KEY, indexed_at INTEGER NOT NULL
+        ) WITHOUT ROWID"""
+    )
+    db.execute("DELETE FROM timestamp_members")
+    db.executemany("INSERT INTO timestamp_members VALUES (?, ?, ?)", rows)
+    db.execute(
+        """INSERT INTO players (mode, id, indexed_at)
+           SELECT mode, id, indexed_at FROM timestamp_members WHERE 1
+           ON CONFLICT (mode, id) DO UPDATE SET indexed_at = excluded.indexed_at
+           WHERE players.indexed_at IS NOT excluded.indexed_at"""
+    )
+    db.execute(
+        """UPDATE players SET indexed_at = NULL, retry_at = 0
+           WHERE mode = ? AND indexed_at IS NOT NULL
+           AND NOT EXISTS (SELECT 1 FROM timestamp_members WHERE timestamp_members.id = players.id)""",
+        (mode,),
+    )
+    db.execute("DELETE FROM timestamp_members")
+
+
 def sync_index(db, mode, filename, field):
     path = f"{MODES[mode]}/{filename}"
     previous = db.execute("SELECT etag FROM indexes WHERE path = ?", (path,)).fetchone()
     data, etag = get_json(path, MAX_INDEX_BYTES, previous[0] if previous else None)
     if data is None:
         return
-    if not isinstance(data, dict) or not data:
+    if not isinstance(data, dict):
         raise ValueError(f"Invalid index: {path}")
     with db:
-        db.executemany(
-            f"""INSERT INTO players (mode, id, {field}) VALUES (?, ?, ?)
-                ON CONFLICT (mode, id) DO UPDATE SET {field} = excluded.{field}
-                WHERE players.{field} IS NOT excluded.{field}""",
-            indexed_rows(mode, data, field),
-        )
+        rows = indexed_rows(mode, data, field)
+        if field == "indexed_at":
+            replace_timestamp_membership(db, mode, rows)
+        else:
+            db.executemany(
+                """INSERT INTO players (mode, id, name) VALUES (?, ?, ?)
+                   ON CONFLICT (mode, id) DO UPDATE SET name = excluded.name
+                   WHERE players.name IS NOT excluded.name""",
+                rows,
+            )
         db.execute("INSERT OR REPLACE INTO indexes VALUES (?, ?)", (path, etag))
     print(f"{path}: {len(data):,} entries", flush=True)
 
@@ -213,6 +240,7 @@ def leaderboard_rows(db, mode, side, metric):
                    stats.raids, players.source_at
             FROM stats JOIN players USING (mode, id)
             WHERE stats.mode = ? AND stats.side = ? AND stats.{column} IS NOT NULL
+                  AND players.indexed_at IS NOT NULL
             ORDER BY stats.{column} DESC, stats.id LIMIT ?""",
         (mode, side, TOP),
     )
@@ -224,7 +252,8 @@ def build_snapshot(db):
     for mode in MODES:
         totals[mode] = dict(db.execute(
             """SELECT 'indexed', count(*) FROM players WHERE mode = ? AND indexed_at IS NOT NULL
-               UNION ALL SELECT 'ingested', count(*) FROM players WHERE mode = ? AND source_at IS NOT NULL""",
+               UNION ALL SELECT 'ingested', count(*) FROM players WHERE mode = ? AND indexed_at IS NOT NULL
+                   AND source_at IS NOT NULL""",
             (mode, mode),
         ))
         for side in SIDES:

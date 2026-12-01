@@ -53,6 +53,28 @@ class LeaderboardTests(unittest.TestCase):
         self.assertEqual(self.db.execute("SELECT indexed_at FROM players").fetchone(), (10,))
         self.assertEqual(self.db.execute("SELECT etag FROM indexes").fetchone(), ("old",))
 
+    def test_timestamp_index_removes_profiles_from_rankings_and_counts(self):
+        lb.store_profile(self.db, "pvp", 1, 10, profile(), '"version1"')
+        with patch.object(lb, "get_json", return_value=({"2": 20}, "replacement")):
+            lb.sync_index(self.db, "pvp", "updated.json", "indexed_at")
+        boards, totals = lb.build_snapshot(self.db)
+        self.assertEqual(boards["pvp/pmc/kd"], [])
+        self.assertEqual(totals["pvp"], {"indexed": 1, "ingested": 0})
+        self.assertEqual(lb.next_profiles(self.db, 10), [("pvp", 2, 20, None)])
+
+        with patch.object(lb, "get_json", return_value=({"1": 10}, "restored")):
+            lb.sync_index(self.db, "pvp", "updated.json", "indexed_at")
+        boards, totals = lb.build_snapshot(self.db)
+        self.assertEqual([row["id"] for row in boards["pvp/pmc/kd"]], [1])
+        self.assertEqual(totals["pvp"], {"indexed": 1, "ingested": 1})
+        self.assertEqual(lb.next_profiles(self.db, 10), [])
+
+        with patch.object(lb, "get_json", return_value=({}, "empty")):
+            lb.sync_index(self.db, "pvp", "updated.json", "indexed_at")
+        boards, totals = lb.build_snapshot(self.db)
+        self.assertEqual(boards["pvp/pmc/kd"], [])
+        self.assertEqual(totals["pvp"], {"indexed": 0, "ingested": 0})
+
     def test_publish_manifest_after_pages_and_preserve_it_on_failure(self):
         lb.store_profile(self.db, "pvp", 1, 10, profile(), '"version1"')
         with tempfile.TemporaryDirectory() as output:
