@@ -1671,6 +1671,7 @@
         activePinnedPopupCleanup();
       }
       isPinned = pinned;
+      popup.options.autoPan = pinned;
       if (pinned) {
         setLayerSelected(true);
       }
