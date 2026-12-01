@@ -6,6 +6,7 @@ import { catalogByteLimit, CATALOG_MANIFEST_KEY } from '@/utils/catalogDatasets'
 import { TASK_IMPORT_MAX_AGE_MS } from '@/utils/taskImportCatalog';
 import { KvReadNotFound, readbackMatches, type CatalogStore } from './kv';
 import { PRECOMPUTED_TTL_SECONDS } from './precompute';
+import { createUploadQueue } from './upload-queue';
 import { catalogManifestProblems, parseCatalogJson } from './verify-catalog-release';
 import type { CatalogRelease } from '@/utils/catalogDatasets';
 type CatalogSource = Pick<CatalogStore, 'read'>;
@@ -92,12 +93,18 @@ export async function mirrorPreviewCatalog(
   const imports = await Promise.all(
     VALID_GAME_MODES.map((mode) => readImport(source, mode, manifest.overlaySha))
   );
+  // Immutable objects are independent; only the manifest must wait for all of them.
+  const catalogs = createUploadQueue<unknown>();
   for (const [scope, entry] of Object.entries(manifest.entries)) {
-    await stageCatalog(source, preview, scope, entry);
+    catalogs.add(() => stageCatalog(source, preview, scope, entry));
   }
+  await catalogs.drain();
+  // Import keys are replaced in place, so they still wait until every catalog object is staged.
+  const snapshots = createUploadQueue<unknown>();
   for (const { key, body, expiresAt } of imports) {
-    await writeVerified(preview, key, body, remainingTtl(expiresAt));
+    snapshots.add(() => writeVerified(preview, key, body, remainingTtl(expiresAt)));
   }
+  await snapshots.drain();
   const current = Buffer.from(await source.read(CATALOG_MANIFEST_KEY));
   if (!raw.equals(current)) throw new Error('Production catalog changed during preview staging');
   await checkPreviewRevision(preview, manifest.completedAt);
