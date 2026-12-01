@@ -25,7 +25,8 @@ links. The website uses its bundled defaults if the object is missing, unreachab
 or invalid.
 
 Upload through the Cloudflare R2 dashboard or use the same scoped S3 credentials as
-the snapshot publisher. Set a short cache lifetime so edits reach visitors quickly.
+the snapshot publisher. To use the command below, save the JSON as `twitch-channels.json`
+in your current directory. Set a short cache lifetime so edits reach visitors quickly.
 Visitors pick up changes when they reopen or reload the leaderboard after the cache
 expires. These updates require no app build, PR, or snapshot publication.
 
