@@ -477,7 +477,8 @@ when leaving Tasks → Maps. Preserve hidden state and direct-link focus. The em
 reset the filter even with the map closed.
 
 Hit-test visible points and zones in container pixels. Count a zone/center as one. For
-overlap, list points then zones smallest first. Choosing one pins its full popup.
+overlap, list points then zones smallest first. Choosing one pins its full popup. Hover opens
+the popup without moving the map. A pinned popup can pan the map to fit.
 
 ### Files
 
