@@ -6,6 +6,9 @@ max_concurrency = 4
 max_retries = 3
 retry_wait_time = 2
 accept = ["200", "204", "206", "301", "302", "308"]
+# Validate GitHub blob links against the same ref and file on GitHub's raw-content host.
+# The rendered blob pages can return 503 even when the file exists.
+remap = ['^https://github\.com/([A-Za-z0-9-]+/[A-Za-z0-9_.-]+)/blob/([^/?#]+/[^?#]+)([?#].*)?$ https://raw.githubusercontent.com/$1/$2$3']
 #############################  Exclusions  ##########################
 # Generated release notes: issue shortrefs and historical URLs churn often.
 exclude_path = ['(^|/)CHANGELOG\.md$']
@@ -16,5 +19,5 @@ exclude = [
   '127\.0\.0\.1',
   'tarkovtracker\.org',
   'gnu\.org',
-  'github\.com/tarkovtracker-org/tarkov-data-overlay(/|$)',
+  '(?:github\.com|raw\.githubusercontent\.com)/tarkovtracker-org/tarkov-data-overlay(/|$)',
 ]
