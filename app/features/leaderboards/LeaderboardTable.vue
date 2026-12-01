@@ -25,6 +25,19 @@
             >
               {{ row.name }}
             </a>
+            <ul v-if="playerSocialLinks.has(row.id)" class="flex flex-wrap gap-x-3">
+              <li v-for="link in playerSocialLinks.get(row.id)" :key="link.href">
+                <a
+                  :href="link.href"
+                  class="text-muted hover:text-primary inline-flex min-h-8 items-center gap-1 text-xs hover:underline"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <UIcon :name="link.icon" class="size-4 shrink-0" aria-hidden="true" />
+                  {{ link.label }}
+                </a>
+              </li>
+            </ul>
           </td>
           <td class="px-4 py-2 text-right font-semibold tabular-nums">
             {{ formatValue(row.value) }}
@@ -38,6 +51,7 @@
   </div>
 </template>
 <script setup lang="ts">
+  import { playerSocialLinks } from '@/features/leaderboards/socialLinks';
   import { buildTarkovDevProfileUrl } from '@/utils/tarkovDevProfileUrl';
   import type { LeaderboardRanking } from '@/features/leaderboards/types';
   import type { GameMode } from '@/utils/constants';

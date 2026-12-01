@@ -7,6 +7,9 @@ ranking page. The production Cloudflare Pages build uses the feed configured in
 shows the Leaderboards link under Resources and allows the browser to connect to
 the data origin. Configure R2 CORS for the site origins that serve the
 leaderboard. Profiles link to the corresponding player page on Tarkov.dev.
+Curated social links appear below the player name in each ranking where the player
+appears. Add links in `app/features/leaderboards/socialLinks.ts` using the Tarkov
+player ID so they follow the same player across game modes and nickname changes.
 
 ## Sync and publish
 
