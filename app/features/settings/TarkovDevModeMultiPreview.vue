@@ -274,7 +274,7 @@
       profileUrl,
       cardClass: selectedModes.value.includes(mode)
         ? 'border-primary-500/45'
-        : 'border-white/10 opacity-80',
+        : 'border-line opacity-80',
       badgeIconClass: '',
       badgeColor: badge.color,
       badgeLabel: badge.label,
@@ -310,7 +310,7 @@
       mode,
       label,
       profileUrl,
-      cardClass: entry.status === 'stale' ? 'border-warning-500/35' : 'border-white/10 opacity-90',
+      cardClass: entry.status === 'stale' ? 'border-warning-500/35' : 'border-line opacity-90',
       badgeIconClass: 'opacity-75',
       badgeColor: badge.color,
       badgeLabel: badge.label,

@@ -1,6 +1,6 @@
 <template>
   <li
-    class="before:bg-surface-700 relative flex flex-col gap-x-4 rounded-md py-1 pl-9 transition-colors before:absolute before:inset-y-0 before:left-3.25 before:w-0.5 first:before:top-4 last:before:bottom-auto last:before:h-4 even:bg-white/3 hover:bg-white/6 @3xl/objectives:flex-row"
+    class="before:bg-surface-700 hover:bg-state-hover relative flex flex-col gap-x-4 rounded-md py-1 pl-9 transition-colors before:absolute before:inset-y-0 before:left-3.25 before:w-0.5 first:before:top-4 last:before:bottom-auto last:before:h-4 even:bg-white/3 @3xl/objectives:flex-row"
   >
     <StorylineTimelineNode :step="entry.step" :complete="entry.complete" />
     <div v-if="optional" class="hidden @3xl/objectives:block" :class="lanes.main">

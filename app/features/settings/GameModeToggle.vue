@@ -1,5 +1,5 @@
 <template>
-  <div class="flex overflow-hidden rounded-md border border-white/10" role="group">
+  <div class="border-line flex overflow-hidden rounded-md border" role="group">
     <button
       v-for="option in modeOptions"
       :key="option.value"

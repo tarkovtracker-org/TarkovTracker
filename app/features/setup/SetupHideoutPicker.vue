@@ -185,7 +185,7 @@
           station.current > 0 ? t('setup.station_current', { level: station.current }) : '',
         cardClass: modified
           ? 'border-primary-500/45 bg-primary-500/8'
-          : 'border-white/8 bg-surface-950/50',
+          : 'border-line-subtle bg-surface-950/50',
       };
     });
   });

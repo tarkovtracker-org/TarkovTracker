@@ -1,7 +1,7 @@
 <template>
   <section
     v-if="isVisible"
-    class="bg-surface-900 mb-8 rounded-lg border border-white/12 text-sm"
+    class="bg-surface-900 border-line mb-8 rounded-lg border text-sm"
     data-testid="dashboard-up-next"
     :data-state="state"
   >
@@ -36,7 +36,7 @@
     <NuxtLink
       v-if="state === 'filtered'"
       to="/tasks"
-      class="text-warning-300 flex items-center gap-3 border-t border-white/8 px-4 py-2.5 transition-colors hover:bg-white/4"
+      class="text-warning-300 border-line-subtle flex items-center gap-3 border-t px-4 py-2.5 transition-colors hover:bg-white/4"
       data-testid="up-next-filtered"
     >
       <UIcon name="i-mdi-filter-variant-minus" class="h-5 w-5 shrink-0" aria-hidden="true" />
@@ -44,7 +44,7 @@
     </NuxtLink>
     <p
       v-else-if="!hasRecommendations"
-      class="text-surface-400 border-t border-white/8 px-4 py-2.5"
+      class="text-surface-400 border-line-subtle border-t px-4 py-2.5"
       data-testid="up-next-message"
     >
       {{ message }}

@@ -86,7 +86,7 @@
             @allow-stale-mode="handleTarkovDevPreviewModeAction($event, true)"
           />
           <template v-else-if="tarkovDevImportState === 'preview' && tarkovDevPreview">
-            <div class="bg-surface-900/80 space-y-3 rounded-md border border-white/10 p-3">
+            <div class="bg-surface-900/80 border-line space-y-3 rounded-md border p-3">
               <div class="border-surface-800 flex items-center justify-between gap-2 border-b pb-2">
                 <span class="text-surface-100 min-w-0 truncate text-sm font-semibold">
                   {{ tarkovDevPreview.displayName }}
@@ -157,7 +157,7 @@
             </div>
             <div
               v-if="isTarkovDevPreviewDataAging"
-              class="bg-surface-900/80 rounded-md border border-white/10 px-3 py-2"
+              class="bg-surface-900/80 border-line rounded-md border px-3 py-2"
             >
               <div class="flex items-start gap-2">
                 <UIcon
@@ -207,7 +207,7 @@
             </div>
             <div
               v-if="tarkovDevFixedTargetMode"
-              class="bg-surface-900/80 rounded-md border border-white/10 px-3 py-2"
+              class="bg-surface-900/80 border-line rounded-md border px-3 py-2"
             >
               <div class="flex items-center gap-2.5">
                 <GameModeBadge :mode="tarkovDevFixedTargetMode" class="-my-1.5" />
@@ -324,7 +324,7 @@
               :disabled="isAnyImportActive"
               @select-files="handleEftLogsFiles"
             />
-            <div class="bg-surface-900/80 rounded-md border border-white/10 p-3">
+            <div class="bg-surface-900/80 border-line rounded-md border p-3">
               <p class="text-surface-300 text-xs font-semibold">
                 {{ $t('settings.log_import.upload_hint') }}
                 {{ $t('settings.log_import.large_folder_hint') }}
@@ -436,7 +436,7 @@
               @update:model-value="setEftLogsSelection"
             />
             <div
-              class="bg-surface-900/80 divide-surface-700 divide-y rounded-md border border-white/10"
+              class="bg-surface-900/80 divide-surface-700 border-line divide-y rounded-md border"
             >
               <div class="flex items-center justify-between px-3 py-2">
                 <span class="text-surface-400 text-xs">
@@ -553,7 +553,7 @@
               <p class="text-surface-200 text-sm font-semibold">
                 {{ $t('settings.log_import.unknown_mode_event_details') }}
               </p>
-              <div class="bg-surface-900/80 rounded-md border border-white/10 px-3 py-2">
+              <div class="bg-surface-900/80 border-line rounded-md border px-3 py-2">
                 <div v-if="eftLogsUnknownCompletedTaskIds.length > 0" class="mb-2 last:mb-0">
                   <p class="text-surface-400 mb-1 text-xs">
                     {{ $t('settings.log_import.unknown_completion_events') }}
@@ -710,7 +710,7 @@
             <div class="grid gap-3" :class="{ 'md:grid-cols-2': !props.restoreOnly }">
               <div
                 v-if="!props.restoreOnly"
-                class="bg-surface-900/80 space-y-4 rounded-md border border-white/10 p-4"
+                class="bg-surface-900/80 border-line space-y-4 rounded-md border p-4"
               >
                 <div class="flex items-start gap-3">
                   <div
@@ -739,7 +739,7 @@
                   {{ $t('settings.data_management.export_button') }}
                 </UButton>
               </div>
-              <div class="bg-surface-900/80 space-y-4 rounded-md border border-white/10 p-4">
+              <div class="bg-surface-900/80 border-line space-y-4 rounded-md border p-4">
                 <div class="flex items-start gap-3">
                   <div
                     class="bg-primary-900/70 light:bg-primary-100 text-primary-200 border-primary-700/60 flex h-9 w-9 shrink-0 items-center justify-center rounded-md border"
@@ -809,7 +809,7 @@
           </div>
           <template v-if="backupImportState === 'preview' && backupPreview">
             <div
-              class="bg-surface-900/80 divide-surface-700 divide-y rounded-md border border-white/10"
+              class="bg-surface-900/80 divide-surface-700 border-line divide-y rounded-md border"
             >
               <div class="flex items-center justify-between px-3 py-2">
                 <span class="text-surface-400 text-xs">

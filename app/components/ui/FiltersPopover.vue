@@ -10,7 +10,7 @@
       :class="
         activeCount > 0
           ? 'border-primary-500/45 bg-primary-500/12 light:text-primary-700 text-white'
-          : 'text-surface-200 border-white/10'
+          : 'text-surface-200 border-line'
       "
       :aria-label="buttonAriaLabel"
     >

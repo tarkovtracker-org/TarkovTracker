@@ -3,7 +3,7 @@
     ref="canvas"
     :width="canvasWidth"
     :height="canvasHeight"
-    class="bg-surface-950 shrink-0 rounded-sm border border-white/10"
+    class="bg-surface-950 border-line shrink-0 rounded-sm border"
     aria-hidden="true"
   />
 </template>

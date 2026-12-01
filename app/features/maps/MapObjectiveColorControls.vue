@@ -23,7 +23,7 @@
         :class="
           colorMode === mode
             ? 'bg-surface-600 text-surface-50'
-            : 'text-surface-400 hover:text-surface-200 hover:bg-white/5'
+            : 'text-surface-400 hover:text-surface-200 hover:bg-state-hover'
         "
         @click="preferencesStore.setMapObjectiveColorMode(mode)"
       >
@@ -48,7 +48,7 @@
           :class="
             palette === key
               ? 'border-primary-500/60 bg-primary-500/10'
-              : 'border-surface-700 hover:bg-white/5'
+              : 'border-surface-700 hover:bg-state-hover'
           "
           @click="preferencesStore.setMapObjectivePalette(key)"
         >

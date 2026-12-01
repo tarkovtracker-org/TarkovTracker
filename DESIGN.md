@@ -189,6 +189,17 @@ Depth is subtle. Prefer borders, surface contrast, and Nuxt UI shadows already c
 `app/app.config.ts`. Avoid decorative gradients, glows, or blurred background shapes unless an
 existing shell pattern already uses them.
 
+For hairline borders and subtle hover/pressed tints, use the theme-aware utilities in
+`app/assets/css/tailwind.css` (`border-line-subtle`, `border-line`, `border-line-strong`,
+`bg-state-hover`, `bg-state-pressed`) rather than `border-white/*` or `bg-white/*`, so borders and
+hover states remain legible in both dark and warm-paper light (`[data-theme='light']`) themes.
+
+Use the semantic z-index scale defined in `app/assets/css/tailwind.css` (`--z-sticky: 20`,
+`--z-appbar: 30`, `--z-drawer-backdrop: 40`, `--z-drawer: 50`, `--z-modal-overlay: 60`,
+`--z-modal: 61`, `--z-popover: 70`, `--z-tooltip: 80`, `--z-toast: 90`, `--z-spotlight: 100`)
+instead of arbitrary values like `z-[9999]`. Keep Leaflet and Vue Flow surfaces inside `isolate`
+wrappers so their internal pane z-indexes never bleed over global overlays.
+
 ## Shapes
 
 Use the established radius scale: `rounded-sm` for tight controls, `rounded-md` for cards and

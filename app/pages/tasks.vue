@@ -63,13 +63,13 @@
                       :content="{ side: 'bottom' }"
                     >
                       <span
-                        class="bg-surface-900/50 inline-flex items-center gap-1.5 rounded-full border border-white/8 px-2.5 py-1"
+                        class="bg-surface-900/50 border-line-subtle inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1"
                       >
                         <template
                           v-for="(entry, index) in mapTimeEntries"
                           :key="`${entry.value}-${index}`"
                         >
-                          <span v-if="index > 0" class="h-3 w-px bg-white/10" />
+                          <span v-if="index > 0" class="bg-surface-700/60 h-3 w-px" />
                           <span class="flex items-center gap-1 text-[11px]">
                             <UIcon
                               :name="entry.icon"
@@ -413,48 +413,6 @@
     </Teleport>
     <Teleport to="body">
       <Transition
-        enter-active-class="transition ease-out duration-200"
-        enter-from-class="opacity-0 translate-y-3"
-        enter-to-class="opacity-100 translate-y-0"
-        leave-active-class="transition ease-in duration-200"
-        leave-from-class="opacity-100 translate-y-0"
-        leave-to-class="opacity-0 translate-y-3"
-      >
-        <div
-          v-if="taskStatusUpdated"
-          class="fixed inset-x-0 bottom-6 z-50 flex justify-center px-4"
-        >
-          <UCard class="bg-surface-900/95 w-full max-w-xl border border-white/10 shadow-2xl">
-            <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
-              <span
-                class="text-sm sm:text-base"
-                role="status"
-                aria-live="polite"
-                aria-atomic="true"
-              >
-                {{ taskStatus }}
-              </span>
-              <div class="flex flex-1 justify-end gap-2">
-                <UButton
-                  v-if="showUndoButton"
-                  size="xs"
-                  variant="soft"
-                  color="primary"
-                  @click="undoLastAction"
-                >
-                  {{ t('page.tasks.questcard.undo') }}
-                </UButton>
-                <UButton size="xs" variant="ghost" color="secondary" @click="closeNotification">
-                  {{ t('common.close') }}
-                </UButton>
-              </div>
-            </div>
-          </UCard>
-        </div>
-      </Transition>
-    </Teleport>
-    <Teleport to="body">
-      <Transition
         enter-active-class="transition duration-200 ease-out"
         enter-from-class="opacity-0"
         enter-to-class="opacity-100"
@@ -468,7 +426,7 @@
           data-testid="map-fullscreen-overlay"
           aria-modal="true"
           :aria-label="t('page.tasks.map.fullscreen_label')"
-          class="bg-surface-950 text-surface-200 fixed inset-0 z-100 flex h-full max-h-none w-full max-w-none flex-col"
+          class="bg-surface-950 text-surface-200 fixed inset-0 z-(--z-modal) flex h-full max-h-none w-full max-w-none flex-col"
         >
           <div
             class="bg-surface-900 border-surface-800 flex items-center justify-between gap-3 border-b px-4 py-3"
@@ -493,7 +451,7 @@
                 :content="{ side: 'bottom' }"
               >
                 <span
-                  class="bg-surface-950/60 hidden items-center gap-1.5 rounded-full border border-white/8 px-2.5 py-1 md:inline-flex"
+                  class="bg-surface-950/60 border-line-subtle hidden items-center gap-1.5 rounded-full border px-2.5 py-1 md:inline-flex"
                 >
                   <template
                     v-for="(entry, index) in mapTimeEntries"
@@ -1071,6 +1029,43 @@
     closeNotification,
     cleanup: cleanupNotification,
   } = useTaskNotification();
+  const TASK_STATUS_TOAST_ID = 'task-status-notification';
+  const toast = useToast();
+  watch(
+    [taskStatusUpdated, taskStatus, showUndoButton],
+    ([isOpen, message, canUndo]) => {
+      if (!isOpen || !message) {
+        toast.remove(TASK_STATUS_TOAST_ID);
+        return;
+      }
+      toast.remove(TASK_STATUS_TOAST_ID);
+      toast.add({
+        id: TASK_STATUS_TOAST_ID,
+        title: message,
+        color: 'neutral',
+        duration: 5000,
+        actions: canUndo
+          ? [
+              {
+                label: t('page.tasks.questcard.undo'),
+                color: 'primary',
+                variant: 'soft',
+                onClick: () => {
+                  undoLastAction();
+                },
+              },
+            ]
+          : undefined,
+        'onUpdate:open': (open: boolean) => {
+          if (!open) closeNotification();
+        },
+      });
+    },
+    { flush: 'post' }
+  );
+  onScopeDispose(() => {
+    toast.remove(TASK_STATUS_TOAST_ID);
+  });
   const { trackFocusedTaskAction, trackFocusedTaskProgress } = useDashboardFocusAnalytics();
   const mergedMaps = computed(() => {
     return (maps.value || []).map((map) => ({

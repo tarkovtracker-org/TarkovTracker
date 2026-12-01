@@ -17,7 +17,7 @@
     <div
       v-if="showOptionalSection"
       class="space-y-3"
-      :class="chapter.mainObjectives.length ? 'mt-3 border-t border-white/5 pt-3' : ''"
+      :class="chapter.mainObjectives.length ? 'border-line-subtle mt-3 border-t pt-3' : ''"
     >
       <h3 :class="STORYLINE_LABEL_CLASS">
         {{ t('page.profile.storyline_objectives_optional') }}

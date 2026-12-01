@@ -17,7 +17,7 @@
             'focus-visible:ring-primary-400/40 max-w-full rounded-full border px-3 py-1.5 text-xs font-medium wrap-anywhere transition-colors focus-visible:ring-2 focus-visible:outline-none',
             activeId === item.id
               ? 'border-primary-400/40 bg-primary-500/15 text-primary-200'
-              : 'text-surface-300 hover:text-primary-300 border-white/10 bg-white/5 hover:border-white/20',
+              : 'text-surface-300 hover:text-primary-300 border-line hover:border-line-strong bg-white/5',
           ]"
           @click="$emit('select', item.id, $event)"
         >
@@ -39,7 +39,7 @@
             'focus-visible:ring-primary-400/40 block rounded-md px-2 py-1.5 text-sm transition-colors focus-visible:ring-2 focus-visible:outline-none',
             activeId === item.id
               ? 'bg-primary-500/15 text-primary-200'
-              : 'text-surface-300 hover:text-primary-300 hover:bg-white/5',
+              : 'text-surface-300 hover:text-primary-300 hover:bg-state-hover',
           ]"
           @click="$emit('select', item.id, $event)"
         >

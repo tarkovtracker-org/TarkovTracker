@@ -13,11 +13,11 @@
         </span>
       </p>
     </div>
-    <div class="flex h-24 items-end gap-px border-b border-white/10 sm:gap-1">
+    <div class="border-line flex h-24 items-end gap-px border-b sm:gap-1">
       <UTooltip v-for="bucket in buckets" :key="bucket.at" :text="describeBucket(bucket)">
         <button
           type="button"
-          class="flex h-full min-w-0 flex-1 flex-col-reverse justify-start rounded-sm hover:bg-white/10 focus-visible:outline-2"
+          class="hover:bg-state-pressed flex h-full min-w-0 flex-1 flex-col-reverse justify-start rounded-sm focus-visible:outline-2"
           :aria-label="describeBucket(bucket)"
           @click="selectedBucket = describeBucket(bucket)"
         >

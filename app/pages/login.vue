@@ -161,7 +161,7 @@
         </div>
       </div>
       <template #footer>
-        <div class="w-full border-t border-white/10 bg-black/20">
+        <div class="border-line w-full border-t bg-black/20">
           <div class="flex items-center justify-between px-8 py-4">
             <UButton
               to="/privacy"

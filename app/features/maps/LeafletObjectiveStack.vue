@@ -6,7 +6,7 @@
       </span>
       <button
         type="button"
-        class="text-surface-400 hover:text-surface-100 focus-visible:ring-primary-500 inline-flex size-6 items-center justify-center rounded-md hover:bg-white/10 focus:outline-none focus-visible:ring-2"
+        class="text-surface-400 hover:text-surface-100 focus-visible:ring-primary-500 hover:bg-state-pressed inline-flex size-6 items-center justify-center rounded-md focus:outline-none focus-visible:ring-2"
         :aria-label="t('common.close')"
         @click.stop="emit('close')"
       >
@@ -18,7 +18,7 @@
         <button
           ref="entryButtons"
           type="button"
-          class="focus-visible:ring-primary-500 flex w-full items-center gap-2 rounded-md px-1.5 py-1.5 text-left hover:bg-white/10 focus:outline-none focus-visible:ring-2"
+          class="focus-visible:ring-primary-500 hover:bg-state-pressed flex w-full items-center gap-2 rounded-md px-1.5 py-1.5 text-left focus:outline-none focus-visible:ring-2"
           @click.stop="emit('select', entry.id)"
         >
           <span class="relative shrink-0">

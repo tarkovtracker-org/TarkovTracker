@@ -1,6 +1,6 @@
 <template>
   <article
-    class="bg-surface-900/80 group focus-within:border-primary-400/50 focus-within:ring-primary-400/20 flex h-full min-h-48 flex-col rounded-2xl border border-white/10 p-5 shadow-[0_10px_40px_rgba(0,0,0,0.35)] transition-colors focus-within:ring-1 hover:border-white/20"
+    class="bg-surface-900/80 group focus-within:border-primary-400/50 focus-within:ring-primary-400/20 border-line hover:border-line-strong flex h-full min-h-48 flex-col rounded-2xl border p-5 shadow-[0_10px_40px_rgba(0,0,0,0.35)] transition-colors focus-within:ring-1"
   >
     <div class="flex items-start gap-3">
       <div

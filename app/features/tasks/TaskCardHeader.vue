@@ -125,7 +125,7 @@
     'text-surface-400',
     'hover:text-surface-200',
     'inline-flex items-center justify-center rounded p-1 transition-colors',
-    'hover:bg-white/10 focus:outline-none',
+    'hover:bg-state-pressed focus:outline-none',
     'focus-visible:ring-2 focus-visible:ring-offset-2',
   ];
   const titleTooltip = computed(() => {

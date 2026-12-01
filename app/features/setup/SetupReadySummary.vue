@@ -1,8 +1,6 @@
 <template>
   <div class="space-y-5">
-    <section
-      class="bg-surface-900/90 space-y-4 rounded-xl border border-white/10 p-5 shadow-sm sm:p-6"
-    >
+    <section class="bg-surface-900/90 border-line space-y-4 rounded-xl border p-5 shadow-sm sm:p-6">
       <div class="flex flex-wrap items-start justify-between gap-3">
         <div class="flex items-start gap-3">
           <span
@@ -23,7 +21,7 @@
         </UBadge>
       </div>
       <dl class="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
-        <div class="bg-surface-950/60 rounded-lg border border-white/8 px-3 py-2.5">
+        <div class="bg-surface-950/60 border-line-subtle rounded-lg border px-3 py-2.5">
           <dt class="text-surface-400 text-xs font-semibold uppercase">
             {{ $t('setup.ready.stat_mode') }}
           </dt>
@@ -32,7 +30,7 @@
             <span>{{ $t(getGameModeLabel(mode)) }}</span>
           </dd>
         </div>
-        <div class="bg-surface-950/60 rounded-lg border border-white/8 px-3 py-2.5">
+        <div class="bg-surface-950/60 border-line-subtle rounded-lg border px-3 py-2.5">
           <dt class="text-surface-400 text-xs font-semibold uppercase">
             {{ $t('setup.ready.stat_pmc') }}
           </dt>
@@ -44,7 +42,7 @@
             </span>
           </dd>
         </div>
-        <div class="bg-surface-950/60 rounded-lg border border-white/8 px-3 py-2.5">
+        <div class="bg-surface-950/60 border-line-subtle rounded-lg border px-3 py-2.5">
           <dt class="text-surface-400 text-xs font-semibold uppercase">
             {{ $t('common.game_edition') }}
           </dt>
@@ -52,7 +50,7 @@
             {{ editionTitle }}
           </dd>
         </div>
-        <div class="bg-surface-950/60 rounded-lg border border-white/8 px-3 py-2.5">
+        <div class="bg-surface-950/60 border-line-subtle rounded-lg border px-3 py-2.5">
           <dt class="text-surface-400 text-xs font-semibold uppercase">
             {{ $t('setup.ready.stat_tracked') }}
           </dt>
@@ -114,7 +112,7 @@
           v-for="card in guideCards"
           :key="card.to"
           :to="card.to"
-          class="bg-surface-900/90 hover:border-primary-500/40 hover:bg-surface-850 focus-visible:ring-primary-500/60 group flex flex-col gap-2 rounded-xl border border-white/10 p-4 transition focus-visible:ring-2 focus-visible:outline-none"
+          class="bg-surface-900/90 hover:border-primary-500/40 hover:bg-surface-850 focus-visible:ring-primary-500/60 group border-line flex flex-col gap-2 rounded-xl border p-4 transition focus-visible:ring-2 focus-visible:outline-none"
         >
           <div class="flex items-center justify-between gap-2">
             <span
@@ -133,7 +131,7 @@
       </div>
     </section>
     <div
-      class="bg-surface-900/60 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/8 px-4 py-3"
+      class="bg-surface-900/60 border-line-subtle flex flex-wrap items-center justify-between gap-2 rounded-xl border px-4 py-3"
     >
       <span class="text-surface-400 text-xs">{{ $t('setup.ready.adjust_hint') }}</span>
       <div class="flex flex-wrap items-center gap-1.5">

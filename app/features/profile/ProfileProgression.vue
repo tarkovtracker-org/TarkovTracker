@@ -3,7 +3,7 @@
     <div class="mx-auto max-w-350 space-y-4 sm:space-y-6">
       <UAlert v-if="profileMetadataError" color="error" :title="t('app_bar.error_loading')" />
       <section
-        class="bg-surface-900 relative overflow-hidden rounded-xl border border-white/10 p-4 shadow-md sm:p-6"
+        class="bg-surface-900 border-line relative overflow-hidden rounded-xl border p-4 shadow-md sm:p-6"
       >
         <div class="pointer-events-none absolute inset-0" :class="modeTheme.heroBackdrop"></div>
         <div class="relative flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
@@ -51,7 +51,7 @@
           </div>
           <div class="flex w-full flex-col gap-3 lg:w-auto lg:min-w-[340px]">
             <div
-              class="flex overflow-hidden rounded-md border border-white/10"
+              class="border-line flex overflow-hidden rounded-md border"
               role="group"
               :aria-label="t('page.profile.mode_toggle_label')"
             >
@@ -128,7 +128,7 @@
           <article
             v-for="card in statCards"
             :key="card.id"
-            class="bg-surface-900 rounded-lg border border-white/10 p-4"
+            class="bg-surface-900 border-line rounded-lg border p-4"
           >
             <div class="mb-3 flex items-center justify-between gap-2">
               <div class="text-surface-400 text-xs font-semibold tracking-wider uppercase">

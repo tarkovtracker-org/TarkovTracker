@@ -86,12 +86,12 @@
   /** The highlighted entry lights up; the locked one keeps a primary border while another is hovered. */
   const borderClass = (taskId: string): string => {
     if (props.lockedTaskId === taskId) return 'border-primary-400';
-    return props.highlightedTaskId === taskId ? 'border-white/60' : 'border-white/10';
+    return props.highlightedTaskId === taskId ? 'border-white/60' : 'border-line';
   };
   const entryClass = (taskId: string) => [
     props.highlightedTaskId === taskId
       ? 'text-surface-50 bg-white/10'
-      : 'text-surface-300 hover:bg-white/5',
+      : 'text-surface-300 hover:bg-state-hover',
     borderClass(taskId),
   ];
 </script>

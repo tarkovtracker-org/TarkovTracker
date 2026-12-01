@@ -34,7 +34,7 @@
       {{ isTeamOwner ? $t('page.team.danger_zone.disband') : $t('page.team.danger_zone.leave') }}
     </UButton>
   </section>
-  <UModal v-model:open="confirmationOpen" prevent-close>
+  <UModal v-model:open="confirmationOpen" :dismissible="false" :close="false">
     <template #header>
       <div class="flex items-center gap-2">
         <UIcon name="i-mdi-alert-circle-outline" class="text-error-400 h-5 w-5" />

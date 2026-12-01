@@ -1,6 +1,6 @@
 <template>
   <section
-    class="bg-surface-900 mb-8 flex flex-wrap items-center gap-x-6 gap-y-2 rounded-lg border border-white/12 px-4 py-3 text-sm"
+    class="bg-surface-900 border-line mb-8 flex flex-wrap items-center gap-x-6 gap-y-2 rounded-lg border px-4 py-3 text-sm"
     data-testid="dashboard-progress-summary"
   >
     <dl class="flex flex-wrap items-baseline gap-x-6 gap-y-1">

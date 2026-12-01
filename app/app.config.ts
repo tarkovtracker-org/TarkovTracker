@@ -16,41 +16,28 @@ const uiConfig = {
     kappa: 'kappa',
     lightkeeper: 'lightkeeper',
   },
-  header: {
-    slots: {
-      root: 'fixed top-0 inset-x-0 z-50 backdrop-blur-sm bg-gradient-to-tr from-surface-800/95 to-surface-950/95 border-b border-surface-700/70 h-[var(--ui-header-height)]',
-      container: 'h-full px-3 flex items-center gap-3',
-      left: 'flex items-center gap-2',
-      default: 'flex-1 min-w-0',
-      right: 'ml-auto flex items-center gap-2',
-    },
-  },
   // Tooltip configuration - neutral colors for readability
   // IMPORTANT: content must set text color explicitly to prevent inheritance from trigger
   tooltip: {
     slots: {
       content:
-        'z-[9999] bg-surface-800 text-surface-100 px-2.5 py-1.5 rounded-md shadow-lg border border-surface-700',
+        'z-(--z-tooltip) bg-surface-800 text-surface-100 px-2.5 py-1.5 rounded-md shadow-lg border border-surface-700',
       text: 'font-normal',
       arrow: 'fill-surface-800',
     },
   },
   // Popover configuration to ensure proper display above other content
   popover: {
-    popper: {
-      strategy: 'fixed',
-    },
     slots: {
       content:
-        'z-[9999] bg-surface-900 border border-surface-700 rounded-lg shadow-xl ring-0 overflow-hidden',
+        'z-(--z-popover) bg-surface-900 border border-surface-700 rounded-lg shadow-xl ring-0 overflow-hidden',
     },
   },
   // DropdownMenu configuration for account menu and other dropdowns
   dropdownMenu: {
     slots: {
-      trigger: 'ring-0 outline-none',
       content:
-        'bg-surface-900 border border-surface-700 rounded-lg shadow-xl z-[9999] min-w-[140px] ring-0',
+        'bg-surface-900 border border-surface-700 rounded-lg shadow-xl z-(--z-popover) min-w-[140px] ring-0',
       group: 'p-1',
       label: 'px-2 py-1.5 text-xs font-semibold text-surface-400',
       separator: '-mx-1 my-1 h-px bg-surface-700',
@@ -70,31 +57,39 @@ const uiConfig = {
       },
     },
   },
-  // USelect specific configuration
+  // USelect configuration (Nuxt UI v4 slots aligned with selectMenu)
   select: {
-    popper: {
-      strategy: 'fixed',
-      placement: 'bottom-start',
-    },
     slots: {
-      base: 'relative w-full',
-      input:
-        'h-11 bg-surface-900 border border-white/15 text-surface-50 placeholder:text-surface-500 rounded-md pl-10 pr-3 py-2 focus:border-surface-500 ring-0 outline-none',
-      leading: 'absolute inset-y-0 left-3 flex items-center pointer-events-none text-surface-300',
-      options: 'z-[9999] max-h-60 overflow-auto !w-max',
+      base: 'bg-surface-900 min-w-0 max-w-full border border-surface-700 rounded-md py-2 cursor-pointer ring-0 outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 focus-visible:ring-offset-surface-900',
+      leading: 'shrink-0 text-surface-300',
+      trailing: 'shrink-0 text-surface-400',
+      value: 'text-surface-100',
+      placeholder: 'text-surface-500',
+      content:
+        'bg-surface-900 border border-surface-700 rounded-lg shadow-xl z-(--z-popover) max-w-[90vw] min-w-fit overflow-auto',
+      viewport: 'p-1 max-h-60 overflow-y-auto',
+      group: '',
+      empty: 'px-3 py-2 text-sm text-surface-500 text-center',
+      label: 'px-2 py-1.5 text-xs font-semibold text-surface-400',
+      separator: '-mx-1 my-1 h-px bg-surface-700',
+      item: 'px-3 py-2 text-sm cursor-pointer transition-colors rounded text-surface-300 data-[highlighted]:bg-surface-800 data-[highlighted]:text-white light:data-[highlighted]:text-surface-50 data-[state=checked]:bg-surface-700 data-[state=checked]:text-white light:data-[state=checked]:text-surface-50 data-[state=checked]:font-medium',
+      itemLeadingIcon: 'text-surface-400 shrink-0',
+      itemLabel: 'break-words whitespace-normal',
+      itemTrailing: 'ms-auto',
+      itemTrailingIcon: 'text-surface-400 shrink-0',
     },
   },
   // SelectMenu configuration (Nuxt UI v4 slots)
   selectMenu: {
     slots: {
       // Nuxt UI reserves horizontal space for the leading and trailing icons.
-      base: 'bg-surface-900 border border-surface-700 rounded-md py-2 cursor-pointer ring-0 outline-none',
+      base: 'bg-surface-900 min-w-0 max-w-full border border-surface-700 rounded-md py-2 cursor-pointer ring-0 outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 focus-visible:ring-offset-surface-900',
       leading: 'shrink-0 text-surface-300',
       trailing: 'shrink-0 text-surface-400',
       value: 'text-surface-100',
       placeholder: 'text-surface-500',
       content:
-        'bg-surface-900 border border-surface-700 rounded-lg shadow-xl z-[9999] max-w-[90vw] min-w-fit overflow-auto',
+        'bg-surface-900 border border-surface-700 rounded-lg shadow-xl z-(--z-popover) max-w-[90vw] min-w-fit overflow-auto',
       viewport: 'p-1 max-h-60 overflow-y-auto',
       group: '',
       empty: 'px-3 py-2 text-sm text-surface-500 text-center',
@@ -109,17 +104,78 @@ const uiConfig = {
       itemTrailingIcon: 'text-surface-400 shrink-0',
     },
   },
-  // Modal configuration with proper z-index stacking
+  // Modal configuration (Nuxt UI v4: content is the dialog surface, wrapper is the header title container)
   modal: {
     slots: {
-      // Overlay must be above all content
-      overlay: 'fixed inset-0 z-[60] bg-surface-900/75',
-      // Content panel - must be above overlay with proper centering
+      overlay: 'fixed inset-0 z-(--z-modal-overlay) bg-surface-950/75 backdrop-blur-[1px]',
       content:
-        'fixed inset-0 z-[61] flex items-center justify-center p-4 overflow-y-auto pointer-events-none',
-      // Actual modal content wrapper
-      wrapper:
-        'relative w-full max-w-md bg-surface-800 border border-surface-700 rounded-lg shadow-xl pointer-events-auto',
+        'z-(--z-modal) bg-surface-850 border border-surface-700 divide-y divide-surface-700/70 rounded-lg shadow-xl ring-0 focus:outline-none',
+      header: 'flex items-center gap-1.5 p-4 sm:px-6',
+      wrapper: 'min-w-0 flex-1',
+      body: 'flex-1 p-4 sm:p-6',
+      footer: 'flex items-center gap-2 p-4 sm:px-6',
+      title: 'text-surface-50 font-semibold',
+      description: 'mt-1 text-surface-400 text-sm',
+    },
+  },
+  // Toast & Toaster configuration - consistent dark/light contrast and z-index above modals
+  toast: {
+    slots: {
+      root: 'relative group overflow-hidden bg-surface-900 border border-surface-700 shadow-xl rounded-lg ring-0 p-4 flex gap-2.5',
+      title: 'text-sm font-medium text-surface-50',
+      description: 'text-sm text-surface-300',
+    },
+  },
+  toaster: {
+    slots: {
+      viewport:
+        'fixed flex flex-col w-[calc(100%-2rem)] sm:w-96 z-(--z-toast) data-[expanded=true]:h-(--height) focus:outline-none',
+    },
+  },
+  // Card configuration - matches TarkovTracker panel elevation and theme-aware borders
+  card: {
+    slots: {
+      root: 'rounded-lg overflow-hidden',
+      title: 'text-surface-50 font-semibold',
+      description: 'mt-1 text-surface-400 text-sm',
+    },
+    variants: {
+      variant: {
+        outline: {
+          root: 'bg-surface-850 border border-surface-700/80 ring-0 divide-y divide-surface-700/70',
+        },
+        soft: {
+          root: 'bg-surface-900/90 divide-y divide-surface-700/70',
+        },
+        subtle: {
+          root: 'bg-surface-900/90 border border-surface-700/70 ring-0 divide-y divide-surface-700/70',
+        },
+      },
+    },
+  },
+  // Tabs configuration - clear surface contrast in dark & light themes
+  tabs: {
+    slots: {
+      list: 'bg-surface-900 border border-surface-700/70 rounded-lg',
+      trigger: 'text-surface-300 data-[state=active]:text-surface-50',
+    },
+  },
+  // Kbd configuration - crisp keycap contrast
+  kbd: {
+    base: 'inline-flex items-center justify-center px-1.5 rounded-sm font-medium font-mono uppercase bg-surface-800 text-surface-200 border border-surface-700 ring-0',
+  },
+  // Skeleton configuration - respects prefers-reduced-motion via Tailwind's animate-pulse override
+  skeleton: {
+    base: 'animate-pulse rounded-md bg-surface-700/70',
+  },
+  // FormField configuration - consistent label & helper text hierarchy
+  formField: {
+    slots: {
+      label: 'block font-medium text-surface-100',
+      description: 'text-surface-400',
+      hint: 'text-surface-400',
+      help: 'mt-1.5 text-surface-400',
+      error: 'mt-1.5 text-error-400',
     },
   },
   // Badge configuration: readable minimum typography and AA contrast in dark & light themes
@@ -688,21 +744,21 @@ const uiConfig = {
       },
     ],
   },
-  // Switch/Toggle configuration - red when off, green when on
+  // Switch/Toggle configuration - neutral off state, semantic on state
   switch: {
     slots: {
-      base: 'data-[state=unchecked]:bg-error-500',
+      base: 'data-[state=unchecked]:bg-surface-600 focus-visible:ring-primary-500 focus-visible:ring-offset-surface-900 focus-visible:ring-2 focus-visible:ring-offset-2 focus:outline-none',
     },
     variants: {
       color: {
         primary: {
-          base: 'data-[state=checked]:bg-success-500 focus-visible:outline-success-500',
+          base: 'data-[state=checked]:bg-primary-500 focus-visible:outline-primary-500',
         },
         success: {
           base: 'data-[state=checked]:bg-success-500 focus-visible:outline-success-500',
         },
         neutral: {
-          base: 'data-[state=checked]:bg-success-500 focus-visible:outline-success-500',
+          base: 'data-[state=checked]:bg-surface-400 focus-visible:outline-surface-400',
         },
       },
     },

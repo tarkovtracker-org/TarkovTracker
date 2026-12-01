@@ -2,7 +2,7 @@
   <div
     :id="id"
     data-testid="map-layers-panel"
-    class="bg-surface-850/95 pointer-events-auto flex min-h-0 w-60 flex-col rounded-lg border border-white/8 shadow-lg @max-[30rem]:max-h-[45vh] @max-[30rem]:w-full"
+    class="bg-surface-850/95 border-line-subtle pointer-events-auto flex min-h-0 w-60 flex-col rounded-lg border shadow-lg @max-[30rem]:max-h-[45vh] @max-[30rem]:w-full"
   >
     <div class="min-h-0 overflow-y-auto p-1.5">
       <div
@@ -10,7 +10,7 @@
         :key="group.key"
         role="group"
         :aria-labelledby="`${id}-${group.key}`"
-        class="not-first:mt-1.5 not-first:border-t not-first:border-white/8 not-first:pt-1.5"
+        class="not-first:border-line-subtle not-first:mt-1.5 not-first:border-t not-first:pt-1.5"
       >
         <p
           :id="`${id}-${group.key}`"
@@ -22,19 +22,19 @@
           <MapLayerRow :item="item" @toggle="emit('toggle', $event)" />
           <div
             v-if="item.key === 'bosses' && item.visible.value && bossSpawns?.length"
-            class="bg-surface-900/60 mx-2 mt-1 rounded-md border border-white/8 p-2 text-[11px] leading-snug"
+            class="bg-surface-900/60 border-line-subtle mx-2 mt-1 rounded-md border p-2 text-[11px] leading-snug"
           >
             <MapBossSpawnDetails :bosses="bossSpawns" expandable />
           </div>
         </template>
       </div>
-      <div class="mt-1.5 border-t border-white/8 pt-1.5">
+      <div class="border-line-subtle mt-1.5 border-t pt-1.5">
         <button
           type="button"
           role="switch"
           :aria-checked="alwaysShowNames"
           data-testid="map-layers-always-names"
-          class="focus-visible:ring-primary-500 focus-visible:ring-offset-surface-850 flex min-h-8 w-full items-center gap-2.5 rounded-md px-2 py-1 text-left text-xs transition-colors hover:bg-white/5 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+          class="focus-visible:ring-primary-500 focus-visible:ring-offset-surface-850 hover:bg-state-hover flex min-h-8 w-full items-center gap-2.5 rounded-md px-2 py-1 text-left text-xs transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
           @click="alwaysShowNames = !alwaysShowNames"
         >
           <UIcon name="i-mdi-label-outline" class="text-surface-300 h-4.5 w-4.5 shrink-0" />
@@ -59,7 +59,7 @@
         </button>
       </div>
       <details
-        class="group/objectives mt-1.5 border-t border-white/8 px-2 pt-2 pb-1 text-[10px] leading-snug"
+        class="group/objectives border-line-subtle mt-1.5 border-t px-2 pt-2 pb-1 text-[10px] leading-snug"
         data-testid="map-objective-icon-legend"
       >
         <summary
@@ -94,7 +94,7 @@
         </ul>
       </details>
       <details
-        class="group/key mt-1.5 border-t border-white/8 px-2 pt-2 pb-1 text-[10px] leading-snug"
+        class="group/key border-line-subtle mt-1.5 border-t px-2 pt-2 pb-1 text-[10px] leading-snug"
       >
         <summary
           class="text-surface-400 hover:text-surface-200 flex cursor-pointer list-none items-center gap-1 font-semibold uppercase [&::-webkit-details-marker]:hidden"
@@ -133,7 +133,7 @@
       v-if="hiddenCount > 0"
       type="button"
       data-testid="map-layers-show-all"
-      class="text-primary-300 hover:text-primary-200 light:text-primary-800 focus-visible:ring-primary-500 border-t border-white/8 px-3 py-2 text-left text-xs font-medium transition-colors hover:bg-white/5 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset"
+      class="text-primary-300 hover:text-primary-200 light:text-primary-800 focus-visible:ring-primary-500 border-line-subtle hover:bg-state-hover border-t px-3 py-2 text-left text-xs font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset"
       @click="emit('show-all')"
     >
       {{ t('maps.layers.show_all') }}

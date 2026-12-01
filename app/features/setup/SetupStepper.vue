@@ -1,6 +1,6 @@
 <template>
   <nav
-    class="bg-surface-900/90 rounded-xl border border-white/10 px-4 py-3 shadow-sm"
+    class="bg-surface-900/90 border-line rounded-xl border px-4 py-3 shadow-sm"
     :aria-label="$t('setup.progress_label')"
   >
     <div class="space-y-2 sm:hidden">
@@ -84,7 +84,7 @@
     if (index === currentIndex.value) {
       return 'border-primary-400 bg-primary-500 text-surface-950 ring-2 ring-primary-500/25';
     }
-    return 'border-white/12 bg-surface-800 text-surface-400';
+    return 'border-line bg-surface-800 text-surface-400';
   }
   function stepButtonClass(index: number) {
     if (index < currentIndex.value && !props.disabled) {

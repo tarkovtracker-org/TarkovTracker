@@ -25,7 +25,7 @@
     </div>
     <div
       v-if="selectedModes.length > 1"
-      class="bg-surface-950/60 flex flex-wrap items-center gap-2 rounded-lg border border-white/8 px-3 py-2"
+      class="bg-surface-950/60 border-line-subtle flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2"
     >
       <span class="text-surface-300 text-xs font-medium">
         {{ $t('setup.profile.primary_mode_label') }}
@@ -69,7 +69,7 @@
         description: t(`setup.profile.mode_descriptions.${mode}`),
         cardClass: selected
           ? 'border-primary-500/45 bg-primary-500/8'
-          : 'border-white/10 bg-surface-950/50 hover:border-surface-500',
+          : 'border-line bg-surface-950/50 hover:border-surface-500',
         icon: selected ? 'i-mdi-check-circle' : 'i-mdi-checkbox-blank-circle-outline',
         iconClass: selected ? 'text-primary-400' : 'text-surface-600',
       };
