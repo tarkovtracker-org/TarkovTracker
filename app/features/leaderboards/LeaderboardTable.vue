@@ -3,9 +3,9 @@
     <table class="w-full text-left text-sm">
       <thead class="bg-elevated">
         <tr>
-          <th scope="col" class="px-4 py-3">{{ t('page.leaderboards.rank') }}</th>
-          <th scope="col" class="px-4 py-3">{{ t('page.leaderboards.player') }}</th>
-          <th scope="col" class="px-4 py-3 text-right">
+          <th scope="col" class="px-2 py-3 sm:px-4">{{ t('page.leaderboards.rank') }}</th>
+          <th scope="col" class="px-2 py-3 sm:px-4">{{ t('page.leaderboards.player') }}</th>
+          <th scope="col" class="px-2 py-3 text-right sm:px-4">
             {{ t(`page.leaderboards.metrics.${metric}`) }}
           </th>
           <th scope="col" class="hidden px-4 py-3 text-right sm:table-cell">
@@ -15,31 +15,38 @@
       </thead>
       <tbody class="divide-default divide-y">
         <tr v-for="row in rows" :key="row.id" :class="{ 'bg-primary/10': row.rank === 1 }">
-          <td class="px-4 py-2 font-medium tabular-nums">{{ row.rank }}</td>
-          <td class="px-4 py-2">
-            <a
-              :href="buildTarkovDevProfileUrl(row.id, mode)"
-              class="text-primary inline-flex min-h-8 items-center hover:underline"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              {{ row.name }}
-            </a>
-            <ul v-if="playerSocialLinks.has(row.id)" class="flex flex-wrap gap-x-3">
-              <li v-for="link in playerSocialLinks.get(row.id)" :key="link.href">
-                <a
-                  :href="link.href"
-                  class="text-muted hover:text-primary inline-flex min-h-8 items-center gap-1 text-xs hover:underline"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  <UIcon :name="link.icon" class="size-4 shrink-0" aria-hidden="true" />
-                  {{ link.label }}
-                </a>
-              </li>
-            </ul>
+          <td class="px-2 py-2 font-medium tabular-nums sm:px-4">{{ row.rank }}</td>
+          <td class="px-2 py-2 sm:px-4">
+            <div class="flex items-center gap-x-2 max-[360px]:flex-wrap sm:gap-x-3">
+              <a
+                :href="buildTarkovDevProfileUrl(row.id, mode)"
+                class="text-primary inline-flex min-h-8 items-center hover:underline"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {{ row.name }}
+              </a>
+              <ul v-if="playerSocialLinks.has(row.id)" class="flex flex-wrap gap-x-3">
+                <li v-for="link in playerSocialLinks.get(row.id)" :key="link.href">
+                  <a
+                    :href="link.href"
+                    :aria-label="`${link.platform} ${link.handle}`"
+                    class="text-muted hover:text-primary inline-flex min-h-8 items-center gap-1 text-xs whitespace-nowrap hover:underline"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <UIcon
+                      :name="link.icon"
+                      class="text-twitch size-4 shrink-0"
+                      aria-hidden="true"
+                    />
+                    {{ link.handle }}
+                  </a>
+                </li>
+              </ul>
+            </div>
           </td>
-          <td class="px-4 py-2 text-right font-semibold tabular-nums">
+          <td class="px-2 py-2 text-right font-semibold tabular-nums sm:px-4">
             {{ formatValue(row.value) }}
           </td>
           <td class="text-muted hidden px-4 py-2 text-right whitespace-nowrap sm:table-cell">

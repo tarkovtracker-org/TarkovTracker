@@ -30,12 +30,15 @@ describe('LeaderboardTable social links', () => {
         'RenamedPlayer'
       );
       const twitch = playerRow.get('a[href="https://www.twitch.tv/alle"]');
-      expect(twitch.text()).toBe('Twitch @alle');
+      expect(twitch.text()).toBe('@alle');
+      expect(twitch.attributes('aria-label')).toBe('Twitch @alle');
       expect(twitch.attributes('target')).toBe('_blank');
       expect(twitch.attributes('rel')).toBe('noopener noreferrer');
-      expect(
-        wrapper.get('tbody tr:nth-child(2) a[href="https://www.twitch.tv/biodecay"]').text()
-      ).toBe('Twitch @biodecay');
+      const biodecay = wrapper.get(
+        'tbody tr:nth-child(2) a[href="https://www.twitch.tv/biodecay"]'
+      );
+      expect(biodecay.text()).toBe('@biodecay');
+      expect(biodecay.attributes('aria-label')).toBe('Twitch @biodecay');
       expect(wrapper.get('tbody tr:last-child').findAll('a')).toHaveLength(1);
     }
   );
