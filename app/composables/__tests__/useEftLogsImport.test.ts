@@ -1,5 +1,5 @@
 import { strToU8, zipSync } from 'fflate';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { invalidateStartupOwnership } from '@/stores/tarkov/startupOwnership';
 import { ACTIVE_SEASON, TASK_ID_REGISTRY } from '@/utils/constants';
 import * as logFileReader from '@/utils/eftLogFileReader';
@@ -135,6 +135,12 @@ describe('useEftLogsImport', () => {
     tarkovStore.switchGameMode.mockImplementation(async () => undefined);
   });
   it('preserves the reviewed logs and retries only the rejected save', async () => {
+    const gtag = vi.fn();
+    vi.stubGlobal('gtag', gtag);
+    vi.stubGlobal('__ttGoogleAnalyticsReady', true);
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
     const save = Promise.withResolvers<boolean>();
     tarkovStore.saveProgressNow.mockReturnValueOnce(save.promise);
     const importer = await loadComposable();
@@ -143,6 +149,7 @@ describe('useEftLogsImport', () => {
     await vi.waitFor(() => expect(tarkovStore.saveProgressNow).toHaveBeenCalledOnce());
     expect(importer.isImporting.value).toBe(true);
     expect(importer.importState.value).toBe('preview');
+    expect(gtag).not.toHaveBeenCalledWith('event', 'progress_import_finished', expect.anything());
     save.resolve(false);
     await pending;
     expect(importer.importState.value).toBe('preview');
@@ -152,6 +159,28 @@ describe('useEftLogsImport', () => {
     expect(importer.importState.value).toBe('success');
     expect(tarkovStore.saveProgressNow).toHaveBeenCalledTimes(2);
     expect(tarkovStore.setTaskComplete).toHaveBeenCalledOnce();
+    const results = gtag.mock.calls.filter(([, name]) => name === 'progress_import_finished');
+    expect(results).toEqual([
+      [
+        'event',
+        'progress_import_finished',
+        {
+          import_source: 'eft_logs',
+          import_surface: 'settings',
+          save_result: 'failed',
+          failure_reason: 'save_unconfirmed',
+        },
+      ],
+      [
+        'event',
+        'progress_import_finished',
+        {
+          import_source: 'eft_logs',
+          import_surface: 'settings',
+          save_result: 'applied',
+        },
+      ],
+    ]);
   });
   it('records the historical completion time even without a standing correction on this device', async () => {
     const importer = await loadComposable();

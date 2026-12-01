@@ -7,6 +7,7 @@ import { VALID_GAME_MODES } from '@/server/utils/tarkov-cache-config';
 import { CATALOG_MANIFEST_KEY } from '@/utils/catalogDatasets';
 import { KvReadNotFound, type CatalogStore } from '../kv';
 import { mirrorPreviewCatalog } from '../mirror-preview-catalog';
+import { KV_UPLOAD_CONCURRENCY } from '../upload-queue';
 import { CATALOG_SCOPES } from '../verify-catalog-release';
 import type { CatalogRelease } from '@/utils/catalogDatasets';
 vi.mock('node:timers/promises', () => {
@@ -91,6 +92,32 @@ describe('preview catalog refresh', () => {
       preview.put.mock.calls[0]?.[2]?.expirationTtl ?? 0
     );
     expect(source.put).not.toHaveBeenCalled();
+  });
+  it('stages catalog objects concurrently before any import or manifest write', async () => {
+    const { source, preview } = fixture();
+    const imports = new Set<string>(VALID_GAME_MODES.map(buildTaskImportKey));
+    const put = preview.put.getMockImplementation()!;
+    const read = preview.read.getMockImplementation()!;
+    let inFlight = 0;
+    let peak = 0;
+    let catalogsDone = 0;
+    preview.put.mockImplementation(async (key, ...rest) => {
+      if (key.startsWith('neutral-catalog-v1/')) peak = Math.max(peak, ++inFlight);
+      else expect(catalogsDone).toBe(46);
+      await put(key, ...rest);
+    });
+    preview.read.mockImplementation(async (key) => {
+      await new Promise((resolve) => setTimeout(resolve, 2));
+      if (key.startsWith('neutral-catalog-v1/')) {
+        inFlight--;
+        catalogsDone++;
+      }
+      return read(key);
+    });
+    await mirrorPreviewCatalog(source, preview, overlay.sha256);
+    expect(peak).toBe(KV_UPLOAD_CONCURRENCY);
+    expect(preview.put.mock.calls.filter(([key]) => imports.has(key))).toHaveLength(3);
+    expect(preview.put.mock.calls.at(-1)?.[0]).toBe(CATALOG_MANIFEST_KEY);
   });
   it('rejects an incomplete release or a mismatched import before writing', async () => {
     const { source, preview, manifest } = fixture();

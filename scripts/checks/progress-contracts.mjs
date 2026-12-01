@@ -16,13 +16,18 @@ export function inspectReleasePins(version, frontend, lock) {
     lock.includes(resolution) || 'Contracts URL/integrity differs in pnpm-lock.yaml.',
   ].filter((result) => typeof result === 'string');
 }
+function compareFileSets(installed, api, directory, description) {
+  const files = readdirSync(resolve(installed, directory)).sort();
+  const sourceFiles = readdirSync(resolve(api, directory)).sort();
+  if (JSON.stringify(files) !== JSON.stringify(sourceFiles))
+    throw new Error(`Versioned API and released contracts ${description} file sets differ.`);
+  return files.map((file) => `${directory}/${file}`);
+}
 export function compareCompiledContracts(installed, api) {
-  const files = readdirSync(resolve(installed, 'dist')).sort();
-  const apiFiles = readdirSync(resolve(api, 'dist')).sort();
-  if (JSON.stringify(files) !== JSON.stringify(apiFiles))
-    throw new Error('Versioned API and released contracts compiled file sets differ.');
-  const compared = files.map((file) => `dist/${file}`);
-  compared.push('fixtures/task-failure-branches.json');
+  const compared = [
+    ...compareFileSets(installed, api, 'dist', 'compiled'),
+    ...compareFileSets(installed, api, 'fixtures', 'fixture'),
+  ];
   for (const file of compared) {
     if (!readFileSync(resolve(installed, file)).equals(readFileSync(resolve(api, file))))
       throw new Error(

@@ -147,6 +147,11 @@ async function loadGameDataStrings(
   const shared = pending ? pending.promise : createStringRequest(owner, language, cache, refresh);
   return abandonSharedWait(shared, signal);
 }
+export function prefetchGameDataStrings(owner: object, language: string): void {
+  void loadGameDataStrings(owner, language).catch((error) =>
+    logger.debug('[MetadataStore] Could not prefetch game strings:', error)
+  );
+}
 /** Neutral catalogs stay in the cache. Consumers receive their own localized view. */
 export async function localizeMetadata<T>(
   owner: object,

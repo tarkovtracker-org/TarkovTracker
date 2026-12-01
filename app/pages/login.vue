@@ -191,6 +191,7 @@
 </template>
 <script setup lang="ts">
   import { useDiagnosticToast } from '@/composables/useDiagnosticToast';
+  import { useOAuthCallbackAnalytics } from '@/composables/useOAuthCallbackAnalytics';
   import { toProviderLabel, useOAuthLogin } from '@/composables/useOAuthLogin';
   import { useSupporterFunnelAnalytics } from '@/composables/useSupporterFunnelAnalytics';
   import { logger } from '@/utils/logger';
@@ -206,6 +207,7 @@
   const activePopupCleanups = new Set<() => void>();
   let loginPageUnmounted = false;
   const route = useRoute();
+  const { trackPopupCallbacks } = useOAuthCallbackAnalytics();
   const { trackLoginComplete } = useSupporterFunnelAnalytics();
   function trackSupporterRedirect(redirect: string) {
     if (redirect === '/supporter') trackLoginComplete();
@@ -337,7 +339,12 @@
       if (isOAuthErrorMessage(event)) {
         loading.value[provider] = false;
         cleanup();
-        const data = event.data as { description?: string; report?: string };
+        const data = event.data as {
+          description?: string;
+          report?: string;
+          callbackStages?: unknown;
+        };
+        trackPopupCallbacks(data.callbackStages, provider);
         showLoginErrorToast({
           provider,
           description: data.description,
@@ -347,6 +354,7 @@
         return;
       }
       if (!isOAuthSuccessMessage(event)) return;
+      trackPopupCallbacks((event.data as { callbackStages?: unknown }).callbackStages, provider);
       loading.value[provider] = false;
       cleanup();
       try {

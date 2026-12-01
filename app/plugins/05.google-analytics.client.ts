@@ -2,6 +2,7 @@ import {
   useAnalyticsConsent,
   type AnalyticsConsentStatus,
 } from '@/composables/useAnalyticsConsent';
+import { useOAuthCallbackAnalytics } from '@/composables/useOAuthCallbackAnalytics';
 import {
   googleAnalyticsReady,
   useSupporterFunnelAnalytics,
@@ -47,6 +48,7 @@ export default defineNuxtPlugin(() => {
   }
   const router = useRouter();
   const { state } = useAnalyticsConsent();
+  const { flushCallbacks } = useOAuthCallbackAnalytics();
   const { flushLoginComplete } = useSupporterFunnelAnalytics();
   let hasConfiguredTracker = false;
   let lastTrackedPageLocation: string | null = null;
@@ -167,6 +169,7 @@ export default defineNuxtPlugin(() => {
     }
     trackPageView();
     setGoogleAnalyticsReady(true);
+    flushCallbacks();
     flushLoginComplete();
   };
   setDisabled(state.value.status !== 'accepted');

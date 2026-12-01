@@ -75,6 +75,38 @@ describe('useMetadataStore fetchItemsData', () => {
     expect(store.itemsFullLoaded).toBe(false);
     expect(store.itemsLoading).toBe(false);
   });
+  it.each([
+    { forceRefresh: false, fail: false, expected: 'full' },
+    { forceRefresh: false, fail: true, expected: 'full' },
+    { forceRefresh: true, fail: false, expected: 'lite' },
+  ])(
+    'keeps $expected items when a late lite request settles (force: $forceRefresh, failure: $fail)',
+    async ({ forceRefresh, fail, expected }) => {
+      const store = useMetadataStore();
+      const lite = createDeferred<{ data: TarkovItemsQueryResult }>();
+      const fullItem = createItem('full', 'Full item');
+      const liteItem = createItem('lite', 'Lite item');
+      vi.stubGlobal(
+        '$fetch',
+        vi
+          .fn()
+          .mockReturnValueOnce(lite.promise)
+          .mockResolvedValueOnce({ data: { items: [fullItem] } })
+      );
+      const liteRequest = store.fetchItemsLiteData(forceRefresh);
+      await flushPromises();
+      await store.fetchItemsFullData();
+      expect(store.itemsFullLoaded).toBe(true);
+      if (fail) lite.reject(new Error('Lite catalog unavailable'));
+      else lite.resolve({ data: { items: [liteItem] } });
+      await liteRequest;
+      expect(store.items).toEqual([expected === 'full' ? fullItem : liteItem]);
+      expect(store.itemsById.get(expected)).toEqual(store.items[0]);
+      expect(store.itemsFullLoaded).toBe(expected === 'full');
+      expect(store.itemsError).toBeNull();
+      expect(store.itemsLoading).toBe(false);
+    }
+  );
   it('does not reuse or apply an in-flight full items response after a locale switch', async () => {
     const store = useMetadataStore();
     const enResponse = createDeferred<{ data: TarkovItemsQueryResult }>();

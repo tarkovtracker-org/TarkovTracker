@@ -1545,7 +1545,10 @@
     try {
       const verification = await verifyTurnstileToken();
       if (verification.status === 'failed') {
-        setTarkovDevImportError(t('settings.tarkov_dev_import.errors.verification_failed'));
+        setTarkovDevImportError(
+          t('settings.tarkov_dev_import.errors.verification_failed'),
+          'verification_failed'
+        );
         return null;
       }
       if (requestGeneration !== tarkovDevRequestGeneration.value) return null;
@@ -1569,7 +1572,10 @@
     try {
       const verification = await verifyTurnstileToken();
       if (verification.status === 'failed') {
-        setTarkovDevImportError(t('settings.tarkov_dev_import.errors.verification_failed'));
+        setTarkovDevImportError(
+          t('settings.tarkov_dev_import.errors.verification_failed'),
+          'verification_failed'
+        );
         return null;
       }
       if (requestGeneration !== tarkovDevRequestGeneration.value) return null;
@@ -1637,7 +1643,10 @@
     try {
       const verification = await verifyTurnstileToken();
       if (verification.status === 'failed') {
-        setTarkovDevImportError(t('settings.tarkov_dev_import.errors.verification_failed'));
+        setTarkovDevImportError(
+          t('settings.tarkov_dev_import.errors.verification_failed'),
+          'verification_failed'
+        );
         return;
       }
       await refetchTarkovDevPreviewMode(mode, {

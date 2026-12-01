@@ -160,6 +160,7 @@
   import GameModeBadge from '@/components/GameModeBadge.vue';
   import { useGameModeSwitch } from '@/composables/useGameModeSwitch';
   import { parsePlayerLevel } from '@/composables/usePlayerLevelEditor';
+  import { trackSetupSave } from '@/composables/useProgressImportAnalytics';
   import SetupModeSelector from '@/features/setup/SetupModeSelector.vue';
   import { flushActiveProgressWrites } from '@/stores/tarkov/localStorage';
   import { progressSaveStatus } from '@/stores/tarkov/progressSaveStatus';
@@ -334,6 +335,7 @@
     try {
       const saved = await persistProfileChanges(ownsSession);
       if (!ownsSession()) return;
+      trackSetupSave('profile', saved);
       if (!saved) {
         retryDestination.value = destination;
         return;
@@ -343,6 +345,7 @@
     } catch (error) {
       if (!ownsSession()) return;
       retryDestination.value = destination;
+      trackSetupSave('profile', false);
       logger.error('[Setup] Could not save the profile', error);
     } finally {
       if (active) submitting.value = false;

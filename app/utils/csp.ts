@@ -1,6 +1,7 @@
 export type ContentSecurityPolicyOptions = {
   allowUnsafeInlineScripts?: boolean;
   clientLogSinkUrl?: string;
+  leaderboardBaseUrl?: string;
   progressDiagnosticSinkUrl?: string;
   clarityInstrumentationKey?: string;
   gaMeasurementId?: string;
@@ -94,6 +95,7 @@ export const getConnectSrcSources = (options: ContentSecurityPolicyOptions = {})
     'https://*.supabase.co',
     'wss://*.supabase.co',
     getCspOrigin(options.clientLogSinkUrl),
+    getCspOrigin(options.leaderboardBaseUrl),
     getCspOrigin(options.progressDiagnosticSinkUrl),
     getCspOrigin(options.supabaseUrl),
     getWebSocketCspOrigin(options.supabaseUrl),

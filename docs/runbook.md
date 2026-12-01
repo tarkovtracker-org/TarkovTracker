@@ -124,6 +124,40 @@ the aggregate progress sink; general, root/local and preview logging stay disabl
 The [approved rollout evidence](https://github.com/tarkovtracker-org/TarkovTracker/issues/960#issuecomment-6908809905)
 records the synthetic delivery/privacy checks and pre-activation PostgreSQL baseline.
 
+## Search and OAuth analytics
+
+App page views omit the `q` search parameter from page paths, locations, and internal referrers.
+Changing or clearing only `q` does not emit a page view. Keep the production web stream's enhanced
+measurement for browser-history page changes and site search disabled. The application sends
+its own page views.
+
+Compare `login_start` with `login_callback` and `login_callback_success` in an ordered funnel.
+Use `login_error` for failures starting OAuth. Callback failures are reported as
+`login_callback_provider_denied`, `login_callback_provider_error`,
+`login_callback_session_timeout`, and `login_callback_session_error`. Callback events carry only
+the known OAuth method (or `unknown`). A start without a callback may reflect abandonment or
+unavailable analytics.
+
+## Guided setup and import analytics
+
+Use `setup_step_view` for the seven guided setup screens. The event carries `setup_step` and,
+after the start screen, `setup_path` (import, manual, or backup). Returning to a step is another
+view. `setup_save_result` reports whether profile or manual catch-up saves were confirmed.
+
+Use `progress_import_started`, `progress_import_preview`, `progress_import_apply`, and
+`progress_import_finished` to measure import attempts. Break down by `import_source`
+(backup, eft_logs, or tarkov_dev) and `import_surface` (guided_setup or settings). On
+`progress_import_finished`, `save_result` is `cloud_confirmed`, `applied`, or `failed`.
+Backup imports and local-only log/profile imports report `applied` when the in-app update
+succeeds without a cloud acknowledgement. A multi-mode Tarkov.dev import emits one save result
+per successfully applied mode, even if a later mode fails. Failures include a bounded
+`failure_reason`. Superseded-progress archives report `recovery_copies_available` when all
+copies are available for review, including copies the browser already had. That flow skips
+preview and apply events. GA4 receives only the categorical values described here.
+
+Register `setup_step`, `setup_path`, `import_source`, `import_surface`, `save_result`,
+and `failure_reason` as event-scoped custom dimensions for GA4 reports.
+
 ## Pre-Deploy Validation
 
 1. `pnpm run format:check`
