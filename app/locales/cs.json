@@ -1073,6 +1073,46 @@
     }
   },
   "page": {
+    "leaderboards": {
+      "title": "Player leaderboards",
+      "description": "Compare Escape from Tarkov player stats from cached Tarkov.dev profiles.",
+      "unavailable": "The player leaderboard is unavailable right now.",
+      "loading": "Loading rankings…",
+      "empty": "No eligible profiles for these rankings yet.",
+      "mode": "Herní režim",
+      "character": "Character",
+      "stat": "Stat",
+      "pmc": "PMC",
+      "scav": "Šcav",
+      "modes": {
+        "pvp": "PvP",
+        "pve": "PvE",
+        "seasonal": "Seasonal"
+      },
+      "metrics": {
+        "kd": "K/D",
+        "raids": "Raids",
+        "kills": "Total kills",
+        "pmc_kills": "PMC kills",
+        "deaths": "Deaths",
+        "extracts": "Extracts",
+        "survival": "Survival rate",
+        "streak": "Longest survival streak",
+        "xp": "Experience",
+        "play_time": "Time played"
+      },
+      "kd_note": "K/D requires at least 50 raids and one death.",
+      "ratio_note": "Survival rate requires at least 50 raids.",
+      "coverage": "{ingested} profiles loaded of {indexed} indexed",
+      "published": "Snapshot published {date}",
+      "rank": "Rank",
+      "player": "Player",
+      "profile_updated": "Profile updated",
+      "previous": "Předchozí",
+      "next": "Další",
+      "page": "Page {page} of {pageCount}",
+      "hours": "{hours} h"
+    },
     "dashboard": {
       "changelog": {
         "title": "Co je nového",
@@ -1224,7 +1264,6 @@
       "billing_yearly": "Ročně",
       "most_popular": "Nejoblíbenější",
       "tier_cta": "Přihlásit se k odběru",
-      "tier_login_cta": "Pro odběr se přihlaste",
       "tier_change_cta": "Změnit tarif v portálu pro správu plateb",
       "current_tier_badge": "Aktuální úroveň",
       "tier_scav_name": "Šcav",
@@ -1235,11 +1274,9 @@
       "tier_chad_tagline": "Skutečný podporovatel-veterán",
       "perk_badge": "Odznak podporovatele",
       "perk_discord": "Role podporovatele na Discordu (propojte účet a připojte se k našemu serveru)",
-      "perk_tier_role": "Role úrovně {tier} na Discordu",
       "perk_priority_support": "Prioritní podpora",
       "perk_feature_voting": "Priorita při hlasování o funkcích",
       "one_time_title": "Jednorázový příspěvek",
-      "one_time_subtitle": "Nechcete se přihlásit k odběru? Pošlete jednorázový dar ve výši {min}.",
       "one_time_cover_fees": "Pokrýt poplatky Stripe",
       "one_time_fee_amount": "Poplatky ve výši {fees}",
       "one_time_amount_field_label": "Částka příspěvku",
@@ -1247,10 +1284,6 @@
       "one_time_invalid_error": "Zadejte platnou částku",
       "one_time_max_error": "Maximum {max}",
       "one_time_give_cta": "Přispět {total}",
-      "one_time_login_cta": "Pro příspěvek se přihlaste",
-      "one_time_net_note": "Po odečtení poplatků se k nám dostane {net}",
-      "one_time_perks_heading": "Zahrnuje výhody podporovatele",
-      "one_time_fee_transparency": "Poplatky Stripe (2.9% + $0.30) se zobrazí před platbou.",
       "perk_api_rate_limit": "Vyšší denní kvóty čtení a zápisu přes API",
       "perk_subscription_retention": "Osvobození od rutinního vyčištění při aktivním kvalifikovaném předplatném",
       "perk_one_time_retention": "Jednoleté neaktivitní okno s kvalifikovanou podporou",
@@ -1262,13 +1295,7 @@
       "retention_terms_link": "Úplné podmínky pro uchovávání účtu",
       "privacy_summary": "Stripe zpracovává platby. Uchováváme omezené záznamy plateb a podporujících pro správu vaší podpory. Naše Zásady ochrany osobních údajů vysvětlují používání dat, uchovávání dat a vaše práva.",
       "login_required_warning": "Pro získání výhod podporovatele musíte být přihlášeni.",
-      "price_to_us": "Připadne nám",
       "price_per_month_suffix": "/měs.",
-      "price_stripe_fees": "Poplatky Stripe",
-      "billed_every_label": "Účtováno každých {label}",
-      "savings_note": "Ušetříte {amount} oproti měsíční platbě",
-      "kofi_deprecation_title": "Ko-fi (záložní možnost)",
-      "kofi_deprecation_detail": "Předplatná a jednorázové příspěvky výše nyní probíhají přes Stripe, což znamená nižší poplatky a větší část vaší podpory se dostane přímo k nám. Ko-fi zůstává k dispozici jako záloha pouze pro jednorázová přání.",
       "checkout_error_title": "Platební transakce selhala",
       "checkout_error_generic": "Platbu se nepodařilo zahájit. Zkuste to prosím za okamžik.",
       "manage_subscription_cta": "Spravovat předplatné",
@@ -1291,9 +1318,21 @@
       "thanks_subscription_description": "Vaše předplatné se aktivuje. Odznak podporovatelské úrovně se brzy zobrazí.",
       "thanks_one_time_title": "Děkujeme za vaši podporu!",
       "thanks_one_time_description": "Váš příspěvek byl úspěšně zpracován. Může chvíli trvat, než se zobrazí na vašem účtu.",
-      "one_time_amount_label": "Částka jednorázového příspěvku v USD",
       "billing_6month_interval": "6 měsíců",
-      "billing_yearly_interval": "rok"
+      "billing_yearly_interval": "rok",
+      "perk_discord_role": "{tier} role in Discord (requires a linked account)",
+      "perks_includes": "Everything in {tier}, plus:",
+      "one_time_summary": "No subscription needed. Every {min} adds 30 days of supporter perks, up to one year per payment.",
+      "one_time_pause_note": "These days pause while subscription or grace access is active and resume when it ends.",
+      "billed_monthly": "Billed monthly",
+      "billed_total": "{total} billed every {period}",
+      "price_breakdown": "{net} to TarkovTracker, {fees} in Stripe fees",
+      "tiers_label": "Subscription tiers",
+      "login_required_title": "Log in to support",
+      "kofi_note": "Ko-fi still accepts one-time tips as a backup option:",
+      "tier_login_cta": "Pro odběr se přihlaste",
+      "one_time_login_cta": "Pro příspěvek se přihlaste",
+      "perk_discord_role_upgrade": "{tier} role in Discord, replacing the {previous} role"
     },
     "tasks": {
       "status_tabs_label": "Task status",
@@ -3465,6 +3504,10 @@
     "site_name": "TarkovTracker",
     "application_description": "Sledujte úkoly hry Escape from Tarkov, vylepšení skrytí, požadavky na Kappa, úkoly příběhové lině a potřebné předměty v režimech PvP, PvE a sezónních.",
     "routes": {
+      "leaderboards": {
+        "title": "Player Leaderboards | TarkovTracker",
+        "description": "Compare player stats and rankings across PvP, PvE, and Seasonal in Escape from Tarkov."
+      },
       "setup": {
         "title": "Getting Started Setup · TarkovTracker.org",
         "description": "Set up your Escape from Tarkov profile, import Tarkov.dev data and EFT logs, and configure quests, traders, and hideout progress."

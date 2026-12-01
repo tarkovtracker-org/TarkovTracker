@@ -1073,6 +1073,46 @@
     }
   },
   "page": {
+    "leaderboards": {
+      "title": "Player leaderboards",
+      "description": "Compare Escape from Tarkov player stats from cached Tarkov.dev profiles.",
+      "unavailable": "The player leaderboard is unavailable right now.",
+      "loading": "Loading rankings…",
+      "empty": "No eligible profiles for these rankings yet.",
+      "mode": "游戏模式",
+      "character": "Character",
+      "stat": "Stat",
+      "pmc": "PMC",
+      "scav": "Scav",
+      "modes": {
+        "pvp": "PvP",
+        "pve": "PvE",
+        "seasonal": "Seasonal"
+      },
+      "metrics": {
+        "kd": "K/D",
+        "raids": "Raids",
+        "kills": "Total kills",
+        "pmc_kills": "PMC kills",
+        "deaths": "Deaths",
+        "extracts": "撤离点",
+        "survival": "Survival rate",
+        "streak": "Longest survival streak",
+        "xp": "Experience",
+        "play_time": "Time played"
+      },
+      "kd_note": "K/D requires at least 50 raids and one death.",
+      "ratio_note": "Survival rate requires at least 50 raids.",
+      "coverage": "{ingested} profiles loaded of {indexed} indexed",
+      "published": "Snapshot published {date}",
+      "rank": "Rank",
+      "player": "Player",
+      "profile_updated": "Profile updated",
+      "previous": "上一步",
+      "next": "下一步",
+      "page": "Page {page} of {pageCount}",
+      "hours": "{hours} h"
+    },
     "dashboard": {
       "changelog": {
         "title": "更新日志",
@@ -1224,7 +1264,6 @@
       "billing_yearly": "每年",
       "most_popular": "最受欢迎",
       "tier_cta": "订阅",
-      "tier_login_cta": "登录以订阅",
       "tier_change_cta": "在账单门户中更改套餐",
       "current_tier_badge": "当前档位",
       "tier_scav_name": "Scav",
@@ -1235,11 +1274,9 @@
       "tier_chad_tagline": "真正的资深支持者",
       "perk_badge": "支持者徽章",
       "perk_discord": "Discord 中的支持者身份（关联账户并加入我们的服务器）",
-      "perk_tier_role": "Discord 中的 {tier} 档位身份",
       "perk_priority_support": "优先支持",
       "perk_feature_voting": "功能投票优先权",
       "one_time_title": "一次性支持",
-      "one_time_subtitle": "不想订阅？可从 {min} 起一次性赠送支持。",
       "one_time_cover_fees": "承担 Stripe 手续费",
       "one_time_fee_amount": "手续费 {fees}",
       "one_time_amount_field_label": "支持金额",
@@ -1247,10 +1284,6 @@
       "one_time_invalid_error": "请输入有效金额",
       "one_time_max_error": "最高金额为 {max}",
       "one_time_give_cta": "支持 {total}",
-      "one_time_login_cta": "登录以提供支持",
-      "one_time_net_note": "扣除手续费后，我们将收到 {net}",
-      "one_time_perks_heading": "包含支持者权益",
-      "one_time_fee_transparency": "Stripe 手续费（2.9% + $0.30）会在付款前显示。",
       "perk_api_rate_limit": "更高的每日 API 读写配额",
       "perk_subscription_retention": "在合格订阅处于活动状态时免于例行非活动清理",
       "perk_one_time_retention": "一年的无活动窗口，具备资格支持",
@@ -1262,13 +1295,7 @@
       "retention_terms_link": "完整账户留存条款",
       "privacy_summary": "Stripe 处理付款。我们保留有限的付款和支持者记录来管理您的支持。我们的隐私政策解释数据使用、保留和您的权利。",
       "login_required_warning": "您必须登录后才能享受支持者权益。",
-      "price_to_us": "我们实际收到",
       "price_per_month_suffix": "/mo",
-      "price_stripe_fees": "Stripe 手续费",
-      "billed_every_label": "每 {label} 收费一次",
-      "savings_note": "相比按月订阅可节省 {amount}",
-      "kofi_deprecation_title": "Ko-fi（备用选项）",
-      "kofi_deprecation_detail": "上方订阅和一次性支持现已通过 Stripe 支付，这意味着手续费更低，更多支持将直接到达我们。Ko-fi 仍作为一次性打赏的备用方式保留。",
       "checkout_error_title": "结账失败",
       "checkout_error_generic": "无法开始结账。请稍后重试。",
       "manage_subscription_cta": "管理订阅",
@@ -1291,9 +1318,21 @@
       "thanks_subscription_description": "您的订阅正在激活。支持者徽章很快就会显示。",
       "thanks_one_time_title": "感谢您的支持！",
       "thanks_one_time_description": "您的一次性支持已成功提交。可能需要片刻才能在账户中显示。",
-      "one_time_amount_label": "一次性支持金额（美元）",
       "billing_6month_interval": "6 个月",
-      "billing_yearly_interval": "年"
+      "billing_yearly_interval": "年",
+      "perk_discord_role": "{tier} role in Discord (requires a linked account)",
+      "perks_includes": "Everything in {tier}, plus:",
+      "one_time_summary": "No subscription needed. Every {min} adds 30 days of supporter perks, up to one year per payment.",
+      "one_time_pause_note": "These days pause while subscription or grace access is active and resume when it ends.",
+      "billed_monthly": "Billed monthly",
+      "billed_total": "{total} billed every {period}",
+      "price_breakdown": "{net} to TarkovTracker, {fees} in Stripe fees",
+      "tiers_label": "Subscription tiers",
+      "login_required_title": "Log in to support",
+      "kofi_note": "Ko-fi still accepts one-time tips as a backup option:",
+      "tier_login_cta": "登录以订阅",
+      "one_time_login_cta": "登录以提供支持",
+      "perk_discord_role_upgrade": "{tier} role in Discord, replacing the {previous} role"
     },
     "tasks": {
       "status_tabs_label": "任务状态",
@@ -3465,6 +3504,10 @@
     "site_name": "TarkovTracker",
     "application_description": "追踪 PvP、PvE 和赛季模式下的逃离塔科夫任务、基地升级、Kappa 要求、剧情任务和所需物品。",
     "routes": {
+      "leaderboards": {
+        "title": "Player Leaderboards | TarkovTracker",
+        "description": "Compare player stats and rankings across PvP, PvE, and Seasonal in Escape from Tarkov."
+      },
       "setup": {
         "title": "Getting Started Setup · TarkovTracker.org",
         "description": "Set up your Escape from Tarkov profile, import Tarkov.dev data and EFT logs, and configure quests, traders, and hideout progress."

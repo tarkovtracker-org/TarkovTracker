@@ -1073,6 +1073,46 @@
     }
   },
   "page": {
+    "leaderboards": {
+      "title": "Player leaderboards",
+      "description": "Compare Escape from Tarkov player stats from cached Tarkov.dev profiles.",
+      "unavailable": "The player leaderboard is unavailable right now.",
+      "loading": "Loading rankings…",
+      "empty": "No eligible profiles for these rankings yet.",
+      "mode": "게임 모드",
+      "character": "Character",
+      "stat": "Stat",
+      "pmc": "PMC",
+      "scav": "Scav",
+      "modes": {
+        "pvp": "PvP",
+        "pve": "PvE",
+        "seasonal": "Seasonal"
+      },
+      "metrics": {
+        "kd": "K/D",
+        "raids": "Raids",
+        "kills": "Total kills",
+        "pmc_kills": "PMC kills",
+        "deaths": "Deaths",
+        "extracts": "Extracts",
+        "survival": "Survival rate",
+        "streak": "Longest survival streak",
+        "xp": "Experience",
+        "play_time": "Time played"
+      },
+      "kd_note": "K/D requires at least 50 raids and one death.",
+      "ratio_note": "Survival rate requires at least 50 raids.",
+      "coverage": "{ingested} profiles loaded of {indexed} indexed",
+      "published": "Snapshot published {date}",
+      "rank": "Rank",
+      "player": "Player",
+      "profile_updated": "Profile updated",
+      "previous": "이전",
+      "next": "다음",
+      "page": "Page {page} of {pageCount}",
+      "hours": "{hours} h"
+    },
     "dashboard": {
       "changelog": {
         "title": "새로운 소식",
@@ -1224,7 +1264,6 @@
       "billing_yearly": "연간",
       "most_popular": "가장 인기 있음",
       "tier_cta": "구독",
-      "tier_login_cta": "구독하려면 로그인하세요",
       "tier_change_cta": "결제 포털에서 플랜 변경",
       "current_tier_badge": "현재 등급",
       "tier_scav_name": "Scav",
@@ -1235,11 +1274,9 @@
       "tier_chad_tagline": "베테랑 후원자",
       "perk_badge": "후원자 배지",
       "perk_discord": "Discord 후원자 역할(계정 연결 후 서버에 참가)",
-      "perk_tier_role": "Discord {tier} 등급 역할",
       "perk_priority_support": "우선 지원",
       "perk_feature_voting": "기능 투표 우선권",
       "one_time_title": "일회성 후원",
-      "one_time_subtitle": "구독하기 싫으신가요? {min}부터 일회성 후원을 보낼 수 있습니다.",
       "one_time_cover_fees": "Stripe 수수료 부담",
       "one_time_fee_amount": "수수료 {fees}",
       "one_time_amount_field_label": "후원 금액",
@@ -1247,10 +1284,6 @@
       "one_time_invalid_error": "유효한 금액을 입력하세요",
       "one_time_max_error": "최대 {max}",
       "one_time_give_cta": "{total} 기부",
-      "one_time_login_cta": "후원하려면 로그인하세요",
-      "one_time_net_note": "수수료 후 {net}가 우리에게 전달",
-      "one_time_perks_heading": "후원자 혜택 포함",
-      "one_time_fee_transparency": "Stripe 수수료(2.9% + $0.30)는 결제 전에 표시됩니다.",
       "perk_api_rate_limit": "더 높은 일일 API 읽기/쓰기 할당량",
       "perk_subscription_retention": "자격 요건을 충족하는 구독이 활성 상태인 동안 정기 비활성 상태 정리에서 제외",
       "perk_one_time_retention": "자격 요건을 충족하는 후원 시 1년 비활성 상태 기간 적용",
@@ -1262,13 +1295,7 @@
       "retention_terms_link": "전체 계정 보존 약관",
       "privacy_summary": "Stripe에서 결제를 처리합니다. 후원 관리를 위해 제한된 결제 및 후원자 기록만 보관합니다. 개인정보 처리방침에서 데이터 사용, 보존 및 이용자의 권리를 설명합니다.",
       "login_required_warning": "후원자 혜택을 받으려면 로그인해야 합니다.",
-      "price_to_us": "우리에게 지급",
       "price_per_month_suffix": "/mo",
-      "price_stripe_fees": "Stripe 수수료",
-      "billed_every_label": "{label}마다 청구",
-      "savings_note": "월간 결제 대비 {amount} 절약",
-      "kofi_deprecation_title": "Ko-fi(대체 옵션)",
-      "kofi_deprecation_detail": "위 구독 및 일회성 후원금은 이제 Stripe를 통해 처리되어 수수료가 낮아지고 후원이 더 직접적으로 전달됩니다. Ko-fi는 일회성 팁의 대체 수단으로만 계속 사용할 수 있습니다.",
       "checkout_error_title": "결제 실패",
       "checkout_error_generic": "결제를 시작할 수 없습니다. 잠시 후 다시 시도하세요.",
       "manage_subscription_cta": "구독 관리",
@@ -1291,9 +1318,21 @@
       "thanks_subscription_description": "구독이 활성화 중입니다. 등급 배지가 곧 표시됩니다.",
       "thanks_one_time_title": "후원해 주셔서 감사합니다!",
       "thanks_one_time_description": "후원이 완료되었습니다. 계정에 반영되려면 시간이 걸릴 수 있습니다.",
-      "one_time_amount_label": "USD 일회성 후원 금액",
       "billing_6month_interval": "6개월",
-      "billing_yearly_interval": "년"
+      "billing_yearly_interval": "년",
+      "perk_discord_role": "{tier} role in Discord (requires a linked account)",
+      "perks_includes": "Everything in {tier}, plus:",
+      "one_time_summary": "No subscription needed. Every {min} adds 30 days of supporter perks, up to one year per payment.",
+      "one_time_pause_note": "These days pause while subscription or grace access is active and resume when it ends.",
+      "billed_monthly": "Billed monthly",
+      "billed_total": "{total} billed every {period}",
+      "price_breakdown": "{net} to TarkovTracker, {fees} in Stripe fees",
+      "tiers_label": "Subscription tiers",
+      "login_required_title": "Log in to support",
+      "kofi_note": "Ko-fi still accepts one-time tips as a backup option:",
+      "tier_login_cta": "구독하려면 로그인하세요",
+      "one_time_login_cta": "후원하려면 로그인하세요",
+      "perk_discord_role_upgrade": "{tier} role in Discord, replacing the {previous} role"
     },
     "tasks": {
       "status_tabs_label": "Task status",
@@ -3465,6 +3504,10 @@
     "site_name": "TarkovTracker",
     "application_description": "타르코프에서 탈출의 임무, 은신처 업그레이드, Kappa 요구 사항, 스토리라인 임무 및 필요한 아이템을 PvP, PvE 및 시즌 모드 전반에서 추적하세요.",
     "routes": {
+      "leaderboards": {
+        "title": "Player Leaderboards | TarkovTracker",
+        "description": "Compare player stats and rankings across PvP, PvE, and Seasonal in Escape from Tarkov."
+      },
       "setup": {
         "title": "Getting Started Setup · TarkovTracker.org",
         "description": "Set up your Escape from Tarkov profile, import Tarkov.dev data and EFT logs, and configure quests, traders, and hideout progress."

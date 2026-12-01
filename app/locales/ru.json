@@ -1073,6 +1073,46 @@
     }
   },
   "page": {
+    "leaderboards": {
+      "title": "Player leaderboards",
+      "description": "Compare Escape from Tarkov player stats from cached Tarkov.dev profiles.",
+      "unavailable": "The player leaderboard is unavailable right now.",
+      "loading": "Loading rankings…",
+      "empty": "No eligible profiles for these rankings yet.",
+      "mode": "Режим игры",
+      "character": "Character",
+      "stat": "Stat",
+      "pmc": "ЧВК",
+      "scav": "Скет",
+      "modes": {
+        "pvp": "PvP",
+        "pve": "PvE",
+        "seasonal": "Seasonal"
+      },
+      "metrics": {
+        "kd": "K/D",
+        "raids": "Raids",
+        "kills": "Total kills",
+        "pmc_kills": "PMC kills",
+        "deaths": "Deaths",
+        "extracts": "Extracts",
+        "survival": "Survival rate",
+        "streak": "Longest survival streak",
+        "xp": "Experience",
+        "play_time": "Time played"
+      },
+      "kd_note": "K/D requires at least 50 raids and one death.",
+      "ratio_note": "Survival rate requires at least 50 raids.",
+      "coverage": "{ingested} profiles loaded of {indexed} indexed",
+      "published": "Snapshot published {date}",
+      "rank": "Rank",
+      "player": "Player",
+      "profile_updated": "Profile updated",
+      "previous": "Назад",
+      "next": "Далее",
+      "page": "Page {page} of {pageCount}",
+      "hours": "{hours} h"
+    },
     "dashboard": {
       "changelog": {
         "title": "Что нового",
@@ -1224,7 +1264,6 @@
       "billing_yearly": "Ежегодно",
       "most_popular": "Популярное",
       "tier_cta": "Оформить подписку",
-      "tier_login_cta": "Войдите, чтобы оформить подписку",
       "tier_change_cta": "Изменить план в биллинг-портале",
       "current_tier_badge": "Текущий уровень",
       "tier_scav_name": "Скет",
@@ -1235,11 +1274,9 @@
       "tier_chad_tagline": "Настоящий ветеран поддержки",
       "perk_badge": "Значок сторонника",
       "perk_discord": "Роль сторонника в Discord (привяжите аккаунт и присоединяйтесь к нашему серверу)",
-      "perk_tier_role": "Роль уровня {tier} в Discord",
       "perk_priority_support": "Приоритетная поддержка",
       "perk_feature_voting": "Приоритетное участие в голосовании за новые функции",
       "one_time_title": "Разовый взнос",
-      "one_time_subtitle": "Не хотите оформлять подписку? Отправьте разовый взнос от {min}.",
       "one_time_cover_fees": "Покрыть комиссии Stripe",
       "one_time_fee_amount": "Комиссия: {fees}",
       "one_time_amount_field_label": "Сумма взноса",
@@ -1247,10 +1284,6 @@
       "one_time_invalid_error": "Введите корректную сумму",
       "one_time_max_error": "Максимум: {max}",
       "one_time_give_cta": "Оплатить {total}",
-      "one_time_login_cta": "Войдите, чтобы внести взнос",
-      "one_time_net_note": "После вычета комиссий нам поступит {net}.",
-      "one_time_perks_heading": "Включает льготы сторонника",
-      "one_time_fee_transparency": "Комиссии Stripe (2,9% + $0.30) отображаются до оплаты.",
       "perk_api_rate_limit": "Более высокие суточные лимиты чтения и записи API",
       "perk_subscription_retention": "Освобождается от обычной очистки при активной квалифицированной подписке",
       "perk_one_time_retention": "Окно одногодичной бездействия с квалифицированной поддержкой",
@@ -1262,13 +1295,7 @@
       "retention_terms_link": "Полные условия хранения счетов",
       "privacy_summary": "Stripe обрабатывает платежи. Мы сохраняем ограниченное количество платежей и поддерживающих записи для управления вашей поддержкой. Наша политика конфиденциальности описывает использование данных, сохранение и ваши права.",
       "login_required_warning": "Чтобы получить льготы сторонника, необходимо войти в аккаунт.",
-      "price_to_us": "Поступит нам",
       "price_per_month_suffix": "/мес",
-      "price_stripe_fees": "Комиссии Stripe",
-      "billed_every_label": "Периодичность оплаты: {label}",
-      "savings_note": "Вы экономите {amount} по сравнению с ежемесячной оплатой",
-      "kofi_deprecation_title": "Ko-fi (резервный вариант)",
-      "kofi_deprecation_detail": "Подписки и разовые взносы, перечисленные выше, теперь проходят через Stripe: комиссии ниже, и больше вашей поддержки напрямую получает наш проект. Ko-fi остаётся доступен только для разовых чаевых.",
       "checkout_error_title": "Не удалось оформить заказ",
       "checkout_error_generic": "Не удалось начать оформление заказа. Повторите попытку через мгновение.",
       "manage_subscription_cta": "Управлять подпиской",
@@ -1291,9 +1318,21 @@
       "thanks_subscription_description": "Ваша подписка активируется. Значок выбранного уровня появится в ближайшее время.",
       "thanks_one_time_title": "Спасибо за поддержку!",
       "thanks_one_time_description": "Ваш взнос зачислен. Информация об отражении платежа в аккаунте может появиться через некоторое время.",
-      "one_time_amount_label": "Сумма разового взноса в USD",
       "billing_6month_interval": "6 месяцев",
-      "billing_yearly_interval": "год"
+      "billing_yearly_interval": "год",
+      "perk_discord_role": "{tier} role in Discord (requires a linked account)",
+      "perks_includes": "Everything in {tier}, plus:",
+      "one_time_summary": "No subscription needed. Every {min} adds 30 days of supporter perks, up to one year per payment.",
+      "one_time_pause_note": "These days pause while subscription or grace access is active and resume when it ends.",
+      "billed_monthly": "Billed monthly",
+      "billed_total": "{total} billed every {period}",
+      "price_breakdown": "{net} to TarkovTracker, {fees} in Stripe fees",
+      "tiers_label": "Subscription tiers",
+      "login_required_title": "Log in to support",
+      "kofi_note": "Ko-fi still accepts one-time tips as a backup option:",
+      "tier_login_cta": "Войдите, чтобы оформить подписку",
+      "one_time_login_cta": "Войдите, чтобы внести взнос",
+      "perk_discord_role_upgrade": "{tier} role in Discord, replacing the {previous} role"
     },
     "tasks": {
       "status_tabs_label": "Task status",
@@ -3465,6 +3504,10 @@
     "site_name": "TarkovTracker",
     "application_description": "Отслеживайте задания Escape from Tarkov, улучшения убежища, требования для Kappa, сюжетные задания и необходимые предметы в режимах PvP, PvE и Seasonal.",
     "routes": {
+      "leaderboards": {
+        "title": "Player Leaderboards | TarkovTracker",
+        "description": "Compare player stats and rankings across PvP, PvE, and Seasonal in Escape from Tarkov."
+      },
       "setup": {
         "title": "Getting Started Setup · TarkovTracker.org",
         "description": "Set up your Escape from Tarkov profile, import Tarkov.dev data and EFT logs, and configure quests, traders, and hideout progress."
