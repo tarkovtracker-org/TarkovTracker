@@ -1,6 +1,6 @@
 <template>
   <div
-    class="border-line overflow-hidden rounded-xl border bg-black shadow-[0_10px_40px_rgba(0,0,0,0.35)]"
+    class="border-line light:border-white/10 overflow-hidden rounded-xl border bg-black shadow-[0_10px_40px_rgba(0,0,0,0.35)]"
   >
     <div v-if="!isLoaded" class="relative aspect-video w-full">
       <NuxtImg

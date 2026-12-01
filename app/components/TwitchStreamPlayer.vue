@@ -9,7 +9,7 @@
     >
       <span
         aria-hidden="true"
-        class="border-line-strong size-8 animate-spin rounded-full border-2 border-t-white"
+        class="size-8 animate-spin rounded-full border-2 border-white/20 border-t-white"
       />
     </div>
     <iframe

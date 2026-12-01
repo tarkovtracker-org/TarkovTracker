@@ -1029,42 +1029,64 @@
     closeNotification,
     cleanup: cleanupNotification,
   } = useTaskNotification();
-  const TASK_STATUS_TOAST_ID = 'task-status-notification';
+  const TASK_STATUS_TOAST_PREFIX = 'task-status-notification';
   const toast = useToast();
+  let activeTaskToastId: string | null = null;
+  let taskToastSeq = 0;
   watch(
     [taskStatusUpdated, taskStatus, showUndoButton],
     ([isOpen, message, canUndo]) => {
       if (!isOpen || !message) {
-        toast.remove(TASK_STATUS_TOAST_ID);
+        if (activeTaskToastId !== null) {
+          toast.remove(activeTaskToastId);
+          activeTaskToastId = null;
+        }
         return;
       }
-      toast.remove(TASK_STATUS_TOAST_ID);
-      toast.add({
-        id: TASK_STATUS_TOAST_ID,
+      const toastPayload = {
         title: message,
-        color: 'neutral',
+        color: 'neutral' as const,
         duration: 5000,
         actions: canUndo
           ? [
               {
                 label: t('page.tasks.questcard.undo'),
-                color: 'primary',
-                variant: 'soft',
+                color: 'primary' as const,
+                variant: 'soft' as const,
                 onClick: () => {
                   undoLastAction();
                 },
               },
             ]
           : undefined,
+      };
+      const isLive =
+        activeTaskToastId !== null &&
+        toast.toasts.value.some((item) => item.id === activeTaskToastId);
+      if (isLive && activeTaskToastId !== null) {
+        toast.update(activeTaskToastId, toastPayload);
+        return;
+      }
+      const nextId = `${TASK_STATUS_TOAST_PREFIX}-${++taskToastSeq}`;
+      activeTaskToastId = nextId;
+      toast.add({
+        id: nextId,
+        ...toastPayload,
         'onUpdate:open': (open: boolean) => {
-          if (!open) closeNotification();
+          if (!open && activeTaskToastId === nextId) {
+            activeTaskToastId = null;
+            closeNotification();
+          }
         },
       });
     },
     { flush: 'post' }
   );
   onScopeDispose(() => {
-    toast.remove(TASK_STATUS_TOAST_ID);
+    if (activeTaskToastId !== null) {
+      toast.remove(activeTaskToastId);
+      activeTaskToastId = null;
+    }
   });
   const { trackFocusedTaskAction, trackFocusedTaskProgress } = useDashboardFocusAnalytics();
   const mergedMaps = computed(() => {

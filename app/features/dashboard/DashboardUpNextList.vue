@@ -1,5 +1,5 @@
 <template>
-  <ol class="border-line-subtle divide-y divide-white/8 border-t">
+  <ol class="border-line-subtle divide-y divide-(--border-subtle) border-t">
     <li v-if="storyStep">
       <StorylineNextStepRow :item="storyStep" :track-clicks="trackClicks" />
     </li>

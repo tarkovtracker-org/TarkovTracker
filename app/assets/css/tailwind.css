@@ -509,23 +509,23 @@ html.no-smooth-scroll {
 .ring-accented {
   --tw-ring-color: var(--ui-border-accented);
 }
+/* Theme-aware hairline borders and state overlays (auto-invert in [data-theme='light']) */
+@utility border-line-subtle {
+  border-color: var(--border-subtle);
+}
+@utility border-line {
+  border-color: var(--border-default);
+}
+@utility border-line-strong {
+  border-color: var(--border-strong);
+}
+@utility bg-state-hover {
+  background-color: var(--state-hover);
+}
+@utility bg-state-pressed {
+  background-color: var(--state-pressed);
+}
 @layer utilities {
-  /* Theme-aware hairline borders and state overlays (auto-invert in [data-theme='light']) */
-  .border-line-subtle {
-    border-color: var(--border-subtle);
-  }
-  .border-line {
-    border-color: var(--border-default);
-  }
-  .border-line-strong {
-    border-color: var(--border-strong);
-  }
-  .bg-state-hover {
-    background-color: var(--state-hover);
-  }
-  .bg-state-pressed {
-    background-color: var(--state-pressed);
-  }
   /* Kappa color utilities */
   .bg-kappa {
     background-color: var(--color-kappa-500);

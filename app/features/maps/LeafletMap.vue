@@ -83,7 +83,7 @@
                     :ref="(el) => (popoverTriggers.colors = el as HTMLElement | null)"
                     type="button"
                     :aria-label="t('settings.interface.maps.colors.title')"
-                    class="focus-visible:ring-primary-500 focus-visible:ring-offset-surface-850 flex h-8 w-8 items-center justify-center rounded-md border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+                    class="focus-visible:ring-primary-500 focus-visible:ring-offset-surface-850 flex h-8 w-8 items-center justify-center rounded-md border transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-offset-2"
                     :class="
                       mapColorsOpen
                         ? MAP_BUTTON_ACTIVE_CLASS
@@ -133,7 +133,7 @@
                     :ref="(el) => (popoverTriggers.settings = el as HTMLElement | null)"
                     type="button"
                     :aria-label="t('maps.map_settings')"
-                    class="focus-visible:ring-primary-500 focus-visible:ring-offset-surface-850 flex h-8 w-8 items-center justify-center rounded-md border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+                    class="focus-visible:ring-primary-500 focus-visible:ring-offset-surface-850 flex h-8 w-8 items-center justify-center rounded-md border transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-offset-2"
                     :class="
                       mapSettingsOpen
                         ? MAP_BUTTON_ACTIVE_CLASS
@@ -247,7 +247,7 @@
                     type="button"
                     data-testid="map-help-toggle"
                     :aria-label="t('maps.help.title')"
-                    class="focus-visible:ring-primary-500 focus-visible:ring-offset-surface-850 relative flex h-8 w-8 items-center justify-center rounded-md border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+                    class="focus-visible:ring-primary-500 focus-visible:ring-offset-surface-850 relative flex h-8 w-8 items-center justify-center rounded-md border transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-offset-2"
                     :class="
                       mapHelpOpen
                         ? MAP_BUTTON_ACTIVE_CLASS

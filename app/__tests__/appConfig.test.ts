@@ -80,13 +80,23 @@ describe('app config theme guards', () => {
     expect(modal.slots.wrapper).not.toContain('max-w-md');
   });
   it('defines global defaults for toast, toaster, card, tabs, kbd, skeleton, and formField', () => {
-    expect(uiRaw.toast).toBeDefined();
-    expect(uiRaw.toaster).toBeDefined();
-    expect(uiRaw.card).toBeDefined();
-    expect(uiRaw.tabs).toBeDefined();
-    expect(uiRaw.kbd).toBeDefined();
-    expect(uiRaw.skeleton).toBeDefined();
-    expect(uiRaw.formField).toBeDefined();
+    const toast = uiRaw.toast as { slots: Record<string, string> };
+    const toaster = uiRaw.toaster as { slots: Record<string, string> };
+    const card = uiRaw.card as {
+      slots: Record<string, string>;
+      variants: { variant: Record<string, { root: string }> };
+    };
+    const tabs = uiRaw.tabs as { slots: Record<string, string> };
+    const kbd = uiRaw.kbd as { base: string };
+    const skeleton = uiRaw.skeleton as { base: string };
+    const formField = uiRaw.formField as { slots: Record<string, string> };
+    expect(toast.slots.root).toContain('bg-surface-900');
+    expect(toaster.slots.viewport).toContain('z-(--z-toast)');
+    expect(card.variants.variant.outline?.root).toContain('bg-surface-850');
+    expect(tabs.slots.list).toContain('bg-surface-900');
+    expect(kbd.base).toContain('bg-surface-800');
+    expect(skeleton.base).toContain('animate-pulse');
+    expect(formField.slots.label).toContain('text-surface-100');
   });
   it('uses a neutral unchecked switch track and respects primary checked color', () => {
     const switchConfig = uiRaw.switch as {

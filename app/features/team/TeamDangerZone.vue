@@ -165,9 +165,22 @@
     wasOwner
       ? t('page.team.danger_zone.disband_success')
       : t('page.team.card.myteam.leave_team_success');
+  const TEAM_ACTION_TIMEOUT_MS = 15_000;
   const runMembershipAction = async (teamId: string, wasOwner: boolean) => {
-    const result = await getMembershipAction(wasOwner)(teamId);
-    if (!result?.success) throw new Error(getFailureMessage(wasOwner));
+    let timeoutId: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const result = await Promise.race([
+        getMembershipAction(wasOwner)(teamId),
+        new Promise<never>((_, reject) => {
+          timeoutId = setTimeout(() => {
+            reject(new Error(getFailureMessage(wasOwner)));
+          }, TEAM_ACTION_TIMEOUT_MS);
+        }),
+      ]);
+      if (!result?.success) throw new Error(getFailureMessage(wasOwner));
+    } finally {
+      if (timeoutId !== undefined) clearTimeout(timeoutId);
+    }
   };
   const completeMembershipAction = (mode: GameMode, wasOwner: boolean, teamId: string) => {
     clearLocalTeam(mode, teamId);

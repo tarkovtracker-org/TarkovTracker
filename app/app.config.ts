@@ -107,7 +107,7 @@ const uiConfig = {
   // Modal configuration (Nuxt UI v4: content is the dialog surface, wrapper is the header title container)
   modal: {
     slots: {
-      overlay: 'fixed inset-0 z-(--z-modal-overlay) bg-surface-950/75 backdrop-blur-[1px]',
+      overlay: 'fixed inset-0 z-(--z-modal-overlay) bg-black/75 backdrop-blur-[1px]',
       content:
         'z-(--z-modal) bg-surface-850 border border-surface-700 divide-y divide-surface-700/70 rounded-lg shadow-xl ring-0 focus:outline-none',
       header: 'flex items-center gap-1.5 p-4 sm:px-6',

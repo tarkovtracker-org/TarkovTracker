@@ -34,7 +34,7 @@
           role="switch"
           :aria-checked="alwaysShowNames"
           data-testid="map-layers-always-names"
-          class="focus-visible:ring-primary-500 focus-visible:ring-offset-surface-850 hover:bg-state-hover flex min-h-8 w-full items-center gap-2.5 rounded-md px-2 py-1 text-left text-xs transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+          class="focus-visible:ring-primary-500 focus-visible:ring-offset-surface-850 hover:bg-state-hover flex min-h-8 w-full items-center gap-2.5 rounded-md px-2 py-1 text-left text-xs transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-offset-2"
           @click="alwaysShowNames = !alwaysShowNames"
         >
           <UIcon name="i-mdi-label-outline" class="text-surface-300 h-4.5 w-4.5 shrink-0" />
@@ -133,7 +133,7 @@
       v-if="hiddenCount > 0"
       type="button"
       data-testid="map-layers-show-all"
-      class="text-primary-300 hover:text-primary-200 light:text-primary-800 focus-visible:ring-primary-500 border-line-subtle hover:bg-state-hover border-t px-3 py-2 text-left text-xs font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset"
+      class="text-primary-300 hover:text-primary-200 light:text-primary-800 focus-visible:ring-primary-500 border-line-subtle hover:bg-state-hover border-t px-3 py-2 text-left text-xs font-medium transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-inset"
       @click="emit('show-all')"
     >
       {{ t('maps.layers.show_all') }}

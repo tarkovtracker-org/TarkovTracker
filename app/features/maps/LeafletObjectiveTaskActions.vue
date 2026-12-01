@@ -34,7 +34,7 @@
   const emit = defineEmits<{ close: [] }>();
   // Matches the popup's footer buttons; compact density keeps them square and slightly smaller.
   const buttonClass = computed(() => [
-    'inline-flex items-center justify-center rounded-md border border-line bg-white/5 text-surface-200 hover:bg-state-pressed focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500',
+    'inline-flex items-center justify-center rounded-md border border-line bg-surface-800 text-surface-200 hover:bg-state-pressed focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary-500',
     props.compact ? 'h-7 w-7' : 'h-8 w-8',
   ]);
   const iconClass = 'h-4 w-4';

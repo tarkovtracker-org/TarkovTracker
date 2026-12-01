@@ -4,7 +4,7 @@
     :title="t('page.resources.guide_sections.faq', 'Common Questions')"
     icon="i-mdi-help-circle-outline"
   >
-    <div class="border-line divide-y divide-white/5 rounded-xl border">
+    <div class="border-line divide-y divide-(--border-subtle) rounded-xl border">
       <details v-for="n in resource.guide?.faq" :id="`faq-${n}`" :key="n" class="group px-4">
         <summary
           class="text-surface-100 hover:text-primary-200 focus-visible:ring-primary-400/40 flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 py-3 text-base font-medium transition-colors marker:content-none focus-visible:ring-2 focus-visible:outline-none [&::-webkit-details-marker]:hidden"

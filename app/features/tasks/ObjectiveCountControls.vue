@@ -11,7 +11,7 @@
             type="button"
             :disabled="disabled || countDisabled || currentCount <= 0"
             :aria-label="t('page.tasks.questcard.decrease')"
-            class="focus-visible:ring-primary-500 focus-visible:ring-offset-surface-900 text-surface-300 hover:bg-state-pressed flex h-7 w-7 items-center justify-center rounded-l-md transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 active:bg-white/15 disabled:cursor-not-allowed disabled:opacity-50"
+            class="focus-visible:ring-primary-500 focus-visible:ring-offset-surface-900 text-surface-300 hover:bg-state-pressed active:bg-state-pressed flex h-7 w-7 items-center justify-center rounded-l-md transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
             @click="$emit('decrease')"
           >
             <UIcon name="i-mdi-minus" aria-hidden="true" class="h-4 w-4" />
@@ -48,7 +48,7 @@
             type="button"
             :disabled="disabled || countDisabled || currentCount >= neededCount"
             :aria-label="t('page.tasks.questcard.increase')"
-            class="focus-visible:ring-primary-500 focus-visible:ring-offset-surface-900 text-surface-300 hover:bg-state-pressed flex h-7 w-7 items-center justify-center rounded-r-md transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 active:bg-white/15 disabled:cursor-not-allowed disabled:opacity-50"
+            class="focus-visible:ring-primary-500 focus-visible:ring-offset-surface-900 text-surface-300 hover:bg-state-pressed active:bg-state-pressed flex h-7 w-7 items-center justify-center rounded-r-md transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
             @click="$emit('increase')"
           >
             <UIcon name="i-mdi-plus" aria-hidden="true" class="h-4 w-4" />
