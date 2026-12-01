@@ -15,7 +15,7 @@ here. A shared rule change belongs in the API repository and reaches the fronten
 separate, reviewed dependency-update PR. Keep one implementation; never copy rules into `app/`.
 
 The public API repository owns `@tarkovtracker/progress-contracts`. This checkout pins the compiled ESM/types archive from the immutable
-[v0.1.0 release](https://github.com/tarkovtracker-org/TarkovTracker-API/releases/tag/v0.1.0).
+[v0.2.0 prerelease](https://github.com/tarkovtracker-org/TarkovTracker-API/releases/tag/v0.2.0).
 `workers/contract-tests/api-version.json` records the exact release URL, SHA-512 integrity and
 corresponding API tag/commit. `pnpm-lock.yaml` pins those same bytes. No registry publication or
 cross-repository symlink is involved. Edit source in the owning API repository, never installed
@@ -23,6 +23,8 @@ package files or `dist`.
 
 A dependency update changes the frontend manifest, lockfile and `api-version.json` together.
 Run `pnpm run check:progress-contracts`, frontend tests/typecheck and `pnpm run verify:api-parity`.
+The v0.2.0 pin provides the shared task identity rules for [#1302](https://github.com/tarkovtracker-org/TarkovTracker/issues/1302). The pin does not enable aliases or change the deployed API Worker.
+
 The parity command fetches only the recorded API commit into a fresh temporary checkout, uses its
 frozen lockfile, compares every compiled rule export and fixture to the installed release, runs
 its type/schema checks, every API/DO runtime test under `src/`, source-to-Supabase-manifest and

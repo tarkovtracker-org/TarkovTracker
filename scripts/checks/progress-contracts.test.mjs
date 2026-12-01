@@ -95,6 +95,25 @@ describe('compiled API release parity', () => {
       );
     });
   });
+  it('compares the packaged task identity manifest and cases', () => {
+    withCompiledFixture(({ installed, api }) => {
+      for (const owner of [installed, api]) {
+        writeFileSync(join(owner, 'fixtures/task-id-aliases.json'), '{}');
+        writeFileSync(join(owner, 'fixtures/task-id-alias-cases.json'), '[]');
+      }
+      expect(compareCompiledContracts(installed, api)).toContain('fixtures/task-id-aliases.json');
+      writeFileSync(join(installed, 'fixtures/task-id-alias-cases.json'), '[{}]');
+      expect(() => compareCompiledContracts(installed, api)).toThrow(
+        'contracts differ from the released frontend dependency: fixtures/task-id-alias-cases.json'
+      );
+    });
+  });
+  it('rejects a fixture missing from the published release', () => {
+    withCompiledFixture(({ installed, api }) => {
+      writeFileSync(join(api, 'fixtures/task-id-aliases.json'), '{}');
+      expect(() => compareCompiledContracts(installed, api)).toThrow('fixture file sets differ');
+    });
+  });
   it('rejects changed bytes even when compiled file inventories agree', () => {
     withCompiledFixture(({ installed, api }) => {
       writeFileSync(join(api, 'dist/rule.js'), 'export const rule = 2;');
