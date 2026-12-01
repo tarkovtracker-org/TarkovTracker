@@ -5,7 +5,11 @@
         <tr>
           <th scope="col" class="px-2 py-3 sm:px-4">{{ t('page.leaderboards.rank') }}</th>
           <th scope="col" class="px-2 py-3 sm:px-4">{{ t('page.leaderboards.player') }}</th>
-          <th scope="col" class="px-2 py-3 text-right sm:px-4">
+          <th
+            scope="col"
+            class="px-2 py-3 text-right sm:px-4"
+            :aria-sort="sortOrder === 'asc' ? 'ascending' : 'descending'"
+          >
             {{ t(`page.leaderboards.metrics.${metric}`) }}
           </th>
           <th scope="col" class="hidden px-4 py-3 text-right sm:table-cell">
@@ -65,13 +69,14 @@
 <script setup lang="ts">
   import { buildTarkovDevProfileUrl } from '@/utils/tarkovDevProfileUrl';
   import type { PlayerSocialLink } from '@/features/leaderboards/socialLinks';
-  import type { LeaderboardRanking } from '@/features/leaderboards/types';
+  import type { LeaderboardRanking, LeaderboardSortOrder } from '@/features/leaderboards/types';
   import type { GameMode } from '@/utils/constants';
   defineProps<{
     rows: LeaderboardRanking[];
     socialLinks: ReadonlyMap<number, PlayerSocialLink[]>;
     mode: GameMode;
     metric: string;
+    sortOrder: LeaderboardSortOrder;
     dateFormat: Intl.DateTimeFormat;
     formatValue: (value: number) => string;
   }>();

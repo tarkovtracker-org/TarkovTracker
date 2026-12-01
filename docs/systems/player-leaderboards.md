@@ -110,9 +110,19 @@ short-lived manifest. On a shared host, set the AWS CLI S3
 snapshot pages for the one-year immutable cache lifetime so an open tab can still
 request a page from its original version. Store any SQLite backup in private storage.
 
-The pilot publishes up to 1,000 entries per board, 100 per page. Ratio boards
-require 50 raids. K/D also requires at least one death. Equal values are ordered
-by player ID. Coverage counts profiles whose upstream data has been saved.
+The pilot publishes up to 1,000 entries per board, 100 per page. Descending boards
+start with the highest eligible values. Ascending boards start with the lowest
+eligible values and use an `/asc` suffix in the manifest and page paths. Ranks
+start at 1 for each order, with ties ordered by player ID. The page exposes the
+new order and K/D options when the manifest includes their boards.
+
+K/D divides all kills by deaths. PMC K/D divides PMC kills by the same deaths.
+Both are available for PMC raids, Scav raids, and the combined Total scope. Total
+sums the raw counters across both sides before calculating K/D. Ratio boards
+require 50 raids in the selected scope. K/D also requires at least one death.
+New imports use the KIA counter when available. Previously saved stats keep
+their stored death counts until the next profile update. Coverage counts profiles
+whose upstream data has been saved.
 
 ```sh
 python3 -B -m unittest discover -s services/leaderboard -v
