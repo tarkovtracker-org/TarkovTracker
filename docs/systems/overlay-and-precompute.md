@@ -438,6 +438,8 @@ Production and preview namespaces are separate. A complete scheduled precompute
 mirrors the published production release into preview after production succeeds.
 The trusted mirror checks all 46 immutable objects and three English imports,
 verifies the preview readbacks, and publishes the preview manifest last. The
+production writer and the mirror both upload up to four objects at once. The mirror
+writes the in-place import keys only after every catalog object is staged. The
 `previewOnly` dispatch on `main` can recover the preview namespace from a fresh
 production release. See [Pull-request previews](./previews.md).
 
@@ -448,6 +450,7 @@ production release. See [Pull-request previews](./previews.md).
 - `scripts/precompute/run.ts` is the trusted scheduled/manual entry point.
 - `scripts/precompute/import-snapshots.ts` preserves whole English import snapshots.
 - `scripts/precompute/kv.ts` owns KV REST reads and writes.
+- `scripts/precompute/upload-queue.ts` bounds concurrent uploads and keeps results in order.
 - `scripts/precompute/check-overlay.ts` checks the complete served release.
 - `scripts/precompute/verify-catalog-release.ts` verifies scope, freshness, headers,
   raw response bytes, and overlay identity.

@@ -13,6 +13,7 @@ import { collectGameDataStrings } from '@/utils/gameDataStrings';
 import { normalizeTaskObjectives } from '@/utils/taskNormalization';
 import { readbackMatches } from './kv';
 import { PRECOMPUTED_TTL_SECONDS } from './precompute';
+import { createUploadQueue } from './upload-queue';
 import type { CatalogStore } from './kv';
 import type { ValidGameMode } from '@/server/utils/tarkov-cache-config';
 import type { TarkovTaskObjectivesQueryResult } from '@/types/tarkov';
@@ -22,12 +23,18 @@ type Builders = {
   buildNeutralCatalog: (dataset: CatalogDataset, mode: ValidGameMode) => Promise<Payload>;
   buildCatalogStrings: (lang: string, referenced: Set<string>) => Promise<Payload>;
 };
+type Entry = CatalogRelease['entries'][string];
+type StagingQueue = ReturnType<typeof createUploadQueue<[string, Entry]>>;
 function checkCatalog(dataset: CatalogDataset, payload: Payload, sha: string) {
   if (dataset === 'bootstrap' || dataset === 'map-spawns') return;
   if (precomputedOverlayIdentity(payload)?.sha256 !== sha)
     throw new Error(`Unexpected overlay in ${dataset}`);
 }
-async function stage(kv: CatalogStore, scope: string, payload: Payload) {
+/**
+ * Serialize and compress immediately, so queued uploads hold only compressed bytes.
+ * The upload and its readback then run alongside the remaining builds.
+ */
+function stage(queue: StagingQueue, kv: CatalogStore, scope: string, payload: Payload) {
   const body = JSON.stringify(payload);
   const bytes = Buffer.byteLength(body);
   if (bytes > catalogByteLimit(scope))
@@ -37,24 +44,28 @@ async function stage(kv: CatalogStore, scope: string, payload: Payload) {
   const compressed = gzipSync(body);
   if (compressed.byteLength > 25 * 1024 * 1024)
     throw new Error(`Compressed catalog exceeds KV limit for ${scope}`);
-  await kv.put(key, compressed, { expirationTtl: PRECOMPUTED_TTL_SECONDS });
-  if (!(await readbackMatches(kv, key, compressed)))
-    throw new Error(`KV readback differs for ${scope}`);
-  return { key, bytes, headers: buildOverlayResponseHeaders(payload.dataOverlay) };
+  const entry: Entry = { key, bytes, headers: buildOverlayResponseHeaders(payload.dataOverlay) };
+  queue.add(async () => {
+    await kv.put(key, compressed, { expirationTtl: PRECOMPUTED_TTL_SECONDS });
+    if (!(await readbackMatches(kv, key, compressed)))
+      throw new Error(`KV readback differs for ${scope}`);
+    return [scope, entry];
+  });
 }
 async function stageModeCatalogs(
+  queue: StagingQueue,
   kv: CatalogStore,
   builders: Builders,
   mode: ValidGameMode,
   overlaySha: string,
-  target: { entries: CatalogRelease['entries']; references: Set<string> }
+  references: Set<string>
 ) {
   for (const dataset of CATALOG_DATASETS) {
     const payload = await builders.buildNeutralCatalog(dataset, mode);
     checkCatalog(dataset, payload, overlaySha);
-    collectGameDataStrings(payload.data, target.references);
+    collectGameDataStrings(payload.data, references);
     const scope = `${dataset}/${mode}`;
-    target.entries[scope] = await stage(kv, scope, payload);
+    stage(queue, kv, scope, payload);
     if (dataset === 'tasks-objectives') {
       const { tasks } = payload.data as TarkovTaskObjectivesQueryResult;
       // Keep ordering and duplicate IDs for the same comparison rules as the full catalog.
@@ -64,24 +75,22 @@ async function stageModeCatalogs(
           ({ id, count }) => ({ id, count })
         ),
       }));
-      const countsScope = scope + '/counts';
-      target.entries[countsScope] = await stage(kv, countsScope, {
+      stage(queue, kv, scope + '/counts', {
         data: { tasks: counts },
         dataOverlay: payload.dataOverlay,
       });
     }
   }
 }
-export async function publishCatalogRelease(
+async function buildAndStage(
+  queue: StagingQueue,
   kv: CatalogStore,
   builders: Builders,
   overlaySha: string
 ) {
-  const startedAt = Date.now();
   const references = new Set<string>();
-  const entries: CatalogRelease['entries'] = {};
   for (const mode of VALID_GAME_MODES) {
-    await stageModeCatalogs(kv, builders, mode, overlaySha, { entries, references });
+    await stageModeCatalogs(queue, kv, builders, mode, overlaySha, references);
   }
   if (!references.size) throw new Error('Neutral catalogs contain no translation keys');
   for (const lang of CATALOG_LANGUAGES) {
@@ -93,9 +102,25 @@ export async function publishCatalogRelease(
       if (typeof strings?.[ref] !== 'string')
         throw new Error(`Missing translation for ${lang}: ${ref}`);
     }
-    const scope = `strings/${lang}`;
-    entries[scope] = await stage(kv, scope, payload);
+    stage(queue, kv, `strings/${lang}`, payload);
   }
+}
+export async function publishCatalogRelease(
+  kv: CatalogStore,
+  builders: Builders,
+  overlaySha: string
+) {
+  const startedAt = Date.now();
+  const queue = createUploadQueue<[string, Entry]>();
+  try {
+    await buildAndStage(queue, kv, builders, overlaySha);
+  } catch (error) {
+    // Let started uploads settle before reporting; their objects are never referenced.
+    await queue.drain().catch(() => {});
+    throw error;
+  }
+  // Insertion order keeps the manifest identical to a sequential publication.
+  const entries: CatalogRelease['entries'] = Object.fromEntries(await queue.drain());
   const manifest: CatalogRelease = { completedAt: Date.now(), overlaySha, entries };
   // Readers discover this release only after every referenced immutable object is stored.
   const pointer = JSON.stringify(manifest);

@@ -2,6 +2,7 @@ import { gunzipSync } from 'node:zlib';
 import { describe, expect, it, vi } from 'vitest';
 import { CATALOG_DATASETS, CATALOG_LANGUAGES, CATALOG_MANIFEST_KEY } from '@/utils/catalogDatasets';
 import { catalogReleaseReport, publishCatalogRelease } from '../catalog-release';
+import { KV_UPLOAD_CONCURRENCY } from '../upload-queue';
 vi.mock('node:timers/promises', () => {
   const setTimeout = vi.fn(async () => {});
   return { default: { setTimeout }, setTimeout };
@@ -157,6 +158,36 @@ describe('neutral catalog publication', () => {
     expect(seen.size).toBe(Object.keys(manifest.entries).length + 1);
     expect(kv.put).toHaveBeenCalledTimes(seen.size);
   });
+  it('overlaps uploads up to the concurrency limit and still writes the manifest last', async () => {
+    const kv = memoryStore();
+    let inFlight = 0;
+    let peak = 0;
+    const store = {
+      put: vi.fn(async (...args: Parameters<typeof kv.put>) => {
+        if (args[0] !== CATALOG_MANIFEST_KEY) peak = Math.max(peak, ++inFlight);
+        await kv.put(...args);
+      }),
+      read: async (key: string) => {
+        await new Promise((resolve) => setTimeout(resolve, 2));
+        if (key !== CATALOG_MANIFEST_KEY) inFlight--;
+        return kv.read(key);
+      },
+    };
+    const manifest = await publishCatalogRelease(store, builders(), 'sha');
+    expect(peak).toBe(KV_UPLOAD_CONCURRENCY);
+    expect(store.put.mock.calls.at(-1)?.[0]).toBe(CATALOG_MANIFEST_KEY);
+    expect(store.put).toHaveBeenCalledTimes(Object.keys(manifest.entries).length + 1);
+    expect(Object.keys(manifest.entries)).toEqual([
+      ...['regular', 'pve', 'pvp-season'].flatMap((mode) =>
+        CATALOG_DATASETS.flatMap((dataset) =>
+          dataset === 'tasks-objectives'
+            ? [`${dataset}/${mode}`, `${dataset}/${mode}/counts`]
+            : [`${dataset}/${mode}`]
+        )
+      ),
+      ...CATALOG_LANGUAGES.map((lang) => `strings/${lang}`),
+    ]);
+  });
   it('reports that the pointer was written if it cannot be confirmed', async () => {
     const kv = memoryStore();
     const read = (key: string) =>
@@ -183,7 +214,14 @@ describe('neutral catalog publication', () => {
       catalogRelease: undefined,
       catalogReleaseError: 'KV readback differs for bootstrap/regular',
     });
-    expect(kv.put).toHaveBeenCalledTimes(1);
+    // Only the uploads already in flight run; queued uploads stop after the first failure.
+    expect(kv.put.mock.calls.length).toBeGreaterThan(0);
+    expect(kv.put.mock.calls.length).toBeLessThanOrEqual(KV_UPLOAD_CONCURRENCY);
+    expect(kv.put).not.toHaveBeenCalledWith(
+      CATALOG_MANIFEST_KEY,
+      expect.anything(),
+      expect.anything()
+    );
   });
   it('rejects data from another overlay release before writing it', async () => {
     const kv = memoryStore();

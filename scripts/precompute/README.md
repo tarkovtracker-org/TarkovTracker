@@ -16,6 +16,10 @@ Every object is gzip-compressed and addressed by SHA256 of its uncompressed UTF-
 JSON. The writer enforces size limits and reads stored bytes back before replacing
 `neutral-catalog-v1-manifest`. That manifest includes the source-overlay SHA,
 completion timestamp, object keys, uncompressed lengths, and overlay headers.
+Up to four objects upload and read back at once (`upload-queue.ts`), because a
+readback can wait about a minute for KV caches to converge. The manifest is still
+written only after every object succeeds, and its entries keep the sequential scope
+order. After a failure, uploads already in flight finish and queued ones are skipped.
 Failed staging preserves the previous complete manifest. Seven-day retention
 bounds stored-object lifetime.
 
@@ -75,6 +79,7 @@ reasons without raw private payloads. Missing data or any failed check exits non
 | `catalog-release.ts`        | Immutable object staging, readback, and pointer activation  | run.ts                                         |
 | `refresh-preview.ts`        | Isolated preview destination and trusted mirror entry point | Precompute Tarkov Data workflow                |
 | `mirror-preview-catalog.ts` | Verify source snapshots and activate the preview manifest   | refresh-preview.ts                             |
+| `upload-queue.ts`           | Bounded concurrent KV uploads with ordered results          | Catalog and preview publication                |
 | `import-snapshots.ts`       | Whole English import generation and validation              | run.ts                                         |
 | `kv.ts`                     | Bounded KV reads and writes                                 | run.ts and catalog-release.ts                  |
 | `check-overlay.ts`          | Served-release and import verification                      | pnpm run verify:overlay                        |
