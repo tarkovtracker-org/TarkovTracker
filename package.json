@@ -1,11 +1,12 @@
 {
   "__pinnedNotes": {
-    "minimatch": "Pinned to 11.0.3 for GHSA-g3hv-75wg-m249. The eslint-plugin-import-x 4.17.1 patch replaces its removed makeRe API with Minimatch.match in both published entry points. Keep the compatibility tests and remove the patch after upstream supports minimatch 11.",
+    "minimatch": "Pinned to 11.0.6 to satisfy glob 14.0.6 and retain the fix for GHSA-g3hv-75wg-m249. The eslint-plugin-import-x 4.17.1 patch replaces its removed makeRe API with Minimatch.match in both published entry points. Keep the compatibility tests and remove the patch after upstream supports minimatch 11.",
     "zod": "Pinned to 4.6.7 for GHSA-mrhx-c7xc-m3w5. Zod 4.6.7 retains the one-argument record API used by @codecov/bundler-plugin-core 2.0.1; native CommonJS and ESM compatibility tests exercise the actual GitHub job-response parser. @google/design.md bundles its own Zod 3 for local DESIGN.md linting; it is not included in production output.",
     "deepmerge": "Replaced Nitro's transitive deepmerge 4.3.1 with the exact npm alias @stackline/deepmerge 1.1.0 for GHSA-gcqx-w48m-w2h4. Published 2026-10-13 with source-matching npm provenance; no runtime dependencies or install hooks. The security test resolves the actual Rollup consumer and covers prototype poisoning and deepmerge 4 compatibility. Remove the override only after upstream publishes a vetted patched version and the same regressions pass.",
     "picomatch": "GHSA-fc5q-39xc-vjpf affects both resolved transitive lines. The exact alias @ryotsu/picomatch 4.0.7-a matches the verified npm provenance and source tag at 3ab5a7627d480259e3d9ca67fbc14c125d374f0e. Its only executable change from the upstream parent is the repeated-extglob parser guard. It adds no runtime dependencies or install hooks. Compatibility tests exercise Nitro's existing anymatch, micromatch and Rollup consumers. Replace the alias once upstream ships compatible fixes for both lines.",
     "fast-xml-parser": "Pinned fast-xml-parser to the patched v5 line on 2026-02-18 to avoid potential v6 API regressions in @nuxtjs/sitemap dependency paths; remediation: remove this override after @nuxtjs/sitemap officially supports fast-xml-parser v6 and confirm sitemap generation in CI.",
-    "glob": "Pinned to 14.0.3 for GHSA-3g3m-2fjr-6pw4. The pnpm patch redirects upstream minified default exports to the published raw modules compared against the immutable source tag. Nitro/@vercel/nft CommonJS and ESM consumer tests enforce the reviewed raw entry points. Remove this patch only after vetting the replacement default artifacts or obtaining equivalent provenance."
+    "cross-spawn": "Pinned the 7.x line to 7.1.0 for GHSA-ghv9-86vm-4v8m. The exact release-age exception is backed by a byte-for-byte npm archive comparison against the upstream tag and commit. Remove the exception after the seven-day window ends on 2026-12-05 at 18:48 UTC. Remove the override once normal resolution retains patched versions on all consumer paths and the production audit passes.",
+    "glob": "Pinned to 14.0.6 for GHSA-qxr8-q827-836c. The pnpm patch retains the published raw entry points for Nitro and @vercel/nft. Their CommonJS and ESM consumer tests enforce raw module resolution."
   },
   "version": "1.91.0",
   "dependencies": {
@@ -37,7 +38,7 @@
     "vue": "^3.5.44",
     "vue-i18n": "catalog:",
     "vue-router": "^5.2.0",
-    "@tarkovtracker/progress-contracts": "https://github.com/tarkovtracker-org/TarkovTracker-API/releases/download/v0.1.0/tarkovtracker-progress-contracts-0.1.0.tgz"
+    "@tarkovtracker/progress-contracts": "https://github.com/tarkovtracker-org/TarkovTracker-API/releases/download/v0.2.0/tarkovtracker-progress-contracts-0.2.0.tgz"
   },
   "devDependencies": {
     "@codecov/nuxt-plugin": "^2.0.1",

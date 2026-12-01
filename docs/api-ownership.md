@@ -14,15 +14,17 @@ compiler watch. The browser continues using Supabase and Nitro directly. UI/stor
 here. A shared rule change belongs in the API repository and reaches the frontend through a
 separate, reviewed dependency-update PR. Keep one implementation; never copy rules into `app/`.
 
-The public API repository owns `@tarkovtracker/progress-contracts`. This checkout pins the compiled ESM/types archive from the immutable
-[v0.1.0 release](https://github.com/tarkovtracker-org/TarkovTracker-API/releases/tag/v0.1.0).
-`workers/contract-tests/api-version.json` records the exact release URL, SHA-512 integrity and
-corresponding API tag/commit. `pnpm-lock.yaml` pins those same bytes. No registry publication or
-cross-repository symlink is involved. Edit source in the owning API repository, never installed
-package files or `dist`.
+The public API repository owns `@tarkovtracker/progress-contracts`. The
+[consumer pin](../workers/contract-tests/api-version.json) records the immutable ESM/types archive
+URL, SHA-512 integrity, and corresponding API tag and commit. `pnpm-lock.yaml` pins those same
+bytes. Edit the source in the owning API repository.
 
 A dependency update changes the frontend manifest, lockfile and `api-version.json` together.
 Run `pnpm run check:progress-contracts`, frontend tests/typecheck and `pnpm run verify:api-parity`.
+The archive provides the shared task identity rules for
+[#1302](https://github.com/tarkovtracker-org/TarkovTracker/issues/1302). Alias activation and API
+deployment follow the separate rollout described in that issue.
+
 The parity command fetches only the recorded API commit into a fresh temporary checkout, uses its
 frozen lockfile, compares every compiled rule export and fixture to the installed release, runs
 its type/schema checks, every API/DO runtime test under `src/`, source-to-Supabase-manifest and
@@ -48,8 +50,8 @@ the live Worker SHA and the consumer pin. Before an API rollout, maintainers mus
 frontend integration evidence and any needed source-pin update, then verify the actual build SHA
 and active Worker version after deployment. The cutover below verified that mapping explicitly.
 API commit `655b825ddfc863a2bc56f88eea97a5bbb15744ce` built as `4ffaa165-f64f-4eb0-b21f-b2821e30f97a`
-and became active version `2043aeb0-6daa-47f2-af25-26a267ddbceb` at 100%. Consumer integration pins
-that exact source through source-only tag `v0.1.2`; the contracts archive remains `v0.1.0`.
+and became active version `2043aeb0-6daa-47f2-af25-26a267ddbceb` at 100%. At cutover, the consumer
+used source-only tag `v0.1.2` and contracts archive `v0.1.0`.
 The duplicate gateway is removed from this checkout; retain the external parity tests and Supabase
 schema assertions here. API deployment and rollback instructions belong in
 [API operations](https://github.com/tarkovtracker-org/TarkovTracker-API/blob/main/docs/operations.md).
