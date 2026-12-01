@@ -108,10 +108,12 @@ describe('compiled API release parity', () => {
       );
     });
   });
-  it('rejects a fixture missing from the published release', () => {
-    withCompiledFixture(({ installed, api }) => {
-      writeFileSync(join(api, 'fixtures/task-id-aliases.json'), '{}');
-      expect(() => compareCompiledContracts(installed, api)).toThrow('fixture file sets differ');
+  it.each(['installed', 'api'])('rejects an extra fixture in %s', (owner) => {
+    withCompiledFixture((owners) => {
+      writeFileSync(join(owners[owner], 'fixtures/task-id-aliases.json'), '{}');
+      expect(() => compareCompiledContracts(owners.installed, owners.api)).toThrow(
+        'fixture file sets differ'
+      );
     });
   });
   it('rejects changed bytes even when compiled file inventories agree', () => {
