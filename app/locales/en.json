@@ -1107,6 +1107,7 @@
       "published": "Snapshot published {date}",
       "rank": "Rank",
       "player": "Player",
+      "social_link": "{platform} {handle}",
       "profile_updated": "Profile updated",
       "previous": "Previous",
       "next": "Next",
