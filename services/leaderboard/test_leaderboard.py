@@ -3,7 +3,10 @@ from email.message import Message
 from email.utils import formatdate
 from pathlib import Path
 import json
+import os
+import shutil
 import sqlite3
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import Mock, call, patch
@@ -28,6 +31,85 @@ def profile(updated=10):
             {"Key": list(key), "Value": value} for key, value in counters.items()
         ]}}},
     }
+
+
+@unittest.skipUnless(os.name == "posix" and shutil.which("flock"), "Requires Linux flock")
+class SyncCycleTests(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.directory = Path(directory.name)
+        bin_dir = self.directory / "bin"
+        bin_dir.mkdir()
+        self.env = dict(
+            os.environ, PATH=f"{bin_dir}:{os.environ['PATH']}",
+            LEADERBOARD_R2_ENDPOINT="https://example.com",
+            LEADERBOARD_RANKINGS_BUCKET="rankings",
+            LEADERBOARD_BACKUP_BUCKET="backups",
+            LEADERBOARD_CREDENTIALS_EXPIRE_AT="10000",
+        )
+        (self.directory / "now").write_text("5000\n")
+        programs = {
+            "date": 'if [[ $2 == +%s ]]; then cat now; else echo 2026-12-01; fi',
+            "python3": '''
+                if [[ $2 == - ]]; then
+                    echo backup >> calls
+                    if [[ ${EXPIRE_DURING_BACKUP:-0} == 1 ]]; then echo 10000 > now; fi
+                    cat >/dev/null
+                else
+                    echo "$5" >> calls
+                    case "$5" in
+                      backfill) if [[ ${EXPIRE_DURING_BACKFILL:-0} == 1 ]]; then echo 10000 > now; fi ;;
+                      publish) exit 19 ;;
+                    esac
+                fi
+            ''',
+            "aws": 'echo aws >> calls',
+        }
+        for name, source in programs.items():
+            path = bin_dir / name
+            path.write_text(f"#!/bin/bash\n{source}\n")
+            path.chmod(0o700)
+
+    def run_cycle(self):
+        return subprocess.run(
+            ["bash", str(Path(lb.__file__).with_name("sync-cycle.sh"))],
+            cwd=self.directory, env=self.env, capture_output=True, text=True, check=False,
+        )
+
+    def test_failed_publication_allows_backup_and_waits_before_retry(self):
+        failure = self.run_cycle()
+        self.assertEqual(failure.returncode, 19, failure.stderr)
+        self.assertIn("event=publish_failed status=19", failure.stderr)
+        self.assertIn("event=backup_uploaded", failure.stdout)
+        self.assertEqual((self.directory / "publish-time").read_text().strip(), "5000")
+        (self.directory / "now").write_text("5900\n")
+        retry = self.run_cycle()
+        self.assertEqual(retry.returncode, 0, retry.stderr)
+        calls = (self.directory / "calls").read_text().splitlines()
+        self.assertEqual(calls.count("publish"), 1)
+        self.assertEqual(calls.count("aws"), 1)
+
+    def test_expiry_during_backfill_prevents_r2_operations(self):
+        self.env["EXPIRE_DURING_BACKFILL"] = "1"
+        result = self.run_cycle()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("reason=credentials_expired", result.stdout)
+        calls = (self.directory / "calls").read_text().splitlines()
+        self.assertIn("backfill", calls)
+        self.assertNotIn("publish", calls)
+        self.assertNotIn("aws", calls)
+
+    def test_expiry_during_local_backup_prevents_upload(self):
+        (self.directory / "publish-time").write_text("5000\n")
+        self.env["EXPIRE_DURING_BACKUP"] = "1"
+        result = self.run_cycle()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("reason=credentials_expired", result.stdout)
+        calls = (self.directory / "calls").read_text().splitlines()
+        self.assertIn("backup", calls)
+        self.assertNotIn("aws", calls)
+        self.assertFalse((self.directory / "backup-day").exists())
 
 
 class LeaderboardTests(unittest.TestCase):

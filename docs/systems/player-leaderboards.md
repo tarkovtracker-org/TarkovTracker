@@ -52,8 +52,9 @@ An upstream HTTP 429 or 503 pauses all index and profile requests using a
 deadline stored in SQLite. The importer honors the delay or HTTP date in
 `Retry-After`, with a 15-minute fallback when the header is missing or invalid.
 The commands return 75 while upstream work is deferred. Other unexpected HTTP
-errors fail the job. Publishing checks for changes at most once an hour and
-private backups run once a day.
+errors fail the job. Publication attempts are spaced at least one hour apart,
+including retries after an upload failure. A failed publication still allows
+the daily private backup and leaves the cycle failed in systemd.
 
 Check the timer and follow import counts, deferrals, rate limits, publication,
 and failures in the journal:
