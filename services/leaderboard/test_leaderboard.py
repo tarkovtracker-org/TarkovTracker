@@ -81,14 +81,25 @@ class LeaderboardTests(unittest.TestCase):
             directory = Path(output)
             marker = directory / ".r2.json"
             uploads = []
+
+            def upload(source, key, cache, *, recursive=False):
+                files = sorted(file.relative_to(source).as_posix()
+                               for file in source.rglob("*") if file.is_file()) if recursive else []
+                uploads.append((key, recursive, cache, files))
+
             lb.publish_snapshot(self.db, directory)
             local_manifest = json.loads((directory / "manifest.json").read_bytes())
-            lb.publish_snapshot(self.db, directory, lambda _, key, __: uploads.append(key), marker)
-            self.assertTrue(uploads[0].startswith("snapshots/"))
-            self.assertEqual(uploads[-1], "manifest.json")
+            lb.publish_snapshot(self.db, directory, upload, marker)
+            self.assertEqual(uploads, [
+                (f"snapshots/{local_manifest['version']}/", True,
+                 "public, max-age=31536000, immutable",
+                 sorted(f"{name}/{page}.json" for name, count in local_manifest["pages"].items()
+                        for page in range(1, count + 1))),
+                ("manifest.json", False, "public, max-age=60", []),
+            ])
             self.assertEqual(local_manifest["version"], json.loads(marker.read_bytes())["version"])
             uploads.clear()
-            lb.publish_snapshot(self.db, directory, lambda _, key, __: uploads.append(key), marker)
+            lb.publish_snapshot(self.db, directory, upload, marker)
             self.assertEqual(uploads, [])
 
             lb.store_profile(self.db, "pvp", 1, 20, profile(20), '"version2"')
@@ -99,8 +110,22 @@ class LeaderboardTests(unittest.TestCase):
             self.assertEqual(local_manifest["version"], json.loads(marker.read_bytes())["version"])
 
     @staticmethod
-    def fail_upload(*_):
+    def fail_upload(*_, **__):
         raise OSError("upload failed")
+
+    def test_empty_snapshot_uploads_only_the_manifest(self):
+        with tempfile.TemporaryDirectory() as output:
+            directory = Path(output)
+            with patch.object(lb.subprocess, "run") as run:
+                upload = lb.r2_upload("https://example.com", "rankings")
+                lb.publish_snapshot(self.db, directory, upload)
+            run.assert_called_once_with(
+                ["aws", "--endpoint-url", "https://example.com", "s3", "cp",
+                 str(directory / "manifest.next.json"), "s3://rankings/manifest.json",
+                 "--content-type", "application/json", "--cache-control",
+                 "public, max-age=60", "--only-show-errors"],
+                check=True,
+            )
 
     def test_failed_atomic_write_cleans_up_temporary_file(self):
         with tempfile.TemporaryDirectory() as output:
