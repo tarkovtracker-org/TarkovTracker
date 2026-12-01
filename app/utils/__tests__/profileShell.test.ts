@@ -13,7 +13,9 @@ vi.mock('h3', () => ({
     Object.assign(new Error(input.message), input),
   setResponseHeaders: headers,
 }));
-mockNuxtImport('useRuntimeConfig', () => () => ({ public: {} }));
+mockNuxtImport('useRuntimeConfig', () => () => ({
+  public: { leaderboardBaseUrl: 'https://leaderboards.example.com/public' },
+}));
 const uuid = '11111111-1111-4111-8111-111111111111';
 const profilePath = `/profile/${uuid}/pvp`;
 const event = (path: string, binding: unknown = { fetch: fetchAsset }, method = 'GET') =>
@@ -129,6 +131,10 @@ describe('profile shell handler', () => {
       'Cache-Control': 'no-store',
       'Content-Security-Policy': expect.stringContaining("frame-ancestors 'self'"),
     });
+    const policy = headers.mock.calls[0]?.[1]['Content-Security-Policy'] as string;
+    expect(policy.split('; ').find((part) => part.startsWith('connect-src '))).toContain(
+      'https://leaderboards.example.com'
+    );
   });
   it('returns an unindexed 404 before asset access for invalid paths', async () => {
     const { default: handler } = await import('@/server/routes/profile/[...path].get');

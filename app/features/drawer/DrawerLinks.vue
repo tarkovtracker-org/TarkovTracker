@@ -119,8 +119,12 @@
     { iconSrc: '/img/sidebar/hideout.webp', localeKey: 'common.hideout', to: '/hideout' },
     { iconSrc: '/img/sidebar/team.svg', localeKey: 'common.team', to: '/team' },
   ]);
+  const leaderboardBaseUrl = useRuntimeConfig().public.leaderboardBaseUrl;
   const resourceSubLinks = computed(() => [
     { label: t('page.seasonal_modifiers.title'), to: '/resources/seasonal-modifiers' },
+    ...(leaderboardBaseUrl?.trim()
+      ? [{ label: t('page.leaderboards.title'), to: '/leaderboards' }]
+      : []),
   ]);
   const isSubLinkActive = (path: string) => route.path === path;
   const hasActiveResourceSubLink = computed(() =>
@@ -135,7 +139,9 @@
   const toggleResourcesMenu = () => {
     isResourcesOpen.value = !isResourcesOpen.value;
   };
-  const isResourcesActive = computed(() => isNavigationRouteActive('/resources', route.path));
+  const isResourcesActive = computed(
+    () => hasActiveResourceSubLink.value || isNavigationRouteActive('/resources', route.path)
+  );
   const resourceIconClass = computed(() => getDrawerIconClass(isResourcesActive.value));
   const resourcesRowClass = computed(() =>
     isResourcesActive.value

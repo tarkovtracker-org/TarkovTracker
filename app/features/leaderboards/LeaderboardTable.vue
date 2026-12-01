@@ -1,0 +1,52 @@
+<template>
+  <div class="border-default overflow-x-auto rounded-lg border">
+    <table class="w-full text-left text-sm">
+      <thead class="bg-elevated">
+        <tr>
+          <th scope="col" class="px-4 py-3">{{ t('page.leaderboards.rank') }}</th>
+          <th scope="col" class="px-4 py-3">{{ t('page.leaderboards.player') }}</th>
+          <th scope="col" class="px-4 py-3 text-right">
+            {{ t(`page.leaderboards.metrics.${metric}`) }}
+          </th>
+          <th scope="col" class="hidden px-4 py-3 text-right sm:table-cell">
+            {{ t('page.leaderboards.profile_updated') }}
+          </th>
+        </tr>
+      </thead>
+      <tbody class="divide-default divide-y">
+        <tr v-for="row in rows" :key="row.id" :class="{ 'bg-primary/10': row.rank === 1 }">
+          <td class="px-4 py-2 font-medium tabular-nums">{{ row.rank }}</td>
+          <td class="px-4 py-2">
+            <a
+              :href="buildTarkovDevProfileUrl(row.id, mode)"
+              class="text-primary inline-flex min-h-8 items-center hover:underline"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {{ row.name }}
+            </a>
+          </td>
+          <td class="px-4 py-2 text-right font-semibold tabular-nums">
+            {{ formatValue(row.value) }}
+          </td>
+          <td class="text-muted hidden px-4 py-2 text-right whitespace-nowrap sm:table-cell">
+            {{ dateFormat.format(row.updated) }}
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</template>
+<script setup lang="ts">
+  import { buildTarkovDevProfileUrl } from '@/utils/tarkovDevProfileUrl';
+  import type { LeaderboardRanking } from '@/features/leaderboards/types';
+  import type { GameMode } from '@/utils/constants';
+  defineProps<{
+    rows: LeaderboardRanking[];
+    mode: GameMode;
+    metric: string;
+    dateFormat: Intl.DateTimeFormat;
+    formatValue: (value: number) => string;
+  }>();
+  const { t } = useI18n({ useScope: 'global' });
+</script>
