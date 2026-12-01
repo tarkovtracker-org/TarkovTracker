@@ -20,6 +20,7 @@ overrides:
   '@nuxt/test-utils>srvx': '^0.11.15'
   aggregate-error: 'npm:@socketregistry/aggregate-error@^1'
   brace-expansion: '^5.0.12'
+  'cross-spawn@^7': '7.1.0'
   # Vetted deepmerge 4-compatible fix; upstream 4.3.1 has no patched release.
   deepmerge: 'npm:@stackline/deepmerge@1.1.0'
   es-define-property: 'npm:@socketregistry/es-define-property@^1'
@@ -29,7 +30,7 @@ overrides:
   fast-xml-parser: '^5.7.1'
   follow-redirects: '1.16.2'
   function-bind: 'npm:@socketregistry/function-bind@^1'
-  glob: '14.0.3'
+  glob: '14.0.6'
   gopd: 'npm:@socketregistry/gopd@^1'
   handlebars: '^4.7.10'
   has-symbols: 'npm:@socketregistry/has-symbols@^1'
@@ -43,7 +44,7 @@ overrides:
   launch-editor: '^2.14.2'
   lodash-es: '^4.18.1'
   lru-cache: '11.3.5'
-  minimatch: '11.0.3'
+  minimatch: '11.0.6'
   node-forge: '1.4.3'
   npm: '^11.18.0'
   # Source-verified backport for GHSA-fc5q-39xc-vjpf. Covers both transitive major lines.
@@ -77,10 +78,7 @@ allowBuilds:
 minimumReleaseAge: 10080
 minimumReleaseAgeExclude:
   - 'node-forge@1.4.3'
-  - 'glob@14.0.3'
-  - 'minimatch@11.0.3'
-  - '@isaacs/nonrecursive-glob-match@1.0.3'
-  - 'path-scurry@3.0.0'
+  - 'cross-spawn@7.1.0'
 patchedDependencies:
   eslint-plugin-import-x@4.17.1: patches/eslint-plugin-import-x@4.17.1.patch
-  glob@14.0.3: patches/glob@14.0.3.patch
+  glob@14.0.6: patches/glob@14.0.6.patch
