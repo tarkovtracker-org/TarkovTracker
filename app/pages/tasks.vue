@@ -1029,10 +1029,8 @@
     closeNotification,
     cleanup: cleanupNotification,
   } = useTaskNotification();
-  const TASK_STATUS_TOAST_PREFIX = 'task-status-notification';
   const toast = useToast();
-  let activeTaskToastId: string | null = null;
-  let taskToastSeq = 0;
+  let activeTaskToastId: ReturnType<typeof toast.add>['id'] | null = null;
   watch(
     [taskStatusUpdated, taskStatus, showUndoButton],
     ([isOpen, message, canUndo]) => {
@@ -1046,7 +1044,8 @@
       const toastPayload = {
         title: message,
         color: 'neutral' as const,
-        duration: 5000,
+        // The notification composable restarts its timer for each task action.
+        duration: 0,
         actions: canUndo
           ? [
               {
@@ -1067,18 +1066,16 @@
         toast.update(activeTaskToastId, toastPayload);
         return;
       }
-      const nextId = `${TASK_STATUS_TOAST_PREFIX}-${++taskToastSeq}`;
-      activeTaskToastId = nextId;
-      toast.add({
-        id: nextId,
+      const notification = toast.add({
         ...toastPayload,
         'onUpdate:open': (open: boolean) => {
-          if (!open && activeTaskToastId === nextId) {
+          if (!open && activeTaskToastId === notification.id) {
             activeTaskToastId = null;
             closeNotification();
           }
         },
       });
+      activeTaskToastId = notification.id;
     },
     { flush: 'post' }
   );
