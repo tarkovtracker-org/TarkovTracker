@@ -31,6 +31,7 @@ describe('LeaderboardTable social links', () => {
           socialLinks: defaultPlayerSocialLinks,
           mode,
           metric: 'kd',
+          sortOrder: 'desc',
           dateFormat: new Intl.DateTimeFormat('en'),
           formatValue: String,
         },

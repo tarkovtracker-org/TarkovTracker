@@ -15,6 +15,12 @@ from urllib.error import HTTPError
 import leaderboard as lb
 
 
+def raid_stats(counters):
+    return {"eft": {"overAllCounters": {"Items": [
+        {"Key": list(key), "Value": value} for key, value in counters.items()
+    ]}}}
+
+
 def profile(updated=10):
     counters = {
         ("Sessions", "Pmc"): 100,
@@ -27,9 +33,7 @@ def profile(updated=10):
         "aid": 1,
         "updated": updated,
         "info": {"nickname": "TestPlayer", "experience": 100},
-        "pmcStats": {"eft": {"overAllCounters": {"Items": [
-            {"Key": list(key), "Value": value} for key, value in counters.items()
-        ]}}},
+        "pmcStats": raid_stats(counters),
     }
 
 
@@ -129,6 +133,74 @@ class LeaderboardTests(unittest.TestCase):
             lb.store_profile(self.db, "pvp", 1, 20, profile(19), '"stale"')
         self.assertEqual(tuple(lb.leaderboard_rows(self.db, "pvp", "pmc", "kd"))[0][2], 2.15)
         self.assertEqual(lb.next_profiles(self.db, 10), [("pvp", 1, 20, '"version1"')])
+
+    def test_kd_uses_kia_and_combines_raw_counters_before_applying_the_raid_minimum(self):
+        data = profile()
+        data["pmcStats"] = raid_stats({
+            ("Sessions", "Pmc"): 673, ("Kills",): 2712, ("KilledPmc",): 2384,
+            ("ExitStatus", "Killed", "Pmc"): 33, ("Deaths",): 40,
+        })
+        data["scavStats"] = raid_stats({
+            ("Sessions", "Scav"): 6, ("Kills",): 6, ("KilledPmc",): 1,
+            ("ExitStatus", "Killed", "Scav"): 3,
+        })
+        lb.store_profile(self.db, "pvp", 1, 10, data, None)
+        boards, _ = lb.build_snapshot(self.db)
+
+        self.assertEqual(round(boards["pvp/pmc/kd"][0]["value"], 2), 82.18)
+        self.assertEqual(round(boards["pvp/pmc/pmc_kd"][0]["value"], 2), 72.24)
+        self.assertEqual(boards["pvp/scav/kd"], [])
+        self.assertEqual(boards["pvp/scav/pmc_kd"], [])
+        self.assertEqual(boards["pvp/total/kd"][0]["value"], 75.5)
+        self.assertEqual(boards["pvp/total/pmc_kd"][0]["value"], 66.25)
+        self.assertEqual(boards["pvp/total/pmc_kd"][0]["raids"], 679)
+
+    def test_kd_excludes_zero_deaths_and_accepts_zero_pmc_kills(self):
+        self.db.executemany("INSERT INTO players (mode, id, indexed_at) VALUES ('pvp', ?, 10)",
+                            [(2,), (3,)])
+        self.db.executemany(
+            "INSERT INTO stats (mode, id, side, raids, kills, pmc_kills, deaths, kd) "
+            "VALUES ('pvp', ?, 'pmc', 50, 10, ?, ?, ?)",
+            [(1, 0, 1, 10), (2, 5, 0, None), (3, 5, None, None)],
+        )
+        lb.create_ranking_indexes(self.db)
+
+        for side in ("pmc", "total"):
+            records = lb.leaderboard_rows(self.db, "pvp", side, "pmc_kd", "asc")
+            self.assertEqual([(row[0], row[2]) for row in records], [(1, 0)])
+
+    def test_invalid_kia_falls_back_to_deaths_but_zero_kia_stays_zero(self):
+        data = profile()
+        kia = {"Key": ["ExitStatus", "Killed", "Pmc"], "Value": -1}
+        data["pmcStats"]["eft"]["overAllCounters"]["Items"].append(kia)
+        lb.store_profile(self.db, "pvp", 1, 10, data, None)
+        self.assertEqual([(row[0], row[2]) for row in lb.leaderboard_rows(
+            self.db, "pvp", "pmc", "pmc_kd"
+        )], [(1, 0.3)])
+
+        kia["Value"] = 0
+        lb.store_profile(self.db, "pvp", 1, 10, data, None)
+        self.assertEqual(list(lb.leaderboard_rows(self.db, "pvp", "pmc", "pmc_kd")), [])
+
+    def test_ascending_snapshot_starts_at_lowest_eligible_values_before_the_limit(self):
+        self.db.executemany(
+            "INSERT INTO players (mode, id, indexed_at) VALUES ('pvp', ?, 10)",
+            [(2,), (3,), (4,), (5,)],
+        )
+        self.db.executemany("INSERT INTO stats (mode, id, side, kills) VALUES ('pvp', ?, 'scav', ?)",
+                            [(1, 10), (2, 20), (3, 20), (4, 30), (5, 40)])
+        with tempfile.TemporaryDirectory() as output, patch.multiple(lb, TOP=3, PAGE_SIZE=2):
+            directory = Path(output)
+            lb.publish_snapshot(self.db, directory)
+            manifest = json.loads((directory / "manifest.json").read_bytes())
+            snapshots = directory / "snapshots" / manifest["version"]
+            for board, ids in {"pvp/scav/kills": [5, 4, 2], "pvp/scav/kills/asc": [1, 2, 3]}.items():
+                self.assertEqual(manifest["pages"][board], 2)
+                rows = []
+                for page in (1, 2):
+                    rows.extend(json.loads((snapshots / board / f"{page}.json").read_bytes()))
+                self.assertEqual([row["id"] for row in rows], ids)
+                self.assertEqual([row["rank"] for row in rows], [1, 2, 3])
 
     def test_backfill_uses_spare_attempts_without_raising_the_rate(self):
         with patch.object(lb, "sync_profiles", side_effect=[200, 0, 10, 200, 190]) as pull:

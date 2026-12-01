@@ -1,4 +1,5 @@
 import { GAME_MODE_VALUES, type GameMode } from '@/utils/constants';
+export type LeaderboardSortOrder = 'asc' | 'desc';
 export interface LeaderboardManifest {
   schema: number;
   version: string;

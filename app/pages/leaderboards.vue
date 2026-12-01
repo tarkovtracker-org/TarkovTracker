@@ -13,9 +13,12 @@
           v-model:mode="mode"
           v-model:side="side"
           v-model:metric="metric"
+          v-model:order="order"
           :metrics="metrics"
+          :has-total-scope="hasTotalScope"
+          :can-sort-ascending="canSortAscending"
           @reset-page="page = 1"
-          @change-side="changeSide"
+          @change-scope="changeScope"
         />
         <div class="text-muted flex flex-wrap gap-x-6 gap-y-1 text-sm">
           <p>{{ t('page.leaderboards.coverage', coverage) }}</p>
@@ -46,6 +49,7 @@
           :social-links="socialLinks"
           :mode="mode"
           :metric="metric"
+          :sort-order="ascending ? 'asc' : 'desc'"
           :date-format="dateFormat"
           :format-value="formatValue"
         />
@@ -65,33 +69,34 @@
     readLeaderboardManifest,
     type LeaderboardManifest,
     type LeaderboardRanking,
+    type LeaderboardSortOrder,
   } from '@/features/leaderboards/types';
   import { GAME_MODES, type GameMode } from '@/utils/constants';
   const { locale, t } = useI18n({ useScope: 'global' });
   const baseUrl = useRuntimeConfig().public.leaderboardBaseUrl.trim().replace(/\/$/, '');
-  const sharedMetrics = [
-    'kd',
-    'raids',
-    'kills',
-    'pmc_kills',
-    'deaths',
-    'extracts',
-    'survival',
-    'streak',
-  ];
+  const sharedMetrics = ['raids', 'kills', 'pmc_kills', 'deaths', 'extracts', 'survival', 'streak'];
   const mode = ref<GameMode>(GAME_MODES.PVP);
   const side = ref('pmc');
   const metric = ref('kd');
+  const order = ref<LeaderboardSortOrder>('desc');
   const page = ref(1);
   const manifest = shallowRef<LeaderboardManifest>();
   const rows = shallowRef<LeaderboardRanking[]>();
   const socialLinks = shallowRef<typeof defaultPlayerSocialLinks>(new Map());
   const failed = ref(false);
   const pageFailed = ref(false);
-  const metrics = computed(() =>
-    side.value === 'pmc' ? [...sharedMetrics, 'xp', 'play_time'] : sharedMetrics
-  );
-  const key = computed(() => `${mode.value}/${side.value}/${metric.value}`);
+  const hasBoard = (key: string) => Object.hasOwn(manifest.value?.pages ?? {}, key);
+  const hasTotalScope = computed(() => hasBoard(`${mode.value}/total/kd`));
+  const metrics = computed(() => {
+    const ratios = hasBoard(`${mode.value}/${side.value}/pmc_kd`) ? ['kd', 'pmc_kd'] : ['kd'];
+    if (side.value === 'total') return ratios;
+    if (side.value === 'pmc') return [...ratios, ...sharedMetrics, 'xp', 'play_time'];
+    return [...ratios, ...sharedMetrics];
+  });
+  const board = computed(() => `${mode.value}/${side.value}/${metric.value}`);
+  const canSortAscending = computed(() => hasBoard(`${board.value}/asc`));
+  const ascending = computed(() => canSortAscending.value && order.value === 'asc');
+  const key = computed(() => (ascending.value ? `${board.value}/asc` : board.value));
   const pageCount = computed(() => manifest.value?.pages[key.value] ?? 0);
   const manifestMessage = computed(() => {
     if (!baseUrl || failed.value) return 'unavailable';
@@ -104,6 +109,7 @@
   });
   const ratioNote = computed(() => {
     if (metric.value === 'kd') return 'page.leaderboards.kd_note';
+    if (metric.value === 'pmc_kd') return 'page.leaderboards.pmc_kd_note';
     if (metric.value === 'survival') return 'page.leaderboards.ratio_note';
     return '';
   });
@@ -125,7 +131,8 @@
     if (!manifest.value || page.value > pageCount.value) return '';
     return `${baseUrl}/snapshots/${manifest.value.version}/${key.value}/${page.value}.json`;
   });
-  function changeSide() {
+  function changeScope() {
+    if (side.value === 'total' && !hasTotalScope.value) side.value = 'pmc';
     if (!metrics.value.includes(metric.value)) metric.value = 'kd';
     page.value = 1;
   }

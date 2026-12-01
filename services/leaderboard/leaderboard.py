@@ -6,6 +6,7 @@ from email.utils import parsedate_to_datetime
 import gzip
 from hashlib import sha256
 from http import HTTPStatus
+from itertools import product
 import json
 from math import ceil
 from pathlib import Path
@@ -24,6 +25,7 @@ MODES = {"pvp": "profile", "pve": "pve", "seasonal": "pvp-season"}
 SIDES = {"pmc": ("pmcStats", "Pmc"), "scav": ("scavStats", "Scav")}
 METRICS = {
     "kd": "kd",
+    "pmc_kd": "CASE WHEN raids >= 50 AND deaths > 0 THEN CAST(pmc_kills AS REAL) / deaths END",
     "raids": "raids",
     "kills": "kills",
     "pmc_kills": "pmc_kills",
@@ -34,7 +36,12 @@ METRICS = {
     "xp": "xp",
     "play_time": "play_time",
 }
-PMC_ONLY = {"xp", "play_time"}
+BOARD_METRICS = {
+    "pmc": METRICS,
+    "scav": METRICS.keys() - {"xp", "play_time"},
+    "total": ("kd", "pmc_kd"),
+}
+SORT_ORDERS = {"desc": "DESC", "asc": "ASC"}
 TOP = 1000
 PAGE_SIZE = 100
 MAX_INDEX_BYTES = 160 * 1024 * 1024
@@ -66,6 +73,18 @@ CREATE TABLE IF NOT EXISTS stats (
   PRIMARY KEY (mode, id, side)
 ) WITHOUT ROWID;
 """
+
+TOTAL_STATS = """(
+    SELECT mode, id, raids, pmc_kills, deaths,
+           CASE WHEN raids >= 50 AND deaths > 0 THEN CAST(kills AS REAL) / deaths END AS kd
+    FROM (
+        SELECT mode, id, sum(raids) AS raids,
+               CASE WHEN count(kills) = count(*) THEN sum(kills) END AS kills,
+               CASE WHEN count(pmc_kills) = count(*) THEN sum(pmc_kills) END AS pmc_kills,
+               CASE WHEN count(deaths) = count(*) THEN sum(deaths) END AS deaths
+        FROM stats WHERE mode = :mode GROUP BY mode, id
+    )
+)"""
 
 
 def get_json(path, limit, etag=None):
@@ -226,7 +245,8 @@ def read_side(profile, side):
     if not raids:
         return None
     kills = counters.get(("Kills",), 0)
-    deaths = counters.get(("Deaths",), counters.get(("ExitStatus", "Killed", label), 0))
+    kia = counters.get(("ExitStatus", "Killed", label))
+    deaths = kia if kia is not None else counters.get(("Deaths",), 0)
     extracts = counters.get(("ExitStatus", "Survived", label), 0)
     return (
         raids, kills, counters.get(("KilledPmc",), 0), deaths, extracts,
@@ -319,16 +339,18 @@ def backfill_profiles(db, ready):
                 break
 
 
-def leaderboard_rows(db, mode, side, metric):
+def leaderboard_rows(db, mode, side, metric, order="desc"):
     column = METRICS[metric]
+    source = TOTAL_STATS if side == "total" else "stats"
+    side_filter = "" if side == "total" else "AND stats.side = :side"
     return db.execute(
-        f"""SELECT stats.id, coalesce(players.name, CAST(stats.id AS TEXT)), stats.{column},
+        f"""SELECT stats.id, coalesce(players.name, CAST(stats.id AS TEXT)), {column},
                    stats.raids, players.source_at
-            FROM stats JOIN players USING (mode, id)
-            WHERE stats.mode = ? AND stats.side = ? AND stats.{column} IS NOT NULL
-                  AND players.indexed_at IS NOT NULL
-            ORDER BY stats.{column} DESC, stats.id LIMIT ?""",
-        (mode, side, TOP),
+            FROM {source} AS stats JOIN players USING (mode, id)
+            WHERE stats.mode = :mode {side_filter}
+                  AND ({column}) IS NOT NULL AND players.indexed_at IS NOT NULL
+            ORDER BY {column} {SORT_ORDERS[order]}, stats.id LIMIT :limit""",
+        {"mode": mode, "side": side, "limit": TOP},
     )
 
 
@@ -342,10 +364,11 @@ def build_snapshot(db):
                    AND source_at IS NOT NULL""",
             (mode, mode),
         ))
-        for side in SIDES:
-            for metric in METRICS.keys() - (PMC_ONLY if side == "scav" else set()):
-                records = leaderboard_rows(db, mode, side, metric)
-                boards[f"{mode}/{side}/{metric}"] = [
+        for side, metrics in BOARD_METRICS.items():
+            for metric, order in product(metrics, SORT_ORDERS):
+                suffix = "/asc" if order == "asc" else ""
+                records = leaderboard_rows(db, mode, side, metric, order)
+                boards[f"{mode}/{side}/{metric}{suffix}"] = [
                     {"id": row[0], "name": row[1], "value": row[2], "raids": row[3],
                      "updated": row[4], "rank": rank}
                     for rank, row in enumerate(records, 1)
@@ -354,10 +377,10 @@ def build_snapshot(db):
 
 
 def create_ranking_indexes(db):
-    for column in METRICS.values():
+    for metric, column in METRICS.items():
         db.execute(
-            f"""CREATE INDEX IF NOT EXISTS rank_{column}
-                ON stats (mode, side, {column} DESC, id) WHERE {column} IS NOT NULL"""
+            f"""CREATE INDEX IF NOT EXISTS rank_{metric}
+                ON stats (mode, side, {column} DESC, id) WHERE ({column}) IS NOT NULL"""
         )
 
 

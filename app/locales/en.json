@@ -1082,15 +1082,18 @@
       "mode": "Game mode",
       "character": "Character",
       "stat": "Stat",
+      "sort_order": "Sort order",
       "pmc": "PMC",
       "scav": "Scav",
+      "total": "Total",
       "modes": {
         "pvp": "PvP",
         "pve": "PvE",
         "seasonal": "Seasonal"
       },
       "metrics": {
-        "kd": "K/D",
+        "kd": "K/D (all kills)",
+        "pmc_kd": "PMC K/D",
         "raids": "Raids",
         "kills": "Total kills",
         "pmc_kills": "PMC kills",
@@ -1101,7 +1104,8 @@
         "xp": "Experience",
         "play_time": "Time played"
       },
-      "kd_note": "K/D requires at least 50 raids and one death.",
+      "kd_note": "All kills divided by deaths. Requires at least 50 raids and one death.",
+      "pmc_kd_note": "PMC kills divided by deaths. Requires at least 50 raids and one death.",
       "ratio_note": "Survival rate requires at least 50 raids.",
       "coverage": "{ingested} profiles loaded of {indexed} indexed",
       "published": "Snapshot published {date}",
