@@ -43,6 +43,7 @@
         <LeaderboardTable
           v-else
           :rows="displayRows"
+          :social-links="socialLinks"
           :mode="mode"
           :metric="metric"
           :date-format="dateFormat"
@@ -56,6 +57,10 @@
   import PageHeader from '@/components/ui/PageHeader.vue';
   import LeaderboardFilters from '@/features/leaderboards/LeaderboardFilters.vue';
   import LeaderboardTable from '@/features/leaderboards/LeaderboardTable.vue';
+  import {
+    defaultPlayerSocialLinks,
+    readPlayerSocialLinks,
+  } from '@/features/leaderboards/socialLinks';
   import {
     readLeaderboardManifest,
     type LeaderboardManifest,
@@ -80,6 +85,7 @@
   const page = ref(1);
   const manifest = shallowRef<LeaderboardManifest>();
   const rows = shallowRef<LeaderboardRanking[]>();
+  const socialLinks = shallowRef<typeof defaultPlayerSocialLinks>(new Map());
   const failed = ref(false);
   const pageFailed = ref(false);
   const metrics = computed(() =>
@@ -129,14 +135,30 @@
       return t('page.leaderboards.hours', { hours: numberFormat.value.format(value / 3600) });
     return numberFormat.value.format(value);
   }
-  onMounted(async () => {
-    if (!baseUrl) return;
+  async function loadManifest() {
     try {
       const data = await $fetch<unknown>(`${baseUrl}/manifest.json`, { retry: 0 });
       manifest.value = readLeaderboardManifest(data);
     } catch {
       failed.value = true;
     }
+  }
+  async function loadSocialLinks() {
+    try {
+      const data = await $fetch<unknown>(`${baseUrl}/twitch-channels.json`, {
+        responseType: 'json',
+        retry: 0,
+        timeout: 5_000,
+      });
+      socialLinks.value = readPlayerSocialLinks(data);
+    } catch {
+      socialLinks.value = defaultPlayerSocialLinks;
+    }
+  }
+  onMounted(() => {
+    if (!baseUrl) return;
+    void loadManifest();
+    void loadSocialLinks();
   });
   async function loadRankings(url: string, signal: AbortSignal) {
     try {
