@@ -1,9 +1,13 @@
+from contextlib import closing
+from email.message import Message
+from email.utils import formatdate
 from pathlib import Path
 import json
 import sqlite3
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, call, patch
+from urllib.error import HTTPError
 
 import leaderboard as lb
 
@@ -43,6 +47,51 @@ class LeaderboardTests(unittest.TestCase):
             lb.store_profile(self.db, "pvp", 1, 20, profile(19), '"stale"')
         self.assertEqual(tuple(lb.leaderboard_rows(self.db, "pvp", "pmc", "kd"))[0][2], 2.15)
         self.assertEqual(lb.next_profiles(self.db, 10), [("pvp", 1, 20, '"version1"')])
+
+    def test_backfill_uses_spare_attempts_without_raising_the_rate(self):
+        with patch.object(lb, "sync_profiles", side_effect=[200, 0, 10, 200, 190]) as pull:
+            lb.backfill_profiles(self.db, lambda: True)
+        self.assertEqual(pull.call_args_list, [
+            call(self.db, 200, 2, "pvp"),
+            call(self.db, 200, 2, "pve"),
+            call(self.db, 200, 2, "seasonal"),
+            call(self.db, 200, 2, "pvp"),
+            call(self.db, 190, 2, "pvp"),
+        ])
+
+    def test_backfill_stops_before_next_batch_when_host_pressure_rises(self):
+        ready = Mock(side_effect=[True, False])
+        with patch.object(lb, "sync_profiles", return_value=200) as pull:
+            lb.backfill_profiles(self.db, ready)
+        pull.assert_called_once_with(self.db, 200, 2, "pvp")
+
+    def test_rate_limit_stops_all_mode_pulls_and_persists_across_connections(self):
+        with tempfile.TemporaryDirectory() as output:
+            path = Path(output) / "cooldown.sqlite"
+            headers = Message()
+            headers["Retry-After"] = "120"
+            limit = HTTPError("https://example.com", 429, "Too Many Requests", headers, None)
+            with closing(sqlite3.connect(path)) as db:
+                db.executescript(lb.SCHEMA)
+                db.execute("INSERT INTO players (mode, id, indexed_at) VALUES ('pvp', 1, 10)")
+                db.commit()
+                with patch.object(lb.time, "time", return_value=1000):
+                    with patch.object(lb, "get_json", side_effect=limit) as get:
+                        result = lb.run_upstream(db, lambda: lb.backfill_profiles(db, lambda: True))
+                self.assertEqual(result, 75)
+                get.assert_called_once_with("profile/1.json", lb.MAX_PROFILE_BYTES, None)
+            with closing(sqlite3.connect(path)) as restarted:
+                operation = Mock()
+                with patch.object(lb.time, "time", return_value=1119):
+                    self.assertEqual(lb.run_upstream(restarted, operation), 75)
+                    operation.assert_not_called()
+                with patch.object(lb.time, "time", return_value=1120):
+                    self.assertEqual(lb.run_upstream(restarted, operation), 0)
+                    operation.assert_called_once()
+
+    def test_retry_after_http_date_and_fallback(self):
+        self.assertEqual(lb.retry_deadline(formatdate(1120, usegmt=True), 1000), 1120)
+        self.assertEqual(lb.retry_deadline("invalid", 1000), 1900)
 
     def test_index_etag_remains_on_invalid_responses(self):
         self.db.execute("INSERT INTO indexes VALUES ('profile/updated.json', 'old')")
