@@ -100,6 +100,15 @@ CodeQL) is selected on every CI run. See the [workflow inventory](../../.github/
 Agent review request coordination (`scripts/codex-review/codex-review.mjs`) is specified in
 [the review workflow](../workflow-automation.md#codex-request-deduplication-and-waiting).
 
+## Documentation link checks
+
+The Link Check workflow uses `.github/lychee.toml` to check documentation links. For public
+GitHub blob URLs, Lychee requests the same ref and file from GitHub's raw-content host so a
+rendered-page outage does not prevent verifying the file. This checks file availability without
+changing the reader-facing links. A missing or unavailable file still fails the check. The
+private overlay exclusion applies to both GitHub hosts. The separate `llms.txt` check uses
+`.github/lychee.llms.toml`.
+
 ## Fallow audit snapshots
 
 **Summary.** Local and CI `lint:fallow` commands use `scripts/checks/fallow-audit.mjs` to create a
