@@ -3,6 +3,7 @@ export const TARKOV_IMAGE_DOMAINS = ['assets.tarkov.dev'] as const;
 export const YOUTUBE_IMAGE_DOMAINS = ['i.ytimg.com'] as const;
 const PRIMARY_APP_HOSTNAMES = ['tarkovtracker.org', 'www.tarkovtracker.org'] as const;
 const PRODUCTION_APP_URL = 'https://tarkovtracker.org';
+const PRODUCTION_LEADERBOARD_URL = 'https://leaderboards-data.tarkovtracker.org';
 const LOCAL_APP_HOSTNAMES = new Set(['localhost', '127.0.0.1']);
 const resolveEnvValue = (...values: Array<string | undefined>) =>
   values.find((value) => value?.trim())?.trim() || '';
@@ -71,6 +72,17 @@ export const isPrimaryAppHostname = (hostname?: string): boolean => {
   return PRIMARY_APP_HOSTNAMES.includes(
     normalizedHostname as (typeof PRIMARY_APP_HOSTNAMES)[number]
   );
+};
+export const resolveLeaderboardBaseUrl = (env: NodeJS.ProcessEnv): string => {
+  const override = env.NUXT_PUBLIC_LEADERBOARD_BASE_URL?.trim();
+  if (override !== undefined) {
+    return override;
+  }
+  return env.CF_PAGES === '1' &&
+    env.CF_PAGES_BRANCH === 'main' &&
+    isPrimaryAppHostname(resolvePublicAppUrl(env))
+    ? PRODUCTION_LEADERBOARD_URL
+    : '';
 };
 export const shouldEnableAnalyticsIntegrations = ({
   appUrl,

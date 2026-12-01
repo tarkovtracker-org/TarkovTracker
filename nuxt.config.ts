@@ -17,6 +17,7 @@ import { CLIENT_DOCUMENT_ROUTES, PUBLIC_SEO_ROUTES } from './app/utils/routeSeo'
 import {
   GITHUB_IMAGE_DOMAINS,
   resolveClientLogSinkUrl,
+  resolveLeaderboardBaseUrl,
   resolveProgressDiagnosticSinkUrl,
   resolvePublicAppUrl,
   resolveSupabaseRuntimeConfig,
@@ -45,7 +46,7 @@ const appVersion = packageJson.version ?? 'dev';
 const buildCommit = resolveBuildCommit(process.env);
 const clientLogSinkUrl = resolveClientLogSinkUrl(process.env);
 const progressDiagnosticSinkUrl = resolveProgressDiagnosticSinkUrl(process.env);
-const leaderboardBaseUrl = process.env.NUXT_PUBLIC_LEADERBOARD_BASE_URL?.trim() ?? '';
+const leaderboardBaseUrl = resolveLeaderboardBaseUrl(process.env);
 const isNonProduction = process.env.NODE_ENV !== 'production';
 const CONFIGURED_NITRO_PRESET = process.env.NITRO_PRESET;
 const NITRO_PRESET = resolveNitroPreset(CONFIGURED_NITRO_PRESET);
