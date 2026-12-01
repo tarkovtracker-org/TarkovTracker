@@ -56,8 +56,12 @@
   import PageHeader from '@/components/ui/PageHeader.vue';
   import LeaderboardFilters from '@/features/leaderboards/LeaderboardFilters.vue';
   import LeaderboardTable from '@/features/leaderboards/LeaderboardTable.vue';
+  import {
+    readLeaderboardManifest,
+    type LeaderboardManifest,
+    type LeaderboardRanking,
+  } from '@/features/leaderboards/types';
   import { GAME_MODES, type GameMode } from '@/utils/constants';
-  import type { LeaderboardManifest, LeaderboardRanking } from '@/features/leaderboards/types';
   const { locale, t } = useI18n({ useScope: 'global' });
   const baseUrl = useRuntimeConfig().public.leaderboardBaseUrl.trim().replace(/\/$/, '');
   const sharedMetrics = [
@@ -125,17 +129,11 @@
       return t('page.leaderboards.hours', { hours: numberFormat.value.format(value / 3600) });
     return numberFormat.value.format(value);
   }
-  function readManifest(data: LeaderboardManifest) {
-    if (data.schema !== 1 || !/^[a-f0-9]{24}$/.test(data.version)) {
-      throw new Error('Invalid leaderboard manifest');
-    }
-    return data;
-  }
   onMounted(async () => {
     if (!baseUrl) return;
     try {
-      const data = await $fetch<LeaderboardManifest>(`${baseUrl}/manifest.json`, { retry: 0 });
-      manifest.value = readManifest(data);
+      const data = await $fetch<unknown>(`${baseUrl}/manifest.json`, { retry: 0 });
+      manifest.value = readLeaderboardManifest(data);
     } catch {
       failed.value = true;
     }

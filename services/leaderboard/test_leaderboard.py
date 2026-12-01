@@ -101,3 +101,14 @@ class LeaderboardTests(unittest.TestCase):
     @staticmethod
     def fail_upload(*_):
         raise OSError("upload failed")
+
+    def test_failed_atomic_write_cleans_up_temporary_file(self):
+        with tempfile.TemporaryDirectory() as output:
+            directory = Path(output)
+            manifest = directory / "manifest.json"
+            manifest.write_text("old", encoding="utf-8")
+            with patch.object(Path, "replace", side_effect=OSError("rename failed")):
+                with self.assertRaisesRegex(OSError, "rename failed"):
+                    lb.write_file(directory, "manifest.json", {"version": "new"})
+            self.assertEqual(manifest.read_text(encoding="utf-8"), "old")
+            self.assertEqual(list(directory.iterdir()), [manifest])

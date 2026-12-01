@@ -283,8 +283,11 @@ def write_file(directory, key, payload):
     destination = directory / key
     destination.parent.mkdir(parents=True, exist_ok=True)
     temporary = destination.with_suffix(".tmp")
-    temporary.write_bytes(encode(payload))
-    temporary.replace(destination)
+    try:
+        temporary.write_bytes(encode(payload))
+        temporary.replace(destination)
+    finally:
+        temporary.unlink(missing_ok=True)
 
 
 def publish_snapshot(db, directory, upload=None, remote_marker=None):

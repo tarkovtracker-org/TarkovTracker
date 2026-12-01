@@ -30,6 +30,7 @@ and have an agent verify the answer against the code.
 | [`progress-sync.md`](./progress-sync.md)                   | Save status, cloud retry, recovery copies, sign-out, Realtime sync                |
 | [`teams.md`](./teams.md)                                   | Mode-scoped teams, team channel, team events and atomic leave/kick                |
 | [`imports.md`](./imports.md)                               | Tarkov.dev profile import, EFT log import                                         |
+| [`player-leaderboards.md`](./player-leaderboards.md)       | Cached player profile sync and published rankings                                 |
 | [`tasks.md`](./tasks.md)                                   | Canonical task progression, map objectives, task list and Needed Items            |
 | [`frontend.md`](./frontend.md)                             | Responsive app bar, locale, promoted Twitch, boot recovery, and light/dark themes |
 | [`prod-db-observer.md`](./prod-db-observer.md)             | Read-only production database observer                                            |
