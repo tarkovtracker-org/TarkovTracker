@@ -19,6 +19,9 @@ Merges follow the merge class below.
 
 ## Commands
 
+- Codex Cloud: run `bash scripts/setup/codex-cloud.sh` when the checkout needs dependencies. For
+  a private app preview and checkout freshness checks, see [Cloud development](scripts/setup/README.md#codex-cloud).
+
 - Install `pnpm install` | Dev `pnpm run dev` | Build `pnpm run build` | Static `pnpm run generate`
 - Test `pnpm run test` | Supabase `pnpm run supabase:check`
 - Contract pins `pnpm run check:progress-contracts` | Versioned API parity `pnpm run verify:api-parity`
