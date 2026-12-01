@@ -169,6 +169,19 @@ class LeaderboardTests(unittest.TestCase):
             records = lb.leaderboard_rows(self.db, "pvp", side, "pmc_kd", "asc")
             self.assertEqual([(row[0], row[2]) for row in records], [(1, 0)])
 
+    def test_invalid_kia_falls_back_to_deaths_but_zero_kia_stays_zero(self):
+        data = profile()
+        kia = {"Key": ["ExitStatus", "Killed", "Pmc"], "Value": -1}
+        data["pmcStats"]["eft"]["overAllCounters"]["Items"].append(kia)
+        lb.store_profile(self.db, "pvp", 1, 10, data, None)
+        self.assertEqual([(row[0], row[2]) for row in lb.leaderboard_rows(
+            self.db, "pvp", "pmc", "pmc_kd"
+        )], [(1, 0.3)])
+
+        kia["Value"] = 0
+        lb.store_profile(self.db, "pvp", 1, 10, data, None)
+        self.assertEqual(list(lb.leaderboard_rows(self.db, "pvp", "pmc", "pmc_kd")), [])
+
     def test_ascending_snapshot_starts_at_lowest_eligible_values_before_the_limit(self):
         self.db.executemany(
             "INSERT INTO players (mode, id, indexed_at) VALUES ('pvp', ?, 10)",

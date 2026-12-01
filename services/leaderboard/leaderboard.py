@@ -245,7 +245,8 @@ def read_side(profile, side):
     if not raids:
         return None
     kills = counters.get(("Kills",), 0)
-    deaths = counters.get(("ExitStatus", "Killed", label), counters.get(("Deaths",), 0))
+    kia = counters.get(("ExitStatus", "Killed", label))
+    deaths = kia if kia is not None else counters.get(("Deaths",), 0)
     extracts = counters.get(("ExitStatus", "Survived", label), 0)
     return (
         raids, kills, counters.get(("KilledPmc",), 0), deaths, extracts,
