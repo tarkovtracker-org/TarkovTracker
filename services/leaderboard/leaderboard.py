@@ -2,11 +2,14 @@
 
 import argparse
 from contextlib import closing
+from email.utils import parsedate_to_datetime
 import gzip
 from hashlib import sha256
 from http import HTTPStatus
 import json
+from math import ceil
 from pathlib import Path
+from shutil import disk_usage
 import sqlite3
 import subprocess
 import time
@@ -36,11 +39,17 @@ TOP = 1000
 PAGE_SIZE = 100
 MAX_INDEX_BYTES = 160 * 1024 * 1024
 MAX_PROFILE_BYTES = 2 * 1024 * 1024
+BACKFILL_BATCH = 200
+BACKFILL_RATE = 2
+RETRY_LATER = 75
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS indexes (
   path TEXT PRIMARY KEY, etag TEXT
 ) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS upstream_cooldown (
+  id INTEGER PRIMARY KEY CHECK (id = 1), retry_at INTEGER NOT NULL
+);
 CREATE TABLE IF NOT EXISTS players (
   mode TEXT NOT NULL, id INTEGER NOT NULL, name TEXT, indexed_at INTEGER,
   source_at INTEGER, etag TEXT, retry_at INTEGER NOT NULL DEFAULT 0,
@@ -77,6 +86,58 @@ def get_json(path, limit, etag=None):
         if error.code == HTTPStatus.NOT_MODIFIED:
             return None, etag
         raise
+
+
+def retry_deadline(header, now):
+    header = (header or "").strip()
+    if header.isascii() and header.isdecimal():
+        try:
+            deadline = now + max(1, int(header))
+            if deadline < 2**63:
+                return deadline
+        except ValueError:
+            pass
+    try:
+        value = parsedate_to_datetime(header)
+        if value.tzinfo is not None:
+            return max(now + 1, ceil(value.timestamp()))
+    except (ValueError, OverflowError, OSError):
+        pass
+    return now + 900
+
+
+def run_upstream(db, operation):
+    row = db.execute("SELECT retry_at FROM upstream_cooldown WHERE id = 1").fetchone()
+    if row and row[0] > time.time():
+        print(f"event=upstream_deferred retry_at={row[0]}", flush=True)
+        return RETRY_LATER
+    try:
+        operation()
+    except HTTPError as error:
+        if error.code not in (HTTPStatus.TOO_MANY_REQUESTS, HTTPStatus.SERVICE_UNAVAILABLE):
+            raise
+        deadline = retry_deadline(error.headers.get("Retry-After"), ceil(time.time()))
+        with db:
+            db.execute("INSERT OR REPLACE INTO upstream_cooldown VALUES (1, ?)", (deadline,))
+        print(f"event=upstream_cooldown status={error.code} retry_at={deadline}", flush=True)
+        return RETRY_LATER
+    return 0
+
+
+def host_ready(database):
+    free_gib = disk_usage(database.parent).free / 2**30
+    try:
+        with Path("/proc/pressure/io").open() as pressure:
+            full = next(line.split() for line in pressure if line.startswith("full "))
+            avg300 = next(value for value in full[1:] if value.startswith("avg300="))
+            stalled = float(avg300.removeprefix("avg300="))
+    except (OSError, StopIteration, ValueError):
+        print(f"event=host_deferred free_gib={free_gib:.1f} io_full_avg300=unavailable", flush=True)
+        return False
+    ready = free_gib >= 30 and 0 <= stalled < 20
+    event = "host_ready" if ready else "host_deferred"
+    print(f"event={event} free_gib={free_gib:.1f} io_full_avg300={stalled}", flush=True)
+    return ready
 
 
 def positive_int(value):
@@ -224,13 +285,38 @@ def sync_profiles(db, limit, rate, selected_mode):
             saved += 1
         except HTTPError as error:
             if error.code != HTTPStatus.NOT_FOUND:
-                print(f"Stopped on HTTP {error.code}; Retry-After: {error.headers.get('Retry-After')}", flush=True)
+                print(f"event=profile_pull_interrupted mode={mode} attempted={attempted} "
+                      f"saved={saved} status={error.code}", flush=True)
                 raise
             defer_profile(db, mode, player_id, 86400)
         except (ValueError, TypeError, AttributeError, KeyError, URLError, TimeoutError, EOFError):
             defer_profile(db, mode, player_id, 3600)
         time.sleep(max(0, 1 / rate - (time.monotonic() - start)))
-    print(f"Attempted {attempted:,} profiles; saved {saved:,}", flush=True)
+    print(f"event=profile_pull mode={selected_mode or 'all'} attempted={attempted} saved={saved} "
+          f"deferred={attempted - saved}", flush=True)
+    return attempted
+
+
+def backfill_profiles(db, ready):
+    remaining = BACKFILL_BATCH * len(MODES)
+    eligible = []
+    for mode in MODES:
+        if not ready():
+            return
+        attempted = sync_profiles(db, BACKFILL_BATCH, BACKFILL_RATE, mode)
+        remaining -= attempted
+        if attempted == BACKFILL_BATCH:
+            eligible.append(mode)
+
+    for mode in eligible:
+        while remaining:
+            if not ready():
+                return
+            batch = min(remaining, BACKFILL_BATCH)
+            attempted = sync_profiles(db, batch, BACKFILL_RATE, mode)
+            remaining -= attempted
+            if attempted < batch:
+                break
 
 
 def leaderboard_rows(db, mode, side, metric):
@@ -343,6 +429,9 @@ def main():
     pull.add_argument("--mode", choices=MODES)
     pull.add_argument("--limit", type=int, required=True)
     pull.add_argument("--rate", type=float, default=1)
+    backfill = sub.add_parser("backfill")
+    backfill.add_argument("--guard-host", action="store_true")
+    sub.add_parser("check-host")
     publish = sub.add_parser("publish")
     publish.add_argument("--output", type=Path, required=True)
     publish.add_argument("--r2-endpoint")
@@ -352,15 +441,22 @@ def main():
         parser.error("pull requires --limit 1 through 100000 and --rate above 0 through 5")
     if args.command == "publish" and bool(args.r2_endpoint) != bool(args.r2_bucket):
         parser.error("provide both --r2-endpoint and --r2-bucket")
+    if args.command == "check-host":
+        return 0 if host_ready(args.db) else RETRY_LATER
     with closing(sqlite3.connect(args.db)) as db:
         db.execute("PRAGMA journal_mode = WAL")
         db.execute("PRAGMA synchronous = NORMAL")
         db.executescript(SCHEMA)
         create_ranking_indexes(db)
         if args.command == "indexes":
-            sync_indexes(db, [args.mode] if args.mode else MODES)
+            return run_upstream(db, lambda: sync_indexes(db, [args.mode] if args.mode else MODES))
         elif args.command == "pull":
-            sync_profiles(db, args.limit, args.rate, args.mode)
+            return run_upstream(db, lambda: sync_profiles(db, args.limit, args.rate, args.mode))
+        elif args.command == "backfill":
+            def ready():
+                return not args.guard_host or host_ready(args.db)
+
+            return run_upstream(db, lambda: backfill_profiles(db, ready))
         else:
             if args.r2_endpoint:
                 upload = r2_upload(args.r2_endpoint, args.r2_bucket)
@@ -372,4 +468,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
