@@ -1,10 +1,12 @@
 # Player leaderboards
 
 The Nuxt page reads a small public snapshot manifest and only downloads the selected
-ranking page. Set `NUXT_PUBLIC_LEADERBOARD_BASE_URL` at build time to show the link
-under Resources and allow connections to the snapshot origin. Configure CORS on the
-R2 bucket for the site origins that serve the leaderboard. Profiles link to the
-corresponding player page on Tarkov.dev.
+ranking page. The production Cloudflare Pages build uses the feed configured in
+`app/utils/runtimeConfig.ts`. For preview or local builds, set
+`NUXT_PUBLIC_LEADERBOARD_BASE_URL` at build time to opt in to a feed. This also
+shows the Leaderboards link under Resources and allows the browser to connect to
+the data origin. Configure R2 CORS for the site origins that serve the
+leaderboard. Profiles link to the corresponding player page on Tarkov.dev.
 
 ## Sync and publish
 
