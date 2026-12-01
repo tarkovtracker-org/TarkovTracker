@@ -26,11 +26,8 @@
               >
                 {{ row.name }}
               </a>
-              <ul
-                v-if="playerSocialLinks.has(row.id)"
-                class="flex flex-wrap items-baseline gap-x-2.5"
-              >
-                <li v-for="link in playerSocialLinks.get(row.id)" :key="link.href">
+              <ul v-if="socialLinks.has(row.id)" class="flex flex-wrap items-baseline gap-x-2.5">
+                <li v-for="link in socialLinks.get(row.id)" :key="link.href">
                   <a
                     :href="link.href"
                     :aria-label="
@@ -66,12 +63,13 @@
   </div>
 </template>
 <script setup lang="ts">
-  import { playerSocialLinks } from '@/features/leaderboards/socialLinks';
   import { buildTarkovDevProfileUrl } from '@/utils/tarkovDevProfileUrl';
+  import type { PlayerSocialLink } from '@/features/leaderboards/socialLinks';
   import type { LeaderboardRanking } from '@/features/leaderboards/types';
   import type { GameMode } from '@/utils/constants';
   defineProps<{
     rows: LeaderboardRanking[];
+    socialLinks: ReadonlyMap<number, PlayerSocialLink[]>;
     mode: GameMode;
     metric: string;
     dateFormat: Intl.DateTimeFormat;

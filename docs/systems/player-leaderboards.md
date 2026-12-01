@@ -7,9 +7,34 @@ ranking page. The production Cloudflare Pages build uses the feed configured in
 shows the Leaderboards link under Resources and allows the browser to connect to
 the data origin. Configure R2 CORS for the site origins that serve the
 leaderboard. Profiles link to the corresponding player page on Tarkov.dev.
-Curated social links appear beside the player name in each ranking where the player
-appears. Add links in `app/features/leaderboards/socialLinks.ts` using the Tarkov
-player ID so they follow the same player across game modes and nickname changes.
+
+## Twitch links
+
+Curated Twitch links appear beside the player name wherever the player ranks.
+The leaderboard reads `twitch-channels.json` from the same public R2 bucket as
+`manifest.json`. Use the Tarkov player ID as the key and the Twitch channel name
+as the value. This keeps links attached to the player across game modes and
+nickname changes.
+
+For the first upload, start with
+[`app/features/leaderboards/twitch-channels.json`](../../app/features/leaderboards/twitch-channels.json).
+For subsequent changes, download the current object, edit it, and upload the
+replacement at the bucket root as `twitch-channels.json`. A valid object replaces
+the entire mapping. Remove a key to remove one link, or upload `{}` to clear all
+links. The website uses its bundled defaults if the object is missing, unreachable,
+or invalid.
+
+Upload through the Cloudflare R2 dashboard or use the same scoped S3 credentials as
+the snapshot publisher. To use the command below, save the JSON as `twitch-channels.json`
+in your current directory. Set a short cache lifetime so edits reach visitors quickly.
+Visitors pick up changes when they reopen or reload the leaderboard after the cache
+expires. These updates require no app build, PR, or snapshot publication.
+
+```sh
+aws --endpoint-url "$LEADERBOARD_R2_ENDPOINT" s3 cp twitch-channels.json \
+  "s3://$LEADERBOARD_RANKINGS_BUCKET/twitch-channels.json" \
+  --content-type application/json --cache-control 'public, max-age=60'
+```
 
 ## Sync and publish
 

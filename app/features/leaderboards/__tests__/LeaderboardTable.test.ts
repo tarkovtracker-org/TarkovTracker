@@ -3,6 +3,7 @@ import { mount } from '@vue/test-utils';
 import { describe, expect, it, vi } from 'vitest';
 import { createI18n } from 'vue-i18n';
 import LeaderboardTable from '@/features/leaderboards/LeaderboardTable.vue';
+import { defaultPlayerSocialLinks } from '@/features/leaderboards/socialLinks';
 import en from '@/locales/en.json';
 import { buildTarkovDevProfileUrl } from '@/utils/tarkovDevProfileUrl';
 import { createTestLocaleMessages } from '#tests/test-helpers/i18nMessages';
@@ -24,8 +25,10 @@ describe('LeaderboardTable social links', () => {
           rows: [
             { id: 8045310, name: 'RenamedPlayer', rank: 1, updated: 0, value: 5 },
             { id: 405350, name: 'BiodecayTTV', rank: 2, updated: 0, value: 4 },
-            { id: 123, name: 'Alle', rank: 3, updated: 0, value: 3 },
+            { id: 1448970, name: 'Glorious', rank: 3, updated: 0, value: 3 },
+            { id: 123, name: 'Alle', rank: 4, updated: 0, value: 2 },
           ],
+          socialLinks: defaultPlayerSocialLinks,
           mode,
           metric: 'kd',
           dateFormat: new Intl.DateTimeFormat('en'),
@@ -47,6 +50,10 @@ describe('LeaderboardTable social links', () => {
       );
       expect(biodecay.text()).toBe('@biodecay');
       expect(biodecay.attributes('aria-label')).toBe('Twitch @biodecay');
+      const glorious = wrapper.get(
+        'tbody tr:nth-child(3) a[href="https://www.twitch.tv/glorious_e"]'
+      );
+      expect(glorious.text()).toBe('@Glorious_E');
       expect(wrapper.get('tbody tr:last-child').findAll('a')).toHaveLength(1);
     }
   );
