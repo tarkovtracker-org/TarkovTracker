@@ -22,9 +22,53 @@ Omit `--mode` to process all three modes. Check the indexes once a day. A pull s
 the newest outstanding profile versions first. It keeps previous stats when the
 profile has yet to catch up to the index and skips versions already saved.
 Profiles removed from the timestamp index drop out of the current rankings and
-coverage, with their saved stats available if the profile reappears. On an
-upstream HTTP error other than a missing profile, the pull exits and reports
-`Retry-After` if present. Schedule the next attempt accordingly.
+coverage, with their saved stats available if the profile reappears.
+
+## Staging backfill
+
+Keep `sync-cycle.sh` and `leaderboard.py` together and run the script from the
+persistent service directory containing `pilot.sqlite`. Supply the AWS CLI environment and
+`LEADERBOARD_R2_ENDPOINT`, `LEADERBOARD_RANKINGS_BUCKET`,
+`LEADERBOARD_BACKUP_BUCKET`, and `LEADERBOARD_CREDENTIALS_EXPIRE_AT` in the
+service environment. Set the expiry in Unix seconds.
+
+Use this systemd timer schedule for the staging service:
+
+```ini
+[Timer]
+OnCalendar=*-*-* *:00/15:00
+RandomizedDelaySec=1min
+Persistent=true
+```
+
+The cycle takes one lock and checks the upstream indexes once a day. Each backfill
+attempts up to 600 cached profiles in batches of at most 200, at two profile
+requests per second across all modes. Each mode gets a pass, then unused
+attempts roll over to PvP first. The host must have at least 30 GiB free and
+five-minute full I/O pressure below 20 percent before each batch and before
+publishing or backing up.
+
+An upstream HTTP 429 or 503 pauses all index and profile requests using a
+deadline stored in SQLite. The importer honors the delay or HTTP date in
+`Retry-After`, with a 15-minute fallback when the header is missing or invalid.
+The commands return 75 while upstream work is deferred. Other unexpected HTTP
+errors fail the job. Publication attempts are spaced at least one hour apart,
+including retries after an upload failure. A failed publication still allows
+the daily private backup and leaves the cycle failed in systemd.
+
+Check the timer and follow import counts, deferrals, rate limits, publication,
+and failures in the journal:
+
+```sh
+systemctl --user list-timers tarkovtracker-leaderboard-staging.timer
+journalctl --user -u tarkovtracker-leaderboard-staging.service -f
+```
+
+`event=profile_pull` includes the mode and counts for attempts, saves, and
+deferred profiles. `event=upstream_cooldown` includes the HTTP status and retry
+deadline as Unix seconds. `event=host_deferred` records the disk and I/O readings.
+
+## Snapshot storage
 
 For R2 publishing, install the AWS CLI and supply scoped credentials through the
 runtime environment. Pass the S3-compatible account endpoint with `--r2-endpoint`
@@ -47,7 +91,8 @@ python3 -B -m unittest discover -s services/leaderboard -v
 ## Files
 
 - `services/leaderboard/leaderboard.py` imports cached profiles and publishes snapshots.
-- `services/leaderboard/test_leaderboard.py` covers index reconciliation, profile freshness, and publication failure.
+- `services/leaderboard/sync-cycle.sh` coordinates the scheduled import, publication, and backup.
+- `services/leaderboard/test_leaderboard.py` covers backfill budgeting, upstream cooldown, index reconciliation, profile freshness, and publication failure.
 - `app/pages/leaderboards.vue` and `app/features/leaderboards/` render the board and validate the manifest.
 - `nuxt.config.ts` and `app/server/utils/serveProfileShell.ts` configure the snapshot origin for browser requests.
 
