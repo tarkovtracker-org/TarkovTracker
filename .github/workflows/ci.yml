@@ -154,6 +154,8 @@ jobs:
       - name: Validate locales
         if: needs.changes.outputs.i18n == 'true'
         run: pnpm run i18n:check
+      - name: Test leaderboard sync and publishing
+        run: python3 -B -m unittest discover -s services/leaderboard -v
       - name: Test blank-line scanners with coverage
         if: needs.changes.outputs.tooling == 'true'
         run: pnpm run test:blank-lines

@@ -45,6 +45,7 @@ const appVersion = packageJson.version ?? 'dev';
 const buildCommit = resolveBuildCommit(process.env);
 const clientLogSinkUrl = resolveClientLogSinkUrl(process.env);
 const progressDiagnosticSinkUrl = resolveProgressDiagnosticSinkUrl(process.env);
+const leaderboardBaseUrl = process.env.NUXT_PUBLIC_LEADERBOARD_BASE_URL?.trim() ?? '';
 const isNonProduction = process.env.NODE_ENV !== 'production';
 const CONFIGURED_NITRO_PRESET = process.env.NITRO_PRESET;
 const NITRO_PRESET = resolveNitroPreset(CONFIGURED_NITRO_PRESET);
@@ -106,6 +107,7 @@ if (
 const TARKOV_ACCESS_SITE_KEY = (process.env.NUXT_PUBLIC_TARKOV_ACCESS_SITE_KEY ?? '').trim();
 const cspRouteRules = buildContentSecurityPolicyRouteRules({
   clientLogSinkUrl,
+  leaderboardBaseUrl,
   progressDiagnosticSinkUrl,
   clarityInstrumentationKey: IS_PRODUCTION_BUILD ? MICROSOFT_CLARITY_PROJECT_ID : '',
   gaMeasurementId: IS_PRODUCTION_BUILD ? GOOGLE_ANALYTICS_MEASUREMENT_ID : '',
@@ -196,6 +198,7 @@ export default defineNuxtConfig({
       }),
     },
     public: {
+      leaderboardBaseUrl,
       NODE_ENV: process.env.NODE_ENV || 'production',
       logLevel: process.env.NUXT_PUBLIC_LOG_LEVEL || '',
       appUrl: PUBLIC_APP_URL,

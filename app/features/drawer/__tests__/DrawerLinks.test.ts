@@ -8,6 +8,8 @@ const routeState = reactive({
   path: '/tasks',
 });
 mockNuxtImport('useRoute', () => () => routeState);
+const runtimeConfig = { public: { leaderboardBaseUrl: '' } };
+mockNuxtImport('useRuntimeConfig', () => () => runtimeConfig);
 const user = reactive({ loggedIn: false, id: null as string | null });
 const hasInitiallyLoaded = ref(false);
 const systemStore = reactive({ isAdmin: false, user_id: null as string | null });
@@ -88,9 +90,20 @@ describe('DrawerLinks admin navigation', () => {
 describe('DrawerLinks Resources navigation', () => {
   beforeEach(() => {
     routeState.path = '/tasks';
+    runtimeConfig.public.leaderboardBaseUrl = '';
   });
   afterEach(() => {
     routeState.path = '/tasks';
+  });
+  it('shows the leaderboard only when a snapshot origin is configured', () => {
+    routeState.path = '/leaderboards';
+    const disabled = mountDrawerLinks();
+    expect(disabled.find('a[href="/leaderboards"]').exists()).toBe(false);
+    disabled.unmount();
+    runtimeConfig.public.leaderboardBaseUrl = 'https://leaderboards.example.com';
+    const enabled = mountDrawerLinks();
+    expect(enabled.get('a[href="/leaderboards"]').attributes('aria-current')).toBe('page');
+    enabled.unmount();
   });
   it('keeps the collapsed Resources group highlighted and marks only the hub as the current page', async () => {
     const wrapper = mountDrawerLinks(true);
