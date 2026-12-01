@@ -115,7 +115,8 @@ async function buildStrings(
 }
 /**
  * Skip queued uploads and let started ones settle; their objects are never referenced.
- * An upload failure stops the build through add(), so prefer reporting that upload error.
+ * A build error is reported as is. UploadQueueStopped from add() only means an upload
+ * failed, so report that upload error instead.
  */
 async function abandonStaging(queue: StagingQueue, error: unknown) {
   queue.stop();
@@ -123,9 +124,7 @@ async function abandonStaging(queue: StagingQueue, error: unknown) {
     () => undefined,
     (failure: unknown) => failure
   );
-  return uploadError === undefined || uploadError instanceof UploadQueueStopped
-    ? error
-    : uploadError;
+  return error instanceof UploadQueueStopped ? (uploadError ?? error) : error;
 }
 export async function publishCatalogRelease(
   kv: CatalogStore,

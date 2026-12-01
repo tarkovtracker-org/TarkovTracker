@@ -24,7 +24,7 @@ export function createUploadQueue<T>(limit = KV_UPLOAD_CONCURRENCY) {
   let stopped = false;
   const start = (slot: Slot<T>, task: () => Promise<T>) => {
     const run = (async () => {
-      // Queued work does not start after a failure: the release is rejected anyway.
+      // Queued work does not start after a failure or stop(): the release is rejected anyway.
       if (stopped) {
         slot.status = 'skipped';
         return;
@@ -59,7 +59,11 @@ export function createUploadQueue<T>(limit = KV_UPLOAD_CONCURRENCY) {
     stop() {
       stopped = true;
     },
-    /** Wait for every started upload to settle, then throw the earliest queued failure. */
+    /**
+     * Wait for every started upload to settle, then throw the earliest queued failure.
+     * If stop() skipped uploads and none failed, throw UploadQueueStopped instead of
+     * returning partial results.
+     */
     async drain(): Promise<T[]> {
       while (running.size) await Promise.all([...running]);
       const failure = slots.find((slot) => slot.status === 'failed');

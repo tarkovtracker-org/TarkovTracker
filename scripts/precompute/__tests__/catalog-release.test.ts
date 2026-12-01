@@ -220,6 +220,31 @@ describe('neutral catalog publication', () => {
       expect.anything()
     );
   });
+  it('keeps the build error when an in-flight upload also fails', async () => {
+    const kv = memoryStore();
+    const build = builders();
+    let calls = 0;
+    const store = {
+      put: kv.put,
+      read: async () => {
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        return new ArrayBuffer(0);
+      },
+    };
+    await expect(
+      publishCatalogRelease(
+        store,
+        {
+          ...build,
+          buildNeutralCatalog: async (dataset, mode) => {
+            if (++calls > 2) throw new Error('build failed');
+            return build.buildNeutralCatalog(dataset, mode);
+          },
+        },
+        'sha'
+      )
+    ).rejects.toThrow('build failed');
+  });
   it('stops building after an upload fails and reports the upload error', async () => {
     const kv = memoryStore();
     const build = builders();
