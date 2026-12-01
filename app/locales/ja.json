@@ -1073,6 +1073,46 @@
     }
   },
   "page": {
+    "leaderboards": {
+      "title": "Player leaderboards",
+      "description": "Compare Escape from Tarkov player stats from cached Tarkov.dev profiles.",
+      "unavailable": "The player leaderboard is unavailable right now.",
+      "loading": "Loading rankings…",
+      "empty": "No eligible profiles for these rankings yet.",
+      "mode": "ゲームモード",
+      "character": "Character",
+      "stat": "Stat",
+      "pmc": "PMC",
+      "scav": "Scav",
+      "modes": {
+        "pvp": "PvP",
+        "pve": "PvE",
+        "seasonal": "Seasonal"
+      },
+      "metrics": {
+        "kd": "K/D",
+        "raids": "Raids",
+        "kills": "Total kills",
+        "pmc_kills": "PMC kills",
+        "deaths": "Deaths",
+        "extracts": "Extracts",
+        "survival": "Survival rate",
+        "streak": "Longest survival streak",
+        "xp": "Experience",
+        "play_time": "Time played"
+      },
+      "kd_note": "K/D requires at least 50 raids and one death.",
+      "ratio_note": "Survival rate requires at least 50 raids.",
+      "coverage": "{ingested} profiles loaded of {indexed} indexed",
+      "published": "Snapshot published {date}",
+      "rank": "Rank",
+      "player": "Player",
+      "profile_updated": "Profile updated",
+      "previous": "前へ",
+      "next": "次へ",
+      "page": "Page {page} of {pageCount}",
+      "hours": "{hours} h"
+    },
     "dashboard": {
       "changelog": {
         "title": "新着情報",
@@ -1224,7 +1264,6 @@
       "billing_yearly": "年払い",
       "most_popular": "一番人気",
       "tier_cta": "サブスクライブ",
-      "tier_login_cta": "ログインして購読する",
       "tier_change_cta": "請求ポータルでのプラン変更",
       "current_tier_badge": "現在のティア",
       "tier_scav_name": "Scav",
@@ -1235,11 +1274,9 @@
       "tier_chad_tagline": "真のベテランサポーター",
       "perk_badge": "サポーターバッジ",
       "perk_discord": "Discordのサポーターロール (アカウントをリンクしてサーバーに参加)",
-      "perk_tier_role": "Discord の {tier} Tier ロール",
       "perk_priority_support": "優先サポート",
       "perk_feature_voting": "機能の優先投票権",
       "one_time_title": "1回限りの寄付",
-      "one_time_subtitle": "購読はご遠慮されたいですか？その場合は、{min}からの1回限りの寄付をお送りください。",
       "one_time_cover_fees": "Stripe手数料を自分持ちにする",
       "one_time_fee_amount": "手数料は{fees}",
       "one_time_amount_field_label": "寄付金額",
@@ -1247,10 +1284,6 @@
       "one_time_invalid_error": "有効な金額を入力してください",
       "one_time_max_error": "最大 {max}",
       "one_time_give_cta": "{total} を寄付する",
-      "one_time_login_cta": "ログインして寄付する",
-      "one_time_net_note": "手数料を差し引いた後、{net}が当方に振り込まれます",
-      "one_time_perks_heading": "サポーター特典を含む",
-      "one_time_fee_transparency": "Stripe手数料(2.9%+$0.30)が支払い前に表示されます。",
       "perk_api_rate_limit": "APIの1日あたりの読み取りおよび書き込みクォータの引き上げ\n",
       "perk_subscription_retention": "対象となるサブスクリプションがアクティブである間、定期的な非アクティブなクリーンアップから除外します",
       "perk_one_time_retention": "対象となるサポートがある1年間の非アクティブウィンドウ",
@@ -1262,13 +1295,7 @@
       "retention_terms_link": "フルアカウントの保持条件",
       "privacy_summary": "Stripeは支払いを処理します。サポートを管理するために限られた支払いとサポーターの記録を保持します。当社のプライバシーポリシーは、データの使用、保持、およびお客様の権利について説明しています。",
       "login_required_warning": "サポーター特典を受け取るにはログインが必要です。",
-      "price_to_us": "私たちに",
       "price_per_month_suffix": "/月",
-      "price_stripe_fees": "Stripe手数料",
-      "billed_every_label": "{label}ごとに請求",
-      "savings_note": "月々の支払額と比べて、{amount}の節約になります",
-      "kofi_deprecation_title": "Ko-fi (バックアップオプション)",
-      "kofi_deprecation_detail": "上記の定期購読および1回限りの寄付は、現在Stripeを通じて行われています。これにより手数料が削減され、皆様からのご支援のより多くの部分が直接私たちに届くようになります。Ko-fiは、1回限りのチップのみのバックアップ手段として引き続き利用可能です。",
       "checkout_error_title": "支払いに失敗しました",
       "checkout_error_generic": "決済を開始できませんでした。しばらくしてからもう一度お試しください。",
       "manage_subscription_cta": "サブスクリプションを管理",
@@ -1291,9 +1318,21 @@
       "thanks_subscription_description": "ご登録の有効化処理が行われています。まもなく、ご利用プランのバッジが表示されます。",
       "thanks_one_time_title": "ご支援ありがとうございます!",
       "thanks_one_time_description": "ご寄付は正常に処理されました。ご寄付が口座に反映されるまで、少し時間がかかる場合があります。",
-      "one_time_amount_label": "1回あたりの寄付額(USD)",
       "billing_6month_interval": "6ヶ月",
-      "billing_yearly_interval": "年"
+      "billing_yearly_interval": "年",
+      "perk_discord_role": "{tier} role in Discord (requires a linked account)",
+      "perks_includes": "Everything in {tier}, plus:",
+      "one_time_summary": "No subscription needed. Every {min} adds 30 days of supporter perks, up to one year per payment.",
+      "one_time_pause_note": "These days pause while subscription or grace access is active and resume when it ends.",
+      "billed_monthly": "Billed monthly",
+      "billed_total": "{total} billed every {period}",
+      "price_breakdown": "{net} to TarkovTracker, {fees} in Stripe fees",
+      "tiers_label": "Subscription tiers",
+      "login_required_title": "Log in to support",
+      "kofi_note": "Ko-fi still accepts one-time tips as a backup option:",
+      "tier_login_cta": "ログインして購読する",
+      "one_time_login_cta": "ログインして寄付する",
+      "perk_discord_role_upgrade": "{tier} role in Discord, replacing the {previous} role"
     },
     "tasks": {
       "status_tabs_label": "Task status",
@@ -3465,6 +3504,10 @@
     "site_name": "TarkovTracker",
     "application_description": "Escape from Tarkovのタスク、隠れ家のアップグレード、Kappa要件、ストーリークエスト、必要アイテムを、PvP・PvE・シーズナルモードごとに管理できます。",
     "routes": {
+      "leaderboards": {
+        "title": "Player Leaderboards | TarkovTracker",
+        "description": "Compare player stats and rankings across PvP, PvE, and Seasonal in Escape from Tarkov."
+      },
       "setup": {
         "title": "Getting Started Setup · TarkovTracker.org",
         "description": "Set up your Escape from Tarkov profile, import Tarkov.dev data and EFT logs, and configure quests, traders, and hideout progress."
