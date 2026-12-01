@@ -45,7 +45,11 @@ const appVersion = packageJson.version ?? 'dev';
 const buildCommit = resolveBuildCommit(process.env);
 const clientLogSinkUrl = resolveClientLogSinkUrl(process.env);
 const progressDiagnosticSinkUrl = resolveProgressDiagnosticSinkUrl(process.env);
-const leaderboardBaseUrl = process.env.NUXT_PUBLIC_LEADERBOARD_BASE_URL?.trim() ?? '';
+const leaderboardBaseUrl =
+  process.env.NUXT_PUBLIC_LEADERBOARD_BASE_URL?.trim() ??
+  (process.env.APP_URL === 'https://preview-pilot-leade-767d4d79.tarkovtrackernuxt.pages.dev'
+    ? 'https://pub-0483d0565e34471aae48364d37ca4b4b.r2.dev'
+    : '');
 const isNonProduction = process.env.NODE_ENV !== 'production';
 const CONFIGURED_NITRO_PRESET = process.env.NITRO_PRESET;
 const NITRO_PRESET = resolveNitroPreset(CONFIGURED_NITRO_PRESET);
