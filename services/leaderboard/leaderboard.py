@@ -1,0 +1,371 @@
+"""Read the Tarkov.dev profile cache and publish TarkovTracker ranking snapshots."""
+
+import argparse
+from contextlib import closing
+import gzip
+from hashlib import sha256
+from http import HTTPStatus
+import json
+from pathlib import Path
+import sqlite3
+import subprocess
+import time
+from urllib.error import HTTPError, URLError
+from urllib.parse import urlsplit
+from urllib.request import Request, urlopen
+
+
+ORIGIN = "https://players.tarkov.dev"
+USER_AGENT = "TarkovTracker/1.0 (+https://tarkovtracker.org)"
+MODES = {"pvp": "profile", "pve": "pve", "seasonal": "pvp-season"}
+SIDES = {"pmc": ("pmcStats", "Pmc"), "scav": ("scavStats", "Scav")}
+METRICS = {
+    "kd": "kd",
+    "raids": "raids",
+    "kills": "kills",
+    "pmc_kills": "pmc_kills",
+    "deaths": "deaths",
+    "extracts": "extracts",
+    "survival": "survival",
+    "streak": "streak",
+    "xp": "xp",
+    "play_time": "play_time",
+}
+PMC_ONLY = {"xp", "play_time"}
+TOP = 1000
+PAGE_SIZE = 100
+MAX_INDEX_BYTES = 160 * 1024 * 1024
+MAX_PROFILE_BYTES = 2 * 1024 * 1024
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS indexes (
+  path TEXT PRIMARY KEY, etag TEXT
+) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS players (
+  mode TEXT NOT NULL, id INTEGER NOT NULL, name TEXT, indexed_at INTEGER,
+  source_at INTEGER, etag TEXT, retry_at INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (mode, id)
+) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS pending_profiles ON players (
+  indexed_at DESC, mode, id, retry_at
+) WHERE indexed_at > coalesce(source_at, 0);
+CREATE TABLE IF NOT EXISTS stats (
+  mode TEXT NOT NULL, id INTEGER NOT NULL, side TEXT NOT NULL,
+  raids INTEGER, kills INTEGER, pmc_kills INTEGER, deaths INTEGER,
+  extracts INTEGER, streak INTEGER, xp INTEGER, play_time INTEGER,
+  kd REAL, survival REAL,
+  PRIMARY KEY (mode, id, side)
+) WITHOUT ROWID;
+"""
+
+
+def get_json(path, limit, etag=None):
+    headers = {"User-Agent": USER_AGENT, "Accept-Encoding": "gzip"}
+    if etag:
+        headers["If-None-Match"] = etag
+    try:
+        with urlopen(Request(f"{ORIGIN}/{path}", headers=headers), timeout=30) as response:
+            if response.headers.get("Content-Encoding") == "gzip":
+                with gzip.GzipFile(fileobj=response) as stream:
+                    payload = stream.read(limit + 1)
+            else:
+                payload = response.read(limit + 1)
+            if len(payload) > limit:
+                raise ValueError(f"{path} exceeded the response size limit")
+            return json.loads(payload), response.headers.get("ETag")
+    except HTTPError as error:
+        if error.code == HTTPStatus.NOT_MODIFIED:
+            return None, etag
+        raise
+
+
+def positive_int(value):
+    return type(value) is int and 0 < value < 2**53
+
+
+def indexed_rows(mode, data, field):
+    for key, value in data.items():
+        if not (key.isascii() and key.isdecimal() and 0 < int(key) < 2**53):
+            raise ValueError("Invalid player ID in index")
+        if field == "indexed_at" and not positive_int(value):
+            raise ValueError("Invalid profile timestamp in index")
+        if field == "name" and not isinstance(value, str):
+            raise ValueError("Invalid player name in index")
+        yield mode, int(key), value
+
+
+def replace_timestamp_membership(db, mode, rows):
+    db.execute(
+        """CREATE TEMP TABLE IF NOT EXISTS timestamp_members (
+           mode TEXT NOT NULL, id INTEGER PRIMARY KEY, indexed_at INTEGER NOT NULL
+        ) WITHOUT ROWID"""
+    )
+    db.execute("DELETE FROM timestamp_members")
+    db.executemany("INSERT INTO timestamp_members VALUES (?, ?, ?)", rows)
+    db.execute(
+        """INSERT INTO players (mode, id, indexed_at)
+           SELECT mode, id, indexed_at FROM timestamp_members WHERE 1
+           ON CONFLICT (mode, id) DO UPDATE SET indexed_at = excluded.indexed_at
+           WHERE players.indexed_at IS NOT excluded.indexed_at"""
+    )
+    db.execute(
+        """UPDATE players SET indexed_at = NULL, retry_at = 0
+           WHERE mode = ? AND indexed_at IS NOT NULL
+           AND NOT EXISTS (SELECT 1 FROM timestamp_members WHERE timestamp_members.id = players.id)""",
+        (mode,),
+    )
+    db.execute("DELETE FROM timestamp_members")
+
+
+def sync_index(db, mode, filename, field):
+    path = f"{MODES[mode]}/{filename}"
+    previous = db.execute("SELECT etag FROM indexes WHERE path = ?", (path,)).fetchone()
+    data, etag = get_json(path, MAX_INDEX_BYTES, previous[0] if previous else None)
+    if data is None:
+        return
+    if not isinstance(data, dict):
+        raise ValueError(f"Invalid index: {path}")
+    with db:
+        rows = indexed_rows(mode, data, field)
+        if field == "indexed_at":
+            replace_timestamp_membership(db, mode, rows)
+        else:
+            db.executemany(
+                """INSERT INTO players (mode, id, name) VALUES (?, ?, ?)
+                   ON CONFLICT (mode, id) DO UPDATE SET name = excluded.name
+                   WHERE players.name IS NOT excluded.name""",
+                rows,
+            )
+        db.execute("INSERT OR REPLACE INTO indexes VALUES (?, ?)", (path, etag))
+    print(f"{path}: {len(data):,} entries", flush=True)
+
+
+def sync_indexes(db, modes):
+    for mode in modes:
+        sync_index(db, mode, "index.json", "name")
+        sync_index(db, mode, "updated.json", "indexed_at")
+
+
+def nonnegative(value):
+    return value if type(value) is int and 0 <= value < 2**53 else None
+
+
+def counter_map(items):
+    return {tuple(item["Key"]): nonnegative(item["Value"]) for item in items}
+
+
+def read_side(profile, side):
+    block, label = SIDES[side]
+    eft = profile.get(block, {}).get("eft", {})
+    items = eft.get("overAllCounters", {}).get("Items", [])
+    if not items:
+        return None
+    counters = counter_map(items)
+    raids = counters.get(("Sessions", label))
+    if not raids:
+        return None
+    kills = counters.get(("Kills",), 0)
+    deaths = counters.get(("Deaths",), counters.get(("ExitStatus", "Killed", label), 0))
+    extracts = counters.get(("ExitStatus", "Survived", label), 0)
+    return (
+        raids, kills, counters.get(("KilledPmc",), 0), deaths, extracts,
+        counters.get(("LongestWinStreak", label), 0),
+        nonnegative(profile.get("info", {}).get("experience")) if side == "pmc" else None,
+        nonnegative(eft.get("totalInGameTime")) if side == "pmc" else None,
+        kills / deaths if raids >= 50 and kills is not None and deaths else None,
+        extracts / raids if raids >= 50 and extracts is not None and extracts <= raids else None,
+    )
+
+
+def store_profile(db, mode, player_id, expected, profile, etag):
+    if not isinstance(profile, dict) or profile.get("aid") != player_id:
+        raise ValueError("Profile ID does not match the request")
+    updated = profile.get("updated")
+    if not positive_int(updated) or updated < expected:
+        raise ValueError("Profile has not caught up to the timestamp index")
+    rows = [(mode, player_id, side, *values) for side in SIDES if (values := read_side(profile, side))]
+    with db:
+        db.execute("DELETE FROM stats WHERE mode = ? AND id = ?", (mode, player_id))
+        db.executemany("INSERT INTO stats VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", rows)
+        db.execute(
+            """UPDATE players SET source_at = ?, etag = ?, retry_at = 0,
+               name = coalesce(name, ?) WHERE mode = ? AND id = ?""",
+            (updated, etag, profile.get("info", {}).get("nickname"), mode, player_id),
+        )
+
+
+def next_profiles(db, limit, mode=None):
+    return db.execute(
+        """SELECT mode, id, indexed_at, etag FROM players
+           WHERE retry_at <= ? AND indexed_at > coalesce(source_at, 0)
+           AND (? IS NULL OR mode = ?)
+           ORDER BY indexed_at DESC, mode, id LIMIT ?""",
+        (int(time.time()), mode, mode, limit),
+    ).fetchall()
+
+
+def defer_profile(db, mode, player_id, delay):
+    with db:
+        db.execute(
+            "UPDATE players SET retry_at = ? WHERE mode = ? AND id = ?",
+            (int(time.time()) + delay, mode, player_id),
+        )
+
+
+def sync_profiles(db, limit, rate, selected_mode):
+    saved = 0
+    attempted = 0
+    for mode, player_id, expected, etag in next_profiles(db, limit, selected_mode):
+        attempted += 1
+        start = time.monotonic()
+        try:
+            profile, tag = get_json(f"{MODES[mode]}/{player_id}.json", MAX_PROFILE_BYTES, etag)
+            store_profile(db, mode, player_id, expected, profile, tag)
+            saved += 1
+        except HTTPError as error:
+            if error.code != HTTPStatus.NOT_FOUND:
+                print(f"Stopped on HTTP {error.code}; Retry-After: {error.headers.get('Retry-After')}", flush=True)
+                raise
+            defer_profile(db, mode, player_id, 86400)
+        except (ValueError, TypeError, AttributeError, KeyError, URLError, TimeoutError, EOFError):
+            defer_profile(db, mode, player_id, 3600)
+        time.sleep(max(0, 1 / rate - (time.monotonic() - start)))
+    print(f"Attempted {attempted:,} profiles; saved {saved:,}", flush=True)
+
+
+def leaderboard_rows(db, mode, side, metric):
+    column = METRICS[metric]
+    return db.execute(
+        f"""SELECT stats.id, coalesce(players.name, CAST(stats.id AS TEXT)), stats.{column},
+                   stats.raids, players.source_at
+            FROM stats JOIN players USING (mode, id)
+            WHERE stats.mode = ? AND stats.side = ? AND stats.{column} IS NOT NULL
+                  AND players.indexed_at IS NOT NULL
+            ORDER BY stats.{column} DESC, stats.id LIMIT ?""",
+        (mode, side, TOP),
+    )
+
+
+def build_snapshot(db):
+    boards = {}
+    totals = {}
+    for mode in MODES:
+        totals[mode] = dict(db.execute(
+            """SELECT 'indexed', count(*) FROM players WHERE mode = ? AND indexed_at IS NOT NULL
+               UNION ALL SELECT 'ingested', count(*) FROM players WHERE mode = ? AND indexed_at IS NOT NULL
+                   AND source_at IS NOT NULL""",
+            (mode, mode),
+        ))
+        for side in SIDES:
+            for metric in METRICS.keys() - (PMC_ONLY if side == "scav" else set()):
+                records = leaderboard_rows(db, mode, side, metric)
+                boards[f"{mode}/{side}/{metric}"] = [
+                    {"id": row[0], "name": row[1], "value": row[2], "raids": row[3],
+                     "updated": row[4], "rank": rank}
+                    for rank, row in enumerate(records, 1)
+                ]
+    return boards, totals
+
+
+def create_ranking_indexes(db):
+    for column in METRICS.values():
+        db.execute(
+            f"""CREATE INDEX IF NOT EXISTS rank_{column}
+                ON stats (mode, side, {column} DESC, id) WHERE {column} IS NOT NULL"""
+        )
+
+
+def encode(value):
+    return json.dumps(value, sort_keys=True, separators=(",", ":")).encode()
+
+
+def write_file(directory, key, payload):
+    destination = directory / key
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    temporary = destination.with_suffix(".tmp")
+    try:
+        temporary.write_bytes(encode(payload))
+        temporary.replace(destination)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
+def publish_snapshot(db, directory, upload=None, remote_marker=None):
+    boards, totals = build_snapshot(db)
+    version = sha256(encode([boards, totals])).hexdigest()[:24]
+    manifest_path = directory / "manifest.json"
+    marker = remote_marker or manifest_path
+    if marker.exists() and json.loads(marker.read_bytes())["version"] == version:
+        return
+    page_counts = {}
+    for name, rows in boards.items():
+        page_counts[name] = (len(rows) + PAGE_SIZE - 1) // PAGE_SIZE
+        for index in range(0, len(rows), PAGE_SIZE):
+            key = f"snapshots/{version}/{name}/{index // PAGE_SIZE + 1}.json"
+            write_file(directory, key, rows[index:index + PAGE_SIZE])
+            if upload:
+                upload(directory / key, key, "public, max-age=31536000, immutable")
+    manifest = {"schema": 1, "version": version, "published": int(time.time() * 1000),
+                "totals": totals, "pages": page_counts}
+    if upload:
+        write_file(directory, "manifest.next.json", manifest)
+        upload(directory / "manifest.next.json", "manifest.json", "public, max-age=60")
+    if remote_marker:
+        write_file(directory, remote_marker.name, {"version": version})
+    write_file(directory, "manifest.json", manifest)
+
+
+def r2_upload(endpoint, bucket):
+    if urlsplit(endpoint).scheme != "https" or not bucket.replace("-", "").isalnum():
+        raise ValueError("Provide an HTTPS R2 endpoint and a bucket name")
+
+    def upload(source, key, cache):
+        subprocess.run(
+            ["aws", "--endpoint-url", endpoint, "s3", "cp", str(source), f"s3://{bucket}/{key}",
+             "--content-type", "application/json", "--cache-control", cache, "--only-show-errors"],
+            check=True,
+        )
+
+    return upload
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--db", type=Path, required=True)
+    sub = parser.add_subparsers(dest="command", required=True)
+    indexes = sub.add_parser("indexes")
+    indexes.add_argument("--mode", choices=MODES)
+    pull = sub.add_parser("pull")
+    pull.add_argument("--mode", choices=MODES)
+    pull.add_argument("--limit", type=int, required=True)
+    pull.add_argument("--rate", type=float, default=1)
+    publish = sub.add_parser("publish")
+    publish.add_argument("--output", type=Path, required=True)
+    publish.add_argument("--r2-endpoint")
+    publish.add_argument("--r2-bucket")
+    args = parser.parse_args()
+    if args.command == "pull" and not (1 <= args.limit <= 100_000 and 0 < args.rate <= 5):
+        parser.error("pull requires --limit 1 through 100000 and --rate above 0 through 5")
+    if args.command == "publish" and bool(args.r2_endpoint) != bool(args.r2_bucket):
+        parser.error("provide both --r2-endpoint and --r2-bucket")
+    with closing(sqlite3.connect(args.db)) as db:
+        db.execute("PRAGMA journal_mode = WAL")
+        db.execute("PRAGMA synchronous = NORMAL")
+        db.executescript(SCHEMA)
+        create_ranking_indexes(db)
+        if args.command == "indexes":
+            sync_indexes(db, [args.mode] if args.mode else MODES)
+        elif args.command == "pull":
+            sync_profiles(db, args.limit, args.rate, args.mode)
+        else:
+            if args.r2_endpoint:
+                upload = r2_upload(args.r2_endpoint, args.r2_bucket)
+                target = sha256(encode([args.r2_endpoint, args.r2_bucket])).hexdigest()[:16]
+                marker = args.output / f".r2-{target}.json"
+                publish_snapshot(db, args.output, upload, marker)
+            else:
+                publish_snapshot(db, args.output)
+
+
+if __name__ == "__main__":
+    main()
