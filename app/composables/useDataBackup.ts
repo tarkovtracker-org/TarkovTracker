@@ -1,6 +1,10 @@
 import { useI18n } from 'vue-i18n';
 import { useAnalyticsConsent, type AnalyticsConsentState } from '@/composables/useAnalyticsConsent';
 import {
+  useProgressImportAnalytics,
+  type ProgressImportSurface,
+} from '@/composables/useProgressImportAnalytics';
+import {
   migrateToGameModeStructure,
   type UserProgressData,
   type UserState,
@@ -585,7 +589,8 @@ async function downloadJsonFile(
     }
   }
 }
-export function useDataBackup(): UseDataBackupReturn {
+export function useDataBackup(surface: ProgressImportSurface = 'settings'): UseDataBackupReturn {
+  const analytics = useProgressImportAnalytics('backup', surface);
   const tarkovStore = useTarkovStore();
   const preferencesStore = usePreferencesStore();
   const analyticsConsent = useAnalyticsConsent();
@@ -634,6 +639,7 @@ export function useDataBackup(): UseDataBackupReturn {
     if (!result.ok) {
       importState.value = 'error';
       importError.value = result.error;
+      analytics.failed('invalid_input');
       return;
     }
     parsedPvp = result.data.pvp;
@@ -648,11 +654,13 @@ export function useDataBackup(): UseDataBackupReturn {
       result.data.seasonal
     );
     importState.value = 'preview';
+    analytics.preview();
   }
   function applyResolvedRecovery(resolved: RecoveryArchiveResult): void {
     if (!resolved.ok) {
       importState.value = 'error';
       importError.value = t(`settings.data_management.${resolved.error}`);
+      analytics.failed('invalid_input');
       return;
     }
     applyBackupPreview(resolved.value);
@@ -662,6 +670,7 @@ export function useDataBackup(): UseDataBackupReturn {
     resetImport();
     importState.value = 'error';
     importError.value = t('settings.data_management.import_owner_changed');
+    analytics.failed('account_changed');
   }
   function workerResultIsCurrent(generation: number, owner: string | null): boolean {
     if (generation !== importGeneration) return false;
@@ -672,6 +681,7 @@ export function useDataBackup(): UseDataBackupReturn {
   function failImport(messageKey: string, params: Record<string, number> = {}): void {
     importState.value = 'error';
     importError.value = t(messageKey, params);
+    analytics.failed('apply_failed');
   }
   /** Skips ids already kept here and repeated ids within the same file. */
   function copiesNotYetKept(
@@ -709,6 +719,7 @@ export function useDataBackup(): UseDataBackupReturn {
       });
     }
     recoveryCopiesImport.value = { added, alreadyPresent: copies.length - added };
+    analytics.recoveryCopiesAvailable();
   }
   function applyWorkerReply(reply: BackupReply, owner: string | null): void {
     if ('supersededCopies' in reply) return adoptSupersededCopies(reply.supersededCopies, owner);
@@ -718,6 +729,7 @@ export function useDataBackup(): UseDataBackupReturn {
     recoveryArchiveEntries.value = reply.summary.entries;
     selectedRecoveryArchiveEntry.value = reply.summary.selected;
     importState.value = 'preview';
+    analytics.preview();
   }
   function releaseFailedWorker(): void {
     if (importClient?.closed) resetImport();
@@ -728,6 +740,7 @@ export function useDataBackup(): UseDataBackupReturn {
     importState.value = 'error';
     const message = error instanceof Error ? error.message : 'Failed to read backup file';
     importError.value = message.startsWith('settings.') ? t(message) : message;
+    analytics.failed('parse_failed');
   }
   function failCurrentImport(error: unknown, generation: number, owner: string | null): void {
     if (workerResultIsCurrent(generation, owner)) handleImportFailure(error);
@@ -767,10 +780,8 @@ export function useDataBackup(): UseDataBackupReturn {
       () => {
         if (previewOwner === undefined) return;
         const wasActive = importState.value === 'parsing' || importState.value === 'preview';
-        resetImport();
-        if (!wasActive) return;
-        importState.value = 'error';
-        importError.value = t('settings.data_management.import_owner_changed');
+        if (wasActive) rejectChangedImportOwner();
+        else resetImport();
       },
       { flush: 'sync' }
     );
@@ -819,6 +830,7 @@ export function useDataBackup(): UseDataBackupReturn {
   }
   async function reviewOlderTabProgress(index: number): Promise<void> {
     resetImport();
+    analytics.started();
     const generation = importGeneration;
     const owner = currentImportOwner();
     importState.value = 'parsing';
@@ -970,9 +982,11 @@ export function useDataBackup(): UseDataBackupReturn {
     runDebugSnapshot(async (payload) => JSON.stringify(payload, null, 2));
   async function parseBackupFile(file: File): Promise<void> {
     resetImport();
+    analytics.started();
     if (file.size > MAX_RECOVERY_ARCHIVE_SIZE) {
       importState.value = 'error';
       importError.value = t('settings.data_management.recovery_archive_too_large');
+      analytics.failed('file_too_large');
       return;
     }
     await requestImportSummary(() => {
@@ -983,9 +997,7 @@ export function useDataBackup(): UseDataBackupReturn {
   }
   function previewMatchesCurrentOwner(): boolean {
     if (previewOwner === ($supabase.user.id ?? null)) return true;
-    resetImport();
-    importState.value = 'error';
-    importError.value = t('settings.data_management.import_owner_changed');
+    rejectChangedImportOwner();
     return false;
   }
   async function receiveSelectedBackup(): Promise<boolean> {
@@ -1010,6 +1022,7 @@ export function useDataBackup(): UseDataBackupReturn {
   async function confirmBackupImport(targetModes: BackupImportTargetModes): Promise<void> {
     if (!targetModes.pvp && !targetModes.pve && !targetModes.seasonal) return;
     if (importState.value !== 'preview' || !previewMatchesCurrentOwner()) return;
+    analytics.apply();
     if (!(await receiveSelectedBackup())) return;
     if (
       importState.value !== 'preview' ||
@@ -1066,9 +1079,11 @@ export function useDataBackup(): UseDataBackupReturn {
       recoveryArchiveEntries.value = [];
       selectedRecoveryArchiveEntry.value = null;
       importState.value = 'success';
+      analytics.saved(false);
     } catch (e) {
       importState.value = 'error';
       importError.value = 'Failed to apply backup data';
+      analytics.failed('apply_failed');
       logger.error('[DataBackup] Import error:', e);
     }
   }

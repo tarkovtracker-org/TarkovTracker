@@ -1,4 +1,8 @@
 import { useProgressImportClaim } from '@/composables/useGameModeSwitch';
+import {
+  useProgressImportAnalytics,
+  type ProgressImportSurface,
+} from '@/composables/useProgressImportAnalytics';
 import { captureStartupOwnership } from '@/stores/tarkov/startupOwnership';
 import { useMetadataStore } from '@/stores/useMetadata';
 import { useTarkovStore } from '@/stores/useTarkov';
@@ -356,7 +360,10 @@ function captureImportOwner() {
   return () => ownsGeneration() && getCurrentSupabaseUserId() === owner;
 }
 /** Coordinates bounded log reading, isolated metadata loading, preview selection, and guarded progress application. */
-export function useEftLogsImport(): UseEftLogsImportReturn {
+export function useEftLogsImport(
+  surface: ProgressImportSurface = 'settings'
+): UseEftLogsImportReturn {
+  const analytics = useProgressImportAnalytics('eft_logs', surface);
   const { t } = useI18n({ useScope: 'global' });
   const metadataStore = useMetadataStore();
   const tarkovStore = useTarkovStore();
@@ -469,6 +476,12 @@ export function useEftLogsImport(): UseEftLogsImportReturn {
     isParsing.value = false;
     parseProgress.value = { bytesRead: 0, totalBytes: 0 };
   }
+  function classifyReadFailure(error: unknown): Parameters<typeof analytics.failed>[0] {
+    if (error instanceof EftLogsImportError) return 'missing_metadata';
+    if (error instanceof EftLogImportBudgetError) return 'import_limit_exceeded';
+    if (error instanceof EftLogRecordSizeError) return 'file_too_large';
+    return 'parse_failed';
+  }
   /** Streams selected sources with cancellation and loads all catalogs before previewing. */
   async function parseFiles(files: File[]): Promise<void> {
     if (isImporting.value) return;
@@ -477,7 +490,9 @@ export function useEftLogsImport(): UseEftLogsImportReturn {
     const ownsRequest = captureImportOwner();
     ownsPreview = ownsRequest;
     const isActiveRequest = () => requestId === parseFilesRequestId && ownsRequest();
+    analytics.started();
     if (!Array.isArray(files) || files.length === 0) {
+      analytics.failed('invalid_input');
       importState.value = 'error';
       importError.value = t('settings.log_import.errors.no_files_selected');
       return;
@@ -496,12 +511,14 @@ export function useEftLogsImport(): UseEftLogsImportReturn {
       if (!importFiles.some((file) => isEftQuestEvidenceLogFileName(file.name))) {
         importState.value = 'error';
         importError.value = t('settings.log_import.errors.no_notification_logs_found');
+        analytics.failed('missing_logs');
         return;
       }
       const tasks = metadataStore.tasks;
       if (!Array.isArray(tasks) || tasks.length === 0) {
         importState.value = 'error';
         importError.value = t('settings.log_import.errors.task_metadata_not_loaded');
+        analytics.failed('missing_metadata');
         return;
       }
       const taskIds = tasks.map((task) => task.id);
@@ -528,11 +545,11 @@ export function useEftLogsImport(): UseEftLogsImportReturn {
         parsed.dedupedFailedEventCount === 0
       ) {
         importState.value = 'error';
-        importError.value = t(
-          parsed.skippedSeasonalEventCount
-            ? 'settings.log_import.errors.outside_active_season'
-            : 'settings.log_import.errors.no_quest_events_found'
-        );
+        const [message, reason] = parsed.skippedSeasonalEventCount
+          ? (['outside_active_season', 'outside_active_season'] as const)
+          : (['no_quest_events_found', 'no_matching_progress'] as const);
+        importError.value = t(`settings.log_import.errors.${message}`);
+        analytics.failed(reason);
         return;
       }
       const catalogIds = new Set(getTaskIds());
@@ -541,6 +558,7 @@ export function useEftLogsImport(): UseEftLogsImportReturn {
       ) {
         importState.value = 'error';
         importError.value = t('settings.log_import.errors.no_matching_tasks_found');
+        analytics.failed('no_matching_progress');
         return;
       }
       sourceFiles.value = importFiles;
@@ -556,10 +574,12 @@ export function useEftLogsImport(): UseEftLogsImportReturn {
       previewData.value = buildPreviewData(getTaskIds());
       selection.value = createEftLogImportSelection(previewData.value.events);
       importState.value = 'preview';
+      analytics.preview();
     } catch (error) {
       if (!isActiveRequest()) return;
       importState.value = 'error';
       importError.value = normalizeErrorMessage(error, t);
+      analytics.failed(classifyReadFailure(error));
       logger.error('[EftLogsImport] Parse error:', error);
     } finally {
       finishParsing(requestId);
@@ -585,6 +605,7 @@ export function useEftLogsImport(): UseEftLogsImportReturn {
   ): boolean {
     if (hasInvalidEftLogCutoff(selection.value, targetMode)) {
       importError.value = t('settings.log_import.errors.invalid_date');
+      analytics.failed('invalid_input');
       return false;
     }
     if (
@@ -594,6 +615,7 @@ export function useEftLogsImport(): UseEftLogsImportReturn {
       )
     ) {
       importError.value = t('settings.log_import.errors.outside_active_season');
+      analytics.failed('outside_active_season');
       return false;
     }
     return true;
@@ -606,12 +628,14 @@ export function useEftLogsImport(): UseEftLogsImportReturn {
     if (!isGameMode(targetMode)) {
       importState.value = 'error';
       importError.value = t('settings.log_import.errors.invalid_mode');
+      analytics.failed('mode_unavailable');
       return null;
     }
     if (!validateSelectedHistory(preview, targetMode)) return null;
     const taskSets = buildImportTaskSets(preview, targetMode, selection.value);
     if (!GAME_MODE_VALUES.some((mode) => hasModeImports(taskSets, mode))) {
       importError.value = t('settings.log_import.errors.empty_selection');
+      analytics.failed('empty_selection');
       return null;
     }
     return taskSets;
@@ -658,6 +682,7 @@ export function useEftLogsImport(): UseEftLogsImportReturn {
     if (!releaseImport) return;
     const ownsSession = ownsPreview;
     isImporting.value = true;
+    analytics.apply();
     try {
       if (taskSets) await applyProgress(taskSets, ownsSession);
       await saveImportedProgress(ownsSession);
@@ -675,17 +700,20 @@ export function useEftLogsImport(): UseEftLogsImportReturn {
     if (importFailure) {
       if (needsSaveRetry.value) {
         importError.value = t('settings.log_import.errors.save_not_confirmed');
+        analytics.failed('save_unconfirmed');
         logger.error('[EftLogsImport] Save error:', importFailure);
         return;
       }
       importState.value = 'error';
       importError.value = t('settings.log_import.errors.apply_import_failed');
+      analytics.failed('apply_failed');
       logger.error('[EftLogsImport] Import error:', importFailure);
       return;
     }
     needsSaveRetry.value = false;
     importState.value = 'success';
     importError.value = null;
+    analytics.saved(getCurrentSupabaseUserId() !== null);
   }
   return {
     isImporting,

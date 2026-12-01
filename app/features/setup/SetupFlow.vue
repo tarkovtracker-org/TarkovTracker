@@ -114,6 +114,7 @@
   import GameModeBadge from '@/components/GameModeBadge.vue';
   import PageHeader from '@/components/ui/PageHeader.vue';
   import { useGameModeSwitch, useGameModeSwitchLock } from '@/composables/useGameModeSwitch';
+  import { useSetupStepAnalytics } from '@/composables/useProgressImportAnalytics';
   import { useDataManagementSession } from '@/features/settings/useDataManagementSession';
   import SetupImportStep from '@/features/setup/SetupImportStep.vue';
   import SetupManualReview from '@/features/setup/SetupManualReview.vue';
@@ -143,6 +144,7 @@
   const allowRouteLeave = ref(false);
   const manualBlocked = computed(() => manualBusy.value || manualDirty.value);
   const {
+    path,
     step,
     visibleSteps,
     outcomes,
@@ -156,7 +158,8 @@
     recordTarkovDevImport,
     restart,
   } = useSetupCheckpoint();
-  const session = useDataManagementSession();
+  const session = useDataManagementSession('guided_setup');
+  useSetupStepAnalytics(step, path);
   const stepHeading = useTemplateRef<HTMLElement>('stepHeading');
   const importStep = computed(() => (isSetupImportStep(step.value) ? step.value : null));
   const importModePending = computed(

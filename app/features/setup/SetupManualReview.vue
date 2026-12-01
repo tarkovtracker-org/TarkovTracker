@@ -103,6 +103,7 @@
   </section>
 </template>
 <script setup lang="ts">
+  import { trackSetupSave } from '@/composables/useProgressImportAnalytics';
   import { hasTraderLoyalty } from '@/features/dashboard/traderStanding';
   import SetupCatchUpTabs from '@/features/setup/SetupCatchUpTabs.vue';
   import SetupHideoutPicker from '@/features/setup/SetupHideoutPicker.vue';
@@ -392,6 +393,7 @@
     await flushActiveProgressWrites();
     if (!ownsSession()) return;
     saveFailed.value = !cloudSaved || progressSaveStatus.local === 'failed';
+    trackSetupSave('catch-up', !saveFailed.value);
     if (saveFailed.value) return;
     clearDraft();
     saved.value = true;
@@ -405,6 +407,9 @@
     try {
       if (saveFailed.value && progressSaveStatus.local === 'failed') tarkov.$persist();
       await saveDraft(ownsSession);
+    } catch (error) {
+      if (ownsSession()) trackSetupSave('catch-up', false);
+      throw error;
     } finally {
       saving.value = false;
       emit('busy', false);

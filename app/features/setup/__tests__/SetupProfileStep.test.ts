@@ -1,5 +1,5 @@
 import { flushPromises, shallowMount } from '@vue/test-utils';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { ref } from 'vue';
 import { createI18n } from 'vue-i18n';
 import SetupModeSelector from '@/features/setup/SetupModeSelector.vue';
@@ -71,6 +71,12 @@ describe('SetupProfileStep', () => {
     wrapper.unmount();
   });
   it('stays on the profile after a rejected save and advances only after retry succeeds', async () => {
+    const gtag = vi.fn();
+    vi.stubGlobal('gtag', gtag);
+    vi.stubGlobal('__ttGoogleAnalyticsReady', true);
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
     state.save.mockResolvedValueOnce(false);
     const wrapper = mountProfile();
     await wrapper.get('form').trigger('submit');
@@ -81,6 +87,10 @@ describe('SetupProfileStep', () => {
     await flushPromises();
     expect(state.save).toHaveBeenCalledTimes(2);
     expect(wrapper.emitted('finish')).toHaveLength(1);
+    expect(gtag.mock.calls).toEqual([
+      ['event', 'setup_save_result', { setup_step: 'profile', save_result: 'failed' }],
+      ['event', 'setup_save_result', { setup_step: 'profile', save_result: 'confirmed' }],
+    ]);
     wrapper.unmount();
   });
   it('stays on the profile when switching to the requested primary mode fails', async () => {
