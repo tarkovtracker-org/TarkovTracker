@@ -5,6 +5,7 @@ import { defineComponent, inject, isRef, nextTick, ref } from 'vue';
 import { TASK_DETAIL_WAIT_MS } from '@/composables/useTaskDetailReadiness';
 import { jumpToMapObjectiveKey } from '@/features/tasks/task-context';
 import { STORAGE_KEYS } from '@/utils/storageKeys';
+import type { TaskActionPayload } from '@/composables/useTaskActions';
 import type { Task, TaskObjective } from '@/types/tarkov';
 import type { GameMode } from '@/utils/constants';
 /**
@@ -126,6 +127,32 @@ const clearPinnedTaskMock = vi.fn(() => {
 const handleTaskQueryParamMock = vi.fn();
 const switchGameModeMock = vi.fn(async (_mode: GameMode) => {});
 const fetchCatalogMock = vi.fn();
+const setTaskUncompletedMock = vi.fn();
+type TaskToast = {
+  id: string;
+  title?: string;
+  duration?: number;
+  actions?: { label: string; onClick: () => void }[];
+  'onUpdate:open'?: (open: boolean) => void;
+};
+const taskToasts = ref<TaskToast[]>([]);
+let nextToastId = 0;
+const taskToast = {
+  toasts: taskToasts,
+  add: vi.fn((toast: Partial<TaskToast>) => {
+    const notification = { id: String(++nextToastId), ...toast };
+    taskToasts.value.push(notification);
+    return notification;
+  }),
+  update: vi.fn((id: string, changes: Partial<TaskToast>) => {
+    const existing = taskToasts.value.find((toast) => toast.id === id);
+    if (existing) Object.assign(existing, changes);
+  }),
+  remove: vi.fn((id: string) => {
+    taskToasts.value = taskToasts.value.filter((toast) => toast.id !== id);
+  }),
+};
+mockNuxtImport('useToast', () => () => taskToast);
 vi.mock('@/utils/tarkovApiFetch', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/utils/tarkovApiFetch')>()),
   tarkovApiFetch: (...args: unknown[]) => fetchCatalogMock(...args),
@@ -203,6 +230,7 @@ vi.mock('@/stores/useTarkov', () => ({
     currentGameMode: 'pvp',
     getCurrentGameMode: () => metadataStoreMock.currentGameMode,
     switchGameMode: switchGameModeMock,
+    setTaskUncompleted: setTaskUncompletedMock,
     getGameEdition: () => 1,
     pvp: {
       apiUpdateHistory: [],
@@ -243,7 +271,8 @@ vi.mock('vue-i18n', async (importOriginal) => ({
   ...(await importOriginal<typeof import('vue-i18n')>()),
   useI18n: () => ({
     n: (value: number) => value.toFixed(2),
-    t: (_key: string, fallback?: string) => fallback ?? _key,
+    t: (key: string, fallback?: string | Record<string, unknown>) =>
+      typeof fallback === 'string' ? fallback : key,
   }),
 }));
 // Each task view has its own route; keep the mocked route on the view the test picks.
@@ -348,7 +377,9 @@ const AppTooltipStub = {
 const defaultGlobalStubs = {
   AppTooltip: AppTooltipStub,
   TaskCard: {
+    name: 'TaskCard',
     props: ['accentVariant', 'task'],
+    emits: ['on-task-action'],
     template: '<div data-testid="task-card" :data-accent="accentVariant">{{ task.id }}</div>',
   },
   TaskFilterBar: {
@@ -420,6 +451,11 @@ describe('tasks page', () => {
     metadataStoreMock.loading = false;
     metadataStoreMock.currentGameMode = 'pvp';
     fetchCatalogMock.mockReset();
+    setTaskUncompletedMock.mockClear();
+    taskToasts.value = [];
+    taskToast.add.mockClear();
+    taskToast.remove.mockClear();
+    taskToast.update.mockClear();
     switchGameModeMock.mockReset();
     metadataStoreMock.fetchAllData.mockReset();
     visibleTasksRef.value = [defaultTask];
@@ -469,6 +505,80 @@ describe('tasks page', () => {
   afterEach(async () => {
     await wrapper.vm.$router.replace({ query: {} });
     wrapper?.unmount();
+  });
+  const emitTaskAction = async (
+    action: TaskActionPayload['action'],
+    statusKey: string,
+    taskId = defaultTask.id
+  ) => {
+    wrapper.getComponent({ name: 'TaskCard' }).vm.$emit('on-task-action', {
+      action,
+      statusKey,
+      taskId,
+      taskName: 'Sample Task',
+    } satisfies TaskActionPayload);
+    await nextTick();
+  };
+  const getTaskToast = () => taskToasts.value.find((toast) => toast['onUpdate:open']);
+  it('keeps the latest Undo available for its own five-second window', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      await emitTaskAction('complete', 'task.completed.first');
+      const initial = getTaskToast()!;
+      expect(initial).toMatchObject({ title: 'task.completed.first', duration: 0 });
+      await vi.advanceTimersByTimeAsync(4000);
+      await emitTaskAction('complete', 'task.completed.second', 'task-2');
+      expect(taskToast.update).toHaveBeenCalledWith(
+        initial.id,
+        expect.objectContaining({ title: 'task.completed.second' })
+      );
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(getTaskToast()?.actions).toHaveLength(1);
+      await vi.advanceTimersByTimeAsync(3999);
+      expect(getTaskToast()?.title).toBe('task.completed.second');
+      await vi.advanceTimersByTimeAsync(1);
+      expect(getTaskToast()).toBeUndefined();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it('undoes the latest task action and clears the toast when leaving the task page', async () => {
+    await emitTaskAction('complete', 'task.completed.first');
+    await emitTaskAction('complete', 'task.completed.second', 'task-2');
+    const beforeUndo = getTaskToast()!;
+    beforeUndo.actions?.[0]?.onClick();
+    await flushPromises();
+    expect(setTaskUncompletedMock).toHaveBeenCalledExactlyOnceWith('task-2');
+    expect(getTaskToast()).toMatchObject({ title: 'page.tasks.questcard.undo_complete' });
+    expect(getTaskToast()?.actions).toBeUndefined();
+    await mountPage();
+    expect(taskToast.remove).toHaveBeenCalledWith(beforeUndo.id);
+    expect(getTaskToast()).toBeUndefined();
+    await emitTaskAction('available', 'task.available');
+    const next = getTaskToast()!;
+    expect(next.id).not.toBe(beforeUndo.id);
+    expect(next.actions).toBeUndefined();
+  });
+  it('ignores a stale close callback after the toaster replaces an evicted task toast', async () => {
+    await emitTaskAction('complete', 'task.completed.first');
+    const evicted = getTaskToast()!;
+    taskToasts.value = [];
+    await emitTaskAction('available', 'task.available');
+    const replacement = getTaskToast()!;
+    expect(replacement.id).not.toBe(evicted.id);
+    evicted['onUpdate:open']?.(false);
+    await emitTaskAction('complete', 'task.completed.second');
+    expect(taskToast.update).toHaveBeenLastCalledWith(
+      replacement.id,
+      expect.objectContaining({ title: 'task.completed.second' })
+    );
+    replacement['onUpdate:open']?.(true);
+    taskToasts.value = [];
+    replacement['onUpdate:open']?.(false);
+    await nextTick();
+    await emitTaskAction('complete', 'task.completed.third');
+    expect(getTaskToast()).toMatchObject({ title: 'task.completed.third' });
+    expect(getTaskToast()!.id).not.toBe(replacement.id);
   });
   it('offers confirmed modes for a shared quest missing in Seasonal PvP and keeps its link on switch', async () => {
     const id = '6745cbee909d2013670a4a55';

@@ -26,7 +26,7 @@
             <article
               v-for="(entry, index) in group.entries"
               :key="`${entry.date}-${index}`"
-              class="bg-surface-900/60 rounded-xl border border-white/5 p-4"
+              class="bg-surface-900/60 border-line-subtle rounded-xl border p-4"
             >
               <div class="mb-3 flex flex-wrap items-center gap-2">
                 <time class="text-surface-300 text-sm font-medium">

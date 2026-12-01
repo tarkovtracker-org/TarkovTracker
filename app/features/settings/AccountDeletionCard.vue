@@ -609,7 +609,12 @@
       </template>
     </GenericCard>
   </div>
-  <UModal :key="confirmationOwner ?? 'closed'" v-model:open="showConfirmationDialog" prevent-close>
+  <UModal
+    :key="confirmationOwner ?? 'closed'"
+    v-model:open="showConfirmationDialog"
+    :dismissible="false"
+    :close="false"
+  >
     <template #title>
       <div class="text-error-500 light:text-error-800 flex items-center text-xl font-medium">
         <UIcon name="i-mdi-alert-circle" class="text-error-500 light:text-error-800 mr-2 h-6 w-6" />
@@ -721,7 +726,7 @@
       </div>
     </template>
   </UModal>
-  <UModal v-model:open="showSuccessDialog" prevent-close>
+  <UModal v-model:open="showSuccessDialog" :dismissible="false" :close="false">
     <template #title>
       <div class="text-success-500 light:text-success-800 flex items-center text-xl font-medium">
         <UIcon

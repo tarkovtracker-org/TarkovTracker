@@ -25,7 +25,7 @@
         class="max-h-[min(32rem,calc(100vh-8rem))] w-96 max-w-[calc(100vw-2rem)] space-y-3 overflow-y-auto p-3 text-xs sm:text-sm"
         data-testid="dashboard-changelog-panel"
       >
-        <div class="flex items-center justify-between gap-2 border-b border-white/10 pb-2">
+        <div class="border-line flex items-center justify-between gap-2 border-b pb-2">
           <h2 class="light:text-surface-50 text-sm font-semibold text-white">
             {{ t('page.dashboard.changelog.title') }}
           </h2>

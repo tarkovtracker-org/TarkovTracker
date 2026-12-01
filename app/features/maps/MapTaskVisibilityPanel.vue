@@ -5,7 +5,7 @@
     :class="
       hiddenCount > 0
         ? 'border-warning-500/40 bg-warning-500/10'
-        : 'bg-surface-900/50 border-white/8'
+        : 'bg-surface-900/50 border-line-subtle'
     "
   >
     <div class="flex min-w-0 flex-1 items-center gap-2">
@@ -98,7 +98,7 @@
                 v-for="row in rows"
                 :key="row.task.id"
                 data-testid="map-raid-plan-row"
-                class="group flex h-8 items-center gap-1 rounded-md pr-1 hover:bg-white/5"
+                class="group hover:bg-state-hover flex h-8 items-center gap-1 rounded-md pr-1"
               >
                 <button
                   type="button"

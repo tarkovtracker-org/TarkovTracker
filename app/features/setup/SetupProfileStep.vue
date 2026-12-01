@@ -1,6 +1,6 @@
 <template>
   <form
-    class="bg-surface-900/90 space-y-6 rounded-xl border border-white/10 p-5 shadow-sm sm:p-6"
+    class="bg-surface-900/90 border-line space-y-6 rounded-xl border p-5 shadow-sm sm:p-6"
     novalidate
     @submit.prevent="submit(retryDestination ?? (isFreshStart ? 'finish' : 'continue'))"
   >
@@ -60,7 +60,7 @@
           </div>
         </div>
         <div
-          class="bg-surface-950/55 grid gap-5 rounded-xl border border-white/8 p-4 sm:grid-cols-2"
+          class="bg-surface-950/55 border-line-subtle grid gap-5 rounded-xl border p-4 sm:grid-cols-2"
         >
           <div class="space-y-2">
             <p class="text-surface-200 text-sm font-medium">{{ $t('settings.faction.title') }}</p>
@@ -120,7 +120,7 @@
         </p>
       </section>
     </fieldset>
-    <div class="flex flex-wrap items-center justify-between gap-2 border-t border-white/8 pt-4">
+    <div class="border-line-subtle flex flex-wrap items-center justify-between gap-2 border-t pt-4">
       <UButton
         type="button"
         color="neutral"

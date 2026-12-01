@@ -7,7 +7,7 @@
           <component
             :is="row.headingTag"
             class="flex list-none items-start gap-1.5 [&::-webkit-details-marker]:hidden"
-            :class="{ 'cursor-pointer rounded hover:bg-white/5': row.canExpand }"
+            :class="{ 'hover:bg-state-hover cursor-pointer rounded': row.canExpand }"
           >
             <UIcon
               v-if="row.canExpand"

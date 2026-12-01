@@ -68,6 +68,6 @@
   ) => {
     if (questRoute.chosenBranchId === branch.id) return 'border-success-700/40 bg-success-950/20';
     if (branch.knownStepsComplete) return 'border-warning-700/30 bg-warning-950/10';
-    return 'border-white/10 bg-surface-900/40';
+    return 'border-line bg-surface-900/40';
   };
 </script>

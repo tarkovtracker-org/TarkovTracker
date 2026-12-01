@@ -60,7 +60,10 @@
         <div class="h-12 animate-pulse rounded-lg bg-white/5"></div>
         <div class="h-12 animate-pulse rounded-lg bg-white/5"></div>
       </div>
-      <div v-else-if="!tokens.length" class="bg-surface-900 rounded-lg border border-white/5 p-4">
+      <div
+        v-else-if="!tokens.length"
+        class="bg-surface-900 border-line-subtle rounded-lg border p-4"
+      >
         <UAlert
           color="primary"
           variant="soft"
@@ -71,7 +74,7 @@
         <article
           v-for="token in tokens"
           :key="token.id"
-          class="bg-surface-900 @container rounded-lg border border-white/10 p-3 sm:p-4"
+          class="bg-surface-900 border-line @container rounded-lg border p-3 sm:p-4"
         >
           <header class="flex flex-wrap items-start justify-between gap-3">
             <div
@@ -106,7 +109,7 @@
               {{ activityAction(token) }}
             </UButton>
           </header>
-          <div class="my-3 border-y border-white/10 py-3">
+          <div class="border-line my-3 border-y py-3">
             <ApiTokenDetails v-bind="{ token, permissionLabels }" />
           </div>
           <footer class="flex flex-wrap items-end justify-between gap-3">
@@ -117,7 +120,7 @@
                 {{ t('page.settings.card.apitokens.list.token_value') }}
               </p>
               <div
-                class="bg-surface-950/60 flex min-w-0 flex-1 items-start gap-2 rounded-md border border-white/10"
+                class="bg-surface-950/60 border-line flex min-w-0 flex-1 items-start gap-2 rounded-md border"
               >
                 <code class="text-surface-100 min-w-0 flex-1 px-2.5 py-2 text-sm wrap-anywhere">
                   {{ displayedToken(token) }}

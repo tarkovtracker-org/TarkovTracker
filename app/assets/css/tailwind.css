@@ -282,84 +282,6 @@ html.no-smooth-scroll {
   /* GitHub brand color */
   --color-github: hsl(210 12% 20%);
   --color-github-hover: hsl(210 12% 30%);
-  /* Legacy Tailwind aliases mapped to semantic palettes */
-  --color-gray-50: var(--color-surface-50);
-  --color-gray-100: var(--color-surface-100);
-  --color-gray-200: var(--color-surface-200);
-  --color-gray-300: var(--color-surface-300);
-  --color-gray-400: var(--color-surface-400);
-  --color-gray-500: var(--color-surface-500);
-  --color-gray-600: var(--color-surface-600);
-  --color-gray-700: var(--color-surface-700);
-  --color-gray-800: var(--color-surface-800);
-  --color-gray-900: var(--color-surface-900);
-  --color-gray-950: var(--color-surface-950);
-  --color-red-50: var(--color-error-50);
-  --color-red-100: var(--color-error-100);
-  --color-red-200: var(--color-error-200);
-  --color-red-300: var(--color-error-300);
-  --color-red-400: var(--color-error-400);
-  --color-red-500: var(--color-error-500);
-  --color-red-600: var(--color-error-600);
-  --color-red-700: var(--color-error-700);
-  --color-red-800: var(--color-error-800);
-  --color-red-900: var(--color-error-900);
-  --color-red-950: var(--color-error-950);
-  --color-green-50: var(--color-success-50);
-  --color-green-100: var(--color-success-100);
-  --color-green-200: var(--color-success-200);
-  --color-green-300: var(--color-success-300);
-  --color-green-400: var(--color-success-400);
-  --color-green-500: var(--color-success-500);
-  --color-green-600: var(--color-success-600);
-  --color-green-700: var(--color-success-700);
-  --color-green-800: var(--color-success-800);
-  --color-green-900: var(--color-success-900);
-  --color-green-950: var(--color-success-950);
-  --color-blue-50: var(--color-secondary-50);
-  --color-blue-100: var(--color-secondary-100);
-  --color-blue-200: var(--color-secondary-200);
-  --color-blue-300: var(--color-secondary-300);
-  --color-blue-400: var(--color-secondary-400);
-  --color-blue-500: var(--color-secondary-500);
-  --color-blue-600: var(--color-secondary-600);
-  --color-blue-700: var(--color-secondary-700);
-  --color-blue-800: var(--color-secondary-800);
-  --color-blue-900: var(--color-secondary-900);
-  --color-blue-950: var(--color-secondary-950);
-  --color-yellow-50: var(--color-warning-50);
-  --color-yellow-100: var(--color-warning-100);
-  --color-yellow-200: var(--color-warning-200);
-  --color-yellow-300: var(--color-warning-300);
-  --color-yellow-400: var(--color-warning-400);
-  --color-yellow-500: var(--color-warning-500);
-  --color-yellow-600: var(--color-warning-600);
-  --color-yellow-700: var(--color-warning-700);
-  --color-yellow-800: var(--color-warning-800);
-  --color-yellow-900: var(--color-warning-900);
-  --color-yellow-950: var(--color-warning-950);
-  --color-orange-50: var(--color-warning-50);
-  --color-orange-100: var(--color-warning-100);
-  --color-orange-200: var(--color-warning-200);
-  --color-orange-300: var(--color-warning-300);
-  --color-orange-400: var(--color-warning-400);
-  --color-orange-500: var(--color-warning-500);
-  --color-orange-600: var(--color-warning-600);
-  --color-orange-700: var(--color-warning-700);
-  --color-orange-800: var(--color-warning-800);
-  --color-orange-900: var(--color-warning-900);
-  --color-orange-950: var(--color-warning-950);
-  --color-cyan-50: var(--color-secondary-50);
-  --color-cyan-100: var(--color-secondary-100);
-  --color-cyan-200: var(--color-secondary-200);
-  --color-cyan-300: var(--color-secondary-300);
-  --color-cyan-400: var(--color-secondary-400);
-  --color-cyan-500: var(--color-secondary-500);
-  --color-cyan-600: var(--color-secondary-600);
-  --color-cyan-700: var(--color-secondary-700);
-  --color-cyan-800: var(--color-secondary-800);
-  --color-cyan-900: var(--color-secondary-900);
-  --color-cyan-950: var(--color-secondary-950);
   /* Custom semantic colors for Tarkov Tracker */
   --color-complete: var(--color-success-700);
   --color-failed: var(--color-error-300);
@@ -550,6 +472,17 @@ html.no-smooth-scroll {
 }
 /* Nuxt UI core tokens mapped to Tarkov Tracker theme */
 :root {
+  /* Semantic z-index stacking scale (keep Leaflet/Vue Flow isolated in their own stacking contexts) */
+  --z-sticky: 20;
+  --z-appbar: 30;
+  --z-drawer-backdrop: 40;
+  --z-drawer: 50;
+  --z-modal-overlay: 60;
+  --z-modal: 61;
+  --z-popover: 70;
+  --z-tooltip: 80;
+  --z-toast: 90;
+  --z-spotlight: 100;
   --ui-bg: var(--color-surface-950);
   --ui-bg-muted: var(--color-surface-900);
   --ui-bg-elevated: var(--color-surface-800);
@@ -575,6 +508,22 @@ html.no-smooth-scroll {
 /* Utility: force accented ring to brand as well */
 .ring-accented {
   --tw-ring-color: var(--ui-border-accented);
+}
+/* Theme-aware hairline borders and state overlays (auto-invert in [data-theme='light']) */
+@utility border-line-subtle {
+  border-color: var(--border-subtle);
+}
+@utility border-line {
+  border-color: var(--border-default);
+}
+@utility border-line-strong {
+  border-color: var(--border-strong);
+}
+@utility bg-state-hover {
+  background-color: var(--state-hover);
+}
+@utility bg-state-pressed {
+  background-color: var(--state-pressed);
 }
 @layer utilities {
   /* Kappa color utilities */
@@ -858,8 +807,8 @@ summary {
 }
 .map-objective-popup .leaflet-popup-content-wrapper {
   background-color: var(--color-surface-800) !important;
-  color: var(--color-gray-200) !important;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: var(--color-surface-200) !important;
+  border: 1px solid var(--border-default);
   border-radius: 0.5rem;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
 }
@@ -868,8 +817,8 @@ summary {
 }
 .map-objective-popup .leaflet-popup-tip {
   background-color: var(--color-surface-800) !important;
-  border-left: 1px solid rgba(255, 255, 255, 0.1);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  border-left: 1px solid var(--border-default);
+  border-bottom: 1px solid var(--border-default);
 }
 .leaflet-container {
   background-color: var(--color-surface-900) !important;
@@ -881,7 +830,7 @@ summary {
 }
 .leaflet-popup-content-wrapper {
   background-color: var(--color-surface-900) !important;
-  color: var(--color-gray-200) !important;
+  color: var(--color-surface-200) !important;
   border-radius: 0.5rem;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
 }
@@ -893,8 +842,8 @@ summary {
 }
 .map-zone-tooltip {
   background-color: var(--color-surface-900) !important;
-  color: var(--color-gray-200) !important;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: var(--color-surface-200) !important;
+  border: 1px solid var(--border-default);
   border-radius: 0.5rem;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
   padding: 6px 8px;

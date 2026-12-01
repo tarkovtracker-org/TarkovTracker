@@ -1,6 +1,6 @@
 <template>
   <div
-    class="bg-surface-850 overflow-hidden rounded-lg border border-white/10 shadow-md"
+    class="bg-surface-850 border-line overflow-hidden rounded-lg border shadow-md"
     :class="{ 'h-full': props.fillHeight, [props.cardClass]: true }"
   >
     <div class="m-0 h-full p-0">
@@ -130,10 +130,25 @@
     const selectedClass = CARD_HIGHLIGHT_GRADIENTS[colorKey] || CARD_HIGHLIGHT_GRADIENTS.accent;
     return { [selectedClass]: true };
   });
+  const ICON_COLOR_CLASSES: Record<SemanticColor, string> = {
+    primary: 'text-primary-400',
+    secondary: 'text-secondary-400',
+    success: 'text-success-400',
+    warning: 'text-warning-400',
+    error: 'text-error-400',
+    info: 'text-info-400',
+    surface: 'text-surface-200',
+    pvp: 'text-pvp-400',
+    pve: 'text-pve-400',
+    kappa: 'text-kappa-400',
+    lightkeeper: 'text-lightkeeper-400',
+    locked: 'text-locked-400',
+    accent: 'text-accent-400',
+  };
   const iconColorClass = computed(() => {
     if (props.iconColor === 'white' || props.iconColor === props.highlightColor) {
       return 'text-white';
     }
-    return `text-${props.iconColor}`;
+    return ICON_COLOR_CLASSES[props.iconColor] || 'text-white';
   });
 </script>

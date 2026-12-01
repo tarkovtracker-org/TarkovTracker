@@ -2,7 +2,7 @@
   <article
     :id="`storyline-chapter-${chapter.id}`"
     class="bg-surface-900 @container/card scroll-mt-16 rounded-lg border p-3 transition-colors sm:p-5"
-    :class="chapter.complete ? 'border-success-700/30' : 'border-white/10'"
+    :class="chapter.complete ? 'border-success-700/30' : 'border-line'"
   >
     <StorylineChapterHeader
       :chapter="chapter"
@@ -29,7 +29,7 @@
     </div>
     <footer
       v-if="canToggleChapter"
-      class="mt-3 flex items-center justify-end border-t border-white/5 pt-2 @3xl/card:hidden"
+      class="border-line-subtle mt-3 flex items-center justify-end border-t pt-2 @3xl/card:hidden"
     >
       <UButton
         size="md"

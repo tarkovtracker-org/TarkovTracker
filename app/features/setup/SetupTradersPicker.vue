@@ -8,7 +8,7 @@
       <div
         v-for="trader in traders"
         :key="trader.id"
-        class="bg-surface-950/55 flex items-center justify-between gap-3 rounded-lg border border-white/8 p-3"
+        class="bg-surface-950/55 border-line-subtle flex items-center justify-between gap-3 rounded-lg border p-3"
       >
         <div class="flex min-w-0 items-center gap-2.5">
           <img

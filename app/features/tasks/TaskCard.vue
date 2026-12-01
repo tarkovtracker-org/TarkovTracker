@@ -62,7 +62,7 @@
             </TaskCardBadges>
             <button
               type="button"
-              class="focus-visible:ring-primary-500 focus-visible:ring-offset-surface-900 flex h-7 w-7 shrink-0 items-center justify-center rounded transition-colors hover:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+              class="focus-visible:ring-primary-500 focus-visible:ring-offset-surface-900 hover:bg-state-pressed flex h-7 w-7 shrink-0 items-center justify-center rounded transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
               :aria-label="
                 taskExpanded
                   ? t('page.tasks.questcard.collapse_task', 'Collapse task')

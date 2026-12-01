@@ -27,7 +27,7 @@
           :href="tarkovDevUrl"
           target="_blank"
           rel="noopener noreferrer"
-          class="focus-visible:ring-primary-500 ml-auto inline-flex shrink-0 items-center justify-center rounded p-0.5 opacity-80 transition-colors hover:bg-white/10 hover:opacity-100 focus:outline-none focus-visible:ring-2"
+          class="focus-visible:ring-primary-500 hover:bg-state-pressed ml-auto inline-flex shrink-0 items-center justify-center rounded p-0.5 opacity-80 transition-colors hover:opacity-100 focus:outline-none focus-visible:ring-2"
           :title="translate('common.view_on_tarkov_dev')"
           :aria-label="translate('common.view_on_tarkov_dev')"
           @click.stop
@@ -46,7 +46,7 @@
     <button
       type="button"
       data-testid="objective-close-button"
-      class="text-surface-400 hover:text-surface-100 focus-visible:ring-primary-500 -mt-0.5 -mr-1 inline-flex size-7 shrink-0 items-center justify-center rounded-md hover:bg-white/10 focus:outline-none focus-visible:ring-2"
+      class="text-surface-400 hover:text-surface-100 focus-visible:ring-primary-500 hover:bg-state-pressed -mt-0.5 -mr-1 inline-flex size-7 shrink-0 items-center justify-center rounded-md focus:outline-none focus-visible:ring-2"
       :aria-label="translate('common.close')"
       @click.stop="emit('close')"
     >

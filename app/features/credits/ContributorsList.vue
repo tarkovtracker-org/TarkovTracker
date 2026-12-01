@@ -1,5 +1,5 @@
 <template>
-  <section class="bg-surface-900/80 rounded-lg border border-white/10 p-5 sm:p-6 md:col-span-2">
+  <section class="bg-surface-900/80 border-line rounded-lg border p-5 sm:p-6 md:col-span-2">
     <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
       <h2 class="text-primary-300/80 text-xs font-semibold tracking-widest uppercase">
         {{ t('page.credits.sections.contributors') }}

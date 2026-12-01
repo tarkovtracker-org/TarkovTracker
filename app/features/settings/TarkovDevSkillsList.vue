@@ -9,7 +9,7 @@
         class="size-4 shrink-0 transition-transform group-open:rotate-180"
       />
     </summary>
-    <div class="bg-surface-900/70 mt-2 overflow-hidden rounded-md border border-white/8">
+    <div class="bg-surface-900/70 border-line-subtle mt-2 overflow-hidden rounded-md border">
       <div
         v-if="columns === 1"
         class="border-surface-800 bg-surface-900/95 text-surface-400 flex items-center justify-between gap-2 border-b px-2.5 py-1.5 text-xs font-semibold"

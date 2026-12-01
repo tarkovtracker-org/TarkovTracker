@@ -36,7 +36,7 @@
             :overview="overviewText"
           />
           <nav
-            class="flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-6"
+            class="border-line flex flex-wrap items-center justify-between gap-3 border-t pt-6"
             :aria-label="t('page.resources.back_to_hub', 'Back to Resources')"
           >
             <UButton

@@ -1,6 +1,6 @@
 <template>
   <div
-    class="bg-surface-900 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-white/12 px-3 py-2.5 shadow-sm sm:px-4"
+    class="bg-surface-900 border-line flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border px-3 py-2.5 shadow-sm sm:px-4"
   >
     <div
       role="group"

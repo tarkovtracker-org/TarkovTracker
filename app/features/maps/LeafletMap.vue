@@ -39,7 +39,7 @@
           class="pointer-events-none order-first ml-auto flex max-h-full min-h-0 max-w-full flex-col items-end gap-2 pb-40 @max-[30rem]:w-full @max-[30rem]:pb-0 @min-[30rem]:order-last"
         >
           <div
-            class="bg-surface-850/95 pointer-events-auto flex max-w-full flex-wrap items-center gap-1 rounded-lg border border-white/8 p-1 shadow-lg"
+            class="bg-surface-850/95 border-line-subtle pointer-events-auto flex max-w-full flex-wrap items-center gap-1 rounded-lg border p-1 shadow-lg"
             data-testid="map-toolbar"
           >
             <button
@@ -83,11 +83,11 @@
                     :ref="(el) => (popoverTriggers.colors = el as HTMLElement | null)"
                     type="button"
                     :aria-label="t('settings.interface.maps.colors.title')"
-                    class="focus-visible:ring-primary-500 focus-visible:ring-offset-surface-850 flex h-8 w-8 items-center justify-center rounded-md border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+                    class="focus-visible:ring-primary-500 focus-visible:ring-offset-surface-850 flex h-8 w-8 items-center justify-center rounded-md border transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-offset-2"
                     :class="
                       mapColorsOpen
                         ? MAP_BUTTON_ACTIVE_CLASS
-                        : 'text-surface-300 hover:text-surface-100 border-transparent hover:bg-white/5'
+                        : 'text-surface-300 hover:text-surface-100 hover:bg-state-hover border-transparent'
                     "
                   >
                     <UIcon name="i-mdi-palette" class="h-4 w-4" />
@@ -133,11 +133,11 @@
                     :ref="(el) => (popoverTriggers.settings = el as HTMLElement | null)"
                     type="button"
                     :aria-label="t('maps.map_settings')"
-                    class="focus-visible:ring-primary-500 focus-visible:ring-offset-surface-850 flex h-8 w-8 items-center justify-center rounded-md border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+                    class="focus-visible:ring-primary-500 focus-visible:ring-offset-surface-850 flex h-8 w-8 items-center justify-center rounded-md border transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-offset-2"
                     :class="
                       mapSettingsOpen
                         ? MAP_BUTTON_ACTIVE_CLASS
-                        : 'text-surface-300 hover:text-surface-100 border-transparent hover:bg-white/5'
+                        : 'text-surface-300 hover:text-surface-100 hover:bg-state-hover border-transparent'
                     "
                   >
                     <UIcon name="i-mdi-cog" class="h-4 w-4" />
@@ -247,11 +247,11 @@
                     type="button"
                     data-testid="map-help-toggle"
                     :aria-label="t('maps.help.title')"
-                    class="focus-visible:ring-primary-500 focus-visible:ring-offset-surface-850 relative flex h-8 w-8 items-center justify-center rounded-md border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+                    class="focus-visible:ring-primary-500 focus-visible:ring-offset-surface-850 relative flex h-8 w-8 items-center justify-center rounded-md border transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-offset-2"
                     :class="
                       mapHelpOpen
                         ? MAP_BUTTON_ACTIVE_CLASS
-                        : 'text-surface-300 hover:text-surface-100 border-transparent hover:bg-white/5'
+                        : 'text-surface-300 hover:text-surface-100 hover:bg-state-hover border-transparent'
                     "
                   >
                     <span
@@ -495,7 +495,7 @@
           </div>
         </div>
         <div
-          class="bg-surface-850/95 absolute right-2 bottom-2 z-1000 flex flex-col overflow-hidden rounded-md border border-white/10 shadow-lg"
+          class="bg-surface-850/95 border-line absolute right-2 bottom-2 z-1000 flex flex-col overflow-hidden rounded-md border shadow-lg"
         >
           <AppTooltip :text="t('maps.tooltips.zoom_in')" :kbds="['E']">
             <button
@@ -503,7 +503,7 @@
               data-testid="map-zoom-in"
               :disabled="!canZoomIn"
               :aria-label="t('maps.tooltips.zoom_in')"
-              class="focus-visible:ring-primary-500 text-surface-200 hover:text-surface-50 focus-visible:ring-offset-surface-850 disabled:hover:text-surface-200 flex h-9 w-9 items-center justify-center transition-colors hover:bg-white/5 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
+              class="focus-visible:ring-primary-500 text-surface-200 hover:text-surface-50 focus-visible:ring-offset-surface-850 disabled:hover:text-surface-200 hover:bg-state-hover flex h-9 w-9 items-center justify-center transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
               @click="zoomMapIn"
             >
               <UIcon name="i-mdi-plus" class="h-4.5 w-4.5" />
@@ -515,7 +515,7 @@
               data-testid="map-zoom-out"
               :disabled="!canZoomOut"
               :aria-label="t('maps.tooltips.zoom_out')"
-              class="focus-visible:ring-primary-500 text-surface-200 hover:text-surface-50 focus-visible:ring-offset-surface-850 disabled:hover:text-surface-200 flex h-9 w-9 items-center justify-center transition-colors hover:bg-white/5 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
+              class="focus-visible:ring-primary-500 text-surface-200 hover:text-surface-50 focus-visible:ring-offset-surface-850 disabled:hover:text-surface-200 hover:bg-state-hover flex h-9 w-9 items-center justify-center transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
               @click="zoomMapOut"
             >
               <UIcon name="i-mdi-minus" class="h-4.5 w-4.5" />
@@ -527,7 +527,7 @@
               type="button"
               data-testid="map-reset-view"
               :aria-label="t('maps.tooltips.reset_view')"
-              class="focus-visible:ring-primary-500 text-surface-200 hover:text-surface-50 focus-visible:ring-offset-surface-850 flex h-9 w-9 items-center justify-center transition-colors hover:bg-white/5 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+              class="focus-visible:ring-primary-500 text-surface-200 hover:text-surface-50 focus-visible:ring-offset-surface-850 hover:bg-state-hover flex h-9 w-9 items-center justify-center transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
               @click="resetMapView"
             >
               <UIcon name="i-mdi-restore" class="h-4.5 w-4.5" />
@@ -540,7 +540,7 @@
                 type="button"
                 data-testid="map-fullscreen-toggle"
                 :aria-label="fullscreenToggleLabel"
-                class="focus-visible:ring-primary-500 text-surface-200 hover:text-surface-50 focus-visible:ring-offset-surface-850 flex h-9 w-9 items-center justify-center transition-colors hover:bg-white/5 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+                class="focus-visible:ring-primary-500 text-surface-200 hover:text-surface-50 focus-visible:ring-offset-surface-850 hover:bg-state-hover flex h-9 w-9 items-center justify-center transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
                 @click="emit('toggle-fullscreen')"
               >
                 <UIcon
@@ -554,7 +554,7 @@
         <div
           v-if="showFirstUseHint"
           data-testid="map-first-use-hint"
-          class="bg-surface-850/95 absolute bottom-3 left-1/2 z-1001 w-max max-w-[calc(100%-1.5rem)] -translate-x-1/2 rounded-lg border border-white/12 p-3 shadow-xl"
+          class="bg-surface-850/95 border-line absolute bottom-3 left-1/2 z-1001 w-max max-w-[calc(100%-1.5rem)] -translate-x-1/2 rounded-lg border p-3 shadow-xl"
         >
           <p class="text-surface-100 text-xs font-semibold">{{ t('maps.hint.title') }}</p>
           <p class="text-surface-300 mt-1 text-xs">
@@ -2230,7 +2230,7 @@
     marker.on('popupopen', (event: L.PopupEvent) => fitLocationPopup(event.popup));
   }
   const LOCATION_POPUP_CLASS =
-    '[&_.leaflet-popup-content-wrapper]:border [&_.leaflet-popup-content-wrapper]:border-white/10';
+    '[&_.leaflet-popup-content-wrapper]:border [&_.leaflet-popup-content-wrapper]:border-line';
   const visibleTransits = computed(() =>
     showTransits.value && hasRenderConfig.value ? mapTransits.value : []
   );

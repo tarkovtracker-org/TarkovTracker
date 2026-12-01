@@ -1,7 +1,5 @@
 <template>
-  <section
-    class="bg-surface-850 font-ui overflow-hidden rounded-xl border border-white/10 shadow-md"
-  >
+  <section class="bg-surface-850 font-ui border-line overflow-hidden rounded-xl border shadow-md">
     <header class="border-surface-700/70 flex items-start gap-3 border-b px-5 py-4 sm:px-6">
       <span
         class="bg-primary-500/12 border-primary-500/25 flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border"

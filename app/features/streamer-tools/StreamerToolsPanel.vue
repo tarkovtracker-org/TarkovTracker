@@ -87,7 +87,7 @@
               <div
                 role="radiogroup"
                 :aria-labelledby="modeGroupLabelId"
-                class="flex rounded-md border border-white/10 p-1"
+                class="border-line flex rounded-md border p-1"
               >
                 <button
                   type="button"
@@ -170,7 +170,7 @@
                   :class="
                     selectedMetric === option.value
                       ? 'border-primary-400 bg-primary-800/30 light:bg-primary-100 text-primary-100 light:text-primary-800'
-                      : 'text-surface-200 hover:bg-surface-800/80 border-white/10'
+                      : 'text-surface-200 hover:bg-surface-800/80 border-line'
                   "
                   @click="selectedMetric = option.value"
                 >
@@ -298,7 +298,7 @@
                   {{ t('streamer_tools.show_title', 'Show title') }}
                 </p>
                 <label
-                  class="flex h-9 cursor-pointer items-center justify-between rounded-md border border-white/10 px-3"
+                  class="border-line flex h-9 cursor-pointer items-center justify-between rounded-md border px-3"
                 >
                   <span class="text-surface-200 text-sm">
                     {{ t('streamer_tools.show_title', 'Show title') }}
@@ -311,7 +311,7 @@
                   {{ t('streamer_tools.show_percent', 'Show percent') }}
                 </p>
                 <label
-                  class="flex h-9 cursor-pointer items-center justify-between rounded-md border border-white/10 px-3"
+                  class="border-line flex h-9 cursor-pointer items-center justify-between rounded-md border px-3"
                 >
                   <span class="text-surface-200 text-sm">
                     {{ t('streamer_tools.show_percent', 'Show percent') }}
@@ -324,7 +324,7 @@
                   {{ t('streamer_tools.show_remaining', 'Show remaining') }}
                 </p>
                 <label
-                  class="flex h-9 cursor-pointer items-center justify-between rounded-md border border-white/10 px-3"
+                  class="border-line flex h-9 cursor-pointer items-center justify-between rounded-md border px-3"
                 >
                   <span class="text-surface-200 text-sm">
                     {{ t('streamer_tools.show_remaining', 'Show remaining') }}
@@ -586,7 +586,7 @@
                 </span>
               </div>
               <div
-                class="relative overflow-hidden rounded-lg border border-white/10"
+                class="border-line relative overflow-hidden rounded-lg border"
                 :class="isSelfContained ? 'bg-surface-950/70 p-3' : 'aspect-video'"
               >
                 <div
@@ -675,7 +675,7 @@
       >
         <template #content>
           <div class="space-y-4 p-4">
-            <div class="bg-surface-900 rounded-md border border-white/10 p-4">
+            <div class="bg-surface-900 border-line rounded-md border p-4">
               <div class="flex items-center gap-2">
                 <UIcon name="i-mdi-information-outline" class="text-primary-400 shrink-0" />
                 <p class="text-surface-200 text-sm font-semibold">
@@ -838,7 +838,7 @@
                 </div>
               </div>
             </div>
-            <div class="bg-surface-900/60 rounded-md border border-white/5 px-3 py-2">
+            <div class="bg-surface-900/60 border-line-subtle rounded-md border px-3 py-2">
               <p class="text-surface-500 text-xs">
                 {{
                   t(
