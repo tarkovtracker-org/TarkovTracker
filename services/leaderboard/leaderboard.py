@@ -303,11 +303,13 @@ def publish_snapshot(db, directory, upload=None, remote_marker=None):
         for index in range(0, len(rows), PAGE_SIZE):
             key = f"snapshots/{version}/{name}/{index // PAGE_SIZE + 1}.json"
             write_file(directory, key, rows[index:index + PAGE_SIZE])
-            if upload:
-                upload(directory / key, key, "public, max-age=31536000, immutable")
     manifest = {"schema": 1, "version": version, "published": int(time.time() * 1000),
                 "totals": totals, "pages": page_counts}
     if upload:
+        if any(page_counts.values()):
+            prefix = f"snapshots/{version}/"
+            upload(directory / prefix, prefix, "public, max-age=31536000, immutable",
+                   recursive=True)
         write_file(directory, "manifest.next.json", manifest)
         upload(directory / "manifest.next.json", "manifest.json", "public, max-age=60")
     if remote_marker:
@@ -319,12 +321,14 @@ def r2_upload(endpoint, bucket):
     if urlsplit(endpoint).scheme != "https" or not bucket.replace("-", "").isalnum():
         raise ValueError("Provide an HTTPS R2 endpoint and a bucket name")
 
-    def upload(source, key, cache):
-        subprocess.run(
-            ["aws", "--endpoint-url", endpoint, "s3", "cp", str(source), f"s3://{bucket}/{key}",
-             "--content-type", "application/json", "--cache-control", cache, "--only-show-errors"],
-            check=True,
-        )
+    def upload(source, key, cache, *, recursive=False):
+        command = [
+            "aws", "--endpoint-url", endpoint, "s3", "cp", str(source), f"s3://{bucket}/{key}",
+            "--content-type", "application/json", "--cache-control", cache, "--only-show-errors",
+        ]
+        if recursive:
+            command.append("--recursive")
+        subprocess.run(command, check=True)
 
     return upload
 

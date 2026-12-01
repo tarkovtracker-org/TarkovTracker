@@ -29,10 +29,12 @@ upstream HTTP error other than a missing profile, the pull exits and reports
 For R2 publishing, install the AWS CLI and supply scoped credentials through the
 runtime environment. Pass the S3-compatible account endpoint with `--r2-endpoint`
 and the public snapshots bucket with `--r2-bucket`. Publish after each bounded batch
-or on a schedule that fits the host's I/O budget. The publisher uploads immutable
-pages before replacing the short-lived manifest. Retain superseded snapshot pages
-for the one-year immutable cache lifetime so an open tab can still request a page
-from its original version. Store any SQLite backup in private storage.
+or on a schedule that fits the host's I/O budget. The publisher uploads each
+snapshot's immutable pages in one recursive transfer before replacing the
+short-lived manifest. On a shared host, set the AWS CLI S3
+`max_concurrent_requests` to bound simultaneous uploads. Retain superseded
+snapshot pages for the one-year immutable cache lifetime so an open tab can still
+request a page from its original version. Store any SQLite backup in private storage.
 
 The pilot publishes up to 1,000 entries per board, 100 per page. Ratio boards
 require 50 raids. K/D also requires at least one death. Equal values are ordered
