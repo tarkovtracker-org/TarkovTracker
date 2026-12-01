@@ -33,7 +33,12 @@
                 <li v-for="link in playerSocialLinks.get(row.id)" :key="link.href">
                   <a
                     :href="link.href"
-                    :aria-label="`${link.platform} ${link.handle}`"
+                    :aria-label="
+                      t('page.leaderboards.social_link', {
+                        platform: link.platform,
+                        handle: link.handle,
+                      })
+                    "
                     class="group text-muted hover:text-primary focus-visible:text-primary inline-flex min-h-8 items-center gap-1 text-xs whitespace-nowrap hover:underline focus-visible:underline"
                     target="_blank"
                     rel="noopener noreferrer"

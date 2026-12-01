@@ -1,11 +1,19 @@
 // @vitest-environment happy-dom
 import { mount } from '@vue/test-utils';
 import { describe, expect, it, vi } from 'vitest';
+import { createI18n } from 'vue-i18n';
 import LeaderboardTable from '@/features/leaderboards/LeaderboardTable.vue';
+import en from '@/locales/en.json';
 import { buildTarkovDevProfileUrl } from '@/utils/tarkovDevProfileUrl';
+import { createTestLocaleMessages } from '#tests/test-helpers/i18nMessages';
+const i18n = createI18n({
+  legacy: false,
+  locale: 'en',
+  messages: createTestLocaleMessages({ page: { leaderboards: en.page.leaderboards } }),
+});
 vi.mock('vue-i18n', async (importOriginal) => ({
   ...(await importOriginal<typeof import('vue-i18n')>()),
-  useI18n: () => ({ t: (key: string) => key }),
+  useI18n: () => i18n.global,
 }));
 describe('LeaderboardTable social links', () => {
   it.each(['pvp', 'pve', 'seasonal'] as const)(
