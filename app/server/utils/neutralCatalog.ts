@@ -1,3 +1,4 @@
+import { parseTaskIdAliases } from '@tarkovtracker/progress-contracts/taskIdAliases';
 import { handOverDescription } from '@/server/utils/catalogTemplates';
 import { isPlainObject } from '@/server/utils/deepMerge';
 import { bindOverlayLocaleTargets, fetchNeutralOverlay } from '@/server/utils/neutralOverlay';
@@ -135,12 +136,18 @@ export async function buildNeutralCatalog(
     },
   });
   const ownsOptionalFields = dataset !== 'tasks-objectives' && dataset !== 'tasks-rewards';
-  return bindOverlayLocaleTargets(
+  const catalog = bindOverlayLocaleTargets(
     response,
     snapshot,
     gameMode,
     ownsOptionalFields
   ) as unknown as NeutralCatalogPayload;
+  const aliases = snapshot.overlay.taskIdAliases;
+  if (dataset !== 'tasks-core' || aliases === undefined) return catalog;
+  return {
+    ...catalog,
+    data: { ...catalog.data, taskIdAliases: parseTaskIdAliases(aliases) },
+  };
 }
 type SourceReference = { mode: ValidGameMode; endpoint: TarkovJsonEndpoint; key: string };
 const ENDPOINTS = new Set(['hideout', 'items', 'maps', 'season', 'tasks', 'traders']);

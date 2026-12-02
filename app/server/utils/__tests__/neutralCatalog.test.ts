@@ -1,4 +1,6 @@
 import { createHash } from 'node:crypto';
+import aliasFixture from '@tarkovtracker/progress-contracts/fixtures/task-id-aliases.json';
+import { emptyTaskIdAliases } from '@tarkovtracker/progress-contracts/taskIdAliases';
 import { describe, expect, it, vi } from 'vitest';
 import bossSpawnPositions from '@/data/bossSpawnPositions.json';
 import { testOverlayEditions } from '@/server/utils/__tests__/overlayFixtures';
@@ -33,6 +35,28 @@ const upstream = (responses: Record<string, unknown>): TarkovJsonOptions => ({
   },
 });
 describe('neutral catalogs', () => {
+  it.each([undefined, emptyTaskIdAliases(), aliasFixture])(
+    'carries the exact overlay alias ledger alongside task IDs',
+    async (taskIdAliases) => {
+      const options = upstream({
+        'https://json.tarkov.dev/regular/tasks': {
+          data: { tasks: [{ id: 'task', name: 'Task' }] },
+        },
+        'https://json.tarkov.dev/regular/traders': { data: [{ id: 'trader', name: 'Trader' }] },
+        'https://json.tarkov.dev/regular/maps': {
+          data: { maps: { map: { id: 'map', name: 'Map' } } },
+        },
+      });
+      const core = await buildNeutralCatalog('tasks-core', 'regular', {
+        snapshot: { ...snapshot, overlay: { ...snapshot.overlay, taskIdAliases } },
+        upstream: options,
+      });
+      expect(core.dataOverlay?.sha256).toBe(snapshot.meta.sha256);
+      expect(core.data.tasks).toEqual([expect.objectContaining({ id: 'task' })]);
+      expect(Object.hasOwn(core.data, 'taskIdAliases')).toBe(taskIdAliases !== undefined);
+      expect(core.data.taskIdAliases).toEqual(taskIdAliases);
+    }
+  );
   it('publishes localized boss entries without adding ordinary NPC waves or fabricated positions', async () => {
     const position = { x: 1, y: 2, z: 3 };
     const options = upstream({

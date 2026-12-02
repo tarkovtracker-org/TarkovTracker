@@ -1,3 +1,4 @@
+import type { TaskIdAliases } from '@tarkovtracker/progress-contracts/taskIdAliases';
 import type { _GettersTree, StateTree } from 'pinia';
 /**
  * Type definitions for Tarkov data structures
@@ -620,6 +621,7 @@ export interface TarkovTasksCoreQueryResult {
   tasks: Task[];
   maps: TarkovMap[];
   traders: Trader[];
+  taskIdAliases?: TaskIdAliases;
 }
 export interface TarkovMapSpawnsQueryResult {
   maps: Array<Pick<TarkovMap, 'id' | 'name' | 'spawns'>>;

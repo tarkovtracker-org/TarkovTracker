@@ -426,6 +426,11 @@ It records every scope and import failure while omitting raw private overlay and
 catalog payloads. Missing data, fetch errors, stale releases, or partial reads
 produce a nonzero exit code.
 
+Each task-core catalog can carry the validated task ID alias ledger from its
+own overlay revision. Older snapshots omit the field. The producer accepts
+only empty ledgers until the consumer rollout in
+[#1302](https://github.com/tarkovtracker-org/TarkovTracker/issues/1302) is complete.
+
 ### Local and preview data
 
 A Nuxt development server without KV uses the same builders through `devCatalog`.
