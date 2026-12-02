@@ -24,7 +24,7 @@ import {
 } from '@/utils/progressSanitizers';
 import { STORAGE_KEYS } from '@/utils/storageKeys';
 import {
-  taskAvailabilityCandidates,
+  taskAvailabilityCandidatesBeforeAliases,
   type ConfirmationMap,
 } from '@/utils/taskAvailabilityConfirmation';
 import { getCurrentSupabaseUserId, parseUserScopedStorage } from '@/utils/userScopedStorage';
@@ -1714,7 +1714,9 @@ const rawModeEvidence = (data: unknown, mode: GameMode): unknown =>
   isRecord(data) ? rawStructuredModeEvidence(data, mode) : undefined;
 const modeConfirmationCandidates = (data: unknown, mode: GameMode): ConfirmationMap => {
   const progress = rawModeEvidence(data, mode);
-  return taskAvailabilityCandidates(isRecord(progress) ? progress.taskAvailability : undefined);
+  return taskAvailabilityCandidatesBeforeAliases(
+    isRecord(progress) ? progress.taskAvailability : undefined
+  );
 };
 const persistedModeEvidence = (data: UserState) => {
   return {

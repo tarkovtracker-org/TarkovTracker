@@ -203,7 +203,7 @@ describe('useMetadataStore fetchItemsData', () => {
     deResponse.resolve({ data: tasksCoreData('de-task') });
     await deRequest;
     expect(processSpy).toHaveBeenCalledOnce();
-    expect(processSpy).toHaveBeenCalledWith(tasksCoreData('de-task'));
+    expect(processSpy).toHaveBeenCalledWith(tasksCoreData('de-task'), true);
     expect(store.loading).toBe(false);
   });
   it('does not let a stale task core error reset active state', async () => {

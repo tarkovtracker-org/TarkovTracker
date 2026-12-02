@@ -31,6 +31,12 @@ import {
 import { getStoryProgressScore, resolveInitialSyncState } from '@/stores/tarkov/resetEngine';
 import { saveSupersededProgressCopy } from '@/stores/tarkov/supersededProgress';
 import { recordLocalSyncTime } from '@/stores/tarkov/syncTimeline';
+import {
+  canonicalAvailabilityCandidates,
+  hasPlaceholderTaskProgress,
+  reconcileUserTaskIdentities,
+  taskAliasesForMode,
+} from '@/stores/tarkov/taskIdentityProgress';
 import { delay } from '@/utils/async';
 import { GAME_MODES, GAME_MODE_VALUES, type GameMode } from '@/utils/constants';
 import { logger } from '@/utils/logger';
@@ -42,16 +48,13 @@ import {
   sanitizeTarkovUid,
 } from '@/utils/progressSanitizers';
 import { STORAGE_KEYS } from '@/utils/storageKeys';
-import {
-  mergeTaskAvailability,
-  taskAvailabilityCandidates,
-  type ConfirmationMap,
-} from '@/utils/taskAvailabilityConfirmation';
+import { mergeTaskAvailability, type ConfirmationMap } from '@/utils/taskAvailabilityConfirmation';
 import { parseUserScopedStorage } from '@/utils/userScopedStorage';
 import type { LocalIgnoredReason } from '@/composables/useToastI18n';
 import type { StartupOwnershipGuard } from '@/stores/tarkov/startupOwnership';
 import type { SupabaseUser } from '@/types/supabase-plugin';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import type { TaskIdAliases } from '@tarkovtracker/progress-contracts/taskIdAliases';
 const ISSUE_71_ACCOUNT_AGE_THRESHOLD_MS = 5000;
 const LOAD_RETRY_COUNT = 3;
 const LOAD_RETRY_DELAY_MS = 500;
@@ -72,10 +75,18 @@ export type StartupLoadContext = {
   userId: string;
   account: Pick<SupabaseUser, 'createdAt' | 'providers'>;
   isCurrent: StartupOwnershipGuard;
-  preservedSnapshot: PersistedProgressSnapshot | null;
+  preservedSnapshots: readonly (PersistedProgressSnapshot | null)[];
+  selectPreservedSnapshot: (ledger?: TaskIdAliases | null) => PersistedProgressSnapshot | null;
   notifyLocalIgnored: (reason: LocalIgnoredReason) => void;
   showLoadFailed: () => void;
+  readTaskIdAliases: (
+    needsAliases: () => boolean
+  ) => TaskIdAliases | null | undefined | Promise<TaskIdAliases | null>;
 };
+type LocalStartupContext = StartupLoadContext & {
+  preservedSnapshot: PersistedProgressSnapshot | null;
+};
+type StartupResolutionContext = StartupLoadContext & { taskIdAliases?: TaskIdAliases | null };
 type UserProgressRow = {
   current_game_mode: string | null;
   game_edition: number | null;
@@ -188,7 +199,7 @@ const adoptPersistedProgress = (ctx: StartupLoadContext, local: LocalProgress): 
   return adopted;
 };
 /** Adopt the snapshot preserved across an auth handoff, else this user's persisted progress. */
-const adoptStoredProgress = (ctx: StartupLoadContext, local: LocalProgress): LocalProgress =>
+const adoptStoredProgress = (ctx: LocalStartupContext, local: LocalProgress): LocalProgress =>
   ctx.preservedSnapshot
     ? adoptPreservedSnapshot(ctx, local, ctx.preservedSnapshot)
     : adoptPersistedProgress(ctx, local);
@@ -216,7 +227,7 @@ const discardUnpersistedProgress = (
   ctx.notifyLocalIgnored('unsaved');
   return { ...local, state: ctx.store.$state, hasProgress: hasProgress(ctx.store.$state) };
 };
-const resolveLocalProgress = (ctx: StartupLoadContext): LocalProgress | null => {
+const resolveLocalProgress = (ctx: LocalStartupContext): LocalProgress | null => {
   const meta = readLocalMeta(ctx.preservedSnapshot);
   const shouldPersistSanitized = hasDeprecatedTarkovDevProfileData(ctx.store.$state);
   if (!discardForeignProgress(ctx, meta?.storedUserId ?? null)) return null;
@@ -387,11 +398,13 @@ const upload = async (ctx: StartupLoadContext, state: UserState, failure: string
 const mergeHistoricalConfirmations = (
   local: LocalProgress,
   remote: RemoteProgress,
-  resolved: UserState
+  resolved: UserState,
+  aliases?: TaskIdAliases | null
 ): UserState => {
   const payloads = remote.modes.data;
   for (const mode of GAME_MODE_VALUES) {
     if (toProgressEpoch(local.state[mode]) !== toProgressEpoch(remote.state[mode])) continue;
+    if (taskAliasesForMode(aliases, mode)) continue;
     resolved[mode].taskAvailability = mergeTaskAvailability(
       local.confirmationCandidates?.[mode] ?? local.state[mode].taskAvailability,
       payloads[mode]?.taskAvailability
@@ -399,7 +412,13 @@ const mergeHistoricalConfirmations = (
   }
   return resolved;
 };
-const resolveAgainstRemote = (local: LocalProgress, remote: RemoteProgress): UserState => {
+const remoteConfirmationEvidence = (remote: RemoteProgress) =>
+  perMode((mode) => remote.modes.data[mode]?.taskAvailability);
+const resolveAgainstRemote = (
+  local: LocalProgress,
+  remote: RemoteProgress,
+  taskIdAliases?: TaskIdAliases | null
+): UserState => {
   const freshness = remoteFreshness(remote);
   const localTimestamp = local.meta?.timestamp ?? null;
   const resolved = resolveInitialSyncState(
@@ -419,9 +438,12 @@ const resolveAgainstRemote = (local: LocalProgress, remote: RemoteProgress): Use
       localModeTimestamps: perMode(
         (mode) => local.meta?.modeTimestamps?.[mode] ?? localTimestamp ?? 0
       ),
+      taskIdAliases,
+      localConfirmations: local.confirmationCandidates,
+      remoteConfirmations: remoteConfirmationEvidence(remote),
     }
   );
-  return mergeHistoricalConfirmations(local, remote, resolved);
+  return mergeHistoricalConfirmations(local, remote, resolved, taskIdAliases);
 };
 const wasDisplacedByRemote = (
   mode: GameMode,
@@ -459,11 +481,11 @@ const candidateClock = (confirmations: ConfirmationMap, taskId: string): number 
 /** Missing keys are not deletions in the union RPC; use the existing clear-tombstone semantics. */
 const evictedRemoteConfirmations = (
   local: ConfirmationMap,
-  remote: unknown,
+  remote: ConfirmationMap,
   resolved: UserProgressData['taskAvailability']
 ): ConfirmationMap =>
   Object.fromEntries(
-    Object.entries(taskAvailabilityCandidates(remote))
+    Object.entries(remote)
       .filter(([taskId]) => !Object.hasOwn(resolved ?? {}, taskId))
       .map(([taskId, confirmation]) => [
         taskId,
@@ -478,12 +500,14 @@ const modeEvictionPass = (
   remote: RemoteProgress,
   payload: UserProgressData | null | undefined,
   resolved: UserState,
-  mode: GameMode
+  mode: GameMode,
+  ledger?: TaskIdAliases | null
 ): UserProgressData | null => {
   if (toProgressEpoch(local.state[mode]) !== toProgressEpoch(remote.state[mode])) return null;
+  const aliases = taskAliasesForMode(ledger, mode);
   const clears = evictedRemoteConfirmations(
-    localModeConfirmationEvidence(local, mode),
-    payload?.taskAvailability,
+    canonicalAvailabilityCandidates(localModeConfirmationEvidence(local, mode), aliases),
+    canonicalAvailabilityCandidates(payload?.taskAvailability, aliases),
     resolved[mode].taskAvailability
   );
   return Object.keys(clears).length ? { ...resolved[mode], taskAvailability: clears } : null;
@@ -491,13 +515,14 @@ const modeEvictionPass = (
 const startupEvictionPass = (
   local: LocalProgress,
   remote: RemoteProgress,
-  resolved: UserState
+  resolved: UserState,
+  aliases?: TaskIdAliases | null
 ): UserState | null => {
   const payloads = remote.modes.data;
   const cleared = cloneStateSnapshot(resolved);
   let needed = false;
   for (const mode of GAME_MODE_VALUES) {
-    const progress = modeEvictionPass(local, remote, payloads[mode], resolved, mode);
+    const progress = modeEvictionPass(local, remote, payloads[mode], resolved, mode, aliases);
     if (progress) {
       cleared[mode] = progress;
       needed = true;
@@ -518,13 +543,13 @@ const remoteHadDeprecatedData = (remote: RemoteProgress): boolean =>
   hasDeprecatedTarkovDevProfileData(remote.modes.data);
 /** Merge this user's own local progress with remote; upload when the result differs. */
 const mergeWithRemote = async (
-  ctx: StartupLoadContext,
+  ctx: StartupResolutionContext,
   local: LocalProgress,
   remote: RemoteProgress
 ): Promise<Resolution | null> => {
-  const resolved = resolveAgainstRemote(local, remote);
+  const resolved = resolveAgainstRemote(local, remote, ctx.taskIdAliases);
   if (!archiveDisplacedProgress(ctx.userId, local.state, remote.state, resolved)) return null;
-  const evictions = startupEvictionPass(local, remote, resolved);
+  const evictions = startupEvictionPass(local, remote, resolved, ctx.taskIdAliases);
   let needsRemoteCleanup = remoteHadDeprecatedData(remote);
   if (deepEqual(resolved, remote.state) && !evictions) {
     logger.debug('[TarkovStore] Startup sync resolved to existing remote state');
@@ -538,10 +563,14 @@ const mergeWithRemote = async (
   if (!deepEqual(resolved, local.state)) assignProgress(ctx.store, resolved);
   return { state: resolved, needsRemoteCleanup };
 };
-const adoptRemote = (ctx: StartupLoadContext, remote: RemoteProgress): Resolution => {
+const adoptRemote = (ctx: StartupResolutionContext, remote: RemoteProgress): Resolution => {
   logger.debug('[TarkovStore] Loading data from Supabase (user exists in DB)');
-  acceptRemote(ctx, remote, ctx.store.$state, remote.state);
-  const next = remote.state;
+  const next = reconcileUserTaskIdentities(
+    remote.state,
+    ctx.taskIdAliases,
+    remoteConfirmationEvidence(remote)
+  );
+  acceptRemote(ctx, remote, ctx.store.$state, next);
   ctx.store.$patch((state) => {
     state.currentGameMode = next.currentGameMode ?? state.currentGameMode;
     state.gameEdition = next.gameEdition ?? state.gameEdition;
@@ -550,14 +579,17 @@ const adoptRemote = (ctx: StartupLoadContext, remote: RemoteProgress): Resolutio
     state.pve = next.pve ?? state.pve;
     state.seasonal = next.seasonal ?? state.seasonal;
   });
-  return { state: next, needsRemoteCleanup: remoteHadDeprecatedData(remote) };
+  return {
+    state: next,
+    needsRemoteCleanup: remoteHadDeprecatedData(remote) || !deepEqual(next, remote.state),
+  };
 };
 const hasLocalModeClock = (meta: LocalMeta): boolean =>
   GAME_MODE_VALUES.some((mode) => (meta?.modeTimestamps?.[mode] ?? 0) > 0);
 const hasLocalProgressEdit = (local: LocalProgress): boolean =>
   local.hasProgress || hasLocalModeClock(local.meta) || (local.meta?.metadataTimestamp ?? 0) > 0;
 const resolveWithRemote = async (
-  ctx: StartupLoadContext,
+  ctx: StartupResolutionContext,
   local: LocalProgress,
   remote: RemoteProgress
 ): Promise<Resolution | null> => {
@@ -571,18 +603,24 @@ const resolveWithRemote = async (
 };
 /** No remote record, but persisted local progress exists: migrate it to Supabase. */
 const uploadLocalProgress = async (
-  ctx: StartupLoadContext,
+  ctx: StartupResolutionContext,
   local: LocalProgress
 ): Promise<Resolution | null> => {
   logger.debug('[TarkovStore] Migrating localStorage data to Supabase');
   const failure = '[TarkovStore] Error migrating local data to Supabase:';
-  if (!(await upload(ctx, local.state, failure))) return null;
+  const next = reconcileUserTaskIdentities(
+    local.state,
+    ctx.taskIdAliases,
+    local.confirmationCandidates
+  );
+  if (!(await upload(ctx, next, failure))) return null;
+  patchIfChanged(ctx.store, next);
   acknowledgeHistoricalReconciliation(ctx.userId);
-  const serialized = progressStorageSerializer.serialize(local.state, ctx.userId, Date.now());
+  const serialized = progressStorageSerializer.serialize(next, ctx.userId, Date.now());
   await persistActiveProgressValue(serialized, true);
   ensureCurrent(ctx);
   logger.debug('[TarkovStore] Migration complete');
-  return { state: local.state, needsRemoteCleanup: false, migrated: true };
+  return { state: next, needsRemoteCleanup: false, migrated: true };
 };
 /**
  * Issue #71: linking a second OAuth provider can race into a false "no data" read. A
@@ -614,7 +652,7 @@ const acceptNewUser = (ctx: StartupLoadContext): Resolution | null => {
   return { state: null, needsRemoteCleanup: false };
 };
 const resolveStartupProgress = (
-  ctx: StartupLoadContext,
+  ctx: StartupResolutionContext,
   local: LocalProgress,
   remote: RemoteProgress | null
 ): Promise<Resolution | null> | Resolution | null => {
@@ -641,26 +679,54 @@ const needsOwnershipPersist = (local: LocalProgress, resolved: UserState | null)
   if (!local.meta) return false;
   return local.shouldPersistSanitized || (local.meta.storedUserId === null && resolved !== null);
 };
+const localProgressForLedger = (ctx: StartupLoadContext, ledger?: TaskIdAliases | null) =>
+  resolveLocalProgress({ ...ctx, preservedSnapshot: ctx.selectPreservedSnapshot(ledger) });
+const prepareLocalStartup = (ctx: StartupLoadContext, ledger?: TaskIdAliases | null) => {
+  ensureCurrent(ctx);
+  const local = localProgressForLedger(ctx, ledger);
+  if (local) progressStorageSerializer.retainBaseline(ctx.userId, local.state);
+  return local;
+};
+const completeStartupAliasLookup = async (
+  ctx: StartupLoadContext,
+  remote: RemoteProgress | null,
+  initial: LocalProgress,
+  known?: TaskIdAliases | null
+) => {
+  const ledger =
+    known === undefined
+      ? await ctx.readTaskIdAliases(() => needsAdoptedTaskAliases(initial, remote))
+      : known;
+  ensureCurrent(ctx);
+  const replay = ledger && ledger !== known && ctx.preservedSnapshots.some(Boolean);
+  return { ledger, local: replay ? localProgressForLedger(ctx, ledger) : initial };
+};
+const persistStartupOwnership = async (
+  ctx: StartupLoadContext,
+  local: LocalProgress,
+  resolution: Resolution
+) => {
+  if (!needsOwnershipPersist(local, resolution.state)) return;
+  await persistLocalOwnership(ctx, resolution.state ?? local.state, local.meta?.timestamp ?? null);
+  ensureCurrent(ctx);
+};
 const loadStartupProgress = async (ctx: StartupLoadContext): Promise<StartupLoadResult> => {
-  const local = resolveLocalProgress(ctx);
-  if (!local) return FAILED;
-  progressStorageSerializer.retainBaseline(ctx.userId, local.state);
-  logger.debug('[TarkovStore] Initial load starting...', {
-    userId: ctx.userId,
-    hasLocalProgress: local.hasProgress,
-  });
+  const lookup = ctx.readTaskIdAliases(() => needsPreservedTaskAliases(ctx));
+  const initialLedger = lookup instanceof Promise ? await lookup : lookup;
+  const initialLocal = prepareLocalStartup(ctx, initialLedger);
+  if (!initialLocal) return FAILED;
   const loaded = await loadRemoteProgress(ctx);
   if (!loaded.ok) return FAILED;
-  const resolution = await resolveStartupProgress(ctx, local, loaded.remote);
+  const { ledger: taskIdAliases, local } = await completeStartupAliasLookup(
+    ctx,
+    loaded.remote,
+    initialLocal,
+    initialLedger
+  );
+  if (!local) return FAILED;
+  const resolution = await resolveStartupProgress({ ...ctx, taskIdAliases }, local, loaded.remote);
   if (!resolution) return FAILED;
-  if (needsOwnershipPersist(local, resolution.state)) {
-    await persistLocalOwnership(
-      ctx,
-      resolution.state ?? local.state,
-      local.meta?.timestamp ?? null
-    );
-    ensureCurrent(ctx);
-  }
+  await persistStartupOwnership(ctx, local, resolution);
   logger.debug('[TarkovStore] Initial load complete');
   return {
     hadRemoteData: loaded.hadRemoteData,
@@ -671,6 +737,18 @@ const loadStartupProgress = async (ctx: StartupLoadContext): Promise<StartupLoad
     ok: true,
   };
 };
+const needsPreservedTaskAliases = (ctx: StartupLoadContext): boolean =>
+  ctx.preservedSnapshots.some((snapshot) =>
+    GAME_MODE_VALUES.some((mode) =>
+      hasPlaceholderTaskProgress(snapshot?.state[mode], snapshot?.confirmationCandidates?.[mode])
+    )
+  );
+const needsAdoptedTaskAliases = (local: LocalProgress, remote: RemoteProgress | null): boolean =>
+  GAME_MODE_VALUES.some(
+    (mode) =>
+      hasPlaceholderTaskProgress(local.state[mode], local.confirmationCandidates?.[mode]) ||
+      hasPlaceholderTaskProgress(remote?.state[mode], remote?.modes.data[mode]?.taskAvailability)
+  );
 /**
  * Load, reconcile, and persist startup progress before sync starts, so an empty local state can
  * never overwrite server data. A superseded startup resolves as not-ok; callers re-check ownership.

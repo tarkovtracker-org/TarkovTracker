@@ -262,8 +262,16 @@ selection, keep originals through comparison, and sanitize the final row even wi
 
 Deploy the empty ledger before enabling the Worker flag. Publish and validate the immutable
 contracts release, then update Tracker dependency and Worker source pins in a separate consumer
-PR. Propagate aliases with tasks-core through live/precomputed readers and every progress,
-profile, archive, backup, import and sharing path before reconciliation. Preserve source clocks.
+PR. The browser reads the ledger from tasks-core. Signed-in startup and realtime snapshot
+reconciliation wait for it when placeholder keys are present. Those paths apply the shared
+identity rules to the original entry clocks before applying results. Availability confirmations
+are deduplicated by canonical ID before imposing the final count and byte limits.
+Cached task-core data cannot establish that the ledger is empty. Startup keeps the original
+recovery copies so it can rerun the merge if only the cloud copy reveals a placeholder ID.
+Recovery retains both identity keys and the extra confirmation candidates until the cloud merge.
+
+Before activation, cover the remaining progress, profile, archive, backup, import and sharing
+readers. Preserve source clocks throughout.
 Project pinned/hidden preferences per mode without rewriting the global list. After parity,
 activate the Worker and verified aliases with matching catalog IDs and a reviewed forward
 migration. Retain activated aliases permanently, refresh caches, verify an old-client write

@@ -1,3 +1,7 @@
+import {
+  parseTaskIdAliases,
+  type TaskIdAliases,
+} from '@tarkovtracker/progress-contracts/taskIdAliases';
 import { defineStore } from 'pinia';
 import { extractLanguageCode, useSafeLocale } from '@/composables/i18nHelpers';
 import { useGraphBuilder } from '@/composables/useGraphBuilder';
@@ -24,7 +28,11 @@ import {
   getPromiseStore,
 } from '@/stores/tarkov/promiseStore';
 import { delay } from '@/utils/async';
-import { catalogSnapshotAfterPurge, fetchTarkovCatalog } from '@/utils/catalogResponse';
+import {
+  catalogSnapshotAfterPurge,
+  fetchTarkovCatalog,
+  isStaleTarkovCatalog,
+} from '@/utils/catalogResponse';
 import {
   API_GAME_MODES,
   API_SUPPORTED_LANGUAGES,
@@ -103,6 +111,16 @@ import type {
   TaskObjective,
   Trader,
 } from '@/types/tarkov';
+const readCatalogTaskIdAliases = (
+  current: MetadataState['taskIdAliases'],
+  incoming: TarkovTasksCoreQueryResult['taskIdAliases'],
+  verified: boolean
+): MetadataState['taskIdAliases'] => {
+  if (!verified) return current;
+  return incoming === undefined ? (current ?? null) : markRaw(parseTaskIdAliases(incoming));
+};
+const isLiveTaskCatalog = (response: object | undefined): boolean =>
+  response !== undefined && !isStaleTarkovCatalog(response);
 // Player levels carry no translatable text, so bootstrap is cached once per game mode.
 const requestSignals = new WeakMap<Promise<unknown>, AbortSignal>();
 // A replacement startup must not join a request fenced to its previous owner.
@@ -277,8 +295,9 @@ async function fetchMetadataForCache<T>(
   options: { signal?: AbortSignal; query: Record<string, string> },
   isCurrent: () => boolean
 ): Promise<FetchResponse<T>> {
+  const request = cacheType === 'tasks-core' ? { ...options, cache: 'no-store' as const } : options;
   const fetchCatalog = () =>
-    fetchTarkovCatalog<FetchResponse<T>>(endpoint, options, observedObjectivePurgeTime(store));
+    fetchTarkovCatalog<FetchResponse<T>>(endpoint, request, observedObjectivePurgeTime(store));
   const response = await fetchCatalog();
   if (!isStaleObjectiveCatalog(store, cacheType, response)) return response;
   // Give a warm Worker one marker-check interval before sharing a single retry.
@@ -390,6 +409,7 @@ interface MetadataState {
   // Only core replacement advances this token; detail and item merges leave it unchanged.
   tasksCoreRevision: number;
   tasksCoreGameMode: GameMode | null;
+  taskIdAliases: TaskIdAliases | null | undefined;
   tasksCoreRefreshing: boolean;
   // Indicates objectives still need to be fetched (set when tasks exist but objectives not yet loaded)
   tasksObjectivesPending: boolean;
@@ -761,6 +781,7 @@ export const useMetadataStore = defineStore('metadata', {
     loading: false,
     tasksCoreRevision: 0,
     tasksCoreGameMode: null,
+    taskIdAliases: undefined,
     tasksCoreRefreshing: false,
     tasksObjectivesPending: false,
     tasksObjectivesHydrated: false,
@@ -1670,7 +1691,8 @@ export const useMetadataStore = defineStore('metadata', {
         cacheTTL: CACHE_CONFIG.DEFAULT_TTL,
         loadingKey: 'loading',
         errorKey: 'error',
-        processData: (data) => this.processTasksCoreData(data),
+        processData: (data, response) =>
+          this.processTasksCoreData(data, isLiveTaskCatalog(response)),
         onEmpty: () => this.resetTasksData(),
         logName: 'Task core',
         forceRefresh,
@@ -1679,6 +1701,11 @@ export const useMetadataStore = defineStore('metadata', {
         promiseRequestKey: requestKey,
         throwOnError: true,
       });
+    },
+    async loadTaskIdAliases(): Promise<TaskIdAliases | null> {
+      if (this.taskIdAliases === undefined) await this.fetchTasksCoreData(true);
+      if (this.taskIdAliases === undefined) throw new Error('Task identity catalog is unavailable');
+      return this.taskIdAliases;
     },
     async fetchMapSpawnsData(forceRefresh = false, signal?: AbortSignal) {
       throwIfAborted(signal);
@@ -2344,7 +2371,12 @@ export const useMetadataStore = defineStore('metadata', {
     /**
      * Process core task data without objectives/rewards
      */
-    processTasksCoreData(data: TarkovTasksCoreQueryResult) {
+    processTasksCoreData(data: TarkovTasksCoreQueryResult, verified = false) {
+      this.taskIdAliases = readCatalogTaskIdAliases(
+        this.taskIdAliases,
+        data.taskIdAliases,
+        verified
+      );
       const perfTimer = perfStart('[Metadata] processTasksCoreData', {
         tasks: data.tasks?.length ?? 0,
         maps: data.maps?.length ?? 0,

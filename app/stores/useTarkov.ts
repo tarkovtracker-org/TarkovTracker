@@ -897,23 +897,23 @@ const failBlockedRetention = (toastI18n: ReturnType<typeof useToastI18n>): never
   throw new Error('Account recovery retention is blocked');
 };
 /**
- * Retain another account's active copy, then pick the freshest of this user's recovery copy,
- * persisted copy, and handed-off snapshot. Throws while retention is blocked.
+ * Retain another account's active copy, then read this user's recovery copy, persisted copy,
+ * and handed-off snapshot. Throws while retention is blocked.
  */
-const selectStartupSnapshot = (userId: string, toastI18n: ReturnType<typeof useToastI18n>) => {
+const readStartupSnapshots = (userId: string, toastI18n: ReturnType<typeof useToastI18n>) => {
   // A new sign-in ends any device-data removal requested for the previous session.
   clearDeviceDataRemoval();
   clearIncompleteDeviceDataRemoval(userId);
   if (!retryBlockedAccountRecoveryRetention(userId) || !preserveForeignActiveCopy(userId)) {
     failBlockedRetention(toastI18n);
   }
-  const snapshot = selectFreshestOwnerProgressSnapshot(
+  const snapshots = [
     readAccountRecoveryCopy(userId),
     readPersistedProgressState(userId),
-    progressSync.preservedSnapshotFor(userId)
-  );
+    progressSync.preservedSnapshotFor(userId),
+  ] as const;
   if (isAccountRecoveryRetentionBlocked()) failBlockedRetention(toastI18n);
-  return snapshot;
+  return snapshots;
 };
 type StartupCloudState = {
   /** A recovery copy holds changes the cloud has not acknowledged yet. */
@@ -1001,7 +1001,8 @@ export async function initializeTarkovSync() {
   const isStartupCurrent = beginOwnedStartup(userId);
   watchTarkovUidConflicts(tarkovStore, userId, toastI18n, isStartupCurrent);
   logger.debug('[TarkovStore] Setting up Supabase sync and listener');
-  const preservedSnapshot = selectStartupSnapshot(userId, toastI18n);
+  const metadata = useMetadataStore();
+  const preservedSnapshots = readStartupSnapshots(userId, toastI18n);
   // Load completes BEFORE sync starts, so empty local state never overwrites server data.
   const loadResult = await loadInitialProgress({
     store: tarkovStore,
@@ -1009,9 +1010,18 @@ export async function initializeTarkovSync() {
     userId,
     account: $supabase.user,
     isCurrent: isStartupCurrent,
-    preservedSnapshot,
+    preservedSnapshots,
+    selectPreservedSnapshot: (ledger) => {
+      const snapshot = selectFreshestOwnerProgressSnapshot(...preservedSnapshots, ledger);
+      if (isAccountRecoveryRetentionBlocked()) failBlockedRetention(toastI18n);
+      return snapshot;
+    },
     notifyLocalIgnored: createLocalIgnoreNotifier(toastI18n),
     showLoadFailed: () => toastI18n.showLoadFailed(),
+    readTaskIdAliases: (needsAliases) =>
+      metadata.taskIdAliases === undefined && needsAliases()
+        ? metadata.loadTaskIdAliases()
+        : metadata.taskIdAliases,
   });
   if (!isStartupCurrent()) return;
   if (!loadResult.ok) {
@@ -1024,7 +1034,7 @@ export async function initializeTarkovSync() {
     loadResult.hadRemoteData || loadResult.migratedLocalState
   );
   syncMetadataAfterStartup(tarkovStore, isStartupCurrent);
-  if (preservedSnapshot) progressSync.consumePreservedSnapshot();
+  if (preservedSnapshots.some(Boolean)) progressSync.consumePreservedSnapshot();
   const repaired = applyPostLoadRepairs(tarkovStore);
   const checkpoints = GAME_MODE_VALUES.reduce(
     (count, mode) => count + checkpointLegacyTraderStanding(tarkovStore[mode]),
