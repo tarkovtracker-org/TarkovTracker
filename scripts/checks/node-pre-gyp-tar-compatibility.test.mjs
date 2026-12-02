@@ -78,6 +78,14 @@ it('awaits extraction from HTTP and authenticated S3 downloads before completing
       expect(fetch).toHaveBeenCalledTimes(calls);
       await expect(readFile(addon, 'utf8')).resolves.toBe('downloaded addon fixture');
     }
+    async function* interruptedDownload() {
+      yield fixture.subarray(0, 16);
+      throw new Error('fixture stream interrupted');
+    }
+    await rm(addon);
+    fetch.mockResolvedValueOnce({ ok: true, body: Readable.from(interruptedDownload()) });
+    await expect(install(gyp, [])).rejects.toThrow('fixture stream interrupted');
+    expect(fetch).toHaveBeenCalledTimes(3);
   } finally {
     evaluate.mockRestore();
     vi.restoreAllMocks();
