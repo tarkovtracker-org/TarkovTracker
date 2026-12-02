@@ -113,6 +113,10 @@ const newerConfirmation = (
   if (!local || !remote) return local ?? remote;
   return remote.timestamp >= local.timestamp ? remote : local;
 };
+/**
+ * Keep one extra candidate per retired ID until alias reconciliation can collapse duplicates.
+ * Apply the persisted count and byte limits after reconciliation.
+ */
 export const mergeTaskAvailabilityCandidatesWithAllowance = (
   local: UserProgressData['taskAvailability'],
   remote: UserProgressData['taskAvailability'],

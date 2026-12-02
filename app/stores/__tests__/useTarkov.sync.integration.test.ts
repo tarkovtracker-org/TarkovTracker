@@ -1677,6 +1677,7 @@ describe('useTarkov sync integration', () => {
       await initializeTarkovSync();
       const confirmations = useTarkovStore().pvp.taskAvailability!;
       expect(Object.keys(confirmations)).toHaveLength(1000);
+      expect(confirmations[canonical]).toEqual(taskAvailability[canonical]);
       expect(confirmations['other-0']).toEqual(taskAvailability['other-0']);
       expect(confirmations).not.toHaveProperty(retired);
     }

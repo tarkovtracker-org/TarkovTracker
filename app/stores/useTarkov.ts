@@ -897,8 +897,8 @@ const failBlockedRetention = (toastI18n: ReturnType<typeof useToastI18n>): never
   throw new Error('Account recovery retention is blocked');
 };
 /**
- * Retain another account's active copy, then pick the freshest of this user's recovery copy,
- * persisted copy, and handed-off snapshot. Throws while retention is blocked.
+ * Retain another account's active copy, then read this user's recovery copy, persisted copy,
+ * and handed-off snapshot. Throws while retention is blocked.
  */
 const readStartupSnapshots = (userId: string, toastI18n: ReturnType<typeof useToastI18n>) => {
   // A new sign-in ends any device-data removal requested for the previous session.
