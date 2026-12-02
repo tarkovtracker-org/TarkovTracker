@@ -87,15 +87,21 @@ function* validatedConfirmations(
  * A source entry below its first 1000 has 1000 distinct IDs ahead of it. Per-ID maximum
  * timestamps cannot move those IDs behind it, so it cannot enter the merged first 1000.
  */
-export const taskAvailabilityCandidates = (value: unknown): ConfirmationMap => {
+export const taskAvailabilityCandidates = (value: unknown, aliasAllowance = 0): ConfirmationMap => {
+  const limit = MAX_CONFIRMATIONS + aliasAllowance;
   const entries: [string, TaskAvailabilityConfirmation][] = [];
   for (const entry of validatedConfirmations(value)) {
     entries.push(entry);
     // Repeated top-K selection bounds intermediate allocations too.
-    if (entries.length === 2 * MAX_CONFIRMATIONS)
-      entries.sort(newestFirst).length = MAX_CONFIRMATIONS;
+    if (entries.length === 2 * limit) entries.sort(newestFirst).length = limit;
   }
-  return Object.fromEntries(entries.sort(newestFirst).slice(0, MAX_CONFIRMATIONS));
+  return Object.fromEntries(entries.sort(newestFirst).slice(0, limit));
+};
+/** Retain candidates that may fit once retired IDs have collapsed into their replacements. */
+export const taskAvailabilityCandidatesBeforeAliases = (value: unknown): ConfirmationMap => {
+  if (!isRecord(value)) return {};
+  const placeholderCount = Object.keys(value).filter((id) => id.startsWith('placeholder_')).length;
+  return taskAvailabilityCandidates(value, placeholderCount);
 };
 /** Drops malformed entries; a clear (empty `requirements`) is kept as a merge tombstone. */
 export const sanitizeTaskAvailabilityMap = (value: unknown): ConfirmationMap =>

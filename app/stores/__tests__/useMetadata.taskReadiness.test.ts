@@ -1,4 +1,6 @@
 // @vitest-environment happy-dom
+import taskAliasesFixture from '@tarkovtracker/progress-contracts/fixtures/task-id-aliases.json';
+import { parseTaskIdAliases } from '@tarkovtracker/progress-contracts/taskIdAliases';
 import { flushPromises } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -45,6 +47,17 @@ describe('metadata task readiness ownership', () => {
   afterEach(() => {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
+  });
+  it('loads the task identity ledger through task-core and retains it through legacy cache reads', async () => {
+    const taskIdAliases = parseTaskIdAliases(taskAliasesFixture);
+    const catalog = { tasks: [], maps: [], traders: [] };
+    vi.mocked(store.fetchTasksCoreData).mockImplementationOnce(async () => {
+      store.processTasksCoreData({ ...catalog, taskIdAliases });
+    });
+    await expect(store.loadTaskIdAliases()).resolves.toEqual(taskIdAliases);
+    store.processTasksCoreData(catalog);
+    await expect(store.loadTaskIdAliases()).resolves.toEqual(taskIdAliases);
+    expect(store.fetchTasksCoreData).toHaveBeenCalledTimes(1);
   });
   it('contains deferred prestige and objective failures without rejecting the scheduler', async () => {
     vi.mocked(store.fetchPrestigeData).mockRejectedValue(new Error('Prestige offline'));

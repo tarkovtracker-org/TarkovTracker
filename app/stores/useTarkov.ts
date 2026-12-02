@@ -1001,6 +1001,7 @@ export async function initializeTarkovSync() {
   const isStartupCurrent = beginOwnedStartup(userId);
   watchTarkovUidConflicts(tarkovStore, userId, toastI18n, isStartupCurrent);
   logger.debug('[TarkovStore] Setting up Supabase sync and listener');
+  const metadata = useMetadataStore();
   const preservedSnapshot = selectStartupSnapshot(userId, toastI18n);
   // Load completes BEFORE sync starts, so empty local state never overwrites server data.
   const loadResult = await loadInitialProgress({
@@ -1012,6 +1013,10 @@ export async function initializeTarkovSync() {
     preservedSnapshot,
     notifyLocalIgnored: createLocalIgnoreNotifier(toastI18n),
     showLoadFailed: () => toastI18n.showLoadFailed(),
+    readTaskIdAliases: (needsAliases) =>
+      metadata.taskIdAliases === undefined && needsAliases()
+        ? metadata.loadTaskIdAliases()
+        : metadata.taskIdAliases,
   });
   if (!isStartupCurrent()) return;
   if (!loadResult.ok) {

@@ -1,5 +1,10 @@
 // @vitest-environment happy-dom
 import { mockNuxtImport } from '@nuxt/test-utils/runtime';
+import taskAliasesFixture from '@tarkovtracker/progress-contracts/fixtures/task-id-aliases.json';
+import {
+  parseTaskIdAliases,
+  type TaskIdAliases,
+} from '@tarkovtracker/progress-contracts/taskIdAliases';
 import { flushPromises } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import piniaPluginPersistedstate from 'pinia-plugin-persistedstate';
@@ -36,6 +41,7 @@ import {
 import { ACTIVE_SEASON_NUMBER, GAME_MODE_VALUES, getGameModeSeasonNumber } from '@/utils/constants';
 import { STORAGE_KEYS } from '@/utils/storageKeys';
 import { mergeTaskAvailability } from '@/utils/taskAvailabilityConfirmation';
+import { createDeferred } from '@/utils/test-helpers';
 import type { UserProgressData, UserState } from '@/stores/progressState';
 import type { Task } from '@/types/tarkov';
 const {
@@ -132,6 +138,8 @@ const {
     }),
     initialize: vi.fn(async () => {}),
     refresh: vi.fn(async () => {}),
+    taskIdAliases: undefined as TaskIdAliases | null | undefined,
+    loadTaskIdAliases: vi.fn(async (): Promise<TaskIdAliases | null> => null),
     tasks: [] as Task[],
   };
   type RemoteRow = ReturnType<typeof createRemoteRow>;
@@ -1337,6 +1345,8 @@ describe('useTarkov sync integration', () => {
     metadataStoreMock.initialize.mockResolvedValue(undefined);
     metadataStoreMock.refresh.mockClear();
     metadataStoreMock.refresh.mockResolvedValue(undefined);
+    metadataStoreMock.taskIdAliases = undefined;
+    metadataStoreMock.loadTaskIdAliases.mockReset().mockResolvedValue(null);
     metadataStoreMock.tasks = [];
     resetModeFixtures();
     modeProgressResult.error = null;
@@ -1525,6 +1535,124 @@ describe('useTarkov sync integration', () => {
       request.mockRestore();
     }
   );
+  it('preserves saved placeholder quest progress at startup after task ID replacement', async () => {
+    const ledger = parseTaskIdAliases(taskAliasesFixture);
+    metadataStoreMock.taskIdAliases = ledger;
+    const task = 'placeholder_honest_review';
+    const objective = 'placeholder_honest_review_obj01';
+    const mapped = ledger.modes.regular;
+    const local = structuredClone(defaultState);
+    local.pvp.taskCompletions[task] = { complete: true, failed: false, timestamp: 25 };
+    local.pvp.taskCompletions.placeholder_unmapped = {
+      complete: true,
+      failed: false,
+      timestamp: 15,
+    };
+    local.pvp.taskObjectives[objective] = { count: 4, timestamp: 28 };
+    seedOwnedEnvelope('user-1', local);
+    modeProgressResult.data = [modeRow('pve', local.pvp)];
+    await initializeTarkovSync();
+    const store = useTarkovStore();
+    expect(store.pvp.taskCompletions).toEqual({
+      [mapped.tasks[task]!]: local.pvp.taskCompletions[task],
+      placeholder_unmapped: local.pvp.taskCompletions.placeholder_unmapped,
+    });
+    expect(store.pvp.taskObjectives).toEqual({
+      [mapped.objectives[objective]!.id]: { count: 4, timestamp: 28 },
+    });
+    expect(store.pve.taskObjectives).toEqual(local.pvp.taskObjectives);
+    expect(rpc).toHaveBeenCalledWith(
+      'sync_user_game_mode_progress',
+      expect.objectContaining({
+        p_modes: expect.objectContaining({
+          pvp: expect.objectContaining({
+            taskCompletions: store.pvp.taskCompletions,
+            taskObjectives: store.pvp.taskObjectives,
+          }),
+        }),
+      })
+    );
+  });
+  it('keeps a newer uncheck and reduced count when realtime receives a retired ID', async () => {
+    const ledger = parseTaskIdAliases(taskAliasesFixture);
+    metadataStoreMock.taskIdAliases = ledger;
+    const task = 'placeholder_honest_review';
+    const objective = 'placeholder_honest_review_obj01';
+    const canonical = ledger.modes.regular.tasks[task]!;
+    const canonicalObjective = ledger.modes.regular.objectives[objective]!.id;
+    const current = structuredClone(defaultState.pvp);
+    current.taskCompletions[canonical] = { complete: false, failed: false, timestamp: 30 };
+    current.taskObjectives[canonicalObjective] = { count: 2, timestamp: 31 };
+    modeProgressResult.data = [modeRow('pvp', current)];
+    await initializeTarkovSync();
+    const old = structuredClone(defaultState.pvp);
+    old.taskCompletions[task] = { complete: true, timestamp: 10 };
+    old.taskObjectives[objective] = { count: 6, timestamp: 11 };
+    const callback = getModeProgressCallback();
+    expect(callback).toBeTypeOf('function');
+    callback?.({ new: { ...modeRow('pvp', old), updated_at: '2026-02-23T12:00:00Z' }, old: {} });
+    const store = useTarkovStore();
+    expect(store.pvp.taskCompletions).toEqual(current.taskCompletions);
+    expect(store.pvp.taskObjectives).toEqual(current.taskObjectives);
+  });
+  it('waits for the catalog before merging or uploading placeholder progress at startup', async () => {
+    const ledger = parseTaskIdAliases(taskAliasesFixture);
+    const catalog = createDeferred<TaskIdAliases | null>();
+    metadataStoreMock.loadTaskIdAliases.mockReturnValueOnce(catalog.promise);
+    const task = 'placeholder_honest_review';
+    const canonical = ledger.modes.regular.tasks[task]!;
+    const local = structuredClone(defaultState);
+    local.pvp.taskCompletions[task] = { complete: false, failed: false, timestamp: 35 };
+    seedOwnedEnvelope('user-1', local);
+    modeProgressResult.data = [
+      modeRow('pvp', {
+        ...defaultState.pvp,
+        taskCompletions: { [canonical]: { complete: true, failed: false, timestamp: 30 } },
+      }),
+    ];
+    const startup = initializeTarkovSync();
+    try {
+      await vi.waitFor(() => expect(metadataStoreMock.loadTaskIdAliases).toHaveBeenCalledTimes(1));
+      expect(rpc).not.toHaveBeenCalled();
+      expect(useSupabaseSyncMock).not.toHaveBeenCalled();
+    } finally {
+      metadataStoreMock.taskIdAliases = ledger;
+      catalog.resolve(ledger);
+      await startup;
+    }
+    expect(useTarkovStore().pvp.taskCompletions).toEqual({
+      [canonical]: local.pvp.taskCompletions[task],
+    });
+  });
+  it('recovers a realtime placeholder update when the first catalog read fails', async () => {
+    const ledger = parseTaskIdAliases(taskAliasesFixture);
+    const objective = 'placeholder_honest_review_obj01';
+    const canonical = ledger.modes.regular.objectives[objective]!.id;
+    await initializeTarkovSync();
+    await settleBackgroundWork();
+    metadataStoreMock.loadTaskIdAliases.mockRejectedValueOnce(new Error('Catalog unavailable'));
+    metadataStoreMock.loadTaskIdAliases.mockImplementationOnce(async () => {
+      metadataStoreMock.taskIdAliases = ledger;
+      return ledger;
+    });
+    const row = {
+      ...modeRow('pvp', {
+        ...defaultState.pvp,
+        taskObjectives: { [objective]: { count: 5, timestamp: 40 } },
+      }),
+      updated_at: '2026-02-23T12:00:00Z',
+    };
+    modeProgressResult.data = [row];
+    const callback = getModeProgressCallback();
+    expect(callback).toBeTypeOf('function');
+    callback?.({ new: row, old: {} });
+    await vi.waitFor(() => {
+      expect(metadataStoreMock.loadTaskIdAliases).toHaveBeenCalledTimes(2);
+      expect(useTarkovStore().pvp.taskObjectives).toEqual({
+        [canonical]: { count: 5, timestamp: 40 },
+      });
+    });
+  });
   it('keeps offline Seasonal edits when historical mode freshness is unknown and metadata is newer', async () => {
     const base = Date.parse('2026-09-06T12:00:00Z');
     const local = structuredClone(defaultState);

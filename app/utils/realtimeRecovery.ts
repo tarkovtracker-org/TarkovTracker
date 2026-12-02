@@ -191,5 +191,5 @@ export const startRealtimeRecovery = (options: RealtimeRecoveryOptions) => {
   browser?.addEventListener('online', queueResume);
   browser?.addEventListener('offline', queueResume);
   armWatchdog();
-  return { onStatus, stop };
+  return { onStatus, requestRefresh, stop };
 };
