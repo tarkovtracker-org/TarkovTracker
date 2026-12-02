@@ -1573,6 +1573,32 @@ describe('useTarkov sync integration', () => {
       })
     );
   });
+  it('rekeys eligible guest progress loaded from storage at sign-in', async () => {
+    const ledger = parseTaskIdAliases(taskAliasesFixture);
+    const retired = 'placeholder_honest_review';
+    const canonical = ledger.modes.regular.tasks[retired]!;
+    const data = structuredClone(defaultState);
+    data.pvp.taskCompletions[retired] = { complete: true, timestamp: 25 };
+    localStorage.setItem(
+      STORAGE_KEYS.progress,
+      JSON.stringify({ _userId: null, _timestamp: SESSION_BASE_MS, data })
+    );
+    single.mockResolvedValue({ data: null, error: { code: 'PGRST116', message: 'No rows' } });
+    modeProgressResult.data = [];
+    metadataStoreMock.loadTaskIdAliases.mockResolvedValue(ledger);
+    await initializeTarkovSync();
+    expect(useTarkovStore().pvp.taskCompletions[canonical]?.complete).toBe(true);
+    expect(useTarkovStore().pvp.taskCompletions[retired]).toBeUndefined();
+  });
+  it('skips the alias lookup for in-memory progress that sign-in discards', async () => {
+    const store = useTarkovStore();
+    store.pvp.taskCompletions.placeholder_honest_review = { complete: true };
+    metadataStoreMock.loadTaskIdAliases.mockRejectedValue(new Error('Catalog offline'));
+    await initializeTarkovSync();
+    expect(showLocalIgnored).toHaveBeenCalledWith('unsaved');
+    expect(metadataStoreMock.loadTaskIdAliases).not.toHaveBeenCalled();
+    expect(store.pvp.taskCompletions).not.toHaveProperty('placeholder_honest_review');
+  });
   it.each([false, true])(
     'compares original recovery clocks when only cloud has the alias: %s',
     async (onlyCloudHasAlias) => {

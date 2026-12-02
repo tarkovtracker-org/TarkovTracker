@@ -694,9 +694,12 @@ const completeStartupAliasLookup = async (
   known?: TaskIdAliases | null
 ) => {
   const ledger =
-    known === undefined ? await ctx.readTaskIdAliases(() => needsRemoteTaskAliases(remote)) : known;
+    known === undefined
+      ? await ctx.readTaskIdAliases(() => needsAdoptedTaskAliases(initial, remote))
+      : known;
   ensureCurrent(ctx);
-  return { ledger, local: ledger === known ? initial : localProgressForLedger(ctx, ledger) };
+  const replay = ledger && ledger !== known && ctx.preservedSnapshots.some(Boolean);
+  return { ledger, local: replay ? localProgressForLedger(ctx, ledger) : initial };
 };
 const persistStartupOwnership = async (
   ctx: StartupLoadContext,
@@ -708,7 +711,7 @@ const persistStartupOwnership = async (
   ensureCurrent(ctx);
 };
 const loadStartupProgress = async (ctx: StartupLoadContext): Promise<StartupLoadResult> => {
-  const lookup = ctx.readTaskIdAliases(() => needsLocalTaskAliases(ctx));
+  const lookup = ctx.readTaskIdAliases(() => needsPreservedTaskAliases(ctx));
   const initialLedger = lookup instanceof Promise ? await lookup : lookup;
   const initialLocal = prepareLocalStartup(ctx, initialLedger);
   if (!initialLocal) return FAILED;
@@ -734,16 +737,17 @@ const loadStartupProgress = async (ctx: StartupLoadContext): Promise<StartupLoad
     ok: true,
   };
 };
-const needsLocalTaskAliases = (ctx: StartupLoadContext): boolean =>
+const needsPreservedTaskAliases = (ctx: StartupLoadContext): boolean =>
+  ctx.preservedSnapshots.some((snapshot) =>
+    GAME_MODE_VALUES.some((mode) =>
+      hasPlaceholderTaskProgress(snapshot?.state[mode], snapshot?.confirmationCandidates?.[mode])
+    )
+  );
+const needsAdoptedTaskAliases = (local: LocalProgress, remote: RemoteProgress | null): boolean =>
   GAME_MODE_VALUES.some(
     (mode) =>
-      ctx.preservedSnapshots.some((snapshot) =>
-        hasPlaceholderTaskProgress(snapshot?.state[mode], snapshot?.confirmationCandidates?.[mode])
-      ) || hasPlaceholderTaskProgress(ctx.store.$state[mode])
-  );
-const needsRemoteTaskAliases = (remote: RemoteProgress | null): boolean =>
-  GAME_MODE_VALUES.some((mode) =>
-    hasPlaceholderTaskProgress(remote?.state[mode], remote?.modes.data[mode]?.taskAvailability)
+      hasPlaceholderTaskProgress(local.state[mode], local.confirmationCandidates?.[mode]) ||
+      hasPlaceholderTaskProgress(remote?.state[mode], remote?.modes.data[mode]?.taskAvailability)
   );
 /**
  * Load, reconcile, and persist startup progress before sync starts, so an empty local state can
