@@ -38,30 +38,19 @@
         v-model:open="showPrereqConfirm"
         :title="prereqConfirmTitle"
         :description="prereqConfirmDescription"
-        :ui="{ content: 'bg-transparent border-0 p-0 shadow-none ring-0 outline-none' }"
-        prevent-close
+        :dismissible="false"
+        :close="false"
+        :ui="{ content: 'max-w-sm' }"
       >
-        <template #content>
-          <UCard class="w-full max-w-sm">
-            <template #header>
-              <div class="light:text-surface-50 px-4 py-3 text-lg font-semibold text-white">
-                {{ prereqConfirmTitle }}
-              </div>
-            </template>
-            <div class="text-surface-300 px-4 pb-4 text-sm">
-              {{ prereqConfirmDescription }}
-            </div>
-            <template #footer>
-              <div class="flex justify-end gap-2 px-4 pb-4">
-                <UButton color="neutral" variant="ghost" @click="cancelPrereqToggle">
-                  {{ helpText('common.cancel', 'Cancel') }}
-                </UButton>
-                <UButton color="warning" variant="solid" @click="confirmPrereqToggle">
-                  {{ helpText('page.hideout.prereq_filters.confirm_confirm', 'Enable') }}
-                </UButton>
-              </div>
-            </template>
-          </UCard>
+        <template #footer>
+          <div class="flex w-full justify-end gap-2">
+            <UButton color="neutral" variant="ghost" @click="cancelPrereqToggle">
+              {{ helpText('common.cancel', 'Cancel') }}
+            </UButton>
+            <UButton color="warning" variant="solid" @click="confirmPrereqToggle">
+              {{ helpText('page.hideout.prereq_filters.confirm_confirm', 'Enable') }}
+            </UButton>
+          </div>
         </template>
       </UModal>
       <div v-if="showHideoutHelpDemo" class="mx-auto max-w-3xl">

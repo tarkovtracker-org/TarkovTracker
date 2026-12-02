@@ -3,7 +3,7 @@
     v-if="hasOlderTabCopies || copies.length"
     ref="section"
     tabindex="-1"
-    class="bg-surface-900/80 space-y-3 rounded-md border border-white/10 p-3"
+    class="bg-surface-900/80 border-line space-y-3 rounded-md border p-3"
     data-testid="recovery-copies"
     aria-labelledby="recovery-copies-title"
   >

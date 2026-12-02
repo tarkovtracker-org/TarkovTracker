@@ -5,7 +5,7 @@
     :description="
       $t('needed_items.progress_format', { current: totals.current, total: totals.needed })
     "
-    :ui="{ content: 'bg-transparent border-0 p-0 shadow-none ring-0 outline-none' }"
+    :ui="{ content: 'bg-transparent border-0 p-0 shadow-none ring-0 outline-none max-w-2xl' }"
     scrollable
     @update:open="$emit('update:open', $event)"
   >
@@ -13,7 +13,7 @@
       <div
         class="bg-surface-900 flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-lg"
       >
-        <div class="flex items-center gap-4 border-b border-white/10 p-4">
+        <div class="border-line flex items-center gap-4 border-b p-4">
           <div class="bg-surface-800 relative h-16 w-16 shrink-0 overflow-hidden rounded">
             <GameItem
               :src="itemInfo.image512pxLink || itemInfo.iconLink"

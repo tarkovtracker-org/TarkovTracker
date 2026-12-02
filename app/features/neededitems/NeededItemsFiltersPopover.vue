@@ -14,7 +14,7 @@
       <div
         role="group"
         :aria-label="t('page.needed_items.filters.found_in_raid.title')"
-        class="bg-surface-900/60 flex items-center gap-1 rounded-lg border border-white/10 p-1"
+        class="bg-surface-900/60 border-line flex items-center gap-1 rounded-lg border p-1"
       >
         <button
           v-for="option in firOptions"

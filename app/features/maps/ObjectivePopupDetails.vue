@@ -1,7 +1,7 @@
 <template>
   <div
     data-testid="objective-details"
-    class="rounded-md border border-white/8 bg-black/25"
+    class="border-line-subtle rounded-md border bg-black/25"
     :class="compact ? 'p-1.5' : 'p-2'"
   >
     <div class="flex items-center justify-between gap-2">

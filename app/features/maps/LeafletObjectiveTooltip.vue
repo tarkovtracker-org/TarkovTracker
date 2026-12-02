@@ -187,7 +187,7 @@
   const secondaryButtonClass = computed(() => [
     BUTTON_BASE,
     buttonSize.value,
-    'border border-white/12 bg-white/5 text-surface-100 hover:bg-white/10',
+    'border border-line bg-white/5 text-surface-100 hover:bg-state-pressed',
   ]);
   const completeButtonClass = computed(() => [
     BUTTON_BASE,

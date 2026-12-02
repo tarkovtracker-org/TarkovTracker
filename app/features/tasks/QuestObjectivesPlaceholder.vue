@@ -21,7 +21,7 @@
           <div class="h-3 w-3/4 animate-pulse rounded bg-white/10" />
           <div class="h-3 w-1/2 animate-pulse rounded bg-white/10" />
         </div>
-        <div class="h-7 w-7 rounded-md border border-white/10 bg-white/5" />
+        <div class="border-line h-7 w-7 rounded-md border bg-white/5" />
       </div>
     </div>
   </div>

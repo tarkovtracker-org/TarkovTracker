@@ -14,7 +14,7 @@
       </span>
       <UIcon :name="look.icon" class="size-5 shrink-0" :class="look.tone" />
     </button>
-    <div v-if="open" :id="editorId" class="border-t border-white/10 p-3">
+    <div v-if="open" :id="editorId" class="border-line border-t p-3">
       <StashCellEditor
         :row="row"
         :items="items"

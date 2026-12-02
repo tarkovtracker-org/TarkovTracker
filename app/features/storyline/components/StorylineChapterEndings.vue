@@ -85,7 +85,7 @@
       label: ['common.blocked', 'Blocked'],
     },
     open: {
-      card: 'border-white/10 bg-surface-900/40',
+      card: 'border-line bg-surface-900/40',
       color: 'neutral',
       label: ['common.available', 'Available'],
     },

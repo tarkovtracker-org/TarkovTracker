@@ -24,7 +24,7 @@
           <aside class="hidden lg:block">
             <div class="sticky top-24">
               <nav
-                class="bg-surface-900/85 w-full rounded-xl border border-white/8 p-1.5 shadow-sm"
+                class="bg-surface-900/85 border-line-subtle w-full rounded-xl border p-1.5 shadow-sm"
                 :aria-label="$t('common.settings')"
               >
                 <div
@@ -333,7 +333,7 @@
   });
   const mobileTabsUi: TabsProps['ui'] = {
     root: 'w-full',
-    list: 'bg-surface-900 flex w-full gap-1 overflow-x-auto rounded-xl border border-white/10 p-2 shadow-sm',
+    list: 'bg-surface-900 flex w-full gap-1 overflow-x-auto rounded-xl border border-line p-2 shadow-sm',
     indicator: 'hidden',
     trigger:
       'text-surface-300 data-[state=active]:bg-surface-800 data-[state=active]:text-white light:data-[state=active]:text-surface-50 flex shrink-0 scroll-mx-2 scroll-mt-24 items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium whitespace-nowrap transition-colors',

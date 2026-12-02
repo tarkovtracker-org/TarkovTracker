@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { nextTick, reactive } from 'vue';
+import { useDashboardStats } from '@/composables/useDashboardStats';
 import type {
   NeededItemHideoutModule,
   NeededItemTaskObjective,
@@ -7,6 +8,16 @@ import type {
   TaskObjective,
   Trader,
 } from '@/types/tarkov';
+const storeMocks = vi.hoisted(() => ({
+  metadata: vi.fn(),
+  preferences: vi.fn(),
+  progress: vi.fn(),
+  tarkov: vi.fn(),
+}));
+vi.mock('@/stores/useMetadata', () => ({ useMetadataStore: storeMocks.metadata }));
+vi.mock('@/stores/usePreferences', () => ({ usePreferencesStore: storeMocks.preferences }));
+vi.mock('@/stores/useProgress', () => ({ useProgressStore: storeMocks.progress }));
+vi.mock('@/stores/useTarkov', () => ({ useTarkovStore: storeMocks.tarkov }));
 const createTasks = (): Task[] => [
   {
     id: 'task-a',
@@ -125,7 +136,7 @@ interface SetupOverrides {
   tarkovStore?: ReturnType<typeof createTarkovStore>;
   preferencesStore?: PreferencesStoreMock;
 }
-const setup = async (overrides: SetupOverrides = {}) => {
+const setup = (overrides: SetupOverrides = {}) => {
   const tasks = overrides.tasks ?? createTasks();
   const objectives = overrides.objectives ?? createObjectives();
   const neededItemTaskObjectives =
@@ -158,40 +169,31 @@ const setup = async (overrides: SetupOverrides = {}) => {
   const progressStore = { ...createProgressStore(), ...overrides.progressStore };
   const tarkovStore = overrides.tarkovStore ?? createTarkovStore();
   const preferencesStore = overrides.preferencesStore ?? createPreferencesStore();
-  vi.resetModules();
-  vi.doMock('@/stores/useMetadata', () => ({
-    useMetadataStore: () => metadataStore,
-  }));
-  vi.doMock('@/stores/useProgress', () => ({
-    useProgressStore: () => progressStore,
-  }));
-  vi.doMock('@/stores/useTarkov', () => ({
-    useTarkovStore: () => tarkovStore,
-  }));
-  vi.doMock('@/stores/usePreferences', () => ({
-    usePreferencesStore: () => preferencesStore,
-  }));
-  const { useDashboardStats } = await import('@/composables/useDashboardStats');
+  // Bind each fixture before constructing the composable, which captures these stores.
+  storeMocks.metadata.mockReturnValue(metadataStore);
+  storeMocks.progress.mockReturnValue(progressStore);
+  storeMocks.tarkov.mockReturnValue(tarkovStore);
+  storeMocks.preferences.mockReturnValue(preferencesStore);
   return {
     dashboardStats: useDashboardStats(),
   };
 };
 describe('useDashboardStats', () => {
-  it('calculates task totals and failures correctly', async () => {
-    const { dashboardStats } = await setup();
+  it('calculates task totals and failures correctly', () => {
+    const { dashboardStats } = setup();
     expect(dashboardStats.totalTasks.value).toBe(2);
     expect(dashboardStats.completedTasks.value).toBe(2);
     expect(dashboardStats.failedTasksCount.value).toBe(1);
   });
-  it('calculates kappa and lightkeeper stats', async () => {
-    const { dashboardStats } = await setup();
+  it('calculates kappa and lightkeeper stats', () => {
+    const { dashboardStats } = setup();
     expect(dashboardStats.totalKappaTasks.value).toBe(1);
     expect(dashboardStats.completedKappaTasks.value).toBe(1);
     expect(dashboardStats.totalLightkeeperTasks.value).toBe(0);
     expect(dashboardStats.completedLightkeeperTasks.value).toBe(0);
   });
-  it('builds trader stats excluding invalid and failed tasks', async () => {
-    const { dashboardStats } = await setup();
+  it('builds trader stats excluding invalid and failed tasks', () => {
+    const { dashboardStats } = setup();
     expect(dashboardStats.traderStats.value).toEqual([
       {
         id: 'trader-1',
@@ -211,8 +213,8 @@ describe('useDashboardStats', () => {
       },
     ]);
   });
-  it('returns zero counters when tasks array is empty', async () => {
-    const { dashboardStats } = await setup({
+  it('returns zero counters when tasks array is empty', () => {
+    const { dashboardStats } = setup({
       tasks: [],
       objectives: [],
       traders: [],
@@ -233,7 +235,7 @@ describe('useDashboardStats', () => {
     expect(dashboardStats.totalLightkeeperTasks.value).toBe(0);
     expect(dashboardStats.traderStats.value).toEqual([]);
   });
-  it('handles all tasks invalid or failed correctly', async () => {
+  it('handles all tasks invalid or failed correctly', () => {
     const tasks: Task[] = [
       {
         id: 'task-fail-1',
@@ -250,7 +252,7 @@ describe('useDashboardStats', () => {
         objectives: [{ id: 'obj-fail-2', taskId: 'task-fail-2' }],
       },
     ];
-    const { dashboardStats } = await setup({
+    const { dashboardStats } = setup({
       tasks,
       objectives: [],
       traders: [{ id: 'trader-1', name: 'Trader One' }],
@@ -268,7 +270,7 @@ describe('useDashboardStats', () => {
     expect(dashboardStats.completedTasks.value).toBe(0);
     expect(dashboardStats.failedTasksCount.value).toBe(2);
   });
-  it('handles traders with zero valid tasks safely (no division by zero)', async () => {
+  it('handles traders with zero valid tasks safely (no division by zero)', () => {
     const tasks: Task[] = [
       {
         id: 'task-invalid',
@@ -278,7 +280,7 @@ describe('useDashboardStats', () => {
         objectives: [{ id: 'obj-invalid', taskId: 'task-invalid' }],
       },
     ];
-    const { dashboardStats } = await setup({
+    const { dashboardStats } = setup({
       tasks,
       objectives: [],
       traders: [{ id: 'trader-1', name: 'Trader One' }],
@@ -297,6 +299,28 @@ describe('useDashboardStats', () => {
     expect(traderStat).toBeUndefined();
     // Verify empty traderStats when all tasks are invalid
     expect(dashboardStats.traderStats.value).toEqual([]);
+  });
+  it('keeps trader stats tied to each dashboard progress fixture', async () => {
+    const fixtures = {
+      tasks: [
+        {
+          id: 'shared-task',
+          name: 'Shared Task',
+          factionName: 'Any',
+          trader: { id: 'trader-1', name: 'Trader One' },
+          objectives: [],
+        },
+      ],
+      traders: [{ id: 'trader-1', name: 'Trader One' }],
+    };
+    const [blocked, available] = await Promise.all([
+      setup({ ...fixtures, progressStore: { invalidTasks: { 'shared-task': { self: true } } } }),
+      setup({ ...fixtures, progressStore: { invalidTasks: {} } }),
+    ]);
+    expect(blocked.dashboardStats.traderStats.value).toEqual([]);
+    expect(available.dashboardStats.traderStats.value).toMatchObject([
+      { id: 'trader-1', totalTasks: 1, completedTasks: 0 },
+    ]);
   });
   it('uses needed-item objectives as the dashboard item source and stays reactive', async () => {
     const objectiveCounts = reactive<Record<string, number>>({
@@ -330,7 +354,7 @@ describe('useDashboardStats', () => {
         foundInRaid: false,
       },
     ];
-    const { dashboardStats } = await setup({
+    const { dashboardStats } = setup({
       objectives,
       neededItemTaskObjectives,
       progressStore: {
@@ -378,7 +402,7 @@ describe('useDashboardStats', () => {
         foundInRaid: false,
       },
     ];
-    const { dashboardStats } = await setup({
+    const { dashboardStats } = setup({
       neededItemTaskObjectives,
       progressStore: {
         invalidTasks: {},
@@ -425,7 +449,7 @@ describe('useDashboardStats', () => {
         foundInRaid: false,
       },
     ];
-    const { dashboardStats } = await setup({
+    const { dashboardStats } = setup({
       neededItemTaskObjectives,
       progressStore: {
         invalidTasks: {},
@@ -476,7 +500,7 @@ describe('useDashboardStats', () => {
         foundInRaid: false,
       },
     ];
-    const { dashboardStats } = await setup({
+    const { dashboardStats } = setup({
       neededItemTaskObjectives,
       progressStore: {
         invalidTasks: {},
@@ -529,7 +553,7 @@ describe('useDashboardStats', () => {
         foundInRaid: false,
       },
     ];
-    const { dashboardStats } = await setup({
+    const { dashboardStats } = setup({
       neededItemHideoutModules,
       progressStore: {
         invalidTasks: {},
@@ -551,7 +575,7 @@ describe('useDashboardStats', () => {
     await nextTick();
     expect(dashboardStats.completedHideoutItems.value).toBe(4);
   });
-  it('counts completed module items as fully collected while keeping them in totals', async () => {
+  it('counts completed module items as fully collected while keeping them in totals', () => {
     const neededItemHideoutModules: NeededItemHideoutModule[] = [
       {
         id: 'hideout-req-a',
@@ -598,7 +622,7 @@ describe('useDashboardStats', () => {
         foundInRaid: false,
       },
     ];
-    const { dashboardStats } = await setup({
+    const { dashboardStats } = setup({
       neededItemHideoutModules,
       progressStore: {
         invalidTasks: {},
@@ -618,7 +642,7 @@ describe('useDashboardStats', () => {
     expect(dashboardStats.totalHideoutItems.value).toBe(7);
     expect(dashboardStats.completedHideoutItems.value).toBe(4);
   });
-  it('excludes currency items from hideout item counts', async () => {
+  it('excludes currency items from hideout item counts', () => {
     const neededItemHideoutModules: NeededItemHideoutModule[] = [
       {
         id: 'hideout-req-a',
@@ -665,7 +689,7 @@ describe('useDashboardStats', () => {
         foundInRaid: false,
       },
     ];
-    const { dashboardStats } = await setup({
+    const { dashboardStats } = setup({
       neededItemHideoutModules,
       progressStore: {
         invalidTasks: {},
@@ -681,7 +705,7 @@ describe('useDashboardStats', () => {
     expect(dashboardStats.totalHideoutItems.value).toBe(5);
     expect(dashboardStats.completedHideoutItems.value).toBe(0);
   });
-  it('excludes tasks without assigned traders from traderStats but counts in totals', async () => {
+  it('excludes tasks without assigned traders from traderStats but counts in totals', () => {
     const tasks: Task[] = [
       {
         id: 'task-no-trader',
@@ -698,7 +722,7 @@ describe('useDashboardStats', () => {
         objectives: [{ id: 'obj-with-trader', taskId: 'task-with-trader' }],
       },
     ];
-    const { dashboardStats } = await setup({
+    const { dashboardStats } = setup({
       tasks,
       objectives: [],
       traders: [{ id: 'trader-1', name: 'Trader One' }],

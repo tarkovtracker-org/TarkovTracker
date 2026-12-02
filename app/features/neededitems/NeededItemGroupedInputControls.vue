@@ -6,7 +6,7 @@
         <span class="text-sm font-medium">{{ $t(row.labelKey) }}</span>
       </div>
       <div class="flex items-center gap-2">
-        <div class="bg-surface-700 flex items-center rounded-lg border border-white/20">
+        <div class="bg-surface-700 border-line-strong flex items-center rounded-lg border">
           <button
             type="button"
             :disabled="row.current <= 0"
@@ -20,7 +20,7 @@
             <UIcon name="i-mdi-minus" class="h-4 w-4" />
           </button>
           <div
-            class="bg-surface-800 flex h-8 min-w-16 items-center justify-center border-x border-white/20"
+            class="bg-surface-800 border-line-strong flex h-8 min-w-16 items-center justify-center border-x"
           >
             <input
               v-if="row.controller.isEditing.value"

@@ -23,7 +23,7 @@
     </figure>
     <figure class="flex min-w-0 flex-col gap-1.5">
       <div
-        class="bg-surface-950 flex h-40 w-full items-center justify-center rounded-sm border border-white/10 p-1.5"
+        class="bg-surface-950 border-line flex h-40 w-full items-center justify-center rounded-sm border p-1.5"
       >
         <img
           v-if="reference && !broken"

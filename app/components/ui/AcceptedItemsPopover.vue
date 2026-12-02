@@ -3,7 +3,7 @@
     <button
       type="button"
       :class="[
-        'focus-visible:ring-primary-500 inline-flex shrink-0 cursor-pointer items-center gap-0.5 rounded transition-colors hover:bg-white/10 focus:outline-none focus-visible:ring-2',
+        'focus-visible:ring-primary-500 hover:bg-state-pressed inline-flex shrink-0 cursor-pointer items-center gap-0.5 rounded transition-colors focus:outline-none focus-visible:ring-2',
         triggerClass,
       ]"
       :aria-label="

@@ -8,7 +8,7 @@
       <div
         v-for="n in resource.guide?.troubleshooting ?? 0"
         :key="n"
-        class="border-b border-white/5 pb-4 last:border-0 last:pb-0"
+        class="border-line-subtle border-b pb-4 last:border-0 last:pb-0"
       >
         <h3 class="text-surface-100 text-base font-semibold">
           {{ t(`page.resources.guides.${resource.slug}.troubleshooting_${n}_title`, '') }}

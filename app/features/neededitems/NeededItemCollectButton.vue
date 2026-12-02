@@ -6,7 +6,7 @@
       wide ? 'w-full px-3' : 'w-8',
       collected
         ? 'bg-success-600 border-success-500 hover:bg-success-700 text-white'
-        : 'bg-surface-700 text-surface-200 hover:bg-surface-600 light:hover:text-surface-50 border-white/15 hover:text-white',
+        : 'bg-surface-700 text-surface-200 hover:bg-surface-600 light:hover:text-surface-50 border-line-strong hover:text-white',
     ]"
     :title="label"
     :aria-label="label"

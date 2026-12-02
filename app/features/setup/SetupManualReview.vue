@@ -1,6 +1,6 @@
 <template>
   <section
-    class="bg-surface-900/90 space-y-5 rounded-xl border border-white/10 p-5 shadow-sm sm:p-6"
+    class="bg-surface-900/90 border-line space-y-5 rounded-xl border p-5 shadow-sm sm:p-6"
     :aria-label="$t('setup.steps.catch_up')"
   >
     <div v-if="!catalogReady" class="text-surface-400 text-sm" role="status">
@@ -51,7 +51,9 @@
           </UButton>
         </template>
       </UAlert>
-      <div class="flex flex-wrap items-center justify-between gap-3 border-t border-white/8 pt-4">
+      <div
+        class="border-line-subtle flex flex-wrap items-center justify-between gap-3 border-t pt-4"
+      >
         <div class="flex flex-wrap items-center gap-3">
           <UButton
             v-if="showClearButton"

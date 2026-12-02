@@ -3,7 +3,7 @@
     <PageHeader :title="$t('setup.title')" :description="$t('setup.entry_description')">
       <template v-if="showHeaderModeBadge" #actions>
         <div
-          class="bg-surface-900/90 inline-flex items-center gap-2 rounded-lg border border-white/10 px-3 py-1.5 text-xs"
+          class="bg-surface-900/90 border-line inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs"
         >
           <GameModeBadge :mode="mode" class="-my-1.5" />
           <span class="text-surface-200 font-medium">
@@ -68,7 +68,9 @@
           @finish-after-failure="finishAfterFailure"
         />
         <p v-if="manualDirty" class="text-surface-400 text-xs">{{ $t('setup.draft_pending') }}</p>
-        <div class="flex flex-wrap items-center justify-between gap-2 border-t border-white/8 pt-4">
+        <div
+          class="border-line-subtle flex flex-wrap items-center justify-between gap-2 border-t pt-4"
+        >
           <UButton
             color="neutral"
             variant="ghost"

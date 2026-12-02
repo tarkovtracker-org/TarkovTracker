@@ -4,14 +4,14 @@
       {{ formatNumber(currentCount) }} {{ t('page.tasks.questcard.of') }}
       {{ formatNumber(neededCount) }}
     </span>
-    <div class="flex items-center rounded-md border border-white/10 bg-white/5">
+    <div class="border-line flex items-center rounded-md border bg-white/5">
       <AppTooltip :text="t('page.tasks.questcard.decrease')">
         <span class="inline-flex">
           <button
             type="button"
             :disabled="disabled || countDisabled || currentCount <= 0"
             :aria-label="t('page.tasks.questcard.decrease')"
-            class="focus-visible:ring-primary-500 focus-visible:ring-offset-surface-900 text-surface-300 flex h-7 w-7 items-center justify-center rounded-l-md transition-colors hover:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 active:bg-white/15 disabled:cursor-not-allowed disabled:opacity-50"
+            class="focus-visible:ring-primary-500 focus-visible:ring-offset-surface-900 text-surface-300 hover:bg-state-pressed active:bg-state-pressed flex h-7 w-7 items-center justify-center rounded-l-md transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
             @click="$emit('decrease')"
           >
             <UIcon name="i-mdi-minus" aria-hidden="true" class="h-4 w-4" />
@@ -20,7 +20,7 @@
       </AppTooltip>
       <div
         v-if="!isEditing"
-        class="text-surface-100 flex h-7 min-w-14 items-center justify-center px-2 text-[11px] font-semibold tabular-nums hover:bg-white/10"
+        class="text-surface-100 hover:bg-state-pressed flex h-7 min-w-14 items-center justify-center px-2 text-[11px] font-semibold tabular-nums"
         :title="t('page.tasks.questcard.click_to_edit')"
         @click="startEditing"
       >
@@ -33,7 +33,7 @@
           type="number"
           :min="0"
           :max="neededCount"
-          class="focus:border-surface-400 text-surface-100 h-6 w-10 rounded border border-white/20 bg-white/10 px-1 text-center text-[11px] font-semibold tabular-nums focus:outline-none"
+          class="focus:border-surface-400 text-surface-100 border-line-strong h-6 w-10 rounded border bg-white/10 px-1 text-center text-[11px] font-semibold tabular-nums focus:outline-none"
           @blur="commitEdit"
           @keydown.enter="commitEdit"
           @keydown.escape="cancelEdit"
@@ -48,7 +48,7 @@
             type="button"
             :disabled="disabled || countDisabled || currentCount >= neededCount"
             :aria-label="t('page.tasks.questcard.increase')"
-            class="focus-visible:ring-primary-500 focus-visible:ring-offset-surface-900 text-surface-300 flex h-7 w-7 items-center justify-center rounded-r-md transition-colors hover:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 active:bg-white/15 disabled:cursor-not-allowed disabled:opacity-50"
+            class="focus-visible:ring-primary-500 focus-visible:ring-offset-surface-900 text-surface-300 hover:bg-state-pressed active:bg-state-pressed flex h-7 w-7 items-center justify-center rounded-r-md transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
             @click="$emit('increase')"
           >
             <UIcon name="i-mdi-plus" aria-hidden="true" class="h-4 w-4" />
@@ -76,7 +76,7 @@
         :class="
           resolvedIsComplete
             ? 'bg-success-600 border-success-500 hover:bg-success-500 text-white'
-            : 'text-surface-300 border-white/10 bg-white/5 hover:bg-white/10'
+            : 'text-surface-300 border-line hover:bg-state-pressed bg-white/5'
         "
         @click="$emit('toggle')"
       >

@@ -203,7 +203,7 @@
   };
   const getModePanelClass = (mode: DisplayNameMode) => {
     if (currentGameMode.value !== mode) {
-      return 'border-white/8 bg-surface-950/40';
+      return 'border-line-subtle bg-surface-950/40';
     }
     if (mode === GAME_MODES.PVE) {
       return 'border-pve-500/30 bg-pve-950/15 ring-1 ring-pve-500/20';

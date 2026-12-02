@@ -199,7 +199,7 @@
     ensureNeededItemsData,
   } = useNeededItems({ perfDebug, search, t });
   const statePanelClass =
-    'bg-surface-900 text-surface-400 flex items-center justify-center rounded-lg border border-white/10 p-8';
+    'bg-surface-900 text-surface-400 flex items-center justify-center rounded-lg border border-line p-8';
   const selectedNeededItemsView = computed<'combined' | 'grid' | 'list'>(() => {
     if (groupByItem.value) {
       return 'combined';

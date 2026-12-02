@@ -3,7 +3,7 @@
     <!-- Skip navigation link for accessibility -->
     <a
       href="#main-content"
-      class="focus:bg-primary-600 sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-16 focus:z-100 focus:rounded focus:px-4 focus:py-2 focus:text-white focus:shadow-lg"
+      class="focus:bg-primary-600 sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-16 focus:z-(--z-spotlight) focus:rounded focus:px-4 focus:py-2 focus:text-white focus:shadow-lg"
     >
       Skip to main content
     </a>

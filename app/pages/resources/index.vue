@@ -72,10 +72,7 @@
           </div>
         </section>
       </div>
-      <div
-        v-else
-        class="bg-surface-900/60 rounded-2xl border border-white/10 px-6 py-10 text-center"
-      >
+      <div v-else class="bg-surface-900/60 border-line rounded-2xl border px-6 py-10 text-center">
         <UIcon name="i-mdi-magnify-close" class="text-surface-500 mx-auto mb-3 h-10 w-10" />
         <p class="text-surface-300 text-sm sm:text-base">
           {{ t('page.resources.no_results', 'No resources match your search.') }}
@@ -90,7 +87,7 @@
         />
       </div>
       <section
-        class="bg-surface-900/50 w-full rounded-2xl border border-dashed border-white/10 px-5 py-5 sm:px-6"
+        class="bg-surface-900/50 border-line w-full rounded-2xl border border-dashed px-5 py-5 sm:px-6"
       >
         <div class="flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div class="min-w-0 space-y-1">

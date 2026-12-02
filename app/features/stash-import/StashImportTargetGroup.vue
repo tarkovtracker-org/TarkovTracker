@@ -1,6 +1,6 @@
 <template>
   <li class="border-surface-700 bg-surface-850 overflow-hidden rounded-md border">
-    <div class="flex items-center gap-3 border-b border-white/5 px-3 py-2">
+    <div class="border-line-subtle flex items-center gap-3 border-b px-3 py-2">
       <StashCellThumb v-if="thumb" class="size-9" :bitmap="bitmap" :cell="thumb" />
       <span class="min-w-0 flex-1">
         <span class="text-surface-100 block truncate text-sm font-semibold">{{ name }}</span>

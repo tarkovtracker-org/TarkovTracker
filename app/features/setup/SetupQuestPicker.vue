@@ -34,7 +34,7 @@
     </p>
     <ul
       v-if="matchRows.length"
-      class="bg-surface-950/55 divide-surface-800 divide-y rounded-lg border border-white/8"
+      class="bg-surface-950/55 divide-surface-800 border-line-subtle divide-y rounded-lg border"
     >
       <li
         v-for="row in matchRows"
@@ -73,7 +73,7 @@
       <p class="text-surface-300 text-xs font-semibold uppercase">
         {{ $t('setup.selected_quests_heading', { count: selectedRows.length }) }}
       </p>
-      <ul class="bg-surface-950/60 divide-surface-800 divide-y rounded-lg border border-white/10">
+      <ul class="bg-surface-950/60 divide-surface-800 border-line divide-y rounded-lg border">
         <li
           v-for="row in selectedRows"
           :key="row.id"

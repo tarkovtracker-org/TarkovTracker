@@ -7,8 +7,8 @@
     class="border leading-none"
     :class="
       isOpen
-        ? 'light:bg-surface-700/70 light:text-surface-50 border-white/20 bg-white/10 text-white'
-        : 'text-surface-200 border-white/10'
+        ? 'light:bg-surface-700/70 light:text-surface-50 border-line-strong bg-white/10 text-white'
+        : 'text-surface-200 border-line'
     "
     :aria-label="label"
     :aria-expanded="isOpen"

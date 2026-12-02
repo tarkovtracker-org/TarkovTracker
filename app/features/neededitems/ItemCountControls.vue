@@ -1,6 +1,6 @@
 <template>
   <div class="flex items-center gap-1">
-    <div class="bg-surface-700 flex items-center rounded-md border border-white/15 shadow-sm">
+    <div class="bg-surface-700 border-line-strong flex items-center rounded-md border shadow-sm">
       <button
         type="button"
         :disabled="disabled || !canDecrease"
@@ -13,7 +13,7 @@
         <UIcon name="i-mdi-minus" :class="sizeClasses.icon" />
       </button>
       <div
-        class="bg-surface-800 flex items-center justify-center border-x border-white/15"
+        class="bg-surface-800 border-line-strong flex items-center justify-center border-x"
         :class="sizeClasses.value"
       >
         <template v-if="isEditing">
@@ -67,7 +67,7 @@
         sizeClasses.button,
         isComplete
           ? 'bg-success-600 border-success-500 hover:bg-success-700 text-white'
-          : 'bg-surface-700 text-surface-200 hover:bg-surface-600 light:hover:text-surface-50 border-white/15 hover:text-white',
+          : 'bg-surface-700 text-surface-200 hover:bg-surface-600 light:hover:text-surface-50 border-line-strong hover:text-white',
       ]"
       @click="$emit('toggle')"
     >
