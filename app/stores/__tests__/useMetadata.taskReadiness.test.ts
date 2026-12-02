@@ -48,13 +48,26 @@ describe('metadata task readiness ownership', () => {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
-  it('loads the task identity ledger through task-core and retains it through legacy cache reads', async () => {
+  it('checks the live ledger after legacy or empty cached task-core data', async () => {
     const taskIdAliases = parseTaskIdAliases(taskAliasesFixture);
     const catalog = { tasks: [], maps: [], traders: [] };
+    store.processTasksCoreData(catalog);
+    store.processTasksCoreData({
+      ...catalog,
+      taskIdAliases: {
+        schemaVersion: 1,
+        modes: {
+          regular: { tasks: {}, objectives: {} },
+          pve: { tasks: {}, objectives: {} },
+          'pvp-season': { tasks: {}, objectives: {} },
+        },
+      },
+    });
     vi.mocked(store.fetchTasksCoreData).mockImplementationOnce(async () => {
-      store.processTasksCoreData({ ...catalog, taskIdAliases });
+      store.processTasksCoreData({ ...catalog, taskIdAliases }, true);
     });
     await expect(store.loadTaskIdAliases()).resolves.toEqual(taskIdAliases);
+    expect(store.fetchTasksCoreData).toHaveBeenCalledWith(true);
     store.processTasksCoreData(catalog);
     await expect(store.loadTaskIdAliases()).resolves.toEqual(taskIdAliases);
     expect(store.fetchTasksCoreData).toHaveBeenCalledTimes(1);

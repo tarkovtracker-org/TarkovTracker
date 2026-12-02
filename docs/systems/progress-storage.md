@@ -266,6 +266,9 @@ PR. The browser reads the ledger from tasks-core. Signed-in startup and realtime
 reconciliation wait for it when placeholder keys are present. Those paths apply the shared
 identity rules to the original entry clocks before applying results. Availability confirmations
 are deduplicated by canonical ID before imposing the final count and byte limits.
+Cached task-core data cannot establish that the ledger is empty. Startup keeps the original
+recovery copies so it can rerun the merge if only the cloud copy reveals a placeholder ID.
+Recovery retains both identity keys and the extra confirmation candidates until the cloud merge.
 
 Before activation, cover the remaining progress, profile, archive, backup, import and sharing
 readers. Preserve source clocks throughout.

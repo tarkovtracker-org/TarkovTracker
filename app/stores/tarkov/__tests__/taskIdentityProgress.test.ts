@@ -61,21 +61,24 @@ describe('browser task identity reconciliation', () => {
       [taskId]: { complete: false, timestamp: 55 },
     });
   });
-  it('rekeys the retained reset epoch without restoring earlier fields', () => {
-    const current = modeProgress({
-      progressEpoch: 2,
-      taskObjectives: { [retiredObjective]: { count: 0, timestamp: 3 } },
-    });
-    const previous = modeProgress({
-      progressEpoch: 1,
-      taskCompletions: { [taskId]: { complete: true, timestamp: 50 } },
-      taskObjectives: { [objectiveId]: { complete: true, count: 8, timestamp: 50 } },
-    });
-    const resolved = reconcile(previous, current);
-    expect(resolved.progressEpoch).toBe(2);
-    expect(resolved.taskCompletions).toEqual({});
-    expect(resolved.taskObjectives).toEqual({ [objectiveId]: { count: 0, timestamp: 3 } });
-  });
+  it.each([false, true])(
+    'keeps the newer reset epoch regardless of input order (%s)',
+    (reverse) => {
+      const current = modeProgress({
+        progressEpoch: 2,
+        taskObjectives: { [retiredObjective]: { count: 0, timestamp: 3 } },
+      });
+      const previous = modeProgress({
+        progressEpoch: 1,
+        taskCompletions: { [taskId]: { complete: true, timestamp: 50 } },
+        taskObjectives: { [objectiveId]: { complete: true, count: 8, timestamp: 50 } },
+      });
+      const resolved = reverse ? reconcile(previous, current) : reconcile(current, previous);
+      expect(resolved.progressEpoch).toBe(2);
+      expect(resolved.taskCompletions).toEqual({});
+      expect(resolved.taskObjectives).toEqual({ [objectiveId]: { count: 0, timestamp: 3 } });
+    }
+  );
   it('collapses duplicates before bounding confirmations retained from disk', () => {
     const stored = {
       [taskId]: { requirements: 'current', timestamp: 3000 },

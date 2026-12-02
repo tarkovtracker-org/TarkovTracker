@@ -1573,6 +1573,88 @@ describe('useTarkov sync integration', () => {
       })
     );
   });
+  it.each([false, true])(
+    'compares original recovery clocks when only cloud has the alias: %s',
+    async (onlyCloudHasAlias) => {
+      const ledger = parseTaskIdAliases(taskAliasesFixture);
+      if (onlyCloudHasAlias) {
+        metadataStoreMock.loadTaskIdAliases.mockImplementationOnce(async () => {
+          metadataStoreMock.taskIdAliases = ledger;
+          return ledger;
+        });
+      } else metadataStoreMock.taskIdAliases = ledger;
+      const retired = 'placeholder_honest_review';
+      const canonical = ledger.modes.regular.tasks[retired]!;
+      const localId = onlyCloudHasAlias ? canonical : retired;
+      const remoteId = onlyCloudHasAlias ? retired : canonical;
+      const former = {
+        ...defaultState.pvp,
+        taskCompletions: { [localId]: { complete: true, timestamp: 40 } },
+      };
+      const latest = {
+        ...defaultState.pvp,
+        taskCompletions: { [localId]: { complete: false, failed: false } },
+      };
+      localStorage.setItem(
+        `${STORAGE_KEYS.progressRecoveryPrefix}user-1`,
+        JSON.stringify({
+          _userId: 'user-1',
+          _timestamp: SESSION_BASE_MS - 1000,
+          data: { ...defaultState, pvp: former },
+        })
+      );
+      seedOwnedEnvelope('user-1', { pvp: latest });
+      modeProgressResult.data = [
+        modeRow('pvp', {
+          ...defaultState.pvp,
+          taskCompletions: { [remoteId]: { complete: false, failed: false, timestamp: 20 } },
+        }),
+      ];
+      await initializeTarkovSync();
+      expect(useTarkovStore().pvp.taskCompletions).toEqual({
+        [canonical]: {
+          complete: false,
+          failed: false,
+          ...(onlyCloudHasAlias ? {} : { timestamp: 20 }),
+        },
+      });
+    }
+  );
+  it.each([false, true])(
+    'retains unrelated confirmations with another recovery copy: %s',
+    async (hasRecoveryCopy) => {
+      const ledger = parseTaskIdAliases(taskAliasesFixture);
+      metadataStoreMock.taskIdAliases = ledger;
+      const retired = 'placeholder_honest_review';
+      const canonical = ledger.modes.regular.tasks[retired]!;
+      const taskAvailability = {
+        [canonical]: { requirements: 'current', timestamp: 3000 },
+        [retired]: { requirements: 'retired', timestamp: 2000 },
+        ...Object.fromEntries(
+          Array.from({ length: 999 }, (_, index) => [
+            'other-' + index,
+            { requirements: 'kept', timestamp: index },
+          ])
+        ),
+      };
+      seedOwnedEnvelope('user-1', { pvp: { ...defaultState.pvp, level: 2, taskAvailability } });
+      if (hasRecoveryCopy) {
+        localStorage.setItem(
+          `${STORAGE_KEYS.progressRecoveryPrefix}user-1`,
+          JSON.stringify({
+            _userId: 'user-1',
+            _timestamp: SESSION_BASE_MS - 1000,
+            data: defaultState,
+          })
+        );
+      }
+      await initializeTarkovSync();
+      const confirmations = useTarkovStore().pvp.taskAvailability!;
+      expect(Object.keys(confirmations)).toHaveLength(1000);
+      expect(confirmations['other-0']).toEqual(taskAvailability['other-0']);
+      expect(confirmations).not.toHaveProperty(retired);
+    }
+  );
   it('keeps a newer uncheck and reduced count when realtime receives a retired ID', async () => {
     const ledger = parseTaskIdAliases(taskAliasesFixture);
     metadataStoreMock.taskIdAliases = ledger;

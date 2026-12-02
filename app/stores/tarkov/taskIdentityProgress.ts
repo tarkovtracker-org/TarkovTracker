@@ -92,6 +92,64 @@ const replaceTaskRecords = (
     ),
   };
 };
+type Clocked = { timestamp?: number };
+const orderCopies = <T extends Clocked>(previous: T, current: T): [T, T] => {
+  const left = previous.timestamp;
+  const right = current.timestamp;
+  if (left !== undefined && right !== undefined && left > right) return [current, previous];
+  return [previous, current];
+};
+const mergeSparseCopies = <T extends Clocked>(older: T, newer: T): T => {
+  const result = { ...older, ...newer };
+  if (!Object.hasOwn(newer, 'timestamp')) Reflect.deleteProperty(result, 'timestamp');
+  return result;
+};
+const recoverIdentityCopy = <T extends Clocked>(
+  previous: T | undefined,
+  current: T | undefined,
+  choose: (older: T, newer: T) => T
+): T | undefined =>
+  previous && current ? choose(...orderCopies(previous, current)) : (current ?? previous);
+const keepIdentityCopies = <T extends Clocked>(
+  merged: Record<string, T>,
+  previous: Record<string, T>,
+  current: Record<string, T>,
+  ids: readonly string[],
+  choose: (older: T, newer: T) => T
+): Record<string, T> => {
+  const records = { ...merged };
+  for (const id of ids) {
+    const retained = recoverIdentityCopy(previous[id], current[id], choose);
+    if (retained) records[id] = retained;
+  }
+  return records;
+};
+/** Keep alias and canonical records separate until the cloud copy can participate in resolution. */
+export const retainRecoveryTaskIdentitySources = (
+  merged: UserProgressData,
+  previous: UserProgressData,
+  current: UserProgressData,
+  aliases?: TaskIdAliasMapping
+): UserProgressData => {
+  if (!aliases) return merged;
+  return {
+    ...merged,
+    taskCompletions: keepIdentityCopies(
+      merged.taskCompletions,
+      previous.taskCompletions,
+      current.taskCompletions,
+      Object.entries(aliases.tasks).flat(),
+      (_older, newer) => newer
+    ),
+    taskObjectives: keepIdentityCopies(
+      merged.taskObjectives,
+      previous.taskObjectives,
+      current.taskObjectives,
+      Object.entries(aliases.objectives).flatMap(([source, target]) => [source, target.id]),
+      mergeSparseCopies
+    ),
+  };
+};
 /** Resolve each mapped family from the original snapshots, before ordinary merge rules can alter it. */
 export const reconcileModeTaskIdentities = (
   merged: UserProgressData,

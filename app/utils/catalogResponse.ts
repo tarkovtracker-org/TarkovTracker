@@ -5,6 +5,8 @@ type CatalogResponseSnapshot = {
   purgeGeneration: number;
 };
 const snapshots = new WeakMap<object, CatalogResponseSnapshot>();
+export const isStaleTarkovCatalog = (payload: object): boolean =>
+  snapshots.get(toRaw(payload))?.status === 'STALE';
 /** A PRECOMPUTE response consulted the active release pointer during this request. */
 export const catalogSnapshotAfterPurge = (
   payload: object,

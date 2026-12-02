@@ -113,13 +113,13 @@ const newerConfirmation = (
   if (!local || !remote) return local ?? remote;
   return remote.timestamp >= local.timestamp ? remote : local;
 };
-/** Last write wins per task, on the confirmation's own clock, independent of task status. */
-export const mergeTaskAvailabilityCandidates = (
+export const mergeTaskAvailabilityCandidatesWithAllowance = (
   local: UserProgressData['taskAvailability'],
-  remote: UserProgressData['taskAvailability']
+  remote: UserProgressData['taskAvailability'],
+  aliasAllowance: number
 ): ConfirmationMap => {
-  const safeLocal = taskAvailabilityCandidates(local);
-  const safeRemote = taskAvailabilityCandidates(remote);
+  const safeLocal = taskAvailabilityCandidates(local, aliasAllowance);
+  const safeRemote = taskAvailabilityCandidates(remote, aliasAllowance);
   const merged: [string, TaskAvailabilityConfirmation][] = [];
   for (const taskId of new Set([...Object.keys(safeLocal), ...Object.keys(safeRemote)])) {
     const winner = newerConfirmation(
@@ -128,8 +128,13 @@ export const mergeTaskAvailabilityCandidates = (
     )!;
     merged.push([taskId, { ...winner }]);
   }
-  return Object.fromEntries(merged.sort(newestFirst).slice(0, MAX_CONFIRMATIONS));
+  return Object.fromEntries(merged.sort(newestFirst).slice(0, MAX_CONFIRMATIONS + aliasAllowance));
 };
+/** Last write wins per task, on the confirmation's own clock, independent of task status. */
+export const mergeTaskAvailabilityCandidates = (
+  local: UserProgressData['taskAvailability'],
+  remote: UserProgressData['taskAvailability']
+): ConfirmationMap => mergeTaskAvailabilityCandidatesWithAllowance(local, remote, 0);
 /** Select per-task winners before imposing the final byte budget. */
 export const mergeTaskAvailability = (
   local: UserProgressData['taskAvailability'],

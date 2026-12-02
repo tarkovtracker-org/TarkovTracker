@@ -75,12 +75,16 @@ export type StartupLoadContext = {
   userId: string;
   account: Pick<SupabaseUser, 'createdAt' | 'providers'>;
   isCurrent: StartupOwnershipGuard;
-  preservedSnapshot: PersistedProgressSnapshot | null;
+  preservedSnapshots: readonly (PersistedProgressSnapshot | null)[];
+  selectPreservedSnapshot: (ledger?: TaskIdAliases | null) => PersistedProgressSnapshot | null;
   notifyLocalIgnored: (reason: LocalIgnoredReason) => void;
   showLoadFailed: () => void;
   readTaskIdAliases: (
     needsAliases: () => boolean
   ) => TaskIdAliases | null | undefined | Promise<TaskIdAliases | null>;
+};
+type LocalStartupContext = StartupLoadContext & {
+  preservedSnapshot: PersistedProgressSnapshot | null;
 };
 type StartupResolutionContext = StartupLoadContext & { taskIdAliases?: TaskIdAliases | null };
 type UserProgressRow = {
@@ -195,7 +199,7 @@ const adoptPersistedProgress = (ctx: StartupLoadContext, local: LocalProgress): 
   return adopted;
 };
 /** Adopt the snapshot preserved across an auth handoff, else this user's persisted progress. */
-const adoptStoredProgress = (ctx: StartupLoadContext, local: LocalProgress): LocalProgress =>
+const adoptStoredProgress = (ctx: LocalStartupContext, local: LocalProgress): LocalProgress =>
   ctx.preservedSnapshot
     ? adoptPreservedSnapshot(ctx, local, ctx.preservedSnapshot)
     : adoptPersistedProgress(ctx, local);
@@ -223,7 +227,7 @@ const discardUnpersistedProgress = (
   ctx.notifyLocalIgnored('unsaved');
   return { ...local, state: ctx.store.$state, hasProgress: hasProgress(ctx.store.$state) };
 };
-const resolveLocalProgress = (ctx: StartupLoadContext): LocalProgress | null => {
+const resolveLocalProgress = (ctx: LocalStartupContext): LocalProgress | null => {
   const meta = readLocalMeta(ctx.preservedSnapshot);
   const shouldPersistSanitized = hasDeprecatedTarkovDevProfileData(ctx.store.$state);
   if (!discardForeignProgress(ctx, meta?.storedUserId ?? null)) return null;
@@ -675,30 +679,51 @@ const needsOwnershipPersist = (local: LocalProgress, resolved: UserState | null)
   if (!local.meta) return false;
   return local.shouldPersistSanitized || (local.meta.storedUserId === null && resolved !== null);
 };
+const localProgressForLedger = (ctx: StartupLoadContext, ledger?: TaskIdAliases | null) =>
+  resolveLocalProgress({ ...ctx, preservedSnapshot: ctx.selectPreservedSnapshot(ledger) });
+const prepareLocalStartup = (ctx: StartupLoadContext, ledger?: TaskIdAliases | null) => {
+  ensureCurrent(ctx);
+  const local = localProgressForLedger(ctx, ledger);
+  if (local) progressStorageSerializer.retainBaseline(ctx.userId, local.state);
+  return local;
+};
+const completeStartupAliasLookup = async (
+  ctx: StartupLoadContext,
+  remote: RemoteProgress | null,
+  initial: LocalProgress,
+  known?: TaskIdAliases | null
+) => {
+  const ledger =
+    known === undefined ? await ctx.readTaskIdAliases(() => needsRemoteTaskAliases(remote)) : known;
+  ensureCurrent(ctx);
+  return { ledger, local: ledger === known ? initial : localProgressForLedger(ctx, ledger) };
+};
+const persistStartupOwnership = async (
+  ctx: StartupLoadContext,
+  local: LocalProgress,
+  resolution: Resolution
+) => {
+  if (!needsOwnershipPersist(local, resolution.state)) return;
+  await persistLocalOwnership(ctx, resolution.state ?? local.state, local.meta?.timestamp ?? null);
+  ensureCurrent(ctx);
+};
 const loadStartupProgress = async (ctx: StartupLoadContext): Promise<StartupLoadResult> => {
-  const local = resolveLocalProgress(ctx);
-  if (!local) return FAILED;
-  progressStorageSerializer.retainBaseline(ctx.userId, local.state);
-  logger.debug('[TarkovStore] Initial load starting...', {
-    userId: ctx.userId,
-    hasLocalProgress: local.hasProgress,
-  });
+  const lookup = ctx.readTaskIdAliases(() => needsLocalTaskAliases(ctx));
+  const initialLedger = lookup instanceof Promise ? await lookup : lookup;
+  const initialLocal = prepareLocalStartup(ctx, initialLedger);
+  if (!initialLocal) return FAILED;
   const loaded = await loadRemoteProgress(ctx);
   if (!loaded.ok) return FAILED;
-  const taskIdAliases = await ctx.readTaskIdAliases(() =>
-    needsStartupTaskAliases(local, loaded.remote)
+  const { ledger: taskIdAliases, local } = await completeStartupAliasLookup(
+    ctx,
+    loaded.remote,
+    initialLocal,
+    initialLedger
   );
-  ensureCurrent(ctx);
+  if (!local) return FAILED;
   const resolution = await resolveStartupProgress({ ...ctx, taskIdAliases }, local, loaded.remote);
   if (!resolution) return FAILED;
-  if (needsOwnershipPersist(local, resolution.state)) {
-    await persistLocalOwnership(
-      ctx,
-      resolution.state ?? local.state,
-      local.meta?.timestamp ?? null
-    );
-    ensureCurrent(ctx);
-  }
+  await persistStartupOwnership(ctx, local, resolution);
   logger.debug('[TarkovStore] Initial load complete');
   return {
     hadRemoteData: loaded.hadRemoteData,
@@ -709,11 +734,16 @@ const loadStartupProgress = async (ctx: StartupLoadContext): Promise<StartupLoad
     ok: true,
   };
 };
-const needsStartupTaskAliases = (local: LocalProgress, remote: RemoteProgress | null): boolean =>
+const needsLocalTaskAliases = (ctx: StartupLoadContext): boolean =>
   GAME_MODE_VALUES.some(
     (mode) =>
-      hasPlaceholderTaskProgress(local.state[mode], local.confirmationCandidates?.[mode]) ||
-      hasPlaceholderTaskProgress(remote?.state[mode], remote?.modes.data[mode]?.taskAvailability)
+      ctx.preservedSnapshots.some((snapshot) =>
+        hasPlaceholderTaskProgress(snapshot?.state[mode], snapshot?.confirmationCandidates?.[mode])
+      ) || hasPlaceholderTaskProgress(ctx.store.$state[mode])
+  );
+const needsRemoteTaskAliases = (remote: RemoteProgress | null): boolean =>
+  GAME_MODE_VALUES.some((mode) =>
+    hasPlaceholderTaskProgress(remote?.state[mode], remote?.modes.data[mode]?.taskAvailability)
   );
 /**
  * Load, reconcile, and persist startup progress before sync starts, so an empty local state can
