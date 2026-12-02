@@ -1,7 +1,7 @@
 <template>
   <div class="bg-surface-900 flex min-h-screen items-center justify-center px-4">
     <UCard
-      class="bg-surface-900 w-full max-w-md border border-white/10 shadow-2xl"
+      class="bg-surface-900 border-line w-full max-w-md border shadow-2xl"
       :ui="{ body: 'p-8' }"
     >
       <div class="flex flex-col items-center space-y-3 text-center">

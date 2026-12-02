@@ -1,5 +1,5 @@
 <template>
-  <div class="bg-surface-950/60 space-y-3 rounded-lg border border-white/8 p-3.5">
+  <div class="bg-surface-950/60 border-line-subtle space-y-3 rounded-lg border p-3.5">
     <div class="flex flex-wrap items-center justify-between gap-2">
       <p class="text-surface-100 text-xs font-semibold">
         {{ $t('settings.tarkov_dev_import.guided_lookup_title') }}

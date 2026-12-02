@@ -19,9 +19,7 @@
         :data-objective-ids="getRowObjectiveIds(row).join(',')"
         class="flex w-full max-w-full flex-wrap items-center gap-1.5 rounded-md border px-1.5 py-1 transition-colors"
         :class="[
-          row.allComplete
-            ? 'border-success-500/50 bg-success-500/10'
-            : 'border-white/10 bg-white/5',
+          row.allComplete ? 'border-success-500/50 bg-success-500/10' : 'border-line bg-white/5',
           isParentTaskLocked ? 'opacity-70' : '',
         ]"
       >
@@ -54,9 +52,11 @@
         <AppTooltip v-if="rowHasMapLocation(row)" :text="t('page.tasks.questcard.jump_to_map')">
           <button
             type="button"
-            class="focus-visible:ring-primary-500 focus-visible:ring-offset-surface-900 text-surface-300 flex h-7 w-7 items-center justify-center rounded-md border border-white/10 bg-white/5 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+            class="focus-visible:ring-primary-500 focus-visible:ring-offset-surface-900 text-surface-300 border-line flex h-7 w-7 items-center justify-center rounded-md border bg-white/5 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
             :class="
-              isJumpToMapDisabledForRow(row) ? 'cursor-not-allowed opacity-50' : 'hover:bg-white/10'
+              isJumpToMapDisabledForRow(row)
+                ? 'cursor-not-allowed opacity-50'
+                : 'hover:bg-state-pressed'
             "
             :aria-label="t('page.tasks.questcard.jump_to_map')"
             :disabled="isJumpToMapDisabledForRow(row)"

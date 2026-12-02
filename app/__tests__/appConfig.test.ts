@@ -19,9 +19,11 @@ describe('app config theme guards', () => {
     slots: Record<string, string>;
     compoundVariants: { color?: string; class: Record<string, string> }[];
   };
+  let uiRaw: Record<string, unknown>;
   beforeAll(async () => {
     vi.stubGlobal('defineAppConfig', (config: Record<string, unknown>) => config);
     const { default: appConfig } = await import('@/app.config');
+    uiRaw = appConfig.ui as Record<string, unknown>;
     const ui = appConfig.ui as {
       colors: typeof colors;
       badge: typeof badge;
@@ -60,5 +62,50 @@ describe('app config theme guards', () => {
     expect(checkbox.compoundVariants.map((entry) => entry.color)).toEqual(['success']);
     // A global dark tick makes the info checkbox's checked state only 1.52:1 in light mode.
     expect(checkbox.slots.icon).toBe('h-4 w-4');
+  });
+  it('uses valid Nuxt UI v4 slot names without legacy v2/v3 popper or trigger keys', () => {
+    const popover = uiRaw.popover as Record<string, unknown>;
+    const select = uiRaw.select as { popper?: unknown; slots: Record<string, string> };
+    const dropdownMenu = uiRaw.dropdownMenu as { slots: Record<string, string> };
+    const modal = uiRaw.modal as { slots: Record<string, string> };
+    expect(uiRaw.header).toBeUndefined();
+    expect(popover.popper).toBeUndefined();
+    expect(select.popper).toBeUndefined();
+    expect(select.slots.input).toBeUndefined();
+    expect(select.slots.options).toBeUndefined();
+    expect(select.slots.content).toContain('z-(--z-popover)');
+    expect(dropdownMenu.slots.trigger).toBeUndefined();
+    expect(modal.slots.content).toContain('z-(--z-modal)');
+    expect(modal.slots.content).not.toContain('pointer-events-none');
+    expect(modal.slots.wrapper).not.toContain('max-w-md');
+  });
+  it('defines global defaults for toast, toaster, card, tabs, kbd, skeleton, and formField', () => {
+    const toast = uiRaw.toast as { slots: Record<string, string> };
+    const toaster = uiRaw.toaster as { slots: Record<string, string> };
+    const card = uiRaw.card as {
+      slots: Record<string, string>;
+      variants: { variant: Record<string, { root: string }> };
+    };
+    const tabs = uiRaw.tabs as { slots: Record<string, string> };
+    const kbd = uiRaw.kbd as { base: string };
+    const skeleton = uiRaw.skeleton as { base: string };
+    const formField = uiRaw.formField as { slots: Record<string, string> };
+    expect(toast.slots.root).toContain('bg-surface-900');
+    expect(toaster.slots.viewport).toContain('z-(--z-toast)');
+    expect(card.variants.variant.outline?.root).toContain('bg-surface-850');
+    expect(tabs.slots.list).toContain('bg-surface-900');
+    expect(kbd.base).toContain('bg-surface-800');
+    expect(skeleton.base).toContain('animate-pulse');
+    expect(formField.slots.label).toContain('text-surface-100');
+  });
+  it('uses a neutral unchecked switch track and respects primary checked color', () => {
+    const switchConfig = uiRaw.switch as {
+      slots: Record<string, string>;
+      variants: { color: Record<string, { base: string }> };
+    };
+    expect(switchConfig.slots.base).toContain('data-[state=unchecked]:bg-surface-600');
+    expect(switchConfig.slots.base).not.toContain('bg-error-500');
+    expect(switchConfig.variants.color.primary?.base).toContain('bg-primary-500');
+    expect(switchConfig.variants.color.success?.base).toContain('bg-success-500');
   });
 });

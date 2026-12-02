@@ -31,7 +31,14 @@
         </div>
       </template>
     </PreferenceSettingGroups>
-    <UModal v-model:open="showRepairConfirm" @close="resolveRepairConfirm(false)">
+    <UModal
+      v-model:open="showRepairConfirm"
+      @update:open="
+        (open) => {
+          if (!open) resolveRepairConfirm(false);
+        }
+      "
+    >
       <template #content>
         <div class="p-5">
           <div class="mb-4 flex items-center gap-3">

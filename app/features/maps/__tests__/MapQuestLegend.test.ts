@@ -32,7 +32,9 @@ describe('MapQuestLegend', () => {
     const [locked, hovered] = items(wrapper);
     expect(locked!.attributes('aria-pressed')).toBe('true');
     expect(locked!.classes()).toContain('border-primary-400');
-    expect(hovered!.classes()).toEqual(expect.arrayContaining(['bg-white/10', 'border-white/60']));
+    expect(hovered!.classes()).toEqual(
+      expect.arrayContaining(['bg-state-pressed', 'border-line-strong'])
+    );
     // Forced-colors mode keeps the outline that outline-hidden only makes transparent.
     expect(locked!.classes()).toContain('focus:outline-hidden');
   });

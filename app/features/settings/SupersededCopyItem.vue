@@ -1,6 +1,6 @@
 <template>
   <li
-    class="space-y-2 rounded-md border border-white/10 p-3"
+    class="border-line space-y-2 rounded-md border p-3"
     :aria-labelledby="labelId"
     :data-testid="`superseded-copy-${copy.id}`"
   >

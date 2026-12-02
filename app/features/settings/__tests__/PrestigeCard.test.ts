@@ -148,16 +148,9 @@ const UModal = {
   template:
     '<div v-if="open"><slot name="header" /><slot name="body" /><slot name="footer" :close="close" /></div>',
   props: ['open'],
-  emits: ['update:open', 'close'],
-  setup(
-    _props: unknown,
-    { emit }: { emit: (event: 'update:open' | 'close', value?: false) => void }
-  ) {
-    const close = () => {
-      emit('update:open', false);
-      emit('close');
-    };
-    return { close };
+  emits: ['update:open'],
+  setup(_props: unknown, { emit }: { emit: (event: 'update:open', value: false) => void }) {
+    return { close: () => emit('update:open', false) };
   },
 };
 const SelectMenuFixed = {
@@ -427,6 +420,27 @@ describe('PrestigeCard', () => {
     expect(wrapper.text()).toContain('settings.prestige.seasonal_mode_unsupported');
     expect(wrapper.text()).not.toContain('settings.prestige.set_current');
     expect(syncPrestigeLevelMock).not.toHaveBeenCalled();
+  });
+  it('requires a fresh confirmation after dismissing the archive modal', async () => {
+    const wrapper = createWrapper();
+    await flushPromises();
+    const openArchive = () =>
+      findButtonByText(wrapper, 'settings.prestige.archive_cta')!.trigger('click');
+    await openArchive();
+    await wrapper.get('input').setValue('settings.prestige.confirm_word');
+    const openModal = wrapper.findAllComponents(UModal).find((modal) => modal.props('open'));
+    expect(openModal).toBeDefined();
+    openModal!.vm.$emit('update:open', false);
+    await nextTick();
+    expect(wrapper.find('input').exists()).toBe(false);
+    await openArchive();
+    expect(wrapper.get('input').element.value).toBe('');
+    const confirm = wrapper
+      .findAll('button')
+      .filter((button) => button.text().includes('settings.prestige.archive_cta'));
+    expect(confirm.at(-1)?.attributes('disabled')).toBeDefined();
+    expect(prestigeModeMock).not.toHaveBeenCalled();
+    wrapper.unmount();
   });
   it('archives a run only after explicit confirmation', async () => {
     const wrapper = createWrapper();

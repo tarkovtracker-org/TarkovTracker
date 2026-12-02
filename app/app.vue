@@ -19,7 +19,6 @@
         </template>
       </NuxtErrorBoundary>
     </NuxtLayout>
-    <div id="modals"></div>
     <ClientOnly>
       <AppInitialization />
       <TarkovAccessGate />

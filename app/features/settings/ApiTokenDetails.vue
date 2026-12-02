@@ -18,9 +18,7 @@
       </ul>
       <p v-else class="text-surface-400 text-sm">{{ text('list.no_permissions') }}</p>
     </div>
-    <dl
-      class="grid content-start gap-y-1.5 border-white/10 @min-[32rem]:border-s @min-[32rem]:ps-6"
-    >
+    <dl class="border-line grid content-start gap-y-1.5 @min-[32rem]:border-s @min-[32rem]:ps-6">
       <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
         <dt class="text-surface-300 text-xs">{{ text('list.last_used') }}</dt>
         <dd class="text-surface-100 text-sm">

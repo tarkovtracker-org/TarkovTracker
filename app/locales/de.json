@@ -1073,6 +1073,46 @@
     }
   },
   "page": {
+    "leaderboards": {
+      "title": "Player leaderboards",
+      "description": "Compare Escape from Tarkov player stats from cached Tarkov.dev profiles.",
+      "unavailable": "The player leaderboard is unavailable right now.",
+      "loading": "Loading rankings…",
+      "empty": "No eligible profiles for these rankings yet.",
+      "mode": "Spielmodus",
+      "character": "Character",
+      "stat": "Stat",
+      "pmc": "PMC",
+      "scav": "Scav",
+      "modes": {
+        "pvp": "PvP",
+        "pve": "PvE",
+        "seasonal": "Seasonal"
+      },
+      "metrics": {
+        "kd": "K/D",
+        "raids": "Raids",
+        "kills": "Total kills",
+        "pmc_kills": "PMC kills",
+        "deaths": "Deaths",
+        "extracts": "Extracts",
+        "survival": "Survival rate",
+        "streak": "Longest survival streak",
+        "xp": "Experience",
+        "play_time": "Time played"
+      },
+      "kd_note": "K/D requires at least 50 raids and one death.",
+      "ratio_note": "Survival rate requires at least 50 raids.",
+      "coverage": "{ingested} profiles loaded of {indexed} indexed",
+      "published": "Snapshot published {date}",
+      "rank": "Rank",
+      "player": "Player",
+      "profile_updated": "Profile updated",
+      "previous": "Zurück",
+      "next": "Weiter",
+      "page": "Page {page} of {pageCount}",
+      "hours": "{hours} h"
+    },
     "dashboard": {
       "changelog": {
         "title": "Neuigkeiten",
@@ -1224,7 +1264,6 @@
       "billing_yearly": "Jährlich",
       "most_popular": "Am beliebtesten",
       "tier_cta": "Abonnieren",
-      "tier_login_cta": "Zum Abonnieren anmelden",
       "tier_change_cta": "Tarif im Zahlungsportal ändern",
       "current_tier_badge": "Aktueller Tarif",
       "tier_scav_name": "Scav",
@@ -1235,11 +1274,9 @@
       "tier_chad_tagline": "Wahrer Veteranen-Supporter",
       "perk_badge": "Supporter-Abzeichen",
       "perk_discord": "Supporter-Rolle auf Discord (Konto verknüpfen und unserem Server beitreten)",
-      "perk_tier_role": "{tier}-Rolle auf Discord",
       "perk_priority_support": "Priorisierter Support",
       "perk_feature_voting": "Priorität bei der Abstimmung über Funktionen",
       "one_time_title": "Einmaliger Beitrag",
-      "one_time_subtitle": "Du möchtest nicht abonnieren? Sende einen einmaligen Beitrag ab {min}.",
       "one_time_cover_fees": "Stripe-Gebühren decken",
       "one_time_fee_amount": "{fees} an Gebühren",
       "one_time_amount_field_label": "Betrag des Beitrags",
@@ -1247,10 +1284,6 @@
       "one_time_invalid_error": "Gib einen gültigen Betrag ein",
       "one_time_max_error": "Höchstens {max}",
       "one_time_give_cta": "{total} spenden",
-      "one_time_login_cta": "Zum Beitragen anmelden",
-      "one_time_net_note": "{net} erreicht uns nach Abzug der Gebühren",
-      "one_time_perks_heading": "Enthält Supporter-Vorteile",
-      "one_time_fee_transparency": "Stripe-Gebühren (2,9 % + 0,30 $) werden vor der Zahlung angezeigt.",
       "perk_api_rate_limit": "Höhere tägliche API-Lese- und Schreibkontingente",
       "perk_subscription_retention": "Entfernen Sie die Routine Inaktivitätsbereinigung, während ein qualifizierendes Abonnement aktiv ist",
       "perk_one_time_retention": "Ein-Jahres-Inaktivitätsfenster mit qualifiziertem Support",
@@ -1262,13 +1295,7 @@
       "retention_terms_link": "Vollständige Kontovorratsbedingungen",
       "privacy_summary": "Stripe bearbeitet Zahlungen. Wir führen begrenzte Zahlungs- und Unterstützerdatensätze durch, um Ihre Unterstützung zu verwalten. Unsere Datenschutzrichtlinie erläutert die Verwendung, Vorratsdatenspeicherung und Ihre Rechte.",
       "login_required_warning": "Du musst angemeldet sein, um Supporter-Vorteile zu erhalten.",
-      "price_to_us": "Geht an uns",
       "price_per_month_suffix": "/Mon.",
-      "price_stripe_fees": "Stripe-Gebühren",
-      "billed_every_label": "Abrechnung alle {label}",
-      "savings_note": "Du sparst dir {amount} gegenüber der monatlichen Zahlung",
-      "kofi_deprecation_title": "Ko-fi (Alternative)",
-      "kofi_deprecation_detail": "Abonnements und einmalige Beiträge werden jetzt über Stripe abgewickelt, was niedrigere Gebühren bedeutet und einen größeren Teil deiner Unterstützung direkt zu uns bringt. Ko-fi bleibt ausschließlich für einmalige Trinkgelder als Alternative verfügbar.",
       "checkout_error_title": "Checkout fehlgeschlagen",
       "checkout_error_generic": "Der Checkout konnte nicht gestartet werden. Bitte versuche es gleich noch einmal.",
       "manage_subscription_cta": "Abonnement verwalten",
@@ -1291,9 +1318,21 @@
       "thanks_subscription_description": "Dein Abonnement wird aktiviert. Dein Tarif-Abzeichen erscheint in Kürze.",
       "thanks_one_time_title": "Danke für deine Unterstützung!",
       "thanks_one_time_description": "Dein Beitrag wurde erfolgreich verarbeitet. Es kann einen Moment dauern, bis er auf deinem Konto erscheint.",
-      "one_time_amount_label": "Einmaliger Beitrag in USD",
       "billing_6month_interval": "6 Monate",
-      "billing_yearly_interval": "Jahr"
+      "billing_yearly_interval": "Jahr",
+      "perk_discord_role": "{tier} role in Discord (requires a linked account)",
+      "perks_includes": "Everything in {tier}, plus:",
+      "one_time_summary": "No subscription needed. Every {min} adds 30 days of supporter perks, up to one year per payment.",
+      "one_time_pause_note": "These days pause while subscription or grace access is active and resume when it ends.",
+      "billed_monthly": "Billed monthly",
+      "billed_total": "{total} billed every {period}",
+      "price_breakdown": "{net} to TarkovTracker, {fees} in Stripe fees",
+      "tiers_label": "Subscription tiers",
+      "login_required_title": "Log in to support",
+      "kofi_note": "Ko-fi still accepts one-time tips as a backup option:",
+      "tier_login_cta": "Zum Abonnieren anmelden",
+      "one_time_login_cta": "Zum Beitragen anmelden",
+      "perk_discord_role_upgrade": "{tier} role in Discord, replacing the {previous} role"
     },
     "tasks": {
       "status_tabs_label": "Task status",
@@ -3465,6 +3504,10 @@
     "site_name": "TarkovTracker",
     "application_description": "Verfolge Aufgaben in Escape from Tarkov, Versteck-Upgrades, Kappa-Anforderungen, Storyline-Quests und benötigte Gegenstände in den Modi PvP, PvE und Seasonal.",
     "routes": {
+      "leaderboards": {
+        "title": "Player Leaderboards | TarkovTracker",
+        "description": "Compare player stats and rankings across PvP, PvE, and Seasonal in Escape from Tarkov."
+      },
       "setup": {
         "title": "Getting Started Setup · TarkovTracker.org",
         "description": "Set up your Escape from Tarkov profile, import Tarkov.dev data and EFT logs, and configure quests, traders, and hideout progress."

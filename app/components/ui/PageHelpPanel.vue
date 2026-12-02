@@ -8,8 +8,8 @@
     class="flex flex-col overflow-hidden backdrop-blur-sm"
     :class="
       isOverlayMode
-        ? 'bg-surface-900/96 fixed right-3 bottom-3 left-3 z-40 max-h-[70vh] rounded-[28px] border border-white/10 shadow-2xl sm:top-24 sm:right-4 sm:bottom-4 sm:left-auto sm:max-h-[calc(100vh-7rem)] sm:w-[24rem]'
-        : 'bg-surface-900/98 sticky top-6 h-[calc(100vh-3rem)] w-full rounded-[28px] border border-white/10 shadow-2xl'
+        ? 'bg-surface-900/96 border-line fixed right-3 bottom-3 left-3 z-40 max-h-[70vh] rounded-[28px] border shadow-2xl sm:top-24 sm:right-4 sm:bottom-4 sm:left-auto sm:max-h-[calc(100vh-7rem)] sm:w-[24rem]'
+        : 'bg-surface-900/98 border-line sticky top-6 h-[calc(100vh-3rem)] w-full rounded-[28px] border shadow-2xl'
     "
     @keydown="handleKeydown"
   >

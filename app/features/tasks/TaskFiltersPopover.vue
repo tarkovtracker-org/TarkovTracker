@@ -93,7 +93,7 @@
     'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors',
     isTypeSelected(type)
       ? 'border-primary-500/45 bg-primary-500/12 text-white light:text-primary-700'
-      : 'border-white/10 text-surface-300 hover:border-white/20 hover:text-white light:hover:text-surface-50',
+      : 'border-line text-surface-300 hover:border-line-strong hover:text-white light:hover:text-surface-50',
     isTypeLocked(type) ? 'cursor-not-allowed' : 'cursor-pointer',
   ];
 </script>

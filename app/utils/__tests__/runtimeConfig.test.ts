@@ -4,6 +4,7 @@ import {
   isPrimaryAppHostname,
   isPagesPreviewHostname,
   resolveClientLogSinkUrl,
+  resolveLeaderboardBaseUrl,
   resolveProgressDiagnosticSinkUrl,
   resolveCanonicalSiteUrl,
   resolvePublicAppUrl,
@@ -48,6 +49,46 @@ describe('resolveSupabaseRuntimeConfig', () => {
         'i.ytimg.com',
       ])
     );
+  });
+});
+describe('resolveLeaderboardBaseUrl', () => {
+  const production = {
+    CF_PAGES: '1',
+    CF_PAGES_BRANCH: 'main',
+    APP_URL: 'https://tarkovtracker.org',
+  };
+  it('uses the public data origin for the production Pages build', () => {
+    expect(resolveLeaderboardBaseUrl(production)).toBe(
+      'https://leaderboards-data.tarkovtracker.org'
+    );
+  });
+  it('keeps the production origin disabled on preview and local builds', () => {
+    expect(
+      resolveLeaderboardBaseUrl({
+        ...production,
+        CF_PAGES_BRANCH: 'preview-pilot',
+      })
+    ).toBe('');
+    expect(resolveLeaderboardBaseUrl({ ...production, CF_PAGES: undefined })).toBe('');
+    expect(
+      resolveLeaderboardBaseUrl({
+        ...production,
+        APP_URL: 'https://preview.pages.dev',
+      })
+    ).toBe('');
+  });
+  it('honors an explicit feed override, including an empty one', () => {
+    expect(
+      resolveLeaderboardBaseUrl({
+        NUXT_PUBLIC_LEADERBOARD_BASE_URL: ' https://preview.example.com ',
+      })
+    ).toBe('https://preview.example.com');
+    expect(
+      resolveLeaderboardBaseUrl({
+        ...production,
+        NUXT_PUBLIC_LEADERBOARD_BASE_URL: '',
+      })
+    ).toBe('');
   });
 });
 describe('resolveClientLogSinkUrl', () => {

@@ -1,7 +1,7 @@
 <template>
   <AppTooltip :text="t('maps.tooltips.switch_floor')" :content="{ side: 'right' }">
     <div
-      class="bg-surface-850/95 pointer-events-auto flex shrink-0 flex-col gap-1 rounded-lg border border-white/8 p-1.5 shadow-lg @max-[30rem]:w-full"
+      class="bg-surface-850/95 border-line-subtle pointer-events-auto flex shrink-0 flex-col gap-1 rounded-lg border p-1.5 shadow-lg @max-[30rem]:w-full"
       :class="{ '@max-[30rem]:flex-row @max-[30rem]:items-center': !activeGroup }"
     >
       <span class="text-surface-400 px-1 text-[10px] font-medium tracking-wide uppercase">
@@ -18,7 +18,7 @@
           :key="group.labelKey"
           type="button"
           :aria-pressed="group === activeGroup"
-          class="focus-visible:ring-primary-500 text-surface-300/65 aria-pressed:bg-primary-500/15 aria-pressed:text-surface-50 aria-[pressed=false]:hover:text-surface-100 rounded-md px-2 py-1.5 text-xs font-medium focus:outline-none focus-visible:ring-2 aria-[pressed=false]:hover:bg-white/5"
+          class="focus-visible:ring-primary-500 text-surface-300/65 aria-pressed:bg-primary-500/15 aria-pressed:text-surface-50 aria-[pressed=false]:hover:text-surface-100 aria-[pressed=false]:hover:bg-state-hover rounded-md px-2 py-1.5 text-xs font-medium focus:outline-none focus-visible:ring-2"
           @click="selectGroup(group)"
         >
           {{ t(group.labelKey) }}
@@ -48,7 +48,7 @@
           :class="
             floor === selectedFloor
               ? 'bg-primary-500/15 text-surface-50'
-              : 'text-surface-300/65 hover:text-surface-100 hover:bg-white/5'
+              : 'text-surface-300/65 hover:text-surface-100 hover:bg-state-hover'
           "
           @click="emit('select', floor)"
         >

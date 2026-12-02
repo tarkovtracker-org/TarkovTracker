@@ -128,7 +128,7 @@ describe('MapTaskVisibilityPanel', () => {
       });
       const items = wrapper.findAll('[data-testid="map-quest-legend-item"]');
       expect(items.map((item) => item.attributes('aria-pressed'))).toEqual(['false', 'true']);
-      expect(items[1]!.classes()).toContain('bg-white/10');
+      expect(items[1]!.classes()).toContain('bg-state-pressed');
       await items[0]!.trigger('mouseenter');
       await items[0]!.trigger('mouseleave');
       await items[1]!.trigger('focus');

@@ -81,12 +81,12 @@
   const choiceClass = () => {
     if (props.objective.routeState === 'chosen') return 'border-success-700/40 bg-success-950/20';
     if (disabled.value) return 'border-error-700/30 bg-error-950/10 cursor-not-allowed opacity-70';
-    return 'bg-surface-900/40 cursor-pointer border-white/10 hover:bg-white/5';
+    return 'bg-surface-900/40 cursor-pointer border-line hover:bg-state-hover';
   };
   const rowClass = computed(() => {
     if (props.choice) return `rounded-md border p-2.5 ${choiceClass()}`;
     if (disabled.value) return 'rounded-md px-2 py-1.5 opacity-65';
-    return `rounded-md px-2 py-1.5 ${props.plain ? '' : 'hover:bg-white/5'}`;
+    return `rounded-md px-2 py-1.5 ${props.plain ? '' : 'hover:bg-state-hover'}`;
   });
   const labelClass = computed(() => (disabled.value ? 'cursor-not-allowed' : 'cursor-pointer'));
   const listLabels = (entries: { label: string }[]) =>

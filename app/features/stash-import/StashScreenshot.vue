@@ -46,7 +46,7 @@
     <p v-if="imageError" role="alert" class="text-error-300 text-sm">
       {{ $t('stash_import.errors.image_invalid') }}
     </p>
-    <div class="bg-surface-950 min-h-0 overflow-auto rounded-md border border-white/10">
+    <div class="bg-surface-950 border-line min-h-0 overflow-auto rounded-md border">
       <svg
         ref="canvas"
         :viewBox="viewBox"

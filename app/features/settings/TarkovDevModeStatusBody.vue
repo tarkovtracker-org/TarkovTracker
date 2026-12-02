@@ -1,6 +1,6 @@
 <template>
   <div
-    class="bg-surface-950/60 flex flex-1 flex-col justify-between gap-3 rounded-md border border-white/8 p-2.5"
+    class="bg-surface-950/60 border-line-subtle flex flex-1 flex-col justify-between gap-3 rounded-md border p-2.5"
   >
     <div class="flex items-start gap-2">
       <UIcon :name="statusIcon" class="mt-0.5 size-4 shrink-0" :class="iconToneClass" />

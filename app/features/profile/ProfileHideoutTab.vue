@@ -11,7 +11,7 @@
       <div
         v-for="station in stationProgress"
         :key="station.id"
-        class="bg-surface-900 rounded-lg border border-white/10 p-3"
+        class="bg-surface-900 border-line rounded-lg border p-3"
       >
         <div class="mb-2 flex items-center gap-2">
           <NuxtImg

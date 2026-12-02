@@ -3,7 +3,7 @@
     <div
       v-for="need in needs"
       :key="need.id"
-      class="flex w-full min-w-0 items-center gap-2 rounded-md border border-white/10 bg-white/5 px-1.5 py-1"
+      class="border-line flex w-full min-w-0 items-center gap-2 rounded-md border bg-white/5 px-1.5 py-1"
     >
       <ObjectiveItemDisplay :primary-item="need.item" :fallback-name="need.item?.name ?? ''" />
       <div class="ml-auto shrink-0">

@@ -71,8 +71,10 @@
         <AppTooltip v-if="hasMapLocation" :text="t('page.tasks.questcard.jump_to_map')">
           <button
             type="button"
-            class="focus-visible:ring-primary-500 focus-visible:ring-offset-surface-900 text-surface-300 flex h-7 w-7 items-center justify-center rounded-md border border-white/10 bg-white/5 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
-            :class="isJumpToMapDisabled ? 'cursor-not-allowed opacity-50' : 'hover:bg-white/10'"
+            class="focus-visible:ring-primary-500 focus-visible:ring-offset-surface-900 text-surface-300 border-line flex h-7 w-7 items-center justify-center rounded-md border bg-white/5 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+            :class="
+              isJumpToMapDisabled ? 'cursor-not-allowed opacity-50' : 'hover:bg-state-pressed'
+            "
             :aria-label="t('page.tasks.questcard.jump_to_map')"
             :disabled="isJumpToMapDisabled"
             @click.stop="onJumpToMapClick"
@@ -103,7 +105,7 @@
             :class="
               isComplete
                 ? 'bg-success-600 border-success-500 hover:bg-success-500 text-white disabled:opacity-60'
-                : 'text-surface-300 border-white/10 bg-white/5 hover:bg-white/10 disabled:opacity-60'
+                : 'text-surface-300 border-line hover:bg-state-pressed bg-white/5 disabled:opacity-60'
             "
             @click="toggleObjectiveCompletion()"
           >
@@ -277,7 +279,7 @@
   const rowClasses = computed(() => [
     isComplete.value ? 'bg-success-500/10' : '',
     isRowInteractive.value
-      ? 'focus-visible:ring-primary-500 focus-visible:ring-offset-surface-900 cursor-pointer hover:bg-white/5 focus-visible:ring-2 focus-visible:ring-offset-2'
+      ? 'focus-visible:ring-primary-500 focus-visible:ring-offset-surface-900 cursor-pointer hover:bg-state-hover focus-visible:ring-2 focus-visible:ring-offset-2'
       : 'opacity-80',
   ]);
   const userNeeds = computed(() => {
