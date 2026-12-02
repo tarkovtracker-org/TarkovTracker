@@ -270,9 +270,12 @@ Cached task-core data cannot establish that the ledger is empty. Startup keeps t
 recovery copies so it can rerun the merge if only the cloud copy reveals a placeholder ID.
 Recovery retains both identity keys and the extra confirmation candidates until the cloud merge.
 
+Pinned quests, quests hidden from lists, and quests hidden from the map use the loaded mode's
+catalog to display saved task IDs. Loading a catalog preserves the saved lists. An explicit
+toggle or visibility action matches both the quest's retired and canonical IDs in that mode.
+
 Before activation, cover the remaining progress, profile, archive, backup, import and sharing
-readers. Preserve source clocks throughout.
-Project pinned/hidden preferences per mode without rewriting the global list. After parity,
-activate the Worker and verified aliases with matching catalog IDs and a reviewed forward
-migration. Retain activated aliases permanently, refresh caches, verify an old-client write
-and fresh read. See the [data and progress roadmap](../roadmap.md#data-and-progress).
+readers. Preserve source clocks throughout. Once those paths agree, activate the Worker and
+verified aliases with matching catalog IDs and a reviewed forward migration. Retain activated
+aliases permanently, refresh caches, and verify an old-client write and a fresh read. See
+the [data and progress roadmap](../roadmap.md#data-and-progress).

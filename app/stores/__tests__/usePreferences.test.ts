@@ -1,6 +1,9 @@
+import taskIdAliasesFixture from '@tarkovtracker/progress-contracts/fixtures/task-id-aliases.json';
+import { parseTaskIdAliases } from '@tarkovtracker/progress-contracts/taskIdAliases';
 import { createPinia, setActivePinia } from 'pinia';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { sanitizePersistedPreferencesState } from '@/stores/preferences/sanitizers';
+import { useMetadataStore } from '@/stores/useMetadata';
 import {
   clearPendingResetPreferencesSnapshot,
   getPersistedPreferencesState,
@@ -15,6 +18,7 @@ import { STORAGE_KEYS } from '@/utils/storageKeys';
 import { MAP_MARKER_COLORS } from '@/utils/theme-colors';
 import { serializeUserScopedStorage } from '@/utils/userScopedStorage';
 import type { NeededItemsFilterType } from '@/features/neededitems/neededitems-constants';
+import type { Task } from '@/types/tarkov';
 const { currentUserId } = vi.hoisted(() => ({
   currentUserId: {
     value: null as string | null,
@@ -1555,6 +1559,96 @@ describe('usePreferencesStore', () => {
       store.mapMarkerColors.SELF_OBJECTIVE = '#custom';
       store.resetMapMarkerColors();
       expect(store.mapMarkerColors.SELF_OBJECTIVE).toBe(MAP_MARKER_COLORS.SELF_OBJECTIVE);
+    });
+  });
+  describe('quest preferences across task ID changes', () => {
+    const aliases = parseTaskIdAliases(taskIdAliasesFixture);
+    const retired = 'placeholder_honest_review';
+    const canonical = aliases.modes.regular.tasks[retired]!;
+    const seasonalRetired = 'placeholder_uninvited_guests_part_1';
+    const seasonalCanonical = aliases.modes['pvp-season'].tasks[seasonalRetired]!;
+    const loadPvpCatalog = () =>
+      useMetadataStore().$patch({
+        currentGameMode: 'pvp',
+        tasksCoreGameMode: 'pvp',
+        taskIdAliases: aliases,
+      });
+    it('projects saved preferences in the loaded mode without rewriting storage', () => {
+      const store = usePreferencesStore();
+      const saved = [retired, seasonalRetired, canonical, 'unmapped'];
+      store.$patch({ pinnedTaskIds: saved, hiddenTaskIds: saved, mapHiddenTaskIds: saved });
+      expect(store.getPinnedTaskIds).toEqual(saved);
+      loadPvpCatalog();
+      const regular = [canonical, seasonalRetired, 'unmapped'];
+      expect(store.getPinnedTaskIds).toEqual(regular);
+      expect(store.getHiddenTaskIds).toEqual(regular);
+      expect(store.getMapHiddenTaskIds).toEqual(regular);
+      const metadata = useMetadataStore();
+      metadata.$patch({ currentGameMode: 'pve' });
+      expect(store.getPinnedTaskIds).toEqual(saved);
+      metadata.$patch({ tasksCoreGameMode: 'pve' });
+      expect(store.getHiddenTaskIds).toEqual(saved);
+      expect(store.getMapHiddenTaskIds).toEqual(saved);
+      metadata.$patch({ currentGameMode: 'seasonal', tasksCoreGameMode: 'seasonal' });
+      expect(store.getPinnedTaskIds).toEqual([canonical, seasonalCanonical, 'unmapped']);
+      expect(store.getHiddenTaskIds).toEqual([canonical, seasonalCanonical, 'unmapped']);
+      expect(store.getMapHiddenTaskIds).toEqual([canonical, seasonalCanonical, 'unmapped']);
+      expect(getPersistedPreferencesState(store.$state)).toMatchObject({
+        pinnedTaskIds: saved,
+        hiddenTaskIds: saved,
+        mapHiddenTaskIds: saved,
+      });
+    });
+    it('lets the canonical quest toggle off matching saved entries', () => {
+      const store = usePreferencesStore();
+      const unrelated = [seasonalRetired, 'unmapped'];
+      const saved = [retired, canonical, ...unrelated];
+      store.$patch({ pinnedTaskIds: saved, hiddenTaskIds: saved, mapHiddenTaskIds: saved });
+      loadPvpCatalog();
+      store.togglePinnedTask(canonical);
+      store.toggleHiddenTask(canonical);
+      store.toggleMapHiddenTask(canonical);
+      expect(store.pinnedTaskIds).toEqual(unrelated);
+      expect(store.hiddenTaskIds).toEqual(unrelated);
+      expect(store.mapHiddenTaskIds).toEqual(unrelated);
+      store.togglePinnedTask(canonical);
+      expect(store.pinnedTaskIds).toEqual([...unrelated, canonical]);
+    });
+    it('applies bulk visibility to the same quest IDs used by the view', () => {
+      const store = usePreferencesStore();
+      store.$patch({
+        hiddenTaskIds: [retired, 'unmapped'],
+        mapHiddenTaskIds: [retired, 'unmapped'],
+      });
+      loadPvpCatalog();
+      store.showOnlyMapTask(canonical, [canonical, 'other-on-map']);
+      expect(store.getMapHiddenTaskIds).toEqual(['unmapped', 'other-on-map']);
+      store.$patch({ mapHiddenTaskIds: [retired, 'unmapped'] });
+      store.clearMapTaskVisibility([canonical]);
+      store.unhideTasks([canonical]);
+      expect(store.hiddenTaskIds).toEqual(['unmapped']);
+      expect(store.mapHiddenTaskIds).toEqual(['unmapped']);
+    });
+    it('keeps preferences visible when another mode restores a pre-cutover catalog from cache', () => {
+      const store = usePreferencesStore();
+      const metadata = useMetadataStore();
+      const catalog = (id: string) => ({
+        tasks: [{ id, name: 'Quest', objectives: [] } as Task],
+        maps: [],
+        traders: [],
+      });
+      metadata.processTasksCoreData({ ...catalog(canonical), taskIdAliases: aliases }, true);
+      const saved = [seasonalCanonical, seasonalRetired, 'unmapped'];
+      store.$patch({ pinnedTaskIds: saved, hiddenTaskIds: saved, mapHiddenTaskIds: saved });
+      metadata.currentGameMode = 'seasonal';
+      metadata.processTasksCoreData(catalog(seasonalRetired));
+      expect(metadata.taskById.has(seasonalRetired)).toBe(true);
+      expect(store.getPinnedTaskIds).toEqual([seasonalRetired, 'unmapped']);
+      expect(store.getHiddenTaskIds).toEqual([seasonalRetired, 'unmapped']);
+      expect(store.getMapHiddenTaskIds).toEqual([seasonalRetired, 'unmapped']);
+      expect(store.pinnedTaskIds).toEqual(saved);
+      store.togglePinnedTask(seasonalRetired);
+      expect(store.pinnedTaskIds).toEqual(['unmapped']);
     });
   });
   describe('Actions - Pinned Tasks', () => {
