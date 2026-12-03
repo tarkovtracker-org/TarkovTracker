@@ -150,6 +150,10 @@ describe('Shared Profile API', () => {
       tasks: { placeholder_quest: task },
       objectives: { placeholder_quest_obj1: { id: objective, taskId: task } },
     };
+    ledger.modes.pve = {
+      tasks: { placeholder_unrelated: '333333333333333333333333' },
+      objectives: {},
+    };
     mockOverlay.mockResolvedValue({ overlay: { taskIdAliases: ledger } });
     const recorded = {
       level: 24,
