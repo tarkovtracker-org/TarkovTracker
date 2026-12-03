@@ -163,6 +163,12 @@ and DELETE on every table; existing RPC/trigger owners keep their access.
 | `teams`                 | SELECT                       | Team store/listener; team mutation RPCs/Edge Functions write                                              |
 | `account_deletion_jobs` | SELECT (admins through RLS)  | Operational admin inspection; account-deletion Edge Function and claim/fencing RPCs write                 |
 
+The archive/reset RPC resolves retired quest IDs before storing a new prestige run and computes
+the affected quest totals from that projection. Owner-authorized history reads use the
+`prestige_run_history` view to project those totals for older archives without editing recorded
+snapshots. During schema rollout the client can read the existing summary if PostgREST cannot
+yet see the view. The view applies the same owner RLS as the archive table.
+
 The grants are enforced by `supabase/migrations/20261007050105_harden_remaining_client_table_access.sql`
 and covered by `supabase/tests/database/client_table_access.test.sql`. Table and column access are
 checked independently, including inherited/PUBLIC grants and actual owner/outsider operations.

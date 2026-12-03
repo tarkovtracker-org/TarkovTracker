@@ -9,7 +9,8 @@ import {
 } from '@/stores/tarkov/acknowledgedModes';
 import { syncProgressState } from '@/stores/tarkov/progressPersistence';
 import { useTarkovStore } from '@/stores/useTarkov';
-const { rpc, supabaseContext } = vi.hoisted(() => {
+const { from, rpc, supabaseContext } = vi.hoisted(() => {
+  const from = vi.fn();
   const rpc = vi.fn(
     async (
       _name: string,
@@ -25,10 +26,11 @@ const { rpc, supabaseContext } = vi.hoisted(() => {
       loggedIn: true,
     },
     client: {
+      from,
       rpc,
     },
   };
-  return { rpc, supabaseContext };
+  return { from, rpc, supabaseContext };
 });
 mockNuxtImport('useNuxtApp', () => () => ({
   $supabase: supabaseContext,
@@ -525,4 +527,56 @@ describe('prestige persistence ordering', () => {
 vi.mock('@/stores/tarkov/progressAuthority', async () => {
   const { createProgressPolicyAuthority } = await import('#tests/test-helpers/progressAuthority');
   return createProgressPolicyAuthority();
+});
+describe('useTarkov prestige history', () => {
+  const run = {
+    id: 'run-1',
+    mode: 'pvp',
+    prestige_from: 0,
+    prestige_to: 1,
+    created_at: '2026-12-03T00:00:00Z',
+    summary: { completedTasks: 1, completedObjectives: 0 },
+  };
+  const installHistoryQueries = (historyError: { code: string; message: string } | null) => {
+    const eq = vi.fn().mockReturnThis();
+    from.mockImplementation((relation: string) => ({
+      select: vi.fn().mockReturnThis(),
+      eq,
+      order: vi.fn().mockReturnThis(),
+      limit: vi
+        .fn()
+        .mockResolvedValue(
+          relation === 'prestige_run_history' && historyError
+            ? { data: null, error: historyError }
+            : { data: [run], error: null }
+        ),
+    }));
+    return eq;
+  };
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    from.mockReset();
+    supabaseContext.user.id = 'user-1';
+    supabaseContext.user.loggedIn = true;
+  });
+  it('reads the projected summary scoped to the signed-in owner and selected mode', async () => {
+    const eq = installHistoryQueries(null);
+    expect(await useTarkovStore().fetchPrestigeRuns('pvp')).toMatchObject([
+      { id: 'run-1', summary: { completedTasks: 1, completedObjectives: 0 } },
+    ]);
+    expect(from.mock.calls).toEqual([['prestige_run_history']]);
+    expect(eq.mock.calls).toEqual([
+      ['user_id', 'user-1'],
+      ['mode', 'pvp'],
+    ]);
+  });
+  it('only falls back to the stored history when the projected view is missing', async () => {
+    installHistoryQueries({ code: 'PGRST205', message: 'schema has no view yet' });
+    await expect(useTarkovStore().fetchPrestigeRuns()).resolves.toHaveLength(1);
+    expect(from.mock.calls).toEqual([['prestige_run_history'], ['user_prestige_runs']]);
+    from.mockClear();
+    installHistoryQueries({ code: '42501', message: 'forbidden' });
+    await expect(useTarkovStore().fetchPrestigeRuns()).rejects.toThrow('forbidden');
+    expect(from.mock.calls).toEqual([['prestige_run_history']]);
+  });
 });
