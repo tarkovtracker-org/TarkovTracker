@@ -55,7 +55,7 @@
   const { $supabase } = useNuxtApp();
   const { fetchStatus } = useSupporter();
   const auth = useSupporterAuth();
-  const interval = ref<BillingInterval>('yearly');
+  const interval = ref<BillingInterval>('monthly');
   let returnRefreshTimeout: number | undefined;
   const refreshSupporterStatus = () => {
     const userId = $supabase.user?.id;

@@ -2,6 +2,7 @@
 import { mockNuxtImport } from '@nuxt/test-utils/runtime';
 import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import SupporterTierCard from '@/features/supporter/SupporterTierCard.vue';
 const { fetchStatus, replace, add, query, user } = vi.hoisted(() => ({
   fetchStatus: vi.fn(),
   replace: vi.fn(),
@@ -32,7 +33,6 @@ const mountPage = async () => {
     global: {
       stubs: {
         SupporterStatusBanner: true,
-        SupporterBillingToggle: true,
         SupporterTierCard: true,
         SupporterOneTime: true,
         UAlert: { props: ['title'], template: '<div role="alert">{{ title }}</div>' },
@@ -40,6 +40,24 @@ const mountPage = async () => {
     },
   });
 };
+describe('supporter billing intervals', () => {
+  it('defaults all tiers to monthly and allows switching to yearly', async () => {
+    delete query.thanks;
+    const wrapper = await mountPage();
+    const tiers = wrapper.findAllComponents(SupporterTierCard);
+    expect(tiers.map((tier) => tier.props('interval'))).toEqual(['monthly', 'monthly', 'monthly']);
+    expect(wrapper.get('button[aria-pressed="true"]').text()).toBe(
+      'page.supporter.billing_monthly'
+    );
+    const yearlyOption = wrapper
+      .findAll('button[aria-pressed]')
+      .find((button) => button.text().includes('page.supporter.billing_yearly'));
+    expect(yearlyOption).toBeDefined();
+    await yearlyOption!.trigger('click');
+    expect(tiers.map((tier) => tier.props('interval'))).toEqual(['yearly', 'yearly', 'yearly']);
+    wrapper.unmount();
+  });
+});
 describe('supporter sign-in notice', () => {
   it('shows one page-level login notice only after auth resolves signed out', async () => {
     delete query.thanks;
