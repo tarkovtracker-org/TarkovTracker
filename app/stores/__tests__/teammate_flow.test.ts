@@ -151,13 +151,14 @@ describe('teammate store hydration and lifetime', () => {
   it('retains an authorized PvE event while the teammate card shows PvP', async () => {
     mocks.eq.mockResolvedValue({ data: [row(20), row(30, 'pve')], error: null });
     await addMember('pvp');
-    const initialSummary = instance.teamStore.memberProfiles.other;
+    const initialSummary = instance.teamStore.memberProfiles?.other;
+    expect(initialSummary?.gameMode).toBe('pvp');
     applyTeammateProgressEvent(instance.teamStore, 'self', {
       ...row(31, 'pve'),
       user_id: 'other',
     });
     expect(flow.teammateStores.value.other?.pve.level).toBe(31);
-    expect(instance.teamStore.memberProfiles.other).toEqual(initialSummary);
+    expect(instance.teamStore.memberProfiles?.other).toEqual(initialSummary);
   });
   it('keeps defaults and does not request legacy progress when normalized rows are missing', async () => {
     mocks.rpc.mockResolvedValue({ data: { level: 37 }, error: null });
