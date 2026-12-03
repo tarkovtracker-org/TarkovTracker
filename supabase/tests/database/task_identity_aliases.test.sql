@@ -1,9 +1,28 @@
 BEGIN;
-SELECT plan(42);
-SELECT is(public.get_progress_task_id_aliases()->'modes'->'regular'->'tasks', '{}'::jsonb, 'deployment does not activate aliases');
+SELECT plan(44);
+SELECT is(
+  public.get_progress_task_id_aliases()->'modes'->'regular',
+  '{"tasks":{"placeholder_honest_review":"6a764077161e4b45b101566e"},"objectives":{"placeholder_honest_review_obj01":{"id":"6a7640eeb85e5647f3dac115","taskId":"6a764077161e4b45b101566e"},"placeholder_honest_review_obj02":{"id":"6a76410f25ea8c8932a05eed","taskId":"6a764077161e4b45b101566e"},"placeholder_honest_review_obj03":{"id":"6a764120b9eb5ecab9aec9de","taskId":"6a764077161e4b45b101566e"},"placeholder_honest_review_obj04":{"id":"6a859783f08a23e0f6b74c8d","taskId":"6a764077161e4b45b101566e"},"placeholder_honest_review_obj05":{"id":"6ab4e58f00619535bdfb9623","taskId":"6a764077161e4b45b101566e"}}}'::jsonb,
+  'the released manifest contains the five verified Honest Review objective aliases for regular'
+);
+SELECT is(
+  public.get_progress_task_id_aliases()->'modes'->'pvp-season',
+  public.get_progress_task_id_aliases()->'modes'->'regular',
+  'Seasonal has only the same verified Honest Review mapping'
+);
+SELECT is(
+  public.get_progress_task_id_aliases()->'modes'->'pve',
+  '{"tasks":{},"objectives":{}}'::jsonb,
+  'PvE remains outside this cutover'
+);
 SELECT ok(NOT has_function_privilege('anon', 'public.get_progress_task_id_aliases()', 'EXECUTE'), 'anonymous cannot read the service RPC');
 SELECT ok(NOT has_function_privilege('authenticated', 'public.get_progress_task_id_aliases()', 'EXECUTE'), 'browser cannot read the service RPC');
 SELECT ok(NOT has_function_privilege('service_role', 'private.reconcile_task_identity_progress(jsonb,jsonb,text,jsonb)', 'EXECUTE'), 'service clients cannot supply trusted alias maps');
+-- Simulate rows saved before the cutover inside this rollback-only transaction.
+CREATE OR REPLACE FUNCTION private.progress_task_id_aliases()
+RETURNS jsonb LANGUAGE sql IMMUTABLE SET search_path = '' AS $$
+  SELECT '{"schemaVersion":1,"modes":{"regular":{"tasks":{},"objectives":{}},"pve":{"tasks":{},"objectives":{}},"pvp-season":{"tasks":{},"objectives":{}}}}'::jsonb;
+$$;
 -- Same immutable fixtures exported by API candidate 31576d1 (contracts 0.1.3).
 CREATE TEMP TABLE identity_fixture (manifest jsonb, cases jsonb);
 INSERT INTO identity_fixture VALUES
