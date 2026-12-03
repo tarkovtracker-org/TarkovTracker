@@ -1,22 +1,81 @@
-import { isPlainObject } from './deepMerge';
-import { VALID_GAME_MODES } from './tarkov-cache-config';
-const hasExactKeys = (value: unknown, keys: readonly string[]): value is Record<string, unknown> =>
-  isPlainObject(value) &&
-  Object.keys(value).length === keys.length &&
-  keys.every((key) => Object.hasOwn(value, key));
-const isEmptyRecord = (value: unknown): boolean =>
-  isPlainObject(value) && Object.keys(value).length === 0;
-const isInactiveMode = (value: unknown): boolean =>
-  hasExactKeys(value, ['tasks', 'objectives']) &&
-  isEmptyRecord(value.tasks) &&
-  isEmptyRecord(value.objectives);
-/**
- * The initial identity ledger has no mappings to apply. Recognize only that exact
- * v1 contract until #1302 wires aliases through every progress/catalog consumer.
- * Populated or malformed ledgers must remain unconsumed to preserve last-good KV.
- */
-export const isInactiveTaskIdAliases = (value: unknown): boolean => {
-  if (!hasExactKeys(value, ['schemaVersion', 'modes'])) return false;
-  if (value.schemaVersion !== 1 || !hasExactKeys(value.modes, VALID_GAME_MODES)) return false;
-  return Object.values(value.modes).every(isInactiveMode);
+import {
+  parseTaskIdAliases,
+  type TaskIdAliases,
+  type TaskIdAliasMapping,
+} from '@tarkovtracker/progress-contracts/taskIdAliases';
+import { isPlainObject } from '@/server/utils/deepMerge';
+import { normalizeTaskObjectives } from '@/utils/taskNormalization';
+import type { ValidGameMode } from '@/server/utils/tarkov-cache-config';
+import type { CatalogDataset } from '@/utils/catalogDatasets';
+export const isSupportedTaskIdAliases = (value: unknown): boolean => {
+  try {
+    parseTaskIdAliases(value);
+    return true;
+  } catch {
+    return false;
+  }
 };
+export const readCatalogTaskIdAliases = (value: unknown): TaskIdAliases | undefined =>
+  value === undefined ? undefined : parseTaskIdAliases(value);
+export const readTaskAliasLedgerFromCatalog = (data: unknown): TaskIdAliases | undefined =>
+  readCatalogTaskIdAliases(isPlainObject(data) ? data.taskIdAliases : undefined);
+type TaskRow = { id: string; objectives?: unknown };
+const isTaskRow = (value: unknown): value is TaskRow =>
+  isPlainObject(value) && typeof value.id === 'string';
+const taskRows = (data: unknown): TaskRow[] =>
+  isPlainObject(data) && Array.isArray(data.tasks) ? data.tasks.filter(isTaskRow) : [];
+const assertTaskPairs = (tasks: TaskRow[], aliases: TaskIdAliasMapping, mode: ValidGameMode) => {
+  for (const [retired, canonical] of Object.entries(aliases.tasks)) {
+    if (
+      tasks.some(({ id }) => id === retired) ||
+      tasks.filter(({ id }) => id === canonical).length !== 1
+    )
+      throw new Error(`Invalid task aliases for ${mode}: ${retired} -> ${canonical}`);
+  }
+};
+const objectivesForTask = ({ objectives }: TaskRow) =>
+  normalizeTaskObjectives<unknown>(objectives)
+    .filter(isTaskRow)
+    .map(({ id }) => id);
+const assertObjectivePairs = (
+  tasks: TaskRow[],
+  aliases: TaskIdAliasMapping,
+  mode: ValidGameMode
+) => {
+  const objectivePairs = Object.entries(aliases.objectives);
+  if (!objectivePairs.length) return;
+  const rows = tasks.map((task) => [task.id, objectivesForTask(task)] as const);
+  const byTask = new Map(rows);
+  const allIds = rows.flatMap(([, objectives]) => objectives);
+  const invalid = objectivePairs.find(
+    ([retired, { id, taskId }]) =>
+      allIds.includes(retired) ||
+      allIds.filter((value) => value === id).length !== 1 ||
+      !byTask.get(taskId)?.includes(id)
+  );
+  if (invalid) {
+    const [retired, { id, taskId }] = invalid;
+    throw new Error(`Invalid task objective aliases for ${mode}: ${retired} -> ${id} on ${taskId}`);
+  }
+};
+/** Shared gate for live core/objectives, immutable precompute, and combined import snapshots. */
+export function assertCatalogTaskAliases(
+  dataset: CatalogDataset | 'tasks-import',
+  data: unknown,
+  mode: ValidGameMode,
+  ledger: TaskIdAliases | undefined
+): void {
+  const aliases = ledger?.modes[mode];
+  if (!aliases || !Object.keys(aliases.tasks).length) return;
+  switch (dataset) {
+    case 'tasks-core':
+      assertTaskPairs(taskRows(data), aliases, mode);
+      return;
+    case 'tasks-objectives':
+    case 'tasks-import': {
+      const tasks = taskRows(data);
+      assertTaskPairs(tasks, aliases, mode);
+      assertObjectivePairs(tasks, aliases, mode);
+    }
+  }
+}

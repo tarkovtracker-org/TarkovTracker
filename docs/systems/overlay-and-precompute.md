@@ -191,13 +191,13 @@ the last-good overlay. Unsupported story statuses/types fail validation. Unknown
 locale sections are logged and retained in `dataOverlay.unconsumedSections`, including cache hits;
 precompute refuses to publish payloads with unconsumed sections.
 
-The root `taskIdAliases` ledger is recognized only when it has exactly the version-1 schema:
-`schemaVersion: 1` and all three mode maps, each containing empty `tasks` and `objectives` records.
-This inactive ledger has no identities to apply. Populated maps, malformed ledgers, unknown fields
-or versions, and mode/locale-scoped ledgers remain unconsumed so precompute retains last-good KV
-entries. Active aliases require the complete consumer rollout tracked in
-[#1302](https://github.com/tarkovtracker-org/TarkovTracker/issues/1302); this compatibility check
-does not activate progress migration or change catalog identities.
+The root `taskIdAliases` ledger uses the shared version-1 contract with all three mode maps.
+Malformed ledgers, unknown fields or versions, and mode/locale-scoped ledgers remain unconsumed,
+so precompute retains the last good entries. For populated maps, each replacement task must
+exist once in its mode and each replacement objective must belong to its declared task. Retired
+IDs must be absent. The live builders, immutable release manifest, and English import snapshots
+all check the catalog before serving or publishing the affected data. Production activation is
+tracked in [#1302](https://github.com/tarkovtracker-org/TarkovTracker/issues/1302).
 
 | Sections                               | Consumer and identity rules                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -427,9 +427,9 @@ catalog payloads. Missing data, fetch errors, stale releases, or partial reads
 produce a nonzero exit code.
 
 Each task-core catalog can carry the validated task ID alias ledger from its
-own overlay revision. Older snapshots omit the field. The producer accepts
-only empty ledgers until the consumer rollout in
-[#1302](https://github.com/tarkovtracker-org/TarkovTracker/issues/1302) is complete.
+own overlay revision. Older snapshots omit the field. The publisher verifies that the
+task-core and objectives datasets agree with the ledger before changing the active
+manifest. Rehearse a populated ledger before enabling it in production.
 
 ### Local and preview data
 

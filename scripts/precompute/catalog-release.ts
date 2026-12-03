@@ -1,6 +1,10 @@
 import { createHash } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
 import { buildOverlayResponseHeaders } from '@/server/utils/overlayResponseHeaders';
+import {
+  assertCatalogTaskAliases,
+  readTaskAliasLedgerFromCatalog,
+} from '@/server/utils/overlayTaskIdAliases';
 import { precomputedOverlayIdentity } from '@/server/utils/precomputedTarkov';
 import { VALID_GAME_MODES } from '@/server/utils/tarkov-cache-config';
 import {
@@ -60,9 +64,12 @@ async function stageModeCatalogs(
   overlaySha: string,
   references: Set<string>
 ) {
+  let aliases: ReturnType<typeof readTaskAliasLedgerFromCatalog>;
   for (const dataset of CATALOG_DATASETS) {
     const payload = await builders.buildNeutralCatalog(dataset, mode);
     checkCatalog(dataset, payload, overlaySha);
+    if (dataset === 'tasks-core') aliases = readTaskAliasLedgerFromCatalog(payload.data);
+    assertCatalogTaskAliases(dataset, payload.data, mode, aliases);
     collectGameDataStrings(payload.data, references);
     const scope = `${dataset}/${mode}`;
     stage(queue, kv, scope, payload);

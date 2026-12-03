@@ -1,14 +1,24 @@
 import { runImportPrecompute } from '@@/scripts/precompute/import-snapshots';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TASK_IMPORT_MAX_AGE_MS } from '@/utils/taskImportCatalog';
-const mocks = vi.hoisted(() => ({ fetch: vi.fn(), overlay: vi.fn(), create: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  fetch: vi.fn(),
+  overlay: vi.fn(),
+  snapshot: vi.fn(),
+  create: vi.fn(),
+}));
 vi.mock('@/server/utils/tarkov-json', () => ({ createTarkovJsonTasksImportFetcher: mocks.create }));
-vi.mock('@/server/utils/overlay', () => ({ applyOverlay: mocks.overlay }));
+vi.mock('@/server/utils/overlay', () => ({
+  applyOverlay: mocks.overlay,
+  fetchOverlay: mocks.snapshot,
+}));
+const snapshot = { overlay: {}, meta: { version: 'v1', sha256: 'sha1' } };
 const tasks = [{ id: 'task', objectives: [{ id: 'objective', count: 7 }], failConditions: [] }];
 describe('three English import snapshots', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.create.mockReturnValue(mocks.fetch);
+    mocks.snapshot.mockResolvedValue(snapshot);
     mocks.fetch.mockResolvedValue({ data: { tasks } });
     mocks.overlay.mockImplementation(async (base) => ({
       ...base,
@@ -28,7 +38,11 @@ describe('three English import snapshots', () => {
     expect(mocks.overlay).toHaveBeenCalledTimes(3);
     for (const [index, mode] of ['regular', 'pve', 'pvp-season'].entries()) {
       expect(mocks.create.mock.calls[index]).toEqual([{ gameMode: mode, lang: 'en' }]);
-      expect(mocks.overlay.mock.calls[index]?.[1]).toEqual({ gameMode: mode, locale: 'en' });
+      expect(mocks.overlay.mock.calls[index]?.[1]).toEqual({
+        gameMode: mode,
+        locale: 'en',
+        snapshot,
+      });
       const call = put.mock.calls[index]!;
       expect(JSON.parse(call[1]).payload).toMatchObject({
         data: { tasks },
