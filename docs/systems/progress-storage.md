@@ -281,10 +281,10 @@ Recovery retains both identity keys and the extra confirmation candidates until 
 Pinned quests, quests hidden from lists, and quests hidden from the map use the loaded mode's
 catalog to display saved task IDs. Loading a catalog preserves the saved lists. Cached task
 aliases that differ from the verified ledger trigger a background check against the live task
-catalog. Only an active live response for the current owner, mode, task-core revision, and purge
-generation can establish aliases. A failed check leaves the cached catalog and saved preferences
-available. An explicit toggle or visibility action matches both the quest's retired and canonical
-IDs in that mode.
+catalog. The request must still be active, with the same mode, task-core revision, and purge
+generation. During cached startup, the request must also belong to the current startup owner.
+A failed check leaves the cached catalog and saved preferences available. An explicit toggle or
+visibility action matches both the quest's retired and canonical IDs in that mode.
 
 Guest startup applies a verified ledger to the saved device copy under the progress write lock.
 The rewrite preserves edit clocks, reset epochs and unrelated modes. Edits queued during the

@@ -173,6 +173,7 @@ describe('complete cached startup catalog freshness', () => {
     await store.fetchTasksCoreData();
     await flushPromises();
     expect(fetch).toHaveBeenCalledTimes(1);
+    expect(preferences.getPinnedTaskIds).toEqual([canonical]);
     expect(preferences.pinnedTaskIds).toEqual([retired]);
   });
   it.each(['offline', 'stale response', 'superseded catalog'])(
