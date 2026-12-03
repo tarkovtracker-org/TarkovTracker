@@ -121,6 +121,8 @@ const readCatalogTaskIdAliases = (
 };
 const isLiveTaskCatalog = (response: object | undefined): boolean =>
   response !== undefined && !isStaleTarkovCatalog(response);
+const hasCachedTaskAliases = (ledger: TaskIdAliases | undefined): boolean =>
+  Object.values(ledger?.modes ?? {}).some((mode) => Object.keys(mode?.tasks ?? {}).length > 0);
 // Player levels carry no translatable text, so bootstrap is cached once per game mode.
 const requestSignals = new WeakMap<Promise<unknown>, AbortSignal>();
 // A replacement startup must not join a request fenced to its previous owner.
@@ -1531,6 +1533,11 @@ export const useMetadataStore = defineStore('metadata', {
         if (cacheApplied) {
           hideoutPromise = Promise.resolve();
           tasksCorePromise = Promise.resolve();
+          void this.revalidateCachedTaskAliases(
+            cachedData.tasksCore.taskIdAliases,
+            options.signal,
+            isCurrent
+          );
           this.scheduleCachedEditionsRevalidation(isCurrent, options.signal);
         } else {
           hideoutPromise = this.fetchHideoutData(forceRefresh, options.signal);
@@ -1691,8 +1698,10 @@ export const useMetadataStore = defineStore('metadata', {
         cacheTTL: CACHE_CONFIG.DEFAULT_TTL,
         loadingKey: 'loading',
         errorKey: 'error',
-        processData: (data, response) =>
-          this.processTasksCoreData(data, isLiveTaskCatalog(response)),
+        processData: (data, response) => {
+          this.processTasksCoreData(data, isLiveTaskCatalog(response));
+          if (!response) void this.revalidateCachedTaskAliases(data.taskIdAliases, signal);
+        },
         onEmpty: () => this.resetTasksData(),
         logName: 'Task core',
         forceRefresh,
@@ -1701,6 +1710,44 @@ export const useMetadataStore = defineStore('metadata', {
         promiseRequestKey: requestKey,
         throwOnError: true,
       });
+    },
+    /** IndexedDB can trigger a check, but only a live task catalog establishes aliases. */
+    async revalidateCachedTaskAliases(
+      cached: TaskIdAliases | undefined,
+      signal?: AbortSignal,
+      isOwner?: () => boolean
+    ) {
+      if (this.taskIdAliases !== undefined || !hasCachedTaskAliases(cached)) return;
+      const gameMode = this.getApiGameMode();
+      const revision = this.tasksCoreRevision;
+      const purgeGeneration = this.getCachePurgeGeneration();
+      const isCurrent = () =>
+        [
+          !signal?.aborted,
+          isOwner?.() !== false,
+          this.taskIdAliases === undefined,
+          this.getApiGameMode() === gameMode,
+          this.tasksCoreRevision === revision,
+          this.getCachePurgeGeneration() === purgeGeneration,
+        ].every(Boolean);
+      try {
+        const response = await this.fetchCatalogResponse<TarkovTasksCoreQueryResult>({
+          cacheType: 'tasks-core',
+          endpoint: '/api/tarkov/tasks-core',
+          query: { gameMode },
+          signal,
+          isCurrent,
+        });
+        if (!isCurrent() || !isFetchSuccess<TarkovTasksCoreQueryResult>(response)) return;
+        this.taskIdAliases = readCatalogTaskIdAliases(
+          this.taskIdAliases,
+          response.data.taskIdAliases,
+          isLiveTaskCatalog(response)
+        );
+      } catch (error) {
+        if (isCurrent())
+          logger.warn('[MetadataStore] Failed to verify cached task aliases:', error);
+      }
     },
     async loadTaskIdAliases(): Promise<TaskIdAliases | null> {
       if (this.taskIdAliases === undefined) await this.fetchTasksCoreData(true);
