@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(12);
+SELECT plan(13);
 
 INSERT INTO auth.users (id, email) VALUES
   ('00000000-0000-0000-0000-000000001302', 'saved-alias-owner@example.invalid'),
@@ -77,6 +77,16 @@ SELECT lives_ok(
 );
 RESET ROLE;
 
+SELECT is(
+  (SELECT jsonb_build_object(
+    'level', progress_data->'level',
+    'progressEpoch', progress_data->'progressEpoch',
+    'taskCompletions', progress_data->'taskCompletions'
+  ) FROM public.user_game_mode_progress
+    WHERE user_id = (SELECT owner_id FROM saved_alias_fixture) AND game_mode = 'pvp' AND season_number = 0),
+  '{"level":1,"progressEpoch":2,"taskCompletions":{}}'::jsonb,
+  'prestige clears current quest progress and advances the reset epoch'
+);
 SELECT is(
   (SELECT archived_progress->'taskObjectives' FROM public.user_prestige_runs
     WHERE user_id = (SELECT owner_id FROM saved_alias_fixture) AND prestige_to = 2),

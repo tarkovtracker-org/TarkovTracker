@@ -64,6 +64,8 @@ profiles (gateway, teams, sharing, overlays, Realtime) can never see or mix its 
 
 - `supabase/migrations/20260804043342_normalize_game_mode_progress_and_add_seasonal.sql` — schema,
   RLS, compatibility triggers, `team_member_mode_summary`, sync/sharing/prestige RPCs
+- `supabase/migrations/20261203155438_project_saved_task_identities.sql` — canonical team counts,
+  prestige archive creation, and owner-only history summaries
 - `supabase/migrations/20260830130000_harden_client_progress_access.sql` — authenticated progress
   sync limits, client mutation revocation, and mode-scoped legacy teammate progress RPC
 - `supabase/migrations/20261018203633_drop_legacy_progress_columns.sql` - removes only the two
