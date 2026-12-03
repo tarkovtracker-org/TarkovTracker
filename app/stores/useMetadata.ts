@@ -1586,7 +1586,7 @@ export const useMetadataStore = defineStore('metadata', {
             void prestigePromise.catch(() => {});
             void editionsPromise.catch(() => {});
           }
-          tasksCorePromise = this.fetchTasksCoreData(forceRefresh, options.signal);
+          tasksCorePromise = this.fetchTasksCoreData(forceRefresh, options.signal, isCurrent);
           loadItemsLite = prepareStartupItems(this, tasksCorePromise, {
             prefetchItems: options.prefetchItems,
             forceRefresh,
@@ -1694,7 +1694,7 @@ export const useMetadataStore = defineStore('metadata', {
     /**
      * Fetch core tasks, maps, and traders data (no objectives/rewards)
      */
-    async fetchTasksCoreData(forceRefresh = false, signal?: AbortSignal) {
+    async fetchTasksCoreData(forceRefresh = false, signal?: AbortSignal, isOwner?: () => boolean) {
       const requestLanguage = this.languageCode;
       const requestGameMode = this.getApiGameMode();
       const requestKey = `${requestLanguage}-${requestGameMode}`;
@@ -1709,7 +1709,7 @@ export const useMetadataStore = defineStore('metadata', {
         errorKey: 'error',
         processData: (data, response) => {
           this.processTasksCoreData(data, isLiveTaskCatalog(response));
-          if (!response) void this.revalidateCachedTaskAliases(data.taskIdAliases, signal);
+          if (!response) void this.revalidateCachedTaskAliases(data.taskIdAliases, signal, isOwner);
         },
         onEmpty: () => this.resetTasksData(),
         logName: 'Task core',

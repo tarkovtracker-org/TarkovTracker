@@ -142,6 +142,25 @@ describe('complete cached startup catalog freshness', () => {
       expect(preferences.pinnedTaskIds).toEqual([retiredId]);
     }
   );
+  it('discards a task-core-only alias check when startup loses ownership', async () => {
+    const store = prepare();
+    const taskIdAliases = parseTaskIdAliases(taskAliasesFixture);
+    const tasksCore = { ...bundle().tasksCore, taskIdAliases };
+    const live = createDeferred<object>();
+    const fetch = vi.fn().mockReturnValue(live.promise);
+    let ownsStartup = true;
+    vi.stubGlobal('$fetch', fetch);
+    vi.mocked(cache.getCachedData).mockResolvedValueOnce(tasksCore);
+    vi.spyOn(store, 'fetchHideoutData').mockResolvedValue();
+    vi.spyOn(store, 'assertCriticalMetadataReady').mockImplementation(() => undefined);
+    await store.fetchAllData(false, { deferHeavy: true, isOwner: () => ownsStartup });
+    expect(fetch).toHaveBeenCalledTimes(1);
+    ownsStartup = false;
+    live.resolve({ data: tasksCore });
+    await flushPromises();
+    expect(store.taskIdAliases).toBeUndefined();
+    expect(store.tasks.map(({ id }) => id)).toEqual(['task']);
+  });
   it('rechecks new cached task aliases despite a previously verified ledger', async () => {
     const store = prepare();
     const preferences = usePreferencesStore();
