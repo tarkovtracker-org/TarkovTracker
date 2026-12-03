@@ -13,8 +13,8 @@ const INTERVAL_MONTHS: Record<BillingInterval, number> = {
 };
 const INTERVAL_DISCOUNT: Record<BillingInterval, number> = {
   monthly: 0,
-  '6month': 0.1,
-  yearly: 0.2,
+  '6month': 0.05,
+  yearly: 0.1,
 };
 const STRIPE_SUB_RATE = 0.029 + 0.007;
 export const STRIPE_FIXED = 0.3;

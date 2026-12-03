@@ -44,6 +44,7 @@ export default defineEventHandler(async (event) => {
   try {
     const session = await stripe.billingPortal.sessions.create({
       customer: customerId,
+      configuration: config.stripePortalConfigurationId || undefined,
       return_url: returnUrl,
     });
     return { url: session.url };

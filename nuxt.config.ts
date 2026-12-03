@@ -78,9 +78,11 @@ const IS_CI = process.env.CI === 'true';
 // and shouldn't fail the production build guard. Real production builds run on Cloudflare
 // Pages (CF_PAGES=1), where IS_CI is false and the keys must be present.
 if (IS_PRODUCTION_BUILD && IS_BUILD_COMMAND && !IS_CF_PREVIEW && !IS_CI) {
-  const missingKeys = ['STRIPE_SECRET_KEY', ...STRIPE_PRICE_KEYS].filter(
-    (key) => !process.env[key]?.trim()
-  );
+  const missingKeys = [
+    'STRIPE_SECRET_KEY',
+    'STRIPE_PORTAL_CONFIGURATION_ID',
+    ...STRIPE_PRICE_KEYS,
+  ].filter((key) => !process.env[key]?.trim());
   if (missingKeys.length > 0) {
     throw new Error(`[Config] Missing required Stripe env vars: ${missingKeys.join(', ')}`);
   }
@@ -144,6 +146,7 @@ export default defineNuxtConfig({
     teamMembersRateLimitPerMinute:
       Number(process.env.NUXT_TEAM_MEMBERS_RATE_LIMIT_PER_MINUTE || '120') || 120,
     stripeSecretKey: (process.env.STRIPE_SECRET_KEY ?? '').trim(),
+    stripePortalConfigurationId: (process.env.STRIPE_PORTAL_CONFIGURATION_ID ?? '').trim(),
     stripePriceScavMonthly: (process.env.STRIPE_PRICE_SCAV_MONTHLY ?? '').trim(),
     stripePriceScav6month: (process.env.STRIPE_PRICE_SCAV_6MONTH ?? '').trim(),
     stripePriceScavYearly: (process.env.STRIPE_PRICE_SCAV_YEARLY ?? '').trim(),

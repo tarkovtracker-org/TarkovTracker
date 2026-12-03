@@ -91,6 +91,7 @@ export function previewBuildEnv(previewBranch) {
     NUXT_PUBLIC_TURNSTILE_SITE_KEY: '',
     NUXT_TURNSTILE_SECRET_KEY: '',
     STRIPE_SECRET_KEY: '',
+    STRIPE_PORTAL_CONFIGURATION_ID: '',
     CODECOV_TOKEN: '',
     CODECOV_USE_OIDC: '',
     ...Object.fromEntries(STRIPE_PRICE_KEYS.map((key) => [key, ''])),

@@ -10,7 +10,11 @@ export const TIER_PRICE_ENV_NAMES = {
   chad: ['STRIPE_PRICE_CHAD_MONTHLY', 'STRIPE_PRICE_CHAD_6MONTH', 'STRIPE_PRICE_CHAD_YEARLY'],
 } as const;
 type StripeSubscriptionLike = {
-  items?: { data?: Array<{ price?: { id?: unknown } }> };
+  items?: {
+    data?: Array<{
+      price?: { id?: unknown; metadata?: { tarkovtracker_supporter_tier?: unknown } };
+    }>;
+  };
   metadata?: { tier?: unknown };
 };
 export function isSupporterTier(value: unknown): value is SupporterTier {
@@ -53,10 +57,12 @@ export function resolveSubscriptionTier(
     typeof subscription === 'object' && subscription !== null
       ? (subscription as StripeSubscriptionLike)
       : null;
-  const priceId = subscriptionLike?.items?.data?.[0]?.price?.id;
+  const price = subscriptionLike?.items?.data?.[0]?.price;
+  const priceTier = price?.metadata?.tarkovtracker_supporter_tier;
   const metadataTier = subscriptionLike?.metadata?.tier;
   return (
-    resolveTierFromPriceId(priceId, priceIdsByTier) ||
+    resolveTierFromPriceId(price?.id, priceIdsByTier) ||
+    (isSupporterTier(priceTier) ? priceTier : null) ||
     (isSupporterTier(metadataTier) ? metadataTier : null) ||
     (isSupporterTier(fallbackTier) ? fallbackTier : 'supporter')
   );

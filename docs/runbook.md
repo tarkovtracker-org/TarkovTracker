@@ -16,6 +16,18 @@ is explicitly set to a `cloudflare*` preset.
 See the canonical map for `STRIPE_SECRET_KEY` and the nine `STRIPE_PRICE_*` IDs used by the Nuxt
 `/api/stripe/checkout` route to create Checkout Sessions.
 
+When changing prices for new signups, create replacement recurring Prices on the existing Stripe
+products and set the `tarkovtracker_supporter_tier` metadata on each new Price to `scav`, `timmy`, or
+`chad`. Update the checkout IDs in both Pages configurations in `wrangler.toml` and match the prices
+shown on the supporter page. Keep the original Prices available for existing subscriptions and leave
+those subscriptions on their current Prices.
+
+Prepare a Stripe Customer Portal configuration that offers the same prices as Checkout for voluntary
+plan switches. Set `STRIPE_PORTAL_CONFIGURATION_ID` in both Pages configurations alongside the new
+Checkout IDs so the site switches both together. Keep the current live portal configuration in use
+while preparing its replacement. An existing subscription stays on its current Price until the
+supporter chooses a different plan.
+
 The supporter page allows one Checkout request at a time across all tiers and the one-time form.
 For up to 24 hours, retrying a failed request with the same selection in the same page uses the
 same attempt ID. The route scopes that ID to the signed-in user before passing it to Stripe as
@@ -66,8 +78,9 @@ Set these in Supabase Dashboard → Project Settings → Edge Functions (canonic
 - `STRIPE_SECRET_KEY` (Stripe Dashboard → Developers → API keys); required so refund and
   dispute events can correlate the charge back to its subscription/customer before revoking
   supporter access. The function refuses to start without it.
-- The nine `STRIPE_PRICE_*` IDs; the webhook uses these IDs as the source of truth when a customer
-  changes plans in Stripe's portal.
+- Keep the original nine `STRIPE_PRICE_*` IDs in Supabase. The webhook recognizes these IDs for
+  grandfathered subscriptions. It reads `tarkovtracker_supporter_tier` from replacement Stripe
+  Prices so a voluntary plan change follows the current Price's tier.
 - `SUPABASE_SERVICE_ROLE_KEY` and `SUPABASE_URL` (auto-injected in hosted Supabase)
 - `DISCORD_BOT_TOKEN`, `DISCORD_GUILD_ID`, `DISCORD_SUPPORTER_ROLE_ID` for role sync. The
   per-tier role IDs `DISCORD_SCAV_ROLE_ID` / `DISCORD_TIMMY_ROLE_ID` / `DISCORD_CHAD_ROLE_ID` are
