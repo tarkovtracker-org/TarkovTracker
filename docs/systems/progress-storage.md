@@ -274,6 +274,12 @@ Pinned quests, quests hidden from lists, and quests hidden from the map use the 
 catalog to display saved task IDs. Loading a catalog preserves the saved lists. An explicit
 toggle or visibility action matches both the quest's retired and canonical IDs in that mode.
 
+Guest startup applies a verified ledger to the saved device copy under the progress write lock.
+The rewrite preserves edit clocks, reset epochs and unrelated modes. Edits queued during the
+commit are replayed using the replacement IDs. Earlier guest saves retain confirmation candidates
+needed to collapse duplicate IDs before applying the final limits. A missing ledger or failed
+rewrite leaves the original device copy available for recovery and the normal sign-in flow.
+
 Before activation, cover the remaining progress, profile, archive, backup, import and sharing
 readers. Preserve source clocks throughout. Once those paths agree, activate the Worker and
 verified aliases with matching catalog IDs and a reviewed forward migration. Retain activated

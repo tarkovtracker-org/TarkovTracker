@@ -4,6 +4,7 @@ import { initializeProgressAuthority } from '@/stores/tarkov/progressAuthority';
 import {
   hasPendingCloudChanges,
   markCloudSyncUnavailable,
+  progressSaveStatus,
 } from '@/stores/tarkov/progressSaveStatus';
 import { useActivityLogStore } from '@/stores/useActivityLogStore';
 import { useMetadataStore } from '@/stores/useMetadata';
@@ -328,10 +329,15 @@ export function useAppInitialization() {
     if (!canRecordActivity(userId, token)) return;
     await tryAccountActivity(userId, token);
   };
+  const reconcileGuestProgress = () => {
+    const ledger = metadataStore.taskIdAliases;
+    if (ledger && !$supabase.user.loggedIn) void useTarkovStore().reconcileGuestTaskAliases(ledger);
+  };
   const recordForegroundActivity = () => {
     if (document.visibilityState !== 'visible') return;
     const userId = getAuthenticatedUserId();
     if (userId) void recordAccountActivityIfNeeded(userId, authChangeToken);
+    else reconcileGuestProgress();
   };
   if (import.meta.client) document.addEventListener('visibilitychange', recordForegroundActivity);
   onScopeDispose(() => {
@@ -435,6 +441,17 @@ export function useAppInitialization() {
       await runAuthenticatedInitialization(userId, token);
     },
     { immediate: true }
+  );
+  watch(
+    () =>
+      [
+        metadataStore.taskIdAliases,
+        $supabase.user.loggedIn,
+        progressSaveStatus.local,
+        progressSaveStatus.localSavedAt,
+      ] as const,
+    reconcileGuestProgress,
+    { immediate: true, flush: 'post' }
   );
   watch(
     () => preferencesStore.localeOverride,

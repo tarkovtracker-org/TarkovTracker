@@ -27,6 +27,7 @@ import {
   persistActiveProgressValue,
   getPendingProgressWritesForOwners,
 } from '@/stores/tarkov/localStorage';
+import { initializeProgressAuthority } from '@/stores/tarkov/progressAuthority';
 import { syncProgressState, type ProgressRpcClient } from '@/stores/tarkov/progressPersistence';
 import { listSupersededProgressCopies } from '@/stores/tarkov/supersededProgress';
 import {
@@ -577,6 +578,12 @@ const readPersistedEnvelope = (): PersistedProgressEnvelope => {
   const raw = localStorage.getItem(STORAGE_KEYS.progress);
   expect(raw).not.toBeNull();
   return JSON.parse(raw ?? '{}') as PersistedProgressEnvelope;
+};
+const openPersistedGuestStore = () => {
+  const pinia = createPinia().use(piniaPluginPersistedstate);
+  createApp({}).use(pinia);
+  setActivePinia(pinia);
+  return useTarkovStore();
 };
 const compoundProgress = (level: number, taskId: string): UserProgressData => ({
   ...progressWithTaskState(taskId, true),
@@ -1572,6 +1579,146 @@ describe('useTarkov sync integration', () => {
         }),
       })
     );
+  });
+  it('persists a guest quest ID replacement through reload and sign-in', async () => {
+    const ledger = parseTaskIdAliases(taskAliasesFixture);
+    const retired = 'placeholder_honest_review';
+    const oldObjective = 'placeholder_honest_review_obj01';
+    const canonical = ledger.modes.regular.tasks[retired]!;
+    const canonicalObjective = ledger.modes.regular.objectives[oldObjective]!.id;
+    supabaseContext.user.id = null;
+    supabaseContext.user.loggedIn = false;
+    const state = structuredClone(defaultState);
+    state.pvp.taskCompletions[retired] = { complete: true, timestamp: 25 };
+    state.pvp.taskObjectives[oldObjective] = { count: 4, timestamp: 26 };
+    state.pvp.taskAvailability = { [retired]: { requirements: 'confirmed', timestamp: 27 } };
+    state.pve.taskCompletions[retired] = { complete: true, timestamp: 28 };
+    const initial = {
+      _userId: null,
+      _timestamp: SESSION_BASE_MS,
+      _metadataTimestamp: SESSION_BASE_MS - 3,
+      _modeTimestamps: { pvp: SESSION_BASE_MS - 2, pve: SESSION_BASE_MS - 1 },
+      data: state,
+    };
+    localStorage.setItem(STORAGE_KEYS.progress, JSON.stringify(initial));
+    const guest = openPersistedGuestStore();
+    expect(guest.pvp.taskCompletions[retired]?.complete).toBe(true);
+    await guest.reconcileGuestTaskAliases(ledger);
+    expect(guest.pvp.taskCompletions).toEqual({ [canonical]: state.pvp.taskCompletions[retired] });
+    expect(guest.pvp.taskObjectives).toEqual({
+      [canonicalObjective]: state.pvp.taskObjectives[oldObjective],
+    });
+    expect(guest.pvp.taskAvailability).toEqual({
+      [canonical]: state.pvp.taskAvailability[retired],
+    });
+    expect(guest.pve.taskCompletions).toEqual(state.pve.taskCompletions);
+    expect(readPersistedEnvelope()).toMatchObject({
+      _timestamp: initial._timestamp,
+      _metadataTimestamp: initial._metadataTimestamp,
+      _modeTimestamps: initial._modeTimestamps,
+      data: {
+        pvp: {
+          taskCompletions: guest.pvp.taskCompletions,
+          taskObjectives: guest.pvp.taskObjectives,
+        },
+      },
+    });
+    const reopened = openPersistedGuestStore();
+    expect(reopened.pvp.taskCompletions).toEqual(guest.pvp.taskCompletions);
+    expect(reopened.pvp.taskObjectives).toEqual(guest.pvp.taskObjectives);
+    supabaseContext.user.id = 'user-1';
+    supabaseContext.user.loggedIn = true;
+    await initializeProgressAuthority('user-1');
+    single.mockResolvedValue({ data: null, error: { code: 'PGRST116', message: 'No rows' } });
+    modeProgressResult.data = [];
+    metadataStoreMock.loadTaskIdAliases.mockResolvedValue(ledger);
+    await initializeTarkovSync();
+    expect(reopened.pvp.taskCompletions).toEqual({
+      [canonical]: state.pvp.taskCompletions[retired],
+    });
+    expect(reopened.pvp.taskObjectives[canonicalObjective]?.count).toBe(4);
+    expect(getLastSyncPayload().p_modes.pvp).toMatchObject({
+      taskCompletions: reopened.pvp.taskCompletions,
+      taskObjectives: reopened.pvp.taskObjectives,
+      taskAvailability: reopened.pvp.taskAvailability,
+    });
+  });
+  it.each([false, true])(
+    'replays an edit during guest ID replacement (queued: %s)',
+    async (queued) => {
+      const ledger = parseTaskIdAliases(taskAliasesFixture);
+      const retired = 'placeholder_honest_review_obj01';
+      const canonical = ledger.modes.regular.objectives[retired]!.id;
+      supabaseContext.user.id = null;
+      supabaseContext.user.loggedIn = false;
+      const state = structuredClone(defaultState);
+      state.pvp.taskObjectives[retired] = { count: 8 };
+      localStorage.setItem(
+        STORAGE_KEYS.progress,
+        JSON.stringify({
+          _userId: null,
+          _timestamp: SESSION_BASE_MS,
+          data: state,
+        })
+      );
+      const guest = openPersistedGuestStore();
+      const authority = await import('@/stores/tarkov/progressAuthority');
+      const afterCommit = authority.afterProgressCommit;
+      vi.spyOn(authority, 'afterProgressCommit').mockImplementationOnce(
+        (action, requiresRevision) => {
+          afterCommit(() => {
+            guest.setObjectiveCount(retired, 2);
+            if (queued) guest.$persist();
+            action();
+          }, requiresRevision);
+        }
+      );
+      await guest.reconcileGuestTaskAliases(ledger);
+      await nextTick();
+      await flushActiveProgressWrites();
+      expect(guest.pvp.taskObjectives[canonical]?.count).toBe(2);
+      expect(guest.pvp.taskObjectives).not.toHaveProperty(retired);
+      expect(readPersistedEnvelope().data?.pvp.taskObjectives).toEqual(guest.pvp.taskObjectives);
+    }
+  );
+  it('keeps confirmation evidence through a guest save before the alias ledger arrives', async () => {
+    const ledger = parseTaskIdAliases(taskAliasesFixture);
+    const retired = 'placeholder_honest_review';
+    const canonical = ledger.modes.regular.tasks[retired]!;
+    supabaseContext.user.id = null;
+    supabaseContext.user.loggedIn = false;
+    const state = structuredClone(defaultState);
+    const confirmations = {
+      [canonical]: { requirements: 'current', timestamp: 3000 },
+      [retired]: { requirements: 'retired', timestamp: 2000 },
+      ...Object.fromEntries(
+        Array.from({ length: 999 }, (_, index) => [
+          'other-' + index,
+          { requirements: 'kept', timestamp: index + 1 },
+        ])
+      ),
+    };
+    state.pvp.taskAvailability = confirmations;
+    localStorage.setItem(
+      STORAGE_KEYS.progress,
+      JSON.stringify({
+        _userId: null,
+        _timestamp: SESSION_BASE_MS,
+        data: state,
+      })
+    );
+    const guest = openPersistedGuestStore();
+    guest.$patch((local) => {
+      local.pvp.level = 2;
+    });
+    await nextTick();
+    await flushActiveProgressWrites();
+    await guest.reconcileGuestTaskAliases(ledger);
+    expect(guest.pvp.level).toBe(2);
+    expect(Object.keys(guest.pvp.taskAvailability ?? {})).toHaveLength(1000);
+    expect(guest.pvp.taskAvailability?.['other-0']).toEqual(confirmations['other-0']);
+    expect(guest.pvp.taskAvailability?.[canonical]).toEqual(confirmations[canonical]);
+    expect(guest.pvp.taskAvailability).not.toHaveProperty(retired);
   });
   it('rekeys eligible guest progress loaded from storage at sign-in', async () => {
     const ledger = parseTaskIdAliases(taskAliasesFixture);
