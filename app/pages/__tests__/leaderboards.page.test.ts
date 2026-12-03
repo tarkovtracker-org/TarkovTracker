@@ -18,7 +18,8 @@ const snapshot = `${baseUrl}/snapshots/${version}`;
 const rows = [{ id: 1448970, name: 'Glorious', rank: 1, updated: 0, value: 5 }];
 function mountLeaderboard(
   loadChannels: () => Promise<unknown> = async () => ({}),
-  pages: LeaderboardManifest['pages'] = { 'pvp/pmc/kd': 1 }
+  pages: LeaderboardManifest['pages'] = { 'pvp/pmc/kd': 1 },
+  rankingsByPage: Record<string, typeof rows> = {}
 ) {
   const total = { indexed: 1, ingested: 1 };
   const manifest = {
@@ -31,7 +32,8 @@ function mountLeaderboard(
   const fetchRankings = vi.fn(async (url: string) => {
     if (url === `${baseUrl}/twitch-channels.json`) return loadChannels();
     if (url === `${baseUrl}/manifest.json`) return manifest;
-    if (url.startsWith(`${snapshot}/`)) return rows;
+    if (url.startsWith(`${snapshot}/`))
+      return rankingsByPage[url.slice(snapshot.length + 1)] ?? rows;
     throw new Error(`Unexpected leaderboard request to ${url}`);
   });
   vi.stubGlobal('$fetch', fetchRankings);
@@ -75,6 +77,33 @@ describe('leaderboard Twitch channels', () => {
     expect(wrapper.getComponent(LeaderboardTable).props('socialLinks')).toEqual(
       defaultPlayerSocialLinks
     );
+  });
+});
+describe('leaderboard player search', () => {
+  it('finds players across pages by nickname or ID and keeps their board rank', async () => {
+    const target = { id: 2456700, name: 'NightRaid', rank: 104, updated: 0, value: 4 };
+    const { wrapper, fetchRankings } = mountLeaderboard(
+      undefined,
+      { 'pvp/pmc/kd': 2 },
+      { 'pvp/pmc/kd/2.json': [target] }
+    );
+    await flushPromises();
+    const secondPageUrl = `${snapshot}/pvp/pmc/kd/2.json`;
+    expect(fetchRankings.mock.calls.flat()).not.toContain(secondPageUrl);
+    const search = wrapper.get('#leaderboard-player-search');
+    await search.setValue('  NIGHT  ');
+    await flushPromises();
+    expect(fetchRankings.mock.calls.flat()).toContain(secondPageUrl);
+    expect(wrapper.getComponent(LeaderboardTable).props('rows')).toEqual([target]);
+    const calls = fetchRankings.mock.calls.length;
+    await search.setValue('2456700');
+    expect(wrapper.getComponent(LeaderboardTable).props('rows')).toEqual([target]);
+    expect(fetchRankings.mock.calls).toHaveLength(calls);
+    await search.setValue('missing');
+    expect(wrapper.get('[role="status"]').text()).toBe('page.leaderboards.search_empty');
+    await search.setValue('');
+    await flushPromises();
+    expect(wrapper.getComponent(LeaderboardTable).props('rows')).toEqual(rows);
   });
 });
 describe('leaderboard order and K/D', () => {
