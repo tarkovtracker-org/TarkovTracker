@@ -1,8 +1,10 @@
 # Player leaderboards
 
-The Nuxt page reads a small public snapshot manifest and only downloads the selected
-ranking page. The production Cloudflare Pages build uses the feed configured in
-`app/utils/runtimeConfig.ts`. For preview or local builds, set
+The Nuxt page reads a small public snapshot manifest and normally downloads one
+ranking page. Player search loads all published pages of the selected board.
+It matches nicknames case-insensitively or by exact player ID and preserves the
+rank shown for the selected sort order. The production Cloudflare Pages build uses
+the feed configured in `app/utils/runtimeConfig.ts`. For preview or local builds, set
 `NUXT_PUBLIC_LEADERBOARD_BASE_URL` at build time to opt in to a feed. This also
 shows the Leaderboards link under Resources and allows the browser to connect to
 the data origin. Configure R2 CORS for the site origins that serve the
@@ -110,7 +112,8 @@ short-lived manifest. On a shared host, set the AWS CLI S3
 snapshot pages for the one-year immutable cache lifetime so an open tab can still
 request a page from its original version. Store any SQLite backup in private storage.
 
-The pilot publishes up to 1,000 entries per board, 100 per page. Descending boards
+The pilot publishes up to 1,000 entries per board, 100 per page. Keep the web
+manifest's ten-page limit synchronized with the publisher. Descending boards
 start with the highest eligible values. Ascending boards start with the lowest
 eligible values and use an `/asc` suffix in the manifest and page paths. Ranks
 start at 1 for each order, with ties ordered by player ID. The page exposes the

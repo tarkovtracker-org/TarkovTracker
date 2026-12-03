@@ -14,6 +14,8 @@ export interface LeaderboardRanking {
   updated: number;
   value: number;
 }
+// The publisher caps each board at 1,000 entries across 100-entry pages.
+const MAX_BOARD_PAGES = 10;
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 const isCount = (value: unknown): value is number =>
@@ -23,7 +25,8 @@ const isModeTotal = (value: unknown): boolean =>
 const hasTotals = (value: unknown): boolean =>
   isRecord(value) && GAME_MODE_VALUES.every((mode) => isModeTotal(value[mode]));
 const hasPages = (value: unknown): boolean =>
-  isRecord(value) && Object.values(value).every(isCount);
+  isRecord(value) &&
+  Object.values(value).every((count) => isCount(count) && count <= MAX_BOARD_PAGES);
 const hasValidHeader = ({ schema, version }: Record<string, unknown>): boolean =>
   schema === 1 && typeof version === 'string' && /^[a-f0-9]{24}$/.test(version);
 const isTimestamp = (value: unknown): boolean => isCount(value) && value <= 8_640_000_000_000_000;
