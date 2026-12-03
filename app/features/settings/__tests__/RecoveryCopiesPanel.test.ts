@@ -128,6 +128,30 @@ describe('RecoveryCopiesPanel', () => {
       })
     );
   });
+  it('preserves keyboard focus during the catalog lookup and after the player moves on', async () => {
+    const copy = await saveCopy('pvp', null);
+    let resume!: () => void;
+    backup.restoreSupersededProgress.mockReturnValueOnce(
+      new Promise<void>((resolve) => {
+        resume = resolve;
+      })
+    );
+    const wrapper = await mountPanel({ attachTo: document.body });
+    const item = wrapper.get('[data-testid="superseded-copy-' + copy.id + '"]');
+    try {
+      await item.get('[data-testid="superseded-restore"]').trigger('click');
+      await item.get('[data-testid="superseded-confirm"]').trigger('click');
+      expect(document.activeElement).toBe(item.element);
+      const download = item.get('[data-testid="superseded-download"]').element as HTMLButtonElement;
+      download.focus();
+      resume();
+      await flushPromises();
+      expect(document.activeElement).toBe(download);
+    } finally {
+      resume();
+      wrapper.unmount();
+    }
+  });
   it('moves focus into the confirmation and back when it is cancelled', async () => {
     const copy = await saveCopy('pvp', null);
     const wrapper = await mountPanel({ attachTo: document.body });

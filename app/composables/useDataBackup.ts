@@ -82,6 +82,10 @@ export type {
   BackupImportTargetModes,
   RecoveryArchiveEntry,
 } from '@/utils/backup/parsing';
+const BACKUP_ALIAS_CATALOG_UNAVAILABLE =
+  'settings.data_management.backup_alias_catalog_unavailable';
+const BACKUP_EXPORT_OWNER_CHANGED = 'settings.data_management.backup_export_owner_changed';
+const BACKUP_RESTORE_UNAVAILABLE = 'settings.data_management.superseded_restore_unavailable';
 export type BackupImportState = 'idle' | 'parsing' | 'preview' | 'success' | 'error';
 export type RecoveryCopiesImport = { added: number; alreadyPresent: number };
 interface DebugExportAuthContext {
@@ -808,7 +812,10 @@ export function useDataBackup(surface: ProgressImportSurface = 'settings'): UseD
     watch(
       () => $supabase.user.id ?? null,
       () => {
-        if (previewOwner === undefined) return;
+        if (previewOwner === undefined) {
+          if (restoringSupersededProgress.value) importGeneration++;
+          return;
+        }
         const wasActive = importState.value === 'parsing' || importState.value === 'preview';
         if (wasActive) rejectChangedImportOwner();
         else resetImport();
@@ -818,7 +825,7 @@ export function useDataBackup(surface: ProgressImportSurface = 'settings'): UseD
   }
   const loadRestoreAliases = () =>
     metadata.loadTaskIdAliases().catch((cause: unknown) => {
-      throw new Error('settings.data_management.backup_alias_catalog_unavailable', { cause });
+      throw new Error(BACKUP_ALIAS_CATALOG_UNAVAILABLE, { cause });
     });
   async function loadExportAliases(progress: UserProgressData[]): Promise<TaskIdAliases | null> {
     if (!progress.some((mode) => hasPlaceholderTaskProgress(mode))) return null;
@@ -852,15 +859,15 @@ export function useDataBackup(surface: ProgressImportSurface = 'settings'): UseD
         seasonal: cloneStateSnapshot(tarkovStore.getSeasonalProgressData()),
       };
       const ledger = await loadExportAliases([backup.pvp, backup.pve, backup.seasonal!]);
-      if (owner !== currentImportOwner())
-        throw new Error(t('settings.data_management.backup_export_owner_changed'));
+      if (owner !== currentImportOwner()) throw new Error(BACKUP_EXPORT_OWNER_CHANGED);
       for (const mode of GAME_MODE_VALUES) {
         backup[mode] = portableBackupMode(backup[mode]!, mode, ledger);
       }
       await downloadJsonFile('tarkovtracker-backup', backup);
     } catch (error) {
       const detail = error instanceof Error ? error.message : String(error);
-      exportError.value = `Failed to export backup: ${detail}`;
+      exportError.value =
+        detail === BACKUP_EXPORT_OWNER_CHANGED ? t(detail) : `Failed to export backup: ${detail}`;
       logger.error('[DataBackup] Export error:', error);
       throw error instanceof Error ? error : new Error(detail);
     }
@@ -948,8 +955,7 @@ export function useDataBackup(surface: ProgressImportSurface = 'settings'): UseD
   }
   function checkSupersededRestore(copy: SupersededProgressCopy): void {
     // A blocked browser would change memory only, which a reload would silently undo.
-    if (areActiveProgressWritesBlocked())
-      throw new Error('settings.data_management.superseded_restore_unavailable');
+    if (areActiveProgressWritesBlocked()) throw new Error(BACKUP_RESTORE_UNAVAILABLE);
     if (!isRestorableSupersededCopy(copy))
       throw new Error('settings.data_management.superseded_other_season');
   }
@@ -960,15 +966,13 @@ export function useDataBackup(surface: ProgressImportSurface = 'settings'): UseD
   ): void {
     if (ownerId !== currentImportOwner())
       throw new Error('settings.data_management.import_owner_changed');
-    if (generation !== importGeneration)
-      throw new Error('settings.data_management.superseded_restore_unavailable');
+    if (generation !== importGeneration) throw new Error(BACKUP_RESTORE_UNAVAILABLE);
     if (JSON.stringify(ownedSupersededCopy(copy.id).copy) !== JSON.stringify(copy))
       throw new Error('settings.data_management.superseded_copy_unavailable');
     checkSupersededRestore(copy);
   }
   async function restoreSupersededProgress(copyId: string): Promise<void> {
-    if (restoringSupersededProgress.value)
-      throw new Error('settings.data_management.superseded_restore_unavailable');
+    if (restoringSupersededProgress.value) throw new Error(BACKUP_RESTORE_UNAVAILABLE);
     const { ownerId, copy } = ownedSupersededCopy(copyId);
     checkSupersededRestore(copy);
     restoringSupersededProgress.value = true;
@@ -1096,6 +1100,7 @@ export function useDataBackup(surface: ProgressImportSurface = 'settings'): UseD
     fallbackMode: GameMode,
     ledger: TaskIdAliases | null
   ): void {
+    if (areActiveProgressWritesBlocked()) throw new Error(BACKUP_RESTORE_UNAVAILABLE);
     const exportData = backup.export;
     const restoredModes = modes.map((mode) => ({
       mode,
@@ -1119,11 +1124,12 @@ export function useDataBackup(surface: ProgressImportSurface = 'settings'): UseD
         : fallbackMode;
     });
   }
-  const backupApplyError = (error: unknown): string =>
-    error instanceof Error &&
-    error.message === 'settings.data_management.backup_alias_catalog_unavailable'
-      ? t(error.message)
+  function backupApplyError(error: unknown): string {
+    const message = error instanceof Error ? error.message : '';
+    return message === BACKUP_ALIAS_CATALOG_UNAVAILABLE || message === BACKUP_RESTORE_UNAVAILABLE
+      ? t(message)
       : 'Failed to apply backup data';
+  }
   async function confirmBackupImport(targetModes: BackupImportTargetModes): Promise<void> {
     if (!targetModes.pvp && !targetModes.pve && !targetModes.seasonal) return;
     if (importState.value !== 'preview' || !previewMatchesCurrentOwner()) return;

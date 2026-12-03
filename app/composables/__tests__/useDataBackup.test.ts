@@ -678,6 +678,31 @@ describe('useDataBackup', () => {
       );
       expect(tarkovStore.$patch).not.toHaveBeenCalled();
     });
+    it('abandons a retained restore when the same account returns during lookup', async () => {
+      const copy = await saveCopy('pvp', {
+        ...tarkovStore.$state.pvp,
+        taskCompletions: { [retiredTask]: { complete: true } },
+      });
+      let resolve!: (value: TaskIdAliases) => void;
+      loadTaskIdAliases.mockReturnValueOnce(
+        new Promise((done) => {
+          resolve = done;
+        })
+      );
+      const { useDataBackup } = await import('@/composables/useDataBackup');
+      const scope = effectScope();
+      const backup = scope.run(() => useDataBackup())!;
+      onTestFinished(() => scope.stop());
+      const user = reactive(supabaseUser);
+      const pending = backup.restoreSupersededProgress(copy.id);
+      user.id = 'different';
+      user.id = 'user-123';
+      resolve(ledger);
+      await expect(pending).rejects.toThrow(
+        'settings.data_management.superseded_restore_unavailable'
+      );
+      expect(tarkovStore.$patch).not.toHaveBeenCalled();
+    });
     it('keeps the current mode as a copy, then replaces only that mode', async () => {
       applyPatches();
       const restoredProgress = {
@@ -2010,6 +2035,58 @@ describe('useDataBackup', () => {
         await pending;
         expect(backup.importError.value).toBe('settings.data_management.import_owner_changed');
         expect(tarkovStore.$patch).not.toHaveBeenCalled();
+      } finally {
+        resolve(ledger);
+        supabaseUser.id = 'user-123';
+      }
+    });
+    it('fails the backup restore if progress storage becomes blocked during the lookup', async () => {
+      let resolve!: (value: TaskIdAliases) => void;
+      loadTaskIdAliases.mockReturnValueOnce(
+        new Promise((done) => {
+          resolve = done;
+        })
+      );
+      const storage = await import('@/stores/tarkov/localStorage');
+      const blocked = vi.spyOn(storage, 'areActiveProgressWritesBlocked').mockReturnValue(false);
+      const backup = await loadComposable();
+      await backup.parseBackupFile(
+        createFile(JSON.stringify({ ...validBackup, pvp: oldQuestProgress() }))
+      );
+      const pending = backup.confirmBackupImport({ pvp: true, pve: false });
+      try {
+        await vi.waitFor(() => expect(loadTaskIdAliases).toHaveBeenCalledOnce());
+        blocked.mockReturnValue(true);
+        resolve(ledger);
+        await pending;
+        expect(backup.importState.value).toBe('error');
+        expect(backup.importError.value).toBe(
+          'settings.data_management.superseded_restore_unavailable'
+        );
+        expect(tarkovStore.$patch).not.toHaveBeenCalled();
+      } finally {
+        resolve(ledger);
+        blocked.mockRestore();
+      }
+    });
+    it('reports the localized export error when the account changes during lookup', async () => {
+      let resolve!: (value: TaskIdAliases) => void;
+      loadTaskIdAliases.mockReturnValueOnce(
+        new Promise((done) => {
+          resolve = done;
+        })
+      );
+      tarkovStore.getPvPProgressData.mockReturnValueOnce(oldQuestProgress());
+      const backup = await loadComposable();
+      const pending = backup.exportProgress();
+      try {
+        expect(loadTaskIdAliases).toHaveBeenCalledOnce();
+        supabaseUser.id = 'different';
+        resolve(ledger);
+        await expect(pending).rejects.toThrow();
+        expect(backup.exportError.value).toBe(
+          'settings.data_management.backup_export_owner_changed'
+        );
       } finally {
         resolve(ledger);
         supabaseUser.id = 'user-123';

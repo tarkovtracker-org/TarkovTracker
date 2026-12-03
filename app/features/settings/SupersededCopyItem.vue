@@ -1,5 +1,7 @@
 <template>
   <li
+    ref="copyRow"
+    tabindex="-1"
     class="border-line space-y-2 rounded-md border p-3"
     :aria-labelledby="labelId"
     :data-testid="`superseded-copy-${copy.id}`"
@@ -97,6 +99,7 @@
   const { t, locale } = useI18n({ useScope: 'global' });
   const toast = useToast();
   const tarkovStore = useTarkovStore();
+  const copyRow = ref<HTMLElement | null>(null);
   const pending = ref<PendingAction | null>(null);
   const confirmButton = ref<FocusableButton>(null);
   const restoreButton = ref<FocusableButton>(null);
@@ -178,7 +181,8 @@
     const action = pending.value;
     pending.value = null;
     if (action === 'restore') {
-      void restore().then(() => focusAfterRender(restoreButton));
+      copyRow.value?.focus();
+      void restore();
       return;
     }
     discard();
