@@ -8,7 +8,11 @@ import { flushPromises } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { effectScope, shallowRef } from 'vue';
-import { useTeamStoreWithSupabase, useTeammateStores } from '@/stores/useTeamStore';
+import {
+  applyTeammateProgressEvent,
+  useTeamStoreWithSupabase,
+  useTeammateStores,
+} from '@/stores/useTeamStore';
 import { ACTIVE_SEASON_NUMBER } from '@/utils/constants';
 const mocks = vi.hoisted(() => ({
   eq: vi.fn(),
@@ -143,6 +147,17 @@ describe('teammate store hydration and lifetime', () => {
     });
     expect(teammate.pvp.taskCompletions).toEqual({ [task]: { complete: false, timestamp: 23 } });
     expect(recorded.taskCompletions).toHaveProperty('placeholder_quest');
+  });
+  it('retains an authorized PvE event while the teammate card shows PvP', async () => {
+    mocks.eq.mockResolvedValue({ data: [row(20), row(30, 'pve')], error: null });
+    await addMember('pvp');
+    const initialSummary = instance.teamStore.memberProfiles.other;
+    applyTeammateProgressEvent(instance.teamStore, 'self', {
+      ...row(31, 'pve'),
+      user_id: 'other',
+    });
+    expect(flow.teammateStores.value.other?.pve.level).toBe(31);
+    expect(instance.teamStore.memberProfiles.other).toEqual(initialSummary);
   });
   it('keeps defaults and does not request legacy progress when normalized rows are missing', async () => {
     mocks.rpc.mockResolvedValue({ data: { level: 37 }, error: null });

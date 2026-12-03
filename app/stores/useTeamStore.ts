@@ -185,7 +185,7 @@ const updateTeammateProfileSummary = (
   progress: unknown
 ) => {
   const existingProfile = readMemberProfile(teamStore, userId);
-  if (!teammateProfileAcceptsMode(existingProfile, mode)) return false;
+  if (!teammateProfileAcceptsMode(existingProfile, mode)) return;
   const summary = summarizeModeProgressData(progress);
   teamStore.$patch((state) => {
     state.memberProfiles = {
@@ -199,7 +199,6 @@ const updateTeammateProfileSummary = (
       },
     };
   });
-  return true;
 };
 export const applyTeammateProgressEvent = (
   teamStore: ReturnType<typeof useTeamStore>,
@@ -211,9 +210,8 @@ export const applyTeammateProgressEvent = (
   const mode = data.game_mode as GameMode;
   const aliases = taskAliasesForMode(useMetadataStore().taskIdAliases, mode);
   const progress = projectRecordedTaskProgress(data.progress_data, aliases);
-  if (updateTeammateProfileSummary(teamStore, userId, mode, progress)) {
-    dispatchTeammateProgressEvent(data);
-  }
+  updateTeammateProfileSummary(teamStore, userId, mode, progress);
+  dispatchTeammateProgressEvent(data);
 };
 type OwnedTeamChannel = OwnedRealtimeChannel & { client: SupabaseClient };
 export type TeamChannelDeps = {
