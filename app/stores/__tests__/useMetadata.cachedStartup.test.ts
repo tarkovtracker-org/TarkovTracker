@@ -1,6 +1,9 @@
 // @vitest-environment happy-dom
 import taskAliasesFixture from '@tarkovtracker/progress-contracts/fixtures/task-id-aliases.json';
-import { parseTaskIdAliases } from '@tarkovtracker/progress-contracts/taskIdAliases';
+import {
+  emptyTaskIdAliases,
+  parseTaskIdAliases,
+} from '@tarkovtracker/progress-contracts/taskIdAliases';
 import { flushPromises } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -139,6 +142,39 @@ describe('complete cached startup catalog freshness', () => {
       expect(preferences.pinnedTaskIds).toEqual([retiredId]);
     }
   );
+  it('rechecks new cached task aliases despite a previously verified ledger', async () => {
+    const store = prepare();
+    const preferences = usePreferencesStore();
+    const retired = 'placeholder_honest_review';
+    const live = parseTaskIdAliases(taskAliasesFixture);
+    const canonical = live.modes.regular.tasks[retired]!;
+    const tasksCore = {
+      ...bundle().tasksCore,
+      tasks: [{ id: canonical, name: 'Honest Review' }],
+      taskIdAliases: live,
+    };
+    const older = emptyTaskIdAliases();
+    store.processTasksCoreData(
+      {
+        ...tasksCore,
+        tasks: [],
+        taskIdAliases: older,
+      },
+      true
+    );
+    preferences.pinnedTaskIds = [retired];
+    const fetch = vi.fn().mockResolvedValue({ data: tasksCore });
+    vi.stubGlobal('$fetch', fetch);
+    vi.mocked(cache.getCachedData).mockResolvedValue(tasksCore);
+    await store.fetchTasksCoreData();
+    await flushPromises();
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(preferences.getPinnedTaskIds).toEqual([canonical]);
+    await store.fetchTasksCoreData();
+    await flushPromises();
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(preferences.pinnedTaskIds).toEqual([retired]);
+  });
   it.each(['offline', 'stale response', 'superseded catalog'])(
     'keeps the current task catalog and saved pins when verification is %s',
     async (failure) => {

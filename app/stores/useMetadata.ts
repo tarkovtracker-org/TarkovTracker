@@ -1,5 +1,6 @@
 import {
   parseTaskIdAliases,
+  type AliasMode,
   type TaskIdAliases,
 } from '@tarkovtracker/progress-contracts/taskIdAliases';
 import { defineStore } from 'pinia';
@@ -121,8 +122,16 @@ const readCatalogTaskIdAliases = (
 };
 const isLiveTaskCatalog = (response: object | undefined): boolean =>
   response !== undefined && !isStaleTarkovCatalog(response);
-const hasCachedTaskAliases = (ledger: TaskIdAliases | undefined): boolean =>
-  Object.values(ledger?.modes ?? {}).some((mode) => Object.keys(mode?.tasks ?? {}).length > 0);
+const cachedTaskAliasesNeedVerification = (
+  cached: TaskIdAliases | undefined,
+  verified: TaskIdAliases | null | undefined
+): boolean =>
+  Object.entries(cached?.modes ?? {}).some(([mode, mapping]) => {
+    const liveTasks = verified?.modes[mode as AliasMode]?.tasks;
+    return Object.entries(mapping?.tasks ?? {}).some(
+      ([retired, target]) => liveTasks?.[retired] !== target
+    );
+  });
 // Player levels carry no translatable text, so bootstrap is cached once per game mode.
 const requestSignals = new WeakMap<Promise<unknown>, AbortSignal>();
 // A replacement startup must not join a request fenced to its previous owner.
@@ -1717,7 +1726,8 @@ export const useMetadataStore = defineStore('metadata', {
       signal?: AbortSignal,
       isOwner?: () => boolean
     ) {
-      if (this.taskIdAliases !== undefined || !hasCachedTaskAliases(cached)) return;
+      const previousAliases = this.taskIdAliases;
+      if (!cachedTaskAliasesNeedVerification(cached, previousAliases)) return;
       const gameMode = this.getApiGameMode();
       const revision = this.tasksCoreRevision;
       const purgeGeneration = this.getCachePurgeGeneration();
@@ -1725,7 +1735,7 @@ export const useMetadataStore = defineStore('metadata', {
         [
           !signal?.aborted,
           isOwner?.() !== false,
-          this.taskIdAliases === undefined,
+          this.taskIdAliases === previousAliases,
           this.getApiGameMode() === gameMode,
           this.tasksCoreRevision === revision,
           this.getCachePurgeGeneration() === purgeGeneration,
@@ -1740,7 +1750,7 @@ export const useMetadataStore = defineStore('metadata', {
         });
         if (!isCurrent() || !isFetchSuccess<TarkovTasksCoreQueryResult>(response)) return;
         this.taskIdAliases = readCatalogTaskIdAliases(
-          this.taskIdAliases,
+          previousAliases,
           response.data.taskIdAliases,
           isLiveTaskCatalog(response)
         );
