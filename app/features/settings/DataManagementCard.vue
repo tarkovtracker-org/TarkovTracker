@@ -773,7 +773,7 @@
           <RecoveryCopiesPanel
             v-if="!props.restoreOnly || recoveryCopiesImport"
             :backup="dataManagementSession.backup"
-            :parsing="backupImportState === 'parsing'"
+            :parsing="isBackupBusy"
             :locked="isAnyImportActive"
           />
           <div class="flex items-center gap-3">
@@ -797,7 +797,7 @@
               color="neutral"
               :variant="selectedRecoveryArchiveEntry === index ? 'solid' : 'soft'"
               :data-testid="`recovery-archive-entry-${index}`"
-              :disabled="backupImportState === 'parsing'"
+              :disabled="isBackupBusy"
               @click="reviewRecoveryArchiveEntry(index)"
             >
               {{

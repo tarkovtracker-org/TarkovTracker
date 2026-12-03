@@ -48,6 +48,7 @@ const {
     resetImport: vi.fn(),
   },
   backupState: {
+    restoringSupersededProgress: {} as Ref<boolean>,
     recoveryExportPending: {} as Ref<boolean>,
     recoveryArchiveEntries: {} as Ref<Array<{ kind: string; index: number }>>,
     selectedRecoveryArchiveEntry: {} as Ref<number | null>,
@@ -165,7 +166,7 @@ vi.mock('@/composables/useDataBackup', () => ({
     exportDebugSnapshot: backupFns.exportDebugSnapshot,
     serializeDebugSnapshot: backupFns.serializeDebugSnapshot,
     debugExportError: backupState.debugExportError,
-    restoringSupersededProgress: ref(false),
+    restoringSupersededProgress: backupState.restoringSupersededProgress,
     exportProgress: backupFns.exportProgress,
     exportDeviceProgressRecovery: backupFns.exportDeviceProgressRecovery,
     confirmRecoveryArchiveSaved: backupFns.confirmRecoveryArchiveSaved,
@@ -287,6 +288,7 @@ describe('DataManagementCard', () => {
       .mockResolvedValue('{"_format":"tarkovtracker-debug-export"}');
     backupFns.copyToClipboard.mockClear();
     backupFns.exportProgress.mockReset();
+    backupState.restoringSupersededProgress = ref(false);
     backupState.recoveryExportPending = ref(false);
     backupState.recoveryArchiveEntries = ref([]);
     backupState.selectedRecoveryArchiveEntry = ref(null);
@@ -1454,6 +1456,20 @@ describe('DataManagementCard', () => {
     await wrapper.get('[data-testid="recovery-archive-entry-1"]').trigger('click');
     expect(backupFns.reviewRecoveryArchiveEntry).toHaveBeenCalledWith(1);
   });
+  it.each(['older-tab-review-1', 'recovery-archive-entry-0'])(
+    'prevents %s from interrupting a retained copy restore',
+    async (testId) => {
+      backupState.legacyProgressRecoveryCount.value = 1;
+      backupState.recoveryArchiveEntries.value = [{ kind: 'original', index: 0 }];
+      backupState.restoringSupersededProgress.value = true;
+      const wrapper = createWrapper({ view: 'backup' });
+      const button = wrapper.get('[data-testid="' + testId + '"]');
+      expect(button.attributes('disabled')).toBeDefined();
+      backupState.restoringSupersededProgress.value = false;
+      await wrapper.vm.$nextTick();
+      expect(button.attributes('disabled')).toBeUndefined();
+    }
+  );
   it('keeps the device archive behind a quiet link until older edits need recovery', async () => {
     const wrapper = createWrapper({ view: 'backup' });
     expect(wrapper.find('[data-testid="recovery-copies"]').exists()).toBe(false);
