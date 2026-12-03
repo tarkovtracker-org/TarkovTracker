@@ -112,7 +112,8 @@ short-lived manifest. On a shared host, set the AWS CLI S3
 snapshot pages for the one-year immutable cache lifetime so an open tab can still
 request a page from its original version. Store any SQLite backup in private storage.
 
-The pilot publishes up to 1,000 entries per board, 100 per page. Descending boards
+The pilot publishes up to 1,000 entries per board, 100 per page. Keep the web
+manifest's ten-page limit synchronized with the publisher. Descending boards
 start with the highest eligible values. Ascending boards start with the lowest
 eligible values and use an `/asc` suffix in the manifest and page paths. Ranks
 start at 1 for each order, with ties ordered by player ID. The page exposes the
