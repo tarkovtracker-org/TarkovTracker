@@ -121,6 +121,7 @@ test('build profiles keep production for main and use anonymous settings elsewhe
     'NUXT_PUBLIC_PROGRESS_DIAGNOSTIC_SINK_URL',
     'NUXT_LOG_SINK_URL',
     'STRIPE_SECRET_KEY',
+    'STRIPE_PORTAL_CONFIGURATION_ID',
     'STRIPE_PRICE_SCAV_MONTHLY',
     'STRIPE_PRICE_CHAD_YEARLY',
     'NUXT_PUBLIC_TURNSTILE_SITE_KEY',
