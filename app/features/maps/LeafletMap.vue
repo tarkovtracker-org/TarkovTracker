@@ -66,6 +66,7 @@
                 class="h-4 w-4 shrink-0 opacity-70"
               />
             </button>
+            <MapRaidPositionControl :session="props.raidPosition" />
             <div v-if="layerGroups.length > 0" class="mx-1 h-6 w-px bg-white/10" />
             <div class="flex items-center gap-1">
               <AppTooltip
@@ -604,6 +605,7 @@
     ZOOM_SPEED_MIN,
     useLeafletMapControls,
   } from '@/features/maps/composables/useLeafletMapControls';
+  import { useRaidPositionMarker } from '@/features/maps/composables/useRaidPositionMarker';
   import LeafletObjectiveStack from '@/features/maps/LeafletObjectiveStack.vue';
   import LeafletObjectiveTooltip from '@/features/maps/LeafletObjectiveTooltip.vue';
   import MapBossSpawnDetails from '@/features/maps/MapBossSpawnDetails.vue';
@@ -612,6 +614,7 @@
   import MapLayersPanel from '@/features/maps/MapLayersPanel.vue';
   import MapMarkerColorControls from '@/features/maps/MapMarkerColorControls.vue';
   import MapObjectiveColorControls from '@/features/maps/MapObjectiveColorControls.vue';
+  import MapRaidPositionControl from '@/features/maps/MapRaidPositionControl.vue';
   import { getBossPins, type BossPin } from '@/features/maps/utils/bossSpawnLocations';
   import {
     appendExtractRequirementTags,
@@ -677,6 +680,7 @@
     isValidMapSvgConfig,
     isValidMapTileConfig,
   } from '@/utils/mapCoordinates';
+  import type { RaidPositionSession } from '@/features/maps/composables/useRaidPosition';
   import type { MapTaskVisibilityActions } from '@/features/maps/utils/mapTaskVisibility';
   import type { TarkovMap } from '@/types/tarkov';
   import type L from 'leaflet';
@@ -732,6 +736,7 @@
     initialView?: MapViewState | null;
     initialFloor?: string;
     taskVisibilityActions?: MapTaskVisibilityActions | null;
+    raidPosition?: RaidPositionSession;
     /** Quest whose markers stand out while the rest fade (#920); null highlights none. */
     highlightedTaskId?: string | null;
   }
@@ -753,6 +758,7 @@
     initialView: null,
     initialFloor: undefined,
     taskVisibilityActions: null,
+    raidPosition: undefined,
     highlightedTaskId: null,
   });
   const emit = defineEmits<{
@@ -819,6 +825,17 @@
     map: toRef(props, 'map'),
     initialView: props.initialView ?? null,
     initialFloor: props.initialFloor,
+  });
+  useRaidPositionMarker({
+    session: () => props.raidPosition,
+    map: () => props.map,
+    instance: mapInstance,
+    leaflet,
+    floor: selectedFloor,
+    setFloor,
+    positionLabel: () => t('maps.raid_position.marker'),
+    elevationLabel: (delta) =>
+      t(delta > 0 ? 'maps.elevation.above' : 'maps.elevation.below', { count: Math.abs(delta) }),
   });
   const floorGroups = computed(() => props.map.tile?.floorGroups);
   /** The floor named in copied coordinates, written as the floor panel shows it. */

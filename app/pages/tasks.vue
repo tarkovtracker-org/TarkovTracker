@@ -141,6 +141,7 @@
                       />
                       <LeafletMapComponent
                         ref="leafletMapRef"
+                        :raid-position="raidPosition"
                         :task-visibility-actions="mapTaskVisibilityActions"
                         :highlighted-task-id="highlightedMapTaskId"
                         :map="selectedMapData"
@@ -506,6 +507,7 @@
           <div v-if="selectedMapData" class="flex min-h-0 flex-1">
             <LeafletMapComponent
               ref="fullscreenLeafletMapRef"
+              :raid-position="raidPosition"
               :task-visibility-actions="mapTaskVisibilityActions"
               :highlighted-task-id="highlightedMapTaskId"
               :map="selectedMapData"
@@ -549,6 +551,7 @@
   import { useTaskNotification } from '@/composables/useTaskNotification';
   import { useTaskRouteSync } from '@/composables/useTaskRouteSync';
   import { useMapTaskHighlight } from '@/features/maps/composables/useMapTaskHighlight';
+  import { useRaidPosition } from '@/features/maps/composables/useRaidPosition';
   import MapTaskVisibilityPanel from '@/features/maps/MapTaskVisibilityPanel.vue';
   import {
     getHiddenMapTaskIds,
@@ -701,6 +704,10 @@
     return maps.value.find((m) => m.id === mapId) || null;
   });
   const selectedMapId = computed(() => selectedMapData.value?.id ?? null);
+  const raidPosition = useRaidPosition();
+  watch([showMapDisplay, selectedMapId, () => metadataStore.currentGameMode], raidPosition.stop, {
+    flush: 'sync',
+  });
   const { getMapTimeLabel, mapTimeEntries } = useMapTime(getTaskMapView, tarkovTime);
   type MapClockPeriod = 'dawn' | 'day' | 'dusk' | 'night' | 'default';
   interface ClockEntryStyle {

@@ -39,6 +39,19 @@ highlighted on every view. No default-view selection is saved; the stored
 `taskPrimaryView` preference follows the route and is kept for compatibility. Legacy `/tasks?view=<view>` links are replaced by the matching route with the other
 params kept (`app/middleware/tasks-legacy-view.global.ts`).
 
+### In-raid position
+
+On desktop browsers with `showDirectoryPicker`, **In-raid position** requests read-only access to
+the player's Tarkov Screenshots folder. While the page is visible, the watcher checks for new
+screenshots every 500 ms. It reads coordinates and heading from the filename and uses the file's
+modified time to order captures. It ignores files that were already in the folder when tracking
+started. Image contents, filenames, and position stay on the device. The watcher releases its
+directory handle when the player stops tracking, switches maps or modes, or leaves the Maps view.
+
+Pick the raid map manually. The arrow shows the position and heading from the last detected
+in-game screenshot. Follow mode centers the map and switches floors when the position matches
+one configured floor. Inline and fullscreen maps share the same session.
+
 ## Filters and page settings
 
 Tasks, Needed Items and Hideout share one pattern built from `app/components/ui/`:

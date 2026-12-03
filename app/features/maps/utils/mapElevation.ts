@@ -50,6 +50,16 @@ function floorsAtHeight(
   const floors = (scoped.length ? scoped : matches).map((match) => match.floor);
   return floors.length ? floors : inHeight(y, config.height) ? [config.base] : [];
 }
+/** Follow a point only when the configured extents resolve to one floor. */
+export function getPositionFloor(
+  map: TarkovMap,
+  position: { x: number; y: number; z: number }
+): string | undefined {
+  const config = getConfig(map);
+  if (!config) return undefined;
+  const floors = new Set(floorsAtHeight(config, position, position.y));
+  return floors.size === 1 ? floors.values().next().value : undefined;
+}
 function heightSamples(marker: MapElevation, config: FloorConfig): number[] {
   const { bottom, top } = marker;
   if (![bottom, top].every(Number.isFinite)) return [marker.position?.y ?? NaN];

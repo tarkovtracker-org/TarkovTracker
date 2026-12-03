@@ -976,6 +976,18 @@
     },
     "tooltip_density": "Tooltips",
     "map_settings": "Map settings",
+    "raid_position": {
+      "title": "In-raid position",
+      "instructions": "Select Tarkov’s Screenshots folder. Keep this map visible and use the in-game screenshot key to update your position.",
+      "privacy": "TarkovTracker reads filenames and timestamps on this device. Your images stay in the folder.",
+      "choose_folder": "Choose screenshots folder",
+      "waiting": "Waiting for an in-game screenshot…",
+      "last_screenshot": "Last screenshot at {time}",
+      "folder_error": "Couldn’t read the screenshots folder. Choose it again to resume.",
+      "follow": "Follow my position",
+      "stop": "Stop tracking",
+      "marker": "Your last screenshot position"
+    },
     "not_available_title": "Map Not Available",
     "not_available_description": "The interactive map for {mapName} is not yet available. We are waiting for a compatible map to be created.",
     "placeholder": "this location",
