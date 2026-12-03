@@ -1,4 +1,3 @@
-import { parseTaskIdAliases } from '@tarkovtracker/progress-contracts/taskIdAliases';
 import { handOverDescription } from '@/server/utils/catalogTemplates';
 import { isPlainObject } from '@/server/utils/deepMerge';
 import { bindOverlayLocaleTargets, fetchNeutralOverlay } from '@/server/utils/neutralOverlay';
@@ -8,6 +7,10 @@ import {
   projectRawPrestige,
   projectStoryChapters,
 } from '@/server/utils/overlayProjectors';
+import {
+  assertCatalogTaskAliases,
+  readCatalogTaskIdAliases,
+} from '@/server/utils/overlayTaskIdAliases';
 import { adaptSeasonalPerks, projectSeasonalPerks } from '@/server/utils/seasonalPerks';
 import { VALID_GAME_MODES } from '@/server/utils/tarkov-cache-config';
 import {
@@ -89,6 +92,18 @@ async function editionsCatalog(
     dataOverlay: snapshot.meta,
   };
 }
+function withCatalogTaskAliases(
+  dataset: CatalogDataset,
+  mode: ValidGameMode,
+  catalog: NeutralCatalogPayload,
+  snapshot: NeutralOverlaySnapshot
+): NeutralCatalogPayload {
+  const aliases = readCatalogTaskIdAliases(snapshot.overlay.taskIdAliases);
+  assertCatalogTaskAliases(dataset, catalog.data, mode, aliases);
+  return dataset === 'tasks-core' && aliases
+    ? { ...catalog, data: { ...catalog.data, taskIdAliases: aliases } }
+    : catalog;
+}
 /** Build once per mode. Only declared translatable fields acquire translation references. */
 export async function buildNeutralCatalog(
   dataset: CatalogDataset,
@@ -142,12 +157,7 @@ export async function buildNeutralCatalog(
     gameMode,
     ownsOptionalFields
   ) as unknown as NeutralCatalogPayload;
-  const aliases = snapshot.overlay.taskIdAliases;
-  if (dataset !== 'tasks-core' || aliases === undefined) return catalog;
-  return {
-    ...catalog,
-    data: { ...catalog.data, taskIdAliases: parseTaskIdAliases(aliases) },
-  };
+  return withCatalogTaskAliases(dataset, gameMode, catalog, snapshot);
 }
 type SourceReference = { mode: ValidGameMode; endpoint: TarkovJsonEndpoint; key: string };
 const ENDPOINTS = new Set(['hideout', 'items', 'maps', 'season', 'tasks', 'traders']);

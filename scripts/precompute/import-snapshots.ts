@@ -1,4 +1,8 @@
-import { applyOverlay } from '@/server/utils/overlay';
+import { applyOverlay, fetchOverlay } from '@/server/utils/overlay';
+import {
+  assertCatalogTaskAliases,
+  readCatalogTaskIdAliases,
+} from '@/server/utils/overlayTaskIdAliases';
 import { buildPrecomputedEnvelope } from '@/server/utils/precomputedTarkov';
 import { VALID_GAME_MODES } from '@/server/utils/tarkov-cache-config';
 import { createTarkovJsonTasksImportFetcher } from '@/server/utils/tarkov-json';
@@ -17,9 +21,13 @@ const generateSnapshot = async (mode: (typeof VALID_GAME_MODES)[number], expecte
   if (!expectedSha)
     throw new Error('Import overlay release SHA unavailable; retaining previous entry');
   const base = await createTarkovJsonTasksImportFetcher({ gameMode: mode, lang: 'en' })();
-  const corrected = await applyOverlay(base, { gameMode: mode, locale: 'en' });
+  const snapshot = await fetchOverlay();
+  const corrected = await applyOverlay(base, { gameMode: mode, locale: 'en', snapshot });
   const payload = { ...corrected, catalog: { lang: 'en' as const, gameMode: mode } };
-  return requiredSnapshot(payload, mode, expectedSha);
+  const envelope = requiredSnapshot(payload, mode, expectedSha);
+  const aliases = readCatalogTaskIdAliases(snapshot.overlay?.taskIdAliases);
+  assertCatalogTaskAliases('tasks-import', payload.data, mode, aliases);
+  return envelope;
 };
 /** Each mode publishes one whole last-good catalog; the three writes are not atomic together. */
 const publishSnapshot = async (

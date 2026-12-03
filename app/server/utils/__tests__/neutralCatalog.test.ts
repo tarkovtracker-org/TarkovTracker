@@ -38,9 +38,10 @@ describe('neutral catalogs', () => {
   it.each([undefined, emptyTaskIdAliases(), aliasFixture])(
     'carries the exact overlay alias ledger alongside task IDs',
     async (taskIdAliases) => {
+      const taskId = taskIdAliases?.modes.regular.tasks.placeholder_honest_review ?? 'task';
       const options = upstream({
         'https://json.tarkov.dev/regular/tasks': {
-          data: { tasks: [{ id: 'task', name: 'Task' }] },
+          data: { tasks: [{ id: taskId, name: 'Task' }] },
         },
         'https://json.tarkov.dev/regular/traders': { data: [{ id: 'trader', name: 'Trader' }] },
         'https://json.tarkov.dev/regular/maps': {
@@ -52,11 +53,29 @@ describe('neutral catalogs', () => {
         upstream: options,
       });
       expect(core.dataOverlay?.sha256).toBe(snapshot.meta.sha256);
-      expect(core.data.tasks).toEqual([expect.objectContaining({ id: 'task' })]);
+      expect(core.data.tasks).toEqual([expect.objectContaining({ id: taskId })]);
       expect(Object.hasOwn(core.data, 'taskIdAliases')).toBe(taskIdAliases !== undefined);
       expect(core.data.taskIdAliases).toEqual(taskIdAliases);
     }
   );
+  it('rejects a populated task-core ledger when both task IDs still appear', async () => {
+    const task = '0123456789abcdef01234567';
+    const ledger = emptyTaskIdAliases();
+    ledger.modes.regular.tasks.placeholder_task = task;
+    const options = upstream({
+      'https://json.tarkov.dev/regular/tasks': {
+        data: { tasks: [{ id: task }, { id: 'placeholder_task' }] },
+      },
+      'https://json.tarkov.dev/regular/traders': { data: [{ id: 'trader' }] },
+      'https://json.tarkov.dev/regular/maps': { data: { maps: { map: { id: 'map' } } } },
+    });
+    await expect(
+      buildNeutralCatalog('tasks-core', 'regular', {
+        snapshot: { ...snapshot, overlay: { ...snapshot.overlay, taskIdAliases: ledger } },
+        upstream: options,
+      })
+    ).rejects.toThrow('Invalid task aliases for regular');
+  });
   it('publishes localized boss entries without adding ordinary NPC waves or fabricated positions', async () => {
     const position = { x: 1, y: 2, z: 3 };
     const options = upstream({
