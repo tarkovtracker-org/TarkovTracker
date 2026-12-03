@@ -85,6 +85,7 @@ import {
 } from '@/stores/tarkov/progressSaveStatus';
 import {
   progressStorePersist,
+  rekeyHydratedGuestProgress,
   resetProgressStoreMemory,
 } from '@/stores/tarkov/progressStorePersist';
 import {
@@ -523,6 +524,9 @@ export const useTarkovStore = defineStore('swapTarkov', {
   getters: tarkovGetters,
   actions: {
     ...tarkovActions,
+    reconcileGuestTaskAliases(ledger: Parameters<typeof rekeyHydratedGuestProgress>[1]) {
+      return rekeyHydratedGuestProgress(this.$state, ledger);
+    },
     $reset() {
       resetProgressStoreMemory(this);
     },

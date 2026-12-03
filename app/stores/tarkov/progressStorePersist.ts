@@ -11,6 +11,7 @@ import {
   parsePersistedProgressState,
   progressPersistStorage,
   progressStorageSerializer,
+  rekeySavedGuestProgress,
   setActiveProgressWritesBlocked,
   type PersistedProgressSnapshot,
   type GuestProgressSource,
@@ -23,12 +24,20 @@ import { logger } from '@/utils/logger';
 import { sanitizeOwnedUserState } from '@/utils/progressSanitizers';
 import { STORAGE_KEYS } from '@/utils/storageKeys';
 import { getCurrentSupabaseUserId, parseUserScopedStorage } from '@/utils/userScopedStorage';
+import type { TaskIdAliases } from '@tarkovtracker/progress-contracts/taskIdAliases';
 import type { StateTree, PiniaPluginContext } from 'pinia';
 const QUOTA_CHECK_INTERVAL_MS = 60000;
 let lastQuotaCheckTime = 0;
 let resettingProgressMemory = false;
 const guestProgressSources = new WeakMap<StateTree, GuestProgressSource>();
 let serializedGuestSource: { value: string; source?: GuestProgressSource } | null = null;
+export const rekeyHydratedGuestProgress = async (
+  state: StateTree,
+  ledger: TaskIdAliases
+): Promise<void> => {
+  const source = guestProgressSources.get(state);
+  if (source) await rekeySavedGuestProgress(source, ledger);
+};
 /** Session reset clears memory; its caller separately retains, restores, or clears durable progress. */
 export const resetProgressStoreMemory = (store: {
   $patch: (mutator: (state: UserState) => void) => void;

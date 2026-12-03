@@ -16,6 +16,10 @@ import {
   recordLocalSave,
   recordLocalSavePending,
 } from '@/stores/tarkov/progressSaveStatus';
+import {
+  reconcileUserTaskIdentities,
+  taskAliasesForMode,
+} from '@/stores/tarkov/taskIdentityProgress';
 import { ACTIVE_SEASON_NUMBER, GAME_MODE_VALUES, type GameMode } from '@/utils/constants';
 import { logger } from '@/utils/logger';
 import {
@@ -28,6 +32,7 @@ import {
   type ConfirmationMap,
 } from '@/utils/taskAvailabilityConfirmation';
 import { getCurrentSupabaseUserId, parseUserScopedStorage } from '@/utils/userScopedStorage';
+import type { TaskIdAliases } from '@tarkovtracker/progress-contracts/taskIdAliases';
 export type PersistedProgressSnapshot = {
   hadDeprecatedProgressData: boolean;
   state: UserState;
@@ -745,6 +750,88 @@ const encodeProgressSnapshot = (snapshot: PersistedProgressSnapshot): string =>
     _modeTimestamps: snapshot.modeTimestamps,
     data: snapshot.state,
   });
+const isGuestProgressSession = (): boolean =>
+  liveProgressOwner() === null && getCurrentSupabaseUserId() === null;
+const canRekeyGuestProgress = (): boolean =>
+  isGuestProgressSession() && !hasUnsavedProgressChanges() && !latestPendingProgressWrite();
+const guestModeHasRetiredIds = (
+  snapshot: PersistedProgressSnapshot,
+  mode: GameMode,
+  ledger: TaskIdAliases
+): boolean => {
+  const aliases = taskAliasesForMode(ledger, mode);
+  if (!aliases) return false;
+  const progress = snapshot.state[mode];
+  const confirmations = snapshot.confirmationCandidates?.[mode] ?? progress.taskAvailability ?? {};
+  return (
+    Object.keys(aliases.tasks).some(
+      (id) => Object.hasOwn(progress.taskCompletions, id) || Object.hasOwn(confirmations, id)
+    ) || Object.keys(aliases.objectives).some((id) => Object.hasOwn(progress.taskObjectives, id))
+  );
+};
+const isCurrentGuestRekey = (observed: UserState, source: GuestProgressSource): boolean =>
+  canRekeyGuestProgress() && deepEqual(observed, source.readState());
+const rekeyGuestSnapshot = (
+  snapshot: PersistedProgressSnapshot,
+  ledger: TaskIdAliases
+): PersistedProgressSnapshot => {
+  const state = reconcileUserTaskIdentities(
+    snapshot.state,
+    ledger,
+    snapshot.confirmationCandidates
+  );
+  for (const mode of GAME_MODE_VALUES) {
+    if (!guestModeHasRetiredIds(snapshot, mode, ledger)) state[mode] = snapshot.state[mode];
+  }
+  return { ...snapshot, state };
+};
+const writeGuestTaskAliases = (
+  current: PersistedProgressSnapshot,
+  ledger: TaskIdAliases,
+  observed: UserState,
+  source: GuestProgressSource
+): StorageWriteResult => {
+  const next = rekeyGuestSnapshot(current, ledger);
+  const durable = preserveGuestConfirmationEvidence(current, next, (mode) =>
+    guestModeHasRetiredIds(current, mode, ledger)
+  );
+  const result = deepEqual(next.state, current.state)
+    ? { ok: true as const }
+    : writeStorageItem(STORAGE_KEYS.progress, encodeProgressSnapshot(durable));
+  if (result.ok) {
+    afterProgressCommit(() => adoptGuestTaskAliases(source, observed, next, ledger));
+  }
+  return result;
+};
+const commitGuestTaskAliases = (
+  ledger: TaskIdAliases,
+  observed: UserState,
+  source: GuestProgressSource
+): StorageWriteResult => {
+  if (!isCurrentGuestRekey(observed, source)) return { ok: false, error: null, canceled: true };
+  const current = parsePersistedProgressState(readAuthoritativeProgress(), null);
+  return current
+    ? writeGuestTaskAliases(current, ledger, observed, source)
+    : { ok: false, error: null, canceled: true };
+};
+/** Rekey the saved guest copy under the ordinary write lock without advancing its edit clocks. */
+export const rekeySavedGuestProgress = async (
+  source: GuestProgressSource,
+  ledger: TaskIdAliases
+): Promise<void> => {
+  if (!canRekeyGuestProgress()) return;
+  const saved = readPersistedProgressState(null);
+  if (!saved || !GAME_MODE_VALUES.some((mode) => guestModeHasRetiredIds(saved, mode, ledger)))
+    return;
+  const observed = cloneStateSnapshot(source.readState());
+  if (!deepEqual(observed, saved.state)) return;
+  const result = await mutateActiveProgress(
+    () => commitGuestTaskAliases(ledger, observed, source),
+    null
+  );
+  if (!result.ok && !result.canceled)
+    logger.warn('[TarkovStore] Guest task ID rewrite could not be saved', result.error);
+};
 const reconciledModeTimestamp = (
   incoming: PersistedProgressSnapshot,
   current: PersistedProgressSnapshot,
@@ -943,12 +1030,12 @@ const rebaseQueuedGuestWrite = (
   return next;
 };
 const rebaseQueuedGuestWrites = (
-  request: ProgressWriteRequest,
-  accepted: PersistedProgressSnapshot
+  queued: ProgressWriteRequest[],
+  accepted: PersistedProgressSnapshot,
+  captured: PersistedProgressSnapshot
 ) => {
   let previous = accepted;
-  let captured = parsePersistedProgressState(request.value, null)!;
-  for (const pending of laterGuestWrites(request)) {
+  for (const pending of queued) {
     const incoming = parsePersistedProgressState(pending.value, null);
     if (!incoming || !pending.guestBaseline) continue;
     captured = incoming;
@@ -956,17 +1043,18 @@ const rebaseQueuedGuestWrites = (
   }
   return { previous, captured };
 };
-const adoptGuestWrite = (
-  request: ProgressWriteRequest,
-  accepted: PersistedProgressSnapshot
+const adoptGuestWrites = (
+  source: GuestProgressSource,
+  accepted: PersistedProgressSnapshot,
+  capture: PersistedProgressSnapshot,
+  queued: ProgressWriteRequest[],
+  projectState: (state: UserState) => UserState = (state) => state
 ): void => {
-  const source = request.source;
-  if (!source) return;
-  const { previous, captured } = rebaseQueuedGuestWrites(request, accepted);
+  const { previous, captured } = rebaseQueuedGuestWrites(queued, accepted, capture);
   const serializer = createProgressStorageSerializer(() => captured);
   serializer.reset(captured);
   const live = parsePersistedProgressState(
-    serializer.serialize(cloneStateSnapshot(source.readState()), null, Date.now()),
+    serializer.serialize(cloneStateSnapshot(projectState(source.readState())), null, Date.now()),
     null
   )!;
   const next = rebaseGuestSnapshot(previous, captured, live, true);
@@ -978,6 +1066,48 @@ const adoptGuestWrite = (
     const value = progressStorageSerializer.serialize(next.state, null, Date.now());
     void persistActiveProgressValue(value, false, undefined, undefined, source);
   }
+};
+const adoptGuestWrite = (
+  request: ProgressWriteRequest,
+  accepted: PersistedProgressSnapshot
+): void => {
+  if (!request.source) return;
+  const captured = parsePersistedProgressState(request.value, null)!;
+  adoptGuestWrites(request.source, accepted, captured, laterGuestWrites(request));
+};
+const rekeyQueuedGuestWrite = (request: ProgressWriteRequest, ledger: TaskIdAliases): void => {
+  const incoming = parsePersistedProgressState(request.value, null);
+  if (!incoming) return;
+  const rewrite = (value: PersistedProgressSnapshot | null) =>
+    value && rekeyGuestSnapshot(value, ledger);
+  replaceGuestWriteIntent(
+    request,
+    rewrite(request.guestBaseline),
+    rekeyGuestSnapshot(incoming, ledger),
+    rewrite(request.guestMemoryBaseline)
+  );
+};
+const adoptGuestTaskAliases = (
+  source: GuestProgressSource,
+  observed: UserState,
+  accepted: PersistedProgressSnapshot,
+  ledger: TaskIdAliases
+): void => {
+  if (!isGuestProgressSession()) return;
+  const queued = [...pendingProgressWrites.values()].filter(
+    (request) => request.source?.key === source.key && isOrdinaryGuestWrite(request)
+  );
+  // Put the saved and edited states in the same coordinates before replaying late edits.
+  for (const request of queued) rekeyQueuedGuestWrite(request, ledger);
+  const projectState = (state: UserState) =>
+    rekeyGuestSnapshot({ ...accepted, state, confirmationCandidates: undefined }, ledger).state;
+  adoptGuestWrites(
+    source,
+    accepted,
+    { ...accepted, state: projectState(observed) },
+    queued,
+    projectState
+  );
 };
 const hasSameEpochCapturedGuestMode = (
   incoming: PersistedProgressSnapshot,
@@ -1113,13 +1243,43 @@ const retainFailedGuestWrite = (request: ProgressWriteRequest, error: unknown): 
   request.failedGuest = { error };
   registerFailedGuestPrefix(request);
 };
+const guestConfirmationEvidence = (
+  current: PersistedProgressSnapshot,
+  next: PersistedProgressSnapshot,
+  mode: GameMode
+): ConfirmationMap | undefined => {
+  const raw = current.confirmationCandidates?.[mode];
+  const before = current.state[mode];
+  const after = next.state[mode];
+  if (!raw || toProgressEpoch(before) !== toProgressEpoch(after)) return;
+  if (!Object.keys(raw).some((id) => id.startsWith('placeholder_'))) return;
+  if (deepEqual(raw, before.taskAvailability ?? {})) return;
+  return taskAvailabilityCandidatesBeforeAliases(
+    rebaseGuestRecord(raw, before.taskAvailability ?? {}, after.taskAvailability ?? {})
+  );
+};
+const preserveGuestConfirmationEvidence = (
+  current: PersistedProgressSnapshot | null,
+  next: PersistedProgressSnapshot,
+  rekeyed = (_mode: GameMode) => false
+): PersistedProgressSnapshot => {
+  if (!current) return next;
+  const state = { ...next.state };
+  for (const mode of GAME_MODE_VALUES) {
+    if (rekeyed(mode)) continue;
+    const evidence = guestConfirmationEvidence(current, next, mode);
+    if (evidence) state[mode] = { ...state[mode], taskAvailability: evidence };
+  }
+  return { ...next, state };
+};
 const commitGuestProgressWrite = (request: ProgressWriteRequest): StorageWriteResult => {
   const incoming = parsePersistedProgressState(request.value, null)!;
   const current = parsePersistedProgressState(readAuthoritativeProgress(), null);
   const accepted = reconcileGuestWrite(request, current);
+  const durable = preserveGuestConfirmationEvidence(current, accepted);
   const result = writeStorageItem(
     STORAGE_KEYS.progress,
-    matchesPersistedSnapshot(accepted, incoming) ? request.value : encodeProgressSnapshot(accepted),
+    matchesPersistedSnapshot(durable, incoming) ? request.value : encodeProgressSnapshot(durable),
     request.cloudHeld
   );
   if (result.ok) {
