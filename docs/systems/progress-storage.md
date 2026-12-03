@@ -288,7 +288,14 @@ archives and retained progress copies keep their original IDs on export. Re-impo
 copies keep confirmation candidates until explicitly restored. Restoring an eligible copy
 resolves its IDs before replacing active progress.
 
-Before activation, cover the remaining progress, profile, archive and sharing readers. Preserve
+Shared profile routes project saved quest records with the mode-scoped overlay ledger before
+deriving failed quests or applying confirmation bounds. Streamer metrics also reconcile profile
+progress against the paired task catalogs they use for their calculations. The browser profile uses
+the selected mode's task catalog. Teammate hydration and live updates retain saved records with
+placeholder IDs for projection when the ledger arrives. These reads never update saved
+progress or rewrite historical events.
+
+Before activation, cover the remaining progress, archive and sharing readers. Preserve
 source clocks throughout. Once those paths agree, activate the Worker and verified aliases with
 matching catalog IDs and a reviewed forward migration. Retain activated aliases permanently,
 refresh caches, and verify an old-client write and a fresh read. See

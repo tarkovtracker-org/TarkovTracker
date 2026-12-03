@@ -52,6 +52,7 @@ import {
 } from '@/utils/progressSanitizers';
 import { effectiveStoryProgress } from '@/utils/storylineCompletion';
 import { sanitizeTaskAvailabilityMap } from '@/utils/taskAvailabilityConfirmation';
+import { projectRecordedTaskProgress, readTaskAliasesForMode } from '@/utils/taskIdentityReadModel';
 import type { ApiProtectionConfig } from '@/server/middleware/api-protection';
 import type { StoryChapter } from '@/types/tarkov';
 const logger = createLogger('SharedProfileApi');
@@ -261,18 +262,23 @@ const projectStoryReadModel = (
   const storyChapters = effectiveStoryProgress(data?.storyChapters, chapters);
   return data || Object.keys(storyChapters).length ? { ...data, storyChapters } : data;
 };
-const enrichStoryProgress = async (
-  data: SanitizedProgressData | null,
+const projectSharedProfile = async (
+  progress: ReturnType<typeof readSharedProgress>,
   mode: GameMode
 ): Promise<SanitizedProgressData | null> => {
+  const { profileData, includeDisplayName } = progress;
   try {
     const { overlay } = await fetchOverlay();
+    const aliases = readTaskAliasesForMode(overlay?.taskIdAliases, mode);
+    const data = sanitizeProgressPayload(projectRecordedTaskProgress(profileData, aliases), {
+      includeDisplayName,
+    });
     if (!overlay) return data;
     const chapters = projectStoryChapters(overlay, API_GAME_MODES[mode], 'en');
     return projectStoryReadModel(data, chapters);
   } catch {
     logger.warn('Story baseline metadata unavailable; preserving recorded profile progress');
-    return data;
+    return sanitizeProgressPayload(profileData, { includeDisplayName });
   }
 };
 const normalizeStatusList = (statuses: unknown): string[] => {
@@ -759,9 +765,7 @@ const readSharedProgress = ({
   const profileData = hasMaterializedProgress(modeProgressRow?.progress_data)
     ? modeProgressRow?.progress_data
     : null;
-  return sanitizeProgressPayload(profileData, {
-    includeDisplayName: isOwner || !streamerMode,
-  });
+  return { profileData, includeDisplayName: isOwner || !streamerMode };
 };
 export default defineEventHandler(async (event) => {
   setResponseHeader(event, 'Cache-Control', 'no-store, max-age=0');
@@ -814,7 +818,7 @@ export default defineEventHandler(async (event) => {
       seasonNumber,
     });
   const isOwner = requesterUserId === userId;
-  const sanitizedData = readSharedProgress({
+  const recordedProgress = readSharedProgress({
     modeProgressRow,
     preferencesRow,
     preferencesAvailable,
@@ -822,7 +826,7 @@ export default defineEventHandler(async (event) => {
     isHandle: Boolean(handle),
   });
   const [data, badge] = await Promise.all([
-    enrichStoryProgress(sanitizedData, mode).then((progress) =>
+    projectSharedProfile(recordedProgress, mode).then((progress) =>
       enrichProgressTaskFailures(progress, mode)
     ),
     loadSupporterBadge(),

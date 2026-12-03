@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { mockNuxtImport } from '@nuxt/test-utils/runtime';
+import { emptyTaskIdAliases } from '@tarkovtracker/progress-contracts/taskIdAliases';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   BASE_SITE_CONTEXT,
@@ -140,6 +141,50 @@ describe('Shared Profile API', () => {
     expect(String(mockFetch.mock.calls[3]?.[0])).toContain(
       '/rest/v1/shared_profile_supporter_badges?select=badge&user_id=eq.11111111-1111-4111-8111-111111111111&game_mode=eq.pvp&season_number=eq.0&limit=1'
     );
+  });
+  it('projects retired quest progress for public profiles using only aliases for the requested mode', async () => {
+    const task = '111111111111111111111111';
+    const objective = '222222222222222222222222';
+    const ledger = emptyTaskIdAliases();
+    ledger.modes.regular = {
+      tasks: { placeholder_quest: task },
+      objectives: { placeholder_quest_obj1: { id: objective, taskId: task } },
+    };
+    mockOverlay.mockResolvedValue({ overlay: { taskIdAliases: ledger } });
+    const recorded = {
+      level: 24,
+      taskCompletions: {
+        placeholder_quest: { complete: false, timestamp: 21 },
+        [task]: { complete: true, timestamp: 20 },
+        placeholder_unrelated: { complete: true, timestamp: 23 },
+      },
+      taskObjectives: {
+        placeholder_quest_obj1: { count: 2, timestamp: 21 },
+        [objective]: { complete: false, count: 8, timestamp: 20 },
+      },
+      taskAvailability: {
+        placeholder_quest: { requirements: '', timestamp: 21 },
+        [task]: { requirements: 'requirements-v1', timestamp: 20 },
+      },
+    };
+    mockFetch
+      .mockResolvedValueOnce(progressResponse())
+      .mockResolvedValueOnce(modeProgressResponse(recorded))
+      .mockResolvedValueOnce(preferencesResponse())
+      .mockResolvedValueOnce(Response.json([]));
+    const { default: handler } = await import('@/server/api/profile/[userId]/[mode].get');
+    const result = await handler(mockEvent as H3Event);
+    expect(result.data?.taskCompletions).toEqual({
+      [task]: { complete: false, timestamp: 21 },
+      placeholder_unrelated: { complete: true, timestamp: 23 },
+    });
+    expect(result.data?.taskObjectives).toEqual({
+      [objective]: { complete: false, count: 2, timestamp: 21 },
+    });
+    expect(result.data?.taskAvailability).toEqual({
+      [task]: { requirements: '', timestamp: 21 },
+    });
+    expect(recorded.taskObjectives.placeholder_quest_obj1.count).toBe(2);
   });
   it('keeps shared profiles available before the badge migration is deployed', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
