@@ -165,6 +165,7 @@ vi.mock('@/composables/useDataBackup', () => ({
     exportDebugSnapshot: backupFns.exportDebugSnapshot,
     serializeDebugSnapshot: backupFns.serializeDebugSnapshot,
     debugExportError: backupState.debugExportError,
+    restoringSupersededProgress: ref(false),
     exportProgress: backupFns.exportProgress,
     exportDeviceProgressRecovery: backupFns.exportDeviceProgressRecovery,
     confirmRecoveryArchiveSaved: backupFns.confirmRecoveryArchiveSaved,

@@ -2869,6 +2869,8 @@
       "prestige_history_compare_subtitle": "Current prestige {from} compared to prestige {to}",
       "empty_device_archive": "This recovery archive contains no progress or recovery copies.",
       "invalid_device_archive": "This recovery archive is invalid or uses an unsupported version. No progress was imported.",
+      "backup_alias_catalog_unavailable": "Could not load the current quest IDs. Try restoring the backup again when the quest catalog is available.",
+      "backup_export_owner_changed": "Your signed-in account changed. Export the backup again.",
       "import_owner_changed": "Your signed-in account changed. Review the backup again before importing.",
       "older_tab_recovery_full": "Some older tab edits could not be retained. Export available recovery copies for this account, then clear exported copies to make room. Keep older tabs open until their edits have been recovered.",
       "review_older_edit": "Review older edit {index}",

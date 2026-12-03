@@ -1,10 +1,16 @@
 // @vitest-environment happy-dom
 import { mockNuxtImport } from '@nuxt/test-utils/runtime';
+import aliasFixture from '@tarkovtracker/progress-contracts/fixtures/task-id-aliases.json';
+import {
+  parseTaskIdAliases,
+  type TaskIdAliases,
+} from '@tarkovtracker/progress-contracts/taskIdAliases';
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { effectScope, reactive } from 'vue';
 import * as progressAuthority from '@/stores/tarkov/progressAuthority';
 import { backupWorkerError } from '@/utils/backup/errors';
 import { createBackupImportSession } from '@/utils/backup/importSession';
+import { ACTIVE_SEASON_NUMBER } from '@/utils/constants';
 import { LEGACY_STORAGE_KEYS, STORAGE_KEYS } from '@/utils/storageKeys';
 import type { UserProgressData, UserState } from '@/stores/progressState';
 import type { BackupCommand } from '@/utils/backup/importSession';
@@ -148,9 +154,16 @@ const tarkovStore = {
 vi.mock('@/stores/useTarkov', () => ({
   useTarkovStore: () => tarkovStore,
 }));
+const loadTaskIdAliases = vi.fn<() => Promise<TaskIdAliases | null>>();
+const ledger = parseTaskIdAliases(aliasFixture);
+const retiredTask = 'placeholder_honest_review';
+const retiredObjective = 'placeholder_honest_review_obj01';
+const canonicalTask = ledger.modes.regular.tasks[retiredTask]!;
+const canonicalObjective = ledger.modes.regular.objectives[retiredObjective]!.id;
 vi.mock('@/stores/useMetadata', () => ({
   useMetadataStore: () => ({
     currentGameMode: 'pvp',
+    loadTaskIdAliases,
     loading: false,
     tasks: [
       { id: 'task1', name: 'Debut', taskRequirements: [{ task: { id: 'task0' } }] },
@@ -263,6 +276,7 @@ const loadComposable = async () => {
 describe('useDataBackup', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    loadTaskIdAliases.mockReset().mockResolvedValue(null);
     vi.resetModules();
     const useNuxtAppStub = () => ({
       $supabase: {
@@ -587,6 +601,83 @@ describe('useDataBackup', () => {
         click.mockRestore();
       }
     });
+    it('restores a retained copy under the new quest IDs and keeps the archived IDs', async () => {
+      applyPatches();
+      loadTaskIdAliases.mockResolvedValue(ledger);
+      const original = { [retiredTask]: { complete: true, timestamp: 123 } };
+      const copy = await saveCopy('pvp', { ...tarkovStore.$state.pvp, taskCompletions: original });
+      const backup = await loadComposable();
+      await backup.restoreSupersededProgress(copy.id);
+      expect(tarkovStore.$state.pvp.taskCompletions).toEqual({
+        [canonicalTask]: { complete: true, timestamp: 123 },
+      });
+      const { listSupersededProgressCopies } = await import('@/stores/tarkov/supersededProgress');
+      expect(
+        listSupersededProgressCopies('user-123').find((item) => item.id === copy.id)?.progress
+          .taskCompletions
+      ).toEqual(original);
+    });
+    it('keeps all eligible quest confirmations across a retained copy file round trip', async () => {
+      applyPatches();
+      loadTaskIdAliases.mockResolvedValue(ledger);
+      const taskAvailability = {
+        [canonicalTask]: { requirements: 'confirmed', timestamp: 3000 },
+        [retiredTask]: { requirements: 'superseded', timestamp: 2000 },
+        ...Object.fromEntries(
+          Array.from({ length: 999 }, (_, index) => [
+            'other-' + index,
+            { requirements: 'confirmed', timestamp: index },
+          ])
+        ),
+      };
+      const copy = await saveCopy('pvp', { ...tarkovStore.$state.pvp, taskAvailability });
+      let blob: Blob | undefined;
+      const create = vi.spyOn(URL, 'createObjectURL').mockImplementation((value) => {
+        blob = value as Blob;
+        return 'blob:retained-quest-backup';
+      });
+      const revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
+      const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+      onTestFinished(() => {
+        create.mockRestore();
+        revoke.mockRestore();
+        click.mockRestore();
+      });
+      const backup = await loadComposable();
+      await backup.exportSupersededProgress(copy.id);
+      const contents = await blob!.text();
+      expect(JSON.parse(contents).copies[0].progress.taskAvailability).toEqual(taskAvailability);
+      backup.discardSupersededProgress(copy.id);
+      await backup.parseBackupFile(createFile(contents));
+      expect(backup.recoveryCopiesImport.value).toEqual({ added: 1, alreadyPresent: 0 });
+      await backup.restoreSupersededProgress(copy.id);
+      const restored = tarkovStore.$state.pvp.taskAvailability!;
+      expect(Object.keys(restored)).toHaveLength(1000);
+      expect(restored['other-0']).toEqual(taskAvailability['other-0']);
+      expect(restored).not.toHaveProperty(retiredTask);
+    });
+    it('abandons a retained copy restore when settings closes during the catalog lookup', async () => {
+      const copy = await saveCopy('pvp', {
+        ...tarkovStore.$state.pvp,
+        taskCompletions: { [retiredTask]: { complete: true } },
+      });
+      let resolve!: (value: TaskIdAliases) => void;
+      loadTaskIdAliases.mockReturnValueOnce(
+        new Promise((done) => {
+          resolve = done;
+        })
+      );
+      const { useDataBackup } = await import('@/composables/useDataBackup');
+      const scope = effectScope();
+      const backup = scope.run(() => useDataBackup())!;
+      const pending = backup.restoreSupersededProgress(copy.id);
+      scope.stop();
+      resolve(ledger);
+      await expect(pending).rejects.toThrow(
+        'settings.data_management.superseded_restore_unavailable'
+      );
+      expect(tarkovStore.$patch).not.toHaveBeenCalled();
+    });
     it('keeps the current mode as a copy, then replaces only that mode', async () => {
       applyPatches();
       const restoredProgress = {
@@ -605,7 +696,7 @@ describe('useDataBackup', () => {
       };
       const pvpBefore = structuredClone(tarkovStore.$state.pvp);
       const { restoreSupersededProgress } = await loadComposable();
-      restoreSupersededProgress(copy.id);
+      await restoreSupersededProgress(copy.id);
       expect(tarkovStore.$state.pve.level).toBe(33);
       expect(tarkovStore.$state.pve.taskCompletions).toEqual({ restored: { complete: true } });
       expect(tarkovStore.$state.pve.progressEpoch).toBe(6);
@@ -624,7 +715,7 @@ describe('useDataBackup', () => {
       const save = vi.spyOn(retained, 'saveSupersededProgressCopy').mockReturnValue(null);
       try {
         const { restoreSupersededProgress } = await loadComposable();
-        expect(() => restoreSupersededProgress(copy.id)).toThrow(
+        await expect(restoreSupersededProgress(copy.id)).rejects.toThrow(
           'settings.data_management.superseded_restore_keep_failed'
         );
         expect(tarkovStore.$patch).not.toHaveBeenCalled();
@@ -645,7 +736,7 @@ describe('useDataBackup', () => {
       const blocked = vi.spyOn(storage, 'areActiveProgressWritesBlocked').mockReturnValue(true);
       try {
         const { restoreSupersededProgress } = await loadComposable();
-        expect(() => restoreSupersededProgress(copy.id)).toThrow(
+        await expect(restoreSupersededProgress(copy.id)).rejects.toThrow(
           'settings.data_management.superseded_restore_unavailable'
         );
         expect(tarkovStore.$patch).not.toHaveBeenCalled();
@@ -665,7 +756,7 @@ describe('useDataBackup', () => {
         ACTIVE_SEASON_NUMBER
       );
       const { restoreSupersededProgress } = await loadComposable();
-      restoreSupersededProgress(copy.id);
+      await restoreSupersededProgress(copy.id);
       expect(tarkovStore.$state.seasonal.level).toBe(19);
       expect(tarkovStore.$state.pve.level).not.toBe(19);
     });
@@ -673,12 +764,12 @@ describe('useDataBackup', () => {
       const { ACTIVE_SEASON_NUMBER } = await import('@/utils/constants');
       const stale = await saveCopy('seasonal', tarkovStore.$state.pve, ACTIVE_SEASON_NUMBER - 1);
       const { restoreSupersededProgress, discardSupersededProgress } = await loadComposable();
-      expect(() => restoreSupersededProgress(stale.id)).toThrow(
+      await expect(restoreSupersededProgress(stale.id)).rejects.toThrow(
         'settings.data_management.superseded_other_season'
       );
       expect(tarkovStore.$patch).not.toHaveBeenCalled();
       supabaseUser.id = 'user-other';
-      expect(() => restoreSupersededProgress(stale.id)).toThrow(
+      await expect(restoreSupersededProgress(stale.id)).rejects.toThrow(
         'settings.data_management.superseded_copy_unavailable'
       );
       expect(() => discardSupersededProgress(stale.id)).toThrow(
@@ -1739,6 +1830,191 @@ describe('useDataBackup', () => {
         storyChapters: {},
       },
     };
+    const oldQuestProgress = () =>
+      ({
+        ...validBackup.pvp,
+        pmcFaction: 'USEC',
+        taskCompletions: {
+          [retiredTask]: { complete: false, timestamp: 90 },
+          [canonicalTask]: { complete: true, timestamp: 30 },
+          placeholder_unknown: { complete: true },
+        },
+        taskObjectives: {
+          [retiredObjective]: { count: 4, timestamp: 90 },
+          [canonicalObjective]: { count: 8, timestamp: 30 },
+        },
+        taskAvailability: {
+          [retiredTask]: { requirements: '', timestamp: 3000 },
+          [canonicalTask]: { requirements: 'old-confirmation', timestamp: 2000 },
+          ...Object.fromEntries(
+            Array.from({ length: 999 }, (_, index) => [
+              'other-' + index,
+              { requirements: 'confirmed', timestamp: index },
+            ])
+          ),
+        },
+      }) satisfies UserProgressData;
+    const questFields = ({
+      taskCompletions,
+      taskObjectives,
+      taskAvailability,
+    }: UserProgressData) => ({ taskCompletions, taskObjectives, taskAvailability });
+    it.each(['backup', 'device archive', 'flat recovery'] as const)(
+      'preserves placeholder quest progress from %s through export and re-import',
+      async (source) => {
+        loadTaskIdAliases.mockResolvedValue(ledger);
+        const pvp = oldQuestProgress();
+        const ordinary = {
+          ...validBackup,
+          pvp,
+          pve: { ...validBackup.pve, taskCompletions: { [retiredTask]: { complete: true } } },
+          seasonal: { ...validBackup.pve, taskCompletions: { [retiredTask]: { complete: true } } },
+          seasonNumber: ACTIVE_SEASON_NUMBER,
+          _version: 2,
+        };
+        const archiveData = source === 'flat recovery' ? pvp : ordinary;
+        const input =
+          source === 'backup'
+            ? ordinary
+            : {
+                _format: 'tarkovtracker-device-progress',
+                _version: 1,
+                current: JSON.stringify({ _userId: 'user-123', data: archiveData }),
+              };
+        tarkovStore.$patch
+          .mockImplementationOnce((apply: (state: UserState) => void) => apply(tarkovStore.$state))
+          .mockImplementationOnce((apply: (state: UserState) => void) => apply(tarkovStore.$state));
+        const backup = await loadComposable();
+        const file = createFile(JSON.stringify(input));
+        await backup.parseBackupFile(file);
+        expect(backup.importState.value).toBe('preview');
+        await backup.confirmBackupImport({ pvp: true, pve: true, seasonal: true });
+        expect(backup.importState.value).toBe('success');
+        const restored = questFields(tarkovStore.$state.pvp);
+        expect(restored.taskCompletions).toEqual({
+          [canonicalTask]: { complete: false, timestamp: 90 },
+          placeholder_unknown: { complete: true },
+        });
+        expect(restored.taskObjectives).toEqual({
+          [canonicalObjective]: { count: 4, timestamp: 90 },
+        });
+        expect(Object.keys(restored.taskAvailability!)).toHaveLength(1000);
+        expect(restored.taskAvailability).toMatchObject({
+          [canonicalTask]: { requirements: '', timestamp: 3000 },
+          'other-0': { requirements: 'confirmed', timestamp: 0 },
+        });
+        expect(restored.taskAvailability).not.toHaveProperty(retiredTask);
+        if (source !== 'flat recovery') {
+          expect(tarkovStore.$state.pve.taskCompletions).toEqual({
+            [retiredTask]: { complete: true },
+          });
+          expect(tarkovStore.$state.seasonal.taskCompletions).toEqual({
+            [ledger.modes['pvp-season'].tasks[retiredTask]!]: { complete: true },
+          });
+        }
+        let blob: Blob | undefined;
+        const create = vi.spyOn(URL, 'createObjectURL').mockImplementation((value) => {
+          blob = value as Blob;
+          return 'blob:quest-backup';
+        });
+        const revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
+        const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+        try {
+          tarkovStore.getPvPProgressData.mockReturnValueOnce(tarkovStore.$state.pvp);
+          tarkovStore.getPvEProgressData.mockReturnValueOnce(tarkovStore.$state.pve);
+          tarkovStore.getSeasonalProgressData.mockReturnValueOnce(tarkovStore.$state.seasonal);
+          await backup.exportProgress();
+          const exported = await blob!.text();
+          expect(questFields(JSON.parse(exported).pvp)).toEqual(restored);
+          tarkovStore.$state.pvp = {
+            ...tarkovStore.$state.pvp,
+            taskCompletions: {},
+            taskObjectives: {},
+            taskAvailability: {},
+          };
+          await backup.parseBackupFile(createFile(exported));
+          await backup.confirmBackupImport({ pvp: true, pve: false });
+          expect(backup.importState.value).toBe('success');
+          expect(questFields(tarkovStore.$state.pvp)).toEqual(restored);
+        } finally {
+          create.mockRestore();
+          revoke.mockRestore();
+          click.mockRestore();
+        }
+      }
+    );
+    it.each([true, false])(
+      'exports existing quest data with catalog available: %s',
+      async (online) => {
+        if (online) loadTaskIdAliases.mockResolvedValue(ledger);
+        else loadTaskIdAliases.mockRejectedValue(new Error('Catalog offline'));
+        const original = oldQuestProgress();
+        tarkovStore.getPvPProgressData.mockReturnValueOnce(original);
+        let blob: Blob | undefined;
+        const create = vi.spyOn(URL, 'createObjectURL').mockImplementation((value) => {
+          blob = value as Blob;
+          return 'blob:quest-backup';
+        });
+        const revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
+        const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+        try {
+          const backup = await loadComposable();
+          await backup.exportProgress();
+          expect(loadTaskIdAliases).toHaveBeenCalledOnce();
+          const exported = JSON.parse(await blob!.text());
+          expect(exported.pvp.taskCompletions).toMatchObject({
+            [online ? canonicalTask : retiredTask]: { complete: false, timestamp: 90 },
+          });
+          expect(exported.pvp.taskObjectives).toMatchObject({
+            [online ? canonicalObjective : retiredObjective]: { count: 4, timestamp: 90 },
+          });
+          expect(exported.pvp.taskAvailability['other-0']).toEqual(
+            online ? original.taskAvailability['other-0'] : undefined
+          );
+          expect(original.taskCompletions).toHaveProperty(retiredTask);
+        } finally {
+          create.mockRestore();
+          revoke.mockRestore();
+          click.mockRestore();
+        }
+      }
+    );
+    it('leaves active progress intact if the catalog cannot be loaded', async () => {
+      loadTaskIdAliases.mockRejectedValue(new Error('Catalog offline'));
+      const backup = await loadComposable();
+      await backup.parseBackupFile(
+        createFile(JSON.stringify({ ...validBackup, pvp: oldQuestProgress() }))
+      );
+      await backup.confirmBackupImport({ pvp: true, pve: true });
+      expect(backup.importError.value).toBe(
+        'settings.data_management.backup_alias_catalog_unavailable'
+      );
+      expect(tarkovStore.$patch).not.toHaveBeenCalled();
+    });
+    it('abandons a pending restore when the account changes during the alias lookup', async () => {
+      let resolve!: (value: TaskIdAliases) => void;
+      loadTaskIdAliases.mockReturnValueOnce(
+        new Promise((done) => {
+          resolve = done;
+        })
+      );
+      const backup = await loadComposable();
+      await backup.parseBackupFile(
+        createFile(JSON.stringify({ ...validBackup, pvp: oldQuestProgress() }))
+      );
+      const pending = backup.confirmBackupImport({ pvp: true, pve: true });
+      try {
+        await vi.waitFor(() => expect(loadTaskIdAliases).toHaveBeenCalledOnce());
+        supabaseUser.id = 'different';
+        resolve(ledger);
+        await pending;
+        expect(backup.importError.value).toBe('settings.data_management.import_owner_changed');
+        expect(tarkovStore.$patch).not.toHaveBeenCalled();
+      } finally {
+        resolve(ledger);
+        supabaseUser.id = 'user-123';
+      }
+    });
     it('restores availability confirmations from a backup', async () => {
       const backup = structuredClone(validBackup) as typeof validBackup & {
         pvp: { taskAvailability?: unknown };

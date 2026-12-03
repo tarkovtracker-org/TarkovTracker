@@ -280,8 +280,16 @@ commit are replayed using the replacement IDs. Earlier guest saves retain confir
 needed to collapse duplicate IDs before applying the final limits. A missing ledger or failed
 rewrite leaves the original device copy available for recovery and the normal sign-in flow.
 
-Before activation, cover the remaining progress, profile, archive, backup, import and sharing
-readers. Preserve source clocks throughout. Once those paths agree, activate the Worker and
-verified aliases with matching catalog IDs and a reviewed forward migration. Retain activated
-aliases permanently, refresh caches, and verify an old-client write and a fresh read. See
+Portable backup imports and device recovery restores resolve quest IDs for the selected modes
+using the verified catalog. The parser keeps confirmation candidates until the restore can collapse
+old and new IDs and apply the normal storage limits. Portable exports use current quest IDs when
+the catalog is available and keep the saved IDs when the catalog is offline. Device recovery
+archives and retained progress copies keep their original IDs on export. Re-imported retained
+copies keep confirmation candidates until explicitly restored. Restoring an eligible copy
+resolves its IDs before replacing active progress.
+
+Before activation, cover the remaining progress, profile, archive and sharing readers. Preserve
+source clocks throughout. Once those paths agree, activate the Worker and verified aliases with
+matching catalog IDs and a reviewed forward migration. Retain activated aliases permanently,
+refresh caches, and verify an old-client write and a fresh read. See
 the [data and progress roadmap](../roadmap.md#data-and-progress).

@@ -29,6 +29,11 @@ import {
   type SupersededCopyInput,
   type SupersededProgressCopy,
 } from '@/stores/tarkov/supersededProgress';
+import {
+  hasPlaceholderTaskProgress,
+  reconcileModeTaskIdentities,
+  taskAliasesForMode,
+} from '@/stores/tarkov/taskIdentityProgress';
 import { useMetadataStore } from '@/stores/useMetadata';
 import {
   getPersistedPreferencesState,
@@ -59,13 +64,19 @@ import {
   type SupersededArchiveCopy,
 } from '@/utils/backup/parsing';
 import { getStorageKeys, isSupabaseAuthStorageKey } from '@/utils/clientStorage';
-import { ACTIVE_SEASON_NUMBER, GAME_MODES, type GameMode } from '@/utils/constants';
+import {
+  ACTIVE_SEASON_NUMBER,
+  GAME_MODES,
+  GAME_MODE_VALUES,
+  type GameMode,
+} from '@/utils/constants';
 import { buildDebugTaskSummary, type DebugTaskSummary } from '@/utils/debugTaskSummary';
 import { logger } from '@/utils/logger';
 import { sanitizeOwnedProgressData, sanitizeOwnedUserState } from '@/utils/progressSanitizers';
 import { LEGACY_STORAGE_KEYS, STORAGE_KEYS } from '@/utils/storageKeys';
 import { parseUserScopedStorage } from '@/utils/userScopedStorage';
-import type { BackupReply, BackupMetadata } from '@/utils/backup/importSession';
+import type { BackupReply, SelectedBackup } from '@/utils/backup/importSession';
+import type { TaskIdAliases } from '@tarkovtracker/progress-contracts/taskIdAliases';
 export type {
   BackupPreviewData,
   BackupImportTargetModes,
@@ -132,7 +143,8 @@ export interface UseDataBackupReturn {
   /** Downloads one of the signed-in owner's superseded copies, or all of them without an id. */
   exportSupersededProgress: (copyId?: string) => Promise<void>;
   /** Replaces one mode with a superseded copy after keeping that mode's current progress as a copy. */
-  restoreSupersededProgress: (copyId: string) => void;
+  restoreSupersededProgress: (copyId: string) => Promise<void>;
+  restoringSupersededProgress: Ref<boolean>;
   discardSupersededProgress: (copyId: string) => void;
   /** Outcome of the last restored superseded-progress file, whose copies join this browser's list. */
   recoveryCopiesImport: Ref<RecoveryCopiesImport | null>;
@@ -208,6 +220,31 @@ function stripInternalSyncMetadata(data: UserProgressData): UserProgressData {
     ...rest
   } = data;
   return sanitizeOwnedProgressData(rest);
+}
+function reconcileBackupMode(
+  progress: UserProgressData,
+  mode: GameMode,
+  ledger: TaskIdAliases | null | undefined,
+  candidates = progress.taskAvailability
+): UserProgressData {
+  return reconcileModeTaskIdentities(
+    progress,
+    { ...progress, taskAvailability: candidates },
+    undefined,
+    taskAliasesForMode(ledger, mode)
+  );
+}
+function portableBackupMode(
+  progress: UserProgressData,
+  mode: GameMode,
+  ledger: TaskIdAliases | null
+): UserProgressData {
+  return reconcileBackupMode(
+    stripInternalSyncMetadata(progress),
+    mode,
+    ledger,
+    progress.taskAvailability
+  );
 }
 async function fingerprintValue(value: string | number | null | undefined): Promise<string | null> {
   if (value === null || value === undefined || value === '') {
@@ -592,6 +629,7 @@ async function downloadJsonFile(
 export function useDataBackup(surface: ProgressImportSurface = 'settings'): UseDataBackupReturn {
   const analytics = useProgressImportAnalytics('backup', surface);
   const tarkovStore = useTarkovStore();
+  const metadata = useMetadataStore();
   const preferencesStore = usePreferencesStore();
   const analyticsConsent = useAnalyticsConsent();
   const { $supabase } = useNuxtApp();
@@ -602,6 +640,7 @@ export function useDataBackup(surface: ProgressImportSurface = 'settings'): UseD
   const importPreview = ref<BackupPreviewData | null>(null);
   const importError = ref<string | null>(null);
   const recoveryExportPending = ref(false);
+  const restoringSupersededProgress = ref(false);
   const recoveryCopiesImport = ref<RecoveryCopiesImport | null>(null);
   let recoveryExportReceipt: { owner: string | null; copies: string[] } | null = null;
   const recoveryArchiveEntries = ref<RecoveryArchiveEntry[]>([]);
@@ -609,19 +648,13 @@ export function useDataBackup(surface: ProgressImportSurface = 'settings'): UseD
   let importClient: ReturnType<typeof createBackupImportClient> | null = null;
   let importGeneration = 0;
   let workerOwner: string | null | undefined;
-  let parsedPvp: UserProgressData | null = null;
-  let parsedPve: UserProgressData | null = null;
-  let parsedSeasonal: UserProgressData | null = null;
-  let parsedExport: BackupMetadata | null = null;
+  let parsedBackup: SelectedBackup | null = null;
   let previewOwner: string | null | undefined;
   function clearParsedImport(): void {
     importState.value = 'idle';
     importPreview.value = null;
     importError.value = null;
-    parsedPvp = null;
-    parsedPve = null;
-    parsedSeasonal = null;
-    parsedExport = null;
+    parsedBackup = null;
     previewOwner = undefined;
   }
   function resetImport(): void {
@@ -642,10 +675,7 @@ export function useDataBackup(surface: ProgressImportSurface = 'settings'): UseD
       analytics.failed('invalid_input');
       return;
     }
-    parsedPvp = result.data.pvp;
-    parsedPve = result.data.pve;
-    parsedSeasonal = result.data.seasonal;
-    parsedExport = result.data.export;
+    parsedBackup = result.data;
     previewOwner = $supabase.user.id ?? null;
     importPreview.value = buildPreview(
       result.data.export,
@@ -786,19 +816,28 @@ export function useDataBackup(surface: ProgressImportSurface = 'settings'): UseD
       { flush: 'sync' }
     );
   }
+  const loadRestoreAliases = () =>
+    metadata.loadTaskIdAliases().catch((cause: unknown) => {
+      throw new Error('settings.data_management.backup_alias_catalog_unavailable', { cause });
+    });
+  async function loadExportAliases(progress: UserProgressData[]): Promise<TaskIdAliases | null> {
+    if (!progress.some((mode) => hasPlaceholderTaskProgress(mode))) return null;
+    try {
+      return await metadata.loadTaskIdAliases();
+    } catch (error) {
+      // Saving a portable backup remains available when the catalog is offline.
+      logger.warn(
+        '[DataBackup] Exporting original task IDs because the catalog is unavailable',
+        error
+      );
+      return null;
+    }
+  }
   async function exportProgress(): Promise<void> {
     exportError.value = null;
     try {
       const runtimeConfig = useRuntimeConfig();
-      const pvpData = stripInternalSyncMetadata(
-        cloneStateSnapshot(tarkovStore.getPvPProgressData())
-      );
-      const pveData = stripInternalSyncMetadata(
-        cloneStateSnapshot(tarkovStore.getPvEProgressData())
-      );
-      const seasonalData = stripInternalSyncMetadata(
-        cloneStateSnapshot(tarkovStore.getSeasonalProgressData())
-      );
+      const owner = currentImportOwner();
       const backup: TarkovTrackerExport = {
         _format: BACKUP_FORMAT,
         _version: 2,
@@ -807,11 +846,17 @@ export function useDataBackup(surface: ProgressImportSurface = 'settings'): UseD
         currentGameMode: tarkovStore.getCurrentGameMode(),
         gameEdition: tarkovStore.getGameEdition(),
         tarkovUid: tarkovStore.getTarkovUid(),
-        pvp: pvpData,
-        pve: pveData,
+        pvp: cloneStateSnapshot(tarkovStore.getPvPProgressData()),
+        pve: cloneStateSnapshot(tarkovStore.getPvEProgressData()),
         seasonNumber: ACTIVE_SEASON_NUMBER,
-        seasonal: seasonalData,
+        seasonal: cloneStateSnapshot(tarkovStore.getSeasonalProgressData()),
       };
+      const ledger = await loadExportAliases([backup.pvp, backup.pve, backup.seasonal!]);
+      if (owner !== currentImportOwner())
+        throw new Error(t('settings.data_management.backup_export_owner_changed'));
+      for (const mode of GAME_MODE_VALUES) {
+        backup[mode] = portableBackupMode(backup[mode]!, mode, ledger);
+      }
       await downloadJsonFile('tarkovtracker-backup', backup);
     } catch (error) {
       const detail = error instanceof Error ? error.message : String(error);
@@ -901,18 +946,47 @@ export function useDataBackup(surface: ProgressImportSurface = 'settings'): UseD
     if (saveSupersededProgressCopy(ownerId, mode, seasonNumberFor(mode), current)) return;
     throw new Error('settings.data_management.superseded_restore_keep_failed');
   }
-  function restoreSupersededProgress(copyId: string): void {
-    const { ownerId, copy } = ownedSupersededCopy(copyId);
+  function checkSupersededRestore(copy: SupersededProgressCopy): void {
     // A blocked browser would change memory only, which a reload would silently undo.
     if (areActiveProgressWritesBlocked())
       throw new Error('settings.data_management.superseded_restore_unavailable');
     if (!isRestorableSupersededCopy(copy))
       throw new Error('settings.data_management.superseded_other_season');
-    keepProgressBeforeRestore(ownerId, copy.mode);
-    const restored = stripInternalSyncMetadata(cloneStateSnapshot(copy.progress));
-    tarkovStore.$patch((state: UserState) => {
-      state[copy.mode] = createImportedProgressData(restored, state[copy.mode]);
-    });
+  }
+  function checkPendingSupersededRestore(
+    copy: SupersededProgressCopy,
+    ownerId: string,
+    generation: number
+  ): void {
+    if (ownerId !== currentImportOwner())
+      throw new Error('settings.data_management.import_owner_changed');
+    if (generation !== importGeneration)
+      throw new Error('settings.data_management.superseded_restore_unavailable');
+    if (JSON.stringify(ownedSupersededCopy(copy.id).copy) !== JSON.stringify(copy))
+      throw new Error('settings.data_management.superseded_copy_unavailable');
+    checkSupersededRestore(copy);
+  }
+  async function restoreSupersededProgress(copyId: string): Promise<void> {
+    if (restoringSupersededProgress.value)
+      throw new Error('settings.data_management.superseded_restore_unavailable');
+    const { ownerId, copy } = ownedSupersededCopy(copyId);
+    checkSupersededRestore(copy);
+    restoringSupersededProgress.value = true;
+    try {
+      let ledger: TaskIdAliases | null = null;
+      if (hasPlaceholderTaskProgress(copy.progress)) {
+        const generation = importGeneration;
+        ledger = await loadRestoreAliases();
+        checkPendingSupersededRestore(copy, ownerId, generation);
+      }
+      const restored = portableBackupMode(copy.progress, copy.mode, ledger);
+      keepProgressBeforeRestore(ownerId, copy.mode);
+      tarkovStore.$patch((state: UserState) => {
+        state[copy.mode] = createImportedProgressData(restored, state[copy.mode]);
+      });
+    } finally {
+      restoringSupersededProgress.value = false;
+    }
   }
   function discardSupersededProgress(copyId: string): void {
     const { ownerId, copy } = ownedSupersededCopy(copyId);
@@ -1008,10 +1082,7 @@ export function useDataBackup(surface: ProgressImportSurface = 'settings'): UseD
     try {
       const data = await importClient.read();
       if (!workerResultIsCurrent(generation, owner)) return false;
-      parsedPvp = data.pvp;
-      parsedPve = data.pve;
-      parsedSeasonal = data.seasonal;
-      parsedExport = data.export;
+      parsedBackup = data;
       importState.value = 'preview';
       return true;
     } catch (error) {
@@ -1019,60 +1090,60 @@ export function useDataBackup(surface: ProgressImportSurface = 'settings'): UseD
       return false;
     }
   }
+  function applyRestoredBackup(
+    backup: SelectedBackup,
+    modes: GameMode[],
+    fallbackMode: GameMode,
+    ledger: TaskIdAliases | null
+  ): void {
+    const exportData = backup.export;
+    const restoredModes = modes.map((mode) => ({
+      mode,
+      progress: reconcileBackupMode(
+        backup[mode]!,
+        mode,
+        ledger,
+        backup.confirmationCandidates[mode]
+      ),
+    }));
+    tarkovStore.$patch((state: UserState) => {
+      for (const { mode, progress } of restoredModes) {
+        state[mode] = createImportedProgressData(progress, state[mode]);
+      }
+      if (modes.includes(GAME_MODES.PVP) && modes.includes(GAME_MODES.PVE)) {
+        state.gameEdition = exportData.gameEdition;
+        state.tarkovUid = exportData.tarkovUid;
+      }
+      state.currentGameMode = modes.includes(exportData.currentGameMode)
+        ? exportData.currentGameMode
+        : fallbackMode;
+    });
+  }
+  const backupApplyError = (error: unknown): string =>
+    error instanceof Error &&
+    error.message === 'settings.data_management.backup_alias_catalog_unavailable'
+      ? t(error.message)
+      : 'Failed to apply backup data';
   async function confirmBackupImport(targetModes: BackupImportTargetModes): Promise<void> {
     if (!targetModes.pvp && !targetModes.pve && !targetModes.seasonal) return;
     if (importState.value !== 'preview' || !previewMatchesCurrentOwner()) return;
     analytics.apply();
-    if (!(await receiveSelectedBackup())) return;
-    if (
-      importState.value !== 'preview' ||
-      !parsedPvp ||
-      !parsedPve ||
-      !parsedExport ||
-      !previewMatchesCurrentOwner()
-    ) {
-      return;
-    }
+    const generation = importGeneration;
+    const owner = currentImportOwner();
+    if (!(await receiveSelectedBackup()) || !workerResultIsCurrent(generation, owner)) return;
+    const backup = parsedBackup;
+    if (!backup || importState.value !== 'preview') return;
+    const modes = GAME_MODE_VALUES.filter((mode) => targetModes[mode] && backup[mode] !== null);
+    const fallbackMode = modes[0];
+    if (!fallbackMode) return;
     try {
-      const pvpData = parsedPvp;
-      const pveData = parsedPve;
-      const exportData = parsedExport;
-      const importPvp = targetModes.pvp;
-      const importPve = targetModes.pve;
-      const importSeasonal = targetModes.seasonal === true && parsedSeasonal !== null;
-      const importedModes: Record<GameMode, boolean> = {
-        pvp: importPvp,
-        pve: importPve,
-        seasonal: importSeasonal,
-      };
-      const importAllAvailable = importPvp && importPve;
-      if (!importPvp && !importPve && !importSeasonal) {
-        return;
-      }
-      tarkovStore.$patch((state: UserState) => {
-        if (importPvp) {
-          state.pvp = createImportedProgressData(pvpData, state.pvp);
-        }
-        if (importPve) {
-          state.pve = createImportedProgressData(pveData, state.pve);
-        }
-        if (importSeasonal && parsedSeasonal) {
-          state.seasonal = createImportedProgressData(parsedSeasonal, state.seasonal);
-        }
-        if (importAllAvailable) {
-          state.gameEdition = exportData.gameEdition;
-          state.tarkovUid = exportData.tarkovUid;
-        }
-        if (importedModes[exportData.currentGameMode]) {
-          state.currentGameMode = exportData.currentGameMode;
-        } else if (importPvp) {
-          state.currentGameMode = GAME_MODES.PVP;
-        } else if (importPve) {
-          state.currentGameMode = GAME_MODES.PVE;
-        } else if (importSeasonal) {
-          state.currentGameMode = GAME_MODES.SEASONAL;
-        }
-      });
+      const needsAliases = modes.some((mode) =>
+        hasPlaceholderTaskProgress(backup[mode]!, backup.confirmationCandidates[mode])
+      );
+      importState.value = 'parsing';
+      const ledger = needsAliases ? await loadRestoreAliases() : null;
+      if (!workerResultIsCurrent(generation, owner)) return;
+      applyRestoredBackup(backup, modes, fallbackMode, ledger);
       importClient?.cancel();
       importClient = null;
       workerOwner = undefined;
@@ -1081,8 +1152,9 @@ export function useDataBackup(surface: ProgressImportSurface = 'settings'): UseD
       importState.value = 'success';
       analytics.saved(false);
     } catch (e) {
+      if (!workerResultIsCurrent(generation, owner)) return;
       importState.value = 'error';
-      importError.value = 'Failed to apply backup data';
+      importError.value = backupApplyError(e);
       analytics.failed('apply_failed');
       logger.error('[DataBackup] Import error:', e);
     }
@@ -1091,6 +1163,7 @@ export function useDataBackup(surface: ProgressImportSurface = 'settings'): UseD
     exportProgress,
     exportSupersededProgress,
     restoreSupersededProgress,
+    restoringSupersededProgress,
     discardSupersededProgress,
     recoveryCopiesImport,
     exportDeviceProgressRecovery,

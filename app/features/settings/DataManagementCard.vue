@@ -1067,6 +1067,7 @@
     selectedRecoveryArchiveEntry,
     reviewRecoveryArchiveEntry,
     recoveryCopiesImport,
+    restoringSupersededProgress,
     exportError: backupExportError,
     importState: backupImportState,
     importPreview: backupPreview,
@@ -2013,10 +2014,13 @@
   const isAnyImportPreviewActive = computed(
     () => isBackupOrEftLogsImportPreviewActive.value || isTarkovDevImportPreviewActive.value
   );
+  const isBackupBusy = computed(
+    () => backupImportState.value === 'parsing' || restoringSupersededProgress.value
+  );
   const isAnyImportActive = computed(
     () =>
       isAnyImportPreviewActive.value ||
-      backupImportState.value === 'parsing' ||
+      isBackupBusy.value ||
       tarkovDevImportState.value === 'loading' ||
       eftLogsIsParsing.value
   );

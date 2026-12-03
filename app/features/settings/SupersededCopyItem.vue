@@ -154,9 +154,9 @@
     logger.error('SupersededCopyItem: recovery copy action failed', error);
     toast.add({ title: recoveryErrorMessage(t, error, fallbackKey), color: 'error' });
   }
-  function restore() {
+  async function restore() {
     try {
-      props.backup.restoreSupersededProgress(props.copy.id);
+      await props.backup.restoreSupersededProgress(props.copy.id);
       toast.add({
         title: t('settings.data_management.superseded_restored', { mode: modeLabel.value }),
         color: 'success',
@@ -178,8 +178,7 @@
     const action = pending.value;
     pending.value = null;
     if (action === 'restore') {
-      restore();
-      void focusAfterRender(restoreButton);
+      void restore().then(() => focusAfterRender(restoreButton));
       return;
     }
     discard();
