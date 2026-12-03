@@ -64,6 +64,8 @@ profiles (gateway, teams, sharing, overlays, Realtime) can never see or mix its 
 
 - `supabase/migrations/20260804043342_normalize_game_mode_progress_and_add_seasonal.sql` — schema,
   RLS, compatibility triggers, `team_member_mode_summary`, sync/sharing/prestige RPCs
+- `supabase/migrations/20261203155438_project_saved_task_identities.sql` — canonical team counts,
+  prestige archive creation, and owner-only history summaries
 - `supabase/migrations/20260830130000_harden_client_progress_access.sql` — authenticated progress
   sync limits, client mutation revocation, and mode-scoped legacy teammate progress RPC
 - `supabase/migrations/20261018203633_drop_legacy_progress_columns.sql` - removes only the two
@@ -162,6 +164,12 @@ and DELETE on every table; existing RPC/trigger owners keep their access.
 | `team_memberships`      | SELECT                       | `MyTeam.vue`, team store and realtime; team mutation RPCs/Edge Functions write                            |
 | `teams`                 | SELECT                       | Team store/listener; team mutation RPCs/Edge Functions write                                              |
 | `account_deletion_jobs` | SELECT (admins through RLS)  | Operational admin inspection; account-deletion Edge Function and claim/fencing RPCs write                 |
+
+The archive/reset RPC resolves retired quest IDs before storing a new prestige run and computes
+the affected quest totals from that projection. Owner-authorized history reads use the
+`prestige_run_history` view to project those totals for older archives without editing recorded
+snapshots. During schema rollout the client can read the existing summary if PostgREST cannot
+yet see the view. The view applies the same owner RLS as the archive table.
 
 The grants are enforced by `supabase/migrations/20261007050105_harden_remaining_client_table_access.sql`
 and covered by `supabase/tests/database/client_table_access.test.sql`. Table and column access are
