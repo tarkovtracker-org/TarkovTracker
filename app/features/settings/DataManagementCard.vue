@@ -773,7 +773,7 @@
           <RecoveryCopiesPanel
             v-if="!props.restoreOnly || recoveryCopiesImport"
             :backup="dataManagementSession.backup"
-            :parsing="backupImportState === 'parsing'"
+            :parsing="isBackupBusy"
             :locked="isAnyImportActive"
           />
           <div class="flex items-center gap-3">
@@ -797,7 +797,7 @@
               color="neutral"
               :variant="selectedRecoveryArchiveEntry === index ? 'solid' : 'soft'"
               :data-testid="`recovery-archive-entry-${index}`"
-              :disabled="backupImportState === 'parsing'"
+              :disabled="isBackupBusy"
               @click="reviewRecoveryArchiveEntry(index)"
             >
               {{
@@ -1067,6 +1067,7 @@
     selectedRecoveryArchiveEntry,
     reviewRecoveryArchiveEntry,
     recoveryCopiesImport,
+    restoringSupersededProgress,
     exportError: backupExportError,
     importState: backupImportState,
     importPreview: backupPreview,
@@ -2013,10 +2014,13 @@
   const isAnyImportPreviewActive = computed(
     () => isBackupOrEftLogsImportPreviewActive.value || isTarkovDevImportPreviewActive.value
   );
+  const isBackupBusy = computed(
+    () => backupImportState.value === 'parsing' || restoringSupersededProgress.value
+  );
   const isAnyImportActive = computed(
     () =>
       isAnyImportPreviewActive.value ||
-      backupImportState.value === 'parsing' ||
+      isBackupBusy.value ||
       tarkovDevImportState.value === 'loading' ||
       eftLogsIsParsing.value
   );

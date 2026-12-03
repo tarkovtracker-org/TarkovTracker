@@ -78,6 +78,7 @@ export function createBackupImportSession() {
       pve: result.data.pve,
       seasonal: result.data.seasonal,
       export: metadata,
+      confirmationCandidates: result.data.confirmationCandidates,
     };
     stream = undefined;
     return {
