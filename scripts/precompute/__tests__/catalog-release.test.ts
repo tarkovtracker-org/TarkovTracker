@@ -76,7 +76,7 @@ describe('neutral catalog publication', () => {
       expect(gunzipSync(staged.get(key)!).byteLength).toBe(bytes);
     }
   });
-  it.each(['unique', 'wrong-parent', 'duplicate'])(
+  it.each(['unique', 'wrong-parent', 'duplicate', 'duplicate-row'])(
     'publishes populated ledgers only for an unambiguous objective: %s',
     async (placement) => {
       const ledger = emptyTaskIdAliases();
@@ -112,6 +112,7 @@ describe('neutral catalog publication', () => {
                       id: 'unrelated',
                       objectives: placement === 'unique' ? [] : [{ id: objective }],
                     },
+                    ...(placement === 'duplicate-row' ? [{ id: 'unrelated', objectives: [] }] : []),
                   ],
                 },
               };

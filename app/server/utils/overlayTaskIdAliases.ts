@@ -44,8 +44,9 @@ const assertObjectivePairs = (
 ) => {
   const objectivePairs = Object.entries(aliases.objectives);
   if (!objectivePairs.length) return;
-  const byTask = new Map(tasks.map((task) => [task.id, objectivesForTask(task)]));
-  const allIds = [...byTask.values()].flat();
+  const rows = tasks.map((task) => [task.id, objectivesForTask(task)] as const);
+  const byTask = new Map(rows);
+  const allIds = rows.flatMap(([, objectives]) => objectives);
   const invalid = objectivePairs.find(
     ([retired, { id, taskId }]) =>
       allIds.includes(retired) ||
