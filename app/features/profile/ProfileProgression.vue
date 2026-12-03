@@ -261,6 +261,7 @@
   import { effectiveStoryProgress } from '@/utils/storylineCompletion';
   import { orderedStoryObjectives, createStoryProgressToggles } from '@/utils/storylineObjectives';
   import { buildTarkovDevProfileUrl } from '@/utils/tarkovDevProfileUrl';
+  import { projectTaskIdentityProgress } from '@/utils/taskIdentityReadModel';
   import { projectDuplicateObjectiveProgress } from '@/utils/taskNormalization';
   import { getCompletionFlags, type RawTaskCompletion } from '@/utils/taskStatus';
   import { filterTasksByTypeSettings, type TaskTypeFilterOptions } from '@/utils/taskTypeFilters';
@@ -429,6 +430,7 @@
   );
   const {
     tasks: profileTasks,
+    taskAliases: profileTaskAliases,
     duplicateObjectiveIds: profileDuplicateObjectiveIds,
     chapters: profileChapters,
     editions: profileEditions,
@@ -683,10 +685,10 @@
       : 'bg-transparent text-warning-500 hover:bg-warning-950/50 hover:text-warning-300 light:text-warning-700 light:hover:bg-warning-100/70 light:hover:text-warning-800'
   );
   const modeData = computed<UserProgressData>(() => {
-    if (isViewingSharedProfile.value) {
-      return sharedProfileData.value ?? DEFAULT_PROGRESS_DATA;
-    }
-    return tarkovStore.getModeProgressData(selectedMode.value);
+    const progress = isViewingSharedProfile.value
+      ? (sharedProfileData.value ?? DEFAULT_PROGRESS_DATA)
+      : tarkovStore.getModeProgressData(selectedMode.value);
+    return projectTaskIdentityProgress(progress, profileTaskAliases.value);
   });
   const isViewingCurrentMode = computed(
     () => !isViewingSharedProfile.value && selectedMode.value === tarkovStore.getCurrentGameMode()

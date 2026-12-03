@@ -8,6 +8,8 @@ import { useSupabaseListener } from '@/composables/supabase/useSupabaseListener'
 import { useSafeToast } from '@/composables/useSafeToast';
 import { actions, defaultState, getters, type UserState } from '@/stores/progressState';
 import { replayProgressMetadataMigration } from '@/stores/tarkov/metadataStoreBridge';
+import { taskAliasesForMode } from '@/stores/tarkov/taskIdentityProgress';
+import { useMetadataStore } from '@/stores/useMetadata';
 import { getTeamIdFromState, useSystemStoreWithSupabase } from '@/stores/useSystemStore';
 import { useTarkovStore } from '@/stores/useTarkov';
 import { getCurrentGameMode } from '@/stores/utils/gameMode';
@@ -23,6 +25,10 @@ import {
   type SupabaseRealtimeChannel,
 } from '@/utils/realtimeChannel';
 import { isRealtimeSuspended, subscribeRealtimeChannel } from '@/utils/realtimeVisibility';
+import {
+  hasRecordedTaskPlaceholders,
+  projectRecordedTaskProgress,
+} from '@/utils/taskIdentityReadModel';
 import type { MemberProfile, TeamGetters, TeamState } from '@/types/tarkov';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Store } from 'pinia';
@@ -172,17 +178,15 @@ const readMemberProfile = (
   teamStore: ReturnType<typeof useTeamStore>,
   userId: string
 ): MemberProfile | undefined => teamStore.memberProfiles?.[userId];
-export const applyTeammateProgressEvent = (
+const updateTeammateProfileSummary = (
   teamStore: ReturnType<typeof useTeamStore>,
-  viewerId: string | null | undefined,
-  data: Record<string, unknown>
-): void => {
-  const userId = typeof data.user_id === 'string' ? data.user_id : null;
-  if (!teammateProgressEventApplies(teamStore, viewerId, data, userId)) return;
-  const mode = data.game_mode as GameMode;
+  userId: string,
+  mode: GameMode,
+  progress: unknown
+) => {
   const existingProfile = readMemberProfile(teamStore, userId);
   if (!teammateProfileAcceptsMode(existingProfile, mode)) return;
-  const summary = summarizeModeProgressData(data.progress_data);
+  const summary = summarizeModeProgressData(progress);
   teamStore.$patch((state) => {
     state.memberProfiles = {
       ...state.memberProfiles,
@@ -195,6 +199,18 @@ export const applyTeammateProgressEvent = (
       },
     };
   });
+};
+export const applyTeammateProgressEvent = (
+  teamStore: ReturnType<typeof useTeamStore>,
+  viewerId: string | null | undefined,
+  data: Record<string, unknown>
+): void => {
+  const userId = typeof data.user_id === 'string' ? data.user_id : null;
+  if (!teammateProgressEventApplies(teamStore, viewerId, data, userId)) return;
+  const mode = data.game_mode as GameMode;
+  const aliases = taskAliasesForMode(useMetadataStore().taskIdAliases, mode);
+  const progress = projectRecordedTaskProgress(data.progress_data, aliases);
+  updateTeammateProfileSummary(teamStore, userId, mode, progress);
   dispatchTeammateProgressEvent(data);
 };
 type OwnedTeamChannel = OwnedRealtimeChannel & { client: SupabaseClient };
@@ -848,6 +864,7 @@ export function useTeamStoreWithSupabase(): TeamStoreInstance {
  */
 export function useTeammateStores() {
   const { teamStore } = useTeamStoreWithSupabase();
+  const metadata = useMetadataStore();
   const { $supabase } = useNuxtApp();
   const teammateStores = ref<Record<string, Store<string, UserState>>>({});
   const teammateUnsubscribes = ref<Record<string, () => void>>({});
@@ -932,16 +949,32 @@ export function useTeammateStores() {
         Object.assign(state, resolveTeammateIdentity(memberProfile, getCurrentGameMode()));
       });
       const appliedModes = new Set<GameMode>();
-      const applyProgressData = (mode: GameMode, progress: unknown, authoritative = false) => {
-        if (!isHydrationActive()) return;
-        if (authoritative || hasMaterializedProgress(progress)) appliedModes.add(mode);
+      const progressWithPlaceholders = new Map<GameMode, unknown>();
+      const projectProgressData = (mode: GameMode, progress: unknown) => {
+        const aliases = taskAliasesForMode(metadata.taskIdAliases, mode);
+        const projected = projectRecordedTaskProgress(progress, aliases);
         storeInstance.$patch((state) => {
           state[mode] = {
             ...defaultState[mode],
-            ...sanitizeTeammateProgressData(progress),
+            ...sanitizeTeammateProgressData(projected),
           };
         });
+        if (projected !== progress && readMemberProfile(teamStore, teammateId)?.gameMode === mode) {
+          updateTeammateProfileSummary(teamStore, teammateId, mode, projected);
+        }
       };
+      const applyProgressData = (mode: GameMode, progress: unknown, authoritative = false) => {
+        if (!isHydrationActive()) return;
+        if (authoritative || hasMaterializedProgress(progress)) appliedModes.add(mode);
+        if (hasRecordedTaskPlaceholders(progress)) progressWithPlaceholders.set(mode, progress);
+        else progressWithPlaceholders.delete(mode);
+        projectProgressData(mode, progress);
+      };
+      const stopAliasProjection = watch(
+        () => metadata.taskIdAliases,
+        () =>
+          progressWithPlaceholders.forEach((progress, mode) => projectProgressData(mode, progress))
+      );
       const applyModeProgress = (
         row: Record<string, unknown>,
         authoritative = false
@@ -1006,6 +1039,7 @@ export function useTeammateStores() {
       }
       teammateUnsubscribes.value[teammateId] = () => {
         hydrationActive = false;
+        stopAliasProjection();
         if (typeof window !== 'undefined') {
           window.removeEventListener('teammate-mode-progress', handleModeProgress);
           window.removeEventListener('teammate-progress-reconnected', hydrateModeProgress);

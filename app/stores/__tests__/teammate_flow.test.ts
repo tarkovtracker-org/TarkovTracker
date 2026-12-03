@@ -1,10 +1,18 @@
 // @vitest-environment happy-dom
 import { mockNuxtImport } from '@nuxt/test-utils/runtime';
+import {
+  emptyTaskIdAliases,
+  type TaskIdAliases,
+} from '@tarkovtracker/progress-contracts/taskIdAliases';
 import { flushPromises } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { effectScope } from 'vue';
-import { useTeamStoreWithSupabase, useTeammateStores } from '@/stores/useTeamStore';
+import { effectScope, shallowRef } from 'vue';
+import {
+  applyTeammateProgressEvent,
+  useTeamStoreWithSupabase,
+  useTeammateStores,
+} from '@/stores/useTeamStore';
 import { ACTIVE_SEASON_NUMBER } from '@/utils/constants';
 const mocks = vi.hoisted(() => ({
   eq: vi.fn(),
@@ -12,6 +20,14 @@ const mocks = vi.hoisted(() => ({
   replay: vi.fn(),
   cleanup: vi.fn(),
   user: { id: 'self', loggedIn: false },
+}));
+const taskIdAliases = shallowRef<TaskIdAliases>();
+vi.mock('@/stores/useMetadata', () => ({
+  useMetadataStore: () => ({
+    get taskIdAliases() {
+      return taskIdAliases.value;
+    },
+  }),
 }));
 vi.mock('@/stores/useSystemStore', () => ({
   getTeamIdFromState: () => null,
@@ -63,6 +79,7 @@ const addMember = async (mode: 'pvp' | 'pve' | 'seasonal' = 'pvp') => {
 };
 describe('teammate store hydration and lifetime', () => {
   beforeEach(async () => {
+    taskIdAliases.value = undefined;
     setActivePinia(createPinia());
     mocks.eq.mockReset().mockResolvedValue({ data: [], error: null });
     mocks.rpc.mockReset().mockResolvedValue({ data: null, error: null });
@@ -91,6 +108,57 @@ describe('teammate store hydration and lifetime', () => {
       seasonal: { level: 43 },
     });
     expect(mocks.replay).toHaveBeenCalled();
+  });
+  it('reprojects hydrated and live teammate progress when its mode ledger arrives', async () => {
+    const task = '111111111111111111111111';
+    const objective = '222222222222222222222222';
+    const recorded = {
+      taskCompletions: { placeholder_quest: { complete: true, timestamp: 20 } },
+      taskObjectives: { placeholder_quest_obj1: { count: 3, timestamp: 21 } },
+    };
+    mocks.eq.mockResolvedValue({
+      data: ['pvp', 'pve'].map((mode) => ({
+        ...row(20, mode),
+        progress_data: { level: 20, ...recorded },
+      })),
+      error: null,
+    });
+    await addMember('pvp');
+    const teammate = flow.teammateStores.value.other!;
+    expect(teammate.pvp.taskCompletions).toHaveProperty('placeholder_quest');
+    const ledger = emptyTaskIdAliases();
+    ledger.modes.regular = {
+      tasks: { placeholder_quest: task },
+      objectives: { placeholder_quest_obj1: { id: objective, taskId: task } },
+    };
+    taskIdAliases.value = ledger;
+    await flushPromises();
+    expect(teammate.pvp.taskObjectives).toEqual({ [objective]: { count: 3, timestamp: 21 } });
+    expect(teammate.pve.taskObjectives).toEqual(recorded.taskObjectives);
+    emitProgress({
+      ...row(22),
+      progress_data: {
+        level: 22,
+        taskCompletions: {
+          ...recorded.taskCompletions,
+          [task]: { complete: false, timestamp: 23 },
+        },
+      },
+    });
+    expect(teammate.pvp.taskCompletions).toEqual({ [task]: { complete: false, timestamp: 23 } });
+    expect(recorded.taskCompletions).toHaveProperty('placeholder_quest');
+  });
+  it('retains an authorized PvE event while the teammate card shows PvP', async () => {
+    mocks.eq.mockResolvedValue({ data: [row(20), row(30, 'pve')], error: null });
+    await addMember('pvp');
+    const initialSummary = instance.teamStore.memberProfiles?.other;
+    expect(initialSummary?.gameMode).toBe('pvp');
+    applyTeammateProgressEvent(instance.teamStore, 'self', {
+      ...row(31, 'pve'),
+      user_id: 'other',
+    });
+    expect(flow.teammateStores.value.other?.pve.level).toBe(31);
+    expect(instance.teamStore.memberProfiles?.other).toEqual(initialSummary);
   });
   it('keeps defaults and does not request legacy progress when normalized rows are missing', async () => {
     mocks.rpc.mockResolvedValue({ data: { level: 37 }, error: null });
