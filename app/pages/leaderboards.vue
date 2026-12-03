@@ -20,6 +20,17 @@
           @reset-page="page = 1"
           @change-scope="changeScope"
         />
+        <div class="flex min-w-0 flex-col gap-1.5 text-sm sm:max-w-xs">
+          <label for="leaderboard-player-search">{{ t('page.leaderboards.search') }}</label>
+          <input
+            id="leaderboard-player-search"
+            v-model="query"
+            type="search"
+            autocomplete="off"
+            :placeholder="t('page.leaderboards.search_placeholder')"
+            class="bg-default border-default w-full min-w-0 rounded-md border px-3 py-2 text-base"
+          />
+        </div>
         <div class="text-muted flex flex-wrap gap-x-6 gap-y-1 text-sm">
           <p>{{ t('page.leaderboards.coverage', coverage) }}</p>
           <p>
@@ -79,6 +90,7 @@
   const side = ref('pmc');
   const metric = ref('kd');
   const order = ref<LeaderboardSortOrder>('desc');
+  const query = ref('');
   const page = ref(1);
   const manifest = shallowRef<LeaderboardManifest>();
   const rows = shallowRef<LeaderboardRanking[]>();
@@ -97,15 +109,33 @@
   const canSortAscending = computed(() => hasBoard(`${board.value}/asc`));
   const ascending = computed(() => canSortAscending.value && order.value === 'asc');
   const key = computed(() => (ascending.value ? `${board.value}/asc` : board.value));
-  const pageCount = computed(() => manifest.value?.pages[key.value] ?? 0);
+  const boardPageCount = computed(() => manifest.value?.pages[key.value] ?? 0);
+  const searchPageSize = 100;
+  const searchTerm = computed(() => query.value.trim().toLowerCase());
+  const searching = computed(() => searchTerm.value !== '');
+  const matchedRows = computed(() =>
+    (rows.value ?? []).filter(
+      ({ name, id }) =>
+        name.toLowerCase().includes(searchTerm.value) || String(id) === searchTerm.value
+    )
+  );
+  const pageCount = computed(() =>
+    searching.value ? Math.ceil(matchedRows.value.length / searchPageSize) : boardPageCount.value
+  );
+  const displayRows = computed(() => {
+    if (!searching.value) return rows.value ?? [];
+    const start = (page.value - 1) * searchPageSize;
+    return matchedRows.value.slice(start, start + searchPageSize);
+  });
   const manifestMessage = computed(() => {
     if (!baseUrl || failed.value) return 'unavailable';
     return manifest.value ? '' : 'loading';
   });
   const pageMessage = computed(() => {
     if (pageFailed.value) return 'unavailable';
-    if (pageCount.value === 0) return 'empty';
-    return rows.value ? '' : 'loading';
+    if (boardPageCount.value === 0) return 'empty';
+    if (!rows.value) return 'loading';
+    return pageCount.value === 0 ? 'search_empty' : '';
   });
   const ratioNote = computed(() => {
     if (metric.value === 'kd') return 'page.leaderboards.kd_note';
@@ -113,7 +143,6 @@
     if (metric.value === 'survival') return 'page.leaderboards.ratio_note';
     return '';
   });
-  const displayRows = computed(() => rows.value ?? []);
   const dateFormat = computed(() => new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium' }));
   const publishedDate = computed(() => dateFormat.value.format(manifest.value?.published ?? 0));
   const numberFormat = computed(
@@ -127,9 +156,14 @@
     ingested: numberFormat.value.format(total.value.ingested),
     indexed: numberFormat.value.format(total.value.indexed),
   }));
-  const pageUrl = computed(() => {
-    if (!manifest.value || page.value > pageCount.value) return '';
-    return `${baseUrl}/snapshots/${manifest.value.version}/${key.value}/${page.value}.json`;
+  const rankingUrls = computed(() => {
+    if (!manifest.value || boardPageCount.value === 0) return [];
+    const boardUrl = `${baseUrl}/snapshots/${manifest.value.version}/${key.value}`;
+    if (!searching.value) return [`${boardUrl}/${page.value}.json`];
+    return Array.from(
+      { length: boardPageCount.value },
+      (_, index) => `${boardUrl}/${index + 1}.json`
+    );
   });
   function changeScope() {
     if (side.value === 'total' && !hasTotalScope.value) side.value = 'pmc';
@@ -167,20 +201,25 @@
     void loadManifest();
     void loadSocialLinks();
   });
-  async function loadRankings(url: string, signal: AbortSignal) {
+  async function loadRankings(urls: string[], signal: AbortSignal) {
     try {
-      const result = await $fetch<LeaderboardRanking[]>(url, { signal, retry: 0 });
-      if (!signal.aborted) rows.value = result;
+      const result = await Promise.all(
+        urls.map((url) => $fetch<LeaderboardRanking[]>(url, { signal, retry: 0 }))
+      );
+      if (!signal.aborted) rows.value = result.flat();
     } catch {
       if (!signal.aborted) pageFailed.value = true;
     }
   }
-  watch(pageUrl, (url, _, onCleanup) => {
+  watch(searchTerm, () => {
+    page.value = 1;
+  });
+  watch(rankingUrls, (urls, _, onCleanup) => {
     rows.value = undefined;
     pageFailed.value = false;
-    if (!url) return;
+    if (urls.length === 0) return;
     const controller = new AbortController();
     onCleanup(() => controller.abort());
-    void loadRankings(url, controller.signal);
+    void loadRankings(urls, controller.signal);
   });
 </script>
