@@ -64,6 +64,8 @@ profiles (gateway, teams, sharing, overlays, Realtime) can never see or mix its 
 
 - `supabase/migrations/20260804043342_normalize_game_mode_progress_and_add_seasonal.sql` — schema,
   RLS, compatibility triggers, `team_member_mode_summary`, sync/sharing/prestige RPCs
+- `supabase/migrations/20261203155438_project_saved_task_identities.sql` — canonical team counts,
+  prestige archive creation, and owner-only history summaries
 - `supabase/migrations/20260830130000_harden_client_progress_access.sql` — authenticated progress
   sync limits, client mutation revocation, and mode-scoped legacy teammate progress RPC
 - `supabase/migrations/20261018203633_drop_legacy_progress_columns.sql` - removes only the two
@@ -162,6 +164,12 @@ and DELETE on every table; existing RPC/trigger owners keep their access.
 | `team_memberships`      | SELECT                       | `MyTeam.vue`, team store and realtime; team mutation RPCs/Edge Functions write                            |
 | `teams`                 | SELECT                       | Team store/listener; team mutation RPCs/Edge Functions write                                              |
 | `account_deletion_jobs` | SELECT (admins through RLS)  | Operational admin inspection; account-deletion Edge Function and claim/fencing RPCs write                 |
+
+The archive/reset RPC resolves retired quest IDs before storing a new prestige run and computes
+the affected quest totals from that projection. Owner-authorized history reads use the
+`prestige_run_history` view to project those totals for older archives without editing recorded
+snapshots. During schema rollout the client can read the existing summary if PostgREST cannot
+yet see the view. The view applies the same owner RLS as the archive table.
 
 The grants are enforced by `supabase/migrations/20261007050105_harden_remaining_client_table_access.sql`
 and covered by `supabase/tests/database/client_table_access.test.sql`. Table and column access are
@@ -271,8 +279,12 @@ recovery copies so it can rerun the merge if only the cloud copy reveals a place
 Recovery retains both identity keys and the extra confirmation candidates until the cloud merge.
 
 Pinned quests, quests hidden from lists, and quests hidden from the map use the loaded mode's
-catalog to display saved task IDs. Loading a catalog preserves the saved lists. An explicit
-toggle or visibility action matches both the quest's retired and canonical IDs in that mode.
+catalog to display saved task IDs. Loading a catalog preserves the saved lists. Cached task
+aliases that differ from the verified ledger trigger a background check against the live task
+catalog. The request must still be active, with the same mode, task-core revision, and purge
+generation. During cached startup, the request must also belong to the current startup owner.
+A failed check leaves the cached catalog and saved preferences available. An explicit toggle or
+visibility action matches both the quest's retired and canonical IDs in that mode.
 
 Guest startup applies a verified ledger to the saved device copy under the progress write lock.
 The rewrite preserves edit clocks, reset epochs and unrelated modes. Edits queued during the
@@ -288,7 +300,14 @@ archives and retained progress copies keep their original IDs on export. Re-impo
 copies keep confirmation candidates until explicitly restored. Restoring an eligible copy
 resolves its IDs before replacing active progress.
 
-Before activation, cover the remaining progress, profile, archive and sharing readers. Preserve
+Shared profile routes project saved quest records with the mode-scoped overlay ledger before
+deriving failed quests or applying confirmation bounds. Streamer metrics also reconcile profile
+progress against the paired task catalogs they use for their calculations. The browser profile uses
+the selected mode's task catalog. Teammate hydration and live updates retain saved records with
+placeholder IDs for projection when the ledger arrives. These reads never update saved
+progress or rewrite historical events.
+
+Before activation, cover the remaining progress, archive and sharing readers. Preserve
 source clocks throughout. Once those paths agree, activate the Worker and verified aliases with
 matching catalog IDs and a reviewed forward migration. Retain activated aliases permanently,
 refresh caches, and verify an old-client write and a fresh read. See

@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { emptyTaskIdAliases } from '@tarkovtracker/progress-contracts/taskIdAliases';
 import { flushPromises } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -348,6 +349,32 @@ describe('profile mode metadata', () => {
     await flushPromises();
     expect(fetch).not.toHaveBeenCalled();
     expect(result.tasks.value[0]?.name).toBe('Task');
+    scope.stop();
+  });
+  it('projects the ledger from task core into the selected mode and clears it on a mode switch', async () => {
+    const task = '111111111111111111111111';
+    const ledger = emptyTaskIdAliases();
+    ledger.modes.regular.tasks.placeholder_quest = task;
+    const mode = ref<GameMode>('pvp');
+    vi.stubGlobal(
+      '$fetch',
+      vi.fn(async (url: string, options: { query: { gameMode: string } }) => {
+        const id = options.query.gameMode === 'regular' ? task : 'pve_task';
+        if (url.endsWith('tasks-core')) return { data: { tasks: [{ id }], taskIdAliases: ledger } };
+        if (url.endsWith('tasks-objectives')) return { data: { tasks: [{ id, objectives: [] }] } };
+        if (url.endsWith('prestige')) return { data: { prestige: [] } };
+        return { data: { editions: [], storyChapters: [] } };
+      })
+    );
+    const scope = effectScope();
+    const result = scope.run(() => useProfileTaskMetadata(mode, ref('en')))!;
+    await flushPromises();
+    expect(result.tasks.value[0]?.id).toBe(task);
+    expect(result.taskAliases.value).toEqual(ledger.modes.regular);
+    mode.value = 'pve';
+    await flushPromises();
+    expect(result.tasks.value[0]?.id).toBe('pve_task');
+    expect(result.taskAliases.value).toBeUndefined();
     scope.stop();
   });
   it('requests the selected mode and ignores responses from an obsolete mode', async () => {

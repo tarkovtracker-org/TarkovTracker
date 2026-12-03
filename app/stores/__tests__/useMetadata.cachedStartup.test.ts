@@ -1,4 +1,9 @@
 // @vitest-environment happy-dom
+import taskAliasesFixture from '@tarkovtracker/progress-contracts/fixtures/task-id-aliases.json';
+import {
+  emptyTaskIdAliases,
+  parseTaskIdAliases,
+} from '@tarkovtracker/progress-contracts/taskIdAliases';
 import { flushPromises } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -7,6 +12,7 @@ import { useTaskDetailReadiness } from '@/composables/useTaskDetailReadiness';
 import * as persistence from '@/stores/tarkov/progressPersistence';
 import { getPromiseStore } from '@/stores/tarkov/promiseStore';
 import { useMetadataStore } from '@/stores/useMetadata';
+import { usePreferencesStore } from '@/stores/usePreferences';
 import { useTarkovStore } from '@/stores/useTarkov';
 import * as cache from '@/utils/tarkovCache';
 import { createDeferred } from '@/utils/test-helpers';
@@ -93,6 +99,146 @@ describe('complete cached startup catalog freshness', () => {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
+  it.each(['complete', 'task-core only'])(
+    'revalidates %s cached task aliases before projecting saved pins',
+    async (cacheShape) => {
+      const store = prepare();
+      const preferences = usePreferencesStore();
+      const retiredId = 'placeholder_honest_review';
+      const aliases = parseTaskIdAliases(taskAliasesFixture);
+      const canonicalId = aliases.modes.regular.tasks[retiredId]!;
+      const tasksCore = {
+        ...bundle().tasksCore,
+        tasks: [{ id: canonicalId, name: 'Honest Review' }],
+        taskIdAliases: structuredClone(aliases),
+      };
+      // A cached ledger can trigger verification but must never project preferences itself.
+      tasksCore.taskIdAliases.modes.regular.tasks[retiredId] = 'cached-only-identity';
+      preferences.pinnedTaskIds = [retiredId];
+      const live = createDeferred<object>();
+      const fetch = vi.fn().mockReturnValue(live.promise);
+      vi.stubGlobal('$fetch', fetch);
+      if (cacheShape === 'complete') {
+        vi.mocked(store.loadCriticalCacheData).mockResolvedValue({
+          ...bundle(),
+          tasksCore,
+        } as never);
+        await store.initialize({ gameMode: 'pvp' });
+      } else {
+        vi.mocked(cache.getCachedData).mockResolvedValueOnce(tasksCore);
+        await store.fetchTasksCoreData();
+      }
+      await flushPromises();
+      expect(store.tasks.map(({ id }) => id)).toEqual([canonicalId]);
+      expect(preferences.getPinnedTaskIds).toEqual([retiredId]);
+      expect(store.taskIdAliases).toBeUndefined();
+      expect(fetch).toHaveBeenCalledExactlyOnceWith(
+        '/api/tarkov/tasks-core',
+        expect.objectContaining({ cache: 'no-store', query: { gameMode: 'regular' } })
+      );
+      live.resolve({ data: { ...tasksCore, taskIdAliases: aliases } });
+      await flushPromises();
+      expect(preferences.getPinnedTaskIds).toEqual([canonicalId]);
+      expect(preferences.pinnedTaskIds).toEqual([retiredId]);
+    }
+  );
+  it('discards a task-core-only alias check when startup loses ownership', async () => {
+    const store = prepare();
+    const taskIdAliases = parseTaskIdAliases(taskAliasesFixture);
+    const tasksCore = { ...bundle().tasksCore, taskIdAliases };
+    const live = createDeferred<object>();
+    const fetch = vi.fn().mockReturnValue(live.promise);
+    let ownsStartup = true;
+    vi.stubGlobal('$fetch', fetch);
+    vi.mocked(cache.getCachedData).mockResolvedValueOnce(tasksCore);
+    vi.spyOn(store, 'fetchHideoutData').mockResolvedValue();
+    vi.spyOn(store, 'assertCriticalMetadataReady').mockImplementation(() => undefined);
+    await store.fetchAllData(false, { deferHeavy: true, isOwner: () => ownsStartup });
+    expect(fetch).toHaveBeenCalledTimes(1);
+    ownsStartup = false;
+    live.resolve({ data: tasksCore });
+    await flushPromises();
+    expect(store.taskIdAliases).toBeUndefined();
+    expect(store.tasks.map(({ id }) => id)).toEqual(['task']);
+  });
+  it('rechecks new cached task aliases despite a previously verified ledger', async () => {
+    const store = prepare();
+    const preferences = usePreferencesStore();
+    const retired = 'placeholder_honest_review';
+    const live = parseTaskIdAliases(taskAliasesFixture);
+    const canonical = live.modes.regular.tasks[retired]!;
+    const tasksCore = {
+      ...bundle().tasksCore,
+      tasks: [{ id: canonical, name: 'Honest Review' }],
+      taskIdAliases: live,
+    };
+    const older = emptyTaskIdAliases();
+    store.processTasksCoreData(
+      {
+        ...tasksCore,
+        tasks: [],
+        taskIdAliases: older,
+      },
+      true
+    );
+    preferences.pinnedTaskIds = [retired];
+    const fetch = vi.fn().mockResolvedValue({ data: tasksCore });
+    vi.stubGlobal('$fetch', fetch);
+    vi.mocked(cache.getCachedData).mockResolvedValue(tasksCore);
+    await store.fetchTasksCoreData();
+    await flushPromises();
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(preferences.getPinnedTaskIds).toEqual([canonical]);
+    await store.fetchTasksCoreData();
+    await flushPromises();
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(preferences.getPinnedTaskIds).toEqual([canonical]);
+    expect(preferences.pinnedTaskIds).toEqual([retired]);
+  });
+  it.each(['offline', 'stale response', 'superseded catalog'])(
+    'keeps the current task catalog and saved pins when verification is %s',
+    async (failure) => {
+      const store = prepare();
+      const preferences = usePreferencesStore();
+      const retiredId = 'placeholder_honest_review';
+      const taskIdAliases = parseTaskIdAliases(taskAliasesFixture);
+      const canonicalId = taskIdAliases.modes.regular.tasks[retiredId]!;
+      const tasksCore = {
+        ...bundle().tasksCore,
+        tasks: [{ id: canonicalId, name: 'Honest Review' }],
+        taskIdAliases,
+      };
+      preferences.pinnedTaskIds = [retiredId];
+      vi.mocked(cache.getCachedData).mockResolvedValueOnce(tasksCore);
+      const live = createDeferred<object>();
+      const fetch = vi.fn(async (_url, options) => {
+        if (failure === 'stale response') {
+          await options.onResponse({
+            response: new Response(null, { headers: { 'x-cache-status': 'STALE' } }),
+          });
+        }
+        return live.promise;
+      });
+      vi.stubGlobal('$fetch', fetch);
+      await store.fetchTasksCoreData();
+      expect(fetch).toHaveBeenCalledTimes(1);
+      if (failure === 'superseded catalog') {
+        store.updateLanguageAndGameMode('en', 'pve');
+        store.processTasksCoreData({
+          ...bundle().tasksCore,
+          tasks: [{ id: retiredId, name: 'Honest Review' }],
+        } as never);
+      }
+      if (failure === 'offline') live.reject(new Error('Offline'));
+      else live.resolve({ data: tasksCore });
+      await flushPromises();
+      const expected = failure === 'superseded catalog' ? retiredId : canonicalId;
+      expect(store.tasks.map(({ id }) => id)).toEqual([expected]);
+      expect(store.error).toBeNull();
+      expect(store.taskIdAliases).toBeUndefined();
+      expect(preferences.pinnedTaskIds).toEqual([retiredId]);
+    }
+  );
   it('renders cached data without waiting, then adopts fresh links without progress writes', async () => {
     const store = prepare();
     const progress = useTarkovStore();

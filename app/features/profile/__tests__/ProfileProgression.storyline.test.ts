@@ -1,11 +1,16 @@
 // @vitest-environment happy-dom
 import { mockNuxtImport } from '@nuxt/test-utils/runtime';
+import {
+  emptyTaskIdAliases,
+  type TaskIdAliasMapping,
+} from '@tarkovtracker/progress-contracts/taskIdAliases';
 import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ref, type Ref } from 'vue';
 import type { Task } from '@/types/tarkov';
 const profileMetadataTasks = ref<Task[]>([]);
+const profileTaskAliases = ref<TaskIdAliasMapping>();
 const sharedProfileFetch = vi.fn();
 const profileMetadataError = ref<Error | null>(null);
 const profileMetadataScopes = vi.fn();
@@ -87,6 +92,7 @@ vi.mock('@/composables/useProfileTaskMetadata', () => ({
     profileMetadataScopes(mode, language);
     return {
       tasks: profileMetadataTasks,
+      taskAliases: profileTaskAliases,
       duplicateObjectiveIds: ref(new Map()),
       chapters: ref(storyChaptersMetadata),
       editions: ref([]),
@@ -347,6 +353,7 @@ describe('ProfileProgression storyline chapter toggle', () => {
     setActivePinia(createPinia());
     profileMetadataTasks.value = [];
     profileMetadataError.value = null;
+    profileTaskAliases.value = undefined;
     pvpOverrides = {};
     pveOverrides = {};
     routeState.params = {};
@@ -383,6 +390,32 @@ describe('ProfileProgression storyline chapter toggle', () => {
     expect(
       wrapper.findComponent({ name: 'ProfileTasksTab' }).props('objectiveCompletions')
     ).toEqual({});
+    wrapper.unmount();
+  });
+  it('shows recorded progress for the task IDs in the selected profile catalog', async () => {
+    const task = '111111111111111111111111';
+    const objective = '222222222222222222222222';
+    const aliases = emptyTaskIdAliases();
+    aliases.modes.pve = {
+      tasks: { placeholder_quest: task },
+      objectives: { placeholder_quest_obj1: { id: objective, taskId: task } },
+    };
+    profileTaskAliases.value = aliases.modes.pve;
+    profileMetadataTasks.value = [
+      {
+        id: task,
+        name: 'Replacement quest',
+        objectives: [{ id: objective, type: 'shoot', count: 3 }],
+      },
+    ];
+    routeState.query = { mode: 'pve' };
+    pveOverrides = { taskObjectives: { placeholder_quest_obj1: { count: 2, timestamp: 21 } } };
+    const wrapper = await createWrapper();
+    await wrapper.get('[data-testid="select-tasks-tab"]').trigger('click');
+    expect(
+      wrapper.findComponent({ name: 'ProfileTasksTab' }).props('objectiveCompletions')
+    ).toEqual({ [objective]: { count: 2, timestamp: 21 } });
+    expect(pveOverrides.taskObjectives).toHaveProperty('placeholder_quest_obj1');
     wrapper.unmount();
   });
   it('uses isolated profile requirements to label available and locked tasks', async () => {

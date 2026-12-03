@@ -1,4 +1,5 @@
 import { gunzipSync } from 'node:zlib';
+import { emptyTaskIdAliases } from '@tarkovtracker/progress-contracts/taskIdAliases';
 import { describe, expect, it, vi } from 'vitest';
 import { CATALOG_DATASETS, CATALOG_LANGUAGES, CATALOG_MANIFEST_KEY } from '@/utils/catalogDatasets';
 import { catalogReleaseReport, publishCatalogRelease } from '../catalog-release';
@@ -75,6 +76,69 @@ describe('neutral catalog publication', () => {
       expect(gunzipSync(staged.get(key)!).byteLength).toBe(bytes);
     }
   });
+  it.each(['unique', 'wrong-parent', 'duplicate', 'duplicate-row', 'retired'])(
+    'publishes populated ledgers only for an unambiguous objective: %s',
+    async (placement) => {
+      const ledger = emptyTaskIdAliases();
+      const task = '0123456789abcdef01234567';
+      const objective = '0123456789abcdef01234568';
+      ledger.modes.regular = {
+        tasks: { placeholder_task: task },
+        objectives: { placeholder_task_obj0: { id: objective, taskId: task } },
+      };
+      const kv = memoryStore();
+      const build = builders();
+      const promise = publishCatalogRelease(
+        kv,
+        {
+          ...build,
+          buildNeutralCatalog: async (dataset, mode) => {
+            const payload = await build.buildNeutralCatalog(dataset, mode);
+            if (dataset === 'tasks-core')
+              return {
+                ...payload,
+                data: { ...data, taskIdAliases: ledger, tasks: [{ id: task, description: ref }] },
+              };
+            if (dataset === 'tasks-objectives' && mode === 'regular')
+              return {
+                ...payload,
+                data: {
+                  tasks: [
+                    {
+                      id: task,
+                      objectives: placement !== 'wrong-parent' ? [{ id: objective }] : [],
+                    },
+                    {
+                      id: 'unrelated',
+                      objectives: ['duplicate', 'duplicate-row', 'wrong-parent'].includes(placement)
+                        ? [{ id: objective }]
+                        : [],
+                    },
+                    ...(placement === 'duplicate-row' ? [{ id: 'unrelated', objectives: [] }] : []),
+                    ...(placement === 'retired'
+                      ? [{ id: 'another', objectives: [{ id: 'placeholder_task_obj0' }] }]
+                      : []),
+                  ],
+                },
+              };
+            return payload;
+          },
+        },
+        'sha'
+      );
+      if (placement === 'unique') {
+        await expect(promise).resolves.toHaveProperty('entries');
+        expect(kv.put.mock.calls.at(-1)?.[0]).toBe(CATALOG_MANIFEST_KEY);
+      } else {
+        await expect(promise).rejects.toThrow('Invalid task objective aliases for regular');
+        expect(kv.put).not.toHaveBeenCalledWith(
+          CATALOG_MANIFEST_KEY,
+          expect.anything(),
+          expect.anything()
+        );
+      }
+    }
+  );
   it('publishes ordered comparison inputs without unrelated objective fields', async () => {
     const kv = memoryStore();
     const build = builders();

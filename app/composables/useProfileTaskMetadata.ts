@@ -13,6 +13,7 @@ import {
 import { ensureTarkovAccess, getTarkovAccessState } from '@/utils/tarkovApiFetch';
 import { CACHE_CONFIG, getCachedData, setCachedData, type CacheType } from '@/utils/tarkovCache';
 import { taskCoreCacheKey } from '@/utils/taskCatalogCache';
+import { readTaskAliasesForMode } from '@/utils/taskIdentityReadModel';
 import { dedupeTaskObjectiveIds, normalizeTaskObjectives } from '@/utils/taskNormalization';
 import type {
   Task,
@@ -22,6 +23,7 @@ import type {
   GameEdition,
 } from '@/types/tarkov';
 import type { GameMode } from '@/utils/constants';
+import type { TaskIdAliasMapping } from '@tarkovtracker/progress-contracts/taskIdAliases';
 const profileMetadataError = (cause: unknown): Error =>
   cause instanceof Error ? cause : new Error(String(cause));
 const requiredResult = <T>(result: PromiseSettledResult<T>): T => {
@@ -221,11 +223,10 @@ const loadProfileCatalogs = async (
         optionalPrestige
       ),
     ]);
-  const normalized = mergeProfileTasks(
-    requiredResult(coreResult),
-    requiredResult(objectivesResult)
-  );
+  const core = requiredResult(coreResult);
+  const normalized = mergeProfileTasks(core, requiredResult(objectivesResult));
   return {
+    taskAliases: readTaskAliasesForMode(core.data.taskIdAliases, gameMode),
     tasks: useGraphBuilder().processTaskData(normalized.tasks).tasks,
     duplicateObjectiveIds: normalized.duplicateObjectiveIds,
     chapters: optionalResult(chaptersResult) ?? [],
@@ -272,6 +273,7 @@ export function useProfileTaskMetadata(mode: Ref<GameMode>, language: Ref<string
   const localizationOwner = useMetadataStore();
   const snapshot = shallowRef<{
     scope: string;
+    taskAliases?: TaskIdAliasMapping;
     tasks: Task[];
     duplicateObjectiveIds: Map<string, string[]>;
     chapters: StoryChapter[];
@@ -330,6 +332,7 @@ export function useProfileTaskMetadata(mode: Ref<GameMode>, language: Ref<string
     ),
     prestige: computed(() => activeSnapshot.value?.prestige ?? []),
     tasks: computed(() => activeSnapshot.value?.tasks ?? []),
+    taskAliases: computed(() => activeSnapshot.value?.taskAliases),
     loading: computed(() => !activeSnapshot.value && !error.value),
     error,
   };

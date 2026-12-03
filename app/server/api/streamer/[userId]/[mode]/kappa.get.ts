@@ -13,6 +13,7 @@ import { getSharedCache, resolveSharedCacheOrigin } from '@/server/utils/sharedE
 import { requireStreamerProfileParams } from '@/server/utils/sharedProfileHandle';
 import { computeStreamerKappaMetrics } from '@/server/utils/streamerKappa';
 import { API_GAME_MODES, type GameMode } from '@/utils/constants';
+import { projectTaskIdentityProgress, readTaskAliasesForMode } from '@/utils/taskIdentityReadModel';
 import type {
   GameEdition,
   TarkovTaskObjectivesQueryResult,
@@ -277,7 +278,7 @@ export default defineEventHandler(async (event) => {
             : 'Failed to load shared profile',
     });
   }
-  const profileData = normalizeSharedProgressData(sharedProfile.data);
+  const recordedProgress = normalizeSharedProgressData(sharedProfile.data);
   const gameMode = API_GAME_MODES[mode];
   try {
     const [[tasksCore, tasksObjectives], editions] = await Promise.all([
@@ -287,6 +288,8 @@ export default defineEventHandler(async (event) => {
       ),
       getEditions(),
     ]);
+    const aliases = readTaskAliasesForMode(tasksCore.taskIdAliases, mode);
+    const profileData = projectTaskIdentityProgress(recordedProgress, aliases);
     const objectivesByTaskId = new Map(
       (tasksObjectives.tasks ?? []).map((task) => [task.id, task] as const)
     );

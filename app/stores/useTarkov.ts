@@ -452,14 +452,20 @@ const tarkovActions = {
     if (!$supabase.user.loggedIn || !$supabase.user.id) {
       return [];
     }
+    const userId = $supabase.user.id;
     const safeLimit = Math.max(1, Math.min(100, Math.trunc(limit)));
-    const { data, error } = await $supabase.client
-      .from('user_prestige_runs')
-      .select('id, mode, prestige_from, prestige_to, summary, created_at')
-      .eq('user_id', $supabase.user.id)
-      .eq('mode', mode)
-      .order('created_at', { ascending: false })
-      .limit(safeLimit);
+    const readHistory = (relation: 'prestige_run_history' | 'user_prestige_runs') =>
+      $supabase.client
+        .from(relation)
+        .select('id, mode, prestige_from, prestige_to, summary, created_at')
+        .eq('user_id', userId)
+        .eq('mode', mode)
+        .order('created_at', { ascending: false })
+        .limit(safeLimit);
+    const projected = await readHistory('prestige_run_history');
+    // Pages and database deploy independently. Fall back only until PostgREST sees the view.
+    const { data, error } =
+      projected.error?.code === 'PGRST205' ? await readHistory('user_prestige_runs') : projected;
     if (error) {
       throw new Error(`Failed to load prestige history: ${error.message}`);
     }
