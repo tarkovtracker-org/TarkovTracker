@@ -119,6 +119,18 @@ describe('read-only raid position session', () => {
     await vi.advanceTimersByTimeAsync(500);
     expect(session.position.value?.x).toBe(51.3);
   });
+  it('retries the only capture after a temporary metadata read error', async () => {
+    const capture = fakeFile(firstName);
+    capture.getFile.mockRejectedValueOnce(new DOMException('Still writing', 'NotReadableError'));
+    entries.push(capture);
+    await session.start();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(session.position.value).toBeNull();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(session.position.value?.x).toBe(-31.94);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(capture.getFile).toHaveBeenCalledTimes(2);
+  });
   it('backs off for a large folder and restores the short interval when it shrinks', async () => {
     entries = Array.from({ length: 1000 }, (_, i) => fakeFile(`ordinary-${i}.png`));
     await session.start();

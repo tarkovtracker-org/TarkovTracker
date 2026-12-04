@@ -35,16 +35,15 @@ function isScreenshot(entry: FileSystemHandle): entry is FileSystemFileHandle {
 }
 async function readNewScreenshot(
   session: ScreenshotSession,
-  file: FileSystemFileHandle
+  file: FileSystemFileHandle,
+  position: RaidScreenshotPosition
 ): Promise<RaidPosition | null> {
-  if (session.seen.has(file.name)) return null;
-  const position = parseRaidScreenshotPosition(file.name);
-  if (!position) return null;
   try {
     const { lastModified: capturedAt } = await file.getFile();
+    session.currentNames.add(file.name);
     return capturedAt >= session.startedAt ? { ...position, capturedAt } : null;
   } catch {
-    // A file can disappear or be unreadable even while folder access is healthy.
+    // A file can still be writing. Leave it unprocessed so the next scan can retry it.
     return null;
   }
 }
@@ -57,8 +56,12 @@ async function considerEntry(
   latest: RaidPosition | null
 ) {
   if (!isScreenshot(entry)) return latest;
-  session.currentNames.add(entry.name);
-  return latestPosition(await readNewScreenshot(session, entry), latest);
+  const parsed = session.seen.has(entry.name) ? null : parseRaidScreenshotPosition(entry.name);
+  if (!parsed) {
+    session.currentNames.add(entry.name);
+    return latest;
+  }
+  return latestPosition(await readNewScreenshot(session, entry, parsed), latest);
 }
 async function scanScreenshots(session: ScreenshotSession, latest: RaidPosition | null) {
   let count = 0;
