@@ -614,36 +614,42 @@ describe('Shared Profile API', () => {
       visibility: 'public',
     });
   });
-  it('retains persistent mode options when the optional season lookup times out', async () => {
+  it.each([
+    { lookup: 'public modes', expected: ['pvp'] },
+    { lookup: 'season', expected: ['pvp', 'pve'] },
+  ])('keeps known mode options when the $lookup lookup times out', async ({ lookup, expected }) => {
     vi.useFakeTimers();
     mockGetQuery.mockReturnValue({ include: 'publicModes' });
     mockFetch
       .mockResolvedValueOnce(progressResponse())
       .mockResolvedValueOnce(modeProgressResponse({ level: 24 }))
       .mockResolvedValueOnce(preferencesResponse())
-      .mockResolvedValueOnce({ ok: true, json: async () => [] })
-      .mockResolvedValueOnce({
+      .mockResolvedValueOnce({ ok: true, json: async () => [] });
+    if (lookup === 'season') {
+      mockFetch.mockResolvedValueOnce({
         ok: true,
         json: async () => [
           { game_mode: 'pve', season_number: 0 },
           { game_mode: 'seasonal', season_number: 1 },
         ],
-      })
-      .mockImplementationOnce(
-        (_url: string, init: RequestInit) =>
-          new Promise((_resolve, reject) => {
-            init.signal?.addEventListener('abort', () => reject(createAbortError()), {
-              once: true,
-            });
-          })
-      );
+      });
+    }
+    mockFetch.mockImplementationOnce(
+      (_url: string, init: RequestInit) =>
+        new Promise((_resolve, reject) => {
+          init.signal?.addEventListener('abort', () => reject(createAbortError()), { once: true });
+        })
+    );
     const { default: handler } = await import('@/server/api/profile/[userId]/[mode].get');
-    const assertion = expect(handler(mockEvent as H3Event)).resolves.toMatchObject({
-      data: { level: 24 },
-      publicModes: ['pvp', 'pve'],
-    });
+    const result = handler(mockEvent as H3Event);
+    const completed = vi.fn();
+    void result.then(completed, completed);
     await vi.advanceTimersByTimeAsync(600);
-    await assertion;
+    expect(completed).toHaveBeenCalledOnce();
+    await expect(result).resolves.toMatchObject({
+      data: { level: 24 },
+      publicModes: expected,
+    });
     expect(vi.getTimerCount()).toBe(0);
   });
   it('returns public shared profile when mode is public', async () => {
