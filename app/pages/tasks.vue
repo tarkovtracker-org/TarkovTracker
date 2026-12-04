@@ -141,6 +141,7 @@
                       />
                       <LeafletMapComponent
                         ref="leafletMapRef"
+                        :raid-position="mapRaidPosition"
                         :task-visibility-actions="mapTaskVisibilityActions"
                         :highlighted-task-id="highlightedMapTaskId"
                         :map="selectedMapData"
@@ -506,6 +507,7 @@
           <div v-if="selectedMapData" class="flex min-h-0 flex-1">
             <LeafletMapComponent
               ref="fullscreenLeafletMapRef"
+              :raid-position="mapRaidPosition"
               :task-visibility-actions="mapTaskVisibilityActions"
               :highlighted-task-id="highlightedMapTaskId"
               :map="selectedMapData"
@@ -549,6 +551,7 @@
   import { useTaskNotification } from '@/composables/useTaskNotification';
   import { useTaskRouteSync } from '@/composables/useTaskRouteSync';
   import { useMapTaskHighlight } from '@/features/maps/composables/useMapTaskHighlight';
+  import { useRaidPosition } from '@/features/maps/composables/useRaidPosition';
   import MapTaskVisibilityPanel from '@/features/maps/MapTaskVisibilityPanel.vue';
   import {
     getHiddenMapTaskIds,
@@ -592,6 +595,7 @@
   import { logger } from '@/utils/logger';
   import { getQueryString, queueQueryWrite } from '@/utils/routeHelpers';
   import { STORAGE_KEYS } from '@/utils/storageKeys';
+  import { resolveTaskRouteView } from '@/utils/taskRouteView';
   import { buildTaskTypeFilterOptions, filterTasksByTypeSettings } from '@/utils/taskTypeFilters';
   import type { MapViewState } from '@/composables/useLeafletMap';
   import type { TaskActionPayload } from '@/composables/useTaskActions';
@@ -701,6 +705,15 @@
     return maps.value.find((m) => m.id === mapId) || null;
   });
   const selectedMapId = computed(() => selectedMapData.value?.id ?? null);
+  const route = useRoute();
+  const raidPosition = useRaidPosition();
+  const mapRaidPosition = computed(() =>
+    resolveTaskRouteView(route.path) === 'maps' ? raidPosition : undefined
+  );
+  watch([mapRaidPosition, showMapDisplay, () => metadataStore.currentGameMode], raidPosition.stop, {
+    flush: 'sync',
+  });
+  watch(selectedMapId, raidPosition.resetPosition, { flush: 'sync' });
   const { getMapTimeLabel, mapTimeEntries } = useMapTime(getTaskMapView, tarkovTime);
   type MapClockPeriod = 'dawn' | 'day' | 'dusk' | 'night' | 'default';
   interface ClockEntryStyle {
@@ -1106,7 +1119,6 @@
   const toggleMapTaskVisibilityFilter = () => {
     preferencesStore.setHideCompletedMapObjectives(!getHideCompletedMapObjectives.value);
   };
-  const route = useRoute();
   const router = useRouter();
   useTaskRouteSync({ maps, traders: sortedTraders });
   const { dataLoading, switchMode, switchModeError } = useGameModeSwitch();

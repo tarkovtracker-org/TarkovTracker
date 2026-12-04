@@ -246,7 +246,8 @@ directly from the process environment; see
 
 **Analytics privacy:** When analytics integrations are enabled and the Clarity project ID
 is valid, Microsoft Clarity skips documents on `/oauth`, `/oauth/*`, and `/auth/callback`
-(including encoded or case-varied paths). It also skips URLs with credential query or
+(including encoded or case-varied paths), plus `/tasks/maps` because its DOM can show
+a private in-raid position. It also skips URLs with credential query or
 hash parameters, including Discord linking callbacks on `/settings`, and documents
 whose same-origin referrer contains one of these sensitive URLs. Malformed URLs also
 skip recording and do not install the router guard, allowing Nuxt's forced initial

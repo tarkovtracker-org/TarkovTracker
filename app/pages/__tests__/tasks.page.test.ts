@@ -1,11 +1,12 @@
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime';
 import { flushPromises } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { defineComponent, inject, isRef, nextTick, ref } from 'vue';
+import { defineComponent, inject, isRef, nextTick, ref, type PropType } from 'vue';
 import { TASK_DETAIL_WAIT_MS } from '@/composables/useTaskDetailReadiness';
 import { jumpToMapObjectiveKey } from '@/features/tasks/task-context';
 import { STORAGE_KEYS } from '@/utils/storageKeys';
 import type { TaskActionPayload } from '@/composables/useTaskActions';
+import type { RaidPositionSession } from '@/features/maps/composables/useRaidPosition';
 import type { Task, TaskObjective } from '@/types/tarkov';
 import type { GameMode } from '@/utils/constants';
 /**
@@ -311,6 +312,10 @@ vi.mock('@/features/maps/LeafletMap.vue', () => ({
   __esModule: true,
   default: defineComponent({
     props: {
+      raidPosition: {
+        type: Object as PropType<RaidPositionSession>,
+        default: undefined,
+      },
       marks: {
         type: Array,
         default: () => [],
@@ -350,9 +355,14 @@ vi.mock('@/features/maps/LeafletMap.vue', () => ({
         getFloor: leafletGetFloorSpy,
         setFloor: leafletSetFloorSpy,
       });
-      return { props };
+      const startRaidPosition = () => {
+        if (props.raidPosition) captureRaidSession(props.raidPosition);
+        return props.raidPosition?.start();
+      };
+      return { props, startRaidPosition };
     },
     template: `<div data-testid="leaflet-map" :data-marks="JSON.stringify(props.marks ?? [])" :data-initial-view="JSON.stringify(props.initialView ?? null)" :data-initial-floor="props.initialFloor ?? ''" :data-show-extracts="String(props.showExtracts)" :data-highlighted-task="props.highlightedTaskId ?? ''">
+      <button v-if="props.raidPosition" data-testid="start-raid-position" @click="startRaidPosition" />
       <button
         type="button"
         data-testid="map-marker-hover"
@@ -367,6 +377,7 @@ vi.mock('@/features/maps/LeafletMap.vue', () => ({
     </div>`,
   }),
 }));
+const captureRaidSession = vi.hoisted(() => vi.fn<(session: RaidPositionSession) => void>());
 const UButtonStub = {
   emits: ['click'],
   template: '<button v-bind="$attrs" @click="$emit(\'click\')"><slot /></button>',
@@ -1141,6 +1152,57 @@ describe('tasks page', () => {
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
     await flushTransition();
     expect(wrapper.find('[data-testid="map-fullscreen-overlay"]').exists()).toBe(false);
+  });
+  it('keeps raid tracking active across maps and stops on mode and route changes', async () => {
+    const selectedMap = ref('map-1');
+    const view = ref('maps');
+    const previousProperties = Object.getOwnPropertyDescriptors(preferencesStoreMock);
+    Object.defineProperties(preferencesStoreMock, {
+      getTaskPrimaryView: { get: () => view.value },
+      getTaskMapView: { get: () => selectedMap.value },
+    });
+    metadataStoreMock.mapsWithSvg = [
+      { id: 'map-1', name: 'Map One' },
+      { id: 'map-2', name: 'Map Two' },
+    ];
+    const picker = vi.fn(async () => ({ values: async function* () {} }));
+    vi.stubGlobal('showDirectoryPicker', picker);
+    captureRaidSession.mockClear();
+    try {
+      await mountPage();
+      await wrapper.get('[data-testid="start-raid-position"]').trigger('click');
+      await flushPromises();
+      const session = captureRaidSession.mock.lastCall![0];
+      expect(session.status.value).toBe('watching');
+      session.setFollow(true);
+      selectedMap.value = 'map-2';
+      await nextTick();
+      expect(session.status.value).toBe('watching');
+      expect(session.follow.value).toBe(true);
+      expect(picker).toHaveBeenCalledOnce();
+      for (const change of [
+        () => {
+          metadataStoreMock.currentGameMode = 'pve';
+        },
+        () => {
+          view.value = 'all';
+        },
+      ]) {
+        await wrapper.get('[data-testid="start-raid-position"]').trigger('click');
+        await flushPromises();
+        expect(session.status.value).toBe('watching');
+        change();
+        await nextTick();
+        expect(session.status.value).toBe('idle');
+      }
+      expect(wrapper.find('[data-testid="start-raid-position"]').exists()).toBe(false);
+    } finally {
+      vi.unstubAllGlobals();
+      Object.defineProperties(preferencesStoreMock, {
+        getTaskPrimaryView: previousProperties.getTaskPrimaryView,
+        getTaskMapView: previousProperties.getTaskMapView,
+      });
+    }
   });
   it('closes full screen and skips the view restore when the map view is left', async () => {
     const mapViewRef = ref('map-1');

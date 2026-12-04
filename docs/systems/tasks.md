@@ -39,6 +39,29 @@ highlighted on every view. No default-view selection is saved; the stored
 `taskPrimaryView` preference follows the route and is kept for compatibility. Legacy `/tasks?view=<view>` links are replaced by the matching route with the other
 params kept (`app/middleware/tasks-legacy-view.global.ts`).
 
+### In-raid position
+
+On desktop browsers with `showDirectoryPicker`, **In-raid position** requests read-only access to
+the player's Tarkov Screenshots folder. While the page is visible, the watcher waits 500 ms after
+each scan before checking again. It waits 1,500 ms when a scan finds 1,000 or more entries. It reads
+coordinates and heading from the filename and uses the file's modified time to order captures
+created since folder access was granted. Image contents, filenames, and position stay on the
+device. The Maps document runs without [session replay](../architecture.md#environment-variables).
+The watcher keeps the directory connection and Follow setting when the player switches maps.
+Switching maps clears the marker until the next screenshot. Watching stops when the player stops
+tracking, switches game modes, or leaves the Maps view.
+
+Players can opt into **Remember this folder in this browser** before choosing their screenshots
+folder. TarkovTracker stores the browser's directory handle in local IndexedDB. **Reconnect** checks
+read permission when clicked and can open a browser permission prompt. If reading browser storage
+outlasts the click's permission window, **Allow read access** supplies a fresh click. Tracking starts
+after access is granted. **Forget folder** removes the saved handle while tracking is stopped.
+
+Pick the raid map manually. The **You** marker shows the position and heading from the last
+detected in-game screenshot. Its halo pulses when motion is enabled. Follow mode centers the map
+and switches floors when the position matches one selectable floor. Inline and fullscreen maps
+share the same session.
+
 ## Filters and page settings
 
 Tasks, Needed Items and Hideout share one pattern built from `app/components/ui/`:
