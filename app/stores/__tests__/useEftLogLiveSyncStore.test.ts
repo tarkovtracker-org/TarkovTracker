@@ -267,6 +267,25 @@ describe('useEftLogLiveSyncStore', () => {
       status: 'completed',
     });
   });
+  it('keeps polling when the elected tab is hidden and file observation is unavailable', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('FileSystemObserver', undefined);
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    const handle = makeDirHandle('log_2026.03.01_10-00-00_1.2.0.0.47888', {});
+    setupRememberedFolder(handle, { liveSyncEnabled: true });
+    const store = useEftLogLiveSyncStore();
+    try {
+      await store.hydrateOnStartup();
+      await store.syncNow();
+      expect(store.isLeaderTab).toBe(true);
+      vi.mocked(handle.values).mockClear();
+      await vi.advanceTimersByTimeAsync(4_000);
+      expect(handle.values).toHaveBeenCalled();
+    } finally {
+      store.disableLiveSync();
+      vi.useRealTimers();
+    }
+  });
   it('transitions to needs_permission when queryPermission is prompt and resumes on 1 click', async () => {
     const handle = makeDirHandle(
       'log_2026.03.01_10-00-00_1.2.0.0.47888',

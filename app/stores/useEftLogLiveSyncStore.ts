@@ -498,7 +498,7 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
       }
     }
     pollTimer = setInterval(() => {
-      if (generation !== watchGeneration || !isVisibleDocument()) return;
+      if (generation !== watchGeneration) return;
       void runTick(handle);
     }, POLL_INTERVAL_MS);
     void runTick(handle);
