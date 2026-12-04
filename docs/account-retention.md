@@ -50,11 +50,11 @@ historical rows are rewritten by the migration. A missing supporter verification
 uncertainty hold, not a new benefit or proof of never supporting.
 
 Each nightly batch processes up to 100 accounts across new pending entries and deletions.
-Deletion requires at least 30 days pending plus a fresh eligibility check under the account lock.
+Deletion requires at least seven days pending plus a fresh eligibility check under the account lock.
 Waiting accounts leave batch capacity available for other eligible accounts. Activity or billing
-changes cancel pending status. This rollout recovery window is additional to the public eligibility period; an
-email notification system is not implemented. Failed accounts roll back independently and yield
-priority to other candidates on subsequent runs.
+changes cancel pending status. This recovery window follows the public eligibility period and
+TarkovTracker does not send a warning email when an account enters it. Failed accounts roll back
+independently and yield priority to other candidates on subsequent runs.
 
 Deletion reuses the existing claim/fencing audit, transfers populated owned teams to a remaining
 member, and removes Auth identity and dependent account data transactionally. Existing deletion
@@ -123,17 +123,20 @@ reference was already cleared. The schema performs no production data backfill.
 Release and verify this change through the [deployment runbook](./runbook.md#deployment).
 Confirm the retention migration and changed billing webhook deployed successfully after merge.
 Checkout fails closed until its new eligibility RPC is available, so monitor the independent backend
-and frontend rollouts. The first nightly run can delete eligible accounts whose 30-day pending
-period has already elapsed. Check the deletion-ready count before rollout and compare it with the
-first run's audit. Legacy uncertain payment histories need authoritative Stripe reconciliation.
-Keep unknown histories protected until verified.
+and frontend rollouts. The first nightly run can delete eligible accounts whose seven-day
+pending period has already elapsed, including accounts queued before this change. Check the
+deletion-ready count before rollout and compare it with the first run's audit. Legacy uncertain
+payment histories need authoritative Stripe reconciliation. Keep unknown histories protected until
+verified.
 
 Use `private.account_retention_deadline(uuid)` for restricted candidate assessment and
 `private.account_retention` for pending/error inspection. They are inaccessible to ordinary clients.
-Monitor the Cron job and the account-deletion audit after each run. To pause, disable the named
-`inactive-account-cleanup` Cron job; preserve pending evidence and audit rows. Resume only after
-investigating unexpected eligibility, failures, or missing support evidence. Production writes,
-deployment, and deletion require explicit operator approval.
+Monitor the Cron job and the account-deletion audit after each run. To pause, use
+`cron.alter_job(jobid, active := false)` for `inactive-account-cleanup` and verify `cron.job.active`
+is false. Check for an in-flight run in `cron.job_run_details`. Preserve pending evidence and audit
+rows. To revert the rollout, use a reviewed forward migration to restore `45 3 * * 0` and the prior
+30-day window in both cleanup functions. Verify the schedule and function definitions before
+re-enabling the job. Production writes, deployment, and deletion require explicit operator approval.
 
 Removing inactive accounts does not retire the older `user_progress` layout. It still carries
 metadata and PvP/PvE compatibility copies; see the

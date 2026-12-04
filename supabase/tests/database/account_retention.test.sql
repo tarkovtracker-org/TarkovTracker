@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(87);
+SELECT plan(89);
 
 SELECT is(
   (SELECT schedule FROM cron.job WHERE jobname = 'inactive-account-cleanup'),
@@ -144,7 +144,7 @@ SELECT private.run_inactive_account_cleanup(100);
 SELECT ok((SELECT pending_since IS NOT NULL FROM private.account_retention
   WHERE user_id = pg_temp.retention_user('inactive')), 'cleanup queues eligible account');
 SELECT is(private.delete_inactive_account(pg_temp.retention_user('inactive')), false,
-  'new queue cannot bypass thirty-day grace');
+  'new queue cannot bypass seven-day grace');
 -- Waiting accounts must not repeatedly consume a limited batch.
 UPDATE auth.users SET created_at = now() - interval '5 years'
 WHERE id = pg_temp.retention_user('batch_wait');
@@ -161,10 +161,17 @@ SELECT ok((SELECT pending_since > now() - interval '1 minute' FROM private.accou
   WHERE user_id = pg_temp.retention_user('batch_wait')),
   'waiting candidate retains its initial recovery window');
 
-UPDATE private.account_retention SET pending_since = now() - interval '29 days'
+UPDATE private.account_retention SET pending_since = clock_timestamp() - interval '7 days'
+WHERE user_id = pg_temp.retention_user('batch_wait');
+SELECT is(private.run_inactive_account_cleanup(1)->>'deleted', '1',
+  'cleanup selects a candidate as soon as the seven-day window has elapsed');
+SELECT ok(NOT EXISTS (SELECT 1 FROM auth.users WHERE id = pg_temp.retention_user('batch_wait')),
+  'cleanup deletes the eligible account already pending for seven days');
+
+UPDATE private.account_retention SET pending_since = now() - interval '6 days 23 hours'
 WHERE user_id = pg_temp.retention_user('inactive');
 SELECT is(private.delete_inactive_account(pg_temp.retention_user('inactive')), false,
-  'twenty-nine-day queue remains protected');
+  'just under seven days remains protected');
 SELECT public.record_account_activity(pg_temp.retention_user('inactive'));
 SELECT ok((SELECT pending_since IS NULL AND last_active_at > now() - interval '1 minute'
   FROM private.account_retention WHERE user_id = pg_temp.retention_user('inactive')),
@@ -244,11 +251,11 @@ VALUES (pg_temp.retention_user('delete_owner'), repeat('a', 64), now() - interva
 INSERT INTO public.api_usage_daily(user_id, token_id, day, reads, updated_at)
 VALUES (pg_temp.retention_user('delete_owner'), 'delete-test', current_date - 730, 1, now() - interval '2 years');
 INSERT INTO private.account_retention(user_id, pending_since)
-VALUES (pg_temp.retention_user('delete_owner'), now() - interval '31 days')
+VALUES (pg_temp.retention_user('delete_owner'), clock_timestamp() - interval '7 days')
 ON CONFLICT(user_id) DO UPDATE SET pending_since = EXCLUDED.pending_since, last_active_at = NULL;
 SET LOCAL session_replication_role = origin;
 SELECT is(private.delete_inactive_account(pg_temp.retention_user('delete_owner')), true,
-  'eligible thirty-day account deletes transactionally');
+  'eligible seven-day account deletes transactionally');
 SELECT is((SELECT count(*)::integer FROM auth.users WHERE id = pg_temp.retention_user('delete_owner')), 0,
   'cleanup removes Auth identity');
 SELECT is((SELECT count(*)::integer FROM public.user_progress WHERE user_id = pg_temp.retention_user('delete_owner')), 0,
