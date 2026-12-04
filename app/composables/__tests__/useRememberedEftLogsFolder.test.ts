@@ -93,8 +93,8 @@ describe('remembered EFT logs folder', () => {
   ])('keeps %s sync preferences scoped to their owner', (_label, userId) => {
     userIdMock.current = userId;
     const picker = useRememberedEftLogsFolder();
-    picker.recordLastSynced(123);
     picker.setPinnedAccount('1111111');
+    picker.recordLastSynced(123);
     picker.setAccountAlias('1111111', '  Main  ');
     expect(localStorage.getItem(eftLogsSyncPrefsStorageKey(userId))).toContain('Main');
     expect(useRememberedEftLogsFolder().prefs.value).toEqual({
@@ -106,6 +106,15 @@ describe('remembered EFT logs folder', () => {
     expect(picker.prefs.value.accountAliases).toEqual({});
     userIdMock.current = userId === null ? 'other' : null;
     picker.reloadPrefs();
+    expect(picker.prefs.value.lastSyncedAt).toBeNull();
+  });
+  it('clears the scan watermark only when the pinned account changes', () => {
+    const picker = useRememberedEftLogsFolder();
+    picker.setPinnedAccount('1111111');
+    picker.recordLastSynced(123);
+    picker.setPinnedAccount('1111111');
+    expect(picker.prefs.value.lastSyncedAt).toBe(123);
+    picker.setPinnedAccount('2222222');
     expect(picker.prefs.value.lastSyncedAt).toBeNull();
   });
   it('ignores corrupt stored preferences', () => {

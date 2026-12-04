@@ -179,8 +179,10 @@ export function useRememberedEftLogsFolder(readOwner = getCurrentSupabaseUserId)
   }
   const recordLastSynced = (timestamp: number = Date.now()) =>
     updatePrefs({ lastSyncedAt: timestamp });
-  const setPinnedAccount = (accountId: string | null) =>
-    updatePrefs({ pinnedAccountId: accountId });
+  function setPinnedAccount(accountId: string | null) {
+    if (readPreferences(readOwner()).pinnedAccountId === accountId) return;
+    updatePrefs({ pinnedAccountId: accountId, lastSyncedAt: null });
+  }
   function setAccountAlias(accountId: string, alias: string | null) {
     const aliases = new Map(Object.entries(readPreferences(readOwner()).accountAliases));
     const trimmed = alias?.trim().slice(0, MAX_ALIAS_LENGTH);

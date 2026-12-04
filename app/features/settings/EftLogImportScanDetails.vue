@@ -118,42 +118,20 @@
       {{ $t('settings.log_import.unknown_mode_event_details') }}
     </p>
     <div class="bg-surface-900/80 border-line rounded-md border px-3 py-2">
-      <div v-if="unknownCompletedTaskIds.length > 0" class="mb-2 last:mb-0">
-        <p class="text-surface-400 mb-1 text-xs">
-          {{ $t('settings.log_import.unknown_completion_events') }}
-        </p>
+      <div v-for="group in unknownGroups" :key="group.label" class="mb-2 last:mb-0">
+        <p class="text-surface-400 mb-1 text-xs">{{ $t(group.label) }}</p>
         <ul class="text-surface-100 space-y-1 text-xs">
-          <li v-for="taskId in unknownCompletedTaskIds" :key="`unknown-completed-${taskId}`">
-            {{ formatTask(taskId) }}
-          </li>
-        </ul>
-      </div>
-      <div v-if="unknownStartedTaskIds.length > 0">
-        <p class="text-surface-400 mb-1 text-xs">
-          {{ $t('settings.log_import.unknown_started_events') }}
-        </p>
-        <ul class="text-surface-100 space-y-1 text-xs">
-          <li v-for="taskId in unknownStartedTaskIds" :key="`unknown-started-${taskId}`">
+          <li v-for="taskId in group.taskIds" :key="taskId">
             {{ formatTask(taskId) }}
           </li>
         </ul>
       </div>
     </div>
   </div>
-  <div v-if="unknownFailedTaskIds.length" class="space-y-1">
-    <p class="text-surface-400 text-xs">
-      {{ $t('settings.log_import.unknown_failed_events') }}
-    </p>
-    <ul class="text-surface-100 space-y-1 text-xs">
-      <li v-for="taskId in unknownFailedTaskIds" :key="`unknown-failed-${taskId}`">
-        {{ formatTask(taskId) }}
-      </li>
-    </ul>
-  </div>
 </template>
 <script setup lang="ts">
   import type { EftLogsImportPreviewData } from '@/composables/useEftLogsImport';
-  defineProps<{
+  const props = defineProps<{
     preview: EftLogsImportPreviewData;
     completedCount: number;
     activeCount: number;
@@ -164,4 +142,14 @@
     unknownFailedTaskIds: string[];
     formatTask: (id: string) => string;
   }>();
+  const unknownGroups = computed(() =>
+    [
+      {
+        label: 'settings.log_import.unknown_completion_events',
+        taskIds: props.unknownCompletedTaskIds,
+      },
+      { label: 'settings.log_import.unknown_started_events', taskIds: props.unknownStartedTaskIds },
+      { label: 'settings.log_import.unknown_failed_events', taskIds: props.unknownFailedTaskIds },
+    ].filter(({ taskIds }) => taskIds.length > 0)
+  );
 </script>

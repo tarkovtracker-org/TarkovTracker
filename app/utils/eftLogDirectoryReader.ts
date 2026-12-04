@@ -1,5 +1,9 @@
 import { readEftLogSources, type EftLogReadProgress } from '@/utils/eftLogFileReader';
-import { EftLogImportBudgetError, type EftLogImportLimits } from '@/utils/eftLogImportBudget';
+import {
+  createEftLogImportBudget,
+  EftLogImportBudgetError,
+  type EftLogImportLimits,
+} from '@/utils/eftLogImportBudget';
 import { isEftImportLogFileName } from '@/utils/eftLogQuestParser';
 /** Minimal handle surface so tests and the File System Access API can share one reader. */
 export interface EftLogDirectoryLike {
@@ -152,6 +156,8 @@ export async function readEftLogDirectory(
   for (const directory of listing.otherDirectories) {
     await walkDirectory(directory, `${root.name}/${directory.name}`, walk, signal, 1);
   }
+  const preflight = createEftLogImportBudget(options.limits);
+  for (const candidate of walk.candidates) preflight.entry(candidate.path);
   const files: File[] = [];
   for (const candidate of walk.candidates) {
     signal.throwIfAborted();

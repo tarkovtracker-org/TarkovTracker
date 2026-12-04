@@ -56,6 +56,14 @@ describe('parseEftSessionFolderTimestamp', () => {
   });
 });
 describe('readEftLogDirectory', () => {
+  it('checks the candidate budget before opening directory files', async () => {
+    getFileSpies.length = 0;
+    await expect(
+      readEftLogDirectory(logs(), { ...opts(), limits: { entries: 2 } })
+    ).rejects.toMatchObject({ limit: 'entries' });
+    expect(getFileSpies.length).toBeGreaterThan(2);
+    for (const open of getFileSpies) expect(open).not.toHaveBeenCalled();
+  });
   it('opens only quest-relevant files and skips Arena sessions', async () => {
     getFileSpies.length = 0;
     const result = await readEftLogDirectory(logs(), opts());

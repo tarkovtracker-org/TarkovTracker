@@ -103,6 +103,7 @@ async function lookupNickname(
       }
       const nickname = readNickname(await response.json());
       if (nickname) return { nickname, transient: false };
+      transient = true;
     } catch (error) {
       transient = true;
       logger.warn('Account name lookup failed', {
