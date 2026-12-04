@@ -42,8 +42,10 @@ export interface EftLogLiveRecentUpdate {
   mode: GameMode;
   syncedAt: number;
 }
+type TickOwnership = { ownsSession: () => boolean; ownsUser: () => boolean };
+type BroadcastControl = 'controls_changed' | 'sync_requested' | 'folder_forgotten';
 type BroadcastPayload =
-  | { type: 'controls_changed' | 'sync_requested'; tabId: string; owner: string | null }
+  | { type: BroadcastControl; tabId: string; owner: string | null }
   | {
       type: 'state_sync';
       tabId: string;
@@ -112,6 +114,7 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
   let hydratedOwner: string | null = null;
   let watchGeneration = 0;
   let sessionSuspended = false;
+  let sessionGeneration = 0;
   let lockRequest: AbortController | null = null;
   let savePending = false;
   let pollTimer: ReturnType<typeof setInterval> | null = null;
@@ -131,19 +134,26 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
   function ownerKey(): string | null {
     return nuxtApp?.$supabase ? nuxtApp.$supabase.user.id || null : getCurrentSupabaseUserId();
   }
-  function captureTickOwnership() {
+  function captureUserOwnership() {
     const owner = ownerKey();
-    const generation = watchGeneration;
+    const generation = sessionGeneration;
     const ownsStartup = captureStartupOwnership();
     return () =>
-      !sessionSuspended && generation === watchGeneration && owner === ownerKey() && ownsStartup();
+      !sessionSuspended &&
+      generation === sessionGeneration &&
+      owner === ownerKey() &&
+      ownsStartup();
+  }
+  function captureTickOwnership(ownsUser = captureUserOwnership()) {
+    const generation = watchGeneration;
+    return () => generation === watchGeneration && ownsUser();
   }
   function clearPending() {
     tailer = null;
     pendingEvents = [];
     savePending = false;
   }
-  function publishControl(type: 'controls_changed' | 'sync_requested') {
+  function publishControl(type: BroadcastControl) {
     broadcast({ type, tabId: TAB_ID, owner: ownerKey() });
   }
   function createTailer() {
@@ -170,7 +180,7 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
       detectedAccountIds: [...detectedAccountIds.value],
       lastCheckedAt: lastCheckedAt.value,
       lastSyncedAt: folder.prefs.value.lastSyncedAt,
-      recentUpdates: [...recentUpdates.value],
+      recentUpdates: recentUpdates.value.map((entry) => ({ ...entry })),
     });
   }
   function stopTimersAndObserver(): void {
@@ -233,16 +243,21 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
     entries: Array<{ task: EftLogDeltaTask; action: 'complete' | 'uncomplete' | 'fail' }>,
     syncedAt: number
   ): void {
-    if (entries.length === 0) return;
-    const manualEntries: ManualActivityEntry[] = entries.map(({ task, action }, index) => ({
-      id: `eft-live-${task.mode}-${task.id}-${syncedAt}-${index}`,
-      timestamp: syncedAt,
-      type: 'task',
-      action,
-      title: task.name,
-      details: t('settings.log_import.live_sync.activity_detail'),
-    }));
-    tarkovStore.addManualActivityEntries?.(manualEntries);
+    const byMode = new Map<GameMode, ManualActivityEntry[]>();
+    entries.forEach(({ task, action }, index) => {
+      const manualEntries = byMode.get(task.mode) ?? [];
+      manualEntries.push({
+        id: `eft-live-${task.mode}-${task.id}-${syncedAt}-${index}`,
+        timestamp: syncedAt,
+        type: 'task',
+        action,
+        title: task.name,
+        details: t('settings.log_import.live_sync.activity_detail'),
+      });
+      byMode.set(task.mode, manualEntries);
+    });
+    for (const [mode, manualEntries] of byMode)
+      tarkovStore.addManualActivityEntries(manualEntries, mode);
   }
   function announceSyncedTasks(
     tasks: Array<{ task: EftLogDeltaTask; status: 'completed' | 'started' | 'failed' }>,
@@ -290,8 +305,9 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
   }
   async function applyDeltaEvents(
     events: EftQuestImportEvent[],
-    ownsSession: () => boolean
+    ownership: TickOwnership
   ): Promise<boolean> {
+    const { ownsSession } = ownership;
     const seasonalSafe = events.filter(
       (event) => event.mode !== GAME_MODES.SEASONAL || isCurrentSeasonLogEvent(event)
     );
@@ -309,7 +325,7 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
     try {
       if (!ownsSession()) return false;
       savePending = true;
-      return await applyClaimedBatch(seasonalSafe, catalogs, selection, delta, ownsSession);
+      return await applyClaimedBatch(seasonalSafe, catalogs, selection, delta, ownership);
     } finally {
       release();
     }
@@ -338,7 +354,7 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
     catalogs: Map<GameMode, Task[]>,
     selection: ReturnType<typeof createEftLogImportSelection>,
     delta: ReturnType<typeof computeEftLogsImportDelta>,
-    ownsSession: () => boolean
+    { ownsSession, ownsUser }: TickOwnership
   ): Promise<boolean> {
     if (delta.totalNewChanges === 0) {
       return await saveAndCheckpoint(seasonalSafe, ownsSession);
@@ -355,9 +371,7 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
       taskSets,
       ownsSession
     );
-    if (!ownsSession()) return false;
-    const syncedAt = Date.now();
-    const appliedTasks = activityForDelta(delta);
+    if (!ownsUser()) return false;
     const failure = await restoreImportMode(
       tarkovStore,
       applied.activeMode,
@@ -366,6 +380,8 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
     );
     if (!ownsSession()) return false;
     if (failure) throw failure;
+    const syncedAt = Date.now();
+    const appliedTasks = activityForDelta(delta);
     if (appliedTasks.length) recordActivityEntries(appliedTasks, syncedAt);
     if (!(await saveAndCheckpoint(seasonalSafe, ownsSession))) return false;
     if (appliedTasks.length) announceSyncedTasks(appliedTasks, syncedAt);
@@ -420,12 +436,13 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
     for (const event of events) batch.set(event.eventKey, event);
     pendingEvents = [...batch.values()];
   }
-  async function flushEvents(ownsSession: () => boolean) {
+  async function flushEvents(ownership: TickOwnership) {
     if (!pendingEvents.length) return;
-    const applied = await applyDeltaEvents(pendingEvents, ownsSession);
-    if (applied && ownsSession()) pendingEvents = [];
+    const applied = await applyDeltaEvents(pendingEvents, ownership);
+    if (applied && ownership.ownsSession()) pendingEvents = [];
   }
-  async function processTick(handle: EftLogsDirectoryHandle, ownsSession: () => boolean) {
+  async function processTick(handle: EftLogsDirectoryHandle, ownership: TickOwnership) {
+    const { ownsSession } = ownership;
     status.value = 'syncing';
     errorMessage.value = null;
     if (!tailer) createTailer();
@@ -440,7 +457,7 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
     if (accountRequiresReview(result)) return holdForReview(result, 'multiple_accounts');
     queueEvents(result.newEvents);
     if (result.hasUnknownModeEvents) return holdForReview(result, 'unknown_mode');
-    await flushEvents(ownsSession);
+    await flushEvents(ownership);
     if (!ownsSession()) return;
     status.value = folder.prefs.value.liveSyncEnabled ? 'watching' : 'paused';
     reviewReason.value = null;
@@ -450,8 +467,9 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
     if (tickInFlight) return tickInFlight;
     const handle = handleOverride ?? folder.directory.value;
     if (!handle || sessionSuspended) return;
-    const ownsSession = captureTickOwnership();
-    const task = processTick(handle, ownsSession).catch((error: unknown) => {
+    const ownsUser = captureUserOwnership();
+    const ownsSession = captureTickOwnership(ownsUser);
+    const task = processTick(handle, { ownsSession, ownsUser }).catch((error: unknown) => {
       if (ownsSession()) reportTickFailure(error);
     });
     tickInFlight = task.finally(() => {
@@ -543,6 +561,12 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
   }
   function receiveBroadcast(message: BroadcastPayload) {
     if (!message || message.tabId === TAB_ID || message.owner !== ownerKey()) return;
+    if (message.type === 'folder_forgotten') {
+      clearFolderWatch();
+      folder.reloadPrefs();
+      void folder.load();
+      return;
+    }
     if (message.type === 'controls_changed') return reconcileControls();
     if (message.type === 'sync_requested') return runRequestedSync();
     if (message.type === 'state_sync') mirrorLeaderState(message);
@@ -612,6 +636,7 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
     }
   }
   function suspendForSessionChange() {
+    sessionGeneration++;
     sessionSuspended = true;
     stopWatching();
     clearPending();
@@ -637,15 +662,26 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
     if (options.enableLive) await enableLiveSync();
     return handle;
   }
-  async function forgetFolder(): Promise<void> {
+  function clearFolderWatch() {
     stopWatching();
     clearPending();
     detectedAccountIds.value = [];
     reviewReason.value = null;
     errorMessage.value = null;
-    await folder.forget();
+    recentUpdates.value = [];
+    lastCheckedAt.value = null;
     status.value = 'unlinked';
-    publishState();
+  }
+  async function forgetFolder(): Promise<void> {
+    const ownsUser = captureUserOwnership();
+    clearFolderWatch();
+    await folder.forget();
+    if (!ownsUser()) return;
+    if (folder.error.value) {
+      status.value = folder.directory.value ? 'paused' : 'unlinked';
+      return;
+    }
+    publishControl('folder_forgotten');
   }
   async function enableLiveSync(): Promise<boolean> {
     if (sessionSuspended) return false;
@@ -706,9 +742,12 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
       publishState();
       return false;
     }
+    if (folder.prefs.value.liveSyncEnabled && status.value === 'needs_permission') {
+      await startWatching(handle);
+      return true;
+    }
     if (folder.prefs.value.liveSyncEnabled && !isLeaderTab.value) {
-      if (status.value === 'needs_permission') await startWatching(handle);
-      else publishControl('sync_requested');
+      publishControl('sync_requested');
       return true;
     }
     await runTick(handle);

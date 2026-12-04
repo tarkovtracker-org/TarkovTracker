@@ -231,10 +231,11 @@ export function useAppInitialization() {
     expectedUserId?: string,
     expectedToken?: number
   ) => {
-    await startSyncIfNeeded(expectedUserId, expectedToken);
+    const startedSync = await startSyncIfNeeded(expectedUserId, expectedToken);
     if (isStaleInitialization(expectedUserId, expectedToken)) return;
     await runMigrationIfNeeded(expectedUserId, expectedToken);
     if (isStaleInitialization(expectedUserId, expectedToken)) return;
+    if (startedSync) void eftLogLiveSyncStore.rehydrateForSession();
     await loadSupporterStatusIfNeeded(expectedUserId, expectedToken);
     if (isStaleInitialization(expectedUserId, expectedToken)) return;
     await recordAccountActivityIfNeeded(expectedUserId, expectedToken);
@@ -368,6 +369,7 @@ export function useAppInitialization() {
       cancelSyncRetry();
       cancelProgressRecovery();
       syncRetryAttempts = 0;
+      return true;
     } catch (error) {
       // Cancel silently rather than reporting failure or resetting a newer session.
       if (isStaleInitialization(expectedUserId, expectedToken)) return;
@@ -460,9 +462,6 @@ export function useAppInitialization() {
       }
       if (!(await prepareAuthenticatedProgress(prevUserId, userId, token))) return;
       await runAuthenticatedInitialization(userId, token);
-      if (token === authChangeToken) {
-        void eftLogLiveSyncStore.rehydrateForSession();
-      }
     },
     { immediate: true }
   );

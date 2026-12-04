@@ -165,6 +165,7 @@
   </div>
 </template>
 <script setup lang="ts">
+  import type { EftLogLiveSyncStatus } from '@/stores/useEftLogLiveSyncStore';
   const props = defineProps<{
     disabled?: boolean;
     directoryPickerSupported?: boolean;
@@ -174,7 +175,7 @@
     permissionState?: PermissionState | null;
     folderBusy?: boolean;
     liveSyncEnabled?: boolean;
-    liveSyncStatus?: string | null;
+    liveSyncStatus?: EftLogLiveSyncStatus | null;
   }>();
   const emit = defineEmits<{
     selectFiles: [files: File[]];

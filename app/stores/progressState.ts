@@ -616,9 +616,10 @@ export const actions = {
    * field. Entries are deduplicated by id, sorted newest first, and capped by
    * the shared sanitizer limit.
    */
-  addManualActivityEntries(this: UserState, entries: ManualActivityEntry[]) {
+  addManualActivityEntries(this: UserState, entries: ManualActivityEntry[], mode?: GameMode) {
     if (!Array.isArray(entries) || entries.length === 0) return;
-    const currentData = getCurrentData(this);
+    const currentData = mode === undefined ? getCurrentData(this) : this[mode];
+    if (!currentData) return;
     currentData.manualActivityHistory = sanitizeManualActivityHistory([
       ...entries,
       ...sanitizeManualActivityHistory(currentData.manualActivityHistory),

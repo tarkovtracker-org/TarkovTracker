@@ -60,12 +60,10 @@ const mockProgressState = reactive({
 });
 const mockActivityLogResetForSession = vi.fn();
 const mockActivityLogMigrateLegacyManualEntries = vi.fn();
-const mockLiveSyncHydrateOnStartup = vi.fn(async () => {});
 const mockLiveSyncRehydrateForSession = vi.fn(async () => {});
 vi.mock('@/stores/useEftLogLiveSyncStore', () => ({
   useEftLogLiveSyncStore: () => ({
     suspendForSessionChange: vi.fn(),
-    hydrateOnStartup: mockLiveSyncHydrateOnStartup,
     rehydrateForSession: mockLiveSyncRehydrateForSession,
   }),
 }));
@@ -163,6 +161,7 @@ describe('useAppInitialization locale setup', () => {
     mockMigrateDataIfNeeded.mockClear();
     mockMigrateDataIfNeeded.mockResolvedValue(undefined);
     mockActivityLogResetForSession.mockClear();
+    mockLiveSyncRehydrateForSession.mockClear();
     mockActivityLogMigrateLegacyManualEntries.mockClear();
     mockShowLoadFailed.mockClear();
     const { logger } = await import('@/utils/logger');
@@ -173,6 +172,7 @@ describe('useAppInitialization locale setup', () => {
   it('activates the signed-in owner before starting cloud sync after guest login', async () => {
     const wrapper = await mountWithComposable();
     await flushPromises();
+    expect(mockLiveSyncRehydrateForSession).toHaveBeenCalledTimes(1);
     let finish!: () => void;
     mockInitializeProgressAuthority.mockImplementationOnce(
       () =>
@@ -189,9 +189,11 @@ describe('useAppInitialization locale setup', () => {
       expect.any(Function)
     );
     expect(mockInitializeTarkovSync).not.toHaveBeenCalled();
+    expect(mockLiveSyncRehydrateForSession).toHaveBeenCalledTimes(1);
     finish();
     await flushPromises();
     expect(mockInitializeTarkovSync).toHaveBeenCalledOnce();
+    expect(mockLiveSyncRehydrateForSession).toHaveBeenCalledTimes(2);
     wrapper.unmount();
   });
   it('fences a delayed owner activation when the identity changes', async () => {
@@ -804,6 +806,7 @@ describe('useAppInitialization locale setup', () => {
       const wrapper = await mountWithComposable();
       await vi.advanceTimersByTimeAsync(0);
       expect(mockInitializeTarkovSync).toHaveBeenCalledTimes(1);
+      expect(mockLiveSyncRehydrateForSession).not.toHaveBeenCalled();
       expect(mockResetTarkovSync).toHaveBeenCalledWith('initial sync failed', {
         preserveStorageBaselineForUserId: 'user-1',
       });
@@ -811,6 +814,7 @@ describe('useAppInitialization locale setup', () => {
       expect(mockShowLoadFailed).toHaveBeenCalledTimes(1);
       await vi.advanceTimersByTimeAsync(SYNC_RETRY_DELAY_MS);
       expect(mockInitializeTarkovSync).toHaveBeenCalledTimes(2);
+      expect(mockLiveSyncRehydrateForSession).toHaveBeenCalledTimes(1);
       expect(mockPreserveUnsavedSessionProgress).toHaveBeenCalledWith('user-1');
       expect(mockActivityLogMigrateLegacyManualEntries).toHaveBeenCalledTimes(1);
       expect(mockShowLoadFailed).toHaveBeenCalledTimes(1);

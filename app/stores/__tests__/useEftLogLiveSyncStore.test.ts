@@ -281,8 +281,9 @@ describe('useEftLogLiveSyncStore', () => {
     await store.hydrateOnStartup();
     expect(store.status).toBe('needs_permission');
     expect(hoisted.tarkovStore.setTaskComplete).not.toHaveBeenCalled();
-    const resumed = await store.resumeWithPermission();
+    const resumed = await store.syncNow();
     expect(resumed).toBe(true);
+    expect(store.isLeaderTab).toBe(true);
     await vi.waitFor(() =>
       expect(hoisted.tarkovStore.setTaskComplete).toHaveBeenCalledWith(QUEST_2)
     );
@@ -378,6 +379,107 @@ describe('useEftLogLiveSyncStore', () => {
     expect(hoisted.tarkovStore.setTaskComplete).not.toHaveBeenCalled();
     expect(hoisted.tarkovStore.saveProgressNow).not.toHaveBeenCalled();
     expect(folderState.prefs.value.recentLiveEventKeys).toEqual([]);
+  });
+  it('restores the displayed mode when a PvE import is paused during the switch', async () => {
+    const switchStarted = Promise.withResolvers<undefined>();
+    const finishSwitch = Promise.withResolvers<undefined>();
+    hoisted.tarkovStore.switchGameMode
+      .mockImplementationOnce(async () => {
+        switchStarted.resolve(undefined);
+        await finishSwitch.promise;
+        hoisted.currentMode = 'pve';
+      })
+      .mockImplementationOnce(async () => {
+        hoisted.currentMode = 'pvp';
+      });
+    const handle = makeDirHandle('log_2026.03.01_10-00-00_1.2.0.0.47888', {
+      'application_000.log':
+        '2026-03-01 10:00:00.000|1.2.0.0.47888|Info|application|Session mode: PVE\n',
+      'push-notifications_000.log': questLine('evt-paused', QUEST_1, 12, '2026-03-01 10:05:00.000'),
+    });
+    setupRememberedFolder(handle, { liveSyncEnabled: true });
+    const store = useEftLogLiveSyncStore();
+    await store.hydrateOnStartup();
+    const running = store.syncNow();
+    await switchStarted.promise;
+    store.disableLiveSync();
+    finishSwitch.resolve(undefined);
+    await running;
+    expect(hoisted.tarkovStore.switchGameMode).toHaveBeenNthCalledWith(2, 'pvp');
+    expect(hoisted.tarkovStore.setTaskComplete).not.toHaveBeenCalled();
+    expect(hoisted.tarkovStore.saveProgressNow).not.toHaveBeenCalled();
+  });
+  it('writes imported activity in the destination mode and broadcasts cloneable updates', async () => {
+    const post = vi.fn((event: { type: string; recentUpdates?: { mode: GameMode }[] }) =>
+      structuredClone(event)
+    );
+    vi.stubGlobal(
+      'BroadcastChannel',
+      class {
+        postMessage = post;
+        close() {}
+      }
+    );
+    hoisted.tarkovStore.switchGameMode.mockImplementation(async (mode?: GameMode) => {
+      if (mode) hoisted.currentMode = mode;
+    });
+    const handle = makeDirHandle('log_2026.03.01_10-00-00_1.2.0.0.47888', {
+      'application_000.log':
+        '2026-03-01 10:00:00.000|1.2.0.0.47888|Info|application|Session mode: PVE\n',
+      'push-notifications_000.log': questLine(
+        'evt-history',
+        QUEST_1,
+        12,
+        '2026-03-01 10:05:00.000'
+      ),
+    });
+    setupRememberedFolder(handle, { liveSyncEnabled: true });
+    const store = useEftLogLiveSyncStore();
+    await store.hydrateOnStartup();
+    await store.syncNow();
+    expect(hoisted.currentMode).toBe('pvp');
+    expect(hoisted.tarkovStore.addManualActivityEntries).toHaveBeenCalledWith(
+      [expect.objectContaining({ title: hoisted.tasks[0]?.name })],
+      'pve'
+    );
+    expect(
+      post.mock.results.some(
+        ({ type, value }) =>
+          type === 'return' &&
+          value?.type === 'state_sync' &&
+          value.recentUpdates?.some((entry) => entry.mode === 'pve')
+      )
+    ).toBe(true);
+  });
+  it('stops an active watcher when a different tab forgets the folder', async () => {
+    let receive: ((event: MessageEvent) => void) | undefined;
+    const post = vi.fn();
+    vi.stubGlobal(
+      'BroadcastChannel',
+      class {
+        onmessage?: (event: MessageEvent) => void;
+        constructor() {
+          receive = (event) => this.onmessage?.(event);
+        }
+        postMessage = post;
+        close() {}
+      }
+    );
+    const handle = makeDirHandle('log_2026.03.01_10-00-00_1.2.0.0.47888', {});
+    setupRememberedFolder(handle, { liveSyncEnabled: true });
+    const store = useEftLogLiveSyncStore();
+    await store.hydrateOnStartup();
+    expect(store.isLeaderTab).toBe(true);
+    persistedPreferences = { ...DEFAULT_PREFS };
+    receive?.(
+      new MessageEvent('message', {
+        data: { type: 'folder_forgotten', tabId: 'follower', owner: null },
+      })
+    );
+    expect(store.isLeaderTab).toBe(false);
+    expect(store.status).toBe('unlinked');
+    await store.forgetFolder();
+    expect(post).toHaveBeenCalledWith(expect.objectContaining({ type: 'folder_forgotten' }));
   });
   it('stops the active watcher after a follower pauses live sync', async () => {
     let receive: ((event: MessageEvent) => void) | undefined;

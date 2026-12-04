@@ -178,10 +178,10 @@
     liveSync.pinnedAccountId ? formatAccountName(liveSync.pinnedAccountId) : null
   );
   watch(
-    () => [liveSync.pinnedAccountId, ...liveSync.detectedAccountIds],
+    () =>
+      [liveSync.pinnedAccountId, ...liveSync.detectedAccountIds].filter(Boolean).sort().join(','),
     (ids) => {
-      const valid = ids.filter((id): id is string => typeof id === 'string' && id.length > 0);
-      if (valid.length > 0) void accountNames.resolveAccounts(valid);
+      if (ids) void accountNames.resolveAccounts(ids.split(','));
     },
     { immediate: true }
   );

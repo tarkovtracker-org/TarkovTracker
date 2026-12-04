@@ -110,6 +110,7 @@ function retainBoundedKey(set: Set<string>, key: string, maxSize: number): void 
 export function createEftLogLiveTailer(options: EftLogLiveTailerOptions = {}) {
   const maxSeenKeys = options.maxSeenKeys ?? DEFAULT_MAX_SEEN_KEYS;
   const seenEventKeys = new Set<string>();
+  const sessionEventKeys = new Set<string>();
   for (const key of options.initialSeenKeys ?? []) {
     retainBoundedKey(seenEventKeys, key, maxSeenKeys);
   }
@@ -123,6 +124,7 @@ export function createEftLogLiveTailer(options: EftLogLiveTailerOptions = {}) {
   let cachedAccountPreference: string | null | undefined;
   let hadSessionRead = false;
   function resetSessionState() {
+    sessionEventKeys.clear();
     fileStates = new Map();
     cachedAccounts = [];
     cachedHasMultiple = false;
@@ -249,7 +251,7 @@ export function createEftLogLiveTailer(options: EftLogLiveTailerOptions = {}) {
       };
     }
     const unseen = parsed.events.filter((event) => {
-      if (seenEventKeys.has(event.eventKey)) return false;
+      if (sessionEventKeys.has(event.eventKey) || seenEventKeys.has(event.eventKey)) return false;
       if (sinceTimestamp === null) return true;
       const time = knownQuestEventTime(event);
       return time !== null && time >= sinceTimestamp;
@@ -258,6 +260,7 @@ export function createEftLogLiveTailer(options: EftLogLiveTailerOptions = {}) {
     cachedHasUnknownMode = hasUnknownModeEvents;
     const newEvents = unseen.filter(isEligibleImportEvent);
     for (const event of newEvents) {
+      sessionEventKeys.add(event.eventKey);
       retainBoundedKey(seenEventKeys, event.eventKey, maxSeenKeys);
     }
     return {

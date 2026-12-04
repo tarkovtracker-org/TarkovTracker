@@ -45,7 +45,11 @@
       {{ t('app_bar.log_sync.unknown_mode_body') }}
     </p>
   </div>
-  <div v-if="error" class="bg-error-500/10 border-error-500/30 rounded-md border p-2.5 text-xs">
+  <div
+    v-if="error"
+    role="alert"
+    class="bg-error-500/10 border-error-500/30 rounded-md border p-2.5 text-xs"
+  >
     <p class="text-error-300">{{ error }}</p>
   </div>
 </template>

@@ -59,6 +59,29 @@ const questEventLine = (eventId: string, questId: string, type: 10 | 11 | 12, ts
 describe('eftLogLiveTailer', () => {
   const questA = '61604635c725987e815b1a46';
   const questB = '5ac2426c86f774138762edfe';
+  it('does not replay active-session events evicted from the saved key cache', async () => {
+    const name = 'log_2026.03.01_10-00-00_1.2.0.0.47888';
+    const notifications = mutable(
+      questEventLine('first', questA, 10, '2026-03-01 10:05:00.000') +
+        questEventLine('second', questB, 12, '2026-03-01 10:06:00.000')
+    );
+    const root = createMockDir('Logs', {
+      [name]: createMockDir(name, {
+        'application_000.log': mutable(`${modeLine('2026-03-01 10:00:00.000', 'Regular')}\n`),
+        'push-notifications_000.log': notifications,
+      }),
+    });
+    const tailer = createEftLogLiveTailer({ maxSeenKeys: 1 });
+    expect((await tailer.tick(root)).newEvents.map((event) => event.eventKey).sort()).toEqual([
+      'event:first',
+      'event:second',
+    ]);
+    expect(tailer.getSeenEventKeys()).toHaveLength(1);
+    notifications.content += questEventLine('third', questA, 11, '2026-03-01 10:07:00.000');
+    expect((await tailer.tick(root)).newEvents.map((event) => event.eventKey)).toEqual([
+      'event:third',
+    ]);
+  });
   it('reads only newly appended byte slices and carries partial records across ticks', async () => {
     const appFile = mutable(`${modeLine('2026-03-01 10:00:00.000', 'Regular')}\n`);
     const notifFile = mutable('');
