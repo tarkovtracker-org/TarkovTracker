@@ -14,6 +14,7 @@ interface RaidPositionMarkerOptions {
   map: () => TarkovMap;
   instance: Ref<L.Map | null>;
   leaflet: Ref<typeof L | null>;
+  loading: Ref<boolean>;
   floor: Ref<string>;
   setFloor: (floor: string) => void;
   positionLabel: () => string;
@@ -68,7 +69,7 @@ function createMarkerElement(
 }
 export function useRaidPositionMarker(options: RaidPositionMarkerOptions) {
   const position = computed(() => options.session()?.position.value);
-  const following = computed(() => options.session()?.follow.value);
+  const following = computed(() => !options.loading.value && options.session()?.follow.value);
   const floorDelta = computed(() =>
     getMapFloorDelta(options.map(), options.floor.value, { position: position.value ?? undefined })
   );

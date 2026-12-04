@@ -831,6 +831,7 @@
     map: () => props.map,
     instance: mapInstance,
     leaflet,
+    loading: isLoading,
     floor: selectedFloor,
     setFloor,
     positionLabel: () => t('maps.raid_position.marker'),

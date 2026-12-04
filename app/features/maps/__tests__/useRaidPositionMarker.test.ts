@@ -8,6 +8,7 @@ import type L from 'leaflet';
 function setupMarker() {
   const scope = effectScope();
   const position = shallowRef({ x: 130, y: 17, z: 65, heading: 0, capturedAt: 1 });
+  const loading = ref(false);
   const follow = ref(false);
   const floor = ref('Ground_Level');
   const positionLabel = ref('Last position');
@@ -32,6 +33,7 @@ function setupMarker() {
       map: () => map,
       instance: shallowRef(instance),
       leaflet: shallowRef(leaflet),
+      loading,
       floor,
       setFloor,
       positionLabel: () => positionLabel.value,
@@ -42,6 +44,8 @@ function setupMarker() {
   const element = () => divIcon.mock.lastCall![0].html as HTMLElement;
   return {
     scope,
+    loading,
+    position,
     floor,
     follow,
     positionLabel,
@@ -92,6 +96,26 @@ describe('raid position marker', () => {
       expect(marker.setFloor).toHaveBeenCalledExactlyOnceWith('Garage');
       expect(marker.panTo).toHaveBeenCalledExactlyOnceWith(
         { lat: 65, lng: 130 },
+        { animate: false }
+      );
+    } finally {
+      marker.scope.stop();
+    }
+  });
+  it('follows the latest capture after the loading map has fitted its bounds', async () => {
+    const marker = setupMarker();
+    try {
+      marker.loading.value = true;
+      marker.follow.value = true;
+      marker.position.value = { x: 131, y: 17, z: 66, heading: 0, capturedAt: 2 };
+      await nextTick();
+      expect(marker.setFloor).not.toHaveBeenCalled();
+      expect(marker.panTo).not.toHaveBeenCalled();
+      marker.loading.value = false;
+      await nextTick();
+      expect(marker.setFloor).toHaveBeenCalledExactlyOnceWith('Garage');
+      expect(marker.panTo).toHaveBeenCalledExactlyOnceWith(
+        { lat: 66, lng: 131 },
         { animate: false }
       );
     } finally {
