@@ -4,6 +4,7 @@ import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ref, type Ref } from 'vue';
 import { clearEftLogAccountNameCache } from '@/composables/useEftLogAccountNames';
+import { useRememberedEftLogsFolder } from '@/composables/useRememberedEftLogsFolder';
 import DataManagementCard from '@/features/settings/DataManagementCard.vue';
 import TarkovDevModeReadyBody from '@/features/settings/TarkovDevModeReadyBody.vue';
 import TarkovDevModeStatusBody from '@/features/settings/TarkovDevModeStatusBody.vue';
@@ -1841,6 +1842,8 @@ describe('DataManagementCard', () => {
       handle,
       expect.objectContaining({ since: undefined, isIncremental: false })
     );
+    const reopened = useRememberedEftLogsFolder(() => null);
+    expect(await reopened.load()).toMatchObject({ kind: 'directory', name: 'Logs' });
     const vm = asVm<{
       handleEftLogsFiles: (files: File[]) => Promise<void>;
       handleEftLogsConfirm: () => Promise<void>;
@@ -1862,13 +1865,56 @@ describe('DataManagementCard', () => {
       handle,
       expect.objectContaining({ since: undefined, isIncremental: false })
     );
+    const events = [
+      {
+        mode: 'pvp' as const,
+        status: 'started' as const,
+        questId: '61604635c725987e815b1a46',
+        eventKey: 'earlier-event',
+        timestamp: '2026-03-01 10:04:00.000',
+      },
+      {
+        mode: 'pvp' as const,
+        status: 'completed' as const,
+        questId: '61604635c725987e815b1a46',
+        eventKey: 'remembered-event',
+        timestamp: '2026-03-01 10:05:00.000',
+      },
+    ];
+    eftLogsState.previewData.value = {
+      availableAccounts: [
+        { id: '1111111111', sessionCount: 1, lastSeen: null, modes: ['pvp'] },
+        { id: 'unidentified', sessionCount: 1, lastSeen: null, modes: [] },
+      ],
+      hasMultipleAccounts: false,
+      selectedAccount: '1111111111',
+      availableVersions: ['1.2.0.0.47888'],
+      includedVersions: ['1.2.0.0.47888'],
+      events,
+    };
+    eftLogsState.selection.value = createEftLogImportSelection(events);
+    await vm.handleEftLogsConfirm();
+    await reopened.load();
+    const since = reopened.prefs.value.lastSyncedAt;
+    expect(since).toEqual(expect.any(Number));
+    eftLogsState.previewData.value = null;
+    await findButtonByText(wrapper, 'settings.log_import.sync_logs_button')!.trigger('click');
+    await vi.waitFor(() => expect(eftLogsFns.parseDirectoryHandle).toHaveBeenCalledTimes(2));
+    expect(eftLogsFns.parseDirectoryHandle).toHaveBeenLastCalledWith(
+      handle,
+      expect.objectContaining({ since, isIncremental: true })
+    );
     await vi.waitFor(() =>
       expect(
         findButtonByText(wrapper, 'settings.log_import.full_rescan_button')!.attributes('disabled')
       ).toBeUndefined()
     );
     await findButtonByText(wrapper, 'settings.log_import.full_rescan_button')!.trigger('click');
-    await vi.waitFor(() => expect(eftLogsFns.parseDirectoryHandle).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() => expect(eftLogsFns.parseDirectoryHandle).toHaveBeenCalledTimes(3));
+    expect(eftLogsFns.parseDirectoryHandle).toHaveBeenLastCalledWith(
+      handle,
+      expect.objectContaining({ since: undefined, isIncremental: false })
+    );
     wrapper.unmount();
   });
   it('resolves detected account nicknames without exposing full UIDs and supports local aliases', async () => {
