@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   countDaysInclusive,
+  isSharedProfileRouteParams,
   normalizeMode,
   normalizeSharedProgressData,
   normalizeTimestamp,
@@ -66,5 +67,19 @@ describe('profileProgressionHelpers', () => {
       defaultProgressData
     );
     expect(normalized.taskAvailability).toEqual({ a: { requirements: 'sig', timestamp: 5 } });
+  });
+});
+describe('isSharedProfileRouteParams', () => {
+  const userId = '11111111-1111-4111-8111-111111111111';
+  it('accepts a uuid account with a game mode', () => {
+    expect(isSharedProfileRouteParams({ userId, mode: 'pvp' })).toBe(true);
+    expect(isSharedProfileRouteParams({ userId: [userId], mode: ['seasonal'] })).toBe(true);
+  });
+  it('rejects malformed accounts and modes so the route 404s', () => {
+    expect(isSharedProfileRouteParams({ userId: 'not-a-uuid', mode: 'pvp' })).toBe(false);
+    expect(isSharedProfileRouteParams({ userId, mode: 'PVP' })).toBe(false);
+    expect(isSharedProfileRouteParams({ userId, mode: 'default' })).toBe(false);
+    expect(isSharedProfileRouteParams({ userId })).toBe(false);
+    expect(isSharedProfileRouteParams({})).toBe(false);
   });
 });

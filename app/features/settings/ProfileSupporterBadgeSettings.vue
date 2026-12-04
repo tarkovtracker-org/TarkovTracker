@@ -13,6 +13,14 @@
       :loading="loading || saving"
       @update:model-value="save"
     />
+    <p v-if="streamerMode" class="text-surface-400 text-sm">
+      {{
+        t(
+          'settings.profile_sharing.supporter_badge_streamer',
+          'Your supporter badge stays hidden while Streamer Mode is on.'
+        )
+      }}
+    </p>
     <div v-if="readFailed || saveFailed" class="space-y-1">
       <p class="text-error text-sm" role="alert">
         {{
@@ -33,6 +41,10 @@
   const { t } = useI18n({ useScope: 'global' });
   const { $supabase } = useNuxtApp();
   const { isSupporter, loadedUserId } = useSupporter();
+  // Streamer Mode suppresses badges in the shared-profile view, so the setting cannot take effect
+  // while it is on. The stored choice is kept so it applies again once Streamer Mode is turned off.
+  const props = defineProps<{ streamerMode?: boolean }>();
+  const streamerMode = computed(() => props.streamerMode === true);
   const userId = computed(() => ($supabase.user.loggedIn ? $supabase.user.id : null));
   const eligible = computed(() => loadedUserId.value === userId.value && isSupporter.value);
   const enabled = ref(false);

@@ -14,6 +14,7 @@ const profileHideoutStations = ref<HideoutStation[]>();
 const viewerRequiresTraderLevels = ref(true);
 const profileTaskAliases = ref<TaskIdAliasMapping>();
 const sharedProfileFetch = vi.fn();
+const metadataMaxPlayerLevel = vi.fn(() => 79);
 const profileMetadataError = ref<Error | null>(null);
 const profileMetadataScopes = vi.fn();
 const setStoryChapterCompleteMock = vi.fn();
@@ -114,6 +115,9 @@ vi.mock('@/stores/useMetadata', () => ({
     loading: false,
     languageCode: 'en',
     editions: [],
+    get maxPlayerLevel() {
+      return metadataMaxPlayerLevel();
+    },
   }),
 }));
 vi.mock('@/stores/usePreferences', () => ({
@@ -226,6 +230,20 @@ const expectNoStoryStoreWrites = () => {
   expect(setStoryObjectiveUncompleteMock).not.toHaveBeenCalled();
 };
 describe('ProfileProgression storyline chapter toggle', () => {
+  it('takes the level cap from game metadata instead of a hardcoded level', async () => {
+    metadataMaxPlayerLevel.mockClear();
+    routeState.params = { handle: 'rat_one', mode: 'pvp' };
+    sharedProfileFetch.mockResolvedValueOnce({
+      data: createProgressData({ level: 40 }),
+      mode: 'pvp',
+      visibility: 'public',
+      publicModes: ['pvp'],
+    });
+    const wrapper = await createWrapper();
+    await flushPromises();
+    expect(metadataMaxPlayerLevel).toHaveBeenCalled();
+    wrapper.unmount();
+  });
   it('allows only public mode switches on a visitor profile', async () => {
     routeState.params = { handle: 'rat_one', mode: 'pvp' };
     sharedProfileFetch.mockResolvedValueOnce({

@@ -25,6 +25,12 @@ export const normalizeUserId = (value: unknown): string | null => {
   }
   return trimmed;
 };
+/**
+ * Shared-profile paths must name a real account and game mode, matching the server shell route.
+ * Without this, an in-app navigation to a malformed path renders the viewer's own profile.
+ */
+export const isSharedProfileRouteParams = (params: Record<string, unknown>): boolean =>
+  normalizeUserId(params.userId) !== null && normalizeMode(params.mode) !== null;
 export const normalizeTimestamp = (value: number | undefined): number | null => {
   if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) {
     return null;
