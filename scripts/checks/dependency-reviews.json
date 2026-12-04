@@ -1,17 +1,17 @@
 {
   "schemaVersion": 1,
   "releases": {
-    "cross-spawn@7.1.0": {
-      "integrity": "sha512-/PHUIV1x/hZLpJN8KmyV2aYkT8pll4RjQ59TmhwkL/9B4HdOtlBQ2pos6iB2cfVRzpGHk3HXlRa8sdVYrPjIYw==",
-      "reviewedAt": "2026-12-01T09:06:35Z",
-      "expires": "2026-12-06T18:48:48.179Z",
+    "cross-spawn@7.1.1": {
+      "integrity": "sha512-5C1f5EJPk6MZcJQRmWrfv8T5Vo+9H/OIZTOJdrTAZlmQDeMdmZxMQD6IHJMkvmF253SajbDvJ8UHJy3xjj9tyA==",
+      "reviewedAt": "2026-12-04T20:10:00Z",
+      "expires": "2026-12-06T23:09:49.985Z",
       "source": {
         "repository": "moxystudio/node-cross-spawn",
-        "commit": "515dc55a97592a3d96745b8ed47d084baff00f1f",
-        "tag": "v7.1.0",
-        "comparisonSha256": "4f1f81fc729658cbab1810c2560ec6e584b534b63e67904a1139951e4ab67e12"
+        "commit": "f408280b07671b1c24d22c7282259016da80403a",
+        "tag": "v7.1.1",
+        "comparisonSha256": "f93fbd07dc5b9a8aa760be94250c7f1f97eef4f5329106f533e8796f28567baf"
       },
-      "evidence": "GHSA-ghv9-86vm-4v8m is fixed in 7.1.0. The npm archive matches its SHA-512. All nine shipped files, including every runtime file and package.json, are byte-identical to the upstream release commit. The npm publisher and runtime dependencies match 7.0.6. The release declares no install hooks.",
+      "evidence": "GHSA-w3gc-668g-rf8f (command injection on Windows) has its first patched version at 7.1.1, which this entry records. The npm archive matches its SHA-512. The registry publishes no attestation for this release, so the artifact was compared directly against tag v7.1.1 (commit f408280b): all nine shipped files, including every runtime file and package.json, are byte-identical to that release commit. The publisher (satazor) matches 7.1.0, the runtime dependencies are unchanged, and the release declares no install hooks. 7.1.2 is newer but cannot be pinned here: once 7.1.1 leaves the release-age window it is a mature patched release, which makes 7.1.2 unjustified until it matures itself. This review does not exempt advisories or Socket findings.",
       "comparison": [
         {
           "file": "LICENSE",
@@ -22,19 +22,11 @@
           "method": "identical"
         },
         {
-          "file": "lib/enoent.js",
-          "publishedSha256": "0f9aab5c708991cf01d3fda557318c4600a46071138742ee8596244f7fd73ef5",
-          "source": "lib/enoent.js",
-          "sourceSha256": "0f9aab5c708991cf01d3fda557318c4600a46071138742ee8596244f7fd73ef5",
-          "sourceBlob": "da33471369c23f4016fb8f9deed742f71df033d2",
-          "method": "identical"
-        },
-        {
-          "file": "lib/util/escape.js",
-          "publishedSha256": "794cf4deead681eb67d425179b349efb7d22e0cf20b39bb6de2682dbe923270a",
-          "source": "lib/util/escape.js",
-          "sourceSha256": "794cf4deead681eb67d425179b349efb7d22e0cf20b39bb6de2682dbe923270a",
-          "sourceBlob": "9f7224228087d44b75ee3b2c8b9add459268daf4",
+          "file": "README.md",
+          "publishedSha256": "cca0429a9e233f13cfef9726d1f2b3018eb51611e7b2673f3d2527c184224a23",
+          "source": "README.md",
+          "sourceSha256": "cca0429a9e233f13cfef9726d1f2b3018eb51611e7b2673f3d2527c184224a23",
+          "sourceBlob": "c0f06a785c4caf5135ba2f4fdfc28ce66f608af5",
           "method": "identical"
         },
         {
@@ -46,11 +38,27 @@
           "method": "identical"
         },
         {
+          "file": "lib/enoent.js",
+          "publishedSha256": "0f9aab5c708991cf01d3fda557318c4600a46071138742ee8596244f7fd73ef5",
+          "source": "lib/enoent.js",
+          "sourceSha256": "0f9aab5c708991cf01d3fda557318c4600a46071138742ee8596244f7fd73ef5",
+          "sourceBlob": "da33471369c23f4016fb8f9deed742f71df033d2",
+          "method": "identical"
+        },
+        {
           "file": "lib/parse.js",
-          "publishedSha256": "6e0e19bd5e93ed64d79c26d3ef8a2ee3efe212b24bc74af4520c69e418ddc6fd",
+          "publishedSha256": "2b0833e03b2cc98b70ed337e5fec7f6929d26fe717ff3f8499e3cf2380457135",
           "source": "lib/parse.js",
-          "sourceSha256": "6e0e19bd5e93ed64d79c26d3ef8a2ee3efe212b24bc74af4520c69e418ddc6fd",
-          "sourceBlob": "0bc9ef0569ff6e911da4984c4cde8f00dc1077d9",
+          "sourceSha256": "2b0833e03b2cc98b70ed337e5fec7f6929d26fe717ff3f8499e3cf2380457135",
+          "sourceBlob": "a2e89d48b2d7cc824ce0930ecf747c238f266a80",
+          "method": "identical"
+        },
+        {
+          "file": "lib/util/escape.js",
+          "publishedSha256": "7009f31c0a9a8a40efd61445b79558de47da9dc8c30b405c02d8b49902d649f7",
+          "source": "lib/util/escape.js",
+          "sourceSha256": "7009f31c0a9a8a40efd61445b79558de47da9dc8c30b405c02d8b49902d649f7",
+          "sourceBlob": "8d761fdf2a554ed137d157a85360a910c152ee1e",
           "method": "identical"
         },
         {
@@ -63,26 +71,18 @@
         },
         {
           "file": "lib/util/resolveCommand.js",
-          "publishedSha256": "e525fe739aba01cf5eee6473df449cdda93df6266effa8eae0fcfb9a4e6c5de6",
+          "publishedSha256": "34480358d5be44e7349b78ce7fcad57f85b3264408b5333acd4455297e12fdfe",
           "source": "lib/util/resolveCommand.js",
-          "sourceSha256": "e525fe739aba01cf5eee6473df449cdda93df6266effa8eae0fcfb9a4e6c5de6",
-          "sourceBlob": "7972455008e917b651c1ca9a9a232ad61b0dc833",
+          "sourceSha256": "34480358d5be44e7349b78ce7fcad57f85b3264408b5333acd4455297e12fdfe",
+          "sourceBlob": "3baf3e60071f1752842cc922cc84d3dc0740c9e7",
           "method": "identical"
         },
         {
           "file": "package.json",
-          "publishedSha256": "d52ca1a499ad77b112979897e31b7f225cffde5bba73eab925dddb8eecd33c30",
+          "publishedSha256": "80e326ff59f86b09a9bab36800cdc1b40f5e796539c966103c5305d7990b7be1",
           "source": "package.json",
-          "sourceSha256": "d52ca1a499ad77b112979897e31b7f225cffde5bba73eab925dddb8eecd33c30",
-          "sourceBlob": "6d1e8c38cdaa34c0c99a5e88f008c30c57d8de92",
-          "method": "identical"
-        },
-        {
-          "file": "README.md",
-          "publishedSha256": "907f2b5bad5e9132dfbaae36a55d03261dca99091860f352f639a53ce7d5e504",
-          "source": "README.md",
-          "sourceSha256": "907f2b5bad5e9132dfbaae36a55d03261dca99091860f352f639a53ce7d5e504",
-          "sourceBlob": "43fb8eea30fb464dc5f512221f99b9c2d42f5087",
+          "sourceSha256": "80e326ff59f86b09a9bab36800cdc1b40f5e796539c966103c5305d7990b7be1",
+          "sourceBlob": "8c23211e301153c902ca1b7b696605ca50d69941",
           "method": "identical"
         }
       ]
