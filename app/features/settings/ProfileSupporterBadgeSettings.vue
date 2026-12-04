@@ -17,7 +17,7 @@
       {{
         t(
           'settings.profile_sharing.supporter_badge_streamer',
-          'Your supporter badge stays hidden while Streamer Mode is on.'
+          'Your supporter or active subscriber badge stays hidden while Streamer Mode is on. Your saved choice remains unchanged and can still be edited here.'
         )
       }}
     </p>

@@ -2796,7 +2796,7 @@
       "show_supporter_badge": "Show my supporter badge",
       "show_supporter_badge_help": "Show your supporter or active subscriber badge on public profiles when Streamer Mode is off.",
       "supporter_badge_failed": "Unable to load or save your supporter badge setting. Try again.",
-      "supporter_badge_streamer": "Your supporter badge stays hidden while Streamer Mode is on.",
+      "supporter_badge_streamer": "Your supporter or active subscriber badge stays hidden while Streamer Mode is on. Your saved choice remains unchanged and can still be edited here.",
       "handle_placeholder": "your_handle",
       "handle_help": "Choose 3–24 letters, numbers, or underscores, including at least one letter.",
       "handle_claim": "Claim handle",

@@ -15,6 +15,9 @@ const viewerRequiresTraderLevels = ref(true);
 const profileTaskAliases = ref<TaskIdAliasMapping>();
 const sharedProfileFetch = vi.fn();
 const metadataMaxPlayerLevel = vi.fn(() => 79);
+const { calculatePercentageCalls } = vi.hoisted(() => ({
+  calculatePercentageCalls: [] as Array<[number, number]>,
+}));
 const profileMetadataError = ref<Error | null>(null);
 const profileMetadataScopes = vi.fn();
 const setStoryChapterCompleteMock = vi.fn();
@@ -139,7 +142,10 @@ vi.mock('@/utils/editionHelpers', async (importOriginal) => ({
   isTaskAvailableForEdition: () => true,
 }));
 vi.mock('@/utils/formatters', () => ({
-  calculatePercentageNum: () => 0,
+  calculatePercentageNum: (completed: number, total: number) => {
+    calculatePercentageCalls.push([completed, total]);
+    return 0;
+  },
   useLocaleNumberFormatter: () => (n: number) => String(n),
 }));
 vi.mock('@/utils/tarkovDevProfileUrl', () => ({
@@ -231,7 +237,8 @@ const expectNoStoryStoreWrites = () => {
 };
 describe('ProfileProgression storyline chapter toggle', () => {
   it('takes the level cap from game metadata instead of a hardcoded level', async () => {
-    metadataMaxPlayerLevel.mockClear();
+    metadataMaxPlayerLevel.mockClear().mockReturnValue(80);
+    calculatePercentageCalls.length = 0;
     routeState.params = { handle: 'rat_one', mode: 'pvp' };
     sharedProfileFetch.mockResolvedValueOnce({
       data: createProgressData({ level: 40 }),
@@ -241,8 +248,10 @@ describe('ProfileProgression storyline chapter toggle', () => {
     });
     const wrapper = await createWrapper();
     await flushPromises();
-    expect(metadataMaxPlayerLevel).toHaveBeenCalled();
+    // The cap passed to the percentage helper must be the metadata value, not a constant.
+    expect(calculatePercentageCalls).toContainEqual([40, 80]);
     wrapper.unmount();
+    metadataMaxPlayerLevel.mockReturnValue(79);
   });
   it('allows only public mode switches on a visitor profile', async () => {
     routeState.params = { handle: 'rat_one', mode: 'pvp' };
