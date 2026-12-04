@@ -115,6 +115,10 @@ both to the same immutable release or source revision when overriding defaults.
 
 ### Behavior details
 
+Nuxt development servers without a precompute binding build from public Tarkov.dev data if
+`OVERLAY_TOKEN` and `NEUTRAL_OVERLAY_URL` are unset. The catalog and its strings use the same empty
+overlay, and overlay-only lists such as editions and story chapters are empty.
+
 The following merge rules are shared by neutral production and the legacy English
 import builder. Legacy fetch caching details apply to `overlay.ts`, while neutral
 catalog generation uses `neutralOverlay.ts` and publishes immutable results.
