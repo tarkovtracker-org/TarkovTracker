@@ -52,7 +52,7 @@ or leaves the Maps view.
 
 Pick the raid map manually. The arrow shows the position and heading from the last detected
 in-game screenshot. Follow mode centers the map and switches floors when the position matches
-one configured floor. Inline and fullscreen maps share the same session.
+one selectable floor. Inline and fullscreen maps share the same session.
 
 ## Filters and page settings
 
