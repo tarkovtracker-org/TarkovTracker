@@ -64,6 +64,7 @@ const mockLiveSyncHydrateOnStartup = vi.fn(async () => {});
 const mockLiveSyncRehydrateForSession = vi.fn(async () => {});
 vi.mock('@/stores/useEftLogLiveSyncStore', () => ({
   useEftLogLiveSyncStore: () => ({
+    suspendForSessionChange: vi.fn(),
     hydrateOnStartup: mockLiveSyncHydrateOnStartup,
     rehydrateForSession: mockLiveSyncRehydrateForSession,
   }),

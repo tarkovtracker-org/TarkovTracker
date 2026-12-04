@@ -1,3 +1,4 @@
+import { accessIndexedDbSetting } from '@/utils/storage/accessIndexedDbSetting';
 // Retain only the browser's directory handle. Watchers can enumerate entries, read file
 // metadata, and request read permission after an explicit reconnect.
 export interface ScreenshotDirectory {
@@ -10,30 +11,6 @@ export interface ScreenshotDirectory {
 const DATABASE = 'tarkovtracker-raid-position';
 const STORE = 'settings';
 const KEY = 'screenshots';
-function openDatabase() {
-  return new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open(DATABASE, 1);
-    request.onupgradeneeded = () => request.result.createObjectStore(STORE);
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
-  });
-}
-async function accessFolder<T>(
-  mode: IDBTransactionMode,
-  operation: (store: IDBObjectStore) => IDBRequest<T>
-) {
-  const db = await openDatabase();
-  try {
-    return await new Promise<T>((resolve, reject) => {
-      const transaction = db.transaction(STORE, mode);
-      const request = operation(transaction.objectStore(STORE));
-      transaction.oncomplete = () => resolve(request.result);
-      transaction.onabort = () => reject(transaction.error);
-    });
-  } finally {
-    db.close();
-  }
-}
 export function useRememberedRaidFolder() {
   const directory = shallowRef<ScreenshotDirectory | null>(null);
   const busy = ref(false);
@@ -57,19 +34,22 @@ export function useRememberedRaidFolder() {
   }
   const load = () =>
     updateDirectory(async () => {
-      const saved = await accessFolder<ScreenshotDirectory | undefined>('readonly', (store) =>
-        store.get(KEY)
+      const saved = await accessIndexedDbSetting<ScreenshotDirectory | undefined>(
+        DATABASE,
+        STORE,
+        'readonly',
+        (store) => store.get(KEY)
       );
       return saved ?? null;
     }, null);
   const remember = (folder: ScreenshotDirectory) =>
     updateDirectory(async () => {
-      await accessFolder('readwrite', (store) => store.put(folder, KEY));
+      await accessIndexedDbSetting(DATABASE, STORE, 'readwrite', (store) => store.put(folder, KEY));
       return folder;
     }, 'remember');
   const forget = () =>
     updateDirectory(async () => {
-      await accessFolder('readwrite', (store) => store.delete(KEY));
+      await accessIndexedDbSetting(DATABASE, STORE, 'readwrite', (store) => store.delete(KEY));
       return null;
     }, 'forget');
   return { directory, busy, error, load, remember, forget };

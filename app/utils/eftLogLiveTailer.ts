@@ -118,6 +118,7 @@ export function createEftLogLiveTailer(options: EftLogLiveTailerOptions = {}) {
   let fileStates = new Map<string, FileTailState>();
   let cachedAccounts: string[] = [];
   let cachedHasMultiple = false;
+  let cachedHasUnknownMode = false;
   let cachedSelectedAccount: string | null = null;
   let cachedAccountPreference: string | null | undefined;
   let hadSessionRead = false;
@@ -125,6 +126,7 @@ export function createEftLogLiveTailer(options: EftLogLiveTailerOptions = {}) {
     fileStates = new Map();
     cachedAccounts = [];
     cachedHasMultiple = false;
+    cachedHasUnknownMode = false;
     cachedSelectedAccount = null;
     cachedAccountPreference = undefined;
     hadSessionRead = false;
@@ -190,7 +192,7 @@ export function createEftLogLiveTailer(options: EftLogLiveTailerOptions = {}) {
         detectedAccountIds: cachedAccounts,
         hasMultipleAccounts: cachedHasMultiple,
         selectedAccount: cachedSelectedAccount,
-        hasUnknownModeEvents: false,
+        hasUnknownModeEvents: cachedHasUnknownMode,
       };
     }
     const snapshots: EftParsedLogFile[] = [];
@@ -221,16 +223,17 @@ export function createEftLogLiveTailer(options: EftLogLiveTailerOptions = {}) {
     cachedSelectedAccount = parsed.selectedAccount;
     cachedAccountPreference = preferredAccountId;
     hadSessionRead = true;
-    const needsAccountSelection =
-      parsed.hasMultipleAccounts &&
-      (!preferredAccountId || !detectedAccountIds.includes(preferredAccountId));
+    const needsAccountSelection = preferredAccountId
+      ? !detectedAccountIds.includes(preferredAccountId)
+      : parsed.hasMultipleAccounts;
     if (needsAccountSelection) {
+      cachedHasUnknownMode = false;
       return {
         sessionName: activeSessionName,
         bytesRead,
         newEvents: [],
         detectedAccountIds,
-        hasMultipleAccounts: true,
+        hasMultipleAccounts: parsed.hasMultipleAccounts,
         selectedAccount: parsed.selectedAccount,
         hasUnknownModeEvents: false,
       };
@@ -242,6 +245,7 @@ export function createEftLogLiveTailer(options: EftLogLiveTailerOptions = {}) {
       return time !== null && time >= sinceTimestamp;
     });
     const hasUnknownModeEvents = unseen.some((event) => event.mode === 'unknown');
+    cachedHasUnknownMode = hasUnknownModeEvents;
     const newEvents = unseen.filter(isEligibleImportEvent);
     for (const event of newEvents) {
       retainBoundedKey(seenEventKeys, event.eventKey, maxSeenKeys);

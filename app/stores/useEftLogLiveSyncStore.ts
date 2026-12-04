@@ -18,7 +18,11 @@ import {
   hasModeImports,
   restoreImportMode,
 } from '@/utils/eftLogProgressApply';
-import { isCurrentSeasonLogEvent, type EftQuestImportEvent } from '@/utils/eftLogQuestParser';
+import {
+  isCurrentSeasonLogEvent,
+  knownQuestEventTime,
+  type EftQuestImportEvent,
+} from '@/utils/eftLogQuestParser';
 import { logger } from '@/utils/logger';
 import { getCurrentSupabaseUserId } from '@/utils/userScopedStorage';
 import type { ManualActivityEntry } from '@/types/progress';
@@ -35,7 +39,7 @@ export interface EftLogLiveRecentUpdate {
   syncedAt: number;
 }
 type BroadcastPayload =
-  | { type: 'leader_released'; tabId: string }
+  | { type: 'controls_changed' | 'sync_requested'; tabId: string; owner: string | null }
   | {
       type: 'state_sync';
       tabId: string;
@@ -73,7 +77,8 @@ function isVisibleDocument(): boolean {
  * permission restoration, and cross-tab leader election.
  */
 export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
-  const folder = useRememberedEftLogsFolder();
+  const nuxtApp = tryUseNuxtApp();
+  const folder = useRememberedEftLogsFolder(ownerKey);
   const tarkovStore = useTarkovStore();
   const metadataStore = useMetadataStore();
   const progressImportBlocked = useProgressImportBlocked();
@@ -92,7 +97,9 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
   const permissionState = computed(() => folder.permissionState.value);
   const liveSyncEnabled = computed(() => folder.prefs.value.liveSyncEnabled);
   const pinnedAccountId = computed(() => folder.prefs.value.pinnedAccountId);
-  const lastSyncedAt = computed(() => folder.prefs.value.lastSyncedAt);
+  const lastSyncedAt = computed(
+    () => folder.prefs.value.lastLiveEventAt ?? folder.prefs.value.lastSyncedAt
+  );
   const folderBusy = computed(() => folder.busy.value);
   const folderError = computed(() => folder.error.value);
   const prefs = computed(() => folder.prefs.value);
@@ -100,17 +107,40 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
   let hydrated = false;
   let hydratedOwner: string | null = null;
   let watchGeneration = 0;
+  let sessionSuspended = false;
+  let lockRequest: AbortController | null = null;
+  let savePending = false;
   let pollTimer: ReturnType<typeof setInterval> | null = null;
   let observerDebounceTimer: ReturnType<typeof setTimeout> | null = null;
   let observer: BrowserFileSystemObserver | null = null;
   let releaseLockHandle: (() => void) | null = null;
   let channel: BroadcastChannel | null = null;
   let listenersAttached = false;
+  let detachListeners: (() => void) | null = null;
+  onScopeDispose(() => {
+    stopWatching();
+    detachListeners?.();
+  });
   let tickInFlight: Promise<void> | null = null;
   let pendingEvents: EftQuestImportEvent[] = [];
   const catalogCache = new Map<GameMode, Task[]>();
   function ownerKey(): string | null {
-    return getCurrentSupabaseUserId();
+    return nuxtApp?.$supabase ? nuxtApp.$supabase.user.id || null : getCurrentSupabaseUserId();
+  }
+  function captureTickOwnership() {
+    const owner = ownerKey();
+    const generation = watchGeneration;
+    const ownsStartup = captureStartupOwnership();
+    return () =>
+      !sessionSuspended && generation === watchGeneration && owner === ownerKey() && ownsStartup();
+  }
+  function clearPending() {
+    tailer = null;
+    pendingEvents = [];
+    savePending = false;
+  }
+  function publishControl(type: 'controls_changed' | 'sync_requested') {
+    broadcast({ type, tabId: TAB_ID, owner: ownerKey() });
   }
   function createTailer() {
     const since = folder.prefs.value.lastLiveEventAt ?? folder.prefs.value.lastSyncedAt ?? null;
@@ -158,17 +188,17 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
     }
   }
   function releaseLeaderLock(): void {
-    const wasLeader = isLeaderTab.value;
     isLeaderTab.value = false;
     if (releaseLockHandle) {
       const release = releaseLockHandle;
       releaseLockHandle = null;
       release();
     }
-    if (wasLeader) broadcast({ type: 'leader_released', tabId: TAB_ID });
   }
   function stopWatching(): void {
     watchGeneration += 1;
+    lockRequest?.abort();
+    lockRequest = null;
     stopTimersAndObserver();
     releaseLeaderLock();
   }
@@ -238,12 +268,16 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
       color: 'success',
     });
   }
-  async function applyDeltaEvents(events: EftQuestImportEvent[]): Promise<void> {
+  async function applyDeltaEvents(
+    events: EftQuestImportEvent[],
+    ownsSession: () => boolean
+  ): Promise<boolean> {
     const seasonalSafe = events.filter(
       (event) => event.mode !== GAME_MODES.SEASONAL || isCurrentSeasonLogEvent(event)
     );
-    if (seasonalSafe.length === 0) return;
+    if (seasonalSafe.length === 0) return true;
     const catalogs = await loadCatalogsForEvents(seasonalSafe);
+    if (!ownsSession()) return false;
     const selection = createEftLogImportSelection(seasonalSafe);
     const catalogsByMode = Object.fromEntries(
       GAME_MODE_VALUES.map((mode) => [mode, catalogs.get(mode) ?? metadataStore.tasks ?? []])
@@ -257,26 +291,26 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
       catalogsByMode,
       completionsByMode,
     });
-    const eventKeys = seasonalSafe.map((event) => event.eventKey);
-    if (delta.totalNewChanges === 0) {
-      folder.recordLiveSyncCheckpoint(eventKeys);
-      return;
+    if (delta.totalNewChanges === 0 && !savePending) {
+      checkpoint(seasonalSafe);
+      return true;
     }
-    if (progressImportBlocked.value) {
-      pendingEvents = [...pendingEvents, ...seasonalSafe];
-      return;
-    }
+    if (progressImportBlocked.value) return false;
     const release = claimImport();
-    if (!release) {
-      pendingEvents = [...pendingEvents, ...seasonalSafe];
-      return;
+    if (!release) return false;
+    if (!ownsSession()) {
+      release();
+      return false;
     }
-    const owner = getCurrentSupabaseUserId();
-    const ownsGeneration = captureStartupOwnership();
-    const ownsSession = () => ownsGeneration() && getCurrentSupabaseUserId() === owner;
+    savePending = true;
     try {
+      if (delta.totalNewChanges === 0) {
+        return await saveAndCheckpoint(seasonalSafe, ownsSession);
+      }
       const taskSets = buildImportTaskSets(seasonalSafe, undefined, selection);
-      if (!GAME_MODE_VALUES.some((mode) => hasModeImports(taskSets, mode))) return;
+      if (!GAME_MODE_VALUES.some((mode) => hasModeImports(taskSets, mode))) {
+        return await saveAndCheckpoint(seasonalSafe, ownsSession);
+      }
       const originalMode = tarkovStore.getCurrentGameMode();
       const applied = await applyAllModeImports(
         tarkovStore,
@@ -285,7 +319,7 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
         taskSets,
         ownsSession
       );
-      if (!ownsSession()) return;
+      if (!ownsSession()) return false;
       const syncedAt = Date.now();
       const appliedTasks = [
         ...delta.newCompleted.map((task) => ({
@@ -304,30 +338,46 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
           action: 'uncomplete' as const,
         })),
       ];
-      recordActivityEntries(appliedTasks, syncedAt);
       const failure = await restoreImportMode(
         tarkovStore,
         applied.activeMode,
         originalMode,
         applied.error
       );
+      if (!ownsSession()) return false;
       if (failure) throw failure;
-      const saved = await tarkovStore.saveProgressNow();
-      if (!saved) {
-        logger.warn('[EftLogLiveSync] Progress applied locally; cloud save did not confirm yet.');
-      }
-      folder.recordLiveSyncCheckpoint(eventKeys, syncedAt);
-      announceSyncedTasks(appliedTasks, syncedAt);
+      if (appliedTasks.length) recordActivityEntries(appliedTasks, syncedAt);
+      if (!(await saveAndCheckpoint(seasonalSafe, ownsSession))) return false;
+      if (appliedTasks.length) announceSyncedTasks(appliedTasks, syncedAt);
+      return true;
     } finally {
       release();
     }
   }
+  function checkpoint(events: EftQuestImportEvent[]) {
+    const latestEventAt = events.reduce(
+      (latest, event) => Math.max(latest, knownQuestEventTime(event) ?? 0),
+      folder.prefs.value.lastLiveEventAt ?? 0
+    );
+    folder.recordLiveSyncCheckpoint(
+      events.map((event) => event.eventKey),
+      latestEventAt
+    );
+  }
+  async function saveAndCheckpoint(events: EftQuestImportEvent[], ownsSession: () => boolean) {
+    const saved = await tarkovStore.saveProgressNow();
+    if (!ownsSession()) return false;
+    if (!saved) throw new Error(t('settings.log_import.live_sync.save_failed'));
+    checkpoint(events);
+    savePending = false;
+    return true;
+  }
   async function runTick(handleOverride?: EftLogsDirectoryHandle): Promise<void> {
     if (tickInFlight) return tickInFlight;
     const handle = handleOverride ?? folder.directory.value;
-    if (!handle) return;
+    if (!handle || sessionSuspended) return;
+    const ownsSession = captureTickOwnership();
     const task = (async () => {
-      const prevStatus = status.value;
       status.value = 'syncing';
       errorMessage.value = null;
       try {
@@ -337,39 +387,38 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
           preferredAccountId: folder.prefs.value.pinnedAccountId,
           knownTaskIds: knownTaskIds.length > 0 ? knownTaskIds : undefined,
         });
+        if (!ownsSession()) return;
         lastCheckedAt.value = Date.now();
         detectedAccountIds.value = result.detectedAccountIds;
-        if (
-          result.hasMultipleAccounts &&
-          (!folder.prefs.value.pinnedAccountId ||
-            !result.detectedAccountIds.includes(folder.prefs.value.pinnedAccountId))
-        ) {
+        const pinned = folder.prefs.value.pinnedAccountId;
+        const accountMismatch = pinned
+          ? !result.detectedAccountIds.includes(pinned)
+          : result.hasMultipleAccounts;
+        if (accountMismatch && result.sessionName) {
           status.value = 'needs_review';
           reviewReason.value = 'multiple_accounts';
           publishState();
           return;
         }
-        const batch = [...pendingEvents, ...result.newEvents];
-        pendingEvents = [];
-        if (batch.length > 0) {
-          await applyDeltaEvents(batch);
-          reviewReason.value = null;
-        } else if (result.hasUnknownModeEvents) {
+        const batch = new Map(pendingEvents.map((event) => [event.eventKey, event]));
+        for (const event of result.newEvents) batch.set(event.eventKey, event);
+        pendingEvents = [...batch.values()];
+        if (result.hasUnknownModeEvents) {
           status.value = 'needs_review';
           reviewReason.value = 'unknown_mode';
           publishState();
           return;
         }
-        if (status.value === 'syncing') {
-          status.value = folder.prefs.value.liveSyncEnabled
-            ? 'watching'
-            : prevStatus === 'paused'
-              ? 'paused'
-              : 'watching';
+        if (pendingEvents.length && (await applyDeltaEvents(pendingEvents, ownsSession))) {
+          if (!ownsSession()) return;
+          pendingEvents = [];
         }
+        if (!ownsSession()) return;
+        status.value = folder.prefs.value.liveSyncEnabled ? 'watching' : 'paused';
         reviewReason.value = null;
         publishState();
       } catch (error) {
+        if (!ownsSession()) return;
         logger.warn('[EftLogLiveSync] Tail tick failed:', error);
         if (error instanceof DOMException && error.name === 'NotAllowedError') {
           stopWatching();
@@ -425,8 +474,10 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
       startObserverAndPolling(handle, generation);
       return;
     }
+    const controller = new AbortController();
+    lockRequest = controller;
     void locks
-      .request(LOCK_NAME, { ifAvailable: true }, async (lock) => {
+      .request(LOCK_NAME, { signal: controller.signal }, async (lock) => {
         if (lock === null || generation !== watchGeneration) return;
         isLeaderTab.value = true;
         startObserverAndPolling(handle, generation);
@@ -435,6 +486,7 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
         });
       })
       .catch((error) => {
+        if (controller.signal.aborted) return;
         logger.warn('[EftLogLiveSync] Web Lock failed, falling back to local watcher:', error);
         if (generation === watchGeneration && !isLeaderTab.value) {
           isLeaderTab.value = true;
@@ -454,20 +506,25 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
     if (typeof document !== 'undefined')
       document.addEventListener('visibilitychange', onForeground);
     if (typeof window !== 'undefined') window.addEventListener('focus', onForeground);
+    detachListeners = () => {
+      if (typeof document !== 'undefined')
+        document.removeEventListener('visibilitychange', onForeground);
+      if (typeof window !== 'undefined') window.removeEventListener('focus', onForeground);
+      channel?.close();
+      channel = null;
+    };
     if (typeof BroadcastChannel !== 'undefined') {
       channel = new BroadcastChannel(CHANNEL_NAME);
       channel.onmessage = (event: MessageEvent<BroadcastPayload>) => {
         const message = event.data;
         if (!message || message.tabId === TAB_ID) return;
-        if (message.type === 'leader_released') {
-          if (
-            !isLeaderTab.value &&
-            folder.prefs.value.liveSyncEnabled &&
-            folder.directory.value &&
-            permissionState.value === 'granted'
-          ) {
-            void startWatching(folder.directory.value);
-          }
+        if (message.owner !== ownerKey()) return;
+        if (message.type === 'controls_changed') {
+          reconcileControls();
+          return;
+        }
+        if (message.type === 'sync_requested') {
+          if (isLeaderTab.value && folder.prefs.value.liveSyncEnabled) void runTick();
           return;
         }
         if (
@@ -485,8 +542,23 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
       };
     }
   }
+  function reconcileControls() {
+    const { liveSyncEnabled: wasEnabled, pinnedAccountId: previousPin } = folder.prefs.value;
+    folder.reloadPrefs();
+    const { liveSyncEnabled: enabled, pinnedAccountId: pin } = folder.prefs.value;
+    if (pin !== previousPin) clearPending();
+    if (wasEnabled && !enabled) pauseWatching();
+    if (
+      enabled &&
+      (!wasEnabled || pin !== previousPin) &&
+      folder.directory.value &&
+      permissionState.value === 'granted'
+    ) {
+      void startWatching(folder.directory.value);
+    }
+  }
   async function hydrateOnStartup(): Promise<void> {
-    if (!import.meta.client) return;
+    if (!import.meta.client || sessionSuspended) return;
     const currentOwner = ownerKey();
     if (hydrated && hydratedOwner === currentOwner) return;
     hydrated = true;
@@ -497,8 +569,9 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
       status.value = 'unlinked';
       return;
     }
+    const ownsSession = captureTickOwnership();
     const handle = await folder.load();
-    if (currentOwner !== ownerKey()) return;
+    if (!ownsSession()) return;
     if (!handle) {
       status.value = 'unlinked';
       return;
@@ -508,42 +581,42 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
       return;
     }
     const permission = await handle.queryPermission?.({ mode: 'read' }).catch(() => 'prompt');
+    if (!ownsSession()) return;
     if (permission === 'granted') {
       await startWatching(handle);
     } else {
       status.value = 'needs_permission';
     }
   }
-  async function rehydrateForSession(): Promise<void> {
+  function suspendForSessionChange() {
+    sessionSuspended = true;
     stopWatching();
-    tailer = null;
-    pendingEvents = [];
+    clearPending();
     recentUpdates.value = [];
     detectedAccountIds.value = [];
     reviewReason.value = null;
     errorMessage.value = null;
+    status.value = 'unlinked';
     hydrated = false;
+  }
+  async function rehydrateForSession(): Promise<void> {
+    suspendForSessionChange();
+    sessionSuspended = false;
     await hydrateOnStartup();
   }
   async function linkFolder(options: { remember?: boolean; enableLive?: boolean } = {}) {
+    const ownsSession = captureTickOwnership();
     const handle = await folder.pickFolder({ remember: options.remember });
-    if (!handle) return null;
-    if (options.remember !== false) {
-      tailer = null;
-      if (options.enableLive) {
-        folder.setLiveSyncEnabled(true);
-        await startWatching(handle);
-      } else {
-        status.value = folder.prefs.value.liveSyncEnabled ? 'watching' : 'paused';
-        if (folder.prefs.value.liveSyncEnabled) await startWatching(handle);
-      }
-    }
+    if (!ownsSession()) return null;
+    if (!handle || options.remember === false) return handle;
+    disableLiveSync();
+    clearPending();
+    if (options.enableLive) await enableLiveSync();
     return handle;
   }
   async function forgetFolder(): Promise<void> {
     stopWatching();
-    tailer = null;
-    pendingEvents = [];
+    clearPending();
     detectedAccountIds.value = [];
     reviewReason.value = null;
     errorMessage.value = null;
@@ -552,13 +625,17 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
     publishState();
   }
   async function enableLiveSync(): Promise<boolean> {
+    if (sessionSuspended) return false;
     folder.setLiveSyncEnabled(true);
+    publishControl('controls_changed');
     const handle = folder.directory.value;
     if (!handle) {
       status.value = 'unlinked';
       return false;
     }
+    const ownsSession = captureTickOwnership();
     const granted = await folder.ensureReadPermission(handle);
+    if (!ownsSession()) return false;
     if (!granted) {
       status.value = 'needs_permission';
       publishState();
@@ -568,17 +645,24 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
     await startWatching(handle);
     return true;
   }
-  function disableLiveSync(): void {
-    folder.setLiveSyncEnabled(false);
+  function pauseWatching() {
     stopWatching();
     status.value = folder.directory.value ? 'paused' : 'unlinked';
     reviewReason.value = null;
     publishState();
   }
+  function disableLiveSync(): void {
+    folder.setLiveSyncEnabled(false);
+    pauseWatching();
+    publishControl('controls_changed');
+  }
   async function resumeWithPermission(): Promise<boolean> {
+    if (!folder.prefs.value.liveSyncEnabled) return false;
     const handle = folder.directory.value;
     if (!handle) return false;
+    const ownsSession = captureTickOwnership();
     const granted = await folder.ensureReadPermission(handle);
+    if (!ownsSession()) return false;
     if (!granted) {
       status.value = 'needs_permission';
       publishState();
@@ -591,22 +675,33 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
   async function syncNow(): Promise<boolean> {
     const handle = folder.directory.value;
     if (!handle) return false;
+    const ownsSession = captureTickOwnership();
     const granted = await folder.ensureReadPermission(handle);
+    if (!ownsSession()) return false;
     if (!granted) {
       status.value = 'needs_permission';
       publishState();
       return false;
     }
-    if (!tailer) createTailer();
+    if (folder.prefs.value.liveSyncEnabled && !isLeaderTab.value) {
+      if (status.value === 'needs_permission') await startWatching(handle);
+      else publishControl('sync_requested');
+      return true;
+    }
     await runTick(handle);
     return status.value !== 'error';
   }
-  async function selectPinnedAccount(accountId: string): Promise<void> {
+  function setPinnedAccount(accountId: string | null) {
+    if (accountId === folder.prefs.value.pinnedAccountId) return;
     folder.setPinnedAccount(accountId);
+    clearPending();
+    if (isLeaderTab.value && folder.directory.value) void startWatching(folder.directory.value);
+    publishControl('controls_changed');
+  }
+  async function selectPinnedAccount(accountId: string): Promise<void> {
+    setPinnedAccount(accountId);
     reviewReason.value = null;
-    if (folder.directory.value && folder.prefs.value.liveSyncEnabled) {
-      await syncNow();
-    }
+    if (isLeaderTab.value && folder.prefs.value.liveSyncEnabled) await syncNow();
   }
   return {
     supported,
@@ -629,10 +724,11 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
     reloadPrefs: folder.reloadPrefs,
     ensureReadPermission: folder.ensureReadPermission,
     recordLastSynced: folder.recordLastSynced,
-    setPinnedAccount: folder.setPinnedAccount,
+    setPinnedAccount,
     setAccountAlias: folder.setAccountAlias,
     hydrateOnStartup,
     rehydrateForSession,
+    suspendForSessionChange,
     linkFolder,
     forgetFolder,
     enableLiveSync,

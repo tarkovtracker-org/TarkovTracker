@@ -398,7 +398,7 @@ export function useAppInitialization() {
   // complexity findings of anonymous arrows by position, and each helper also
   // stays below the CRAP threshold for uncovered code.
   const resetForPreviousUser = (loggedIn: boolean, prevUserId: string) => {
-    void resetTarkovState(loggedIn ? 'user unavailable' : 'logout', prevUserId);
+    return resetTarkovState(loggedIn ? 'user unavailable' : 'logout', prevUserId);
   };
   const resetForAuthLoss = (
     loggedIn: boolean,
@@ -409,12 +409,13 @@ export function useAppInitialization() {
       resetInitializationState(loggedIn);
       return;
     }
-    if (prevUserId) {
-      resetForPreviousUser(loggedIn, prevUserId);
-    } else if (!loggedIn) {
-      void resetTarkovState('logout');
-    }
+    const pendingReset = prevUserId
+      ? resetForPreviousUser(loggedIn, prevUserId)
+      : !loggedIn
+        ? resetTarkovState('logout')
+        : undefined;
     resetInitializationState(loggedIn);
+    return pendingReset;
   };
   const didSwitchUser = (previousUserId: string | null, currentUserId: string): boolean =>
     Boolean(previousUserId) && previousUserId !== currentUserId;
@@ -424,12 +425,12 @@ export function useAppInitialization() {
     () => [$supabase.user.loggedIn, $supabase.user.id] as const,
     async ([loggedIn, userId], previous) => {
       const token = ++authChangeToken;
+      eftLogLiveSyncStore.suspendForSessionChange();
       const [prevLoggedIn, prevUserId] = resolvePreviousAuthState(previous);
       if (!loggedIn || !userId) {
-        resetForAuthLoss(loggedIn, prevLoggedIn, prevUserId);
-        void (previous === undefined
-          ? eftLogLiveSyncStore.hydrateOnStartup()
-          : eftLogLiveSyncStore.rehydrateForSession());
+        const reset = await resetForAuthLoss(loggedIn, prevLoggedIn, prevUserId);
+        if (token === authChangeToken && reset !== false)
+          void eftLogLiveSyncStore.rehydrateForSession();
         return;
       }
       if (didSwitchUser(prevUserId, userId)) {
@@ -445,9 +446,7 @@ export function useAppInitialization() {
       }
       await runAuthenticatedInitialization(userId, token);
       if (token === authChangeToken) {
-        void (previous === undefined
-          ? eftLogLiveSyncStore.hydrateOnStartup()
-          : eftLogLiveSyncStore.rehydrateForSession());
+        void eftLogLiveSyncStore.rehydrateForSession();
       }
     },
     { immediate: true }

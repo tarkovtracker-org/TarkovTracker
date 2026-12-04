@@ -3,6 +3,7 @@ import { createPinia, setActivePinia } from 'pinia';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ref } from 'vue';
 import { useEftLogLiveSyncStore } from '@/stores/useEftLogLiveSyncStore';
+import { loadEftImportTaskCatalog } from '@/utils/eftLogImportCatalog';
 import type {
   EftLogsDirectoryHandle,
   EftLogsSyncPreferences,
@@ -56,6 +57,7 @@ const hoisted = vi.hoisted(() => ({
   },
 }));
 const blockedRef = ref(false);
+let persistedPreferences: EftLogsSyncPreferences | null = null;
 const folderState = {
   supported: ref(true),
   directory: ref<EftLogsDirectoryHandle | null>(null),
@@ -78,7 +80,9 @@ vi.mock('@/composables/useRememberedEftLogsFolder', () => ({
       folderState.permissionState.value = state;
       return dir;
     }),
-    reloadPrefs: vi.fn(),
+    reloadPrefs: vi.fn(() => {
+      if (persistedPreferences) folderState.prefs.value = persistedPreferences;
+    }),
     pickFolder: vi.fn(),
     forget: vi.fn(async () => {
       folderState.directory.value = null;
@@ -106,7 +110,6 @@ vi.mock('@/composables/useRememberedEftLogsFolder', () => ({
     recordLiveSyncCheckpoint: vi.fn((keys: string[], ts = Date.now()) => {
       folderState.prefs.value = {
         ...folderState.prefs.value,
-        lastSyncedAt: ts,
         lastLiveEventAt: ts,
         recentLiveEventKeys: keys,
       };
@@ -190,6 +193,7 @@ describe('useEftLogLiveSyncStore', () => {
     vi.stubGlobal('showDirectoryPicker', vi.fn());
     vi.stubGlobal('useToast', () => ({ add: hoisted.toastAdd }));
     localStorage.clear();
+    persistedPreferences = null;
     folderState.supported.value = true;
     folderState.directory.value = null;
     folderState.permissionState.value = null;
@@ -231,6 +235,7 @@ describe('useEftLogLiveSyncStore', () => {
   afterEach(() => {
     const store = useEftLogLiveSyncStore();
     store.disableLiveSync();
+    store.$dispose();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
@@ -307,6 +312,99 @@ describe('useEftLogLiveSyncStore', () => {
     );
     expect(hoisted.tarkovStore.setTaskComplete).not.toHaveBeenCalledWith(QUEST_2);
     expect(store.status).toBe('watching');
+  });
+  it('pauses when the only logged account differs from the pinned account', async () => {
+    const handle = makeDirHandle('log_2026.03.01_10-00-00_1.2.0.0.47888', {
+      'application_000.log': [
+        '2026-03-01 10:00:00.000|1.2.0.0.47888|Info|application|Session mode: Regular',
+        '2026-03-01 10:00:01.000|1.2.0.0.47888|Info|application|SelectProfile ProfileId:bbb AccountId:2222222',
+        '',
+      ].join('\n'),
+      'push-notifications_000.log': questLine(
+        'evt-mismatch',
+        QUEST_1,
+        12,
+        '2026-03-01 10:05:00.000'
+      ),
+    });
+    setupRememberedFolder(handle, { liveSyncEnabled: true, pinnedAccountId: '1111111' });
+    const store = useEftLogLiveSyncStore();
+    await store.hydrateOnStartup();
+    await vi.waitFor(() => expect(store.status).toBe('needs_review'));
+    expect(hoisted.tarkovStore.setTaskComplete).not.toHaveBeenCalled();
+  });
+  it('retries a failed progress save before checkpointing the already applied event', async () => {
+    const handle = makeDirHandle('log_2026.03.01_10-00-00_1.2.0.0.47888', {
+      'application_000.log':
+        '2026-03-01 10:00:00.000|1.2.0.0.47888|Info|application|Session mode: Regular\n',
+      'push-notifications_000.log': questLine('evt-retry', QUEST_1, 12, '2026-03-01 10:05:00.000'),
+    });
+    hoisted.tarkovStore.saveProgressNow.mockResolvedValueOnce(false);
+    setupRememberedFolder(handle, { liveSyncEnabled: true });
+    const store = useEftLogLiveSyncStore();
+    await store.hydrateOnStartup();
+    await vi.waitFor(() => expect(store.status).toBe('error'));
+    expect(folderState.prefs.value.recentLiveEventKeys).toEqual([]);
+    expect(await store.syncNow()).toBe(true);
+    expect(hoisted.tarkovStore.saveProgressNow).toHaveBeenCalledTimes(2);
+    expect(hoisted.tarkovStore.setTaskComplete).toHaveBeenCalledTimes(1);
+    expect(folderState.prefs.value.recentLiveEventKeys).toContain('event:evt-retry');
+  });
+  it('discards old-session events when the owner changes while loading the catalog', async () => {
+    const handle = makeDirHandle('log_2026.03.01_10-00-00_1.2.0.0.47888', {
+      'application_000.log':
+        '2026-03-01 10:00:00.000|1.2.0.0.47888|Info|application|Session mode: Regular\n',
+      'push-notifications_000.log': questLine(
+        'evt-old-session',
+        QUEST_1,
+        12,
+        '2026-03-01 10:05:00.000'
+      ),
+    });
+    const catalog = Promise.withResolvers<Task[]>();
+    const started = Promise.withResolvers<undefined>();
+    vi.mocked(loadEftImportTaskCatalog).mockImplementationOnce(() => {
+      started.resolve(undefined);
+      return catalog.promise;
+    });
+    setupRememberedFolder(handle, { liveSyncEnabled: true });
+    const store = useEftLogLiveSyncStore();
+    await store.hydrateOnStartup();
+    const tick = store.syncNow();
+    await started.promise;
+    store.suspendForSessionChange();
+    catalog.resolve(hoisted.tasks);
+    await tick;
+    expect(hoisted.tarkovStore.setTaskComplete).not.toHaveBeenCalled();
+    expect(hoisted.tarkovStore.saveProgressNow).not.toHaveBeenCalled();
+    expect(folderState.prefs.value.recentLiveEventKeys).toEqual([]);
+  });
+  it('stops the active watcher after a follower pauses live sync', async () => {
+    let receive: ((event: MessageEvent) => void) | undefined;
+    vi.stubGlobal(
+      'BroadcastChannel',
+      class {
+        onmessage?: (event: MessageEvent) => void;
+        constructor() {
+          receive = (event) => this.onmessage?.(event);
+        }
+        postMessage() {}
+        close() {}
+      }
+    );
+    const handle = makeDirHandle('log_2026.03.01_10-00-00_1.2.0.0.47888', {});
+    setupRememberedFolder(handle, { liveSyncEnabled: true });
+    const store = useEftLogLiveSyncStore();
+    await store.hydrateOnStartup();
+    expect(store.isLeaderTab).toBe(true);
+    persistedPreferences = { ...folderState.prefs.value, liveSyncEnabled: false };
+    receive?.(
+      new MessageEvent('message', {
+        data: { type: 'controls_changed', tabId: 'follower', owner: null },
+      })
+    );
+    expect(store.isLeaderTab).toBe(false);
+    expect(store.status).toBe('paused');
   });
   it('suppresses no-op updates when tasks already match tracker progress', async () => {
     hoisted.pvpCompletions[QUEST_1] = { complete: true };

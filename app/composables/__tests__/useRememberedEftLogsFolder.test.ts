@@ -108,7 +108,7 @@ describe('remembered EFT logs folder', () => {
     picker.setLiveSyncEnabled(true);
     picker.recordLiveSyncCheckpoint(['evt-1', 'evt-2', 'evt-1'], 456);
     expect(useRememberedEftLogsFolder().prefs.value).toEqual({
-      lastSyncedAt: 456,
+      lastSyncedAt: 123,
       pinnedAccountId: '1111111',
       accountAliases: { '1111111': 'Main' },
       liveSyncEnabled: true,

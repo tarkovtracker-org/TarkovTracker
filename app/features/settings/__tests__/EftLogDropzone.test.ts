@@ -138,6 +138,8 @@ describe('EftLogDropzone', () => {
     (switchInput.element as HTMLInputElement).checked = true;
     await switchInput.trigger('change');
     expect(wrapper.emitted('toggleLiveSync')).toEqual([[true]]);
+    expect(wrapper.text()).not.toContain('app_bar.log_sync.resume_button');
+    await wrapper.setProps({ liveSyncEnabled: true });
     const resumeButton = wrapper.findAll('button').find((b) => b.text().includes('resume_button'));
     expect(resumeButton?.exists()).toBe(true);
     await resumeButton!.trigger('click');

@@ -20,13 +20,17 @@ export function useEftLogAccountNames(aliases: () => Record<string, string> = ()
   const remote = ref<Record<string, string | null>>({});
   const loading = ref(false);
   let requestId = 0;
+  function resolveLinkedName(accountId: string) {
+    const linkedUid = tarkovStore.getTarkovUid?.();
+    if (String(linkedUid) !== accountId) return null;
+    return tarkovStore.getDisplayName?.()?.trim();
+  }
   function resolve(accountId: string): ResolvedEftLogAccountName | null {
     if (!isNumericAccountId(accountId)) return null;
     const alias = aliases()[accountId]?.trim();
     if (alias) return { nickname: alias, source: 'alias' };
-    const linkedUid = tarkovStore.getTarkovUid?.() ?? null;
-    const linkedName = tarkovStore.getDisplayName?.()?.trim();
-    if (linkedUid !== null && String(linkedUid) === accountId && linkedName) {
+    const linkedName = resolveLinkedName(accountId);
+    if (linkedName) {
       return { nickname: linkedName, source: 'linked' };
     }
     const nickname = remote.value[accountId] ?? foundNames.get(accountId);
@@ -37,32 +41,41 @@ export function useEftLogAccountNames(aliases: () => Record<string, string> = ()
     !aliases()[id]?.trim() &&
     !(id in remote.value) &&
     !foundNames.has(id);
+  async function fetchNames(ids: string[]) {
+    try {
+      const response = await $fetch<{ names?: Record<string, string | null> }>(
+        '/api/tarkov-dev/account-names',
+        { query: { ids: ids.join(',') } }
+      );
+      return response?.names ?? {};
+    } catch {
+      return {};
+    }
+  }
+  function rememberNames(ids: string[], names: Record<string, string | null>) {
+    const next = { ...remote.value };
+    for (const id of ids) {
+      const nickname = names[id];
+      next[id] = typeof nickname === 'string' && nickname ? nickname : null;
+      if (next[id]) foundNames.set(id, next[id]);
+    }
+    remote.value = next;
+  }
   /** Starts a non-blocking batched lookup for IDs that no local source can name. */
   async function resolveAccounts(accountIds: string[]): Promise<void> {
     const pending = [...new Set(accountIds)]
       .filter(needsLookup)
-      .filter((id) => resolve(id) === null)
-      .slice(0, MAX_LOOKUP_IDS);
-    if (pending.length === 0) return;
+      .filter((id) => resolve(id) === null);
+    if (!pending.length) return;
     const current = ++requestId;
     loading.value = true;
     try {
-      const response = await $fetch<{ names?: Record<string, string | null> }>(
-        '/api/tarkov-dev/account-names',
-        { query: { ids: pending.join(',') } }
-      );
-      if (current !== requestId) return;
-      const next: Record<string, string | null> = { ...remote.value };
-      for (const id of pending) {
-        const nickname = response?.names?.[id];
-        next[id] = typeof nickname === 'string' && nickname ? nickname : null;
-        if (next[id]) foundNames.set(id, next[id]);
+      for (let offset = 0; offset < pending.length; offset += MAX_LOOKUP_IDS) {
+        const batch = pending.slice(offset, offset + MAX_LOOKUP_IDS);
+        const names = await fetchNames(batch);
+        if (current !== requestId) return;
+        rememberNames(batch, names);
       }
-      remote.value = next;
-    } catch {
-      if (current !== requestId) return;
-      // Leave the accounts unnamed; the UI falls back to the short account suffix.
-      remote.value = { ...remote.value, ...Object.fromEntries(pending.map((id) => [id, null])) };
     } finally {
       if (current === requestId) loading.value = false;
     }

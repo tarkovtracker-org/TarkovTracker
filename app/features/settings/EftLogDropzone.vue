@@ -24,7 +24,7 @@
       class="hidden"
       @change="onInputChange"
     />
-    <div v-if="directoryPickerSupported && rememberedFolderName" class="space-y-2.5 text-left">
+    <div v-if="hasRememberedFolder" class="space-y-2.5 text-left">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="flex min-w-0 items-center gap-2">
           <UIcon name="i-mdi-folder-check-outline" class="text-info-400 size-5 shrink-0" />
@@ -44,7 +44,7 @@
           color="info"
           variant="solid"
           size="sm"
-          :disabled="disabled || folderBusy"
+          :disabled="busyOrDisabled"
           :loading="folderBusy"
           @click="emit('syncRemembered', { full: false })"
         >
@@ -64,7 +64,7 @@
         </div>
         <div class="flex items-center gap-2">
           <UButton
-            v-if="liveSyncStatus === 'needs_permission'"
+            v-if="liveSyncEnabled && liveSyncStatus === 'needs_permission'"
             size="xs"
             color="warning"
             variant="soft"
@@ -87,7 +87,7 @@
             size="xs"
             color="neutral"
             variant="soft"
-            :disabled="disabled || folderBusy"
+            :disabled="busyOrDisabled"
             @click="emit('syncRemembered', { full: true })"
           >
             {{ $t('settings.log_import.full_rescan_button') }}
@@ -96,7 +96,7 @@
             size="xs"
             color="neutral"
             variant="ghost"
-            :disabled="disabled || folderBusy"
+            :disabled="busyOrDisabled"
             @click="emit('changeFolder', true)"
           >
             {{ $t('settings.log_import.change_folder_button') }}
@@ -105,7 +105,7 @@
             size="xs"
             color="neutral"
             variant="ghost"
-            :disabled="disabled || folderBusy"
+            :disabled="busyOrDisabled"
             @click="emit('forgetFolder')"
           >
             {{ $t('settings.log_import.forget_folder_button') }}
@@ -114,7 +114,7 @@
         <button
           type="button"
           class="text-info-300 hover:text-info-200 cursor-pointer text-xs font-medium underline-offset-4 hover:underline disabled:cursor-not-allowed disabled:opacity-50"
-          :disabled="disabled"
+          :disabled="busyOrDisabled"
           @click="openFilesPicker"
         >
           {{ $t('settings.log_import.browse_files_link') }}
@@ -122,9 +122,6 @@
       </div>
       <p v-if="permissionState === 'prompt'" class="text-surface-400 text-xs">
         {{ $t('settings.log_import.permission_prompt_hint') }}
-      </p>
-      <p v-if="dropReadFailed" class="text-error-400 text-xs" role="alert">
-        {{ $t('settings.log_import.errors.drop_read_failed') }}
       </p>
     </div>
     <div v-else class="flex flex-col items-center gap-2.5">
@@ -135,7 +132,7 @@
         color="info"
         variant="subtle"
         size="md"
-        :disabled="disabled || folderBusy"
+        :disabled="busyOrDisabled"
         @click="emit('linkFolder', rememberFolder)"
       >
         {{ $t('settings.log_import.link_folder_button') }}
@@ -147,7 +144,7 @@
         color="info"
         variant="subtle"
         size="md"
-        :disabled="disabled"
+        :disabled="busyOrDisabled"
         @click="openFolderPicker"
       >
         {{ $t('settings.data_management.import_eft_logs_folder_button') }}
@@ -156,7 +153,7 @@
         <UCheckbox
           v-model="rememberFolder"
           size="xs"
-          :disabled="disabled || folderBusy"
+          :disabled="busyOrDisabled"
           :label="$t('settings.log_import.remember_folder_label')"
         />
         <p class="text-surface-500 text-[11px]">
@@ -168,16 +165,16 @@
         <button
           type="button"
           class="text-info-300 hover:text-info-200 cursor-pointer font-medium underline-offset-4 hover:underline disabled:cursor-not-allowed disabled:opacity-50"
-          :disabled="disabled"
+          :disabled="busyOrDisabled"
           @click="openFilesPicker"
         >
           {{ $t('settings.log_import.browse_files_link') }}
         </button>
       </p>
-      <p v-if="dropReadFailed" class="text-error-400 text-xs" role="alert">
-        {{ $t('settings.log_import.errors.drop_read_failed') }}
-      </p>
     </div>
+    <p v-if="dropReadFailed" class="text-error-400 text-xs" role="alert">
+      {{ $t('settings.log_import.errors.drop_read_failed') }}
+    </p>
   </div>
 </template>
 <script setup lang="ts">
@@ -201,6 +198,10 @@
     toggleLiveSync: [enabled: boolean];
     resumeLiveSync: [];
   }>();
+  const hasRememberedFolder = computed(
+    () => props.directoryPickerSupported && props.rememberedFolderName
+  );
+  const busyOrDisabled = computed(() => props.disabled || props.folderBusy);
   const rememberFolder = ref(true);
   const folderInputRef = ref<HTMLInputElement | null>(null);
   const filesInputRef = ref<HTMLInputElement | null>(null);
@@ -211,18 +212,18 @@
   });
   const dragDepth = ref(0);
   const dropReadFailed = ref(false);
-  const isDragging = computed(() => dragDepth.value > 0 && !props.disabled);
+  const isDragging = computed(() => dragDepth.value > 0 && !busyOrDisabled.value);
   const dropzoneClass = computed(() =>
     isDragging.value
       ? 'border-info-400/75 bg-info-500/10'
       : 'border-line bg-surface-950/50 hover:border-line-strong'
   );
   function openFolderPicker() {
-    if (props.disabled) return;
+    if (busyOrDisabled.value) return;
     folderInputRef.value?.click();
   }
   function openFilesPicker() {
-    if (props.disabled) return;
+    if (busyOrDisabled.value) return;
     filesInputRef.value?.click();
   }
   function onInputChange(event: Event) {
@@ -230,14 +231,15 @@
     const input = event.target as HTMLInputElement;
     const files = input.files ? Array.from(input.files) : [];
     input.value = '';
+    if (busyOrDisabled.value) return;
     if (files.length > 0) emit('selectFiles', files);
   }
   function onDragEnter() {
-    if (props.disabled) return;
+    if (busyOrDisabled.value) return;
     dragDepth.value += 1;
   }
   function onDragOver() {
-    if (props.disabled || dragDepth.value > 0) return;
+    if (busyOrDisabled.value || dragDepth.value > 0) return;
     dragDepth.value = 1;
   }
   function onDragLeave() {
@@ -307,13 +309,13 @@
   }
   async function onDrop(event: DragEvent) {
     dragDepth.value = 0;
-    if (props.disabled) return;
+    if (busyOrDisabled.value) return;
     dropReadFailed.value = false;
     const files = await extractDroppedFiles(event.dataTransfer).catch(() => {
-      if (!disposed && !props.disabled) dropReadFailed.value = true;
+      if (!disposed && !busyOrDisabled.value) dropReadFailed.value = true;
       return [];
     });
-    if (!disposed && !props.disabled && files.length > 0) emit('selectFiles', files);
+    if (!disposed && !busyOrDisabled.value && files.length > 0) emit('selectFiles', files);
   }
   defineExpose({
     focusFolderButton: () => folderButtonRef.value?.$el?.focus(),
