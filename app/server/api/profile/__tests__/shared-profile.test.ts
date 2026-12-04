@@ -599,6 +599,53 @@ describe('Shared Profile API', () => {
       if (handle) expect(result).not.toHaveProperty('userId');
     }
   );
+  it('returns the active profile when public mode options cannot be loaded', async () => {
+    mockGetQuery.mockReturnValue({ include: 'publicModes' });
+    mockFetch
+      .mockResolvedValueOnce(progressResponse())
+      .mockResolvedValueOnce(modeProgressResponse({ level: 24 }))
+      .mockResolvedValueOnce(preferencesResponse())
+      .mockResolvedValueOnce({ ok: true, json: async () => [] })
+      .mockResolvedValueOnce({ ok: false, status: 503 });
+    const { default: handler } = await import('@/server/api/profile/[userId]/[mode].get');
+    await expect(handler(mockEvent as H3Event)).resolves.toMatchObject({
+      data: { level: 24 },
+      publicModes: ['pvp'],
+      visibility: 'public',
+    });
+  });
+  it('retains persistent mode options when the optional season lookup times out', async () => {
+    vi.useFakeTimers();
+    mockGetQuery.mockReturnValue({ include: 'publicModes' });
+    mockFetch
+      .mockResolvedValueOnce(progressResponse())
+      .mockResolvedValueOnce(modeProgressResponse({ level: 24 }))
+      .mockResolvedValueOnce(preferencesResponse())
+      .mockResolvedValueOnce({ ok: true, json: async () => [] })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => [
+          { game_mode: 'pve', season_number: 0 },
+          { game_mode: 'seasonal', season_number: 1 },
+        ],
+      })
+      .mockImplementationOnce(
+        (_url: string, init: RequestInit) =>
+          new Promise((_resolve, reject) => {
+            init.signal?.addEventListener('abort', () => reject(createAbortError()), {
+              once: true,
+            });
+          })
+      );
+    const { default: handler } = await import('@/server/api/profile/[userId]/[mode].get');
+    const assertion = expect(handler(mockEvent as H3Event)).resolves.toMatchObject({
+      data: { level: 24 },
+      publicModes: ['pvp', 'pve'],
+    });
+    await vi.advanceTimersByTimeAsync(600);
+    await assertion;
+    expect(vi.getTimerCount()).toBe(0);
+  });
   it('returns public shared profile when mode is public', async () => {
     mockFetch
       .mockResolvedValueOnce(progressResponse())
@@ -883,6 +930,7 @@ describe('Shared Profile API', () => {
         let season = 2;
         let lookupOk = true;
         let visibilityOk = true;
+        let visibilityRejects = false;
         let profilePublic = true;
         let preferencesOk = false;
         let preferencesReject = false;
@@ -893,6 +941,7 @@ describe('Shared Profile API', () => {
         mockFetch.mockImplementation(async (url: string) => {
           if (url.includes('/rpc/')) return { ok: lookupOk, json: async () => season };
           if (url.endsWith('&select=profile_public')) {
+            if (visibilityRejects) throw new Error('Visibility connection failed');
             return {
               ok: visibilityOk,
               json: async () => [{ profile_public: profilePublic }],
@@ -943,6 +992,9 @@ describe('Shared Profile API', () => {
         await expect(handler(mockEvent as H3Event)).rejects.toMatchObject({ statusCode: 503 });
         profilePublic = true;
         visibilityOk = true;
+        visibilityRejects = true;
+        await expect(handler(mockEvent as H3Event)).rejects.toMatchObject({ statusCode: 503 });
+        visibilityRejects = false;
         now = 60;
         season = 3;
         expect((await handler(mockEvent as H3Event)).data).toEqual({

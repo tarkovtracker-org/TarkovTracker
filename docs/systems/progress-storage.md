@@ -29,7 +29,11 @@ See [legacy retirement](../runbook.md#legacy-pvppve-storage-retirement) for the 
 5. Profile visibility comes from the requested normalized row. Persistent-mode sharing mirrors
    old preference columns both ways during compatibility, but a missing row is private. Public
    and teammate reads check authorization first. Shared-profile reads use HTTPS-normalized
-   Supabase URLs and an 8-second deadline through body consumption. Failure cancels sibling reads. Timeouts return 504.
+   Supabase URLs and an 8-second deadline through body consumption. Failure cancels sibling
+   reads. Timeouts return 504. Cached UUID responses recheck the requested mode's visibility.
+   The profile page requests navigation with `include=publicModes`. Successful public
+   responses can list public PvP/PvE at season 0 and public Seasonal in the current database
+   season. Each optional navigation lookup has a 600 ms deadline.
 6. Align app `ACTIVE_SEASON` with the database. A new season uses a fresh row and keeps history
    isolated. Verify the database flip before deploying matching app constants in the no-write gap.
    Backup v2 preserves the season stamp and can restore persistent modes from an older backup.
@@ -299,13 +303,6 @@ the catalog is available and keep the saved IDs when the catalog is offline. Dev
 archives and retained progress copies keep their original IDs on export. Re-imported retained
 copies keep confirmation candidates until explicitly restored. Restoring an eligible copy
 resolves its IDs before replacing active progress.
-
-The profile sharing controls and API use the active mode row in
-`user_game_mode_progress` for visibility. Without a normalized public row, a
-legacy preference does not enable sharing. Public UUID cache hits recheck the
-current mode row before serving progress. Shared profile pages request public
-mode navigation with `include=publicModes`. This filter includes only the
-active season, and the server never returns mode options on rejected requests.
 
 Public UUID profiles omit the display name when sharing preferences cannot be
 read, including when serving cached progress. Handle routes require readable sharing preferences before returning a

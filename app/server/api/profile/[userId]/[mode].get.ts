@@ -29,6 +29,7 @@ import {
 } from '@/server/utils/sharedEdgeStore';
 import {
   loadOtherPublicProfileModes,
+  loadSharedProfileModeVisibility,
   resolveDefaultSharedMode,
   resolveSharedProfileHandle,
 } from '@/server/utils/sharedProfileHandle';
@@ -609,31 +610,25 @@ const applyCachedDisplayNamePolicy = async (
 };
 const modeProgressPath = (userId: string, mode: GameMode, seasonNumber: number) =>
   `user_game_mode_progress?user_id=eq.${userId}&game_mode=eq.${mode}&season_number=eq.${seasonNumber}&limit=1`;
-const readCurrentProfileVisibility = async (loadVisibility: () => Promise<Response>) => {
-  const response = await loadVisibility();
-  if (!response.ok) {
-    throw createError({ statusCode: 503, statusMessage: 'Shared profiles unavailable' });
-  }
-  const [row] = (await response.json()) as ModeProgressRow[];
-  return row?.profile_public === true;
-};
 const readVerifiedCachedProfile = async (
   cache: { handle: SharedCacheHandle; key: string; enabled: boolean },
   visibility: SharedProfilePayload['visibility'],
-  loadVisibility: () => Promise<Response>
+  loadVisibility: () => Promise<boolean>
 ): Promise<SharedProfilePayload | null> => {
   const cached = await getCachedProfile(cache.handle, cache.key, cache.enabled);
   if (cached?.visibility !== visibility) return null;
-  const profilePublic = await readCurrentProfileVisibility(loadVisibility);
+  const profilePublic = await loadVisibility();
   if (visibility === 'owner') return { ...cached, profilePublic };
   if (!profilePublic) throw createError({ statusCode: 404, statusMessage: 'Profile not found' });
   return cached;
 };
+// These sibling lookups only supply navigation. Keep them off the required-read budget.
+const PROFILE_MODE_LOOKUP_TIMEOUT_MS = 600;
 const loadPublicProfileModeOptions = async (
   context: {
     userId: string;
     mode: GameMode;
-    restFetch: (path: string) => Promise<Response>;
+    restFetch: (path: string, timeoutMs?: number) => Promise<Response>;
     visibility: SharedProfilePayload['visibility'];
     requested: boolean;
   },
@@ -642,7 +637,16 @@ const loadPublicProfileModeOptions = async (
   if (!context.requested || context.visibility !== 'public') return {};
   const { userId, mode, restFetch } = context;
   try {
-    const otherModes = await loadOtherPublicProfileModes(restFetch, userId, mode, resolveSeason);
+    const otherModes = await loadOtherPublicProfileModes(
+      (path) => restFetch(path, PROFILE_MODE_LOOKUP_TIMEOUT_MS),
+      userId,
+      mode,
+      () =>
+        resolveSeason().catch((error) => {
+          logger.warn('Failed to resolve shared profile navigation season', { error, userId });
+          return null;
+        })
+    );
     return { publicModes: [mode, ...otherModes] };
   } catch (error) {
     logger.warn('Failed to load other public profile modes', { error, userId });
@@ -878,7 +882,12 @@ export default defineEventHandler(async (event) => {
   const loadPublicModes = () =>
     loadPublicProfileModeOptions(
       { userId, mode, restFetch, visibility, requested: requestedModes },
-      () => resolveGameModeSeason('seasonal', { supabaseUrl, supabaseServiceKey })
+      () =>
+        resolveGameModeSeason(
+          'seasonal',
+          { supabaseUrl, supabaseServiceKey },
+          PROFILE_MODE_LOOKUP_TIMEOUT_MS
+        )
     );
   const loadSupporterBadge = () =>
     supabaseServiceKey
@@ -888,7 +897,11 @@ export default defineEventHandler(async (event) => {
   const cached = await readVerifiedCachedProfile(
     { handle: sharedCacheHandle, key: sharedProfileCacheKey, enabled: !handle },
     visibility,
-    () => restFetch(`${modeProgressPath(userId, mode, seasonNumber)}&select=profile_public`)
+    () =>
+      loadSharedProfileModeVisibility(
+        restFetch,
+        `${modeProgressPath(userId, mode, seasonNumber)}&select=profile_public`
+      )
   );
   if (cached) {
     const [payload, badge, modeOptions] = await Promise.all([

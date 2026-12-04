@@ -34,11 +34,15 @@ export const resolveDefaultSharedMode = async (
   if (available.includes('pve')) return 'pve';
   return 'seasonal'; // The main profile lookup checks the current season and visibility.
 };
+export const loadSharedProfileModeVisibility = async (restFetch: RestFetch, path: string) => {
+  const [row] = await readLookupRows<{ profile_public: boolean }>(restFetch, path);
+  return row?.profile_public === true;
+};
 export const loadOtherPublicProfileModes = async (
   restFetch: RestFetch,
   userId: string,
   currentMode: GameMode,
-  resolveSeason: () => Promise<number>
+  resolveSeason: () => Promise<number | null>
 ): Promise<GameMode[]> => {
   const rows = await readLookupRows<{ game_mode: string; season_number: number }>(
     restFetch,
@@ -50,7 +54,7 @@ export const loadOtherPublicProfileModes = async (
     .filter(isGameMode);
   const seasonal = rows.filter((row) => row.game_mode === 'seasonal');
   if (seasonal.length === 0) return persistent;
-  const activeSeason = await resolveSeason().catch(() => null);
+  const activeSeason = await resolveSeason();
   return seasonal.some((row) => row.season_number === activeSeason)
     ? [...persistent, 'seasonal']
     : persistent;

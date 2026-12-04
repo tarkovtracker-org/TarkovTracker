@@ -270,6 +270,26 @@ describe('ProfileProgression storyline chapter toggle', () => {
     ]);
     wrapper.unmount();
   });
+  it('lets a visitor try another mode when their initial private link returns a 404', async () => {
+    const userId = '11111111-1111-4111-8111-111111111111';
+    routeState.params = { userId, mode: 'pve' };
+    sharedProfileFetch.mockRejectedValueOnce({ statusCode: 404 }).mockResolvedValueOnce({
+      data: createProgressData(),
+      mode: 'pvp',
+      visibility: 'public',
+      publicModes: ['pvp'],
+    });
+    const wrapper = await createWrapper();
+    await flushPromises();
+    await wrapper.get('button[data-profile-mode="pvp"]').trigger('click');
+    await flushPromises();
+    expect(sharedProfileFetch.mock.calls.map(([url]) => url)).toEqual([
+      `/api/profile/${userId}/pve`,
+      `/api/profile/${userId}/pvp`,
+    ]);
+    expect(wrapper.get('button[data-profile-mode="pve"]').attributes('disabled')).toBeDefined();
+    wrapper.unmount();
+  });
   it.each(['supporter', 'active_subscriber', undefined])(
     'renders only the supplied shared profile badge (%s)',
     async (supporterBadge) => {

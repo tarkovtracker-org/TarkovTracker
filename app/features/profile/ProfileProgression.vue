@@ -569,7 +569,7 @@
     !sharedUserId.value ||
     mode === selectedMode.value ||
     canSwitchOwnedProfile.value ||
-    sharedPublicModes.value?.includes(mode) === true;
+    (sharedPublicModes.value?.includes(mode) ?? !sharedProfileLoading.value);
   const sharedProfileError = ref<string | null>(null);
   const sharedProfileEdition = ref<number | null>(null);
   const sharedProfileData = ref<UserProgressData | null>(null);
