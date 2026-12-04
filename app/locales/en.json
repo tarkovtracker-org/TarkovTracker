@@ -307,7 +307,30 @@
     "supporter_recognition_detail": "Replaces this CTA with your earned tier badge",
     "supporter_guest": "Sign in to link supporter perks and badges to your account.",
     "supporter_cta": "Explore Tiers & Perks (from {price})",
-    "manage_supporter": "Manage Supporter"
+    "manage_supporter": "Manage Supporter",
+    "log_sync": {
+      "title": "EFT Log Sync",
+      "indicator_aria": "EFT Log Sync: {status}",
+      "resume_short": "Resume",
+      "resume_button": "Resume Live Sync",
+      "permission_required_body": "Folder access needs a quick confirmation to resume automatic log syncing.",
+      "select_account_prompt": "Multiple EFT accounts detected in this folder. Pick the account to sync:",
+      "unknown_mode_body": "Some new quest events have an unknown game mode. Open Settings to review and import them.",
+      "recent_updates_title": "Recent updates",
+      "not_checked_yet": "Not checked yet",
+      "last_checked": "Checked {time}",
+      "sync_now_button": "Sync now",
+      "manage_in_settings": "Settings",
+      "status": {
+        "unlinked": "Not linked",
+        "paused": "Paused",
+        "needs_permission": "Permission needed",
+        "watching": "Live",
+        "syncing": "Syncing",
+        "needs_review": "Needs review",
+        "error": "Error"
+      }
+    }
   },
   "progress_save_status": {
     "live_updates_delayed_label": "Live updates delayed",
@@ -3331,7 +3354,18 @@
       "all_caught_up_title": "All caught up",
       "all_caught_up_description": "Your tracker already matches all eligible quest states from this scan.",
       "view_changing_quests": "View {count} changing quests",
-      "scan_details_label": "Scan details"
+      "scan_details_label": "Scan details",
+      "live_sync": {
+        "save_failed": "Quest progress could not be saved. Live sync will retry.",
+        "sync_failed": "Live log sync failed. Try syncing again.",
+        "toggle_label": "Live Auto-Sync",
+        "toggle_hint": "Watch your linked Logs folder and update quests automatically as you play.",
+        "activity_detail": "Synced automatically from EFT logs",
+        "toast_single_completed": "Quest completed from logs: {quest}",
+        "toast_single_started": "Quest started from logs: {quest}",
+        "toast_single_failed": "Quest failed from logs: {quest}",
+        "toast_batch": "{count} quests updated from EFT logs"
+      }
     },
     "tarkov_dev_import": {
       "title": "Tarkov.dev Profile Import",

@@ -154,7 +154,7 @@ function mirroredChannelIndex(fields: string[], index: number): number {
     : index;
 }
 /** Parses log timestamps as UTC when no explicit offset is present; invalid values return null. */
-function eftLogTimestampMillis(timestamp: string | null): number | null {
+export function eftLogTimestampMillis(timestamp: string | null): number | null {
   if (!timestamp) return null;
   const normalized = timestamp.replace(' ', 'T').replace(/ ([+-])/, '$1');
   const millis = Date.parse(/[+-]\d{2}:\d{2}$/.test(normalized) ? normalized : `${normalized}Z`);
@@ -580,6 +580,11 @@ function updateSourceVersion(
   budget?.charge('evidenceChars', version.length);
   source.version = copyEvidenceString(version);
 }
+function pendingRoutingTime(path: string, tail: string): number | null {
+  if (!tail || !matchesChannel(path, '(?:application|output|backend)')) return null;
+  const [record] = readLogRecords(tail);
+  return eftLogTimestampMillis(record?.timestamp ?? null);
+}
 /** Adds only quest notifications and mode signals from a batch of complete records. */
 function appendLogText(source: EftParsedLogFile, text: string, budget?: EftLogImportBudget): void {
   updateSourceVersion(source, text, budget);
@@ -610,8 +615,33 @@ export function createEftLogFileParser(name: string, budget?: EftLogImportBudget
     notifications: isEftNotificationLogFileName(name) ? parseEftNotificationLogText('') : null,
   };
   const reader = createEftLogRecordReader((text) => appendLogText(source, text, budget), name);
+  const snapshot = (): EftParsedLogFile & { pendingRoutingSince: number | null } => {
+    const cloned: EftParsedLogFile = {
+      name: source.name,
+      version: source.version,
+      timeline: [...source.timeline],
+      legacy: [...source.legacy],
+      accounts: [...source.accounts],
+      notifications: source.notifications
+        ? {
+            ...source.notifications,
+            completionEvents: [...source.notifications.completionEvents],
+            startedEvents: [...source.notifications.startedEvents],
+            failedEvents: [...source.notifications.failedEvents],
+          }
+        : null,
+    };
+    const pending = reader.peekPending();
+    if (pending.endsWith('\n')) {
+      appendLogText(cloned, pending);
+      return { ...cloned, pendingRoutingSince: null };
+    }
+    if (pending) appendSourceNotifications(cloned, pending);
+    return { ...cloned, pendingRoutingSince: pendingRoutingTime(name, pending) };
+  };
   return {
     push: reader.push,
+    snapshot,
     finish: (): EftParsedLogFile => {
       reader.finish();
       return source;

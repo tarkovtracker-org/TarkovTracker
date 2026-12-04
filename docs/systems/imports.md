@@ -502,3 +502,31 @@ that snapshot. The profile importer derives and saves the level from cumulative 
   tracker's stored per-mode `taskCompletions` without switching modes, highlighting new
   completed, active, failed, and already-up-to-date counts alongside changing quest titles while
   tucking raw scan counters under **Scan details**.
+
+### Live Auto-Sync (in-browser TarkovMonitor mode)
+
+- **App-scoped store & shell indicator (`useEftLogLiveSyncStore`, `AppBarLogSyncIndicator.vue`)**:
+  Live log watching lives in an app-scoped Pinia store hydrated during startup and auth session
+  transitions (`useAppInitialization`), keeping folder tailing active across SPA navigation while
+  serving both guest sessions and signed-in accounts.
+- **Incremental byte-offset tailing (`eftLogLiveTailer`, `eftLogRecordReader.peekPending`, `createEftLogFileParser.snapshot`)**:
+  Live sync starts with the newest non-Arena session and drains unread bytes from the previous
+  session before advancing. Files are read in bounded slices from their last offset. Routing
+  waits for a complete record. When a session ends with unresolved routing or mode evidence, its
+  original logs remain available through a full rescan, and live sync can continue on new sessions. An
+  account mismatch in a retired session likewise leaves that history for manual review and allows
+  a newer session for the pinned account to sync.
+- **Zero-click reload recovery & 1-click fallback**: When `queryPermission({ mode: 'read' })` is
+  already `'granted'` (_"Allow on every visit"_), live watching resumes automatically on load with
+  zero clicks. When permission is `'prompt'`, the status transitions to `needs_permission` with a
+  1-click **Resume Live Sync** action in the top bar indicator and Settings dropzone.
+- **Change detection & cross-tab coordination**: Uses `FileSystemObserver` when supported alongside
+  4-second polling in the elected tab and `visibilitychange`/`focus` catch-up ticks. Multiple open tabs
+  use Web Locks (`tt-eft-live-log-sync`) to hand off the active watcher. Follower tabs send
+  pause, pin, and Sync Now changes via `BroadcastChannel` (`tarkovtracker-eft-log-sync`).
+- **Session and save guards**: A batch waits for review when its detected profiles exclude the
+  pin, when multiple accounts need a pin, or when its game mode is unknown. Account changes stop
+  the watcher before progress initialization. A confirmed manual mode choice acknowledges the
+  corresponding live events while keeping the live event-time cutoff. Live sync retains failed batches for retry and
+  records an event-time checkpoint after a confirmed save or a no-op batch with no pending save.
+  The manual folder scan keeps its own cutoff. Successful quest changes record history and surface summary toasts.

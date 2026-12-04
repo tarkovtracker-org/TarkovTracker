@@ -51,6 +51,36 @@
           {{ $t('settings.log_import.sync_logs_button') }}
         </UButton>
       </div>
+      <div
+        class="bg-surface-900/60 border-surface-700/70 flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2"
+      >
+        <div class="min-w-0">
+          <p class="text-surface-100 text-xs font-medium">
+            {{ $t('settings.log_import.live_sync.toggle_label') }}
+          </p>
+          <p class="text-surface-400 text-[11px]">
+            {{ $t('settings.log_import.live_sync.toggle_hint') }}
+          </p>
+        </div>
+        <div class="flex items-center gap-2">
+          <UButton
+            v-if="showResume"
+            size="xs"
+            color="warning"
+            variant="soft"
+            :disabled="busyOrDisabled"
+            @click="emit('resumeLiveSync')"
+          >
+            {{ $t('app_bar.log_sync.resume_button') }}
+          </UButton>
+          <USwitch
+            :model-value="Boolean(liveSyncEnabled)"
+            :disabled="busyOrDisabled"
+            :aria-label="$t('settings.log_import.live_sync.toggle_label')"
+            @update:model-value="emit('toggleLiveSync', Boolean($event))"
+          />
+        </div>
+      </div>
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="flex flex-wrap items-center gap-1.5">
           <UButton
@@ -96,28 +126,15 @@
     </div>
     <div v-else class="flex flex-col items-center gap-2.5">
       <UButton
-        v-if="directoryPickerSupported"
         ref="folderButtonRef"
         icon="i-mdi-folder-upload-outline"
         color="info"
         variant="subtle"
         size="md"
         :disabled="busyOrDisabled"
-        @click="emit('linkFolder', rememberFolder)"
+        @click="selectLogsFolder"
       >
-        {{ $t('settings.log_import.link_folder_button') }}
-      </UButton>
-      <UButton
-        v-else
-        ref="folderButtonRef"
-        icon="i-mdi-folder-upload-outline"
-        color="info"
-        variant="subtle"
-        size="md"
-        :disabled="busyOrDisabled"
-        @click="openFolderPicker"
-      >
-        {{ $t('settings.data_management.import_eft_logs_folder_button') }}
+        {{ $t(folderButtonKey) }}
       </UButton>
       <div v-if="directoryPickerSupported" class="flex flex-col items-center gap-1">
         <UCheckbox
@@ -148,6 +165,7 @@
   </div>
 </template>
 <script setup lang="ts">
+  import type { EftLogLiveSyncStatus } from '@/stores/useEftLogLiveSyncStore';
   const props = defineProps<{
     disabled?: boolean;
     directoryPickerSupported?: boolean;
@@ -156,6 +174,8 @@
     lastSyncedLabel?: string | null;
     permissionState?: PermissionState | null;
     folderBusy?: boolean;
+    liveSyncEnabled?: boolean;
+    liveSyncStatus?: EftLogLiveSyncStatus | null;
   }>();
   const emit = defineEmits<{
     selectFiles: [files: File[]];
@@ -163,11 +183,25 @@
     syncRemembered: [options: { full: boolean }];
     changeFolder: [remember: boolean];
     forgetFolder: [];
+    toggleLiveSync: [enabled: boolean];
+    resumeLiveSync: [];
   }>();
   const hasRememberedFolder = computed(
     () => props.directoryPickerSupported && props.rememberedFolderName
   );
   const busyOrDisabled = computed(() => props.disabled || props.folderBusy);
+  const folderButtonKey = computed(() =>
+    props.directoryPickerSupported
+      ? 'settings.log_import.link_folder_button'
+      : 'settings.data_management.import_eft_logs_folder_button'
+  );
+  const showResume = computed(
+    () => props.liveSyncEnabled && props.liveSyncStatus === 'needs_permission'
+  );
+  function selectLogsFolder() {
+    if (props.directoryPickerSupported) emit('linkFolder', rememberFolder.value);
+    else openFolderPicker();
+  }
   const rememberFolder = ref(true);
   const folderInputRef = ref<HTMLInputElement | null>(null);
   const filesInputRef = ref<HTMLInputElement | null>(null);

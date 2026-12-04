@@ -609,16 +609,18 @@ export const actions = {
     }
   },
   /**
-   * Append manual activity entries to the selected mode's synced history.
+   * Append manual activity entries to the specified mode's synced history.
+   * Omitting the mode uses the currently selected mode.
    *
    * The history is stored inside the mode's progress blob so it shares the
    * lifecycle, sanitization, merge, and reset rules of every other progress
    * field. Entries are deduplicated by id, sorted newest first, and capped by
    * the shared sanitizer limit.
    */
-  addManualActivityEntries(this: UserState, entries: ManualActivityEntry[]) {
+  addManualActivityEntries(this: UserState, entries: ManualActivityEntry[], mode?: GameMode) {
     if (!Array.isArray(entries) || entries.length === 0) return;
-    const currentData = getCurrentData(this);
+    const currentData = mode === undefined ? getCurrentData(this) : this[mode];
+    if (!currentData) return;
     currentData.manualActivityHistory = sanitizeManualActivityHistory([
       ...entries,
       ...sanitizeManualActivityHistory(currentData.manualActivityHistory),

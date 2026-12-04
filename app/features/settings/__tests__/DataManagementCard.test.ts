@@ -1,6 +1,7 @@
 import { mockNuxtImport } from '@nuxt/test-utils/runtime';
 import { flushPromises, mount } from '@vue/test-utils';
 import { IDBFactory } from 'fake-indexeddb';
+import { createPinia, setActivePinia } from 'pinia';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ref, type Ref } from 'vue';
 import { clearEftLogAccountNameCache } from '@/composables/useEftLogAccountNames';
@@ -8,6 +9,7 @@ import { useRememberedEftLogsFolder } from '@/composables/useRememberedEftLogsFo
 import DataManagementCard from '@/features/settings/DataManagementCard.vue';
 import TarkovDevModeReadyBody from '@/features/settings/TarkovDevModeReadyBody.vue';
 import TarkovDevModeStatusBody from '@/features/settings/TarkovDevModeStatusBody.vue';
+import { useEftLogLiveSyncStore } from '@/stores/useEftLogLiveSyncStore';
 import { ACTIVE_SEASON } from '@/utils/constants';
 import {
   createEftLogImportSelection,
@@ -294,6 +296,7 @@ const findButtonByText = (wrapper: ReturnType<typeof mount>, text: string) => {
 const asVm = <T>(vm: unknown) => vm as T;
 describe('DataManagementCard', () => {
   beforeEach(() => {
+    setActivePinia(createPinia());
     backupFns.confirmBackupImport.mockReset();
     backupFns.exportDebugSnapshot.mockReset();
     backupFns.serializeDebugSnapshot
@@ -382,6 +385,7 @@ describe('DataManagementCard', () => {
     });
   });
   afterEach(() => {
+    useEftLogLiveSyncStore().disableLiveSync();
     vi.unstubAllGlobals();
   });
   const createWrapper = (
@@ -426,6 +430,12 @@ describe('DataManagementCard', () => {
               '<input type="checkbox" :aria-label="label" :disabled="disabled" :checked="modelValue" @change="$emit(\'update:model-value\', $event.target.checked)" />',
             props: ['disabled', 'label', 'modelValue'],
             emits: ['update:model-value'],
+          },
+          USwitch: {
+            props: ['modelValue', 'disabled'],
+            emits: ['update:modelValue'],
+            template:
+              '<input type="checkbox" role="switch" :disabled="disabled" :checked="modelValue" @change="$emit(\'update:modelValue\', $event.target.checked)" />',
           },
           URadioGroup: {
             template:
@@ -2015,5 +2025,60 @@ describe('DataManagementCard', () => {
     );
     wrapper.unmount();
     caughtUpWrapper.unmount();
+  });
+  it('toggles Live Auto-Sync on and off from Settings', async () => {
+    vi.stubGlobal('indexedDB', new IDBFactory());
+    const queryPermission = vi.fn().mockResolvedValue('granted');
+    const requestPermission = vi.fn().mockResolvedValue('granted');
+    const isSameEntry = vi.fn().mockResolvedValue(true);
+    const values = async function* () {
+      yield {
+        kind: 'file',
+        name: 'application_000.log',
+        getFile: async () =>
+          new File(
+            ['2026-03-01 10:00:00.000|1.2.0.0.47888|Info|application|Session mode: Regular\n'],
+            'application_000.log'
+          ),
+      };
+    };
+    class CloneableDirectoryHandle {
+      kind = 'directory' as const;
+      name = 'log_2026.03.01_10-00-00_1.2.0.0.47888';
+      queryPermission = undefined as unknown;
+    }
+    Object.assign(CloneableDirectoryHandle.prototype, {
+      queryPermission,
+      requestPermission,
+      isSameEntry,
+      values,
+    });
+    const handle = Object.assign(new CloneableDirectoryHandle(), {});
+    delete (handle as { queryPermission?: unknown }).queryPermission;
+    vi.stubGlobal('showDirectoryPicker', vi.fn().mockResolvedValue(handle));
+    const wrapper = createWrapper({ view: 'imports' });
+    await flushPromises();
+    await vi.waitFor(() => {
+      const btn = findButtonByText(wrapper, 'settings.log_import.link_folder_button');
+      expect(btn).toBeDefined();
+      expect(btn!.attributes('disabled')).toBeUndefined();
+    });
+    await findButtonByText(wrapper, 'settings.log_import.link_folder_button')!.trigger('click');
+    await vi.waitFor(() => expect(wrapper.find('input[role="switch"]').exists()).toBe(true));
+    const liveStore = useEftLogLiveSyncStore();
+    expect(liveStore.liveSyncEnabled).toBe(false);
+    const switchEl = wrapper.get('input[role="switch"]');
+    (switchEl.element as HTMLInputElement).checked = true;
+    await switchEl.trigger('change');
+    await vi.waitFor(() => {
+      expect(liveStore.liveSyncEnabled).toBe(true);
+      expect(liveStore.status).toBe('watching');
+    });
+    (switchEl.element as HTMLInputElement).checked = false;
+    await switchEl.trigger('change');
+    await flushPromises();
+    expect(liveStore.liveSyncEnabled).toBe(false);
+    expect(liveStore.status).toBe('paused');
+    wrapper.unmount();
   });
 });

@@ -328,11 +328,15 @@
               :last-synced-label="rememberedLogsLastSyncedLabel"
               :permission-state="rememberedLogsPermissionState"
               :folder-busy="rememberedLogsFolderBusy"
+              :live-sync-enabled="rememberedLogsLiveSyncEnabled"
+              :live-sync-status="rememberedLogsLiveSyncStatus"
               @select-files="handleEftLogsFiles"
               @link-folder="handleLinkEftLogsFolder"
               @sync-remembered="handleSyncRememberedEftLogs"
               @change-folder="handleChangeEftLogsFolder"
               @forget-folder="handleForgetEftLogsFolder"
+              @toggle-live-sync="handleToggleEftLiveSync"
+              @resume-live-sync="handleResumeEftLiveSync"
             />
             <UAlert
               v-if="eftLogsFolderAlert"
@@ -853,10 +857,6 @@
   import GenericCard from '@/components/ui/GenericCard.vue';
   import { eftLogAccountSuffix, useEftLogAccountNames } from '@/composables/useEftLogAccountNames';
   import { useProgressImportBlocked } from '@/composables/useGameModeSwitch';
-  import {
-    useRememberedEftLogsFolder,
-    type EftLogsDirectoryHandle,
-  } from '@/composables/useRememberedEftLogsFolder';
   import { useTurnstileWidget } from '@/composables/useTurnstile';
   import BugReportCard from '@/features/settings/BugReportCard.vue';
   import EftLogDropzone from '@/features/settings/EftLogDropzone.vue';
@@ -876,6 +876,7 @@
     useDataManagementSession,
     type DataManagementSession,
   } from '@/features/settings/useDataManagementSession';
+  import { useEftLogLiveSyncStore } from '@/stores/useEftLogLiveSyncStore';
   import {
     useMetadataStore,
     type MetadataStore,
@@ -904,6 +905,7 @@
   import { resolveTarkovDevProfileSource } from '@/utils/tarkovDevProfileSource';
   import { buildTarkovDevProfileUrl } from '@/utils/tarkovDevProfileUrl';
   import type { BackupImportTargetModes } from '@/composables/useDataBackup';
+  import type { EftLogsDirectoryHandle } from '@/composables/useRememberedEftLogsFolder';
   const TARKOV_DEV_ARENA_MODE = 'arena' as const;
   type DataManagementView = 'all' | 'imports' | 'backup' | 'eft-logs' | 'tarkov-dev';
   type TarkovDevRefetchMode = GameMode | typeof TARKOV_DEV_ARENA_MODE;
@@ -1130,40 +1132,36 @@
         totalSessionFolders: 0,
       }
   );
-  const rememberedLogsFolder = useRememberedEftLogsFolder(readEftLogsOwner);
-  watch(readEftLogsOwner, rememberedLogsFolder.reloadPrefs, { flush: 'sync' });
+  const liveLogsSyncStore = useEftLogLiveSyncStore();
+  const accountNames = useEftLogAccountNames(() => liveLogsSyncStore.prefs.accountAliases);
+  const rememberedLogsFolderSupported = computed(() => liveLogsSyncStore.supported);
+  const rememberedLogsFolderHandle = computed(() => liveLogsSyncStore.directory);
+  const rememberedLogsFolderName = computed(() => liveLogsSyncStore.rememberedFolderName);
+  const rememberedLogsPermissionState = computed(() => liveLogsSyncStore.permissionState);
+  const rememberedLogsFolderBusy = computed(() => liveLogsSyncStore.folderBusy);
+  const rememberedLogsLiveSyncEnabled = computed(() => liveLogsSyncStore.liveSyncEnabled);
+  const rememberedLogsLiveSyncStatus = computed(() => liveLogsSyncStore.status);
   let rememberedLogsPreview: {
     directory: EftLogsDirectoryHandle;
     owner: string | null;
     startedAt: number;
   } | null = null;
-  const accountNames = useEftLogAccountNames(() => rememberedLogsFolder.prefs.value.accountAliases);
-  const rememberedLogsFolderSupported = computed(() => rememberedLogsFolder.supported.value);
-  const rememberedLogsFolderHandle = computed(() => rememberedLogsFolder.directory.value);
-  const rememberedLogsFolderName = computed(
-    () => rememberedLogsFolder.directory.value?.name ?? null
-  );
-  const rememberedLogsPermissionState = computed(() => rememberedLogsFolder.permissionState.value);
-  const rememberedLogsFolderBusy = computed(() => rememberedLogsFolder.busy.value);
   const eftLogsPermissionDenied = ref(false);
   const editingAccountAlias = ref(false);
   const accountAliasDraft = ref('');
   const eftLogsFolderAlert = computed(() => {
     if (eftLogsPermissionDenied.value) return t('settings.log_import.folder_access_denied');
-    if (rememberedLogsFolder.error.value) return t('settings.log_import.folder_storage_error');
+    if (liveLogsSyncStore.folderError) return t('settings.log_import.folder_storage_error');
     return null;
   });
   const rememberedLogsLastSyncedLabel = computed(() => {
-    const ts = rememberedLogsFolder.prefs.value.lastSyncedAt;
+    const ts = liveLogsSyncStore.lastSyncedAt;
     return ts ? t('settings.log_import.last_synced_label', { time: formatDate(ts) }) : null;
   });
   const rememberedLogsAccountLabel = computed(() => {
-    const pinnedId = rememberedLogsFolder.prefs.value.pinnedAccountId;
+    const pinnedId = liveLogsSyncStore.pinnedAccountId;
     if (!pinnedId || pinnedId === UNIDENTIFIED_LOG_ACCOUNT) return null;
     return formatIdentifiedAccountName(pinnedId);
-  });
-  onMounted(() => {
-    if (rememberedLogsFolder.supported.value) void rememberedLogsFolder.load();
   });
   watch(
     () => eftLogsPreview.value?.availableAccounts,
@@ -1686,18 +1684,15 @@
     options: { full: boolean; remembered?: boolean }
   ) {
     if (!parseEftLogsDirectoryHandle) return;
-    rememberedLogsFolder.reloadPrefs();
-    const remembered =
-      options.remembered !== false && rememberedLogsFolder.directory.value === handle;
+    liveLogsSyncStore.reloadPrefs();
+    const remembered = options.remembered !== false && liveLogsSyncStore.directory === handle;
     rememberedLogsPreview = remembered
       ? { directory: handle, owner: readEftLogsOwner(), startedAt: Date.now() }
       : null;
-    const since = options.full
-      ? undefined
-      : (rememberedLogsFolder.prefs.value.lastSyncedAt ?? undefined);
+    const since = options.full ? undefined : (liveLogsSyncStore.prefs.lastSyncedAt ?? undefined);
     await parseEftLogsDirectoryHandle(handle, {
       since,
-      preferredAccountId: rememberedLogsFolder.prefs.value.pinnedAccountId,
+      preferredAccountId: liveLogsSyncStore.pinnedAccountId,
       isIncremental: !options.full && since !== undefined,
     });
     if (shouldShowEftLogsCleanupHelpToast.value) {
@@ -1712,7 +1707,7 @@
     if (isAnyImportActive.value) return;
     eftLogsPermissionDenied.value = false;
     try {
-      const handle = await rememberedLogsFolder.pickFolder({ remember });
+      const handle = await liveLogsSyncStore.linkFolder({ remember });
       if (!handle) return;
       await parseEftLogsFromDirectory(handle, { full: true, remembered: remember });
     } catch (err) {
@@ -1723,11 +1718,11 @@
     await handleLinkEftLogsFolder(remember);
   }
   async function handleSyncRememberedEftLogs(options: { full: boolean }) {
-    const handle = rememberedLogsFolder.directory.value;
+    const handle = liveLogsSyncStore.directory;
     if (!handle || isAnyImportActive.value) return;
     eftLogsPermissionDenied.value = false;
     try {
-      const granted = await rememberedLogsFolder.ensureReadPermission(handle);
+      const granted = await liveLogsSyncStore.ensureReadPermission(handle);
       if (!granted) {
         eftLogsPermissionDenied.value = true;
         return;
@@ -1743,7 +1738,25 @@
   }
   async function handleForgetEftLogsFolder() {
     eftLogsPermissionDenied.value = false;
-    await rememberedLogsFolder.forget();
+    await liveLogsSyncStore.forgetFolder();
+  }
+  async function handleToggleEftLiveSync(enabled: boolean) {
+    eftLogsPermissionDenied.value = false;
+    if (enabled) {
+      const started = await liveLogsSyncStore.enableLiveSync();
+      if (!started && liveLogsSyncStore.status === 'needs_permission') {
+        eftLogsPermissionDenied.value = true;
+      }
+    } else {
+      liveLogsSyncStore.disableLiveSync();
+    }
+  }
+  async function handleResumeEftLiveSync() {
+    eftLogsPermissionDenied.value = false;
+    const resumed = await liveLogsSyncStore.resumeWithPermission();
+    if (!resumed && liveLogsSyncStore.status === 'needs_permission') {
+      eftLogsPermissionDenied.value = true;
+    }
   }
   async function handleEftLogsFiles(files: File[]) {
     try {
@@ -1796,15 +1809,16 @@
     if (eftLogsDestinationError.value) return;
     const preview = eftLogsPreview.value;
     const selectedAccount = preview?.selectedAccount ?? null;
-    const accountCanAdvanceScan =
-      !eftLogsLastScanMeta.value.isIncremental ||
-      selectedAccount === rememberedLogsFolder.prefs.value.pinnedAccountId;
-    const advanceScan = accountCanAdvanceScan && isCompleteEftLogSelection(preview);
+    const advanceScan = canAdvanceEftLogScan(preview, selectedAccount);
     const source = rememberedLogsPreview;
+    const owner = readEftLogsOwner();
+    const resolvedKeys = resolvedUnknownLogEventKeys(preview);
     try {
       await confirmEftLogsImport(eftLogsTargetMode.value ?? currentImportableMode());
-      if (eftLogsImportState.value === 'success')
+      if (eftLogsImportState.value === 'success' && owner === readEftLogsOwner()) {
         completeEftLogsSync(source, selectedAccount, advanceScan);
+        liveLogsSyncStore.acknowledgeManualImport(resolvedKeys);
+      }
     } catch (err) {
       logger.error(
         'DataManagementCard: confirmEftLogsImport failed',
@@ -1813,6 +1827,21 @@
       );
       return;
     }
+  }
+  function resolvedUnknownLogEventKeys(preview: typeof eftLogsPreview.value): string[] {
+    const unknownKeys = new Set(
+      (preview?.events ?? [])
+        .filter((event) => event.mode === 'unknown')
+        .map((event) => event.eventKey)
+    );
+    return eftLogsEffectiveEvents.value
+      .map((event) => event.eventKey)
+      .filter((key) => unknownKeys.has(key));
+  }
+  function canAdvanceEftLogScan(preview: typeof eftLogsPreview.value, account: string | null) {
+    const accountCanAdvanceScan =
+      !eftLogsLastScanMeta.value.isIncremental || account === liveLogsSyncStore.pinnedAccountId;
+    return accountCanAdvanceScan && isCompleteEftLogSelection(preview);
   }
   function isCompleteEftLogSelection(preview: typeof eftLogsPreview.value) {
     return Boolean(
@@ -1831,13 +1860,13 @@
   ) {
     if (source && source.owner !== readEftLogsOwner()) return;
     if (account && account !== UNIDENTIFIED_LOG_ACCOUNT)
-      rememberedLogsFolder.setPinnedAccount(account);
+      liveLogsSyncStore.setPinnedAccount(account);
     if (advanceScan) recordRememberedLogsSync(source);
   }
   function recordRememberedLogsSync(source: typeof rememberedLogsPreview) {
-    if (!source || source.directory !== rememberedLogsFolder.directory.value) return;
+    if (!source || source.directory !== liveLogsSyncStore.directory) return;
     if (source.owner !== readEftLogsOwner()) return;
-    rememberedLogsFolder.recordLastSynced(source.startedAt);
+    liveLogsSyncStore.recordLastSynced(source.startedAt);
   }
   function formatIdentifiedAccountName(accountId: string): string {
     const resolved = accountNames.resolve(accountId);
@@ -1877,7 +1906,7 @@
     const resolved = accountNames.resolve(account.id);
     const badges: string[] = [];
     if (resolved?.source === 'linked') badges.push(t('settings.log_import.account_linked_badge'));
-    if (rememberedLogsFolder.prefs.value.pinnedAccountId === account.id) {
+    if (liveLogsSyncStore.pinnedAccountId === account.id) {
       badges.push(t('settings.log_import.account_pinned_badge'));
     }
     return badges.length > 0 ? `${base} (${badges.join(' · ')})` : base;
@@ -1885,13 +1914,13 @@
   function beginEditAccountAlias() {
     const account = selectedIdentifiedAccount.value;
     if (!account) return;
-    accountAliasDraft.value = rememberedLogsFolder.prefs.value.accountAliases[account.id] ?? '';
+    accountAliasDraft.value = liveLogsSyncStore.prefs.accountAliases[account.id] ?? '';
     editingAccountAlias.value = true;
   }
   function saveAccountAlias() {
     const account = selectedIdentifiedAccount.value;
     if (!account) return;
-    rememberedLogsFolder.setAccountAlias(account.id, accountAliasDraft.value);
+    liveLogsSyncStore.setAccountAlias(account.id, accountAliasDraft.value);
     editingAccountAlias.value = false;
   }
   const eftUnknownVersionKey = 'unknown';

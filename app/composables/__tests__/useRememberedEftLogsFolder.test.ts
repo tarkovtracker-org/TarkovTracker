@@ -131,12 +131,26 @@ describe('remembered EFT logs folder', () => {
       lastSyncedAt: 123,
       pinnedAccountId: '1111111',
       accountAliases: { '1111111': 'Main' },
+      liveSyncEnabled: false,
+      lastLiveEventAt: null,
+      recentLiveEventKeys: [],
+    });
+    picker.setLiveSyncEnabled(true);
+    picker.recordLiveSyncCheckpoint(['evt-1', 'evt-2', 'evt-1'], 456);
+    expect(useRememberedEftLogsFolder().prefs.value).toEqual({
+      lastSyncedAt: 123,
+      pinnedAccountId: '1111111',
+      accountAliases: { '1111111': 'Main' },
+      liveSyncEnabled: true,
+      lastLiveEventAt: 456,
+      recentLiveEventKeys: ['evt-1', 'evt-2'],
     });
     picker.setAccountAlias('1111111', null);
     expect(picker.prefs.value.accountAliases).toEqual({});
     userIdMock.current = userId === null ? 'other' : null;
     picker.reloadPrefs();
     expect(picker.prefs.value.lastSyncedAt).toBeNull();
+    expect(picker.prefs.value.liveSyncEnabled).toBe(false);
   });
   it('clears the scan watermark only when the pinned account changes', () => {
     const picker = useRememberedEftLogsFolder();
@@ -151,11 +165,16 @@ describe('remembered EFT logs folder', () => {
     localStorage.setItem(eftLogsSyncPrefsStorageKey(null), '{not json');
     expect(useRememberedEftLogsFolder().prefs.value.pinnedAccountId).toBeNull();
   });
-  it('clears the last sync time when the folder is forgotten', async () => {
+  it('clears the last sync time and live state when the folder is forgotten', async () => {
     const picker = useRememberedEftLogsFolder();
     await picker.remember(folder);
     picker.recordLastSynced(5);
+    picker.setLiveSyncEnabled(true);
+    picker.recordLiveSyncCheckpoint(['evt-1'], 9);
     await picker.forget();
     expect(picker.prefs.value.lastSyncedAt).toBeNull();
+    expect(picker.prefs.value.liveSyncEnabled).toBe(false);
+    expect(picker.prefs.value.lastLiveEventAt).toBeNull();
+    expect(picker.prefs.value.recentLiveEventKeys).toEqual([]);
   });
 });

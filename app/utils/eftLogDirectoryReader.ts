@@ -25,7 +25,7 @@ export interface EftLogDirectoryReadResult {
 }
 /** A long-running session can still append to logs, so recent folders stay in the incremental scan. */
 export const EFT_LOG_INCREMENTAL_OVERLAP_MS = 24 * 60 * 60 * 1000;
-const MAX_DEPTH = 4;
+export const EFT_LOG_DIRECTORY_MAX_DEPTH = 4;
 const MAX_ENUMERATED_ENTRIES = 100_000;
 const SESSION_FOLDER_PATTERN = /^log_(\d{4})\.(\d{2})\.(\d{2})_(\d{1,2})-(\d{2})-(\d{2})/i;
 const isArenaFolder = (name: string) => /^(?:log_)?arena(?:_|$)/i.test(name);
@@ -81,7 +81,7 @@ async function walkDirectory(
   for await (const entry of entriesOf(directory, walk, signal)) {
     const entryPath = `${path}/${entry.name}`;
     if (entry.kind === 'directory') {
-      if (depth < MAX_DEPTH && !isArenaFolder(entry.name)) {
+      if (depth < EFT_LOG_DIRECTORY_MAX_DEPTH && !isArenaFolder(entry.name)) {
         await walkDirectory(entry as FileSystemDirectoryHandle, entryPath, walk, signal, depth + 1);
       }
       continue;

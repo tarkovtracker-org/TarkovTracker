@@ -31,6 +31,9 @@ export function createEftLogRecordReader(consume: (text: string) => void, path: 
       pending = combined.slice(end);
       checkRecordLength(pending.length, path);
     },
+    peekPending(): string {
+      return pending;
+    },
     finish(): void {
       if (pending) consume(pending);
       pending = '';
