@@ -43,8 +43,7 @@ export interface EftLogLiveRecentUpdate {
   syncedAt: number;
 }
 type TickOwnership = { ownsSession: () => boolean; ownsUser: () => boolean };
-type BroadcastControl =
-  'controls_changed' | 'sync_requested' | 'folder_forgotten' | 'manual_import_saved';
+type BroadcastControl = 'controls_changed' | 'sync_requested' | 'folder_forgotten';
 type BroadcastPayload =
   | { type: BroadcastControl; tabId: string; owner: string | null }
   | { type: 'manual_import_saved'; tabId: string; owner: string | null; eventKeys: string[] }
