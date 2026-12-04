@@ -61,8 +61,6 @@ export const loadOtherPublicProfileModes = async (
 };
 const PROFILE_ID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-export const isProfileUserId = (value: unknown): value is string =>
-  typeof value === 'string' && PROFILE_ID_PATTERN.test(value);
 export function requireStreamerProfileParams(event: H3Event) {
   const userId = (getRouterParam(event, 'userId') || '').trim();
   const mode = getRouterParam(event, 'mode');

@@ -33,13 +33,6 @@ import {
   resolveSharedProfileHandle,
 } from '@/server/utils/sharedProfileHandle';
 import {
-  readCachedHandleDefaultMode,
-  readCachedHandleUserId,
-  writeCachedHandleDefaultMode,
-  writeCachedHandleUserId,
-  type SharedProfileHandleCacheContext,
-} from '@/server/utils/sharedProfileHandleCache';
-import {
   loadSharedProfileSupporterBadge,
   withSharedProfileSupporterBadge,
 } from '@/server/utils/sharedProfileSupporterBadge';
@@ -904,29 +897,6 @@ const toProfileResponse = (payload: SharedProfilePayload, isHandle: boolean) =>
         visibility: payload.visibility,
       }
     : payload;
-const resolveHandleUserId = async (
-  restFetch: (path: string) => Promise<Response>,
-  cache: SharedProfileHandleCacheContext,
-  handle: string
-): Promise<string> => {
-  const cached = await readCachedHandleUserId(cache, handle);
-  if (cached) return cached;
-  const userId = await resolveSharedProfileHandle(restFetch, handle);
-  await writeCachedHandleUserId(cache, handle, userId);
-  return userId;
-};
-const resolveHandleDefaultMode = async (
-  restFetch: (path: string) => Promise<Response>,
-  cache: SharedProfileHandleCacheContext,
-  handle: string,
-  userId: string
-): Promise<GameMode> => {
-  const cached = await readCachedHandleDefaultMode(cache, handle, userId);
-  if (cached) return cached;
-  const mode = await resolveDefaultSharedMode(restFetch, userId);
-  await writeCachedHandleDefaultMode(cache, handle, userId, mode);
-  return mode;
-};
 export default defineEventHandler(async (event) => {
   setResponseHeader(event, 'Cache-Control', 'no-store, max-age=0');
   const { identifier, handle, requestedMode } = readProfileTarget(event);
@@ -960,17 +930,9 @@ export default defineEventHandler(async (event) => {
     authHeader,
     isOwner: requesterUserId === identifier,
   });
-  const handleCache: SharedProfileHandleCacheContext = {
-    cache: sharedCacheHandle,
-    enabled: !isTestEnvironment,
-    ttlMs: sharedProfileCacheTtlMs,
-  };
-  const userId = handle ? await resolveHandleUserId(restFetch, handleCache, handle) : identifier;
-  const mode =
-    requestedMode ??
-    (await (handle
-      ? resolveHandleDefaultMode(restFetch, handleCache, handle, userId)
-      : resolveDefaultSharedMode(restFetch, userId)));
+  // Handle ownership can change even when the previous owner's profile remains public.
+  const userId = handle ? await resolveSharedProfileHandle(restFetch, handle) : identifier;
+  const mode = requestedMode ?? (await resolveDefaultSharedMode(restFetch, userId));
   const seasonNumber = await resolveGameModeSeason(mode, { supabaseUrl, supabaseServiceKey });
   const visibility = requesterUserId === userId && !handle ? 'owner' : 'public';
   const requestedModes = getRequestHeader(event, SHARED_PROFILE_MODES_HEADER) === '1';

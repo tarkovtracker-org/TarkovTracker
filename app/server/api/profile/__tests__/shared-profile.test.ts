@@ -1151,7 +1151,7 @@ describe('Shared Profile API', () => {
       expect(state.profileReads).toBe(2);
     });
   });
-  it('caches short-link lookups and public payloads without exposing the account id', async () => {
+  it('caches short-link progress without exposing the account id', async () => {
     await withSharedProfileCache(async () => {
       const state = createCachedProfileState();
       requestShortLink('default');
@@ -1166,12 +1166,12 @@ describe('Shared Profile API', () => {
       });
       expect(first).not.toHaveProperty('userId');
       expect(second).toEqual(first);
-      expect(state.handleLookups).toBe(1);
-      expect(state.modeLookups).toBe(1);
+      expect(state.handleLookups).toBe(2);
+      expect(state.modeLookups).toBe(2);
       expect(state.profileReads).toBe(1);
     });
   });
-  it('reuses the cached short-link account for an explicit mode request', async () => {
+  it('resolves the current short-link account even for an explicit mode request', async () => {
     await withSharedProfileCache(async () => {
       const state = createCachedProfileState();
       requestShortLink('default');
@@ -1182,22 +1182,21 @@ describe('Shared Profile API', () => {
       const explicit = await handler(mockEvent as H3Event);
       expect(explicit).toMatchObject({ mode: 'pve', visibility: 'public' });
       expect(explicit).not.toHaveProperty('userId');
-      expect(state.handleLookups).toBe(1);
+      expect(state.handleLookups).toBe(2);
       expect(state.modeLookups).toBe(1);
       expect(state.profileReads).toBe(2);
     });
   });
-  it('resolves the default mode again after a short link changes account', async () => {
-    await withSharedProfileCache(async (entries) => {
+  it('rejects a released handle and resolves its new owner with cached progress still warm', async () => {
+    await withSharedProfileCache(async () => {
       const state = createCachedProfileState();
       requestShortLink('default');
       mockFetch.mockImplementation(createCachedProfileFetch(state));
       const { default: handler } = await import('@/server/api/profile/[userId]/[mode].get');
       await handler(mockEvent as H3Event);
       expect(state.modeLookups).toBe(1);
-      for (const key of [...entries.keys()]) {
-        if (key.includes('user%3Arat_one')) entries.delete(key);
-      }
+      state.handleUserId = '';
+      await expect(handler(mockEvent as H3Event)).rejects.toMatchObject({ statusCode: 404 });
       state.handleUserId = '44444444-4444-4444-8444-444444444444';
       state.defaultMode = 'pve';
       const reclaimed = await handler(mockEvent as H3Event);
