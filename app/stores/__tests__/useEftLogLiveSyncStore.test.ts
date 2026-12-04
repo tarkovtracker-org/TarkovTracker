@@ -311,11 +311,12 @@ describe('useEftLogLiveSyncStore', () => {
   });
   it('requires pinning an account when multiple EFT accounts are detected and applies only that account', async () => {
     const handle = makeDirHandle('log_2026.03.01_10-00-00_1.2.0.0.47888', {
-      'application_000.log': [
-        '2026-03-01 10:00:00.000|1.2.0.0.47888|Info|application|Session mode: Regular',
-        '2026-03-01 10:00:01.000|1.2.0.0.47888|Info|application|SelectProfile ProfileId:aaa AccountId:1111111',
-        '2026-03-01 10:02:00.000|1.2.0.0.47888|Info|application|SelectProfile ProfileId:bbb AccountId:2222222',
-      ].join('\n'),
+      'application_000.log':
+        [
+          '2026-03-01 10:00:00.000|1.2.0.0.47888|Info|application|Session mode: Regular',
+          '2026-03-01 10:00:01.000|1.2.0.0.47888|Info|application|SelectProfile ProfileId:aaa AccountId:1111111',
+          '2026-03-01 10:02:00.000|1.2.0.0.47888|Info|application|SelectProfile ProfileId:bbb AccountId:2222222',
+        ].join('\n') + '\n',
       'push-notifications_000.log':
         questLine('evt-a', QUEST_1, 12, '2026-03-01 10:01:00.000') +
         questLine('evt-b', QUEST_2, 12, '2026-03-01 10:03:00.000'),
@@ -370,6 +371,9 @@ describe('useEftLogLiveSyncStore', () => {
     expect(hoisted.tarkovStore.saveProgressNow).toHaveBeenCalledTimes(2);
     expect(hoisted.tarkovStore.setTaskComplete).toHaveBeenCalledTimes(1);
     expect(folderState.prefs.value.recentLiveEventKeys).toContain('event:evt-retry');
+    expect(store.recentUpdates).toHaveLength(1);
+    expect(hoisted.toastAdd).toHaveBeenCalledTimes(1);
+    expect(hoisted.tarkovStore.addManualActivityEntries).toHaveBeenCalledTimes(1);
   });
   it('discards old-session events when the owner changes while loading the catalog', async () => {
     const handle = makeDirHandle('log_2026.03.01_10-00-00_1.2.0.0.47888', {
@@ -500,6 +504,55 @@ describe('useEftLogLiveSyncStore', () => {
     expect(store.status).toBe('unlinked');
     await store.forgetFolder();
     expect(post).toHaveBeenCalledWith(expect.objectContaining({ type: 'folder_forgotten' }));
+  });
+  it('does not start a queued watcher when mirrored state already shows sync paused', async () => {
+    let receive: ((event: MessageEvent) => void) | undefined;
+    let grant: ((lock: object) => Promise<void>) | undefined;
+    const request = vi.fn((_name: string, _options: unknown, onLock: typeof grant) => {
+      grant = onLock;
+      return Promise.resolve();
+    });
+    vi.stubGlobal('navigator', { locks: { request } });
+    vi.stubGlobal(
+      'BroadcastChannel',
+      class {
+        onmessage?: (event: MessageEvent) => void;
+        constructor() {
+          receive = (event) => this.onmessage?.(event);
+        }
+        postMessage() {}
+        close() {}
+      }
+    );
+    const handle = makeDirHandle('log_2026.03.01_10-00-00_1.2.0.0.47888', {});
+    setupRememberedFolder(handle, { liveSyncEnabled: true });
+    const store = useEftLogLiveSyncStore();
+    await store.hydrateOnStartup();
+    expect(request).toHaveBeenCalledOnce();
+    expect(store.isLeaderTab).toBe(false);
+    persistedPreferences = { ...DEFAULT_PREFS };
+    receive?.(
+      new MessageEvent('message', {
+        data: {
+          type: 'state_sync',
+          tabId: 'leader',
+          owner: null,
+          status: 'paused',
+          reviewReason: null,
+          detectedAccountIds: [],
+          lastCheckedAt: null,
+          recentUpdates: [],
+        },
+      })
+    );
+    receive?.(
+      new MessageEvent('message', {
+        data: { type: 'controls_changed', tabId: 'leader', owner: null },
+      })
+    );
+    void grant?.({});
+    expect(store.isLeaderTab).toBe(false);
+    expect(handle.values).not.toHaveBeenCalled();
   });
   it('stops the active watcher after a follower pauses live sync', async () => {
     let receive: ((event: MessageEvent) => void) | undefined;

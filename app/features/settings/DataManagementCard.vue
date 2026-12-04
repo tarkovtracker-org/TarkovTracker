@@ -1163,9 +1163,6 @@
     if (!pinnedId || pinnedId === UNIDENTIFIED_LOG_ACCOUNT) return null;
     return formatIdentifiedAccountName(pinnedId);
   });
-  onMounted(() => {
-    void liveLogsSyncStore.hydrateOnStartup();
-  });
   watch(
     () => eftLogsPreview.value?.availableAccounts,
     (accounts) => {

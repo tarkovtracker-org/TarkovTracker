@@ -117,6 +117,7 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
   let sessionGeneration = 0;
   let lockRequest: AbortController | null = null;
   let savePending = false;
+  let pendingAppliedTasks: ReturnType<typeof activityForDelta> = [];
   let pollTimer: ReturnType<typeof setInterval> | null = null;
   let observerDebounceTimer: ReturnType<typeof setTimeout> | null = null;
   let observer: BrowserFileSystemObserver | null = null;
@@ -152,6 +153,7 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
     tailer = null;
     pendingEvents = [];
     savePending = false;
+    pendingAppliedTasks = [];
   }
   function publishControl(type: BroadcastControl) {
     broadcast({ type, tabId: TAB_ID, owner: ownerKey() });
@@ -382,10 +384,9 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
     if (failure) throw failure;
     const syncedAt = Date.now();
     const appliedTasks = activityForDelta(delta);
-    if (appliedTasks.length) recordActivityEntries(appliedTasks, syncedAt);
-    if (!(await saveAndCheckpoint(seasonalSafe, ownsSession))) return false;
-    if (appliedTasks.length) announceSyncedTasks(appliedTasks, syncedAt);
-    return true;
+    recordActivityEntries(appliedTasks, syncedAt);
+    pendingAppliedTasks = [...pendingAppliedTasks, ...appliedTasks];
+    return saveAndCheckpoint(seasonalSafe, ownsSession);
   }
   function checkpoint(events: EftQuestImportEvent[]) {
     const latestEventAt = events.reduce(
@@ -403,6 +404,8 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
     if (!saved) throw new Error(t('settings.log_import.live_sync.save_failed'));
     checkpoint(events);
     savePending = false;
+    if (pendingAppliedTasks.length) announceSyncedTasks(pendingAppliedTasks, Date.now());
+    pendingAppliedTasks = [];
     return true;
   }
   function reportTickFailure(error: unknown) {
@@ -413,7 +416,9 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
     } else {
       status.value = 'error';
       errorMessage.value =
-        error instanceof Error && error.message ? error.message : 'Live log sync failed.';
+        error instanceof Error && error.message
+          ? error.message
+          : t('settings.log_import.live_sync.sync_failed');
     }
     publishState();
   }
@@ -506,22 +511,18 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
   async function startWatching(handle: EftLogsDirectoryHandle): Promise<void> {
     stopWatching();
     const generation = watchGeneration;
-    if (!tailer) createTailer();
     status.value = 'watching';
     publishState();
     const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined;
     if (!locks?.request) {
-      isLeaderTab.value = true;
-      startObserverAndPolling(handle, generation);
+      beginLeading(handle, generation);
       return;
     }
     const controller = new AbortController();
     lockRequest = controller;
     void locks
       .request(LOCK_NAME, { signal: controller.signal }, async (lock) => {
-        if (lock === null || generation !== watchGeneration) return;
-        isLeaderTab.value = true;
-        startObserverAndPolling(handle, generation);
+        if (lock === null || !beginLeading(handle, generation)) return;
         await new Promise<void>((resolve) => {
           releaseLockHandle = resolve;
         });
@@ -529,11 +530,17 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
       .catch((error) => {
         if (controller.signal.aborted) return;
         logger.warn('[EftLogLiveSync] Web Lock failed, falling back to local watcher:', error);
-        if (generation === watchGeneration && !isLeaderTab.value) {
-          isLeaderTab.value = true;
-          startObserverAndPolling(handle, generation);
-        }
+        if (!isLeaderTab.value) beginLeading(handle, generation);
       });
+  }
+  function beginLeading(handle: EftLogsDirectoryHandle, generation: number) {
+    if (generation !== watchGeneration) return false;
+    folder.reloadPrefs();
+    if (!folder.prefs.value.liveSyncEnabled) return false;
+    if (!pendingEvents.length && !savePending) createTailer();
+    isLeaderTab.value = true;
+    startObserverAndPolling(handle, generation);
+    return true;
   }
   function attachGlobalListeners(): void {
     if (listenersAttached || typeof globalThis === 'undefined') return;
@@ -584,14 +591,16 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
     recentUpdates.value = message.recentUpdates;
     folder.reloadPrefs();
   }
+  function stopDisabledWatcher(wasEnabled: boolean) {
+    if (wasEnabled || lockRequest || isLeaderTab.value) pauseWatching();
+  }
   function reconcileControls() {
     const { liveSyncEnabled: wasEnabled, pinnedAccountId: previousPin } = folder.prefs.value;
     folder.reloadPrefs();
     const { liveSyncEnabled: enabled, pinnedAccountId: pin } = folder.prefs.value;
     if (pin !== previousPin) clearPending();
-    if (wasEnabled && !enabled) pauseWatching();
+    if (!enabled) return stopDisabledWatcher(wasEnabled);
     if (
-      enabled &&
       (!wasEnabled || pin !== previousPin) &&
       folder.directory.value &&
       permissionState.value === 'granted'
@@ -701,7 +710,6 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
       publishState();
       return false;
     }
-    createTailer();
     await startWatching(handle);
     return true;
   }
@@ -728,7 +736,6 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
       publishState();
       return false;
     }
-    createTailer();
     await startWatching(handle);
     return true;
   }

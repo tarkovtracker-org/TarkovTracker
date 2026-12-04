@@ -41,6 +41,7 @@ interface SessionCandidate {
   timestamp: number | null;
 }
 const DEFAULT_MAX_SEEN_KEYS = 500;
+const READ_CHUNK_BYTES = 256 * 1024;
 const isArenaFolder = (name: string) => /^(?:log_)?arena(?:_|$)/i.test(name);
 function compareSessions(left: SessionCandidate, right: SessionCandidate): number {
   const leftTime = left.timestamp ?? -Infinity;
@@ -48,30 +49,25 @@ function compareSessions(left: SessionCandidate, right: SessionCandidate): numbe
   if (leftTime !== rightTime) return rightTime - leftTime;
   return right.name.localeCompare(left.name);
 }
-async function resolveLatestSession(root: EftLogDirectoryLike): Promise<SessionCandidate | null> {
+function directoryCandidate(handle: EftLogDirectoryLike): SessionCandidate {
+  return { handle, name: handle.name, timestamp: parseEftSessionFolderTimestamp(handle.name) };
+}
+function sessionCandidate(entry: FileSystemFileHandle | FileSystemDirectoryHandle) {
+  if (entry.kind !== 'directory' || isArenaFolder(entry.name) || !/^log_/i.test(entry.name))
+    return null;
+  return directoryCandidate(entry as unknown as EftLogDirectoryLike);
+}
+async function resolveSessions(root: EftLogDirectoryLike): Promise<SessionCandidate[]> {
   const sessions: SessionCandidate[] = [];
   let hasRootLogs = false;
   for await (const entry of root.values()) {
-    if (entry.kind === 'directory') {
-      if (!isArenaFolder(entry.name) && /^log_/i.test(entry.name)) {
-        sessions.push({
-          handle: entry as unknown as EftLogDirectoryLike,
-          name: entry.name,
-          timestamp: parseEftSessionFolderTimestamp(entry.name),
-        });
-      }
-    } else if (isEftImportLogFileName(`${root.name}/${entry.name}`)) {
+    const candidate = sessionCandidate(entry);
+    if (candidate) sessions.push(candidate);
+    else if (entry.kind === 'file' && isEftImportLogFileName(`${root.name}/${entry.name}`))
       hasRootLogs = true;
-    }
   }
-  if (sessions.length > 0) {
-    sessions.sort(compareSessions);
-    return sessions[0]!;
-  }
-  if (hasRootLogs) {
-    return { handle: root, name: root.name, timestamp: parseEftSessionFolderTimestamp(root.name) };
-  }
-  return null;
+  if (sessions.length) return sessions.sort(compareSessions);
+  return hasRootLogs ? [directoryCandidate(root)] : [];
 }
 async function collectSessionFiles(
   directory: EftLogDirectoryLike,
@@ -95,6 +91,9 @@ async function collectSessionFiles(
   }
   return collected;
 }
+function needsCompleteRoute(event: EftQuestImportEvent, routingCutoff: number): boolean {
+  return (knownQuestEventTime(event) ?? 0) >= routingCutoff;
+}
 function retainBoundedKey(set: Set<string>, key: string, maxSize: number): void {
   if (set.has(key)) return;
   if (set.size >= maxSize) {
@@ -116,6 +115,8 @@ export function createEftLogLiveTailer(options: EftLogLiveTailerOptions = {}) {
   }
   let sinceTimestamp = options.sinceTimestamp ?? null;
   let activeSessionName: string | null = null;
+  let pendingRead = false;
+  let awaitingRouting = false;
   let fileStates = new Map<string, FileTailState>();
   let cachedAccounts: string[] = [];
   let cachedHasMultiple = false;
@@ -132,6 +133,8 @@ export function createEftLogLiveTailer(options: EftLogLiveTailerOptions = {}) {
     cachedSelectedAccount = null;
     cachedAccountPreference = undefined;
     hadSessionRead = false;
+    pendingRead = false;
+    awaitingRouting = false;
   }
   function reset(nextSinceTimestamp?: number | null) {
     activeSessionName = null;
@@ -149,44 +152,71 @@ export function createEftLogLiveTailer(options: EftLogLiveTailerOptions = {}) {
       };
       fileStates.set(path, state);
     }
-    if (file.size === state.offset) return 0;
-    const slice = file.slice(state.offset, file.size);
-    const bytes = new Uint8Array(await slice.arrayBuffer());
-    const text = state.decoder.decode(bytes, { stream: true });
-    if (text) state.parser.push(text);
-    state.offset = file.size;
-    return bytes.byteLength;
+    const initialOffset = state.offset;
+    while (state.offset < file.size) {
+      const end = Math.min(state.offset + READ_CHUNK_BYTES, file.size);
+      const slice = file.slice(state.offset, end);
+      const bytes = new Uint8Array(await slice.arrayBuffer());
+      const text = state.decoder.decode(bytes, { stream: true });
+      if (text) state.parser.push(text);
+      state.offset = end;
+      pendingRead = true;
+    }
+    return state.offset - initialOffset;
+  }
+  function emptyTick(): EftLogLiveTailTickResult {
+    return {
+      sessionName: null,
+      bytesRead: 0,
+      newEvents: [],
+      detectedAccountIds: [],
+      hasMultipleAccounts: false,
+      selectedAccount: null,
+      hasUnknownModeEvents: false,
+    };
   }
   async function tick(
     root: EftLogDirectoryLike,
     tickOptions: EftLogLiveTailTickOptions = {}
   ): Promise<EftLogLiveTailTickResult> {
-    const latest = await resolveLatestSession(root);
+    const sessions = await resolveSessions(root);
+    const latest = sessions[0];
     if (!latest) {
-      activeSessionName = null;
-      resetSessionState();
-      return {
-        sessionName: null,
-        bytesRead: 0,
-        newEvents: [],
-        detectedAccountIds: [],
-        hasMultipleAccounts: false,
-        selectedAccount: null,
-        hasUnknownModeEvents: false,
-      };
+      reset();
+      return emptyTick();
     }
-    if (latest.name !== activeSessionName) {
-      activeSessionName = latest.name;
-      resetSessionState();
+    if (latest.name === activeSessionName) return readSession(latest, tickOptions);
+    return switchSession(sessions, latest, tickOptions);
+  }
+  async function switchSession(
+    sessions: SessionCandidate[],
+    latest: SessionCandidate,
+    tickOptions: EftLogLiveTailTickOptions
+  ) {
+    const previousIndex = sessions.findIndex((session) => session.name === activeSessionName);
+    const previous = sessions[previousIndex];
+    if (previous) {
+      const drained = await readSession(previous, tickOptions);
+      if (drained.newEvents.length || drained.hasUnknownModeEvents || awaitingRouting)
+        return drained;
     }
-    const files = await collectSessionFiles(latest.handle, latest.name);
+    const next = sessions[previousIndex - 1] ?? latest;
+    resetSessionState();
+    activeSessionName = next.name;
+    return readSession(next, tickOptions);
+  }
+  async function readSession(
+    session: SessionCandidate,
+    tickOptions: EftLogLiveTailTickOptions
+  ): Promise<EftLogLiveTailTickResult> {
+    const files = await collectSessionFiles(session.handle, session.name);
     let bytesRead = 0;
     for (const { path, handle } of files) {
       bytesRead += await readIncrementally(path, handle);
     }
     const preferredAccountId = tickOptions.preferredAccountId ?? null;
     const preferenceChanged = preferredAccountId !== cachedAccountPreference;
-    if (bytesRead === 0 && hadSessionRead && !preferenceChanged) {
+    if (!pendingRead && hadSessionRead && !preferenceChanged) {
       return {
         sessionName: activeSessionName,
         bytesRead: 0,
@@ -197,12 +227,17 @@ export function createEftLogLiveTailer(options: EftLogLiveTailerOptions = {}) {
         hasUnknownModeEvents: cachedHasUnknownMode,
       };
     }
-    return summarizeSession(bytesRead, preferredAccountId, tickOptions);
+    const result = summarizeSession(bytesRead, preferredAccountId, tickOptions);
+    pendingRead = false;
+    return result;
   }
   function parseSession(preferredAccountId: string | null, options: EftLogLiveTailTickOptions) {
     const snapshots: EftParsedLogFile[] = [];
+    let routingCutoff = Infinity;
     for (const state of fileStates.values()) {
-      snapshots.push(state.parser.snapshot());
+      const snapshot = state.parser.snapshot();
+      snapshots.push(snapshot);
+      routingCutoff = Math.min(routingCutoff, snapshot.pendingRoutingSince ?? Infinity);
     }
     const knownTaskIds = options.knownTaskIds
       ? [...options.knownTaskIds]
@@ -217,16 +252,19 @@ export function createEftLogLiveTailer(options: EftLogLiveTailerOptions = {}) {
             })
           ),
         ];
-    return parseEftLogsForQuestImport(snapshots, knownTaskIds, {
-      account: preferredAccountId ?? undefined,
-    });
+    return {
+      parsed: parseEftLogsForQuestImport(snapshots, knownTaskIds, {
+        account: preferredAccountId ?? undefined,
+      }),
+      routingCutoff,
+    };
   }
   function summarizeSession(
     bytesRead: number,
     preferredAccountId: string | null,
     options: EftLogLiveTailTickOptions
   ): EftLogLiveTailTickResult {
-    const parsed = parseSession(preferredAccountId, options);
+    const { parsed, routingCutoff } = parseSession(preferredAccountId, options);
     const detectedAccountIds = parsed.availableAccounts
       .map((account) => account.id)
       .filter((id) => id !== UNIDENTIFIED_LOG_ACCOUNT);
@@ -235,6 +273,13 @@ export function createEftLogLiveTailer(options: EftLogLiveTailerOptions = {}) {
     cachedSelectedAccount = parsed.selectedAccount;
     cachedAccountPreference = preferredAccountId;
     hadSessionRead = true;
+    const unread = parsed.events.filter((event) => {
+      if (sessionEventKeys.has(event.eventKey) || seenEventKeys.has(event.eventKey)) return false;
+      if (sinceTimestamp === null) return true;
+      const time = knownQuestEventTime(event);
+      return time !== null && time >= sinceTimestamp;
+    });
+    awaitingRouting = unread.some((event) => needsCompleteRoute(event, routingCutoff));
     const needsAccountSelection = preferredAccountId
       ? !detectedAccountIds.includes(preferredAccountId)
       : parsed.hasMultipleAccounts;
@@ -250,12 +295,7 @@ export function createEftLogLiveTailer(options: EftLogLiveTailerOptions = {}) {
         hasUnknownModeEvents: false,
       };
     }
-    const unseen = parsed.events.filter((event) => {
-      if (sessionEventKeys.has(event.eventKey) || seenEventKeys.has(event.eventKey)) return false;
-      if (sinceTimestamp === null) return true;
-      const time = knownQuestEventTime(event);
-      return time !== null && time >= sinceTimestamp;
-    });
+    const unseen = unread.filter((event) => !needsCompleteRoute(event, routingCutoff));
     const hasUnknownModeEvents = unseen.some((event) => event.mode === 'unknown');
     cachedHasUnknownMode = hasUnknownModeEvents;
     const newEvents = unseen.filter(isEligibleImportEvent);

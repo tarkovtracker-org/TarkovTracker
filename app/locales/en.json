@@ -3338,6 +3338,7 @@
       "scan_details_label": "Scan details",
       "live_sync": {
         "save_failed": "Quest progress could not be saved. Live sync will retry.",
+        "sync_failed": "Live log sync failed. Try syncing again.",
         "toggle_label": "Live Auto-Sync",
         "toggle_hint": "Watch your linked Logs folder and update quests automatically as you play.",
         "activity_detail": "Synced automatically from EFT logs",

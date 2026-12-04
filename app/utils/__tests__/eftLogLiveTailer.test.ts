@@ -82,6 +82,22 @@ describe('eftLogLiveTailer', () => {
       'event:third',
     ]);
   });
+  it('bounds each unread file slice while reading a large existing session', async () => {
+    const name = 'log_2026.03.01_10-00-00_1.2.0.0.47888';
+    const application = mutable(
+      '2026-03-01 10:00:00.000|1.2.0.0.47888|Info|application|Game client initialized\n'.repeat(
+        5000
+      )
+    );
+    const root = createMockDir('Logs', {
+      [name]: createMockDir(name, { 'application_000.log': application }),
+    });
+    const result = await createEftLogLiveTailer().tick(root);
+    expect(result.bytesRead).toBe(application.content.length);
+    expect(application.sliceSpy.mock.calls.length).toBeGreaterThan(1);
+    for (const [start, end] of application.sliceSpy.mock.calls)
+      expect((end ?? application.content.length) - (start ?? 0)).toBeLessThanOrEqual(256 * 1024);
+  });
   it('reads only newly appended byte slices and carries partial records across ticks', async () => {
     const appFile = mutable(`${modeLine('2026-03-01 10:00:00.000', 'Regular')}\n`);
     const notifFile = mutable('');
@@ -149,6 +165,7 @@ describe('eftLogLiveTailer', () => {
     expect(t2.newEvents.map((e) => [e.questId, e.status, e.mode])).toEqual([
       [questB, 'failed', 'pve'],
     ]);
+    notif1.content += questEventLine('last-before-restart', questA, 12, '2026-03-01 10:55:00.000');
     // Newer session folder appears (mid-play restart).
     sessions['log_2026.03.01_11-00-00_1.2.0.0.47888'] = createMockDir(
       'log_2026.03.01_11-00-00_1.2.0.0.47888',
@@ -159,11 +176,32 @@ describe('eftLogLiveTailer', () => {
         ),
       }
     );
+    const drain = await tailer.tick(root, { knownTaskIds: [questA, questB] });
+    expect(drain.sessionName).toBe('log_2026.03.01_10-00-00_1.2.0.0.47888');
+    expect(drain.newEvents.map((e) => e.eventKey)).toEqual(['event:last-before-restart']);
     const t3 = await tailer.tick(root, { knownTaskIds: [questA, questB] });
     expect(t3.sessionName).toBe('log_2026.03.01_11-00-00_1.2.0.0.47888');
     expect(t3.newEvents.map((e) => [e.questId, e.status, e.mode])).toEqual([
       [questA, 'started', 'pvp'],
     ]);
+  });
+  it('waits for a complete routing line before applying live quest evidence', async () => {
+    const name = 'log_2026.03.01_10-00-00_1.2.0.0.47888';
+    const application = mutable(modeLine('2026-03-01 10:00:00.000', 'Regular'));
+    const root = createMockDir('Logs', {
+      [name]: createMockDir(name, {
+        'application_000.log': application,
+        'push-notifications_000.log': mutable(
+          questEventLine('log-flush', questA, 12, '2026-03-01 10:05:00.000')
+        ),
+      }),
+    });
+    const tailer = createEftLogLiveTailer();
+    const waiting = await tailer.tick(root);
+    expect(waiting.newEvents).toEqual([]);
+    expect(waiting.hasUnknownModeEvents).toBe(false);
+    application.content += '\n';
+    expect((await tailer.tick(root)).newEvents.map((event) => event.mode)).toEqual(['pvp']);
   });
   it('skips events before sinceTimestamp and honors initialSeenKeys', async () => {
     const cutoff = Date.parse('2026-03-01T10:05:00.000Z');
@@ -197,7 +235,7 @@ describe('eftLogLiveTailer', () => {
               modeLine('2026-03-01 10:00:00.000', 'Regular'),
               loginLine('2026-03-01 10:00:01.000', '1111111'),
               loginLine('2026-03-01 10:02:00.000', '2222222'),
-            ].join('\n')
+            ].join('\n') + '\n'
           ),
           'push-notifications_000.log': mutable(
             questEventLine('evt-a', questA, 12, '2026-03-01 10:01:00.000') +
