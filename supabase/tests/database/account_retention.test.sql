@@ -1,5 +1,11 @@
 BEGIN;
-SELECT plan(86);
+SELECT plan(87);
+
+SELECT is(
+  (SELECT schedule FROM cron.job WHERE jobname = 'inactive-account-cleanup'),
+  '45 3 * * *',
+  'inactive account cleanup runs nightly at 03:45 UTC'
+);
 
 -- Each fixture has old Auth history; remove provisioning's freshly-created progress
 -- so eligibility tests measure the intended activity and billing evidence.
@@ -139,7 +145,7 @@ SELECT ok((SELECT pending_since IS NOT NULL FROM private.account_retention
   WHERE user_id = pg_temp.retention_user('inactive')), 'cleanup queues eligible account');
 SELECT is(private.delete_inactive_account(pg_temp.retention_user('inactive')), false,
   'new queue cannot bypass thirty-day grace');
--- Waiting accounts must not repeatedly consume a limited weekly batch.
+-- Waiting accounts must not repeatedly consume a limited batch.
 UPDATE auth.users SET created_at = now() - interval '5 years'
 WHERE id = pg_temp.retention_user('batch_wait');
 UPDATE auth.users SET created_at = now() - interval '4 years'

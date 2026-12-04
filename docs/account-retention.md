@@ -29,7 +29,9 @@ intervals, rather than fixed day counts, determine eligibility.
 ## Activity and cleanup implementation
 
 The [retention migration](../supabase/migrations/20260930003202_automate_inactive_account_cleanup.sql)
-owns the server activity clock, eligibility calculation, transactional cleanup, and weekly schedule.
+owns the server activity clock, eligibility calculation, and transactional cleanup. The
+[nightly schedule migration](../supabase/migrations/20261204015030_run_inactive_account_cleanup_nightly.sql)
+runs the existing job daily at 03:45 UTC.
 The [activity endpoint](../app/server/api/account/activity.post.ts) records authenticated use even
 when IP hashing is unavailable. [App initialization](../app/composables/useAppInitialization.ts)
 records startup and foreground use, with a per-account daily throttle and no hidden-tab timer.
@@ -47,10 +49,10 @@ short-lived telemetry is pruned; snapshots never manufacture a new activity date
 historical rows are rewritten by the migration. A missing supporter verification marker is an
 uncertainty hold, not a new benefit or proof of never supporting.
 
-Each weekly bounded batch first marks eligible accounts pending. Deletion requires at least 30 days
-pending plus a fresh eligibility check under the account lock. Waiting accounts leave batch
-capacity available for other eligible accounts. Activity or billing changes cancel
-pending status. This rollout recovery window is additional to the public eligibility period; an
+Each nightly batch processes up to 100 accounts across new pending entries and deletions.
+Deletion requires at least 30 days pending plus a fresh eligibility check under the account lock.
+Waiting accounts leave batch capacity available for other eligible accounts. Activity or billing
+changes cancel pending status. This rollout recovery window is additional to the public eligibility period; an
 email notification system is not implemented. Failed accounts roll back independently and yield
 priority to other candidates on subsequent runs.
 
@@ -121,10 +123,10 @@ reference was already cleared. The schema performs no production data backfill.
 Release and verify this change through the [deployment runbook](./runbook.md#deployment).
 Confirm the retention migration and changed billing webhook deployed successfully after merge.
 Checkout fails closed until its new eligibility RPC is available, so monitor the independent backend
-and frontend rollouts. Applying the migration installs the weekly schedule; the initial pending
-window prevents immediate deletion of historical accounts. Confirm deployed billing history and
-candidate evidence before that window ends. Legacy uncertain payment histories need authoritative Stripe
-reconciliation; do not convert unknown history to false in bulk.
+and frontend rollouts. The first nightly run can delete eligible accounts whose 30-day pending
+period has already elapsed. Check the deletion-ready count before rollout and compare it with the
+first run's audit. Legacy uncertain payment histories need authoritative Stripe reconciliation.
+Keep unknown histories protected until verified.
 
 Use `private.account_retention_deadline(uuid)` for restricted candidate assessment and
 `private.account_retention` for pending/error inspection. They are inaccessible to ordinary clients.
