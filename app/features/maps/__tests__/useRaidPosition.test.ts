@@ -107,6 +107,30 @@ describe('read-only raid position session', () => {
     await vi.advanceTimersByTimeAsync(1);
     expect(session.position.value?.x).toBe(-31.94);
   });
+  it('clears the previous map position and accepts only new captures in the same session', async () => {
+    await session.start();
+    entries.push(fakeFile(firstName));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(session.position.value?.x).toBe(-31.94);
+    const pendingListing = Promise.withResolvers<undefined>();
+    const previousMapCapture = fakeFile(secondName, Date.now() + 100);
+    values.mockImplementationOnce(async function* () {
+      yield previousMapCapture;
+      await pendingListing.promise;
+    });
+    await vi.advanceTimersByTimeAsync(500);
+    expect(previousMapCapture.getFile).toHaveBeenCalledOnce();
+    session.resetPosition();
+    expect(session.position.value).toBeNull();
+    pendingListing.resolve(undefined);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(session.position.value).toBeNull();
+    entries.push(fakeFile(secondName.replace('(10)', '(11)')));
+    await vi.advanceTimersByTimeAsync(500);
+    expect(session.status.value).toBe('watching');
+    expect(session.position.value?.x).toBe(51.3);
+    expect(picker).toHaveBeenCalledOnce();
+  });
   it('skips an unreadable capture and keeps watching for later positions', async () => {
     const unreadable = fakeFile(firstName);
     unreadable.getFile.mockRejectedValueOnce(new DOMException('File locked', 'NotReadableError'));

@@ -47,8 +47,9 @@ each scan before checking again. It waits 1,500 ms when a scan finds 1,000 or mo
 coordinates and heading from the filename and uses the file's modified time to order captures
 created since folder access was granted. Image contents, filenames, and position stay on the
 device. The Maps document runs without [session replay](../architecture.md#environment-variables).
-The watcher releases its directory handle when the player stops tracking, switches maps or modes,
-or leaves the Maps view.
+The watcher keeps the directory connection and Follow setting when the player switches maps.
+Switching maps clears the marker until the next screenshot. The watcher releases its directory
+handle when the player stops tracking, switches game modes, or leaves the Maps view.
 
 Pick the raid map manually. The **You** marker shows the position and heading from the last
 detected in-game screenshot. Its halo pulses when motion is enabled. Follow mode centers the map

@@ -710,11 +710,10 @@
   const mapRaidPosition = computed(() =>
     resolveTaskRouteView(route.path) === 'maps' ? raidPosition : undefined
   );
-  watch(
-    [mapRaidPosition, showMapDisplay, selectedMapId, () => metadataStore.currentGameMode],
-    raidPosition.stop,
-    { flush: 'sync' }
-  );
+  watch([mapRaidPosition, showMapDisplay, () => metadataStore.currentGameMode], raidPosition.stop, {
+    flush: 'sync',
+  });
+  watch(selectedMapId, raidPosition.resetPosition, { flush: 'sync' });
   const { getMapTimeLabel, mapTimeEntries } = useMapTime(getTaskMapView, tarkovTime);
   type MapClockPeriod = 'dawn' | 'day' | 'dusk' | 'night' | 'default';
   interface ClockEntryStyle {

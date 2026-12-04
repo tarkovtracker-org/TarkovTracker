@@ -30,6 +30,7 @@ describe('raid position control', () => {
       position,
       follow: ref(false),
       setFollow: vi.fn(),
+      resetPosition: vi.fn(),
       start: vi.fn(),
       stop: vi.fn(),
     };

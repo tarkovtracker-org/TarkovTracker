@@ -1153,7 +1153,7 @@ describe('tasks page', () => {
     await flushTransition();
     expect(wrapper.find('[data-testid="map-fullscreen-overlay"]').exists()).toBe(false);
   });
-  it('stops an active raid position session on map, mode, and route changes', async () => {
+  it('keeps raid tracking active across maps and stops on mode and route changes', async () => {
     const selectedMap = ref('map-1');
     const view = ref('maps');
     const previousProperties = Object.getOwnPropertyDescriptors(preferencesStoreMock);
@@ -1165,17 +1165,22 @@ describe('tasks page', () => {
       { id: 'map-1', name: 'Map One' },
       { id: 'map-2', name: 'Map Two' },
     ];
-    vi.stubGlobal(
-      'showDirectoryPicker',
-      vi.fn(async () => ({ values: async function* () {} }))
-    );
+    const picker = vi.fn(async () => ({ values: async function* () {} }));
+    vi.stubGlobal('showDirectoryPicker', picker);
     captureRaidSession.mockClear();
     try {
       await mountPage();
+      await wrapper.get('[data-testid="start-raid-position"]').trigger('click');
+      await flushPromises();
+      const session = captureRaidSession.mock.lastCall![0];
+      expect(session.status.value).toBe('watching');
+      session.setFollow(true);
+      selectedMap.value = 'map-2';
+      await nextTick();
+      expect(session.status.value).toBe('watching');
+      expect(session.follow.value).toBe(true);
+      expect(picker).toHaveBeenCalledOnce();
       for (const change of [
-        () => {
-          selectedMap.value = 'map-2';
-        },
         () => {
           metadataStoreMock.currentGameMode = 'pve';
         },
@@ -1185,7 +1190,6 @@ describe('tasks page', () => {
       ]) {
         await wrapper.get('[data-testid="start-raid-position"]').trigger('click');
         await flushPromises();
-        const session = captureRaidSession.mock.lastCall![0];
         expect(session.status.value).toBe('watching');
         change();
         await nextTick();

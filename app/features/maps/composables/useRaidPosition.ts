@@ -17,7 +17,7 @@ interface RaidPosition extends RaidScreenshotPosition {
 }
 interface ScreenshotSession {
   directory: ScreenshotDirectory;
-  startedAt: number;
+  captureSince: number;
   seen: Set<string>;
   currentNames: Set<string>;
   pollInterval: number;
@@ -41,7 +41,7 @@ async function readNewScreenshot(
   try {
     const { lastModified: capturedAt } = await file.getFile();
     session.currentNames.add(file.name);
-    return capturedAt >= session.startedAt ? { ...position, capturedAt } : null;
+    return { ...position, capturedAt };
   } catch {
     // A file can still be writing. Leave it unprocessed so the next scan can retry it.
     return null;
@@ -49,6 +49,9 @@ async function readNewScreenshot(
 }
 function latestPosition(candidate: RaidPosition | null, previous: RaidPosition | null) {
   return candidate && candidate.capturedAt >= (previous?.capturedAt ?? 0) ? candidate : previous;
+}
+function positionSince(position: RaidPosition | null, captureSince: number) {
+  return position && position.capturedAt >= captureSince ? position : null;
 }
 async function considerEntry(
   session: ScreenshotSession,
@@ -91,6 +94,10 @@ export function useRaidPosition() {
   function setFollow(enabled: boolean) {
     follow.value = enabled;
   }
+  function resetPosition() {
+    if (session) session.captureSince = Date.now() + 1;
+    position.value = null;
+  }
   function stop() {
     generation += 1;
     clearTimer();
@@ -115,7 +122,7 @@ export function useRaidPosition() {
     scanning = current;
     try {
       const latest = await scanScreenshots(current, position.value);
-      if (session === current) position.value = latest;
+      if (session === current) position.value = positionSince(latest, current.captureSince);
     } catch {
       if (session === current) setError();
     } finally {
@@ -143,7 +150,7 @@ export function useRaidPosition() {
     if (request !== generation) return;
     session = {
       directory,
-      startedAt: Date.now(),
+      captureSince: Date.now(),
       seen: new Set(),
       currentNames: new Set(),
       pollInterval: POLL_INTERVAL_MS,
@@ -167,6 +174,6 @@ export function useRaidPosition() {
     }
   );
   onScopeDispose(stop);
-  return { supported, status, position, follow, setFollow, start, stop };
+  return { supported, status, position, follow, setFollow, resetPosition, start, stop };
 }
 export type RaidPositionSession = ReturnType<typeof useRaidPosition>;
