@@ -1,0 +1,101 @@
+import { mount } from '@vue/test-utils';
+import { describe, expect, it, vi } from 'vitest';
+import { computed, ref, shallowRef } from 'vue';
+import MapRaidPositionControl from '@/features/maps/MapRaidPositionControl.vue';
+import type { RaidPositionSession } from '@/features/maps/composables/useRaidPosition';
+vi.mock('vue-i18n', () => ({
+  useI18n: () => ({
+    locale: ref('en-US'),
+    t: (key: string, args?: { time: string }) => (args ? `${key} ${args.time}` : key),
+  }),
+}));
+const stubs = {
+  UPopover: { template: '<div><slot /><slot name="content" /></div>' },
+  UButton: { template: '<button><slot /></button>' },
+  UIcon: true,
+  UCheckbox: {
+    emits: ['update:modelValue'],
+    template:
+      '<input type="checkbox" @change="$emit(\'update:modelValue\', $event.target.checked)" />',
+  },
+  USwitch: {
+    emits: ['update:modelValue'],
+    template: '<button @click="$emit(\'update:modelValue\', true)" />',
+  },
+};
+describe('raid position control', () => {
+  it('shows folder, capture and failure states and forwards the controls', async () => {
+    const available = ref(false);
+    const supported = computed(() => available.value);
+    const status = ref<'idle' | 'connecting' | 'watching' | 'error'>('idle');
+    const position = shallowRef<RaidPositionSession['position']['value']>(null);
+    const folder = ref<string | null>(null);
+    const needsPermissionClick = ref(false);
+    const session = {
+      supported,
+      status,
+      position,
+      follow: ref(false),
+      setFollow: vi.fn(),
+      resetPosition: vi.fn(),
+      start: vi.fn(),
+      stop: vi.fn(),
+      reconnect: vi.fn(),
+      needsPermissionClick: computed(() => needsPermissionClick.value),
+      rememberedFolder: computed<string | null>(() => folder.value),
+      folderStorageBusy: ref(false),
+      folderStorageError: ref<'remember' | 'forget' | null>(null),
+      forgetFolder: vi.fn(),
+    };
+    const wrapper = mount(MapRaidPositionControl, { props: { session }, global: { stubs } });
+    try {
+      expect(wrapper.find('[data-testid="map-raid-position-toggle"]').exists()).toBe(false);
+      available.value = true;
+      await wrapper.vm.$nextTick();
+      await wrapper.findAll('button').at(-1)!.trigger('click');
+      expect(session.start).toHaveBeenCalledExactlyOnceWith(false);
+      await wrapper.get('input[type="checkbox"]').setValue(true);
+      await wrapper.findAll('button').at(-1)!.trigger('click');
+      expect(session.start).toHaveBeenLastCalledWith(true);
+      folder.value = 'Screenshots';
+      await wrapper.vm.$nextTick();
+      const clickAction = (key: string) =>
+        wrapper
+          .findAll('button')
+          .find((button) => button.text() === `maps.raid_position.${key}`)!
+          .trigger('click');
+      await clickAction('reconnect');
+      expect(session.reconnect).toHaveBeenCalledOnce();
+      needsPermissionClick.value = true;
+      await wrapper.vm.$nextTick();
+      await clickAction('allow_read_access');
+      expect(session.reconnect).toHaveBeenCalledTimes(2);
+      await clickAction('forget_folder');
+      expect(session.forgetFolder).toHaveBeenCalledOnce();
+      session.folderStorageError.value = 'forget';
+      await wrapper.vm.$nextTick();
+      expect(wrapper.get('[role="alert"]').text()).toBe('maps.raid_position.forget_folder_error');
+      session.folderStorageError.value = 'remember';
+      await wrapper.vm.$nextTick();
+      expect(wrapper.get('[role="alert"]').text()).toBe('maps.raid_position.remember_folder_error');
+      session.folderStorageError.value = null;
+      status.value = 'watching';
+      await wrapper.vm.$nextTick();
+      expect(wrapper.get('[role="status"]').text()).toContain('maps.raid_position.waiting');
+      position.value = { x: 0, y: 0, z: 0, heading: 0, capturedAt: 1 };
+      await wrapper.vm.$nextTick();
+      expect(wrapper.get('[role="status"]').text()).toMatch(
+        /maps\.raid_position\.last_screenshot .+:\d{2}/
+      );
+      await wrapper.findAll('button').at(-2)!.trigger('click');
+      expect(session.setFollow).toHaveBeenCalledWith(true);
+      await wrapper.findAll('button').at(-1)!.trigger('click');
+      expect(session.stop).toHaveBeenCalledOnce();
+      status.value = 'error';
+      await wrapper.vm.$nextTick();
+      expect(wrapper.get('[role="alert"]').classes()).toContain('text-error-400');
+    } finally {
+      wrapper.unmount();
+    }
+  });
+});

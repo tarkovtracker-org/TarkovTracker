@@ -29,7 +29,11 @@ See [legacy retirement](../runbook.md#legacy-pvppve-storage-retirement) for the 
 5. Profile visibility comes from the requested normalized row. Persistent-mode sharing mirrors
    old preference columns both ways during compatibility, but a missing row is private. Public
    and teammate reads check authorization first. Shared-profile reads use HTTPS-normalized
-   Supabase URLs and an 8-second deadline through body consumption. Failure cancels sibling reads. Timeouts return 504.
+   Supabase URLs and an 8-second deadline through body consumption. Failure cancels sibling
+   reads. Timeouts return 504. Cached UUID responses recheck the requested mode's visibility.
+   The profile page requests navigation with the `x-tarkovtracker-profile-modes: 1` header. Successful public
+   responses can list public PvP/PvE at season 0 and public Seasonal in the current database
+   season. Each optional navigation lookup has a 600 ms deadline.
 6. Align app `ACTIVE_SEASON` with the database. A new season uses a fresh row and keeps history
    isolated. Verify the database flip before deploying matching app constants in the no-write gap.
    Backup v2 preserves the season stamp and can restore persistent modes from an older backup.
@@ -64,6 +68,8 @@ profiles (gateway, teams, sharing, overlays, Realtime) can never see or mix its 
 
 - `supabase/migrations/20260804043342_normalize_game_mode_progress_and_add_seasonal.sql` — schema,
   RLS, compatibility triggers, `team_member_mode_summary`, sync/sharing/prestige RPCs
+- `supabase/migrations/20261203155438_project_saved_task_identities.sql` — canonical team counts,
+  prestige archive creation, and owner-only history summaries
 - `supabase/migrations/20260830130000_harden_client_progress_access.sql` — authenticated progress
   sync limits, client mutation revocation, and mode-scoped legacy teammate progress RPC
 - `supabase/migrations/20261018203633_drop_legacy_progress_columns.sql` - removes only the two
@@ -170,6 +176,12 @@ and DELETE on every table; existing RPC/trigger owners keep their access.
 | `teams`                 | SELECT                       | Team store/listener; team mutation RPCs/Edge Functions write                                              |
 | `account_deletion_jobs` | SELECT (admins through RLS)  | Operational admin inspection; account-deletion Edge Function and claim/fencing RPCs write                 |
 
+The archive/reset RPC resolves retired quest IDs before storing a new prestige run and computes
+the affected quest totals from that projection. Owner-authorized history reads use the
+`prestige_run_history` view to project those totals for older archives without editing recorded
+snapshots. During schema rollout the client can read the existing summary if PostgREST cannot
+yet see the view. The view applies the same owner RLS as the archive table.
+
 The grants are enforced by `supabase/migrations/20261007050105_harden_remaining_client_table_access.sql`
 and covered by `supabase/tests/database/client_table_access.test.sql`. Table and column access are
 checked independently, including inherited/PUBLIC grants and actual owner/outsider operations.
@@ -269,9 +281,49 @@ selection, keep originals through comparison, and sanitize the final row even wi
 
 Deploy the empty ledger before enabling the Worker flag. Publish and validate the immutable
 contracts release, then update Tracker dependency and Worker source pins in a separate consumer
-PR. Propagate aliases with tasks-core through live/precomputed readers and every progress,
-profile, archive, backup, import and sharing path before reconciliation. Preserve source clocks.
-Project pinned/hidden preferences per mode without rewriting the global list. After parity,
-activate the Worker and verified aliases with matching catalog IDs and a reviewed forward
-migration. Retain activated aliases permanently, refresh caches, verify an old-client write
-and fresh read. See the [data and progress roadmap](../roadmap.md#data-and-progress).
+PR. The browser reads the ledger from tasks-core. Signed-in startup and realtime snapshot
+reconciliation wait for it when placeholder keys are present. Those paths apply the shared
+identity rules to the original entry clocks before applying results. Availability confirmations
+are deduplicated by canonical ID before imposing the final count and byte limits.
+Cached task-core data cannot establish that the ledger is empty. Startup keeps the original
+recovery copies so it can rerun the merge if only the cloud copy reveals a placeholder ID.
+Recovery retains both identity keys and the extra confirmation candidates until the cloud merge.
+
+Pinned quests, quests hidden from lists, and quests hidden from the map use the loaded mode's
+catalog to display saved task IDs. Loading a catalog preserves the saved lists. Cached task
+aliases that differ from the verified ledger trigger a background check against the live task
+catalog. The request must still be active, with the same mode, task-core revision, and purge
+generation. During cached startup, the request must also belong to the current startup owner.
+A failed check leaves the cached catalog and saved preferences available. An explicit toggle or
+visibility action matches both the quest's retired and canonical IDs in that mode.
+
+Guest startup applies a verified ledger to the saved device copy under the progress write lock.
+The rewrite preserves edit clocks, reset epochs and unrelated modes. Edits queued during the
+commit are replayed using the replacement IDs. Earlier guest saves retain confirmation candidates
+needed to collapse duplicate IDs before applying the final limits. A missing ledger or failed
+rewrite leaves the original device copy available for recovery and the normal sign-in flow.
+
+Portable backup imports and device recovery restores resolve quest IDs for the selected modes
+using the verified catalog. The parser keeps confirmation candidates until the restore can collapse
+old and new IDs and apply the normal storage limits. Portable exports use current quest IDs when
+the catalog is available and keep the saved IDs when the catalog is offline. Device recovery
+archives and retained progress copies keep their original IDs on export. Re-imported retained
+copies keep confirmation candidates until explicitly restored. Restoring an eligible copy
+resolves its IDs before replacing active progress.
+
+Public UUID profiles omit the display name when sharing preferences cannot be
+read, including when serving cached progress. Handle routes require readable sharing preferences before returning a
+public profile.
+
+Shared profile routes project saved quest records with the mode-scoped overlay ledger before
+deriving failed quests or applying confirmation bounds. Streamer metrics also reconcile profile
+progress against the paired task catalogs they use for their calculations. The browser profile uses
+the selected mode's task catalog. Teammate hydration and live updates retain saved records with
+placeholder IDs for projection when the ledger arrives. These reads never update saved
+progress or rewrite historical events.
+
+Before activation, cover the remaining progress, archive and sharing readers. Preserve
+source clocks throughout. Once those paths agree, activate the Worker and verified aliases with
+matching catalog IDs and a reviewed forward migration. Retain activated aliases permanently,
+refresh caches, and verify an old-client write and a fresh read. See
+the [data and progress roadmap](../roadmap.md#data-and-progress).

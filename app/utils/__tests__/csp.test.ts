@@ -20,6 +20,13 @@ const getDirectiveSources = (csp: string, directive: string): string[] => {
     .filter(Boolean);
 };
 describe('nuxt.config CSP', () => {
+  it('allows the configured snapshot origin on the app', () => {
+    const csp = buildAppContentSecurityPolicy({
+      leaderboardBaseUrl: 'https://leaderboards.example.com/public',
+    });
+    expect(getDirectiveSources(csp, 'connect-src')).toContain('https://leaderboards.example.com');
+    expect(getConnectSrcSources()).not.toContain('https://leaderboards.example.com');
+  });
   it('includes runtime backend origins in connect-src', () => {
     const connectSources = getConnectSrcSources({
       clientLogSinkUrl: 'https://logs.example.com/v1/collect',

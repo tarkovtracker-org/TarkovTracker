@@ -1,6 +1,6 @@
 <template>
   <label
-    class="flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-sm hover:bg-white/5"
+    class="hover:bg-state-hover flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-sm"
     :class="row.selected ? '' : 'opacity-60'"
   >
     <input

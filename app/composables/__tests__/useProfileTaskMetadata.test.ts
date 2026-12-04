@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { emptyTaskIdAliases } from '@tarkovtracker/progress-contracts/taskIdAliases';
 import { flushPromises } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -49,6 +50,7 @@ describe('profile mode metadata', () => {
       if (type === 'tasks-objectives')
         return (key === scopedKey ? fresh : staleRead.promise) as never;
       if (type === 'prestige') return { prestige: [] } as never;
+      if (type === 'hideout') return { hideoutStations: [] } as never;
       return { editions: [], storyChapters: [] } as never;
     });
     const fetch = vi.fn(
@@ -106,6 +108,7 @@ describe('profile mode metadata', () => {
         return { tasks: [{ id: 'task', name: 'Task' }], maps: [], traders: [] } as never;
       if (type === 'tasks-objectives') return (key === scopedKey ? fresh : null) as never;
       if (type === 'prestige') return { prestige: [] } as never;
+      if (type === 'hideout') return { hideoutStations: [] } as never;
       return { editions: [], storyChapters: [] } as never;
     });
     vi.spyOn(asyncUtils, 'delay').mockResolvedValue();
@@ -154,6 +157,7 @@ describe('profile mode metadata', () => {
           tasks: [{ id: 'task', objectives: [{ id: requested === key ? 'fresh' : 'stale' }] }],
         } as never;
       if (type === 'prestige') return { prestige: [] } as never;
+      if (type === 'hideout') return { hideoutStations: [] } as never;
       return { editions: [], storyChapters: [] } as never;
     });
     const fetch = vi.fn();
@@ -183,6 +187,7 @@ describe('profile mode metadata', () => {
           if (url.endsWith('/tasks-core'))
             return { data: { tasks: [{ id: 'task', name: 'Task' }], maps: [], traders: [] } };
           if (url.endsWith('/tasks-objectives')) return { data: { tasks: [] } };
+          if (url.endsWith('/hideout')) return { data: { hideoutStations: [] } };
           if (url.endsWith('/prestige')) return { data: { prestige: [] } };
           return { data: { editions: [], storyChapters: [chapter] } };
         })
@@ -213,6 +218,7 @@ describe('profile mode metadata', () => {
         return { data: { tasks: [{ id: 'task', name: 'Task' }], maps: [], traders: [] } };
       if (url.endsWith('/tasks-objectives'))
         return { data: { tasks: [{ id: 'task', objectives: [{ id: 'objective' }] }] } };
+      if (url.endsWith('/hideout')) return { data: { hideoutStations: [] } };
       if (url.endsWith('/prestige')) return { data: { prestige: [] } };
       return { data: { editions: [], storyChapters: [] } };
     });
@@ -234,6 +240,7 @@ describe('profile mode metadata', () => {
       if (url.endsWith('/tasks-core'))
         return { data: { tasks: [{ id: 'task', name: 'Task' }], maps: [], traders: [] } };
       if (url.endsWith('/tasks-objectives')) return { data: { tasks: [] } };
+      if (url.endsWith('/hideout')) return { data: { hideoutStations: [] } };
       if (url.endsWith('/prestige')) return { data: { prestige: [] } };
       return { data: { editions: [], storyChapters: [] } };
     });
@@ -268,6 +275,7 @@ describe('profile mode metadata', () => {
         if (url.endsWith('/tasks-core'))
           return { data: { tasks: [{ id: 'task' }], maps: [], traders: [] } };
         if (url.endsWith('/tasks-objectives')) return { data: { tasks: [] } };
+        if (url.endsWith('/hideout')) return { data: { hideoutStations: [] } };
         if (url.endsWith('/prestige')) return { data: { prestige: [] } };
         return { data: { editions: [], storyChapters: [{ id: 'incomplete' }] } };
       })
@@ -289,6 +297,7 @@ describe('profile mode metadata', () => {
       vi.fn(async (url: string) => {
         if (url.endsWith('/tasks-core')) return ++coreRequests === 1 ? old.promise : fresh.promise;
         if (url.endsWith('/tasks-objectives')) return { data: { tasks: [] } };
+        if (url.endsWith('/hideout')) return { data: { hideoutStations: [] } };
         if (url.endsWith('/prestige')) return { data: { prestige: [] } };
         return { data: { editions: [], storyChapters: [] } };
       })
@@ -327,6 +336,7 @@ describe('profile mode metadata', () => {
       if (url.endsWith('/tasks-core'))
         return { data: { tasks: [{ id: 'task', name }], maps: [], traders: [] } };
       if (url.endsWith('/tasks-objectives')) return { data: { tasks: [] } };
+      if (url.endsWith('/hideout')) return { data: { hideoutStations: [] } };
       if (url.endsWith('/prestige')) return { data: { prestige: [] } };
       return { data: { editions: [], storyChapters: [] } };
     });
@@ -350,6 +360,33 @@ describe('profile mode metadata', () => {
     expect(result.tasks.value[0]?.name).toBe('Task');
     scope.stop();
   });
+  it('projects the ledger from task core into the selected mode and clears it on a mode switch', async () => {
+    const task = '111111111111111111111111';
+    const ledger = emptyTaskIdAliases();
+    ledger.modes.regular.tasks.placeholder_quest = task;
+    const mode = ref<GameMode>('pvp');
+    vi.stubGlobal(
+      '$fetch',
+      vi.fn(async (url: string, options: { query: { gameMode: string } }) => {
+        const id = options.query.gameMode === 'regular' ? task : 'pve_task';
+        if (url.endsWith('tasks-core')) return { data: { tasks: [{ id }], taskIdAliases: ledger } };
+        if (url.endsWith('tasks-objectives')) return { data: { tasks: [{ id, objectives: [] }] } };
+        if (url.endsWith('/hideout')) return { data: { hideoutStations: [] } };
+        if (url.endsWith('prestige')) return { data: { prestige: [] } };
+        return { data: { editions: [], storyChapters: [] } };
+      })
+    );
+    const scope = effectScope();
+    const result = scope.run(() => useProfileTaskMetadata(mode, ref('en')))!;
+    await flushPromises();
+    expect(result.tasks.value[0]?.id).toBe(task);
+    expect(result.taskAliases.value).toEqual(ledger.modes.regular);
+    mode.value = 'pve';
+    await flushPromises();
+    expect(result.tasks.value[0]?.id).toBe('pve_task');
+    expect(result.taskAliases.value).toBeUndefined();
+    scope.stop();
+  });
   it('requests the selected mode and ignores responses from an obsolete mode', async () => {
     const old = createDeferred<object>();
     const mode = ref<GameMode>('pvp');
@@ -362,6 +399,10 @@ describe('profile mode metadata', () => {
       if (url.includes('tasks-objectives'))
         return Promise.resolve({
           data: { tasks: [{ id: 'pve', objectives: [{ id: 'pve-objective' }] }] },
+        });
+      if (url.endsWith('/hideout'))
+        return Promise.resolve({
+          data: { hideoutStations: [{ id: 'pve-station', name: 'PvE station', levels: [] }] },
         });
       if (url.includes('prestige')) return Promise.resolve({ data: { prestige: [] } });
       return Promise.resolve({ data: { editions: [], storyChapters: [] } });
@@ -383,11 +424,53 @@ describe('profile mode metadata', () => {
     expect(result.tasks.value).toEqual([
       expect.objectContaining({ id: 'pve', objectives: [{ id: 'pve-objective' }] }),
     ]);
-    old.resolve({ data: { tasks: [{ id: 'pvp' }] } });
+    expect(fetch).toHaveBeenCalledWith(
+      '/api/tarkov/hideout',
+      expect.objectContaining({ query: { gameMode: 'pve' } })
+    );
+    old.resolve({
+      data: {
+        tasks: [{ id: 'pvp' }],
+        hideoutStations: [{ id: 'pvp-station', name: 'PvP station', levels: [] }],
+      },
+    });
     await flushPromises();
     expect(result.tasks.value[0]?.id).toBe('pve');
+    expect(result.hideoutStations.value?.map(({ id }) => id)).toEqual(['pve-station']);
+    expect(useMetadataStore().hideoutStations).toEqual([]);
     scope.stop();
   });
+  it.each([null, { id: 'level', level: 1, itemRequirements: {} }])(
+    'refreshes a cached hideout catalog with a malformed level: %j',
+    async (level) => {
+      const hideoutStations = [{ id: 'station', name: 'Station', levels: [] }];
+      vi.mocked(cache.getCachedData).mockImplementation(async (type) => {
+        if (type === 'hideout')
+          return { hideoutStations: [{ id: 'stale', levels: [level] }] } as never;
+        if (type === 'tasks-core') return { tasks: [], maps: [], traders: [] } as never;
+        if (type === 'tasks-objectives') return { tasks: [] } as never;
+        if (type === 'prestige') return { prestige: [] } as never;
+        return { editions: [], storyChapters: [] } as never;
+      });
+      const fetch = vi.fn(async () => ({ data: { hideoutStations } }));
+      vi.stubGlobal('$fetch', fetch);
+      const scope = effectScope();
+      const result = scope.run(() => useProfileTaskMetadata(ref<GameMode>('pve'), ref('en')))!;
+      await flushPromises();
+      expect(fetch).toHaveBeenCalledOnce();
+      expect(result.hideoutStations.value).toEqual(hideoutStations);
+      expect(result.error.value).toBeNull();
+      expect(cache.setCachedData).toHaveBeenCalledWith(
+        'hideout',
+        'neutral-v1-pve',
+        'en',
+        { hideoutStations },
+        expect.any(Number),
+        expect.any(Function)
+      );
+      scope.stop();
+    }
+  );
   it('retains task metadata when independent prestige and overlay resources fail', async () => {
     vi.stubGlobal(
       '$fetch',
@@ -441,6 +524,7 @@ describe('profile mode metadata', () => {
     accessGate.pending = clearance.promise;
     const fetch = vi.fn((url: string) => {
       if (url.includes('tasks-')) return Promise.resolve({ data: { tasks: [{ id: 'task' }] } });
+      if (url.endsWith('/hideout')) return { data: { hideoutStations: [] } };
       if (url.includes('prestige')) return Promise.resolve({ data: { prestige: [] } });
       return Promise.resolve({ data: { editions: [], storyChapters: [] } });
     });
@@ -475,6 +559,7 @@ describe('profile mode metadata', () => {
     accessGate.pending = Promise.reject(new Error('The security check was dismissed.'));
     const fetch = vi.fn((url: string) => {
       if (url.includes('tasks-')) return Promise.resolve({ data: { tasks: [{ id: 'task' }] } });
+      if (url.endsWith('/hideout')) return { data: { hideoutStations: [] } };
       if (url.includes('prestige')) return Promise.resolve({ data: { prestige: [] } });
       return Promise.resolve({ data: { editions: [], storyChapters: [] } });
     });
@@ -506,6 +591,7 @@ it('qualifies shared objectives and enriches the isolated prerequisite graph', a
     '$fetch',
     vi.fn((url: string) => {
       if (url.includes('tasks-')) return Promise.resolve({ data: { tasks } });
+      if (url.endsWith('/hideout')) return { data: { hideoutStations: [] } };
       if (url.includes('prestige')) return Promise.resolve({ data: { prestige: [] } });
       return Promise.resolve({ data: { editions: [], storyChapters: [] } });
     })
@@ -536,6 +622,7 @@ it('keeps required catalogs when optional chapter normalization fails', async ()
     vi.fn((url: string) => {
       if (url.includes('tasks-'))
         return Promise.resolve({ data: { tasks: [{ id: 'task', objectives: [] }] } });
+      if (url.endsWith('/hideout')) return { data: { hideoutStations: [] } };
       if (url.includes('prestige')) return Promise.resolve({ data: { prestige: [] } });
       return Promise.resolve({ data: { editions: [], storyChapters: [null] } });
     })
@@ -570,6 +657,7 @@ it.each([
     vi.fn((url: string) => {
       if (url.includes('tasks-'))
         return Promise.resolve({ data: { tasks: [{ id: 'task', objectives: [] }] } });
+      if (url.endsWith('/hideout')) return { data: { hideoutStations: [] } };
       if (url.includes('prestige')) return Promise.resolve(payload);
       return Promise.resolve({ data: { editions: [], storyChapters: [] } });
     })
@@ -591,6 +679,7 @@ it.each(['core', 'objectives'])(
       vi.fn((url: string) => {
         if (url.includes(`tasks-${failedCatalog}`)) return Promise.reject('Catalog unavailable');
         if (url.includes('tasks-')) return Promise.resolve({ data: { tasks: [] } });
+        if (url.endsWith('/hideout')) return { data: { hideoutStations: [] } };
         if (url.includes('prestige')) return Promise.resolve({ data: { prestige: [] } });
         return Promise.resolve(undefined);
       })
@@ -616,7 +705,7 @@ it('ignores a required catalog rejection after its scope is disposed', async () 
   );
   const scope = effectScope();
   const result = scope.run(() => useProfileTaskMetadata(ref<GameMode>('pvp'), ref('en')))!;
-  await vi.waitFor(() => expect($fetch).toHaveBeenCalledTimes(4));
+  await vi.waitFor(() => expect($fetch).toHaveBeenCalledTimes(5));
   scope.stop();
   pending.reject(new Error('Old request failed'));
   await flushPromises();
@@ -642,6 +731,7 @@ it.each([undefined, null, [{ id: 'updated' }]])(
       '/api/tarkov/tasks-core': { data: { tasks: [core] } },
       '/api/tarkov/tasks-objectives': { data: { tasks: [update] } },
       '/api/tarkov/prestige': { data: { prestige: [] } },
+      '/api/tarkov/hideout': { data: { hideoutStations: [] } },
       '/api/tarkov/editions': { data: { editions: [], storyChapters: [] } },
     };
     vi.stubGlobal(

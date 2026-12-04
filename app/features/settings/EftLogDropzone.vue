@@ -69,7 +69,7 @@
   const dropzoneClass = computed(() =>
     isDragging.value
       ? 'border-info-400/75 bg-info-500/10'
-      : 'border-white/15 bg-surface-950/50 hover:border-white/25'
+      : 'border-line bg-surface-950/50 hover:border-line-strong'
   );
   function openFolderPicker() {
     if (props.disabled) return;

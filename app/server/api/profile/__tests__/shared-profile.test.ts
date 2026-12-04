@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { mockNuxtImport } from '@nuxt/test-utils/runtime';
+import { emptyTaskIdAliases } from '@tarkovtracker/progress-contracts/taskIdAliases';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   BASE_SITE_CONTEXT,
@@ -25,6 +26,10 @@ const runtimeConfig = {
   supabaseUrl: 'https://test.supabase.co',
   tarkovJsonBaseUrl: undefined as string | undefined,
 };
+const requestPublicModes = () =>
+  mockGetRequestHeader.mockImplementation((_event, name: string) =>
+    name === 'x-tarkovtracker-profile-modes' ? '1' : undefined
+  );
 const createAbortError = (): Error => {
   const error = new Error('aborted');
   error.name = 'AbortError';
@@ -140,6 +145,54 @@ describe('Shared Profile API', () => {
     expect(String(mockFetch.mock.calls[3]?.[0])).toContain(
       '/rest/v1/shared_profile_supporter_badges?select=badge&user_id=eq.11111111-1111-4111-8111-111111111111&game_mode=eq.pvp&season_number=eq.0&limit=1'
     );
+  });
+  it('projects retired quest progress for public profiles using only aliases for the requested mode', async () => {
+    const task = '111111111111111111111111';
+    const objective = '222222222222222222222222';
+    const ledger = emptyTaskIdAliases();
+    ledger.modes.regular = {
+      tasks: { placeholder_quest: task },
+      objectives: { placeholder_quest_obj1: { id: objective, taskId: task } },
+    };
+    ledger.modes.pve = {
+      tasks: { placeholder_unrelated: '333333333333333333333333' },
+      objectives: {},
+    };
+    mockOverlay.mockResolvedValue({ overlay: { taskIdAliases: ledger } });
+    const recorded = {
+      level: 24,
+      taskCompletions: {
+        placeholder_quest: { complete: false, timestamp: 21 },
+        [task]: { complete: true, timestamp: 20 },
+        placeholder_unrelated: { complete: true, timestamp: 23 },
+      },
+      taskObjectives: {
+        placeholder_quest_obj1: { count: 2, timestamp: 21 },
+        [objective]: { complete: false, count: 8, timestamp: 20 },
+      },
+      taskAvailability: {
+        placeholder_quest: { requirements: '', timestamp: 21 },
+        [task]: { requirements: 'requirements-v1', timestamp: 20 },
+      },
+    };
+    mockFetch
+      .mockResolvedValueOnce(progressResponse())
+      .mockResolvedValueOnce(modeProgressResponse(recorded))
+      .mockResolvedValueOnce(preferencesResponse())
+      .mockResolvedValueOnce(Response.json([]));
+    const { default: handler } = await import('@/server/api/profile/[userId]/[mode].get');
+    const result = await handler(mockEvent as H3Event);
+    expect(result.data?.taskCompletions).toEqual({
+      [task]: { complete: false, timestamp: 21 },
+      placeholder_unrelated: { complete: true, timestamp: 23 },
+    });
+    expect(result.data?.taskObjectives).toEqual({
+      [objective]: { complete: false, count: 2, timestamp: 21 },
+    });
+    expect(result.data?.taskAvailability).toEqual({
+      [task]: { requirements: '', timestamp: 21 },
+    });
+    expect(recorded.taskObjectives.placeholder_quest_obj1.count).toBe(2);
   });
   it('keeps shared profiles available before the badge migration is deployed', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
@@ -506,6 +559,99 @@ describe('Shared Profile API', () => {
       }
     }
   );
+  it.each([
+    { handle: false, active: 2, expected: ['pvp', 'pve'] },
+    { handle: true, active: 1, expected: ['pvp', 'pve', 'seasonal'] },
+  ])(
+    'only includes active and public navigation modes (handle=$handle)',
+    async ({ handle, active, expected }) => {
+      requestPublicModes();
+      if (handle) {
+        mockGetRouterParam.mockImplementation((_, key: string) =>
+          key === 'userId' ? '@example' : 'pvp'
+        );
+        mockFetch.mockResolvedValueOnce({
+          ok: true,
+          json: async () => [{ user_id: '11111111-1111-4111-8111-111111111111' }],
+        });
+      }
+      mockFetch
+        .mockResolvedValueOnce(progressResponse())
+        .mockResolvedValueOnce(modeProgressResponse({ level: 24 }))
+        .mockResolvedValueOnce(preferencesResponse())
+        .mockResolvedValueOnce({ ok: true, json: async () => [] })
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => [
+            { game_mode: 'pve', season_number: 0 },
+            { game_mode: 'seasonal', season_number: 1 },
+          ],
+        })
+        .mockResolvedValueOnce({ ok: true, json: async () => active });
+      const { default: handler } = await import('@/server/api/profile/[userId]/[mode].get');
+      const result = await handler(mockEvent as H3Event);
+      expect(result.publicModes).toEqual(expected);
+      expect(
+        mockFetch.mock.calls.some(([url]) =>
+          String(url).includes('profile_public=is.true&game_mode=neq.pvp')
+        )
+      ).toBe(true);
+      if (handle) expect(result).not.toHaveProperty('userId');
+    }
+  );
+  it('returns the active profile when public mode options cannot be loaded', async () => {
+    requestPublicModes();
+    mockFetch
+      .mockResolvedValueOnce(progressResponse())
+      .mockResolvedValueOnce(modeProgressResponse({ level: 24 }))
+      .mockResolvedValueOnce(preferencesResponse())
+      .mockResolvedValueOnce({ ok: true, json: async () => [] })
+      .mockResolvedValueOnce({ ok: false, status: 503 });
+    const { default: handler } = await import('@/server/api/profile/[userId]/[mode].get');
+    await expect(handler(mockEvent as H3Event)).resolves.toMatchObject({
+      data: { level: 24 },
+      publicModes: ['pvp'],
+      visibility: 'public',
+    });
+  });
+  it.each([
+    { lookup: 'public modes', expected: ['pvp'] },
+    { lookup: 'season', expected: ['pvp', 'pve'] },
+  ])('keeps known mode options when the $lookup lookup times out', async ({ lookup, expected }) => {
+    vi.useFakeTimers();
+    requestPublicModes();
+    mockFetch
+      .mockResolvedValueOnce(progressResponse())
+      .mockResolvedValueOnce(modeProgressResponse({ level: 24 }))
+      .mockResolvedValueOnce(preferencesResponse())
+      .mockResolvedValueOnce({ ok: true, json: async () => [] });
+    if (lookup === 'season') {
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: async () => [
+          { game_mode: 'pve', season_number: 0 },
+          { game_mode: 'seasonal', season_number: 1 },
+        ],
+      });
+    }
+    mockFetch.mockImplementationOnce(
+      (_url: string, init: RequestInit) =>
+        new Promise((_resolve, reject) => {
+          init.signal?.addEventListener('abort', () => reject(createAbortError()), { once: true });
+        })
+    );
+    const { default: handler } = await import('@/server/api/profile/[userId]/[mode].get');
+    const result = handler(mockEvent as H3Event);
+    const completed = vi.fn();
+    void result.then(completed, completed);
+    await vi.advanceTimersByTimeAsync(600);
+    expect(completed).toHaveBeenCalledOnce();
+    await expect(result).resolves.toMatchObject({
+      data: { level: 24 },
+      publicModes: expected,
+    });
+    expect(vi.getTimerCount()).toBe(0);
+  });
   it('returns public shared profile when mode is public', async () => {
     mockFetch
       .mockResolvedValueOnce(progressResponse())
@@ -825,22 +971,42 @@ describe('Shared Profile API', () => {
         let now = 0;
         let season = 2;
         let lookupOk = true;
+        let visibilityOk = true;
+        let visibilityRejects = false;
+        let profilePublic = true;
+        let preferencesOk = false;
+        let preferencesReject = false;
+        let streamerMode = false;
         let level = 24;
         let showBadge = true;
         vi.spyOn(Date, 'now').mockImplementation(() => now);
         mockFetch.mockImplementation(async (url: string) => {
           if (url.includes('/rpc/')) return { ok: lookupOk, json: async () => season };
-          if (url.includes('/user_game_mode_progress?')) return modeProgressResponse({ level });
+          if (url.endsWith('&select=profile_public')) {
+            if (visibilityRejects) throw new Error('Visibility connection failed');
+            return {
+              ok: visibilityOk,
+              json: async () => [{ profile_public: profilePublic }],
+            };
+          }
+          if (url.includes('/user_game_mode_progress?'))
+            return modeProgressResponse({ displayName: 'Example', level }, profilePublic);
           if (url.includes('/user_progress?')) return progressResponse();
-          if (url.includes('/user_preferences?')) return preferencesResponse();
+          if (url.includes('/user_preferences?')) {
+            if (preferencesReject) throw new Error('Unavailable');
+            return preferencesOk ? preferencesResponse(streamerMode) : { ok: false, status: 503 };
+          }
           if (url.includes('/shared_profile_supporter_badges?')) {
             return { ok: true, json: async () => (showBadge ? [{ badge: 'supporter' }] : []) };
           }
           throw new Error(`Unexpected test request: ${url}`);
         });
         const { default: handler } = await import('@/server/api/profile/[userId]/[mode].get');
+        const degraded = await handler(mockEvent as H3Event);
+        expect(degraded.data).toEqual({ level: 24 });
+        preferencesOk = true;
         expect(await handler(mockEvent as H3Event)).toMatchObject({
-          data: { level: 24 },
+          data: { displayName: 'Example', level: 24 },
           supporterBadge: 'supporter',
         });
         now = 30;
@@ -849,19 +1015,40 @@ describe('Shared Profile API', () => {
           data: { level: 24 },
           supporterBadge: 'supporter',
         });
+        preferencesOk = false;
+        expect((await handler(mockEvent as H3Event)).data).toEqual({ level: 24 });
+        preferencesOk = true;
+        preferencesReject = true;
+        expect((await handler(mockEvent as H3Event)).data).toEqual({ level: 24 });
+        preferencesReject = false;
+        streamerMode = true;
+        expect((await handler(mockEvent as H3Event)).data).toEqual({ level: 24 });
+        streamerMode = false;
         showBadge = false;
         const cached = await handler(mockEvent as H3Event);
-        expect(cached.data).toEqual({ level: 24 });
+        expect(cached.data).toEqual({ displayName: 'Example', level: 24 });
         expect(cached).not.toHaveProperty('supporterBadge');
+        profilePublic = false;
+        await expect(handler(mockEvent as H3Event)).rejects.toMatchObject({ statusCode: 404 });
+        visibilityOk = false;
+        await expect(handler(mockEvent as H3Event)).rejects.toMatchObject({ statusCode: 503 });
+        profilePublic = true;
+        visibilityOk = true;
+        visibilityRejects = true;
+        await expect(handler(mockEvent as H3Event)).rejects.toMatchObject({ statusCode: 503 });
+        visibilityRejects = false;
         now = 60;
         season = 3;
-        expect((await handler(mockEvent as H3Event)).data).toEqual({ level: 30 });
+        expect((await handler(mockEvent as H3Event)).data).toEqual({
+          displayName: 'Example',
+          level: 30,
+        });
         const reads = mockFetch.mock.calls.filter((call) =>
-          String(call[0]).includes('user_game_mode_progress')
+          String(call[0]).includes('select=user_id,progress_data,profile_public')
         );
-        expect(reads).toHaveLength(2);
+        expect(reads).toHaveLength(3);
         expect(String(reads[0]?.[0])).toContain(`season_number=eq.${mode === 'seasonal' ? 2 : 0}`);
-        expect(String(reads[1]?.[0])).toContain(`season_number=eq.${mode === 'seasonal' ? 3 : 0}`);
+        expect(String(reads[2]?.[0])).toContain(`season_number=eq.${mode === 'seasonal' ? 3 : 0}`);
         if (mode === 'seasonal') {
           lookupOk = false;
           await expect(handler(mockEvent as H3Event)).rejects.toMatchObject({ statusCode: 503 });

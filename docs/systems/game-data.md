@@ -21,7 +21,11 @@ from `SUPPORTED_LOCALES` and `LOCALE_TO_API_MAPPING`.
 `/api/tarkov/season-preview` reads a revision-pinned standalone UNTAR Control
 catalog from the overlay repository for the Seasonal Modifiers planner. The
 artifact mirrors Tarkov.dev's `season` and `season_en` envelopes and carries
-Battlestate's provisional source link. The browser loads it from a noindex
+Battlestate's provisional source link. It may also carry optional `season_<language>`
+tables (for example `season_de`) with the same keys as `season_en`; the planner reads the
+table for the active UI language (region variants use their base language) and falls back to
+English per key, and the server drops unusable tables and entries instead of rejecting the
+preview. The browser loads it from a noindex
 client-rendered document. Point suggestions only balance the published preview values.
 Guest Season 2 modifier plans are saved in the current browser. Signed-in
 plans follow the account across browsers. When the account has never saved a
@@ -61,6 +65,9 @@ the official provisional values change.
 | `/api/tarkov/overlay-status`       | complete release | Activated catalog manifest                               |
 | `/api/tarkov/cache-meta`           | operational      | Browser purge marker                                     |
 | `/api/tarkov/access-check`         | operational      | Browser clearance probe                                  |
+
+`/api/tarkov/cache-meta` reads the durable timestamp of the last successful game-data purge.
+During rollout, it can read the legacy audit log when the settings row is absent.
 
 The ten neutral datasets accept `gameMode`; their release keys have no language
 component. `strings?lang=` covers all modes in one response. Fresh production catalog and strings responses carry
@@ -199,7 +206,8 @@ catalog cache and contracts.
 A Nuxt development server without a KV binding uses `devCatalog` to run the same
 neutral builders locally. Its strings request inventories every dataset and mode,
 so a cold local strings build can take substantially longer than a production KV
-read. Local builders need the private overlay's read-only `OVERLAY_TOKEN`.
+read. See [development setup](../contributing.md#development-setup) for using public
+data or opting into overlay corrections.
 
 Deployed previews use their dedicated `TARKOV_DATA` namespace. Seed a complete
 neutral release and the three English import snapshots there with a reviewed

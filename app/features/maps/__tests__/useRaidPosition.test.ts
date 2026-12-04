@@ -1,0 +1,362 @@
+import { mount, type VueWrapper } from '@vue/test-utils';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { defineComponent, h, nextTick, ref, shallowRef } from 'vue';
+import { useRaidPosition } from '@/features/maps/composables/useRaidPosition';
+import { parseRaidScreenshotPosition } from '@/features/maps/utils/raidScreenshotPosition';
+import type { ScreenshotDirectory } from '@/features/maps/composables/useRememberedRaidFolder';
+const stored = vi.hoisted(() => ({ folder: null as ScreenshotDirectory | null }));
+vi.mock('@/features/maps/composables/useRememberedRaidFolder', () => ({
+  useRememberedRaidFolder() {
+    const directory = shallowRef<ScreenshotDirectory | null>(null);
+    const load = async () => {
+      directory.value = stored.folder;
+      return directory.value;
+    };
+    return {
+      directory,
+      load,
+      busy: ref(false),
+      error: ref(null),
+      remember: async (folder: ScreenshotDirectory) => {
+        stored.folder = folder;
+        await load();
+      },
+      forget: async () => {
+        stored.folder = null;
+        await load();
+      },
+    };
+  },
+}));
+const firstName =
+  '2026-12-03[14-32]_-31.94, -1.16, 30.08_0.00000, 0.70711, 0.00000, 0.70711_13.12 (0).png';
+const secondName =
+  '2026-12-03[14-32]_51.30, 4.25, -7.90_0.00000, 0.00000, 0.00000, 1.00000 (10).png';
+const plainName = '2026-12-03[14-32] (0).png';
+describe('EFT screenshot filenames', () => {
+  it('accepts a screenshot with an extra camera field and reads its heading', () => {
+    const position = parseRaidScreenshotPosition(firstName);
+    expect(position).toMatchObject({ x: -31.94, y: -1.16, z: 30.08 });
+    expect(position?.heading).toBeCloseTo(Math.PI / 2);
+  });
+  it('preserves horizontal heading when the camera pitches', () => {
+    const name = '2026-12-03[14-32]_10.00, 0.00, 20.00_0.46194, 0.33141, -0.19134, 0.80010 (0).png';
+    expect(parseRaidScreenshotPosition(name)?.heading).toBeCloseTo(Math.PI / 4, 4);
+  });
+  it('accepts the format without the extra field and skips unrelated filenames', () => {
+    expect(parseRaidScreenshotPosition(secondName)).toEqual({
+      x: 51.3,
+      y: 4.25,
+      z: -7.9,
+      heading: 0,
+    });
+    expect(parseRaidScreenshotPosition(plainName)).toBeNull();
+    expect(parseRaidScreenshotPosition(`copy of ${firstName}`)).toBeNull();
+    expect(parseRaidScreenshotPosition(secondName.replace('1.00000', '0.00000'))).toBeNull();
+  });
+});
+describe('read-only raid position session', () => {
+  let session: ReturnType<typeof useRaidPosition>;
+  let wrapper: VueWrapper;
+  let entries: ReturnType<typeof fakeFile>[];
+  const values = vi.fn(async function* () {
+    yield* entries;
+  });
+  const requestPermission = vi.fn<ScreenshotDirectory['requestPermission']>();
+  const screenshots = {
+    values,
+    requestPermission,
+    isSameEntry: vi.fn(async () => true),
+    name: 'Screenshots',
+    kind: 'directory',
+  } as const;
+  const picker = vi.fn(async () => screenshots);
+  function fakeFile(name: string, lastModified = Date.now()) {
+    return { kind: 'file', name, getFile: vi.fn(async () => ({ lastModified })) };
+  }
+  function mountSession() {
+    return mount(
+      defineComponent({
+        setup() {
+          session = useRaidPosition();
+          return () => h('div');
+        },
+      })
+    );
+  }
+  beforeEach(async () => {
+    vi.useFakeTimers();
+    entries = [];
+    stored.folder = null;
+    picker.mockClear();
+    values.mockClear();
+    requestPermission.mockReset().mockResolvedValue('granted');
+    vi.stubGlobal('showDirectoryPicker', picker);
+    vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
+    wrapper = mountSession();
+    await nextTick();
+  });
+  afterEach(() => {
+    wrapper.unmount();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+  it('requests read access, ignores old and unrelated files, and shows the newest capture', async () => {
+    const old = fakeFile(firstName, Date.now() - 1);
+    entries.push(old);
+    await session.start();
+    expect(picker).toHaveBeenCalledExactlyOnceWith({
+      mode: 'read',
+      startIn: 'documents',
+      id: 'tarkov-screenshots',
+    });
+    expect(stored.folder).toBeNull();
+    expect(session.status.value).toBe('watching');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(session.position.value).toBeNull();
+    expect(old.getFile).toHaveBeenCalledTimes(1);
+    const unrelated = fakeFile(plainName);
+    const start = Date.now();
+    const newer = fakeFile(secondName, start + 20);
+    const older = fakeFile(firstName.replace('(0)', '(1)'), start + 10);
+    entries.push(newer, unrelated, older);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(session.position.value).toMatchObject({ x: 51.3, capturedAt: start + 20 });
+    expect(unrelated.getFile).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(newer.getFile).toHaveBeenCalledTimes(1);
+    expect(old.getFile).toHaveBeenCalledTimes(1);
+    session.stop();
+    expect(session.position.value).toBeNull();
+    const scanCount = values.mock.calls.length;
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(values).toHaveBeenCalledTimes(scanCount);
+  });
+  it('publishes a capture that appears while the first listing is in flight', async () => {
+    const pendingListing = Promise.withResolvers<undefined>();
+    values.mockImplementationOnce(async function* () {
+      await pendingListing.promise;
+      yield* entries;
+    });
+    await session.start();
+    await vi.advanceTimersByTimeAsync(10);
+    entries.push(fakeFile(firstName));
+    pendingListing.resolve(undefined);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(session.position.value?.x).toBe(-31.94);
+  });
+  it('clears the previous map position and accepts only new captures in the same session', async () => {
+    await session.start();
+    entries.push(fakeFile(firstName));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(session.position.value?.x).toBe(-31.94);
+    const pendingListing = Promise.withResolvers<undefined>();
+    const previousMapCapture = fakeFile(secondName, Date.now() + 100);
+    values.mockImplementationOnce(async function* () {
+      yield previousMapCapture;
+      await pendingListing.promise;
+    });
+    await vi.advanceTimersByTimeAsync(500);
+    expect(previousMapCapture.getFile).toHaveBeenCalledOnce();
+    session.resetPosition();
+    expect(session.position.value).toBeNull();
+    pendingListing.resolve(undefined);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(session.position.value).toBeNull();
+    entries.push(fakeFile(secondName.replace('(10)', '(11)')));
+    await vi.advanceTimersByTimeAsync(500);
+    expect(session.status.value).toBe('watching');
+    expect(session.position.value?.x).toBe(51.3);
+    expect(picker).toHaveBeenCalledOnce();
+  });
+  it('skips an unreadable capture and keeps watching for later positions', async () => {
+    const unreadable = fakeFile(firstName);
+    unreadable.getFile.mockRejectedValueOnce(new DOMException('File locked', 'NotReadableError'));
+    entries.push(unreadable);
+    await session.start();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(session.status.value).toBe('watching');
+    expect(session.position.value).toBeNull();
+    entries.push(fakeFile(secondName));
+    await vi.advanceTimersByTimeAsync(500);
+    expect(session.position.value?.x).toBe(51.3);
+  });
+  it('retries the only capture after a temporary metadata read error', async () => {
+    const capture = fakeFile(firstName);
+    capture.getFile.mockRejectedValueOnce(new DOMException('Still writing', 'NotReadableError'));
+    entries.push(capture);
+    await session.start();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(session.position.value).toBeNull();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(session.position.value?.x).toBe(-31.94);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(capture.getFile).toHaveBeenCalledTimes(2);
+  });
+  it('backs off for a large folder and restores the short interval when it shrinks', async () => {
+    entries = Array.from({ length: 1000 }, (_, i) => fakeFile(`ordinary-${i}.png`));
+    await session.start();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(values).toHaveBeenCalledTimes(1);
+    entries = [fakeFile(firstName)];
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(session.position.value?.x).toBe(-31.94);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(values).toHaveBeenCalledTimes(3);
+  });
+  it('reports lost directory access and lets the user start again with following off', async () => {
+    values.mockImplementationOnce(async function* () {
+      yield await Promise.reject(new DOMException('Folder access revoked', 'NotAllowedError'));
+    });
+    await session.start();
+    session.setFollow(true);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(session.status.value).toBe('error');
+    expect(session.follow.value).toBe(false);
+    await session.start();
+    expect(session.status.value).toBe('watching');
+  });
+  it('stops reading later files as soon as the current session ends', async () => {
+    const pendingMetadata = Promise.withResolvers<{ lastModified: number }>();
+    const first = fakeFile(firstName);
+    const second = fakeFile(secondName);
+    first.getFile.mockReturnValueOnce(pendingMetadata.promise);
+    entries.push(first, second);
+    await session.start();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(first.getFile).toHaveBeenCalledOnce();
+    session.stop();
+    pendingMetadata.resolve({ lastModified: Date.now() + 1 });
+    await vi.advanceTimersByTimeAsync(1);
+    expect(second.getFile).not.toHaveBeenCalled();
+    expect(session.position.value).toBeNull();
+  });
+  it('returns to idle if the picker was canceled and reports other picker failures', async () => {
+    picker.mockRejectedValueOnce(new DOMException('Canceled', 'AbortError'));
+    await session.start();
+    expect(session.status.value).toBe('idle');
+    picker.mockRejectedValueOnce(new DOMException('Folder pick failed', 'SecurityError'));
+    await session.start();
+    expect(session.status.value).toBe('error');
+  });
+  it('remembers only on request and reconnects from a new session with read permission', async () => {
+    await session.start(true);
+    expect(stored.folder).toBe(screenshots);
+    wrapper.unmount();
+    wrapper = mountSession();
+    await nextTick();
+    expect(session.rememberedFolder.value).toBe('Screenshots');
+    expect(session.status.value).toBe('idle');
+    expect(requestPermission).not.toHaveBeenCalled();
+    expect(values).not.toHaveBeenCalled();
+    await session.reconnect();
+    expect(requestPermission).toHaveBeenCalledExactlyOnceWith({ mode: 'read' });
+    expect(picker).toHaveBeenCalledOnce();
+    expect(session.status.value).toBe('watching');
+    entries.push(fakeFile(firstName));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(session.position.value?.x).toBe(-31.94);
+  });
+  it('keeps the watcher off when read permission is denied or another tab forgot the folder', async () => {
+    await session.start(true);
+    session.stop();
+    requestPermission.mockResolvedValueOnce('denied');
+    await session.reconnect();
+    expect(session.status.value).toBe('error');
+    expect(values).not.toHaveBeenCalled();
+    stored.folder = null;
+    await session.reconnect();
+    expect(session.rememberedFolder.value).toBeNull();
+    expect(requestPermission).toHaveBeenCalledOnce();
+    expect(values).not.toHaveBeenCalled();
+  });
+  it('ignores a permission approval that arrives after leaving Maps', async () => {
+    await session.start(true);
+    session.stop();
+    const pendingPermission = Promise.withResolvers<PermissionState>();
+    requestPermission.mockReturnValueOnce(pendingPermission.promise);
+    const reconnecting = session.reconnect();
+    await nextTick();
+    expect(requestPermission).toHaveBeenCalledOnce();
+    session.stop();
+    pendingPermission.resolve('granted');
+    await reconnecting;
+    expect(session.status.value).toBe('idle');
+    expect(values).not.toHaveBeenCalled();
+  });
+  it('asks for another click when reading the saved folder outlasts browser activation', async () => {
+    await session.start(true);
+    session.stop();
+    const activation = { isActive: false };
+    vi.stubGlobal('navigator', { userActivation: activation });
+    await session.reconnect();
+    expect(session.needsPermissionClick.value).toBe(true);
+    expect(session.status.value).toBe('idle');
+    expect(requestPermission).not.toHaveBeenCalled();
+    activation.isActive = true;
+    await session.reconnect();
+    expect(requestPermission).toHaveBeenCalledExactlyOnceWith({ mode: 'read' });
+    expect(session.needsPermissionClick.value).toBe(false);
+    expect(session.status.value).toBe('watching');
+    expect(picker).toHaveBeenCalledOnce();
+  });
+  it('does not watch a folder forgotten before renewed click authorization', async () => {
+    await session.start(true);
+    session.stop();
+    const activation = { isActive: false };
+    vi.stubGlobal('navigator', { userActivation: activation });
+    await session.reconnect();
+    expect(session.needsPermissionClick.value).toBe(true);
+    stored.folder = null;
+    activation.isActive = true;
+    await session.reconnect();
+    expect(session.status.value).toBe('error');
+    expect(session.rememberedFolder.value).toBeNull();
+    expect(values).not.toHaveBeenCalled();
+  });
+  it('rechecks the saved folder after an ordinary permission prompt', async () => {
+    await session.start(true);
+    session.stop();
+    const pendingPermission = Promise.withResolvers<PermissionState>();
+    requestPermission.mockReturnValueOnce(pendingPermission.promise);
+    const reconnecting = session.reconnect();
+    await nextTick();
+    expect(requestPermission).toHaveBeenCalledOnce();
+    stored.folder = null;
+    pendingPermission.resolve('granted');
+    await reconnecting;
+    expect(session.status.value).toBe('error');
+    expect(session.rememberedFolder.value).toBeNull();
+    expect(values).not.toHaveBeenCalled();
+  });
+  it('pauses polling when hidden and catches up immediately when visible', async () => {
+    const hidden = vi.mocked(Object.getOwnPropertyDescriptor(document, 'hidden')!.get!);
+    await session.start();
+    await vi.advanceTimersByTimeAsync(0);
+    hidden.mockReturnValue(true);
+    document.dispatchEvent(new Event('visibilitychange', { bubbles: true }));
+    entries.push(fakeFile(firstName));
+    const scanCount = values.mock.calls.length;
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(values).toHaveBeenCalledTimes(scanCount);
+    expect(session.position.value).toBeNull();
+    hidden.mockReturnValue(false);
+    document.dispatchEvent(new Event('visibilitychange', { bubbles: true }));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(session.position.value?.x).toBe(-31.94);
+  });
+  it('discards a folder selection if the map session stopped while the picker was open', async () => {
+    const pending = Promise.withResolvers<Awaited<ReturnType<typeof picker>>>();
+    picker.mockReturnValueOnce(pending.promise);
+    const started = session.start();
+    session.stop();
+    pending.resolve(screenshots);
+    await started;
+    expect(session.status.value).toBe('idle');
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(picker).toHaveBeenCalledOnce();
+    expect(values).not.toHaveBeenCalled();
+    expect(session.position.value).toBeNull();
+  });
+});

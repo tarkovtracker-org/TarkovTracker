@@ -45,7 +45,7 @@
     />
     <div
       v-if="showEditionFallbackCard"
-      class="bg-surface-900/90 space-y-2 rounded-xl border border-white/10 p-4"
+      class="bg-surface-900/90 border-line space-y-2 rounded-xl border p-4"
     >
       <label for="setup-inline-edition" class="text-surface-100 block text-xs font-semibold">
         {{ $t('setup.inline_edition_prompt') }}
@@ -68,7 +68,7 @@
     </div>
     <div
       v-if="!previewVisible"
-      class="flex flex-wrap items-center justify-between gap-2 border-t border-white/8 pt-4"
+      class="border-line-subtle flex flex-wrap items-center justify-between gap-2 border-t pt-4"
     >
       <UButton
         color="neutral"

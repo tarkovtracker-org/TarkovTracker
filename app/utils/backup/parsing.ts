@@ -1,7 +1,17 @@
 import { migrateToGameModeStructure, type UserProgressData } from '@/stores/progressState';
-import { ACTIVE_SEASON_NUMBER, GAME_MODES, isGameMode, type GameMode } from '@/utils/constants';
+import {
+  ACTIVE_SEASON_NUMBER,
+  GAME_MODES,
+  GAME_MODE_VALUES,
+  isGameMode,
+  type GameMode,
+} from '@/utils/constants';
 import { sanitizeOwnedProgressData, sanitizeOwnedUserState } from '@/utils/progressSanitizers';
 import { parseUserScopedStorage, isOwnedProgressRecovery } from '@/utils/storage/envelope';
+import {
+  taskAvailabilityCandidatesBeforeAliases,
+  type ConfirmationMap,
+} from '@/utils/taskAvailabilityConfirmation';
 export const BACKUP_FORMAT = 'tarkovtracker-backup' as const;
 export const MAX_BACKUP_SIZE = 5 * 1024 * 1024;
 // Current, original, captured recovery and one pending copy: 20 Mi characters
@@ -192,6 +202,22 @@ const sanitizeBackupModes = (
     },
   };
 };
+function backupModeConfirmationCandidates(raw: unknown): ConfirmationMap | undefined {
+  if (!isBackupObject(raw) || !isBackupObject(raw.taskAvailability)) return;
+  if (!Object.keys(raw.taskAvailability).some((id) => id.startsWith('placeholder_'))) return;
+  // Keep the extra candidates that can fit after old and new IDs collapse.
+  return taskAvailabilityCandidatesBeforeAliases(raw.taskAvailability);
+}
+function backupConfirmationCandidates(
+  json: Record<string, unknown>,
+  seasonal: UserProgressData | null
+) {
+  return {
+    pvp: backupModeConfirmationCandidates(json.pvp),
+    pve: backupModeConfirmationCandidates(json.pve),
+    seasonal: seasonal ? backupModeConfirmationCandidates(json.seasonal) : undefined,
+  };
+}
 export function validateBackup(json: unknown):
   | {
       ok: true;
@@ -200,6 +226,7 @@ export function validateBackup(json: unknown):
         pvp: UserProgressData;
         pve: UserProgressData;
         seasonal: UserProgressData | null;
+        confirmationCandidates: Partial<Record<GameMode, ConfirmationMap | undefined>>;
       };
     }
   | { ok: false; error: string } {
@@ -223,6 +250,7 @@ export function validateBackup(json: unknown):
       pvp: modes.data.pvp,
       pve: modes.data.pve,
       seasonal,
+      confirmationCandidates: backupConfirmationCandidates(json, seasonal),
     },
   };
 }
@@ -243,12 +271,20 @@ const olderTabMetadataKeys = [
   'tarkovUid',
   'seasonalSeasonNumber',
 ] as const;
+function preserveLegacyModeConfirmations(migrated: UserState, source: Record<string, unknown>) {
+  const mode =
+    migrated.currentGameMode === GAME_MODES.SEASONAL ? GAME_MODES.SEASONAL : GAME_MODES.PVP;
+  if (mode in source) return;
+  const candidates = backupModeConfirmationCandidates(source);
+  if (candidates) migrated[mode].taskAvailability = candidates;
+}
 function normalizeOlderTabSource(source: Record<string, unknown>): Record<string, unknown> {
-  if ('pvp' in source || 'pve' in source)
-    return { ...migrateToGameModeStructure(source), ...source };
+  const migrated = migrateToGameModeStructure(source);
+  // The legacy migration bounds confirmations before it knows which IDs are aliases.
+  preserveLegacyModeConfirmations(migrated, source);
+  if ('pvp' in source || 'pve' in source) return { ...migrated, ...source };
   const progress = sanitizeProgressData(source);
   if (!progress.ok) throw new Error(progress.error);
-  const migrated = migrateToGameModeStructure(source);
   const metadata = Object.fromEntries(
     olderTabMetadataKeys.filter((key) => key in source).map((key) => [key, source[key]])
   );
@@ -268,6 +304,10 @@ function buildOlderTabBackup(raw: string): TarkovTrackerExport {
   const checked = validateBackup(candidate);
   if (!checked.ok) throw new Error(checked.error);
   const migrated = sanitizeOwnedUserState(migrateToGameModeStructure(source));
+  for (const mode of GAME_MODE_VALUES) {
+    const candidates = checked.data.confirmationCandidates[mode];
+    if (candidates) migrated[mode].taskAvailability = candidates;
+  }
   return { ...checked.data.export, ...migrated };
 }
 export type RecoveryArchiveResult =
@@ -394,7 +434,11 @@ function parseSupersededArchiveCopy(raw: unknown): SupersededArchiveCopy | null 
     mode: raw.mode,
     seasonNumber: raw.mode === GAME_MODES.SEASONAL ? (raw.seasonNumber as number) : null,
     supersededAt: raw.supersededAt,
-    progress: progress.data,
+    progress: {
+      ...progress.data,
+      taskAvailability:
+        backupModeConfirmationCandidates(raw.progress) ?? progress.data.taskAvailability,
+    },
   };
 }
 const supersededArchiveCopies = (json: Record<string, unknown>): unknown[] | null =>

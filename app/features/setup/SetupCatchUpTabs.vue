@@ -1,6 +1,6 @@
 <template>
   <div
-    class="bg-surface-950/60 flex flex-wrap gap-1.5 rounded-lg border border-white/8 p-1.5"
+    class="bg-surface-950/60 border-line-subtle flex flex-wrap gap-1.5 rounded-lg border p-1.5"
     role="tablist"
     :aria-label="$t('setup.steps.catch_up')"
   >

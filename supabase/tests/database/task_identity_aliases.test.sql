@@ -1,9 +1,94 @@
 BEGIN;
-SELECT plan(42);
-SELECT is(public.get_progress_task_id_aliases()->'modes'->'regular'->'tasks', '{}'::jsonb, 'deployment does not activate aliases');
+SELECT plan(47);
+SELECT is(
+  public.get_progress_task_id_aliases()->'modes'->'regular',
+  '{"tasks":{"placeholder_honest_review":"6a764077161e4b45b101566e"},"objectives":{"placeholder_honest_review_obj01":{"id":"6a7640eeb85e5647f3dac115","taskId":"6a764077161e4b45b101566e"},"placeholder_honest_review_obj02":{"id":"6a76410f25ea8c8932a05eed","taskId":"6a764077161e4b45b101566e"},"placeholder_honest_review_obj03":{"id":"6a764120b9eb5ecab9aec9de","taskId":"6a764077161e4b45b101566e"},"placeholder_honest_review_obj04":{"id":"6a859783f08a23e0f6b74c8d","taskId":"6a764077161e4b45b101566e"},"placeholder_honest_review_obj05":{"id":"6ab4e58f00619535bdfb9623","taskId":"6a764077161e4b45b101566e"}}}'::jsonb,
+  'the released manifest contains the five verified Honest Review objective aliases for regular'
+);
+SELECT is(
+  public.get_progress_task_id_aliases()->'modes'->'pvp-season',
+  public.get_progress_task_id_aliases()->'modes'->'regular',
+  'Seasonal has only the same verified Honest Review mapping'
+);
+SELECT is(
+  public.get_progress_task_id_aliases()->'modes'->'pve',
+  $pve_aliases${
+  "tasks": {
+    "placeholder_honest_review": "6a764077161e4b45b101566e",
+    "placeholder_i_m_something_of_a_btr_myself": "6a76457a80a94c0cbf0b07ae",
+    "placeholder_pay_the_fare": "6a8b8266f47489e5720a63b7"
+  },
+  "objectives": {
+    "placeholder_honest_review_obj01": {"id": "6a7640eeb85e5647f3dac115", "taskId": "6a764077161e4b45b101566e"},
+    "placeholder_honest_review_obj02": {"id": "6a76410f25ea8c8932a05eed", "taskId": "6a764077161e4b45b101566e"},
+    "placeholder_honest_review_obj03": {"id": "6a764120b9eb5ecab9aec9de", "taskId": "6a764077161e4b45b101566e"},
+    "placeholder_honest_review_obj04": {"id": "6a859783f08a23e0f6b74c8d", "taskId": "6a764077161e4b45b101566e"},
+    "placeholder_honest_review_obj05": {"id": "6ab4e58f00619535bdfb9623", "taskId": "6a764077161e4b45b101566e"},
+    "placeholder_i_m_something_of_a_btr_myself_obj01": {"id": "6a76457a80a94c0cbf0b07b4", "taskId": "6a76457a80a94c0cbf0b07ae"},
+    "placeholder_pay_the_fare_obj01": {"id": "6a8b85fd472a1ffa20ebc8ad", "taskId": "6a8b8266f47489e5720a63b7"},
+    "placeholder_pay_the_fare_obj02": {"id": "6a8b86196df2936915f4992e", "taskId": "6a8b8266f47489e5720a63b7"},
+    "placeholder_pay_the_fare_obj03": {"id": "6a8b86294804952e81f08998", "taskId": "6a8b8266f47489e5720a63b7"},
+    "placeholder_pay_the_fare_obj04": {"id": "6a8b8645c56d6577d750b694", "taskId": "6a8b8266f47489e5720a63b7"},
+    "placeholder_pay_the_fare_obj05": {"id": "6a8b868a95645f8bdf3cb6dc", "taskId": "6a8b8266f47489e5720a63b7"},
+    "placeholder_pay_the_fare_obj06": {"id": "6a8b86a07a27f565f8332f4d", "taskId": "6a8b8266f47489e5720a63b7"}
+  }
+}$pve_aliases$::jsonb,
+  'the released PvE manifest contains exactly the verified quest and objective pairs'
+);
+SELECT is(
+  private.reconcile_task_identity_progress(
+    '{"taskCompletions":{"placeholder_pay_the_fare":true}}'::jsonb, '{}'::jsonb,
+    'pvp', public.get_progress_task_id_aliases()
+  ),
+  '{"taskCompletions":{"placeholder_pay_the_fare":true}}'::jsonb,
+  'regular writes cannot borrow the PvE-only Pay the Fare alias'
+);
+
+-- Exercise the actual installed PvE manifest before substituting replay fixtures.
+INSERT INTO auth.users(id, email)
+VALUES ('00000000-0000-0000-0000-000000001325', 'pve-aliases@example.invalid');
+INSERT INTO public.user_progress(user_id)
+VALUES ('00000000-0000-0000-0000-000000001325') ON CONFLICT DO NOTHING;
+INSERT INTO public.user_game_mode_progress(user_id, game_mode, season_number, progress_data)
+VALUES (
+  '00000000-0000-0000-0000-000000001325', 'pve', 0,
+  '{"level":1,"taskCompletions":{"placeholder_pay_the_fare":{"complete":true,"timestamp":20}},
+    "taskObjectives":{"placeholder_i_m_something_of_a_btr_myself_obj01":{"count":4,"timestamp":20},
+       "placeholder_i_m_something_of_a_btr_myself_obj02":{"complete":true,"timestamp":20}}}'
+);
+SELECT is(
+  (SELECT jsonb_build_object('taskCompletions', progress_data->'taskCompletions',
+     'taskObjectives', progress_data->'taskObjectives')
+   FROM public.user_game_mode_progress
+   WHERE user_id = '00000000-0000-0000-0000-000000001325' AND game_mode = 'pve'),
+  '{"taskCompletions":{"6a8b8266f47489e5720a63b7":{"complete":true,"timestamp":20}},
+    "taskObjectives":{"6a76457a80a94c0cbf0b07b4":{"count":4,"timestamp":20},
+       "placeholder_i_m_something_of_a_btr_myself_obj02":{"complete":true,"timestamp":20}}}'::jsonb,
+  'PvE persistence canonicalizes proven pairs and retains the unmapped BTR report-back'
+);
+SELECT public.merge_progress_data(
+  '00000000-0000-0000-0000-000000001325', 'pve_data',
+  '{"placeholder_pay_the_fare":{"complete":false,"timestamp":10}}',
+  '{"placeholder_i_m_something_of_a_btr_myself_obj01":{"count":0,"timestamp":30}}', NULL
+);
+SELECT is(
+  (SELECT jsonb_build_object('taskCompletions', progress_data->'taskCompletions',
+     'taskObjectives', progress_data->'taskObjectives')
+   FROM public.user_game_mode_progress
+   WHERE user_id = '00000000-0000-0000-0000-000000001325' AND game_mode = 'pve'),
+  '{"taskCompletions":{"6a8b8266f47489e5720a63b7":{"complete":true,"timestamp":20}},
+    "taskObjectives":{"6a76457a80a94c0cbf0b07b4":{"count":0,"timestamp":30},
+       "placeholder_i_m_something_of_a_btr_myself_obj02":{"complete":true,"timestamp":20}}}'::jsonb,
+  'PvE API accepts a newer count decrease and ignores a stale completion under retired IDs'
+);
 SELECT ok(NOT has_function_privilege('anon', 'public.get_progress_task_id_aliases()', 'EXECUTE'), 'anonymous cannot read the service RPC');
 SELECT ok(NOT has_function_privilege('authenticated', 'public.get_progress_task_id_aliases()', 'EXECUTE'), 'browser cannot read the service RPC');
 SELECT ok(NOT has_function_privilege('service_role', 'private.reconcile_task_identity_progress(jsonb,jsonb,text,jsonb)', 'EXECUTE'), 'service clients cannot supply trusted alias maps');
+-- Simulate rows saved before the cutover inside this rollback-only transaction.
+CREATE OR REPLACE FUNCTION private.progress_task_id_aliases()
+RETURNS jsonb LANGUAGE sql IMMUTABLE SET search_path = '' AS $$
+  SELECT '{"schemaVersion":1,"modes":{"regular":{"tasks":{},"objectives":{}},"pve":{"tasks":{},"objectives":{}},"pvp-season":{"tasks":{},"objectives":{}}}}'::jsonb;
+$$;
 -- Same immutable fixtures exported by API candidate 31576d1 (contracts 0.1.3).
 CREATE TEMP TABLE identity_fixture (manifest jsonb, cases jsonb);
 INSERT INTO identity_fixture VALUES

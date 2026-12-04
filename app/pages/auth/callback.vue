@@ -1,7 +1,7 @@
 <template>
   <div class="bg-surface-900 flex min-h-screen items-center justify-center px-4">
     <UCard
-      class="bg-surface-900 w-full max-w-md border border-white/10 shadow-2xl"
+      class="bg-surface-900 border-line w-full max-w-md border shadow-2xl"
       :ui="{ body: 'p-8' }"
     >
       <div class="flex flex-col items-center space-y-3 text-center">
@@ -17,15 +17,23 @@
 </template>
 <script setup lang="ts">
   import { useDiagnosticToast } from '@/composables/useDiagnosticToast';
+  import {
+    useOAuthCallbackAnalytics,
+    type OAuthCallbackFailure,
+  } from '@/composables/useOAuthCallbackAnalytics';
   import { useProductAnalytics } from '@/composables/useProductAnalytics';
+  import { useSupporterFunnelAnalytics } from '@/composables/useSupporterFunnelAnalytics';
   import { buildDiagnosticReport, getErrorSummary } from '@/utils/errorDiagnostics';
   import { sanitizeInternalRedirect } from '@/utils/redirect';
   import { SupabaseCallbackPendingError } from '@/utils/supabaseReadiness';
   const AUTH_CALLBACK_HASH_SETTLE_TIMEOUT_MS = 500;
   const AUTH_SESSION_SETTLE_TIMEOUT_MS = 5000;
   type CallbackResult =
-    { authenticated: true } | { authenticated: false; description: string; report: string };
+    | { authenticated: true }
+    | { authenticated: false; description: string; report: string; failure: OAuthCallbackFailure };
   const { clearPendingLoginProvider, trackLoginSucceeded } = useProductAnalytics();
+  const { trackCallback, takePendingCallbacks } = useOAuthCallbackAnalytics();
+  const { trackLoginComplete } = useSupporterFunnelAnalytics();
   const { $supabase } = useNuxtApp();
   const { t } = useI18n({ useScope: 'global' });
   const { showErrorToast, showSuccessToast } = useDiagnosticToast();
@@ -42,7 +50,13 @@
       stage,
     };
   };
-  const buildFailureResult = (stage: string, error: unknown, code?: string, message?: string) => {
+  const buildFailureResult = (
+    failure: OAuthCallbackFailure,
+    stage: string,
+    error: unknown,
+    code?: string,
+    message?: string
+  ) => {
     const normalizedError =
       code || message
         ? {
@@ -53,6 +67,7 @@
         : error;
     return {
       authenticated: false as const,
+      failure,
       description: getErrorSummary(normalizedError, t('page.login.error_description')),
       report: buildDiagnosticReport({
         title: 'OAuth login failed',
@@ -69,6 +84,8 @@
       return null;
     }
     return {
+      failure:
+        error === 'access_denied' ? ('provider_denied' as const) : ('provider_error' as const),
       code:
         searchParams.get('error_code') ||
         hashParams.get('error_code') ||
@@ -88,7 +105,7 @@
     clearPendingLoginProvider();
   };
   const callbackTimeoutFailure = () =>
-    buildFailureResult('oauth_callback_timeout', {
+    buildFailureResult('session_timeout', 'oauth_callback_timeout', {
       code: 'OAUTH_SESSION_TIMEOUT',
       message: 'Session was not established after OAuth callback.',
     });
@@ -104,18 +121,20 @@
       };
       $supabase.ready().then(
         () => finish($supabase.user.loggedIn ? { authenticated: true } : callbackTimeoutFailure()),
-        (error: unknown) => finish(buildFailureResult('oauth_callback_ready', error))
+        (error: unknown) =>
+          finish(buildFailureResult('session_error', 'oauth_callback_ready', error))
       );
     });
   const callbackReadinessFailure = (error: unknown) =>
     error instanceof SupabaseCallbackPendingError
       ? waitForPendingCallback()
-      : buildFailureResult('oauth_callback_ready', error);
+      : buildFailureResult('session_error', 'oauth_callback_ready', error);
   const waitForAuthenticatedSession = async () => {
     try {
       const callbackError = getCallbackError();
       if (callbackError) {
         return buildFailureResult(
+          callbackError.failure,
           'oauth_callback_error',
           callbackError,
           callbackError.code,
@@ -158,14 +177,18 @@
   };
   onMounted(async () => {
     const isPopup = window.opener && !window.opener.closed;
+    trackCallback('arrived');
     const result = await waitForAuthenticatedSession();
+    trackCallback(result.authenticated ? 'success' : result.failure);
     finalizeLoginTracking(result.authenticated);
     if (isPopup) {
+      const callbackStages = takePendingCallbacks();
       window.opener.postMessage(
         result.authenticated
-          ? { type: 'OAUTH_SUCCESS' }
+          ? { type: 'OAUTH_SUCCESS', callbackStages }
           : {
               type: 'OAUTH_ERROR',
+              callbackStages,
               description: result.description,
               report: result.report,
             },
@@ -195,6 +218,7 @@
       title: t('page.login.success_title'),
     });
     const redirect = sanitizeInternalRedirect(route.query.redirect);
+    if (redirect === '/supporter') trackLoginComplete();
     await navigateTo(redirect, { replace: true });
   });
 </script>

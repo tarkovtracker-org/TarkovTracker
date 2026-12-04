@@ -25,10 +25,32 @@ describe('resolveTierFromPriceId', () => {
 describe('resolveSubscriptionTier', () => {
   it('prefers the Stripe price ID over subscription metadata', () => {
     const subscription = {
-      items: { data: [{ price: { id: 'price_chad_monthly' } }] },
+      items: {
+        data: [
+          {
+            price: { id: 'price_chad_yearly', metadata: { tarkovtracker_supporter_tier: 'scav' } },
+          },
+        ],
+      },
       metadata: { tier: 'scav' },
     };
     expect(resolveSubscriptionTier(subscription, 'timmy', PRICE_IDS)).toBe('chad');
+  });
+  it('uses a tagged Stripe price over stored and checkout tiers after a plan change', () => {
+    const subscription = {
+      items: {
+        data: [
+          {
+            price: {
+              id: 'price_new_timmy_yearly',
+              metadata: { tarkovtracker_supporter_tier: 'timmy' },
+            },
+          },
+        ],
+      },
+      metadata: { tier: 'scav' },
+    };
+    expect(resolveSubscriptionTier(subscription, 'scav', PRICE_IDS)).toBe('timmy');
   });
   it('falls back to valid subscription metadata when the price ID is unknown', () => {
     const subscription = {
@@ -38,7 +60,19 @@ describe('resolveSubscriptionTier', () => {
     expect(resolveSubscriptionTier(subscription, 'scav', PRICE_IDS)).toBe('timmy');
   });
   it('ignores arbitrary metadata and uses a valid stored tier', () => {
-    const subscription = { metadata: { tier: 'administrator' }, items: { data: [] } };
+    const subscription = {
+      items: {
+        data: [
+          {
+            price: {
+              id: 'price_unknown',
+              metadata: { tarkovtracker_supporter_tier: 'administrator' },
+            },
+          },
+        ],
+      },
+      metadata: { tier: 'administrator' },
+    };
     expect(resolveSubscriptionTier(subscription, 'scav', PRICE_IDS)).toBe('scav');
   });
   it('uses supporter when no valid tier source is available', () => {

@@ -208,6 +208,7 @@ builds. This is a Vite build-time variable, not Nuxt runtime configuration.
 | `API_PUBLIC_ROUTES`                             | Routes exempt from auth (the Siteverify relay is always public) | No         |
 | `API_TRUST_PROXY`                               | Trust proxy headers (auto-detected on Cloudflare)               | No         |
 | `STRIPE_SECRET_KEY`                             | Stripe API secret key                                           | Yes (prod) |
+| `STRIPE_PORTAL_CONFIGURATION_ID`                | Stripe Customer Portal configuration for current plan switches  | Yes (prod) |
 | `STRIPE_PRICE_SCAV_MONTHLY`                     | Stripe price ID for Scav monthly plan                           | Yes (prod) |
 | `STRIPE_PRICE_SCAV_6MONTH`                      | Stripe price ID for Scav 6-month plan                           | Yes (prod) |
 | `STRIPE_PRICE_SCAV_YEARLY`                      | Stripe price ID for Scav yearly plan                            | Yes (prod) |
@@ -245,7 +246,8 @@ directly from the process environment; see
 
 **Analytics privacy:** When analytics integrations are enabled and the Clarity project ID
 is valid, Microsoft Clarity skips documents on `/oauth`, `/oauth/*`, and `/auth/callback`
-(including encoded or case-varied paths). It also skips URLs with credential query or
+(including encoded or case-varied paths), plus `/tasks/maps` because its DOM can show
+a private in-raid position. It also skips URLs with credential query or
 hash parameters, including Discord linking callbacks on `/settings`, and documents
 whose same-origin referrer contains one of these sensitive URLs. Malformed URLs also
 skip recording and do not install the router guard, allowing Nuxt's forced initial

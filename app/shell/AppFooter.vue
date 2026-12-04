@@ -109,7 +109,7 @@
     { label: t('common.needed_items'), to: '/needed-items' },
     { label: t('common.storyline'), to: '/storyline' },
   ]);
-  const projectItems = computed(() => [
+  const projectItems = computed<FooterNavItem[]>(() => [
     { label: t('common.about'), to: '/about' },
     { label: t('common.team'), to: '/team' },
     { label: t('common.supporter'), to: '/supporter' },
@@ -117,6 +117,10 @@
     { label: t('footer.links.org_vs_io'), to: '/resources/tarkovtracker_org_vs_io' },
     { label: t('common.credits'), to: '/credits' },
     { label: t('page.changelog.title'), to: '/changelog' },
+    {
+      label: t('footer.call_to_action.github'),
+      href: repositoryUrl.value || 'https://github.com/tarkovtracker-org/TarkovTracker',
+    },
   ]);
   const legalItems = computed(() => {
     const items: FooterNavItem[] = [

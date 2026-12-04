@@ -459,7 +459,7 @@
     v-if="!isLgAndUp"
     data-testid="task-graph-narrow"
     aria-labelledby="task-graph-narrow-title"
-    class="bg-surface-900 mx-auto max-w-md rounded-lg border border-white/12 px-4 py-6 text-center"
+    class="bg-surface-900 border-line mx-auto max-w-md rounded-lg border px-4 py-6 text-center"
   >
     <UIcon
       name="i-mdi-monitor"
@@ -525,7 +525,7 @@
     <div
       ref="graphSurfaceRef"
       tabindex="0"
-      class="bg-surface-900 focus-visible:ring-primary-500 relative rounded-lg border border-white/12 focus:outline-none focus-visible:ring-2"
+      class="bg-surface-900 focus-visible:ring-primary-500 border-line relative rounded-lg border focus:outline-none focus-visible:ring-2"
       :style="graphContainerStyle"
       @pointerdown="focusGraphSurface"
     >
@@ -564,7 +564,7 @@
         />
       </VueFlow>
       <div
-        class="absolute top-3 right-3 z-10 flex items-center gap-1.5 rounded-md border border-white/8 bg-black/40 px-2.5 py-1.5 backdrop-blur-sm"
+        class="border-line-subtle absolute top-3 right-3 z-10 flex items-center gap-1.5 rounded-md border bg-black/40 px-2.5 py-1.5 backdrop-blur-sm"
       >
         <UIcon name="i-mdi-arrow-down" class="text-surface-400 h-3.5 w-3.5" />
         <span class="text-surface-400 text-[10px] font-medium tracking-wide">
@@ -572,7 +572,7 @@
         </span>
       </div>
       <div
-        class="bg-surface-900/90 absolute top-12 right-3 z-10 w-52 rounded-lg border border-white/10 px-3 py-2"
+        class="bg-surface-900/90 border-line absolute top-12 right-3 z-10 w-52 rounded-lg border px-3 py-2"
       >
         <span
           class="text-surface-400 mb-2 block text-[10px] font-semibold tracking-wider uppercase"
@@ -582,9 +582,9 @@
         <div class="space-y-1.5">
           <div class="flex items-center justify-between gap-2">
             <div class="text-surface-200 flex items-center gap-1 text-[10px] font-medium">
-              <kbd class="bg-surface-800 rounded border border-white/10 px-1.5 py-0.5">WASD</kbd>
+              <kbd class="bg-surface-800 border-line rounded border px-1.5 py-0.5">WASD</kbd>
               <span>/</span>
-              <kbd class="bg-surface-800 rounded border border-white/10 px-1.5 py-0.5">↑↓←→</kbd>
+              <kbd class="bg-surface-800 border-line rounded border px-1.5 py-0.5">↑↓←→</kbd>
             </div>
             <span class="text-surface-400 text-[10px]">
               {{ t('page.tasks.graph.keyboard_pan') }}
@@ -592,7 +592,7 @@
           </div>
           <div class="flex items-center justify-between gap-2">
             <div class="text-surface-200 flex items-center gap-1 text-[10px] font-medium">
-              <kbd class="bg-surface-800 rounded border border-white/10 px-1.5 py-0.5">Q/E</kbd>
+              <kbd class="bg-surface-800 border-line rounded border px-1.5 py-0.5">Q/E</kbd>
             </div>
             <span class="text-surface-400 text-[10px]">
               {{ t('page.tasks.graph.keyboard_zoom') }}
@@ -600,7 +600,7 @@
           </div>
           <div class="flex items-center justify-between gap-2">
             <div class="text-surface-200 flex items-center gap-1 text-[10px] font-medium">
-              <kbd class="bg-surface-800 rounded border border-white/10 px-1.5 py-0.5">R</kbd>
+              <kbd class="bg-surface-800 border-line rounded border px-1.5 py-0.5">R</kbd>
             </div>
             <span class="text-surface-400 text-[10px]">
               {{ t('page.tasks.graph.keyboard_reset') }}
@@ -609,7 +609,7 @@
         </div>
       </div>
       <div
-        class="bg-surface-900/90 absolute bottom-4 left-4 z-10 rounded-lg border border-white/10 px-3 py-2"
+        class="bg-surface-900/90 border-line absolute bottom-4 left-4 z-10 rounded-lg border px-3 py-2"
       >
         <span
           class="text-surface-400 mb-1.5 block text-[10px] font-semibold tracking-wider uppercase"

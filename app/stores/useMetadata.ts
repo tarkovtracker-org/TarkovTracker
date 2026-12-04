@@ -1,3 +1,8 @@
+import {
+  parseTaskIdAliases,
+  type AliasMode,
+  type TaskIdAliases,
+} from '@tarkovtracker/progress-contracts/taskIdAliases';
 import { defineStore } from 'pinia';
 import { extractLanguageCode, useSafeLocale } from '@/composables/i18nHelpers';
 import { useGraphBuilder } from '@/composables/useGraphBuilder';
@@ -24,7 +29,11 @@ import {
   getPromiseStore,
 } from '@/stores/tarkov/promiseStore';
 import { delay } from '@/utils/async';
-import { catalogSnapshotAfterPurge, fetchTarkovCatalog } from '@/utils/catalogResponse';
+import {
+  catalogSnapshotAfterPurge,
+  fetchTarkovCatalog,
+  isStaleTarkovCatalog,
+} from '@/utils/catalogResponse';
 import {
   API_GAME_MODES,
   API_SUPPORTED_LANGUAGES,
@@ -51,6 +60,7 @@ import {
   invalidateGameDataStrings,
   localizeCachedMetadata,
   localizeMetadata,
+  prefetchGameDataStrings,
 } from '@/utils/metadataLocalization';
 import { perfEnd, perfStart } from '@/utils/perf';
 import { buildPrestigeTaskMap } from '@/utils/prestige';
@@ -102,6 +112,26 @@ import type {
   TaskObjective,
   Trader,
 } from '@/types/tarkov';
+const readCatalogTaskIdAliases = (
+  current: MetadataState['taskIdAliases'],
+  incoming: TarkovTasksCoreQueryResult['taskIdAliases'],
+  verified: boolean
+): MetadataState['taskIdAliases'] => {
+  if (!verified) return current;
+  return incoming === undefined ? (current ?? null) : markRaw(parseTaskIdAliases(incoming));
+};
+const isLiveTaskCatalog = (response: object | undefined): boolean =>
+  response !== undefined && !isStaleTarkovCatalog(response);
+const cachedTaskAliasesNeedVerification = (
+  cached: TaskIdAliases | undefined,
+  verified: TaskIdAliases | null | undefined
+): boolean =>
+  Object.entries(cached?.modes ?? {}).some(([mode, mapping]) => {
+    const liveTasks = verified?.modes[mode as AliasMode]?.tasks;
+    return Object.entries(mapping?.tasks ?? {}).some(
+      ([retired, target]) => liveTasks?.[retired] !== target
+    );
+  });
 // Player levels carry no translatable text, so bootstrap is cached once per game mode.
 const requestSignals = new WeakMap<Promise<unknown>, AbortSignal>();
 // A replacement startup must not join a request fenced to its previous owner.
@@ -154,8 +184,11 @@ const canJoinEditionRequest = (
   if (editionRequestOwners.get(existing) !== options.isOwner) return false;
   return !options.revalidate || liveEditionRequests.has(existing);
 };
-const canApplyRequestSignal = (signal: AbortSignal | undefined, ignoreAbort: boolean): boolean =>
-  ignoreAbort || !signal?.aborted;
+const canApplyMetadataResult = (
+  signal: AbortSignal | undefined,
+  forCleanup: boolean,
+  canApply?: () => boolean
+): boolean => forCleanup || (!signal?.aborted && canApply?.() !== false);
 const ownsMetadataRequest = (
   state: object,
   key: PromiseKey | undefined,
@@ -273,8 +306,9 @@ async function fetchMetadataForCache<T>(
   options: { signal?: AbortSignal; query: Record<string, string> },
   isCurrent: () => boolean
 ): Promise<FetchResponse<T>> {
+  const request = cacheType === 'tasks-core' ? { ...options, cache: 'no-store' as const } : options;
   const fetchCatalog = () =>
-    fetchTarkovCatalog<FetchResponse<T>>(endpoint, options, observedObjectivePurgeTime(store));
+    fetchTarkovCatalog<FetchResponse<T>>(endpoint, request, observedObjectivePurgeTime(store));
   const response = await fetchCatalog();
   if (!isStaleObjectiveCatalog(store, cacheType, response)) return response;
   // Give a warm Worker one marker-check interval before sharing a single retry.
@@ -345,6 +379,39 @@ const hasRenderableCriticalMetadata = (
 ): boolean => {
   return state.tasks.length > 0 && state.hideoutStations.length > 0;
 };
+function prepareStartupItems(
+  store: Pick<MetadataState, 'initialized'> & {
+    fetchItemsLiteData: (forceRefresh?: boolean, signal?: AbortSignal) => Promise<void>;
+  },
+  tasksCore: Promise<void>,
+  hints: { prefetchItems?: boolean; forceRefresh: boolean; signal?: AbortSignal }
+): () => Promise<void> {
+  const loadItems = () => store.fetchItemsLiteData(hints.forceRefresh, hints.signal);
+  if (hints.forceRefresh || hints.signal || !canPrefetchStartupItems(store, hints.prefetchItems))
+    return loadItems;
+  // Item data is scoped independently and later objective and reward loads hydrate its references.
+  const prefetch = new AbortController();
+  const items = store.fetchItemsLiteData(false, prefetch.signal);
+  void items.catch(() => {});
+  void tasksCore.catch(() => prefetch.abort());
+  return () => items;
+}
+const canPrefetchStartupItems = (store: Pick<MetadataState, 'initialized'>, enabled = false) =>
+  enabled && !store.initialized && !getPromiseStore(store).itemsLitePromise;
+const prefetchStartupStrings = (
+  store: Pick<MetadataState, 'languageCode'>,
+  cacheApplied: boolean,
+  prioritize: boolean | undefined
+) => {
+  if (prioritize && !cacheApplied) prefetchGameDataStrings(store, store.languageCode);
+};
+const scheduleStartupTaskObjectives = (load: () => void | Promise<void>, prioritize = false) => {
+  if (prioritize) {
+    void load();
+    return;
+  }
+  void queueIdleTask(load, { timeout: 3000, minTime: 8, priority: 'normal' });
+};
 interface MetadataState {
   // Initialization and loading states
   initialized: boolean;
@@ -353,11 +420,13 @@ interface MetadataState {
   // Only core replacement advances this token; detail and item merges leave it unchanged.
   tasksCoreRevision: number;
   tasksCoreGameMode: GameMode | null;
+  taskIdAliases: TaskIdAliases | null | undefined;
   tasksCoreRefreshing: boolean;
   // Indicates objectives still need to be fetched (set when tasks exist but objectives not yet loaded)
   tasksObjectivesPending: boolean;
   tasksObjectivesHydrated: boolean;
   tasksRewardsHydrated: boolean;
+  tasksRewardsGameMode: GameMode | null;
   hideoutLoading: boolean;
   itemsLoading: boolean;
   mapSpawnsLoading: boolean;
@@ -723,10 +792,12 @@ export const useMetadataStore = defineStore('metadata', {
     loading: false,
     tasksCoreRevision: 0,
     tasksCoreGameMode: null,
+    taskIdAliases: undefined,
     tasksCoreRefreshing: false,
     tasksObjectivesPending: false,
     tasksObjectivesHydrated: false,
     tasksRewardsHydrated: false,
+    tasksRewardsGameMode: null,
     hideoutLoading: false,
     itemsLoading: false,
     mapSpawnsLoading: false,
@@ -913,11 +984,21 @@ export const useMetadataStore = defineStore('metadata', {
         config.isCurrent
       );
     },
-    async initialize(options?: { forceRefresh?: boolean; gameMode?: GameMode }) {
-      const forceRefresh = options?.forceRefresh ?? false;
+    async initialize(options?: {
+      forceRefresh?: boolean;
+      gameMode?: GameMode;
+      prefetchItems?: boolean;
+      prioritizeTaskObjectives?: boolean;
+    }) {
+      const {
+        forceRefresh = false,
+        gameMode,
+        prefetchItems,
+        prioritizeTaskObjectives,
+      } = options ?? {};
       const perfTimer = perfStart('[Metadata] initialize');
       const promiseStore = getPromiseStore(this);
-      this.updateLanguageAndGameMode(undefined, options?.gameMode);
+      this.updateLanguageAndGameMode(useSafeLocale().value, gameMode);
       const scope = `${this.getApiGameMode()}-${this.languageCode}`;
       if (promiseStore.initPromise && promiseStore.initScope === scope && !forceRefresh) {
         perfEnd(perfTimer, { reused: true });
@@ -947,6 +1028,8 @@ export const useMetadataStore = defineStore('metadata', {
             deferHeavy: !forceRefresh,
             cachedData,
             isOwner: isCurrent,
+            prefetchItems,
+            prioritizeTaskObjectives,
           });
           // fetchAllData registers its core phase synchronously; release setup ownership now.
           finishTaskCoreRefresh(this, taskCoreRefreshId);
@@ -976,21 +1059,13 @@ export const useMetadataStore = defineStore('metadata', {
       })();
       return promiseStore.initPromise;
     },
-    /**
-     * Update language code and game mode based on current state
-     * @param localeOverride - Optional locale override to use instead of useSafeLocale()
-     */
-    updateLanguageAndGameMode(localeOverride?: string, gameModeOverride?: GameMode) {
-      const effectiveLocale = localeOverride || useSafeLocale().value;
-      logger.debug('[MetadataStore] updateLanguageAndGameMode - raw locale:', effectiveLocale);
-      // Update language code
-      const mappedCode = LOCALE_TO_API_MAPPING[effectiveLocale];
-      if (mappedCode) {
-        this.languageCode = mappedCode;
-      } else {
-        this.languageCode = extractLanguageCode(effectiveLocale, [...API_SUPPORTED_LANGUAGES]);
+    /** Update the catalog scope, preserving the active language for mode-only refreshes. */
+    updateLanguageAndGameMode(locale?: string, gameModeOverride?: GameMode) {
+      if (locale) {
+        this.languageCode =
+          LOCALE_TO_API_MAPPING[locale] ??
+          extractLanguageCode(locale, [...API_SUPPORTED_LANGUAGES]);
       }
-      // Update game mode
       this.currentGameMode = gameModeOverride ?? getMetadataGameMode();
       this.seasonalPerks = perksForMode(this.seasonalPerks, this.getApiGameMode());
     },
@@ -1118,6 +1193,7 @@ export const useMetadataStore = defineStore('metadata', {
       promiseRequestKey?: string;
       signal?: AbortSignal;
       throwOnError?: boolean;
+      canApply?: () => boolean;
     }): Promise<void> {
       throwIfAborted(config.signal);
       const { promiseKey, promiseRequestKey, forceRefresh = false } = config;
@@ -1183,6 +1259,7 @@ export const useMetadataStore = defineStore('metadata', {
       promiseRequestId?: symbol;
       signal?: AbortSignal;
       throwOnError?: boolean;
+      canApply?: () => boolean;
     }): Promise<void> {
       const perfTimer = perfStart(`[Metadata] fetch ${config.logName}`, {
         cacheKey: config.cacheKey,
@@ -1220,8 +1297,8 @@ export const useMetadataStore = defineStore('metadata', {
       const cacheScope = { cacheType, cacheKey, language: cacheLanguage, mode };
       const requestLanguage = this.languageCode;
       const requestScope = `${mode}-${requestLanguage}`;
-      const isCurrentRequestContext = (ignoreAbort = false): boolean =>
-        canApplyRequestSignal(config.signal, ignoreAbort) &&
+      const isCurrentRequestContext = (forCleanup = false): boolean =>
+        canApplyMetadataResult(config.signal, forCleanup, config.canApply) &&
         `${this.getApiGameMode()}-${this.languageCode}` === requestScope &&
         ownsMetadataRequest(this, promiseKey, promiseRequestId, promiseRequestKey);
       // Reset error state if tracking errors
@@ -1424,6 +1501,8 @@ export const useMetadataStore = defineStore('metadata', {
         cachedData?: CriticalCacheData | null;
         isOwner?: () => boolean;
         signal?: AbortSignal;
+        prefetchItems?: boolean;
+        prioritizeTaskObjectives?: boolean;
       } = {}
     ) {
       throwIfAborted(options.signal);
@@ -1447,6 +1526,7 @@ export const useMetadataStore = defineStore('metadata', {
       let prestigePromise: Promise<void> = Promise.resolve();
       let editionsPromise: Promise<void> = Promise.resolve();
       let tasksCorePromise: Promise<void>;
+      let loadItemsLite = () => this.fetchItemsLiteData(forceRefresh, options.signal);
       try {
         await this.checkCachePurge().catch((err) =>
           logger.warn('[MetadataStore] Cache purge check failed:', err)
@@ -1455,12 +1535,18 @@ export const useMetadataStore = defineStore('metadata', {
         if (!isCurrent()) return;
         const cacheApplied =
           !forceRefresh && cachedData !== null && this.applyCriticalCachedData(cachedData);
+        prefetchStartupStrings(this, cacheApplied, options.prioritizeTaskObjectives);
         await this.fetchBootstrapData(forceRefresh, options.signal);
         throwIfAborted(options.signal);
         if (!isCurrent()) return;
         if (cacheApplied) {
           hideoutPromise = Promise.resolve();
           tasksCorePromise = Promise.resolve();
+          void this.revalidateCachedTaskAliases(
+            cachedData.tasksCore.taskIdAliases,
+            options.signal,
+            isCurrent
+          );
           this.scheduleCachedEditionsRevalidation(isCurrent, options.signal);
         } else {
           hideoutPromise = this.fetchHideoutData(forceRefresh, options.signal);
@@ -1500,7 +1586,12 @@ export const useMetadataStore = defineStore('metadata', {
             void prestigePromise.catch(() => {});
             void editionsPromise.catch(() => {});
           }
-          tasksCorePromise = this.fetchTasksCoreData(forceRefresh, options.signal);
+          tasksCorePromise = this.fetchTasksCoreData(forceRefresh, options.signal, isCurrent);
+          loadItemsLite = prepareStartupItems(this, tasksCorePromise, {
+            prefetchItems: options.prefetchItems,
+            forceRefresh,
+            signal: options.signal,
+          });
         }
         await tasksCorePromise;
       } catch (error) {
@@ -1512,12 +1603,12 @@ export const useMetadataStore = defineStore('metadata', {
       throwIfAborted(options.signal);
       if (!isCurrent()) return;
       // Fetch critical data directly (not deferred) - needed for UI to render
-      const itemsLitePromise = this.fetchItemsLiteData(forceRefresh, options.signal);
+      const itemsLitePromise = loadItemsLite();
       void itemsLitePromise.catch(() => {});
       let taskObjectivesPromise: Promise<void> = Promise.resolve();
       const deferTaskHydration = this.tasks.length > 0 && deferHeavy;
       if (deferTaskHydration) {
-        queueIdleTask(
+        scheduleStartupTaskObjectives(
           () =>
             isCurrent()
               ? this.fetchTaskObjectivesData(forceRefresh, options.signal).catch((err) =>
@@ -1529,7 +1620,7 @@ export const useMetadataStore = defineStore('metadata', {
                       )
                 )
               : undefined,
-          { timeout: 3000, minTime: 8, priority: 'normal' }
+          options.prioritizeTaskObjectives
         );
       } else {
         taskObjectivesPromise = this.fetchTaskObjectivesData(forceRefresh, options.signal);
@@ -1603,7 +1694,7 @@ export const useMetadataStore = defineStore('metadata', {
     /**
      * Fetch core tasks, maps, and traders data (no objectives/rewards)
      */
-    async fetchTasksCoreData(forceRefresh = false, signal?: AbortSignal) {
+    async fetchTasksCoreData(forceRefresh = false, signal?: AbortSignal, isOwner?: () => boolean) {
       const requestLanguage = this.languageCode;
       const requestGameMode = this.getApiGameMode();
       const requestKey = `${requestLanguage}-${requestGameMode}`;
@@ -1616,7 +1707,10 @@ export const useMetadataStore = defineStore('metadata', {
         cacheTTL: CACHE_CONFIG.DEFAULT_TTL,
         loadingKey: 'loading',
         errorKey: 'error',
-        processData: (data) => this.processTasksCoreData(data),
+        processData: (data, response) => {
+          this.processTasksCoreData(data, isLiveTaskCatalog(response));
+          if (!response) void this.revalidateCachedTaskAliases(data.taskIdAliases, signal, isOwner);
+        },
         onEmpty: () => this.resetTasksData(),
         logName: 'Task core',
         forceRefresh,
@@ -1625,6 +1719,50 @@ export const useMetadataStore = defineStore('metadata', {
         promiseRequestKey: requestKey,
         throwOnError: true,
       });
+    },
+    /** IndexedDB can trigger a check, but only a live task catalog establishes aliases. */
+    async revalidateCachedTaskAliases(
+      cached: TaskIdAliases | undefined,
+      signal?: AbortSignal,
+      isOwner?: () => boolean
+    ) {
+      const previousAliases = this.taskIdAliases;
+      if (!cachedTaskAliasesNeedVerification(cached, previousAliases)) return;
+      const gameMode = this.getApiGameMode();
+      const revision = this.tasksCoreRevision;
+      const purgeGeneration = this.getCachePurgeGeneration();
+      const isCurrent = () =>
+        [
+          !signal?.aborted,
+          isOwner?.() !== false,
+          this.taskIdAliases === previousAliases,
+          this.getApiGameMode() === gameMode,
+          this.tasksCoreRevision === revision,
+          this.getCachePurgeGeneration() === purgeGeneration,
+        ].every(Boolean);
+      try {
+        const response = await this.fetchCatalogResponse<TarkovTasksCoreQueryResult>({
+          cacheType: 'tasks-core',
+          endpoint: '/api/tarkov/tasks-core',
+          query: { gameMode },
+          signal,
+          isCurrent,
+        });
+        if (!isCurrent() || !isFetchSuccess<TarkovTasksCoreQueryResult>(response)) return;
+        this.taskIdAliases = readCatalogTaskIdAliases(
+          previousAliases,
+          response.data.taskIdAliases,
+          isLiveTaskCatalog(response)
+        );
+      } catch (error) {
+        if (isCurrent())
+          logger.warn('[MetadataStore] Failed to verify cached task aliases:', error);
+      }
+    },
+    async loadTaskIdAliases(): Promise<TaskIdAliases | null> {
+      if (this.taskIdAliases === undefined) await this.fetchTasksCoreData(true);
+      if (this.taskIdAliases === undefined) throw new Error('Task identity catalog is unavailable');
+      return this.taskIdAliases;
     },
     async fetchMapSpawnsData(forceRefresh = false, signal?: AbortSignal) {
       throwIfAborted(signal);
@@ -1892,6 +2030,7 @@ export const useMetadataStore = defineStore('metadata', {
           this.mergeTaskRewards(data.tasks, { rebuildDerivedData: false });
           this.hydrateTaskItems();
           this.tasksRewardsHydrated = true;
+          this.tasksRewardsGameMode = gameModeForApiMode(requestGameMode);
         },
         logName: 'Task rewards',
         forceRefresh,
@@ -1937,19 +2076,10 @@ export const useMetadataStore = defineStore('metadata', {
       const requestLanguage = this.languageCode;
       const requestGameMode = this.getApiGameMode();
       const requestKey = `${requestLanguage}-${requestGameMode}`;
-      if (
-        this.itemsFullLoaded &&
-        this.itemsLanguage === requestLanguage &&
-        this.itemsGameMode === requestGameMode &&
-        !forceRefresh
-      )
-        return;
-      if (
-        this.items.length > 0 &&
-        this.itemsLanguage === requestLanguage &&
-        this.itemsGameMode === requestGameMode &&
-        !forceRefresh
-      )
+      const hasItemsInScope = () =>
+        this.itemsLanguage === requestLanguage && this.itemsGameMode === requestGameMode;
+      const keepFullItems = () => !forceRefresh && this.itemsFullLoaded && hasItemsInScope();
+      if (!forceRefresh && hasItemsInScope() && (this.itemsFullLoaded || this.items.length > 0))
         return;
       await this.fetchWithCache<TarkovItemsQueryResult>({
         cacheType: 'items-lite' as CacheType,
@@ -1960,6 +2090,8 @@ export const useMetadataStore = defineStore('metadata', {
         cacheTTL: CACHE_CONFIG.MAX_TTL,
         loadingKey: 'itemsLoading',
         errorKey: 'itemsError',
+        // A full catalog may finish after this lite request starts.
+        canApply: () => !keepFullItems(),
         processData: (data) => {
           if (this.languageCode !== requestLanguage || this.getApiGameMode() !== requestGameMode) {
             return;
@@ -2296,7 +2428,12 @@ export const useMetadataStore = defineStore('metadata', {
     /**
      * Process core task data without objectives/rewards
      */
-    processTasksCoreData(data: TarkovTasksCoreQueryResult) {
+    processTasksCoreData(data: TarkovTasksCoreQueryResult, verified = false) {
+      this.taskIdAliases = readCatalogTaskIdAliases(
+        this.taskIdAliases,
+        data.taskIdAliases,
+        verified
+      );
       const perfTimer = perfStart('[Metadata] processTasksCoreData', {
         tasks: data.tasks?.length ?? 0,
         maps: data.maps?.length ?? 0,
@@ -2306,6 +2443,7 @@ export const useMetadataStore = defineStore('metadata', {
       this.tasksObjectivesError = null;
       this.tasksObjectivesHydrated = false;
       this.tasksRewardsHydrated = false;
+      this.tasksRewardsGameMode = null;
       this.objectiveModeCountDifferences = markRaw({});
       this.objectiveModeCountDifferencesHydrated = false;
       getPromiseStore(this).taskCatalogEpoch += 1;
@@ -2852,6 +2990,7 @@ export const useMetadataStore = defineStore('metadata', {
       this.tasksObjectivesError = null;
       this.tasksObjectivesHydrated = false;
       this.tasksRewardsHydrated = false;
+      this.tasksRewardsGameMode = null;
       this.mapSpawnsLoaded = false;
       this.mapSpawnsLoading = false;
       this.mapSpawnsError = null;

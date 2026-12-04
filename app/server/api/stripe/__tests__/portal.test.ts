@@ -5,6 +5,7 @@ import type { H3Event, H3EventContext } from 'h3';
 const runtimeConfig = {
   public: { appUrl: 'https://tarkovtracker.org' },
   stripeSecretKey: 'sk_test_123',
+  stripePortalConfigurationId: '',
   supabaseServiceKey: 'service-key',
   supabaseUrl: 'https://test.supabase.co',
 };
@@ -53,6 +54,7 @@ describe('POST /api/stripe/portal', () => {
     mockGetSupporterStripeCustomerId.mockReset();
     mockCreatePortalSession.mockReset();
     runtimeConfig.stripeSecretKey = 'sk_test_123';
+    runtimeConfig.stripePortalConfigurationId = '';
     runtimeConfig.public.appUrl = 'https://tarkovtracker.org';
   });
   afterEach(() => {
@@ -104,6 +106,19 @@ describe('POST /api/stripe/portal', () => {
     expect(mockCreatePortalSession).toHaveBeenCalledWith({
       customer: 'cus_123',
       return_url: 'https://tarkovtracker.org/supporter?ref=app',
+    });
+  });
+  it('uses the configured Stripe portal with the current plan-switch prices', async () => {
+    runtimeConfig.stripePortalConfigurationId = 'bpc_current_prices';
+    mockGetSupporterStripeCustomerId.mockResolvedValue('cus_123');
+    mockReadBody.mockResolvedValue({});
+    mockCreatePortalSession.mockResolvedValue({ url: 'https://billing.stripe.com/p/x' });
+    const { default: handler } = await import('@/server/api/stripe/portal.post');
+    await handler(makeEvent({ id: 'user-1' }));
+    expect(mockCreatePortalSession).toHaveBeenCalledWith({
+      customer: 'cus_123',
+      configuration: 'bpc_current_prices',
+      return_url: 'https://tarkovtracker.org/supporter',
     });
   });
   it('falls back to the default return url for cross-origin returnUrl', async () => {

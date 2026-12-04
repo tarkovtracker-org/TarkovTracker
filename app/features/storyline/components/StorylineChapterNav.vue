@@ -17,7 +17,7 @@
             :class="
               chapter.id === selectedId
                 ? 'border-primary-400/80 bg-primary-500/25'
-                : 'bg-surface-900 border-white/10 hover:border-white/25 hover:bg-white/5'
+                : 'bg-surface-900 border-line hover:bg-state-hover hover:border-line-strong'
             "
             :aria-label="tileLabel(chapter)"
             :aria-current="chapter.id === selectedId ? 'true' : undefined"

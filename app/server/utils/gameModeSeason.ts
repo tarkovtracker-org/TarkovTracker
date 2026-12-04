@@ -4,7 +4,11 @@ import { normalizeSupabaseUrl } from '@/server/utils/adminSupabase';
 import { fetchWithTimeout } from '@/server/utils/fetchWithTimeout';
 import type { GameMode } from '@/utils/constants';
 type SeasonConfig = { supabaseUrl: string; supabaseServiceKey?: string };
-const fetchActiveSeason = async (baseUrl: string, serviceKey: string): Promise<number> => {
+const fetchActiveSeason = async (
+  baseUrl: string,
+  serviceKey: string,
+  timeoutMs: number
+): Promise<number> => {
   const url = normalizeSupabaseUrl(baseUrl);
   if (!url) throw new Error('Invalid Supabase URL');
   const response = await fetchWithTimeout(
@@ -19,7 +23,7 @@ const fetchActiveSeason = async (baseUrl: string, serviceKey: string): Promise<n
       },
       body: '{}',
     },
-    8000,
+    timeoutMs,
     'Timed out while resolving the active season'
   );
   if (!response.ok) throw new Error('Active season lookup failed');
@@ -31,12 +35,13 @@ const fetchActiveSeason = async (baseUrl: string, serviceKey: string): Promise<n
 // Never fall back to the compiled client season when the database cannot be consulted.
 export const resolveGameModeSeason = async (
   mode: GameMode,
-  config: SeasonConfig
+  config: SeasonConfig,
+  timeoutMs = 8000
 ): Promise<number> => {
   if (mode !== 'seasonal') return 0;
   try {
     if (!config.supabaseServiceKey) throw new Error('Missing service credential');
-    return await fetchActiveSeason(config.supabaseUrl, config.supabaseServiceKey);
+    return await fetchActiveSeason(config.supabaseUrl, config.supabaseServiceKey, timeoutMs);
   } catch {
     throw createError({ statusCode: 503, statusMessage: 'Seasonal data unavailable' });
   }

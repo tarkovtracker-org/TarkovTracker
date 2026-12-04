@@ -901,10 +901,10 @@ export function useLeafletMap(options: UseLeafletMapOptions): UseLeafletMapRetur
     instance.fitBounds(getLeafletBounds(getRenderConfig()), options);
     fittedView = readFittedView(instance);
   }
-  function refreshView(): void {
+  function refreshView(options?: L.FitBoundsOptions): void {
     if (mapInstance.value) {
       mapInstance.value.invalidateSize();
-      fitMapToBounds(mapInstance.value);
+      fitMapToBounds(mapInstance.value, options);
     }
     resetIdleTimer();
   }
@@ -989,7 +989,8 @@ export function useLeafletMap(options: UseLeafletMapOptions): UseLeafletMapRetur
           renderKey.value = nextRenderKey;
           await loadMapLayer(undefined, loadToken);
           if (!isMapLayerLoadActive(loadToken)) return;
-          refreshView();
+          // Finish fitting before loading clears and Follow can pan to a capture.
+          refreshView({ animate: false });
         } finally {
           if (isMapLayerLoadActive(loadToken)) {
             isLoading.value = false;

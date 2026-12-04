@@ -8,12 +8,15 @@ vi.mock('vue-i18n', async (importOriginal) => ({
 }));
 const failedTasksCount = ref(0);
 const repaired = vi.fn();
+const repairDecision = vi.fn();
 // Keeps the composable's contract: repair only runs once the drawer's confirm dialog says yes.
 vi.mock('@/composables/useTaskRepair', () => ({
   useTaskRepair: ({ requestRepairConfirm }: { requestRepairConfirm: () => Promise<boolean> }) => ({
     failedTasksCount,
     repairFailedTasks: async () => {
-      if (await requestRepairConfirm()) repaired();
+      const confirmed = await requestRepairConfirm();
+      repairDecision(confirmed);
+      if (confirmed) repaired();
     },
   }),
 }));
@@ -36,8 +39,9 @@ const mountDrawer = () =>
         },
         UIcon: true,
         UModal: {
+          name: 'RepairModalStub',
           props: ['open'],
-          emits: ['close'],
+          emits: ['update:open'],
           template: '<div v-if="open" data-testid="repair-confirm"><slot name="content" /></div>',
         },
       },
@@ -47,6 +51,7 @@ describe('TaskSettingsDrawer', () => {
   beforeEach(() => {
     failedTasksCount.value = 0;
     repaired.mockClear();
+    repairDecision.mockClear();
   });
   it('points filter seekers to the Filters menu', () => {
     expect(mountDrawer().find('[data-testid="task-settings-filters-note"]').exists()).toBe(true);
@@ -60,6 +65,23 @@ describe('TaskSettingsDrawer', () => {
     await repair.get('[data-testid="task-settings-repair"] button').trigger('click');
     expect(wrapper.find('[data-testid="repair-confirm"]').exists()).toBe(true);
     expect(wrapper.findAll('[data-testid="task-settings-repair"]')).toHaveLength(1);
+  });
+  it('resolves a dismissed Nuxt UI modal as cancellation and allows retrying', async () => {
+    failedTasksCount.value = 2;
+    const wrapper = mountDrawer();
+    const repairButton = wrapper.get('[data-testid="task-settings-repair"] button');
+    await repairButton.trigger('click');
+    wrapper.getComponent({ name: 'RepairModalStub' }).vm.$emit('update:open', false);
+    await flushPromises();
+    expect(repairDecision).toHaveBeenCalledExactlyOnceWith(false);
+    expect(repaired).not.toHaveBeenCalled();
+    await repairButton.trigger('click');
+    expect(wrapper.find('[data-testid="repair-confirm"]').exists()).toBe(true);
+    const buttons = wrapper.get('[data-testid="repair-confirm"]').findAll('button');
+    await buttons[1]!.trigger('click');
+    await flushPromises();
+    expect(repaired).toHaveBeenCalledOnce();
+    wrapper.unmount();
   });
   it.each([
     ['repairs after confirming', 1, 1],

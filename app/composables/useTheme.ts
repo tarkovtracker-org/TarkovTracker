@@ -1,8 +1,10 @@
+import { usePreferredDark, usePreferredReducedMotion } from '@vueuse/core';
 import {
   applyThemeMode,
   normalizeThemeMode,
   persistThemeMode,
   readStoredThemeMode,
+  resolveThemeMode,
   type ThemeMode,
 } from '@/utils/theme';
 /**
@@ -14,25 +16,43 @@ import {
  */
 export const useTheme = () => {
   const themeMode = useState<ThemeMode>('theme-mode', () => readStoredThemeMode());
+  const prefersDark = usePreferredDark();
+  const motion = usePreferredReducedMotion();
   const isHydrated = useState<boolean>('theme-hydrated', () => false);
   if (import.meta.client && !isHydrated.value) {
     themeMode.value = readStoredThemeMode();
     isHydrated.value = true;
   }
   // Idempotent sync with the boot script (also covers tests/CSP-blocked boots).
-  applyThemeMode(themeMode.value);
-  const setThemeMode = (mode: ThemeMode) => {
+  const resolvedMode = computed(() => resolveThemeMode(themeMode.value, prefersDark.value));
+  const getSystemDark = () => {
+    if (!import.meta.client) return prefersDark.value;
+    return window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? prefersDark.value;
+  };
+  const applyCurrentTheme = () => applyThemeMode(resolvedMode.value);
+  applyThemeMode(resolveThemeMode(themeMode.value, getSystemDark()));
+  watch(prefersDark, applyCurrentTheme);
+  const setThemeMode = (mode: ThemeMode, { transition = false } = {}) => {
     const normalized = normalizeThemeMode(mode);
     themeMode.value = normalized;
     persistThemeMode(normalized);
-    applyThemeMode(normalized);
+    if (
+      import.meta.client &&
+      transition &&
+      motion.value !== 'reduce' &&
+      document.startViewTransition
+    ) {
+      document.startViewTransition(applyCurrentTheme);
+      return;
+    }
+    applyCurrentTheme();
   };
   const toggleThemeMode = () => {
-    setThemeMode(themeMode.value === 'light' ? 'dark' : 'light');
+    setThemeMode(resolvedMode.value === 'light' ? 'dark' : 'light');
   };
   return {
     themeMode: readonly(themeMode),
-    isLightTheme: computed(() => themeMode.value === 'light'),
+    isLightTheme: computed(() => resolvedMode.value === 'light'),
     setThemeMode,
     toggleThemeMode,
   };

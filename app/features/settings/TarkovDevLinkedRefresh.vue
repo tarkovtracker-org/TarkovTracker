@@ -1,5 +1,5 @@
 <template>
-  <div class="bg-surface-900/80 space-y-3 rounded-md border border-white/10 p-3">
+  <div class="bg-surface-900/80 border-line space-y-3 rounded-md border p-3">
     <div class="flex items-center justify-between gap-3">
       <span class="text-surface-400 text-sm">
         {{ $t('settings.tarkov_dev_import.linked_uid') }}
@@ -45,7 +45,7 @@
     </div>
     <div
       v-if="!readyToFetch"
-      class="bg-surface-950/60 space-y-2.5 rounded-lg border border-white/8 p-3"
+      class="bg-surface-950/60 border-line-subtle space-y-2.5 rounded-lg border p-3"
     >
       <div class="space-y-0.5">
         <p class="text-surface-100 text-xs font-semibold">

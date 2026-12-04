@@ -8,7 +8,7 @@ const localeRef = ref('en');
 const setLocale = vi.fn(async (value: string) => {
   localeRef.value = value;
 });
-const mockSupabase = {
+const mockSupabase = reactive({
   user: {
     id: '',
     loggedIn: false,
@@ -17,7 +17,7 @@ const mockSupabase = {
     username: '',
   },
   signOut: vi.fn(),
-};
+});
 const mockToast = {
   add: vi.fn(),
 };
@@ -25,8 +25,10 @@ const mockSkillCalculation = {
   migrateLegacySkillOffsets: vi.fn(),
 };
 const supporterTierRef = ref<string | null>(null);
+const supporterActiveRef = ref(false);
 const mockUseSupporter = vi.fn(() => ({
   activeTier: supporterTierRef,
+  isActiveStatus: supporterActiveRef,
 }));
 const createMetadataStore = () =>
   reactive({
@@ -57,16 +59,13 @@ vi.mock('vue-i18n', async (importOriginal) => ({
   }),
 }));
 const windowWidthRef = ref(1280);
-const appBarWidthRef = ref(1700);
 const drawerRailRef = ref(false);
 beforeEach(() => {
-  appBarWidthRef.value = 1700;
   drawerRailRef.value = false;
   windowWidthRef.value = 1280;
 });
 vi.mock('@vueuse/core', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@vueuse/core')>()),
-  useElementSize: () => ({ width: appBarWidthRef }),
   useWindowSize: () => ({
     width: windowWidthRef,
   }),
@@ -90,15 +89,14 @@ vi.mock('@/features/omnibar/AppSearch.vue', () => ({
       '<div data-testid="app-search" :data-shortcut="shortcutParts.join(\'+\')" :data-aria="keyShortcuts" />',
   },
 }));
-const mockThemeModeRef = ref<'dark' | 'light'>('dark');
+const mockThemeModeRef = ref<'dark' | 'light' | 'auto'>('dark');
 const mockIsLightThemeRef = ref(false);
-const mockToggleThemeMode = vi.fn();
+const mockSetThemeMode = vi.fn();
 vi.mock('@/composables/useTheme', () => ({
   useTheme: () => ({
     themeMode: mockThemeModeRef,
     isLightTheme: mockIsLightThemeRef,
-    setThemeMode: vi.fn(),
-    toggleThemeMode: mockToggleThemeMode,
+    setThemeMode: mockSetThemeMode,
   }),
 }));
 vi.mock('@/composables/useSupporter', () => ({
@@ -151,58 +149,51 @@ const mountAppBar = async () => {
     global: {
       stubs: {
         ActivityLogPanel: true,
-        AppTooltip: {
-          template: '<span><slot /></span>',
-        },
-        GlobalHelpLauncher: {
-          props: ['open', 'showTrigger', 'reference'],
-          template:
-            '<div data-testid="global-help-launcher" :data-open="String(open)" :data-direct="String(showTrigger)" :data-anchored="String(Boolean(reference))" />',
-        },
-        NuxtLink: {
-          template: '<a><slot /></a>',
-        },
+        AppTooltip: { template: '<span><slot /></span>' },
+        GlobalHelpLauncher: true,
+        NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' },
         ProgressSaveStatusIndicator: true,
         SignOutConfirmModal: true,
         UButton: {
-          props: ['icon', 'disabled', 'loading'],
-          emits: ['click'],
+          props: ['icon', 'disabled', 'to', 'label'],
           template:
-            '<button :data-icon="icon" :disabled="disabled || undefined" @click="$emit(\'click\')"><slot /></button>',
+            '<component :is="to ? \'a\' : \'button\'" :href="to" :data-icon="icon" :disabled="disabled || undefined"><slot>{{ label }}</slot></component>',
         },
         UDropdownMenu: {
-          props: { items: Array, content: Object, modal: { type: Boolean, default: true } },
-          data: () => ({ expandedSubmenu: '', preventedCloseFocus: false }),
+          props: ['items', 'content', 'modal'],
           methods: {
             selectItem(
               item: { onSelect?: () => void },
               content?: { onCloseAutoFocus?: (event: Event) => void }
             ) {
               item.onSelect?.();
-              const event = new Event('close-auto-focus', { cancelable: true });
-              content?.onCloseAutoFocus?.(event);
-              return event.defaultPrevented;
+              content?.onCloseAutoFocus?.(new Event('close-auto-focus', { cancelable: true }));
             },
           },
-          template: `<div data-dropdown-menu :data-modal="String(modal)" :data-prevented-close-focus="String(preventedCloseFocus)"><slot /><template v-for="(group, groupIndex) in (items || [])" :key="groupIndex"><template v-for="item in group" :key="item.label"><button type="button" :disabled="item.disabled" :data-menu-item="item.label" :data-to="item.to" :data-target="item.target" :data-rel="item.rel" :data-checked="item.type === 'checkbox' ? String(Boolean(item.checked)) : undefined" :data-locale-item="item.type === 'checkbox' ? '' : undefined" @click="item.children ? expandedSubmenu = item.label : preventedCloseFocus = selectItem(item, content)">{{ item.label }}</button><div v-if="item.children && expandedSubmenu === item.label" data-submenu><template v-for="(children, childGroupIndex) in item.children" :key="childGroupIndex"><button v-for="child in children" :key="child.label" type="button" :disabled="child.disabled" :data-menu-item="child.label" :data-checked="String(Boolean(child.checked))" @click="child.onSelect?.()">{{ child.label }}</button></template></div></template></template></div>`,
-        },
-        UIcon: {
-          props: ['name'],
-          template: '<i :class="name" />',
-        },
-        UKbd: true,
-        UPopover: {
-          props: ['open', 'reference'],
           template:
-            '<div data-testid="activity-popover" :data-open="String(open)" :data-anchored="String(Boolean(reference))"><slot /><slot name="content" /></div>',
+            '<div data-dropdown-menu :data-modal="String(modal)"><slot /><template v-for="(group, gi) in (items || [])" :key="gi"><button v-for="item in group" :key="item.label" type="button" :data-menu-item="item.label" :data-to="item.to" @click="selectItem(item, content)">{{ item.label }}</button></template></div>',
+        },
+        UIcon: { props: ['name'], template: '<i :class="name" />' },
+        UPopover: {
+          props: ['open', 'content'],
+          emits: ['update:open'],
+          template:
+            '<div><div @click="$emit(\'update:open\', !open)"><slot /></div><div v-if="open" role="dialog" @keydown.esc="content?.onEscapeKeyDown?.(); $emit(\'update:open\', false)"><slot name="content" /></div></div>',
         },
       },
     },
   });
 };
-/** Picks a language from the app bar language menu by its native name. */
-const chooseLocale = async (wrapper: Awaited<ReturnType<typeof mountAppBar>>, name: string) => {
-  await wrapper.get(`[data-menu-item="${name}"]`).trigger('click');
+type AppBarWrapper = Awaited<ReturnType<typeof mountAppBar>>;
+const openPreferences = (wrapper: AppBarWrapper) =>
+  wrapper.get('[data-testid="app-bar-preferences"]').trigger('click');
+const findButton = (wrapper: AppBarWrapper, text: string) =>
+  wrapper.findAll('button').find((button) => button.text() === text)!;
+const chooseLocale = async (wrapper: AppBarWrapper, name: string) => {
+  if (!wrapper.find('[role="dialog"]').exists()) await openPreferences(wrapper);
+  const language = wrapper.get('button[aria-controls]');
+  if (language.attributes('aria-expanded') === 'false') await language.trigger('click');
+  await findButton(wrapper, name).trigger('click');
 };
 describe('AppBar locale switching', () => {
   beforeEach(async () => {
@@ -309,75 +300,27 @@ describe('AppBar locale switching', () => {
     expect(logger.error).toHaveBeenCalledWith('[LocaleSwitch] Error switching locale:', fetchError);
     wrapper.unmount();
   });
-  it('lists languages by native name and marks the active one', async () => {
+  it('switches locale through the signed-in account panel', async () => {
+    mockSupabase.user.loggedIn = true;
     const wrapper = await mountAppBar();
-    const items = wrapper.findAll('[data-locale-item]');
-    expect(items.map((item) => item.text())).toEqual(['English', 'Deutsch', 'Français']);
-    expect(wrapper.get('[data-menu-item="English"]').attributes('data-checked')).toBe('true');
-    expect(wrapper.get('[data-menu-item="Deutsch"]').attributes('data-checked')).toBe('false');
-    const trigger = wrapper.get('[data-testid="app-locale-menu"]');
-    expect(trigger.attributes('aria-label')).toBe('settings.locale: English');
-    expect(trigger.classes()).toContain('size-10');
-    wrapper.unmount();
-  });
-  it('switches language through the mobile More submenu', async () => {
-    appBarWidthRef.value = 311;
-    windowWidthRef.value = 375;
-    const wrapper = await mountAppBar();
-    const moreMenu = wrapper
-      .findAll('[data-dropdown-menu]')
-      .find((menu) => menu.find('button[aria-label="common.more"]').exists());
-    expect(moreMenu).toBeDefined();
-    await moreMenu!.get('button[aria-label="common.more"]').trigger('click');
-    expect(moreMenu!.find('[data-submenu]').exists()).toBe(false);
-    await moreMenu!.get('[data-menu-item="settings.locale"]').trigger('click');
-    const submenu = moreMenu!.get('[data-submenu]');
-    expect(submenu.findAll('button').map((item) => item.text())).toEqual([
-      'English',
-      'Deutsch',
-      'Français',
-    ]);
-    expect(submenu.get('[data-menu-item="English"]').attributes('data-checked')).toBe('true');
-    await submenu.get('[data-menu-item="Deutsch"]').trigger('click');
+    await chooseLocale(wrapper, 'Français');
     await flushPromises();
-    expect(setLocale).toHaveBeenCalledWith('de');
-    expect(mockPreferencesStore.setLocaleOverride).toHaveBeenCalledWith('de');
-    expect(mockMetadataStore.updateLanguageAndGameMode).toHaveBeenCalledWith('de');
-    expect(mockMetadataStore.fetchAllData).toHaveBeenCalledWith(false, {
-      signal: expect.any(AbortSignal),
-    });
-    expect(submenu.get('[data-menu-item="Deutsch"]').attributes('data-checked')).toBe('true');
-    wrapper.unmount();
+    expect(localeRef.value).toBe('fr');
+    expect(findButton(wrapper, 'Français').attributes('aria-pressed')).toBe('true');
   });
-  it('ignores another switch while one is still loading, then allows it', async () => {
+  it('disables locale choices until the current switch completes', async () => {
     const pendingFetch = createDeferred<undefined>();
-    mockMetadataStore.fetchAllData
-      .mockImplementationOnce(() => pendingFetch.promise)
-      .mockResolvedValueOnce(undefined);
+    mockMetadataStore.fetchAllData.mockImplementationOnce(() => pendingFetch.promise);
     const wrapper = await mountAppBar();
     await chooseLocale(wrapper, 'Deutsch');
     await flushPromises();
-    const trigger = wrapper.get('[data-testid="app-locale-menu"]');
-    expect(trigger.attributes('disabled')).toBeDefined();
-    appBarWidthRef.value = 311;
-    await flushPromises();
-    expect(wrapper.get('[data-menu-item="settings.locale"]').attributes('disabled')).toBeDefined();
-    appBarWidthRef.value = 1700;
-    await flushPromises();
-    for (const item of wrapper.findAll('[data-locale-item]')) {
-      expect(item.attributes('disabled')).toBeDefined();
-    }
-    await chooseLocale(wrapper, 'Français');
-    await flushPromises();
-    expect(setLocale.mock.calls.map(([value]) => value)).toEqual(['de']);
+    expect(findButton(wrapper, 'Français').attributes('disabled')).toBeDefined();
     pendingFetch.resolve(undefined);
     await flushPromises();
-    expect(wrapper.get('[data-testid="app-locale-menu"]').attributes('disabled')).toBeUndefined();
+    expect(findButton(wrapper, 'Français').attributes('disabled')).toBeUndefined();
     await chooseLocale(wrapper, 'Français');
     await flushPromises();
-    expect(setLocale.mock.calls.map(([value]) => value)).toEqual(['de', 'fr']);
     expect(localeRef.value).toBe('fr');
-    wrapper.unmount();
   });
 });
 describe('AppBar account menu', () => {
@@ -394,14 +337,14 @@ describe('AppBar account menu', () => {
   });
   it('does not include a duplicate account settings menu item', async () => {
     const wrapper = await mountAppBar();
-    expect(wrapper.find('[data-menu-item="common.account"]').exists()).toBe(false);
-    expect(wrapper.findAll('[data-menu-item="common.settings"]')).toHaveLength(1);
+    await openPreferences(wrapper);
+    expect(wrapper.findAll('[role="dialog"] a[href="/settings"]')).toHaveLength(1);
     wrapper.unmount();
   });
   it('logs out when selecting the logout menu item', async () => {
     const wrapper = await mountAppBar();
-    const logoutMenuItem = wrapper.get('[data-menu-item="navigation_drawer.logout"]');
-    await logoutMenuItem.trigger('click');
+    await openPreferences(wrapper);
+    await findButton(wrapper, 'navigation_drawer.logout').trigger('click');
     await flushPromises();
     expect(mockSupabase.signOut).toHaveBeenCalledTimes(1);
     wrapper.unmount();
@@ -417,7 +360,8 @@ describe('AppBar account menu', () => {
       nextRetryAt: null,
     });
     const wrapper = await mountAppBar();
-    await wrapper.get('[data-menu-item="navigation_drawer.logout"]').trigger('click');
+    await openPreferences(wrapper);
+    await findButton(wrapper, 'navigation_drawer.logout').trigger('click');
     await flushPromises();
     expect(mockSupabase.signOut).not.toHaveBeenCalled();
     expect(useSignOut().confirmOpen.value).toBe(true);
@@ -436,303 +380,186 @@ describe('AppBar account menu', () => {
       nextRetryAt: null,
     });
     const wrapper = await mountAppBar();
-    await wrapper.get('[data-menu-item="navigation_drawer.logout"]').trigger('click');
+    await openPreferences(wrapper);
+    await findButton(wrapper, 'navigation_drawer.logout').trigger('click');
     await flushPromises();
     expect(mockSupabase.signOut).toHaveBeenCalledTimes(1);
     status.resetCloudSaveStatus();
     wrapper.unmount();
   });
 });
-describe('AppBar logged out actions', () => {
+describe('AppBar workspace and supporter controls', () => {
   beforeEach(() => {
     mockSupabase.user.loggedIn = false;
-  });
-  it('shows the account login control and no duplicate settings gear when not logged in', async () => {
-    const wrapper = await mountAppBar();
-    expect(wrapper.find('[aria-label="app_bar.login_aria"]').exists()).toBe(true);
-    expect(wrapper.text()).toContain('navigation_drawer.login');
-    expect(wrapper.find('[aria-label="common.settings"]').exists()).toBe(false);
-    wrapper.unmount();
-  });
-});
-describe('AppBar supporter badge', () => {
-  beforeEach(() => {
-    supporterTierRef.value = null;
-  });
-  it('renders the chad tier badge for active chad subscribers', async () => {
-    supporterTierRef.value = 'chad';
-    const wrapper = await mountAppBar();
-    // te() mock returns false, so AppBar falls back to the capitalized tier name
-    expect(wrapper.text()).toContain('Chad');
-    // The support CTA (v-else branch) is not rendered when a supporter tier is active.
-    // The More menu always contains the support label, so we check the CTA link specifically.
-    const supportCtaLinks = wrapper.findAll('a').filter((a) => {
-      const text = a.text();
-      return text.includes('common.support') && !a.attributes('data-menu-item');
-    });
-    expect(supportCtaLinks.length).toBe(0);
-    wrapper.unmount();
-  });
-  it('falls back to the generic Supporter label for past supporters', async () => {
-    supporterTierRef.value = 'supporter';
-    const wrapper = await mountAppBar();
-    expect(wrapper.text()).toContain('common.supporter');
-    wrapper.unmount();
-  });
-});
-describe('AppBar responsive layout', () => {
-  beforeEach(() => {
-    mockSupabase.user.loggedIn = false;
-    supporterTierRef.value = null;
-  });
-  it('moves utilities into More as the app bar narrows', async () => {
-    const wrapper = await mountAppBar();
-    const localeTrigger = () => wrapper.find('[data-testid="app-locale-menu"]');
-    const showThemeItem = () => wrapper.find('[data-menu-item="app_bar.switch_to_light_theme"]');
-    const activityTrigger = () => wrapper.find('button[aria-label="common.activity_log"]');
-    expect(localeTrigger().exists()).toBe(true);
-    expect(showThemeItem().exists()).toBe(false);
-    expect(activityTrigger().exists()).toBe(true);
-    appBarWidthRef.value = 1200;
-    await flushPromises();
-    expect(localeTrigger().exists()).toBe(false);
-    expect(wrapper.find('[data-menu-item="settings.locale"]').exists()).toBe(true);
-    expect(showThemeItem().exists()).toBe(true);
-    expect(activityTrigger().exists()).toBe(true);
-    appBarWidthRef.value = 311;
-    await flushPromises();
-    expect(activityTrigger().exists()).toBe(false);
-    expect(wrapper.find('[data-menu-item="common.activity_log"]').exists()).toBe(true);
-    expect(wrapper.find('[data-menu-item="app_bar.help_community_aria"]').exists()).toBe(true);
-    wrapper.unmount();
-  });
-  it('keeps Support and safe community links in More on a wide app bar', async () => {
-    const wrapper = await mountAppBar();
-    expect(wrapper.get('[data-menu-item="common.support"]').attributes('data-to')).toBe(
-      '/supporter'
-    );
-    const discord = wrapper.get('[data-menu-item="footer.call_to_action.discord"]');
-    expect(discord.attributes('data-to')).toBe('https://discord.gg/M8nBgA2sT6');
-    expect(discord.attributes('data-target')).toBe('_blank');
-    expect(discord.attributes('data-rel')).toContain('noopener');
-    const github = wrapper.get('[data-menu-item="footer.call_to_action.github"]');
-    expect(github.attributes('data-to')).toBe('https://github.com/tarkovtracker-org/TarkovTracker');
-    expect(github.attributes('data-target')).toBe('_blank');
-    expect(github.attributes('data-rel')).toContain('noopener');
-    wrapper.unmount();
-  });
-  it('opens activity anchored to More when the activity trigger is hidden', async () => {
-    appBarWidthRef.value = 311;
-    const wrapper = await mountAppBar();
-    const panel = wrapper.get('[data-testid="activity-popover"]');
-    expect(panel.attributes('data-open')).toBe('false');
-    const item = wrapper.get('[data-menu-item="common.activity_log"]');
-    await item.trigger('click');
-    expect(
-      item.element.closest('[data-dropdown-menu]')?.getAttribute('data-prevented-close-focus')
-    ).toBe('true');
-    await flushPromises();
-    expect(panel.attributes('data-open')).toBe('true');
-    expect(panel.attributes('data-anchored')).toBe('true');
-    wrapper.unmount();
-  });
-  it('opens the existing help launcher from More when the help trigger is hidden', async () => {
-    appBarWidthRef.value = 1200;
-    const wrapper = await mountAppBar();
-    const launcher = wrapper.get('[data-testid="global-help-launcher"]');
-    expect(launcher.attributes('data-open')).toBe('false');
-    const item = wrapper.get('[data-menu-item="app_bar.help_community_aria"]');
-    await item.trigger('click');
-    expect(
-      item.element.closest('[data-dropdown-menu]')?.getAttribute('data-prevented-close-focus')
-    ).toBe('true');
-    await flushPromises();
-    expect(launcher.attributes('data-open')).toBe('true');
-    expect(launcher.attributes('data-anchored')).toBe('true');
-    wrapper.unmount();
-  });
-  it('switches Help between the direct icon and More at the toolbar breakpoint', async () => {
-    appBarWidthRef.value = 1280;
-    const wrapper = await mountAppBar();
-    const launcher = wrapper.get('[data-testid="global-help-launcher"]');
-    expect(launcher.attributes('data-direct')).toBe('true');
-    expect(wrapper.find('[data-menu-item="app_bar.help_community_aria"]').exists()).toBe(false);
-    appBarWidthRef.value = 1279;
-    await flushPromises();
-    expect(launcher.attributes('data-direct')).toBe('false');
-    expect(wrapper.find('[data-menu-item="app_bar.help_community_aria"]').exists()).toBe(true);
-    wrapper.unmount();
-  });
-  it('uses the current sidebar width as the cap for the right gutter', async () => {
-    const wrapper = await mountAppBar();
-    const header = wrapper.get('header').element;
-    expect(header.style.getPropertyValue('--app-bar-gutter')).toBe('224px');
-    drawerRailRef.value = true;
-    await flushPromises();
-    expect(header.style.getPropertyValue('--app-bar-gutter')).toBe('64px');
-    wrapper.unmount();
-  });
-  it('keeps the supporter link inside More when the badge no longer fits', async () => {
-    appBarWidthRef.value = 1200;
-    supporterTierRef.value = 'chad';
-    const wrapper = await mountAppBar();
-    expect(wrapper.find('a[aria-label="app_bar.supporter_badge_aria"]').exists()).toBe(false);
-    expect(wrapper.get('[data-menu-item="Chad"]').attributes('data-to')).toBe('/supporter');
-    wrapper.unmount();
-  });
-  it('groups the cloud save indicator with the utilities after search', async () => {
-    const wrapper = await mountAppBar();
-    const search = wrapper.get('[data-testid="app-search"]').element;
-    const status = wrapper.get('progress-save-status-indicator-stub').element;
-    const more = wrapper.get('button[aria-label="common.more"]').element;
-    expect(search.compareDocumentPosition(status) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(status.compareDocumentPosition(more) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(status.parentElement?.contains(more)).toBe(true);
-    wrapper.unmount();
-  });
-  it('renders the inline app search with the configured shortcut', async () => {
-    const wrapper = await mountAppBar();
-    const search = wrapper.find('[data-testid="app-search"]');
-    expect(search.attributes('data-shortcut')).toBe('Ctrl+K');
-    expect(search.attributes('data-aria')).toBe('Control+K');
-    wrapper.unmount();
-  });
-  it('renders Log In as icon-only on a narrow app bar while keeping its accessible label', async () => {
-    const wrapper = await mountAppBar();
-    const login = wrapper.find('a[aria-label="app_bar.login_aria"]');
-    const classes = (login.attributes('class') || '').split(/\s+/);
-    expect(classes).toEqual(expect.arrayContaining(['w-10', '@min-[561px]:w-auto']));
-    const label = login.findAll('span').find((s) => s.text() === 'navigation_drawer.login');
-    expect(label?.classes()).toEqual(expect.arrayContaining(['hidden', '@min-[561px]:inline']));
-    wrapper.unmount();
-  });
-  it('gives the bell a 40x40 hit target with aria-label and tooltip', async () => {
-    const wrapper = await mountAppBar();
-    const bell = wrapper.find('button[aria-label="common.activity_log"]');
-    expect(bell.exists()).toBe(true);
-    const classAttr = bell.attributes('class') || '';
-    expect(classAttr).toContain('size-10');
-    wrapper.unmount();
-  });
-  it('renders the Log In button with an accessible primary treatment', async () => {
-    const wrapper = await mountAppBar();
-    const loginLink = wrapper.find('a[aria-label="app_bar.login_aria"]');
-    expect(loginLink.exists()).toBe(true);
-    const classAttr = loginLink.attributes('class') || '';
-    expect(classAttr).toContain('bg-primary-500');
-    expect(classAttr).toContain('hover:bg-primary-400');
-    expect(classAttr).toContain('text-surface-950');
-    expect(classAttr).toContain('h-10');
-    wrapper.unmount();
-  });
-});
-describe('AppBar authenticated state', () => {
-  beforeEach(() => {
-    mockSupabase.user.loggedIn = true;
-    mockSupabase.user.id = 'user-1';
     mockSupabase.user.photoURL = '';
-    mockSupabase.user.displayName = '';
-    mockSupabase.user.username = '';
-    mockTarkovStore.getDisplayName.mockReturnValue('');
-    mockPreferencesStore.getStreamerMode = false;
-  });
-  it('renders the account trigger in a non-modal dropdown to preserve page scrolling', async () => {
-    const wrapper = await mountAppBar();
-    const trigger = wrapper.find('button[aria-label="navigation_drawer.account_menu"]');
-    expect(trigger.exists()).toBe(true);
-    const classAttr = trigger.attributes('class') || '';
-    expect(classAttr).toContain('h-10');
-    expect(trigger.find('img').exists()).toBe(true);
-    expect(trigger.find('.i-lucide-chevron-down').exists()).toBe(true);
-    expect(trigger.element.closest('[data-dropdown-menu]')?.getAttribute('data-modal')).toBe(
-      'false'
-    );
-    wrapper.unmount();
-  });
-  it('truncates long display names and exposes the full name as a tooltip', async () => {
-    const displayName = 'A'.repeat(50);
-    mockTarkovStore.getDisplayName.mockReturnValue(displayName);
-    const wrapper = await mountAppBar();
-    const trigger = wrapper.find('button[aria-label="navigation_drawer.account_menu"]');
-    const nameSpan = trigger.find('span[data-long-name="true"]');
-    expect(nameSpan.exists()).toBe(true);
-    const classAttr = nameSpan.attributes('class') || '';
-    expect(classAttr).toContain('hidden');
-    expect(classAttr).toContain('@min-[1041px]:inline');
-    expect(classAttr).toContain('truncate');
-    expect(nameSpan.attributes('title')).toBe(displayName);
-    wrapper.unmount();
-  });
-  it('keeps short display names on one line within the fixed-height account button', async () => {
-    mockTarkovStore.getDisplayName.mockReturnValue('Short name');
-    const wrapper = await mountAppBar();
-    const trigger = wrapper.find('button[aria-label="navigation_drawer.account_menu"]');
-    const nameSpan = trigger.find('span[data-long-name="false"]');
-    expect(nameSpan.exists()).toBe(true);
-    expect(nameSpan.attributes('data-long-name')).toBe('false');
-    expect(nameSpan.classes()).toContain('truncate');
-    expect(nameSpan.classes()).toContain('whitespace-nowrap');
-    wrapper.unmount();
-  });
-  it('keeps a 24-character wide display name on one line', async () => {
-    const displayName = 'W'.repeat(24);
-    mockTarkovStore.getDisplayName.mockReturnValue(displayName);
-    const wrapper = await mountAppBar();
-    const trigger = wrapper.find('button[aria-label="navigation_drawer.account_menu"]');
-    const nameSpan = trigger.find('span[data-long-name="false"]');
-    expect(nameSpan.text()).toBe(displayName);
-    expect(nameSpan.classes()).toContain('truncate');
-    expect(nameSpan.classes()).toContain('whitespace-nowrap');
-    expect(nameSpan.attributes('title')).toBe(displayName);
-    wrapper.unmount();
-  });
-  it('falls back to default avatar when avatar image fails to load', async () => {
-    mockSupabase.user.photoURL = 'https://example.com/broken.jpg';
-    const wrapper = await mountAppBar();
-    const img = wrapper.find('button[aria-label="navigation_drawer.account_menu"] img');
-    expect(img.exists()).toBe(true);
-    expect(img.attributes('src')).toBe('https://example.com/broken.jpg');
-    await img.trigger('error');
-    await flushPromises();
-    expect(img.attributes('src')).toBe('/img/default-avatar.svg');
-    wrapper.unmount();
-  });
-});
-describe('AppBar theme toggle', () => {
-  beforeEach(() => {
+    supporterTierRef.value = null;
+    supporterActiveRef.value = false;
     mockThemeModeRef.value = 'dark';
     mockIsLightThemeRef.value = false;
-    mockToggleThemeMode.mockClear();
+    mockSetThemeMode.mockClear();
   });
-  it('renders sun icon and switch-to-light label in dark mode and calls toggleThemeMode on click', async () => {
+  it('keeps utilities before the primary Supporter and sign-in actions for guests', async () => {
     const wrapper = await mountAppBar();
-    const themeBtn = wrapper.find('button[data-icon="i-lucide-sun"]');
-    expect(themeBtn.exists()).toBe(true);
-    expect(themeBtn.attributes('aria-label')).toBe('app_bar.switch_to_light_theme');
-    await themeBtn.trigger('click');
-    expect(mockToggleThemeMode).toHaveBeenCalledOnce();
+    const discord = wrapper.get('[data-testid="app-bar-discord"]');
+    expect(discord.attributes('href')).toBe('https://discord.gg/M8nBgA2sT6');
+    expect(discord.attributes('target')).toBe('_blank');
+    expect(discord.attributes('rel')).toContain('noopener');
+    const preferences = wrapper.get('[data-testid="app-bar-preferences"]');
+    expect(preferences.attributes('aria-label')).toBe('app_bar.preferences');
+    const supporter = wrapper.get('[data-testid="app-bar-supporter"]');
+    expect(supporter.text()).toBe('common.supporter');
+    const signIn = wrapper.get('[aria-label="app_bar.login_aria"]');
+    expect(signIn.attributes('href')).toBe('/login');
+    expect(
+      discord.element.compareDocumentPosition(supporter.element) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    expect(
+      preferences.element.compareDocumentPosition(supporter.element) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    expect(
+      supporter.element.compareDocumentPosition(signIn.element) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    expect(wrapper.find('global-help-launcher-stub').exists()).toBe(true);
+    expect(wrapper.find('[aria-label="common.activity_log"]').exists()).toBe(false);
+    expect(wrapper.find('[aria-label="common.more"]').exists()).toBe(false);
     wrapper.unmount();
   });
-  it('renders moon icon and switch-to-dark label when light mode is active', async () => {
-    mockThemeModeRef.value = 'light';
-    mockIsLightThemeRef.value = true;
+  it('opens Supporter with the guest notice and closes Preferences', async () => {
     const wrapper = await mountAppBar();
-    const themeBtn = wrapper.find('button[data-icon="i-lucide-moon"]');
-    expect(themeBtn.exists()).toBe(true);
-    expect(themeBtn.attributes('aria-label')).toBe('app_bar.switch_to_dark_theme');
-    await themeBtn.trigger('click');
-    expect(mockToggleThemeMode).toHaveBeenCalledOnce();
+    await openPreferences(wrapper);
+    expect(wrapper.text()).toContain('app_bar.local_session');
+    await wrapper.get('[data-testid="app-bar-supporter"]').trigger('click');
+    expect(wrapper.findAll('[role="dialog"]')).toHaveLength(1);
+    expect(wrapper.text()).not.toContain('app_bar.local_session');
+    expect(wrapper.text()).toContain('app_bar.supporter_guest');
+    expect(wrapper.text()).toContain('app_bar.supporter_cta');
+    expect(wrapper.get('[role="dialog"] a').attributes('href')).toBe('/supporter');
     wrapper.unmount();
   });
-  it('includes the theme toggle in the mobile More dropdown items', async () => {
-    appBarWidthRef.value = 311;
+  it('shows Activity and the earned tier for an active supporter without duplicating Supporter in account links', async () => {
+    mockSupabase.user.loggedIn = true;
+    supporterTierRef.value = 'chad';
+    supporterActiveRef.value = true;
     const wrapper = await mountAppBar();
-    const moreMenuItems = wrapper.findAll('[data-menu-item]');
-    const labels = moreMenuItems.map((el) => el.attributes('data-menu-item'));
-    expect(labels).toContain('app_bar.switch_to_light_theme');
-    const themeItem = wrapper.find('[data-menu-item="app_bar.switch_to_light_theme"]');
-    await themeItem.trigger('click');
-    expect(mockToggleThemeMode).toHaveBeenCalledOnce();
+    const activity = wrapper.get('[aria-label="common.activity_log"]');
+    const button = wrapper.get('[data-testid="app-bar-supporter"]');
+    const account = wrapper.get('[data-testid="app-bar-preferences"]');
+    expect(
+      activity.element.compareDocumentPosition(button.element) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    expect(
+      button.element.compareDocumentPosition(account.element) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    expect(button.text()).toBe('Chad');
+    await button.trigger('click');
+    expect(wrapper.text()).toContain('app_bar.manage_supporter');
+    expect(wrapper.text()).not.toContain('app_bar.supporter_cta');
+    expect(wrapper.text()).not.toContain('app_bar.supporter_guest');
+    await openPreferences(wrapper);
+    expect(wrapper.find('[role="dialog"] a[href="/supporter"]').exists()).toBe(false);
+    wrapper.unmount();
+  });
+  it('falls back to the Supporter CTA when a signed-in user has an inactive supporter status', async () => {
+    mockSupabase.user.loggedIn = true;
+    supporterTierRef.value = 'timmy';
+    supporterActiveRef.value = false;
+    const wrapper = await mountAppBar();
+    const button = wrapper.get('[data-testid="app-bar-supporter"]');
+    expect(button.text()).toBe('common.supporter');
+    await button.trigger('click');
+    expect(wrapper.text()).toContain('app_bar.supporter_cta');
+    wrapper.unmount();
+  });
+  it('closes Activity across sign-out and keeps it closed when a new account signs in', async () => {
+    mockSupabase.user.id = 'first-user';
+    mockSupabase.user.loggedIn = true;
+    const wrapper = await mountAppBar();
+    await wrapper.get('[aria-label="common.activity_log"]').trigger('click');
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(true);
+    mockSupabase.user.loggedIn = false;
+    await flushPromises();
+    mockSupabase.user.id = 'second-user';
+    mockSupabase.user.loggedIn = true;
+    await flushPromises();
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false);
+    await openPreferences(wrapper);
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(true);
+    mockSupabase.user.id = 'third-user';
+    await flushPromises();
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false);
+    wrapper.unmount();
+  });
+  it('confirms Light before applying it from an Auto session resolving to dark', async () => {
+    mockThemeModeRef.value = 'auto';
+    const wrapper = await mountAppBar();
+    await openPreferences(wrapper);
+    await findButton(wrapper, 'settings.appearance.theme_light').trigger('click');
+    expect(mockSetThemeMode).not.toHaveBeenCalled();
+    await findButton(wrapper, 'common.cancel').trigger('click');
+    expect(wrapper.text()).not.toContain('app_bar.confirm_light');
+    await findButton(wrapper, 'settings.appearance.theme_light').trigger('click');
+    await findButton(wrapper, 'app_bar.switch_to_light').trigger('click');
+    expect(mockSetThemeMode).toHaveBeenCalledWith('light', { transition: true });
+    wrapper.unmount();
+  });
+  it('preserves the configured search shortcut', async () => {
+    const wrapper = await mountAppBar();
+    expect(wrapper.get('[data-testid="app-search"]').attributes()).toMatchObject({
+      'data-shortcut': 'Ctrl+K',
+      'data-aria': 'Control+K',
+    });
+    wrapper.unmount();
+  });
+  describe('signed-in account trigger', () => {
+    beforeEach(() => {
+      mockSupabase.user.loggedIn = true;
+    });
+    it('falls back to default avatar when avatar image fails to load', async () => {
+      mockSupabase.user.photoURL = 'https://example.com/broken.jpg';
+      const wrapper = await mountAppBar();
+      const img = wrapper.find('button[aria-label="navigation_drawer.account_menu"] img');
+      expect(img.exists()).toBe(true);
+      expect(img.attributes('src')).toBe('https://example.com/broken.jpg');
+      await img.trigger('error');
+      await flushPromises();
+      expect(img.attributes('src')).toBe('/img/default-avatar.svg');
+      wrapper.unmount();
+    });
+    it('exposes the full display name as a title attribute on the truncated account label', async () => {
+      const displayName = 'A'.repeat(40);
+      mockTarkovStore.getDisplayName.mockReturnValue(displayName);
+      const wrapper = await mountAppBar();
+      const nameSpan = wrapper.get('button[aria-label="navigation_drawer.account_menu"] span');
+      expect(nameSpan.attributes('title')).toBe(displayName);
+      expect(nameSpan.classes()).toContain('truncate');
+      wrapper.unmount();
+    });
+  });
+  it('collapses utility controls into More on 320px viewports while keeping Supporter and account actions accessible', async () => {
+    windowWidthRef.value = 320;
+    const wrapper = await mountAppBar();
+    expect(wrapper.find('[data-testid="app-bar-discord"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="app-bar-preferences"]').exists()).toBe(false);
+    expect(wrapper.find('[aria-label="common.more"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="app-bar-supporter"]').exists()).toBe(true);
+    expect(wrapper.find('[aria-label="app_bar.login_aria"]').exists()).toBe(true);
+    await wrapper.get('[data-menu-item="app_bar.preferences"]').trigger('click');
+    await flushPromises();
+    expect(wrapper.text()).toContain('app_bar.local_session');
+    const moreButton = wrapper.get('button[aria-label="common.more"]').element as HTMLButtonElement;
+    const focusSpy = vi.spyOn(moreButton, 'focus');
+    await wrapper.get('[role="dialog"]').trigger('keydown', { key: 'Escape' });
+    expect(focusSpy).toHaveBeenCalledTimes(1);
+    mockSupabase.user.loggedIn = true;
+    await flushPromises();
+    expect(wrapper.find('[aria-label="common.activity_log"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="app-bar-preferences"]').exists()).toBe(true);
+    await wrapper.get('[data-menu-item="common.activity_log"]').trigger('click');
+    await flushPromises();
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(true);
+    await wrapper.get('[role="dialog"]').trigger('keydown', { key: 'Escape' });
+    expect(focusSpy).toHaveBeenCalledTimes(2);
     wrapper.unmount();
   });
 });

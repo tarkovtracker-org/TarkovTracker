@@ -7,6 +7,10 @@ import {
   projectRawPrestige,
   projectStoryChapters,
 } from '@/server/utils/overlayProjectors';
+import {
+  assertCatalogTaskAliases,
+  readCatalogTaskIdAliases,
+} from '@/server/utils/overlayTaskIdAliases';
 import { adaptSeasonalPerks, projectSeasonalPerks } from '@/server/utils/seasonalPerks';
 import { VALID_GAME_MODES } from '@/server/utils/tarkov-cache-config';
 import {
@@ -88,6 +92,18 @@ async function editionsCatalog(
     dataOverlay: snapshot.meta,
   };
 }
+function withCatalogTaskAliases(
+  dataset: CatalogDataset,
+  mode: ValidGameMode,
+  catalog: NeutralCatalogPayload,
+  snapshot: NeutralOverlaySnapshot
+): NeutralCatalogPayload {
+  const aliases = readCatalogTaskIdAliases(snapshot.overlay.taskIdAliases);
+  assertCatalogTaskAliases(dataset, catalog.data, mode, aliases);
+  return dataset === 'tasks-core' && aliases
+    ? { ...catalog, data: { ...catalog.data, taskIdAliases: aliases } }
+    : catalog;
+}
 /** Build once per mode. Only declared translatable fields acquire translation references. */
 export async function buildNeutralCatalog(
   dataset: CatalogDataset,
@@ -103,7 +119,7 @@ export async function buildNeutralCatalog(
   const snapshot = build.snapshot ?? (await fetchNeutralOverlay());
   if (dataset === 'editions') {
     const response = await editionsCatalog(snapshot, gameMode, options);
-    assertCatalogRows(dataset, response);
+    if (snapshot.meta.status !== 'missing') assertCatalogRows(dataset, response);
     return bindOverlayLocaleTargets(response, snapshot, gameMode, true);
   }
   if (dataset === 'prestige') {
@@ -135,15 +151,16 @@ export async function buildNeutralCatalog(
     },
   });
   const ownsOptionalFields = dataset !== 'tasks-objectives' && dataset !== 'tasks-rewards';
-  return bindOverlayLocaleTargets(
+  const catalog = bindOverlayLocaleTargets(
     response,
     snapshot,
     gameMode,
     ownsOptionalFields
   ) as unknown as NeutralCatalogPayload;
+  return withCatalogTaskAliases(dataset, gameMode, catalog, snapshot);
 }
 type SourceReference = { mode: ValidGameMode; endpoint: TarkovJsonEndpoint; key: string };
-const ENDPOINTS = new Set(['hideout', 'items', 'maps', 'season', 'tasks', 'traders']);
+const ENDPOINTS = new Set(['crafts', 'hideout', 'items', 'maps', 'season', 'tasks', 'traders']);
 function upstreamReference(token: string): SourceReference | undefined {
   const [, mode, endpoint, ...key] = token.split(':');
   if (

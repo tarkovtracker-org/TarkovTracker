@@ -96,7 +96,10 @@ describe('microsoft clarity plugin', () => {
     '/settings?discord_linked=1&error=access_denied&state=private-sentinel',
     '/settings?%63ode=private-sentinel',
     '/tasks#access_token=private-sentinel&refresh_token=private-sentinel',
-  ])('skips Clarity entirely on initial OAuth URL %s', async (path) => {
+    '/tasks/maps?map=factory',
+    '/tasks/%6Daps/',
+    '/TASKS/MAPS',
+  ])('skips Clarity entirely on sensitive initial URL %s', async (path) => {
     window.happyDOM.setURL(`https://tarkovtracker.org${path}`);
     const plugin = (await import('@/plugins/06.microsoft-clarity.client')).default;
     plugin({} as Parameters<typeof plugin>[0]);
@@ -109,6 +112,7 @@ describe('microsoft clarity plugin', () => {
     '/auth/callback?code=private-sentinel',
     '/settings?discord_linked=1&code=private-sentinel#account',
     '/tasks#access_token=private-sentinel',
+    '/tasks/maps?map=factory',
   ])('allows Nuxt forced initial router replacement on skipped document %s', async (fullPath) => {
     window.happyDOM.setURL(`https://tarkovtracker.org${fullPath}`);
     const router = createRouter({
@@ -169,6 +173,7 @@ describe('microsoft clarity plugin', () => {
     '/settings?discord_linked=1&code=private-sentinel#account',
     '/tasks?state=private-sentinel',
     '/settings?discord_linked=1&error=access_denied&state=private-sentinel',
+    '/tasks/maps?map=factory',
   ])('leaves the recorded URL unchanged while externally navigating to %s', async (fullPath) => {
     const script = document.createElement('script');
     script.id = 'tt-microsoft-clarity';

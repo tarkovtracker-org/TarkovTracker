@@ -910,7 +910,7 @@ describe('LeafletMap controls', () => {
     expect(mockMapInstance.panTo).toHaveBeenCalledWith([3.5, 4.5], { animate: false });
     wrapper.unmount();
   });
-  it('stacks overlapping objectives, focuses after attach, and restores map focus on close', async () => {
+  it('keeps stacked hover popups stationary and pans and focuses when pinned', async () => {
     type FakeEvent = { containerPoint?: { x: number; y: number } };
     type FakeHandler = (event?: FakeEvent) => void;
     const createdLayers: Array<{
@@ -955,7 +955,7 @@ describe('LeafletMap controls', () => {
       on: (name: string, handler: FakeHandler) => void;
       once: (name: string, handler: FakeHandler) => void;
     }> = [];
-    const createPopup = () => {
+    const createPopup = (options: Record<string, unknown>) => {
       const element = document.createElement('div');
       const handlers = new Map<string, FakeHandler[]>();
       const onceHandlers = new Map<string, FakeHandler[]>();
@@ -967,7 +967,7 @@ describe('LeafletMap controls', () => {
       const popup = {
         element,
         isOpen: false,
-        options: {} as Record<string, unknown>,
+        options: { autoPan: true, ...options },
         update: vi.fn(),
         setContent(content: HTMLElement) {
           element.replaceChildren(content);
@@ -1093,9 +1093,13 @@ describe('LeafletMap controls', () => {
     try {
       const firstMarker = createdLayers[0];
       expect(firstMarker).toBeDefined();
-      firstMarker?.handlers.get('click')?.[0]?.({ containerPoint: { x: 59, y: 50 } });
       const popup = popups[0];
       expect(popup).toBeDefined();
+      firstMarker?.handlers.get('mouseover')?.[0]?.({ containerPoint: { x: 59, y: 50 } });
+      expect(popup?.isOpen).toBe(true);
+      expect(popup?.options.autoPan).toBe(false);
+      firstMarker?.handlers.get('click')?.[0]?.({ containerPoint: { x: 59, y: 50 } });
+      expect(popup?.options.autoPan).toBe(true);
       const objectiveButtons = popup?.element.querySelectorAll('ul button');
       expect(objectiveButtons).toHaveLength(2);
       expect(document.activeElement).toBe(objectiveButtons?.[0]);
@@ -1106,12 +1110,14 @@ describe('LeafletMap controls', () => {
       closeButton?.click();
       expect(document.activeElement).toBe(mapSurface);
       firstMarker?.handlers.get('mouseover')?.[0]?.({ containerPoint: { x: 50, y: 50 } });
+      expect(popup?.options.autoPan).toBe(false);
       firstMarker?.handlers.get('mouseout')?.[0]?.();
       await new Promise((resolve) => setTimeout(resolve, 120));
       const mapVm = wrapper.vm as unknown as {
         activateObjectivePopup: (objectiveId: string) => boolean;
       };
       expect(mapVm.activateObjectivePopup('objective-a')).toBe(true);
+      expect(popups[1]?.options.autoPan).toBe(true);
       expect(popups[1]?.element.textContent).toContain('Task A');
     } finally {
       wrapper.unmount();

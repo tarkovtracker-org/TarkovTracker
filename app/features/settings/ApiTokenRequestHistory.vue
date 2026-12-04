@@ -19,7 +19,7 @@
     <div v-else>
       <table class="block w-full text-left text-xs @min-[34rem]:table">
         <thead
-          class="text-surface-400 sr-only border-b border-white/10 @min-[34rem]:not-sr-only @min-[34rem]:table-header-group"
+          class="text-surface-400 border-line sr-only border-b @min-[34rem]:not-sr-only @min-[34rem]:table-header-group"
         >
           <tr>
             <th scope="col" class="p-2">{{ text('time') }}</th>
@@ -33,7 +33,7 @@
           <tr
             v-for="request in requests"
             :key="request.id"
-            class="grid grid-cols-4 gap-x-2 gap-y-1 border-b border-white/5 py-2 @min-[34rem]:table-row"
+            class="border-line-subtle grid grid-cols-4 gap-x-2 gap-y-1 border-b py-2 @min-[34rem]:table-row"
           >
             <td class="col-span-4 block @min-[34rem]:table-cell @min-[34rem]:p-2">
               <time :datetime="request.occurred_at">{{ timestamp(request.occurred_at) }}</time>

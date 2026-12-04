@@ -1,7 +1,7 @@
 <template>
   <nav
     :aria-label="t('page.tasks.primary_views.aria_label')"
-    class="bg-surface-900 flex w-full items-stretch gap-1 rounded-lg border border-white/12 p-1 shadow-sm sm:w-auto"
+    class="bg-surface-900 border-line flex w-full items-stretch gap-1 rounded-lg border p-1 shadow-sm sm:w-auto"
   >
     <NuxtLink
       v-for="tab in tabs"
@@ -12,7 +12,7 @@
       :class="
         tab.isActive
           ? 'border-primary-500/45 bg-primary-500/12 ring-primary-500/25 light:text-primary-700 text-white ring-1'
-          : 'text-surface-400 light:hover:text-surface-50 border-transparent hover:border-white/10 hover:bg-white/5 hover:text-white'
+          : 'text-surface-400 light:hover:text-surface-50 hover:border-line hover:bg-state-hover border-transparent hover:text-white'
       "
       :data-testid="`task-view-tab-${tab.view}`"
     >

@@ -6,8 +6,13 @@ import {
   mergeStoryChapterProgress,
   toProgressEpoch,
 } from '@/stores/tarkov/progressMerge';
+import {
+  reconcileModeTaskIdentities,
+  taskAliasesForMode,
+} from '@/stores/tarkov/taskIdentityProgress';
 import { ACTIVE_SEASON_NUMBER, GAME_MODES, type GameMode } from '@/utils/constants';
-import { mergeTaskAvailability } from '@/utils/taskAvailabilityConfirmation';
+import { mergeTaskAvailability, type ConfirmationMap } from '@/utils/taskAvailabilityConfirmation';
+import type { TaskIdAliases } from '@tarkovtracker/progress-contracts/taskIdAliases';
 const shouldPreferLocalStartupMetadata = (
   localTimestamp: number | null,
   remoteUpdatedAt: number | null,
@@ -102,6 +107,38 @@ const resolveModeData = (
   }
   return mergeModeHistories(localModeData, remoteModeData, preferLocalMode);
 };
+type ModeConfirmationEvidence = Partial<Record<GameMode, ConfirmationMap | undefined>>;
+type StartupResolutionOptions = {
+  mergeModeSnapshots?: boolean | Partial<Record<GameMode, boolean>>;
+  modeUpdatedAt?: Partial<Record<GameMode, number>>;
+  localModeTimestamps?: Partial<Record<GameMode, number>>;
+  taskIdAliases?: TaskIdAliases | null;
+  localConfirmations?: ModeConfirmationEvidence;
+  remoteConfirmations?: ModeConfirmationEvidence;
+};
+const withConfirmationEvidence = (
+  progress: UserProgressData,
+  confirmations: ConfirmationMap | undefined
+): UserProgressData => ({
+  ...progress,
+  taskAvailability: confirmations ?? progress.taskAvailability,
+});
+const resolveStartupTaskIdentities = (
+  merged: UserProgressData,
+  local: UserProgressData,
+  remote: UserProgressData,
+  mode: GameMode,
+  preferLocal: boolean,
+  options: StartupResolutionOptions
+): UserProgressData => {
+  const aliases = taskAliasesForMode(options.taskIdAliases, mode);
+  if (!aliases) return merged;
+  const localMode = withConfirmationEvidence(local, options.localConfirmations?.[mode]);
+  const remoteMode = withConfirmationEvidence(remote, options.remoteConfirmations?.[mode]);
+  return preferLocal
+    ? reconcileModeTaskIdentities(merged, localMode, remoteMode, aliases, 'previous')
+    : reconcileModeTaskIdentities(merged, remoteMode, localMode, aliases);
+};
 export const resolveInitialSyncState = (
   localState: UserState,
   remoteState: UserState,
@@ -109,11 +146,7 @@ export const resolveInitialSyncState = (
   remoteUpdatedAt: number | null,
   localScore: number,
   remoteScore: number,
-  options: {
-    mergeModeSnapshots?: boolean | Partial<Record<GameMode, boolean>>;
-    modeUpdatedAt?: Partial<Record<GameMode, number>>;
-    localModeTimestamps?: Partial<Record<GameMode, number>>;
-  } = {}
+  options: StartupResolutionOptions = {}
 ): UserState => {
   const { mergeModeSnapshots = false, modeUpdatedAt } = options;
   const preferLocalMetadata = shouldPreferLocalStartupMetadata(
@@ -134,8 +167,8 @@ export const resolveInitialSyncState = (
     localModeData: UserProgressData,
     remoteModeData: UserProgressData,
     mode: GameMode
-  ): UserProgressData =>
-    resolveModeData(
+  ): UserProgressData => {
+    const merged = resolveModeData(
       clocks,
       typeof mergeModeSnapshots === 'boolean'
         ? mergeModeSnapshots
@@ -144,6 +177,15 @@ export const resolveInitialSyncState = (
       remoteModeData,
       mode
     );
+    return resolveStartupTaskIdentities(
+      merged,
+      localModeData,
+      remoteModeData,
+      mode,
+      shouldPreferLocalMode(clocks, mode),
+      options
+    );
+  };
   return {
     currentGameMode: preferLocalMetadata ? localState.currentGameMode : remoteState.currentGameMode,
     gameEdition: preferLocalMetadata

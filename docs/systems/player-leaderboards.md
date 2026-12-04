@@ -1,0 +1,147 @@
+# Player leaderboards
+
+The Nuxt page reads a small public snapshot manifest and normally downloads one
+ranking page. Player search loads all published pages of the selected board.
+It matches nicknames case-insensitively or by exact player ID and preserves the
+rank shown for the selected sort order. The production Cloudflare Pages build uses
+the feed configured in `app/utils/runtimeConfig.ts`. For preview or local builds, set
+`NUXT_PUBLIC_LEADERBOARD_BASE_URL` at build time to opt in to a feed. This also
+shows the Leaderboards link under Resources and allows the browser to connect to
+the data origin. Configure R2 CORS for the site origins that serve the
+leaderboard. Profiles link to the corresponding player page on Tarkov.dev.
+
+## Twitch links
+
+Curated Twitch links appear beside the player name wherever the player ranks.
+The leaderboard reads `twitch-channels.json` from the same public R2 bucket as
+`manifest.json`. Use the Tarkov player ID as the key and the Twitch channel name
+as the value. This keeps links attached to the player across game modes and
+nickname changes.
+
+For the first upload, start with
+[`app/features/leaderboards/twitch-channels.json`](../../app/features/leaderboards/twitch-channels.json).
+For subsequent changes, download the current object, edit it, and upload the
+replacement at the bucket root as `twitch-channels.json`. A valid object replaces
+the entire mapping. Remove a key to remove one link, or upload `{}` to clear all
+links. The website uses its bundled defaults if the object is missing, unreachable,
+or invalid.
+
+Upload through the Cloudflare R2 dashboard or use the same scoped S3 credentials as
+the snapshot publisher. To use the command below, save the JSON as `twitch-channels.json`
+in your current directory. Set a short cache lifetime so edits reach visitors quickly.
+Visitors pick up changes when they reopen or reload the leaderboard after the cache
+expires. These updates require no app build, PR, or snapshot publication.
+
+```sh
+aws --endpoint-url "$LEADERBOARD_R2_ENDPOINT" s3 cp twitch-channels.json \
+  "s3://$LEADERBOARD_RANKINGS_BUCKET/twitch-channels.json" \
+  --content-type application/json --cache-control 'public, max-age=60'
+```
+
+## Sync and publish
+
+Run the service with Python 3.11 or later. The SQLite file and output directory must
+be persistent and writable by the service. Keep one job active at a time. A bounded
+Seasonal pilot can run with these commands:
+
+```sh
+python3 services/leaderboard/leaderboard.py --db ./leaderboard.sqlite indexes --mode seasonal
+python3 services/leaderboard/leaderboard.py --db ./leaderboard.sqlite pull --mode seasonal --limit 5 --rate 1
+python3 services/leaderboard/leaderboard.py --db ./leaderboard.sqlite publish --output ./leaderboard-public
+```
+
+Omit `--mode` to process all three modes. Check the indexes once a day. A pull selects
+the newest outstanding profile versions first. It keeps previous stats when the
+profile has yet to catch up to the index and skips versions already saved.
+Profiles removed from the timestamp index drop out of the current rankings and
+coverage, with their saved stats available if the profile reappears.
+
+## Staging backfill
+
+Keep `sync-cycle.sh` and `leaderboard.py` together and run the script from the
+persistent service directory containing `pilot.sqlite`. Supply the AWS CLI environment and
+`LEADERBOARD_R2_ENDPOINT`, `LEADERBOARD_RANKINGS_BUCKET`,
+`LEADERBOARD_BACKUP_BUCKET`, and `LEADERBOARD_CREDENTIALS_EXPIRE_AT` in the
+service environment. Set the expiry in Unix seconds.
+
+Use this systemd timer schedule for the staging service:
+
+```ini
+[Timer]
+OnCalendar=*-*-* *:00/15:00
+RandomizedDelaySec=1min
+Persistent=true
+```
+
+The cycle takes one lock and checks the upstream indexes once a day. Each backfill
+attempts up to 600 cached profiles in batches of at most 200, at two profile
+requests per second across all modes. Each mode gets a pass, then unused
+attempts roll over to PvP first. The host must have at least 30 GiB free and
+five-minute full I/O pressure below 20 percent before each batch and before
+publishing or backing up.
+
+An upstream HTTP 429 or 503 pauses all index and profile requests using a
+deadline stored in SQLite. The importer honors the delay or HTTP date in
+`Retry-After`, with a 15-minute fallback when the header is missing or invalid.
+The commands return 75 while upstream work is deferred. Other unexpected HTTP
+errors fail the job. Publication attempts are spaced at least one hour apart,
+including retries after an upload failure. A failed publication still allows
+the daily private backup and leaves the cycle failed in systemd.
+
+Check the timer and follow import counts, deferrals, rate limits, publication,
+and failures in the journal:
+
+```sh
+systemctl --user list-timers tarkovtracker-leaderboard-staging.timer
+journalctl --user -u tarkovtracker-leaderboard-staging.service -f
+```
+
+`event=profile_pull` includes the mode and counts for attempts, saves, and
+deferred profiles. `event=upstream_cooldown` includes the HTTP status and retry
+deadline as Unix seconds. `event=host_deferred` records the disk and I/O readings.
+
+## Snapshot storage
+
+For R2 publishing, install the AWS CLI and supply scoped credentials through the
+runtime environment. Pass the S3-compatible account endpoint with `--r2-endpoint`
+and the public snapshots bucket with `--r2-bucket`. Publish after each bounded batch
+or on a schedule that fits the host's I/O budget. The publisher uploads each
+snapshot's immutable pages in one recursive transfer before replacing the
+short-lived manifest. On a shared host, set the AWS CLI S3
+`max_concurrent_requests` to bound simultaneous uploads. Retain superseded
+snapshot pages for the one-year immutable cache lifetime so an open tab can still
+request a page from its original version. Store any SQLite backup in private storage.
+
+The pilot publishes up to 1,000 entries per board, 100 per page. Keep the web
+manifest's ten-page limit synchronized with the publisher. Descending boards
+start with the highest eligible values. Ascending boards start with the lowest
+eligible values and use an `/asc` suffix in the manifest and page paths. Ranks
+start at 1 for each order, with ties ordered by player ID. The page exposes the
+new order and K/D options when the manifest includes their boards.
+
+K/D divides all kills by deaths. PMC K/D divides PMC kills by the same deaths.
+Both are available for PMC raids, Scav raids, and the combined Total scope. Total
+sums the raw counters across both sides before calculating K/D. Ratio boards
+require 50 raids in the selected scope. K/D also requires at least one death.
+New imports use the KIA counter when available. Previously saved stats keep
+their stored death counts until the next profile update. Coverage counts profiles
+whose upstream data has been saved.
+
+```sh
+python3 -B -m unittest discover -s services/leaderboard -v
+```
+
+## Files
+
+- `services/leaderboard/leaderboard.py` imports cached profiles and publishes snapshots.
+- `services/leaderboard/sync-cycle.sh` coordinates the scheduled import, publication, and backup.
+- `services/leaderboard/test_leaderboard.py` covers backfill budgeting, upstream cooldown, index reconciliation, profile freshness, and publication failure.
+- `app/pages/leaderboards.vue` and `app/features/leaderboards/` render the board and validate the manifest.
+- `nuxt.config.ts` and `app/server/utils/serveProfileShell.ts` configure the snapshot origin for browser requests.
+
+## Invariants
+
+- An index replacement and its ETag commit together. Only currently indexed profiles contribute to coverage and rankings.
+- An older cached profile never advances the stored version.
+- Every referenced page must exist before its manifest is published. Earlier snapshot paths remain readable after publication.
+- The public page reads published snapshots and uses the configured CDN origin from both app entry shells.

@@ -1,11 +1,23 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { nextTick, ref } from 'vue';
 import { useTheme } from '@/composables/useTheme';
 import { THEME_STORAGE_KEY } from '@/utils/theme';
 import { installThrowingStorageStub } from '#tests/test-helpers/storageStub';
+const prefersDarkRef = ref(true);
+const reducedMotionRef = ref<'reduce' | 'no-preference'>('no-preference');
+vi.mock('@vueuse/core', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@vueuse/core')>()),
+  usePreferredDark: () => prefersDarkRef,
+  usePreferredReducedMotion: () => reducedMotionRef,
+}));
 describe('useTheme', () => {
   let restoreStorage: (() => void) | undefined;
+  let originalStartViewTransition: typeof document.startViewTransition;
   beforeEach(() => {
     vi.restoreAllMocks();
+    prefersDarkRef.value = true;
+    reducedMotionRef.value = 'no-preference';
+    originalStartViewTransition = document.startViewTransition;
     window.localStorage.clear();
     document.documentElement.removeAttribute('data-theme');
     document.documentElement.style.colorScheme = '';
@@ -14,6 +26,7 @@ describe('useTheme', () => {
   afterEach(() => {
     restoreStorage?.();
     restoreStorage = undefined;
+    document.startViewTransition = originalStartViewTransition;
     vi.restoreAllMocks();
   });
   it('defaults to dark when nothing is persisted', () => {
@@ -71,5 +84,34 @@ describe('useTheme', () => {
     expect(anotherConsumer.themeMode.value).toBe('light');
     expect(anotherConsumer.isLightTheme.value).toBe(true);
     expect(document.documentElement.getAttribute('data-theme')).toBe('light');
+  });
+  it('tracks system preference changes in auto mode and flips from resolved mode', async () => {
+    window.localStorage.setItem(THEME_STORAGE_KEY, 'auto');
+    prefersDarkRef.value = true;
+    const { themeMode, isLightTheme, toggleThemeMode } = useTheme();
+    expect(themeMode.value).toBe('auto');
+    expect(isLightTheme.value).toBe(false);
+    prefersDarkRef.value = false;
+    await nextTick();
+    expect(isLightTheme.value).toBe(true);
+    expect(document.documentElement.getAttribute('data-theme')).toBe('light');
+    toggleThemeMode();
+    expect(themeMode.value).toBe('dark');
+    expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
+  });
+  it('uses startViewTransition only when requested and reduced motion is off', () => {
+    const startViewTransition = vi.fn((cb: () => void) => {
+      cb();
+      return {} as ViewTransition;
+    });
+    document.startViewTransition = startViewTransition;
+    const { setThemeMode } = useTheme();
+    setThemeMode('light', { transition: true });
+    expect(startViewTransition).toHaveBeenCalledTimes(1);
+    expect(document.documentElement.getAttribute('data-theme')).toBe('light');
+    reducedMotionRef.value = 'reduce';
+    setThemeMode('dark', { transition: true });
+    expect(startViewTransition).toHaveBeenCalledTimes(1);
+    expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
   });
 });

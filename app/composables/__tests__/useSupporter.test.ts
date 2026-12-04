@@ -511,6 +511,42 @@ describe('useSupporter', () => {
     expect(ids[1]).toBe(ids[0]);
     expect(ids[2]).not.toBe(ids[0]);
   });
+  it('reports checkout requests and outcomes to GA4 only with active consent', async () => {
+    const { useAnalyticsConsent } = await import('@/composables/useAnalyticsConsent');
+    const { googleAnalyticsReady } = await import('@/composables/useSupporterFunnelAnalytics');
+    const { useSupporter } = await import('@/composables/useSupporter');
+    const { accept, decline, reset } = useAnalyticsConsent();
+    const track = vi.fn();
+    window.gtag = track;
+    googleAnalyticsReady.value = true;
+    mockSupabase.client.auth.getSession.mockResolvedValue({
+      data: { session: { access_token: 'token' } },
+      error: null,
+    });
+    mockFetch.mockResolvedValueOnce({ url: 'https://checkout.test' });
+    mockFetch.mockRejectedValueOnce(new Error('Connection lost'));
+    mockFetch.mockResolvedValueOnce({ url: 'https://checkout.test' });
+    const checkout = useSupporter();
+    const params = { mode: 'payment', amount: 5 } as const;
+    try {
+      decline();
+      await expect(checkout.createCheckout(params)).resolves.toBe('https://checkout.test');
+      expect(track).not.toHaveBeenCalled();
+      accept();
+      await expect(checkout.createCheckout(params)).resolves.toBeNull();
+      await expect(checkout.createCheckout(params)).resolves.toBe('https://checkout.test');
+      expect(track.mock.calls).toEqual([
+        ['event', 'support_checkout_request', { offer_type: 'one_time' }],
+        ['event', 'support_checkout_error', { offer_type: 'one_time' }],
+        ['event', 'support_checkout_request', { offer_type: 'one_time' }],
+        ['event', 'support_checkout_created', { offer_type: 'one_time' }],
+      ]);
+    } finally {
+      googleAnalyticsReady.value = false;
+      delete window.gtag;
+      reset();
+    }
+  });
   it('keeps a retry keyed while auth state hydrates and gives a changed selection a new key', async () => {
     mockSupabase.client.auth.getSession.mockResolvedValue({
       data: { session: { access_token: 'token' } },

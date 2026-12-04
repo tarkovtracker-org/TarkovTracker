@@ -3,7 +3,7 @@
     type="button"
     :aria-pressed="visible"
     :data-layer="item.key"
-    class="focus-visible:ring-primary-500 focus-visible:ring-offset-surface-850 flex min-h-8 w-full items-center gap-2.5 rounded-md px-2 py-1 text-left text-xs transition-colors hover:bg-white/5 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+    class="focus-visible:ring-primary-500 focus-visible:ring-offset-surface-850 hover:bg-state-hover flex min-h-8 w-full items-center gap-2.5 rounded-md px-2 py-1 text-left text-xs transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-offset-2"
     @click="emit('toggle', item)"
   >
     <span

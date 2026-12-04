@@ -3,7 +3,7 @@
     <!-- Skip navigation link for accessibility -->
     <a
       href="#main-content"
-      class="focus:bg-primary-600 sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-16 focus:z-100 focus:rounded focus:px-4 focus:py-2 focus:text-white focus:shadow-lg"
+      class="focus:bg-primary-600 sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-16 focus:z-(--z-spotlight) focus:rounded focus:px-4 focus:py-2 focus:text-white focus:shadow-lg"
     >
       Skip to main content
     </a>
@@ -11,8 +11,11 @@
     <ClientOnly>
       <NavDrawer />
       <AppBar
-        class="transition-[left] duration-300 ease-in-out"
-        :style="{ left: belowMd ? SHELL_DRAWER_COLLAPSED_WIDTH : mainMarginLeft }"
+        class="left-(--shell-mobile-left) min-[960px]:left-(--shell-appbar-left) motion-safe:min-[960px]:transition-[left] motion-safe:min-[960px]:duration-300 motion-safe:min-[960px]:ease-in-out"
+        :style="{
+          '--shell-mobile-left': SHELL_DRAWER_COLLAPSED_WIDTH,
+          '--shell-appbar-left': mainMarginLeft,
+        }"
       />
     </ClientOnly>
     <!-- Main content area -->

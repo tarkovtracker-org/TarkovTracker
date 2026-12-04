@@ -1,6 +1,6 @@
 <template>
   <form
-    class="bg-surface-900/80 space-y-3 rounded-md border border-white/10 p-3"
+    class="bg-surface-900/80 border-line space-y-3 rounded-md border p-3"
     @submit.prevent="emit('submit')"
   >
     <div class="space-y-2">
@@ -39,7 +39,7 @@
         </UButton>
       </div>
     </div>
-    <div class="space-y-1.5 border-t border-white/8 pt-2.5">
+    <div class="border-line-subtle space-y-1.5 border-t pt-2.5">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <span class="text-surface-300 text-xs font-semibold">
           {{ $t('settings.tarkov_dev_import.modes_to_check_label') }}

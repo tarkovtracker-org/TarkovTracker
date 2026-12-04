@@ -9,6 +9,16 @@
     "sell_scope": "Based on this screenshot and the loaded {mode} task and hideout catalog, including later requirements. Check matches, story chapters, Seasonal perks and other uses before selling. The list gives no estimate of surplus or vendor eligibility. Reviewing it changes no progress.",
     "title": "Import items from a screenshot",
     "description": "Scan a stash or container screenshot on your device, check the items, then update your Needed Items counts.",
+    "window_title": "Scan stash window",
+    "window_destination": "{mode} sell advice · Read-only",
+    "window_hint": "Open your stash or an item container in Tarkov, then share the game window. The preview and scans stay on this device.",
+    "window_position": "Scroll to the items you want to check, then scan the current view.",
+    "window_share": "Share Tarkov window",
+    "window_stop": "Stop sharing",
+    "window_scan": "Scan current view",
+    "window_preview": "Live preview of the shared Tarkov window",
+    "window_review": "Confirm or correct detections to refine sell advice. Saved counts stay unchanged.",
+    "window_another": "Scan another view",
     "destination": "Updates your {mode} progress",
     "steps_label": "Import steps",
     "step_intake": "Screenshot",
@@ -145,6 +155,9 @@
     "saved_detail": "Your Needed Items now reflect this screenshot. Quests are never turned in and hideout stations are never built for you.",
     "import_another": "Import another",
     "errors": {
+      "window_share": "Could not start window sharing. Try again and choose the Tarkov window.",
+      "window_only": "Choose the Tarkov application window in the browser picker.",
+      "window_frame": "Could not capture a frame. Make sure Tarkov is visible and try again.",
       "one_image": "Choose one screenshot at a time. Overlapping screenshots must not be added together.",
       "image_size": "This image is too large or has invalid dimensions. Use a screenshot below 32 MB and 16 megapixels, or crop it first.",
       "image_type": "Choose a PNG, JPEG or WebP screenshot. Renaming a file does not convert it.",
@@ -265,14 +278,36 @@
     "logout_local_only": "Auf diesem Gerät abgemeldet. Der Server konnte nicht erreicht werden, sodass Ihre anderen Sitzungen möglicherweise noch angemeldet sind.",
     "hidden_label": "Verborgen",
     "user_label": "Benutzer",
-    "user_avatar_alt": "Benutzer-Avatar",
-    "supporter_badge_aria": "Supporter-Abonnement verwalten ({tier})",
     "help_community_aria": "Hilfe & Community",
     "keyboard_shortcuts": "Tastenkürzel",
     "report_problem": "Problem melden",
     "login_aria": "Bei deinem Konto anmelden",
-    "switch_to_light_theme": "Zum hellen Theme wechseln",
-    "switch_to_dark_theme": "Zum dunklen Theme wechseln"
+    "preferences": "Appearance & Language",
+    "local_session": "Local Session",
+    "local_session_note": "Saved in this browser",
+    "local_progress_tooltip": "Saved locally — sign in to sync",
+    "cloud_sync_enabled": "Cloud sync enabled",
+    "cloud_sync_short": "Cloud sync",
+    "local_only": "Local only",
+    "free_account": "Free Account",
+    "api_tokens": "API-Token",
+    "sign_in": "Sign In",
+    "sign_in_to_sync": "Sign In to Sync",
+    "theme_auto": "Auto",
+    "confirm_light": "Switch to Light mode? Bright surface ahead.",
+    "switch_to_light": "Switch to Light",
+    "supporter_project_badge": "Ad-free & OSS",
+    "supporter_hook": "Community-funded and open source. Your support keeps servers and development running.",
+    "current_supporter_tier": "Supporter: {tier}",
+    "supporter_api": "Higher daily API read/write quotas",
+    "supporter_api_detail": "Built for TarkovMonitor & RatScanner",
+    "supporter_retention": "Inactivity cleanup protection",
+    "supporter_retention_detail": "Exempt on active subscriptions; 1-year window for one-time support",
+    "supporter_recognition": "Scav / Timmy / Chad badges & roles",
+    "supporter_recognition_detail": "Replaces this CTA with your earned tier badge",
+    "supporter_guest": "Sign in to link supporter perks and badges to your account.",
+    "supporter_cta": "Explore Tiers & Perks (from {price})",
+    "manage_supporter": "Manage Supporter"
   },
   "progress_save_status": {
     "live_updates_delayed_label": "Live updates delayed",
@@ -430,6 +465,190 @@
       "title": "Aktion konnte nicht rückgängig gemacht werden: {description}"
     }
   },
+  "setup": {
+    "title": "Get started with TarkovTracker",
+    "resume": "Resume setup",
+    "back": "Back",
+    "continue": "Continue",
+    "entry_description": "Import your Tarkov.dev profile and EFT logs for an instant jump-start, or set up your basics in under a minute.",
+    "working_mode": "Active mode: {mode}",
+    "open_dashboard": "Open dashboard",
+    "skip_to_dashboard": "Skip setup for now",
+    "progress_label": "Setup progress",
+    "step_counter": "Step {current} of {total}",
+    "dashboard_welcome_title": "New to TarkovTracker? Get set up in under a minute",
+    "dashboard_welcome_description": "Import your Tarkov.dev profile and EFT game logs to skip manual entry, or configure your mode, faction, and edition directly.",
+    "dashboard_resume_title": "Finish setting up TarkovTracker",
+    "dashboard_resume_description": "Pick up where you left off to finish importing progress or catching up your quests and hideout.",
+    "dashboard_cta": "Start setup",
+    "dashboard_dismiss": "Dismiss setup prompt",
+    "stepper": {
+      "start": "Start",
+      "tarkov_dev": "Tarkov.dev",
+      "profile": "Profil",
+      "eft_logs": "Logs",
+      "catch_up": "Catch-up",
+      "backup": "Backup",
+      "done": "Bereit"
+    },
+    "steps": {
+      "start": "How would you like to get started?",
+      "backup": "Restore a TarkovTracker backup",
+      "eft_logs": "Recover quests from EFT game logs",
+      "tarkov_dev": "Import your Tarkov.dev profile",
+      "profile": "Set up your PMC profile",
+      "catch_up": "Quick catch-up (optional)",
+      "done": "You’re ready to raid"
+    },
+    "start": {
+      "import": {
+        "label": "Quick import (Tarkov.dev + EFT logs)",
+        "description": "Fastest way to start—paste your Tarkov.dev profile URL to auto-fill level, faction, edition, and skills, then optionally import EFT game logs to recover quest history."
+      },
+      "manual": {
+        "label": "Set up manually / Fresh wipe",
+        "description": "Starting at Level 1 or prefer not to import? Pick your game mode(s), edition, faction, and level directly."
+      },
+      "backup": {
+        "label": "Restore a backup",
+        "description": "Upload an exported TarkovTracker JSON backup to restore your saved modes in one step."
+      },
+      "highlights": {
+        "auto_mode": "Auto-detects mode",
+        "profile_skills": "Level, faction, edition & skills",
+        "quest_logs": "Optional quest log recovery"
+      },
+      "reassurance": "Everything can be changed or imported later from Settings."
+    },
+    "fills": {
+      "mode": "Spielmodus",
+      "level": "Level",
+      "faction": "Fraktion",
+      "edition": "Game edition",
+      "skills": "Skills & Prestige"
+    },
+    "tarkov_dev_fills_label": "Auto-fills:",
+    "inline_edition_prompt": "We couldn’t detect your game edition automatically—choose it below:",
+    "profile_imported_summary": "Profile ready for {mode}: {faction} · Lv {level}",
+    "edit_profile_link": "Edit profile",
+    "source_help": {
+      "backup": "Select an exported TarkovTracker backup file to preview the modes and progress it contains.",
+      "eft_logs": "Select your EFT Logs folder, individual .log files, or a ZIP archive. One upload automatically detects PvP, PvE, and Seasonal quest activity.",
+      "tarkov_dev": "Find your character on Tarkov.dev and paste the profile link below. We can check PvP, PvE, and Seasonal PvP together using your account ID."
+    },
+    "skip": {
+      "backup": "Continue without a backup",
+      "eft_logs": "Continue without logs",
+      "tarkov_dev": "Skip — set up profile manually"
+    },
+    "skip_catch_up_finish": "Skip catch-up & finish",
+    "profile": {
+      "subtitle": "Tell TarkovTracker which mode(s) you play and your basic PMC info so quests and hideout unlocks match your account.",
+      "save_failed": "Your profile changes could not be saved. Your entries are still here. Retry saving to continue.",
+      "modes_title": "Which game mode(s) do you play?",
+      "modes_hint": "Select one or more modes. Each mode tracks quests, hideout, and level independently.",
+      "mode_descriptions": {
+        "pvp": "Persistent PvP",
+        "pve": "Solo / Co-op PvE",
+        "seasonal": "Current Seasonal PvP"
+      },
+      "primary_mode_label": "Open tracker into:",
+      "edition_hint": "Applies across all modes and sets your starting Stash, Cultist Circle, and trader rep bonuses.",
+      "character_title": "PMC details",
+      "character_hint": "Used to filter faction-only quests and level-gated tasks.",
+      "faction_hint": "Filters USEC-only and BEAR-only tasks.",
+      "display_name_label": "Display name (optional)",
+      "display_name_placeholder": "Shown in teams and shared profile",
+      "finish_fresh": "Finish setup",
+      "continue_to_imports": "Import logs or set quests",
+      "continue_logs": "Continue to EFT logs",
+      "skip_to_ready": "Skip imports & finish"
+    },
+    "catch_up_subtitle": "Optionally mark quests you’re currently on, set trader loyalty levels, or update built hideout stations.",
+    "traders_tab": "Händler",
+    "traders_title": "Trader loyalty levels",
+    "traders_help": "Set your current Loyalty Level (LL1–LL4) for each trader so task and hideout unlocks match your account.",
+    "trader_filter_label": "Filter quests by trader",
+    "catalog_loading": "Loading quests and hideout stations…",
+    "catalog_unavailable": "Quest and hideout data is unavailable for this mode. You can return to setup later.",
+    "details_loading": "Loading quest objectives and rewards…",
+    "details_unavailable": "Quest objectives or rewards are unavailable. Retry loading them to save these selections.",
+    "retry_details": "Retry loading quest data",
+    "quest_title": "Which quests are you on?",
+    "quest_help": "Pick a trader or search by name, then mark quests as Active or Completed. Earlier required quests will be suggested automatically.",
+    "quest_search": "Search by quest or trader",
+    "quest_search_placeholder": "e.g. Debut, Pocket Watch, Gunsmith…",
+    "quest_no_matches": "No matching quests available to add.",
+    "selected_quests_heading": "Selected quests ({count})",
+    "add_quest_active_label": "Mark {quest} as active",
+    "add_quest_completed_label": "Mark {quest} as completed",
+    "remove_quest_label": "Remove {quest}",
+    "quest_status_label": "Status for {quest}",
+    "quest_active": "Aktiv",
+    "quest_completed": "Abgeschlossen",
+    "include_prerequisites_count": "Also mark {count} required earlier quest as completed | Also mark {count} required earlier quests as completed",
+    "review_prerequisites": "Preview {count} suggested earlier quest | Preview {count} suggested earlier quests",
+    "quest_mark_available_tip": "Tip: Anytime on the Tasks page, you can click “Mark available” on any locked quest to backfill its prerequisite chain automatically.",
+    "hideout_title": "Hideout stations",
+    "hideout_help": "Choose the levels you’ve built in-game. Earlier tiers of those stations will be marked built too.",
+    "hideout_search_placeholder": "Filter stations…",
+    "station_level": "Level {level}",
+    "station_unbuilt": "Unbuilt",
+    "station_current": "Built Lv {level}",
+    "hideout_blocked_title": "Some selected hideout tiers need prerequisites first",
+    "hideout_blocked_help": "Include the missing prerequisite stations or set the required trader loyalty below before saving.",
+    "hideout_blocked_tier": "{station} Lv {level}",
+    "hideout_req_station": "Needs {station} Lv {level}",
+    "hideout_req_trader": "Needs {trader} LL{level}",
+    "hideout_req_skill": "Needs {skill} Lv {level}",
+    "hideout_include_prereqs": "Include required stations",
+    "hideout_open_traders": "Set trader loyalty",
+    "save_changes": "Save changes",
+    "retry_save": "Retry saving",
+    "import_mode_switch_failed": "Your progress was imported, but setup could not switch to that game mode. Retry to continue.",
+    "save_failed": "Progress could not be saved. You can retry or continue.",
+    "leave_failed_save_title": "Continue after a failed save?",
+    "leave_failed_save_description": "Unsaved changes may be lost. Cancel to keep your selections and retry.",
+    "leave_failed_save_action": "Continue without retrying",
+    "leave_unsaved_title": "Leave setup with unsaved changes?",
+    "leave_unsaved_description": "You have unsaved quest, trader, or hideout selections. Stay to save them, or discard them and leave.",
+    "stay_on_setup": "Stay on setup",
+    "discard_and_leave": "Discard & leave",
+    "leave_busy_notice": "Please wait for the current import or save to finish before leaving setup.",
+    "saved": "Changes saved.",
+    "finish": "Finish setup",
+    "finish_later": "Skip & finish",
+    "restart": "Start setup again",
+    "draft_pending": "Save or clear your selections to continue.",
+    "clear_selections": "Clear selections",
+    "ready": {
+      "title": "Your tracker is configured",
+      "subtitle": "Here’s a snapshot of your active setup. You can switch modes or refine progress anytime.",
+      "cloud_synced": "Cloud synced",
+      "cloud_unconfirmed": "Cloud save unconfirmed",
+      "local_only": "Saved locally",
+      "local_device": "On this device",
+      "stat_mode": "Mode",
+      "stat_pmc": "PMC",
+      "stat_tracked": "Tracked progress",
+      "tracked_counts": "{tasks} tasks · {hideout} hideout tiers",
+      "edition_fallback": "Standard",
+      "view_tasks": "View available tasks",
+      "sync_title": "Save your progress to the cloud (optional)",
+      "sync_description": "Sign in to sync across devices, join squad teams, and unlock API tokens for TarkovMonitor. Your local progress carries over automatically.",
+      "sign_in_cta": "Sign in & keep progress",
+      "next_steps_title": "What to do first",
+      "cards": {
+        "tasks_title": "Track tasks & backfill chains",
+        "tasks_description": "Check off quests as you raid, or use “Mark available” on any locked quest to backfill earlier tasks.",
+        "items_title": "See needed items & scan stash",
+        "items_description": "Check which Found-in-Raid and hideout items to keep, or import counts from a stash screenshot.",
+        "monitor_title": "Auto-sync with TarkovMonitor",
+        "monitor_description": "Connect the desktop companion app so completed and active quests update automatically."
+      },
+      "adjust_hint": "Need to tweak something?"
+    }
+  },
   "common": {
     "cancel": "Abbrechen",
     "close": "Schließen",
@@ -569,52 +788,7 @@
       "summary": "Wähle eine kurze Anleitung für diese Seite oder den vollständigen Einrichtungsweg.",
       "page_guide": "Diese Seite erklären",
       "page_guide_unavailable": "Für diese Seite gibt es noch keine Anleitung. Nutze stattdessen das Onboarding.",
-      "onboarding": "Onboarding für neue Nutzer",
-      "onboarding_description": "Starte mit den Importen, richte die Grundlagen ein und prüfe dann deine Aufgaben.",
       "keyboard_shortcuts_error": "Tastenkürzel konnten nicht geöffnet werden. Bitte versuche es erneut."
-    },
-    "onboarding": {
-      "title": "Einrichtung starten",
-      "summary": "Das ist der empfohlene erste Durchgang für neue oder zurückkehrende Nutzer. Nutze die Aktionsschaltflächen, um direkt zu den echten Seiten zu springen.",
-      "actions": {
-        "account": "Konto öffnen",
-        "login": "Anmelden"
-      },
-      "steps": {
-        "import": {
-          "title": "Zuerst Fortschritt importieren",
-          "description": "Nutze die Importe, bevor du etwas manuell einrichtest. So bringst du den Großteil deines Trackers am schnellsten in einen brauchbaren Zustand.",
-          "bullets": {
-            "one": "Importiere zuerst dein Tarkov.dev-Profil, wenn du es hast. Damit werden meist die wichtigsten Kontodaten und viel verfolgter Fortschritt übernommen.",
-            "two": "Importiere danach deine EFT-Logs. Damit lassen sich Quests und weiterer Fortschritt fast ohne manuelle Klicks nachtragen.",
-            "three": "Wenn beide Importe sauber durchlaufen, wird die manuelle Einrichtung eher zu einer kurzen Prüfung statt zu einem kompletten Neuaufbau von Hand."
-          },
-          "actions": {
-            "open": "Importe öffnen"
-          }
-        },
-        "profile": {
-          "title": "Grundlagen abschließen",
-          "description": "Lege nach den Importen die wichtigsten Profildaten fest und entscheide, ob dein Fortschritt mit einem Konto synchronisiert werden soll.",
-          "bullets": {
-            "one": "Setze Spielmodus, Edition, Level, Fraktion und Anzeigenamen, damit Filter und Freischaltbedingungen zu deinem echten Konto passen.",
-            "two": "Mit einer Anmeldung schaltest du Teams, API-gestützte Funktionen und Cloud-Speicherung frei, damit dein Fortschritt leichter über Geräte hinweg erhalten bleibt.",
-            "three": "Wenn du dich noch nicht anmelden willst, kannst du zuerst lokal tracken und den Fortschritt später mit einem Konto verknüpfen."
-          },
-          "actions": {
-            "settings": "Einstellungen öffnen"
-          }
-        },
-        "tasks": {
-          "title": "Aufgaben prüfen",
-          "description": "Der letzte wichtige Bereinigungsschritt ist die Verfügbarkeit deiner Aufgaben. Wenn das stimmt, wird der Rest der Seite deutlich verlässlicher.",
-          "bullets": {
-            "one": "Markiere auf der Aufgabenseite die Quests, die du im Spiel aktuell bei jedem Händler verfügbar hast. So werden Abhängigkeitsketten viel schneller ergänzt, als wenn du alte Aufgaben einzeln als abgeschlossen markierst.",
-            "two": "Wenn etwas falsch aussieht, nutze das Menü der Aufgabenkarte, um ein Datenproblem zu melden, statt deinen Tracker in einen fehlerhaften Zustand zu zwingen.",
-            "three": "Nach diesem Durchgang kannst du den Hilfe-Knopf in der App-Leiste auf unterstützten Seiten nutzen, um die Seitenanleitung oder dieses Onboarding erneut zu öffnen."
-          }
-        }
-      }
     },
     "dashboard": {
       "title": "Dashboard-Anleitung",
@@ -727,6 +901,18 @@
     }
   },
   "maps": {
+    "artwork_credit": "Map tiles by {name}",
+    "floor_groups": {
+      "label": "Deck group",
+      "main_decks": "Main Decks",
+      "engine_room": "Engine Room"
+    },
+    "boss_spawns": {
+      "raid_chance": "Configured spawn chance",
+      "area_chance": "{name} · {chance} if spawned",
+      "no_location": "Spawn area unavailable",
+      "no_pin": "No map pin"
+    },
     "extract_requirements": {
       "raid_notice": "Not live raid status",
       "source": "Requirements: EFT {version} data and public references",
@@ -813,6 +999,7 @@
       "hidden_count": "{count} hidden",
       "names_hint": "Otherwise names show when zoomed in, on hover, or on tap",
       "pmc_spawns": "PMC-Spawns",
+      "boss_spawns": "Boss Spawns",
       "shared": "Shared",
       "shared_hint": "Either faction",
       "shared_or_unknown": "Shared / unknown",
@@ -886,6 +1073,46 @@
     }
   },
   "page": {
+    "leaderboards": {
+      "title": "Player leaderboards",
+      "description": "Compare Escape from Tarkov player stats from cached Tarkov.dev profiles.",
+      "unavailable": "The player leaderboard is unavailable right now.",
+      "loading": "Loading rankings…",
+      "empty": "No eligible profiles for these rankings yet.",
+      "mode": "Spielmodus",
+      "character": "Character",
+      "stat": "Stat",
+      "pmc": "PMC",
+      "scav": "Scav",
+      "modes": {
+        "pvp": "PvP",
+        "pve": "PvE",
+        "seasonal": "Seasonal"
+      },
+      "metrics": {
+        "kd": "K/D",
+        "raids": "Raids",
+        "kills": "Total kills",
+        "pmc_kills": "PMC kills",
+        "deaths": "Deaths",
+        "extracts": "Extracts",
+        "survival": "Survival rate",
+        "streak": "Longest survival streak",
+        "xp": "Experience",
+        "play_time": "Time played"
+      },
+      "kd_note": "K/D requires at least 50 raids and one death.",
+      "ratio_note": "Survival rate requires at least 50 raids.",
+      "coverage": "{ingested} profiles loaded of {indexed} indexed",
+      "published": "Snapshot published {date}",
+      "rank": "Rank",
+      "player": "Player",
+      "profile_updated": "Profile updated",
+      "previous": "Zurück",
+      "next": "Weiter",
+      "page": "Page {page} of {pageCount}",
+      "hours": "{hours} h"
+    },
     "dashboard": {
       "changelog": {
         "title": "Neuigkeiten",
@@ -940,13 +1167,14 @@
         "tasks": "Aufgaben",
         "loyalty_level": "Loyalitätsstufe",
         "loyalty_short": "LL{level}",
+        "loyalty_auto": "Auto",
+        "loyalty_auto_level": "Auto (LL{level})",
         "reputation": "Ruf",
+        "track_quest_reputation": "Apply quest reputation",
         "reputation_short": "{value} rep",
         "minimum_rep_hint": "Minimum {value} rep",
         "next_rep_requirement": "LL{level} requires {value} rep",
         "rep_invalid": "Enter a valid reputation value.",
-        "rep_below_minimum": "Enter at least {value} rep.",
-        "rep_raised": "Reputation raised to {value} in this browser.",
         "standing_saved": "Updated in this browser",
         "scav_karma": "Scav-Karma",
         "karma_short": "Karma {value}",
@@ -1036,7 +1264,6 @@
       "billing_yearly": "Jährlich",
       "most_popular": "Am beliebtesten",
       "tier_cta": "Abonnieren",
-      "tier_login_cta": "Zum Abonnieren anmelden",
       "tier_change_cta": "Tarif im Zahlungsportal ändern",
       "current_tier_badge": "Aktueller Tarif",
       "tier_scav_name": "Scav",
@@ -1047,11 +1274,9 @@
       "tier_chad_tagline": "Wahrer Veteranen-Supporter",
       "perk_badge": "Supporter-Abzeichen",
       "perk_discord": "Supporter-Rolle auf Discord (Konto verknüpfen und unserem Server beitreten)",
-      "perk_tier_role": "{tier}-Rolle auf Discord",
       "perk_priority_support": "Priorisierter Support",
       "perk_feature_voting": "Priorität bei der Abstimmung über Funktionen",
       "one_time_title": "Einmaliger Beitrag",
-      "one_time_subtitle": "Du möchtest nicht abonnieren? Sende einen einmaligen Beitrag ab {min}.",
       "one_time_cover_fees": "Stripe-Gebühren decken",
       "one_time_fee_amount": "{fees} an Gebühren",
       "one_time_amount_field_label": "Betrag des Beitrags",
@@ -1059,10 +1284,6 @@
       "one_time_invalid_error": "Gib einen gültigen Betrag ein",
       "one_time_max_error": "Höchstens {max}",
       "one_time_give_cta": "{total} spenden",
-      "one_time_login_cta": "Zum Beitragen anmelden",
-      "one_time_net_note": "{net} erreicht uns nach Abzug der Gebühren",
-      "one_time_perks_heading": "Enthält Supporter-Vorteile",
-      "one_time_fee_transparency": "Stripe-Gebühren (2,9 % + 0,30 $) werden vor der Zahlung angezeigt.",
       "perk_api_rate_limit": "Höhere tägliche API-Lese- und Schreibkontingente",
       "perk_subscription_retention": "Entfernen Sie die Routine Inaktivitätsbereinigung, während ein qualifizierendes Abonnement aktiv ist",
       "perk_one_time_retention": "Ein-Jahres-Inaktivitätsfenster mit qualifiziertem Support",
@@ -1074,13 +1295,7 @@
       "retention_terms_link": "Vollständige Kontovorratsbedingungen",
       "privacy_summary": "Stripe bearbeitet Zahlungen. Wir führen begrenzte Zahlungs- und Unterstützerdatensätze durch, um Ihre Unterstützung zu verwalten. Unsere Datenschutzrichtlinie erläutert die Verwendung, Vorratsdatenspeicherung und Ihre Rechte.",
       "login_required_warning": "Du musst angemeldet sein, um Supporter-Vorteile zu erhalten.",
-      "price_to_us": "Geht an uns",
       "price_per_month_suffix": "/Mon.",
-      "price_stripe_fees": "Stripe-Gebühren",
-      "billed_every_label": "Abrechnung alle {label}",
-      "savings_note": "Du sparst dir {amount} gegenüber der monatlichen Zahlung",
-      "kofi_deprecation_title": "Ko-fi (Alternative)",
-      "kofi_deprecation_detail": "Abonnements und einmalige Beiträge werden jetzt über Stripe abgewickelt, was niedrigere Gebühren bedeutet und einen größeren Teil deiner Unterstützung direkt zu uns bringt. Ko-fi bleibt ausschließlich für einmalige Trinkgelder als Alternative verfügbar.",
       "checkout_error_title": "Checkout fehlgeschlagen",
       "checkout_error_generic": "Der Checkout konnte nicht gestartet werden. Bitte versuche es gleich noch einmal.",
       "manage_subscription_cta": "Abonnement verwalten",
@@ -1103,9 +1318,21 @@
       "thanks_subscription_description": "Dein Abonnement wird aktiviert. Dein Tarif-Abzeichen erscheint in Kürze.",
       "thanks_one_time_title": "Danke für deine Unterstützung!",
       "thanks_one_time_description": "Dein Beitrag wurde erfolgreich verarbeitet. Es kann einen Moment dauern, bis er auf deinem Konto erscheint.",
-      "one_time_amount_label": "Einmaliger Beitrag in USD",
       "billing_6month_interval": "6 Monate",
-      "billing_yearly_interval": "Jahr"
+      "billing_yearly_interval": "Jahr",
+      "perk_discord_role": "{tier} role in Discord (requires a linked account)",
+      "perks_includes": "Everything in {tier}, plus:",
+      "one_time_summary": "No subscription needed. Every {min} adds 30 days of supporter perks, up to one year per payment.",
+      "one_time_pause_note": "These days pause while subscription or grace access is active and resume when it ends.",
+      "billed_monthly": "Billed monthly",
+      "billed_total": "{total} billed every {period}",
+      "price_breakdown": "{net} to TarkovTracker, {fees} in Stripe fees",
+      "tiers_label": "Subscription tiers",
+      "login_required_title": "Log in to support",
+      "kofi_note": "Ko-fi still accepts one-time tips as a backup option:",
+      "tier_login_cta": "Zum Abonnieren anmelden",
+      "one_time_login_cta": "Zum Beitragen anmelden",
+      "perk_discord_role_upgrade": "{tier} role in Discord, replacing the {previous} role"
     },
     "tasks": {
       "status_tabs_label": "Task status",
@@ -1371,6 +1598,9 @@
         "objectives_hidden": "{count} Ziele nicht auf dieser Karte ({uncompleted} unvollständig)",
         "objectives_load_error": "Could not load objectives.",
         "needed_by": "Benötigt von: {names}",
+        "time_gate_acceptance": "Unlocks {duration} after accepting the required task",
+        "time_gate_acceptance_range": "Unlocks {min}–{max} after accepting the required task",
+        "time_gate_acceptance_tooltip": "This is the in-game delay after acceptance. TarkovTracker does not track the remaining time.",
         "time_gate": "Unlocks {duration} after prerequisites are complete",
         "time_gate_range": "Unlocks {min}–{max} after prerequisites are complete",
         "time_gate_tooltip": "The game waits this long after the prerequisites are complete before offering this task, so it can look available here before it appears in game. TarkovTracker does not track the remaining time.",
@@ -1416,6 +1646,8 @@
         "prerequisite": "Erfülle den benötigten Aufgabenstatus für: {tasks}.",
         "story_route": "Erfülle den benötigten Aufgabenstatus für {tasks}, oder komm eines dieser Kapitel vor: {chapters}.",
         "failed_branch": "Blockiert durch fehlgeschlagene Aufgabe: {task}.",
+        "task_acceptance": "Accept {task} in-game first.",
+        "task_acceptance_closed": "This route is closed because {task} is no longer active.",
         "faction": "Verfügbar für {faction} Zeichen.",
         "trader_story_unlock": "Unlock {trader}: {objective} ({chapter})",
         "trader_unlock": "Schalte {trader} frei, indem du {task} abschließt.",
@@ -1461,6 +1693,7 @@
         "unknown": "Unknown requirement",
         "cycle": "Prerequisite loop",
         "task": "{action} {task}",
+        "task_accepted": "Accepted {task}",
         "you": "you: {value}",
         "story_alternative": "Or progress a story chapter: {chapters}",
         "met": "Met",
@@ -1508,8 +1741,37 @@
       "public_requirements": "PvP station requirements",
       "no_listed_requirements": "No requirements listed for this level.",
       "status_tabs_label": "Station status",
+      "map": {
+        "title": "Hideout map",
+        "layout": "Hideout layout",
+        "cards": "Station cards",
+        "area": "Area",
+        "all_areas": "All areas",
+        "upgrades": "Station upgrades",
+        "navigation": "Drag to pan. Scroll or pinch to zoom. With the map focused, use the arrow keys and + or −.",
+        "area_ready": "{area} · {count} ready",
+        "not_built": "Not built",
+        "level": "Level {level}",
+        "missing": "{count} item type missing | {count} item types missing",
+        "toggle_item": "Toggle collection of {name}",
+        "edit_count": "Edit count for {name}",
+        "record_built": "Mark level {level} built",
+        "states": {
+          "ready": "Ready now",
+          "items": "Needs items",
+          "locked": "Gesperrt",
+          "maxed": "Fully built"
+        },
+        "areas": {
+          "workshop": "Workshop",
+          "gym": "Gym wing",
+          "living": "Living quarters",
+          "water": "Water & nutrition",
+          "utilities": "Utilities",
+          "security": "Security & Cultist Circle"
+        }
+      },
       "loading": "Lade Versteck-Daten",
-      "station_link_label": "Zu {name} gehen",
       "no_stations_found": "Keine Stationen gefunden. Versuche deine Filter zu ändern.",
       "prereq_filters": {
         "title": "Verfügbarkeitsanforderungen",
@@ -1525,7 +1787,6 @@
         "level_not_ready": "Noch nicht baubereit",
         "next_level": "Voraussetzungen für die nächste Stufe",
         "max_level": "Maximale Ausbaustufe erreicht",
-        "upgrade_unavailable": "Upgrade nicht verfügbar",
         "prerequisites": "Voraussetzungen",
         "requirements": {
           "station": "{stationname} Stufe {level}",
@@ -1884,6 +2145,8 @@
     "profile": {
       "shared_player": "Geteilter Spieler",
       "shared_view": "Geteilte Ansicht",
+      "badge_supporter": "Unterstützer",
+      "badge_active_subscriber": "Active Subscriber",
       "loading_shared_profile": "Geteiltes Profil wird geladen...",
       "loading_data": "Fortschrittsmetadaten werden geladen...",
       "shared_private": "Dieses geteilte Profil ist privat.",
@@ -2007,22 +2270,26 @@
         "open_calculator": "Rechner öffnen",
         "view_changes": "Änderungen anzeigen",
         "open_tool": "Tool öffnen",
-        "download_release": "Neueste Version herunterladen"
+        "download_release": "Neueste Version herunterladen",
+        "open_planner": "Open planner",
+        "open_imports": "Open Imports",
+        "create_api_token": "Create API token"
       },
       "back_to_hub": "Zurück zu den Ressourcen",
+      "browse_category": "Browse {category}",
       "breadcrumb": "Breadcrumb",
       "guide_label": "Anleitung",
       "on_this_page": "Auf dieser Seite",
       "compatibility_label": "Kompatibilität",
       "guide_not_found": "Anleitung nicht gefunden. Für die gesuchte Ressource ist möglicherweise noch keine Anleitung verfügbar.",
       "meta": {
-        "official_guide": "Offizielle Anleitung",
         "maintained_by_team": "Vom TarkovTracker.org Team betreut",
         "windows": "Windows",
         "setup_time": "Einrichtung in 5 Minuten",
         "community_data": "Von der Community gepflegt",
+        "free_json_api": "Free JSON API",
         "web_tool": "Web-Tool",
-        "companion_app": "Begleit-App"
+        "no_account": "No account required"
       },
       "link_types": {
         "website": "Website öffnen",
@@ -2032,6 +2299,8 @@
         "download": "Herunterladen"
       },
       "guide_sections": {
+        "migration_steps": "Move Your Progress to TarkovTracker.org",
+        "ways_to_use": "Ways to Use Tarkov.dev",
         "video_walkthrough": "Video-Durchgang",
         "troubleshooting": "Fehlerbehebung",
         "tips": "Tipps & Tricks",
@@ -2061,6 +2330,10 @@
         "tarkovchanges": {
           "name": "Tarkov Änderungen",
           "description": "Änderungen an Gegenständen, Quests und dem Gameplay zwischen Tarkov-Updates durchsehen."
+        },
+        "seasonal_modifiers": {
+          "name": "Seasonal Modifiers",
+          "description": "Plan your Season 2 (UNTAR Control) perks and drawbacks while tracking your point budget."
         }
       },
       "guides": {
@@ -2076,12 +2349,10 @@
           "step_4_desc": "Überprüfen Sie Ihre Aufgabenliste und verstecken Sie sich, dann manuell den Fortschritt wiederherstellen, den Tarkov.dev und Ihre verfügbaren Spielprotokolle nicht wiederfinden konnten.",
           "step_5_title": "Unterstützte Begleitwerkzeuge verbinden",
           "step_5_desc": "Richten Sie TarkovMonitor mit einem neuen TarkovTracker.org API Token ein, so dass zukünftige unterstützte Fortschrittsaktualisierungen an Ihr .org Konto gehen.",
-          "faq_1_q": "Was ist der Unterschied zwischen TarkovTracker.io und TarkovTracker.org?",
-          "faq_1_a": "TarkovTracker.io ist die ursprüngliche Website. Es ist relativ stabil, hat aber bekannte Probleme und wird nicht mehr gewartet - sein letzter Einsatz war im August 2024 und es gibt keine aktive Entwicklung oder Unterstützung. TarkovTracker. rg ist die aktiv gepflegte Fork: Es erhält regelmäßige Updates, unterstützt Spieländerungen nach EFT 0.15 und fügt neue Funktionen hinzu. Da es sich in aktiver Entwicklung befindet, kann es gelegentlich Fehler oder Ausfallzeiten haben und während wir hart daran arbeiten, sie zu verhindern, kann Datenverlust nicht gänzlich ausgeschlossen werden.",
-          "faq_2_q": "Welche Seite soll ich verwenden?",
-          "faq_2_a": "Verwenden Sie TarkovTracker.org. Es ist die einzige Version, die Updates, Fehlerbehebungen und Unterstützung für aktuelle Escape von Tarkov-Inhalten erhält. Neue Konten sollten immer auf TarkovTracker.org erstellt werden.",
           "faq_3_q": "Wie migriere ich meinen Fortschritt von .io nach .org?",
           "faq_3_a": "TarkovTracker.org stellt derzeit keinen direkten .io Token Import zur Verfügung. rg Account, dann verwenden Sie das unterstützte Tarkov.dev Profil und EFT Game-Log Import in den Einstellungen. Überprüfen Sie Aufgaben und Verstecken Sie den Fortschritt manuell, weil diese Quellen möglicherweise nicht alles enthalten, was auf .io aufgenommen wurde. Der Fortschritt synchronisiert nicht zwischen den beiden Seiten.",
+          "faq_5_q": "Does progress sync between TarkovTracker.io and TarkovTracker.org?",
+          "faq_5_a": "No. The two sites use completely separate accounts and databases, so changes made on one site do not carry over to the other.",
           "faq_4_q": "Führt das TarkovTracker.org Team TarkovTracker.io?",
           "faq_4_a": "Nein. Die .io Domain und der Einsatz gehören und werden vom ursprünglichen Projektgründer kontrolliert. Wir haben keinen Zugriff darauf und können nichts auf .io reparieren, aktualisieren oder unterstützen."
         },
@@ -2094,7 +2365,6 @@
           "step_3_title": "Community beitreten",
           "step_3_desc": "Der Hideout-Discord ist der zentrale Ort für Datenbeitragende, Tool-Entwickler und Fehlerberichte. Wenn dir veraltete Daten auffallen oder du etwas beitragen möchtest, ist dies der richtige Ort.",
           "tip_1": "Für die JSON-Endpunkte gilt kein Ratenlimit. Cache die Antworten bei Produktions-Apps clientseitig, um unnötige Anfragen zu vermeiden.",
-          "tip_2": "Tarkov.dev-Daten werden während der Wipe-Saisons häufig aktualisiert. Wenn etwas falsch erscheint, wurde es möglicherweise im neuesten Datensatz bereits behoben.",
           "faq_1_q": "Ist die Tarkov.dev-API kostenlos nutzbar?",
           "faq_1_a": "Ja, die JSON-Endpunkte sind für Leseabfragen vollständig kostenlos. Für die Standardnutzung ist weder ein API-Schlüssel noch eine Authentifizierung erforderlich.",
           "faq_2_q": "Wie oft werden die Daten aktualisiert?",
@@ -2135,6 +2405,8 @@
           "step_2_desc": "Entpacke die ZIP-Datei in einen dauerhaft vorhandenen Ordner und führe dann RatScanner.exe aus. Starte das Programm nicht direkt aus dem Archiv.",
           "step_3_title": "Overlay konfigurieren",
           "step_3_desc": "Wähle aus, welche Gegenstandsdetails im Overlay angezeigt werden, lege die Deckkraft fest und bestätige deine Scan-Tastenkürzel.",
+          "step_5_title": "Connect TarkovTracker.org (optional)",
+          "step_5_desc": "Open the TarkovTracker section in RatScanner settings, switch the backend from .io to .org, and paste an API token from Settings → API.",
           "step_4_title": "Gegenstand scannen",
           "step_4_desc": "Namensscan: Öffne ein Gegenstandsfenster und klicke auf die Lupe. Symbolscan: Halte die konfigurierte Zusatztaste gedrückt und klicke mit der linken Maustaste auf einen Gegenstand. RatScanner erstellt einen Screenshot des Gegenstands und zeigt dessen Daten an.",
           "troubleshooting_1_title": "RatScanner startet nicht",
@@ -2151,8 +2423,6 @@
           "faq_1_a": "RatScanner liest Gegenstandstooltips mithilfe von Bildschirmaufnahmen und verändert weder den Spiel-Client noch die Kommunikation mit Spielservern. Die Haltung von Battlestate Games zu Drittanbieter-Tools kann sich ändern, daher verwendest du das Tool auf eigene Gefahr.",
           "faq_2_q": "Funktioniert RatScanner mit dem Flohmarkt?",
           "faq_2_a": "Ja. Er zeigt aktuelle Flohmarktpreise und hilft beim Vergleich von Flohmarkt- und Händlerwert.",
-          "faq_3_q": "Kann RatScanner die für TarkovTracker benötigten Gegenstände anzeigen?",
-          "faq_3_a": "Er kann allgemeine Gegenstandsinformationen aus seinem Datenanbieter anzeigen. Nutze für Anforderungen auf Basis deines persönlichen TarkovTracker-Fortschritts die Seite Benötigte Gegenstände.",
           "faq_4_q": "Funktioniert RatScanner mit TarkovTracker.org?",
           "faq_4_a": "Ja. Installieren Sie RatScanner, öffnen Sie den TarkovTracker Abschnitt in seinen Einstellungen, und wechseln Sie das TarkovTracker Backend von .io auf .org bevor Sie Ihren tarkovtracker eingeben. rg API Token. Das TarkovTracker.org Team hilft nun RatScanner, so dass die Integration von .org und die Standardeinstellungen in zukünftigen Versionen weiter verbessert werden."
         },
@@ -2193,6 +2463,64 @@
       "perk_summary": "Schutz vor der routinemäßigen Inaktivitätslöschung gemäß den Regeln der Kontospeicherung in Abschnitt 7.3, einschließlich einmaliger Beitragender und früherer Abonnenten",
       "liability": "Jeglicher Ausschluss oder Haftungsbeschränkung für Datenverlust oder private Vorfälle gilt nur für den Umfang der gesetzlich zulässigen Vorschriften. Nichts in dieser Richtlinie schließt Rechte oder Rechtsbehelfe aus, die nicht ausgeschlossen oder beschränkt werden können.",
       "liability_label": "gesetzlich zulässige Grenzen:"
+    },
+    "seasonal_modifiers": {
+      "title": "Seasonal Modifiers",
+      "season": "Season 2 · UNTAR Control",
+      "provisional": "Provisional",
+      "notice": "These preview values and effects may change. Empty exclusion lists mean compatibility is unknown.",
+      "source": "Season 2 poster",
+      "global_rules": "Global rules",
+      "spent": "Perks cost",
+      "net_cost": "Net cost",
+      "earned": "Drawbacks grant",
+      "balanced": "Balanced at zero",
+      "over_budget": "Over budget by {count} point | Over budget by {count} points",
+      "spare": "{count} point to spare | {count} points to spare",
+      "suggestion": "Add {names} to reach {total}.",
+      "suggestion_item": "{name} ({points})",
+      "add_suggestions": "Add suggested picks",
+      "suggestion_scope": "Suggestions check points only. Compatibility is unverified.",
+      "review_suggestions": "{count} suggested picks reach {total}",
+      "no_suggestion": "No additions get closer to zero. Try swapping or removing a pick.",
+      "impossible": "{name} would take net cost to {attempted}. Even all remaining drawbacks would leave {minimum}. Remove a perk to make room.",
+      "search": "Search modifiers",
+      "all_categories": "All categories",
+      "filter_category": "Filter by category",
+      "sort": "Modifier order",
+      "order_category": "Kategorie",
+      "order_low": "Points · Low to high",
+      "order_high": "Points · High to low",
+      "selected": "Selected ({count})",
+      "clear_all": "Clear all",
+      "save_failed": "Couldn’t save your modifier selections",
+      "save_failed_description": "Your latest changes may be lost if you leave this page.",
+      "plan_loading": "Loading your saved modifier plan…",
+      "plan_saving": "Saving your modifier plan…",
+      "plan_load_failed": "Couldn’t load your saved modifier plan",
+      "drawbacks": "Negative modifiers",
+      "perks": "Positive modifiers",
+      "drawbacks_hint": "Drawbacks lower net cost",
+      "perks_hint": "Perks raise net cost",
+      "drawbacks_points": "Grants {count} point | Grants {count} points",
+      "perks_points": "Costs {count} point | Costs {count} points",
+      "empty": "No matching modifiers.",
+      "sign_note": "Net cost is points spent minus points earned. Zero or lower is within budget.",
+      "point_rules": "Prior-season point rules",
+      "categories": {
+        "skills": "Skills",
+        "hideout": "Hideout",
+        "raid_combat": "Raid & Combat",
+        "movement_stamina": "Movement & Stamina",
+        "health_provisions": "Health & Provisions",
+        "traders_economy": "Traders & Economy",
+        "gear_goals": "Starting Gear & Goals",
+        "general": "General"
+      },
+      "catalog_pending": "The Season 2 modifier catalog is temporarily unavailable.",
+      "catalog_loading": "Loading provisional Season 2 modifiers…",
+      "perks_short": "Perks",
+      "drawbacks_short": "Drawbacks"
     }
   },
   "footer": {
@@ -2216,6 +2544,7 @@
   },
   "navigation_drawer": {
     "main_navigation": "Hauptnavigation",
+    "admin": "Admin",
     "close_menu": "Menü schließen",
     "toggle": "Menü umschalten",
     "brand_name": "TarkovTracker.org",
@@ -2230,7 +2559,8 @@
     "level_input": "Current level, {min} to {max}",
     "level_summary": "Level {level}",
     "level_prestige_summary": "Level {level} · {prestige}",
-    "prestige_link": "{prestige}, open prestige settings"
+    "prestige_link": "{prestige}, open prestige settings",
+    "resources_toggle": "Toggle resource pages"
   },
   "profile": {
     "season_short": "S{season}"
@@ -2434,6 +2764,9 @@
     },
     "profile_sharing": {
       "handle_label": "Profile handle",
+      "show_supporter_badge": "Show my supporter badge",
+      "show_supporter_badge_help": "Show your supporter or active subscriber badge on public profiles when Streamer Mode is off.",
+      "supporter_badge_failed": "Unable to load or save your supporter badge setting. Try again.",
       "handle_placeholder": "your_handle",
       "handle_help": "Choose 3–24 letters, numbers, or underscores, including at least one letter.",
       "handle_claim": "Claim handle",
@@ -2765,23 +3098,40 @@
     },
     "skills": {
       "title": "Fertigkeiten-Verwaltung",
-      "explanation": "Alle Fertigkeiten aus den Spieldaten werden unten angezeigt. Aufgabenbelohnungen werden automatisch berechnet. Verwende Offsets, um durch Gameplay erworbene Fertigkeiten hinzuzufügen.",
+      "intro": "Levels from completed quests are added automatically. Enter your in-game level (0-{max}) to override it.",
       "no_skills": "Keine Fertigkeiten in den Spieldaten gefunden.",
-      "show_all": "Alle anzeigen",
-      "show_less": "Weniger anzeigen",
-      "quest": "Suche:",
-      "offset": "Versatz:",
-      "req_count": "Anforderung:",
-      "reward_count": "Belohnen:",
+      "no_matches": "No skills match your search or filter.",
+      "clear_filters": "Filter löschen",
+      "search_placeholder": "Search skills",
+      "filter_label": "Filter skills",
+      "sort_label": "Skill order",
+      "filter": {
+        "needed": "Needed for quests",
+        "adjusted": "Adjusted"
+      },
+      "categories": {
+        "physical": "Physical",
+        "mental": "Mental",
+        "combat": "Combat",
+        "practical": "Practical",
+        "other": "Sonstige"
+      },
+      "elite": "Elite",
+      "requirement_needed": "Quest needs Lv {level}",
+      "requirement_met": "Quest req. met",
+      "from_quests": "{level} from quests",
+      "manual_adjustment": "{offset} manual",
+      "reset_to_quest": "Reset to quest level ({level})",
+      "reset_all": "Reset all adjustments",
+      "reset_all_title": "Reset all skill adjustments?",
+      "reset_all_body": "Skills to reset: {count}. Each one returns to the level granted by your completed quests. This cannot be undone.",
+      "reset_all_confirm": "Reset skills",
       "limit_exceeded": "Limit überschritten",
       "max_level": "Die maximale Fähigkeitsstufe beträgt 51.",
       "valid_range": "Gültiger Bereich: 0-51",
       "sort": {
         "ingame": "Im Spiel"
-      },
-      "quest_tooltip": "Fertigkeitsstufe wird automatisch durch abgeschlossene Questbelohnungen gewährt.",
-      "offset_tooltip": "Manuelle Anpassung auf dem Level der Questbelohnung. Positiv bedeutet, dass du die Fertigkeit über den Questbelohnungen trainierst.",
-      "collapsed_hint": "{shown} von {total} Skills anzeigen. Zeigen Sie alle, um jeden Skill zu sehen."
+      }
     },
     "keybinds": {
       "title": "Tastenkürzel",
@@ -2804,6 +3154,8 @@
       "confirm_word": "LÖSCHEN"
     },
     "log_import": {
+      "dropzone_hint": "Drop your Logs folder, .log files, or a .zip here, or",
+      "browse_files_link": "choose .log / .zip files",
       "reading_logs": "Lese Protokolle und bereite die Vorschau… vor",
       "large_folder_hint": "Große Ordner werden lokal in Chunks gelesen. Diese Seite öffnen; Sie können abbrechen, während Protokolle gelesen werden.",
       "upload_hint": "Wähle deinen Escape from Tarkov Logs-Ordner aus, um Quest-Fortschritt zu importieren.",
@@ -2883,6 +3235,8 @@
         "no_notification_logs_found": "In den ausgewählten Dateien wurden keine Benachrichtigungs-Logs gefunden.",
         "no_quest_events_found": "In den ausgewählten Logs wurden keine Quest-Start- oder Abschlussereignisse gefunden.",
         "parse_failed": "EFT-Logs konnten nicht verarbeitet werden.",
+        "drop_read_failed": "Some dropped files could not be opened. Drop the folder again or browse for the log files.",
+        "save_not_confirmed": "Your log progress was applied on this device. Retry saving to confirm it reached the cloud.",
         "task_metadata_not_loaded": "Aufgabenmetadaten sind noch nicht geladen. Bitte aktualisieren und erneut versuchen.",
         "invalid_mode": "Wählen Sie einen gültigen Zielspielmodus.",
         "invalid_date": "Enter a valid import start time or clear it to include all selected history.",
@@ -2904,12 +3258,56 @@
       "title": "Tarkov.dev-Profilimport",
       "profile_url_label": "Tarkov.dev-Profil-URL",
       "profile_url_placeholder": "https://tarkov.dev/players/regular/8560316",
-      "profile_url_hint": "Finde dein Profil unter {link}, öffne das passende PvP- oder PvE-Profil und füge dann die URL dieser Seite hier ein.",
-      "profile_url_hint_link": "tarkov.dev/players",
-      "profile_url_refresh_hint": "Tarkov.dev aktualisiert die Profil-JSON, nachdem du dort deine Profilseite geöffnet hast.",
+      "guided_lookup_title": "How to find your Tarkov.dev profile URL",
+      "open_players_search": "Open Tarkov.dev Players",
+      "guided_step_1": "Open Tarkov.dev Players, pick your game mode, search your in-game name, and open your character’s profile page.",
+      "guided_step_2": "Wait for your profile to load so Tarkov.dev refreshes it, then copy the page URL from your browser’s address bar — e.g.",
+      "guided_step_3": "Paste your profile URL below, pick which game modes to check, and click Fetch Profile.",
+      "lookup_opened_hint": "Tarkov.dev opened in a new tab — search your in-game name, open your profile page, then copy its URL and paste it below.",
+      "modes_to_check_label": "Game modes to check",
+      "modes_to_check_hint": "We use your Tarkov account ID to check all selected modes at once. Each mode must have been viewed on Tarkov.dev at least once to have cached data.",
+      "select_all_modes": "All modes",
+      "linked_step_1_title": "1. Refresh your profile on Tarkov.dev",
+      "linked_step_1_hint": "Open your Tarkov.dev profile page first so Tarkov.dev updates your latest level, skills, and stats.",
+      "linked_step_1_hint_multi": "Open any mode you played on Tarkov.dev first so Tarkov.dev refreshes its snapshot, then continue to fetch all selected modes together.",
+      "open_profile_and_continue": "Open Tarkov.dev profile & continue",
+      "continue_to_fetch": "Continue to fetch",
+      "already_viewed_continue": "Already viewed — fetch now",
+      "linked_step_2_title": "2. Fetch your updated profile",
+      "linked_step_2_hint": "Once your Tarkov.dev profile page has loaded, verify below and fetch your updated snapshot.",
+      "stale_recovery_title": "Tarkov.dev profile data is {days} days old",
+      "stale_initial_description": "Refresh your profile on Tarkov.dev so it updates your latest stats, then check for the updated snapshot.",
+      "stale_recovery_description": "Still outdated — Tarkov.dev may be slow to update right now. Check again or continue with the older snapshot.",
+      "open_profile_again": "Open profile on Tarkov.dev",
+      "refresh_on_tarkov_dev": "Refresh on Tarkov.dev",
+      "load_on_tarkov_dev": "Load on Tarkov.dev",
+      "open_again": "Open again",
+      "stale_skip_refresh_link": "Already refreshed or use older data",
+      "check_for_update": "Check for update",
+      "check_again": "Check again",
+      "recheck_mode": "Recheck",
+      "continue_stale_anyway": "Continue with stale data anyway",
+      "include_stale_mode": "Use stale",
+      "multi_preview_title": "Choose game modes to import",
+      "multi_preview_selected_count": "{selected} of {total} ready selected",
+      "include_mode_aria": "Include {mode} in import",
+      "confirm_import_count": "Confirm Import ({count} modes)",
+      "mode_status_ready": "Bereit",
+      "mode_status_aging": "Older snapshot",
+      "mode_status_stale_ok": "Stale (included)",
+      "mode_status_stale": "{days}d old",
+      "mode_status_not_cached": "Not cached",
+      "mode_status_cooldown": "Cooldown",
+      "mode_status_fetchable": "Ready to check",
+      "mode_fetchable_hint": "Check for an updated profile to include this mode.",
+      "mode_status_error": "Unavailable",
+      "multi_mode_stale_hint": "Snapshot is outdated. Refresh it on Tarkov.dev to fetch your latest stats.",
+      "multi_mode_awaiting": "Wait for the Tarkov.dev page to finish loading, then check for the update.",
+      "multi_mode_still_stale": "Still outdated — Tarkov.dev may be slow to update. Recheck or use the older data.",
+      "multi_mode_not_found_hint": "No snapshot cached yet. Open it on Tarkov.dev once to load it.",
+      "multi_mode_error_hint": "Could not load this snapshot. Try again.",
       "fetch_profile": "Profil abrufen",
-      "nickname": "Spielername",
-      "faction": "Fraktion",
+      "fetch_profiles_count": "Fetch {count} Modes",
       "skills_count": "{count} Fertigkeiten erkannt",
       "last_refreshed": "Tarkov.dev-Daten aktualisiert",
       "last_refreshed_unknown": "Unbekannt",
@@ -2923,12 +3321,13 @@
       "import_target_notice": "Diese Daten werden in dein {mode}-Profil importiert.",
       "success_title": "Profil importiert",
       "success_description": "Dein Tarkov.dev-Profil wurde erfolgreich importiert.",
+      "import_another_mode": "Import or refetch another mode",
       "linked_uid": "Tarkov-UID",
-      "refetch_hint": "Öffne zuerst dein Tarkov.dev-Profil, damit es dort aktualisiert wird, und rufe es dann hier erneut ab.",
-      "refetch_mode_label": "Profil zum Abrufen",
+      "refetch_modes_label": "Game modes to refetch",
       "refetch_mode_arena": "Arena",
       "refetch_mode_arena_unavailable": "Arena-Importe kommen später.",
       "refetch_profile": "Profil erneut abrufen",
+      "refetch_selected_profiles": "Refetch {count} Modes",
       "unlink_profile": "Verknüpfung entfernen",
       "errors": {
         "unexpected_profile_flow": "Beim Abrufen des Tarkov.dev-Profils ist etwas schiefgelaufen. Versuche es erneut.",
@@ -3040,10 +3439,8 @@
     "collect": "Collect"
   },
   "skills": {
-    "req": "Anf",
     "required_for": "Benötigt für: {items}",
-    "required_levels": "Benötigte Stufen: {items}",
-    "elite_level": "ELITE-Level"
+    "required_levels": "Benötigte Stufen: {items}"
   },
   "game_settings": {
     "seasonal_label": "Seasonal",
@@ -3107,6 +3504,14 @@
     "site_name": "TarkovTracker",
     "application_description": "Verfolge Aufgaben in Escape from Tarkov, Versteck-Upgrades, Kappa-Anforderungen, Storyline-Quests und benötigte Gegenstände in den Modi PvP, PvE und Seasonal.",
     "routes": {
+      "leaderboards": {
+        "title": "Player Leaderboards | TarkovTracker",
+        "description": "Compare player stats and rankings across PvP, PvE, and Seasonal in Escape from Tarkov."
+      },
+      "setup": {
+        "title": "Getting Started Setup · TarkovTracker.org",
+        "description": "Set up your Escape from Tarkov profile, import Tarkov.dev data and EFT logs, and configure quests, traders, and hideout progress."
+      },
       "home": {
         "title": "Fortschrittstracker für Escape from Tarkov · TarkovTracker.org",
         "description": "Verfolge Aufgaben in Escape from Tarkov, Versteck-Upgrades, Kappa-Anforderungen, Storyline-Quests und benötigte Gegenstände in den Modi PvP, PvE und Seasonal.",
@@ -3239,6 +3644,10 @@
       "not_found": {
         "title": "Seite nicht gefunden",
         "description": "Die angeforderte TarkovTracker-Seite wurde nicht gefunden."
+      },
+      "seasonal_modifiers": {
+        "title": "Seasonal Modifiers Planner",
+        "description": "Plan a Season 2 UNTAR Control build with provisional perks, drawbacks, and a live point calculator."
       }
     }
   }

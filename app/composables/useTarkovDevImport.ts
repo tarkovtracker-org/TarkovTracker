@@ -1,4 +1,8 @@
 import { useProgressImportClaim } from '@/composables/useGameModeSwitch';
+import {
+  useProgressImportAnalytics,
+  type ProgressImportSurface,
+} from '@/composables/useProgressImportAnalytics';
 import { useSkillCalculation } from '@/composables/useSkillCalculation';
 import { captureStartupOwnership } from '@/stores/tarkov/startupOwnership';
 import { useMetadataStore } from '@/stores/useMetadata';
@@ -73,7 +77,7 @@ export interface UseTarkovDevImportReturn {
     targetModes: GameMode[],
     editionOverride?: number | null
   ) => Promise<GameMode[]>;
-  setError: (message: string) => void;
+  setError: (message: string, reason?: 'verification_failed' | 'fetch_failed') => void;
   reset: () => void;
 }
 export type TarkovDevProfileFetchOptions = {
@@ -132,7 +136,20 @@ function classifyProfileUrlError(error: unknown): CodedImportError {
   const rule = PROFILE_URL_ERROR_RULES[String(readErrorStatus(error))];
   return rule?.(readErrorCode(data), data) ?? { code: 'fetch_failed', meta: null };
 }
-export function useTarkovDevImport(): UseTarkovDevImportReturn {
+const IMPORT_FAILURE_OVERRIDES = {
+  save_failed: 'save_unconfirmed',
+  tarkov_uid_conflict: 'account_conflict',
+} as const;
+function importFailureReason(code: ImportErrorCode | null) {
+  if (!code) return 'invalid_input';
+  if (code === 'save_failed' || code === 'tarkov_uid_conflict')
+    return IMPORT_FAILURE_OVERRIDES[code];
+  return code;
+}
+export function useTarkovDevImport(
+  surface: ProgressImportSurface = 'settings'
+): UseTarkovDevImportReturn {
+  const analytics = useProgressImportAnalytics('tarkov_dev', surface);
   const { $supabase } = useNuxtApp();
   const tarkovStore = useTarkovStore();
   const metadataStore = useMetadataStore();
@@ -171,6 +188,7 @@ export function useTarkovDevImport(): UseTarkovDevImportReturn {
     const retryUrl = ownsPreview() ? staleRetryJsonUrl : null;
     reset();
     staleRetryJsonUrl = retryUrl;
+    analytics.started();
     const ownerId = getCurrentSupabaseUserId();
     const ownsGeneration = captureStartupOwnership();
     ownsPreview = () =>
@@ -185,13 +203,17 @@ export function useTarkovDevImport(): UseTarkovDevImportReturn {
     reset();
     return false;
   }
-  function setError(message: string): void {
-    setCodedError(message, null, null);
+  function setError(
+    message: string,
+    reason: 'verification_failed' | 'fetch_failed' = 'fetch_failed'
+  ): void {
+    setCodedError(message, null, null, reason);
   }
   function setCodedError(
     message: string,
     code: ImportErrorCode | null,
-    meta: Record<string, number> | null
+    meta: Record<string, number> | null,
+    reason: Parameters<typeof analytics.failed>[0] = importFailureReason(code)
   ): void {
     importState.value = 'error';
     previewData.value = null;
@@ -199,6 +221,7 @@ export function useTarkovDevImport(): UseTarkovDevImportReturn {
     importError.value = message;
     importErrorCode.value = code;
     importErrorMeta.value = meta;
+    analytics.failed(reason);
   }
   function applyProfilePayload(json: unknown): boolean {
     const result = parseTarkovDevProfile(json);
@@ -208,6 +231,7 @@ export function useTarkovDevImport(): UseTarkovDevImportReturn {
     }
     previewData.value = result.data;
     importState.value = 'preview';
+    analytics.preview();
     importError.value = null;
     importErrorCode.value = null;
     importErrorMeta.value = null;
@@ -227,7 +251,7 @@ export function useTarkovDevImport(): UseTarkovDevImportReturn {
       applyProfilePayload(JSON.parse(text));
     } catch (e) {
       if (!isCurrentRequest(requestId)) return;
-      setCodedError('Failed to read or parse JSON file', null, null);
+      setCodedError('Failed to read or parse JSON file', null, null, 'parse_failed');
       logger.error('[TarkovDevImport] Parse error:', e);
     }
   }
@@ -346,6 +370,7 @@ export function useTarkovDevImport(): UseTarkovDevImportReturn {
     }
     recordUrlImportCooldown(data.tarkovUid);
     importState.value = 'success';
+    analytics.saved($supabase.user.loggedIn);
   }
   async function fetchLevelThresholds(): Promise<void> {
     try {
@@ -379,6 +404,11 @@ export function useTarkovDevImport(): UseTarkovDevImportReturn {
       logger.error('[TarkovDevImport] Failed to restore original game mode:', e);
     }
   }
+  function checkImportMode(targetMode: GameMode): boolean {
+    if (tarkovStore.getCurrentGameMode() === targetMode) return true;
+    analytics.failed('mode_unavailable');
+    return false;
+  }
   async function importIntoMode(
     data: TarkovDevImportResult,
     targetMode: GameMode,
@@ -387,7 +417,7 @@ export function useTarkovDevImport(): UseTarkovDevImportReturn {
     editionOverride?: number | null
   ): Promise<void> {
     const originalMode = tarkovStore.getCurrentGameMode();
-    const isTargetCurrent = () => isCurrent() && tarkovStore.getCurrentGameMode() === targetMode;
+    const isTargetCurrent = () => isCurrent() && checkImportMode(targetMode);
     if (targetMode === originalMode)
       return runPreparedImport(data, isTargetCurrent, editionOverride);
     try {
@@ -411,12 +441,14 @@ export function useTarkovDevImport(): UseTarkovDevImportReturn {
     if (!releaseImport) return;
     const ownsSession = ownsPreview;
     isImporting.value = true;
+    analytics.apply();
     try {
       await importIntoMode(data, targetMode, isCurrent, ownsSession, editionOverride);
     } catch (e) {
       if (!isCurrent()) return;
       importState.value = 'error';
       importError.value = 'Failed to apply import data';
+      analytics.failed('apply_failed');
       logger.error('[TarkovDevImport] Import error:', e);
     } finally {
       isImporting.value = false;
@@ -507,6 +539,7 @@ export function useTarkovDevImport(): UseTarkovDevImportReturn {
       multiPreview.value = preview;
       syncPreviewDataFromMulti(preview);
       importState.value = 'preview';
+      analytics.preview();
       importError.value = null;
       importErrorCode.value = null;
       importErrorMeta.value = null;
@@ -681,7 +714,7 @@ export function useTarkovDevImport(): UseTarkovDevImportReturn {
     editionOverride?: number | null
   ): Promise<boolean> {
     if (tarkovStore.getCurrentGameMode() !== mode) await tarkovStore.switchGameMode(mode);
-    if (!isCurrent() || tarkovStore.getCurrentGameMode() !== mode) return false;
+    if (!isCurrent() || !checkImportMode(mode)) return false;
     applyImportData(data, editionOverride);
     const saveError = await saveImport(data.tarkovUid);
     if (!isCurrent()) return false;
@@ -690,6 +723,7 @@ export function useTarkovDevImport(): UseTarkovDevImportReturn {
       return false;
     }
     recordImportCompletion(data.tarkovUid, mode, cooldownMs);
+    analytics.saved($supabase.user.loggedIn);
     return true;
   }
   type ReadyBatchEntry = {
@@ -736,6 +770,7 @@ export function useTarkovDevImport(): UseTarkovDevImportReturn {
     const importedModes: GameMode[] = [];
     let complete = false;
     isImporting.value = true;
+    analytics.apply();
     const originalMode = tarkovStore.getCurrentGameMode();
     try {
       complete = await runMultiImportBatch(readyEntries, isCurrent, importedModes, editionOverride);
@@ -743,6 +778,7 @@ export function useTarkovDevImport(): UseTarkovDevImportReturn {
       if (isCurrent()) {
         importState.value = 'error';
         importError.value = 'Failed to apply import data';
+        analytics.failed('apply_failed');
         logger.error('[TarkovDevImport] Multi-mode import error:', e);
       }
     } finally {

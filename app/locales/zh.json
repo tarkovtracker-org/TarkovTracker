@@ -9,6 +9,16 @@
     "sell_scope": "Based on this screenshot and the loaded {mode} task and hideout catalog, including later requirements. Check matches, story chapters, Seasonal perks and other uses before selling. The list gives no estimate of surplus or vendor eligibility. Reviewing it changes no progress.",
     "title": "Import items from a screenshot",
     "description": "Scan a stash or container screenshot on your device, check the items, then update your Needed Items counts.",
+    "window_title": "Scan stash window",
+    "window_destination": "{mode} sell advice · Read-only",
+    "window_hint": "Open your stash or an item container in Tarkov, then share the game window. The preview and scans stay on this device.",
+    "window_position": "Scroll to the items you want to check, then scan the current view.",
+    "window_share": "Share Tarkov window",
+    "window_stop": "Stop sharing",
+    "window_scan": "Scan current view",
+    "window_preview": "Live preview of the shared Tarkov window",
+    "window_review": "Confirm or correct detections to refine sell advice. Saved counts stay unchanged.",
+    "window_another": "Scan another view",
     "destination": "更新你的 {mode} 进度",
     "steps_label": "Import steps",
     "step_intake": "截图",
@@ -145,6 +155,9 @@
     "saved_detail": "Your Needed Items now reflect this screenshot. Quests are never turned in and hideout stations are never built for you.",
     "import_another": "Import another",
     "errors": {
+      "window_share": "Could not start window sharing. Try again and choose the Tarkov window.",
+      "window_only": "Choose the Tarkov application window in the browser picker.",
+      "window_frame": "Could not capture a frame. Make sure Tarkov is visible and try again.",
       "one_image": "Choose one screenshot at a time. Overlapping screenshots must not be added together.",
       "image_size": "This image is too large or has invalid dimensions. Use a screenshot below 32 MB and 16 megapixels, or crop it first.",
       "image_type": "Choose a PNG, JPEG or WebP screenshot. Renaming a file does not convert it.",
@@ -265,14 +278,36 @@
     "logout_local_only": "在此设备上登出。服务器无法达到，所以您的其他会话仍然可以登录。",
     "hidden_label": "已隐藏",
     "user_label": "用户",
-    "user_avatar_alt": "用户头像",
-    "supporter_badge_aria": "管理您的支持者订阅（{tier}）",
     "help_community_aria": "帮助与社区",
     "keyboard_shortcuts": "键盘快捷键",
     "report_problem": "报告问题",
     "login_aria": "登入你的账户",
-    "switch_to_light_theme": "切换到亮色主题",
-    "switch_to_dark_theme": "切换到暗色主题"
+    "preferences": "外观和语言",
+    "local_session": "本地会话",
+    "local_session_note": "已保存到浏览器",
+    "local_progress_tooltip": "本地保存 — 登录以同步",
+    "cloud_sync_enabled": "云同步已启用",
+    "cloud_sync_short": "云同步",
+    "local_only": "仅本地",
+    "free_account": "免费帐户",
+    "api_tokens": "API令牌",
+    "sign_in": "登录",
+    "sign_in_to_sync": "登录以同步",
+    "theme_auto": "自动",
+    "confirm_light": "切换到浅色模式？即将进入明亮界面。",
+    "switch_to_light": "切换至浅色",
+    "supporter_project_badge": "无广告且开源",
+    "supporter_hook": "由社区资助的开源项目。您的支持保障了服务器与开发的持续运转。",
+    "current_supporter_tier": "赞助者：{tier}",
+    "supporter_api": "更高的每日 API 读写配额",
+    "supporter_api_detail": "为 TarkovMonitor 和 RatScanner 量身打造",
+    "supporter_retention": "不活跃清理保护",
+    "supporter_retention_detail": "有效订阅期间免于清理；一次性支持提供 1 年保护期",
+    "supporter_recognition": "Scav / Timmy / Chad badges & roles",
+    "supporter_recognition_detail": "Replaces this CTA with your earned tier badge",
+    "supporter_guest": "Sign in to link supporter perks and badges to your account.",
+    "supporter_cta": "Explore Tiers & Perks (from {price})",
+    "manage_supporter": "管理赞助者"
   },
   "progress_save_status": {
     "live_updates_delayed_label": "实时更新延迟",
@@ -305,7 +340,7 @@
     "export_hint": "即使保存失败，导出当前进度作为备份文件。"
   },
   "older_tab_recovery_notice": {
-    "title": "Edits from older tabs were kept",
+    "title": "旧标签页中的修改已保留",
     "description": "Changes made in a tab running an older version of TarkovTracker were kept as recovery copies. They have not replaced your progress.",
     "overflow_description": "Some changes made in a tab running an older version of TarkovTracker could not be kept. Keep that tab open and export the available recovery copies.",
     "review_link": "Review in {section}"
@@ -430,6 +465,190 @@
       "title": "撤销失败：{description}"
     }
   },
+  "setup": {
+    "title": "开始使用 TarkovTracker",
+    "resume": "恢复设置",
+    "back": "返回",
+    "continue": "继续",
+    "entry_description": "Import your Tarkov.dev profile and EFT logs for an instant jump-start, or set up your basics in under a minute.",
+    "working_mode": "Active mode: {mode}",
+    "open_dashboard": "打开仪表盘",
+    "skip_to_dashboard": "暂时跳过设置",
+    "progress_label": "设置进度",
+    "step_counter": "步骤 {current}/{total}",
+    "dashboard_welcome_title": "初次使用 TarkovTracker？一分钟内快速上手",
+    "dashboard_welcome_description": "导入 Tarkov.dev 档案和 EFT 游戏日志，免去手动输入；也可直接设置模式、阵营与版本。",
+    "dashboard_resume_title": "完成 TarkovTracker 的设置",
+    "dashboard_resume_description": "从上次离开的地方继续，完成进度导入，或跟进任务与藏身处进度。",
+    "dashboard_cta": "开始设置",
+    "dashboard_dismiss": "清除设置提示",
+    "stepper": {
+      "start": "开始",
+      "tarkov_dev": "Tarkov.dev",
+      "profile": "个人资料",
+      "eft_logs": "日志",
+      "catch_up": "补充",
+      "backup": "备份",
+      "done": "可进行"
+    },
+    "steps": {
+      "start": "您想如何开始？",
+      "backup": "恢复 TarkovTracker 备份",
+      "eft_logs": "从 EFT 游戏日志中恢复任务",
+      "tarkov_dev": "导入 Tarkov.dev 档案",
+      "profile": "设置您的 PMC 档案",
+      "catch_up": "快速补充（可选）",
+      "done": "您可以开始战局了"
+    },
+    "start": {
+      "import": {
+        "label": "快速导入 (Tarkov.dev + EFT 日志)",
+        "description": "最快捷的开始方式——粘贴您的 Tarkov.dev 个人资料链接，自动填充等级、阵营、版本和技能，然后可选导入 EFT 游戏日志以恢复任务历史。"
+      },
+      "manual": {
+        "label": "手动设置 / 新档",
+        "description": "从 1 级开始，或不想导入？直接选择您的游戏模式、版本、阵营和等级。"
+      },
+      "backup": {
+        "label": "恢复备份",
+        "description": "上传导出的 TarkovTracker JSON 备份以一次性还原您保存的模式。"
+      },
+      "highlights": {
+        "auto_mode": "自动检测模式",
+        "profile_skills": "等级、阵营、版本和技能",
+        "quest_logs": "可选任务日志恢复"
+      },
+      "reassurance": "所有内容之后都可以在设置中修改或导入。"
+    },
+    "fills": {
+      "mode": "游戏模式",
+      "level": "等级",
+      "faction": "阵营",
+      "edition": "游戏版本",
+      "skills": "技能与转生"
+    },
+    "tarkov_dev_fills_label": "自动填充：",
+    "inline_edition_prompt": "我们无法自动检测您的游戏版本——请在下方选择：",
+    "profile_imported_summary": "Profile ready for {mode}: {faction} · Lv {level}",
+    "edit_profile_link": "编辑资料",
+    "source_help": {
+      "backup": "Select an exported TarkovTracker backup file to preview the modes and progress it contains.",
+      "eft_logs": "Select your EFT Logs folder, individual .log files, or a ZIP archive. One upload automatically detects PvP, PvE, and Seasonal quest activity.",
+      "tarkov_dev": "Find your character on Tarkov.dev and paste the profile link below. We can check PvP, PvE, and Seasonal PvP together using your account ID."
+    },
+    "skip": {
+      "backup": "Continue without a backup",
+      "eft_logs": "Continue without logs",
+      "tarkov_dev": "Skip — set up profile manually"
+    },
+    "skip_catch_up_finish": "Skip catch-up & finish",
+    "profile": {
+      "subtitle": "Tell TarkovTracker which mode(s) you play and your basic PMC info so quests and hideout unlocks match your account.",
+      "save_failed": "Your profile changes could not be saved. Your entries are still here. Retry saving to continue.",
+      "modes_title": "Which game mode(s) do you play?",
+      "modes_hint": "Select one or more modes. Each mode tracks quests, hideout, and level independently.",
+      "mode_descriptions": {
+        "pvp": "Persistent PvP",
+        "pve": "Solo / Co-op PvE",
+        "seasonal": "Current Seasonal PvP"
+      },
+      "primary_mode_label": "Open tracker into:",
+      "edition_hint": "Applies across all modes and sets your starting Stash, Cultist Circle, and trader rep bonuses.",
+      "character_title": "PMC details",
+      "character_hint": "Used to filter faction-only quests and level-gated tasks.",
+      "faction_hint": "Filters USEC-only and BEAR-only tasks.",
+      "display_name_label": "Display name (optional)",
+      "display_name_placeholder": "Shown in teams and shared profile",
+      "finish_fresh": "Finish setup",
+      "continue_to_imports": "Import logs or set quests",
+      "continue_logs": "Continue to EFT logs",
+      "skip_to_ready": "Skip imports & finish"
+    },
+    "catch_up_subtitle": "Optionally mark quests you’re currently on, set trader loyalty levels, or update built hideout stations.",
+    "traders_tab": "商人",
+    "traders_title": "Trader loyalty levels",
+    "traders_help": "Set your current Loyalty Level (LL1–LL4) for each trader so task and hideout unlocks match your account.",
+    "trader_filter_label": "Filter quests by trader",
+    "catalog_loading": "Loading quests and hideout stations…",
+    "catalog_unavailable": "Quest and hideout data is unavailable for this mode. You can return to setup later.",
+    "details_loading": "Loading quest objectives and rewards…",
+    "details_unavailable": "Quest objectives or rewards are unavailable. Retry loading them to save these selections.",
+    "retry_details": "Retry loading quest data",
+    "quest_title": "Which quests are you on?",
+    "quest_help": "Pick a trader or search by name, then mark quests as Active or Completed. Earlier required quests will be suggested automatically.",
+    "quest_search": "Search by quest or trader",
+    "quest_search_placeholder": "e.g. Debut, Pocket Watch, Gunsmith…",
+    "quest_no_matches": "No matching quests available to add.",
+    "selected_quests_heading": "Selected quests ({count})",
+    "add_quest_active_label": "Mark {quest} as active",
+    "add_quest_completed_label": "Mark {quest} as completed",
+    "remove_quest_label": "Remove {quest}",
+    "quest_status_label": "Status for {quest}",
+    "quest_active": "已启用",
+    "quest_completed": "已完成",
+    "include_prerequisites_count": "Also mark {count} required earlier quest as completed | Also mark {count} required earlier quests as completed",
+    "review_prerequisites": "Preview {count} suggested earlier quest | Preview {count} suggested earlier quests",
+    "quest_mark_available_tip": "Tip: Anytime on the Tasks page, you can click “Mark available” on any locked quest to backfill its prerequisite chain automatically.",
+    "hideout_title": "Hideout stations",
+    "hideout_help": "Choose the levels you’ve built in-game. Earlier tiers of those stations will be marked built too.",
+    "hideout_search_placeholder": "Filter stations…",
+    "station_level": "等级 {level}",
+    "station_unbuilt": "Unbuilt",
+    "station_current": "Built Lv {level}",
+    "hideout_blocked_title": "Some selected hideout tiers need prerequisites first",
+    "hideout_blocked_help": "Include the missing prerequisite stations or set the required trader loyalty below before saving.",
+    "hideout_blocked_tier": "{station} Lv {level}",
+    "hideout_req_station": "Needs {station} Lv {level}",
+    "hideout_req_trader": "Needs {trader} LL{level}",
+    "hideout_req_skill": "Needs {skill} Lv {level}",
+    "hideout_include_prereqs": "Include required stations",
+    "hideout_open_traders": "Set trader loyalty",
+    "save_changes": "Save changes",
+    "retry_save": "Retry saving",
+    "import_mode_switch_failed": "Your progress was imported, but setup could not switch to that game mode. Retry to continue.",
+    "save_failed": "Progress could not be saved. You can retry or continue.",
+    "leave_failed_save_title": "Continue after a failed save?",
+    "leave_failed_save_description": "Unsaved changes may be lost. Cancel to keep your selections and retry.",
+    "leave_failed_save_action": "Continue without retrying",
+    "leave_unsaved_title": "Leave setup with unsaved changes?",
+    "leave_unsaved_description": "You have unsaved quest, trader, or hideout selections. Stay to save them, or discard them and leave.",
+    "stay_on_setup": "Stay on setup",
+    "discard_and_leave": "Discard & leave",
+    "leave_busy_notice": "Please wait for the current import or save to finish before leaving setup.",
+    "saved": "Changes saved.",
+    "finish": "Finish setup",
+    "finish_later": "Skip & finish",
+    "restart": "Start setup again",
+    "draft_pending": "Save or clear your selections to continue.",
+    "clear_selections": "Clear selections",
+    "ready": {
+      "title": "Your tracker is configured",
+      "subtitle": "Here’s a snapshot of your active setup. You can switch modes or refine progress anytime.",
+      "cloud_synced": "云同步",
+      "cloud_unconfirmed": "Cloud save unconfirmed",
+      "local_only": "Saved locally",
+      "local_device": "On this device",
+      "stat_mode": "模式",
+      "stat_pmc": "PMC",
+      "stat_tracked": "Tracked progress",
+      "tracked_counts": "{tasks} tasks · {hideout} hideout tiers",
+      "edition_fallback": "Standard",
+      "view_tasks": "View available tasks",
+      "sync_title": "Save your progress to the cloud (optional)",
+      "sync_description": "Sign in to sync across devices, join squad teams, and unlock API tokens for TarkovMonitor. Your local progress carries over automatically.",
+      "sign_in_cta": "Sign in & keep progress",
+      "next_steps_title": "What to do first",
+      "cards": {
+        "tasks_title": "Track tasks & backfill chains",
+        "tasks_description": "Check off quests as you raid, or use “Mark available” on any locked quest to backfill earlier tasks.",
+        "items_title": "See needed items & scan stash",
+        "items_description": "Check which Found-in-Raid and hideout items to keep, or import counts from a stash screenshot.",
+        "monitor_title": "Auto-sync with TarkovMonitor",
+        "monitor_description": "Connect the desktop companion app so completed and active quests update automatically."
+      },
+      "adjust_hint": "Need to tweak something?"
+    }
+  },
   "common": {
     "cancel": "取消",
     "close": "关闭",
@@ -479,7 +698,7 @@
     "settings": "设置",
     "about": "关于",
     "credits": "致谢",
-    "support": "支持",
+    "support": "赞助",
     "privacy_policy": "隐私政策",
     "terms_of_service": "服务条款",
     "streamer_tools": "直播工具",
@@ -569,52 +788,7 @@
       "summary": "为当前页面选择一份快速指南，或走完整的初始设置流程。",
       "page_guide": "讲解此页面",
       "page_guide_unavailable": "这个页面暂时还没有专属指南，请先使用新手引导。",
-      "onboarding": "新用户引导",
-      "onboarding_description": "先完成导入，再补齐基础设置，最后核对任务。",
       "keyboard_shortcuts_error": "无法打开键盘快捷键。请重试。"
-    },
-    "onboarding": {
-      "title": "开始设置",
-      "summary": "这是推荐给新用户和回归用户的第一轮流程。使用操作按钮可直接跳到真实页面。",
-      "actions": {
-        "account": "打开账号",
-        "login": "登录"
-      },
-      "steps": {
-        "import": {
-          "title": "先导入进度",
-          "description": "在进行手动设置之前先使用导入功能。这是让大部分追踪数据最快进入可用状态的方法。",
-          "bullets": {
-            "one": "如果你有 Tarkov.dev 资料，先导入它。这样通常能补齐大部分账号基础信息和已追踪进度。",
-            "two": "接着导入你的 EFT 日志。这样几乎不用手动点击就能回填任务和其他进度。",
-            "three": "如果两种导入都顺利完成，手动设置就会变成一次快速核对，而不是从头重建全部内容。"
-          },
-          "actions": {
-            "open": "打开导入"
-          }
-        },
-        "profile": {
-          "title": "完成基础设置",
-          "description": "导入完成后，请确认核心资料字段，并决定是否要把进度同步到账号。",
-          "bullets": {
-            "one": "设置你的游戏模式、版本、等级、阵营和显示名称，让筛选器和解锁条件与你的真实账号一致。",
-            "two": "登录后可解锁队伍、基于 API 的功能以及云存储，更方便在不同设备间保留进度。",
-            "three": "如果你暂时不想登录，也可以先在本地追踪，之后再把进度绑定到账号。"
-          },
-          "actions": {
-            "settings": "打开设置"
-          }
-        },
-        "tasks": {
-          "title": "核对任务",
-          "description": "最后一个高影响力的清理步骤是任务可用性。只要这部分准确，站内其他页面也会可靠得多。",
-          "bullets": {
-            "one": "在任务页面中，为每个商人标记你当前在游戏内已经可接的任务。这样补全前置链会比逐个手动完成旧任务快得多。",
-            "two": "如果某些内容看起来不对，请使用任务卡片菜单反馈数据问题，而不是强行把追踪器改成错误状态。",
-            "three": "完成这一步后，可在任意支持的页面使用顶栏帮助按钮重新打开页面指南或这套新手引导。"
-          }
-        }
-      }
     },
     "dashboard": {
       "title": "仪表盘指南",
@@ -727,6 +901,18 @@
     }
   },
   "maps": {
+    "artwork_credit": "Map tiles by {name}",
+    "floor_groups": {
+      "label": "Deck group",
+      "main_decks": "Main Decks",
+      "engine_room": "Engine Room"
+    },
+    "boss_spawns": {
+      "raid_chance": "Configured spawn chance",
+      "area_chance": "{name} · {chance} if spawned",
+      "no_location": "Spawn area unavailable",
+      "no_pin": "No map pin"
+    },
     "extract_requirements": {
       "raid_notice": "Not live raid status",
       "source": "Requirements: EFT {version} data and public references",
@@ -813,6 +999,7 @@
       "hidden_count": "已隐藏 {count} 项",
       "names_hint": "否则，名称将在放大、悬停或点按时显示",
       "pmc_spawns": "PMC出生点",
+      "boss_spawns": "Boss Spawns",
       "shared": "通用",
       "shared_hint": "任意阵营",
       "shared_or_unknown": "通用 / 未知",
@@ -886,6 +1073,46 @@
     }
   },
   "page": {
+    "leaderboards": {
+      "title": "Player leaderboards",
+      "description": "Compare Escape from Tarkov player stats from cached Tarkov.dev profiles.",
+      "unavailable": "The player leaderboard is unavailable right now.",
+      "loading": "Loading rankings…",
+      "empty": "No eligible profiles for these rankings yet.",
+      "mode": "游戏模式",
+      "character": "Character",
+      "stat": "Stat",
+      "pmc": "PMC",
+      "scav": "Scav",
+      "modes": {
+        "pvp": "PvP",
+        "pve": "PvE",
+        "seasonal": "Seasonal"
+      },
+      "metrics": {
+        "kd": "K/D",
+        "raids": "Raids",
+        "kills": "Total kills",
+        "pmc_kills": "PMC kills",
+        "deaths": "Deaths",
+        "extracts": "撤离点",
+        "survival": "Survival rate",
+        "streak": "Longest survival streak",
+        "xp": "Experience",
+        "play_time": "Time played"
+      },
+      "kd_note": "K/D requires at least 50 raids and one death.",
+      "ratio_note": "Survival rate requires at least 50 raids.",
+      "coverage": "{ingested} profiles loaded of {indexed} indexed",
+      "published": "Snapshot published {date}",
+      "rank": "Rank",
+      "player": "Player",
+      "profile_updated": "Profile updated",
+      "previous": "上一步",
+      "next": "下一步",
+      "page": "Page {page} of {pageCount}",
+      "hours": "{hours} h"
+    },
     "dashboard": {
       "changelog": {
         "title": "更新日志",
@@ -936,17 +1163,18 @@
       "traders": {
         "title": "商人进度",
         "view_tasks": "查看 {name} 的任务",
-        "view_tasks_short": "View tasks",
+        "view_tasks_short": "查看任务",
         "tasks": "任务",
-        "loyalty_level": "信任等级",
+        "loyalty_level": "信任度等级",
         "loyalty_short": "LL{level}",
+        "loyalty_auto": "自动",
+        "loyalty_auto_level": "自动（LL{level}）",
         "reputation": "声望",
+        "track_quest_reputation": "Apply quest reputation",
         "reputation_short": "{value} rep",
         "minimum_rep_hint": "Minimum {value} rep",
         "next_rep_requirement": "LL{level} requires {value} rep",
         "rep_invalid": "Enter a valid reputation value.",
-        "rep_below_minimum": "Enter at least {value} rep.",
-        "rep_raised": "Reputation raised to {value} in this browser.",
         "standing_saved": "Updated in this browser",
         "scav_karma": "Scav 信誉",
         "karma_short": "Karma {value}",
@@ -989,7 +1217,7 @@
       "chapter_nav_label": "剧情章节",
       "chapter_eyebrow": "章节",
       "wip_title": "开发中",
-      "completed_during_tutorial": "Completed during tutorial",
+      "completed_during_tutorial": "在教程中完成",
       "wip_badge": "开发中",
       "wip_description": "该功能仍在开发中。随着我们持续整理数据，内容和功能会逐步扩展并优化。感谢你的耐心等待！",
       "no_data": "暂无可用的剧情章节数据。",
@@ -1036,7 +1264,6 @@
       "billing_yearly": "每年",
       "most_popular": "最受欢迎",
       "tier_cta": "订阅",
-      "tier_login_cta": "登录以订阅",
       "tier_change_cta": "在账单门户中更改套餐",
       "current_tier_badge": "当前档位",
       "tier_scav_name": "Scav",
@@ -1047,11 +1274,9 @@
       "tier_chad_tagline": "真正的资深支持者",
       "perk_badge": "支持者徽章",
       "perk_discord": "Discord 中的支持者身份（关联账户并加入我们的服务器）",
-      "perk_tier_role": "Discord 中的 {tier} 档位身份",
       "perk_priority_support": "优先支持",
       "perk_feature_voting": "功能投票优先权",
       "one_time_title": "一次性支持",
-      "one_time_subtitle": "不想订阅？可从 {min} 起一次性赠送支持。",
       "one_time_cover_fees": "承担 Stripe 手续费",
       "one_time_fee_amount": "手续费 {fees}",
       "one_time_amount_field_label": "支持金额",
@@ -1059,10 +1284,6 @@
       "one_time_invalid_error": "请输入有效金额",
       "one_time_max_error": "最高金额为 {max}",
       "one_time_give_cta": "支持 {total}",
-      "one_time_login_cta": "登录以提供支持",
-      "one_time_net_note": "扣除手续费后，我们将收到 {net}",
-      "one_time_perks_heading": "包含支持者权益",
-      "one_time_fee_transparency": "Stripe 手续费（2.9% + $0.30）会在付款前显示。",
       "perk_api_rate_limit": "更高的每日 API 读写配额",
       "perk_subscription_retention": "在合格订阅处于活动状态时免于例行非活动清理",
       "perk_one_time_retention": "一年的无活动窗口，具备资格支持",
@@ -1074,13 +1295,7 @@
       "retention_terms_link": "完整账户留存条款",
       "privacy_summary": "Stripe 处理付款。我们保留有限的付款和支持者记录来管理您的支持。我们的隐私政策解释数据使用、保留和您的权利。",
       "login_required_warning": "您必须登录后才能享受支持者权益。",
-      "price_to_us": "我们实际收到",
       "price_per_month_suffix": "/mo",
-      "price_stripe_fees": "Stripe 手续费",
-      "billed_every_label": "每 {label} 收费一次",
-      "savings_note": "相比按月订阅可节省 {amount}",
-      "kofi_deprecation_title": "Ko-fi（备用选项）",
-      "kofi_deprecation_detail": "上方订阅和一次性支持现已通过 Stripe 支付，这意味着手续费更低，更多支持将直接到达我们。Ko-fi 仍作为一次性打赏的备用方式保留。",
       "checkout_error_title": "结账失败",
       "checkout_error_generic": "无法开始结账。请稍后重试。",
       "manage_subscription_cta": "管理订阅",
@@ -1103,22 +1318,34 @@
       "thanks_subscription_description": "您的订阅正在激活。支持者徽章很快就会显示。",
       "thanks_one_time_title": "感谢您的支持！",
       "thanks_one_time_description": "您的一次性支持已成功提交。可能需要片刻才能在账户中显示。",
-      "one_time_amount_label": "一次性支持金额（美元）",
       "billing_6month_interval": "6 个月",
-      "billing_yearly_interval": "年"
+      "billing_yearly_interval": "年",
+      "perk_discord_role": "{tier} role in Discord (requires a linked account)",
+      "perks_includes": "Everything in {tier}, plus:",
+      "one_time_summary": "No subscription needed. Every {min} adds 30 days of supporter perks, up to one year per payment.",
+      "one_time_pause_note": "These days pause while subscription or grace access is active and resume when it ends.",
+      "billed_monthly": "Billed monthly",
+      "billed_total": "{total} billed every {period}",
+      "price_breakdown": "{net} to TarkovTracker, {fees} in Stripe fees",
+      "tiers_label": "Subscription tiers",
+      "login_required_title": "Log in to support",
+      "kofi_note": "Ko-fi still accepts one-time tips as a backup option:",
+      "tier_login_cta": "登录以订阅",
+      "one_time_login_cta": "登录以提供支持",
+      "perk_discord_role_upgrade": "{tier} role in Discord, replacing the {previous} role"
     },
     "tasks": {
-      "status_tabs_label": "Task status",
+      "status_tabs_label": "任务状态",
       "auto_tracking_guide": "使用 TarkovMonitor 自动跟踪任务",
       "shared_link": {
         "unavailable": "Linked quest unavailable in {mode}",
-        "checking_modes": "Checking other game modes…",
-        "choose_mode": "Switch game modes to open this quest.",
-        "switch_mode": "Switch to {mode}",
+        "checking_modes": "正在检查其他游戏模式……",
+        "choose_mode": "切换游戏模式以打开此任务。",
+        "switch_mode": "切换到{mode}",
         "no_match": "Check the link or try another game mode."
       },
       "primary_views": {
-        "aria_label": "Task views",
+        "aria_label": "任务视图",
         "graph": "图表",
         "needs_wider_screen": "(needs a wider screen)"
       },
@@ -1129,7 +1356,7 @@
         "no_tasks": "未找到该商人的任务。",
         "narrow_title": "Graph needs a wider screen",
         "narrow_description": "The task graph opens in windows at least {width} pixels wide. Widen the window, or browse the same trader's tasks in the Traders view.",
-        "narrow_traders_link": "Open Traders view",
+        "narrow_traders_link": "打开商人视图",
         "legend": "图例",
         "flow_start": "起点（无前置任务）",
         "flow_end": "终点（无后续任务）",
@@ -1288,7 +1515,7 @@
           "legend_highlight_named": "Highlight {name} on the map",
           "quest_color_named": "Color for {name}",
           "reset_quest_color_named": "Use the automatic color for {name}",
-          "reset_quest_colors": "Reset quest colors"
+          "reset_quest_colors": "重置任务颜色"
         }
       },
       "pinned_tasks_section": "已固定任务",
@@ -1371,6 +1598,9 @@
         "objectives_hidden": "其他地图中有 {count} 个任务目标({uncompleted} 个未完成)",
         "objectives_load_error": "无法加载任务目标。",
         "needed_by": "被以下任务依赖：{names}",
+        "time_gate_acceptance": "Unlocks {duration} after accepting the required task",
+        "time_gate_acceptance_range": "Unlocks {min}–{max} after accepting the required task",
+        "time_gate_acceptance_tooltip": "This is the in-game delay after acceptance. TarkovTracker does not track the remaining time.",
         "time_gate": "前置任务完成后等待{duration}解锁",
         "time_gate_range": "前置任务完成后等待{min}-{max}解锁",
         "time_gate_tooltip": "游戏会在前置任务完成后等待这段时间才会提供此任务，因此本站在游戏中出现该任务之前就可能显示为可用。TarkovTracker 不会跟踪剩余时间。",
@@ -1416,11 +1646,13 @@
         "prerequisite": "满足以下任务的状态要求：{tasks}。",
         "story_route": "满足 {tasks} 的任务状态要求，或推进以下剧情章节之一：{chapters}。",
         "failed_branch": "被失败任务阻止：{task}。",
+        "task_acceptance": "Accept {task} in-game first.",
+        "task_acceptance_closed": "This route is closed because {task} is no longer active.",
         "faction": "仅 {faction} 角色可接取。",
         "trader_story_unlock": "解锁 {trader}：{objective}（{chapter}）",
         "trader_unlock": "完成 {task} 以解锁 {trader}。",
         "trader_unlock_unknown": "Unlock {trader} by completing its required task. Task data is unavailable.",
-        "prestige": "需要声望等级 {required}（当前：{current}）。",
+        "prestige": "需要转生等级 {required}（当前：{current}）。",
         "global_variable_required": "Additional in-game progression required.",
         "global_variable_unknown_required": "Additional in-game progression required. Use Mark available only if this task is available in-game.",
         "dialogue": "需要游戏内的交易者对话。只有在确认此任务在游戏中可用后才能使用标记。",
@@ -1461,6 +1693,7 @@
         "unknown": "Unknown requirement",
         "cycle": "Prerequisite loop",
         "task": "{action} {task}",
+        "task_accepted": "Accepted {task}",
         "you": "you: {value}",
         "story_alternative": "Or progress a story chapter: {chapters}",
         "met": "Met",
@@ -1508,8 +1741,37 @@
       "public_requirements": "PvP station requirements",
       "no_listed_requirements": "No requirements listed for this level.",
       "status_tabs_label": "Station status",
+      "map": {
+        "title": "Hideout map",
+        "layout": "Hideout layout",
+        "cards": "Station cards",
+        "area": "Area",
+        "all_areas": "All areas",
+        "upgrades": "Station upgrades",
+        "navigation": "Drag to pan. Scroll or pinch to zoom. With the map focused, use the arrow keys and + or −.",
+        "area_ready": "{area} · {count} ready",
+        "not_built": "Not built",
+        "level": "Level {level}",
+        "missing": "{count} item type missing | {count} item types missing",
+        "toggle_item": "Toggle collection of {name}",
+        "edit_count": "Edit count for {name}",
+        "record_built": "Mark level {level} built",
+        "states": {
+          "ready": "Ready now",
+          "items": "Needs items",
+          "locked": "已锁定",
+          "maxed": "Fully built"
+        },
+        "areas": {
+          "workshop": "Workshop",
+          "gym": "Gym wing",
+          "living": "Living quarters",
+          "water": "Water & nutrition",
+          "utilities": "Utilities",
+          "security": "Security & Cultist Circle"
+        }
+      },
       "loading": "加载藏身处数据中",
-      "station_link_label": "前往 {name}",
       "no_stations_found": "未找到设施，可尝试修改筛选条件",
       "prereq_filters": {
         "title": "可用性要求",
@@ -1525,7 +1787,6 @@
         "level_not_ready": "暂不可建造",
         "next_level": "下一等级解锁条件",
         "max_level": "设施已达满级",
-        "upgrade_unavailable": "暂无法升级",
         "prerequisites": "前置条件",
         "requirements": {
           "station": "{stationname} {level}级",
@@ -1669,20 +1930,20 @@
             "hide": "Hide activity",
             "hide_named": "Hide activity for {name}",
             "refresh": "刷新",
-            "quota": "Today's account quota",
+            "quota": "今日账户配额",
             "quota_description": "Shared by all tokens. Resets at 00:00 UTC. Values update after a quota decision is recorded.",
-            "quota_fraction": "{used} / {limit} used",
+            "quota_fraction": "已使用 {used} / {limit}",
             "quota_unknown": "No quota decision recorded today",
-            "read": "Reads",
-            "write": "Writes",
-            "quota_kind": "Quota type",
-            "all_kinds": "Reads and writes",
+            "read": "读取",
+            "write": "写入",
+            "quota_kind": "配额类型",
+            "all_kinds": "读写",
             "observed": "Observed {time} UTC",
             "range": "Time range",
-            "today": "Today (UTC)",
-            "last_24_hours": "Last 24 hours",
-            "last_7_days": "Last 7 days",
-            "last_30_days": "Last 30 days",
+            "today": "今天（UTC）",
+            "last_24_hours": "最近24小时",
+            "last_7_days": "最近7天",
+            "last_30_days": "最近30天",
             "endpoint": "Endpoint",
             "inspect_token": "Check token permissions",
             "read_progress": "Read player progress",
@@ -1884,6 +2145,8 @@
     "profile": {
       "shared_player": "共享玩家",
       "shared_view": "共享视图",
+      "badge_supporter": "赞助者",
+      "badge_active_subscriber": "活跃订阅者",
       "loading_shared_profile": "正在加载共享资料...",
       "loading_data": "正在加载进度元数据...",
       "shared_private": "此共享资料为私密。",
@@ -1898,7 +2161,7 @@
       "share_private_enabled": "此模式为私密。",
       "mode_toggle_label": "选择资料模式",
       "copy_snapshot": "复制快照",
-      "copy_profile_link": "Copy profile link",
+      "copy_profile_link": "复制个人资料链接",
       "view_tasks": "打开任务",
       "story_no_tasks": "正在等待任务元数据，以构建您的进度历程。",
       "story_start": "{mode} 资料进度才刚刚开始。",
@@ -2007,22 +2270,26 @@
         "open_calculator": "打开计算器",
         "view_changes": "查看变更",
         "open_tool": "打开工具",
-        "download_release": "下载最新版本"
+        "download_release": "下载最新版本",
+        "open_planner": "Open planner",
+        "open_imports": "打开导入",
+        "create_api_token": "创建 API 令牌"
       },
       "back_to_hub": "返回资源中心",
+      "browse_category": "浏览{category}",
       "breadcrumb": "面包屑导航",
       "guide_label": "指南",
       "on_this_page": "本页内容",
       "compatibility_label": "兼容性",
       "guide_not_found": "未找到指南。您要查找的资源可能还没有指南。",
       "meta": {
-        "official_guide": "官方指南",
         "maintained_by_team": "由 TarkovTracker.org 团队维护",
         "windows": "Windows",
         "setup_time": "5 分钟设置",
         "community_data": "社区维护",
+        "free_json_api": "免费 JSON API",
         "web_tool": "在线工具",
-        "companion_app": "配套应用"
+        "no_account": "无需账户"
       },
       "link_types": {
         "website": "打开网站",
@@ -2032,6 +2299,8 @@
         "download": "下载"
       },
       "guide_sections": {
+        "migration_steps": "Move Your Progress to TarkovTracker.org",
+        "ways_to_use": "Ways to Use Tarkov.dev",
         "video_walkthrough": "视频速览",
         "troubleshooting": "故障排除",
         "tips": "技巧与窍门",
@@ -2061,6 +2330,10 @@
         "tarkovchanges": {
           "name": "Tarkov Changes",
           "description": "查看 Tarkov 更新之间的物品、任务和玩法变更。"
+        },
+        "seasonal_modifiers": {
+          "name": "Seasonal Modifiers",
+          "description": "Plan your Season 2 (UNTAR Control) perks and drawbacks while tracking your point budget."
         }
       },
       "guides": {
@@ -2076,12 +2349,10 @@
           "step_4_desc": "检查您的任务列表并隐藏，然后手动恢复Tarkov.dev和您可用的游戏日志无法恢复的进度。",
           "step_5_title": "连接支持的配套工具",
           "step_5_desc": "用新的 TarkovTracker.org 读写 API 令牌来设置TarkovMonitor，这样将来支持的进度更新就会进入您的 .org 帐户。",
-          "faq_1_q": "TarkovTracker.io和TarkovTracker.org之间有什么区别？",
-          "faq_1_a": "TarkovTracker.io是最初的地点。 它相对稳定，但已知问题，而且已不再得到维持――其最后一次部署是在2024年8月，没有积极的发展或支持。 TarkovTracker。 rg 是活跃维护的叉：它收到定期更新，支持EFT 0.15之后的游戏更改，并添加新功能。 因为它正在积极开发中，它偶尔可能会有 bug 或故障， 而且虽然我们努力防止它，但不能完全排除数据丢失。",
-          "faq_2_q": "我应该使用哪个站点？",
-          "faq_2_a": "使用 TarkovTracker.org。这是唯一从Tarkov内容接收更新、错误修正和支持当前Escape的版本。 应始终在TarkovTracker.org上开设新账户。",
           "faq_3_q": "如何将进度从.io迁移到.org？",
           "faq_3_a": "TarkovTracker.org目前没有直接导入.io令牌。创建或登录您。 rg 帐户，然后在设置中使用支持的 Tarkov.dev 配置文件和 EFT 游戏日志导入。 手动验证任务和隐藏进度，因为这些来源可能无法包含 .io。进度不会在两个站点之间同步。",
+          "faq_5_q": "Does progress sync between TarkovTracker.io and TarkovTracker.org?",
+          "faq_5_a": "No. The two sites use completely separate accounts and databases, so changes made on one site do not carry over to the other.",
           "faq_4_q": "TarkovTracker.org小组是否负责TarkovTracker.io？",
           "faq_4_a": "No. .io域名和部署由原项目创始人拥有和控制。 我们不能访问它，也不能修复、更新或支持.io上的任何东西。"
         },
@@ -2094,7 +2365,6 @@
           "step_3_title": "加入社区",
           "step_3_desc": "Hideout Discord 是数据贡献者、工具开发者和错误报告交流的中心。如果发现过期数据或希望作出贡献，可在这里参与。",
           "tip_1": "JSON 端点没有速率限制。对于生产环境应用，请在客户端缓存响应，避免重复请求。",
-          "tip_2": "Tarkov.dev 数据会在赛季期间频繁更新。如果某些内容看起来有误，最新数据集中可能已经修复。",
           "faq_1_q": "Tarkov.dev API 可以免费使用吗？",
           "faq_1_a": "可以。JSON 端点的读取查询完全免费。正常使用无需 API 密钥或身份验证。",
           "faq_2_q": "数据多久更新一次？",
@@ -2135,6 +2405,8 @@
           "step_2_desc": "将 ZIP 解压到一个长期使用的文件夹，然后运行 RatScanner.exe。不要直接从压缩包内启动。",
           "step_3_title": "配置叠加层",
           "step_3_desc": "选择叠加层中显示的物品详情，设置不透明度，并确认扫描快捷键。",
+          "step_5_title": "Connect TarkovTracker.org (optional)",
+          "step_5_desc": "Open the TarkovTracker section in RatScanner settings, switch the backend from .io to .org, and paste an API token from Settings → API.",
           "step_4_title": "扫描物品",
           "step_4_desc": "名称扫描：打开物品检视窗口并点击放大镜。图标扫描：按住配置的修饰键并左键单击物品。RatScanner 会截取物品画面并显示其数据。",
           "troubleshooting_1_title": "RatScanner 无法启动",
@@ -2151,8 +2423,6 @@
           "faq_1_a": "RatScanner 通过屏幕捕获读取物品提示，不会修改游戏客户端，也不会与游戏服务器交互。Battlestate Games 对第三方工具的立场可能会改变，请自行承担使用风险。",
           "faq_2_q": "RatScanner 支持跳蚤市场吗？",
           "faq_2_a": "支持。它会显示当前跳蚤市场价格，并可帮助比较跳蚤市场与商人回收价值。",
-          "faq_3_q": "RatScanner 能显示 TarkovTracker 所需的物品吗？",
-          "faq_3_a": "它可以根据自身数据提供商显示常规物品信息。如需根据您的个人 TarkovTracker 进度查看需求，请使用“所需物品”页面。",
           "faq_4_q": "RatScanner是否与TarkovTracker.org合作？",
           "faq_4_a": "是的。安装RatScanner，在设置中打开TarkovTracker部分，并在进入您的tarkovTracker跟踪器之前切换TarkovTracker后端从.io到.org。 rg API 令牌。TarkovTracker.org团队现在帮助维护RatScanner，所以.org集成和默认将在未来版本中不断改进。"
         },
@@ -2193,6 +2463,64 @@
       "perk_summary": "第7.3节中的账户留存规则规定的例行不活动的保护措施，包括一次性缴款者和以前的订阅者",
       "liability": "对数据丢失或与隐私有关的事故的赔偿责任的任何排除或限制只在适用法律允许的范围内适用。 这项政策中没有任何规定排除或限制不能合法排除或限制的权利或补救办法。",
       "liability_label": "法律允许的限制："
+    },
+    "seasonal_modifiers": {
+      "title": "Seasonal Modifiers",
+      "season": "Season 2 · UNTAR Control",
+      "provisional": "Provisional",
+      "notice": "These preview values and effects may change. Empty exclusion lists mean compatibility is unknown.",
+      "source": "Season 2 poster",
+      "global_rules": "Global rules",
+      "spent": "Perks cost",
+      "net_cost": "Net cost",
+      "earned": "Drawbacks grant",
+      "balanced": "Balanced at zero",
+      "over_budget": "Over budget by {count} point | Over budget by {count} points",
+      "spare": "{count} point to spare | {count} points to spare",
+      "suggestion": "Add {names} to reach {total}.",
+      "suggestion_item": "{name} ({points})",
+      "add_suggestions": "Add suggested picks",
+      "suggestion_scope": "Suggestions check points only. Compatibility is unverified.",
+      "review_suggestions": "{count} suggested picks reach {total}",
+      "no_suggestion": "No additions get closer to zero. Try swapping or removing a pick.",
+      "impossible": "{name} would take net cost to {attempted}. Even all remaining drawbacks would leave {minimum}. Remove a perk to make room.",
+      "search": "Search modifiers",
+      "all_categories": "All categories",
+      "filter_category": "Filter by category",
+      "sort": "Modifier order",
+      "order_category": "类别",
+      "order_low": "Points · Low to high",
+      "order_high": "Points · High to low",
+      "selected": "Selected ({count})",
+      "clear_all": "清除所有",
+      "save_failed": "Couldn’t save your modifier selections",
+      "save_failed_description": "Your latest changes may be lost if you leave this page.",
+      "plan_loading": "Loading your saved modifier plan…",
+      "plan_saving": "Saving your modifier plan…",
+      "plan_load_failed": "Couldn’t load your saved modifier plan",
+      "drawbacks": "Negative modifiers",
+      "perks": "Positive modifiers",
+      "drawbacks_hint": "Drawbacks lower net cost",
+      "perks_hint": "Perks raise net cost",
+      "drawbacks_points": "Grants {count} point | Grants {count} points",
+      "perks_points": "Costs {count} point | Costs {count} points",
+      "empty": "No matching modifiers.",
+      "sign_note": "Net cost is points spent minus points earned. Zero or lower is within budget.",
+      "point_rules": "Prior-season point rules",
+      "categories": {
+        "skills": "Skills",
+        "hideout": "藏身处",
+        "raid_combat": "Raid & Combat",
+        "movement_stamina": "Movement & Stamina",
+        "health_provisions": "Health & Provisions",
+        "traders_economy": "Traders & Economy",
+        "gear_goals": "Starting Gear & Goals",
+        "general": "General"
+      },
+      "catalog_pending": "The Season 2 modifier catalog is temporarily unavailable.",
+      "catalog_loading": "Loading provisional Season 2 modifiers…",
+      "perks_short": "Perks",
+      "drawbacks_short": "Drawbacks"
     }
   },
   "footer": {
@@ -2216,6 +2544,7 @@
   },
   "navigation_drawer": {
     "main_navigation": "主导航",
+    "admin": "Admin",
     "close_menu": "关闭菜单",
     "toggle": "切换菜单",
     "brand_name": "TarkovTracker.org",
@@ -2230,7 +2559,8 @@
     "level_input": "当前等级，{min} 到 {max}",
     "level_summary": "Level {level}",
     "level_prestige_summary": "Level {level} · {prestige}",
-    "prestige_link": "{prestige}, open prestige settings"
+    "prestige_link": "{prestige}, open prestige settings",
+    "resources_toggle": "Toggle resource pages"
   },
   "profile": {
     "season_short": "S{season}"
@@ -2378,7 +2708,7 @@
       "theme": "主题",
       "theme_hint": "在暗色界面和亮色界面之间选择。您的选择在此设备上被记住。",
       "theme_dark": "深色",
-      "theme_light": "亮色的"
+      "theme_light": "浅色"
     },
     "interface": {
       "tasks": {
@@ -2434,6 +2764,9 @@
     },
     "profile_sharing": {
       "handle_label": "Profile handle",
+      "show_supporter_badge": "Show my supporter badge",
+      "show_supporter_badge_help": "Show your supporter or active subscriber badge on public profiles when Streamer Mode is off.",
+      "supporter_badge_failed": "Unable to load or save your supporter badge setting. Try again.",
       "handle_placeholder": "your_handle",
       "handle_help": "Choose 3–24 letters, numbers, or underscores, including at least one letter.",
       "handle_claim": "Claim handle",
@@ -2513,10 +2846,10 @@
       "reset_title": "重置进度",
       "danger_zone_title": "危险区域",
       "danger_zone_hint": "重置所有进度将永久删除您的 PvP、PvE 和赛季PvP 的数据。此操作无法撤消。",
-      "prestige_history_title": "声望历史",
-      "prestige_history_loading": "正在加载声望历史...",
-      "prestige_history_empty": "暂无已归档的声望周目。",
-      "prestige_history_load_error": "加载声望历史失败。",
+      "prestige_history_title": "转生历史",
+      "prestige_history_loading": "正在加载转生历史……",
+      "prestige_history_empty": "暂无已归档的转生记录。",
+      "prestige_history_load_error": "加载转生历史失败。",
       "prestige_history_select": "选择周目",
       "prestige_history_option": "P{from} → P{to} • {when}",
       "prestige_history_unknown_date": "未知日期",
@@ -2680,23 +3013,23 @@
       "sync_error": "您的账户已关联，但无法同步 Discord 身份。请稍后重试。"
     },
     "prestige": {
-      "persistent_mode_unsupported_title": "当前无法声望",
+      "persistent_mode_unsupported_title": "转生不可用",
       "seasonal_mode_unsupported": "转生在赛季PvP中不可用。",
-      "current_level": "当前声望等级",
-      "set_current": "设置当前声望",
+      "current_level": "当前转生等级",
+      "set_current": "设置当前转生等级",
       "set_current_hint": "如果你已经在游戏内完成声望，只需要让追踪器与之同步，请使用此项。此操作不会重置进度，也不会创建历史记录。",
       "confirm_word": "PRESTIGE",
-      "confirm_instruction": "输入 {word} 以确认声望：",
+      "confirm_instruction": "输入 {word} 以确认转生：",
       "login_required": "请先登录后再进行 {mode} 转生。",
-      "max_reached": "已达到最高声望等级。",
+      "max_reached": "已达到最高转生等级。",
       "lowering_warning": "将追踪器中的声望从 {current} 降到 {next} 只会改变可见性，不会重建已归档的周目记录，也不会重置进度。",
       "requirements_title": "下一声望要求",
       "requirements_description": "追踪器正在检查你下一次真正的声望：声望 {level}。",
       "requirements_empty": "该声望等级没有额外的追踪器要求。",
       "archive_title": "归档本轮并开始下一声望",
       "archive_description_mode": "仅当您现在确实要重置声望时才使用此操作。您当前的 {mode} 进程将被归档，其进度会重置，以便进入下一声望等级。",
-      "archive_cta": "归档本轮并开始声望 {level}",
-      "archive_cta_disabled": "当前无法声望",
+      "archive_cta": "归档本轮并开始转生 {level}",
+      "archive_cta_disabled": "当前无法转生",
       "archive_dialog_title_mode": "归档当前 {mode} 进程",
       "archive_sync_hint": "如果你只需要让追踪器匹配游戏内已有的声望，请改用上方的“设置当前声望”。",
       "archive_soft_gate_unmet": "仍有 {count} 项已跟踪要求看起来尚未完成。如果只是追踪器缺少上下文，你仍可继续。",
@@ -2709,10 +3042,10 @@
       "delete_history_success_description": "已移除所选的声望历史记录。",
       "delete_history_error_title": "删除失败",
       "delete_history_error_description": "删除已归档的声望周目失败。请重试。",
-      "sync_success_title": "声望已更新",
-      "sync_success_description": "追踪器中的声望现已设为 {level}。当前进度已保留。",
+      "sync_success_title": "转生等级已更新",
+      "sync_success_description": "追踪器中的转生等级现已设为 {level}。当前进度已保留。",
       "sync_error_title": "Prestige 更新失败",
-      "sync_error_description": "更新追踪器中的声望失败。请重试。",
+      "sync_error_description": "更新追踪器中的转生等级失败。请重试。",
       "requirement_source": {
         "tarkov_dev": "Tarkov.dev",
         "overlay": "覆盖层",
@@ -2728,7 +3061,7 @@
         "ready": "可进行",
         "not_ready": "警告",
         "manual_check": "需手动确认",
-        "max": "最高声望"
+        "max": "最大转生等级"
       },
       "summary_description_ready": "所有已跟踪要求均已满足。",
       "summary_description_unmet": "追踪器中仍有 {count} 项已跟踪要求未完成。",
@@ -2765,23 +3098,40 @@
     },
     "skills": {
       "title": "技能管理",
-      "explanation": "下方展示游戏内所有技能，任务奖励自动计算，可通过偏移量补充游戏内获得的技能经验",
+      "intro": "Levels from completed quests are added automatically. Enter your in-game level (0-{max}) to override it.",
       "no_skills": "游戏数据中未找到技能信息",
-      "show_all": "显示全部",
-      "show_less": "显示较少",
-      "quest": "寻求：",
-      "offset": "抵消：",
-      "req_count": "要求：",
-      "reward_count": "报酬：",
+      "no_matches": "No skills match your search or filter.",
+      "clear_filters": "清除筛选条件",
+      "search_placeholder": "Search skills",
+      "filter_label": "Filter skills",
+      "sort_label": "Skill order",
+      "filter": {
+        "needed": "Needed for quests",
+        "adjusted": "Adjusted"
+      },
+      "categories": {
+        "physical": "Physical",
+        "mental": "Mental",
+        "combat": "Combat",
+        "practical": "Practical",
+        "other": "其他"
+      },
+      "elite": "Elite",
+      "requirement_needed": "Quest needs Lv {level}",
+      "requirement_met": "Quest req. met",
+      "from_quests": "{level} from quests",
+      "manual_adjustment": "{offset} manual",
+      "reset_to_quest": "Reset to quest level ({level})",
+      "reset_all": "Reset all adjustments",
+      "reset_all_title": "Reset all skill adjustments?",
+      "reset_all_body": "Skills to reset: {count}. Each one returns to the level granted by your completed quests. This cannot be undone.",
+      "reset_all_confirm": "Reset skills",
       "limit_exceeded": "超出限制",
       "max_level": "最高技能等级为 51。",
       "valid_range": "有效范围：0-51",
       "sort": {
         "ingame": "游戏内"
-      },
-      "quest_tooltip": "通过完成任务奖励自动授予技能等级。",
-      "offset_tooltip": "在任务奖励级别顶部手动调整。正面意味着你培训了任务奖励以上的技能。",
-      "collapsed_hint": "正在显示 {total} 项技能中的 {shown} 项。显示全部以查看每项技能。"
+      }
     },
     "keybinds": {
       "title": "键盘快捷键",
@@ -2804,6 +3154,8 @@
       "confirm_word": "删除账户"
     },
     "log_import": {
+      "dropzone_hint": "Drop your Logs folder, .log files, or a .zip here, or",
+      "browse_files_link": "choose .log / .zip files",
       "reading_logs": "正在读取日志并准备预览…",
       "large_folder_hint": "大文件夹在区块中本地读取。保持此页面打开；当日志正在读取时，您可以取消。",
       "upload_hint": "选择你的 Escape from Tarkov Logs 文件夹以导入任务进度。",
@@ -2883,6 +3235,8 @@
         "no_notification_logs_found": "在所选文件中未找到通知日志。",
         "no_quest_events_found": "在所选日志中未找到任务开始/完成事件。",
         "parse_failed": "解析 EFT 日志失败。",
+        "drop_read_failed": "Some dropped files could not be opened. Drop the folder again or browse for the log files.",
+        "save_not_confirmed": "Your log progress was applied on this device. Retry saving to confirm it reached the cloud.",
         "task_metadata_not_loaded": "任务元数据尚未加载。请刷新后重试。",
         "invalid_mode": "选择一个有效的目标游戏模式。",
         "invalid_date": "Enter a valid import start time or clear it to include all selected history.",
@@ -2904,12 +3258,56 @@
       "title": "Tarkov.dev 资料导入",
       "profile_url_label": "Tarkov.dev 资料 URL",
       "profile_url_placeholder": "https://tarkov.dev/players/regular/8560316",
-      "profile_url_hint": "在 {link} 找到你的资料，打开对应的 PvP 或 PvE 资料页，然后将该页面 URL 粘贴到这里。",
-      "profile_url_hint_link": "tarkov.dev/players",
-      "profile_url_refresh_hint": "Tarkov.dev 会在你打开资料页后刷新资料 JSON。",
+      "guided_lookup_title": "How to find your Tarkov.dev profile URL",
+      "open_players_search": "Open Tarkov.dev Players",
+      "guided_step_1": "Open Tarkov.dev Players, pick your game mode, search your in-game name, and open your character’s profile page.",
+      "guided_step_2": "Wait for your profile to load so Tarkov.dev refreshes it, then copy the page URL from your browser’s address bar — e.g.",
+      "guided_step_3": "Paste your profile URL below, pick which game modes to check, and click Fetch Profile.",
+      "lookup_opened_hint": "Tarkov.dev opened in a new tab — search your in-game name, open your profile page, then copy its URL and paste it below.",
+      "modes_to_check_label": "Game modes to check",
+      "modes_to_check_hint": "We use your Tarkov account ID to check all selected modes at once. Each mode must have been viewed on Tarkov.dev at least once to have cached data.",
+      "select_all_modes": "All modes",
+      "linked_step_1_title": "1. Refresh your profile on Tarkov.dev",
+      "linked_step_1_hint": "Open your Tarkov.dev profile page first so Tarkov.dev updates your latest level, skills, and stats.",
+      "linked_step_1_hint_multi": "Open any mode you played on Tarkov.dev first so Tarkov.dev refreshes its snapshot, then continue to fetch all selected modes together.",
+      "open_profile_and_continue": "Open Tarkov.dev profile & continue",
+      "continue_to_fetch": "Continue to fetch",
+      "already_viewed_continue": "Already viewed — fetch now",
+      "linked_step_2_title": "2. Fetch your updated profile",
+      "linked_step_2_hint": "Once your Tarkov.dev profile page has loaded, verify below and fetch your updated snapshot.",
+      "stale_recovery_title": "Tarkov.dev profile data is {days} days old",
+      "stale_initial_description": "Refresh your profile on Tarkov.dev so it updates your latest stats, then check for the updated snapshot.",
+      "stale_recovery_description": "Still outdated — Tarkov.dev may be slow to update right now. Check again or continue with the older snapshot.",
+      "open_profile_again": "Open profile on Tarkov.dev",
+      "refresh_on_tarkov_dev": "Refresh on Tarkov.dev",
+      "load_on_tarkov_dev": "Load on Tarkov.dev",
+      "open_again": "Open again",
+      "stale_skip_refresh_link": "Already refreshed or use older data",
+      "check_for_update": "Check for update",
+      "check_again": "Check again",
+      "recheck_mode": "Recheck",
+      "continue_stale_anyway": "Continue with stale data anyway",
+      "include_stale_mode": "Use stale",
+      "multi_preview_title": "Choose game modes to import",
+      "multi_preview_selected_count": "{selected} of {total} ready selected",
+      "include_mode_aria": "Include {mode} in import",
+      "confirm_import_count": "Confirm Import ({count} modes)",
+      "mode_status_ready": "可进行",
+      "mode_status_aging": "Older snapshot",
+      "mode_status_stale_ok": "Stale (included)",
+      "mode_status_stale": "{days}d old",
+      "mode_status_not_cached": "Not cached",
+      "mode_status_cooldown": "Cooldown",
+      "mode_status_fetchable": "Ready to check",
+      "mode_fetchable_hint": "Check for an updated profile to include this mode.",
+      "mode_status_error": "不可用",
+      "multi_mode_stale_hint": "Snapshot is outdated. Refresh it on Tarkov.dev to fetch your latest stats.",
+      "multi_mode_awaiting": "Wait for the Tarkov.dev page to finish loading, then check for the update.",
+      "multi_mode_still_stale": "Still outdated — Tarkov.dev may be slow to update. Recheck or use the older data.",
+      "multi_mode_not_found_hint": "No snapshot cached yet. Open it on Tarkov.dev once to load it.",
+      "multi_mode_error_hint": "Could not load this snapshot. Try again.",
       "fetch_profile": "获取资料",
-      "nickname": "昵称",
-      "faction": "阵营",
+      "fetch_profiles_count": "Fetch {count} Modes",
       "skills_count": "检测到 {count} 个技能",
       "last_refreshed": "Tarkov.dev 数据已更新",
       "last_refreshed_unknown": "未知",
@@ -2923,12 +3321,13 @@
       "import_target_notice": "此数据将导入到你的 {mode} 资料。",
       "success_title": "资料已导入",
       "success_description": "你的 Tarkov.dev 资料已成功导入。",
+      "import_another_mode": "Import or refetch another mode",
       "linked_uid": "Tarkov UID",
-      "refetch_hint": "先打开你的 Tarkov.dev 资料页，让它在那里刷新，然后在这里重新获取。",
-      "refetch_mode_label": "要重新获取的资料",
+      "refetch_modes_label": "Game modes to refetch",
       "refetch_mode_arena": "竞技场",
       "refetch_mode_arena_unavailable": "竞技场导入即将推出。",
       "refetch_profile": "重新获取资料",
+      "refetch_selected_profiles": "Refetch {count} Modes",
       "unlink_profile": "取消关联",
       "errors": {
         "unexpected_profile_flow": "获取 Tarkov.dev 资料时出错。请重试。",
@@ -3040,10 +3439,8 @@
     "collect": "收集"
   },
   "skills": {
-    "req": "要求",
     "required_for": "需要: {items}",
-    "required_levels": "需求等级: {items}",
-    "elite_level": "精英级别"
+    "required_levels": "需求等级: {items}"
   },
   "game_settings": {
     "seasonal_label": "Seasonal",
@@ -3099,14 +3496,22 @@
     "decline": "拒绝"
   },
   "prestige": {
-    "no_prestige": "无声望",
-    "prestige_n": "声望 {n}"
+    "no_prestige": "暂未转生",
+    "prestige_n": "转生等级 {n}"
   },
   "generic": {},
   "seo": {
     "site_name": "TarkovTracker",
     "application_description": "追踪 PvP、PvE 和赛季模式下的逃离塔科夫任务、基地升级、Kappa 要求、剧情任务和所需物品。",
     "routes": {
+      "leaderboards": {
+        "title": "Player Leaderboards | TarkovTracker",
+        "description": "Compare player stats and rankings across PvP, PvE, and Seasonal in Escape from Tarkov."
+      },
+      "setup": {
+        "title": "Getting Started Setup · TarkovTracker.org",
+        "description": "Set up your Escape from Tarkov profile, import Tarkov.dev data and EFT logs, and configure quests, traders, and hideout progress."
+      },
       "home": {
         "title": "逃离塔科夫进度追踪器 · TarkovTracker.org",
         "description": "追踪 PvP、PvE 和赛季模式下的逃离塔科夫任务、基地升级、Kappa 要求、剧情任务和所需物品。",
@@ -3201,8 +3606,8 @@
         "description": "管理 TarkovTracker 的等级、技能和进度设置。"
       },
       "prestige": {
-        "title": "声望设置 · TarkovTracker.org",
-        "description": "管理 TarkovTracker 的声望进度。"
+        "title": "转生设置 · TarkovTracker.org",
+        "description": "管理 TarkovTracker 的转生进度。"
       },
       "preferences": {
         "title": "首选项 · TarkovTracker.org",
@@ -3239,6 +3644,10 @@
       "not_found": {
         "title": "找不到页面",
         "description": "找不到所请求的 TarkovTracker 页面。"
+      },
+      "seasonal_modifiers": {
+        "title": "Seasonal Modifiers Planner",
+        "description": "Plan a Season 2 UNTAR Control build with provisional perks, drawbacks, and a live point calculator."
       }
     }
   }

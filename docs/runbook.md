@@ -16,10 +16,54 @@ is explicitly set to a `cloudflare*` preset.
 See the canonical map for `STRIPE_SECRET_KEY` and the nine `STRIPE_PRICE_*` IDs used by the Nuxt
 `/api/stripe/checkout` route to create Checkout Sessions.
 
+When changing prices for new signups, create replacement recurring Prices on the existing Stripe
+products and set the `tarkovtracker_supporter_tier` metadata on each new Price to `scav`, `timmy`, or
+`chad`. Update the checkout IDs in both Pages configurations in `wrangler.toml` and match the prices
+shown on the supporter page. Keep the original Prices available for existing subscriptions and leave
+those subscriptions on their current Prices.
+
+Prepare a Stripe Customer Portal configuration that offers the same prices as Checkout for voluntary
+plan switches. Set `STRIPE_PORTAL_CONFIGURATION_ID` in both Pages configurations alongside the new
+Checkout IDs so the site switches both together. Keep the current live portal configuration in use
+while preparing its replacement. An existing subscription stays on its current Price until the
+supporter chooses a different plan.
+
 The supporter page allows one Checkout request at a time across all tiers and the one-time form.
 For up to 24 hours, retrying a failed request with the same selection in the same page uses the
 same attempt ID. The route scopes that ID to the signed-in user before passing it to Stripe as
 an idempotency key. Clients served before this change can still omit the ID.
+
+#### Supporter funnel reporting
+
+In GA4 Explore, create a closed funnel starting with `page_view` on the `/supporter` page
+(`Page path and screen class` equals `/supporter`). Follow with `support_offer_click`,
+`support_checkout_request`, and `support_checkout_created`. Use indirectly followed steps
+within one day and break down by device category. For the dashboard entry path, start with
+`support_banner_impression`, then `support_banner_click`, then the support page.
+
+For the sign-in step, create a separate funnel from `support_offer_click` with
+`login_required = yes` to `support_login_complete` and then `support_checkout_request`.
+Register event-scoped custom dimensions for `login_required`, `offer_type`, `tier`, and
+`billing_interval` before collecting the baseline. Review `support_checkout_error` alongside
+the handoff rate. GA4 measures the opted-in audience on browsers where its tag loads. A GA4
+handoff means Checkout returned a redirect URL.
+
+For paid, expired, open, and completed-unpaid Checkout Sessions, run the aggregate Stripe report
+with the live TarkovTracker account's restricted key (Checkout Sessions read access only).
+Inject `STRIPE_REPORTING_KEY` from the operator's secret store. The key stays out of app and CI
+configuration.
+
+```sh
+node scripts/ops/supporter-checkout-funnel.mjs YYYY-MM-DD YYYY-MM-DD
+```
+
+The report uses UTC session creation dates, with an exclusive end. Use weekly cohorts and a
+rolling 90-day view ending at least a week ago so payment outcomes have time to settle. Divide
+paid sessions by created sessions for that cohort. A session can expire without a payment
+attempt, and a completed-unpaid session can still settle. The report counts sessions, including
+repeat tips and new subscription checkouts. Renewals, refunds and disputes are tracked in Stripe
+Billing and Payments. Use each system's own denominator because Stripe includes payments from
+people who declined GA4 consent and people who never returned from Checkout.
 
 ### Stripe webhook (Supabase Edge Function `stripe-webhook`)
 
@@ -34,8 +78,9 @@ Set these in Supabase Dashboard → Project Settings → Edge Functions (canonic
 - `STRIPE_SECRET_KEY` (Stripe Dashboard → Developers → API keys); required so refund and
   dispute events can correlate the charge back to its subscription/customer before revoking
   supporter access. The function refuses to start without it.
-- The nine `STRIPE_PRICE_*` IDs; the webhook uses these IDs as the source of truth when a customer
-  changes plans in Stripe's portal.
+- Keep the original nine `STRIPE_PRICE_*` IDs in Supabase. The webhook recognizes these IDs for
+  grandfathered subscriptions. It reads `tarkovtracker_supporter_tier` from replacement Stripe
+  Prices so a voluntary plan change follows the current Price's tier.
 - `SUPABASE_SERVICE_ROLE_KEY` and `SUPABASE_URL` (auto-injected in hosted Supabase)
 - `DISCORD_BOT_TOKEN`, `DISCORD_GUILD_ID`, `DISCORD_SUPPORTER_ROLE_ID` for role sync. The
   per-tier role IDs `DISCORD_SCAV_ROLE_ID` / `DISCORD_TIMMY_ROLE_ID` / `DISCORD_CHAD_ROLE_ID` are
@@ -91,6 +136,40 @@ protection prerequisites, retention and staged verification are documented in
 the aggregate progress sink; general, root/local and preview logging stay disabled.
 The [approved rollout evidence](https://github.com/tarkovtracker-org/TarkovTracker/issues/960#issuecomment-6908809905)
 records the synthetic delivery/privacy checks and pre-activation PostgreSQL baseline.
+
+## Search and OAuth analytics
+
+App page views omit the `q` search parameter from page paths, locations, and internal referrers.
+Changing or clearing only `q` does not emit a page view. Keep the production web stream's enhanced
+measurement for browser-history page changes and site search disabled. The application sends
+its own page views.
+
+Compare `login_start` with `login_callback` and `login_callback_success` in an ordered funnel.
+Use `login_error` for failures starting OAuth. Callback failures are reported as
+`login_callback_provider_denied`, `login_callback_provider_error`,
+`login_callback_session_timeout`, and `login_callback_session_error`. Callback events carry only
+the known OAuth method (or `unknown`). A start without a callback may reflect abandonment or
+unavailable analytics.
+
+## Guided setup and import analytics
+
+Use `setup_step_view` for the seven guided setup screens. The event carries `setup_step` and,
+after the start screen, `setup_path` (import, manual, or backup). Returning to a step is another
+view. `setup_save_result` reports whether profile or manual catch-up saves were confirmed.
+
+Use `progress_import_started`, `progress_import_preview`, `progress_import_apply`, and
+`progress_import_finished` to measure import attempts. Break down by `import_source`
+(backup, eft_logs, or tarkov_dev) and `import_surface` (guided_setup or settings). On
+`progress_import_finished`, `save_result` is `cloud_confirmed`, `applied`, or `failed`.
+Backup imports and local-only log/profile imports report `applied` when the in-app update
+succeeds without a cloud acknowledgement. A multi-mode Tarkov.dev import emits one save result
+per successfully applied mode, even if a later mode fails. Failures include a bounded
+`failure_reason`. Superseded-progress archives report `recovery_copies_available` when all
+copies are available for review, including copies the browser already had. That flow skips
+preview and apply events. GA4 receives only the categorical values described here.
+
+Register `setup_step`, `setup_path`, `import_source`, `import_surface`, `save_result`,
+and `failure_reason` as event-scoped custom dimensions for GA4 reports.
 
 ## Pre-Deploy Validation
 
@@ -277,6 +356,17 @@ integration fails or is unavailable, not the normal path.
 9. If the tarkov.dev profile cleanup migration shipped, note that old manual backups may still
    contain historic imported profile snapshots until users regenerate them.
 
+### Admin audit retention rollout
+
+Record the pre-deploy `data.lastPurgeAt` from `/api/tarkov/cache-meta`. If the latest purge is already
+older than 90 days, verify that the Pages reader has deployed before the first 04:20 UTC cleanup.
+The new reader can use the audit log until the database migration lands.
+
+After both deployments, verify the `tarkov_cache_purge` setting through an authorized server
+connection. Confirm the public endpoint returns the same timestamp or a newer successful purge.
+Check the first `admin-audit-log-retention` job result in Supabase Cron. The migration backfills the
+setting before registering cleanup, so no separate production backfill is needed.
+
 ### Billing deletion cutover
 
 Before merging the billing-safe deletion migration/handler, deploy the prerequisite
@@ -448,6 +538,44 @@ before dividing. If the combined call delta is zero, report that the interval ha
 Report gaps or changed query IDs as incomplete coverage. If deployment falls
 between sampling times, use windows wholly on each side of the cutover and report their
 actual boundaries. Gateway logs supply request-size cohorts separately.
+
+### Progress sync timing by payload size
+
+`private.progress_sync_payload_timing` records one row per successful authenticated
+PostgREST sync with a valid HTTP `Content-Length`. It records wire bytes, the gateway request
+UUID when available, and three elapsed durations in microseconds:
+
+- `through_account_lock_us` includes validation, rate limiting, and acquiring the account row lock.
+- `read_merge_us` includes reading and locking mode rows and merging the incoming progress.
+- `persist_us` includes sanitization, mode and metadata writes, and building the RPC result.
+
+The three phases measure the RPC body through result construction. The remaining time includes
+collector overhead, gateway and PostgREST work, database connection acquisition, transaction commit
+and response serialization. The collector stores no progress, account identifiers or query text.
+It adds a private append-only write. Ordinary capture errors are isolated from the progress write,
+and PostgreSQL's existing statement timeout and cancellation behavior still applies. The
+`prune-progress-sync-payload-timing` Cron job retains the most recent 72 hours. PostgreSQL
+query logging settings are independent of this collector.
+
+For rollout verification, choose the first 24 complete UTC hours after the migration and
+query both sources within the retention window. In Supabase API Gateway logs, use successful
+timed POSTs to `/rest/v1/rpc/sync_user_game_mode_progress` with a valid
+`request.headers.content_length`. In the timing table, use `started_at`. Group by UTC hour
+and the same wire size bands, including 4–<6, 6–<8, 8–<10, 10–<12, 12–<14 and 14–<16 KiB.
+Use the gateway event time for the final window and fetch a slightly wider database interval
+when matching IDs near its boundaries.
+
+1. Verify collection for all 24 hours and count unmatched gateway and database records.
+   Treat a missing hour with gateway traffic as a collection gap. Check for duplicate IDs
+   or mismatched byte counts before treating a match as valid.
+2. Match timings by gateway `request_id` where available. For each matched request, subtract
+   the sum of the three phase timings from `response.headers.x_envoy_upstream_service_time`
+   after converting the phase timings to milliseconds. Report match coverage with the
+   mean and p95 for each phase and the residual. The residual includes time outside the RPC
+   body and cannot isolate specific upstream components.
+3. If request IDs are unavailable, report the two sources by hour and size along with
+   their counts. Keep their percentiles separate, because subtracting independent
+   percentiles does not give a percentile of the residual.
 
 ## Database Migrations
 

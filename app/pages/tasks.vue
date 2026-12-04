@@ -63,13 +63,13 @@
                       :content="{ side: 'bottom' }"
                     >
                       <span
-                        class="bg-surface-900/50 inline-flex items-center gap-1.5 rounded-full border border-white/8 px-2.5 py-1"
+                        class="bg-surface-900/50 border-line-subtle inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1"
                       >
                         <template
                           v-for="(entry, index) in mapTimeEntries"
                           :key="`${entry.value}-${index}`"
                         >
-                          <span v-if="index > 0" class="h-3 w-px bg-white/10" />
+                          <span v-if="index > 0" class="bg-surface-700/60 h-3 w-px" />
                           <span class="flex items-center gap-1 text-[11px]">
                             <UIcon
                               :name="entry.icon"
@@ -141,6 +141,7 @@
                       />
                       <LeafletMapComponent
                         ref="leafletMapRef"
+                        :raid-position="mapRaidPosition"
                         :task-visibility-actions="mapTaskVisibilityActions"
                         :highlighted-task-id="highlightedMapTaskId"
                         :map="selectedMapData"
@@ -413,48 +414,6 @@
     </Teleport>
     <Teleport to="body">
       <Transition
-        enter-active-class="transition ease-out duration-200"
-        enter-from-class="opacity-0 translate-y-3"
-        enter-to-class="opacity-100 translate-y-0"
-        leave-active-class="transition ease-in duration-200"
-        leave-from-class="opacity-100 translate-y-0"
-        leave-to-class="opacity-0 translate-y-3"
-      >
-        <div
-          v-if="taskStatusUpdated"
-          class="fixed inset-x-0 bottom-6 z-50 flex justify-center px-4"
-        >
-          <UCard class="bg-surface-900/95 w-full max-w-xl border border-white/10 shadow-2xl">
-            <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
-              <span
-                class="text-sm sm:text-base"
-                role="status"
-                aria-live="polite"
-                aria-atomic="true"
-              >
-                {{ taskStatus }}
-              </span>
-              <div class="flex flex-1 justify-end gap-2">
-                <UButton
-                  v-if="showUndoButton"
-                  size="xs"
-                  variant="soft"
-                  color="primary"
-                  @click="undoLastAction"
-                >
-                  {{ t('page.tasks.questcard.undo') }}
-                </UButton>
-                <UButton size="xs" variant="ghost" color="secondary" @click="closeNotification">
-                  {{ t('common.close') }}
-                </UButton>
-              </div>
-            </div>
-          </UCard>
-        </div>
-      </Transition>
-    </Teleport>
-    <Teleport to="body">
-      <Transition
         enter-active-class="transition duration-200 ease-out"
         enter-from-class="opacity-0"
         enter-to-class="opacity-100"
@@ -468,7 +427,7 @@
           data-testid="map-fullscreen-overlay"
           aria-modal="true"
           :aria-label="t('page.tasks.map.fullscreen_label')"
-          class="bg-surface-950 text-surface-200 fixed inset-0 z-100 flex h-full max-h-none w-full max-w-none flex-col"
+          class="bg-surface-950 text-surface-200 fixed inset-0 z-(--z-modal) flex h-full max-h-none w-full max-w-none flex-col"
         >
           <div
             class="bg-surface-900 border-surface-800 flex items-center justify-between gap-3 border-b px-4 py-3"
@@ -493,7 +452,7 @@
                 :content="{ side: 'bottom' }"
               >
                 <span
-                  class="bg-surface-950/60 hidden items-center gap-1.5 rounded-full border border-white/8 px-2.5 py-1 md:inline-flex"
+                  class="bg-surface-950/60 border-line-subtle hidden items-center gap-1.5 rounded-full border px-2.5 py-1 md:inline-flex"
                 >
                   <template
                     v-for="(entry, index) in mapTimeEntries"
@@ -548,6 +507,7 @@
           <div v-if="selectedMapData" class="flex min-h-0 flex-1">
             <LeafletMapComponent
               ref="fullscreenLeafletMapRef"
+              :raid-position="mapRaidPosition"
               :task-visibility-actions="mapTaskVisibilityActions"
               :highlighted-task-id="highlightedMapTaskId"
               :map="selectedMapData"
@@ -591,6 +551,7 @@
   import { useTaskNotification } from '@/composables/useTaskNotification';
   import { useTaskRouteSync } from '@/composables/useTaskRouteSync';
   import { useMapTaskHighlight } from '@/features/maps/composables/useMapTaskHighlight';
+  import { useRaidPosition } from '@/features/maps/composables/useRaidPosition';
   import MapTaskVisibilityPanel from '@/features/maps/MapTaskVisibilityPanel.vue';
   import {
     getHiddenMapTaskIds,
@@ -634,6 +595,7 @@
   import { logger } from '@/utils/logger';
   import { getQueryString, queueQueryWrite } from '@/utils/routeHelpers';
   import { STORAGE_KEYS } from '@/utils/storageKeys';
+  import { resolveTaskRouteView } from '@/utils/taskRouteView';
   import { buildTaskTypeFilterOptions, filterTasksByTypeSettings } from '@/utils/taskTypeFilters';
   import type { MapViewState } from '@/composables/useLeafletMap';
   import type { TaskActionPayload } from '@/composables/useTaskActions';
@@ -743,6 +705,15 @@
     return maps.value.find((m) => m.id === mapId) || null;
   });
   const selectedMapId = computed(() => selectedMapData.value?.id ?? null);
+  const route = useRoute();
+  const raidPosition = useRaidPosition();
+  const mapRaidPosition = computed(() =>
+    resolveTaskRouteView(route.path) === 'maps' ? raidPosition : undefined
+  );
+  watch([mapRaidPosition, showMapDisplay, () => metadataStore.currentGameMode], raidPosition.stop, {
+    flush: 'sync',
+  });
+  watch(selectedMapId, raidPosition.resetPosition, { flush: 'sync' });
   const { getMapTimeLabel, mapTimeEntries } = useMapTime(getTaskMapView, tarkovTime);
   type MapClockPeriod = 'dawn' | 'day' | 'dusk' | 'night' | 'default';
   interface ClockEntryStyle {
@@ -1071,6 +1042,62 @@
     closeNotification,
     cleanup: cleanupNotification,
   } = useTaskNotification();
+  const toast = useToast();
+  let activeTaskToastId: ReturnType<typeof toast.add>['id'] | null = null;
+  watch(
+    [taskStatusUpdated, taskStatus, showUndoButton],
+    ([isOpen, message, canUndo]) => {
+      if (!isOpen || !message) {
+        if (activeTaskToastId !== null) {
+          toast.remove(activeTaskToastId);
+          activeTaskToastId = null;
+        }
+        return;
+      }
+      const toastPayload = {
+        title: message,
+        color: 'neutral' as const,
+        // The notification composable restarts its timer for each task action.
+        duration: 0,
+        actions: canUndo
+          ? [
+              {
+                label: t('page.tasks.questcard.undo'),
+                color: 'primary' as const,
+                variant: 'soft' as const,
+                onClick: () => {
+                  undoLastAction();
+                },
+              },
+            ]
+          : undefined,
+      };
+      const isLive =
+        activeTaskToastId !== null &&
+        toast.toasts.value.some((item) => item.id === activeTaskToastId);
+      if (isLive && activeTaskToastId !== null) {
+        toast.update(activeTaskToastId, toastPayload);
+        return;
+      }
+      const notification = toast.add({
+        ...toastPayload,
+        'onUpdate:open': (open: boolean) => {
+          if (!open && activeTaskToastId === notification.id) {
+            activeTaskToastId = null;
+            closeNotification();
+          }
+        },
+      });
+      activeTaskToastId = notification.id;
+    },
+    { flush: 'post' }
+  );
+  onScopeDispose(() => {
+    if (activeTaskToastId !== null) {
+      toast.remove(activeTaskToastId);
+      activeTaskToastId = null;
+    }
+  });
   const { trackFocusedTaskAction, trackFocusedTaskProgress } = useDashboardFocusAnalytics();
   const mergedMaps = computed(() => {
     return (maps.value || []).map((map) => ({
@@ -1092,7 +1119,6 @@
   const toggleMapTaskVisibilityFilter = () => {
     preferencesStore.setHideCompletedMapObjectives(!getHideCompletedMapObjectives.value);
   };
-  const route = useRoute();
   const router = useRouter();
   useTaskRouteSync({ maps, traders: sortedTraders });
   const { dataLoading, switchMode, switchModeError } = useGameModeSwitch();

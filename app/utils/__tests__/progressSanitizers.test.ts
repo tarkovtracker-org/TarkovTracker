@@ -111,13 +111,13 @@ describe('sanitizeOwnedProgressData', () => {
       taskCompletions: {
         active: { active: true, complete: false, failed: false },
         legacy: { complete: false, failed: false },
-        neutral: { active: false, complete: false, failed: false },
+        neutral: { active: false, complete: false, failed: false, eftCompletedAt: 1780660259335 },
       },
     });
     expect(result.taskCompletions).toEqual({
       active: { active: true, complete: false, failed: false },
       legacy: { complete: false, failed: false },
-      neutral: { active: false, complete: false, failed: false },
+      neutral: { active: false, complete: false, failed: false, eftCompletedAt: 1780660259335 },
     });
     expect(result.apiUpdateHistory).toEqual([
       {

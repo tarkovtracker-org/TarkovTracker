@@ -1,4 +1,6 @@
 import { createHash } from 'node:crypto';
+import aliasFixture from '@tarkovtracker/progress-contracts/fixtures/task-id-aliases.json';
+import { emptyTaskIdAliases } from '@tarkovtracker/progress-contracts/taskIdAliases';
 import { describe, expect, it, vi } from 'vitest';
 import bossSpawnPositions from '@/data/bossSpawnPositions.json';
 import { testOverlayEditions } from '@/server/utils/__tests__/overlayFixtures';
@@ -33,6 +35,47 @@ const upstream = (responses: Record<string, unknown>): TarkovJsonOptions => ({
   },
 });
 describe('neutral catalogs', () => {
+  it.each([undefined, emptyTaskIdAliases(), aliasFixture])(
+    'carries the exact overlay alias ledger alongside task IDs',
+    async (taskIdAliases) => {
+      const taskId = taskIdAliases?.modes.regular.tasks.placeholder_honest_review ?? 'task';
+      const options = upstream({
+        'https://json.tarkov.dev/regular/tasks': {
+          data: { tasks: [{ id: taskId, name: 'Task' }] },
+        },
+        'https://json.tarkov.dev/regular/traders': { data: [{ id: 'trader', name: 'Trader' }] },
+        'https://json.tarkov.dev/regular/maps': {
+          data: { maps: { map: { id: 'map', name: 'Map' } } },
+        },
+      });
+      const core = await buildNeutralCatalog('tasks-core', 'regular', {
+        snapshot: { ...snapshot, overlay: { ...snapshot.overlay, taskIdAliases } },
+        upstream: options,
+      });
+      expect(core.dataOverlay?.sha256).toBe(snapshot.meta.sha256);
+      expect(core.data.tasks).toEqual([expect.objectContaining({ id: taskId })]);
+      expect(Object.hasOwn(core.data, 'taskIdAliases')).toBe(taskIdAliases !== undefined);
+      expect(core.data.taskIdAliases).toEqual(taskIdAliases);
+    }
+  );
+  it('rejects a populated task-core ledger when both task IDs still appear', async () => {
+    const task = '0123456789abcdef01234567';
+    const ledger = emptyTaskIdAliases();
+    ledger.modes.regular.tasks.placeholder_task = task;
+    const options = upstream({
+      'https://json.tarkov.dev/regular/tasks': {
+        data: { tasks: [{ id: task }, { id: 'placeholder_task' }] },
+      },
+      'https://json.tarkov.dev/regular/traders': { data: [{ id: 'trader' }] },
+      'https://json.tarkov.dev/regular/maps': { data: { maps: { map: { id: 'map' } } } },
+    });
+    await expect(
+      buildNeutralCatalog('tasks-core', 'regular', {
+        snapshot: { ...snapshot, overlay: { ...snapshot.overlay, taskIdAliases: ledger } },
+        upstream: options,
+      })
+    ).rejects.toThrow('Invalid task aliases for regular');
+  });
   it('publishes localized boss entries without adding ordinary NPC waves or fabricated positions', async () => {
     const position = { x: 1, y: 2, z: 3 };
     const options = upstream({
@@ -487,29 +530,118 @@ describe('neutral catalogs', () => {
       expect.not.objectContaining({ wikiLink: expect.anything() }),
     ]);
   });
-  it('applies hideout corrections before publication and keeps the source identity', async () => {
+  it.each(['regular', 'pve', 'pvp-season'] as const)(
+    'publishes upstream and fallback crafts at their station and level in %s',
+    async (mode) => {
+      const source = { id: 'source', station: 'station', level: 2, duration: 123 };
+      const options = upstream({
+        [`https://json.tarkov.dev/${mode}/hideout`]: {
+          data: [
+            {
+              id: 'station',
+              name: 'station-name',
+              levels: [{ level: 1 }, { level: 2, crafts: [{ id: 'source', duration: 1 }] }],
+            },
+          ],
+          translations: ['$.data[*].name'],
+        },
+        [`https://json.tarkov.dev/${mode}/traders`]: { data: [] },
+        [`https://json.tarkov.dev/${mode}/crafts`]: {
+          data: [
+            {
+              ...source,
+              requiredItems: [{ item: 'tool', count: 1, attributes: { tool: true } }],
+              requiredQuestItems: [{ item: 'consumed', count: 2, consumed: true }, { item: 'key' }],
+              productItem: { item: 'result', count: 3 },
+              taskUnlock:
+                mode === 'pve' ? { id: 'task-id', name: 'Named prerequisite' } : 'task-id',
+            },
+          ],
+        },
+      });
+      const result = await buildNeutralCatalog('hideout', mode, {
+        snapshot: {
+          ...snapshot,
+          overlay: {
+            ...snapshot.overlay,
+            hideout: { station: { name: '@tt:overlay:/hideout/station/name' } },
+            craftsAdd: {
+              source: {
+                ...source,
+                duration: 999,
+                requiredItems: [],
+                productItem: { item: 'other', count: 1 },
+              },
+              fallback: {
+                ...source,
+                id: 'fallback',
+                requiredItems: [],
+                productItem: { item: 'fallback-result', count: 1 },
+              },
+            },
+          },
+        },
+        upstream: options,
+      });
+      expect(result.data.hideoutStations).toEqual([
+        expect.objectContaining({
+          id: 'station',
+          name: '@tt:overlay:/hideout/station/name',
+          levels: [
+            expect.objectContaining({ crafts: [] }),
+            expect.objectContaining({
+              crafts: [
+                expect.objectContaining({
+                  id: 'source',
+                  duration: 123,
+                  requiredItems: [
+                    expect.objectContaining({
+                      item: { id: 'tool' },
+                      attributes: [{ type: 'tool', name: 'tool', value: 'true' }],
+                    }),
+                  ],
+                  requiredQuestItems: [
+                    expect.objectContaining({ item: { id: 'consumed' }, count: 2, consumed: true }),
+                    expect.objectContaining({ item: { id: 'key' }, count: 1, consumed: false }),
+                  ],
+                  rewardItems: [expect.objectContaining({ item: { id: 'result' }, count: 3 })],
+                  taskUnlock:
+                    mode === 'pve'
+                      ? { id: 'task-id', name: 'Named prerequisite' }
+                      : { id: 'task-id' },
+                  unlockState: 'task',
+                }),
+                expect.objectContaining({
+                  id: 'fallback',
+                  rewardItems: [
+                    expect.objectContaining({ item: { id: 'fallback-result' }, count: 1 }),
+                  ],
+                }),
+              ],
+            }),
+          ],
+        }),
+      ]);
+      expect(result.dataOverlay?.sha256).toBe('source');
+    }
+  );
+  it.each([
+    { rows: [], message: 'Missing upstream hideout recipes' },
+    {
+      rows: [
+        { id: 'new', station: 'station', level: 9, productItem: { item: 'result', count: 1 } },
+      ],
+      message: 'Unknown station or level for hideout recipe new',
+    },
+  ])('rejects incomplete craft joins before publication: $message', async ({ rows, message }) => {
     const options = upstream({
-      'https://json.tarkov.dev/pve/hideout': {
-        data: [{ id: 'station', name: 'station-name', levels: [] }],
-        translations: ['$.data[*].name'],
-      },
+      'https://json.tarkov.dev/pve/hideout': { data: [{ id: 'station', levels: [{ level: 1 }] }] },
       'https://json.tarkov.dev/pve/traders': { data: [] },
+      'https://json.tarkov.dev/pve/crafts': { data: rows },
     });
-    const corrected = {
-      ...snapshot,
-      overlay: {
-        ...snapshot.overlay,
-        hideout: { station: { name: '@tt:overlay:/hideout/station/name' } },
-      },
-    };
-    const result = await buildNeutralCatalog('hideout', 'pve', {
-      snapshot: corrected,
-      upstream: options,
-    });
-    expect(result.data.hideoutStations).toEqual([
-      expect.objectContaining({ id: 'station', name: '@tt:overlay:/hideout/station/name' }),
-    ]);
-    expect(result.dataOverlay?.sha256).toBe('source');
+    await expect(
+      buildNeutralCatalog('hideout', 'pve', { snapshot, upstream: options })
+    ).rejects.toThrow(message);
   });
   it('rejects empty task sources before overlay additions can make them look complete', async () => {
     const options = upstream({

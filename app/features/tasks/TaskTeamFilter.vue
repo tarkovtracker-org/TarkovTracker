@@ -5,7 +5,7 @@
       color="neutral"
       size="sm"
       trailing-icon="i-mdi-chevron-down"
-      class="text-surface-200 border border-white/10 leading-none"
+      class="text-surface-200 border-line border leading-none"
       :aria-label="t('page.tasks.filters.team_aria_label', { name: selectedLabel })"
     >
       <UIcon :name="selectedIcon" class="h-4 w-4 shrink-0" />
@@ -92,7 +92,7 @@
     'flex w-full min-w-0 items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm transition-colors',
     isActive
       ? 'bg-primary-500/12 text-white ring-1 ring-primary-500/25 light:text-primary-700'
-      : 'text-surface-300 hover:bg-white/5 hover:text-white light:hover:text-surface-50',
+      : 'text-surface-300 hover:bg-state-hover hover:text-white light:hover:text-surface-50',
   ];
   const canValidateSelectedTeammateView = computed(() => {
     if (teammates.value.length > 0) return true;

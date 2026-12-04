@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { formatWithOptions } from 'node:util';
 import { mockNuxtImport } from '@nuxt/test-utils/runtime';
+import { emptyTaskIdAliases } from '@tarkovtracker/progress-contracts/taskIdAliases';
 import { createFetch } from 'ofetch';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BASE_SITE_CONTEXT, createRouterStub } from '@/server/utils/__tests__/eventStubs';
@@ -173,6 +174,42 @@ describe('Streamer Kappa API', () => {
       });
     }
   );
+  it('projects profile progress against the streamer catalog even when the profile response uses old IDs', async () => {
+    const task = '111111111111111111111111';
+    const objective = '222222222222222222222222';
+    const ledger = emptyTaskIdAliases();
+    ledger.modes.regular = {
+      tasks: { placeholder_quest: task },
+      objectives: { placeholder_quest_obj1: { id: objective, taskId: task } },
+    };
+    mockDollarFetch.mockImplementation(async (input: string) => {
+      if (input === `/api/profile/${USER_ID}/pvp`) {
+        return {
+          data: {
+            taskCompletions: { placeholder_quest: { complete: true, timestamp: 19 } },
+            taskObjectives: { placeholder_quest_obj1: { count: 3, timestamp: 19 } },
+          },
+          mode: 'pvp',
+          userId: USER_ID,
+          visibility: 'public',
+        };
+      }
+      if (input === '/api/tarkov/tasks-core') {
+        return { data: { tasks: [{ id: task }], taskIdAliases: ledger } };
+      }
+      if (input === '/api/tarkov/tasks-objectives') return { data: { tasks: [{ id: task }] } };
+      if (input.includes('tarkov-data-overlay/main/dist/overlay.json')) return { editions: {} };
+      throw new Error(`Unexpected fetch: ${input}`);
+    });
+    const { default: handler } = await import('@/server/api/streamer/[userId]/[mode]/kappa.get');
+    await handler(mockEvent as H3Event);
+    expect(mockComputeStreamerKappaMetrics).toHaveBeenCalledWith(
+      expect.objectContaining({
+        taskCompletions: { [task]: { complete: true, timestamp: 19 } },
+        taskObjectives: { [objective]: { count: 3, timestamp: 19 } },
+      })
+    );
+  });
   it('does not log the configured token when the overlay request fails', async () => {
     const token = 'overlay-test-sentinel';
     vi.stubEnv('OVERLAY_TOKEN', token);

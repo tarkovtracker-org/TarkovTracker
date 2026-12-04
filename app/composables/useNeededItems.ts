@@ -281,13 +281,20 @@ export function useNeededItems(options: UseNeededItemsOptions = {}): UseNeededIt
     fullItemsLoadTimerId.value = null;
     fullItemsQueued.value = false;
   });
+  const ensureTaskObjectives = () => {
+    if (
+      !metadataStore.tasks.length ||
+      metadataStore.tasksObjectivesHydrated ||
+      metadataStore.tasksObjectivesPending
+    )
+      return;
+    void metadataStore.fetchTaskObjectivesData();
+  };
   const ensureNeededItemsData = () => {
     if (!itemsLoaded.value && !metadataStore.itemsLoading) {
       void metadataStore.fetchItemsLiteData();
     }
-    if (!metadataStore.tasksObjectivesHydrated && !metadataStore.tasksObjectivesPending) {
-      void metadataStore.fetchTaskObjectivesData();
-    }
+    if (!metadataStore.tasksCoreRefreshing) ensureTaskObjectives();
     if (!metadataStore.hideoutStations.length && !metadataStore.hideoutLoading) {
       void metadataStore.fetchHideoutData();
     }

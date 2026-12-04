@@ -37,6 +37,12 @@ import {
   type PersistedPreferencesStateWithLegacy,
 } from '@/stores/preferences/sanitizers';
 import {
+  hideOtherMapTasks,
+  projectTaskPreferences,
+  removeTaskPreferences,
+  toggleTaskPreference,
+} from '@/stores/preferences/taskIdentities';
+import {
   isDeviceDataRemovalPending,
   registerDeviceDataRemovalCleanup,
 } from '@/stores/tarkov/deviceData';
@@ -649,12 +655,8 @@ export const usePreferencesStore = defineStore('preferences', {
     getMapMarkerColors: (state) => {
       return normalizeMapMarkerColors(state.mapMarkerColors);
     },
-    getPinnedTaskIds: (state) => {
-      return state.pinnedTaskIds ?? [];
-    },
-    getMapHiddenTaskIds: (state) => {
-      return state.mapHiddenTaskIds ?? [];
-    },
+    getPinnedTaskIds: (state) => projectTaskPreferences(state.pinnedTaskIds ?? []),
+    getMapHiddenTaskIds: (state) => projectTaskPreferences(state.mapHiddenTaskIds ?? []),
     getMapLayerVisibility: (state): SavedMapLayerVisibility =>
       normalizeSavedMapLayerVisibility(state.mapLayerVisibility),
     getMapObjectiveColorMode: (state): MapObjectiveColorMode =>
@@ -663,9 +665,8 @@ export const usePreferencesStore = defineStore('preferences', {
       normalizeMapObjectivePalette(state.mapObjectivePalette),
     getMapTaskColors: (state): Record<string, string> =>
       normalizeMapTaskColors(state.mapTaskColors),
-    getHiddenTaskIds: (state): string[] => {
-      return normalizeTaskIdList(state.hiddenTaskIds);
-    },
+    getHiddenTaskIds: (state): string[] =>
+      projectTaskPreferences(normalizeTaskIdList(state.hiddenTaskIds)),
     getMapShowSelfObjectives: (state) => {
       return state.mapShowSelfObjectives ?? true;
     },
@@ -983,25 +984,14 @@ export const usePreferencesStore = defineStore('preferences', {
       );
     },
     togglePinnedTask(taskId: string) {
-      const current = this.pinnedTaskIds ?? [];
-      const index = current.indexOf(taskId);
-      if (index === -1) {
-        this.pinnedTaskIds = [...current, taskId];
-      } else {
-        this.pinnedTaskIds = current.filter((id) => id !== taskId);
-      }
+      this.pinnedTaskIds = toggleTaskPreference(this.pinnedTaskIds ?? [], taskId);
     },
     toggleMapHiddenTask(taskId: string) {
-      const hidden = this.mapHiddenTaskIds ?? [];
-      this.mapHiddenTaskIds = hidden.includes(taskId)
-        ? hidden.filter((id) => id !== taskId)
-        : [...hidden, taskId];
+      this.mapHiddenTaskIds = toggleTaskPreference(this.mapHiddenTaskIds ?? [], taskId);
     },
     /** Hides every other quest on the current map and shows this one. */
     showOnlyMapTask(taskId: string, mapTaskIds: readonly string[]) {
-      const hidden = new Set([...(this.mapHiddenTaskIds ?? []), ...mapTaskIds]);
-      hidden.delete(taskId);
-      this.mapHiddenTaskIds = [...hidden];
+      this.mapHiddenTaskIds = hideOtherMapTasks(this.mapHiddenTaskIds ?? [], taskId, mapTaskIds);
     },
     /** Shows the given quests again, or every hidden quest when omitted. */
     clearMapTaskVisibility(taskIds?: readonly string[]) {
@@ -1009,14 +999,10 @@ export const usePreferencesStore = defineStore('preferences', {
         this.mapHiddenTaskIds = [];
         return;
       }
-      const clearSet = new Set(taskIds);
-      this.mapHiddenTaskIds = (this.mapHiddenTaskIds ?? []).filter((id) => !clearSet.has(id));
+      this.mapHiddenTaskIds = removeTaskPreferences(this.mapHiddenTaskIds ?? [], taskIds);
     },
     toggleHiddenTask(taskId: string) {
-      const hidden = this.getHiddenTaskIds;
-      this.hiddenTaskIds = hidden.includes(taskId)
-        ? hidden.filter((id) => id !== taskId)
-        : [...hidden, taskId];
+      this.hiddenTaskIds = toggleTaskPreference(normalizeTaskIdList(this.hiddenTaskIds), taskId);
     },
     /** Shows the given quests in task lists again, or every hidden quest when omitted. */
     unhideTasks(taskIds?: readonly string[]) {
@@ -1024,8 +1010,7 @@ export const usePreferencesStore = defineStore('preferences', {
         this.hiddenTaskIds = [];
         return;
       }
-      const clearSet = new Set(taskIds);
-      this.hiddenTaskIds = this.getHiddenTaskIds.filter((id) => !clearSet.has(id));
+      this.hiddenTaskIds = removeTaskPreferences(normalizeTaskIdList(this.hiddenTaskIds), taskIds);
     },
     // Skills actions
     setSkillSortMode(mode: SkillSortMode) {

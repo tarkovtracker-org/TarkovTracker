@@ -62,6 +62,34 @@ function validSeason(value: unknown, dictionary: Record<string, unknown>): boole
     validGroups(perks, dictionary),
   ].every(Boolean);
 }
+const localizedTable = /^season_[a-z]{2,3}$/;
+function textKeys(season: SeasonPreview['season']): string[] {
+  const { perks } = season.data;
+  return [
+    season.data.name,
+    ...[...perks.common, ...perks.personal].flatMap((perk) => [perk.name, perk.description]),
+  ];
+}
+// Only keys the validated catalog references survive, so a translated table can neither
+// reject the preview nor carry arbitrary extra entries. Bad entries fall back to English.
+function cleanLocalized(table: unknown, keys: string[]): { data: Record<string, string> } | null {
+  if (!isPlainObject(table) || !isPlainObject(table.data)) return null;
+  const { data } = table;
+  const entries = keys.filter((key) => hasEnglish(data, key)).map((key) => [key, data[key]]);
+  return entries.length ? { data: Object.fromEntries(entries) } : null;
+}
+function withLocalized(preview: SeasonPreview): SeasonPreview {
+  const keys = textKeys(preview.season);
+  const entries = Object.entries(preview);
+  if (!entries.some(([name]) => localizedTable.test(name) && name !== 'season_en')) return preview;
+  return Object.fromEntries(
+    entries.flatMap(([name, table]) => {
+      if (!localizedTable.test(name) || name === 'season_en') return [[name, table]];
+      const cleaned = cleanLocalized(table, keys);
+      return cleaned ? [[name, cleaned]] : [];
+    })
+  ) as unknown as SeasonPreview;
+}
 export function parseSeasonPreview(value: unknown): SeasonPreview | null {
   if (!isPlainObject(value) || !isPlainObject(value.season_en)) return null;
   const english = value.season_en.data;
@@ -70,5 +98,5 @@ export function parseSeasonPreview(value: unknown): SeasonPreview | null {
     value.source === UNTAR_CONTROL_POSTER_URL &&
     isPlainObject(english) &&
     validSeason(value.season, english);
-  return valid ? (value as unknown as SeasonPreview) : null;
+  return valid ? withLocalized(value as unknown as SeasonPreview) : null;
 }

@@ -2,8 +2,9 @@ import { createHash } from 'node:crypto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { testOverlayEditions } from '@/server/utils/__tests__/overlayFixtures';
 const tasks = [{ id: 'task', objectives: [{ id: 'objective', count: 7 }], failConditions: [] }];
+let importTasks = tasks;
 vi.mock('@/server/utils/tarkov-json', () => ({
-  createTarkovJsonTasksImportFetcher: () => async () => ({ data: { tasks } }),
+  createTarkovJsonTasksImportFetcher: () => async () => ({ data: { tasks: importTasks } }),
 }));
 const emptyMode = { tasks: {}, objectives: {} };
 const modes = { regular: emptyMode, pve: emptyMode, 'pvp-season': emptyMode };
@@ -35,6 +36,7 @@ const stubOverlay = (sections: Record<string, unknown>) => {
   return fetch;
 };
 afterEach(() => {
+  importTasks = tasks;
   vi.resetModules();
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
@@ -63,6 +65,39 @@ describe('precompute overlay compatibility', () => {
       }
     }
   );
+  it('accepts a verified populated ledger and protects import snapshots with missing replacements', async () => {
+    const task = '0123456789abcdef01234567';
+    const objective = '0123456789abcdef01234568';
+    const aliasLedger = {
+      schemaVersion: 1,
+      modes: {
+        ...modes,
+        regular: {
+          tasks: { placeholder_task: task },
+          objectives: { placeholder_task_obj0: { id: objective, taskId: task } },
+        },
+      },
+    };
+    const sections = { taskIdAliases: aliasLedger };
+    stubOverlay(sections);
+    const { runImportPrecompute } = await import('@@/scripts/precompute/import-snapshots');
+    const put = vi.fn();
+    await expect(neutralOverlay(sections)).resolves.toMatchObject({
+      overlay: { taskIdAliases: aliasLedger },
+    });
+    const mode = { gameMode: 'regular' } as const;
+    importTasks = [{ id: task, objectives: [{ id: objective, count: 7 }], failConditions: [] }];
+    const good = await runImportPrecompute({ put }, mode, 'release-sha');
+    expect(good.failures).toEqual([]);
+    expect(good.successes).toEqual(['tasks-import-json-v1-en-regular']);
+    put.mockClear();
+    importTasks = [{ id: task, objectives: [], failConditions: [] }];
+    const bad = await runImportPrecompute({ put }, mode, 'release-sha');
+    expect(bad.failures).toEqual([
+      expect.objectContaining({ error: expect.stringContaining('Invalid task objective aliases') }),
+    ]);
+    expect(put).not.toHaveBeenCalled();
+  });
   const unsupportedLedgers = [
     null,
     {},
@@ -86,26 +121,21 @@ describe('precompute overlay compatibility', () => {
       schemaVersion: 1,
       modes: { ...modes, regular },
     })),
-    ...Object.keys(modes).flatMap((mode) =>
-      ['tasks', 'objectives'].map((section) => ({
-        schemaVersion: 1,
-        modes: {
-          ...modes,
-          [mode]: {
-            ...emptyMode,
-            [section]:
-              section === 'tasks'
-                ? { placeholder_task: '0123456789abcdef01234567' }
-                : {
-                    placeholder_task_obj0: {
-                      id: '0123456789abcdef01234568',
-                      taskId: '0123456789abcdef01234567',
-                    },
-                  },
+    ...Object.keys(modes).map((mode) => ({
+      schemaVersion: 1,
+      modes: {
+        ...modes,
+        [mode]: {
+          ...emptyMode,
+          objectives: {
+            placeholder_task_obj0: {
+              id: '0123456789abcdef01234568',
+              taskId: '0123456789abcdef01234567',
+            },
           },
         },
-      }))
-    ),
+      },
+    })),
   ];
   it.each(unsupportedLedgers)(
     'retains last-good entries for an unsupported alias ledger: %j',

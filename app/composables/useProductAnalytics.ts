@@ -9,7 +9,7 @@ const normalizeErrorType = (error: unknown): string => {
   }
   return 'unknown';
 };
-const readPendingLoginProvider = (): OAuthProvider | undefined => {
+export const readPendingLoginProvider = (): OAuthProvider | undefined => {
   if (!import.meta.client) {
     return undefined;
   }

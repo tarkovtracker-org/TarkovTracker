@@ -62,6 +62,7 @@ describe('AppFooter', () => {
     expect(versionLink?.attributes('rel')).toBe('noopener noreferrer');
     expect(versionLink?.attributes('target')).toBe('_blank');
     expect(wrapper.findAll('section')).toHaveLength(3);
+    expect(wrapper.text()).toContain('footer.call_to_action.github');
     const analyticsButton = wrapper
       .findAll('button')
       .find((button) => button.text() === 'footer.analytics_preferences');

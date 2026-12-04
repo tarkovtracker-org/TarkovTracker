@@ -2,7 +2,7 @@
 import { mockNuxtImport } from '@nuxt/test-utils/runtime';
 import { flushPromises } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ref } from 'vue';
+import { computed, effectScope, ref } from 'vue';
 import { createDeferred } from '@/utils/test-helpers';
 import type { AnalyticsConsentState } from '@/composables/useAnalyticsConsent';
 const shouldEnableAnalyticsIntegrations = vi.fn(() => true);
@@ -45,6 +45,7 @@ mockNuxtImport('useRouter', () => () => ({
 vi.mock('@/composables/useAnalyticsConsent', () => ({
   useAnalyticsConsent: () => ({
     state: analyticsConsentState,
+    isAccepted: computed(() => analyticsConsentState.value.status === 'accepted'),
   }),
 }));
 vi.mock('@/utils/logger', () => ({
@@ -144,6 +145,43 @@ describe('google analytics plugin', () => {
     expect(window.__ttGoogleAnalyticsReady).toBe(true);
     expectAnalyticsInitialized(runtimeConfig.public.googleAnalyticsMeasurementId);
   });
+  it.each(['current', 'revoked', 'expired'])(
+    'queues a supporter login once and respects its consent and lifetime (%s)',
+    async (pendingState) => {
+      const { useSupporterFunnelAnalytics } =
+        await import('@/composables/useSupporterFunnelAnalytics');
+      const callback = effectScope();
+      callback.run(() => useSupporterFunnelAnalytics().trackLoginComplete());
+      callback.stop();
+      expect(window.gtag).toBeUndefined();
+      if (pendingState === 'revoked') {
+        analyticsConsentState.value = { status: 'declined', updatedAt: '2026-03-09T00:01:00.000Z' };
+        analyticsConsentState.value = { status: 'accepted', updatedAt: '2026-03-09T00:02:00.000Z' };
+      }
+      const clock =
+        pendingState === 'expired'
+          ? vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 31_000)
+          : undefined;
+      try {
+        window.happyDOM.settings.handleDisabledFileLoadingAsSuccess = true;
+        const plugin = (await import('@/plugins/05.google-analytics.client')).default;
+        plugin({} as Parameters<typeof plugin>[0]);
+        await flushAnalyticsSync();
+        expectAnalyticsInitialized(runtimeConfig.public.googleAnalyticsMeasurementId);
+        const loginEvents = () =>
+          getNormalizedDataLayer().filter(
+            (entry) => Array.isArray(entry) && entry[1] === 'support_login_complete'
+          );
+        const expected =
+          pendingState === 'current' ? [['event', 'support_login_complete', {}]] : [];
+        expect(loginEvents()).toEqual(expected);
+        useSupporterFunnelAnalytics().flushLoginComplete();
+        expect(loginEvents()).toEqual(expected);
+      } finally {
+        clock?.mockRestore();
+      }
+    }
+  );
   it('tracks canonicalized query strings and strips transient retry params', async () => {
     currentRoute.value = createRoute(
       '/tasks?trader=54cb57776803fa99248b456e&view=maps&_tt_retry=123&view=maps'
@@ -336,6 +374,27 @@ describe('google analytics plugin', () => {
       runtimeConfig.public.googleAnalyticsMeasurementId,
       '/needed-items?type=hideout'
     );
+  });
+  it('omits search terms from tracker defaults, views, and referrers', async () => {
+    currentRoute.value = createRoute('/needed-items?type=hideout&q=private-initial');
+    window.happyDOM.settings.handleDisabledFileLoadingAsSuccess = true;
+    const plugin = (await import('@/plugins/05.google-analytics.client')).default;
+    plugin({} as Parameters<typeof plugin>[0]);
+    await flushAnalyticsSync();
+    await afterEachHandler?.(createRoute('/needed-items?type=hideout&q=private-changed'));
+    await afterEachHandler?.(createRoute('/needed-items?type=hideout'));
+    const views = () =>
+      getNormalizedDataLayer().filter(
+        (entry) => Array.isArray(entry) && entry[0] === 'event' && entry[1] === 'page_view'
+      );
+    expect(views()).toHaveLength(1);
+    expectAnalyticsInitialized(
+      runtimeConfig.public.googleAnalyticsMeasurementId,
+      '/needed-items?type=hideout'
+    );
+    await afterEachHandler?.(createRoute('/tasks?q=private-next'));
+    expect(views()).toHaveLength(2);
+    expect(JSON.stringify(getNormalizedDataLayer())).not.toContain('private-');
   });
   it('initializes the queueing gtag stub before router readiness completes', async () => {
     window.happyDOM.settings.handleDisabledFileLoadingAsSuccess = true;

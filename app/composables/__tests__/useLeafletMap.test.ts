@@ -735,6 +735,42 @@ describe('useLeafletMap', () => {
       expect(result.floors.value).toEqual(['ground', 'upper']);
       wrapper.unmount();
     });
+    it('finishes fitting the replacement map before clearing its loading state', async () => {
+      const svg = {
+        file: 'factory.svg',
+        floors: ['ground'],
+        defaultFloor: 'ground',
+        coordinateRotation: 0,
+        bounds: [
+          [0, 0],
+          [100, 100],
+        ],
+      };
+      const map = { id: 'factory', name: 'Factory', normalizedName: 'factory', svg } as TarkovMap;
+      const { result, wrapper, mapRef } = await mountUseLeafletMap(map);
+      try {
+        mockMapInstance.fitBounds.mockClear();
+        let loadingAtFit = false;
+        mockMapInstance.fitBounds.mockImplementationOnce(() => {
+          loadingAtFit = result.isLoading.value;
+        });
+        mapRef.value = {
+          ...map,
+          id: 'customs',
+          name: 'Customs',
+          normalizedName: 'customs',
+          svg: { ...svg, file: 'customs.svg' },
+        } as TarkovMap;
+        await waitFor(() => mockMapInstance.fitBounds.mock.calls.length > 0);
+        expect(mockMapInstance.fitBounds).toHaveBeenCalledExactlyOnceWith(expect.anything(), {
+          animate: false,
+        });
+        expect(loadingAtFit).toBe(true);
+        expect(result.isLoading.value).toBe(false);
+      } finally {
+        wrapper.unmount();
+      }
+    });
     it('initializes tile maps with the configured default floor and tileSize', async () => {
       const leafletModule = await import('leaflet');
       const tileLayerSpy = vi.spyOn(leafletModule.default, 'tileLayer');

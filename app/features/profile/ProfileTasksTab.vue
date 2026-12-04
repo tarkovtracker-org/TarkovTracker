@@ -33,7 +33,7 @@
         </button>
         <div
           v-if="section.tasks.length && !collapsedSections.has(section.key)"
-          class="bg-surface-900 rounded-lg border border-white/10"
+          class="bg-surface-900 border-line rounded-lg border"
         >
           <div v-for="(task, idx) in section.tasks" :key="task.id">
             <button
@@ -41,7 +41,7 @@
               class="flex w-full items-center gap-2 px-3 py-2 text-left"
               :class="[
                 idx !== section.tasks.length - 1 && !expandedTasks.has(task.id)
-                  ? 'border-b border-white/5'
+                  ? 'border-line-subtle border-b'
                   : '',
                 isTaskSuccessful(task.id) ? 'opacity-50' : '',
               ]"
@@ -88,12 +88,12 @@
             </button>
             <div
               v-if="expandedTasks.has(task.id)"
-              class="border-b border-white/5 px-3 pb-3"
+              class="border-line-subtle border-b px-3 pb-3"
               :class="idx !== section.tasks.length - 1 ? '' : 'border-b-0'"
             >
               <div
                 v-if="task.objectives?.length"
-                class="bg-surface-950/50 ml-6 space-y-1 rounded-md border border-white/5 p-2"
+                class="bg-surface-950/50 border-line-subtle ml-6 space-y-1 rounded-md border p-2"
               >
                 <div
                   v-for="objective in task.objectives"

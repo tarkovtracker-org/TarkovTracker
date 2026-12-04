@@ -39,6 +39,29 @@ highlighted on every view. No default-view selection is saved; the stored
 `taskPrimaryView` preference follows the route and is kept for compatibility. Legacy `/tasks?view=<view>` links are replaced by the matching route with the other
 params kept (`app/middleware/tasks-legacy-view.global.ts`).
 
+### In-raid position
+
+On desktop browsers with `showDirectoryPicker`, **In-raid position** requests read-only access to
+the player's Tarkov Screenshots folder. While the page is visible, the watcher waits 500 ms after
+each scan before checking again. It waits 1,500 ms when a scan finds 1,000 or more entries. It reads
+coordinates and heading from the filename and uses the file's modified time to order captures
+created since folder access was granted. Image contents, filenames, and position stay on the
+device. The Maps document runs without [session replay](../architecture.md#environment-variables).
+The watcher keeps the directory connection and Follow setting when the player switches maps.
+Switching maps clears the marker until the next screenshot. Watching stops when the player stops
+tracking, switches game modes, or leaves the Maps view.
+
+Players can opt into **Remember this folder in this browser** before choosing their screenshots
+folder. TarkovTracker stores the browser's directory handle in local IndexedDB. **Reconnect** checks
+read permission when clicked and can open a browser permission prompt. If reading browser storage
+outlasts the click's permission window, **Allow read access** supplies a fresh click. Tracking starts
+after access is granted. **Forget folder** removes the saved handle while tracking is stopped.
+
+Pick the raid map manually. The **You** marker shows the position and heading from the last
+detected in-game screenshot. Its halo pulses when motion is enabled. Follow mode centers the map
+and switches floors when the position matches one selectable floor. Inline and fullscreen maps
+share the same session.
+
 ## Filters and page settings
 
 Tasks, Needed Items and Hideout share one pattern built from `app/components/ui/`:
@@ -208,14 +231,34 @@ reward-derived unlock tasks. Any completed unlock task opens that trader. It nev
 that recorded progress or [EFT import](imports.md#eft-log-import) may satisfy. Ref uses only
 the current mode's ID. Missing catalog data explains a blocker without exposing a raw ID.
 
-Completion/availability and EFT completion share trader lower-bound implications. Never
-reduce loyalty/reputation or infer upper-bound, inequality or strict reputation increments.
+Explicit Mark available and guided setup can record trader lower-bound implications. Never
+infer upper-bound, inequality or strict reputation increments from those actions.
 Strict integer loyalty advances one level. A built hideout module stays built when current
 or a lower valid loyalty satisfies an equality/upper-bound gate. Lower-bound downgrades can
-revoke a build. Disabled trader gating bypasses both checks. EFT trader implications honor
-the preference captured at confirmation. Quest completion and level implications still apply.
+revoke a build. Disabled trader gating bypasses both checks. Ordinary quest completion and
+EFT imports do not save inferred PMC level or trader standing, so undo can reverse the
+quest's standing changes without leaving a new saved minimum.
 EFT cannot infer the quest branch from a completion with a story alternative. Tarkov.dev
 profile import has no quest-completion backfill.
+
+Personal quest gates and dashboard trader cards use standing derived from successful task IDs
+in the selected run. Finish rewards add signed reputation to each named recipient. Repeated
+completions contribute once, and undo removes the contribution. A manual reputation edit
+captures the completed IDs already included in that standing. Existing saved standing is
+captured at account startup or before the next local quest change. Dated EFT completions earlier
+than an explicit standing correction are treated as already included, including when the log
+and the correction were recorded on different devices. An undated or newer
+completion contributes when first recovered. Players can turn off quest reputation for a
+trader and edit the held value directly. Re-enabling applies future quest changes, and later
+reputation edits retain the distinction between quests completed before and after resuming.
+
+In Auto, standard trader loyalty uses the highest catalog tier whose PMC level and reputation
+are met. It skips tiers with a nonzero commerce requirement in the catalog since Tracker
+has no commerce progress to evaluate. Auto is the default when no loyalty has been saved.
+Existing saved loyalty stays manual until the player selects Auto. Manual loyalty and reputation
+can be set independently. Specialized traders keep their existing rules. Hideout reconciliation
+and public API reads use saved standing, so a change to the quest-derived estimate cannot
+revoke an existing build or change the public response contract.
 
 ### Presentation and ordering
 
@@ -463,7 +506,8 @@ when leaving Tasks → Maps. Preserve hidden state and direct-link focus. The em
 reset the filter even with the map closed.
 
 Hit-test visible points and zones in container pixels. Count a zone/center as one. For
-overlap, list points then zones smallest first. Choosing one pins its full popup.
+overlap, list points then zones smallest first. Choosing one pins its full popup. Hover opens
+the popup without moving the map. A pinned popup can pan the map to fit.
 
 ### Files
 

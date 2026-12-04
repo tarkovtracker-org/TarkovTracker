@@ -12,7 +12,10 @@ independent, and is used by objective totals, availability, trader-lock reads an
 prestige requirements. Individual/bulk edit guards skip automatic objectives.
 Current-store and teammate consumers apply policy only when the loaded
 `storyChaptersGameMode` matches that store's mode; a mode switch never borrows
-the previous catalog. Isolated profile views use their own viewed-mode catalog.
+the previous catalog. Isolated profile views use the selected mode's catalogs, including the hideout
+summary, station list, and activity labels. Shared task availability ignores
+the viewer's optional trader loyalty and reputation tracking preference.
+Profiles still honor task and storyline prerequisites.
 Rendering never writes a mark, completion time or activity history. Stored marks
 remain reversible if producer evidence changes.
 
@@ -112,6 +115,10 @@ both to the same immutable release or source revision when overriding defaults.
 
 ### Behavior details
 
+Nuxt development servers without a precompute binding build from public Tarkov.dev data if
+`OVERLAY_TOKEN` and `NEUTRAL_OVERLAY_URL` are unset. The catalog and its strings use the same empty
+overlay, and overlay-only lists such as editions and story chapters are empty.
+
 The following merge rules are shared by neutral production and the legacy English
 import builder. Legacy fetch caching details apply to `overlay.ts`, while neutral
 catalog generation uses `neutralOverlay.ts` and publishes immutable results.
@@ -191,13 +198,13 @@ the last-good overlay. Unsupported story statuses/types fail validation. Unknown
 locale sections are logged and retained in `dataOverlay.unconsumedSections`, including cache hits;
 precompute refuses to publish payloads with unconsumed sections.
 
-The root `taskIdAliases` ledger is recognized only when it has exactly the version-1 schema:
-`schemaVersion: 1` and all three mode maps, each containing empty `tasks` and `objectives` records.
-This inactive ledger has no identities to apply. Populated maps, malformed ledgers, unknown fields
-or versions, and mode/locale-scoped ledgers remain unconsumed so precompute retains last-good KV
-entries. Active aliases require the complete consumer rollout tracked in
-[#1302](https://github.com/tarkovtracker-org/TarkovTracker/issues/1302); this compatibility check
-does not activate progress migration or change catalog identities.
+The root `taskIdAliases` ledger uses the shared version-1 contract with all three mode maps.
+Malformed ledgers, unknown fields or versions, and mode/locale-scoped ledgers remain unconsumed,
+so precompute retains the last good entries. For populated maps, each replacement task must
+exist once in its mode and each replacement objective must belong to its declared task. Retired
+IDs must be absent. The live builders, immutable release manifest, and English import snapshots
+all check the catalog before serving or publishing the affected data. Production activation is
+tracked in [#1302](https://github.com/tarkovtracker-org/TarkovTracker/issues/1302).
 
 | Sections                               | Consumer and identity rules                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -426,10 +433,16 @@ It records every scope and import failure while omitting raw private overlay and
 catalog payloads. Missing data, fetch errors, stale releases, or partial reads
 produce a nonzero exit code.
 
+Each task-core catalog can carry the validated task ID alias ledger from its
+own overlay revision. Older snapshots omit the field. The publisher verifies that the
+task-core and objectives datasets agree with the ledger before changing the active
+manifest. Rehearse a populated ledger before enabling it in production.
+
 ### Local and preview data
 
 A Nuxt development server without KV uses the same builders through `devCatalog`.
-Supply `OVERLAY_TOKEN` locally. A first strings build inventories all neutral
+See [development setup](../contributing.md#development-setup) for the public data
+default and overlay options. A first strings build inventories all neutral
 catalogs and modes, which can be expensive on a cold development server. Local
 live building is limited to development and does not establish production
 precompute readiness.
@@ -438,6 +451,8 @@ Production and preview namespaces are separate. A complete scheduled precompute
 mirrors the published production release into preview after production succeeds.
 The trusted mirror checks all 46 immutable objects and three English imports,
 verifies the preview readbacks, and publishes the preview manifest last. The
+production writer and the mirror both upload up to four objects at once. The mirror
+writes the in-place import keys only after every catalog object is staged. The
 `previewOnly` dispatch on `main` can recover the preview namespace from a fresh
 production release. See [Pull-request previews](./previews.md).
 
@@ -448,6 +463,7 @@ production release. See [Pull-request previews](./previews.md).
 - `scripts/precompute/run.ts` is the trusted scheduled/manual entry point.
 - `scripts/precompute/import-snapshots.ts` preserves whole English import snapshots.
 - `scripts/precompute/kv.ts` owns KV REST reads and writes.
+- `scripts/precompute/upload-queue.ts` bounds concurrent uploads and keeps results in order.
 - `scripts/precompute/check-overlay.ts` checks the complete served release.
 - `scripts/precompute/verify-catalog-release.ts` verifies scope, freshness, headers,
   raw response bytes, and overlay identity.

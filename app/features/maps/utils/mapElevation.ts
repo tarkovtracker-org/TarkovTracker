@@ -27,9 +27,12 @@ function configKey(map: TarkovMap): string {
   if (typeof map.svg === 'object') return map.svg.file.replace(/\.svg$/, '').toLowerCase();
   return map.tile?.elevationKey ?? '';
 }
-function getConfig(map: TarkovMap): FloorConfig | undefined {
+function getRenderedFloors(map: TarkovMap): readonly string[] {
   const render = typeof map.svg === 'object' ? map.svg : map.tile;
-  if ((render?.floors?.length ?? 0) < 2) return undefined;
+  return render?.floors ?? [];
+}
+function getConfig(map: TarkovMap): FloorConfig | undefined {
+  if (getRenderedFloors(map).length < 2) return undefined;
   return configs[configKey(map)];
 }
 function floorsAtHeight(
@@ -49,6 +52,17 @@ function floorsAtHeight(
   const scoped = matches.filter((match) => match.scoped);
   const floors = (scoped.length ? scoped : matches).map((match) => match.floor);
   return floors.length ? floors : inHeight(y, config.height) ? [config.base] : [];
+}
+/** Switch floors only when the extents resolve to one rendered floor. */
+export function getPositionFloor(
+  map: TarkovMap,
+  position: { x: number; y: number; z: number }
+): string | undefined {
+  const config = getConfig(map);
+  if (!config) return undefined;
+  const floors = new Set(floorsAtHeight(config, position, position.y));
+  if (floors.size !== 1) return undefined;
+  return getRenderedFloors(map).find((floor) => floors.has(floor));
 }
 function heightSamples(marker: MapElevation, config: FloorConfig): number[] {
   const { bottom, top } = marker;

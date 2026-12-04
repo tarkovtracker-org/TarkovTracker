@@ -44,7 +44,7 @@
       <button
         type="button"
         data-testid="setup-start-manual"
-        class="bg-surface-900/90 hover:border-surface-500 hover:bg-surface-850 focus-visible:ring-primary-500/60 group flex cursor-pointer items-start gap-3.5 rounded-xl border border-white/10 p-4 text-left shadow-sm transition focus-visible:ring-2 focus-visible:outline-none"
+        class="bg-surface-900/90 hover:border-surface-500 hover:bg-surface-850 focus-visible:ring-primary-500/60 group border-line flex cursor-pointer items-start gap-3.5 rounded-xl border p-4 text-left shadow-sm transition focus-visible:ring-2 focus-visible:outline-none"
         @click="emit('select', 'manual')"
       >
         <span
@@ -68,7 +68,7 @@
       <button
         type="button"
         data-testid="setup-start-backup"
-        class="bg-surface-900/90 hover:border-surface-500 hover:bg-surface-850 focus-visible:ring-primary-500/60 group flex cursor-pointer items-start gap-3.5 rounded-xl border border-white/10 p-4 text-left shadow-sm transition focus-visible:ring-2 focus-visible:outline-none"
+        class="bg-surface-900/90 hover:border-surface-500 hover:bg-surface-850 focus-visible:ring-primary-500/60 group border-line flex cursor-pointer items-start gap-3.5 rounded-xl border p-4 text-left shadow-sm transition focus-visible:ring-2 focus-visible:outline-none"
         @click="emit('select', 'backup')"
       >
         <span

@@ -1,11 +1,18 @@
 // @vitest-environment happy-dom
 import { mockNuxtImport } from '@nuxt/test-utils/runtime';
+import {
+  emptyTaskIdAliases,
+  type TaskIdAliasMapping,
+} from '@tarkovtracker/progress-contracts/taskIdAliases';
 import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ref, type Ref } from 'vue';
-import type { Task } from '@/types/tarkov';
+import type { HideoutStation, Task } from '@/types/tarkov';
 const profileMetadataTasks = ref<Task[]>([]);
+const profileHideoutStations = ref<HideoutStation[]>();
+const viewerRequiresTraderLevels = ref(true);
+const profileTaskAliases = ref<TaskIdAliasMapping>();
 const sharedProfileFetch = vi.fn();
 const profileMetadataError = ref<Error | null>(null);
 const profileMetadataScopes = vi.fn();
@@ -87,10 +94,13 @@ vi.mock('@/composables/useProfileTaskMetadata', () => ({
     profileMetadataScopes(mode, language);
     return {
       tasks: profileMetadataTasks,
+      taskAliases: profileTaskAliases,
       duplicateObjectiveIds: ref(new Map()),
       chapters: ref(storyChaptersMetadata),
       editions: ref([]),
       prestige: ref([]),
+      hideoutStations: profileHideoutStations,
+      neededItemHideoutModules: ref([]),
       error: profileMetadataError,
       loading: ref(false),
     };
@@ -108,7 +118,9 @@ vi.mock('@/stores/useMetadata', () => ({
 }));
 vi.mock('@/stores/usePreferences', () => ({
   usePreferencesStore: () => ({
-    getTasksRequireTraderLevels: true,
+    get getTasksRequireTraderLevels() {
+      return viewerRequiresTraderLevels.value;
+    },
   }),
 }));
 vi.mock('@/stores/useProgress', () => ({
@@ -118,7 +130,8 @@ vi.mock('@/stores/useProgress', () => ({
     tasksFailed: {},
   }),
 }));
-vi.mock('@/utils/editionHelpers', () => ({
+vi.mock('@/utils/editionHelpers', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/utils/editionHelpers')>()),
   isTaskAvailableForEdition: () => true,
 }));
 vi.mock('@/utils/formatters', () => ({
@@ -184,7 +197,6 @@ const createWrapper = async () => {
           template:
             '<div data-testid="tasks-tab"><span v-for="task in countedTasks" :key="task.id" :data-task="task.id" :data-locked="String(isTaskLocked(task.id))" /></div>',
         },
-        ProfileHideoutTab: { template: '<div data-testid="hideout-tab" />' },
         ProfileStorylineTab: {
           name: 'ProfileStorylineTab',
           props: ['readOnly', 'completedObjectiveIds', 'storyObjectiveCompletionState'],
@@ -196,7 +208,7 @@ const createWrapper = async () => {
           props: ['items', 'modelValue'],
           emits: ['update:model-value'],
           template:
-            '<div data-testid="tabs"><button data-testid="select-tasks-tab" @click="$emit(\'update:model-value\', 1)" /><button data-testid="select-storyline-tab" @click="$emit(\'update:model-value\', 3)" /></div>',
+            '<div data-testid="tabs"><button data-testid="select-tasks-tab" @click="$emit(\'update:model-value\', 1)" /><button data-testid="select-hideout-tab" @click="$emit(\'update:model-value\', 2)" /><button data-testid="select-storyline-tab" @click="$emit(\'update:model-value\', 3)" /></div>',
         },
         UAlert: true,
         UBadge: { template: '<span><slot /></span>' },
@@ -214,6 +226,89 @@ const expectNoStoryStoreWrites = () => {
   expect(setStoryObjectiveUncompleteMock).not.toHaveBeenCalled();
 };
 describe('ProfileProgression storyline chapter toggle', () => {
+  it('allows only public mode switches on a visitor profile', async () => {
+    routeState.params = { handle: 'rat_one', mode: 'pvp' };
+    sharedProfileFetch.mockResolvedValueOnce({
+      data: createProgressData(),
+      mode: 'pvp',
+      visibility: 'public',
+      publicModes: ['pvp', 'pve'],
+    });
+    const wrapper = await createWrapper();
+    await flushPromises();
+    expect(wrapper.get('button[data-profile-mode="pve"]').attributes('disabled')).toBeUndefined();
+    expect(
+      wrapper.get('button[data-profile-mode="seasonal"]').attributes('disabled')
+    ).toBeDefined();
+    wrapper.unmount();
+  });
+  it('lets a visitor return to the previous public mode after a failed switch', async () => {
+    const userId = '11111111-1111-4111-8111-111111111111';
+    routeState.params = { userId, mode: 'pvp' };
+    const progress = {
+      data: createProgressData(),
+      mode: 'pvp',
+      visibility: 'public',
+      publicModes: ['pvp', 'pve'],
+    };
+    sharedProfileFetch
+      .mockResolvedValueOnce(progress)
+      .mockRejectedValueOnce({ statusCode: 404 })
+      .mockResolvedValueOnce(progress);
+    const wrapper = await createWrapper();
+    await flushPromises();
+    await wrapper.get('button[data-profile-mode="pve"]').trigger('click');
+    await flushPromises();
+    const pvpButton = wrapper.get('button[data-profile-mode="pvp"]');
+    expect(pvpButton.attributes('disabled')).toBeUndefined();
+    await pvpButton.trigger('click');
+    await flushPromises();
+    expect(sharedProfileFetch.mock.calls.map(([url]) => url)).toEqual([
+      `/api/profile/${userId}/pvp`,
+      `/api/profile/${userId}/pve`,
+      `/api/profile/${userId}/pvp`,
+    ]);
+    wrapper.unmount();
+  });
+  it('lets a visitor try another mode when their initial private link returns a 404', async () => {
+    const userId = '11111111-1111-4111-8111-111111111111';
+    routeState.params = { userId, mode: 'pve' };
+    sharedProfileFetch.mockRejectedValueOnce({ statusCode: 404 }).mockResolvedValueOnce({
+      data: createProgressData(),
+      mode: 'pvp',
+      visibility: 'public',
+      publicModes: ['pvp'],
+    });
+    const wrapper = await createWrapper();
+    await flushPromises();
+    await wrapper.get('button[data-profile-mode="pvp"]').trigger('click');
+    await flushPromises();
+    expect(sharedProfileFetch.mock.calls.map(([url]) => url)).toEqual([
+      `/api/profile/${userId}/pve`,
+      `/api/profile/${userId}/pvp`,
+    ]);
+    expect(wrapper.get('button[data-profile-mode="pve"]').attributes('disabled')).toBeDefined();
+    wrapper.unmount();
+  });
+  it('retries a failed UUID profile when the visitor reselects the current mode', async () => {
+    const userId = '11111111-1111-4111-8111-111111111111';
+    routeState.params = { userId, mode: 'pvp' };
+    sharedProfileFetch.mockRejectedValueOnce({ statusCode: 503 }).mockResolvedValueOnce({
+      data: createProgressData(),
+      mode: 'pvp',
+      visibility: 'public',
+      publicModes: ['pvp'],
+    });
+    const wrapper = await createWrapper();
+    await flushPromises();
+    await wrapper.get('button[data-profile-mode="pvp"]').trigger('click');
+    await flushPromises();
+    expect(sharedProfileFetch.mock.calls.map(([url]) => url)).toEqual([
+      `/api/profile/${userId}/pvp`,
+      `/api/profile/${userId}/pvp`,
+    ]);
+    wrapper.unmount();
+  });
   it.each(['supporter', 'active_subscriber', undefined])(
     'renders only the supplied shared profile badge (%s)',
     async (supporterBadge) => {
@@ -267,7 +362,7 @@ describe('ProfileProgression storyline chapter toggle', () => {
     await flushPromises();
     expect(wrapper.text()).toContain('Rat One');
     expect(sharedProfileFetch).toHaveBeenNthCalledWith(2, '/api/profile/@rat_one/pve', {
-      headers: undefined,
+      headers: { 'x-tarkovtracker-profile-modes': '1' },
     });
     wrapper.unmount();
   });
@@ -346,7 +441,10 @@ describe('ProfileProgression storyline chapter toggle', () => {
     vi.clearAllMocks();
     setActivePinia(createPinia());
     profileMetadataTasks.value = [];
+    profileHideoutStations.value = [];
+    viewerRequiresTraderLevels.value = true;
     profileMetadataError.value = null;
+    profileTaskAliases.value = undefined;
     pvpOverrides = {};
     pveOverrides = {};
     routeState.params = {};
@@ -358,6 +456,57 @@ describe('ProfileProgression storyline chapter toggle', () => {
       data: createProgressData(),
       gameEdition: 1,
     });
+  });
+  it('renders the viewed mode hideout instead of the active app catalog', async () => {
+    routeState.query = { mode: 'pve' };
+    pveOverrides = { hideoutModules: { 'pve-level': { complete: true } } };
+    profileHideoutStations.value = [
+      { id: 'pve-station', name: 'PvE station', levels: [{ id: 'pve-level', level: 1 }] },
+    ] as HideoutStation[];
+    const wrapper = await createWrapper();
+    await wrapper.get('[data-testid="select-hideout-tab"]').trigger('click');
+    expect(wrapper.text()).toContain('PvE station');
+    expect(wrapper.text()).toContain('1/1 hideout upgrades');
+    expect(wrapper.text()).toContain('Level 1/1');
+    wrapper.unmount();
+  });
+  it('keeps unavailable hideout metadata distinct from zero progress', async () => {
+    routeState.query = { mode: 'pve' };
+    pveOverrides = { hideoutModules: { 'pve-level': { complete: true } } };
+    profileHideoutStations.value = undefined;
+    profileMetadataError.value = new Error('Hideout unavailable');
+    const wrapper = await createWrapper();
+    await wrapper.get('[data-testid="select-hideout-tab"]').trigger('click');
+    expect(wrapper.text()).toContain('Hideout data is unavailable for this mode.');
+    expect(wrapper.text()).not.toContain('0/0 hideout upgrades');
+    expect(wrapper.text()).not.toContain('Level 0/0');
+    wrapper.unmount();
+  });
+  it('keeps shared task availability stable when viewer trader settings change', async () => {
+    routeState.params = { handle: 'rat_one', mode: 'pve' };
+    profileMetadataTasks.value = [
+      {
+        id: 'trader-locked',
+        normalizedTraderRequirements: [
+          {
+            id: 'loyalty',
+            trader: { id: 'prapor', name: 'Prapor' },
+            requirementType: 'level',
+            value: 2,
+            compareMethod: '>=',
+          },
+        ],
+      },
+    ];
+    const wrapper = await createWrapper();
+    await flushPromises();
+    await wrapper.get('[data-testid="select-tasks-tab"]').trigger('click');
+    const task = wrapper.get('[data-task="trader-locked"]');
+    expect(task.attributes('data-locked')).toBe('false');
+    viewerRequiresTraderLevels.value = false;
+    await flushPromises();
+    expect(task.attributes('data-locked')).toBe('false');
+    wrapper.unmount();
   });
   it('renders legacy progress without objective or trader records as incomplete', async () => {
     pvpOverrides = { taskObjectives: undefined, traders: undefined };
@@ -383,6 +532,32 @@ describe('ProfileProgression storyline chapter toggle', () => {
     expect(
       wrapper.findComponent({ name: 'ProfileTasksTab' }).props('objectiveCompletions')
     ).toEqual({});
+    wrapper.unmount();
+  });
+  it('shows recorded progress for the task IDs in the selected profile catalog', async () => {
+    const task = '111111111111111111111111';
+    const objective = '222222222222222222222222';
+    const aliases = emptyTaskIdAliases();
+    aliases.modes.pve = {
+      tasks: { placeholder_quest: task },
+      objectives: { placeholder_quest_obj1: { id: objective, taskId: task } },
+    };
+    profileTaskAliases.value = aliases.modes.pve;
+    profileMetadataTasks.value = [
+      {
+        id: task,
+        name: 'Replacement quest',
+        objectives: [{ id: objective, type: 'shoot', count: 3 }],
+      },
+    ];
+    routeState.query = { mode: 'pve' };
+    pveOverrides = { taskObjectives: { placeholder_quest_obj1: { count: 2, timestamp: 21 } } };
+    const wrapper = await createWrapper();
+    await wrapper.get('[data-testid="select-tasks-tab"]').trigger('click');
+    expect(
+      wrapper.findComponent({ name: 'ProfileTasksTab' }).props('objectiveCompletions')
+    ).toEqual({ [objective]: { count: 2, timestamp: 21 } });
+    expect(pveOverrides.taskObjectives).toHaveProperty('placeholder_quest_obj1');
     wrapper.unmount();
   });
   it('uses isolated profile requirements to label available and locked tasks', async () => {

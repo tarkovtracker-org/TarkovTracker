@@ -109,7 +109,7 @@
               <div
                 v-for="row in requirementRows"
                 :key="row.id"
-                class="bg-surface-900/80 flex items-start gap-3 rounded-xl border border-white/8 p-3"
+                class="bg-surface-900/80 border-line-subtle flex items-start gap-3 rounded-xl border p-3"
               >
                 <div
                   class="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border"
@@ -157,7 +157,7 @@
             <p v-else class="text-surface-400 text-sm">
               {{ $t('settings.prestige.requirements_empty') }}
             </p>
-            <div class="bg-surface-900/80 space-y-3 rounded-xl border border-white/8 p-4">
+            <div class="bg-surface-900/80 border-line-subtle space-y-3 rounded-xl border p-4">
               <div class="space-y-1">
                 <p class="text-surface-100 text-sm font-semibold">
                   {{ $t('settings.prestige.archive_title') }}
@@ -201,7 +201,7 @@
                 }}
               </p>
             </div>
-            <div class="bg-surface-900/80 space-y-3 rounded-xl border border-white/8 p-4">
+            <div class="bg-surface-900/80 border-line-subtle space-y-3 rounded-xl border p-4">
               <UAlert
                 v-if="historyError"
                 icon="i-mdi-alert-circle"
@@ -251,7 +251,7 @@
                   <div
                     v-for="row in selectedRunSummaryRows"
                     :key="row.id"
-                    class="bg-surface-900 rounded-md border border-white/10 p-2.5"
+                    class="bg-surface-900 border-line rounded-md border p-2.5"
                   >
                     <p class="text-surface-400 text-[11px] font-semibold uppercase">
                       {{ row.label }}
@@ -263,7 +263,7 @@
                 </div>
                 <div
                   v-if="comparisonRows.length > 0"
-                  class="bg-surface-900 space-y-2 rounded-md border border-white/10 p-3"
+                  class="bg-surface-900 border-line space-y-2 rounded-md border p-3"
                 >
                   <p class="text-surface-300 text-xs font-semibold uppercase">
                     {{ $t('settings.data_management.prestige_history_compare_title') }}
@@ -280,7 +280,7 @@
                     <div
                       v-for="row in comparisonRows"
                       :key="row.id"
-                      class="bg-surface-900 flex items-center justify-between rounded-md border border-white/10 px-2.5 py-2"
+                      class="bg-surface-900 border-line flex items-center justify-between rounded-md border px-2.5 py-2"
                     >
                       <span class="text-surface-300 text-xs">{{ row.label }}</span>
                       <span
@@ -299,7 +299,14 @@
       </template>
     </GenericCard>
   </div>
-  <UModal v-model:open="showArchiveDialog" @close="archiveConfirmText = ''">
+  <UModal
+    v-model:open="showArchiveDialog"
+    @update:open="
+      (open) => {
+        if (!open) archiveConfirmText = '';
+      }
+    "
+  >
     <template #header>
       <div class="flex items-center gap-2">
         <UIcon name="i-mdi-trophy" class="text-warning-400 h-5 w-5" />
@@ -411,10 +418,7 @@
           variant="soft"
           :title="$t('settings.prestige.delete_history_warning', { mode: currentModeLabel })"
         />
-        <div
-          v-if="selectedPrestigeRun"
-          class="bg-surface-900 rounded-md border border-white/10 p-3"
-        >
+        <div v-if="selectedPrestigeRun" class="bg-surface-900 border-line rounded-md border p-3">
           <p class="text-surface-300 text-xs font-semibold uppercase">
             {{ $t('settings.prestige.delete_history_selected_label') }}
           </p>
@@ -570,7 +574,7 @@
     if (requirementSummaryColor.value === 'info') {
       return 'border-info-500/30 bg-info-950/40 light:bg-info-100 text-info-200';
     }
-    return 'border-white/10 bg-surface-900 text-surface-300';
+    return 'border-line bg-surface-900 text-surface-300';
   });
   const requirementSummaryDescription = computed(() => {
     if (nextPrestigeLevel.value === null) {

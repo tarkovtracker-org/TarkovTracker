@@ -11,6 +11,7 @@ const IGNORED_QUERY_KEYS = new Set([
   'expires_in',
   'provider_refresh_token',
   'provider_token',
+  'q',
   'redirect',
   'refresh_token',
   'state',

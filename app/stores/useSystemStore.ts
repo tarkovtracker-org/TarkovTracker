@@ -51,9 +51,6 @@ export const useSystemStore = defineStore<string, SystemState, SystemGetters>('s
   // for the analyzer to find. The keys also cannot be narrowed away: the row shape
   // is the database contract, and dropping one would silently stop hydrating it.
   state: (): SystemState => ({
-    // Only reachable through a `$state` type assertion (AdminCacheCard.vue), which
-    // erases the store type and leaves no member reference to detect.
-    // fallow-ignore-next-line unused-store-member -- not actionable: reads go through an erased `$state` assertion
     user_id: null,
     // Legacy pre-per-mode columns, read only by `getLegacyTeamId(state)` from a
     // plain `SystemState` parameter. Removing them would drop the compatibility
@@ -81,9 +78,7 @@ export const useSystemStore = defineStore<string, SystemState, SystemGetters>('s
     // Consumers read `systemStore.userTeam`, but only through
     // `useSystemStoreWithSupabase()`, whose declared return type is the alias
     // `Store<string, SystemState, SystemGetters>` and does not resolve back to
-    // this `defineStore` call. The sibling `isAdmin` getter reports clean purely
-    // because settings.vue also holds a direct `useSystemStore()` instance, so the
-    // only fix would be forcing consumers off the wrapper.
+    // this `defineStore` call.
     // fallow-ignore-next-line unused-store-member -- not actionable: reads resolve against the wrapper's aliased store type
     userTeam(state): string | null {
       return getTeamIdFromState(state);

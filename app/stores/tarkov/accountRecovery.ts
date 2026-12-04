@@ -19,16 +19,24 @@ import {
   toProgressEpoch,
 } from '@/stores/tarkov/progressMerge';
 import { saveSupersededProgressCopy } from '@/stores/tarkov/supersededProgress';
+import {
+  retainRecoveryTaskIdentitySources,
+  taskAliasesForMode,
+} from '@/stores/tarkov/taskIdentityProgress';
 import { GAME_MODE_VALUES, ACTIVE_SEASON_NUMBER, type GameMode } from '@/utils/constants';
 import { logger } from '@/utils/logger';
 import { STORAGE_KEYS } from '@/utils/storageKeys';
 import {
-  mergeTaskAvailabilityCandidates,
+  mergeTaskAvailabilityCandidatesWithAllowance,
   sanitizeTaskAvailabilityMap,
   taskAvailabilityCandidates,
   type ConfirmationMap,
 } from '@/utils/taskAvailabilityConfirmation';
 import { parseUserScopedStorage } from '@/utils/userScopedStorage';
+import type {
+  TaskIdAliases,
+  TaskIdAliasMapping,
+} from '@tarkovtracker/progress-contracts/taskIdAliases';
 /**
  * Account recovery copies (see `CONTEXT.md`): locally saved progress retained for its
  * owning account after sign-out or an account switch, restored only for that owner.
@@ -107,12 +115,19 @@ type ModeCandidate = {
 };
 const isUneditedModePlaceholder = (snapshot: PersistedProgressSnapshot, mode: GameMode): boolean =>
   snapshot.modeTimestamps?.[mode] === 0 && deepEqual(snapshot.state[mode], defaultState[mode]);
-const toModeCandidate = (snapshot: PersistedProgressSnapshot, mode: GameMode): ModeCandidate => {
+const aliasAllowance = (aliases?: TaskIdAliasMapping): number =>
+  Object.keys(aliases?.tasks ?? {}).length;
+const toModeCandidate = (
+  snapshot: PersistedProgressSnapshot,
+  mode: GameMode,
+  aliases?: TaskIdAliasMapping
+): ModeCandidate => {
   const clock = snapshotModeClock(snapshot, mode);
   return {
     progress: snapshot.state[mode],
     confirmations: taskAvailabilityCandidates(
-      snapshot.confirmationCandidates?.[mode] ?? snapshot.state[mode].taskAvailability
+      snapshot.confirmationCandidates?.[mode] ?? snapshot.state[mode].taskAvailability,
+      aliasAllowance(aliases)
     ),
     clock,
     hasModeClock: validClock(snapshot.modeTimestamps?.[mode]) > 0,
@@ -148,10 +163,23 @@ const mergeRecoveryProgress = (older: ModeCandidate, newer: ModeCandidate): User
   if (!newer.hasModeClock) progress.level = Math.max(older.progress.level, newer.progress.level);
   return progress;
 };
-const mergeEqualEpochModes = (left: ModeCandidate, right: ModeCandidate): ModeCandidate => {
+const mergeEqualEpochModes = (
+  left: ModeCandidate,
+  right: ModeCandidate,
+  aliases?: TaskIdAliasMapping
+): ModeCandidate => {
   const [older, newer] = right.order >= left.order ? [left, right] : [right, left];
-  const progress = mergeRecoveryProgress(older, newer);
-  const confirmations = mergeTaskAvailabilityCandidates(older.confirmations, newer.confirmations);
+  const progress = retainRecoveryTaskIdentitySources(
+    mergeRecoveryProgress(older, newer),
+    older.progress,
+    newer.progress,
+    aliases
+  );
+  const confirmations = mergeTaskAvailabilityCandidatesWithAllowance(
+    older.confirmations,
+    newer.confirmations,
+    aliasAllowance(aliases)
+  );
   progress.taskAvailability = sanitizeTaskAvailabilityMap(confirmations);
   const olderAlone = mergePreferringSingleValues(older.progress, older.progress);
   const unchanged =
@@ -162,7 +190,8 @@ const preferModeCandidate = (
   winner: ModeCandidate,
   candidate: ModeCandidate,
   ownerId: string | null,
-  mode: GameMode
+  mode: GameMode,
+  aliases?: TaskIdAliasMapping
 ): ModeCandidate | null => {
   const winnerEpoch = toProgressEpoch(winner.progress);
   const candidateEpoch = toProgressEpoch(candidate.progress);
@@ -172,16 +201,23 @@ const preferModeCandidate = (
   if (candidateEpoch < winnerEpoch) {
     return archiveDisplacedMode(ownerId, candidate, mode) ? winner : null;
   }
-  return mergeEqualEpochModes(winner, candidate);
+  return mergeEqualEpochModes(winner, candidate, aliases);
 };
 const newestModeCandidate = (
   snapshots: PersistedProgressSnapshot[],
   ownerId: string | null,
-  mode: GameMode
+  mode: GameMode,
+  aliases?: TaskIdAliasMapping
 ): ModeCandidate | null => {
-  let winner: ModeCandidate | null = toModeCandidate(snapshots[0]!, mode);
+  let winner: ModeCandidate | null = toModeCandidate(snapshots[0]!, mode, aliases);
   for (const snapshot of snapshots.slice(1)) {
-    winner = preferModeCandidate(winner, toModeCandidate(snapshot, mode), ownerId, mode);
+    winner = preferModeCandidate(
+      winner,
+      toModeCandidate(snapshot, mode, aliases),
+      ownerId,
+      mode,
+      aliases
+    );
     if (!winner) return null;
   }
   return winner;
@@ -189,7 +225,8 @@ const newestModeCandidate = (
 /** Compose wrapper snapshots by the clocks that own each independent field. */
 const composeOwnerSnapshots = (
   snapshots: PersistedProgressSnapshot[],
-  ownerId: string | null
+  ownerId: string | null,
+  ledger?: TaskIdAliases | null
 ): PersistedProgressSnapshot | null => {
   if (!snapshots.length) return null;
   const metadataWinner = latestSnapshotByClock(snapshots, snapshotMetadataClock);
@@ -198,7 +235,9 @@ const composeOwnerSnapshots = (
   const confirmationCandidates: Partial<Record<GameMode, ConfirmationMap>> = {};
   for (const mode of GAME_MODE_VALUES) {
     const candidates = mode === 'seasonal' ? currentSeasonSnapshots(snapshots) : snapshots;
-    const winner = candidates.length ? newestModeCandidate(candidates, ownerId, mode) : null;
+    const winner = candidates.length
+      ? newestModeCandidate(candidates, ownerId, mode, taskAliasesForMode(ledger, mode))
+      : null;
     if (!candidates.length) {
       state.seasonal = cloneStateSnapshot(defaultState.seasonal);
       modeTimestamps[mode] = 0;
@@ -458,7 +497,8 @@ export const removeAccountRecoveryCopy = (userId: string): boolean =>
 export const selectFreshestOwnerProgressSnapshot = (
   recovery: PersistedProgressSnapshot | null,
   active: PersistedProgressSnapshot | null,
-  handoff: PersistedProgressSnapshot | null = null
+  handoff: PersistedProgressSnapshot | null = null,
+  ledger?: TaskIdAliases | null
 ): PersistedProgressSnapshot | null => {
   const snapshots = [recovery, handoff, active].filter(
     (snapshot): snapshot is PersistedProgressSnapshot => snapshot !== null
@@ -476,7 +516,8 @@ export const selectFreshestOwnerProgressSnapshot = (
   }
   return composeOwnerSnapshots(
     snapshots.filter((snapshot) => snapshot.storedUserId === ownerId),
-    ownerId
+    ownerId,
+    ledger
   );
 };
 /** Retains the active copy for its owner when it belongs to an account other than `userId`. */

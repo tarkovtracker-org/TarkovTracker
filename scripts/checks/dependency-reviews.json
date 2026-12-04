@@ -1,6 +1,92 @@
 {
   "schemaVersion": 1,
   "releases": {
+    "cross-spawn@7.1.0": {
+      "integrity": "sha512-/PHUIV1x/hZLpJN8KmyV2aYkT8pll4RjQ59TmhwkL/9B4HdOtlBQ2pos6iB2cfVRzpGHk3HXlRa8sdVYrPjIYw==",
+      "reviewedAt": "2026-12-01T09:06:35Z",
+      "expires": "2026-12-06T18:48:48.179Z",
+      "source": {
+        "repository": "moxystudio/node-cross-spawn",
+        "commit": "515dc55a97592a3d96745b8ed47d084baff00f1f",
+        "tag": "v7.1.0",
+        "comparisonSha256": "4f1f81fc729658cbab1810c2560ec6e584b534b63e67904a1139951e4ab67e12"
+      },
+      "evidence": "GHSA-ghv9-86vm-4v8m is fixed in 7.1.0. The npm archive matches its SHA-512. All nine shipped files, including every runtime file and package.json, are byte-identical to the upstream release commit. The npm publisher and runtime dependencies match 7.0.6. The release declares no install hooks.",
+      "comparison": [
+        {
+          "file": "LICENSE",
+          "publishedSha256": "aaa78451b6fecd1b9c4594c796c133c0e90cad100372ff8bc6de615e9ef9adf1",
+          "source": "LICENSE",
+          "sourceSha256": "aaa78451b6fecd1b9c4594c796c133c0e90cad100372ff8bc6de615e9ef9adf1",
+          "sourceBlob": "8407b9a30f51b0da9eaac366bdde18d900e951ba",
+          "method": "identical"
+        },
+        {
+          "file": "lib/enoent.js",
+          "publishedSha256": "0f9aab5c708991cf01d3fda557318c4600a46071138742ee8596244f7fd73ef5",
+          "source": "lib/enoent.js",
+          "sourceSha256": "0f9aab5c708991cf01d3fda557318c4600a46071138742ee8596244f7fd73ef5",
+          "sourceBlob": "da33471369c23f4016fb8f9deed742f71df033d2",
+          "method": "identical"
+        },
+        {
+          "file": "lib/util/escape.js",
+          "publishedSha256": "794cf4deead681eb67d425179b349efb7d22e0cf20b39bb6de2682dbe923270a",
+          "source": "lib/util/escape.js",
+          "sourceSha256": "794cf4deead681eb67d425179b349efb7d22e0cf20b39bb6de2682dbe923270a",
+          "sourceBlob": "9f7224228087d44b75ee3b2c8b9add459268daf4",
+          "method": "identical"
+        },
+        {
+          "file": "index.js",
+          "publishedSha256": "b8e01cb18ba87ee1b0e5eb2eb1ce6cbb25a2bdd229f9e08671f8a10ed7e3ad35",
+          "source": "index.js",
+          "sourceSha256": "b8e01cb18ba87ee1b0e5eb2eb1ce6cbb25a2bdd229f9e08671f8a10ed7e3ad35",
+          "sourceBlob": "5509742ca9fa8f500a66e6e7195037a7c1d5e49e",
+          "method": "identical"
+        },
+        {
+          "file": "lib/parse.js",
+          "publishedSha256": "6e0e19bd5e93ed64d79c26d3ef8a2ee3efe212b24bc74af4520c69e418ddc6fd",
+          "source": "lib/parse.js",
+          "sourceSha256": "6e0e19bd5e93ed64d79c26d3ef8a2ee3efe212b24bc74af4520c69e418ddc6fd",
+          "sourceBlob": "0bc9ef0569ff6e911da4984c4cde8f00dc1077d9",
+          "method": "identical"
+        },
+        {
+          "file": "lib/util/readShebang.js",
+          "publishedSha256": "db43f4cd694638b5bc9d2f5ce8d215d1a1a6780ceeffec6412327098b52bbee9",
+          "source": "lib/util/readShebang.js",
+          "sourceSha256": "db43f4cd694638b5bc9d2f5ce8d215d1a1a6780ceeffec6412327098b52bbee9",
+          "sourceBlob": "ac28aba136b2dcb232fa230632e4a710a969b5ac",
+          "method": "identical"
+        },
+        {
+          "file": "lib/util/resolveCommand.js",
+          "publishedSha256": "e525fe739aba01cf5eee6473df449cdda93df6266effa8eae0fcfb9a4e6c5de6",
+          "source": "lib/util/resolveCommand.js",
+          "sourceSha256": "e525fe739aba01cf5eee6473df449cdda93df6266effa8eae0fcfb9a4e6c5de6",
+          "sourceBlob": "7972455008e917b651c1ca9a9a232ad61b0dc833",
+          "method": "identical"
+        },
+        {
+          "file": "package.json",
+          "publishedSha256": "d52ca1a499ad77b112979897e31b7f225cffde5bba73eab925dddb8eecd33c30",
+          "source": "package.json",
+          "sourceSha256": "d52ca1a499ad77b112979897e31b7f225cffde5bba73eab925dddb8eecd33c30",
+          "sourceBlob": "6d1e8c38cdaa34c0c99a5e88f008c30c57d8de92",
+          "method": "identical"
+        },
+        {
+          "file": "README.md",
+          "publishedSha256": "907f2b5bad5e9132dfbaae36a55d03261dca99091860f352f639a53ce7d5e504",
+          "source": "README.md",
+          "sourceSha256": "907f2b5bad5e9132dfbaae36a55d03261dca99091860f352f639a53ce7d5e504",
+          "sourceBlob": "43fb8eea30fb464dc5f512221f99b9c2d42f5087",
+          "method": "identical"
+        }
+      ]
+    },
     "node-forge@1.4.3": {
       "integrity": "sha512-P6wzfh6t70avmV8FrVEAd/36sOPJQ+hkaJVX1Laap9J/77m7M0eyozDvc8SwnDf4P7MP94gwbAAo0rg3YVXT+g==",
       "reviewedAt": "2026-11-10T23:20:11.918Z",

@@ -105,6 +105,7 @@ const createMetadataStore = (
     itemsError: null as Error | null,
     tasksObjectivesHydrated: true,
     tasksObjectivesPending: false,
+    tasksCoreRefreshing: false,
     hideoutStations: [{ id: 'station-1', name: 'Workbench' }],
     hideoutLoading: false,
     editions: new Map(),
@@ -280,6 +281,19 @@ const setup = async (
   };
 };
 describe('useNeededItems', () => {
+  it('skips objective retries until there is an active task core', async () => {
+    const { neededItems, metadataStore } = await setup({
+      metadataStore: { tasks: [], tasksCoreRefreshing: true, tasksObjectivesHydrated: false },
+    });
+    neededItems.ensureNeededItemsData();
+    expect(metadataStore.fetchTaskObjectivesData).not.toHaveBeenCalled();
+    metadataStore.tasks = [{ id: 'new-core', name: 'New task', factionName: 'Any' }];
+    neededItems.ensureNeededItemsData();
+    expect(metadataStore.fetchTaskObjectivesData).not.toHaveBeenCalled();
+    metadataStore.tasksCoreRefreshing = false;
+    neededItems.ensureNeededItemsData();
+    expect(metadataStore.fetchTaskObjectivesData).toHaveBeenCalledOnce();
+  });
   it.each([
     { id: 'obj-1', sourceObjectiveId: undefined, savedCount: 2 },
     { id: 'obj-1:part', sourceObjectiveId: 'obj-1', savedCount: 0 },

@@ -1,6 +1,6 @@
 <template>
   <footer
-    class="bg-surface-900 flex flex-wrap items-center gap-2 border-t border-white/10 px-4 py-3 sm:px-5"
+    class="bg-surface-900 border-line flex flex-wrap items-center gap-2 border-t px-4 py-3 sm:px-5"
   >
     <UButton
       v-if="back"

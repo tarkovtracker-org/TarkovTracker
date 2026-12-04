@@ -1,6 +1,6 @@
 <template>
   <article
-    class="bg-surface-850 hover:border-primary-500/40 font-ui rounded-xl border border-white/10 p-4 shadow-md transition-colors duration-200 sm:p-5"
+    class="bg-surface-850 hover:border-primary-500/40 font-ui border-line rounded-xl border p-4 shadow-md transition-colors duration-200 sm:p-5"
   >
     <div class="space-y-4">
       <div class="flex items-start justify-between gap-4">

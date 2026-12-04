@@ -24,7 +24,7 @@
           <aside class="hidden lg:block">
             <div class="sticky top-24">
               <nav
-                class="bg-surface-900/85 w-full rounded-xl border border-white/8 p-1.5 shadow-sm"
+                class="bg-surface-900/85 border-line-subtle w-full rounded-xl border p-1.5 shadow-sm"
                 :aria-label="$t('common.settings')"
               >
                 <div
@@ -109,15 +109,6 @@
               <DiscordLinkCard />
               <DeviceDataCard />
               <AccountDeletionCard />
-              <div v-if="isAdmin" class="flex justify-center pt-4">
-                <NuxtLink
-                  to="/admin"
-                  class="hover:text-error-400 text-surface-500 flex items-center gap-1.5 text-xs transition-colors"
-                >
-                  <UIcon name="i-mdi-shield-crown" class="size-3.5" />
-                  {{ $t('common.admin_panel') }}
-                </NuxtLink>
-              </div>
             </section>
             <section
               v-if="visitedTabs.imports"
@@ -183,7 +174,6 @@
   import TaskDisplayCard from '@/features/settings/TaskDisplayCard.vue';
   import { useDataManagementSession } from '@/features/settings/useDataManagementSession';
   import StreamerToolsPanel from '@/features/streamer-tools/StreamerToolsPanel.vue';
-  import { useSystemStore, useSystemStoreWithSupabase } from '@/stores/useSystemStore';
   import { useTarkovStore } from '@/stores/useTarkov';
   import { GAME_MODES } from '@/utils/constants';
   import type { TabsProps } from '@nuxt/ui';
@@ -195,8 +185,6 @@
   const { t } = useI18n({ useScope: 'global' });
   const route = useRoute();
   const router = useRouter();
-  const { hasInitiallyLoaded } = useSystemStoreWithSupabase();
-  const systemStore = useSystemStore();
   const tarkovStore = useTarkovStore();
   type SettingsTabId =
     | 'progression'
@@ -343,10 +331,9 @@
     api: false,
     'streamer-tools': false,
   });
-  const isAdmin = computed(() => hasInitiallyLoaded.value && systemStore.isAdmin);
   const mobileTabsUi: TabsProps['ui'] = {
     root: 'w-full',
-    list: 'bg-surface-900 flex w-full gap-1 overflow-x-auto rounded-xl border border-white/10 p-2 shadow-sm',
+    list: 'bg-surface-900 flex w-full gap-1 overflow-x-auto rounded-xl border border-line p-2 shadow-sm',
     indicator: 'hidden',
     trigger:
       'text-surface-300 data-[state=active]:bg-surface-800 data-[state=active]:text-white light:data-[state=active]:text-surface-50 flex shrink-0 scroll-mx-2 scroll-mt-24 items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium whitespace-nowrap transition-colors',

@@ -1,6 +1,8 @@
 <template>
   <li
-    class="space-y-2 rounded-md border border-white/10 p-3"
+    ref="copyRow"
+    tabindex="-1"
+    class="border-line space-y-2 rounded-md border p-3"
     :aria-labelledby="labelId"
     :data-testid="`superseded-copy-${copy.id}`"
   >
@@ -97,6 +99,7 @@
   const { t, locale } = useI18n({ useScope: 'global' });
   const toast = useToast();
   const tarkovStore = useTarkovStore();
+  const copyRow = ref<HTMLElement | null>(null);
   const pending = ref<PendingAction | null>(null);
   const confirmButton = ref<FocusableButton>(null);
   const restoreButton = ref<FocusableButton>(null);
@@ -154,9 +157,9 @@
     logger.error('SupersededCopyItem: recovery copy action failed', error);
     toast.add({ title: recoveryErrorMessage(t, error, fallbackKey), color: 'error' });
   }
-  function restore() {
+  async function restore() {
     try {
-      props.backup.restoreSupersededProgress(props.copy.id);
+      await props.backup.restoreSupersededProgress(props.copy.id);
       toast.add({
         title: t('settings.data_management.superseded_restored', { mode: modeLabel.value }),
         color: 'success',
@@ -178,8 +181,8 @@
     const action = pending.value;
     pending.value = null;
     if (action === 'restore') {
-      restore();
-      void focusAfterRender(restoreButton);
+      copyRow.value?.focus();
+      void restore();
       return;
     }
     discard();

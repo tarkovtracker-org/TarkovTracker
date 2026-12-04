@@ -58,9 +58,16 @@ const retainLocaleObservers = (
       state.now = Date.now();
     }, 250);
     watch(
-      () => [state.pending, locale.value, metadata.currentGameMode],
-      async () => {
+      [
+        () => state.pending,
+        () => state.deadline > state.now,
+        locale,
+        () => metadata.currentGameMode,
+      ],
+      async ([pending, coolingDown]) => {
         const revision = ++runtime.cacheRevision;
+        // Cached locales only affect disabled options during a cooldown.
+        if (pending || !coolingDown) return;
         const entries = await Promise.all(
           locales.map(
             async (code) =>

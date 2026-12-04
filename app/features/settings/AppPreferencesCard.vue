@@ -64,7 +64,7 @@
               :disabled="pending"
               :aria-busy="pending"
               aria-describedby="settings-appearance-locale-status"
-              class="bg-surface-800 border-surface-700 text-surface-200 block min-h-9 max-w-full rounded-md border px-3 text-sm disabled:opacity-50"
+              class="bg-surface-800 border-surface-700 text-surface-200 focus-visible:ring-primary-500 focus-visible:ring-offset-surface-900 block min-h-9 max-w-full rounded-md border px-3 text-sm focus:outline-hidden focus-visible:ring-2 focus-visible:ring-offset-2 disabled:opacity-50"
               @change="handleLocaleChange"
             >
               <option
@@ -159,6 +159,11 @@
       value: 'light',
       icon: 'i-heroicons-sun',
       label: t('settings.appearance.theme_light', 'Light'),
+    },
+    {
+      value: 'auto',
+      icon: 'i-lucide-monitor',
+      label: t('app_bar.theme_auto'),
     },
   ]);
   const preferencesStore = usePreferencesStore();

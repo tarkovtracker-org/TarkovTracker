@@ -1,3 +1,4 @@
+import type { TaskIdAliases } from '@tarkovtracker/progress-contracts/taskIdAliases';
 import type { _GettersTree, StateTree } from 'pinia';
 /**
  * Type definitions for Tarkov data structures
@@ -175,6 +176,9 @@ export interface Craft {
   id: string;
   duration: number;
   requiredItems: ItemRequirement[];
+  requiredQuestItems?: (Pick<ItemRequirement, 'item' | 'count' | 'quantity'> & {
+    consumed: boolean;
+  })[];
   rewardItems: ItemRequirement[];
 }
 export interface HideoutLevel {
@@ -620,6 +624,7 @@ export interface TarkovTasksCoreQueryResult {
   tasks: Task[];
   maps: TarkovMap[];
   traders: Trader[];
+  taskIdAliases?: TaskIdAliases;
 }
 export interface TarkovMapSpawnsQueryResult {
   maps: Array<Pick<TarkovMap, 'id' | 'name' | 'spawns'>>;
