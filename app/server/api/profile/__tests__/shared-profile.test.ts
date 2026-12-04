@@ -838,22 +838,32 @@ describe('Shared Profile API', () => {
         let now = 0;
         let season = 2;
         let lookupOk = true;
+        let preferencesOk = false;
+        let preferencesReject = false;
+        let streamerMode = false;
         let level = 24;
         let showBadge = true;
         vi.spyOn(Date, 'now').mockImplementation(() => now);
         mockFetch.mockImplementation(async (url: string) => {
           if (url.includes('/rpc/')) return { ok: lookupOk, json: async () => season };
-          if (url.includes('/user_game_mode_progress?')) return modeProgressResponse({ level });
+          if (url.includes('/user_game_mode_progress?'))
+            return modeProgressResponse({ displayName: 'Example', level });
           if (url.includes('/user_progress?')) return progressResponse();
-          if (url.includes('/user_preferences?')) return preferencesResponse();
+          if (url.includes('/user_preferences?')) {
+            if (preferencesReject) throw new Error('Unavailable');
+            return preferencesOk ? preferencesResponse(streamerMode) : { ok: false, status: 503 };
+          }
           if (url.includes('/shared_profile_supporter_badges?')) {
             return { ok: true, json: async () => (showBadge ? [{ badge: 'supporter' }] : []) };
           }
           throw new Error(`Unexpected test request: ${url}`);
         });
         const { default: handler } = await import('@/server/api/profile/[userId]/[mode].get');
+        const degraded = await handler(mockEvent as H3Event);
+        expect(degraded.data).toEqual({ level: 24 });
+        preferencesOk = true;
         expect(await handler(mockEvent as H3Event)).toMatchObject({
-          data: { level: 24 },
+          data: { displayName: 'Example', level: 24 },
           supporterBadge: 'supporter',
         });
         now = 30;
@@ -862,19 +872,31 @@ describe('Shared Profile API', () => {
           data: { level: 24 },
           supporterBadge: 'supporter',
         });
+        preferencesOk = false;
+        expect((await handler(mockEvent as H3Event)).data).toEqual({ level: 24 });
+        preferencesOk = true;
+        preferencesReject = true;
+        expect((await handler(mockEvent as H3Event)).data).toEqual({ level: 24 });
+        preferencesReject = false;
+        streamerMode = true;
+        expect((await handler(mockEvent as H3Event)).data).toEqual({ level: 24 });
+        streamerMode = false;
         showBadge = false;
         const cached = await handler(mockEvent as H3Event);
-        expect(cached.data).toEqual({ level: 24 });
+        expect(cached.data).toEqual({ displayName: 'Example', level: 24 });
         expect(cached).not.toHaveProperty('supporterBadge');
         now = 60;
         season = 3;
-        expect((await handler(mockEvent as H3Event)).data).toEqual({ level: 30 });
+        expect((await handler(mockEvent as H3Event)).data).toEqual({
+          displayName: 'Example',
+          level: 30,
+        });
         const reads = mockFetch.mock.calls.filter((call) =>
           String(call[0]).includes('user_game_mode_progress')
         );
-        expect(reads).toHaveLength(2);
+        expect(reads).toHaveLength(3);
         expect(String(reads[0]?.[0])).toContain(`season_number=eq.${mode === 'seasonal' ? 2 : 0}`);
-        expect(String(reads[1]?.[0])).toContain(`season_number=eq.${mode === 'seasonal' ? 3 : 0}`);
+        expect(String(reads[2]?.[0])).toContain(`season_number=eq.${mode === 'seasonal' ? 3 : 0}`);
         if (mode === 'seasonal') {
           lookupOk = false;
           await expect(handler(mockEvent as H3Event)).rejects.toMatchObject({ statusCode: 503 });

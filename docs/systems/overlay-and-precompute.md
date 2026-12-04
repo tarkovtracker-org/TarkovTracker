@@ -12,7 +12,10 @@ independent, and is used by objective totals, availability, trader-lock reads an
 prestige requirements. Individual/bulk edit guards skip automatic objectives.
 Current-store and teammate consumers apply policy only when the loaded
 `storyChaptersGameMode` matches that store's mode; a mode switch never borrows
-the previous catalog. Isolated profile views use their own viewed-mode catalog.
+the previous catalog. Isolated profile views use the selected mode's catalogs, including the hideout
+summary, station list, and activity labels. Shared task availability ignores
+the viewer's optional trader loyalty and reputation tracking preference.
+Profiles still honor task and storyline prerequisites.
 Rendering never writes a mark, completion time or activity history. Stored marks
 remain reversible if producer evidence changes.
 

@@ -17,6 +17,10 @@ import { readTaskAliasesForMode } from '@/utils/taskIdentityReadModel';
 import { dedupeTaskObjectiveIds, normalizeTaskObjectives } from '@/utils/taskNormalization';
 import type {
   Task,
+  TarkovHideoutQueryResult,
+  HideoutStation,
+  HideoutLevel,
+  NeededItemHideoutModule,
   TarkovTasksCoreQueryResult,
   StoryChapter,
   PrestigeLevel,
@@ -70,6 +74,29 @@ const validProfilePrestige = (entry: PrestigeLevel): boolean => {
     validProfilePrestigeLevel(entry.prestigeLevel ?? entry.level),
     validProfilePrestigeConditions(entry.conditions),
   ].every(Boolean);
+};
+const validHideoutLevel = (level: HideoutLevel | null): boolean =>
+  [
+    typeof level?.id === 'string',
+    Number.isFinite(level?.level),
+    [level?.itemRequirements, level?.stationLevelRequirements].every(
+      (requirements) => requirements === undefined || Array.isArray(requirements)
+    ),
+  ].every(Boolean);
+const validHideoutStation = (station: HideoutStation | null): boolean =>
+  typeof station?.id === 'string' &&
+  Array.isArray(station.levels) &&
+  station.levels.every(validHideoutLevel);
+const validHideoutStations = (stations: unknown): stations is HideoutStation[] =>
+  Array.isArray(stations) && stations.every(validHideoutStation);
+const optionalHideout = (response: { data: TarkovHideoutQueryResult }) => {
+  const hideoutStations = requireCatalog(
+    response?.data?.hideoutStations,
+    validHideoutStations,
+    'hideout'
+  );
+  const { neededItemHideoutModules } = useGraphBuilder().processHideoutData(hideoutStations);
+  return { hideoutStations, neededItemHideoutModules };
 };
 const optionalPrestige = (response: { data: { prestige: PrestigeLevel[] } }): PrestigeLevel[] => {
   const prestige = response?.data?.prestige;
@@ -129,6 +156,7 @@ const profileCatalogValidators: Partial<
   'tasks-core': (value) =>
     validCachedProfileTasks(value.tasks) && [value.maps, value.traders].every(Array.isArray),
   'tasks-objectives': (value) => validCachedProfileTasks(value.tasks),
+  hideout: (value) => validHideoutStations(value.hideoutStations),
   prestige: (value) => Array.isArray(value.prestige) && value.prestige.every(validProfilePrestige),
   editions: (value) =>
     validEditionCatalog(value.editions) && validCachedProfileChapters(value.storyChapters),
@@ -192,7 +220,7 @@ const profileCatalog = async <T>(
     signal,
   });
   if (cacheableProfileCatalog(type, response.data) && canWrite()) {
-    const ttl = type === 'editions' ? 60 * 60 * 1000 : CACHE_CONFIG.DEFAULT_TTL;
+    const ttl = ['editions', 'hideout'].includes(type) ? 60 * 60 * 1000 : CACHE_CONFIG.DEFAULT_TTL;
     void setCachedData(type, networkKey, 'en', response.data, ttl, canWrite).catch((error) =>
       logger.warn('[Profile] Failed to cache neutral metadata:', error)
     );
@@ -213,16 +241,25 @@ const loadProfileCatalogs = async (
     lang,
     signal
   );
-  const [coreResult, objectivesResult, chaptersResult, editionsResult, prestigeResult] =
-    await Promise.allSettled([
-      profileCatalog<TarkovTasksCoreQueryResult>(owner, 'tasks-core', mode, lang, signal),
-      profileCatalog<{ tasks: Task[] }>(owner, 'tasks-objectives', mode, lang, signal),
-      progressionRequest.then(optionalChapters),
-      progressionRequest.then(optionalEditions),
-      profileCatalog<{ prestige: PrestigeLevel[] }>(owner, 'prestige', mode, lang, signal).then(
-        optionalPrestige
-      ),
-    ]);
+  const [
+    coreResult,
+    objectivesResult,
+    chaptersResult,
+    editionsResult,
+    prestigeResult,
+    hideoutResult,
+  ] = await Promise.allSettled([
+    profileCatalog<TarkovTasksCoreQueryResult>(owner, 'tasks-core', mode, lang, signal),
+    profileCatalog<{ tasks: Task[] }>(owner, 'tasks-objectives', mode, lang, signal),
+    progressionRequest.then(optionalChapters),
+    progressionRequest.then(optionalEditions),
+    profileCatalog<{ prestige: PrestigeLevel[] }>(owner, 'prestige', mode, lang, signal).then(
+      optionalPrestige
+    ),
+    profileCatalog<TarkovHideoutQueryResult>(owner, 'hideout', mode, lang, signal).then(
+      optionalHideout
+    ),
+  ]);
   const core = requiredResult(coreResult);
   const normalized = mergeProfileTasks(core, requiredResult(objectivesResult));
   return {
@@ -232,7 +269,8 @@ const loadProfileCatalogs = async (
     chapters: optionalResult(chaptersResult) ?? [],
     editions: optionalResult(editionsResult) ?? [],
     prestige: optionalResult(prestigeResult) ?? [],
-    failure: partialFailure([chaptersResult, editionsResult, prestigeResult]),
+    ...optionalResult(hideoutResult),
+    failure: partialFailure([chaptersResult, editionsResult, prestigeResult, hideoutResult]),
   };
 };
 const loadCurrentProfileCatalogs = async (
@@ -279,6 +317,8 @@ export function useProfileTaskMetadata(mode: Ref<GameMode>, language: Ref<string
     chapters: StoryChapter[];
     editions: GameEdition[];
     prestige: PrestigeLevel[];
+    hideoutStations?: HideoutStation[];
+    neededItemHideoutModules?: NeededItemHideoutModule[];
   } | null>(null);
   const error = shallowRef<Error | null>(null);
   const scope = computed(() => `${mode.value}-${language.value}`);
@@ -331,6 +371,8 @@ export function useProfileTaskMetadata(mode: Ref<GameMode>, language: Ref<string
       () => activeSnapshot.value?.duplicateObjectiveIds ?? new Map<string, string[]>()
     ),
     prestige: computed(() => activeSnapshot.value?.prestige ?? []),
+    hideoutStations: computed(() => activeSnapshot.value?.hideoutStations),
+    neededItemHideoutModules: computed(() => activeSnapshot.value?.neededItemHideoutModules ?? []),
     tasks: computed(() => activeSnapshot.value?.tasks ?? []),
     taskAliases: computed(() => activeSnapshot.value?.taskAliases),
     loading: computed(() => !activeSnapshot.value && !error.value),

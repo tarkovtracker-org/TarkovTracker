@@ -193,7 +193,9 @@
         />
         <ProfileHideoutTab
           v-else-if="selectedTabIndex === 2"
+          :hideout-stations="profileHideoutStations"
           :hideout-module-completion-state="hideoutModuleCompletionState"
+          :hideout-catalog-status="hideoutCatalogStatus"
         />
         <ProfileStorylineTab
           v-else-if="selectedTabIndex === 3"
@@ -435,6 +437,8 @@
     chapters: profileChapters,
     editions: profileEditions,
     prestige: profilePrestige,
+    hideoutStations: profileHideoutStations,
+    neededItemHideoutModules: profileHideoutRequirements,
     error: profileMetadataError,
     loading: profileMetadataLoading,
   } = useProfileTaskMetadata(
@@ -798,7 +802,8 @@
         ],
       ]),
       {
-        requireTraderLevels: preferencesStore.getTasksRequireTraderLevels,
+        requireTraderLevels:
+          !isViewingSharedProfile.value && preferencesStore.getTasksRequireTraderLevels,
         prestigeTaskMap: profilePrestigeTaskMap.value,
       }
     )
@@ -886,7 +891,7 @@
   });
   const hideoutModuleLabelById = computed(() => {
     const lookup = new Map<string, string>();
-    for (const station of metadataStore.hideoutStations ?? []) {
+    for (const station of profileHideoutStations.value ?? []) {
       const stationName = station.name || t('common.hideout', 'Hideout');
       for (const level of station.levels ?? []) {
         if (!level?.id) {
@@ -903,7 +908,7 @@
       (edition) => edition.value === profileGameEdition.value
     );
     return buildHideoutModuleCompletionState(
-      metadataStore.hideoutStations ?? [],
+      profileHideoutStations.value ?? [],
       hideoutModuleCompletions.value,
       editionData
     );
@@ -1016,7 +1021,7 @@
   });
   const hideoutPartLabelById = computed(() => {
     const lookup = new Map<string, string>();
-    for (const requirement of metadataStore.neededItemHideoutModules ?? []) {
+    for (const requirement of profileHideoutRequirements.value) {
       if (!requirement.id || lookup.has(requirement.id)) {
         continue;
       }
@@ -1415,12 +1420,23 @@
     }
     return t('page.profile.story_early', 'Early progression with steady momentum.');
   });
+  const hideoutProgressLabel = computed(() =>
+    profileHideoutStations.value
+      ? `${formatNumber(completedHideoutModules.value)}/${formatNumber(totalHideoutModules.value)}`
+      : undefined
+  );
+  const hideoutCatalogStatus = computed(() =>
+    profileMetadataLoading.value
+      ? t('page.profile.loading_data', 'Loading progression metadata...')
+      : t('page.profile.hideout_catalog_unavailable', 'Hideout data is unavailable for this mode.')
+  );
   const storySubline = computed(() => {
-    return `${formatNumber(completedTasks.value)}/${formatNumber(totalTasks.value)} tasks, ${formatNumber(
+    const overview = `${formatNumber(completedTasks.value)}/${formatNumber(totalTasks.value)} tasks, ${formatNumber(
       completedObjectives.value
-    )}/${formatNumber(totalObjectives.value)} objectives, ${formatNumber(
-      completedHideoutModules.value
-    )}/${formatNumber(totalHideoutModules.value)} hideout upgrades.`;
+    )}/${formatNumber(totalObjectives.value)} objectives`;
+    return hideoutProgressLabel.value
+      ? `${overview}, ${hideoutProgressLabel.value} hideout upgrades.`
+      : `${overview}.`;
   });
   const storyParagraph = computed(() => {
     if (!firstProgressTimestamp.value) {
@@ -1517,7 +1533,11 @@
       `Level ${formatNumber(profileLevel.value)} ${modeFaction.value}`,
       `Tasks: ${formatNumber(completedTasks.value)}/${formatNumber(totalTasks.value)} (${taskCompletionPct.value.toFixed(1)}%)`,
       `Objectives: ${formatNumber(completedObjectives.value)}/${formatNumber(totalObjectives.value)} (${objectiveCompletionPct.value.toFixed(1)}%)`,
-      `Hideout modules: ${formatNumber(completedHideoutModules.value)}/${formatNumber(totalHideoutModules.value)} (${hideoutCompletionPct.value.toFixed(1)}%)`,
+      ...(hideoutProgressLabel.value
+        ? [
+            `Hideout modules: ${hideoutProgressLabel.value} (${hideoutCompletionPct.value.toFixed(1)}%)`,
+          ]
+        : []),
       `Kappa: ${formatNumber(completedKappaTasks.value)}/${formatNumber(totalKappaTasks.value)}`,
       `Lightkeeper: ${formatNumber(completedLightkeeperTasks.value)}/${formatNumber(totalLightkeeperTasks.value)}`,
       kappaProjection.value.state === 'projected' && kappaProjection.value.daysRemaining
@@ -1572,12 +1592,14 @@
       id: 'hideout',
       icon: 'i-mdi-home-city-outline',
       label: t('common.hideout', 'Hideout'),
-      meta: t('page.profile.hideout_meta', {
-        completed_parts: formatNumber(completedHideoutParts.value),
-      }),
+      meta: hideoutProgressLabel.value
+        ? t('page.profile.hideout_meta', {
+            completed_parts: formatNumber(completedHideoutParts.value),
+          })
+        : hideoutCatalogStatus.value,
       percentage: hideoutCompletionPct.value,
       tone: 'warning',
-      value: `${formatNumber(completedHideoutModules.value)}/${formatNumber(totalHideoutModules.value)}`,
+      value: hideoutProgressLabel.value ?? '—',
     },
   ]);
   const achievementRows = computed<AchievementRow[]>(() => [
@@ -1642,7 +1664,7 @@
     {
       label: t('common.hideout', 'Hideout'),
       icon: 'i-mdi-home-city-outline',
-      badge: `${formatNumber(completedHideoutModules.value)}/${formatNumber(totalHideoutModules.value)}`,
+      badge: hideoutProgressLabel.value,
     },
     {
       label: t('common.storyline', 'Storyline'),

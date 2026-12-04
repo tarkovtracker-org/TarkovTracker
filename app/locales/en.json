@@ -2185,6 +2185,7 @@
       "level_meta": "{mode} profile level and active faction ({faction})",
       "tasks_meta": "{remaining} remaining, {failed} failed branches",
       "objectives_meta": "{completion_pct}% completion across tracked objectives",
+      "hideout_catalog_unavailable": "Hideout data is unavailable for this mode.",
       "hideout_meta": "{completed_parts} completed hideout item checkpoints",
       "achievement_mainline": "Mainline Task Progress",
       "achievement_objectives": "Objective Completion",
