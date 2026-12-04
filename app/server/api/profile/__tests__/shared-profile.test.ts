@@ -8,12 +8,14 @@ import {
   stubEdgeCache,
 } from '@/server/utils/__tests__/eventStubs';
 import type { H3Event } from 'h3';
-const { mockGetRequestHeader, mockGetRouterParam, mockFetch, mockOverlay } = vi.hoisted(() => ({
-  mockGetRequestHeader: vi.fn(),
-  mockGetRouterParam: vi.fn(),
-  mockFetch: vi.fn(),
-  mockOverlay: vi.fn(),
-}));
+const { mockGetQuery, mockGetRequestHeader, mockGetRouterParam, mockFetch, mockOverlay } =
+  vi.hoisted(() => ({
+    mockGetQuery: vi.fn(),
+    mockGetRequestHeader: vi.fn(),
+    mockGetRouterParam: vi.fn(),
+    mockFetch: vi.fn(),
+    mockOverlay: vi.fn(),
+  }));
 vi.mock('@/server/utils/overlay', () => ({ fetchOverlay: mockOverlay }));
 const runtimeConfig = {
   apiProtection: {
@@ -71,6 +73,7 @@ vi.mock('h3', async () => {
   const actual = await vi.importActual('h3');
   return {
     ...actual,
+    getQuery: mockGetQuery,
     getRequestHeader: mockGetRequestHeader,
     getRouterParam: mockGetRouterParam,
   };
@@ -107,6 +110,7 @@ describe('Shared Profile API', () => {
         ...BASE_SITE_CONTEXT,
       },
     };
+    mockGetQuery.mockReturnValue({});
     mockGetRequestHeader.mockReturnValue(undefined);
     mockGetRouterParam.mockImplementation((_, key: string) => {
       if (key === 'userId') return '11111111-1111-4111-8111-111111111111';
@@ -555,6 +559,46 @@ describe('Shared Profile API', () => {
       }
     }
   );
+  it.each([
+    { handle: false, active: 2, expected: ['pvp', 'pve'] },
+    { handle: true, active: 1, expected: ['pvp', 'pve', 'seasonal'] },
+  ])(
+    'only includes active and public navigation modes (handle=$handle)',
+    async ({ handle, active, expected }) => {
+      mockGetQuery.mockReturnValue({ include: 'publicModes' });
+      if (handle) {
+        mockGetRouterParam.mockImplementation((_, key: string) =>
+          key === 'userId' ? '@example' : 'pvp'
+        );
+        mockFetch.mockResolvedValueOnce({
+          ok: true,
+          json: async () => [{ user_id: '11111111-1111-4111-8111-111111111111' }],
+        });
+      }
+      mockFetch
+        .mockResolvedValueOnce(progressResponse())
+        .mockResolvedValueOnce(modeProgressResponse({ level: 24 }))
+        .mockResolvedValueOnce(preferencesResponse())
+        .mockResolvedValueOnce({ ok: true, json: async () => [] })
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => [
+            { game_mode: 'pve', season_number: 0 },
+            { game_mode: 'seasonal', season_number: 1 },
+          ],
+        })
+        .mockResolvedValueOnce({ ok: true, json: async () => active });
+      const { default: handler } = await import('@/server/api/profile/[userId]/[mode].get');
+      const result = await handler(mockEvent as H3Event);
+      expect(result.publicModes).toEqual(expected);
+      expect(
+        mockFetch.mock.calls.some(([url]) =>
+          String(url).includes('profile_public=is.true&game_mode=neq.pvp')
+        )
+      ).toBe(true);
+      if (handle) expect(result).not.toHaveProperty('userId');
+    }
+  );
   it('returns public shared profile when mode is public', async () => {
     mockFetch
       .mockResolvedValueOnce(progressResponse())
@@ -838,6 +882,8 @@ describe('Shared Profile API', () => {
         let now = 0;
         let season = 2;
         let lookupOk = true;
+        let visibilityOk = true;
+        let profilePublic = true;
         let preferencesOk = false;
         let preferencesReject = false;
         let streamerMode = false;
@@ -846,8 +892,14 @@ describe('Shared Profile API', () => {
         vi.spyOn(Date, 'now').mockImplementation(() => now);
         mockFetch.mockImplementation(async (url: string) => {
           if (url.includes('/rpc/')) return { ok: lookupOk, json: async () => season };
+          if (url.endsWith('&select=profile_public')) {
+            return {
+              ok: visibilityOk,
+              json: async () => [{ profile_public: profilePublic }],
+            };
+          }
           if (url.includes('/user_game_mode_progress?'))
-            return modeProgressResponse({ displayName: 'Example', level });
+            return modeProgressResponse({ displayName: 'Example', level }, profilePublic);
           if (url.includes('/user_progress?')) return progressResponse();
           if (url.includes('/user_preferences?')) {
             if (preferencesReject) throw new Error('Unavailable');
@@ -885,6 +937,12 @@ describe('Shared Profile API', () => {
         const cached = await handler(mockEvent as H3Event);
         expect(cached.data).toEqual({ displayName: 'Example', level: 24 });
         expect(cached).not.toHaveProperty('supporterBadge');
+        profilePublic = false;
+        await expect(handler(mockEvent as H3Event)).rejects.toMatchObject({ statusCode: 404 });
+        visibilityOk = false;
+        await expect(handler(mockEvent as H3Event)).rejects.toMatchObject({ statusCode: 503 });
+        profilePublic = true;
+        visibilityOk = true;
         now = 60;
         season = 3;
         expect((await handler(mockEvent as H3Event)).data).toEqual({
@@ -892,7 +950,7 @@ describe('Shared Profile API', () => {
           level: 30,
         });
         const reads = mockFetch.mock.calls.filter((call) =>
-          String(call[0]).includes('user_game_mode_progress')
+          String(call[0]).includes('select=user_id,progress_data,profile_public')
         );
         expect(reads).toHaveLength(3);
         expect(String(reads[0]?.[0])).toContain(`season_number=eq.${mode === 'seasonal' ? 2 : 0}`);

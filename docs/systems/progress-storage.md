@@ -300,6 +300,13 @@ archives and retained progress copies keep their original IDs on export. Re-impo
 copies keep confirmation candidates until explicitly restored. Restoring an eligible copy
 resolves its IDs before replacing active progress.
 
+The profile sharing controls and API use the active mode row in
+`user_game_mode_progress` for visibility. Without a normalized public row, a
+legacy preference does not enable sharing. Public UUID cache hits recheck the
+current mode row before serving progress. Shared profile pages request public
+mode navigation with `include=publicModes`. This filter includes only the
+active season, and the server never returns mode options on rejected requests.
+
 Public UUID profiles omit the display name when sharing preferences cannot be
 read, including when serving cached progress. Handle routes require readable sharing preferences before returning a
 public profile.

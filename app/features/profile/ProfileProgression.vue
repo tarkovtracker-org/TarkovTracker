@@ -58,7 +58,9 @@
               <button
                 type="button"
                 :aria-pressed="selectedMode === GAME_MODES.PVP"
-                class="focus:ring-pvp-400 flex min-h-8 flex-1 items-center justify-center gap-1.5 px-2 py-2 text-xs font-semibold uppercase transition-colors focus:z-10 focus:ring-2 focus:outline-none"
+                :disabled="!canSelectProfileMode(GAME_MODES.PVP)"
+                data-profile-mode="pvp"
+                class="focus:ring-pvp-400 flex min-h-8 flex-1 items-center justify-center gap-1.5 px-2 py-2 text-xs font-semibold uppercase transition-colors focus:z-10 focus:ring-2 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
                 :class="pvpToggleClass"
                 @click="selectProfileMode(GAME_MODES.PVP)"
               >
@@ -68,7 +70,9 @@
               <button
                 type="button"
                 :aria-pressed="selectedMode === GAME_MODES.PVE"
-                class="focus:ring-pve-400 flex min-h-8 flex-1 items-center justify-center gap-1.5 px-2 py-2 text-xs font-semibold uppercase transition-colors focus:z-10 focus:ring-2 focus:outline-none"
+                :disabled="!canSelectProfileMode(GAME_MODES.PVE)"
+                data-profile-mode="pve"
+                class="focus:ring-pve-400 flex min-h-8 flex-1 items-center justify-center gap-1.5 px-2 py-2 text-xs font-semibold uppercase transition-colors focus:z-10 focus:ring-2 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
                 :class="pveToggleClass"
                 @click="selectProfileMode(GAME_MODES.PVE)"
               >
@@ -78,7 +82,9 @@
               <button
                 type="button"
                 :aria-pressed="selectedMode === GAME_MODES.SEASONAL"
-                class="focus:ring-warning-400 flex min-h-8 flex-1 items-center justify-center gap-1.5 px-2 py-2 text-xs font-semibold uppercase transition-colors focus:z-10 focus:ring-2 focus:outline-none"
+                :disabled="!canSelectProfileMode(GAME_MODES.SEASONAL)"
+                data-profile-mode="seasonal"
+                class="focus:ring-warning-400 flex min-h-8 flex-1 items-center justify-center gap-1.5 px-2 py-2 text-xs font-semibold uppercase transition-colors focus:z-10 focus:ring-2 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
                 :class="seasonalToggleClass"
                 @click="selectProfileMode(GAME_MODES.SEASONAL)"
               >
@@ -298,6 +304,7 @@
     gameEdition: number | null;
     mode: GameMode;
     profilePublic?: boolean;
+    publicModes?: GameMode[];
     supporterBadge?: unknown;
     visibility: 'owner' | 'public';
   }
@@ -536,6 +543,7 @@
     });
   });
   const selectProfileMode = (mode: GameMode) => {
+    if (!canSelectProfileMode(mode)) return;
     const handle = sharedHandle.value;
     if (!handle) {
       selectedMode.value = mode;
@@ -549,6 +557,13 @@
   };
   const sharedProfileLoading = ref(false);
   const sharedProfilePublic = ref(false);
+  const sharedProfileOwner = ref(false);
+  const sharedPublicModes = ref<GameMode[]>();
+  const canSelectProfileMode = (mode: GameMode) =>
+    !sharedUserId.value ||
+    mode === selectedMode.value ||
+    sharedProfileOwner.value ||
+    sharedPublicModes.value?.includes(mode) === true;
   const sharedProfileError = ref<string | null>(null);
   const sharedProfileEdition = ref<number | null>(null);
   const sharedProfileData = ref<UserProgressData | null>(null);
@@ -585,6 +600,8 @@
     const requestId = ++sharedProfileRequestId;
     sharedProfileLoading.value = true;
     sharedProfilePublic.value = false;
+    sharedProfileOwner.value = false;
+    sharedPublicModes.value = undefined;
     sharedProfileError.value = null;
     sharedProfileData.value = null;
     sharedSupporterBadge.value = null;
@@ -593,10 +610,13 @@
       const authHeader = await getAuthHeader(userId);
       const response = await $fetch<SharedProfileResponse>(`/api/profile/${userId}/${mode}`, {
         headers: authHeader ? { Authorization: authHeader } : undefined,
+        query: { include: 'publicModes' },
       });
       if (requestId !== sharedProfileRequestId) {
         return;
       }
+      sharedProfileOwner.value = response.visibility === 'owner';
+      sharedPublicModes.value = response.publicModes;
       sharedProfileData.value = normalizeSharedProgressData(response.data, DEFAULT_PROGRESS_DATA);
       sharedSupporterBadge.value = normalizeProfileSupporterBadge(response.supporterBadge);
       sharedProfilePublic.value =
@@ -635,6 +655,8 @@
         sharedProfileRequestId += 1;
         sharedProfileLoading.value = false;
         sharedProfilePublic.value = false;
+        sharedProfileOwner.value = false;
+        sharedPublicModes.value = undefined;
         sharedProfileError.value = null;
         sharedProfileData.value = null;
         sharedSupporterBadge.value = null;

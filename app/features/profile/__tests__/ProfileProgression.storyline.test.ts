@@ -226,6 +226,22 @@ const expectNoStoryStoreWrites = () => {
   expect(setStoryObjectiveUncompleteMock).not.toHaveBeenCalled();
 };
 describe('ProfileProgression storyline chapter toggle', () => {
+  it('allows only public mode switches on a visitor profile', async () => {
+    routeState.params = { handle: 'rat_one', mode: 'pvp' };
+    sharedProfileFetch.mockResolvedValueOnce({
+      data: createProgressData(),
+      mode: 'pvp',
+      visibility: 'public',
+      publicModes: ['pvp', 'pve'],
+    });
+    const wrapper = await createWrapper();
+    await flushPromises();
+    expect(wrapper.get('button[data-profile-mode="pve"]').attributes('disabled')).toBeUndefined();
+    expect(
+      wrapper.get('button[data-profile-mode="seasonal"]').attributes('disabled')
+    ).toBeDefined();
+    wrapper.unmount();
+  });
   it.each(['supporter', 'active_subscriber', undefined])(
     'renders only the supplied shared profile badge (%s)',
     async (supporterBadge) => {
@@ -280,6 +296,7 @@ describe('ProfileProgression storyline chapter toggle', () => {
     expect(wrapper.text()).toContain('Rat One');
     expect(sharedProfileFetch).toHaveBeenNthCalledWith(2, '/api/profile/@rat_one/pve', {
       headers: undefined,
+      query: { include: 'publicModes' },
     });
     wrapper.unmount();
   });

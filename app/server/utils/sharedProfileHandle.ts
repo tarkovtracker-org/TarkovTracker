@@ -34,6 +34,27 @@ export const resolveDefaultSharedMode = async (
   if (available.includes('pve')) return 'pve';
   return 'seasonal'; // The main profile lookup checks the current season and visibility.
 };
+export const loadOtherPublicProfileModes = async (
+  restFetch: RestFetch,
+  userId: string,
+  currentMode: GameMode,
+  resolveSeason: () => Promise<number>
+): Promise<GameMode[]> => {
+  const rows = await readLookupRows<{ game_mode: string; season_number: number }>(
+    restFetch,
+    `user_game_mode_progress?select=game_mode,season_number&user_id=eq.${userId}&profile_public=is.true&game_mode=neq.${currentMode}`
+  );
+  const persistent = rows
+    .filter((row) => row.season_number === 0 && row.game_mode !== 'seasonal')
+    .map((row) => row.game_mode)
+    .filter(isGameMode);
+  const seasonal = rows.filter((row) => row.game_mode === 'seasonal');
+  if (seasonal.length === 0) return persistent;
+  const activeSeason = await resolveSeason().catch(() => null);
+  return seasonal.some((row) => row.season_number === activeSeason)
+    ? [...persistent, 'seasonal']
+    : persistent;
+};
 const PROFILE_ID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 export function requireStreamerProfileParams(event: H3Event) {
