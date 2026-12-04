@@ -17,13 +17,13 @@
       </UTooltip>
     </div>
     <URadioGroup
-      :model-value="selectedAccount ?? undefined"
-      :items="items"
+      :model-value="selectedOption"
+      :items="options"
       :legend="$t('settings.log_import.account_filter_label')"
       :ui="{ legend: 'sr-only' }"
       value-key="value"
       :disabled="disabled"
-      @update:model-value="(account) => emit('select', String(account))"
+      @update:model-value="selectOption"
     />
   </div>
   <div
@@ -76,7 +76,7 @@
   </div>
 </template>
 <script setup lang="ts">
-  defineProps<{
+  const props = defineProps<{
     multiple: boolean;
     selectedAccount?: string | null;
     items: { value: string; label: string }[];
@@ -86,4 +86,16 @@
   const emit = defineEmits<{ select: [account: string]; saveAlias: []; editAlias: [] }>();
   const editingAccountAlias = defineModel<boolean>('editing', { required: true });
   const accountAliasDraft = defineModel<string>('aliasDraft', { required: true });
+  const options = computed(() =>
+    props.items.map(({ label }, index) => ({ label, value: String(index) }))
+  );
+  const selectedOption = computed(() => {
+    const index = props.items.findIndex(({ value }) => value === props.selectedAccount);
+    return index < 0 ? undefined : String(index);
+  });
+  function selectOption(value: unknown) {
+    if (typeof value !== 'string') return;
+    const account = props.items[Number(value)];
+    if (account && String(Number(value)) === value) emit('select', account.value);
+  }
 </script>

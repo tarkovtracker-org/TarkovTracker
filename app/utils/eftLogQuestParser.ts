@@ -791,17 +791,22 @@ function collectSessionAccountSignals(group: SessionLogs): AccountSignal[] {
 function resolveEventAccount(timestamp: string | null, signals: AccountSignal[]): string {
   const time = eftLogTimestampMillis(timestamp);
   if (time === null) return UNIDENTIFIED_LOG_ACCOUNT;
-  let resolved = UNIDENTIFIED_LOG_ACCOUNT;
-  for (const signal of signals) {
+  let low = 0;
+  let high = signals.length;
+  while (low < high) {
+    const middle = Math.floor((low + high) / 2);
+    const signal = signals[middle]!;
     if (signal.timestamp === time) return UNIDENTIFIED_LOG_ACCOUNT;
-    if (signal.timestamp > time) break;
-    resolved = signal.accountId;
+    if (signal.timestamp < time) low = middle + 1;
+    else high = middle;
   }
-  return resolved;
+  return signals[low - 1]?.accountId ?? UNIDENTIFIED_LOG_ACCOUNT;
 }
 /** Lists recorded accounts and preserves any events that cannot resolve to a preceding login. */
-function sessionAccountIds(group: SessionLogs): string[] {
-  const signals = collectSessionAccountSignals(group);
+function sessionAccountIds(
+  group: SessionLogs,
+  signals = collectSessionAccountSignals(group)
+): string[] {
   const ids = [...new Set(signals.map((signal) => signal.accountId))];
   const hasUnidentifiedEvents = group.files.some((file) => {
     const result = file.notifications;
@@ -821,29 +826,38 @@ function mergeLastSeen(current: number | null, candidate: number | null): number
   if (candidate === null) return current;
   return Math.max(current, candidate);
 }
-/** Collects known modes in effect during each login window of one account within a session. */
-function accountSessionModes(
-  id: string,
-  signals: AccountSignal[],
-  timeline: BackendModeSignal[]
-): Set<GameMode> {
-  const modes = new Set<GameMode>();
-  signals.forEach((signal, index) => {
-    if (signal.accountId !== id) return;
-    const end =
-      signals.slice(index + 1).find((next) => next.accountId !== id)?.timestamp ?? Infinity;
-    const initial = resolveModeAtTime(signal.timestamp, timeline);
-    if (initial !== UNKNOWN_MODE) modes.add(initial);
-    for (const entry of timeline) {
-      if (
-        entry.timestamp >= signal.timestamp &&
-        entry.timestamp < end &&
-        entry.mode !== UNKNOWN_MODE
-      )
-        modes.add(entry.mode as GameMode);
+/** Groups repeated logins into one window, ending at the next different account. */
+function* accountWindows(signals: AccountSignal[]) {
+  let first = signals[0];
+  for (const [index, latest] of signals.entries()) {
+    const next = signals[index + 1];
+    if (next?.accountId === latest.accountId) continue;
+    yield {
+      id: latest.accountId,
+      start: first!.timestamp,
+      latest: latest.timestamp,
+      end: next?.timestamp ?? Infinity,
+    };
+    first = next;
+  }
+}
+/** Collects the modes and latest login in one pass over consecutive account windows. */
+function summarizeSessionLogins(signals: AccountSignal[], timeline: BackendModeSignal[]) {
+  const accounts = new Map<string, { timestamp: number; modes: Set<GameMode> }>();
+  const transitions = timeline.values();
+  let signal = transitions.next().value;
+  for (const { id, start, latest, end } of accountWindows(signals)) {
+    const account = accounts.get(id) ?? { timestamp: latest, modes: new Set<GameMode>() };
+    account.timestamp = latest;
+    const initial = resolveModeAtTime(start, timeline);
+    if (initial !== UNKNOWN_MODE) account.modes.add(initial);
+    while (signal && signal.timestamp < end) {
+      if (signal.timestamp >= start && signal.mode !== UNKNOWN_MODE) account.modes.add(signal.mode);
+      signal = transitions.next().value;
     }
-  });
-  return modes;
+    accounts.set(id, account);
+  }
+  return accounts;
 }
 /** Adds one session to each account it contains, tracking that account's latest login. */
 function addSessionToSummaries(
@@ -852,12 +866,13 @@ function addSessionToSummaries(
 ): void {
   const signals = collectSessionAccountSignals(group);
   const { timeline } = collectBackendModeSignals(group.files);
-  for (const id of sessionAccountIds(group)) {
+  const logins = summarizeSessionLogins(signals, timeline);
+  for (const id of sessionAccountIds(group, signals)) {
     const summary = summaries.get(id) ?? { id, sessionCount: 0, lastSeen: null, modes: [] };
-    const latest = signals.filter((signal) => signal.accountId === id).at(-1);
+    const login = logins.get(id);
     summary.sessionCount++;
-    summary.lastSeen = mergeLastSeen(summary.lastSeen, latest?.timestamp ?? null);
-    const seen = new Set([...summary.modes, ...accountSessionModes(id, signals, timeline)]);
+    summary.lastSeen = mergeLastSeen(summary.lastSeen, login?.timestamp ?? null);
+    const seen = new Set([...summary.modes, ...(login?.modes ?? [])]);
     summary.modes = Object.values(GAME_MODES).filter((mode) => seen.has(mode));
     summaries.set(id, summary);
   }

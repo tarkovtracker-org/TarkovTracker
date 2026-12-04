@@ -51,7 +51,7 @@
         <div v-for="group in populatedGroups" :key="group.heading">
           <p class="mb-1 font-semibold" :class="group.color">{{ $t(group.status) }}</p>
           <ul class="text-surface-200 list-disc space-y-0.5 pl-4">
-            <li v-for="task in group.tasks.slice(0, 50)" :key="`${task.mode}-${task.id}`">
+            <li v-for="task in group.tasks" :key="`${task.mode}-${task.id}`">
               {{ task.name }}
             </li>
           </ul>

@@ -221,7 +221,12 @@ export function useRememberedEftLogsFolder(readOwner = getCurrentSupabaseUserId)
   function setPinnedAccount(accountId: string | null) {
     const current = readPreferences(readOwner());
     if (current.pinnedAccountId === accountId) return;
-    updatePrefs({ pinnedAccountId: accountId, lastLiveEventAt: null, recentLiveEventKeys: [] });
+    updatePrefs({
+      pinnedAccountId: accountId,
+      lastSyncedAt: null,
+      lastLiveEventAt: null,
+      recentLiveEventKeys: [],
+    });
   }
   const setLiveSyncEnabled = (enabled: boolean) => updatePrefs({ liveSyncEnabled: enabled });
   function recordLiveSyncCheckpoint(eventKeys: string[], timestamp: number) {

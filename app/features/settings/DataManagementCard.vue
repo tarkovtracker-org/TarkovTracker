@@ -1809,11 +1809,17 @@
   }
   async function handleEftLogsConfirm() {
     if (eftLogsDestinationError.value) return;
-    const selectedAccount = eftLogsPreview.value?.selectedAccount ?? null;
+    const preview = eftLogsPreview.value;
+    const selectedAccount = preview?.selectedAccount ?? null;
+    const accountCanAdvanceScan =
+      !eftLogsLastScanMeta.value.isIncremental ||
+      selectedAccount === liveLogsSyncStore.pinnedAccountId;
+    const advanceScan = preview?.availableAccounts.length === 1 && accountCanAdvanceScan;
     const source = rememberedLogsPreview;
     try {
       await confirmEftLogsImport(eftLogsTargetMode.value ?? currentImportableMode());
-      if (eftLogsImportState.value === 'success') completeEftLogsSync(source, selectedAccount);
+      if (eftLogsImportState.value === 'success')
+        completeEftLogsSync(source, selectedAccount, advanceScan);
     } catch (err) {
       logger.error(
         'DataManagementCard: confirmEftLogsImport failed',
@@ -1823,10 +1829,15 @@
       return;
     }
   }
-  function completeEftLogsSync(source: typeof rememberedLogsPreview, account: string | null) {
+  function completeEftLogsSync(
+    source: typeof rememberedLogsPreview,
+    account: string | null,
+    advanceScan: boolean
+  ) {
+    if (source && source.owner !== readEftLogsOwner()) return;
     if (account && account !== UNIDENTIFIED_LOG_ACCOUNT)
       liveLogsSyncStore.setPinnedAccount(account);
-    recordRememberedLogsSync(source);
+    if (advanceScan) recordRememberedLogsSync(source);
   }
   function recordRememberedLogsSync(source: typeof rememberedLogsPreview) {
     if (!source || source.directory !== liveLogsSyncStore.directory) return;
@@ -1935,6 +1946,12 @@
     if (eftLogsInvalidDate.value) return t('settings.log_import.errors.invalid_date');
     if (eftLogsHasOutsideSeasonEvents.value)
       return t('settings.log_import.errors.outside_active_season');
+    if (
+      eftLogsLastScanMeta.value.isIncremental &&
+      eftLogsLastScanMeta.value.skippedOlderSessions > 0 &&
+      eftLogsPreview.value?.events.length === 0
+    )
+      return null;
     if (!eftLogsEffectiveEvents.value.length)
       return t('settings.log_import.errors.empty_selection');
     return null;
