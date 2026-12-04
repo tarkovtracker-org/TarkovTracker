@@ -203,6 +203,32 @@ describe('eftLogLiveTailer', () => {
     application.content += '\n';
     expect((await tailer.tick(root)).newEvents.map((event) => event.mode)).toEqual(['pvp']);
   });
+  it('advances to a new session when a closed session has unfinished routing evidence', async () => {
+    const oldName = 'log_2026.03.01_10-00-00_1.2.0.0.47888';
+    const newName = 'log_2026.03.01_11-00-00_1.2.0.0.47888';
+    const sessions = {
+      [oldName]: createMockDir(oldName, {
+        'application_000.log': mutable(
+          modeLine('2026-03-01 10:00:00.000', 'Pve') + '\nContinuing a routing record'
+        ),
+        'push-notifications_000.log': mutable(
+          questEventLine('old-pending', questA, 12, '2026-03-01 10:05:00.000')
+        ),
+      }),
+    } as Record<string, EftLogDirectoryLike>;
+    const root = createMockDir('Logs', sessions);
+    const tailer = createEftLogLiveTailer();
+    expect((await tailer.tick(root)).newEvents).toEqual([]);
+    sessions[newName] = createMockDir(newName, {
+      'application_000.log': mutable(`${modeLine('2026-03-01 11:00:00.000', 'Regular')}\n`),
+      'push-notifications_000.log': mutable(
+        questEventLine('new-ready', questB, 12, '2026-03-01 11:05:00.000')
+      ),
+    });
+    const next = await tailer.tick(root);
+    expect(next.sessionName).toBe(newName);
+    expect(next.newEvents.map((event) => event.eventKey)).toEqual(['event:new-ready']);
+  });
   it('skips events before sinceTimestamp and honors initialSeenKeys', async () => {
     const cutoff = Date.parse('2026-03-01T10:05:00.000Z');
     const root = createMockDir('Logs', {
@@ -226,7 +252,7 @@ describe('eftLogLiveTailer', () => {
     expect(result.newEvents.map((e) => e.eventKey)).toEqual(['event:evt-after']);
   });
   it('holds events when multiple accounts exist without a pinned selection, then emits once pinned', async () => {
-    const root = createMockDir('Logs', {
+    const sessions: Record<string, EftLogDirectoryLike> = {
       'log_2026.03.01_10-00-00_1.2.0.0.47888': createMockDir(
         'log_2026.03.01_10-00-00_1.2.0.0.47888',
         {
@@ -243,13 +269,20 @@ describe('eftLogLiveTailer', () => {
           ),
         }
       ),
-    });
+    };
+    const root = createMockDir('Logs', sessions);
     const tailer = createEftLogLiveTailer();
     const unpinned = await tailer.tick(root, { knownTaskIds: [questA, questB] });
     expect(unpinned.hasMultipleAccounts).toBe(true);
     expect(unpinned.detectedAccountIds.sort()).toEqual(['1111111', '2222222']);
     expect(unpinned.newEvents).toEqual([]);
-    const pinned = await tailer.tick(root, {
+    const newest = 'log_2026.03.01_11-00-00_1.2.0.0.47888';
+    sessions[newest] = createMockDir(newest, {});
+    const waiting = await tailer.tick(root);
+    expect(waiting.sessionName).toBe(unpinned.sessionName);
+    expect(waiting.hasMultipleAccounts).toBe(true);
+    const resumed = createEftLogLiveTailer({ resumeSessionName: waiting.sessionName });
+    const pinned = await resumed.tick(root, {
       preferredAccountId: '1111111',
       knownTaskIds: [questA, questB],
     });

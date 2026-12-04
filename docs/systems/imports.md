@@ -510,15 +510,16 @@ that snapshot. The profile importer derives and saves the level from cumulative 
   transitions (`useAppInitialization`), keeping folder tailing active across SPA navigation while
   serving both guest sessions and signed-in accounts.
 - **Incremental byte-offset tailing (`eftLogLiveTailer`, `eftLogRecordReader.peekPending`, `createEftLogFileParser.snapshot`)**:
-  Each watch tick inspects only the newest non-arena session directory and slices newly appended
-  bytes (`file.slice(offset, file.size)`) per file. `snapshot()` clones parser state and parses any
-  pending record non-destructively without losing partial trailing lines across ticks.
+  Live sync starts with the newest non-Arena session and drains unread bytes from the previous
+  session before advancing. Files are read in bounded slices from their last offset. Routing
+  waits for a complete record. When a session ends with unresolved routing or mode evidence, its
+  original logs remain available through a full rescan, and live sync can continue on new sessions.
 - **Zero-click reload recovery & 1-click fallback**: When `queryPermission({ mode: 'read' })` is
   already `'granted'` (_"Allow on every visit"_), live watching resumes automatically on load with
   zero clicks. When permission is `'prompt'`, the status transitions to `needs_permission` with a
   1-click **Resume Live Sync** action in the top bar indicator and Settings dropzone.
 - **Change detection & cross-tab coordination**: Uses `FileSystemObserver` when supported alongside
-  4-second visible-tab polling and `visibilitychange`/`focus` catch-up ticks. Multiple open tabs
+  4-second polling in the elected tab and `visibilitychange`/`focus` catch-up ticks. Multiple open tabs
   use Web Locks (`tt-eft-live-log-sync`) to hand off the active watcher. Follower tabs send
   pause, pin, and Sync Now changes via `BroadcastChannel` (`tarkovtracker-eft-log-sync`).
 - **Session and save guards**: A batch waits for review when its detected profiles exclude the

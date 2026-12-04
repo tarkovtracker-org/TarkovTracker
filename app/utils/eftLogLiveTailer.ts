@@ -25,6 +25,7 @@ export interface EftLogLiveTailerOptions {
   initialSeenKeys?: Iterable<string>;
   maxSeenKeys?: number;
   sinceTimestamp?: number | null;
+  resumeSessionName?: string | null;
 }
 export interface EftLogLiveTailTickOptions {
   preferredAccountId?: string | null;
@@ -91,6 +92,12 @@ async function collectSessionFiles(
   }
   return collected;
 }
+function needsAccountReview(
+  result: Pick<EftLogLiveTailTickResult, 'detectedAccountIds' | 'hasMultipleAccounts'>,
+  pinned?: string | null
+) {
+  return pinned ? !result.detectedAccountIds.includes(pinned) : result.hasMultipleAccounts;
+}
 function needsCompleteRoute(event: EftQuestImportEvent, routingCutoff: number): boolean {
   return (knownQuestEventTime(event) ?? 0) >= routingCutoff;
 }
@@ -114,9 +121,9 @@ export function createEftLogLiveTailer(options: EftLogLiveTailerOptions = {}) {
     retainBoundedKey(seenEventKeys, key, maxSeenKeys);
   }
   let sinceTimestamp = options.sinceTimestamp ?? null;
-  let activeSessionName: string | null = null;
+  let activeSessionName = options.resumeSessionName ?? null;
   let pendingRead = false;
-  let awaitingRouting = false;
+  let presentedRetiredUnknownMode = false;
   let fileStates = new Map<string, FileTailState>();
   let cachedAccounts: string[] = [];
   let cachedHasMultiple = false;
@@ -134,7 +141,7 @@ export function createEftLogLiveTailer(options: EftLogLiveTailerOptions = {}) {
     cachedAccountPreference = undefined;
     hadSessionRead = false;
     pendingRead = false;
-    awaitingRouting = false;
+    presentedRetiredUnknownMode = false;
   }
   function reset(nextSinceTimestamp?: number | null) {
     activeSessionName = null;
@@ -197,8 +204,12 @@ export function createEftLogLiveTailer(options: EftLogLiveTailerOptions = {}) {
     const previous = sessions[previousIndex];
     if (previous) {
       const drained = await readSession(previous, tickOptions);
-      if (drained.newEvents.length || drained.hasUnknownModeEvents || awaitingRouting)
+      if (drained.newEvents.length || needsAccountReview(drained, tickOptions.preferredAccountId))
         return drained;
+      if (drained.hasUnknownModeEvents && !presentedRetiredUnknownMode) {
+        presentedRetiredUnknownMode = true;
+        return drained;
+      }
     }
     const next = sessions[previousIndex - 1] ?? latest;
     resetSessionState();
@@ -279,10 +290,10 @@ export function createEftLogLiveTailer(options: EftLogLiveTailerOptions = {}) {
       const time = knownQuestEventTime(event);
       return time !== null && time >= sinceTimestamp;
     });
-    awaitingRouting = unread.some((event) => needsCompleteRoute(event, routingCutoff));
-    const needsAccountSelection = preferredAccountId
-      ? !detectedAccountIds.includes(preferredAccountId)
-      : parsed.hasMultipleAccounts;
+    const needsAccountSelection = needsAccountReview(
+      { detectedAccountIds, hasMultipleAccounts: parsed.hasMultipleAccounts },
+      preferredAccountId
+    );
     if (needsAccountSelection) {
       cachedHasUnknownMode = false;
       return {

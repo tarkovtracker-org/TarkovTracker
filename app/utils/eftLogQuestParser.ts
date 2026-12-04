@@ -583,7 +583,7 @@ function updateSourceVersion(
 function pendingRoutingTime(path: string, tail: string): number | null {
   if (!tail || !matchesChannel(path, '(?:application|output|backend)')) return null;
   const [record] = readLogRecords(tail);
-  return eftLogTimestampMillis(record?.timestamp ?? null) ?? 0;
+  return eftLogTimestampMillis(record?.timestamp ?? null);
 }
 /** Adds only quest notifications and mode signals from a batch of complete records. */
 function appendLogText(source: EftParsedLogFile, text: string, budget?: EftLogImportBudget): void {
@@ -632,14 +632,12 @@ export function createEftLogFileParser(name: string, budget?: EftLogImportBudget
         : null,
     };
     const pending = reader.peekPending();
-    const boundary = pending.lastIndexOf('\n') + 1;
-    if (pending) {
-      const complete = pending.slice(0, boundary);
-      updateSourceVersion(cloned, complete);
-      for (const record of readLogRecords(complete)) collectRecordModeSignals(record, cloned);
-      appendSourceNotifications(cloned, pending);
+    if (pending.endsWith('\n')) {
+      appendLogText(cloned, pending);
+      return { ...cloned, pendingRoutingSince: null };
     }
-    return { ...cloned, pendingRoutingSince: pendingRoutingTime(name, pending.slice(boundary)) };
+    if (pending) appendSourceNotifications(cloned, pending);
+    return { ...cloned, pendingRoutingSince: pendingRoutingTime(name, pending) };
   };
   return {
     push: reader.push,

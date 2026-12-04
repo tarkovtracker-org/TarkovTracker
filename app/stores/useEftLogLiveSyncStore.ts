@@ -110,6 +110,7 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
   const folderError = computed(() => folder.error.value);
   const prefs = computed(() => folder.prefs.value);
   let tailer: EftLogLiveTailer | null = null;
+  let sessionToReview: string | null = null;
   let hydrated = false;
   let hydratedOwner: string | null = null;
   let watchGeneration = 0;
@@ -149,8 +150,9 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
     const generation = watchGeneration;
     return () => generation === watchGeneration && ownsUser();
   }
-  function clearPending() {
+  function clearPending(resumeSessionName: string | null = null) {
     tailer = null;
+    sessionToReview = resumeSessionName;
     pendingEvents = [];
     savePending = false;
     pendingAppliedTasks = [];
@@ -163,6 +165,7 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
     tailer = createEftLogLiveTailer({
       initialSeenKeys: folder.prefs.value.recentLiveEventKeys,
       sinceTimestamp: since,
+      resumeSessionName: sessionToReview,
     });
   }
   function broadcast(payload: BroadcastPayload): void {
@@ -459,7 +462,11 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
     if (!ownsSession()) return;
     lastCheckedAt.value = Date.now();
     detectedAccountIds.value = result.detectedAccountIds;
-    if (accountRequiresReview(result)) return holdForReview(result, 'multiple_accounts');
+    if (accountRequiresReview(result)) {
+      sessionToReview = result.sessionName;
+      return holdForReview(result, 'multiple_accounts');
+    }
+    sessionToReview = null;
     queueEvents(result.newEvents);
     if (result.hasUnknownModeEvents) return holdForReview(result, 'unknown_mode');
     await flushEvents(ownership);
@@ -598,7 +605,7 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
     const { liveSyncEnabled: wasEnabled, pinnedAccountId: previousPin } = folder.prefs.value;
     folder.reloadPrefs();
     const { liveSyncEnabled: enabled, pinnedAccountId: pin } = folder.prefs.value;
-    if (pin !== previousPin) clearPending();
+    if (pin !== previousPin) clearPending(sessionToReview);
     if (!enabled) return stopDisabledWatcher(wasEnabled);
     if (
       (!wasEnabled || pin !== previousPin) &&
@@ -764,7 +771,7 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
   function setPinnedAccount(accountId: string | null) {
     if (accountId === folder.prefs.value.pinnedAccountId) return;
     folder.setPinnedAccount(accountId);
-    clearPending();
+    clearPending(sessionToReview);
     if (isLeaderTab.value && folder.directory.value) void startWatching(folder.directory.value);
     publishControl('controls_changed');
   }
