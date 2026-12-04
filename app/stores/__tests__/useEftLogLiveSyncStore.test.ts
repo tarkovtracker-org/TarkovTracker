@@ -614,6 +614,50 @@ describe('useEftLogLiveSyncStore', () => {
       expect(hoisted.tarkovStore.setTaskComplete).toHaveBeenCalledWith(QUEST_1)
     );
   });
+  it('re-reads new events when a pending batch survives pausing an in-flight disk read', async () => {
+    blockedRef.value = true;
+    const files = {
+      'application_000.log':
+        '2026-03-01 10:00:00.000|1.2.0.0.47888|Info|application|Session mode: Regular\n',
+      'push-notifications_000.log': questLine(
+        'evt-pending',
+        QUEST_1,
+        12,
+        '2026-03-01 10:05:00.000'
+      ),
+    };
+    const handle = makeDirHandle('log_2026.03.01_10-00-00_1.2.0.0.47888', files);
+    const values = vi.mocked(handle.values);
+    const readFiles = values.getMockImplementation()!;
+    const reading = Promise.withResolvers<undefined>();
+    const releaseRead = Promise.withResolvers<undefined>();
+    setupRememberedFolder(handle, { liveSyncEnabled: true });
+    const store = useEftLogLiveSyncStore();
+    await store.hydrateOnStartup();
+    await store.syncNow();
+    expect(hoisted.tarkovStore.setTaskComplete).not.toHaveBeenCalled();
+    files['push-notifications_000.log'] += questLine(
+      'evt-overlap',
+      QUEST_2,
+      12,
+      '2026-03-01 10:06:00.000'
+    );
+    values.mockImplementationOnce(async function* () {
+      reading.resolve(undefined);
+      await releaseRead.promise;
+      yield* readFiles();
+    });
+    const tick = store.syncNow();
+    await reading.promise;
+    store.disableLiveSync();
+    releaseRead.resolve(undefined);
+    await tick;
+    blockedRef.value = false;
+    await store.enableLiveSync();
+    await store.syncNow();
+    expect(hoisted.tarkovStore.setTaskComplete).toHaveBeenCalledWith(QUEST_1);
+    expect(hoisted.tarkovStore.setTaskComplete).toHaveBeenCalledWith(QUEST_2);
+  });
   it('skips disk polling on non-leader tabs when another tab holds the Web Lock', async () => {
     const request = vi.fn(
       async (_name: string, _opts: unknown, cb: (lock: Lock | null) => Promise<unknown>) => cb(null)

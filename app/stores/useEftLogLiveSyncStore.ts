@@ -110,7 +110,7 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
   const folderError = computed(() => folder.error.value);
   const prefs = computed(() => folder.prefs.value);
   let tailer: EftLogLiveTailer | null = null;
-  let sessionToReview: string | null = null;
+  let resumeSessionName: string | null = null;
   let hydrated = false;
   let hydratedOwner: string | null = null;
   let watchGeneration = 0;
@@ -150,9 +150,9 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
     const generation = watchGeneration;
     return () => generation === watchGeneration && ownsUser();
   }
-  function clearPending(resumeSessionName: string | null = null) {
+  function clearPending(resumeFrom: string | null = null) {
     tailer = null;
-    sessionToReview = resumeSessionName;
+    resumeSessionName = resumeFrom;
     pendingEvents = [];
     savePending = false;
     pendingAppliedTasks = [];
@@ -165,7 +165,7 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
     tailer = createEftLogLiveTailer({
       initialSeenKeys: folder.prefs.value.recentLiveEventKeys,
       sinceTimestamp: since,
-      resumeSessionName: sessionToReview,
+      resumeSessionName,
     });
   }
   function broadcast(payload: BroadcastPayload): void {
@@ -449,24 +449,31 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
     const applied = await applyDeltaEvents(pendingEvents, ownership);
     if (applied && ownership.ownsSession()) pendingEvents = [];
   }
+  function discardCancelledRead(reader: EftLogLiveTailer, sessionName: string | null) {
+    if (tailer !== reader) return;
+    // The cursor advanced, but the cancelled tick did not queue its events.
+    tailer = null;
+    resumeSessionName = sessionName;
+  }
   async function processTick(handle: EftLogsDirectoryHandle, ownership: TickOwnership) {
     const { ownsSession } = ownership;
     status.value = 'syncing';
     errorMessage.value = null;
     if (!tailer) createTailer();
     const knownTaskIds = metadataStore.tasks?.map((task) => task.id);
-    const result = await tailer!.tick(handle, {
+    const activeTailer = tailer!;
+    const result = await activeTailer.tick(handle, {
       preferredAccountId: folder.prefs.value.pinnedAccountId,
       knownTaskIds: knownTaskIds?.length ? knownTaskIds : undefined,
     });
-    if (!ownsSession()) return;
+    if (!ownsSession()) return discardCancelledRead(activeTailer, result.sessionName);
     lastCheckedAt.value = Date.now();
     detectedAccountIds.value = result.detectedAccountIds;
     if (accountRequiresReview(result)) {
-      sessionToReview = result.sessionName;
+      resumeSessionName = result.sessionName;
       return holdForReview(result, 'multiple_accounts');
     }
-    sessionToReview = null;
+    resumeSessionName = null;
     queueEvents(result.newEvents);
     if (result.hasUnknownModeEvents) return holdForReview(result, 'unknown_mode');
     await flushEvents(ownership);
@@ -605,7 +612,7 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
     const { liveSyncEnabled: wasEnabled, pinnedAccountId: previousPin } = folder.prefs.value;
     folder.reloadPrefs();
     const { liveSyncEnabled: enabled, pinnedAccountId: pin } = folder.prefs.value;
-    if (pin !== previousPin) clearPending(sessionToReview);
+    if (pin !== previousPin) clearPending(resumeSessionName);
     if (!enabled) return stopDisabledWatcher(wasEnabled);
     if (
       (!wasEnabled || pin !== previousPin) &&
@@ -771,7 +778,7 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
   function setPinnedAccount(accountId: string | null) {
     if (accountId === folder.prefs.value.pinnedAccountId) return;
     folder.setPinnedAccount(accountId);
-    clearPending(sessionToReview);
+    clearPending(resumeSessionName);
     if (isLeaderTab.value && folder.directory.value) void startWatching(folder.directory.value);
     publishControl('controls_changed');
   }
