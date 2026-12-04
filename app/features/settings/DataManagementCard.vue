@@ -902,7 +902,6 @@
   import { getImportCooldownRemainingMs } from '@/utils/tarkovDevImportCooldown';
   import { resolveTarkovDevProfileSource } from '@/utils/tarkovDevProfileSource';
   import { buildTarkovDevProfileUrl } from '@/utils/tarkovDevProfileUrl';
-  import { getCurrentSupabaseUserId } from '@/utils/userScopedStorage';
   import type { BackupImportTargetModes } from '@/composables/useDataBackup';
   const TARKOV_DEV_ARENA_MODE = 'arena' as const;
   type DataManagementView = 'all' | 'imports' | 'backup' | 'eft-logs' | 'tarkov-dev';
@@ -915,8 +914,8 @@
   };
   const { locale, t } = useI18n({ useScope: 'global' });
   const runtimeConfig = useRuntimeConfig();
-  const nuxtApp = useNuxtApp();
-  const readEftLogsOwner = () => nuxtApp.runWithContext(getCurrentSupabaseUserId);
+  const { $supabase } = useNuxtApp();
+  const readEftLogsOwner = () => $supabase?.user?.id || null;
   const props = withDefaults(
     defineProps<{
       session?: DataManagementSession;
