@@ -542,16 +542,20 @@
       },
     });
   });
+  const retryFailedSharedMode = (mode: GameMode): boolean => {
+    const profileId = sharedUserId.value;
+    if (!profileId || !sharedProfileError.value || sharedMode.value !== mode) return false;
+    void loadSharedProfile(profileId, mode);
+    return true;
+  };
   const selectProfileMode = (mode: GameMode) => {
-    if (!canSelectProfileMode(mode)) return;
+    if (!canSelectProfileMode(mode) || retryFailedSharedMode(mode)) return;
     const handle = sharedHandle.value;
     if (!handle) {
       selectedMode.value = mode;
       return;
     }
-    if (route.params.mode === mode && sharedProfileError.value) {
-      void loadSharedProfile(`@${handle}`, mode);
-    } else if (selectedMode.value !== mode || sharedProfileError.value) {
+    if (selectedMode.value !== mode || sharedProfileError.value) {
       void router.replace(profileHandlePath(handle, mode));
     }
   };
