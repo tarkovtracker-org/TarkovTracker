@@ -124,7 +124,7 @@
   </UContainer>
 </template>
 <script setup lang="ts">
-  import { useDebounceFn } from '@vueuse/core';
+  import { useDebounceFn, useNow } from '@vueuse/core';
   import PageHeader from '@/components/ui/PageHeader.vue';
   import {
     canSortAscending,
@@ -197,7 +197,6 @@
   /** Immutable snapshot pages never change, so a per-version cache is safe. */
   const pageCache = new Map<string, LeaderboardRanking[]>();
   let inFlight: AbortController | null = null;
-  let requestId = 0;
   const searchTerm = computed(() => searchQuery.value.trim().toLowerCase());
   /** The feed is only re-read once typing pauses; filtering itself stays instant. */
   const fetchTerm = shallowRef(searchTerm.value);
@@ -276,9 +275,11 @@
     };
   });
   const publishedExact = computed(() => dateFormat.value.format(manifest.value?.published ?? 0));
-  const publishedRelative = computed(() =>
-    formatRelativeTime(manifest.value?.published ?? Date.now(), Date.now(), locale.value)
-  );
+  const now = useNow({ interval: 60_000 });
+  const publishedRelative = computed(() => {
+    const reference = now.value.getTime();
+    return formatRelativeTime(manifest.value?.published ?? reference, reference, locale.value);
+  });
   const eligibility = computed(() => {
     if (board.metric === 'kd') return t('page.leaderboards.kd_note');
     if (board.metric === 'pmc_kd') return t('page.leaderboards.pmc_kd_note');
@@ -323,14 +324,17 @@
     return `${board.mode}/${board.side}/${board.metric}`;
   }
   function rankingUrls(): string[] {
-    if (!baseUrl || !manifest.value || boardPages.value === 0) return [];
+    if (!manifest.value || boardPages.value === 0) return [];
     const root = `${baseUrl}/snapshots/${manifest.value.version}/${boardKey()}`;
-    const orderSuffix = sortOrder.value === 'asc' ? '/asc' : '';
+    const rankedPath = sortOrder.value === 'asc' ? `${root}/asc` : root;
+    return rankingPageUrls(rankedPath);
+  }
+  function rankingPageUrls(rankedPath: string) {
     if (fetchTerm.value === '')
-      return [`${root}${orderSuffix}/${Math.min(page.value, boardPages.value)}.json`];
+      return [`${rankedPath}/${Math.min(page.value, boardPages.value)}.json`];
     return Array.from(
       { length: boardPages.value },
-      (_, index) => `${root}${orderSuffix}/${index + 1}.json`
+      (_, index) => `${rankedPath}/${index + 1}.json`
     );
   }
   /** Changes whenever the feed request would differ, so nothing is fetched twice. */
@@ -346,25 +350,24 @@
     inFlight?.abort();
     inFlight = null;
   }
-  async function load() {
+  function load() {
     abortInFlight();
-    const id = ++requestId;
     const urls = rankingUrls();
     rows.value = [];
-    if (urls.length === 0) {
-      state.value = manifest.value && boardPages.value === 0 ? 'empty' : 'loading';
-      return;
-    }
-    state.value = 'loading';
+    state.value = manifestReady.value && urls.length === 0 ? 'empty' : 'loading';
+    if (urls.length) return loadPages(urls);
+  }
+  async function loadPages(urls: string[]) {
     const controller = new AbortController();
     inFlight = controller;
     try {
       const pages = await Promise.all(urls.map((url) => fetchPage(url, controller.signal)));
-      if (id !== requestId) return;
+      if (controller.signal.aborted) return;
       rows.value = pages.flat();
       state.value = 'ready';
     } catch {
-      if (id !== requestId) return;
+      if (controller.signal.aborted) return;
+      controller.abort();
       state.value = 'error';
     } finally {
       if (inFlight === controller) inFlight = null;
@@ -414,10 +417,7 @@
    */
   function applyReconciliation() {
     if (!manifest.value) return;
-    const reconciled = reconcileBoard(board, hasBoard.value);
-    if (reconciled.side !== board.side) board.side = reconciled.side;
-    if (reconciled.metric !== board.metric) board.metric = reconciled.metric;
-    if (reconciled.order !== board.order) board.order = reconciled.order;
+    Object.assign(board, reconcileBoard(board, hasBoard.value));
   }
   /** Scope changes start a new board, so the reader always lands on its first page. */
   function setBoard<K extends keyof LeaderboardBoard>(key: K, value: LeaderboardBoard[K]) {

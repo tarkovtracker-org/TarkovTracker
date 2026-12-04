@@ -64,6 +64,11 @@ export const canSortAscending = (
   metric: LeaderboardMetric,
   hasBoard: BoardLookup
 ): boolean => hasBoard(`${boardKey(mode, side, metric)}/asc`);
+function reconcileSide(candidate: LeaderboardBoard, hasBoard: BoardLookup): LeaderboardSide {
+  return candidate.side === 'total' && !hasTotalScope(candidate.mode, hasBoard)
+    ? 'pmc'
+    : candidate.side;
+}
 /**
  * A shared link can name a scope, metric, or order the current snapshot no
  * longer publishes. Fall back to the closest published board instead of
@@ -73,14 +78,10 @@ export const reconcileBoard = (
   candidate: LeaderboardBoard,
   hasBoard: BoardLookup
 ): LeaderboardBoard => {
-  const side =
-    candidate.side === 'total' && !hasTotalScope(candidate.mode, hasBoard) ? 'pmc' : candidate.side;
+  const side = reconcileSide(candidate, hasBoard);
   const metrics = metricsForBoard(candidate.mode, side, hasBoard);
   const metric = metrics.includes(candidate.metric) ? candidate.metric : (metrics[0] ?? 'kd');
-  const order =
-    candidate.order === 'asc' && !canSortAscending(candidate.mode, side, metric, hasBoard)
-      ? 'desc'
-      : candidate.order;
+  const order = canSortAscending(candidate.mode, side, metric, hasBoard) ? candidate.order : 'desc';
   return { mode: candidate.mode, side, metric, order };
 };
 export const DEFAULT_BOARD: LeaderboardBoard = {

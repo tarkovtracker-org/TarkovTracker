@@ -101,7 +101,7 @@ function mountLeaderboard(
     totals: { pvp: total, pve: total, seasonal: total },
     pages,
   };
-  const fetchRankings = vi.fn(async (url: string) => {
+  const fetchRankings = vi.fn(async (url: string, _options?: { signal?: AbortSignal }) => {
     if (url === `${baseUrl}/twitch-channels.json`) return loadChannels();
     if (url === `${baseUrl}/manifest.json`) return manifest;
     if (url.startsWith(`${snapshot}/`)) {
@@ -309,6 +309,24 @@ describe('leaderboard states', () => {
     expect(wrapper.findAll('tbody tr[aria-hidden="true"]').length).toBeGreaterThan(0);
     await flushPromises();
     expect(table.props('state')).toBe('ready');
+  });
+  it('cancels sibling snapshot requests when one page fails during search', async () => {
+    searchState.query.value = 'player';
+    const pending = Promise.withResolvers<typeof rows>();
+    const { wrapper, fetchRankings } = mountLeaderboard(undefined, { 'pvp/pmc/kd': 2 });
+    let sibling: AbortSignal | undefined;
+    fetchRankings.mockRejectedValueOnce(new Error('page unavailable'));
+    fetchRankings.mockImplementationOnce(async (_url, options) => {
+      sibling = options?.signal;
+      return pending.promise;
+    });
+    try {
+      await flushPromises();
+      expect(wrapper.getComponent(LeaderboardTable).props('state')).toBe('error');
+      expect(sibling?.aborted).toBe(true);
+    } finally {
+      pending.resolve([]);
+    }
   });
   it('keeps the table shell and offers a retry when a page request fails', async () => {
     const { wrapper, fetchRankings } = mountLeaderboard(undefined, { 'pvp/pmc/kd': 2 });
