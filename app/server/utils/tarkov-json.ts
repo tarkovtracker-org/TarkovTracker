@@ -16,6 +16,7 @@ import {
 } from '@/utils/taskRequirements';
 import type { ValidGameMode } from '@/server/utils/tarkov-cache-config';
 import type {
+  Craft,
   FinishRewards,
   HideoutStation,
   ObjectiveEquipment,
@@ -63,7 +64,8 @@ const HIDEOUT_SKILL_REQUIREMENT_SKILLS: Record<string, { id: string; name: strin
   },
 };
 type JsonRecord = Record<string, unknown>;
-export type TarkovJsonEndpoint = 'hideout' | 'items' | 'maps' | 'season' | 'tasks' | 'traders';
+export type TarkovJsonEndpoint =
+  'crafts' | 'hideout' | 'items' | 'maps' | 'season' | 'tasks' | 'traders';
 type TarkovJsonEnvelope<T = unknown> = {
   data: T;
   translations?: string[];
@@ -923,6 +925,26 @@ function adaptHideoutRequirement(raw: unknown, context: AdapterContext) {
     trader: raw.trader ? adaptTraderRef(raw.trader, context) : undefined,
   });
 }
+function adaptCraftQuestItem(raw: JsonRecord, context: AdapterContext) {
+  return adaptHideoutRequirement(
+    { ...raw, count: raw.count ?? 1, consumed: raw.consumed === true },
+    context
+  );
+}
+function adaptHideoutCraft(craft: JsonRecord, context: AdapterContext) {
+  return compactObject({
+    ...craft,
+    requiredItems: Array.isArray(craft.requiredItems)
+      ? craft.requiredItems.map((item) => adaptHideoutRequirement(item, context))
+      : [],
+    requiredQuestItems: Array.isArray(craft.requiredQuestItems)
+      ? craft.requiredQuestItems.filter(isRecord).map((item) => adaptCraftQuestItem(item, context))
+      : undefined,
+    rewardItems: Array.isArray(craft.rewardItems)
+      ? craft.rewardItems.map((item) => adaptHideoutRequirement(item, context))
+      : [],
+  });
+}
 function adaptHideoutStation(raw: JsonRecord, context: AdapterContext): HideoutStation {
   return compactObject({
     ...raw,
@@ -952,17 +974,7 @@ function adaptHideoutStation(raw: JsonRecord, context: AdapterContext): HideoutS
                 )
               : [],
             crafts: Array.isArray(level.crafts)
-              ? level.crafts.filter(isRecord).map((craft) =>
-                  compactObject({
-                    ...craft,
-                    requiredItems: Array.isArray(craft.requiredItems)
-                      ? craft.requiredItems.map((item) => adaptHideoutRequirement(item, context))
-                      : [],
-                    rewardItems: Array.isArray(craft.rewardItems)
-                      ? craft.rewardItems.map((item) => adaptHideoutRequirement(item, context))
-                      : [],
-                  })
-                )
+              ? level.crafts.filter(isRecord).map((craft) => adaptHideoutCraft(craft, context))
               : [],
           })
         )
@@ -1104,21 +1116,74 @@ export function adaptTaskRewardsResponse(
     },
   };
 }
+function readUpstreamCrafts(payload: unknown) {
+  if (!Array.isArray(payload) || payload.length === 0) {
+    throw new Error('Missing upstream hideout recipes');
+  }
+  const crafts = new Map<string, JsonRecord>();
+  for (const raw of payload as unknown[]) {
+    const id = stringId(raw);
+    if (!isRecord(raw) || !id || crafts.has(id)) {
+      throw new Error('Invalid or duplicate upstream hideout recipe');
+    }
+    if (!isRecord(raw.productItem) || !stringId(raw.productItem.item)) {
+      throw new Error(`Missing product for hideout recipe ${id}`);
+    }
+    crafts.set(id, raw);
+  }
+  return crafts;
+}
+const craftLocation = (station: unknown, level: unknown) => `${station}:${level}`;
+function attachUpstreamCrafts(
+  stations: HideoutStation[],
+  payload: unknown,
+  context: AdapterContext
+) {
+  const crafts = readUpstreamCrafts(payload);
+  const locations = new Map(
+    stations.flatMap((station) =>
+      station.levels.map(
+        (level) =>
+          [craftLocation(station.id, level.level), { level, incoming: [] as Craft[] }] as const
+      )
+    )
+  );
+  for (const [id, { productItem, ...craft }] of crafts) {
+    const location = locations.get(craftLocation(craft.station, craft.level));
+    if (!location) throw new Error(`Unknown station or level for hideout recipe ${id}`);
+    const rawUnlock = readRecordRef(craft.taskUnlock);
+    const taskUnlock = stringId(rawUnlock) ? rawUnlock : null;
+    const adapted = adaptHideoutCraft(
+      {
+        ...craft,
+        rewardItems: [productItem],
+        taskUnlock,
+        unlockState: taskUnlock ? 'task' : 'unknown',
+      },
+      context
+    );
+    location.incoming.push(adapted as Craft);
+  }
+  for (const { level, incoming } of locations.values()) {
+    level.crafts = [...level.crafts.filter((craft) => !crafts.has(craft.id)), ...incoming];
+  }
+}
 export function adaptHideoutResponse(
   hideoutPayload: unknown,
   options: {
+    craftsPayload?: unknown;
     itemsPayload?: JsonItemsPayload;
     tradersPayload?: unknown;
   } = {}
 ): { data: TarkovHideoutQueryResult } {
   const context = buildContext({ ...options, hideoutPayload });
-  return {
-    data: {
-      hideoutStations: toRecordArray(hideoutPayload).map((station) =>
-        adaptHideoutStation(station, context)
-      ),
-    },
-  };
+  const hideoutStations = toRecordArray(hideoutPayload).map((station) =>
+    adaptHideoutStation(station, context)
+  );
+  if (options.craftsPayload !== undefined) {
+    attachUpstreamCrafts(hideoutStations, options.craftsPayload, context);
+  }
+  return { data: { hideoutStations } };
 }
 export function adaptPrestigeResponse(
   tasksPayload: JsonTasksPayload,
@@ -1244,13 +1309,14 @@ export function createTarkovJsonTaskRewardsFetcher(options: TarkovJsonOptions) {
 export function createTarkovJsonHideoutFetcher(options: TarkovJsonOptions) {
   return async () => {
     try {
-      const [hideoutPayload, tradersPayload] = await Promise.all([
+      const [hideoutPayload, tradersPayload, craftsPayload] = await Promise.all([
         fetchTarkovJsonEndpoint<unknown>('hideout', options),
         fetchTarkovJsonEndpoint<unknown>('traders', options),
+        fetchTarkovJsonEndpoint<unknown>('crafts', options),
       ]);
-      return adaptHideoutResponse(hideoutPayload, { tradersPayload });
+      return adaptHideoutResponse(hideoutPayload, { tradersPayload, craftsPayload });
     } catch (error) {
-      logger.error('Failed to build hideout payload from hideout and traders', { error });
+      logger.error('Failed to build hideout payload from stations, traders and crafts', { error });
       throw error;
     }
   };
