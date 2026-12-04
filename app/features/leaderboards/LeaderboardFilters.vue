@@ -92,16 +92,20 @@
   </div>
 </template>
 <script setup lang="ts">
-  import { LEADERBOARD_SIDES, type LeaderboardSide } from '@/features/leaderboards/boards';
+  import {
+    LEADERBOARD_SIDES,
+    type LeaderboardMetric,
+    type LeaderboardSide,
+  } from '@/features/leaderboards/boards';
   import { GAME_MODE_VALUES, type GameMode } from '@/utils/constants';
   const props = defineProps<{
-    metrics: string[];
+    metrics: LeaderboardMetric[];
     /** The combined scope stays visible but inert until the manifest publishes it. */
     totalAvailable: boolean;
   }>();
   const mode = defineModel<GameMode>('mode', { required: true });
   const side = defineModel<LeaderboardSide>('side', { required: true });
-  const metric = defineModel<string>('metric', { required: true });
+  const metric = defineModel<LeaderboardMetric>('metric', { required: true });
   const query = defineModel<string>('query', { required: true });
   const { t } = useI18n({ useScope: 'global' });
   const FIELD_LABEL_CLASS = 'text-muted text-xs font-medium';

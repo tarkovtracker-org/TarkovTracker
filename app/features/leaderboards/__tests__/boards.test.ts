@@ -32,6 +32,13 @@ describe('leaderboard board catalog', () => {
     expect(hasTotalScope('pvp', empty)).toBe(false);
     expect(metricsForBoard('pvp', 'pmc', empty)).toEqual([]);
   });
+  it('enables Total only when at least one combined metric has data', () => {
+    const emptyTotal = createBoardLookup({ 'pvp/total/kd': 0 });
+    const partialTotal = createBoardLookup({ 'pvp/total/kd': 0, 'pvp/total/kills': 1 });
+    expect(hasTotalScope('pvp', emptyTotal)).toBe(false);
+    expect(hasTotalScope('pvp', partialTotal)).toBe(true);
+    expect(metricsForBoard('pvp', 'total', partialTotal)).toEqual(['kills']);
+  });
   it('only offers metrics, scopes, and orders the manifest publishes', () => {
     expect(metricsForBoard('pvp', 'pmc', hasBoard)).toEqual(['kd', 'raids', 'xp']);
     expect(metricsForBoard('pve', 'pmc', hasBoard)).toEqual(['kd']);

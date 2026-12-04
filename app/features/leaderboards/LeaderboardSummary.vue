@@ -53,7 +53,7 @@
           </span>
           <span aria-hidden="true">&nbsp;·&nbsp;</span>
           <AppTooltip :text="t('page.leaderboards.published', { date: publishedExact })">
-            <span>
+            <span tabindex="0">
               {{ t('page.leaderboards.published_relative', { relative: publishedRelative }) }}
             </span>
           </AppTooltip>

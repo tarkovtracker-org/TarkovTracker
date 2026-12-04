@@ -7,9 +7,9 @@ link reproduces the exact board, page, and search a reader shared, and browser
 back and forward move between boards. `app/features/leaderboards/boards.ts`
 reads which scopes, metrics, and orders the manifest actually publishes: a link
 naming a board the current snapshot dropped falls back to the closest published
-board instead of rendering an empty page, and a scope the snapshot does not
-publish (currently the combined PMC + Scav scope) stays visible but inert with a
-tooltip explaining why.
+board where available. A PMC or Scav scope with zero published pages shows
+an empty state. The combined PMC + Scav scope remains disabled until the
+manifest lists at least one page for one of its metrics.
 
 The page downloads one ranking page and swaps in skeleton rows, never a collapsed
 layout. Player search loads all published pages of the selected board after a

@@ -13,7 +13,7 @@ const baseUrl = 'https://leaderboards.example';
 const version = 'abcdef123456abcdef123456';
 const snapshot = `${baseUrl}/snapshots/${version}`;
 const rows = [{ id: 1448970, name: 'Glorious', rank: 1, raids: 120, updated: 0, value: 5 }];
-const routeState = vi.hoisted(() => ({ options: null as unknown }));
+const routeState = vi.hoisted(() => ({ options: null as unknown, copy: vi.fn() }));
 const searchState = vi.hoisted(() => ({ query: null as unknown as { value: string } }));
 const accountState = vi.hoisted(() => ({ tarkovUid: null as number | null }));
 mockNuxtImport('useRuntimeConfig', () => () => ({ public: { leaderboardBaseUrl: baseUrl } }));
@@ -38,7 +38,7 @@ mockNuxtImport('useRouteSearchQuery', () => () => {
     },
   };
 });
-mockNuxtImport('useCopyToClipboard', () => () => ({ copyToClipboard: vi.fn() }));
+mockNuxtImport('useCopyToClipboard', () => () => ({ copyToClipboard: routeState.copy }));
 vi.mock('@/stores/useTarkov', () => ({
   useTarkovStore: () => ({ getTarkovUid: () => accountState.tarkovUid }),
 }));
@@ -55,6 +55,7 @@ const routeOptions = () => routeState.options as RouteOptions;
 afterEach(() => {
   vi.unstubAllGlobals();
   routeState.options = null;
+  routeState.copy.mockClear();
   searchState.query.value = '';
   accountState.tarkovUid = null;
 });
@@ -62,7 +63,7 @@ beforeEach(() => {
   searchState.query ??= ref('');
 });
 const globalStubs = {
-  PageHeader: true,
+  PageHeader: { template: '<header><slot name="actions" /></header>' },
   UAlert: { template: '<div role="alert"><slot name="actions" /></div>' },
   UBadge: { template: '<span><slot /></span>' },
   UButton: {
@@ -323,16 +324,70 @@ describe('leaderboard states', () => {
     expect(table.props('state')).toBe('ready');
   });
   it('reports an empty board without a search action', async () => {
-    const { wrapper } = mountLeaderboard(undefined, { 'pvp/scav/kd': 0 });
+    const { wrapper, fetchRankings } = mountLeaderboard(undefined, {
+      'pvp/pmc/kd': 1,
+      'pvp/scav/kd': 0,
+    });
     await flushPromises();
+    expect(wrapper.getComponent(LeaderboardTable).props('state')).toBe('ready');
+    const callsBefore = fetchRankings.mock.calls.length;
     await wrapper.get('[data-testid="leaderboard-side-scav"]').trigger('click');
     await flushPromises();
+    expect(routeOptions().onStoreToRoute().side).toBe('scav');
+    expect(fetchRankings).toHaveBeenCalledTimes(callsBefore);
     const table = wrapper.getComponent(LeaderboardTable);
     expect(table.props('state')).toBe('empty');
     expect(table.props('noticeAction')).toBeUndefined();
   });
 });
 describe('leaderboard shared links', () => {
+  it('copies the live board and search values before the route has caught up', async () => {
+    const { wrapper } = mountLeaderboard(undefined, { 'pvp/scav/raids': 1 });
+    await flushPromises();
+    await wrapper.get('[data-testid="leaderboard-side-scav"]').trigger('click');
+    await wrapper.get('#leaderboard-player-search').setValue('player name');
+    const copy = wrapper
+      .findAll('button')
+      .find((button) => button.text() === 'page.leaderboards.copy_link');
+    expect(copy).toBeDefined();
+    await copy!.trigger('click');
+    const url = new URL(routeState.copy.mock.calls[0]?.[0] as string);
+    expect(url.searchParams.get('side')).toBe('scav');
+    expect(url.searchParams.get('stat')).toBe('raids');
+    expect(url.searchParams.get('q')).toBe('player name');
+  });
+  it('searches across the snapshot when opened directly with a search query', async () => {
+    searchState.query.value = 'second';
+    const target = { ...rows[0]!, id: 42, name: 'Second page', rank: 101 };
+    const { wrapper, fetchRankings } = mountLeaderboard(
+      undefined,
+      { 'pvp/pmc/kd': 2 },
+      { 'pvp/pmc/kd/2.json': [target] }
+    );
+    await flushPromises();
+    const table = wrapper.getComponent(LeaderboardTable);
+    expect(table.props('state')).toBe('ready');
+    expect(table.props('rows')).toEqual([target]);
+    expect(fetchRankings).toHaveBeenCalledWith(`${snapshot}/pvp/pmc/kd/2.json`, expect.anything());
+  });
+  it('clamps a page change within an already loaded board', async () => {
+    const { wrapper, fetchRankings } = mountLeaderboard(undefined, { 'pvp/pmc/kd': 3 });
+    await flushPromises();
+    routeOptions().onRouteToStore({
+      mode: 'pvp',
+      side: 'pmc',
+      stat: 'kd',
+      order: 'desc',
+      page: 999,
+    });
+    await flushPromises();
+    expect(fetchRankings).toHaveBeenLastCalledWith(
+      `${snapshot}/pvp/pmc/kd/3.json`,
+      expect.anything()
+    );
+    expect(routeOptions().onStoreToRoute().page).toBe(3);
+    expect(wrapper.getComponent(LeaderboardTable).props('state')).toBe('ready');
+  });
   it('adopts the board named by the route and moves the page selector', async () => {
     const { wrapper, fetchRankings } = mountLeaderboard(undefined, {
       'pve/scav/kills': 3,

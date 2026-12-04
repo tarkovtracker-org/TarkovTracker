@@ -13,6 +13,8 @@ describe('formatRelativeTime', () => {
     expect(formatRelativeTime(ago(2 * HOUR), now, 'en')).toBe('2 hr. ago');
     expect(formatRelativeTime(ago(3 * DAY), now, 'en')).toBe('3 days ago');
     expect(formatRelativeTime(ago(40 * DAY), now, 'en')).toBe('last mo.');
+    expect(formatRelativeTime(ago(59 * DAY), now, 'en')).toBe('last mo.');
+    expect(formatRelativeTime(now + 59 * DAY, now, 'en')).toBe('next mo.');
     expect(formatRelativeTime(ago(400 * DAY), now, 'en')).toBe('last yr.');
   });
   it('names yesterday and tomorrow instead of a day count', () => {

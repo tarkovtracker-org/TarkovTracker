@@ -62,144 +62,38 @@
           </tr>
         </thead>
         <tbody class="divide-default divide-y">
-          <template v-if="state === 'loading'">
-            <tr v-for="index in skeletonRows" :key="`skeleton-${index}`" aria-hidden="true">
-              <td class="px-2 py-3 sm:px-3">
-                <div
-                  class="bg-surface-700/60 ml-auto h-3 w-6 animate-pulse rounded-sm motion-reduce:animate-none"
-                />
-              </td>
-              <td class="px-2 py-3 sm:px-3">
-                <div
-                  class="bg-surface-700/60 h-3 animate-pulse rounded-sm motion-reduce:animate-none"
-                  :class="NAME_SKELETON_WIDTHS[index % NAME_SKELETON_WIDTHS.length]"
-                />
-              </td>
-              <td v-if="showRaids" class="hidden px-2 py-3 sm:table-cell sm:px-3">
-                <div
-                  class="bg-surface-700/60 ml-auto h-3 w-10 animate-pulse rounded-sm motion-reduce:animate-none"
-                />
-              </td>
-              <td class="px-2 py-3 sm:px-3">
-                <div
-                  class="bg-surface-700/60 ml-auto h-3 w-12 animate-pulse rounded-sm motion-reduce:animate-none"
-                />
-              </td>
-              <td class="hidden px-3 py-3 lg:table-cell">
-                <div
-                  class="bg-surface-700/60 ml-auto h-3 w-14 animate-pulse rounded-sm motion-reduce:animate-none"
-                />
-              </td>
-            </tr>
-          </template>
-          <tr v-else-if="state !== 'ready'">
-            <td :colspan="columnCount" class="px-4 py-10">
-              <div class="flex flex-col items-center gap-3 text-center">
-                <UIcon
-                  :name="
-                    state === 'error' ? 'i-mdi-cloud-alert-outline' : 'i-mdi-account-search-outline'
-                  "
-                  class="text-muted size-8"
-                  aria-hidden="true"
-                />
-                <div class="space-y-1">
-                  <p class="text-surface-100 text-sm font-medium">{{ noticeTitle }}</p>
-                  <p v-if="noticeDescription" class="text-surface-400 text-xs">
-                    {{ noticeDescription }}
-                  </p>
-                </div>
-                <UButton
-                  v-if="noticeAction"
-                  color="neutral"
-                  variant="soft"
-                  size="sm"
-                  :icon="state === 'error' ? 'i-mdi-refresh' : 'i-mdi-close'"
-                  :label="noticeAction"
-                  @click="state === 'error' ? emit('retry') : emit('clearSearch')"
-                />
-              </div>
-            </td>
-          </tr>
-          <tr
+          <LeaderboardTableStatus
+            v-if="state !== 'ready'"
+            :state="state"
+            :show-raids="showRaids"
+            :column-count="columnCount"
+            :notice-title="noticeTitle"
+            :notice-description="noticeDescription"
+            :notice-action="noticeAction"
+            @retry="emit('retry')"
+            @clear-search="emit('clearSearch')"
+          />
+          <LeaderboardRow
             v-for="row in rows"
             v-else
             :key="row.id"
-            class="hover:bg-state-hover transition-colors"
-            :class="{ 'bg-primary-500/10': isOwnRow(row) }"
-          >
-            <td class="px-2 py-1.5 text-right align-middle tabular-nums sm:px-3">
-              <span :class="rankClasses(row.rank)">
-                {{ numberFormat.format(row.rank) }}
-              </span>
-            </td>
-            <td class="min-w-0 px-2 py-1.5 align-middle sm:px-3">
-              <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
-                <a
-                  :href="profileUrl(row.id)"
-                  class="text-primary inline-flex min-w-0 items-center gap-1 font-medium hover:underline focus-visible:underline"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  <span class="truncate">{{ row.name }}</span>
-                  <UIcon
-                    name="i-mdi-open-in-new"
-                    class="size-3 shrink-0 opacity-60"
-                    aria-hidden="true"
-                  />
-                </a>
-                <UBadge v-if="isOwnRow(row)" color="primary" variant="subtle" size="sm">
-                  {{ t('page.leaderboards.you') }}
-                </UBadge>
-                <ul v-if="socialLinks.has(row.id)" class="flex min-w-0 flex-wrap gap-x-2">
-                  <li v-for="link in socialLinks.get(row.id)" :key="link.href">
-                    <a
-                      :href="link.href"
-                      :aria-label="
-                        t('page.leaderboards.social_link', {
-                          platform: link.platform,
-                          handle: link.handle,
-                        })
-                      "
-                      class="group text-muted hover:text-primary focus-visible:text-primary inline-flex items-center gap-1 text-xs whitespace-nowrap hover:underline focus-visible:underline"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      <UIcon
-                        :name="link.icon"
-                        class="text-twitch/75 group-hover:text-twitch group-focus-visible:text-twitch size-3 shrink-0"
-                        aria-hidden="true"
-                      />
-                      {{ link.handle }}
-                    </a>
-                  </li>
-                </ul>
-              </div>
-            </td>
-            <td
-              v-if="showRaids"
-              class="text-muted hidden px-2 py-1.5 text-right align-middle text-xs tabular-nums sm:table-cell sm:px-3"
-            >
-              {{ row.raids === undefined ? '—' : numberFormat.format(row.raids) }}
-            </td>
-            <td class="px-2 py-1.5 text-right align-middle font-semibold tabular-nums sm:px-3">
-              {{ formatValue(row.value) }}
-            </td>
-            <td
-              class="text-muted hidden px-3 py-1.5 text-right align-middle text-xs whitespace-nowrap lg:table-cell"
-            >
-              <time :datetime="isoDate(row.updated)" :title="exactDate(row.updated)">
-                {{ relativeDate(row.updated) }}
-              </time>
-            </td>
-          </tr>
+            :row="row"
+            :social-links="socialLinks.get(row.id) ?? []"
+            :mode="mode"
+            :own="row.id === ownPlayerId"
+            :show-raids="showRaids"
+            :date-format="dateFormat"
+            :number-format="numberFormat"
+            :format-value="formatValue"
+          />
         </tbody>
       </table>
     </div>
   </div>
 </template>
 <script setup lang="ts">
-  import { formatRelativeTime } from '@/utils/formatters';
-  import { buildTarkovDevProfileUrl } from '@/utils/tarkovDevProfileUrl';
+  import LeaderboardRow from '@/features/leaderboards/LeaderboardRow.vue';
+  import LeaderboardTableStatus from '@/features/leaderboards/LeaderboardTableStatus.vue';
   import type { PlayerSocialLink } from '@/features/leaderboards/socialLinks';
   import type {
     LeaderboardRanking,
@@ -241,30 +135,11 @@
     clearSearch: [];
     retry: [];
   }>();
-  const { t, locale } = useI18n({ useScope: 'global' });
-  const skeletonRows = 12;
+  const { t } = useI18n({ useScope: 'global' });
   /** The raid counter repeats the ranked value on the raids board. */
   const showRaids = computed(() => props.metric !== 'raids');
   const columnCount = computed(() => (showRaids.value ? 5 : 4));
-  /** Varying widths keep the placeholder from reading as a progress bar. */
-  const NAME_SKELETON_WIDTHS = ['w-40', 'w-28', 'w-52', 'w-36', 'w-32', 'w-44'];
   const sortLabel = computed(() =>
     props.sortOrder === 'asc' ? t('page.leaderboards.sort_desc') : t('page.leaderboards.sort_asc')
   );
-  const isOwnRow = (row: LeaderboardRanking) =>
-    props.ownPlayerId !== null && row.id === props.ownPlayerId;
-  const profileUrl = (id: number) => buildTarkovDevProfileUrl(id, props.mode);
-  /** Top three ranks carry a themed tone that stays legible in the light palette. */
-  const rankClasses = (rank: number): string => {
-    const base =
-      'inline-flex min-w-7 justify-end rounded-sm border px-1.5 py-0.5 text-xs font-bold tabular-nums';
-    if (rank === 1) return `${base} border-warning-500/40 bg-warning-500/15 text-warning-300`;
-    if (rank === 2) return `${base} border-surface-500/50 bg-surface-600/25 text-surface-100`;
-    if (rank === 3) return `${base} border-primary-500/40 bg-primary-500/10 text-primary-300`;
-    return 'text-muted text-xs';
-  };
-  const isoDate = (timestamp: number) => new Date(timestamp).toISOString();
-  const exactDate = (timestamp: number) => props.dateFormat.format(timestamp);
-  const relativeDate = (timestamp: number) =>
-    formatRelativeTime(timestamp, Date.now(), locale.value);
 </script>

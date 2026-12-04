@@ -80,7 +80,8 @@
           v-if="pageCount > 1"
           v-model="page"
           compact
-          :total="totalRows"
+          :row-count="displayRows.length"
+          :exact-total="exactTotalRows"
           :page-size="PAGE_SIZE"
           :page-count="pageCount"
           :number-format="numberFormat"
@@ -109,9 +110,10 @@
           />
         </div>
         <LeaderboardPagination
-          v-if="pageCount > 1"
+          v-if="pageCount > 1 && tableState === 'ready'"
           v-model="page"
-          :total="totalRows"
+          :row-count="displayRows.length"
+          :exact-total="exactTotalRows"
           :page-size="PAGE_SIZE"
           :page-count="pageCount"
           :number-format="numberFormat"
@@ -134,6 +136,7 @@
     metricsForBoard,
     reconcileBoard,
     type LeaderboardBoard,
+    type LeaderboardMetric,
     type LeaderboardSide,
   } from '@/features/leaderboards/boards';
   import LeaderboardFilters from '@/features/leaderboards/LeaderboardFilters.vue';
@@ -162,7 +165,7 @@
   type LeaderboardRouteParams = {
     mode: string;
     side: string;
-    stat: string;
+    stat: LeaderboardMetric;
     order: string;
     page: number;
   };
@@ -197,14 +200,14 @@
   let requestId = 0;
   const searchTerm = computed(() => searchQuery.value.trim().toLowerCase());
   /** The feed is only re-read once typing pauses; filtering itself stays instant. */
-  const fetchTerm = shallowRef('');
+  const fetchTerm = shallowRef(searchTerm.value);
   const syncFetchTerm = useDebounceFn(() => {
     fetchTerm.value = searchTerm.value;
   }, SEARCH_DEBOUNCE_MS);
   watch(searchTerm, () => syncFetchTerm());
   const manifestReady = computed(() => manifest.value !== undefined);
   const hasBoard = computed(() => createBoardLookup(manifest.value?.pages));
-  const metrics = computed(() => {
+  const metrics = computed<LeaderboardMetric[]>(() => {
     const published = metricsForBoard(board.mode, board.side, hasBoard.value);
     return published.length > 0 ? published : ['kd'];
   });
@@ -214,7 +217,10 @@
   );
   /** Descending is the only order published for most boards. */
   const sortOrder = computed<LeaderboardSortOrder>(() => (sortable.value ? board.order : 'desc'));
-  const boardPages = computed(() => manifest.value?.pages[boardKey()] ?? 0);
+  const boardPages = computed(() => {
+    const key = sortOrder.value === 'asc' ? `${boardKey()}/asc` : boardKey();
+    return manifest.value?.pages[key] ?? 0;
+  });
   const searching = computed(() => searchTerm.value !== '');
   const matchingRows = computed(() => {
     const term = searchTerm.value;
@@ -223,10 +229,18 @@
       (row) => row.name.toLowerCase().includes(term) || String(row.id) === term
     );
   });
-  const totalRows = computed(() =>
-    searching.value ? matchingRows.value.length : boardPages.value * PAGE_SIZE
+  const exactTotalRows = computed(() => {
+    if (tableState.value !== 'ready') return undefined;
+    if (searching.value) return matchingRows.value.length;
+    if (page.value === boardPages.value) return (page.value - 1) * PAGE_SIZE + rows.value.length;
+    return undefined;
+  });
+  const pageCount = computed(() =>
+    Math.max(
+      1,
+      searching.value ? Math.ceil(matchingRows.value.length / PAGE_SIZE) : boardPages.value
+    )
   );
-  const pageCount = computed(() => Math.max(1, Math.ceil(totalRows.value / PAGE_SIZE)));
   const displayRows = computed(() => {
     if (!searching.value) return rows.value;
     const start = (page.value - 1) * PAGE_SIZE;
@@ -281,7 +295,7 @@
   );
   const tableState = computed<LeaderboardTableState>(() => {
     if (state.value !== 'ready') return state.value;
-    if (searching.value && fetchTerm.value !== searchTerm.value) return 'loading';
+    if (fetchTerm.value !== searchTerm.value) return 'loading';
     if (searching.value && matchingRows.value.length === 0) return 'empty';
     return 'ready';
   });
@@ -312,7 +326,8 @@
     if (!baseUrl || !manifest.value || boardPages.value === 0) return [];
     const root = `${baseUrl}/snapshots/${manifest.value.version}/${boardKey()}`;
     const orderSuffix = sortOrder.value === 'asc' ? '/asc' : '';
-    if (fetchTerm.value === '') return [`${root}${orderSuffix}/${page.value}.json`];
+    if (fetchTerm.value === '')
+      return [`${root}${orderSuffix}/${Math.min(page.value, boardPages.value)}.json`];
     return Array.from(
       { length: boardPages.value },
       (_, index) => `${root}${orderSuffix}/${index + 1}.json`
@@ -428,7 +443,15 @@
     setQuery(String(ownPlayerId.value));
   }
   function copyBoardLink() {
-    void copyToClipboard(window.location.href, { revealValue: false });
+    const link = new URL(window.location.href);
+    const params = readBoardRoute();
+    for (const key of Object.keys(params) as (keyof LeaderboardRouteParams)[]) {
+      if (params[key] === ROUTE_CONFIGS[key].default) link.searchParams.delete(key);
+      else link.searchParams.set(key, String(params[key]));
+    }
+    if (searchQuery.value) link.searchParams.set('q', searchQuery.value);
+    else link.searchParams.delete('q');
+    void copyToClipboard(link.href, { revealValue: false });
   }
   function formatValue(value: number): string {
     if (board.metric === 'survival') return percentFormat.value.format(value);
@@ -436,6 +459,15 @@
       return t('page.leaderboards.hours', { hours: hourFormat.value.format(value / 3600) });
     }
     return numberFormat.value.format(value);
+  }
+  function readBoardRoute(): LeaderboardRouteParams {
+    return {
+      mode: board.mode,
+      side: board.side,
+      stat: board.metric,
+      order: board.order,
+      page: page.value,
+    };
   }
   useRouteFilters<LeaderboardRouteParams>({
     configs: ROUTE_CONFIGS,
@@ -448,22 +480,16 @@
       // Before the manifest arrives every board looks unpublished, so a shared
       // link keeps its values until the first snapshot is known.
       applyReconciliation();
-      page.value = Math.max(1, values.page);
     },
-    onStoreToRoute: () => ({
-      mode: board.mode,
-      side: board.side,
-      stat: board.metric,
-      order: board.order,
-      page: page.value,
-    }),
+    onStoreToRoute: readBoardRoute,
     watchSources: [() => board.mode, () => board.side, () => board.metric, () => board.order, page],
   });
   /** A shared link can name a board this snapshot no longer publishes. */
   watch(manifest, () => applyReconciliation());
   watch([rankingUrlKey, () => manifest.value?.version], () => void load());
-  watch(pageCount, (count) => {
-    if (page.value > count) page.value = count;
+  watch([page, pageCount, manifestReady, tableState], ([current, count, ready, table]) => {
+    if (!ready || (searching.value && table !== 'ready' && table !== 'empty')) return;
+    if (current > count) page.value = count;
   });
   watch(
     () => manifest.value?.version,

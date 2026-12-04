@@ -72,7 +72,7 @@ export function formatRelativeTime(
   const magnitude = Math.abs(elapsed);
   for (const [unit, milliseconds] of steps) {
     if (magnitude >= milliseconds || unit === steps[steps.length - 1]?.[0]) {
-      return formatter.format(Math.round(elapsed / milliseconds), unit);
+      return formatter.format(Math.trunc(elapsed / milliseconds), unit);
     }
   }
   return formatter.format(0, 'second');

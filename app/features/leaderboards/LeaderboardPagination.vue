@@ -32,11 +32,19 @@
     </template>
     <template v-else>
       <p class="text-surface-400 text-xs tabular-nums">
-        {{ t('page.leaderboards.showing_range', { from, to, total: numberFormat.format(total) }) }}
+        {{
+          exactTotal === undefined
+            ? t('page.leaderboards.showing_range_bounds', { from, to })
+            : t('page.leaderboards.showing_range', {
+                from,
+                to,
+                total: numberFormat.format(exactTotal),
+              })
+        }}
       </p>
       <UPagination
         :page="modelValue"
-        :total="total"
+        :total="pageCount * pageSize"
         :items-per-page="pageSize"
         :sibling-count="1"
         size="sm"
@@ -50,8 +58,8 @@
   const props = withDefaults(
     defineProps<{
       modelValue: number;
-      /** Total rows across every page of the current board (or search result set). */
-      total: number;
+      rowCount: number;
+      exactTotal?: number;
       pageSize: number;
       pageCount: number;
       numberFormat: Intl.NumberFormat;
@@ -60,14 +68,15 @@
       /** Scrolls back to the table after a page change from the trailing control. */
       scrollTarget?: HTMLElement | null;
     }>(),
-    { compact: false, scrollTarget: null }
+    { compact: false, scrollTarget: null, exactTotal: undefined }
   );
   const emit = defineEmits<{ 'update:modelValue': [page: number] }>();
   const { t } = useI18n({ useScope: 'global' });
-  const from = computed(() =>
-    props.total === 0 ? 0 : (props.modelValue - 1) * props.pageSize + 1
+  const offset = computed(() => (props.modelValue - 1) * props.pageSize);
+  const from = computed(() => props.numberFormat.format(props.rowCount ? offset.value + 1 : 0));
+  const to = computed(() =>
+    props.numberFormat.format(props.rowCount ? offset.value + props.rowCount : 0)
   );
-  const to = computed(() => Math.min(props.modelValue * props.pageSize, props.total));
   const goTo = (page: number) => {
     const next = Math.min(Math.max(1, page), Math.max(1, props.pageCount));
     if (next === props.modelValue) return;
