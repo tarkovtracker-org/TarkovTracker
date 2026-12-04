@@ -114,9 +114,9 @@ async function lookupNickname(
   }
   return { nickname: null, transient };
 }
-async function resolveName(handle: SharedCacheHandle, accountId: string): Promise<string | null> {
+async function resolveName(handle: SharedCacheHandle, accountId: string) {
   const cached = await readSharedCache<unknown>(handle, CACHE_PREFIX, accountId, logStoreFailure);
-  if (isCachedName(cached)) return cached.nickname;
+  if (isCachedName(cached)) return { nickname: cached.nickname, transient: false };
   const { nickname, transient } = await lookupNickname(accountId);
   if (!transient || nickname) {
     await writeSharedCache(
@@ -128,7 +128,7 @@ async function resolveName(handle: SharedCacheHandle, accountId: string): Promis
       logStoreFailure
     );
   }
-  return nickname;
+  return { nickname, transient };
 }
 export default defineEventHandler(async (event) => {
   setResponseHeaders(event, { 'Cache-Control': 'no-store' });
@@ -165,9 +165,12 @@ export default defineEventHandler(async (event) => {
     logStoreFailure
   );
   if (!hour.allowed) throw createRateLimitError(event, hour.resetAt, HOUR_MS);
-  const entries = await Promise.all(
-    ids.map(async (id): Promise<[string, string | null]> => [id, await resolveName(handle, id)])
+  const results = await Promise.all(
+    ids.map(async (id) => [id, await resolveName(handle, id)] as const)
   );
-  setResponseHeader(event, 'Cache-Control', 'private, max-age=300');
-  return { names: Object.fromEntries(entries) as Record<string, string | null> };
+  if (!results.some(([, result]) => result.transient))
+    setResponseHeader(event, 'Cache-Control', 'private, max-age=300');
+  return {
+    names: Object.fromEntries(results.map(([id, { nickname }]) => [id, nickname])),
+  };
 });

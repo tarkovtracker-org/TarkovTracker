@@ -1798,7 +1798,7 @@
     const accountCanAdvanceScan =
       !eftLogsLastScanMeta.value.isIncremental ||
       selectedAccount === rememberedLogsFolder.prefs.value.pinnedAccountId;
-    const advanceScan = preview?.availableAccounts.length === 1 && accountCanAdvanceScan;
+    const advanceScan = accountCanAdvanceScan && isCompleteEftLogSelection(preview);
     const source = rememberedLogsPreview;
     try {
       await confirmEftLogsImport(eftLogsTargetMode.value ?? currentImportableMode());
@@ -1812,6 +1812,14 @@
       );
       return;
     }
+  }
+  function isCompleteEftLogSelection(preview: typeof eftLogsPreview.value) {
+    return Boolean(
+      preview &&
+      preview.availableAccounts.length === 1 &&
+      preview.availableVersions.length === preview.includedVersions.length &&
+      preview.events.filter(isEligibleImportEvent).length === eftLogsEffectiveEvents.value.length
+    );
   }
   function completeEftLogsSync(
     source: typeof rememberedLogsPreview,

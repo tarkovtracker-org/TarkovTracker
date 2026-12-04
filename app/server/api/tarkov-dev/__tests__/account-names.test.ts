@@ -73,6 +73,7 @@ describe('/api/tarkov-dev/account-names', () => {
       getQueryMock,
       readSharedCacheMock,
       setResponseHeaderMock,
+      setResponseHeadersMock,
       writeSharedCacheMock,
     ]) {
       mock.mockReset();
@@ -140,6 +141,14 @@ describe('/api/tarkov-dev/account-names', () => {
       return upstream(200, profile('Ok'));
     });
     const result = await (await loadHandler())({});
+    expect(setResponseHeadersMock).toHaveBeenCalledWith(expect.anything(), {
+      'Cache-Control': 'no-store',
+    });
+    expect(setResponseHeaderMock).not.toHaveBeenCalledWith(
+      expect.anything(),
+      'Cache-Control',
+      expect.anything()
+    );
     expect(result.names).toEqual({ '4444': null, '5555': 'Ok' });
     expect(writeSharedCacheMock).toHaveBeenCalledTimes(1);
     expect(writeSharedCacheMock.mock.calls[0]![2]).toBe('5555');

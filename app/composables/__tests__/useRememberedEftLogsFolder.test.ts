@@ -4,6 +4,7 @@ import {
   useRememberedEftLogsFolder,
   type EftLogsDirectoryHandle,
 } from '@/composables/useRememberedEftLogsFolder';
+import { accessIndexedDbSetting } from '@/utils/storage/accessIndexedDbSetting';
 import { eftLogsSyncPrefsStorageKey } from '@/utils/storageKeys';
 const userIdMock = vi.hoisted(() => ({ current: null as string | null }));
 vi.mock('@/utils/userScopedStorage', async (importOriginal) => ({
@@ -44,6 +45,35 @@ describe('remembered EFT logs folder', () => {
     await reopened.forget();
     expect(await picker.load()).toBeNull();
     expect(reopened.directory.value).toBeNull();
+  });
+  it('keeps a scan watermark only while the shared directory is the same', async () => {
+    userIdMock.current = 'owner-a';
+    const picker = useRememberedEftLogsFolder();
+    await picker.remember(folder);
+    picker.recordLastSynced(123);
+    const reopened = useRememberedEftLogsFolder();
+    await reopened.load();
+    expect(reopened.prefs.value.lastSyncedAt).toBe(123);
+    userIdMock.current = 'owner-b';
+    const replacement = { kind: 'directory', name: 'Other logs' } as EftLogsDirectoryHandle;
+    await useRememberedEftLogsFolder().remember(replacement);
+    userIdMock.current = 'owner-a';
+    const restored = useRememberedEftLogsFolder();
+    expect(await restored.load()).toEqual(replacement);
+    expect(restored.prefs.value.lastSyncedAt).toBeNull();
+  });
+  it('upgrades a previously saved bare directory handle and can then persist a new watermark', async () => {
+    await accessIndexedDbSetting('tarkovtracker-eft-logs', 'settings', 'readwrite', (store) =>
+      store.put(folder, 'logs-directory')
+    );
+    const picker = useRememberedEftLogsFolder();
+    picker.recordLastSynced(1);
+    expect(await picker.load()).toEqual(folder);
+    expect(picker.prefs.value.lastSyncedAt).toBeNull();
+    picker.recordLastSynced(2);
+    const reopened = useRememberedEftLogsFolder();
+    expect(await reopened.load()).toEqual(folder);
+    expect(reopened.prefs.value.lastSyncedAt).toBe(2);
   });
   it('detects browser support from the directory picker', () => {
     expect(useRememberedEftLogsFolder().supported.value).toBe(false);
