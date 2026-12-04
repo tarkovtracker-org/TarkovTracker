@@ -17,7 +17,7 @@
       {{
         t(
           'settings.profile_sharing.supporter_badge_streamer',
-          'Your supporter or active subscriber badge stays hidden while Streamer Mode is on. Your saved choice remains unchanged and can still be edited here.'
+          'While Streamer Mode is on, public profiles hide your supporter or active subscriber badge. Your saved choice is kept and can still be edited here.'
         )
       }}
     </p>
@@ -43,6 +43,8 @@
   const { isSupporter, loadedUserId } = useSupporter();
   // Streamer Mode suppresses badges in the shared-profile view, so the setting cannot take effect
   // while it is on. The stored choice is kept so it applies again once Streamer Mode is turned off.
+  // The note states that rule rather than promising the live server state, because this local flag
+  // can lead the persisted streamer_mode value while a save is pending or failed.
   const props = defineProps<{ streamerMode?: boolean }>();
   const streamerMode = computed(() => props.streamerMode === true);
   const userId = computed(() => ($supabase.user.loggedIn ? $supabase.user.id : null));
