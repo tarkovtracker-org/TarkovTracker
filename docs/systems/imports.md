@@ -502,3 +502,26 @@ that snapshot. The profile importer derives and saves the level from cumulative 
   tracker's stored per-mode `taskCompletions` without switching modes, highlighting new
   completed, active, failed, and already-up-to-date counts alongside changing quest titles while
   tucking raw scan counters under **Scan details**.
+
+### Live Auto-Sync (in-browser TarkovMonitor mode)
+
+- **App-scoped store & shell indicator (`useEftLogLiveSyncStore`, `AppBarLogSyncIndicator.vue`)**:
+  Live log watching lives in an app-scoped Pinia store hydrated during startup and auth session
+  transitions (`useAppInitialization`), keeping folder tailing active across SPA navigation while
+  serving both guest sessions and signed-in accounts.
+- **Incremental byte-offset tailing (`eftLogLiveTailer`, `eftLogRecordReader.peekPending`, `createEftLogFileParser.snapshot`)**:
+  Each watch tick inspects only the newest non-arena session directory and slices newly appended
+  bytes (`file.slice(offset, file.size)`) per file. `snapshot()` clones parser state and parses any
+  pending record non-destructively without losing partial trailing lines across ticks.
+- **Zero-click reload recovery & 1-click fallback**: When `queryPermission({ mode: 'read' })` is
+  already `'granted'` (_"Allow on every visit"_), live watching resumes automatically on load with
+  zero clicks. When permission is `'prompt'`, the status transitions to `needs_permission` with a
+  1-click **Resume Live Sync** action in the top bar indicator and Settings dropzone.
+- **Change detection & cross-tab coordination**: Uses `FileSystemObserver` when supported alongside
+  4-second visible-tab polling and `visibilitychange`/`focus` catch-up ticks. Multiple open tabs
+  coordinate via Web Locks (`tt-eft-live-log-sync`) so only the leader reads disk while follower
+  tabs mirror state over `BroadcastChannel` (`tarkovtracker-eft-log-sync`).
+- **Safety, multi-account pinning, and feedback**: Multiple detected EFT accounts require an
+  explicit pinned profile before auto-applying events (`needs_review`), events with `unknown` game
+  mode pause auto-apply for review, no-op deltas are suppressed, and real quest updates record
+  `ManualActivityEntry` entries, trigger `saveProgressNow()`, and surface summary toasts.

@@ -610,8 +610,29 @@ export function createEftLogFileParser(name: string, budget?: EftLogImportBudget
     notifications: isEftNotificationLogFileName(name) ? parseEftNotificationLogText('') : null,
   };
   const reader = createEftLogRecordReader((text) => appendLogText(source, text, budget), name);
+  const snapshot = (): EftParsedLogFile => {
+    const cloned: EftParsedLogFile = {
+      name: source.name,
+      version: source.version,
+      timeline: [...source.timeline],
+      legacy: [...source.legacy],
+      accounts: [...source.accounts],
+      notifications: source.notifications
+        ? {
+            ...source.notifications,
+            completionEvents: [...source.notifications.completionEvents],
+            startedEvents: [...source.notifications.startedEvents],
+            failedEvents: [...source.notifications.failedEvents],
+          }
+        : null,
+    };
+    const pending = reader.peekPending();
+    if (pending) appendLogText(cloned, pending);
+    return cloned;
+  };
   return {
     push: reader.push,
+    snapshot,
     finish: (): EftParsedLogFile => {
       reader.finish();
       return source;

@@ -109,4 +109,39 @@ describe('EftLogDropzone', () => {
     expect(wrapper.emitted('forgetFolder')).toEqual([[]]);
     wrapper.unmount();
   });
+  it('emits live sync toggle and resume permission actions from the linked folder card', async () => {
+    const wrapper = shallowMount(EftLogDropzone, {
+      props: {
+        directoryPickerSupported: true,
+        rememberedFolderName: 'Logs',
+        liveSyncEnabled: false,
+        liveSyncStatus: 'needs_permission',
+      },
+      global: {
+        mocks: { $t: (key: string) => key },
+        stubs: {
+          UIcon: true,
+          UButton: {
+            props: ['disabled', 'loading'],
+            template: '<button :disabled="disabled"><slot /></button>',
+          },
+          USwitch: {
+            props: ['modelValue', 'disabled'],
+            emits: ['update:modelValue'],
+            template:
+              '<input type="checkbox" role="switch" :checked="modelValue" @change="$emit(\'update:modelValue\', $event.target.checked)" />',
+          },
+        },
+      },
+    });
+    const switchInput = wrapper.get('input[role="switch"]');
+    (switchInput.element as HTMLInputElement).checked = true;
+    await switchInput.trigger('change');
+    expect(wrapper.emitted('toggleLiveSync')).toEqual([[true]]);
+    const resumeButton = wrapper.findAll('button').find((b) => b.text().includes('resume_button'));
+    expect(resumeButton?.exists()).toBe(true);
+    await resumeButton!.trigger('click');
+    expect(wrapper.emitted('resumeLiveSync')).toEqual([[]]);
+    wrapper.unmount();
+  });
 });

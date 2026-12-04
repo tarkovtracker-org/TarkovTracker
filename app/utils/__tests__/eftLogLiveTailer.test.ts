@@ -1,0 +1,197 @@
+import { describe, expect, it, vi } from 'vitest';
+import { createEftLogLiveTailer } from '@/utils/eftLogLiveTailer';
+import type { EftLogDirectoryLike } from '@/utils/eftLogDirectoryReader';
+interface MutableFile {
+  content: string;
+  sliceSpy: ReturnType<typeof vi.fn<(start?: number, end?: number) => void>>;
+}
+function createMockDir(
+  name: string,
+  structure: Record<string, MutableFile | EftLogDirectoryLike>
+): EftLogDirectoryLike {
+  return {
+    name,
+    values: async function* () {
+      for (const [entryName, value] of Object.entries(structure)) {
+        if ('values' in value) {
+          yield { kind: 'directory', name: entryName, values: value.values } as never;
+        } else {
+          const handle = {
+            kind: 'file',
+            name: entryName,
+            getFile: async () => {
+              const file = new File([value.content], entryName);
+              const originalSlice = file.slice.bind(file);
+              vi.spyOn(file, 'slice').mockImplementation((start, end) => {
+                value.sliceSpy(start, end);
+                return originalSlice(start, end);
+              });
+              return file;
+            },
+          };
+          yield handle as never;
+        }
+      }
+    },
+  };
+}
+const mutable = (content = ''): MutableFile => ({
+  content,
+  sliceSpy: vi.fn<(start?: number, end?: number) => void>(),
+});
+const modeLine = (ts: string, mode = 'Regular') =>
+  `${ts}|1.2.0.0.47888|Info|application|Session mode: ${mode}`;
+const loginLine = (ts: string, accountId: string) =>
+  `${ts}|1.2.0.0.47888|Info|application|SelectProfile ProfileId:5c0d2e5f1a2b3c4d5e6f7a8b AccountId:${accountId}`;
+const questEventLine = (eventId: string, questId: string, type: 10 | 11 | 12, ts: string) =>
+  `${ts}|Info|push-notifications|Got notification | ChatMessageReceived\n` +
+  JSON.stringify({
+    type: 'new_message',
+    eventId,
+    message: {
+      _id: `msg-${eventId}`,
+      type,
+      dt: Date.parse(`${ts.replace(' ', 'T')}Z`) / 1000,
+      templateId: `${questId} successMessageText`,
+    },
+  }) +
+  '\n';
+describe('eftLogLiveTailer', () => {
+  const questA = '61604635c725987e815b1a46';
+  const questB = '5ac2426c86f774138762edfe';
+  it('reads only newly appended byte slices and carries partial records across ticks', async () => {
+    const appFile = mutable(`${modeLine('2026-03-01 10:00:00.000', 'Regular')}\n`);
+    const notifFile = mutable('');
+    const root = createMockDir('Logs', {
+      'log_2026.03.01_10-00-00_1.2.0.0.47888': createMockDir(
+        'log_2026.03.01_10-00-00_1.2.0.0.47888',
+        {
+          'application_000.log': appFile,
+          'push-notifications_000.log': notifFile,
+          'errors.log': mutable('ignored noise'),
+        }
+      ),
+      log_arena_2026_03_02: createMockDir('log_arena_2026_03_02', {
+        'push-notifications_000.log': mutable(
+          questEventLine('arena-evt', questA, 12, '2026-03-02 10:00:00.000')
+        ),
+      }),
+    });
+    const tailer = createEftLogLiveTailer();
+    const first = await tailer.tick(root, { knownTaskIds: [questA, questB] });
+    expect(first.sessionName).toBe('log_2026.03.01_10-00-00_1.2.0.0.47888');
+    expect(first.newEvents).toEqual([]);
+    // Unchanged tick reads 0 bytes.
+    const idle = await tailer.tick(root, { knownTaskIds: [questA, questB] });
+    expect(idle.bytesRead).toBe(0);
+    // Split a notification record in the middle across two writes.
+    const fullRecord = questEventLine('evt-1', questA, 12, '2026-03-01 10:05:00.000');
+    const splitAt = Math.floor(fullRecord.length / 2);
+    const prevSize = notifFile.content.length;
+    notifFile.content += fullRecord.slice(0, splitAt);
+    const partialTick = await tailer.tick(root, { knownTaskIds: [questA, questB] });
+    expect(partialTick.bytesRead).toBe(splitAt);
+    expect(partialTick.newEvents).toEqual([]);
+    expect(notifFile.sliceSpy).toHaveBeenLastCalledWith(prevSize, splitAt);
+    notifFile.content += fullRecord.slice(splitAt);
+    const completedTick = await tailer.tick(root, { knownTaskIds: [questA, questB] });
+    expect(completedTick.newEvents.map((e) => [e.questId, e.status, e.mode])).toEqual([
+      [questA, 'completed', 'pvp'],
+    ]);
+    // Already-emitted events are not re-emitted on subsequent ticks.
+    notifFile.content += questEventLine('evt-2', questB, 10, '2026-03-01 10:06:00.000');
+    const nextTick = await tailer.tick(root, { knownTaskIds: [questA, questB] });
+    expect(nextTick.newEvents.map((e) => [e.questId, e.status, e.mode])).toEqual([
+      [questB, 'started', 'pvp'],
+    ]);
+  });
+  it('resets offset on truncation and switches automatically when EFT starts a new session', async () => {
+    const notif1 = mutable(questEventLine('evt-old-longer', questA, 12, '2026-03-01 10:05:00.000'));
+    const sessions: Record<string, EftLogDirectoryLike> = {
+      'log_2026.03.01_10-00-00_1.2.0.0.47888': createMockDir(
+        'log_2026.03.01_10-00-00_1.2.0.0.47888',
+        {
+          'application_000.log': mutable(`${modeLine('2026-03-01 10:00:00.000', 'Pve')}\n`),
+          'push-notifications_000.log': notif1,
+        }
+      ),
+    };
+    const root = createMockDir('Logs', sessions);
+    const tailer = createEftLogLiveTailer();
+    const t1 = await tailer.tick(root, { knownTaskIds: [questA, questB] });
+    expect(t1.newEvents).toHaveLength(1);
+    // Truncate and write a new smaller file.
+    notif1.content = questEventLine('rot', questB, 11, '2026-03-01 10:10:00.000');
+    const t2 = await tailer.tick(root, { knownTaskIds: [questA, questB] });
+    expect(t2.newEvents.map((e) => [e.questId, e.status, e.mode])).toEqual([
+      [questB, 'failed', 'pve'],
+    ]);
+    // Newer session folder appears (mid-play restart).
+    sessions['log_2026.03.01_11-00-00_1.2.0.0.47888'] = createMockDir(
+      'log_2026.03.01_11-00-00_1.2.0.0.47888',
+      {
+        'application_000.log': mutable(`${modeLine('2026-03-01 11:00:00.000', 'Regular')}\n`),
+        'push-notifications_000.log': mutable(
+          questEventLine('evt-new-session', questA, 10, '2026-03-01 11:01:00.000')
+        ),
+      }
+    );
+    const t3 = await tailer.tick(root, { knownTaskIds: [questA, questB] });
+    expect(t3.sessionName).toBe('log_2026.03.01_11-00-00_1.2.0.0.47888');
+    expect(t3.newEvents.map((e) => [e.questId, e.status, e.mode])).toEqual([
+      [questA, 'started', 'pvp'],
+    ]);
+  });
+  it('skips events before sinceTimestamp and honors initialSeenKeys', async () => {
+    const cutoff = Date.parse('2026-03-01T10:05:00.000Z');
+    const root = createMockDir('Logs', {
+      'log_2026.03.01_10-00-00_1.2.0.0.47888': createMockDir(
+        'log_2026.03.01_10-00-00_1.2.0.0.47888',
+        {
+          'application_000.log': mutable(`${modeLine('2026-03-01 10:00:00.000', 'Regular')}\n`),
+          'push-notifications_000.log': mutable(
+            questEventLine('evt-before', questA, 12, '2026-03-01 10:01:00.000') +
+              questEventLine('evt-seen', questB, 10, '2026-03-01 10:06:00.000') +
+              questEventLine('evt-after', questB, 12, '2026-03-01 10:07:00.000')
+          ),
+        }
+      ),
+    });
+    const tailer = createEftLogLiveTailer({
+      sinceTimestamp: cutoff,
+      initialSeenKeys: ['event:evt-seen'],
+    });
+    const result = await tailer.tick(root, { knownTaskIds: [questA, questB] });
+    expect(result.newEvents.map((e) => e.eventKey)).toEqual(['event:evt-after']);
+  });
+  it('holds events when multiple accounts exist without a pinned selection, then emits once pinned', async () => {
+    const root = createMockDir('Logs', {
+      'log_2026.03.01_10-00-00_1.2.0.0.47888': createMockDir(
+        'log_2026.03.01_10-00-00_1.2.0.0.47888',
+        {
+          'application_000.log': mutable(
+            [
+              modeLine('2026-03-01 10:00:00.000', 'Regular'),
+              loginLine('2026-03-01 10:00:01.000', '1111111'),
+              loginLine('2026-03-01 10:02:00.000', '2222222'),
+            ].join('\n')
+          ),
+          'push-notifications_000.log': mutable(
+            questEventLine('evt-a', questA, 12, '2026-03-01 10:01:00.000') +
+              questEventLine('evt-b', questB, 12, '2026-03-01 10:03:00.000')
+          ),
+        }
+      ),
+    });
+    const tailer = createEftLogLiveTailer();
+    const unpinned = await tailer.tick(root, { knownTaskIds: [questA, questB] });
+    expect(unpinned.hasMultipleAccounts).toBe(true);
+    expect(unpinned.detectedAccountIds.sort()).toEqual(['1111111', '2222222']);
+    expect(unpinned.newEvents).toEqual([]);
+    const pinned = await tailer.tick(root, {
+      preferredAccountId: '1111111',
+      knownTaskIds: [questA, questB],
+    });
+    expect(pinned.newEvents.map((e) => e.questId)).toEqual([questA]);
+  });
+});

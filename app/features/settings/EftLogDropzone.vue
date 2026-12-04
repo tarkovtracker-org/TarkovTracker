@@ -51,6 +51,36 @@
           {{ $t('settings.log_import.sync_logs_button') }}
         </UButton>
       </div>
+      <div
+        class="bg-surface-900/60 border-surface-700/70 flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2"
+      >
+        <div class="min-w-0">
+          <p class="text-surface-100 text-xs font-medium">
+            {{ $t('settings.log_import.live_sync.toggle_label') }}
+          </p>
+          <p class="text-surface-400 text-[11px]">
+            {{ $t('settings.log_import.live_sync.toggle_hint') }}
+          </p>
+        </div>
+        <div class="flex items-center gap-2">
+          <UButton
+            v-if="liveSyncStatus === 'needs_permission'"
+            size="xs"
+            color="warning"
+            variant="soft"
+            :disabled="disabled || folderBusy"
+            @click="emit('resumeLiveSync')"
+          >
+            {{ $t('app_bar.log_sync.resume_button') }}
+          </UButton>
+          <USwitch
+            :model-value="Boolean(liveSyncEnabled)"
+            :disabled="disabled || folderBusy"
+            :aria-label="$t('settings.log_import.live_sync.toggle_label')"
+            @update:model-value="emit('toggleLiveSync', Boolean($event))"
+          />
+        </div>
+      </div>
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="flex flex-wrap items-center gap-1.5">
           <UButton
@@ -159,6 +189,8 @@
     lastSyncedLabel?: string | null;
     permissionState?: PermissionState | null;
     folderBusy?: boolean;
+    liveSyncEnabled?: boolean;
+    liveSyncStatus?: string | null;
   }>();
   const emit = defineEmits<{
     selectFiles: [files: File[]];
@@ -166,6 +198,8 @@
     syncRemembered: [options: { full: boolean }];
     changeFolder: [remember: boolean];
     forgetFolder: [];
+    toggleLiveSync: [enabled: boolean];
+    resumeLiveSync: [];
   }>();
   const rememberFolder = ref(true);
   const folderInputRef = ref<HTMLInputElement | null>(null);

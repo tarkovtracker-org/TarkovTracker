@@ -60,6 +60,14 @@ const mockProgressState = reactive({
 });
 const mockActivityLogResetForSession = vi.fn();
 const mockActivityLogMigrateLegacyManualEntries = vi.fn();
+const mockLiveSyncHydrateOnStartup = vi.fn(async () => {});
+const mockLiveSyncRehydrateForSession = vi.fn(async () => {});
+vi.mock('@/stores/useEftLogLiveSyncStore', () => ({
+  useEftLogLiveSyncStore: () => ({
+    hydrateOnStartup: mockLiveSyncHydrateOnStartup,
+    rehydrateForSession: mockLiveSyncRehydrateForSession,
+  }),
+}));
 vi.mock('vue-i18n', async (importOriginal) => ({
   ...(await importOriginal<typeof import('vue-i18n')>()),
   useI18n: () => ({

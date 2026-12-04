@@ -1,0 +1,359 @@
+import { mockNuxtImport } from '@nuxt/test-utils/runtime';
+import { createPinia, setActivePinia } from 'pinia';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ref } from 'vue';
+import { useEftLogLiveSyncStore } from '@/stores/useEftLogLiveSyncStore';
+import type {
+  EftLogsDirectoryHandle,
+  EftLogsSyncPreferences,
+} from '@/composables/useRememberedEftLogsFolder';
+import type { Task } from '@/types/tarkov';
+import type { GameMode } from '@/utils/constants';
+const DEFAULT_PREFS: EftLogsSyncPreferences = {
+  lastSyncedAt: null,
+  pinnedAccountId: null,
+  accountAliases: {},
+  liveSyncEnabled: false,
+  lastLiveEventAt: null,
+  recentLiveEventKeys: [],
+};
+const QUEST_1 = '61604635c725987e815b1a46';
+const QUEST_2 = '5ac2426c86f774138762edfe';
+const hoisted = vi.hoisted(() => ({
+  userId: null as string | null,
+  blocked: false,
+  toastAdd: vi.fn(),
+  tasks: [
+    { id: '61604635c725987e815b1a46', name: 'Debut' },
+    { id: '5ac2426c86f774138762edfe', name: 'Checking' },
+  ] as Task[],
+  currentMode: 'pvp' as GameMode,
+  pvpCompletions: {} as Record<string, { complete?: boolean; failed?: boolean }>,
+  pveCompletions: {} as Record<string, { complete?: boolean; failed?: boolean }>,
+  tarkovStore: {
+    getCurrentGameMode: vi.fn<() => GameMode>(),
+    getCurrentProgressData: vi.fn(),
+    getPvPProgressData: vi.fn(),
+    getPvEProgressData: vi.fn(),
+    isTaskComplete: vi.fn<(id: string) => boolean>(),
+    setTaskComplete: vi.fn(),
+    setTaskFailed: vi.fn(),
+    setTaskUncompleted: vi.fn(),
+    setTaskObjectiveComplete: vi.fn(),
+    setObjectiveCount: vi.fn(),
+    confirmTaskAvailability: vi.fn(),
+    isStoryObjectiveComplete: vi.fn(() => false),
+    setStoryObjectiveComplete: vi.fn(),
+    recordEftQuestCompletionTime: vi.fn(),
+    addManualActivityEntries: vi.fn(),
+    switchGameMode: vi.fn(async () => undefined),
+    saveProgressNow: vi.fn<() => Promise<boolean>>(),
+    $state: {
+      pvp: { taskCompletions: {} as Record<string, { complete?: boolean; failed?: boolean }> },
+      pve: { taskCompletions: {} as Record<string, { complete?: boolean; failed?: boolean }> },
+      seasonal: { taskCompletions: {} as Record<string, { complete?: boolean; failed?: boolean }> },
+    },
+  },
+}));
+const blockedRef = ref(false);
+const folderState = {
+  supported: ref(true),
+  directory: ref<EftLogsDirectoryHandle | null>(null),
+  permissionState: ref<PermissionState | null>(null),
+  busy: ref(false),
+  error: ref<'remember' | 'forget' | null>(null),
+  prefs: ref<EftLogsSyncPreferences>({ ...DEFAULT_PREFS }),
+};
+vi.mock('@/composables/useRememberedEftLogsFolder', () => ({
+  useRememberedEftLogsFolder: () => ({
+    supported: folderState.supported,
+    directory: folderState.directory,
+    permissionState: folderState.permissionState,
+    busy: folderState.busy,
+    error: folderState.error,
+    prefs: folderState.prefs,
+    load: vi.fn(async () => {
+      const dir = folderState.directory.value;
+      const state = dir ? ((await dir.queryPermission?.({ mode: 'read' })) ?? 'granted') : null;
+      folderState.permissionState.value = state;
+      return dir;
+    }),
+    reloadPrefs: vi.fn(),
+    pickFolder: vi.fn(),
+    forget: vi.fn(async () => {
+      folderState.directory.value = null;
+      folderState.permissionState.value = null;
+      folderState.prefs.value = { ...DEFAULT_PREFS };
+    }),
+    ensureReadPermission: vi.fn(async (dir: EftLogsDirectoryHandle) => {
+      let state = (await dir.queryPermission?.({ mode: 'read' })) ?? 'granted';
+      if (state === 'prompt') {
+        state = (await dir.requestPermission?.({ mode: 'read' })) ?? 'granted';
+      }
+      folderState.permissionState.value = state;
+      return state === 'granted';
+    }),
+    recordLastSynced: vi.fn((ts = Date.now()) => {
+      folderState.prefs.value = { ...folderState.prefs.value, lastSyncedAt: ts };
+    }),
+    setPinnedAccount: vi.fn((accountId: string | null) => {
+      folderState.prefs.value = { ...folderState.prefs.value, pinnedAccountId: accountId };
+    }),
+    setAccountAlias: vi.fn(),
+    setLiveSyncEnabled: vi.fn((enabled: boolean) => {
+      folderState.prefs.value = { ...folderState.prefs.value, liveSyncEnabled: enabled };
+    }),
+    recordLiveSyncCheckpoint: vi.fn((keys: string[], ts = Date.now()) => {
+      folderState.prefs.value = {
+        ...folderState.prefs.value,
+        lastSyncedAt: ts,
+        lastLiveEventAt: ts,
+        recentLiveEventKeys: keys,
+      };
+    }),
+  }),
+}));
+vi.mock('@/utils/userScopedStorage', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/utils/userScopedStorage')>()),
+  getCurrentSupabaseUserId: () => hoisted.userId,
+}));
+vi.mock('@/composables/useGameModeSwitch', () => ({
+  useProgressImportBlocked: () => blockedRef,
+  useProgressImportClaim: () => () => (blockedRef.value ? null : () => undefined),
+}));
+vi.mock('@/stores/useMetadata', () => ({
+  useMetadataStore: () => ({ tasks: hoisted.tasks }),
+}));
+vi.mock('@/utils/eftLogImportCatalog', () => ({
+  loadEftImportTaskCatalog: vi.fn(async () => hoisted.tasks),
+}));
+vi.mock('@/stores/useTarkov', () => ({
+  useTarkovStore: () => hoisted.tarkovStore,
+}));
+mockNuxtImport('useToast', () => () => ({ add: hoisted.toastAdd }));
+vi.mock('vue-i18n', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('vue-i18n')>()),
+  useI18n: () => ({
+    t: (key: string, params?: Record<string, unknown>) => `${key}:${JSON.stringify(params ?? {})}`,
+  }),
+}));
+const questLine = (id: string, questId: string, type: 10 | 11 | 12, ts: string) =>
+  `${ts}|Info|push-notifications|Got notification | ChatMessageReceived\n` +
+  JSON.stringify({
+    type: 'new_message',
+    eventId: id,
+    message: {
+      _id: `msg-${id}`,
+      type,
+      dt: Date.parse(`${ts.replace(' ', 'T')}Z`) / 1000,
+      templateId: `${questId} successMessageText`,
+    },
+  }) +
+  '\n';
+function makeDirHandle(
+  name: string,
+  files: Record<string, string>,
+  opts: { query?: PermissionState; request?: PermissionState } = {}
+): EftLogsDirectoryHandle {
+  const queryPermission = vi.fn().mockResolvedValue(opts.query ?? 'granted');
+  const requestPermission = vi.fn().mockResolvedValue(opts.request ?? 'granted');
+  const isSameEntry = vi.fn().mockResolvedValue(true);
+  const values = vi.fn(async function* () {
+    for (const [entryName, content] of Object.entries(files)) {
+      yield {
+        kind: 'file',
+        name: entryName,
+        getFile: async () => new File([content], entryName),
+      } as never;
+    }
+  });
+  return {
+    kind: 'directory',
+    name,
+    queryPermission,
+    requestPermission,
+    isSameEntry,
+    values,
+  } as unknown as EftLogsDirectoryHandle;
+}
+function setupRememberedFolder(
+  handle: EftLogsDirectoryHandle,
+  prefs: Partial<EftLogsSyncPreferences> = {}
+) {
+  folderState.directory.value = handle;
+  folderState.permissionState.value = null;
+  folderState.prefs.value = { ...DEFAULT_PREFS, ...prefs };
+}
+describe('useEftLogLiveSyncStore', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    vi.stubGlobal('showDirectoryPicker', vi.fn());
+    vi.stubGlobal('useToast', () => ({ add: hoisted.toastAdd }));
+    localStorage.clear();
+    folderState.supported.value = true;
+    folderState.directory.value = null;
+    folderState.permissionState.value = null;
+    folderState.busy.value = false;
+    folderState.error.value = null;
+    folderState.prefs.value = { ...DEFAULT_PREFS };
+    hoisted.userId = null;
+    blockedRef.value = false;
+    hoisted.currentMode = 'pvp';
+    hoisted.pvpCompletions = {};
+    hoisted.pveCompletions = {};
+    hoisted.tarkovStore.$state.pvp.taskCompletions = hoisted.pvpCompletions;
+    hoisted.tarkovStore.$state.pve.taskCompletions = hoisted.pveCompletions;
+    hoisted.toastAdd.mockReset();
+    hoisted.tarkovStore.getCurrentGameMode
+      .mockReset()
+      .mockImplementation(() => hoisted.currentMode);
+    hoisted.tarkovStore.getCurrentProgressData
+      .mockReset()
+      .mockImplementation(() => ({ taskCompletions: hoisted.pvpCompletions }));
+    hoisted.tarkovStore.getPvPProgressData
+      .mockReset()
+      .mockImplementation(() => ({ taskCompletions: hoisted.pvpCompletions }));
+    hoisted.tarkovStore.getPvEProgressData
+      .mockReset()
+      .mockImplementation(() => ({ taskCompletions: hoisted.pveCompletions }));
+    hoisted.tarkovStore.isTaskComplete
+      .mockReset()
+      .mockImplementation((id) => Boolean(hoisted.pvpCompletions[id]?.complete));
+    hoisted.tarkovStore.setTaskComplete.mockReset().mockImplementation((id) => {
+      hoisted.pvpCompletions[id] = { complete: true };
+    });
+    hoisted.tarkovStore.setTaskFailed.mockReset();
+    hoisted.tarkovStore.setTaskUncompleted.mockReset();
+    hoisted.tarkovStore.addManualActivityEntries.mockReset();
+    hoisted.tarkovStore.saveProgressNow.mockReset().mockResolvedValue(true);
+    hoisted.tarkovStore.switchGameMode.mockReset();
+  });
+  afterEach(() => {
+    const store = useEftLogLiveSyncStore();
+    store.disableLiveSync();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+  it('auto-resumes with 0 clicks on startup for guests when permission is granted and applies new events', async () => {
+    const handle = makeDirHandle(
+      'log_2026.03.01_10-00-00_1.2.0.0.47888',
+      {
+        'application_000.log':
+          '2026-03-01 10:00:00.000|1.2.0.0.47888|Info|application|Session mode: Regular\n',
+        'push-notifications_000.log': questLine('evt-1', QUEST_1, 12, '2026-03-01 10:05:00.000'),
+      },
+      { query: 'granted' }
+    );
+    setupRememberedFolder(handle, { liveSyncEnabled: true });
+    const store = useEftLogLiveSyncStore();
+    await store.hydrateOnStartup();
+    await vi.waitFor(() =>
+      expect(hoisted.tarkovStore.setTaskComplete).toHaveBeenCalledWith(QUEST_1)
+    );
+    expect(store.status).toBe('watching');
+    expect(handle.requestPermission).not.toHaveBeenCalled();
+    expect(hoisted.tarkovStore.saveProgressNow).toHaveBeenCalledTimes(1);
+    expect(hoisted.tarkovStore.addManualActivityEntries).toHaveBeenCalledTimes(1);
+    expect(hoisted.toastAdd).toHaveBeenCalledTimes(1);
+    expect(store.recentUpdates[0]).toMatchObject({
+      questId: QUEST_1,
+      title: 'Debut',
+      status: 'completed',
+    });
+  });
+  it('transitions to needs_permission when queryPermission is prompt and resumes on 1 click', async () => {
+    const handle = makeDirHandle(
+      'log_2026.03.01_10-00-00_1.2.0.0.47888',
+      {
+        'application_000.log':
+          '2026-03-01 10:00:00.000|1.2.0.0.47888|Info|application|Session mode: Regular\n',
+        'push-notifications_000.log': questLine('evt-2', QUEST_2, 12, '2026-03-01 10:05:00.000'),
+      },
+      { query: 'prompt', request: 'granted' }
+    );
+    setupRememberedFolder(handle, { liveSyncEnabled: true });
+    const store = useEftLogLiveSyncStore();
+    await store.hydrateOnStartup();
+    expect(store.status).toBe('needs_permission');
+    expect(hoisted.tarkovStore.setTaskComplete).not.toHaveBeenCalled();
+    const resumed = await store.resumeWithPermission();
+    expect(resumed).toBe(true);
+    await vi.waitFor(() =>
+      expect(hoisted.tarkovStore.setTaskComplete).toHaveBeenCalledWith(QUEST_2)
+    );
+    expect(store.status).toBe('watching');
+  });
+  it('requires pinning an account when multiple EFT accounts are detected and applies only that account', async () => {
+    const handle = makeDirHandle('log_2026.03.01_10-00-00_1.2.0.0.47888', {
+      'application_000.log': [
+        '2026-03-01 10:00:00.000|1.2.0.0.47888|Info|application|Session mode: Regular',
+        '2026-03-01 10:00:01.000|1.2.0.0.47888|Info|application|SelectProfile ProfileId:aaa AccountId:1111111',
+        '2026-03-01 10:02:00.000|1.2.0.0.47888|Info|application|SelectProfile ProfileId:bbb AccountId:2222222',
+      ].join('\n'),
+      'push-notifications_000.log':
+        questLine('evt-a', QUEST_1, 12, '2026-03-01 10:01:00.000') +
+        questLine('evt-b', QUEST_2, 12, '2026-03-01 10:03:00.000'),
+    });
+    setupRememberedFolder(handle, { liveSyncEnabled: true });
+    const store = useEftLogLiveSyncStore();
+    await store.hydrateOnStartup();
+    await vi.waitFor(() => expect(store.status).toBe('needs_review'));
+    expect(store.reviewReason).toBe('multiple_accounts');
+    expect(store.detectedAccountIds.sort()).toEqual(['1111111', '2222222']);
+    expect(hoisted.tarkovStore.setTaskComplete).not.toHaveBeenCalled();
+    await store.selectPinnedAccount('1111111');
+    await vi.waitFor(() =>
+      expect(hoisted.tarkovStore.setTaskComplete).toHaveBeenCalledWith(QUEST_1)
+    );
+    expect(hoisted.tarkovStore.setTaskComplete).not.toHaveBeenCalledWith(QUEST_2);
+    expect(store.status).toBe('watching');
+  });
+  it('suppresses no-op updates when tasks already match tracker progress', async () => {
+    hoisted.pvpCompletions[QUEST_1] = { complete: true };
+    const handle = makeDirHandle('log_2026.03.01_10-00-00_1.2.0.0.47888', {
+      'application_000.log':
+        '2026-03-01 10:00:00.000|1.2.0.0.47888|Info|application|Session mode: Regular\n',
+      'push-notifications_000.log': questLine('evt-noop', QUEST_1, 12, '2026-03-01 10:05:00.000'),
+    });
+    setupRememberedFolder(handle, { liveSyncEnabled: true });
+    const store = useEftLogLiveSyncStore();
+    await store.hydrateOnStartup();
+    await vi.waitFor(() => expect(store.lastCheckedAt).not.toBeNull());
+    expect(hoisted.tarkovStore.setTaskComplete).not.toHaveBeenCalled();
+    expect(hoisted.tarkovStore.saveProgressNow).not.toHaveBeenCalled();
+    expect(hoisted.toastAdd).not.toHaveBeenCalled();
+  });
+  it('defers applying updates when progress imports are blocked', async () => {
+    blockedRef.value = true;
+    const handle = makeDirHandle('log_2026.03.01_10-00-00_1.2.0.0.47888', {
+      'application_000.log':
+        '2026-03-01 10:00:00.000|1.2.0.0.47888|Info|application|Session mode: Regular\n',
+      'push-notifications_000.log': questLine('evt-blk', QUEST_1, 12, '2026-03-01 10:05:00.000'),
+    });
+    setupRememberedFolder(handle, { liveSyncEnabled: true });
+    const store = useEftLogLiveSyncStore();
+    await store.hydrateOnStartup();
+    await vi.waitFor(() => expect(store.lastCheckedAt).not.toBeNull());
+    expect(hoisted.tarkovStore.setTaskComplete).not.toHaveBeenCalled();
+    blockedRef.value = false;
+    await store.syncNow();
+    await vi.waitFor(() =>
+      expect(hoisted.tarkovStore.setTaskComplete).toHaveBeenCalledWith(QUEST_1)
+    );
+  });
+  it('skips disk polling on non-leader tabs when another tab holds the Web Lock', async () => {
+    const request = vi.fn(
+      async (_name: string, _opts: unknown, cb: (lock: Lock | null) => Promise<unknown>) => cb(null)
+    );
+    vi.stubGlobal('navigator', { ...navigator, locks: { request } });
+    const handle = makeDirHandle('log_2026.03.01_10-00-00_1.2.0.0.47888', {
+      'push-notifications_000.log': questLine('evt-tab', QUEST_1, 12, '2026-03-01 10:05:00.000'),
+    });
+    setupRememberedFolder(handle, { liveSyncEnabled: true });
+    const store = useEftLogLiveSyncStore();
+    await store.hydrateOnStartup();
+    expect(store.status).toBe('watching');
+    expect(store.isLeaderTab).toBe(false);
+    expect(handle.values).not.toHaveBeenCalled();
+  });
+});

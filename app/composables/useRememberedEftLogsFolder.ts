@@ -18,6 +18,9 @@ export interface EftLogsSyncPreferences {
   lastSyncedAt: number | null;
   pinnedAccountId: string | null;
   accountAliases: Record<string, string>;
+  liveSyncEnabled: boolean;
+  lastLiveEventAt: number | null;
+  recentLiveEventKeys: string[];
 }
 type DirectoryPicker = (options: {
   id: string;
@@ -28,6 +31,7 @@ const DATABASE = 'tarkovtracker-eft-logs';
 const STORE = 'settings';
 const KEY = 'logs-directory';
 const MAX_ALIAS_LENGTH = 40;
+const MAX_RECENT_LIVE_KEYS = 200;
 function getDirectoryPicker(): DirectoryPicker | undefined {
   return (globalThis as typeof globalThis & { showDirectoryPicker?: DirectoryPicker })
     .showDirectoryPicker;
@@ -57,7 +61,22 @@ async function accessFolder<T>(
   }
 }
 function emptyPreferences(): EftLogsSyncPreferences {
-  return { lastSyncedAt: null, pinnedAccountId: null, accountAliases: {} };
+  return {
+    lastSyncedAt: null,
+    pinnedAccountId: null,
+    accountAliases: {},
+    liveSyncEnabled: false,
+    lastLiveEventAt: null,
+    recentLiveEventKeys: [],
+  };
+}
+function sanitizeRecentLiveKeys(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const unique = new Set<string>();
+  for (const item of value) {
+    if (typeof item === 'string' && item.length > 0) unique.add(item);
+  }
+  return Array.from(unique).slice(-MAX_RECENT_LIVE_KEYS);
 }
 function sanitizeAliases(value: unknown): Record<string, string> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
@@ -87,6 +106,12 @@ function readPreferences(): EftLogsSyncPreferences {
           ? data.pinnedAccountId
           : null,
       accountAliases: sanitizeAliases(data.accountAliases),
+      liveSyncEnabled: data.liveSyncEnabled === true,
+      lastLiveEventAt:
+        typeof data.lastLiveEventAt === 'number' && Number.isFinite(data.lastLiveEventAt)
+          ? data.lastLiveEventAt
+          : null,
+      recentLiveEventKeys: sanitizeRecentLiveKeys(data.recentLiveEventKeys),
     };
   } catch {
     return emptyPreferences();
@@ -163,7 +188,14 @@ export function useRememberedEftLogsFolder() {
       await accessFolder('readwrite', (store) => store.delete(KEY));
       return null;
     }, 'forget');
-    if (error.value === null) updatePrefs({ lastSyncedAt: null });
+    if (error.value === null) {
+      updatePrefs({
+        lastSyncedAt: null,
+        liveSyncEnabled: false,
+        lastLiveEventAt: null,
+        recentLiveEventKeys: [],
+      });
+    }
     return result;
   };
   /** Opens the folder picker; aborting it is a normal outcome and returns null. */
@@ -206,6 +238,16 @@ export function useRememberedEftLogsFolder() {
     updatePrefs({ lastSyncedAt: timestamp });
   const setPinnedAccount = (accountId: string | null) =>
     updatePrefs({ pinnedAccountId: accountId });
+  const setLiveSyncEnabled = (enabled: boolean) => updatePrefs({ liveSyncEnabled: enabled });
+  function recordLiveSyncCheckpoint(eventKeys: string[], timestamp: number = Date.now()) {
+    const current = readPreferences();
+    const merged = sanitizeRecentLiveKeys([...current.recentLiveEventKeys, ...eventKeys]);
+    updatePrefs({
+      lastSyncedAt: timestamp,
+      lastLiveEventAt: timestamp,
+      recentLiveEventKeys: merged,
+    });
+  }
   function setAccountAlias(accountId: string, alias: string | null) {
     const aliases = new Map(Object.entries(readPreferences().accountAliases));
     const trimmed = alias?.trim().slice(0, MAX_ALIAS_LENGTH);
@@ -228,6 +270,8 @@ export function useRememberedEftLogsFolder() {
     ensureReadPermission,
     recordLastSynced,
     setPinnedAccount,
+    setLiveSyncEnabled,
+    recordLiveSyncCheckpoint,
     setAccountAlias,
   };
 }

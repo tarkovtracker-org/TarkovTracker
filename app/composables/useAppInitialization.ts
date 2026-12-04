@@ -7,6 +7,7 @@ import {
   progressSaveStatus,
 } from '@/stores/tarkov/progressSaveStatus';
 import { useActivityLogStore } from '@/stores/useActivityLogStore';
+import { useEftLogLiveSyncStore } from '@/stores/useEftLogLiveSyncStore';
 import { useMetadataStore } from '@/stores/useMetadata';
 import { usePreferencesStore } from '@/stores/usePreferences';
 import {
@@ -43,6 +44,7 @@ export const SYNC_RETRY_MAX_ATTEMPTS = 5;
 export function useAppInitialization() {
   const { $supabase } = useNuxtApp();
   const activityLogStore = useActivityLogStore();
+  const eftLogLiveSyncStore = useEftLogLiveSyncStore();
   const metadataStore = useMetadataStore();
   const preferencesStore = usePreferencesStore();
   const supporter = useSupporter();
@@ -425,6 +427,9 @@ export function useAppInitialization() {
       const [prevLoggedIn, prevUserId] = resolvePreviousAuthState(previous);
       if (!loggedIn || !userId) {
         resetForAuthLoss(loggedIn, prevLoggedIn, prevUserId);
+        void (previous === undefined
+          ? eftLogLiveSyncStore.hydrateOnStartup()
+          : eftLogLiveSyncStore.rehydrateForSession());
         return;
       }
       if (didSwitchUser(prevUserId, userId)) {
@@ -439,6 +444,11 @@ export function useAppInitialization() {
         if (token !== authChangeToken) return;
       }
       await runAuthenticatedInitialization(userId, token);
+      if (token === authChangeToken) {
+        void (previous === undefined
+          ? eftLogLiveSyncStore.hydrateOnStartup()
+          : eftLogLiveSyncStore.rehydrateForSession());
+      }
     },
     { immediate: true }
   );
