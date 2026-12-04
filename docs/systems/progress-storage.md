@@ -301,7 +301,7 @@ copies keep confirmation candidates until explicitly restored. Restoring an elig
 resolves its IDs before replacing active progress.
 
 Public UUID profiles omit the display name when sharing preferences cannot be
-read. Handle routes require readable sharing preferences before returning a
+read, including when serving cached progress. Handle routes require readable sharing preferences before returning a
 public profile.
 
 Shared profile routes project saved quest records with the mode-scoped overlay ledger before

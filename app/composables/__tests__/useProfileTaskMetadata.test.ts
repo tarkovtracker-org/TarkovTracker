@@ -436,10 +436,41 @@ describe('profile mode metadata', () => {
     });
     await flushPromises();
     expect(result.tasks.value[0]?.id).toBe('pve');
-    expect(result.hideoutStations.value.map(({ id }) => id)).toEqual(['pve-station']);
+    expect(result.hideoutStations.value?.map(({ id }) => id)).toEqual(['pve-station']);
     expect(useMetadataStore().hideoutStations).toEqual([]);
     scope.stop();
   });
+  it.each([null, { id: 'level', level: 1, itemRequirements: {} }])(
+    'refreshes a cached hideout catalog with a malformed level: %j',
+    async (level) => {
+      const hideoutStations = [{ id: 'station', name: 'Station', levels: [] }];
+      vi.mocked(cache.getCachedData).mockImplementation(async (type) => {
+        if (type === 'hideout')
+          return { hideoutStations: [{ id: 'stale', levels: [level] }] } as never;
+        if (type === 'tasks-core') return { tasks: [], maps: [], traders: [] } as never;
+        if (type === 'tasks-objectives') return { tasks: [] } as never;
+        if (type === 'prestige') return { prestige: [] } as never;
+        return { editions: [], storyChapters: [] } as never;
+      });
+      const fetch = vi.fn(async () => ({ data: { hideoutStations } }));
+      vi.stubGlobal('$fetch', fetch);
+      const scope = effectScope();
+      const result = scope.run(() => useProfileTaskMetadata(ref<GameMode>('pve'), ref('en')))!;
+      await flushPromises();
+      expect(fetch).toHaveBeenCalledOnce();
+      expect(result.hideoutStations.value).toEqual(hideoutStations);
+      expect(result.error.value).toBeNull();
+      expect(cache.setCachedData).toHaveBeenCalledWith(
+        'hideout',
+        'neutral-v1-pve',
+        'en',
+        { hideoutStations },
+        expect.any(Number),
+        expect.any(Function)
+      );
+      scope.stop();
+    }
+  );
   it('retains task metadata when independent prestige and overlay resources fail', async () => {
     vi.stubGlobal(
       '$fetch',

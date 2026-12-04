@@ -839,6 +839,7 @@ describe('Shared Profile API', () => {
         let season = 2;
         let lookupOk = true;
         let preferencesOk = false;
+        let streamerMode = false;
         let level = 24;
         let showBadge = true;
         vi.spyOn(Date, 'now').mockImplementation(() => now);
@@ -848,7 +849,7 @@ describe('Shared Profile API', () => {
             return modeProgressResponse({ displayName: 'Example', level });
           if (url.includes('/user_progress?')) return progressResponse();
           if (url.includes('/user_preferences?'))
-            return preferencesOk ? preferencesResponse() : { ok: false, status: 503 };
+            return preferencesOk ? preferencesResponse(streamerMode) : { ok: false, status: 503 };
           if (url.includes('/shared_profile_supporter_badges?')) {
             return { ok: true, json: async () => (showBadge ? [{ badge: 'supporter' }] : []) };
           }
@@ -868,6 +869,12 @@ describe('Shared Profile API', () => {
           data: { level: 24 },
           supporterBadge: 'supporter',
         });
+        preferencesOk = false;
+        expect((await handler(mockEvent as H3Event)).data).toEqual({ level: 24 });
+        preferencesOk = true;
+        streamerMode = true;
+        expect((await handler(mockEvent as H3Event)).data).toEqual({ level: 24 });
+        streamerMode = false;
         showBadge = false;
         const cached = await handler(mockEvent as H3Event);
         expect(cached.data).toEqual({ displayName: 'Example', level: 24 });

@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ref, type Ref } from 'vue';
 import type { HideoutStation, Task } from '@/types/tarkov';
 const profileMetadataTasks = ref<Task[]>([]);
-const profileHideoutStations = ref<HideoutStation[]>([]);
+const profileHideoutStations = ref<HideoutStation[]>();
 const viewerRequiresTraderLevels = ref(true);
 const profileTaskAliases = ref<TaskIdAliasMapping>();
 const sharedProfileFetch = vi.fn();
@@ -385,6 +385,18 @@ describe('ProfileProgression storyline chapter toggle', () => {
     expect(wrapper.text()).toContain('PvE station');
     expect(wrapper.text()).toContain('1/1 hideout upgrades');
     expect(wrapper.text()).toContain('Level 1/1');
+    wrapper.unmount();
+  });
+  it('keeps unavailable hideout metadata distinct from zero progress', async () => {
+    routeState.query = { mode: 'pve' };
+    pveOverrides = { hideoutModules: { 'pve-level': { complete: true } } };
+    profileHideoutStations.value = undefined;
+    profileMetadataError.value = new Error('Hideout unavailable');
+    const wrapper = await createWrapper();
+    await wrapper.get('[data-testid="select-hideout-tab"]').trigger('click');
+    expect(wrapper.text()).toContain('Hideout data is unavailable for this mode.');
+    expect(wrapper.text()).not.toContain('0/0 hideout upgrades');
+    expect(wrapper.text()).not.toContain('Level 0/0');
     wrapper.unmount();
   });
   it('keeps shared task availability stable when viewer trader settings change', async () => {

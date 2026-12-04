@@ -578,6 +578,24 @@ const readProfilePreferences = async (preferencesResponse: Response, userId: str
   }
   return preferencesRow;
 };
+const profilePreferencesPath = (userId: string) =>
+  `user_preferences?select=streamer_mode&user_id=eq.${userId}&limit=1`;
+const canIncludePublicDisplayName = (
+  preferences: PreferencesRow | null,
+  available: boolean
+): boolean => available && preferences?.streamer_mode !== true;
+const applyCachedDisplayNamePolicy = async (
+  cached: SharedProfilePayload,
+  loadPreferences: () => Promise<Response>
+): Promise<SharedProfilePayload> => {
+  if (cached.visibility === 'owner' || !cached.data?.displayName) return cached;
+  const response = await loadPreferences();
+  const preferences = await readProfilePreferences(response, cached.userId);
+  if (canIncludePublicDisplayName(preferences, response.ok)) return cached;
+  const data = { ...cached.data };
+  delete data.displayName;
+  return { ...cached, data };
+};
 const fetchProfileResources = async ({
   restFetch,
   abortResources,
@@ -601,7 +619,7 @@ const fetchProfileResources = async ({
       restFetch(
         `user_game_mode_progress?select=user_id,progress_data,profile_public&user_id=eq.${userId}&game_mode=eq.${mode}&season_number=eq.${seasonNumber}&limit=1`
       ),
-      restFetch(`user_preferences?select=streamer_mode&user_id=eq.${userId}&limit=1`),
+      restFetch(profilePreferencesPath(userId)),
     ]);
   } catch (error) {
     abortResources();
@@ -765,7 +783,8 @@ const readSharedProgress = ({
   const profileData = hasMaterializedProgress(modeProgressRow?.progress_data)
     ? modeProgressRow?.progress_data
     : null;
-  const includeDisplayName = isOwner || (preferencesAvailable && !streamerMode);
+  const includeDisplayName =
+    isOwner || canIncludePublicDisplayName(preferencesRow, preferencesAvailable);
   return { profileData, includeDisplayName };
 };
 export default defineEventHandler(async (event) => {
@@ -808,7 +827,13 @@ export default defineEventHandler(async (event) => {
   const sharedProfileCacheKey = `${userId}:${mode}:${seasonNumber}:${requesterKey}`;
   if (!isTestEnvironment && !handle) {
     const cached = await getCachedProfile(sharedCacheHandle, sharedProfileCacheKey);
-    if (cached) return withSharedProfileSupporterBadge(cached, await loadSupporterBadge());
+    if (cached) {
+      const [payload, badge] = await Promise.all([
+        applyCachedDisplayNamePolicy(cached, () => restFetch(profilePreferencesPath(userId))),
+        loadSupporterBadge(),
+      ]);
+      return withSharedProfileSupporterBadge(payload, badge);
+    }
   }
   const { progressRow, modeProgressRow, preferencesRow, preferencesAvailable } =
     await fetchProfileResources({

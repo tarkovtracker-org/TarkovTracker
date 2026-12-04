@@ -19,6 +19,7 @@ import type {
   Task,
   TarkovHideoutQueryResult,
   HideoutStation,
+  HideoutLevel,
   NeededItemHideoutModule,
   TarkovTasksCoreQueryResult,
   StoryChapter,
@@ -74,9 +75,20 @@ const validProfilePrestige = (entry: PrestigeLevel): boolean => {
     validProfilePrestigeConditions(entry.conditions),
   ].every(Boolean);
 };
+const validHideoutLevel = (level: HideoutLevel | null): boolean =>
+  [
+    typeof level?.id === 'string',
+    Number.isFinite(level?.level),
+    [level?.itemRequirements, level?.stationLevelRequirements].every(
+      (requirements) => requirements === undefined || Array.isArray(requirements)
+    ),
+  ].every(Boolean);
+const validHideoutStation = (station: HideoutStation | null): boolean =>
+  typeof station?.id === 'string' &&
+  Array.isArray(station.levels) &&
+  station.levels.every(validHideoutLevel);
 const validHideoutStations = (stations: unknown): stations is HideoutStation[] =>
-  Array.isArray(stations) &&
-  stations.every((station) => typeof station?.id === 'string' && Array.isArray(station.levels));
+  Array.isArray(stations) && stations.every(validHideoutStation);
 const optionalHideout = (response: { data: TarkovHideoutQueryResult }) => {
   const hideoutStations = requireCatalog(
     response?.data?.hideoutStations,
@@ -359,7 +371,7 @@ export function useProfileTaskMetadata(mode: Ref<GameMode>, language: Ref<string
       () => activeSnapshot.value?.duplicateObjectiveIds ?? new Map<string, string[]>()
     ),
     prestige: computed(() => activeSnapshot.value?.prestige ?? []),
-    hideoutStations: computed(() => activeSnapshot.value?.hideoutStations ?? []),
+    hideoutStations: computed(() => activeSnapshot.value?.hideoutStations),
     neededItemHideoutModules: computed(() => activeSnapshot.value?.neededItemHideoutModules ?? []),
     tasks: computed(() => activeSnapshot.value?.tasks ?? []),
     taskAliases: computed(() => activeSnapshot.value?.taskAliases),
