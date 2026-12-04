@@ -42,13 +42,13 @@ params kept (`app/middleware/tasks-legacy-view.global.ts`).
 ### In-raid position
 
 On desktop browsers with `showDirectoryPicker`, **In-raid position** requests read-only access to
-the player's Tarkov Screenshots folder. While the page is visible, the watcher checks for new
-screenshots every 500 ms, or every 1,500 ms for a folder with 1,000 or more entries. It reads
+the player's Tarkov Screenshots folder. While the page is visible, the watcher waits 500 ms after
+each scan before checking again. It waits 1,500 ms when a scan finds 1,000 or more entries. It reads
 coordinates and heading from the filename and uses the file's modified time to order captures
 created since folder access was granted. Image contents, filenames, and position stay on the
 device. The Maps document runs without [session replay](../architecture.md#environment-variables).
-The watcher releases its
-directory handle when the player stops tracking, switches maps or modes, or leaves the Maps view.
+The watcher releases its directory handle when the player stops tracking, switches maps or modes,
+or leaves the Maps view.
 
 Pick the raid map manually. The arrow shows the position and heading from the last detected
 in-game screenshot. Follow mode centers the map and switches floors when the position matches
