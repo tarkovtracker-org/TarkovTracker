@@ -43,7 +43,13 @@ const modeLine = (ts: string, mode = 'Regular') =>
   `${ts}|1.2.0.0.47888|Info|application|Session mode: ${mode}`;
 const loginLine = (ts: string, accountId: string) =>
   `${ts}|1.2.0.0.47888|Info|application|SelectProfile ProfileId:5c0d2e5f1a2b3c4d5e6f7a8b AccountId:${accountId}`;
-const questEventLine = (eventId: string, questId: string, type: 10 | 11 | 12, ts: string) =>
+const questEventLine = (
+  eventId: string,
+  questId: string,
+  type: 10 | 11 | 12,
+  ts: string,
+  occurredAt = ts
+) =>
   `${ts}|Info|push-notifications|Got notification | ChatMessageReceived\n` +
   JSON.stringify({
     type: 'new_message',
@@ -51,7 +57,7 @@ const questEventLine = (eventId: string, questId: string, type: 10 | 11 | 12, ts
     message: {
       _id: `msg-${eventId}`,
       type,
-      dt: Date.parse(`${ts.replace(' ', 'T')}Z`) / 1000,
+      dt: Date.parse(`${occurredAt.replace(' ', 'T')}Z`) / 1000,
       templateId: `${questId} successMessageText`,
     },
   }) +
@@ -202,6 +208,32 @@ describe('eftLogLiveTailer', () => {
     expect(waiting.hasUnknownModeEvents).toBe(false);
     application.content += '\n';
     expect((await tailer.tick(root)).newEvents.map((event) => event.mode)).toEqual(['pvp']);
+  });
+  it('defers a delayed notification using the time it reached the game log', async () => {
+    const name = 'log_2026.03.01_10-00-00_1.2.0.0.47888';
+    const application = mutable(
+      modeLine('2026-03-01 10:00:00.000', 'Regular') +
+        '\n' +
+        modeLine('2026-03-01 10:04:00.000', 'Pve')
+    );
+    const root = createMockDir('Logs', {
+      [name]: createMockDir(name, {
+        'application_000.log': application,
+        'push-notifications_000.log': mutable(
+          questEventLine(
+            'delayed',
+            questA,
+            12,
+            '2026-03-01 10:05:00.000',
+            '2026-03-01 10:02:00.000'
+          )
+        ),
+      }),
+    });
+    const tailer = createEftLogLiveTailer();
+    expect((await tailer.tick(root)).newEvents).toEqual([]);
+    application.content += '\n';
+    expect((await tailer.tick(root)).newEvents.map((event) => event.mode)).toEqual(['pve']);
   });
   it('advances to a new session when a closed session has unfinished routing evidence', async () => {
     const oldName = 'log_2026.03.01_10-00-00_1.2.0.0.47888';

@@ -154,7 +154,7 @@ function mirroredChannelIndex(fields: string[], index: number): number {
     : index;
 }
 /** Parses log timestamps as UTC when no explicit offset is present; invalid values return null. */
-function eftLogTimestampMillis(timestamp: string | null): number | null {
+export function eftLogTimestampMillis(timestamp: string | null): number | null {
   if (!timestamp) return null;
   const normalized = timestamp.replace(' ', 'T').replace(/ ([+-])/, '$1');
   const millis = Date.parse(/[+-]\d{2}:\d{2}$/.test(normalized) ? normalized : `${normalized}Z`);

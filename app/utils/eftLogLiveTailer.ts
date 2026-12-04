@@ -4,6 +4,7 @@ import {
 } from '@/utils/eftLogDirectoryReader';
 import {
   createEftLogFileParser,
+  eftLogTimestampMillis,
   isEftImportLogFileName,
   isEligibleImportEvent,
   knownQuestEventTime,
@@ -99,7 +100,10 @@ function needsAccountReview(
   return pinned ? !result.detectedAccountIds.includes(pinned) : result.hasMultipleAccounts;
 }
 function needsCompleteRoute(event: EftQuestImportEvent, routingCutoff: number): boolean {
-  return (knownQuestEventTime(event) ?? 0) >= routingCutoff;
+  return (
+    Number.isFinite(routingCutoff) &&
+    (eftLogTimestampMillis(event.timestamp) ?? Infinity) >= routingCutoff
+  );
 }
 function retainBoundedKey(set: Set<string>, key: string, maxSize: number): void {
   if (set.has(key)) return;
