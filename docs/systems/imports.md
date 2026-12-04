@@ -513,7 +513,9 @@ that snapshot. The profile importer derives and saves the level from cumulative 
   Live sync starts with the newest non-Arena session and drains unread bytes from the previous
   session before advancing. Files are read in bounded slices from their last offset. Routing
   waits for a complete record. When a session ends with unresolved routing or mode evidence, its
-  original logs remain available through a full rescan, and live sync can continue on new sessions.
+  original logs remain available through a full rescan, and live sync can continue on new sessions. An
+  account mismatch in a retired session likewise leaves that history for manual review and allows
+  a newer session for the pinned account to sync.
 - **Zero-click reload recovery & 1-click fallback**: When `queryPermission({ mode: 'read' })` is
   already `'granted'` (_"Allow on every visit"_), live watching resumes automatically on load with
   zero clicks. When permission is `'prompt'`, the status transitions to `needs_permission` with a

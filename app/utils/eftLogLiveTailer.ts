@@ -204,7 +204,10 @@ export function createEftLogLiveTailer(options: EftLogLiveTailerOptions = {}) {
     const previous = sessions[previousIndex];
     if (previous) {
       const drained = await readSession(previous, tickOptions);
-      if (drained.newEvents.length || needsAccountReview(drained, tickOptions.preferredAccountId))
+      if (
+        drained.newEvents.length ||
+        (!tickOptions.preferredAccountId && drained.hasMultipleAccounts)
+      )
         return drained;
       if (drained.hasUnknownModeEvents && !presentedRetiredUnknownMode) {
         presentedRetiredUnknownMode = true;

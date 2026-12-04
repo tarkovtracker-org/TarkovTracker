@@ -251,6 +251,36 @@ describe('eftLogLiveTailer', () => {
     const result = await tailer.tick(root, { knownTaskIds: [questA, questB] });
     expect(result.newEvents.map((e) => e.eventKey)).toEqual(['event:evt-after']);
   });
+  it('continues to a newer matching session when a retired session belongs to another account', async () => {
+    const retired = 'log_2026.03.01_10-00-00_1.2.0.0.47888';
+    const fresh = 'log_2026.03.01_11-00-00_1.2.0.0.47888';
+    const session = (name: string, hour: string, account: string, event: string) =>
+      createMockDir(name, {
+        'application_000.log': mutable(
+          [
+            modeLine(`2026-03-01 ${hour}:00:00.000`, 'Regular'),
+            loginLine(`2026-03-01 ${hour}:00:01.000`, account),
+            '',
+          ].join('\n')
+        ),
+        'push-notifications_000.log': mutable(
+          questEventLine(event, questA, 12, `2026-03-01 ${hour}:05:00.000`)
+        ),
+      });
+    const sessions: Record<string, EftLogDirectoryLike> = {
+      [retired]: session(retired, '10', '2222222', 'other-account'),
+    };
+    const root = createMockDir('Logs', sessions);
+    const tailer = createEftLogLiveTailer();
+    const options = { preferredAccountId: '1111111' };
+    const first = await tailer.tick(root, options);
+    expect(first.detectedAccountIds).toEqual(['2222222']);
+    expect(first.newEvents).toEqual([]);
+    sessions[fresh] = session(fresh, '11', '1111111', 'pinned-account');
+    const next = await tailer.tick(root, options);
+    expect(next.sessionName).toBe(fresh);
+    expect(next.newEvents.map((event) => event.eventKey)).toEqual(['event:pinned-account']);
+  });
   it('holds events when multiple accounts exist without a pinned selection, then emits once pinned', async () => {
     const sessions: Record<string, EftLogDirectoryLike> = {
       'log_2026.03.01_10-00-00_1.2.0.0.47888': createMockDir(
