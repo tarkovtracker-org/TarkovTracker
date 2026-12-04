@@ -441,7 +441,8 @@ manifest. Rehearse a populated ledger before enabling it in production.
 ### Local and preview data
 
 A Nuxt development server without KV uses the same builders through `devCatalog`.
-Supply `OVERLAY_TOKEN` locally. A first strings build inventories all neutral
+See [development setup](../contributing.md#development-setup) for the public data
+default and overlay options. A first strings build inventories all neutral
 catalogs and modes, which can be expensive on a cold development server. Local
 live building is limited to development and does not establish production
 precompute readiness.
