@@ -1,76 +1,147 @@
 <template>
   <UContainer class="px-4 py-6 sm:px-6">
-    <div class="mx-auto flex max-w-5xl flex-col gap-6">
+    <div class="mx-auto flex max-w-5xl flex-col gap-4">
       <PageHeader
         :title="t('page.leaderboards.title')"
         :description="t('page.leaderboards.description')"
-      />
-      <p v-if="manifestMessage" role="status" class="text-muted">
-        {{ t(`page.leaderboards.${manifestMessage}`) }}
-      </p>
+      >
+        <template #actions>
+          <UButton
+            color="neutral"
+            variant="outline"
+            size="sm"
+            icon="i-mdi-link-variant"
+            :label="t('page.leaderboards.copy_link')"
+            :disabled="!baseUrl"
+            @click="copyBoardLink"
+          />
+        </template>
+      </PageHeader>
+      <UAlert
+        v-if="manifestFailed"
+        color="error"
+        variant="soft"
+        orientation="horizontal"
+        icon="i-mdi-cloud-alert-outline"
+        :title="t('page.leaderboards.unavailable')"
+        :description="t('page.leaderboards.unavailable_hint')"
+      >
+        <template #actions>
+          <UButton
+            color="error"
+            variant="outline"
+            size="sm"
+            icon="i-mdi-refresh"
+            :label="t('common.retry')"
+            @click="reloadManifest"
+          />
+        </template>
+      </UAlert>
       <template v-else>
+        <LeaderboardSummary
+          :board-label="boardLabel"
+          :cap="capLabel"
+          :coverage="coverage"
+          :published-exact="publishedExact"
+          :published-relative="publishedRelative"
+          :eligibility="eligibility"
+          :search-summary="searchSummary"
+          :ready="manifestReady"
+        >
+          <template #actions>
+            <UButton
+              color="neutral"
+              variant="soft"
+              size="sm"
+              icon="i-mdi-account-star-outline"
+              :label="t('page.leaderboards.find_my_rank')"
+              :disabled="!ownPlayerId"
+              :title="ownPlayerId ? undefined : t('page.leaderboards.find_my_rank_unlinked')"
+              @click="showMyRank"
+            />
+          </template>
+        </LeaderboardSummary>
         <LeaderboardFilters
-          v-model:mode="mode"
-          v-model:side="side"
-          v-model:metric="metric"
-          v-model:order="order"
           :metrics="metrics"
-          :has-total-scope="hasTotalScope"
-          :can-sort-ascending="canSortAscending"
-          @reset-page="page = 1"
-          @change-scope="changeScope"
+          :mode="board.mode"
+          :side="board.side"
+          :metric="board.metric"
+          :query="searchQuery"
+          :total-available="totalAvailable"
+          @update:mode="(value) => setBoard('mode', value)"
+          @update:side="(value) => setBoard('side', value)"
+          @update:metric="(value) => setBoard('metric', value)"
+          @update:query="setQuery"
         />
-        <div class="flex min-w-0 flex-col gap-1.5 text-sm sm:max-w-xs">
-          <label for="leaderboard-player-search">{{ t('page.leaderboards.search') }}</label>
-          <input
-            id="leaderboard-player-search"
-            v-model="query"
-            type="search"
-            autocomplete="off"
-            :placeholder="t('page.leaderboards.search_placeholder')"
-            class="bg-default border-default w-full min-w-0 rounded-md border px-3 py-2 text-base"
+        <p role="status" aria-live="polite" class="sr-only">
+          {{ tableState === 'loading' ? t('page.leaderboards.loading') : '' }}
+        </p>
+        <LeaderboardPagination
+          v-if="pageCount > 1"
+          v-model="page"
+          compact
+          :row-count="displayRows.length"
+          :exact-total="exactTotalRows"
+          :page-size="PAGE_SIZE"
+          :page-count="pageCount"
+          :number-format="numberFormat"
+        />
+        <div ref="tableAnchor">
+          <LeaderboardTable
+            :caption="boardLabel"
+            :rows="displayRows"
+            :social-links="socialLinks"
+            :mode="board.mode"
+            :metric="board.metric"
+            :metric-label="metricLabel"
+            :sort-order="sortOrder"
+            :sortable="sortable"
+            :date-format="dateFormat"
+            :format-value="formatValue"
+            :state="tableState"
+            :number-format="numberFormat"
+            :notice-title="notice.title"
+            :notice-description="notice.description"
+            :notice-action="notice.action"
+            :own-player-id="ownPlayerId"
+            @toggle-sort="toggleSort"
+            @clear-search="clearSearch"
+            @retry="retryPage"
           />
         </div>
-        <div class="text-muted flex flex-wrap gap-x-6 gap-y-1 text-sm">
-          <p>{{ t('page.leaderboards.coverage', coverage) }}</p>
-          <p>
-            {{ t('page.leaderboards.published', { date: publishedDate }) }}
-          </p>
-        </div>
-        <p v-if="ratioNote" class="text-muted text-sm">
-          {{ t(ratioNote) }}
-        </p>
-        <div v-if="pageCount > 1" class="flex flex-wrap items-center justify-between gap-3">
-          <UButton variant="outline" :disabled="page <= 1" @click="page--">
-            {{ t('page.leaderboards.previous') }}
-          </UButton>
-          <span class="text-muted text-sm">
-            {{ t('page.leaderboards.page', { page, pageCount }) }}
-          </span>
-          <UButton variant="outline" :disabled="page >= pageCount" @click="page++">
-            {{ t('page.leaderboards.next') }}
-          </UButton>
-        </div>
-        <p v-if="pageMessage" role="status" class="text-muted">
-          {{ t(`page.leaderboards.${pageMessage}`) }}
-        </p>
-        <LeaderboardTable
-          v-else
-          :rows="displayRows"
-          :social-links="socialLinks"
-          :mode="mode"
-          :metric="metric"
-          :sort-order="ascending ? 'asc' : 'desc'"
-          :date-format="dateFormat"
-          :format-value="formatValue"
+        <LeaderboardPagination
+          v-if="pageCount > 1 && tableState === 'ready'"
+          v-model="page"
+          :row-count="displayRows.length"
+          :exact-total="exactTotalRows"
+          :page-size="PAGE_SIZE"
+          :page-count="pageCount"
+          :number-format="numberFormat"
+          :scroll-target="tableAnchor"
         />
       </template>
     </div>
   </UContainer>
 </template>
 <script setup lang="ts">
+  import { useDebounceFn, useNow } from '@vueuse/core';
   import PageHeader from '@/components/ui/PageHeader.vue';
+  import {
+    canSortAscending,
+    createBoardLookup,
+    DEFAULT_BOARD,
+    hasTotalScope,
+    isLeaderboardMetric,
+    isLeaderboardSide,
+    metricsForBoard,
+    reconcileBoard,
+    type LeaderboardBoard,
+    type LeaderboardMetric,
+    type LeaderboardSide,
+  } from '@/features/leaderboards/boards';
   import LeaderboardFilters from '@/features/leaderboards/LeaderboardFilters.vue';
+  import LeaderboardPagination from '@/features/leaderboards/LeaderboardPagination.vue';
+  import LeaderboardSummary from '@/features/leaderboards/LeaderboardSummary.vue';
   import LeaderboardTable from '@/features/leaderboards/LeaderboardTable.vue';
   import {
     defaultPlayerSocialLinks,
@@ -81,110 +152,254 @@
     type LeaderboardManifest,
     type LeaderboardRanking,
     type LeaderboardSortOrder,
+    type LeaderboardTableState,
   } from '@/features/leaderboards/types';
-  import { GAME_MODES, type GameMode } from '@/utils/constants';
+  import { useTarkovStore } from '@/stores/useTarkov';
+  import { GAME_MODES, isGameMode } from '@/utils/constants';
+  import { formatRelativeTime } from '@/utils/formatters';
+  import { logger } from '@/utils/logger';
+  import type { FilterParamConfigs } from '@/composables/useRouteFilters';
+  /** The publisher writes 100 rows per page and at most ten pages per board. */
+  const PAGE_SIZE = 100;
+  const SEARCH_DEBOUNCE_MS = 300;
+  type LeaderboardRouteParams = {
+    mode: string;
+    side: string;
+    stat: LeaderboardMetric;
+    order: string;
+    page: number;
+  };
+  const ROUTE_CONFIGS: FilterParamConfigs<LeaderboardRouteParams> = {
+    mode: { default: GAME_MODES.PVP, validate: isGameMode },
+    side: { default: 'pmc', validate: isLeaderboardSide },
+    stat: { default: 'kd', validate: isLeaderboardMetric },
+    order: { default: 'desc', validate: (raw) => raw === 'asc' || raw === 'desc' },
+    page: {
+      default: 1,
+      validate: (raw) => /^[1-9]\d{0,2}$/.test(raw),
+      serialize: String,
+      deserialize: Number,
+    },
+  };
   const { locale, t } = useI18n({ useScope: 'global' });
+  const { copyToClipboard } = useCopyToClipboard();
   const baseUrl = useRuntimeConfig().public.leaderboardBaseUrl.trim().replace(/\/$/, '');
-  const sharedMetrics = ['raids', 'kills', 'pmc_kills', 'deaths', 'extracts', 'survival', 'streak'];
-  const mode = ref<GameMode>(GAME_MODES.PVP);
-  const side = ref('pmc');
-  const metric = ref('kd');
-  const order = ref<LeaderboardSortOrder>('desc');
-  const query = ref('');
+  const tarkovStore = useTarkovStore();
+  const { searchQuery } = useRouteSearchQuery();
+  const board = reactive<LeaderboardBoard>({ ...DEFAULT_BOARD });
   const page = ref(1);
   const manifest = shallowRef<LeaderboardManifest>();
-  const rows = shallowRef<LeaderboardRanking[]>();
+  const rows = shallowRef<LeaderboardRanking[]>([]);
   const socialLinks = shallowRef<typeof defaultPlayerSocialLinks>(new Map());
-  const failed = ref(false);
-  const pageFailed = ref(false);
-  const hasBoard = (key: string) => Object.hasOwn(manifest.value?.pages ?? {}, key);
-  const hasTotalScope = computed(() => hasBoard(`${mode.value}/total/kd`));
-  const metrics = computed(() => {
-    const ratios = hasBoard(`${mode.value}/${side.value}/pmc_kd`) ? ['kd', 'pmc_kd'] : ['kd'];
-    if (side.value === 'total') return ratios;
-    if (side.value === 'pmc') return [...ratios, ...sharedMetrics, 'xp', 'play_time'];
-    return [...ratios, ...sharedMetrics];
+  const state = ref<LeaderboardTableState>('loading');
+  const manifestFailed = ref(false);
+  const tableAnchor = ref<HTMLElement | null>(null);
+  /** Immutable snapshot pages never change, so a per-version cache is safe. */
+  const pageCache = new Map<string, LeaderboardRanking[]>();
+  let inFlight: AbortController | null = null;
+  const searchTerm = computed(() => searchQuery.value.trim().toLowerCase());
+  /** The feed is only re-read once typing pauses; filtering itself stays instant. */
+  const fetchTerm = shallowRef(searchTerm.value);
+  const syncFetchTerm = useDebounceFn(() => {
+    fetchTerm.value = searchTerm.value;
+  }, SEARCH_DEBOUNCE_MS);
+  watch(searchTerm, () => syncFetchTerm());
+  const manifestReady = computed(() => manifest.value !== undefined);
+  const hasBoard = computed(() => createBoardLookup(manifest.value?.pages));
+  const metrics = computed<LeaderboardMetric[]>(() => {
+    const published = metricsForBoard(board.mode, board.side, hasBoard.value);
+    return published.length > 0 ? published : ['kd'];
   });
-  const board = computed(() => `${mode.value}/${side.value}/${metric.value}`);
-  const canSortAscending = computed(() => hasBoard(`${board.value}/asc`));
-  const ascending = computed(() => canSortAscending.value && order.value === 'asc');
-  const key = computed(() => (ascending.value ? `${board.value}/asc` : board.value));
-  const boardPageCount = computed(() => manifest.value?.pages[key.value] ?? 0);
-  const searchPageSize = 100;
-  const searchTerm = computed(() => query.value.trim().toLowerCase());
+  const totalAvailable = computed(() => hasTotalScope(board.mode, hasBoard.value));
+  const sortable = computed(() =>
+    canSortAscending(board.mode, board.side, board.metric, hasBoard.value)
+  );
+  /** Descending is the only order published for most boards. */
+  const sortOrder = computed<LeaderboardSortOrder>(() => (sortable.value ? board.order : 'desc'));
+  const boardPages = computed(() => {
+    const key = sortOrder.value === 'asc' ? `${boardKey()}/asc` : boardKey();
+    return manifest.value?.pages[key] ?? 0;
+  });
   const searching = computed(() => searchTerm.value !== '');
-  const matchedRows = computed(() =>
-    (rows.value ?? []).filter(
-      ({ name, id }) =>
-        name.toLowerCase().includes(searchTerm.value) || String(id) === searchTerm.value
+  const matchingRows = computed(() => {
+    const term = searchTerm.value;
+    if (term === '') return rows.value;
+    return rows.value.filter(
+      (row) => row.name.toLowerCase().includes(term) || String(row.id) === term
+    );
+  });
+  const exactTotalRows = computed(() => {
+    if (tableState.value !== 'ready') return undefined;
+    if (searching.value) return matchingRows.value.length;
+    if (page.value === boardPages.value) return (page.value - 1) * PAGE_SIZE + rows.value.length;
+    return undefined;
+  });
+  const pageCount = computed(() =>
+    Math.max(
+      1,
+      searching.value ? Math.ceil(matchingRows.value.length / PAGE_SIZE) : boardPages.value
     )
   );
-  const pageCount = computed(() =>
-    searching.value ? Math.ceil(matchedRows.value.length / searchPageSize) : boardPageCount.value
-  );
   const displayRows = computed(() => {
-    if (!searching.value) return rows.value ?? [];
-    const start = (page.value - 1) * searchPageSize;
-    return matchedRows.value.slice(start, start + searchPageSize);
+    if (!searching.value) return rows.value;
+    const start = (page.value - 1) * PAGE_SIZE;
+    return matchingRows.value.slice(start, start + PAGE_SIZE);
   });
-  const manifestMessage = computed(() => {
-    if (!baseUrl || failed.value) return 'unavailable';
-    return manifest.value ? '' : 'loading';
-  });
-  const pageMessage = computed(() => {
-    if (pageFailed.value) return 'unavailable';
-    if (boardPageCount.value === 0) return 'empty';
-    if (!rows.value) return 'loading';
-    return pageCount.value === 0 ? 'search_empty' : '';
-  });
-  const ratioNote = computed(() => {
-    if (metric.value === 'kd') return 'page.leaderboards.kd_note';
-    if (metric.value === 'pmc_kd') return 'page.leaderboards.pmc_kd_note';
-    if (metric.value === 'survival') return 'page.leaderboards.ratio_note';
-    return '';
-  });
+  const ownPlayerId = computed(() => tarkovStore.getTarkovUid());
   const dateFormat = computed(() => new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium' }));
-  const publishedDate = computed(() => dateFormat.value.format(manifest.value?.published ?? 0));
   const numberFormat = computed(
     () => new Intl.NumberFormat(locale.value, { maximumFractionDigits: 2 })
   );
   const percentFormat = computed(
-    () => new Intl.NumberFormat(locale.value, { style: 'percent', maximumFractionDigits: 1 })
+    () =>
+      new Intl.NumberFormat(locale.value, {
+        style: 'percent',
+        minimumFractionDigits: 1,
+        maximumFractionDigits: 1,
+      })
   );
-  const total = computed(() => manifest.value?.totals[mode.value] ?? { ingested: 0, indexed: 0 });
-  const coverage = computed(() => ({
-    ingested: numberFormat.value.format(total.value.ingested),
-    indexed: numberFormat.value.format(total.value.indexed),
-  }));
-  const rankingUrls = computed(() => {
-    if (!manifest.value || boardPageCount.value === 0) return [];
-    const boardUrl = `${baseUrl}/snapshots/${manifest.value.version}/${key.value}`;
-    if (!searching.value) return [`${boardUrl}/${page.value}.json`];
-    return Array.from(
-      { length: boardPageCount.value },
-      (_, index) => `${boardUrl}/${index + 1}.json`
-    );
+  const hourFormat = computed(
+    () => new Intl.NumberFormat(locale.value, { maximumFractionDigits: 1 })
+  );
+  const metricLabel = computed(() => t(`page.leaderboards.metrics.${board.metric}`));
+  const boardLabel = computed(
+    () =>
+      `${t(`page.leaderboards.modes.${board.mode}`)} · ${t(`page.leaderboards.${board.side}`)} · ${metricLabel.value}`
+  );
+  const capLabel = computed(() => numberFormat.value.format(boardPages.value * PAGE_SIZE));
+  const coverage = computed(() => {
+    const totals = manifest.value?.totals[board.mode] ?? { indexed: 0, ingested: 0 };
+    return {
+      ingested: numberFormat.value.format(totals.ingested),
+      indexed: numberFormat.value.format(totals.indexed),
+    };
   });
-  function changeScope() {
-    if (side.value === 'total' && !hasTotalScope.value) side.value = 'pmc';
-    if (!metrics.value.includes(metric.value)) metric.value = 'kd';
-    page.value = 1;
+  const publishedExact = computed(() => dateFormat.value.format(manifest.value?.published ?? 0));
+  const now = useNow({ interval: 60_000 });
+  const publishedRelative = computed(() => {
+    const reference = now.value.getTime();
+    return formatRelativeTime(manifest.value?.published ?? reference, reference, locale.value);
+  });
+  const eligibility = computed(() => {
+    if (board.metric === 'kd') return t('page.leaderboards.kd_note');
+    if (board.metric === 'pmc_kd') return t('page.leaderboards.pmc_kd_note');
+    if (board.metric === 'survival') return t('page.leaderboards.ratio_note');
+    return t('page.leaderboards.eligibility_none');
+  });
+  const searchSummary = computed(() =>
+    searching.value
+      ? t('page.leaderboards.search_results', {
+          count: numberFormat.value.format(matchingRows.value.length),
+          cap: capLabel.value,
+        })
+      : ''
+  );
+  const tableState = computed<LeaderboardTableState>(() => {
+    if (state.value !== 'ready') return state.value;
+    if (fetchTerm.value !== searchTerm.value) return 'loading';
+    if (searching.value && matchingRows.value.length === 0) return 'empty';
+    return 'ready';
+  });
+  const notice = computed<{ title: string; description?: string; action?: string }>(() => {
+    if (tableState.value === 'error') {
+      return {
+        title: t('page.leaderboards.unavailable'),
+        description: t('page.leaderboards.unavailable_hint'),
+        action: t('common.retry'),
+      };
+    }
+    if (searching.value) {
+      return {
+        title: t('page.leaderboards.search_empty'),
+        description: t('page.leaderboards.search_empty_hint', { cap: capLabel.value }),
+        action: t('common.clear_search'),
+      };
+    }
+    return {
+      title: t('page.leaderboards.empty'),
+      description: t('page.leaderboards.empty_hint'),
+    };
+  });
+  function boardKey() {
+    return `${board.mode}/${board.side}/${board.metric}`;
   }
-  function formatValue(value: number) {
-    if (metric.value === 'survival') return percentFormat.value.format(value);
-    if (metric.value === 'play_time')
-      return t('page.leaderboards.hours', { hours: numberFormat.value.format(value / 3600) });
-    return numberFormat.value.format(value);
+  function rankingUrls(): string[] {
+    if (!manifest.value || boardPages.value === 0) return [];
+    const root = `${baseUrl}/snapshots/${manifest.value.version}/${boardKey()}`;
+    const rankedPath = sortOrder.value === 'asc' ? `${root}/asc` : root;
+    return rankingPageUrls(rankedPath);
   }
-  async function loadManifest() {
+  function rankingPageUrls(rankedPath: string) {
+    if (fetchTerm.value === '')
+      return [`${rankedPath}/${Math.min(page.value, boardPages.value)}.json`];
+    return Array.from(
+      { length: boardPages.value },
+      (_, index) => `${rankedPath}/${index + 1}.json`
+    );
+  }
+  /** Changes whenever the feed request would differ, so nothing is fetched twice. */
+  const rankingUrlKey = computed(() => rankingUrls().join('|'));
+  async function fetchPage(url: string, signal: AbortSignal) {
+    const cached = pageCache.get(url);
+    if (cached) return cached;
+    const payload = await $fetch<LeaderboardRanking[]>(url, { signal, retry: 0 });
+    pageCache.set(url, payload);
+    return payload;
+  }
+  function abortInFlight() {
+    inFlight?.abort();
+    inFlight = null;
+  }
+  function load() {
+    abortInFlight();
+    const urls = rankingUrls();
+    rows.value = [];
+    state.value = manifestReady.value && urls.length === 0 ? 'empty' : 'loading';
+    if (urls.length) return loadPages(urls);
+  }
+  async function loadPages(urls: string[]) {
+    const controller = new AbortController();
+    inFlight = controller;
     try {
-      const data = await $fetch<unknown>(`${baseUrl}/manifest.json`, { retry: 0 });
-      manifest.value = readLeaderboardManifest(data);
+      const pages = await Promise.all(urls.map((url) => fetchPage(url, controller.signal)));
+      if (controller.signal.aborted) return;
+      rows.value = pages.flat();
+      state.value = 'ready';
     } catch {
-      failed.value = true;
+      if (controller.signal.aborted) return;
+      controller.abort();
+      state.value = 'error';
+    } finally {
+      if (inFlight === controller) inFlight = null;
     }
   }
+  async function loadManifest() {
+    if (!baseUrl) {
+      manifestFailed.value = true;
+      return;
+    }
+    try {
+      manifest.value = readLeaderboardManifest(
+        await $fetch<unknown>(`${baseUrl}/manifest.json`, { retry: 0 })
+      );
+      manifestFailed.value = false;
+    } catch (error) {
+      logger.warn('[Leaderboard] Manifest unavailable', error);
+      manifestFailed.value = true;
+    }
+  }
+  function reloadManifest() {
+    manifestFailed.value = false;
+    state.value = 'loading';
+    pageCache.clear();
+    void loadManifest();
+  }
+  function retryPage() {
+    pageCache.clear();
+    void load();
+  }
   async function loadSocialLinks() {
+    if (!baseUrl) return;
     try {
       const data = await $fetch<unknown>(`${baseUrl}/twitch-channels.json`, {
         responseType: 'json',
@@ -196,30 +411,94 @@
       socialLinks.value = defaultPlayerSocialLinks;
     }
   }
+  /**
+   * A scope change can strand the selected metric or order on a board the
+   * snapshot does not publish, so the state is repaired against the manifest.
+   */
+  function applyReconciliation() {
+    if (!manifest.value) return;
+    Object.assign(board, reconcileBoard(board, hasBoard.value));
+  }
+  /** Scope changes start a new board, so the reader always lands on its first page. */
+  function setBoard<K extends keyof LeaderboardBoard>(key: K, value: LeaderboardBoard[K]) {
+    if (board[key] === value) return;
+    board[key] = value;
+    page.value = 1;
+    applyReconciliation();
+  }
+  function setQuery(value: string) {
+    if (searchQuery.value === value) return;
+    searchQuery.value = value;
+    page.value = 1;
+  }
+  function clearSearch() {
+    setQuery('');
+  }
+  function toggleSort() {
+    if (!sortable.value) return;
+    setBoard('order', board.order === 'asc' ? 'desc' : 'asc');
+  }
+  function showMyRank() {
+    if (!ownPlayerId.value) return;
+    setQuery(String(ownPlayerId.value));
+  }
+  function copyBoardLink() {
+    const link = new URL(window.location.href);
+    const params = readBoardRoute();
+    for (const key of Object.keys(params) as (keyof LeaderboardRouteParams)[]) {
+      if (params[key] === ROUTE_CONFIGS[key].default) link.searchParams.delete(key);
+      else link.searchParams.set(key, String(params[key]));
+    }
+    if (searchQuery.value) link.searchParams.set('q', searchQuery.value);
+    else link.searchParams.delete('q');
+    void copyToClipboard(link.href, { revealValue: false });
+  }
+  function formatValue(value: number): string {
+    if (board.metric === 'survival') return percentFormat.value.format(value);
+    if (board.metric === 'play_time') {
+      return t('page.leaderboards.hours', { hours: hourFormat.value.format(value / 3600) });
+    }
+    return numberFormat.value.format(value);
+  }
+  function readBoardRoute(): LeaderboardRouteParams {
+    return {
+      mode: board.mode,
+      side: board.side,
+      stat: board.metric,
+      order: board.order,
+      page: page.value,
+    };
+  }
+  useRouteFilters<LeaderboardRouteParams>({
+    configs: ROUTE_CONFIGS,
+    syncImmediately: true,
+    onRouteToStore: (values) => {
+      board.mode = values.mode as LeaderboardBoard['mode'];
+      board.side = values.side as LeaderboardSide;
+      board.metric = values.stat;
+      board.order = values.order as LeaderboardSortOrder;
+      page.value = values.page;
+      // Before the manifest arrives every board looks unpublished, so a shared
+      // link keeps its values until the first snapshot is known.
+      applyReconciliation();
+    },
+    onStoreToRoute: readBoardRoute,
+    watchSources: [() => board.mode, () => board.side, () => board.metric, () => board.order, page],
+  });
+  /** A shared link can name a board this snapshot no longer publishes. */
+  watch(manifest, () => applyReconciliation());
+  watch([rankingUrlKey, () => manifest.value?.version], () => void load());
+  watch([page, pageCount, manifestReady, tableState], ([current, count, ready, table]) => {
+    if (!ready || (searching.value && table !== 'ready' && table !== 'empty')) return;
+    if (current > count) page.value = count;
+  });
+  watch(
+    () => manifest.value?.version,
+    () => pageCache.clear()
+  );
   onMounted(() => {
-    if (!baseUrl) return;
     void loadManifest();
     void loadSocialLinks();
   });
-  async function loadRankings(urls: string[], signal: AbortSignal) {
-    try {
-      const result = await Promise.all(
-        urls.map((url) => $fetch<LeaderboardRanking[]>(url, { signal, retry: 0 }))
-      );
-      if (!signal.aborted) rows.value = result.flat();
-    } catch {
-      if (!signal.aborted) pageFailed.value = true;
-    }
-  }
-  watch(searchTerm, () => {
-    page.value = 1;
-  });
-  watch(rankingUrls, (urls, _, onCleanup) => {
-    rows.value = undefined;
-    pageFailed.value = false;
-    if (urls.length === 0) return;
-    const controller = new AbortController();
-    onCleanup(() => controller.abort());
-    void loadRankings(urls, controller.signal);
-  });
+  onBeforeUnmount(abortInFlight);
 </script>

@@ -97,6 +97,28 @@ describe('useRouteFilters', () => {
     expect(onRouteToStore).toHaveBeenCalledWith({ view: 'maps' });
     wrapper.unmount();
   });
+  it('can apply incoming route query values before setup completes', async () => {
+    applyRouteQuery({ view: 'maps' });
+    const { useRouteFilters } = await import('@/composables/useRouteFilters');
+    const view = ref('all');
+    const wrapper = mount(
+      defineComponent({
+        setup() {
+          useRouteFilters({
+            configs: { view: viewConfig },
+            syncImmediately: true,
+            onRouteToStore: (values) => (view.value = values.view),
+            onStoreToRoute: () => ({ view: view.value }),
+            watchSources: [view],
+          });
+          return () => h('div', view.value);
+        },
+      })
+    );
+    expect(wrapper.text()).toBe('maps');
+    expect(push).not.toHaveBeenCalled();
+    wrapper.unmount();
+  });
   it('ignores invalid URL params and falls back to defaults', async () => {
     applyRouteQuery({ view: 'INVALID' });
     const onRouteToStore = vi.fn();

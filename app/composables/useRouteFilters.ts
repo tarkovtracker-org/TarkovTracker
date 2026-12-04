@@ -26,6 +26,7 @@ export type UseRouteFiltersOptions<TMap extends Record<string, unknown>> = {
   onStoreToRoute: () => Partial<TMap>;
   watchSources: WatchSource[];
   reapplyRouteOn?: WatchSource[];
+  syncImmediately?: boolean;
 };
 export type UseRouteFiltersReturn = {
   isSyncingFromRoute: Ref<boolean>;
@@ -171,10 +172,11 @@ export function useRouteFilters<TMap extends Record<string, unknown>>(
     debouncedSync.run();
   };
   onBeforeUnmount(debouncedSync.cancel);
+  if (options.syncImmediately) syncStateFromRoute();
   watch(
     Object.values(configs).map((config) => () => route.query[config.key]),
     debouncedSync.run,
-    { immediate: true }
+    { immediate: !options.syncImmediately }
   );
   if (reapplyRouteOn.length > 0) watch(reapplyRouteOn, reapplyRoute);
   if (watchSources.length > 0) {
