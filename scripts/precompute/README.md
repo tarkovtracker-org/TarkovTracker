@@ -52,7 +52,8 @@ To recover preview alone, dispatch Precompute Tarkov Data on `main` with
 14 hours. Use `expectedOverlaySha` to pin a specific overlay release. The run
 logs the copied release timestamp, overlay SHA, object count, and import count.
 Local Nuxt development without KV uses the neutral builders through
-`devCatalog` and requires the overlay read token.
+`devCatalog` and can run with public data. See the [development setup](../../docs/contributing.md#development-setup)
+for overlay options. Precompute still requires access to the configured overlay artifacts.
 
 ## Verification
 

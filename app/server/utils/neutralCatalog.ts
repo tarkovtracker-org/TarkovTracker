@@ -119,7 +119,7 @@ export async function buildNeutralCatalog(
   const snapshot = build.snapshot ?? (await fetchNeutralOverlay());
   if (dataset === 'editions') {
     const response = await editionsCatalog(snapshot, gameMode, options);
-    assertCatalogRows(dataset, response);
+    if (snapshot.meta.status !== 'missing') assertCatalogRows(dataset, response);
     return bindOverlayLocaleTargets(response, snapshot, gameMode, true);
   }
   if (dataset === 'prestige') {

@@ -206,7 +206,8 @@ catalog cache and contracts.
 A Nuxt development server without a KV binding uses `devCatalog` to run the same
 neutral builders locally. Its strings request inventories every dataset and mode,
 so a cold local strings build can take substantially longer than a production KV
-read. Local builders need the private overlay's read-only `OVERLAY_TOKEN`.
+read. See [development setup](../contributing.md#development-setup) for using public
+data or opting into overlay corrections.
 
 Deployed previews use their dedicated `TARKOV_DATA` namespace. Seed a complete
 neutral release and the three English import snapshots there with a reviewed

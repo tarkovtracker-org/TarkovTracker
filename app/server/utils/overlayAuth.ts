@@ -4,6 +4,8 @@
  * `OVERLAY_URL` pointing elsewhere never receives it.
  */
 const OVERLAY_TOKEN_HOSTS = new Set(['raw.githubusercontent.com', 'api.github.com']);
+export const isOverlayConfigured = (overrideUrl: string | undefined): boolean =>
+  Boolean(process.env.OVERLAY_TOKEN?.trim() || overrideUrl?.trim());
 export function overlayAuthHeaders(
   url: string,
   token: string | undefined = process.env.OVERLAY_TOKEN

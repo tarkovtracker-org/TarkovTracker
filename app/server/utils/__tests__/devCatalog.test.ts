@@ -1,4 +1,4 @@
-import { beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { devCatalog } from '@/server/utils/devCatalog';
 const { build, strings } = vi.hoisted(() => ({ build: vi.fn(), strings: vi.fn() }));
 vi.mock('@/server/utils/neutralCatalog', () => ({
@@ -7,11 +7,17 @@ vi.mock('@/server/utils/neutralCatalog', () => ({
 }));
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.stubEnv('OVERLAY_TOKEN', '');
+  vi.stubEnv('NEUTRAL_OVERLAY_URL', '');
   strings.mockImplementation(async (_lang, refs) => [...refs]);
 });
+afterEach(() => vi.unstubAllEnvs());
 it('rebuilds references after a completed inventory so fresh source keys resolve', async () => {
   build.mockResolvedValue({ data: { name: '@tt:old' } });
   expect(await devCatalog('strings', 'regular', 'en')).toEqual(['@tt:old']);
+  const buildOptions = { snapshot: expect.objectContaining({ overlay: {}, strings: {} }) };
+  expect(build).toHaveBeenCalledWith('tasks-core', 'regular', buildOptions);
+  expect(strings).toHaveBeenCalledWith('en', new Set(['@tt:old']), buildOptions);
   build.mockResolvedValue({ data: { name: '@tt:new' } });
   expect(await devCatalog('strings', 'regular', 'de')).toEqual(['@tt:new']);
 });

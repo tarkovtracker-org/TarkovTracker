@@ -25,6 +25,15 @@ Look for `good-first-issue`, consult [labels](../.github/LABELS.md) and the [pro
    reference: [`./runbook.md`](./runbook.md) and [`./architecture.md`](./architecture.md).
 3. **Start dev server**: `pnpm run dev` (serves on `localhost:3000`)
 
+Local game-data catalogs use public Tarkov.dev data when `OVERLAY_TOKEN` and
+`NEUTRAL_OVERLAY_URL` are unset. Tasks, items, hideout and translations work in this mode.
+Corrections and additions from the overlay are absent, and the editions and story chapter
+lists are empty. Without a legacy overlay the map shows extract requirements as unknown.
+Features that rely on private data or deployed snapshots, such as the season
+preview and EFT log import, still need those sources. Set a read-only `OVERLAY_TOKEN` to develop
+against the private overlay, or set `NEUTRAL_OVERLAY_URL` or `OVERLAY_URL` to use a compatible
+HTTPS artifact for the corresponding catalog or legacy routes.
+
 > Most features work without Supabase configured; auth and sync are simply disabled.
 
 ### Coding standards

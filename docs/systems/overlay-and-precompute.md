@@ -115,6 +115,10 @@ both to the same immutable release or source revision when overriding defaults.
 
 ### Behavior details
 
+Nuxt development servers without a precompute binding build from public Tarkov.dev data if
+`OVERLAY_TOKEN` and `NEUTRAL_OVERLAY_URL` are unset. The catalog and its strings use the same empty
+overlay, and overlay-only lists such as editions and story chapters are empty.
+
 The following merge rules are shared by neutral production and the legacy English
 import builder. Legacy fetch caching details apply to `overlay.ts`, while neutral
 catalog generation uses `neutralOverlay.ts` and publishes immutable results.
@@ -437,7 +441,8 @@ manifest. Rehearse a populated ledger before enabling it in production.
 ### Local and preview data
 
 A Nuxt development server without KV uses the same builders through `devCatalog`.
-Supply `OVERLAY_TOKEN` locally. A first strings build inventories all neutral
+See [development setup](../contributing.md#development-setup) for the public data
+default and overlay options. A first strings build inventories all neutral
 catalogs and modes, which can be expensive on a cold development server. Local
 live building is limited to development and does not establish production
 precompute readiness.
