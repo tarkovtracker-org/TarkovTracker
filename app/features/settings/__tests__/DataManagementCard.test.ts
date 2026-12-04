@@ -1,7 +1,10 @@
 import { mockNuxtImport } from '@nuxt/test-utils/runtime';
-import { mount } from '@vue/test-utils';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { flushPromises, mount } from '@vue/test-utils';
+import { IDBFactory } from 'fake-indexeddb';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ref, type Ref } from 'vue';
+import { clearEftLogAccountNameCache } from '@/composables/useEftLogAccountNames';
+import { useRememberedEftLogsFolder } from '@/composables/useRememberedEftLogsFolder';
 import DataManagementCard from '@/features/settings/DataManagementCard.vue';
 import TarkovDevModeReadyBody from '@/features/settings/TarkovDevModeReadyBody.vue';
 import TarkovDevModeStatusBody from '@/features/settings/TarkovDevModeStatusBody.vue';
@@ -113,6 +116,8 @@ const {
   },
   eftLogsFns: {
     confirmImport: vi.fn(async () => undefined),
+    getCatalogTasks: vi.fn<() => Array<{ id: string; name?: string }>>(() => []),
+    parseDirectoryHandle: vi.fn(async () => undefined),
     parseFile: vi.fn(async () => undefined),
     parseFiles: vi.fn(async () => undefined),
     reset: vi.fn(),
@@ -124,6 +129,10 @@ const {
     selection: {} as Ref<EftLogImportSelection>,
     isParsing: {} as Ref<boolean>,
     parseProgress: {} as Ref<{ bytesRead: number; totalBytes: number }>,
+    lastScanMeta: {
+      __v_isRef: true as const,
+      value: { isIncremental: false, skippedOlderSessions: 0, totalSessionFolders: 0 },
+    },
     isImporting: {} as Ref<boolean>,
     needsSaveRetry: { __v_isRef: true as const, value: false },
     importError: { __v_isRef: true as const, value: null as string | null },
@@ -142,6 +151,7 @@ const {
   },
   tarkovStoreState: {
     currentMode: 'pvp' as 'pvp' | 'pve' | 'seasonal',
+    pvpCompletions: {} as Record<string, { complete?: boolean; failed?: boolean }>,
     setTarkovUid: vi.fn<(uid: number | null) => void>(),
     tarkovUid: null as number | null,
   },
@@ -214,16 +224,19 @@ vi.mock('@/composables/useEftLogsImport', () => ({
     isParsing: eftLogsState.isParsing,
     parseProgress: eftLogsState.parseProgress,
     importState: eftLogsState.importState,
+    lastScanMeta: eftLogsState.lastScanMeta,
     isImporting: eftLogsState.isImporting,
     needsSaveRetry: eftLogsState.needsSaveRetry,
     previewData: eftLogsState.previewData,
     importError: eftLogsState.importError,
     parseFile: eftLogsFns.parseFile,
     parseFiles: eftLogsFns.parseFiles,
+    parseDirectoryHandle: eftLogsFns.parseDirectoryHandle,
     setIncludedVersions: eftLogsFns.setIncludedVersions,
     setAccount: eftLogsFns.setAccount,
     selection: eftLogsState.selection,
     setSelection: eftLogsFns.setSelection,
+    getCatalogTasks: eftLogsFns.getCatalogTasks,
     confirmImport: eftLogsFns.confirmImport,
     reset: eftLogsFns.reset,
   }),
@@ -253,7 +266,7 @@ vi.mock('@/stores/useTarkov', () => ({
   useTarkovStore: () => ({
     getCurrentGameMode: () => tarkovStoreState.currentMode,
     getPvEProgressData: () => ({}),
-    getPvPProgressData: () => ({}),
+    getPvPProgressData: () => ({ taskCompletions: tarkovStoreState.pvpCompletions }),
     getTarkovUid: () => tarkovStoreState.tarkovUid,
     setTarkovUid: tarkovStoreState.setTarkovUid,
   }),
@@ -309,7 +322,14 @@ describe('DataManagementCard', () => {
     tarkovDevFns.refetchPreviewMode.mockReset().mockResolvedValue(true);
     tarkovDevFns.reset.mockReset();
     tarkovDevFns.setError.mockReset();
+    clearEftLogAccountNameCache();
+    localStorage.clear();
     eftLogsFns.confirmImport.mockReset();
+    eftLogsFns.getCatalogTasks.mockReset().mockReturnValue([
+      { id: '5ac2426c86f774138762edfe', name: 'Shortage' },
+      { id: '61604635c725987e815b1a46', name: 'An Apple a Day Keeps the Doctor Away' },
+    ]);
+    eftLogsFns.parseDirectoryHandle.mockReset();
     eftLogsFns.parseFile.mockReset();
     eftLogsFns.parseFiles.mockReset();
     eftLogsFns.reset.mockReset();
@@ -347,13 +367,22 @@ describe('DataManagementCard', () => {
     eftLogsState.isParsing = ref(false);
     eftLogsState.parseProgress = ref({ bytesRead: 0, totalBytes: 0 });
     eftLogsState.previewData = ref(null);
+    eftLogsState.lastScanMeta.value = {
+      isIncremental: false,
+      skippedOlderSessions: 0,
+      totalSessionFolders: 0,
+    };
     tarkovStoreState.currentMode = 'pvp';
+    tarkovStoreState.pvpCompletions = {};
     tarkovStoreState.tarkovUid = null;
     tarkovDevFns.setError.mockImplementation((message: string) => {
       tarkovDevState.importError.value = message;
       tarkovDevState.importState.value = 'error';
       tarkovDevState.previewData.value = null;
     });
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
   });
   const createWrapper = (
     props: { view?: 'all' | 'imports' | 'backup' } = {},
@@ -1776,5 +1805,215 @@ describe('DataManagementCard', () => {
     await wrapper.get('[data-testid="older-tab-cleanup-confirm"]').trigger('click');
     expect(toastAddMock).toHaveBeenCalledWith(expect.objectContaining({ color: 'error' }));
     expect(wrapper.find('[data-testid="older-tab-cleanup-confirm"]').exists()).toBe(true);
+  });
+  it('links a Logs folder, persists it, and runs 1-click Sync Logs and Full Re-scan', async () => {
+    vi.stubGlobal('indexedDB', new IDBFactory());
+    const queryPermission = vi.fn().mockResolvedValue('granted');
+    const requestPermission = vi.fn().mockResolvedValue('granted');
+    const isSameEntry = vi.fn().mockResolvedValue(true);
+    class CloneableDirectoryHandle {
+      kind = 'directory' as const;
+      name = 'Logs';
+      queryPermission = undefined as unknown;
+    }
+    Object.assign(CloneableDirectoryHandle.prototype, {
+      queryPermission,
+      requestPermission,
+      isSameEntry,
+      values: vi.fn(),
+    });
+    const handle = Object.assign(new CloneableDirectoryHandle(), {});
+    delete (handle as { queryPermission?: unknown }).queryPermission;
+    const pickerMock = vi.fn().mockResolvedValue(handle);
+    vi.stubGlobal('showDirectoryPicker', pickerMock);
+    const wrapper = createWrapper({ view: 'imports' });
+    await flushPromises();
+    await vi.waitFor(() => {
+      const dropzone = wrapper.findComponent({ name: 'EftLogDropzone' });
+      expect(dropzone.props('folderBusy')).toBe(false);
+      const btn = findButtonByText(wrapper, 'settings.log_import.link_folder_button');
+      expect(btn).toBeDefined();
+      expect(btn!.attributes('disabled')).toBeUndefined();
+    });
+    await findButtonByText(wrapper, 'settings.log_import.link_folder_button')!.trigger('click');
+    await vi.waitFor(() => expect(pickerMock).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => expect(eftLogsFns.parseDirectoryHandle).toHaveBeenCalledTimes(1));
+    expect(eftLogsFns.parseDirectoryHandle).toHaveBeenCalledWith(
+      handle,
+      expect.objectContaining({ since: undefined, isIncremental: false })
+    );
+    const reopened = useRememberedEftLogsFolder(() => null);
+    expect(await reopened.load()).toMatchObject({ kind: 'directory', name: 'Logs' });
+    const vm = asVm<{
+      handleEftLogsFiles: (files: File[]) => Promise<void>;
+      handleEftLogsConfirm: () => Promise<void>;
+    }>(wrapper.vm);
+    eftLogsFns.confirmImport.mockImplementation(async () => {
+      eftLogsState.importState.value = 'success';
+    });
+    await vm.handleEftLogsFiles([new File(['log'], 'one-off.log')]);
+    await vm.handleEftLogsConfirm();
+    eftLogsFns.parseDirectoryHandle.mockClear();
+    await vi.waitFor(() => {
+      const btn = findButtonByText(wrapper, 'settings.log_import.sync_logs_button');
+      expect(btn).toBeDefined();
+      expect(btn!.attributes('disabled')).toBeUndefined();
+    });
+    await findButtonByText(wrapper, 'settings.log_import.sync_logs_button')!.trigger('click');
+    await vi.waitFor(() => expect(eftLogsFns.parseDirectoryHandle).toHaveBeenCalledTimes(1));
+    expect(eftLogsFns.parseDirectoryHandle).toHaveBeenCalledWith(
+      handle,
+      expect.objectContaining({ since: undefined, isIncremental: false })
+    );
+    const events = [
+      {
+        mode: 'pvp' as const,
+        status: 'started' as const,
+        questId: '61604635c725987e815b1a46',
+        eventKey: 'earlier-event',
+        timestamp: '2026-03-01 10:04:00.000',
+      },
+      {
+        mode: 'pvp' as const,
+        status: 'completed' as const,
+        questId: '61604635c725987e815b1a46',
+        eventKey: 'remembered-event',
+        timestamp: '2026-03-01 10:05:00.000',
+      },
+    ];
+    eftLogsState.previewData.value = {
+      availableAccounts: [
+        { id: '1111111111', sessionCount: 1, lastSeen: null, modes: ['pvp'] },
+        { id: 'unidentified', sessionCount: 1, lastSeen: null, modes: [] },
+      ],
+      hasMultipleAccounts: false,
+      selectedAccount: '1111111111',
+      availableVersions: ['1.2.0.0.47888'],
+      includedVersions: ['1.2.0.0.47888'],
+      events,
+    };
+    eftLogsState.selection.value = createEftLogImportSelection(events);
+    await vm.handleEftLogsConfirm();
+    await reopened.load();
+    const since = reopened.prefs.value.lastSyncedAt;
+    expect(since).toEqual(expect.any(Number));
+    eftLogsState.previewData.value = null;
+    await findButtonByText(wrapper, 'settings.log_import.sync_logs_button')!.trigger('click');
+    await vi.waitFor(() => expect(eftLogsFns.parseDirectoryHandle).toHaveBeenCalledTimes(2));
+    expect(eftLogsFns.parseDirectoryHandle).toHaveBeenLastCalledWith(
+      handle,
+      expect.objectContaining({ since, isIncremental: true })
+    );
+    await vi.waitFor(() =>
+      expect(
+        findButtonByText(wrapper, 'settings.log_import.full_rescan_button')!.attributes('disabled')
+      ).toBeUndefined()
+    );
+    await findButtonByText(wrapper, 'settings.log_import.full_rescan_button')!.trigger('click');
+    await vi.waitFor(() => expect(eftLogsFns.parseDirectoryHandle).toHaveBeenCalledTimes(3));
+    expect(eftLogsFns.parseDirectoryHandle).toHaveBeenLastCalledWith(
+      handle,
+      expect.objectContaining({ since: undefined, isIncremental: false })
+    );
+    wrapper.unmount();
+  });
+  it('resolves detected account nicknames without exposing full UIDs and supports local aliases', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      names: { '2222222222': 'MainPMC', '1111111111': null },
+    });
+    vi.stubGlobal('$fetch', fetchMock);
+    eftLogsState.importState.value = 'preview';
+    eftLogsState.previewData.value = {
+      availableAccounts: [
+        {
+          id: '2222222222',
+          sessionCount: 3,
+          lastSeen: Date.parse('2026-02-21T10:00:00Z'),
+          modes: ['pvp'],
+        },
+        {
+          id: '1111111111',
+          sessionCount: 2,
+          lastSeen: Date.parse('2026-02-20T10:00:00Z'),
+          modes: ['pve'],
+        },
+      ],
+      hasMultipleAccounts: true,
+      selectedAccount: '2222222222',
+      events: [],
+      matchedStartedTaskIdsByMode: { pve: [], pvp: [], unknown: [] },
+      matchedTaskIds: [],
+      matchedTaskIdsByMode: { pve: [], pvp: [], unknown: [] },
+      questIds: [],
+      startedQuestIds: [],
+      unmatchedQuestIds: [],
+      unmatchedStartedQuestIds: [],
+      sourceFileName: 'Logs',
+    };
+    const wrapper = createWrapper({ view: 'imports' });
+    await flushPromises();
+    expect(wrapper.text()).toContain('MainPMC');
+    expect(wrapper.text()).toContain('2222');
+    expect(wrapper.text()).not.toContain('2222222222');
+    expect(wrapper.text()).not.toContain('1111111111');
+    await findButtonByText(wrapper, 'settings.log_import.account_alias_edit')!.trigger('click');
+    await wrapper.get('input').setValue('Hardcore');
+    await wrapper.get('form').trigger('submit');
+    await flushPromises();
+    expect(wrapper.text()).toContain('Hardcore');
+    wrapper.unmount();
+  });
+  it('shows delta summary with quest titles and all-caught-up state', async () => {
+    tarkovStoreState.pvpCompletions = {
+      '61604635c725987e815b1a46': { complete: true },
+    };
+    const timestamp = new Date(Date.parse(ACTIVE_SEASON.startsOn) + 86400000)
+      .toISOString()
+      .replace('T', ' ')
+      .replace('Z', '');
+    const events = [
+      {
+        eventKey: 'already',
+        questId: '61604635c725987e815b1a46',
+        mode: 'pvp' as const,
+        status: 'completed' as const,
+        timestamp,
+      },
+      {
+        eventKey: 'new-started',
+        questId: '5ac2426c86f774138762edfe',
+        mode: 'pvp' as const,
+        status: 'started' as const,
+        timestamp,
+      },
+    ];
+    eftLogsState.importState.value = 'preview';
+    eftLogsState.selection.value = createEftLogImportSelection(events);
+    eftLogsState.previewData.value = {
+      events,
+      matchedStartedTaskIds: ['5ac2426c86f774138762edfe'],
+      matchedStartedTaskIdsByMode: { pve: [], pvp: ['5ac2426c86f774138762edfe'], unknown: [] },
+      matchedTaskIds: ['61604635c725987e815b1a46'],
+      matchedTaskIdsByMode: { pve: [], pvp: ['61604635c725987e815b1a46'], unknown: [] },
+      questIds: ['61604635c725987e815b1a46'],
+      startedQuestIds: ['5ac2426c86f774138762edfe'],
+      unmatchedQuestIds: [],
+      unmatchedStartedQuestIds: [],
+      sourceFileName: 'Logs',
+    };
+    const wrapper = createWrapper({ view: 'imports' });
+    const summary = wrapper.get('[data-testid="eft-logs-delta-summary"]');
+    expect(summary.text()).toContain('Shortage');
+    expect(summary.text()).toContain('settings.log_import.already_up_to_date');
+    tarkovStoreState.pvpCompletions = {
+      '61604635c725987e815b1a46': { complete: true },
+      '5ac2426c86f774138762edfe': { complete: false },
+    };
+    const caughtUpWrapper = createWrapper({ view: 'imports' });
+    expect(caughtUpWrapper.get('[data-testid="eft-logs-delta-summary"]').text()).toContain(
+      'settings.log_import.all_caught_up_title'
+    );
+    wrapper.unmount();
+    caughtUpWrapper.unmount();
   });
 });

@@ -475,3 +475,30 @@ They do not provide exact self XP, skill snapshots, partial objective handovers,
 progress. Missing history remains missing. If combining log and profile
 imports, apply the selected logs first, then a refreshed matching profile to align level/skills to
 that snapshot. The profile importer derives and saves the level from cumulative profile XP.
+
+### Remembered Logs folder, 1-click sync, account names, and delta preview
+
+- **Remembered folder handle (`useRememberedEftLogsFolder`)**: On browsers supporting
+  `window.showDirectoryPicker`, players can link their EFT `Logs` folder once and persist the
+  read-only `FileSystemDirectoryHandle` in IndexedDB (`tarkovtracker-eft-logs`). On revisit,
+  `queryPermission({ mode: 'read' })` checks whether persistent access (_"Allow on every visit"_)
+  is already active without prompting; otherwise `requestPermission` prompts once on **Sync Logs**.
+  Unsupported browsers fall back to `<input webkitdirectory>`, drag-and-drop, or `.log`/`.zip`
+  file selection.
+- **Direct incremental reader (`eftLogDirectoryReader`)**: Directory handle scans skip `log_arena_*`
+  directories and non-import files before opening `File` handles. Subsequent **Sync Logs** runs
+  pass `lastSyncedAt` (recorded per user/guest via `userScopedStorage`) and skip session folders
+  older than a 24-hour overlap window while always including the newest session and offering a
+  **Full Re-scan** option. If an incremental scan skips older sessions and finds no new quest
+  events, the UI shows an **All caught up** summary instead of an error.
+- **Account nicknames & pinning (`useEftLogAccountNames`, `/api/tarkov-dev/account-names`)**:
+  Detected numeric `AccountId`s are resolved client-side in three tiers—local user-defined alias
+  (`accountAliases`), linked TarkovTracker profile (`tarkovUid` + `displayName`), or a cached,
+  rate-limited public lookup against `players.tarkov.dev` returning only `nickname`. Full numeric
+  `AccountId`s are never rendered in the DOM (only the four-character suffix alongside the resolved
+  name and detected game modes). Confirming an import pins the selected account per user/guest so
+  future syncs pre-select it automatically.
+- **Delta preview (`eftLogImportDelta`)**: Compares selected log events read-only against the
+  tracker's stored per-mode `taskCompletions` without switching modes, highlighting new
+  completed, active, failed, and already-up-to-date counts alongside changing quest titles while
+  tucking raw scan counters under **Scan details**.
