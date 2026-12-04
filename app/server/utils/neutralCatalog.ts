@@ -160,7 +160,7 @@ export async function buildNeutralCatalog(
   return withCatalogTaskAliases(dataset, gameMode, catalog, snapshot);
 }
 type SourceReference = { mode: ValidGameMode; endpoint: TarkovJsonEndpoint; key: string };
-const ENDPOINTS = new Set(['hideout', 'items', 'maps', 'season', 'tasks', 'traders']);
+const ENDPOINTS = new Set(['crafts', 'hideout', 'items', 'maps', 'season', 'tasks', 'traders']);
 function upstreamReference(token: string): SourceReference | undefined {
   const [, mode, endpoint, ...key] = token.split(':');
   if (

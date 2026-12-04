@@ -176,6 +176,9 @@ export interface Craft {
   id: string;
   duration: number;
   requiredItems: ItemRequirement[];
+  requiredQuestItems?: (Pick<ItemRequirement, 'item' | 'count' | 'quantity'> & {
+    consumed: boolean;
+  })[];
   rewardItems: ItemRequirement[];
 }
 export interface HideoutLevel {
