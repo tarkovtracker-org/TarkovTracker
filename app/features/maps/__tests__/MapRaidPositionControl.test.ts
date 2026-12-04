@@ -13,6 +13,11 @@ const stubs = {
   UPopover: { template: '<div><slot /><slot name="content" /></div>' },
   UButton: { template: '<button><slot /></button>' },
   UIcon: true,
+  UCheckbox: {
+    emits: ['update:modelValue'],
+    template:
+      '<input type="checkbox" @change="$emit(\'update:modelValue\', $event.target.checked)" />',
+  },
   USwitch: {
     emits: ['update:modelValue'],
     template: '<button @click="$emit(\'update:modelValue\', true)" />',
@@ -24,6 +29,7 @@ describe('raid position control', () => {
     const supported = computed(() => available.value);
     const status = ref<'idle' | 'connecting' | 'watching' | 'error'>('idle');
     const position = shallowRef<RaidPositionSession['position']['value']>(null);
+    const folder = ref<string | null>(null);
     const session = {
       supported,
       status,
@@ -33,6 +39,11 @@ describe('raid position control', () => {
       resetPosition: vi.fn(),
       start: vi.fn(),
       stop: vi.fn(),
+      reconnect: vi.fn(),
+      rememberedFolder: computed<string | null>(() => folder.value),
+      folderStorageBusy: ref(false),
+      folderStorageError: ref<'remember' | 'forget' | null>(null),
+      forgetFolder: vi.fn(),
     };
     const wrapper = mount(MapRaidPositionControl, { props: { session }, global: { stubs } });
     try {
@@ -40,7 +51,21 @@ describe('raid position control', () => {
       available.value = true;
       await wrapper.vm.$nextTick();
       await wrapper.findAll('button').at(-1)!.trigger('click');
-      expect(session.start).toHaveBeenCalledOnce();
+      expect(session.start).toHaveBeenCalledExactlyOnceWith(false);
+      await wrapper.get('input[type="checkbox"]').setValue(true);
+      await wrapper.findAll('button').at(-1)!.trigger('click');
+      expect(session.start).toHaveBeenLastCalledWith(true);
+      folder.value = 'Screenshots';
+      await wrapper.vm.$nextTick();
+      const clickAction = (key: string) =>
+        wrapper
+          .findAll('button')
+          .find((button) => button.text() === `maps.raid_position.${key}`)!
+          .trigger('click');
+      await clickAction('reconnect');
+      expect(session.reconnect).toHaveBeenCalledOnce();
+      await clickAction('forget_folder');
+      expect(session.forgetFolder).toHaveBeenCalledOnce();
       status.value = 'watching';
       await wrapper.vm.$nextTick();
       expect(wrapper.get('[role="status"]').text()).toContain('maps.raid_position.waiting');

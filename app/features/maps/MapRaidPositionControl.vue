@@ -23,6 +23,9 @@
         <p v-if="status === 'error'" role="alert" class="text-error-400 text-xs">
           {{ t('maps.raid_position.folder_error') }}
         </p>
+        <p v-if="folderStorageError" role="alert" class="text-error-400 text-xs">
+          {{ folderStorageError }}
+        </p>
         <template v-if="active">
           <p
             role="status"
@@ -42,12 +45,7 @@
             {{ t('maps.raid_position.stop') }}
           </UButton>
         </template>
-        <template v-else>
-          <p class="text-surface-400 text-xs">{{ t('maps.raid_position.privacy') }}</p>
-          <UButton size="xs" :loading="status === 'connecting'" @click="session?.start()">
-            {{ t('maps.raid_position.choose_folder') }}
-          </UButton>
-        </template>
+        <MapRaidPositionConnect v-else-if="session" :session="session" />
       </div>
     </template>
   </UPopover>
@@ -57,11 +55,19 @@
     MAP_BUTTON_ACTIVE_CLASS,
     MAP_BUTTON_INACTIVE_CLASS,
   } from '@/features/maps/composables/useLeafletMapControls';
+  import MapRaidPositionConnect from '@/features/maps/MapRaidPositionConnect.vue';
   import type { RaidPositionSession } from '@/features/maps/composables/useRaidPosition';
   const { session } = defineProps<{ session: RaidPositionSession | undefined }>();
   const { t, locale } = useI18n({ useScope: 'global' });
   const status = computed(() => session?.status.value);
   const position = computed(() => session?.position.value);
+  const folderStorageError = computed(() => {
+    const error = session?.folderStorageError.value;
+    if (!error) return null;
+    return error === 'remember'
+      ? t('maps.raid_position.remember_folder_error')
+      : t('maps.raid_position.forget_folder_error');
+  });
   const follow = computed({
     get: () => session?.follow.value ?? false,
     set: (value) => session?.setFollow(value),

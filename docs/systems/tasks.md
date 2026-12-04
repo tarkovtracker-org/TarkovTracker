@@ -48,8 +48,13 @@ coordinates and heading from the filename and uses the file's modified time to o
 created since folder access was granted. Image contents, filenames, and position stay on the
 device. The Maps document runs without [session replay](../architecture.md#environment-variables).
 The watcher keeps the directory connection and Follow setting when the player switches maps.
-Switching maps clears the marker until the next screenshot. The watcher releases its directory
-handle when the player stops tracking, switches game modes, or leaves the Maps view.
+Switching maps clears the marker until the next screenshot. Watching stops when the player stops
+tracking, switches game modes, or leaves the Maps view.
+
+Players can opt into **Remember this folder in this browser** before choosing their screenshots
+folder. TarkovTracker stores the browser's directory handle in local IndexedDB. **Reconnect** checks
+read permission when clicked and can open a browser permission prompt. Tracking starts after access
+is granted. **Forget folder** removes the saved handle from TarkovTracker while tracking is stopped.
 
 Pick the raid map manually. The **You** marker shows the position and heading from the last
 detected in-game screenshot. Its halo pulses when motion is enabled. Follow mode centers the map

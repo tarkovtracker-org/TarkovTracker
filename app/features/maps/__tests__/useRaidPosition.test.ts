@@ -1,8 +1,33 @@
 import { mount, type VueWrapper } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { defineComponent, h, nextTick } from 'vue';
+import { defineComponent, h, nextTick, ref, shallowRef } from 'vue';
 import { useRaidPosition } from '@/features/maps/composables/useRaidPosition';
 import { parseRaidScreenshotPosition } from '@/features/maps/utils/raidScreenshotPosition';
+import type { ScreenshotDirectory } from '@/features/maps/composables/useRememberedRaidFolder';
+const stored = vi.hoisted(() => ({ folder: null as ScreenshotDirectory | null }));
+vi.mock('@/features/maps/composables/useRememberedRaidFolder', () => ({
+  useRememberedRaidFolder() {
+    const directory = shallowRef<ScreenshotDirectory | null>(null);
+    const load = async () => {
+      directory.value = stored.folder;
+      return directory.value;
+    };
+    return {
+      directory,
+      load,
+      busy: ref(false),
+      error: ref(null),
+      remember: async (folder: ScreenshotDirectory) => {
+        stored.folder = folder;
+        await load();
+      },
+      forget: async () => {
+        stored.folder = null;
+        await load();
+      },
+    };
+  },
+}));
 const firstName =
   '2026-12-03[14-32]_-31.94, -1.16, 30.08_0.00000, 0.70711, 0.00000, 0.70711_13.12 (0).png';
 const secondName =
@@ -37,18 +62,19 @@ describe('read-only raid position session', () => {
   const values = vi.fn(async function* () {
     yield* entries;
   });
-  const picker = vi.fn(async () => ({ values }));
+  const requestPermission = vi.fn<ScreenshotDirectory['requestPermission']>();
+  const screenshots = {
+    values,
+    requestPermission,
+    name: 'Screenshots',
+    kind: 'directory',
+  } as const;
+  const picker = vi.fn(async () => screenshots);
   function fakeFile(name: string, lastModified = Date.now()) {
     return { kind: 'file', name, getFile: vi.fn(async () => ({ lastModified })) };
   }
-  beforeEach(async () => {
-    vi.useFakeTimers();
-    entries = [];
-    picker.mockClear();
-    values.mockClear();
-    vi.stubGlobal('showDirectoryPicker', picker);
-    vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
-    wrapper = mount(
+  function mountSession() {
+    return mount(
       defineComponent({
         setup() {
           session = useRaidPosition();
@@ -56,6 +82,17 @@ describe('read-only raid position session', () => {
         },
       })
     );
+  }
+  beforeEach(async () => {
+    vi.useFakeTimers();
+    entries = [];
+    stored.folder = null;
+    picker.mockClear();
+    values.mockClear();
+    requestPermission.mockReset().mockResolvedValue('granted');
+    vi.stubGlobal('showDirectoryPicker', picker);
+    vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
+    wrapper = mountSession();
     await nextTick();
   });
   afterEach(() => {
@@ -73,6 +110,7 @@ describe('read-only raid position session', () => {
       startIn: 'documents',
       id: 'tarkov-screenshots',
     });
+    expect(stored.folder).toBeNull();
     expect(session.status.value).toBe('watching');
     await vi.advanceTimersByTimeAsync(0);
     expect(session.position.value).toBeNull();
@@ -201,6 +239,51 @@ describe('read-only raid position session', () => {
     await session.start();
     expect(session.status.value).toBe('error');
   });
+  it('remembers only on request and reconnects from a new session with read permission', async () => {
+    await session.start(true);
+    expect(stored.folder).toBe(screenshots);
+    wrapper.unmount();
+    wrapper = mountSession();
+    await nextTick();
+    expect(session.rememberedFolder.value).toBe('Screenshots');
+    expect(session.status.value).toBe('idle');
+    expect(requestPermission).not.toHaveBeenCalled();
+    expect(values).not.toHaveBeenCalled();
+    await session.reconnect();
+    expect(requestPermission).toHaveBeenCalledExactlyOnceWith({ mode: 'read' });
+    expect(picker).toHaveBeenCalledOnce();
+    expect(session.status.value).toBe('watching');
+    entries.push(fakeFile(firstName));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(session.position.value?.x).toBe(-31.94);
+  });
+  it('keeps the watcher off when read permission is denied or another tab forgot the folder', async () => {
+    await session.start(true);
+    session.stop();
+    requestPermission.mockResolvedValueOnce('denied');
+    await session.reconnect();
+    expect(session.status.value).toBe('error');
+    expect(values).not.toHaveBeenCalled();
+    stored.folder = null;
+    await session.reconnect();
+    expect(session.rememberedFolder.value).toBeNull();
+    expect(requestPermission).toHaveBeenCalledOnce();
+    expect(values).not.toHaveBeenCalled();
+  });
+  it('ignores a permission approval that arrives after leaving Maps', async () => {
+    await session.start(true);
+    session.stop();
+    const pendingPermission = Promise.withResolvers<PermissionState>();
+    requestPermission.mockReturnValueOnce(pendingPermission.promise);
+    const reconnecting = session.reconnect();
+    await nextTick();
+    expect(requestPermission).toHaveBeenCalledOnce();
+    session.stop();
+    pendingPermission.resolve('granted');
+    await reconnecting;
+    expect(session.status.value).toBe('idle');
+    expect(values).not.toHaveBeenCalled();
+  });
   it('pauses polling when hidden and catches up immediately when visible', async () => {
     const hidden = vi.mocked(Object.getOwnPropertyDescriptor(document, 'hidden')!.get!);
     await session.start();
@@ -222,7 +305,7 @@ describe('read-only raid position session', () => {
     picker.mockReturnValueOnce(pending.promise);
     const started = session.start();
     session.stop();
-    pending.resolve({ values });
+    pending.resolve(screenshots);
     await started;
     expect(session.status.value).toBe('idle');
     await vi.advanceTimersByTimeAsync(1000);

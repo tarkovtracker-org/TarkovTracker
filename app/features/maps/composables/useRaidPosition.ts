@@ -1,12 +1,12 @@
 import { useEventListener, useSupported } from '@vueuse/core';
 import {
+  useRememberedRaidFolder,
+  type ScreenshotDirectory,
+} from '@/features/maps/composables/useRememberedRaidFolder';
+import {
   parseRaidScreenshotPosition,
   type RaidScreenshotPosition,
 } from '@/features/maps/utils/raidScreenshotPosition';
-// Limit the watcher to enumeration and opening existing files for their metadata.
-interface ScreenshotDirectory {
-  values(): AsyncIterable<FileSystemFileHandle | FileSystemDirectoryHandle>;
-}
 type DirectoryPicker = (options: {
   mode: 'read';
   startIn: 'documents';
@@ -80,6 +80,8 @@ async function scanScreenshots(session: ScreenshotSession, latest: RaidPosition 
 }
 export function useRaidPosition() {
   const supported = useSupported(() => typeof getScreenshotPicker() === 'function');
+  const remembered = useRememberedRaidFolder();
+  const rememberedFolder = computed(() => remembered.directory.value?.name ?? null);
   const status = ref<'idle' | 'connecting' | 'watching' | 'error'>('idle');
   const position = shallowRef<RaidPosition | null>(null);
   const follow = ref(false);
@@ -130,24 +132,50 @@ export function useRaidPosition() {
       if (session === current) schedule(current, current.pollInterval);
     }
   }
-  async function start() {
-    const pickDirectory = getScreenshotPicker();
-    if (!pickDirectory || status.value === 'connecting' || session) return;
+  async function connect(
+    open: (request: number) => Promise<ScreenshotDirectory | undefined>,
+    remember = false
+  ) {
+    if (status.value === 'connecting' || session) return;
     const request = ++generation;
     status.value = 'connecting';
     try {
-      const directory = await pickDirectory.call(window, {
-        id: 'tarkov-screenshots',
-        mode: 'read',
-        startIn: 'documents',
-      });
-      beginWatch(directory, request);
+      finishConnection(await open(request), request, remember);
     } catch (error) {
       handlePickerError(request, error);
     }
   }
-  function beginWatch(directory: ScreenshotDirectory, request: number) {
-    if (request !== generation) return;
+  function start(remember = false) {
+    const pickDirectory = getScreenshotPicker();
+    if (!pickDirectory) return;
+    return connect(
+      () =>
+        pickDirectory.call(window, {
+          id: 'tarkov-screenshots',
+          mode: 'read',
+          startIn: 'documents',
+        }),
+      remember
+    );
+  }
+  function reconnect() {
+    return connect(async (request) => {
+      const directory = await remembered.load();
+      if (request !== generation) return;
+      if (!directory) throw new Error('No remembered screenshots folder');
+      const permission = await directory.requestPermission({ mode: 'read' });
+      if (permission !== 'granted') {
+        throw new DOMException('Read permission denied', 'NotAllowedError');
+      }
+      return directory;
+    });
+  }
+  function finishConnection(
+    directory: ScreenshotDirectory | undefined,
+    request: number,
+    remember: boolean
+  ) {
+    if (!directory || request !== generation) return;
     session = {
       directory,
       captureSince: Date.now(),
@@ -158,6 +186,7 @@ export function useRaidPosition() {
     };
     status.value = 'watching';
     schedule(session, 0);
+    if (remember) void remembered.remember(directory);
   }
   function handlePickerError(request: number, error: unknown) {
     if (request !== generation) return;
@@ -173,7 +202,24 @@ export function useRaidPosition() {
       schedule(session, 0);
     }
   );
+  onMounted(() => {
+    if (getScreenshotPicker()) void remembered.load();
+  });
   onScopeDispose(stop);
-  return { supported, status, position, follow, setFollow, resetPosition, start, stop };
+  return {
+    supported,
+    status,
+    position,
+    follow,
+    setFollow,
+    resetPosition,
+    start,
+    stop,
+    reconnect,
+    rememberedFolder,
+    folderStorageBusy: remembered.busy,
+    folderStorageError: remembered.error,
+    forgetFolder: remembered.forget,
+  };
 }
 export type RaidPositionSession = ReturnType<typeof useRaidPosition>;
