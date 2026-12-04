@@ -56,14 +56,14 @@
   </div>
 </template>
 <script setup lang="ts">
-  import { useMetadataStore } from '@/stores/useMetadata';
   import { calculatePercentageNum } from '@/utils/formatters';
+  import type { HideoutStation } from '@/types/tarkov';
   interface Props {
+    hideoutStations: HideoutStation[];
     hideoutModuleCompletionState: Record<string, boolean>;
   }
   const props = defineProps<Props>();
   const { t } = useI18n({ useScope: 'global' });
-  const metadataStore = useMetadataStore();
   interface StationProgress {
     id: string;
     name: string;
@@ -73,8 +73,7 @@
     percentage: number;
   }
   const stationProgress = computed<StationProgress[]>(() => {
-    const stations = metadataStore.hideoutStations ?? [];
-    return stations.map((station) => {
+    return props.hideoutStations.map((station) => {
       const levels = station.levels ?? [];
       const total = levels.length;
       let completed = 0;

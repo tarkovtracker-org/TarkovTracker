@@ -765,7 +765,8 @@ const readSharedProgress = ({
   const profileData = hasMaterializedProgress(modeProgressRow?.progress_data)
     ? modeProgressRow?.progress_data
     : null;
-  return { profileData, includeDisplayName: isOwner || !streamerMode };
+  const includeDisplayName = isOwner || (preferencesAvailable && !streamerMode);
+  return { profileData, includeDisplayName };
 };
 export default defineEventHandler(async (event) => {
   setResponseHeader(event, 'Cache-Control', 'no-store, max-age=0');
@@ -844,7 +845,7 @@ export default defineEventHandler(async (event) => {
     userId,
     visibility: isOwner ? 'owner' : 'public',
   };
-  if (!isTestEnvironment) {
+  if (!isTestEnvironment && preferencesAvailable) {
     await setCachedProfile(
       sharedCacheHandle,
       sharedProfileCacheKey,

@@ -8,8 +8,10 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ref, type Ref } from 'vue';
-import type { Task } from '@/types/tarkov';
+import type { HideoutStation, Task } from '@/types/tarkov';
 const profileMetadataTasks = ref<Task[]>([]);
+const profileHideoutStations = ref<HideoutStation[]>([]);
+const viewerRequiresTraderLevels = ref(true);
 const profileTaskAliases = ref<TaskIdAliasMapping>();
 const sharedProfileFetch = vi.fn();
 const profileMetadataError = ref<Error | null>(null);
@@ -97,6 +99,8 @@ vi.mock('@/composables/useProfileTaskMetadata', () => ({
       chapters: ref(storyChaptersMetadata),
       editions: ref([]),
       prestige: ref([]),
+      hideoutStations: profileHideoutStations,
+      neededItemHideoutModules: ref([]),
       error: profileMetadataError,
       loading: ref(false),
     };
@@ -114,7 +118,9 @@ vi.mock('@/stores/useMetadata', () => ({
 }));
 vi.mock('@/stores/usePreferences', () => ({
   usePreferencesStore: () => ({
-    getTasksRequireTraderLevels: true,
+    get getTasksRequireTraderLevels() {
+      return viewerRequiresTraderLevels.value;
+    },
   }),
 }));
 vi.mock('@/stores/useProgress', () => ({
@@ -124,7 +130,8 @@ vi.mock('@/stores/useProgress', () => ({
     tasksFailed: {},
   }),
 }));
-vi.mock('@/utils/editionHelpers', () => ({
+vi.mock('@/utils/editionHelpers', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/utils/editionHelpers')>()),
   isTaskAvailableForEdition: () => true,
 }));
 vi.mock('@/utils/formatters', () => ({
@@ -190,7 +197,6 @@ const createWrapper = async () => {
           template:
             '<div data-testid="tasks-tab"><span v-for="task in countedTasks" :key="task.id" :data-task="task.id" :data-locked="String(isTaskLocked(task.id))" /></div>',
         },
-        ProfileHideoutTab: { template: '<div data-testid="hideout-tab" />' },
         ProfileStorylineTab: {
           name: 'ProfileStorylineTab',
           props: ['readOnly', 'completedObjectiveIds', 'storyObjectiveCompletionState'],
@@ -202,7 +208,7 @@ const createWrapper = async () => {
           props: ['items', 'modelValue'],
           emits: ['update:model-value'],
           template:
-            '<div data-testid="tabs"><button data-testid="select-tasks-tab" @click="$emit(\'update:model-value\', 1)" /><button data-testid="select-storyline-tab" @click="$emit(\'update:model-value\', 3)" /></div>',
+            '<div data-testid="tabs"><button data-testid="select-tasks-tab" @click="$emit(\'update:model-value\', 1)" /><button data-testid="select-hideout-tab" @click="$emit(\'update:model-value\', 2)" /><button data-testid="select-storyline-tab" @click="$emit(\'update:model-value\', 3)" /></div>',
         },
         UAlert: true,
         UBadge: { template: '<span><slot /></span>' },
@@ -352,6 +358,8 @@ describe('ProfileProgression storyline chapter toggle', () => {
     vi.clearAllMocks();
     setActivePinia(createPinia());
     profileMetadataTasks.value = [];
+    profileHideoutStations.value = [];
+    viewerRequiresTraderLevels.value = true;
     profileMetadataError.value = null;
     profileTaskAliases.value = undefined;
     pvpOverrides = {};
@@ -365,6 +373,45 @@ describe('ProfileProgression storyline chapter toggle', () => {
       data: createProgressData(),
       gameEdition: 1,
     });
+  });
+  it('renders the viewed mode hideout instead of the active app catalog', async () => {
+    routeState.query = { mode: 'pve' };
+    pveOverrides = { hideoutModules: { 'pve-level': { complete: true } } };
+    profileHideoutStations.value = [
+      { id: 'pve-station', name: 'PvE station', levels: [{ id: 'pve-level', level: 1 }] },
+    ] as HideoutStation[];
+    const wrapper = await createWrapper();
+    await wrapper.get('[data-testid="select-hideout-tab"]').trigger('click');
+    expect(wrapper.text()).toContain('PvE station');
+    expect(wrapper.text()).toContain('1/1 hideout upgrades');
+    expect(wrapper.text()).toContain('Level 1/1');
+    wrapper.unmount();
+  });
+  it('keeps shared task availability stable when viewer trader settings change', async () => {
+    routeState.params = { handle: 'rat_one', mode: 'pve' };
+    profileMetadataTasks.value = [
+      {
+        id: 'trader-locked',
+        normalizedTraderRequirements: [
+          {
+            id: 'loyalty',
+            trader: { id: 'prapor', name: 'Prapor' },
+            requirementType: 'level',
+            value: 2,
+            compareMethod: '>=',
+          },
+        ],
+      },
+    ];
+    const wrapper = await createWrapper();
+    await flushPromises();
+    await wrapper.get('[data-testid="select-tasks-tab"]').trigger('click');
+    const task = wrapper.get('[data-task="trader-locked"]');
+    expect(task.attributes('data-locked')).toBe('false');
+    viewerRequiresTraderLevels.value = false;
+    await flushPromises();
+    expect(task.attributes('data-locked')).toBe('false');
+    wrapper.unmount();
   });
   it('renders legacy progress without objective or trader records as incomplete', async () => {
     pvpOverrides = { taskObjectives: undefined, traders: undefined };

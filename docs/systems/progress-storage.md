@@ -300,6 +300,10 @@ archives and retained progress copies keep their original IDs on export. Re-impo
 copies keep confirmation candidates until explicitly restored. Restoring an eligible copy
 resolves its IDs before replacing active progress.
 
+Public UUID profiles omit the display name when sharing preferences cannot be
+read. Handle routes require readable sharing preferences before returning a
+public profile.
+
 Shared profile routes project saved quest records with the mode-scoped overlay ledger before
 deriving failed quests or applying confirmation bounds. Streamer metrics also reconcile profile
 progress against the paired task catalogs they use for their calculations. The browser profile uses

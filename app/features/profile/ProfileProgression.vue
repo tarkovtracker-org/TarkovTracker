@@ -193,6 +193,7 @@
         />
         <ProfileHideoutTab
           v-else-if="selectedTabIndex === 2"
+          :hideout-stations="profileHideoutStations"
           :hideout-module-completion-state="hideoutModuleCompletionState"
         />
         <ProfileStorylineTab
@@ -435,6 +436,8 @@
     chapters: profileChapters,
     editions: profileEditions,
     prestige: profilePrestige,
+    hideoutStations: profileHideoutStations,
+    neededItemHideoutModules: profileHideoutRequirements,
     error: profileMetadataError,
     loading: profileMetadataLoading,
   } = useProfileTaskMetadata(
@@ -798,7 +801,8 @@
         ],
       ]),
       {
-        requireTraderLevels: preferencesStore.getTasksRequireTraderLevels,
+        requireTraderLevels:
+          !isViewingSharedProfile.value && preferencesStore.getTasksRequireTraderLevels,
         prestigeTaskMap: profilePrestigeTaskMap.value,
       }
     )
@@ -886,7 +890,7 @@
   });
   const hideoutModuleLabelById = computed(() => {
     const lookup = new Map<string, string>();
-    for (const station of metadataStore.hideoutStations ?? []) {
+    for (const station of profileHideoutStations.value) {
       const stationName = station.name || t('common.hideout', 'Hideout');
       for (const level of station.levels ?? []) {
         if (!level?.id) {
@@ -903,7 +907,7 @@
       (edition) => edition.value === profileGameEdition.value
     );
     return buildHideoutModuleCompletionState(
-      metadataStore.hideoutStations ?? [],
+      profileHideoutStations.value,
       hideoutModuleCompletions.value,
       editionData
     );
@@ -1016,7 +1020,7 @@
   });
   const hideoutPartLabelById = computed(() => {
     const lookup = new Map<string, string>();
-    for (const requirement of metadataStore.neededItemHideoutModules ?? []) {
+    for (const requirement of profileHideoutRequirements.value) {
       if (!requirement.id || lookup.has(requirement.id)) {
         continue;
       }
