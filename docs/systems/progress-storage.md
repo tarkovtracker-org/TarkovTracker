@@ -29,7 +29,11 @@ See [legacy retirement](../runbook.md#legacy-pvppve-storage-retirement) for the 
 5. Profile visibility comes from the requested normalized row. Persistent-mode sharing mirrors
    old preference columns both ways during compatibility, but a missing row is private. Public
    and teammate reads check authorization first. Shared-profile reads use HTTPS-normalized
-   Supabase URLs and an 8-second deadline through body consumption. Failure cancels sibling reads. Timeouts return 504.
+   Supabase URLs and an 8-second deadline through body consumption. Failure cancels sibling
+   reads. Timeouts return 504. Cached UUID responses recheck the requested mode's visibility.
+   The profile page requests navigation with the `x-tarkovtracker-profile-modes: 1` header. Successful public
+   responses can list public PvP/PvE at season 0 and public Seasonal in the current database
+   season. Each optional navigation lookup has a 600 ms deadline.
 6. Align app `ACTIVE_SEASON` with the database. A new season uses a fresh row and keeps history
    isolated. Verify the database flip before deploying matching app constants in the no-write gap.
    Backup v2 preserves the season stamp and can restore persistent modes from an older backup.

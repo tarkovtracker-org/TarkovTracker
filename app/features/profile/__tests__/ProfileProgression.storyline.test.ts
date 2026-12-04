@@ -226,6 +226,89 @@ const expectNoStoryStoreWrites = () => {
   expect(setStoryObjectiveUncompleteMock).not.toHaveBeenCalled();
 };
 describe('ProfileProgression storyline chapter toggle', () => {
+  it('allows only public mode switches on a visitor profile', async () => {
+    routeState.params = { handle: 'rat_one', mode: 'pvp' };
+    sharedProfileFetch.mockResolvedValueOnce({
+      data: createProgressData(),
+      mode: 'pvp',
+      visibility: 'public',
+      publicModes: ['pvp', 'pve'],
+    });
+    const wrapper = await createWrapper();
+    await flushPromises();
+    expect(wrapper.get('button[data-profile-mode="pve"]').attributes('disabled')).toBeUndefined();
+    expect(
+      wrapper.get('button[data-profile-mode="seasonal"]').attributes('disabled')
+    ).toBeDefined();
+    wrapper.unmount();
+  });
+  it('lets a visitor return to the previous public mode after a failed switch', async () => {
+    const userId = '11111111-1111-4111-8111-111111111111';
+    routeState.params = { userId, mode: 'pvp' };
+    const progress = {
+      data: createProgressData(),
+      mode: 'pvp',
+      visibility: 'public',
+      publicModes: ['pvp', 'pve'],
+    };
+    sharedProfileFetch
+      .mockResolvedValueOnce(progress)
+      .mockRejectedValueOnce({ statusCode: 404 })
+      .mockResolvedValueOnce(progress);
+    const wrapper = await createWrapper();
+    await flushPromises();
+    await wrapper.get('button[data-profile-mode="pve"]').trigger('click');
+    await flushPromises();
+    const pvpButton = wrapper.get('button[data-profile-mode="pvp"]');
+    expect(pvpButton.attributes('disabled')).toBeUndefined();
+    await pvpButton.trigger('click');
+    await flushPromises();
+    expect(sharedProfileFetch.mock.calls.map(([url]) => url)).toEqual([
+      `/api/profile/${userId}/pvp`,
+      `/api/profile/${userId}/pve`,
+      `/api/profile/${userId}/pvp`,
+    ]);
+    wrapper.unmount();
+  });
+  it('lets a visitor try another mode when their initial private link returns a 404', async () => {
+    const userId = '11111111-1111-4111-8111-111111111111';
+    routeState.params = { userId, mode: 'pve' };
+    sharedProfileFetch.mockRejectedValueOnce({ statusCode: 404 }).mockResolvedValueOnce({
+      data: createProgressData(),
+      mode: 'pvp',
+      visibility: 'public',
+      publicModes: ['pvp'],
+    });
+    const wrapper = await createWrapper();
+    await flushPromises();
+    await wrapper.get('button[data-profile-mode="pvp"]').trigger('click');
+    await flushPromises();
+    expect(sharedProfileFetch.mock.calls.map(([url]) => url)).toEqual([
+      `/api/profile/${userId}/pve`,
+      `/api/profile/${userId}/pvp`,
+    ]);
+    expect(wrapper.get('button[data-profile-mode="pve"]').attributes('disabled')).toBeDefined();
+    wrapper.unmount();
+  });
+  it('retries a failed UUID profile when the visitor reselects the current mode', async () => {
+    const userId = '11111111-1111-4111-8111-111111111111';
+    routeState.params = { userId, mode: 'pvp' };
+    sharedProfileFetch.mockRejectedValueOnce({ statusCode: 503 }).mockResolvedValueOnce({
+      data: createProgressData(),
+      mode: 'pvp',
+      visibility: 'public',
+      publicModes: ['pvp'],
+    });
+    const wrapper = await createWrapper();
+    await flushPromises();
+    await wrapper.get('button[data-profile-mode="pvp"]').trigger('click');
+    await flushPromises();
+    expect(sharedProfileFetch.mock.calls.map(([url]) => url)).toEqual([
+      `/api/profile/${userId}/pvp`,
+      `/api/profile/${userId}/pvp`,
+    ]);
+    wrapper.unmount();
+  });
   it.each(['supporter', 'active_subscriber', undefined])(
     'renders only the supplied shared profile badge (%s)',
     async (supporterBadge) => {
@@ -279,7 +362,7 @@ describe('ProfileProgression storyline chapter toggle', () => {
     await flushPromises();
     expect(wrapper.text()).toContain('Rat One');
     expect(sharedProfileFetch).toHaveBeenNthCalledWith(2, '/api/profile/@rat_one/pve', {
-      headers: undefined,
+      headers: { 'x-tarkovtracker-profile-modes': '1' },
     });
     wrapper.unmount();
   });

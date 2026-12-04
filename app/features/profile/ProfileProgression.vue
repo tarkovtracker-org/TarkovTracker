@@ -58,7 +58,9 @@
               <button
                 type="button"
                 :aria-pressed="selectedMode === GAME_MODES.PVP"
-                class="focus:ring-pvp-400 flex min-h-8 flex-1 items-center justify-center gap-1.5 px-2 py-2 text-xs font-semibold uppercase transition-colors focus:z-10 focus:ring-2 focus:outline-none"
+                :disabled="!canSelectProfileMode(GAME_MODES.PVP)"
+                data-profile-mode="pvp"
+                class="focus:ring-pvp-400 flex min-h-8 flex-1 items-center justify-center gap-1.5 px-2 py-2 text-xs font-semibold uppercase transition-colors focus:z-10 focus:ring-2 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
                 :class="pvpToggleClass"
                 @click="selectProfileMode(GAME_MODES.PVP)"
               >
@@ -68,7 +70,9 @@
               <button
                 type="button"
                 :aria-pressed="selectedMode === GAME_MODES.PVE"
-                class="focus:ring-pve-400 flex min-h-8 flex-1 items-center justify-center gap-1.5 px-2 py-2 text-xs font-semibold uppercase transition-colors focus:z-10 focus:ring-2 focus:outline-none"
+                :disabled="!canSelectProfileMode(GAME_MODES.PVE)"
+                data-profile-mode="pve"
+                class="focus:ring-pve-400 flex min-h-8 flex-1 items-center justify-center gap-1.5 px-2 py-2 text-xs font-semibold uppercase transition-colors focus:z-10 focus:ring-2 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
                 :class="pveToggleClass"
                 @click="selectProfileMode(GAME_MODES.PVE)"
               >
@@ -78,7 +82,9 @@
               <button
                 type="button"
                 :aria-pressed="selectedMode === GAME_MODES.SEASONAL"
-                class="focus:ring-warning-400 flex min-h-8 flex-1 items-center justify-center gap-1.5 px-2 py-2 text-xs font-semibold uppercase transition-colors focus:z-10 focus:ring-2 focus:outline-none"
+                :disabled="!canSelectProfileMode(GAME_MODES.SEASONAL)"
+                data-profile-mode="seasonal"
+                class="focus:ring-warning-400 flex min-h-8 flex-1 items-center justify-center gap-1.5 px-2 py-2 text-xs font-semibold uppercase transition-colors focus:z-10 focus:ring-2 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
                 :class="seasonalToggleClass"
                 @click="selectProfileMode(GAME_MODES.SEASONAL)"
               >
@@ -248,7 +254,11 @@
   import { calculatePercentageNum, useLocaleNumberFormatter } from '@/utils/formatters';
   import { logger } from '@/utils/logger';
   import { buildPrestigeTaskMap } from '@/utils/prestige';
-  import { isProfileHandle, profileHandlePath } from '@/utils/profileHandle';
+  import {
+    isProfileHandle,
+    profileHandlePath,
+    SHARED_PROFILE_MODES_HEADER,
+  } from '@/utils/profileHandle';
   import {
     getOwnProfileSupporterBadge,
     normalizeProfileSupporterBadge,
@@ -298,6 +308,7 @@
     gameEdition: number | null;
     mode: GameMode;
     profilePublic?: boolean;
+    publicModes?: GameMode[];
     supporterBadge?: unknown;
     visibility: 'owner' | 'public';
   }
@@ -535,20 +546,38 @@
       },
     });
   });
+  const retryFailedSharedMode = (mode: GameMode): boolean => {
+    const profileId = sharedUserId.value;
+    if (!profileId || !sharedProfileError.value || sharedMode.value !== mode) return false;
+    void loadSharedProfile(profileId, mode);
+    return true;
+  };
   const selectProfileMode = (mode: GameMode) => {
+    if (!canSelectProfileMode(mode) || retryFailedSharedMode(mode)) return;
     const handle = sharedHandle.value;
     if (!handle) {
       selectedMode.value = mode;
       return;
     }
-    if (route.params.mode === mode && sharedProfileError.value) {
-      void loadSharedProfile(`@${handle}`, mode);
-    } else if (selectedMode.value !== mode || sharedProfileError.value) {
+    if (selectedMode.value !== mode || sharedProfileError.value) {
       void router.replace(profileHandlePath(handle, mode));
     }
   };
   const sharedProfileLoading = ref(false);
   const sharedProfilePublic = ref(false);
+  const sharedProfileOwner = ref(false);
+  const canSwitchOwnedProfile = computed(
+    () =>
+      sharedProfileOwner.value &&
+      $supabase.user.loggedIn &&
+      $supabase.user.id === sharedUserId.value
+  );
+  const sharedPublicModes = ref<GameMode[]>();
+  const canSelectProfileMode = (mode: GameMode) =>
+    !sharedUserId.value ||
+    mode === selectedMode.value ||
+    canSwitchOwnedProfile.value ||
+    (sharedPublicModes.value?.includes(mode) ?? !sharedProfileLoading.value);
   const sharedProfileError = ref<string | null>(null);
   const sharedProfileEdition = ref<number | null>(null);
   const sharedProfileData = ref<UserProgressData | null>(null);
@@ -592,11 +621,16 @@
     try {
       const authHeader = await getAuthHeader(userId);
       const response = await $fetch<SharedProfileResponse>(`/api/profile/${userId}/${mode}`, {
-        headers: authHeader ? { Authorization: authHeader } : undefined,
+        headers: {
+          [SHARED_PROFILE_MODES_HEADER]: '1',
+          ...(authHeader ? { Authorization: authHeader } : {}),
+        },
       });
       if (requestId !== sharedProfileRequestId) {
         return;
       }
+      sharedProfileOwner.value = response.visibility === 'owner';
+      sharedPublicModes.value = response.publicModes;
       sharedProfileData.value = normalizeSharedProgressData(response.data, DEFAULT_PROGRESS_DATA);
       sharedSupporterBadge.value = normalizeProfileSupporterBadge(response.supporterBadge);
       sharedProfilePublic.value =
@@ -630,7 +664,11 @@
   );
   watch(
     [sharedUserId, sharedMode],
-    ([nextSharedUserId, nextMode]) => {
+    ([nextSharedUserId, nextMode], previous) => {
+      if (nextSharedUserId !== previous?.[0]) {
+        sharedProfileOwner.value = false;
+        sharedPublicModes.value = undefined;
+      }
       if (!nextSharedUserId) {
         sharedProfileRequestId += 1;
         sharedProfileLoading.value = false;

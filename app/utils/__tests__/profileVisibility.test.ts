@@ -4,31 +4,20 @@ import {
   fetchProfileVisibilityRows,
   loadCurrentProfileVisibility,
 } from '@/utils/profileVisibility';
-vi.mock('@/utils/logger', () => ({
-  logger: { debug: vi.fn(), error: vi.fn(), info: vi.fn(), warn: vi.fn() },
-}));
 type VisibilityClient = Parameters<typeof fetchProfileVisibilityRows>[0];
-const createVisibilityClient = (
-  modeResult: { data: unknown; error: unknown },
-  legacyResult: { data: unknown; error: unknown }
-): VisibilityClient =>
-  ({
-    from: (table: string) => {
-      if (table === 'user_game_mode_progress') {
-        const query: Record<string, unknown> = {};
-        query.select = () => query;
-        query.eq = () => query;
-        query.in = () => query;
-        query.then = (resolve: (value: unknown) => unknown) => resolve(modeResult);
-        return query;
-      }
-      const legacy: Record<string, unknown> = {};
-      legacy.select = () => legacy;
-      legacy.eq = () => legacy;
-      legacy.maybeSingle = async () => legacyResult;
-      return legacy;
-    },
-  }) as unknown as VisibilityClient;
+const createVisibilityClient = (result: { data: unknown; error: unknown }) => {
+  const query: Record<string, unknown> = {};
+  query.select = () => query;
+  query.eq = () => query;
+  query.in = () => query;
+  query.then = (resolve: (value: unknown) => unknown) => resolve(result);
+  const from = vi.fn((table: string) => {
+    if (table !== 'user_game_mode_progress')
+      throw new Error(`Unexpected visibility table: ${table}`);
+    return query;
+  });
+  return { client: { from } as unknown as VisibilityClient, from };
+};
 describe('profile visibility loading', () => {
   it('keeps only active-season rows for supported modes', () => {
     expect(
@@ -41,26 +30,15 @@ describe('profile visibility loading', () => {
       ])
     ).toEqual({ pvp: true, pve: true, seasonal: true });
   });
-  it('uses legacy persistent-mode visibility only when normalized rows are missing', () => {
-    expect(
-      collectProfileVisibility([{ game_mode: 'pvp', profile_public: false, season_number: 0 }], {
-        profile_share_pve_public: true,
-        profile_share_pvp_public: true,
-      })
-    ).toEqual({ pvp: false, pve: true, seasonal: false });
-  });
-  it('keeps normalized visibility when the legacy preferences query fails', async () => {
-    const legacyError = new Error('preferences unavailable');
-    const result = await fetchProfileVisibilityRows(
-      createVisibilityClient(
-        { data: [{ game_mode: 'pvp', profile_public: true, season_number: 0 }], error: null },
-        { data: null, error: legacyError }
-      ),
-      'user-1'
-    );
+  it('shows public only for modes with a normalized public row', async () => {
+    const { client, from } = createVisibilityClient({
+      data: [{ game_mode: 'pvp', profile_public: true, season_number: 0 }],
+      error: null,
+    });
+    const result = await fetchProfileVisibilityRows(client, 'user-1');
+    expect(from).toHaveBeenCalledExactlyOnceWith('user_game_mode_progress');
     expect(result.error).toBeNull();
-    expect(result.legacy).toBeNull();
-    expect(collectProfileVisibility(result.data, result.legacy)).toEqual({
+    expect(collectProfileVisibility(result.data)).toEqual({
       pvp: true,
       pve: false,
       seasonal: false,
@@ -68,10 +46,8 @@ describe('profile visibility loading', () => {
   });
   it('keeps the normalized query error fatal', async () => {
     const modeError = new Error('mode rows unavailable');
-    const result = await fetchProfileVisibilityRows(
-      createVisibilityClient({ data: null, error: modeError }, { data: null, error: null }),
-      'user-1'
-    );
+    const { client } = createVisibilityClient({ data: null, error: modeError });
+    const result = await fetchProfileVisibilityRows(client, 'user-1');
     expect(result.error).toBe(modeError);
   });
   it('discards a completed request when the user context changed', async () => {

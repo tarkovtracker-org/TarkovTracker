@@ -6,6 +6,7 @@
   import { isProfileHandle } from '@/utils/profileHandle';
   definePageMeta({
     path: '/@:handle/:mode?',
+    key: (route) => `profile-handle:${String(route.params.handle)}`,
     validate: ({ params }) =>
       isProfileHandle(params.handle) && (!params.mode || isGameMode(params.mode)),
   });

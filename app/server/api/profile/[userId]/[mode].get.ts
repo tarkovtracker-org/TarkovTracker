@@ -27,6 +27,8 @@ import {
   type SharedCacheHandle,
 } from '@/server/utils/sharedEdgeStore';
 import {
+  loadOtherPublicProfileModes,
+  loadSharedProfileModeVisibility,
   resolveDefaultSharedMode,
   resolveSharedProfileHandle,
 } from '@/server/utils/sharedProfileHandle';
@@ -37,7 +39,7 @@ import {
 import { fetchTarkovJsonEndpoint, type JsonTasksPayload } from '@/server/utils/tarkov-json';
 import { toPositiveInteger } from '@/server/utils/tarkovAccessConfig';
 import { API_GAME_MODES, isGameMode, type GameMode } from '@/utils/constants';
-import { isProfileHandle } from '@/utils/profileHandle';
+import { isProfileHandle, SHARED_PROFILE_MODES_HEADER } from '@/utils/profileHandle';
 import {
   isRecord,
   sanitizeDisplayName,
@@ -478,8 +480,10 @@ const consumeRateLimit = async (
 };
 const getCachedProfile = async (
   handle: SharedCacheHandle,
-  key: string
+  key: string,
+  enabled: boolean
 ): Promise<SharedProfilePayload | null> => {
+  if (!enabled || isTestEnvironment) return null;
   const payload = await readSharedCache<unknown>(
     handle,
     SHARED_PROFILE_CACHE_PREFIX,
@@ -603,6 +607,51 @@ const applyCachedDisplayNamePolicy = async (
   delete data.displayName;
   return { ...cached, data };
 };
+const modeProgressPath = (userId: string, mode: GameMode, seasonNumber: number) =>
+  `user_game_mode_progress?user_id=eq.${userId}&game_mode=eq.${mode}&season_number=eq.${seasonNumber}&limit=1`;
+const readVerifiedCachedProfile = async (
+  cache: { handle: SharedCacheHandle; key: string; enabled: boolean },
+  visibility: SharedProfilePayload['visibility'],
+  loadVisibility: () => Promise<boolean>
+): Promise<SharedProfilePayload | null> => {
+  const cached = await getCachedProfile(cache.handle, cache.key, cache.enabled);
+  if (cached?.visibility !== visibility) return null;
+  const profilePublic = await loadVisibility();
+  if (visibility === 'owner') return { ...cached, profilePublic };
+  if (!profilePublic) throw createError({ statusCode: 404, statusMessage: 'Profile not found' });
+  return cached;
+};
+// These sibling lookups only supply navigation. Keep them off the required-read budget.
+const PROFILE_MODE_LOOKUP_TIMEOUT_MS = 600;
+const loadPublicProfileModeOptions = async (
+  context: {
+    userId: string;
+    mode: GameMode;
+    restFetch: (path: string, timeoutMs?: number) => Promise<Response>;
+    visibility: SharedProfilePayload['visibility'];
+    requested: boolean;
+  },
+  resolveSeason: () => Promise<number>
+) => {
+  if (!context.requested || context.visibility !== 'public') return {};
+  const { userId, mode, restFetch } = context;
+  try {
+    const otherModes = await loadOtherPublicProfileModes(
+      (path) => restFetch(path, PROFILE_MODE_LOOKUP_TIMEOUT_MS),
+      userId,
+      mode,
+      () =>
+        resolveSeason().catch((error) => {
+          logger.warn('Failed to resolve shared profile navigation season', { error, userId });
+          return null;
+        })
+    );
+    return { publicModes: [mode, ...otherModes] };
+  } catch (error) {
+    logger.warn('Failed to load other public profile modes', { error, userId });
+    return { publicModes: [mode] };
+  }
+};
 const fetchProfileResources = async ({
   restFetch,
   abortResources,
@@ -624,7 +673,7 @@ const fetchProfileResources = async ({
     [progressResponse, modeProgressResponse, preferencesResponse] = await Promise.all([
       restFetch(`user_progress?select=${progressSelect}&user_id=eq.${userId}&limit=1`),
       restFetch(
-        `user_game_mode_progress?select=user_id,progress_data,profile_public&user_id=eq.${userId}&game_mode=eq.${mode}&season_number=eq.${seasonNumber}&limit=1`
+        `${modeProgressPath(userId, mode, seasonNumber)}&select=user_id,progress_data,profile_public`
       ),
       restFetch(profilePreferencesPath(userId)),
     ]);
@@ -827,20 +876,39 @@ export default defineEventHandler(async (event) => {
   const userId = handle ? await resolveSharedProfileHandle(restFetch, handle) : identifier;
   const mode = requestedMode ?? (await resolveDefaultSharedMode(restFetch, userId));
   const seasonNumber = await resolveGameModeSeason(mode, { supabaseUrl, supabaseServiceKey });
+  const visibility = requesterUserId === userId && !handle ? 'owner' : 'public';
+  const requestedModes = getRequestHeader(event, SHARED_PROFILE_MODES_HEADER) === '1';
+  const loadPublicModes = () =>
+    loadPublicProfileModeOptions(
+      { userId, mode, restFetch, visibility, requested: requestedModes },
+      () =>
+        resolveGameModeSeason(
+          'seasonal',
+          { supabaseUrl, supabaseServiceKey },
+          PROFILE_MODE_LOOKUP_TIMEOUT_MS
+        )
+    );
   const loadSupporterBadge = () =>
     supabaseServiceKey
       ? loadSharedProfileSupporterBadge(restFetch, userId, mode, seasonNumber)
       : null;
   const sharedProfileCacheKey = `${userId}:${mode}:${seasonNumber}:${requesterKey}`;
-  if (!isTestEnvironment && !handle) {
-    const cached = await getCachedProfile(sharedCacheHandle, sharedProfileCacheKey);
-    if (cached) {
-      const [payload, badge] = await Promise.all([
-        applyCachedDisplayNamePolicy(cached, () => restFetch(profilePreferencesPath(userId))),
-        loadSupporterBadge(),
-      ]);
-      return withSharedProfileSupporterBadge(payload, badge);
-    }
+  const cached = await readVerifiedCachedProfile(
+    { handle: sharedCacheHandle, key: sharedProfileCacheKey, enabled: !handle },
+    visibility,
+    () =>
+      loadSharedProfileModeVisibility(
+        restFetch,
+        `${modeProgressPath(userId, mode, seasonNumber)}&select=profile_public`
+      )
+  );
+  if (cached) {
+    const [payload, badge, modeOptions] = await Promise.all([
+      applyCachedDisplayNamePolicy(cached, () => restFetch(profilePreferencesPath(userId))),
+      loadSupporterBadge(),
+      loadPublicModes(),
+    ]);
+    return withSharedProfileSupporterBadge({ ...payload, ...modeOptions }, badge);
   }
   const { progressRow, modeProgressRow, preferencesRow, preferencesAvailable } =
     await fetchProfileResources({
@@ -850,7 +918,7 @@ export default defineEventHandler(async (event) => {
       mode,
       seasonNumber,
     });
-  const isOwner = requesterUserId === userId;
+  const isOwner = visibility === 'owner';
   const recordedProgress = readSharedProgress({
     modeProgressRow,
     preferencesRow,
@@ -858,11 +926,12 @@ export default defineEventHandler(async (event) => {
     isOwner,
     isHandle: Boolean(handle),
   });
-  const [data, badge] = await Promise.all([
+  const [data, badge, modeOptions] = await Promise.all([
     projectSharedProfile(recordedProgress, mode).then((progress) =>
       enrichProgressTaskFailures(progress, mode)
     ),
     loadSupporterBadge(),
+    loadPublicModes(),
   ]);
   const publicData = {
     data,
@@ -870,12 +939,12 @@ export default defineEventHandler(async (event) => {
     mode,
   };
   if (handle)
-    return withSharedProfileSupporterBadge({ ...publicData, visibility: 'public' as const }, badge);
+    return withSharedProfileSupporterBadge({ ...publicData, ...modeOptions, visibility }, badge);
   const payload: SharedProfilePayload = {
     ...publicData,
     ...(isOwner ? { profilePublic: modeProgressRow?.profile_public === true } : {}),
     userId,
-    visibility: isOwner ? 'owner' : 'public',
+    visibility,
   };
   if (!isTestEnvironment && preferencesAvailable) {
     await setCachedProfile(
@@ -885,5 +954,5 @@ export default defineEventHandler(async (event) => {
       sharedProfileCacheTtlMs
     );
   }
-  return withSharedProfileSupporterBadge(payload, badge);
+  return withSharedProfileSupporterBadge({ ...payload, ...modeOptions }, badge);
 });
