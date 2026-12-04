@@ -530,6 +530,105 @@ export function useEftLogsImport(
     importState.value = 'preview';
     analytics.preview();
   }
+  type ParsedLogImport = ReturnType<typeof parseEftLogsForQuestImport>;
+  async function loadPreviewCatalogs(parsed: ParsedLogImport) {
+    const modes = new Set<GameMode>();
+    for (const event of parsed.events) {
+      if (event.mode === UNKNOWN_MODE) GAME_MODE_VALUES.forEach((mode) => modes.add(mode));
+      else modes.add(event.mode);
+    }
+    return Promise.all(
+      [...modes].map(async (mode) => {
+        try {
+          return [mode, await loadEftImportTaskCatalog(mode)] as const;
+        } catch {
+          throw createImportError('settings.log_import.errors.task_metadata_not_loaded');
+        }
+      })
+    );
+  }
+  function validatePreviewEvents(
+    parsed: ParsedLogImport,
+    { sources, scanned, label }: LoadedSourcesPayload,
+    isCaughtUpIncremental: boolean
+  ): boolean {
+    if (
+      parsed.dedupedCompletionEventCount === 0 &&
+      parsed.dedupedStartedEventCount === 0 &&
+      parsed.dedupedFailedEventCount === 0
+    ) {
+      if (isCaughtUpIncremental && parsed.skippedSeasonalEventCount === 0) {
+        commitIncrementalEmptyPreview(sources, scanned, label);
+        return false;
+      }
+      importState.value = 'error';
+      const [message, reason] = parsed.skippedSeasonalEventCount
+        ? (['outside_active_season', 'outside_active_season'] as const)
+        : (['no_quest_events_found', 'no_matching_progress'] as const);
+      importError.value = t(`settings.log_import.errors.${message}`);
+      analytics.failed(reason);
+      return false;
+    }
+    const catalogIds = new Set(getTaskIds());
+    if (
+      !parsed.events.some((event) => catalogIds.has(event.questId) || isRecoveryCompletion(event))
+    ) {
+      importState.value = 'error';
+      importError.value = t('settings.log_import.errors.no_matching_tasks_found');
+      analytics.failed('no_matching_progress');
+      return false;
+    }
+    return true;
+  }
+  function initializePreview({
+    sources: importFiles,
+    scanned: scannedEntries,
+    label,
+    preferredAccountId,
+  }: LoadedSourcesPayload) {
+    sourceFiles.value = importFiles;
+    scannedEntriesCount.value = scannedEntries;
+    sourceFileName.value = label;
+    selectedVersions.value = [];
+    const initial = buildPreviewData(getTaskIds());
+    if (
+      preferredAccountId &&
+      initial.availableAccounts.some((account) => account.id === preferredAccountId)
+    ) {
+      requestedAccount.value = preferredAccountId;
+    }
+    const accountPreview = requestedAccount.value ? buildPreviewData(getTaskIds()) : initial;
+    const defaults = selectDefaultIncludedVersions(accountPreview.availableVersions);
+    selectedVersions.value = defaults.length > 0 ? defaults : accountPreview.availableVersions;
+    previewData.value = buildPreviewData(getTaskIds());
+    selection.value = createEftLogImportSelection(previewData.value.events);
+    importState.value = 'preview';
+    analytics.preview();
+  }
+  function parsePreviewSources(
+    { sources: importFiles, scanned: scannedEntries, label }: LoadedSourcesPayload,
+    isCaughtUpIncremental: boolean
+  ): ParsedLogImport | null {
+    const tasks = metadataStore.tasks;
+    if (!Array.isArray(tasks) || tasks.length === 0) {
+      importState.value = 'error';
+      importError.value = t('settings.log_import.errors.task_metadata_not_loaded');
+      analytics.failed('missing_metadata');
+      return null;
+    }
+    if (!importFiles.some((file) => isEftQuestEvidenceLogFileName(file.name))) {
+      if (isCaughtUpIncremental) {
+        commitIncrementalEmptyPreview(importFiles, scannedEntries, label);
+        return null;
+      }
+      importState.value = 'error';
+      importError.value = t('settings.log_import.errors.no_notification_logs_found');
+      analytics.failed('missing_logs');
+      return null;
+    }
+    const taskIds = tasks.map((task) => task.id);
+    return parseEftLogsForQuestImport(importFiles, taskIds, { account: null });
+  }
   async function executeReadSession(
     read: (
       signal: AbortSignal,
@@ -551,94 +650,16 @@ export function useEftLogsImport(
         if (isActiveRequest()) parseProgress.value = progress;
       });
       if (!isActiveRequest()) return;
-      const {
-        sources: importFiles,
-        scanned: scannedEntries,
-        label,
-        scanMeta,
-        preferredAccountId,
-      } = payload;
+      const { scanMeta } = payload;
       lastScanMeta.value = scanMeta;
-      const tasks = metadataStore.tasks;
-      if (!Array.isArray(tasks) || tasks.length === 0) {
-        importState.value = 'error';
-        importError.value = t('settings.log_import.errors.task_metadata_not_loaded');
-        analytics.failed('missing_metadata');
-        return;
-      }
       const isCaughtUpIncremental = scanMeta.isIncremental && scanMeta.skippedOlderSessions > 0;
-      if (!importFiles.some((file) => isEftQuestEvidenceLogFileName(file.name))) {
-        if (isCaughtUpIncremental) {
-          commitIncrementalEmptyPreview(importFiles, scannedEntries, label);
-          return;
-        }
-        importState.value = 'error';
-        importError.value = t('settings.log_import.errors.no_notification_logs_found');
-        analytics.failed('missing_logs');
-        return;
-      }
-      const taskIds = tasks.map((task) => task.id);
-      const parsed = parseEftLogsForQuestImport(importFiles, taskIds, { account: null });
-      const modes = new Set<GameMode>();
-      for (const event of parsed.events) {
-        if (event.mode === UNKNOWN_MODE) GAME_MODE_VALUES.forEach((mode) => modes.add(mode));
-        else modes.add(event.mode);
-      }
-      const loadedCatalogs = await Promise.all(
-        [...modes].map(async (mode) => {
-          try {
-            return [mode, await loadEftImportTaskCatalog(mode)] as const;
-          } catch {
-            throw createImportError('settings.log_import.errors.task_metadata_not_loaded');
-          }
-        })
-      );
+      const parsed = parsePreviewSources(payload, isCaughtUpIncremental);
+      if (!parsed) return;
+      const loadedCatalogs = await loadPreviewCatalogs(parsed);
       if (!isActiveRequest()) return;
       catalogs = new Map(loadedCatalogs);
-      if (
-        parsed.dedupedCompletionEventCount === 0 &&
-        parsed.dedupedStartedEventCount === 0 &&
-        parsed.dedupedFailedEventCount === 0
-      ) {
-        if (isCaughtUpIncremental && parsed.skippedSeasonalEventCount === 0) {
-          commitIncrementalEmptyPreview(importFiles, scannedEntries, label);
-          return;
-        }
-        importState.value = 'error';
-        const [message, reason] = parsed.skippedSeasonalEventCount
-          ? (['outside_active_season', 'outside_active_season'] as const)
-          : (['no_quest_events_found', 'no_matching_progress'] as const);
-        importError.value = t(`settings.log_import.errors.${message}`);
-        analytics.failed(reason);
-        return;
-      }
-      const catalogIds = new Set(getTaskIds());
-      if (
-        !parsed.events.some((event) => catalogIds.has(event.questId) || isRecoveryCompletion(event))
-      ) {
-        importState.value = 'error';
-        importError.value = t('settings.log_import.errors.no_matching_tasks_found');
-        analytics.failed('no_matching_progress');
-        return;
-      }
-      sourceFiles.value = importFiles;
-      scannedEntriesCount.value = scannedEntries;
-      sourceFileName.value = label;
-      selectedVersions.value = [];
-      const initial = buildPreviewData(getTaskIds());
-      if (
-        preferredAccountId &&
-        initial.availableAccounts.some((account) => account.id === preferredAccountId)
-      ) {
-        requestedAccount.value = preferredAccountId;
-      }
-      const accountPreview = requestedAccount.value ? buildPreviewData(getTaskIds()) : initial;
-      const defaults = selectDefaultIncludedVersions(accountPreview.availableVersions);
-      selectedVersions.value = defaults.length > 0 ? defaults : accountPreview.availableVersions;
-      previewData.value = buildPreviewData(getTaskIds());
-      selection.value = createEftLogImportSelection(previewData.value.events);
-      importState.value = 'preview';
-      analytics.preview();
+      if (!validatePreviewEvents(parsed, payload, isCaughtUpIncremental)) return;
+      initializePreview(payload);
     } catch (error) {
       if (!isActiveRequest()) return;
       importState.value = 'error';

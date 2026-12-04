@@ -20,6 +20,7 @@ import {
 import { removeSupersededProgressCopies } from '@/stores/tarkov/supersededProgress';
 import { logger } from '@/utils/logger';
 import {
+  eftLogsSyncPrefsStorageKey,
   LEGACY_STORAGE_KEYS,
   seasonTwoModifiersStorageKey,
   STORAGE_KEYS,
@@ -273,6 +274,7 @@ export const removeAccountDeviceData = async (userId: string): Promise<boolean> 
   removed = removeAccountRecoveryCopy(userId) && removed;
   removed = removeSupersededProgressCopies(userId) && removed;
   removed = safeRemoveItem(seasonTwoModifiersStorageKey(userId)) && removed;
+  removed = safeRemoveItem(eftLogsSyncPrefsStorageKey(userId)) && removed;
   removed = (await removeOwnedStorageKeys(OWNER_SCOPED_KEYS, userId, isCurrent)) && removed;
   if (!isCurrent()) return false;
   // The active-slot lock and owner cleanup can allow another tab to create a backup.

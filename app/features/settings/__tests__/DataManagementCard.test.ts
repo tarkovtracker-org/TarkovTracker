@@ -1841,6 +1841,15 @@ describe('DataManagementCard', () => {
       handle,
       expect.objectContaining({ since: undefined, isIncremental: false })
     );
+    const vm = asVm<{
+      handleEftLogsFiles: (files: File[]) => Promise<void>;
+      handleEftLogsConfirm: () => Promise<void>;
+    }>(wrapper.vm);
+    eftLogsFns.confirmImport.mockImplementation(async () => {
+      eftLogsState.importState.value = 'success';
+    });
+    await vm.handleEftLogsFiles([new File(['log'], 'one-off.log')]);
+    await vm.handleEftLogsConfirm();
     eftLogsFns.parseDirectoryHandle.mockClear();
     await vi.waitFor(() => {
       const btn = findButtonByText(wrapper, 'settings.log_import.sync_logs_button');
@@ -1851,7 +1860,7 @@ describe('DataManagementCard', () => {
     await vi.waitFor(() => expect(eftLogsFns.parseDirectoryHandle).toHaveBeenCalledTimes(1));
     expect(eftLogsFns.parseDirectoryHandle).toHaveBeenCalledWith(
       handle,
-      expect.objectContaining({ isIncremental: false })
+      expect.objectContaining({ since: undefined, isIncremental: false })
     );
     await vi.waitFor(() =>
       expect(
