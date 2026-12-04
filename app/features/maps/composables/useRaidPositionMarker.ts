@@ -41,7 +41,7 @@ function createMarkerElement(
     'aria-label',
     floorDelta ? `${labels.position}. ${labels.elevation}` : labels.position
   );
-  element.className = 'relative isolate grid size-10 place-items-center';
+  element.className = 'relative isolate grid size-full place-items-center';
   const pulse = document.createElement('span');
   pulse.dataset.raidPositionPulse = '';
   pulse.setAttribute('aria-hidden', 'true');
