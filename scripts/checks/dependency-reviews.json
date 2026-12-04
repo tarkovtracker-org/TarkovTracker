@@ -1,17 +1,17 @@
 {
   "schemaVersion": 1,
   "releases": {
-    "cross-spawn@7.1.2": {
-      "integrity": "sha512-8BPK2r+sKWC8sDinRwLwrFMq2lXTBBwzYYEB9LiCznfMurOi4FOvQflq3XOLGG+HPdMSVpe+k/s96+AtDEOgPg==",
-      "reviewedAt": "2026-12-04T20:05:00Z",
-      "expires": "2026-12-07T03:57:00.653Z",
+    "cross-spawn@7.1.1": {
+      "integrity": "sha512-5C1f5EJPk6MZcJQRmWrfv8T5Vo+9H/OIZTOJdrTAZlmQDeMdmZxMQD6IHJMkvmF253SajbDvJ8UHJy3xjj9tyA==",
+      "reviewedAt": "2026-12-04T20:10:00Z",
+      "expires": "2026-12-06T23:09:49.985Z",
       "source": {
         "repository": "moxystudio/node-cross-spawn",
-        "commit": "9bfd202a902078177b7e80d5eed4514ee6efc2d0",
-        "tag": "v7.1.2",
-        "comparisonSha256": "30595b37ff59a4b385b7dbaa3ab4dc6228eab65025ab1be054db60f4187b518e"
+        "commit": "f408280b07671b1c24d22c7282259016da80403a",
+        "tag": "v7.1.1",
+        "comparisonSha256": "f93fbd07dc5b9a8aa760be94250c7f1f97eef4f5329106f533e8796f28567baf"
       },
-      "evidence": "GHSA-w3gc-668g-rf8f (command injection on Windows) is fixed in 7.1.1; this entry records 7.1.2, the newest 7.x patch. The npm archive matches its SHA-512. The registry publishes no attestation for this release, so the artifact was compared directly against tag v7.1.2 (commit 9bfd202a): all nine shipped files, including every runtime file and package.json, are byte-identical to that release commit. The publisher (satazor) matches 7.1.1, the runtime dependencies are unchanged from 7.1.0, and the release declares no install hooks. This review does not exempt advisories or Socket findings.",
+      "evidence": "GHSA-w3gc-668g-rf8f (command injection on Windows) has its first patched version at 7.1.1, which this entry records. The npm archive matches its SHA-512. The registry publishes no attestation for this release, so the artifact was compared directly against tag v7.1.1 (commit f408280b): all nine shipped files, including every runtime file and package.json, are byte-identical to that release commit. The publisher (satazor) matches 7.1.0, the runtime dependencies are unchanged, and the release declares no install hooks. 7.1.2 is newer but cannot be pinned here: once 7.1.1 leaves the release-age window it is a mature patched release, which makes 7.1.2 unjustified until it matures itself. This review does not exempt advisories or Socket findings.",
       "comparison": [
         {
           "file": "LICENSE",
@@ -47,10 +47,10 @@
         },
         {
           "file": "lib/parse.js",
-          "publishedSha256": "4cc73d1db3c3141d7df45e8141743079878216bdc9e3efbf4bc1b793acc32b1d",
+          "publishedSha256": "2b0833e03b2cc98b70ed337e5fec7f6929d26fe717ff3f8499e3cf2380457135",
           "source": "lib/parse.js",
-          "sourceSha256": "4cc73d1db3c3141d7df45e8141743079878216bdc9e3efbf4bc1b793acc32b1d",
-          "sourceBlob": "7e1d3131054a0922e66b599f0442c60cd18e1084",
+          "sourceSha256": "2b0833e03b2cc98b70ed337e5fec7f6929d26fe717ff3f8499e3cf2380457135",
+          "sourceBlob": "a2e89d48b2d7cc824ce0930ecf747c238f266a80",
           "method": "identical"
         },
         {
@@ -79,10 +79,10 @@
         },
         {
           "file": "package.json",
-          "publishedSha256": "850ebd56954d0f17e10835c7c733e2a2d49bfa6db5ae53853994ede1cd70e7f5",
+          "publishedSha256": "80e326ff59f86b09a9bab36800cdc1b40f5e796539c966103c5305d7990b7be1",
           "source": "package.json",
-          "sourceSha256": "850ebd56954d0f17e10835c7c733e2a2d49bfa6db5ae53853994ede1cd70e7f5",
-          "sourceBlob": "38ca4d95996c8f7ad4b96064b4a978641e675e1d",
+          "sourceSha256": "80e326ff59f86b09a9bab36800cdc1b40f5e796539c966103c5305d7990b7be1",
+          "sourceBlob": "8c23211e301153c902ca1b7b696605ca50d69941",
           "method": "identical"
         }
       ]
