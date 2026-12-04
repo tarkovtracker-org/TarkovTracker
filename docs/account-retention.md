@@ -131,12 +131,20 @@ verified.
 
 Use `private.account_retention_deadline(uuid)` for restricted candidate assessment and
 `private.account_retention` for pending/error inspection. They are inaccessible to ordinary clients.
-Monitor the Cron job and the account-deletion audit after each run. To pause, use
-`cron.alter_job(jobid, active := false)` for `inactive-account-cleanup` and verify `cron.job.active`
-is false. Check for an in-flight run in `cron.job_run_details`. Preserve pending evidence and audit
-rows. To revert the rollout, use a reviewed forward migration to restore `45 3 * * 0` and the prior
-30-day window in both cleanup functions. Verify the schedule and function definitions before
-re-enabling the job. Production writes, deployment, and deletion require explicit operator approval.
+Monitor the Cron job and the account-deletion audit after each run. To pause cleanup, disable the
+named job:
+
+```sql
+SELECT cron.alter_job(jobid, active := false)
+FROM cron.job
+WHERE jobname = 'inactive-account-cleanup';
+```
+
+Confirm the job reports `active = false` and check for an in-flight run in `cron.job_run_details`.
+Preserve pending evidence and audit rows. To revert the rollout, use a reviewed forward migration
+to restore `45 3 * * 0` and the prior 30-day window in both cleanup functions. Verify the schedule
+and function definitions before re-enabling the job. Production writes, deployment, and deletion
+require explicit operator approval.
 
 Removing inactive accounts does not retire the older `user_progress` layout. It still carries
 metadata and PvP/PvE compatibility copies; see the
