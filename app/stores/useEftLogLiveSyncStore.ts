@@ -11,7 +11,11 @@ import { GAME_MODES, GAME_MODE_VALUES, type GameMode } from '@/utils/constants';
 import { loadEftImportTaskCatalog } from '@/utils/eftLogImportCatalog';
 import { computeEftLogsImportDelta, type EftLogDeltaTask } from '@/utils/eftLogImportDelta';
 import { createEftLogImportSelection } from '@/utils/eftLogImportSelection';
-import { createEftLogLiveTailer, type EftLogLiveTailer } from '@/utils/eftLogLiveTailer';
+import {
+  createEftLogLiveTailer,
+  type EftLogLiveTailer,
+  type EftLogLiveTailTickResult,
+} from '@/utils/eftLogLiveTailer';
 import {
   applyAllModeImports,
   buildImportTaskSets,
@@ -29,7 +33,7 @@ import type { ManualActivityEntry } from '@/types/progress';
 import type { Task } from '@/types/tarkov';
 export type EftLogLiveSyncStatus =
   'unlinked' | 'paused' | 'needs_permission' | 'watching' | 'syncing' | 'needs_review' | 'error';
-export type EftLogLiveReviewReason = 'multiple_accounts' | 'unknown_mode' | null;
+type EftLogLiveReviewReason = 'multiple_accounts' | 'unknown_mode' | null;
 export interface EftLogLiveRecentUpdate {
   id: string;
   questId: string;
@@ -268,16 +272,7 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
       color: 'success',
     });
   }
-  async function applyDeltaEvents(
-    events: EftQuestImportEvent[],
-    ownsSession: () => boolean
-  ): Promise<boolean> {
-    const seasonalSafe = events.filter(
-      (event) => event.mode !== GAME_MODES.SEASONAL || isCurrentSeasonLogEvent(event)
-    );
-    if (seasonalSafe.length === 0) return true;
-    const catalogs = await loadCatalogsForEvents(seasonalSafe);
-    if (!ownsSession()) return false;
+  function describeBatch(seasonalSafe: EftQuestImportEvent[], catalogs: Map<GameMode, Task[]>) {
     const selection = createEftLogImportSelection(seasonalSafe);
     const catalogsByMode = Object.fromEntries(
       GAME_MODE_VALUES.map((mode) => [mode, catalogs.get(mode) ?? metadataStore.tasks ?? []])
@@ -291,6 +286,19 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
       catalogsByMode,
       completionsByMode,
     });
+    return { delta, selection };
+  }
+  async function applyDeltaEvents(
+    events: EftQuestImportEvent[],
+    ownsSession: () => boolean
+  ): Promise<boolean> {
+    const seasonalSafe = events.filter(
+      (event) => event.mode !== GAME_MODES.SEASONAL || isCurrentSeasonLogEvent(event)
+    );
+    if (seasonalSafe.length === 0) return true;
+    const catalogs = await loadCatalogsForEvents(seasonalSafe);
+    if (!ownsSession()) return false;
+    const { delta, selection } = describeBatch(seasonalSafe, catalogs);
     if (delta.totalNewChanges === 0 && !savePending) {
       checkpoint(seasonalSafe);
       return true;
@@ -298,61 +306,70 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
     if (progressImportBlocked.value) return false;
     const release = claimImport();
     if (!release) return false;
-    if (!ownsSession()) {
-      release();
-      return false;
-    }
-    savePending = true;
     try {
-      if (delta.totalNewChanges === 0) {
-        return await saveAndCheckpoint(seasonalSafe, ownsSession);
-      }
-      const taskSets = buildImportTaskSets(seasonalSafe, undefined, selection);
-      if (!GAME_MODE_VALUES.some((mode) => hasModeImports(taskSets, mode))) {
-        return await saveAndCheckpoint(seasonalSafe, ownsSession);
-      }
-      const originalMode = tarkovStore.getCurrentGameMode();
-      const applied = await applyAllModeImports(
-        tarkovStore,
-        catalogs,
-        originalMode,
-        taskSets,
-        ownsSession
-      );
       if (!ownsSession()) return false;
-      const syncedAt = Date.now();
-      const appliedTasks = [
-        ...delta.newCompleted.map((task) => ({
-          task,
-          status: 'completed' as const,
-          action: 'complete' as const,
-        })),
-        ...delta.newFailed.map((task) => ({
-          task,
-          status: 'failed' as const,
-          action: 'fail' as const,
-        })),
-        ...delta.newStarted.map((task) => ({
-          task,
-          status: 'started' as const,
-          action: 'uncomplete' as const,
-        })),
-      ];
-      const failure = await restoreImportMode(
-        tarkovStore,
-        applied.activeMode,
-        originalMode,
-        applied.error
-      );
-      if (!ownsSession()) return false;
-      if (failure) throw failure;
-      if (appliedTasks.length) recordActivityEntries(appliedTasks, syncedAt);
-      if (!(await saveAndCheckpoint(seasonalSafe, ownsSession))) return false;
-      if (appliedTasks.length) announceSyncedTasks(appliedTasks, syncedAt);
-      return true;
+      savePending = true;
+      return await applyClaimedBatch(seasonalSafe, catalogs, selection, delta, ownsSession);
     } finally {
       release();
     }
+  }
+  function activityForDelta(delta: ReturnType<typeof computeEftLogsImportDelta>) {
+    return [
+      ...delta.newCompleted.map((task) => ({
+        task,
+        status: 'completed' as const,
+        action: 'complete' as const,
+      })),
+      ...delta.newFailed.map((task) => ({
+        task,
+        status: 'failed' as const,
+        action: 'fail' as const,
+      })),
+      ...delta.newStarted.map((task) => ({
+        task,
+        status: 'started' as const,
+        action: 'uncomplete' as const,
+      })),
+    ];
+  }
+  async function applyClaimedBatch(
+    seasonalSafe: EftQuestImportEvent[],
+    catalogs: Map<GameMode, Task[]>,
+    selection: ReturnType<typeof createEftLogImportSelection>,
+    delta: ReturnType<typeof computeEftLogsImportDelta>,
+    ownsSession: () => boolean
+  ): Promise<boolean> {
+    if (delta.totalNewChanges === 0) {
+      return await saveAndCheckpoint(seasonalSafe, ownsSession);
+    }
+    const taskSets = buildImportTaskSets(seasonalSafe, undefined, selection);
+    if (!GAME_MODE_VALUES.some((mode) => hasModeImports(taskSets, mode))) {
+      return await saveAndCheckpoint(seasonalSafe, ownsSession);
+    }
+    const originalMode = tarkovStore.getCurrentGameMode();
+    const applied = await applyAllModeImports(
+      tarkovStore,
+      catalogs,
+      originalMode,
+      taskSets,
+      ownsSession
+    );
+    if (!ownsSession()) return false;
+    const syncedAt = Date.now();
+    const appliedTasks = activityForDelta(delta);
+    const failure = await restoreImportMode(
+      tarkovStore,
+      applied.activeMode,
+      originalMode,
+      applied.error
+    );
+    if (!ownsSession()) return false;
+    if (failure) throw failure;
+    if (appliedTasks.length) recordActivityEntries(appliedTasks, syncedAt);
+    if (!(await saveAndCheckpoint(seasonalSafe, ownsSession))) return false;
+    if (appliedTasks.length) announceSyncedTasks(appliedTasks, syncedAt);
+    return true;
   }
   function checkpoint(events: EftQuestImportEvent[]) {
     const latestEventAt = events.reduce(
@@ -372,65 +389,71 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
     savePending = false;
     return true;
   }
+  function reportTickFailure(error: unknown) {
+    logger.warn('[EftLogLiveSync] Tail tick failed:', error);
+    if (error instanceof DOMException && error.name === 'NotAllowedError') {
+      stopWatching();
+      status.value = 'needs_permission';
+    } else {
+      status.value = 'error';
+      errorMessage.value =
+        error instanceof Error && error.message ? error.message : 'Live log sync failed.';
+    }
+    publishState();
+  }
+  function holdForReview(
+    result: EftLogLiveTailTickResult,
+    reason: Exclude<EftLogLiveReviewReason, null>
+  ) {
+    status.value = 'needs_review';
+    reviewReason.value = reason;
+    detectedAccountIds.value = result.detectedAccountIds;
+    publishState();
+  }
+  function accountRequiresReview(result: EftLogLiveTailTickResult) {
+    if (!result.sessionName) return false;
+    const pinned = folder.prefs.value.pinnedAccountId;
+    return pinned ? !result.detectedAccountIds.includes(pinned) : result.hasMultipleAccounts;
+  }
+  function queueEvents(events: EftQuestImportEvent[]) {
+    const batch = new Map(pendingEvents.map((event) => [event.eventKey, event]));
+    for (const event of events) batch.set(event.eventKey, event);
+    pendingEvents = [...batch.values()];
+  }
+  async function flushEvents(ownsSession: () => boolean) {
+    if (!pendingEvents.length) return;
+    const applied = await applyDeltaEvents(pendingEvents, ownsSession);
+    if (applied && ownsSession()) pendingEvents = [];
+  }
+  async function processTick(handle: EftLogsDirectoryHandle, ownsSession: () => boolean) {
+    status.value = 'syncing';
+    errorMessage.value = null;
+    if (!tailer) createTailer();
+    const knownTaskIds = metadataStore.tasks?.map((task) => task.id);
+    const result = await tailer!.tick(handle, {
+      preferredAccountId: folder.prefs.value.pinnedAccountId,
+      knownTaskIds: knownTaskIds?.length ? knownTaskIds : undefined,
+    });
+    if (!ownsSession()) return;
+    lastCheckedAt.value = Date.now();
+    detectedAccountIds.value = result.detectedAccountIds;
+    if (accountRequiresReview(result)) return holdForReview(result, 'multiple_accounts');
+    queueEvents(result.newEvents);
+    if (result.hasUnknownModeEvents) return holdForReview(result, 'unknown_mode');
+    await flushEvents(ownsSession);
+    if (!ownsSession()) return;
+    status.value = folder.prefs.value.liveSyncEnabled ? 'watching' : 'paused';
+    reviewReason.value = null;
+    publishState();
+  }
   async function runTick(handleOverride?: EftLogsDirectoryHandle): Promise<void> {
     if (tickInFlight) return tickInFlight;
     const handle = handleOverride ?? folder.directory.value;
     if (!handle || sessionSuspended) return;
     const ownsSession = captureTickOwnership();
-    const task = (async () => {
-      status.value = 'syncing';
-      errorMessage.value = null;
-      try {
-        if (!tailer) createTailer();
-        const knownTaskIds = (metadataStore.tasks ?? []).map((item) => item.id);
-        const result = await tailer!.tick(handle, {
-          preferredAccountId: folder.prefs.value.pinnedAccountId,
-          knownTaskIds: knownTaskIds.length > 0 ? knownTaskIds : undefined,
-        });
-        if (!ownsSession()) return;
-        lastCheckedAt.value = Date.now();
-        detectedAccountIds.value = result.detectedAccountIds;
-        const pinned = folder.prefs.value.pinnedAccountId;
-        const accountMismatch = pinned
-          ? !result.detectedAccountIds.includes(pinned)
-          : result.hasMultipleAccounts;
-        if (accountMismatch && result.sessionName) {
-          status.value = 'needs_review';
-          reviewReason.value = 'multiple_accounts';
-          publishState();
-          return;
-        }
-        const batch = new Map(pendingEvents.map((event) => [event.eventKey, event]));
-        for (const event of result.newEvents) batch.set(event.eventKey, event);
-        pendingEvents = [...batch.values()];
-        if (result.hasUnknownModeEvents) {
-          status.value = 'needs_review';
-          reviewReason.value = 'unknown_mode';
-          publishState();
-          return;
-        }
-        if (pendingEvents.length && (await applyDeltaEvents(pendingEvents, ownsSession))) {
-          if (!ownsSession()) return;
-          pendingEvents = [];
-        }
-        if (!ownsSession()) return;
-        status.value = folder.prefs.value.liveSyncEnabled ? 'watching' : 'paused';
-        reviewReason.value = null;
-        publishState();
-      } catch (error) {
-        if (!ownsSession()) return;
-        logger.warn('[EftLogLiveSync] Tail tick failed:', error);
-        if (error instanceof DOMException && error.name === 'NotAllowedError') {
-          stopWatching();
-          status.value = 'needs_permission';
-        } else {
-          status.value = 'error';
-          errorMessage.value =
-            error instanceof Error && error.message ? error.message : 'Live log sync failed.';
-        }
-        publishState();
-      }
-    })();
+    const task = processTick(handle, ownsSession).catch((error: unknown) => {
+      if (ownsSession()) reportTickFailure(error);
+    });
     tickInFlight = task.finally(() => {
       tickInFlight = null;
     });
@@ -515,32 +538,26 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
     };
     if (typeof BroadcastChannel !== 'undefined') {
       channel = new BroadcastChannel(CHANNEL_NAME);
-      channel.onmessage = (event: MessageEvent<BroadcastPayload>) => {
-        const message = event.data;
-        if (!message || message.tabId === TAB_ID) return;
-        if (message.owner !== ownerKey()) return;
-        if (message.type === 'controls_changed') {
-          reconcileControls();
-          return;
-        }
-        if (message.type === 'sync_requested') {
-          if (isLeaderTab.value && folder.prefs.value.liveSyncEnabled) void runTick();
-          return;
-        }
-        if (
-          message.type === 'state_sync' &&
-          message.owner === hydratedOwner &&
-          !isLeaderTab.value
-        ) {
-          status.value = message.status;
-          reviewReason.value = message.reviewReason;
-          detectedAccountIds.value = message.detectedAccountIds;
-          lastCheckedAt.value = message.lastCheckedAt;
-          recentUpdates.value = message.recentUpdates;
-          folder.reloadPrefs();
-        }
-      };
+      channel.onmessage = (event: MessageEvent<BroadcastPayload>) => receiveBroadcast(event.data);
     }
+  }
+  function receiveBroadcast(message: BroadcastPayload) {
+    if (!message || message.tabId === TAB_ID || message.owner !== ownerKey()) return;
+    if (message.type === 'controls_changed') return reconcileControls();
+    if (message.type === 'sync_requested') return runRequestedSync();
+    if (message.type === 'state_sync') mirrorLeaderState(message);
+  }
+  function runRequestedSync() {
+    if (isLeaderTab.value && folder.prefs.value.liveSyncEnabled) void runTick();
+  }
+  function mirrorLeaderState(message: Extract<BroadcastPayload, { type: 'state_sync' }>) {
+    if (message.owner !== hydratedOwner || isLeaderTab.value) return;
+    status.value = message.status;
+    reviewReason.value = message.reviewReason;
+    detectedAccountIds.value = message.detectedAccountIds;
+    lastCheckedAt.value = message.lastCheckedAt;
+    recentUpdates.value = message.recentUpdates;
+    folder.reloadPrefs();
   }
   function reconcileControls() {
     const { liveSyncEnabled: wasEnabled, pinnedAccountId: previousPin } = folder.prefs.value;
@@ -572,6 +589,12 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
     const ownsSession = captureTickOwnership();
     const handle = await folder.load();
     if (!ownsSession()) return;
+    await resumeRememberedDirectory(handle, ownsSession);
+  }
+  async function resumeRememberedDirectory(
+    handle: EftLogsDirectoryHandle | null | undefined,
+    ownsSession: () => boolean
+  ) {
     if (!handle) {
       status.value = 'unlinked';
       return;

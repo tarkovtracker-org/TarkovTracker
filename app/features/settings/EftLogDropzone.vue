@@ -64,18 +64,18 @@
         </div>
         <div class="flex items-center gap-2">
           <UButton
-            v-if="liveSyncEnabled && liveSyncStatus === 'needs_permission'"
+            v-if="showResume"
             size="xs"
             color="warning"
             variant="soft"
-            :disabled="disabled || folderBusy"
+            :disabled="busyOrDisabled"
             @click="emit('resumeLiveSync')"
           >
             {{ $t('app_bar.log_sync.resume_button') }}
           </UButton>
           <USwitch
             :model-value="Boolean(liveSyncEnabled)"
-            :disabled="disabled || folderBusy"
+            :disabled="busyOrDisabled"
             :aria-label="$t('settings.log_import.live_sync.toggle_label')"
             @update:model-value="emit('toggleLiveSync', Boolean($event))"
           />
@@ -126,28 +126,15 @@
     </div>
     <div v-else class="flex flex-col items-center gap-2.5">
       <UButton
-        v-if="directoryPickerSupported"
         ref="folderButtonRef"
         icon="i-mdi-folder-upload-outline"
         color="info"
         variant="subtle"
         size="md"
         :disabled="busyOrDisabled"
-        @click="emit('linkFolder', rememberFolder)"
+        @click="selectLogsFolder"
       >
-        {{ $t('settings.log_import.link_folder_button') }}
-      </UButton>
-      <UButton
-        v-else
-        ref="folderButtonRef"
-        icon="i-mdi-folder-upload-outline"
-        color="info"
-        variant="subtle"
-        size="md"
-        :disabled="busyOrDisabled"
-        @click="openFolderPicker"
-      >
-        {{ $t('settings.data_management.import_eft_logs_folder_button') }}
+        {{ $t(folderButtonKey) }}
       </UButton>
       <div v-if="directoryPickerSupported" class="flex flex-col items-center gap-1">
         <UCheckbox
@@ -202,6 +189,18 @@
     () => props.directoryPickerSupported && props.rememberedFolderName
   );
   const busyOrDisabled = computed(() => props.disabled || props.folderBusy);
+  const folderButtonKey = computed(() =>
+    props.directoryPickerSupported
+      ? 'settings.log_import.link_folder_button'
+      : 'settings.data_management.import_eft_logs_folder_button'
+  );
+  const showResume = computed(
+    () => props.liveSyncEnabled && props.liveSyncStatus === 'needs_permission'
+  );
+  function selectLogsFolder() {
+    if (props.directoryPickerSupported) emit('linkFolder', rememberFolder.value);
+    else openFolderPicker();
+  }
   const rememberFolder = ref(true);
   const folderInputRef = ref<HTMLInputElement | null>(null);
   const filesInputRef = ref<HTMLInputElement | null>(null);

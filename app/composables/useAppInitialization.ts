@@ -421,29 +421,44 @@ export function useAppInitialization() {
     Boolean(previousUserId) && previousUserId !== currentUserId;
   const resolvePreviousAuthState = (previous?: readonly [boolean, string | null]) =>
     previous ?? ([false, null] as const);
+  async function handleUnavailableAuthUser(
+    loggedIn: boolean,
+    prevLoggedIn: boolean,
+    prevUserId: string | null,
+    token: number
+  ) {
+    const reset = await resetForAuthLoss(loggedIn, prevLoggedIn, prevUserId);
+    if (token === authChangeToken && reset !== false && !loggedIn) {
+      void eftLogLiveSyncStore.rehydrateForSession();
+    }
+  }
+  async function prepareAuthenticatedProgress(
+    prevUserId: string | null,
+    userId: string,
+    token: number
+  ) {
+    if (didSwitchUser(prevUserId, userId)) {
+      resetInitializationState(true);
+      if (!(await resetTarkovState('user switched', prevUserId))) {
+        if (token === authChangeToken) showLoadFailed();
+        return false;
+      }
+    } else if (hasPendingProgressHandoff()) {
+      await settlePendingProgressHandoffs();
+    }
+    return token === authChangeToken;
+  }
   watch(
     () => [$supabase.user.loggedIn, $supabase.user.id] as const,
     async ([loggedIn, userId], previous) => {
       const token = ++authChangeToken;
       eftLogLiveSyncStore.suspendForSessionChange();
       const [prevLoggedIn, prevUserId] = resolvePreviousAuthState(previous);
-      if (!loggedIn || !userId) {
-        const reset = await resetForAuthLoss(loggedIn, prevLoggedIn, prevUserId);
-        if (token === authChangeToken && reset !== false)
-          void eftLogLiveSyncStore.rehydrateForSession();
+      if (!userId || !loggedIn) {
+        await handleUnavailableAuthUser(loggedIn, prevLoggedIn, prevUserId, token);
         return;
       }
-      if (didSwitchUser(prevUserId, userId)) {
-        resetInitializationState(loggedIn);
-        if (!(await resetTarkovState('user switched', prevUserId))) {
-          if (token === authChangeToken) showLoadFailed();
-          return;
-        }
-        if (token !== authChangeToken) return;
-      } else if (hasPendingProgressHandoff()) {
-        await settlePendingProgressHandoffs();
-        if (token !== authChangeToken) return;
-      }
+      if (!(await prepareAuthenticatedProgress(prevUserId, userId, token))) return;
       await runAuthenticatedInitialization(userId, token);
       if (token === authChangeToken) {
         void eftLogLiveSyncStore.rehydrateForSession();

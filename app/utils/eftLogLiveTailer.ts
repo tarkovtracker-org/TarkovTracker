@@ -195,12 +195,15 @@ export function createEftLogLiveTailer(options: EftLogLiveTailerOptions = {}) {
         hasUnknownModeEvents: cachedHasUnknownMode,
       };
     }
+    return summarizeSession(bytesRead, preferredAccountId, tickOptions);
+  }
+  function parseSession(preferredAccountId: string | null, options: EftLogLiveTailTickOptions) {
     const snapshots: EftParsedLogFile[] = [];
     for (const state of fileStates.values()) {
       snapshots.push(state.parser.snapshot());
     }
-    const knownTaskIds = tickOptions.knownTaskIds
-      ? [...tickOptions.knownTaskIds]
+    const knownTaskIds = options.knownTaskIds
+      ? [...options.knownTaskIds]
       : [
           ...new Set(
             snapshots.flatMap((file) => {
@@ -212,9 +215,16 @@ export function createEftLogLiveTailer(options: EftLogLiveTailerOptions = {}) {
             })
           ),
         ];
-    const parsed = parseEftLogsForQuestImport(snapshots, knownTaskIds, {
+    return parseEftLogsForQuestImport(snapshots, knownTaskIds, {
       account: preferredAccountId ?? undefined,
     });
+  }
+  function summarizeSession(
+    bytesRead: number,
+    preferredAccountId: string | null,
+    options: EftLogLiveTailTickOptions
+  ): EftLogLiveTailTickResult {
+    const parsed = parseSession(preferredAccountId, options);
     const detectedAccountIds = parsed.availableAccounts
       .map((account) => account.id)
       .filter((id) => id !== UNIDENTIFIED_LOG_ACCOUNT);

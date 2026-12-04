@@ -1,16 +1,12 @@
 <template>
-  <UPopover
-    v-if="liveSync.supported && liveSync.status !== 'unlinked'"
-    v-model:open="open"
-    :content="popoverContent"
-  >
+  <UPopover v-if="showIndicator" v-model:open="open" :content="popoverContent">
     <AppTooltip :text="tooltipText">
       <UButton
         color="neutral"
         variant="ghost"
         size="md"
         :aria-label="t('app_bar.log_sync.indicator_aria', { status: statusLabel })"
-        class="h-[34px] shrink-0 gap-1.5 rounded-md px-2"
+        class="h-8.5 shrink-0 gap-1.5 rounded-md px-2"
         data-testid="app-bar-log-sync"
         :data-status="liveSync.status"
       >
@@ -30,7 +26,7 @@
       </UButton>
     </AppTooltip>
     <template #content>
-      <div class="w-[min(22rem,calc(100vw-16px))] space-y-3 p-4 text-sm">
+      <div class="w-88 max-w-(--reka-popper-available-width) space-y-3 p-4 text-sm">
         <div class="flex items-start justify-between gap-2">
           <div class="min-w-0">
             <p class="text-surface-100 font-semibold">
@@ -45,58 +41,16 @@
             {{ statusLabel }}
           </UBadge>
         </div>
-        <div
-          v-if="liveSync.status === 'needs_permission'"
-          class="bg-warning-500/10 border-warning-500/30 space-y-2 rounded-md border p-2.5 text-xs"
-        >
-          <p class="text-warning-200">
-            {{ t('app_bar.log_sync.permission_required_body') }}
-          </p>
-          <UButton
-            size="xs"
-            color="warning"
-            variant="solid"
-            icon="i-mdi-lock-open-outline"
-            data-testid="app-bar-log-sync-resume"
-            @click="liveSync.resumeWithPermission()"
-          >
-            {{ t('app_bar.log_sync.resume_button') }}
-          </UButton>
-        </div>
-        <div
-          v-if="liveSync.status === 'needs_review' && liveSync.reviewReason === 'multiple_accounts'"
-          class="bg-warning-500/10 border-warning-500/30 space-y-2 rounded-md border p-2.5 text-xs"
-        >
-          <p class="text-warning-200 font-medium">
-            {{ t('app_bar.log_sync.select_account_prompt') }}
-          </p>
-          <div class="flex flex-wrap gap-1.5">
-            <UButton
-              v-for="accountId in liveSync.detectedAccountIds"
-              :key="accountId"
-              size="xs"
-              color="neutral"
-              variant="soft"
-              @click="liveSync.selectPinnedAccount(accountId)"
-            >
-              {{ formatAccountName(accountId) }}
-            </UButton>
-          </div>
-        </div>
-        <div
-          v-if="liveSync.status === 'needs_review' && liveSync.reviewReason === 'unknown_mode'"
-          class="bg-warning-500/10 border-warning-500/30 rounded-md border p-2.5 text-xs"
-        >
-          <p class="text-warning-200">
-            {{ t('app_bar.log_sync.unknown_mode_body') }}
-          </p>
-        </div>
-        <div
-          v-if="liveSync.status === 'error' && liveSync.errorMessage"
-          class="bg-error-500/10 border-error-500/30 rounded-md border p-2.5 text-xs"
-        >
-          <p class="text-error-300">{{ liveSync.errorMessage }}</p>
-        </div>
+        <AppBarLogSyncNotice
+          :needs-permission="permissionRequired"
+          :review-account="reviewAccount"
+          :review-mode="reviewMode"
+          :error="showError"
+          :account-ids="liveSync.detectedAccountIds"
+          :format-account-name="formatAccountName"
+          @resume="liveSync.resumeWithPermission()"
+          @select="liveSync.selectPinnedAccount"
+        />
         <div class="border-surface-800 flex items-center justify-between gap-2 border-y py-2">
           <div>
             <p class="text-surface-200 text-xs font-semibold">
@@ -162,6 +116,7 @@
 </template>
 <script setup lang="ts">
   import { eftLogAccountSuffix, useEftLogAccountNames } from '@/composables/useEftLogAccountNames';
+  import AppBarLogSyncNotice from '@/shell/AppBarLogSyncNotice.vue';
   import {
     useEftLogLiveSyncStore,
     type EftLogLiveSyncStatus,
@@ -170,6 +125,15 @@
   const open = defineModel<boolean>('open', { default: false });
   const { locale, t } = useI18n({ useScope: 'global' });
   const liveSync = useEftLogLiveSyncStore();
+  const showIndicator = computed(() => liveSync.supported && liveSync.status !== 'unlinked');
+  const reviewAccount = computed(
+    () => liveSync.status === 'needs_review' && liveSync.reviewReason === 'multiple_accounts'
+  );
+  const reviewMode = computed(
+    () => liveSync.status === 'needs_review' && liveSync.reviewReason === 'unknown_mode'
+  );
+  const showError = computed(() => (liveSync.status === 'error' ? liveSync.errorMessage : null));
+  const permissionRequired = computed(() => liveSync.status === 'needs_permission');
   const accountNames = useEftLogAccountNames(() => liveSync.prefs.accountAliases);
   type Presentation = {
     iconClass: string;

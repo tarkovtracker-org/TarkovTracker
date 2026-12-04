@@ -519,9 +519,10 @@ that snapshot. The profile importer derives and saves the level from cumulative 
   1-click **Resume Live Sync** action in the top bar indicator and Settings dropzone.
 - **Change detection & cross-tab coordination**: Uses `FileSystemObserver` when supported alongside
   4-second visible-tab polling and `visibilitychange`/`focus` catch-up ticks. Multiple open tabs
-  coordinate via Web Locks (`tt-eft-live-log-sync`) so only the leader reads disk while follower
-  tabs mirror state over `BroadcastChannel` (`tarkovtracker-eft-log-sync`).
-- **Safety, multi-account pinning, and feedback**: Multiple detected EFT accounts require an
-  explicit pinned profile before auto-applying events (`needs_review`), events with `unknown` game
-  mode pause auto-apply for review, no-op deltas are suppressed, and real quest updates record
-  `ManualActivityEntry` entries, trigger `saveProgressNow()`, and surface summary toasts.
+  use Web Locks (`tt-eft-live-log-sync`) to hand off the active watcher. Follower tabs send
+  pause, pin, and Sync Now changes via `BroadcastChannel` (`tarkovtracker-eft-log-sync`).
+- **Session and save guards**: A batch waits for review when its detected profiles exclude the
+  pin, when multiple accounts need a pin, or when its game mode is unknown. Account changes stop
+  the watcher before progress initialization. Live sync retains failed batches for retry and
+  records an event-time checkpoint after the progress save confirms. The manual folder scan
+  keeps its own cutoff. Successful quest changes record history and surface summary toasts.
