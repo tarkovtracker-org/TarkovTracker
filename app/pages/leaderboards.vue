@@ -471,6 +471,7 @@
   }
   useRouteFilters<LeaderboardRouteParams>({
     configs: ROUTE_CONFIGS,
+    syncImmediately: true,
     onRouteToStore: (values) => {
       board.mode = values.mode as LeaderboardBoard['mode'];
       board.side = values.side as LeaderboardSide;

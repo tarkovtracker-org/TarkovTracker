@@ -8,7 +8,7 @@
       </td>
       <td class="px-2 py-3 sm:px-3">
         <div
-          class="bg-surface-700/60 h-3 animate-pulse rounded-sm motion-reduce:animate-none"
+          class="bg-surface-700/60 h-3 max-w-full animate-pulse rounded-sm motion-reduce:animate-none"
           :class="NAME_SKELETON_WIDTHS[index % NAME_SKELETON_WIDTHS.length]"
         />
       </td>
