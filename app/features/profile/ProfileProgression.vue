@@ -558,11 +558,17 @@
   const sharedProfileLoading = ref(false);
   const sharedProfilePublic = ref(false);
   const sharedProfileOwner = ref(false);
+  const canSwitchOwnedProfile = computed(
+    () =>
+      sharedProfileOwner.value &&
+      $supabase.user.loggedIn &&
+      $supabase.user.id === sharedUserId.value
+  );
   const sharedPublicModes = ref<GameMode[]>();
   const canSelectProfileMode = (mode: GameMode) =>
     !sharedUserId.value ||
     mode === selectedMode.value ||
-    sharedProfileOwner.value ||
+    canSwitchOwnedProfile.value ||
     sharedPublicModes.value?.includes(mode) === true;
   const sharedProfileError = ref<string | null>(null);
   const sharedProfileEdition = ref<number | null>(null);
@@ -600,8 +606,6 @@
     const requestId = ++sharedProfileRequestId;
     sharedProfileLoading.value = true;
     sharedProfilePublic.value = false;
-    sharedProfileOwner.value = false;
-    sharedPublicModes.value = undefined;
     sharedProfileError.value = null;
     sharedProfileData.value = null;
     sharedSupporterBadge.value = null;
@@ -650,13 +654,15 @@
   );
   watch(
     [sharedUserId, sharedMode],
-    ([nextSharedUserId, nextMode]) => {
+    ([nextSharedUserId, nextMode], previous) => {
+      if (nextSharedUserId !== previous?.[0]) {
+        sharedProfileOwner.value = false;
+        sharedPublicModes.value = undefined;
+      }
       if (!nextSharedUserId) {
         sharedProfileRequestId += 1;
         sharedProfileLoading.value = false;
         sharedProfilePublic.value = false;
-        sharedProfileOwner.value = false;
-        sharedPublicModes.value = undefined;
         sharedProfileError.value = null;
         sharedProfileData.value = null;
         sharedSupporterBadge.value = null;
