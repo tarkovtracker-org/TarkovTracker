@@ -20,7 +20,8 @@ overrides:
   '@nuxt/test-utils>srvx': '^0.11.15'
   aggregate-error: 'npm:@socketregistry/aggregate-error@^1'
   brace-expansion: '^5.0.12'
-  'cross-spawn@^7': '7.1.0'
+  # GHSA-w3gc-668g-rf8f (command injection on Windows); the 7.x line's first patch is 7.1.1.
+  'cross-spawn@^7': '7.1.2'
   # Vetted deepmerge 4-compatible fix; upstream 4.3.1 has no patched release.
   deepmerge: 'npm:@stackline/deepmerge@1.1.0'
   es-define-property: 'npm:@socketregistry/es-define-property@^1'
@@ -78,7 +79,7 @@ allowBuilds:
 # Exact name@version excludes only, each justified by scripts/checks/release-age-exceptions.mjs.
 minimumReleaseAge: 10080
 minimumReleaseAgeExclude:
-  - 'cross-spawn@7.1.0'
+  - 'cross-spawn@7.1.2'
   - 'tar@8.0.2'
 patchedDependencies:
   '@mapbox/node-pre-gyp@2.0.3': patches/@mapbox__node-pre-gyp@2.0.3.patch
