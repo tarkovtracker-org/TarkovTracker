@@ -560,13 +560,14 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
     }
   }
   function receiveBroadcast(message: BroadcastPayload) {
-    if (!message || message.tabId === TAB_ID || message.owner !== ownerKey()) return;
+    if (!message || message.tabId === TAB_ID) return;
     if (message.type === 'folder_forgotten') {
       clearFolderWatch();
       folder.reloadPrefs();
       void folder.load();
       return;
     }
+    if (message.owner !== ownerKey()) return;
     if (message.type === 'controls_changed') return reconcileControls();
     if (message.type === 'sync_requested') return runRequestedSync();
     if (message.type === 'state_sync') mirrorLeaderState(message);
@@ -675,9 +676,9 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
   async function forgetFolder(): Promise<void> {
     const ownsUser = captureUserOwnership();
     clearFolderWatch();
-    await folder.forget();
+    const forgotten = await folder.forget();
     if (!ownsUser()) return;
-    if (folder.error.value) {
+    if (forgotten !== null) {
       status.value = folder.directory.value ? 'paused' : 'unlinked';
       return;
     }

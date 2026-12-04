@@ -88,6 +88,7 @@ vi.mock('@/composables/useRememberedEftLogsFolder', () => ({
       folderState.directory.value = null;
       folderState.permissionState.value = null;
       folderState.prefs.value = { ...DEFAULT_PREFS };
+      return null;
     }),
     ensureReadPermission: vi.fn(async (dir: EftLogsDirectoryHandle) => {
       let state = (await dir.queryPermission?.({ mode: 'read' })) ?? 'granted';

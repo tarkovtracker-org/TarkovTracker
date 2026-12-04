@@ -23,6 +23,8 @@ export interface EftLogsSyncPreferences {
   lastLiveEventAt: number | null;
   recentLiveEventKeys: string[];
 }
+type StoredPreferences = EftLogsSyncPreferences & { directoryId?: string | null };
+type RememberedDirectory = { handle: EftLogsDirectoryHandle; id: string };
 type DirectoryPicker = (options: {
   id: string;
   mode: 'read';
@@ -69,14 +71,15 @@ const sanitizeSyncTime = (time: unknown): number | null =>
   typeof time === 'number' && Number.isFinite(time) ? time : null;
 const sanitizePinnedAccount = (id: unknown): string | null =>
   typeof id === 'string' && id ? id : null;
-function readPreferences(userId: string | null): EftLogsSyncPreferences {
+function readStoredPreferences(userId: string | null): StoredPreferences {
   try {
     const raw = globalThis.localStorage?.getItem(eftLogsSyncPrefsStorageKey(userId));
     if (!raw) return emptyPreferences();
-    const wrapped = parseUserScopedStorage<Partial<EftLogsSyncPreferences>>(raw);
+    const wrapped = parseUserScopedStorage<Partial<StoredPreferences>>(raw);
     if (!wrapped || wrapped._userId !== userId) return emptyPreferences();
     const data = wrapped.data ?? {};
     return {
+      directoryId: data.directoryId,
       lastSyncedAt: sanitizeSyncTime(data.lastSyncedAt),
       pinnedAccountId: sanitizePinnedAccount(data.pinnedAccountId),
       accountAliases: sanitizeAliases(data.accountAliases),
@@ -91,7 +94,7 @@ function readPreferences(userId: string | null): EftLogsSyncPreferences {
     return emptyPreferences();
   }
 }
-function writePreferences(userId: string | null, prefs: EftLogsSyncPreferences): void {
+function writePreferences(userId: string | null, prefs: StoredPreferences): void {
   try {
     globalThis.localStorage?.setItem(
       eftLogsSyncPrefsStorageKey(userId),
@@ -101,7 +104,40 @@ function writePreferences(userId: string | null, prefs: EftLogsSyncPreferences):
     // Preferences are a convenience; storage failures must never block importing.
   }
 }
+async function readRememberedDirectory(): Promise<RememberedDirectory | null> {
+  let migrated: RememberedDirectory | null = null;
+  const saved = await accessIndexedDbSetting<
+    RememberedDirectory | EftLogsDirectoryHandle | undefined
+  >(DATABASE, STORE, 'readwrite', (store) => {
+    const request = store.get(KEY) as IDBRequest<
+      RememberedDirectory | EftLogsDirectoryHandle | undefined
+    >;
+    request.onsuccess = () => {
+      const raw = request.result;
+      if (!raw || 'handle' in raw) return;
+      migrated = { handle: raw, id: crypto.randomUUID() };
+      store.put(migrated, KEY);
+    };
+    return request;
+  });
+  return saved && 'handle' in saved ? saved : migrated;
+}
 export function useRememberedEftLogsFolder(readOwner = getCurrentSupabaseUserId) {
+  let directoryId: string | null | undefined;
+  function preferencesForDirectory(stored: StoredPreferences): EftLogsSyncPreferences {
+    const { directoryId: storedDirectoryId, ...preferences } = stored;
+    if (directoryId !== undefined && (!directoryId || storedDirectoryId !== directoryId))
+      return {
+        ...preferences,
+        lastSyncedAt: null,
+        lastLiveEventAt: null,
+        recentLiveEventKeys: [],
+        liveSyncEnabled: false,
+      };
+    return preferences;
+  }
+  const readPreferences = (owner: string | null) =>
+    preferencesForDirectory(readStoredPreferences(owner));
   const supported = computed(() => typeof getDirectoryPicker() === 'function');
   const directory = shallowRef<EftLogsDirectoryHandle | null>(null);
   const permissionState = ref<PermissionState | null>(null);
@@ -113,8 +149,12 @@ export function useRememberedEftLogsFolder(readOwner = getCurrentSupabaseUserId)
   }
   function updatePrefs(patch: Partial<EftLogsSyncPreferences>) {
     const owner = readOwner();
-    prefs.value = { ...readPreferences(owner), ...patch };
-    writePreferences(owner, prefs.value);
+    const stored = readStoredPreferences(owner);
+    prefs.value = { ...preferencesForDirectory(stored), ...patch };
+    writePreferences(owner, {
+      ...prefs.value,
+      directoryId: directoryId === undefined ? stored.directoryId : directoryId,
+    });
   }
   async function refreshPermission(handle: EftLogsDirectoryHandle | null) {
     if (!handle?.queryPermission) {
@@ -147,25 +187,29 @@ export function useRememberedEftLogsFolder(readOwner = getCurrentSupabaseUserId)
   }
   const load = () =>
     updateDirectory(async () => {
-      const saved = await accessIndexedDbSetting<EftLogsDirectoryHandle | undefined>(
-        DATABASE,
-        STORE,
-        'readonly',
-        (store) => store.get(KEY)
-      );
-      return saved ?? null;
+      const saved = await readRememberedDirectory();
+      directoryId = saved?.id ?? null;
+      reloadPrefs();
+      return saved?.handle ?? null;
     }, 'load');
   const remember = (folder: EftLogsDirectoryHandle) =>
     updateDirectory(async () => {
-      await accessIndexedDbSetting(DATABASE, STORE, 'readwrite', (store) => store.put(folder, KEY));
+      const saved = await readRememberedDirectory();
+      const sameFolder = saved && (await folder.isSameEntry?.(saved.handle).catch(() => false));
+      const id = (sameFolder && saved?.id) || crypto.randomUUID();
+      const next = { handle: folder, id } satisfies RememberedDirectory;
+      await accessIndexedDbSetting(DATABASE, STORE, 'readwrite', (store) => store.put(next, KEY));
+      directoryId = id;
+      reloadPrefs();
       return folder;
     }, 'remember');
   const forget = async () => {
     const result = await updateDirectory(async () => {
       await accessIndexedDbSetting(DATABASE, STORE, 'readwrite', (store) => store.delete(KEY));
+      directoryId = null;
       return null;
     }, 'forget');
-    if (error.value === null) {
+    if (result === null) {
       updatePrefs({
         lastSyncedAt: null,
         liveSyncEnabled: false,
@@ -189,17 +233,7 @@ export function useRememberedEftLogsFolder(readOwner = getCurrentSupabaseUserId)
     if (options.remember === false) {
       return handle;
     }
-    const previous = directory.value;
-    const sameFolder = previous ? await previous.isSameEntry(handle).catch(() => false) : false;
-    const stored = await remember(handle);
-    if (stored && !sameFolder) {
-      updatePrefs({
-        lastSyncedAt: null,
-        lastLiveEventAt: null,
-        recentLiveEventKeys: [],
-        liveSyncEnabled: false,
-      });
-    }
+    await remember(handle);
     return handle;
   }
   /** Reuses an already granted permission and only prompts (needs a click) when it is not. */
