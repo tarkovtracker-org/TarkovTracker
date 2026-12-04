@@ -8,14 +8,12 @@ import {
   stubEdgeCache,
 } from '@/server/utils/__tests__/eventStubs';
 import type { H3Event } from 'h3';
-const { mockGetQuery, mockGetRequestHeader, mockGetRouterParam, mockFetch, mockOverlay } =
-  vi.hoisted(() => ({
-    mockGetQuery: vi.fn(),
-    mockGetRequestHeader: vi.fn(),
-    mockGetRouterParam: vi.fn(),
-    mockFetch: vi.fn(),
-    mockOverlay: vi.fn(),
-  }));
+const { mockGetRequestHeader, mockGetRouterParam, mockFetch, mockOverlay } = vi.hoisted(() => ({
+  mockGetRequestHeader: vi.fn(),
+  mockGetRouterParam: vi.fn(),
+  mockFetch: vi.fn(),
+  mockOverlay: vi.fn(),
+}));
 vi.mock('@/server/utils/overlay', () => ({ fetchOverlay: mockOverlay }));
 const runtimeConfig = {
   apiProtection: {
@@ -28,6 +26,10 @@ const runtimeConfig = {
   supabaseUrl: 'https://test.supabase.co',
   tarkovJsonBaseUrl: undefined as string | undefined,
 };
+const requestPublicModes = () =>
+  mockGetRequestHeader.mockImplementation((_event, name: string) =>
+    name === 'x-tarkovtracker-profile-modes' ? '1' : undefined
+  );
 const createAbortError = (): Error => {
   const error = new Error('aborted');
   error.name = 'AbortError';
@@ -73,7 +75,6 @@ vi.mock('h3', async () => {
   const actual = await vi.importActual('h3');
   return {
     ...actual,
-    getQuery: mockGetQuery,
     getRequestHeader: mockGetRequestHeader,
     getRouterParam: mockGetRouterParam,
   };
@@ -110,7 +111,6 @@ describe('Shared Profile API', () => {
         ...BASE_SITE_CONTEXT,
       },
     };
-    mockGetQuery.mockReturnValue({});
     mockGetRequestHeader.mockReturnValue(undefined);
     mockGetRouterParam.mockImplementation((_, key: string) => {
       if (key === 'userId') return '11111111-1111-4111-8111-111111111111';
@@ -565,7 +565,7 @@ describe('Shared Profile API', () => {
   ])(
     'only includes active and public navigation modes (handle=$handle)',
     async ({ handle, active, expected }) => {
-      mockGetQuery.mockReturnValue({ include: 'publicModes' });
+      requestPublicModes();
       if (handle) {
         mockGetRouterParam.mockImplementation((_, key: string) =>
           key === 'userId' ? '@example' : 'pvp'
@@ -600,7 +600,7 @@ describe('Shared Profile API', () => {
     }
   );
   it('returns the active profile when public mode options cannot be loaded', async () => {
-    mockGetQuery.mockReturnValue({ include: 'publicModes' });
+    requestPublicModes();
     mockFetch
       .mockResolvedValueOnce(progressResponse())
       .mockResolvedValueOnce(modeProgressResponse({ level: 24 }))
@@ -619,7 +619,7 @@ describe('Shared Profile API', () => {
     { lookup: 'season', expected: ['pvp', 'pve'] },
   ])('keeps known mode options when the $lookup lookup times out', async ({ lookup, expected }) => {
     vi.useFakeTimers();
-    mockGetQuery.mockReturnValue({ include: 'publicModes' });
+    requestPublicModes();
     mockFetch
       .mockResolvedValueOnce(progressResponse())
       .mockResolvedValueOnce(modeProgressResponse({ level: 24 }))

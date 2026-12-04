@@ -254,7 +254,11 @@
   import { calculatePercentageNum, useLocaleNumberFormatter } from '@/utils/formatters';
   import { logger } from '@/utils/logger';
   import { buildPrestigeTaskMap } from '@/utils/prestige';
-  import { isProfileHandle, profileHandlePath } from '@/utils/profileHandle';
+  import {
+    isProfileHandle,
+    profileHandlePath,
+    SHARED_PROFILE_MODES_HEADER,
+  } from '@/utils/profileHandle';
   import {
     getOwnProfileSupporterBadge,
     normalizeProfileSupporterBadge,
@@ -617,8 +621,10 @@
     try {
       const authHeader = await getAuthHeader(userId);
       const response = await $fetch<SharedProfileResponse>(`/api/profile/${userId}/${mode}`, {
-        headers: authHeader ? { Authorization: authHeader } : undefined,
-        query: { include: 'publicModes' },
+        headers: {
+          [SHARED_PROFILE_MODES_HEADER]: '1',
+          ...(authHeader ? { Authorization: authHeader } : {}),
+        },
       });
       if (requestId !== sharedProfileRequestId) {
         return;

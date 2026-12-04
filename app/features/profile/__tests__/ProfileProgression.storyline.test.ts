@@ -362,8 +362,7 @@ describe('ProfileProgression storyline chapter toggle', () => {
     await flushPromises();
     expect(wrapper.text()).toContain('Rat One');
     expect(sharedProfileFetch).toHaveBeenNthCalledWith(2, '/api/profile/@rat_one/pve', {
-      headers: undefined,
-      query: { include: 'publicModes' },
+      headers: { 'x-tarkovtracker-profile-modes': '1' },
     });
     wrapper.unmount();
   });

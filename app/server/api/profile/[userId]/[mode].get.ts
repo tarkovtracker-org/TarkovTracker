@@ -6,7 +6,6 @@ import { hasMaterializedProgress } from '@tarkovtracker/progress-contracts/modeP
 import {
   createError,
   defineEventHandler,
-  getQuery,
   getRequestHeader,
   getRouterParam,
   type H3Event,
@@ -40,7 +39,7 @@ import {
 import { fetchTarkovJsonEndpoint, type JsonTasksPayload } from '@/server/utils/tarkov-json';
 import { toPositiveInteger } from '@/server/utils/tarkovAccessConfig';
 import { API_GAME_MODES, isGameMode, type GameMode } from '@/utils/constants';
-import { isProfileHandle } from '@/utils/profileHandle';
+import { isProfileHandle, SHARED_PROFILE_MODES_HEADER } from '@/utils/profileHandle';
 import {
   isRecord,
   sanitizeDisplayName,
@@ -878,7 +877,7 @@ export default defineEventHandler(async (event) => {
   const mode = requestedMode ?? (await resolveDefaultSharedMode(restFetch, userId));
   const seasonNumber = await resolveGameModeSeason(mode, { supabaseUrl, supabaseServiceKey });
   const visibility = requesterUserId === userId && !handle ? 'owner' : 'public';
-  const requestedModes = getQuery(event).include === 'publicModes';
+  const requestedModes = getRequestHeader(event, SHARED_PROFILE_MODES_HEADER) === '1';
   const loadPublicModes = () =>
     loadPublicProfileModeOptions(
       { userId, mode, restFetch, visibility, requested: requestedModes },
