@@ -1151,13 +1151,14 @@ function attachUpstreamCrafts(
   for (const [id, { productItem, ...craft }] of crafts) {
     const location = locations.get(craftLocation(craft.station, craft.level));
     if (!location) throw new Error(`Unknown station or level for hideout recipe ${id}`);
-    const taskId = stringId(craft.taskUnlock);
+    const rawUnlock = readRecordRef(craft.taskUnlock);
+    const taskUnlock = stringId(rawUnlock) ? rawUnlock : null;
     const adapted = adaptHideoutCraft(
       {
         ...craft,
         rewardItems: [productItem],
-        taskUnlock: taskId ? { id: taskId } : null,
-        unlockState: taskId ? 'task' : 'unknown',
+        taskUnlock,
+        unlockState: taskUnlock ? 'task' : 'unknown',
       },
       context
     );

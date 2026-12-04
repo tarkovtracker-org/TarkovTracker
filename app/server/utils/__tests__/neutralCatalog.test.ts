@@ -553,7 +553,8 @@ describe('neutral catalogs', () => {
               requiredItems: [{ item: 'tool', count: 1, attributes: { tool: true } }],
               requiredQuestItems: [{ item: 'consumed', count: 2, consumed: true }, { item: 'key' }],
               productItem: { item: 'result', count: 3 },
-              taskUnlock: 'task-id',
+              taskUnlock:
+                mode === 'pve' ? { id: 'task-id', name: 'Named prerequisite' } : 'task-id',
             },
           ],
         },
@@ -604,7 +605,10 @@ describe('neutral catalogs', () => {
                     expect.objectContaining({ item: { id: 'key' }, count: 1, consumed: false }),
                   ],
                   rewardItems: [expect.objectContaining({ item: { id: 'result' }, count: 3 })],
-                  taskUnlock: { id: 'task-id' },
+                  taskUnlock:
+                    mode === 'pve'
+                      ? { id: 'task-id', name: 'Named prerequisite' }
+                      : { id: 'task-id' },
                   unlockState: 'task',
                 }),
                 expect.objectContaining({
