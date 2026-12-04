@@ -40,3 +40,40 @@ export function useLocaleNumberFormatter(): (num: number) => string {
 export function calculatePercentageNum(completed: number, total: number): number {
   return total > 0 ? (completed / total) * 100 : 0;
 }
+interface RelativeTimeSteps {
+  /** Largest unit first; each entry is `[unit, milliseconds]`. */
+  steps?: ReadonlyArray<[Intl.RelativeTimeFormatUnit, number]>;
+}
+const RELATIVE_TIME_STEPS: ReadonlyArray<[Intl.RelativeTimeFormatUnit, number]> = [
+  ['year', 365 * 24 * 60 * 60 * 1000],
+  ['month', 30 * 24 * 60 * 60 * 1000],
+  ['day', 24 * 60 * 60 * 1000],
+  ['hour', 60 * 60 * 1000],
+  ['minute', 60 * 1000],
+  ['second', 1000],
+];
+/**
+ * Format the distance between two timestamps as a localized relative time.
+ * Uses the largest whole unit, so a 26-hour gap reads as "yesterday" rather
+ * than "26 hours ago". Callers pair it with an absolute date in a tooltip.
+ * @param timestamp - Target time in epoch milliseconds
+ * @param now - Reference time in epoch milliseconds (defaults to now)
+ * @param locale - Optional BCP 47 locale; falls back to the runtime default
+ * @returns Localized relative time (e.g., "2 days ago", "yesterday")
+ */
+export function formatRelativeTime(
+  timestamp: number,
+  now: number = Date.now(),
+  locale?: string,
+  { steps = RELATIVE_TIME_STEPS }: RelativeTimeSteps = {}
+): string {
+  const formatter = new Intl.RelativeTimeFormat(locale, { numeric: 'auto', style: 'short' });
+  const elapsed = timestamp - now;
+  const magnitude = Math.abs(elapsed);
+  for (const [unit, milliseconds] of steps) {
+    if (magnitude >= milliseconds || unit === steps[steps.length - 1]?.[0]) {
+      return formatter.format(Math.round(elapsed / milliseconds), unit);
+    }
+  }
+  return formatter.format(0, 'second');
+}
