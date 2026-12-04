@@ -62,7 +62,7 @@ const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-
 const REST_FETCH_TIMEOUT_MS = 8000;
 const RATE_LIMIT_WINDOW_MS = 60000;
 const DEFAULT_SHARED_PROFILE_RATE_LIMIT_PER_MINUTE = 120;
-const DEFAULT_SHARED_PROFILE_CACHE_TTL_MS = 5000;
+const DEFAULT_SHARED_PROFILE_CACHE_TTL_MS = 15000;
 const SHARED_PROFILE_CACHE_PREFIX = 'shared-profile';
 const SHARED_PROFILE_RATE_LIMIT_PREFIX = 'shared-profile-rate';
 const TASK_FAILURE_METADATA_CACHE_TTL_MS = 60 * 60 * 1000;
@@ -480,10 +480,9 @@ const consumeRateLimit = async (
 };
 const getCachedProfile = async (
   handle: SharedCacheHandle,
-  key: string,
-  enabled: boolean
+  key: string
 ): Promise<SharedProfilePayload | null> => {
-  if (!enabled || isTestEnvironment) return null;
+  if (isTestEnvironment) return null;
   const payload = await readSharedCache<unknown>(
     handle,
     SHARED_PROFILE_CACHE_PREFIX,
@@ -588,39 +587,8 @@ const canIncludePublicDisplayName = (
   preferences: PreferencesRow | null,
   available: boolean
 ): boolean => available && preferences?.streamer_mode !== true;
-const applyCachedDisplayNamePolicy = async (
-  cached: SharedProfilePayload,
-  loadPreferences: () => Promise<Response>
-): Promise<SharedProfilePayload> => {
-  if (cached.visibility === 'owner' || !cached.data?.displayName) return cached;
-  try {
-    const response = await loadPreferences();
-    const preferences = await readProfilePreferences(response, cached.userId);
-    if (canIncludePublicDisplayName(preferences, response.ok)) return cached;
-  } catch (error) {
-    logger.warn('Failed to load cached profile sharing preferences', {
-      error,
-      userId: cached.userId,
-    });
-  }
-  const data = { ...cached.data };
-  delete data.displayName;
-  return { ...cached, data };
-};
 const modeProgressPath = (userId: string, mode: GameMode, seasonNumber: number) =>
   `user_game_mode_progress?user_id=eq.${userId}&game_mode=eq.${mode}&season_number=eq.${seasonNumber}&limit=1`;
-const readVerifiedCachedProfile = async (
-  cache: { handle: SharedCacheHandle; key: string; enabled: boolean },
-  visibility: SharedProfilePayload['visibility'],
-  loadVisibility: () => Promise<boolean>
-): Promise<SharedProfilePayload | null> => {
-  const cached = await getCachedProfile(cache.handle, cache.key, cache.enabled);
-  if (cached?.visibility !== visibility) return null;
-  const profilePublic = await loadVisibility();
-  if (visibility === 'owner') return { ...cached, profilePublic };
-  if (!profilePublic) throw createError({ statusCode: 404, statusMessage: 'Profile not found' });
-  return cached;
-};
 // These sibling lookups only supply navigation. Keep them off the required-read budget.
 const PROFILE_MODE_LOOKUP_TIMEOUT_MS = 600;
 const loadPublicProfileModeOptions = async (
@@ -843,6 +811,92 @@ const readSharedProgress = ({
     isOwner || canIncludePublicDisplayName(preferencesRow, preferencesAvailable);
   return { profileData, includeDisplayName };
 };
+type CachedPreferencesState = {
+  available: boolean;
+  row: PreferencesRow | null;
+};
+const UNLOADED_PREFERENCES: CachedPreferencesState = { available: false, row: null };
+const readCachedPreferencesState = async (
+  loadPreferences: () => Promise<Response>,
+  userId: string
+): Promise<CachedPreferencesState> => {
+  try {
+    const response = await loadPreferences();
+    return { available: response.ok, row: await readProfilePreferences(response, userId) };
+  } catch (error) {
+    logger.warn('Failed to load cached profile sharing preferences', { error, userId });
+    return { available: false, row: null };
+  }
+};
+const withoutDisplayName = (cached: SharedProfilePayload): SharedProfilePayload => {
+  const data = { ...cached.data };
+  delete data.displayName;
+  return { ...cached, data };
+};
+const applyCachedDisplayNamePolicy = (
+  cached: SharedProfilePayload,
+  preferences: CachedPreferencesState
+): SharedProfilePayload => {
+  if (!cached.data?.displayName) return cached;
+  return canIncludePublicDisplayName(preferences.row, preferences.available)
+    ? cached
+    : withoutDisplayName(cached);
+};
+const assertCachedHandleAccess = (preferences: CachedPreferencesState): void => {
+  assertProfilePreferencesAvailable(true, preferences.available);
+  if (preferences.row?.streamer_mode === true) {
+    throw createError({ statusCode: 404, statusMessage: 'Profile not found' });
+  }
+};
+const applyCachedPublicPolicy = (
+  cached: SharedProfilePayload,
+  preferences: CachedPreferencesState,
+  isHandle: boolean
+): SharedProfilePayload => {
+  if (isHandle) assertCachedHandleAccess(preferences);
+  return applyCachedDisplayNamePolicy(cached, preferences);
+};
+const resolveVerifiedProfile = (
+  cached: SharedProfilePayload,
+  profilePublic: boolean,
+  preferences: CachedPreferencesState,
+  isHandle: boolean
+): SharedProfilePayload => {
+  if (cached.visibility === 'owner') return { ...cached, profilePublic };
+  if (!profilePublic) throw createError({ statusCode: 404, statusMessage: 'Profile not found' });
+  return applyCachedPublicPolicy(cached, preferences, isHandle);
+};
+type CachedProfileVerification = {
+  isHandle: boolean;
+  loadPreferences: () => Promise<Response>;
+  loadVisibility: () => Promise<boolean>;
+  userId: string;
+};
+// Cached progress is viewer-independent, so privacy is re-checked on every hit in one round trip.
+const verifyCachedProfile = async (
+  cached: SharedProfilePayload,
+  verification: CachedProfileVerification
+): Promise<SharedProfilePayload> => {
+  const needsPreferences =
+    verification.isHandle || (cached.visibility === 'public' && Boolean(cached.data?.displayName));
+  const [profilePublic, preferences] = await Promise.all([
+    verification.loadVisibility(),
+    needsPreferences
+      ? readCachedPreferencesState(verification.loadPreferences, verification.userId)
+      : UNLOADED_PREFERENCES,
+  ]);
+  return resolveVerifiedProfile(cached, profilePublic, preferences, verification.isHandle);
+};
+// Short links must never expose the account id, even when the cached payload carries it.
+const toProfileResponse = (payload: SharedProfilePayload, isHandle: boolean) =>
+  isHandle
+    ? {
+        data: payload.data,
+        gameEdition: payload.gameEdition,
+        mode: payload.mode,
+        visibility: payload.visibility,
+      }
+    : payload;
 export default defineEventHandler(async (event) => {
   setResponseHeader(event, 'Cache-Control', 'no-store, max-age=0');
   const { identifier, handle, requestedMode } = readProfileTarget(event);
@@ -861,7 +915,10 @@ export default defineEventHandler(async (event) => {
   );
   await enforceRateLimit(`shared-profile:ip:${clientIdentifier}`);
   const authHeader = getRequestHeader(event, 'authorization');
-  const requesterUserId = await resolveRequesterUserId(authHeader, supabaseAnonKey, supabaseUrl);
+  // Short links never return owner-only fields, so they skip requester auth resolution.
+  const requesterUserId = handle
+    ? null
+    : await resolveRequesterUserId(authHeader, supabaseAnonKey, supabaseUrl);
   const requesterKey = requesterUserId ?? clientIdentifier;
   await enforceRateLimit(
     `shared-profile:requester:${requesterKey}:${identifier}:${requestedMode ?? 'default'}`
@@ -873,6 +930,7 @@ export default defineEventHandler(async (event) => {
     authHeader,
     isOwner: requesterUserId === identifier,
   });
+  // Handle ownership can change even when the previous owner's profile remains public.
   const userId = handle ? await resolveSharedProfileHandle(restFetch, handle) : identifier;
   const mode = requestedMode ?? (await resolveDefaultSharedMode(restFetch, userId));
   const seasonNumber = await resolveGameModeSeason(mode, { supabaseUrl, supabaseServiceKey });
@@ -892,23 +950,29 @@ export default defineEventHandler(async (event) => {
     supabaseServiceKey
       ? loadSharedProfileSupporterBadge(restFetch, userId, mode, seasonNumber)
       : null;
-  const sharedProfileCacheKey = `${userId}:${mode}:${seasonNumber}:${requesterKey}`;
-  const cached = await readVerifiedCachedProfile(
-    { handle: sharedCacheHandle, key: sharedProfileCacheKey, enabled: !handle },
-    visibility,
-    () =>
-      loadSharedProfileModeVisibility(
-        restFetch,
-        `${modeProgressPath(userId, mode, seasonNumber)}&select=profile_public`
-      )
-  );
-  if (cached) {
-    const [payload, badge, modeOptions] = await Promise.all([
-      applyCachedDisplayNamePolicy(cached, () => restFetch(profilePreferencesPath(userId))),
+  const isHandle = Boolean(handle);
+  // Progress is cached per visibility, never per viewer, so shared links fan out to one read.
+  const sharedProfileCacheKey = `${userId}:${mode}:${seasonNumber}:${visibility}`;
+  const cached = await getCachedProfile(sharedCacheHandle, sharedProfileCacheKey);
+  if (cached?.visibility === visibility) {
+    const [verified, badge, modeOptions] = await Promise.all([
+      verifyCachedProfile(cached, {
+        isHandle,
+        loadPreferences: () => restFetch(profilePreferencesPath(userId)),
+        loadVisibility: () =>
+          loadSharedProfileModeVisibility(
+            restFetch,
+            `${modeProgressPath(userId, mode, seasonNumber)}&select=profile_public`
+          ),
+        userId,
+      }),
       loadSupporterBadge(),
       loadPublicModes(),
     ]);
-    return withSharedProfileSupporterBadge({ ...payload, ...modeOptions }, badge);
+    return withSharedProfileSupporterBadge(
+      { ...toProfileResponse(verified, isHandle), ...modeOptions },
+      badge
+    );
   }
   const { progressRow, modeProgressRow, preferencesRow, preferencesAvailable } =
     await fetchProfileResources({
@@ -924,7 +988,7 @@ export default defineEventHandler(async (event) => {
     preferencesRow,
     preferencesAvailable,
     isOwner,
-    isHandle: Boolean(handle),
+    isHandle,
   });
   const [data, badge, modeOptions] = await Promise.all([
     projectSharedProfile(recordedProgress, mode).then((progress) =>
@@ -933,15 +997,10 @@ export default defineEventHandler(async (event) => {
     loadSupporterBadge(),
     loadPublicModes(),
   ]);
-  const publicData = {
+  const payload: SharedProfilePayload = {
     data,
     gameEdition: typeof progressRow.game_edition === 'number' ? progressRow.game_edition : 1,
     mode,
-  };
-  if (handle)
-    return withSharedProfileSupporterBadge({ ...publicData, ...modeOptions, visibility }, badge);
-  const payload: SharedProfilePayload = {
-    ...publicData,
     ...(isOwner ? { profilePublic: modeProgressRow?.profile_public === true } : {}),
     userId,
     visibility,
@@ -954,5 +1013,8 @@ export default defineEventHandler(async (event) => {
       sharedProfileCacheTtlMs
     );
   }
-  return withSharedProfileSupporterBadge({ ...payload, ...modeOptions }, badge);
+  return withSharedProfileSupporterBadge(
+    { ...toProfileResponse(payload, isHandle), ...modeOptions },
+    badge
+  );
 });

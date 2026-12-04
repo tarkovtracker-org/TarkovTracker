@@ -38,6 +38,7 @@ import {
   API_GAME_MODES,
   API_SUPPORTED_LANGUAGES,
   GAME_MODES,
+  LIMITS,
   LOCALE_TO_API_MAPPING,
   MAP_NAME_MAPPING,
   MAP_NORMALIZED_NAME_MAPPING,
@@ -945,7 +946,7 @@ export const useMetadataStore = defineStore('metadata', {
       return Math.min(...state.playerLevels.map((level) => level.level));
     },
     maxPlayerLevel: (state): number => {
-      if (!state.playerLevels.length) return 79;
+      if (!state.playerLevels.length) return LIMITS.GAME_MAX_LEVEL;
       return Math.max(...state.playerLevels.map((level) => level.level));
     },
     // Utility getters

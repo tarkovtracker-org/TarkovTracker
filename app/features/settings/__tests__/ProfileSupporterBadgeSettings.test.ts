@@ -25,8 +25,9 @@ mockNuxtImport('useNuxtApp', () => () => ({
     },
   },
 }));
-const render = () =>
+const render = (props: { streamerMode?: boolean } = {}) =>
   mount(ProfileSupporterBadgeSettings, {
+    props,
     global: {
       stubs: {
         USwitch: {
@@ -96,6 +97,24 @@ describe('profile supporter badge visibility', () => {
     expect(wrapper.get('button').attributes('aria-busy')).toBe('false');
     expect(wrapper.get('button').attributes('aria-pressed')).toBe('true');
     expect(upsert).not.toHaveBeenCalled();
+  });
+  it('explains that Streamer Mode hides the badge while keeping the stored choice', async () => {
+    maybeSingle.mockResolvedValue({ data: { show_supporter_badge: true }, error: null });
+    const wrapper = render({ streamerMode: true });
+    await flushPromises();
+    expect(wrapper.text()).toContain('supporter_badge_streamer');
+    expect(wrapper.get('button').attributes('aria-pressed')).toBe('true');
+    await wrapper.get('button').trigger('click');
+    await flushPromises();
+    expect(upsert).toHaveBeenLastCalledWith(
+      { user_id: 'account-one', show_supporter_badge: false },
+      { onConflict: 'user_id', defaultToNull: false }
+    );
+  });
+  it('does not show the Streamer Mode note when Streamer Mode is off', async () => {
+    const wrapper = render();
+    await flushPromises();
+    expect(wrapper.text()).not.toContain('supporter_badge_streamer');
   });
   it('does not show the switch based on another account’s supporter status', async () => {
     loadedUserId.value = 'previous-account';

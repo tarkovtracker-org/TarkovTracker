@@ -71,6 +71,97 @@ const preferencesResponse = (
     },
   ],
 });
+const PROFILE_ID = '11111111-1111-4111-8111-111111111111';
+const VIEWER_IDS: Record<string, string> = {
+  'Bearer owner': PROFILE_ID,
+  'Bearer viewer-one': '22222222-2222-4222-8222-222222222222',
+  'Bearer viewer-two': '33333333-3333-4333-8333-333333333333',
+};
+type CachedProfileState = {
+  defaultMode: string;
+  handleLookups: number;
+  handleUserId: string;
+  modeLookups: number;
+  profilePublic: boolean;
+  profileReads: number;
+  streamerMode: boolean;
+};
+const createCachedProfileState = (
+  overrides: Partial<CachedProfileState> = {}
+): CachedProfileState => ({
+  defaultMode: 'pvp',
+  handleLookups: 0,
+  handleUserId: PROFILE_ID,
+  modeLookups: 0,
+  profilePublic: true,
+  profileReads: 0,
+  streamerMode: false,
+  ...overrides,
+});
+const createCachedProfileFetch =
+  (state: CachedProfileState) => async (url: string, init?: RequestInit) => {
+    if (url.includes('/auth/v1/user')) {
+      const headers = (init?.headers ?? {}) as Record<string, string>;
+      const id = VIEWER_IDS[headers.Authorization ?? ''];
+      return { ok: Boolean(id), json: async () => ({ id }) };
+    }
+    if (url.includes('/rest/v1/profile_handles?')) {
+      state.handleLookups += 1;
+      return { ok: true, json: async () => [{ user_id: state.handleUserId }] };
+    }
+    if (url.includes('profile_public=is.true')) {
+      state.modeLookups += 1;
+      return { ok: true, json: async () => [{ game_mode: state.defaultMode }] };
+    }
+    if (url.endsWith('&select=profile_public')) {
+      return { ok: true, json: async () => [{ profile_public: state.profilePublic }] };
+    }
+    if (url.includes('select=user_id,progress_data,profile_public')) {
+      state.profileReads += 1;
+      return modeProgressResponse({ displayName: 'Example', level: 24 }, state.profilePublic);
+    }
+    if (url.includes('/rest/v1/user_progress?')) return progressResponse();
+    if (url.includes('/rest/v1/user_preferences?')) return preferencesResponse(state.streamerMode);
+    if (url.includes('/shared_profile_supporter_badges?')) {
+      return { ok: true, json: async () => [] };
+    }
+    throw new Error(`Unexpected test request: ${url}`);
+  };
+const withSharedProfileCache = async (run: (entries: Map<string, Response>) => Promise<void>) => {
+  const originalNodeEnv = process.env.NODE_ENV;
+  process.env.NODE_ENV = 'development';
+  runtimeConfig.sharedProfileCacheTtlMs = 15000;
+  runtimeConfig.sharedProfileRateLimitPerMinute = 1000;
+  vi.resetModules();
+  const entries = stubEdgeCache();
+  try {
+    await run(entries);
+  } finally {
+    if (originalNodeEnv === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = originalNodeEnv;
+    vi.unstubAllGlobals();
+    vi.stubGlobal('fetch', mockFetch as typeof fetch);
+    vi.resetModules();
+  }
+};
+const authorizeAs = (token: string | undefined) => {
+  mockGetRequestHeader.mockImplementation((_event, name: string) =>
+    name === 'authorization' ? token : undefined
+  );
+};
+const requestShortLink = (mode: string) => {
+  mockGetRouterParam.mockImplementation((_, key: string) => (key === 'userId' ? '@rat_one' : mode));
+};
+type CachedProfileChange = {
+  preferencesUnavailable?: boolean;
+  profilePublic?: boolean;
+  streamerMode?: boolean;
+};
+const CACHED_SHORT_LINK_CHANGES: [string, CachedProfileChange, number][] = [
+  ['the mode becomes private', { profilePublic: false }, 404],
+  ['Streamer Mode turns on', { streamerMode: true }, 404],
+  ['sharing preferences become unreadable', { preferencesUnavailable: true }, 503],
+];
 vi.mock('h3', async () => {
   const actual = await vi.importActual('h3');
   return {
@@ -1024,6 +1115,138 @@ describe('Shared Profile API', () => {
         vi.stubGlobal('fetch', mockFetch as typeof fetch);
         vi.resetModules();
       }
+    }
+  );
+  it('serves one cached public payload to every viewer', async () => {
+    await withSharedProfileCache(async () => {
+      const state = createCachedProfileState();
+      mockFetch.mockImplementation(createCachedProfileFetch(state));
+      const { default: handler } = await import('@/server/api/profile/[userId]/[mode].get');
+      authorizeAs('Bearer viewer-one');
+      const first = await handler(mockEvent as H3Event);
+      authorizeAs('Bearer viewer-two');
+      const second = await handler(mockEvent as H3Event);
+      expect(first).toMatchObject({
+        data: { displayName: 'Example', level: 24 },
+        mode: 'pvp',
+        visibility: 'public',
+      });
+      expect(first).not.toHaveProperty('profilePublic');
+      expect(second).toEqual(first);
+      expect(state.profileReads).toBe(1);
+    });
+  });
+  it('keeps owner payloads out of the shared public cache entry', async () => {
+    await withSharedProfileCache(async () => {
+      const state = createCachedProfileState();
+      mockFetch.mockImplementation(createCachedProfileFetch(state));
+      const { default: handler } = await import('@/server/api/profile/[userId]/[mode].get');
+      authorizeAs('Bearer owner');
+      const owner = await handler(mockEvent as H3Event);
+      expect(owner).toMatchObject({ profilePublic: true, visibility: 'owner' });
+      authorizeAs(undefined);
+      const shared = await handler(mockEvent as H3Event);
+      expect(shared).toMatchObject({ visibility: 'public' });
+      expect(shared).not.toHaveProperty('profilePublic');
+      expect(state.profileReads).toBe(2);
+    });
+  });
+  it('caches short-link progress without exposing the account id', async () => {
+    await withSharedProfileCache(async () => {
+      const state = createCachedProfileState();
+      requestShortLink('default');
+      mockFetch.mockImplementation(createCachedProfileFetch(state));
+      const { default: handler } = await import('@/server/api/profile/[userId]/[mode].get');
+      const first = await handler(mockEvent as H3Event);
+      const second = await handler(mockEvent as H3Event);
+      expect(first).toMatchObject({
+        data: { displayName: 'Example', level: 24 },
+        mode: 'pvp',
+        visibility: 'public',
+      });
+      expect(first).not.toHaveProperty('userId');
+      expect(second).toEqual(first);
+      expect(state.handleLookups).toBe(2);
+      expect(state.modeLookups).toBe(2);
+      expect(state.profileReads).toBe(1);
+    });
+  });
+  it('resolves the current short-link account even for an explicit mode request', async () => {
+    await withSharedProfileCache(async () => {
+      const state = createCachedProfileState();
+      requestShortLink('default');
+      mockFetch.mockImplementation(createCachedProfileFetch(state));
+      const { default: handler } = await import('@/server/api/profile/[userId]/[mode].get');
+      await handler(mockEvent as H3Event);
+      requestShortLink('pve');
+      const explicit = await handler(mockEvent as H3Event);
+      expect(explicit).toMatchObject({ mode: 'pve', visibility: 'public' });
+      expect(explicit).not.toHaveProperty('userId');
+      expect(state.handleLookups).toBe(2);
+      expect(state.modeLookups).toBe(1);
+      expect(state.profileReads).toBe(2);
+    });
+  });
+  it('rejects a released handle and resolves its new owner with cached progress still warm', async () => {
+    await withSharedProfileCache(async () => {
+      const state = createCachedProfileState();
+      requestShortLink('default');
+      mockFetch.mockImplementation(createCachedProfileFetch(state));
+      const { default: handler } = await import('@/server/api/profile/[userId]/[mode].get');
+      await handler(mockEvent as H3Event);
+      expect(state.modeLookups).toBe(1);
+      state.handleUserId = '';
+      await expect(handler(mockEvent as H3Event)).rejects.toMatchObject({ statusCode: 404 });
+      state.handleUserId = '44444444-4444-4444-8444-444444444444';
+      state.defaultMode = 'pve';
+      const reclaimed = await handler(mockEvent as H3Event);
+      expect(reclaimed).toMatchObject({ mode: 'pve', visibility: 'public' });
+      expect(reclaimed).not.toHaveProperty('userId');
+      expect(state.modeLookups).toBe(2);
+    });
+  });
+  it('skips requester auth resolution for short links', async () => {
+    await withSharedProfileCache(async () => {
+      const state = createCachedProfileState();
+      requestShortLink('pvp');
+      mockFetch.mockImplementation(createCachedProfileFetch(state));
+      authorizeAs('Bearer owner');
+      const { default: handler } = await import('@/server/api/profile/[userId]/[mode].get');
+      const result = await handler(mockEvent as H3Event);
+      expect(result).toMatchObject({ visibility: 'public' });
+      expect(result).not.toHaveProperty('userId');
+      expect(result).not.toHaveProperty('profilePublic');
+      const authCalls = mockFetch.mock.calls.filter(([url]) =>
+        String(url).includes('/auth/v1/user')
+      );
+      expect(authCalls).toHaveLength(0);
+    });
+  });
+  it.each(CACHED_SHORT_LINK_CHANGES)(
+    'stops serving a cached short-link payload when %s',
+    async (_label, change, statusCode) => {
+      await withSharedProfileCache(async () => {
+        const state = createCachedProfileState();
+        let preferencesUnavailable = false;
+        requestShortLink('pvp');
+        const respond = createCachedProfileFetch(state);
+        mockFetch.mockImplementation(async (url: string, init?: RequestInit) => {
+          if (preferencesUnavailable && url.includes('/rest/v1/user_preferences?')) {
+            return { ok: false, status: 503 };
+          }
+          return respond(url, init);
+        });
+        const { default: handler } = await import('@/server/api/profile/[userId]/[mode].get');
+        await expect(handler(mockEvent as H3Event)).resolves.toMatchObject({
+          visibility: 'public',
+        });
+        Object.assign(state, {
+          profilePublic: change.profilePublic ?? state.profilePublic,
+          streamerMode: change.streamerMode ?? state.streamerMode,
+        });
+        preferencesUnavailable = change.preferencesUnavailable === true;
+        await expect(handler(mockEvent as H3Event)).rejects.toMatchObject({ statusCode });
+      });
     }
   );
 });

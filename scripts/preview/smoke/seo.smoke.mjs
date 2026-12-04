@@ -187,6 +187,15 @@ test('legacy aliases remain HTTP 301 redirects', async ({ request }) => {
     expect(response.status()).toBe(301);
   }
 });
+test('shared profile paths accept normalized mode letters and reject encoded separators', async ({
+  request,
+}) => {
+  const profile = '/profile/11111111-1111-4111-8111-111111111111';
+  const canonical = await previewGet(request, `${origin}${profile}/%70vp`, origin);
+  expect(canonical.status()).toBe(200);
+  const malformed = await previewGet(request, `${origin}${profile}%2Fpvp`, origin);
+  expect(malformed.status()).toBe(404);
+});
 test('handle links use the private profile shell and load the public mode', async ({
   page,
   request,
