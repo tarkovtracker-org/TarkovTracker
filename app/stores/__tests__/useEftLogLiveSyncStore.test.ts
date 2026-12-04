@@ -111,8 +111,10 @@ vi.mock('@/composables/useRememberedEftLogsFolder', () => ({
     recordLiveSyncCheckpoint: vi.fn((keys: string[], ts = Date.now()) => {
       folderState.prefs.value = {
         ...folderState.prefs.value,
-        lastLiveEventAt: ts,
-        recentLiveEventKeys: keys,
+        lastLiveEventAt: ts || folderState.prefs.value.lastLiveEventAt,
+        recentLiveEventKeys: [
+          ...new Set([...folderState.prefs.value.recentLiveEventKeys, ...keys]),
+        ],
       };
     }),
   }),
@@ -354,6 +356,31 @@ describe('useEftLogLiveSyncStore', () => {
     await store.hydrateOnStartup();
     await vi.waitFor(() => expect(store.status).toBe('needs_review'));
     expect(hoisted.tarkovStore.setTaskComplete).not.toHaveBeenCalled();
+  });
+  it('resumes after a manual import resolves an unknown event and keeps the previous live cutoff', async () => {
+    const checkpoint = Date.parse('2026-03-01T10:04:00Z');
+    const handle = makeDirHandle('log_2026.03.01_10-00-00_1.2.0.0.47888', {
+      'push-notifications_000.log': questLine('evt-manual', QUEST_1, 12, '2026-03-01 10:05:00.000'),
+    });
+    setupRememberedFolder(handle, { liveSyncEnabled: true, lastLiveEventAt: checkpoint });
+    const store = useEftLogLiveSyncStore();
+    await store.hydrateOnStartup();
+    await store.syncNow();
+    expect(store.reviewReason).toBe('unknown_mode');
+    store.acknowledgeManualImport(['event:evt-manual']);
+    await store.syncNow();
+    expect(store.status).toBe('watching');
+    expect(store.reviewReason).toBeNull();
+    expect(folderState.prefs.value.lastLiveEventAt).toBe(checkpoint);
+    expect(hoisted.tarkovStore.setTaskComplete).not.toHaveBeenCalled();
+  });
+  it('displays the newer timestamp when a manual sync follows a live event', () => {
+    const handle = makeDirHandle('log_2026.03.01_10-00-00_1.2.0.0.47888', {});
+    setupRememberedFolder(handle, { lastSyncedAt: 100, lastLiveEventAt: 200 });
+    const store = useEftLogLiveSyncStore();
+    expect(store.lastSyncedAt).toBe(200);
+    store.recordLastSynced(300);
+    expect(store.lastSyncedAt).toBe(300);
   });
   it('retries a failed progress save before checkpointing the already applied event', async () => {
     const handle = makeDirHandle('log_2026.03.01_10-00-00_1.2.0.0.47888', {

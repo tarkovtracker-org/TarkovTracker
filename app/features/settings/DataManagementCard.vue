@@ -1809,15 +1809,16 @@
     if (eftLogsDestinationError.value) return;
     const preview = eftLogsPreview.value;
     const selectedAccount = preview?.selectedAccount ?? null;
-    const accountCanAdvanceScan =
-      !eftLogsLastScanMeta.value.isIncremental ||
-      selectedAccount === liveLogsSyncStore.pinnedAccountId;
-    const advanceScan = accountCanAdvanceScan && isCompleteEftLogSelection(preview);
+    const advanceScan = canAdvanceEftLogScan(preview, selectedAccount);
     const source = rememberedLogsPreview;
+    const owner = readEftLogsOwner();
+    const resolvedKeys = resolvedUnknownLogEventKeys(preview);
     try {
       await confirmEftLogsImport(eftLogsTargetMode.value ?? currentImportableMode());
-      if (eftLogsImportState.value === 'success')
+      if (eftLogsImportState.value === 'success' && owner === readEftLogsOwner()) {
         completeEftLogsSync(source, selectedAccount, advanceScan);
+        liveLogsSyncStore.acknowledgeManualImport(resolvedKeys);
+      }
     } catch (err) {
       logger.error(
         'DataManagementCard: confirmEftLogsImport failed',
@@ -1826,6 +1827,21 @@
       );
       return;
     }
+  }
+  function resolvedUnknownLogEventKeys(preview: typeof eftLogsPreview.value): string[] {
+    const unknownKeys = new Set(
+      (preview?.events ?? [])
+        .filter((event) => event.mode === 'unknown')
+        .map((event) => event.eventKey)
+    );
+    return eftLogsEffectiveEvents.value
+      .map((event) => event.eventKey)
+      .filter((key) => unknownKeys.has(key));
+  }
+  function canAdvanceEftLogScan(preview: typeof eftLogsPreview.value, account: string | null) {
+    const accountCanAdvanceScan =
+      !eftLogsLastScanMeta.value.isIncremental || account === liveLogsSyncStore.pinnedAccountId;
+    return accountCanAdvanceScan && isCompleteEftLogSelection(preview);
   }
   function isCompleteEftLogSelection(preview: typeof eftLogsPreview.value) {
     return Boolean(

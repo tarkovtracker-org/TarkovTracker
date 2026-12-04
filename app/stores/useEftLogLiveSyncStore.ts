@@ -43,9 +43,11 @@ export interface EftLogLiveRecentUpdate {
   syncedAt: number;
 }
 type TickOwnership = { ownsSession: () => boolean; ownsUser: () => boolean };
-type BroadcastControl = 'controls_changed' | 'sync_requested' | 'folder_forgotten';
+type BroadcastControl =
+  'controls_changed' | 'sync_requested' | 'folder_forgotten' | 'manual_import_saved';
 type BroadcastPayload =
   | { type: BroadcastControl; tabId: string; owner: string | null }
+  | { type: 'manual_import_saved'; tabId: string; owner: string | null; eventKeys: string[] }
   | {
       type: 'state_sync';
       tabId: string;
@@ -103,9 +105,10 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
   const permissionState = computed(() => folder.permissionState.value);
   const liveSyncEnabled = computed(() => folder.prefs.value.liveSyncEnabled);
   const pinnedAccountId = computed(() => folder.prefs.value.pinnedAccountId);
-  const lastSyncedAt = computed(
-    () => folder.prefs.value.lastLiveEventAt ?? folder.prefs.value.lastSyncedAt
-  );
+  const lastSyncedAt = computed(() => {
+    const { lastLiveEventAt, lastSyncedAt: manualSyncAt } = folder.prefs.value;
+    return Math.max(lastLiveEventAt ?? 0, manualSyncAt ?? 0) || null;
+  });
   const folderBusy = computed(() => folder.busy.value);
   const folderError = computed(() => folder.error.value);
   const prefs = computed(() => folder.prefs.value);
@@ -391,6 +394,13 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
     pendingAppliedTasks = [...pendingAppliedTasks, ...appliedTasks];
     return saveAndCheckpoint(seasonalSafe, ownsSession);
   }
+  function acknowledgeManualImport(eventKeys: string[]) {
+    if (!eventKeys.length || !folder.directory.value || sessionSuspended) return;
+    // Store the keys without advancing the event-time checkpoint for unread live events.
+    folder.recordLiveSyncCheckpoint(eventKeys, 0);
+    tailer?.acknowledge(eventKeys);
+    broadcast({ type: 'manual_import_saved', tabId: TAB_ID, owner: ownerKey(), eventKeys });
+  }
   function checkpoint(events: EftQuestImportEvent[]) {
     const latestEventAt = events.reduce(
       (latest, event) => Math.max(latest, knownQuestEventTime(event) ?? 0),
@@ -591,6 +601,10 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
     if (message.owner !== ownerKey()) return;
     if (message.type === 'controls_changed') return reconcileControls();
     if (message.type === 'sync_requested') return runRequestedSync();
+    if (message.type === 'manual_import_saved') {
+      folder.reloadPrefs();
+      return tailer?.acknowledge(message.eventKeys);
+    }
     if (message.type === 'state_sync') mirrorLeaderState(message);
   }
   function runRequestedSync() {
@@ -808,6 +822,7 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
     reloadPrefs: folder.reloadPrefs,
     ensureReadPermission: folder.ensureReadPermission,
     recordLastSynced: folder.recordLastSynced,
+    acknowledgeManualImport,
     setPinnedAccount,
     setAccountAlias: folder.setAccountAlias,
     hydrateOnStartup,

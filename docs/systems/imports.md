@@ -526,6 +526,7 @@ that snapshot. The profile importer derives and saves the level from cumulative 
   pause, pin, and Sync Now changes via `BroadcastChannel` (`tarkovtracker-eft-log-sync`).
 - **Session and save guards**: A batch waits for review when its detected profiles exclude the
   pin, when multiple accounts need a pin, or when its game mode is unknown. Account changes stop
-  the watcher before progress initialization. Live sync retains failed batches for retry and
+  the watcher before progress initialization. A confirmed manual mode choice acknowledges the
+  corresponding live events while keeping the live event-time cutoff. Live sync retains failed batches for retry and
   records an event-time checkpoint after a confirmed save or a no-op batch with no pending save.
   The manual folder scan keeps its own cutoff. Successful quest changes record history and surface summary toasts.

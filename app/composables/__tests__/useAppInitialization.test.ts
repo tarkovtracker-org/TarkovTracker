@@ -61,9 +61,10 @@ const mockProgressState = reactive({
 const mockActivityLogResetForSession = vi.fn();
 const mockActivityLogMigrateLegacyManualEntries = vi.fn();
 const mockLiveSyncRehydrateForSession = vi.fn(async () => {});
+const mockLiveSyncSuspendForSessionChange = vi.fn();
 vi.mock('@/stores/useEftLogLiveSyncStore', () => ({
   useEftLogLiveSyncStore: () => ({
-    suspendForSessionChange: vi.fn(),
+    suspendForSessionChange: mockLiveSyncSuspendForSessionChange,
     rehydrateForSession: mockLiveSyncRehydrateForSession,
   }),
 }));
@@ -162,6 +163,7 @@ describe('useAppInitialization locale setup', () => {
     mockMigrateDataIfNeeded.mockResolvedValue(undefined);
     mockActivityLogResetForSession.mockClear();
     mockLiveSyncRehydrateForSession.mockClear();
+    mockLiveSyncSuspendForSessionChange.mockClear();
     mockActivityLogMigrateLegacyManualEntries.mockClear();
     mockShowLoadFailed.mockClear();
     const { logger } = await import('@/utils/logger');
@@ -173,6 +175,7 @@ describe('useAppInitialization locale setup', () => {
     const wrapper = await mountWithComposable();
     await flushPromises();
     expect(mockLiveSyncRehydrateForSession).toHaveBeenCalledTimes(1);
+    expect(mockLiveSyncSuspendForSessionChange).toHaveBeenCalledTimes(1);
     let finish!: () => void;
     mockInitializeProgressAuthority.mockImplementationOnce(
       () =>
@@ -189,6 +192,7 @@ describe('useAppInitialization locale setup', () => {
       expect.any(Function)
     );
     expect(mockInitializeTarkovSync).not.toHaveBeenCalled();
+    expect(mockLiveSyncSuspendForSessionChange).toHaveBeenCalledTimes(2);
     expect(mockLiveSyncRehydrateForSession).toHaveBeenCalledTimes(1);
     finish();
     await flushPromises();

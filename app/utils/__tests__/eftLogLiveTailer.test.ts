@@ -104,9 +104,23 @@ describe('eftLogLiveTailer', () => {
     for (const [start, end] of application.sliceSpy.mock.calls)
       expect((end ?? application.content.length) - (start ?? 0)).toBeLessThanOrEqual(256 * 1024);
   });
+  it('reads nested notification logs within the manual reader depth limit', async () => {
+    const name = 'log_2026.03.01_10-00-00_1.2.0.0.47888';
+    const nested = createMockDir('day', {
+      'application_000.log': mutable(`${modeLine('2026-03-01 10:00:00.000', 'Regular')}\n`),
+      'push-notifications_000.log': mutable(
+        questEventLine('nested', questA, 12, '2026-03-01 10:05:00.000')
+      ),
+    });
+    const root = createMockDir('Logs', {
+      [name]: createMockDir(name, { archived: createMockDir('archived', { day: nested }) }),
+    });
+    const result = await createEftLogLiveTailer().tick(root);
+    expect(result.newEvents.map((event) => event.eventKey)).toEqual(['event:nested']);
+  });
   it('reads only newly appended byte slices and carries partial records across ticks', async () => {
     const appFile = mutable(`${modeLine('2026-03-01 10:00:00.000', 'Regular')}\n`);
-    const notifFile = mutable('');
+    const notifFile = mutable('2026-03-01 10:00:00.000|Info|push-notifications|Connected\n');
     const root = createMockDir('Logs', {
       'log_2026.03.01_10-00-00_1.2.0.0.47888': createMockDir(
         'log_2026.03.01_10-00-00_1.2.0.0.47888',
@@ -137,7 +151,7 @@ describe('eftLogLiveTailer', () => {
     const partialTick = await tailer.tick(root, { knownTaskIds: [questA, questB] });
     expect(partialTick.bytesRead).toBe(splitAt);
     expect(partialTick.newEvents).toEqual([]);
-    expect(notifFile.sliceSpy).toHaveBeenLastCalledWith(prevSize, splitAt);
+    expect(notifFile.sliceSpy).toHaveBeenLastCalledWith(prevSize, prevSize + splitAt);
     notifFile.content += fullRecord.slice(splitAt);
     const completedTick = await tailer.tick(root, { knownTaskIds: [questA, questB] });
     expect(completedTick.newEvents.map((e) => [e.questId, e.status, e.mode])).toEqual([
@@ -208,6 +222,26 @@ describe('eftLogLiveTailer', () => {
     expect(waiting.hasUnknownModeEvents).toBe(false);
     application.content += '\n';
     expect((await tailer.tick(root)).newEvents.map((event) => event.mode)).toEqual(['pvp']);
+  });
+  it('does not replay a delayed start after emitting a newer failed state', async () => {
+    const name = 'log_2026.03.01_10-00-00_1.2.0.0.47888';
+    const notifications = mutable(questEventLine('failure', questA, 11, '2026-03-01 10:05:00.000'));
+    const root = createMockDir('Logs', {
+      [name]: createMockDir(name, {
+        'application_000.log': mutable(`${modeLine('2026-03-01 10:00:00.000', 'Regular')}\n`),
+        'push-notifications_000.log': notifications,
+      }),
+    });
+    const tailer = createEftLogLiveTailer();
+    expect((await tailer.tick(root)).newEvents.map((event) => event.status)).toEqual(['failed']);
+    notifications.content += questEventLine(
+      'delayed-start',
+      questA,
+      10,
+      '2026-03-01 10:06:00.000',
+      '2026-03-01 10:04:00.000'
+    );
+    expect((await tailer.tick(root)).newEvents).toEqual([]);
   });
   it('defers a delayed notification using the time it reached the game log', async () => {
     const name = 'log_2026.03.01_10-00-00_1.2.0.0.47888';

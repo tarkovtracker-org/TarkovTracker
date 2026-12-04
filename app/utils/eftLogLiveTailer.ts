@@ -1,4 +1,5 @@
 import {
+  EFT_LOG_DIRECTORY_MAX_DEPTH,
   parseEftSessionFolderTimestamp,
   type EftLogDirectoryLike,
 } from '@/utils/eftLogDirectoryReader';
@@ -8,6 +9,7 @@ import {
   isEftImportLogFileName,
   isEligibleImportEvent,
   knownQuestEventTime,
+  latestEftQuestEvents,
   parseEftLogsForQuestImport,
   UNIDENTIFIED_LOG_ACCOUNT,
   type EftParsedLogFile,
@@ -41,6 +43,7 @@ interface SessionCandidate {
   handle: EftLogDirectoryLike;
   name: string;
   timestamp: number | null;
+  depth: number;
 }
 const DEFAULT_MAX_SEEN_KEYS = 500;
 const READ_CHUNK_BYTES = 256 * 1024;
@@ -51,13 +54,18 @@ function compareSessions(left: SessionCandidate, right: SessionCandidate): numbe
   if (leftTime !== rightTime) return rightTime - leftTime;
   return right.name.localeCompare(left.name);
 }
-function directoryCandidate(handle: EftLogDirectoryLike): SessionCandidate {
-  return { handle, name: handle.name, timestamp: parseEftSessionFolderTimestamp(handle.name) };
+function directoryCandidate(handle: EftLogDirectoryLike, depth: number): SessionCandidate {
+  return {
+    handle,
+    name: handle.name,
+    timestamp: parseEftSessionFolderTimestamp(handle.name),
+    depth,
+  };
 }
 function sessionCandidate(entry: FileSystemFileHandle | FileSystemDirectoryHandle) {
   if (entry.kind !== 'directory' || isArenaFolder(entry.name) || !/^log_/i.test(entry.name))
     return null;
-  return directoryCandidate(entry as unknown as EftLogDirectoryLike);
+  return directoryCandidate(entry as unknown as EftLogDirectoryLike, 1);
 }
 async function resolveSessions(root: EftLogDirectoryLike): Promise<SessionCandidate[]> {
   const sessions: SessionCandidate[] = [];
@@ -69,18 +77,18 @@ async function resolveSessions(root: EftLogDirectoryLike): Promise<SessionCandid
       hasRootLogs = true;
   }
   if (sessions.length) return sessions.sort(compareSessions);
-  return hasRootLogs ? [directoryCandidate(root)] : [];
+  return hasRootLogs ? [directoryCandidate(root, 0)] : [];
 }
 async function collectSessionFiles(
   directory: EftLogDirectoryLike,
   prefix: string,
-  depth = 0
+  depth: number
 ): Promise<Array<{ path: string; handle: FileSystemFileHandle }>> {
   const collected: Array<{ path: string; handle: FileSystemFileHandle }> = [];
   for await (const entry of directory.values()) {
     const path = `${prefix}/${entry.name}`;
     if (entry.kind === 'directory') {
-      if (depth < 1 && !isArenaFolder(entry.name)) {
+      if (depth < EFT_LOG_DIRECTORY_MAX_DEPTH && !isArenaFolder(entry.name)) {
         collected.push(
           ...(await collectSessionFiles(entry as unknown as EftLogDirectoryLike, path, depth + 1))
         );
@@ -227,7 +235,7 @@ export function createEftLogLiveTailer(options: EftLogLiveTailerOptions = {}) {
     session: SessionCandidate,
     tickOptions: EftLogLiveTailTickOptions
   ): Promise<EftLogLiveTailTickResult> {
-    const files = await collectSessionFiles(session.handle, session.name);
+    const files = await collectSessionFiles(session.handle, session.name, session.depth);
     let bytesRead = 0;
     for (const { path, handle } of files) {
       bytesRead += await readIncrementally(path, handle);
@@ -291,7 +299,8 @@ export function createEftLogLiveTailer(options: EftLogLiveTailerOptions = {}) {
     cachedSelectedAccount = parsed.selectedAccount;
     cachedAccountPreference = preferredAccountId;
     hadSessionRead = true;
-    const unread = parsed.events.filter((event) => {
+    const routable = parsed.events.filter((event) => !needsCompleteRoute(event, routingCutoff));
+    const unseen = latestEftQuestEvents(routable).filter((event) => {
       if (sessionEventKeys.has(event.eventKey) || seenEventKeys.has(event.eventKey)) return false;
       if (sinceTimestamp === null) return true;
       const time = knownQuestEventTime(event);
@@ -313,7 +322,6 @@ export function createEftLogLiveTailer(options: EftLogLiveTailerOptions = {}) {
         hasUnknownModeEvents: false,
       };
     }
-    const unseen = unread.filter((event) => !needsCompleteRoute(event, routingCutoff));
     const hasUnknownModeEvents = unseen.some((event) => event.mode === 'unknown');
     cachedHasUnknownMode = hasUnknownModeEvents;
     const newEvents = unseen.filter(isEligibleImportEvent);
@@ -331,9 +339,17 @@ export function createEftLogLiveTailer(options: EftLogLiveTailerOptions = {}) {
       hasUnknownModeEvents,
     };
   }
+  function acknowledge(eventKeys: readonly string[]) {
+    for (const key of eventKeys) {
+      sessionEventKeys.add(key);
+      retainBoundedKey(seenEventKeys, key, maxSeenKeys);
+    }
+    pendingRead = true;
+  }
   return {
     tick,
     reset,
+    acknowledge,
     getSeenEventKeys: () => [...seenEventKeys],
   };
 }

@@ -609,7 +609,8 @@ export const actions = {
     }
   },
   /**
-   * Append manual activity entries to the selected mode's synced history.
+   * Append manual activity entries to the specified mode's synced history.
+   * Omitting the mode uses the currently selected mode.
    *
    * The history is stored inside the mode's progress blob so it shares the
    * lifecycle, sanitization, merge, and reset rules of every other progress
