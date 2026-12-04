@@ -102,12 +102,23 @@ describe('readEftLogDirectory', () => {
     expect(result.sources).toHaveLength(2);
     expect(result.skippedOlderSessions).toBe(0);
   });
-  it('stops when the read is cancelled', async () => {
-    const controller = new AbortController();
-    controller.abort();
-    await expect(
-      readEftLogDirectory(logs(), opts({ signal: controller.signal }))
-    ).rejects.toThrow();
+  it('stops during directory enumeration without opening a file', async () => {
     getFileSpies.length = 0;
+    const controller = new AbortController();
+    const folder = logs();
+    const values = folder.values;
+    folder.values = async function* () {
+      for await (const entry of values()) {
+        yield entry;
+        controller.abort();
+      }
+    };
+    await expect(
+      readEftLogDirectory(folder, opts({ signal: controller.signal }))
+    ).rejects.toMatchObject({
+      name: 'AbortError',
+    });
+    expect(getFileSpies.length).toBeGreaterThan(0);
+    for (const getFile of getFileSpies) expect(getFile).not.toHaveBeenCalled();
   });
 });

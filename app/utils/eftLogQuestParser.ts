@@ -849,8 +849,10 @@ function summarizeSessionLogins(signals: AccountSignal[], timeline: BackendModeS
   for (const { id, start, latest, end } of accountWindows(signals)) {
     const account = accounts.get(id) ?? { timestamp: latest, modes: new Set<GameMode>() };
     account.timestamp = latest;
-    const initial = resolveModeAtTime(start, timeline);
-    if (initial !== UNKNOWN_MODE) account.modes.add(initial);
+    for (const time of [start, latest]) {
+      const loginMode = resolveModeAtTime(time, timeline);
+      if (loginMode !== UNKNOWN_MODE) account.modes.add(loginMode);
+    }
     while (signal && signal.timestamp < end) {
       if (signal.timestamp >= start && signal.mode !== UNKNOWN_MODE) account.modes.add(signal.mode);
       signal = transitions.next().value;

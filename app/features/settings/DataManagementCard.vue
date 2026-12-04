@@ -895,6 +895,7 @@
   import {
     hasOutsideSeasonEvents,
     isCurrentSeasonLogEvent,
+    latestEftQuestEvents,
     isEligibleImportEvent,
     UNIDENTIFIED_LOG_ACCOUNT,
     type EftLogAccountSummary,
@@ -1832,9 +1833,11 @@
   function isCompleteEftLogSelection(preview: typeof eftLogsPreview.value) {
     return Boolean(
       preview &&
-      preview.availableAccounts.length === 1 &&
+      !preview.hasMultipleAccounts &&
+      preview.selectedAccount !== UNIDENTIFIED_LOG_ACCOUNT &&
       preview.availableVersions.length === preview.includedVersions.length &&
-      preview.events.filter(isEligibleImportEvent).length === eftLogsEffectiveEvents.value.length
+      latestEftQuestEvents(preview.events, eftLogsTargetMode.value).filter(isEligibleImportEvent)
+        .length === eftLogsEffectiveEvents.value.length
     );
   }
   function completeEftLogsSync(
