@@ -66,6 +66,7 @@ describe('read-only raid position session', () => {
   const screenshots = {
     values,
     requestPermission,
+    isSameEntry: vi.fn(async () => true),
     name: 'Screenshots',
     kind: 'directory',
   } as const;
@@ -282,6 +283,51 @@ describe('read-only raid position session', () => {
     pendingPermission.resolve('granted');
     await reconnecting;
     expect(session.status.value).toBe('idle');
+    expect(values).not.toHaveBeenCalled();
+  });
+  it('asks for another click when reading the saved folder outlasts browser activation', async () => {
+    await session.start(true);
+    session.stop();
+    const activation = { isActive: false };
+    vi.stubGlobal('navigator', { userActivation: activation });
+    await session.reconnect();
+    expect(session.needsPermissionClick.value).toBe(true);
+    expect(session.status.value).toBe('idle');
+    expect(requestPermission).not.toHaveBeenCalled();
+    activation.isActive = true;
+    await session.reconnect();
+    expect(requestPermission).toHaveBeenCalledExactlyOnceWith({ mode: 'read' });
+    expect(session.needsPermissionClick.value).toBe(false);
+    expect(session.status.value).toBe('watching');
+    expect(picker).toHaveBeenCalledOnce();
+  });
+  it('does not watch a folder forgotten before renewed click authorization', async () => {
+    await session.start(true);
+    session.stop();
+    const activation = { isActive: false };
+    vi.stubGlobal('navigator', { userActivation: activation });
+    await session.reconnect();
+    expect(session.needsPermissionClick.value).toBe(true);
+    stored.folder = null;
+    activation.isActive = true;
+    await session.reconnect();
+    expect(session.status.value).toBe('error');
+    expect(session.rememberedFolder.value).toBeNull();
+    expect(values).not.toHaveBeenCalled();
+  });
+  it('rechecks the saved folder after an ordinary permission prompt', async () => {
+    await session.start(true);
+    session.stop();
+    const pendingPermission = Promise.withResolvers<PermissionState>();
+    requestPermission.mockReturnValueOnce(pendingPermission.promise);
+    const reconnecting = session.reconnect();
+    await nextTick();
+    expect(requestPermission).toHaveBeenCalledOnce();
+    stored.folder = null;
+    pendingPermission.resolve('granted');
+    await reconnecting;
+    expect(session.status.value).toBe('error');
+    expect(session.rememberedFolder.value).toBeNull();
     expect(values).not.toHaveBeenCalled();
   });
   it('pauses polling when hidden and catches up immediately when visible', async () => {

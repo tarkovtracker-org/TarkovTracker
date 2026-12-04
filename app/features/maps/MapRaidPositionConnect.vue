@@ -9,7 +9,11 @@
         {{ t('maps.raid_position.forget_folder') }}
       </UButton>
       <UButton size="xs" :disabled @click="session.reconnect()">
-        {{ t('maps.raid_position.reconnect') }}
+        {{
+          session.needsPermissionClick.value
+            ? t('maps.raid_position.allow_read_access')
+            : t('maps.raid_position.reconnect')
+        }}
       </UButton>
     </div>
   </div>

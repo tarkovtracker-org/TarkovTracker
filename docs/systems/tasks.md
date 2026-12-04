@@ -53,8 +53,9 @@ tracking, switches game modes, or leaves the Maps view.
 
 Players can opt into **Remember this folder in this browser** before choosing their screenshots
 folder. TarkovTracker stores the browser's directory handle in local IndexedDB. **Reconnect** checks
-read permission when clicked and can open a browser permission prompt. Tracking starts after access
-is granted. **Forget folder** removes the saved handle from TarkovTracker while tracking is stopped.
+read permission when clicked and can open a browser permission prompt. If reading browser storage
+outlasts the click's permission window, **Allow read access** supplies a fresh click. Tracking starts
+after access is granted. **Forget folder** removes the saved handle while tracking is stopped.
 
 Pick the raid map manually. The **You** marker shows the position and heading from the last
 detected in-game screenshot. Its halo pulses when motion is enabled. Follow mode centers the map

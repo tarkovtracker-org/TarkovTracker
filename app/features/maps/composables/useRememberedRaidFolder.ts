@@ -5,6 +5,7 @@ export interface ScreenshotDirectory {
   readonly kind: 'directory';
   values(): AsyncIterable<FileSystemFileHandle | FileSystemDirectoryHandle>;
   requestPermission(options: { mode: 'read' }): Promise<PermissionState>;
+  isSameEntry(other: ScreenshotDirectory): Promise<boolean>;
 }
 const DATABASE = 'tarkovtracker-raid-position';
 const STORE = 'settings';

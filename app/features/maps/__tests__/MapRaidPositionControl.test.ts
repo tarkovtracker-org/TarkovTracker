@@ -30,6 +30,7 @@ describe('raid position control', () => {
     const status = ref<'idle' | 'connecting' | 'watching' | 'error'>('idle');
     const position = shallowRef<RaidPositionSession['position']['value']>(null);
     const folder = ref<string | null>(null);
+    const needsPermissionClick = ref(false);
     const session = {
       supported,
       status,
@@ -40,6 +41,7 @@ describe('raid position control', () => {
       start: vi.fn(),
       stop: vi.fn(),
       reconnect: vi.fn(),
+      needsPermissionClick: computed(() => needsPermissionClick.value),
       rememberedFolder: computed<string | null>(() => folder.value),
       folderStorageBusy: ref(false),
       folderStorageError: ref<'remember' | 'forget' | null>(null),
@@ -64,8 +66,19 @@ describe('raid position control', () => {
           .trigger('click');
       await clickAction('reconnect');
       expect(session.reconnect).toHaveBeenCalledOnce();
+      needsPermissionClick.value = true;
+      await wrapper.vm.$nextTick();
+      await clickAction('allow_read_access');
+      expect(session.reconnect).toHaveBeenCalledTimes(2);
       await clickAction('forget_folder');
       expect(session.forgetFolder).toHaveBeenCalledOnce();
+      session.folderStorageError.value = 'forget';
+      await wrapper.vm.$nextTick();
+      expect(wrapper.get('[role="alert"]').text()).toBe('maps.raid_position.forget_folder_error');
+      session.folderStorageError.value = 'remember';
+      await wrapper.vm.$nextTick();
+      expect(wrapper.get('[role="alert"]').text()).toBe('maps.raid_position.remember_folder_error');
+      session.folderStorageError.value = null;
       status.value = 'watching';
       await wrapper.vm.$nextTick();
       expect(wrapper.get('[role="status"]').text()).toContain('maps.raid_position.waiting');

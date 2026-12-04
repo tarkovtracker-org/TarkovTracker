@@ -985,6 +985,7 @@
       "remember_folder": "Remember this folder in this browser",
       "remembered_folder": "Remembered folder: {folder}",
       "reconnect": "Reconnect",
+      "allow_read_access": "Allow read access",
       "forget_folder": "Forget folder",
       "remember_folder_error": "This browser couldn’t remember the folder.",
       "forget_folder_error": "This browser couldn’t forget the folder. Try again.",

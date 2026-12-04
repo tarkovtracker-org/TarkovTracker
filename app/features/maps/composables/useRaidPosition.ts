@@ -82,6 +82,8 @@ export function useRaidPosition() {
   const supported = useSupported(() => typeof getScreenshotPicker() === 'function');
   const remembered = useRememberedRaidFolder();
   const rememberedFolder = computed(() => remembered.directory.value?.name ?? null);
+  const pendingReadPermission = shallowRef<ScreenshotDirectory | null>(null);
+  const needsPermissionClick = computed(() => pendingReadPermission.value !== null);
   const status = ref<'idle' | 'connecting' | 'watching' | 'error'>('idle');
   const position = shallowRef<RaidPosition | null>(null);
   const follow = ref(false);
@@ -106,6 +108,7 @@ export function useRaidPosition() {
     if (session) session.cancelled = true;
     session = null;
     status.value = 'idle';
+    pendingReadPermission.value = null;
     position.value = null;
     follow.value = false;
   }
@@ -148,6 +151,7 @@ export function useRaidPosition() {
   function start(remember = false) {
     const pickDirectory = getScreenshotPicker();
     if (!pickDirectory) return;
+    pendingReadPermission.value = null;
     return connect(
       () =>
         pickDirectory.call(window, {
@@ -158,17 +162,41 @@ export function useRaidPosition() {
       remember
     );
   }
+  async function requireReadPermission(directory: ScreenshotDirectory) {
+    const permission = await directory.requestPermission({ mode: 'read' });
+    if (permission !== 'granted') {
+      throw new DOMException('Read permission denied', 'NotAllowedError');
+    }
+  }
+  async function readRememberedFolder(request: number) {
+    const directory = await remembered.load();
+    if (request !== generation) return;
+    if (!directory) throw new Error('No remembered screenshots folder');
+    if (navigator.userActivation?.isActive === false) {
+      pendingReadPermission.value = directory;
+      status.value = 'idle';
+      return;
+    }
+    return allowReadAccess(directory, request);
+  }
+  async function allowReadAccess(directory: ScreenshotDirectory, request: number) {
+    await requireReadPermission(directory);
+    if (request !== generation) return;
+    const current = await remembered.load();
+    if (!current || !(await directory.isSameEntry(current))) {
+      throw new Error('Remembered screenshots folder changed');
+    }
+    return current;
+  }
   function reconnect() {
-    return connect(async (request) => {
-      const directory = await remembered.load();
-      if (request !== generation) return;
-      if (!directory) throw new Error('No remembered screenshots folder');
-      const permission = await directory.requestPermission({ mode: 'read' });
-      if (permission !== 'granted') {
-        throw new DOMException('Read permission denied', 'NotAllowedError');
-      }
-      return directory;
-    });
+    const directory = pendingReadPermission.value;
+    if (!directory) return connect(readRememberedFolder);
+    pendingReadPermission.value = null;
+    return connect((request) => allowReadAccess(directory, request));
+  }
+  function forgetFolder() {
+    pendingReadPermission.value = null;
+    return remembered.forget();
   }
   function finishConnection(
     directory: ScreenshotDirectory | undefined,
@@ -216,10 +244,11 @@ export function useRaidPosition() {
     start,
     stop,
     reconnect,
+    needsPermissionClick,
     rememberedFolder,
     folderStorageBusy: remembered.busy,
     folderStorageError: remembered.error,
-    forgetFolder: remembered.forget,
+    forgetFolder,
   };
 }
 export type RaidPositionSession = ReturnType<typeof useRaidPosition>;
