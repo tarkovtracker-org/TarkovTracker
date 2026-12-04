@@ -310,7 +310,8 @@ public profile.
 
 Shared profile progress is cached per profile, mode, season and visibility — never per viewer — so a
 shared link serves one recorded read to every visitor. Short links resolve the current handle owner
-and default mode on every request. They skip requester auth resolution because they never return
+on each request and look up the default mode when the URL omits a mode. They skip requester auth
+resolution because they never return
 owner-only fields. Owner payloads keep their own cache entry and are never served from the public
 one. Every cache hit re-reads mode visibility — and sharing preferences whenever a public display
 name or a short link is involved — before returning anything, so a mode that is no longer public
