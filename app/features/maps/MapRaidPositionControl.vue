@@ -20,7 +20,7 @@
       <div class="w-72 max-w-[calc(100vw-2rem)] space-y-3 p-3">
         <p class="text-surface-100 text-sm font-semibold">{{ t('maps.raid_position.title') }}</p>
         <p class="text-surface-400 text-xs">{{ t('maps.raid_position.instructions') }}</p>
-        <p v-if="status === 'error'" role="alert" class="text-error text-xs">
+        <p v-if="status === 'error'" role="alert" class="text-error-400 text-xs">
           {{ t('maps.raid_position.folder_error') }}
         </p>
         <template v-if="active">

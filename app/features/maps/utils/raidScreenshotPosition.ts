@@ -28,6 +28,6 @@ export function parseRaidScreenshotPosition(name: string): RaidScreenshotPositio
   // EFT filenames give Unity's quaternion in X, Y, Z, W order. Y is the vertical axis.
   const lengthSquared = qx ** 2 + qy ** 2 + qz ** 2 + qw ** 2;
   if (!lengthSquared) return null;
-  const heading = Math.atan2(2 * (qw * qy + qx * qz), lengthSquared - 2 * (qy ** 2 + qz ** 2));
+  const heading = Math.atan2(2 * (qw * qy + qx * qz), lengthSquared - 2 * (qx ** 2 + qy ** 2));
   return { x, y, z, heading };
 }

@@ -19,46 +19,57 @@ interface ScreenshotSession {
   directory: ScreenshotDirectory;
   startedAt: number;
   seen: Set<string>;
+  currentNames: Set<string>;
+  pollInterval: number;
+  cancelled: boolean;
 }
 const POLL_INTERVAL_MS = 500;
+const LARGE_FOLDER_INTERVAL_MS = 1500;
+const LARGE_FOLDER_SIZE = 1000;
 function getScreenshotPicker() {
   return (globalThis as typeof globalThis & { showDirectoryPicker?: DirectoryPicker })
     .showDirectoryPicker;
 }
-function isFile(entry: FileSystemHandle): entry is FileSystemFileHandle {
-  return entry.kind === 'file';
-}
-async function listScreenshots(directory: ScreenshotDirectory) {
-  const files = new Map<string, FileSystemFileHandle>();
-  for await (const entry of directory.values()) {
-    if (isFile(entry) && /\.png$/i.test(entry.name)) files.set(entry.name, entry);
-  }
-  return files;
+function isScreenshot(entry: FileSystemHandle): entry is FileSystemFileHandle {
+  return entry.kind === 'file' && /\.png$/i.test(entry.name);
 }
 async function readNewScreenshot(
   session: ScreenshotSession,
-  name: string,
   file: FileSystemFileHandle
 ): Promise<RaidPosition | null> {
-  if (session.seen.has(name)) return null;
-  const position = parseRaidScreenshotPosition(name);
+  if (session.seen.has(file.name)) return null;
+  const position = parseRaidScreenshotPosition(file.name);
   if (!position) return null;
   try {
     const { lastModified: capturedAt } = await file.getFile();
     return capturedAt >= session.startedAt ? { ...position, capturedAt } : null;
-  } catch (error) {
-    // The file can disappear between enumeration and reading its metadata.
-    if (error instanceof DOMException && error.name === 'NotFoundError') return null;
-    throw error;
+  } catch {
+    // A file can disappear or be unreadable even while folder access is healthy.
+    return null;
   }
 }
+function latestPosition(candidate: RaidPosition | null, previous: RaidPosition | null) {
+  return candidate && candidate.capturedAt >= (previous?.capturedAt ?? 0) ? candidate : previous;
+}
+async function considerEntry(
+  session: ScreenshotSession,
+  entry: FileSystemHandle,
+  latest: RaidPosition | null
+) {
+  if (!isScreenshot(entry)) return latest;
+  session.currentNames.add(entry.name);
+  return latestPosition(await readNewScreenshot(session, entry), latest);
+}
 async function scanScreenshots(session: ScreenshotSession, latest: RaidPosition | null) {
-  const files = await listScreenshots(session.directory);
-  for (const [name, file] of files) {
-    const position = await readNewScreenshot(session, name, file);
-    if (position && position.capturedAt >= (latest?.capturedAt ?? 0)) latest = position;
+  let count = 0;
+  for await (const entry of session.directory.values()) {
+    if (session.cancelled) return latest;
+    count += 1;
+    latest = await considerEntry(session, entry, latest);
   }
-  session.seen = new Set(files.keys());
+  session.seen.clear();
+  [session.seen, session.currentNames] = [session.currentNames, session.seen];
+  session.pollInterval = count >= LARGE_FOLDER_SIZE ? LARGE_FOLDER_INTERVAL_MS : POLL_INTERVAL_MS;
   return latest;
 }
 export function useRaidPosition() {
@@ -80,6 +91,7 @@ export function useRaidPosition() {
   function stop() {
     generation += 1;
     clearTimer();
+    if (session) session.cancelled = true;
     session = null;
     status.value = 'idle';
     position.value = null;
@@ -105,7 +117,7 @@ export function useRaidPosition() {
       if (session === current) setError();
     } finally {
       if (scanning === current) scanning = null;
-      if (session === current) schedule(current, POLL_INTERVAL_MS);
+      if (session === current) schedule(current, current.pollInterval);
     }
   }
   async function start() {
@@ -119,17 +131,21 @@ export function useRaidPosition() {
         mode: 'read',
         startIn: 'documents',
       });
-      await beginWatch(directory, request);
+      beginWatch(directory, request);
     } catch (error) {
       handlePickerError(request, error);
     }
   }
-  async function beginWatch(directory: ScreenshotDirectory, request: number) {
+  function beginWatch(directory: ScreenshotDirectory, request: number) {
     if (request !== generation) return;
-    const startedAt = Date.now();
-    const files = await listScreenshots(directory);
-    if (request !== generation) return;
-    session = { directory, startedAt, seen: new Set(files.keys()) };
+    session = {
+      directory,
+      startedAt: Date.now(),
+      seen: new Set(),
+      currentNames: new Set(),
+      pollInterval: POLL_INTERVAL_MS,
+      cancelled: false,
+    };
     status.value = 'watching';
     schedule(session, 0);
   }

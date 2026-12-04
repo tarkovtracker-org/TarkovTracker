@@ -26,24 +26,23 @@ function markerHeading(instance: L.Map, position: RaidScreenshotPosition) {
   return Math.atan2(ahead.x - origin.x, origin.y - ahead.y);
 }
 function createMarkerElement(
-  options: RaidPositionMarkerOptions,
+  labels: { position: string; elevation: string },
   heading: number,
   floorDelta: number
 ) {
   const element = document.createElement('span');
   element.dataset.testid = 'map-raid-position-marker';
   element.setAttribute('role', 'img');
-  const elevationLabel = options.elevationLabel(floorDelta);
   element.setAttribute(
     'aria-label',
-    floorDelta ? `${options.positionLabel()}. ${elevationLabel}` : options.positionLabel()
+    floorDelta ? `${labels.position}. ${labels.elevation}` : labels.position
   );
   element.className =
     'ring-primary-400 relative flex size-8 items-center justify-center rounded-full bg-black/85 text-white shadow-lg ring-2';
   const arrow = createMapIconSvg(MAP_ELEVATION_ARROW_PATHS.up, 'text-primary-300 size-6');
   arrow.style.rotate = `${heading}rad`;
   element.append(arrow);
-  const floorBadge = createElevationIndicator(floorDelta, elevationLabel, false);
+  const floorBadge = createElevationIndicator(floorDelta, labels.elevation, false);
   if (floorBadge) {
     floorBadge.classList.add('absolute', '-top-2', '-right-2');
     element.append(floorBadge);
@@ -53,18 +52,28 @@ function createMarkerElement(
 export function useRaidPositionMarker(options: RaidPositionMarkerOptions) {
   const position = computed(() => options.session()?.position.value);
   const following = computed(() => options.session()?.follow.value);
+  const floorDelta = computed(() =>
+    getMapFloorDelta(options.map(), options.floor.value, { position: position.value ?? undefined })
+  );
+  const labels = computed(() => ({
+    position: options.positionLabel(),
+    elevation: options.elevationLabel(floorDelta.value),
+  }));
   let marker: L.Marker | undefined;
   function removeMarker() {
     marker?.remove();
     marker = undefined;
   }
   watch(
-    [position, options.instance, options.leaflet, options.floor],
-    ([point, instance, leaflet, floor]) => {
+    [position, options.instance, options.leaflet, labels],
+    ([point, instance, leaflet, markerLabels]) => {
       removeMarker();
       if (!point || !instance || !leaflet) return;
-      const delta = getMapFloorDelta(options.map(), floor, { position: point });
-      const element = createMarkerElement(options, markerHeading(instance, point), delta);
+      const element = createMarkerElement(
+        markerLabels,
+        markerHeading(instance, point),
+        floorDelta.value
+      );
       marker = leaflet
         .marker(gameToLatLng(point.x, point.z), {
           interactive: false,

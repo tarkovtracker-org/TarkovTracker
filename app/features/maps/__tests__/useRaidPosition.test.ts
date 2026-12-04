@@ -14,6 +14,10 @@ describe('EFT screenshot filenames', () => {
     expect(position).toMatchObject({ x: -31.94, y: -1.16, z: 30.08 });
     expect(position?.heading).toBeCloseTo(Math.PI / 2);
   });
+  it('preserves horizontal heading when the camera pitches', () => {
+    const name = '2026-12-03[14-32]_10.00, 0.00, 20.00_0.46194, 0.33141, -0.19134, 0.80010 (0).png';
+    expect(parseRaidScreenshotPosition(name)?.heading).toBeCloseTo(Math.PI / 4, 4);
+  });
   it('accepts the format without the extra field and skips unrelated filenames', () => {
     expect(parseRaidScreenshotPosition(secondName)).toEqual({
       x: 51.3,
@@ -61,7 +65,7 @@ describe('read-only raid position session', () => {
     vi.useRealTimers();
   });
   it('requests read access, ignores old and unrelated files, and shows the newest capture', async () => {
-    const old = fakeFile(firstName);
+    const old = fakeFile(firstName, Date.now() - 1);
     entries.push(old);
     await session.start();
     expect(picker).toHaveBeenCalledExactlyOnceWith({
@@ -72,7 +76,7 @@ describe('read-only raid position session', () => {
     expect(session.status.value).toBe('watching');
     await vi.advanceTimersByTimeAsync(0);
     expect(session.position.value).toBeNull();
-    expect(old.getFile).not.toHaveBeenCalled();
+    expect(old.getFile).toHaveBeenCalledTimes(1);
     const unrelated = fakeFile(plainName);
     const start = Date.now();
     const newer = fakeFile(secondName, start + 20);
@@ -83,11 +87,83 @@ describe('read-only raid position session', () => {
     expect(unrelated.getFile).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(500);
     expect(newer.getFile).toHaveBeenCalledTimes(1);
+    expect(old.getFile).toHaveBeenCalledTimes(1);
     session.stop();
     expect(session.position.value).toBeNull();
     const scanCount = values.mock.calls.length;
     await vi.advanceTimersByTimeAsync(1000);
     expect(values).toHaveBeenCalledTimes(scanCount);
+  });
+  it('publishes a capture that appears while the first listing is in flight', async () => {
+    const pendingListing = Promise.withResolvers<undefined>();
+    values.mockImplementationOnce(async function* () {
+      await pendingListing.promise;
+      yield* entries;
+    });
+    await session.start();
+    await vi.advanceTimersByTimeAsync(10);
+    entries.push(fakeFile(firstName));
+    pendingListing.resolve(undefined);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(session.position.value?.x).toBe(-31.94);
+  });
+  it('skips an unreadable capture and keeps watching for later positions', async () => {
+    const unreadable = fakeFile(firstName);
+    unreadable.getFile.mockRejectedValueOnce(new DOMException('File locked', 'NotReadableError'));
+    entries.push(unreadable);
+    await session.start();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(session.status.value).toBe('watching');
+    expect(session.position.value).toBeNull();
+    entries.push(fakeFile(secondName));
+    await vi.advanceTimersByTimeAsync(500);
+    expect(session.position.value?.x).toBe(51.3);
+  });
+  it('backs off for a large folder and restores the short interval when it shrinks', async () => {
+    entries = Array.from({ length: 1000 }, (_, i) => fakeFile(`ordinary-${i}.png`));
+    await session.start();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(values).toHaveBeenCalledTimes(1);
+    entries = [fakeFile(firstName)];
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(session.position.value?.x).toBe(-31.94);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(values).toHaveBeenCalledTimes(3);
+  });
+  it('reports lost directory access and lets the user start again with following off', async () => {
+    values.mockImplementationOnce(async function* () {
+      yield await Promise.reject(new DOMException('Folder access revoked', 'NotAllowedError'));
+    });
+    await session.start();
+    session.setFollow(true);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(session.status.value).toBe('error');
+    expect(session.follow.value).toBe(false);
+    await session.start();
+    expect(session.status.value).toBe('watching');
+  });
+  it('stops reading later files as soon as the current session ends', async () => {
+    const pendingMetadata = Promise.withResolvers<{ lastModified: number }>();
+    const first = fakeFile(firstName);
+    const second = fakeFile(secondName);
+    first.getFile.mockReturnValueOnce(pendingMetadata.promise);
+    entries.push(first, second);
+    await session.start();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(first.getFile).toHaveBeenCalledOnce();
+    session.stop();
+    pendingMetadata.resolve({ lastModified: Date.now() + 1 });
+    await vi.advanceTimersByTimeAsync(1);
+    expect(second.getFile).not.toHaveBeenCalled();
+    expect(session.position.value).toBeNull();
+  });
+  it('returns to idle if the picker was canceled and reports other picker failures', async () => {
+    picker.mockRejectedValueOnce(new DOMException('Canceled', 'AbortError'));
+    await session.start();
+    expect(session.status.value).toBe('idle');
+    picker.mockRejectedValueOnce(new DOMException('Folder pick failed', 'SecurityError'));
+    await session.start();
+    expect(session.status.value).toBe('error');
   });
   it('pauses polling when hidden and catches up immediately when visible', async () => {
     const hidden = vi.mocked(Object.getOwnPropertyDescriptor(document, 'hidden')!.get!);
