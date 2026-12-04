@@ -589,9 +589,16 @@ const applyCachedDisplayNamePolicy = async (
   loadPreferences: () => Promise<Response>
 ): Promise<SharedProfilePayload> => {
   if (cached.visibility === 'owner' || !cached.data?.displayName) return cached;
-  const response = await loadPreferences();
-  const preferences = await readProfilePreferences(response, cached.userId);
-  if (canIncludePublicDisplayName(preferences, response.ok)) return cached;
+  try {
+    const response = await loadPreferences();
+    const preferences = await readProfilePreferences(response, cached.userId);
+    if (canIncludePublicDisplayName(preferences, response.ok)) return cached;
+  } catch (error) {
+    logger.warn('Failed to load cached profile sharing preferences', {
+      error,
+      userId: cached.userId,
+    });
+  }
   const data = { ...cached.data };
   delete data.displayName;
   return { ...cached, data };

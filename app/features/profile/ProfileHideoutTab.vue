@@ -5,7 +5,7 @@
       icon="i-mdi-home-off-outline"
       color="neutral"
       variant="soft"
-      :title="t('page.profile.no_hideout')"
+      :title="emptyTitle"
     />
     <div v-else class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
       <div
@@ -59,11 +59,15 @@
   import { calculatePercentageNum } from '@/utils/formatters';
   import type { HideoutStation } from '@/types/tarkov';
   interface Props {
-    hideoutStations: HideoutStation[];
+    hideoutStations?: HideoutStation[];
+    hideoutCatalogStatus: string;
     hideoutModuleCompletionState: Record<string, boolean>;
   }
   const props = defineProps<Props>();
   const { t } = useI18n({ useScope: 'global' });
+  const emptyTitle = computed(() =>
+    props.hideoutStations ? t('page.profile.no_hideout') : props.hideoutCatalogStatus
+  );
   interface StationProgress {
     id: string;
     name: string;
@@ -73,7 +77,7 @@
     percentage: number;
   }
   const stationProgress = computed<StationProgress[]>(() => {
-    return props.hideoutStations.map((station) => {
+    return (props.hideoutStations ?? []).map((station) => {
       const levels = station.levels ?? [];
       const total = levels.length;
       let completed = 0;

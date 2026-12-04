@@ -191,14 +191,12 @@
           :is-task-locked="isTaskLocked"
           :objective-completions="objectiveCompletions"
         />
-        <template v-else-if="selectedTabIndex === 2">
-          <ProfileHideoutTab
-            v-if="profileHideoutStations"
-            :hideout-stations="profileHideoutStations"
-            :hideout-module-completion-state="hideoutModuleCompletionState"
-          />
-          <UAlert v-else color="neutral" variant="soft" :title="hideoutCatalogStatus" />
-        </template>
+        <ProfileHideoutTab
+          v-else-if="selectedTabIndex === 2"
+          :hideout-stations="profileHideoutStations"
+          :hideout-module-completion-state="hideoutModuleCompletionState"
+          :hideout-catalog-status="hideoutCatalogStatus"
+        />
         <ProfileStorylineTab
           v-else-if="selectedTabIndex === 3"
           :chapters="profileChapters"

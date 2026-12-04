@@ -839,6 +839,7 @@ describe('Shared Profile API', () => {
         let season = 2;
         let lookupOk = true;
         let preferencesOk = false;
+        let preferencesReject = false;
         let streamerMode = false;
         let level = 24;
         let showBadge = true;
@@ -848,8 +849,10 @@ describe('Shared Profile API', () => {
           if (url.includes('/user_game_mode_progress?'))
             return modeProgressResponse({ displayName: 'Example', level });
           if (url.includes('/user_progress?')) return progressResponse();
-          if (url.includes('/user_preferences?'))
+          if (url.includes('/user_preferences?')) {
+            if (preferencesReject) throw new Error('Unavailable');
             return preferencesOk ? preferencesResponse(streamerMode) : { ok: false, status: 503 };
+          }
           if (url.includes('/shared_profile_supporter_badges?')) {
             return { ok: true, json: async () => (showBadge ? [{ badge: 'supporter' }] : []) };
           }
@@ -872,6 +875,9 @@ describe('Shared Profile API', () => {
         preferencesOk = false;
         expect((await handler(mockEvent as H3Event)).data).toEqual({ level: 24 });
         preferencesOk = true;
+        preferencesReject = true;
+        expect((await handler(mockEvent as H3Event)).data).toEqual({ level: 24 });
+        preferencesReject = false;
         streamerMode = true;
         expect((await handler(mockEvent as H3Event)).data).toEqual({ level: 24 });
         streamerMode = false;
