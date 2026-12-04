@@ -3,7 +3,7 @@ import {
   getMapFloorDelta,
   getPositionFloor,
 } from '@/features/maps/utils/mapElevation';
-import { createMapIconSvg, MAP_ELEVATION_ARROW_PATHS } from '@/features/maps/utils/mapIcons';
+import { createMapIconSvg } from '@/features/maps/utils/mapIcons';
 import { gameToLatLng } from '@/utils/mapCoordinates';
 import type { RaidPositionSession } from '@/features/maps/composables/useRaidPosition';
 import type { RaidScreenshotPosition } from '@/features/maps/utils/raidScreenshotPosition';
@@ -17,8 +17,12 @@ interface RaidPositionMarkerOptions {
   floor: Ref<string>;
   setFloor: (floor: string) => void;
   positionLabel: () => string;
+  playerLabel: () => string;
   elevationLabel: (delta: number) => string;
 }
+const MARKER_SIZE = 40;
+// mdi:navigation points up before applying the screen-space heading.
+const NAVIGATION_ARROW_PATH = 'M12 2L4.5 20.29l.71.71L12 18l6.79 3l.71-.71z';
 function markerHeading(instance: L.Map, position: RaidScreenshotPosition) {
   const { x, z, heading } = position;
   const origin = instance.project(gameToLatLng(x, z));
@@ -26,7 +30,7 @@ function markerHeading(instance: L.Map, position: RaidScreenshotPosition) {
   return Math.atan2(ahead.x - origin.x, origin.y - ahead.y);
 }
 function createMarkerElement(
-  labels: { position: string; elevation: string },
+  labels: { position: string; player: string; elevation: string },
   heading: number,
   floorDelta: number
 ) {
@@ -37,14 +41,27 @@ function createMarkerElement(
     'aria-label',
     floorDelta ? `${labels.position}. ${labels.elevation}` : labels.position
   );
-  element.className =
-    'ring-primary-400 relative flex size-8 items-center justify-center rounded-full bg-black/85 text-white shadow-lg ring-2';
-  const arrow = createMapIconSvg(MAP_ELEVATION_ARROW_PATHS.up, 'text-primary-300 size-6');
+  element.className = 'relative isolate grid size-10 place-items-center';
+  const pulse = document.createElement('span');
+  pulse.dataset.raidPositionPulse = '';
+  pulse.setAttribute('aria-hidden', 'true');
+  pulse.className =
+    'border-info-100/80 pointer-events-none absolute inset-0 -z-10 rounded-full border-2 motion-safe:animate-ping motion-safe:[animation-duration:2.6s]';
+  const core = document.createElement('span');
+  core.className =
+    'from-info-800 ring-info-100 shadow-info-500/70 grid size-full place-items-center rounded-full bg-linear-to-b to-black shadow-lg ring-2 ring-offset-2 ring-offset-black';
+  const arrow = createMapIconSvg(NAVIGATION_ARROW_PATH, 'text-info-50 size-7 drop-shadow-sm');
   arrow.style.rotate = `${heading}rad`;
-  element.append(arrow);
+  core.append(arrow);
+  const player = document.createElement('span');
+  player.setAttribute('aria-hidden', 'true');
+  player.className =
+    'bg-info-100 pointer-events-none absolute top-full left-1/2 -translate-x-1/2 rounded-full px-2 py-0.5 text-[10px] leading-none font-bold tracking-wide whitespace-nowrap text-black uppercase shadow-sm ring-1 ring-black';
+  player.textContent = labels.player;
+  element.append(pulse, core, player);
   const floorBadge = createElevationIndicator(floorDelta, labels.elevation, false);
   if (floorBadge) {
-    floorBadge.classList.add('absolute', '-top-2', '-right-2');
+    floorBadge.classList.add('absolute', '-top-2', '-right-2', 'z-10');
     element.append(floorBadge);
   }
   return element;
@@ -57,6 +74,7 @@ export function useRaidPositionMarker(options: RaidPositionMarkerOptions) {
   );
   const labels = computed(() => ({
     position: options.positionLabel(),
+    player: options.playerLabel(),
     elevation: options.elevationLabel(floorDelta.value),
   }));
   let marker: L.Marker | undefined;
@@ -82,7 +100,7 @@ export function useRaidPositionMarker(options: RaidPositionMarkerOptions) {
           icon: leaflet.divIcon({
             className: 'pointer-events-none',
             html: element,
-            iconSize: [32, 32],
+            iconSize: [MARKER_SIZE, MARKER_SIZE],
           }),
         })
         .addTo(instance);

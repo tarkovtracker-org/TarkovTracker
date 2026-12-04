@@ -50,9 +50,10 @@ device. The Maps document runs without [session replay](../architecture.md#envir
 The watcher releases its directory handle when the player stops tracking, switches maps or modes,
 or leaves the Maps view.
 
-Pick the raid map manually. The arrow shows the position and heading from the last detected
-in-game screenshot. Follow mode centers the map and switches floors when the position matches
-one selectable floor. Inline and fullscreen maps share the same session.
+Pick the raid map manually. The **You** marker shows the position and heading from the last
+detected in-game screenshot. Its halo pulses when motion is enabled. Follow mode centers the map
+and switches floors when the position matches one selectable floor. Inline and fullscreen maps
+share the same session.
 
 ## Filters and page settings
 

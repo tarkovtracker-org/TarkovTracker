@@ -986,7 +986,8 @@
       "folder_error": "Couldn’t read the screenshots folder. Choose it again to resume.",
       "follow": "Follow my position",
       "stop": "Stop tracking",
-      "marker": "Your last screenshot position"
+      "marker": "Your last screenshot position",
+      "you": "You"
     },
     "not_available_title": "Map Not Available",
     "not_available_description": "The interactive map for {mapName} is not yet available. We are waiting for a compatible map to be created.",

@@ -834,6 +834,7 @@
     floor: selectedFloor,
     setFloor,
     positionLabel: () => t('maps.raid_position.marker'),
+    playerLabel: () => t('maps.raid_position.you'),
     elevationLabel: (delta) =>
       t(delta > 0 ? 'maps.elevation.above' : 'maps.elevation.below', { count: Math.abs(delta) }),
   });

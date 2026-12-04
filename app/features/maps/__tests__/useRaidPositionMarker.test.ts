@@ -11,6 +11,7 @@ function setupMarker() {
   const follow = ref(false);
   const floor = ref('Ground_Level');
   const positionLabel = ref('Last position');
+  const playerLabel = ref('You');
   const elevationLabel = ref('Go down');
   const remove = vi.fn();
   const setFloor = vi.fn((value: string) => {
@@ -34,11 +35,23 @@ function setupMarker() {
       floor,
       setFloor,
       positionLabel: () => positionLabel.value,
+      playerLabel: () => playerLabel.value,
       elevationLabel: () => elevationLabel.value,
     })
   );
   const element = () => divIcon.mock.lastCall![0].html as HTMLElement;
-  return { scope, floor, follow, positionLabel, elevationLabel, remove, setFloor, panTo, element };
+  return {
+    scope,
+    floor,
+    follow,
+    positionLabel,
+    playerLabel,
+    elevationLabel,
+    remove,
+    setFloor,
+    panTo,
+    element,
+  };
 }
 describe('raid position marker', () => {
   it('projects heading, replaces the elevation badge, and refreshes its labels with the locale', async () => {
@@ -48,12 +61,18 @@ describe('raid position marker', () => {
         -Math.PI / 2
       );
       expect(marker.element().getAttribute('aria-label')).toBe('Last position. Go down');
+      expect(marker.element().textContent).toContain('You');
+      expect(
+        marker.element().querySelector('[data-raid-position-pulse]')?.getAttribute('aria-hidden')
+      ).toBe('true');
       expect(marker.element().querySelector('.map-elevation')).not.toBeNull();
       expect(marker.panTo).not.toHaveBeenCalled();
       marker.positionLabel.value = 'Dernière position';
+      marker.playerLabel.value = 'Vous';
       marker.elevationLabel.value = 'Descendre';
       await nextTick();
       expect(marker.element().getAttribute('aria-label')).toBe('Dernière position. Descendre');
+      expect(marker.element().textContent).toContain('Vous');
       expect(marker.remove).toHaveBeenCalledTimes(1);
       marker.floor.value = 'Garage';
       await nextTick();
