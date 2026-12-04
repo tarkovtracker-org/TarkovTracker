@@ -12,6 +12,7 @@ import {
   isGameMode,
   type GameMode,
 } from '@/utils/constants';
+import { readEftLogDirectory, type EftLogDirectoryLike } from '@/utils/eftLogDirectoryReader';
 import {
   EftLogArchiveError,
   readEftLogSources,
@@ -55,6 +56,16 @@ export interface EftLogsImportPreviewData extends EftQuestImportPreview {
   scannedEntries: number;
   sourceFileName: string;
 }
+export interface EftLogsScanMeta {
+  isIncremental: boolean;
+  skippedOlderSessions: number;
+  totalSessionFolders: number;
+}
+export interface EftLogsDirectoryParseOptions {
+  since?: number;
+  preferredAccountId?: string | null;
+  isIncremental?: boolean;
+}
 export interface UseEftLogsImportReturn {
   isImporting: Ref<boolean>;
   needsSaveRetry: Ref<boolean>;
@@ -62,13 +73,19 @@ export interface UseEftLogsImportReturn {
   isParsing: Ref<boolean>;
   parseProgress: Ref<EftLogReadProgress>;
   importState: Ref<EftLogsImportState>;
+  lastScanMeta: Ref<EftLogsScanMeta>;
   parseFile: (file: File) => Promise<void>;
   parseFiles: (files: File[]) => Promise<void>;
+  parseDirectoryHandle: (
+    handle: EftLogDirectoryLike,
+    options?: EftLogsDirectoryParseOptions
+  ) => Promise<void>;
   previewData: Ref<EftLogsImportPreviewData | null>;
   setIncludedVersions: (versions: string[]) => void;
   setAccount: (accountId: string) => void;
   selection: Ref<EftLogImportSelection>;
   setSelection: (selection: EftLogImportSelection) => void;
+  getCatalogTasks: (mode: GameMode) => readonly Task[];
   confirmImport: (targetMode: GameMode) => Promise<void>;
   reset: () => void;
 }
@@ -381,12 +398,21 @@ export function useEftLogsImport(
   const requestedAccount = ref<string | undefined>(undefined);
   const sourceFileName = ref(t('settings.log_import.selected_files'));
   const scannedEntriesCount = ref(0);
+  const emptyScanMeta = (): EftLogsScanMeta => ({
+    isIncremental: false,
+    skippedOlderSessions: 0,
+    totalSessionFolders: 0,
+  });
+  const lastScanMeta = ref<EftLogsScanMeta>(emptyScanMeta());
   let parseFilesRequestId = 0;
   let ownsPreview = () => false;
   let activeRead: AbortController | null = null;
   let catalogs = new Map<GameMode, Task[]>();
   function getTaskIds(): string[] {
     return [...new Set([...catalogs.values()].flatMap((tasks) => tasks.map((task) => task.id)))];
+  }
+  function getCatalogTasks(mode: GameMode): readonly Task[] {
+    return catalogs.get(mode) ?? metadataStore.tasks ?? [];
   }
   const isRecoveryCompletion = (event: EftQuestImportEvent): boolean =>
     event.status === 'completed' &&
@@ -473,6 +499,7 @@ export function useEftLogsImport(
     requestedAccount.value = undefined;
     sourceFileName.value = t('settings.log_import.selected_files');
     scannedEntriesCount.value = 0;
+    lastScanMeta.value = emptyScanMeta();
     isParsing.value = false;
     parseProgress.value = { bytesRead: 0, totalBytes: 0 };
   }
@@ -482,8 +509,33 @@ export function useEftLogsImport(
     if (error instanceof EftLogRecordSizeError) return 'file_too_large';
     return 'parse_failed';
   }
-  /** Streams selected sources with cancellation and loads all catalogs before previewing. */
-  async function parseFiles(files: File[]): Promise<void> {
+  interface LoadedSourcesPayload {
+    sources: EftParsedLogFile[];
+    scanned: number;
+    label: string;
+    scanMeta: EftLogsScanMeta;
+    preferredAccountId?: string | null;
+  }
+  function commitIncrementalEmptyPreview(
+    importFiles: EftParsedLogFile[],
+    scannedEntries: number,
+    label: string
+  ): void {
+    sourceFiles.value = importFiles;
+    scannedEntriesCount.value = scannedEntries;
+    sourceFileName.value = label;
+    selectedVersions.value = [];
+    previewData.value = buildPreviewData(getTaskIds());
+    selection.value = createEftLogImportSelection(previewData.value.events);
+    importState.value = 'preview';
+    analytics.preview();
+  }
+  async function executeReadSession(
+    read: (
+      signal: AbortSignal,
+      onProgress: (progress: EftLogReadProgress) => void
+    ) => Promise<LoadedSourcesPayload>
+  ): Promise<void> {
     if (isImporting.value) return;
     reset();
     const requestId = parseFilesRequestId;
@@ -491,34 +543,38 @@ export function useEftLogsImport(
     ownsPreview = ownsRequest;
     const isActiveRequest = () => requestId === parseFilesRequestId && ownsRequest();
     analytics.started();
-    if (!Array.isArray(files) || files.length === 0) {
-      analytics.failed('invalid_input');
-      importState.value = 'error';
-      importError.value = t('settings.log_import.errors.no_files_selected');
-      return;
-    }
     const controller = new AbortController();
     activeRead = controller;
     isParsing.value = true;
     try {
-      const { sources: importFiles, scanned: scannedEntries } = await readEftLogSources(files, {
-        signal: controller.signal,
-        onProgress: (progress) => {
-          if (isActiveRequest()) parseProgress.value = progress;
-        },
+      const payload = await read(controller.signal, (progress) => {
+        if (isActiveRequest()) parseProgress.value = progress;
       });
       if (!isActiveRequest()) return;
-      if (!importFiles.some((file) => isEftQuestEvidenceLogFileName(file.name))) {
-        importState.value = 'error';
-        importError.value = t('settings.log_import.errors.no_notification_logs_found');
-        analytics.failed('missing_logs');
-        return;
-      }
+      const {
+        sources: importFiles,
+        scanned: scannedEntries,
+        label,
+        scanMeta,
+        preferredAccountId,
+      } = payload;
+      lastScanMeta.value = scanMeta;
       const tasks = metadataStore.tasks;
       if (!Array.isArray(tasks) || tasks.length === 0) {
         importState.value = 'error';
         importError.value = t('settings.log_import.errors.task_metadata_not_loaded');
         analytics.failed('missing_metadata');
+        return;
+      }
+      const isCaughtUpIncremental = scanMeta.isIncremental && scanMeta.skippedOlderSessions > 0;
+      if (!importFiles.some((file) => isEftQuestEvidenceLogFileName(file.name))) {
+        if (isCaughtUpIncremental) {
+          commitIncrementalEmptyPreview(importFiles, scannedEntries, label);
+          return;
+        }
+        importState.value = 'error';
+        importError.value = t('settings.log_import.errors.no_notification_logs_found');
+        analytics.failed('missing_logs');
         return;
       }
       const taskIds = tasks.map((task) => task.id);
@@ -544,6 +600,10 @@ export function useEftLogsImport(
         parsed.dedupedStartedEventCount === 0 &&
         parsed.dedupedFailedEventCount === 0
       ) {
+        if (isCaughtUpIncremental && parsed.skippedSeasonalEventCount === 0) {
+          commitIncrementalEmptyPreview(importFiles, scannedEntries, label);
+          return;
+        }
         importState.value = 'error';
         const [message, reason] = parsed.skippedSeasonalEventCount
           ? (['outside_active_season', 'outside_active_season'] as const)
@@ -563,14 +623,18 @@ export function useEftLogsImport(
       }
       sourceFiles.value = importFiles;
       scannedEntriesCount.value = scannedEntries;
-      sourceFileName.value =
-        files.length === 1
-          ? (files[0]?.name ?? t('settings.log_import.selected_files'))
-          : t('settings.log_import.selected_files_count', { count: files.length });
+      sourceFileName.value = label;
       selectedVersions.value = [];
       const initial = buildPreviewData(getTaskIds());
-      const defaults = selectDefaultIncludedVersions(initial.availableVersions);
-      selectedVersions.value = defaults.length > 0 ? defaults : initial.availableVersions;
+      if (
+        preferredAccountId &&
+        initial.availableAccounts.some((account) => account.id === preferredAccountId)
+      ) {
+        requestedAccount.value = preferredAccountId;
+      }
+      const accountPreview = requestedAccount.value ? buildPreviewData(getTaskIds()) : initial;
+      const defaults = selectDefaultIncludedVersions(accountPreview.availableVersions);
+      selectedVersions.value = defaults.length > 0 ? defaults : accountPreview.availableVersions;
       previewData.value = buildPreviewData(getTaskIds());
       selection.value = createEftLogImportSelection(previewData.value.events);
       importState.value = 'preview';
@@ -584,6 +648,50 @@ export function useEftLogsImport(
     } finally {
       finishParsing(requestId);
     }
+  }
+  /** Streams selected sources with cancellation and loads all catalogs before previewing. */
+  async function parseFiles(files: File[]): Promise<void> {
+    if (isImporting.value) return;
+    if (!Array.isArray(files) || files.length === 0) {
+      reset();
+      analytics.started();
+      analytics.failed('invalid_input');
+      importState.value = 'error';
+      importError.value = t('settings.log_import.errors.no_files_selected');
+      return;
+    }
+    const label =
+      files.length === 1
+        ? (files[0]?.name ?? t('settings.log_import.selected_files'))
+        : t('settings.log_import.selected_files_count', { count: files.length });
+    await executeReadSession(async (signal, onProgress) => {
+      const { sources, scanned } = await readEftLogSources(files, { signal, onProgress });
+      return { sources, scanned, label, scanMeta: emptyScanMeta() };
+    });
+  }
+  /** Streams a linked Logs directory handle directly, optionally skipping sessions older than `since`. */
+  async function parseDirectoryHandle(
+    handle: EftLogDirectoryLike,
+    options: EftLogsDirectoryParseOptions = {}
+  ): Promise<void> {
+    await executeReadSession(async (signal, onProgress) => {
+      const result = await readEftLogDirectory(handle, {
+        since: options.since,
+        signal,
+        onProgress,
+      });
+      return {
+        sources: result.sources,
+        scanned: result.scanned,
+        label: handle.name,
+        scanMeta: {
+          isIncremental: Boolean(options.isIncremental),
+          skippedOlderSessions: result.skippedOlderSessions,
+          totalSessionFolders: result.totalSessionFolders,
+        },
+        preferredAccountId: options.preferredAccountId,
+      };
+    });
   }
   function finishParsing(requestId: number): void {
     if (requestId !== parseFilesRequestId) return;
@@ -722,13 +830,16 @@ export function useEftLogsImport(
     parseProgress,
     importError,
     importState,
+    lastScanMeta,
     parseFile,
     parseFiles,
+    parseDirectoryHandle,
     previewData,
     setIncludedVersions,
     setAccount,
     selection,
     setSelection,
+    getCatalogTasks,
     confirmImport,
     reset,
   };

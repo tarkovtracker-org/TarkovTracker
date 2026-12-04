@@ -24,8 +24,94 @@
       class="hidden"
       @change="onInputChange"
     />
-    <div class="flex flex-col items-center gap-2.5">
+    <div v-if="directoryPickerSupported && rememberedFolderName" class="space-y-2.5 text-left">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex min-w-0 items-center gap-2">
+          <UIcon name="i-mdi-folder-check-outline" class="text-info-400 size-5 shrink-0" />
+          <div class="min-w-0">
+            <p class="text-surface-100 truncate text-sm font-semibold">
+              {{ rememberedFolderName }}
+            </p>
+            <p class="text-surface-400 truncate text-xs">
+              <span>{{ lastSyncedLabel || $t('settings.log_import.never_synced') }}</span>
+              <span v-if="rememberedAccountLabel">· {{ rememberedAccountLabel }}</span>
+            </p>
+          </div>
+        </div>
+        <UButton
+          ref="folderButtonRef"
+          icon="i-mdi-sync"
+          color="info"
+          variant="solid"
+          size="sm"
+          :disabled="disabled || folderBusy"
+          :loading="folderBusy"
+          @click="emit('syncRemembered', { full: false })"
+        >
+          {{ $t('settings.log_import.sync_logs_button') }}
+        </UButton>
+      </div>
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <UButton
+            size="xs"
+            color="neutral"
+            variant="soft"
+            :disabled="disabled || folderBusy"
+            @click="emit('syncRemembered', { full: true })"
+          >
+            {{ $t('settings.log_import.full_rescan_button') }}
+          </UButton>
+          <UButton
+            size="xs"
+            color="neutral"
+            variant="ghost"
+            :disabled="disabled || folderBusy"
+            @click="emit('changeFolder', true)"
+          >
+            {{ $t('settings.log_import.change_folder_button') }}
+          </UButton>
+          <UButton
+            size="xs"
+            color="neutral"
+            variant="ghost"
+            :disabled="disabled || folderBusy"
+            @click="emit('forgetFolder')"
+          >
+            {{ $t('settings.log_import.forget_folder_button') }}
+          </UButton>
+        </div>
+        <button
+          type="button"
+          class="text-info-300 hover:text-info-200 cursor-pointer text-xs font-medium underline-offset-4 hover:underline disabled:cursor-not-allowed disabled:opacity-50"
+          :disabled="disabled"
+          @click="openFilesPicker"
+        >
+          {{ $t('settings.log_import.browse_files_link') }}
+        </button>
+      </div>
+      <p v-if="permissionState === 'prompt'" class="text-surface-400 text-xs">
+        {{ $t('settings.log_import.permission_prompt_hint') }}
+      </p>
+      <p v-if="dropReadFailed" class="text-error-400 text-xs" role="alert">
+        {{ $t('settings.log_import.errors.drop_read_failed') }}
+      </p>
+    </div>
+    <div v-else class="flex flex-col items-center gap-2.5">
       <UButton
+        v-if="directoryPickerSupported"
+        ref="folderButtonRef"
+        icon="i-mdi-folder-upload-outline"
+        color="info"
+        variant="subtle"
+        size="md"
+        :disabled="disabled || folderBusy"
+        @click="emit('linkFolder', rememberFolder)"
+      >
+        {{ $t('settings.log_import.link_folder_button') }}
+      </UButton>
+      <UButton
+        v-else
         ref="folderButtonRef"
         icon="i-mdi-folder-upload-outline"
         color="info"
@@ -36,6 +122,17 @@
       >
         {{ $t('settings.data_management.import_eft_logs_folder_button') }}
       </UButton>
+      <div v-if="directoryPickerSupported" class="flex flex-col items-center gap-1">
+        <UCheckbox
+          v-model="rememberFolder"
+          size="xs"
+          :disabled="disabled || folderBusy"
+          :label="$t('settings.log_import.remember_folder_label')"
+        />
+        <p class="text-surface-500 text-[11px]">
+          {{ $t('settings.log_import.allow_every_visit_tip') }}
+        </p>
+      </div>
       <p class="text-surface-400 text-xs">
         {{ $t('settings.log_import.dropzone_hint') }}
         <button
@@ -54,8 +151,23 @@
   </div>
 </template>
 <script setup lang="ts">
-  const props = defineProps<{ disabled?: boolean }>();
-  const emit = defineEmits<{ selectFiles: [files: File[]] }>();
+  const props = defineProps<{
+    disabled?: boolean;
+    directoryPickerSupported?: boolean;
+    rememberedFolderName?: string | null;
+    rememberedAccountLabel?: string | null;
+    lastSyncedLabel?: string | null;
+    permissionState?: PermissionState | null;
+    folderBusy?: boolean;
+  }>();
+  const emit = defineEmits<{
+    selectFiles: [files: File[]];
+    linkFolder: [remember: boolean];
+    syncRemembered: [options: { full: boolean }];
+    changeFolder: [remember: boolean];
+    forgetFolder: [];
+  }>();
+  const rememberFolder = ref(true);
   const folderInputRef = ref<HTMLInputElement | null>(null);
   const filesInputRef = ref<HTMLInputElement | null>(null);
   const folderButtonRef = ref<{ $el?: HTMLElement } | null>(null);

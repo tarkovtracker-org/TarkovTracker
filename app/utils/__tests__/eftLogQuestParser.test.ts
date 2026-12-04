@@ -785,6 +785,33 @@ describe('multi-account log separation', () => {
     expect(result.availableAccounts.map((account) => account.sessionCount)).toEqual([1, 1]);
     expect(result.hasMultipleAccounts).toBe(true);
   });
+  it('reports the known game modes seen for each account', () => {
+    const modeLine = (timestamp: string, mode: string) =>
+      `${timestamp}|1.2.0.0.47888|Info|application|Session mode: ${mode}`;
+    const files = [
+      {
+        name: `${sessionA}/application_000.log`,
+        text: [
+          login(accountA, '2026-02-20 10:00:01.000'),
+          modeLine('2026-02-20 10:00:02.000', 'Pve'),
+        ].join('\n'),
+      },
+      twoAccountLogs[1]!,
+      {
+        name: `${sessionB}/application_000.log`,
+        text: [
+          modeLine('2026-02-21 09:59:59.000', 'Regular'),
+          login(accountB, '2026-02-21 10:00:01.000'),
+        ].join('\n'),
+      },
+      twoAccountLogs[3]!,
+    ];
+    const result = parseEftLogsForQuestImport(files, ids);
+    const modes = Object.fromEntries(result.availableAccounts.map((a) => [a.id, a.modes]));
+    expect(modes).toEqual({ [accountA]: ['pve'], [accountB]: ['pvp'] });
+    const unknown = parseEftLogsForQuestImport(twoAccountLogs, ids);
+    expect(unknown.availableAccounts.map((account) => account.modes)).toEqual([[], []]);
+  });
   it('defaults to the most recently played account and excludes the other', () => {
     const result = parseEftLogsForQuestImport(twoAccountLogs, ids);
     expect(result.selectedAccount).toBe(accountB);
@@ -933,6 +960,7 @@ describe('multi-account log separation', () => {
       id: 'unidentified',
       sessionCount: 1,
       lastSeen: null,
+      modes: [],
     });
     expect(unidentified.availableVersions).toEqual(['1.2.0.0.47888']);
     expect(unidentified.versionSessionCounts).toEqual({ '1.2.0.0.47888': 1 });

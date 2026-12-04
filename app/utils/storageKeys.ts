@@ -36,6 +36,8 @@ export const STORAGE_KEYS = {
 } as const;
 export const seasonTwoModifiersStorageKey = (userId: string | null): string =>
   `${STORAGE_PREFIX}season_2_modifiers:${userId === null ? 'guest' : `account:${userId}`}`;
+export const eftLogsSyncPrefsStorageKey = (userId: string | null): string =>
+  `${STORAGE_PREFIX}eft_logs_sync_prefs:${userId === null ? 'guest' : `account:${userId}`}`;
 export const LEGACY_STORAGE_KEYS = {
   progress: 'progress',
   preferences: 'preferences',

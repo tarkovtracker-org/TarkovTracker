@@ -248,6 +248,7 @@ export default defineEventHandler(async (event) => {
   const defaultPublicRoutes = [
     '/api/tarkov/*',
     '/api/tarkov-dev/profile',
+    '/api/tarkov-dev/account-names',
     '/api/changelog',
     '/api/contributors',
     '/api/profile/*',

@@ -1366,3 +1366,75 @@ describe('standing during import', () => {
     expect(current).toBe('pvp');
   });
 });
+describe('directory handle parsing', () => {
+  type DirTree = { [name: string]: DirTree | string };
+  function mockDirectory(name: string, tree: DirTree) {
+    const entries = Object.entries(tree).map(([entryName, value]) =>
+      typeof value === 'string'
+        ? { kind: 'file', name: entryName, getFile: async () => new File([value], entryName) }
+        : mockDirectory(entryName, value)
+    );
+    return {
+      kind: 'directory' as const,
+      name,
+      values: async function* () {
+        for (const entry of entries) yield entry as never;
+      },
+    };
+  }
+  it('selects preferredAccountId when present and records scan metadata', async () => {
+    vi.clearAllMocks();
+    const questA = '61604635c725987e815b1a46';
+    const questB = '5ac2426c86f774138762edfe';
+    metadataStore.tasks = [{ id: questA }, { id: questB }];
+    const root = mockDirectory('Logs', {
+      'log_2026.02.20_10-00-00_1.2.0.0.47888': {
+        'application_000.log':
+          '2026-02-20 10:00:01.000|1.2.0.0.47888|Info|application|SelectProfile ProfileId:5c0d2e5f1a2b3c4d5e6f7a8b AccountId:1111111',
+        'push-notifications_000.log': completionLog(questA, '2026-02-20'),
+      },
+      'log_2026.02.21_10-00-00_1.2.0.0.47888': {
+        'application_000.log':
+          '2026-02-21 10:00:01.000|1.2.0.0.47888|Info|application|SelectProfile ProfileId:5c0d2e5f1a2b3c4d5e6f7a8c AccountId:2222222',
+        'push-notifications_000.log': completionLog(questB, '2026-02-21'),
+      },
+    });
+    const importer = await loadComposable();
+    await importer.parseDirectoryHandle(root, { preferredAccountId: '1111111' });
+    expect(importer.importState.value).toBe('preview');
+    expect(importer.previewData.value?.sourceFileName).toBe('Logs');
+    expect(importer.previewData.value?.selectedAccount).toBe('1111111');
+    expect(importer.previewData.value?.matchedTaskIds).toEqual([questA]);
+    expect(importer.lastScanMeta.value).toEqual({
+      isIncremental: false,
+      skippedOlderSessions: 0,
+      totalSessionFolders: 2,
+    });
+  });
+  it('enters a caught-up empty preview when an incremental scan skips older sessions and finds no new events', async () => {
+    vi.clearAllMocks();
+    metadataStore.tasks = [{ id: '61604635c725987e815b1a46' }];
+    const root = mockDirectory('Logs', {
+      'log_2026.02.01_10-00-00_1.2.0.0.47888': {
+        'push-notifications_000.log': completionLog('61604635c725987e815b1a46', '2026-02-01'),
+      },
+      'log_2026.03.01_10-00-00_1.2.0.0.47888': {
+        'application_000.log':
+          '2026-03-01 10:00:01.000|1.2.0.0.47888|Info|application|Session mode: Regular',
+      },
+    });
+    const importer = await loadComposable();
+    await importer.parseDirectoryHandle(root, {
+      since: new Date(2026, 2, 1, 0, 0, 0).getTime(),
+      isIncremental: true,
+    });
+    expect(importer.importState.value).toBe('preview');
+    expect(importer.importError.value).toBeNull();
+    expect(importer.previewData.value?.events).toEqual([]);
+    expect(importer.lastScanMeta.value).toEqual({
+      isIncremental: true,
+      skippedOlderSessions: 1,
+      totalSessionFolders: 2,
+    });
+  });
+});

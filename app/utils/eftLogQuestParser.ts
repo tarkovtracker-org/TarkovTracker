@@ -75,6 +75,8 @@ export interface EftLogAccountSummary {
   id: string;
   sessionCount: number;
   lastSeen: number | null;
+  /** Known game modes observed while this account was logged in, in canonical mode order. */
+  modes: GameMode[];
 }
 export interface ParseEftLogsForQuestImportOptions {
   includedVersions?: Iterable<string> | null;
@@ -456,6 +458,10 @@ function resolveEventModeFromTimeline(
 ): EftQuestEventMode {
   const time = eftLogTimestampMillis(timestamp);
   if (time === null) return UNKNOWN_MODE;
+  return resolveModeAtTime(time, timeline);
+}
+/** Binary-searches the latest signal at or before a numeric time. */
+function resolveModeAtTime(time: number, timeline: BackendModeSignal[]): EftQuestEventMode {
   let low = 0;
   let high = timeline.length - 1;
   let resolved: EftQuestEventMode = UNKNOWN_MODE;
@@ -794,17 +800,44 @@ function mergeLastSeen(current: number | null, candidate: number | null): number
   if (candidate === null) return current;
   return Math.max(current, candidate);
 }
+/** Collects known modes in effect during each login window of one account within a session. */
+function accountSessionModes(
+  id: string,
+  signals: AccountSignal[],
+  timeline: BackendModeSignal[]
+): Set<GameMode> {
+  const modes = new Set<GameMode>();
+  signals.forEach((signal, index) => {
+    if (signal.accountId !== id) return;
+    const end =
+      signals.slice(index + 1).find((next) => next.accountId !== id)?.timestamp ?? Infinity;
+    const initial = resolveModeAtTime(signal.timestamp, timeline);
+    if (initial !== UNKNOWN_MODE) modes.add(initial);
+    for (const entry of timeline) {
+      if (
+        entry.timestamp >= signal.timestamp &&
+        entry.timestamp < end &&
+        entry.mode !== UNKNOWN_MODE
+      )
+        modes.add(entry.mode as GameMode);
+    }
+  });
+  return modes;
+}
 /** Adds one session to each account it contains, tracking that account's latest login. */
 function addSessionToSummaries(
   summaries: Map<string, EftLogAccountSummary>,
   group: SessionLogs
 ): void {
   const signals = collectSessionAccountSignals(group);
+  const { timeline } = collectBackendModeSignals(group.files);
   for (const id of sessionAccountIds(group)) {
-    const summary = summaries.get(id) ?? { id, sessionCount: 0, lastSeen: null };
+    const summary = summaries.get(id) ?? { id, sessionCount: 0, lastSeen: null, modes: [] };
     const latest = signals.filter((signal) => signal.accountId === id).at(-1);
     summary.sessionCount++;
     summary.lastSeen = mergeLastSeen(summary.lastSeen, latest?.timestamp ?? null);
+    const seen = new Set([...summary.modes, ...accountSessionModes(id, signals, timeline)]);
+    summary.modes = Object.values(GAME_MODES).filter((mode) => seen.has(mode));
     summaries.set(id, summary);
   }
 }

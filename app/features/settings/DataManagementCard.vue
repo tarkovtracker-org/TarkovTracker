@@ -322,7 +322,24 @@
             <EftLogDropzone
               ref="eftLogsDropzoneRef"
               :disabled="isAnyImportActive"
+              :directory-picker-supported="rememberedLogsFolderSupported"
+              :remembered-folder-name="rememberedLogsFolderName"
+              :remembered-account-label="rememberedLogsAccountLabel"
+              :last-synced-label="rememberedLogsLastSyncedLabel"
+              :permission-state="rememberedLogsPermissionState"
+              :folder-busy="rememberedLogsFolderBusy"
               @select-files="handleEftLogsFiles"
+              @link-folder="handleLinkEftLogsFolder"
+              @sync-remembered="handleSyncRememberedEftLogs"
+              @change-folder="handleChangeEftLogsFolder"
+              @forget-folder="handleForgetEftLogsFolder"
+            />
+            <UAlert
+              v-if="eftLogsFolderAlert"
+              icon="i-mdi-alert-circle"
+              color="warning"
+              variant="soft"
+              :description="eftLogsFolderAlert"
             />
             <div class="bg-surface-900/80 border-line rounded-md border p-3">
               <p class="text-surface-300 text-xs font-semibold">
@@ -399,7 +416,175 @@
                 @update:model-value="(account) => handleEftLogsAccountChange(String(account))"
               />
             </div>
-            <div class="space-y-1">
+            <div
+              v-if="eftLogsSelectedAccountBadge"
+              class="bg-surface-900/80 border-line flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2 text-xs"
+            >
+              <div class="flex min-w-0 items-center gap-1.5">
+                <span class="text-surface-400">
+                  {{ $t('settings.log_import.account_detected_label') }}
+                </span>
+                <span class="text-surface-100 truncate font-semibold">
+                  {{ eftLogsSelectedAccountBadge }}
+                </span>
+              </div>
+              <form
+                v-if="editingAccountAlias"
+                class="flex items-center gap-1.5"
+                @submit.prevent="saveAccountAlias"
+              >
+                <UInput
+                  v-model="accountAliasDraft"
+                  size="xs"
+                  maxlength="40"
+                  :placeholder="$t('settings.log_import.account_alias_placeholder')"
+                  :disabled="eftLogsEditLocked"
+                />
+                <UButton type="submit" size="xs" color="primary" :disabled="eftLogsEditLocked">
+                  {{ $t('settings.log_import.account_alias_save') }}
+                </UButton>
+                <UButton
+                  type="button"
+                  size="xs"
+                  color="neutral"
+                  variant="ghost"
+                  @click="editingAccountAlias = false"
+                >
+                  {{ $t('common.cancel') }}
+                </UButton>
+              </form>
+              <UButton
+                v-else
+                size="xs"
+                color="neutral"
+                variant="ghost"
+                :disabled="eftLogsEditLocked"
+                @click="beginEditAccountAlias"
+              >
+                {{ $t('settings.log_import.account_alias_edit') }}
+              </UButton>
+            </div>
+            <div
+              class="bg-surface-900/80 border-line space-y-2.5 rounded-md border p-3"
+              data-testid="eft-logs-delta-summary"
+            >
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="text-surface-200 text-sm font-semibold">
+                  {{ $t('settings.log_import.changes_summary_title') }}
+                </span>
+                <span class="text-surface-400 text-xs tabular-nums">
+                  {{
+                    $t('settings.log_import.already_up_to_date', {
+                      count: eftLogsDelta.alreadySyncedCount,
+                    })
+                  }}
+                </span>
+              </div>
+              <div class="grid grid-cols-3 gap-2 text-center">
+                <div class="bg-surface-950/60 border-line rounded border px-2 py-1.5">
+                  <div class="text-success-400 text-base font-semibold tabular-nums">
+                    {{ eftLogsDelta.newCompleted.length }}
+                  </div>
+                  <div class="text-surface-400 text-[11px]">
+                    {{ $t('settings.log_import.new_completed') }}
+                  </div>
+                </div>
+                <div class="bg-surface-950/60 border-line rounded border px-2 py-1.5">
+                  <div class="text-info-400 text-base font-semibold tabular-nums">
+                    {{ eftLogsDelta.newStarted.length }}
+                  </div>
+                  <div class="text-surface-400 text-[11px]">
+                    {{ $t('settings.log_import.new_started') }}
+                  </div>
+                </div>
+                <div class="bg-surface-950/60 border-line rounded border px-2 py-1.5">
+                  <div class="text-warning-400 text-base font-semibold tabular-nums">
+                    {{ eftLogsDelta.newFailed.length }}
+                  </div>
+                  <div class="text-surface-400 text-[11px]">
+                    {{ $t('settings.log_import.new_failed') }}
+                  </div>
+                </div>
+              </div>
+              <UAlert
+                v-if="eftLogsDelta.totalNewChanges === 0"
+                icon="i-mdi-check-circle-outline"
+                color="info"
+                variant="soft"
+                :title="$t('settings.log_import.all_caught_up_title')"
+                :description="$t('settings.log_import.all_caught_up_description')"
+              />
+              <div
+                v-if="
+                  eftLogsDelta.totalNewChanges === 0 &&
+                  eftLogsLastScanMeta.isIncremental &&
+                  eftLogsLastScanMeta.skippedOlderSessions > 0 &&
+                  rememberedLogsFolderHandle
+                "
+                class="flex justify-end"
+              >
+                <UButton
+                  size="xs"
+                  color="neutral"
+                  variant="soft"
+                  :disabled="eftLogsIsImporting"
+                  @click="handleSyncRememberedEftLogs({ full: true })"
+                >
+                  {{ $t('settings.log_import.full_rescan_button') }}
+                </UButton>
+              </div>
+              <details v-if="eftLogsDelta.totalNewChanges > 0" class="text-xs">
+                <summary class="text-info-300 cursor-pointer font-medium">
+                  {{
+                    $t('settings.log_import.view_changing_quests', {
+                      count: eftLogsDelta.totalNewChanges,
+                    })
+                  }}
+                </summary>
+                <div class="mt-2 max-h-48 space-y-2 overflow-y-auto pr-1">
+                  <div v-if="eftLogsDelta.newCompleted.length > 0">
+                    <p class="text-success-400 mb-1 font-semibold">
+                      {{ $t('settings.log_import.states.completed') }}
+                    </p>
+                    <ul class="text-surface-200 list-disc space-y-0.5 pl-4">
+                      <li
+                        v-for="task in eftLogsDelta.newCompleted.slice(0, 50)"
+                        :key="`delta-c-${task.mode}-${task.id}`"
+                      >
+                        {{ task.name }}
+                      </li>
+                    </ul>
+                  </div>
+                  <div v-if="eftLogsDelta.newStarted.length > 0">
+                    <p class="text-info-400 mb-1 font-semibold">
+                      {{ $t('settings.log_import.states.started') }}
+                    </p>
+                    <ul class="text-surface-200 list-disc space-y-0.5 pl-4">
+                      <li
+                        v-for="task in eftLogsDelta.newStarted.slice(0, 50)"
+                        :key="`delta-s-${task.mode}-${task.id}`"
+                      >
+                        {{ task.name }}
+                      </li>
+                    </ul>
+                  </div>
+                  <div v-if="eftLogsDelta.newFailed.length > 0">
+                    <p class="text-warning-400 mb-1 font-semibold">
+                      {{ $t('settings.log_import.states.failed') }}
+                    </p>
+                    <ul class="text-surface-200 list-disc space-y-0.5 pl-4">
+                      <li
+                        v-for="task in eftLogsDelta.newFailed.slice(0, 50)"
+                        :key="`delta-f-${task.mode}-${task.id}`"
+                      >
+                        {{ task.name }}
+                      </li>
+                    </ul>
+                  </div>
+                </div>
+              </details>
+            </div>
+            <div v-if="eftLogsAvailableVersions.length > 0" class="space-y-1">
               <div class="flex items-center gap-1">
                 <label class="text-surface-200 text-sm font-semibold">
                   {{ $t('settings.log_import.version_filter_label') }}
@@ -429,126 +614,130 @@
               </p>
             </div>
             <EftLogImportControls
+              v-if="(eftLogsPreview.events ?? []).length > 0"
               :model-value="eftLogsSelection"
               :events="eftLogsPreview.events ?? []"
               :target-mode="eftLogsTargetMode"
               :disabled="eftLogsEditLocked"
               @update:model-value="setEftLogsSelection"
             />
-            <div
-              class="bg-surface-900/80 divide-surface-700 border-line divide-y rounded-md border"
-            >
-              <div class="flex items-center justify-between px-3 py-2">
-                <span class="text-surface-400 text-xs">
-                  {{ $t('settings.log_import.source_file') }}
-                </span>
-                <span class="text-surface-100 text-sm font-semibold">
-                  {{ eftLogsPreview.sourceFileName }}
-                </span>
+            <details class="bg-surface-900/80 border-line rounded-md border">
+              <summary class="text-surface-300 cursor-pointer px-3 py-2 text-xs font-semibold">
+                {{ $t('settings.log_import.scan_details_label') }}
+              </summary>
+              <div class="divide-surface-700 border-line divide-y border-t">
+                <div class="flex items-center justify-between px-3 py-2">
+                  <span class="text-surface-400 text-xs">
+                    {{ $t('settings.log_import.source_file') }}
+                  </span>
+                  <span class="text-surface-100 text-sm font-semibold">
+                    {{ eftLogsPreview.sourceFileName }}
+                  </span>
+                </div>
+                <div class="flex items-center justify-between px-3 py-2">
+                  <span class="text-surface-400 inline-flex items-center gap-1 text-xs">
+                    {{ $t('settings.log_import.logs_scanned') }}
+                    <UTooltip :text="$t('settings.log_import.logs_scanned_tooltip')">
+                      <UIcon name="i-mdi-information" class="text-surface-500 h-3.5 w-3.5" />
+                    </UTooltip>
+                  </span>
+                  <span class="text-surface-100 text-sm font-semibold">
+                    {{ eftLogsPreview.filesParsed }}
+                  </span>
+                </div>
+                <div class="flex items-center justify-between px-3 py-2">
+                  <span class="text-surface-400 inline-flex items-center gap-1 text-xs">
+                    {{ $t('settings.log_import.entries_scanned') }}
+                    <UTooltip :text="$t('settings.log_import.entries_scanned_tooltip')">
+                      <UIcon name="i-mdi-information" class="text-surface-500 h-3.5 w-3.5" />
+                    </UTooltip>
+                  </span>
+                  <span class="text-surface-100 text-sm font-semibold">
+                    {{ eftLogsPreview.scannedEntries }}
+                  </span>
+                </div>
+                <div class="flex items-center justify-between px-3 py-2">
+                  <span class="text-surface-400 inline-flex items-center gap-1 text-xs">
+                    {{ $t('settings.log_import.chat_messages') }}
+                    <UTooltip :text="$t('settings.log_import.chat_messages_tooltip')">
+                      <UIcon name="i-mdi-information" class="text-surface-500 h-3.5 w-3.5" />
+                    </UTooltip>
+                  </span>
+                  <span class="text-surface-100 text-sm font-semibold">
+                    {{ eftLogsPreview.chatMessageCount }}
+                  </span>
+                </div>
+                <div class="flex items-center justify-between px-3 py-2">
+                  <span class="text-surface-400 inline-flex items-center gap-1 text-xs">
+                    {{ $t('settings.log_import.completion_events') }}
+                    <UTooltip :text="$t('settings.log_import.completion_events_tooltip')">
+                      <UIcon name="i-mdi-information" class="text-surface-500 h-3.5 w-3.5" />
+                    </UTooltip>
+                  </span>
+                  <span class="text-surface-100 text-sm font-semibold">
+                    {{ eftLogsPreview.dedupedCompletionEventCount }}
+                  </span>
+                </div>
+                <div class="flex items-center justify-between px-3 py-2">
+                  <span class="text-surface-400 inline-flex items-center gap-1 text-xs">
+                    {{ $t('settings.log_import.started_events') }}
+                    <UTooltip :text="$t('settings.log_import.started_events_tooltip')">
+                      <UIcon name="i-mdi-information" class="text-surface-500 h-3.5 w-3.5" />
+                    </UTooltip>
+                  </span>
+                  <span class="text-surface-100 text-sm font-semibold">
+                    {{ eftLogsPreview.dedupedStartedEventCount }}
+                  </span>
+                </div>
+                <div class="flex items-center justify-between px-3 py-2">
+                  <span class="text-surface-400 inline-flex items-center gap-1 text-xs">
+                    {{ $t('settings.log_import.matched_tasks') }}
+                    <UTooltip :text="$t('settings.log_import.matched_tasks_tooltip')">
+                      <UIcon name="i-mdi-information" class="text-surface-500 h-3.5 w-3.5" />
+                    </UTooltip>
+                  </span>
+                  <span class="text-surface-100 text-sm font-semibold">
+                    {{ eftLogsCompletedCount }}
+                  </span>
+                </div>
+                <div class="flex items-center justify-between px-3 py-2">
+                  <span class="text-surface-400 inline-flex items-center gap-1 text-xs">
+                    {{ $t('settings.log_import.matched_started_tasks') }}
+                    <UTooltip :text="$t('settings.log_import.matched_started_tasks_tooltip')">
+                      <UIcon name="i-mdi-information" class="text-surface-500 h-3.5 w-3.5" />
+                    </UTooltip>
+                  </span>
+                  <span class="text-surface-100 text-sm font-semibold">
+                    {{ eftLogsActiveCount }}
+                  </span>
+                </div>
+                <div class="flex items-center justify-between px-3 py-2">
+                  <span class="text-surface-400 inline-flex items-center gap-1 text-xs">
+                    {{ $t('settings.log_import.detected_mode') }}
+                    <UTooltip :text="$t('settings.log_import.detected_mode_tooltip')">
+                      <UIcon name="i-mdi-information" class="text-surface-500 h-3.5 w-3.5" />
+                    </UTooltip>
+                  </span>
+                  <span class="text-surface-100 text-sm font-semibold">
+                    {{ eftLogsModeSummaryLabel }}
+                  </span>
+                </div>
+                <div
+                  v-if="eftLogsUnknownCount > 0"
+                  class="flex items-center justify-between px-3 py-2"
+                >
+                  <span class="text-surface-400 inline-flex items-center gap-1 text-xs">
+                    {{ $t('settings.log_import.unknown_mode_events') }}
+                    <UTooltip :text="$t('settings.log_import.unknown_mode_events_tooltip')">
+                      <UIcon name="i-mdi-information" class="text-surface-500 h-3.5 w-3.5" />
+                    </UTooltip>
+                  </span>
+                  <span class="text-surface-100 text-sm font-semibold">
+                    {{ eftLogsUnknownCount }}
+                  </span>
+                </div>
               </div>
-              <div class="flex items-center justify-between px-3 py-2">
-                <span class="text-surface-400 inline-flex items-center gap-1 text-xs">
-                  {{ $t('settings.log_import.logs_scanned') }}
-                  <UTooltip :text="$t('settings.log_import.logs_scanned_tooltip')">
-                    <UIcon name="i-mdi-information" class="text-surface-500 h-3.5 w-3.5" />
-                  </UTooltip>
-                </span>
-                <span class="text-surface-100 text-sm font-semibold">
-                  {{ eftLogsPreview.filesParsed }}
-                </span>
-              </div>
-              <div class="flex items-center justify-between px-3 py-2">
-                <span class="text-surface-400 inline-flex items-center gap-1 text-xs">
-                  {{ $t('settings.log_import.entries_scanned') }}
-                  <UTooltip :text="$t('settings.log_import.entries_scanned_tooltip')">
-                    <UIcon name="i-mdi-information" class="text-surface-500 h-3.5 w-3.5" />
-                  </UTooltip>
-                </span>
-                <span class="text-surface-100 text-sm font-semibold">
-                  {{ eftLogsPreview.scannedEntries }}
-                </span>
-              </div>
-              <div class="flex items-center justify-between px-3 py-2">
-                <span class="text-surface-400 inline-flex items-center gap-1 text-xs">
-                  {{ $t('settings.log_import.chat_messages') }}
-                  <UTooltip :text="$t('settings.log_import.chat_messages_tooltip')">
-                    <UIcon name="i-mdi-information" class="text-surface-500 h-3.5 w-3.5" />
-                  </UTooltip>
-                </span>
-                <span class="text-surface-100 text-sm font-semibold">
-                  {{ eftLogsPreview.chatMessageCount }}
-                </span>
-              </div>
-              <div class="flex items-center justify-between px-3 py-2">
-                <span class="text-surface-400 inline-flex items-center gap-1 text-xs">
-                  {{ $t('settings.log_import.completion_events') }}
-                  <UTooltip :text="$t('settings.log_import.completion_events_tooltip')">
-                    <UIcon name="i-mdi-information" class="text-surface-500 h-3.5 w-3.5" />
-                  </UTooltip>
-                </span>
-                <span class="text-surface-100 text-sm font-semibold">
-                  {{ eftLogsPreview.dedupedCompletionEventCount }}
-                </span>
-              </div>
-              <div class="flex items-center justify-between px-3 py-2">
-                <span class="text-surface-400 inline-flex items-center gap-1 text-xs">
-                  {{ $t('settings.log_import.started_events') }}
-                  <UTooltip :text="$t('settings.log_import.started_events_tooltip')">
-                    <UIcon name="i-mdi-information" class="text-surface-500 h-3.5 w-3.5" />
-                  </UTooltip>
-                </span>
-                <span class="text-surface-100 text-sm font-semibold">
-                  {{ eftLogsPreview.dedupedStartedEventCount }}
-                </span>
-              </div>
-              <div class="flex items-center justify-between px-3 py-2">
-                <span class="text-surface-400 inline-flex items-center gap-1 text-xs">
-                  {{ $t('settings.log_import.matched_tasks') }}
-                  <UTooltip :text="$t('settings.log_import.matched_tasks_tooltip')">
-                    <UIcon name="i-mdi-information" class="text-surface-500 h-3.5 w-3.5" />
-                  </UTooltip>
-                </span>
-                <span class="text-surface-100 text-sm font-semibold">
-                  {{ eftLogsCompletedCount }}
-                </span>
-              </div>
-              <div class="flex items-center justify-between px-3 py-2">
-                <span class="text-surface-400 inline-flex items-center gap-1 text-xs">
-                  {{ $t('settings.log_import.matched_started_tasks') }}
-                  <UTooltip :text="$t('settings.log_import.matched_started_tasks_tooltip')">
-                    <UIcon name="i-mdi-information" class="text-surface-500 h-3.5 w-3.5" />
-                  </UTooltip>
-                </span>
-                <span class="text-surface-100 text-sm font-semibold">
-                  {{ eftLogsActiveCount }}
-                </span>
-              </div>
-              <div class="flex items-center justify-between px-3 py-2">
-                <span class="text-surface-400 inline-flex items-center gap-1 text-xs">
-                  {{ $t('settings.log_import.detected_mode') }}
-                  <UTooltip :text="$t('settings.log_import.detected_mode_tooltip')">
-                    <UIcon name="i-mdi-information" class="text-surface-500 h-3.5 w-3.5" />
-                  </UTooltip>
-                </span>
-                <span class="text-surface-100 text-sm font-semibold">
-                  {{ eftLogsModeSummaryLabel }}
-                </span>
-              </div>
-              <div
-                v-if="eftLogsUnknownCount > 0"
-                class="flex items-center justify-between px-3 py-2"
-              >
-                <span class="text-surface-400 inline-flex items-center gap-1 text-xs">
-                  {{ $t('settings.log_import.unknown_mode_events') }}
-                  <UTooltip :text="$t('settings.log_import.unknown_mode_events_tooltip')">
-                    <UIcon name="i-mdi-information" class="text-surface-500 h-3.5 w-3.5" />
-                  </UTooltip>
-                </span>
-                <span class="text-surface-100 text-sm font-semibold">
-                  {{ eftLogsUnknownCount }}
-                </span>
-              </div>
-            </div>
+            </details>
             <div v-if="eftLogsUnknownCount > 0" class="space-y-1">
               <p class="text-surface-200 text-sm font-semibold">
                 {{ $t('settings.log_import.unknown_mode_event_details') }}
@@ -988,7 +1177,12 @@
   import FactionBadge from '@/components/FactionBadge.vue';
   import GameModeBadge from '@/components/GameModeBadge.vue';
   import GenericCard from '@/components/ui/GenericCard.vue';
+  import { eftLogAccountSuffix, useEftLogAccountNames } from '@/composables/useEftLogAccountNames';
   import { useProgressImportBlocked } from '@/composables/useGameModeSwitch';
+  import {
+    useRememberedEftLogsFolder,
+    type EftLogsDirectoryHandle,
+  } from '@/composables/useRememberedEftLogsFolder';
   import { useTurnstileWidget } from '@/composables/useTurnstile';
   import BugReportCard from '@/features/settings/BugReportCard.vue';
   import EftLogDropzone from '@/features/settings/EftLogDropzone.vue';
@@ -1018,6 +1212,7 @@
     sortSkillsByGameOrder,
     type GameMode,
   } from '@/utils/constants';
+  import { computeEftLogsImportDelta } from '@/utils/eftLogImportDelta';
   import { hasInvalidEftLogCutoff, selectEftImportEvents } from '@/utils/eftLogImportSelection';
   import {
     hasOutsideSeasonEvents,
@@ -1236,14 +1431,62 @@
     importError: eftLogsImportError,
     isParsing: eftLogsIsParsing,
     parseProgress: eftLogsParseProgress,
+    lastScanMeta: eftLogsSessionScanMeta,
     parseFiles: parseEftLogsFiles,
+    parseDirectoryHandle: parseEftLogsDirectoryHandle,
     setIncludedVersions: setEftLogsIncludedVersions,
     setAccount: setEftLogsAccount,
     selection: eftLogsSelection,
     setSelection: setEftLogsSelection,
+    getCatalogTasks: getEftLogsCatalogTasks,
     confirmImport: confirmEftLogsImport,
     reset: resetEftLogsImport,
   } = dataManagementSession.eftLogs;
+  const eftLogsLastScanMeta = computed(
+    () =>
+      eftLogsSessionScanMeta?.value ?? {
+        isIncremental: false,
+        skippedOlderSessions: 0,
+        totalSessionFolders: 0,
+      }
+  );
+  const rememberedLogsFolder = useRememberedEftLogsFolder();
+  const accountNames = useEftLogAccountNames(() => rememberedLogsFolder.prefs.value.accountAliases);
+  const rememberedLogsFolderSupported = computed(() => rememberedLogsFolder.supported.value);
+  const rememberedLogsFolderHandle = computed(() => rememberedLogsFolder.directory.value);
+  const rememberedLogsFolderName = computed(
+    () => rememberedLogsFolder.directory.value?.name ?? null
+  );
+  const rememberedLogsPermissionState = computed(() => rememberedLogsFolder.permissionState.value);
+  const rememberedLogsFolderBusy = computed(() => rememberedLogsFolder.busy.value);
+  const eftLogsPermissionDenied = ref(false);
+  const editingAccountAlias = ref(false);
+  const accountAliasDraft = ref('');
+  const eftLogsFolderAlert = computed(() => {
+    if (eftLogsPermissionDenied.value) return t('settings.log_import.folder_access_denied');
+    if (rememberedLogsFolder.error.value) return t('settings.log_import.folder_storage_error');
+    return null;
+  });
+  const rememberedLogsLastSyncedLabel = computed(() => {
+    const ts = rememberedLogsFolder.prefs.value.lastSyncedAt;
+    return ts ? t('settings.log_import.last_synced_label', { time: formatDate(ts) }) : null;
+  });
+  const rememberedLogsAccountLabel = computed(() => {
+    const pinnedId = rememberedLogsFolder.prefs.value.pinnedAccountId;
+    if (!pinnedId || pinnedId === UNIDENTIFIED_LOG_ACCOUNT) return null;
+    return formatIdentifiedAccountName(pinnedId);
+  });
+  onMounted(() => {
+    if (rememberedLogsFolder.supported.value) void rememberedLogsFolder.load();
+  });
+  watch(
+    () => eftLogsPreview.value?.availableAccounts,
+    (accounts) => {
+      if (!accounts?.length) return;
+      void accountNames.resolveAccounts(accounts.map((account) => account.id));
+    },
+    { immediate: true }
+  );
   const eftLogsEditLocked = computed(() => eftLogsIsImporting.value || eftLogsNeedsSaveRetry.value);
   const eftLogsSelectionInvalid = computed(() =>
     eftLogsNeedsSaveRetry.value
@@ -1260,6 +1503,7 @@
   const eftLogsTargetMode = ref<GameMode>();
   watch([eftLogsImportState, () => eftLogsPreview.value?.selectedAccount], () => {
     eftLogsTargetMode.value = undefined;
+    editingAccountAlias.value = false;
   });
   const eftLogsDisabledTargetModes = computed(() =>
     GAME_MODE_VALUES.filter(
@@ -1745,6 +1989,60 @@
     resetTurnstile();
     resetTarkovDevImportState();
   }
+  async function parseEftLogsFromDirectory(
+    handle: EftLogsDirectoryHandle,
+    options: { full: boolean }
+  ) {
+    if (!parseEftLogsDirectoryHandle) return;
+    const since = options.full
+      ? undefined
+      : (rememberedLogsFolder.prefs.value.lastSyncedAt ?? undefined);
+    await parseEftLogsDirectoryHandle(handle, {
+      since,
+      preferredAccountId: rememberedLogsFolder.prefs.value.pinnedAccountId,
+      isIncremental: !options.full && since !== undefined,
+    });
+    if (shouldShowEftLogsCleanupHelpToast.value) {
+      toast.add({
+        title: t('settings.log_import.cleared_logs_toast_title'),
+        description: t('settings.log_import.cleared_logs_toast_description'),
+        color: 'info',
+      });
+    }
+  }
+  async function handleLinkEftLogsFolder(remember: boolean) {
+    if (isAnyImportActive.value) return;
+    eftLogsPermissionDenied.value = false;
+    try {
+      const handle = await rememberedLogsFolder.pickFolder({ remember });
+      if (!handle) return;
+      await parseEftLogsFromDirectory(handle, { full: true });
+    } catch (err) {
+      logger.error('DataManagementCard: handleLinkEftLogsFolder failed', err);
+    }
+  }
+  async function handleChangeEftLogsFolder(remember: boolean) {
+    await handleLinkEftLogsFolder(remember);
+  }
+  async function handleSyncRememberedEftLogs(options: { full: boolean }) {
+    const handle = rememberedLogsFolder.directory.value;
+    if (!handle || isAnyImportActive.value) return;
+    eftLogsPermissionDenied.value = false;
+    try {
+      const granted = await rememberedLogsFolder.ensureReadPermission(handle);
+      if (!granted) {
+        eftLogsPermissionDenied.value = true;
+        return;
+      }
+      await parseEftLogsFromDirectory(handle, options);
+    } catch (err) {
+      logger.error('DataManagementCard: handleSyncRememberedEftLogs failed', err);
+    }
+  }
+  async function handleForgetEftLogsFolder() {
+    eftLogsPermissionDenied.value = false;
+    await rememberedLogsFolder.forget();
+  }
   async function handleEftLogsFiles(files: File[]) {
     try {
       if (files.length === 0 || isAnyImportActive.value) return;
@@ -1793,8 +2091,15 @@
   }
   async function handleEftLogsConfirm() {
     if (eftLogsDestinationError.value) return;
+    const selectedAccount = eftLogsPreview.value?.selectedAccount ?? null;
     try {
       await confirmEftLogsImport(eftLogsTargetMode.value ?? currentImportableMode());
+      if (eftLogsImportState.value === 'success') {
+        if (rememberedLogsFolder.directory.value) rememberedLogsFolder.recordLastSynced();
+        if (selectedAccount && selectedAccount !== UNIDENTIFIED_LOG_ACCOUNT) {
+          rememberedLogsFolder.setPinnedAccount(selectedAccount);
+        }
+      }
     } catch (err) {
       logger.error(
         'DataManagementCard: confirmEftLogsImport failed',
@@ -1804,14 +2109,23 @@
       return;
     }
   }
-  /** Labels accounts by a short ID suffix only, so full account identifiers never reach the UI. */
+  function formatIdentifiedAccountName(accountId: string): string {
+    const resolved = accountNames.resolve(accountId);
+    const suffix = eftLogAccountSuffix(accountId);
+    return resolved
+      ? t('settings.log_import.account_with_name', { name: resolved.nickname, suffix })
+      : t('settings.log_import.account_label', { suffix });
+  }
+  /** Labels accounts by resolved nickname and short ID suffix only, never exposing full UIDs. */
   function formatEftLogsAccountLabel(account: EftLogAccountSummary): string {
     const name =
       account.id === UNIDENTIFIED_LOG_ACCOUNT
         ? t('settings.log_import.account_unidentified')
-        : t('settings.log_import.account_label', { suffix: account.id.slice(-4) });
+        : formatIdentifiedAccountName(account.id);
+    const modes = (account.modes ?? []).map((mode) => t(getGameModeLabel(mode))).join(', ');
+    const modePart = modes ? ` · ${modes}` : '';
     const lastSeen = account.lastSeen === null ? '' : ` · ${formatDate(account.lastSeen)}`;
-    return `${name} (${account.sessionCount})${lastSeen}`;
+    return `${name}${modePart} (${account.sessionCount})${lastSeen}`;
   }
   const eftLogsAccountItems = computed(() =>
     (eftLogsPreview.value?.availableAccounts ?? []).map((account) => ({
@@ -1819,6 +2133,37 @@
       label: formatEftLogsAccountLabel(account),
     }))
   );
+  const selectedIdentifiedAccount = computed(() => {
+    const selected = eftLogsPreview.value?.selectedAccount;
+    if (!selected || selected === UNIDENTIFIED_LOG_ACCOUNT) return null;
+    return (
+      eftLogsPreview.value?.availableAccounts?.find((account) => account.id === selected) ?? null
+    );
+  });
+  const eftLogsSelectedAccountBadge = computed(() => {
+    const account = selectedIdentifiedAccount.value;
+    if (!account) return null;
+    const base = formatIdentifiedAccountName(account.id);
+    const resolved = accountNames.resolve(account.id);
+    const badges: string[] = [];
+    if (resolved?.source === 'linked') badges.push(t('settings.log_import.account_linked_badge'));
+    if (rememberedLogsFolder.prefs.value.pinnedAccountId === account.id) {
+      badges.push(t('settings.log_import.account_pinned_badge'));
+    }
+    return badges.length > 0 ? `${base} (${badges.join(' · ')})` : base;
+  });
+  function beginEditAccountAlias() {
+    const account = selectedIdentifiedAccount.value;
+    if (!account) return;
+    accountAliasDraft.value = rememberedLogsFolder.prefs.value.accountAliases[account.id] ?? '';
+    editingAccountAlias.value = true;
+  }
+  function saveAccountAlias() {
+    const account = selectedIdentifiedAccount.value;
+    if (!account) return;
+    rememberedLogsFolder.setAccountAlias(account.id, accountAliasDraft.value);
+    editingAccountAlias.value = false;
+  }
   const eftUnknownVersionKey = 'unknown';
   function formatEftLogsVersionLabel(version: string): string {
     const versionLabel =
@@ -1896,6 +2241,31 @@
   const eftLogsFailedCount = computed(
     () => eftLogsEffectiveEvents.value.filter((event) => event.status === 'failed').length
   );
+  function readModeTaskCompletions(mode: GameMode) {
+    const stateCompletions = tarkovStore.$state?.[mode]?.taskCompletions;
+    if (stateCompletions) return stateCompletions;
+    if (mode === GAME_MODES.PVP) return tarkovStore.getPvPProgressData?.()?.taskCompletions;
+    if (mode === GAME_MODES.PVE) return tarkovStore.getPvEProgressData?.()?.taskCompletions;
+    return undefined;
+  }
+  const eftLogsDelta = computed(() => {
+    const catalogsByMode = Object.fromEntries(
+      GAME_MODE_VALUES.map((mode) => [
+        mode,
+        getEftLogsCatalogTasks ? getEftLogsCatalogTasks(mode) : (metadataStore.tasks ?? []),
+      ])
+    );
+    const completionsByMode = Object.fromEntries(
+      GAME_MODE_VALUES.map((mode) => [mode, readModeTaskCompletions(mode)])
+    );
+    return computeEftLogsImportDelta({
+      events: eftLogsPreview.value?.events ?? [],
+      selection: eftLogsSelection.value,
+      targetMode: eftLogsTargetMode.value,
+      catalogsByMode,
+      completionsByMode,
+    });
+  });
   const eftLogsAvailableVersions = computed(() => eftLogsPreview.value?.availableVersions ?? []);
   const eftLogsIncludedVersions = computed(() => eftLogsPreview.value?.includedVersions ?? []);
   const eftLogsVersionSessionCounts = computed(
