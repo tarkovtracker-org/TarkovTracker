@@ -921,10 +921,10 @@ const resolveHandleDefaultMode = async (
   handle: string,
   userId: string
 ): Promise<GameMode> => {
-  const cached = await readCachedHandleDefaultMode(cache, handle);
+  const cached = await readCachedHandleDefaultMode(cache, handle, userId);
   if (cached) return cached;
   const mode = await resolveDefaultSharedMode(restFetch, userId);
-  await writeCachedHandleDefaultMode(cache, handle, mode);
+  await writeCachedHandleDefaultMode(cache, handle, userId, mode);
   return mode;
 };
 export default defineEventHandler(async (event) => {

@@ -312,10 +312,11 @@ Shared profile progress is cached per profile, mode, season and visibility — n
 shared link serves one recorded read to every visitor. Short links cache the handle to account and
 default-mode lookups for the same TTL, and skip requester auth resolution because they never return
 owner-only fields. Owner payloads keep their own cache entry and are never served from the public
-one. Every cache hit re-reads mode visibility — and sharing preferences whenever a display name or
-a short link is involved — before returning anything, so a mode that is no longer public answers 404
-and a short link whose Streamer Mode turned on answers 404 without waiting for expiry. Because
-visibility is re-checked per request, only the recorded progress itself can be up to
+one. Every cache hit re-reads mode visibility — and sharing preferences whenever a public display
+name or a short link is involved — before returning anything, so a mode that is no longer public
+answers 404 and a short link whose Streamer Mode turned on answers 404 without waiting for expiry.
+Owner entries skip the preference read because the owner always sees their own name. Because
+visibility is re-checked per request, the cached progress and game-edition metadata can be up to
 `NUXT_SHARED_PROFILE_CACHE_TTL_MS` old; a short link can likewise keep resolving its previous
 account or default mode for that long after a handle or sharing change.
 

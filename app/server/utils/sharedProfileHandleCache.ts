@@ -26,12 +26,10 @@ const logCacheFailure = ({
 };
 const readCachedHandleValue = async <T>(
   context: SharedProfileHandleCacheContext,
-  kind: 'user' | 'mode',
-  handle: string,
+  key: string,
   isValid: (value: unknown) => value is T
 ): Promise<T | null> => {
   if (!context.enabled) return null;
-  const key = `${kind}:${handle}`;
   const value = await readSharedCache<unknown>(
     context.cache,
     HANDLE_CACHE_PREFIX,
@@ -42,15 +40,14 @@ const readCachedHandleValue = async <T>(
 };
 const writeCachedHandleValue = async (
   context: SharedProfileHandleCacheContext,
-  kind: 'user' | 'mode',
-  handle: string,
+  key: string,
   value: string
 ): Promise<void> => {
   if (!context.enabled) return;
   await writeSharedCache(
     context.cache,
     HANDLE_CACHE_PREFIX,
-    `${kind}:${handle}`,
+    key,
     value,
     context.ttlMs,
     logCacheFailure
@@ -60,19 +57,22 @@ const writeCachedHandleValue = async (
 export const readCachedHandleUserId = (
   context: SharedProfileHandleCacheContext,
   handle: string
-): Promise<string | null> => readCachedHandleValue(context, 'user', handle, isProfileUserId);
+): Promise<string | null> => readCachedHandleValue(context, `user:${handle}`, isProfileUserId);
 export const writeCachedHandleUserId = (
   context: SharedProfileHandleCacheContext,
   handle: string,
   userId: string
-): Promise<void> => writeCachedHandleValue(context, 'user', handle, userId);
-/** Short-link default mode; refreshed by the shared profile TTL after visibility changes. */
+): Promise<void> => writeCachedHandleValue(context, `user:${handle}`, userId);
+/** Short-link default mode, scoped to the resolved account so a reclaimed handle cannot reuse it. */
 export const readCachedHandleDefaultMode = (
   context: SharedProfileHandleCacheContext,
-  handle: string
-): Promise<GameMode | null> => readCachedHandleValue(context, 'mode', handle, isGameMode);
+  handle: string,
+  userId: string
+): Promise<GameMode | null> =>
+  readCachedHandleValue(context, `mode:${handle}:${userId}`, isGameMode);
 export const writeCachedHandleDefaultMode = (
   context: SharedProfileHandleCacheContext,
   handle: string,
+  userId: string,
   mode: GameMode
-): Promise<void> => writeCachedHandleValue(context, 'mode', handle, mode);
+): Promise<void> => writeCachedHandleValue(context, `mode:${handle}:${userId}`, mode);

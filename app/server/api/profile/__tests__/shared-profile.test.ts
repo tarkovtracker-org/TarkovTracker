@@ -80,6 +80,7 @@ const VIEWER_IDS: Record<string, string> = {
 type CachedProfileState = {
   defaultMode: string;
   handleLookups: number;
+  handleUserId: string;
   modeLookups: number;
   profilePublic: boolean;
   profileReads: number;
@@ -90,6 +91,7 @@ const createCachedProfileState = (
 ): CachedProfileState => ({
   defaultMode: 'pvp',
   handleLookups: 0,
+  handleUserId: PROFILE_ID,
   modeLookups: 0,
   profilePublic: true,
   profileReads: 0,
@@ -105,7 +107,7 @@ const createCachedProfileFetch =
     }
     if (url.includes('/rest/v1/profile_handles?')) {
       state.handleLookups += 1;
-      return { ok: true, json: async () => [{ user_id: PROFILE_ID }] };
+      return { ok: true, json: async () => [{ user_id: state.handleUserId }] };
     }
     if (url.includes('profile_public=is.true')) {
       state.modeLookups += 1;
@@ -125,15 +127,15 @@ const createCachedProfileFetch =
     }
     throw new Error(`Unexpected test request: ${url}`);
   };
-const withSharedProfileCache = async (run: () => Promise<void>) => {
+const withSharedProfileCache = async (run: (entries: Map<string, Response>) => Promise<void>) => {
   const originalNodeEnv = process.env.NODE_ENV;
   process.env.NODE_ENV = 'development';
   runtimeConfig.sharedProfileCacheTtlMs = 15000;
   runtimeConfig.sharedProfileRateLimitPerMinute = 1000;
   vi.resetModules();
-  stubEdgeCache();
+  const entries = stubEdgeCache();
   try {
-    await run();
+    await run(entries);
   } finally {
     if (originalNodeEnv === undefined) delete process.env.NODE_ENV;
     else process.env.NODE_ENV = originalNodeEnv;
@@ -1183,6 +1185,25 @@ describe('Shared Profile API', () => {
       expect(state.handleLookups).toBe(1);
       expect(state.modeLookups).toBe(1);
       expect(state.profileReads).toBe(2);
+    });
+  });
+  it('resolves the default mode again after a short link changes account', async () => {
+    await withSharedProfileCache(async (entries) => {
+      const state = createCachedProfileState();
+      requestShortLink('default');
+      mockFetch.mockImplementation(createCachedProfileFetch(state));
+      const { default: handler } = await import('@/server/api/profile/[userId]/[mode].get');
+      await handler(mockEvent as H3Event);
+      expect(state.modeLookups).toBe(1);
+      for (const key of [...entries.keys()]) {
+        if (key.includes('user%3Arat_one')) entries.delete(key);
+      }
+      state.handleUserId = '44444444-4444-4444-8444-444444444444';
+      state.defaultMode = 'pve';
+      const reclaimed = await handler(mockEvent as H3Event);
+      expect(reclaimed).toMatchObject({ mode: 'pve', visibility: 'public' });
+      expect(reclaimed).not.toHaveProperty('userId');
+      expect(state.modeLookups).toBe(2);
     });
   });
   it('skips requester auth resolution for short links', async () => {
