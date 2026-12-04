@@ -39,6 +39,9 @@ describe('profile shell paths', () => {
   it.each(['pvp', 'pve', 'seasonal'])('accepts %s profiles', (mode) => {
     expect(isPublicProfileShellPath(`/profile/${uuid}/${mode}`)).toBe(true);
   });
+  it.each(['%70vp', 'pv%70'])('accepts the edge normalization of %s', (mode) => {
+    expect(isPublicProfileShellPath(`/profile/${uuid}/${mode}`)).toBe(true);
+  });
   it('accepts uppercase UUID hex', () => {
     expect(isPublicProfileShellPath('/profile/AAAAAAAA-AAAA-4AAA-8AAA-AAAAAAAAAAAA/pvp')).toBe(
       true
@@ -56,7 +59,7 @@ describe('profile shell paths', () => {
     `/PROFILE/${uuid}/pvp`,
     `/profile/${uuid}/pvp-season`,
     `/profile/${uuid}%2fpvp`,
-    `/profile/${uuid}/%70vp`,
+    `/profile/${uuid}/%2570vp`,
     `/profile/${uuid}/pvp?mode=pve`,
     '/profile/not-a-uuid/pvp',
   ])('rejects %s', (path) => {
