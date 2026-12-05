@@ -419,6 +419,7 @@ Destination catalogs determine task eligibility and objective counts, and the or
 mode is restored. Application is not transactional across modes:
 failures explicitly warn that some progress may remain applied. Users can select the same logs
 to retry; state-setting operations preserve successful completions.
+Season 1 ends at 12:00 UTC on December 7, 2026, per [Battlestate’s shutdown announcement](https://t.me/escapefromtarkovEN/7033).
 Seasonal events outside the active season are skipped; assigning unresolved out-of-season
 events to Seasonal is blocked. Preview counts exclude those events and the shared confirmation
 guard shows the date warning and disables confirmation immediately for an invalid selection.

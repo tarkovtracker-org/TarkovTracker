@@ -516,7 +516,7 @@ describe('documented log formats and state history', () => {
     }
   });
   it('excludes Seasonal history before the active season and at its end boundary', () => {
-    const seasonEnd = Date.parse('2026-12-07T09:00:00.000Z');
+    const seasonEnd = Date.parse('2026-12-07T12:00:00.000Z');
     const result = parseEftLogsForQuestImport(
       [
         {
@@ -550,9 +550,9 @@ describe('notification replays', () => {
   const notification = (id: string, type: number, original: string, received: string) =>
     `${received}|Info|notifications|Got notification | ChatMessageReceived\n${JSON.stringify({ eventId: id, message: { type, templateId: quest, dt: Date.parse(original) / 1000 } })}\n`;
   it('applies the Seasonal cutoff to the original event time during a later import', () => {
-    const beforeEnd = '2026-12-07T08:59:59.999Z';
-    const end = '2026-12-07T09:00:00.000Z';
-    const received = '2026-12-07 09:05:00.000';
+    const beforeEnd = '2026-12-07T11:59:59.999Z';
+    const end = '2026-12-07T12:00:00.000Z';
+    const received = '2026-12-07 12:05:00.000';
     const files = [
       {
         name: 'log_seasonal/application.log',

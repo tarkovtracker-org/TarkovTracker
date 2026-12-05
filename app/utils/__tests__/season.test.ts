@@ -10,7 +10,10 @@ const seasonMigration = readFileSync(
   'utf8'
 );
 const seasonEndMigration = readFileSync(
-  resolve(process.cwd(), 'supabase/migrations/20261123165750_correct_kord_breach_season_end.sql'),
+  resolve(
+    process.cwd(),
+    'supabase/migrations/20261204235523_align_season_one_end_with_official_cutoff.sql'
+  ),
   'utf8'
 );
 describe('active season metadata', () => {
@@ -18,7 +21,7 @@ describe('active season metadata', () => {
     expect(ACTIVE_SEASON).toEqual({
       number: 1,
       startsOn: '2026-08-03',
-      endsAt: '2026-12-07T09:00:00.000Z',
+      endsAt: '2026-12-07T12:00:00.000Z',
     });
   });
   it('matches the database season metadata', () => {
@@ -27,16 +30,16 @@ describe('active season metadata', () => {
     const databaseEndTimestamp = ACTIVE_SEASON.endsAt.replace('T', ' ').replace('.000Z', '+00');
     expect(seasonEndMigration).toContain(`SELECT TIMESTAMPTZ '${databaseEndTimestamp}';`);
   });
-  it('matches the November 23 in-game countdown observation', () => {
-    expect(getActiveSeasonTimeRemaining(Date.parse('2026-11-23T16:44:00.000Z'))).toEqual({
-      days: 13,
-      hours: 16,
-      minutes: 16,
+  it('keeps the season active at the former cutoff', () => {
+    expect(getActiveSeasonTimeRemaining(Date.parse('2026-12-07T09:00:00.000Z'))).toEqual({
+      days: 0,
+      hours: 3,
+      minutes: 0,
       expired: false,
     });
   });
   it('marks the season expired at its exact end timestamp', () => {
-    const seasonEnd = Date.parse('2026-12-07T09:00:00.000Z');
+    const seasonEnd = Date.parse('2026-12-07T12:00:00.000Z');
     expect(getActiveSeasonTimeRemaining(seasonEnd - 1)).toEqual({
       days: 0,
       hours: 0,
