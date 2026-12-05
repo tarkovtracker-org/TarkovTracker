@@ -26,6 +26,14 @@
           />
         </div>
         <div v-else class="space-y-6 px-4 py-4">
+          <UAlert
+            icon="i-mdi-information"
+            color="info"
+            variant="soft"
+            data-testid="prestige-guidance"
+            :title="$t('settings.prestige.guidance_title')"
+            :description="$t('settings.prestige.guidance_description')"
+          />
           <section class="space-y-3">
             <div class="space-y-1">
               <p :id="currentPrestigeHeadingId" class="text-surface-100 text-sm font-semibold">
@@ -72,6 +80,12 @@
                   next: getPrestigeLabel(selectedPrestigeLevel),
                 })
               "
+            />
+            <PrestigeStartTimeField
+              :mode="currentMode"
+              :prestige-level="currentPrestigeLevel"
+              :started-at="currentPrestigeStartedAt"
+              :disabled="prestigeActionPending"
             />
           </section>
           <div class="h-px bg-white/6" />
@@ -455,9 +469,11 @@
 <script setup lang="ts">
   import GenericCard from '@/components/ui/GenericCard.vue';
   import { useWikiLink } from '@/composables/useWikiLink';
+  import PrestigeStartTimeField from '@/features/settings/PrestigeStartTimeField.vue';
   import {
     buildPrestigeRequirementRows,
     getNextPrestigeLevel,
+    readPrestigeStartedAt,
     summarizePrestigeRequirementRows,
     type PrestigeRequirementRow,
     type PrestigeRequirementStatus,
@@ -488,6 +504,9 @@
   const tarkovStore = useTarkovStore();
   const syncingCurrentPrestige = ref(false);
   const archivingPrestige = ref(false);
+  const prestigeActionPending = computed(
+    () => syncingCurrentPrestige.value || archivingPrestige.value
+  );
   const deletingPrestigeRun = ref(false);
   const historyLoading = ref(false);
   const historyError = ref('');
@@ -503,6 +522,7 @@
   const currentModeLabel = computed(() => t(getGameModeLabel(currentMode.value)));
   const currentModeProgress = computed(() => tarkovStore.getCurrentProgressData());
   const currentPrestigeLevel = computed(() => currentModeProgress.value.prestigeLevel ?? 0);
+  const currentPrestigeStartedAt = computed(() => readPrestigeStartedAt(currentModeProgress.value));
   const currentEdition = computed(() =>
     metadataStore.getEditionByValue(tarkovStore.getGameEdition())
   );

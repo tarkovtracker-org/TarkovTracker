@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { mockNuxtImport } from '@nuxt/test-utils/runtime';
 import { createPinia, setActivePinia } from 'pinia';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   clearAcknowledgedModes,
   noteRemoteProgressApplied,
@@ -522,6 +522,137 @@ describe('prestige persistence ordering', () => {
     rpc.mockRejectedValueOnce(new Error('network unavailable'));
     await expect(store.prestigePvP()).rejects.toThrow('network unavailable');
     expect(cloneProgress(store.$state)).toEqual(before);
+  });
+});
+describe('useTarkov prestige start time', () => {
+  const NOW = Date.UTC(2026, 11, 5, 12, 0, 0);
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    vi.clearAllMocks();
+    clearAcknowledgedModes();
+    supabaseContext.user.id = 'user-1';
+    supabaseContext.user.loggedIn = true;
+    rpc.mockResolvedValue({ data: null, error: null });
+    vi.useFakeTimers({ now: NOW, toFake: ['Date'] });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+  it('stamps the new run with the same instant as the archived history row', async () => {
+    const store = useTarkovStore();
+    store.$patch((state) => {
+      state.pvp.prestigeLevel = 1;
+      state.pvp.prestigeStartedAt = NOW - 86_400_000;
+    });
+    await store.prestigeMode('pvp');
+    const [, args] = rpc.mock.calls[0] as unknown as [string, Record<string, unknown>];
+    expect(args.p_created_at).toBe(new Date(NOW).toISOString());
+    expect(args.p_pvp_data).toEqual(expect.objectContaining({ prestigeStartedAt: NOW }));
+    expect(args.p_archived_progress).toEqual(
+      expect.objectContaining({ prestigeStartedAt: NOW - 86_400_000 })
+    );
+    expect(store.pvp.prestigeStartedAt).toBe(NOW);
+  });
+  it('archives straight to a higher in-game prestige level', async () => {
+    const store = useTarkovStore();
+    await store.prestigeMode('pvp', 2);
+    expect(rpc).toHaveBeenCalledWith(
+      'archive_prestige_run_and_reset_progress',
+      expect.objectContaining({ p_prestige_from: 0, p_prestige_to: 2 })
+    );
+    expect(store.pvp.prestigeLevel).toBe(2);
+  });
+  it('refuses a target level that is not above the current one', async () => {
+    const store = useTarkovStore();
+    store.$patch((state) => {
+      state.pvp.prestigeLevel = 2;
+    });
+    await expect(store.prestigeMode('pvp', 2)).rejects.toThrow(
+      'Target prestige level must be above the current level.'
+    );
+    expect(rpc).not.toHaveBeenCalled();
+  });
+  it('clears the stored start time when only the level number changes', async () => {
+    const store = useTarkovStore();
+    store.$patch((state) => {
+      state.pve.prestigeLevel = 1;
+      state.pve.prestigeStartedAt = NOW - 1000;
+    });
+    await store.syncPrestigeLevel('pve', 2);
+    expect(store.pve.prestigeLevel).toBe(2);
+    expect(store.pve.prestigeStartedAt).toBe(0);
+  });
+  it('saves an edited start time for the chosen mode only', async () => {
+    const store = useTarkovStore();
+    store.$patch((state) => {
+      state.pvp.prestigeLevel = 1;
+      state.pve.prestigeLevel = 1;
+    });
+    const snapshot = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
+    recordAcknowledgedModes('user-1', {
+      pvp: snapshot(store.pvp),
+      pve: snapshot(store.pve),
+      seasonal: snapshot(store.seasonal),
+    });
+    await store.setPrestigeStartedAt('pve', NOW - 3600_000);
+    const [, args] = rpc.mock.calls[0] as unknown as [string, { p_modes: object }];
+    expect(Object.keys(args.p_modes)).toEqual(['pve']);
+    expect(args.p_modes).toEqual({
+      pve: expect.objectContaining({ prestigeStartedAt: NOW - 3600_000 }),
+    });
+    expect(store.pve.prestigeStartedAt).toBe(NOW - 3600_000);
+    expect(store.pvp.prestigeStartedAt).toBe(0);
+  });
+  it('rejects unset, future, prestige 0, and Seasonal start times', async () => {
+    const store = useTarkovStore();
+    await expect(store.setPrestigeStartedAt('pvp', NOW - 1000)).rejects.toThrow(
+      'Prestige 0 has no run start time.'
+    );
+    store.$patch((state) => {
+      state.pvp.prestigeLevel = 1;
+    });
+    await expect(store.setPrestigeStartedAt('pvp', 0)).rejects.toThrow(
+      'A prestige start time is required.'
+    );
+    await expect(store.setPrestigeStartedAt('pvp', NOW + 3600_000)).rejects.toThrow(
+      'Prestige start time cannot be in the future.'
+    );
+    await expect(store.setPrestigeStartedAt('seasonal', NOW - 1000)).rejects.toThrow(
+      'Prestige is not supported for Seasonal PvP.'
+    );
+    expect(rpc).not.toHaveBeenCalled();
+    expect(store.pvp.prestigeStartedAt).toBe(0);
+  });
+  it('keeps progress that changes while the start time is saving', async () => {
+    const store = useTarkovStore();
+    store.$patch((state) => {
+      state.pvp.prestigeLevel = 1;
+      state.pvp.level = 10;
+    });
+    let release!: () => void;
+    rpc.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          release = () => resolve({ data: null, error: null });
+        })
+    );
+    const saving = store.setPrestigeStartedAt('pvp', NOW - 1000);
+    await vi.waitFor(() => expect(release).toBeTypeOf('function'));
+    store.pvp.level = 11;
+    release();
+    await saving;
+    expect(store.pvp.level).toBe(11);
+    expect(store.pvp.prestigeStartedAt).toBe(NOW - 1000);
+  });
+  it('keeps a guest edit local without calling the backend', async () => {
+    supabaseContext.user.loggedIn = false;
+    const store = useTarkovStore();
+    store.$patch((state) => {
+      state.pvp.prestigeLevel = 1;
+    });
+    await store.setPrestigeStartedAt('pvp', NOW - 1000);
+    expect(rpc).not.toHaveBeenCalled();
+    expect(store.pvp.prestigeStartedAt).toBe(NOW - 1000);
   });
 });
 vi.mock('@/stores/tarkov/progressAuthority', async () => {

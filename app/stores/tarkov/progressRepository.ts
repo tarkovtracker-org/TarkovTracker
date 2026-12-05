@@ -230,6 +230,7 @@ const modeChecks = {
   traders: map((value, work) => fields(value, { level: finite, reputation: finite }, work)),
   skills: map(finite),
   prestigeLevel: finite,
+  prestigeStartedAt: optional(counter),
   progressEpoch: optional(counter),
   skillOffsets: map(finite),
   storyChapters: map(chapter),

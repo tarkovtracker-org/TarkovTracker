@@ -67,6 +67,17 @@
           @refetch="emit('refetchMode', row.mode)"
           @allow-stale="emit('allowStaleMode', row.mode)"
         />
+        <TarkovDevPrestigeChoice
+          v-if="row.ready && trackerPrestigeLevels && selectedModes.includes(row.mode)"
+          :mode="row.mode"
+          :imported-level="row.ready.prestigeLevel"
+          :tracker-level="trackerPrestigeLevels[row.mode]"
+          :logged-in="loggedIn"
+          :disabled="isImporting"
+          :model-value="prestigeChoices?.[row.mode]"
+          :hint-id="`${prestigeHintBaseId}-${row.mode}`"
+          @update:model-value="emit('update:prestigeChoice', { mode: row.mode, choice: $event })"
+        />
       </div>
     </div>
     <div class="flex gap-2">
@@ -86,6 +97,7 @@
         class="flex-1"
         :loading="isImporting"
         :disabled="confirmDisabled"
+        :aria-describedby="confirmDescribedBy"
         @click="emit('confirm', [...selectedModes])"
       >
         {{
@@ -103,6 +115,7 @@
   import GameModeBadge from '@/components/GameModeBadge.vue';
   import TarkovDevModeReadyBody from '@/features/settings/TarkovDevModeReadyBody.vue';
   import TarkovDevModeStatusBody from '@/features/settings/TarkovDevModeStatusBody.vue';
+  import TarkovDevPrestigeChoice from '@/features/settings/TarkovDevPrestigeChoice.vue';
   import {
     GAME_MODES,
     getGameModeLabel,
@@ -115,6 +128,8 @@
     TarkovDevModeFetchStatus,
     TarkovDevMultiModePreview,
   } from '@/composables/useTarkovDevImport';
+  import type { TarkovDevPrestigeChoice as TarkovDevPrestigeChoiceValue } from '@/utils/tarkovDevPrestige';
+  import type { TarkovDevImportResult } from '@/utils/tarkovDevProfileParser';
   const DAY_MS = 86_400_000;
   const AGE_WARNING_DAYS = 2;
   type ReadyRowData = {
@@ -156,12 +171,20 @@
     refreshingMode: GameMode | null;
     formatDate: (timestamp: number) => string;
     formatRelativeTime: (timestamp: number, nowMs: number) => string;
+    trackerPrestigeLevels?: Record<GameMode, number>;
+    prestigeChoices?: Partial<Record<GameMode, TarkovDevPrestigeChoiceValue>>;
+    loggedIn?: boolean;
+    /** True when a selected mode still needs a prestige answer before it can import. */
+    prestigeBlocked?: (entries: { mode: GameMode; data: TarkovDevImportResult }[]) => boolean;
   }>();
   const emit = defineEmits<{
     confirm: [modes: GameMode[]];
     cancel: [];
     refetchMode: [mode: GameMode];
     allowStaleMode: [mode: GameMode];
+    'update:prestigeChoice': [
+      payload: { mode: GameMode; choice: TarkovDevPrestigeChoiceValue | null },
+    ];
   }>();
   const { t } = useI18n({ useScope: 'global' });
   const readyModes = computed(() =>
@@ -179,8 +202,29 @@
     { immediate: true }
   );
   const actionsLocked = computed(() => props.isImporting || props.refreshingMode !== null);
+  const prestigeHintBaseId = useId();
+  const selectedReadyEntries = computed(() =>
+    selectedModes.value.flatMap((mode) => {
+      const entry = props.preview.modes[mode];
+      return entry?.status === 'ok' ? [{ mode, data: entry.data }] : [];
+    })
+  );
+  const prestigeUnresolved = computed(
+    () => props.prestigeBlocked?.(selectedReadyEntries.value) ?? false
+  );
+  /** Points the disabled confirm button at each selected mode's unanswered prestige hint. */
+  const confirmDescribedBy = computed(() => {
+    const ids = selectedReadyEntries.value
+      .filter((entry) => props.prestigeBlocked?.([entry]))
+      .map(({ mode }) => `${prestigeHintBaseId}-${mode}`);
+    return ids.length > 0 ? ids.join(' ') : undefined;
+  });
   const confirmDisabled = computed(
-    () => props.importBlocked || actionsLocked.value || selectedModes.value.length === 0
+    () =>
+      props.importBlocked ||
+      actionsLocked.value ||
+      selectedModes.value.length === 0 ||
+      prestigeUnresolved.value
   );
   const gridColumnsClass = computed(() => {
     const count = modeRows.value.length;

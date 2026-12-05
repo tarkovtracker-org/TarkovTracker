@@ -13,6 +13,12 @@ import {
   getImportCooldownRemainingMs,
   recordImportCompletion,
 } from '@/utils/tarkovDevImportCooldown';
+import {
+  detectTarkovDevPrestigeMismatch,
+  isTarkovDevPrestigeChoiceResolved,
+  type TarkovDevPrestigeChoice,
+  type TarkovDevPrestigeMismatch,
+} from '@/utils/tarkovDevPrestige';
 import { parseTarkovDevProfile, type TarkovDevImportResult } from '@/utils/tarkovDevProfileParser';
 import {
   buildTarkovDevProfileSource,
@@ -30,7 +36,8 @@ export type ImportErrorCode =
   | 'fetch_failed'
   | 'tarkov_uid_conflict'
   | 'save_failed'
-  | 'level_thresholds_unavailable';
+  | 'level_thresholds_unavailable'
+  | 'archived_import_failed';
 export type TarkovDevModeFetchStatus =
   | {
       status: 'ok';
@@ -78,6 +85,14 @@ export interface UseTarkovDevImportReturn {
     editionOverride?: number | null
   ) => Promise<GameMode[]>;
   setError: (message: string, reason?: 'verification_failed' | 'fetch_failed') => void;
+  prestigeChoices: Ref<Partial<Record<GameMode, TarkovDevPrestigeChoice>>>;
+  setPrestigeChoice: (mode: GameMode, choice: TarkovDevPrestigeChoice | null) => void;
+  prestigeMismatchFor: (
+    mode: GameMode,
+    data: TarkovDevImportResult
+  ) => TarkovDevPrestigeMismatch | null;
+  /** True while a mode in `entries` has a higher in-game prestige the user has not answered. */
+  hasUnresolvedPrestige: (entries: { mode: GameMode; data: TarkovDevImportResult }[]) => boolean;
   reset: () => void;
 }
 export type TarkovDevProfileFetchOptions = {
@@ -139,12 +154,13 @@ function classifyProfileUrlError(error: unknown): CodedImportError {
 const IMPORT_FAILURE_OVERRIDES = {
   save_failed: 'save_unconfirmed',
   tarkov_uid_conflict: 'account_conflict',
+  archived_import_failed: 'apply_failed',
 } as const;
+type OverriddenImportErrorCode = keyof typeof IMPORT_FAILURE_OVERRIDES;
 function importFailureReason(code: ImportErrorCode | null) {
   if (!code) return 'invalid_input';
-  if (code === 'save_failed' || code === 'tarkov_uid_conflict')
-    return IMPORT_FAILURE_OVERRIDES[code];
-  return code;
+  const override = IMPORT_FAILURE_OVERRIDES[code as OverriddenImportErrorCode];
+  return override ?? (code as Exclude<ImportErrorCode, OverriddenImportErrorCode>);
 }
 export function useTarkovDevImport(
   surface: ProgressImportSurface = 'settings'
@@ -163,10 +179,13 @@ export function useTarkovDevImport(
   const importError = ref<string | null>(null);
   const importErrorCode = ref<ImportErrorCode | null>(null);
   const importErrorMeta = ref<Record<string, number> | null>(null);
+  const prestigeChoices = ref<Partial<Record<GameMode, TarkovDevPrestigeChoice>>>({});
   let profileUrlRequestId = 0;
   let ownsPreview = () => false;
   let lastFetchedSource: TarkovDevProfileSource | null = null;
   let staleRetryJsonUrl: string | null = null;
+  /** Set once a prestige archive commits inside the current confirm. */
+  let archivedDuringImport = false;
   const cooldownMinutesRaw = Number(runtimeConfig.public.tarkovDevImportCooldownMinutes);
   const cooldownMs =
     (Number.isFinite(cooldownMinutesRaw) && cooldownMinutesRaw >= 0
@@ -183,6 +202,50 @@ export function useTarkovDevImport(
     importErrorMeta.value = null;
     lastFetchedSource = null;
     staleRetryJsonUrl = null;
+    prestigeChoices.value = {};
+  }
+  function setPrestigeChoice(mode: GameMode, choice: TarkovDevPrestigeChoice | null): void {
+    if (isImporting.value) return;
+    const { [mode]: _previous, ...rest } = prestigeChoices.value;
+    prestigeChoices.value = choice ? { ...rest, [mode]: choice } : rest;
+  }
+  function prestigeMismatchFor(
+    mode: GameMode,
+    data: TarkovDevImportResult
+  ): TarkovDevPrestigeMismatch | null {
+    return detectTarkovDevPrestigeMismatch(
+      mode,
+      data.prestigeLevel,
+      tarkovStore.$state[mode].prestigeLevel ?? 0
+    );
+  }
+  /** A higher in-game prestige must be answered before importing; never bump it silently. */
+  function hasUnresolvedPrestige(entries: { mode: GameMode; data: TarkovDevImportResult }[]) {
+    return entries.some(
+      ({ mode, data }) =>
+        prestigeMismatchFor(mode, data) !== null &&
+        !isTarkovDevPrestigeChoiceResolved(prestigeChoices.value[mode], $supabase.user.loggedIn)
+    );
+  }
+  /** True when the user chose to archive the previous run before this profile lands. */
+  function shouldArchiveBeforeImport(mode: GameMode, data: TarkovDevImportResult): boolean {
+    return prestigeChoices.value[mode] === 'archive' && prestigeMismatchFor(mode, data) !== null;
+  }
+  async function archivePreviousRun(mode: GameMode, data: TarkovDevImportResult): Promise<void> {
+    await tarkovStore.prestigeMode(mode, data.prestigeLevel);
+    archivedDuringImport = true;
+  }
+  /** An archive commits on its own, so a later failure must say the run is already archived. */
+  function reportApplyFailure(label: string, error: unknown): void {
+    importState.value = 'error';
+    importError.value = 'Failed to apply import data';
+    importErrorCode.value = archivedDuringImport ? 'archived_import_failed' : null;
+    analytics.failed('apply_failed');
+    logger.error(label, error);
+  }
+  /** A save that fails after the archive committed also leaves the new run to be re-imported. */
+  function afterArchive(code: ImportErrorCode): ImportErrorCode {
+    return archivedDuringImport && code === 'save_failed' ? 'archived_import_failed' : code;
   }
   function beginPreview(): number {
     const retryUrl = ownsPreview() ? staleRetryJsonUrl : null;
@@ -361,11 +424,19 @@ export function useTarkovDevImport(
     editionOverride?: number | null
   ): Promise<void> {
     if (!isCurrent()) return;
+    const mode = tarkovStore.getCurrentGameMode();
+    // Re-check after the awaits above: a remote update may have changed the tracker's level.
+    if (hasUnresolvedPrestige([{ mode, data }])) return;
+    // Archive first so the profile lands on the fresh run instead of the previous one.
+    if (shouldArchiveBeforeImport(mode, data)) {
+      await archivePreviousRun(mode, data);
+      if (!isCurrent()) return;
+    }
     applyImportData(data, editionOverride);
     const saveError = await saveImport(data.tarkovUid);
     if (!isCurrent()) return;
     if (saveError) {
-      setCodedError('Failed to save import data', saveError, null);
+      setCodedError('Failed to save import data', afterArchive(saveError), null);
       return;
     }
     recordUrlImportCooldown(data.tarkovUid);
@@ -434,6 +505,7 @@ export function useTarkovDevImport(
     const data = previewData.value;
     if (isImporting.value) return;
     if (!data || !isGameMode(targetMode)) return;
+    if (hasUnresolvedPrestige([{ mode: targetMode, data }])) return;
     const requestId = profileUrlRequestId;
     const isCurrent = () => isCurrentRequest(requestId);
     if (!isCurrent()) return;
@@ -442,14 +514,12 @@ export function useTarkovDevImport(
     const ownsSession = ownsPreview;
     isImporting.value = true;
     analytics.apply();
+    archivedDuringImport = false;
     try {
       await importIntoMode(data, targetMode, isCurrent, ownsSession, editionOverride);
     } catch (e) {
       if (!isCurrent()) return;
-      importState.value = 'error';
-      importError.value = 'Failed to apply import data';
-      analytics.failed('apply_failed');
-      logger.error('[TarkovDevImport] Import error:', e);
+      reportApplyFailure('[TarkovDevImport] Import error:', e);
     } finally {
       isImporting.value = false;
       releaseImport();
@@ -715,11 +785,17 @@ export function useTarkovDevImport(
   ): Promise<boolean> {
     if (tarkovStore.getCurrentGameMode() !== mode) await tarkovStore.switchGameMode(mode);
     if (!isCurrent() || !checkImportMode(mode)) return false;
+    // Re-check after the mode switch: a remote update may have changed the tracker's level.
+    if (hasUnresolvedPrestige([{ mode, data }])) return false;
+    if (shouldArchiveBeforeImport(mode, data)) {
+      await archivePreviousRun(mode, data);
+      if (!isCurrent()) return false;
+    }
     applyImportData(data, editionOverride);
     const saveError = await saveImport(data.tarkovUid);
     if (!isCurrent()) return false;
     if (saveError) {
-      setCodedError('Failed to save import data', saveError, null);
+      setCodedError('Failed to save import data', afterArchive(saveError), null);
       return false;
     }
     recordImportCompletion(data.tarkovUid, mode, cooldownMs);
@@ -740,6 +816,17 @@ export function useTarkovDevImport(
       .map((mode) => ({ mode, entry: current.modes[mode] }))
       .filter((item): item is ReadyBatchEntry => item.entry?.status === 'ok');
   }
+  /** Ready modes to import, or none while any of them still needs a prestige answer. */
+  function collectImportableBatch(
+    current: TarkovDevMultiModePreview | null,
+    targetModes: GameMode[]
+  ): ReadyBatchEntry[] {
+    const ready = collectReadyBatchEntries(current, targetModes);
+    const blocked = hasUnresolvedPrestige(
+      ready.map(({ mode, entry }) => ({ mode, data: entry.data }))
+    );
+    return blocked ? [] : ready;
+  }
   async function runMultiImportBatch(
     readyEntries: ReadyBatchEntry[],
     isCurrent: () => boolean,
@@ -759,7 +846,7 @@ export function useTarkovDevImport(
     targetModes: GameMode[],
     editionOverride?: number | null
   ): Promise<GameMode[]> {
-    const readyEntries = collectReadyBatchEntries(multiPreview.value, targetModes);
+    const readyEntries = collectImportableBatch(multiPreview.value, targetModes);
     if (readyEntries.length === 0) return [];
     const requestId = profileUrlRequestId;
     const isCurrent = () => isCurrentRequest(requestId);
@@ -772,15 +859,11 @@ export function useTarkovDevImport(
     isImporting.value = true;
     analytics.apply();
     const originalMode = tarkovStore.getCurrentGameMode();
+    archivedDuringImport = false;
     try {
       complete = await runMultiImportBatch(readyEntries, isCurrent, importedModes, editionOverride);
     } catch (e) {
-      if (isCurrent()) {
-        importState.value = 'error';
-        importError.value = 'Failed to apply import data';
-        analytics.failed('apply_failed');
-        logger.error('[TarkovDevImport] Multi-mode import error:', e);
-      }
+      if (isCurrent()) reportApplyFailure('[TarkovDevImport] Multi-mode import error:', e);
     } finally {
       if (ownsSession()) await restoreGameMode(originalMode);
       isImporting.value = false;
@@ -805,6 +888,10 @@ export function useTarkovDevImport(
     confirmImport,
     confirmMultiImport,
     setError,
+    prestigeChoices,
+    setPrestigeChoice,
+    prestigeMismatchFor,
+    hasUnresolvedPrestige,
     reset,
   };
 }

@@ -18,6 +18,7 @@ import {
   sanitizeManualActivityEpoch,
   sanitizeManualActivityHistory,
   sanitizeOwnedProgressData,
+  sanitizePrestigeStartedAt,
 } from '@/utils/progressSanitizers';
 import { mergeTaskAvailability } from '@/utils/taskAvailabilityConfirmation';
 import type { ManualActivityEntry, TaskCompletion, TraderProgress } from '@/types/progress';
@@ -425,6 +426,20 @@ const mergeTraderLoyalty = (local: TraderProgress, remote: TraderProgress) => {
   const { level, automaticLoyalty, loyaltyUpdatedAt } = localTime > remoteTime ? local : remote;
   return { level, automaticLoyalty, loyaltyUpdatedAt };
 };
+/**
+ * A start time belongs to one prestige level, so only a side at the merged level can supply it.
+ * At that level a set time wins over an unset one: an unset 0 is also every copy's default (guest
+ * data, offline devices), so it must not erase a real start time.
+ */
+export const mergePrestigeStartedAt = (
+  local: UserProgressData,
+  remote: UserProgressData,
+  prestigeLevel: number
+): number =>
+  [remote, local]
+    .filter((side) => (side.prestigeLevel || 0) === prestigeLevel)
+    .map((side) => sanitizePrestigeStartedAt(side.prestigeStartedAt))
+    .find((time) => time > 0) ?? 0;
 export function mergeProgressData(
   local: UserProgressData | undefined,
   remote: UserProgressData | undefined,
@@ -488,12 +503,14 @@ export function mergeProgressData(
     if (!normalizedRemote) return normalizedLocal;
     return pickApiUpdate(normalizedLocal, normalizedRemote);
   };
+  const mergedPrestigeLevel = Math.max(local.prestigeLevel || 0, remote.prestigeLevel || 0);
   const mergedState: UserProgressData = {
     ...local,
     ...remote,
     progressEpoch: localEpoch,
     level: Math.max(local.level || 1, remote.level || 1),
-    prestigeLevel: Math.max(local.prestigeLevel || 0, remote.prestigeLevel || 0),
+    prestigeLevel: mergedPrestigeLevel,
+    prestigeStartedAt: mergePrestigeStartedAt(local, remote, mergedPrestigeLevel),
     displayName: remote.displayName || local.displayName,
     pmcFaction: remote.pmcFaction || local.pmcFaction,
     lastApiUpdate: resolveApiUpdate(local.lastApiUpdate, remote.lastApiUpdate),

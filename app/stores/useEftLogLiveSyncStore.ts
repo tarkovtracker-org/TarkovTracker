@@ -4,6 +4,7 @@ import {
   useRememberedEftLogsFolder,
   type EftLogsDirectoryHandle,
 } from '@/composables/useRememberedEftLogsFolder';
+import { prestigeImportCutoffs } from '@/stores/tarkov/prestige';
 import { captureStartupOwnership } from '@/stores/tarkov/startupOwnership';
 import { useMetadataStore } from '@/stores/useMetadata';
 import { useTarkovStore } from '@/stores/useTarkov';
@@ -295,7 +296,10 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
     });
   }
   function describeBatch(seasonalSafe: EftQuestImportEvent[], catalogs: Map<GameMode, Task[]>) {
-    const selection = createEftLogImportSelection(seasonalSafe);
+    const selection = createEftLogImportSelection(
+      seasonalSafe,
+      prestigeImportCutoffs(tarkovStore.$state)
+    );
     const catalogsByMode = Object.fromEntries(
       GAME_MODE_VALUES.map((mode) => [mode, catalogs.get(mode) ?? metadataStore.tasks ?? []])
     );
