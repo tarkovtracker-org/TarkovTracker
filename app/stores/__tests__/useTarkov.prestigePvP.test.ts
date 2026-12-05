@@ -600,7 +600,7 @@ describe('useTarkov prestige start time', () => {
     expect(store.pve.prestigeStartedAt).toBe(NOW - 3600_000);
     expect(store.pvp.prestigeStartedAt).toBe(0);
   });
-  it('rejects future start times, prestige 0 start times, and Seasonal', async () => {
+  it('rejects unset, future, prestige 0, and Seasonal start times', async () => {
     const store = useTarkovStore();
     await expect(store.setPrestigeStartedAt('pvp', NOW - 1000)).rejects.toThrow(
       'Prestige 0 has no run start time.'
@@ -608,6 +608,9 @@ describe('useTarkov prestige start time', () => {
     store.$patch((state) => {
       state.pvp.prestigeLevel = 1;
     });
+    await expect(store.setPrestigeStartedAt('pvp', 0)).rejects.toThrow(
+      'A prestige start time is required.'
+    );
     await expect(store.setPrestigeStartedAt('pvp', NOW + 3600_000)).rejects.toThrow(
       'Prestige start time cannot be in the future.'
     );
@@ -616,6 +619,27 @@ describe('useTarkov prestige start time', () => {
     );
     expect(rpc).not.toHaveBeenCalled();
     expect(store.pvp.prestigeStartedAt).toBe(0);
+  });
+  it('keeps progress that changes while the start time is saving', async () => {
+    const store = useTarkovStore();
+    store.$patch((state) => {
+      state.pvp.prestigeLevel = 1;
+      state.pvp.level = 10;
+    });
+    let release!: () => void;
+    rpc.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          release = () => resolve({ data: null, error: null });
+        })
+    );
+    const saving = store.setPrestigeStartedAt('pvp', NOW - 1000);
+    await vi.waitFor(() => expect(release).toBeTypeOf('function'));
+    store.pvp.level = 11;
+    release();
+    await saving;
+    expect(store.pvp.level).toBe(11);
+    expect(store.pvp.prestigeStartedAt).toBe(NOW - 1000);
   });
   it('keeps a guest edit local without calling the backend', async () => {
     supabaseContext.user.loggedIn = false;

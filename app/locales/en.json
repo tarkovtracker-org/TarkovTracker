@@ -3091,7 +3091,7 @@
       "seasonal_mode_unsupported": "Prestige is unavailable in Seasonal PvP.",
       "current_level": "Current Prestige Level",
       "set_current": "Set Current Prestige",
-      "set_current_hint": "Changes the number only. Your completed tasks and other progress stay as they are, and no history is created. Use it when your tracker already matches your current in-game run.",
+      "set_current_hint": "Changes the number only. Your completed tasks and other progress stay as they are, and no history is created. Use it when your tracker already matches your current in-game run, then set the prestige start time.",
       "guidance_title": "Prestiged in game?",
       "guidance_description": "Use Archive Run & Start Prestige below so your tracker resets too. Set Current Prestige only changes the number and keeps your old tasks completed.",
       "start_time_label": "Prestige started",
@@ -3100,12 +3100,10 @@
       "start_time_not_set_hint": "Set this to when you prestiged in game so log imports skip quest events from your previous run.",
       "start_time_set_cta": "Set start time",
       "start_time_edit_cta": "Edit",
-      "start_time_clear_cta": "Clear",
       "start_time_save_cta": "Save start time",
       "start_time_input_label": "Prestige {level} start time",
       "start_time_future_error": "The start time can't be in the future.",
       "start_time_saved": "Prestige start time saved.",
-      "start_time_cleared": "Prestige start time cleared.",
       "start_time_save_error": "Failed to save the prestige start time. Please try again.",
       "confirm_word": "PRESTIGE",
       "confirm_instruction": "Type {word} to confirm prestige:",
@@ -3281,6 +3279,7 @@
         "skipping_prestige": "{mode}: skipping {count} quest(s) from before your Prestige {level} start ({date}).",
         "skipping_custom": "{mode}: skipping {count} quest(s) from before {date}.",
         "including_previous_run": "{mode}: including quest events from before your Prestige {level} start. Completions from your previous run may be imported.",
+        "missing_start": "{mode}: no Prestige {level} start time is set, so completions from your previous run may be imported. Set a cutoff under Wipe / prestige history below, then save it as your start time.",
         "skipped_list_label": "Show skipped quests",
         "more_skipped": "and {count} more",
         "save_as_start": "Save as my {mode} Prestige {level} start time",
@@ -3462,7 +3461,7 @@
       "prestige_mismatch_description": "Your tracker still has your previous run's progress. Choose what to do before importing.",
       "prestige_mismatch_legend": "How to handle the {mode} prestige change",
       "prestige_choice_archive": "Archive my {tracker} run and start {game}",
-      "prestige_choice_archive_hint": "Saves your current {mode} progress to prestige history, resets it, then imports this profile.",
+      "prestige_choice_archive_hint": "Saves your current {mode} progress to prestige history, resets it, then imports this profile. The new run's start time is set to now. If you prestiged earlier, change it under Settings, Prestige so log imports keep your new run's quests.",
       "prestige_choice_level_only": "My tracker is already reset, just update the number",
       "prestige_choice_level_only_hint": "Keeps your current tasks and progress. You can set the prestige start time afterwards under Settings, Prestige.",
       "prestige_archive_login_required": "Log in to archive your run. Without an account you can only update the number.",
@@ -3488,7 +3487,8 @@
         "fetch_failed": "Unable to fetch the Tarkov.dev profile. Open the profile on Tarkov.dev, then try again.",
         "level_thresholds_unavailable": "Unable to load player level data. No progress was imported. Check your connection and try again.",
         "tarkov_uid_conflict": "This Tarkov profile is already linked to another TarkovTracker account, so it was not linked here. The imported progress was saved. Unlink it from the other account, then import again.",
-        "save_failed": "The profile was imported on this device, but it could not be saved to your account yet. Check your connection; the import stays on this device until it syncs."
+        "save_failed": "The profile was imported on this device, but it could not be saved to your account yet. Check your connection; the import stays on this device until it syncs.",
+        "archived_import_failed": "Your previous run was archived and the new prestige has started, but the profile import didn't finish. Import the profile again to fill in your new run."
       }
     },
     "device_data": {

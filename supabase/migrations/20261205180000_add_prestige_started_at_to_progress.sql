@@ -1,7 +1,7 @@
 -- Schema only: persist when the current prestige run started, per persistent mode.
--- prestigeStartedAt is epoch milliseconds; 0 records an explicit "not set" so a client can
--- clear it. Older cached clients omit the key, so an equal-reset merge keeps the stored value
--- instead of dropping it. No existing rows are rewritten.
+-- prestigeStartedAt is epoch milliseconds; 0 means not set for the current prestige level.
+-- At an equal reset epoch and prestige level, the merge keeps a stored start time when the
+-- incoming copy has none (older cached clients omit the key). No existing rows are rewritten.
 SET lock_timeout = '5s';
 
 CREATE OR REPLACE FUNCTION public.sanitize_user_progress_mode_data(payload jsonb)
@@ -214,6 +214,17 @@ DECLARE
   new_reset integer := public.sanitize_manual_activity_epoch(incoming->'progressEpoch');
   old_epoch integer := public.sanitize_manual_activity_epoch(existing->'manualActivityEpoch');
   new_epoch integer := public.sanitize_manual_activity_epoch(incoming->'manualActivityEpoch');
+  -- CASE guarantees the type check runs before the cast, so malformed values never raise.
+  incoming_start_set boolean := CASE
+    WHEN jsonb_typeof(incoming->'prestigeStartedAt') = 'number'
+    THEN (incoming->>'prestigeStartedAt')::numeric > 0
+    ELSE false
+  END;
+  existing_start_set boolean := CASE
+    WHEN jsonb_typeof(existing->'prestigeStartedAt') = 'number'
+    THEN (existing->>'prestigeStartedAt')::numeric > 0
+    ELSE false
+  END;
   history jsonb;
 BEGIN
   IF old_reset > new_reset THEN RETURN existing; END IF;
@@ -224,11 +235,13 @@ BEGIN
   IF incoming ? 'xpOffset' AND jsonb_typeof(existing->'level') = 'number' THEN
     incoming := jsonb_set(incoming, '{level}', existing->'level');
   END IF;
-  -- Cached clients that predate prestigeStartedAt omit it; keep the stored start time.
-  -- Current clients always send the key (0 clears it), so their value wins.
+  -- A start time belongs to one prestige level. At the same level, an unset (0) or missing
+  -- incoming value never erases a stored start time: 0 is every copy's default (guest data,
+  -- offline devices) and older cached clients omit the key. A level change takes incoming as is.
   IF jsonb_typeof(incoming) = 'object'
-    AND NOT incoming ? 'prestigeStartedAt'
-    AND jsonb_typeof(existing->'prestigeStartedAt') = 'number' THEN
+    AND incoming->'prestigeLevel' IS NOT DISTINCT FROM existing->'prestigeLevel'
+    AND NOT incoming_start_set
+    AND existing_start_set THEN
     incoming := jsonb_set(incoming, '{prestigeStartedAt}', existing->'prestigeStartedAt');
   END IF;
   IF old_epoch > new_epoch THEN

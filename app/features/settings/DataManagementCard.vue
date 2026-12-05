@@ -235,6 +235,7 @@
               :logged-in="isSignedIn"
               :disabled="tarkovDevIsImporting"
               :model-value="tarkovDevPrestigeChoices[tarkovDevSingleTargetMode]"
+              :hint-id="tarkovDevPrestigeHintId"
               @update:model-value="setTarkovDevPrestigeChoice(tarkovDevSingleTargetMode, $event)"
             />
             <div class="flex gap-2">
@@ -254,6 +255,7 @@
                 class="flex-1"
                 :loading="tarkovDevIsImporting"
                 :disabled="tarkovDevSingleConfirmDisabled"
+                :aria-describedby="tarkovDevConfirmDescribedBy"
                 @click="handleTarkovDevConfirm"
               >
                 {{ $t('common.confirm_import') }}
@@ -1138,6 +1140,10 @@
   });
   const tarkovDevSingleConfirmDisabled = computed(
     () => progressImportBlocked.value || tarkovDevSinglePrestigeUnresolved.value
+  );
+  const tarkovDevPrestigeHintId = useId();
+  const tarkovDevConfirmDescribedBy = computed(() =>
+    tarkovDevSinglePrestigeUnresolved.value ? tarkovDevPrestigeHintId : undefined
   );
   const tarkovDevUrlModes = ref<GameMode[]>([...GAME_MODE_VALUES]);
   const tarkovDevRefetchModes = ref<GameMode[]>([currentTarkovDevMode()]);

@@ -23,17 +23,6 @@
       </div>
       <div v-if="!editing" class="flex shrink-0 gap-2">
         <UButton
-          v-if="startedAt !== null"
-          color="neutral"
-          variant="soft"
-          icon="i-mdi-close"
-          :loading="saving"
-          :disabled="disabled"
-          @click="save(0)"
-        >
-          {{ $t('settings.prestige.start_time_clear_cta') }}
-        </UButton>
-        <UButton
           color="warning"
           variant="soft"
           icon="i-mdi-calendar-clock"
@@ -138,13 +127,7 @@
     try {
       await tarkovStore.setPrestigeStartedAt(props.mode, time);
       editing.value = false;
-      toast.add({
-        title:
-          time > 0
-            ? t('settings.prestige.start_time_saved')
-            : t('settings.prestige.start_time_cleared'),
-        color: 'success',
-      });
+      toast.add({ title: t('settings.prestige.start_time_saved'), color: 'success' });
     } catch (error) {
       logger.error('[PrestigeStartTimeField] Failed to save prestige start time:', error);
       toast.add({ title: t('settings.prestige.start_time_save_error'), color: 'error' });

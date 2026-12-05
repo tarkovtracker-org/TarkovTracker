@@ -40,22 +40,26 @@
   import {
     eftEventsSkippedByCutoff,
     isInvalidEftLogCutoff,
+    selectEftImportEvents,
     type EftLogImportSelection,
   } from '@/utils/eftLogImportSelection';
   import { knownQuestEventTime, type EftQuestImportEvent } from '@/utils/eftLogQuestParser';
-  type CutoffKind = 'prestige' | 'custom' | 'cleared';
+  type CutoffKind = 'prestige' | 'custom' | 'cleared' | 'missing';
   interface CutoffRow {
     mode: GameMode;
     kind: CutoffKind;
-    time: number;
+    time: number | undefined;
     level: number;
+    routed: number;
     skipped: EftQuestImportEvent[];
   }
   const MESSAGE_KEYS: Record<CutoffKind, string> = {
     prestige: 'settings.log_import.prestige_cutoff.skipping_prestige',
     custom: 'settings.log_import.prestige_cutoff.skipping_custom',
     cleared: 'settings.log_import.prestige_cutoff.including_previous_run',
+    missing: 'settings.log_import.prestige_cutoff.missing_start',
   };
+  const WARNING_KINDS: ReadonlySet<CutoffKind> = new Set(['cleared', 'missing']);
   const props = defineProps<{
     selection: EftLogImportSelection;
     events: EftQuestImportEvent[];
@@ -79,46 +83,61 @@
   const skipped = computed(() =>
     eftEventsSkippedByCutoff(props.events, props.selection, props.targetMode)
   );
+  /** Latest selected quest states per destination, ignoring cutoffs. */
+  const routed = computed(() =>
+    selectEftImportEvents(props.events, { ...props.selection, since: {} }, props.targetMode)
+  );
   const eventTime = (event: EftQuestImportEvent) => knownQuestEventTime(event) ?? 0;
   function skippedFor(mode: GameMode): EftQuestImportEvent[] {
     return skipped.value
       .filter((event) => event.mode === mode)
       .sort((left, right) => eventTime(right) - eventTime(left));
   }
-  /** Prestige default, a user-entered cutoff, or a cleared prestige default for this import. */
-  function cutoffKind(cutoff: number | undefined, stored: number | undefined): CutoffKind | null {
-    if (cutoff === undefined) return stored === undefined ? null : 'cleared';
+  const levelFor = (mode: GameMode) =>
+    mode === GAME_MODES.SEASONAL ? 0 : (props.prestigeLevels[mode] ?? 0);
+  const missingKind = (mode: GameMode): CutoffKind | null =>
+    levelFor(mode) > 0 ? 'missing' : null;
+  /** Prestige default, a user-entered cutoff, a cleared default, or a run with no start time. */
+  function cutoffKind(mode: GameMode): CutoffKind | null {
+    const cutoff = props.selection.since[mode];
+    const stored = props.prestigeCutoffs[mode];
+    if (cutoff === undefined) return stored === undefined ? missingKind(mode) : 'cleared';
     if (isInvalidEftLogCutoff(cutoff)) return null;
     return cutoff === stored ? 'prestige' : 'custom';
   }
   function buildRow(mode: GameMode): CutoffRow | null {
-    const kind = cutoffKind(props.selection.since[mode], props.prestigeCutoffs[mode]);
+    const kind = cutoffKind(mode);
     if (!kind || !props.selection.modes.includes(mode)) return null;
     return {
       mode,
       kind,
-      time: props.selection.since[mode] ?? props.prestigeCutoffs[mode]!,
-      level: props.prestigeLevels[mode] ?? 0,
+      time: props.selection.since[mode] ?? props.prestigeCutoffs[mode],
+      level: levelFor(mode),
+      routed: routed.value.filter((event) => event.mode === mode).length,
       skipped: skippedFor(mode),
     };
   }
-  /** A prestige default that skips nothing needs no notice; edits and clears always show. */
-  const isWorthShowing = (row: CutoffRow | null): row is CutoffRow =>
-    row !== null && (row.kind !== 'prestige' || row.skipped.length > 0);
+  /** Notices that would describe nothing are hidden: a default that skips nothing, or a missing
+   * start time for a mode these logs do not touch. Edits and clears always show. */
+  const isWorthShowing = (row: CutoffRow | null): row is CutoffRow => {
+    if (row === null) return false;
+    if (row.kind === 'prestige') return row.skipped.length > 0;
+    return row.kind !== 'missing' || row.routed > 0;
+  };
   const modeLabel = (mode: GameMode) => t(getGameModeLabel(mode));
   const canSave = (row: CutoffRow) =>
     row.kind === 'custom' && row.level > 0 && row.mode !== GAME_MODES.SEASONAL;
   function present(row: CutoffRow) {
-    const cleared = row.kind === 'cleared';
+    const warning = WARNING_KINDS.has(row.kind);
     const values = { mode: modeLabel(row.mode), level: row.level };
     return {
       ...row,
-      icon: cleared ? 'i-mdi-alert' : 'i-mdi-filter-outline',
-      iconClass: cleared ? 'text-warning-400' : 'text-info-400',
+      icon: warning ? 'i-mdi-alert' : 'i-mdi-filter-outline',
+      iconClass: warning ? 'text-warning-400' : 'text-info-400',
       message: t(MESSAGE_KEYS[row.kind], {
         ...values,
         count: row.skipped.length,
-        date: formatTime(row.time),
+        date: row.time === undefined ? '' : formatTime(row.time),
       }),
       saveLabel: canSave(row) ? t('settings.log_import.prestige_cutoff.save_as_start', values) : '',
     };

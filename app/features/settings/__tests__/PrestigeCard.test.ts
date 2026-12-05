@@ -533,7 +533,7 @@ describe('PrestigeCard', () => {
     const field = wrapper.find('[data-testid="prestige-start-time"]');
     expect(field.text()).toContain('settings.prestige.start_time_not_set');
     expect(field.text()).toContain('settings.prestige.start_time_not_set_hint');
-    expect(findButtonByText(wrapper, 'settings.prestige.start_time_clear_cta')).toBeUndefined();
+    expect(findButtonByText(wrapper, 'settings.prestige.start_time_set_cta')).toBeTruthy();
   });
   it('hides the start time at prestige 0, where no run boundary exists', async () => {
     mockState.prestigeLevel = 0;
@@ -541,20 +541,17 @@ describe('PrestigeCard', () => {
     await flushPromises();
     expect(wrapper.find('[data-testid="prestige-start-time"]').exists()).toBe(false);
   });
-  it('shows and clears a saved start time', async () => {
+  it('shows a saved start time and pre-fills it for editing', async () => {
     const startedAt = Date.parse('2026-11-01T12:00:00Z');
     mockState.prestigeStartedAt = startedAt;
     const wrapper = createWrapper();
     await flushPromises();
     const value = wrapper.find('[data-testid="start-time-value"] time');
     expect(value.attributes('datetime')).toBe(new Date(startedAt).toISOString());
-    await findButtonByText(wrapper, 'settings.prestige.start_time_clear_cta')!.trigger('click');
-    await flushPromises();
-    expect(setPrestigeStartedAtMock).toHaveBeenCalledWith('pvp', 0);
-    expect(toastAddMock).toHaveBeenCalledWith(
-      expect.objectContaining({ title: 'settings.prestige.start_time_cleared' })
-    );
-    expect(wrapper.text()).toContain('settings.prestige.start_time_not_set');
+    expect(wrapper.text()).toContain('settings.prestige.start_time_hint');
+    await findButtonByText(wrapper, 'settings.prestige.start_time_edit_cta')!.trigger('click');
+    const input = wrapper.find('[data-testid="prestige-start-time"] input');
+    expect(Date.parse((input.element as HTMLInputElement).value)).toBe(startedAt);
   });
   it('saves an edited start time as local time and rejects the future', async () => {
     const wrapper = createWrapper();

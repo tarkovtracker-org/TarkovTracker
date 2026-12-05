@@ -275,6 +275,34 @@ describe('useTarkovDevImport', () => {
       await expect(composable.confirmMultiImport(['pvp', 'pve'])).resolves.toEqual(['pvp', 'pve']);
       expect(tarkovStore.prestigeMode).toHaveBeenCalledExactlyOnceWith('pve', 2);
     });
+    it('says the run is already archived when the import fails afterwards', async () => {
+      tarkovStore.$state.pvp.prestigeLevel = 0;
+      tarkovStore.prestigeMode.mockImplementation(async () => {
+        tarkovStore.$state.pvp.prestigeLevel = 2;
+      });
+      tarkovStore.setTarkovUid.mockImplementationOnce(() => {
+        throw new Error('apply failed');
+      });
+      mockParseTarkovDevProfile.mockReturnValue({ data: createImportData(), ok: true });
+      const composable = await loadComposable();
+      await composable.parseFile(createFile('{}'));
+      composable.setPrestigeChoice('pvp', 'archive');
+      await composable.confirmImport('pvp');
+      expect(composable.importState.value).toBe('error');
+      expect(composable.importErrorCode.value).toBe('archived_import_failed');
+      expect(composable.prestigeMismatchFor('pvp', createImportData())).toBeNull();
+    });
+    it('keeps the generic failure when nothing was archived', async () => {
+      tarkovStore.setTarkovUid.mockImplementationOnce(() => {
+        throw new Error('apply failed');
+      });
+      mockParseTarkovDevProfile.mockReturnValue({ data: createImportData(), ok: true });
+      const composable = await loadComposable();
+      await composable.parseFile(createFile('{}'));
+      await composable.confirmImport('pvp');
+      expect(composable.importState.value).toBe('error');
+      expect(composable.importErrorCode.value).toBeNull();
+    });
     it('does not ask about Seasonal or a lower in-game prestige', async () => {
       const composable = await loadComposable();
       expect(composable.prestigeMismatchFor('seasonal', createImportData())).toBeNull();

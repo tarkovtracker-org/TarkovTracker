@@ -1278,6 +1278,32 @@ describe('DataManagementCard', () => {
     expect(tarkovDevFns.setPrestigeChoice).toHaveBeenLastCalledWith('pvp', 'archive');
     wrapper.unmount();
   });
+  it('warns when a prestiged mode has no start time to cut old logs at', async () => {
+    const events = [
+      {
+        mode: 'pvp' as const,
+        status: 'completed' as const,
+        questId: '5ac2426c86f774138762edfe',
+        eventKey: 'any',
+        occurredAt: Date.parse('2026-10-31T00:00:00Z'),
+        timestamp: '2026-10-31 00:00:00.000',
+      },
+    ];
+    tarkovStoreState.prestigeLevels.pvp = 2;
+    eftLogsState.importState.value = 'preview';
+    eftLogsState.previewData.value = { events };
+    eftLogsState.selection.value = createEftLogImportSelection(events);
+    const wrapper = createWrapper({ view: 'imports' });
+    expect(wrapper.find('[data-testid="eft-log-cutoff-pvp"]').text()).toContain(
+      'settings.log_import.prestige_cutoff.missing_start'
+    );
+    expect(wrapper.find('[data-testid="eft-log-cutoff-pve"]').exists()).toBe(false);
+    tarkovStoreState.prestigeLevels.pvp = 0;
+    wrapper.unmount();
+    expect(
+      createWrapper({ view: 'imports' }).find('[data-testid="eft-log-prestige-cutoff"]').exists()
+    ).toBe(false);
+  });
   it('lists quests skipped by the prestige cutoff and saves an adjusted cutoff', async () => {
     const prestigeStart = Date.parse('2026-11-01T00:00:00Z');
     const events = [

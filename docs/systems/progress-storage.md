@@ -43,8 +43,10 @@ See [legacy retirement](../runbook.md#legacy-pvppve-storage-retirement) for the 
    fences prevent late dispatch and cross-account result adoption.
    `prestigeStartedAt` (epoch ms, `0` = not set) records when the current run started. An archive
    sets it to the same instant as the history row's `created_at`; a level change without an
-   archive clears it. Clients always send the key so `0` can clear it, and the SQL merge keeps
-   the stored value when an older cached client omits the key at an equal reset epoch.
+   archive clears it. A start time belongs to one prestige level: merges take it only from a copy
+   at the merged level and, at that level, a set time wins over an unset one (`0` is also every
+   copy's default, so it must not erase a real time). The SQL merge applies the same rule, which
+   also covers older cached clients that omit the key. There is no "clear" action.
 
 ### Game profiles
 

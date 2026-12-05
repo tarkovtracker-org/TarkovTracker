@@ -46,10 +46,16 @@ describe('prestige start time helpers', () => {
   });
 });
 describe('prestige start time merging', () => {
-  it('takes the remote value at the same reset epoch so a clear propagates', () => {
+  it('keeps a set start time when another copy at the same level has none', () => {
     const local = mode({ prestigeLevel: 1, prestigeStartedAt: START });
     const remote = mode({ prestigeLevel: 1, prestigeStartedAt: 0 });
-    expect(mergeProgressData(local, remote).prestigeStartedAt).toBe(0);
+    expect(mergeProgressData(local, remote).prestigeStartedAt).toBe(START);
+    expect(mergeProgressData(remote, local).prestigeStartedAt).toBe(START);
+  });
+  it('prefers the remote time when both copies at the same level have one', () => {
+    const local = mode({ prestigeLevel: 1, prestigeStartedAt: START });
+    const remote = mode({ prestigeLevel: 1, prestigeStartedAt: START + 60_000 });
+    expect(mergeProgressData(local, remote).prestigeStartedAt).toBe(START + 60_000);
   });
   it('keeps the local value when an older remote copy has no key', () => {
     const local = mode({ prestigeLevel: 1, prestigeStartedAt: START });
@@ -57,15 +63,24 @@ describe('prestige start time merging', () => {
     Reflect.deleteProperty(remote, 'prestigeStartedAt');
     expect(mergeProgressData(local, remote).prestigeStartedAt).toBe(START);
   });
+  it('never pairs the merged prestige level with a lower level start time', () => {
+    const lower = mode({ prestigeLevel: 1, prestigeStartedAt: START });
+    const higher = mode({ prestigeLevel: 2, prestigeStartedAt: 0 });
+    expect(mergeProgressData(lower, higher)).toMatchObject({
+      prestigeLevel: 2,
+      prestigeStartedAt: 0,
+    });
+    expect(mergeProgressData(higher, lower).prestigeStartedAt).toBe(0);
+  });
   it('lets a newer reset epoch replace the start time', () => {
     const local = mode({ prestigeLevel: 1, prestigeStartedAt: START, progressEpoch: 1 });
     const remote = mode({ prestigeLevel: 2, prestigeStartedAt: START + 5, progressEpoch: 2 });
     expect(mergeProgressData(local, remote).prestigeStartedAt).toBe(START + 5);
     expect(mergeProgressData(remote, local).prestigeStartedAt).toBe(START + 5);
   });
-  it('keeps the preferred copy single value when merging two copies of one mode', () => {
+  it('applies the same rule when merging two copies of one mode', () => {
     const other = mode({ prestigeLevel: 1, prestigeStartedAt: START });
     const preferred = mode({ prestigeLevel: 1, prestigeStartedAt: 0 });
-    expect(mergePreferringSingleValues(other, preferred).prestigeStartedAt).toBe(0);
+    expect(mergePreferringSingleValues(other, preferred).prestigeStartedAt).toBe(START);
   });
 });

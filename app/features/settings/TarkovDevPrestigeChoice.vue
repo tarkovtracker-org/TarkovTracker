@@ -49,7 +49,7 @@
         :disabled="disabled"
       />
     </div>
-    <p v-if="!resolved" class="text-surface-400 text-xs">
+    <p v-if="!resolved" :id="hintId" class="text-surface-400 text-xs">
       {{ $t('settings.tarkov_dev_import.prestige_choice_required') }}
     </p>
   </div>
@@ -80,6 +80,8 @@
     trackerLevel: number;
     loggedIn: boolean;
     disabled?: boolean;
+    /** Id for the "choose first" hint, so a disabled confirm button can reference it. */
+    hintId?: string;
     /** The resolved choice; 'archive' is only reported after the confirmation word is typed. */
     modelValue: TarkovDevPrestigeChoice | undefined;
   }>();

@@ -175,6 +175,7 @@
     type PMCFaction,
   } from '@/utils/constants';
   import { logger } from '@/utils/logger';
+  import type { UserProgressData } from '@/types/progress';
   type ModeDraft = {
     faction: PMCFaction;
     levelText: string;
@@ -297,9 +298,14 @@
     tarkovStore.$patch((state) => {
       state[mode].pmcFaction = draft.faction;
       state[mode].level = parsed.level;
-      if (mode !== GAME_MODES.SEASONAL) state[mode].prestigeLevel = draft.prestigeLevel;
+      if (mode !== GAME_MODES.SEASONAL) applyDraftPrestige(state[mode], draft.prestigeLevel);
       state[mode].displayName = trimmedName || null;
     });
+  }
+  /** A start time belongs to one prestige level, so a changed level drops it. */
+  function applyDraftPrestige(progress: UserProgressData, prestigeLevel: number) {
+    if (progress.prestigeLevel !== prestigeLevel) progress.prestigeStartedAt = 0;
+    progress.prestigeLevel = prestigeLevel;
   }
   async function selectPrimaryMode(): Promise<boolean> {
     switchModeError.value = '';

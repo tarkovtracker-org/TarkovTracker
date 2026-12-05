@@ -288,11 +288,14 @@ through the Nitro proxy `/api/tarkov-dev/profile`, which layers cost and abuse c
    `rate_limited`, `cooldown_active`, `turnstile_failed`) map to localized, actionable messages.
 6. When a PvP/PvE profile reports a higher prestige than that mode's tracker level, the preview
    (`TarkovDevPrestigeChoice`) stops and asks. **Archive** (signed in only, typed `PRESTIGE`
-   confirmation) archives the current run straight to the profile's level, which also stamps
-   `prestigeStartedAt`, and then applies the profile to the fresh run. **Update the number** keeps
-   current progress and clears the stored start time, since it described the previous level. The
-   composable refuses single and batch confirms until every mismatched mode has an answer. A lower
-   in-game prestige shows a warning and keeps the previous lowering behavior.
+   confirmation) archives the current run straight to the profile's level, which stamps
+   `prestigeStartedAt` with the archive time (the copy tells players to move it earlier if they
+   prestiged earlier), and then applies the profile to the fresh run. If the import fails after
+   the archive committed, the error code `archived_import_failed` says so; a retry does not
+   archive again because the levels now match. **Update the number** keeps current progress and
+   clears the stored start time, since it described the previous level. The composable refuses
+   single and batch confirms until every mismatched mode has an answer. A lower in-game prestige
+   shows a warning and keeps the previous lowering behavior.
 
 ### Files
 
@@ -469,9 +472,11 @@ Use privacy-normalized fixtures. Never commit raw logs. An October 2026 sample t
   archived, or edited in Settings → Prestige) seeds that mode's import-since cutoff when a preview
   opens, so re-importing a Logs folder skips the previous prestige run by default. The preview
   (`EftLogImportPrestigeCutoff`) lists the quests the cutoff skips with their event times, warns
-  when a prestige cutoff is cleared, and offers to save an edited cutoff as the start time for
-  prestige 1 and above. Live sync applies the same stored cutoffs, because the game replays old
-  notifications on login. Prestige 0 and unset start times apply no cutoff.
+  when a prestige cutoff is cleared or when a mode at prestige 1+ has no start time, and offers to
+  save an edited cutoff as the start time for prestige 1 and above. Live sync applies the same
+  stored cutoffs, because the game replays old notifications on login. Live sync checkpoints
+  skipped events, so after moving a start time earlier, run a manual import or Full Re-scan to
+  pick up the quests it skipped. Prestige 0 and unset start times apply no cutoff.
 - Mode/history filters run before destination reconciliation. State filters run **after** choosing
   each quest's latest state, so excluding a later failure/restart cannot resurrect an earlier
   completion. Preview totals and confirmation use the same selection helper. Empty selections

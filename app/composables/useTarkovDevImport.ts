@@ -36,7 +36,8 @@ export type ImportErrorCode =
   | 'fetch_failed'
   | 'tarkov_uid_conflict'
   | 'save_failed'
-  | 'level_thresholds_unavailable';
+  | 'level_thresholds_unavailable'
+  | 'archived_import_failed';
 export type TarkovDevModeFetchStatus =
   | {
       status: 'ok';
@@ -151,12 +152,13 @@ function classifyProfileUrlError(error: unknown): CodedImportError {
 const IMPORT_FAILURE_OVERRIDES = {
   save_failed: 'save_unconfirmed',
   tarkov_uid_conflict: 'account_conflict',
+  archived_import_failed: 'apply_failed',
 } as const;
+type OverriddenImportErrorCode = keyof typeof IMPORT_FAILURE_OVERRIDES;
 function importFailureReason(code: ImportErrorCode | null) {
   if (!code) return 'invalid_input';
-  if (code === 'save_failed' || code === 'tarkov_uid_conflict')
-    return IMPORT_FAILURE_OVERRIDES[code];
-  return code;
+  const override = IMPORT_FAILURE_OVERRIDES[code as OverriddenImportErrorCode];
+  return override ?? (code as Exclude<ImportErrorCode, OverriddenImportErrorCode>);
 }
 export function useTarkovDevImport(
   surface: ProgressImportSurface = 'settings'
@@ -180,6 +182,8 @@ export function useTarkovDevImport(
   let ownsPreview = () => false;
   let lastFetchedSource: TarkovDevProfileSource | null = null;
   let staleRetryJsonUrl: string | null = null;
+  /** Set once a prestige archive commits inside the current confirm. */
+  let archivedDuringImport = false;
   const cooldownMinutesRaw = Number(runtimeConfig.public.tarkovDevImportCooldownMinutes);
   const cooldownMs =
     (Number.isFinite(cooldownMinutesRaw) && cooldownMinutesRaw >= 0
@@ -224,6 +228,18 @@ export function useTarkovDevImport(
   /** True when the user chose to archive the previous run before this profile lands. */
   function shouldArchiveBeforeImport(mode: GameMode, data: TarkovDevImportResult): boolean {
     return prestigeChoices.value[mode] === 'archive' && prestigeMismatchFor(mode, data) !== null;
+  }
+  async function archivePreviousRun(mode: GameMode, data: TarkovDevImportResult): Promise<void> {
+    await tarkovStore.prestigeMode(mode, data.prestigeLevel);
+    archivedDuringImport = true;
+  }
+  /** An archive commits on its own, so a later failure must say the run is already archived. */
+  function reportApplyFailure(label: string, error: unknown): void {
+    importState.value = 'error';
+    importError.value = 'Failed to apply import data';
+    importErrorCode.value = archivedDuringImport ? 'archived_import_failed' : null;
+    analytics.failed('apply_failed');
+    logger.error(label, error);
   }
   function beginPreview(): number {
     const retryUrl = ownsPreview() ? staleRetryJsonUrl : null;
@@ -405,7 +421,7 @@ export function useTarkovDevImport(
     const mode = tarkovStore.getCurrentGameMode();
     // Archive first so the profile lands on the fresh run instead of the previous one.
     if (shouldArchiveBeforeImport(mode, data)) {
-      await tarkovStore.prestigeMode(mode, data.prestigeLevel);
+      await archivePreviousRun(mode, data);
       if (!isCurrent()) return;
     }
     applyImportData(data, editionOverride);
@@ -490,14 +506,12 @@ export function useTarkovDevImport(
     const ownsSession = ownsPreview;
     isImporting.value = true;
     analytics.apply();
+    archivedDuringImport = false;
     try {
       await importIntoMode(data, targetMode, isCurrent, ownsSession, editionOverride);
     } catch (e) {
       if (!isCurrent()) return;
-      importState.value = 'error';
-      importError.value = 'Failed to apply import data';
-      analytics.failed('apply_failed');
-      logger.error('[TarkovDevImport] Import error:', e);
+      reportApplyFailure('[TarkovDevImport] Import error:', e);
     } finally {
       isImporting.value = false;
       releaseImport();
@@ -764,7 +778,7 @@ export function useTarkovDevImport(
     if (tarkovStore.getCurrentGameMode() !== mode) await tarkovStore.switchGameMode(mode);
     if (!isCurrent() || !checkImportMode(mode)) return false;
     if (shouldArchiveBeforeImport(mode, data)) {
-      await tarkovStore.prestigeMode(mode, data.prestigeLevel);
+      await archivePreviousRun(mode, data);
       if (!isCurrent()) return false;
     }
     applyImportData(data, editionOverride);
@@ -835,15 +849,11 @@ export function useTarkovDevImport(
     isImporting.value = true;
     analytics.apply();
     const originalMode = tarkovStore.getCurrentGameMode();
+    archivedDuringImport = false;
     try {
       complete = await runMultiImportBatch(readyEntries, isCurrent, importedModes, editionOverride);
     } catch (e) {
-      if (isCurrent()) {
-        importState.value = 'error';
-        importError.value = 'Failed to apply import data';
-        analytics.failed('apply_failed');
-        logger.error('[TarkovDevImport] Multi-mode import error:', e);
-      }
+      if (isCurrent()) reportApplyFailure('[TarkovDevImport] Multi-mode import error:', e);
     } finally {
       if (ownsSession()) await restoreGameMode(originalMode);
       isImporting.value = false;

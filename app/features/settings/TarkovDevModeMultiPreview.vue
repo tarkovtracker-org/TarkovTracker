@@ -75,6 +75,7 @@
           :logged-in="loggedIn"
           :disabled="isImporting"
           :model-value="prestigeChoices?.[row.mode]"
+          :hint-id="`${prestigeHintBaseId}-${row.mode}`"
           @update:model-value="emit('update:prestigeChoice', { mode: row.mode, choice: $event })"
         />
       </div>
@@ -96,6 +97,7 @@
         class="flex-1"
         :loading="isImporting"
         :disabled="confirmDisabled"
+        :aria-describedby="confirmDescribedBy"
         @click="emit('confirm', [...selectedModes])"
       >
         {{
@@ -200,12 +202,22 @@
     { immediate: true }
   );
   const actionsLocked = computed(() => props.isImporting || props.refreshingMode !== null);
-  const prestigeUnresolved = computed(() => {
-    const entries = selectedModes.value.flatMap((mode) => {
+  const prestigeHintBaseId = useId();
+  const selectedReadyEntries = computed(() =>
+    selectedModes.value.flatMap((mode) => {
       const entry = props.preview.modes[mode];
       return entry?.status === 'ok' ? [{ mode, data: entry.data }] : [];
-    });
-    return props.prestigeBlocked?.(entries) ?? false;
+    })
+  );
+  const prestigeUnresolved = computed(
+    () => props.prestigeBlocked?.(selectedReadyEntries.value) ?? false
+  );
+  /** Points the disabled confirm button at each selected mode's unanswered prestige hint. */
+  const confirmDescribedBy = computed(() => {
+    const ids = selectedReadyEntries.value
+      .filter((entry) => props.prestigeBlocked?.([entry]))
+      .map(({ mode }) => `${prestigeHintBaseId}-${mode}`);
+    return ids.length > 0 ? ids.join(' ') : undefined;
   });
   const confirmDisabled = computed(
     () =>

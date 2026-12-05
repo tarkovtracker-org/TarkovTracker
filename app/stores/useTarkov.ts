@@ -451,19 +451,21 @@ const tarkovActions = {
       state[mode] = nextModeData;
     });
   },
-  /** Sets (or clears with 0) when the current prestige run started, for log-import cutoffs. */
+  /** Sets when the current prestige run started, for log-import cutoffs. */
   async setPrestigeStartedAt(this: TarkovStoreInstance, mode: GameMode, startedAt: number) {
     assertPrestigeMode(mode);
     const nextStartedAt = sanitizePrestigeStartedAt(startedAt);
-    if (nextStartedAt > 0 && clampPrestigeLevel(this[mode].prestigeLevel || 0) === 0)
+    if (nextStartedAt <= 0) throw new Error('A prestige start time is required.');
+    if (clampPrestigeLevel(this[mode].prestigeLevel || 0) === 0)
       throw new Error('Prestige 0 has no run start time.');
     assertValidPrestigeStart(nextStartedAt);
     if (sanitizePrestigeStartedAt(this[mode].prestigeStartedAt) === nextStartedAt) return;
     const nextModeData = cloneStateSnapshot(this[mode]);
     nextModeData.prestigeStartedAt = nextStartedAt;
     await persistModeData(this, mode, nextModeData, 'Failed to sync prestige start time');
+    // Patch only this field: other progress may have changed while the save was in flight.
     this.$patch((state) => {
-      state[mode] = nextModeData;
+      state[mode].prestigeStartedAt = nextStartedAt;
     });
   },
   async prestigePvP(this: TarkovStoreInstance) {
