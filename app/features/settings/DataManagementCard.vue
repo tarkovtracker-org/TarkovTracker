@@ -931,12 +931,10 @@
   } from '@/utils/eftLogQuestParser';
   import { logger } from '@/utils/logger';
   import { getImportCooldownRemainingMs } from '@/utils/tarkovDevImportCooldown';
-  import { isTarkovDevPrestigeChoiceResolved } from '@/utils/tarkovDevPrestige';
   import { resolveTarkovDevProfileSource } from '@/utils/tarkovDevProfileSource';
   import { buildTarkovDevProfileUrl } from '@/utils/tarkovDevProfileUrl';
   import type { BackupImportTargetModes } from '@/composables/useDataBackup';
   import type { EftLogsDirectoryHandle } from '@/composables/useRememberedEftLogsFolder';
-  import type { TarkovDevImportResult } from '@/utils/tarkovDevProfileParser';
   const TARKOV_DEV_ARENA_MODE = 'arena' as const;
   type DataManagementView = 'all' | 'imports' | 'backup' | 'eft-logs' | 'tarkov-dev';
   type TarkovDevRefetchMode = GameMode | typeof TARKOV_DEV_ARENA_MODE;
@@ -1094,7 +1092,7 @@
     setError: setTarkovDevImportError,
     prestigeChoices: tarkovDevPrestigeChoices,
     setPrestigeChoice: setTarkovDevPrestigeChoice,
-    prestigeMismatchFor: tarkovDevPrestigeMismatchFor,
+    hasUnresolvedPrestige: hasUnresolvedTarkovDevPrestige,
     reset: resetTarkovDevImportState,
   } = dataManagementSession.tarkovDev;
   const isSignedIn = computed(() => Boolean($supabase?.user?.loggedIn && $supabase?.user?.id));
@@ -1104,16 +1102,6 @@
         GAME_MODE_VALUES.map((mode) => [mode, tarkovStore.$state[mode].prestigeLevel ?? 0])
       ) as Record<GameMode, number>
   );
-  /** True while a selected import mode has a higher in-game prestige the user has not answered. */
-  function hasUnresolvedTarkovDevPrestige(
-    entries: { mode: GameMode; data: TarkovDevImportResult }[]
-  ) {
-    return entries.some(
-      ({ mode, data }) =>
-        tarkovDevPrestigeMismatchFor(mode, data) !== null &&
-        !isTarkovDevPrestigeChoiceResolved(tarkovDevPrestigeChoices.value[mode], isSignedIn.value)
-    );
-  }
   const turnstileContainerRef = ref<HTMLElement | null>(null);
   const {
     enabled: isTurnstileEnabled,

@@ -176,6 +176,13 @@ describe('useEftLogsImport', () => {
     expect(tarkovStore.setPrestigeStartedAt).toHaveBeenCalledExactlyOnceWith('pvp', earlier);
     expect(importer.prestigeCutoffs.value).toEqual({ pvp: earlier });
     await expect(importer.savePrestigeStart('pve')).resolves.toBe(false);
+    importer.setSelection({
+      ...importer.selection.value,
+      since: { pvp: Date.now() + 86_400_000 },
+    });
+    await expect(importer.savePrestigeStart('pvp')).resolves.toBe(false);
+    expect(tarkovStore.setPrestigeStartedAt).toHaveBeenCalledOnce();
+    importer.setSelection({ ...importer.selection.value, since: { pvp: earlier } });
     tarkovStore.setPrestigeStartedAt.mockRejectedValueOnce(new Error('offline'));
     await expect(importer.savePrestigeStart('pvp')).resolves.toBe(false);
     expect(importer.prestigeCutoffs.value).toEqual({ pvp: earlier });

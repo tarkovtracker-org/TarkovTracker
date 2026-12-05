@@ -5,8 +5,9 @@ const isRenderableTime = (time: unknown): time is number =>
 /** Formats epoch ms as a `datetime-local` value (seconds precision) in the browser's time zone. */
 export function toLocalDateTimeInput(time: number | null | undefined): string {
   if (!isRenderableTime(time)) return '';
-  const offset = new Date(time).getTimezoneOffset() * MINUTE_MS;
-  return new Date(time - offset).toISOString().slice(0, 19);
+  const shifted = time - new Date(time).getTimezoneOffset() * MINUTE_MS;
+  // East of UTC the shift can step past the Date range near its limits.
+  return isRenderableTime(shifted) ? new Date(shifted).toISOString().slice(0, 19) : '';
 }
 /** Parses a `datetime-local` value as local time; empty input is `undefined`, bad input is NaN. */
 export function fromLocalDateTimeInput(value: string): number | undefined {

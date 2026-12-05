@@ -10,13 +10,22 @@ const state = vi.hoisted(() => ({
   currentMode: 'pvp' as GameMode,
   save: vi.fn<() => Promise<boolean>>(),
   switchMode: vi.fn<(mode: GameMode) => Promise<void>>(),
-  modes: {} as Record<GameMode, { displayName: string | null }>,
+  modes: {} as Record<
+    GameMode,
+    { displayName: string | null; prestigeLevel?: number; prestigeStartedAt?: number }
+  >,
 }));
 vi.mock('@/stores/useTarkov', () => ({
   useTarkovStore: () => ({
-    pvp: {},
-    pve: {},
-    seasonal: {},
+    get pvp() {
+      return state.modes.pvp;
+    },
+    get pve() {
+      return state.modes.pve;
+    },
+    get seasonal() {
+      return state.modes.seasonal;
+    },
     getCurrentGameMode: () => state.currentMode,
     getGameEdition: () => 1,
     getModeDisplayName: (mode: GameMode) => state.modes[mode].displayName,
@@ -68,6 +77,25 @@ describe('SetupProfileStep', () => {
     await flushPromises();
     expect(state.modes.pvp.displayName).toBeNull();
     expect(wrapper.emitted('finish')).toHaveLength(1);
+    wrapper.unmount();
+  });
+  it.each([
+    { label: 'clears the start time when the prestige level changes', level: 2, expected: 0 },
+    {
+      label: 'keeps the start time when the prestige level is unchanged',
+      level: 1,
+      expected: 1764950400000,
+    },
+  ])('$label', async ({ level, expected }) => {
+    state.modes.pvp = { displayName: 'Raider', prestigeLevel: 1, prestigeStartedAt: 1764950400000 };
+    const wrapper = mountProfile();
+    const prestige = wrapper
+      .findAllComponents({ name: 'SelectMenuFixed' })
+      .find((select) => select.attributes('id') === 'setup-prestige-level')!;
+    prestige.vm.$emit('update:modelValue', level);
+    await wrapper.get('form').trigger('submit');
+    await flushPromises();
+    expect(state.modes.pvp).toMatchObject({ prestigeLevel: level, prestigeStartedAt: expected });
     wrapper.unmount();
   });
   it('stays on the profile after a rejected save and advances only after retry succeeds', async () => {

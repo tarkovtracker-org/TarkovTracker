@@ -292,6 +292,19 @@ describe('useTarkovDevImport', () => {
       expect(composable.importErrorCode.value).toBe('archived_import_failed');
       expect(composable.prestigeMismatchFor('pvp', createImportData())).toBeNull();
     });
+    it('says the run is already archived when the save fails afterwards', async () => {
+      tarkovStore.$state.pvp.prestigeLevel = 0;
+      tarkovStore.prestigeMode.mockImplementation(async () => {
+        tarkovStore.$state.pvp.prestigeLevel = 2;
+      });
+      tarkovStore.saveProgressNow.mockResolvedValueOnce(false);
+      mockParseTarkovDevProfile.mockReturnValue({ data: createImportData(), ok: true });
+      const composable = await loadComposable();
+      await composable.parseFile(createFile('{}'));
+      composable.setPrestigeChoice('pvp', 'archive');
+      await composable.confirmImport('pvp');
+      expect(composable.importErrorCode.value).toBe('archived_import_failed');
+    });
     it('keeps the generic failure when nothing was archived', async () => {
       tarkovStore.setTarkovUid.mockImplementationOnce(() => {
         throw new Error('apply failed');

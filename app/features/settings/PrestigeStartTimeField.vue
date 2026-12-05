@@ -44,7 +44,7 @@
         step="1"
         class="block w-full max-w-xs"
         :max="maxInput"
-        :disabled="saving"
+        :disabled="actionsLocked"
       />
       <p v-if="draftError" class="text-error-400 text-xs" role="alert">{{ draftError }}</p>
       <div class="flex gap-2">
@@ -56,7 +56,7 @@
           variant="solid"
           icon="i-mdi-check"
           :loading="saving"
-          :disabled="draftTime === null"
+          :disabled="saveBlocked"
           @click="saveDraft"
         >
           {{ $t('settings.prestige.start_time_save_cta') }}
@@ -135,11 +135,13 @@
       saving.value = false;
     }
   }
+  const saveBlocked = computed(() => draftTime.value === null || actionsLocked.value);
   function saveDraft(): void {
-    if (draftTime.value !== null) void save(draftTime.value);
+    if (!saveBlocked.value) void save(draftTime.value!);
   }
+  // A draft belongs to the run it was opened for; a mode or level change makes it stale.
   watch(
-    () => props.mode,
+    () => [props.mode, props.prestigeLevel] as const,
     () => {
       editing.value = false;
     }

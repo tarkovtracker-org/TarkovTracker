@@ -3093,11 +3093,11 @@
       "set_current": "Set Current Prestige",
       "set_current_hint": "Changes the number only. Your completed tasks and other progress stay as they are, and no history is created. Use it when your tracker already matches your current in-game run, then set the prestige start time.",
       "guidance_title": "Prestiged in game?",
-      "guidance_description": "Use Archive Run & Start Prestige below so your tracker resets too. Set Current Prestige only changes the number and keeps your old tasks completed.",
+      "guidance_description": "Use Archive Run & Start Prestige below so your tracker resets too. Set Current Prestige changes only the number and keeps your old tasks completed.",
       "start_time_label": "Prestige started",
       "start_time_hint": "Log imports skip quest events from before this time. Times use your local time zone.",
       "start_time_not_set": "Not set",
-      "start_time_not_set_hint": "Set this to when you prestiged in game so log imports skip quest events from your previous run.",
+      "start_time_not_set_hint": "Set this to the time you prestiged in game so log imports skip quest events from your previous run.",
       "start_time_set_cta": "Set start time",
       "start_time_edit_cta": "Edit",
       "start_time_save_cta": "Save start time",
@@ -3274,7 +3274,7 @@
         "failed": "Failed"
       },
       "history_filter_label": "Wipe / prestige history",
-      "history_filter_hint": "Each mode defaults to its prestige start time, so quest events from a previous run are skipped. Change or clear a cutoff for this import only (your local time). Older and undated events are excluded, including old notifications replayed later. This does not clear saved progress or change prestige.",
+      "history_filter_hint": "Each persistent mode defaults to its prestige start time, so quest events from a previous run are skipped. Change or clear a cutoff for this import only (your local time). Older and undated events are excluded, including old notifications replayed later. This does not clear saved progress or change prestige.",
       "prestige_cutoff": {
         "skipping_prestige": "{mode}: skipping {count} quest(s) from before your Prestige {level} start ({date}).",
         "skipping_custom": "{mode}: skipping {count} quest(s) from before {date}.",

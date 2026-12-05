@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { defaultState, type UserProgressData } from '@/stores/progressState';
+import { actions, defaultState, type UserProgressData } from '@/stores/progressState';
 import {
   buildPrestigeResetData,
   isFuturePrestigeStart,
@@ -14,6 +14,15 @@ const mode = (overrides: Partial<UserProgressData> = {}): UserProgressData => ({
   ...overrides,
 });
 describe('prestige start time helpers', () => {
+  it('clears the start time only when the store action changes the level', () => {
+    const state = structuredClone(defaultState);
+    state.pvp.prestigeLevel = 1;
+    state.pvp.prestigeStartedAt = START;
+    actions.setPrestigeLevel.call(state, 1);
+    expect(state.pvp.prestigeStartedAt).toBe(START);
+    actions.setPrestigeLevel.call(state, 2);
+    expect(state.pvp).toMatchObject({ prestigeLevel: 2, prestigeStartedAt: 0 });
+  });
   it('reads a start time only for a prestige run that has one', () => {
     expect(readPrestigeStartedAt(mode({ prestigeLevel: 1, prestigeStartedAt: START }))).toBe(START);
     expect(readPrestigeStartedAt(mode({ prestigeLevel: 0, prestigeStartedAt: START }))).toBeNull();

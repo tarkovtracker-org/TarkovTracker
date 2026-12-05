@@ -3,7 +3,7 @@ import {
   useProgressImportAnalytics,
   type ProgressImportSurface,
 } from '@/composables/useProgressImportAnalytics';
-import { prestigeImportCutoffs } from '@/stores/tarkov/prestige';
+import { isFuturePrestigeStart, prestigeImportCutoffs } from '@/stores/tarkov/prestige';
 import { captureStartupOwnership } from '@/stores/tarkov/startupOwnership';
 import { useMetadataStore } from '@/stores/useMetadata';
 import { useTarkovStore } from '@/stores/useTarkov';
@@ -240,10 +240,17 @@ export function useEftLogsImport(
     prestigeCutoffs.value = prestigeImportCutoffs(tarkovStore.$state);
     return createEftLogImportSelection(events, prestigeCutoffs.value);
   }
+  /** Whether the preview's cutoff for `mode` can become that mode's prestige start time. */
+  function savablePrestigeCutoff(mode: GameMode): number | null {
+    const cutoff = selection.value.since[mode];
+    if (cutoff === undefined || isInvalidEftLogCutoff(cutoff)) return null;
+    return isFuturePrestigeStart(cutoff, Date.now()) ? null : cutoff;
+  }
   /** Stores the preview's cutoff for `mode` as that mode's prestige start time. */
   async function savePrestigeStart(mode: GameMode): Promise<boolean> {
-    const cutoff = selection.value.since[mode];
-    if (!canEditPreview() || cutoff === undefined || isInvalidEftLogCutoff(cutoff)) return false;
+    if (!canEditPreview() || needsSaveRetry.value) return false;
+    const cutoff = savablePrestigeCutoff(mode);
+    if (cutoff === null) return false;
     try {
       await tarkovStore.setPrestigeStartedAt(mode, cutoff);
     } catch (error) {

@@ -45,8 +45,11 @@ See [legacy retirement](../runbook.md#legacy-pvppve-storage-retirement) for the 
    sets it to the same instant as the history row's `created_at`; a level change without an
    archive clears it. A start time belongs to one prestige level: merges take it only from a copy
    at the merged level and, at that level, a set time wins over an unset one (`0` is also every
-   copy's default, so it must not erase a real time). The SQL merge applies the same rule, which
-   also covers older cached clients that omit the key. There is no "clear" action.
+   copy's default, so it must not erase a real time). When both copies at that level have a time,
+   the remote copy wins on the client and the incoming copy wins in the SQL merge, like other
+   single-value fields. Realtime corrections that keep a lower remote level re-derive the time for
+   that level. The SQL merge applies the same rule, which also covers older cached clients that
+   omit the key. There is no "clear" action.
 
 ### Game profiles
 

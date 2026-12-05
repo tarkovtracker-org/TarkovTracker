@@ -569,6 +569,17 @@ describe('PrestigeCard', () => {
     expect(setPrestigeStartedAtMock).toHaveBeenCalledWith('pvp', Date.parse('2026-11-01T12:30:00'));
     expect(wrapper.find('[data-testid="prestige-start-time"] input').exists()).toBe(false);
   });
+  it('closes an open start time editor when the prestige level changes', async () => {
+    const wrapper = createWrapper();
+    await flushPromises();
+    await findButtonByText(wrapper, 'settings.prestige.start_time_set_cta')!.trigger('click');
+    expect(wrapper.find('[data-testid="prestige-start-time"] input').exists()).toBe(true);
+    mockState.prestigeLevel = 5;
+    await nextTick();
+    await nextTick();
+    expect(wrapper.find('[data-testid="prestige-start-time"] input').exists()).toBe(false);
+    expect(setPrestigeStartedAtMock).not.toHaveBeenCalled();
+  });
   it('keeps the editor open and reports a failed start time save', async () => {
     setPrestigeStartedAtMock.mockRejectedValueOnce(new Error('offline'));
     const wrapper = createWrapper();

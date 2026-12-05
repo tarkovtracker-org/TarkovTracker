@@ -91,6 +91,8 @@ export interface UseTarkovDevImportReturn {
     mode: GameMode,
     data: TarkovDevImportResult
   ) => TarkovDevPrestigeMismatch | null;
+  /** True while a mode in `entries` has a higher in-game prestige the user has not answered. */
+  hasUnresolvedPrestige: (entries: { mode: GameMode; data: TarkovDevImportResult }[]) => boolean;
   reset: () => void;
 }
 export type TarkovDevProfileFetchOptions = {
@@ -240,6 +242,10 @@ export function useTarkovDevImport(
     importErrorCode.value = archivedDuringImport ? 'archived_import_failed' : null;
     analytics.failed('apply_failed');
     logger.error(label, error);
+  }
+  /** A save that fails after the archive committed also leaves the new run to be re-imported. */
+  function afterArchive(code: ImportErrorCode): ImportErrorCode {
+    return archivedDuringImport && code === 'save_failed' ? 'archived_import_failed' : code;
   }
   function beginPreview(): number {
     const retryUrl = ownsPreview() ? staleRetryJsonUrl : null;
@@ -428,7 +434,7 @@ export function useTarkovDevImport(
     const saveError = await saveImport(data.tarkovUid);
     if (!isCurrent()) return;
     if (saveError) {
-      setCodedError('Failed to save import data', saveError, null);
+      setCodedError('Failed to save import data', afterArchive(saveError), null);
       return;
     }
     recordUrlImportCooldown(data.tarkovUid);
@@ -785,7 +791,7 @@ export function useTarkovDevImport(
     const saveError = await saveImport(data.tarkovUid);
     if (!isCurrent()) return false;
     if (saveError) {
-      setCodedError('Failed to save import data', saveError, null);
+      setCodedError('Failed to save import data', afterArchive(saveError), null);
       return false;
     }
     recordImportCompletion(data.tarkovUid, mode, cooldownMs);
@@ -881,6 +887,7 @@ export function useTarkovDevImport(
     prestigeChoices,
     setPrestigeChoice,
     prestigeMismatchFor,
+    hasUnresolvedPrestige,
     reset,
   };
 }

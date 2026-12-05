@@ -588,15 +588,18 @@ describe('useTarkov prestige start time', () => {
       state.pvp.prestigeLevel = 1;
       state.pve.prestigeLevel = 1;
     });
+    const snapshot = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
+    recordAcknowledgedModes('user-1', {
+      pvp: snapshot(store.pvp),
+      pve: snapshot(store.pve),
+      seasonal: snapshot(store.seasonal),
+    });
     await store.setPrestigeStartedAt('pve', NOW - 3600_000);
-    expect(rpc).toHaveBeenCalledWith(
-      'sync_user_game_mode_progress',
-      expect.objectContaining({
-        p_modes: expect.objectContaining({
-          pve: expect.objectContaining({ prestigeStartedAt: NOW - 3600_000 }),
-        }),
-      })
-    );
+    const [, args] = rpc.mock.calls[0] as unknown as [string, { p_modes: object }];
+    expect(Object.keys(args.p_modes)).toEqual(['pve']);
+    expect(args.p_modes).toEqual({
+      pve: expect.objectContaining({ prestigeStartedAt: NOW - 3600_000 }),
+    });
     expect(store.pve.prestigeStartedAt).toBe(NOW - 3600_000);
     expect(store.pvp.prestigeStartedAt).toBe(0);
   });

@@ -237,7 +237,12 @@ vi.mock('@/composables/useTarkovDevImport', () => ({
     setError: tarkovDevFns.setError,
     prestigeChoices: tarkovDevState.prestigeChoices,
     setPrestigeChoice: tarkovDevFns.setPrestigeChoice,
-    prestigeMismatchFor: tarkovDevFns.prestigeMismatchFor,
+    hasUnresolvedPrestige: (entries: Array<{ mode: string; data: { prestigeLevel?: number } }>) =>
+      entries.some(
+        ({ mode, data }) =>
+          tarkovDevFns.prestigeMismatchFor(mode, data) !== null &&
+          !tarkovDevState.prestigeChoices.value[mode]
+      ),
     reset: tarkovDevFns.reset,
   }),
 }));

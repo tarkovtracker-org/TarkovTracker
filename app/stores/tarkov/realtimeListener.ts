@@ -19,6 +19,7 @@ import { liveUpdatesDegraded } from '@/stores/tarkov/progressLiveStatus';
 import {
   coerceGameMode,
   hasRetainableModeProgress,
+  mergePrestigeStartedAt,
   mergeProgressData,
   toProgressEpoch,
 } from '@/stores/tarkov/progressMerge';
@@ -129,6 +130,8 @@ const reconcileRealtimeMode = (
     // Editable scalars accept remote corrections; the three-way merge preserves pending edits.
     merged.level = progress.level;
     merged.prestigeLevel = resolveRemotePrestigeLevel(remote, merged.prestigeLevel);
+    // The start time belongs to the level that was kept, which may not be the merge's maximum.
+    merged.prestigeStartedAt = mergePrestigeStartedAt(local, progress, merged.prestigeLevel);
     merged.taskAvailability = mergeTaskAvailability(
       local.taskAvailability,
       remote.taskAvailability

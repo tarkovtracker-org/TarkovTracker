@@ -431,7 +431,7 @@ const mergeTraderLoyalty = (local: TraderProgress, remote: TraderProgress) => {
  * At that level a set time wins over an unset one: an unset 0 is also every copy's default (guest
  * data, offline devices), so it must not erase a real start time.
  */
-const mergePrestigeStartedAt = (
+export const mergePrestigeStartedAt = (
   local: UserProgressData,
   remote: UserProgressData,
   prestigeLevel: number
