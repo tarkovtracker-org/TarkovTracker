@@ -1,7 +1,7 @@
 packages:
   - .
 catalog:
-  vue-i18n: 11.4.16
+  vue-i18n: 11.4.22
 publicHoistPattern:
   - '@intlify/*'
 packageExtensions:
@@ -9,11 +9,11 @@ packageExtensions:
     peerDependencies:
       nuxt: '>=3.0.0 <5.0.0'
 overrides:
-  '@intlify/core': '11.4.16'
-  '@intlify/core-base': '11.4.16'
-  '@intlify/devtools-types': '11.4.16'
-  '@intlify/message-compiler': '11.4.16'
-  '@intlify/shared': '11.4.16'
+  '@intlify/core': '11.4.22'
+  '@intlify/core-base': '11.4.22'
+  '@intlify/devtools-types': '11.4.22'
+  '@intlify/message-compiler': '11.4.22'
+  '@intlify/shared': '11.4.22'
   # Patched Nuxt kit/schema pair (GHSA-mjrq-cffv-q4qc); modules otherwise lock older kits.
   '@nuxt/kit': '4.6.4'
   '@nuxt/schema': '4.6.4'
