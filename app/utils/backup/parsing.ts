@@ -83,6 +83,7 @@ const ALLOWED_PROGRESS_KEYS = new Set([
   'traders',
   'skills',
   'prestigeLevel',
+  'prestigeStartedAt',
   'progressEpoch',
   'skillOffsets',
   'storyChapters',

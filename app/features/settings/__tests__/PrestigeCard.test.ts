@@ -569,6 +569,16 @@ describe('PrestigeCard', () => {
     expect(setPrestigeStartedAtMock).toHaveBeenCalledWith('pvp', Date.parse('2026-11-01T12:30:00'));
     expect(wrapper.find('[data-testid="prestige-start-time"] input').exists()).toBe(false);
   });
+  it('keeps the exact stored time when the editor is saved unchanged', async () => {
+    const startedAt = Date.parse('2026-11-01T06:30:00.123Z');
+    mockState.prestigeStartedAt = startedAt;
+    const wrapper = createWrapper();
+    await flushPromises();
+    await findButtonByText(wrapper, 'settings.prestige.start_time_edit_cta')!.trigger('click');
+    await findButtonByText(wrapper, 'settings.prestige.start_time_save_cta')!.trigger('click');
+    await flushPromises();
+    expect(setPrestigeStartedAtMock).toHaveBeenCalledWith('pvp', startedAt);
+  });
   it('closes an open start time editor when the prestige level changes', async () => {
     const wrapper = createWrapper();
     await flushPromises();

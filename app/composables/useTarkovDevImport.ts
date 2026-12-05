@@ -425,6 +425,8 @@ export function useTarkovDevImport(
   ): Promise<void> {
     if (!isCurrent()) return;
     const mode = tarkovStore.getCurrentGameMode();
+    // Re-check after the awaits above: a remote update may have changed the tracker's level.
+    if (hasUnresolvedPrestige([{ mode, data }])) return;
     // Archive first so the profile lands on the fresh run instead of the previous one.
     if (shouldArchiveBeforeImport(mode, data)) {
       await archivePreviousRun(mode, data);
@@ -783,6 +785,8 @@ export function useTarkovDevImport(
   ): Promise<boolean> {
     if (tarkovStore.getCurrentGameMode() !== mode) await tarkovStore.switchGameMode(mode);
     if (!isCurrent() || !checkImportMode(mode)) return false;
+    // Re-check after the mode switch: a remote update may have changed the tracker's level.
+    if (hasUnresolvedPrestige([{ mode, data }])) return false;
     if (shouldArchiveBeforeImport(mode, data)) {
       await archivePreviousRun(mode, data);
       if (!isCurrent()) return false;

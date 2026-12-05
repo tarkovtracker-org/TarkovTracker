@@ -296,10 +296,18 @@ export const buildPrestigeRunSummary = (
 export const PRESTIGE_START_FUTURE_ALLOWANCE_MS = 5 * 60_000;
 export const isFuturePrestigeStart = (startedAt: number, now: number): boolean =>
   startedAt > now + PRESTIGE_START_FUTURE_ALLOWANCE_MS;
-/** The current run's start time, or null when unset or at prestige 0 (no run boundary exists). */
-export const readPrestigeStartedAt = (modeData: UserProgressData | undefined): number | null => {
+/**
+ * The current run's start time, or null when unset, at prestige 0 (no run boundary), or not a
+ * usable past moment. A future value (another device's clock running ahead) would hide the
+ * current run's quests, so it reads as unset and the import preview asks for a cutoff instead.
+ */
+export const readPrestigeStartedAt = (
+  modeData: UserProgressData | undefined,
+  now = Date.now()
+): number | null => {
   const startedAt = sanitizePrestigeStartedAt(modeData?.prestigeStartedAt);
-  return startedAt > 0 && (modeData?.prestigeLevel ?? 0) > 0 ? startedAt : null;
+  if (startedAt <= 0 || (modeData?.prestigeLevel ?? 0) <= 0) return null;
+  return isFuturePrestigeStart(startedAt, now) ? null : startedAt;
 };
 /** Log-import cutoffs: each persistent mode's current prestige start, when one is stored. */
 export const prestigeImportCutoffs = (

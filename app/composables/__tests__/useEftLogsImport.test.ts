@@ -187,6 +187,18 @@ describe('useEftLogsImport', () => {
     await expect(importer.savePrestigeStart('pvp')).resolves.toBe(false);
     expect(importer.prestigeCutoffs.value).toEqual({ pvp: earlier });
   });
+  it('refuses to save a cutoff after the prestige level changed under the preview', async () => {
+    tarkovStore.$state.pvp = { prestigeLevel: 1, prestigeStartedAt: Date.parse('2026-02-22') };
+    const importer = await loadComposable();
+    await importer.parseFile(new File([completionLog()], 'notifications.log'));
+    importer.setSelection({
+      ...importer.selection.value,
+      since: { pvp: Date.parse('2026-02-20T12:00:00Z') },
+    });
+    tarkovStore.$state.pvp = { prestigeLevel: 2, prestigeStartedAt: Date.now() - 1000 };
+    await expect(importer.savePrestigeStart('pvp')).resolves.toBe(false);
+    expect(tarkovStore.setPrestigeStartedAt).not.toHaveBeenCalled();
+  });
   it('preserves the reviewed logs and retries only the rejected save', async () => {
     const gtag = vi.fn();
     vi.stubGlobal('gtag', gtag);

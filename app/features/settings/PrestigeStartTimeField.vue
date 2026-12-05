@@ -84,6 +84,8 @@
   const editing = ref(false);
   const saving = ref(false);
   const draft = ref('');
+  /** The draft text the editor opened with and the exact time it stands for. */
+  let draftOrigin: { text: string; time: number | undefined } = { text: '', time: undefined };
   const maxInput = ref('');
   const formattedStart = computed(() =>
     props.startedAt === null
@@ -107,7 +109,9 @@
       : t('settings.prestige.start_time_edit_cta')
   );
   const actionsLocked = computed(() => props.disabled || saving.value);
-  const parsedDraft = computed(() => fromLocalDateTimeInput(draft.value));
+  const parsedDraft = computed(() =>
+    draft.value === draftOrigin.text ? draftOrigin.time : fromLocalDateTimeInput(draft.value)
+  );
   const draftError = computed(() =>
     Number.isFinite(parsedDraft.value) && isFuturePrestigeStart(parsedDraft.value!, Date.now())
       ? t('settings.prestige.start_time_future_error')
@@ -118,8 +122,11 @@
     Number.isFinite(parsedDraft.value) && !draftError.value ? parsedDraft.value! : null
   );
   function startEditing(): void {
+    const initial = props.startedAt ?? Date.now();
     maxInput.value = toLocalDateTimeInput(Date.now());
-    draft.value = toLocalDateTimeInput(props.startedAt ?? Date.now());
+    // Remember the exact epoch: in a repeated DST hour the local text maps back ambiguously.
+    draftOrigin = { text: toLocalDateTimeInput(initial), time: initial };
+    draft.value = draftOrigin.text;
     editing.value = true;
   }
   async function save(time: number): Promise<void> {

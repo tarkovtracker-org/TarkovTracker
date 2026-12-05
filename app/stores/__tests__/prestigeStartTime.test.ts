@@ -29,6 +29,21 @@ describe('prestige start time helpers', () => {
     expect(readPrestigeStartedAt(mode({ prestigeLevel: 2, prestigeStartedAt: 0 }))).toBeNull();
     expect(readPrestigeStartedAt(undefined)).toBeNull();
   });
+  it('reads future and out-of-range start times as unset', () => {
+    const now = START + 3_600_000;
+    expect(
+      readPrestigeStartedAt(mode({ prestigeLevel: 1, prestigeStartedAt: now + 86_400_000 }), now)
+    ).toBeNull();
+    expect(
+      readPrestigeStartedAt(
+        mode({ prestigeLevel: 1, prestigeStartedAt: Number.MAX_SAFE_INTEGER }),
+        now
+      )
+    ).toBeNull();
+    expect(readPrestigeStartedAt(mode({ prestigeLevel: 1, prestigeStartedAt: START }), now)).toBe(
+      START
+    );
+  });
   it('steps one level by default and accepts a higher explicit target', () => {
     expect(resolveNextPrestige(0)).toBe(1);
     expect(resolveNextPrestige(1, 3)).toBe(3);

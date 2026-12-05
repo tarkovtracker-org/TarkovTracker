@@ -185,6 +185,8 @@ export function useEftLogsImport(
   const selection = ref<EftLogImportSelection>(createEftLogImportSelection());
   /** Each persistent mode's prestige start, captured when the preview opens; seeds the cutoffs. */
   const prestigeCutoffs = ref<Partial<Record<GameMode, number>>>({});
+  /** Prestige levels when the preview opened; a saved cutoff must still describe the same run. */
+  let previewPrestigeLevels: Partial<Record<GameMode, number>> = {};
   const requestedAccount = ref<string | undefined>(undefined);
   const sourceFileName = ref(t('settings.log_import.selected_files'));
   const scannedEntriesCount = ref(0);
@@ -238,12 +240,19 @@ export function useEftLogsImport(
   /** Re-imported logs skip a previous prestige run by default; the preview lists what is skipped. */
   function createPreviewSelection(events: EftQuestImportEvent[]): EftLogImportSelection {
     prestigeCutoffs.value = prestigeImportCutoffs(tarkovStore.$state);
+    previewPrestigeLevels = readPrestigeLevels();
     return createEftLogImportSelection(events, prestigeCutoffs.value);
   }
+  const readPrestigeLevels = (): Partial<Record<GameMode, number>> => ({
+    pvp: tarkovStore.$state.pvp.prestigeLevel ?? 0,
+    pve: tarkovStore.$state.pve.prestigeLevel ?? 0,
+  });
   /** Whether the preview's cutoff for `mode` can become that mode's prestige start time. */
   function savablePrestigeCutoff(mode: GameMode): number | null {
     const cutoff = selection.value.since[mode];
     if (cutoff === undefined || isInvalidEftLogCutoff(cutoff)) return null;
+    // A cutoff chosen for one run must not become the start time of a run archived since then.
+    if (readPrestigeLevels()[mode] !== previewPrestigeLevels[mode]) return null;
     return isFuturePrestigeStart(cutoff, Date.now()) ? null : cutoff;
   }
   /** Stores the preview's cutoff for `mode` as that mode's prestige start time. */
