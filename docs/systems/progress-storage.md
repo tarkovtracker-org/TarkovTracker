@@ -41,6 +41,10 @@ See [legacy retirement](../runbook.md#legacy-pvppve-storage-retirement) for the 
    written modes and supersede pending captures based on pre-archive state. A committed archive
    reconciles newer same-owner local work. Outside-scope mode changes do not stop it. Session
    fences prevent late dispatch and cross-account result adoption.
+   `prestigeStartedAt` (epoch ms, `0` = not set) records when the current run started. An archive
+   sets it to the same instant as the history row's `created_at`; a level change without an
+   archive clears it. Clients always send the key so `0` can clear it, and the SQL merge keeps
+   the stored value when an older cached client omits the key at an equal reset epoch.
 
 ### Game profiles
 

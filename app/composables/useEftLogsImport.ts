@@ -3,6 +3,7 @@ import {
   useProgressImportAnalytics,
   type ProgressImportSurface,
 } from '@/composables/useProgressImportAnalytics';
+import { prestigeImportCutoffs } from '@/stores/tarkov/prestige';
 import { captureStartupOwnership } from '@/stores/tarkov/startupOwnership';
 import { useMetadataStore } from '@/stores/useMetadata';
 import { useTarkovStore } from '@/stores/useTarkov';
@@ -23,6 +24,7 @@ import { loadEftImportTaskCatalog } from '@/utils/eftLogImportCatalog';
 import {
   createEftLogImportSelection,
   hasInvalidEftLogCutoff,
+  isInvalidEftLogCutoff,
   selectEftImportEvents,
   type EftLogImportSelection,
 } from '@/utils/eftLogImportSelection';
@@ -81,6 +83,8 @@ export interface UseEftLogsImportReturn {
   setAccount: (accountId: string) => void;
   selection: Ref<EftLogImportSelection>;
   setSelection: (selection: EftLogImportSelection) => void;
+  prestigeCutoffs: Ref<Partial<Record<GameMode, number>>>;
+  savePrestigeStart: (mode: GameMode) => Promise<boolean>;
   getCatalogTasks: (mode: GameMode) => readonly Task[];
   confirmImport: (targetMode: GameMode) => Promise<void>;
   reset: () => void;
@@ -179,6 +183,8 @@ export function useEftLogsImport(
   const sourceFiles = shallowRef<EftParsedLogFile[]>([]);
   const selectedVersions = ref<string[]>([]);
   const selection = ref<EftLogImportSelection>(createEftLogImportSelection());
+  /** Each persistent mode's prestige start, captured when the preview opens; seeds the cutoffs. */
+  const prestigeCutoffs = ref<Partial<Record<GameMode, number>>>({});
   const requestedAccount = ref<string | undefined>(undefined);
   const sourceFileName = ref(t('settings.log_import.selected_files'));
   const scannedEntriesCount = ref(0);
@@ -229,6 +235,24 @@ export function useEftLogsImport(
     reset();
     return false;
   }
+  /** Re-imported logs skip a previous prestige run by default; the preview lists what is skipped. */
+  function createPreviewSelection(events: EftQuestImportEvent[]): EftLogImportSelection {
+    prestigeCutoffs.value = prestigeImportCutoffs(tarkovStore.$state);
+    return createEftLogImportSelection(events, prestigeCutoffs.value);
+  }
+  /** Stores the preview's cutoff for `mode` as that mode's prestige start time. */
+  async function savePrestigeStart(mode: GameMode): Promise<boolean> {
+    const cutoff = selection.value.since[mode];
+    if (!canEditPreview() || cutoff === undefined || isInvalidEftLogCutoff(cutoff)) return false;
+    try {
+      await tarkovStore.setPrestigeStartedAt(mode, cutoff);
+    } catch (error) {
+      logger.error('[EftLogsImport] Failed to save prestige start time:', error);
+      return false;
+    }
+    prestigeCutoffs.value = { ...prestigeCutoffs.value, [mode]: cutoff };
+    return true;
+  }
   /** Copies transient selections so caller mutations cannot change an in-flight import. */
   function setSelection(next: EftLogImportSelection): void {
     if (!canEditPreview() || needsSaveRetry.value) return;
@@ -262,7 +286,7 @@ export function useEftLogsImport(
     const defaults = selectDefaultIncludedVersions(switched.availableVersions);
     selectedVersions.value = defaults.length > 0 ? defaults : switched.availableVersions;
     previewData.value = buildPreviewData(getTaskIds());
-    selection.value = createEftLogImportSelection(previewData.value.events);
+    selection.value = createPreviewSelection(previewData.value.events);
     importError.value = null;
   }
   /** Invalidates pending parsing and clears transient import state unless progress application is active. */
@@ -280,6 +304,7 @@ export function useEftLogsImport(
     sourceFiles.value = [];
     selectedVersions.value = [];
     selection.value = createEftLogImportSelection();
+    prestigeCutoffs.value = {};
     requestedAccount.value = undefined;
     sourceFileName.value = t('settings.log_import.selected_files');
     scannedEntriesCount.value = 0;
@@ -310,7 +335,7 @@ export function useEftLogsImport(
     sourceFileName.value = label;
     selectedVersions.value = [];
     previewData.value = buildPreviewData(getTaskIds());
-    selection.value = createEftLogImportSelection(previewData.value.events);
+    selection.value = createPreviewSelection(previewData.value.events);
     importState.value = 'preview';
     analytics.preview();
   }
@@ -385,7 +410,7 @@ export function useEftLogsImport(
     const defaults = selectDefaultIncludedVersions(accountPreview.availableVersions);
     selectedVersions.value = defaults.length > 0 ? defaults : accountPreview.availableVersions;
     previewData.value = buildPreviewData(getTaskIds());
-    selection.value = createEftLogImportSelection(previewData.value.events);
+    selection.value = createPreviewSelection(previewData.value.events);
     importState.value = 'preview';
     analytics.preview();
   }
@@ -644,6 +669,8 @@ export function useEftLogsImport(
     setAccount,
     selection,
     setSelection,
+    prestigeCutoffs,
+    savePrestigeStart,
     getCatalogTasks,
     confirmImport,
     reset,

@@ -51,6 +51,12 @@ const tarkovStore = {
   syncPvpPrestigeLevel: vi.fn(),
   setTarkovUid: vi.fn(),
   switchGameMode: vi.fn(),
+  prestigeMode: vi.fn<(mode: GameMode, targetPrestige?: number) => Promise<void>>(),
+  $state: {
+    pvp: { prestigeLevel: 2 },
+    pve: { prestigeLevel: 2 },
+    seasonal: { prestigeLevel: 0 },
+  },
 };
 const metadataStore = {
   fetchBootstrapData: vi.fn(),
@@ -190,9 +196,91 @@ describe('useTarkovDevImport', () => {
       { exp: 1000, level: 5 },
       { exp: 2500, level: 12 },
     ];
+    // Matches createImportData's prestige so ordinary imports carry no prestige mismatch.
+    tarkovStore.$state.pvp.prestigeLevel = 2;
+    tarkovStore.$state.pve.prestigeLevel = 2;
+    tarkovStore.prestigeMode.mockResolvedValue(undefined);
   });
   afterEach(() => {
     vi.unstubAllGlobals();
+  });
+  describe('prestige mismatch', () => {
+    it('refuses to import a higher in-game prestige until the user chooses', async () => {
+      tarkovStore.$state.pvp.prestigeLevel = 0;
+      mockParseTarkovDevProfile.mockReturnValue({ data: createImportData(), ok: true });
+      const composable = await loadComposable();
+      await composable.parseFile(createFile('{}'));
+      expect(composable.prestigeMismatchFor('pvp', createImportData())).toEqual({
+        importedLevel: 2,
+        trackerLevel: 0,
+      });
+      await composable.confirmImport('pvp');
+      expect(tarkovStore.setPrestigeLevel).not.toHaveBeenCalled();
+      expect(tarkovStore.prestigeMode).not.toHaveBeenCalled();
+      expect(composable.importState.value).toBe('preview');
+    });
+    it('archives the previous run before applying the profile when chosen', async () => {
+      tarkovStore.$state.pvp.prestigeLevel = 0;
+      mockParseTarkovDevProfile.mockReturnValue({ data: createImportData(), ok: true });
+      const composable = await loadComposable();
+      await composable.parseFile(createFile('{}'));
+      composable.setPrestigeChoice('pvp', 'archive');
+      await composable.confirmImport('pvp');
+      expect(tarkovStore.prestigeMode).toHaveBeenCalledExactlyOnceWith('pvp', 2);
+      expect(tarkovStore.prestigeMode.mock.invocationCallOrder[0]).toBeLessThan(
+        tarkovStore.setPrestigeLevel.mock.invocationCallOrder[0]!
+      );
+      expect(composable.importState.value).toBe('success');
+    });
+    it('only updates the number when the user says the tracker is already reset', async () => {
+      tarkovStore.$state.pvp.prestigeLevel = 0;
+      mockParseTarkovDevProfile.mockReturnValue({ data: createImportData(), ok: true });
+      const composable = await loadComposable();
+      await composable.parseFile(createFile('{}'));
+      composable.setPrestigeChoice('pvp', 'level_only');
+      await composable.confirmImport('pvp');
+      expect(tarkovStore.prestigeMode).not.toHaveBeenCalled();
+      expect(tarkovStore.setPrestigeLevel).toHaveBeenCalledWith(2);
+    });
+    it('does not accept an archive choice from a signed-out session', async () => {
+      importSession.loggedIn = false;
+      importSession.userId = null as unknown as string;
+      tarkovStore.$state.pvp.prestigeLevel = 0;
+      mockParseTarkovDevProfile.mockReturnValue({ data: createImportData(), ok: true });
+      const composable = await loadComposable();
+      await composable.parseFile(createFile('{}'));
+      composable.setPrestigeChoice('pvp', 'archive');
+      await composable.confirmImport('pvp');
+      expect(tarkovStore.prestigeMode).not.toHaveBeenCalled();
+      expect(tarkovStore.setPrestigeLevel).not.toHaveBeenCalled();
+    });
+    it('blocks a multi-mode batch until every mismatched mode is answered', async () => {
+      tarkovStore.$state.pve.prestigeLevel = 1;
+      mockFetch.mockResolvedValue({
+        tarkovUid: 1234567,
+        profiles: {
+          pvp: { status: 'ok', profile: { mode: 'pvp' } },
+          pve: { status: 'ok', profile: { mode: 'pve' } },
+        },
+      });
+      mockParseTarkovDevProfile.mockReturnValue({ data: createImportData(), ok: true });
+      const composable = await loadComposable();
+      await composable.parseProfileModes('https://tarkov.dev/players/regular/1234567', [
+        'pvp',
+        'pve',
+      ]);
+      await expect(composable.confirmMultiImport(['pvp', 'pve'])).resolves.toEqual([]);
+      expect(tarkovStore.setPrestigeLevel).not.toHaveBeenCalled();
+      composable.setPrestigeChoice('pve', 'archive');
+      await expect(composable.confirmMultiImport(['pvp', 'pve'])).resolves.toEqual(['pvp', 'pve']);
+      expect(tarkovStore.prestigeMode).toHaveBeenCalledExactlyOnceWith('pve', 2);
+    });
+    it('does not ask about Seasonal or a lower in-game prestige', async () => {
+      const composable = await loadComposable();
+      expect(composable.prestigeMismatchFor('seasonal', createImportData())).toBeNull();
+      tarkovStore.$state.pvp.prestigeLevel = 4;
+      expect(composable.prestigeMismatchFor('pvp', createImportData())).toBeNull();
+    });
   });
   it('sets preview state when file parses successfully', async () => {
     const parsedData = createImportData();

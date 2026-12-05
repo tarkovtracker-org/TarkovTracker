@@ -286,6 +286,13 @@ through the Nitro proxy `/api/tarkov-dev/profile`, which layers cost and abuse c
 5. The client parser surfaces `updated` as `updatedAt`; the preview UI shows the snapshot date and
    warns when it is 2+ days old. Structured error codes (`profile_stale`, `profile_not_generated`,
    `rate_limited`, `cooldown_active`, `turnstile_failed`) map to localized, actionable messages.
+6. When a PvP/PvE profile reports a higher prestige than that mode's tracker level, the preview
+   (`TarkovDevPrestigeChoice`) stops and asks. **Archive** (signed in only, typed `PRESTIGE`
+   confirmation) archives the current run straight to the profile's level, which also stamps
+   `prestigeStartedAt`, and then applies the profile to the fresh run. **Update the number** keeps
+   current progress and clears the stored start time, since it described the previous level. The
+   composable refuses single and batch confirms until every mismatched mode has an answer. A lower
+   in-game prestige shows a warning and keeps the previous lowering behavior.
 
 ### Files
 
@@ -458,6 +465,13 @@ Use privacy-normalized fixtures. Never commit raw logs. An October 2026 sample t
   time. It applies to the original notification time (`dt`) when available, otherwise the receipt
   timestamp; undated evidence is excluded when a cutoff exists. Unidentified evidence uses its
   chosen destination's cutoff. Clearing a cutoff includes all selected history for that mode.
+- **Prestige cutoffs.** Each persistent mode's stored `prestigeStartedAt` (set when a run is
+  archived, or edited in Settings → Prestige) seeds that mode's import-since cutoff when a preview
+  opens, so re-importing a Logs folder skips the previous prestige run by default. The preview
+  (`EftLogImportPrestigeCutoff`) lists the quests the cutoff skips with their event times, warns
+  when a prestige cutoff is cleared, and offers to save an edited cutoff as the start time for
+  prestige 1 and above. Live sync applies the same stored cutoffs, because the game replays old
+  notifications on login. Prestige 0 and unset start times apply no cutoff.
 - Mode/history filters run before destination reconciliation. State filters run **after** choosing
   each quest's latest state, so excluding a later failure/restart cannot resurrect an earlier
   completion. Preview totals and confirmation use the same selection helper. Empty selections
@@ -469,7 +483,8 @@ Use privacy-normalized fixtures. Never commit raw logs. An October 2026 sample t
   self-prestige/reset event was established by the corpus: `/client/prestige/list` is a catalogue
   request; `PrestigeLevel` in friend/group snapshots may describe other players. Neither clears
   quests nor assigns the importing user's prestige. Do not infer reset boundaries from build
-  versions or a profile ID changing between modes.
+  versions or a profile ID changing between modes. A future prestige-request detector may only
+  suggest a start time from verified, privacy-normalized log evidence; it must never apply one.
 
 Completed-task imports restore objectives and may infer prerequisite states and story gates.
 They do not provide exact self XP, skill snapshots, partial objective handovers, or hideout

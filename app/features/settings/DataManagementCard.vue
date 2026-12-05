@@ -80,6 +80,11 @@
             :refreshing-mode="tarkovDevRefreshingMode"
             :format-date="formatDate"
             :format-relative-time="formatRelativeTime"
+            :tracker-prestige-levels="trackerPrestigeLevels"
+            :prestige-choices="tarkovDevPrestigeChoices"
+            :logged-in="isSignedIn"
+            :prestige-blocked="hasUnresolvedTarkovDevPrestige"
+            @update:prestige-choice="setTarkovDevPrestigeChoice($event.mode, $event.choice)"
             @confirm="handleTarkovDevMultiConfirm"
             @cancel="resetTarkovDevImport()"
             @refetch-mode="handleTarkovDevPreviewModeAction($event, false)"
@@ -222,6 +227,16 @@
               </label>
               <GameModeToggle v-model="tarkovDevTargetMode" />
             </div>
+            <TarkovDevPrestigeChoice
+              :key="`tarkov-dev-single-${tarkovDevSingleTargetMode}`"
+              :mode="tarkovDevSingleTargetMode"
+              :imported-level="tarkovDevPreview.prestigeLevel"
+              :tracker-level="trackerPrestigeLevels[tarkovDevSingleTargetMode]"
+              :logged-in="isSignedIn"
+              :disabled="tarkovDevIsImporting"
+              :model-value="tarkovDevPrestigeChoices[tarkovDevSingleTargetMode]"
+              @update:model-value="setTarkovDevPrestigeChoice(tarkovDevSingleTargetMode, $event)"
+            />
             <div class="flex gap-2">
               <UButton
                 variant="soft"
@@ -238,7 +253,7 @@
                 variant="solid"
                 class="flex-1"
                 :loading="tarkovDevIsImporting"
-                :disabled="progressImportBlocked"
+                :disabled="tarkovDevSingleConfirmDisabled"
                 @click="handleTarkovDevConfirm"
               >
                 {{ $t('common.confirm_import') }}
@@ -440,6 +455,16 @@
                 {{ $t('settings.log_import.version_filter_hint') }}
               </p>
             </div>
+            <EftLogImportPrestigeCutoff
+              :selection="eftLogsSelection"
+              :events="eftLogsPreviewEvents"
+              :target-mode="eftLogsTargetMode"
+              :prestige-cutoffs="eftLogsPrestigeCutoffs"
+              :prestige-levels="trackerPrestigeLevels"
+              :task-name="eftLogsTaskName"
+              :disabled="eftLogsPrestigeCutoffLocked"
+              @save-prestige-start="handleEftLogsSavePrestigeStart"
+            />
             <EftLogImportControls
               v-if="(eftLogsPreview.events ?? []).length > 0"
               :model-value="eftLogsSelection"
@@ -863,12 +888,14 @@
   import EftLogImportAccount from '@/features/settings/EftLogImportAccount.vue';
   import EftLogImportControls from '@/features/settings/EftLogImportControls.vue';
   import EftLogImportDeltaSummary from '@/features/settings/EftLogImportDeltaSummary.vue';
+  import EftLogImportPrestigeCutoff from '@/features/settings/EftLogImportPrestigeCutoff.vue';
   import EftLogImportScanDetails from '@/features/settings/EftLogImportScanDetails.vue';
   import GameModeToggle from '@/features/settings/GameModeToggle.vue';
   import RecoveryCopiesPanel from '@/features/settings/RecoveryCopiesPanel.vue';
   import TarkovDevLinkedRefresh from '@/features/settings/TarkovDevLinkedRefresh.vue';
   import TarkovDevLookupHelper from '@/features/settings/TarkovDevLookupHelper.vue';
   import TarkovDevModeMultiPreview from '@/features/settings/TarkovDevModeMultiPreview.vue';
+  import TarkovDevPrestigeChoice from '@/features/settings/TarkovDevPrestigeChoice.vue';
   import TarkovDevSkillsList from '@/features/settings/TarkovDevSkillsList.vue';
   import TarkovDevStaleAlert from '@/features/settings/TarkovDevStaleAlert.vue';
   import TarkovDevUrlForm from '@/features/settings/TarkovDevUrlForm.vue';
@@ -902,10 +929,12 @@
   } from '@/utils/eftLogQuestParser';
   import { logger } from '@/utils/logger';
   import { getImportCooldownRemainingMs } from '@/utils/tarkovDevImportCooldown';
+  import { isTarkovDevPrestigeChoiceResolved } from '@/utils/tarkovDevPrestige';
   import { resolveTarkovDevProfileSource } from '@/utils/tarkovDevProfileSource';
   import { buildTarkovDevProfileUrl } from '@/utils/tarkovDevProfileUrl';
   import type { BackupImportTargetModes } from '@/composables/useDataBackup';
   import type { EftLogsDirectoryHandle } from '@/composables/useRememberedEftLogsFolder';
+  import type { TarkovDevImportResult } from '@/utils/tarkovDevProfileParser';
   const TARKOV_DEV_ARENA_MODE = 'arena' as const;
   type DataManagementView = 'all' | 'imports' | 'backup' | 'eft-logs' | 'tarkov-dev';
   type TarkovDevRefetchMode = GameMode | typeof TARKOV_DEV_ARENA_MODE;
@@ -1061,8 +1090,28 @@
     confirmImport: confirmTarkovDevImport,
     confirmMultiImport: confirmTarkovDevMultiImport,
     setError: setTarkovDevImportError,
+    prestigeChoices: tarkovDevPrestigeChoices,
+    setPrestigeChoice: setTarkovDevPrestigeChoice,
+    prestigeMismatchFor: tarkovDevPrestigeMismatchFor,
     reset: resetTarkovDevImportState,
   } = dataManagementSession.tarkovDev;
+  const isSignedIn = computed(() => Boolean($supabase?.user?.loggedIn && $supabase?.user?.id));
+  const trackerPrestigeLevels = computed(
+    () =>
+      Object.fromEntries(
+        GAME_MODE_VALUES.map((mode) => [mode, tarkovStore.$state[mode].prestigeLevel ?? 0])
+      ) as Record<GameMode, number>
+  );
+  /** True while a selected import mode has a higher in-game prestige the user has not answered. */
+  function hasUnresolvedTarkovDevPrestige(
+    entries: { mode: GameMode; data: TarkovDevImportResult }[]
+  ) {
+    return entries.some(
+      ({ mode, data }) =>
+        tarkovDevPrestigeMismatchFor(mode, data) !== null &&
+        !isTarkovDevPrestigeChoiceResolved(tarkovDevPrestigeChoices.value[mode], isSignedIn.value)
+    );
+  }
   const turnstileContainerRef = ref<HTMLElement | null>(null);
   const {
     enabled: isTurnstileEnabled,
@@ -1078,6 +1127,18 @@
   const currentImportableMode = (): GameMode => tarkovStore.getCurrentGameMode();
   const tarkovDevFixedTargetMode = ref<GameMode | null>(null);
   const tarkovDevTargetMode = ref<GameMode>(currentTarkovDevMode());
+  const tarkovDevSingleTargetMode = computed(
+    () => tarkovDevFixedTargetMode.value ?? tarkovDevTargetMode.value
+  );
+  const tarkovDevSinglePrestigeUnresolved = computed(() => {
+    const data = tarkovDevPreview.value;
+    return data
+      ? hasUnresolvedTarkovDevPrestige([{ mode: tarkovDevSingleTargetMode.value, data }])
+      : false;
+  });
+  const tarkovDevSingleConfirmDisabled = computed(
+    () => progressImportBlocked.value || tarkovDevSinglePrestigeUnresolved.value
+  );
   const tarkovDevUrlModes = ref<GameMode[]>([...GAME_MODE_VALUES]);
   const tarkovDevRefetchModes = ref<GameMode[]>([currentTarkovDevMode()]);
   const tarkovDevRefreshingMode = ref<GameMode | null>(null);
@@ -1120,10 +1181,34 @@
     setAccount: setEftLogsAccount,
     selection: eftLogsSelection,
     setSelection: setEftLogsSelection,
+    prestigeCutoffs: eftLogsPrestigeCutoffs,
+    savePrestigeStart: saveEftLogsPrestigeStart,
     getCatalogTasks: getEftLogsCatalogTasks,
     confirmImport: confirmEftLogsImport,
     reset: resetEftLogsImport,
   } = dataManagementSession.eftLogs;
+  const eftLogsSavingPrestigeStart = ref(false);
+  const eftLogsPreviewEvents = computed(() => eftLogsPreview.value?.events ?? []);
+  const eftLogsPrestigeCutoffLocked = computed(
+    () => eftLogsEditLocked.value || eftLogsSavingPrestigeStart.value
+  );
+  function eftLogsTaskName(mode: GameMode, questId: string): string {
+    return getEftLogsCatalogTasks(mode).find((task) => task.id === questId)?.name ?? questId;
+  }
+  async function handleEftLogsSavePrestigeStart(mode: GameMode): Promise<void> {
+    eftLogsSavingPrestigeStart.value = true;
+    try {
+      const saved = await saveEftLogsPrestigeStart(mode);
+      toast.add({
+        title: saved
+          ? t('settings.log_import.prestige_cutoff.saved')
+          : t('settings.log_import.prestige_cutoff.save_error'),
+        color: saved ? 'success' : 'error',
+      });
+    } finally {
+      eftLogsSavingPrestigeStart.value = false;
+    }
+  }
   const eftLogsLastScanMeta = computed(
     () =>
       eftLogsSessionScanMeta?.value ?? {

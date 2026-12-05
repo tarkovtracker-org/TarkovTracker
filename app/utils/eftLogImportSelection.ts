@@ -13,13 +13,16 @@ export interface EftLogImportSelection {
   statuses: readonly EftQuestEventStatus[];
   since: Partial<Record<GameMode, number>>;
 }
-/** Known modes default on; unidentified history requires opt-in when known evidence is available. */
+/** Known modes default on; unidentified history requires opt-in when known evidence is available.
+ * `since` seeds per-mode cutoffs, such as the start of each mode's current prestige run.
+ */
 export function createEftLogImportSelection(
-  events: EftQuestImportEvent[] = []
+  events: EftQuestImportEvent[] = [],
+  since: Partial<Record<GameMode, number>> = {}
 ): EftLogImportSelection {
   const modes: EftQuestEventMode[] = [...GAME_MODE_VALUES];
   if (!events.some(isEligibleImportEvent)) modes.push('unknown');
-  return { modes, statuses: [...EFT_QUEST_STATES], since: {} };
+  return { modes, statuses: [...EFT_QUEST_STATES], since: { ...since } };
 }
 /** Rejects invalid/out-of-range dates rather than allowing them to widen selected history. */
 export function isInvalidEftLogCutoff(time: number | undefined): boolean {
@@ -27,7 +30,7 @@ export function isInvalidEftLogCutoff(time: number | undefined): boolean {
   return !Number.isFinite(time) || time < 0 || time > 8.64e15;
 }
 /** Unidentified history may only route into an explicitly chosen, included destination. */
-function selectedDestination(
+export function eftEventDestination(
   mode: EftQuestEventMode,
   selection: EftLogImportSelection,
   targetMode?: GameMode
@@ -41,7 +44,7 @@ export function hasInvalidEftLogCutoff(
   targetMode?: GameMode
 ): boolean {
   return selection.modes.some((mode) => {
-    const destination = selectedDestination(mode, selection, targetMode);
+    const destination = eftEventDestination(mode, selection, targetMode);
     return destination !== undefined && isInvalidEftLogCutoff(selection.since[destination]);
   });
 }
@@ -51,7 +54,7 @@ function isWithinImportHistory(
   selection: EftLogImportSelection,
   targetMode?: GameMode
 ): boolean {
-  const mode = selectedDestination(event.mode, selection, targetMode);
+  const mode = eftEventDestination(event.mode, selection, targetMode);
   if (!mode) return false;
   const cutoff = selection.since[mode];
   if (cutoff === undefined) return true;
@@ -73,4 +76,15 @@ export function selectEftImportEvents(
   return latestEftQuestEvents(history, targetMode).filter((event) =>
     selection.statuses.includes(event.status)
   );
+}
+/** Latest quest states the cutoffs leave out: what the selection would import without them.
+ * Every event of such a quest predates its destination cutoff, so none of it is applied.
+ */
+export function eftEventsSkippedByCutoff(
+  events: EftQuestImportEvent[],
+  selection: EftLogImportSelection,
+  targetMode?: GameMode
+): EftQuestImportEvent[] {
+  const uncut = selectEftImportEvents(events, { ...selection, since: {} }, targetMode);
+  return uncut.filter((event) => !isWithinImportHistory(event, selection, targetMode));
 }

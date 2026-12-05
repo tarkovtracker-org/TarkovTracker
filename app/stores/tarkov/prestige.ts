@@ -4,6 +4,7 @@ import { GAME_MODES, type GameMode } from '@/utils/constants';
 import { getEditionStationDefault } from '@/utils/editionHelpers';
 import { logger } from '@/utils/logger';
 import { inferNewBeginningPrestigeLevel } from '@/utils/prestige';
+import { sanitizePrestigeStartedAt } from '@/utils/progressSanitizers';
 import {
   buildSkillKeyAliases,
   collapseSkillOffsets,
@@ -291,14 +292,43 @@ export const buildPrestigeRunSummary = (
     prestigeLevel: modeData.prestigeLevel ?? 0,
   };
 };
+/** Clock-skew allowance when a start time is entered or saved. */
+export const PRESTIGE_START_FUTURE_ALLOWANCE_MS = 5 * 60_000;
+export const isFuturePrestigeStart = (startedAt: number, now: number): boolean =>
+  startedAt > now + PRESTIGE_START_FUTURE_ALLOWANCE_MS;
+/** The current run's start time, or null when unset or at prestige 0 (no run boundary exists). */
+export const readPrestigeStartedAt = (modeData: UserProgressData | undefined): number | null => {
+  const startedAt = sanitizePrestigeStartedAt(modeData?.prestigeStartedAt);
+  return startedAt > 0 && (modeData?.prestigeLevel ?? 0) > 0 ? startedAt : null;
+};
+/** Log-import cutoffs: each persistent mode's current prestige start, when one is stored. */
+export const prestigeImportCutoffs = (
+  state: Partial<Record<GameMode, UserProgressData | undefined>>
+): Partial<Record<GameMode, number>> => {
+  const cutoffs: Partial<Record<GameMode, number>> = {};
+  for (const mode of [GAME_MODES.PVP, GAME_MODES.PVE]) {
+    const startedAt = readPrestigeStartedAt(state[mode]);
+    if (startedAt !== null) cutoffs[mode] = startedAt;
+  }
+  return cutoffs;
+};
+/** Next level for an archive: one step by default, or an explicit higher in-game level. */
+export const resolveNextPrestige = (current: number, target?: number): number => {
+  if (current >= MAX_PRESTIGE_LEVEL) throw new Error('Maximum prestige level reached.');
+  const next = target === undefined ? current + 1 : clampPrestigeLevel(target);
+  if (next <= current) throw new Error('Target prestige level must be above the current level.');
+  return next;
+};
 export const buildPrestigeResetData = (
   modeData: UserProgressData,
-  nextPrestigeLevel: number
+  nextPrestigeLevel: number,
+  startedAt = 0
 ): UserProgressData => ({
   ...structuredClone(defaultState.pvp),
   displayName: modeData.displayName ?? null,
   pmcFaction: modeData.pmcFaction ?? 'USEC',
   prestigeLevel: clampPrestigeLevel(nextPrestigeLevel),
+  prestigeStartedAt: sanitizePrestigeStartedAt(startedAt),
   progressEpoch: getNextProgressEpoch(modeData),
 });
 export const buildPrestigeRequirementRows = (

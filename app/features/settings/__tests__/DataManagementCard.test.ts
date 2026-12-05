@@ -100,6 +100,16 @@ const {
     >(async () => true),
     reset: vi.fn(),
     setError: vi.fn<(message: string) => void>(),
+    setPrestigeChoice: vi.fn((mode: string, choice: string | null) => {
+      const { [mode]: _previous, ...rest } = tarkovDevState.prestigeChoices.value;
+      tarkovDevState.prestigeChoices.value = choice ? { ...rest, [mode]: choice } : rest;
+    }),
+    prestigeMismatchFor: vi.fn<
+      (
+        mode: string,
+        data: { prestigeLevel?: number }
+      ) => { importedLevel: number; trackerLevel: number } | null
+    >(() => null),
   },
   tarkovDevState: {
     importError: { __v_isRef: true as const, value: null as string | null },
@@ -109,6 +119,7 @@ const {
       value: null as Record<string, number> | null,
     },
     isImporting: { __v_isRef: true as const, value: false },
+    prestigeChoices: {} as Ref<Record<string, string>>,
     previewData: { __v_isRef: true as const, value: null as Record<string, unknown> | null },
     multiPreview: { __v_isRef: true as const, value: null as Record<string, unknown> | null },
     importState: {
@@ -126,6 +137,7 @@ const {
     setIncludedVersions: vi.fn(),
     setAccount: vi.fn(),
     setSelection: vi.fn(),
+    savePrestigeStart: vi.fn(async (_mode: string) => true),
   },
   eftLogsState: {
     selection: {} as Ref<EftLogImportSelection>,
@@ -139,6 +151,10 @@ const {
     needsSaveRetry: { __v_isRef: true as const, value: false },
     importError: { __v_isRef: true as const, value: null as string | null },
     previewData: {} as Ref<Record<string, unknown> | null>,
+    prestigeCutoffs: {
+      __v_isRef: true as const,
+      value: {} as Partial<Record<'pvp' | 'pve' | 'seasonal', number>>,
+    },
     importState: {
       __v_isRef: true as const,
       value: 'idle' as 'idle' | 'preview' | 'success' | 'error',
@@ -156,6 +172,7 @@ const {
     pvpCompletions: {} as Record<string, { complete?: boolean; failed?: boolean }>,
     setTarkovUid: vi.fn<(uid: number | null) => void>(),
     tarkovUid: null as number | null,
+    prestigeLevels: { pvp: 0, pve: 0, seasonal: 0 },
   },
 }));
 mockNuxtImport('useToast', () => () => ({
@@ -218,6 +235,9 @@ vi.mock('@/composables/useTarkovDevImport', () => ({
     confirmImport: tarkovDevFns.confirmImport,
     confirmMultiImport: tarkovDevFns.confirmMultiImport,
     setError: tarkovDevFns.setError,
+    prestigeChoices: tarkovDevState.prestigeChoices,
+    setPrestigeChoice: tarkovDevFns.setPrestigeChoice,
+    prestigeMismatchFor: tarkovDevFns.prestigeMismatchFor,
     reset: tarkovDevFns.reset,
   }),
 }));
@@ -238,6 +258,8 @@ vi.mock('@/composables/useEftLogsImport', () => ({
     setAccount: eftLogsFns.setAccount,
     selection: eftLogsState.selection,
     setSelection: eftLogsFns.setSelection,
+    prestigeCutoffs: eftLogsState.prestigeCutoffs,
+    savePrestigeStart: eftLogsFns.savePrestigeStart,
     getCatalogTasks: eftLogsFns.getCatalogTasks,
     confirmImport: eftLogsFns.confirmImport,
     reset: eftLogsFns.reset,
@@ -271,6 +293,14 @@ vi.mock('@/stores/useTarkov', () => ({
     getPvPProgressData: () => ({ taskCompletions: tarkovStoreState.pvpCompletions }),
     getTarkovUid: () => tarkovStoreState.tarkovUid,
     setTarkovUid: tarkovStoreState.setTarkovUid,
+    get $state() {
+      const { pvp, pve, seasonal } = tarkovStoreState.prestigeLevels;
+      return {
+        pvp: { prestigeLevel: pvp },
+        pve: { prestigeLevel: pve },
+        seasonal: { prestigeLevel: seasonal },
+      };
+    },
   }),
 }));
 vi.mock('vue-i18n', async (importOriginal) => ({
@@ -378,6 +408,11 @@ describe('DataManagementCard', () => {
     tarkovStoreState.currentMode = 'pvp';
     tarkovStoreState.pvpCompletions = {};
     tarkovStoreState.tarkovUid = null;
+    tarkovStoreState.prestigeLevels = { pvp: 0, pve: 0, seasonal: 0 };
+    tarkovDevState.prestigeChoices = ref({});
+    tarkovDevFns.prestigeMismatchFor.mockReset().mockReturnValue(null);
+    eftLogsState.prestigeCutoffs.value = {};
+    eftLogsFns.savePrestigeStart.mockReset().mockResolvedValue(true);
     tarkovDevFns.setError.mockImplementation((message: string) => {
       tarkovDevState.importError.value = message;
       tarkovDevState.importState.value = 'error';
@@ -1199,6 +1234,85 @@ describe('DataManagementCard', () => {
     expect(wrapper.text()).toContain('Strength');
     expect(wrapper.text()).toContain('My Unknown Skill');
     expect(wrapper.text()).toContain('12');
+  });
+  it('asks how to handle a higher in-game prestige before a tarkov.dev import', async () => {
+    tarkovDevState.importState.value = 'preview';
+    tarkovDevState.previewData.value = {
+      displayName: 'Tester',
+      gameEditionGuess: null,
+      pmcFaction: 'USEC',
+      prestigeLevel: 1,
+      skills: {},
+      tarkovUid: 123456,
+      totalXP: 0,
+    };
+    tarkovDevFns.prestigeMismatchFor.mockReturnValue({ importedLevel: 1, trackerLevel: 0 });
+    const wrapper = createWrapper();
+    const choice = wrapper.find('[data-testid="tarkov-dev-prestige-choice-pvp"]');
+    expect(choice.exists()).toBe(true);
+    expect(choice.text()).toContain('settings.tarkov_dev_import.prestige_choice_required');
+    const confirm = () => findButtonByText(wrapper, 'common.confirm_import')!;
+    expect(confirm().attributes('disabled')).toBeDefined();
+    await choice.findAll('button.account-option')[1]!.trigger('click');
+    expect(tarkovDevFns.setPrestigeChoice).toHaveBeenLastCalledWith('pvp', 'level_only');
+    expect(confirm().attributes('disabled')).toBeUndefined();
+    wrapper.unmount();
+  });
+  it('only reports an archive choice once the confirmation word is typed', async () => {
+    tarkovDevState.importState.value = 'preview';
+    tarkovDevState.previewData.value = {
+      displayName: 'Tester',
+      gameEditionGuess: null,
+      pmcFaction: 'USEC',
+      prestigeLevel: 2,
+      skills: {},
+      tarkovUid: 123456,
+      totalXP: 0,
+    };
+    tarkovDevFns.prestigeMismatchFor.mockReturnValue({ importedLevel: 2, trackerLevel: 0 });
+    const wrapper = createWrapper();
+    const choice = wrapper.find('[data-testid="tarkov-dev-prestige-choice-pvp"]');
+    await choice.findAll('button.account-option')[0]!.trigger('click');
+    expect(tarkovDevFns.setPrestigeChoice).not.toHaveBeenCalled();
+    await choice.find('input').setValue('settings.prestige.confirm_word');
+    expect(tarkovDevFns.setPrestigeChoice).toHaveBeenLastCalledWith('pvp', 'archive');
+    wrapper.unmount();
+  });
+  it('lists quests skipped by the prestige cutoff and saves an adjusted cutoff', async () => {
+    const prestigeStart = Date.parse('2026-11-01T00:00:00Z');
+    const events = [
+      {
+        mode: 'pvp' as const,
+        status: 'completed' as const,
+        questId: '5ac2426c86f774138762edfe',
+        eventKey: 'old',
+        occurredAt: prestigeStart - 86_400_000,
+        timestamp: '2026-10-31 00:00:00.000',
+      },
+    ];
+    tarkovStoreState.prestigeLevels.pvp = 1;
+    eftLogsState.importState.value = 'preview';
+    eftLogsState.previewData.value = { events };
+    eftLogsState.prestigeCutoffs.value = { pvp: prestigeStart };
+    eftLogsState.selection.value = createEftLogImportSelection(events, { pvp: prestigeStart });
+    const wrapper = createWrapper({ view: 'imports' });
+    const notice = wrapper.find('[data-testid="eft-log-cutoff-pvp"]');
+    expect(notice.text()).toContain('settings.log_import.prestige_cutoff.skipping_prestige');
+    expect(notice.text()).toContain('"count":1');
+    expect(notice.text()).toContain('Shortage');
+    expect(findButtonByText(wrapper, 'prestige_cutoff.save_as_start')).toBeUndefined();
+    eftLogsState.selection.value = {
+      ...eftLogsState.selection.value,
+      since: { pvp: prestigeStart + 1000 },
+    };
+    await flushPromises();
+    await findButtonByText(wrapper, 'prestige_cutoff.save_as_start')!.trigger('click');
+    await flushPromises();
+    expect(eftLogsFns.savePrestigeStart).toHaveBeenCalledWith('pvp');
+    expect(toastAddMock).toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'settings.log_import.prestige_cutoff.saved' })
+    );
+    wrapper.unmount();
   });
   it('forwards tarkov.dev confirmation using current target mode', async () => {
     tarkovStoreState.currentMode = 'pve';

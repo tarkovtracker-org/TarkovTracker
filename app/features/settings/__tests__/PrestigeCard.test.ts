@@ -9,9 +9,11 @@ const {
   deletePrestigeRunMock,
   fetchPrestigeRunsMock,
   prestigeModeMock,
+  setPrestigeStartedAtMock,
   syncPrestigeLevelMock,
   toastAddMock,
 } = vi.hoisted(() => ({
+  setPrestigeStartedAtMock: vi.fn(async (_mode: GameMode, _startedAt: number) => undefined),
   deletePrestigeRunMock: vi.fn(async (_runId: string, _mode: GameMode) => undefined),
   fetchPrestigeRunsMock: vi.fn(
     async (_mode: GameMode, _limit: number): Promise<PrestigeRunRecord[]> => []
@@ -28,6 +30,7 @@ const mockLocale = ref('en-US');
 const mockState = reactive({
   currentGameMode: 'pvp' as GameMode,
   prestigeLevel: 4,
+  prestigeStartedAt: 0,
   level: 20,
 });
 mockNuxtImport('useNuxtApp', () => () => ({
@@ -107,6 +110,7 @@ vi.mock('@/stores/useTarkov', () => ({
       hideoutModules: {},
       level: mockState.level,
       prestigeLevel: mockState.prestigeLevel,
+      prestigeStartedAt: mockState.prestigeStartedAt,
       skillOffsets: {},
       storyChapters: {},
       taskCompletions: {},
@@ -114,6 +118,10 @@ vi.mock('@/stores/useTarkov', () => ({
     prestigeMode: vi.fn(async (mode: GameMode) => {
       await prestigeModeMock(mode);
       mockState.prestigeLevel += 1;
+    }),
+    setPrestigeStartedAt: vi.fn(async (mode: GameMode, startedAt: number) => {
+      await setPrestigeStartedAtMock(mode, startedAt);
+      mockState.prestigeStartedAt = startedAt;
     }),
     syncPrestigeLevel: vi.fn(async (mode: GameMode, level: number) => {
       await syncPrestigeLevelMock(mode, level);
@@ -197,7 +205,10 @@ describe('PrestigeCard', () => {
     mockLocale.value = 'en-US';
     mockState.currentGameMode = 'pvp';
     mockState.prestigeLevel = 4;
+    mockState.prestigeStartedAt = 0;
     mockState.level = 20;
+    setPrestigeStartedAtMock.mockReset();
+    setPrestigeStartedAtMock.mockResolvedValue(undefined);
   });
   const createWrapper = () =>
     mount(PrestigeCard, {
@@ -214,6 +225,7 @@ describe('PrestigeCard', () => {
           },
           SelectMenuFixed,
           UAlert,
+          UBadge: { template: '<span><slot /></span>' },
           UButton,
           UIcon: true,
           UInput,
@@ -507,6 +519,71 @@ describe('PrestigeCard', () => {
         title: 'settings.prestige.delete_history_success_title',
       })
     );
+  });
+  it('tells players who prestiged in game to archive instead of only setting the level', async () => {
+    const wrapper = createWrapper();
+    await flushPromises();
+    const guidance = wrapper.find('[data-testid="prestige-guidance"]');
+    expect(guidance.text()).toContain('settings.prestige.guidance_title');
+    expect(guidance.text()).toContain('settings.prestige.guidance_description');
+  });
+  it('asks for a start time when the current prestige run has none', async () => {
+    const wrapper = createWrapper();
+    await flushPromises();
+    const field = wrapper.find('[data-testid="prestige-start-time"]');
+    expect(field.text()).toContain('settings.prestige.start_time_not_set');
+    expect(field.text()).toContain('settings.prestige.start_time_not_set_hint');
+    expect(findButtonByText(wrapper, 'settings.prestige.start_time_clear_cta')).toBeUndefined();
+  });
+  it('hides the start time at prestige 0, where no run boundary exists', async () => {
+    mockState.prestigeLevel = 0;
+    const wrapper = createWrapper();
+    await flushPromises();
+    expect(wrapper.find('[data-testid="prestige-start-time"]').exists()).toBe(false);
+  });
+  it('shows and clears a saved start time', async () => {
+    const startedAt = Date.parse('2026-11-01T12:00:00Z');
+    mockState.prestigeStartedAt = startedAt;
+    const wrapper = createWrapper();
+    await flushPromises();
+    const value = wrapper.find('[data-testid="start-time-value"] time');
+    expect(value.attributes('datetime')).toBe(new Date(startedAt).toISOString());
+    await findButtonByText(wrapper, 'settings.prestige.start_time_clear_cta')!.trigger('click');
+    await flushPromises();
+    expect(setPrestigeStartedAtMock).toHaveBeenCalledWith('pvp', 0);
+    expect(toastAddMock).toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'settings.prestige.start_time_cleared' })
+    );
+    expect(wrapper.text()).toContain('settings.prestige.start_time_not_set');
+  });
+  it('saves an edited start time as local time and rejects the future', async () => {
+    const wrapper = createWrapper();
+    await flushPromises();
+    await findButtonByText(wrapper, 'settings.prestige.start_time_set_cta')!.trigger('click');
+    const input = wrapper.find('[data-testid="prestige-start-time"] input');
+    const save = () => findButtonByText(wrapper, 'settings.prestige.start_time_save_cta')!;
+    await input.setValue('2999-01-01T00:00:00');
+    expect(wrapper.text()).toContain('settings.prestige.start_time_future_error');
+    expect(save().attributes('disabled')).toBeDefined();
+    await input.setValue('2026-11-01T12:30:00');
+    expect(save().attributes('disabled')).toBeUndefined();
+    await save().trigger('click');
+    await flushPromises();
+    expect(setPrestigeStartedAtMock).toHaveBeenCalledWith('pvp', Date.parse('2026-11-01T12:30:00'));
+    expect(wrapper.find('[data-testid="prestige-start-time"] input').exists()).toBe(false);
+  });
+  it('keeps the editor open and reports a failed start time save', async () => {
+    setPrestigeStartedAtMock.mockRejectedValueOnce(new Error('offline'));
+    const wrapper = createWrapper();
+    await flushPromises();
+    await findButtonByText(wrapper, 'settings.prestige.start_time_set_cta')!.trigger('click');
+    await wrapper.find('[data-testid="prestige-start-time"] input').setValue('2026-11-01T12:30:00');
+    await findButtonByText(wrapper, 'settings.prestige.start_time_save_cta')!.trigger('click');
+    await flushPromises();
+    expect(toastAddMock).toHaveBeenCalledWith(
+      expect.objectContaining({ color: 'error', title: 'settings.prestige.start_time_save_error' })
+    );
+    expect(wrapper.find('[data-testid="prestige-start-time"] input').exists()).toBe(true);
   });
   it('uses the delete failure title when deleting history fails', async () => {
     fetchPrestigeRunsMock.mockResolvedValue([createPrestigeRun('run-1')]);

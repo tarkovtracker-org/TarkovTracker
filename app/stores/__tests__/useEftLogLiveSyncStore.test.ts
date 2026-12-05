@@ -50,7 +50,11 @@ const hoisted = vi.hoisted(() => ({
     switchGameMode: vi.fn(async () => undefined),
     saveProgressNow: vi.fn<() => Promise<boolean>>(),
     $state: {
-      pvp: { taskCompletions: {} as Record<string, { complete?: boolean; failed?: boolean }> },
+      pvp: {
+        taskCompletions: {} as Record<string, { complete?: boolean; failed?: boolean }>,
+        prestigeLevel: 0,
+        prestigeStartedAt: 0,
+      },
       pve: { taskCompletions: {} as Record<string, { complete?: boolean; failed?: boolean }> },
       seasonal: { taskCompletions: {} as Record<string, { complete?: boolean; failed?: boolean }> },
     },
@@ -210,6 +214,8 @@ describe('useEftLogLiveSyncStore', () => {
     hoisted.pveCompletions = {};
     hoisted.tarkovStore.$state.pvp.taskCompletions = hoisted.pvpCompletions;
     hoisted.tarkovStore.$state.pve.taskCompletions = hoisted.pveCompletions;
+    hoisted.tarkovStore.$state.pvp.prestigeLevel = 0;
+    hoisted.tarkovStore.$state.pvp.prestigeStartedAt = 0;
     hoisted.toastAdd.mockReset();
     hoisted.tarkovStore.getCurrentGameMode
       .mockReset()
@@ -268,6 +274,28 @@ describe('useEftLogLiveSyncStore', () => {
       title: 'Debut',
       status: 'completed',
     });
+  });
+  it('skips replayed quest events from before the current prestige run', async () => {
+    hoisted.tarkovStore.$state.pvp.prestigeLevel = 1;
+    hoisted.tarkovStore.$state.pvp.prestigeStartedAt = Date.parse('2026-03-01T10:03:00Z');
+    const handle = makeDirHandle(
+      'log_2026.03.01_10-00-00_1.2.0.0.47888',
+      {
+        'application_000.log':
+          '2026-03-01 10:00:00.000|1.2.0.0.47888|Info|application|Session mode: Regular\n',
+        'push-notifications_000.log':
+          questLine('evt-old', QUEST_1, 12, '2026-03-01 10:01:00.000') +
+          questLine('evt-new', QUEST_2, 12, '2026-03-01 10:05:00.000'),
+      },
+      { query: 'granted' }
+    );
+    setupRememberedFolder(handle, { liveSyncEnabled: true });
+    const store = useEftLogLiveSyncStore();
+    await store.hydrateOnStartup();
+    await vi.waitFor(() =>
+      expect(hoisted.tarkovStore.setTaskComplete).toHaveBeenCalledWith(QUEST_2)
+    );
+    expect(hoisted.tarkovStore.setTaskComplete).not.toHaveBeenCalledWith(QUEST_1);
   });
   it('keeps polling when the elected tab is hidden and file observation is unavailable', async () => {
     vi.useFakeTimers();

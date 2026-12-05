@@ -1,0 +1,71 @@
+import { describe, expect, it } from 'vitest';
+import { defaultState, type UserProgressData } from '@/stores/progressState';
+import {
+  buildPrestigeResetData,
+  isFuturePrestigeStart,
+  PRESTIGE_START_FUTURE_ALLOWANCE_MS,
+  readPrestigeStartedAt,
+  resolveNextPrestige,
+} from '@/stores/tarkov/prestige';
+import { mergePreferringSingleValues, mergeProgressData } from '@/stores/tarkov/progressMerge';
+const START = Date.UTC(2026, 11, 1, 18, 30, 0);
+const mode = (overrides: Partial<UserProgressData> = {}): UserProgressData => ({
+  ...structuredClone(defaultState.pvp),
+  ...overrides,
+});
+describe('prestige start time helpers', () => {
+  it('reads a start time only for a prestige run that has one', () => {
+    expect(readPrestigeStartedAt(mode({ prestigeLevel: 1, prestigeStartedAt: START }))).toBe(START);
+    expect(readPrestigeStartedAt(mode({ prestigeLevel: 0, prestigeStartedAt: START }))).toBeNull();
+    expect(readPrestigeStartedAt(mode({ prestigeLevel: 2, prestigeStartedAt: 0 }))).toBeNull();
+    expect(readPrestigeStartedAt(undefined)).toBeNull();
+  });
+  it('steps one level by default and accepts a higher explicit target', () => {
+    expect(resolveNextPrestige(0)).toBe(1);
+    expect(resolveNextPrestige(1, 3)).toBe(3);
+    expect(resolveNextPrestige(1, 99)).toBe(6);
+  });
+  it('rejects archives that would not move the level forward', () => {
+    expect(() => resolveNextPrestige(6)).toThrow('Maximum prestige level reached.');
+    expect(() => resolveNextPrestige(2, 1)).toThrow(
+      'Target prestige level must be above the current level.'
+    );
+  });
+  it('allows a few minutes of clock skew but no later', () => {
+    expect(isFuturePrestigeStart(START + PRESTIGE_START_FUTURE_ALLOWANCE_MS, START)).toBe(false);
+    expect(isFuturePrestigeStart(START + PRESTIGE_START_FUTURE_ALLOWANCE_MS + 1, START)).toBe(true);
+  });
+  it('gives the reset run its own start time and drops the previous one', () => {
+    const previous = mode({ prestigeLevel: 1, prestigeStartedAt: START - 1000, level: 50 });
+    expect(buildPrestigeResetData(previous, 2, START)).toMatchObject({
+      level: 1,
+      prestigeLevel: 2,
+      prestigeStartedAt: START,
+    });
+    expect(buildPrestigeResetData(previous, 2).prestigeStartedAt).toBe(0);
+  });
+});
+describe('prestige start time merging', () => {
+  it('takes the remote value at the same reset epoch so a clear propagates', () => {
+    const local = mode({ prestigeLevel: 1, prestigeStartedAt: START });
+    const remote = mode({ prestigeLevel: 1, prestigeStartedAt: 0 });
+    expect(mergeProgressData(local, remote).prestigeStartedAt).toBe(0);
+  });
+  it('keeps the local value when an older remote copy has no key', () => {
+    const local = mode({ prestigeLevel: 1, prestigeStartedAt: START });
+    const remote = mode({ prestigeLevel: 1 });
+    Reflect.deleteProperty(remote, 'prestigeStartedAt');
+    expect(mergeProgressData(local, remote).prestigeStartedAt).toBe(START);
+  });
+  it('lets a newer reset epoch replace the start time', () => {
+    const local = mode({ prestigeLevel: 1, prestigeStartedAt: START, progressEpoch: 1 });
+    const remote = mode({ prestigeLevel: 2, prestigeStartedAt: START + 5, progressEpoch: 2 });
+    expect(mergeProgressData(local, remote).prestigeStartedAt).toBe(START + 5);
+    expect(mergeProgressData(remote, local).prestigeStartedAt).toBe(START + 5);
+  });
+  it('keeps the preferred copy single value when merging two copies of one mode', () => {
+    const other = mode({ prestigeLevel: 1, prestigeStartedAt: START });
+    const preferred = mode({ prestigeLevel: 1, prestigeStartedAt: 0 });
+    expect(mergePreferringSingleValues(other, preferred).prestigeStartedAt).toBe(0);
+  });
+});

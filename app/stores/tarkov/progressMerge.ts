@@ -581,4 +581,7 @@ export const mergePreferringSingleValues = (
   displayName: preferred.displayName,
   pmcFaction: preferred.pmcFaction,
   skillOffsets: preferred.skillOffsets,
+  ...(preferred.prestigeStartedAt !== undefined
+    ? { prestigeStartedAt: preferred.prestigeStartedAt }
+    : {}),
 });
