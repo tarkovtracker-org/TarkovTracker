@@ -8,7 +8,6 @@ import { isAllUsersView } from '@/types/taskFilter';
 import {
   getAllUsersTraderRank,
   getUserTraderRank,
-  isActiveTeamTask,
   isAvailableTeamTask,
   matchesAllUsersView,
   type TeamTaskStatus,
@@ -119,10 +118,9 @@ export function useTaskFiltering() {
         const taskFaction = task.factionName;
         return taskFaction === 'Any' || taskFaction === userFaction;
       });
-      if (secondaryView === 'available' || secondaryView === 'active') {
+      if (secondaryView === 'available') {
         relevantTeamIds = relevantTeamIds.filter((teamId) => {
           const status = progressStore.getTaskStatus(teamId, task.id);
-          if (secondaryView === 'active') return status === 'active';
           const isUnlocked = progressStore.unlockedTasks?.[task.id]?.[teamId] === true;
           return isUnlocked && status === 'incomplete';
         });
@@ -240,7 +238,6 @@ export function useTaskFiltering() {
     return {
       teamId,
       isUnlocked,
-      isActive: status === 'active',
       isCompleted: status === 'completed',
       isFailed: status === 'failed',
     };
@@ -248,7 +245,6 @@ export function useTaskFiltering() {
   const getUserTaskStatus = (taskId: string, userView: string) => {
     const status = progressStore.getTaskStatus(userView, taskId);
     return {
-      isActive: status === 'active',
       isCompleted: status === 'completed',
       isFailed: status === 'failed',
     };
@@ -266,10 +262,7 @@ export function useTaskFiltering() {
   const allUsersTaskBuilders: Record<TaskSecondaryView, AllUsersTaskBuilder> = {
     all: (task, statuses) => ({
       ...task,
-      neededBy: getUsersWithStatus(
-        statuses,
-        (status) => isAvailableTeamTask(status) || isActiveTeamTask(status)
-      ),
+      neededBy: getUsersWithStatus(statuses, isAvailableTeamTask),
     }),
     available: (task, statuses) => {
       if (!matchesAllUsersView('available', statuses, isInvalidForStatuses(task, statuses))) {
@@ -283,11 +276,6 @@ export function useTaskFiltering() {
         );
       }
       return { ...task, neededBy: usersWhoNeedTask };
-    },
-    active: (task, statuses) => {
-      if (!matchesAllUsersView('active', statuses, isInvalidForStatuses(task, statuses)))
-        return null;
-      return { ...task, neededBy: getUsersWithStatus(statuses, isActiveTeamTask) };
     },
     failed: (task, statuses) =>
       matchesAllUsersView('failed', statuses, isInvalidForStatuses(task, statuses))
@@ -341,12 +329,9 @@ export function useTaskFiltering() {
         filtered = filtered.filter((task) => {
           if (isUserTaskInvalid(task.id, userView)) return false;
           const isUnlocked = progressStore.unlockedTasks?.[task.id]?.[userView] === true;
-          const { isActive, isCompleted, isFailed } = getUserTaskStatus(task.id, userView);
-          return isUnlocked && !isActive && !isCompleted && !isFailed;
+          const { isCompleted, isFailed } = getUserTaskStatus(task.id, userView);
+          return isUnlocked && !isCompleted && !isFailed;
         });
-        break;
-      case 'active':
-        filtered = filtered.filter((task) => getUserTaskStatus(task.id, userView).isActive);
         break;
       case 'failed':
         filtered = filtered.filter((task) => getUserTaskStatus(task.id, userView).isFailed);
@@ -354,9 +339,9 @@ export function useTaskFiltering() {
       case 'locked':
         filtered = filtered.filter((task) => {
           if (isUserTaskInvalid(task.id, userView)) return false;
-          const { isActive, isCompleted, isFailed } = getUserTaskStatus(task.id, userView);
+          const { isCompleted, isFailed } = getUserTaskStatus(task.id, userView);
           const unlockedTasks = progressStore.unlockedTasks?.[task.id];
-          return !isActive && !isCompleted && !isFailed && unlockedTasks?.[userView] !== true;
+          return !isCompleted && !isFailed && unlockedTasks?.[userView] !== true;
         });
         break;
       case 'completed':
@@ -571,8 +556,6 @@ export function useTaskFiltering() {
           tasksCompletions: progressStore.tasksCompletions,
           tasksFailed: progressStore.tasksFailed,
           unlockedTasks: progressStore.unlockedTasks,
-          isTaskActive: (teamId, taskId) =>
-            progressStore.getTaskStatus(teamId, taskId) === 'active',
           impactTeamIds: resolveImpactTeamIds(userView, progressStore.visibleTeamStores),
           impactEligibleTaskIds,
         },
@@ -597,7 +580,7 @@ export function useTaskFiltering() {
       if (relevantTeamIds.length === 0) return false;
       return relevantTeamIds.every((teamId) => {
         const status = getTaskStatus(task.id, teamId);
-        return status.isUnlocked && !status.isActive && !status.isCompleted && !status.isFailed;
+        return status.isUnlocked && !status.isCompleted && !status.isFailed;
       });
     });
   };

@@ -1,7 +1,7 @@
 import { createPinia, setActivePinia } from 'pinia';
 import { describe, expect, it, vi } from 'vitest';
 import { nextTick, reactive, ref } from 'vue';
-import { TASK_ID_REGISTRY, TASK_STATE } from '@/utils/constants';
+import { TASK_ID_REGISTRY } from '@/utils/constants';
 import type { UserProgressData } from '@/types/progress';
 import type { StoryChapter } from '@/types/tarkov';
 type TraderProgress = Record<string, { level?: number; reputation?: number }>;
@@ -137,6 +137,30 @@ describe('useProgressStore', () => {
       expect(selfState[mode].prestigeLevel).toBe(3);
     }
   );
+  it('keeps an imported start in the ordinary unfinished browsing status', async () => {
+    setupMocks({
+      selfCompletions: { 'task-1': { active: true, complete: false, failed: false } },
+      teammateCompletions: { 'task-1': { active: true, complete: false, failed: false } },
+    });
+    const { useProgressStore } = await import('@/stores/useProgress');
+    const store = useProgressStore();
+    expect(store.getTaskStatus('self', 'task-1')).toBe('incomplete');
+    expect(store.getTaskStatus('teammate-1', 'task-1')).toBe('incomplete');
+  });
+  it('keeps a recorded start available despite missing prerequisite progress', async () => {
+    setupMocks({
+      selfCompletions: { 'task-1': { active: true, complete: false, failed: false } },
+      tasks: [
+        { id: 'task-1', minPlayerLevel: 20 },
+        { id: 'task-2', minPlayerLevel: 20 },
+      ],
+    });
+    const { useProgressStore } = await import('@/stores/useProgress');
+    const store = useProgressStore();
+    expect(store.taskEvaluations['task-1']?.self?.available).toBe(false);
+    expect(store.unlockedTasks['task-1']?.self).toBe(true);
+    expect(store.unlockedTasks['task-2']?.self).toBe(false);
+  });
   it('treats boolean teammate completions as completed', async () => {
     setupMocks({
       selfCompletions: { 'task-1': { complete: false, failed: false } },
@@ -154,32 +178,6 @@ describe('useProgressStore', () => {
     const { useProgressStore } = await import('@/stores/useProgress');
     const store = useProgressStore();
     expect(store.tasksFailed['task-1']).toEqual({ self: true, 'teammate-1': false });
-  });
-  it('distinguishes explicitly active tasks from available legacy tasks', async () => {
-    setupMocks({
-      selfCompletions: {
-        'task-active': { active: true, complete: false, failed: false },
-        'task-inactive': { active: false, complete: false, failed: false },
-        'task-legacy': { complete: false, failed: false },
-      },
-      teammateCompletions: {
-        'task-active': { active: true, complete: false, failed: false },
-        'task-inactive': { active: false, complete: false, failed: false },
-        'task-legacy': { complete: false, failed: false },
-      },
-      tasks: [
-        { id: 'task-active', factionName: 'Any', name: 'Active Task' },
-        { id: 'task-inactive', factionName: 'Any', name: 'Inactive Task' },
-        { id: 'task-legacy', factionName: 'Any', name: 'Legacy Task' },
-      ],
-    });
-    const { useProgressStore } = await import('@/stores/useProgress');
-    const store = useProgressStore();
-    expect(store.tasksState['task-active']).toBe(TASK_STATE.ACTIVE);
-    expect(store.tasksState['task-legacy']).toBe(TASK_STATE.AVAILABLE);
-    expect(store.getTaskStatus('teammate-1', 'task-active')).toBe('active');
-    expect(store.getTaskStatus('teammate-1', 'task-inactive')).toBe('incomplete');
-    expect(store.getTaskStatus('teammate-1', 'task-legacy')).toBe('incomplete');
   });
   it('reacts when teammate stores are added after progress store initialization', async () => {
     const { teammateStore, teammateStores } = setupMocks({

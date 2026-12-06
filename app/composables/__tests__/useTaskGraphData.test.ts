@@ -39,13 +39,13 @@ describe('collectAncestorTaskIds', () => {
   });
 });
 describe('resolveTaskNodeStatus', () => {
-  it('keeps active distinct from available', () => {
+  it('renders recorded starts as available', () => {
     expect(
       resolveTaskNodeStatus('active-task', {
         'active-task': TASK_STATE.ACTIVE,
         'available-task': TASK_STATE.AVAILABLE,
       })
-    ).toBe('active');
+    ).toBe('available');
     expect(
       resolveTaskNodeStatus('available-task', {
         'active-task': TASK_STATE.ACTIVE,
@@ -89,7 +89,7 @@ describe('useTaskGraphData', () => {
     const { useTaskGraphData } = await import('@/composables/useTaskGraphData');
     const graph = useTaskGraphData(ref('trader-1'), ref(null), ref(new Set(['trader-task'])));
     expect(graph.nodes.value.map(({ id }) => id)).toEqual(['trader-task']);
-    expect(graph.nodes.value[0]?.data).toMatchObject({ status: 'active', isRoot: true });
+    expect(graph.nodes.value[0]?.data).toMatchObject({ status: 'available', isRoot: true });
     expect(graph.edges.value).toEqual([]);
   });
 });

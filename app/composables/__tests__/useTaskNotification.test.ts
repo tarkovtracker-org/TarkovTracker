@@ -170,7 +170,7 @@ describe('useTaskNotification', () => {
           ]),
           { requireTraderLevels: false }
         );
-        expect(evaluations.dependent?.self?.available).toBe(completion?.active !== false);
+        expect(evaluations.dependent?.self?.available).toBe(true);
       } finally {
         now.mockRestore();
         stop();

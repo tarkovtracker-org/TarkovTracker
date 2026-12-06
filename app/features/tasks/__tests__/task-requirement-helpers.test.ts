@@ -30,10 +30,10 @@ describe('isTaskRequirementSatisfied', () => {
     expect(isTaskRequirementSatisfied(['active'], { complete: false, failed: false })).toBe(false);
     expect(isTaskRequirementSatisfied(['active'], undefined)).toBe(false);
   });
-  it('matches legacy unlockable fallback without overriding explicit rejection', () => {
+  it('allows planning for unlockable inactive prerequisites while rejecting failure', () => {
     expect(isTaskRequirementSatisfied(['active'], undefined, true)).toBe(true);
     expect(isTaskRequirementSatisfied(['active'], { complete: false }, true)).toBe(true);
-    expect(isTaskRequirementSatisfied(['active'], { active: false }, true)).toBe(false);
+    expect(isTaskRequirementSatisfied(['active'], { active: false }, true)).toBe(true);
     expect(isTaskRequirementSatisfied(['active'], { failed: true }, true)).toBe(false);
   });
 });
