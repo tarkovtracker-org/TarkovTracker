@@ -70,7 +70,6 @@ const taskFilteringMock = {
   isGlobalTask: vi.fn(() => false),
 };
 const useTaskActionsMock = {
-  markTaskActive: vi.fn(),
   canMarkTaskAvailable: vi.fn(() => true),
   markTaskAvailable: vi.fn(),
   markTaskComplete: vi.fn(),
@@ -176,7 +175,7 @@ const TaskCardBadgesStub = {
 };
 const TaskCardActionsStub = {
   props: ['state', 'size', 'isFailed', 'showFail'],
-  emits: ['complete', 'active', 'uncomplete', 'available', 'failed', 'markFailed'],
+  emits: ['complete', 'uncomplete', 'available', 'failed', 'markFailed'],
   template:
     '<div data-testid="task-card-actions" :data-show-fail="String(!!showFail)"><button v-if="showFail" data-testid="task-card-fail-stub" @click="$emit(\'markFailed\')" /></div>',
 };
@@ -643,7 +642,7 @@ describe('TaskCard appearance and expansion controls', () => {
     expect(wrapper.find('[data-testid="task-requirements-blocking"]').exists()).toBe(false);
     wrapper.unmount();
   });
-  it('styles available global cards and wires accept actions', async () => {
+  it('styles available global cards and wires direct completion', async () => {
     const wrapper = await mountTaskCard({}, { accentVariant: 'global' });
     const card = wrapper.get('article');
     expect(card.classes()).toContain('bg-info-500/5');
@@ -652,13 +651,13 @@ describe('TaskCard appearance and expansion controls', () => {
     const actions = wrapper.findComponent(TaskCardActionsStub);
     expect(actions.props('state')).toBe('available');
     expect(mockTaskGetter?.()).toBe(wrapper.props('task'));
-    useTaskActionsMock.markTaskActive.mockImplementation(() => {
-      mockTaskActionListener?.({ taskId: 'task-1', taskName: 'Sample task', action: 'active' });
+    useTaskActionsMock.markTaskComplete.mockImplementation(() => {
+      mockTaskActionListener?.({ taskId: 'task-1', taskName: 'Sample task', action: 'complete' });
     });
-    actions.vm.$emit('active');
-    expect(useTaskActionsMock.markTaskActive).toHaveBeenCalledOnce();
+    actions.vm.$emit('complete');
+    expect(useTaskActionsMock.markTaskComplete).toHaveBeenCalledOnce();
     expect(wrapper.emitted('on-task-action')).toEqual([
-      [{ taskId: 'task-1', taskName: 'Sample task', action: 'active' }],
+      [{ taskId: 'task-1', taskName: 'Sample task', action: 'complete' }],
     ]);
   });
   it('gives an active global card its active action and background state', async () => {

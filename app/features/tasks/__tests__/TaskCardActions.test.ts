@@ -15,20 +15,18 @@ const mountActions = (state: ActionButtonState, isFailed = false, showFail = fal
     global: { stubs: { UButton: ButtonStub } },
   });
 describe('TaskCardActions', () => {
-  it('accepts available tasks and completes active tasks', async () => {
-    const available = await mountActions('available');
-    const acceptButton = available.get('button');
-    expect(acceptButton.text()).toBe('Accept');
-    expect(acceptButton.attributes('data-color')).toBe('primary');
-    await acceptButton.trigger('click');
-    expect(available.emitted('active')).toEqual([[]]);
-    const active = await mountActions('active');
-    const completeButton = active.get('button');
-    expect(completeButton.text()).toBe('Complete');
-    expect(completeButton.attributes('data-color')).toBe('success');
-    await completeButton.trigger('click');
-    expect(active.emitted('complete')).toEqual([[]]);
-  });
+  it.each(['available', 'active'] as const)(
+    'offers direct completion for %s tasks',
+    async (state) => {
+      const wrapper = await mountActions(state);
+      const buttons = wrapper.findAll('button');
+      expect(buttons.map((button) => button.text())).toEqual(['Complete']);
+      const completeButton = buttons[0]!;
+      expect(completeButton.attributes('data-color')).toBe('success');
+      await completeButton.trigger('click');
+      expect(wrapper.emitted('complete')).toEqual([[]]);
+    }
+  );
   it('offers undo and reset-failed actions for completed states', async () => {
     const complete = await mountActions('complete');
     const undoButton = complete.get('button');
@@ -63,7 +61,7 @@ describe('TaskCardActions', () => {
     await wrapper.setProps({ state: 'none' });
     expect(wrapper.find('button').exists()).toBe(false);
     await staleButton.trigger('click');
-    expect(wrapper.emitted('active')).toBeUndefined();
+    expect(wrapper.emitted('complete')).toBeUndefined();
   });
   it('keeps malformed runtime states unlabeled and actionless', async () => {
     const wrapper = await mountActions('malformed' as ActionButtonState);

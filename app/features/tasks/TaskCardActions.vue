@@ -38,14 +38,14 @@
 </template>
 <script setup lang="ts">
   import type { ActionButtonState } from '@/features/tasks/types';
-  type TaskAction = 'complete' | 'active' | 'uncomplete' | 'available';
+  type TaskAction = 'complete' | 'uncomplete' | 'available';
   const ACTIONS_BY_STATE: Record<ActionButtonState, TaskAction | null> = {
     none: null,
     locked: 'available',
     complete: 'uncomplete',
     hotwheels: null,
     active: 'complete',
-    available: 'active',
+    available: 'complete',
   };
   const ACTION_LABELS: Record<ActionButtonState, { key: string; fallback: string } | null> = {
     none: null,
@@ -53,15 +53,15 @@
     complete: { key: 'page.tasks.questcard.uncomplete_button', fallback: 'Mark Uncompleted' },
     hotwheels: null,
     active: { key: 'common.complete', fallback: 'Complete' },
-    available: { key: 'common.accept', fallback: 'Accept' },
+    available: { key: 'common.complete', fallback: 'Complete' },
   };
-  const ACTION_COLORS: Record<ActionButtonState, 'neutral' | 'success' | 'primary'> = {
+  const ACTION_COLORS: Record<ActionButtonState, 'neutral' | 'success'> = {
     none: 'neutral',
     locked: 'neutral',
     complete: 'neutral',
     hotwheels: 'success',
     active: 'success',
-    available: 'primary',
+    available: 'success',
   };
   const ACTION_CLASSES: Record<ActionButtonState, string> = {
     none: '',
@@ -79,7 +79,6 @@
   }>();
   const emit = defineEmits<{
     complete: [];
-    active: [];
     uncomplete: [];
     available: [];
     failed: [];

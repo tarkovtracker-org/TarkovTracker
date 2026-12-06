@@ -54,7 +54,6 @@
                   :is-failed="isFailed"
                   :show-fail="canMarkFailed"
                   @complete="markTaskComplete"
-                  @active="markTaskActive"
                   @uncomplete="markTaskUncomplete"
                   @available="markTaskAvailable"
                   @failed="markTaskFailed"
@@ -504,7 +503,6 @@
   // Use extracted task actions composable
   const {
     markTaskComplete,
-    markTaskActive,
     markTaskUncomplete,
     markTaskAvailable,
     markTaskFailed,
