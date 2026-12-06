@@ -28,6 +28,7 @@
           {{ row.saveLabel }}
         </UButton>
       </div>
+      <p v-else-if="row.staleNote" class="text-surface-400 pl-6 text-xs">{{ row.staleNote }}</p>
     </div>
     <p class="text-surface-400 text-xs">
       {{ $t('settings.log_import.prestige_cutoff.adjust_hint') }}
@@ -66,7 +67,10 @@
     targetMode?: GameMode;
     /** Each mode's stored prestige start when the preview opened. */
     prestigeCutoffs: Partial<Record<GameMode, number>>;
+    /** Prestige levels when the preview opened, which its cutoffs describe. */
     prestigeLevels: Partial<Record<GameMode, number>>;
+    /** Current prestige levels; saving is refused once they differ from the preview's. */
+    livePrestigeLevels: Partial<Record<GameMode, number>>;
     taskName: (mode: GameMode, questId: string) => string;
     disabled: boolean;
   }>();
@@ -127,6 +131,17 @@
   const modeLabel = (mode: GameMode) => t(getGameModeLabel(mode));
   const canSave = (row: CutoffRow) =>
     row.kind === 'custom' && row.level > 0 && row.mode !== GAME_MODES.SEASONAL;
+  /** The preview's levels are the ones its cutoffs were chosen for; a live change makes it stale. */
+  const levelChanged = (row: CutoffRow) => (props.livePrestigeLevels[row.mode] ?? 0) !== row.level;
+  function saveState(row: CutoffRow, values: Record<string, unknown>) {
+    if (!canSave(row)) return { saveLabel: '', staleNote: '' };
+    return levelChanged(row)
+      ? { saveLabel: '', staleNote: t('settings.log_import.prestige_cutoff.level_changed') }
+      : {
+          saveLabel: t('settings.log_import.prestige_cutoff.save_as_start', values),
+          staleNote: '',
+        };
+  }
   function present(row: CutoffRow) {
     const warning = WARNING_KINDS.has(row.kind);
     const values = { mode: modeLabel(row.mode), level: row.level };
@@ -139,7 +154,7 @@
         count: row.skipped.length,
         date: row.time === undefined ? '' : formatTime(row.time),
       }),
-      saveLabel: canSave(row) ? t('settings.log_import.prestige_cutoff.save_as_start', values) : '',
+      ...saveState(row, values),
     };
   }
   const rows = computed(() => GAME_MODE_VALUES.map(buildRow).filter(isWorthShowing).map(present));

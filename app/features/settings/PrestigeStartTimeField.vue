@@ -85,7 +85,10 @@
   const saving = ref(false);
   const draft = ref('');
   /** The draft text the editor opened with and the exact time it stands for. */
-  let draftOrigin: { text: string; time: number | undefined } = { text: '', time: undefined };
+  const draftOrigin = ref<{ text: string; time: number | undefined }>({
+    text: '',
+    time: undefined,
+  });
   const maxInput = ref('');
   const formattedStart = computed(() =>
     props.startedAt === null
@@ -110,7 +113,9 @@
   );
   const actionsLocked = computed(() => props.disabled || saving.value);
   const parsedDraft = computed(() =>
-    draft.value === draftOrigin.text ? draftOrigin.time : fromLocalDateTimeInput(draft.value)
+    draft.value === draftOrigin.value.text
+      ? draftOrigin.value.time
+      : fromLocalDateTimeInput(draft.value)
   );
   const draftError = computed(() =>
     Number.isFinite(parsedDraft.value) && isFuturePrestigeStart(parsedDraft.value!, Date.now())
@@ -125,8 +130,8 @@
     const initial = props.startedAt ?? Date.now();
     maxInput.value = toLocalDateTimeInput(Date.now());
     // Remember the exact epoch: in a repeated DST hour the local text maps back ambiguously.
-    draftOrigin = { text: toLocalDateTimeInput(initial), time: initial };
-    draft.value = draftOrigin.text;
+    draftOrigin.value = { text: toLocalDateTimeInput(initial), time: initial };
+    draft.value = draftOrigin.value.text;
     editing.value = true;
   }
   async function save(time: number): Promise<void> {

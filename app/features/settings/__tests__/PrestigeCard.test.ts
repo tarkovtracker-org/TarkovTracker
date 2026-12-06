@@ -1,5 +1,6 @@
 import { mockNuxtImport } from '@nuxt/test-utils/runtime';
 import { flushPromises, mount } from '@vue/test-utils';
+import { createPinia, setActivePinia } from 'pinia';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick, reactive, ref } from 'vue';
 import PrestigeCard from '@/features/settings/PrestigeCard.vue';
@@ -191,6 +192,8 @@ const findButtonByText = (wrapper: ReturnType<typeof mount>, text: string) => {
 };
 describe('PrestigeCard', () => {
   beforeEach(() => {
+    // useWikiLink reads a store; don't depend on another test file leaving Pinia active.
+    setActivePinia(createPinia());
     fetchPrestigeRunsMock.mockReset();
     fetchPrestigeRunsMock.mockResolvedValue([]);
     deletePrestigeRunMock.mockReset();

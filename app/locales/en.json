@@ -3283,6 +3283,7 @@
         "skipped_list_label": "Show skipped quests",
         "more_skipped": "and {count} more",
         "save_as_start": "Save as my {mode} Prestige {level} start time",
+        "level_changed": "Your prestige level changed after these logs were read. Select the logs again to save a start time for the new run.",
         "adjust_hint": "Wrong time? Change the cutoff under Wipe / prestige history below.",
         "saved": "Prestige start time saved.",
         "save_error": "Failed to save the prestige start time. Please try again."

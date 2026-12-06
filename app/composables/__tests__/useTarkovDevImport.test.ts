@@ -332,6 +332,25 @@ describe('useTarkovDevImport', () => {
       expect(tarkovStore.setPrestigeLevel).not.toHaveBeenCalled();
       expect(composable.importState.value).toBe('preview');
     });
+    it.each([
+      { change: 'drops below', level: 1 },
+      { change: 'rises above', level: 3 },
+    ])(
+      'stops a single import when the tracker level $change the profile during the switch',
+      async ({ level }) => {
+        mockParseTarkovDevProfile.mockReturnValue({ data: createImportData(), ok: true });
+        tarkovStore.switchGameMode.mockImplementation(async (mode: GameMode) => {
+          tarkovStore.getCurrentGameMode.mockReturnValue(mode);
+          tarkovStore.$state.pve.prestigeLevel = level;
+        });
+        const composable = await loadComposable();
+        await composable.parseFile(createFile('{}'));
+        await composable.confirmImport('pve');
+        expect(tarkovStore.setPrestigeLevel).not.toHaveBeenCalled();
+        expect(tarkovStore.prestigeMode).not.toHaveBeenCalled();
+        expect(composable.importState.value).toBe('preview');
+      }
+    );
     it('does not ask about Seasonal or a lower in-game prestige', async () => {
       const composable = await loadComposable();
       expect(composable.prestigeMismatchFor('seasonal', createImportData())).toBeNull();

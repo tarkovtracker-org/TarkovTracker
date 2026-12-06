@@ -16,6 +16,10 @@ import {
   type EftLogImportSelection,
 } from '@/utils/eftLogImportSelection';
 import { parseEftLogsForQuestImport } from '@/utils/eftLogQuestParser';
+import {
+  isTarkovDevPrestigeChoiceResolved,
+  type TarkovDevPrestigeChoice,
+} from '@/utils/tarkovDevPrestige';
 const {
   backupFns,
   backupState,
@@ -120,6 +124,7 @@ const {
     },
     isImporting: { __v_isRef: true as const, value: false },
     prestigeChoices: {} as Ref<Record<string, string>>,
+    loggedIn: true,
     previewData: { __v_isRef: true as const, value: null as Record<string, unknown> | null },
     multiPreview: { __v_isRef: true as const, value: null as Record<string, unknown> | null },
     importState: {
@@ -151,6 +156,7 @@ const {
     needsSaveRetry: { __v_isRef: true as const, value: false },
     importError: { __v_isRef: true as const, value: null as string | null },
     previewData: {} as Ref<Record<string, unknown> | null>,
+    previewLevels: null as Partial<Record<'pvp' | 'pve' | 'seasonal', number>> | null,
     prestigeCutoffs: {
       __v_isRef: true as const,
       value: {} as Partial<Record<'pvp' | 'pve' | 'seasonal', number>>,
@@ -241,7 +247,10 @@ vi.mock('@/composables/useTarkovDevImport', () => ({
       entries.some(
         ({ mode, data }) =>
           tarkovDevFns.prestigeMismatchFor(mode, data) !== null &&
-          !tarkovDevState.prestigeChoices.value[mode]
+          !isTarkovDevPrestigeChoiceResolved(
+            tarkovDevState.prestigeChoices.value[mode] as TarkovDevPrestigeChoice | undefined,
+            tarkovDevState.loggedIn
+          )
       ),
     reset: tarkovDevFns.reset,
   }),
@@ -264,6 +273,12 @@ vi.mock('@/composables/useEftLogsImport', () => ({
     selection: eftLogsState.selection,
     setSelection: eftLogsFns.setSelection,
     prestigeCutoffs: eftLogsState.prestigeCutoffs,
+    previewPrestigeLevels: {
+      __v_isRef: true as const,
+      get value() {
+        return eftLogsState.previewLevels ?? { ...tarkovStoreState.prestigeLevels };
+      },
+    },
     savePrestigeStart: eftLogsFns.savePrestigeStart,
     getCatalogTasks: eftLogsFns.getCatalogTasks,
     confirmImport: eftLogsFns.confirmImport,
@@ -415,8 +430,10 @@ describe('DataManagementCard', () => {
     tarkovStoreState.tarkovUid = null;
     tarkovStoreState.prestigeLevels = { pvp: 0, pve: 0, seasonal: 0 };
     tarkovDevState.prestigeChoices = ref({});
+    tarkovDevState.loggedIn = true;
     tarkovDevFns.prestigeMismatchFor.mockReset().mockReturnValue(null);
     eftLogsState.prestigeCutoffs.value = {};
+    eftLogsState.previewLevels = null;
     eftLogsFns.savePrestigeStart.mockReset().mockResolvedValue(true);
     tarkovDevFns.setError.mockImplementation((message: string) => {
       tarkovDevState.importError.value = message;
@@ -1263,6 +1280,27 @@ describe('DataManagementCard', () => {
     expect(confirm().attributes('disabled')).toBeUndefined();
     wrapper.unmount();
   });
+  it('keeps confirm disabled for a signed-out archive choice', async () => {
+    tarkovDevState.loggedIn = false;
+    tarkovDevState.importState.value = 'preview';
+    tarkovDevState.previewData.value = {
+      displayName: 'Tester',
+      gameEditionGuess: null,
+      pmcFaction: 'USEC',
+      prestigeLevel: 1,
+      skills: {},
+      tarkovUid: 123456,
+      totalXP: 0,
+    };
+    tarkovDevFns.prestigeMismatchFor.mockReturnValue({ importedLevel: 1, trackerLevel: 0 });
+    tarkovDevState.prestigeChoices.value = { pvp: 'archive' };
+    const wrapper = createWrapper();
+    await flushPromises();
+    expect(
+      findButtonByText(wrapper, 'common.confirm_import')!.attributes('disabled')
+    ).toBeDefined();
+    wrapper.unmount();
+  });
   it('only reports an archive choice once the confirmation word is typed', async () => {
     tarkovDevState.importState.value = 'preview';
     tarkovDevState.previewData.value = {
@@ -1281,6 +1319,31 @@ describe('DataManagementCard', () => {
     expect(tarkovDevFns.setPrestigeChoice).not.toHaveBeenCalled();
     await choice.find('input').setValue('settings.prestige.confirm_word');
     expect(tarkovDevFns.setPrestigeChoice).toHaveBeenLastCalledWith('pvp', 'archive');
+    wrapper.unmount();
+  });
+  it('replaces the save button with a reason once the prestige level changed', async () => {
+    const prestigeStart = Date.parse('2026-11-01T00:00:00Z');
+    const events = [
+      {
+        mode: 'pvp' as const,
+        status: 'completed' as const,
+        questId: '5ac2426c86f774138762edfe',
+        eventKey: 'old',
+        occurredAt: prestigeStart - 86_400_000,
+        timestamp: '2026-10-31 00:00:00.000',
+      },
+    ];
+    eftLogsState.previewLevels = { pvp: 1, pve: 0 };
+    tarkovStoreState.prestigeLevels.pvp = 2;
+    eftLogsState.importState.value = 'preview';
+    eftLogsState.previewData.value = { events };
+    eftLogsState.prestigeCutoffs.value = { pvp: prestigeStart };
+    eftLogsState.selection.value = createEftLogImportSelection(events, { pvp: prestigeStart + 1 });
+    const wrapper = createWrapper({ view: 'imports' });
+    expect(findButtonByText(wrapper, 'prestige_cutoff.save_as_start')).toBeUndefined();
+    expect(wrapper.find('[data-testid="eft-log-cutoff-pvp"]').text()).toContain(
+      'settings.log_import.prestige_cutoff.level_changed'
+    );
     wrapper.unmount();
   });
   it('warns when a prestiged mode has no start time to cut old logs at', async () => {

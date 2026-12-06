@@ -462,7 +462,8 @@
               :events="eftLogsPreviewEvents"
               :target-mode="eftLogsTargetMode"
               :prestige-cutoffs="eftLogsPrestigeCutoffs"
-              :prestige-levels="trackerPrestigeLevels"
+              :prestige-levels="eftLogsPreviewPrestigeLevels"
+              :live-prestige-levels="trackerPrestigeLevels"
               :task-name="eftLogsTaskName"
               :disabled="eftLogsPrestigeCutoffLocked"
               @save-prestige-start="handleEftLogsSavePrestigeStart"
@@ -1176,6 +1177,7 @@
     selection: eftLogsSelection,
     setSelection: setEftLogsSelection,
     prestigeCutoffs: eftLogsPrestigeCutoffs,
+    previewPrestigeLevels: eftLogsPreviewPrestigeLevels,
     savePrestigeStart: saveEftLogsPrestigeStart,
     getCatalogTasks: getEftLogsCatalogTasks,
     confirmImport: confirmEftLogsImport,

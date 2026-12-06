@@ -186,6 +186,8 @@ export function useTarkovDevImport(
   let staleRetryJsonUrl: string | null = null;
   /** Set once a prestige archive commits inside the current confirm. */
   let archivedDuringImport = false;
+  /** Each target mode's tracker prestige when the user confirmed; the preview was answered for it. */
+  let confirmedPrestigeLevels: Partial<Record<GameMode, number>> = {};
   const cooldownMinutesRaw = Number(runtimeConfig.public.tarkovDevImportCooldownMinutes);
   const cooldownMs =
     (Number.isFinite(cooldownMinutesRaw) && cooldownMinutesRaw >= 0
@@ -230,6 +232,20 @@ export function useTarkovDevImport(
   /** True when the user chose to archive the previous run before this profile lands. */
   function shouldArchiveBeforeImport(mode: GameMode, data: TarkovDevImportResult): boolean {
     return prestigeChoices.value[mode] === 'archive' && prestigeMismatchFor(mode, data) !== null;
+  }
+  const trackerPrestigeLevel = (mode: GameMode) => tarkovStore.$state[mode].prestigeLevel ?? 0;
+  function beginPrestigeAwareImport(modes: GameMode[]): void {
+    archivedDuringImport = false;
+    confirmedPrestigeLevels = Object.fromEntries(
+      modes.map((mode) => [mode, trackerPrestigeLevel(mode)])
+    );
+  }
+  /**
+   * The user answered the preview for the tracker level at confirm time. If a remote update moved
+   * it during an await, in either direction, the answer is stale: stop before applying anything.
+   */
+  function prestigeChangedDuringImport(mode: GameMode): boolean {
+    return confirmedPrestigeLevels[mode] !== trackerPrestigeLevel(mode);
   }
   async function archivePreviousRun(mode: GameMode, data: TarkovDevImportResult): Promise<void> {
     await tarkovStore.prestigeMode(mode, data.prestigeLevel);
@@ -426,7 +442,7 @@ export function useTarkovDevImport(
     if (!isCurrent()) return;
     const mode = tarkovStore.getCurrentGameMode();
     // Re-check after the awaits above: a remote update may have changed the tracker's level.
-    if (hasUnresolvedPrestige([{ mode, data }])) return;
+    if (prestigeChangedDuringImport(mode)) return;
     // Archive first so the profile lands on the fresh run instead of the previous one.
     if (shouldArchiveBeforeImport(mode, data)) {
       await archivePreviousRun(mode, data);
@@ -514,7 +530,7 @@ export function useTarkovDevImport(
     const ownsSession = ownsPreview;
     isImporting.value = true;
     analytics.apply();
-    archivedDuringImport = false;
+    beginPrestigeAwareImport([targetMode]);
     try {
       await importIntoMode(data, targetMode, isCurrent, ownsSession, editionOverride);
     } catch (e) {
@@ -786,7 +802,7 @@ export function useTarkovDevImport(
     if (tarkovStore.getCurrentGameMode() !== mode) await tarkovStore.switchGameMode(mode);
     if (!isCurrent() || !checkImportMode(mode)) return false;
     // Re-check after the mode switch: a remote update may have changed the tracker's level.
-    if (hasUnresolvedPrestige([{ mode, data }])) return false;
+    if (prestigeChangedDuringImport(mode)) return false;
     if (shouldArchiveBeforeImport(mode, data)) {
       await archivePreviousRun(mode, data);
       if (!isCurrent()) return false;
@@ -859,7 +875,7 @@ export function useTarkovDevImport(
     isImporting.value = true;
     analytics.apply();
     const originalMode = tarkovStore.getCurrentGameMode();
-    archivedDuringImport = false;
+    beginPrestigeAwareImport(readyEntries.map(({ mode }) => mode));
     try {
       complete = await runMultiImportBatch(readyEntries, isCurrent, importedModes, editionOverride);
     } catch (e) {

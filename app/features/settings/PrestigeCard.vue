@@ -467,6 +467,7 @@
   </UModal>
 </template>
 <script setup lang="ts">
+  import { useNow } from '@vueuse/core';
   import GenericCard from '@/components/ui/GenericCard.vue';
   import { useWikiLink } from '@/composables/useWikiLink';
   import PrestigeStartTimeField from '@/features/settings/PrestigeStartTimeField.vue';
@@ -522,7 +523,11 @@
   const currentModeLabel = computed(() => t(getGameModeLabel(currentMode.value)));
   const currentModeProgress = computed(() => tarkovStore.getCurrentProgressData());
   const currentPrestigeLevel = computed(() => currentModeProgress.value.prestigeLevel ?? 0);
-  const currentPrestigeStartedAt = computed(() => readPrestigeStartedAt(currentModeProgress.value));
+  // A ticking clock lets a start time that read as future (clock skew) appear once it is past.
+  const now = useNow({ interval: 60_000 });
+  const currentPrestigeStartedAt = computed(() =>
+    readPrestigeStartedAt(currentModeProgress.value, now.value.getTime())
+  );
   const currentEdition = computed(() =>
     metadataStore.getEditionByValue(tarkovStore.getGameEdition())
   );
