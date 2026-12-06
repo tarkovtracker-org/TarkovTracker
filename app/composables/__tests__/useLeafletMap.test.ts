@@ -804,7 +804,9 @@ describe('useLeafletMap', () => {
       expect(result.svgLayer.value).toBeTruthy();
       expect(result.satelliteActive.value).toBe(false);
       emitTileEvent('load');
+      expect(mockMapInstance.removeLayer).not.toHaveBeenCalledWith(mockTileLayer);
       await failedAttempt;
+      expect(mockMapInstance.removeLayer).toHaveBeenCalledWith(mockTileLayer);
       expect(result.satelliteLoadFailed.value).toBe(true);
       expect(result.svgLayer.value).toBeTruthy();
       expect(result.artworkAttribution.value).toEqual(mapsData.woods.svg.attribution);

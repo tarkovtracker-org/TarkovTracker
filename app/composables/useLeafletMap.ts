@@ -98,7 +98,6 @@ function waitForSatelliteTile(layer: L.TileLayer, instance: L.Map, signal: Abort
       layer.off('tileload', receiveTile);
       layer.off('load', fail);
       signal.removeEventListener('abort', fail);
-      if (!loaded) instance.removeLayer(layer);
       resolve(loaded);
     }
     const receiveTile = () => finish(true);
@@ -946,14 +945,18 @@ export function useLeafletMap(options: UseLeafletMapOptions): UseLeafletMapRetur
     if (!instance) return;
     const layer = createTileOverlay(library, config, config.tilePath);
     const loaded = await waitForSatelliteTile(layer, instance, token.signal);
-    if (!isMapLayerLoadActive(token)) {
-      instance.removeLayer(layer);
+    const current = isMapLayerLoadActive(token);
+    if (!current || !loaded) {
+      discardSatelliteLayer(instance, layer, current);
       return;
     }
-    satelliteLoadFailed.value = !loaded;
-    if (!loaded) return;
     removeDrawing(instance);
     tileLayer.value = layer;
+  }
+  function discardSatelliteLayer(instance: L.Map, layer: L.TileLayer, current: boolean): void {
+    // Leaflet still uses the map after its load callback returns.
+    instance.removeLayer(layer);
+    if (current) satelliteLoadFailed.value = true;
   }
   async function switchArtwork(
     library: typeof import('leaflet'),
