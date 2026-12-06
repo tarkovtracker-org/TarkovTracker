@@ -18,6 +18,20 @@ const entries = [
       tasks: [{ id: 'task-a', state: 'completed' }],
     },
   },
+  {
+    id: 'full',
+    timestamp: 2_000,
+    source: 'api',
+    type: 'system',
+    action: 'sync',
+    title: 'activity_log.api_synced',
+    metadata: {
+      id: 'full',
+      at: 2_000,
+      source: 'api',
+      tasks: ['task-b', 'task-c', 'task-d', 'task-e'].map((id) => ({ id, state: 'completed' })),
+    },
+  },
 ];
 vi.mock('@/stores/useActivityLogStore', () => ({
   useActivityLogStore: () => ({ allEntries: entries, hasUnread: false }),
@@ -46,10 +60,26 @@ describe('ActivityLogPanel', () => {
       'activity_log.clear'
     );
   });
-  it('counts every API task update not shown in the entry preview', () => {
+  it('reports missing details separately from tasks that can be expanded', () => {
     const wrapper = mount(ActivityLogPanel, {
       global: { stubs: { UButton: true, UIcon: true, UBadge: true } },
     });
-    expect(wrapper.text()).toContain('activity_log.more_count:{"count":29}');
+    expect(wrapper.text()).toContain('activity_log.details_unavailable:{"count":29}');
+    expect(wrapper.findAll('button[aria-expanded]')).toHaveLength(1);
+  });
+  it('expands and collapses the remaining recorded tasks', async () => {
+    const wrapper = mount(ActivityLogPanel, {
+      global: { stubs: { UButton: true, UIcon: true, UBadge: true } },
+    });
+    const toggle = wrapper.get('button[aria-expanded="false"]');
+    expect(toggle.text()).toBe('activity_log.more_count:{"count":1}');
+    expect(wrapper.text()).not.toContain('task-e');
+    await toggle.trigger('click');
+    expect(toggle.attributes('aria-expanded')).toBe('true');
+    expect(toggle.text()).toBe('activity_log.show_less');
+    expect(wrapper.text()).toContain('task-e');
+    await toggle.trigger('click');
+    expect(toggle.attributes('aria-expanded')).toBe('false');
+    expect(wrapper.text()).not.toContain('task-e');
   });
 });

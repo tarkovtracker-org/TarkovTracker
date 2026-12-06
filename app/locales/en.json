@@ -390,6 +390,8 @@
     "badge_api": "API Sync",
     "api_synced": "API Progress Synced",
     "more_count": "+{count} more",
+    "show_less": "Show less",
+    "details_unavailable": "Details unavailable for {count} more",
     "entry": {
       "completed": "Completed Task: {name}",
       "uncompleted": "Uncompleted Task: {name}",

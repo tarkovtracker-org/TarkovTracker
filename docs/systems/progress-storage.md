@@ -131,7 +131,9 @@ retained device recovery copies are not rewritten or discarded by import.
 - API history allows `active`, `completed`, `failed` and `uncompleted`. Keep the first 20
   valid task updates in input order and report the original `taskCount` if truncated. The
   database preserves a higher stored count for the same ID/timestamp. Keep app, API and SQL
-  sanitizers aligned. Manual actions retain immediate feedback without adding feed entries.
+  sanitizers aligned. The Activity Log previews three tasks per API sync and can expand to show
+  all recorded task details. It reports any additional changes whose details were truncated.
+  Manual actions retain immediate feedback without adding feed entries.
 - Historical manual activity remains in mode blobs, capped at 50 entries and hidden from the
   feed. Merge IDs only in matching progress/history epochs, then keep the newest entries.
   Equal timestamps sort by ID. Same-ID ties use type, action, title and details in code-point
