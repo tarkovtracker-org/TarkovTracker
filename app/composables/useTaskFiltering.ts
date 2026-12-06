@@ -254,15 +254,18 @@ export function useTaskFiltering() {
     predicate: (status: TeamTaskStatus) => boolean
   ): string[] =>
     statuses.filter(predicate).map(({ teamId }) => progressStore.getDisplayName(teamId));
-  const isInvalidForAllUsers = (task: Task): boolean =>
-    areAllUsersTaskInvalid(task.id, allVisibleTeamIds());
+  const isInvalidForStatuses = (task: Task, statuses: TeamTaskStatus[]): boolean =>
+    areAllUsersTaskInvalid(
+      task.id,
+      statuses.map(({ teamId }) => teamId)
+    );
   const allUsersTaskBuilders: Record<TaskSecondaryView, AllUsersTaskBuilder> = {
     all: (task, statuses) => ({
       ...task,
       neededBy: getUsersWithStatus(statuses, isAvailableTeamTask),
     }),
     available: (task, statuses) => {
-      if (!matchesAllUsersView('available', statuses, isInvalidForAllUsers(task))) {
+      if (!matchesAllUsersView('available', statuses, isInvalidForStatuses(task, statuses))) {
         return null;
       }
       const usersWhoNeedTask = getUsersWithStatus(statuses, isAvailableTeamTask);
@@ -275,15 +278,15 @@ export function useTaskFiltering() {
       return { ...task, neededBy: usersWhoNeedTask };
     },
     failed: (task, statuses) =>
-      matchesAllUsersView('failed', statuses, isInvalidForAllUsers(task))
+      matchesAllUsersView('failed', statuses, isInvalidForStatuses(task, statuses))
         ? { ...task, neededBy: [] }
         : null,
     locked: (task, statuses) =>
-      matchesAllUsersView('locked', statuses, isInvalidForAllUsers(task))
+      matchesAllUsersView('locked', statuses, isInvalidForStatuses(task, statuses))
         ? { ...task, neededBy: [] }
         : null,
     completed: (task, statuses) =>
-      matchesAllUsersView('completed', statuses, isInvalidForAllUsers(task))
+      matchesAllUsersView('completed', statuses, isInvalidForStatuses(task, statuses))
         ? { ...task, neededBy: [] }
         : null,
   };
@@ -455,7 +458,7 @@ export function useTaskFiltering() {
     const relevantTeamIds = getRelevantTeamIds(task, allVisibleTeamIds());
     return getAllUsersTraderRank(
       relevantTeamIds.map((teamId) => getTaskStatus(task.id, teamId)),
-      isInvalidForAllUsers(task)
+      areAllUsersTaskInvalid(task.id, relevantTeamIds)
     );
   };
   const getUserTraderStatusRank = (task: Task, userView: string): number =>

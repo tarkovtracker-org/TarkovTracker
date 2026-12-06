@@ -376,6 +376,7 @@
   import TaskRequirementChips from '@/features/tasks/TaskRequirementChips.vue';
   import TaskRequirementSummary from '@/features/tasks/TaskRequirementSummary.vue';
   import TaskTimeGateNote from '@/features/tasks/TaskTimeGateNote.vue';
+  import { resolveTaskActionButtonState } from '@/features/tasks/types';
   import { useMetadataStore } from '@/stores/useMetadata';
   import { usePreferencesStore } from '@/stores/usePreferences';
   import { useProgressStore } from '@/stores/useProgress';
@@ -389,7 +390,6 @@
   import { hasCompletionStatus } from '@/utils/taskStatus';
   import { buildTaskTypeFilterOptions, filterTasksByTypeSettings } from '@/utils/taskTypeFilters';
   import type { TaskRequirementRow } from '@/features/tasks/composables/useTaskRequirements';
-  import type { ActionButtonState } from '@/features/tasks/types';
   import type { GameEdition, Task } from '@/types/tarkov';
   type ContextMenuRef = { open: (event: MouseEvent) => void };
   type FailureSource = {
@@ -729,14 +729,16 @@
    * Action button state for cleaner template logic.
    * Returns which action button(s) should be shown.
    */
-  const actionButtonState = computed((): ActionButtonState => {
-    if (!isOurFaction.value) return 'none';
-    if (isFailed.value) return 'complete';
-    if (isLocked.value) return canMarkTaskAvailable() ? 'locked' : 'none';
-    if (isComplete.value) return 'complete';
-    if (showHotWheelsFail.value) return 'hotwheels';
-    return 'available';
-  });
+  const actionButtonState = computed(() =>
+    resolveTaskActionButtonState({
+      isOurFaction: isOurFaction.value,
+      isFailed: isFailed.value,
+      isLocked: isLocked.value,
+      canMarkAvailable: canMarkTaskAvailable,
+      isComplete: isComplete.value,
+      showHotWheelsFail: showHotWheelsFail.value,
+    })
+  );
   const onMapView = computed(() => preferencesStore.getTaskPrimaryView === 'maps');
   const { rewardsHidden, taskExpanded, toggleTaskVisibility } = useTaskCardExpansion({
     taskId: () => props.task.id,

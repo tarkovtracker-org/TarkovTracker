@@ -6,6 +6,7 @@ import { nextTick, reactive } from 'vue';
 import TaskCard from '@/features/tasks/TaskCard.vue';
 import TaskCardAlternatives from '@/features/tasks/TaskCardAlternatives.vue';
 import { otherRequirementsSignature } from '@/utils/taskOtherRequirements';
+import type { TaskActionPayload } from '@/composables/useTaskActions';
 import type { TaskEvaluationMap } from '@/stores/taskAvailability';
 import type { UserProgressData } from '@/types/progress';
 import type { StoryChapter, Task } from '@/types/tarkov';
@@ -73,6 +74,7 @@ const useTaskActionsMock = {
   markTaskFailed: vi.fn(),
   markTaskUncomplete: vi.fn(),
 };
+let mockTaskActionListener: ((payload: TaskActionPayload) => void) | undefined;
 const useTaskCardLinksMock = {
   copyTaskLink: vi.fn(),
   openItemOnTarkovDev: vi.fn(),
@@ -118,7 +120,10 @@ vi.mock('@/stores/useTarkov', () => ({
   useTarkovStore: () => tarkovStoreMock,
 }));
 vi.mock('@/composables/useTaskActions', () => ({
-  useTaskActions: () => useTaskActionsMock,
+  useTaskActions: (_task: () => Task, onAction?: (payload: TaskActionPayload) => void) => {
+    mockTaskActionListener = onAction;
+    return useTaskActionsMock;
+  },
 }));
 vi.mock('@/composables/useTaskCardLinks', () => ({
   useTaskCardLinks: () => useTaskCardLinksMock,
@@ -165,8 +170,8 @@ const TaskCardBadgesStub = {
   props: ['task'],
 };
 const TaskCardActionsStub = {
-  props: ['showFail'],
-  emits: ['markFailed'],
+  props: ['state', 'showFail'],
+  emits: ['complete', 'markFailed'],
   template:
     '<div data-testid="task-card-actions" :data-show-fail="String(!!showFail)"><button v-if="showFail" data-testid="task-card-fail-stub" @click="$emit(\'markFailed\')" /></div>',
 };
@@ -623,6 +628,19 @@ describe('TaskCard appearance and expansion controls', () => {
     expect(wrapper.get('[data-testid="task-card-title"]').text()).toBe('Sample task');
     expect(wrapper.find('[data-testid="task-requirements-blocking"]').exists()).toBe(false);
     wrapper.unmount();
+  });
+  it('wires direct completion for an available task', async () => {
+    const wrapper = await mountTaskCard();
+    const actions = wrapper.findComponent(TaskCardActionsStub);
+    expect(actions.props('state')).toBe('available');
+    useTaskActionsMock.markTaskComplete.mockImplementationOnce(() => {
+      mockTaskActionListener?.({ taskId: 'task-1', taskName: 'Sample task', action: 'complete' });
+    });
+    actions.vm.$emit('complete');
+    expect(useTaskActionsMock.markTaskComplete).toHaveBeenCalledOnce();
+    expect(wrapper.emitted('on-task-action')).toEqual([
+      [{ taskId: 'task-1', taskName: 'Sample task', action: 'complete' }],
+    ]);
   });
   it('lists each unmet requirement once, in plain language, under the header', async () => {
     progressStoreMock.unlockedTasks = { 'task-1': { self: false } };

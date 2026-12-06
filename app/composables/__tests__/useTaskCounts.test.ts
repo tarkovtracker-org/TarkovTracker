@@ -47,6 +47,33 @@ describe('useTaskCounts hidden tasks', () => {
   beforeEach(() => {
     preferencesStore.getHiddenTaskIds = [];
   });
+  it('counts mixed-team work in each matching view and excludes invalid faction-only work', () => {
+    const originalProgress = { ...progressStore };
+    const originalTasks = metadataStore.tasks;
+    try {
+      metadataStore.tasks = [task('mixed'), { ...task('faction'), factionName: 'USEC' }];
+      Object.assign(progressStore, {
+        visibleTeamStores: { self: {}, teammate: {} },
+        playerFaction: { self: 'USEC', teammate: 'BEAR' },
+        unlockedTasks: { mixed: { self: true }, faction: { self: true } },
+        invalidTasks: { faction: { self: true } },
+        getTaskStatus: (id: string, taskId: string) =>
+          id === 'teammate' && taskId === 'mixed' ? 'failed' : 'incomplete',
+      });
+      const { calculateStatusCounts, calculateTraderCounts } = useTaskCounts();
+      expect(calculateStatusCounts('all')).toEqual({
+        all: 2,
+        available: 1,
+        locked: 0,
+        completed: 0,
+        failed: 1,
+      });
+      expect(calculateTraderCounts('all', 'available')).toEqual({ 'trader-1': 1 });
+    } finally {
+      metadataStore.tasks = originalTasks;
+      Object.assign(progressStore, originalProgress);
+    }
+  });
   it('counts every task when nothing is hidden', () => {
     expect(useTaskCounts().calculateStatusCounts('self')).toEqual({
       all: 5,

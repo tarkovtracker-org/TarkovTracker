@@ -32,16 +32,6 @@ export const matchesAllUsersView = (
   statuses: readonly TeamTaskStatus[],
   isInvalid: boolean
 ): boolean => matchers[view](statuses, isInvalid);
-/** The All status chips use the original exclusive team status for each quest. */
-export const getAllUsersCountStatus = (
-  statuses: readonly TeamTaskStatus[],
-  isInvalid: boolean
-): Exclude<TaskSecondaryView, 'all'> | null => {
-  if (hasFailed(statuses)) return 'failed';
-  if (allSuccessful(statuses)) return 'completed';
-  if (isInvalid) return null;
-  return hasAvailable(statuses) ? 'available' : 'locked';
-};
 export const getAllUsersTraderRank = (
   statuses: readonly TeamTaskStatus[],
   isInvalid: boolean

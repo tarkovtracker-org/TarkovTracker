@@ -3,11 +3,7 @@ import { usePreferencesStore } from '@/stores/usePreferences';
 import { useProgressStore } from '@/stores/useProgress';
 import { useTarkovStore } from '@/stores/useTarkov';
 import { isAllUsersView } from '@/types/taskFilter';
-import {
-  getAllUsersCountStatus,
-  matchesAllUsersView,
-  type TeamTaskStatus,
-} from '@/utils/allUsersTaskStatus';
+import { matchesAllUsersView, type TeamTaskStatus } from '@/utils/allUsersTaskStatus';
 import { perfEnd, perfStart } from '@/utils/perf';
 import type { Task } from '@/types/tarkov';
 import type { TaskSecondaryView } from '@/types/taskFilter';
@@ -72,6 +68,12 @@ const resolveUnstartedTaskStatus = (
   if (isUnlocked) return 'available';
   return 'locked';
 };
+const ALL_USERS_COUNT_STATUSES: readonly TaskCountStatus[] = [
+  'available',
+  'locked',
+  'completed',
+  'failed',
+];
 const resolveUserTaskStatus = (
   status: TaskLifecycleStatus,
   isUnlocked: boolean,
@@ -124,8 +126,12 @@ export function useTaskCounts() {
     const relevantTeamIds = visibleTeamIds.filter((teamId) => matchesViewFaction(task, teamId));
     if (relevantTeamIds.length === 0) return null;
     const statuses = relevantTeamIds.map((teamId) => getTeamTaskStatus(task.id, teamId));
-    const status = getAllUsersCountStatus(statuses, isTaskInvalid(task.id, 'all', visibleTeamIds));
-    return { statuses: status ? [status] : [] };
+    const isInvalid = isTaskInvalid(task.id, 'all', relevantTeamIds);
+    return {
+      statuses: ALL_USERS_COUNT_STATUSES.filter((status) =>
+        matchesAllUsersView(status, statuses, isInvalid)
+      ),
+    };
   };
   const getUserTaskCount = (task: Task, userView: string): TaskCountResult | null => {
     if (!matchesViewFaction(task, userView)) return null;
@@ -222,7 +228,7 @@ export function useTaskCounts() {
             : matchesAllUsersView(
                 secondaryView,
                 taskStatuses,
-                isTaskInvalid(task.id, 'all', visibleTeamIds)
+                isTaskInvalid(task.id, 'all', relevantTeamIds)
               );
         if (shouldCount) counts[traderId]++;
       } else {
