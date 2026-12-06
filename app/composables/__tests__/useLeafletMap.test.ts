@@ -1,6 +1,7 @@
 import { mount } from '@vue/test-utils';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { defineComponent, nextTick, ref, type Ref } from 'vue';
+import mapsData from '@/data/maps.json';
 import { logger } from '@/utils/logger';
 import { createDeferred } from '@/utils/test-helpers';
 import type { TarkovMap } from '@/types/tarkov';
@@ -770,6 +771,64 @@ describe('useLeafletMap', () => {
       } finally {
         wrapper.unmount();
       }
+    });
+    it('switches Woods artwork in place without rebuilding the map or marker layers', async () => {
+      const { default: leaflet } = await import('leaflet');
+      const woods = {
+        id: 'woods',
+        name: 'Woods',
+        normalizedName: 'woods',
+        ...mapsData.woods,
+      } as TarkovMap;
+      const { result, wrapper } = await mountUseLeafletMap(woods);
+      const objectives = result.objectiveLayer.value;
+      const extracts = result.extractLayer.value;
+      const instance = result.mapInstance.value;
+      const initialFitCount = mockMapInstance.fitBounds.mock.calls.length;
+      expect(objectives).toBeTruthy();
+      expect(extracts).toBeTruthy();
+      expect(result.satelliteAvailable.value).toBe(true);
+      expect(result.satelliteActive.value).toBe(false);
+      expect(result.artworkAttribution.value).toEqual(mapsData.woods.svg.attribution);
+      expect(leaflet.tileLayer).not.toHaveBeenCalled();
+      const emitTileEvent = (event: string) => {
+        const handler = mockTileLayer.on.mock.calls.findLast(([name]) => name === event)?.[1];
+        expect(handler).toBeTypeOf('function');
+        handler();
+      };
+      const failedAttempt = result.toggleSatellite();
+      expect(leaflet.tileLayer).toHaveBeenCalledWith(
+        mapsData.woods.svg.satellite.tilePath,
+        expect.objectContaining({ pane: 'mapBackground' })
+      );
+      expect(result.svgLayer.value).toBeTruthy();
+      expect(result.satelliteActive.value).toBe(false);
+      emitTileEvent('load');
+      expect(mockMapInstance.removeLayer).not.toHaveBeenCalledWith(mockTileLayer);
+      await failedAttempt;
+      expect(mockMapInstance.removeLayer).toHaveBeenCalledWith(mockTileLayer);
+      expect(result.satelliteLoadFailed.value).toBe(true);
+      expect(result.svgLayer.value).toBeTruthy();
+      expect(result.artworkAttribution.value).toEqual(mapsData.woods.svg.attribution);
+      const retry = result.toggleSatellite();
+      emitTileEvent('tileload');
+      await retry;
+      expect(result.satelliteActive.value).toBe(true);
+      expect(result.satelliteLoadFailed.value).toBe(false);
+      expect(result.artworkAttribution.value).toEqual(mapsData.woods.svg.satellite.attribution);
+      const restoreDrawing = result.toggleSatellite();
+      expect(result.satelliteToggleDisabled.value).toBe(true);
+      await result.toggleSatellite();
+      await restoreDrawing;
+      expect(result.satelliteActive.value).toBe(false);
+      expect(result.satelliteToggleDisabled.value).toBe(false);
+      expect(result.artworkAttribution.value).toEqual(mapsData.woods.svg.attribution);
+      expect(result.mapInstance.value).toBe(instance);
+      expect(result.objectiveLayer.value).toBe(objectives);
+      expect(result.extractLayer.value).toBe(extracts);
+      expect(mockMapInstance.fitBounds).toHaveBeenCalledTimes(initialFitCount);
+      expect(leaflet.map).toHaveBeenCalledTimes(1);
+      wrapper.unmount();
     });
     it('initializes tile maps with the configured default floor and tileSize', async () => {
       const leafletModule = await import('leaflet');
