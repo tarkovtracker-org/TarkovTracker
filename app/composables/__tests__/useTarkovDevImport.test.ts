@@ -199,7 +199,10 @@ describe('useTarkovDevImport', () => {
     // Matches createImportData's prestige so ordinary imports carry no prestige mismatch.
     tarkovStore.$state.pvp.prestigeLevel = 2;
     tarkovStore.$state.pve.prestigeLevel = 2;
-    tarkovStore.prestigeMode.mockResolvedValue(undefined);
+    // Like the real store, a committed archive moves the tracker to the target level.
+    tarkovStore.prestigeMode.mockImplementation(async (mode: GameMode, target?: number) => {
+      if (target !== undefined) tarkovStore.$state[mode].prestigeLevel = target;
+    });
   });
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -352,6 +355,21 @@ describe('useTarkovDevImport', () => {
       ]);
       composable.setPrestigeChoice('pve', 'archive');
       await expect(composable.confirmMultiImport(['pvp', 'pve'])).resolves.toEqual(['pvp']);
+      expect(composable.importErrorCode.value).toBe('archived_import_failed');
+    });
+    it('stops after the archive when another device changes the level during it', async () => {
+      tarkovStore.$state.pvp.prestigeLevel = 0;
+      tarkovStore.prestigeMode.mockImplementation(async () => {
+        tarkovStore.$state.pvp.prestigeLevel = 3;
+      });
+      mockParseTarkovDevProfile.mockReturnValue({ data: createImportData(), ok: true });
+      const composable = await loadComposable();
+      await composable.parseFile(createFile('{}'));
+      composable.setPrestigeChoice('pvp', 'archive');
+      await composable.confirmImport('pvp');
+      expect(tarkovStore.prestigeMode).toHaveBeenCalledExactlyOnceWith('pvp', 2);
+      expect(tarkovStore.setPrestigeLevel).not.toHaveBeenCalled();
+      expect(composable.importState.value).toBe('error');
       expect(composable.importErrorCode.value).toBe('archived_import_failed');
     });
     it('keeps the generic failure when nothing was archived', async () => {

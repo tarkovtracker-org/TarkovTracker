@@ -568,6 +568,18 @@ describe('useTarkov prestige start time', () => {
     );
     expect(store.pvp).toMatchObject({ prestigeLevel: 2, prestigeStartedAt: prestigedInGame });
   });
+  it('never starts the new run before a run start slightly ahead of this clock', async () => {
+    const store = useTarkovStore();
+    const skewedStart = NOW + 2 * 60_000;
+    store.$patch((state) => {
+      state.pvp.prestigeLevel = 1;
+      state.pvp.prestigeStartedAt = skewedStart;
+    });
+    await store.prestigeMode('pvp');
+    const [, args] = rpc.mock.calls[0] as unknown as [string, Record<string, unknown>];
+    expect(args.p_created_at).toBe(new Date(skewedStart).toISOString());
+    expect(store.pvp.prestigeStartedAt).toBe(skewedStart);
+  });
   it('refuses an in-game prestige time in the future or before the archived run', async () => {
     const store = useTarkovStore();
     store.$patch((state) => {

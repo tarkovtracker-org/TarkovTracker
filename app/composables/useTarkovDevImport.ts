@@ -4,6 +4,7 @@ import {
   type ProgressImportSurface,
 } from '@/composables/useProgressImportAnalytics';
 import { useSkillCalculation } from '@/composables/useSkillCalculation';
+import { clampPrestigeLevel } from '@/stores/tarkov/prestige';
 import { captureStartupOwnership } from '@/stores/tarkov/startupOwnership';
 import { useMetadataStore } from '@/stores/useMetadata';
 import { useTarkovStore } from '@/stores/useTarkov';
@@ -245,16 +246,20 @@ export function useTarkovDevImport(
   /**
    * The user answered the preview for the tracker level at confirm time. If a remote update moved
    * it during an await, in either direction, the answer is stale: stop before applying anything
-   * and say why, so the import does not just end without a result.
+   * and say why, so the import does not just end without a result. After this mode's archive
+   * committed, the error says the run is already archived.
    */
   function stopIfPrestigeChanged(mode: GameMode): boolean {
     if (confirmedPrestigeLevels[mode] === trackerPrestigeLevel(mode)) return false;
-    setCodedError('Prestige level changed during import', 'prestige_changed', null);
+    const code = archivedUnsavedModes.has(mode) ? 'archived_import_failed' : 'prestige_changed';
+    setCodedError('Prestige level changed during import', code, null);
     return true;
   }
   async function archivePreviousRun(mode: GameMode, data: TarkovDevImportResult): Promise<void> {
     await tarkovStore.prestigeMode(mode, data.prestigeLevel);
     archivedUnsavedModes.add(mode);
+    // The archive moved the tracker to the profile's level; a later change is a concurrent update.
+    confirmedPrestigeLevels[mode] = clampPrestigeLevel(data.prestigeLevel);
   }
   /**
    * An archive commits on its own, so a later failure must say the run is already archived.
@@ -445,6 +450,46 @@ export function useTarkovDevImport(
     if (source?.tarkovUid !== tarkovUid) return;
     recordImportCompletion(tarkovUid, source.mode ?? 'pvp', cooldownMs);
   }
+  /** Archives the previous run so the profile lands on the fresh one; false stops the import. */
+  async function archiveThenRecheck(
+    mode: GameMode,
+    data: TarkovDevImportResult,
+    isCurrent: () => boolean
+  ): Promise<boolean> {
+    await archivePreviousRun(mode, data);
+    // The archive awaited the account queue: re-check the level against the archived target.
+    return isCurrent() && !stopIfPrestigeChanged(mode);
+  }
+  /** Saves the applied profile; false (with the error reported) stops the import. */
+  async function saveAppliedImport(
+    mode: GameMode,
+    tarkovUid: number,
+    isCurrent: () => boolean
+  ): Promise<boolean> {
+    const saveError = await saveImport(tarkovUid);
+    if (!isCurrent()) return false;
+    if (saveError) {
+      setCodedError('Failed to save import data', afterArchive(mode, saveError), null);
+      return false;
+    }
+    archivedUnsavedModes.delete(mode);
+    return true;
+  }
+  /** Archives if chosen, applies, and saves one mode's profile; false stops the import. */
+  async function applyProfileToMode(
+    mode: GameMode,
+    data: TarkovDevImportResult,
+    isCurrent: () => boolean,
+    editionOverride?: number | null
+  ): Promise<boolean> {
+    // Re-check after earlier awaits: a remote update may have changed the tracker's level.
+    if (stopIfPrestigeChanged(mode)) return false;
+    // Without an archive this stays synchronous up to the save, so a second confirm sees it.
+    if (shouldArchiveBeforeImport(mode, data) && !(await archiveThenRecheck(mode, data, isCurrent)))
+      return false;
+    applyImportData(data, editionOverride);
+    return saveAppliedImport(mode, data.tarkovUid, isCurrent);
+  }
   async function runImport(
     data: TarkovDevImportResult,
     isCurrent: () => boolean,
@@ -452,21 +497,7 @@ export function useTarkovDevImport(
   ): Promise<void> {
     if (!isCurrent()) return;
     const mode = tarkovStore.getCurrentGameMode();
-    // Re-check after the awaits above: a remote update may have changed the tracker's level.
-    if (stopIfPrestigeChanged(mode)) return;
-    // Archive first so the profile lands on the fresh run instead of the previous one.
-    if (shouldArchiveBeforeImport(mode, data)) {
-      await archivePreviousRun(mode, data);
-      if (!isCurrent()) return;
-    }
-    applyImportData(data, editionOverride);
-    const saveError = await saveImport(data.tarkovUid);
-    if (!isCurrent()) return;
-    if (saveError) {
-      setCodedError('Failed to save import data', afterArchive(mode, saveError), null);
-      return;
-    }
-    archivedUnsavedModes.delete(mode);
+    if (!(await applyProfileToMode(mode, data, isCurrent, editionOverride))) return;
     recordUrlImportCooldown(data.tarkovUid);
     importState.value = 'success';
     analytics.saved($supabase.user.loggedIn);
@@ -813,20 +844,7 @@ export function useTarkovDevImport(
   ): Promise<boolean> {
     if (tarkovStore.getCurrentGameMode() !== mode) await tarkovStore.switchGameMode(mode);
     if (!isCurrent() || !checkImportMode(mode)) return false;
-    // Re-check after the mode switch: a remote update may have changed the tracker's level.
-    if (stopIfPrestigeChanged(mode)) return false;
-    if (shouldArchiveBeforeImport(mode, data)) {
-      await archivePreviousRun(mode, data);
-      if (!isCurrent()) return false;
-    }
-    applyImportData(data, editionOverride);
-    const saveError = await saveImport(data.tarkovUid);
-    if (!isCurrent()) return false;
-    if (saveError) {
-      setCodedError('Failed to save import data', afterArchive(mode, saveError), null);
-      return false;
-    }
-    archivedUnsavedModes.delete(mode);
+    if (!(await applyProfileToMode(mode, data, isCurrent, editionOverride))) return false;
     recordImportCompletion(data.tarkovUid, mode, cooldownMs);
     analytics.saved($supabase.user.loggedIn);
     return true;

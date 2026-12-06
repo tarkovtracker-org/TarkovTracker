@@ -515,6 +515,7 @@ describe('PrestigeCard', () => {
     ['2026-09-01T00:00:00', 'settings.prestige.archive_start_before_run_error'],
     ['2999-01-01T00:00:00', 'settings.prestige.start_time_future_error'],
     ['', 'settings.prestige.archive_start_required_error'],
+    ['1969-12-31T00:00:00', 'settings.prestige.archive_start_required_error'],
   ])('blocks archiving with an unusable in-game prestige time %j', async (value, error) => {
     mockState.prestigeStartedAt = Date.parse('2026-10-01T00:00:00');
     const wrapper = createWrapper();

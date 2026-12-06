@@ -217,10 +217,12 @@ const ARCHIVE_START_ERRORS = {
  */
 const resolveArchiveStart = (archivedRun: UserProgressData, startedAt?: number): number => {
   const now = Date.now();
-  if (startedAt === undefined) return now;
+  const runStart = readPrestigeStartedAt(archivedRun, now);
+  // Within the clock-skew allowance the archived run may start just after now; never end it first.
+  if (startedAt === undefined) return Math.max(now, runStart ?? 0);
   const time = sanitizePrestigeStartedAt(startedAt);
   if (time <= 0) throw new Error('A prestige start time is required.');
-  const error = prestigeArchiveStartError(time, readPrestigeStartedAt(archivedRun, now), now);
+  const error = prestigeArchiveStartError(time, runStart, now);
   if (error) throw new Error(ARCHIVE_START_ERRORS[error]);
   return time;
 };

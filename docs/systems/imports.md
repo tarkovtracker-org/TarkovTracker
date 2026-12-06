@@ -295,7 +295,9 @@ through the Nitro proxy `/api/tarkov-dev/profile`, which layers cost and abuse c
    not archive again because the levels now match. A batch tracks archives per mode, so a mode
    that archived and saved does not turn a later mode's failure into `archived_import_failed`.
    If the tracker's prestige level changes during the confirm (another device), the import
-   stops before applying anything and reports `prestige_changed`. **Update the number** keeps current progress and
+   stops before applying the affected mode and reports `prestige_changed` (or
+   `archived_import_failed` when that mode's archive already committed). Modes an earlier step of
+   a batch already applied stay applied. **Update the number** keeps current progress and
    clears the stored start time, since it described the previous level. The composable refuses
    single and batch confirms until every mismatched mode has an answer. A lower in-game prestige
    shows a warning and keeps the previous lowering behavior.
@@ -473,7 +475,8 @@ Use privacy-normalized fixtures. Never commit raw logs. An October 2026 sample t
   `Unknown time`. Unidentified evidence uses its
   chosen destination's cutoff. Clearing a cutoff includes all selected history for that mode.
 - **Prestige cutoffs.** Each persistent mode's stored `prestigeStartedAt` (set when a run is
-  archived, to the in-game prestige time the archive dialog asks for, or edited in Settings → Prestige) seeds that mode's import-since cutoff when a preview
+  archived (the Settings → Prestige archive dialog asks for the in-game prestige time; a Tarkov.dev
+  import archive uses now), or edited in Settings → Prestige) seeds that mode's import-since cutoff when a preview
   opens, so re-importing a Logs folder skips the previous prestige run by default. The preview
   (`EftLogImportPrestigeCutoff`) lists the quests the cutoff skips with their event times, warns
   when a prestige cutoff is cleared or when a mode at prestige 1+ has no start time, and offers to

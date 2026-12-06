@@ -9,7 +9,7 @@
       type="datetime-local"
       step="1"
       class="block w-full max-w-xs"
-      :max="initialText"
+      :max="maxText"
       :disabled="disabled"
     />
     <p v-if="errorKey" class="text-error-400 text-xs" role="alert">{{ $t(errorKey) }}</p>
@@ -19,6 +19,7 @@
   </div>
 </template>
 <script setup lang="ts">
+  import { useNow } from '@vueuse/core';
   import { prestigeArchiveStartError } from '@/stores/tarkov/prestige';
   import { fromLocalDateTimeInput, toLocalDateTimeInput } from '@/utils/localDateTimeInput';
   const props = defineProps<{
@@ -40,12 +41,19 @@
   // The dialog mounts this field when it opens, so "now" is the moment the player saw it.
   const initialText = toLocalDateTimeInput(Date.now());
   const draft = ref(initialText);
+  // A ticking clock keeps the picker's maximum and the future check current while the dialog is open.
+  const now = useNow({ interval: 60_000 });
+  const maxText = computed(() => toLocalDateTimeInput(now.value.getTime()));
   const isDefault = computed(() => draft.value === initialText);
   const parsed = computed(() => fromLocalDateTimeInput(draft.value));
   const error = computed(() => {
     if (isDefault.value) return null;
-    if (!Number.isFinite(parsed.value)) return 'required';
-    return prestigeArchiveStartError(parsed.value!, props.archivedRunStartedAt, Date.now());
+    if (!Number.isFinite(parsed.value) || parsed.value! <= 0) return 'required';
+    return prestigeArchiveStartError(
+      parsed.value!,
+      props.archivedRunStartedAt,
+      now.value.getTime()
+    );
   });
   const errorKey = computed(() => (error.value ? ERROR_KEYS[error.value] : null));
   watch(

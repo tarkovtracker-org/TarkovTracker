@@ -111,7 +111,7 @@ describe('prestige start time merging', () => {
 });
 describe('prestigeArchiveStartError', () => {
   const NOW = START + 86_400_000;
-  it('accepts a past time at or after the archived run start, or with no start', () => {
+  it('accepts times within the skew allowance at or after the archived run start, or with no start', () => {
     expect(prestigeArchiveStartError(START, START, NOW)).toBeNull();
     expect(prestigeArchiveStartError(NOW, START, NOW)).toBeNull();
     expect(prestigeArchiveStartError(START - 1, null, NOW)).toBeNull();
