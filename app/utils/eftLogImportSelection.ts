@@ -79,6 +79,7 @@ export function selectEftImportEvents(
 }
 /** Latest quest states the cutoffs leave out: what the selection would import without them.
  * Every event of such a quest predates its destination cutoff, so none of it is applied.
+ * Events matching no destination task would never import, so they are not reported as skipped.
  */
 export function eftEventsSkippedByCutoff(
   events: EftQuestImportEvent[],
@@ -86,5 +87,7 @@ export function eftEventsSkippedByCutoff(
   targetMode?: GameMode
 ): EftQuestImportEvent[] {
   const uncut = selectEftImportEvents(events, { ...selection, since: {} }, targetMode);
-  return uncut.filter((event) => !isWithinImportHistory(event, selection, targetMode));
+  return uncut.filter(
+    (event) => isEligibleImportEvent(event) && !isWithinImportHistory(event, selection, targetMode)
+  );
 }

@@ -55,6 +55,11 @@ describe('EFT import selection', () => {
       []
     );
   });
+  it('does not report quests that match no destination task as skipped', () => {
+    const unmatched = { ...event('pvp', 'completed', 1000), matchedModes: [] };
+    const selection = createEftLogImportSelection([unmatched], { pvp: 5000 });
+    expect(eftEventsSkippedByCutoff([unmatched], selection, 'pvp')).toEqual([]);
+  });
   it('defaults to known modes and requires opting in to unidentified evidence in mixed logs', () => {
     expect(
       createEftLogImportSelection([event('pve', 'completed'), event('unknown', 'started')]).modes
