@@ -7,6 +7,7 @@ import PrestigeCard from '@/features/settings/PrestigeCard.vue';
 import type { PrestigeRunRecord } from '@/stores/useTarkov';
 import type { GameMode } from '@/utils/constants';
 const {
+  archiveStartMock,
   deletePrestigeRunMock,
   fetchPrestigeRunsMock,
   prestigeModeMock,
@@ -14,6 +15,7 @@ const {
   syncPrestigeLevelMock,
   toastAddMock,
 } = vi.hoisted(() => ({
+  archiveStartMock: vi.fn((_startedAt: number | undefined) => undefined),
   setPrestigeStartedAtMock: vi.fn(async (_mode: GameMode, _startedAt: number) => undefined),
   deletePrestigeRunMock: vi.fn(async (_runId: string, _mode: GameMode) => undefined),
   fetchPrestigeRunsMock: vi.fn(
@@ -116,7 +118,8 @@ vi.mock('@/stores/useTarkov', () => ({
       storyChapters: {},
       taskCompletions: {},
     }),
-    prestigeMode: vi.fn(async (mode: GameMode) => {
+    prestigeMode: vi.fn(async (mode: GameMode, _target?: number, startedAt?: number) => {
+      archiveStartMock(startedAt);
       await prestigeModeMock(mode);
       mockState.prestigeLevel += 1;
     }),
@@ -187,6 +190,8 @@ const createPrestigeRun = (id: string): PrestigeRunRecord => ({
     prestigeLevel: 4,
   },
 });
+const ARCHIVE_CONFIRM = '[data-testid="prestige-archive-confirm"]';
+const ARCHIVE_START = '[data-testid="prestige-archive-start"] input';
 const findButtonByText = (wrapper: ReturnType<typeof mount>, text: string) => {
   return wrapper.findAll('button').find((button) => button.text().includes(text));
 };
@@ -199,6 +204,7 @@ describe('PrestigeCard', () => {
     deletePrestigeRunMock.mockReset();
     deletePrestigeRunMock.mockResolvedValue(undefined);
     prestigeModeMock.mockReset();
+    archiveStartMock.mockReset();
     prestigeModeMock.mockResolvedValue(undefined);
     syncPrestigeLevelMock.mockReset();
     syncPrestigeLevelMock.mockResolvedValue(undefined);
@@ -321,7 +327,9 @@ describe('PrestigeCard', () => {
     await flushPromises();
     expect(syncPrestigeLevelMock).toHaveBeenCalledWith('pve', 2);
     await findButtonByText(wrapper, 'settings.prestige.archive_cta')!.trigger('click');
-    await wrapper.find('input').setValue('settings.prestige.confirm_word');
+    await wrapper
+      .find<HTMLInputElement>(ARCHIVE_CONFIRM)
+      .setValue('settings.prestige.confirm_word');
     const archiveButtons = wrapper
       .findAll('button')
       .filter((button) => button.text().includes('settings.prestige.archive_cta'));
@@ -337,14 +345,16 @@ describe('PrestigeCard', () => {
     const wrapper = createWrapper();
     await flushPromises();
     await findButtonByText(wrapper, 'settings.prestige.archive_cta')!.trigger('click');
-    await wrapper.find('input').setValue('settings.prestige.confirm_word');
+    await wrapper
+      .find<HTMLInputElement>(ARCHIVE_CONFIRM)
+      .setValue('settings.prestige.confirm_word');
     mockState.currentGameMode = to;
     await nextTick();
     await flushPromises();
-    expect(wrapper.find('input').exists()).toBe(false);
+    expect(wrapper.find<HTMLInputElement>(ARCHIVE_CONFIRM).exists()).toBe(false);
     expect(prestigeModeMock).not.toHaveBeenCalled();
     await findButtonByText(wrapper, 'settings.prestige.archive_cta')!.trigger('click');
-    expect(wrapper.find('input').element.value).toBe('');
+    expect(wrapper.find<HTMLInputElement>(ARCHIVE_CONFIRM).element.value).toBe('');
     const archiveButtons = wrapper
       .findAll('button')
       .filter((button) => button.text().includes('settings.prestige.archive_cta'));
@@ -403,7 +413,9 @@ describe('PrestigeCard', () => {
       const wrapper = createWrapper();
       await flushPromises();
       await findButtonByText(wrapper, 'settings.prestige.archive_cta')!.trigger('click');
-      await wrapper.find('input').setValue('settings.prestige.confirm_word');
+      await wrapper
+        .find<HTMLInputElement>(ARCHIVE_CONFIRM)
+        .setValue('settings.prestige.confirm_word');
       const archiveButtons = wrapper
         .findAll('button')
         .filter((button) => button.text().includes('settings.prestige.archive_cta'));
@@ -442,14 +454,14 @@ describe('PrestigeCard', () => {
     const openArchive = () =>
       findButtonByText(wrapper, 'settings.prestige.archive_cta')!.trigger('click');
     await openArchive();
-    await wrapper.get('input').setValue('settings.prestige.confirm_word');
+    await wrapper.get<HTMLInputElement>(ARCHIVE_CONFIRM).setValue('settings.prestige.confirm_word');
     const openModal = wrapper.findAllComponents(UModal).find((modal) => modal.props('open'));
     expect(openModal).toBeDefined();
     openModal!.vm.$emit('update:open', false);
     await nextTick();
-    expect(wrapper.find('input').exists()).toBe(false);
+    expect(wrapper.find<HTMLInputElement>(ARCHIVE_CONFIRM).exists()).toBe(false);
     await openArchive();
-    expect(wrapper.get('input').element.value).toBe('');
+    expect(wrapper.get<HTMLInputElement>(ARCHIVE_CONFIRM).element.value).toBe('');
     const confirm = wrapper
       .findAll('button')
       .filter((button) => button.text().includes('settings.prestige.archive_cta'));
@@ -463,7 +475,7 @@ describe('PrestigeCard', () => {
     const openButton = findButtonByText(wrapper, 'settings.prestige.archive_cta');
     expect(openButton).toBeTruthy();
     await openButton!.trigger('click');
-    const input = wrapper.find('input');
+    const input = wrapper.find<HTMLInputElement>(ARCHIVE_CONFIRM);
     await input.setValue('settings.prestige.confirm_word');
     const archiveButtons = wrapper
       .findAll('button')
@@ -473,7 +485,48 @@ describe('PrestigeCard', () => {
     await confirmButton!.trigger('click');
     await flushPromises();
     expect(prestigeModeMock).toHaveBeenCalledWith('pvp');
+    // Left at its default, the in-game prestige time is "now", chosen by the store at archive.
+    expect(archiveStartMock).toHaveBeenCalledWith(undefined);
     expect(syncPrestigeLevelMock).not.toHaveBeenCalled();
+  });
+  const openArchiveDialog = async (wrapper: ReturnType<typeof mount>) => {
+    await findButtonByText(wrapper, 'settings.prestige.archive_cta')!.trigger('click');
+    await wrapper.get<HTMLInputElement>(ARCHIVE_CONFIRM).setValue('settings.prestige.confirm_word');
+  };
+  const archiveConfirmButton = (wrapper: ReturnType<typeof mount>) =>
+    wrapper
+      .findAll('button')
+      .filter((button) => button.text().includes('settings.prestige.archive_cta'))
+      .at(-1)!;
+  it('archives with the in-game prestige time the player enters', async () => {
+    mockState.prestigeStartedAt = Date.parse('2026-10-01T00:00:00');
+    const wrapper = createWrapper();
+    await flushPromises();
+    await openArchiveDialog(wrapper);
+    expect(wrapper.text()).toContain('settings.prestige.archive_start_label');
+    await wrapper.get(ARCHIVE_START).setValue('2026-11-01T12:30:00');
+    await archiveConfirmButton(wrapper).trigger('click');
+    await flushPromises();
+    expect(prestigeModeMock).toHaveBeenCalledWith('pvp');
+    expect(archiveStartMock).toHaveBeenCalledWith(Date.parse('2026-11-01T12:30:00'));
+    wrapper.unmount();
+  });
+  it.each([
+    ['2026-09-01T00:00:00', 'settings.prestige.archive_start_before_run_error'],
+    ['2999-01-01T00:00:00', 'settings.prestige.start_time_future_error'],
+    ['', 'settings.prestige.archive_start_required_error'],
+  ])('blocks archiving with an unusable in-game prestige time %j', async (value, error) => {
+    mockState.prestigeStartedAt = Date.parse('2026-10-01T00:00:00');
+    const wrapper = createWrapper();
+    await flushPromises();
+    await openArchiveDialog(wrapper);
+    await wrapper.get(ARCHIVE_START).setValue(value);
+    expect(wrapper.get('[data-testid="prestige-archive-start"] [role="alert"]').text()).toBe(error);
+    expect(archiveConfirmButton(wrapper).attributes('disabled')).toBeDefined();
+    await archiveConfirmButton(wrapper).trigger('click');
+    await flushPromises();
+    expect(prestigeModeMock).not.toHaveBeenCalled();
+    wrapper.unmount();
   });
   it('uses the prestige archive failure title when archiving fails', async () => {
     prestigeModeMock.mockRejectedValueOnce(new Error('archive failed'));
@@ -482,7 +535,9 @@ describe('PrestigeCard', () => {
     const openButton = findButtonByText(wrapper, 'settings.prestige.archive_cta');
     expect(openButton).toBeTruthy();
     await openButton!.trigger('click');
-    await wrapper.find('input').setValue('settings.prestige.confirm_word');
+    await wrapper
+      .find<HTMLInputElement>(ARCHIVE_CONFIRM)
+      .setValue('settings.prestige.confirm_word');
     const archiveButtons = wrapper
       .findAll('button')
       .filter((button) => button.text().includes('settings.prestige.archive_cta'));

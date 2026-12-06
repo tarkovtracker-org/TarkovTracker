@@ -42,7 +42,8 @@ See [legacy retirement](../runbook.md#legacy-pvppve-storage-retirement) for the 
    reconciles newer same-owner local work. Outside-scope mode changes do not stop it. Session
    fences prevent late dispatch and cross-account result adoption.
    `prestigeStartedAt` (epoch ms, `0` = not set) records when the current run started. An archive
-   sets it to the same instant as the history row's `created_at`; a level change without an
+   sets it to the same instant as the history row's `created_at`: the in-game prestige time the
+   player enters (default: now), which cannot be in the future or before the archived run started; a level change without an
    archive clears it. A start time belongs to one prestige level: merges take it only from a copy
    at the merged level and, at that level, a set time wins over an unset one (`0` is also every
    copy's default, so it must not erase a real time). When both copies at that level have a time,

@@ -58,6 +58,8 @@ import {
   clampPrestigeLevel,
   isFuturePrestigeStart,
   parsePrestigeRunRows,
+  prestigeArchiveStartError,
+  readPrestigeStartedAt,
   resolveNextPrestige,
   type PrestigeRunRecord,
   type UserPrestigeRunRow,
@@ -204,17 +206,36 @@ const syncProgressIfLoggedIn = async (
     return false;
   }
 };
+const ARCHIVE_START_ERRORS = {
+  future: 'Prestige start time cannot be in the future.',
+  before_run: 'Prestige start time cannot be before the archived run started.',
+} as const;
+/**
+ * When the archived run ended and the next one started: the in-game prestige time when the player
+ * gives one, otherwise now. A player who prestiged in game before archiving here sets it earlier,
+ * so log imports and live sync keep the new run's quests from that gap.
+ */
+const resolveArchiveStart = (archivedRun: UserProgressData, startedAt?: number): number => {
+  const now = Date.now();
+  if (startedAt === undefined) return now;
+  const time = sanitizePrestigeStartedAt(startedAt);
+  if (time <= 0) throw new Error('A prestige start time is required.');
+  const error = prestigeArchiveStartError(time, readPrestigeStartedAt(archivedRun, now), now);
+  if (error) throw new Error(ARCHIVE_START_ERRORS[error]);
+  return time;
+};
 const archivePrestigeRun = async (
   store: TarkovStoreInstance,
   mode: GameMode,
-  targetPrestige?: number
+  targetPrestige?: number,
+  startedAt?: number
 ) => {
   const { $supabase, userId } = requirePrestigeSession();
   const currentPrestige = clampPrestigeLevel(store[mode].prestigeLevel ?? 0);
   const nextPrestige = resolveNextPrestige(currentPrestige, targetPrestige);
   const archivedProgress = cloneStateSnapshot(store[mode]);
   // One instant feeds both the history row and the new run's start time so they always match.
-  const archivedAt = Date.now();
+  const archivedAt = resolveArchiveStart(archivedProgress, startedAt);
   const resetModeData = buildPrestigeResetData(archivedProgress, nextPrestige, archivedAt);
   const nextState = cloneStateSnapshot(store.$state);
   nextState[mode] = resetModeData;
@@ -478,11 +499,19 @@ const tarkovActions = {
   async prestigePvP(this: TarkovStoreInstance) {
     await tarkovActions.prestigeMode.call(this, GAME_MODES.PVP);
   },
-  /** Archives the run and starts the next level, or `targetPrestige` when the game is further ahead. */
-  async prestigeMode(this: TarkovStoreInstance, mode: GameMode, targetPrestige?: number) {
+  /**
+   * Archives the run and starts the next level, or `targetPrestige` when the game is further ahead.
+   * `startedAt` is when the player prestiged in game; it defaults to now.
+   */
+  async prestigeMode(
+    this: TarkovStoreInstance,
+    mode: GameMode,
+    targetPrestige?: number,
+    startedAt?: number
+  ) {
     assertPrestigeMode(mode);
     requirePrestigeSession();
-    await executeWithSyncPause(() => archivePrestigeRun(this, mode, targetPrestige));
+    await executeWithSyncPause(() => archivePrestigeRun(this, mode, targetPrestige, startedAt));
   },
   async fetchPrestigeRuns(
     this: TarkovStoreInstance,
@@ -561,7 +590,7 @@ const tarkovActions = {
   syncPrestigeLevel(mode: GameMode, level: number): Promise<void>;
   setPrestigeStartedAt(mode: GameMode, startedAt: number): Promise<void>;
   prestigePvP(): Promise<void>;
-  prestigeMode(mode: GameMode, targetPrestige?: number): Promise<void>;
+  prestigeMode(mode: GameMode, targetPrestige?: number, startedAt?: number): Promise<void>;
   fetchPrestigeRuns(mode?: GameMode, limit?: number): Promise<PrestigeRunRecord[]>;
   deletePrestigeRun(runId: string, mode?: GameMode): Promise<void>;
   setTasksAndObjectivesUncompleted(taskIds: string[], objectiveIds: string[]): void;

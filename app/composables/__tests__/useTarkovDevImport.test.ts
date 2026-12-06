@@ -305,6 +305,55 @@ describe('useTarkovDevImport', () => {
       await composable.confirmImport('pvp');
       expect(composable.importErrorCode.value).toBe('archived_import_failed');
     });
+    it('does not blame a later mode failure on an earlier committed archive', async () => {
+      tarkovStore.$state.pvp.prestigeLevel = 0;
+      tarkovStore.prestigeMode.mockImplementation(async (mode: GameMode) => {
+        tarkovStore.$state[mode].prestigeLevel = 2;
+      });
+      // PvP archives and saves; PvE, which needs no archive, then fails to save.
+      tarkovStore.saveProgressNow.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+      mockFetch.mockResolvedValue({
+        tarkovUid: 1234567,
+        profiles: {
+          pvp: { status: 'ok', profile: { mode: 'pvp' } },
+          pve: { status: 'ok', profile: { mode: 'pve' } },
+        },
+      });
+      mockParseTarkovDevProfile.mockReturnValue({ data: createImportData(), ok: true });
+      const composable = await loadComposable();
+      await composable.parseProfileModes('https://tarkov.dev/players/regular/1234567', [
+        'pvp',
+        'pve',
+      ]);
+      composable.setPrestigeChoice('pvp', 'archive');
+      await expect(composable.confirmMultiImport(['pvp', 'pve'])).resolves.toEqual(['pvp']);
+      expect(tarkovStore.prestigeMode).toHaveBeenCalledExactlyOnceWith('pvp', 2);
+      expect(composable.importErrorCode.value).toBe('save_failed');
+    });
+    it('still reports the archive when the archived mode fails later in a batch', async () => {
+      tarkovStore.$state.pve.prestigeLevel = 0;
+      tarkovStore.prestigeMode.mockImplementation(async (mode: GameMode) => {
+        tarkovStore.$state[mode].prestigeLevel = 2;
+      });
+      // PvP saves first; PvE archives, then fails to save.
+      tarkovStore.saveProgressNow.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+      mockFetch.mockResolvedValue({
+        tarkovUid: 1234567,
+        profiles: {
+          pvp: { status: 'ok', profile: { mode: 'pvp' } },
+          pve: { status: 'ok', profile: { mode: 'pve' } },
+        },
+      });
+      mockParseTarkovDevProfile.mockReturnValue({ data: createImportData(), ok: true });
+      const composable = await loadComposable();
+      await composable.parseProfileModes('https://tarkov.dev/players/regular/1234567', [
+        'pvp',
+        'pve',
+      ]);
+      composable.setPrestigeChoice('pve', 'archive');
+      await expect(composable.confirmMultiImport(['pvp', 'pve'])).resolves.toEqual(['pvp']);
+      expect(composable.importErrorCode.value).toBe('archived_import_failed');
+    });
     it('keeps the generic failure when nothing was archived', async () => {
       tarkovStore.setTarkovUid.mockImplementationOnce(() => {
         throw new Error('apply failed');
@@ -330,7 +379,9 @@ describe('useTarkovDevImport', () => {
       await composable.parseProfileModes('https://tarkov.dev/players/pve/1234567', ['pve']);
       await expect(composable.confirmMultiImport(['pve'])).resolves.toEqual([]);
       expect(tarkovStore.setPrestigeLevel).not.toHaveBeenCalled();
-      expect(composable.importState.value).toBe('preview');
+      expect(composable.importState.value).toBe('error');
+      expect(composable.importErrorCode.value).toBe('prestige_changed');
+      expect(composable.isImporting.value).toBe(false);
     });
     it.each([
       { change: 'drops below', level: 1 },
@@ -348,7 +399,9 @@ describe('useTarkovDevImport', () => {
         await composable.confirmImport('pve');
         expect(tarkovStore.setPrestigeLevel).not.toHaveBeenCalled();
         expect(tarkovStore.prestigeMode).not.toHaveBeenCalled();
-        expect(composable.importState.value).toBe('preview');
+        expect(composable.importState.value).toBe('error');
+        expect(composable.importErrorCode.value).toBe('prestige_changed');
+        expect(composable.isImporting.value).toBe(false);
       }
     );
     it('does not ask about Seasonal or a lower in-game prestige', async () => {

@@ -296,6 +296,19 @@ export const buildPrestigeRunSummary = (
 export const PRESTIGE_START_FUTURE_ALLOWANCE_MS = 5 * 60_000;
 export const isFuturePrestigeStart = (startedAt: number, now: number): boolean =>
   startedAt > now + PRESTIGE_START_FUTURE_ALLOWANCE_MS;
+export type PrestigeArchiveStartError = 'future' | 'before_run';
+/**
+ * Why an in-game prestige time cannot start the next run, or null when it can. The next run
+ * starts when the archived one ended, so it cannot be in the future or before that run started.
+ */
+export const prestigeArchiveStartError = (
+  startedAt: number,
+  archivedRunStartedAt: number | null,
+  now: number
+): PrestigeArchiveStartError | null => {
+  if (isFuturePrestigeStart(startedAt, now)) return 'future';
+  return archivedRunStartedAt !== null && startedAt < archivedRunStartedAt ? 'before_run' : null;
+};
 /**
  * The current run's start time, or null when unset, at prestige 0 (no run boundary), or not a
  * usable past moment. A future value (another device's clock running ahead) would hide the

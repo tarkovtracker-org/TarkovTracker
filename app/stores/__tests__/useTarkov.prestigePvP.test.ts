@@ -553,6 +553,39 @@ describe('useTarkov prestige start time', () => {
     );
     expect(store.pvp.prestigeStartedAt).toBe(NOW);
   });
+  it('starts the new run at the in-game prestige time given at archive', async () => {
+    const store = useTarkovStore();
+    const prestigedInGame = NOW - 3 * 3600_000;
+    store.$patch((state) => {
+      state.pvp.prestigeLevel = 1;
+      state.pvp.prestigeStartedAt = NOW - 86_400_000;
+    });
+    await store.prestigeMode('pvp', undefined, prestigedInGame);
+    const [, args] = rpc.mock.calls[0] as unknown as [string, Record<string, unknown>];
+    expect(args.p_created_at).toBe(new Date(prestigedInGame).toISOString());
+    expect(args.p_pvp_data).toEqual(
+      expect.objectContaining({ prestigeStartedAt: prestigedInGame })
+    );
+    expect(store.pvp).toMatchObject({ prestigeLevel: 2, prestigeStartedAt: prestigedInGame });
+  });
+  it('refuses an in-game prestige time in the future or before the archived run', async () => {
+    const store = useTarkovStore();
+    store.$patch((state) => {
+      state.pvp.prestigeLevel = 1;
+      state.pvp.prestigeStartedAt = NOW - 3600_000;
+    });
+    await expect(store.prestigeMode('pvp', undefined, NOW + 3600_000)).rejects.toThrow(
+      'Prestige start time cannot be in the future.'
+    );
+    await expect(store.prestigeMode('pvp', undefined, NOW - 7200_000)).rejects.toThrow(
+      'Prestige start time cannot be before the archived run started.'
+    );
+    await expect(store.prestigeMode('pvp', undefined, 0)).rejects.toThrow(
+      'A prestige start time is required.'
+    );
+    expect(rpc).not.toHaveBeenCalled();
+    expect(store.pvp).toMatchObject({ prestigeLevel: 1, prestigeStartedAt: NOW - 3600_000 });
+  });
   it('archives straight to a higher in-game prestige level', async () => {
     const store = useTarkovStore();
     await store.prestigeMode('pvp', 2);

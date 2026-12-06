@@ -4,6 +4,7 @@ import {
   buildPrestigeResetData,
   isFuturePrestigeStart,
   PRESTIGE_START_FUTURE_ALLOWANCE_MS,
+  prestigeArchiveStartError,
   readPrestigeStartedAt,
   resolveNextPrestige,
 } from '@/stores/tarkov/prestige';
@@ -106,5 +107,22 @@ describe('prestige start time merging', () => {
     const other = mode({ prestigeLevel: 1, prestigeStartedAt: START });
     const preferred = mode({ prestigeLevel: 1, prestigeStartedAt: 0 });
     expect(mergePreferringSingleValues(other, preferred).prestigeStartedAt).toBe(START);
+  });
+});
+describe('prestigeArchiveStartError', () => {
+  const NOW = START + 86_400_000;
+  it('accepts a past time at or after the archived run start, or with no start', () => {
+    expect(prestigeArchiveStartError(START, START, NOW)).toBeNull();
+    expect(prestigeArchiveStartError(NOW, START, NOW)).toBeNull();
+    expect(prestigeArchiveStartError(START - 1, null, NOW)).toBeNull();
+    expect(
+      prestigeArchiveStartError(NOW + PRESTIGE_START_FUTURE_ALLOWANCE_MS, START, NOW)
+    ).toBeNull();
+  });
+  it('rejects a time in the future or before the archived run started', () => {
+    expect(
+      prestigeArchiveStartError(NOW + PRESTIGE_START_FUTURE_ALLOWANCE_MS + 1, START, NOW)
+    ).toBe('future');
+    expect(prestigeArchiveStartError(START - 1, START, NOW)).toBe('before_run');
   });
 });
