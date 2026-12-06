@@ -132,30 +132,44 @@ export function useTaskNotification(): TaskNotificationReturn {
     const active = tarkovStore.getCurrentProgressData()?.taskCompletions?.[taskId]?.active;
     return typeof active === 'boolean' ? active : undefined;
   };
+  const captureAvailabilityPredecessor = (
+    task: Task,
+    completions: ReturnType<typeof tarkovStore.getCurrentProgressData>['taskCompletions']
+  ) => {
+    const id = strictAcceptancePredecessor(task);
+    if (!id) return;
+    const timestamp = taskStatusTimestamp(completions?.[id]);
+    return { id, captured: timestamp, current: timestamp };
+  };
   const captureAvailability = (task: Task | undefined): AvailabilitySnapshot | undefined => {
     if (!task) return;
-    const progress = tarkovStore.getCurrentProgressData();
-    const confirmation = progress?.taskAvailability?.[task.id];
-    const completions = progress?.taskCompletions;
+    const { taskAvailability, taskCompletions, progressEpoch } =
+      tarkovStore.getCurrentProgressData();
+    const confirmation = taskAvailability?.[task.id];
+    if (!confirmation) return;
     if (
-      confirmation &&
-      isAvailabilityConfirmed(
+      !isAvailabilityConfirmed(
         confirmation,
-        completions?.[task.id],
-        otherRequirementsSignature(task, completions)
+        taskCompletions?.[task.id],
+        otherRequirementsSignature(task, taskCompletions)
       )
-    ) {
-      const id = strictAcceptancePredecessor(task);
-      const revision = id ? taskStatusTimestamp(completions?.[id]) : 0;
-      return {
-        saved: { ...confirmation },
-        epoch: progress?.progressEpoch ?? 0,
-        predecessor: id ? { id, captured: revision, current: revision } : undefined,
-      };
-    }
+    )
+      return;
+    return {
+      saved: { ...confirmation },
+      epoch: progressEpoch ?? 0,
+      predecessor: captureAvailabilityPredecessor(task, taskCompletions),
+    };
   };
   const currentStatusTimestamp = (taskId: string) =>
     taskStatusTimestamp(tarkovStore.getCurrentProgressData()?.taskCompletions?.[taskId]);
+  const rebaseEarlierConfirmations = (event: TaskActionPayload, previous: number | undefined) => {
+    if (event.action !== 'active' || previous === undefined) return;
+    const current = currentStatusTimestamp(event.taskId);
+    for (const action of actionHistoryStore.undoStack) {
+      action.rebaseAcceptancePredecessor?.(event.taskId, previous, current);
+    }
+  };
   const confirmationStillMatches = (task: Task, snapshot: AvailabilitySnapshot) => {
     const progress = tarkovStore.getCurrentProgressData();
     const current = progress?.taskAvailability?.[task.id];
@@ -318,14 +332,7 @@ export function useTaskNotification(): TaskNotificationReturn {
       },
       undo: () => {
         handler(context);
-        if (event.action === 'active' && statusWrite) {
-          const previous = previousStatuses.get(taskId);
-          const current = currentStatusTimestamp(taskId);
-          for (const action of actionHistoryStore.undoStack) {
-            if (previous !== undefined)
-              action.rebaseAcceptancePredecessor?.(taskId, previous, current);
-          }
-        }
+        if (statusWrite) rebaseEarlierConfirmations(event, previousStatuses.get(taskId));
         // A local Undo writes a fresh clock for the state created by an older local action.
         for (const [id] of writtenStatuses()) {
           const prior = actionHistoryStore.undoStack.findLast(({ taskStatusWrite }) => {
