@@ -266,7 +266,8 @@ revoke an existing build or change the public response contract.
 The Available view lists unfinished quests the player can work on. EFT starts and integrations
 can record acceptance for API consumers. The tracker uses the same Available view and Complete
 action for quests with or without a recorded start. Completion, failure and a neutral reset clear
-acceptance. Undo restores prior acceptance, including alternatives affected by completion.
+acceptance. Undo restores prior acceptance, including unknown acceptance and alternatives
+affected by completion.
 
 Cards show a short collapsed blocker list and shared requirement explanations. Expanded rows
 put blockers first and group equivalent trader gates. Show story routes as independent

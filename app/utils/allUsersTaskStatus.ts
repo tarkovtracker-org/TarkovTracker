@@ -13,10 +13,9 @@ export const isAvailableTeamTask = ({
 const hasAvailable = (statuses: readonly TeamTaskStatus[]) => statuses.some(isAvailableTeamTask);
 const hasFailed = (statuses: readonly TeamTaskStatus[]) =>
   statuses.some(({ isFailed }) => isFailed);
-const allCompleted = (statuses: readonly TeamTaskStatus[]) =>
-  statuses.every(({ isCompleted }) => isCompleted);
 const allSuccessful = (statuses: readonly TeamTaskStatus[]) =>
   statuses.every(({ isCompleted, isFailed }) => isCompleted && !isFailed);
+// Teammates can be in different states, so Available and Failed can both include a task.
 const matchers: Record<
   Exclude<TaskSecondaryView, 'all'>,
   (statuses: readonly TeamTaskStatus[], isInvalid: boolean) => boolean
@@ -25,7 +24,10 @@ const matchers: Record<
   failed: hasFailed,
   completed: allSuccessful,
   locked: (statuses, isInvalid) =>
-    !isInvalid && !hasAvailable(statuses) && !allCompleted(statuses) && !hasFailed(statuses),
+    !isInvalid &&
+    !hasAvailable(statuses) &&
+    !statuses.some(({ isCompleted }) => isCompleted) &&
+    !hasFailed(statuses),
 };
 export const matchesAllUsersView = (
   view: Exclude<TaskSecondaryView, 'all'>,

@@ -128,6 +128,12 @@
 </template>
 <script setup lang="ts">
   import type { Task } from '@/types/tarkov';
+  const TASK_STATUS_PRESENTATION = {
+    failed: { icon: 'i-mdi-close-circle', color: 'text-error-400' },
+    complete: { icon: 'i-mdi-check-circle', color: 'text-success-400' },
+    locked: { icon: 'i-mdi-lock', color: 'text-locked-400' },
+    available: { icon: 'i-mdi-circle-outline', color: 'text-primary-400' },
+  };
   interface ObjectiveCompletion {
     complete?: boolean;
     count?: number;
@@ -210,18 +216,14 @@
       },
     ];
   });
-  const taskStatusIcon = (taskId: string): string => {
-    if (props.isTaskFailed(taskId)) return 'i-mdi-close-circle';
-    if (props.isTaskSuccessful(taskId)) return 'i-mdi-check-circle';
-    if (props.isTaskLocked(taskId)) return 'i-mdi-lock';
-    return 'i-mdi-circle-outline';
+  const taskStatusPresentation = (taskId: string) => {
+    if (props.isTaskFailed(taskId)) return TASK_STATUS_PRESENTATION.failed;
+    if (props.isTaskSuccessful(taskId)) return TASK_STATUS_PRESENTATION.complete;
+    if (props.isTaskLocked(taskId)) return TASK_STATUS_PRESENTATION.locked;
+    return TASK_STATUS_PRESENTATION.available;
   };
-  const taskStatusColor = (taskId: string): string => {
-    if (props.isTaskFailed(taskId)) return 'text-error-400';
-    if (props.isTaskSuccessful(taskId)) return 'text-success-400';
-    if (props.isTaskLocked(taskId)) return 'text-locked-400';
-    return 'text-primary-400';
-  };
+  const taskStatusIcon = (taskId: string): string => taskStatusPresentation(taskId).icon;
+  const taskStatusColor = (taskId: string): string => taskStatusPresentation(taskId).color;
   const objectiveIcon = (objectiveId: string): string => {
     return props.objectiveCompletions[objectiveId]?.complete
       ? 'i-mdi-check-circle'

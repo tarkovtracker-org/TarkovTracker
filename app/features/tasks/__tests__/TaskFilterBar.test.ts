@@ -434,7 +434,7 @@ describe('TaskFilterBar', () => {
       expect(wrapper.find(sortDirection).exists()).toBe(hasSort);
     }
   });
-  it('moves off a hidden active status filter', async () => {
+  it('moves off a hidden Available filter', async () => {
     const { TaskFilterBar, preferencesStore } = await setup({
       preferencesStore: {
         getTaskSecondaryView: 'available',
