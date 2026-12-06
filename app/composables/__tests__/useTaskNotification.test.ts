@@ -334,7 +334,7 @@ describe('useTaskNotification', () => {
           // A prerequisite change outside of the local Undo stack must not grant evidence.
           progressActions.setTaskUncompleted.call(state, rootId);
         }
-        if (change === 'reset') progress.progressEpoch += 1;
+        if (change === 'reset') progress.progressEpoch = (progress.progressEpoch ?? 0) + 1;
         await notification.undoLastAction();
         await notification.undoLastAction();
         expect(progress.taskCompletions[rootId]?.active).toBe(false);
