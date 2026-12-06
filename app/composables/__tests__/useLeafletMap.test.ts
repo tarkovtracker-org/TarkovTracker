@@ -791,12 +791,28 @@ describe('useLeafletMap', () => {
       expect(result.satelliteActive.value).toBe(false);
       expect(result.artworkAttribution.value).toEqual(mapsData.woods.svg.attribution);
       expect(leaflet.tileLayer).not.toHaveBeenCalled();
-      await result.toggleSatellite();
+      const emitTileEvent = (event: string) => {
+        const handler = mockTileLayer.on.mock.calls.findLast(([name]) => name === event)?.[1];
+        expect(handler).toBeTypeOf('function');
+        handler();
+      };
+      const failedAttempt = result.toggleSatellite();
       expect(leaflet.tileLayer).toHaveBeenCalledWith(
         mapsData.woods.svg.satellite.tilePath,
         expect.objectContaining({ pane: 'mapBackground' })
       );
+      expect(result.svgLayer.value).toBeTruthy();
+      expect(result.satelliteActive.value).toBe(false);
+      emitTileEvent('load');
+      await failedAttempt;
+      expect(result.satelliteLoadFailed.value).toBe(true);
+      expect(result.svgLayer.value).toBeTruthy();
+      expect(result.artworkAttribution.value).toEqual(mapsData.woods.svg.attribution);
+      const retry = result.toggleSatellite();
+      emitTileEvent('tileload');
+      await retry;
       expect(result.satelliteActive.value).toBe(true);
+      expect(result.satelliteLoadFailed.value).toBe(false);
       expect(result.artworkAttribution.value).toEqual(mapsData.woods.svg.satellite.attribution);
       const restoreDrawing = result.toggleSatellite();
       expect(result.satelliteToggleDisabled.value).toBe(true);

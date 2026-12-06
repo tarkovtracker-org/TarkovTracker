@@ -928,6 +928,7 @@
   "maps": {
     "basemap_credit": "By: {name}",
     "satellite_view": "Satellite",
+    "satellite_unavailable": "Satellite imagery is unavailable.",
     "floor_groups": {
       "label": "Deck group",
       "main_decks": "Main Decks",

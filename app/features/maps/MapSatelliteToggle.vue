@@ -11,13 +11,16 @@
     <UIcon name="i-mdi-satellite-variant" class="h-4 w-4 shrink-0" />
     {{ t('maps.satellite_view') }}
   </button>
+  <span v-if="failed" role="status" class="text-surface-300 px-2 text-xs">
+    {{ t('maps.satellite_unavailable') }}
+  </span>
 </template>
 <script setup lang="ts">
   import {
     MAP_BUTTON_ACTIVE_CLASS,
     MAP_BUTTON_INACTIVE_CLASS,
   } from '@/features/maps/composables/useLeafletMapControls';
-  defineProps<{ available: boolean; active: boolean; disabled: boolean }>();
+  defineProps<{ available: boolean; active: boolean; disabled: boolean; failed: boolean }>();
   const emit = defineEmits<{ toggle: [] }>();
   const { t } = useI18n();
 </script>

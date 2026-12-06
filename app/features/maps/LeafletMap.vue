@@ -71,6 +71,7 @@
               :available="satelliteAvailable"
               :active="satelliteActive"
               :disabled="satelliteToggleDisabled"
+              :failed="satelliteLoadFailed"
               @toggle="toggleSatellite"
             />
             <div v-if="layerGroups.length > 0" class="mx-1 h-6 w-px bg-white/10" />
@@ -821,6 +822,7 @@
     satelliteAvailable,
     satelliteActive,
     satelliteToggleDisabled,
+    satelliteLoadFailed,
     artworkAttribution,
     toggleSatellite,
     objectiveLayer,
