@@ -35,13 +35,14 @@ The leaderboard reads `twitch-channels.json` from the same public R2 bucket as
 as the value. This keeps links attached to the player across game modes and
 nickname changes.
 
-For the first upload, start with
-[`app/features/leaderboards/twitch-channels.json`](../../app/features/leaderboards/twitch-channels.json).
-For subsequent changes, download the current object, edit it, and upload the
-replacement at the bucket root as `twitch-channels.json`. A valid object replaces
-the entire mapping. Remove a key to remove one link, or upload `{}` to clear all
-links. The website uses its bundled defaults if the object is missing, unreachable,
-or invalid.
+Cloudflare R2 is the sole source for these links. In production, the
+`tarkovtracker-leaderboard` bucket serves the public object at
+[live Twitch mapping](https://leaderboards-data.tarkovtracker.org/twitch-channels.json).
+To change it, download the current object, edit it, and upload the replacement
+at the bucket root as `twitch-channels.json`. Each upload replaces the entire
+mapping. Remove a key to remove one link, or upload `{}` to clear all links.
+If the object is missing, unreachable, or invalid, rankings still render
+without Twitch links.
 
 Upload through the Cloudflare R2 dashboard or use the same scoped S3 credentials as
 the snapshot publisher. To use the command below, save the JSON as `twitch-channels.json`

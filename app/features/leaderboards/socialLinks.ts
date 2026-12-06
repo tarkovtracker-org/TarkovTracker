@@ -1,4 +1,3 @@
-import twitchChannels from '@/features/leaderboards/twitch-channels.json';
 export interface PlayerSocialLink {
   href: string;
   icon: string;
@@ -31,4 +30,3 @@ export function readPlayerSocialLinks(data: unknown): Map<number, PlayerSocialLi
   }
   return new Map(Object.entries(data).map(readTwitchLink));
 }
-export const defaultPlayerSocialLinks = readPlayerSocialLinks(twitchChannels);
