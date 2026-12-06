@@ -98,3 +98,12 @@ export const hasCompletionStatus = (statuses: string[] | undefined): boolean => 
   const normalized = (statuses ?? []).map((status) => status.toLowerCase());
   return normalized.includes('complete') || normalized.includes('completed');
 };
+/** Identify the status write even when two devices advance to the same clock. */
+export const taskStatusSnapshot = (status: TaskCompletion | undefined): string =>
+  JSON.stringify([
+    status?.timestamp ?? 0,
+    status?.complete === true,
+    status?.failed === true,
+    status?.active,
+    status?.manual === true,
+  ]);

@@ -97,7 +97,12 @@ BEGIN
           AND old_entry->'complete' IS DISTINCT FROM 'true'::jsonb
           AND old_entry->'failed' IS DISTINCT FROM 'true'::jsonb
           THEN old_entry END
-      WHEN new_timestamp < old_timestamp THEN old_entry
+      WHEN new_timestamp < old_timestamp THEN
+        CASE WHEN jsonb_typeof(old_entry->'active') IS DISTINCT FROM 'boolean'
+          AND jsonb_typeof(new_entry->'active') = 'boolean'
+          AND (old_entry->'complete' = 'true'::jsonb OR old_entry->'failed' = 'true'::jsonb)
+          THEN old_entry || '{"active":false}'::jsonb
+          ELSE old_entry END
       WHEN jsonb_typeof(new_entry->'active') = 'boolean' THEN NULL
       WHEN jsonb_typeof(old_entry->'active') IS DISTINCT FROM 'boolean' THEN NULL
       WHEN new_entry->'complete' = 'true'::jsonb OR new_entry->'failed' = 'true'::jsonb

@@ -213,6 +213,27 @@ describe('mergeProgressData task active state', () => {
       ...completion,
     });
   });
+  it('retains explicit inactivity after a terminal row and an equal-clock legacy reopen', () => {
+    const newer = createProgressData({});
+    const older = createProgressData({});
+    newer.taskCompletions = { task: { complete: true, timestamp: 200 } };
+    older.taskCompletions = { task: { complete: false, active: false, timestamp: 100 } };
+    const terminal = mergeProgressData(newer, older);
+    expect(terminal.taskCompletions.task).toMatchObject({
+      complete: true,
+      active: false,
+      timestamp: 200,
+    });
+    const reopened = mergeProgressData(terminal, {
+      ...createProgressData({}),
+      taskCompletions: { task: { complete: false, timestamp: 200 } },
+    });
+    expect(reopened.taskCompletions.task).toMatchObject({
+      complete: false,
+      active: false,
+      timestamp: 200,
+    });
+  });
   it('keeps a newer ambiguous legacy incomplete state unknown', () => {
     const local = createProgressData({});
     local.taskCompletions = {

@@ -22,6 +22,7 @@ import {
   uncompleteTaskForProgress,
   type StoryObjectiveRef,
 } from '@/utils/taskProgress';
+import { taskStatusSnapshot } from '@/utils/taskStatus';
 import type { TaskStatusWrite } from '@/stores/useActionHistoryStore';
 import type { Task, TaskRequirement } from '@/types/tarkov';
 export type TaskActionPayload = {
@@ -174,23 +175,21 @@ export function useTaskActions(
     trackTaskAction(payload);
     onAction?.(payload);
   };
-  const taskStatusTimestamp = (id: string) =>
-    tarkovStore.getCurrentProgressData().taskCompletions?.[id]?.timestamp;
+  const readTaskStatus = (id: string) =>
+    taskStatusSnapshot(tarkovStore.getCurrentProgressData().taskCompletions?.[id]);
   const captureAlternativeStatus = (taskId: string) =>
-    new Map(
-      (metadataStore.alternativeTasks[taskId] ?? []).map((id) => [id, taskStatusTimestamp(id)])
-    );
+    new Map((metadataStore.alternativeTasks[taskId] ?? []).map((id) => [id, readTaskStatus(id)]));
   const recordStatusWrite = (
     write: TaskStatusWrite,
     taskId: string,
-    previousAlternatives?: ReadonlyMap<string, number | undefined>
+    previousAlternatives?: ReadonlyMap<string, string>
   ) => {
-    write.timestamp = taskStatusTimestamp(taskId);
+    write.selected = readTaskStatus(taskId);
     if (!previousAlternatives?.size) return;
     write.alternatives = new Map();
     for (const [id, before] of previousAlternatives) {
-      const after = taskStatusTimestamp(id);
-      if (after !== undefined && after !== before) write.alternatives.set(id, after);
+      const after = readTaskStatus(id);
+      if (after !== before) write.alternatives.set(id, after);
     }
   };
   const markTaskComplete = (isUndo = false) => {
@@ -363,7 +362,8 @@ export function useTaskActions(
       recordedStoryObjectives,
       statusWrite,
     });
-    statusWrite.timestamp = tarkovStore.setTaskActive(currentTask.id);
+    tarkovStore.setTaskActive(currentTask.id);
+    recordStatusWrite(statusWrite, currentTask.id);
   };
   const markTaskFailed = (isUndo = false) => {
     const currentTask = task();

@@ -475,7 +475,19 @@ describe('TaskFilterBar', () => {
       expect(wrapper.find(sortDirection).exists()).toBe(hasSort);
     }
   });
-  it('moves off a hidden active status filter', async () => {
+  it('keeps Active selected and visible when Available and All are hidden', async () => {
+    const { TaskFilterBar, preferencesStore } = await setup({
+      preferencesStore: {
+        getTaskSecondaryView: 'active',
+        getShowAllFilter: false,
+        getShowAvailableFilter: false,
+      },
+    });
+    const wrapper = mountTaskFilterBar(TaskFilterBar);
+    expect(wrapper.findAll('button').some((button) => button.text().includes('active'))).toBe(true);
+    expect(preferencesStore.setTaskSecondaryView).not.toHaveBeenCalled();
+  });
+  it('moves off a hidden available status filter', async () => {
     const { TaskFilterBar, preferencesStore } = await setup({
       preferencesStore: {
         getTaskSecondaryView: 'available',
@@ -494,7 +506,7 @@ describe('TaskFilterBar', () => {
       },
     });
     mountTaskFilterBar(TaskFilterBar);
-    expect(preferencesStore.setTaskSecondaryView).toHaveBeenCalledWith('locked');
+    expect(preferencesStore.setTaskSecondaryView).toHaveBeenCalledWith('active');
   });
   it('renders settings drawer button with theme classes when open, and toggles closed', async () => {
     const { TaskFilterBar } = await setup({

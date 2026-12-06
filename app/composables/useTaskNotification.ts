@@ -1,7 +1,10 @@
 import { useActionHistoryStore } from '@/stores/useActionHistoryStore';
 import { useMetadataStore } from '@/stores/useMetadata';
 import { useTarkovStore } from '@/stores/useTarkov';
-import { strictAcceptancePredecessor } from '@/utils/shiftingBalanceAcceptance';
+import {
+  hasImportedAcceptance,
+  strictAcceptancePredecessor,
+} from '@/utils/shiftingBalanceAcceptance';
 import {
   hasUnconfirmableStatusClock,
   isAvailabilityConfirmed,
@@ -9,7 +12,7 @@ import {
 } from '@/utils/taskAvailabilityConfirmation';
 import { otherRequirementsSignature } from '@/utils/taskOtherRequirements';
 import { provesStartGates, releaseRecordedStoryObjectives } from '@/utils/taskProgress';
-import { isTaskActive } from '@/utils/taskStatus';
+import { taskStatusSnapshot } from '@/utils/taskStatus';
 import type { TaskActionPayload } from '@/composables/useTaskActions';
 import type { TaskAvailabilityConfirmation } from '@/types/progress';
 import type { Task, TaskObjective } from '@/types/tarkov';
@@ -111,7 +114,8 @@ export function useTaskNotification(): TaskNotificationReturn {
   type AvailabilitySnapshot = {
     saved: TaskAvailabilityConfirmation;
     epoch: number;
-    predecessor?: { id: string; captured: number; current: number };
+    imported: boolean;
+    predecessor?: { id: string; captured: number; current: string };
   };
   type UndoContext = {
     event: TaskActionPayload;
@@ -138,8 +142,8 @@ export function useTaskNotification(): TaskNotificationReturn {
   ) => {
     const id = strictAcceptancePredecessor(task);
     if (!id) return;
-    const timestamp = taskStatusTimestamp(completions?.[id]);
-    return { id, captured: timestamp, current: timestamp };
+    const status = completions?.[id];
+    return { id, captured: taskStatusTimestamp(status), current: taskStatusSnapshot(status) };
   };
   const captureAvailability = (task: Task | undefined): AvailabilitySnapshot | undefined => {
     if (!task) return;
@@ -147,7 +151,12 @@ export function useTaskNotification(): TaskNotificationReturn {
       tarkovStore.getCurrentProgressData();
     const confirmation = taskAvailability?.[task.id];
     if (!confirmation) return;
+    const imported = hasImportedAcceptance(task.id, {
+      completions: taskCompletions ?? {},
+      confirmations: taskAvailability,
+    });
     if (
+      !imported &&
       !isAvailabilityConfirmed(
         confirmation,
         taskCompletions?.[task.id],
@@ -157,17 +166,16 @@ export function useTaskNotification(): TaskNotificationReturn {
       return;
     return {
       saved: { ...confirmation },
+      imported,
       epoch: progressEpoch ?? 0,
       predecessor: captureAvailabilityPredecessor(task, taskCompletions),
     };
   };
-  const currentStatusTimestamp = (taskId: string) =>
-    taskStatusTimestamp(tarkovStore.getCurrentProgressData()?.taskCompletions?.[taskId]);
-  const rebaseEarlierConfirmations = (event: TaskActionPayload, previous: number | undefined) => {
-    if (event.action !== 'active' || previous === undefined) return;
-    const current = currentStatusTimestamp(event.taskId);
+  const readTaskStatus = (id: string) =>
+    taskStatusSnapshot(tarkovStore.getCurrentProgressData()?.taskCompletions?.[id]);
+  const rebaseEarlierConfirmations = (id: string, previous: string, current: string) => {
     for (const action of actionHistoryStore.undoStack) {
-      action.rebaseAcceptancePredecessor?.(event.taskId, previous, current);
+      action.rebaseAcceptancePredecessor?.(id, previous, current);
     }
   };
   const confirmationStillMatches = (task: Task, snapshot: AvailabilitySnapshot) => {
@@ -181,9 +189,10 @@ export function useTaskNotification(): TaskNotificationReturn {
     );
   };
   const restorableRequirements = (task: Task, snapshot: AvailabilitySnapshot) => {
+    if (snapshot.imported) return snapshot.saved.requirements;
     const completions = tarkovStore.getCurrentProgressData()?.taskCompletions;
     const predecessor = snapshot.predecessor;
-    if (predecessor && taskStatusTimestamp(completions?.[predecessor.id]) !== predecessor.current) {
+    if (predecessor && taskStatusSnapshot(completions?.[predecessor.id]) !== predecessor.current) {
       return;
     }
     const original = predecessor
@@ -237,6 +246,7 @@ export function useTaskNotification(): TaskNotificationReturn {
       complete: (context) => {
         checkAcceptanceRestores(context);
         restoreSelectedAcceptance(context);
+        restoreAvailability(context);
         context.releaseStoryObjectives();
         uncompleteObjectives(context.task);
         for (const [taskId, active] of context.alternativeAcceptances) {
@@ -250,7 +260,11 @@ export function useTaskNotification(): TaskNotificationReturn {
         if (context.task?.objectives) {
           handleTaskObjectives(context.task.objectives, 'setTaskObjectiveComplete');
         }
-        failAlternatives(metadataStore.alternativeTasks[context.event.taskId]);
+        const { statusWrite, taskId } = context.event;
+        const written = statusWrite?.alternatives;
+        failAlternatives(
+          statusWrite ? [...(written?.keys() ?? [])] : metadataStore.alternativeTasks[taskId]
+        );
         raiseToMinLevel(context.task?.minPlayerLevel);
         showUndoStatus(context, 'page.tasks.questcard.undo_uncomplete');
       },
@@ -265,6 +279,7 @@ export function useTaskNotification(): TaskNotificationReturn {
       },
       fail: (context) => {
         restoreSelectedAcceptance(context);
+        restoreAvailability(context);
         context.releaseStoryObjectives();
         uncompleteObjectives(context.task);
         showUndoStatus(context, 'page.tasks.questcard.undo_failed');
@@ -279,6 +294,8 @@ export function useTaskNotification(): TaskNotificationReturn {
       data?.taskCompletions
     );
   };
+  const capturesConfirmation = ({ action, statusWrite }: TaskActionPayload) =>
+    Boolean(statusWrite && (action === 'active' || action === 'complete' || action === 'fail'));
   /** Register a reversible action in the global undo store for actions we can revert. */
   const registerUndo = (event: TaskActionPayload, description: string) => {
     const handler = undoHandlers[event.action];
@@ -289,8 +306,7 @@ export function useTaskNotification(): TaskNotificationReturn {
       event,
       task,
       previousAcceptance: previousAcceptance(event.taskId),
-      previousConfirmation:
-        event.action === 'active' && event.statusWrite ? captureAvailability(task) : undefined,
+      previousConfirmation: capturesConfirmation(event) ? captureAvailability(task) : undefined,
       alternativeAcceptances: captureAlternativeAcceptances(
         event.action === 'complete' ? alternatives : undefined
       ),
@@ -303,13 +319,30 @@ export function useTaskNotification(): TaskNotificationReturn {
         }),
     };
     const { taskId, statusWrite } = event;
+    const epoch = tarkovStore.getCurrentProgressData()?.progressEpoch ?? 0;
     const previousStatuses = new Map(
-      [taskId, ...(alternatives ?? [])].map((id) => [id, currentStatusTimestamp(id)])
+      [taskId, ...(alternatives ?? [])].map((id) => [id, readTaskStatus(id)])
     );
-    const writtenStatuses = () =>
-      statusWrite
-        ? [[taskId, statusWrite.timestamp] as const, ...(statusWrite.alternatives ?? [])]
-        : [];
+    const writtenStatuses = (): [string, string][] =>
+      statusWrite?.selected === undefined
+        ? []
+        : [[taskId, statusWrite.selected], ...(statusWrite.alternatives ?? [])];
+    const rebasePriorWrites = () => {
+      for (const [id] of writtenStatuses()) {
+        const previous = previousStatuses.get(id);
+        if (previous === undefined) continue;
+        const current = readTaskStatus(id);
+        rebaseEarlierConfirmations(id, previous, current);
+        const prior = actionHistoryStore.undoStack.findLast(({ taskStatusWrite: status }) => {
+          if (!status) return false;
+          const snapshot =
+            id === status.taskId ? status.write.selected : status.write.alternatives?.get(id);
+          return snapshot === previous;
+        })?.taskStatusWrite;
+        if (prior?.taskId === id) prior.write.selected = current;
+        else prior?.write.alternatives?.set(id, current);
+      }
+    };
     actionHistoryStore.pushAction({
       id: `task-${event.taskId}-${Date.now()}`,
       description,
@@ -321,31 +354,17 @@ export function useTaskNotification(): TaskNotificationReturn {
         }
       },
       canUndo: () => {
-        const statusMatches = writtenStatuses().every(
-          ([id, timestamp]) => currentStatusTimestamp(id) === timestamp
-        );
-        const isAcceptance = statusWrite && event.action === 'active';
-        const current = tarkovStore.getCurrentProgressData()?.taskCompletions?.[taskId];
-        const allowed = statusMatches && (!isAcceptance || isTaskActive(current));
-        if (!allowed) showUndoButton.value = false;
-        return allowed;
+        const sameEpoch = (tarkovStore.getCurrentProgressData()?.progressEpoch ?? 0) === epoch;
+        const statusMatches =
+          !statusWrite ||
+          (statusWrite.selected !== undefined &&
+            writtenStatuses().every(([id, status]) => readTaskStatus(id) === status));
+        if (!sameEpoch || !statusMatches) showUndoButton.value = false;
+        return sameEpoch && statusMatches;
       },
       undo: () => {
         handler(context);
-        if (statusWrite) rebaseEarlierConfirmations(event, previousStatuses.get(taskId));
-        // A local Undo writes a fresh clock for the state created by an older local action.
-        for (const [id] of writtenStatuses()) {
-          const prior = actionHistoryStore.undoStack.findLast(({ taskStatusWrite }) => {
-            if (!taskStatusWrite) return false;
-            const { taskId: priorTaskId, write } = taskStatusWrite;
-            const timestamp = id === priorTaskId ? write.timestamp : write.alternatives?.get(id);
-            return timestamp === previousStatuses.get(id);
-          })?.taskStatusWrite;
-          if (!prior) continue;
-          const timestamp = currentStatusTimestamp(id);
-          if (prior.taskId === id) prior.write.timestamp = timestamp;
-          else prior.write.alternatives?.set(id, timestamp);
-        }
+        rebasePriorWrites();
         showUndoButton.value = false;
       },
     });

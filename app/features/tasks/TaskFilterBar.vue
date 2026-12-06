@@ -180,7 +180,7 @@
   );
   const statusViewVisibility = computed<Record<TaskSecondaryView, boolean>>(() => ({
     all: showAllStatusButton.value,
-    active: !isGraphView.value && preferencesStore.getShowAvailableFilter,
+    active: !isGraphView.value,
     available: !isGraphView.value && preferencesStore.getShowAvailableFilter,
     locked: !isGraphView.value && preferencesStore.getShowLockedFilter,
     completed: !isGraphView.value && preferencesStore.getShowCompletedFilter,

@@ -146,15 +146,23 @@ describe('useTaskActions', () => {
   it('registers acceptance undo before changing the task state', async () => {
     const task: Task = { id: 'accept-order', name: 'Accept order' };
     const { actions, onAction, tarkovStore } = await setup(task, [task], {});
-    tarkovStore.setTaskActive.mockReturnValueOnce(123);
+    tarkovStore.setTaskActive.mockImplementationOnce(() => {
+      tarkovStore.getCurrentProgressData.mockReturnValue({
+        storyChapters: undefined,
+        taskCompletions: { [task.id]: { active: true, timestamp: 123 } },
+      });
+      return 123;
+    });
     onAction.mockImplementation((event) => {
       expect(tarkovStore.setTaskActive).not.toHaveBeenCalled();
-      expect(event.statusWrite?.timestamp).toBeUndefined();
+      expect(event.statusWrite?.selected).toBeUndefined();
     });
     actions.markTaskActive();
     expect(tarkovStore.setTaskActive).toHaveBeenCalledWith(task.id);
     expect(onAction).toHaveBeenCalledWith(
-      expect.objectContaining({ statusWrite: { timestamp: 123 } })
+      expect.objectContaining({
+        statusWrite: { selected: JSON.stringify([123, false, false, true, false]) },
+      })
     );
   });
   it('accepts an available task as explicitly active', async () => {

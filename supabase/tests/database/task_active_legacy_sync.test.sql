@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(49);
+SELECT plan(51);
 CREATE TEMP TABLE active_fixture AS SELECT
   '{"progressEpoch":0,"taskCompletions":{"accepted":{"complete":false,"failed":false,"active":true,"timestamp":100},"inactive":{"complete":false,"failed":false,"active":false,"timestamp":100}}}'::jsonb AS existing;
 SELECT is(public.merge_manual_activity_progress(existing,
@@ -46,6 +46,17 @@ SELECT is(public.merge_manual_activity_progress(existing,
   '{"taskCompletions":{"accepted":{"complete":false,"failed":true,"timestamp":99}}}'::jsonb
 )->'taskCompletions'->'accepted', existing->'taskCompletions'->'accepted',
   'older legacy failure cannot replace newer acceptance') FROM active_fixture;
+CREATE TEMP TABLE legacy_terminal_with_older_flag AS SELECT public.merge_manual_activity_progress(
+  '{"taskCompletions":{"quest":{"complete":true,"timestamp":200}}}'::jsonb,
+  '{"taskCompletions":{"quest":{"complete":false,"active":false,"timestamp":100}}}'::jsonb
+) AS progress;
+SELECT is(progress->'taskCompletions'->'quest', '{"complete":true,"active":false,"timestamp":200}'::jsonb,
+  'older explicit acceptance cannot reopen a terminal row but makes inactivity explicit')
+  FROM legacy_terminal_with_older_flag;
+SELECT is(public.merge_manual_activity_progress(progress,
+  '{"taskCompletions":{"quest":{"complete":false,"timestamp":200}}}'::jsonb
+)->'taskCompletions'->'quest', '{"complete":false,"active":false,"timestamp":200}'::jsonb,
+  'an equal-clock legacy reopen keeps explicit inactivity') FROM legacy_terminal_with_older_flag;
 SELECT ok(NOT (public.merge_manual_activity_progress('{}'::jsonb,
   '{"taskCompletions":{"legacy":{"complete":false,"timestamp":100}}}'::jsonb
 )->'taskCompletions'->'legacy' ? 'active'), 'legacy-only progress never gains an invented flag');

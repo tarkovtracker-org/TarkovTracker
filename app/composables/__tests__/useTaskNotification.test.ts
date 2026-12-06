@@ -13,9 +13,14 @@ import { buildTaskEvaluations } from '@/stores/taskAvailability';
 import { taskServerGateBlockers } from '@/stores/taskServerGates';
 import { TASK_ID_REGISTRY } from '@/utils/constants';
 import { sanitizeOwnedProgressData } from '@/utils/progressSanitizers';
-import { hasManualAcceptance } from '@/utils/shiftingBalanceAcceptance';
+import {
+  hasImportedAcceptance,
+  hasManualAcceptance,
+  importedAcceptanceSignature,
+} from '@/utils/shiftingBalanceAcceptance';
 import { MAX_CONFIRMATION_TIMESTAMP } from '@/utils/taskAvailabilityConfirmation';
 import { otherRequirementsSignature } from '@/utils/taskOtherRequirements';
+import { taskStatusSnapshot } from '@/utils/taskStatus';
 import type { UserProgressData } from '@/stores/progressState';
 import type { TaskStatusWrite } from '@/stores/useActionHistoryStore';
 import type { TaskCompletion } from '@/types/progress';
@@ -252,14 +257,15 @@ describe('useTaskNotification', () => {
         expect(blockers().map(({ type }) => type)).toEqual(
           confirmation === 'stale' ? ['dialogue'] : []
         );
-        const statusWrite: { timestamp?: number } = {};
+        const statusWrite: TaskStatusWrite = {};
         notification.onTaskAction({
           action: 'active',
           taskId: id,
           taskName: task.name!,
           statusWrite,
         });
-        statusWrite.timestamp = progressActions.setTaskActive.call(state, id);
+        progressActions.setTaskActive.call(state, id);
+        statusWrite.selected = taskStatusSnapshot(progress.taskCompletions[id]);
         if (confirmation === 'cleared') {
           progressActions.confirmTaskAvailability.call(state, id, '');
         }
@@ -276,7 +282,7 @@ describe('useTaskNotification', () => {
       }
     }
   );
-  it.each(['local', 'remote', 'reset'] as const)(
+  it.each(['local', 'complete', 'remote', 'reset'] as const)(
     'restores a dependent observation only after matching local predecessor Undo (%s)',
     async (change) => {
       const { CUT_DOWN_TO_THE_ROOT: rootId, PRESERVE_A_VALUABLE_PIECE: dependentId } =
@@ -324,12 +330,25 @@ describe('useTaskNotification', () => {
           taskName: task.name!,
           statusWrite,
         });
-        statusWrite.timestamp = progressActions.setTaskActive.call(state, task.id);
+        progressActions.setTaskActive.call(state, task.id);
+        statusWrite.selected = taskStatusSnapshot(progress.taskCompletions[task.id]);
       };
       try {
         expect(observed()).toBe(true);
         accept(dependent);
-        accept(root);
+        if (change === 'complete') {
+          const statusWrite: TaskStatusWrite = {};
+          notification.onTaskAction({
+            action: 'complete',
+            taskId: root.id,
+            taskName: root.name!,
+            statusWrite,
+          });
+          progressActions.setTaskComplete.call(state, root.id);
+          statusWrite.selected = taskStatusSnapshot(progress.taskCompletions[root.id]);
+        } else {
+          accept(root);
+        }
         if (change === 'remote') {
           // A prerequisite change outside of the local Undo stack must not grant evidence.
           progressActions.setTaskUncompleted.call(state, rootId);
@@ -337,9 +356,11 @@ describe('useTaskNotification', () => {
         if (change === 'reset') progress.progressEpoch = (progress.progressEpoch ?? 0) + 1;
         await notification.undoLastAction();
         await notification.undoLastAction();
-        expect(progress.taskCompletions[rootId]?.active).toBe(false);
-        expect(progress.taskCompletions[dependentId]?.active).toBeUndefined();
-        expect(observed()).toBe(change === 'local');
+        expect(progress.taskCompletions[rootId]?.active).toBe(change === 'reset');
+        expect(progress.taskCompletions[dependentId]?.active).toBe(
+          change === 'reset' ? true : undefined
+        );
+        expect(observed()).toBe(change === 'local' || change === 'complete');
       } finally {
         now.mockRestore();
         stop();
@@ -382,14 +403,15 @@ describe('useTaskNotification', () => {
         progressActions.confirmTaskAvailability.call(state, taskId, signature)
       );
       try {
-        const statusWrite: { timestamp?: number } = {};
+        const statusWrite: TaskStatusWrite = {};
         notification.onTaskAction({
           action: 'active',
           taskId: id,
           taskName: task.name!,
           statusWrite,
         });
-        statusWrite.timestamp = progressActions.setTaskActive.call(state, id);
+        progressActions.setTaskActive.call(state, id);
+        statusWrite.selected = taskStatusSnapshot(progress.taskCompletions[id]);
         const completionWrite: TaskStatusWrite = {};
         notification.onTaskAction({
           action: 'complete',
@@ -400,9 +422,11 @@ describe('useTaskNotification', () => {
         progressActions.setTaskComplete.call(state, completedTask.id);
         if (completesAlternative) {
           progressActions.setTaskFailed.call(state, id);
-          completionWrite.alternatives = new Map([[id, progress.taskCompletions[id]!.timestamp!]]);
+          completionWrite.alternatives = new Map([
+            [id, taskStatusSnapshot(progress.taskCompletions[id])],
+          ]);
         }
-        completionWrite.timestamp = progress.taskCompletions[completedTask.id]?.timestamp;
+        completionWrite.selected = taskStatusSnapshot(progress.taskCompletions[completedTask.id]);
         const terminalTimestamp = progress.taskCompletions[id]!.timestamp!;
         if (remoteEdit) {
           const remote = structuredClone(state);
@@ -448,7 +472,7 @@ describe('useTaskNotification', () => {
         progressActions.confirmTaskAvailability.call(state, taskId, signature)
       );
       try {
-        const statusWrite: { timestamp?: number } = {};
+        const statusWrite: TaskStatusWrite = {};
         notification.onTaskAction({
           action: 'active',
           taskId: id,
@@ -456,14 +480,15 @@ describe('useTaskNotification', () => {
           statusWrite,
         });
         progressActions.setTaskActive.call(state, id);
-        statusWrite.timestamp = progress.taskCompletions[id]?.timestamp;
+        statusWrite.selected = taskStatusSnapshot(progress.taskCompletions[id]);
+        const acceptedAt = progress.taskCompletions[id]!.timestamp!;
         const remote = structuredClone(state);
         progressActions.setTaskUncompleted.call(remote, id);
         if (remoteAction === 'reset and reaccept') progressActions.setTaskActive.call(remote, id);
         Object.assign(progress, mergeProgressData(progress, remote.pvp));
         const newerStatus = structuredClone(progress.taskCompletions[id]);
         const retiredConfirmation = structuredClone(progress.taskAvailability?.[id]);
-        expect(newerStatus?.timestamp).toBeGreaterThan(statusWrite.timestamp!);
+        expect(newerStatus?.timestamp).toBeGreaterThan(acceptedAt);
         expect(retiredConfirmation?.timestamp).toBeLessThan(newerStatus!.timestamp!);
         await notification.undoLastAction();
         expect(tarkovStore.confirmTaskAvailability).not.toHaveBeenCalled();
@@ -700,6 +725,115 @@ describe('useTaskNotification', () => {
       stop();
     }
   );
+  it.each(['complete', 'fail'] as const)(
+    'restores EFT start evidence after undoing %s',
+    async (action) => {
+      const state = structuredClone(defaultState);
+      const id = TASK_ID_REGISTRY.CUT_DOWN_TO_THE_ROOT;
+      const progress = state.pvp;
+      const task: Task = { id, name: 'Cut Down to the Root' };
+      const signature = importedAcceptanceSignature(id)!;
+      const { notification, tarkovStore, stop } = await setup([task], { progressData: progress });
+      tarkovStore.setTaskActive.mockImplementation((id: string) =>
+        progressActions.setTaskActive.call(state, id)
+      );
+      tarkovStore.confirmTaskAvailability.mockImplementation((id: string, requirements: string) =>
+        progressActions.confirmTaskAvailability.call(state, id, requirements)
+      );
+      const observed = () =>
+        hasImportedAcceptance(id, {
+          completions: progress.taskCompletions,
+          confirmations: progress.taskAvailability,
+        });
+      try {
+        progressActions.setTaskActive.call(state, id);
+        progressActions.confirmTaskAvailability.call(state, id, signature);
+        expect(observed()).toBe(true);
+        const statusWrite: TaskStatusWrite = {};
+        notification.onTaskAction({ action, taskId: id, taskName: task.name!, statusWrite });
+        if (action === 'complete') progressActions.setTaskComplete.call(state, id);
+        else progressActions.setTaskFailed.call(state, id, { manual: true });
+        statusWrite.selected = taskStatusSnapshot(progress.taskCompletions[id]);
+        expect(observed()).toBe(false);
+        await notification.undoLastAction();
+        expect(observed()).toBe(true);
+      } finally {
+        stop();
+      }
+    }
+  );
+  it.each(['selected', 'alternative', 'epoch'] as const)(
+    'refuses Undo when %s changed despite a matching clock',
+    async (changed) => {
+      const state = structuredClone(defaultState);
+      const progress = state.pvp;
+      const task: Task = { id: 'main', name: 'Main' };
+      const { notification, tarkovStore, stop } = await setup(
+        [task],
+        { progressData: progress },
+        { main: ['alt'] }
+      );
+      try {
+        const statusWrite: TaskStatusWrite = {};
+        notification.onTaskAction({
+          action: 'complete',
+          taskId: task.id,
+          taskName: task.name!,
+          statusWrite,
+        });
+        progressActions.setTaskComplete.call(state, task.id);
+        progressActions.setTaskFailed.call(state, 'alt');
+        statusWrite.selected = taskStatusSnapshot(progress.taskCompletions[task.id]);
+        statusWrite.alternatives = new Map([
+          ['alt', taskStatusSnapshot(progress.taskCompletions.alt)],
+        ]);
+        if (changed === 'epoch') progress.progressEpoch = (progress.progressEpoch ?? 0) + 1;
+        else {
+          const id = changed === 'selected' ? task.id : 'alt';
+          progress.taskCompletions[id] = {
+            complete: false,
+            active: false,
+            timestamp: progress.taskCompletions[id]!.timestamp,
+          };
+        }
+        await notification.undoLastAction();
+        expect(tarkovStore.setTaskAcceptanceUnknown).not.toHaveBeenCalled();
+      } finally {
+        stop();
+      }
+    }
+  );
+  it('only fails alternatives written by Uncomplete when the catalog changes before Undo', async () => {
+    const state = structuredClone(defaultState);
+    const progress = state.pvp;
+    const task: Task = { id: 'main', name: 'Main' };
+    const alternatives = { main: ['original'] };
+    const { notification, tarkovStore, stop } = await setup(
+      [task],
+      { progressData: progress },
+      alternatives
+    );
+    try {
+      const statusWrite: TaskStatusWrite = {};
+      notification.onTaskAction({
+        action: 'uncomplete',
+        taskId: task.id,
+        taskName: task.name!,
+        statusWrite,
+      });
+      progressActions.setTaskUncompleted.call(state, task.id);
+      progressActions.setTaskUncompleted.call(state, 'original');
+      statusWrite.selected = taskStatusSnapshot(progress.taskCompletions[task.id]);
+      statusWrite.alternatives = new Map([
+        ['original', taskStatusSnapshot(progress.taskCompletions.original)],
+      ]);
+      alternatives.main.push('new');
+      await notification.undoLastAction();
+      expect(tarkovStore.setTaskFailed).toHaveBeenCalledExactlyOnceWith('original');
+    } finally {
+      stop();
+    }
+  });
   it('does not fail already completed alternatives when undoing uncomplete', async () => {
     const task: Task = {
       id: 'task-main',
