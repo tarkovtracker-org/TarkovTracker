@@ -66,7 +66,7 @@ import {
   initializeProgressAuthority,
   isProgressAuthorityReady,
 } from '@/stores/tarkov/progressAuthority';
-import { getNextProgressEpoch, hasProgress } from '@/stores/tarkov/progressMerge';
+import { getNextProgressEpoch, hasProgress, toProgressEpoch } from '@/stores/tarkov/progressMerge';
 import {
   countStoryIdChanges,
   migrateTaskCompletionSchemas,
@@ -183,6 +183,9 @@ const assertValidPrestigeStart = (startedAt: number) => {
   if (isFuturePrestigeStart(startedAt, Date.now()))
     throw new Error('Prestige start time cannot be in the future.');
 };
+/** Identifies one prestige run: an archive bumps the reset epoch, Set Current changes the level. */
+const prestigeRunKey = (modeData: UserProgressData) =>
+  `${clampPrestigeLevel(modeData.prestigeLevel || 0)}:${toProgressEpoch(modeData)}`;
 /** Resolves true once the cloud holds the state, or immediately for local-only sessions. */
 const syncProgressIfLoggedIn = async (
   store: TarkovStoreInstance,
@@ -462,7 +465,11 @@ const tarkovActions = {
     if (sanitizePrestigeStartedAt(this[mode].prestigeStartedAt) === nextStartedAt) return;
     const nextModeData = cloneStateSnapshot(this[mode]);
     nextModeData.prestigeStartedAt = nextStartedAt;
+    const run = prestigeRunKey(this[mode]);
     await persistModeData(this, mode, nextModeData, 'Failed to sync prestige start time');
+    // Another device may have archived or changed the level while this save was in flight.
+    if (prestigeRunKey(this[mode]) !== run)
+      throw new Error('The prestige run changed while its start time was saving.');
     // Patch only this field: other progress may have changed while the save was in flight.
     this.$patch((state) => {
       state[mode].prestigeStartedAt = nextStartedAt;

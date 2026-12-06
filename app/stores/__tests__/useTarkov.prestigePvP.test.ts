@@ -644,6 +644,31 @@ describe('useTarkov prestige start time', () => {
     expect(store.pvp.level).toBe(11);
     expect(store.pvp.prestigeStartedAt).toBe(NOW - 1000);
   });
+  it('does not stamp the old run time onto a run archived during the save', async () => {
+    const store = useTarkovStore();
+    store.$patch((state) => {
+      state.pvp.prestigeLevel = 1;
+    });
+    let release!: () => void;
+    rpc.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          release = () => resolve({ data: null, error: null });
+        })
+    );
+    const saving = store.setPrestigeStartedAt('pvp', NOW - 1000);
+    await vi.waitFor(() => expect(release).toBeTypeOf('function'));
+    store.$patch((state) => {
+      state.pvp.prestigeLevel = 2;
+      state.pvp.progressEpoch = 1;
+      state.pvp.prestigeStartedAt = NOW;
+    });
+    release();
+    await expect(saving).rejects.toThrow(
+      'The prestige run changed while its start time was saving.'
+    );
+    expect(store.pvp.prestigeStartedAt).toBe(NOW);
+  });
   it('keeps a guest edit local without calling the backend', async () => {
     supabaseContext.user.loggedIn = false;
     const store = useTarkovStore();
