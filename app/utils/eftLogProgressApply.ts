@@ -6,7 +6,10 @@ import {
   type EftQuestImportEvent,
 } from '@/utils/eftLogQuestParser';
 import { logger } from '@/utils/logger';
-import { importedAcceptanceSignature } from '@/utils/shiftingBalanceAcceptance';
+import {
+  hasImportedAcceptance,
+  importedAcceptanceSignature,
+} from '@/utils/shiftingBalanceAcceptance';
 import { otherRequirementsSignature } from '@/utils/taskOtherRequirements';
 import {
   applyTaskAvailabilityRequirements,
@@ -14,7 +17,7 @@ import {
   failTaskForProgress,
   recordImpliedStoryObjectives,
 } from '@/utils/taskProgress';
-import { getCompletionFlags } from '@/utils/taskStatus';
+import { getCompletionFlags, isTaskActive } from '@/utils/taskStatus';
 import type { useTarkovStore } from '@/stores/useTarkov';
 import type { Task } from '@/types/tarkov';
 export type ImportTaskIds = Record<GameMode, Set<string>>;
@@ -107,6 +110,19 @@ export const shouldStartImportedTask = (
   alreadyCompleted: boolean,
   flags: ReturnType<typeof getCompletionFlags>
 ): boolean => !alreadyCompleted && (!flags.complete || flags.failed);
+function confirmImportedStart(store: ReturnType<typeof useTarkovStore>, task: Task): void {
+  const progress = store.getCurrentProgressData();
+  const completions = progress.taskCompletions ?? {};
+  const imported = importedAcceptanceSignature(task.id);
+  if (
+    imported &&
+    hasImportedAcceptance(task.id, { completions, confirmations: progress.taskAvailability })
+  ) {
+    return;
+  }
+  const signature = imported ?? otherRequirementsSignature(task, completions);
+  if (signature) store.confirmTaskAvailability(task.id, signature);
+}
 /** Restores active task state for imported starts that are not already successfully completed. */
 export const applyStartedImports = (
   store: ReturnType<typeof useTarkovStore>,
@@ -118,14 +134,12 @@ export const applyStartedImports = (
   for (const taskId of startedTaskIds) {
     const flags = getCompletionFlags(completions[taskId]);
     if (!shouldStartImportedTask(completedTaskIds.has(taskId), flags)) continue;
-    store.setTaskUncompleted(taskId);
+    if (!isTaskActive(completions[taskId])) store.setTaskActive(taskId);
     // The game only lets a task start once its start gates are met, so an imported start records
     // its story objectives and confirms its gate signature (after the status write, so it counts).
     const task = tasksMap.get(taskId) ?? { id: taskId };
     recordImpliedStoryObjectives(store, task);
-    const signature =
-      otherRequirementsSignature(task, completions) ?? importedAcceptanceSignature(taskId);
-    if (signature) store.confirmTaskAvailability(taskId, signature);
+    confirmImportedStart(store, task);
   }
 };
 /** Persists explicit failures as manual failures so automatic state repair cannot remove them. */

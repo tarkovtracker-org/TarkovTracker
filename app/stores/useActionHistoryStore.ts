@@ -2,10 +2,14 @@ import { defineStore } from 'pinia';
 import { useSafeToast } from '@/composables/useSafeToast';
 import { useTarkovStore } from '@/stores/useTarkov';
 import { logger } from '@/utils/logger';
+export type TaskStatusWrite = { selected?: string; alternatives?: Map<string, string> };
 interface ReversibleAction {
   id: string;
   description: string;
   undo: () => void | Promise<void>;
+  canUndo?: () => boolean;
+  taskStatusWrite?: { taskId: string; write: TaskStatusWrite };
+  rebaseAcceptancePredecessor?: (id: string, previous: string, current: string) => void;
   timestamp: number;
 }
 export const useActionHistoryStore = defineStore('actionHistory', () => {
@@ -67,6 +71,7 @@ export const useActionHistoryStore = defineStore('actionHistory', () => {
     if (!lastAction) return;
     const index = undoStack.value.length;
     try {
+      if (lastAction.canUndo?.() === false) return;
       await lastAction.undo();
       finishUndo(lastAction, capturedGeneration);
     } catch (error) {

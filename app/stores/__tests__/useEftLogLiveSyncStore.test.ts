@@ -3,13 +3,15 @@ import { createPinia, setActivePinia } from 'pinia';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ref } from 'vue';
 import { useEftLogLiveSyncStore } from '@/stores/useEftLogLiveSyncStore';
+import { TASK_ID_REGISTRY, type GameMode } from '@/utils/constants';
 import { loadEftImportTaskCatalog } from '@/utils/eftLogImportCatalog';
+import { importedAcceptanceSignature } from '@/utils/shiftingBalanceAcceptance';
 import type {
   EftLogsDirectoryHandle,
   EftLogsSyncPreferences,
 } from '@/composables/useRememberedEftLogsFolder';
+import type { TaskAvailabilityConfirmation } from '@/types/progress';
 import type { Task } from '@/types/tarkov';
-import type { GameMode } from '@/utils/constants';
 const DEFAULT_PREFS: EftLogsSyncPreferences = {
   lastSyncedAt: null,
   pinnedAccountId: null,
@@ -29,8 +31,14 @@ const hoisted = vi.hoisted(() => ({
     { id: '5ac2426c86f774138762edfe', name: 'Checking' },
   ] as Task[],
   currentMode: 'pvp' as GameMode,
-  pvpCompletions: {} as Record<string, { complete?: boolean; failed?: boolean }>,
-  pveCompletions: {} as Record<string, { complete?: boolean; failed?: boolean }>,
+  pvpCompletions: {} as Record<
+    string,
+    { active?: boolean; complete?: boolean; failed?: boolean; timestamp?: number }
+  >,
+  pveCompletions: {} as Record<
+    string,
+    { active?: boolean; complete?: boolean; failed?: boolean; timestamp?: number }
+  >,
   tarkovStore: {
     getCurrentGameMode: vi.fn<() => GameMode>(),
     getCurrentProgressData: vi.fn(),
@@ -39,6 +47,8 @@ const hoisted = vi.hoisted(() => ({
     isTaskComplete: vi.fn<(id: string) => boolean>(),
     setTaskComplete: vi.fn(),
     setTaskFailed: vi.fn(),
+    setTaskActive: vi.fn(),
+    getModeProgressData: vi.fn(),
     setTaskUncompleted: vi.fn(),
     setTaskObjectiveComplete: vi.fn(),
     setObjectiveCount: vi.fn(),
@@ -51,12 +61,26 @@ const hoisted = vi.hoisted(() => ({
     saveProgressNow: vi.fn<() => Promise<boolean>>(),
     $state: {
       pvp: {
-        taskCompletions: {} as Record<string, { complete?: boolean; failed?: boolean }>,
+        taskCompletions: {} as Record<
+          string,
+          { active?: boolean; complete?: boolean; failed?: boolean; timestamp?: number }
+        >,
+        taskAvailability: {} as Record<string, TaskAvailabilityConfirmation>,
         prestigeLevel: 0,
         prestigeStartedAt: 0,
       },
-      pve: { taskCompletions: {} as Record<string, { complete?: boolean; failed?: boolean }> },
-      seasonal: { taskCompletions: {} as Record<string, { complete?: boolean; failed?: boolean }> },
+      pve: {
+        taskCompletions: {} as Record<
+          string,
+          { active?: boolean; complete?: boolean; failed?: boolean; timestamp?: number }
+        >,
+      },
+      seasonal: {
+        taskCompletions: {} as Record<
+          string,
+          { active?: boolean; complete?: boolean; failed?: boolean; timestamp?: number }
+        >,
+      },
     },
   },
 }));
@@ -214,6 +238,7 @@ describe('useEftLogLiveSyncStore', () => {
     hoisted.pveCompletions = {};
     hoisted.tarkovStore.$state.pvp.taskCompletions = hoisted.pvpCompletions;
     hoisted.tarkovStore.$state.pve.taskCompletions = hoisted.pveCompletions;
+    hoisted.tarkovStore.$state.pvp.taskAvailability = {};
     hoisted.tarkovStore.$state.pvp.prestigeLevel = 0;
     hoisted.tarkovStore.$state.pvp.prestigeStartedAt = 0;
     hoisted.toastAdd.mockReset();
@@ -236,6 +261,11 @@ describe('useEftLogLiveSyncStore', () => {
       hoisted.pvpCompletions[id] = { complete: true };
     });
     hoisted.tarkovStore.setTaskFailed.mockReset();
+    hoisted.tarkovStore.setTaskActive.mockReset();
+    hoisted.tarkovStore.confirmTaskAvailability.mockReset();
+    hoisted.tarkovStore.getModeProgressData
+      .mockReset()
+      .mockImplementation((mode: GameMode) => hoisted.tarkovStore.$state[mode]);
     hoisted.tarkovStore.setTaskUncompleted.mockReset();
     hoisted.tarkovStore.addManualActivityEntries.mockReset();
     hoisted.tarkovStore.saveProgressNow.mockReset().mockResolvedValue(true);
@@ -651,6 +681,39 @@ describe('useEftLogLiveSyncStore', () => {
     expect(hoisted.tarkovStore.saveProgressNow).not.toHaveBeenCalled();
     expect(hoisted.toastAdd).not.toHaveBeenCalled();
   });
+  it.each(['missing', 'stale', 'current'] as const)(
+    'imports a trusted start for an active Jaeger task when EFT evidence is %s',
+    async (evidence) => {
+      const id = TASK_ID_REGISTRY.CUT_DOWN_TO_THE_ROOT;
+      const signature = importedAcceptanceSignature(id)!;
+      hoisted.pvpCompletions[id] = { active: true, timestamp: 1000 };
+      if (evidence !== 'missing') {
+        hoisted.tarkovStore.$state.pvp.taskAvailability[id] = {
+          requirements: signature,
+          timestamp: evidence === 'stale' ? 999 : 1001,
+        };
+      }
+      const catalog = vi.mocked(loadEftImportTaskCatalog);
+      catalog.mockResolvedValueOnce([...hoisted.tasks, { id, name: 'Cut Down to the Root' }]);
+      const handle = makeDirHandle('log_2026.03.01_10-00-00_1.2.0.0.47888', {
+        'application_000.log':
+          '2026-03-01 10:00:00.000|1.2.0.0.47888|Info|application|Session mode: Regular\n',
+        'push-notifications_000.log': questLine('evt-jaeger', id, 10, '2026-03-01 10:05:00.000'),
+      });
+      setupRememberedFolder(handle, { liveSyncEnabled: true });
+      const store = useEftLogLiveSyncStore();
+      await store.hydrateOnStartup();
+      await vi.waitFor(() => expect(store.lastCheckedAt).not.toBeNull());
+      if (evidence === 'current') {
+        expect(hoisted.tarkovStore.confirmTaskAvailability).not.toHaveBeenCalled();
+        expect(hoisted.tarkovStore.saveProgressNow).not.toHaveBeenCalled();
+      } else {
+        expect(hoisted.tarkovStore.confirmTaskAvailability).toHaveBeenCalledWith(id, signature);
+        expect(hoisted.tarkovStore.saveProgressNow).toHaveBeenCalledOnce();
+      }
+      expect(hoisted.tarkovStore.setTaskActive).not.toHaveBeenCalled();
+    }
+  );
   it('defers applying updates when progress imports are blocked', async () => {
     blockedRef.value = true;
     const handle = makeDirHandle('log_2026.03.01_10-00-00_1.2.0.0.47888', {

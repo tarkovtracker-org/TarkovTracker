@@ -83,6 +83,7 @@ const preferencesStoreMock = {
   setHideCompletedMapObjectives: vi.fn(),
 };
 const metadataStoreMock = reactive({
+  alternativeTasks: {},
   tasks: [defaultTask],
   currentGameMode: 'pvp' as GameMode,
   loading: false,
@@ -128,7 +129,7 @@ const clearPinnedTaskMock = vi.fn(() => {
 const handleTaskQueryParamMock = vi.fn();
 const switchGameModeMock = vi.fn(async (_mode: GameMode) => {});
 const fetchCatalogMock = vi.fn();
-const setTaskUncompletedMock = vi.fn();
+const setTaskAcceptanceUnknownMock = vi.fn();
 type TaskToast = {
   id: string;
   title?: string;
@@ -231,7 +232,8 @@ vi.mock('@/stores/useTarkov', () => ({
     currentGameMode: 'pvp',
     getCurrentGameMode: () => metadataStoreMock.currentGameMode,
     switchGameMode: switchGameModeMock,
-    setTaskUncompleted: setTaskUncompletedMock,
+    getCurrentProgressData: () => ({ taskCompletions: {} }),
+    setTaskAcceptanceUnknown: setTaskAcceptanceUnknownMock,
     getGameEdition: () => 1,
     pvp: {
       apiUpdateHistory: [],
@@ -462,7 +464,7 @@ describe('tasks page', () => {
     metadataStoreMock.loading = false;
     metadataStoreMock.currentGameMode = 'pvp';
     fetchCatalogMock.mockReset();
-    setTaskUncompletedMock.mockClear();
+    setTaskAcceptanceUnknownMock.mockClear();
     taskToasts.value = [];
     taskToast.add.mockClear();
     taskToast.remove.mockClear();
@@ -559,7 +561,7 @@ describe('tasks page', () => {
     const beforeUndo = getTaskToast()!;
     beforeUndo.actions?.[0]?.onClick();
     await flushPromises();
-    expect(setTaskUncompletedMock).toHaveBeenCalledExactlyOnceWith('task-2');
+    expect(setTaskAcceptanceUnknownMock).toHaveBeenCalledExactlyOnceWith('task-2');
     expect(getTaskToast()).toMatchObject({ title: 'page.tasks.questcard.undo_complete' });
     expect(getTaskToast()?.actions).toBeUndefined();
     await mountPage();
