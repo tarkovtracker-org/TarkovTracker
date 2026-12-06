@@ -144,8 +144,8 @@
   import LeaderboardSummary from '@/features/leaderboards/LeaderboardSummary.vue';
   import LeaderboardTable from '@/features/leaderboards/LeaderboardTable.vue';
   import {
-    defaultPlayerSocialLinks,
     readPlayerSocialLinks,
+    type PlayerSocialLink,
   } from '@/features/leaderboards/socialLinks';
   import {
     readLeaderboardManifest,
@@ -190,7 +190,7 @@
   const page = ref(1);
   const manifest = shallowRef<LeaderboardManifest>();
   const rows = shallowRef<LeaderboardRanking[]>([]);
-  const socialLinks = shallowRef<typeof defaultPlayerSocialLinks>(new Map());
+  const socialLinks = shallowRef(new Map<number, PlayerSocialLink[]>());
   const state = ref<LeaderboardTableState>('loading');
   const manifestFailed = ref(false);
   const tableAnchor = ref<HTMLElement | null>(null);
@@ -407,8 +407,8 @@
         timeout: 5_000,
       });
       socialLinks.value = readPlayerSocialLinks(data);
-    } catch {
-      socialLinks.value = defaultPlayerSocialLinks;
+    } catch (error) {
+      logger.warn('[Leaderboard] Twitch links unavailable', error);
     }
   }
   /**

@@ -5,7 +5,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { computed, nextTick, ref } from 'vue';
 import LeaderboardPagination from '@/features/leaderboards/LeaderboardPagination.vue';
 import LeaderboardTable from '@/features/leaderboards/LeaderboardTable.vue';
-import { defaultPlayerSocialLinks } from '@/features/leaderboards/socialLinks';
 import LeaderboardsPage from '@/pages/leaderboards.vue';
 import type { FilterParamConfigs } from '@/composables/useRouteFilters';
 import type { LeaderboardManifest } from '@/features/leaderboards/types';
@@ -118,7 +117,7 @@ function mountLeaderboard(
 const loadedRows = (wrapper: ReturnType<typeof mount>) =>
   wrapper.getComponent(LeaderboardTable).props('rows');
 describe('leaderboard Twitch channels', () => {
-  it('renders rankings while the runtime mapping loads and replaces the bundled mapping', async () => {
+  it('renders rankings while the R2 mapping loads and adds links from the response', async () => {
     const channels = Promise.withResolvers<unknown>();
     const { wrapper } = mountLeaderboard(() => channels.promise);
     await flushPromises();
@@ -131,7 +130,7 @@ describe('leaderboard Twitch channels', () => {
     expect([...links.keys()]).toEqual([1448970]);
     expect(links.get(1448970)?.[0]?.href).toBe('https://www.twitch.tv/renamed_channel');
   });
-  it('allows the runtime mapping to clear all links', async () => {
+  it('shows no links when the R2 mapping is empty', async () => {
     const { wrapper } = mountLeaderboard(() => Promise.resolve({}));
     await flushPromises();
     expect(wrapper.getComponent(LeaderboardTable).props('socialLinks').size).toBe(0);
@@ -139,13 +138,16 @@ describe('leaderboard Twitch channels', () => {
   it.each([
     ['missing', () => Promise.reject(new Error('404'))],
     ['invalid', () => Promise.resolve({ 1448970: 'https://example.com' })],
-  ] as const)('uses the bundled links when the runtime mapping is %s', async (_, loadChannels) => {
-    const { wrapper } = mountLeaderboard(loadChannels);
-    await flushPromises();
-    expect(wrapper.getComponent(LeaderboardTable).props('socialLinks')).toEqual(
-      defaultPlayerSocialLinks
-    );
-  });
+  ] as const)(
+    'renders rankings without links when the R2 mapping is %s',
+    async (_, loadChannels) => {
+      const { wrapper } = mountLeaderboard(loadChannels);
+      await flushPromises();
+      const table = wrapper.getComponent(LeaderboardTable);
+      expect(table.props('rows')).toEqual(rows);
+      expect(table.props('socialLinks').size).toBe(0);
+    }
+  );
 });
 describe('leaderboard player search', () => {
   it('finds players across pages by nickname or ID and keeps their board rank', async () => {
