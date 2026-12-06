@@ -374,6 +374,11 @@
         <p class="text-surface-200 text-sm">
           {{ $t('settings.prestige.archive_sync_hint') }}
         </p>
+        <PrestigeArchiveStartField
+          v-model="archiveStartedAt"
+          :archived-run-started-at="currentPrestigeStartedAt"
+          :disabled="archivingPrestige"
+        />
         <div class="space-y-2">
           <p class="text-surface-100 text-sm font-medium">
             <i18n-t keypath="settings.prestige.confirm_instruction" tag="span">
@@ -386,6 +391,7 @@
           </p>
           <UInput
             v-model="archiveConfirmText"
+            data-testid="prestige-archive-confirm"
             :placeholder="$t('settings.prestige.confirm_word')"
             class="font-mono"
           />
@@ -407,7 +413,7 @@
           variant="solid"
           class="ml-auto min-w-40 justify-center text-center"
           :loading="archivingPrestige"
-          :disabled="!canArchiveRun || archiveConfirmText !== $t('settings.prestige.confirm_word')"
+          :disabled="!archiveReady"
           @click="archivePrestigeRun"
         >
           {{ archiveButtonLabel }}
@@ -470,6 +476,7 @@
   import { useNow } from '@vueuse/core';
   import GenericCard from '@/components/ui/GenericCard.vue';
   import { useWikiLink } from '@/composables/useWikiLink';
+  import PrestigeArchiveStartField from '@/features/settings/PrestigeArchiveStartField.vue';
   import PrestigeStartTimeField from '@/features/settings/PrestigeStartTimeField.vue';
   import {
     buildPrestigeRequirementRows,
@@ -517,6 +524,8 @@
   const showArchiveDialog = ref(false);
   const showDeleteHistoryDialog = ref(false);
   const archiveConfirmText = ref('');
+  /** When the player prestiged in game: undefined keeps "now", null blocks an unusable entry. */
+  const archiveStartedAt = ref<number | null | undefined>(undefined);
   const isLoggedIn = computed(() => Boolean($supabase?.user?.loggedIn && $supabase?.user?.id));
   const currentMode = computed(() => tarkovStore.currentGameMode);
   const isPrestigeMode = computed(() => currentMode.value !== GAME_MODES.SEASONAL);
@@ -618,6 +627,12 @@
     return t('settings.prestige.summary_description_ready');
   });
   const canArchiveRun = computed(() => isLoggedIn.value && nextPrestigeLevel.value !== null);
+  const archiveReady = computed(
+    () =>
+      canArchiveRun.value &&
+      archiveConfirmText.value === t('settings.prestige.confirm_word') &&
+      archiveStartedAt.value !== null
+  );
   const archiveDisabledDescription = computed(() => {
     if (!isLoggedIn.value) {
       return t('settings.prestige.login_required', { mode: currentModeLabel.value });
@@ -969,10 +984,7 @@
     }
   };
   const archivePrestigeRun = async () => {
-    if (!isPrestigeMode.value || !canArchiveRun.value) {
-      return;
-    }
-    if (archiveConfirmText.value !== t('settings.prestige.confirm_word')) {
+    if (!isPrestigeMode.value || !archiveReady.value) {
       return;
     }
     const targetPrestigeLevel = nextPrestigeLevel.value;
@@ -983,7 +995,7 @@
     const archiveModeLabel = currentModeLabel.value;
     archivingPrestige.value = true;
     try {
-      await tarkovStore.prestigeMode(archiveMode);
+      await tarkovStore.prestigeMode(archiveMode, undefined, archiveStartedAt.value ?? undefined);
       toast.add({
         title: t('settings.prestige_pvp.success_title', { mode: archiveModeLabel }),
         description: t('settings.prestige_pvp.success_description', {

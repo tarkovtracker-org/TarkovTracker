@@ -3121,6 +3121,10 @@
       "archive_cta_disabled": "Prestige Unavailable",
       "archive_dialog_title_mode": "Archive Current {mode} Run",
       "archive_sync_hint": "If your tracker progress already matches your current in-game run, use Set Current Prestige above instead.",
+      "archive_start_label": "When did you prestige in game?",
+      "archive_start_hint": "Leave this as now if you just prestiged. If you prestiged earlier, set that time so log imports and live sync keep the quests you have done since. Times use your local time zone.",
+      "archive_start_required_error": "Enter when you prestiged in game.",
+      "archive_start_before_run_error": "This time is before your current run started.",
       "archive_soft_gate_unmet": "{count} tracked requirement(s) still look incomplete. You can continue anyway if the tracker is missing context.",
       "archive_soft_gate_manual": "{count} requirement(s) must still be checked manually in-game.",
       "archived_runs_description": "Only real tracker-archived {mode} runs appear here. Setting your current prestige later does not create history entries.",
@@ -3284,6 +3288,8 @@
         "missing_start": "{mode}: no Prestige {level} start time is set, so completions from your previous run may be imported. Set a cutoff under Wipe / prestige history below, then save it as your start time.",
         "skipped_list_label": "Show skipped quests",
         "more_skipped": "and {count} more",
+        "unknown_time": "Unknown time",
+        "unknown_time_hint": "Quests with no recorded time are skipped because their run can't be determined.",
         "save_as_start": "Save as my {mode} Prestige {level} start time",
         "level_changed": "Your prestige level changed after these logs were read. Select the logs again to save a start time for the new run.",
         "adjust_hint": "Wrong time? Change the cutoff under Wipe / prestige history below.",
@@ -3491,7 +3497,8 @@
         "level_thresholds_unavailable": "Unable to load player level data. No progress was imported. Check your connection and try again.",
         "tarkov_uid_conflict": "This Tarkov profile is already linked to another TarkovTracker account, so it was not linked here. The imported progress was saved. Unlink it from the other account, then import again.",
         "save_failed": "The profile was imported on this device, but it could not be saved to your account yet. Check your connection; the import stays on this device until it syncs.",
-        "archived_import_failed": "Your previous run was archived and the new prestige has started, but the profile import didn't finish. Import the profile again to fill in your new run."
+        "archived_import_failed": "Your previous run was archived and the new prestige has started, but the profile import didn't finish. Import the profile again to fill in your new run.",
+        "prestige_changed": "Your tracker's prestige level changed while importing, so the import stopped before applying that mode's profile. Fetch the profile again and choose how to handle the prestige change."
       }
     },
     "device_data": {
