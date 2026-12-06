@@ -1,6 +1,7 @@
 import { useActionHistoryStore } from '@/stores/useActionHistoryStore';
 import { useMetadataStore } from '@/stores/useMetadata';
 import { useTarkovStore } from '@/stores/useTarkov';
+import { strictAcceptancePredecessor } from '@/utils/shiftingBalanceAcceptance';
 import {
   hasUnconfirmableStatusClock,
   isAvailabilityConfirmed,
@@ -107,11 +108,16 @@ export function useTaskNotification(): TaskNotificationReturn {
       tarkovStore.setLevel(minLevel);
     }
   };
+  type AvailabilitySnapshot = {
+    saved: TaskAvailabilityConfirmation;
+    epoch: number;
+    predecessor?: { id: string; captured: number; current: number };
+  };
   type UndoContext = {
     event: TaskActionPayload;
     task: Task | undefined;
     previousAcceptance: boolean | undefined;
-    previousConfirmation: TaskAvailabilityConfirmation | undefined;
+    previousConfirmation: AvailabilitySnapshot | undefined;
     alternativeAcceptances: ReadonlyMap<string, boolean | undefined>;
     releaseStoryObjectives: () => void;
   };
@@ -126,7 +132,7 @@ export function useTaskNotification(): TaskNotificationReturn {
     const active = tarkovStore.getCurrentProgressData()?.taskCompletions?.[taskId]?.active;
     return typeof active === 'boolean' ? active : undefined;
   };
-  const captureAvailability = (task: Task | undefined) => {
+  const captureAvailability = (task: Task | undefined): AvailabilitySnapshot | undefined => {
     if (!task) return;
     const progress = tarkovStore.getCurrentProgressData();
     const confirmation = progress?.taskAvailability?.[task.id];
@@ -139,24 +145,45 @@ export function useTaskNotification(): TaskNotificationReturn {
         otherRequirementsSignature(task, completions)
       )
     ) {
-      return { ...confirmation };
+      const id = strictAcceptancePredecessor(task);
+      const revision = id ? taskStatusTimestamp(completions?.[id]) : 0;
+      return {
+        saved: { ...confirmation },
+        epoch: progress?.progressEpoch ?? 0,
+        predecessor: id ? { id, captured: revision, current: revision } : undefined,
+      };
     }
   };
   const currentStatusTimestamp = (taskId: string) =>
     taskStatusTimestamp(tarkovStore.getCurrentProgressData()?.taskCompletions?.[taskId]);
-  const confirmationStillMatches = (task: Task, previous: TaskAvailabilityConfirmation) => {
+  const confirmationStillMatches = (task: Task, snapshot: AvailabilitySnapshot) => {
     const progress = tarkovStore.getCurrentProgressData();
     const current = progress?.taskAvailability?.[task.id];
+    const previous = snapshot.saved;
     return (
+      (progress?.progressEpoch ?? 0) === snapshot.epoch &&
       current?.timestamp === previous.timestamp &&
-      current.requirements === previous.requirements &&
-      otherRequirementsSignature(task, progress?.taskCompletions) === previous.requirements
+      current.requirements === previous.requirements
     );
   };
-  const restoreAvailability = ({ task, previousConfirmation }: UndoContext) => {
-    if (task && previousConfirmation && confirmationStillMatches(task, previousConfirmation)) {
-      tarkovStore.confirmTaskAvailability(task.id, previousConfirmation.requirements);
+  const restorableRequirements = (task: Task, snapshot: AvailabilitySnapshot) => {
+    const completions = tarkovStore.getCurrentProgressData()?.taskCompletions;
+    const predecessor = snapshot.predecessor;
+    if (predecessor && taskStatusTimestamp(completions?.[predecessor.id]) !== predecessor.current) {
+      return;
     }
+    const original = predecessor
+      ? { ...completions, [predecessor.id]: { timestamp: predecessor.captured } }
+      : completions;
+    if (otherRequirementsSignature(task, original) === snapshot.saved.requirements) {
+      return otherRequirementsSignature(task, completions);
+    }
+  };
+  const restoreAvailability = ({ task, previousConfirmation }: UndoContext) => {
+    if (!task || !previousConfirmation || !confirmationStillMatches(task, previousConfirmation))
+      return;
+    const requirements = restorableRequirements(task, previousConfirmation);
+    if (requirements) tarkovStore.confirmTaskAvailability(task.id, requirements);
   };
   const captureAlternativeAcceptances = (alternatives: string[] | undefined) =>
     new Map(
@@ -273,6 +300,12 @@ export function useTaskNotification(): TaskNotificationReturn {
       id: `task-${event.taskId}-${Date.now()}`,
       description,
       taskStatusWrite: statusWrite && { taskId, write: statusWrite },
+      rebaseAcceptancePredecessor: (id, previous, current) => {
+        const predecessor = context.previousConfirmation?.predecessor;
+        if (predecessor?.id === id && predecessor.current === previous) {
+          predecessor.current = current;
+        }
+      },
       canUndo: () => {
         const statusMatches = writtenStatuses().every(
           ([id, timestamp]) => currentStatusTimestamp(id) === timestamp
@@ -285,6 +318,14 @@ export function useTaskNotification(): TaskNotificationReturn {
       },
       undo: () => {
         handler(context);
+        if (event.action === 'active' && statusWrite) {
+          const previous = previousStatuses.get(taskId);
+          const current = currentStatusTimestamp(taskId);
+          for (const action of actionHistoryStore.undoStack) {
+            if (previous !== undefined)
+              action.rebaseAcceptancePredecessor?.(taskId, previous, current);
+          }
+        }
         // A local Undo writes a fresh clock for the state created by an older local action.
         for (const [id] of writtenStatuses()) {
           const prior = actionHistoryStore.undoStack.findLast(({ taskStatusWrite }) => {

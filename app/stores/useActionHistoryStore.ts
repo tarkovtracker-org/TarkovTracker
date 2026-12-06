@@ -9,6 +9,7 @@ interface ReversibleAction {
   undo: () => void | Promise<void>;
   canUndo?: () => boolean;
   taskStatusWrite?: { taskId: string; write: TaskStatusWrite };
+  rebaseAcceptancePredecessor?: (id: string, previous: number, current: number) => void;
   timestamp: number;
 }
 export const useActionHistoryStore = defineStore('actionHistory', () => {

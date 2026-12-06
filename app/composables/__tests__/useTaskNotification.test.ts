@@ -276,6 +276,76 @@ describe('useTaskNotification', () => {
       }
     }
   );
+  it.each(['local', 'remote', 'reset'] as const)(
+    'restores a dependent observation only after matching local predecessor Undo (%s)',
+    async (change) => {
+      const { CUT_DOWN_TO_THE_ROOT: rootId, PRESERVE_A_VALUABLE_PIECE: dependentId } =
+        TASK_ID_REGISTRY;
+      const state = structuredClone(defaultState);
+      const progress = state.pvp;
+      const root: Task = { id: rootId, name: 'Predecessor' };
+      const dependent: Task = {
+        id: dependentId,
+        name: 'Dependent',
+        taskRequirements: [{ task: { id: rootId }, status: ['active'] }],
+      };
+      progress.taskCompletions[rootId] = { active: false, timestamp: 1000 };
+      const signature = () => otherRequirementsSignature(dependent, progress.taskCompletions)!;
+      const observed = () =>
+        hasManualAcceptance(
+          dependentId,
+          rootId,
+          {
+            completions: progress.taskCompletions,
+            confirmations: progress.taskAvailability,
+          },
+          signature()
+        );
+      const now = vi.spyOn(Date, 'now').mockReturnValue(5000);
+      progressActions.confirmTaskAvailability.call(state, dependentId, signature());
+      const { notification, tarkovStore, stop } = await setup([root, dependent], {
+        progressData: progress,
+      });
+      tarkovStore.setTaskAcceptanceUnknown.mockImplementation((id: string) =>
+        progressActions.setTaskAcceptanceUnknown.call(state, id)
+      );
+      tarkovStore.setTaskUncompleted.mockImplementation(
+        (...args: Parameters<typeof progressActions.setTaskUncompleted>) =>
+          progressActions.setTaskUncompleted.call(state, ...args)
+      );
+      tarkovStore.confirmTaskAvailability.mockImplementation((id: string, requirements: string) =>
+        progressActions.confirmTaskAvailability.call(state, id, requirements)
+      );
+      const accept = (task: Task) => {
+        const statusWrite: TaskStatusWrite = {};
+        notification.onTaskAction({
+          action: 'active',
+          taskId: task.id,
+          taskName: task.name!,
+          statusWrite,
+        });
+        statusWrite.timestamp = progressActions.setTaskActive.call(state, task.id);
+      };
+      try {
+        expect(observed()).toBe(true);
+        accept(dependent);
+        accept(root);
+        if (change === 'remote') {
+          // A prerequisite change outside of the local Undo stack must not grant evidence.
+          progressActions.setTaskUncompleted.call(state, rootId);
+        }
+        if (change === 'reset') progress.progressEpoch += 1;
+        await notification.undoLastAction();
+        await notification.undoLastAction();
+        expect(progress.taskCompletions[rootId]?.active).toBe(false);
+        expect(progress.taskCompletions[dependentId]?.active).toBeUndefined();
+        expect(observed()).toBe(change === 'local');
+      } finally {
+        now.mockRestore();
+        stop();
+      }
+    }
+  );
   it.each([
     { remoteEdit: false, completesAlternative: false },
     { remoteEdit: false, completesAlternative: true },
