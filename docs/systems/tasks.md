@@ -263,10 +263,10 @@ revoke an existing build or change the public response contract.
 
 ### Presentation and ordering
 
-Accept records the task as Active and moves it out of Available. Completion, failure and a
-neutral reset clear acceptance. Undo restores prior acceptance, including unknown acceptance and
-alternatives affected by completion. The team All view includes active and available teammates
-under Needed by.
+EFT starts and integrations can record a task as Active. Available and Active task cards both
+offer Complete. Completion, failure and a neutral reset clear acceptance. Undo restores prior
+acceptance, including unknown acceptance and alternatives affected by completion. The team All
+view includes active and available teammates under Needed by.
 
 Cards show a short collapsed blocker list and shared requirement explanations. Expanded rows
 put blockers first and group equivalent trader gates. Show story routes as independent
