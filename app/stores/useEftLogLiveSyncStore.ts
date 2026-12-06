@@ -224,13 +224,6 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
     stopTimersAndObserver();
     releaseLeaderLock();
   }
-  function readModeTaskCompletions(mode: GameMode) {
-    const stateCompletions = tarkovStore.$state?.[mode]?.taskCompletions;
-    if (stateCompletions) return stateCompletions;
-    if (mode === GAME_MODES.PVP) return tarkovStore.getPvPProgressData?.()?.taskCompletions;
-    if (mode === GAME_MODES.PVE) return tarkovStore.getPvEProgressData?.()?.taskCompletions;
-    return undefined;
-  }
   async function loadCatalogsForEvents(
     events: EftQuestImportEvent[]
   ): Promise<Map<GameMode, Task[]>> {
@@ -248,7 +241,7 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
     return new Map(catalogCache);
   }
   function recordActivityEntries(
-    entries: Array<{ task: EftLogDeltaTask; action: 'complete' | 'uncomplete' | 'fail' }>,
+    entries: Array<{ task: EftLogDeltaTask; action: 'complete' | 'active' | 'fail' }>,
     syncedAt: number
   ): void {
     const byMode = new Map<GameMode, ManualActivityEntry[]>();
@@ -303,14 +296,14 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
     const catalogsByMode = Object.fromEntries(
       GAME_MODE_VALUES.map((mode) => [mode, catalogs.get(mode) ?? metadataStore.tasks ?? []])
     );
-    const completionsByMode = Object.fromEntries(
-      GAME_MODE_VALUES.map((mode) => [mode, readModeTaskCompletions(mode)])
+    const progressByMode = Object.fromEntries(
+      GAME_MODE_VALUES.map((mode) => [mode, tarkovStore.getModeProgressData(mode)])
     );
     const delta = computeEftLogsImportDelta({
       events: seasonalSafe,
       selection,
       catalogsByMode,
-      completionsByMode,
+      progressByMode,
     });
     return { delta, selection };
   }
@@ -356,7 +349,7 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
       ...delta.newStarted.map((task) => ({
         task,
         status: 'started' as const,
-        action: 'uncomplete' as const,
+        action: 'active' as const,
       })),
     ];
   }

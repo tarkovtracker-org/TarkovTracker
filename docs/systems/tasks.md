@@ -211,8 +211,9 @@ gates can be disabled; unknown data stays locked. Required status `complete|fail
 either terminal outcome. A story route permits **independent gates AND (quest prerequisites
 OR recorded progress in an explicitly wired chapter)**. Chapter order never grants access.
 For Preserve a Valuable Piece, eligibility alone does not prove Cut Down to the Root was
-accepted. An imported EFT start or explicit in-game availability confirmation is required;
-a reset invalidates the confirmation even when the reset device runs behind. A terminal Jaeger
+accepted. An imported EFT start or explicit in-game availability confirmation is required.
+Live sync records a trusted start even when the task is already accepted in Tracker.
+A reset invalidates the confirmation even when the reset device runs behind. A terminal Jaeger
 status closes the route. The five-second game delay is informational because the tracker does
 not have an authoritative acceptance clock.
 Other active prerequisites allow the planning fallback for legacy rows with unknown acceptance.

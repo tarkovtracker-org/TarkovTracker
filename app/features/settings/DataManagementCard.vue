@@ -2087,13 +2087,6 @@
   const eftLogsFailedCount = computed(
     () => eftLogsEffectiveEvents.value.filter((event) => event.status === 'failed').length
   );
-  function readModeTaskCompletions(mode: GameMode) {
-    const stateCompletions = tarkovStore.$state?.[mode]?.taskCompletions;
-    if (stateCompletions) return stateCompletions;
-    if (mode === GAME_MODES.PVP) return tarkovStore.getPvPProgressData?.()?.taskCompletions;
-    if (mode === GAME_MODES.PVE) return tarkovStore.getPvEProgressData?.()?.taskCompletions;
-    return undefined;
-  }
   const eftLogsDelta = computed(() => {
     const catalogsByMode = Object.fromEntries(
       GAME_MODE_VALUES.map((mode) => [
@@ -2101,15 +2094,15 @@
         getEftLogsCatalogTasks ? getEftLogsCatalogTasks(mode) : (metadataStore.tasks ?? []),
       ])
     );
-    const completionsByMode = Object.fromEntries(
-      GAME_MODE_VALUES.map((mode) => [mode, readModeTaskCompletions(mode)])
+    const progressByMode = Object.fromEntries(
+      GAME_MODE_VALUES.map((mode) => [mode, tarkovStore.getModeProgressData(mode)])
     );
     return computeEftLogsImportDelta({
       events: eftLogsPreview.value?.events ?? [],
       selection: eftLogsSelection.value,
       targetMode: eftLogsTargetMode.value,
       catalogsByMode,
-      completionsByMode,
+      progressByMode,
     });
   });
   const eftLogsAvailableVersions = computed(() => eftLogsPreview.value?.availableVersions ?? []);

@@ -2,11 +2,16 @@ import { configuredTraderUnlockTaskIds, GAME_MODE_VALUES, type GameMode } from '
 import { selectEftImportEvents, type EftLogImportSelection } from '@/utils/eftLogImportSelection';
 import { isEligibleImportEvent, type EftQuestImportEvent } from '@/utils/eftLogQuestParser';
 import {
+  hasImportedAcceptance,
+  importedAcceptanceSignature,
+} from '@/utils/shiftingBalanceAcceptance';
+import {
   isTaskActive,
   isTaskComplete,
   isTaskFailed,
   type RawTaskCompletion,
 } from '@/utils/taskStatus';
+import type { UserProgressData } from '@/types/progress';
 import type { Task } from '@/types/tarkov';
 export interface EftLogDeltaTask {
   id: string;
@@ -20,21 +25,34 @@ export interface EftLogImportDelta {
   alreadySyncedCount: number;
   totalNewChanges: number;
 }
+type ModeImportProgress = {
+  taskCompletions?: Record<string, RawTaskCompletion>;
+  taskAvailability?: UserProgressData['taskAvailability'];
+};
 export interface ComputeEftLogsImportDeltaParams {
   events: EftQuestImportEvent[];
   selection: EftLogImportSelection;
   targetMode?: GameMode;
   catalogsByMode: Partial<Record<GameMode, readonly Task[]>>;
-  completionsByMode: Partial<Record<GameMode, Record<string, RawTaskCompletion> | undefined>>;
+  progressByMode: Partial<Record<GameMode, ModeImportProgress>>;
 }
 const VALID_MODES = new Set<string>(GAME_MODE_VALUES);
 const isAlreadySynced = (
-  status: EftQuestImportEvent['status'],
-  current: RawTaskCompletion | undefined
+  { questId, status }: EftQuestImportEvent,
+  progress: ModeImportProgress | undefined
 ) => {
+  const completions = progress?.taskCompletions ?? {};
+  const current = completions[questId];
   if (isTaskComplete(current)) return true;
   if (status === 'failed') return isTaskFailed(current);
-  return status === 'started' && isTaskActive(current);
+  if (status !== 'started' || !isTaskActive(current)) return false;
+  return (
+    !importedAcceptanceSignature(questId) ||
+    hasImportedAcceptance(questId, {
+      completions,
+      confirmations: progress?.taskAvailability,
+    })
+  );
 };
 const canImportTask = (
   event: EftQuestImportEvent,
@@ -50,7 +68,7 @@ export function computeEftLogsImportDelta({
   selection,
   targetMode,
   catalogsByMode,
-  completionsByMode,
+  progressByMode,
 }: ComputeEftLogsImportDeltaParams): EftLogImportDelta {
   const newCompleted: EftLogDeltaTask[] = [];
   const newStarted: EftLogDeltaTask[] = [];
@@ -80,8 +98,7 @@ export function computeEftLogsImportDelta({
       name: nameMap.get(event.questId) ?? event.questId,
       mode,
     };
-    const current = completionsByMode[mode]?.[event.questId];
-    if (isAlreadySynced(event.status, current)) alreadySyncedCount++;
+    if (isAlreadySynced(event, progressByMode[mode])) alreadySyncedCount++;
     else changes[event.status].push(entry);
   }
   return {

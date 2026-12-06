@@ -802,7 +802,12 @@ describe('useEftLogsImport', () => {
   });
   it('records separate acceptance evidence when an EFT log starts the Jaeger branch', async () => {
     const taskId = TASK_ID_REGISTRY.CUT_DOWN_TO_THE_ROOT;
-    metadataStore.tasks = [{ id: taskId }];
+    metadataStore.tasks = [
+      {
+        id: taskId,
+        otherRequirements: [{ type: 'dialogue', id: 'talk', traders: ['jaeger'] }],
+      },
+    ];
     const composable = await loadComposable();
     await composable.parseFile(new File([startedLog(taskId)], 'notifications.log'));
     await composable.confirmImport('pvp');

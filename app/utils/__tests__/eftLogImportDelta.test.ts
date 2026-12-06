@@ -44,12 +44,14 @@ describe('computeEftLogsImportDelta', () => {
       selection: createEftLogImportSelection(events),
       targetMode: 'pvp',
       catalogsByMode,
-      completionsByMode: {
+      progressByMode: {
         pvp: {
-          q1: { complete: true },
-          q3: { complete: false, active: true },
-          q5: { complete: false },
-          q6: { complete: false, active: false },
+          taskCompletions: {
+            q1: { complete: true },
+            q3: { complete: false, active: true },
+            q5: { complete: false },
+            q6: { complete: false, active: false },
+          },
         },
       },
     });
@@ -77,11 +79,13 @@ describe('computeEftLogsImportDelta', () => {
       selection: createEftLogImportSelection(events),
       targetMode: 'pvp',
       catalogsByMode,
-      completionsByMode: {
+      progressByMode: {
         pvp: {
-          q1: { complete: true },
-          q2: { complete: false, failed: true },
-          q4: { complete: false, failed: true },
+          taskCompletions: {
+            q1: { complete: true },
+            q2: { complete: false, failed: true },
+            q4: { complete: false, failed: true },
+          },
         },
       },
     });
@@ -104,7 +108,7 @@ describe('computeEftLogsImportDelta', () => {
       selection,
       targetMode: 'pve',
       catalogsByMode,
-      completionsByMode: {
+      progressByMode: {
         pvp: {},
         pve: {},
       },
@@ -122,7 +126,7 @@ describe('computeEftLogsImportDelta', () => {
       selection: createEftLogImportSelection(events),
       targetMode: 'pvp',
       catalogsByMode,
-      completionsByMode: { pvp: {} },
+      progressByMode: { pvp: {} },
     });
     expect(delta.totalNewChanges).toBe(0);
     expect(delta.alreadySyncedCount).toBe(0);

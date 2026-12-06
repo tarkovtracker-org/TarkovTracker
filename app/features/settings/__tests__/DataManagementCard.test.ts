@@ -312,8 +312,8 @@ vi.mock('@/stores/useMetadata', () => {
 vi.mock('@/stores/useTarkov', () => ({
   useTarkovStore: () => ({
     getCurrentGameMode: () => tarkovStoreState.currentMode,
-    getPvEProgressData: () => ({}),
-    getPvPProgressData: () => ({ taskCompletions: tarkovStoreState.pvpCompletions }),
+    getModeProgressData: (mode: string) =>
+      mode === 'pvp' ? { taskCompletions: tarkovStoreState.pvpCompletions } : {},
     getTarkovUid: () => tarkovStoreState.tarkovUid,
     setTarkovUid: tarkovStoreState.setTarkovUid,
     get $state() {
