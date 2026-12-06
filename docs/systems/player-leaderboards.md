@@ -37,7 +37,7 @@ nickname changes.
 
 Cloudflare R2 is the sole source for these links. In production, the
 `tarkovtracker-leaderboard` bucket serves the public object at
-[`leaderboards-data.tarkovtracker.org/twitch-channels.json`](https://leaderboards-data.tarkovtracker.org/twitch-channels.json).
+[live Twitch mapping](https://leaderboards-data.tarkovtracker.org/twitch-channels.json).
 To change it, download the current object, edit it, and upload the replacement
 at the bucket root as `twitch-channels.json`. Each upload replaces the entire
 mapping. Remove a key to remove one link, or upload `{}` to clear all links.
