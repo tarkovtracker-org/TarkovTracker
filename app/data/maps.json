@@ -2,6 +2,19 @@
   "customs": {
     "svg": {
       "file": "Customs.svg",
+      "satellite": {
+        "tilePath": "https://assets.tarkov.dev/maps/customs_0.16/main/{z}/{x}/{y}.png",
+        "floorTilePaths": {
+          "2nd Floor": "https://assets.tarkov.dev/maps/customs_0.16/2nd/{z}/{x}/{y}.png",
+          "3rd Floor": "https://assets.tarkov.dev/maps/customs_0.16/3rd/{z}/{x}/{y}.png",
+          "4th Floor": "https://assets.tarkov.dev/maps/customs_0.16/4th/{z}/{x}/{y}.png",
+          "Underground": "https://assets.tarkov.dev/maps/customs_0.16/underground/{z}/{x}/{y}.png"
+        },
+        "attribution": {
+          "name": "Shebuka",
+          "url": "https://github.com/Shebuka"
+        }
+      },
       "attribution": {
         "name": "Shebuka",
         "url": "https://github.com/the-hideout/tarkov-dev-svg-maps/"
@@ -21,6 +34,18 @@
   "factory": {
     "svg": {
       "file": "Factory.svg",
+      "satellite": {
+        "tilePath": "https://assets.tarkov.dev/maps/factory/main/{z}/{x}/{y}.png",
+        "floorTilePaths": {
+          "Tunnels": "https://assets.tarkov.dev/maps/factory/tunnels/{z}/{x}/{y}.png",
+          "2nd Floor": "https://assets.tarkov.dev/maps/factory/2nd/{z}/{x}/{y}.png",
+          "3rd Floor": "https://assets.tarkov.dev/maps/factory/3rd/{z}/{x}/{y}.png"
+        },
+        "attribution": {
+          "name": "Shebuka",
+          "url": "https://github.com/Shebuka"
+        }
+      },
       "attribution": {
         "name": "Shebuka",
         "url": "https://github.com/the-hideout/tarkov-dev-svg-maps/"
@@ -40,6 +65,18 @@
   "groundzero": {
     "svg": {
       "file": "GroundZero.svg",
+      "satellite": {
+        "tilePath": "https://assets.tarkov.dev/maps/groundzero/main_summer/{z}/{x}/{y}.png",
+        "floorTilePaths": {
+          "2nd Floor": "https://assets.tarkov.dev/maps/groundzero/2nd/{z}/{x}/{y}.png",
+          "3rd Floor": "https://assets.tarkov.dev/maps/groundzero/3rd/{z}/{x}/{y}.png",
+          "Garage": "https://assets.tarkov.dev/maps/groundzero/garage/{z}/{x}/{y}.png"
+        },
+        "attribution": {
+          "name": "Shebuka",
+          "url": "https://github.com/Shebuka"
+        }
+      },
       "attribution": {
         "name": "Shebuka",
         "url": "https://github.com/the-hideout/tarkov-dev-svg-maps/"
@@ -145,6 +182,13 @@
   "interchange": {
     "svg": {
       "file": "Interchange.svg",
+      "satellite": {
+        "tilePath": "https://assets.tarkov.dev/maps/interchange/main/{z}/{x}/{y}.png",
+        "attribution": {
+          "name": "Shebuka",
+          "url": "https://github.com/Shebuka"
+        }
+      },
       "attribution": {
         "name": "Shebuka",
         "url": "https://github.com/the-hideout/tarkov-dev-svg-maps/"
@@ -242,6 +286,16 @@
   "reserve": {
     "svg": {
       "file": "Reserve.svg",
+      "satellite": {
+        "tilePath": "https://assets.tarkov.dev/maps/reserve/main/{z}/{x}/{y}.png",
+        "floorTilePaths": {
+          "Bunkers": "https://assets.tarkov.dev/maps/reserve/bunkers/{z}/{x}/{y}.png"
+        },
+        "attribution": {
+          "name": "Shebuka",
+          "url": "https://github.com/Shebuka"
+        }
+      },
       "attribution": {
         "name": "Shebuka",
         "url": "https://github.com/the-hideout/tarkov-dev-svg-maps/"
@@ -266,6 +320,13 @@
   "shoreline": {
     "svg": {
       "file": "Shoreline.svg",
+      "satellite": {
+        "tilePath": "https://assets.tarkov.dev/maps/shoreline/main_summer/{z}/{x}/{y}.png",
+        "attribution": {
+          "name": "Shebuka",
+          "url": "https://github.com/Shebuka"
+        }
+      },
       "attribution": {
         "name": "Shebuka",
         "url": "https://github.com/the-hideout/tarkov-dev-svg-maps/"

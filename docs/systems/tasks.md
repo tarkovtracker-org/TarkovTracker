@@ -444,10 +444,13 @@ not invented when data is missing. Refresh both sections in the overlay; the app
 
 ## Map markers, legend, and sizing
 
-Map artwork credits are stored with each source in `app/data/maps.json` and shown on the map
-as a link to its creator. Woods opens with the drawing and offers a Satellite toggle. The
-satellite tiles use the drawing's map projection, so switching styles preserves the viewport
-and the quest and extract markers.
+The map links to the creator of the active artwork using the credits in
+[`app/data/maps.json`](../../app/data/maps.json). Maps with a `satellite` entry open with the
+drawing and offer a Satellite toggle on floors with imagery. Satellite mode uses a shared basemap
+and a raster floor overlay when one is configured. The drawing remains visible on floors without
+imagery or after a failed basemap load, and it fills raster gaps where drawing coverage is available.
+Moving back to a supported floor restores the selected style. Both styles use the same map
+projection, viewport, quest markers and extracts.
 
 `app/features/maps/utils/markerGlyphs.ts` draws 30 px pins anchored at their tips. PMC, Scav,
 co-op and transit use distinct glyphs. Shared and unknown extracts share the exit glyph but

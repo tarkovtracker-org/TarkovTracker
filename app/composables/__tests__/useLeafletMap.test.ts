@@ -44,11 +44,19 @@ const mockSvgOverlay = {
   addTo: vi.fn().mockReturnThis(),
   getElement: vi.fn(() => lastSvgElement),
 };
-const mockTileLayer = {
+const createMockTileLayer = () => ({
   addTo: vi.fn().mockReturnThis(),
   on: vi.fn().mockReturnThis(),
   off: vi.fn().mockReturnThis(),
+  setOpacity: vi.fn().mockReturnThis(),
+  setZIndex: vi.fn().mockReturnThis(),
   setUrl: vi.fn(),
+});
+const mockTileLayer = createMockTileLayer();
+const emitTileEvent = (event: string, layer = mockTileLayer) => {
+  const handler = layer.on.mock.calls.findLast(([name]) => name === event)?.[1];
+  expect(handler).toBeTypeOf('function');
+  handler();
 };
 vi.mock('leaflet', () => ({
   default: {
@@ -791,12 +799,10 @@ describe('useLeafletMap', () => {
       expect(result.satelliteActive.value).toBe(false);
       expect(result.artworkAttribution.value).toEqual(mapsData.woods.svg.attribution);
       expect(leaflet.tileLayer).not.toHaveBeenCalled();
-      const emitTileEvent = (event: string) => {
-        const handler = mockTileLayer.on.mock.calls.findLast(([name]) => name === event)?.[1];
-        expect(handler).toBeTypeOf('function');
-        handler();
-      };
       const failedAttempt = result.toggleSatellite();
+      expect(result.satelliteToggleDisabled.value).toBe(true);
+      await result.toggleSatellite();
+      expect(leaflet.tileLayer).toHaveBeenCalledTimes(1);
       expect(leaflet.tileLayer).toHaveBeenCalledWith(
         mapsData.woods.svg.satellite.tilePath,
         expect.objectContaining({ pane: 'mapBackground' })
@@ -816,10 +822,7 @@ describe('useLeafletMap', () => {
       expect(result.satelliteActive.value).toBe(true);
       expect(result.satelliteLoadFailed.value).toBe(false);
       expect(result.artworkAttribution.value).toEqual(mapsData.woods.svg.satellite.attribution);
-      const restoreDrawing = result.toggleSatellite();
-      expect(result.satelliteToggleDisabled.value).toBe(true);
       await result.toggleSatellite();
-      await restoreDrawing;
       expect(result.satelliteActive.value).toBe(false);
       expect(result.satelliteToggleDisabled.value).toBe(false);
       expect(result.artworkAttribution.value).toEqual(mapsData.woods.svg.attribution);
@@ -828,6 +831,72 @@ describe('useLeafletMap', () => {
       expect(result.extractLayer.value).toBe(extracts);
       expect(mockMapInstance.fitBounds).toHaveBeenCalledTimes(initialFitCount);
       expect(leaflet.map).toHaveBeenCalledTimes(1);
+      wrapper.unmount();
+    });
+    it('keeps the satellite basemap when the upper floor has no tiles in view', async () => {
+      const { default: leaflet } = await import('leaflet');
+      const { svg } = mapsData.customs;
+      const map = {
+        id: 'customs',
+        name: 'Customs',
+        normalizedName: 'customs',
+        svg,
+      } as unknown as TarkovMap;
+      const { result, wrapper } = await mountUseLeafletMap(map, '2nd Floor');
+      const drawing = result.svgLayer.value;
+      const floorTiles = createMockTileLayer();
+      vi.mocked(leaflet.tileLayer)
+        .mockReturnValueOnce(mockTileLayer as unknown as ReturnType<typeof leaflet.tileLayer>)
+        .mockReturnValueOnce(floorTiles as unknown as ReturnType<typeof leaflet.tileLayer>);
+      const activating = result.toggleSatellite();
+      expect(leaflet.tileLayer).toHaveBeenNthCalledWith(
+        1,
+        svg.satellite.tilePath,
+        expect.anything()
+      );
+      expect(leaflet.tileLayer).toHaveBeenNthCalledWith(
+        2,
+        svg.satellite.floorTilePaths['2nd Floor'],
+        expect.anything()
+      );
+      emitTileEvent('tileload');
+      expect(result.satelliteActive.value).toBe(false);
+      await waitFor(() => result.satelliteActive.value);
+      await activating;
+      expect(result.satelliteActive.value).toBe(true);
+      expect(result.satelliteLoadFailed.value).toBe(false);
+      expect(floorTiles.setZIndex).toHaveBeenCalledWith(3);
+      expect(floorTiles.setOpacity).toHaveBeenLastCalledWith(1);
+      expect(result.svgLayer.value).toBe(drawing);
+      await result.toggleSatellite();
+      expect(result.svgLayer.value).toBe(drawing);
+      wrapper.unmount();
+    });
+    it('cancels a pending basemap on a drawing-only floor and resumes on return', async () => {
+      const { default: leaflet } = await import('leaflet');
+      const { svg } = mapsData.interchange;
+      const map = {
+        id: 'interchange',
+        name: 'Interchange',
+        normalizedName: 'interchange',
+        svg,
+      } as TarkovMap;
+      const { result, wrapper } = await mountUseLeafletMap(map);
+      const activating = result.toggleSatellite();
+      result.setFloor('2nd Floor');
+      await nextTick();
+      await activating;
+      expect(result.satelliteAvailable.value).toBe(false);
+      expect(result.satelliteActive.value).toBe(false);
+      expect(mockMapInstance.removeLayer).toHaveBeenCalledWith(mockTileLayer);
+      expect(result.svgLayer.value).toBeTruthy();
+      expect(result.artworkAttribution.value).toEqual(svg.attribution);
+      result.setFloor(svg.defaultFloor);
+      await nextTick();
+      expect(leaflet.tileLayer).toHaveBeenCalledTimes(2);
+      emitTileEvent('tileload');
+      await waitFor(() => result.satelliteActive.value);
+      expect(result.artworkAttribution.value).toEqual(svg.satellite.attribution);
       wrapper.unmount();
     });
     it('initializes tile maps with the configured default floor and tileSize', async () => {

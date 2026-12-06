@@ -3,7 +3,7 @@ import { effectScope, nextTick, ref, shallowRef } from 'vue';
 import maps from '@/data/maps.json';
 import { useRaidPositionMarker } from '@/features/maps/composables/useRaidPositionMarker';
 import type { RaidPositionSession } from '@/features/maps/composables/useRaidPosition';
-import type { TarkovMap } from '@/types/tarkov';
+import type { MapSvgConfig, TarkovMap } from '@/types/tarkov';
 import type L from 'leaflet';
 function setupMarker() {
   const scope = effectScope();
@@ -19,7 +19,11 @@ function setupMarker() {
     floor.value = value;
   });
   const panTo = vi.fn();
-  const map = { id: 'ground-zero', name: 'Ground Zero', svg: maps.groundzero.svg } as TarkovMap;
+  const map = {
+    id: 'ground-zero',
+    name: 'Ground Zero',
+    svg: maps.groundzero.svg as unknown as MapSvgConfig,
+  } as TarkovMap;
   const instance = {
     panTo,
     project: ({ lat, lng }: L.LatLngLiteral) => ({ x: -lat, y: -lng }),

@@ -8,7 +8,7 @@ import {
 import { useLeafletMapControls } from '@/features/maps/composables/useLeafletMapControls';
 import { getExtractGlyphKind } from '@/features/maps/utils/markerGlyphs';
 import extractRuleFixture from '@/utils/__tests__/fixtures/extractRuleData.json';
-import type { TarkovMap } from '@/types/tarkov';
+import type { MapSvgConfig, TarkovMap } from '@/types/tarkov';
 const { mockTarkovApiFetch } = vi.hoisted(() => ({ mockTarkovApiFetch: vi.fn() }));
 vi.mock('@/utils/tarkovApiFetch', () => ({ tarkovApiFetch: mockTarkovApiFetch }));
 afterEach(() => {
@@ -108,7 +108,7 @@ describe('useLeafletMapControls', () => {
       map: ref({
         id: '653e6760052c01c1c805532f',
         name: 'Ground Zero',
-        svg: maps.groundzero.svg,
+        svg: maps.groundzero.svg as unknown as MapSvgConfig,
         extracts: [native, foreign, { ...foreign, position: undefined }],
         transits: [transit, { ...transit, id: 'bad', position: foreign.position }],
       } as TarkovMap),
