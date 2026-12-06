@@ -54,7 +54,7 @@
             </p>
             <div class="mt-1 flex flex-wrap gap-x-2 gap-y-1 text-xs">
               <button
-                v-for="task in getEntryTasks(entry.metadata).slice(0, 3)"
+                v-for="task in getVisibleTasks(entry.id, entry.metadata)"
                 :key="task.id"
                 class="text-surface-300 hover:text-primary-400 text-[11px] underline decoration-dotted underline-offset-2 transition-colors"
                 @click="navigateToTask(task.id)"
@@ -62,11 +62,30 @@
                 {{ metadataStore.getTaskById(task.id)?.name ?? task.id }}
                 <span class="text-surface-400">{{ getStateLabel(task.state) }}</span>
               </button>
+              <button
+                v-if="getEntryTasks(entry.metadata).length > taskPreviewLimit"
+                type="button"
+                :aria-expanded="expandedEntries.has(entry.id)"
+                class="text-surface-300 hover:text-primary-400 text-[11px] underline decoration-dotted underline-offset-2 transition-colors"
+                @click="toggleEntry(entry.id)"
+              >
+                {{
+                  expandedEntries.has(entry.id)
+                    ? t('activity_log.show_less')
+                    : t('activity_log.more_count', {
+                        count: getEntryTasks(entry.metadata).length - taskPreviewLimit,
+                      })
+                }}
+              </button>
               <span
-                v-if="getRemainingTaskCount(entry.metadata) > 0"
+                v-if="getUnrecordedTaskCount(entry.metadata) > 0"
                 class="text-surface-400 text-[10px]"
               >
-                {{ t('activity_log.more_count', { count: getRemainingTaskCount(entry.metadata) }) }}
+                {{
+                  t('activity_log.details_unavailable', {
+                    count: getUnrecordedTaskCount(entry.metadata),
+                  })
+                }}
               </span>
             </div>
           </div>
@@ -95,16 +114,27 @@
   const router = useRouter();
   const { t, locale } = useI18n({ useScope: 'global' });
   const entries = computed(() => activityLogStore.allEntries);
+  const taskPreviewLimit = 3;
+  const expandedEntries = reactive(new Set<string>());
   const getEntryTasks = (entryMeta: unknown): ApiTaskUpdate[] => {
     if (!entryMeta || typeof entryMeta !== 'object') return [];
     const meta = entryMeta as ApiUpdateMeta;
     if (!Array.isArray(meta.tasks)) return [];
     return meta.tasks;
   };
-  const getRemainingTaskCount = (entryMeta: unknown): number => {
+  const getVisibleTasks = (entryId: string, entryMeta: unknown): ApiTaskUpdate[] => {
+    const tasks = getEntryTasks(entryMeta);
+    return expandedEntries.has(entryId) ? tasks : tasks.slice(0, taskPreviewLimit);
+  };
+  const toggleEntry = (entryId: string) => {
+    if (!expandedEntries.delete(entryId)) expandedEntries.add(entryId);
+  };
+  const getUnrecordedTaskCount = (entryMeta: unknown): number => {
     if (!entryMeta || typeof entryMeta !== 'object') return 0;
-    const shown = Math.min(3, getEntryTasks(entryMeta).length);
-    return Math.max(0, countApiTaskUpdates(entryMeta as ApiUpdateMeta) - shown);
+    return Math.max(
+      0,
+      countApiTaskUpdates(entryMeta as ApiUpdateMeta) - getEntryTasks(entryMeta).length
+    );
   };
   const getStateLabel = (state: ApiTaskUpdate['state']): string => {
     const icons: Record<ApiTaskUpdate['state'], string> = {
