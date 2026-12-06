@@ -37,15 +37,11 @@ export const getCurrentTaskStatusForRequirement = (
   if (isUnlockable) return 'available';
   return 'not_started';
 };
-const hasExplicitAcceptance = (completion: RawTaskCompletion): boolean =>
-  typeof completion === 'object' && completion !== null && Object.hasOwn(completion, 'active');
 const acceptsActiveRequirement = (completion: RawTaskCompletion): boolean =>
   isTaskActive(completion) || isTaskComplete(completion);
-const rejectsActiveRequirement = (completion: RawTaskCompletion): boolean =>
-  isTaskFailed(completion) || hasExplicitAcceptance(completion);
 const activeRequirementMet = (completion: RawTaskCompletion, isUnlockable: boolean): boolean => {
   if (acceptsActiveRequirement(completion)) return true;
-  if (rejectsActiveRequirement(completion)) return false;
+  if (isTaskFailed(completion)) return false;
   return isUnlockable;
 };
 const requirementChecks = {

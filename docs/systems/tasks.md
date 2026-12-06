@@ -115,14 +115,14 @@ button (`TaskMapVisibilityToggles`) for the separate map-view-only hidden state
 (`mapHiddenTaskIds`, keyed by task ID, so it applies on every map); it uses a distinct icon so it
 is not confused with the eye.
 
-- All, Active, Available and Locked move hidden tasks into a collapsed "Hidden tasks (N)" section
+- All, Available and Locked move hidden tasks into a collapsed "Hidden tasks (N)" section
   (`MapHiddenTasksSection` with `variant="list"`) whose Unhide all clears them.
 - Completed and Failed list hidden tasks normally, as does any search, so every hidden task stays
   findable. A deep-linked task is never hidden (`getListHiddenTaskIds` in
   `app/features/tasks/hiddenTasks.ts`).
 - The map shows exactly what the list shows: a hidden task draws no markers and leaves the
   completed-objectives notice count, except where the list shows it (search, Completed, Failed, a
-  deep link). Hidden tasks leave the All, Active, Available and Locked status and trader counts;
+  deep link). Hidden tasks leave the All, Available and Locked status and trader counts;
   Completed and Failed counts still include them (`useTaskCounts`).
 - Needed Items drops the user's own objectives of hidden tasks from every tab and count until the
   task is completed; completed (not failed) hidden tasks stay on the Completed tab. Hiding is
@@ -148,7 +148,7 @@ values stay unknown, including for `== 0`. Unknown gates stay locked and share e
 across cards and recommendations. Finish/fail conditions do not become start gates.
 
 Story gates use recorded objectives or the producer's tutorial baseline. Missing mode-scoped
-chapters/objectives become unknown. Mark available, accept, complete, fail, implied prerequisite
+chapters/objectives become unknown. Mark available, complete, fail, implied prerequisite
 completion and EFT imports record the relevant story objective. An explicitly accepted, completed,
 manually failed or confirmed-available task proves its supported gates. Automatic branch failure does not. Repair
 backfills ordinary objectives after the latest unmark without fabricating baseline timestamps.
@@ -216,8 +216,8 @@ Live sync records a trusted start even when the task is already accepted in Trac
 A reset invalidates the confirmation even when the reset device runs behind. A terminal Jaeger
 status closes the route. The five-second game delay is informational because the tracker does
 not have an authoritative acceptance clock.
-Other active prerequisites allow the planning fallback for legacy rows with unknown acceptance.
-Explicitly inactive rows cannot use that fallback.
+Other active prerequisites allow planning when the prerequisite is available. Explicit
+acceptance remains recorded separately for integrations.
 
 Eligibility and caches use the selected mode. An isolated profile uses its own metadata and
 progress and ignores superseded requests. Required core/objective failures are fatal;
@@ -263,10 +263,10 @@ revoke an existing build or change the public response contract.
 
 ### Presentation and ordering
 
-EFT starts and integrations can record a task as Active. Available and Active task cards both
-offer Complete. Completion, failure and a neutral reset clear acceptance. Undo restores prior
-acceptance, including unknown acceptance and alternatives affected by completion. The team All
-view includes active and available teammates under Needed by.
+The Available view lists unfinished quests the player can work on. EFT starts and integrations
+can record acceptance for API consumers. The tracker uses the same Available view and Complete
+action for quests with or without a recorded start. Completion, failure and a neutral reset clear
+acceptance. Undo restores prior acceptance, including alternatives affected by completion.
 
 Cards show a short collapsed blocker list and shared requirement explanations. Expanded rows
 put blockers first and group equivalent trader gates. Show story routes as independent

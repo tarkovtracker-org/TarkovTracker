@@ -44,7 +44,6 @@
     locked: 'available',
     complete: 'uncomplete',
     hotwheels: null,
-    active: 'complete',
     available: 'complete',
   };
   const ACTION_LABELS: Record<ActionButtonState, { key: string; fallback: string } | null> = {
@@ -52,7 +51,6 @@
     locked: { key: 'page.tasks.questcard.available_button', fallback: 'Available' },
     complete: { key: 'page.tasks.questcard.uncomplete_button', fallback: 'Mark Uncompleted' },
     hotwheels: null,
-    active: { key: 'common.complete', fallback: 'Complete' },
     available: { key: 'common.complete', fallback: 'Complete' },
   };
   const ACTION_COLORS: Record<ActionButtonState, 'neutral' | 'success'> = {
@@ -60,7 +58,6 @@
     locked: 'neutral',
     complete: 'neutral',
     hotwheels: 'success',
-    active: 'success',
     available: 'success',
   };
   const ACTION_CLASSES: Record<ActionButtonState, string> = {
@@ -68,7 +65,6 @@
     locked: '',
     complete: '',
     hotwheels: '',
-    active: 'px-3 font-semibold',
     available: 'px-3 font-semibold',
   };
   const props = defineProps<{

@@ -24,6 +24,7 @@ export interface UseTaskDeepLinkReturn {
   highlightObjective: (objectiveId: string) => Promise<void>;
   cleanup: () => void;
 }
+type TaskStatus = 'available' | 'locked' | 'completed' | 'failed';
 export function useTaskDeepLink({
   filteredTasks,
   leafletMapRef,
@@ -36,7 +37,7 @@ export function useTaskDeepLink({
   const progressStore = useProgressStore();
   const { trackFocusedTaskVisible } = useDashboardFocusAnalytics();
   const { tasks } = storeToRefs(metadataStore);
-  const { unlockedTasks } = storeToRefs(progressStore);
+  const { tasksCompletions, unlockedTasks, tasksFailed } = storeToRefs(progressStore);
   const pinnedTaskId = ref<string | null>(null);
   const highlightTimeout = ref<ReturnType<typeof setTimeout> | null>(null);
   const objectiveHighlightTimeout = ref<ReturnType<typeof setTimeout> | null>(null);
@@ -48,16 +49,10 @@ export function useTaskDeepLink({
     pinnedTaskId.value = null;
   };
   const lightkeeperTraderId = computed(() => metadataStore.getTraderByName('lightkeeper')?.id);
-  const linkedTaskStatus = (taskId: string) => {
-    const userView = preferencesStore.getTaskUserView;
-    // Teammates may have different statuses, so the aggregate view must include every status.
-    if (userView === 'all') {
-      if (!preferencesStore.getShowAllFilter) preferencesStore.setShowAllFilter(true);
-      return 'all';
-    }
-    const status = progressStore.getTaskStatus(userView, taskId);
-    if (status !== 'incomplete') return status;
-    return unlockedTasks.value[taskId]?.[userView] ? 'available' : 'locked';
+  const getTaskStatus = (taskId: string): TaskStatus => {
+    if (tasksFailed.value[taskId]?.self) return 'failed';
+    if (tasksCompletions.value[taskId]?.self) return 'completed';
+    return unlockedTasks.value[taskId]?.self ? 'available' : 'locked';
   };
   const highlightTask = (taskElement: HTMLElement) => {
     taskElement.classList.add(
@@ -236,7 +231,7 @@ export function useTaskDeepLink({
       }
       const currentSecondaryView = preferencesStore.getTaskSecondaryView;
       if (currentSecondaryView !== 'all') {
-        const status = linkedTaskStatus(taskId);
+        const status = getTaskStatus(taskId);
         if (currentSecondaryView !== status) {
           preferencesStore.setTaskSecondaryView(status);
         }

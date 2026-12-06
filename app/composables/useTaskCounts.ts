@@ -3,15 +3,19 @@ import { usePreferencesStore } from '@/stores/usePreferences';
 import { useProgressStore } from '@/stores/useProgress';
 import { useTarkovStore } from '@/stores/useTarkov';
 import { isAllUsersView } from '@/types/taskFilter';
-import { matchesAllUsersView, type TeamTaskStatus } from '@/utils/allUsersTaskStatus';
+import {
+  getAllUsersCountStatus,
+  matchesAllUsersView,
+  type TeamTaskStatus,
+} from '@/utils/allUsersTaskStatus';
 import { perfEnd, perfStart } from '@/utils/perf';
 import type { Task } from '@/types/tarkov';
 import type { TaskSecondaryView } from '@/types/taskFilter';
 const HIDDEN_TASK_COUNTED_VIEWS: ReadonlySet<TaskSecondaryView> = new Set(['completed', 'failed']);
-type TaskCountStatus = 'active' | 'available' | 'locked' | 'completed' | 'failed';
+type TaskCountStatus = 'available' | 'locked' | 'completed' | 'failed';
 type TaskStatusCounts = Record<'all' | TaskCountStatus, number>;
 type TaskCountResult = { statuses: readonly TaskCountStatus[] };
-type TaskLifecycleStatus = 'active' | 'completed' | 'failed' | 'incomplete';
+type TaskLifecycleStatus = 'completed' | 'failed' | 'incomplete';
 type TaskCountFilterContext = {
   showKappa: boolean;
   showLightkeeper: boolean;
@@ -26,7 +30,6 @@ const TASK_STATUS_TO_COUNT_STATUS: Record<
   Exclude<TaskLifecycleStatus, 'incomplete'>,
   TaskCountStatus
 > = {
-  active: 'active',
   completed: 'completed',
   failed: 'failed',
 };
@@ -69,24 +72,6 @@ const resolveUnstartedTaskStatus = (
   if (isUnlocked) return 'available';
   return 'locked';
 };
-const ALL_USERS_COUNT_STATUSES: readonly TaskCountStatus[] = [
-  'available',
-  'active',
-  'completed',
-  'failed',
-  'locked',
-];
-/**
- * All-users chips are independent membership tests rather than one exclusive
- * bucket, so a task available to one teammate and active for another is counted
- * under both. Sharing `matchesAllUsersView` with the filters keeps each badge
- * equal to the number of tasks its own view renders.
- */
-const resolveAllUsersTaskStatuses = (
-  statuses: TeamTaskStatus[],
-  isInvalid: boolean
-): readonly TaskCountStatus[] =>
-  ALL_USERS_COUNT_STATUSES.filter((status) => matchesAllUsersView(status, statuses, isInvalid));
 const resolveUserTaskStatus = (
   status: TaskLifecycleStatus,
   isUnlocked: boolean,
@@ -129,7 +114,6 @@ export function useTaskCounts() {
     return {
       teamId,
       isUnlocked: progressStore.unlockedTasks?.[taskId]?.[teamId] === true,
-      isActive: status === 'active',
       isCompleted: status === 'completed',
       isFailed: status === 'failed',
     };
@@ -140,8 +124,8 @@ export function useTaskCounts() {
     const relevantTeamIds = visibleTeamIds.filter((teamId) => matchesViewFaction(task, teamId));
     if (relevantTeamIds.length === 0) return null;
     const statuses = relevantTeamIds.map((teamId) => getTeamTaskStatus(task.id, teamId));
-    const isInvalid = isTaskInvalid(task.id, 'all', relevantTeamIds);
-    return { statuses: resolveAllUsersTaskStatuses(statuses, isInvalid) };
+    const status = getAllUsersCountStatus(statuses, isTaskInvalid(task.id, 'all', visibleTeamIds));
+    return { statuses: status ? [status] : [] };
   };
   const getUserTaskCount = (task: Task, userView: string): TaskCountResult | null => {
     if (!matchesViewFaction(task, userView)) return null;
@@ -176,7 +160,7 @@ export function useTaskCounts() {
     isAllUsers: boolean,
     visibleTeamIds: string[]
   ): TaskStatusCounts => {
-    const counts = { all: 0, active: 0, available: 0, locked: 0, completed: 0, failed: 0 };
+    const counts = { all: 0, available: 0, locked: 0, completed: 0, failed: 0 };
     const hiddenTaskIds = new Set(preferencesStore.getHiddenTaskIds);
     for (const task of tasks) {
       if (!isTaskIncluded(task, taskFilterContext)) continue;
@@ -238,7 +222,7 @@ export function useTaskCounts() {
             : matchesAllUsersView(
                 secondaryView,
                 taskStatuses,
-                isTaskInvalid(task.id, 'all', relevantTeamIds)
+                isTaskInvalid(task.id, 'all', visibleTeamIds)
               );
         if (shouldCount) counts[traderId]++;
       } else {
@@ -246,7 +230,6 @@ export function useTaskCounts() {
         if (taskFaction !== 'Any' && taskFaction !== userFaction) continue;
         const isUnlocked = progressStore.unlockedTasks?.[task.id]?.[userView] === true;
         const status = progressStore.getTaskStatus(userView, task.id);
-        const isActive = status === 'active';
         const isCompleted = status === 'completed';
         const isFailed = status === 'failed';
         let shouldCount = false;
@@ -256,14 +239,11 @@ export function useTaskCounts() {
             break;
           case 'available':
             if (isTaskInvalid(task.id, userView)) continue;
-            shouldCount = isUnlocked && !isActive && !isCompleted && !isFailed;
-            break;
-          case 'active':
-            shouldCount = isActive;
+            shouldCount = isUnlocked && !isCompleted && !isFailed;
             break;
           case 'locked':
             if (isTaskInvalid(task.id, userView)) continue;
-            shouldCount = !isActive && !isCompleted && !isFailed && !isUnlocked;
+            shouldCount = !isCompleted && !isFailed && !isUnlocked;
             break;
           case 'completed':
             shouldCount = isCompleted && !isFailed;

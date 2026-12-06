@@ -548,10 +548,10 @@ describe('active prerequisite requirements', () => {
   it('keeps legacy incomplete prerequisites available for active requirements', () => {
     expect(availabilityFor({ prerequisite: { complete: false, failed: false } })).toBe(true);
   });
-  it('does not infer acceptance from an explicit inactive state', () => {
+  it('keeps the planning fallback for explicitly inactive ordinary prerequisites', () => {
     expect(
       availabilityFor({ prerequisite: { active: false, complete: false, failed: false } })
-    ).toBe(false);
+    ).toBe(true);
   });
   it('accepts explicitly active and completed prerequisites', () => {
     expect(
