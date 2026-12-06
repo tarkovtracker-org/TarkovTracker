@@ -66,6 +66,7 @@ const defaultProgressData: UserProgressData = {
   traders: {},
   skills: {},
   prestigeLevel: 0,
+  prestigeStartedAt: 0,
   progressEpoch: 0,
   skillOffsets: {},
   storyChapters: {},
@@ -178,6 +179,7 @@ const getCurrentData = (state: UserState): UserProgressData => {
       traders: {},
       skills: {},
       prestigeLevel: 0,
+      prestigeStartedAt: 0,
       progressEpoch: 0,
       skillOffsets: {},
       storyChapters: {},
@@ -417,7 +419,10 @@ export const actions = {
   },
   setPrestigeLevel(this: UserState, level: number) {
     const currentData = getCurrentData(this);
-    currentData.prestigeLevel = Math.max(0, Math.min(6, level)); // Clamp 0-6
+    const nextLevel = Math.max(0, Math.min(6, level)); // Clamp 0-6
+    // A start time describes one run; a level change without an archive invalidates it.
+    if (currentData.prestigeLevel !== nextLevel) currentData.prestigeStartedAt = 0;
+    currentData.prestigeLevel = nextLevel;
   },
   setSkillOffset(this: UserState, skillName: string, offset: number) {
     const currentData = getCurrentData(this);

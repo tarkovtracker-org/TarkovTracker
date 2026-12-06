@@ -7,6 +7,7 @@ import {
   sanitizeManualActivityHistory,
   sanitizeOwnedProgressData,
   sanitizeOwnedUserState,
+  sanitizePrestigeStartedAt,
 } from '@/utils/progressSanitizers';
 describe('sanitizeOwnedProgressData', () => {
   it('still bounds oversized confirmation maps during standalone imports', () => {
@@ -47,6 +48,21 @@ describe('sanitizeOwnedProgressData', () => {
     expect(sanitizeOwnedProgressData({}).taskAvailability).toEqual({});
     expect(sanitizeOwnedProgressData({ taskAvailability: [] }).taskAvailability).toEqual({});
   });
+  it('keeps whole-millisecond prestige start times and always sends the key', () => {
+    expect(sanitizeOwnedProgressData({ prestigeStartedAt: 1764950400123.9 })).toMatchObject({
+      prestigeStartedAt: 1764950400123,
+    });
+    expect(sanitizeOwnedProgressData({})).toHaveProperty('prestigeStartedAt', 0);
+  });
+  it.each([-5, Number.NaN, Number.POSITIVE_INFINITY, '1764950400000', null])(
+    'treats an invalid prestige start time %s as unset',
+    (value) => {
+      expect(sanitizePrestigeStartedAt(value)).toBe(0);
+    }
+  );
+  it('clamps prestige start times to the safe integer range like the database', () => {
+    expect(sanitizePrestigeStartedAt(1e30)).toBe(Number.MAX_SAFE_INTEGER);
+  });
   it('drops legacy XP offsets and tarkov.dev payloads while preserving canonical fields', () => {
     const result = sanitizeOwnedProgressData({
       apiUpdateHistory: [{ at: 100, id: 'update-1', source: 'api' }],
@@ -77,6 +93,7 @@ describe('sanitizeOwnedProgressData', () => {
       manualActivityEpoch: 0,
       pmcFaction: 'USEC',
       prestigeLevel: 2,
+      prestigeStartedAt: 0,
       progressEpoch: 5,
       skillOffsets: { Endurance: 3 },
       skills: { Endurance: 10 },
