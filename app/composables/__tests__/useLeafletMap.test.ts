@@ -798,8 +798,12 @@ describe('useLeafletMap', () => {
       );
       expect(result.satelliteActive.value).toBe(true);
       expect(result.artworkAttribution.value).toEqual(mapsData.woods.svg.satellite.attribution);
+      const restoreDrawing = result.toggleSatellite();
+      expect(result.satelliteToggleDisabled.value).toBe(true);
       await result.toggleSatellite();
+      await restoreDrawing;
       expect(result.satelliteActive.value).toBe(false);
+      expect(result.satelliteToggleDisabled.value).toBe(false);
       expect(result.artworkAttribution.value).toEqual(mapsData.woods.svg.attribution);
       expect(result.mapInstance.value).toBe(instance);
       expect(result.objectiveLayer.value).toBe(objectives);

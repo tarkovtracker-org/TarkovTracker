@@ -48,6 +48,7 @@ export interface UseLeafletMapReturn {
   svgLayer: ShallowRef<L.SVGOverlay | null>;
   satelliteAvailable: ComputedRef<boolean>;
   satelliteActive: ComputedRef<boolean>;
+  satelliteToggleDisabled: ComputedRef<boolean>;
   artworkAttribution: ComputedRef<MapTileConfig['attribution']>;
   toggleSatellite: () => Promise<void>;
   /** Objective markers layer group */
@@ -225,6 +226,7 @@ export function useLeafletMap(options: UseLeafletMapOptions): UseLeafletMapRetur
   const leaflet = shallowRef<typeof L | null>(null);
   const selectedFloor = ref<string>('');
   const isLoading = ref(false);
+  const isRestoringDrawing = ref(false);
   const isIdle = ref(false);
   const svgLayer = shallowRef<L.SVGOverlay | null>(null);
   const tileLayer = shallowRef<L.TileLayer | null>(null);
@@ -333,6 +335,7 @@ export function useLeafletMap(options: UseLeafletMapOptions): UseLeafletMapRetur
   });
   const satelliteAvailable = computed(() => Boolean(satelliteConfig.value));
   const satelliteActive = computed(() => satelliteAvailable.value && tileLayer.value !== null);
+  const satelliteToggleDisabled = computed(() => isLoading.value || isRestoringDrawing.value);
   const artworkAttribution = computed(() => {
     if (satelliteActive.value) return satelliteConfig.value?.attribution;
     return getTileConfig()?.attribution ?? getSvgConfig()?.attribution;
@@ -897,14 +900,22 @@ export function useLeafletMap(options: UseLeafletMapOptions): UseLeafletMapRetur
       await loadStandardMapSvg(leaflet.value, initToken, loadToken);
     }
   }
+  async function restoreDrawing(library: typeof import('leaflet')): Promise<void> {
+    if (satelliteToggleDisabled.value) return;
+    isRestoringDrawing.value = true;
+    try {
+      await loadStandardMapSvg(library, undefined, createMapLayerLoadToken());
+    } finally {
+      isRestoringDrawing.value = false;
+    }
+  }
   async function toggleSatellite(): Promise<void> {
     const config = satelliteConfig.value;
     const library = leaflet.value;
     if (!config || !library) return;
-    const token = createMapLayerLoadToken();
     // Swap only the background. The map CRS, viewport, and marker groups are shared.
-    if (satelliteActive.value) return loadStandardMapSvg(library, undefined, token);
-    return loadTileMap(library, config, undefined, token);
+    if (satelliteActive.value) return restoreDrawing(library);
+    return loadTileMap(library, config, undefined, createMapLayerLoadToken());
   }
   /** Restore a saved view or fit the bounds, remembering only fitted views for resize refits. */
   function applyInitialView(instance: L.Map, bounds: L.LatLngBoundsExpression): void {
@@ -1053,6 +1064,7 @@ export function useLeafletMap(options: UseLeafletMapOptions): UseLeafletMapRetur
     svgLayer,
     satelliteAvailable,
     satelliteActive,
+    satelliteToggleDisabled,
     artworkAttribution,
     toggleSatellite,
     objectiveLayer,
