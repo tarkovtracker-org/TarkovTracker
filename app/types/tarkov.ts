@@ -397,6 +397,10 @@ export interface MapExtract {
   /** i18n key for tracker-supplied extracts, which have no upstream localized name */
   nameKey?: string;
 }
+interface MapArtworkAttribution {
+  name: string;
+  url: string;
+}
 export interface MapSvgConfig {
   file: string;
   floors: string[];
@@ -410,6 +414,11 @@ export interface MapSvgConfig {
   stackFloors?: boolean;
   minZoom?: number;
   maxZoom?: number;
+  attribution?: MapArtworkAttribution;
+  /** Alternate tiles calibrated to the same bounds and projection as this single-floor drawing. */
+  satellite?: Pick<MapTileConfig, 'tilePath' | 'tileSize'> & {
+    attribution: MapArtworkAttribution;
+  };
 }
 export interface MapFloorGroup {
   labelKey: string;
@@ -430,7 +439,7 @@ export interface MapTileConfig {
   floorTilePaths?: Record<string, string>;
   floorGroups?: MapFloorGroup[];
   elevationKey?: string;
-  attribution?: { name: string; url: string };
+  attribution?: MapArtworkAttribution;
 }
 export interface MapBossSpawnLocation {
   name: string;

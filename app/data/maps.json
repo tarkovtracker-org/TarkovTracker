@@ -2,6 +2,10 @@
   "customs": {
     "svg": {
       "file": "Customs.svg",
+      "attribution": {
+        "name": "Shebuka",
+        "url": "https://github.com/the-hideout/tarkov-dev-svg-maps/"
+      },
       "floors": ["Ground_Level", "2nd Floor", "3rd Floor", "4th Floor", "Underground"],
       "defaultFloor": "Ground_Level",
       "coordinateRotation": 180,
@@ -17,6 +21,10 @@
   "factory": {
     "svg": {
       "file": "Factory.svg",
+      "attribution": {
+        "name": "Shebuka",
+        "url": "https://github.com/the-hideout/tarkov-dev-svg-maps/"
+      },
       "floors": ["Tunnels", "Ground_Floor", "2nd Floor", "3rd Floor"],
       "defaultFloor": "Ground_Floor",
       "coordinateRotation": 90,
@@ -32,6 +40,10 @@
   "groundzero": {
     "svg": {
       "file": "GroundZero.svg",
+      "attribution": {
+        "name": "Shebuka",
+        "url": "https://github.com/the-hideout/tarkov-dev-svg-maps/"
+      },
       "floors": ["Ground_Level", "2nd Floor", "3rd Floor", "Garage"],
       "defaultFloor": "Ground_Level",
       "coordinateRotation": 180,
@@ -133,6 +145,10 @@
   "interchange": {
     "svg": {
       "file": "Interchange.svg",
+      "attribution": {
+        "name": "Shebuka",
+        "url": "https://github.com/the-hideout/tarkov-dev-svg-maps/"
+      },
       "floors": ["Ground_Level", "2nd Floor", "3rd Floor"],
       "defaultFloor": "Ground_Level",
       "coordinateRotation": 180,
@@ -148,6 +164,10 @@
   "lab": {
     "tile": {
       "tilePath": "https://assets.tarkov.dev/maps/labs_v4/1st/{z}/{x}/{y}.png",
+      "attribution": {
+        "name": "Tarkov.dev",
+        "url": "https://tarkov.dev/"
+      },
       "floorTilePaths": {
         "Technical": "https://assets.tarkov.dev/maps/labs_v4/technical/{z}/{x}/{y}.png",
         "First_Level": "https://assets.tarkov.dev/maps/labs_v4/1st/{z}/{x}/{y}.png",
@@ -170,6 +190,10 @@
   "labyrinth": {
     "tile": {
       "tilePath": "https://assets.tarkov.dev/maps/labyrinth/main/{z}/{x}/{y}.png",
+      "attribution": {
+        "name": "Tarkov.dev",
+        "url": "https://tarkov.dev/"
+      },
       "coordinateRotation": 270,
       "transform": [2.115, 85.5, 2.115, 128],
       "bounds": [
@@ -183,6 +207,10 @@
   "lighthouse": {
     "svg": {
       "file": "Lighthouse.svg",
+      "attribution": {
+        "name": "Shebuka",
+        "url": "https://github.com/the-hideout/tarkov-dev-svg-maps/"
+      },
       "floors": ["Ground_Level"],
       "defaultFloor": "Ground_Level",
       "coordinateRotation": 180,
@@ -214,6 +242,10 @@
   "reserve": {
     "svg": {
       "file": "Reserve.svg",
+      "attribution": {
+        "name": "Shebuka",
+        "url": "https://github.com/the-hideout/tarkov-dev-svg-maps/"
+      },
       "floors": ["Bunkers", "Ground_Level"],
       "defaultFloor": "Ground_Level",
       "coordinateRotation": 180,
@@ -234,6 +266,10 @@
   "shoreline": {
     "svg": {
       "file": "Shoreline.svg",
+      "attribution": {
+        "name": "Shebuka",
+        "url": "https://github.com/the-hideout/tarkov-dev-svg-maps/"
+      },
       "floors": ["Ground_Level", "2nd Floor", "3rd Floor", "Underground"],
       "defaultFloor": "Ground_Level",
       "coordinateRotation": 180,
@@ -249,6 +285,10 @@
   "streetsoftarkov": {
     "svg": {
       "file": "StreetsOfTarkov.svg",
+      "attribution": {
+        "name": "Shebuka",
+        "url": "https://github.com/the-hideout/tarkov-dev-svg-maps/"
+      },
       "floors": ["Ground_Level", "2nd Floor", "3rd Floor", "4th Floor", "5th Floor", "Underground"],
       "defaultFloor": "Ground_Level",
       "coordinateRotation": 180,
@@ -264,6 +304,10 @@
   "terminal": {
     "svg": {
       "file": "Terminal.svg",
+      "attribution": {
+        "name": "Shebuka",
+        "url": "https://github.com/the-hideout/tarkov-dev-svg-maps/"
+      },
       "floors": ["Ground_Level", "2nd Floor"],
       "defaultFloor": "Ground_Level",
       "coordinateRotation": 180,
@@ -282,6 +326,17 @@
   "woods": {
     "svg": {
       "file": "Woods.svg",
+      "attribution": {
+        "name": "Shebuka",
+        "url": "https://github.com/the-hideout/tarkov-dev-svg-maps/"
+      },
+      "satellite": {
+        "tilePath": "https://assets.tarkov.dev/maps/woods/main_0.16/{z}/{x}/{y}.png",
+        "attribution": {
+          "name": "Shebuka",
+          "url": "https://github.com/Shebuka"
+        }
+      },
       "floors": ["Ground_Level"],
       "defaultFloor": "Ground_Level",
       "coordinateRotation": 180,

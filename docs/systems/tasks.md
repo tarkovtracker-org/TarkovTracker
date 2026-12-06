@@ -437,6 +437,11 @@ not invented when data is missing. Refresh both sections in the overlay; the app
 
 ## Map markers, legend, and sizing
 
+Map artwork credits are stored with each source in `app/data/maps.json` and shown on the map
+as a link to its creator. Woods opens with the drawing and offers a Satellite toggle. The
+satellite tiles use the drawing's map projection, so switching styles preserves the viewport
+and the quest and extract markers.
+
 `app/features/maps/utils/markerGlyphs.ts` draws 30 px pins anchored at their tips. PMC, Scav,
 co-op and transit use distinct glyphs. Shared and unknown extracts share the exit glyph but
 keep their classification and colors. Names show on hover, tap, zoom or Always show names.

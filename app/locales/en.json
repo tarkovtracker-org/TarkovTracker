@@ -926,7 +926,8 @@
     }
   },
   "maps": {
-    "artwork_credit": "Map tiles by {name}",
+    "basemap_credit": "By: {name}",
+    "satellite_view": "Satellite",
     "floor_groups": {
       "label": "Deck group",
       "main_decks": "Main Decks",
