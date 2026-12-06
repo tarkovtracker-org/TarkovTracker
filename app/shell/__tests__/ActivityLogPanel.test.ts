@@ -74,12 +74,10 @@ describe('ActivityLogPanel', () => {
     const toggle = wrapper.get('button[aria-expanded="false"]');
     expect(toggle.text()).toBe('activity_log.more_count:{"count":1}');
     expect(wrapper.text()).not.toContain('task-e');
-
     await toggle.trigger('click');
     expect(toggle.attributes('aria-expanded')).toBe('true');
     expect(toggle.text()).toBe('activity_log.show_less');
     expect(wrapper.text()).toContain('task-e');
-
     await toggle.trigger('click');
     expect(toggle.attributes('aria-expanded')).toBe('false');
     expect(wrapper.text()).not.toContain('task-e');
