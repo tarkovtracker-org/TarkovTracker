@@ -40,6 +40,8 @@ const preferenceState = reactive({
   showNonSpecialTasks: true,
   taskPrimaryView: 'all',
   taskSecondaryView: 'all',
+  taskUserView: 'self',
+  showAllFilter: true,
 });
 const setHideNonKappaTasks = vi.fn((value: boolean) => {
   preferenceState.hideNonKappaTasks = value;
@@ -58,6 +60,9 @@ const setTaskPrimaryView = vi.fn((value: string) => {
 });
 const setTaskSecondaryView = vi.fn((value: string) => {
   preferenceState.taskSecondaryView = value;
+});
+const setShowAllFilter = vi.fn((value: boolean) => {
+  preferenceState.showAllFilter = value;
 });
 const tasksCompletions = ref<Record<string, Record<string, boolean>>>({});
 const tasksFailed = ref<Record<string, Record<string, boolean>>>({});
@@ -78,6 +83,8 @@ describe('useTaskDeepLink', () => {
     preferenceState.showNonSpecialTasks = true;
     preferenceState.taskPrimaryView = 'all';
     preferenceState.taskSecondaryView = 'all';
+    preferenceState.taskUserView = 'self';
+    preferenceState.showAllFilter = true;
     tasksCompletions.value = {};
     tasksFailed.value = {};
     unlockedTasks.value = {};
@@ -124,6 +131,13 @@ describe('useTaskDeepLink', () => {
         get getTaskSecondaryView() {
           return preferenceState.taskSecondaryView;
         },
+        get getTaskUserView() {
+          return preferenceState.taskUserView;
+        },
+        get getShowAllFilter() {
+          return preferenceState.showAllFilter;
+        },
+        setShowAllFilter,
         setHideNonKappaTasks,
         setOnlyTasksWithRequiredKeys,
         setShowLightkeeperTasks,
@@ -280,6 +294,34 @@ describe('useTaskDeepLink', () => {
     expect(trackFocusedTaskVisible).toHaveBeenCalledWith('task-visible');
     expect(replace).toHaveBeenCalledWith({ query: { status: 'all' } });
   });
+  it.each(['teammate', 'all'])(
+    'focuses a link in the %s view when self already completed it',
+    async (view) => {
+      metadataTasks.value = [{ id: 'team-task', name: 'Team Task' }];
+      preferenceState.taskUserView = view;
+      preferenceState.taskSecondaryView = 'locked';
+      preferenceState.showAllFilter = false;
+      tasksCompletions.value = { 'team-task': { self: true } };
+      unlockedTasks.value = { 'team-task': { teammate: true } };
+      applyRouteQuery({ task: 'team-task' });
+      const taskElement = document.createElement('div');
+      taskElement.id = 'task-team-task';
+      document.body.appendChild(taskElement);
+      const expected = view === 'all' ? 'all' : 'available';
+      const { useTaskDeepLink } = await import('@/composables/useTaskDeepLink');
+      const link = useTaskDeepLink({
+        filteredTasks: computed(() =>
+          preferenceState.taskSecondaryView === expected ? metadataTasks.value : []
+        ),
+        leafletMapRef: ref(null),
+      });
+      await link.handleTaskQueryParam();
+      expect(setTaskSecondaryView).toHaveBeenCalledWith(expected);
+      expect(link.pinnedTaskId.value).toBe('team-task');
+      if (view === 'all') expect(setShowAllFilter).toHaveBeenCalledWith(true);
+      link.cleanup();
+    }
+  );
   it.each(['locked', 'completed', 'failed'] as const)(
     'keeps a %s task focused after query cleanup synchronizes the status filter',
     async (status) => {

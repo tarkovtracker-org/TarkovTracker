@@ -7,6 +7,7 @@ import { useProgressStore } from '@/stores/useProgress';
 import { getQueryString } from '@/utils/routeHelpers';
 import { isTaskListPath, TASK_ROUTE_PATHS } from '@/utils/taskRouteView';
 import type { Task } from '@/types/tarkov';
+import type { TaskSecondaryView } from '@/types/taskFilter';
 export type UseTaskDeepLinkOptions = {
   filteredTasks: Ref<Task[]>;
   leafletMapRef: Ref<{
@@ -24,7 +25,6 @@ export interface UseTaskDeepLinkReturn {
   highlightObjective: (objectiveId: string) => Promise<void>;
   cleanup: () => void;
 }
-type TaskStatus = 'available' | 'locked' | 'completed' | 'failed';
 export function useTaskDeepLink({
   filteredTasks,
   leafletMapRef,
@@ -49,10 +49,15 @@ export function useTaskDeepLink({
     pinnedTaskId.value = null;
   };
   const lightkeeperTraderId = computed(() => metadataStore.getTraderByName('lightkeeper')?.id);
-  const getTaskStatus = (taskId: string): TaskStatus => {
-    if (tasksFailed.value[taskId]?.self) return 'failed';
-    if (tasksCompletions.value[taskId]?.self) return 'completed';
-    return unlockedTasks.value[taskId]?.self ? 'available' : 'locked';
+  const getTaskStatus = (taskId: string): TaskSecondaryView => {
+    const userView = preferencesStore.getTaskUserView;
+    if (userView === 'all') {
+      if (!preferencesStore.getShowAllFilter) preferencesStore.setShowAllFilter(true);
+      return 'all';
+    }
+    if (tasksFailed.value[taskId]?.[userView]) return 'failed';
+    if (tasksCompletions.value[taskId]?.[userView]) return 'completed';
+    return unlockedTasks.value[taskId]?.[userView] ? 'available' : 'locked';
   };
   const highlightTask = (taskElement: HTMLElement) => {
     taskElement.classList.add(

@@ -275,7 +275,7 @@
   import { buildTarkovDevProfileUrl } from '@/utils/tarkovDevProfileUrl';
   import { projectTaskIdentityProgress } from '@/utils/taskIdentityReadModel';
   import { projectDuplicateObjectiveProgress } from '@/utils/taskNormalization';
-  import { getCompletionFlags, type RawTaskCompletion } from '@/utils/taskStatus';
+  import { getCompletionFlags, isTaskActive, type RawTaskCompletion } from '@/utils/taskStatus';
   import { filterTasksByTypeSettings, type TaskTypeFilterOptions } from '@/utils/taskTypeFilters';
   import type {
     AchievementRow,
@@ -845,7 +845,12 @@
     )
   );
   const isTaskLocked = (taskId: string): boolean => {
-    if (isTaskSuccessful(taskId) || isTaskFailed(taskId)) return false;
+    if (
+      isTaskSuccessful(taskId) ||
+      isTaskFailed(taskId) ||
+      isTaskActive(taskCompletions.value[taskId] as RawTaskCompletion)
+    )
+      return false;
     return profileTaskEvaluations.value[taskId]?.profile?.available !== true;
   };
   const normalizedTaskCompletions = computed<

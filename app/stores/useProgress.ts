@@ -187,16 +187,26 @@ export const useProgressStore = defineStore('progress', () => {
     perfEnd(perfTimer, { tasks: tasks.length, teams: teamIds.length });
     return evaluations;
   });
-  const unlockedTasks = computed(() =>
-    Object.fromEntries(
+  const unlockedTasks = computed(() => {
+    const completionsByTeamId = new Map(
+      Object.entries(visibleTeamStores.value).map(([teamId, store]) => [
+        teamId,
+        getGameModeData(store)?.taskCompletions,
+      ])
+    );
+    return Object.fromEntries(
       Object.entries(taskEvaluations.value).map(([taskId, users]) => [
         taskId,
         Object.fromEntries(
-          Object.entries(users).map(([userId, evaluation]) => [userId, evaluation.available])
+          Object.entries(users).map(([teamId, evaluation]) => [
+            teamId,
+            // A recorded start keeps the quest actionable even if earlier progress was not imported.
+            evaluation.available || isTaskActive(completionsByTeamId.get(teamId)?.[taskId]),
+          ])
         ),
       ])
-    )
-  );
+    );
+  });
   const objectiveCompletions = computed(() => {
     const perfTimer = perfStart('[Progress] objectiveCompletions', {
       objectives: metadataStore.objectives.length,

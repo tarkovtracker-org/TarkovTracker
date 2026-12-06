@@ -147,6 +147,20 @@ describe('useProgressStore', () => {
     expect(store.getTaskStatus('self', 'task-1')).toBe('incomplete');
     expect(store.getTaskStatus('teammate-1', 'task-1')).toBe('incomplete');
   });
+  it('keeps a recorded start available despite missing prerequisite progress', async () => {
+    setupMocks({
+      selfCompletions: { 'task-1': { active: true, complete: false, failed: false } },
+      tasks: [
+        { id: 'task-1', minPlayerLevel: 20 },
+        { id: 'task-2', minPlayerLevel: 20 },
+      ],
+    });
+    const { useProgressStore } = await import('@/stores/useProgress');
+    const store = useProgressStore();
+    expect(store.taskEvaluations['task-1']?.self?.available).toBe(false);
+    expect(store.unlockedTasks['task-1']?.self).toBe(true);
+    expect(store.unlockedTasks['task-2']?.self).toBe(false);
+  });
   it('treats boolean teammate completions as completed', async () => {
     setupMocks({
       selfCompletions: { 'task-1': { complete: false, failed: false } },
