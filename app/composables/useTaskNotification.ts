@@ -209,7 +209,7 @@ export function useTaskNotification(): TaskNotificationReturn {
         if (context.task?.objectives) {
           handleTaskObjectives(context.task.objectives, 'setTaskObjectiveComplete');
         }
-        failAlternatives(context.task?.alternatives);
+        failAlternatives(metadataStore.alternativeTasks[context.event.taskId]);
         raiseToMinLevel(context.task?.minPlayerLevel);
         showUndoStatus(context, 'page.tasks.questcard.undo_uncomplete');
       },
@@ -243,6 +243,7 @@ export function useTaskNotification(): TaskNotificationReturn {
     const handler = undoHandlers[event.action];
     if (!handler) return;
     const task = tasks.value.find(({ id }) => id === event.taskId);
+    const alternatives = metadataStore.alternativeTasks[event.taskId];
     const context: UndoContext = {
       event,
       task,
@@ -250,7 +251,7 @@ export function useTaskNotification(): TaskNotificationReturn {
       previousConfirmation:
         event.action === 'active' && event.statusWrite ? captureAvailability(task) : undefined,
       alternativeAcceptances: captureAlternativeAcceptances(
-        event.action === 'complete' ? task?.alternatives : undefined
+        event.action === 'complete' ? alternatives : undefined
       ),
       releaseStoryObjectives: () =>
         releaseRecordedStoryObjectives({
@@ -262,7 +263,7 @@ export function useTaskNotification(): TaskNotificationReturn {
     };
     const { taskId, statusWrite } = event;
     const previousStatuses = new Map(
-      [taskId, ...(task?.alternatives ?? [])].map((id) => [id, currentStatusTimestamp(id)])
+      [taskId, ...(alternatives ?? [])].map((id) => [id, currentStatusTimestamp(id)])
     );
     const writtenStatuses = () =>
       statusWrite

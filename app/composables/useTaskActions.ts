@@ -176,8 +176,10 @@ export function useTaskActions(
   };
   const taskStatusTimestamp = (id: string) =>
     tarkovStore.getCurrentProgressData().taskCompletions?.[id]?.timestamp;
-  const captureAlternativeStatus = (task: Task) =>
-    new Map((task.alternatives ?? []).map((id) => [id, taskStatusTimestamp(id)]));
+  const captureAlternativeStatus = (taskId: string) =>
+    new Map(
+      (metadataStore.alternativeTasks[taskId] ?? []).map((id) => [id, taskStatusTimestamp(id)])
+    );
   const recordStatusWrite = (
     write: TaskStatusWrite,
     taskId: string,
@@ -196,7 +198,7 @@ export function useTaskActions(
     const taskName = getTaskName(currentTask, () => t('common.task', 'Task'));
     const recordedStoryObjectives = recordImpliedStoryObjectives(tarkovStore, currentTask);
     const statusWrite: TaskStatusWrite = {};
-    const alternativeStatus = captureAlternativeStatus(currentTask);
+    const alternativeStatus = captureAlternativeStatus(currentTask.id);
     if (!isUndo) {
       emitAction({
         taskId: currentTask.id,
@@ -233,7 +235,7 @@ export function useTaskActions(
     const wasManualFail = getWasManualFail(currentTask.id, wasFailed);
     const action = getUncompleteAction(wasFailed);
     const statusWrite: TaskStatusWrite = {};
-    const alternativeStatus = captureAlternativeStatus(currentTask);
+    const alternativeStatus = captureAlternativeStatus(currentTask.id);
     if (!isUndo) {
       emitAction({
         taskId: currentTask.id,

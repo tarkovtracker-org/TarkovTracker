@@ -83,6 +83,7 @@ const preferencesStoreMock = {
   setHideCompletedMapObjectives: vi.fn(),
 };
 const metadataStoreMock = reactive({
+  alternativeTasks: {},
   tasks: [defaultTask],
   currentGameMode: 'pvp' as GameMode,
   loading: false,

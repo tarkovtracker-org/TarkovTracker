@@ -24,6 +24,8 @@ describe('computeEftLogsImportDelta', () => {
       task('q2', 'Checking'),
       task('q3', 'Delivery'),
       task('q4', 'Stirrup'),
+      task('q5', 'Legacy task'),
+      task('q6', 'Inactive task'),
     ],
     pve: [task('q1', 'Debut (PvE)')],
     seasonal: [],
@@ -34,6 +36,8 @@ describe('computeEftLogsImportDelta', () => {
       event('q2', 'completed'), // new completed
       event('q3', 'started'), // already active
       event('q4', 'started'), // new started
+      event('q5', 'started'), // legacy acceptance is unknown
+      event('q6', 'started'), // explicitly inactive
     ];
     const delta = computeEftLogsImportDelta({
       events,
@@ -43,16 +47,22 @@ describe('computeEftLogsImportDelta', () => {
       completionsByMode: {
         pvp: {
           q1: { complete: true },
-          q3: { complete: false },
+          q3: { complete: false, active: true },
+          q5: { complete: false },
+          q6: { complete: false, active: false },
         },
       },
     });
     expect(delta).toEqual({
       newCompleted: [{ id: 'q2', name: 'Checking', mode: 'pvp' }],
-      newStarted: [{ id: 'q4', name: 'Stirrup', mode: 'pvp' }],
+      newStarted: [
+        { id: 'q4', name: 'Stirrup', mode: 'pvp' },
+        { id: 'q5', name: 'Legacy task', mode: 'pvp' },
+        { id: 'q6', name: 'Inactive task', mode: 'pvp' },
+      ],
       newFailed: [],
       alreadySyncedCount: 2,
-      totalNewChanges: 2,
+      totalNewChanges: 4,
     });
   });
   it('ignores failed events on already completed or failed tasks, and allows restarting failed tasks', () => {

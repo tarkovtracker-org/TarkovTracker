@@ -61,12 +61,16 @@ const createTarkovStore = (options: {
     }),
   });
 };
-const setup = async (tasks: Task[], options: Parameters<typeof createTarkovStore>[0] = {}) => {
+const setup = async (
+  tasks: Task[],
+  options: Parameters<typeof createTarkovStore>[0] = {},
+  alternativeTasks = Object.fromEntries(tasks.map(({ id, alternatives }) => [id, alternatives]))
+) => {
   setActivePinia(createPinia());
   sessionUser.id = 'owner-a';
   sessionUser.loggedIn = true;
   const tarkovStore = createTarkovStore(options);
-  const metadataStore = { tasks };
+  const metadataStore = { tasks, alternativeTasks };
   vi.resetModules();
   vi.doMock('@/stores/useTarkov', () => ({
     useTarkovStore: () => tarkovStore,
@@ -288,14 +292,16 @@ describe('useTaskNotification', () => {
       };
       const id = task.id;
       const completedTask: Task = completesAlternative
-        ? { id: 'alternative', name: 'Alternative', alternatives: [id] }
+        ? { id: 'alternative', name: 'Alternative' }
         : task;
       const progress = state.pvp;
       const requirements = otherRequirementsSignature(task)!;
       progressActions.confirmTaskAvailability.call(state, id, requirements);
-      const { notification, tarkovStore, stop } = await setup([task, completedTask], {
-        progressData: progress,
-      });
+      const { notification, tarkovStore, stop } = await setup(
+        [task, completedTask],
+        { progressData: progress },
+        completesAlternative ? { [completedTask.id]: [id] } : {}
+      );
       tarkovStore.setTaskActive.mockImplementation((taskId: string) =>
         progressActions.setTaskActive.call(state, taskId)
       );

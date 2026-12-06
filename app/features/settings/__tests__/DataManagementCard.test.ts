@@ -175,7 +175,10 @@ const {
   },
   tarkovStoreState: {
     currentMode: 'pvp' as 'pvp' | 'pve' | 'seasonal',
-    pvpCompletions: {} as Record<string, { complete?: boolean; failed?: boolean }>,
+    pvpCompletions: {} as Record<
+      string,
+      { active?: boolean; complete?: boolean; failed?: boolean }
+    >,
     setTarkovUid: vi.fn<(uid: number | null) => void>(),
     tarkovUid: null as number | null,
     prestigeLevels: { pvp: 0, pve: 0, seasonal: 0 },
@@ -2225,7 +2228,7 @@ describe('DataManagementCard', () => {
     expect(summary.text()).toContain('settings.log_import.already_up_to_date');
     tarkovStoreState.pvpCompletions = {
       '61604635c725987e815b1a46': { complete: true },
-      '5ac2426c86f774138762edfe': { complete: false },
+      '5ac2426c86f774138762edfe': { complete: false, active: true },
     };
     const caughtUpWrapper = createWrapper({ view: 'imports' });
     expect(caughtUpWrapper.get('[data-testid="eft-logs-delta-summary"]').text()).toContain(

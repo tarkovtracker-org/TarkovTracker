@@ -39,6 +39,7 @@ const preferenceState = reactive({
   onlyTasksWithRequiredKeys: true,
   showLightkeeperTasks: true,
   showNonSpecialTasks: true,
+  showAllFilter: true,
   taskPrimaryView: 'all',
   taskSecondaryView: 'all',
   taskUserView: 'self',
@@ -54,6 +55,9 @@ const setShowLightkeeperTasks = vi.fn((value: boolean) => {
 });
 const setShowNonSpecialTasks = vi.fn((value: boolean) => {
   preferenceState.showNonSpecialTasks = value;
+});
+const setShowAllFilter = vi.fn((value: boolean) => {
+  preferenceState.showAllFilter = value;
 });
 const setTaskPrimaryView = vi.fn((value: string) => {
   preferenceState.taskPrimaryView = value;
@@ -79,6 +83,7 @@ describe('useTaskDeepLink', () => {
     preferenceState.onlyTasksWithRequiredKeys = true;
     preferenceState.showLightkeeperTasks = true;
     preferenceState.showNonSpecialTasks = true;
+    preferenceState.showAllFilter = true;
     preferenceState.taskPrimaryView = 'all';
     preferenceState.taskSecondaryView = 'all';
     preferenceState.taskUserView = 'self';
@@ -123,6 +128,9 @@ describe('useTaskDeepLink', () => {
         get getShowNonSpecialTasks() {
           return preferenceState.showNonSpecialTasks;
         },
+        get getShowAllFilter() {
+          return preferenceState.showAllFilter;
+        },
         get getTaskPrimaryView() {
           return preferenceState.taskPrimaryView;
         },
@@ -136,6 +144,7 @@ describe('useTaskDeepLink', () => {
         setOnlyTasksWithRequiredKeys,
         setShowLightkeeperTasks,
         setShowNonSpecialTasks,
+        setShowAllFilter,
         setTaskPrimaryView,
         setTaskSecondaryView,
       }),
@@ -331,6 +340,29 @@ describe('useTaskDeepLink', () => {
     await taskDeepLink.handleTaskQueryParam();
     expect(setTaskSecondaryView).toHaveBeenCalledWith('active');
     expect(taskDeepLink.pinnedTaskId.value).toBe('teammate-active');
+    taskDeepLink.cleanup();
+  });
+  it('focuses an aggregate link when All is hidden and the task is only available', async () => {
+    metadataTasks.value = [{ id: 'team-available', name: 'Available to the team' }];
+    preferenceState.taskUserView = 'all';
+    preferenceState.taskSecondaryView = 'active';
+    preferenceState.showAllFilter = false;
+    applyRouteQuery({ task: 'team-available' });
+    const element = document.createElement('div');
+    element.id = 'task-team-available';
+    document.body.appendChild(element);
+    const { useTaskDeepLink } = await import('@/composables/useTaskDeepLink');
+    const taskDeepLink = useTaskDeepLink({
+      filteredTasks: computed(() =>
+        preferenceState.showAllFilter && preferenceState.taskSecondaryView === 'all'
+          ? metadataTasks.value
+          : []
+      ),
+      leafletMapRef: ref(null),
+    });
+    await taskDeepLink.handleTaskQueryParam();
+    expect(setShowAllFilter).toHaveBeenCalledWith(true);
+    expect(taskDeepLink.pinnedTaskId.value).toBe('team-available');
     taskDeepLink.cleanup();
   });
   it('focuses a task active for a teammate when the team aggregate was filtered to locked', async () => {

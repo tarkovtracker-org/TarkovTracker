@@ -71,6 +71,7 @@ const createMetadataStore = (
   traders: Array<{ id: string; name: string; normalizedName: string }> = []
 ) => ({
   taskById: new Map(tasks.map((task) => [task.id, task])),
+  alternativeTasks: Object.fromEntries(tasks.map(({ id, alternatives }) => [id, alternatives])),
   tasks,
   traders,
 });

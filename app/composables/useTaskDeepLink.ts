@@ -51,7 +51,10 @@ export function useTaskDeepLink({
   const linkedTaskStatus = (taskId: string) => {
     const userView = preferencesStore.getTaskUserView;
     // Teammates may have different statuses, so the aggregate view must include every status.
-    if (userView === 'all') return 'all';
+    if (userView === 'all') {
+      if (!preferencesStore.getShowAllFilter) preferencesStore.setShowAllFilter(true);
+      return 'all';
+    }
     const status = progressStore.getTaskStatus(userView, taskId);
     if (status !== 'incomplete') return status;
     return unlockedTasks.value[taskId]?.[userView] ? 'available' : 'locked';
