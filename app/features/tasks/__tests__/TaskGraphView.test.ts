@@ -16,12 +16,12 @@ vi.mock('@/composables/useRouteSearchQuery', () => ({
 vi.mock('@/composables/useTaskGraphData', async () => {
   const { ref } = await import('vue');
   const data: TaskNodeData = {
-    taskId: 'active-task',
+    taskId: 'available-task',
     taskName: 'Active task',
     traderName: 'Prapor',
     traderId: 'trader-1',
     traderImageLink: undefined,
-    status: 'active',
+    status: 'available',
     isCrossTrader: false,
     isFocused: false,
     isInFocusChain: true,
@@ -34,7 +34,7 @@ vi.mock('@/composables/useTaskGraphData', async () => {
   };
   return {
     useTaskGraphData: () => ({
-      nodes: ref([{ id: 'active-task', type: 'taskNode', position: { x: 0, y: 0 }, data }]),
+      nodes: ref([{ id: 'available-task', type: 'taskNode', position: { x: 0, y: 0 }, data }]),
       edges: ref([]),
     }),
   };
@@ -88,8 +88,8 @@ const MiniMapProbe = defineComponent({
   setup(props) {
     return () =>
       h('div', {
-        'data-testid': 'minimap-active-color',
-        'data-color': props.nodeColor({ data: { status: 'active', isDimmed: false } }),
+        'data-testid': 'minimap-available-color',
+        'data-color': props.nodeColor({ data: { status: 'available', isDimmed: false } }),
       });
   },
 });
@@ -148,13 +148,13 @@ describe('TaskGraphView narrow screens', () => {
     expect(mountGraph().find('[data-testid="task-graph-narrow"]').exists()).toBe(false);
   });
 });
-describe('TaskGraphView active status', () => {
-  it('shows active in the legend and uses its color in the minimap', () => {
+describe('TaskGraphView available status', () => {
+  it('shows Available in the legend and uses its color in the minimap', () => {
     isLgAndUp.value = true;
     const wrapper = mountGraph();
-    expect(wrapper.text()).toContain('common.active');
-    expect(wrapper.get('[data-testid="minimap-active-color"]').attributes('data-color')).toBe(
-      'var(--color-primary-500)'
+    expect(wrapper.text()).toContain('common.available');
+    expect(wrapper.get('[data-testid="minimap-available-color"]').attributes('data-color')).toBe(
+      'var(--color-info-500)'
     );
     wrapper.unmount();
   });

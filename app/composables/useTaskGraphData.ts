@@ -4,7 +4,7 @@ import { TASK_STATE } from '@/utils/constants';
 import type { Ref } from '#imports';
 import type { Task } from '@/types/tarkov';
 import type { Edge, Node } from '@vue-flow/core';
-export type TaskNodeStatus = 'active' | 'completed' | 'available' | 'locked' | 'failed';
+export type TaskNodeStatus = 'completed' | 'available' | 'locked' | 'failed';
 export interface TaskNodeData {
   taskId: string;
   taskName: string;
@@ -25,7 +25,7 @@ export interface TaskNodeData {
 const TASK_NODE_STATUS_BY_STATE: Record<string, TaskNodeStatus> = {
   [TASK_STATE.COMPLETE]: 'completed',
   [TASK_STATE.FAILED]: 'failed',
-  [TASK_STATE.ACTIVE]: 'active',
+  [TASK_STATE.ACTIVE]: 'available',
   [TASK_STATE.AVAILABLE]: 'available',
 };
 export const resolveTaskNodeStatus = (

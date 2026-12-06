@@ -1,7 +1,6 @@
 import { mockNuxtImport } from '@nuxt/test-utils/runtime';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { computed, isRef, reactive, ref } from 'vue';
-import { TASK_STATE } from '@/utils/constants';
 import type { Task } from '@/types/tarkov';
 type QueryRecord = Record<string, string | string[] | undefined>;
 const routeState = reactive({
@@ -39,10 +38,10 @@ const preferenceState = reactive({
   onlyTasksWithRequiredKeys: true,
   showLightkeeperTasks: true,
   showNonSpecialTasks: true,
-  showAllFilter: true,
   taskPrimaryView: 'all',
   taskSecondaryView: 'all',
   taskUserView: 'self',
+  showAllFilter: true,
 });
 const setHideNonKappaTasks = vi.fn((value: boolean) => {
   preferenceState.hideNonKappaTasks = value;
@@ -56,18 +55,17 @@ const setShowLightkeeperTasks = vi.fn((value: boolean) => {
 const setShowNonSpecialTasks = vi.fn((value: boolean) => {
   preferenceState.showNonSpecialTasks = value;
 });
-const setShowAllFilter = vi.fn((value: boolean) => {
-  preferenceState.showAllFilter = value;
-});
 const setTaskPrimaryView = vi.fn((value: string) => {
   preferenceState.taskPrimaryView = value;
 });
 const setTaskSecondaryView = vi.fn((value: string) => {
   preferenceState.taskSecondaryView = value;
 });
+const setShowAllFilter = vi.fn((value: boolean) => {
+  preferenceState.showAllFilter = value;
+});
 const tasksCompletions = ref<Record<string, Record<string, boolean>>>({});
 const tasksFailed = ref<Record<string, Record<string, boolean>>>({});
-const tasksState = ref<Record<string, string>>({});
 const unlockedTasks = ref<Record<string, Record<string, boolean>>>({});
 const trackFocusedTaskVisible = vi.fn();
 describe('useTaskDeepLink', () => {
@@ -83,13 +81,12 @@ describe('useTaskDeepLink', () => {
     preferenceState.onlyTasksWithRequiredKeys = true;
     preferenceState.showLightkeeperTasks = true;
     preferenceState.showNonSpecialTasks = true;
-    preferenceState.showAllFilter = true;
     preferenceState.taskPrimaryView = 'all';
     preferenceState.taskSecondaryView = 'all';
     preferenceState.taskUserView = 'self';
+    preferenceState.showAllFilter = true;
     tasksCompletions.value = {};
     tasksFailed.value = {};
-    tasksState.value = {};
     unlockedTasks.value = {};
     vi.doMock('pinia', async () => {
       const actual = await vi.importActual<typeof import('pinia')>('pinia');
@@ -128,9 +125,6 @@ describe('useTaskDeepLink', () => {
         get getShowNonSpecialTasks() {
           return preferenceState.showNonSpecialTasks;
         },
-        get getShowAllFilter() {
-          return preferenceState.showAllFilter;
-        },
         get getTaskPrimaryView() {
           return preferenceState.taskPrimaryView;
         },
@@ -140,11 +134,14 @@ describe('useTaskDeepLink', () => {
         get getTaskUserView() {
           return preferenceState.taskUserView;
         },
+        get getShowAllFilter() {
+          return preferenceState.showAllFilter;
+        },
+        setShowAllFilter,
         setHideNonKappaTasks,
         setOnlyTasksWithRequiredKeys,
         setShowLightkeeperTasks,
         setShowNonSpecialTasks,
-        setShowAllFilter,
         setTaskPrimaryView,
         setTaskSecondaryView,
       }),
@@ -153,15 +150,7 @@ describe('useTaskDeepLink', () => {
       useProgressStore: () => ({
         tasksCompletions,
         tasksFailed,
-        tasksState,
         unlockedTasks,
-        getTaskStatus: (userId: string, taskId: string) => {
-          if (tasksFailed.value[taskId]?.[userId]) return 'failed';
-          if (tasksCompletions.value[taskId]?.[userId]) return 'completed';
-          if (userId === 'teammate' && taskId === 'teammate-active') return 'active';
-          if (userId === 'self' && tasksState.value[taskId] === TASK_STATE.ACTIVE) return 'active';
-          return 'incomplete';
-        },
       }),
     }));
     vi.doMock('@/composables/useDashboardFocusAnalytics', () => ({
@@ -305,111 +294,34 @@ describe('useTaskDeepLink', () => {
     expect(trackFocusedTaskVisible).toHaveBeenCalledWith('task-visible');
     expect(replace).toHaveBeenCalledWith({ query: { status: 'all' } });
   });
-  it('selects the active secondary view for an explicitly active task', async () => {
-    metadataTasks.value = [{ id: 'task-active', name: 'Active Task', requiredKeys: [] }];
-    tasksState.value = { 'task-active': TASK_STATE.ACTIVE };
-    preferenceState.taskSecondaryView = 'completed';
-    applyRouteQuery({ task: 'task-active' });
-    const taskElement = document.createElement('div');
-    taskElement.id = 'task-task-active';
-    taskElement.scrollIntoView = vi.fn();
-    document.body.appendChild(taskElement);
-    const { useTaskDeepLink } = await import('@/composables/useTaskDeepLink');
-    const taskDeepLink = useTaskDeepLink({
-      filteredTasks: ref(metadataTasks.value),
-      leafletMapRef: ref(null),
-    });
-    await taskDeepLink.handleTaskQueryParam();
-    expect(setTaskSecondaryView).toHaveBeenCalledWith('active');
-    expect(taskDeepLink.pinnedTaskId.value).toBe('task-active');
-  });
-  it('selects the teammate status for a deep link while following a teammate', async () => {
-    metadataTasks.value = [{ id: 'teammate-active', name: 'Active for teammate' }];
-    unlockedTasks.value = { 'teammate-active': { self: true } };
-    preferenceState.taskUserView = 'teammate';
-    preferenceState.taskSecondaryView = 'locked';
-    applyRouteQuery({ task: 'teammate-active' });
-    const taskElement = document.createElement('div');
-    taskElement.id = 'task-teammate-active';
-    document.body.appendChild(taskElement);
-    const { useTaskDeepLink } = await import('@/composables/useTaskDeepLink');
-    const taskDeepLink = useTaskDeepLink({
-      filteredTasks: ref(metadataTasks.value),
-      leafletMapRef: ref(null),
-    });
-    await taskDeepLink.handleTaskQueryParam();
-    expect(setTaskSecondaryView).toHaveBeenCalledWith('active');
-    expect(taskDeepLink.pinnedTaskId.value).toBe('teammate-active');
-    taskDeepLink.cleanup();
-  });
-  it('focuses an aggregate link when All is hidden and the task is only available', async () => {
-    metadataTasks.value = [{ id: 'team-available', name: 'Available to the team' }];
-    preferenceState.taskUserView = 'all';
-    preferenceState.taskSecondaryView = 'active';
-    preferenceState.showAllFilter = false;
-    applyRouteQuery({ task: 'team-available' });
-    const element = document.createElement('div');
-    element.id = 'task-team-available';
-    document.body.appendChild(element);
-    const { useTaskDeepLink } = await import('@/composables/useTaskDeepLink');
-    const taskDeepLink = useTaskDeepLink({
-      filteredTasks: computed(() =>
-        preferenceState.showAllFilter && preferenceState.taskSecondaryView === 'all'
-          ? metadataTasks.value
-          : []
-      ),
-      leafletMapRef: ref(null),
-    });
-    await taskDeepLink.handleTaskQueryParam();
-    expect(setShowAllFilter).toHaveBeenCalledWith(true);
-    expect(taskDeepLink.pinnedTaskId.value).toBe('team-available');
-    taskDeepLink.cleanup();
-  });
-  it('focuses a task active for a teammate when the team aggregate was filtered to locked', async () => {
-    metadataTasks.value = [{ id: 'teammate-active', name: 'Active for teammate' }];
-    preferenceState.taskUserView = 'all';
-    preferenceState.taskSecondaryView = 'locked';
-    applyRouteQuery({ task: 'teammate-active' });
-    const taskElement = document.createElement('div');
-    taskElement.id = 'task-teammate-active';
-    document.body.appendChild(taskElement);
-    const { matchesAllUsersView } = await import('@/utils/allUsersTaskStatus');
-    const { useTaskDeepLink } = await import('@/composables/useTaskDeepLink');
-    const teammates = [
-      { teamId: 'self', isUnlocked: false, isActive: false, isCompleted: false, isFailed: false },
-      { teamId: 'teammate', isUnlocked: true, isActive: true, isCompleted: false, isFailed: false },
-    ];
-    const taskDeepLink = useTaskDeepLink({
-      filteredTasks: computed(() => {
-        const status = preferenceState.taskSecondaryView as 'all' | 'active' | 'locked';
-        return status === 'all' || matchesAllUsersView(status, teammates, false)
-          ? metadataTasks.value
-          : [];
-      }),
-      leafletMapRef: ref(null),
-    });
-    await taskDeepLink.handleTaskQueryParam();
-    expect(taskDeepLink.pinnedTaskId.value).toBe('teammate-active');
-    taskDeepLink.cleanup();
-  });
-  it('keeps a legacy unlocked task in the available view when it has no active state', async () => {
-    metadataTasks.value = [{ id: 'task-legacy-available', name: 'Legacy Task', requiredKeys: [] }];
-    unlockedTasks.value = { 'task-legacy-available': { self: true } };
-    preferenceState.taskSecondaryView = 'locked';
-    applyRouteQuery({ task: 'task-legacy-available' });
-    const taskElement = document.createElement('div');
-    taskElement.id = 'task-task-legacy-available';
-    taskElement.scrollIntoView = vi.fn();
-    document.body.appendChild(taskElement);
-    const { useTaskDeepLink } = await import('@/composables/useTaskDeepLink');
-    const taskDeepLink = useTaskDeepLink({
-      filteredTasks: ref(metadataTasks.value),
-      leafletMapRef: ref(null),
-    });
-    await taskDeepLink.handleTaskQueryParam();
-    expect(setTaskSecondaryView).toHaveBeenCalledWith('available');
-    expect(taskDeepLink.pinnedTaskId.value).toBe('task-legacy-available');
-  });
+  it.each(['teammate', 'all'])(
+    'focuses a link in the %s view when self already completed it',
+    async (view) => {
+      metadataTasks.value = [{ id: 'team-task', name: 'Team Task' }];
+      preferenceState.taskUserView = view;
+      preferenceState.taskSecondaryView = 'locked';
+      preferenceState.showAllFilter = false;
+      tasksCompletions.value = { 'team-task': { self: true } };
+      unlockedTasks.value = { 'team-task': { teammate: true } };
+      applyRouteQuery({ task: 'team-task' });
+      const taskElement = document.createElement('div');
+      taskElement.id = 'task-team-task';
+      document.body.appendChild(taskElement);
+      const expected = view === 'all' ? 'all' : 'available';
+      const { useTaskDeepLink } = await import('@/composables/useTaskDeepLink');
+      const link = useTaskDeepLink({
+        filteredTasks: computed(() =>
+          preferenceState.taskSecondaryView === expected ? metadataTasks.value : []
+        ),
+        leafletMapRef: ref(null),
+      });
+      await link.handleTaskQueryParam();
+      expect(setTaskSecondaryView).toHaveBeenCalledWith(expected);
+      expect(link.pinnedTaskId.value).toBe('team-task');
+      if (view === 'all') expect(setShowAllFilter).toHaveBeenCalledWith(true);
+      link.cleanup();
+    }
+  );
   it.each(['locked', 'completed', 'failed'] as const)(
     'keeps a %s task focused after query cleanup synchronizes the status filter',
     async (status) => {

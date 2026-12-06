@@ -1,14 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { resolveTaskActionButtonState } from '@/features/tasks/types';
 const computeActionButtonState = (
-  options: Omit<
-    Parameters<typeof resolveTaskActionButtonState>[0],
-    'isActive' | 'canMarkAvailable'
-  > & {
-    isActive?: boolean;
+  options: Omit<Parameters<typeof resolveTaskActionButtonState>[0], 'canMarkAvailable'> & {
     canMarkAvailable?: () => boolean;
   }
-) => resolveTaskActionButtonState({ isActive: false, canMarkAvailable: () => true, ...options });
+) => resolveTaskActionButtonState({ canMarkAvailable: () => true, ...options });
 describe('TaskCard action button state', () => {
   it('uses complete-state actions when task is failed', () => {
     const state = computeActionButtonState({
@@ -50,16 +46,16 @@ describe('TaskCard action button state', () => {
     });
     expect(state).toBe('available');
   });
-  it('distinguishes active tasks from available tasks', () => {
-    const state = computeActionButtonState({
-      isOurFaction: true,
-      isFailed: false,
-      isLocked: false,
-      isComplete: false,
-      isActive: true,
-      showHotWheelsFail: false,
-    });
-    expect(state).toBe('active');
+  it('keeps the original Complete and Fail controls for an unlocked Hot Wheels quest', () => {
+    expect(
+      computeActionButtonState({
+        isOurFaction: true,
+        isFailed: false,
+        isLocked: false,
+        isComplete: false,
+        showHotWheelsFail: true,
+      })
+    ).toBe('hotwheels');
   });
   it('hides actions for locked tasks that cannot be marked available', () => {
     const state = computeActionButtonState({

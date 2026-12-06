@@ -194,7 +194,6 @@
           :counted-tasks="countedTasks"
           :is-task-successful="isTaskSuccessful"
           :is-task-failed="isTaskFailed"
-          :is-task-active="isProfileTaskActive"
           :is-task-locked="isTaskLocked"
           :objective-completions="objectiveCompletions"
         />
@@ -845,14 +844,15 @@
       }
     )
   );
-  const isProfileTaskActive = (taskId: string): boolean =>
-    isTaskActive(taskCompletions.value[taskId] as RawTaskCompletion);
-  /** Accepted or settled tasks are never shown as locked, whatever their prerequisites say. */
-  const hasResolvedTaskState = (taskId: string): boolean =>
-    isTaskSuccessful(taskId) || isTaskFailed(taskId) || isProfileTaskActive(taskId);
-  const isTaskLocked = (taskId: string): boolean =>
-    !hasResolvedTaskState(taskId) &&
-    profileTaskEvaluations.value[taskId]?.profile?.available !== true;
+  const isTaskLocked = (taskId: string): boolean => {
+    if (
+      isTaskSuccessful(taskId) ||
+      isTaskFailed(taskId) ||
+      isTaskActive(taskCompletions.value[taskId] as RawTaskCompletion)
+    )
+      return false;
+    return profileTaskEvaluations.value[taskId]?.profile?.available !== true;
+  };
   const normalizedTaskCompletions = computed<
     Record<string, { complete?: boolean; failed?: boolean }>
   >(() => {

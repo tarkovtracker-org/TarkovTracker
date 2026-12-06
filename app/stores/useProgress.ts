@@ -187,16 +187,26 @@ export const useProgressStore = defineStore('progress', () => {
     perfEnd(perfTimer, { tasks: tasks.length, teams: teamIds.length });
     return evaluations;
   });
-  const unlockedTasks = computed(() =>
-    Object.fromEntries(
+  const unlockedTasks = computed(() => {
+    const completionsByTeamId = new Map(
+      Object.entries(visibleTeamStores.value).map(([teamId, store]) => [
+        teamId,
+        getGameModeData(store)?.taskCompletions,
+      ])
+    );
+    return Object.fromEntries(
       Object.entries(taskEvaluations.value).map(([taskId, users]) => [
         taskId,
         Object.fromEntries(
-          Object.entries(users).map(([userId, evaluation]) => [userId, evaluation.available])
+          Object.entries(users).map(([teamId, evaluation]) => [
+            teamId,
+            // A recorded start keeps the quest actionable even if earlier progress was not imported.
+            evaluation.available || isTaskActive(completionsByTeamId.get(teamId)?.[taskId]),
+          ])
         ),
       ])
-    )
-  );
+    );
+  });
   const objectiveCompletions = computed(() => {
     const perfTimer = perfStart('[Progress] objectiveCompletions', {
       objectives: metadataStore.objectives.length,
@@ -488,15 +498,11 @@ export const useProgressStore = defineStore('progress', () => {
     const currentData = getGameModeData(store);
     return currentData?.level ?? 1;
   };
-  const getTaskStatus = (
-    teamId: string,
-    taskId: string
-  ): 'active' | 'completed' | 'failed' | 'incomplete' => {
+  const getTaskStatus = (teamId: string, taskId: string): 'completed' | 'failed' | 'incomplete' => {
     const storeKey = getTeamIndex(teamId);
     const store = teamStores.value[storeKey];
     const currentData = getGameModeData(store);
     const taskCompletion = currentData?.taskCompletions?.[taskId];
-    if (isTaskActive(taskCompletion)) return 'active';
     return getTaskStatusFromFlags(taskCompletion);
   };
   const tasksState = computed<Record<string, TaskState>>(() => {

@@ -15,18 +15,15 @@ const mountActions = (state: ActionButtonState, isFailed = false, showFail = fal
     global: { stubs: { UButton: ButtonStub } },
   });
 describe('TaskCardActions', () => {
-  it.each(['available', 'active'] as const)(
-    'offers direct completion for %s tasks',
-    async (state) => {
-      const wrapper = await mountActions(state);
-      const buttons = wrapper.findAll('button');
-      expect(buttons.map((button) => button.text())).toEqual(['Complete']);
-      const completeButton = buttons[0]!;
-      expect(completeButton.attributes('data-color')).toBe('success');
-      await completeButton.trigger('click');
-      expect(wrapper.emitted('complete')).toEqual([[]]);
-    }
-  );
+  it('offers direct completion for available tasks', async () => {
+    const wrapper = await mountActions('available');
+    const buttons = wrapper.findAll('button');
+    expect(buttons.map((button) => button.text())).toEqual(['Complete']);
+    const completeButton = buttons[0]!;
+    expect(completeButton.attributes('data-color')).toBe('success');
+    await completeButton.trigger('click');
+    expect(wrapper.emitted('complete')).toEqual([[]]);
+  });
   it('offers undo and reset-failed actions for completed states', async () => {
     const complete = await mountActions('complete');
     const undoButton = complete.get('button');

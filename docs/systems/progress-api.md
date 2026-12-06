@@ -182,10 +182,10 @@ active: true }`; completed, failed, and neutral writes set `active: false`. Miss
   completed or failed rows are inactive by definition but may also omit `active` on legacy data.
 - Auto-unlocked successors with no stored progress stay absent and their availability is derived
   from task requirements and current progress. The gateway writes only explicitly requested task
-  IDs, so no implicit successor update can overwrite concurrent or explicit progress. An active
-  prerequisite is satisfied by an explicit active task or a task that has since completed when the
-  task has an `active` field. Legacy rows without `active` retain the client unlockable prerequisite
-  fallback described under Task availability below.
+  IDs, so no implicit successor update can overwrite concurrent or explicit progress. The
+  gateway returns acceptance as recorded. For ordinary quest planning, the tracker can treat an
+  available prerequisite as satisfied without a recorded start. The Shifting Balance branch
+  still requires its in-game or EFT acceptance evidence.
 - The ETag digest and the gzip decision both derive from the same serialized UTF-8 payload bytes,
   so the validator and the payload can never disagree. The wire body is those bytes uncompressed,
   or a `CompressionStream('gzip')` over them when gzip is negotiated — the ETag always represents
