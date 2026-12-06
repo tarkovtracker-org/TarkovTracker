@@ -41,10 +41,8 @@ function routeMatchesPattern(route: string, pattern: string): boolean {
 function isPublicRoute(pathname: string, publicRoutes: string[]): boolean {
   return publicRoutes.some((pattern) => routeMatchesPattern(pathname, pattern));
 }
-// The strict Siteverify relay is public by design and survives API_PUBLIC_ROUTES overrides: it
-// only validates a browser Turnstile token with Cloudflare and mints no application clearance;
-// its strict rate limiting lives in the route handler itself.
-const INVARIANT_PUBLIC_ROUTES = ['/api/security/tarkov-verify'];
+// These browser endpoints are public by design and enforce their own rate limits.
+const INVARIANT_PUBLIC_ROUTES = ['/api/security/tarkov-verify', '/api/tarkov-dev/account-names'];
 function isAlwaysProtectedRoute(_pathname: string): boolean {
   return false;
 }
@@ -248,6 +246,7 @@ export default defineEventHandler(async (event) => {
   const defaultPublicRoutes = [
     '/api/tarkov/*',
     '/api/tarkov-dev/profile',
+    '/api/tarkov-dev/account-names',
     '/api/changelog',
     '/api/contributors',
     '/api/profile/*',

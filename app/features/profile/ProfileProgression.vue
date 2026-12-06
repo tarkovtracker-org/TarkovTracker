@@ -286,7 +286,6 @@
   } from '@/features/profile/profileTypes';
   import type { UserProgressData } from '@/stores/progressState';
   import type { Task } from '@/types/tarkov';
-  const MAX_LEVEL = 79;
   const MIN_ESTIMATE_SAMPLE = 3;
   const TIMELINE_LIMIT = 12;
   const DEFAULT_PROGRESS_DATA: UserProgressData = {
@@ -419,6 +418,8 @@
   const router = useRouter();
   const { t, locale } = useI18n({ useScope: 'global' });
   const metadataStore = useMetadataStore();
+  // Level cap comes from game data so the bar follows the game instead of a hardcoded level.
+  const maxPlayerLevel = computed(() => metadataStore.maxPlayerLevel);
   const preferencesStore = usePreferencesStore();
   const progressStore = useProgressStore();
   const tarkovStore = useTarkovStore();
@@ -599,17 +600,14 @@
     }
   };
   const sharedProfileErrorMessage = (statusCode: number | undefined) => {
-    if (statusCode === 403) {
-      return t('page.profile.shared_private', 'This player has set this mode to private.');
-    }
+    // Private and missing profiles both answer 404, so the copy must not distinguish them.
     if (statusCode === 404) {
       return t('page.profile.shared_not_found', 'Shared profile not found.');
     }
     if (statusCode === 503) {
-      return t('page.profile.shared_unavailable', 'Shared profiles are temporarily unavailable.');
-    } else {
-      return t('page.profile.shared_load_failed', 'Unable to load shared profile right now.');
+      return t('page.profile.shared_unavailable', 'Shared profile is unavailable right now.');
     }
+    return t('page.profile.shared_load_failed', 'Failed to load shared profile.');
   };
   const loadSharedProfile = async (userId: string, mode: GameMode | 'default') => {
     const requestId = ++sharedProfileRequestId;
@@ -1604,7 +1602,7 @@
         faction: modeFaction.value,
         mode: modeLabel.value,
       }),
-      percentage: Math.min(100, calculatePercentageNum(profileLevel.value, MAX_LEVEL)),
+      percentage: Math.min(100, calculatePercentageNum(profileLevel.value, maxPlayerLevel.value)),
       tone: 'primary',
       value: formatNumber(profileLevel.value),
     },

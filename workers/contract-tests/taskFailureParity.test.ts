@@ -8,8 +8,14 @@ import { adaptTaskObjectivesResponse, adaptTasksCoreResponse } from '@/server/ut
 import type { GameMode } from '@/utils/constants';
 import fixture from '@tarkovtracker/progress-contracts/fixtures/task-failure-branches.json';
 import { getHideoutStations, getTasks } from 'virtual:versioned-api/services/tarkov';
-import { deleteMemoryCache } from 'virtual:versioned-api/utils/memory-cache';
+import * as workerCaches from 'virtual:versioned-api/utils/memory-cache';
 import { getTaskCatalogInvalidator } from 'virtual:versioned-api/utils/task-catalog';
+const deleteCatalogEntry = (key: string) => {
+  const catalogCache = Reflect.get(workerCaches, 'catalogMemoryCache') as
+    { delete(key: string): void } | undefined;
+  if (catalogCache) catalogCache.delete(key);
+  else workerCaches.deleteMemoryCache(key);
+};
 vi.mock('cloudflare:workers', () => ({
   waitUntil: (promise: Promise<unknown>) => {
     void promise.catch(() => {});
@@ -32,7 +38,7 @@ const hydrate = (payload: Payload) => {
 const modes: GameMode[] = ['pvp', 'pve', 'seasonal'];
 describe('browser and Worker failure-rule parity', () => {
   beforeEach(() => {
-    for (const mode of ['regular', 'pve', 'pvp-season']) deleteMemoryCache(`tarkov:tasks:${mode}`);
+    for (const mode of ['regular', 'pve', 'pvp-season']) deleteCatalogEntry(`tarkov:tasks:${mode}`);
   });
   afterEach(() => vi.unstubAllGlobals());
   it.each(modes)('invalidates the captured branch with hydrated objectives in %s', async (mode) => {

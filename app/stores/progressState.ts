@@ -72,6 +72,7 @@ const defaultProgressData: UserProgressData = {
   traders: {},
   skills: {},
   prestigeLevel: 0,
+  prestigeStartedAt: 0,
   progressEpoch: 0,
   skillOffsets: {},
   storyChapters: {},
@@ -184,6 +185,7 @@ const getCurrentData = (state: UserState): UserProgressData => {
       traders: {},
       skills: {},
       prestigeLevel: 0,
+      prestigeStartedAt: 0,
       progressEpoch: 0,
       skillOffsets: {},
       storyChapters: {},
@@ -451,7 +453,10 @@ export const actions = {
   },
   setPrestigeLevel(this: UserState, level: number) {
     const currentData = getCurrentData(this);
-    currentData.prestigeLevel = Math.max(0, Math.min(6, level)); // Clamp 0-6
+    const nextLevel = Math.max(0, Math.min(6, level)); // Clamp 0-6
+    // A start time describes one run; a level change without an archive invalidates it.
+    if (currentData.prestigeLevel !== nextLevel) currentData.prestigeStartedAt = 0;
+    currentData.prestigeLevel = nextLevel;
   },
   setSkillOffset(this: UserState, skillName: string, offset: number) {
     const currentData = getCurrentData(this);
@@ -673,16 +678,18 @@ export const actions = {
     }
   },
   /**
-   * Append manual activity entries to the selected mode's synced history.
+   * Append manual activity entries to the specified mode's synced history.
+   * Omitting the mode uses the currently selected mode.
    *
    * The history is stored inside the mode's progress blob so it shares the
    * lifecycle, sanitization, merge, and reset rules of every other progress
    * field. Entries are deduplicated by id, sorted newest first, and capped by
    * the shared sanitizer limit.
    */
-  addManualActivityEntries(this: UserState, entries: ManualActivityEntry[]) {
+  addManualActivityEntries(this: UserState, entries: ManualActivityEntry[], mode?: GameMode) {
     if (!Array.isArray(entries) || entries.length === 0) return;
-    const currentData = getCurrentData(this);
+    const currentData = mode === undefined ? getCurrentData(this) : this[mode];
+    if (!currentData) return;
     currentData.manualActivityHistory = sanitizeManualActivityHistory([
       ...entries,
       ...sanitizeManualActivityHistory(currentData.manualActivityHistory),

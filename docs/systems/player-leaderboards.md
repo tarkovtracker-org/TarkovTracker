@@ -1,10 +1,27 @@
 # Player leaderboards
 
-The Nuxt page reads a small public snapshot manifest and normally downloads one
-ranking page. Player search loads all published pages of the selected board.
-It matches nicknames case-insensitively or by exact player ID and preserves the
-rank shown for the selected sort order. The production Cloudflare Pages build uses
-the feed configured in `app/utils/runtimeConfig.ts`. For preview or local builds, set
+## Page behavior
+
+The board selection lives in the URL (`?mode=&side=&stat=&order=&page=&q=`), so a
+link reproduces the exact board, page, and search a reader shared, and browser
+back and forward move between boards. `app/features/leaderboards/boards.ts`
+reads which scopes, metrics, and orders the manifest actually publishes: a link
+naming a board the current snapshot dropped falls back to the closest published
+board where available. A PMC or Scav scope with zero published pages shows
+an empty state. The combined PMC + Scav scope remains disabled until the
+manifest lists at least one page for one of its metrics.
+
+The page downloads one ranking page and swaps in skeleton rows, never a collapsed
+layout. Player search loads all published pages of the selected board after a
+300 ms pause in typing, so a single query reuses the cached pages of the current
+snapshot; matching is case-insensitive on the nickname or exact on the player ID,
+and the rank shown for the selected order is preserved. Snapshot pages are
+immutable, so `app/pages/leaderboards.vue` caches them per manifest version and
+only the current request is in flight. The signed-in player's own row is
+highlighted, and **Find my rank** searches the board for their linked Tarkov ID.
+
+The production Cloudflare Pages build uses the feed configured in
+`app/utils/runtimeConfig.ts`. For preview or local builds, set
 `NUXT_PUBLIC_LEADERBOARD_BASE_URL` at build time to opt in to a feed. This also
 shows the Leaderboards link under Resources and allows the browser to connect to
 the data origin. Configure R2 CORS for the site origins that serve the
@@ -18,13 +35,14 @@ The leaderboard reads `twitch-channels.json` from the same public R2 bucket as
 as the value. This keeps links attached to the player across game modes and
 nickname changes.
 
-For the first upload, start with
-[`app/features/leaderboards/twitch-channels.json`](../../app/features/leaderboards/twitch-channels.json).
-For subsequent changes, download the current object, edit it, and upload the
-replacement at the bucket root as `twitch-channels.json`. A valid object replaces
-the entire mapping. Remove a key to remove one link, or upload `{}` to clear all
-links. The website uses its bundled defaults if the object is missing, unreachable,
-or invalid.
+Cloudflare R2 is the sole source for these links. In production, the
+`tarkovtracker-leaderboard` bucket serves the public object at
+[live Twitch mapping](https://leaderboards-data.tarkovtracker.org/twitch-channels.json).
+To change it, download the current object, edit it, and upload the replacement
+at the bucket root as `twitch-channels.json`. Each upload replaces the entire
+mapping. Remove a key to remove one link, or upload `{}` to clear all links.
+If the object is missing, unreachable, or invalid, rankings still render
+without Twitch links.
 
 Upload through the Cloudflare R2 dashboard or use the same scoped S3 credentials as
 the snapshot publisher. To use the command below, save the JSON as `twitch-channels.json`
@@ -137,6 +155,8 @@ python3 -B -m unittest discover -s services/leaderboard -v
 - `services/leaderboard/sync-cycle.sh` coordinates the scheduled import, publication, and backup.
 - `services/leaderboard/test_leaderboard.py` covers backfill budgeting, upstream cooldown, index reconciliation, profile freshness, and publication failure.
 - `app/pages/leaderboards.vue` and `app/features/leaderboards/` render the board and validate the manifest.
+- `app/features/leaderboards/boards.ts` resolves which scopes, metrics, and orders the manifest publishes.
+- `app/features/leaderboards/LeaderboardTable.vue` renders ranks, the raid count, the ranked value, and the sync date, including the loading, empty, and failure rows.
 - `nuxt.config.ts` and `app/server/utils/serveProfileShell.ts` configure the snapshot origin for browser requests.
 
 ## Invariants

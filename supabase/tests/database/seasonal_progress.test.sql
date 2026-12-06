@@ -4,8 +4,8 @@ SELECT plan(17);
 
 SELECT is(
   private.active_season_ends_at(),
-  TIMESTAMPTZ '2026-12-07 09:00:00+00',
-  'the Season 1 end metadata matches the in-game boundary'
+  TIMESTAMPTZ '2026-12-07 12:00:00+00',
+  'the Season 1 end metadata matches the announced shutdown time'
 );
 
 -- Put only the end metadata in the past so an end-time write gate would fail this test.

@@ -291,6 +291,7 @@ export const createDefaultOwnedProgressData = (): UserProgressData => ({
   traders: {},
   skills: {},
   prestigeLevel: 0,
+  prestigeStartedAt: 0,
   progressEpoch: 0,
   skillOffsets: {},
   storyChapters: {},
@@ -391,6 +392,11 @@ const sanitizeManualActivityEntry = (value: unknown): ManualActivityEntry | unde
 export const sanitizeManualActivityEpoch = (value: unknown): number => {
   const epoch = toFiniteNumber(value) ?? 0;
   return Math.max(0, Math.min(2147483647, Math.trunc(epoch)));
+};
+/** Mirrors the DB rule: whole epoch ms in the safe integer range; 0 means not set. */
+export const sanitizePrestigeStartedAt = (value: unknown): number => {
+  const time = toFiniteNumber(value) ?? 0;
+  return Math.max(0, Math.min(Number.MAX_SAFE_INTEGER, Math.trunc(time)));
 };
 // PostgreSQL uses UTF-8 byte order (COLLATE "C") for the same tie-break fields.
 const activityTextKey = (value: string): string =>
@@ -494,6 +500,7 @@ export const sanitizeOwnedProgressData = (value: unknown): UserProgressData => {
   if (prestigeLevel !== null) {
     sanitized.prestigeLevel = Math.max(0, Math.min(6, Math.trunc(prestigeLevel)));
   }
+  sanitized.prestigeStartedAt = sanitizePrestigeStartedAt(value.prestigeStartedAt);
   if (progressEpoch !== null) {
     sanitized.progressEpoch = Math.max(0, Math.trunc(progressEpoch));
   }

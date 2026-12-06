@@ -229,6 +229,9 @@ builds. This is a Vite build-time variable, not Nuxt runtime configuration.
 | `NUXT_SHARED_PROFILE_CACHE_TTL_MS`              | Shared-profile shared-cache TTL in milliseconds                 | No         |
 | `NUXT_TURNSTILE_SECRET_KEY`                     | Server-side Turnstile secret for profile imports                | No²        |
 
+The Siteverify relay and `/api/tarkov-dev/account-names` stay public when
+`API_PUBLIC_ROUTES` is overridden. Both routes enforce their own rate limits.
+
 `OVERLAY_TOKEN` is required for private overlay fetches in production, previews, precompute, and
 local/operator checks such as `pnpm run verify:overlay`. Server and precompute consumers read it
 directly from the process environment; see

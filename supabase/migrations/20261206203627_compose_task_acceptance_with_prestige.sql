@@ -54,57 +54,72 @@ AS $$
     END;
 $$;
 
--- Older clients omit acceptance flags on unchanged tasks during full-mode saves.
--- Keep newer known entries and carry flags on equal-time nonterminal entries.
--- Incoming terminal and newer legacy status writes retain their precedence.
+-- Keep explicit acceptance safe when a same-epoch browser save is missing newer task rows.
+-- Reset epochs remain authoritative in merge_manual_activity_progress.
 CREATE OR REPLACE FUNCTION public.carry_task_active_flags(existing jsonb, incoming jsonb)
 RETURNS jsonb
 LANGUAGE plpgsql IMMUTABLE SET search_path = ''
 AS $$
 DECLARE
-  task_id text;
-  task_entry jsonb;
-  old_entry jsonb;
-  old_timestamp numeric;
-  new_timestamp numeric;
+  old_tasks jsonb := existing->'taskCompletions';
   tasks jsonb := incoming->'taskCompletions';
+  patch jsonb;
 BEGIN
-  IF jsonb_typeof(tasks) IS DISTINCT FROM 'object'
-    OR jsonb_typeof(existing->'taskCompletions') IS DISTINCT FROM 'object' THEN
+  IF jsonb_typeof(incoming) IS DISTINCT FROM 'object'
+    OR jsonb_typeof(old_tasks) IS DISTINCT FROM 'object' THEN
     RETURN incoming;
   END IF;
-  FOR task_id, task_entry IN SELECT key, value FROM jsonb_each(tasks) LOOP
-    old_entry := existing->'taskCompletions'->task_id;
-    IF jsonb_typeof(task_entry) IS DISTINCT FROM 'object'
-      OR jsonb_typeof(task_entry->'active') = 'boolean'
-      OR jsonb_typeof(old_entry->'active') IS DISTINCT FROM 'boolean' THEN
-      CONTINUE;
-    END IF;
-    old_timestamp := CASE WHEN jsonb_typeof(old_entry->'timestamp') = 'number'
-      THEN (old_entry->>'timestamp')::numeric ELSE 0 END;
-    new_timestamp := CASE WHEN jsonb_typeof(task_entry->'timestamp') = 'number'
-      THEN (task_entry->>'timestamp')::numeric ELSE 0 END;
-    IF new_timestamp < old_timestamp THEN
-      task_entry := old_entry;
-    ELSIF task_entry->'complete' = 'true'::jsonb OR task_entry->'failed' = 'true'::jsonb THEN
-      task_entry := task_entry || '{"active":false}'::jsonb;
-    ELSIF new_timestamp <= old_timestamp THEN
-      task_entry := jsonb_set(task_entry, '{active}', old_entry->'active');
-    END IF;
-    tasks := jsonb_set(tasks, ARRAY[task_id], task_entry);
-  END LOOP;
-  RETURN jsonb_set(incoming, '{taskCompletions}', tasks);
+  IF jsonb_typeof(tasks) IS DISTINCT FROM 'object' THEN
+    tasks := '{}'::jsonb;
+  END IF;
+
+  WITH task_rows AS (
+    SELECT key AS id, value AS old_entry, tasks->key AS new_entry
+    FROM jsonb_each(old_tasks)
+  ), task_clocks AS (
+    SELECT *,
+      CASE WHEN jsonb_typeof(old_entry->'timestamp') = 'number'
+        THEN (old_entry->>'timestamp')::numeric ELSE 0 END AS old_timestamp,
+      CASE WHEN jsonb_typeof(new_entry->'timestamp') = 'number'
+        THEN (new_entry->>'timestamp')::numeric ELSE 0 END AS new_timestamp
+    FROM task_rows
+    WHERE jsonb_typeof(old_entry) = 'object'
+      AND (jsonb_typeof(old_entry->'active') = 'boolean'
+        OR jsonb_typeof(new_entry->'active') = 'boolean'
+        OR (jsonb_typeof(old_entry->'timestamp') = 'number'
+          AND old_entry->'complete' IS DISTINCT FROM 'true'::jsonb
+          AND old_entry->'failed' IS DISTINCT FROM 'true'::jsonb))
+  ), reconciled AS (
+    SELECT id, CASE
+      WHEN jsonb_typeof(new_entry) IS DISTINCT FROM 'object' THEN
+        -- An omitted neutral row can be an Undo. Retain its clock for later stale writes.
+        CASE WHEN (jsonb_typeof(old_entry->'active') = 'boolean' OR old_timestamp > 0)
+          AND old_entry->'complete' IS DISTINCT FROM 'true'::jsonb
+          AND old_entry->'failed' IS DISTINCT FROM 'true'::jsonb
+          THEN old_entry END
+      WHEN new_timestamp < old_timestamp THEN old_entry
+      WHEN jsonb_typeof(new_entry->'active') = 'boolean' THEN NULL
+      WHEN jsonb_typeof(old_entry->'active') IS DISTINCT FROM 'boolean' THEN NULL
+      WHEN new_entry->'complete' = 'true'::jsonb OR new_entry->'failed' = 'true'::jsonb
+        THEN new_entry || '{"active":false}'::jsonb
+      WHEN new_timestamp = old_timestamp
+        THEN jsonb_set(new_entry, '{active}', old_entry->'active')
+    END AS entry
+    FROM task_clocks
+  )
+  SELECT jsonb_object_agg(id, entry) INTO patch
+  FROM reconciled WHERE entry IS NOT NULL;
+
+  IF patch IS NULL THEN
+    RETURN incoming;
+  END IF;
+  RETURN jsonb_set(incoming, '{taskCompletions}', tasks || patch);
 END;
 $$;
 
 REVOKE ALL ON FUNCTION public.carry_task_active_flags(jsonb, jsonb) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.carry_task_active_flags(jsonb, jsonb) TO authenticated, service_role;
 
-
--- Restore acceptance carry-forward after the saved-level function replacement.
--- Preserve reset precedence, cached-client level guards, activity epochs, and API counts.
--- Forward function correction only; existing rows and grants are unchanged.
-SET lock_timeout = '5s';
 
 CREATE OR REPLACE FUNCTION public.merge_manual_activity_progress(existing jsonb, incoming jsonb)
 RETURNS jsonb
@@ -115,6 +130,17 @@ DECLARE
   new_reset integer := public.sanitize_manual_activity_epoch(incoming->'progressEpoch');
   old_epoch integer := public.sanitize_manual_activity_epoch(existing->'manualActivityEpoch');
   new_epoch integer := public.sanitize_manual_activity_epoch(incoming->'manualActivityEpoch');
+  -- CASE guarantees the type check runs before the cast, so malformed values never raise.
+  incoming_start_set boolean := CASE
+    WHEN jsonb_typeof(incoming->'prestigeStartedAt') = 'number'
+    THEN (incoming->>'prestigeStartedAt')::numeric > 0
+    ELSE false
+  END;
+  existing_start_set boolean := CASE
+    WHEN jsonb_typeof(existing->'prestigeStartedAt') = 'number'
+    THEN (existing->>'prestigeStartedAt')::numeric > 0
+    ELSE false
+  END;
   history jsonb;
 BEGIN
   IF old_reset > new_reset THEN RETURN existing; END IF;
@@ -124,6 +150,15 @@ BEGIN
   -- Explicit reset epochs above remain authoritative, including prestige resets.
   IF incoming ? 'xpOffset' AND jsonb_typeof(existing->'level') = 'number' THEN
     incoming := jsonb_set(incoming, '{level}', existing->'level');
+  END IF;
+  -- A start time belongs to one prestige level. At the same level, an unset (0) or missing
+  -- incoming value never erases a stored start time: 0 is every copy's default (guest data,
+  -- offline devices) and older cached clients omit the key. A level change takes incoming as is.
+  IF jsonb_typeof(incoming) = 'object'
+    AND incoming->'prestigeLevel' IS NOT DISTINCT FROM existing->'prestigeLevel'
+    AND NOT incoming_start_set
+    AND existing_start_set THEN
+    incoming := jsonb_set(incoming, '{prestigeStartedAt}', existing->'prestigeStartedAt');
   END IF;
   IF old_epoch > new_epoch THEN
     history := existing->'manualActivityHistory';

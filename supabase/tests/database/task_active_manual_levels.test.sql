@@ -1,15 +1,19 @@
 BEGIN;
-SELECT plan(15);
+SELECT plan(17);
 
 CREATE TEMP TABLE acceptance_level_fixture AS SELECT
-  '{"level":37,"progressEpoch":2,"taskCompletions":{"accepted":{"complete":false,"failed":false,"active":true,"timestamp":100},"inactive":{"complete":false,"failed":false,"active":false,"timestamp":100}}}'::jsonb AS existing,
-  '{"level":1,"xpOffset":0,"progressEpoch":2,"taskCompletions":{"accepted":{"complete":false,"failed":false,"timestamp":100},"inactive":{"complete":false,"failed":false,"timestamp":100}}}'::jsonb AS incoming,
+  '{"level":37,"progressEpoch":2,"prestigeLevel":2,"prestigeStartedAt":1721779200000,"taskCompletions":{"accepted":{"complete":false,"failed":false,"active":true,"timestamp":100},"inactive":{"complete":false,"failed":false,"active":false,"timestamp":100}}}'::jsonb AS existing,
+  '{"level":1,"xpOffset":0,"progressEpoch":2,"prestigeLevel":2,"prestigeStartedAt":0,"taskCompletions":{"accepted":{"complete":false,"failed":false,"timestamp":100},"inactive":{"complete":false,"failed":false,"timestamp":100}}}'::jsonb AS incoming,
   private.active_season_number() AS season_number;
 CREATE TEMP TABLE acceptance_level_merge AS SELECT
   public.merge_manual_activity_progress(existing, incoming) AS progress
 FROM acceptance_level_fixture;
 SELECT is(progress->'level', '37'::jsonb,
   'legacy XP marker freezes saved level while carrying acceptance') FROM acceptance_level_merge;
+SELECT is(progress->'prestigeStartedAt', '1721779200000'::jsonb,
+  'same legacy save preserves the stored prestige start') FROM acceptance_level_merge;
+SELECT is(public.merge_manual_activity_progress(existing, incoming || '{"prestigeLevel":3}') -> 'prestigeStartedAt',
+  '0'::jsonb, 'a different prestige level does not inherit a previous start') FROM acceptance_level_fixture;
 SELECT is(progress#>'{taskCompletions,accepted,active}', 'true'::jsonb,
   'same legacy XP-bearing merge retains explicit acceptance') FROM acceptance_level_merge;
 SELECT is(progress#>'{taskCompletions,inactive,active}', 'false'::jsonb,

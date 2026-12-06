@@ -24,6 +24,10 @@
           :on-close-auto-focus="restorePanelFocus"
         />
         <ProgressStorageIndicator v-if="!saveStatusKind" :logged-in="isLoggedIn" />
+        <AppBarLogSyncIndicator
+          v-model:open="logSyncOpen"
+          :on-close-auto-focus="restorePanelFocus"
+        />
         <AppTooltip v-if="dataStatus" :text="dataStatus.label">
           <span
             class="flex size-4 shrink-0 items-center justify-center"
@@ -133,6 +137,7 @@
   import { useSupporter } from '@/composables/useSupporter';
   import AppSearch from '@/features/omnibar/AppSearch.vue';
   import AppBarActivityButton from '@/shell/AppBarActivityButton.vue';
+  import AppBarLogSyncIndicator from '@/shell/AppBarLogSyncIndicator.vue';
   import AppBarOverflowMenu from '@/shell/AppBarOverflowMenu.vue';
   import AppBarPreferences from '@/shell/AppBarPreferences.vue';
   import AppBarSupporter from '@/shell/AppBarSupporter.vue';
@@ -147,7 +152,7 @@
   import { SHELL_DESKTOP_BREAKPOINT_PX } from '@/utils/shellConfig';
   const COMPACT_UTILITIES_BREAKPOINT_PX = 440;
   const { t, te } = useI18n({ useScope: 'global' });
-  type Panel = 'activity' | 'help' | 'preferences' | 'support' | 'sync';
+  type Panel = 'activity' | 'help' | 'log-sync' | 'preferences' | 'support' | 'sync';
   const openPanel = ref<Panel | null>(null);
   const panelModel = (panel: Panel) =>
     computed({
@@ -165,6 +170,7 @@
   const overflowMenu = useTemplateRef<InstanceType<typeof AppBarOverflowMenu>>('overflowMenu');
   const overflowAnchor = computed(() => overflowMenu.value?.anchor ?? undefined);
   const syncOpen = panelModel('sync');
+  const logSyncOpen = panelModel('log-sync');
   const { kind: saveStatusKind } = useProgressSaveStatus();
   const restorePanelFocus = (event: Event) => {
     if (openPanel.value) event.preventDefault();

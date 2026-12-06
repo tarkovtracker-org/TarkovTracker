@@ -1,5 +1,7 @@
 import { GAME_MODE_VALUES, type GameMode } from '@/utils/constants';
 export type LeaderboardSortOrder = 'asc' | 'desc';
+/** Drives the table, which renders its own loading, empty and failure rows. */
+export type LeaderboardTableState = 'ready' | 'loading' | 'empty' | 'error';
 export interface LeaderboardManifest {
   schema: number;
   version: string;
@@ -11,6 +13,8 @@ export interface LeaderboardRanking {
   id: number;
   name: string;
   rank: number;
+  /** Raid count for the selected scope; shipped with every published row. */
+  raids?: number;
   updated: number;
   value: number;
 }

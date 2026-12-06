@@ -1,68 +1,142 @@
 <template>
-  <div class="grid grid-cols-2 gap-4 sm:flex sm:flex-wrap">
-    <div class="flex min-w-0 flex-col gap-1.5 text-sm">
-      <label for="leaderboard-mode">{{ t('page.leaderboards.mode') }}</label>
-      <select
-        id="leaderboard-mode"
-        v-model="mode"
-        :class="selectClass"
-        @change="emit('changeScope')"
+  <div class="grid grid-cols-1 items-end gap-3 sm:flex sm:flex-wrap">
+    <div class="flex min-w-0 flex-col gap-1.5">
+      <span :id="modeLabelId" :class="[FIELD_LABEL_CLASS, 'sr-only sm:not-sr-only']">
+        {{ t('page.leaderboards.mode') }}
+      </span>
+      <div
+        role="group"
+        :aria-labelledby="modeLabelId"
+        class="bg-surface-900 border-line flex w-full min-w-0 rounded-md border p-1 sm:w-auto"
       >
-        <option v-for="option in GAME_MODE_VALUES" :key="option" :value="option">
-          {{ t(`page.leaderboards.modes.${option}`) }}
-        </option>
-      </select>
+        <button
+          v-for="option in modeOptions"
+          :key="option.value"
+          type="button"
+          class="focus-visible:outline-primary min-h-8 min-w-0 flex-1 cursor-pointer rounded-sm border px-2.5 py-1 text-xs font-semibold whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 sm:flex-none"
+          :data-testid="`leaderboard-mode-${option.value}`"
+          :class="option.active ? ACTIVE_CLASS : IDLE_CLASS"
+          :aria-pressed="option.active"
+          @click="mode = option.value"
+        >
+          {{ t(`page.leaderboards.modes.${option.value}`) }}
+        </button>
+      </div>
     </div>
-    <div class="flex min-w-0 flex-col gap-1.5 text-sm">
-      <label for="leaderboard-character">{{ t('page.leaderboards.character') }}</label>
-      <select
-        id="leaderboard-character"
-        v-model="side"
-        :class="selectClass"
-        @change="emit('changeScope')"
+    <div class="flex min-w-0 flex-col gap-1.5">
+      <span :id="sideLabelId" :class="[FIELD_LABEL_CLASS, 'sr-only sm:not-sr-only']">
+        {{ t('page.leaderboards.character') }}
+      </span>
+      <div
+        role="group"
+        :aria-labelledby="sideLabelId"
+        class="bg-surface-900 border-line flex w-full min-w-0 rounded-md border p-1 sm:w-auto"
       >
-        <option value="pmc">{{ t('page.leaderboards.pmc') }}</option>
-        <option value="scav">{{ t('page.leaderboards.scav') }}</option>
-        <option v-if="hasTotalScope" value="total">{{ t('page.leaderboards.total') }}</option>
-      </select>
+        <UTooltip
+          v-for="option in sideOptions"
+          :key="option.value"
+          :text="option.disabled ? t('page.leaderboards.total_unavailable') : undefined"
+          :disabled="!option.disabled"
+        >
+          <button
+            type="button"
+            class="focus-visible:outline-primary min-h-8 min-w-0 flex-1 rounded-sm border px-2.5 py-1 text-xs font-semibold whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 sm:flex-none"
+            :data-testid="`leaderboard-side-${option.value}`"
+            :class="[
+              option.active ? ACTIVE_CLASS : IDLE_CLASS,
+              option.disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer',
+            ]"
+            :aria-pressed="option.active"
+            :aria-disabled="option.disabled || undefined"
+            @click="selectSide(option)"
+          >
+            {{ t(`page.leaderboards.${option.value}`) }}
+          </button>
+        </UTooltip>
+      </div>
     </div>
-    <div class="flex min-w-0 flex-col gap-1.5 text-sm" :class="{ 'col-span-2': !canSortAscending }">
-      <label for="leaderboard-stat">{{ t('page.leaderboards.stat') }}</label>
-      <select
-        id="leaderboard-stat"
-        v-model="metric"
-        :class="selectClass"
-        @change="emit('resetPage')"
+    <UFormField
+      :label="t('page.leaderboards.stat')"
+      class="min-w-0 sm:w-48"
+      :ui="{ label: FIELD_LABEL_CLASS }"
+    >
+      <USelect v-model="metric" :items="metricItems" class="w-full" size="sm" />
+    </UFormField>
+    <UFormField
+      :label="t('page.leaderboards.search')"
+      class="min-w-0 sm:ml-auto sm:w-64"
+      :ui="{ label: FIELD_LABEL_CLASS }"
+    >
+      <UInput
+        id="leaderboard-player-search"
+        v-model="query"
+        autocomplete="off"
+        size="sm"
+        class="w-full"
+        icon="i-mdi-magnify"
+        :placeholder="t('page.leaderboards.search_placeholder')"
+        :ui="{ trailing: 'pe-1' }"
       >
-        <option v-for="option in metrics" :key="option" :value="option">
-          {{ t(`page.leaderboards.metrics.${option}`) }}
-        </option>
-      </select>
-    </div>
-    <div v-if="canSortAscending" class="flex min-w-0 flex-col gap-1.5 text-sm">
-      <label for="leaderboard-order">{{ t('page.leaderboards.sort_order') }}</label>
-      <select
-        id="leaderboard-order"
-        v-model="order"
-        :class="selectClass"
-        @change="emit('resetPage')"
-      >
-        <option value="desc">{{ t('filter_menu.sort_descending') }}</option>
-        <option value="asc">{{ t('filter_menu.sort_ascending') }}</option>
-      </select>
-    </div>
+        <template v-if="query.length" #trailing>
+          <UButton
+            color="neutral"
+            variant="link"
+            size="xs"
+            icon="i-mdi-close-circle"
+            :aria-label="t('common.clear_search')"
+            @click="query = ''"
+          />
+        </template>
+      </UInput>
+    </UFormField>
   </div>
 </template>
 <script setup lang="ts">
+  import {
+    LEADERBOARD_SIDES,
+    type LeaderboardMetric,
+    type LeaderboardSide,
+  } from '@/features/leaderboards/boards';
   import { GAME_MODE_VALUES, type GameMode } from '@/utils/constants';
-  import type { LeaderboardSortOrder } from '@/features/leaderboards/types';
-  defineProps<{ metrics: string[]; hasTotalScope: boolean; canSortAscending: boolean }>();
-  const emit = defineEmits<{ resetPage: []; changeScope: [] }>();
+  const props = defineProps<{
+    metrics: LeaderboardMetric[];
+    /** The combined scope stays visible but inert until the manifest publishes it. */
+    totalAvailable: boolean;
+  }>();
   const mode = defineModel<GameMode>('mode', { required: true });
-  const side = defineModel<string>('side', { required: true });
-  const metric = defineModel<string>('metric', { required: true });
-  const order = defineModel<LeaderboardSortOrder>('order', { required: true });
+  const side = defineModel<LeaderboardSide>('side', { required: true });
+  const metric = defineModel<LeaderboardMetric>('metric', { required: true });
+  const query = defineModel<string>('query', { required: true });
   const { t } = useI18n({ useScope: 'global' });
-  const selectClass =
-    'bg-default border-default w-full min-w-0 rounded-md border px-3 py-2 text-base';
+  const FIELD_LABEL_CLASS = 'text-muted text-xs font-medium';
+  const modeLabelId = useId();
+  const sideLabelId = useId();
+  /** Selected chips take the primary border and a faint tint in both themes. */
+  const ACTIVE_CLASS = 'border-primary-500/70 bg-primary-500/15 text-surface-50';
+  const IDLE_CLASS =
+    'border-transparent text-surface-400 hover:bg-state-hover hover:text-surface-100';
+  const modeOptions = computed(() =>
+    GAME_MODE_VALUES.map((value) => ({ value, active: mode.value === value }))
+  );
+  const sideOptions = computed(() =>
+    LEADERBOARD_SIDES.map((value) => ({
+      value,
+      active: side.value === value,
+      disabled: value === 'total' && !props.totalAvailable,
+    }))
+  );
+  const metricItems = computed(() =>
+    props.metrics.map((value) => ({
+      value,
+      label: t(`page.leaderboards.metrics.${value}`),
+    }))
+  );
+  /**
+   * The chip keeps its `aria-disabled` state instead of the native `disabled`
+   * attribute so the tooltip explaining the missing scope still fires.
+   */
+  const selectSide = (option: { value: LeaderboardSide; disabled: boolean }) => {
+    if (option.disabled) return;
+    side.value = option.value;
+  };
 </script>

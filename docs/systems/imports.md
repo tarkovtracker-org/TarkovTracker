@@ -286,6 +286,21 @@ through the Nitro proxy `/api/tarkov-dev/profile`, which layers cost and abuse c
 5. The client parser surfaces `updated` as `updatedAt`; the preview UI shows the snapshot date and
    warns when it is 2+ days old. Structured error codes (`profile_stale`, `profile_not_generated`,
    `rate_limited`, `cooldown_active`, `turnstile_failed`) map to localized, actionable messages.
+6. When a PvP/PvE profile reports a higher prestige than that mode's tracker level, the preview
+   (`TarkovDevPrestigeChoice`) stops and asks. **Archive** (signed in only, typed `PRESTIGE`
+   confirmation) archives the current run straight to the profile's level, which stamps
+   `prestigeStartedAt` with the archive time (the copy tells players to move it earlier if they
+   prestiged earlier), and then applies the profile to the fresh run. If the import fails after
+   that mode's archive committed, the error code `archived_import_failed` says so; a retry does
+   not archive again because the levels now match. A batch tracks archives per mode, so a mode
+   that archived and saved does not turn a later mode's failure into `archived_import_failed`.
+   If the tracker's prestige level changes during the confirm (another device), the import
+   stops before applying the affected mode and reports `prestige_changed` (or
+   `archived_import_failed` when that mode's archive already committed). Modes an earlier step of
+   a batch already applied stay applied. **Update the number** keeps current progress and
+   clears the stored start time, since it described the previous level. The composable refuses
+   single and batch confirms until every mismatched mode has an answer. A lower in-game prestige
+   shows a warning and keeps the previous lowering behavior.
 
 ### Files
 
@@ -419,6 +434,7 @@ Destination catalogs determine task eligibility and objective counts, and the or
 mode is restored. Application is not transactional across modes:
 failures explicitly warn that some progress may remain applied. Users can select the same logs
 to retry; state-setting operations preserve successful completions.
+Season 1 ends at 12:00 UTC on December 7, 2026, per [Battlestate’s shutdown announcement](https://t.me/escapefromtarkovEN/7033).
 Seasonal events outside the active season are skipped; assigning unresolved out-of-season
 events to Seasonal is blocked. Preview counts exclude those events and the shared confirmation
 guard shows the date warning and disables confirmation immediately for an invalid selection.
@@ -455,8 +471,19 @@ Use privacy-normalized fixtures. Never commit raw logs. An October 2026 sample t
 - Saved cutoffs remain editable when a version filter removes that mode's events.
 - A per-destination **import since** time is an inclusive lower bound, entered in browser-local
   time. It applies to the original notification time (`dt`) when available, otherwise the receipt
-  timestamp; undated evidence is excluded when a cutoff exists. Unidentified evidence uses its
+  timestamp; undated evidence is excluded when a cutoff exists, and the skipped list labels it
+  `Unknown time`. Unidentified evidence uses its
   chosen destination's cutoff. Clearing a cutoff includes all selected history for that mode.
+- **Prestige cutoffs.** Each persistent mode's stored `prestigeStartedAt` (set when a run is
+  archived (the Settings → Prestige archive dialog asks for the in-game prestige time; a Tarkov.dev
+  import archive uses now), or edited in Settings → Prestige) seeds that mode's import-since cutoff when a preview
+  opens, so re-importing a Logs folder skips the previous prestige run by default. The preview
+  (`EftLogImportPrestigeCutoff`) lists the quests the cutoff skips with their event times, warns
+  when a prestige cutoff is cleared or when a mode at prestige 1+ has no start time, and offers to
+  save an edited cutoff as the start time for prestige 1 and above. Live sync applies the same
+  stored cutoffs, because the game replays old notifications on login. Live sync checkpoints
+  skipped events, so after moving a start time earlier, run a manual import or Full Re-scan to
+  pick up the quests it skipped. Prestige 0 and unset start times apply no cutoff.
 - Mode/history filters run before destination reconciliation. State filters run **after** choosing
   each quest's latest state, so excluding a later failure/restart cannot resurrect an earlier
   completion. Preview totals and confirmation use the same selection helper. Empty selections
@@ -468,10 +495,66 @@ Use privacy-normalized fixtures. Never commit raw logs. An October 2026 sample t
   self-prestige/reset event was established by the corpus: `/client/prestige/list` is a catalogue
   request; `PrestigeLevel` in friend/group snapshots may describe other players. Neither clears
   quests nor assigns the importing user's prestige. Do not infer reset boundaries from build
-  versions or a profile ID changing between modes.
+  versions or a profile ID changing between modes. A future prestige-request detector may only
+  suggest a start time from verified, privacy-normalized log evidence; it must never apply one.
 
 Completed-task imports restore objectives and may infer prerequisite states and story gates.
 They do not provide exact self XP, skill snapshots, partial objective handovers, or hideout
 progress. Missing history remains missing. If combining log and profile
 imports, apply the selected logs first, then a refreshed matching profile to align level/skills to
 that snapshot. The profile importer derives and saves the level from cumulative profile XP.
+
+### Remembered Logs folder, 1-click sync, account names, and delta preview
+
+- **Remembered folder handle (`useRememberedEftLogsFolder`)**: On browsers supporting
+  `window.showDirectoryPicker`, players can link their EFT `Logs` folder once and persist the
+  read-only `FileSystemDirectoryHandle` in IndexedDB (`tarkovtracker-eft-logs`). On revisit,
+  `queryPermission({ mode: 'read' })` checks whether persistent access (_"Allow on every visit"_)
+  is already active without prompting; otherwise `requestPermission` prompts once on **Sync Logs**.
+  Unsupported browsers fall back to `<input webkitdirectory>`, drag-and-drop, or `.log`/`.zip`
+  file selection.
+- **Direct incremental reader (`eftLogDirectoryReader`)**: Directory handle scans skip `log_arena_*`
+  directories and non-import files before opening `File` handles. Subsequent **Sync Logs** runs
+  pass `lastSyncedAt` (recorded per user/guest via `userScopedStorage`) and skip session folders
+  older than a 24-hour overlap window while always including the newest session and offering a
+  **Full Re-scan** option. If an incremental scan skips older sessions and finds no new quest
+  events, the UI shows an **All caught up** summary instead of an error.
+- **Account nicknames & pinning (`useEftLogAccountNames`, `/api/tarkov-dev/account-names`)**:
+  Detected numeric `AccountId`s are resolved client-side in three tiers—local user-defined alias
+  (`accountAliases`), linked TarkovTracker profile (`tarkovUid` + `displayName`), or a cached,
+  rate-limited public lookup against `players.tarkov.dev` returning only `nickname`. Full numeric
+  `AccountId`s are never rendered in the DOM (only the four-character suffix alongside the resolved
+  name and detected game modes). Confirming an import pins the selected account per user/guest so
+  future syncs pre-select it automatically.
+- **Delta preview (`eftLogImportDelta`)**: Compares selected log events read-only against the
+  tracker's stored per-mode `taskCompletions` without switching modes, highlighting new
+  completed, active, failed, and already-up-to-date counts alongside changing quest titles while
+  tucking raw scan counters under **Scan details**.
+
+### Live Auto-Sync (in-browser TarkovMonitor mode)
+
+- **App-scoped store & shell indicator (`useEftLogLiveSyncStore`, `AppBarLogSyncIndicator.vue`)**:
+  Live log watching lives in an app-scoped Pinia store hydrated during startup and auth session
+  transitions (`useAppInitialization`), keeping folder tailing active across SPA navigation while
+  serving both guest sessions and signed-in accounts.
+- **Incremental byte-offset tailing (`eftLogLiveTailer`, `eftLogRecordReader.peekPending`, `createEftLogFileParser.snapshot`)**:
+  Live sync starts with the newest non-Arena session and drains unread bytes from the previous
+  session before advancing. Files are read in bounded slices from their last offset. Routing
+  waits for a complete record. When a session ends with unresolved routing or mode evidence, its
+  original logs remain available through a full rescan, and live sync can continue on new sessions. An
+  account mismatch in a retired session likewise leaves that history for manual review and allows
+  a newer session for the pinned account to sync.
+- **Zero-click reload recovery & 1-click fallback**: When `queryPermission({ mode: 'read' })` is
+  already `'granted'` (_"Allow on every visit"_), live watching resumes automatically on load with
+  zero clicks. When permission is `'prompt'`, the status transitions to `needs_permission` with a
+  1-click **Resume Live Sync** action in the top bar indicator and Settings dropzone.
+- **Change detection & cross-tab coordination**: Uses `FileSystemObserver` when supported alongside
+  4-second polling in the elected tab and `visibilitychange`/`focus` catch-up ticks. Multiple open tabs
+  use Web Locks (`tt-eft-live-log-sync`) to hand off the active watcher. Follower tabs send
+  pause, pin, and Sync Now changes via `BroadcastChannel` (`tarkovtracker-eft-log-sync`).
+- **Session and save guards**: A batch waits for review when its detected profiles exclude the
+  pin, when multiple accounts need a pin, or when its game mode is unknown. Account changes stop
+  the watcher before progress initialization. A confirmed manual mode choice acknowledges the
+  corresponding live events while keeping the live event-time cutoff. Live sync retains failed batches for retry and
+  records an event-time checkpoint after a confirmed save or a no-op batch with no pending save.
+  The manual folder scan keeps its own cutoff. Successful quest changes record history and surface summary toasts.

@@ -13,6 +13,14 @@
       :loading="loading || saving"
       @update:model-value="save"
     />
+    <p v-if="streamerMode" class="text-surface-400 text-sm">
+      {{
+        t(
+          'settings.profile_sharing.supporter_badge_streamer',
+          'After you save Streamer Mode as on, public profiles hide your supporter or active subscriber badge. You can still edit your saved badge choice here.'
+        )
+      }}
+    </p>
     <div v-if="readFailed || saveFailed" class="space-y-1">
       <p class="text-error text-sm" role="alert">
         {{
@@ -33,6 +41,12 @@
   const { t } = useI18n({ useScope: 'global' });
   const { $supabase } = useNuxtApp();
   const { isSupporter, loadedUserId } = useSupporter();
+  // Streamer Mode suppresses badges in the shared-profile view, so the setting cannot take effect
+  // while it is on. The stored choice is kept so it applies again once Streamer Mode is turned off.
+  // The note states that rule rather than promising the live server state, because this local flag
+  // can lead the persisted streamer_mode value while a save is pending or failed.
+  const props = defineProps<{ streamerMode?: boolean }>();
+  const streamerMode = computed(() => props.streamerMode === true);
   const userId = computed(() => ($supabase.user.loggedIn ? $supabase.user.id : null));
   const eligible = computed(() => loadedUserId.value === userId.value && isSupporter.value);
   const enabled = ref(false);

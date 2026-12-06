@@ -81,6 +81,13 @@ vi.mock('@/composables/useKeybinds', () => ({
 vi.mock('@/shell/ActivityLogPanel.vue', () => ({
   default: { name: 'ActivityLogPanel', template: '<div />' },
 }));
+vi.mock('@/shell/AppBarLogSyncIndicator.vue', () => ({
+  default: {
+    name: 'AppBarLogSyncIndicator',
+    props: ['open', 'onCloseAutoFocus'],
+    template: '<div data-testid="app-bar-log-sync-stub" />',
+  },
+}));
 vi.mock('@/features/omnibar/AppSearch.vue', () => ({
   default: {
     name: 'AppSearch',

@@ -12,7 +12,7 @@
         <template v-if="isLoggedIn">
           <div class="space-y-4">
             <ProfileHandleSettings v-model="handle" :has-public-mode="hasPublicMode" />
-            <ProfileSupporterBadgeSettings />
+            <ProfileSupporterBadgeSettings :streamer-mode="streamerMode" />
             <p class="text-surface-400 text-sm">
               {{
                 t(

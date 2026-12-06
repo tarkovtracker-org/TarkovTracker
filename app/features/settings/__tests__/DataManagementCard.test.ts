@@ -1,16 +1,25 @@
 import { mockNuxtImport } from '@nuxt/test-utils/runtime';
-import { mount } from '@vue/test-utils';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { flushPromises, mount } from '@vue/test-utils';
+import { IDBFactory } from 'fake-indexeddb';
+import { createPinia, setActivePinia } from 'pinia';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ref, type Ref } from 'vue';
+import { clearEftLogAccountNameCache } from '@/composables/useEftLogAccountNames';
+import { useRememberedEftLogsFolder } from '@/composables/useRememberedEftLogsFolder';
 import DataManagementCard from '@/features/settings/DataManagementCard.vue';
 import TarkovDevModeReadyBody from '@/features/settings/TarkovDevModeReadyBody.vue';
 import TarkovDevModeStatusBody from '@/features/settings/TarkovDevModeStatusBody.vue';
+import { useEftLogLiveSyncStore } from '@/stores/useEftLogLiveSyncStore';
 import { ACTIVE_SEASON } from '@/utils/constants';
 import {
   createEftLogImportSelection,
   type EftLogImportSelection,
 } from '@/utils/eftLogImportSelection';
 import { parseEftLogsForQuestImport } from '@/utils/eftLogQuestParser';
+import {
+  isTarkovDevPrestigeChoiceResolved,
+  type TarkovDevPrestigeChoice,
+} from '@/utils/tarkovDevPrestige';
 const {
   backupFns,
   backupState,
@@ -95,6 +104,16 @@ const {
     >(async () => true),
     reset: vi.fn(),
     setError: vi.fn<(message: string) => void>(),
+    setPrestigeChoice: vi.fn((mode: string, choice: string | null) => {
+      const { [mode]: _previous, ...rest } = tarkovDevState.prestigeChoices.value;
+      tarkovDevState.prestigeChoices.value = choice ? { ...rest, [mode]: choice } : rest;
+    }),
+    prestigeMismatchFor: vi.fn<
+      (
+        mode: string,
+        data: { prestigeLevel?: number }
+      ) => { importedLevel: number; trackerLevel: number } | null
+    >(() => null),
   },
   tarkovDevState: {
     importError: { __v_isRef: true as const, value: null as string | null },
@@ -104,6 +123,8 @@ const {
       value: null as Record<string, number> | null,
     },
     isImporting: { __v_isRef: true as const, value: false },
+    prestigeChoices: {} as Ref<Record<string, string>>,
+    loggedIn: true,
     previewData: { __v_isRef: true as const, value: null as Record<string, unknown> | null },
     multiPreview: { __v_isRef: true as const, value: null as Record<string, unknown> | null },
     importState: {
@@ -113,21 +134,33 @@ const {
   },
   eftLogsFns: {
     confirmImport: vi.fn(async () => undefined),
+    getCatalogTasks: vi.fn<() => Array<{ id: string; name?: string }>>(() => []),
+    parseDirectoryHandle: vi.fn(async () => undefined),
     parseFile: vi.fn(async () => undefined),
     parseFiles: vi.fn(async () => undefined),
     reset: vi.fn(),
     setIncludedVersions: vi.fn(),
     setAccount: vi.fn(),
     setSelection: vi.fn(),
+    savePrestigeStart: vi.fn(async (_mode: string) => true),
   },
   eftLogsState: {
     selection: {} as Ref<EftLogImportSelection>,
     isParsing: {} as Ref<boolean>,
     parseProgress: {} as Ref<{ bytesRead: number; totalBytes: number }>,
+    lastScanMeta: {
+      __v_isRef: true as const,
+      value: { isIncremental: false, skippedOlderSessions: 0, totalSessionFolders: 0 },
+    },
     isImporting: {} as Ref<boolean>,
     needsSaveRetry: { __v_isRef: true as const, value: false },
     importError: { __v_isRef: true as const, value: null as string | null },
     previewData: {} as Ref<Record<string, unknown> | null>,
+    previewLevels: null as Partial<Record<'pvp' | 'pve' | 'seasonal', number>> | null,
+    prestigeCutoffs: {
+      __v_isRef: true as const,
+      value: {} as Partial<Record<'pvp' | 'pve' | 'seasonal', number>>,
+    },
     importState: {
       __v_isRef: true as const,
       value: 'idle' as 'idle' | 'preview' | 'success' | 'error',
@@ -142,8 +175,10 @@ const {
   },
   tarkovStoreState: {
     currentMode: 'pvp' as 'pvp' | 'pve' | 'seasonal',
+    pvpCompletions: {} as Record<string, { complete?: boolean; failed?: boolean }>,
     setTarkovUid: vi.fn<(uid: number | null) => void>(),
     tarkovUid: null as number | null,
+    prestigeLevels: { pvp: 0, pve: 0, seasonal: 0 },
   },
 }));
 mockNuxtImport('useToast', () => () => ({
@@ -206,6 +241,17 @@ vi.mock('@/composables/useTarkovDevImport', () => ({
     confirmImport: tarkovDevFns.confirmImport,
     confirmMultiImport: tarkovDevFns.confirmMultiImport,
     setError: tarkovDevFns.setError,
+    prestigeChoices: tarkovDevState.prestigeChoices,
+    setPrestigeChoice: tarkovDevFns.setPrestigeChoice,
+    hasUnresolvedPrestige: (entries: Array<{ mode: string; data: { prestigeLevel?: number } }>) =>
+      entries.some(
+        ({ mode, data }) =>
+          tarkovDevFns.prestigeMismatchFor(mode, data) !== null &&
+          !isTarkovDevPrestigeChoiceResolved(
+            tarkovDevState.prestigeChoices.value[mode] as TarkovDevPrestigeChoice | undefined,
+            tarkovDevState.loggedIn
+          )
+      ),
     reset: tarkovDevFns.reset,
   }),
 }));
@@ -214,16 +260,27 @@ vi.mock('@/composables/useEftLogsImport', () => ({
     isParsing: eftLogsState.isParsing,
     parseProgress: eftLogsState.parseProgress,
     importState: eftLogsState.importState,
+    lastScanMeta: eftLogsState.lastScanMeta,
     isImporting: eftLogsState.isImporting,
     needsSaveRetry: eftLogsState.needsSaveRetry,
     previewData: eftLogsState.previewData,
     importError: eftLogsState.importError,
     parseFile: eftLogsFns.parseFile,
     parseFiles: eftLogsFns.parseFiles,
+    parseDirectoryHandle: eftLogsFns.parseDirectoryHandle,
     setIncludedVersions: eftLogsFns.setIncludedVersions,
     setAccount: eftLogsFns.setAccount,
     selection: eftLogsState.selection,
     setSelection: eftLogsFns.setSelection,
+    prestigeCutoffs: eftLogsState.prestigeCutoffs,
+    previewPrestigeLevels: {
+      __v_isRef: true as const,
+      get value() {
+        return eftLogsState.previewLevels ?? { ...tarkovStoreState.prestigeLevels };
+      },
+    },
+    savePrestigeStart: eftLogsFns.savePrestigeStart,
+    getCatalogTasks: eftLogsFns.getCatalogTasks,
     confirmImport: eftLogsFns.confirmImport,
     reset: eftLogsFns.reset,
   }),
@@ -253,9 +310,17 @@ vi.mock('@/stores/useTarkov', () => ({
   useTarkovStore: () => ({
     getCurrentGameMode: () => tarkovStoreState.currentMode,
     getPvEProgressData: () => ({}),
-    getPvPProgressData: () => ({}),
+    getPvPProgressData: () => ({ taskCompletions: tarkovStoreState.pvpCompletions }),
     getTarkovUid: () => tarkovStoreState.tarkovUid,
     setTarkovUid: tarkovStoreState.setTarkovUid,
+    get $state() {
+      const { pvp, pve, seasonal } = tarkovStoreState.prestigeLevels;
+      return {
+        pvp: { prestigeLevel: pvp },
+        pve: { prestigeLevel: pve },
+        seasonal: { prestigeLevel: seasonal },
+      };
+    },
   }),
 }));
 vi.mock('vue-i18n', async (importOriginal) => ({
@@ -281,6 +346,7 @@ const findButtonByText = (wrapper: ReturnType<typeof mount>, text: string) => {
 const asVm = <T>(vm: unknown) => vm as T;
 describe('DataManagementCard', () => {
   beforeEach(() => {
+    setActivePinia(createPinia());
     backupFns.confirmBackupImport.mockReset();
     backupFns.exportDebugSnapshot.mockReset();
     backupFns.serializeDebugSnapshot
@@ -309,7 +375,14 @@ describe('DataManagementCard', () => {
     tarkovDevFns.refetchPreviewMode.mockReset().mockResolvedValue(true);
     tarkovDevFns.reset.mockReset();
     tarkovDevFns.setError.mockReset();
+    clearEftLogAccountNameCache();
+    localStorage.clear();
     eftLogsFns.confirmImport.mockReset();
+    eftLogsFns.getCatalogTasks.mockReset().mockReturnValue([
+      { id: '5ac2426c86f774138762edfe', name: 'Shortage' },
+      { id: '61604635c725987e815b1a46', name: 'An Apple a Day Keeps the Doctor Away' },
+    ]);
+    eftLogsFns.parseDirectoryHandle.mockReset();
     eftLogsFns.parseFile.mockReset();
     eftLogsFns.parseFiles.mockReset();
     eftLogsFns.reset.mockReset();
@@ -347,13 +420,30 @@ describe('DataManagementCard', () => {
     eftLogsState.isParsing = ref(false);
     eftLogsState.parseProgress = ref({ bytesRead: 0, totalBytes: 0 });
     eftLogsState.previewData = ref(null);
+    eftLogsState.lastScanMeta.value = {
+      isIncremental: false,
+      skippedOlderSessions: 0,
+      totalSessionFolders: 0,
+    };
     tarkovStoreState.currentMode = 'pvp';
+    tarkovStoreState.pvpCompletions = {};
     tarkovStoreState.tarkovUid = null;
+    tarkovStoreState.prestigeLevels = { pvp: 0, pve: 0, seasonal: 0 };
+    tarkovDevState.prestigeChoices = ref({});
+    tarkovDevState.loggedIn = true;
+    tarkovDevFns.prestigeMismatchFor.mockReset().mockReturnValue(null);
+    eftLogsState.prestigeCutoffs.value = {};
+    eftLogsState.previewLevels = null;
+    eftLogsFns.savePrestigeStart.mockReset().mockResolvedValue(true);
     tarkovDevFns.setError.mockImplementation((message: string) => {
       tarkovDevState.importError.value = message;
       tarkovDevState.importState.value = 'error';
       tarkovDevState.previewData.value = null;
     });
+  });
+  afterEach(() => {
+    useEftLogLiveSyncStore().disableLiveSync();
+    vi.unstubAllGlobals();
   });
   const createWrapper = (
     props: { view?: 'all' | 'imports' | 'backup' } = {},
@@ -397,6 +487,12 @@ describe('DataManagementCard', () => {
               '<input type="checkbox" :aria-label="label" :disabled="disabled" :checked="modelValue" @change="$emit(\'update:model-value\', $event.target.checked)" />',
             props: ['disabled', 'label', 'modelValue'],
             emits: ['update:model-value'],
+          },
+          USwitch: {
+            props: ['modelValue', 'disabled'],
+            emits: ['update:modelValue'],
+            template:
+              '<input type="checkbox" role="switch" :disabled="disabled" :checked="modelValue" @change="$emit(\'update:modelValue\', $event.target.checked)" />',
           },
           URadioGroup: {
             template:
@@ -1161,6 +1257,157 @@ describe('DataManagementCard', () => {
     expect(wrapper.text()).toContain('My Unknown Skill');
     expect(wrapper.text()).toContain('12');
   });
+  it('asks how to handle a higher in-game prestige before a tarkov.dev import', async () => {
+    tarkovDevState.importState.value = 'preview';
+    tarkovDevState.previewData.value = {
+      displayName: 'Tester',
+      gameEditionGuess: null,
+      pmcFaction: 'USEC',
+      prestigeLevel: 1,
+      skills: {},
+      tarkovUid: 123456,
+      totalXP: 0,
+    };
+    tarkovDevFns.prestigeMismatchFor.mockReturnValue({ importedLevel: 1, trackerLevel: 0 });
+    const wrapper = createWrapper();
+    const choice = wrapper.find('[data-testid="tarkov-dev-prestige-choice-pvp"]');
+    expect(choice.exists()).toBe(true);
+    expect(choice.text()).toContain('settings.tarkov_dev_import.prestige_choice_required');
+    const confirm = () => findButtonByText(wrapper, 'common.confirm_import')!;
+    expect(confirm().attributes('disabled')).toBeDefined();
+    await choice.findAll('button.account-option')[1]!.trigger('click');
+    expect(tarkovDevFns.setPrestigeChoice).toHaveBeenLastCalledWith('pvp', 'level_only');
+    expect(confirm().attributes('disabled')).toBeUndefined();
+    wrapper.unmount();
+  });
+  it('keeps confirm disabled for a signed-out archive choice', async () => {
+    tarkovDevState.loggedIn = false;
+    tarkovDevState.importState.value = 'preview';
+    tarkovDevState.previewData.value = {
+      displayName: 'Tester',
+      gameEditionGuess: null,
+      pmcFaction: 'USEC',
+      prestigeLevel: 1,
+      skills: {},
+      tarkovUid: 123456,
+      totalXP: 0,
+    };
+    tarkovDevFns.prestigeMismatchFor.mockReturnValue({ importedLevel: 1, trackerLevel: 0 });
+    tarkovDevState.prestigeChoices.value = { pvp: 'archive' };
+    const wrapper = createWrapper();
+    await flushPromises();
+    expect(
+      findButtonByText(wrapper, 'common.confirm_import')!.attributes('disabled')
+    ).toBeDefined();
+    wrapper.unmount();
+  });
+  it('only reports an archive choice once the confirmation word is typed', async () => {
+    tarkovDevState.importState.value = 'preview';
+    tarkovDevState.previewData.value = {
+      displayName: 'Tester',
+      gameEditionGuess: null,
+      pmcFaction: 'USEC',
+      prestigeLevel: 2,
+      skills: {},
+      tarkovUid: 123456,
+      totalXP: 0,
+    };
+    tarkovDevFns.prestigeMismatchFor.mockReturnValue({ importedLevel: 2, trackerLevel: 0 });
+    const wrapper = createWrapper();
+    const choice = wrapper.find('[data-testid="tarkov-dev-prestige-choice-pvp"]');
+    await choice.findAll('button.account-option')[0]!.trigger('click');
+    expect(tarkovDevFns.setPrestigeChoice).not.toHaveBeenCalled();
+    await choice.find('input').setValue('settings.prestige.confirm_word');
+    expect(tarkovDevFns.setPrestigeChoice).toHaveBeenLastCalledWith('pvp', 'archive');
+    wrapper.unmount();
+  });
+  it('replaces the save button with a reason once the prestige level changed', async () => {
+    const prestigeStart = Date.parse('2026-11-01T00:00:00Z');
+    const events = [
+      {
+        mode: 'pvp' as const,
+        status: 'completed' as const,
+        questId: '5ac2426c86f774138762edfe',
+        eventKey: 'old',
+        occurredAt: prestigeStart - 86_400_000,
+        timestamp: '2026-10-31 00:00:00.000',
+      },
+    ];
+    eftLogsState.previewLevels = { pvp: 1, pve: 0 };
+    tarkovStoreState.prestigeLevels.pvp = 2;
+    eftLogsState.importState.value = 'preview';
+    eftLogsState.previewData.value = { events };
+    eftLogsState.prestigeCutoffs.value = { pvp: prestigeStart };
+    eftLogsState.selection.value = createEftLogImportSelection(events, { pvp: prestigeStart + 1 });
+    const wrapper = createWrapper({ view: 'imports' });
+    expect(findButtonByText(wrapper, 'prestige_cutoff.save_as_start')).toBeUndefined();
+    expect(wrapper.find('[data-testid="eft-log-cutoff-pvp"]').text()).toContain(
+      'settings.log_import.prestige_cutoff.level_changed'
+    );
+    wrapper.unmount();
+  });
+  it('warns when a prestiged mode has no start time to cut old logs at', async () => {
+    const events = [
+      {
+        mode: 'pvp' as const,
+        status: 'completed' as const,
+        questId: '5ac2426c86f774138762edfe',
+        eventKey: 'any',
+        occurredAt: Date.parse('2026-10-31T00:00:00Z'),
+        timestamp: '2026-10-31 00:00:00.000',
+      },
+    ];
+    tarkovStoreState.prestigeLevels.pvp = 2;
+    eftLogsState.importState.value = 'preview';
+    eftLogsState.previewData.value = { events };
+    eftLogsState.selection.value = createEftLogImportSelection(events);
+    const wrapper = createWrapper({ view: 'imports' });
+    expect(wrapper.find('[data-testid="eft-log-cutoff-pvp"]').text()).toContain(
+      'settings.log_import.prestige_cutoff.missing_start'
+    );
+    expect(wrapper.find('[data-testid="eft-log-cutoff-pve"]').exists()).toBe(false);
+    tarkovStoreState.prestigeLevels.pvp = 0;
+    wrapper.unmount();
+    expect(
+      createWrapper({ view: 'imports' }).find('[data-testid="eft-log-prestige-cutoff"]').exists()
+    ).toBe(false);
+  });
+  it('lists quests skipped by the prestige cutoff and saves an adjusted cutoff', async () => {
+    const prestigeStart = Date.parse('2026-11-01T00:00:00Z');
+    const events = [
+      {
+        mode: 'pvp' as const,
+        status: 'completed' as const,
+        questId: '5ac2426c86f774138762edfe',
+        eventKey: 'old',
+        occurredAt: prestigeStart - 86_400_000,
+        timestamp: '2026-10-31 00:00:00.000',
+      },
+    ];
+    tarkovStoreState.prestigeLevels.pvp = 1;
+    eftLogsState.importState.value = 'preview';
+    eftLogsState.previewData.value = { events };
+    eftLogsState.prestigeCutoffs.value = { pvp: prestigeStart };
+    eftLogsState.selection.value = createEftLogImportSelection(events, { pvp: prestigeStart });
+    const wrapper = createWrapper({ view: 'imports' });
+    const notice = wrapper.find('[data-testid="eft-log-cutoff-pvp"]');
+    expect(notice.text()).toContain('settings.log_import.prestige_cutoff.skipping_prestige');
+    expect(notice.text()).toContain('"count":1');
+    expect(notice.text()).toContain('Shortage');
+    expect(findButtonByText(wrapper, 'prestige_cutoff.save_as_start')).toBeUndefined();
+    eftLogsState.selection.value = {
+      ...eftLogsState.selection.value,
+      since: { pvp: prestigeStart + 1000 },
+    };
+    await flushPromises();
+    await findButtonByText(wrapper, 'prestige_cutoff.save_as_start')!.trigger('click');
+    await flushPromises();
+    expect(eftLogsFns.savePrestigeStart).toHaveBeenCalledWith('pvp');
+    expect(toastAddMock).toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'settings.log_import.prestige_cutoff.saved' })
+    );
+    wrapper.unmount();
+  });
   it('forwards tarkov.dev confirmation using current target mode', async () => {
     tarkovStoreState.currentMode = 'pve';
     const wrapper = createWrapper();
@@ -1776,5 +2023,270 @@ describe('DataManagementCard', () => {
     await wrapper.get('[data-testid="older-tab-cleanup-confirm"]').trigger('click');
     expect(toastAddMock).toHaveBeenCalledWith(expect.objectContaining({ color: 'error' }));
     expect(wrapper.find('[data-testid="older-tab-cleanup-confirm"]').exists()).toBe(true);
+  });
+  it('links a Logs folder, persists it, and runs 1-click Sync Logs and Full Re-scan', async () => {
+    vi.stubGlobal('indexedDB', new IDBFactory());
+    const queryPermission = vi.fn().mockResolvedValue('granted');
+    const requestPermission = vi.fn().mockResolvedValue('granted');
+    const isSameEntry = vi.fn().mockResolvedValue(true);
+    class CloneableDirectoryHandle {
+      kind = 'directory' as const;
+      name = 'Logs';
+      queryPermission = undefined as unknown;
+    }
+    Object.assign(CloneableDirectoryHandle.prototype, {
+      queryPermission,
+      requestPermission,
+      isSameEntry,
+      values: vi.fn(),
+    });
+    const handle = Object.assign(new CloneableDirectoryHandle(), {});
+    delete (handle as { queryPermission?: unknown }).queryPermission;
+    const pickerMock = vi.fn().mockResolvedValue(handle);
+    vi.stubGlobal('showDirectoryPicker', pickerMock);
+    const wrapper = createWrapper({ view: 'imports' });
+    await flushPromises();
+    await vi.waitFor(() => {
+      const dropzone = wrapper.findComponent({ name: 'EftLogDropzone' });
+      expect(dropzone.props('folderBusy')).toBe(false);
+      const btn = findButtonByText(wrapper, 'settings.log_import.link_folder_button');
+      expect(btn).toBeDefined();
+      expect(btn!.attributes('disabled')).toBeUndefined();
+    });
+    await findButtonByText(wrapper, 'settings.log_import.link_folder_button')!.trigger('click');
+    await vi.waitFor(() => expect(pickerMock).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => expect(eftLogsFns.parseDirectoryHandle).toHaveBeenCalledTimes(1));
+    expect(eftLogsFns.parseDirectoryHandle).toHaveBeenCalledWith(
+      handle,
+      expect.objectContaining({ since: undefined, isIncremental: false })
+    );
+    const reopened = useRememberedEftLogsFolder(() => null);
+    expect(await reopened.load()).toMatchObject({ kind: 'directory', name: 'Logs' });
+    const vm = asVm<{
+      handleEftLogsFiles: (files: File[]) => Promise<void>;
+      handleEftLogsConfirm: () => Promise<void>;
+    }>(wrapper.vm);
+    eftLogsFns.confirmImport.mockImplementation(async () => {
+      eftLogsState.importState.value = 'success';
+    });
+    await vm.handleEftLogsFiles([new File(['log'], 'one-off.log')]);
+    await vm.handleEftLogsConfirm();
+    eftLogsFns.parseDirectoryHandle.mockClear();
+    await vi.waitFor(() => {
+      const btn = findButtonByText(wrapper, 'settings.log_import.sync_logs_button');
+      expect(btn).toBeDefined();
+      expect(btn!.attributes('disabled')).toBeUndefined();
+    });
+    await findButtonByText(wrapper, 'settings.log_import.sync_logs_button')!.trigger('click');
+    await vi.waitFor(() => expect(eftLogsFns.parseDirectoryHandle).toHaveBeenCalledTimes(1));
+    expect(eftLogsFns.parseDirectoryHandle).toHaveBeenCalledWith(
+      handle,
+      expect.objectContaining({ since: undefined, isIncremental: false })
+    );
+    const events = [
+      {
+        mode: 'pvp' as const,
+        status: 'started' as const,
+        questId: '61604635c725987e815b1a46',
+        eventKey: 'earlier-event',
+        timestamp: '2026-03-01 10:04:00.000',
+      },
+      {
+        mode: 'pvp' as const,
+        status: 'completed' as const,
+        questId: '61604635c725987e815b1a46',
+        eventKey: 'remembered-event',
+        timestamp: '2026-03-01 10:05:00.000',
+      },
+    ];
+    eftLogsState.previewData.value = {
+      availableAccounts: [
+        { id: '1111111111', sessionCount: 1, lastSeen: null, modes: ['pvp'] },
+        { id: 'unidentified', sessionCount: 1, lastSeen: null, modes: [] },
+      ],
+      hasMultipleAccounts: false,
+      selectedAccount: '1111111111',
+      availableVersions: ['1.2.0.0.47888'],
+      includedVersions: ['1.2.0.0.47888'],
+      events,
+    };
+    eftLogsState.selection.value = createEftLogImportSelection(events);
+    await vm.handleEftLogsConfirm();
+    await reopened.load();
+    const since = reopened.prefs.value.lastSyncedAt;
+    expect(since).toEqual(expect.any(Number));
+    eftLogsState.previewData.value = null;
+    await findButtonByText(wrapper, 'settings.log_import.sync_logs_button')!.trigger('click');
+    await vi.waitFor(() => expect(eftLogsFns.parseDirectoryHandle).toHaveBeenCalledTimes(2));
+    expect(eftLogsFns.parseDirectoryHandle).toHaveBeenLastCalledWith(
+      handle,
+      expect.objectContaining({ since, isIncremental: true })
+    );
+    await vi.waitFor(() =>
+      expect(
+        findButtonByText(wrapper, 'settings.log_import.full_rescan_button')!.attributes('disabled')
+      ).toBeUndefined()
+    );
+    await findButtonByText(wrapper, 'settings.log_import.full_rescan_button')!.trigger('click');
+    await vi.waitFor(() => expect(eftLogsFns.parseDirectoryHandle).toHaveBeenCalledTimes(3));
+    expect(eftLogsFns.parseDirectoryHandle).toHaveBeenLastCalledWith(
+      handle,
+      expect.objectContaining({ since: undefined, isIncremental: false })
+    );
+    wrapper.unmount();
+  });
+  it('resolves detected account nicknames without exposing full UIDs and supports local aliases', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      names: { '2222222222': 'MainPMC', '1111111111': null },
+    });
+    vi.stubGlobal('$fetch', fetchMock);
+    eftLogsState.importState.value = 'preview';
+    eftLogsState.previewData.value = {
+      availableAccounts: [
+        {
+          id: '2222222222',
+          sessionCount: 3,
+          lastSeen: Date.parse('2026-02-21T10:00:00Z'),
+          modes: ['pvp'],
+        },
+        {
+          id: '1111111111',
+          sessionCount: 2,
+          lastSeen: Date.parse('2026-02-20T10:00:00Z'),
+          modes: ['pve'],
+        },
+      ],
+      hasMultipleAccounts: true,
+      selectedAccount: '2222222222',
+      events: [],
+      matchedStartedTaskIdsByMode: { pve: [], pvp: [], unknown: [] },
+      matchedTaskIds: [],
+      matchedTaskIdsByMode: { pve: [], pvp: [], unknown: [] },
+      questIds: [],
+      startedQuestIds: [],
+      unmatchedQuestIds: [],
+      unmatchedStartedQuestIds: [],
+      sourceFileName: 'Logs',
+    };
+    const wrapper = createWrapper({ view: 'imports' });
+    await flushPromises();
+    expect(wrapper.text()).toContain('MainPMC');
+    expect(wrapper.text()).toContain('2222');
+    expect(wrapper.text()).not.toContain('2222222222');
+    expect(wrapper.text()).not.toContain('1111111111');
+    await findButtonByText(wrapper, 'settings.log_import.account_alias_edit')!.trigger('click');
+    await wrapper.get('input').setValue('Hardcore');
+    await wrapper.get('form').trigger('submit');
+    await flushPromises();
+    expect(wrapper.text()).toContain('Hardcore');
+    wrapper.unmount();
+  });
+  it('shows delta summary with quest titles and all-caught-up state', async () => {
+    tarkovStoreState.pvpCompletions = {
+      '61604635c725987e815b1a46': { complete: true },
+    };
+    const timestamp = new Date(Date.parse(ACTIVE_SEASON.startsOn) + 86400000)
+      .toISOString()
+      .replace('T', ' ')
+      .replace('Z', '');
+    const events = [
+      {
+        eventKey: 'already',
+        questId: '61604635c725987e815b1a46',
+        mode: 'pvp' as const,
+        status: 'completed' as const,
+        timestamp,
+      },
+      {
+        eventKey: 'new-started',
+        questId: '5ac2426c86f774138762edfe',
+        mode: 'pvp' as const,
+        status: 'started' as const,
+        timestamp,
+      },
+    ];
+    eftLogsState.importState.value = 'preview';
+    eftLogsState.selection.value = createEftLogImportSelection(events);
+    eftLogsState.previewData.value = {
+      events,
+      matchedStartedTaskIds: ['5ac2426c86f774138762edfe'],
+      matchedStartedTaskIdsByMode: { pve: [], pvp: ['5ac2426c86f774138762edfe'], unknown: [] },
+      matchedTaskIds: ['61604635c725987e815b1a46'],
+      matchedTaskIdsByMode: { pve: [], pvp: ['61604635c725987e815b1a46'], unknown: [] },
+      questIds: ['61604635c725987e815b1a46'],
+      startedQuestIds: ['5ac2426c86f774138762edfe'],
+      unmatchedQuestIds: [],
+      unmatchedStartedQuestIds: [],
+      sourceFileName: 'Logs',
+    };
+    const wrapper = createWrapper({ view: 'imports' });
+    const summary = wrapper.get('[data-testid="eft-logs-delta-summary"]');
+    expect(summary.text()).toContain('Shortage');
+    expect(summary.text()).toContain('settings.log_import.already_up_to_date');
+    tarkovStoreState.pvpCompletions = {
+      '61604635c725987e815b1a46': { complete: true },
+      '5ac2426c86f774138762edfe': { complete: false },
+    };
+    const caughtUpWrapper = createWrapper({ view: 'imports' });
+    expect(caughtUpWrapper.get('[data-testid="eft-logs-delta-summary"]').text()).toContain(
+      'settings.log_import.all_caught_up_title'
+    );
+    wrapper.unmount();
+    caughtUpWrapper.unmount();
+  });
+  it('toggles Live Auto-Sync on and off from Settings', async () => {
+    vi.stubGlobal('indexedDB', new IDBFactory());
+    const queryPermission = vi.fn().mockResolvedValue('granted');
+    const requestPermission = vi.fn().mockResolvedValue('granted');
+    const isSameEntry = vi.fn().mockResolvedValue(true);
+    const values = async function* () {
+      yield {
+        kind: 'file',
+        name: 'application_000.log',
+        getFile: async () =>
+          new File(
+            ['2026-03-01 10:00:00.000|1.2.0.0.47888|Info|application|Session mode: Regular\n'],
+            'application_000.log'
+          ),
+      };
+    };
+    class CloneableDirectoryHandle {
+      kind = 'directory' as const;
+      name = 'log_2026.03.01_10-00-00_1.2.0.0.47888';
+      queryPermission = undefined as unknown;
+    }
+    Object.assign(CloneableDirectoryHandle.prototype, {
+      queryPermission,
+      requestPermission,
+      isSameEntry,
+      values,
+    });
+    const handle = Object.assign(new CloneableDirectoryHandle(), {});
+    delete (handle as { queryPermission?: unknown }).queryPermission;
+    vi.stubGlobal('showDirectoryPicker', vi.fn().mockResolvedValue(handle));
+    const wrapper = createWrapper({ view: 'imports' });
+    await flushPromises();
+    await vi.waitFor(() => {
+      const btn = findButtonByText(wrapper, 'settings.log_import.link_folder_button');
+      expect(btn).toBeDefined();
+      expect(btn!.attributes('disabled')).toBeUndefined();
+    });
+    await findButtonByText(wrapper, 'settings.log_import.link_folder_button')!.trigger('click');
+    await vi.waitFor(() => expect(wrapper.find('input[role="switch"]').exists()).toBe(true));
+    const liveStore = useEftLogLiveSyncStore();
+    expect(liveStore.liveSyncEnabled).toBe(false);
+    const switchEl = wrapper.get('input[role="switch"]');
+    (switchEl.element as HTMLInputElement).checked = true;
+    await switchEl.trigger('change');
+    await vi.waitFor(() => {
+      expect(liveStore.liveSyncEnabled).toBe(true);
+      expect(liveStore.status).toBe('watching');
+    });
+    (switchEl.element as HTMLInputElement).checked = false;
+    await switchEl.trigger('change');
+    await flushPromises();
+    expect(liveStore.liveSyncEnabled).toBe(false);
+    expect(liveStore.status).toBe('paused');
+    wrapper.unmount();
   });
 });

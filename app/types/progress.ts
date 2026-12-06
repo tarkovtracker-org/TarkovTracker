@@ -95,6 +95,8 @@ export interface UserProgressData {
   traders: { [traderId: string]: TraderProgress };
   skills: { [skillName: string]: number };
   prestigeLevel: number;
+  /** Epoch ms when the current prestige run started; 0 or absent means not set. */
+  prestigeStartedAt?: number;
   progressEpoch?: number;
   skillOffsets: { [skillName: string]: number };
   storyChapters: {

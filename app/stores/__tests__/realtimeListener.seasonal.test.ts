@@ -277,6 +277,27 @@ describe('seasonal progress realtime synchronization', () => {
     });
     expect(state[mode]).toMatchObject({ prestigeLevel: 0, progressEpoch: 1 });
   });
+  it('does not keep a higher run start time when a live update lowers the prestige level', async () => {
+    const { setupRealtimeListener } = await import('@/stores/tarkov/realtimeListener');
+    state.pvp.prestigeLevel = 4;
+    state.pvp.prestigeStartedAt = 1765000000000;
+    state.pvp.progressEpoch = 1;
+    await setupRealtimeListener(store);
+    handlers.get('user_game_mode_progress')?.({
+      new: {
+        game_mode: 'pvp',
+        season_number: 0,
+        progress_data: {
+          ...structuredClone(defaultState.pvp),
+          prestigeLevel: 2,
+          prestigeStartedAt: 1764000000000,
+          progressEpoch: 1,
+        },
+        updated_at: '2026-10-05T12:00:00Z',
+      },
+    });
+    expect(state.pvp).toMatchObject({ prestigeLevel: 2, prestigeStartedAt: 1764000000000 });
+  });
   it.each(['mode reset', 'metadata'])(
     'acknowledges a direct save when its matching %s echo precedes the RPC response',
     async (scope) => {

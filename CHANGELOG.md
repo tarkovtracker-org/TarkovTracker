@@ -1,3 +1,80 @@
+# [1.92.0](https://github.com/tarkovtracker-org/TarkovTracker/compare/v1.91.0...v1.92.0) (2026-12-05)
+
+
+### Bug Fixes
+
+* **profile:** 404 malformed shared-profile paths and tidy profile metadata ([#1677](https://github.com/tarkovtracker-org/TarkovTracker/issues/1677)) ([dae8ae8](https://github.com/tarkovtracker-org/TarkovTracker/commit/dae8ae88830853d98f3ca60a695ce9d008e0ad37))
+* bootstrap TarkovTracker in Codex Cloud ([#1639](https://github.com/tarkovtracker-org/TarkovTracker/issues/1639)) ([bc001bd](https://github.com/tarkovtracker-org/TarkovTracker/commit/bc001bde52cd737b30c651c674a0f77ee70c524d))
+* configure leaderboard data for production Pages ([#1636](https://github.com/tarkovtracker-org/TarkovTracker/issues/1636)) ([c801acb](https://github.com/tarkovtracker-org/TarkovTracker/commit/c801acb014ae5b46b6138d1a04a93d3fb8b33a43))
+* **profile:** correct shared profile privacy and progression ([#1669](https://github.com/tarkovtracker-org/TarkovTracker/issues/1669)) ([13ac82a](https://github.com/tarkovtracker-org/TarkovTracker/commit/13ac82af82f8780db79000b8f81fb729ae0cd88c))
+* **supporter:** default to monthly billing ([#1656](https://github.com/tarkovtracker-org/TarkovTracker/issues/1656)) ([6495a30](https://github.com/tarkovtracker-org/TarkovTracker/commit/6495a304b148198fc143707f3cd72d7a71db1cb7))
+* **maps:** fill missing Icebreaker boss spawn pins ([#1598](https://github.com/tarkovtracker-org/TarkovTracker/issues/1598)) ([8814c41](https://github.com/tarkovtracker-org/TarkovTracker/commit/8814c41080e19f5b5e23781b2febe0ef48be54d7))
+* **profile:** honor sharing visibility and available modes ([#1671](https://github.com/tarkovtracker-org/TarkovTracker/issues/1671)) ([eedb4e6](https://github.com/tarkovtracker-org/TarkovTracker/commit/eedb4e6d979e5a9c67cad5f66bf7264ee1034d77))
+* **hideout:** include upstream recipes in the catalog ([#1674](https://github.com/tarkovtracker-org/TarkovTracker/issues/1674)) ([adb0e56](https://github.com/tarkovtracker-org/TarkovTracker/commit/adb0e56f98e2c2e89933eba2d28deeb7e2873f0b))
+* **import:** keep large EFT log folders within the evidence budget ([#1587](https://github.com/tarkovtracker-org/TarkovTracker/issues/1587)) ([fab27ce](https://github.com/tarkovtracker-org/TarkovTracker/commit/fab27ce7d7253f1706f5ad42c18fb0cec8a78974))
+* **maps:** keep objective hover from panning the map ([#1643](https://github.com/tarkovtracker-org/TarkovTracker/issues/1643)) ([6652948](https://github.com/tarkovtracker-org/TarkovTracker/commit/66529487381d22ecca2bc16d706c6f210ddcb764))
+* **dev:** make the game data overlay optional ([#1675](https://github.com/tarkovtracker-org/TarkovTracker/issues/1675)) ([97c2b5b](https://github.com/tarkovtracker-org/TarkovTracker/commit/97c2b5bcc1ef5d916fa54b4bf7d69ff1e191eb5f))
+* **progress:** persist verified PvE quest ID aliases ([#1672](https://github.com/tarkovtracker-org/TarkovTracker/issues/1672)) ([e718aff](https://github.com/tarkovtracker-org/TarkovTracker/commit/e718afffc93505231adbfa24f611c97fde707f6d))
+* **progress:** preserve guest quest progress across ID changes ([#1648](https://github.com/tarkovtracker-org/TarkovTracker/issues/1648)) ([3109b39](https://github.com/tarkovtracker-org/TarkovTracker/commit/3109b399088f9e5f63a88b14408f128dfb4fca6d))
+* **tasks:** preserve quest locale across game mode changes ([#1613](https://github.com/tarkovtracker-org/TarkovTracker/issues/1613)) ([37f09e4](https://github.com/tarkovtracker-org/TarkovTracker/commit/37f09e47cd9b4f3be9ed6bd3d96de1a194eb95b0))
+* **tasks:** preserve quest preferences across ID changes ([#1647](https://github.com/tarkovtracker-org/TarkovTracker/issues/1647)) ([ca3cbc5](https://github.com/tarkovtracker-org/TarkovTracker/commit/ca3cbc5c31770cd8d4b871a8ae40e5459c48515a))
+* **progress:** preserve quest progress across backup restores ([#1650](https://github.com/tarkovtracker-org/TarkovTracker/issues/1650)) ([b09d941](https://github.com/tarkovtracker-org/TarkovTracker/commit/b09d94109d5a25f552edaf4243157eeeb8f7a5c1))
+* **progress:** project quest aliases in prestige and team summaries ([#1652](https://github.com/tarkovtracker-org/TarkovTracker/issues/1652)) ([89164e8](https://github.com/tarkovtracker-org/TarkovTracker/commit/89164e8d6d3a8f02cb9d92ac9e64fde6347d9656))
+* **progress:** reconcile quest IDs in shared progress views ([#1651](https://github.com/tarkovtracker-org/TarkovTracker/issues/1651)) ([0b2a1c5](https://github.com/tarkovtracker-org/TarkovTracker/commit/0b2a1c53c203afa281c7827eaa443e238e90fe99))
+* **analytics:** redact search queries and measure OAuth callbacks ([#1621](https://github.com/tarkovtracker-org/TarkovTracker/issues/1621)) ([718a81e](https://github.com/tarkovtracker-org/TarkovTracker/commit/718a81ef925a36058bfafb36e2e6f5e7f2312557))
+* **tasks:** require evidence of Shifting Balance acceptance ([#1590](https://github.com/tarkovtracker-org/TarkovTracker/issues/1590)) ([9909b7b](https://github.com/tarkovtracker-org/TarkovTracker/commit/9909b7bb8bb4626160879fc8696878c8124e1d6f))
+* **maps:** restore Icebreaker and variant boss coverage ([#1594](https://github.com/tarkovtracker-org/TarkovTracker/issues/1594)) ([51a8054](https://github.com/tarkovtracker-org/TarkovTracker/commit/51a8054aede2baee818a2d288af5a0f894a47152))
+* **maps:** restore verified boss pins across three maps ([#1599](https://github.com/tarkovtracker-org/TarkovTracker/issues/1599)) ([8826f02](https://github.com/tarkovtracker-org/TarkovTracker/commit/8826f026bbbd528234b5f7165b66626e1f2e8a4f))
+* **db:** run inactive cleanup nightly with a seven-day grace period ([#1670](https://github.com/tarkovtracker-org/TarkovTracker/issues/1670)) ([4d38a00](https://github.com/tarkovtracker-org/TarkovTracker/commit/4d38a00719298ddf76f4ffa90d0f62a1d56aac5f))
+* **supporter:** update prepaid discounts for new signups ([#1668](https://github.com/tarkovtracker-org/TarkovTracker/issues/1668)) ([5b6c961](https://github.com/tarkovtracker-org/TarkovTracker/commit/5b6c961ed950544e85b8ae94d550afeae632fd4d))
+* **seasonal:** use Battlestate’s Season 1 shutdown time ([#1682](https://github.com/tarkovtracker-org/TarkovTracker/issues/1682)) ([611b80f](https://github.com/tarkovtracker-org/TarkovTracker/commit/611b80f1b3e547556b797a4c42544b119e57f01b))
+* **catalog:** verify populated quest aliases before publication ([#1653](https://github.com/tarkovtracker-org/TarkovTracker/issues/1653)) ([d345fae](https://github.com/tarkovtracker-org/TarkovTracker/commit/d345faebb717bbcc034a50aaa355494ae7a7501c))
+* **tasks:** verify task aliases after cached startup ([#1655](https://github.com/tarkovtracker-org/TarkovTracker/issues/1655)) ([2acb991](https://github.com/tarkovtracker-org/TarkovTracker/commit/2acb991d89073807516c7c20b2a02d437029778e))
+
+
+### Features
+
+* **imports:** add in-browser EFT Logs Live Auto-Sync ([#1679](https://github.com/tarkovtracker-org/TarkovTracker/issues/1679)) ([8d6890a](https://github.com/tarkovtracker-org/TarkovTracker/commit/8d6890aea6e414718fc2e2cd6c2e501d42bdfb1c))
+* **leaderboards:** add player search ([#1649](https://github.com/tarkovtracker-org/TarkovTracker/issues/1649)) ([4584e11](https://github.com/tarkovtracker-org/TarkovTracker/commit/4584e11ff1110837cf77a463f25a4d75e3785872))
+* **leaderboards:** add sort order and PMC K/D ([#1644](https://github.com/tarkovtracker-org/TarkovTracker/issues/1644)) ([a507612](https://github.com/tarkovtracker-org/TarkovTracker/commit/a5076128047f9e833178b5e95b119841ebfc0042))
+* **leaderboards:** add Twitch links to player rows ([#1637](https://github.com/tarkovtracker-org/TarkovTracker/issues/1637)) ([2174bca](https://github.com/tarkovtracker-org/TarkovTracker/commit/2174bca716d67d206d8d5cc872fe376d8578b4c7))
+* **db:** capture hourly progress sync timing ([#1593](https://github.com/tarkovtracker-org/TarkovTracker/issues/1593)) ([3b46df4](https://github.com/tarkovtracker-org/TarkovTracker/commit/3b46df464bd076767efb059c4ebdf275bde30450))
+* **leaderboards:** configure Twitch channels in R2 ([#1642](https://github.com/tarkovtracker-org/TarkovTracker/issues/1642)) ([c5f881b](https://github.com/tarkovtracker-org/TarkovTracker/commit/c5f881b5cd8148e0dd6cfa68145c60a9f81e055a))
+* derive trader standing from quest rewards ([#1600](https://github.com/tarkovtracker-org/TarkovTracker/issues/1600)) ([580a510](https://github.com/tarkovtracker-org/TarkovTracker/commit/580a510ea176b34e1b38da19d2286ccd98be7a93))
+* expire admin audit logs after 90 days ([#1605](https://github.com/tarkovtracker-org/TarkovTracker/issues/1605)) ([b01a957](https://github.com/tarkovtracker-org/TarkovTracker/commit/b01a9576109dec8199d4da8b049ce721c85048cd))
+* **maps:** group Icebreaker floor picker ([#1596](https://github.com/tarkovtracker-org/TarkovTracker/issues/1596)) ([5f7643b](https://github.com/tarkovtracker-org/TarkovTracker/commit/5f7643bd2f1a3417427af55b63377436689971d3))
+* **setup:** guide players through progress recovery ([#1580](https://github.com/tarkovtracker-org/TarkovTracker/issues/1580)) ([b3836b1](https://github.com/tarkovtracker-org/TarkovTracker/commit/b3836b1e575a287d70398b6e668516465a8e7fbc))
+* **tasks:** include the alias ledger in task-core catalogs ([#1628](https://github.com/tarkovtracker-org/TarkovTracker/issues/1628)) ([1e12566](https://github.com/tarkovtracker-org/TarkovTracker/commit/1e12566443ab98eade76e4dbe7c3971d5620a304))
+* move the admin panel into main navigation ([#1603](https://github.com/tarkovtracker-org/TarkovTracker/issues/1603)) ([1fb0cde](https://github.com/tarkovtracker-org/TarkovTracker/commit/1fb0cdeff7c8a76ff2c44843a0e6bc7213bd795c))
+* **progress:** prepare Honest Review alias activation ([#1654](https://github.com/tarkovtracker-org/TarkovTracker/issues/1654)) ([d09bcb1](https://github.com/tarkovtracker-org/TarkovTracker/commit/d09bcb18bc72fb3a256a83fbaf8b3bc154b73f73))
+* **progress:** preserve quest progress across task ID changes ([#1645](https://github.com/tarkovtracker-org/TarkovTracker/issues/1645)) ([e72d71c](https://github.com/tarkovtracker-org/TarkovTracker/commit/e72d71c3e1eb2b15b8e5aff720df665bdadb4f25))
+* **leaderboards:** rebuild the player leaderboard page ([#1681](https://github.com/tarkovtracker-org/TarkovTracker/issues/1681)) ([94146a7](https://github.com/tarkovtracker-org/TarkovTracker/commit/94146a7de2dc3e4a941f3cb10060d8648fe401c8))
+* **settings:** redesign skills management for faster scanning ([#1579](https://github.com/tarkovtracker-org/TarkovTracker/issues/1579)) ([9724726](https://github.com/tarkovtracker-org/TarkovTracker/commit/9724726cdb1be709a609696041b877500aac2f4e))
+* **imports:** remember EFT logs folder, resolve account names, and show delta preview ([#1678](https://github.com/tarkovtracker-org/TarkovTracker/issues/1678)) ([f4fdae9](https://github.com/tarkovtracker-org/TarkovTracker/commit/f4fdae9a1b2e12ac75525dac90398dccd3e3c051))
+* scan the Tarkov stash window from Needed Items ([#1602](https://github.com/tarkovtracker-org/TarkovTracker/issues/1602)) ([1748ba7](https://github.com/tarkovtracker-org/TarkovTracker/commit/1748ba79a2b4cb71a658346faedace1bba8fa459))
+* **maps:** show boss spawns and raid chances ([#1592](https://github.com/tarkovtracker-org/TarkovTracker/issues/1592)) ([4440fe8](https://github.com/tarkovtracker-org/TarkovTracker/commit/4440fe82dd660a0d2f6a8f391a054b08e6c9bece))
+* **seasonal:** show localized Season 2 preview text ([#1607](https://github.com/tarkovtracker-org/TarkovTracker/issues/1607)) ([84f5f83](https://github.com/tarkovtracker-org/TarkovTracker/commit/84f5f8326775afdef9ab7fc4fcb04ae6aebf8038))
+* **maps:** show screenshot-based raid position ([#1661](https://github.com/tarkovtracker-org/TarkovTracker/issues/1661)) ([67e3e22](https://github.com/tarkovtracker-org/TarkovTracker/commit/67e3e2230fcace43c5adbeedb44338abe6dee64d))
+* start player leaderboard sync and rankings ([#1629](https://github.com/tarkovtracker-org/TarkovTracker/issues/1629)) ([0a1bb6b](https://github.com/tarkovtracker-org/TarkovTracker/commit/0a1bb6b59c7e724fb0c5bc8641b6e8bc72af2fba))
+* **resources:** streamline resources hub, guide navigation, and copy ([#1578](https://github.com/tarkovtracker-org/TarkovTracker/issues/1578)) ([854d755](https://github.com/tarkovtracker-org/TarkovTracker/commit/854d75581f00c804e7032c782ab77992826439c1))
+* **shell:** surface Supporter and simplify the app bar ([#1606](https://github.com/tarkovtracker-org/TarkovTracker/issues/1606)) ([c5d1a9f](https://github.com/tarkovtracker-org/TarkovTracker/commit/c5d1a9fb4ab46d5239b9d0d989611d4627b034f7))
+* **analytics:** track guided setup and progress imports ([#1624](https://github.com/tarkovtracker-org/TarkovTracker/issues/1624)) ([729182c](https://github.com/tarkovtracker-org/TarkovTracker/commit/729182cd97ae618230523f857fb0bf2e4174ce67))
+* track the supporter conversion funnel ([#1618](https://github.com/tarkovtracker-org/TarkovTracker/issues/1618)) ([1f39168](https://github.com/tarkovtracker-org/TarkovTracker/commit/1f39168824f9db6bc5c8416baedf98c6e05d8bb3))
+
+
+### Performance Improvements
+
+* **db:** add revisions for conditional API progress reads ([#1619](https://github.com/tarkovtracker-org/TarkovTracker/issues/1619)) ([a0488fe](https://github.com/tarkovtracker-org/TarkovTracker/commit/a0488fed0c5db0fc618301cfda5abe055e54cb23))
+* **db:** avoid repeated progress API history sanitization ([#1616](https://github.com/tarkovtracker-org/TarkovTracker/issues/1616)) ([cd7f745](https://github.com/tarkovtracker-org/TarkovTracker/commit/cd7f7454a3b8e07af8a652bfff905d481b0a89c8))
+* batch leaderboard snapshot uploads ([#1633](https://github.com/tarkovtracker-org/TarkovTracker/issues/1633)) ([bb170e0](https://github.com/tarkovtracker-org/TarkovTracker/commit/bb170e0818178f38fcd3cbbd8278ab1ff328b82c))
+* **db:** batch progress confirmation validation ([#1591](https://github.com/tarkovtracker-org/TarkovTracker/issues/1591)) ([0ad46d2](https://github.com/tarkovtracker-org/TarkovTracker/commit/0ad46d26542baa11c0e4351b76d159e39a06cf3d))
+* **needed-items:** overlap catalog localization startup ([#1623](https://github.com/tarkovtracker-org/TarkovTracker/issues/1623)) ([a3840bb](https://github.com/tarkovtracker-org/TarkovTracker/commit/a3840bb9ca8d05f3d386c3676181c531401fd614))
+* **needed-items:** prioritize startup quest requirements ([#1622](https://github.com/tarkovtracker-org/TarkovTracker/issues/1622)) ([3457d8c](https://github.com/tarkovtracker-org/TarkovTracker/commit/3457d8c659454b56f0f407612945d2242ebec48f))
+* run leaderboard backfill in guarded 15-minute cycles ([#1634](https://github.com/tarkovtracker-org/TarkovTracker/issues/1634)) ([468e1f0](https://github.com/tarkovtracker-org/TarkovTracker/commit/468e1f0f367f352dad495611aa73df86f032ba3e))
+* **profile:** share cached shared-profile payloads across viewers ([#1676](https://github.com/tarkovtracker-org/TarkovTracker/issues/1676)) ([e36841e](https://github.com/tarkovtracker-org/TarkovTracker/commit/e36841e1984893f419b6cc707e07f0a2a7ad9eed))
+* **tasks:** speed up cold and warm quest startup ([#1620](https://github.com/tarkovtracker-org/TarkovTracker/issues/1620)) ([f5819d5](https://github.com/tarkovtracker-org/TarkovTracker/commit/f5819d5cc98db2d4711465ae3bb22d1dface3cee))
+* **precompute:** stage catalog uploads concurrently ([#1625](https://github.com/tarkovtracker-org/TarkovTracker/issues/1625)) ([0fafa45](https://github.com/tarkovtracker-org/TarkovTracker/commit/0fafa4561a2bfcdc2c8caa930b01a20aae8b7173))
+
 # [1.91.0](https://github.com/tarkovtracker-org/TarkovTracker/compare/v1.90.0...v1.91.0) (2026-11-25)
 
 

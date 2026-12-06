@@ -67,6 +67,13 @@
               />
             </button>
             <MapRaidPositionControl :session="props.raidPosition" />
+            <MapSatelliteToggle
+              :available="satelliteAvailable"
+              :active="satelliteActive"
+              :disabled="satelliteToggleDisabled"
+              :failed="satelliteLoadFailed"
+              @toggle="toggleSatellite"
+            />
             <div v-if="layerGroups.length > 0" class="mx-1 h-6 w-px bg-white/10" />
             <div class="flex items-center gap-1">
               <AppTooltip
@@ -473,13 +480,13 @@
             {{ extractSource.label }} · {{ t('maps.extract_requirements.raid_notice') }}
           </p>
           <a
-            v-if="props.map.tile?.attribution && isWebUrl(props.map.tile.attribution.url)"
-            :href="props.map.tile.attribution.url"
+            v-if="artworkAttribution && isWebUrl(artworkAttribution.url)"
+            :href="artworkAttribution.url"
             target="_blank"
             rel="noopener noreferrer"
             class="text-surface-300 pointer-events-auto rounded bg-black/70 px-1.5 py-0.5 text-[10px] leading-snug underline-offset-2 hover:underline"
           >
-            {{ t('maps.artwork_credit', { name: props.map.tile.attribution.name }) }}
+            {{ t('maps.basemap_credit', { name: artworkAttribution.name }) }}
           </a>
         </div>
         <div
@@ -615,6 +622,7 @@
   import MapMarkerColorControls from '@/features/maps/MapMarkerColorControls.vue';
   import MapObjectiveColorControls from '@/features/maps/MapObjectiveColorControls.vue';
   import MapRaidPositionControl from '@/features/maps/MapRaidPositionControl.vue';
+  import MapSatelliteToggle from '@/features/maps/MapSatelliteToggle.vue';
   import { getBossPins, type BossPin } from '@/features/maps/utils/bossSpawnLocations';
   import {
     appendExtractRequirementTags,
@@ -811,6 +819,12 @@
     floors,
     hasMultipleFloors,
     isLoading,
+    satelliteAvailable,
+    satelliteActive,
+    satelliteToggleDisabled,
+    satelliteLoadFailed,
+    artworkAttribution,
+    toggleSatellite,
     objectiveLayer,
     extractLayer,
     spawnLayer,

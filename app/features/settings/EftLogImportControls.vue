@@ -39,7 +39,7 @@
       </div>
       <p class="text-surface-400 text-xs">{{ $t('settings.log_import.state_filter_hint') }}</p>
     </fieldset>
-    <details class="space-y-2">
+    <details class="space-y-2" :open="openHistoryFilter">
       <summary class="text-info-300 cursor-pointer text-sm font-semibold">
         {{ $t('settings.log_import.history_filter_label') }}
       </summary>
@@ -76,6 +76,7 @@
     type EftQuestEventStatus,
     type EftQuestImportEvent,
   } from '@/utils/eftLogQuestParser';
+  import { fromLocalDateTimeInput, toLocalDateTimeInput } from '@/utils/localDateTimeInput';
   const props = defineProps<{
     modelValue: EftLogImportSelection;
     events: EftQuestImportEvent[];
@@ -85,6 +86,11 @@
   const emit = defineEmits<{ 'update:modelValue': [selection: EftLogImportSelection] }>();
   const { t } = useI18n({ useScope: 'global' });
   const id = useId();
+  // Open once when the preview starts with cutoffs (from prestige start times); a constant binding
+  // never re-patches, so the user's own toggling sticks.
+  const openHistoryFilter = Object.values(props.modelValue.since).some(
+    (time) => time !== undefined
+  );
   const stateLabels = {
     completed: 'settings.log_import.states.completed',
     started: 'settings.log_import.states.started',
@@ -128,11 +134,10 @@
   }
   function formatCutoff(time: number | undefined): string {
     if (time === undefined || isInvalidEftLogCutoff(time)) return '';
-    const date = new Date(time);
-    return new Date(time - date.getTimezoneOffset() * 60000).toISOString().slice(0, 19);
+    return toLocalDateTimeInput(time);
   }
   function setCutoff(mode: GameMode, value: string): void {
-    const since = { ...props.modelValue.since, [mode]: value ? Date.parse(value) : undefined };
+    const since = { ...props.modelValue.since, [mode]: fromLocalDateTimeInput(value) };
     emit('update:modelValue', { ...props.modelValue, since });
   }
 </script>

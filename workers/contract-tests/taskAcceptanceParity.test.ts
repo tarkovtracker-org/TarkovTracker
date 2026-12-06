@@ -5,7 +5,13 @@ import { isTaskActive, isTaskComplete, isTaskFailed } from '@/utils/taskStatus';
 import type { GameMode } from '@/utils/constants';
 import worker from 'virtual:versioned-api/index';
 import type { Env } from 'virtual:versioned-api/types';
-import { deleteMemoryCache } from 'virtual:versioned-api/utils/memory-cache';
+import * as workerCaches from 'virtual:versioned-api/utils/memory-cache';
+const deleteCatalogEntry = (key: string) => {
+  const catalogCache = Reflect.get(workerCaches, 'catalogMemoryCache') as
+    { delete(key: string): void } | undefined;
+  if (catalogCache) catalogCache.delete(key);
+  else workerCaches.deleteMemoryCache(key);
+};
 if (!process.env.TARKOV_VERSIONED_API_DIRECTORY)
   throw new Error('Run through pnpm run verify:api-parity to select the versioned API.');
 const modes: GameMode[] = ['pvp', 'pve', 'seasonal'];
@@ -75,10 +81,15 @@ const createBoundary = (mode: GameMode) => {
         ]);
       if (
         url.pathname === '/rest/v1/rpc/increment_token_usage' ||
-        url.pathname === '/rest/v1/rpc/record_api_usage'
+        url.pathname === '/rest/v1/rpc/record_api_usage' ||
+        url.pathname === '/rest/v1/rpc/record_api_request_activity'
       )
         return Response.json({ ok: true });
-      if (url.pathname === '/rest/v1/supporters' || url.pathname === '/rest/v1/user_supporters')
+      if (
+        url.pathname === '/rest/v1/supporters' ||
+        url.pathname === '/rest/v1/user_supporters' ||
+        url.pathname === '/rest/v1/supporter_entitlements'
+      )
         return Response.json([]);
       if (url.pathname === '/rest/v1/rpc/get_active_season_number') return Response.json(1);
       if (url.pathname === '/rest/v1/user_game_mode_progress') {
@@ -122,7 +133,7 @@ const createBoundary = (mode: GameMode) => {
 };
 describe('browser and Worker explicit acceptance parity', () => {
   beforeEach(() => {
-    for (const mode of Object.values(upstreamMode)) deleteMemoryCache(`tarkov:tasks:${mode}`);
+    for (const mode of Object.values(upstreamMode)) deleteCatalogEntry(`tarkov:tasks:${mode}`);
   });
   afterEach(() => {
     vi.unstubAllGlobals();

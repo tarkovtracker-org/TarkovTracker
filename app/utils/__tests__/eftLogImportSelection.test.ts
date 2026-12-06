@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   createEftLogImportSelection,
+  eftEventsSkippedByCutoff,
   hasInvalidEftLogCutoff,
   selectEftImportEvents,
 } from '@/utils/eftLogImportSelection';
@@ -19,6 +20,46 @@ const event = (
   timestamp: '2026-10-01 10:00:00.000',
 });
 describe('EFT import selection', () => {
+  it('seeds per-mode cutoffs without sharing the caller object', () => {
+    const since = { pvp: 5000 };
+    const selection = createEftLogImportSelection([event('pvp', 'completed')], since);
+    expect(selection.since).toEqual({ pvp: 5000 });
+    expect(selection.since).not.toBe(since);
+  });
+  it('lists the latest quest states a cutoff leaves out, routed to their destination', () => {
+    const otherQuest = '5967530a86f77462ba22226b';
+    const old = event('pvp', 'completed', 1000);
+    const restarted = { ...event('pvp', 'started', 9000), questId: otherQuest };
+    const restartedEarlier = { ...event('pvp', 'completed', 2000), questId: otherQuest };
+    const unknownOld = { ...event('unknown', 'completed', 1500), questId: 'unknown-quest' };
+    const events = [old, restartedEarlier, restarted, unknownOld];
+    const selection = {
+      ...createEftLogImportSelection(events, { pvp: 5000 }),
+      modes: ['pvp', 'unknown'] as const,
+    };
+    const skipped = eftEventsSkippedByCutoff(events, selection, 'pvp');
+    expect(skipped.map((entry) => [entry.questId, entry.mode, entry.status])).toEqual(
+      expect.arrayContaining([
+        [questId, 'pvp', 'completed'],
+        ['unknown-quest', 'pvp', 'completed'],
+      ])
+    );
+    expect(skipped).toHaveLength(2);
+    expect(selectEftImportEvents(events, selection, 'pvp').map((entry) => entry.questId)).toEqual([
+      otherQuest,
+    ]);
+  });
+  it('skips nothing when no cutoff is set', () => {
+    const events = [event('pvp', 'completed')];
+    expect(eftEventsSkippedByCutoff(events, createEftLogImportSelection(events), 'pvp')).toEqual(
+      []
+    );
+  });
+  it('does not report quests that match no destination task as skipped', () => {
+    const unmatched = { ...event('pvp', 'completed', 1000), matchedModes: [] };
+    const selection = createEftLogImportSelection([unmatched], { pvp: 5000 });
+    expect(eftEventsSkippedByCutoff([unmatched], selection, 'pvp')).toEqual([]);
+  });
   it('defaults to known modes and requires opting in to unidentified evidence in mixed logs', () => {
     expect(
       createEftLogImportSelection([event('pve', 'completed'), event('unknown', 'started')]).modes

@@ -24,38 +24,185 @@
       class="hidden"
       @change="onInputChange"
     />
-    <div class="flex flex-col items-center gap-2.5">
+    <div v-if="hasRememberedFolder" class="space-y-2.5 text-left">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex min-w-0 items-center gap-2">
+          <UIcon name="i-mdi-folder-check-outline" class="text-info-400 size-5 shrink-0" />
+          <div class="min-w-0">
+            <p class="text-surface-100 truncate text-sm font-semibold">
+              {{ rememberedFolderName }}
+            </p>
+            <p class="text-surface-400 truncate text-xs">
+              <span>{{ lastSyncedLabel || $t('settings.log_import.never_synced') }}</span>
+              <span v-if="rememberedAccountLabel">· {{ rememberedAccountLabel }}</span>
+            </p>
+          </div>
+        </div>
+        <UButton
+          ref="folderButtonRef"
+          icon="i-mdi-sync"
+          color="info"
+          variant="solid"
+          size="sm"
+          :disabled="busyOrDisabled"
+          :loading="folderBusy"
+          @click="emit('syncRemembered', { full: false })"
+        >
+          {{ $t('settings.log_import.sync_logs_button') }}
+        </UButton>
+      </div>
+      <div
+        class="bg-surface-900/60 border-surface-700/70 flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2"
+      >
+        <div class="min-w-0">
+          <p class="text-surface-100 text-xs font-medium">
+            {{ $t('settings.log_import.live_sync.toggle_label') }}
+          </p>
+          <p class="text-surface-400 text-[11px]">
+            {{ $t('settings.log_import.live_sync.toggle_hint') }}
+          </p>
+        </div>
+        <div class="flex items-center gap-2">
+          <UButton
+            v-if="showResume"
+            size="xs"
+            color="warning"
+            variant="soft"
+            :disabled="busyOrDisabled"
+            @click="emit('resumeLiveSync')"
+          >
+            {{ $t('app_bar.log_sync.resume_button') }}
+          </UButton>
+          <USwitch
+            :model-value="Boolean(liveSyncEnabled)"
+            :disabled="busyOrDisabled"
+            :aria-label="$t('settings.log_import.live_sync.toggle_label')"
+            @update:model-value="emit('toggleLiveSync', Boolean($event))"
+          />
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <UButton
+            size="xs"
+            color="neutral"
+            variant="soft"
+            :disabled="busyOrDisabled"
+            @click="emit('syncRemembered', { full: true })"
+          >
+            {{ $t('settings.log_import.full_rescan_button') }}
+          </UButton>
+          <UButton
+            size="xs"
+            color="neutral"
+            variant="ghost"
+            :disabled="busyOrDisabled"
+            @click="emit('changeFolder', true)"
+          >
+            {{ $t('settings.log_import.change_folder_button') }}
+          </UButton>
+          <UButton
+            size="xs"
+            color="neutral"
+            variant="ghost"
+            :disabled="busyOrDisabled"
+            @click="emit('forgetFolder')"
+          >
+            {{ $t('settings.log_import.forget_folder_button') }}
+          </UButton>
+        </div>
+        <button
+          type="button"
+          class="text-info-300 hover:text-info-200 cursor-pointer text-xs font-medium underline-offset-4 hover:underline disabled:cursor-not-allowed disabled:opacity-50"
+          :disabled="busyOrDisabled"
+          @click="openFilesPicker"
+        >
+          {{ $t('settings.log_import.browse_files_link') }}
+        </button>
+      </div>
+      <p v-if="permissionState === 'prompt'" class="text-surface-400 text-xs">
+        {{ $t('settings.log_import.permission_prompt_hint') }}
+      </p>
+    </div>
+    <div v-else class="flex flex-col items-center gap-2.5">
       <UButton
         ref="folderButtonRef"
         icon="i-mdi-folder-upload-outline"
         color="info"
         variant="subtle"
         size="md"
-        :disabled="disabled"
-        @click="openFolderPicker"
+        :disabled="busyOrDisabled"
+        @click="selectLogsFolder"
       >
-        {{ $t('settings.data_management.import_eft_logs_folder_button') }}
+        {{ $t(folderButtonKey) }}
       </UButton>
+      <div v-if="directoryPickerSupported" class="flex flex-col items-center gap-1">
+        <UCheckbox
+          v-model="rememberFolder"
+          size="xs"
+          :disabled="busyOrDisabled"
+          :label="$t('settings.log_import.remember_folder_label')"
+        />
+        <p class="text-surface-500 text-[11px]">
+          {{ $t('settings.log_import.allow_every_visit_tip') }}
+        </p>
+      </div>
       <p class="text-surface-400 text-xs">
         {{ $t('settings.log_import.dropzone_hint') }}
         <button
           type="button"
           class="text-info-300 hover:text-info-200 cursor-pointer font-medium underline-offset-4 hover:underline disabled:cursor-not-allowed disabled:opacity-50"
-          :disabled="disabled"
+          :disabled="busyOrDisabled"
           @click="openFilesPicker"
         >
           {{ $t('settings.log_import.browse_files_link') }}
         </button>
       </p>
-      <p v-if="dropReadFailed" class="text-error-400 text-xs" role="alert">
-        {{ $t('settings.log_import.errors.drop_read_failed') }}
-      </p>
     </div>
+    <p v-if="dropReadFailed" class="text-error-400 text-xs" role="alert">
+      {{ $t('settings.log_import.errors.drop_read_failed') }}
+    </p>
   </div>
 </template>
 <script setup lang="ts">
-  const props = defineProps<{ disabled?: boolean }>();
-  const emit = defineEmits<{ selectFiles: [files: File[]] }>();
+  import type { EftLogLiveSyncStatus } from '@/stores/useEftLogLiveSyncStore';
+  const props = defineProps<{
+    disabled?: boolean;
+    directoryPickerSupported?: boolean;
+    rememberedFolderName?: string | null;
+    rememberedAccountLabel?: string | null;
+    lastSyncedLabel?: string | null;
+    permissionState?: PermissionState | null;
+    folderBusy?: boolean;
+    liveSyncEnabled?: boolean;
+    liveSyncStatus?: EftLogLiveSyncStatus | null;
+  }>();
+  const emit = defineEmits<{
+    selectFiles: [files: File[]];
+    linkFolder: [remember: boolean];
+    syncRemembered: [options: { full: boolean }];
+    changeFolder: [remember: boolean];
+    forgetFolder: [];
+    toggleLiveSync: [enabled: boolean];
+    resumeLiveSync: [];
+  }>();
+  const hasRememberedFolder = computed(
+    () => props.directoryPickerSupported && props.rememberedFolderName
+  );
+  const busyOrDisabled = computed(() => props.disabled || props.folderBusy);
+  const folderButtonKey = computed(() =>
+    props.directoryPickerSupported
+      ? 'settings.log_import.link_folder_button'
+      : 'settings.data_management.import_eft_logs_folder_button'
+  );
+  const showResume = computed(
+    () => props.liveSyncEnabled && props.liveSyncStatus === 'needs_permission'
+  );
+  function selectLogsFolder() {
+    if (props.directoryPickerSupported) emit('linkFolder', rememberFolder.value);
+    else openFolderPicker();
+  }
+  const rememberFolder = ref(true);
   const folderInputRef = ref<HTMLInputElement | null>(null);
   const filesInputRef = ref<HTMLInputElement | null>(null);
   const folderButtonRef = ref<{ $el?: HTMLElement } | null>(null);
@@ -65,18 +212,18 @@
   });
   const dragDepth = ref(0);
   const dropReadFailed = ref(false);
-  const isDragging = computed(() => dragDepth.value > 0 && !props.disabled);
+  const isDragging = computed(() => dragDepth.value > 0 && !busyOrDisabled.value);
   const dropzoneClass = computed(() =>
     isDragging.value
       ? 'border-info-400/75 bg-info-500/10'
       : 'border-line bg-surface-950/50 hover:border-line-strong'
   );
   function openFolderPicker() {
-    if (props.disabled) return;
+    if (busyOrDisabled.value) return;
     folderInputRef.value?.click();
   }
   function openFilesPicker() {
-    if (props.disabled) return;
+    if (busyOrDisabled.value) return;
     filesInputRef.value?.click();
   }
   function onInputChange(event: Event) {
@@ -84,14 +231,15 @@
     const input = event.target as HTMLInputElement;
     const files = input.files ? Array.from(input.files) : [];
     input.value = '';
+    if (busyOrDisabled.value) return;
     if (files.length > 0) emit('selectFiles', files);
   }
   function onDragEnter() {
-    if (props.disabled) return;
+    if (busyOrDisabled.value) return;
     dragDepth.value += 1;
   }
   function onDragOver() {
-    if (props.disabled || dragDepth.value > 0) return;
+    if (busyOrDisabled.value || dragDepth.value > 0) return;
     dragDepth.value = 1;
   }
   function onDragLeave() {
@@ -161,13 +309,13 @@
   }
   async function onDrop(event: DragEvent) {
     dragDepth.value = 0;
-    if (props.disabled) return;
+    if (busyOrDisabled.value) return;
     dropReadFailed.value = false;
     const files = await extractDroppedFiles(event.dataTransfer).catch(() => {
-      if (!disposed && !props.disabled) dropReadFailed.value = true;
+      if (!disposed && !busyOrDisabled.value) dropReadFailed.value = true;
       return [];
     });
-    if (!disposed && !props.disabled && files.length > 0) emit('selectFiles', files);
+    if (!disposed && !busyOrDisabled.value && files.length > 0) emit('selectFiles', files);
   }
   defineExpose({
     focusFolderButton: () => folderButtonRef.value?.$el?.focus(),

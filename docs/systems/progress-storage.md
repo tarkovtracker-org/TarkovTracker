@@ -41,6 +41,17 @@ See [legacy retirement](../runbook.md#legacy-pvppve-storage-retirement) for the 
    written modes and supersede pending captures based on pre-archive state. A committed archive
    reconciles newer same-owner local work. Outside-scope mode changes do not stop it. Session
    fences prevent late dispatch and cross-account result adoption.
+   `prestigeStartedAt` (epoch ms, `0` = not set) records when the current run started. An archive
+   sets it to the same instant as the history row's `created_at`: the in-game prestige time the
+   player enters (default: now). It cannot be more than five minutes ahead (clock-skew allowance)
+   or before the archived run started, and the default never precedes that start; a level change without an
+   archive clears it. A start time belongs to one prestige level: merges take it only from a copy
+   at the merged level and, at that level, a set time wins over an unset one (`0` is also every
+   copy's default, so it must not erase a real time). When both copies at that level have a time,
+   the remote copy wins on the client and the incoming copy wins in the SQL merge, like other
+   single-value fields. Realtime corrections that keep a lower remote level re-derive the time for
+   that level. The SQL merge applies the same rule, which also covers older cached clients that
+   omit the key. There is no "clear" action.
 
 ### Game profiles
 
@@ -138,7 +149,9 @@ retained device recovery copies are not rewritten or discarded by import.
 - API history allows `active`, `completed`, `failed` and `uncompleted`. Keep the first 20
   valid task updates in input order and report the original `taskCount` if truncated. The
   database preserves a higher stored count for the same ID/timestamp. Keep app, API and SQL
-  sanitizers aligned. Manual actions retain immediate feedback without adding feed entries.
+  sanitizers aligned. The Activity Log previews three tasks per API sync and can expand to show
+  all recorded task details. It reports any additional changes whose details were truncated.
+  Manual actions retain immediate feedback without adding feed entries.
 - Historical manual activity remains in mode blobs, capped at 50 entries and hidden from the
   feed. Merge IDs only in matching progress/history epochs, then keep the newest entries.
   Equal timestamps sort by ID. Same-ID ties use type, action, title and details in code-point
@@ -314,6 +327,18 @@ resolves its IDs before replacing active progress.
 Public UUID profiles omit the display name when sharing preferences cannot be
 read, including when serving cached progress. Handle routes require readable sharing preferences before returning a
 public profile.
+
+Shared profile progress is cached per profile, mode, season and visibility — never per viewer — so a
+shared link serves one recorded read to every visitor. Short links resolve the current handle owner
+on each request and look up the default mode when the URL omits a mode. They skip requester auth
+resolution because they never return
+owner-only fields. Owner payloads keep their own cache entry and are never served from the public
+one. Every cache hit re-reads mode visibility — and sharing preferences whenever a public display
+name or a short link is involved — before returning anything, so a mode that is no longer public
+answers 404 and a short link whose Streamer Mode turned on answers 404 without waiting for expiry.
+Owner entries skip the preference read because the owner always sees their own name. Because
+visibility is re-checked per request, the cached progress and game-edition metadata can be up to
+`NUXT_SHARED_PROFILE_CACHE_TTL_MS` old.
 
 Shared profile routes project saved quest records with the mode-scoped overlay ledger before
 deriving failed quests or applying confirmation bounds. Streamer metrics also reconcile profile
