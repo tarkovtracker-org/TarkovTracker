@@ -449,9 +449,9 @@ The map links to the creator of the active artwork using the credits in
 [`app/data/maps.json`](../../app/data/maps.json). Maps with a `satellite` entry open with the
 drawing and offer a Satellite toggle on floors with imagery. Satellite mode uses a shared basemap
 and a raster floor overlay when one is configured. The drawing stays visible until the satellite
-basemap loads, and on floors without imagery or after a failed basemap load. Moving back to a
-supported floor restores the selected style. Both styles use the same map projection, viewport,
-quest markers and extracts.
+basemap loads and on floors without imagery. If the basemap has no loaded tiles in the current
+view after requests settle, the drawing returns. Moving back to a supported floor restores
+the selected style. Both styles use the same map projection, viewport, quest markers and extracts.
 
 `app/features/maps/utils/markerGlyphs.ts` draws 30 px pins anchored at their tips. PMC, Scav,
 co-op and transit use distinct glyphs. Shared and unknown extracts share the exit glyph but

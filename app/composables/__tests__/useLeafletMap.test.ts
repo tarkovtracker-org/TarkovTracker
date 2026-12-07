@@ -18,6 +18,7 @@ const mockMapInstance = {
   options: { zoomDelta: 1, zoomSnap: 1 },
   dragging: { enable: vi.fn(), disable: vi.fn() },
   getZoom: vi.fn(() => 2),
+  getContainer: vi.fn(),
   setZoomAround: vi.fn(),
   mouseEventToLatLng: vi.fn(),
   hasLayer: vi.fn(() => false),
@@ -51,11 +52,13 @@ const createMockTileLayer = () => ({
   off: vi.fn().mockReturnThis(),
   setOpacity: vi.fn().mockReturnThis(),
   setZIndex: vi.fn().mockReturnThis(),
+  getContainer: vi.fn(),
+  isLoading: vi.fn(() => false),
   setUrl: vi.fn(),
 });
 const mockTileLayer = createMockTileLayer();
 const emitTileEvent = (event: string, layer = mockTileLayer) => {
-  const handler = layer.on.mock.calls.findLast(([name]) => name === event)?.[1];
+  const handler = layer.on.mock.calls.findLast(([name]) => name.split(' ').includes(event))?.[1];
   expect(handler).toBeTypeOf('function');
   handler();
 };
@@ -906,6 +909,41 @@ describe('useLeafletMap', () => {
       result.setFloor('2nd Floor');
       await nextTick();
       expect(result.satelliteActive.value).toBe(false);
+      expect(mockSvgOverlay.setOpacity).toHaveBeenLastCalledWith(1);
+      wrapper.unmount();
+    });
+    it('restores the drawing when settled satellite tiles no longer cover the viewport', async () => {
+      const map = { id: 'woods', name: 'Woods', ...mapsData.woods } as TarkovMap;
+      const { result, wrapper } = await mountUseLeafletMap(map);
+      const viewport = document.createElement('div');
+      viewport.getBoundingClientRect = () => new DOMRect(0, 0, 500, 400);
+      mockMapInstance.getContainer.mockReturnValue(viewport);
+      const tiles = document.createElement('div');
+      mockTileLayer.getContainer.mockReturnValue(tiles);
+      function addLoadedTile(x: number) {
+        const tile = document.createElement('img');
+        tile.className = 'leaflet-tile-loaded';
+        Object.defineProperty(tile, 'naturalWidth', { value: 256 });
+        tile.getBoundingClientRect = () => new DOMRect(x, 0, 256, 256);
+        tiles.append(tile);
+        return tile;
+      }
+      const visibleTile = addLoadedTile(100);
+      addLoadedTile(510);
+      const activating = result.toggleSatellite();
+      emitTileEvent('tileload');
+      await activating;
+      expect(mockSvgOverlay.setOpacity).toHaveBeenLastCalledWith(0);
+      emitTileEvent('load');
+      vi.advanceTimersToNextFrame();
+      await nextTick();
+      expect(result.satelliteActive.value).toBe(true);
+      visibleTile.remove();
+      emitTileEvent('load');
+      vi.advanceTimersToNextFrame();
+      await nextTick();
+      expect(result.satelliteActive.value).toBe(false);
+      expect(result.satelliteLoadFailed.value).toBe(true);
       expect(mockSvgOverlay.setOpacity).toHaveBeenLastCalledWith(1);
       wrapper.unmount();
     });
