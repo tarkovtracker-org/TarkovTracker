@@ -55,6 +55,9 @@ describe('Tracker map availability service', () => {
       },
       'tasks-objectives': {
         tasks: [
+          { id: 'available' },
+          { id: 'locked' },
+          { id: 'loyalty-gated' },
           {
             id: 'closed-branch',
             failConditions: [{ task: { id: 'available' }, status: ['complete'] }],
@@ -124,6 +127,17 @@ describe('Tracker map availability service', () => {
   it('returns unavailable for an edition absent from the published catalog', async () => {
     const unknownEdition = JSON.stringify({ ...JSON.parse(input), gameEdition: 99 });
     expect((await call(unknownEdition)).status).toBe(503);
+  });
+  it('rejects a same-release objectives snapshot that omits a core quest', async () => {
+    const read = vi.mocked(readNeutralCatalog);
+    const completeCatalog = read.getMockImplementation()!;
+    read.mockImplementation(async (...args) => {
+      if (args[1] === 'tasks-objectives') {
+        return { data: { tasks: [{ id: 'available' }] } as never, release: 'fixture-release' };
+      }
+      return completeCatalog(...args);
+    });
+    expect((await call(input)).status).toBe(503);
   });
   it('fails closed if the catalog changes during the read', async () => {
     vi.mocked(readNeutralCatalog).mockResolvedValueOnce({

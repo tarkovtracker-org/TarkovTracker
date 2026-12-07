@@ -21,6 +21,7 @@ import type {
   TarkovTaskObjectivesQueryResult,
   TarkovTaskRewardsQueryResult,
   TarkovTasksCoreQueryResult,
+  Task,
 } from '@/types/tarkov';
 const USER_ID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const isGameMode = (value: unknown): value is GameMode =>
@@ -78,6 +79,19 @@ function requireCatalogArray<T>(records: T[]): T[] {
   if (!Array.isArray(records)) throw unavailable();
   return records;
 }
+function mergeAvailabilityTasks(
+  tasks: Task[],
+  objectiveRows: TarkovTaskObjectivesQueryResult['tasks'],
+  rewardRows: TarkovTaskRewardsQueryResult['tasks']
+): Task[] {
+  const objectivesById = new Map(objectiveRows.map((task) => [task.id, task]));
+  const rewardsById = new Map(rewardRows.map((task) => [task.id, task]));
+  return tasks.map((task) => {
+    const objective = objectivesById.get(task.id);
+    if (!objective) throw unavailable();
+    return { ...task, ...rewardsById.get(task.id), failConditions: objective.failConditions };
+  });
+}
 async function loadAvailabilityCatalog(event: H3Event, mode: GameMode, gameEdition: number) {
   const catalogMode = API_GAME_MODES[mode];
   const [core, objectives, rewards, editions, prestige] = await Promise.all([
@@ -101,18 +115,12 @@ async function loadAvailabilityCatalog(event: H3Event, mode: GameMode, gameEditi
   if (!tasks.length || !traders.length) throw unavailable();
   const gameEditions = requireCatalogArray(editions.data.editions);
   if (!gameEditions.some(({ value }) => value === gameEdition)) throw unavailable();
-  const objectivesById = new Map(
-    requireCatalogArray(objectives.data.tasks).map((task) => [task.id, task])
-  );
-  const rewardsById = new Map(
-    requireCatalogArray(rewards.data.tasks).map((task) => [task.id, task])
-  );
   return {
-    tasks: tasks.map((task) => ({
-      ...task,
-      ...rewardsById.get(task.id),
-      failConditions: objectivesById.get(task.id)?.failConditions ?? task.failConditions,
-    })),
+    tasks: mergeAvailabilityTasks(
+      tasks,
+      requireCatalogArray(objectives.data.tasks),
+      requireCatalogArray(rewards.data.tasks)
+    ),
     traders,
     editions: gameEditions,
     storyChapters: editions.data.storyChapters ?? [],
