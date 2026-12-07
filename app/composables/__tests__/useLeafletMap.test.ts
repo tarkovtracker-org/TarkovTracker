@@ -18,6 +18,7 @@ const mockMapInstance = {
   options: { zoomDelta: 1, zoomSnap: 1 },
   dragging: { enable: vi.fn(), disable: vi.fn() },
   getZoom: vi.fn(() => 2),
+  getContainer: vi.fn(),
   setZoomAround: vi.fn(),
   mouseEventToLatLng: vi.fn(),
   hasLayer: vi.fn(() => false),
@@ -42,6 +43,7 @@ const createMockLayerGroup = () => {
 };
 const mockSvgOverlay = {
   addTo: vi.fn().mockReturnThis(),
+  setOpacity: vi.fn().mockReturnThis(),
   getElement: vi.fn(() => lastSvgElement),
 };
 const createMockTileLayer = () => ({
@@ -50,11 +52,13 @@ const createMockTileLayer = () => ({
   off: vi.fn().mockReturnThis(),
   setOpacity: vi.fn().mockReturnThis(),
   setZIndex: vi.fn().mockReturnThis(),
+  getContainer: vi.fn(),
+  isLoading: vi.fn(() => false),
   setUrl: vi.fn(),
 });
 const mockTileLayer = createMockTileLayer();
 const emitTileEvent = (event: string, layer = mockTileLayer) => {
-  const handler = layer.on.mock.calls.findLast(([name]) => name === event)?.[1];
+  const handler = layer.on.mock.calls.findLast(([name]) => name.split(' ').includes(event))?.[1];
   expect(handler).toBeTypeOf('function');
   handler();
 };
@@ -814,16 +818,19 @@ describe('useLeafletMap', () => {
       await failedAttempt;
       expect(mockMapInstance.removeLayer).toHaveBeenCalledWith(mockTileLayer);
       expect(result.satelliteLoadFailed.value).toBe(true);
+      expect(mockSvgOverlay.setOpacity).not.toHaveBeenCalledWith(0);
       expect(result.svgLayer.value).toBeTruthy();
       expect(result.artworkAttribution.value).toEqual(mapsData.woods.svg.attribution);
       const retry = result.toggleSatellite();
       emitTileEvent('tileload');
       await retry;
       expect(result.satelliteActive.value).toBe(true);
+      expect(mockSvgOverlay.setOpacity).toHaveBeenLastCalledWith(0);
       expect(result.satelliteLoadFailed.value).toBe(false);
       expect(result.artworkAttribution.value).toEqual(mapsData.woods.svg.satellite.attribution);
       await result.toggleSatellite();
       expect(result.satelliteActive.value).toBe(false);
+      expect(mockSvgOverlay.setOpacity).toHaveBeenLastCalledWith(1);
       expect(result.satelliteToggleDisabled.value).toBe(false);
       expect(result.artworkAttribution.value).toEqual(mapsData.woods.svg.attribution);
       expect(result.mapInstance.value).toBe(instance);
@@ -867,6 +874,7 @@ describe('useLeafletMap', () => {
       expect(result.satelliteLoadFailed.value).toBe(false);
       expect(floorTiles.setZIndex).toHaveBeenCalledWith(3);
       expect(floorTiles.setOpacity).toHaveBeenLastCalledWith(1);
+      expect(mockSvgOverlay.setOpacity).toHaveBeenLastCalledWith(0);
       expect(result.svgLayer.value).toBe(drawing);
       await result.toggleSatellite();
       expect(result.svgLayer.value).toBe(drawing);
@@ -897,6 +905,60 @@ describe('useLeafletMap', () => {
       emitTileEvent('tileload');
       await waitFor(() => result.satelliteActive.value);
       expect(result.artworkAttribution.value).toEqual(svg.satellite.attribution);
+      expect(mockSvgOverlay.setOpacity).toHaveBeenLastCalledWith(0);
+      result.setFloor('2nd Floor');
+      await nextTick();
+      expect(result.satelliteActive.value).toBe(false);
+      expect(mockSvgOverlay.setOpacity).toHaveBeenLastCalledWith(1);
+      wrapper.unmount();
+    });
+    it('falls back without visible satellite tiles at activation and after panning', async () => {
+      const map = { id: 'woods', name: 'Woods', ...mapsData.woods } as TarkovMap;
+      const { result, wrapper } = await mountUseLeafletMap(map);
+      const viewport = document.createElement('div');
+      viewport.getBoundingClientRect = () => new DOMRect(0, 0, 500, 400);
+      mockMapInstance.getContainer.mockReturnValue(viewport);
+      const tiles = document.createElement('div');
+      mockTileLayer.getContainer.mockReturnValue(tiles);
+      function addLoadedTile(x: number) {
+        const tile = document.createElement('img');
+        tile.className = 'leaflet-tile-loaded';
+        Object.defineProperty(tile, 'naturalWidth', { value: 256 });
+        tile.getBoundingClientRect = () => new DOMRect(x, 0, 256, 256);
+        tiles.append(tile);
+        return tile;
+      }
+      addLoadedTile(510);
+      mockMapInstance.removeLayer.mockImplementationOnce(() => emitTileEvent('remove'));
+      const initialAttempt = result.toggleSatellite();
+      emitTileEvent('tileload');
+      emitTileEvent('load');
+      await initialAttempt;
+      vi.advanceTimersToNextFrame();
+      await nextTick();
+      expect(result.satelliteActive.value).toBe(false);
+      expect(mockSvgOverlay.setOpacity).toHaveBeenLastCalledWith(1);
+      const visibleTile = addLoadedTile(100);
+      const activating = result.toggleSatellite();
+      emitTileEvent('tileload');
+      await activating;
+      expect(mockSvgOverlay.setOpacity).toHaveBeenLastCalledWith(0);
+      emitTileEvent('load');
+      vi.advanceTimersToNextFrame();
+      await nextTick();
+      expect(result.satelliteActive.value).toBe(true);
+      visibleTile.remove();
+      mockMapInstance.removeLayer.mockImplementationOnce(() => emitTileEvent('remove'));
+      const onMoveEnd = mockMapInstance.on.mock.calls.findLast(
+        ([event]) => event === 'moveend'
+      )?.[1];
+      onMoveEnd?.();
+      vi.advanceTimersToNextFrame();
+      await nextTick();
+      expect(result.satelliteActive.value).toBe(false);
+      expect(result.satelliteLoadFailed.value).toBe(true);
+      expect(mockSvgOverlay.setOpacity).toHaveBeenLastCalledWith(1);
+      expect(mockMapInstance.off).toHaveBeenCalledWith('moveend', onMoveEnd);
       wrapper.unmount();
     });
     it('initializes tile maps with the configured default floor and tileSize', async () => {

@@ -114,6 +114,14 @@ function waitForSatelliteTile(layer: L.TileLayer, instance: L.Map, signal: Abort
     }
   });
 }
+function isTileInViewport(tile: HTMLImageElement, viewport: DOMRect): boolean {
+  if (!tile.naturalWidth) return false;
+  const bounds = tile.getBoundingClientRect();
+  return (
+    Math.min(bounds.right, viewport.right) > Math.max(bounds.left, viewport.left) &&
+    Math.min(bounds.bottom, viewport.bottom) > Math.max(bounds.top, viewport.top)
+  );
+}
 function resolveInitialFloor(
   svgConfig?: MapSvgConfig,
   tileConfig?: MapTileConfig,
@@ -388,6 +396,10 @@ export function useLeafletMap(options: UseLeafletMapOptions): UseLeafletMapRetur
     return undefined;
   });
   const satelliteActive = computed(() => satelliteLayers.value.length > 0);
+  // Keep the drawing ready for fallback without letting it cover satellite imagery.
+  watch([svgLayer, satelliteActive], ([drawing, active]) => {
+    drawing?.setOpacity(active ? 0 : 1);
+  });
   const satelliteToggleDisabled = computed(() => isLoading.value || isSwitchingArtwork.value);
   const artworkAttribution = computed(() => {
     if (satelliteActive.value) return satelliteConfig.value?.attribution;
@@ -951,8 +963,12 @@ export function useLeafletMap(options: UseLeafletMapOptions): UseLeafletMapRetur
   function clearSatelliteArtwork(): void {
     satelliteLoadController?.abort();
     satelliteLoadController = null;
-    satelliteLayers.value.forEach((layer) => mapInstance.value?.removeLayer(layer));
+    const layers = satelliteLayers.value;
     satelliteLayers.value = [];
+    for (const layer of layers) {
+      mapInstance.value?.removeLayer(layer);
+      layer.off();
+    }
     isSwitchingArtwork.value = false;
     satelliteLoadFailed.value = false;
   }
@@ -960,9 +976,35 @@ export function useLeafletMap(options: UseLeafletMapOptions): UseLeafletMapRetur
     prefersSatellite.value = false;
     clearSatelliteArtwork();
   }
+  function watchSatelliteCoverage(instance: L.Map, basemap: L.TileLayer): void {
+    let frame: number | undefined;
+    const scheduleCoverageCheck = () => {
+      if (frame !== undefined) return;
+      // Leaflet still uses the layer in these event callbacks and may prune tiles afterward.
+      frame = requestAnimationFrame(() => {
+        frame = undefined;
+        if (satelliteLayers.value[0] !== basemap || basemap.isLoading()) return;
+        const container = basemap.getContainer();
+        if (!container) return;
+        const viewport = instance.getContainer().getBoundingClientRect();
+        if (!viewport.width || !viewport.height) return;
+        const tiles = container.querySelectorAll<HTMLImageElement>('.leaflet-tile-loaded');
+        if (Array.from(tiles).some((tile) => isTileInViewport(tile, viewport))) return;
+        clearSatelliteArtwork();
+        satelliteLoadFailed.value = true;
+      });
+    };
+    basemap.on('load tileunload', scheduleCoverageCheck);
+    instance.on('moveend', scheduleCoverageCheck);
+    basemap.on('remove', () => {
+      instance.off('moveend', scheduleCoverageCheck);
+      if (frame !== undefined) cancelAnimationFrame(frame);
+    });
+    scheduleCoverageCheck();
+  }
   function finishSatelliteArtwork(
     instance: L.Map,
-    layers: L.TileLayer[],
+    layers: [L.TileLayer, ...L.TileLayer[]],
     controller: AbortController,
     loaded: boolean
   ): void {
@@ -979,6 +1021,7 @@ export function useLeafletMap(options: UseLeafletMapOptions): UseLeafletMapRetur
     }
     layers.forEach((layer) => layer.setOpacity(1));
     satelliteLayers.value = layers;
+    watchSatelliteCoverage(instance, layers[0]);
   }
   async function showSatelliteFloor(
     library: typeof import('leaflet'),
@@ -991,7 +1034,7 @@ export function useLeafletMap(options: UseLeafletMapOptions): UseLeafletMapRetur
     const baseLayer = createTileOverlay(library, config, config.tilePath)
       .setZIndex(2)
       .setOpacity(0);
-    const layers = [baseLayer];
+    const layers: [L.TileLayer, ...L.TileLayer[]] = [baseLayer];
     const floorPath = satelliteFloorPath.value;
     if (floorPath) {
       // Floor tiles can be absent from the current view. Keep the layer as the user pans.
