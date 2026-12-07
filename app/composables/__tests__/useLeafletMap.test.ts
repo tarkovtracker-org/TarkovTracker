@@ -939,12 +939,17 @@ describe('useLeafletMap', () => {
       await nextTick();
       expect(result.satelliteActive.value).toBe(true);
       visibleTile.remove();
-      emitTileEvent('load');
+      mockMapInstance.removeLayer.mockImplementationOnce(() => emitTileEvent('remove'));
+      const onMoveEnd = mockMapInstance.on.mock.calls.findLast(
+        ([event]) => event === 'moveend'
+      )?.[1];
+      onMoveEnd?.();
       vi.advanceTimersToNextFrame();
       await nextTick();
       expect(result.satelliteActive.value).toBe(false);
       expect(result.satelliteLoadFailed.value).toBe(true);
       expect(mockSvgOverlay.setOpacity).toHaveBeenLastCalledWith(1);
+      expect(mockMapInstance.off).toHaveBeenCalledWith('moveend', onMoveEnd);
       wrapper.unmount();
     });
     it('initializes tile maps with the configured default floor and tileSize', async () => {

@@ -978,7 +978,7 @@ export function useLeafletMap(options: UseLeafletMapOptions): UseLeafletMapRetur
   }
   function watchSatelliteCoverage(instance: L.Map, basemap: L.TileLayer): void {
     let frame: number | undefined;
-    basemap.on('load tileunload', () => {
+    const scheduleCoverageCheck = () => {
       if (frame !== undefined) return;
       // Leaflet still uses the layer in these event callbacks and may prune tiles afterward.
       frame = requestAnimationFrame(() => {
@@ -992,6 +992,12 @@ export function useLeafletMap(options: UseLeafletMapOptions): UseLeafletMapRetur
         clearSatelliteArtwork();
         satelliteLoadFailed.value = true;
       });
+    };
+    basemap.on('load tileunload', scheduleCoverageCheck);
+    instance.on('moveend', scheduleCoverageCheck);
+    basemap.on('remove', () => {
+      instance.off('moveend', scheduleCoverageCheck);
+      if (frame !== undefined) cancelAnimationFrame(frame);
     });
   }
   function finishSatelliteArtwork(
