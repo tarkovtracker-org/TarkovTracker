@@ -25,13 +25,19 @@ const mockSupabase = {
       refreshSession: vi.fn(),
     },
     channel: mockChannel,
-    from: vi.fn((table: string) => ({
-      select: vi.fn(() => ({
-        eq: vi.fn(() => ({
-          maybeSingle: table === 'supporters' ? mockMaybeSingle : mockPassMaybeSingle,
-        })),
-      })),
-    })),
+    from: vi.fn((table: string) => {
+      const selection = {
+        select: vi.fn(() => selection),
+        eq: vi.fn(() => selection),
+        order: vi.fn(() => selection),
+        limit: vi.fn(() => selection),
+        maybeSingle: table === 'supporters' ? mockMaybeSingle : mockPassMaybeSingle,
+      };
+      if (table !== 'supporters' && table !== 'active_season_supporter_passes') {
+        throw new Error('Unexpected supporter table: ' + table);
+      }
+      return selection;
+    }),
     removeChannel: mockRemoveChannel,
   },
   user: userState,
@@ -96,6 +102,22 @@ describe('useSupporter', () => {
     expect(status.isActiveSubscriber.value).toBe(false);
     userState.id = 'user-2';
     expect(status.activeTier.value).toBeNull();
+  });
+  it('removes cached pass access when the pass read fails', async () => {
+    const { useSupporter } = await import('@/composables/useSupporter');
+    const supporter = useSupporter();
+    mockMaybeSingle.mockResolvedValue({ data: null, error: null });
+    mockPassMaybeSingle.mockResolvedValueOnce({
+      data: { paid_at: '2026-12-07T00:00:00Z', expires_at: '2099-01-01T00:00:00Z' },
+      error: null,
+    });
+    expect(await supporter.fetchStatus('user-1')).toBe(true);
+    expect(supporter.activeTier.value).toBe('timmy');
+    expect(mockSupabase.client.from).toHaveBeenCalledWith('active_season_supporter_passes');
+    mockPassMaybeSingle.mockResolvedValueOnce({ data: null, error: { message: 'Unavailable' } });
+    expect(await supporter.fetchStatus('user-1')).toBe(false);
+    expect(supporter.activeTier.value).toBeNull();
+    expect(supporter.error.value).toBe('Unavailable');
   });
   it('keeps past-due billing management separate from projected prepaid access', async () => {
     vi.useFakeTimers();

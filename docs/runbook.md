@@ -972,9 +972,9 @@ authoritative.
 
 The $19.99 USD pass does not create a subscription, modify a current plan, or add
 donation credit. Timmy access lasts until the later of 90 days from confirmed
-payment and the official Season 2 end. An unknown end leaves access open after the
-guaranteed minimum until an official end is configured. The pass grants no in-game
-items or Battle Pass access.
+payment and the official Season 2 end. While the official end is unknown, the
+expiry is the 90-day deadline. Update the window as soon as Battlestate confirms
+a later end. The pass grants no in-game items or Battle Pass access.
 
 Sales are off by default. Deploy the additive database migration and Stripe webhook
 before enabling the UI. In an isolated Stripe sandbox, create a dedicated active
@@ -989,7 +989,10 @@ verify cross-tab checkout reuse, successful and delayed payment, a refund, and
 expiry with and without an underlying subscription.
 
 Before live sales: confirm the launch time from Battlestate, configure the
-Season 2 window with that UTC start, and set its end only when confirmed. Deploy
+Season 2 window with that UTC start, and set its end only when confirmed. Create
+a separate active one-time USD 1999 Price in live Stripe and configure its live
+ID as NUXT_STRIPE_SEASON_PASS_PRICE. Never use the sandbox Price in production.
+Deploy
 `season-pass-discord-reconcile` and configure an authenticated single runner to
 POST to it every five minutes using the service role secret from the runtime
 secret store. Verify a test grant and expiry are reconciled, verify the Stripe
@@ -1002,3 +1005,9 @@ Stripe if they must not settle. Keep the webhook and Discord worker running for
 existing passes and pending settlements. If an attempt remains in `creating`
 outside Stripe's idempotency window, reconcile the original Session before
 marking it failed; do not create a replacement link without that evidence.
+
+The pass entitlement ends when its account is removed. A detached payment
+receipt retains no account ID and cannot grant access. Before rollout, provide
+an operator queue or alert for detached paid receipts that still need Stripe
+review. Keep pending and paid receipts until resolved under the billing
+retention policy; do not remove them as part of an application rollback.

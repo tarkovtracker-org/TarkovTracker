@@ -70,6 +70,19 @@ let initialRead: {
   promise: Promise<boolean>;
   resolve: (success: boolean) => void;
 } | null = null;
+function prefersBillingAccess(
+  billing: SupporterStatus | null,
+  passExpiry: string | null,
+  isActive: boolean
+) {
+  if (!billing || !isActive) return false;
+  if (billing.tier === 'chad') return true;
+  if (billing.tier !== 'timmy') return false;
+  return (
+    billing.expiresAt === null ||
+    (passExpiry !== null && Date.parse(billing.expiresAt) >= Date.parse(passExpiry))
+  );
+}
 export function useSupporter() {
   const { $supabase } = useNuxtApp();
   const { track } = useSupporterFunnelAnalytics();
@@ -90,8 +103,8 @@ export function useSupporter() {
   const hasBillingAccess = useSupporterActivity(billingAccess, now);
   const effectiveState = computed<SupporterStatus | null>(() => {
     const pass = activeSeasonPass.value;
-    if (!pass || (billingAccess.value?.tier === 'chad' && hasBillingAccess.value))
-      return billingAccess.value;
+    const billing = billingAccess.value;
+    if (!pass || prefersBillingAccess(billing, pass.expiresAt, hasBillingAccess.value)) return billing;
     return { ...pass, tier: 'timmy', status: 'active', type: 'one_time', hasEverSupported: true };
   });
   const isActiveStatus = useSupporterActivity(effectiveState, now);
@@ -146,6 +159,8 @@ export function useSupporter() {
         logger.error('Failed to fetch supporter status', { userId, err });
         if (!isCurrentStatusRequest(userId, requestVersion)) return false;
         error.value = err.message;
+        seasonPassState.value = null;
+        statusLoadedForUserId.value = null;
         return false;
       }
       if (!isCurrentStatusRequest(userId, requestVersion)) return false;
@@ -165,8 +180,7 @@ export function useSupporter() {
       } else {
         supporterState.value = null;
       }
-      await fetchSeasonPass(userId, requestVersion);
-      if (!isCurrentStatusRequest(userId, requestVersion)) return false;
+      if (!(await fetchSeasonPass(userId, requestVersion))) return false;
       statusLoadedForUserId.value = userId;
       success = true;
       return true;
@@ -175,6 +189,7 @@ export function useSupporter() {
       if (!isCurrentStatusRequest(userId, requestVersion)) return false;
       error.value = e instanceof Error ? e.message : 'Failed to load supporter status';
       supporterState.value = null;
+      seasonPassState.value = null;
       statusLoadedForUserId.value = null;
       return false;
     } finally {
@@ -186,15 +201,22 @@ export function useSupporter() {
       .from('active_season_supporter_passes')
       .select('paid_at, expires_at')
       .eq('user_id', userId)
+      .order('expires_at', { ascending: false, nullsFirst: true })
+      .order('season', { ascending: false })
+      .limit(1)
       .maybeSingle();
-    if (!isCurrentStatusRequest(userId, requestVersion)) return;
+    if (!isCurrentStatusRequest(userId, requestVersion)) return false;
     if (passError) {
       logger.warn('Unable to load supporter pass', { userId, error: passError });
-      return;
+      error.value = passError.message;
+      seasonPassState.value = null;
+      statusLoadedForUserId.value = null;
+      return false;
     }
     seasonPassState.value = data?.paid_at
       ? { userId, expiresAt: data.expires_at, startedAt: data.paid_at }
       : null;
+    return true;
   }
   function subscribeToSupporterChanges(
     client: SupabaseClient,
@@ -340,7 +362,7 @@ export function useSupporter() {
       if (!request.signal.aborted) {
         track(result?.url ? 'support_checkout_created' : 'support_checkout_error', offer);
       }
-      return finishCheckout(result?.url ?? null, request.signal);
+      return request.signal.aborted ? null : (result?.url ?? null);
     } finally {
       if (checkoutRequest.value === request) checkoutRequest.value = null;
     }

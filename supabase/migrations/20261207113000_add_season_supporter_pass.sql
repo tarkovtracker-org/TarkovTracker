@@ -1,8 +1,8 @@
 -- A season pass is an independent Timmy grant, never a subscription or donation credit.
 CREATE TABLE public.season_supporter_passes (
-  user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  user_id uuid REFERENCES auth.users(id) ON DELETE SET NULL,
   season integer NOT NULL CHECK (season > 0),
-  attempt_id uuid NOT NULL DEFAULT gen_random_uuid(),
+  attempt_id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   created_at timestamptz NOT NULL DEFAULT now(),
   stripe_price_id text NOT NULL,
   stripe_session_id text UNIQUE,
@@ -12,7 +12,7 @@ CREATE TABLE public.season_supporter_passes (
   paid_at timestamptz,
   discord_reconciled_at timestamptz,
   updated_at timestamptz NOT NULL DEFAULT now(),
-  PRIMARY KEY (user_id, season),
+  UNIQUE (user_id, season),
   CHECK (state <> 'paid' OR (paid_at IS NOT NULL AND stripe_payment_id IS NOT NULL))
 );
 
@@ -79,16 +79,26 @@ $$;
 REVOKE ALL ON FUNCTION public.reserve_season_supporter_pass(uuid,integer,text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.reserve_season_supporter_pass(uuid,integer,text) TO service_role;
 
+-- The invoker view may check only its caller's own disqualification for client roles.
+-- Do not expose Stripe customer identifiers or grant access to the private ledger.
+CREATE FUNCTION private.season_pass_disqualified(p_user_id uuid)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
+  SELECT CASE WHEN current_setting('role', true) = 'authenticated'
+                    AND p_user_id IS DISTINCT FROM auth.uid()
+    THEN true ELSE public.supporter_benefits_disqualified(p_user_id) END;
+$$;
+REVOKE ALL ON FUNCTION private.season_pass_disqualified(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION private.season_pass_disqualified(uuid) TO authenticated, service_role;
+
 CREATE VIEW public.active_season_supporter_passes WITH (security_invoker = true) AS
 SELECT p.user_id, p.season, p.paid_at,
-  CASE WHEN w.ends_at IS NOT NULL THEN greatest(p.paid_at + interval '2160 hours', w.ends_at) END AS expires_at,
+  greatest(p.paid_at + interval '2160 hours', w.ends_at) AS expires_at,
   p.paid_at + interval '2160 hours' AS guaranteed_until
 FROM public.season_supporter_passes p
 JOIN public.season_supporter_pass_windows w USING (season)
-WHERE p.state = 'paid' AND p.paid_at IS NOT NULL
-  AND NOT EXISTS (SELECT 1 FROM public.supporters s
-    WHERE s.user_id = p.user_id AND s.supporter_disqualified_at IS NOT NULL)
-  AND (w.ends_at IS NULL OR greatest(p.paid_at + interval '2160 hours', w.ends_at) > now());
+WHERE p.user_id IS NOT NULL AND p.state = 'paid' AND p.paid_at IS NOT NULL
+  AND NOT private.season_pass_disqualified(p.user_id)
+  AND greatest(p.paid_at + interval '2160 hours', w.ends_at) > now();
 REVOKE ALL ON public.active_season_supporter_passes FROM PUBLIC, anon;
 GRANT SELECT ON public.active_season_supporter_passes TO authenticated, service_role;
 
@@ -178,7 +188,6 @@ BEGIN
   RETURN owner_id;
 END;
 $$;
-CREATE UNIQUE INDEX season_supporter_pass_attempt_uidx ON public.season_supporter_passes (attempt_id);
 REVOKE ALL ON FUNCTION public.advance_season_supporter_pass(uuid,text,text,text,timestamptz)
   FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.advance_season_supporter_pass(uuid,text,text,text,timestamptz)
@@ -189,9 +198,9 @@ RETURNS TABLE (attempt_id uuid, user_id uuid, updated_at timestamptz)
 LANGUAGE sql SECURITY INVOKER SET search_path = '' AS $$
   SELECT p.attempt_id, p.user_id, p.updated_at
   FROM public.season_supporter_passes p JOIN public.season_supporter_pass_windows w USING (season)
-  WHERE p.state IN ('paid', 'revoked') AND (
+  WHERE p.user_id IS NOT NULL AND p.state IN ('paid', 'revoked') AND (
     p.discord_reconciled_at IS NULL OR
-    (p.state = 'paid' AND w.ends_at IS NOT NULL
+    (p.state = 'paid'
       AND greatest(p.paid_at + interval '2160 hours', w.ends_at) <= now()
       AND p.discord_reconciled_at < greatest(p.paid_at + interval '2160 hours', w.ends_at))
   )
