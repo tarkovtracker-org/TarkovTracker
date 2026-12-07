@@ -67,61 +67,88 @@ export function* readEftRaidLogSignals(text: string): Generator<EftRaidLogSignal
 function signalOrder(signal: EftRaidLogSignal): number {
   return { reset: 0, scene: 1, candidate: 2, start: 3, end: 4 }[signal.kind];
 }
-export function createEftRaidLogTracker(since: number) {
-  let candidate: RaidCandidate | null = null;
-  let scene: string | null = null;
-  let currentRaid: EftLiveRaid | null = null;
-  let latestTime = since;
-  const seenAtLatestTime = new Set<string>();
-  function start(at: number) {
-    const next = candidate ?? (scene ? { location: scene, raidId: `local:${at}` } : null);
-    currentRaid = next ? { ...next, startedAt: at } : null;
-    candidate = null;
-    scene = null;
+// Keep a short ordered journal so files flushed on different polls can still be reconciled.
+const MAX_UNSEALED_RAID_SIGNALS = 128;
+export const RAID_EVIDENCE_LOOKBACK_MS = 5 * 60 * 1000;
+interface RaidLogState {
+  candidate: RaidCandidate | null;
+  scene: string | null;
+  current: EftLiveRaid | null;
+}
+function finishRaidSetup(state: RaidLogState, at: number, since: number) {
+  if (at === state.current?.startedAt) return;
+  const next =
+    state.candidate ?? (state.scene ? { location: state.scene, raidId: `local:${at}` } : null);
+  state.current = next && at >= since ? { ...next, startedAt: at } : null;
+  state.candidate = null;
+  state.scene = null;
+}
+function rememberRaidCandidate(state: RaidLogState, candidate: RaidCandidate) {
+  if (candidate.raidId === state.current?.raidId) return;
+  state.candidate = candidate;
+  state.current = null;
+}
+function finishRaid(state: RaidLogState, raidId: string) {
+  if (state.candidate?.raidId === raidId) {
+    state.candidate = null;
+    state.scene = null;
   }
-  function rememberCandidate(raid: RaidCandidate) {
-    if (raid.raidId === currentRaid?.raidId) return;
-    candidate = raid;
-    currentRaid = null;
+  if (state.current?.raidId === raidId) state.current = null;
+}
+function applyRaidSignal(state: RaidLogState, signal: EftRaidLogSignal, since: number) {
+  switch (signal.kind) {
+    case 'scene':
+      state.scene = signal.location;
+      return;
+    case 'candidate':
+      return rememberRaidCandidate(state, signal.raid);
+    case 'start':
+      return finishRaidSetup(state, signal.at, since);
+    case 'end':
+      return finishRaid(state, signal.raidId);
+    case 'reset':
+      state.candidate = null;
+      state.scene = null;
+      state.current = null;
   }
-  function end(raidId: string) {
-    if (candidate?.raidId === raidId) {
-      candidate = null;
-      scene = null;
+}
+function sameRaid(a: EftLiveRaid | null, b: EftLiveRaid | null) {
+  return a?.startedAt === b?.startedAt && a?.raidId === b?.raidId && a?.location === b?.location;
+}
+export function createEftRaidLogTracker(since: number, resumed: EftLiveRaid | null = null) {
+  const checkpoint: RaidLogState = { candidate: null, scene: null, current: resumed };
+  const pending = new Map<string, EftRaidLogSignal>();
+  let sealedAt = (resumed ? since : since - RAID_EVIDENCE_LOOKBACK_MS) - 1;
+  let current = resumed;
+  function append(signals: EftRaidLogSignal[]) {
+    const size = pending.size;
+    for (const signal of signals) {
+      if (signal.at > sealedAt) pending.set(JSON.stringify(signal), signal);
     }
-    if (currentRaid?.raidId === raidId) currentRaid = null;
+    return size !== pending.size;
   }
-  function apply(signal: EftRaidLogSignal) {
-    switch (signal.kind) {
-      case 'scene':
-        scene = signal.location;
-        return;
-      case 'candidate':
-        return rememberCandidate(signal.raid);
-      case 'start':
-        return start(signal.at);
-      case 'end':
-        return end(signal.raidId);
-      case 'reset':
-        candidate = null;
-        scene = null;
-        currentRaid = null;
+  function sealOverflow(ordered: [string, EftRaidLogSignal][]) {
+    const excess = ordered.length - MAX_UNSEALED_RAID_SIGNALS;
+    if (excess <= 0) return;
+    sealedAt = ordered[excess - 1]![1].at;
+    for (const [key, signal] of ordered) {
+      if (signal.at > sealedAt) break;
+      applyRaidSignal(checkpoint, signal, since);
+      pending.delete(key);
     }
   }
-  function ingest(signal: EftRaidLogSignal) {
-    if (signal.at < latestTime) return;
-    if (signal.at > latestTime) seenAtLatestTime.clear();
-    latestTime = signal.at;
-    const key = JSON.stringify(signal);
-    if (seenAtLatestTime.has(key)) return;
-    seenAtLatestTime.add(key);
-    apply(signal);
+  function update(signals: EftRaidLogSignal[]) {
+    if (!append(signals)) return current;
+    const ordered = [...pending.entries()].sort(
+      ([, a], [, b]) => a.at - b.at || signalOrder(a) - signalOrder(b)
+    );
+    sealOverflow(ordered);
+    const replay = { ...checkpoint };
+    for (const [, signal] of ordered) {
+      if (signal.at > sealedAt) applyRaidSignal(replay, signal, since);
+    }
+    if (!sameRaid(current, replay.current)) current = replay.current;
+    return current;
   }
-  return {
-    update(signals: EftRaidLogSignal[]) {
-      signals.sort((a, b) => a.at - b.at || signalOrder(a) - signalOrder(b));
-      for (const signal of signals) ingest(signal);
-      return currentRaid;
-    },
-  };
+  return { update };
 }

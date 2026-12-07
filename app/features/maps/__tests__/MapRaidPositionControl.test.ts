@@ -14,7 +14,13 @@ const stubs = {
   UButton: { template: '<button><slot /></button>' },
   UIcon: true,
   UFormField: { template: '<div><slot /></div>' },
-  USelect: true,
+  USelect: {
+    props: ['items', 'modelValue'],
+    emits: ['update:modelValue'],
+    template: `<select :value="modelValue" @change="$emit('update:modelValue', $event.target.value)">
+      <option v-for="item in items" :key="item.value" :value="item.value">{{ item.label }}</option>
+    </select>`,
+  },
   UCheckbox: {
     emits: ['update:modelValue'],
     template:
@@ -59,6 +65,12 @@ describe('raid position control', () => {
       expect(wrapper.find('[data-testid="map-raid-position-toggle"]').exists()).toBe(false);
       available.value = true;
       await wrapper.vm.$nextTick();
+      expect(wrapper.get('select').element.value).toBe('off');
+      session.autoSwitchMode.value = 'raid_start';
+      await wrapper.vm.$nextTick();
+      expect(wrapper.get('select').element.value).toBe('raid_start');
+      await wrapper.get('select').setValue('screenshot');
+      expect(session.setAutoSwitchMode).toHaveBeenCalledExactlyOnceWith('screenshot');
       await wrapper.findAll('button').at(-1)!.trigger('click');
       expect(session.start).toHaveBeenCalledExactlyOnceWith(false);
       await wrapper.get('input[type="checkbox"]').setValue(true);

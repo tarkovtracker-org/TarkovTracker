@@ -708,14 +708,14 @@
   });
   const selectedMapId = computed(() => selectedMapData.value?.id ?? null);
   const route = useRoute();
-  const raidPosition = useAppRaidPosition();
+  const raidPosition = import.meta.client ? useAppRaidPosition() : undefined;
   const mapRaidPosition = computed(() =>
     resolveTaskRouteView(route.path) === 'maps' ? raidPosition : undefined
   );
   watch(
     () => (mapRaidPosition.value ? selectedMapId.value : null),
     (mapId) => {
-      if (mapId) raidPosition.scopeToMap(mapId);
+      if (mapId) raidPosition?.scopeToMap(mapId, Boolean(raidPosition.confirmedMapId?.value));
     },
     { immediate: true, flush: 'sync' }
   );
@@ -1126,14 +1126,14 @@
   };
   const router = useRouter();
   const taskRouteSync = useTaskRouteSync({ maps, traders: sortedTraders });
-  const liveLogs = useEftLogLiveSyncStore();
-  const detectedRaidMap = computed(() => raidPosition.confirmedMapId?.value);
+  const liveLogs = import.meta.client ? useEftLogLiveSyncStore() : undefined;
+  const detectedRaidMap = computed(() => raidPosition?.confirmedMapId?.value);
   const canFollowRaidMap = computed(
     () => Boolean(mapRaidPosition.value) && !taskRouteSync.isSyncingFromRoute.value
   );
   const raidMapSelection = computed(() => {
-    const raid = liveLogs.currentRaid;
-    if (!raid || !canFollowRaidMap.value) return null;
+    const raid = liveLogs?.currentRaid;
+    if (!raidPosition || !raid || !canFollowRaidMap.value) return null;
     return raidMapTrigger(
       raidPosition.autoSwitchMode.value,
       raid,
@@ -1143,7 +1143,7 @@
   watch(
     [raidMapSelection, detectedRaidMap],
     ([trigger, mapId]) => {
-      if (!trigger || !mapId || !raidPosition.consumeMapTrigger(trigger)) return;
+      if (!trigger || !mapId || !raidPosition?.consumeMapTrigger(trigger)) return;
       raidPosition.scopeToMap(mapId, true);
       preferencesStore.setTaskMapView(mapId);
     },

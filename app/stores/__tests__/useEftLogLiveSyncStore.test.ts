@@ -681,6 +681,66 @@ describe('useEftLogLiveSyncStore', () => {
     expect(store.isLeaderTab).toBe(false);
     expect(handle.values).not.toHaveBeenCalled();
   });
+  it('keeps the accepted raid when a waiting tab obtains the leader lock', async () => {
+    let receive: ((event: MessageEvent) => void) | undefined;
+    let grant: ((lock: object) => Promise<void>) | undefined;
+    vi.stubGlobal('navigator', {
+      locks: {
+        request: vi.fn((_name: string, _options: unknown, onLock: typeof grant) => {
+          grant = onLock;
+          return Promise.resolve();
+        }),
+      },
+    });
+    vi.stubGlobal(
+      'BroadcastChannel',
+      class {
+        onmessage?: (event: MessageEvent) => void;
+        constructor() {
+          receive = (event) => this.onmessage?.(event);
+        }
+        postMessage() {}
+        close() {}
+      }
+    );
+    const sessionName = 'log_2026.12.07_10-00-00_1.3.5.1.48982';
+    const currentRaid = {
+      location: 'bigmap',
+      raidId: 'ABC123',
+      startedAt: Date.parse('2026-12-07T10:00:12Z'),
+    };
+    vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-12-07T10:00:20Z'));
+    setupRememberedFolder(
+      makeDirHandle(sessionName, {
+        'application_000.log':
+          '2026-12-07 10:00:12.000 +00:00|1.3.5.1.48982|Info|application|GameStarted: real: 12\n',
+      }),
+      { liveSyncEnabled: true }
+    );
+    const store = useEftLogLiveSyncStore();
+    await store.hydrateOnStartup();
+    receive?.(
+      new MessageEvent('message', {
+        data: {
+          type: 'state_sync',
+          tabId: 'leader',
+          owner: null,
+          status: 'watching',
+          reviewReason: null,
+          detectedAccountIds: [],
+          lastCheckedAt: null,
+          recentUpdates: [],
+          currentRaid,
+          raidSessionName: sessionName,
+        },
+      })
+    );
+    expect(store.currentRaid).toEqual(currentRaid);
+    void grant?.({});
+    await vi.waitFor(() => expect(store.lastCheckedAt).not.toBeNull());
+    expect(store.isLeaderTab).toBe(true);
+    expect(store.currentRaid).toEqual(currentRaid);
+  });
   it('stops the active watcher after a follower pauses live sync', async () => {
     let receive: ((event: MessageEvent) => void) | undefined;
     vi.stubGlobal(

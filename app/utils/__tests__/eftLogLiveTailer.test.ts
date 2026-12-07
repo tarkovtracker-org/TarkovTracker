@@ -83,7 +83,7 @@ describe('live raid detection', () => {
     const now = vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-12-07T10:00:05Z'));
     try {
       const tailer = createEftLogLiveTailer();
-      return { application, notifications, tick: () => tailer.tick(root) };
+      return { application, notifications, root, tick: () => tailer.tick(root) };
     } finally {
       now.mockRestore();
     }
@@ -121,6 +121,36 @@ describe('live raid detection', () => {
     expect((await tick()).currentRaid).toBeNull();
     application.content += candidate + started;
     expect((await tick()).currentRaid).toBeNull();
+  });
+  it('reconciles a late start and matching raid end after newer records from another file', async () => {
+    const { application, notifications, tick } = setup(candidate);
+    notifications.content += line(14, 'Got notification | UserMatchOver', 'push-notifications');
+    notifications.content += '{"shortId":"OLD123"}\n';
+    expect((await tick()).currentRaid).toBeNull();
+    application.content += started;
+    expect((await tick()).currentRaid?.raidId).toBe('ABC123');
+    notifications.content += line(13, 'Got notification | UserMatchOver', 'push-notifications');
+    notifications.content += '{"shortId":"ABC123"}\n';
+    expect((await tick()).currentRaid).toBeNull();
+  });
+  it('uses recent setup evidence when tracking starts after the candidate but before the raid', async () => {
+    const { root, application } = setup(candidate);
+    const now = vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-12-07T10:00:11Z'));
+    const tailer = createEftLogLiveTailer();
+    now.mockRestore();
+    expect((await tailer.tick(root)).currentRaid).toBeNull();
+    application.content += started;
+    expect((await tailer.tick(root)).currentRaid?.raidId).toBe('ABC123');
+  });
+  it('reuses the accepted raid only when a new leader reads the same session', async () => {
+    const { root, application, tick } = setup(candidate + started);
+    const raid = (await tick()).currentRaid!;
+    const follower = createEftLogLiveTailer({ resumeRaid: { sessionName: name, raid } });
+    expect((await follower.tick(root)).currentRaid).toEqual(raid);
+    application.content += line(16, 'GameStopped');
+    expect((await follower.tick(root)).currentRaid).toBeNull();
+    const unrelated = createEftLogLiveTailer({ resumeRaid: { sessionName: 'other', raid } });
+    expect((await unrelated.tick(root)).currentRaid).toBeNull();
   });
   it('clears a previous map on a new raid with no fresh map evidence', async () => {
     const { application, tick } = setup('');

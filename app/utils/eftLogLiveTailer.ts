@@ -18,6 +18,7 @@ import {
 import {
   createEftRaidLogTracker,
   isEftRaidLogFile,
+  RAID_EVIDENCE_LOOKBACK_MS,
   readEftRaidLogSignals,
   type EftLiveRaid,
   type EftRaidLogSignal,
@@ -37,6 +38,7 @@ export interface EftLogLiveTailerOptions {
   maxSeenKeys?: number;
   sinceTimestamp?: number | null;
   resumeSessionName?: string | null;
+  resumeRaid?: { sessionName: string; raid: EftLiveRaid } | null;
 }
 export interface EftLogLiveTailTickOptions {
   preferredAccountId?: string | null;
@@ -153,10 +155,13 @@ export function createEftLogLiveTailer(options: EftLogLiveTailerOptions = {}) {
   let cachedAccountPreference: string | null | undefined;
   let hadSessionRead = false;
   let raidCutoff = Date.now();
+  let raidEvidenceSince = raidCutoff - RAID_EVIDENCE_LOOKBACK_MS;
+  let raidHandoff = options.resumeRaid ?? null;
   let raidTracker = createEftRaidLogTracker(raidCutoff);
   let currentRaid: EftLiveRaid | null = null;
   const raidSignals: EftRaidLogSignal[] = [];
   function resetRaid(cutoff = raidCutoff) {
+    if (cutoff !== raidCutoff) raidEvidenceSince = cutoff;
     raidCutoff = cutoff;
     raidTracker = createEftRaidLogTracker(raidCutoff);
     currentRaid = null;
@@ -164,7 +169,7 @@ export function createEftLogLiveTailer(options: EftLogLiveTailerOptions = {}) {
   }
   function queueRaidSignals(text: string) {
     for (const signal of readEftRaidLogSignals(text)) {
-      if (signal.at >= raidCutoff) raidSignals.push(signal);
+      if (signal.at >= raidEvidenceSince) raidSignals.push(signal);
     }
   }
   function resetSessionState() {
@@ -230,8 +235,22 @@ export function createEftLogLiveTailer(options: EftLogLiveTailerOptions = {}) {
     const sessions = await resolveSessions(root);
     const latest = sessions[0];
     if (!latest) {
+      raidHandoff = null;
       reset();
       return emptyTick();
+    }
+    if (raidHandoff) {
+      const handoff = raidHandoff;
+      raidHandoff = null;
+      if (
+        latest.name === handoff.sessionName &&
+        (!activeSessionName || activeSessionName === latest.name)
+      ) {
+        activeSessionName = latest.name;
+        raidCutoff = handoff.raid.startedAt;
+        raidEvidenceSince = raidCutoff;
+        raidTracker = createEftRaidLogTracker(raidCutoff, handoff.raid);
+      }
     }
     if (latest.name === activeSessionName) return readSession(latest, tickOptions);
     return switchSession(sessions, latest, tickOptions);

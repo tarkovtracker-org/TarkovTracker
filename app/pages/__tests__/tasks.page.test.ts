@@ -379,6 +379,11 @@ vi.mock('@/features/maps/LeafletMap.vue', () => ({
     </div>`,
   }),
 }));
+// Direct page mounts use the screenshot session; the real provider is exercised in useRaidPosition.test.ts.
+vi.mock('@/shell/useAppRaidPosition', async () => {
+  const { useRaidPosition } = await import('@/features/maps/composables/useRaidPosition');
+  return { useAppRaidPosition: useRaidPosition };
+});
 const captureRaidSession = vi.hoisted(() => vi.fn<(session: RaidPositionSession) => void>());
 const UButtonStub = {
   emits: ['click'],
@@ -424,21 +429,16 @@ const defaultGlobalStubs = {
 describe('tasks page', () => {
   let wrapper: Awaited<ReturnType<typeof mountSuspended>>;
   let TasksPage: typeof import('@/pages/tasks.vue').default;
-  const mountPage = async () => {
+  const mountPage = async (route = '/tasks', attachTo?: HTMLElement) => {
     wrapper?.unmount();
     wrapper = await mountSuspended(TasksPage, {
+      route,
+      attachTo,
       global: { stubs: defaultGlobalStubs },
     });
     await vi.waitFor(() => expect(wrapper.find('task-loading-state-stub').exists()).toBe(false));
   };
-  const mountAttachedPage = async () => {
-    wrapper?.unmount();
-    wrapper = await mountSuspended(TasksPage, {
-      attachTo: document.body,
-      global: { stubs: defaultGlobalStubs },
-    });
-    await vi.waitFor(() => expect(wrapper.find('task-loading-state-stub').exists()).toBe(false));
-  };
+  const mountAttachedPage = () => mountPage('/tasks', document.body);
   const getLeafletMarks = (): MapObjectiveMark[] => {
     const raw = wrapper.find('[data-testid="leaflet-map"]').attributes('data-marks') ?? '[]';
     return JSON.parse(raw) as MapObjectiveMark[];
@@ -1155,7 +1155,7 @@ describe('tasks page', () => {
     await flushTransition();
     expect(wrapper.find('[data-testid="map-fullscreen-overlay"]').exists()).toBe(false);
   });
-  it('keeps raid tracking active across maps and stops on mode and route changes', async () => {
+  it('keeps raid tracking active across map, mode, and route changes', async () => {
     const selectedMap = ref('map-1');
     const view = ref('maps');
     const previousProperties = Object.getOwnPropertyDescriptors(preferencesStoreMock);
@@ -1171,7 +1171,7 @@ describe('tasks page', () => {
     vi.stubGlobal('showDirectoryPicker', picker);
     captureRaidSession.mockClear();
     try {
-      await mountPage();
+      await mountPage('/tasks/maps');
       await wrapper.get('[data-testid="start-raid-position"]').trigger('click');
       await flushPromises();
       const session = captureRaidSession.mock.lastCall![0];
@@ -1182,22 +1182,16 @@ describe('tasks page', () => {
       expect(session.status.value).toBe('watching');
       expect(session.follow.value).toBe(true);
       expect(picker).toHaveBeenCalledOnce();
-      for (const change of [
-        () => {
-          metadataStoreMock.currentGameMode = 'pve';
-        },
-        () => {
-          view.value = 'all';
-        },
-      ]) {
-        await wrapper.get('[data-testid="start-raid-position"]').trigger('click');
-        await flushPromises();
-        expect(session.status.value).toBe('watching');
-        change();
-        await nextTick();
-        expect(session.status.value).toBe('idle');
-      }
-      expect(wrapper.find('[data-testid="start-raid-position"]').exists()).toBe(false);
+      metadataStoreMock.currentGameMode = 'pve';
+      await nextTick();
+      expect(session.status.value).toBe('watching');
+      await wrapper.vm.$router.replace('/tasks');
+      view.value = 'all';
+      await vi.waitFor(() =>
+        expect(wrapper.find('[data-testid="start-raid-position"]').exists()).toBe(false)
+      );
+      expect(session.status.value).toBe('watching');
+      expect(picker).toHaveBeenCalledOnce();
     } finally {
       vi.unstubAllGlobals();
       Object.defineProperties(preferencesStoreMock, {

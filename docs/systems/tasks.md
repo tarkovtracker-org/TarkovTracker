@@ -48,8 +48,10 @@ coordinates and heading from the filename and uses the file's modified time to o
 created since folder access was granted. Image contents, filenames, and position stay on the
 device. The Maps document runs without [session replay](../architecture.md#environment-variables).
 The app shell keeps one watcher and Follow setting when the player visits other tracker pages.
-Switching the selected map or game mode clears the marker without disconnecting the folder.
-Returning to the same map restores its latest session position without asking for access again.
+Switching game modes clears the marker without disconnecting the folder. With Live Log Sync,
+the current raid capture is hidden on other maps and reappears on the confirmed map until the raid
+ends. Without a confirmed raid map, changing maps clears the capture rather than showing it on a
+potentially unrelated map. Leaving and returning to the same map does not require folder access again.
 Watching stops when the player stops tracking or closes or reloads the app.
 
 Players can opt into **Remember this folder in this browser** before choosing their screenshots

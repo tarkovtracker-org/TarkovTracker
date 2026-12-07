@@ -47,7 +47,7 @@
   const AUTO_RETRY_STORAGE_KEY = 'tt:auto-reload-on-asset-error';
   const AUTO_RETRY_COOLDOWN_MS = 120000;
   useRouteSeo();
-  provideAppRaidPosition();
+  if (import.meta.client) provideAppRaidPosition();
   const route = useRoute();
   const { locale, t } = useI18n();
   useHead(() => ({ htmlAttrs: { lang: locale.value } }));
