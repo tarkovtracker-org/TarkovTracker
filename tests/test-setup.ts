@@ -1,6 +1,7 @@
 import { enableAutoUnmount } from '@vue/test-utils';
 import 'fake-indexeddb/auto';
 import { afterAll, afterEach, vi } from 'vitest';
+import { createBlock, createVNode } from 'vue';
 // DOM emulators omit Web Locks. Preserve asynchronous, exclusive FIFO acquisition in tests.
 if (typeof navigator !== 'undefined') {
   const queues = new Map<string, Promise<unknown>>();
@@ -128,6 +129,28 @@ const delegator = vi.fn(async (input: FetchInput, init?: RequestInit): Promise<u
   return mockFetch(input, init);
 });
 vi.stubGlobal('$fetch', delegator);
+// Nuxt 4.7 binds the auto-imported `$fetch` from `#build/fetch` once at module load, so a
+// later `vi.stubGlobal('$fetch', ...)` no longer reaches app code. Resolve it per call instead.
+vi.mock('#build/fetch', () => {
+  const current = () => (globalThis as unknown as { $fetch: typeof $fetch }).$fetch;
+  const $fetchProxy = new Proxy(() => {}, {
+    apply: (_target, thisArg, args) => Reflect.apply(current(), thisArg, args),
+    get: (_target, key) => Reflect.get(current(), key),
+    has: (_target, key) => Reflect.has(current(), key),
+  });
+  return { $fetch: $fetchProxy };
+});
+// Nuxt 4.7 renders template `<NuxtLink>`s through inline-anchor helpers in non-dev client
+// builds, which bypass Vue Test Utils stubs and need a full `useNuxtApp().vueApp`. Tests keep
+// the regular component vnode so stubs and mocked Nuxt apps behave as before.
+vi.mock('#app/components/nuxt-link', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('#app/components/nuxt-link')>();
+  return {
+    ...actual,
+    createNuxtLinkVNode: createVNode,
+    createNuxtLinkBlock: createBlock,
+  };
+});
 // Auto-unmount VTU wrappers after each test
 try {
   enableAutoUnmount(afterEach);
