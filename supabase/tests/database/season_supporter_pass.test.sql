@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(14);
+SELECT plan(16);
 INSERT INTO auth.users (id, email) VALUES
   ('00000000-0000-0000-0000-000000000e01', 'pass-test@example.invalid'),
   ('00000000-0000-0000-0000-000000000e02', 'pass-other@example.invalid');
@@ -35,6 +35,9 @@ SELECT ok(NOT has_function_privilege('authenticated', 'public.advance_season_sup
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000e02', true);
 SELECT is((SELECT count(*) FROM public.active_season_supporter_passes), 0::bigint, 'another user cannot see the pass');
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000e01', true);
+SELECT is((SELECT count(*) FROM public.active_season_supporter_passes), 1::bigint, 'the buyer can read the pass');
+SELECT is((SELECT tier FROM public.supporter_entitlements), 'timmy', 'the buyer can read effective access');
 RESET ROLE;
 SELECT is(
   public.advance_season_supporter_pass((SELECT attempt FROM pass_fixture), 'revoked', NULL, 'pi_fixture'),

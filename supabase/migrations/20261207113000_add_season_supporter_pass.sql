@@ -113,12 +113,15 @@ FROM public.supporters s CROSS JOIN LATERAL (
       AND (coalesce(s.one_time_expires_at, s.expires_at + s.one_time_remaining) > now()
         OR (s.one_time_expires_at IS NULL AND s.one_time_remaining IS NULL)) AS resumes
 ) credit
-), passes AS (
+), passes AS NOT MATERIALIZED (
   SELECT DISTINCT ON (user_id) user_id, paid_at, expires_at
   FROM public.active_season_supporter_passes
   ORDER BY user_id, expires_at DESC NULLS FIRST
+), accounts AS (
+  SELECT user_id FROM public.supporters
+  UNION SELECT user_id FROM passes
 )
-SELECT coalesce(b.user_id, p.user_id) AS user_id,
+SELECT a.user_id,
   CASE WHEN access.pass_wins THEN 'timmy'::text ELSE b.tier END AS tier,
   CASE WHEN access.pass_wins THEN 'active'::text ELSE b.status END AS status,
   CASE WHEN access.pass_wins THEN 'one_time'::text ELSE b.type END AS type,
@@ -130,10 +133,13 @@ SELECT coalesce(b.user_id, p.user_id) AS user_id,
   b.updated_at, b.last_contribution_at, b.subscription_ended_at, b.retention_history_verified,
   b.supporter_disqualified_at, b.one_time_tier, b.one_time_expires_at, b.one_time_remaining,
   b.one_time_remaining_seconds, b.one_time_legacy_unlimited, b.one_time_legacy_tier
-FROM billing b FULL JOIN passes p ON p.user_id = b.user_id
+FROM accounts a
+LEFT JOIN billing b ON b.user_id = a.user_id
+LEFT JOIN passes p ON p.user_id = a.user_id
 CROSS JOIN LATERAL (
   SELECT p.user_id IS NOT NULL AND b.supporter_disqualified_at IS NULL AND NOT coalesce(
-    b.status IN ('active','past_due') AND (b.expires_at IS NULL OR b.expires_at > now())
+    b.status IN ('active','past_due')
+      AND (b.expires_at > now() OR (b.status = 'active' AND b.expires_at IS NULL))
       AND (b.tier = 'chad' OR (
         b.tier = 'timmy' AND
         (b.expires_at IS NULL OR (p.expires_at IS NOT NULL AND b.expires_at >= p.expires_at))

@@ -12,7 +12,6 @@ type Checkout = {
 };
 type PassCharge = {
   payment_intent?: unknown;
-  customer?: unknown;
   disputed?: boolean;
   paid?: boolean;
   metadata?: Metadata;
@@ -84,16 +83,12 @@ export async function handleSeasonPassReversal(
   { stripeGet, advance }: PassDependencies
 ): Promise<boolean> {
   const charge = await resolveReversalCharge(input, event, stripeGet);
-  if (charge?.customer && charge.metadata?.type !== 'season_pass') return false;
-  const paymentId = getStripeReferenceId(charge?.payment_intent);
-  if (!paymentId) return false;
-  const intent = await stripeGet<{ metadata?: Metadata }>(
-    `/payment_intents/${encodeURIComponent(paymentId)}`
-  );
-  if (!intent) throw new Error('Cannot classify Stripe reversal');
-  if (intent.metadata?.type !== 'season_pass') return false;
-  const attempt = intent.metadata.pass_attempt;
-  if (!attempt) throw new Error('Season pass reversal is missing its reservation');
+  // Stripe copies PaymentIntent metadata onto the created Charge. Read the
+  // signed snapshot rather than adding a network dependency to legacy refunds.
+  if (charge?.metadata?.type !== 'season_pass') return false;
+  const paymentId = getStripeReferenceId(charge.payment_intent);
+  const attempt = charge.metadata.pass_attempt;
+  if (!attempt || !paymentId) throw new Error('Season pass reversal is missing its reservation');
   if (event === 'charge.dispute.created' || isFullRefund(charge)) {
     await advance({ p_attempt_id: attempt, p_state: 'revoked', p_payment_id: paymentId });
   }

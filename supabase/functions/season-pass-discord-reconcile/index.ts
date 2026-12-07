@@ -6,6 +6,10 @@ import {
   syncRolesForSupporter,
 } from '../_shared/discord.ts';
 
+function createReconciliationClient(url: string, serviceKey: string) {
+  return createClient(url, serviceKey, { auth: { persistSession: false } });
+}
+type ReconciliationClient = ReturnType<typeof createReconciliationClient>;
 type Pending = { attempt_id: string; user_id: string; updated_at: string };
 
 Deno.serve(async (request) => {
@@ -16,7 +20,7 @@ Deno.serve(async (request) => {
   }
   const url = Deno.env.get('SUPABASE_URL');
   if (!url) return new Response(null, { status: 503 });
-  const db = createClient(url, serviceKey, { auth: { persistSession: false } });
+  const db = createReconciliationClient(url, serviceKey);
   const { data, error } = await db.rpc('pending_season_pass_discord_sync');
   if (error) return new Response(null, { status: 503 });
   const batch: Pending[] = data ?? [];
@@ -30,7 +34,7 @@ Deno.serve(async (request) => {
   );
 });
 
-async function reconcileDiscord(db: ReturnType<typeof createClient>, item: Pending) {
+async function reconcileDiscord(db: ReconciliationClient, item: Pending) {
   // Capture time before the effective read so a pass expiring during the sync remains due.
   const observedAt = new Date().toISOString();
   const { data: link, error: linkError } = await db
@@ -55,11 +59,7 @@ type Entitlement = {
   has_ever_supported: boolean;
 };
 
-async function applyEffectiveRoles(
-  db: ReturnType<typeof createClient>,
-  user: string,
-  discord: string
-) {
+async function applyEffectiveRoles(db: ReconciliationClient, user: string, discord: string) {
   const { data, error } = await db
     .from('supporter_entitlements')
     .select('tier,status,expires_at,has_ever_supported')
