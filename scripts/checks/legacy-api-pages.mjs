@@ -95,6 +95,9 @@ test('compiled Pages routing retains its existing Function boundary and static 4
 });
 test('compiled Pages route authenticates and bounds map availability requests', async () => {
   const url = 'https://tarkovtracker.org/_internal/map-quest-availability';
+  const wrongMethod = await harness.fetch(url, { method: 'PUT', body: '{}' });
+  assert.equal(wrongMethod.status, 405);
+  assert.equal(wrongMethod.headers.get('allow'), 'POST');
   const unauthorized = await harness.fetch(url, { method: 'POST', body: '{}' });
   assert.equal(unauthorized.status, 401);
   const headers = { Authorization: 'Bearer compiled-availability-fixture-token' };

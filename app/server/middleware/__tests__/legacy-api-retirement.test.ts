@@ -270,8 +270,9 @@ describe('legacy API retirement HTTP boundary', () => {
     const config = readFileSync(new URL('../../../../nuxt.config.ts', import.meta.url), 'utf8');
     // Both Nitro routing and the compiled-output hook route APIs to the handler.
     // Health continues using the existing static Pages 404 instead of invoking Nitro.
-    expect(
-      config.match(/include: \['\/api\/\*', '\/overlay\/\*', '\/profile\/\*', '\/@\*'\]/g)
-    ).toHaveLength(2);
+    expect(config.match(/include: pagesFunctionRoutes\b/g) ?? []).toHaveLength(2);
+    expect(config).toContain("'/api/*'");
+    expect(config).toContain("'/_internal/map-quest-availability'");
+    expect(config).not.toMatch(/include:.*['"]\/health/);
   });
 });

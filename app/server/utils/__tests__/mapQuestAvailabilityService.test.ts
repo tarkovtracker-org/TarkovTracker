@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import apiProtection from '@/server/middleware/api-protection';
 import availability from '@/server/routes/_internal/map-quest-availability.post';
 import { adminSupabaseFetch } from '@/server/utils/adminSupabase';
+import { guardMapAvailabilityRequest } from '@/server/utils/mapAvailabilityRequest';
 import { readNeutralCatalog } from '@/server/utils/serveCatalog';
 import { normalizeTraderRequirements } from '@/utils/taskRequirements';
 vi.mock('@/server/utils/adminSupabase', async (importOriginal) => ({
@@ -37,6 +38,7 @@ describe('Tracker map availability service', () => {
         tasks: [
           { id: 'available', minPlayerLevel: 4 },
           { id: 'locked', minPlayerLevel: 5 },
+          { id: 'closed-branch', minPlayerLevel: 4 },
           {
             id: 'loyalty-gated',
             normalizedTraderRequirements: normalizeTraderRequirements([
@@ -50,6 +52,14 @@ describe('Tracker map availability service', () => {
           },
         ],
         traders: [{ id: 'trader' }],
+      },
+      'tasks-objectives': {
+        tasks: [
+          {
+            id: 'closed-branch',
+            failConditions: [{ task: { id: 'available' }, status: ['complete'] }],
+          },
+        ],
       },
       'tasks-rewards': { tasks: [] },
       editions: { editions: [{ value: 1 }] },
@@ -73,10 +83,10 @@ describe('Tracker map availability service', () => {
     const response = await call(input);
     expect(response.status).toBe(200);
     expect(response.headers.get('cache-control')).toBe('private, no-store');
-    expect(await response.json()).toEqual({ activeTaskIds: ['available'] });
+    expect(await response.json()).toEqual({ activeTaskIds: ['available', 'closed-branch'] });
     vi.mocked(adminSupabaseFetch).mockResolvedValue([{ tasks_require_trader_levels: false }]);
     expect(await (await call(input)).json()).toEqual({
-      activeTaskIds: ['available', 'loyalty-gated'],
+      activeTaskIds: ['available', 'closed-branch', 'loyalty-gated'],
     });
     expect(adminSupabaseFetch).toHaveBeenCalledWith(
       'https://example.supabase.co',
@@ -85,6 +95,31 @@ describe('Tracker map availability service', () => {
         userId +
         '&limit=1'
     );
+  });
+  it('uses objective failure rules to exclude a branch after a conflicting quest is completed', async () => {
+    const body = JSON.stringify({
+      userId,
+      mode: 'pvp',
+      gameEdition: 1,
+      progress: {
+        level: 4,
+        taskCompletions: { available: { complete: true }, 'closed-branch': { active: true } },
+      },
+    });
+    const response = await call(body);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ activeTaskIds: [] });
+  });
+  it('rejects other methods before consuming a request body at the Pages boundary', async () => {
+    const request = new Request('https://tracker.test/_internal/map-quest-availability', {
+      method: 'PUT',
+      body: '{}',
+    });
+    const response = await guardMapAvailabilityRequest(request, {});
+    expect(response).toBeInstanceOf(Response);
+    expect((response as Response).status).toBe(405);
+    expect((response as Response).headers.get('allow')).toBe('POST');
+    expect(request.bodyUsed).toBe(false);
   });
   it('returns unavailable for an edition absent from the published catalog', async () => {
     const unknownEdition = JSON.stringify({ ...JSON.parse(input), gameEdition: 99 });

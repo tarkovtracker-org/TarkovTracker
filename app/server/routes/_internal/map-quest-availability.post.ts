@@ -18,6 +18,7 @@ import type {
   GameEdition,
   StoryChapter,
   TarkovPrestigeQueryResult,
+  TarkovTaskObjectivesQueryResult,
   TarkovTaskRewardsQueryResult,
   TarkovTasksCoreQueryResult,
 } from '@/types/tarkov';
@@ -79,8 +80,9 @@ function requireCatalogArray<T>(records: T[]): T[] {
 }
 async function loadAvailabilityCatalog(event: H3Event, mode: GameMode, gameEdition: number) {
   const catalogMode = API_GAME_MODES[mode];
-  const [core, rewards, editions, prestige] = await Promise.all([
+  const [core, objectives, rewards, editions, prestige] = await Promise.all([
     readNeutralCatalog<TarkovTasksCoreQueryResult>(event, 'tasks-core', catalogMode),
+    readNeutralCatalog<TarkovTaskObjectivesQueryResult>(event, 'tasks-objectives', catalogMode),
     readNeutralCatalog<TarkovTaskRewardsQueryResult>(event, 'tasks-rewards', catalogMode),
     readNeutralCatalog<{ editions: GameEdition[]; storyChapters?: StoryChapter[] }>(
       event,
@@ -91,7 +93,7 @@ async function loadAvailabilityCatalog(event: H3Event, mode: GameMode, gameEditi
   ]);
   if (
     !core.release ||
-    [rewards, editions, prestige].some(({ release }) => release !== core.release)
+    [objectives, rewards, editions, prestige].some(({ release }) => release !== core.release)
   )
     throw unavailable();
   const tasks = requireCatalogArray(core.data.tasks);
@@ -99,11 +101,18 @@ async function loadAvailabilityCatalog(event: H3Event, mode: GameMode, gameEditi
   if (!tasks.length || !traders.length) throw unavailable();
   const gameEditions = requireCatalogArray(editions.data.editions);
   if (!gameEditions.some(({ value }) => value === gameEdition)) throw unavailable();
+  const objectivesById = new Map(
+    requireCatalogArray(objectives.data.tasks).map((task) => [task.id, task])
+  );
   const rewardsById = new Map(
     requireCatalogArray(rewards.data.tasks).map((task) => [task.id, task])
   );
   return {
-    tasks: tasks.map((task) => ({ ...task, ...rewardsById.get(task.id) })),
+    tasks: tasks.map((task) => ({
+      ...task,
+      ...rewardsById.get(task.id),
+      failConditions: objectivesById.get(task.id)?.failConditions ?? task.failConditions,
+    })),
     traders,
     editions: gameEditions,
     storyChapters: editions.data.storyChapters ?? [],

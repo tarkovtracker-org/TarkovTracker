@@ -11,12 +11,12 @@ export function validMapAvailabilityToken(
   const expected = encode('Bearer ' + secret);
   return actual.byteLength === expected.byteLength && timingSafeEqual(actual, expected);
 }
-const rejectRequest = (status: number) =>
-  new Response(null, { status, headers: { 'Cache-Control': 'private, no-store' } });
+const rejectRequest = (status: number, headers: Record<string, string> = {}) =>
+  new Response(null, { status, headers: { 'Cache-Control': 'private, no-store', ...headers } });
 export async function guardMapAvailabilityRequest(request: Request, env: Record<string, unknown>) {
-  if (request.method !== 'POST') return request;
   const path = new URL(request.url).pathname.replace(/\/+$/, '');
   if (path !== '/_internal/map-quest-availability') return request;
+  if (request.method !== 'POST') return rejectRequest(405, { Allow: 'POST' });
   if (
     !validMapAvailabilityToken(
       request.headers.get('authorization'),

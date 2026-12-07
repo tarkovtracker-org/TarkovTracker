@@ -1,4 +1,5 @@
 import { computeInvalidProgress } from '@tarkovtracker/progress-contracts/progressInvalidation';
+import { buildTaskFailureAlternatives } from '@tarkovtracker/progress-contracts/taskFailureEdges';
 import { buildTaskEvaluations } from '@/stores/taskAvailability';
 import { getExcludedTaskIdsForEdition } from '@/utils/editionHelpers';
 import { buildPrestigeTaskMap } from '@/utils/prestige';
@@ -25,8 +26,9 @@ export function mapAvailableQuestIds(
 ): string[] {
   const completions = progress.taskCompletions;
   const prestigeTaskMap = buildPrestigeTaskMap(catalog.tasks, catalog.prestige);
+  const alternatives = buildTaskFailureAlternatives(catalog.tasks);
   const { invalidTasks } = computeInvalidProgress({
-    tasks: catalog.tasks,
+    tasks: catalog.tasks.map((task) => ({ ...task, alternatives: alternatives[task.id] })),
     taskCompletions: completions,
     pmcFaction: progress.pmcFaction,
   });

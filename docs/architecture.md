@@ -280,9 +280,13 @@ Edge-only tier roles for supporter sync (role sync skips the tier role when one 
 
 **Cloudflare Workers** (TarkovTracker-API, set via `wrangler secret put` in that checkout):
 
-| Variable                    | Description                                                    | Required   |
-| --------------------------- | -------------------------------------------------------------- | ---------- |
-| `SUPABASE_URL`              | Supabase project URL                                           | Yes        |
-| `SUPABASE_ANON_KEY`         | Supabase anon key                                              | Yes        |
-| `SUPABASE_SERVICE_ROLE_KEY` | Supabase service role key                                      | Yes        |
-| `IP_HASH_SECRET`            | HMAC secret for pseudo-anonymizing IPs in abuse-gate log lines | Yes (prod) |
+| Variable                         | Description                                                    | Required   |
+| -------------------------------- | -------------------------------------------------------------- | ---------- |
+| `SUPABASE_URL`                   | Supabase project URL                                           | Yes        |
+| `SUPABASE_ANON_KEY`              | Supabase anon key                                              | Yes        |
+| `SUPABASE_SERVICE_ROLE_KEY`      | Supabase service role key                                      | Yes        |
+| `IP_HASH_SECRET`                 | HMAC secret for pseudo-anonymizing IPs in abuse-gate log lines | Yes (prod) |
+| `MAP_AVAILABILITY_SERVICE_TOKEN` | Matches the Pages availability credential                      | As used    |
+
+Quest availability requires the same secret on Pages (`NUXT_MAP_AVAILABILITY_SERVICE_TOKEN`) and
+the API Worker (`MAP_AVAILABILITY_SERVICE_TOKEN`).
