@@ -14,6 +14,27 @@ import {
 import type { CheckoutMode } from '@/server/utils/stripeCheckoutValidation';
 import type { H3Event } from 'h3';
 const logger = createLogger('StripeCheckout');
+const refundDisclosure =
+  'Supporter payments are generally non-refundable. Exceptions may apply for duplicate or accidental charges, billing errors, or where required by law. [Refund and cancellation terms](https://tarkovtracker.org/terms-of-service#refunds).';
+async function createSupporterCheckout(
+  stripe: Stripe,
+  params: Stripe.Checkout.SessionCreateParams,
+  options?: Stripe.RequestOptions
+) {
+  try {
+    return await stripe.checkout.sessions.create(
+      { ...params, custom_text: { submit: { message: refundDisclosure } } },
+      options
+    );
+  } catch (error) {
+    // A retry can straddle deployment. Reuse a pre-disclosure session under the exact same key
+    // and original inputs, never a new key that could create a second chargeable session.
+    if (!options?.idempotencyKey || !(error instanceof Stripe.errors.StripeIdempotencyError)) {
+      throw error;
+    }
+    return stripe.checkout.sessions.create(params, options);
+  }
+}
 export default defineEventHandler(async (event) => {
   const config = useRuntimeConfig(event);
   const stripeSecretKey = config.stripeSecretKey as string;
@@ -51,7 +72,8 @@ export default defineEventHandler(async (event) => {
   if (mode === 'payment') {
     const amountCents = validateOneTimeAmount(amount);
     try {
-      const session = await stripe.checkout.sessions.create(
+      const session = await createSupporterCheckout(
+        stripe,
         {
           mode: 'payment',
           client_reference_id: userId,
@@ -106,7 +128,8 @@ export default defineEventHandler(async (event) => {
     });
   }
   try {
-    const session = await stripe.checkout.sessions.create(
+    const session = await createSupporterCheckout(
+      stripe,
       {
         mode: 'subscription',
         client_reference_id: userId,

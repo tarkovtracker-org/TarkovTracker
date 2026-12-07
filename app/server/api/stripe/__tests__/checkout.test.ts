@@ -15,6 +15,7 @@ const mockGetSupporterBillingState = vi.fn();
 const mockCreateCheckoutSession = vi.fn();
 const mockLoggerError = vi.fn();
 class MockSupporterCustomerLookupUnavailableError extends Error {}
+class MockStripeIdempotencyError extends Error {}
 vi.mock('h3', async () => {
   const actual = await vi.importActual<typeof import('h3')>('h3');
   return {
@@ -30,6 +31,7 @@ vi.mock('stripe', () => {
       },
     };
   }
+  StripeMock.errors = { StripeIdempotencyError: MockStripeIdempotencyError };
   return { default: StripeMock };
 });
 vi.mock('@/server/utils/adminSupabase', async (importOriginal) => ({
@@ -133,6 +135,47 @@ describe('POST /api/stripe/checkout', () => {
       expect(options[2]).not.toEqual(options[0]);
     }
   );
+  it.each(['payment', 'subscription'])(
+    'shows the existing refund terms in %s Checkout',
+    async (mode) => {
+      mockGetSupporterBillingState.mockResolvedValue(null);
+      mockReadBody.mockResolvedValue({ mode, tier: 'scav', interval: 'monthly', amount: 5 });
+      mockCreateCheckoutSession.mockResolvedValue({ url: 'https://checkout.stripe.com/c/pay' });
+      const { default: handler } = await import('@/server/api/stripe/checkout.post');
+      await handler(makeEvent({ id: 'user-1' }));
+      expect(firstSessionArgs()).toMatchObject({
+        mode,
+        custom_text: {
+          submit: {
+            message: expect.stringContaining(
+              '[Refund and cancellation terms](https://tarkovtracker.org/terms-of-service#refunds)'
+            ),
+          },
+        },
+      });
+    }
+  );
+  it('replays a pre-deployment Checkout using the same attempt key and original inputs', async () => {
+    mockGetSupporterBillingState.mockResolvedValue(null);
+    mockReadBody.mockResolvedValue({
+      mode: 'payment',
+      amount: 5,
+      checkoutAttemptId: 'e9c6c198-0f24-4351-95ac-773f2abac282',
+    });
+    mockCreateCheckoutSession
+      .mockRejectedValueOnce(new MockStripeIdempotencyError())
+      .mockResolvedValueOnce({ url: 'https://checkout.stripe.com/c/pay' });
+    const { default: handler } = await import('@/server/api/stripe/checkout.post');
+    await expect(handler(makeEvent({ id: 'user-1' }))).resolves.toEqual({
+      url: 'https://checkout.stripe.com/c/pay',
+    });
+    expect(mockCreateCheckoutSession).toHaveBeenCalledTimes(2);
+    const [{ custom_text, ...params }, options] = mockCreateCheckoutSession.mock.calls[0]!;
+    const [originalParams, originalOptions] = mockCreateCheckoutSession.mock.calls[1]!;
+    expect(custom_text).toBeDefined();
+    expect(originalParams).toEqual(params);
+    expect(originalOptions).toBe(options);
+  });
   it('rejects malformed attempt IDs before checking eligibility or calling Stripe', async () => {
     mockReadBody.mockResolvedValue({ mode: 'payment', amount: 5, checkoutAttemptId: 'invalid' });
     const { default: handler } = await import('@/server/api/stripe/checkout.post');
