@@ -64,7 +64,12 @@ describe('Tracker map availability service', () => {
           },
         ],
       },
-      'tasks-rewards': { tasks: [] },
+      'tasks-rewards': {
+        // Neutral reward overlays can include fields owned by the core or objectives snapshot.
+        tasks: [
+          { id: 'available', objectives: { injected: { id: 'objective' } }, minPlayerLevel: 99 },
+        ],
+      },
       editions: { editions: [{ value: 1 }] },
       prestige: { prestige: [] },
     };

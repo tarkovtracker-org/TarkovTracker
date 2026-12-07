@@ -89,7 +89,14 @@ function mergeAvailabilityTasks(
   return tasks.map((task) => {
     const objective = objectivesById.get(task.id);
     if (!objective) throw unavailable();
-    return { ...task, ...rewardsById.get(task.id), failConditions: objective.failConditions };
+    const rewards = rewardsById.get(task.id);
+    return {
+      ...task,
+      startRewards: rewards?.startRewards ?? task.startRewards,
+      finishRewards: rewards?.finishRewards ?? task.finishRewards,
+      failureOutcome: rewards?.failureOutcome ?? task.failureOutcome,
+      failConditions: objective.failConditions,
+    };
   });
 }
 async function loadAvailabilityCatalog(event: H3Event, mode: GameMode, gameEdition: number) {
