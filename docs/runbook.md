@@ -1009,5 +1009,9 @@ marking it failed; do not create a replacement link without that evidence.
 The pass entitlement ends when its account is removed. A detached payment
 receipt retains no account ID and cannot grant access. Before rollout, provide
 an operator queue or alert for detached paid receipts that still need Stripe
-review. Keep pending and paid receipts until resolved under the billing
-retention policy; do not remove them as part of an application rollback.
+review. Before live sales, use separate sandbox transactions to verify account
+deletion concurrent with settlement: retain the detached paid receipt, grant
+no access, and confirm the operator queue surfaces it. Keep pending and paid
+receipts until resolved under the billing retention policy; do not remove them as part of an application rollback. Any
+schema retirement must be a separate forward migration after outstanding
+settlements, refunds, and retention obligations have been reviewed.

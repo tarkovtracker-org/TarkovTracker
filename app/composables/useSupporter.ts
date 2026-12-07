@@ -174,15 +174,14 @@ export function useSupporter() {
       )
       .eq('user_id', userId)
       .maybeSingle();
+    if (!isCurrentStatusRequest(userId, requestVersion)) return false;
     if (err) {
       logger.error('Failed to fetch supporter status', { userId, err });
-      if (!isCurrentStatusRequest(userId, requestVersion)) return false;
       error.value = err.message;
       seasonPassState.value = null;
       statusLoadedForUserId.value = null;
       return false;
     }
-    if (!isCurrentStatusRequest(userId, requestVersion)) return false;
     if (data) {
       supporterState.value = {
         tier: data.tier,

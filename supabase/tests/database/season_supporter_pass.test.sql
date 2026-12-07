@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(25);
+SELECT plan(26);
 INSERT INTO auth.users (id, email) VALUES
   ('00000000-0000-0000-0000-000000000e01', 'pass-test@example.invalid'),
   ('00000000-0000-0000-0000-000000000e02', 'pass-other@example.invalid');
@@ -62,6 +62,9 @@ SELECT is((SELECT count(*) FROM public.pending_season_pass_discord_sync()), 1::b
   'a refund is queued for Discord reconciliation');
 SELECT is((SELECT count(*) FROM public.active_season_supporter_passes), 0::bigint,
   'the refunded buyer loses active access');
+SELECT is((SELECT count(*) FROM public.supporter_entitlements
+  WHERE user_id = '00000000-0000-0000-0000-000000000e01' AND tier = 'timmy'), 0::bigint,
+  'refund removes the effective Timmy entitlement');
 CREATE TEMP TABLE orphan_fixture AS
   SELECT (public.reserve_season_supporter_pass('00000000-0000-0000-0000-000000000e02', 2, 'price_fixture')).attempt_id AS attempt;
 SELECT public.advance_season_supporter_pass((SELECT attempt FROM orphan_fixture), 'processing', 'cs_orphan');
@@ -77,7 +80,7 @@ WHERE attempt_id = (SELECT attempt FROM orphan_fixture);
 SELECT public.advance_season_supporter_pass((SELECT attempt FROM orphan_fixture), 'paid', 'cs_orphan', 'pi_orphan', now());
 SELECT is((SELECT state FROM public.season_supporter_passes WHERE attempt_id = (SELECT attempt FROM orphan_fixture)),
   'paid', 'a payment that settles after deletion still has a durable receipt');
-SELECT is((SELECT count(*) FROM public.active_season_supporter_passes WHERE user_id IS NULL), 0::bigint,
+SELECT is((SELECT count(*) FROM public.active_season_supporter_passes), 0::bigint,
   'a detached paid receipt cannot grant access');
 SELECT * FROM finish();
 ROLLBACK;

@@ -1,5 +1,7 @@
 import Stripe from 'stripe';
 import { adminSupabaseFetch, normalizeSupabaseUrl } from '@/server/utils/adminSupabase';
+import { createLogger } from '@/server/utils/logger';
+const logger = createLogger('StripeSeasonPass');
 const SEASON = 2;
 const CENTS = 1999;
 const RETRY_WINDOW_MS = 23 * 60 * 60 * 1000;
@@ -16,6 +18,7 @@ async function stripeCall<T>(operation: () => Promise<T>, unavailable = false): 
     return await operation();
   } catch (error) {
     const code = (error as { code?: string } | null)?.code;
+    logger.error('Stripe rejected a Season Pass request', { code });
     if (unavailable && code === 'resource_missing') {
       throw createError({ statusCode: 503, message: 'Season pass price unavailable' });
     }

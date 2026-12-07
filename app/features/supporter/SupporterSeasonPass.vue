@@ -12,7 +12,7 @@
         :label="t('page.supporter.season_pass_buy', { price })"
         :loading="pendingAction === 'checkout'"
         :disabled="checkoutPending || loading"
-        @click="startSeasonPassCheckout"
+        @click="handleCheckout"
       />
     </div>
     <UAlert
@@ -26,6 +26,7 @@
 </template>
 <script setup lang="ts">
   import { useSupporter } from '@/composables/useSupporter';
+  import { useSupporterFunnelAnalytics } from '@/composables/useSupporterFunnelAnalytics';
   import {
     useSupporterActions,
     type SupporterAuthState,
@@ -43,4 +44,9 @@
   const price = computed(() =>
     new Intl.NumberFormat(locale.value, { style: 'currency', currency: 'USD' }).format(19.99)
   );
+  const { track } = useSupporterFunnelAnalytics();
+  function handleCheckout() {
+    track('support_offer_click', { offer_type: 'season_pass', login_required: 'no' });
+    void startSeasonPassCheckout();
+  }
 </script>
