@@ -63,6 +63,12 @@ export function mapAvailableQuestIds(
       ({ id }) =>
         !invalidTasks[id] && !isTaskComplete(completions[id]) && !isTaskFailed(completions[id])
     )
-    .filter(({ id }) => evaluations[id]?.self?.available || isTaskActive(completions[id]))
+    .filter(({ id }) => {
+      const evaluation = evaluations[id]?.self;
+      if (!evaluation) return false;
+      if (evaluation.blockers.some(({ type }) => type === 'disabled' || type === 'faction'))
+        return false;
+      return evaluation.available || isTaskActive(completions[id]);
+    })
     .map(({ id }) => id);
 }

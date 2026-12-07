@@ -6,6 +6,7 @@ import apiProtection from '@/server/middleware/api-protection';
 import availability from '@/server/routes/_internal/map-quest-availability.post';
 import { adminSupabaseFetch } from '@/server/utils/adminSupabase';
 import { readNeutralCatalog } from '@/server/utils/serveCatalog';
+import { normalizeTraderRequirements } from '@/utils/taskRequirements';
 vi.mock('@/server/utils/adminSupabase', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/server/utils/adminSupabase')>()),
   adminSupabaseFetch: vi.fn(),
@@ -36,11 +37,22 @@ describe('Tracker map availability service', () => {
         tasks: [
           { id: 'available', minPlayerLevel: 4 },
           { id: 'locked', minPlayerLevel: 5 },
+          {
+            id: 'loyalty-gated',
+            normalizedTraderRequirements: normalizeTraderRequirements([
+              {
+                id: 'll2',
+                requirementType: 'level',
+                value: 2,
+                trader: { id: 'trader', name: 'Trader' },
+              },
+            ]),
+          },
         ],
         traders: [{ id: 'trader' }],
       },
       'tasks-rewards': { tasks: [] },
-      editions: { editions: [] },
+      editions: { editions: [{ value: 1 }] },
       prestige: { prestige: [] },
     };
     vi.mocked(readNeutralCatalog).mockImplementation(async (_event, dataset) => ({
@@ -62,6 +74,10 @@ describe('Tracker map availability service', () => {
     expect(response.status).toBe(200);
     expect(response.headers.get('cache-control')).toBe('private, no-store');
     expect(await response.json()).toEqual({ activeTaskIds: ['available'] });
+    vi.mocked(adminSupabaseFetch).mockResolvedValue([{ tasks_require_trader_levels: false }]);
+    expect(await (await call(input)).json()).toEqual({
+      activeTaskIds: ['available', 'loyalty-gated'],
+    });
     expect(adminSupabaseFetch).toHaveBeenCalledWith(
       'https://example.supabase.co',
       'fixture-service-key',
@@ -69,6 +85,10 @@ describe('Tracker map availability service', () => {
         userId +
         '&limit=1'
     );
+  });
+  it('returns unavailable for an edition absent from the published catalog', async () => {
+    const unknownEdition = JSON.stringify({ ...JSON.parse(input), gameEdition: 99 });
+    expect((await call(unknownEdition)).status).toBe(503);
   });
   it('fails closed if the catalog changes during the read', async () => {
     vi.mocked(readNeutralCatalog).mockResolvedValueOnce({

@@ -194,6 +194,7 @@ builds. This is a Vite build-time variable, not Nuxt runtime configuration.
 | Variable                                        | Description                                                     | Required   |
 | ----------------------------------------------- | --------------------------------------------------------------- | ---------- |
 | `NUXT_SUPABASE_SERVICE_KEY`                     | Supabase service role key                                       | Yes (prod) |
+| `NUXT_MAP_AVAILABILITY_SERVICE_TOKEN`           | Private quest availability token shared with the API Worker     | As used    |
 | `NUXT_TARKOV_JSON_BASE_URL`                     | Static game-data JSON base URL override                         | No         |
 | `NUXT_LOG_SINK_URL`                             | Centralized server log sink (HTTPS)                             | No         |
 | `NUXT_TWITCH_CLIENT_ID`                         | Twitch API client ID                                            | No         |

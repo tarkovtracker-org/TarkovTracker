@@ -174,8 +174,13 @@ export async function readNeutralCatalog<T>(
     return { data: payload.data as T, release: 'development' };
   }
   const response = await serveSnapshot(event, store, dataset + '/' + mode, false);
-  const payload = (await response.json()) as { data: T };
-  return { data: payload.data, release: response.headers.get('X-Catalog-Release') };
+  try {
+    const payload = (await response.json()) as { data?: T } | null;
+    if (!payload?.data) throw new Error('Missing catalog data');
+    return { data: payload.data, release: response.headers.get('X-Catalog-Release') };
+  } catch {
+    throw createError({ statusCode: 503, statusMessage: 'Catalog snapshot unavailable' });
+  }
 }
 export function catalogHandler(dataset: CatalogDataset | 'strings') {
   return defineEventHandler(async (event) => {
