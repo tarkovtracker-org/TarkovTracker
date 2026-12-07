@@ -912,7 +912,7 @@ describe('useLeafletMap', () => {
       expect(mockSvgOverlay.setOpacity).toHaveBeenLastCalledWith(1);
       wrapper.unmount();
     });
-    it('restores the drawing when settled satellite tiles no longer cover the viewport', async () => {
+    it('falls back without visible satellite tiles at activation and after panning', async () => {
       const map = { id: 'woods', name: 'Woods', ...mapsData.woods } as TarkovMap;
       const { result, wrapper } = await mountUseLeafletMap(map);
       const viewport = document.createElement('div');
@@ -928,8 +928,17 @@ describe('useLeafletMap', () => {
         tiles.append(tile);
         return tile;
       }
-      const visibleTile = addLoadedTile(100);
       addLoadedTile(510);
+      mockMapInstance.removeLayer.mockImplementationOnce(() => emitTileEvent('remove'));
+      const initialAttempt = result.toggleSatellite();
+      emitTileEvent('tileload');
+      emitTileEvent('load');
+      await initialAttempt;
+      vi.advanceTimersToNextFrame();
+      await nextTick();
+      expect(result.satelliteActive.value).toBe(false);
+      expect(mockSvgOverlay.setOpacity).toHaveBeenLastCalledWith(1);
+      const visibleTile = addLoadedTile(100);
       const activating = result.toggleSatellite();
       emitTileEvent('tileload');
       await activating;

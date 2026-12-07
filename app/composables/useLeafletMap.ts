@@ -984,11 +984,12 @@ export function useLeafletMap(options: UseLeafletMapOptions): UseLeafletMapRetur
       frame = requestAnimationFrame(() => {
         frame = undefined;
         if (satelliteLayers.value[0] !== basemap || basemap.isLoading()) return;
-        const tiles = basemap
-          .getContainer()
-          ?.querySelectorAll<HTMLImageElement>('.leaflet-tile-loaded');
+        const container = basemap.getContainer();
+        if (!container) return;
         const viewport = instance.getContainer().getBoundingClientRect();
-        if (tiles && Array.from(tiles).some((tile) => isTileInViewport(tile, viewport))) return;
+        if (!viewport.width || !viewport.height) return;
+        const tiles = container.querySelectorAll<HTMLImageElement>('.leaflet-tile-loaded');
+        if (Array.from(tiles).some((tile) => isTileInViewport(tile, viewport))) return;
         clearSatelliteArtwork();
         satelliteLoadFailed.value = true;
       });
@@ -999,6 +1000,7 @@ export function useLeafletMap(options: UseLeafletMapOptions): UseLeafletMapRetur
       instance.off('moveend', scheduleCoverageCheck);
       if (frame !== undefined) cancelAnimationFrame(frame);
     });
+    scheduleCoverageCheck();
   }
   function finishSatelliteArtwork(
     instance: L.Map,
