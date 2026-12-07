@@ -1519,10 +1519,23 @@ async function dispatchEvent(event: StripeEvent): Promise<void> {
     if (await handleSeasonPassCheckout(event.data.object, event.type, event.created, passDeps))
       return;
   }
+  if (
+    event.type === 'charge.dispute.created' &&
+    (await isKnownBillingCustomer(event.data.object))
+  ) {
+    return handleChargeDisputeCreated(event.data.object);
+  }
   if (event.type === 'charge.refunded' || event.type === 'charge.dispute.created') {
     if (await handleSeasonPassReversal(event.data.object, event.type, passDeps)) return;
   }
   return dispatchSupporterEvent(event);
+}
+
+// Pass Checkout never attaches to an existing billing customer. Keep the
+// legacy early chargeback denial even if the later Stripe charge read fails.
+async function isKnownBillingCustomer(dispute: unknown): Promise<boolean> {
+  const customer = getStripeReferenceId((dispute as { customer?: unknown } | null)?.customer);
+  return customer !== null && Boolean(await findSupporterBy('stripe_customer_id', customer));
 }
 
 function dispatchSupporterEvent(event: StripeEvent): Promise<void> {
