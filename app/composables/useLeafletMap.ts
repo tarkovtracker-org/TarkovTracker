@@ -388,6 +388,10 @@ export function useLeafletMap(options: UseLeafletMapOptions): UseLeafletMapRetur
     return undefined;
   });
   const satelliteActive = computed(() => satelliteLayers.value.length > 0);
+  // Keep the drawing ready for fallback without letting it cover satellite imagery.
+  watch([svgLayer, satelliteActive], ([drawing, active]) => {
+    drawing?.setOpacity(active ? 0 : 1);
+  });
   const satelliteToggleDisabled = computed(() => isLoading.value || isSwitchingArtwork.value);
   const artworkAttribution = computed(() => {
     if (satelliteActive.value) return satelliteConfig.value?.attribution;

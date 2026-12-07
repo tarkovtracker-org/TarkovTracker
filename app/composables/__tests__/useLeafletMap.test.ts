@@ -42,6 +42,7 @@ const createMockLayerGroup = () => {
 };
 const mockSvgOverlay = {
   addTo: vi.fn().mockReturnThis(),
+  setOpacity: vi.fn().mockReturnThis(),
   getElement: vi.fn(() => lastSvgElement),
 };
 const createMockTileLayer = () => ({
@@ -814,16 +815,19 @@ describe('useLeafletMap', () => {
       await failedAttempt;
       expect(mockMapInstance.removeLayer).toHaveBeenCalledWith(mockTileLayer);
       expect(result.satelliteLoadFailed.value).toBe(true);
+      expect(mockSvgOverlay.setOpacity).not.toHaveBeenCalledWith(0);
       expect(result.svgLayer.value).toBeTruthy();
       expect(result.artworkAttribution.value).toEqual(mapsData.woods.svg.attribution);
       const retry = result.toggleSatellite();
       emitTileEvent('tileload');
       await retry;
       expect(result.satelliteActive.value).toBe(true);
+      expect(mockSvgOverlay.setOpacity).toHaveBeenLastCalledWith(0);
       expect(result.satelliteLoadFailed.value).toBe(false);
       expect(result.artworkAttribution.value).toEqual(mapsData.woods.svg.satellite.attribution);
       await result.toggleSatellite();
       expect(result.satelliteActive.value).toBe(false);
+      expect(mockSvgOverlay.setOpacity).toHaveBeenLastCalledWith(1);
       expect(result.satelliteToggleDisabled.value).toBe(false);
       expect(result.artworkAttribution.value).toEqual(mapsData.woods.svg.attribution);
       expect(result.mapInstance.value).toBe(instance);
@@ -867,6 +871,7 @@ describe('useLeafletMap', () => {
       expect(result.satelliteLoadFailed.value).toBe(false);
       expect(floorTiles.setZIndex).toHaveBeenCalledWith(3);
       expect(floorTiles.setOpacity).toHaveBeenLastCalledWith(1);
+      expect(mockSvgOverlay.setOpacity).toHaveBeenLastCalledWith(0);
       expect(result.svgLayer.value).toBe(drawing);
       await result.toggleSatellite();
       expect(result.svgLayer.value).toBe(drawing);
@@ -897,6 +902,11 @@ describe('useLeafletMap', () => {
       emitTileEvent('tileload');
       await waitFor(() => result.satelliteActive.value);
       expect(result.artworkAttribution.value).toEqual(svg.satellite.attribution);
+      expect(mockSvgOverlay.setOpacity).toHaveBeenLastCalledWith(0);
+      result.setFloor('2nd Floor');
+      await nextTick();
+      expect(result.satelliteActive.value).toBe(false);
+      expect(mockSvgOverlay.setOpacity).toHaveBeenLastCalledWith(1);
       wrapper.unmount();
     });
     it('initializes tile maps with the configured default floor and tileSize', async () => {
