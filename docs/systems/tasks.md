@@ -288,6 +288,13 @@ Missing objective data asks the player to review the chapter. “Opens” counts
 tasks whose only remaining gate is the exact objective. The unfiltered personal Available
 empty state reuses this guidance. Known story blockers deep-link to their objective.
 
+Tracker’s internal endpoint returns eligible quest IDs as `activeTaskIds`.
+The personal progress API returns the unfiltered Available set for the token's
+game mode. Tracker's server evaluates the current catalog and saved progress, including the
+account's trader-level preference. The API marks eligible quests with `active: true`, including
+quests without a saved task row. The view applies game eligibility and skips local display
+filters such as Kappa, map, and search.
+
 ### Invariants
 
 - PvP/PvE/Seasonal never borrow other modes' metadata or progress. No new runtime dependency

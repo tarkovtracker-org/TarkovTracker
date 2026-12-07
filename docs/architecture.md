@@ -194,6 +194,7 @@ builds. This is a Vite build-time variable, not Nuxt runtime configuration.
 | Variable                                        | Description                                                     | Required   |
 | ----------------------------------------------- | --------------------------------------------------------------- | ---------- |
 | `NUXT_SUPABASE_SERVICE_KEY`                     | Supabase service role key                                       | Yes (prod) |
+| `NUXT_MAP_AVAILABILITY_SERVICE_TOKEN`           | Private quest availability token shared with the API Worker     | As used    |
 | `NUXT_TARKOV_JSON_BASE_URL`                     | Static game-data JSON base URL override                         | No         |
 | `NUXT_LOG_SINK_URL`                             | Centralized server log sink (HTTPS)                             | No         |
 | `NUXT_TWITCH_CLIENT_ID`                         | Twitch API client ID                                            | No         |
@@ -279,9 +280,13 @@ Edge-only tier roles for supporter sync (role sync skips the tier role when one 
 
 **Cloudflare Workers** (TarkovTracker-API, set via `wrangler secret put` in that checkout):
 
-| Variable                    | Description                                                    | Required   |
-| --------------------------- | -------------------------------------------------------------- | ---------- |
-| `SUPABASE_URL`              | Supabase project URL                                           | Yes        |
-| `SUPABASE_ANON_KEY`         | Supabase anon key                                              | Yes        |
-| `SUPABASE_SERVICE_ROLE_KEY` | Supabase service role key                                      | Yes        |
-| `IP_HASH_SECRET`            | HMAC secret for pseudo-anonymizing IPs in abuse-gate log lines | Yes (prod) |
+| Variable                         | Description                                                    | Required   |
+| -------------------------------- | -------------------------------------------------------------- | ---------- |
+| `SUPABASE_URL`                   | Supabase project URL                                           | Yes        |
+| `SUPABASE_ANON_KEY`              | Supabase anon key                                              | Yes        |
+| `SUPABASE_SERVICE_ROLE_KEY`      | Supabase service role key                                      | Yes        |
+| `IP_HASH_SECRET`                 | HMAC secret for pseudo-anonymizing IPs in abuse-gate log lines | Yes (prod) |
+| `MAP_AVAILABILITY_SERVICE_TOKEN` | Matches the Pages availability credential                      | As used    |
+
+Quest availability requires the same secret on Pages (`NUXT_MAP_AVAILABILITY_SERVICE_TOKEN`) and
+the API Worker (`MAP_AVAILABILITY_SERVICE_TOKEN`).

@@ -28,6 +28,7 @@ const harness = createTestHarness({
         vars: {
           APP_URL: 'https://tarkovtracker.org',
           NODE_ENV: 'production',
+          NUXT_MAP_AVAILABILITY_SERVICE_TOKEN: 'compiled-availability-fixture-token',
           OVERLAY_TOKEN: 'compiled-season-fixture-token',
         },
       },
@@ -87,10 +88,27 @@ after(async () => {
 test('compiled Pages routing retains its existing Function boundary and static 404 document', () => {
   assert.deepEqual(routes, {
     version: 1,
-    include: ['/api/*', '/overlay/*', '/profile/*', '/@*'],
+    include: ['/api/*', '/overlay/*', '/profile/*', '/@*', '/_internal/map-quest-availability'],
     exclude: [],
   });
   assert.ok(readFileSync(join(root, 'dist', '404.html'), 'utf8').length > 0);
+});
+test('compiled Pages route authenticates and bounds map availability requests', async () => {
+  const url = 'https://tarkovtracker.org/_internal/map-quest-availability';
+  const wrongMethod = await harness.fetch(url, { method: 'PUT', body: '{}' });
+  assert.equal(wrongMethod.status, 405);
+  assert.equal(wrongMethod.headers.get('allow'), 'POST');
+  const unauthorized = await harness.fetch(url, { method: 'POST', body: '{}' });
+  assert.equal(unauthorized.status, 401);
+  const headers = { Authorization: 'Bearer compiled-availability-fixture-token' };
+  const invalid = await harness.fetch(url, { method: 'POST', headers, body: '{}' });
+  assert.equal(invalid.status, 400);
+  const oversized = await harness.fetch(url, {
+    method: 'POST',
+    headers,
+    body: 'x'.repeat(1024 * 1024 + 1),
+  });
+  assert.equal(oversized.status, 413);
 });
 test('compiled retirement handles every family and method before consuming a body or binding', async () => {
   for (const { url, method } of retirementCases) {

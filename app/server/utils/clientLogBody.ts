@@ -3,6 +3,12 @@ const MAX_CLIENT_LOG_DEPTH = 8;
 export async function readClientLogBytes(
   stream: ReadableStream<Uint8Array>
 ): Promise<Uint8Array<ArrayBuffer> | null> {
+  return readBoundedRequestBytes(stream, MAX_CLIENT_LOG_BYTES);
+}
+export async function readBoundedRequestBytes(
+  stream: ReadableStream<Uint8Array>,
+  maxBytes: number
+): Promise<Uint8Array<ArrayBuffer> | null> {
   const reader = stream.getReader();
   const chunks: Uint8Array[] = [];
   let size = 0;
@@ -11,7 +17,7 @@ export async function readClientLogBytes(
       const { done, value } = await reader.read();
       if (done) break;
       size += value.byteLength;
-      if (size > MAX_CLIENT_LOG_BYTES) {
+      if (size > maxBytes) {
         await reader.cancel();
         return null;
       }

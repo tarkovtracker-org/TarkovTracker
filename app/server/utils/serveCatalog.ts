@@ -137,7 +137,12 @@ async function fallbackSnapshot(cached: Response | undefined, scope: string) {
   }
   throw createError({ statusCode: 503, statusMessage: 'Catalog snapshot unavailable' });
 }
-async function serveSnapshot(event: H3Event, store: CatalogKvReader | null, scope: string) {
+async function serveSnapshot(
+  event: H3Event,
+  store: CatalogKvReader | null,
+  scope: string,
+  allowGzip = true
+) {
   const cache = (globalThis.caches as (CacheStorage & { default?: EdgeStorage }) | undefined)
     ?.default;
   const key = new URL('/__neutral-catalog-v1/' + scope, getRequestURL(event).origin).href;
@@ -147,11 +152,34 @@ async function serveSnapshot(event: H3Event, store: CatalogKvReader | null, scop
   try {
     if (!store) throw new Error('Missing catalog store');
     const value = await readCatalogSnapshot(store, scope, cached);
-    if (value === cached) return await serveCachedSnapshot(event, value, scope);
+    if (value === cached) {
+      if (allowGzip) return await serveCachedSnapshot(event, value, scope);
+      return (await responseFromStored(value, 'PRECOMPUTE', scope)).response;
+    }
     return await prepareSnapshot(event, cache ? { cache, key } : undefined, value, scope);
   } catch (error) {
     logger.warn('Unable to read catalog snapshot', { scope, error });
     return fallbackSnapshot(cached, scope);
+  }
+}
+export async function readNeutralCatalog<T>(
+  event: H3Event,
+  dataset: CatalogDataset,
+  mode: ReturnType<typeof validateGameMode>
+): Promise<{ data: T; release: string | null }> {
+  const store = getPrecomputedStore(event);
+  if (import.meta.dev && !store) {
+    const { devCatalog } = await import('@/server/utils/devCatalog');
+    const payload = await devCatalog(dataset, mode, 'en');
+    return { data: payload.data as T, release: 'development' };
+  }
+  const response = await serveSnapshot(event, store, dataset + '/' + mode, false);
+  try {
+    const payload = (await response.json()) as { data?: T } | null;
+    if (!payload?.data) throw new Error('Missing catalog data');
+    return { data: payload.data, release: response.headers.get('X-Catalog-Release') };
+  } catch {
+    throw createError({ statusCode: 503, statusMessage: 'Catalog snapshot unavailable' });
   }
 }
 export function catalogHandler(dataset: CatalogDataset | 'strings') {

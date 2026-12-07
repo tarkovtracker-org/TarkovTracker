@@ -35,6 +35,13 @@ import { TURNSTILE_TEST_SECRET_KEY, TURNSTILE_TEST_SITE_KEY } from './app/utils/
 import { cleanCloudflareOutput, filterAutoImports } from './scripts/nuxt/buildHooks';
 const __dirname = fileURLToPath(new URL('.', import.meta.url));
 const appDir = resolve(__dirname, 'app');
+const pagesFunctionRoutes = [
+  '/api/*',
+  '/overlay/*',
+  '/profile/*',
+  '/@*',
+  '/_internal/map-quest-availability',
+];
 const nuxtRequire = createRequire(createRequire(import.meta.url).resolve('nuxt/package.json'));
 const nitroPagesAdapter = resolve(
   nuxtRequire.resolve('nitropack/package.json'),
@@ -130,6 +137,7 @@ export default defineNuxtConfig({
     // Server-only (private) runtime config
     supabaseUrl: PRIVATE_SUPABASE_URL,
     supabaseServiceKey: process.env.NUXT_SUPABASE_SERVICE_KEY || '',
+    mapAvailabilityServiceToken: '',
     supabaseAnonKey: PRIVATE_SUPABASE_ANON_KEY,
     githubToken: process.env.NUXT_GITHUB_TOKEN?.trim() || '',
     githubContributorsExclude:
@@ -247,7 +255,7 @@ export default defineNuxtConfig({
       pages: {
         defaultRoutes: false,
         routes: {
-          include: ['/api/*', '/overlay/*', '/profile/*', '/@*'],
+          include: pagesFunctionRoutes,
           exclude: [],
         },
       },
@@ -461,18 +469,9 @@ export default defineNuxtConfig({
       nitro.hooks.hook('compiled', () => {
         writeFileSync(
           resolve(nitro.options.output.dir, '_routes.json'),
-          JSON.stringify(
-            { version: 1, include: ['/api/*', '/overlay/*', '/profile/*', '/@*'], exclude: [] },
-            null,
-            2
-          )
+          JSON.stringify({ version: 1, include: pagesFunctionRoutes, exclude: [] }, null, 2)
         );
-        assertCloudflarePagesOutput(nitro.options.output.dir, [
-          '/api/*',
-          '/overlay/*',
-          '/profile/*',
-          '/@*',
-        ]);
+        assertCloudflarePagesOutput(nitro.options.output.dir, pagesFunctionRoutes);
         assertPrerenderedDocuments(nitro.options.output.publicDir);
       });
     },
