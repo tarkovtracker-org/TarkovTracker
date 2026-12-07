@@ -55,10 +55,7 @@ async function fulfillPass(
   created: number,
   { stripeGet, advance }: PassDependencies
 ) {
-  const paymentId = getStripeReferenceId(session.payment_intent);
-  if (!paymentId || session.amount_total !== 1999 || session.currency !== 'usd') {
-    throw new Error('Season pass payment does not match the configured USD price');
-  }
+  const paymentId = requirePassPaymentId(session);
   const intent = await stripeGet<{ latest_charge?: PassCharge; status?: string }>(
     `/payment_intents/${encodeURIComponent(paymentId)}?expand[]=latest_charge`
   );
@@ -72,6 +69,13 @@ async function fulfillPass(
     p_payment_id: paymentId,
     p_paid_at: new Date(created * 1000).toISOString(),
   });
+}
+function requirePassPaymentId(session: Checkout) {
+  const paymentId = getStripeReferenceId(session.payment_intent);
+  if (!paymentId || session.amount_total !== 1999 || session.currency !== 'usd') {
+    throw new Error('Season pass payment does not match the configured USD price');
+  }
+  return paymentId;
 }
 export async function handleSeasonPassReversal(
   input: unknown,

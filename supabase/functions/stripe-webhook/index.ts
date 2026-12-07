@@ -1535,31 +1535,26 @@ async function isKnownBillingCustomer(dispute: unknown): Promise<boolean> {
   const customer = getStripeReferenceId((dispute as { customer?: unknown } | null)?.customer);
   return customer !== null && Boolean(await findSupporterBy('stripe_customer_id', customer));
 }
+const supporterEventHandlers = new Map<
+  string,
+  (payload: unknown, created: number) => Promise<void>
+>([
+  ['checkout.session.completed', handleCheckoutCompleted],
+  ['checkout.session.async_payment_succeeded', handleAsyncPaymentSucceeded],
+  ['checkout.session.async_payment_failed', handleAsyncPaymentFailed],
+  ['customer.subscription.created', handleSubscriptionUpdated],
+  ['customer.subscription.updated', handleSubscriptionUpdated],
+  ['customer.subscription.deleted', handleSubscriptionDeleted],
+  ['invoice.payment_failed', handleInvoicePaymentFailed],
+  ['invoice.paid', handleInvoicePaid],
+  ['charge.refunded', handleChargeRefunded],
+  ['charge.dispute.created', handleChargeDisputeCreated],
+]);
 function dispatchSupporterEvent(event: StripeEvent): Promise<void> {
-  switch (event.type) {
-    case 'checkout.session.completed':
-      return handleCheckoutCompleted(event.data.object, event.created);
-    case 'checkout.session.async_payment_succeeded':
-      return handleAsyncPaymentSucceeded(event.data.object, event.created);
-    case 'checkout.session.async_payment_failed':
-      return handleAsyncPaymentFailed(event.data.object);
-    case 'customer.subscription.created':
-    case 'customer.subscription.updated':
-      return handleSubscriptionUpdated(event.data.object);
-    case 'customer.subscription.deleted':
-      return handleSubscriptionDeleted(event.data.object);
-    case 'invoice.payment_failed':
-      return handleInvoicePaymentFailed(event.data.object);
-    case 'invoice.paid':
-      return handleInvoicePaid(event.data.object);
-    case 'charge.refunded':
-      return handleChargeRefunded(event.data.object);
-    case 'charge.dispute.created':
-      return handleChargeDisputeCreated(event.data.object);
-    default:
-      console.info(`[stripe-webhook] Unhandled event: ${event.type}`);
-      return Promise.resolve();
-  }
+  const handle = supporterEventHandlers.get(event.type);
+  if (handle) return handle(event.data.object, event.created);
+  console.info('[stripe-webhook] Unhandled event:', event.type);
+  return Promise.resolve();
 }
 function jsonResponse(body: unknown, status: number, req: Request): Response {
   return new Response(JSON.stringify(body), {

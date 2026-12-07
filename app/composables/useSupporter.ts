@@ -104,7 +104,8 @@ export function useSupporter() {
   const effectiveState = computed<SupporterStatus | null>(() => {
     const pass = activeSeasonPass.value;
     const billing = billingAccess.value;
-    if (!pass || prefersBillingAccess(billing, pass.expiresAt, hasBillingAccess.value)) return billing;
+    if (!pass || prefersBillingAccess(billing, pass.expiresAt, hasBillingAccess.value))
+      return billing;
     return { ...pass, tier: 'timmy', status: 'active', type: 'one_time', hasEverSupported: true };
   });
   const isActiveStatus = useSupporterActivity(effectiveState, now);
@@ -147,39 +148,7 @@ export function useSupporter() {
     error.value = null;
     let success = false;
     try {
-      const { data, error: err } = await $supabase.client
-        // Keep billing details raw; effective access is projected separately above.
-        .from('supporters')
-        .select(
-          'tier, status, type, has_ever_supported, expires_at, started_at, one_time_tier, one_time_remaining_seconds, one_time_expires_at, stripe_subscription_id'
-        )
-        .eq('user_id', userId)
-        .maybeSingle();
-      if (err) {
-        logger.error('Failed to fetch supporter status', { userId, err });
-        if (!isCurrentStatusRequest(userId, requestVersion)) return false;
-        error.value = err.message;
-        seasonPassState.value = null;
-        statusLoadedForUserId.value = null;
-        return false;
-      }
-      if (!isCurrentStatusRequest(userId, requestVersion)) return false;
-      if (data) {
-        supporterState.value = {
-          tier: data.tier,
-          status: data.status,
-          type: data.type,
-          hasEverSupported: data.has_ever_supported,
-          expiresAt: data.expires_at,
-          startedAt: data.started_at,
-          oneTimeTier: data.one_time_tier,
-          oneTimeRemainingSeconds: data.one_time_remaining_seconds,
-          oneTimeExpiresAt: data.one_time_expires_at,
-          stripeSubscriptionId: data.stripe_subscription_id,
-        };
-      } else {
-        supporterState.value = null;
-      }
+      if (!(await loadBillingStatus(userId, requestVersion))) return false;
       if (!(await fetchSeasonPass(userId, requestVersion))) return false;
       statusLoadedForUserId.value = userId;
       success = true;
@@ -195,6 +164,42 @@ export function useSupporter() {
     } finally {
       finishStatusRequest(userId, requestVersion, success);
     }
+  }
+  async function loadBillingStatus(userId: string, requestVersion: number) {
+    const { data, error: err } = await $supabase.client
+      // Keep billing details raw; effective access is projected separately above.
+      .from('supporters')
+      .select(
+        'tier, status, type, has_ever_supported, expires_at, started_at, one_time_tier, one_time_remaining_seconds, one_time_expires_at, stripe_subscription_id'
+      )
+      .eq('user_id', userId)
+      .maybeSingle();
+    if (err) {
+      logger.error('Failed to fetch supporter status', { userId, err });
+      if (!isCurrentStatusRequest(userId, requestVersion)) return false;
+      error.value = err.message;
+      seasonPassState.value = null;
+      statusLoadedForUserId.value = null;
+      return false;
+    }
+    if (!isCurrentStatusRequest(userId, requestVersion)) return false;
+    if (data) {
+      supporterState.value = {
+        tier: data.tier,
+        status: data.status,
+        type: data.type,
+        hasEverSupported: data.has_ever_supported,
+        expiresAt: data.expires_at,
+        startedAt: data.started_at,
+        oneTimeTier: data.one_time_tier,
+        oneTimeRemainingSeconds: data.one_time_remaining_seconds,
+        oneTimeExpiresAt: data.one_time_expires_at,
+        stripeSubscriptionId: data.stripe_subscription_id,
+      };
+    } else {
+      supporterState.value = null;
+    }
+    return true;
   }
   async function fetchSeasonPass(userId: string, requestVersion: number) {
     const { data, error: passError } = await $supabase.client
