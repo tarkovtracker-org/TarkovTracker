@@ -64,6 +64,8 @@ overrides:
   'undici@6': '^6.29.1'
   'undici@7': '^7.30.1'
   'undici@8': '^8.12.2'
+  # Keep Nitro on the compatible release before Rollup added the flagged native license bundle.
+  rollup: '4.68.8'
   vite: '~8.2.4'
   vue-i18n: 'catalog:'
   ws: '8.23.0'

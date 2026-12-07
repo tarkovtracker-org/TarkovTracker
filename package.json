@@ -15,8 +15,8 @@
     "@iconify-json/lucide": "^1.2.122",
     "@iconify-json/mdi": "^1.2.3",
     "@nuxt/image": "^2.0.0",
-    "@nuxt/ui": "^4.10.0",
-    "@nuxtjs/i18n": "^10.6.0",
+    "@nuxt/ui": "4.13.1",
+    "@nuxtjs/i18n": "10.7.0",
     "@nuxtjs/sitemap": "^8.3.2",
     "@pinia/nuxt": "^1.0.1",
     "@supabase/supabase-js": "2.119.2",
@@ -38,7 +38,7 @@
     "stripe": "^22.3.1",
     "vue": "^3.5.44",
     "vue-i18n": "catalog:",
-    "vue-router": "^5.2.0",
+    "vue-router": "5.6.0",
     "@tarkovtracker/progress-contracts": "https://github.com/tarkovtracker-org/TarkovTracker-API/releases/download/v0.2.0/tarkovtracker-progress-contracts-0.2.0.tgz"
   },
   "devDependencies": {
