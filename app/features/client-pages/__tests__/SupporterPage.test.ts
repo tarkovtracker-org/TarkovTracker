@@ -2,9 +2,11 @@
 import { mockNuxtImport } from '@nuxt/test-utils/runtime';
 import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ref } from 'vue';
 import SupporterTierCard from '@/features/supporter/SupporterTierCard.vue';
-const { fetchStatus, replace, add, query, user } = vi.hoisted(() => ({
+const { fetchStatus, replace, add, query, user, pass } = vi.hoisted(() => ({
   fetchStatus: vi.fn(),
+  pass: { enabled: false, owned: null as object | null },
   replace: vi.fn(),
   add: vi.fn(),
   query: { thanks: 'one_time', keep: 'value' } as Record<string, string>,
@@ -13,11 +15,13 @@ const { fetchStatus, replace, add, query, user } = vi.hoisted(() => ({
 const { getUser } = vi.hoisted(() => ({
   getUser: vi.fn(async () => ({ data: { user: user.id ? { id: user.id } : null } })),
 }));
-vi.mock('@/composables/useSupporter', () => ({ useSupporter: () => ({ fetchStatus }) }));
+vi.mock('@/composables/useSupporter', () => ({
+  useSupporter: () => ({ fetchStatus, activeSeasonPass: ref(pass.owned) }),
+}));
 mockNuxtImport('useNuxtApp', () => () => ({
   $supabase: { user, ready: vi.fn(async () => null), client: { auth: { getUser } } },
 }));
-mockNuxtImport('useRuntimeConfig', () => () => ({ public: { seasonPassEnabled: false } }));
+mockNuxtImport('useRuntimeConfig', () => () => ({ public: { seasonPassEnabled: pass.enabled } }));
 mockNuxtImport('useRoute', () => () => ({ query }));
 mockNuxtImport('useRouter', () => () => ({ replace }));
 mockNuxtImport('useToast', () => () => ({ add }));
@@ -27,6 +31,10 @@ afterEach(() => {
   getUser.mockClear();
   user.id = 'test-user';
   query.thanks = 'one_time';
+  delete query.pass;
+  pass.enabled = false;
+  pass.owned = null;
+  fetchStatus.mockReset();
 });
 const mountPage = async () => {
   const { default: Page } = await import('@/features/client-pages/SupporterPage.client.vue');
@@ -36,6 +44,7 @@ const mountPage = async () => {
         SupporterStatusBanner: true,
         SupporterTierCard: true,
         SupporterOneTime: true,
+        SupporterSeasonPass: { template: '<div data-testid="season-pass-card" />' },
         UAlert: { props: ['title'], template: '<div role="alert">{{ title }}</div>' },
       },
     },
@@ -108,5 +117,32 @@ describe('supporter return flow', () => {
     expect(add).not.toHaveBeenCalled();
     expect(replace).not.toHaveBeenCalled();
     wrapper.unmount();
+  });
+});
+describe('season pass access and confirmation', () => {
+  it.each([
+    [false, false, false],
+    [true, false, true],
+    [false, true, true],
+  ])('shows the pass card with sales=%s and owned=%s', async (sales, owned, visible) => {
+    delete query.thanks;
+    pass.enabled = sales;
+    pass.owned = owned ? {} : null;
+    const wrapper = await mountPage();
+    expect(wrapper.find('[data-testid="season-pass-card"]').exists()).toBe(visible);
+    wrapper.unmount();
+  });
+  it('backs off and cancels pending confirmation checks when leaving', async () => {
+    vi.useFakeTimers();
+    delete query.thanks;
+    query.pass = 'return';
+    const wrapper = await mountPage();
+    await flushPromises();
+    expect(fetchStatus).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(fetchStatus).toHaveBeenCalledTimes(3);
+    wrapper.unmount();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(fetchStatus).toHaveBeenCalledTimes(3);
   });
 });

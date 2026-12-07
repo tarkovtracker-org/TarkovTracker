@@ -74,6 +74,14 @@ describe('season pass Stripe checkout', () => {
     await expect(checkout()).rejects.toMatchObject({ statusCode: 503 });
     expect(createSession).not.toHaveBeenCalled();
   });
+  it('distinguishes a missing price from a temporary Stripe failure', async () => {
+    rpc.mockResolvedValue(attempt);
+    getPrice.mockRejectedValueOnce({ code: 'resource_missing' });
+    await expect(checkout()).rejects.toMatchObject({ statusCode: 503 });
+    getPrice.mockRejectedValueOnce(new Error('temporary network failure'));
+    await expect(checkout()).rejects.toMatchObject({ statusCode: 502 });
+    expect(createSession).not.toHaveBeenCalled();
+  });
   it('uses the database reservation as the Stripe retry key', async () => {
     rpc.mockImplementation((_url, _key, path) =>
       Promise.resolve(path.endsWith('reserve_season_supporter_pass') ? attempt : 'fixture-user')

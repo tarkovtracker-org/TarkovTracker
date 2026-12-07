@@ -69,7 +69,25 @@
     refreshSupporterStatus();
     returnRefreshTimeout = window.setTimeout(refreshSupporterStatus, 3000);
   };
+  // Checkout redirects can precede the first webhook. Back off and stop on an
+  // account change, confirmed access, or navigation instead of polling indefinitely.
+  let passPollingStopped = false;
+  const refreshPassAfterReturn = () => {
+    const owner = $supabase.user?.id;
+    if (!owner) return;
+    const delays = [3000, 7000, 20000, 30000];
+    const refresh = async () => {
+      if (passPollingStopped || $supabase.user?.id !== owner || activeSeasonPass.value) return;
+      await fetchStatus(owner);
+      const delay = delays.shift();
+      if (!passPollingStopped && !activeSeasonPass.value && delay !== undefined) {
+        returnRefreshTimeout = window.setTimeout(() => void refresh(), delay);
+      }
+    };
+    void refresh();
+  };
   onBeforeUnmount(() => {
+    passPollingStopped = true;
     window.clearTimeout(returnRefreshTimeout);
   });
   const showThanks = (isOneTime: boolean) => {
@@ -83,7 +101,7 @@
   };
   onMounted(() => {
     if (route.query.pass === 'return') {
-      refreshSupporterStatusAfterReturn();
+      refreshPassAfterReturn();
       const cleaned = { ...route.query };
       delete cleaned.pass;
       void router.replace({ query: cleaned });

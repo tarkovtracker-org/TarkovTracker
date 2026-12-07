@@ -10,6 +10,18 @@ type Attempt = {
   stripe_price_id: string;
   stripe_session_id: string | null;
 };
+type PassRpc = <T>(name: string, body: Record<string, unknown>) => Promise<T | null>;
+async function stripeCall<T>(operation: () => Promise<T>, unavailable = false): Promise<T> {
+  try {
+    return await operation();
+  } catch (error) {
+    const code = (error as { code?: string } | null)?.code;
+    if (unavailable && code === 'resource_missing') {
+      throw createError({ statusCode: 503, message: 'Season pass price unavailable' });
+    }
+    throw createError({ statusCode: 502, message: 'Could not reach Stripe Checkout' });
+  }
+}
 export default defineEventHandler(async (event) => {
   const config = useRuntimeConfig(event);
   const priceId = config.stripeSeasonPassPrice;
@@ -23,7 +35,7 @@ export default defineEventHandler(async (event) => {
   if (!database || !serviceKey || !config.stripeSecretKey) {
     throw createError({ statusCode: 503, message: 'Season pass unavailable' });
   }
-  const rpc = <T>(name: string, body: Record<string, unknown>) =>
+  const rpc: PassRpc = <T>(name: string, body: Record<string, unknown>) =>
     adminSupabaseFetch<T>(database, serviceKey, `/rest/v1/rpc/${name}`, {
       method: 'POST',
       body: JSON.stringify(body),
@@ -38,35 +50,17 @@ export default defineEventHandler(async (event) => {
   }
   const stripe = new Stripe(config.stripeSecretKey);
   if (attempt.stripe_session_id && attempt.state === 'open') {
-    const session = await stripe.checkout.sessions.retrieve(attempt.stripe_session_id);
-    if (session.status === 'open' && session.url) return { url: session.url };
-    if (session.status === 'expired') {
-      await rpc('advance_season_supporter_pass', {
-        p_attempt_id: attempt.attempt_id,
-        p_state: 'failed',
-        p_session_id: session.id,
-      });
-    }
-    throw createError({ statusCode: 409, message: 'Awaiting Stripe confirmation' });
+    return recoverOpenSession(stripe, rpc, attempt.attempt_id, attempt.stripe_session_id);
   }
   requireRetryableAttempt(attempt);
-  const price = await stripe.prices.retrieve(attempt.stripe_price_id);
+  const price = await stripeCall(() => stripe.prices.retrieve(attempt.stripe_price_id), true);
   verifyPassPrice(price);
-  const appUrl = config.public.appUrl || 'https://tarkovtracker.org';
-  const metadata = { type: 'season_pass', pass_attempt: attempt.attempt_id, user_id: userId };
-  const checkout = await stripe.checkout.sessions.create(
-    {
-      mode: 'payment',
-      customer_creation: 'if_required',
-      client_reference_id: userId,
-      metadata,
-      payment_intent_data: { metadata },
-      line_items: [{ price: price.id, quantity: 1 }],
-      adaptive_pricing: { enabled: false },
-      success_url: `${appUrl}/supporter?pass=return`,
-      cancel_url: `${appUrl}/supporter`,
-    },
-    { idempotencyKey: `season-supporter-pass:${attempt.attempt_id}` }
+  const checkout = await createPassSession(
+    stripe,
+    price.id,
+    attempt.attempt_id,
+    userId,
+    config.public.appUrl || 'https://tarkovtracker.org'
   );
   const owner = await rpc<string | null>('advance_season_supporter_pass', {
     p_attempt_id: attempt.attempt_id,
@@ -78,6 +72,48 @@ export default defineEventHandler(async (event) => {
   }
   return { url: checkout.url };
 });
+async function recoverOpenSession(
+  stripe: Stripe,
+  rpc: PassRpc,
+  attemptId: string,
+  sessionId: string
+) {
+  const session = await stripeCall(() => stripe.checkout.sessions.retrieve(sessionId));
+  if (session.status === 'open' && session.url) return { url: session.url };
+  if (session.status === 'expired') {
+    await rpc('advance_season_supporter_pass', {
+      p_attempt_id: attemptId,
+      p_state: 'failed',
+      p_session_id: session.id,
+    });
+  }
+  throw createError({ statusCode: 409, message: 'Awaiting Stripe confirmation' });
+}
+function createPassSession(
+  stripe: Stripe,
+  priceId: string,
+  attemptId: string,
+  userId: string,
+  appUrl: string
+) {
+  const metadata = { type: 'season_pass', pass_attempt: attemptId, user_id: userId };
+  return stripeCall(() =>
+    stripe.checkout.sessions.create(
+      {
+        mode: 'payment',
+        customer_creation: 'if_required',
+        client_reference_id: userId,
+        metadata,
+        payment_intent_data: { metadata },
+        line_items: [{ price: priceId, quantity: 1 }],
+        adaptive_pricing: { enabled: false },
+        success_url: `${appUrl}/supporter?pass=return`,
+        cancel_url: `${appUrl}/supporter`,
+      },
+      { idempotencyKey: `season-supporter-pass:${attemptId}` }
+    )
+  );
+}
 function requireRetryableAttempt(attempt: Attempt) {
   if (
     attempt.state !== 'creating' ||
