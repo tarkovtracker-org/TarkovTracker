@@ -17,6 +17,7 @@ function getSubscriptionOffer(metadata) {
 }
 const offersByMode = new Map([
   ['payment:one_time', () => 'one_time'],
+  ['payment:season_pass', () => 'season_pass'],
   ['subscription:subscription', getSubscriptionOffer],
 ]);
 function hasMatchingAccount({ client_reference_id: accountId, metadata }) {

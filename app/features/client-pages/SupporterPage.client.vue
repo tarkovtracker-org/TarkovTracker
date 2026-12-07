@@ -19,6 +19,7 @@
       ]"
       orientation="horizontal"
     />
+    <SupporterSeasonPass v-if="seasonPassEnabled || activeSeasonPass" :auth="auth" />
     <section id="tiers" :aria-label="t('page.supporter.tiers_label')" class="space-y-4">
       <div class="flex justify-center">
         <SupporterBillingToggle v-model="interval" />
@@ -44,6 +45,7 @@
   import SupporterBillingToggle from '@/features/supporter/SupporterBillingToggle.vue';
   import SupporterOneTime from '@/features/supporter/SupporterOneTime.vue';
   import { TIERS } from '@/features/supporter/supporterPricing';
+  import SupporterSeasonPass from '@/features/supporter/SupporterSeasonPass.vue';
   import SupporterStatusBanner from '@/features/supporter/SupporterStatusBanner.vue';
   import SupporterTierCard from '@/features/supporter/SupporterTierCard.vue';
   import { SUPPORTER_LOGIN_LINK, useSupporterAuth } from '@/features/supporter/useSupporterActions';
@@ -53,7 +55,8 @@
   const router = useRouter();
   const toast = useToast();
   const { $supabase } = useNuxtApp();
-  const { fetchStatus } = useSupporter();
+  const { fetchStatus, activeSeasonPass } = useSupporter();
+  const { seasonPassEnabled } = useRuntimeConfig().public;
   const auth = useSupporterAuth();
   const interval = ref<BillingInterval>('monthly');
   let returnRefreshTimeout: number | undefined;
@@ -79,6 +82,14 @@
     });
   };
   onMounted(() => {
+    if (route.query.pass === 'return') {
+      refreshSupporterStatusAfterReturn();
+      const cleaned = { ...route.query };
+      delete cleaned.pass;
+      void router.replace({ query: cleaned });
+      toast.add({ title: t('page.supporter.season_pass_confirmation'), color: 'info' });
+      return;
+    }
     const thanks = route.query.thanks;
     if (typeof thanks !== 'string' || thanks.length === 0) return;
     showThanks(thanks === 'one_time');

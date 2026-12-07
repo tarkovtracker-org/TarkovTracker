@@ -967,3 +967,38 @@ cleanup script has been retired ([#1168](https://github.com/tarkovtracker-org/Ta
 recover it from git history only after re-reviewing its lock order against Realtime and auth.
 Frontend rollback to an automatic-level client is unsupported because offsets are no longer
 authoritative.
+
+### Season 2 Supporter Pass rollout
+
+The $19.99 USD pass does not create a subscription, modify a current plan, or add
+donation credit. Timmy access lasts until the later of 90 days from confirmed
+payment and the official Season 2 end. An unknown end leaves access open after the
+guaranteed minimum until an official end is configured. The pass grants no in-game
+items or Battle Pass access.
+
+Sales are off by default. Deploy the additive database migration and Stripe webhook
+before enabling the UI. In an isolated Stripe sandbox, create a dedicated active
+one-time USD 1999 Price, configure `NUXT_STRIPE_SEASON_PASS_PRICE`, and keep the
+webhook signing secret and API key in that environment's secret store. Ensure
+`checkout.session.completed`, `checkout.session.async_payment_succeeded`,
+`checkout.session.async_payment_failed`, `checkout.session.expired`,
+`charge.refunded` and `charge.dispute.created` are delivered. Enable
+`NUXT_PUBLIC_SEASON_PASS_ENABLED` only in the test deployment after setting up
+a test season window. Use a fake account and Stripe test payment instruments to
+verify cross-tab checkout reuse, successful and delayed payment, a refund, and
+expiry with and without an underlying subscription.
+
+Before live sales: confirm the launch time from Battlestate, configure the
+Season 2 window with that UTC start, and set its end only when confirmed. Deploy
+`season-pass-discord-reconcile` and configure an authenticated single runner to
+POST to it every five minutes using the service role secret from the runtime
+secret store. Verify a test grant and expiry are reconciled, verify the Stripe
+checkout disclosures, and only then enable the flag. Do not use payment links
+in place of the authenticated checkout. Stripe session funnel reporting tags this
+offer as `season_pass`.
+
+To stop new sales, turn the flag off and expire open pass Checkout Sessions in
+Stripe if they must not settle. Keep the webhook and Discord worker running for
+existing passes and pending settlements. If an attempt remains in `creating`
+outside Stripe's idempotency window, reconcile the original Session before
+marking it failed; do not create a replacement link without that evidence.

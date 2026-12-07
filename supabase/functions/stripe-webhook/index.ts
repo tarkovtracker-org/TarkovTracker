@@ -34,6 +34,11 @@ import {
   stripeInvoicePaymentCount,
   withFreshStripeRoleGrant,
 } from '../_shared/stripeRetention.ts';
+import {
+  handleSeasonPassCheckout,
+  handleSeasonPassReversal,
+  type PassTransition,
+} from '../_shared/stripeSeasonPass.ts';
 import { oneTimePaymentDate } from '../_shared/stripeOneTime.ts';
 import { cancelDeletedUserSubscription } from '../_shared/account-deletion-billing.ts';
 import {
@@ -1503,7 +1508,24 @@ async function revokeAttributedChargeback(userId: string | null): Promise<void> 
   if (supporter) await revokeSupporter(supporter, true, 'chargeback');
 }
 type StripeEvent = { id: string; type: string; created: number; data: { object: unknown } };
-function dispatchEvent(event: StripeEvent): Promise<void> {
+async function advanceSeasonPass(transition: PassTransition): Promise<void> {
+  const { error } = await eventClient().rpc('advance_season_supporter_pass', transition);
+  if (error) throw new Error('Unable to update the season pass receipt');
+}
+
+async function dispatchEvent(event: StripeEvent): Promise<void> {
+  const passDeps = { stripeGet, advance: advanceSeasonPass };
+  if (event.type.startsWith('checkout.session.')) {
+    if (await handleSeasonPassCheckout(event.data.object, event.type, event.created, passDeps))
+      return;
+  }
+  if (event.type === 'charge.refunded' || event.type === 'charge.dispute.created') {
+    if (await handleSeasonPassReversal(event.data.object, event.type, passDeps)) return;
+  }
+  return dispatchSupporterEvent(event);
+}
+
+function dispatchSupporterEvent(event: StripeEvent): Promise<void> {
   switch (event.type) {
     case 'checkout.session.completed':
       return handleCheckoutCompleted(event.data.object, event.created);

@@ -9,6 +9,7 @@ const userState = reactive({
   loggedIn: true,
 });
 const mockMaybeSingle = vi.fn();
+const mockPassMaybeSingle = vi.fn();
 const createdChannels: Array<{
   name: string;
   on: ReturnType<typeof vi.fn>;
@@ -24,10 +25,10 @@ const mockSupabase = {
       refreshSession: vi.fn(),
     },
     channel: mockChannel,
-    from: vi.fn(() => ({
+    from: vi.fn((table: string) => ({
       select: vi.fn(() => ({
         eq: vi.fn(() => ({
-          maybeSingle: mockMaybeSingle,
+          maybeSingle: table === 'supporters' ? mockMaybeSingle : mockPassMaybeSingle,
         })),
       })),
     })),
@@ -53,6 +54,7 @@ describe('useSupporter', () => {
     userState.loggedIn = true;
     vi.stubGlobal('$fetch', mockFetch);
     mockMaybeSingle.mockReset();
+    mockPassMaybeSingle.mockReset().mockResolvedValue({ data: null, error: null });
     mockChannel.mockReset();
     mockFetch.mockReset();
     mockRemoveChannel.mockReset();
@@ -80,6 +82,21 @@ describe('useSupporter', () => {
       status: nextChannel.subscribe.mock.calls[0]?.[0],
     };
   };
+  it('projects pass-only Timmy access without creating a billing subscription', async () => {
+    const { useSupporter } = await import('@/composables/useSupporter');
+    const status = useSupporter();
+    mockMaybeSingle.mockResolvedValue({ data: null, error: null });
+    mockPassMaybeSingle.mockResolvedValue({
+      data: { paid_at: '2026-12-22T12:00:00Z', expires_at: null },
+      error: null,
+    });
+    await status.fetchStatus('user-1');
+    expect(status.activeTier.value).toBe('timmy');
+    expect(status.billingSubscription.value).toBeNull();
+    expect(status.isActiveSubscriber.value).toBe(false);
+    userState.id = 'user-2';
+    expect(status.activeTier.value).toBeNull();
+  });
   it('keeps past-due billing management separate from projected prepaid access', async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-10-09T00:00:00Z'));
@@ -102,7 +119,7 @@ describe('useSupporter', () => {
         error: null,
       });
       await status.fetchStatus('user-1');
-      expect(mockSupabase.client.from).toHaveBeenLastCalledWith('supporters');
+      expect(mockSupabase.client.from).toHaveBeenCalledWith('supporters');
       expect(status.supporter.value).toMatchObject({ type: 'one_time', tier: 'scav' });
       expect(status.isActiveSubscriber.value).toBe(false);
       expect(status.isSubscribed.value).toBe(true);
