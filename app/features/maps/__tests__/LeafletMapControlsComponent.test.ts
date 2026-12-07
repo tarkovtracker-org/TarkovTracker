@@ -5,7 +5,7 @@ import maps from '@/data/maps.json';
 import { resetExtractRuleData } from '@/features/maps/composables/useExtractRuleData';
 import { MAP_MARKER_GLYPH_PATHS } from '@/features/maps/utils/markerGlyphs';
 import extractRuleFixture from '@/utils/__tests__/fixtures/extractRuleData.json';
-import type { TarkovMap } from '@/types/tarkov';
+import type { MapSvgConfig, TarkovMap } from '@/types/tarkov';
 // Saved Layers rows, shared by every map the test mounts and reactive like the real store. The
 // preferences mock reads it lazily, after module evaluation.
 const savedLayers = shallowRef<Record<string, boolean>>({});
@@ -306,7 +306,7 @@ describe('LeafletMap controls', () => {
     const map = {
       id: '653e6760052c01c1c805532f',
       name: 'Ground Zero',
-      svg: maps.groundzero.svg,
+      svg: maps.groundzero.svg as unknown as MapSvgConfig,
       extracts: [
         {
           id: 'a',
@@ -472,7 +472,7 @@ describe('LeafletMap controls', () => {
     const extractMap = {
       ...mapData,
       id: '653e6760052c01c1c805532f',
-      svg: maps.groundzero.svg,
+      svg: maps.groundzero.svg as unknown as MapSvgConfig,
       extracts: [
         {
           id: 'e858220a780a95ffbb923225d7649aa134df8836',
@@ -623,7 +623,7 @@ describe('LeafletMap controls', () => {
     const map = {
       id: '653e6760052c01c1c805532f',
       name: 'Ground Zero',
-      svg: maps.groundzero.svg,
+      svg: maps.groundzero.svg as unknown as MapSvgConfig,
       extracts: [
         {
           id: 'native',

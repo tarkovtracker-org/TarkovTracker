@@ -415,8 +415,8 @@ export interface MapSvgConfig {
   minZoom?: number;
   maxZoom?: number;
   attribution?: MapArtworkAttribution;
-  /** Alternate tiles calibrated to the same bounds and projection as this single-floor drawing. */
-  satellite?: Pick<MapTileConfig, 'tilePath' | 'tileSize'> & {
+  /** Alternate basemap and optional floor overlays calibrated to this drawing's projection. */
+  satellite?: Pick<MapTileConfig, 'tilePath' | 'tileSize' | 'floorTilePaths'> & {
     attribution: MapArtworkAttribution;
   };
 }
