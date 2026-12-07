@@ -278,6 +278,32 @@ describe('useEftLogLiveSyncStore', () => {
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
+  it('publishes a raid from the live watcher and clears it on pause without saving progress', async () => {
+    vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-12-07T10:00:05Z'));
+    const files = {
+      'application_000.log':
+        '2026-12-07 10:00:00.000 +00:00|1.3.5.1.48982|Info|application|Session mode: Regular\n',
+    };
+    setupRememberedFolder(makeDirHandle('log_2026.12.07_10-00-00_1.3.5.1.48982', files), {
+      liveSyncEnabled: true,
+    });
+    const store = useEftLogLiveSyncStore();
+    await store.hydrateOnStartup();
+    await vi.waitFor(() => expect(store.lastCheckedAt).not.toBeNull());
+    expect(store.currentRaid).toBeNull();
+    files['application_000.log'] +=
+      '2026-12-07 10:00:10.000 +00:00|1.3.5.1.48982|Debug|application|TRACE-NetworkGameCreate profileStatus: Status: Busy, Location: bigmap, shortId: ABC123\n' +
+      '2026-12-07 10:00:12.000 +00:00|1.3.5.1.48982|Info|application|GameStarted: real: 12\n';
+    await store.syncNow();
+    expect(store.currentRaid).toEqual({
+      location: 'bigmap',
+      raidId: 'ABC123',
+      startedAt: Date.parse('2026-12-07T10:00:12Z'),
+    });
+    expect(hoisted.tarkovStore.saveProgressNow).not.toHaveBeenCalled();
+    store.disableLiveSync();
+    expect(store.currentRaid).toBeNull();
+  });
   it('auto-resumes with 0 clicks on startup for guests when permission is granted and applies new events', async () => {
     const handle = makeDirHandle(
       'log_2026.03.01_10-00-00_1.2.0.0.47888',
@@ -615,6 +641,21 @@ describe('useEftLogLiveSyncStore', () => {
     await store.hydrateOnStartup();
     expect(request).toHaveBeenCalledOnce();
     expect(store.isLeaderTab).toBe(false);
+    const currentRaid = { location: 'bigmap', raidId: 'ABC123', startedAt: 123 };
+    const mirrored = {
+      type: 'state_sync',
+      tabId: 'leader',
+      status: 'watching',
+      reviewReason: null,
+      detectedAccountIds: [],
+      lastCheckedAt: 123,
+      recentUpdates: [],
+      currentRaid,
+    };
+    receive?.(new MessageEvent('message', { data: { ...mirrored, owner: 'different-user' } }));
+    expect(store.currentRaid).toBeNull();
+    receive?.(new MessageEvent('message', { data: { ...mirrored, owner: null } }));
+    expect(store.currentRaid).toEqual(currentRaid);
     persistedPreferences = { ...DEFAULT_PREFS };
     receive?.(
       new MessageEvent('message', {
@@ -635,9 +676,70 @@ describe('useEftLogLiveSyncStore', () => {
         data: { type: 'controls_changed', tabId: 'leader', owner: null },
       })
     );
+    expect(store.currentRaid).toBeNull();
     void grant?.({});
     expect(store.isLeaderTab).toBe(false);
     expect(handle.values).not.toHaveBeenCalled();
+  });
+  it('keeps the accepted raid when a waiting tab obtains the leader lock', async () => {
+    let receive: ((event: MessageEvent) => void) | undefined;
+    let grant: ((lock: object) => Promise<void>) | undefined;
+    vi.stubGlobal('navigator', {
+      locks: {
+        request: vi.fn((_name: string, _options: unknown, onLock: typeof grant) => {
+          grant = onLock;
+          return Promise.resolve();
+        }),
+      },
+    });
+    vi.stubGlobal(
+      'BroadcastChannel',
+      class {
+        onmessage?: (event: MessageEvent) => void;
+        constructor() {
+          receive = (event) => this.onmessage?.(event);
+        }
+        postMessage() {}
+        close() {}
+      }
+    );
+    const sessionName = 'log_2026.12.07_10-00-00_1.3.5.1.48982';
+    const currentRaid = {
+      location: 'bigmap',
+      raidId: 'ABC123',
+      startedAt: Date.parse('2026-12-07T10:00:12Z'),
+    };
+    vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-12-07T10:00:20Z'));
+    setupRememberedFolder(
+      makeDirHandle(sessionName, {
+        'application_000.log':
+          '2026-12-07 10:00:12.000 +00:00|1.3.5.1.48982|Info|application|GameStarted: real: 12\n',
+      }),
+      { liveSyncEnabled: true }
+    );
+    const store = useEftLogLiveSyncStore();
+    await store.hydrateOnStartup();
+    receive?.(
+      new MessageEvent('message', {
+        data: {
+          type: 'state_sync',
+          tabId: 'leader',
+          owner: null,
+          status: 'watching',
+          reviewReason: null,
+          detectedAccountIds: [],
+          lastCheckedAt: null,
+          recentUpdates: [],
+          currentRaid,
+          raidSessionName: sessionName,
+        },
+      })
+    );
+    expect(store.currentRaid).toEqual(currentRaid);
+    void grant?.({});
+    await vi.waitFor(() => expect(store.lastCheckedAt).not.toBeNull());
+    expect(store.isLeaderTab).toBe(true);
+    expect(store.currentRaid).toEqual(currentRaid);
   });
   it('stops the active watcher after a follower pauses live sync', async () => {
     let receive: ((event: MessageEvent) => void) | undefined;

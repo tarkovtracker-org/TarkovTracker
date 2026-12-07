@@ -3,7 +3,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, nextTick, ref, shallowRef } from 'vue';
 import { useRaidPosition } from '@/features/maps/composables/useRaidPosition';
 import { parseRaidScreenshotPosition } from '@/features/maps/utils/raidScreenshotPosition';
+import { provideAppRaidPosition, useAppRaidPosition } from '@/shell/useAppRaidPosition';
 import type { ScreenshotDirectory } from '@/features/maps/composables/useRememberedRaidFolder';
+vi.mock('@/stores/useEftLogLiveSyncStore', () => ({
+  useEftLogLiveSyncStore: () => ({ currentRaid: null }),
+}));
+vi.mock('@/stores/useMetadata', () => ({
+  useMetadataStore: () => ({ maps: [], mapsWithSvg: [], currentGameMode: 'pvp' }),
+}));
 const stored = vi.hoisted(() => ({ folder: null as ScreenshotDirectory | null }));
 vi.mock('@/features/maps/composables/useRememberedRaidFolder', () => ({
   useRememberedRaidFolder() {
@@ -101,6 +108,66 @@ describe('read-only raid position session', () => {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
     vi.useRealTimers();
+  });
+  it('keeps one connected session across map-page remounts and clears a different map', async () => {
+    wrapper.unmount();
+    const mapMounted = ref(true);
+    const currentMap = ref('map-a');
+    const sessions: Array<ReturnType<typeof useRaidPosition>> = [];
+    const MapPage = defineComponent({
+      setup() {
+        const view = useAppRaidPosition();
+        view.scopeToMap(currentMap.value);
+        sessions.push(view);
+        return () => h('div');
+      },
+    });
+    wrapper = mount(
+      defineComponent({
+        setup() {
+          session = provideAppRaidPosition();
+          return () => (mapMounted.value ? h(MapPage) : h('span'));
+        },
+      })
+    );
+    await session.start();
+    session.setFollow(true);
+    await vi.advanceTimersByTimeAsync(0);
+    mapMounted.value = false;
+    await nextTick();
+    entries.push(fakeFile(firstName));
+    await vi.advanceTimersByTimeAsync(500);
+    expect(session.position.value?.x).toBe(-31.94);
+    mapMounted.value = true;
+    await nextTick();
+    expect(sessions[0]).toBe(sessions[1]);
+    expect(picker).toHaveBeenCalledTimes(1);
+    expect(session.status.value).toBe('watching');
+    expect(session.follow.value).toBe(true);
+    expect(session.position.value?.x).toBe(-31.94);
+    mapMounted.value = false;
+    currentMap.value = 'map-b';
+    await nextTick();
+    mapMounted.value = true;
+    await nextTick();
+    expect(session.position.value).toBeNull();
+    expect(session.status.value).toBe('watching');
+  });
+  it('keeps the raid screenshot during an automatic map change and ignores a repeated trigger', async () => {
+    session.scopeToMap('manual-map');
+    await session.start();
+    await vi.advanceTimersByTimeAsync(0);
+    entries.push(fakeFile(firstName));
+    await vi.advanceTimersByTimeAsync(500);
+    expect(session.position.value?.x).toBe(-31.94);
+    expect(session.consumeMapTrigger('screenshot:raid:100')).toBe(true);
+    session.scopeToMap('detected-map', true);
+    session.scopeToMap('detected-map');
+    expect(session.position.value?.x).toBe(-31.94);
+    expect(session.consumeMapTrigger('screenshot:raid:100')).toBe(false);
+    session.startRaidAt(Date.now() + 1);
+    expect(session.position.value).toBeNull();
+    expect(session.status.value).toBe('watching');
   });
   it('requests read access, ignores old and unrelated files, and shows the newest capture', async () => {
     const old = fakeFile(firstName, Date.now() - 1);

@@ -32,6 +32,7 @@ import { logger } from '@/utils/logger';
 import { getCurrentSupabaseUserId } from '@/utils/userScopedStorage';
 import type { ManualActivityEntry } from '@/types/progress';
 import type { Task } from '@/types/tarkov';
+import type { EftLiveRaid } from '@/utils/eftLogRaidParser';
 export type EftLogLiveSyncStatus =
   'unlinked' | 'paused' | 'needs_permission' | 'watching' | 'syncing' | 'needs_review' | 'error';
 type EftLogLiveReviewReason = 'multiple_accounts' | 'unknown_mode' | null;
@@ -58,6 +59,8 @@ type BroadcastPayload =
       lastCheckedAt: number | null;
       lastSyncedAt: number | null;
       recentUpdates: EftLogLiveRecentUpdate[];
+      currentRaid: EftLiveRaid | null;
+      raidSessionName?: string | null;
     };
 interface BrowserFileSystemObserver {
   observe(handle: EftLogsDirectoryHandle, options?: { recursive?: boolean }): Promise<void>;
@@ -98,6 +101,8 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
   const detectedAccountIds = ref<string[]>([]);
   const lastCheckedAt = ref<number | null>(null);
   const recentUpdates = ref<EftLogLiveRecentUpdate[]>([]);
+  const currentRaid = shallowRef<EftLiveRaid | null>(null);
+  let raidSessionName: string | null = null;
   const isLeaderTab = ref(false);
   const errorMessage = ref<string | null>(null);
   const supported = computed(() => folder.supported.value);
@@ -154,6 +159,8 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
     return () => generation === watchGeneration && ownsUser();
   }
   function clearPending(resumeFrom: string | null = null) {
+    currentRaid.value = null;
+    raidSessionName = null;
     tailer = null;
     resumeSessionName = resumeFrom;
     pendingEvents = [];
@@ -169,6 +176,10 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
       initialSeenKeys: folder.prefs.value.recentLiveEventKeys,
       sinceTimestamp: since,
       resumeSessionName,
+      resumeRaid:
+        currentRaid.value && raidSessionName
+          ? { raid: currentRaid.value, sessionName: raidSessionName }
+          : null,
     });
   }
   function broadcast(payload: BroadcastPayload): void {
@@ -189,6 +200,8 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
       lastCheckedAt: lastCheckedAt.value,
       lastSyncedAt: folder.prefs.value.lastSyncedAt,
       recentUpdates: recentUpdates.value.map((entry) => ({ ...entry })),
+      currentRaid: currentRaid.value,
+      raidSessionName,
     });
   }
   function stopTimersAndObserver(): void {
@@ -218,6 +231,9 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
     }
   }
   function stopWatching(): void {
+    currentRaid.value = null;
+    raidSessionName = null;
+    tailer?.resetRaid();
     watchGeneration += 1;
     lockRequest?.abort();
     lockRequest = null;
@@ -461,6 +477,24 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
     tailer = null;
     resumeSessionName = sessionName;
   }
+  function acceptTickResult(result: EftLogLiveTailTickResult) {
+    lastCheckedAt.value = Date.now();
+    detectedAccountIds.value = result.detectedAccountIds;
+    if (accountRequiresReview(result)) {
+      currentRaid.value = null;
+      raidSessionName = null;
+      resumeSessionName = result.sessionName;
+      holdForReview(result, 'multiple_accounts');
+      return false;
+    }
+    currentRaid.value = folder.prefs.value.liveSyncEnabled ? result.currentRaid : null;
+    raidSessionName = currentRaid.value ? result.sessionName : null;
+    resumeSessionName = null;
+    queueEvents(result.newEvents);
+    if (!result.hasUnknownModeEvents) return true;
+    holdForReview(result, 'unknown_mode');
+    return false;
+  }
   async function processTick(handle: EftLogsDirectoryHandle, ownership: TickOwnership) {
     const { ownsSession } = ownership;
     status.value = 'syncing';
@@ -473,15 +507,7 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
       knownTaskIds: knownTaskIds?.length ? knownTaskIds : undefined,
     });
     if (!ownsSession()) return discardCancelledRead(activeTailer, result.sessionName);
-    lastCheckedAt.value = Date.now();
-    detectedAccountIds.value = result.detectedAccountIds;
-    if (accountRequiresReview(result)) {
-      resumeSessionName = result.sessionName;
-      return holdForReview(result, 'multiple_accounts');
-    }
-    resumeSessionName = null;
-    queueEvents(result.newEvents);
-    if (result.hasUnknownModeEvents) return holdForReview(result, 'unknown_mode');
+    if (!acceptTickResult(result)) return;
     await flushEvents(ownership);
     if (!ownsSession()) return;
     status.value = folder.prefs.value.liveSyncEnabled ? 'watching' : 'paused';
@@ -614,6 +640,8 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
     lastCheckedAt.value = message.lastCheckedAt;
     recentUpdates.value = message.recentUpdates;
     folder.reloadPrefs();
+    currentRaid.value = folder.prefs.value.liveSyncEnabled ? (message.currentRaid ?? null) : null;
+    raidSessionName = currentRaid.value ? (message.raidSessionName ?? null) : null;
   }
   function stopDisabledWatcher(wasEnabled: boolean) {
     if (wasEnabled || lockRequest || isLeaderTab.value) pauseWatching();
@@ -809,6 +837,7 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
     lastCheckedAt,
     lastSyncedAt,
     recentUpdates,
+    currentRaid,
     isLeaderTab,
     errorMessage,
     folderBusy,

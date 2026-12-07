@@ -605,7 +605,11 @@ function appendSourceNotifications(
   else if (result.chatMessageCount + result.parseErrorCount > 0) source.notifications = result;
 }
 /** Parses complete records once and retains only evidence needed for later version/mode selection. */
-export function createEftLogFileParser(name: string, budget?: EftLogImportBudget) {
+export function createEftLogFileParser(
+  name: string,
+  budget?: EftLogImportBudget,
+  onRecords?: (text: string) => void
+) {
   const source: EftParsedLogFile = {
     name,
     version: extractSessionVersion(name) ?? UNKNOWN_LOG_VERSION,
@@ -614,7 +618,10 @@ export function createEftLogFileParser(name: string, budget?: EftLogImportBudget
     accounts: [],
     notifications: isEftNotificationLogFileName(name) ? parseEftNotificationLogText('') : null,
   };
-  const reader = createEftLogRecordReader((text) => appendLogText(source, text, budget), name);
+  const reader = createEftLogRecordReader((text) => {
+    appendLogText(source, text, budget);
+    onRecords?.(text);
+  }, name);
   const snapshot = (): EftParsedLogFile & { pendingRoutingSince: number | null } => {
     const cloned: EftParsedLogFile = {
       name: source.name,
@@ -641,6 +648,7 @@ export function createEftLogFileParser(name: string, budget?: EftLogImportBudget
   };
   return {
     push: reader.push,
+    peekPending: reader.peekPending,
     snapshot,
     finish: (): EftParsedLogFile => {
       reader.finish();

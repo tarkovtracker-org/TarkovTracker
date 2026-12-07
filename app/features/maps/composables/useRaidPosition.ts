@@ -1,4 +1,4 @@
-import { useEventListener, useSupported } from '@vueuse/core';
+import { useEventListener, useStorage, useSupported } from '@vueuse/core';
 import {
   useRememberedRaidFolder,
   type ScreenshotDirectory,
@@ -7,6 +7,7 @@ import {
   parseRaidScreenshotPosition,
   type RaidScreenshotPosition,
 } from '@/features/maps/utils/raidScreenshotPosition';
+import type { RaidMapFollowMode } from '@/features/maps/utils/raidMapFollow';
 type DirectoryPicker = (options: {
   mode: 'read';
   startIn: 'documents';
@@ -87,13 +88,21 @@ export function useRaidPosition() {
   const status = ref<'idle' | 'connecting' | 'watching' | 'error'>('idle');
   const position = shallowRef<RaidPosition | null>(null);
   const follow = ref(false);
+  const autoSwitchMode = useStorage<RaidMapFollowMode>('tt:raid-map-follow', 'off', undefined, {
+    initOnMounted: true,
+  });
   let session: ScreenshotSession | null = null;
   let scanning: ScreenshotSession | null = null;
   let generation = 0;
+  let scopedMapId: string | null = null;
+  let lastMapTrigger: string | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
   function clearTimer() {
     clearTimeout(timer);
     timer = undefined;
+  }
+  function setAutoSwitchMode(mode: RaidMapFollowMode) {
+    autoSwitchMode.value = mode;
   }
   function setFollow(enabled: boolean) {
     follow.value = enabled;
@@ -101,6 +110,20 @@ export function useRaidPosition() {
   function resetPosition() {
     if (session) session.captureSince = Date.now() + 1;
     position.value = null;
+  }
+  function startRaidAt(startedAt: number) {
+    if (session) session.captureSince = Math.max(session.captureSince, startedAt);
+    position.value = positionSince(position.value, startedAt);
+  }
+  function scopeToMap(mapId: string, keepCapture = false) {
+    if (scopedMapId === mapId) return;
+    scopedMapId = mapId;
+    if (!keepCapture) resetPosition();
+  }
+  function consumeMapTrigger(trigger: string) {
+    if (lastMapTrigger === trigger) return false;
+    lastMapTrigger = trigger;
+    return true;
   }
   function stop() {
     generation += 1;
@@ -240,7 +263,12 @@ export function useRaidPosition() {
     position,
     follow,
     setFollow,
+    autoSwitchMode,
+    setAutoSwitchMode,
     resetPosition,
+    startRaidAt,
+    scopeToMap,
+    consumeMapTrigger,
     start,
     stop,
     reconnect,
@@ -251,4 +279,6 @@ export function useRaidPosition() {
     forgetFolder,
   };
 }
-export type RaidPositionSession = ReturnType<typeof useRaidPosition>;
+export type RaidPositionSession = ReturnType<typeof useRaidPosition> & {
+  confirmedMapId?: Ref<string | undefined>;
+};

@@ -68,7 +68,12 @@ function createMarkerElement(
   return element;
 }
 export function useRaidPositionMarker(options: RaidPositionMarkerOptions) {
-  const position = computed(() => options.session()?.position.value);
+  const position = computed(() => {
+    const session = options.session();
+    const confirmedMap = session?.confirmedMapId?.value;
+    if (confirmedMap && confirmedMap !== options.map().id) return undefined;
+    return session?.position.value;
+  });
   const following = computed(() => !options.loading.value && options.session()?.follow.value);
   const floorDelta = computed(() =>
     getMapFloorDelta(options.map(), options.floor.value, { position: position.value ?? undefined })
