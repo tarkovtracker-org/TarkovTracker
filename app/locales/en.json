@@ -1368,6 +1368,7 @@
       "policies_title": "Support policies",
       "terms_summary": "Support funds a free project. Perks may change and are not guaranteed. Payments are generally non-refundable, subject to applicable law.",
       "payment_terms_link": "Refund and cancellation terms",
+      "checkout_refund_disclosure": "Supporter payments are generally non-refundable. Exceptions may apply for duplicate or accidental charges, billing errors, or where required by law. [{terms_label}]({terms_url}).",
       "retention_summary": "Qualifying support extends the inactivity window, and an active qualifying subscription exempts your account from routine cleanup. Refunds and chargebacks affect eligibility. This is not a guarantee of storage or protection from other account deletion.",
       "retention_terms_link": "Account retention terms",
       "privacy_summary": "Stripe processes payments. We keep limited payment and supporter records to manage your support.",

@@ -14,6 +14,7 @@ const mockAdminSupabaseFetch = vi.fn();
 const mockGetSupporterBillingState = vi.fn();
 const mockCreateCheckoutSession = vi.fn();
 const mockLoggerError = vi.fn();
+const mockLoggerWarn = vi.fn();
 class MockSupporterCustomerLookupUnavailableError extends Error {}
 class MockStripeIdempotencyError extends Error {}
 vi.mock('h3', async () => {
@@ -43,7 +44,7 @@ vi.mock('@/server/utils/logger', () => ({
     debug: vi.fn(),
     error: (...args: unknown[]) => mockLoggerError(...args),
     info: vi.fn(),
-    warn: vi.fn(),
+    warn: (...args: unknown[]) => mockLoggerWarn(...args),
   }),
 }));
 vi.mock('@/server/utils/supporterCustomerLookup', () => ({
@@ -84,6 +85,7 @@ describe('POST /api/stripe/checkout', () => {
     mockGetSupporterBillingState.mockReset();
     mockCreateCheckoutSession.mockReset();
     mockLoggerError.mockReset();
+    mockLoggerWarn.mockReset();
     runtimeConfig.stripeSecretKey = 'sk_test_123';
     runtimeConfig.stripePriceScavMonthly = 'price_scav_monthly';
     runtimeConfig.public.appUrl = 'https://tarkovtracker.org';
@@ -175,6 +177,22 @@ describe('POST /api/stripe/checkout', () => {
     expect(custom_text).toBeDefined();
     expect(originalParams).toEqual(params);
     expect(originalOptions).toBe(options);
+    expect(mockLoggerWarn.mock.calls).toEqual([
+      ['[Stripe Checkout] Reused a session without the updated refund disclosure'],
+    ]);
+  });
+  it('does not retry unrelated Stripe errors using the pre-disclosure inputs', async () => {
+    mockGetSupporterBillingState.mockResolvedValue(null);
+    mockReadBody.mockResolvedValue({
+      mode: 'payment',
+      amount: 5,
+      checkoutAttemptId: 'e9c6c198-0f24-4351-95ac-773f2abac282',
+    });
+    mockCreateCheckoutSession.mockRejectedValueOnce(new Error('Stripe unavailable'));
+    const { default: handler } = await import('@/server/api/stripe/checkout.post');
+    await expect(handler(makeEvent({ id: 'user-1' }))).rejects.toMatchObject({ statusCode: 502 });
+    expect(mockCreateCheckoutSession).toHaveBeenCalledTimes(1);
+    expect(mockLoggerWarn).not.toHaveBeenCalled();
   });
   it('rejects malformed attempt IDs before checking eligibility or calling Stripe', async () => {
     mockReadBody.mockResolvedValue({ mode: 'payment', amount: 5, checkoutAttemptId: 'invalid' });

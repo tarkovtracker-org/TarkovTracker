@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto';
 import { createError, defineEventHandler, readBody } from 'h3';
 import Stripe from 'stripe';
+import { createI18n } from 'vue-i18n';
+import english from '@/locales/en.json';
 import { adminSupabaseFetch, normalizeSupabaseUrl } from '@/server/utils/adminSupabase';
 import { createLogger } from '@/server/utils/logger';
 import {
@@ -14,8 +16,15 @@ import {
 import type { CheckoutMode } from '@/server/utils/stripeCheckoutValidation';
 import type { H3Event } from 'h3';
 const logger = createLogger('StripeCheckout');
-const refundDisclosure =
-  'Supporter payments are generally non-refundable. Exceptions may apply for duplicate or accidental charges, billing errors, or where required by law. [Refund and cancellation terms](https://tarkovtracker.org/terms-of-service#refunds).';
+const { t } = createI18n<[typeof english], 'en', false>({
+  legacy: false,
+  locale: 'en',
+  messages: { en: english },
+}).global;
+const refundDisclosure = t('page.supporter.checkout_refund_disclosure', {
+  terms_label: t('page.supporter.payment_terms_link'),
+  terms_url: 'https://tarkovtracker.org/terms-of-service#refunds',
+});
 async function createSupporterCheckout(
   stripe: Stripe,
   params: Stripe.Checkout.SessionCreateParams,
@@ -32,7 +41,9 @@ async function createSupporterCheckout(
     if (!options?.idempotencyKey || !(error instanceof Stripe.errors.StripeIdempotencyError)) {
       throw error;
     }
-    return stripe.checkout.sessions.create(params, options);
+    const session = await stripe.checkout.sessions.create(params, options);
+    logger.warn('[Stripe Checkout] Reused a session without the updated refund disclosure');
+    return session;
   }
 }
 export default defineEventHandler(async (event) => {
