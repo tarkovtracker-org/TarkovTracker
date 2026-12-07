@@ -28,6 +28,7 @@
 <script setup lang="ts">
   import AppInitialization from '@/components/AppInitialization.client.vue';
   import { useRouteSeo } from '@/composables/useRouteSeo';
+  import { provideAppRaidPosition } from '@/shell/useAppRaidPosition';
   import { logger } from '@/utils/logger';
   const CHUNK_ERROR_PATTERNS = [
     /ChunkLoadError/i,
@@ -46,6 +47,7 @@
   const AUTO_RETRY_STORAGE_KEY = 'tt:auto-reload-on-asset-error';
   const AUTO_RETRY_COOLDOWN_MS = 120000;
   useRouteSeo();
+  provideAppRaidPosition();
   const route = useRoute();
   const { locale, t } = useI18n();
   useHead(() => ({ htmlAttrs: { lang: locale.value } }));

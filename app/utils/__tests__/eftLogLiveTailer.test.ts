@@ -62,6 +62,83 @@ const questEventLine = (
     },
   }) +
   '\n';
+describe('live raid detection', () => {
+  const name = 'log_2026.12.07_10-00-00_1.3.5.1.48982';
+  const line = (second: number, message: string, channel = 'application') =>
+    `2026-12-07 10:00:${String(second).padStart(2, '0')}.000 +00:00|1.3.5.1.48982|Info|${channel}|${message}\n`;
+  const candidate = line(
+    10,
+    'TRACE-NetworkGameCreate profileStatus: Status: Busy, Location: bigmap, shortId: ABC123'
+  );
+  const started = line(12, 'GameStarted: real: 12');
+  function setup(initial: string) {
+    const application = mutable(initial);
+    const notifications = mutable();
+    const root = createMockDir('Logs', {
+      [name]: createMockDir(name, {
+        'application_000.log': application,
+        'push-notifications_000.log': notifications,
+      }),
+    });
+    const now = vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-12-07T10:00:05Z'));
+    try {
+      const tailer = createEftLogLiveTailer();
+      return { application, notifications, tick: () => tailer.tick(root) };
+    } finally {
+      now.mockRestore();
+    }
+  }
+  it('uses only complete live records and clears only for the matching raid end', async () => {
+    const { application, notifications, tick } = setup('');
+    expect((await tick()).currentRaid).toBeNull();
+    application.content += candidate + line(11, 'GameStarting: real: 11') + started.slice(0, -1);
+    expect((await tick()).currentRaid).toBeNull();
+    application.content += '\n';
+    const current = (await tick()).currentRaid;
+    expect(current).toEqual({
+      location: 'bigmap',
+      raidId: 'ABC123',
+      startedAt: Date.parse('2026-12-07T10:00:12Z'),
+    });
+    notifications.content += line(13, 'Got notification | UserMatchOver', 'push-notifications');
+    notifications.content += '{"shortId":"OLD123"}\n';
+    expect((await tick()).currentRaid).toBe(current);
+    notifications.content += line(14, 'Got notification | UserMatchOver', 'push-notifications');
+    notifications.content += '{"shortId":"ABC123"}\n';
+    expect((await tick()).currentRaid).toBeNull();
+    application.content += started;
+    expect((await tick()).currentRaid).toBeNull();
+  });
+  it('does not publish old baseline raids, cancelled matches, or replayed events', async () => {
+    const { application, tick } = setup(
+      line(
+        1,
+        'TRACE-NetworkGameCreate profileStatus: Status: Busy, Location: bigmap, shortId: ABC123'
+      ) + line(2, 'GameStarted: real: 2')
+    );
+    expect((await tick()).currentRaid).toBeNull();
+    application.content += candidate + line(11, 'MatchingCancelled') + started;
+    expect((await tick()).currentRaid).toBeNull();
+    application.content += candidate + started;
+    expect((await tick()).currentRaid).toBeNull();
+  });
+  it('clears a previous map on a new raid with no fresh map evidence', async () => {
+    const { application, tick } = setup('');
+    await tick();
+    application.content += candidate + started;
+    expect((await tick()).currentRaid?.location).toBe('bigmap');
+    application.content += line(13, 'GameStarted: real: 13');
+    expect((await tick()).currentRaid).toBeNull();
+  });
+  it('uses the exact scene path for a local raid and resets on profile selection', async () => {
+    const { application, tick } = setup('');
+    await tick();
+    application.content += line(9, 'scene preset path:maps/customs_preset.bundle') + started;
+    expect((await tick()).currentRaid?.location).toBe('maps/customs_preset.bundle');
+    application.content += line(13, 'PrepareSelectedProfileLocally ProfileId: dummy');
+    expect((await tick()).currentRaid).toBeNull();
+  });
+});
 describe('eftLogLiveTailer', () => {
   const questA = '61604635c725987e815b1a46';
   const questB = '5ac2426c86f774138762edfe';

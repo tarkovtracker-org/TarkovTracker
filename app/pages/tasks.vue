@@ -551,7 +551,6 @@
   import { useTaskNotification } from '@/composables/useTaskNotification';
   import { useTaskRouteSync } from '@/composables/useTaskRouteSync';
   import { useMapTaskHighlight } from '@/features/maps/composables/useMapTaskHighlight';
-  import { useRaidPosition } from '@/features/maps/composables/useRaidPosition';
   import MapTaskVisibilityPanel from '@/features/maps/MapTaskVisibilityPanel.vue';
   import {
     getHiddenMapTaskIds,
@@ -559,6 +558,7 @@
     meetsMapReputationMinimum,
     type MapTaskVisibilityActions,
   } from '@/features/maps/utils/mapTaskVisibility';
+  import { raidMapTrigger } from '@/features/maps/utils/raidMapFollow';
   import { useTaskFilters } from '@/features/tasks/composables/useTaskFilters';
   import {
     resolveEffectiveSecondaryView,
@@ -586,6 +586,8 @@
     orderTasksByTraderSection,
   } from '@/features/tasks/traderTaskGroups';
   import TraderTaskSections from '@/features/tasks/TraderTaskSections.vue';
+  import { useAppRaidPosition } from '@/shell/useAppRaidPosition';
+  import { useEftLogLiveSyncStore } from '@/stores/useEftLogLiveSyncStore';
   import { useMetadataStore } from '@/stores/useMetadata';
   import { usePreferencesStore } from '@/stores/usePreferences';
   import { useProgressStore } from '@/stores/useProgress';
@@ -706,14 +708,17 @@
   });
   const selectedMapId = computed(() => selectedMapData.value?.id ?? null);
   const route = useRoute();
-  const raidPosition = useRaidPosition();
+  const raidPosition = useAppRaidPosition();
   const mapRaidPosition = computed(() =>
     resolveTaskRouteView(route.path) === 'maps' ? raidPosition : undefined
   );
-  watch([mapRaidPosition, showMapDisplay, () => metadataStore.currentGameMode], raidPosition.stop, {
-    flush: 'sync',
-  });
-  watch(selectedMapId, raidPosition.resetPosition, { flush: 'sync' });
+  watch(
+    () => (mapRaidPosition.value ? selectedMapId.value : null),
+    (mapId) => {
+      if (mapId) raidPosition.scopeToMap(mapId);
+    },
+    { immediate: true, flush: 'sync' }
+  );
   const { getMapTimeLabel, mapTimeEntries } = useMapTime(getTaskMapView, tarkovTime);
   type MapClockPeriod = 'dawn' | 'day' | 'dusk' | 'night' | 'default';
   interface ClockEntryStyle {
@@ -1120,7 +1125,30 @@
     preferencesStore.setHideCompletedMapObjectives(!getHideCompletedMapObjectives.value);
   };
   const router = useRouter();
-  useTaskRouteSync({ maps, traders: sortedTraders });
+  const taskRouteSync = useTaskRouteSync({ maps, traders: sortedTraders });
+  const liveLogs = useEftLogLiveSyncStore();
+  const detectedRaidMap = computed(() => raidPosition.confirmedMapId?.value);
+  const canFollowRaidMap = computed(
+    () => Boolean(mapRaidPosition.value) && !taskRouteSync.isSyncingFromRoute.value
+  );
+  const raidMapSelection = computed(() => {
+    const raid = liveLogs.currentRaid;
+    if (!raid || !canFollowRaidMap.value) return null;
+    return raidMapTrigger(
+      raidPosition.autoSwitchMode.value,
+      raid,
+      raidPosition.position.value?.capturedAt
+    );
+  });
+  watch(
+    [raidMapSelection, detectedRaidMap],
+    ([trigger, mapId]) => {
+      if (!trigger || !mapId || !raidPosition.consumeMapTrigger(trigger)) return;
+      raidPosition.scopeToMap(mapId, true);
+      preferencesStore.setTaskMapView(mapId);
+    },
+    { immediate: true, flush: 'post' }
+  );
   const { dataLoading, switchMode, switchModeError } = useGameModeSwitch();
   const linkedTaskId = computed(() => getQueryString(route.query.task));
   const catalogMode = computed(() => {

@@ -13,6 +13,8 @@ const stubs = {
   UPopover: { template: '<div><slot /><slot name="content" /></div>' },
   UButton: { template: '<button><slot /></button>' },
   UIcon: true,
+  UFormField: { template: '<div><slot /></div>' },
+  USelect: true,
   UCheckbox: {
     emits: ['update:modelValue'],
     template:
@@ -37,7 +39,12 @@ describe('raid position control', () => {
       position,
       follow: ref(false),
       setFollow: vi.fn(),
+      autoSwitchMode: ref<'off' | 'raid_start' | 'screenshot'>('off'),
+      setAutoSwitchMode: vi.fn(),
       resetPosition: vi.fn(),
+      startRaidAt: vi.fn(),
+      scopeToMap: vi.fn(),
+      consumeMapTrigger: vi.fn(),
       start: vi.fn(),
       stop: vi.fn(),
       reconnect: vi.fn(),
