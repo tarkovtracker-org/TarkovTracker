@@ -1,0 +1,80 @@
+// @vitest-environment happy-dom
+import { mockNuxtImport } from '@nuxt/test-utils/runtime';
+import { createApp, toWebHandler } from 'h3';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import apiProtection from '@/server/middleware/api-protection';
+import availability from '@/server/routes/_internal/map-quest-availability.post';
+import { adminSupabaseFetch } from '@/server/utils/adminSupabase';
+import { readNeutralCatalog } from '@/server/utils/serveCatalog';
+vi.mock('@/server/utils/adminSupabase', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/server/utils/adminSupabase')>()),
+  adminSupabaseFetch: vi.fn(),
+}));
+vi.mock('@/server/utils/serveCatalog', () => ({ readNeutralCatalog: vi.fn() }));
+mockNuxtImport('useRuntimeConfig', () => () => ({
+  mapAvailabilityServiceToken: 'fixture-map-token',
+  supabaseUrl: 'https://example.supabase.co',
+  supabaseServiceKey: 'fixture-service-key',
+}));
+const token = 'fixture-map-token';
+const userId = 'c0fe3f73-2b60-4039-bd00-7a912b249e55';
+const request = toWebHandler(createApp().use(apiProtection).use(availability));
+const input = JSON.stringify({ userId, mode: 'pvp', gameEdition: 1, progress: { level: 4 } });
+const call = (body: string, authorization = 'Bearer ' + token) =>
+  request(
+    new Request('https://tracker.test/_internal/map-quest-availability', {
+      method: 'POST',
+      headers: { authorization },
+      body,
+    })
+  );
+describe('Tracker map availability service', () => {
+  beforeEach(() => {
+    vi.mocked(adminSupabaseFetch).mockResolvedValue([{ tasks_require_trader_levels: true }]);
+    const data = {
+      'tasks-core': {
+        tasks: [
+          { id: 'available', minPlayerLevel: 4 },
+          { id: 'locked', minPlayerLevel: 5 },
+        ],
+        traders: [{ id: 'trader' }],
+      },
+      'tasks-rewards': { tasks: [] },
+      editions: { editions: [] },
+      prestige: { prestige: [] },
+    };
+    vi.mocked(readNeutralCatalog).mockImplementation(async (_event, dataset) => ({
+      data: data[dataset as keyof typeof data] as never,
+      release: 'fixture-release',
+    }));
+  });
+  afterEach(() => {
+    vi.resetAllMocks();
+  });
+  it('rejects a wrong service token and oversized bodies before reading data', async () => {
+    expect((await call(input, 'Bearer incorrect')).status).toBe(401);
+    expect((await call('x'.repeat(1024 * 1024 + 1))).status).toBe(413);
+    expect(readNeutralCatalog).not.toHaveBeenCalled();
+    expect(adminSupabaseFetch).not.toHaveBeenCalled();
+  });
+  it('uses saved preferences for the supplied user and returns the eligible IDs privately', async () => {
+    const response = await call(input);
+    expect(response.status).toBe(200);
+    expect(response.headers.get('cache-control')).toBe('private, no-store');
+    expect(await response.json()).toEqual({ activeTaskIds: ['available'] });
+    expect(adminSupabaseFetch).toHaveBeenCalledWith(
+      'https://example.supabase.co',
+      'fixture-service-key',
+      '/rest/v1/user_preferences?select=tasks_require_trader_levels&user_id=eq.' +
+        userId +
+        '&limit=1'
+    );
+  });
+  it('fails closed if the catalog changes during the read', async () => {
+    vi.mocked(readNeutralCatalog).mockResolvedValueOnce({
+      data: { tasks: [{ id: 'available' }], traders: [{ id: 'trader' }] },
+      release: 'new-release',
+    });
+    expect((await call(input)).status).toBe(503);
+  });
+});

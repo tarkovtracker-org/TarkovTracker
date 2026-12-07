@@ -130,6 +130,7 @@ export default defineNuxtConfig({
     // Server-only (private) runtime config
     supabaseUrl: PRIVATE_SUPABASE_URL,
     supabaseServiceKey: process.env.NUXT_SUPABASE_SERVICE_KEY || '',
+    mapAvailabilityServiceToken: '',
     supabaseAnonKey: PRIVATE_SUPABASE_ANON_KEY,
     githubToken: process.env.NUXT_GITHUB_TOKEN?.trim() || '',
     githubContributorsExclude:
