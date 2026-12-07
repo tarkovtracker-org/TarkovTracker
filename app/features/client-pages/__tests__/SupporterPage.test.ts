@@ -17,6 +17,7 @@ vi.mock('@/composables/useSupporter', () => ({ useSupporter: () => ({ fetchStatu
 mockNuxtImport('useNuxtApp', () => () => ({
   $supabase: { user, ready: vi.fn(async () => null), client: { auth: { getUser } } },
 }));
+mockNuxtImport('useRuntimeConfig', () => () => ({ public: { seasonPassEnabled: false } }));
 mockNuxtImport('useRoute', () => () => ({ query }));
 mockNuxtImport('useRouter', () => () => ({ replace }));
 mockNuxtImport('useToast', () => () => ({ add }));

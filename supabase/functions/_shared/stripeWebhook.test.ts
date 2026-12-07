@@ -8,6 +8,7 @@ import * as billing from './stripeBilling.ts';
 import * as retention from './stripeRetention.ts';
 import * as oneTime from './stripeOneTime.ts';
 import * as tiers from './stripeTier.ts';
+import * as seasonPass from './stripeSeasonPass.ts';
 import * as deletionBilling from './account-deletion-billing.ts';
 type Row = Record<string, unknown>;
 const userId = '0bcd1234-1234-1234-1234-123456789abc';
@@ -169,6 +170,7 @@ function createHarness(
       if (name.endsWith('stripeRetention.ts')) return retention;
       if (name.endsWith('stripeOneTime.ts')) return oneTime;
       if (name.endsWith('stripeTier.ts')) return tiers;
+      if (name.endsWith('stripeSeasonPass.ts')) return seasonPass;
       if (name.endsWith('account-deletion-billing.ts')) return deletionBilling;
       if (name.endsWith('cors.ts')) return {};
       return {

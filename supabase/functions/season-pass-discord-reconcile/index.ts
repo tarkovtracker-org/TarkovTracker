@@ -5,13 +5,11 @@ import {
   removeSupporterRole,
   syncRolesForSupporter,
 } from '../_shared/discord.ts';
-
 function createReconciliationClient(url: string, serviceKey: string) {
   return createClient(url, serviceKey, { auth: { persistSession: false } });
 }
 type ReconciliationClient = ReturnType<typeof createReconciliationClient>;
 type Pending = { attempt_id: string; user_id: string; updated_at: string };
-
 Deno.serve(async (request) => {
   const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
   if (request.method !== 'POST' || !serviceKey) return new Response(null, { status: 404 });
@@ -33,7 +31,6 @@ Deno.serve(async (request) => {
     { status: results.some((result) => result.status === 'rejected') ? 503 : 200 }
   );
 });
-
 async function reconcileDiscord(db: ReconciliationClient, item: Pending) {
   // Capture time before the effective read so a pass expiring during the sync remains due.
   const observedAt = new Date().toISOString();
@@ -51,14 +48,12 @@ async function reconcileDiscord(db: ReconciliationClient, item: Pending) {
     .eq('updated_at', item.updated_at);
   if (error) throw new Error('Unable to record Discord reconciliation');
 }
-
 type Entitlement = {
   tier: string;
   status: string;
   expires_at: string | null;
   has_ever_supported: boolean;
 };
-
 async function applyEffectiveRoles(db: ReconciliationClient, user: string, discord: string) {
   const { data, error } = await db
     .from('supporter_entitlements')
@@ -74,7 +69,6 @@ async function applyEffectiveRoles(db: ReconciliationClient, user: string, disco
     if (!isDiscordNotInGuildError(err)) throw err;
   }
 }
-
 function tierIsActive(data: Entitlement | null) {
   return Boolean(
     data &&

@@ -1512,7 +1512,6 @@ async function advanceSeasonPass(transition: PassTransition): Promise<void> {
   const { error } = await eventClient().rpc('advance_season_supporter_pass', transition);
   if (error) throw new Error('Unable to update the season pass receipt');
 }
-
 async function dispatchEvent(event: StripeEvent): Promise<void> {
   const passDeps = { stripeGet, advance: advanceSeasonPass };
   if (event.type.startsWith('checkout.session.')) {
@@ -1530,14 +1529,12 @@ async function dispatchEvent(event: StripeEvent): Promise<void> {
   }
   return dispatchSupporterEvent(event);
 }
-
 // Pass Checkout never attaches to an existing billing customer. Keep the
 // legacy early chargeback denial even if the later Stripe charge read fails.
 async function isKnownBillingCustomer(dispute: unknown): Promise<boolean> {
   const customer = getStripeReferenceId((dispute as { customer?: unknown } | null)?.customer);
   return customer !== null && Boolean(await findSupporterBy('stripe_customer_id', customer));
 }
-
 function dispatchSupporterEvent(event: StripeEvent): Promise<void> {
   switch (event.type) {
     case 'checkout.session.completed':

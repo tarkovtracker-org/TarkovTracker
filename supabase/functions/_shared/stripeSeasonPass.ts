@@ -1,5 +1,4 @@
 import { getStripeReferenceId, isFullRefund } from './stripeBilling.ts';
-
 type Metadata = { type?: string; pass_attempt?: string };
 type Checkout = {
   id?: string;
@@ -28,7 +27,6 @@ type PassDependencies = {
   stripeGet: StripeGet;
   advance: (transition: PassTransition) => Promise<void>;
 };
-
 export async function handleSeasonPassCheckout(
   input: unknown,
   event: string,
@@ -51,7 +49,6 @@ export async function handleSeasonPassCheckout(
   }
   return true;
 }
-
 async function fulfillPass(
   session: Checkout,
   identity: Pick<PassTransition, 'p_attempt_id' | 'p_session_id'>,
@@ -76,7 +73,6 @@ async function fulfillPass(
     p_paid_at: new Date(created * 1000).toISOString(),
   });
 }
-
 export async function handleSeasonPassReversal(
   input: unknown,
   event: string,
@@ -94,7 +90,6 @@ export async function handleSeasonPassReversal(
   }
   return true;
 }
-
 async function resolveReversalCharge(input: unknown, event: string, stripeGet: StripeGet) {
   if (event === 'charge.refunded') return input as PassCharge | null;
   const chargeId = getStripeReferenceId((input as { charge?: unknown } | null)?.charge);

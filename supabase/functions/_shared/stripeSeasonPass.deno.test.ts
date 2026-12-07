@@ -4,7 +4,6 @@ import {
   handleSeasonPassReversal,
   type PassTransition,
 } from './stripeSeasonPass.ts';
-
 const session = {
   id: 'cs_synthetic',
   mode: 'payment',
@@ -13,7 +12,6 @@ const session = {
   payment_intent: 'pi_synthetic',
   metadata: { type: 'season_pass', pass_attempt: 'synthetic-attempt' },
 };
-
 Deno.test('delayed checkout cannot grant before Stripe confirms payment', async () => {
   const transitions: PassTransition[] = [];
   const deps = {
@@ -29,7 +27,6 @@ Deno.test('delayed checkout cannot grant before Stripe confirms payment', async 
     ['processing']
   );
 });
-
 Deno.test('verified success or an already refunded charge writes the correct state', async () => {
   const transitions: PassTransition[] = [];
   for (const refunded of [false, true]) {
@@ -56,7 +53,6 @@ Deno.test('verified success or an already refunded charge writes the correct sta
     ]
   );
 });
-
 Deno.test('pass refunds never enter the donation or subscription flow', async () => {
   const transitions: PassTransition[] = [];
   const deps = {
