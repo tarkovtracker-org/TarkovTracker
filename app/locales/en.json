@@ -330,6 +330,7 @@
       "manage_in_settings": "Settings",
       "status": {
         "unlinked": "Not linked",
+        "unsupported": "Unavailable",
         "paused": "Paused",
         "needs_permission": "Permission needed",
         "connecting": "Connecting",
@@ -3431,6 +3432,7 @@
       "view_changing_quests": "View {count} changing quests",
       "scan_details_label": "Scan details",
       "live_sync": {
+        "unsupported_hint": "Live Sync is unavailable in this browser. Brave disables live folder access by default. You can still import EFT logs manually.",
         "save_failed": "Quest progress could not be saved. Live sync will retry.",
         "sync_failed": "Live log sync failed. Try syncing again.",
         "toggle_label": "Live Auto-Sync",

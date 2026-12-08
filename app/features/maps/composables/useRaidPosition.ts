@@ -7,6 +7,7 @@ import {
   parseRaidScreenshotPosition,
   type RaidScreenshotPosition,
 } from '@/features/maps/utils/raidScreenshotPosition';
+import { STORAGE_KEYS } from '@/utils/storageKeys';
 import type { RaidMapFollowMode } from '@/features/maps/utils/raidMapFollow';
 type DirectoryPicker = (options: {
   mode: 'read';
@@ -99,7 +100,10 @@ export function useRaidPosition() {
   const pickingFolder = ref(false);
   const folderPickerError = ref(false);
   const position = shallowRef<RaidPosition | null>(null);
-  const follow = ref(false);
+  const follow = useStorage(STORAGE_KEYS.raidPositionFollow, false, undefined, {
+    initOnMounted: true,
+    writeDefaults: false,
+  });
   const autoSwitchMode = useStorage<RaidMapFollowMode>('tt:raid-map-follow', 'off', undefined, {
     initOnMounted: true,
   });
@@ -147,7 +151,6 @@ export function useRaidPosition() {
     folderPickerError.value = false;
     pendingReadPermission.value = null;
     position.value = null;
-    follow.value = false;
   }
   function setError() {
     stop();

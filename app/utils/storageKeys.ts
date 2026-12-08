@@ -33,6 +33,7 @@ export const STORAGE_KEYS = {
   tasksMapPanelExpanded: `${STORAGE_PREFIX}tasks_map_panel_expanded`,
   supportBannerDismissedAt: `${STORAGE_PREFIX}support_banner_dismissed_at`,
   changelogLastSeen: `${STORAGE_PREFIX}changelog_last_seen`,
+  raidPositionFollow: `${STORAGE_PREFIX}raid_position_follow`,
   raidPositionWatchEnabled: `${STORAGE_PREFIX}raid_position_watch_enabled`,
 } as const;
 export const seasonTwoModifiersStorageKey = (userId: string | null): string =>

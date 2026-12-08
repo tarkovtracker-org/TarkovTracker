@@ -47,8 +47,9 @@ each scan before checking again. It waits 1,500 ms when a scan finds 1,000 or mo
 coordinates and heading from the filename and uses the file's modified time to order captures
 created since folder access was granted. Image contents, filenames, and position stay on the
 device. The Maps document runs without [session replay](../architecture.md#environment-variables).
-The app shell keeps one watcher, Follow setting, and persisted watch toggle
-(`v2_raid_position_watch_enabled`) across tracker pages. Switching game modes clears the marker
+The app shell keeps one watcher across tracker pages. **Follow my position** is saved in this
+browser and survives reloads, pauses, and reconnects. It only pans to an active raid position and
+does not start the watcher. Switching game modes clears the marker
 without disconnecting the folder. With Live Log Sync, the current raid capture is hidden on other
 maps and reappears on the confirmed map until the raid ends. Without a confirmed raid map, changing
 maps clears the capture rather than showing it on a potentially unrelated map. Leaving and returning

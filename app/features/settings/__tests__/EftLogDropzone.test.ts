@@ -4,8 +4,13 @@ import EftLogDropzone from '@/features/settings/EftLogDropzone.vue';
 describe('EftLogDropzone', () => {
   it('reports unreadable entries and clears the error on retry', async () => {
     const wrapper = shallowMount(EftLogDropzone, {
-      global: { mocks: { $t: (key: string) => key }, stubs: { UButton: true } },
+      global: {
+        mocks: { $t: (key: string) => key },
+        stubs: { UButton: { template: '<button><slot /></button>' } },
+      },
     });
+    expect(wrapper.text()).toContain('settings.log_import.live_sync.unsupported_hint');
+    expect(wrapper.text()).toContain('settings.data_management.import_eft_logs_folder_button');
     const entry = {
       isFile: true,
       file: (_resolve: (result: File) => void, reject: (error: Error) => void) => {
@@ -66,6 +71,7 @@ describe('EftLogDropzone', () => {
       },
     });
     expect(wrapper.text()).toContain('settings.log_import.link_folder_button');
+    expect(wrapper.text()).not.toContain('settings.log_import.live_sync.unsupported_hint');
     expect(wrapper.text()).toContain('settings.log_import.allow_every_visit_tip');
     await wrapper.get('button').trigger('click');
     expect(wrapper.emitted('linkFolder')).toEqual([[true]]);

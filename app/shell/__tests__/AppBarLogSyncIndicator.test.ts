@@ -164,17 +164,41 @@ describe('AppBarLogSyncIndicator', () => {
     raidPosition.value = null;
     vi.clearAllMocks();
   });
-  it('renders nothing when both watchers are unlinked or unsupported', () => {
-    const unlinked = createWrapper();
-    expect(unlinked.find('[data-testid="app-bar-log-sync"]').exists()).toBe(false);
-    unlinked.unmount();
+  it('shows both muted icons and both setup actions before any folder is linked', async () => {
+    const wrapper = createWrapper(true);
+    const trigger = wrapper.get('[data-testid="app-bar-log-sync"]');
+    const logs = trigger.get('[data-testid="app-bar-logs-indicator"]');
+    const screenshots = trigger.get('[data-testid="app-bar-raid-position-indicator"]');
+    expect(logs.get('.rounded-full').classes()).toContain('bg-surface-500');
+    expect(screenshots.get('.rounded-full').classes()).toContain('bg-surface-500');
+    expect(trigger.attributes('aria-label')).toMatch(
+      /summary_logs[^·]*unlinked[^·]*·.*summary_position.*unlinked/
+    );
+    expect(mockStore.linkFolder).not.toHaveBeenCalled();
+    expect(mockRaidSession.start).not.toHaveBeenCalled();
+    await wrapper.get('[data-testid="app-bar-log-sync-choose"]').trigger('click');
+    expect(mockStore.linkFolder).toHaveBeenCalledWith({ remember: true, enableLive: true });
+    await wrapper.get('[data-testid="app-bar-raid-position-choose"]').trigger('click');
+    expect(mockRaidSession.start).toHaveBeenCalledWith(true);
+    wrapper.unmount();
+  });
+  it('shows the manual import path without unsupported picker actions', async () => {
     mockStore.supported = false;
     raidState.supported = false;
     mockStore.status = 'watching';
     raidState.watcherStatus = 'watching';
-    const unsupported = createWrapper();
-    expect(unsupported.find('[data-testid="app-bar-log-sync"]').exists()).toBe(false);
-    unsupported.unmount();
+    const wrapper = createWrapper(true);
+    await wrapper.vm.$nextTick();
+    const trigger = wrapper.get('[data-testid="app-bar-log-sync"]');
+    expect(trigger.attributes('data-status')).toBe('unsupported');
+    expect(trigger.attributes('data-raid-status')).toBe('unsupported');
+    expect(trigger.find('[data-testid="app-bar-logs-indicator"]').exists()).toBe(true);
+    expect(trigger.find('[data-testid="app-bar-raid-position-indicator"]').exists()).toBe(true);
+    expect(wrapper.text()).toContain('settings.log_import.live_sync.unsupported_hint');
+    expect(wrapper.find('[data-testid="app-bar-log-sync-choose"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="app-bar-raid-position-choose"]').exists()).toBe(false);
+    expect(wrapper.find('a[href="/settings#imports"]').exists()).toBe(true);
+    wrapper.unmount();
   });
   it('renders when only screenshots watcher is linked and offers logs linking CTA', async () => {
     raidState.status = 'watching';
