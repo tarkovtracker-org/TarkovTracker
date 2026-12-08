@@ -13,6 +13,7 @@ export type EftRaidLogSignal =
   | { kind: 'scene'; at: number; location: string }
   | { kind: 'start' | 'stop' | 'reset'; at: number }
   | { kind: 'end'; at: number; raidId: string };
+type RaidReplaySignal = EftRaidLogSignal | { kind: 'resume'; at: number; raid: EftLiveRaid };
 const HEADER =
   /^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3})(?: ([+-]\d{2}:\d{2}))?\|(?:\d+(?:\.\d+){4}\|)?[^|\r\n]+\|(application|push-notifications|notifications)\|([^\r\n]*)/gm;
 const CANDIDATE = /^TRACE-NetworkGameCreate profileStatus:\s/;
@@ -84,8 +85,8 @@ export function* readEftRaidLogSignals(
     if (signal) yield signal;
   }
 }
-function signalOrder(signal: EftRaidLogSignal): number {
-  return { reset: 0, scene: 1, candidate: 2, start: 3, end: 4, stop: 4 }[signal.kind];
+function signalOrder(signal: RaidReplaySignal): number {
+  return { reset: 0, scene: 1, candidate: 2, start: 3, resume: 4, end: 5, stop: 5 }[signal.kind];
 }
 // Keep a short ordered journal so files flushed on different polls can still be reconciled.
 const MAX_UNSEALED_RAID_SIGNALS = 128;
@@ -127,7 +128,18 @@ function stopCurrentRaid(state: RaidLogState) {
   if (state.serverMatch) state.serverMatch = { ...state.serverMatch, recent: true };
   state.current = null;
 }
-function applyRaidSignal(state: RaidLogState, signal: EftRaidLogSignal) {
+function restoreRaid(state: RaidLogState, raid: EftLiveRaid) {
+  const match = state.serverMatch;
+  const candidate = state.candidate ?? (match?.recent === false ? match.candidate : undefined);
+  state.serverMatch =
+    candidate?.raid.raidId === raid.raidId && candidate.raid.location === raid.location
+      ? { candidate, recent: false }
+      : null;
+  state.current = raid;
+  state.candidate = null;
+  state.scene = null;
+}
+function applyRaidSignal(state: RaidLogState, signal: RaidReplaySignal) {
   switch (signal.kind) {
     case 'scene':
       state.scene = signal.location;
@@ -136,6 +148,8 @@ function applyRaidSignal(state: RaidLogState, signal: EftRaidLogSignal) {
       return rememberRaidCandidate(state, signal);
     case 'start':
       return finishRaidSetup(state, signal.at);
+    case 'resume':
+      return restoreRaid(state, signal.raid);
     case 'stop':
       state.candidate = null;
       state.scene = null;
@@ -157,10 +171,13 @@ export function createEftRaidLogTracker(since: number, resumed: EftLiveRaid | nu
     candidate: null,
     serverMatch: null,
     scene: null,
-    current: resumed,
+    current: null,
   };
-  const pending = new Map<string, EftRaidLogSignal>();
-  let sealedAt = (resumed ? since : since - RAID_EVIDENCE_LOOKBACK_MS) - 1;
+  const pending = new Map<string, RaidReplaySignal>();
+  // The accepted handoff's identity is authoritative. Earlier local receipts can supply
+  // matching server evidence, but cannot change the map or cross the handoff boundary.
+  if (resumed) pending.set('resume', { kind: 'resume', at: since, raid: resumed });
+  let sealedAt = since - RAID_EVIDENCE_LOOKBACK_MS - 1;
   let current = resumed;
   let serverMatch: EftRaidServerMatch | null = null;
   let pendingCandidate: CandidateSignal | null = null;
@@ -171,7 +188,7 @@ export function createEftRaidLogTracker(since: number, resumed: EftLiveRaid | nu
     }
     return size !== pending.size;
   }
-  function sealOverflow(ordered: [string, EftRaidLogSignal][]) {
+  function sealOverflow(ordered: [string, RaidReplaySignal][]) {
     const excess = ordered.length - MAX_UNSEALED_RAID_SIGNALS;
     if (excess <= 0) return;
     sealedAt = ordered[excess - 1]![1].at;

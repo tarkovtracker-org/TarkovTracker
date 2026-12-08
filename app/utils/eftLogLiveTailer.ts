@@ -163,7 +163,10 @@ export function createEftLogLiveTailer(options: EftLogLiveTailerOptions = {}) {
   let currentRaid: EftLiveRaid | null = null;
   const raidSignals: EftRaidLogSignal[] = [];
   const serverEvidence = createEftRaidServerEvidence();
-  if (options.captureServerDetails) serverEvidence.setEnabled(true, raidEvidenceSince);
+  if (options.captureServerDetails) {
+    const start = options.resumeRaid?.raid.startedAt ?? raidCutoff;
+    serverEvidence.setEnabled(true, start - RAID_EVIDENCE_LOOKBACK_MS);
+  }
   function resetRaid(cutoff = raidCutoff) {
     if (cutoff !== raidCutoff) raidEvidenceSince = cutoff;
     raidCutoff = cutoff;
@@ -256,7 +259,7 @@ export function createEftLogLiveTailer(options: EftLogLiveTailerOptions = {}) {
       ) {
         activeSessionName = latest.name;
         raidCutoff = handoff.raid.startedAt;
-        raidEvidenceSince = raidCutoff;
+        raidEvidenceSince = raidCutoff - RAID_EVIDENCE_LOOKBACK_MS;
         raidTracker = createEftRaidLogTracker(raidCutoff, handoff.raid);
       }
     }

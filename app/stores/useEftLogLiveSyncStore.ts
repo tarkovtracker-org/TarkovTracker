@@ -514,7 +514,6 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
       holdForReview(result, 'multiple_accounts');
       return false;
     }
-    if (result.currentRaid !== currentRaid.value) serverEndpoint.value = null;
     currentRaid.value = folder.prefs.value.liveSyncEnabled ? result.currentRaid : null;
     raidSessionName = currentRaid.value ? result.sessionName : null;
     resumeSessionName = null;
@@ -522,6 +521,9 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
     if (!result.hasUnknownModeEvents) return true;
     holdForReview(result, 'unknown_mode');
     return false;
+  }
+  function clearStaleServerDetails(reader: EftLogLiveTailer) {
+    if (serverEndpoint.value !== reader.getServerDetails()) serverEndpoint.value = null;
   }
   function cancelServerDetailsAfterFlush(reader: EftLogLiveTailer) {
     if (tailer === reader) clearServerDetails();
@@ -543,6 +545,7 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
       clearServerDetails();
       return;
     }
+    clearStaleServerDetails(activeTailer);
     await flushEvents(ownership);
     if (!ownsSession()) return cancelServerDetailsAfterFlush(activeTailer);
     serverEndpoint.value = canCaptureServer.value ? activeTailer.getServerDetails() : null;

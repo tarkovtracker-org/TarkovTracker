@@ -138,6 +138,28 @@ describe('live raid detection', () => {
     await tick();
     expect(tailer.getServerDetails()).toBeNull();
   });
+  it.each(['different map', 'profile reset', 'older than the bound'])(
+    'does not attach unrelated endpoint evidence on handoff (%s)',
+    async (scenario) => {
+      const candidates: Record<string, string> = {
+        'different map': serverCandidate.replace('Location: bigmap', 'Location: woods'),
+        'profile reset': serverCandidate + line(11, 'SelectProfile'),
+        'older than the bound': serverCandidate.replace('10:00:10', '09:54:10'),
+      };
+      const { root } = setup(candidates[scenario]! + started);
+      const raid = {
+        location: 'bigmap',
+        raidId: 'ABC123',
+        startedAt: Date.parse('2026-12-07T10:00:12Z'),
+      };
+      const follower = createEftLogLiveTailer({
+        resumeRaid: { sessionName: name, raid },
+        captureServerDetails: true,
+      });
+      expect((await follower.tick(root)).currentRaid).toEqual(raid);
+      expect(follower.getServerDetails()).toBeNull();
+    }
+  );
   it('keeps the endpoint tied to a repeated receipt for the current raid', async () => {
     const { application, tailer, tick } = setup(serverCandidate + started, true);
     const initial = (await tick()).currentRaid;
