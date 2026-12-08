@@ -176,7 +176,7 @@
 </template>
 <script setup lang="ts">
   import GameModeBadge from '@/components/GameModeBadge.vue';
-  import { GAME_MODE_VALUES, getGameModeLabel, type GameMode } from '@/utils/constants';
+  import { TRACKING_GAME_MODES, getGameModeLabel, type GameMode } from '@/utils/constants';
   import { buildTarkovDevProfileUrl } from '@/utils/tarkovDevProfileUrl';
   type RefetchMode = GameMode | 'arena';
   type RefetchModeOption = {
@@ -207,7 +207,7 @@
   }>();
   const { t } = useI18n({ useScope: 'global' });
   const allSelected = computed(() =>
-    GAME_MODE_VALUES.every((mode) => props.selectedModes.includes(mode))
+    TRACKING_GAME_MODES.every((mode) => props.selectedModes.includes(mode))
   );
   const selectAllColor = computed(() => (allSelected.value ? 'info' : 'neutral'));
   const selectAllVariant = computed(() => (allSelected.value ? 'solid' : 'soft'));

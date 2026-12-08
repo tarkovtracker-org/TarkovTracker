@@ -14,6 +14,11 @@ import { ACTIVE_SEASON_NUMBER } from '@/utils/constants';
 import { LEGACY_STORAGE_KEYS, STORAGE_KEYS } from '@/utils/storageKeys';
 import type { UserProgressData, UserState } from '@/stores/progressState';
 import type { BackupCommand } from '@/utils/backup/importSession';
+// Exercise the importer with Seasonal tracking enabled, as during an active season.
+vi.mock('@/utils/constants', async (importOriginal) => {
+  const constants = await importOriginal<typeof import('@/utils/constants')>();
+  return { ...constants, TRACKING_GAME_MODES: constants.GAME_MODE_VALUES };
+});
 const { mockLogger, preferencesStore, supabaseUser } = vi.hoisted(() => ({
   mockLogger: {
     debug: vi.fn(),

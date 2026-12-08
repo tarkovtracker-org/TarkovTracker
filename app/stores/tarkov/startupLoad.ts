@@ -38,7 +38,12 @@ import {
   taskAliasesForMode,
 } from '@/stores/tarkov/taskIdentityProgress';
 import { delay } from '@/utils/async';
-import { GAME_MODES, GAME_MODE_VALUES, type GameMode } from '@/utils/constants';
+import {
+  GAME_MODES,
+  GAME_MODE_VALUES,
+  getTrackingGameMode,
+  type GameMode,
+} from '@/utils/constants';
 import { logger } from '@/utils/logger';
 import { isProgressPayloadTooLarge } from '@/utils/progressPayload';
 import {
@@ -127,7 +132,7 @@ const ensureCurrent = (ctx: StartupLoadContext): void => {
 };
 const assignProgress = (store: ProgressStore, next: UserState): void =>
   store.$patch((state) => {
-    state.currentGameMode = next.currentGameMode;
+    state.currentGameMode = getTrackingGameMode(next.currentGameMode);
     state.gameEdition = next.gameEdition;
     state.tarkovUid = next.tarkovUid;
     state.pvp = next.pvp;
@@ -572,7 +577,7 @@ const adoptRemote = (ctx: StartupResolutionContext, remote: RemoteProgress): Res
   );
   acceptRemote(ctx, remote, ctx.store.$state, next);
   ctx.store.$patch((state) => {
-    state.currentGameMode = next.currentGameMode ?? state.currentGameMode;
+    state.currentGameMode = getTrackingGameMode(next.currentGameMode ?? state.currentGameMode);
     state.gameEdition = next.gameEdition ?? state.gameEdition;
     if (Object.prototype.hasOwnProperty.call(next, 'tarkovUid')) state.tarkovUid = next.tarkovUid;
     state.pvp = next.pvp ?? state.pvp;

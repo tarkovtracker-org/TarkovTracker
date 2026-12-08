@@ -6,6 +6,11 @@ import * as logFileReader from '@/utils/eftLogFileReader';
 import { EftLogImportBudgetError } from '@/utils/eftLogImportBudget';
 import type { Task } from '@/types/tarkov';
 import type { GameMode } from '@/utils/constants';
+// Exercise the importer with Seasonal tracking enabled, as during an active season.
+vi.mock('@/utils/constants', async (importOriginal) => {
+  const constants = await importOriginal<typeof import('@/utils/constants')>();
+  return { ...constants, TRACKING_GAME_MODES: constants.GAME_MODE_VALUES };
+});
 const metadataStore: { tasks: Task[] } = {
   tasks: [{ id: '61604635c725987e815b1a46' }],
 };

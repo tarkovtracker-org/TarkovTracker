@@ -49,7 +49,7 @@
 </template>
 <script setup lang="ts">
   import GameModeBadge from '@/components/GameModeBadge.vue';
-  import { GAME_MODE_VALUES, getGameModeLabel, type GameMode } from '@/utils/constants';
+  import { TRACKING_GAME_MODES, getGameModeLabel, type GameMode } from '@/utils/constants';
   const props = defineProps<{
     selectedModes: readonly GameMode[];
     primaryMode: GameMode;
@@ -60,7 +60,7 @@
   }>();
   const { t } = useI18n({ useScope: 'global' });
   const modeOptions = computed(() =>
-    GAME_MODE_VALUES.map((mode) => {
+    TRACKING_GAME_MODES.map((mode) => {
       const selected = props.selectedModes.includes(mode);
       return {
         value: mode,

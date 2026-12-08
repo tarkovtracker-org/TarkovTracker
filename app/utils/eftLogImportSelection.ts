@@ -1,4 +1,4 @@
-import { GAME_MODE_VALUES, type GameMode } from '@/utils/constants';
+import { TRACKING_GAME_MODES, type GameMode } from '@/utils/constants';
 import {
   isEligibleImportEvent,
   knownQuestEventTime,
@@ -20,7 +20,7 @@ export function createEftLogImportSelection(
   events: EftQuestImportEvent[] = [],
   since: Partial<Record<GameMode, number>> = {}
 ): EftLogImportSelection {
-  const modes: EftQuestEventMode[] = [...GAME_MODE_VALUES];
+  const modes: EftQuestEventMode[] = [...TRACKING_GAME_MODES];
   if (!events.some(isEligibleImportEvent)) modes.push('unknown');
   return { modes, statuses: [...EFT_QUEST_STATES], since: { ...since } };
 }

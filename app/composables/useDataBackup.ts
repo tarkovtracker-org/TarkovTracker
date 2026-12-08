@@ -68,6 +68,7 @@ import {
   ACTIVE_SEASON_NUMBER,
   GAME_MODES,
   GAME_MODE_VALUES,
+  TRACKING_GAME_MODES,
   type GameMode,
 } from '@/utils/constants';
 import { buildDebugTaskSummary, type DebugTaskSummary } from '@/utils/debugTaskSummary';
@@ -956,6 +957,7 @@ export function useDataBackup(surface: ProgressImportSurface = 'settings'): UseD
   function checkSupersededRestore(copy: SupersededProgressCopy): void {
     // A blocked browser would change memory only, which a reload would silently undo.
     if (areActiveProgressWritesBlocked()) throw new Error(BACKUP_RESTORE_UNAVAILABLE);
+    if (!TRACKING_GAME_MODES.includes(copy.mode)) throw new Error(BACKUP_RESTORE_UNAVAILABLE);
     if (!isRestorableSupersededCopy(copy))
       throw new Error('settings.data_management.superseded_other_season');
   }
@@ -1139,7 +1141,7 @@ export function useDataBackup(surface: ProgressImportSurface = 'settings'): UseD
     if (!(await receiveSelectedBackup()) || !workerResultIsCurrent(generation, owner)) return;
     const backup = parsedBackup;
     if (!backup || importState.value !== 'preview') return;
-    const modes = GAME_MODE_VALUES.filter((mode) => targetModes[mode] && backup[mode] !== null);
+    const modes = TRACKING_GAME_MODES.filter((mode) => targetModes[mode] && backup[mode] !== null);
     const fallbackMode = modes[0];
     if (!fallbackMode) return;
     try {

@@ -38,7 +38,12 @@ import {
   taskAliasesForMode,
 } from '@/stores/tarkov/taskIdentityProgress';
 import { useMetadataStore } from '@/stores/useMetadata';
-import { getGameModeSeasonNumber, isGameMode, type GameMode } from '@/utils/constants';
+import {
+  getGameModeSeasonNumber,
+  getTrackingGameMode,
+  isGameMode,
+  type GameMode,
+} from '@/utils/constants';
 import { logger } from '@/utils/logger';
 import {
   createPendingStateTracker,
@@ -222,7 +227,7 @@ const buildLegacyMetadataState = (
   localState: UserState
 ): UserState => ({
   currentGameMode: remoteData.current_game_mode
-    ? coerceGameMode(remoteData.current_game_mode)
+    ? getTrackingGameMode(coerceGameMode(remoteData.current_game_mode))
     : localState.currentGameMode,
   gameEdition:
     remoteData.game_edition === undefined

@@ -8,7 +8,7 @@ import { prestigeImportCutoffs } from '@/stores/tarkov/prestige';
 import { captureStartupOwnership } from '@/stores/tarkov/startupOwnership';
 import { useMetadataStore } from '@/stores/useMetadata';
 import { useTarkovStore } from '@/stores/useTarkov';
-import { GAME_MODES, GAME_MODE_VALUES, type GameMode } from '@/utils/constants';
+import { GAME_MODES, TRACKING_GAME_MODES, type GameMode } from '@/utils/constants';
 import { loadEftImportTaskCatalog } from '@/utils/eftLogImportCatalog';
 import { computeEftLogsImportDelta, type EftLogDeltaTask } from '@/utils/eftLogImportDelta';
 import { createEftLogImportSelection } from '@/utils/eftLogImportSelection';
@@ -310,10 +310,10 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
       prestigeImportCutoffs(tarkovStore.$state)
     );
     const catalogsByMode = Object.fromEntries(
-      GAME_MODE_VALUES.map((mode) => [mode, catalogs.get(mode) ?? metadataStore.tasks ?? []])
+      TRACKING_GAME_MODES.map((mode) => [mode, catalogs.get(mode) ?? metadataStore.tasks ?? []])
     );
     const progressByMode = Object.fromEntries(
-      GAME_MODE_VALUES.map((mode) => [mode, tarkovStore.getModeProgressData(mode)])
+      TRACKING_GAME_MODES.map((mode) => [mode, tarkovStore.getModeProgressData(mode)])
     );
     const delta = computeEftLogsImportDelta({
       events: seasonalSafe,
@@ -380,7 +380,7 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
       return await saveAndCheckpoint(seasonalSafe, ownsSession);
     }
     const taskSets = buildImportTaskSets(seasonalSafe, undefined, selection);
-    if (!GAME_MODE_VALUES.some((mode) => hasModeImports(taskSets, mode))) {
+    if (!TRACKING_GAME_MODES.some((mode) => hasModeImports(taskSets, mode))) {
       return await saveAndCheckpoint(seasonalSafe, ownsSession);
     }
     const originalMode = tarkovStore.getCurrentGameMode();

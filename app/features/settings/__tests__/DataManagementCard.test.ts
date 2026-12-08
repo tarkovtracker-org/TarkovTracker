@@ -524,10 +524,10 @@ describe('DataManagementCard', () => {
     eftLogsState.selection.value = createEftLogImportSelection(events);
     const wrapper = createWrapper({ view: 'imports' });
     const vm = asVm<{ eftLogsCompletedCount: number }>(wrapper.vm);
-    expect(vm.eftLogsCompletedCount).toBe(3);
+    expect(vm.eftLogsCompletedCount).toBe(2);
     const controls = wrapper.findComponent({ name: 'EftLogImportControls' });
     await controls.find('input[aria-label="common.pvp (1)"]').setValue(false);
-    await controls.find('input[aria-label="common.seasonal_pvp (1)"]').setValue(false);
+    expect(controls.find('input[aria-label="common.seasonal_pvp (1)"]').exists()).toBe(false);
     expect(vm.eftLogsCompletedCount).toBe(1);
     expect(eftLogsState.selection.value.modes).not.toContain('unknown');
     expect(wrapper.find('game-mode-toggle-stub').exists()).toBe(false);
@@ -852,7 +852,7 @@ describe('DataManagementCard', () => {
     expect(backupFns.confirmBackupImport).toHaveBeenCalledWith({
       pve: true,
       pvp: true,
-      seasonal: true,
+      seasonal: false,
     });
     expect(toastAddMock).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -861,7 +861,7 @@ describe('DataManagementCard', () => {
       })
     );
   });
-  it('checks all game modes by default when submitting a tarkov.dev profile url', async () => {
+  it('checks both permanent modes by default when submitting a tarkov.dev profile url', async () => {
     tarkovDevFns.parseProfileModes.mockResolvedValue({
       tarkovUid: 8560316,
       requestedModes: ['pvp', 'pve', 'seasonal'],
@@ -881,7 +881,7 @@ describe('DataManagementCard', () => {
     await vm.handleTarkovDevProfileUrlSubmit();
     expect(tarkovDevFns.parseProfileModes).toHaveBeenCalledWith(
       'https://tarkov.dev/players/pve/8560316',
-      ['pvp', 'pve', 'seasonal'],
+      ['pvp', 'pve'],
       { fresh: false, turnstileToken: null }
     );
     expect(vm.tarkovDevTargetMode).toBe('pve');
@@ -923,7 +923,7 @@ describe('DataManagementCard', () => {
     await vm.handleTarkovDevProfileUrlSubmit();
     expect(tarkovDevFns.parseProfileModes).toHaveBeenCalledWith(
       'https://tarkov.dev/players/pvp/8560316',
-      ['pvp', 'pve', 'seasonal'],
+      ['pvp', 'pve'],
       { fresh: false, turnstileToken: 'turnstile-token' }
     );
     expect(turnstileState.reset).toHaveBeenCalled();
@@ -1595,14 +1595,14 @@ describe('DataManagementCard', () => {
     expect(toggle.props('disabledModes')).toEqual([]);
     eftLogsState.isImporting.value = true;
     await wrapper.vm.$nextTick();
-    expect(toggle.props('disabledModes')).toEqual(['pvp', 'pve', 'seasonal']);
+    expect(toggle.props('disabledModes')).toEqual(['pvp', 'pve']);
     expect(wrapper.text()).toContain(
       'An Apple a Day Keeps the Doctor Away (61604635c725987e815b1a46)'
     );
     expect(wrapper.text()).toContain('Shortage (5ac2426c86f774138762edfe)');
   });
   it.each(['before-season', 'missing-date'])(
-    'blocks invalid Seasonal preview dates (%s) before confirmation',
+    'keeps Seasonal log imports disabled during the break (%s)',
     async (dateCase) => {
       const questId = '61604635c725987e815b1a46';
       const oldDate = new Date(Date.parse(ACTIVE_SEASON.startsOn) - 86400000)
@@ -1634,7 +1634,6 @@ describe('DataManagementCard', () => {
       await wrapper.vm.$nextTick();
       const vm = asVm<{ eftLogsCompletedCount: number }>(wrapper.vm);
       expect(vm.eftLogsCompletedCount).toBe(0);
-      expect(wrapper.text()).toContain('settings.log_import.errors.outside_active_season');
       const confirm = wrapper
         .findAll('button')
         .find((button) => button.text().includes('common.confirm_import'))!;

@@ -5,6 +5,11 @@ import { ref, type Ref } from 'vue';
 import { invalidateStartupOwnership } from '@/stores/tarkov/startupOwnership';
 import type { GameMode } from '@/utils/constants';
 import type { TarkovDevImportResult } from '@/utils/tarkovDevProfileParser';
+// Exercise the importer with Seasonal tracking enabled, as during an active season.
+vi.mock('@/utils/constants', async (importOriginal) => {
+  const constants = await importOriginal<typeof import('@/utils/constants')>();
+  return { ...constants, TRACKING_GAME_MODES: constants.GAME_MODE_VALUES };
+});
 const { importSession } = vi.hoisted(() => ({
   importSession: { userId: 'user-1', loggedIn: true },
 }));

@@ -803,6 +803,7 @@
                   </span>
                 </UButton>
                 <UButton
+                  v-if="TRACKING_GAME_MODES.includes(GAME_MODES.SEASONAL)"
                   :variant="importTarget === GAME_MODES.SEASONAL ? 'solid' : 'soft'"
                   color="primary"
                   size="sm"
@@ -915,7 +916,7 @@
   import { useTarkovStore } from '@/stores/useTarkov';
   import {
     GAME_MODES,
-    GAME_MODE_VALUES,
+    TRACKING_GAME_MODES,
     getGameModeLabel,
     sortSkillsByGameOrder,
     type GameMode,
@@ -1045,7 +1046,10 @@
     return {
       pvp: targetIncludes(GAME_MODES.PVP),
       pve: targetIncludes(GAME_MODES.PVE),
-      seasonal: hasSeasonalData && targetIncludes(GAME_MODES.SEASONAL),
+      seasonal:
+        TRACKING_GAME_MODES.includes(GAME_MODES.SEASONAL) &&
+        hasSeasonalData &&
+        targetIncludes(GAME_MODES.SEASONAL),
     };
   };
   async function handleBackupConfirm() {
@@ -1100,7 +1104,7 @@
   const trackerPrestigeLevels = computed(
     () =>
       Object.fromEntries(
-        GAME_MODE_VALUES.map((mode) => [mode, tarkovStore.$state[mode].prestigeLevel ?? 0])
+        TRACKING_GAME_MODES.map((mode) => [mode, tarkovStore.$state[mode].prestigeLevel ?? 0])
       ) as Record<GameMode, number>
   );
   const turnstileContainerRef = ref<HTMLElement | null>(null);
@@ -1134,7 +1138,7 @@
   const tarkovDevConfirmDescribedBy = computed(() =>
     tarkovDevSinglePrestigeUnresolved.value ? tarkovDevPrestigeHintId : undefined
   );
-  const tarkovDevUrlModes = ref<GameMode[]>([...GAME_MODE_VALUES]);
+  const tarkovDevUrlModes = ref<GameMode[]>([...TRACKING_GAME_MODES]);
   const tarkovDevRefetchModes = ref<GameMode[]>([currentTarkovDevMode()]);
   const tarkovDevRefreshingMode = ref<GameMode | null>(null);
   const isTarkovDevUrlSubmitDisabled = computed(
@@ -1150,12 +1154,12 @@
       tarkovDevUrlModes.value = tarkovDevUrlModes.value.filter((entry) => entry !== mode);
       return;
     }
-    tarkovDevUrlModes.value = GAME_MODE_VALUES.filter(
+    tarkovDevUrlModes.value = TRACKING_GAME_MODES.filter(
       (entry) => entry === mode || tarkovDevUrlModes.value.includes(entry)
     );
   }
   function selectAllTarkovDevUrlModes() {
-    tarkovDevUrlModes.value = [...GAME_MODE_VALUES];
+    tarkovDevUrlModes.value = [...TRACKING_GAME_MODES];
   }
   const isTarkovDevProfileUrlBlank = computed(
     () => tarkovDevProfileUrlInput.value.trim().length === 0
@@ -1277,7 +1281,7 @@
     editingAccountAlias.value = false;
   });
   const eftLogsDisabledTargetModes = computed(() =>
-    GAME_MODE_VALUES.filter(
+    TRACKING_GAME_MODES.filter(
       (mode) => eftLogsEditLocked.value || !eftLogsSelection.value.modes.includes(mode)
     )
   );
@@ -1466,7 +1470,7 @@
       if (tarkovDevRefetchModes.value.length <= 1) return;
       tarkovDevRefetchModes.value = tarkovDevRefetchModes.value.filter((entry) => entry !== mode);
     } else {
-      tarkovDevRefetchModes.value = GAME_MODE_VALUES.filter(
+      tarkovDevRefetchModes.value = TRACKING_GAME_MODES.filter(
         (entry) => entry === mode || tarkovDevRefetchModes.value.includes(entry)
       );
     }
@@ -1474,7 +1478,7 @@
     tarkovDevLinkedReadyToFetch.value = false;
   }
   function selectAllTarkovDevRefetchModes() {
-    tarkovDevRefetchModes.value = [...GAME_MODE_VALUES];
+    tarkovDevRefetchModes.value = [...TRACKING_GAME_MODES];
     tarkovDevTargetMode.value = tarkovDevRefetchModes.value[0] ?? currentTarkovDevMode();
     tarkovDevLinkedReadyToFetch.value = false;
   }
@@ -2072,7 +2076,7 @@
   );
   const eftLogsSelectedModeLabel = computed(
     () =>
-      GAME_MODE_VALUES.filter((mode) =>
+      TRACKING_GAME_MODES.filter((mode) =>
         eftLogsEffectiveEvents.value.some((event) => event.mode === mode)
       )
         .map((mode) => t(getGameModeLabel(mode)))
@@ -2089,13 +2093,13 @@
   );
   const eftLogsDelta = computed(() => {
     const catalogsByMode = Object.fromEntries(
-      GAME_MODE_VALUES.map((mode) => [
+      TRACKING_GAME_MODES.map((mode) => [
         mode,
         getEftLogsCatalogTasks ? getEftLogsCatalogTasks(mode) : (metadataStore.tasks ?? []),
       ])
     );
     const progressByMode = Object.fromEntries(
-      GAME_MODE_VALUES.map((mode) => [mode, tarkovStore.getModeProgressData(mode)])
+      TRACKING_GAME_MODES.map((mode) => [mode, tarkovStore.getModeProgressData(mode)])
     );
     return computeEftLogsImportDelta({
       events: eftLogsPreview.value?.events ?? [],

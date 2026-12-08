@@ -8,7 +8,7 @@ import { clampPrestigeLevel } from '@/stores/tarkov/prestige';
 import { captureStartupOwnership } from '@/stores/tarkov/startupOwnership';
 import { useMetadataStore } from '@/stores/useMetadata';
 import { useTarkovStore } from '@/stores/useTarkov';
-import { isGameMode, type GameMode } from '@/utils/constants';
+import { isGameMode, TRACKING_GAME_MODES, type GameMode } from '@/utils/constants';
 import { logger } from '@/utils/logger';
 import {
   getImportCooldownRemainingMs,
@@ -563,7 +563,7 @@ export function useTarkovDevImport(
   ): Promise<void> {
     const data = previewData.value;
     if (isImporting.value) return;
-    if (!data || !isGameMode(targetMode)) return;
+    if (!data || !TRACKING_GAME_MODES.includes(targetMode)) return;
     if (hasUnresolvedPrestige([{ mode: targetMode, data }])) return;
     const requestId = profileUrlRequestId;
     const isCurrent = () => isCurrentRequest(requestId);
@@ -859,7 +859,7 @@ export function useTarkovDevImport(
   ): ReadyBatchEntry[] {
     if (!current) return [];
     return targetModes
-      .filter(isGameMode)
+      .filter((mode) => TRACKING_GAME_MODES.includes(mode))
       .map((mode) => ({ mode, entry: current.modes[mode] }))
       .filter((item): item is ReadyBatchEntry => item.entry?.status === 'ok');
   }

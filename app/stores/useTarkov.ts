@@ -106,7 +106,12 @@ import {
 import { ProgressSyncSession } from '@/stores/tarkov/syncSession';
 import { recordLocalSyncTime } from '@/stores/tarkov/syncTimeline';
 import { useMetadataStore } from '@/stores/useMetadata';
-import { GAME_MODES, GAME_MODE_VALUES, type GameMode } from '@/utils/constants';
+import {
+  GAME_MODES,
+  GAME_MODE_VALUES,
+  TRACKING_GAME_MODES,
+  type GameMode,
+} from '@/utils/constants';
 import { logger } from '@/utils/logger';
 import { sanitizeOwnedUserState, sanitizePrestigeStartedAt } from '@/utils/progressSanitizers';
 import {
@@ -372,6 +377,7 @@ const tarkovActions = {
     return removedModules.length;
   },
   async switchGameMode(this: TarkovStoreInstance, mode: GameMode) {
+    if (!TRACKING_GAME_MODES.includes(mode)) return;
     actions.switchGameMode.call(this, mode);
     await syncProgressIfLoggedIn(this, 'Error syncing gamemode to backend:');
   },
