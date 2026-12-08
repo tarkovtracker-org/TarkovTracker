@@ -20,10 +20,15 @@ describe('assertStripeBuildEnv', () => {
       'Missing required Stripe env vars: STRIPE_SECRET_KEY, STRIPE_PORTAL_CONFIGURATION_ID'
     );
   });
-  it('names blank keys in a Cloudflare production build', () => {
-    const env = { ...production, ...stripeEnv, STRIPE_PRICE_CHAD_YEARLY: '  ' };
-    expect(() => assertStripeBuildEnv(env, true)).toThrow(/: STRIPE_PRICE_CHAD_YEARLY$/);
-  });
+  it.each(Object.keys(stripeEnv))(
+    'names the missing key %s in a Cloudflare production build',
+    (key) => {
+      const env = { ...production, ...stripeEnv, [key]: '  ' };
+      expect(() => assertStripeBuildEnv(env, true)).toThrow(
+        new Error(`[Config] Missing required Stripe env vars: ${key}`)
+      );
+    }
+  );
   it('accepts a Cloudflare production build with complete Stripe config', () => {
     expect(() => assertStripeBuildEnv({ ...production, ...stripeEnv }, true)).not.toThrow();
   });
