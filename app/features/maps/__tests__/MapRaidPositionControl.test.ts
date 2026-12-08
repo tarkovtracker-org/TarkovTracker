@@ -62,6 +62,7 @@ describe('raid position control', () => {
       enableScreenshotCleanup: vi.fn(),
       disableScreenshotCleanup: vi.fn(),
       onScreenshotPlotted: vi.fn(),
+      setScreenshotCleanupMapVisible: vi.fn(),
       resetPosition: vi.fn(),
       startRaidAt: vi.fn(),
       scopeToMap: vi.fn(),

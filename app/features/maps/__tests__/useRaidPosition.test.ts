@@ -121,6 +121,7 @@ describe('read-only raid position session', () => {
   }
   beforeEach(async () => {
     vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 3, 14, 31, 59, 950));
     localStorage.removeItem(STORAGE_KEYS.raidPositionFollow);
     entries = [];
     stored.folder = null;
@@ -135,6 +136,7 @@ describe('read-only raid position session', () => {
     vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
     wrapper = mountSession();
     await nextTick();
+    session.setScreenshotCleanupMapVisible(true);
   });
   afterEach(() => {
     wrapper.unmount();
@@ -161,14 +163,53 @@ describe('read-only raid position session', () => {
     expect(requestPermission).toHaveBeenCalledExactlyOnceWith({ mode: 'readwrite' });
     await plotLatest();
     expect(removeEntry).not.toHaveBeenCalled();
-    await vi.advanceTimersByTimeAsync(100);
-    entries.push(fakeFile(plainName), fakeFile(secondName));
-    await vi.advanceTimersByTimeAsync(400);
+    await vi.advanceTimersByTimeAsync(60_100);
+    const freshName = secondName.replace('[14-32]', '[14-33]');
+    entries.push(fakeFile(plainName), fakeFile(freshName));
+    await vi.advanceTimersByTimeAsync(500);
     expect(removeEntry).not.toHaveBeenCalled();
     await plotLatest();
     await plotLatest();
-    expect(removeEntry).toHaveBeenCalledExactlyOnceWith(secondName);
+    expect(removeEntry).toHaveBeenCalledExactlyOnceWith(freshName);
     expect(session.position.value?.x).toBe(51.3);
+  });
+  it('keeps captures made while the map was collapsed even when reopened before the next scan', async () => {
+    await session.start();
+    await session.enableScreenshotCleanup();
+    session.setScreenshotCleanupMapVisible(false);
+    await vi.advanceTimersByTimeAsync(100);
+    entries.push(fakeFile(firstName));
+    session.setScreenshotCleanupMapVisible(true);
+    await vi.advanceTimersByTimeAsync(400);
+    await plotLatest();
+    expect(removeEntry).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(60_000);
+    const visibleFilename = secondName.replace('[14-32]', '[14-33]');
+    entries.push(fakeFile(visibleFilename));
+    await vi.advanceTimersByTimeAsync(500);
+    await plotLatest();
+    expect(removeEntry).toHaveBeenCalledExactlyOnceWith(visibleFilename);
+  });
+  it('keeps a screenshot captured before opt-in even if it was resaved just now', async () => {
+    await session.start();
+    await session.enableScreenshotCleanup();
+    const olderName = firstName.replace('[14-32]', '[14-30]');
+    await vi.advanceTimersByTimeAsync(100);
+    entries.push(fakeFile(olderName));
+    await vi.advanceTimersByTimeAsync(400);
+    await plotLatest();
+    expect(removeEntry).not.toHaveBeenCalled();
+    expect(session.screenshotCleanupStatus.value).toBe('active');
+  });
+  it('keeps a capture from a minute that overlaps the opt-in', async () => {
+    await session.start();
+    await vi.advanceTimersByTimeAsync(100);
+    await session.enableScreenshotCleanup();
+    await vi.advanceTimersByTimeAsync(100);
+    entries.push(fakeFile(firstName));
+    await vi.advanceTimersByTimeAsync(300);
+    await plotLatest();
+    expect(removeEntry).not.toHaveBeenCalled();
   });
   it('keeps a file that changed after capture and an unfinished PNG', async () => {
     await session.start();

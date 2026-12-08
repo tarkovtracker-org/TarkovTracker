@@ -1,3 +1,4 @@
+import { useEventListener } from '@vueuse/core';
 import type { ScreenshotDirectory } from '@/features/maps/composables/useRememberedRaidFolder';
 import type { RaidScreenshotPosition } from '@/features/maps/utils/raidScreenshotPosition';
 export interface RaidPosition extends RaidScreenshotPosition {
@@ -16,6 +17,23 @@ interface CleanupSession {
 }
 type CleanupStatus = 'off' | 'authorizing' | 'active' | 'error';
 const MAX_PLOT_AGE_MS = 15_000;
+const CAPTURE_MINUTE_MS = 60_000;
+// EFT puts local capture time in the filename, with minute (not second) precision.
+function getCaptureMinute(name: string) {
+  const stamp = /^(\d{4}-\d{2}-\d{2})\[(\d{2})-(\d{2})\]/.exec(name);
+  if (!stamp) return NaN;
+  const iso = `${stamp[1]}T${stamp[2]}:${stamp[3]}:00`;
+  const minute = Date.parse(iso);
+  if (!Number.isFinite(minute)) return NaN;
+  const localTime = new Date(minute - new Date(minute).getTimezoneOffset() * CAPTURE_MINUTE_MS);
+  return localTime.toISOString().startsWith(iso) ? minute : NaN;
+}
+function hasTrustedCaptureTime(capture: RaidScreenshotCapture, eligibleSince: number) {
+  const minute = getCaptureMinute(capture.file.name);
+  const modified = capture.point.capturedAt;
+  // If opt-in or visibility started within that minute, the file could predate either.
+  return minute >= eligibleSince && modified >= minute && modified < minute + CAPTURE_MINUTE_MS;
+}
 const PNG_END = [0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130];
 function matchesCapture(file: File, capture: RaidScreenshotCapture) {
   return file.size === capture.size && file.lastModified === capture.point.capturedAt;
@@ -65,10 +83,26 @@ export function useRaidScreenshotCleanup() {
   let session: CleanupSession | null = null;
   let pending: RaidScreenshotCapture | null = null;
   let revision = 0;
+  let mapVisible = false;
+  let visibleSince = Infinity;
   function invalidate() {
     pending = null;
     revision += 1;
   }
+  function updateVisibilityWindow() {
+    invalidate();
+    visibleSince = mapVisible && !document.hidden ? Date.now() : Infinity;
+  }
+  function setMapVisible(visible: boolean) {
+    if (mapVisible === visible) return;
+    mapVisible = visible;
+    updateVisibilityWindow();
+  }
+  useEventListener(
+    () => (import.meta.client ? document : undefined),
+    'visibilitychange',
+    updateVisibilityWindow
+  );
   function disable() {
     invalidate();
     session = null;
@@ -101,7 +135,8 @@ export function useRaidScreenshotCleanup() {
   function remember(directory: ScreenshotDirectory, capture: RaidScreenshotCapture) {
     pending = null;
     if (session?.directory !== directory) return;
-    if (capture.point.capturedAt <= session.since || capture.point.capturedAt > Date.now()) return;
+    if (capture.point.capturedAt > Date.now()) return;
+    if (!hasTrustedCaptureTime(capture, Math.max(session.since, visibleSince))) return;
     pending = capture;
   }
   function afterPlot(point: RaidPosition, isStillPlotted: () => boolean) {
@@ -118,5 +153,5 @@ export function useRaidScreenshotCleanup() {
       if (sameSession() && !isMissing(error)) fail(request);
     });
   }
-  return { status, enable, disable, invalidate, remember, afterPlot };
+  return { status, enable, disable, invalidate, remember, afterPlot, setMapVisible };
 }

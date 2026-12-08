@@ -1442,6 +1442,14 @@
     tasksLoading: isLoading,
     visibleTaskCount,
   });
+  watch(
+    () =>
+      showMapDisplay.value &&
+      Boolean(selectedMapData.value) &&
+      (isMapPanelExpanded.value || isMapFullscreen.value),
+    (visible) => raidPosition?.setScreenshotCleanupMapVisible(visible),
+    { immediate: true, flush: 'sync' }
+  );
   onBeforeUnmount(() => {
     debouncedRefreshVisibleTasks.cancel();
     cleanupTaskSearch();
@@ -1450,6 +1458,7 @@
     cleanupNotification();
     cleanupDeepLink();
     isMapFullscreen.value = false;
+    raidPosition?.setScreenshotCleanupMapVisible(false);
     bodyScrollLock.value = false;
     fullscreenOpenerElement = null;
     clearFullscreenBackgroundInert();

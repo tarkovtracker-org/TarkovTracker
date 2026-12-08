@@ -2809,7 +2809,7 @@
         "setup": "Set up automatic cleanup",
         "warning": "Any new screenshot used to show your position on the map can be deleted, even a photo you wanted to keep. Deleted files do not go to the Recycle Bin. This setting turns off when you stop tracking, change folders, or reload.",
         "enable": "Allow permanent deletion",
-        "active": "Automatic cleanup is on for this session. New screenshots used on the map may be permanently deleted.",
+        "active": "Automatic cleanup is on for this session. Leave the map open and visible. Starting next minute, new screenshots used on the map may be permanently deleted.",
         "disable": "Turn off cleanup",
         "error": "Cleanup is off. TarkovTracker could not get write access or remove a screenshot. Position tracking is still on."
       },

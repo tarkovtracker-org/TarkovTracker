@@ -367,6 +367,7 @@ export function useRaidPosition() {
     enableScreenshotCleanup,
     disableScreenshotCleanup: cleanup.disable,
     onScreenshotPlotted: cleanup.afterPlot,
+    setScreenshotCleanupMapVisible: cleanup.setMapVisible,
     resetPosition,
     startRaidAt,
     scopeToMap,
