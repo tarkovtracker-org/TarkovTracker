@@ -2888,6 +2888,9 @@
       "reset_seasonal_warning": "This will permanently delete all your Seasonal PvP progress for the active season. Your persistent PvP and PvE data will not be affected.",
       "reset_all_confirmation": "Are you sure you want to reset ALL your progress?",
       "reset_all_warning": "This will permanently delete ALL your progress for PvP, PvE, and Seasonal PvP modes. This action cannot be undone!",
+      "reset_permanent_data": "Reset PvP and PvE Data",
+      "reset_permanent_confirmation": "Reset your PvP and PvE progress?",
+      "reset_permanent_warning": "This permanently resets PvP and PvE progress. Your Seasonal PvP progress is kept.",
       "prestige_mode_warning": "Your current {mode} run will be archived, then its progression will reset for the next prestige level. Other modes are not affected.",
       "reset_confirm": "Reset Data",
       "export_description": "Download a backup of your progress data for PvP, PvE, and Seasonal PvP modes.",
@@ -3024,6 +3027,8 @@
     "reset_all": {
       "success_title": "All Data Reset",
       "success_description": "All your progress has been reset successfully.",
+      "permanent_success_title": "PvP and PvE Data Reset",
+      "permanent_success_description": "Your PvP and PvE progress has been reset.",
       "error_description": "Failed to reset data. Please try again."
     },
     "account_data": {

@@ -2,6 +2,12 @@ import { mockNuxtImport } from '@nuxt/test-utils/runtime';
 import { flushPromises, mount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import ResetProgressSection from '@/features/settings/ResetProgressSection.vue';
+import type { GameMode } from '@/utils/constants';
+const trackingModes = vi.hoisted((): GameMode[] => []);
+vi.mock('@/utils/constants', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/utils/constants')>()),
+  TRACKING_GAME_MODES: trackingModes,
+}));
 const {
   resetAllDataMock,
   resetPvEDataMock,
@@ -64,6 +70,7 @@ const findButtonByText = (wrapper: ReturnType<typeof mount>, text: string) => {
 };
 describe('ResetProgressSection', () => {
   beforeEach(() => {
+    trackingModes.splice(0, trackingModes.length, 'pvp', 'pve', 'seasonal');
     resetAllDataMock.mockReset();
     resetAllDataMock.mockResolvedValue(undefined);
     resetPvEDataMock.mockReset();
@@ -181,6 +188,27 @@ describe('ResetProgressSection', () => {
       expect.objectContaining({
         color: 'success',
         title: 'settings.reset_seasonal.success_title',
+      })
+    );
+  });
+  it('offers a combined PvP and PvE reset during the Seasonal pause', async () => {
+    trackingModes.pop();
+    const wrapper = createWrapper();
+    expect(findButtonByText(wrapper, 'common.reset_seasonal_data')).toBeUndefined();
+    expect(wrapper.text()).toContain('settings.data_management.reset_permanent_warning');
+    await findButtonByText(wrapper, 'settings.data_management.reset_permanent_data')!.trigger(
+      'click'
+    );
+    await wrapper.find('input').setValue('settings.danger_zone.confirm_word');
+    await findButtonByText(wrapper, 'settings.data_management.reset_confirm')!.trigger('click');
+    await flushPromises();
+    expect(resetAllDataMock).toHaveBeenCalledTimes(1);
+    expect(resetSeasonalDataMock).not.toHaveBeenCalled();
+    expect(toastAddMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        color: 'success',
+        title: 'settings.reset_all.permanent_success_title',
+        description: 'settings.reset_all.permanent_success_description',
       })
     );
   });

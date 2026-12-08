@@ -5,7 +5,12 @@ import { defaultState, type UserState } from '@/stores/progressState';
 import { mergeProgressData } from '@/stores/tarkov/progressMerge';
 import { performReset, resolveInitialSyncState } from '@/stores/tarkov/resetEngine';
 import { invalidateStartupOwnership } from '@/stores/tarkov/startupOwnership';
-import { ACTIVE_SEASON_NUMBER } from '@/utils/constants';
+import { ACTIVE_SEASON_NUMBER, type GameMode } from '@/utils/constants';
+const trackingModes = vi.hoisted((): GameMode[] => []);
+vi.mock('@/utils/constants', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/utils/constants')>()),
+  TRACKING_GAME_MODES: trackingModes,
+}));
 const {
   clearProgressStorageMock,
   pendingCloudChanges,
@@ -64,6 +69,7 @@ const createStore = () => {
 };
 describe('performReset seasonal', () => {
   beforeEach(() => {
+    trackingModes.splice(0, trackingModes.length, 'pvp', 'pve', 'seasonal');
     vi.clearAllMocks();
     localStorage.clear();
     clearProgressStorageMock.mockReset().mockResolvedValue(true);
@@ -74,6 +80,45 @@ describe('performReset seasonal', () => {
     unsavedProgressChanges.value = false;
     registeredController.value = null;
     saveSupersededProgressCopyMock.mockClear();
+  });
+  it('rejects a dedicated Seasonal reset during the pause', async () => {
+    trackingModes.pop();
+    const store = createStore();
+    await expect(performReset('seasonal', store)).rejects.toThrow('Seasonal tracking is paused');
+    expect(store.$state.seasonal.level).toBe(17);
+    expect(syncProgressStateMock).not.toHaveBeenCalled();
+  });
+  it('preserves Seasonal data when resetting both available modes during the pause', async () => {
+    trackingModes.pop();
+    const store = createStore();
+    const seasonal = structuredClone(store.$state.seasonal);
+    await performReset('all', store);
+    expect(store.$state.pvp.level).toBe(defaultState.pvp.level);
+    expect(store.$state.pve.level).toBe(defaultState.pve.level);
+    expect(store.$state.seasonal).toEqual(seasonal);
+    expect(saveSupersededProgressCopyMock).toHaveBeenCalledWith(
+      'user-1',
+      'seasonal',
+      ACTIVE_SEASON_NUMBER,
+      seasonal
+    );
+    expect(syncProgressStateMock).toHaveBeenCalledWith(
+      expect.anything(),
+      'user-1',
+      expect.objectContaining({ seasonal })
+    );
+  });
+  it('keeps the active local copy if a paused Seasonal snapshot cannot be retained', async () => {
+    trackingModes.pop();
+    registeredController.value = { acknowledgeExternalSave: vi.fn() };
+    saveSupersededProgressCopyMock.mockReturnValueOnce(null);
+    const store = createStore();
+    await expect(performReset('pvp', store)).rejects.toThrow(
+      'Could not retain pending progress before reset'
+    );
+    expect(store.$state.pvp.level).toBe(42);
+    expect(syncProgressStateMock).not.toHaveBeenCalled();
+    expect(clearProgressStorageMock).not.toHaveBeenCalled();
   });
   it.each(['different-owner', 'A-B-A'] as const)(
     'does not apply or clear a delayed cloud reset after %s session replacement',
