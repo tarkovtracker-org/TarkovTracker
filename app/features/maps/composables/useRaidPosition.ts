@@ -85,6 +85,22 @@ async function scanScreenshots(session: ScreenshotSession, latest: RaidPosition 
   session.pollInterval = count >= LARGE_FOLDER_SIZE ? LARGE_FOLDER_INTERVAL_MS : POLL_INTERVAL_MS;
   return latest;
 }
+async function findScreenshotAt(directory: ScreenshotDirectory, capturedAt: number) {
+  let result: RaidPosition | null = null;
+  for await (const entry of directory.values()) {
+    const position = await readScreenshotAt(entry, capturedAt);
+    if (!position) continue;
+    if (result) return null;
+    result = position;
+  }
+  return result;
+}
+async function readScreenshotAt(entry: FileSystemHandle, capturedAt: number) {
+  if (!isScreenshot(entry)) return null;
+  const position = parseRaidScreenshotPosition(entry.name);
+  if (!position) return null;
+  return (await entry.getFile()).lastModified === capturedAt ? { ...position, capturedAt } : null;
+}
 export function useRaidPosition() {
   const supported = useSupported(() => typeof getScreenshotPicker() === 'function');
   const remembered = useRememberedRaidFolder();
@@ -171,11 +187,24 @@ export function useRaidPosition() {
       void scan(current);
     }, delay);
   }
+  async function restoreScreenshotAt(capturedAt: number, ownsHandoff: () => boolean) {
+    const current = session;
+    if (!current || position.value) return;
+    try {
+      const point = await findScreenshotAt(current.directory, capturedAt);
+      const canRestore = () => session === current && !position.value && ownsHandoff();
+      // Never publish via the new-capture path: restored files are not eligible for cleanup.
+      if (point && canRestore()) position.value = point;
+    } catch {
+      // A missing or unreadable file is not safe to restore.
+    }
+  }
   async function scan(current: ScreenshotSession) {
     scanning = current;
     try {
       const latest = await scanScreenshots(current, position.value);
-      if (session === current) position.value = positionSince(latest, current.captureSince);
+      const fresh = positionSince(latest, current.captureSince);
+      if (session === current && fresh) position.value = fresh;
     } catch (error) {
       if (session === current) handleScanFailure(error, current.directory);
     } finally {
@@ -336,6 +365,7 @@ export function useRaidPosition() {
     pickingFolder,
     folderPickerError,
     position,
+    restoreScreenshotAt,
     follow,
     setFollow,
     autoSwitchMode,
@@ -358,7 +388,10 @@ export function useRaidPosition() {
     forgetFolder,
   };
 }
-export type RaidPositionSession = ReturnType<typeof useRaidPosition> & {
+export type RaidPositionSession = Omit<
+  ReturnType<typeof useRaidPosition>,
+  'restoreScreenshotAt'
+> & {
   confirmedMapId?: Ref<string | undefined>;
   confirmedMapName?: Ref<string | null>;
 };

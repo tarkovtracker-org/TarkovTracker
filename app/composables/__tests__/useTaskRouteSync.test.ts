@@ -161,6 +161,26 @@ describe('useTaskRouteSync', () => {
   afterEach(() => {
     vi.useRealTimers();
   });
+  it('applies an explicit map before the first render can choose the fallback map', async () => {
+    setRoute('/tasks/maps', { map: 'map-2' });
+    const maps = ref<TarkovMap[]>([
+      { id: 'map-1', name: 'Map One' } as TarkovMap,
+      { id: 'map-2', name: 'Map Two' } as TarkovMap,
+    ]);
+    const { useTaskRouteSync } = await import('@/composables/useTaskRouteSync');
+    const wrapper = mount(
+      defineComponent({
+        setup() {
+          useTaskRouteSync({ maps, traders: ref([]) });
+          return () => h('div');
+        },
+      })
+    );
+    expect(setTaskMapView).toHaveBeenCalledExactlyOnceWith('map-2');
+    await nextTick();
+    expect(routeState.query.map).toBe('map-2');
+    wrapper.unmount();
+  });
   it('preserves pending map query and resolves merged ids once maps load', async () => {
     const maps = ref<TarkovMap[]>([]);
     const traders = ref<Trader[]>([]);

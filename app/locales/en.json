@@ -1047,7 +1047,7 @@
       "auto_switch_off": "Off",
       "auto_switch_raid_start": "When a raid starts",
       "auto_switch_screenshot": "When I take a screenshot",
-      "auto_switch_help": "Requires Live Log Sync. Screenshot mode also needs the Screenshots folder.",
+      "auto_switch_help": "Opens the raid map from Dashboard or Maps. Requires Live Log Sync; screenshot mode also needs the Screenshots folder.",
       "stop": "Stop tracking",
       "marker": "Your last screenshot position",
       "you": "You"

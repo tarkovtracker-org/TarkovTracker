@@ -5,6 +5,7 @@ import { useRaidPosition } from '@/features/maps/composables/useRaidPosition';
 import { parseRaidScreenshotPosition } from '@/features/maps/utils/raidScreenshotPosition';
 import { provideAppRaidPosition, useAppRaidPosition } from '@/shell/useAppRaidPosition';
 import { STORAGE_KEYS } from '@/utils/storageKeys';
+import type { RaidPositionSession } from '@/features/maps/composables/useRaidPosition';
 import type { ScreenshotDirectory } from '@/features/maps/composables/useRememberedRaidFolder';
 vi.mock('@/stores/useEftLogLiveSyncStore', () => ({
   useEftLogLiveSyncStore: () => ({ currentRaid: null }),
@@ -126,11 +127,34 @@ describe('read-only raid position session', () => {
     vi.unstubAllGlobals();
     vi.useRealTimers();
   });
+  it('restores only a unique matching file after document navigation and keeps it across scans', async () => {
+    const mtime = Date.now() - 500;
+    entries.push(fakeFile(firstName, mtime), fakeFile(secondName, mtime + 1));
+    await session.start();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(session.position.value).toBeNull();
+    await session.restoreScreenshotAt(mtime, () => true);
+    expect(session.position.value).toMatchObject({ x: -31.94, capturedAt: mtime });
+    await vi.advanceTimersByTimeAsync(500);
+    expect(session.position.value).toMatchObject({ x: -31.94, capturedAt: mtime });
+  });
+  it('keeps the map clear when the handoff has no unique matching file or no longer owns it', async () => {
+    const mtime = Date.now() - 500;
+    const original = fakeFile(firstName, mtime);
+    entries.push(original, fakeFile(secondName, mtime));
+    await session.start();
+    await vi.advanceTimersByTimeAsync(0);
+    await session.restoreScreenshotAt(mtime, () => true);
+    expect(session.position.value).toBeNull();
+    entries = [original];
+    await session.restoreScreenshotAt(mtime, () => false);
+    expect(session.position.value).toBeNull();
+  });
   it('keeps one connected session across map-page remounts and clears a different map', async () => {
     wrapper.unmount();
     const mapMounted = ref(true);
     const currentMap = ref('map-a');
-    const sessions: Array<ReturnType<typeof useRaidPosition>> = [];
+    const sessions: RaidPositionSession[] = [];
     const MapPage = defineComponent({
       setup() {
         const view = useAppRaidPosition();

@@ -141,6 +141,9 @@ export function useTaskRouteSync({
   });
   return useRouteFilters<TaskRouteParams>({
     configs: TASK_ROUTE_CONFIGS,
+    // An explicit map owns the first render; the picker would otherwise choose a default map
+    // before the debounced route-to-store sync and write that default back to the URL.
+    syncImmediately: routeView.value === 'maps' && Boolean(getQueryString(route.query.map)),
     onRouteToStore: (values) => {
       const primaryView = resolvePrimaryViewFromRoute(routeView.value);
       syncViewsFromRoute(preferencesStore, primaryView, values.status);
