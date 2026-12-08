@@ -119,6 +119,7 @@
               :aria-label="$t('settings.tabs.imports')"
             >
               <DataManagementCard view="imports" :session="dataManagementSession" />
+              <RaidPositionSettingsCard />
             </section>
             <section
               v-if="visitedTabs['backup-restore']"
@@ -169,6 +170,7 @@
   import MapSettingsCard from '@/features/settings/MapSettingsCard.vue';
   import PrestigeCard from '@/features/settings/PrestigeCard.vue';
   import ProfileSharingCard from '@/features/settings/ProfileSharingCard.vue';
+  import RaidPositionSettingsCard from '@/features/settings/RaidPositionSettingsCard.vue';
   import ResetProgressCard from '@/features/settings/ResetProgressCard.vue';
   import SkillsCard from '@/features/settings/SkillsCard.vue';
   import TaskDisplayCard from '@/features/settings/TaskDisplayCard.vue';

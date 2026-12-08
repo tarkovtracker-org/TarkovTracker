@@ -63,7 +63,7 @@
 </template>
 <script setup lang="ts">
   import GameModeBadge from '@/components/GameModeBadge.vue';
-  import { GAME_MODE_VALUES, getGameModeLabel, type GameMode } from '@/utils/constants';
+  import { TRACKING_GAME_MODES, getGameModeLabel, type GameMode } from '@/utils/constants';
   import {
     EFT_QUEST_STATES,
     isInvalidEftLogCutoff,
@@ -105,10 +105,10 @@
   const modeCount = (mode: EftQuestEventMode) =>
     detectedEvents.value.filter((event) => event.mode === mode).length;
   const detectedModes = computed(() =>
-    ([...GAME_MODE_VALUES, 'unknown'] as const).filter((mode) => modeCount(mode) > 0)
+    ([...TRACKING_GAME_MODES, 'unknown'] as const).filter((mode) => modeCount(mode) > 0)
   );
   const cutoffModes = computed(() =>
-    GAME_MODE_VALUES.filter(
+    TRACKING_GAME_MODES.filter(
       (mode) =>
         (props.modelValue.modes.includes(mode) &&
           (modeCount(mode) > 0 || props.modelValue.since[mode] !== undefined)) ||

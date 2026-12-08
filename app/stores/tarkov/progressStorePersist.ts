@@ -19,7 +19,7 @@ import {
 import { hasRetainableModeProgress } from '@/stores/tarkov/progressMerge';
 import { relieveProgressStoragePressure } from '@/stores/tarkov/storageQuota';
 import { saveSupersededProgressCopy } from '@/stores/tarkov/supersededProgress';
-import { ACTIVE_SEASON_NUMBER, GAME_MODES } from '@/utils/constants';
+import { ACTIVE_SEASON_NUMBER, GAME_MODES, getTrackingGameMode } from '@/utils/constants';
 import { logger } from '@/utils/logger';
 import { sanitizeOwnedUserState } from '@/utils/progressSanitizers';
 import { STORAGE_KEYS } from '@/utils/storageKeys';
@@ -147,7 +147,7 @@ const deserialize = (value: string): UserState => {
     const restored = restoreScopedState(value);
     if (getCurrentSupabaseUserId() === null)
       progressStorageSerializer.reset(parsePersistedProgressState(value, null));
-    return restored;
+    return { ...restored, currentGameMode: getTrackingGameMode(restored.currentGameMode) };
   } catch (e) {
     logger.error('[TarkovStore] Error deserializing localStorage:', e);
     return structuredClone(defaultState);

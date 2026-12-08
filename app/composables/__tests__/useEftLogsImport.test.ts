@@ -6,6 +6,16 @@ import * as logFileReader from '@/utils/eftLogFileReader';
 import { EftLogImportBudgetError } from '@/utils/eftLogImportBudget';
 import type { Task } from '@/types/tarkov';
 import type { GameMode } from '@/utils/constants';
+const tracking = vi.hoisted(() => ({ seasonalOpen: true }));
+vi.mock('@/utils/constants', async (importOriginal) => {
+  const constants = await importOriginal<typeof import('@/utils/constants')>();
+  return {
+    ...constants,
+    get TRACKING_GAME_MODES() {
+      return tracking.seasonalOpen ? constants.GAME_MODE_VALUES : constants.TRACKING_GAME_MODES;
+    },
+  };
+});
 const metadataStore: { tasks: Task[] } = {
   tasks: [{ id: '61604635c725987e815b1a46' }],
 };
@@ -1104,7 +1114,11 @@ describe('expanded log import', () => {
     expect(tarkovStore.setTaskComplete).toHaveBeenCalledTimes(1);
     expect(tarkovStore.switchGameMode).not.toHaveBeenCalled();
   });
-  it('imports a current Seasonal notification and restores the original mode', async () => {
+  it.each([true, false])('handles Seasonal log events when tracking is open: %s', async (open) => {
+    tracking.seasonalOpen = open;
+    onTestFinished(() => {
+      tracking.seasonalOpen = true;
+    });
     const importer = await loadComposable();
     const session = `${seasonDay.replaceAll('-', '.')}_10-00-00_1.1.0.1.46911`;
     const archive = zipSync({
@@ -1116,6 +1130,12 @@ describe('expanded log import', () => {
       ),
     });
     await importer.parseFile(new File([new Uint8Array(archive)], 'Logs.zip'));
+    if (!open) {
+      await importer.confirmImport('seasonal');
+      expect(tarkovStore.switchGameMode).not.toHaveBeenCalled();
+      expect(tarkovStore.setTaskComplete).not.toHaveBeenCalled();
+      return;
+    }
     expect(importer.previewData.value?.matchedTaskIdsByMode.seasonal).toEqual([
       '61604635c725987e815b1a46',
     ]);

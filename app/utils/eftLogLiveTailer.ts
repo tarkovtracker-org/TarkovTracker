@@ -23,6 +23,7 @@ import {
   type EftLiveRaid,
   type EftRaidLogSignal,
 } from '@/utils/eftLogRaidParser';
+import { createEftRaidServerEvidence } from '@/utils/eftRaidServerEvidence';
 export interface EftLogLiveTailTickResult {
   currentRaid: EftLiveRaid | null;
   sessionName: string | null;
@@ -160,15 +161,17 @@ export function createEftLogLiveTailer(options: EftLogLiveTailerOptions = {}) {
   let raidTracker = createEftRaidLogTracker(raidCutoff);
   let currentRaid: EftLiveRaid | null = null;
   const raidSignals: EftRaidLogSignal[] = [];
+  const serverEvidence = createEftRaidServerEvidence();
   function resetRaid(cutoff = raidCutoff) {
     if (cutoff !== raidCutoff) raidEvidenceSince = cutoff;
     raidCutoff = cutoff;
     raidTracker = createEftRaidLogTracker(raidCutoff);
     currentRaid = null;
     raidSignals.length = 0;
+    serverEvidence.clear();
   }
   function queueRaidSignals(text: string) {
-    for (const signal of readEftRaidLogSignals(text)) {
+    for (const signal of readEftRaidLogSignals(text, serverEvidence.observe)) {
       if (signal.at >= raidEvidenceSince) raidSignals.push(signal);
     }
   }
@@ -264,6 +267,7 @@ export function createEftLogLiveTailer(options: EftLogLiveTailerOptions = {}) {
     const previous = sessions[previousIndex];
     if (previous) {
       const drained = await readSession(previous, tickOptions);
+      serverEvidence.clear();
       if (
         drained.newEvents.length ||
         (!tickOptions.preferredAccountId && drained.hasMultipleAccounts)
@@ -306,6 +310,7 @@ export function createEftLogLiveTailer(options: EftLogLiveTailerOptions = {}) {
       if (state.raidSource) queueRaidSignals(state.parser.peekPending());
     }
     currentRaid = raidTracker.update(raidSignals.splice(0));
+    serverEvidence.reconcile(raidTracker.currentCandidate() ?? raidTracker.pendingCandidate());
     const result = summarizeSession(bytesRead, preferredAccountId, tickOptions);
     pendingRead = false;
     return result;
@@ -407,6 +412,8 @@ export function createEftLogLiveTailer(options: EftLogLiveTailerOptions = {}) {
     tick,
     reset,
     resetRaid: () => resetRaid(Date.now()),
+    setServerDetailsEnabled: serverEvidence.setEnabled,
+    getServerEndpoint: () => serverEvidence.get(raidTracker.currentCandidate()),
     acknowledge,
     getSeenEventKeys: () => [...seenEventKeys],
   };

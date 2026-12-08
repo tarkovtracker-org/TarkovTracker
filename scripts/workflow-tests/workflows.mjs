@@ -251,8 +251,10 @@ test('path selection applies to pull requests only; pushes, forks and Deno check
   const classify = workflowStep(jobBlock(ci, 'changes'), 'Classify changes');
   // Shadow mode ended once the rollout evidence in docs/workflow-automation.md was captured.
   assert.doesNotMatch(classify, /--shadow/);
-  assert.match(classify, /elif \[ "\$EVENT_NAME" != "pull_request" \]; then\n\s+args\+=\(--full\)/);
-  assert.match(ci, /args\+=\(--full\)/);
+  assert.match(
+    classify,
+    /elif \[ "\$EVENT_NAME" != "pull_request" \]; then\n\s+args\+=\(--full\)\n\s+else\n\s+args\+=\(--pull-request\)/
+  );
   assert.match(ci, /vitest run --coverage --shard=/);
   assert.match(ci, /run: pnpm run test:deno$/m);
   assert.match(ci, /github.event.pull_request.head.repo.fork != true/);
@@ -368,9 +370,15 @@ test('CI job-level full gates match the classifier manifest', () => {
   const alphabetical = (left, right) => left.localeCompare(right);
   // `validate` is gated on full OR preview so translation-only pull requests still build.
   const expected = fullJobs
-    .filter((job) => !reduced.includes(job) && job !== 'validate')
+    .filter((job) => !reduced.includes(job) && !['validate', 'supabase-db'].includes(job))
     .toSorted(alphabetical);
   assert.deepEqual(gated.toSorted(alphabetical), expected);
+  const database = jobs.find((match) => match[1] === 'supabase-db')[2];
+  assert.match(database, /^ {4}if: needs\.changes\.outputs\.supabase_db != 'false'$/m);
+  assert.match(
+    jobBlock(read('.github/workflows/ci.yml'), 'changes'),
+    /supabase_db: \$\{\{ steps\.plan\.outputs\.supabase_db \}\}/
+  );
   const validate = jobs.find((match) => match[1] === 'validate')[2];
   assert.match(
     validate,

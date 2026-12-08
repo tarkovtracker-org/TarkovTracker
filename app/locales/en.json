@@ -310,7 +310,14 @@
     "manage_supporter": "Manage Supporter",
     "log_sync": {
       "title": "EFT Log Sync",
-      "indicator_aria": "EFT Log Sync: {status}",
+      "combined_title": "EFT Live Sync",
+      "indicator_aria": "EFT Live Sync: {status}",
+      "summary_logs": "Logs: {status}",
+      "summary_position": "Position: {status}",
+      "active_raid": "In raid: {map}",
+      "unlinked_hint": "Link your EFT Logs folder to auto-sync quests and detect your active raid map.",
+      "choose_logs_folder": "Choose logs folder",
+      "open_maps": "Open maps",
       "resume_short": "Resume",
       "resume_button": "Resume Live Sync",
       "permission_required_body": "Folder access needs a quick confirmation to resume automatic log syncing.",
@@ -323,12 +330,26 @@
       "manage_in_settings": "Settings",
       "status": {
         "unlinked": "Not linked",
+        "unsupported": "Unavailable",
         "paused": "Paused",
         "needs_permission": "Permission needed",
+        "connecting": "Connecting",
         "watching": "Live",
         "syncing": "Syncing",
         "needs_review": "Needs review",
         "error": "Error"
+      },
+      "screenshots": {
+        "permission_required_body": "Folder access needs a quick confirmation to resume screenshot position tracking.",
+        "resume_button": "Resume position tracking",
+        "unlinked_hint": "Connect your Tarkov Screenshots folder to track your live in-raid position on maps.",
+        "toggle_label": "Screenshot watcher",
+        "change_folder": "Change folder"
+      },
+      "auto_switch": {
+        "needs_logs": "Enable Live Log Sync so TarkovTracker can detect your raid map.",
+        "needs_screenshots": "Enable the Screenshot watcher so in-game screenshots can trigger map switching.",
+        "needs_both": "Enable both Live Log Sync and the Screenshot watcher for screenshot-triggered map switching."
       }
     }
   },
@@ -1005,6 +1026,27 @@
     },
     "tooltip_density": "Tooltips",
     "map_settings": "Map settings",
+    "raid_server": {
+      "title": "Raid server",
+      "privacy": "Off by default. Turn this on before matchmaking. If you already started matchmaking, wait for the raid after that. Server details are read from your logs on this device. TarkovTracker does not upload or save your raid server data. Keep details closed when sharing your screen.",
+      "enable": "Show server details for new raids",
+      "disable": "Turn off server details",
+      "awaiting": "Waiting for your next raid",
+      "looking_up": "Estimating the server area…",
+      "unknown": "Server area unknown",
+      "local": "Local raid",
+      "estimated": "Estimated endpoint area: {place}",
+      "us_west": "US West",
+      "us_midwest": "US Midwest",
+      "us_south": "US South",
+      "us_northeast": "US Northeast",
+      "attribution": "IP Geolocation by DB-IP",
+      "reveal_ip": "Reveal IP and port",
+      "hide_ip": "Hide IP and port",
+      "copy_endpoint": "Copy IP and port",
+      "copied": "IP and port copied",
+      "copy_failed": "Unable to copy IP and port"
+    },
     "raid_position": {
       "title": "In-raid position",
       "instructions": "Connect Tarkov’s Screenshots folder and use the in-game screenshot key to update your position.",
@@ -1026,7 +1068,7 @@
       "auto_switch_off": "Off",
       "auto_switch_raid_start": "When a raid starts",
       "auto_switch_screenshot": "When I take a screenshot",
-      "auto_switch_help": "Requires Live Log Sync. Screenshot mode also needs the Screenshots folder.",
+      "auto_switch_help": "Opens the raid map from Dashboard or Maps. Requires Live Log Sync; screenshot mode also needs the Screenshots folder.",
       "stop": "Stop tracking",
       "marker": "Your last screenshot position",
       "you": "You"
@@ -2782,6 +2824,20 @@
       "begin_deletion": "Begin Account Deletion"
     },
     "active_mode": "Active mode",
+    "raid_position": {
+      "cleanup": {
+        "title": "Screenshot cleanup",
+        "off": "Off. Screenshots stay in your folder so you can review them.",
+        "setup": "Set up automatic cleanup",
+        "warning": "Any new screenshot used to show your position on the map can be deleted, even a photo you wanted to keep. Deleted files do not go to the Recycle Bin. This setting turns off when you stop tracking, change folders, or reload.",
+        "enable": "Allow permanent deletion",
+        "active": "Automatic cleanup is on for this session. Leave the map open and visible. Starting next minute, new screenshots used on the map may be permanently deleted.",
+        "disable": "Turn off cleanup",
+        "error": "Cleanup is off. TarkovTracker could not get write access or remove a screenshot. Position tracking is still on."
+      },
+      "description": "Watch your Tarkov Screenshots folder to show your in-raid position and heading on maps, and optionally auto-switch maps with Live Log Sync.",
+      "default_path_label": "Default folder:"
+    },
     "app_preferences": {
       "title": "App Preferences"
     },
@@ -2889,6 +2945,9 @@
       "reset_seasonal_warning": "This will permanently delete all your Seasonal PvP progress for the active season. Your persistent PvP and PvE data will not be affected.",
       "reset_all_confirmation": "Are you sure you want to reset ALL your progress?",
       "reset_all_warning": "This will permanently delete ALL your progress for PvP, PvE, and Seasonal PvP modes. This action cannot be undone!",
+      "reset_permanent_data": "Reset PvP and PvE Data",
+      "reset_permanent_confirmation": "Reset your PvP and PvE progress?",
+      "reset_permanent_warning": "This permanently resets PvP and PvE progress. Your Seasonal PvP progress is kept.",
       "prestige_mode_warning": "Your current {mode} run will be archived, then its progression will reset for the next prestige level. Other modes are not affected.",
       "reset_confirm": "Reset Data",
       "export_description": "Download a backup of your progress data for PvP, PvE, and Seasonal PvP modes.",
@@ -2978,6 +3037,7 @@
       "superseded_copy_label_season": "{mode} season {season} · replaced {date}",
       "superseded_copy_summary": "Level {level} · {count} task | Level {level} · {count} tasks",
       "superseded_other_season": "This copy is from an earlier season, so it can be downloaded but not restored into the current season.",
+      "superseded_seasonal_paused": "You can download this copy while Seasonal tracking is paused.",
       "superseded_restore": "Restore",
       "superseded_restore_confirmation": "Replace your current {mode} progress ({current}) with this copy? Your current {mode} progress will be kept here as a recovery copy, and other modes are not changed.",
       "superseded_restore_confirm": "Replace {mode} progress",
@@ -3024,6 +3084,8 @@
     "reset_all": {
       "success_title": "All Data Reset",
       "success_description": "All your progress has been reset successfully.",
+      "permanent_success_title": "PvP and PvE Data Reset",
+      "permanent_success_description": "Your PvP and PvE progress has been reset.",
       "error_description": "Failed to reset data. Please try again."
     },
     "account_data": {
@@ -3402,6 +3464,8 @@
       "view_changing_quests": "View {count} changing quests",
       "scan_details_label": "Scan details",
       "live_sync": {
+        "unsupported_hint": "This browser doesn’t provide live folder access. For automatic quest sync and live map position, use desktop Chrome or another browser that supports it. Brave disables folder access by default.",
+        "unsupported_alternatives": "On Windows, {monitor} can sync supported quest completions with a read-write API token, but it won’t show your position on TarkovTracker maps. Manual log import still works.",
         "save_failed": "Quest progress could not be saved. Live sync will retry.",
         "sync_failed": "Live log sync failed. Try syncing again.",
         "toggle_label": "Live Auto-Sync",

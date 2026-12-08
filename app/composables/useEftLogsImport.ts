@@ -9,7 +9,7 @@ import { useMetadataStore } from '@/stores/useMetadata';
 import { useTarkovStore } from '@/stores/useTarkov';
 import {
   configuredTraderUnlockTaskIds,
-  GAME_MODE_VALUES,
+  TRACKING_GAME_MODES,
   isGameMode,
   type GameMode,
 } from '@/utils/constants';
@@ -361,8 +361,8 @@ export function useEftLogsImport(
   async function loadPreviewCatalogs(parsed: ParsedLogImport) {
     const modes = new Set<GameMode>();
     for (const event of parsed.events) {
-      if (event.mode === UNKNOWN_MODE) GAME_MODE_VALUES.forEach((mode) => modes.add(mode));
-      else modes.add(event.mode);
+      if (event.mode === UNKNOWN_MODE) TRACKING_GAME_MODES.forEach((mode) => modes.add(mode));
+      else if (TRACKING_GAME_MODES.includes(event.mode)) modes.add(event.mode);
     }
     return Promise.all(
       [...modes].map(async (mode) => {
@@ -589,7 +589,7 @@ export function useEftLogsImport(
     }
     if (!validateSelectedHistory(preview, targetMode)) return null;
     const taskSets = buildImportTaskSets(preview.events, targetMode, selection.value);
-    if (!GAME_MODE_VALUES.some((mode) => hasModeImports(taskSets, mode))) {
+    if (!TRACKING_GAME_MODES.some((mode) => hasModeImports(taskSets, mode))) {
       importError.value = t('settings.log_import.errors.empty_selection');
       analytics.failed('empty_selection');
       return null;

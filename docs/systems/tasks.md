@@ -50,25 +50,52 @@ each scan before checking again. It waits 1,500 ms when a scan finds 1,000 or mo
 coordinates and heading from the filename and uses the file's modified time to order captures
 created since folder access was granted. Image contents, filenames, and position stay on the
 device. The Maps document runs without [session replay](../architecture.md#environment-variables).
-The app shell keeps one watcher and Follow setting when the player visits other tracker pages.
-Switching game modes clears the marker without disconnecting the folder. With Live Log Sync,
-the current raid capture is hidden on other maps and reappears on the confirmed map until the raid
-ends. Without a confirmed raid map, changing maps clears the capture rather than showing it on a
-potentially unrelated map. Leaving and returning to the same map does not require folder access again.
-Watching stops when the player stops tracking or closes or reloads the app.
+The app shell keeps one watcher across tracker pages. **Follow my position** is saved in this
+browser and survives reloads, pauses, and reconnects. It only pans to an active raid position and
+does not start the watcher. Switching game modes clears the marker
+without disconnecting the folder. With Live Log Sync, the current raid capture is hidden on other
+maps and reappears on the confirmed map until the raid ends. Without a confirmed raid map, changing
+maps clears the capture rather than showing it on a potentially unrelated map. Leaving and returning
+to the same map does not require folder access again. When **Remember this folder in this browser**
+and the watcher toggle are enabled, app startup checks `queryPermission` on the saved handle: if
+`'granted'`, watching resumes automatically; if `'prompt'` or revoked (including `NotAllowedError`
+during scans), the watcher enters `needs_permission` with a 1-click resume prompt in the app bar,
+Maps toolbar, and Settings → Imports.
 
-Players can opt into **Remember this folder in this browser** before choosing their screenshots
-folder. TarkovTracker stores the browser's directory handle in local IndexedDB. **Reconnect** checks
-read permission when clicked and can open a browser permission prompt. If reading browser storage
-outlasts the click's permission window, **Allow read access** supplies a fresh click. Tracking starts
-after access is granted. **Forget folder** removes the saved handle while tracking is stopped.
+Players can opt into **Remember this folder in this browser** (enabled by default in the map
+control and always used by the app bar and Settings → Imports) before choosing their screenshots
+folder. TarkovTracker stores the browser's directory handle in local IndexedDB. **Reconnect** /
+**Resume position tracking** checks or requests read permission when clicked. **Stop tracking** /
+toggling the Screenshot watcher off pauses scanning and clears `v2_raid_position_watch_enabled`
+while keeping the saved folder handle. **Forget folder** stops tracking, clears the toggle, and
+removes the saved handle.
 
-Pick the raid map manually or opt into **Auto-switch map** under **In-raid position**. Live Log
-Sync must be connected to detect the map from a confirmed raid start. Choose to switch at the start
-or on the next in-raid screenshot, which also requires the Screenshots folder. It updates only the
-Maps view, leaves other pages alone, and catches up when the tab is visible. Map detection uses the
-game's location or scene path from the already-loaded catalog; screenshots are used only for the
-position. No logs, images, or coordinates are uploaded for this feature.
+Pick the raid map manually or opt into **Auto-switch map** under **In-raid position**, the unified
+app-bar Live Sync popover, or Settings → Imports. Live Log Sync must be connected to detect the map
+from a confirmed raid start. Choose to switch at the start or on the next in-raid screenshot, which
+also requires the Screenshots folder. Both the app bar and Settings surface readiness hints when the
+chosen mode needs an inactive watcher. It opens the raid map from Dashboard or switches the selected
+map in Maps. Other pages stay put, and the watcher catches up when the tab is visible. Map detection
+uses the game's location or scene path from the already-loaded catalog; screenshots are used only
+for the position. When Dashboard must open Maps in a new document to protect replay privacy,
+the same tab briefly keeps a one-time capture timestamp, a salted local file fingerprint, and its
+map/account/mode scope. Maps waits for a confirmed local account state, then re-reads that one
+capture only if the remembered folder is still authorized and the file fingerprint matches.
+The cursor expires after 30 seconds and contains no screenshot name or coordinates.
+No logs, images, or coordinates are uploaded for this feature.
+
+In Settings → Imports → In-raid position, **Screenshot cleanup** is off by default. Leave it off
+to review screenshots in Explorer. You can explicitly allow permanent deletion for the current
+tab's tracking session; the browser asks for write access separately. This does not use the Windows
+Recycle Bin. It applies only to fresh screenshots captured after opt-in and successfully plotted on
+a visible map. This can include screenshots you meant to keep. The filename records only the minute,
+so cleanup starts with the next full minute after you allow it and leave the map visible.
+Captures from earlier or hidden intervals and unreadable, changed, incomplete, or unplotted
+files are kept. Saving an old file again does not make it a new capture. When the clock repeats
+an hour and the filename cannot safely establish a fresh capture, the file is kept.
+Cleanup does not persist across reloads, folder changes, or stops. Write errors disable it without
+interrupting position tracking. The map's position control shows when cleanup is on and can turn it off.
+
 The **You** marker shows the position and heading from the last detected in-game screenshot. Its halo pulses when motion is enabled. Follow mode centers the map
 and switches floors when the position matches one selectable floor. Inline and fullscreen maps
 share the same session.
@@ -150,6 +177,24 @@ is not confused with the eye.
   (`useNeededItems` `allItems`).
 
 ## Canonical task progression
+
+### Raid server details
+
+On Maps, expand **Raid server** and opt in before entering matchmaking. This works only in the tab
+that owns Live Log Sync. Turning on Streamer Mode, closing details, leaving Maps, or
+stopping Live Log Sync disables the session-only opt-in. The exact IPv4 address and
+port are hidden until revealed. Copy IP and port does not reveal it on screen. Closing the
+details clears the endpoint; the tracker does not save it, send it to another tab,
+or submit it to a geolocation or analytics service. Maps is excluded from session replay.
+
+The fixed, same-origin DB-IP Lite asset is downloaded only on the first eligible
+online raid after opting in. It estimates country, with US Census region where the
+source has a recognized state. The result describes the logged network endpoint,
+not necessarily an official matchmaking region, physical datacenter, or measured ping.
+Uncertain or unavailable results display **Server area unknown**.
+
+Source, attribution, and reproducible updates are documented in
+[\`scripts/raid-server/README.md\`](../../scripts/raid-server/README.md).
 
 ### Server-side start requirements
 

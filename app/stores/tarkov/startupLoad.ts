@@ -38,7 +38,12 @@ import {
   taskAliasesForMode,
 } from '@/stores/tarkov/taskIdentityProgress';
 import { delay } from '@/utils/async';
-import { GAME_MODES, GAME_MODE_VALUES, type GameMode } from '@/utils/constants';
+import {
+  GAME_MODES,
+  GAME_MODE_VALUES,
+  getTrackingGameMode,
+  type GameMode,
+} from '@/utils/constants';
 import { logger } from '@/utils/logger';
 import { isProgressPayloadTooLarge } from '@/utils/progressPayload';
 import {
@@ -127,7 +132,7 @@ const ensureCurrent = (ctx: StartupLoadContext): void => {
 };
 const assignProgress = (store: ProgressStore, next: UserState): void =>
   store.$patch((state) => {
-    state.currentGameMode = next.currentGameMode;
+    state.currentGameMode = getTrackingGameMode(next.currentGameMode);
     state.gameEdition = next.gameEdition;
     state.tarkovUid = next.tarkovUid;
     state.pvp = next.pvp;
@@ -547,7 +552,8 @@ const mergeWithRemote = async (
   local: LocalProgress,
   remote: RemoteProgress
 ): Promise<Resolution | null> => {
-  const resolved = resolveAgainstRemote(local, remote, ctx.taskIdAliases);
+  const merged = resolveAgainstRemote(local, remote, ctx.taskIdAliases);
+  const resolved = { ...merged, currentGameMode: getTrackingGameMode(merged.currentGameMode) };
   if (!archiveDisplacedProgress(ctx.userId, local.state, remote.state, resolved)) return null;
   const evictions = startupEvictionPass(local, remote, resolved, ctx.taskIdAliases);
   let needsRemoteCleanup = remoteHadDeprecatedData(remote);
@@ -565,14 +571,15 @@ const mergeWithRemote = async (
 };
 const adoptRemote = (ctx: StartupResolutionContext, remote: RemoteProgress): Resolution => {
   logger.debug('[TarkovStore] Loading data from Supabase (user exists in DB)');
-  const next = reconcileUserTaskIdentities(
+  const reconciled = reconcileUserTaskIdentities(
     remote.state,
     ctx.taskIdAliases,
     remoteConfirmationEvidence(remote)
   );
+  const next = { ...reconciled, currentGameMode: getTrackingGameMode(reconciled.currentGameMode) };
   acceptRemote(ctx, remote, ctx.store.$state, next);
   ctx.store.$patch((state) => {
-    state.currentGameMode = next.currentGameMode ?? state.currentGameMode;
+    state.currentGameMode = next.currentGameMode;
     state.gameEdition = next.gameEdition ?? state.gameEdition;
     if (Object.prototype.hasOwnProperty.call(next, 'tarkovUid')) state.tarkovUid = next.tarkovUid;
     state.pvp = next.pvp ?? state.pvp;

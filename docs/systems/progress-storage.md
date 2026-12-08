@@ -6,7 +6,7 @@ Part of the [systems spec](./README.md): summary, flow, files, and invariants pe
 
 **Summary.** Persistent PvP, PvE, and numbered Seasonal PvP progress share one normalized table.
 `user_game_mode_progress` has primary key `(user_id, game_mode, season_number)`; PvP and PvE use
-season `0`, while Seasonal uses the active positive season number. Season 1 is active. The
+season `0`, while Seasonal uses the active positive season number. The
 `user_progress` row holds account-wide metadata and the accepted client account-clock contract.
 See [legacy retirement](../runbook.md#legacy-pvppve-storage-retirement) for the normalized-reader support boundary.
 
@@ -20,6 +20,10 @@ See [legacy retirement](../runbook.md#legacy-pvppve-storage-retirement) for the 
    background/direct saves compare baselines after earlier writes settle. Matching echoes leave
    pending saves intact. New session, progress or metadata can stop pending split batches.
    See [sync and retry](progress-sync.md#payload-size-and-rejected-saves) for request bounds.
+   Between seasons, `private.seasonal_tracking_open()` closes Seasonal writes while the last
+   season remains readable. Mixed syncs skip Seasonal entries and fall back from Seasonal to PvP.
+   The app's `TRACKING_GAME_MODES` controls tracking and import destinations. Follow the
+   [Seasonal Rollover runbook](../runbook.md#seasonal-rollover) to reopen tracking.
 3. The Tarkov UID link uses its own final savepoint. On a duplicate link, progress commits,
    the stored UID remains and `tarkov_uid_conflict` corrects UI, startup and remaining batch
    metadata. Abandoned previews and session changes fence completions.

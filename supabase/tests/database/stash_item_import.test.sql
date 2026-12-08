@@ -1,4 +1,10 @@
 BEGIN;
+
+-- Exercise the in-season contract inside this test transaction.
+CREATE OR REPLACE FUNCTION private.seasonal_tracking_open()
+RETURNS boolean LANGUAGE sql STABLE SET search_path = ''
+AS $$ SELECT true $$;
+
 SELECT no_plan();
 
 INSERT INTO auth.users (id, email) VALUES
