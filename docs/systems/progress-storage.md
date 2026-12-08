@@ -22,8 +22,8 @@ See [legacy retirement](../runbook.md#legacy-pvppve-storage-retirement) for the 
    See [sync and retry](progress-sync.md#payload-size-and-rejected-saves) for request bounds.
    Between seasons, `private.seasonal_tracking_open()` closes Seasonal writes while the last
    season remains readable. Mixed syncs skip Seasonal entries and fall back from Seasonal to PvP.
-   The app's `TRACKING_GAME_MODES` controls tracking and import destinations. Reopen after the
-   database and app agree on the next season number and the new catalog is ready.
+   The app's `TRACKING_GAME_MODES` controls tracking and import destinations. Follow the
+   [Seasonal Rollover runbook](../runbook.md#seasonal-rollover) to reopen tracking.
 3. The Tarkov UID link uses its own final savepoint. On a duplicate link, progress commits,
    the stored UID remains and `tarkov_uid_conflict` corrects UI, startup and remaining batch
    metadata. Abandoned previews and session changes fence completions.
