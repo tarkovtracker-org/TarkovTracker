@@ -52,9 +52,7 @@
           :badge-color="logsPresentation.badgeColor"
           :active-raid-map-name="activeRaidMapName"
         />
-        <p v-if="!liveSync.supported" class="text-warning-300 text-xs">
-          {{ t('settings.log_import.live_sync.unsupported_hint') }}
-        </p>
+        <EftFolderAccessHint v-else @navigate="open = false" />
         <template v-if="raidSupported">
           <div v-if="liveSync.supported" class="border-surface-800 border-t" />
           <AppBarRaidPositionSection :session="raidPosition!" />
@@ -85,6 +83,7 @@
 </template>
 <script setup lang="ts">
   import { useMounted } from '@vueuse/core';
+  import EftFolderAccessHint from '@/features/settings/EftFolderAccessHint.vue';
   import AppBarLogsSection from '@/shell/AppBarLogsSection.vue';
   import AppBarMapAutoSwitchSection from '@/shell/AppBarMapAutoSwitchSection.vue';
   import AppBarRaidPositionSection from '@/shell/AppBarRaidPositionSection.vue';

@@ -108,7 +108,9 @@ const createWrapper = (open = false) =>
   mount(AppBarLogSyncIndicator, {
     props: { open },
     global: {
+      mocks: { $t: (key: string) => key },
       stubs: {
+        'i18n-t': { template: '<p><slot name="monitor" /></p>' },
         AppTooltip: { template: '<div><slot /></div>' },
         NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' },
         UBadge: { template: '<span><slot /></span>' },
@@ -195,6 +197,7 @@ describe('AppBarLogSyncIndicator', () => {
     expect(trigger.find('[data-testid="app-bar-logs-indicator"]').exists()).toBe(true);
     expect(trigger.find('[data-testid="app-bar-raid-position-indicator"]').exists()).toBe(true);
     expect(wrapper.text()).toContain('settings.log_import.live_sync.unsupported_hint');
+    expect(wrapper.find('a[href="/resources/tarkovmonitor"]').exists()).toBe(true);
     expect(wrapper.find('[data-testid="app-bar-log-sync-choose"]').exists()).toBe(false);
     expect(wrapper.find('[data-testid="app-bar-raid-position-choose"]').exists()).toBe(false);
     expect(wrapper.find('a[href="/settings#imports"]').exists()).toBe(true);

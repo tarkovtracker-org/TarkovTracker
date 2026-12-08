@@ -147,9 +147,7 @@
           {{ $t('settings.log_import.allow_every_visit_tip') }}
         </p>
       </div>
-      <p v-else class="text-warning-300 text-xs">
-        {{ $t('settings.log_import.live_sync.unsupported_hint') }}
-      </p>
+      <EftFolderAccessHint v-else />
       <p class="text-surface-400 text-xs">
         {{ $t('settings.log_import.dropzone_hint') }}
         <button
@@ -168,6 +166,7 @@
   </div>
 </template>
 <script setup lang="ts">
+  import EftFolderAccessHint from '@/features/settings/EftFolderAccessHint.vue';
   import type { EftLogLiveSyncStatus } from '@/stores/useEftLogLiveSyncStore';
   const props = defineProps<{
     disabled?: boolean;
