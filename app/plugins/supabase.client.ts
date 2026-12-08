@@ -282,9 +282,10 @@ export default defineNuxtPlugin({
       return false;
     };
     const hydrateFromSession = (session: { user?: User } | null, definitive = true) => {
+      if (!definitive) return;
       currentSession = session as Session | null;
       hydrateUserFromSession(user, session?.user ?? null);
-      if (definitive) sessionHydrated.value = true;
+      sessionHydrated.value = true;
       if (session && window.location.hash.includes('access_token')) {
         window.history.replaceState(null, '', window.location.pathname + window.location.search);
         logger.debug('[Supabase] Cleaned OAuth hash from URL');

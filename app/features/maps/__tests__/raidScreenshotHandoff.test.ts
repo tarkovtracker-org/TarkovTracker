@@ -53,6 +53,14 @@ describe('raid screenshot handoff cursor', () => {
     vi.advanceTimersByTime(30_000);
     expect(sessionStorage.getItem(key)).toBeNull();
   });
+  it.each([undefined, { ...cursor.proof, digest: 'not-a-digest' }])(
+    'consumes a cursor without a valid proof: %j',
+    (proof) => {
+      sessionStorage.setItem(key, JSON.stringify({ ...cursor, proof }));
+      expect(takeRaidScreenshotHandoff()).toBeUndefined();
+      expect(sessionStorage.getItem(key)).toBeNull();
+    }
+  );
   it('consumes malformed input without starting a restore', () => {
     sessionStorage.setItem(key, '{');
     expect(takeRaidScreenshotHandoff()).toBeUndefined();

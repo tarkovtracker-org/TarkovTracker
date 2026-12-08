@@ -175,6 +175,25 @@ describe('supabase plugin', () => {
       })
     );
   });
+  it('keeps a confirmed account on inconclusive null events but honors explicit sign-out', async () => {
+    const { getAuthStateChangeCallback } = createClientMock('known-owner');
+    const plugin = (await import('@/plugins/supabase.client')).default;
+    const result = (await plugin.setup?.(
+      {} as Parameters<NonNullable<typeof plugin.setup>>[0]
+    )) as SupabasePluginProvide;
+    const { supabase } = result.provide;
+    const authEvent = getAuthStateChangeCallback();
+    expect(authEvent).not.toBeNull();
+    expect(supabase.user.id).toBe('known-owner');
+    authEvent!('INITIAL_SESSION', null);
+    expect(supabase.user.id).toBe('known-owner');
+    expect(supabase.user.loggedIn).toBe(true);
+    expect(supabase.sessionHydrated).toBe(true);
+    authEvent!('SIGNED_OUT', null);
+    expect(supabase.user.id).toBeNull();
+    expect(supabase.user.loggedIn).toBe(false);
+    expect(supabase.sessionHydrated).toBe(true);
+  });
   it('bounds readiness and auth actions when the initial session read never settles', async () => {
     vi.useFakeTimers();
     try {
