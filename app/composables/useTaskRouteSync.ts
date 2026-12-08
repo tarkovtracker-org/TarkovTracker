@@ -141,6 +141,11 @@ export function useTaskRouteSync({
   });
   return useRouteFilters<TaskRouteParams>({
     configs: TASK_ROUTE_CONFIGS,
+    // Existing task pages are reused across their view routes. When the URL picks a
+    // map, apply all incoming filters before the map picker can choose its default.
+    applyRouteImmediately: () =>
+      routeView.value === 'maps' && Boolean(getQueryString(route.query.map)),
+    extraRouteSources: [routeView],
     onRouteToStore: (values) => {
       const primaryView = resolvePrimaryViewFromRoute(routeView.value);
       syncViewsFromRoute(preferencesStore, primaryView, values.status);

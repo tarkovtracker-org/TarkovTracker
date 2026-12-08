@@ -71,10 +71,16 @@ Pick the raid map manually or opt into **Auto-switch map** under **In-raid posit
 app-bar Live Sync popover, or Settings → Imports. Live Log Sync must be connected to detect the map
 from a confirmed raid start. Choose to switch at the start or on the next in-raid screenshot, which
 also requires the Screenshots folder. Both the app bar and Settings surface readiness hints when the
-chosen mode needs an inactive watcher. It updates only the Maps view, leaves other pages alone, and
-catches up when the tab is visible. Map detection uses the game's location or scene path from the
-already-loaded catalog; screenshots are used only for the position. No logs, images, or coordinates
-are uploaded for this feature.
+chosen mode needs an inactive watcher. It opens the raid map from Dashboard or switches the selected
+map in Maps. Other pages stay put, and the watcher catches up when the tab is visible. Map detection
+uses the game's location or scene path from the already-loaded catalog; screenshots are used only
+for the position. When Dashboard must open Maps in a new document to protect replay privacy,
+the same tab briefly keeps a one-time capture timestamp, a salted local file fingerprint, and its
+map/account/mode scope. Maps waits for a confirmed local account state, then re-reads that one
+capture only if the remembered folder is still authorized and the file fingerprint matches.
+The cursor expires after 30 seconds and contains no screenshot name or coordinates.
+No logs, images, or coordinates are uploaded for this feature.
+
 In Settings → Imports → In-raid position, **Screenshot cleanup** is off by default. Leave it off
 to review screenshots in Explorer. You can explicitly allow permanent deletion for the current
 tab's tracking session; the browser asks for write access separately. This does not use the Windows
@@ -168,6 +174,24 @@ is not confused with the eye.
   (`useNeededItems` `allItems`).
 
 ## Canonical task progression
+
+### Raid server details
+
+On Maps, expand **Raid server** and opt in before entering matchmaking. This works only in the tab
+that owns Live Log Sync. Turning on Streamer Mode, closing details, leaving Maps, or
+stopping Live Log Sync disables the session-only opt-in. The exact IPv4 address and
+port are hidden until revealed. Copy IP and port does not reveal it on screen. Closing the
+details clears the endpoint; the tracker does not save it, send it to another tab,
+or submit it to a geolocation or analytics service. Maps is excluded from session replay.
+
+The fixed, same-origin DB-IP Lite asset is downloaded only on the first eligible
+online raid after opting in. It estimates country, with US Census region where the
+source has a recognized state. The result describes the logged network endpoint,
+not necessarily an official matchmaking region, physical datacenter, or measured ping.
+Uncertain or unavailable results display **Server area unknown**.
+
+Source, attribution, and reproducible updates are documented in
+[\`scripts/raid-server/README.md\`](../../scripts/raid-server/README.md).
 
 ### Server-side start requirements
 

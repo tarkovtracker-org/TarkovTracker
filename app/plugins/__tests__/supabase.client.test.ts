@@ -160,6 +160,7 @@ describe('supabase plugin', () => {
       },
     });
     const result = (await setupPromise) as SupabasePluginProvide | undefined;
+    expect(result?.provide.supabase.sessionHydrated).toBe(true);
     expect(result?.provide.supabase.user.id).toBe('user-1');
     expect(result?.provide.supabase.user.loggedIn).toBe(true);
     expect(mockCreateClient).toHaveBeenCalledWith(
@@ -173,6 +174,24 @@ describe('supabase plugin', () => {
         }),
       })
     );
+  });
+  it('keeps a confirmed account on inconclusive null events but honors explicit sign-out', async () => {
+    const { getAuthStateChangeCallback } = createClientMock('known-owner');
+    const plugin = (await import('@/plugins/supabase.client')).default;
+    const result = await plugin.setup?.({} as Parameters<NonNullable<typeof plugin.setup>>[0]);
+    const supabase = result?.provide?.supabase;
+    if (!supabase) throw new Error('Supabase provider was not installed');
+    const authEvent = getAuthStateChangeCallback();
+    expect(authEvent).not.toBeNull();
+    expect(supabase.user.id).toBe('known-owner');
+    authEvent!('INITIAL_SESSION', null);
+    expect(supabase.user.id).toBe('known-owner');
+    expect(supabase.user.loggedIn).toBe(true);
+    expect(supabase.sessionHydrated).toBe(true);
+    authEvent!('SIGNED_OUT', null);
+    expect(supabase.user.id).toBeNull();
+    expect(supabase.user.loggedIn).toBe(false);
+    expect(supabase.sessionHydrated).toBe(true);
   });
   it('bounds readiness and auth actions when the initial session read never settles', async () => {
     vi.useFakeTimers();
@@ -198,6 +217,7 @@ describe('supabase plugin', () => {
       });
       await vi.advanceTimersByTimeAsync(8000);
       await expect(readyPromise).resolves.toBeNull();
+      expect(result?.provide.supabase.sessionHydrated).toBe(false);
       await expect(signInPromise).resolves.toEqual({ provider: 'github', url: null });
       expect(getSession).toHaveBeenCalledTimes(2);
       expect(signInWithOAuth).toHaveBeenCalledTimes(1);
