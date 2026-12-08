@@ -491,6 +491,7 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
   }
   function discardCancelledRead(reader: EftLogLiveTailer, sessionName: string | null) {
     if (tailer !== reader) return;
+    setServerDetailsEnabled(false);
     // The cursor advanced, but the cancelled tick did not queue its events.
     tailer = null;
     resumeSessionName = sessionName;
@@ -505,6 +506,7 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
       holdForReview(result, 'multiple_accounts');
       return false;
     }
+    if (result.currentRaid !== currentRaid.value) serverEndpoint.value = null;
     currentRaid.value = folder.prefs.value.liveSyncEnabled ? result.currentRaid : null;
     raidSessionName = currentRaid.value ? result.sessionName : null;
     resumeSessionName = null;
@@ -516,6 +518,9 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
   function acceptServerEndpoint(reader: EftLogLiveTailer) {
     serverEndpoint.value =
       serverDetailsEnabled.value && currentRaid.value ? reader.getServerEndpoint() : null;
+  }
+  function cancelServerDetailsAfterFlush(reader: EftLogLiveTailer) {
+    if (tailer === reader) setServerDetailsEnabled(false);
   }
   async function processTick(handle: EftLogsDirectoryHandle, ownership: TickOwnership) {
     const { ownsSession } = ownership;
@@ -533,9 +538,9 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
       setServerDetailsEnabled(false);
       return;
     }
-    acceptServerEndpoint(activeTailer);
     await flushEvents(ownership);
-    if (!ownsSession()) return;
+    if (!ownsSession()) return cancelServerDetailsAfterFlush(activeTailer);
+    acceptServerEndpoint(activeTailer);
     status.value = folder.prefs.value.liveSyncEnabled ? 'watching' : 'paused';
     reviewReason.value = null;
     publishState();

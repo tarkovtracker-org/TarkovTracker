@@ -61,7 +61,12 @@ describe('private raid server details', () => {
     server.value = { ip: '198.51.100.42', port: 31337 };
     await flushPromises();
     expect(wrapper.text()).not.toContain('198.51.100.42');
-    expect(wrapper.text()).toContain('maps.raid_server.us_west');
+    expect(wrapper.get('p[role="status"]').text()).toContain('maps.raid_server.us_west');
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal('navigator', { clipboard: { writeText } });
+    await wrapper.findAll('button')[2]!.trigger('click');
+    expect(writeText).toHaveBeenCalledExactlyOnceWith('198.51.100.42:31337');
+    expect(wrapper.text()).not.toContain('198.51.100.42');
     await wrapper.findAll('button')[1]!.trigger('click');
     expect(wrapper.text()).toContain('198.51.100.42:31337');
     details.element.open = false;

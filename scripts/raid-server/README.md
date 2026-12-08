@@ -1,5 +1,9 @@
 # Refresh the browser raid server region index
 
+| File                       | Purpose                                          | Run by                                      |
+| -------------------------- | ------------------------------------------------ | ------------------------------------------- |
+| `build-ip-region-index.py` | Derive a compressed IPv4 country/US region asset | Maintainer, manually with the command below |
+
 The input is the [DB-IP IP to City Lite monthly CSV archive](https://db-ip.com/db/download/ip-to-city-lite),
 licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). See the
 [asset notice](../../public/licenses/raid-server-region.md) and the link displayed on Maps.

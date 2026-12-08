@@ -16,13 +16,15 @@
           t(liveSync.serverDetailsEnabled ? 'maps.raid_server.disable' : 'maps.raid_server.enable')
         }}
       </UButton>
-      <p class="text-surface-100">{{ liveSync.serverDetailsEnabled ? statusLabel : '' }}</p>
+      <p class="text-surface-100" role="status">
+        {{ liveSync.serverDetailsEnabled ? statusLabel : '' }}
+      </p>
       <div v-if="endpoint" class="flex flex-wrap items-center gap-2">
         <UButton size="xs" color="neutral" variant="soft" @click="revealed = !revealed">
           {{ t(revealed ? 'maps.raid_server.hide_ip' : 'maps.raid_server.reveal_ip') }}
         </UButton>
-        <UButton size="xs" color="neutral" variant="soft" @click="copyIp">
-          {{ t('maps.raid_server.copy_ip') }}
+        <UButton size="xs" color="neutral" variant="soft" @click="copyEndpoint">
+          {{ t('maps.raid_server.copy_endpoint') }}
         </UButton>
         <code class="text-surface-200">{{ revealed ? formattedEndpoint : '' }}</code>
         <span class="text-surface-400 text-xs" role="status">{{ statusAnnouncement }}</span>
@@ -155,11 +157,11 @@
     if (waiting.value) return t('maps.raid_server.looking_up');
     return describeArea();
   });
-  async function copyIp() {
+  async function copyEndpoint() {
     const current = endpoint.value;
     if (!current) return;
     try {
-      await navigator.clipboard.writeText(current.ip);
+      await navigator.clipboard.writeText(formattedEndpoint.value);
       if (current === endpoint.value) copyStatus.value = 'maps.raid_server.copied';
     } catch {
       if (current === endpoint.value) copyStatus.value = 'maps.raid_server.copy_failed';

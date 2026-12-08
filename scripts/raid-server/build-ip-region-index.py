@@ -6,6 +6,7 @@ import hashlib
 import io
 import ipaddress
 import json
+import tempfile
 from pathlib import Path
 
 REGION_STATES = {
@@ -65,6 +66,17 @@ def encode(source):
     return varint(len(header)) + header + body
 
 
+def write_atomically(destination, content):
+    output = tempfile.NamedTemporaryFile(dir=destination.parent, prefix=".region-", delete=False)
+    temporary = Path(output.name)
+    try:
+        with output:
+            output.write(content)
+        temporary.replace(destination)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", type=Path)
@@ -81,7 +93,7 @@ def main():
     compressed = result.getvalue()
     if len(compressed) > 1024 * 1024 or len(payload) > 3 * 1024 * 1024:
         parser.error("Index exceeds the browser download/decode budget")
-    args.output.write_bytes(compressed)
+    write_atomically(args.output, compressed)
     print(f"{len(compressed):,} compressed / {len(payload):,} raw bytes")
 
 

@@ -123,6 +123,26 @@ describe('live raid detection', () => {
     await tick();
     expect(tailer.getServerEndpoint()).toBeNull();
   });
+  it('keeps the endpoint tied to a repeated receipt for the current raid', async () => {
+    const { application, tailer, tick } = setup(serverCandidate + started);
+    enableServerDetails(tailer);
+    const initial = (await tick()).currentRaid;
+    application.content += serverCandidate
+      .replace('10:00:10', '10:00:15')
+      .replace('31337', '31338');
+    expect((await tick()).currentRaid).toBe(initial);
+    expect(tailer.getServerEndpoint()).toEqual({ ip: '198.51.100.42', port: 31338 });
+  });
+  it('never tries to recover an endpoint from before opt-in during matchmaking', async () => {
+    const { application, tailer, tick } = setup(serverCandidate);
+    await tick();
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-12-07T10:00:11Z'));
+    tailer.setServerDetailsEnabled(true);
+    clock.mockRestore();
+    application.content += started;
+    expect((await tick()).currentRaid?.raidId).toBe('ABC123');
+    expect(tailer.getServerEndpoint()).toBeNull();
+  });
   it('clears an active endpoint immediately when disabled', async () => {
     const { tailer, tick } = setup(serverCandidate + started);
     enableServerDetails(tailer);

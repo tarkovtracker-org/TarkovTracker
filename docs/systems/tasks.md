@@ -159,10 +159,10 @@ is not confused with the eye.
 
 ### Raid server details
 
-On Maps, expand **Raid server** and opt in for new raids. This works only in the tab
+On Maps, expand **Raid server** and opt in before entering matchmaking. This works only in the tab
 that owns Live Log Sync. Turning on Streamer Mode, closing details, leaving Maps, or
 stopping Live Log Sync disables the session-only opt-in. The exact IPv4 address and
-port are hidden until revealed. Copy IP does not reveal it on screen. Closing the
+port are hidden until revealed. Copy IP and port does not reveal it on screen. Closing the
 details clears the endpoint; the tracker does not save it, send it to another tab,
 or submit it to a geolocation or analytics service. Maps is excluded from session replay.
 

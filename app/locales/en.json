@@ -1028,7 +1028,7 @@
     "map_settings": "Map settings",
     "raid_server": {
       "title": "Raid server",
-      "privacy": "Off by default. Turn this on before entering your next raid. Server details are read from your logs on this device. TarkovTracker does not upload or save your raid server data. Keep details closed when sharing your screen.",
+      "privacy": "Off by default. Turn this on before matchmaking. If you already started matchmaking, wait for the raid after that. Server details are read from your logs on this device. TarkovTracker does not upload or save your raid server data. Keep details closed when sharing your screen.",
       "enable": "Show server details for new raids",
       "disable": "Turn off server details",
       "awaiting": "Waiting for your next raid",
@@ -1043,9 +1043,9 @@
       "attribution": "IP Geolocation by DB-IP",
       "reveal_ip": "Reveal IP and port",
       "hide_ip": "Hide IP and port",
-      "copy_ip": "Copy IP",
-      "copied": "IP copied",
-      "copy_failed": "Unable to copy IP"
+      "copy_endpoint": "Copy IP and port",
+      "copied": "IP and port copied",
+      "copy_failed": "Unable to copy IP and port"
     },
     "raid_position": {
       "title": "In-raid position",

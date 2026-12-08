@@ -17,7 +17,9 @@ describe('browser region asset', () => {
     const compressed = asset();
     expect(compressed.length).toBeLessThan(1024 ** 2);
     const lookup = decodeRaidServerRegionIndex(gunzipSync(compressed));
-    expect(lookup(parseRaidIpv4('0.0.0.0')!)).toBeNull();
+    // December DB-IP vendor boundary: first mapped public IPv4 range is Australia.
+    expect(lookup(2 ** 24)).toEqual({ country: 'AU', usRegion: null });
+    expect(lookup(0)).toBeNull();
   });
   it('does not borrow a nearby row when the address is in an unmapped gap', () => {
     const labels = new TextEncoder().encode('[["US","west"],["JP",""]]');

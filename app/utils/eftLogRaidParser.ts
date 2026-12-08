@@ -105,7 +105,10 @@ function finishRaidSetup(state: RaidLogState, at: number, since: number) {
   state.scene = null;
 }
 function rememberRaidCandidate(state: RaidLogState, candidate: CandidateSignal) {
-  if (candidate.raid.raidId === state.current?.raidId) return;
+  if (candidate.raid.raidId === state.current?.raidId) {
+    if (candidate.raid.location === state.current.location) state.activeCandidate = candidate;
+    return;
+  }
   state.candidate = candidate;
   state.activeCandidate = null;
   state.current = null;
