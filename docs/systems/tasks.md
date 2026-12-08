@@ -79,7 +79,7 @@ In Settings → Imports → In-raid position, **Screenshot cleanup** is off by d
 to review screenshots in Explorer. You can explicitly allow permanent deletion for the current
 tab's tracking session; the browser asks for write access separately. This does not use the Windows
 Recycle Bin. It applies only to fresh screenshots captured after opt-in and successfully plotted on
-a visible map. This can include screenshots you meant to keep. Earlier, unreadable, changed, and
+a visible map. This can include screenshots you meant to keep. Earlier, unreadable, changed, incomplete, and
 unplotted files are not removed. Cleanup does not persist across reloads, folder changes, or stops,
 and write errors disable it without interrupting position tracking. The map's position control
 shows when cleanup is on and can turn it off.

@@ -145,7 +145,7 @@ describe('read-only raid position session', () => {
   async function plotLatest() {
     const point = session.position.value;
     expect(point).not.toBeNull();
-    session.onScreenshotPlotted(point!);
+    session.onScreenshotPlotted(point!, () => true);
     await flushPromises();
   }
   it('keeps captures read-only until separately opted in, and removes only the fresh plotted file', async () => {
@@ -215,12 +215,45 @@ describe('read-only raid position session', () => {
     await vi.advanceTimersByTimeAsync(400);
     const check = Promise.withResolvers<Awaited<ReturnType<typeof capture.getFile>>>();
     capture.getFile.mockReturnValueOnce(check.promise);
-    session.onScreenshotPlotted(session.position.value!);
+    session.onScreenshotPlotted(session.position.value!, () => true);
     session.disableScreenshotCleanup();
     check.resolve(await capture.getFile());
     await flushPromises();
     expect(removeEntry).not.toHaveBeenCalled();
     expect(session.status.value).toBe('watching');
+  });
+  it('keeps the file when the map hides before validation finishes', async () => {
+    await session.start();
+    await session.enableScreenshotCleanup();
+    await vi.advanceTimersByTimeAsync(100);
+    const capture = fakeFile(firstName);
+    entries.push(capture);
+    await vi.advanceTimersByTimeAsync(400);
+    const check = Promise.withResolvers<Awaited<ReturnType<typeof capture.getFile>>>();
+    capture.getFile.mockReturnValueOnce(check.promise);
+    let mapVisible = true;
+    session.onScreenshotPlotted(session.position.value!, () => mapVisible);
+    mapVisible = false;
+    check.resolve(await capture.getFile());
+    await flushPromises();
+    expect(removeEntry).not.toHaveBeenCalled();
+    expect(session.screenshotCleanupStatus.value).toBe('active');
+  });
+  it('retains a transiently unreadable capture without disarming cleanup for later files', async () => {
+    await session.start();
+    await session.enableScreenshotCleanup();
+    await vi.advanceTimersByTimeAsync(100);
+    const capture = fakeFile(firstName);
+    entries.push(capture);
+    await vi.advanceTimersByTimeAsync(400);
+    capture.getFile.mockRejectedValueOnce(new DOMException('File busy', 'NotReadableError'));
+    await plotLatest();
+    expect(removeEntry).not.toHaveBeenCalled();
+    expect(session.screenshotCleanupStatus.value).toBe('active');
+    entries.push(fakeFile(secondName));
+    await vi.advanceTimersByTimeAsync(500);
+    await plotLatest();
+    expect(removeEntry).toHaveBeenCalledExactlyOnceWith(secondName);
   });
   it('turns off only cleanup if removal is no longer allowed', async () => {
     await session.start();

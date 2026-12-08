@@ -142,6 +142,7 @@
                       <LeafletMapComponent
                         ref="leafletMapRef"
                         :raid-position="mapRaidPosition"
+                        :can-cleanup-screenshots="canCleanupInlineScreenshots"
                         :task-visibility-actions="mapTaskVisibilityActions"
                         :highlighted-task-id="highlightedMapTaskId"
                         :map="selectedMapData"
@@ -508,6 +509,7 @@
             <LeafletMapComponent
               ref="fullscreenLeafletMapRef"
               :raid-position="mapRaidPosition"
+              :can-cleanup-screenshots="isMapFullscreen"
               :task-visibility-actions="mapTaskVisibilityActions"
               :highlighted-task-id="highlightedMapTaskId"
               :map="selectedMapData"
@@ -864,6 +866,9 @@
   const fullscreenMapView = ref<MapViewState | null>(null);
   const fullscreenInitialFloor = ref<string | undefined>(undefined);
   const isMapFullscreen = ref(false);
+  const canCleanupInlineScreenshots = computed(
+    () => isMapPanelExpanded.value && !isMapFullscreen.value
+  );
   const FULLSCREEN_OVERLAY_SELECTOR = '[data-testid="map-fullscreen-overlay"]';
   const getFullscreenOverlay = (): HTMLElement | null =>
     document.querySelector<HTMLElement>(FULLSCREEN_OVERLAY_SELECTOR);

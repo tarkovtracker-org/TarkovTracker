@@ -140,6 +140,8 @@ describe('RaidPositionSettingsCard', () => {
     expect(wrapper.text()).toContain(prefix + 'warning');
     expect(mockSession.enableScreenshotCleanup).not.toHaveBeenCalled();
     await click('common.cancel');
+    expect(mockSession.disableScreenshotCleanup).toHaveBeenCalledOnce();
+    vi.mocked(mockSession.disableScreenshotCleanup).mockClear();
     expect(wrapper.text()).not.toContain(prefix + 'warning');
     await click(prefix + 'setup');
     await click(prefix + 'enable');
@@ -147,7 +149,7 @@ describe('RaidPositionSettingsCard', () => {
     cleanupStatus.value = 'active';
     await wrapper.vm.$nextTick();
     await click(prefix + 'disable');
-    expect(mockSession.disableScreenshotCleanup).toHaveBeenCalledTimes(2);
+    expect(mockSession.disableScreenshotCleanup).toHaveBeenCalledOnce();
     wrapper.unmount();
   });
   it('renders choose folder when unlinked and forwards watching controls when linked', async () => {

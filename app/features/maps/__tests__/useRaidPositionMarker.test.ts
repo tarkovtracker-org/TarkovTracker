@@ -8,6 +8,8 @@ function setupMarker() {
   const scope = effectScope();
   const position = shallowRef({ x: 130, y: 17, z: 65, heading: 0, capturedAt: 1 });
   const loading = ref(false);
+  const canCleanup = ref(true);
+  const checkVisibility = vi.fn(() => true);
   const confirmedMapId = ref<string>();
   const follow = ref(false);
   const floor = ref('Ground_Level');
@@ -29,12 +31,15 @@ function setupMarker() {
     panTo,
     project: ({ lat, lng }: L.LatLngLiteral) => ({ x: -lat, y: -lng }),
   } as unknown as L.Map;
-  const marker = vi.fn(() => ({ addTo: () => ({ remove }) }));
+  const marker = vi.fn(() => ({
+    addTo: () => ({ remove, getElement: () => ({ checkVisibility }) }),
+  }));
   const divIcon = vi.fn((options: L.DivIconOptions) => options);
   const leaflet = { marker, divIcon } as unknown as typeof L;
   scope.run(() =>
     useRaidPositionMarker({
       session: () => ({ position, follow, confirmedMapId, onScreenshotPlotted }),
+      canCleanupScreenshots: () => canCleanup.value,
       map: () => map,
       instance: shallowRef(instance),
       leaflet: shallowRef(leaflet),
@@ -49,6 +54,8 @@ function setupMarker() {
   const element = () => divIcon.mock.lastCall![0].html as HTMLElement;
   return {
     scope,
+    canCleanup,
+    checkVisibility,
     loading,
     confirmedMapId,
     position,
@@ -138,7 +145,33 @@ describe('raid position marker', () => {
       expect(marker.onScreenshotPlotted).not.toHaveBeenCalled();
       marker.confirmedMapId.value = 'ground-zero';
       await nextTick();
-      expect(marker.onScreenshotPlotted).toHaveBeenCalledExactlyOnceWith(marker.position.value);
+      expect(marker.onScreenshotPlotted).toHaveBeenCalledExactlyOnceWith(
+        marker.position.value,
+        expect.any(Function)
+      );
+    } finally {
+      marker.scope.stop();
+    }
+  });
+  it('does not acknowledge a hidden map and revokes an in-flight acknowledgment when it hides', async () => {
+    const marker = setupMarker();
+    try {
+      marker.canCleanup.value = false;
+      marker.position.value = { x: 131, y: 17, z: 66, heading: 0, capturedAt: 2 };
+      await nextTick();
+      expect(marker.onScreenshotPlotted).not.toHaveBeenCalled();
+      marker.checkVisibility.mockReturnValue(false);
+      marker.canCleanup.value = true;
+      await nextTick();
+      expect(marker.onScreenshotPlotted).not.toHaveBeenCalled();
+      marker.checkVisibility.mockReturnValue(true);
+      marker.position.value = { ...marker.position.value, capturedAt: 3 };
+      await nextTick();
+      expect(marker.onScreenshotPlotted).toHaveBeenCalledOnce();
+      const isStillPlotted = marker.onScreenshotPlotted.mock.lastCall![1];
+      expect(isStillPlotted()).toBe(true);
+      marker.canCleanup.value = false;
+      expect(isStillPlotted()).toBe(false);
     } finally {
       marker.scope.stop();
     }

@@ -29,6 +29,9 @@ async function hasPngEnd(file: File) {
 function isMissing(error: unknown) {
   return error instanceof DOMException && error.name === 'NotFoundError';
 }
+function isTransientRead(error: unknown) {
+  return isMissing(error) || (error instanceof DOMException && error.name === 'NotReadableError');
+}
 function canRemoveFiles(directory: ScreenshotDirectory): directory is CleanupDirectory {
   return (
     typeof directory.getFileHandle === 'function' && typeof directory.removeEntry === 'function'
@@ -48,8 +51,13 @@ async function removeCapture(
   capture: RaidScreenshotCapture,
   isCurrent: () => boolean
 ) {
-  if (!(await finishedCapture(capture))) return;
-  if (!(await stillNamesCapture(directory, capture))) return;
+  try {
+    if (!(await finishedCapture(capture))) return;
+    if (!(await stillNamesCapture(directory, capture))) return;
+  } catch (error) {
+    if (isTransientRead(error)) return;
+    throw error;
+  }
   if (isCurrent()) await directory.removeEntry(capture.file.name);
 }
 export function useRaidScreenshotCleanup() {
@@ -96,16 +104,18 @@ export function useRaidScreenshotCleanup() {
     if (capture.point.capturedAt <= session.since || capture.point.capturedAt > Date.now()) return;
     pending = capture;
   }
-  function afterPlot(point: RaidPosition) {
+  function afterPlot(point: RaidPosition, isStillPlotted: () => boolean) {
     const request = session;
     const capture = pending;
     if (!request || capture?.point !== point || document.hidden) return;
     pending = null;
-    if (Date.now() - point.capturedAt > MAX_PLOT_AGE_MS) return;
+    const isFresh = () => Date.now() - point.capturedAt <= MAX_PLOT_AGE_MS;
+    if (!isFresh()) return;
     const version = revision;
-    const isCurrent = () => session === request && revision === version && !document.hidden;
-    void removeCapture(request.directory, capture, isCurrent).catch((error: unknown) => {
-      if (isCurrent() && !isMissing(error)) fail(request);
+    const sameSession = () => session === request && revision === version;
+    const canRemove = () => sameSession() && !document.hidden && isFresh() && isStillPlotted();
+    void removeCapture(request.directory, capture, canRemove).catch((error: unknown) => {
+      if (sameSession() && !isMissing(error)) fail(request);
     });
   }
   return { status, enable, disable, invalidate, remember, afterPlot };

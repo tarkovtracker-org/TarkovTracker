@@ -143,6 +143,10 @@ describe('raid position control', () => {
       expect(wrapper.text()).toContain('settings.raid_position.cleanup.active');
       await wrapper.findAll('button').at(-1)!.trigger('click');
       expect(session.disableScreenshotCleanup).toHaveBeenCalledOnce();
+      session.screenshotCleanupStatus.value = 'error';
+      await wrapper.vm.$nextTick();
+      expect(wrapper.get('[role="alert"]').text()).toBe('settings.raid_position.cleanup.error');
+      session.screenshotCleanupStatus.value = 'off';
       status.value = 'error';
       await wrapper.vm.$nextTick();
       expect(wrapper.get('[role="alert"]').classes()).toContain('text-error-400');
