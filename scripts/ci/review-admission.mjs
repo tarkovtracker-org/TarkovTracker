@@ -42,21 +42,18 @@ async function evidence(github, repo, pr) {
     new Set(files.map((file) => file.filename)).size === files.length,
     'Changed files contain duplicate records.'
   );
-  const reviews = await allPages(github, github.rest.pulls.listReviews, {
-    ...repo,
-    pull_number: pr.number,
-  });
-  const listedComments = await allPages(github, github.rest.issues.listComments, {
-    ...repo,
-    issue_number: pr.number,
-  });
+  // Read independent live evidence together on every pass, including after receipt upload.
+  const [reviews, listedComments, checks, threads] = await Promise.all([
+    allPages(github, github.rest.pulls.listReviews, { ...repo, pull_number: pr.number }),
+    allPages(github, github.rest.issues.listComments, { ...repo, issue_number: pr.number }),
+    allPages(github, github.rest.checks.listForRef, {
+      ...repo,
+      ref: pr.head.sha,
+      filter: 'latest',
+    }),
+    reviewThreads(github, repo, pr.number),
+  ]);
   const comments = await readCodeRabbitComments(github, listedComments);
-  const checks = await allPages(github, github.rest.checks.listForRef, {
-    ...repo,
-    ref: pr.head.sha,
-    filter: 'latest',
-  });
-  const threads = await reviewThreads(github, repo, pr.number);
   const trusted = await trustedActors(github, repo, reviews, comments, pr);
   const crowdinSafe = await crowdinEligibility(github, pr, files);
   const dependencySafe = await dependencyEligibility(github, pr, files);

@@ -1312,6 +1312,46 @@ function restoreAttempt(attempt) {
   if (attempt === undefined) delete process.env.GITHUB_RUN_ATTEMPT;
   else process.env.GITHUB_RUN_ATTEMPT = attempt;
 }
+test('each admission pass reads the four live evidence sources in one request wave', async () => {
+  await withReceiptDirectory(async () => {
+    const f = publishingFixture();
+    const waves = [];
+    let wave;
+    function read(name) {
+      if (!wave) {
+        waves.push([]);
+        wave = new Promise((resolve) =>
+          setImmediate(() => {
+            wave = undefined;
+            resolve();
+          })
+        );
+      }
+      waves.at(-1).push(name);
+      return wave;
+    }
+    const { paginate, graphql } = f.github;
+    f.github.paginate = async (endpoint, params) => {
+      if (['reviews', 'comments', 'checks'].includes(endpoint)) await read(endpoint);
+      return paginate(endpoint, params);
+    };
+    f.github.graphql = async (...args) => {
+      await read('threads');
+      return graphql(...args);
+    };
+    await evaluateAdmission({ github: f.github, context: f.context, number: 1, source: base });
+    f.context.payload = { pull_request: { number: 1 } };
+    f.f.artifacts = [publishedArtifact];
+    f.github.rest.actions = { listWorkflowRunArtifacts: 'artifacts' };
+    await publishReviewAdmission({ github: f.github, context: f.context, sha: head });
+    assert.equal(f.statuses.at(-1).state, 'success');
+    const sources = ['checks', 'comments', 'reviews', 'threads'];
+    assert.deepEqual(
+      waves.map((batch) => batch.sort()),
+      [sources, sources, sources]
+    );
+  });
+});
 test('successful publication records exact receipt while final refreshed findings revoke admission', async () => {
   await withReceiptDirectory(async () => {
     const f = publishingFixture();
@@ -2155,15 +2195,67 @@ function queuedControlFixture() {
   return { ...f, q, core: { setOutput: () => {}, notice: () => {} } };
 }
 test('revoked sensitive approval and changes requested invalidate an already-green queue group', async () => {
-  for (const mode of ['approval', 'review']) {
-    const f = queuedControlFixture();
-    if (mode === 'approval') f.f.files[0].filename = 'supabase/migrations/important.sql';
-    else f.f.reviews.push(human('CHANGES_REQUESTED'));
+  for (const mode of [
+    'approval deletion',
+    'approval edit',
+    'review dismissal',
+    'changes requested',
+  ]) {
+    const f =
+      mode === 'review dismissal' ? signalFixture(queuedControlFixture()) : queuedControlFixture();
+    if (mode.startsWith('approval')) f.f.files[0].filename = 'supabase/migrations/important.sql';
+    if (mode === 'approval edit') {
+      f.context.payload.action = 'edited';
+      f.context.payload.changes = { body: { from: f.context.payload.comment.body } };
+      f.context.payload.comment.body = 'Approval withdrawn.';
+    }
+    if (mode === 'review dismissal') f.f.reviews = [human('DISMISSED')];
+    if (mode === 'changes requested') f.f.reviews.push(human('CHANGES_REQUESTED'));
+    assert.equal(await filterAdmission({ github: f.github, context: f.context }), true, mode);
     await assert.rejects(
-      runReviewAdmission({ github: f.github, context: f.context, core: f.core })
+      runReviewAdmission({ github: f.github, context: f.context, core: f.core }),
+      mode.startsWith('approval') ? /exact-head collaborator approval/ : /review|Changes requested/,
+      mode
     );
     assert.equal(f.statuses.filter((status) => status.sha === head).at(-1).state, 'failure');
     assert.equal(f.statuses.filter((status) => status.sha === queued).at(-1).state, 'failure');
+  }
+});
+test('approval edits and review dismissals after upload fail both prepared statuses', async () => {
+  for (const mode of ['edited approval', 'dismissed review']) {
+    await withReceiptDirectory(async () => {
+      const f = queuedControlFixture();
+      f.f.files[0].filename = 'supabase/migrations/important.sql';
+      if (mode === 'edited approval') {
+        f.f.comments = [{ id: 31, user: human().user, body: `/approve-sensitive ${head}` }];
+      } else {
+        f.f.reviews = [human()];
+      }
+      const outputs = {};
+      f.core.setOutput = (name, value) => {
+        outputs[name] = value;
+      };
+      await runReviewAdmission({ github: f.github, context: f.context, core: f.core });
+      assert.deepEqual(outputs, { admission_sha: head, queue_sha: queued });
+      f.f.artifacts = [
+        publishedArtifact,
+        { ...publishedArtifact, name: `review-admission-${queued}` },
+      ];
+      f.github.rest.actions = { listWorkflowRunArtifacts: 'artifacts' };
+      if (mode === 'edited approval') f.f.comments[0].body = 'Approval withdrawn.';
+      else f.f.reviews[0].state = 'DISMISSED';
+      await assert.rejects(
+        publishReviewScope({ github: f.github, context: f.context, head, queued }),
+        mode === 'edited approval'
+          ? /exact-head collaborator approval/
+          : /exact-head independent review/
+      );
+      assert.deepEqual(
+        [head, queued].map((sha) => f.statuses.findLast((entry) => entry.sha === sha).state),
+        ['failure', 'failure'],
+        mode
+      );
+    });
   }
 });
 test('healthy PR evidence prepares and publishes separate authenticated head and queue receipts', async () => {
