@@ -2194,32 +2194,34 @@ function queuedControlFixture() {
   f.statuses.push({ sha: queued, state: 'success' });
   return { ...f, q, core: { setOutput: () => {}, notice: () => {} } };
 }
-test('revoked sensitive approval and changes requested invalidate an already-green queue group', async () => {
-  for (const mode of [
-    'approval deletion',
-    'approval edit',
-    'review dismissal',
-    'changes requested',
-  ]) {
-    const f =
-      mode === 'review dismissal' ? signalFixture(queuedControlFixture()) : queuedControlFixture();
-    if (mode.startsWith('approval')) f.f.files[0].filename = 'supabase/migrations/important.sql';
-    if (mode === 'approval edit') {
-      f.context.payload.action = 'edited';
-      f.context.payload.changes = { body: { from: f.context.payload.comment.body } };
-      f.context.payload.comment.body = 'Approval withdrawn.';
-    }
-    if (mode === 'review dismissal') f.f.reviews = [human('DISMISSED')];
-    if (mode === 'changes requested') f.f.reviews.push(human('CHANGES_REQUESTED'));
-    assert.equal(await filterAdmission({ github: f.github, context: f.context }), true, mode);
-    await assert.rejects(
-      runReviewAdmission({ github: f.github, context: f.context, core: f.core }),
-      mode.startsWith('approval') ? /exact-head collaborator approval/ : /review|Changes requested/,
-      mode
-    );
-    assert.equal(f.statuses.filter((status) => status.sha === head).at(-1).state, 'failure');
-    assert.equal(f.statuses.filter((status) => status.sha === queued).at(-1).state, 'failure');
-  }
+async function assertQueueRevoked(f, reason) {
+  assert.equal(await filterAdmission({ github: f.github, context: f.context }), true);
+  await assert.rejects(
+    runReviewAdmission({ github: f.github, context: f.context, core: f.core }),
+    reason
+  );
+  assert.equal(f.statuses.findLast((status) => status.sha === head).state, 'failure');
+  assert.equal(f.statuses.findLast((status) => status.sha === queued).state, 'failure');
+}
+test('withdrawn approvals and reviews invalidate an already-green queue group', async () => {
+  const deletion = queuedControlFixture();
+  deletion.f.files[0].filename = 'supabase/migrations/important.sql';
+  await assertQueueRevoked(deletion, /exact-head collaborator approval/);
+
+  const edit = queuedControlFixture();
+  edit.f.files[0].filename = 'supabase/migrations/important.sql';
+  edit.context.payload.action = 'edited';
+  edit.context.payload.changes = { body: { from: edit.context.payload.comment.body } };
+  edit.context.payload.comment.body = 'Approval withdrawn.';
+  await assertQueueRevoked(edit, /exact-head collaborator approval/);
+
+  const dismissal = signalFixture(queuedControlFixture());
+  dismissal.f.reviews = [human('DISMISSED')];
+  await assertQueueRevoked(dismissal, /exact-head independent review/);
+
+  const requested = queuedControlFixture();
+  requested.f.reviews.push(human('CHANGES_REQUESTED'));
+  await assertQueueRevoked(requested, /Changes requested/);
 });
 test('approval edits and review dismissals after upload fail both prepared statuses', async () => {
   for (const mode of ['edited approval', 'dismissed review']) {
