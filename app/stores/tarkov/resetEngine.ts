@@ -12,7 +12,7 @@ import { captureStartupOwnership } from '@/stores/tarkov/startupOwnership';
 import { saveSupersededProgressCopy } from '@/stores/tarkov/supersededProgress';
 import { recordLocalSyncTime } from '@/stores/tarkov/syncTimeline';
 import { delay } from '@/utils/async';
-import { GAME_MODE_VALUES, type GameMode } from '@/utils/constants';
+import { GAME_MODE_VALUES, TRACKING_GAME_MODES, type GameMode } from '@/utils/constants';
 import { logger } from '@/utils/logger';
 import { getCurrentSupabaseUserId } from '@/utils/userScopedStorage';
 export { resolveInitialSyncState } from '@/stores/tarkov/initialSyncState';
@@ -80,6 +80,12 @@ const retainSupersededModes = (
     }
   }
 };
+/** The reset clears the active local copy, even though the cloud ignores its paused mode. */
+export const retainPausedSeasonalBeforeReset = (ownerId: string, state: UserState): void => {
+  if (!TRACKING_GAME_MODES.includes(GAME_MODES.SEASONAL)) {
+    retainSupersededModes(ownerId, [GAME_MODES.SEASONAL], state);
+  }
+};
 const retainBeforeReset = (
   ownerId: string | null,
   resetModes: readonly GameMode[],
@@ -124,7 +130,7 @@ const saveRemoteReset = async (
   return state;
 };
 /** Assigns only reset fields, so edits made to other modes during the RPC are kept. */
-const applyResetToStore = (
+export const applyResetToStore = (
   store: ResetTargetStore,
   resetAll: boolean,
   resetModes: readonly GameMode[],
@@ -138,10 +144,13 @@ const applyResetToStore = (
     state.tarkovUid = freshState.tarkovUid;
   });
 export const performReset = async (mode: ResetMode, store: ResetTargetStore): Promise<void> => {
+  if (mode !== 'all' && !TRACKING_GAME_MODES.includes(mode)) {
+    throw new Error('Seasonal tracking is paused');
+  }
   const { $supabase } = useNuxtApp();
   const freshState = structuredClone(defaultState);
   const resetAll = mode === 'all';
-  const resetModes: readonly GameMode[] = resetAll ? GAME_MODE_VALUES : [mode];
+  const resetModes: readonly GameMode[] = resetAll ? TRACKING_GAME_MODES : [mode];
   const ownerId = $supabase.user.loggedIn ? $supabase.user.id : null;
   const ownsGeneration = captureStartupOwnership();
   const isCurrent = () => ownsGeneration() && getCurrentSupabaseUserId() === ownerId;
@@ -155,6 +164,7 @@ export const performReset = async (mode: ResetMode, store: ResetTargetStore): Pr
     return;
   }
   const syncController = getRegisteredSyncController();
+  retainPausedSeasonalBeforeReset(ownerId, store.$state);
   retainBeforeReset(ownerId, resetModes, store.$state);
   for (const resetMode of resetModes) {
     freshState[resetMode].progressEpoch = getNextProgressEpoch(store.$state[resetMode]);

@@ -68,6 +68,7 @@ import {
   ACTIVE_SEASON_NUMBER,
   GAME_MODES,
   GAME_MODE_VALUES,
+  TRACKING_GAME_MODES,
   type GameMode,
 } from '@/utils/constants';
 import { buildDebugTaskSummary, type DebugTaskSummary } from '@/utils/debugTaskSummary';
@@ -87,6 +88,8 @@ const BACKUP_ALIAS_CATALOG_UNAVAILABLE =
 const BACKUP_EXPORT_OWNER_CHANGED = 'settings.data_management.backup_export_owner_changed';
 const BACKUP_RESTORE_UNAVAILABLE = 'settings.data_management.superseded_restore_unavailable';
 export type BackupImportState = 'idle' | 'parsing' | 'preview' | 'success' | 'error';
+const getBackupRestoreModes = (backup: SelectedBackup, targetModes: BackupImportTargetModes) =>
+  TRACKING_GAME_MODES.filter((mode) => targetModes[mode] && backup[mode] !== null);
 export type RecoveryCopiesImport = { added: number; alreadyPresent: number };
 interface DebugExportAuthContext {
   loggedIn: boolean;
@@ -958,6 +961,8 @@ export function useDataBackup(surface: ProgressImportSurface = 'settings'): UseD
     if (areActiveProgressWritesBlocked()) throw new Error(BACKUP_RESTORE_UNAVAILABLE);
     if (!isRestorableSupersededCopy(copy))
       throw new Error('settings.data_management.superseded_other_season');
+    if (!TRACKING_GAME_MODES.includes(copy.mode))
+      throw new Error('settings.data_management.superseded_seasonal_paused');
   }
   function checkPendingSupersededRestore(
     copy: SupersededProgressCopy,
@@ -1139,7 +1144,7 @@ export function useDataBackup(surface: ProgressImportSurface = 'settings'): UseD
     if (!(await receiveSelectedBackup()) || !workerResultIsCurrent(generation, owner)) return;
     const backup = parsedBackup;
     if (!backup || importState.value !== 'preview') return;
-    const modes = GAME_MODE_VALUES.filter((mode) => targetModes[mode] && backup[mode] !== null);
+    const modes = getBackupRestoreModes(backup, targetModes);
     const fallbackMode = modes[0];
     if (!fallbackMode) return;
     try {

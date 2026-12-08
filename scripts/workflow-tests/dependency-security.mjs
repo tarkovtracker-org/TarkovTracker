@@ -53,6 +53,29 @@ const warned = () => {
   };
   return runs;
 };
+test('Socket all-alerts-resolved reports require their exact clean summary and details', () => {
+  const runs = checks();
+  runs[1].output = {
+    title: 'Pull Request #1696 Alerts: Success',
+    summary:
+      "|Report|Status|Message|\n|---|---|---|\n|PR #1696 Alerts|✅|No new dependency alerts|\n\nPull request alerts notify when new issues are detected between the diff of the pull request and it's target branch.",
+    text:
+      '**All alerts resolved.** Learn more about [Socket for GitHub](https://socket.dev?utm_medium=gh).\n\n' +
+      'This PR previously contained dependency changes with security issues that have been resolved, removed, or ignored.\n\n' +
+      '[View full report](https://socket.dev/dashboard/org/tarkovtracker/diff-scan/aaeacc45-c3e1-4f37-ad03-ee0363721cfd?tab=alerts&action=error%2Cwarn)',
+  };
+  assert.deepEqual(evaluateSocket(runs, head, [], NOW), []);
+  for (const change of [
+    { title: 'Pull Request #1695 Alerts: Success' },
+    { summary: '|PR #1696 Alerts|⚠️|Found 1 project alert|' },
+    { text: runs[1].output.text + '\n' + detail },
+    { text: runs[1].output.text.replace('/diff-scan/', '/settings/') },
+  ]) {
+    const altered = structuredClone(runs);
+    Object.assign(altered[1].output, change);
+    assert.throws(() => evaluateSocket(altered, head, [], NOW));
+  }
+});
 test('a real Socket app clean verdict passes, while missing evidence fails closed', () => {
   assert.deepEqual(evaluateSocket(checks(), head, [], NOW), []);
   for (const field of ['head_sha', 'completed_at', 'output', 'app']) {

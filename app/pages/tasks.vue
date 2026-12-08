@@ -3,6 +3,7 @@
     <div class="min-w-0 flex-1 px-3 py-6 sm:px-6">
       <div class="mx-auto" :class="pageWidthClass">
         <slot name="header" />
+        <RaidServerDetails />
         <TaskLoadingState v-if="isLoading" />
         <div v-else>
           <TaskLinkUnavailable
@@ -142,6 +143,7 @@
                       <LeafletMapComponent
                         ref="leafletMapRef"
                         :raid-position="mapRaidPosition"
+                        :can-cleanup-screenshots="canCleanupInlineScreenshots"
                         :task-visibility-actions="mapTaskVisibilityActions"
                         :highlighted-task-id="highlightedMapTaskId"
                         :map="selectedMapData"
@@ -508,6 +510,7 @@
             <LeafletMapComponent
               ref="fullscreenLeafletMapRef"
               :raid-position="mapRaidPosition"
+              :can-cleanup-screenshots="isMapFullscreen"
               :task-visibility-actions="mapTaskVisibilityActions"
               :highlighted-task-id="highlightedMapTaskId"
               :map="selectedMapData"
@@ -551,8 +554,8 @@
   import { useTaskNotification } from '@/composables/useTaskNotification';
   import { useTaskRouteSync } from '@/composables/useTaskRouteSync';
   import { useMapTaskHighlight } from '@/features/maps/composables/useMapTaskHighlight';
-  import { useRaidPosition } from '@/features/maps/composables/useRaidPosition';
   import MapTaskVisibilityPanel from '@/features/maps/MapTaskVisibilityPanel.vue';
+  import RaidServerDetails from '@/features/maps/RaidServerDetails.vue';
   import {
     getHiddenMapTaskIds,
     getMapReputationOptions,
@@ -586,6 +589,7 @@
     orderTasksByTraderSection,
   } from '@/features/tasks/traderTaskGroups';
   import TraderTaskSections from '@/features/tasks/TraderTaskSections.vue';
+  import { useAppRaidPosition } from '@/shell/useAppRaidPosition';
   import { useMetadataStore } from '@/stores/useMetadata';
   import { usePreferencesStore } from '@/stores/usePreferences';
   import { useProgressStore } from '@/stores/useProgress';
@@ -706,14 +710,17 @@
   });
   const selectedMapId = computed(() => selectedMapData.value?.id ?? null);
   const route = useRoute();
-  const raidPosition = useRaidPosition();
+  const raidPosition = import.meta.client ? useAppRaidPosition() : undefined;
   const mapRaidPosition = computed(() =>
     resolveTaskRouteView(route.path) === 'maps' ? raidPosition : undefined
   );
-  watch([mapRaidPosition, showMapDisplay, () => metadataStore.currentGameMode], raidPosition.stop, {
-    flush: 'sync',
-  });
-  watch(selectedMapId, raidPosition.resetPosition, { flush: 'sync' });
+  watch(
+    () => (mapRaidPosition.value ? selectedMapId.value : null),
+    (mapId) => {
+      if (mapId) raidPosition?.scopeToMap(mapId, Boolean(raidPosition.confirmedMapId?.value));
+    },
+    { immediate: true, flush: 'sync' }
+  );
   const { getMapTimeLabel, mapTimeEntries } = useMapTime(getTaskMapView, tarkovTime);
   type MapClockPeriod = 'dawn' | 'day' | 'dusk' | 'night' | 'default';
   interface ClockEntryStyle {
@@ -859,6 +866,9 @@
   const fullscreenMapView = ref<MapViewState | null>(null);
   const fullscreenInitialFloor = ref<string | undefined>(undefined);
   const isMapFullscreen = ref(false);
+  const canCleanupInlineScreenshots = computed(
+    () => isMapPanelExpanded.value && !isMapFullscreen.value
+  );
   const FULLSCREEN_OVERLAY_SELECTOR = '[data-testid="map-fullscreen-overlay"]';
   const getFullscreenOverlay = (): HTMLElement | null =>
     document.querySelector<HTMLElement>(FULLSCREEN_OVERLAY_SELECTOR);
@@ -1141,7 +1151,12 @@
       const current = router.currentRoute.value;
       if (current.path !== path || getQueryString(current.query.task) !== taskId) return;
       await router.replace({
-        query: { ...current.query, task: undefined, highlightObjective: undefined },
+        query: {
+          ...current.query,
+          task: undefined,
+          highlightObjective: undefined,
+          focus: undefined,
+        },
       });
     }).catch((error) => logger.error('[Tasks] Failed to dismiss the quest link:', error));
   };
@@ -1272,6 +1287,9 @@
     cleanup: cleanupDeepLink,
   } = useTaskDeepLink({
     filteredTasks,
+    expandMapPanel: () => {
+      isMapPanelExpanded.value = true;
+    },
     leafletMapRef,
   });
   watch(
@@ -1409,6 +1427,14 @@
     tasksLoading: isLoading,
     visibleTaskCount,
   });
+  watch(
+    () =>
+      showMapDisplay.value &&
+      Boolean(selectedMapData.value) &&
+      (isMapPanelExpanded.value || isMapFullscreen.value),
+    (visible) => raidPosition?.setScreenshotCleanupMapVisible(visible),
+    { immediate: true, flush: 'sync' }
+  );
   onBeforeUnmount(() => {
     debouncedRefreshVisibleTasks.cancel();
     cleanupTaskSearch();
@@ -1417,6 +1443,7 @@
     cleanupNotification();
     cleanupDeepLink();
     isMapFullscreen.value = false;
+    raidPosition?.setScreenshotCleanupMapVisible(false);
     bodyScrollLock.value = false;
     fullscreenOpenerElement = null;
     clearFullscreenBackgroundInert();

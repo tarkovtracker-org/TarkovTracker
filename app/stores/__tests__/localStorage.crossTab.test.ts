@@ -68,6 +68,19 @@ describe('active progress across tabs', () => {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
+  it('hydrates a guest Seasonal selection as PvP and keeps the archived data', async () => {
+    const { progressStorePersist } = await import('@/stores/tarkov/progressStorePersist');
+    const archived = { ...structuredClone(defaultState.seasonal), level: 17 };
+    const restored = progressStorePersist.serializer.deserialize(
+      guestEnvelope({
+        ...structuredClone(defaultState),
+        currentGameMode: 'seasonal',
+        seasonal: archived,
+      })
+    );
+    expect(restored.currentGameMode).toBe('pvp');
+    expect(restored.seasonal.level).toBe(17);
+  });
   it('preserves failed account intent through a later unrelated save and queued undo', async () => {
     auth.owner = 'owner';
     const tab = await openTab();

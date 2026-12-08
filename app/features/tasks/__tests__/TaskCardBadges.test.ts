@@ -1,6 +1,9 @@
+import { mockNuxtImport } from '@nuxt/test-utils/runtime';
 import { mount } from '@vue/test-utils';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import TaskCardBadges from '@/features/tasks/TaskCardBadges.vue';
+const routeState = { path: '/tasks' };
+mockNuxtImport('useRoute', () => () => routeState);
 vi.mock('vue-i18n', async (importOriginal) => ({
   ...(await importOriginal<typeof import('vue-i18n')>()),
   useI18n: () => ({
@@ -33,6 +36,10 @@ const mountBadges = (props: Partial<InstanceType<typeof TaskCardBadges>['$props'
           template: '<button v-bind="$attrs" @click="$emit(\'click\', $event)"><slot /></button>',
         },
         UIcon: true,
+        NuxtLink: {
+          props: ['to'],
+          template: '<a v-bind="$attrs" :data-to="JSON.stringify(to)"><slot /></a>',
+        },
         TaskMapVisibilityToggles: true,
       },
     },
@@ -90,4 +97,31 @@ it('leaves trader requirements to the requirements surface', () => {
   });
   expect(wrapper.text()).not.toContain('Prapor');
   wrapper.unmount();
+});
+describe('TaskCardBadges map link', () => {
+  const mapTask = { id: 'task-1', name: 'Test task', map: { id: 'customs', name: 'Customs' } };
+  afterEach(() => {
+    routeState.path = '/tasks';
+  });
+  it('links the map badge to the Maps view with the quest focused', () => {
+    const wrapper = mountBadges({ task: mapTask });
+    const link = wrapper.get('[data-testid="task-card-map-link"]');
+    expect(JSON.parse(link.attributes('data-to') ?? '')).toEqual({
+      path: '/tasks/maps',
+      query: { map: 'customs', task: 'task-1', focus: 'map' },
+    });
+    expect(link.attributes('aria-label')).toBe(
+      'page.tasks.questcard.open_map_tooltip:{"map":"Customs"}'
+    );
+    expect(link.text()).toContain('Customs');
+    wrapper.unmount();
+  });
+  it('keeps a plain badge for any-map quests and on the Maps view', () => {
+    expect(mountBadges().find('[data-testid="task-card-map-link"]').exists()).toBe(false);
+    routeState.path = '/tasks/maps';
+    const wrapper = mountBadges({ task: mapTask });
+    expect(wrapper.find('[data-testid="task-card-map-link"]').exists()).toBe(false);
+    expect(wrapper.text()).toContain('Customs');
+    wrapper.unmount();
+  });
 });

@@ -20,7 +20,16 @@ await against context invalidation.
 ## App bar
 
 `app/shell/AppBar.vue` uses equal outer tracks on large screens to center search in the 56 px app bar.
-The left groups the sidebar toggle with cloud or local save status. The right zone groups utility
+The left groups the sidebar toggle with cloud or local save status and the unified EFT Live Sync
+indicator (`AppBarLogSyncIndicator.vue`). It always shows both watcher icons, muted until linked.
+The shared popover offers read-only folder setup where supported. When the browser doesn't provide
+folder access (Brave disables it by default), the popover and Settings → Imports name both
+missing features, automatic quest sync and live map position. They suggest desktop Chrome or
+another browser with folder access. They also offer manual log import and link to the
+[TarkovMonitor guide](https://tarkovtracker.org/resources/tarkovmonitor) for quest sync only on Windows. A compact `Resume` label appears when either
+linked folder needs permission.
+The popover also shows the detected raid map and shared auto-switch settings
+(`AppBarMapAutoSwitchSection.vue`). The right zone groups utility
 controls (Discord, Activity for signed-in players, Help, and guest Preferences) to the left of a
 divider, followed by Supporter and Account or Sign In. On narrow mobile viewports (below 440 px),
 those utility controls collapse into a compact More menu so search, save status, Supporter, and

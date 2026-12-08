@@ -161,6 +161,68 @@ describe('useTaskRouteSync', () => {
   afterEach(() => {
     vi.useRealTimers();
   });
+  it('applies an explicit map before the first render can choose the fallback map', async () => {
+    setRoute('/tasks/maps', { map: 'map-2' });
+    const maps = ref<TarkovMap[]>([
+      { id: 'map-1', name: 'Map One' } as TarkovMap,
+      { id: 'map-2', name: 'Map Two' } as TarkovMap,
+    ]);
+    const { useTaskRouteSync } = await import('@/composables/useTaskRouteSync');
+    const wrapper = mount(
+      defineComponent({
+        setup() {
+          useTaskRouteSync({ maps, traders: ref([]) });
+          return () => h('div');
+        },
+      })
+    );
+    expect(setTaskMapView).toHaveBeenCalledExactlyOnceWith('map-2');
+    await nextTick();
+    expect(routeState.query.map).toBe('map-2');
+    wrapper.unmount();
+  });
+  it('applies explicit map and status on a reused Tasks page before the map picker runs', async () => {
+    setRoute('/tasks/traders', {});
+    const maps = ref<TarkovMap[]>([
+      { id: 'map-1', name: 'Map One' } as TarkovMap,
+      { id: 'map-2', name: 'Map Two' } as TarkovMap,
+    ]);
+    const { useTaskRouteSync } = await import('@/composables/useTaskRouteSync');
+    const picker = defineComponent({
+      setup() {
+        const chooseDefault = () => {
+          if (!maps.value.some((map) => map.id === storeState.taskMapView)) {
+            setTaskMapView('map-1');
+          }
+        };
+        watch(
+          () => storeState.taskPrimaryView,
+          (view) => {
+            if (view === 'maps') chooseDefault();
+          }
+        );
+        return () => h('div');
+      },
+    });
+    const wrapper = mount(
+      defineComponent({
+        setup() {
+          useTaskRouteSync({ maps, traders: ref([]) });
+          return () => h(picker);
+        },
+      })
+    );
+    await flushRouteSync();
+    setRoute('/tasks/maps', { map: 'map-2', status: 'completed' });
+    await nextTick();
+    expect(storeState.taskMapView).toBe('map-2');
+    expect(storeState.taskSecondaryView).toBe('completed');
+    expect(setTaskMapView).not.toHaveBeenCalledWith('map-1');
+    await flushRouteSync();
+    expect(routeState.query.map).toBe('map-2');
+    expect(routeState.query.status).toBe('completed');
+    wrapper.unmount();
+  });
   it('preserves pending map query and resolves merged ids once maps load', async () => {
     const maps = ref<TarkovMap[]>([]);
     const traders = ref<Trader[]>([]);
@@ -273,6 +335,30 @@ describe('useTaskRouteSync', () => {
     await flushRouteSync();
     expect(setTaskTraderView).toHaveBeenCalledWith('trader-2');
     expect(routeState.query.trader).toBe('trader-2');
+    wrapper.unmount();
+  });
+  it('keeps the requested map when entering Maps from the task list', async () => {
+    setRoute('/tasks', {});
+    storeState.taskMapView = 'map-1';
+    const maps = ref<TarkovMap[]>([
+      { id: 'map-1', name: 'Map One' } as TarkovMap,
+      { id: 'map-2', name: 'Map Two' } as TarkovMap,
+    ]);
+    const { useTaskRouteSync } = await import('@/composables/useTaskRouteSync');
+    const wrapper = mount(
+      defineComponent({
+        setup() {
+          useTaskRouteSync({ maps, traders: ref([]) });
+          return () => h('div');
+        },
+      })
+    );
+    await flushRouteSync();
+    setRoute('/tasks/maps', { map: 'map-2', task: 'quest-1', focus: 'map' });
+    await nextTick();
+    await flushRouteSync();
+    expect(storeState.taskMapView).toBe('map-2');
+    expect(routeState.query).toMatchObject({ map: 'map-2', task: 'quest-1', focus: 'map' });
     wrapper.unmount();
   });
   it('applies a pending non-first map query once maps load', async () => {

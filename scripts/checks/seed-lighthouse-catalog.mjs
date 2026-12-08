@@ -4,6 +4,19 @@ import { getPlatformProxy } from 'wrangler';
 import { fetchResponse, sha256 } from './dependency-evidence.mjs';
 const api = 'https://tarkovtracker.org/api/tarkov/';
 const manifestKey = 'neutral-catalog-v1-manifest';
+// Cold English PvP sessions on /, /tasks, and /hideout, plus the bootstrap readiness probe.
+const requiredScopes = [
+  'bootstrap/regular',
+  'tasks-core/regular',
+  'tasks-objectives/regular',
+  'tasks-objectives/pve/counts', // PvP/PvE comparison in the default session.
+  'tasks-rewards/regular',
+  'hideout/regular',
+  'items-lite/regular',
+  'prestige/regular',
+  'editions/regular',
+  'strings/en',
+];
 const get = (path) => fetchResponse(new URL(path, api), { redirect: 'error' });
 function snapshotPath(scope) {
   const countsView = /^tasks-objectives\/([a-z-]+)\/counts$/.exec(scope);
@@ -32,10 +45,15 @@ async function snapshot(scope, entry, release) {
 const statePath = process.argv[2];
 if (!statePath) throw new Error('Specify a persistence directory for the local Wrangler KV store.');
 const manifest = await (await get('overlay-status')).json();
-const entries = Object.entries(manifest?.entries ?? {});
-if (!entries.length || !Number.isSafeInteger(manifest.completedAt) || manifest.completedAt <= 0) {
+if (!Number.isSafeInteger(manifest?.completedAt) || manifest.completedAt <= 0) {
   throw new Error('Lighthouse requires an active catalog release.');
 }
+const entries = requiredScopes.map((scope) => {
+  const entry = manifest.entries?.[scope];
+  if (!entry)
+    throw new Error(`Lighthouse catalog release ${manifest.completedAt} is missing ${scope}`);
+  return [scope, entry];
+});
 const pairs = [];
 for (let start = 0; start < entries.length; start += 6) {
   const batch = entries.slice(start, start + 6);
@@ -52,7 +70,8 @@ const { env, dispose } = await getPlatformProxy({
 });
 try {
   for (const { key, value } of pairs) await env.TARKOV_DATA.put(key, value);
-  await env.TARKOV_DATA.put(manifestKey, JSON.stringify(manifest));
+  const localManifest = { ...manifest, entries: Object.fromEntries(entries) };
+  await env.TARKOV_DATA.put(manifestKey, JSON.stringify(localManifest));
 } finally {
   await dispose();
 }

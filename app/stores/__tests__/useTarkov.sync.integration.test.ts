@@ -39,12 +39,22 @@ import {
   hasPendingProgressHandoff,
   settlePendingProgressHandoffs,
 } from '@/stores/useTarkov';
-import { ACTIVE_SEASON_NUMBER, GAME_MODE_VALUES, getGameModeSeasonNumber } from '@/utils/constants';
+import {
+  ACTIVE_SEASON_NUMBER,
+  GAME_MODE_VALUES,
+  getGameModeSeasonNumber,
+  type GameMode,
+} from '@/utils/constants';
 import { STORAGE_KEYS } from '@/utils/storageKeys';
 import { mergeTaskAvailability } from '@/utils/taskAvailabilityConfirmation';
 import { createDeferred } from '@/utils/test-helpers';
 import type { UserProgressData, UserState } from '@/stores/progressState';
 import type { Task } from '@/types/tarkov';
+const trackingModes = vi.hoisted((): GameMode[] => ['pvp', 'pve']);
+vi.mock('@/utils/constants', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/utils/constants')>()),
+  TRACKING_GAME_MODES: trackingModes,
+}));
 const {
   channel,
   cleanupSync,
@@ -1264,9 +1274,21 @@ describe('useTarkov sync integration', () => {
     expect(rpc).not.toHaveBeenCalled();
     writes.mockRestore();
   });
-  it.each(['pvp', 'pve', 'seasonal', 'all'] as const)(
-    'retains guest modes and clocks across a persisted %s reset and reload',
-    async (mode) => {
+  const guestResetCases: {
+    mode: GameMode | 'all';
+    seasonalOpen: boolean;
+    resetModes: GameMode[];
+  }[] = [
+    { mode: 'pvp', seasonalOpen: false, resetModes: ['pvp'] },
+    { mode: 'pve', seasonalOpen: false, resetModes: ['pve'] },
+    { mode: 'seasonal', seasonalOpen: true, resetModes: ['seasonal'] },
+    { mode: 'all', seasonalOpen: true, resetModes: ['pvp', 'pve', 'seasonal'] },
+    { mode: 'all', seasonalOpen: false, resetModes: ['pvp', 'pve'] },
+  ];
+  it.each(guestResetCases)(
+    'retains guest modes and clocks across a persisted $mode reset and reload (Seasonal open: $seasonalOpen)',
+    async ({ mode, seasonalOpen, resetModes }) => {
+      if (seasonalOpen) trackingModes.push('seasonal');
       supabaseContext.user.id = null;
       supabaseContext.user.loggedIn = false;
       const makePersistedStore = () => {
@@ -1297,7 +1319,7 @@ describe('useTarkov sync integration', () => {
       await flushActiveProgressWrites();
       const after = JSON.parse(localStorage.getItem(STORAGE_KEYS.progress)!);
       expect(after).not.toBeNull();
-      for (const resetMode of mode === 'all' ? GAME_MODE_VALUES : [mode]) {
+      for (const resetMode of resetModes) {
         expect(after.data[resetMode]).toEqual({ ...defaultState[resetMode], progressEpoch: 1 });
       }
       // A later local edit must retain adopted clocks for the other modes.
@@ -1311,7 +1333,7 @@ describe('useTarkov sync integration', () => {
       expect(edited._modeTimestamps.seasonal).toBe(after._modeTimestamps.seasonal);
       const reloaded = makePersistedStore();
       for (const other of GAME_MODE_VALUES) {
-        if (mode === 'all' || mode === other) {
+        if (resetModes.includes(other)) {
           expect(reloaded[other]).toEqual({
             ...defaultState[other],
             progressEpoch: 1,
@@ -1333,6 +1355,7 @@ describe('useTarkov sync integration', () => {
     }
   );
   beforeEach(async () => {
+    trackingModes.splice(0, trackingModes.length, 'pvp', 'pve');
     await flushActiveProgressWrites();
     resetTarkovSync('test setup');
     resetAccountRecoveryRetentionBlock();
@@ -4897,12 +4920,40 @@ describe('useTarkov sync integration', () => {
       expect.objectContaining({ message: 'Failed to reset online profile: reset failed' })
     );
   });
+  it('preserves Seasonal progress when resetting an online profile during the pause', async () => {
+    const store = useTarkovStore();
+    store.$patch((state) => {
+      state.pvp.level = 42;
+      state.seasonal.level = 17;
+    });
+    const response = createDeferred<{ error: null }>();
+    rpc.mockReturnValueOnce(response.promise);
+    const reset = store.resetOnlineProfile();
+    await vi.waitFor(() => expect(rpc).toHaveBeenCalledTimes(1));
+    const submittedSeasonal = getLastSyncPayload().p_modes.seasonal;
+    store.$patch((state) => {
+      state.seasonal.level = 18;
+    });
+    response.resolve({ error: null });
+    await reset;
+    expect(submittedSeasonal).toMatchObject({ level: 17 });
+    expect(store.pvp.level).toBe(defaultState.pvp.level);
+    expect(store.seasonal.level).toBe(18);
+    expect(listSupersededProgressCopies('user-1')).toEqual([
+      expect.objectContaining({
+        mode: 'seasonal',
+        progress: expect.objectContaining({ level: 17 }),
+      }),
+    ]);
+    expect(loggerMock.error).not.toHaveBeenCalled();
+  });
   it.each([
     { scenario: 'saved', locking: true },
     { scenario: 'save failed', locking: false },
   ])(
     'reports a signed-out Seasonal reset only once its replacement is saved: $scenario',
     async ({ locking }) => {
+      trackingModes.push('seasonal');
       supabaseContext.user.id = null;
       supabaseContext.user.loggedIn = false;
       const original = JSON.stringify({

@@ -27,6 +27,8 @@ export type UseRouteFiltersOptions<TMap extends Record<string, unknown>> = {
   watchSources: WatchSource[];
   reapplyRouteOn?: WatchSource[];
   syncImmediately?: boolean;
+  applyRouteImmediately?: () => boolean;
+  extraRouteSources?: WatchSource[];
 };
 export type UseRouteFiltersReturn = {
   isSyncingFromRoute: Ref<boolean>;
@@ -161,21 +163,31 @@ export function useRouteFilters<TMap extends Record<string, unknown>>(
     isSyncingFromRoute.value = false;
   };
   let isReapplyPending = false;
-  const debouncedSync = createDebounced(() => {
+  const applyRouteUpdates = () => {
     const wasReapplyPending = isReapplyPending;
     isReapplyPending = false;
     syncStateFromRoute();
     if (wasReapplyPending) syncStoreToRoute();
-  }, 200);
+  };
+  const debouncedSync = createDebounced(applyRouteUpdates, 200);
   const reapplyRoute = () => {
     isReapplyPending = true;
-    debouncedSync.run();
+    // An explicit route can depend on late data; it has the same priority as a URL change.
+    handleRouteChange();
   };
   onBeforeUnmount(debouncedSync.cancel);
   if (options.syncImmediately) syncStateFromRoute();
+  function handleRouteChange() {
+    if (!options.applyRouteImmediately?.()) return debouncedSync.run();
+    debouncedSync.cancel();
+    applyRouteUpdates();
+  }
   watch(
-    Object.values(configs).map((config) => () => route.query[config.key]),
-    debouncedSync.run,
+    [
+      ...Object.values(configs).map((config) => () => route.query[config.key]),
+      ...(options.extraRouteSources ?? []),
+    ],
+    handleRouteChange,
     { immediate: !options.syncImmediately }
   );
   if (reapplyRouteOn.length > 0) watch(reapplyRouteOn, reapplyRoute);

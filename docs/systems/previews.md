@@ -83,9 +83,13 @@ PR update → CI (selected validation + security + preview build + manifest + ar
 The trusted smoke suite reads expected SEO copy as JSON from the exact verified deployment revision.
 The default branch still defines the route inventory, canonical URLs, and robots assertions.
 
-The smoke runner finishes shared readiness before starting two browser workers. Files may overlap;
-tests within each file keep their existing order and intentional serial groups. Each test retains
-its own browser context, and Access sessions remain scoped to the preview origin and process.
+The smoke job installs frozen dependencies and uses a standalone Playwright TypeScript config
+for app imports, so test discovery works without running Nuxt preparation. The smoke runner
+finishes shared readiness before starting two browser workers. Files may overlap; tests within
+each file keep their order and intentional serial groups. Each test starts in a fresh browser
+context. Public overflow checks resize the same loaded page for both widths within each route.
+Billing options and settings navigation start fresh for each viewport and scenario.
+Access sessions remain scoped to the preview origin and process.
 Setup and each worker obtain their own session through the existing native HTTPS exchange. The
 reusable service token never enters the instrumented browser or API client.
 

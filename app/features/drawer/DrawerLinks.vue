@@ -4,6 +4,7 @@
       <DrawerItem
         v-for="item in primaryLinks"
         :key="item.to"
+        :icon="item.icon"
         :icon-src="item.iconSrc"
         :locale-key="item.localeKey"
         :to="item.to"
@@ -88,6 +89,7 @@
   import DrawerItemIcon from '@/features/drawer/DrawerItemIcon.vue';
   import { getDrawerIconClass, isNavigationRouteActive } from '@/features/drawer/navigation';
   import { useSystemStore, useSystemStoreWithSupabase } from '@/stores/useSystemStore';
+  import { TASK_ROUTE_PATHS } from '@/utils/taskRouteView';
   const props = defineProps({
     isCollapsed: {
       type: Boolean,
@@ -115,6 +117,7 @@
       badge: t('page.storyline.wip_badge'),
     },
     { iconSrc: '/img/sidebar/tasks.svg', localeKey: 'common.tasks', to: '/tasks' },
+    { icon: 'i-mdi-map-outline', localeKey: 'common.maps', to: TASK_ROUTE_PATHS.maps },
     { iconSrc: '/img/sidebar/stash.png', localeKey: 'common.needed_items', to: '/needed-items' },
     { iconSrc: '/img/sidebar/hideout.webp', localeKey: 'common.hideout', to: '/hideout' },
     { iconSrc: '/img/sidebar/team.svg', localeKey: 'common.team', to: '/team' },

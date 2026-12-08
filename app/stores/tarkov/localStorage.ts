@@ -20,7 +20,12 @@ import {
   reconcileUserTaskIdentities,
   taskAliasesForMode,
 } from '@/stores/tarkov/taskIdentityProgress';
-import { ACTIVE_SEASON_NUMBER, GAME_MODE_VALUES, type GameMode } from '@/utils/constants';
+import {
+  ACTIVE_SEASON_NUMBER,
+  GAME_MODE_VALUES,
+  getTrackingGameMode,
+  type GameMode,
+} from '@/utils/constants';
 import { logger } from '@/utils/logger';
 import {
   hasDeprecatedTarkovDevProfileData,
@@ -1943,7 +1948,7 @@ export const patchStoreState = (
 ) => {
   const sanitizedSnapshot = sanitizeOwnedUserState(snapshot);
   store.$patch((state) => {
-    state.currentGameMode = sanitizedSnapshot.currentGameMode;
+    state.currentGameMode = getTrackingGameMode(sanitizedSnapshot.currentGameMode);
     state.gameEdition = sanitizedSnapshot.gameEdition;
     state.tarkovUid = sanitizedSnapshot.tarkovUid;
     state.pvp = sanitizedSnapshot.pvp;

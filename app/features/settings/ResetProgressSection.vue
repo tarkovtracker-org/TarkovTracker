@@ -1,6 +1,6 @@
 <template>
   <div class="space-y-5">
-    <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+    <div class="grid gap-3 sm:grid-cols-2" :class="{ 'lg:grid-cols-3': seasonalTrackingOpen }">
       <UButton
         icon="i-mdi-shield-sword"
         block
@@ -12,6 +12,7 @@
         {{ $t('common.reset_pvp_data') }}
       </UButton>
       <UButton
+        v-if="seasonalTrackingOpen"
         icon="i-mdi-calendar-star"
         color="warning"
         variant="soft"
@@ -41,8 +42,9 @@
           <p class="text-surface-400 text-xs">
             {{
               $t(
-                'settings.data_management.danger_zone_hint',
-                'Resetting all progress permanently deletes your data for PvP, PvE, and Seasonal PvP. This cannot be undone.'
+                seasonalTrackingOpen
+                  ? 'settings.data_management.danger_zone_hint'
+                  : 'settings.data_management.reset_permanent_warning'
               )
             }}
           </p>
@@ -55,7 +57,7 @@
         block
         @click="showResetAllDialog = true"
       >
-        {{ $t('common.reset_all_data') }}
+        {{ $t(combinedResetLabel) }}
       </UButton>
     </div>
   </div>
@@ -103,7 +105,7 @@
       </div>
     </template>
   </UModal>
-  <UModal v-model:open="showResetSeasonalDialog">
+  <UModal v-if="seasonalTrackingOpen" v-model:open="showResetSeasonalDialog">
     <template #header>
       <div class="flex items-center gap-2">
         <UIcon name="i-mdi-alert" class="text-warning-400 h-5 w-5" />
@@ -206,7 +208,7 @@
       <div class="flex items-center gap-2">
         <UIcon name="i-mdi-alert-octagon" class="text-error-400 h-5 w-5" />
         <h3 class="text-lg font-semibold">
-          {{ $t('common.reset_all_data') }}
+          {{ $t(combinedResetLabel) }}
         </h3>
       </div>
     </template>
@@ -216,10 +218,22 @@
           icon="i-mdi-alert"
           color="error"
           variant="subtle"
-          :title="$t('settings.data_management.reset_all_confirmation')"
+          :title="
+            $t(
+              seasonalTrackingOpen
+                ? 'settings.data_management.reset_all_confirmation'
+                : 'settings.data_management.reset_permanent_confirmation'
+            )
+          "
         />
         <p class="text-surface-200 text-sm">
-          {{ $t('settings.data_management.reset_all_warning') }}
+          {{
+            $t(
+              seasonalTrackingOpen
+                ? 'settings.data_management.reset_all_warning'
+                : 'settings.data_management.reset_permanent_warning'
+            )
+          }}
         </p>
         <div class="space-y-2">
           <p class="text-surface-100 text-sm font-medium">
@@ -265,6 +279,7 @@
 </template>
 <script setup lang="ts">
   import { useTarkovStore } from '@/stores/useTarkov';
+  import { GAME_MODES, TRACKING_GAME_MODES } from '@/utils/constants';
   import { logger } from '@/utils/logger';
   interface ResetConfig {
     resetFn: () => Promise<void>;
@@ -277,6 +292,10 @@
   const { t } = useI18n({ useScope: 'global' });
   const toast = useToast();
   const tarkovStore = useTarkovStore();
+  const seasonalTrackingOpen = TRACKING_GAME_MODES.includes(GAME_MODES.SEASONAL);
+  const combinedResetLabel = seasonalTrackingOpen
+    ? 'common.reset_all_data'
+    : 'settings.data_management.reset_permanent_data';
   const resetting = ref(false);
   const showResetPvPDialog = ref(false);
   const showResetPvEDialog = ref(false);
@@ -341,8 +360,16 @@
   });
   const resetAllData = createResetHandler({
     resetFn: () => tarkovStore.resetAllData(),
-    successTitle: t('settings.reset_all.success_title'),
-    successDescription: t('settings.reset_all.success_description'),
+    successTitle: t(
+      seasonalTrackingOpen
+        ? 'settings.reset_all.success_title'
+        : 'settings.reset_all.permanent_success_title'
+    ),
+    successDescription: t(
+      seasonalTrackingOpen
+        ? 'settings.reset_all.success_description'
+        : 'settings.reset_all.permanent_success_description'
+    ),
     errorLogContext: 'all data',
     errorDescription: t('settings.reset_all.error_description'),
     dialogRef: showResetAllDialog,

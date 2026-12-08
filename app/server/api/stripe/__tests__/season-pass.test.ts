@@ -11,8 +11,10 @@ vi.mock('@/server/utils/adminSupabase', () => ({
   adminSupabaseFetch: rpc,
   normalizeSupabaseUrl: (url: string) => url,
 }));
+class MockStripeIdempotencyError extends Error {}
 vi.mock('stripe', () => ({
   default: class {
+    static errors = { StripeIdempotencyError: MockStripeIdempotencyError };
     prices = { retrieve: getPrice };
     checkout = { sessions: { create: createSession, retrieve: getSession } };
   },
@@ -96,9 +98,40 @@ describe('season pass Stripe checkout', () => {
     createSession.mockResolvedValue({ id: 'cs_fixture', url: 'https://checkout.example.test' });
     await Promise.all([checkout(), checkout()]);
     expect(createSession).toHaveBeenCalledTimes(2);
-    expect(createSession.mock.calls.map((args) => args[1])).toEqual([
-      { idempotencyKey: 'season-supporter-pass:fixture-attempt' },
+    const [first, retry] = createSession.mock.calls;
+    expect(retry).toEqual(first);
+    expect(first).toMatchObject([
+      {
+        custom_text: {
+          submit: {
+            message: expect.stringContaining(
+              '[Refund and cancellation terms](https://tarkovtracker.org/terms-of-service#refunds)'
+            ),
+          },
+        },
+      },
       { idempotencyKey: 'season-supporter-pass:fixture-attempt' },
     ]);
+  });
+  it('reuses the same key and original inputs for a Checkout created before disclosure', async () => {
+    rpc.mockImplementation((_url, _key, path) =>
+      Promise.resolve(path.endsWith('reserve_season_supporter_pass') ? attempt : 'fixture-user')
+    );
+    getPrice.mockResolvedValue({
+      id: 'price_test_pass',
+      active: true,
+      type: 'one_time',
+      unit_amount: 1999,
+      currency: 'usd',
+    });
+    createSession
+      .mockRejectedValueOnce(new MockStripeIdempotencyError())
+      .mockResolvedValueOnce({ id: 'cs_fixture', url: 'https://checkout.example.test' });
+    await expect(checkout()).resolves.toEqual({ url: 'https://checkout.example.test' });
+    expect(createSession).toHaveBeenCalledTimes(2);
+    const [{ custom_text, ...params }, options] = createSession.mock.calls[0]!;
+    expect(custom_text).toBeDefined();
+    expect(options).toEqual({ idempotencyKey: 'season-supporter-pass:fixture-attempt' });
+    expect(createSession.mock.calls[1]).toEqual([params, options]);
   });
 });

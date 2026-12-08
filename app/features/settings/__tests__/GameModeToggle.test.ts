@@ -10,7 +10,7 @@ vi.mock('vue-i18n', async (importOriginal) => ({
   }),
 }));
 describe('GameModeToggle', () => {
-  it('renders all mode options and applies active/inactive classes', () => {
+  it('renders permanent modes and applies active and inactive classes', () => {
     const wrapper = mount(GameModeToggle, {
       props: {
         modelValue: GAME_MODES.PVP,
@@ -20,21 +20,16 @@ describe('GameModeToggle', () => {
     expect(buttons.map((button) => button.get('img').attributes('src'))).toEqual([
       '/img/game-modes/pvp.png',
       '/img/game-modes/pve.png',
-      '/img/game-modes/seasonal.png',
     ]);
     expect(buttons.every((button) => button.get('img').attributes('alt') === '')).toBe(true);
     const pvpBtn = buttons[0]!;
     const pveBtn = buttons[1]!;
-    const seasonalBtn = buttons[2]!;
     // PVP should be active
     expect(pvpBtn.attributes('aria-pressed')).toBe('true');
     expect(pvpBtn.classes()).toContain('bg-pvp-800');
     // PVE should be inactive
     expect(pveBtn.attributes('aria-pressed')).toBe('false');
     expect(pveBtn.classes()).toContain('text-pve-500');
-    // Seasonal should be inactive
-    expect(seasonalBtn.attributes('aria-pressed')).toBe('false');
-    expect(seasonalBtn.classes()).toContain('text-warning-500');
   });
   it('keeps every mode unselected until an explicit choice', async () => {
     const wrapper = mount(GameModeToggle, {
@@ -61,14 +56,14 @@ describe('GameModeToggle', () => {
     const wrapper = mount(GameModeToggle, {
       props: {
         modelValue: GAME_MODES.PVP,
-        disabledModes: [GAME_MODES.SEASONAL],
+        disabledModes: [GAME_MODES.PVE],
       },
     });
-    const seasonalButton = wrapper.findAll('button')[2]!;
-    expect(seasonalButton.attributes('disabled')).toBeDefined();
-    expect(seasonalButton.classes()).toContain('cursor-not-allowed');
-    expect(seasonalButton.classes()).toContain('light:text-surface-500');
-    await seasonalButton.trigger('click');
+    const pveButton = wrapper.findAll('button')[1]!;
+    expect(pveButton.attributes('disabled')).toBeDefined();
+    expect(pveButton.classes()).toContain('cursor-not-allowed');
+    expect(pveButton.classes()).toContain('light:text-surface-500');
+    await pveButton.trigger('click');
     expect(wrapper.emitted('update:modelValue')).toBeUndefined();
   });
 });

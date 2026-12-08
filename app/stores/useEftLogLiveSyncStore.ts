@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia';
 import { useProgressImportBlocked, useProgressImportClaim } from '@/composables/useGameModeSwitch';
+import { useRaidServerEndpoint } from '@/composables/useRaidServerEndpoint';
 import {
   useRememberedEftLogsFolder,
   type EftLogsDirectoryHandle,
@@ -8,7 +9,7 @@ import { prestigeImportCutoffs } from '@/stores/tarkov/prestige';
 import { captureStartupOwnership } from '@/stores/tarkov/startupOwnership';
 import { useMetadataStore } from '@/stores/useMetadata';
 import { useTarkovStore } from '@/stores/useTarkov';
-import { GAME_MODES, GAME_MODE_VALUES, type GameMode } from '@/utils/constants';
+import { GAME_MODES, TRACKING_GAME_MODES, type GameMode } from '@/utils/constants';
 import { loadEftImportTaskCatalog } from '@/utils/eftLogImportCatalog';
 import { computeEftLogsImportDelta, type EftLogDeltaTask } from '@/utils/eftLogImportDelta';
 import { createEftLogImportSelection } from '@/utils/eftLogImportSelection';
@@ -32,6 +33,7 @@ import { logger } from '@/utils/logger';
 import { getCurrentSupabaseUserId } from '@/utils/userScopedStorage';
 import type { ManualActivityEntry } from '@/types/progress';
 import type { Task } from '@/types/tarkov';
+import type { EftLiveRaid } from '@/utils/eftLogRaidParser';
 export type EftLogLiveSyncStatus =
   'unlinked' | 'paused' | 'needs_permission' | 'watching' | 'syncing' | 'needs_review' | 'error';
 type EftLogLiveReviewReason = 'multiple_accounts' | 'unknown_mode' | null;
@@ -58,6 +60,8 @@ type BroadcastPayload =
       lastCheckedAt: number | null;
       lastSyncedAt: number | null;
       recentUpdates: EftLogLiveRecentUpdate[];
+      currentRaid: EftLiveRaid | null;
+      raidSessionName?: string | null;
     };
 interface BrowserFileSystemObserver {
   observe(handle: EftLogsDirectoryHandle, options?: { recursive?: boolean }): Promise<void>;
@@ -98,6 +102,11 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
   const detectedAccountIds = ref<string[]>([]);
   const lastCheckedAt = ref<number | null>(null);
   const recentUpdates = ref<EftLogLiveRecentUpdate[]>([]);
+  const currentRaid = shallowRef<EftLiveRaid | null>(null);
+  const serverDetailsEnabled = ref(false);
+  // Never return the raw ref from this store: it is not persistence, Pinia state or tab handoff.
+  const serverEndpoint = useRaidServerEndpoint(nuxtApp);
+  let raidSessionName: string | null = null;
   const isLeaderTab = ref(false);
   const errorMessage = ref<string | null>(null);
   const supported = computed(() => folder.supported.value);
@@ -153,7 +162,18 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
     const generation = watchGeneration;
     return () => generation === watchGeneration && ownsUser();
   }
+  function setServerDetailsEnabled(enabled: boolean) {
+    const canRead = isLeaderTab.value && folder.prefs.value.liveSyncEnabled;
+    const next = enabled && canRead;
+    if (serverDetailsEnabled.value === next) return;
+    serverDetailsEnabled.value = next;
+    serverEndpoint.value = null;
+    tailer?.setServerDetailsEnabled(next);
+  }
   function clearPending(resumeFrom: string | null = null) {
+    setServerDetailsEnabled(false);
+    currentRaid.value = null;
+    raidSessionName = null;
     tailer = null;
     resumeSessionName = resumeFrom;
     pendingEvents = [];
@@ -169,7 +189,12 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
       initialSeenKeys: folder.prefs.value.recentLiveEventKeys,
       sinceTimestamp: since,
       resumeSessionName,
+      resumeRaid:
+        currentRaid.value && raidSessionName
+          ? { raid: currentRaid.value, sessionName: raidSessionName }
+          : null,
     });
+    if (serverDetailsEnabled.value) tailer.setServerDetailsEnabled(true);
   }
   function broadcast(payload: BroadcastPayload): void {
     try {
@@ -189,6 +214,8 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
       lastCheckedAt: lastCheckedAt.value,
       lastSyncedAt: folder.prefs.value.lastSyncedAt,
       recentUpdates: recentUpdates.value.map((entry) => ({ ...entry })),
+      currentRaid: currentRaid.value,
+      raidSessionName,
     });
   }
   function stopTimersAndObserver(): void {
@@ -218,6 +245,10 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
     }
   }
   function stopWatching(): void {
+    setServerDetailsEnabled(false);
+    currentRaid.value = null;
+    raidSessionName = null;
+    tailer?.resetRaid();
     watchGeneration += 1;
     lockRequest?.abort();
     lockRequest = null;
@@ -294,10 +325,10 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
       prestigeImportCutoffs(tarkovStore.$state)
     );
     const catalogsByMode = Object.fromEntries(
-      GAME_MODE_VALUES.map((mode) => [mode, catalogs.get(mode) ?? metadataStore.tasks ?? []])
+      TRACKING_GAME_MODES.map((mode) => [mode, catalogs.get(mode) ?? metadataStore.tasks ?? []])
     );
     const progressByMode = Object.fromEntries(
-      GAME_MODE_VALUES.map((mode) => [mode, tarkovStore.getModeProgressData(mode)])
+      TRACKING_GAME_MODES.map((mode) => [mode, tarkovStore.getModeProgressData(mode)])
     );
     const delta = computeEftLogsImportDelta({
       events: seasonalSafe,
@@ -313,7 +344,9 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
   ): Promise<boolean> {
     const { ownsSession } = ownership;
     const seasonalSafe = events.filter(
-      (event) => event.mode !== GAME_MODES.SEASONAL || isCurrentSeasonLogEvent(event)
+      (event) =>
+        event.mode !== GAME_MODES.SEASONAL ||
+        (TRACKING_GAME_MODES.includes(GAME_MODES.SEASONAL) && isCurrentSeasonLogEvent(event))
     );
     if (seasonalSafe.length === 0) return true;
     const catalogs = await loadCatalogsForEvents(seasonalSafe);
@@ -364,7 +397,7 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
       return await saveAndCheckpoint(seasonalSafe, ownsSession);
     }
     const taskSets = buildImportTaskSets(seasonalSafe, undefined, selection);
-    if (!GAME_MODE_VALUES.some((mode) => hasModeImports(taskSets, mode))) {
+    if (!TRACKING_GAME_MODES.some((mode) => hasModeImports(taskSets, mode))) {
       return await saveAndCheckpoint(seasonalSafe, ownsSession);
     }
     const originalMode = tarkovStore.getCurrentGameMode();
@@ -418,6 +451,7 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
     return true;
   }
   function reportTickFailure(error: unknown) {
+    setServerDetailsEnabled(false);
     logger.warn('[EftLogLiveSync] Tail tick failed:', error);
     if (error instanceof DOMException && error.name === 'NotAllowedError') {
       stopWatching();
@@ -457,9 +491,36 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
   }
   function discardCancelledRead(reader: EftLogLiveTailer, sessionName: string | null) {
     if (tailer !== reader) return;
+    setServerDetailsEnabled(false);
     // The cursor advanced, but the cancelled tick did not queue its events.
     tailer = null;
     resumeSessionName = sessionName;
+  }
+  function acceptTickResult(result: EftLogLiveTailTickResult) {
+    lastCheckedAt.value = Date.now();
+    detectedAccountIds.value = result.detectedAccountIds;
+    if (accountRequiresReview(result)) {
+      currentRaid.value = null;
+      raidSessionName = null;
+      resumeSessionName = result.sessionName;
+      holdForReview(result, 'multiple_accounts');
+      return false;
+    }
+    if (result.currentRaid !== currentRaid.value) serverEndpoint.value = null;
+    currentRaid.value = folder.prefs.value.liveSyncEnabled ? result.currentRaid : null;
+    raidSessionName = currentRaid.value ? result.sessionName : null;
+    resumeSessionName = null;
+    queueEvents(result.newEvents);
+    if (!result.hasUnknownModeEvents) return true;
+    holdForReview(result, 'unknown_mode');
+    return false;
+  }
+  function acceptServerEndpoint(reader: EftLogLiveTailer) {
+    serverEndpoint.value =
+      serverDetailsEnabled.value && currentRaid.value ? reader.getServerEndpoint() : null;
+  }
+  function cancelServerDetailsAfterFlush(reader: EftLogLiveTailer) {
+    if (tailer === reader) setServerDetailsEnabled(false);
   }
   async function processTick(handle: EftLogsDirectoryHandle, ownership: TickOwnership) {
     const { ownsSession } = ownership;
@@ -473,17 +534,13 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
       knownTaskIds: knownTaskIds?.length ? knownTaskIds : undefined,
     });
     if (!ownsSession()) return discardCancelledRead(activeTailer, result.sessionName);
-    lastCheckedAt.value = Date.now();
-    detectedAccountIds.value = result.detectedAccountIds;
-    if (accountRequiresReview(result)) {
-      resumeSessionName = result.sessionName;
-      return holdForReview(result, 'multiple_accounts');
+    if (!acceptTickResult(result)) {
+      setServerDetailsEnabled(false);
+      return;
     }
-    resumeSessionName = null;
-    queueEvents(result.newEvents);
-    if (result.hasUnknownModeEvents) return holdForReview(result, 'unknown_mode');
     await flushEvents(ownership);
-    if (!ownsSession()) return;
+    if (!ownsSession()) return cancelServerDetailsAfterFlush(activeTailer);
+    acceptServerEndpoint(activeTailer);
     status.value = folder.prefs.value.liveSyncEnabled ? 'watching' : 'paused';
     reviewReason.value = null;
     publishState();
@@ -614,6 +671,8 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
     lastCheckedAt.value = message.lastCheckedAt;
     recentUpdates.value = message.recentUpdates;
     folder.reloadPrefs();
+    currentRaid.value = folder.prefs.value.liveSyncEnabled ? (message.currentRaid ?? null) : null;
+    raidSessionName = currentRaid.value ? (message.raidSessionName ?? null) : null;
   }
   function stopDisabledWatcher(wasEnabled: boolean) {
     if (wasEnabled || lockRequest || isLeaderTab.value) pauseWatching();
@@ -809,6 +868,9 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
     lastCheckedAt,
     lastSyncedAt,
     recentUpdates,
+    currentRaid,
+    serverDetailsEnabled: computed(() => serverDetailsEnabled.value),
+    setServerDetailsEnabled,
     isLeaderTab,
     errorMessage,
     folderBusy,

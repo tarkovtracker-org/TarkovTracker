@@ -1,7 +1,17 @@
 import { mockNuxtImport } from '@nuxt/test-utils/runtime';
+import { mount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { computed, isRef, reactive, ref } from 'vue';
-import type { Task } from '@/types/tarkov';
+import {
+  computed,
+  defineComponent,
+  isRef,
+  nextTick,
+  onBeforeUnmount,
+  reactive,
+  ref,
+  watch,
+} from 'vue';
+import type { TarkovMap, Task } from '@/types/tarkov';
 type QueryRecord = Record<string, string | string[] | undefined>;
 const routeState = reactive({
   path: '/tasks',
@@ -20,10 +30,14 @@ const applyRouteQuery = (query: QueryRecord) => {
 const replace = vi.fn(async ({ query }: { query: QueryRecord }) => {
   applyRouteQuery(query);
 });
+const push = vi.fn(async ({ query }: { query: QueryRecord }) => {
+  applyRouteQuery(query);
+});
 mockNuxtImport('useRoute', () => () => routeState);
 mockNuxtImport('useRouter', () => () => ({
   currentRoute: { value: routeState },
   replace,
+  push,
   beforeEach: vi.fn(),
   beforeResolve: vi.fn(),
   onError: vi.fn(),
@@ -38,6 +52,7 @@ const preferenceState = reactive({
   onlyTasksWithRequiredKeys: true,
   showLightkeeperTasks: true,
   showNonSpecialTasks: true,
+  taskMapView: 'all',
   taskPrimaryView: 'all',
   taskSecondaryView: 'all',
   taskUserView: 'self',
@@ -81,6 +96,7 @@ describe('useTaskDeepLink', () => {
     preferenceState.onlyTasksWithRequiredKeys = true;
     preferenceState.showLightkeeperTasks = true;
     preferenceState.showNonSpecialTasks = true;
+    preferenceState.taskMapView = 'all';
     preferenceState.taskPrimaryView = 'all';
     preferenceState.taskSecondaryView = 'all';
     preferenceState.taskUserView = 'self';
@@ -124,6 +140,15 @@ describe('useTaskDeepLink', () => {
         },
         get getShowNonSpecialTasks() {
           return preferenceState.showNonSpecialTasks;
+        },
+        get getTaskMapView() {
+          return preferenceState.taskMapView;
+        },
+        getTaskTraderView: 'all',
+        getTaskSortMode: 'impact',
+        getTaskSortDirection: 'desc',
+        setTaskMapView: (map: string) => {
+          preferenceState.taskMapView = map;
         },
         get getTaskPrimaryView() {
           return preferenceState.taskPrimaryView;
@@ -195,6 +220,129 @@ describe('useTaskDeepLink', () => {
     await taskDeepLink.handleTaskQueryParam();
     expect(setOnlyTasksWithRequiredKeys).toHaveBeenCalledWith(false);
     expect(preferenceState.onlyTasksWithRequiredKeys).toBe(false);
+  });
+  it.each([true, false])(
+    'focuses a map badge link even when its task is filtered out (%s)',
+    async (isVisible) => {
+      const task = { id: 'map-badge-task', name: 'Map task', requiredKeys: [] };
+      metadataTasks.value = [task];
+      routeState.path = '/tasks/maps';
+      preferenceState.taskPrimaryView = 'maps';
+      applyRouteQuery({ task: task.id, map: 'map-1', focus: 'map' });
+      const element = document.createElement('div');
+      element.id = `task-${task.id}`;
+      element.scrollIntoView = vi.fn();
+      const expandMapPanel = vi.fn();
+      document.body.appendChild(element);
+      try {
+        const { useTaskDeepLink } = await import('@/composables/useTaskDeepLink');
+        const link = useTaskDeepLink({
+          filteredTasks: ref(isVisible ? metadataTasks.value : []),
+          expandMapPanel,
+          leafletMapRef: ref(null),
+        });
+        await link.handleTaskQueryParam();
+        expect(link.pinnedTaskId.value).toBe(task.id);
+        expect(link.pinnedTask.value?.id).toBe(task.id);
+        expect(expandMapPanel).toHaveBeenCalledOnce();
+        expect(element.scrollIntoView).toHaveBeenCalled();
+        expect(preferenceState.taskPrimaryView).toBe('maps');
+        expect(replace).toHaveBeenCalledWith({ query: { map: 'map-1', status: 'all' } });
+        expect(replace).not.toHaveBeenCalledWith(expect.objectContaining({ path: '/tasks' }));
+        link.clearPinnedTask();
+        expect(link.pinnedTask.value).toBeNull();
+      } finally {
+        element.remove();
+      }
+    }
+  );
+  it('keeps a filtered quest pinned after cold map data replaces the saved map', async () => {
+    vi.useFakeTimers();
+    const task = { id: 'map-link-cold-task', name: 'Cold map quest', requiredKeys: [] };
+    metadataTasks.value = [task];
+    tasksCompletions.value = { [task.id]: { self: true } };
+    routeState.path = '/tasks/maps';
+    applyRouteQuery({ task: task.id, map: 'map-2', focus: 'map' });
+    preferenceState.taskMapView = 'map-1';
+    const maps = ref<TarkovMap[]>([]);
+    // Completed objectives are hidden: the linked quest is absent from the filtered list.
+    const filteredTasks = ref<Task[]>([]);
+    const tasksLoading = ref(true);
+    const expandMapPanel = vi.fn();
+    const element = document.createElement('div');
+    element.id = `task-${task.id}`;
+    element.scrollIntoView = vi.fn();
+    document.body.appendChild(element);
+    const { useTaskRouteSync } = await import('@/composables/useTaskRouteSync');
+    const { useTaskDeepLink } = await import('@/composables/useTaskDeepLink');
+    const pinnedTask = ref<Task | null>(null);
+    const wrapper = mount(
+      defineComponent({
+        setup() {
+          useTaskRouteSync({ maps, traders: ref([]) });
+          const link = useTaskDeepLink({ filteredTasks, leafletMapRef: ref(null), expandMapPanel });
+          watch(
+            tasksLoading,
+            (loading) => {
+              if (!loading) void link.handleTaskQueryParam();
+            },
+            { flush: 'post' }
+          );
+          watch(link.pinnedTask, (task) => {
+            pinnedTask.value = task;
+          });
+          onBeforeUnmount(link.cleanup);
+          return () => null;
+        },
+      })
+    );
+    try {
+      await vi.advanceTimersByTimeAsync(500);
+      expect(preferenceState.taskMapView).toBe('map-1');
+      maps.value = [{ id: 'map-1' } as TarkovMap, { id: 'map-2' } as TarkovMap];
+      await nextTick();
+      await vi.advanceTimersByTimeAsync(50);
+      tasksLoading.value = false;
+      await vi.advanceTimersByTimeAsync(200);
+      expect(preferenceState.taskMapView).toBe('map-2');
+      expect(routeState.query).toMatchObject({ map: 'map-2', task: undefined, focus: undefined });
+      expect(pinnedTask.value?.id).toBe(task.id);
+      expect(expandMapPanel).toHaveBeenCalledOnce();
+      expect(element.scrollIntoView).toHaveBeenCalledOnce();
+      expect(replace).not.toHaveBeenCalledWith(expect.objectContaining({ path: '/tasks' }));
+    } finally {
+      wrapper.unmount();
+      element.remove();
+      vi.useRealTimers();
+    }
+  });
+  it('leaves a newer map badge link intact while the older card renders', async () => {
+    vi.useFakeTimers();
+    const task = { id: 'older-map-task', name: 'Older map task', requiredKeys: [] };
+    metadataTasks.value = [task];
+    routeState.path = '/tasks/maps';
+    applyRouteQuery({ task: task.id, map: 'map-1', focus: 'map' });
+    const { useTaskDeepLink } = await import('@/composables/useTaskDeepLink');
+    const link = useTaskDeepLink({
+      filteredTasks: ref(metadataTasks.value),
+      leafletMapRef: ref(null),
+    });
+    const element = document.createElement('div');
+    element.id = `task-${task.id}`;
+    element.scrollIntoView = vi.fn();
+    try {
+      const olderLink = link.handleTaskQueryParam();
+      await vi.advanceTimersByTimeAsync(50);
+      applyRouteQuery({ task: 'newer-map-task', map: 'map-2', focus: 'map' });
+      document.body.appendChild(element);
+      await vi.advanceTimersByTimeAsync(25);
+      await olderLink;
+      expect(element.scrollIntoView).not.toHaveBeenCalled();
+      expect(routeState.query.task).toBe('newer-map-task');
+    } finally {
+      element.remove();
+      vi.useRealTimers();
+    }
   });
   it('hands a plain task link on the maps route to the list route', async () => {
     metadataTasks.value = [{ id: 'task-on-map', name: 'Map Task', requiredKeys: [] }];

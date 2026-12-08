@@ -25,24 +25,54 @@ function entry(scope, body) {
     bytes: Buffer.byteLength(body),
   };
 }
-const fullEntry = entry(fullScope, full);
-const countsEntry = entry(countsScope, counts);
-const manifest = {
-  completedAt: release,
-  entries: { [fullScope]: fullEntry, [countsScope]: countsEntry },
+const snapshots = {
+  'bootstrap?gameMode=regular': ['bootstrap/regular', full],
+  'tasks-core?gameMode=regular': ['tasks-core/regular', full],
+  'tasks-objectives?gameMode=regular': [fullScope, full],
+  'tasks-objectives?gameMode=pve&view=counts': ['tasks-objectives/pve/counts', counts],
+  'tasks-rewards?gameMode=regular': ['tasks-rewards/regular', full],
+  'hideout?gameMode=regular': ['hideout/regular', full],
+  'items-lite?gameMode=regular': ['items-lite/regular', full],
+  'prestige?gameMode=regular': ['prestige/regular', full],
+  'editions?gameMode=regular': ['editions/regular', full],
+  'strings?lang=en': ['strings/en', full],
 };
-function stubCatalogs(countsBody = counts, countsRelease = release) {
+const localEntries = Object.fromEntries(
+  Object.values(snapshots).map(([scope, body]) => [
+    scope,
+    { ...entry(scope, body), headers: { 'X-Data-Source': 'fixture' } },
+  ])
+);
+const localManifest = { completedAt: release, overlaySha: 'a'.repeat(40), entries: localEntries };
+const extras = {
+  'tasks-objectives?gameMode=regular&view=counts': [countsScope, counts],
+  'tasks-objectives?gameMode=pve': ['tasks-objectives/pve', full],
+  'items?gameMode=regular': ['items/regular', full],
+  'strings?lang=fr': ['strings/fr', full],
+};
+const manifest = {
+  ...localManifest,
+  entries: {
+    ...localEntries,
+    ...Object.fromEntries(
+      Object.values(extras).map(([scope, body]) => [scope, entry(scope, body)])
+    ),
+  },
+};
+function stubCatalogs({ body = counts, candidateRelease = release, source = manifest } = {}) {
   vi.stubGlobal('process', {
     ...process,
     argv: ['node', 'seed-lighthouse-catalog', 'test-state'],
   });
   fetchResponse.mockImplementation(async (url) => {
-    if (url.pathname.endsWith('/overlay-status')) return Response.json(manifest);
-    const wantsCounts = url.searchParams.has('view');
-    return new Response(wantsCounts ? countsBody : full, {
+    if (url.pathname.endsWith('/overlay-status')) return Response.json(source);
+    const path = url.pathname.replace('/api/tarkov/', '') + url.search;
+    const [scope, fixtureBody] = { ...snapshots, ...extras }[path];
+    const comparison = scope === 'tasks-objectives/pve/counts';
+    return new Response(comparison ? body : fixtureBody, {
       headers: {
         'X-Cache-Status': 'PRECOMPUTE',
-        'X-Catalog-Release': String(wantsCounts ? countsRelease : release),
+        'X-Catalog-Release': String(comparison ? candidateRelease : release),
       },
     });
   });
@@ -53,29 +83,51 @@ describe('Lighthouse catalog seed', () => {
     vi.resetModules();
     vi.resetAllMocks();
   });
-  it('verifies and seeds both the full objectives catalog and its counts view', async () => {
+  it('fetches and publishes only the audit snapshots with their release metadata', async () => {
     stubCatalogs();
     await import('./seed-lighthouse-catalog.mjs');
     const requests = fetchResponse.mock.calls.map(([url]) => url.pathname + url.search);
-    expect(requests).toContain('/api/tarkov/tasks-objectives?gameMode=regular&view=counts');
-    for (const [snapshot, expected] of [
-      [fullEntry, full],
-      [countsEntry, counts],
-    ]) {
-      const seeded = put.mock.calls.find(([storedKey]) => storedKey === snapshot.key);
+    expect(requests.sort()).toEqual(
+      ['overlay-status', ...Object.keys(snapshots)].map((path) => '/api/tarkov/' + path).sort()
+    );
+    expect(put).toHaveBeenCalledTimes(Object.keys(snapshots).length + 1);
+    for (const [scope, expected] of Object.values(snapshots)) {
+      const seeded = put.mock.calls.find(([storedKey]) => storedKey === localEntries[scope].key);
       expect(seeded).toBeDefined();
       expect(gunzipSync(Buffer.from(seeded[1])).toString()).toBe(expected);
     }
-    expect(put).toHaveBeenLastCalledWith(manifestKey, JSON.stringify(manifest));
+    expect(put).toHaveBeenLastCalledWith(manifestKey, JSON.stringify(localManifest));
     expect(dispose).toHaveBeenCalledOnce();
   });
-  it.each([
-    { reason: 'digest', body: counts.replace('"task"', '"tusk"'), release },
-    { reason: 'release', body: counts, release: release + 1 },
-  ])('writes nothing when the counts $reason differs', async ({ body, release: candidate }) => {
-    stubCatalogs(body, candidate);
+  it('fails before downloading snapshots when a required scope is missing', async () => {
+    const { 'tasks-objectives/pve/counts': _omitted, ...entries } = manifest.entries;
+    stubCatalogs({ source: { ...manifest, entries } });
     await expect(import('./seed-lighthouse-catalog.mjs')).rejects.toThrow(
-      'Lighthouse catalog tasks-objectives/regular/counts did not match release 123'
+      'Lighthouse catalog release 123 is missing tasks-objectives/pve/counts'
+    );
+    expect(fetchResponse).toHaveBeenCalledOnce();
+    expect(put).not.toHaveBeenCalled();
+  });
+  it.each([
+    { reason: 'digest', body: counts.replace('"task"', '"tusk"') },
+    { reason: 'release', candidateRelease: release + 1 },
+    {
+      reason: 'byte length',
+      source: {
+        ...manifest,
+        entries: {
+          ...manifest.entries,
+          'tasks-objectives/pve/counts': {
+            ...localEntries['tasks-objectives/pve/counts'],
+            bytes: Buffer.byteLength(counts) + 1,
+          },
+        },
+      },
+    },
+  ])('writes nothing when the counts $reason differs', async ({ reason: _reason, ...options }) => {
+    stubCatalogs(options);
+    await expect(import('./seed-lighthouse-catalog.mjs')).rejects.toThrow(
+      'Lighthouse catalog tasks-objectives/pve/counts did not match release 123'
     );
     expect(put).not.toHaveBeenCalled();
   });

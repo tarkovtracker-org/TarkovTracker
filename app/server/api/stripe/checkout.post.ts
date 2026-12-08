@@ -3,6 +3,7 @@ import { createError, defineEventHandler, readBody } from 'h3';
 import Stripe from 'stripe';
 import { adminSupabaseFetch, normalizeSupabaseUrl } from '@/server/utils/adminSupabase';
 import { createLogger } from '@/server/utils/logger';
+import { createSupporterCheckout } from '@/server/utils/stripeCheckoutDisclosure';
 import {
   validateCheckoutBody,
   validateOneTimeAmount,
@@ -51,7 +52,8 @@ export default defineEventHandler(async (event) => {
   if (mode === 'payment') {
     const amountCents = validateOneTimeAmount(amount);
     try {
-      const session = await stripe.checkout.sessions.create(
+      const session = await createSupporterCheckout(
+        stripe,
         {
           mode: 'payment',
           client_reference_id: userId,
@@ -106,7 +108,8 @@ export default defineEventHandler(async (event) => {
     });
   }
   try {
-    const session = await stripe.checkout.sessions.create(
+    const session = await createSupporterCheckout(
+      stripe,
       {
         mode: 'subscription',
         client_reference_id: userId,

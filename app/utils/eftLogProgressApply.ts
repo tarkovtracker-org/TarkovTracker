@@ -1,4 +1,8 @@
-import { configuredTraderUnlockTaskIds, GAME_MODE_VALUES, type GameMode } from '@/utils/constants';
+import {
+  configuredTraderUnlockTaskIds,
+  TRACKING_GAME_MODES,
+  type GameMode,
+} from '@/utils/constants';
 import { selectEftImportEvents, type EftLogImportSelection } from '@/utils/eftLogImportSelection';
 import {
   isEligibleImportEvent,
@@ -226,7 +230,7 @@ export const applyAllModeImports = async (
     activeMode = mode;
   };
   try {
-    for (const mode of GAME_MODE_VALUES) {
+    for (const mode of TRACKING_GAME_MODES) {
       if (!ownsSession()) break;
       activeMode = await applyModeImports(
         store,

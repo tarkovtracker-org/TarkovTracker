@@ -2,12 +2,87 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join, matchesGlob, resolve } from 'node:path';
 import { test } from 'node:test';
 import { classifyPaths, fullJobs } from '../ci/validation-plan.mjs';
 import { fixture } from './helpers/automation-fixture.mjs';
 import { jobBlock, workflowEvent, workflowStep } from './helpers/workflow-blocks.mjs';
 const read = (path) => readFileSync(path, 'utf8');
+const prChecks = '.github/workflows/pr-checks.yml';
+const uiTestFiles = [
+  'app/components/__tests__/TarkovAccessGate.test.ts',
+  'app/features/maps/utils/__tests__/fixtures/map.json',
+  'app/features/team/TeamCard.test.ts',
+  'app/components/GameModeBadge.spec.ts',
+];
+const uiFiles = ['app/components/GameModeBadge.vue', 'app/features/team/TeamCard.vue'];
+async function lighthouseScope(filenames, labels = []) {
+  const step = workflowStep(
+    jobBlock(read(prChecks), 'lighthouse-scope'),
+    'Detect Lighthouse scope'
+  );
+  const body = step.split('          script: |\n')[1];
+  assert.ok(body?.trim(), 'missing Lighthouse gate script');
+  const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
+  const execute = new AsyncFunction('context', 'github', 'core', 'console', body);
+  const context = {
+    issue: { number: 1 },
+    repo: { owner: 'test', repo: 'test' },
+    payload: { pull_request: { labels: labels.map((name) => ({ name })) } },
+  };
+  const listFiles = () => assert.fail('listFiles must be paginated');
+  const github = {
+    rest: { pulls: { listFiles } },
+    paginate: async (method) => {
+      assert.equal(method, listFiles);
+      return filenames.map((file) => (typeof file === 'string' ? { filename: file } : file));
+    },
+  };
+  const outputs = [];
+  await execute(context, github, { setOutput: (...args) => outputs.push(args) }, { log() {} });
+  assert.equal(outputs.length, 1);
+  assert.equal(outputs[0][0], 'run_lighthouse');
+  return outputs[0][1];
+}
+test('Lighthouse skips test-only component and feature changes', async () => {
+  for (const file of uiTestFiles) assert.equal(await lighthouseScope([file]), 'false', file);
+  assert.equal(await lighthouseScope(uiTestFiles), 'false');
+});
+test('a stale UI label cannot opt a test-only PR into Lighthouse', async () => {
+  assert.equal(await lighthouseScope(uiTestFiles, ['ui']), 'false');
+  assert.equal(await lighthouseScope(uiTestFiles, ['ui', 'performance']), 'true');
+  assert.equal(await lighthouseScope(['app/pages/settings.test.ts'], ['ui']), 'false');
+  assert.equal(await lighthouseScope(['app/pages/settings.vue'], ['ui']), 'true');
+  assert.equal(
+    await lighthouseScope([
+      { filename: 'app/components/Badge.test.ts', previous_filename: 'app/components/Badge.vue' },
+    ]),
+    'true'
+  );
+});
+test('Lighthouse keeps mixed UI changes, config changes, and label overrides in scope', async () => {
+  for (const file of [...uiFiles, '.github/lighthouserc.json', prChecks]) {
+    assert.equal(await lighthouseScope([...uiTestFiles, file]), 'true', file);
+  }
+  assert.equal(await lighthouseScope(uiTestFiles, ['performance']), 'true');
+  const job = jobBlock(read(prChecks), 'lighthouse');
+  assert.match(job, /github\.event\.pull_request\.head\.repo\.full_name == github\.repository &&/);
+  assert.match(job, /needs\.lighthouse-scope\.outputs\.run_lighthouse == 'true'/);
+});
+test('automatic ui labeling follows the Lighthouse UI path exclusions', () => {
+  const config = read('.github/labeler.yml').match(/^ui:\n([\s\S]*?)(?=^\S)/m)?.[1];
+  assert.ok(config?.includes('all-globs-to-any-file:'), 'require a UI match on a single file');
+  const globs = [...config.matchAll(/^ {10}- '(.+)'$/gm)].map(([, glob]) => glob);
+  assert.ok(globs.length > 0, 'missing automated UI label globs');
+  const labelsUi = (files) =>
+    files.some((file) =>
+      globs.every((glob) =>
+        glob.startsWith('!') ? !matchesGlob(file, glob.slice(1)) : matchesGlob(file, glob)
+      )
+    );
+  assert.equal(labelsUi([...uiTestFiles, 'docs/systems/tasks.md']), false);
+  for (const file of uiFiles) assert.equal(labelsUi([...uiTestFiles, file]), true, file);
+});
 const unconditionalOverrideNames = (overrides) =>
   [...overrides.matchAll(/^ {2}(.+?):[ \t]/gm)]
     .map((match) => match[1].replace(/^(['"])(.*)\1$/, '$2').replace(/@\*$/, ''))
@@ -176,8 +251,10 @@ test('path selection applies to pull requests only; pushes, forks and Deno check
   const classify = workflowStep(jobBlock(ci, 'changes'), 'Classify changes');
   // Shadow mode ended once the rollout evidence in docs/workflow-automation.md was captured.
   assert.doesNotMatch(classify, /--shadow/);
-  assert.match(classify, /elif \[ "\$EVENT_NAME" != "pull_request" \]; then\n\s+args\+=\(--full\)/);
-  assert.match(ci, /args\+=\(--full\)/);
+  assert.match(
+    classify,
+    /elif \[ "\$EVENT_NAME" != "pull_request" \]; then\n\s+args\+=\(--full\)\n\s+else\n\s+args\+=\(--pull-request\)/
+  );
   assert.match(ci, /vitest run --coverage --shard=/);
   assert.match(ci, /run: pnpm run test:deno$/m);
   assert.match(ci, /github.event.pull_request.head.repo.fork != true/);
@@ -293,9 +370,15 @@ test('CI job-level full gates match the classifier manifest', () => {
   const alphabetical = (left, right) => left.localeCompare(right);
   // `validate` is gated on full OR preview so translation-only pull requests still build.
   const expected = fullJobs
-    .filter((job) => !reduced.includes(job) && job !== 'validate')
+    .filter((job) => !reduced.includes(job) && !['validate', 'supabase-db'].includes(job))
     .toSorted(alphabetical);
   assert.deepEqual(gated.toSorted(alphabetical), expected);
+  const database = jobs.find((match) => match[1] === 'supabase-db')[2];
+  assert.match(database, /^ {4}if: needs\.changes\.outputs\.supabase_db != 'false'$/m);
+  assert.match(
+    jobBlock(read('.github/workflows/ci.yml'), 'changes'),
+    /supabase_db: \$\{\{ steps\.plan\.outputs\.supabase_db \}\}/
+  );
   const validate = jobs.find((match) => match[1] === 'validate')[2];
   assert.match(
     validate,

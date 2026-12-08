@@ -47,7 +47,6 @@
     "@pinia/nuxt",
     "@codecov/nuxt-plugin",
     "@nuxt/eslint",
-    "postcss",
     "vue-tsc"
   ],
   "ignoreDependencyOverrides": [

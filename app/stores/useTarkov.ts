@@ -3,7 +3,6 @@ import { useToastI18n, type LocalIgnoredReason } from '@/composables/useToastI18
 import {
   actions,
   defaultState,
-  patchProgressState,
   getters,
   migrateToGameModeStructure,
   type UserActions,
@@ -96,7 +95,12 @@ import {
   registerSyncControllerGetter,
   setupRealtimeListener,
 } from '@/stores/tarkov/realtimeListener';
-import { executeWithSyncPause, performReset } from '@/stores/tarkov/resetEngine';
+import {
+  applyResetToStore,
+  executeWithSyncPause,
+  performReset,
+  retainPausedSeasonalBeforeReset,
+} from '@/stores/tarkov/resetEngine';
 import { loadInitialProgress } from '@/stores/tarkov/startupLoad';
 import {
   beginStartupOwnership,
@@ -106,7 +110,12 @@ import {
 import { ProgressSyncSession } from '@/stores/tarkov/syncSession';
 import { recordLocalSyncTime } from '@/stores/tarkov/syncTimeline';
 import { useMetadataStore } from '@/stores/useMetadata';
-import { GAME_MODES, GAME_MODE_VALUES, type GameMode } from '@/utils/constants';
+import {
+  GAME_MODES,
+  GAME_MODE_VALUES,
+  TRACKING_GAME_MODES,
+  type GameMode,
+} from '@/utils/constants';
 import { logger } from '@/utils/logger';
 import { sanitizeOwnedUserState, sanitizePrestigeStartedAt } from '@/utils/progressSanitizers';
 import {
@@ -143,9 +152,13 @@ const throwSyncError = (error: { message: string } | null, message: string) => {
 };
 const buildOnlineResetState = (store: TarkovStoreInstance): UserState => {
   const freshState = structuredClone(defaultState);
-  freshState.pvp.progressEpoch = getNextProgressEpoch(store.pvp);
-  freshState.pve.progressEpoch = getNextProgressEpoch(store.pve);
-  freshState.seasonal.progressEpoch = getNextProgressEpoch(store.seasonal);
+  for (const mode of GAME_MODE_VALUES) {
+    if (TRACKING_GAME_MODES.includes(mode)) {
+      freshState[mode].progressEpoch = getNextProgressEpoch(store[mode]);
+    } else {
+      freshState[mode] = cloneStateSnapshot(store[mode]);
+    }
+  }
   return freshState;
 };
 const persistOnlineReset = async (
@@ -156,13 +169,14 @@ const persistOnlineReset = async (
   const revision = sessionTransitionRevision;
   const isCurrent = () =>
     revision === sessionTransitionRevision && getCurrentSupabaseUserId() === userId;
+  retainPausedSeasonalBeforeReset(userId, store.$state);
   const freshState = buildOnlineResetState(store);
   const { error } = await syncProgressState(client, userId, freshState);
   if (!isCurrent()) return;
   throwSyncError(error, 'Failed to reset online profile');
   const cleared = await clearActiveProgressStorage(userId, true);
   if (!isCurrent()) return;
-  patchProgressState(store, freshState);
+  applyResetToStore(store, true, TRACKING_GAME_MODES, freshState);
   if (!cleared)
     throw new Error('Online profile reset saved, but local progress could not be cleared');
 };
@@ -372,6 +386,7 @@ const tarkovActions = {
     return removedModules.length;
   },
   async switchGameMode(this: TarkovStoreInstance, mode: GameMode) {
+    if (!TRACKING_GAME_MODES.includes(mode)) return;
     actions.switchGameMode.call(this, mode);
     await syncProgressIfLoggedIn(this, 'Error syncing gamemode to backend:');
   },
@@ -451,9 +466,9 @@ const tarkovActions = {
     logger.debug('[TarkovStore] Seasonal data reset complete');
   },
   async resetAllData(this: TarkovStoreInstance) {
-    logger.debug('[TarkovStore] Resetting all data (PvP, PvE, and Seasonal)...');
+    logger.debug('[TarkovStore] Resetting progress for available tracking modes...');
     await executeWithSyncPause(() => performReset('all', this));
-    logger.debug('[TarkovStore] All data reset complete');
+    logger.debug('[TarkovStore] Progress reset complete');
   },
   async syncPvpPrestigeLevel(this: TarkovStoreInstance, level: number) {
     await tarkovActions.syncPrestigeLevel.call(this, GAME_MODES.PVP, level);

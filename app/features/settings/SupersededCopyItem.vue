@@ -11,7 +11,7 @@
       <p class="text-surface-400 text-xs">{{ describe(copy.progress) }}</p>
     </div>
     <p v-if="!restorable" class="text-surface-400 text-xs">
-      {{ $t('settings.data_management.superseded_other_season') }}
+      {{ $t(restoreUnavailableReason) }}
     </p>
     <div v-if="pending" class="space-y-2" role="group" :aria-labelledby="labelId">
       <p class="text-surface-300 text-sm">{{ confirmation }}</p>
@@ -80,7 +80,7 @@
     type SupersededProgressCopy,
   } from '@/stores/tarkov/supersededProgress';
   import { useTarkovStore } from '@/stores/useTarkov';
-  import { GAME_MODES, getGameModeLabel } from '@/utils/constants';
+  import { GAME_MODES, TRACKING_GAME_MODES, getGameModeLabel } from '@/utils/constants';
   import { logger } from '@/utils/logger';
   import type { UseDataBackupReturn } from '@/composables/useDataBackup';
   import type { UserProgressData } from '@/types/progress';
@@ -105,7 +105,14 @@
   const restoreButton = ref<FocusableButton>(null);
   const discardButton = ref<FocusableButton>(null);
   const labelId = computed(() => `superseded-copy-${props.copy.id}-label`);
-  const restorable = computed(() => isRestorableSupersededCopy(props.copy));
+  const restoreUnavailableReason = computed(() => {
+    if (!isRestorableSupersededCopy(props.copy))
+      return 'settings.data_management.superseded_other_season';
+    if (!TRACKING_GAME_MODES.includes(props.copy.mode))
+      return 'settings.data_management.superseded_seasonal_paused';
+    return '';
+  });
+  const restorable = computed(() => !restoreUnavailableReason.value);
   const modeLabel = computed(() => t(getGameModeLabel(props.copy.mode)));
   const capturedAt = computed(() =>
     new Date(props.copy.supersededAt).toLocaleString(locale?.value || undefined, {

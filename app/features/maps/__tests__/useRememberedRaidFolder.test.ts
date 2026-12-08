@@ -9,6 +9,7 @@ const folder = { kind: 'directory', name: 'Screenshots' } as ScreenshotDirectory
 describe('saved raid screenshot folder', () => {
   beforeEach(() => {
     vi.stubGlobal('indexedDB', new IDBFactory());
+    localStorage.clear();
   });
   afterEach(() => {
     vi.restoreAllMocks();
@@ -23,6 +24,17 @@ describe('saved raid screenshot folder', () => {
     await reopened.forget();
     expect(await picker.load()).toBeNull();
     expect(picker.directory.value).toBeNull();
+  });
+  it('persists watchEnabled and resets it when forgetting the folder', async () => {
+    const picker = useRememberedRaidFolder();
+    expect(picker.watchEnabled.value).toBe(false);
+    picker.setWatchEnabled(true);
+    expect(picker.watchEnabled.value).toBe(true);
+    expect(useRememberedRaidFolder().watchEnabled.value).toBe(true);
+    await picker.remember(folder);
+    await picker.forget();
+    expect(picker.watchEnabled.value).toBe(false);
+    expect(useRememberedRaidFolder().watchEnabled.value).toBe(false);
   });
   it('reports aborted changes and keeps the last committed choice', async () => {
     const picker = useRememberedRaidFolder();

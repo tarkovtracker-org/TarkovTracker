@@ -1,7 +1,7 @@
 <template>
   <div class="flex flex-col gap-2 px-3 pb-1">
     <div
-      class="grid grid-cols-3 gap-1"
+      class="grid auto-cols-fr grid-flow-col gap-1"
       role="group"
       :aria-label="t('game_settings.select_game_mode_label', 'Select game mode')"
       :aria-busy="dataLoading"
@@ -49,6 +49,7 @@
     ACTIVE_SEASON,
     GAME_MODE_UI,
     GAME_MODES,
+    TRACKING_GAME_MODES,
     getActiveSeasonTimeRemaining,
   } from '@/utils/constants';
   const tarkovStore = useTarkovStore();
@@ -90,14 +91,16 @@
     },
     { immediate: true }
   );
-  const modeOptions = computed(() => [
-    { label: t('common.pvp', 'PvP'), value: GAME_MODES.PVP },
-    { label: t('common.pve', 'PvE'), value: GAME_MODES.PVE },
-    {
-      label: t('game_settings.seasonal_label', 'Seasonal'),
-      value: GAME_MODES.SEASONAL,
-    },
-  ]);
+  const modeOptions = computed(() =>
+    [
+      { label: t('common.pvp', 'PvP'), value: GAME_MODES.PVP },
+      { label: t('common.pve', 'PvE'), value: GAME_MODES.PVE },
+      {
+        label: t('game_settings.seasonal_label', 'Seasonal'),
+        value: GAME_MODES.SEASONAL,
+      },
+    ].filter((option) => TRACKING_GAME_MODES.includes(option.value))
+  );
   const selectedMode = computed(
     () =>
       modeOptions.value.find((option) => option.value === currentGameMode.value)?.value ??

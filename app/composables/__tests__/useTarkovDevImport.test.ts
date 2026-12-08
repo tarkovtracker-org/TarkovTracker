@@ -1,10 +1,20 @@
 // @vitest-environment happy-dom
 import { mockNuxtImport } from '@nuxt/test-utils/runtime';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { ref, type Ref } from 'vue';
 import { invalidateStartupOwnership } from '@/stores/tarkov/startupOwnership';
 import type { GameMode } from '@/utils/constants';
 import type { TarkovDevImportResult } from '@/utils/tarkovDevProfileParser';
+const tracking = vi.hoisted(() => ({ seasonalOpen: false }));
+vi.mock('@/utils/constants', async (importOriginal) => {
+  const constants = await importOriginal<typeof import('@/utils/constants')>();
+  return {
+    ...constants,
+    get TRACKING_GAME_MODES() {
+      return tracking.seasonalOpen ? constants.GAME_MODE_VALUES : constants.TRACKING_GAME_MODES;
+    },
+  };
+});
 const { importSession } = vi.hoisted(() => ({
   importSession: { userId: 'user-1', loggedIn: true },
 }));
@@ -632,7 +642,11 @@ describe('useTarkovDevImport', () => {
     await composable.confirmImport('pve');
     expect(mockRecordImportCompletion).toHaveBeenCalledWith(8560316, 'pve', 60 * 60_000);
   });
-  it('fetches and imports a seasonal pvp profile into seasonal progress', async () => {
+  it.each([true, false])('handles Seasonal profiles when tracking is open: %s', async (open) => {
+    tracking.seasonalOpen = open;
+    onTestFinished(() => {
+      tracking.seasonalOpen = false;
+    });
     mockFetch.mockResolvedValue({ aid: 8560316 });
     mockParseTarkovDevProfile.mockReturnValue({
       data: createImportData({ tarkovUid: 8560316 }),
@@ -641,6 +655,12 @@ describe('useTarkovDevImport', () => {
     const composable = await loadComposable();
     await composable.parseProfileUrl('https://tarkov.dev/players/pvp-season/8560316');
     await composable.confirmImport('seasonal');
+    if (!open) {
+      expect(tarkovStore.switchGameMode).not.toHaveBeenCalled();
+      expect(tarkovStore.setTarkovUid).not.toHaveBeenCalled();
+      expect(mockRecordImportCompletion).not.toHaveBeenCalled();
+      return;
+    }
     expect(mockFetch).toHaveBeenCalledWith('/api/tarkov-dev/profile', {
       query: { url: 'https://players.tarkov.dev/pvp-season/8560316.json' },
       retry: 0,

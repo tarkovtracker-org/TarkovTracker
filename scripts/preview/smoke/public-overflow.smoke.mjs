@@ -57,18 +57,30 @@ const textOutsideColumn = async (page) => {
   const visible = (await textLines(page)).filter((line) => line.text && !line.hidden);
   return visible.filter((line) => line.boxes.some(outside(column))).map((line) => line.text);
 };
-for (const width of [320, 360]) {
+const widths = [320, 360];
+test.describe('public page overflow', () => {
+  test.use({ viewport: { width: widths[0], height: 800 } });
+  for (const route of routes) {
+    test(`${route} fits without sideways scrolling`, async ({ page }) => {
+      // These layout assertions only read the page. Each route still starts in a fresh context.
+      await page.goto(`${origin}${route}`);
+      for (const width of widths) {
+        await test.step(`${width}px`, async () => {
+          await page.setViewportSize({ width, height: 800 });
+          await expect(page.locator('main h1').first()).toBeVisible();
+          await page.waitForLoadState('networkidle');
+          expect.soft(await mainOverflow(page), `${route} sideways overflow in px`).toBe(0);
+          expect
+            .soft(await textOutsideColumn(page), `${route} text outside the column`)
+            .toEqual([]);
+        });
+      }
+    });
+  }
+});
+for (const width of widths) {
   test.describe(`${width}px public pages`, () => {
     test.use({ viewport: { width, height: 800 } });
-    for (const route of routes) {
-      test(`${route} fits without sideways scrolling`, async ({ page }) => {
-        await page.goto(`${origin}${route}`);
-        await expect(page.locator('main h1').first()).toBeVisible();
-        await page.waitForLoadState('networkidle');
-        expect(await mainOverflow(page), `${route} sideways overflow in px`).toBe(0);
-        expect(await textOutsideColumn(page), `${route} text outside the column`).toEqual([]);
-      });
-    }
     // Polish and Russian carry the longest single-word billing labels.
     for (const locale of ['en-US', 'pl-PL', 'ru-RU']) {
       test.describe(locale, () => {

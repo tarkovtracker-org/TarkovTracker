@@ -202,6 +202,10 @@ const rejected = {
     /did not run full validation: Type Check/,
     (s) => (s.jobs[400] = s.jobs[400].filter((job) => job.name !== 'Type Check')),
   ],
+  'the source PR scoped out Supabase DB': [
+    /did not run full validation: Supabase DB/,
+    (s) => (s.jobs[400].find((job) => job.name === 'Supabase DB').conclusion = 'skipped'),
+  ],
   'a source CI job failed': [
     /did not run full validation: Fallow audit/,
     (s) => (s.jobs[400][0].conclusion = 'failure'),

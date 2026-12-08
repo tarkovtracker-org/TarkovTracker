@@ -1,6 +1,7 @@
 import Stripe from 'stripe';
 import { adminSupabaseFetch, normalizeSupabaseUrl } from '@/server/utils/adminSupabase';
 import { createLogger } from '@/server/utils/logger';
+import { createSupporterCheckout } from '@/server/utils/stripeCheckoutDisclosure';
 const logger = createLogger('StripeSeasonPass');
 const SEASON = 2;
 const CENTS = 1999;
@@ -101,7 +102,8 @@ function createPassSession(
 ) {
   const metadata = { type: 'season_pass', pass_attempt: attemptId, user_id: userId };
   return stripeCall(() =>
-    stripe.checkout.sessions.create(
+    createSupporterCheckout(
+      stripe,
       {
         mode: 'payment',
         customer_creation: 'if_required',
