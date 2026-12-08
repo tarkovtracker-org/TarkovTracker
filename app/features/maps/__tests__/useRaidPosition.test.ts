@@ -361,8 +361,8 @@ describe('read-only raid position session', () => {
     expect(session.follow.value).toBe(false);
   });
   it('stops reading later files as soon as the current session ends', async () => {
-    const pendingMetadata = Promise.withResolvers<{ lastModified: number }>();
     const first = fakeFile(firstName);
+    const pendingMetadata = Promise.withResolvers<Awaited<ReturnType<typeof first.getFile>>>();
     const second = fakeFile(secondName);
     first.getFile.mockReturnValueOnce(pendingMetadata.promise);
     entries.push(first, second);
@@ -370,7 +370,7 @@ describe('read-only raid position session', () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(first.getFile).toHaveBeenCalledOnce();
     session.stop();
-    pendingMetadata.resolve({ lastModified: Date.now() + 1 });
+    pendingMetadata.resolve({ lastModified: Date.now() + 1, size: 200 });
     await vi.advanceTimersByTimeAsync(1);
     expect(second.getFile).not.toHaveBeenCalled();
     expect(session.position.value).toBeNull();
