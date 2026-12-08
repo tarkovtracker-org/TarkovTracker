@@ -7,17 +7,18 @@ export interface EftLiveRaid {
 type RaidCandidate = Omit<EftLiveRaid, 'startedAt'>;
 type CandidateSignal = Extract<EftRaidLogSignal, { kind: 'candidate' }>;
 type InspectCandidate = (signal: CandidateSignal, message: string) => void;
+type EftRaidServerMatch = { candidate: CandidateSignal; recent: boolean };
 export type EftRaidLogSignal =
   | { kind: 'candidate'; at: number; raid: RaidCandidate }
   | { kind: 'scene'; at: number; location: string }
-  | { kind: 'start' | 'reset'; at: number }
+  | { kind: 'start' | 'stop' | 'reset'; at: number }
   | { kind: 'end'; at: number; raidId: string };
 const HEADER =
   /^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3})(?: ([+-]\d{2}:\d{2}))?\|(?:\d+(?:\.\d+){4}\|)?[^|\r\n]+\|(application|push-notifications|notifications)\|([^\r\n]*)/gm;
 const CANDIDATE = /^TRACE-NetworkGameCreate profileStatus:\s/;
 const SCENE = /^scene preset path:(maps\/[\w./-]+\.bundle)(?:\s|$)/;
 const RESET =
-  /^(?:MatchingCancel(?:l?ed)?|MatchingAborted|MatchingFailed|GameAborted|GameStopped|SelectProfile|PrepareSelectedProfileLocally|CompleteSelectedProfile|Session mode:)(?:\b|\s|$)/;
+  /^(?:MatchingCancel(?:l?ed)?|MatchingAborted|MatchingFailed|GameAborted|SelectProfile|PrepareSelectedProfileLocally|CompleteSelectedProfile|Session mode:)(?:\b|\s|$)/;
 const MATCH_OVER = /^Got notification\s*\|\s*UserMatchOver\s*$/;
 const APP_SIGNAL =
   /^(?:scene preset path:|TRACE-NetworkGameCreate profileStatus:|GameStarted|Matching|GameAborted|GameStopped|SelectProfile|PrepareSelectedProfileLocally|CompleteSelectedProfile|Session mode:)/;
@@ -35,6 +36,7 @@ function parseApplication(message: string, at: number): EftRaidLogSignal | null 
   if (scene) return { kind: 'scene', at, location: scene };
   if (CANDIDATE.test(message)) return parseCandidate(message, at);
   if (/^GameStarted\b/.test(message)) return { kind: 'start', at };
+  if (/^GameStopped\b/.test(message)) return { kind: 'stop', at };
   return RESET.test(message) ? { kind: 'reset', at } : null;
 }
 function parseMatchOver(at: number, body: string): EftRaidLogSignal | null {
@@ -83,34 +85,35 @@ export function* readEftRaidLogSignals(
   }
 }
 function signalOrder(signal: EftRaidLogSignal): number {
-  return { reset: 0, scene: 1, candidate: 2, start: 3, end: 4 }[signal.kind];
+  return { reset: 0, scene: 1, candidate: 2, start: 3, end: 4, stop: 4 }[signal.kind];
 }
 // Keep a short ordered journal so files flushed on different polls can still be reconciled.
 const MAX_UNSEALED_RAID_SIGNALS = 128;
 export const RAID_EVIDENCE_LOOKBACK_MS = 5 * 60 * 1000;
 interface RaidLogState {
   candidate: CandidateSignal | null;
-  activeCandidate: CandidateSignal | null;
+  serverMatch: EftRaidServerMatch | null;
   scene: string | null;
   current: EftLiveRaid | null;
 }
-function finishRaidSetup(state: RaidLogState, at: number, since: number) {
+function finishRaidSetup(state: RaidLogState, at: number) {
   if (at === state.current?.startedAt) return;
   const next =
     state.candidate?.raid ??
     (state.scene ? { location: state.scene, raidId: `local:${at}` } : null);
-  state.current = next && at >= since ? { ...next, startedAt: at } : null;
-  state.activeCandidate = state.current ? state.candidate : null;
+  state.current = next ? { ...next, startedAt: at } : null;
+  state.serverMatch = state.candidate ? { candidate: state.candidate, recent: false } : null;
   state.candidate = null;
   state.scene = null;
 }
 function rememberRaidCandidate(state: RaidLogState, candidate: CandidateSignal) {
   if (candidate.raid.raidId === state.current?.raidId) {
-    if (candidate.raid.location === state.current.location) state.activeCandidate = candidate;
+    if (candidate.raid.location === state.current.location)
+      state.serverMatch = { candidate, recent: false };
     return;
   }
   state.candidate = candidate;
-  state.activeCandidate = null;
+  state.serverMatch = null;
   state.current = null;
 }
 function finishRaid(state: RaidLogState, raidId: string) {
@@ -118,12 +121,13 @@ function finishRaid(state: RaidLogState, raidId: string) {
     state.candidate = null;
     state.scene = null;
   }
-  if (state.current?.raidId === raidId) {
-    state.activeCandidate = null;
-    state.current = null;
-  }
+  if (state.current?.raidId === raidId) stopCurrentRaid(state);
 }
-function applyRaidSignal(state: RaidLogState, signal: EftRaidLogSignal, since: number) {
+function stopCurrentRaid(state: RaidLogState) {
+  if (state.serverMatch) state.serverMatch = { ...state.serverMatch, recent: true };
+  state.current = null;
+}
+function applyRaidSignal(state: RaidLogState, signal: EftRaidLogSignal) {
   switch (signal.kind) {
     case 'scene':
       state.scene = signal.location;
@@ -131,12 +135,16 @@ function applyRaidSignal(state: RaidLogState, signal: EftRaidLogSignal, since: n
     case 'candidate':
       return rememberRaidCandidate(state, signal);
     case 'start':
-      return finishRaidSetup(state, signal.at, since);
+      return finishRaidSetup(state, signal.at);
+    case 'stop':
+      state.candidate = null;
+      state.scene = null;
+      return stopCurrentRaid(state);
     case 'end':
       return finishRaid(state, signal.raidId);
     case 'reset':
       state.candidate = null;
-      state.activeCandidate = null;
+      state.serverMatch = null;
       state.scene = null;
       state.current = null;
   }
@@ -147,14 +155,14 @@ function sameRaid(a: EftLiveRaid | null, b: EftLiveRaid | null) {
 export function createEftRaidLogTracker(since: number, resumed: EftLiveRaid | null = null) {
   const checkpoint: RaidLogState = {
     candidate: null,
-    activeCandidate: null,
+    serverMatch: null,
     scene: null,
     current: resumed,
   };
   const pending = new Map<string, EftRaidLogSignal>();
   let sealedAt = (resumed ? since : since - RAID_EVIDENCE_LOOKBACK_MS) - 1;
   let current = resumed;
-  let currentCandidate: CandidateSignal | null = null;
+  let serverMatch: EftRaidServerMatch | null = null;
   let pendingCandidate: CandidateSignal | null = null;
   function append(signals: EftRaidLogSignal[]) {
     const size = pending.size;
@@ -169,7 +177,7 @@ export function createEftRaidLogTracker(since: number, resumed: EftLiveRaid | nu
     sealedAt = ordered[excess - 1]![1].at;
     for (const [key, signal] of ordered) {
       if (signal.at > sealedAt) break;
-      applyRaidSignal(checkpoint, signal, since);
+      applyRaidSignal(checkpoint, signal);
       pending.delete(key);
     }
   }
@@ -181,16 +189,17 @@ export function createEftRaidLogTracker(since: number, resumed: EftLiveRaid | nu
     sealOverflow(ordered);
     const replay = { ...checkpoint };
     for (const [, signal] of ordered) {
-      if (signal.at > sealedAt) applyRaidSignal(replay, signal, since);
+      if (signal.at > sealedAt) applyRaidSignal(replay, signal);
     }
-    currentCandidate = replay.activeCandidate;
+    serverMatch = replay.serverMatch;
     pendingCandidate = replay.candidate;
-    if (!sameRaid(current, replay.current)) current = replay.current;
+    const live = replay.current && replay.current.startedAt >= since ? replay.current : null;
+    if (!sameRaid(current, live)) current = live;
     return current;
   }
   return {
     update,
-    currentCandidate: () => currentCandidate,
-    pendingCandidate: () => pendingCandidate,
+    serverMatch: () => serverMatch,
+    serverEvidenceCandidate: () => serverMatch?.candidate ?? pendingCandidate,
   };
 }

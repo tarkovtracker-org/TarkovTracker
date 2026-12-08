@@ -71,7 +71,7 @@ describe('live raid detection', () => {
     'TRACE-NetworkGameCreate profileStatus: Status: Busy, Location: bigmap, shortId: ABC123'
   );
   const started = line(12, 'GameStarted: real: 12');
-  function setup(initial: string) {
+  function setup(initial: string, captureServerDetails = false, clock = '2026-12-07T10:00:05Z') {
     const application = mutable(initial);
     const notifications = mutable();
     const root = createMockDir('Logs', {
@@ -80,9 +80,9 @@ describe('live raid detection', () => {
         'push-notifications_000.log': notifications,
       }),
     });
-    const now = vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-12-07T10:00:05Z'));
+    const now = vi.spyOn(Date, 'now').mockReturnValue(Date.parse(clock));
     try {
-      const tailer = createEftLogLiveTailer();
+      const tailer = createEftLogLiveTailer({ captureServerDetails });
       return { application, notifications, root, tailer, tick: () => tailer.tick(root) };
     } finally {
       now.mockRestore();
@@ -92,64 +92,73 @@ describe('live raid detection', () => {
     10,
     'TRACE-NetworkGameCreate profileStatus: Status: Busy, Ip: 198.51.100.42, Port: 31337, Location: bigmap, RaidMode: Online, shortId: ABC123'
   );
-  function enableServerDetails(tailer: ReturnType<typeof createEftLogLiveTailer>) {
-    const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-12-07T10:00:06Z'));
-    tailer.setServerDetailsEnabled(true);
-    clock.mockRestore();
-  }
-  it('never exposes a server endpoint when disabled or before a confirmed raid', async () => {
-    const { application, tick, tailer } = setup(serverCandidate + started);
+  const server = { ip: '198.51.100.42', port: 31337, recent: false };
+  it('keeps server details private and waits for a confirmed start', async () => {
+    const disabled = setup(serverCandidate + started);
+    await disabled.tick();
+    expect(disabled.tailer.getServerDetails()).toBeNull();
+    const { application, notifications, tick, tailer } = setup(serverCandidate, true);
     await tick();
-    expect(tailer.getServerEndpoint()).toBeNull();
-    enableServerDetails(tailer);
-    application.content += line(13, 'GameStopped');
-    application.content += serverCandidate
-      .replace('10:00:10', '10:00:14')
-      .replace('ABC123', 'XYZ456');
-    await tick();
-    expect(tailer.getServerEndpoint()).toBeNull();
-  });
-  it('keeps an opt-in server endpoint out of shared raid state and clears it at raid end', async () => {
-    const { application, notifications, tick, tailer } = setup(serverCandidate);
-    enableServerDetails(tailer);
-    await tick();
+    expect(tailer.getServerDetails()).toBeNull();
     application.content += started;
     const result = await tick();
     expect(result.currentRaid?.raidId).toBe('ABC123');
     expect(JSON.stringify(result)).not.toContain('198.51.100.42');
-    expect(tailer.getServerEndpoint()).toEqual({ ip: '198.51.100.42', port: 31337 });
+    expect(tailer.getServerDetails()).toEqual(server);
     notifications.content += line(13, 'Got notification | UserMatchOver', 'push-notifications');
     notifications.content += '{"shortId":"ABC123"}\n';
+    expect((await tick()).currentRaid).toBeNull();
+    expect(tailer.getServerDetails()).toEqual({ ...server, recent: true });
+    application.content += serverCandidate
+      .replace('10:00:10', '10:00:14')
+      .replace('ABC123', 'XYZ456');
     await tick();
-    expect(tailer.getServerEndpoint()).toBeNull();
+    expect(tailer.getServerDetails()).toBeNull();
+  });
+  it('recovers a recently started raid even if this watcher started late', async () => {
+    const { application, tailer, tick } = setup(
+      serverCandidate + started,
+      true,
+      '2026-12-07T10:03:00Z'
+    );
+    expect((await tick()).currentRaid).toBeNull(); // Do not auto-navigate from pre-watch records.
+    expect(tailer.getServerDetails()).toEqual(server);
+    application.content += line(24, 'GameStopped');
+    await tick();
+    expect(tailer.getServerDetails()).toEqual({ ...server, recent: true });
+    application.content += line(
+      25,
+      'SelectProfile ProfileId:5c0d2e5f1a2b3c4d5e6f7a8b AccountId:123'
+    );
+    await tick();
+    expect(tailer.getServerDetails()).toBeNull();
+  });
+  it('does not look beyond the existing startup evidence window', async () => {
+    const { tailer, tick } = setup(serverCandidate + started, true, '2026-12-07T10:06:00Z');
+    await tick();
+    expect(tailer.getServerDetails()).toBeNull();
   });
   it('keeps the endpoint tied to a repeated receipt for the current raid', async () => {
-    const { application, tailer, tick } = setup(serverCandidate + started);
-    enableServerDetails(tailer);
+    const { application, tailer, tick } = setup(serverCandidate + started, true);
     const initial = (await tick()).currentRaid;
+    const details = tailer.getServerDetails();
+    await tick();
+    expect(tailer.getServerDetails()).toBe(details);
     application.content += serverCandidate
       .replace('10:00:10', '10:00:15')
       .replace('31337', '31338');
     expect((await tick()).currentRaid).toBe(initial);
-    expect(tailer.getServerEndpoint()).toEqual({ ip: '198.51.100.42', port: 31338 });
+    expect(tailer.getServerDetails()).toEqual({ ...server, port: 31338 });
   });
-  it('never tries to recover an endpoint from before opt-in during matchmaking', async () => {
-    const { application, tailer, tick } = setup(serverCandidate);
+  it('clears immediately and does not restore addresses captured before being disabled', async () => {
+    const { tailer, tick } = setup(serverCandidate + started, true);
     await tick();
-    const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-12-07T10:00:11Z'));
-    tailer.setServerDetailsEnabled(true);
-    clock.mockRestore();
-    application.content += started;
-    expect((await tick()).currentRaid?.raidId).toBe('ABC123');
-    expect(tailer.getServerEndpoint()).toBeNull();
-  });
-  it('clears an active endpoint immediately when disabled', async () => {
-    const { tailer, tick } = setup(serverCandidate + started);
-    enableServerDetails(tailer);
-    await tick();
-    expect(tailer.getServerEndpoint()).not.toBeNull();
+    expect(tailer.getServerDetails()).not.toBeNull();
     tailer.setServerDetailsEnabled(false);
-    expect(tailer.getServerEndpoint()).toBeNull();
+    expect(tailer.getServerDetails()).toBeNull();
+    tailer.setServerDetailsEnabled(true);
+    await tick();
+    expect(tailer.getServerDetails()).toBeNull();
   });
   it('uses only complete live records and clears only for the matching raid end', async () => {
     const { application, notifications, tick } = setup('');
