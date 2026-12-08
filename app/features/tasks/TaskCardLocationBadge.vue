@@ -5,7 +5,7 @@
       :to="mapLink"
       data-testid="task-card-map-link"
       :aria-label="openMapTooltip"
-      class="focus-visible:ring-primary-500 inline-flex max-w-40 shrink-0 rounded-md focus:outline-none focus-visible:ring-2"
+      class="focus-visible:ring-primary-500 inline-flex max-w-40 shrink-0 rounded-md focus:outline-hidden focus-visible:ring-2"
       @click.stop
     >
       <UBadge

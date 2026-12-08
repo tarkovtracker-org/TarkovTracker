@@ -1305,6 +1305,9 @@
     cleanup: cleanupDeepLink,
   } = useTaskDeepLink({
     filteredTasks,
+    expandMapPanel: () => {
+      isMapPanelExpanded.value = true;
+    },
     leafletMapRef,
   });
   watch(

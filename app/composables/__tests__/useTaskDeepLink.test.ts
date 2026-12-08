@@ -196,30 +196,67 @@ describe('useTaskDeepLink', () => {
     expect(setOnlyTasksWithRequiredKeys).toHaveBeenCalledWith(false);
     expect(preferenceState.onlyTasksWithRequiredKeys).toBe(false);
   });
-  it('focuses a map badge link on Maps without changing the selected view', async () => {
-    const task = { id: 'map-badge-task', name: 'Map task', requiredKeys: [] };
+  it.each([true, false])(
+    'focuses a map badge link even when its task is filtered out (%s)',
+    async (isVisible) => {
+      const task = { id: 'map-badge-task', name: 'Map task', requiredKeys: [] };
+      metadataTasks.value = [task];
+      routeState.path = '/tasks/maps';
+      preferenceState.taskPrimaryView = 'maps';
+      applyRouteQuery({ task: task.id, map: 'map-1', focus: 'map' });
+      const element = document.createElement('div');
+      element.id = `task-${task.id}`;
+      element.scrollIntoView = vi.fn();
+      const expandMapPanel = vi.fn();
+      document.body.appendChild(element);
+      try {
+        const { useTaskDeepLink } = await import('@/composables/useTaskDeepLink');
+        const link = useTaskDeepLink({
+          filteredTasks: ref(isVisible ? metadataTasks.value : []),
+          expandMapPanel,
+          leafletMapRef: ref(null),
+        });
+        await link.handleTaskQueryParam();
+        expect(link.pinnedTaskId.value).toBe(task.id);
+        expect(link.pinnedTask.value?.id).toBe(task.id);
+        expect(expandMapPanel).toHaveBeenCalledOnce();
+        expect(element.scrollIntoView).toHaveBeenCalled();
+        expect(preferenceState.taskPrimaryView).toBe('maps');
+        expect(replace).toHaveBeenCalledWith({ query: { map: 'map-1', status: 'all' } });
+        expect(replace).not.toHaveBeenCalledWith(expect.objectContaining({ path: '/tasks' }));
+        link.clearPinnedTask();
+        expect(link.pinnedTask.value).toBeNull();
+      } finally {
+        element.remove();
+      }
+    }
+  );
+  it('leaves a newer map badge link intact while the older card renders', async () => {
+    vi.useFakeTimers();
+    const task = { id: 'older-map-task', name: 'Older map task', requiredKeys: [] };
     metadataTasks.value = [task];
     routeState.path = '/tasks/maps';
-    preferenceState.taskPrimaryView = 'maps';
     applyRouteQuery({ task: task.id, map: 'map-1', focus: 'map' });
+    const { useTaskDeepLink } = await import('@/composables/useTaskDeepLink');
+    const link = useTaskDeepLink({
+      filteredTasks: ref(metadataTasks.value),
+      leafletMapRef: ref(null),
+    });
     const element = document.createElement('div');
     element.id = `task-${task.id}`;
     element.scrollIntoView = vi.fn();
-    document.body.appendChild(element);
     try {
-      const { useTaskDeepLink } = await import('@/composables/useTaskDeepLink');
-      const link = useTaskDeepLink({
-        filteredTasks: ref(metadataTasks.value),
-        leafletMapRef: ref(null),
-      });
-      await link.handleTaskQueryParam();
-      expect(link.pinnedTaskId.value).toBe(task.id);
-      expect(element.scrollIntoView).toHaveBeenCalled();
-      expect(preferenceState.taskPrimaryView).toBe('maps');
-      expect(replace).toHaveBeenCalledWith({ query: { map: 'map-1', status: 'all' } });
-      expect(replace).not.toHaveBeenCalledWith(expect.objectContaining({ path: '/tasks' }));
+      const olderLink = link.handleTaskQueryParam();
+      await vi.advanceTimersByTimeAsync(50);
+      applyRouteQuery({ task: 'newer-map-task', map: 'map-2', focus: 'map' });
+      document.body.appendChild(element);
+      await vi.advanceTimersByTimeAsync(25);
+      await olderLink;
+      expect(element.scrollIntoView).not.toHaveBeenCalled();
+      expect(routeState.query.task).toBe('newer-map-task');
     } finally {
       element.remove();
+      vi.useRealTimers();
     }
   });
   it('hands a plain task link on the maps route to the list route', async () => {
