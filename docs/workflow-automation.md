@@ -5,6 +5,18 @@
 owns preview policy, and [contributing](contributing.md) owns local setup and PR conventions.
 [AGENTS.md](../AGENTS.md) defines required checks and review authority.
 
+## Lighthouse PR checks
+
+Changes under `app/components` or `app/features` qualify when at least one changed file
+falls outside `__tests__` and the test/spec filename patterns. The Lighthouse config,
+PR Checks workflow, and `ui` or `performance` labels also qualify. The automatic `ui`
+label uses the same test exclusions. Lighthouse runs on same-repository PRs.
+
+The local Pages server uses verified production catalog snapshots for the anonymous
+English PvP session on `/`, `/tasks`, and `/hideout`. The seed includes the PvE
+objective counts requested for comparison and publishes only its stored entries in
+the local catalog manifest.
+
 ## Discovery brief
 
 Use `pnpm run brief --file <path>`, `--symbol <file:export>`, or `--base <ref>` for consumers,

@@ -97,11 +97,13 @@ jobs:
               pull_number: context.issue.number,
               per_page: 100,
             });
+            // Keep the test exclusions aligned with the ui rules in .github/labeler.yml.
+            const uiRoot = /^app\/(?:components|features)\//;
+            const testFile = /\/__tests__\/|\.(?:test|spec)\.(?:[cm]?[jt]s|[jt]sx)$/;
             const pathMatch = files.some(({ filename }) =>
               filename === '.github/lighthouserc.json' ||
               filename === '.github/workflows/pr-checks.yml' ||
-              filename.startsWith('app/components/') ||
-              filename.startsWith('app/features/')
+              (uiRoot.test(filename) && !testFile.test(filename))
             );
             const runLighthouse = labelMatch || pathMatch;
             core.setOutput('run_lighthouse', runLighthouse ? 'true' : 'false');
