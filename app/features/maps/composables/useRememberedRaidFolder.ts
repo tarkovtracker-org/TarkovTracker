@@ -1,13 +1,15 @@
 import { accessIndexedDbSetting } from '@/utils/storage/accessIndexedDbSetting';
 import { STORAGE_KEYS } from '@/utils/storageKeys';
-// Retain only the browser's directory handle. Watchers can enumerate entries, read file
-// metadata, and request read permission after an explicit reconnect.
+// Retain only the browser's directory handle. Tracking requests read-only access;
+// optional screenshot cleanup requests write access separately.
 export interface ScreenshotDirectory {
   readonly name: string;
   readonly kind: 'directory';
   values(): AsyncIterable<FileSystemFileHandle | FileSystemDirectoryHandle>;
   queryPermission?: (options: { mode: 'read' }) => Promise<PermissionState>;
-  requestPermission(options: { mode: 'read' }): Promise<PermissionState>;
+  requestPermission(options: { mode: 'read' | 'readwrite' }): Promise<PermissionState>;
+  getFileHandle?: FileSystemDirectoryHandle['getFileHandle'];
+  removeEntry?: FileSystemDirectoryHandle['removeEntry'];
   isSameEntry(other: ScreenshotDirectory): Promise<boolean>;
 }
 const DATABASE = 'tarkovtracker-raid-position';

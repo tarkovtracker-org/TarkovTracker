@@ -745,6 +745,7 @@
     initialFloor?: string;
     taskVisibilityActions?: MapTaskVisibilityActions | null;
     raidPosition?: RaidPositionSession;
+    canCleanupScreenshots?: boolean;
     /** Quest whose markers stand out while the rest fade (#920); null highlights none. */
     highlightedTaskId?: string | null;
   }
@@ -767,6 +768,7 @@
     initialFloor: undefined,
     taskVisibilityActions: null,
     raidPosition: undefined,
+    canCleanupScreenshots: false,
     highlightedTaskId: null,
   });
   const emit = defineEmits<{
@@ -842,6 +844,7 @@
   });
   useRaidPositionMarker({
     session: () => props.raidPosition,
+    canCleanupScreenshots: () => props.canCleanupScreenshots,
     map: () => props.map,
     instance: mapInstance,
     leaflet,

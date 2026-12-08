@@ -10,7 +10,10 @@ import type { RaidScreenshotPosition } from '@/features/maps/utils/raidScreensho
 import type { TarkovMap } from '@/types/tarkov';
 import type L from 'leaflet';
 interface RaidPositionMarkerOptions {
-  session: () => RaidPositionSession | undefined;
+  session: () =>
+    | Pick<RaidPositionSession, 'position' | 'follow' | 'confirmedMapId' | 'onScreenshotPlotted'>
+    | undefined;
+  canCleanupScreenshots: () => boolean;
   map: () => TarkovMap;
   instance: Ref<L.Map | null>;
   leaflet: Ref<typeof L | null>;
@@ -122,6 +125,27 @@ export function useRaidPositionMarker(options: RaidPositionMarkerOptions) {
       instance.panTo(gameToLatLng(point.x, point.z), { animate: false });
     },
     { immediate: true }
+  );
+  const cleanupReady = computed(() => options.canCleanupScreenshots() && !options.loading.value);
+  // Check the active surface after Vue has applied v-show, and again just before file removal.
+  watch(
+    [position, cleanupReady, options.instance, options.leaflet],
+    ([point]) => {
+      const plottedMarker = marker;
+      if (!point || !plottedMarker) return;
+      const isStillPlotted = () => {
+        if (!cleanupReady.value || marker !== plottedMarker || point !== position.value)
+          return false;
+        return (
+          plottedMarker.getElement()?.checkVisibility?.({
+            opacityProperty: true,
+            visibilityProperty: true,
+          }) ?? false
+        );
+      };
+      if (isStillPlotted()) options.session()?.onScreenshotPlotted(point, isStillPlotted);
+    },
+    { flush: 'post' }
   );
   onScopeDispose(removeMarker);
 }

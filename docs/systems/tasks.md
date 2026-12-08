@@ -80,6 +80,19 @@ map/account/mode scope. Maps waits for a confirmed local account state, then re-
 capture only if the remembered folder is still authorized and the file fingerprint matches.
 The cursor expires after 30 seconds and contains no screenshot name or coordinates.
 No logs, images, or coordinates are uploaded for this feature.
+
+In Settings → Imports → In-raid position, **Screenshot cleanup** is off by default. Leave it off
+to review screenshots in Explorer. You can explicitly allow permanent deletion for the current
+tab's tracking session; the browser asks for write access separately. This does not use the Windows
+Recycle Bin. It applies only to fresh screenshots captured after opt-in and successfully plotted on
+a visible map. This can include screenshots you meant to keep. The filename records only the minute,
+so cleanup starts with the next full minute after you allow it and leave the map visible.
+Captures from earlier or hidden intervals and unreadable, changed, incomplete, or unplotted
+files are kept. Saving an old file again does not make it a new capture. When the clock repeats
+an hour and the filename cannot safely establish a fresh capture, the file is kept.
+Cleanup does not persist across reloads, folder changes, or stops. Write errors disable it without
+interrupting position tracking. The map's position control shows when cleanup is on and can turn it off.
+
 The **You** marker shows the position and heading from the last detected in-game screenshot. Its halo pulses when motion is enabled. Follow mode centers the map
 and switches floors when the position matches one selectable floor. Inline and fullscreen maps
 share the same session.

@@ -51,6 +51,7 @@
           <UButton color="neutral" size="xs" variant="soft" @click="session?.disableWatching()">
             {{ t('maps.raid_position.stop') }}
           </UButton>
+          <RaidScreenshotCleanupStatus v-if="session" :session="session" />
         </template>
         <MapRaidPositionConnect v-else-if="session" :session="session" />
       </div>
@@ -63,6 +64,7 @@
     MAP_BUTTON_INACTIVE_CLASS,
   } from '@/features/maps/composables/useLeafletMapControls';
   import MapRaidPositionConnect from '@/features/maps/MapRaidPositionConnect.vue';
+  import RaidScreenshotCleanupStatus from '@/features/maps/RaidScreenshotCleanupStatus.vue';
   import type { RaidPositionSession } from '@/features/maps/composables/useRaidPosition';
   const { session } = defineProps<{ session: RaidPositionSession | undefined }>();
   const { t, locale } = useI18n({ useScope: 'global' });

@@ -1,5 +1,10 @@
 import { useEventListener, useStorage, useSupported } from '@vueuse/core';
 import {
+  useRaidScreenshotCleanup,
+  type RaidPosition,
+  type RaidScreenshotCapture,
+} from '@/features/maps/composables/useRaidScreenshotCleanup';
+import {
   useRememberedRaidFolder,
   type ScreenshotDirectory,
 } from '@/features/maps/composables/useRememberedRaidFolder';
@@ -20,9 +25,6 @@ type DirectoryPicker = (options: {
   startIn: 'documents';
   id: string;
 }) => Promise<ScreenshotDirectory>;
-interface RaidPosition extends RaidScreenshotPosition {
-  capturedAt: number;
-}
 interface ScreenshotSession {
   directory: ScreenshotDirectory;
   captureSince: number;
@@ -53,20 +55,23 @@ async function readNewScreenshot(
   session: ScreenshotSession,
   file: FileSystemFileHandle,
   position: RaidScreenshotPosition
-): Promise<RaidPosition | null> {
+): Promise<RaidScreenshotCapture | null> {
   try {
     const { lastModified: capturedAt, size } = await file.getFile();
     session.currentNames.add(file.name);
-    const point = { ...position, capturedAt };
-    screenshotIdentities.set(point, { name: file.name, size, capturedAt });
-    return point;
+    return { point: { ...position, capturedAt }, file, size };
   } catch {
     // A file can still be writing. Leave it unprocessed so the next scan can retry it.
     return null;
   }
 }
-function latestPosition(candidate: RaidPosition | null, previous: RaidPosition | null) {
-  return candidate && candidate.capturedAt >= (previous?.capturedAt ?? 0) ? candidate : previous;
+function latestCapture(
+  candidate: RaidScreenshotCapture | null,
+  previous: RaidScreenshotCapture | null
+) {
+  return candidate && candidate.point.capturedAt >= (previous?.point.capturedAt ?? 0)
+    ? candidate
+    : previous;
 }
 function positionSince(position: RaidPosition | null, captureSince: number) {
   return position && position.capturedAt >= captureSince ? position : null;
@@ -74,7 +79,7 @@ function positionSince(position: RaidPosition | null, captureSince: number) {
 async function considerEntry(
   session: ScreenshotSession,
   entry: FileSystemHandle,
-  latest: RaidPosition | null
+  latest: RaidScreenshotCapture | null
 ) {
   if (!isScreenshot(entry)) return latest;
   const parsed = session.seen.has(entry.name) ? null : parseRaidScreenshotPosition(entry.name);
@@ -82,9 +87,10 @@ async function considerEntry(
     session.currentNames.add(entry.name);
     return latest;
   }
-  return latestPosition(await readNewScreenshot(session, entry, parsed), latest);
+  return latestCapture(await readNewScreenshot(session, entry, parsed), latest);
 }
-async function scanScreenshots(session: ScreenshotSession, latest: RaidPosition | null) {
+async function scanScreenshots(session: ScreenshotSession) {
+  let latest: RaidScreenshotCapture | null = null;
   let count = 0;
   for await (const entry of session.directory.values()) {
     if (session.cancelled) return latest;
@@ -137,6 +143,7 @@ async function captureScreenshotProof(point: RaidPosition) {
 export function useRaidPosition() {
   const supported = useSupported(() => typeof getScreenshotPicker() === 'function');
   const remembered = useRememberedRaidFolder();
+  const cleanup = useRaidScreenshotCleanup();
   const rememberedFolder = computed(() => remembered.directory.value?.name ?? null);
   const pendingReadPermission = shallowRef<ScreenshotDirectory | null>(null);
   const needsPermissionClick = computed(() => pendingReadPermission.value !== null);
@@ -173,10 +180,12 @@ export function useRaidPosition() {
     follow.value = enabled;
   }
   function resetPosition() {
+    cleanup.invalidate();
     if (session) session.captureSince = Date.now() + 1;
     position.value = null;
   }
   function startRaidAt(startedAt: number) {
+    cleanup.invalidate();
     if (session) session.captureSince = Math.max(session.captureSince, startedAt);
     position.value = positionSince(position.value, startedAt);
   }
@@ -191,6 +200,7 @@ export function useRaidPosition() {
     return true;
   }
   function stop() {
+    cleanup.disable();
     generation += 1;
     clearTimer();
     if (session) session.cancelled = true;
@@ -235,15 +245,29 @@ export function useRaidPosition() {
   async function scan(current: ScreenshotSession) {
     scanning = current;
     try {
-      const latest = await scanScreenshots(current, position.value);
-      const fresh = positionSince(latest, current.captureSince);
-      if (session === current && fresh) position.value = fresh;
+      publishCapture(current, await scanScreenshots(current));
     } catch (error) {
       if (session === current) handleScanFailure(error, current.directory);
     } finally {
       if (scanning === current) scanning = null;
       if (session === current) schedule(current, current.pollInterval);
     }
+  }
+  function publishCapture(current: ScreenshotSession, capture: RaidScreenshotCapture | null) {
+    if (session !== current || !capture || !positionSince(capture.point, current.captureSince)) {
+      return;
+    }
+    if (capture.point.capturedAt < (position.value?.capturedAt ?? 0)) return;
+    screenshotIdentities.set(capture.point, {
+      name: capture.file.name,
+      size: capture.size,
+      capturedAt: capture.point.capturedAt,
+    });
+    cleanup.remember(current.directory, capture);
+    position.value = capture.point;
+  }
+  function enableScreenshotCleanup() {
+    if (session && !pickingFolder.value) return cleanup.enable(session.directory);
   }
   async function connect(
     open: (request: number) => Promise<ScreenshotDirectory | undefined>,
@@ -263,6 +287,7 @@ export function useRaidPosition() {
     if (!pickDirectory || pickingFolder.value || status.value === 'connecting') return;
     const request = ++generation;
     pickingFolder.value = true;
+    cleanup.disable();
     folderPickerError.value = false;
     if (!session) status.value = 'connecting';
     try {
@@ -404,6 +429,11 @@ export function useRaidPosition() {
     setFollow,
     autoSwitchMode,
     setAutoSwitchMode,
+    screenshotCleanupStatus: readonly(cleanup.status),
+    enableScreenshotCleanup,
+    disableScreenshotCleanup: cleanup.disable,
+    onScreenshotPlotted: cleanup.afterPlot,
+    setScreenshotCleanupMapVisible: cleanup.setMapVisible,
     resetPosition,
     startRaidAt,
     scopeToMap,
