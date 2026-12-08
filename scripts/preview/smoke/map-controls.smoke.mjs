@@ -64,8 +64,13 @@ test('Transit locations toggle independently in inline and fullscreen maps', asy
     await expect(toggle).toHaveAttribute('aria-pressed', 'true');
     await expect(markers).toHaveCount(count);
   };
+  const inlineLayers = inline.getByTestId('map-layers-toggle');
+  await expect(inlineLayers).toHaveAttribute('aria-expanded', 'true');
   await assertTransits(inline);
   await page.setViewportSize({ width: 390, height: 844 });
+  // Without an explicit preference, desktop starts expanded and mobile starts collapsed.
+  // setViewportSize can resolve before ResizeObserver applies that mobile default.
+  await expect(inlineLayers).toHaveAttribute('aria-expanded', 'false');
   await assertTransits(inline);
   await inline.getByTestId('map-fullscreen-toggle').click();
   const fullscreen = page.getByTestId('map-fullscreen-overlay');
