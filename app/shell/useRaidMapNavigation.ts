@@ -24,7 +24,7 @@ export function useRaidMapNavigation(
   router: Router,
   session: RaidMapSession,
   activeRaid: () => EftLiveRaid | null,
-  prepareDashboardNavigation?: (mapId: string) => (() => void) | undefined
+  prepareDashboardNavigation?: (mapId: string) => Promise<(() => void) | undefined>
 ) {
   const mapPanelExpanded = useStorage(STORAGE_KEYS.tasksMapPanelExpanded, true, undefined, {
     writeDefaults: false,
@@ -46,20 +46,28 @@ export function useRaidMapNavigation(
     const captureTime = time === captureBeforeOptIn ? undefined : time;
     return raidMapTrigger(session.autoSwitchMode.value, raid, captureTime);
   });
-  async function revealRaidMap(route: RouteLocationNormalizedLoaded, id: string) {
+  async function revealRaidMap(
+    route: RouteLocationNormalizedLoaded,
+    id: string,
+    stillCurrent: () => boolean
+  ) {
     // Expand before a guarded Dashboard navigation, which can replace the entire document.
-    const clearHandoff = route.path === '/' ? prepareDashboardNavigation?.(id) : undefined;
+    const clearHandoff = route.path === '/' ? await prepareDashboardNavigation?.(id) : undefined;
+    if (!stillCurrent()) {
+      clearHandoff?.();
+      return;
+    }
     mapPanelExpanded.value = true;
     const failure = await openRaidMap(router, route, id);
     if (!failure) clearHandoff?.();
   }
   function enqueueNavigation(path: string, expectedTrigger: string, targetMapId: string) {
+    const stillCurrent = () =>
+      router.currentRoute.value.path === path &&
+      trigger.value === expectedTrigger &&
+      mapId.value === targetMapId;
     void queueQueryWrite(async () => {
-      const route = router.currentRoute.value;
-      if (route.path !== path || trigger.value !== expectedTrigger || mapId.value !== targetMapId) {
-        return;
-      }
-      await revealRaidMap(route, targetMapId);
+      if (stillCurrent()) await revealRaidMap(router.currentRoute.value, targetMapId, stillCurrent);
     }).catch((error) => logger.error('[Raid map] Failed to open the active map:', error));
   }
   function navigateIfAllowed(event: string, id: string) {

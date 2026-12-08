@@ -75,9 +75,10 @@ chosen mode needs an inactive watcher. It opens the raid map from Dashboard or s
 map in Maps. Other pages stay put, and the watcher catches up when the tab is visible. Map detection
 uses the game's location or scene path from the already-loaded catalog; screenshots are used only
 for the position. When Dashboard must open Maps in a new document to protect replay privacy,
-the same tab briefly keeps a one-time capture timestamp and map/account/mode match. Maps
-re-reads that one capture only if the remembered folder is still authorized and there is a unique
-match, and discards the cursor after 30 seconds. It contains no screenshot name or coordinates.
+the same tab briefly keeps a one-time capture timestamp, a salted local file fingerprint, and its
+map/account/mode scope. Maps waits for a confirmed local account state, then re-reads that one
+capture only if the remembered folder is still authorized and the file fingerprint matches.
+The cursor expires after 30 seconds and contains no screenshot name or coordinates.
 No logs, images, or coordinates are uploaded for this feature.
 The **You** marker shows the position and heading from the last detected in-game screenshot. Its halo pulses when motion is enabled. Follow mode centers the map
 and switches floors when the position matches one selectable floor. Inline and fullscreen maps

@@ -160,6 +160,7 @@ describe('supabase plugin', () => {
       },
     });
     const result = (await setupPromise) as SupabasePluginProvide | undefined;
+    expect(result?.provide.supabase.sessionHydrated).toBe(true);
     expect(result?.provide.supabase.user.id).toBe('user-1');
     expect(result?.provide.supabase.user.loggedIn).toBe(true);
     expect(mockCreateClient).toHaveBeenCalledWith(
@@ -198,6 +199,7 @@ describe('supabase plugin', () => {
       });
       await vi.advanceTimersByTimeAsync(8000);
       await expect(readyPromise).resolves.toBeNull();
+      expect(result?.provide.supabase.sessionHydrated).toBe(false);
       await expect(signInPromise).resolves.toEqual({ provider: 'github', url: null });
       expect(getSession).toHaveBeenCalledTimes(2);
       expect(signInWithOAuth).toHaveBeenCalledTimes(1);

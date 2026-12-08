@@ -217,6 +217,7 @@ const buildStub = () => {
     client: buildStubClient(),
     user: stubUser,
     isOfflineMode: true,
+    sessionHydrated: true,
     signInWithOAuth: async (
       _provider: OAuthProvider,
       _options?: { skipBrowserRedirect?: boolean; redirectTo?: string }
@@ -266,6 +267,7 @@ export default defineNuxtPlugin({
     let readySessionPromise: Promise<Session | null> | null = null;
     let supabaseClient: SupabaseClient | null = null;
     let currentSession: Session | null = null;
+    const sessionHydrated = ref(false);
     // Bumped on every SIGNED_OUT event so a slow session read that resolves
     // after sign-out cannot re-hydrate the pre-sign-out session.
     let authInvalidationToken = 0;
@@ -279,9 +281,10 @@ export default defineNuxtPlugin({
       }
       return false;
     };
-    const hydrateFromSession = (session: { user?: User } | null) => {
+    const hydrateFromSession = (session: { user?: User } | null, definitive = true) => {
       currentSession = session as Session | null;
       hydrateUserFromSession(user, session?.user ?? null);
+      if (definitive) sessionHydrated.value = true;
       if (session && window.location.hash.includes('access_token')) {
         window.history.replaceState(null, '', window.location.pathname + window.location.search);
         logger.debug('[Supabase] Cleaned OAuth hash from URL');
@@ -320,7 +323,9 @@ export default defineNuxtPlugin({
         // externally delivered events (expiry, other tabs, server revocation).
         authInvalidationToken += 1;
       }
-      hydrateFromSession(session);
+      // A null INITIAL_SESSION notification may follow a failed SDK read; require a
+      // successful read or an explicit sign-out before treating it as known guest state.
+      hydrateFromSession(session, session !== null || event === 'SIGNED_OUT');
       resumeRealtimeWhenAuthenticated(session);
       if (event !== 'SIGNED_OUT') return;
       // `signOut()` tears channels down itself. Scheduling a second removal here
@@ -605,6 +610,7 @@ export default defineNuxtPlugin({
       client: stub.client,
       user,
       isOfflineMode: false,
+      sessionHydrated,
       signInWithOAuth,
       signOut,
       signOutThisDevice,

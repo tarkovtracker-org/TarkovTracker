@@ -1,7 +1,9 @@
+import { webcrypto } from 'node:crypto';
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, nextTick, ref, shallowRef } from 'vue';
 import { useRaidPosition } from '@/features/maps/composables/useRaidPosition';
+import { createRaidScreenshotProof } from '@/features/maps/utils/raidScreenshotHandoff';
 import { parseRaidScreenshotPosition } from '@/features/maps/utils/raidScreenshotPosition';
 import { provideAppRaidPosition, useAppRaidPosition } from '@/shell/useAppRaidPosition';
 import { STORAGE_KEYS } from '@/utils/storageKeys';
@@ -94,7 +96,7 @@ describe('read-only raid position session', () => {
   } as unknown as ScreenshotDirectory;
   const picker = vi.fn(async () => screenshots);
   function fakeFile(name: string, lastModified = Date.now()) {
-    return { kind: 'file', name, getFile: vi.fn(async () => ({ lastModified })) };
+    return { kind: 'file', name, getFile: vi.fn(async () => ({ lastModified, size: 200 })) };
   }
   function mountSession() {
     return mount(
@@ -117,6 +119,7 @@ describe('read-only raid position session', () => {
     queryPermission.mockReset().mockResolvedValue('prompt');
     requestPermission.mockReset().mockResolvedValue('granted');
     vi.stubGlobal('showDirectoryPicker', picker);
+    vi.stubGlobal('crypto', webcrypto);
     vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
     wrapper = mountSession();
     await nextTick();
@@ -133,21 +136,31 @@ describe('read-only raid position session', () => {
     await session.start();
     await vi.advanceTimersByTimeAsync(0);
     expect(session.position.value).toBeNull();
-    await session.restoreScreenshotAt(mtime, () => true);
+    const proof = await createRaidScreenshotProof({
+      name: firstName,
+      capturedAt: mtime,
+      size: 200,
+    });
+    await session.restoreScreenshotAt({ capturedAt: mtime, proof }, () => true);
     expect(session.position.value).toMatchObject({ x: -31.94, capturedAt: mtime });
     await vi.advanceTimersByTimeAsync(500);
     expect(session.position.value).toMatchObject({ x: -31.94, capturedAt: mtime });
   });
-  it('keeps the map clear when the handoff has no unique matching file or no longer owns it', async () => {
+  it('keeps the map clear when another screenshot replaced the original at the same timestamp', async () => {
     const mtime = Date.now() - 500;
     const original = fakeFile(firstName, mtime);
-    entries.push(original, fakeFile(secondName, mtime));
+    entries.push(fakeFile(secondName, mtime));
     await session.start();
     await vi.advanceTimersByTimeAsync(0);
-    await session.restoreScreenshotAt(mtime, () => true);
+    const proof = await createRaidScreenshotProof({
+      name: firstName,
+      capturedAt: mtime,
+      size: 200,
+    });
+    await session.restoreScreenshotAt({ capturedAt: mtime, proof }, () => true);
     expect(session.position.value).toBeNull();
     entries = [original];
-    await session.restoreScreenshotAt(mtime, () => false);
+    await session.restoreScreenshotAt({ capturedAt: mtime, proof }, () => false);
     expect(session.position.value).toBeNull();
   });
   it('keeps one connected session across map-page remounts and clears a different map', async () => {

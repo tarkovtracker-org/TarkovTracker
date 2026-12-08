@@ -9,6 +9,7 @@ const cursor = {
   capturedAt: 90_000,
   createdAt: 100_000,
   ownerId: 'account-one',
+  proof: { salt: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', digest: '0'.repeat(64) },
   gameMode: 'pve',
 };
 describe('raid screenshot handoff cursor', () => {
@@ -30,6 +31,7 @@ describe('raid screenshot handoff cursor', () => {
       'gameMode',
       'mapId',
       'ownerId',
+      'proof',
     ]);
     expect(takeRaidScreenshotHandoff()).toEqual(cursor);
     expect(takeRaidScreenshotHandoff()).toBeUndefined();
@@ -40,6 +42,10 @@ describe('raid screenshot handoff cursor', () => {
     expect(takeRaidScreenshotHandoff()).toBeUndefined();
     vi.setSystemTime(cursor.createdAt - 1);
     saveRaidScreenshotHandoff(cursor);
+    expect(sessionStorage.getItem(key)).toBeNull();
+    // Simulate a cursor from a document whose clock was ahead of this one.
+    sessionStorage.setItem(key, JSON.stringify(cursor));
+    expect(takeRaidScreenshotHandoff()).toBeUndefined();
     expect(sessionStorage.getItem(key)).toBeNull();
   });
   it('removes an unused cursor when it expires on the original document', () => {
