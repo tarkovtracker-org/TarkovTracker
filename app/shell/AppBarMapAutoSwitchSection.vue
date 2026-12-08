@@ -19,10 +19,10 @@
 </template>
 <script setup lang="ts">
   import type { RaidPositionSession } from '@/features/maps/composables/useRaidPosition';
+  import type { EftLogLiveSyncStatus } from '@/stores/useEftLogLiveSyncStore';
   const props = defineProps<{
     session: RaidPositionSession;
-    logsWatching: boolean;
-    raidWatching: boolean;
+    logsStatus: EftLogLiveSyncStatus;
   }>();
   const { t } = useI18n({ useScope: 'global' });
   const autoSwitchMode = computed({
@@ -35,9 +35,13 @@
     { value: 'screenshot', label: t('maps.raid_position.auto_switch_screenshot') },
   ]);
   const HINTS = [null, 'needs_screenshots', 'needs_logs', 'needs_both'] as const;
-  const needsLogs = computed(() => autoSwitchMode.value !== 'off' && !props.logsWatching);
+  const logsAvailable = computed(() => ['watching', 'syncing'].includes(props.logsStatus));
+  const needsLogs = computed(() => autoSwitchMode.value !== 'off' && !logsAvailable.value);
+  const screenshotsAvailable = computed(() =>
+    ['watching', 'connecting'].includes(props.session.watcherStatus.value)
+  );
   const needsScreenshots = computed(
-    () => autoSwitchMode.value === 'screenshot' && !props.raidWatching
+    () => autoSwitchMode.value === 'screenshot' && !screenshotsAvailable.value
   );
   const hint = computed(() => HINTS[Number(needsLogs.value) * 2 + Number(needsScreenshots.value)]);
 </script>

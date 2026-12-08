@@ -1,6 +1,6 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { computed, reactive, shallowRef } from 'vue';
+import { computed, reactive, ref, shallowRef } from 'vue';
 import AppBarLogSyncIndicator from '@/shell/AppBarLogSyncIndicator.vue';
 import type {
   RaidPositionSession,
@@ -38,7 +38,6 @@ const raidState = reactive({
   status: 'idle' as 'idle' | 'connecting' | 'watching' | 'error',
   watcherStatus: 'unlinked' as RaidPositionWatcherStatus,
   watchEnabled: false,
-  permissionState: null as PermissionState | null,
   follow: false,
   autoSwitchMode: 'off' as 'off' | 'raid_start' | 'screenshot',
   rememberedFolder: null as string | null,
@@ -53,7 +52,8 @@ const mockRaidSession: RaidPositionSession = {
   status: computed(() => raidState.status),
   watcherStatus: computed(() => raidState.watcherStatus),
   watchEnabled: computed(() => raidState.watchEnabled),
-  permissionState: computed(() => raidState.permissionState),
+  pickingFolder: ref(false),
+  folderPickerError: ref(false),
   position: raidPosition,
   follow: computed(() => raidState.follow),
   setFollow: vi.fn((enabled: boolean) => {
@@ -68,6 +68,7 @@ const mockRaidSession: RaidPositionSession = {
   scopeToMap: vi.fn(),
   consumeMapTrigger: vi.fn(() => true),
   start: vi.fn(async () => undefined),
+  changeFolder: vi.fn(async () => undefined),
   stop: vi.fn(),
   reconnect: vi.fn(async () => undefined),
   enableWatching: vi.fn(async () => undefined),
@@ -153,7 +154,6 @@ describe('AppBarLogSyncIndicator', () => {
     raidState.status = 'idle';
     raidState.watcherStatus = 'unlinked';
     raidState.watchEnabled = false;
-    raidState.permissionState = null;
     raidState.follow = false;
     raidState.autoSwitchMode = 'off';
     raidState.rememberedFolder = null;
@@ -247,6 +247,13 @@ describe('AppBarLogSyncIndicator', () => {
     (followToggle.element as HTMLInputElement).checked = true;
     await followToggle.trigger('change');
     expect(mockRaidSession.setFollow).toHaveBeenCalledWith(true);
+    await wrapper.get('[data-testid="app-bar-raid-position-change"]').trigger('click');
+    expect(mockRaidSession.changeFolder).toHaveBeenCalledOnce();
+    expect(mockRaidSession.stop).not.toHaveBeenCalled();
+    mockStore.status = 'syncing';
+    raidState.watcherStatus = 'connecting';
+    await wrapper.get('select').setValue('screenshot');
+    expect(wrapper.find('[data-testid="app-bar-map-auto-switch-hint"]').exists()).toBe(false);
     mockStore.status = 'paused';
     await wrapper.get('select').setValue('screenshot');
     expect(mockRaidSession.setAutoSwitchMode).toHaveBeenCalledWith('screenshot');

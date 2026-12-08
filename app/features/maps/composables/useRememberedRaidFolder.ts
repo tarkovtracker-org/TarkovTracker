@@ -29,21 +29,9 @@ function writeWatchEnabled(enabled: boolean): void {
 }
 export function useRememberedRaidFolder() {
   const directory = shallowRef<ScreenshotDirectory | null>(null);
-  const permissionState = ref<PermissionState | null>(null);
   const watchEnabled = ref(readWatchEnabled());
   const busy = ref(false);
   const error = ref<'remember' | 'forget' | null>(null);
-  async function refreshPermission(handle: ScreenshotDirectory | null) {
-    if (!handle?.queryPermission) {
-      permissionState.value = null;
-      return;
-    }
-    try {
-      permissionState.value = await handle.queryPermission({ mode: 'read' });
-    } catch {
-      permissionState.value = null;
-    }
-  }
   async function updateDirectory(
     update: () => Promise<ScreenshotDirectory | null>,
     errorMessage: typeof error.value
@@ -54,7 +42,6 @@ export function useRememberedRaidFolder() {
     try {
       const folder = await update();
       directory.value = folder;
-      await refreshPermission(folder);
       return folder;
     } catch {
       error.value = errorMessage;
@@ -90,23 +77,8 @@ export function useRememberedRaidFolder() {
     if (result === null) setWatchEnabled(false);
     return result;
   };
-  /** Reuses an already granted permission and only prompts (needs a click) when it is not. */
-  async function ensureReadPermission(handle: ScreenshotDirectory): Promise<boolean> {
-    try {
-      if ((await handle.queryPermission?.({ mode: 'read' })) === 'granted') {
-        permissionState.value = 'granted';
-        return true;
-      }
-      const result = await handle.requestPermission({ mode: 'read' });
-      permissionState.value = result;
-      return result === 'granted';
-    } catch {
-      return false;
-    }
-  }
   return {
     directory,
-    permissionState,
     watchEnabled,
     busy,
     error,
@@ -114,6 +86,5 @@ export function useRememberedRaidFolder() {
     remember,
     forget,
     setWatchEnabled,
-    ensureReadPermission,
   };
 }

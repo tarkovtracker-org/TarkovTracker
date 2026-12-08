@@ -23,7 +23,7 @@ await against context invalidation.
 The left groups the sidebar toggle with cloud or local save status and the unified EFT Live Sync
 indicator (`AppBarLogSyncIndicator.vue`). Whenever either the EFT Logs watcher or the In-raid
 position (Screenshots) watcher is linked on a desktop browser supporting `showDirectoryPicker`, the
-indicator shows paired status icons/dots (plus a compact `Resume` label when either folder needs
+indicator shows a status icon and dot for each linked watcher (plus a compact `Resume` label when either folder needs
 read permission) and opens one popover housing EFT Log Sync (with detected active raid map),
 Screenshot Watcher controls (`AppBarRaidPositionSection.vue`), and shared Auto-switch map settings
 (`AppBarMapAutoSwitchSection.vue`) with readiness hints. The right zone groups utility

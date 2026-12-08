@@ -29,18 +29,8 @@ const LARGE_FOLDER_INTERVAL_MS = 1500;
 const LARGE_FOLDER_SIZE = 1000;
 export type RaidPositionWatcherStatus =
   'unlinked' | 'paused' | 'needs_permission' | 'connecting' | 'watching' | 'error';
-interface WatcherInputs {
-  status: 'idle' | 'connecting' | 'watching' | 'error';
-  linked: boolean;
-  enabled: boolean;
-  permission: PermissionState | null;
-  pendingClick: boolean;
-}
-function resolveWatcherStatus(inputs: WatcherInputs): RaidPositionWatcherStatus {
-  if (inputs.status !== 'idle') return inputs.status;
-  if (!inputs.linked) return 'unlinked';
-  const blocked = inputs.pendingClick || (inputs.enabled && inputs.permission !== 'granted');
-  return blocked ? 'needs_permission' : 'paused';
+function isDirectoryError(error: unknown, name: string) {
+  return error instanceof DOMException && error.name === name;
 }
 function getScreenshotPicker() {
   return (globalThis as typeof globalThis & { showDirectoryPicker?: DirectoryPicker })
@@ -101,15 +91,13 @@ export function useRaidPosition() {
   const pendingReadPermission = shallowRef<ScreenshotDirectory | null>(null);
   const needsPermissionClick = computed(() => pendingReadPermission.value !== null);
   const status = ref<'idle' | 'connecting' | 'watching' | 'error'>('idle');
-  const watcherStatus = computed(() =>
-    resolveWatcherStatus({
-      status: status.value,
-      linked: rememberedFolder.value !== null,
-      enabled: remembered.watchEnabled.value,
-      permission: remembered.permissionState.value,
-      pendingClick: needsPermissionClick.value,
-    })
-  );
+  const watcherStatus = computed<RaidPositionWatcherStatus>(() => {
+    if (status.value !== 'idle') return status.value;
+    if (!rememberedFolder.value) return 'unlinked';
+    return needsPermissionClick.value ? 'needs_permission' : 'paused';
+  });
+  const pickingFolder = ref(false);
+  const folderPickerError = ref(false);
   const position = shallowRef<RaidPosition | null>(null);
   const follow = ref(false);
   const autoSwitchMode = useStorage<RaidMapFollowMode>('tt:raid-map-follow', 'off', undefined, {
@@ -155,6 +143,8 @@ export function useRaidPosition() {
     if (session) session.cancelled = true;
     session = null;
     status.value = 'idle';
+    pickingFolder.value = false;
+    folderPickerError.value = false;
     pendingReadPermission.value = null;
     position.value = null;
     follow.value = false;
@@ -163,11 +153,10 @@ export function useRaidPosition() {
     stop();
     status.value = 'error';
   }
-  function handleScanFailure(error: unknown) {
-    const folder = remembered.directory.value;
-    if (error instanceof DOMException && error.name === 'NotAllowedError' && folder) {
+  function handleScanFailure(error: unknown, directory: ScreenshotDirectory) {
+    if (directory === remembered.directory.value && isDirectoryError(error, 'NotAllowedError')) {
       stop();
-      pendingReadPermission.value = folder;
+      pendingReadPermission.value = directory;
       return;
     }
     setError();
@@ -185,7 +174,7 @@ export function useRaidPosition() {
       const latest = await scanScreenshots(current, position.value);
       if (session === current) position.value = positionSince(latest, current.captureSince);
     } catch (error) {
-      if (session === current) handleScanFailure(error);
+      if (session === current) handleScanFailure(error, current.directory);
     } finally {
       if (scanning === current) scanning = null;
       if (session === current) schedule(current, current.pollInterval);
@@ -195,7 +184,7 @@ export function useRaidPosition() {
     open: (request: number) => Promise<ScreenshotDirectory | undefined>,
     remember = false
   ) {
-    if (status.value === 'connecting' || session) return;
+    if (status.value === 'connecting' || session || pickingFolder.value) return;
     const request = ++generation;
     status.value = 'connecting';
     try {
@@ -204,19 +193,37 @@ export function useRaidPosition() {
       handlePickerError(request, error);
     }
   }
-  function start(remember = false) {
+  async function pickFolder(remember: boolean) {
     const pickDirectory = getScreenshotPicker();
-    if (!pickDirectory) return;
-    pendingReadPermission.value = null;
-    return connect(
-      () =>
-        pickDirectory.call(window, {
-          id: 'tarkov-screenshots',
-          mode: 'read',
-          startIn: 'documents',
-        }),
-      remember
-    );
+    if (!pickDirectory || pickingFolder.value || status.value === 'connecting') return;
+    const request = ++generation;
+    pickingFolder.value = true;
+    folderPickerError.value = false;
+    if (!session) status.value = 'connecting';
+    try {
+      const directory = await pickDirectory.call(window, {
+        id: 'tarkov-screenshots',
+        mode: 'read',
+        startIn: 'documents',
+      });
+      if (request !== generation) return;
+      stop();
+      finishConnection(directory, generation, remember);
+    } catch (error) {
+      if (request === generation) restoreAfterPicker(error);
+    }
+  }
+  function restoreAfterPicker(error: unknown) {
+    pickingFolder.value = false;
+    const canceled = isDirectoryError(error, 'AbortError');
+    if (session) folderPickerError.value = !canceled;
+    else status.value = canceled ? 'idle' : 'error';
+  }
+  function start(remember = false) {
+    if (!session) return pickFolder(remember);
+  }
+  function changeFolder() {
+    return pickFolder(true);
   }
   async function requireReadPermission(directory: ScreenshotDirectory) {
     const permission = await directory.requestPermission({ mode: 'read' });
@@ -251,8 +258,7 @@ export function useRaidPosition() {
     return connect((request) => allowReadAccess(directory, request));
   }
   function forgetFolder() {
-    if (session) stop();
-    pendingReadPermission.value = null;
+    stop();
     return remembered.forget();
   }
   function enableWatching() {
@@ -291,7 +297,7 @@ export function useRaidPosition() {
   }
   function handlePickerError(request: number, error: unknown) {
     if (request !== generation) return;
-    if (error instanceof DOMException && error.name === 'AbortError') stop();
+    if (isDirectoryError(error, 'AbortError')) stop();
     else setError();
   }
   useEventListener(
@@ -303,13 +309,16 @@ export function useRaidPosition() {
       schedule(session, 0);
     }
   );
-  const isSessionActive = () => Boolean(session) || status.value === 'connecting';
   async function hydrateRememberedFolder() {
+    const request = generation;
     const directory = await remembered.load();
-    if (!directory || !remembered.watchEnabled.value || isSessionActive()) return;
+    if (!directory || !remembered.watchEnabled.value || request !== generation) return;
+    await restoreIfGranted(directory, request);
+  }
+  async function restoreIfGranted(directory: ScreenshotDirectory, request: number) {
     const permission = await directory.queryPermission?.({ mode: 'read' }).catch(() => 'prompt');
-    if (isSessionActive()) return;
-    if (permission === 'granted') finishConnection(directory, ++generation, false);
+    if (request !== generation) return;
+    if (permission === 'granted') finishConnection(directory, request, false);
     else pendingReadPermission.value = directory;
   }
   onMounted(() => {
@@ -321,7 +330,8 @@ export function useRaidPosition() {
     status,
     watcherStatus,
     watchEnabled: remembered.watchEnabled,
-    permissionState: remembered.permissionState,
+    pickingFolder,
+    folderPickerError,
     position,
     follow,
     setFollow,
@@ -332,6 +342,7 @@ export function useRaidPosition() {
     scopeToMap,
     consumeMapTrigger,
     start,
+    changeFolder,
     stop,
     reconnect,
     enableWatching,

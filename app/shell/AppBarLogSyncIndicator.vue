@@ -51,11 +51,7 @@
           <div class="border-surface-800 border-t" />
           <AppBarRaidPositionSection :session="raidPosition!" />
           <div class="border-surface-800 border-t" />
-          <AppBarMapAutoSwitchSection
-            :session="raidPosition!"
-            :logs-watching="liveSync.status === 'watching'"
-            :raid-watching="raidStatus === 'watching'"
-          />
+          <AppBarMapAutoSwitchSection :session="raidPosition!" :logs-status="liveSync.status" />
         </template>
         <div class="flex items-center justify-between gap-2 pt-1">
           <NuxtLink

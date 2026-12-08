@@ -1,6 +1,6 @@
 import { mount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { computed, reactive, shallowRef } from 'vue';
+import { computed, reactive, ref, shallowRef } from 'vue';
 import RaidPositionSettingsCard from '@/features/settings/RaidPositionSettingsCard.vue';
 import type {
   RaidPositionSession,
@@ -14,7 +14,6 @@ const raidState = reactive({
   status: 'idle' as 'idle' | 'connecting' | 'watching' | 'error',
   watcherStatus: 'unlinked' as RaidPositionWatcherStatus,
   watchEnabled: false,
-  permissionState: null as PermissionState | null,
   follow: false,
   autoSwitchMode: 'off' as 'off' | 'raid_start' | 'screenshot',
   rememberedFolder: null as string | null,
@@ -28,7 +27,8 @@ const mockSession: RaidPositionSession = {
   status: computed(() => raidState.status),
   watcherStatus: computed(() => raidState.watcherStatus),
   watchEnabled: computed(() => raidState.watchEnabled),
-  permissionState: computed(() => raidState.permissionState),
+  pickingFolder: ref(false),
+  folderPickerError: ref(false),
   position: raidPosition,
   follow: computed(() => raidState.follow),
   setFollow: vi.fn(),
@@ -39,6 +39,7 @@ const mockSession: RaidPositionSession = {
   scopeToMap: vi.fn(),
   consumeMapTrigger: vi.fn(() => true),
   start: vi.fn(async () => undefined),
+  changeFolder: vi.fn(async () => undefined),
   stop: vi.fn(),
   reconnect: vi.fn(async () => undefined),
   enableWatching: vi.fn(async () => undefined),
@@ -100,7 +101,6 @@ describe('RaidPositionSettingsCard', () => {
     raidState.status = 'idle';
     raidState.watcherStatus = 'unlinked';
     raidState.watchEnabled = false;
-    raidState.permissionState = null;
     raidState.follow = false;
     raidState.autoSwitchMode = 'off';
     raidState.rememberedFolder = null;

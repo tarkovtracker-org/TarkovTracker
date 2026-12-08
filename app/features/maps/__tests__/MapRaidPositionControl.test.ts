@@ -43,7 +43,6 @@ describe('raid position control', () => {
     const watcherStatusRef = ref<RaidPositionWatcherStatus>('unlinked');
     const watcherStatus = computed(() => watcherStatusRef.value);
     const watchEnabled = ref(false);
-    const permissionState = ref<PermissionState | null>(null);
     const position = shallowRef<RaidPositionSession['position']['value']>(null);
     const folder = ref<string | null>(null);
     const needsPermissionClick = ref(false);
@@ -52,7 +51,8 @@ describe('raid position control', () => {
       status,
       watcherStatus,
       watchEnabled,
-      permissionState,
+      pickingFolder: ref(false),
+      folderPickerError: ref(false),
       position,
       follow: ref(false),
       setFollow: vi.fn(),
@@ -63,6 +63,7 @@ describe('raid position control', () => {
       scopeToMap: vi.fn(),
       consumeMapTrigger: vi.fn(),
       start: vi.fn(),
+      changeFolder: vi.fn(),
       stop: vi.fn(),
       reconnect: vi.fn(),
       enableWatching: vi.fn(),
@@ -118,6 +119,8 @@ describe('raid position control', () => {
       expect(wrapper.get('[data-testid="map-raid-position-dot"]').classes()).toContain(
         'bg-success-400'
       );
+      const trigger = wrapper.get('[data-testid="map-raid-position-toggle"]');
+      expect(trigger.attributes('aria-label')).toContain('app_bar.log_sync.status.watching');
       expect(wrapper.get('[role="status"]').text()).toContain('maps.raid_position.waiting');
       position.value = { x: 0, y: 0, z: 0, heading: 0, capturedAt: 1 };
       await wrapper.vm.$nextTick();

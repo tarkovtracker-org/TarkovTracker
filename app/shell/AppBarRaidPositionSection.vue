@@ -2,7 +2,7 @@
   <div class="space-y-2.5" data-testid="app-bar-raid-position">
     <div class="flex items-start justify-between gap-2">
       <div class="min-w-0">
-        <p class="text-surface-100 font-semibold">
+        <p v-if="!embedded" class="text-surface-100 font-semibold">
           {{ t('maps.raid_position.title') }}
         </p>
         <p class="text-surface-400 truncate text-xs">
@@ -26,6 +26,7 @@
         variant="solid"
         icon="i-mdi-lock-open-outline"
         data-testid="app-bar-raid-position-resume"
+        :disabled="busy || session.status.value === 'connecting'"
         @click="session.resumeWithPermission()"
       >
         {{ t('app_bar.log_sync.screenshots.resume_button') }}
@@ -100,9 +101,9 @@
           size="xs"
           color="primary"
           variant="soft"
-          :disabled="busy"
+          :disabled="busy || session.status.value === 'connecting'"
           data-testid="app-bar-raid-position-change"
-          @click="changeFolder"
+          @click="session.changeFolder()"
         >
           {{ t('app_bar.log_sync.screenshots.change_folder') }}
         </UButton>
@@ -112,12 +113,13 @@
 </template>
 <script setup lang="ts">
   import type { RaidPositionSession } from '@/features/maps/composables/useRaidPosition';
-  const { session } = defineProps<{ session: RaidPositionSession }>();
+  const { session, embedded = false } = defineProps<{
+    session: RaidPositionSession;
+    embedded?: boolean;
+  }>();
   const { t, locale } = useI18n({ useScope: 'global' });
   const watcherStatus = computed(() => session.watcherStatus.value);
-  const busy = computed(
-    () => session.folderStorageBusy.value || session.status.value === 'connecting'
-  );
+  const busy = computed(() => session.folderStorageBusy.value || session.pickingFolder.value);
   const BADGE_COLORS = {
     unlinked: 'neutral',
     paused: 'neutral',
@@ -131,10 +133,13 @@
   const folderLabel = computed(
     () => session.rememberedFolder.value ?? t('app_bar.log_sync.status.unlinked')
   );
+  const hasFolderError = computed(
+    () => watcherStatus.value === 'error' || session.folderPickerError.value
+  );
   const errorText = computed(() => {
     const storage = session.folderStorageError.value;
     if (storage) return t(`maps.raid_position.${storage}_folder_error`);
-    return watcherStatus.value === 'error' ? t('maps.raid_position.folder_error') : null;
+    return hasFolderError.value ? t('maps.raid_position.folder_error') : null;
   });
   const timeFormatter = computed(
     () => new Intl.DateTimeFormat(locale.value, { timeStyle: 'medium' })
@@ -166,8 +171,4 @@
     get: () => session.follow.value,
     set: (value: boolean) => session.setFollow(value),
   });
-  function changeFolder() {
-    session.stop();
-    return session.start(true);
-  }
 </script>

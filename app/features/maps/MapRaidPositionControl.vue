@@ -7,7 +7,7 @@
     <button
       type="button"
       data-testid="map-raid-position-toggle"
-      :aria-label="t('maps.raid_position.title')"
+      :aria-label="triggerLabel"
       class="focus-visible:ring-primary-500 focus-visible:ring-offset-surface-850 flex h-8 items-center gap-1.5 rounded-md px-2 text-xs font-medium transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-offset-2"
       :class="active ? MAP_BUTTON_ACTIVE_CLASS : MAP_BUTTON_INACTIVE_CLASS"
     >
@@ -18,6 +18,7 @@
           class="ring-surface-900 absolute -top-0.5 -right-0.5 size-2 rounded-full ring-2"
           :class="statusDotClass"
           data-testid="map-raid-position-dot"
+          aria-hidden="true"
         />
       </span>
       <span class="hidden whitespace-nowrap @min-[30rem]:inline">
@@ -72,6 +73,11 @@
     error: 'bg-error-400',
   };
   const statusDotClass = computed(() => STATUS_DOT_CLASSES[session?.watcherStatus.value ?? '']);
+  const triggerLabel = computed(() => {
+    const title = t('maps.raid_position.title');
+    if (!session || !statusDotClass.value) return title;
+    return `${title}: ${t(`app_bar.log_sync.status.${session.watcherStatus.value}`)}`;
+  });
   const position = computed(() => session?.position.value);
   const folderStorageError = computed(() => {
     const error = session?.folderStorageError.value;

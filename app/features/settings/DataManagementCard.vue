@@ -579,7 +579,6 @@
         </div>
       </template>
     </GenericCard>
-    <RaidPositionSettingsCard :restore-only="props.restoreOnly" />
   </template>
   <template v-if="showBackupTools">
     <GenericCard
@@ -895,7 +894,6 @@
   import EftLogImportPrestigeCutoff from '@/features/settings/EftLogImportPrestigeCutoff.vue';
   import EftLogImportScanDetails from '@/features/settings/EftLogImportScanDetails.vue';
   import GameModeToggle from '@/features/settings/GameModeToggle.vue';
-  import RaidPositionSettingsCard from '@/features/settings/RaidPositionSettingsCard.vue';
   import RecoveryCopiesPanel from '@/features/settings/RecoveryCopiesPanel.vue';
   import TarkovDevLinkedRefresh from '@/features/settings/TarkovDevLinkedRefresh.vue';
   import TarkovDevLookupHelper from '@/features/settings/TarkovDevLookupHelper.vue';

@@ -1,6 +1,6 @@
 <template>
   <GenericCard
-    v-if="!restoreOnly && session?.supported.value"
+    v-if="session?.supported.value"
     icon="mdi-crosshairs-gps"
     icon-color="info"
     highlight-color="info"
@@ -13,13 +13,9 @@
         <p class="text-surface-500 text-sm">
           {{ $t('settings.raid_position.description') }}
         </p>
-        <AppBarRaidPositionSection :session="session" />
+        <AppBarRaidPositionSection :session="session" embedded />
         <div class="border-surface-800 border-t" />
-        <AppBarMapAutoSwitchSection
-          :session="session"
-          :logs-watching="liveSync.status === 'watching'"
-          :raid-watching="session.watcherStatus.value === 'watching'"
-        />
+        <AppBarMapAutoSwitchSection :session="session" :logs-status="liveSync.status" />
         <p class="text-surface-400 text-xs">
           <span>{{ $t('settings.raid_position.default_path_label') }}</span>
           <code class="text-surface-200 ml-1 font-mono break-all">
@@ -36,7 +32,6 @@
   import AppBarRaidPositionSection from '@/shell/AppBarRaidPositionSection.vue';
   import { useOptionalAppRaidPosition } from '@/shell/useAppRaidPosition';
   import { useEftLogLiveSyncStore } from '@/stores/useEftLogLiveSyncStore';
-  const { restoreOnly = false } = defineProps<{ restoreOnly?: boolean }>();
   const DEFAULT_SCREENSHOTS_PATH = String.raw`%USERPROFILE%\Documents\Escape from Tarkov\Screenshots`;
   const session = useOptionalAppRaidPosition();
   const liveSync = useEftLogLiveSyncStore();
