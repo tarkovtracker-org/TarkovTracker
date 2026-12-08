@@ -918,6 +918,7 @@
     GAME_MODES,
     TRACKING_GAME_MODES,
     getGameModeLabel,
+    isGameMode,
     sortSkillsByGameOrder,
     type GameMode,
   } from '@/utils/constants';
@@ -1303,24 +1304,12 @@
   const tarkovDevTurnstileEngaged = ref(false);
   const tarkovDevLinkedReadyToFetch = ref(false);
   const tarkovDevRefetchModeOptions = computed<TarkovDevRefetchModeOption[]>(() => [
-    {
+    ...TRACKING_GAME_MODES.map<TarkovDevRefetchModeOption>((mode) => ({
       color: 'info',
       disabled: false,
-      label: t('common.pvp'),
-      value: GAME_MODES.PVP,
-    },
-    {
-      color: 'info',
-      disabled: false,
-      label: t('common.pve'),
-      value: GAME_MODES.PVE,
-    },
-    {
-      color: 'info',
-      disabled: false,
-      label: t('common.seasonal_pvp'),
-      value: GAME_MODES.SEASONAL,
-    },
+      label: t(getGameModeLabel(mode)),
+      value: mode,
+    })),
     {
       color: 'neutral',
       disabled: true,
@@ -1329,7 +1318,7 @@
     },
   ]);
   function isTarkovDevProfileMode(mode: unknown): mode is GameMode {
-    return mode === GAME_MODES.PVP || mode === GAME_MODES.PVE || mode === GAME_MODES.SEASONAL;
+    return isGameMode(mode) && TRACKING_GAME_MODES.includes(mode);
   }
   const isTarkovDevRefetchModeSupported = computed(
     () =>
@@ -1614,6 +1603,7 @@
     return buildTarkovDevProfileUrl(parsed.data.tarkovUid, selectedMode) ?? rawInput;
   }
   async function handleTarkovDevProfileUrlSubmit() {
+    if (!tarkovDevUrlModes.value.every(isTarkovDevProfileMode)) return;
     try {
       if (tarkovDevUrlModes.value.length > 1) {
         const preview = await fetchTarkovDevModes(

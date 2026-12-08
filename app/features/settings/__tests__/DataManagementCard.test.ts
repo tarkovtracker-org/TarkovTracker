@@ -886,12 +886,7 @@ describe('DataManagementCard', () => {
     );
     expect(vm.tarkovDevTargetMode).toBe('pve');
   });
-  it('uses a pvp-season profile url as a fixed seasonal import target when only seasonal is selected', async () => {
-    tarkovDevFns.parseProfileUrl.mockResolvedValue({
-      mode: 'seasonal',
-      profileJsonUrl: 'https://players.tarkov.dev/pvp-season/8560316.json',
-      tarkovUid: 8560316,
-    });
+  it('rejects a stale Seasonal URL import selection during the break', async () => {
     const wrapper = createWrapper();
     const vm = asVm<{
       handleTarkovDevProfileUrlSubmit: () => Promise<void>;
@@ -903,8 +898,9 @@ describe('DataManagementCard', () => {
     vm.tarkovDevUrlModes = ['seasonal'];
     vm.tarkovDevProfileUrlInput = 'https://tarkov.dev/players/pvp-season/8560316';
     await vm.handleTarkovDevProfileUrlSubmit();
-    expect(vm.tarkovDevFixedTargetMode).toBe('seasonal');
-    expect(vm.tarkovDevTargetMode).toBe('seasonal');
+    expect(tarkovDevFns.parseProfileUrl).not.toHaveBeenCalled();
+    expect(vm.tarkovDevFixedTargetMode).toBeNull();
+    expect(vm.tarkovDevTargetMode).toBe('pvp');
   });
   it('passes the Turnstile token to the fetch and resets the widget afterwards', async () => {
     turnstileState.enabled = true;
@@ -1154,9 +1150,10 @@ describe('DataManagementCard', () => {
     );
     expect(wrapper.text()).not.toContain('settings.tarkov_dev_import.import_to_mode');
   });
-  it('shows arena as disabled for linked tarkov.dev refetches', () => {
+  it('offers permanent tracking modes and shows arena as disabled for linked refetches', () => {
     tarkovStoreState.tarkovUid = 123456;
     const wrapper = createWrapper();
+    expect(findButtonByText(wrapper, 'common.seasonal_pvp')).toBeUndefined();
     const arenaButton = findButtonByText(wrapper, 'settings.tarkov_dev_import.refetch_mode_arena');
     expect(arenaButton?.attributes('disabled')).toBeDefined();
   });
