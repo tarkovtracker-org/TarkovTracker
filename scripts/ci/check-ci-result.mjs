@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import {
   aggregateResults,
   classifyPaths,
@@ -8,7 +9,12 @@ import {
 } from './validation-plan.mjs';
 import { gitExecutable } from './validation-tools.mjs';
 function verifiedPrPlan() {
-  const { CI_PR_BASE_SHA: base, CI_PR_HEAD_SHA: head } = process.env;
+  // Runs created before rollout can also use the new trusted aggregator.
+  const eventPath = process.env.GITHUB_EVENT_PATH;
+  if (!eventPath) return undefined;
+  const { pull_request: pr } = JSON.parse(readFileSync(eventPath, 'utf8'));
+  const base = pr?.base?.sha;
+  const head = pr?.head?.sha;
   if (![base, head].every((sha) => typeof sha === 'string' && /^[a-f0-9]{40}$/.test(sha))) {
     return undefined;
   }

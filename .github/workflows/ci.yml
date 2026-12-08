@@ -447,8 +447,6 @@ jobs:
         env:
           VALIDATION_PLAN: ${{ needs.changes.outputs.plan }}
           CI_NEEDS: ${{ toJSON(needs) }}
-          CI_PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          CI_PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: node scripts/ci/check-ci-result.mjs
       - name: Report dispatched CI to branch rules
         if: always() && github.event_name == 'workflow_dispatch'

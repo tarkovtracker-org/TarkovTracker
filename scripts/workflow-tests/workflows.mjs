@@ -379,12 +379,6 @@ test('CI job-level full gates match the classifier manifest', () => {
     jobBlock(read('.github/workflows/ci.yml'), 'changes'),
     /supabase_db: \$\{\{ steps\.plan\.outputs\.supabase_db \}\}/
   );
-  const aggregate = workflowStep(
-    jobBlock(read('.github/workflows/ci.yml'), 'ci-result'),
-    'Require all selected jobs to succeed'
-  );
-  assert.match(aggregate, /CI_PR_BASE_SHA: \$\{\{ github\.event\.pull_request\.base\.sha \}\}/);
-  assert.match(aggregate, /CI_PR_HEAD_SHA: \$\{\{ github\.event\.pull_request\.head\.sha \}\}/);
   const validate = jobs.find((match) => match[1] === 'validate')[2];
   assert.match(
     validate,

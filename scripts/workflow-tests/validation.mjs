@@ -470,19 +470,26 @@ test('trusted CI Result verifies a PR database skip against the event revisions'
   const mixedHead = f.git('rev-parse', 'HEAD');
   const frontendPlan = classifyPaths([frontendPath], { pullRequest: true });
   const docsPlan = classifyPaths(['docs/guide.md'], { pullRequest: true });
-  const run = (head, plan, event = 'pull_request', cwd = f.cwd) =>
-    spawnSync(process.execPath, [resultCli], {
+  const eventPath = join(f.cwd, 'event.json');
+  const run = (head, plan, event = 'pull_request', cwd = f.cwd) => {
+    writeFileSync(
+      eventPath,
+      JSON.stringify({
+        pull_request: { base: { sha: f.base }, head: { sha: head } },
+      })
+    );
+    return spawnSync(process.execPath, [resultCli], {
       cwd,
       encoding: 'utf8',
       env: {
         ...process.env,
         GITHUB_EVENT_NAME: event,
-        CI_PR_BASE_SHA: f.base,
-        CI_PR_HEAD_SHA: head,
+        GITHUB_EVENT_PATH: eventPath,
         VALIDATION_PLAN: JSON.stringify(plan),
         CI_NEEDS: JSON.stringify(passingNeeds(plan)),
       },
     });
+  };
   const allowed = run(frontendHead, frontendPlan);
   assert.equal(allowed.status, 0, allowed.stderr);
   const trusted = queueGit(t);
