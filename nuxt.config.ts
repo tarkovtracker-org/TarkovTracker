@@ -30,6 +30,7 @@ import {
   SHELL_DRAWER_EXPANDED_WIDTH,
   SHELL_DRAWER_RAIL_STORAGE_KEY,
 } from './app/utils/shellConfig';
+import { assertStripeBuildEnv } from './app/utils/stripeBuildEnv';
 import { THEME_BOOT_SCRIPT } from './app/utils/theme';
 import { TURNSTILE_TEST_SECRET_KEY, TURNSTILE_TEST_SITE_KEY } from './app/utils/turnstileKeys';
 import { cleanCloudflareOutput, filterAutoImports } from './scripts/nuxt/buildHooks';
@@ -67,33 +68,8 @@ const {
   publicAnonKey: PUBLIC_SUPABASE_ANON_KEY,
   publicUrl: PUBLIC_SUPABASE_URL,
 } = resolveSupabaseRuntimeConfig(process.env);
-const STRIPE_PRICE_KEYS = [
-  'STRIPE_PRICE_SCAV_MONTHLY',
-  'STRIPE_PRICE_SCAV_6MONTH',
-  'STRIPE_PRICE_SCAV_YEARLY',
-  'STRIPE_PRICE_TIMMY_MONTHLY',
-  'STRIPE_PRICE_TIMMY_6MONTH',
-  'STRIPE_PRICE_TIMMY_YEARLY',
-  'STRIPE_PRICE_CHAD_MONTHLY',
-  'STRIPE_PRICE_CHAD_6MONTH',
-  'STRIPE_PRICE_CHAD_YEARLY',
-] as const;
 const IS_BUILD_COMMAND = process.argv.some((a) => a === 'build' || a === 'generate');
-const IS_CF_PREVIEW = process.env.CF_PAGES === '1' && process.env.CF_PAGES_BRANCH !== 'main';
-const IS_CI = process.env.CI === 'true';
-// Skip Stripe env validation in CI: GitHub Actions builds run with placeholder/test keys
-// and shouldn't fail the production build guard. Real production builds run on Cloudflare
-// Pages (CF_PAGES=1), where IS_CI is false and the keys must be present.
-if (IS_PRODUCTION_BUILD && IS_BUILD_COMMAND && !IS_CF_PREVIEW && !IS_CI) {
-  const missingKeys = [
-    'STRIPE_SECRET_KEY',
-    'STRIPE_PORTAL_CONFIGURATION_ID',
-    ...STRIPE_PRICE_KEYS,
-  ].filter((key) => !process.env[key]?.trim());
-  if (missingKeys.length > 0) {
-    throw new Error(`[Config] Missing required Stripe env vars: ${missingKeys.join(', ')}`);
-  }
-}
+assertStripeBuildEnv(process.env, IS_BUILD_COMMAND);
 // Sitekeys are public identifiers; the secret stays in the Pages project env. Production and
 // preview builds require explicit configuration so a secret can never be deployed without the
 // matching client widget. Local builds use Cloudflare test keys. Validate only actual build

@@ -233,6 +233,8 @@ jobs:
           ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
       - uses: ./.github/actions/setup-project
+        with:
+          prepare-nuxt: 'false'
       - name: Install pinned browser
         timeout-minutes: 18
         # The ubuntu-24.04 image already ships Chromium's shared libraries; Playwright's apt host
