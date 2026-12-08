@@ -521,11 +521,6 @@ export default defineNuxtConfig({
       },
     },
   },
-  postcss: {
-    plugins: {
-      '@tailwindcss/postcss': {},
-    },
-  },
   vite: {
     plugins: [
       {

@@ -263,6 +263,14 @@ checkout stays pinned to the validated SHA. The production build still runs in R
 - Supabase validation must use an isolated local CI project and available port without omitting
   database checks. See [the CI wrapper contract](../../scripts/checks/README.md#supabase-ci-isolation).
 
+### Review Admission
+
+The trusted controller holds one publication lock from evaluation through final status writes.
+Commit statuses are keyed by SHA, so separate PRs with the same head and runs resolving queue
+targets through fallback paths still share the lock. Each evidence pass validates the changed-file
+list, then reads reviews, comments, check runs, and review threads concurrently. The controller
+refreshes that evidence after receipt upload before publishing success.
+
 ### Crowdin automatic merges
 
 `.github/workflows/crowdin.yml` uses `scripts/ci/crowdin-pr.sh`, preserved from trusted main before

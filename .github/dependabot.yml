@@ -97,7 +97,6 @@ updates:
         patterns:
           - tailwindcss
           - '@tailwindcss/*'
-          - postcss
           - prettier-plugin-tailwindcss
         update-types:
           - minor
