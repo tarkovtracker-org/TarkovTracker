@@ -3,6 +3,7 @@
     <div class="min-w-0 flex-1 px-3 py-6 sm:px-6">
       <div class="mx-auto" :class="pageWidthClass">
         <slot name="header" />
+        <RaidServerDetails />
         <TaskLoadingState v-if="isLoading" />
         <div v-else>
           <TaskLinkUnavailable
@@ -552,6 +553,7 @@
   import { useTaskRouteSync } from '@/composables/useTaskRouteSync';
   import { useMapTaskHighlight } from '@/features/maps/composables/useMapTaskHighlight';
   import MapTaskVisibilityPanel from '@/features/maps/MapTaskVisibilityPanel.vue';
+  import RaidServerDetails from '@/features/maps/RaidServerDetails.vue';
   import {
     getHiddenMapTaskIds,
     getMapReputationOptions,
