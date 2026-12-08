@@ -54,6 +54,10 @@ function assertTrustedBoundary(workflow) {
   assert.doesNotMatch(smoke, /CLOUDFLARE_/);
   assert.doesNotMatch(smoke, /environment:/);
   assert.match(smoke, /PREVIEW_URL: \$\{\{ needs\.deploy\.outputs\.url \}\}/);
+  assert.match(
+    smoke,
+    /uses: \.\/\.github\/actions\/setup-project\n {8}with:\n {10}prepare-nuxt: 'false'\n {6}- name: Install pinned browser/
+  );
   assert.match(smoke, /playwright test --config scripts\/preview\/smoke\/playwright\.config\.mjs/);
   assert.match(workflowStep(smoke, 'Retain smoke evidence'), /retention-days: 30/);
   // The browser install stays off the apt mirror unless the runner image cannot launch Chromium.
@@ -177,6 +181,7 @@ test('tampering with the controller boundary is detected', () => {
     ['pnpm install --frozen-lockfile --ignore-scripts', 'pnpm install --frozen-lockfile'],
     ['[ "$PREVIEW_BRANCH" != "main" ]', 'true'],
     ['name: ${{ needs.plan.outputs.environment }}', 'name: preview'],
+    ["prepare-nuxt: 'false'", "prepare-nuxt: 'true'"],
   ];
   for (const [before, after] of mutations) {
     const changed = workflow.replace(before, after);
