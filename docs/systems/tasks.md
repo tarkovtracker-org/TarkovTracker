@@ -162,6 +162,24 @@ is not confused with the eye.
 
 ## Canonical task progression
 
+### Raid server details
+
+On Maps, expand **Raid server** and opt in before entering matchmaking. This works only in the tab
+that owns Live Log Sync. Turning on Streamer Mode, closing details, leaving Maps, or
+stopping Live Log Sync disables the session-only opt-in. The exact IPv4 address and
+port are hidden until revealed. Copy IP and port does not reveal it on screen. Closing the
+details clears the endpoint; the tracker does not save it, send it to another tab,
+or submit it to a geolocation or analytics service. Maps is excluded from session replay.
+
+The fixed, same-origin DB-IP Lite asset is downloaded only on the first eligible
+online raid after opting in. It estimates country, with US Census region where the
+source has a recognized state. The result describes the logged network endpoint,
+not necessarily an official matchmaking region, physical datacenter, or measured ping.
+Uncertain or unavailable results display **Server area unknown**.
+
+Source, attribution, and reproducible updates are documented in
+[\`scripts/raid-server/README.md\`](../../scripts/raid-server/README.md).
+
 ### Server-side start requirements
 
 `app/utils/taskOtherRequirements.ts` preserves published start gates. `app/stores/taskServerGates.ts`

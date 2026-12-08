@@ -2,6 +2,7 @@ import { mockNuxtImport } from '@nuxt/test-utils/runtime';
 import { createPinia, setActivePinia } from 'pinia';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ref } from 'vue';
+import { invalidateStartupOwnership } from '@/stores/tarkov/startupOwnership';
 import { useEftLogLiveSyncStore } from '@/stores/useEftLogLiveSyncStore';
 import { TASK_ID_REGISTRY, type GameMode } from '@/utils/constants';
 import { loadEftImportTaskCatalog } from '@/utils/eftLogImportCatalog';
@@ -514,6 +515,43 @@ describe('useEftLogLiveSyncStore', () => {
     expect(hoisted.tarkovStore.setTaskComplete).not.toHaveBeenCalled();
     expect(hoisted.tarkovStore.saveProgressNow).not.toHaveBeenCalled();
     expect(folderState.prefs.value.recentLiveEventKeys).toEqual([]);
+  });
+  it('disarms raid server details if the tick loses ownership while importing progress', async () => {
+    vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-12-07T10:00:05Z'));
+    const files = {
+      'application_000.log':
+        '2026-12-07 10:00:00.000 +00:00|1.3.5.1.48982|Info|application|Session mode: Regular\n',
+      'push-notifications_000.log': '',
+    };
+    setupRememberedFolder(makeDirHandle('log_2026.12.07_10-00-00_1.3.5.1.48982', files), {
+      liveSyncEnabled: true,
+    });
+    const store = useEftLogLiveSyncStore();
+    await store.hydrateOnStartup();
+    await store.syncNow();
+    store.setServerDetailsEnabled(true);
+    expect(store.serverDetailsEnabled).toBe(true);
+    const startedSave = Promise.withResolvers<undefined>();
+    const completedSave = Promise.withResolvers<boolean>();
+    hoisted.tarkovStore.saveProgressNow.mockImplementationOnce(() => {
+      startedSave.resolve(undefined);
+      return completedSave.promise;
+    });
+    files['application_000.log'] +=
+      '2026-12-07 10:00:10.000 +00:00|1.3.5.1.48982|Debug|application|TRACE-NetworkGameCreate profileStatus: Status: Busy, Ip: 198.51.100.42, Port: 31337, Location: bigmap, RaidMode: Online, shortId: ABC123\n' +
+      '2026-12-07 10:00:12.000 +00:00|1.3.5.1.48982|Info|application|GameStarted: real: 12\n';
+    files['push-notifications_000.log'] = questLine(
+      'owner-change',
+      QUEST_1,
+      12,
+      '2026-12-07 10:00:13.000'
+    );
+    const tick = store.syncNow();
+    await startedSave.promise;
+    invalidateStartupOwnership();
+    completedSave.resolve(true);
+    await tick;
+    expect(store.serverDetailsEnabled).toBe(false);
   });
   it('restores the displayed mode when a PvE import is paused during the switch', async () => {
     const switchStarted = Promise.withResolvers<undefined>();
