@@ -8,9 +8,9 @@
       <UButton color="neutral" size="xs" variant="soft" :disabled @click="session.forgetFolder()">
         {{ t('maps.raid_position.forget_folder') }}
       </UButton>
-      <UButton size="xs" :disabled @click="session.reconnect()">
+      <UButton size="xs" :disabled @click="session.resumeWithPermission()">
         {{
-          session.needsPermissionClick.value
+          session.needsPermissionClick.value || session.watcherStatus.value === 'needs_permission'
             ? t('maps.raid_position.allow_read_access')
             : t('maps.raid_position.reconnect')
         }}
@@ -43,7 +43,7 @@
   import type { RaidPositionSession } from '@/features/maps/composables/useRaidPosition';
   const { session } = defineProps<{ session: RaidPositionSession }>();
   const { t } = useI18n({ useScope: 'global' });
-  const rememberFolder = ref(false);
+  const rememberFolder = ref(true);
   const rememberedFolder = computed(() => session.rememberedFolder.value);
   const disabled = computed(
     () => session.status.value === 'connecting' || session.folderStorageBusy.value

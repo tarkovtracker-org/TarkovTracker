@@ -9,6 +9,7 @@ const folder = { kind: 'directory', name: 'Screenshots' } as ScreenshotDirectory
 describe('saved raid screenshot folder', () => {
   beforeEach(() => {
     vi.stubGlobal('indexedDB', new IDBFactory());
+    localStorage.clear();
   });
   afterEach(() => {
     vi.restoreAllMocks();
@@ -20,9 +21,41 @@ describe('saved raid screenshot folder', () => {
     const reopened = useRememberedRaidFolder();
     expect(await reopened.load()).toEqual(folder);
     expect(reopened.directory.value).toEqual(folder);
+    expect(reopened.permissionState.value).toBeNull();
     await reopened.forget();
     expect(await picker.load()).toBeNull();
     expect(picker.directory.value).toBeNull();
+    expect(picker.permissionState.value).toBeNull();
+  });
+  it('persists watchEnabled and resets it when forgetting the folder', async () => {
+    const picker = useRememberedRaidFolder();
+    expect(picker.watchEnabled.value).toBe(false);
+    picker.setWatchEnabled(true);
+    expect(picker.watchEnabled.value).toBe(true);
+    expect(useRememberedRaidFolder().watchEnabled.value).toBe(true);
+    await picker.remember(folder);
+    await picker.forget();
+    expect(picker.watchEnabled.value).toBe(false);
+    expect(useRememberedRaidFolder().watchEnabled.value).toBe(false);
+  });
+  it('checks queryPermission before requesting read permission', async () => {
+    const queryPermission = vi.fn<NonNullable<ScreenshotDirectory['queryPermission']>>(
+      async () => 'prompt'
+    );
+    const requestPermission = vi.fn<ScreenshotDirectory['requestPermission']>(
+      async () => 'granted'
+    );
+    const customFolder = {
+      kind: 'directory',
+      name: 'Screenshots',
+      queryPermission,
+      requestPermission,
+    } as unknown as ScreenshotDirectory;
+    const picker = useRememberedRaidFolder();
+    expect(await picker.ensureReadPermission(customFolder)).toBe(true);
+    expect(queryPermission).toHaveBeenCalledWith({ mode: 'read' });
+    expect(requestPermission).toHaveBeenCalledWith({ mode: 'read' });
+    expect(picker.permissionState.value).toBe('granted');
   });
   it('reports aborted changes and keeps the last committed choice', async () => {
     const picker = useRememberedRaidFolder();

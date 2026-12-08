@@ -1,4 +1,4 @@
-import { mount, type VueWrapper } from '@vue/test-utils';
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, nextTick, ref, shallowRef } from 'vue';
 import { useRaidPosition } from '@/features/maps/composables/useRaidPosition';
@@ -11,25 +11,50 @@ vi.mock('@/stores/useEftLogLiveSyncStore', () => ({
 vi.mock('@/stores/useMetadata', () => ({
   useMetadataStore: () => ({ maps: [], mapsWithSvg: [], currentGameMode: 'pvp' }),
 }));
-const stored = vi.hoisted(() => ({ folder: null as ScreenshotDirectory | null }));
+const stored = vi.hoisted(() => ({
+  folder: null as ScreenshotDirectory | null,
+  watchEnabled: false,
+  permissionState: null as PermissionState | null,
+}));
 vi.mock('@/features/maps/composables/useRememberedRaidFolder', () => ({
   useRememberedRaidFolder() {
     const directory = shallowRef<ScreenshotDirectory | null>(null);
+    const permissionState = ref<PermissionState | null>(null);
+    const watchEnabled = ref(stored.watchEnabled);
     const load = async () => {
       directory.value = stored.folder;
+      permissionState.value = stored.folder ? stored.permissionState : null;
       return directory.value;
+    };
+    const setWatchEnabled = (enabled: boolean) => {
+      stored.watchEnabled = enabled;
+      watchEnabled.value = enabled;
     };
     return {
       directory,
+      permissionState,
+      watchEnabled,
       load,
       busy: ref(false),
       error: ref(null),
+      setWatchEnabled,
+      ensureReadPermission: async (handle: ScreenshotDirectory) => {
+        const current = await handle.queryPermission?.({ mode: 'read' });
+        if (current === 'granted') {
+          permissionState.value = 'granted';
+          return true;
+        }
+        const next = await handle.requestPermission({ mode: 'read' });
+        permissionState.value = next;
+        return next === 'granted';
+      },
       remember: async (folder: ScreenshotDirectory) => {
         stored.folder = folder;
         await load();
       },
       forget: async () => {
         stored.folder = null;
+        setWatchEnabled(false);
         await load();
       },
     };
@@ -69,14 +94,16 @@ describe('read-only raid position session', () => {
   const values = vi.fn(async function* () {
     yield* entries;
   });
+  const queryPermission = vi.fn<NonNullable<ScreenshotDirectory['queryPermission']>>();
   const requestPermission = vi.fn<ScreenshotDirectory['requestPermission']>();
   const screenshots = {
     values,
+    queryPermission,
     requestPermission,
     isSameEntry: vi.fn(async () => true),
     name: 'Screenshots',
     kind: 'directory',
-  } as const;
+  } as unknown as ScreenshotDirectory;
   const picker = vi.fn(async () => screenshots);
   function fakeFile(name: string, lastModified = Date.now()) {
     return { kind: 'file', name, getFile: vi.fn(async () => ({ lastModified })) };
@@ -95,8 +122,11 @@ describe('read-only raid position session', () => {
     vi.useFakeTimers();
     entries = [];
     stored.folder = null;
+    stored.watchEnabled = false;
+    stored.permissionState = null;
     picker.mockClear();
     values.mockClear();
+    queryPermission.mockReset().mockResolvedValue('prompt');
     requestPermission.mockReset().mockResolvedValue('granted');
     vi.stubGlobal('showDirectoryPicker', picker);
     vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
@@ -310,11 +340,15 @@ describe('read-only raid position session', () => {
   it('remembers only on request and reconnects from a new session with read permission', async () => {
     await session.start(true);
     expect(stored.folder).toBe(screenshots);
+    expect(stored.watchEnabled).toBe(true);
     wrapper.unmount();
+    queryPermission.mockResolvedValueOnce('prompt');
     wrapper = mountSession();
+    await nextTick();
     await nextTick();
     expect(session.rememberedFolder.value).toBe('Screenshots');
     expect(session.status.value).toBe('idle');
+    expect(session.watcherStatus.value).toBe('needs_permission');
     expect(requestPermission).not.toHaveBeenCalled();
     expect(values).not.toHaveBeenCalled();
     await session.reconnect();
@@ -324,6 +358,48 @@ describe('read-only raid position session', () => {
     entries.push(fakeFile(firstName));
     await vi.advanceTimersByTimeAsync(0);
     expect(session.position.value?.x).toBe(-31.94);
+  });
+  it('auto-resumes watching on mount when permission is granted and watchEnabled is true', async () => {
+    stored.folder = screenshots;
+    stored.watchEnabled = true;
+    stored.permissionState = 'granted';
+    queryPermission.mockResolvedValueOnce('granted');
+    wrapper.unmount();
+    wrapper = mountSession();
+    await flushPromises();
+    expect(session.status.value).toBe('watching');
+    expect(session.watcherStatus.value).toBe('watching');
+    expect(requestPermission).not.toHaveBeenCalled();
+  });
+  it('stays paused on mount when watchEnabled is false even if folder is remembered', async () => {
+    stored.folder = screenshots;
+    stored.watchEnabled = false;
+    stored.permissionState = 'prompt';
+    wrapper.unmount();
+    wrapper = mountSession();
+    await nextTick();
+    await nextTick();
+    expect(session.status.value).toBe('idle');
+    expect(session.watcherStatus.value).toBe('paused');
+    expect(queryPermission).not.toHaveBeenCalled();
+  });
+  it('supports disableWatching, enableWatching, and NotAllowedError recovery on remembered folders', async () => {
+    await session.start(true);
+    expect(session.watcherStatus.value).toBe('watching');
+    session.disableWatching();
+    expect(session.watcherStatus.value).toBe('paused');
+    expect(stored.watchEnabled).toBe(false);
+    expect(stored.folder).toBe(screenshots);
+    await session.enableWatching();
+    expect(session.watcherStatus.value).toBe('watching');
+    expect(stored.watchEnabled).toBe(true);
+    values.mockImplementationOnce(async function* () {
+      yield await Promise.reject(new DOMException('Revoked', 'NotAllowedError'));
+    });
+    await vi.advanceTimersByTimeAsync(500);
+    expect(session.watcherStatus.value).toBe('needs_permission');
+    await session.resumeWithPermission();
+    expect(session.watcherStatus.value).toBe('watching');
   });
   it('keeps the watcher off when read permission is denied or another tab forgot the folder', async () => {
     await session.start(true);
@@ -414,7 +490,7 @@ describe('read-only raid position session', () => {
     expect(session.position.value?.x).toBe(-31.94);
   });
   it('discards a folder selection if the map session stopped while the picker was open', async () => {
-    const pending = Promise.withResolvers<Awaited<ReturnType<typeof picker>>>();
+    const pending = Promise.withResolvers<ScreenshotDirectory>();
     picker.mockReturnValueOnce(pending.promise);
     const started = session.start();
     session.stop();

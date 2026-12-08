@@ -2,7 +2,10 @@ import { mount } from '@vue/test-utils';
 import { describe, expect, it, vi } from 'vitest';
 import { computed, ref, shallowRef } from 'vue';
 import MapRaidPositionControl from '@/features/maps/MapRaidPositionControl.vue';
-import type { RaidPositionSession } from '@/features/maps/composables/useRaidPosition';
+import type {
+  RaidPositionSession,
+  RaidPositionWatcherStatus,
+} from '@/features/maps/composables/useRaidPosition';
 vi.mock('vue-i18n', () => ({
   useI18n: () => ({
     locale: ref('en-US'),
@@ -22,9 +25,10 @@ const stubs = {
     </select>`,
   },
   UCheckbox: {
+    props: ['modelValue'],
     emits: ['update:modelValue'],
     template:
-      '<input type="checkbox" @change="$emit(\'update:modelValue\', $event.target.checked)" />',
+      '<input type="checkbox" :checked="modelValue" @change="$emit(\'update:modelValue\', $event.target.checked)" />',
   },
   USwitch: {
     emits: ['update:modelValue'],
@@ -36,12 +40,19 @@ describe('raid position control', () => {
     const available = ref(false);
     const supported = computed(() => available.value);
     const status = ref<'idle' | 'connecting' | 'watching' | 'error'>('idle');
+    const watcherStatusRef = ref<RaidPositionWatcherStatus>('unlinked');
+    const watcherStatus = computed(() => watcherStatusRef.value);
+    const watchEnabled = ref(false);
+    const permissionState = ref<PermissionState | null>(null);
     const position = shallowRef<RaidPositionSession['position']['value']>(null);
     const folder = ref<string | null>(null);
     const needsPermissionClick = ref(false);
     const session = {
       supported,
       status,
+      watcherStatus,
+      watchEnabled,
+      permissionState,
       position,
       follow: ref(false),
       setFollow: vi.fn(),
@@ -54,6 +65,9 @@ describe('raid position control', () => {
       start: vi.fn(),
       stop: vi.fn(),
       reconnect: vi.fn(),
+      enableWatching: vi.fn(),
+      disableWatching: vi.fn(),
+      resumeWithPermission: vi.fn(),
       needsPermissionClick: computed(() => needsPermissionClick.value),
       rememberedFolder: computed<string | null>(() => folder.value),
       folderStorageBusy: ref(false),
@@ -72,10 +86,10 @@ describe('raid position control', () => {
       await wrapper.get('select').setValue('screenshot');
       expect(session.setAutoSwitchMode).toHaveBeenCalledExactlyOnceWith('screenshot');
       await wrapper.findAll('button').at(-1)!.trigger('click');
-      expect(session.start).toHaveBeenCalledExactlyOnceWith(false);
-      await wrapper.get('input[type="checkbox"]').setValue(true);
+      expect(session.start).toHaveBeenCalledExactlyOnceWith(true);
+      await wrapper.get('input[type="checkbox"]').setValue(false);
       await wrapper.findAll('button').at(-1)!.trigger('click');
-      expect(session.start).toHaveBeenLastCalledWith(true);
+      expect(session.start).toHaveBeenLastCalledWith(false);
       folder.value = 'Screenshots';
       await wrapper.vm.$nextTick();
       const clickAction = (key: string) =>
@@ -84,11 +98,11 @@ describe('raid position control', () => {
           .find((button) => button.text() === `maps.raid_position.${key}`)!
           .trigger('click');
       await clickAction('reconnect');
-      expect(session.reconnect).toHaveBeenCalledOnce();
+      expect(session.resumeWithPermission).toHaveBeenCalledOnce();
       needsPermissionClick.value = true;
       await wrapper.vm.$nextTick();
       await clickAction('allow_read_access');
-      expect(session.reconnect).toHaveBeenCalledTimes(2);
+      expect(session.resumeWithPermission).toHaveBeenCalledTimes(2);
       await clickAction('forget_folder');
       expect(session.forgetFolder).toHaveBeenCalledOnce();
       session.folderStorageError.value = 'forget';
@@ -99,7 +113,11 @@ describe('raid position control', () => {
       expect(wrapper.get('[role="alert"]').text()).toBe('maps.raid_position.remember_folder_error');
       session.folderStorageError.value = null;
       status.value = 'watching';
+      watcherStatusRef.value = 'watching';
       await wrapper.vm.$nextTick();
+      expect(wrapper.get('[data-testid="map-raid-position-dot"]').classes()).toContain(
+        'bg-success-400'
+      );
       expect(wrapper.get('[role="status"]').text()).toContain('maps.raid_position.waiting');
       position.value = { x: 0, y: 0, z: 0, heading: 0, capturedAt: 1 };
       await wrapper.vm.$nextTick();
@@ -109,7 +127,7 @@ describe('raid position control', () => {
       await wrapper.findAll('button').at(-2)!.trigger('click');
       expect(session.setFollow).toHaveBeenCalledWith(true);
       await wrapper.findAll('button').at(-1)!.trigger('click');
-      expect(session.stop).toHaveBeenCalledOnce();
+      expect(session.disableWatching).toHaveBeenCalledOnce();
       status.value = 'error';
       await wrapper.vm.$nextTick();
       expect(wrapper.get('[role="alert"]').classes()).toContain('text-error-400');
