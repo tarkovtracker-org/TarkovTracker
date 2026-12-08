@@ -1,42 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { classifyPaths } from '../ci/validation-plan.mjs';
-import { supabaseShadowDecision } from '../ci/supabase-shadow.mjs';
 import { measuredRun } from '../ci/workflow-metrics-timing.mjs';
-import { jobBlock, workflowStep } from './helpers/workflow-blocks.mjs';
-test('shadow Supabase eligibility is limited to complete full UI-only plans', () => {
-  const ui = 'app/features/tasks/TaskRow.vue';
-  assert.equal(
-    supabaseShadowDecision(classifyPaths([ui, 'app/assets/css/main.css', 'app/shell/AppBar.vue'])),
-    'would-skip'
-  );
-  for (const path of [
-    'app/server/api/tarkov/catalog.ts',
-    'supabase/migrations/20260101_test.sql',
-    'scripts/checks/check-supabase-db.sh',
-    'pnpm-lock.yaml',
-    'app/pages/../server/Hidden.vue',
-  ]) {
-    assert.equal(supabaseShadowDecision(classifyPaths([ui, path])), 'would-run', path);
-  }
-  assert.equal(supabaseShadowDecision(classifyPaths([])), 'not-applicable');
-  assert.equal(supabaseShadowDecision(classifyPaths(['docs/guide.md'])), 'not-applicable');
-  assert.equal(supabaseShadowDecision({ full: true, paths: [ui] }), 'not-applicable');
-});
-test('CI observes the shadow decision without using it to select the Supabase job', () => {
-  const workflow = readFileSync('.github/workflows/ci.yml', 'utf8');
-  const changes = jobBlock(workflow, 'changes');
-  const measurement = workflowStep(changes, 'Observe Supabase DB selection');
-  assert.match(measurement, /if: github.event_name == 'pull_request'/);
-  assert.match(measurement, /continue-on-error: true/);
-  assert.match(measurement, /VALIDATION_PLAN: \$\{\{ steps.plan.outputs.plan \}\}/);
-  assert.match(measurement, /run: node scripts\/ci\/supabase-shadow.mjs/);
-  assert.match(
-    jobBlock(workflow, 'supabase-db'),
-    /^    if: needs\.changes\.outputs\.full == 'true'$/mu
-  );
-});
 const at = (seconds) => new Date(Date.UTC(2026, 0, 1, 0, 0, seconds)).toISOString();
 const job = (name, start, end, steps = []) => ({
   name,

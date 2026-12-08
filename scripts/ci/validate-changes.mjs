@@ -20,7 +20,7 @@ while (args.length) {
       break;
     }
     options[arg.slice(2)] = value;
-  } else if (['--explain', '--full', '--shadow', '--queue', '--reused'].includes(arg)) {
+  } else if (['--explain', '--full', '--shadow', '--queue', '--reused', '--pull-request'].includes(arg)) {
     options[arg.slice(2)] = true;
   } else {
     malformed = true;
@@ -29,10 +29,12 @@ while (args.length) {
 if (!['local', 'ci', 'full'].includes(options.mode)) malformed = true;
 if (options.queue && options.mode !== 'ci') malformed = true;
 if (options.reused && !options.queue) malformed = true;
+if (options['pull-request'] && (options.mode !== 'ci' || options.queue)) malformed = true;
 const changes = collectChanges({ ...options, local: options.mode !== 'ci' });
 const classify = options.queue ? classifyQueuePaths : classifyPaths;
 const proposed = classify(changes.paths, {
   formatterOnly: changes.formatterOnly,
+  pullRequest: options['pull-request'],
   forceFull: Boolean(changes.error) || malformed || options.full || options.mode === 'full',
   reason:
     changes.error || (malformed ? 'Malformed arguments; selecting full validation' : undefined),
@@ -49,7 +51,7 @@ console.log(
 if (process.env.GITHUB_OUTPUT) {
   appendFileSync(
     process.env.GITHUB_OUTPUT,
-    `plan=${JSON.stringify(plan)}\nfull=${plan.full}\ni18n=${plan.i18n}\nworkflows=${plan.workflows}\ntooling=${plan.full || plan.formatter}\npreview=${plan.previewRequired}\n`
+    `plan=${JSON.stringify(plan)}\nsupabase_db=${plan.jobs.includes('supabase-db')}\nfull=${plan.full}\ni18n=${plan.i18n}\nworkflows=${plan.workflows}\ntooling=${plan.full || plan.formatter}\npreview=${plan.previewRequired}\n`
   );
 }
 if (options.explain) process.exit(0);
@@ -81,7 +83,7 @@ if (plan.full && options.mode !== 'local') {
   commands.push(
     ['run', 'lint:fallow', '--base', changes.baseSha || 'origin/main'],
     ['run', 'build'],
-    ['run', 'supabase:check'],
+    ...(plan.jobs.includes('supabase-db') ? [['run', 'supabase:check']] : []),
     ['run', 'check:progress-contracts'],
     ['run', 'verify:api-parity'],
     ['run', 'test:deno']

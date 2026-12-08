@@ -16,6 +16,16 @@ export const fullJobs = [
   'security',
 ];
 const reducedJobs = ['lint-format', 'systems-drift', 'security'];
+const frontendJobs = fullJobs.filter((job) => job !== 'supabase-db');
+const frontendPath =
+  /^app\/(?:assets|components|features|layouts|pages|shell)\/(?:[\w@-][\w.@-]*\/)*[\w@-][\w.@-]*\.(?:css|vue)$/u;
+function frontendOnly(paths) {
+  return (
+    Array.isArray(paths) &&
+    paths.length > 0 &&
+    paths.every((path) => typeof path === 'string' && frontendPath.test(path))
+  );
+}
 // Agent instruction files (root or nested AGENTS.md/CLAUDE.md) are
 // documentation. Under `public/` they would ship as site assets, so they stay full.
 function agentInstructionPath(path) {
@@ -117,20 +127,25 @@ function requiresPreview(paths, forceFull) {
   if (forceFull || paths.length === 0) return true;
   return !paths.every(inertPath);
 }
-export function classifyPaths(paths, { forceFull = false, reason, formatterOnly = false } = {}) {
+export function classifyPaths(
+  paths,
+  { forceFull = false, reason, formatterOnly = false, pullRequest = false } = {}
+) {
   const categories = new Set(paths.map(pathCategory));
   const formatter = [!forceFull, formatterOnly, formatterPaths(paths)].every(Boolean);
   const full = [!formatter, requiresFullValidation(paths, categories, forceFull)].every(Boolean);
   const previewRequired = [!formatter, requiresPreview(paths, forceFull)].every(Boolean);
+  const supabaseScoped = pullRequest && !forceFull && frontendOnly(paths);
   return {
     full,
     formatter,
+    supabaseScoped,
     docs: categories.has('docs'),
     locales: categories.has('locales'),
     i18n: full || categories.has('locales'),
     workflows: touchesWorkflows(paths),
     previewRequired,
-    jobs: selectExpectedJobs(full, previewRequired),
+    jobs: selectExpectedJobs(full, previewRequired, supabaseScoped),
     reason: formatterReason(formatter, reason, full),
     paths,
   };
@@ -265,7 +280,8 @@ function localFormatterProof(git, base, head, paths, local) {
 function hasPlanShape(plan) {
   return Boolean(plan) && Array.isArray(plan.jobs) && typeof plan.full === 'boolean';
 }
-function selectExpectedJobs(full, previewRequired) {
+function selectExpectedJobs(full, previewRequired, supabaseScoped = false) {
+  if (supabaseScoped) return [...frontendJobs];
   if (full) return [...fullJobs];
   const withPreview = previewRequired ? ['validate'] : [];
   return [...reducedJobs, ...withPreview];
@@ -273,8 +289,17 @@ function selectExpectedJobs(full, previewRequired) {
 export function isValidPlan(plan) {
   if (!hasPlanShape(plan)) return false;
   if (typeof plan.previewRequired !== 'boolean') return false;
-  const expected = selectExpectedJobs(plan.full, plan.previewRequired);
+  if (plan.supabaseScoped === true && !isScopedFrontendPlan(plan)) return false;
+  const expected = selectExpectedJobs(plan.full, plan.previewRequired, plan.supabaseScoped === true);
   return expected.every((job) => plan.jobs.includes(job)) && plan.jobs.every(isKnownJob);
+}
+function isScopedFrontendPlan(plan) {
+  return [
+    plan.full,
+    plan.previewRequired,
+    frontendOnly(plan.paths),
+    !plan.jobs.includes('supabase-db'),
+  ].every(Boolean);
 }
 function isKnownJob(job) {
   return fullJobs.includes(job);
@@ -295,8 +320,10 @@ function unexpectedJobsError(needs) {
 function classifierError(needs) {
   return needs.changes?.result === 'success' ? null : 'Classifier did not succeed';
 }
-export function aggregateResults(plan, needs) {
-  if (!isValidPlan(plan)) return ['Missing or invalid validation plan'];
+export function aggregateResults(plan, needs, eventName) {
+  if (!isValidPlan(plan) || (plan.supabaseScoped === true && eventName !== 'pull_request')) {
+    return ['Missing or invalid validation plan'];
+  }
   return [
     ...fullJobs.map((job) => jobOutcomeError(plan, needs, job)),
     classifierError(needs),

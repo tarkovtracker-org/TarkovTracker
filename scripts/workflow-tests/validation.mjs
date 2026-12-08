@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { test } from 'node:test';
@@ -17,6 +17,65 @@ import { toolingPaths } from './helpers/queue-preview-scope.mjs';
 const cli = resolve('scripts/ci/validate-changes.mjs');
 const reducedDocsJobs = ['lint-format', 'systems-drift', 'security'];
 const reducedPreviewJobs = ['lint-format', 'systems-drift', 'security', 'validate'];
+const frontendPath = 'app/features/tasks/TaskRow.vue';
+const frontendJobs = fullJobs.filter((job) => job !== 'supabase-db');
+test('only complete approved frontend PRs omit Supabase DB from the full job set', () => {
+  const plan = classifyPaths(
+    [
+      frontendPath,
+      'app/assets/css/main.css',
+      'app/components/Example.vue',
+      'app/layouts/default.vue',
+      'app/pages/tasks.vue',
+      'app/shell/AppBar.vue',
+    ],
+    { pullRequest: true }
+  );
+  assert.equal(plan.full, true);
+  assert.equal(plan.previewRequired, true);
+  assert.deepEqual(plan.jobs, frontendJobs);
+  const needs = passingNeeds(plan);
+  assert.deepEqual(aggregateResults(plan, needs, 'pull_request'), []);
+  for (const result of ['success', 'failure', 'cancelled', undefined]) {
+    assert.deepEqual(
+      aggregateResults(plan, { ...needs, 'supabase-db': { result } }, 'pull_request'),
+      ['supabase-db: expected skipped, received ' + String(result)]
+    );
+  }
+  for (const event of ['push', 'workflow_dispatch', 'merge_group']) {
+    assert.deepEqual(aggregateResults(plan, needs, event), ['Missing or invalid validation plan']);
+  }
+  for (const paths of [[], undefined, [frontendPath, 'supabase/migrations/example.sql']]) {
+    assert.deepEqual(aggregateResults({ ...plan, paths }, needs, 'pull_request'), [
+      'Missing or invalid validation plan',
+    ]);
+  }
+});
+test('mixed, uncertain, and forced frontend PR plans still require Supabase DB', () => {
+  for (const paths of [
+    [],
+    [frontendPath, 'README.md'],
+    [frontendPath, 'supabase/migrations/example.sql'],
+    [frontendPath, 'pnpm-lock.yaml'],
+    [frontendPath, 'unknown/path'],
+    [frontendPath, 'app/server/Hidden.vue'],
+    [frontendPath, 'app/pages/../server/Hidden.vue'],
+    [frontendPath, null],
+    parseNameStatus('R100\0supabase/config.toml\0app/pages/new.vue\0'),
+  ]) {
+    const plan = classifyPaths(paths, { pullRequest: true });
+    assert.deepEqual(plan.jobs, fullJobs, paths.join());
+    const needs = passingNeeds(plan);
+    assert.deepEqual(
+      aggregateResults(plan, { ...needs, 'supabase-db': { result: 'skipped' } }, 'pull_request'),
+      ['supabase-db: expected success, received skipped']
+    );
+  }
+  assert.deepEqual(
+    classifyPaths([frontendPath], { pullRequest: true, forceFull: true }).jobs,
+    fullJobs
+  );
+});
 test('CI efficiency matrix preserves selected jobs and a resolving aggregate', () => {
   const cases = [
     { paths: ['docs/topic.md'], jobs: reducedDocsJobs },
@@ -180,7 +239,12 @@ test('name-status parser includes both rename paths and deletions without splitt
     'docs/a.md',
     'file with\nnewline.md',
   ]);
-  for (const bad of ['M\0', 'R100\0one\0', 'M\0truncated', 'invalid\0path\0'])
+  for (const bad of [
+    'M\0',
+    'R100\0one\0',
+    'M\0app/features/tasks/TaskRow.vue\0M\0supabase/migrations/truncated.sql',
+    'invalid\0path\0',
+  ])
     assert.throws(() => parseNameStatus(bad));
 });
 function assertSelectedJobFailures(plan, needs) {
@@ -416,12 +480,34 @@ test('queue CLI uses the complete exact parent delta, supports additions/deletio
   f.git('checkout', '--detach', '-q', f.base);
   assert.equal(queueCli(f, head).full, true, 'stale checkout must not skip validation');
 });
-test('queue CLI accepts the trusted reuse flag only for a readable queue comparison', (t) => {
+test('frontend CI CLI scopes only ordinary PRs and reuses the queue only with trusted proof', (t) => {
   const f = queueGit(t);
-  writeFileSync(join(f.cwd, 'app.ts'), 'changed code');
+  mkdirSync(join(f.cwd, 'app/features/tasks'), { recursive: true });
+  writeFileSync(join(f.cwd, frontendPath), 'changed Vue component');
   f.git('add', '.');
   f.git('-c', 'core.hooksPath=/dev/null', 'commit', '-qm', 'app integration');
   const head = f.git('rev-parse', 'HEAD');
+  const prCli = (...args) => {
+    const output = join(f.cwd, 'github-output');
+    writeFileSync(output, '');
+    const plan = JSON.parse(
+      execFileSync(
+        process.execPath,
+        [cli, '--mode', 'ci', '--explain', '--base', f.base, '--head', head, ...args],
+        { cwd: f.cwd, encoding: 'utf8', env: { ...process.env, GITHUB_OUTPUT: output } }
+      )
+    );
+    assert.match(
+      readFileSync(output, 'utf8'),
+      plan.jobs.includes('supabase-db') ? /^supabase_db=true$/m : /^supabase_db=false$/m
+    );
+    return plan;
+  };
+  assert.deepEqual(prCli('--pull-request').jobs, frontendJobs);
+  assert.deepEqual(prCli('--full').jobs, fullJobs);
+  assert.deepEqual(prCli('--pull-request', '--base', 'missing').jobs, fullJobs);
+  assert.deepEqual(prCli('--pull-request', '--bad-option').jobs, fullJobs);
+  assert.deepEqual(prCli().jobs, fullJobs);
   const reused = queueCli(f, head, ['--reused']);
   assert.equal(reused.full, false);
   assert.equal(reused.reused, true);
@@ -437,6 +523,7 @@ test('queue CLI accepts the trusted reuse flag only for a readable queue compari
   ]) {
     assert.equal(plan.full, true);
     assert.notEqual(plan.reused, true);
+    assert.deepEqual(plan.jobs, fullJobs);
   }
   const outsideQueue = JSON.parse(
     execFileSync(

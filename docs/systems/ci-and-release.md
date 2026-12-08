@@ -59,10 +59,10 @@ the loader never reaches a real import.
 `scripts/ci/validate-changes.mjs` exposes local execution and CI outputs;
 `scripts/ci/check-ci-result.mjs` enforces outcomes in `.github/workflows/ci.yml`.
 
-The selection reduces checks only for explicitly recognized documentation paths and Crowdin-owned
-translation files. `DESIGN.md`, the source locale `app/locales/en.json`, unknown inputs, and
-executable changes select full validation. Local input includes
-committed and dirty paths; CI input is the explicit revision diff. Renames contribute both paths.
+The classifier has reduced profiles for recognized documentation paths, Crowdin-owned translations,
+and a verified formatter lockfile refresh. `DESIGN.md`, the source locale `app/locales/en.json`,
+unknown inputs, and executable changes select the full profile. Local input includes committed and
+dirty paths. CI uses the complete Git revision diff, with both paths included for renames.
 Pull requests receive the selected jobs; the classifier also reports `workflows` so workflow
 linting runs only for non-Markdown automation paths and unreadable diffs, and an independent
 `previewRequired` decision (`preview` output): only a change set that cannot reach the deployed
@@ -86,7 +86,13 @@ CodeQL) is selected on every CI run. See the [workflow inventory](../../.github/
 - Reduced selection never applies to `app/locales/en.json`; only non-English translations qualify.
 - Nested `AGENTS.md`/`CLAUDE.md` instruction files count as documentation, except under `public/`,
   where they would ship as site assets. `format:check` covers them at every depth.
-- Empty, unreadable, or malformed diffs select full validation, workflow linting, and a preview.
+- Ordinary PRs skip only `Supabase DB` when every path in a complete, nonempty Git diff is an
+  approved Vue or CSS file under `app/assets/`, `app/components/`, `app/features/`,
+  `app/layouts/`, `app/pages/`, or `app/shell/`. Mixed frontend and other changes select the DB
+  job. Empty, unreadable, or malformed diffs select full validation, workflow linting, and a
+  preview.
+- Queue reuse requires a successful source PR `Supabase DB` job. A queued frontend change whose PR
+  skipped it runs full validation.
 - Missing classifier output or selected jobs that fail, cancel, or unexpectedly skip fail CI Result.
 - Only deliberately unselected jobs may report skipped; systems drift and security always run.
   Scanner errors, cancellation, or a missing security result fail `CI Result`; the
