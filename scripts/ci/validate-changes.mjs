@@ -20,7 +20,9 @@ while (args.length) {
       break;
     }
     options[arg.slice(2)] = value;
-  } else if (['--explain', '--full', '--shadow', '--queue', '--reused', '--pull-request'].includes(arg)) {
+  } else if (
+    ['--explain', '--full', '--shadow', '--queue', '--reused', '--pull-request'].includes(arg)
+  ) {
     options[arg.slice(2)] = true;
   } else {
     malformed = true;

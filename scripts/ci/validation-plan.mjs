@@ -278,7 +278,12 @@ function localFormatterProof(git, base, head, paths, local) {
   return formatterOnlyChange(inputs(base), inputs(head));
 }
 function hasPlanShape(plan) {
-  return Boolean(plan) && Array.isArray(plan.jobs) && typeof plan.full === 'boolean';
+  const { jobs, full, previewRequired } = plan ?? {};
+  return [
+    Array.isArray(jobs),
+    typeof full === 'boolean',
+    typeof previewRequired === 'boolean',
+  ].every(Boolean);
 }
 function selectExpectedJobs(full, previewRequired, supabaseScoped = false) {
   if (supabaseScoped) return [...frontendJobs];
@@ -288,10 +293,13 @@ function selectExpectedJobs(full, previewRequired, supabaseScoped = false) {
 }
 export function isValidPlan(plan) {
   if (!hasPlanShape(plan)) return false;
-  if (typeof plan.previewRequired !== 'boolean') return false;
-  if (plan.supabaseScoped === true && !isScopedFrontendPlan(plan)) return false;
-  const expected = selectExpectedJobs(plan.full, plan.previewRequired, plan.supabaseScoped === true);
-  return expected.every((job) => plan.jobs.includes(job)) && plan.jobs.every(isKnownJob);
+  const scoped = plan.supabaseScoped === true;
+  const expected = selectExpectedJobs(plan.full, plan.previewRequired, scoped);
+  return [
+    !scoped || isScopedFrontendPlan(plan),
+    expected.every((job) => plan.jobs.includes(job)),
+    plan.jobs.every(isKnownJob),
+  ].every(Boolean);
 }
 function isScopedFrontendPlan(plan) {
   return [
