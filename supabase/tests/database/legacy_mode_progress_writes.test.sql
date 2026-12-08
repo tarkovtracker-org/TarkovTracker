@@ -1,4 +1,10 @@
 BEGIN;
+
+-- Exercise the in-season contract inside this test transaction.
+CREATE OR REPLACE FUNCTION private.seasonal_tracking_open()
+RETURNS boolean LANGUAGE sql STABLE SET search_path = ''
+AS $$ SELECT true $$;
+
 SELECT plan(25);
 -- Normalized writes remain usable after retiring the legacy columns and readers.
 -- Keep the account clocks required by accepted normalized-reader clients.

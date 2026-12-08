@@ -55,17 +55,17 @@ describe('DrawerGameSettings', () => {
   afterEach(() => {
     vi.useRealTimers();
   });
-  it('shows all three modes and switches to PvE from its badge button', async () => {
+  it('offers only permanent tracking modes and switches to PvE', async () => {
     const wrapper = mount(DrawerGameSettings);
     const group = wrapper.get('[role="group"][aria-label="Select game mode"]');
     const buttons = group.findAll('button');
-    expect(buttons.map((button) => button.text())).toEqual(['PvP', 'PvE', 'Seasonal']);
+    expect(buttons.map((button) => button.text())).toEqual(['PvP', 'PvE']);
     expect(buttons.map((button) => button.get('img').attributes('src'))).toEqual([
       '/img/game-modes/pvp.png',
       '/img/game-modes/pve.png',
-      '/img/game-modes/seasonal.png',
     ]);
     expect(group.get('[aria-pressed="true"]').text()).toBe('PvP');
+    expect(buttons[1]!.attributes('aria-pressed')).toBe('false');
     await buttons[1]!.trigger('click');
     await vi.waitFor(() => expect(switchGameModeMock).toHaveBeenCalledWith(GAME_MODES.PVE));
     expect(fetchAllDataMock).toHaveBeenCalled();
@@ -93,7 +93,6 @@ describe('DrawerGameSettings', () => {
     const buttons = wrapper.get('[role="group"][aria-label="Select game mode"]').findAll('button');
     expect(buttons[0]!.classes()).toContain('aria-pressed:border-pvp-500/70');
     expect(buttons[1]!.classes()).toContain('aria-pressed:border-pve-500/70');
-    expect(buttons[2]!.classes()).toContain('aria-pressed:border-warning-500/70');
     wrapper.unmount();
   });
   it('marks PvP selected for an unrecognized saved mode', () => {

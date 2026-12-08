@@ -55,7 +55,7 @@
           {{ $t('settings.tarkov_dev_import.select_all_modes') }}
         </UButton>
       </div>
-      <div class="grid grid-cols-3 gap-2">
+      <div class="grid auto-cols-fr grid-flow-col gap-2">
         <UButton
           v-for="option in renderedModeOptions"
           :key="option.value"
@@ -80,7 +80,7 @@
 </template>
 <script setup lang="ts">
   import GameModeBadge from '@/components/GameModeBadge.vue';
-  import { GAME_MODE_VALUES, getGameModeLabel, type GameMode } from '@/utils/constants';
+  import { TRACKING_GAME_MODES, getGameModeLabel, type GameMode } from '@/utils/constants';
   const props = defineProps<{
     profileUrl: string;
     selectedModes: readonly GameMode[];
@@ -97,12 +97,12 @@
   const { t } = useI18n({ useScope: 'global' });
   const urlInputRef = ref<{ inputRef?: HTMLInputElement } | null>(null);
   const allSelected = computed(() =>
-    GAME_MODE_VALUES.every((mode) => props.selectedModes.includes(mode))
+    TRACKING_GAME_MODES.every((mode) => props.selectedModes.includes(mode))
   );
   const allSelectedColor = computed(() => (allSelected.value ? 'info' : 'neutral'));
   const allSelectedVariant = computed(() => (allSelected.value ? 'solid' : 'soft'));
   const renderedModeOptions = computed(() =>
-    GAME_MODE_VALUES.map((mode) => {
+    TRACKING_GAME_MODES.map((mode) => {
       const selected = props.selectedModes.includes(mode);
       return {
         value: mode,

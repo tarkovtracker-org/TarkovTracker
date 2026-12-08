@@ -1,8 +1,8 @@
 import { storeToRefs } from 'pinia';
 import { useMetadataStore } from '@/stores/useMetadata';
 import { useTarkovStore } from '@/stores/useTarkov';
+import { TRACKING_GAME_MODES, type GameMode } from '@/utils/constants';
 import { logger } from '@/utils/logger';
-import type { GameMode } from '@/utils/constants';
 export const useGameModeSwitchLock = () => useState('game-mode-switch-locked', () => false);
 const useModeSwitching = () => useState('game-mode-switching', () => false);
 const useImportingProgress = () => useState('game-mode-importing-progress', () => false);
@@ -40,6 +40,7 @@ export function useGameModeSwitch() {
     await refreshMode();
   }
   async function switchMode(mode: GameMode, refreshCurrent = false) {
+    if (!TRACKING_GAME_MODES.includes(mode)) return false;
     const previousMode = tarkov.getCurrentGameMode();
     if (dataLoading.value) return false;
     if (mode === previousMode && !refreshCurrent) return true;

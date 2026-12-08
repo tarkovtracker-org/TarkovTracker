@@ -777,43 +777,21 @@
               <label class="text-surface-200 text-sm font-semibold">
                 {{ $t('settings.data_management.import_target_label') }}
               </label>
-              <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <div
+                class="grid grid-cols-2 gap-2 sm:auto-cols-fr sm:grid-flow-col sm:grid-cols-none"
+              >
                 <UButton
-                  :variant="importTarget === 'pvp' ? 'solid' : 'soft'"
+                  v-for="mode in TRACKING_GAME_MODES"
+                  :key="mode"
+                  :variant="importTarget === mode ? 'solid' : 'soft'"
                   color="primary"
                   size="sm"
                   block
-                  @click="importTarget = 'pvp'"
+                  :disabled="!backupPreview[mode]"
+                  @click="importTarget = mode"
                 >
-                  <GameModeBadge :mode="GAME_MODES.PVP" class="-my-1" />
-                  <span class="min-w-0 wrap-anywhere">
-                    {{ $t('settings.data_management.import_target_pvp') }}
-                  </span>
-                </UButton>
-                <UButton
-                  :variant="importTarget === 'pve' ? 'solid' : 'soft'"
-                  color="primary"
-                  size="sm"
-                  block
-                  @click="importTarget = 'pve'"
-                >
-                  <GameModeBadge :mode="GAME_MODES.PVE" class="-my-1" />
-                  <span class="min-w-0 wrap-anywhere">
-                    {{ $t('settings.data_management.import_target_pve') }}
-                  </span>
-                </UButton>
-                <UButton
-                  :variant="importTarget === GAME_MODES.SEASONAL ? 'solid' : 'soft'"
-                  color="primary"
-                  size="sm"
-                  block
-                  :disabled="!backupPreview.seasonal"
-                  @click="importTarget = GAME_MODES.SEASONAL"
-                >
-                  <GameModeBadge :mode="GAME_MODES.SEASONAL" class="-my-1" />
-                  <span class="min-w-0 wrap-anywhere">
-                    {{ $t('common.seasonal_pvp', 'Seasonal PvP') }}
-                  </span>
+                  <GameModeBadge :mode="mode" class="-my-1" />
+                  <span class="min-w-0 wrap-anywhere">{{ $t(backupModeTargetLabels[mode]) }}</span>
                 </UButton>
                 <UButton
                   :variant="importTarget === 'all' ? 'solid' : 'soft'"
@@ -915,8 +893,9 @@
   import { useTarkovStore } from '@/stores/useTarkov';
   import {
     GAME_MODES,
-    GAME_MODE_VALUES,
+    TRACKING_GAME_MODES,
     getGameModeLabel,
+    isGameMode,
     sortSkillsByGameOrder,
     type GameMode,
   } from '@/utils/constants';
@@ -989,6 +968,11 @@
   const backupFileInputRef = ref<HTMLInputElement | null>(null);
   const backupImportButtonRef = ref<{ $el?: HTMLElement } | null>(null);
   const importTarget = ref<GameMode | 'all'>('all');
+  const backupModeTargetLabels = {
+    pvp: 'settings.data_management.import_target_pvp',
+    pve: 'settings.data_management.import_target_pve',
+    seasonal: 'common.seasonal_pvp',
+  } satisfies Record<GameMode, string>;
   function resetBackupPreview() {
     importTarget.value = 'all';
     resetBackupImport();
@@ -1045,7 +1029,10 @@
     return {
       pvp: targetIncludes(GAME_MODES.PVP),
       pve: targetIncludes(GAME_MODES.PVE),
-      seasonal: hasSeasonalData && targetIncludes(GAME_MODES.SEASONAL),
+      seasonal:
+        TRACKING_GAME_MODES.includes(GAME_MODES.SEASONAL) &&
+        hasSeasonalData &&
+        targetIncludes(GAME_MODES.SEASONAL),
     };
   };
   async function handleBackupConfirm() {
@@ -1100,7 +1087,7 @@
   const trackerPrestigeLevels = computed(
     () =>
       Object.fromEntries(
-        GAME_MODE_VALUES.map((mode) => [mode, tarkovStore.$state[mode].prestigeLevel ?? 0])
+        TRACKING_GAME_MODES.map((mode) => [mode, tarkovStore.$state[mode].prestigeLevel ?? 0])
       ) as Record<GameMode, number>
   );
   const turnstileContainerRef = ref<HTMLElement | null>(null);
@@ -1134,7 +1121,7 @@
   const tarkovDevConfirmDescribedBy = computed(() =>
     tarkovDevSinglePrestigeUnresolved.value ? tarkovDevPrestigeHintId : undefined
   );
-  const tarkovDevUrlModes = ref<GameMode[]>([...GAME_MODE_VALUES]);
+  const tarkovDevUrlModes = ref<GameMode[]>([...TRACKING_GAME_MODES]);
   const tarkovDevRefetchModes = ref<GameMode[]>([currentTarkovDevMode()]);
   const tarkovDevRefreshingMode = ref<GameMode | null>(null);
   const isTarkovDevUrlSubmitDisabled = computed(
@@ -1150,12 +1137,12 @@
       tarkovDevUrlModes.value = tarkovDevUrlModes.value.filter((entry) => entry !== mode);
       return;
     }
-    tarkovDevUrlModes.value = GAME_MODE_VALUES.filter(
+    tarkovDevUrlModes.value = TRACKING_GAME_MODES.filter(
       (entry) => entry === mode || tarkovDevUrlModes.value.includes(entry)
     );
   }
   function selectAllTarkovDevUrlModes() {
-    tarkovDevUrlModes.value = [...GAME_MODE_VALUES];
+    tarkovDevUrlModes.value = [...TRACKING_GAME_MODES];
   }
   const isTarkovDevProfileUrlBlank = computed(
     () => tarkovDevProfileUrlInput.value.trim().length === 0
@@ -1277,7 +1264,7 @@
     editingAccountAlias.value = false;
   });
   const eftLogsDisabledTargetModes = computed(() =>
-    GAME_MODE_VALUES.filter(
+    TRACKING_GAME_MODES.filter(
       (mode) => eftLogsEditLocked.value || !eftLogsSelection.value.modes.includes(mode)
     )
   );
@@ -1299,24 +1286,12 @@
   const tarkovDevTurnstileEngaged = ref(false);
   const tarkovDevLinkedReadyToFetch = ref(false);
   const tarkovDevRefetchModeOptions = computed<TarkovDevRefetchModeOption[]>(() => [
-    {
+    ...TRACKING_GAME_MODES.map<TarkovDevRefetchModeOption>((mode) => ({
       color: 'info',
       disabled: false,
-      label: t('common.pvp'),
-      value: GAME_MODES.PVP,
-    },
-    {
-      color: 'info',
-      disabled: false,
-      label: t('common.pve'),
-      value: GAME_MODES.PVE,
-    },
-    {
-      color: 'info',
-      disabled: false,
-      label: t('common.seasonal_pvp'),
-      value: GAME_MODES.SEASONAL,
-    },
+      label: t(getGameModeLabel(mode)),
+      value: mode,
+    })),
     {
       color: 'neutral',
       disabled: true,
@@ -1325,7 +1300,7 @@
     },
   ]);
   function isTarkovDevProfileMode(mode: unknown): mode is GameMode {
-    return mode === GAME_MODES.PVP || mode === GAME_MODES.PVE || mode === GAME_MODES.SEASONAL;
+    return isGameMode(mode) && TRACKING_GAME_MODES.includes(mode);
   }
   const isTarkovDevRefetchModeSupported = computed(
     () =>
@@ -1466,7 +1441,7 @@
       if (tarkovDevRefetchModes.value.length <= 1) return;
       tarkovDevRefetchModes.value = tarkovDevRefetchModes.value.filter((entry) => entry !== mode);
     } else {
-      tarkovDevRefetchModes.value = GAME_MODE_VALUES.filter(
+      tarkovDevRefetchModes.value = TRACKING_GAME_MODES.filter(
         (entry) => entry === mode || tarkovDevRefetchModes.value.includes(entry)
       );
     }
@@ -1474,7 +1449,7 @@
     tarkovDevLinkedReadyToFetch.value = false;
   }
   function selectAllTarkovDevRefetchModes() {
-    tarkovDevRefetchModes.value = [...GAME_MODE_VALUES];
+    tarkovDevRefetchModes.value = [...TRACKING_GAME_MODES];
     tarkovDevTargetMode.value = tarkovDevRefetchModes.value[0] ?? currentTarkovDevMode();
     tarkovDevLinkedReadyToFetch.value = false;
   }
@@ -1610,6 +1585,7 @@
     return buildTarkovDevProfileUrl(parsed.data.tarkovUid, selectedMode) ?? rawInput;
   }
   async function handleTarkovDevProfileUrlSubmit() {
+    if (!tarkovDevUrlModes.value.every(isTarkovDevProfileMode)) return;
     try {
       if (tarkovDevUrlModes.value.length > 1) {
         const preview = await fetchTarkovDevModes(
@@ -2072,7 +2048,7 @@
   );
   const eftLogsSelectedModeLabel = computed(
     () =>
-      GAME_MODE_VALUES.filter((mode) =>
+      TRACKING_GAME_MODES.filter((mode) =>
         eftLogsEffectiveEvents.value.some((event) => event.mode === mode)
       )
         .map((mode) => t(getGameModeLabel(mode)))
@@ -2089,13 +2065,13 @@
   );
   const eftLogsDelta = computed(() => {
     const catalogsByMode = Object.fromEntries(
-      GAME_MODE_VALUES.map((mode) => [
+      TRACKING_GAME_MODES.map((mode) => [
         mode,
         getEftLogsCatalogTasks ? getEftLogsCatalogTasks(mode) : (metadataStore.tasks ?? []),
       ])
     );
     const progressByMode = Object.fromEntries(
-      GAME_MODE_VALUES.map((mode) => [mode, tarkovStore.getModeProgressData(mode)])
+      TRACKING_GAME_MODES.map((mode) => [mode, tarkovStore.getModeProgressData(mode)])
     );
     return computeEftLogsImportDelta({
       events: eftLogsPreview.value?.events ?? [],

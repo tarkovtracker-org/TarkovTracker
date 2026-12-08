@@ -17,9 +17,9 @@
               <UIcon name="i-mdi-information" class="text-surface-400 h-4 w-4" />
             </UTooltip>
           </div>
-          <div class="grid gap-3 lg:grid-cols-3">
+          <div class="grid gap-3 lg:auto-cols-fr lg:grid-flow-col">
             <form
-              v-for="mode in DISPLAY_NAME_MODES"
+              v-for="mode in TRACKING_GAME_MODES"
               :key="mode"
               class="rounded-xl border p-3"
               :class="getModePanelClass(mode)"
@@ -140,15 +140,15 @@
   import PlayerLevelField from '@/features/settings/PlayerLevelField.vue';
   import { useMetadataStore } from '@/stores/useMetadata';
   import { useTarkovStore } from '@/stores/useTarkov';
-  import { GAME_MODE_UI, GAME_MODES, getGameModeLabel, type GameMode } from '@/utils/constants';
-  import { LIMITS } from '@/utils/constants';
+  import {
+    GAME_MODE_UI,
+    GAME_MODES,
+    LIMITS,
+    TRACKING_GAME_MODES,
+    getGameModeLabel,
+    type GameMode,
+  } from '@/utils/constants';
   import { logger } from '@/utils/logger';
-  const DISPLAY_NAME_MODES = [
-    GAME_MODES.PVP,
-    GAME_MODES.PVE,
-    GAME_MODES.SEASONAL,
-  ] as const satisfies readonly GameMode[];
-  type DisplayNameMode = (typeof DISPLAY_NAME_MODES)[number];
   const { t } = useI18n({ useScope: 'global' });
   const { trackDisplayNameSaved, trackSettingChanged } = useProductAnalytics();
   const metadataStore = useMetadataStore();
@@ -159,21 +159,20 @@
   const currentGameMode = computed(() => tarkovStore.getCurrentGameMode() || GAME_MODES.PVP);
   const faction = useCurrentFaction();
   const { dataLoading } = useGameModeSwitch();
-  const localDisplayNames = reactive<Record<DisplayNameMode, string>>({
+  const localDisplayNames = reactive<Record<GameMode, string>>({
     [GAME_MODES.PVP]: '',
     [GAME_MODES.PVE]: '',
     [GAME_MODES.SEASONAL]: '',
   });
-  const getDisplayNameInputId = (mode: DisplayNameMode) => `settings-display-name-input-${mode}`;
-  const getModeLabel = (mode: DisplayNameMode) => {
+  const getDisplayNameInputId = (mode: GameMode) => `settings-display-name-input-${mode}`;
+  const getModeLabel = (mode: GameMode) => {
     if (mode === GAME_MODES.PVE) return t('common.pve');
     if (mode === GAME_MODES.SEASONAL) return t('common.seasonal_pvp');
     return t('common.pvp');
   };
-  const getModeColor = (mode: DisplayNameMode) => GAME_MODE_UI[mode].color;
-  const getStoredDisplayName = (mode: DisplayNameMode) =>
-    tarkovStore.getModeDisplayName(mode) || '';
-  const getDisplayNameValidationError = (mode: DisplayNameMode) => {
+  const getModeColor = (mode: GameMode) => GAME_MODE_UI[mode].color;
+  const getStoredDisplayName = (mode: GameMode) => tarkovStore.getModeDisplayName(mode) || '';
+  const getDisplayNameValidationError = (mode: GameMode) => {
     const trimmed = localDisplayNames[mode].trim();
     if (!trimmed.length) {
       return t('settings.display_name.empty_error');
@@ -183,17 +182,17 @@
     }
     return undefined;
   };
-  const getInlineDisplayNameError = (mode: DisplayNameMode) => {
+  const getInlineDisplayNameError = (mode: GameMode) => {
     if (!localDisplayNames[mode].length) {
       return undefined;
     }
     return getDisplayNameValidationError(mode);
   };
-  const hasDisplayNameChanges = (mode: DisplayNameMode) => {
+  const hasDisplayNameChanges = (mode: GameMode) => {
     const trimmed = localDisplayNames[mode].trim();
     return trimmed !== getStoredDisplayName(mode) && trimmed.length > 0;
   };
-  const getModeBadgeClass = (mode: DisplayNameMode) => {
+  const getModeBadgeClass = (mode: GameMode) => {
     if (mode === GAME_MODES.PVE)
       return 'border-pve-500/30 bg-pve-700/25 text-pve-200 light:border-pve-600/40 light:text-pve-900';
     if (mode === GAME_MODES.SEASONAL) {
@@ -201,7 +200,7 @@
     }
     return 'border-pvp-500/30 bg-pvp-700/25 text-pvp-200 light:border-pvp-600/40 light:text-pvp-900';
   };
-  const getModePanelClass = (mode: DisplayNameMode) => {
+  const getModePanelClass = (mode: GameMode) => {
     if (currentGameMode.value !== mode) {
       return 'border-line-subtle bg-surface-950/40';
     }
@@ -213,7 +212,7 @@
     }
     return 'border-pvp-500/30 bg-pvp-950/15 ring-1 ring-pvp-500/20';
   };
-  const saveDisplayName = (mode: DisplayNameMode) => {
+  const saveDisplayName = (mode: GameMode) => {
     const validationError = getDisplayNameValidationError(mode);
     if (validationError) {
       toast.add({
@@ -247,7 +246,7 @@
       });
     }
   };
-  for (const mode of DISPLAY_NAME_MODES) {
+  for (const mode of TRACKING_GAME_MODES) {
     watch(
       () => tarkovStore.getModeDisplayName(mode),
       (newName) => {
