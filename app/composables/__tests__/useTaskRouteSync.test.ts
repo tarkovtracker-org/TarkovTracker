@@ -275,6 +275,30 @@ describe('useTaskRouteSync', () => {
     expect(routeState.query.trader).toBe('trader-2');
     wrapper.unmount();
   });
+  it('keeps the requested map when entering Maps from the task list', async () => {
+    setRoute('/tasks', {});
+    storeState.taskMapView = 'map-1';
+    const maps = ref<TarkovMap[]>([
+      { id: 'map-1', name: 'Map One' } as TarkovMap,
+      { id: 'map-2', name: 'Map Two' } as TarkovMap,
+    ]);
+    const { useTaskRouteSync } = await import('@/composables/useTaskRouteSync');
+    const wrapper = mount(
+      defineComponent({
+        setup() {
+          useTaskRouteSync({ maps, traders: ref([]) });
+          return () => h('div');
+        },
+      })
+    );
+    await flushRouteSync();
+    setRoute('/tasks/maps', { map: 'map-2', task: 'quest-1', focus: 'map' });
+    await nextTick();
+    await flushRouteSync();
+    expect(storeState.taskMapView).toBe('map-2');
+    expect(routeState.query).toMatchObject({ map: 'map-2', task: 'quest-1', focus: 'map' });
+    wrapper.unmount();
+  });
   it('applies a pending non-first map query once maps load', async () => {
     setRoute('/tasks/maps', { map: 'map-2' });
     const maps = ref<TarkovMap[]>([]);
