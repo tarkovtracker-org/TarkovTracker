@@ -643,7 +643,15 @@ describe('neutral catalogs', () => {
     const options = upstream({
       [`${base}/hideout`]: { data: [{ id: 'station', levels: [{ level: 1 }] }] },
       [`${base}/traders`]: { data: [] },
-      [`${base}/crafts`]: { data: [{ ...recipe(phone, 'ordinary-item'), id: 'upstream' }] },
+      [`${base}/crafts`]: {
+        data: [
+          {
+            ...recipe(phone, 'ordinary-item'),
+            id: 'upstream',
+            requiredQuestItems: [{ item: drive, count: 2, consumed: true }],
+          },
+        ],
+      },
       [`${base}/tasks`]: {
         data: {
           questItems: Object.fromEntries(
@@ -714,7 +722,16 @@ describe('neutral catalogs', () => {
           levels: [
             {
               crafts: [
-                { rewardItems: [{ item: { id: 'ordinary-item' } }] },
+                {
+                  requiredQuestItems: [
+                    {
+                      item: { id: drive, name: 'Marked Sliderkey flash drive', iconLink },
+                      count: 2,
+                      consumed: true,
+                    },
+                  ],
+                  rewardItems: [{ item: { id: 'ordinary-item' } }],
+                },
                 { rewardItems: [{ item: { id: 'tape-one' } }] },
                 { rewardItems: [{ item: { id: 'tape-two' } }] },
                 {
@@ -725,6 +742,28 @@ describe('neutral catalogs', () => {
               ],
             },
           ],
+        },
+      ],
+    });
+  });
+  it('keeps hideout recipes available when the optional quest-item lookup fails', async () => {
+    const root = 'https://json.tarkov.dev/pve';
+    const options = upstream({
+      [`${root}/hideout`]: { data: [{ id: 'station', levels: [{ level: 1 }] }] },
+      [`${root}/traders`]: { data: [] },
+      [`${root}/crafts`]: {
+        data: [
+          { id: 'recipe', station: 'station', level: 1, productItem: { item: 'result', count: 1 } },
+        ],
+      },
+    });
+    const result = await buildNeutralCatalog('hideout', 'pve', { snapshot, upstream: options });
+    expect(options.deps?.fetcher).toHaveBeenCalledWith(`${root}/tasks`, expect.anything());
+    expect(result.data).toMatchObject({
+      hideoutStations: [
+        {
+          id: 'station',
+          levels: [{ crafts: [{ id: 'recipe', rewardItems: [{ item: { id: 'result' } }] }] }],
         },
       ],
     });
