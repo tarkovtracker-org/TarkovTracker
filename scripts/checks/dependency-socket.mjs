@@ -9,6 +9,8 @@ import {
 } from './dependency-evidence.mjs';
 const SOCKET_APP_ID = 156372;
 const NAMES = ['Socket Security: Project Report', 'Socket Security: Pull Request Alerts'];
+const alertsDescription =
+  "Pull request alerts notify when new issues are detected between the diff of the pull request and it's target branch.";
 const socketApp = (run) =>
   [run.app?.id === SOCKET_APP_ID, run.app?.slug === 'socket-security'].every(Boolean);
 export function latestSocketChecks(checks) {
@@ -27,15 +29,31 @@ function unchangedDependencies({ title, summary, text }) {
   if (!number) return false;
   return [
     summary ===
-      `|Report|Status|Message|\n|---|---|---|\n|PR #${number} Alerts|✅|Pull request contains no net changes to dependencies|\n\nPull request alerts notify when new issues are detected between the diff of the pull request and it's target branch.`,
+      `|Report|Status|Message|\n|---|---|---|\n|PR #${number} Alerts|✅|Pull request contains no net changes to dependencies|\n\n${alertsDescription}`,
     text ===
       '**No dependency changes detected.** Learn more about [Socket for GitHub](https://socket.dev?utm_medium=gh).\n\n👍 No dependency changes detected in pull request',
   ].every(Boolean);
 }
+function resolvedAlerts({ title, summary, text }) {
+  const number = title.match(/^Pull Request #([1-9]\d*) Alerts: Success$/)?.[1];
+  if (!number) return false;
+  const lead =
+    '**All alerts resolved.** Learn more about [Socket for GitHub](https://socket.dev?utm_medium=gh).\n\n' +
+    'This PR previously contained dependency changes with security issues that have been resolved, removed, or ignored.\n\n';
+  return [
+    summary ===
+      `|Report|Status|Message|\n|---|---|---|\n|PR #${number} Alerts|✅|No new dependency alerts|\n\n${alertsDescription}`,
+    text.startsWith(lead),
+    /^\[View full report\]\(https:\/\/socket\.dev\/dashboard\/org\/[\w-]+\/diff-scan\/[a-f0-9-]+\?tab=alerts&action=error%2Cwarn\)$/.test(
+      text.slice(lead.length)
+    ),
+  ].every(Boolean);
+}
 /** Unknown report formats fail closed, including a success status with warnings we cannot parse. */
 export function socketWarnings(run) {
-  const { summary, text, title } = outputOf(run);
-  if (unchangedDependencies({ title, summary, text })) return [];
+  const output = outputOf(run);
+  if ([unchangedDependencies, resolvedAlerts].some((matches) => matches(output))) return [];
+  const { summary, text, title } = output;
   const count = summary.match(/Found (\d+) (?:project |new )?alerts?/i);
   if (!count) {
     requireEvidence(
