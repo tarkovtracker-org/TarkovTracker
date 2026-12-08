@@ -4,6 +4,7 @@ import { defineComponent, h, nextTick, ref, shallowRef } from 'vue';
 import { useRaidPosition } from '@/features/maps/composables/useRaidPosition';
 import { parseRaidScreenshotPosition } from '@/features/maps/utils/raidScreenshotPosition';
 import { provideAppRaidPosition, useAppRaidPosition } from '@/shell/useAppRaidPosition';
+import { STORAGE_KEYS } from '@/utils/storageKeys';
 import type { ScreenshotDirectory } from '@/features/maps/composables/useRememberedRaidFolder';
 vi.mock('@/stores/useEftLogLiveSyncStore', () => ({
   useEftLogLiveSyncStore: () => ({ currentRaid: null }),
@@ -106,6 +107,7 @@ describe('read-only raid position session', () => {
   }
   beforeEach(async () => {
     vi.useFakeTimers();
+    localStorage.removeItem(STORAGE_KEYS.raidPositionFollow);
     entries = [];
     stored.folder = null;
     stored.watchEnabled = false;
@@ -287,7 +289,7 @@ describe('read-only raid position session', () => {
     await vi.advanceTimersByTimeAsync(500);
     expect(values).toHaveBeenCalledTimes(3);
   });
-  it('reports lost directory access and lets the user start again with following off', async () => {
+  it('reports lost directory access without losing the Follow preference', async () => {
     values.mockImplementationOnce(async function* () {
       yield await Promise.reject(new DOMException('Folder access revoked', 'NotAllowedError'));
     });
@@ -295,9 +297,31 @@ describe('read-only raid position session', () => {
     session.setFollow(true);
     await vi.advanceTimersByTimeAsync(0);
     expect(session.status.value).toBe('error');
-    expect(session.follow.value).toBe(false);
+    expect(session.position.value).toBeNull();
     await session.start();
     expect(session.status.value).toBe('watching');
+    expect(session.follow.value).toBe(true);
+  });
+  it('persists both Follow choices across reloads without restoring a position or starting a watcher', async () => {
+    expect(session.follow.value).toBe(false);
+    expect(localStorage.getItem(STORAGE_KEYS.raidPositionFollow)).toBeNull();
+    await session.start();
+    session.setFollow(true);
+    await nextTick();
+    wrapper.unmount();
+    wrapper = mountSession();
+    await nextTick();
+    expect(session.follow.value).toBe(true);
+    expect(session.position.value).toBeNull();
+    expect(session.status.value).toBe('idle');
+    expect(picker).toHaveBeenCalledOnce();
+    expect(values).not.toHaveBeenCalled();
+    session.setFollow(false);
+    await nextTick();
+    wrapper.unmount();
+    wrapper = mountSession();
+    await nextTick();
+    expect(session.follow.value).toBe(false);
   });
   it('stops reading later files as soon as the current session ends', async () => {
     const pendingMetadata = Promise.withResolvers<{ lastModified: number }>();
@@ -435,12 +459,15 @@ describe('read-only raid position session', () => {
   it('supports disableWatching, enableWatching, and NotAllowedError recovery on remembered folders', async () => {
     await session.start(true);
     expect(session.watcherStatus.value).toBe('watching');
+    session.setFollow(true);
     session.disableWatching();
+    expect(session.position.value).toBeNull();
     expect(session.watcherStatus.value).toBe('paused');
     expect(stored.watchEnabled).toBe(false);
     expect(stored.folder).toBe(screenshots);
     await session.enableWatching();
     expect(session.watcherStatus.value).toBe('watching');
+    expect(session.follow.value).toBe(true);
     expect(stored.watchEnabled).toBe(true);
     values.mockImplementationOnce(async function* () {
       yield await Promise.reject(new DOMException('Revoked', 'NotAllowedError'));
