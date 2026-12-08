@@ -195,17 +195,19 @@ Stage and verify each rollover during the no-write gap between seasons:
 1. Prepare the next `ACTIVE_SEASON` values, matching database functions, metadata assertions, and
    displayed season copy on separate application and database branches. Run the normal pre-deploy
    validation plus the Supabase DB and API gateway suites for both final states.
-2. After the cutoff, verify `private.seasonal_tracking_open()` returns `false`. Deploy the database
-   migration that replaces `private.active_season_number()`, `private.active_season_starts_on()`,
-   and `private.active_season_ends_at()` with the next season's values. Verify all three functions
-   and keep the write gate closed through validation. Handle any approved data retention cleanup
-   as a separate operation while writes are paused.
-3. When the new catalog and the application release are ready, reopen the database gate in a
+2. At the cutoff, close the write gate with a forward migration that makes
+   `private.seasonal_tracking_open()` return `false`. Verify that legacy writes are blocked, then
+   remove Seasonal from the app's `TRACKING_GAME_MODES`. Handle any approved data retention cleanup
+   separately while writes are paused.
+3. With the gate still closed, deploy the database migration that replaces
+   `private.active_season_number()`, `private.active_season_starts_on()`, and
+   `private.active_season_ends_at()` with the next season's values. Verify all three functions.
+4. When the new catalog and the application release are ready, reopen the database gate in a
    forward migration that replaces `private.seasonal_tracking_open()` to return `true`. Verify
    the active season and open gate in production before deploying the app that updates
    `ACTIVE_SEASON` and adds Seasonal back to `TRACKING_GAME_MODES` in `app/utils/constants.ts`.
    Use separate merges because the database and app deployment order is uncontrolled.
-4. Verify the app countdown and selector, the new-season `/progress` row, and a Seasonal write.
+5. Verify the app countdown and selector, the new-season `/progress` row, and a Seasonal write.
    Verify that an app client stamped with the previous season still syncs PvP and PvE while its
    Seasonal entry is skipped. Confirm that Seasonal API clients are ready to send new-season
    progress before announcing the opening.
