@@ -136,9 +136,19 @@ export function useTaskRouteSync({
     getTaskSortDirection,
   } = storeToRefs(preferencesStore);
   const routeView = computed(() => resolveTaskRouteView(route.path));
-  watch(routeView, (view) => alignPrimaryViewWithRoute(preferencesStore, view), {
-    immediate: true,
-  });
+  watch(
+    routeView,
+    (view) => {
+      const mapParam = getQueryString(route.query.map);
+      // Entering Maps schedules a filter write as soon as the primary view changes.
+      // Apply an explicit map first so that write cannot replace it with the previous selection.
+      if (view === 'maps' && mapParam) {
+        syncMapFromRoute(preferencesStore, maps.value, 'maps', mapParam);
+      }
+      alignPrimaryViewWithRoute(preferencesStore, view);
+    },
+    { immediate: true }
+  );
   return useRouteFilters<TaskRouteParams>({
     configs: TASK_ROUTE_CONFIGS,
     // Existing task pages are reused across their view routes. When the URL picks a

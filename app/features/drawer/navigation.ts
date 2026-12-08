@@ -6,6 +6,13 @@ const SETTINGS_ROUTE_PATHS = new Set([
   '/preferences',
 ]);
 const SECTION_ROUTE_PATHS = new Set(['/resources', '/tasks']);
+/** Sub-pages with their own drawer entry, so their section entry stays inactive there. */
+const OWN_ENTRY_ROUTE_PATHS = new Set(['/tasks/maps']);
+const normalizeRoutePath = (path: string): string => path.replace(/\/+$/, '') || '/';
+const isSectionRouteActive = (targetPath: string, routePath: string): boolean =>
+  routePath === targetPath ||
+  (routePath.startsWith(`${targetPath}/`) &&
+    !OWN_ENTRY_ROUTE_PATHS.has(normalizeRoutePath(routePath)));
 export const isNavigationRouteActive = (
   targetPath: string | null | undefined,
   routePath: string
@@ -18,7 +25,10 @@ export const isNavigationRouteActive = (
   }
   // Section entries stay highlighted on their sub-pages, such as the task views.
   if (SECTION_ROUTE_PATHS.has(targetPath)) {
-    return routePath === targetPath || routePath.startsWith(`${targetPath}/`);
+    return isSectionRouteActive(targetPath, routePath);
+  }
+  if (OWN_ENTRY_ROUTE_PATHS.has(targetPath)) {
+    return normalizeRoutePath(routePath) === targetPath;
   }
   return routePath === targetPath;
 };

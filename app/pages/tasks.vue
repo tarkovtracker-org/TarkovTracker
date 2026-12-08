@@ -1151,7 +1151,12 @@
       const current = router.currentRoute.value;
       if (current.path !== path || getQueryString(current.query.task) !== taskId) return;
       await router.replace({
-        query: { ...current.query, task: undefined, highlightObjective: undefined },
+        query: {
+          ...current.query,
+          task: undefined,
+          highlightObjective: undefined,
+          focus: undefined,
+        },
       });
     }).catch((error) => logger.error('[Tasks] Failed to dismiss the quest link:', error));
   };
@@ -1282,6 +1287,9 @@
     cleanup: cleanupDeepLink,
   } = useTaskDeepLink({
     filteredTasks,
+    expandMapPanel: () => {
+      isMapPanelExpanded.value = true;
+    },
     leafletMapRef,
   });
   watch(

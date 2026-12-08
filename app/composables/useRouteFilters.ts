@@ -172,7 +172,8 @@ export function useRouteFilters<TMap extends Record<string, unknown>>(
   const debouncedSync = createDebounced(applyRouteUpdates, 200);
   const reapplyRoute = () => {
     isReapplyPending = true;
-    debouncedSync.run();
+    // An explicit route can depend on late data; it has the same priority as a URL change.
+    handleRouteChange();
   };
   onBeforeUnmount(debouncedSync.cancel);
   if (options.syncImmediately) syncStateFromRoute();
