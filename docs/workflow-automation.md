@@ -5,6 +5,16 @@
 owns preview policy, and [contributing](contributing.md) owns local setup and PR conventions.
 [AGENTS.md](../AGENTS.md) defines required checks and review authority.
 
+## Lighthouse PR checks
+
+See the [PR Checks workflow inventory](../.github/workflows/README.md#pr-checks-pr-checksyml)
+for the Lighthouse trigger rules.
+
+The local Pages server uses verified production catalog snapshots for the anonymous
+English PvP session on `/`, `/tasks`, and `/hideout`. The seed includes the PvE
+objective counts requested for comparison and publishes only its stored entries in
+the local catalog manifest.
+
 ## Discovery brief
 
 Use `pnpm run brief --file <path>`, `--symbol <file:export>`, or `--base <ref>` for consumers,

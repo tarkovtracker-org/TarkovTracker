@@ -187,7 +187,10 @@ edit the title to re-run it.
 ### PR Checks (`pr-checks.yml`)
 
 **Trigger:** PR opened/updated/reopened
-**Jobs:** `PR Meta` (labels, size), `Lighthouse scope` (lightweight detection), `Lighthouse` (conditional on UI file changes, Lighthouse configuration/workflow changes, or `ui`/`performance` labels)
+**Jobs:** `PR Meta` (labels, size), `Lighthouse scope` (lightweight detection), `Lighthouse` (same-repository PRs).
+Lighthouse runs for component or feature changes outside `__tests__` and test/spec files, or for
+changes to its config or the PR Checks workflow. The `ui` label also opts in PRs with other changes,
+and the `performance` label can opt in test-only PRs.
 **Lighthouse server:** Builds the Cloudflare Pages app and serves it with `wrangler pages dev`
 so `/api/*` routes are available during audits. Setup checks dependency security before
 installing the frozen workspace. The build sets
@@ -237,7 +240,6 @@ Codecov/Security gates remain unchanged; Codecov statuses default to success whe
 completion only wakes finalization of an already merged version PR
 ([release automation](../../scripts/release/README.md#queue-promotion)). It publishes only when
 the newest main CI run for its commit succeeded.
-Lighthouse runs only when the PR touches UI paths or already carries `performance`/`ui`.
 
 ## Secrets
 
