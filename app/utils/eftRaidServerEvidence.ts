@@ -2,9 +2,12 @@ interface RaidCandidateIdentity {
   at: number;
   raid: { raidId: string; location: string };
 }
-export interface EftRaidServerEndpoint {
+interface EftRaidServerEndpoint {
   ip: string;
   port: number;
+}
+export interface EftRaidServerDetails extends EftRaidServerEndpoint {
+  recent: boolean;
 }
 export function parseRaidIpv4(ip: string): number | null {
   const chunks = ip.split('.');
@@ -42,24 +45,30 @@ function candidateKey(candidate: RaidCandidateIdentity | null): string | null {
 /** A single tab-local candidate, kept separate from shared raid state and the signal journal. */
 export function createEftRaidServerEvidence() {
   let since: number | null = null;
-  let record: { key: string; at: number; endpoint: EftRaidServerEndpoint | null } | null = null;
+  let record: { key: string; at: number; details: EftRaidServerDetails | null } | null = null;
   function clear() {
     record = null;
   }
-  function setEnabled(enabled: boolean) {
-    since = enabled ? Date.now() : null;
+  function setEnabled(enabled: boolean, cutoff = Date.now()) {
+    if (enabled === (since !== null)) return;
+    since = enabled ? cutoff : null;
     clear();
   }
   function observe(signal: RaidCandidateIdentity, message: string) {
     if (since === null || signal.at < since || (record && signal.at < record.at)) return;
-    record = { key: candidateKey(signal)!, at: signal.at, endpoint: readEndpoint(message) };
+    const key = candidateKey(signal)!;
+    if (record?.key === key) return;
+    const endpoint = readEndpoint(message);
+    record = { key, at: signal.at, details: endpoint ? { ...endpoint, recent: false } : null };
   }
   function reconcile(candidate: RaidCandidateIdentity | null) {
     if (record?.key !== candidateKey(candidate)) clear();
   }
-  function get(candidate: RaidCandidateIdentity | null) {
-    if (!record || record.key !== candidateKey(candidate)) return null;
-    return record.endpoint;
+  function get(match: { candidate: RaidCandidateIdentity; recent: boolean } | null) {
+    if (!match || !record?.details || record.key !== candidateKey(match.candidate)) return null;
+    if (record.details.recent !== match.recent)
+      record.details = { ...record.details, recent: match.recent };
+    return record.details;
   }
   return { observe, clear, reconcile, setEnabled, get };
 }

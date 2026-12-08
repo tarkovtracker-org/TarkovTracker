@@ -39,6 +39,7 @@ export interface EftLogLiveTailerOptions {
   maxSeenKeys?: number;
   sinceTimestamp?: number | null;
   resumeSessionName?: string | null;
+  captureServerDetails?: boolean;
   resumeRaid?: { sessionName: string; raid: EftLiveRaid } | null;
 }
 export interface EftLogLiveTailTickOptions {
@@ -162,6 +163,10 @@ export function createEftLogLiveTailer(options: EftLogLiveTailerOptions = {}) {
   let currentRaid: EftLiveRaid | null = null;
   const raidSignals: EftRaidLogSignal[] = [];
   const serverEvidence = createEftRaidServerEvidence();
+  if (options.captureServerDetails) {
+    const start = options.resumeRaid?.raid.startedAt ?? raidCutoff;
+    serverEvidence.setEnabled(true, start - RAID_EVIDENCE_LOOKBACK_MS);
+  }
   function resetRaid(cutoff = raidCutoff) {
     if (cutoff !== raidCutoff) raidEvidenceSince = cutoff;
     raidCutoff = cutoff;
@@ -171,7 +176,10 @@ export function createEftLogLiveTailer(options: EftLogLiveTailerOptions = {}) {
     serverEvidence.clear();
   }
   function queueRaidSignals(text: string) {
-    for (const signal of readEftRaidLogSignals(text, serverEvidence.observe)) {
+    const signals = readEftRaidLogSignals(text, (signal, message) => {
+      if (signal.at >= raidEvidenceSince) serverEvidence.observe(signal, message);
+    });
+    for (const signal of signals) {
       if (signal.at >= raidEvidenceSince) raidSignals.push(signal);
     }
   }
@@ -251,7 +259,7 @@ export function createEftLogLiveTailer(options: EftLogLiveTailerOptions = {}) {
       ) {
         activeSessionName = latest.name;
         raidCutoff = handoff.raid.startedAt;
-        raidEvidenceSince = raidCutoff;
+        raidEvidenceSince = raidCutoff - RAID_EVIDENCE_LOOKBACK_MS;
         raidTracker = createEftRaidLogTracker(raidCutoff, handoff.raid);
       }
     }
@@ -310,7 +318,7 @@ export function createEftLogLiveTailer(options: EftLogLiveTailerOptions = {}) {
       if (state.raidSource) queueRaidSignals(state.parser.peekPending());
     }
     currentRaid = raidTracker.update(raidSignals.splice(0));
-    serverEvidence.reconcile(raidTracker.currentCandidate() ?? raidTracker.pendingCandidate());
+    serverEvidence.reconcile(raidTracker.serverEvidenceCandidate());
     const result = summarizeSession(bytesRead, preferredAccountId, tickOptions);
     pendingRead = false;
     return result;
@@ -413,7 +421,7 @@ export function createEftLogLiveTailer(options: EftLogLiveTailerOptions = {}) {
     reset,
     resetRaid: () => resetRaid(Date.now()),
     setServerDetailsEnabled: serverEvidence.setEnabled,
-    getServerEndpoint: () => serverEvidence.get(raidTracker.currentCandidate()),
+    getServerDetails: () => serverEvidence.get(raidTracker.serverMatch()),
     acknowledge,
     getSeenEventKeys: () => [...seenEventKeys],
   };

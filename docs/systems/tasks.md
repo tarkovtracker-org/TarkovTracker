@@ -180,15 +180,20 @@ is not confused with the eye.
 
 ### Raid server details
 
-On Maps, expand **Raid server** and opt in before entering matchmaking. This works only in the tab
-that owns Live Log Sync. Turning on Streamer Mode, closing details, leaving Maps, or
-stopping Live Log Sync disables the session-only opt-in. The exact IPv4 address and
-port are hidden until revealed. Copy IP and port does not reveal it on screen. Closing the
-details clears the endpoint; the tracker does not save it, send it to another tab,
-or submit it to a geolocation or analytics service. Maps is excluded from session replay.
+On Maps, expand **Raid server** in the tab that owns Live Log Sync. The panel can show the
+current raid or the most recent ended raid without needing to be opened before matchmaking.
+Live Log Sync keeps at most one address in that tab’s memory and labels an ended raid. A new
+watch can read recent records in the existing five-minute raid lookback; older addresses are
+not restored. Starting another raid, changing profiles, enabling Streamer Mode, or stopping
+Live Log Sync clears the previous address.
 
-The fixed, same-origin DB-IP Lite asset is downloaded only on the first eligible
-online raid after opting in. It estimates country, with US Census region where the
+The IPv4 address and port are hidden until revealed. Copy IP and port does not reveal it on
+screen. Closing details, changing pages, or hiding the tab hides the address again. The tracker
+does not save the address, send it to another tab, or submit it to a geolocation or analytics
+service. Maps is excluded from session replay.
+
+The fixed, same-origin DB-IP Lite asset is loaded only when opening details for an eligible
+online raid. It estimates country, with US Census region where the
 source has a recognized state. The result describes the logged network endpoint,
 not necessarily an official matchmaking region, physical datacenter, or measured ping.
 Uncertain or unavailable results display **Server area unknown**.

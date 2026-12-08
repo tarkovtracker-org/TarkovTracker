@@ -11,14 +11,10 @@
     </summary>
     <div class="mt-2 space-y-2">
       <p class="text-surface-400 text-xs">{{ t('maps.raid_server.privacy') }}</p>
-      <UButton size="xs" color="neutral" variant="soft" @click="toggleEnabled">
-        {{
-          t(liveSync.serverDetailsEnabled ? 'maps.raid_server.disable' : 'maps.raid_server.enable')
-        }}
-      </UButton>
-      <p class="text-surface-100" role="status">
-        {{ liveSync.serverDetailsEnabled ? statusLabel : '' }}
+      <p v-if="endpoint" class="text-surface-400 text-xs">
+        {{ t(endpoint.recent ? 'maps.raid_server.last_raid' : 'maps.raid_server.current_raid') }}
       </p>
+      <p class="text-surface-100" role="status">{{ statusLabel }}</p>
       <div v-if="endpoint" class="flex flex-wrap items-center gap-2">
         <UButton size="xs" color="neutral" variant="soft" @click="revealed = !revealed">
           {{ t(revealed ? 'maps.raid_server.hide_ip' : 'maps.raid_server.reveal_ip') }}
@@ -55,7 +51,6 @@
   const { t, locale } = useI18n({ useScope: 'global' });
   const expanded = ref(false);
   const revealed = ref(false);
-  const enabledAt = ref(0);
   const copyStatus = ref('');
   const isMapsRoute = computed(() => route.path.replace(/\/+$/, '') === TASK_ROUTE_PATHS.maps);
   const canRead = computed(
@@ -74,40 +69,29 @@
     endpoint.value ? [endpoint.value.ip, endpoint.value.port].join(':') : ''
   );
   const statusAnnouncement = computed(() => (copyStatus.value ? t(copyStatus.value) : ''));
-  function toggleEnabled() {
-    if (liveSync.serverDetailsEnabled) closeDetails();
-    else {
-      enabledAt.value = Date.now();
-      liveSync.setServerDetailsEnabled(true);
-    }
-  }
-  function closeDetails() {
+  function hideAddress() {
     revealed.value = false;
     copyStatus.value = '';
-    liveSync.setServerDetailsEnabled(false);
   }
   function toggleDetails(event: Event) {
     expanded.value = (event.currentTarget as HTMLDetailsElement).open;
-    if (!expanded.value) closeDetails();
+    if (!expanded.value) hideAddress();
   }
   function resetRevealWhenHidden() {
-    if (!document.hidden) return;
-    revealed.value = false;
-    copyStatus.value = '';
+    if (document.hidden) hideAddress();
   }
   useEventListener(
     import.meta.client ? document : undefined,
     'visibilitychange',
     resetRevealWhenHidden
   );
-  useEventListener('pagehide', closeDetails);
-  onBeforeUnmount(closeDetails);
+  useEventListener('pagehide', hideAddress);
   watch(
     canRead,
     (allowed) => {
       if (!allowed) {
         expanded.value = false;
-        closeDetails();
+        hideAddress();
       }
     },
     { flush: 'sync' }
@@ -125,8 +109,7 @@
   watch(
     endpoint,
     async (next, _last, onCleanup) => {
-      revealed.value = false;
-      copyStatus.value = '';
+      hideAddress();
       area.value = null;
       waiting.value = next !== null;
       if (!next) return;
@@ -150,12 +133,9 @@
     return t('maps.raid_server.estimated', { place: place ?? region.country });
   }
   const statusLabel = computed(() => {
+    if (endpoint.value) return waiting.value ? t('maps.raid_server.looking_up') : describeArea();
     if (liveSync.currentRaid?.raidId.startsWith('local:')) return t('maps.raid_server.local');
-    if (!liveSync.currentRaid || liveSync.currentRaid.startedAt < enabledAt.value) {
-      return t('maps.raid_server.awaiting');
-    }
-    if (waiting.value) return t('maps.raid_server.looking_up');
-    return describeArea();
+    return t(liveSync.currentRaid ? 'maps.raid_server.unavailable' : 'maps.raid_server.awaiting');
   });
   async function copyEndpoint() {
     const current = endpoint.value;

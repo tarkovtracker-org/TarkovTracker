@@ -13,6 +13,7 @@ import type {
 } from '@/composables/useRememberedEftLogsFolder';
 import type { TaskAvailabilityConfirmation } from '@/types/progress';
 import type { Task } from '@/types/tarkov';
+import type { EftRaidServerDetails } from '@/utils/eftRaidServerEvidence';
 const DEFAULT_PREFS: EftLogsSyncPreferences = {
   lastSyncedAt: null,
   pinnedAccountId: null,
@@ -86,6 +87,18 @@ const hoisted = vi.hoisted(() => ({
   },
 }));
 const blockedRef = ref(false);
+const streamerMode = ref(false);
+const privateServer = ref<EftRaidServerDetails | null>(null);
+vi.mock('@/stores/usePreferences', () => ({
+  usePreferencesStore: () => ({
+    get getStreamerMode() {
+      return streamerMode.value;
+    },
+  }),
+}));
+vi.mock('@/composables/useRaidServerEndpoint', () => ({
+  useRaidServerEndpoint: () => privateServer,
+}));
 let persistedPreferences: EftLogsSyncPreferences | null = null;
 const folderState = {
   supported: ref(true),
@@ -222,6 +235,8 @@ function setupRememberedFolder(
 describe('useEftLogLiveSyncStore', () => {
   beforeEach(() => {
     setActivePinia(createPinia());
+    streamerMode.value = false;
+    privateServer.value = null;
     vi.stubGlobal('showDirectoryPicker', vi.fn());
     vi.stubGlobal('useToast', () => ({ add: hoisted.toastAdd }));
     localStorage.clear();
@@ -516,7 +531,81 @@ describe('useEftLogLiveSyncStore', () => {
     expect(hoisted.tarkovStore.saveProgressNow).not.toHaveBeenCalled();
     expect(folderState.prefs.value.recentLiveEventKeys).toEqual([]);
   });
-  it('disarms raid server details if the tick loses ownership while importing progress', async () => {
+  it('clears on Streamer Mode without broadcasting the endpoint', async () => {
+    vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-12-07T10:00:20Z'));
+    const post = vi.fn();
+    vi.stubGlobal(
+      'BroadcastChannel',
+      class {
+        postMessage = post;
+        close = vi.fn();
+      }
+    );
+    const files = {
+      'application_000.log':
+        '2026-12-07 10:00:10.000 +00:00|1.3.5.1.48982|Debug|application|TRACE-NetworkGameCreate profileStatus: Status: Busy, Ip: 198.51.100.42, Port: 31337, Location: bigmap, RaidMode: Online, shortId: ABC123\n' +
+        '2026-12-07 10:00:12.000 +00:00|1.3.5.1.48982|Info|application|GameStarted: real: 12\n',
+    };
+    setupRememberedFolder(makeDirHandle('log_2026.12.07_10-00-00_1.3.5.1.48982', files), {
+      liveSyncEnabled: true,
+    });
+    const store = useEftLogLiveSyncStore();
+    await store.hydrateOnStartup();
+    await store.syncNow();
+    expect(privateServer.value).toEqual({ ip: '198.51.100.42', port: 31337, recent: false });
+    expect(post).toHaveBeenCalled();
+    expect(JSON.stringify(post.mock.calls)).not.toContain('198.51.100.42');
+    expect(JSON.stringify(store.$state)).not.toContain('198.51.100.42');
+    streamerMode.value = true;
+    expect(privateServer.value).toBeNull();
+    await store.syncNow();
+    expect(privateServer.value).toBeNull();
+    streamerMode.value = false;
+    await store.syncNow();
+    expect(privateServer.value).toBeNull();
+  });
+  it('hides an old endpoint immediately on profile reset while a progress save is pending', async () => {
+    vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-12-07T10:00:20Z'));
+    const files = {
+      'application_000.log':
+        '2026-12-07 10:00:00.000 +00:00|1.3.5.1.48982|Info|application|Session mode: Regular\n' +
+        '2026-12-07 10:00:10.000 +00:00|1.3.5.1.48982|Debug|application|TRACE-NetworkGameCreate profileStatus: Status: Busy, Ip: 198.51.100.42, Port: 31337, Location: bigmap, RaidMode: Online, shortId: ABC123\n' +
+        '2026-12-07 10:00:12.000 +00:00|1.3.5.1.48982|Info|application|GameStarted: real: 12\n',
+      'push-notifications_000.log': '',
+    };
+    setupRememberedFolder(makeDirHandle('log_2026.12.07_10-00-00_1.3.5.1.48982', files), {
+      liveSyncEnabled: true,
+    });
+    const store = useEftLogLiveSyncStore();
+    await store.hydrateOnStartup();
+    await store.syncNow();
+    expect(store.currentRaid).toBeNull();
+    expect(privateServer.value).not.toBeNull();
+    const started = Promise.withResolvers<undefined>();
+    const completed = Promise.withResolvers<boolean>();
+    hoisted.tarkovStore.saveProgressNow.mockImplementationOnce(() => {
+      started.resolve(undefined);
+      return completed.promise;
+    });
+    files['application_000.log'] +=
+      '2026-12-07 10:00:21.000 +00:00|1.3.5.1.48982|Info|application|SelectProfile\n' +
+      '2026-12-07 10:00:22.000 +00:00|1.3.5.1.48982|Info|application|Session mode: Regular\n';
+    files['push-notifications_000.log'] = questLine(
+      'profile-reset',
+      QUEST_1,
+      12,
+      '2026-12-07 10:00:23.000'
+    );
+    const tick = store.syncNow();
+    try {
+      await started.promise;
+      expect(privateServer.value).toBeNull();
+    } finally {
+      completed.resolve(true);
+      await tick;
+    }
+  });
+  it('does not publish raid server details if the tick loses ownership while importing progress', async () => {
     vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-12-07T10:00:05Z'));
     const files = {
       'application_000.log':
@@ -529,8 +618,6 @@ describe('useEftLogLiveSyncStore', () => {
     const store = useEftLogLiveSyncStore();
     await store.hydrateOnStartup();
     await store.syncNow();
-    store.setServerDetailsEnabled(true);
-    expect(store.serverDetailsEnabled).toBe(true);
     const startedSave = Promise.withResolvers<undefined>();
     const completedSave = Promise.withResolvers<boolean>();
     hoisted.tarkovStore.saveProgressNow.mockImplementationOnce(() => {
@@ -551,7 +638,7 @@ describe('useEftLogLiveSyncStore', () => {
     invalidateStartupOwnership();
     completedSave.resolve(true);
     await tick;
-    expect(store.serverDetailsEnabled).toBe(false);
+    expect(privateServer.value).toBeNull();
   });
   it('restores the displayed mode when a PvE import is paused during the switch', async () => {
     const switchStarted = Promise.withResolvers<undefined>();
@@ -719,7 +806,7 @@ describe('useEftLogLiveSyncStore', () => {
     expect(store.isLeaderTab).toBe(false);
     expect(handle.values).not.toHaveBeenCalled();
   });
-  it('keeps the accepted raid when a waiting tab obtains the leader lock', async () => {
+  it('rereads the matching endpoint only after a waiting tab obtains the lock', async () => {
     let receive: ((event: MessageEvent) => void) | undefined;
     let grant: ((lock: object) => Promise<void>) | undefined;
     vi.stubGlobal('navigator', {
@@ -747,14 +834,13 @@ describe('useEftLogLiveSyncStore', () => {
       raidId: 'ABC123',
       startedAt: Date.parse('2026-12-07T10:00:12Z'),
     };
-    vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-12-07T10:00:20Z'));
-    setupRememberedFolder(
-      makeDirHandle(sessionName, {
-        'application_000.log':
-          '2026-12-07 10:00:12.000 +00:00|1.3.5.1.48982|Info|application|GameStarted: real: 12\n',
-      }),
-      { liveSyncEnabled: true }
-    );
+    vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-12-07T10:23:00Z'));
+    const handle = makeDirHandle(sessionName, {
+      'application_000.log':
+        '2026-12-07 10:00:10.000 +00:00|1.3.5.1.48982|Debug|application|TRACE-NetworkGameCreate profileStatus: Status: Busy, Ip: 198.51.100.42, Port: 31337, Location: bigmap, RaidMode: Online, shortId: ABC123\n' +
+        '2026-12-07 10:00:12.000 +00:00|1.3.5.1.48982|Info|application|GameStarted: real: 12\n',
+    });
+    setupRememberedFolder(handle, { liveSyncEnabled: true });
     const store = useEftLogLiveSyncStore();
     await store.hydrateOnStartup();
     receive?.(
@@ -774,10 +860,15 @@ describe('useEftLogLiveSyncStore', () => {
       })
     );
     expect(store.currentRaid).toEqual(currentRaid);
+    expect(store.isLeaderTab).toBe(false);
+    await store.syncNow();
+    expect(handle.values).not.toHaveBeenCalled();
+    expect(privateServer.value).toBeNull();
     void grant?.({});
     await vi.waitFor(() => expect(store.lastCheckedAt).not.toBeNull());
     expect(store.isLeaderTab).toBe(true);
     expect(store.currentRaid).toEqual(currentRaid);
+    expect(privateServer.value).toEqual({ ip: '198.51.100.42', port: 31337, recent: false });
   });
   it('stops the active watcher after a follower pauses live sync', async () => {
     let receive: ((event: MessageEvent) => void) | undefined;
