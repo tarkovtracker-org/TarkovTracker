@@ -95,6 +95,7 @@ const defaultGlobalStubs = {
   AppPreferencesCard: { template: '<div data-testid="app-preferences-card" />' },
   AccountDeletionCard: { template: '<div data-testid="account-deletion-card" />' },
   ApiTokensCard: { template: '<div data-testid="api-tokens-card" />' },
+  RaidPositionSettingsCard: { template: '<div data-testid="raid-position-card" />' },
   DataManagementCard: {
     props: ['session', 'view'],
     template:
@@ -334,6 +335,7 @@ describe('settings page', () => {
       });
       await vi.dynamicImportSettled();
       expect(wrapper.find('[data-testid="data-management-card-imports"]').exists()).toBe(true);
+      expect(wrapper.find('[data-testid="raid-position-card"]').exists()).toBe(true);
       expect(
         wrapper.find('[data-testid="data-management-card-imports"]').attributes('data-has-session')
       ).toBe('true');

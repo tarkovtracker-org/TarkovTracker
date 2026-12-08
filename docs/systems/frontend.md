@@ -20,7 +20,13 @@ await against context invalidation.
 ## App bar
 
 `app/shell/AppBar.vue` uses equal outer tracks on large screens to center search in the 56 px app bar.
-The left groups the sidebar toggle with cloud or local save status. The right zone groups utility
+The left groups the sidebar toggle with cloud or local save status and the unified EFT Live Sync
+indicator (`AppBarLogSyncIndicator.vue`). Whenever either the EFT Logs watcher or the In-raid
+position (Screenshots) watcher is linked on a desktop browser supporting `showDirectoryPicker`, the
+indicator shows a status icon and dot for each linked watcher (plus a compact `Resume` label when either folder needs
+read permission) and opens one popover housing EFT Log Sync (with detected active raid map),
+Screenshot Watcher controls (`AppBarRaidPositionSection.vue`), and shared Auto-switch map settings
+(`AppBarMapAutoSwitchSection.vue`) with readiness hints. The right zone groups utility
 controls (Discord, Activity for signed-in players, Help, and guest Preferences) to the left of a
 divider, followed by Supporter and Account or Sign In. On narrow mobile viewports (below 440 px),
 those utility controls collapse into a compact More menu so search, save status, Supporter, and

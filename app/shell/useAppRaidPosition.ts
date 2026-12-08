@@ -13,7 +13,10 @@ export function provideAppRaidPosition() {
     const location = liveLogs.currentRaid?.location;
     return location ? resolveRaidMap(location, metadata.maps, metadata.mapsWithSvg) : undefined;
   });
-  const session = { ...useRaidPosition(), confirmedMapId };
+  const confirmedMapName = computed(
+    () => metadata.maps.find((map) => map.id === confirmedMapId.value)?.name ?? null
+  );
+  const session = { ...useRaidPosition(), confirmedMapId, confirmedMapName };
   provide(key, session);
   watch(
     () => liveLogs.currentRaid?.startedAt,
@@ -25,6 +28,9 @@ export function provideAppRaidPosition() {
   );
   watch(() => metadata.currentGameMode, session.resetPosition, { flush: 'sync' });
   return session;
+}
+export function useOptionalAppRaidPosition() {
+  return inject<RaidPositionSession | undefined>(key, undefined);
 }
 export function useAppRaidPosition() {
   const session = inject<RaidPositionSession>(key);

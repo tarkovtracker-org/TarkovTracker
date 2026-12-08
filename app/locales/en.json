@@ -310,7 +310,14 @@
     "manage_supporter": "Manage Supporter",
     "log_sync": {
       "title": "EFT Log Sync",
-      "indicator_aria": "EFT Log Sync: {status}",
+      "combined_title": "EFT Live Sync",
+      "indicator_aria": "EFT Live Sync: {status}",
+      "summary_logs": "Logs: {status}",
+      "summary_position": "Position: {status}",
+      "active_raid": "In raid: {map}",
+      "unlinked_hint": "Link your EFT Logs folder to auto-sync quests and detect your active raid map.",
+      "choose_logs_folder": "Choose logs folder",
+      "open_maps": "Open maps",
       "resume_short": "Resume",
       "resume_button": "Resume Live Sync",
       "permission_required_body": "Folder access needs a quick confirmation to resume automatic log syncing.",
@@ -325,10 +332,23 @@
         "unlinked": "Not linked",
         "paused": "Paused",
         "needs_permission": "Permission needed",
+        "connecting": "Connecting",
         "watching": "Live",
         "syncing": "Syncing",
         "needs_review": "Needs review",
         "error": "Error"
+      },
+      "screenshots": {
+        "permission_required_body": "Folder access needs a quick confirmation to resume screenshot position tracking.",
+        "resume_button": "Resume position tracking",
+        "unlinked_hint": "Connect your Tarkov Screenshots folder to track your live in-raid position on maps.",
+        "toggle_label": "Screenshot watcher",
+        "change_folder": "Change folder"
+      },
+      "auto_switch": {
+        "needs_logs": "Enable Live Log Sync so TarkovTracker can detect your raid map.",
+        "needs_screenshots": "Enable the Screenshot watcher so in-game screenshots can trigger map switching.",
+        "needs_both": "Enable both Live Log Sync and the Screenshot watcher for screenshot-triggered map switching."
       }
     }
   },
@@ -2781,6 +2801,10 @@
       "begin_deletion": "Begin Account Deletion"
     },
     "active_mode": "Active mode",
+    "raid_position": {
+      "description": "Watch your Tarkov Screenshots folder to show your in-raid position and heading on maps, and optionally auto-switch maps with Live Log Sync.",
+      "default_path_label": "Default folder:"
+    },
     "app_preferences": {
       "title": "App Preferences"
     },

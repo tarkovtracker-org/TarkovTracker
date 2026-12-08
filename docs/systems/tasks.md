@@ -47,25 +47,33 @@ each scan before checking again. It waits 1,500 ms when a scan finds 1,000 or mo
 coordinates and heading from the filename and uses the file's modified time to order captures
 created since folder access was granted. Image contents, filenames, and position stay on the
 device. The Maps document runs without [session replay](../architecture.md#environment-variables).
-The app shell keeps one watcher and Follow setting when the player visits other tracker pages.
-Switching game modes clears the marker without disconnecting the folder. With Live Log Sync,
-the current raid capture is hidden on other maps and reappears on the confirmed map until the raid
-ends. Without a confirmed raid map, changing maps clears the capture rather than showing it on a
-potentially unrelated map. Leaving and returning to the same map does not require folder access again.
-Watching stops when the player stops tracking or closes or reloads the app.
+The app shell keeps one watcher, Follow setting, and persisted watch toggle
+(`v2_raid_position_watch_enabled`) across tracker pages. Switching game modes clears the marker
+without disconnecting the folder. With Live Log Sync, the current raid capture is hidden on other
+maps and reappears on the confirmed map until the raid ends. Without a confirmed raid map, changing
+maps clears the capture rather than showing it on a potentially unrelated map. Leaving and returning
+to the same map does not require folder access again. When **Remember this folder in this browser**
+and the watcher toggle are enabled, app startup checks `queryPermission` on the saved handle: if
+`'granted'`, watching resumes automatically; if `'prompt'` or revoked (including `NotAllowedError`
+during scans), the watcher enters `needs_permission` with a 1-click resume prompt in the app bar,
+Maps toolbar, and Settings → Imports.
 
-Players can opt into **Remember this folder in this browser** before choosing their screenshots
-folder. TarkovTracker stores the browser's directory handle in local IndexedDB. **Reconnect** checks
-read permission when clicked and can open a browser permission prompt. If reading browser storage
-outlasts the click's permission window, **Allow read access** supplies a fresh click. Tracking starts
-after access is granted. **Forget folder** removes the saved handle while tracking is stopped.
+Players can opt into **Remember this folder in this browser** (enabled by default in the map
+control and always used by the app bar and Settings → Imports) before choosing their screenshots
+folder. TarkovTracker stores the browser's directory handle in local IndexedDB. **Reconnect** /
+**Resume position tracking** checks or requests read permission when clicked. **Stop tracking** /
+toggling the Screenshot watcher off pauses scanning and clears `v2_raid_position_watch_enabled`
+while keeping the saved folder handle. **Forget folder** stops tracking, clears the toggle, and
+removes the saved handle.
 
-Pick the raid map manually or opt into **Auto-switch map** under **In-raid position**. Live Log
-Sync must be connected to detect the map from a confirmed raid start. Choose to switch at the start
-or on the next in-raid screenshot, which also requires the Screenshots folder. It updates only the
-Maps view, leaves other pages alone, and catches up when the tab is visible. Map detection uses the
-game's location or scene path from the already-loaded catalog; screenshots are used only for the
-position. No logs, images, or coordinates are uploaded for this feature.
+Pick the raid map manually or opt into **Auto-switch map** under **In-raid position**, the unified
+app-bar Live Sync popover, or Settings → Imports. Live Log Sync must be connected to detect the map
+from a confirmed raid start. Choose to switch at the start or on the next in-raid screenshot, which
+also requires the Screenshots folder. Both the app bar and Settings surface readiness hints when the
+chosen mode needs an inactive watcher. It updates only the Maps view, leaves other pages alone, and
+catches up when the tab is visible. Map detection uses the game's location or scene path from the
+already-loaded catalog; screenshots are used only for the position. No logs, images, or coordinates
+are uploaded for this feature.
 The **You** marker shows the position and heading from the last detected in-game screenshot. Its halo pulses when motion is enabled. Follow mode centers the map
 and switches floors when the position matches one selectable floor. Inline and fullscreen maps
 share the same session.
