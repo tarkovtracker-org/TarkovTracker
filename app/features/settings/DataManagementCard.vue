@@ -777,7 +777,9 @@
               <label class="text-surface-200 text-sm font-semibold">
                 {{ $t('settings.data_management.import_target_label') }}
               </label>
-              <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <div
+                class="grid grid-cols-2 gap-2 sm:auto-cols-fr sm:grid-flow-col sm:grid-cols-none"
+              >
                 <UButton
                   v-for="mode in TRACKING_GAME_MODES"
                   :key="mode"

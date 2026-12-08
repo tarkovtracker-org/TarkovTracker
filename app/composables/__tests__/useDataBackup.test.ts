@@ -786,7 +786,6 @@ describe('useDataBackup', () => {
       onTestFinished(() => {
         tracking.seasonalOpen = true;
       });
-      applyPatches();
       const { ACTIVE_SEASON_NUMBER } = await import('@/utils/constants');
       Object.assign(tarkovStore.$state, { seasonalSeasonNumber: ACTIVE_SEASON_NUMBER });
       const copy = await saveCopy(
@@ -802,6 +801,7 @@ describe('useDataBackup', () => {
         expect(tarkovStore.$patch).not.toHaveBeenCalled();
         return;
       }
+      applyPatches();
       await restoreSupersededProgress(copy.id);
       expect(tarkovStore.$state.seasonal.level).toBe(19);
       expect(tarkovStore.$state.pve.level).not.toBe(19);
