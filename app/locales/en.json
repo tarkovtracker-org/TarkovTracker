@@ -2977,6 +2977,7 @@
       "superseded_copy_label_season": "{mode} season {season} · replaced {date}",
       "superseded_copy_summary": "Level {level} · {count} task | Level {level} · {count} tasks",
       "superseded_other_season": "This copy is from an earlier season, so it can be downloaded but not restored into the current season.",
+      "superseded_seasonal_paused": "You can download this copy while Seasonal tracking is paused.",
       "superseded_restore": "Restore",
       "superseded_restore_confirmation": "Replace your current {mode} progress ({current}) with this copy? Your current {mode} progress will be kept here as a recovery copy, and other modes are not changed.",
       "superseded_restore_confirm": "Replace {mode} progress",

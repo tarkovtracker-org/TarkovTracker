@@ -779,42 +779,17 @@
               </label>
               <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
                 <UButton
-                  :variant="importTarget === 'pvp' ? 'solid' : 'soft'"
+                  v-for="mode in TRACKING_GAME_MODES"
+                  :key="mode"
+                  :variant="importTarget === mode ? 'solid' : 'soft'"
                   color="primary"
                   size="sm"
                   block
-                  @click="importTarget = 'pvp'"
+                  :disabled="!backupPreview[mode]"
+                  @click="importTarget = mode"
                 >
-                  <GameModeBadge :mode="GAME_MODES.PVP" class="-my-1" />
-                  <span class="min-w-0 wrap-anywhere">
-                    {{ $t('settings.data_management.import_target_pvp') }}
-                  </span>
-                </UButton>
-                <UButton
-                  :variant="importTarget === 'pve' ? 'solid' : 'soft'"
-                  color="primary"
-                  size="sm"
-                  block
-                  @click="importTarget = 'pve'"
-                >
-                  <GameModeBadge :mode="GAME_MODES.PVE" class="-my-1" />
-                  <span class="min-w-0 wrap-anywhere">
-                    {{ $t('settings.data_management.import_target_pve') }}
-                  </span>
-                </UButton>
-                <UButton
-                  v-if="TRACKING_GAME_MODES.includes(GAME_MODES.SEASONAL)"
-                  :variant="importTarget === GAME_MODES.SEASONAL ? 'solid' : 'soft'"
-                  color="primary"
-                  size="sm"
-                  block
-                  :disabled="!backupPreview.seasonal"
-                  @click="importTarget = GAME_MODES.SEASONAL"
-                >
-                  <GameModeBadge :mode="GAME_MODES.SEASONAL" class="-my-1" />
-                  <span class="min-w-0 wrap-anywhere">
-                    {{ $t('common.seasonal_pvp', 'Seasonal PvP') }}
-                  </span>
+                  <GameModeBadge :mode="mode" class="-my-1" />
+                  <span class="min-w-0 wrap-anywhere">{{ $t(backupModeTargetLabels[mode]) }}</span>
                 </UButton>
                 <UButton
                   :variant="importTarget === 'all' ? 'solid' : 'soft'"
@@ -991,6 +966,11 @@
   const backupFileInputRef = ref<HTMLInputElement | null>(null);
   const backupImportButtonRef = ref<{ $el?: HTMLElement } | null>(null);
   const importTarget = ref<GameMode | 'all'>('all');
+  const backupModeTargetLabels = {
+    pvp: 'settings.data_management.import_target_pvp',
+    pve: 'settings.data_management.import_target_pve',
+    seasonal: 'common.seasonal_pvp',
+  } satisfies Record<GameMode, string>;
   function resetBackupPreview() {
     importTarget.value = 'all';
     resetBackupImport();

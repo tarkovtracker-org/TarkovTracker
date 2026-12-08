@@ -329,7 +329,9 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
   ): Promise<boolean> {
     const { ownsSession } = ownership;
     const seasonalSafe = events.filter(
-      (event) => event.mode !== GAME_MODES.SEASONAL || isCurrentSeasonLogEvent(event)
+      (event) =>
+        event.mode !== GAME_MODES.SEASONAL ||
+        (TRACKING_GAME_MODES.includes(GAME_MODES.SEASONAL) && isCurrentSeasonLogEvent(event))
     );
     if (seasonalSafe.length === 0) return true;
     const catalogs = await loadCatalogsForEvents(seasonalSafe);

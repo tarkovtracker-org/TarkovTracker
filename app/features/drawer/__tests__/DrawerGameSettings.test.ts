@@ -65,6 +65,7 @@ describe('DrawerGameSettings', () => {
       '/img/game-modes/pve.png',
     ]);
     expect(group.get('[aria-pressed="true"]').text()).toBe('PvP');
+    expect(buttons[1]!.attributes('aria-pressed')).toBe('false');
     await buttons[1]!.trigger('click');
     await vi.waitFor(() => expect(switchGameModeMock).toHaveBeenCalledWith(GAME_MODES.PVE));
     expect(fetchAllDataMock).toHaveBeenCalled();

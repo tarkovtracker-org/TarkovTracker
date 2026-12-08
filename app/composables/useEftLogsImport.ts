@@ -362,7 +362,7 @@ export function useEftLogsImport(
     const modes = new Set<GameMode>();
     for (const event of parsed.events) {
       if (event.mode === UNKNOWN_MODE) TRACKING_GAME_MODES.forEach((mode) => modes.add(mode));
-      else modes.add(event.mode);
+      else if (TRACKING_GAME_MODES.includes(event.mode)) modes.add(event.mode);
     }
     return Promise.all(
       [...modes].map(async (mode) => {

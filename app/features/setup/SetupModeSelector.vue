@@ -4,7 +4,7 @@
       <h3 class="text-surface-100 text-sm font-semibold">{{ $t('setup.profile.modes_title') }}</h3>
       <p class="text-surface-400 text-xs">{{ $t('setup.profile.modes_hint') }}</p>
     </div>
-    <div class="grid gap-2.5 sm:grid-cols-3">
+    <div class="grid gap-2.5 sm:auto-cols-fr sm:grid-flow-col">
       <button
         v-for="option in modeOptions"
         :key="option.value"

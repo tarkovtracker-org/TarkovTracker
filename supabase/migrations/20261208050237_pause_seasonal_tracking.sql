@@ -87,3 +87,15 @@ CREATE TRIGGER guard_seasonal_tracking_write
 BEFORE INSERT OR UPDATE ON private.stash_item_import_receipts
 FOR EACH ROW WHEN (NEW.game_mode = 'seasonal')
 EXECUTE FUNCTION private.guard_seasonal_tracking_write();
+
+-- A mode change must not move archived progress into a permanent mode.
+-- DELETE remains available for account erasure and the separately authorized purge.
+CREATE TRIGGER guard_seasonal_tracking_rekey
+BEFORE UPDATE OF game_mode ON public.user_game_mode_progress
+FOR EACH ROW WHEN (OLD.game_mode = 'seasonal' AND NEW.game_mode <> 'seasonal')
+EXECUTE FUNCTION private.guard_seasonal_tracking_write();
+
+CREATE TRIGGER guard_seasonal_tracking_rekey
+BEFORE UPDATE OF game_mode ON public.user_profile_mode_progress
+FOR EACH ROW WHEN (OLD.game_mode = 'seasonal' AND NEW.game_mode <> 'seasonal')
+EXECUTE FUNCTION private.guard_seasonal_tracking_write();

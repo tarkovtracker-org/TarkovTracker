@@ -17,7 +17,7 @@
               <UIcon name="i-mdi-information" class="text-surface-400 h-4 w-4" />
             </UTooltip>
           </div>
-          <div class="grid gap-3 lg:grid-cols-3">
+          <div class="grid gap-3 lg:auto-cols-fr lg:grid-flow-col">
             <form
               v-for="mode in TRACKING_GAME_MODES"
               :key="mode"

@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(13);
+SELECT plan(14);
 
 INSERT INTO auth.users (id, email)
 VALUES ('00000000-0000-0000-0000-000000000771', 'seasonal-pause@example.invalid');
@@ -31,6 +31,10 @@ RESET ROLE;
 SELECT is((SELECT current_game_mode FROM public.user_progress
   WHERE user_id = '00000000-0000-0000-0000-000000000771'), 'pvp',
   'a saved Seasonal selection falls back to PvP');
+SELECT throws_ok($$UPDATE public.user_game_mode_progress
+  SET game_mode = 'pvp', season_number = 0
+  WHERE user_id = '00000000-0000-0000-0000-000000000771' AND game_mode = 'seasonal'$$,
+  'PT409', 'Seasonal tracking is paused', 'archived Seasonal rows cannot be rekeyed into PvP');
 SELECT results_eq($$SELECT game_mode, progress_data->>'level' FROM public.user_game_mode_progress
   WHERE user_id = '00000000-0000-0000-0000-000000000771' ORDER BY game_mode$$,
   $$VALUES ('pve', '13'), ('pvp', '12'), ('seasonal', '18')$$,

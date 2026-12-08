@@ -55,7 +55,7 @@
           {{ $t('settings.tarkov_dev_import.select_all_modes') }}
         </UButton>
       </div>
-      <div class="grid grid-cols-3 gap-2">
+      <div class="grid auto-cols-fr grid-flow-col gap-2">
         <UButton
           v-for="option in renderedModeOptions"
           :key="option.value"

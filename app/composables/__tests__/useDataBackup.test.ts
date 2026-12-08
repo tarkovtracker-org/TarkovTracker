@@ -14,10 +14,15 @@ import { ACTIVE_SEASON_NUMBER } from '@/utils/constants';
 import { LEGACY_STORAGE_KEYS, STORAGE_KEYS } from '@/utils/storageKeys';
 import type { UserProgressData, UserState } from '@/stores/progressState';
 import type { BackupCommand } from '@/utils/backup/importSession';
-// Exercise the importer with Seasonal tracking enabled, as during an active season.
+const tracking = vi.hoisted(() => ({ seasonalOpen: true }));
 vi.mock('@/utils/constants', async (importOriginal) => {
   const constants = await importOriginal<typeof import('@/utils/constants')>();
-  return { ...constants, TRACKING_GAME_MODES: constants.GAME_MODE_VALUES };
+  return {
+    ...constants,
+    get TRACKING_GAME_MODES() {
+      return tracking.seasonalOpen ? constants.GAME_MODE_VALUES : constants.TRACKING_GAME_MODES;
+    },
+  };
 });
 const { mockLogger, preferencesStore, supabaseUser } = vi.hoisted(() => ({
   mockLogger: {
@@ -776,7 +781,11 @@ describe('useDataBackup', () => {
         blocked.mockRestore();
       }
     });
-    it('restores a Seasonal copy from the current season', async () => {
+    it.each([true, false])('handles Seasonal recovery when tracking is open: %s', async (open) => {
+      tracking.seasonalOpen = open;
+      onTestFinished(() => {
+        tracking.seasonalOpen = true;
+      });
       applyPatches();
       const { ACTIVE_SEASON_NUMBER } = await import('@/utils/constants');
       Object.assign(tarkovStore.$state, { seasonalSeasonNumber: ACTIVE_SEASON_NUMBER });
@@ -786,6 +795,13 @@ describe('useDataBackup', () => {
         ACTIVE_SEASON_NUMBER
       );
       const { restoreSupersededProgress } = await loadComposable();
+      if (!open) {
+        await expect(restoreSupersededProgress(copy.id)).rejects.toThrow(
+          'settings.data_management.superseded_seasonal_paused'
+        );
+        expect(tarkovStore.$patch).not.toHaveBeenCalled();
+        return;
+      }
       await restoreSupersededProgress(copy.id);
       expect(tarkovStore.$state.seasonal.level).toBe(19);
       expect(tarkovStore.$state.pve.level).not.toBe(19);

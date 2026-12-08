@@ -223,10 +223,14 @@ describe('RecoveryCopiesPanel', () => {
     await item.get('[data-testid="superseded-confirm"]').trigger('click');
     expect(backup.discardSupersededProgress).toHaveBeenCalledWith(copy.id);
   });
-  it('allows restoring a Seasonal copy from the current season', async () => {
-    await saveCopy('seasonal', ACTIVE_SEASON_NUMBER);
+  it('allows downloading the current Seasonal copy during the break', async () => {
+    const copy = await saveCopy('seasonal', ACTIVE_SEASON_NUMBER);
     const wrapper = await mountPanel();
-    expect(wrapper.find('[data-testid="superseded-restore"]').exists()).toBe(true);
+    const item = wrapper.get(`[data-testid="superseded-copy-${copy.id}"]`);
+    expect(item.find('[data-testid="superseded-restore"]').exists()).toBe(false);
+    expect(item.text()).toContain('settings.data_management.superseded_seasonal_paused');
+    expect(item.get('[data-testid="superseded-download"]').exists()).toBe(true);
+    wrapper.unmount();
   });
   it('follows copies added by another tab and hides them from another account', async () => {
     const wrapper = await mountPanel();
