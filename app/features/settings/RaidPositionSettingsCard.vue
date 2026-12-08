@@ -16,6 +16,7 @@
         <AppBarRaidPositionSection :session="session" embedded />
         <div class="border-surface-800 border-t" />
         <AppBarMapAutoSwitchSection :session="session" :logs-status="liveSync.status" />
+        <RaidScreenshotCleanupSettings :session="session" />
         <p class="text-surface-400 text-xs">
           <span>{{ $t('settings.raid_position.default_path_label') }}</span>
           <code class="text-surface-200 ml-1 font-mono break-all">
@@ -28,6 +29,7 @@
 </template>
 <script setup lang="ts">
   import GenericCard from '@/components/ui/GenericCard.vue';
+  import RaidScreenshotCleanupSettings from '@/features/settings/RaidScreenshotCleanupSettings.vue';
   import AppBarMapAutoSwitchSection from '@/shell/AppBarMapAutoSwitchSection.vue';
   import AppBarRaidPositionSection from '@/shell/AppBarRaidPositionSection.vue';
   import { useOptionalAppRaidPosition } from '@/shell/useAppRaidPosition';

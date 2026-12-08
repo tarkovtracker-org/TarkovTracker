@@ -83,8 +83,12 @@ describe('read-only raid position session', () => {
   });
   const queryPermission = vi.fn<NonNullable<ScreenshotDirectory['queryPermission']>>();
   const requestPermission = vi.fn<ScreenshotDirectory['requestPermission']>();
+  const removeEntry = vi.fn(async (_name: string) => undefined);
+  const getFileHandle = vi.fn(async (name: string) => entries.find((file) => file.name === name));
   const screenshots = {
     values,
+    removeEntry,
+    getFileHandle,
     queryPermission,
     requestPermission,
     isSameEntry: vi.fn(async () => true),
@@ -93,7 +97,17 @@ describe('read-only raid position session', () => {
   } as unknown as ScreenshotDirectory;
   const picker = vi.fn(async () => screenshots);
   function fakeFile(name: string, lastModified = Date.now()) {
-    return { kind: 'file', name, getFile: vi.fn(async () => ({ lastModified })) };
+    const completePngTail = Uint8Array.of(0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130);
+    return {
+      kind: 'file',
+      name,
+      isSameEntry: vi.fn(async () => true),
+      getFile: vi.fn(async () => ({
+        lastModified,
+        size: 100,
+        slice: () => ({ arrayBuffer: async () => completePngTail.buffer }),
+      })),
+    };
   }
   function mountSession() {
     return mount(
@@ -113,6 +127,8 @@ describe('read-only raid position session', () => {
     stored.watchEnabled = false;
     picker.mockClear();
     values.mockClear();
+    removeEntry.mockClear();
+    getFileHandle.mockClear();
     queryPermission.mockReset().mockResolvedValue('prompt');
     requestPermission.mockReset().mockResolvedValue('granted');
     vi.stubGlobal('showDirectoryPicker', picker);
@@ -125,6 +141,98 @@ describe('read-only raid position session', () => {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
     vi.useRealTimers();
+  });
+  async function plotLatest() {
+    const point = session.position.value;
+    expect(point).not.toBeNull();
+    session.onScreenshotPlotted(point!);
+    await flushPromises();
+  }
+  it('keeps captures read-only until separately opted in, and removes only the fresh plotted file', async () => {
+    await session.start();
+    expect(picker).toHaveBeenCalledWith(expect.objectContaining({ mode: 'read' }));
+    await vi.advanceTimersByTimeAsync(500);
+    entries.push(fakeFile(firstName));
+    await vi.advanceTimersByTimeAsync(500);
+    await plotLatest();
+    expect(requestPermission).not.toHaveBeenCalled();
+    expect(removeEntry).not.toHaveBeenCalled();
+    await session.enableScreenshotCleanup();
+    expect(requestPermission).toHaveBeenCalledExactlyOnceWith({ mode: 'readwrite' });
+    await plotLatest();
+    expect(removeEntry).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(100);
+    entries.push(fakeFile(plainName), fakeFile(secondName));
+    await vi.advanceTimersByTimeAsync(400);
+    expect(removeEntry).not.toHaveBeenCalled();
+    await plotLatest();
+    await plotLatest();
+    expect(removeEntry).toHaveBeenCalledExactlyOnceWith(secondName);
+    expect(session.position.value?.x).toBe(51.3);
+  });
+  it('keeps a file that changed after capture and an unfinished PNG', async () => {
+    await session.start();
+    await session.enableScreenshotCleanup();
+    await vi.advanceTimersByTimeAsync(100);
+    const changed = fakeFile(firstName);
+    const incomplete = fakeFile(secondName);
+    entries.push(changed);
+    await vi.advanceTimersByTimeAsync(400);
+    changed.getFile.mockResolvedValue({ ...(await changed.getFile()), size: 101 });
+    await plotLatest();
+    expect(removeEntry).not.toHaveBeenCalled();
+    incomplete.getFile.mockResolvedValue({
+      ...(await incomplete.getFile()),
+      slice: () => ({ arrayBuffer: async () => new Uint8Array(12).buffer }),
+    });
+    entries.push(incomplete);
+    await vi.advanceTimersByTimeAsync(500);
+    await plotLatest();
+    expect(removeEntry).not.toHaveBeenCalled();
+  });
+  it('keeps tracking when write permission is refused and ignores a late grant after stop', async () => {
+    await session.start();
+    requestPermission.mockResolvedValueOnce('denied');
+    await session.enableScreenshotCleanup();
+    expect(session.screenshotCleanupStatus.value).toBe('error');
+    expect(session.status.value).toBe('watching');
+    let grant: (value: PermissionState) => void = () => {};
+    requestPermission.mockReturnValueOnce(new Promise((resolve) => (grant = resolve)));
+    const enabling = session.enableScreenshotCleanup();
+    expect(session.screenshotCleanupStatus.value).toBe('authorizing');
+    session.stop();
+    grant('granted');
+    await enabling;
+    expect(session.screenshotCleanupStatus.value).toBe('off');
+    expect(removeEntry).not.toHaveBeenCalled();
+  });
+  it('cancels a queued removal when cleanup is turned off during file validation', async () => {
+    await session.start();
+    await session.enableScreenshotCleanup();
+    await vi.advanceTimersByTimeAsync(100);
+    const capture = fakeFile(firstName);
+    entries.push(capture);
+    await vi.advanceTimersByTimeAsync(400);
+    const check = Promise.withResolvers<Awaited<ReturnType<typeof capture.getFile>>>();
+    capture.getFile.mockReturnValueOnce(check.promise);
+    session.onScreenshotPlotted(session.position.value!);
+    session.disableScreenshotCleanup();
+    check.resolve(await capture.getFile());
+    await flushPromises();
+    expect(removeEntry).not.toHaveBeenCalled();
+    expect(session.status.value).toBe('watching');
+  });
+  it('turns off only cleanup if removal is no longer allowed', async () => {
+    await session.start();
+    await session.enableScreenshotCleanup();
+    await vi.advanceTimersByTimeAsync(100);
+    entries.push(fakeFile(firstName));
+    await vi.advanceTimersByTimeAsync(400);
+    removeEntry.mockRejectedValueOnce(new DOMException('Revoked', 'NotAllowedError'));
+    await plotLatest();
+    expect(session.screenshotCleanupStatus.value).toBe('error');
+    expect(session.status.value).toBe('watching');
+    expect(session.position.value?.x).toBe(-31.94);
   });
   it('keeps one connected session across map-page remounts and clears a different map', async () => {
     wrapper.unmount();
@@ -324,8 +432,8 @@ describe('read-only raid position session', () => {
     expect(session.follow.value).toBe(false);
   });
   it('stops reading later files as soon as the current session ends', async () => {
-    const pendingMetadata = Promise.withResolvers<{ lastModified: number }>();
     const first = fakeFile(firstName);
+    const pendingMetadata = Promise.withResolvers<Awaited<ReturnType<typeof first.getFile>>>();
     const second = fakeFile(secondName);
     first.getFile.mockReturnValueOnce(pendingMetadata.promise);
     entries.push(first, second);
@@ -333,7 +441,7 @@ describe('read-only raid position session', () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(first.getFile).toHaveBeenCalledOnce();
     session.stop();
-    pendingMetadata.resolve({ lastModified: Date.now() + 1 });
+    pendingMetadata.resolve({ ...(await first.getFile()), lastModified: Date.now() + 1 });
     await vi.advanceTimersByTimeAsync(1);
     expect(second.getFile).not.toHaveBeenCalled();
     expect(session.position.value).toBeNull();

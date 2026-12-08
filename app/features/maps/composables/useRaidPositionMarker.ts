@@ -10,7 +10,9 @@ import type { RaidScreenshotPosition } from '@/features/maps/utils/raidScreensho
 import type { TarkovMap } from '@/types/tarkov';
 import type L from 'leaflet';
 interface RaidPositionMarkerOptions {
-  session: () => RaidPositionSession | undefined;
+  session: () =>
+    | Pick<RaidPositionSession, 'position' | 'follow' | 'confirmedMapId' | 'onScreenshotPlotted'>
+    | undefined;
   map: () => TarkovMap;
   instance: Ref<L.Map | null>;
   leaflet: Ref<typeof L | null>;
@@ -120,6 +122,14 @@ export function useRaidPositionMarker(options: RaidPositionMarkerOptions) {
       const floor = getPositionFloor(options.map(), point);
       if (floor) options.setFloor(floor);
       instance.panTo(gameToLatLng(point.x, point.z), { animate: false });
+    },
+    { immediate: true }
+  );
+  watch(
+    [position, options.loading, options.instance, options.leaflet],
+    ([point, loading, instance, leaflet]) => {
+      if (!point || loading || !instance || !leaflet) return;
+      if (marker) options.session()?.onScreenshotPlotted(point);
     },
     { immediate: true }
   );

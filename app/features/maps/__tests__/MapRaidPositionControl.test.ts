@@ -58,6 +58,10 @@ describe('raid position control', () => {
       setFollow: vi.fn(),
       autoSwitchMode: ref<'off' | 'raid_start' | 'screenshot'>('off'),
       setAutoSwitchMode: vi.fn(),
+      screenshotCleanupStatus: ref<'off' | 'active' | 'error'>('off'),
+      enableScreenshotCleanup: vi.fn(),
+      disableScreenshotCleanup: vi.fn(),
+      onScreenshotPlotted: vi.fn(),
       resetPosition: vi.fn(),
       startRaidAt: vi.fn(),
       scopeToMap: vi.fn(),
@@ -75,7 +79,10 @@ describe('raid position control', () => {
       folderStorageError: ref<'remember' | 'forget' | null>(null),
       forgetFolder: vi.fn(),
     };
-    const wrapper = mount(MapRaidPositionControl, { props: { session }, global: { stubs } });
+    const wrapper = mount(MapRaidPositionControl, {
+      props: { session },
+      global: { stubs, mocks: { $t: (key: string) => key } },
+    });
     try {
       expect(wrapper.find('[data-testid="map-raid-position-toggle"]').exists()).toBe(false);
       available.value = true;
@@ -131,6 +138,11 @@ describe('raid position control', () => {
       expect(session.setFollow).toHaveBeenCalledWith(true);
       await wrapper.findAll('button').at(-1)!.trigger('click');
       expect(session.disableWatching).toHaveBeenCalledOnce();
+      session.screenshotCleanupStatus.value = 'active';
+      await wrapper.vm.$nextTick();
+      expect(wrapper.text()).toContain('settings.raid_position.cleanup.active');
+      await wrapper.findAll('button').at(-1)!.trigger('click');
+      expect(session.disableScreenshotCleanup).toHaveBeenCalledOnce();
       status.value = 'error';
       await wrapper.vm.$nextTick();
       expect(wrapper.get('[role="alert"]').classes()).toContain('text-error-400');

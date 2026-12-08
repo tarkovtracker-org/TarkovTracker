@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from 'vitest';
 import { effectScope, nextTick, ref, shallowRef } from 'vue';
 import maps from '@/data/maps.json';
 import { useRaidPositionMarker } from '@/features/maps/composables/useRaidPositionMarker';
-import type { RaidPositionSession } from '@/features/maps/composables/useRaidPosition';
 import type { MapSvgConfig, TarkovMap } from '@/types/tarkov';
 import type L from 'leaflet';
 function setupMarker() {
@@ -16,6 +15,7 @@ function setupMarker() {
   const playerLabel = ref('You');
   const elevationLabel = ref('Go down');
   const remove = vi.fn();
+  const onScreenshotPlotted = vi.fn();
   const setFloor = vi.fn((value: string) => {
     floor.value = value;
   });
@@ -34,7 +34,7 @@ function setupMarker() {
   const leaflet = { marker, divIcon } as unknown as typeof L;
   scope.run(() =>
     useRaidPositionMarker({
-      session: () => ({ position, follow, confirmedMapId }) as RaidPositionSession,
+      session: () => ({ position, follow, confirmedMapId, onScreenshotPlotted }),
       map: () => map,
       instance: shallowRef(instance),
       leaflet: shallowRef(leaflet),
@@ -60,6 +60,7 @@ function setupMarker() {
     remove,
     setFloor,
     panTo,
+    onScreenshotPlotted,
     element,
   };
 }
@@ -119,6 +120,25 @@ describe('raid position marker', () => {
         { lat: 65, lng: 130 },
         { animate: false }
       );
+    } finally {
+      marker.scope.stop();
+    }
+  });
+  it('acknowledges a capture only when plotted on the ready raid map', async () => {
+    const marker = setupMarker();
+    try {
+      marker.onScreenshotPlotted.mockClear();
+      marker.loading.value = true;
+      marker.position.value = { x: 131, y: 17, z: 66, heading: 0, capturedAt: 2 };
+      await nextTick();
+      expect(marker.onScreenshotPlotted).not.toHaveBeenCalled();
+      marker.confirmedMapId.value = 'another-map';
+      marker.loading.value = false;
+      await nextTick();
+      expect(marker.onScreenshotPlotted).not.toHaveBeenCalled();
+      marker.confirmedMapId.value = 'ground-zero';
+      await nextTick();
+      expect(marker.onScreenshotPlotted).toHaveBeenCalledExactlyOnceWith(marker.position.value);
     } finally {
       marker.scope.stop();
     }

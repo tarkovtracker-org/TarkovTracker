@@ -22,6 +22,7 @@ const raidState = reactive({
   folderStorageError: null as 'remember' | 'forget' | null,
 });
 const raidPosition = shallowRef<RaidPositionSession['position']['value']>(null);
+const cleanupStatus = ref<'off' | 'authorizing' | 'active' | 'error'>('off');
 const mockSession: RaidPositionSession = {
   supported: computed(() => raidState.supported),
   status: computed(() => raidState.status),
@@ -34,6 +35,10 @@ const mockSession: RaidPositionSession = {
   setFollow: vi.fn(),
   autoSwitchMode: computed(() => raidState.autoSwitchMode),
   setAutoSwitchMode: vi.fn(),
+  screenshotCleanupStatus: cleanupStatus,
+  enableScreenshotCleanup: vi.fn(),
+  disableScreenshotCleanup: vi.fn(),
+  onScreenshotPlotted: vi.fn(),
   resetPosition: vi.fn(),
   startRaidAt: vi.fn(),
   scopeToMap: vi.fn(),
@@ -107,6 +112,7 @@ describe('RaidPositionSettingsCard', () => {
     raidState.needsPermissionClick = false;
     raidState.folderStorageBusy = false;
     raidState.folderStorageError = null;
+    cleanupStatus.value = 'off';
     vi.clearAllMocks();
   });
   it('renders nothing when unsupported or session is absent', () => {
@@ -119,6 +125,30 @@ describe('RaidPositionSettingsCard', () => {
     const unsupported = createWrapper();
     expect(unsupported.find('[data-testid="raid-position-settings"]').exists()).toBe(false);
     unsupported.unmount();
+  });
+  it('requires an explicit permanent-deletion click while watching', async () => {
+    raidState.status = 'watching';
+    const wrapper = createWrapper();
+    const click = async (key: string) => {
+      const button = wrapper.findAll('button').find((candidate) => candidate.text() === key);
+      expect(button).toBeDefined();
+      await button!.trigger('click');
+    };
+    const prefix = 'settings.raid_position.cleanup.';
+    expect(wrapper.text()).toContain(prefix + 'off');
+    await click(prefix + 'setup');
+    expect(wrapper.text()).toContain(prefix + 'warning');
+    expect(mockSession.enableScreenshotCleanup).not.toHaveBeenCalled();
+    await click('common.cancel');
+    expect(wrapper.text()).not.toContain(prefix + 'warning');
+    await click(prefix + 'setup');
+    await click(prefix + 'enable');
+    expect(mockSession.enableScreenshotCleanup).toHaveBeenCalledOnce();
+    cleanupStatus.value = 'active';
+    await wrapper.vm.$nextTick();
+    await click(prefix + 'disable');
+    expect(mockSession.disableScreenshotCleanup).toHaveBeenCalledTimes(2);
+    wrapper.unmount();
   });
   it('renders choose folder when unlinked and forwards watching controls when linked', async () => {
     const wrapper = createWrapper();
