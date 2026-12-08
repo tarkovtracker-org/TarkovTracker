@@ -15,8 +15,8 @@
     "@iconify-json/lucide": "^1.2.122",
     "@iconify-json/mdi": "^1.2.3",
     "@nuxt/image": "^2.0.0",
-    "@nuxt/ui": "^4.10.0",
-    "@nuxtjs/i18n": "^10.6.0",
+    "@nuxt/ui": "4.13.1",
+    "@nuxtjs/i18n": "10.7.0",
     "@nuxtjs/sitemap": "^8.3.2",
     "@pinia/nuxt": "^1.0.1",
     "@supabase/supabase-js": "2.120.0",
@@ -31,7 +31,7 @@
     "leaflet": "^1.9.4",
     "lru-cache": "^11.3.3",
     "mdast-util-from-markdown": "2.0.3",
-    "nuxt": "4.6.4",
+    "nuxt": "4.7.1",
     "ofetch": "^1.5.1",
     "parse5": "8.0.1",
     "pinia": "^4.0.2",
@@ -39,7 +39,7 @@
     "stripe": "^22.3.1",
     "vue": "^3.5.44",
     "vue-i18n": "catalog:",
-    "vue-router": "^5.2.0"
+    "vue-router": "5.6.0"
   },
   "devDependencies": {
     "@codecov/nuxt-plugin": "^2.0.1",

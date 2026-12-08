@@ -36,7 +36,17 @@ const mockState = reactive({
   prestigeStartedAt: 0,
   level: 20,
 });
+const mockRouter = vi.hoisted(() => ({
+  options: {},
+  replace: vi.fn(() => Promise.resolve()),
+  resolve: vi.fn(() => ({ href: '/' })),
+  beforeEach: vi.fn(),
+  beforeResolve: vi.fn(),
+  onError: vi.fn(),
+  afterEach: vi.fn(),
+}));
 mockNuxtImport('useNuxtApp', () => () => ({
+  $router: mockRouter,
   $supabase: {
     user: mockSupabaseUser,
   },
@@ -61,14 +71,7 @@ mockNuxtImport('useNuxtApp', () => () => ({
 mockNuxtImport('useToast', () => () => ({
   add: toastAddMock,
 }));
-mockNuxtImport('useRouter', () => () => ({
-  replace: vi.fn(() => Promise.resolve()),
-  resolve: vi.fn(() => ({ href: '/' })),
-  beforeEach: vi.fn(),
-  beforeResolve: vi.fn(),
-  onError: vi.fn(),
-  afterEach: vi.fn(),
-}));
+mockNuxtImport('useRouter', () => () => mockRouter);
 mockNuxtImport('useRuntimeConfig', () => () => ({
   app: {
     baseURL: '/',
