@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia';
 import { useProgressImportBlocked, useProgressImportClaim } from '@/composables/useGameModeSwitch';
+import { useRaidServerEndpoint } from '@/composables/useRaidServerEndpoint';
 import {
   useRememberedEftLogsFolder,
   type EftLogsDirectoryHandle,
@@ -102,6 +103,9 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
   const lastCheckedAt = ref<number | null>(null);
   const recentUpdates = ref<EftLogLiveRecentUpdate[]>([]);
   const currentRaid = shallowRef<EftLiveRaid | null>(null);
+  const serverDetailsEnabled = ref(false);
+  // Never return the raw ref from this store: it is not persistence, Pinia state or tab handoff.
+  const serverEndpoint = useRaidServerEndpoint(nuxtApp);
   let raidSessionName: string | null = null;
   const isLeaderTab = ref(false);
   const errorMessage = ref<string | null>(null);
@@ -158,7 +162,16 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
     const generation = watchGeneration;
     return () => generation === watchGeneration && ownsUser();
   }
+  function setServerDetailsEnabled(enabled: boolean) {
+    const canRead = isLeaderTab.value && folder.prefs.value.liveSyncEnabled;
+    const next = enabled && canRead;
+    if (serverDetailsEnabled.value === next) return;
+    serverDetailsEnabled.value = next;
+    serverEndpoint.value = null;
+    tailer?.setServerDetailsEnabled(next);
+  }
   function clearPending(resumeFrom: string | null = null) {
+    setServerDetailsEnabled(false);
     currentRaid.value = null;
     raidSessionName = null;
     tailer = null;
@@ -181,6 +194,7 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
           ? { raid: currentRaid.value, sessionName: raidSessionName }
           : null,
     });
+    if (serverDetailsEnabled.value) tailer.setServerDetailsEnabled(true);
   }
   function broadcast(payload: BroadcastPayload): void {
     try {
@@ -231,6 +245,7 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
     }
   }
   function stopWatching(): void {
+    setServerDetailsEnabled(false);
     currentRaid.value = null;
     raidSessionName = null;
     tailer?.resetRaid();
@@ -436,6 +451,7 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
     return true;
   }
   function reportTickFailure(error: unknown) {
+    setServerDetailsEnabled(false);
     logger.warn('[EftLogLiveSync] Tail tick failed:', error);
     if (error instanceof DOMException && error.name === 'NotAllowedError') {
       stopWatching();
@@ -497,6 +513,10 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
     holdForReview(result, 'unknown_mode');
     return false;
   }
+  function acceptServerEndpoint(reader: EftLogLiveTailer) {
+    serverEndpoint.value =
+      serverDetailsEnabled.value && currentRaid.value ? reader.getServerEndpoint() : null;
+  }
   async function processTick(handle: EftLogsDirectoryHandle, ownership: TickOwnership) {
     const { ownsSession } = ownership;
     status.value = 'syncing';
@@ -509,7 +529,11 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
       knownTaskIds: knownTaskIds?.length ? knownTaskIds : undefined,
     });
     if (!ownsSession()) return discardCancelledRead(activeTailer, result.sessionName);
-    if (!acceptTickResult(result)) return;
+    if (!acceptTickResult(result)) {
+      setServerDetailsEnabled(false);
+      return;
+    }
+    acceptServerEndpoint(activeTailer);
     await flushEvents(ownership);
     if (!ownsSession()) return;
     status.value = folder.prefs.value.liveSyncEnabled ? 'watching' : 'paused';
@@ -840,6 +864,8 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
     lastSyncedAt,
     recentUpdates,
     currentRaid,
+    serverDetailsEnabled: computed(() => serverDetailsEnabled.value),
+    setServerDetailsEnabled,
     isLeaderTab,
     errorMessage,
     folderBusy,

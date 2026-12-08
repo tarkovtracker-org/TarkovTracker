@@ -83,11 +83,54 @@ describe('live raid detection', () => {
     const now = vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-12-07T10:00:05Z'));
     try {
       const tailer = createEftLogLiveTailer();
-      return { application, notifications, root, tick: () => tailer.tick(root) };
+      return { application, notifications, root, tailer, tick: () => tailer.tick(root) };
     } finally {
       now.mockRestore();
     }
   }
+  const serverCandidate = line(
+    10,
+    'TRACE-NetworkGameCreate profileStatus: Status: Busy, Ip: 198.51.100.42, Port: 31337, Location: bigmap, RaidMode: Online, shortId: ABC123'
+  );
+  function enableServerDetails(tailer: ReturnType<typeof createEftLogLiveTailer>) {
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-12-07T10:00:06Z'));
+    tailer.setServerDetailsEnabled(true);
+    clock.mockRestore();
+  }
+  it('never exposes a server endpoint when disabled or before a confirmed raid', async () => {
+    const { application, tick, tailer } = setup(serverCandidate + started);
+    await tick();
+    expect(tailer.getServerEndpoint()).toBeNull();
+    enableServerDetails(tailer);
+    application.content += line(13, 'GameStopped');
+    application.content += serverCandidate
+      .replace('10:00:10', '10:00:14')
+      .replace('ABC123', 'XYZ456');
+    await tick();
+    expect(tailer.getServerEndpoint()).toBeNull();
+  });
+  it('keeps an opt-in server endpoint out of shared raid state and clears it at raid end', async () => {
+    const { application, notifications, tick, tailer } = setup(serverCandidate);
+    enableServerDetails(tailer);
+    await tick();
+    application.content += started;
+    const result = await tick();
+    expect(result.currentRaid?.raidId).toBe('ABC123');
+    expect(JSON.stringify(result)).not.toContain('198.51.100.42');
+    expect(tailer.getServerEndpoint()).toEqual({ ip: '198.51.100.42', port: 31337 });
+    notifications.content += line(13, 'Got notification | UserMatchOver', 'push-notifications');
+    notifications.content += '{"shortId":"ABC123"}\n';
+    await tick();
+    expect(tailer.getServerEndpoint()).toBeNull();
+  });
+  it('clears an active endpoint immediately when disabled', async () => {
+    const { tailer, tick } = setup(serverCandidate + started);
+    enableServerDetails(tailer);
+    await tick();
+    expect(tailer.getServerEndpoint()).not.toBeNull();
+    tailer.setServerDetailsEnabled(false);
+    expect(tailer.getServerEndpoint()).toBeNull();
+  });
   it('uses only complete live records and clears only for the matching raid end', async () => {
     const { application, notifications, tick } = setup('');
     expect((await tick()).currentRaid).toBeNull();
