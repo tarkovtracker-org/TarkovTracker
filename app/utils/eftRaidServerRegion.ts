@@ -79,7 +79,7 @@ export function decodeRaidServerRegionIndex(bytes: Uint8Array) {
     return null;
   };
 }
-async function readBoundedIndex(response: ReadableStream<Uint8Array>) {
+async function readBoundedIndex(response: ReadableStream<BufferSource>) {
   const reader = response.pipeThrough(new DecompressionStream('gzip')).getReader();
   const bytes = new Uint8Array(MAX_RANGE_BYTES);
   let length = 0;

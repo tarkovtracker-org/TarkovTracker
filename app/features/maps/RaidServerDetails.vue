@@ -93,7 +93,11 @@
     revealed.value = false;
     copyStatus.value = '';
   }
-  useEventListener('visibilitychange', resetRevealWhenHidden);
+  useEventListener(
+    import.meta.client ? document : undefined,
+    'visibilitychange',
+    resetRevealWhenHidden
+  );
   useEventListener('pagehide', closeDetails);
   onBeforeUnmount(closeDetails);
   watch(
