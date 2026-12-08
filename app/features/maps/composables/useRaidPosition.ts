@@ -4,6 +4,12 @@ import {
   type ScreenshotDirectory,
 } from '@/features/maps/composables/useRememberedRaidFolder';
 import {
+  createRaidScreenshotProof,
+  matchesRaidScreenshotProof,
+  type RaidScreenshotHandoff,
+  type RaidScreenshotIdentity,
+} from '@/features/maps/utils/raidScreenshotHandoff';
+import {
   parseRaidScreenshotPosition,
   type RaidScreenshotPosition,
 } from '@/features/maps/utils/raidScreenshotPosition';
@@ -25,6 +31,9 @@ interface ScreenshotSession {
   pollInterval: number;
   cancelled: boolean;
 }
+type ScreenshotReceipt = Pick<RaidScreenshotHandoff, 'capturedAt' | 'proof'>;
+// Private capture identity is bound to the point only for this document's lifetime.
+const screenshotIdentities = new WeakMap<RaidPosition, RaidScreenshotIdentity>();
 const POLL_INTERVAL_MS = 500;
 const LARGE_FOLDER_INTERVAL_MS = 1500;
 const LARGE_FOLDER_SIZE = 1000;
@@ -46,9 +55,11 @@ async function readNewScreenshot(
   position: RaidScreenshotPosition
 ): Promise<RaidPosition | null> {
   try {
-    const { lastModified: capturedAt } = await file.getFile();
+    const { lastModified: capturedAt, size } = await file.getFile();
     session.currentNames.add(file.name);
-    return { ...position, capturedAt };
+    const point = { ...position, capturedAt };
+    screenshotIdentities.set(point, { name: file.name, size, capturedAt });
+    return point;
   } catch {
     // A file can still be writing. Leave it unprocessed so the next scan can retry it.
     return null;
@@ -84,6 +95,44 @@ async function scanScreenshots(session: ScreenshotSession, latest: RaidPosition 
   [session.seen, session.currentNames] = [session.currentNames, session.seen];
   session.pollInterval = count >= LARGE_FOLDER_SIZE ? LARGE_FOLDER_INTERVAL_MS : POLL_INTERVAL_MS;
   return latest;
+}
+async function findScreenshotAt(directory: ScreenshotDirectory, receipt: ScreenshotReceipt) {
+  let result: RaidPosition | null = null;
+  for await (const entry of directory.values()) {
+    const position = await readScreenshotAt(entry, receipt);
+    if (!position) continue;
+    if (result) return null;
+    result = position;
+  }
+  return result;
+}
+async function readScreenshotAt(entry: FileSystemHandle, receipt: ScreenshotReceipt) {
+  if (!isScreenshot(entry)) return null;
+  const position = parseRaidScreenshotPosition(entry.name);
+  if (!position) return null;
+  const { lastModified: capturedAt, size } = await entry.getFile();
+  if (!(await matchesScreenshot(entry.name, size, capturedAt, receipt))) return null;
+  return { ...position, capturedAt };
+}
+async function matchesScreenshot(
+  name: string,
+  size: number,
+  capturedAt: number,
+  receipt: ScreenshotReceipt
+) {
+  return (
+    capturedAt === receipt.capturedAt &&
+    matchesRaidScreenshotProof({ name, size, capturedAt }, receipt.proof)
+  );
+}
+async function captureScreenshotProof(point: RaidPosition) {
+  const identity = screenshotIdentities.get(point);
+  if (!identity) return;
+  try {
+    return await createRaidScreenshotProof(identity);
+  } catch {
+    // If Web Crypto is unavailable, leave the map open without restoring the marker.
+  }
 }
 export function useRaidPosition() {
   const supported = useSupported(() => typeof getScreenshotPicker() === 'function');
@@ -171,11 +220,24 @@ export function useRaidPosition() {
       void scan(current);
     }, delay);
   }
+  async function restoreScreenshotAt(receipt: ScreenshotReceipt, ownsHandoff: () => boolean) {
+    const current = session;
+    if (!current || position.value) return;
+    try {
+      const point = await findScreenshotAt(current.directory, receipt);
+      const canRestore = () => session === current && !position.value && ownsHandoff();
+      // Never publish via the new-capture path: restored files are not eligible for cleanup.
+      if (point && canRestore()) position.value = point;
+    } catch {
+      // A missing or unreadable file is not safe to restore.
+    }
+  }
   async function scan(current: ScreenshotSession) {
     scanning = current;
     try {
       const latest = await scanScreenshots(current, position.value);
-      if (session === current) position.value = positionSince(latest, current.captureSince);
+      const fresh = positionSince(latest, current.captureSince);
+      if (session === current && fresh) position.value = fresh;
     } catch (error) {
       if (session === current) handleScanFailure(error, current.directory);
     } finally {
@@ -336,6 +398,8 @@ export function useRaidPosition() {
     pickingFolder,
     folderPickerError,
     position,
+    restoreScreenshotAt,
+    captureScreenshotProof,
     follow,
     setFollow,
     autoSwitchMode,
@@ -358,7 +422,10 @@ export function useRaidPosition() {
     forgetFolder,
   };
 }
-export type RaidPositionSession = ReturnType<typeof useRaidPosition> & {
+export type RaidPositionSession = Omit<
+  ReturnType<typeof useRaidPosition>,
+  'restoreScreenshotAt' | 'captureScreenshotProof'
+> & {
   confirmedMapId?: Ref<string | undefined>;
   confirmedMapName?: Ref<string | null>;
 };

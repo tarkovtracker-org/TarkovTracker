@@ -1,10 +1,13 @@
+import { webcrypto } from 'node:crypto';
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, nextTick, ref, shallowRef } from 'vue';
 import { useRaidPosition } from '@/features/maps/composables/useRaidPosition';
+import { createRaidScreenshotProof } from '@/features/maps/utils/raidScreenshotHandoff';
 import { parseRaidScreenshotPosition } from '@/features/maps/utils/raidScreenshotPosition';
 import { provideAppRaidPosition, useAppRaidPosition } from '@/shell/useAppRaidPosition';
 import { STORAGE_KEYS } from '@/utils/storageKeys';
+import type { RaidPositionSession } from '@/features/maps/composables/useRaidPosition';
 import type { ScreenshotDirectory } from '@/features/maps/composables/useRememberedRaidFolder';
 vi.mock('@/stores/useEftLogLiveSyncStore', () => ({
   useEftLogLiveSyncStore: () => ({ currentRaid: null }),
@@ -93,7 +96,7 @@ describe('read-only raid position session', () => {
   } as unknown as ScreenshotDirectory;
   const picker = vi.fn(async () => screenshots);
   function fakeFile(name: string, lastModified = Date.now()) {
-    return { kind: 'file', name, getFile: vi.fn(async () => ({ lastModified })) };
+    return { kind: 'file', name, getFile: vi.fn(async () => ({ lastModified, size: 200 })) };
   }
   function mountSession() {
     return mount(
@@ -116,6 +119,7 @@ describe('read-only raid position session', () => {
     queryPermission.mockReset().mockResolvedValue('prompt');
     requestPermission.mockReset().mockResolvedValue('granted');
     vi.stubGlobal('showDirectoryPicker', picker);
+    vi.stubGlobal('crypto', webcrypto);
     vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
     wrapper = mountSession();
     await nextTick();
@@ -126,11 +130,44 @@ describe('read-only raid position session', () => {
     vi.unstubAllGlobals();
     vi.useRealTimers();
   });
+  it('restores only a unique matching file after document navigation and keeps it across scans', async () => {
+    const mtime = Date.now() - 500;
+    entries.push(fakeFile(firstName, mtime), fakeFile(secondName, mtime + 1));
+    await session.start();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(session.position.value).toBeNull();
+    const proof = await createRaidScreenshotProof({
+      name: firstName,
+      capturedAt: mtime,
+      size: 200,
+    });
+    await session.restoreScreenshotAt({ capturedAt: mtime, proof }, () => true);
+    expect(session.position.value).toMatchObject({ x: -31.94, capturedAt: mtime });
+    await vi.advanceTimersByTimeAsync(500);
+    expect(session.position.value).toMatchObject({ x: -31.94, capturedAt: mtime });
+  });
+  it('keeps the map clear when another screenshot replaced the original at the same timestamp', async () => {
+    const mtime = Date.now() - 500;
+    const original = fakeFile(firstName, mtime);
+    entries.push(fakeFile(secondName, mtime));
+    await session.start();
+    await vi.advanceTimersByTimeAsync(0);
+    const proof = await createRaidScreenshotProof({
+      name: firstName,
+      capturedAt: mtime,
+      size: 200,
+    });
+    await session.restoreScreenshotAt({ capturedAt: mtime, proof }, () => true);
+    expect(session.position.value).toBeNull();
+    entries = [original];
+    await session.restoreScreenshotAt({ capturedAt: mtime, proof }, () => false);
+    expect(session.position.value).toBeNull();
+  });
   it('keeps one connected session across map-page remounts and clears a different map', async () => {
     wrapper.unmount();
     const mapMounted = ref(true);
     const currentMap = ref('map-a');
-    const sessions: Array<ReturnType<typeof useRaidPosition>> = [];
+    const sessions: RaidPositionSession[] = [];
     const MapPage = defineComponent({
       setup() {
         const view = useAppRaidPosition();
@@ -324,8 +361,8 @@ describe('read-only raid position session', () => {
     expect(session.follow.value).toBe(false);
   });
   it('stops reading later files as soon as the current session ends', async () => {
-    const pendingMetadata = Promise.withResolvers<{ lastModified: number }>();
     const first = fakeFile(firstName);
+    const pendingMetadata = Promise.withResolvers<Awaited<ReturnType<typeof first.getFile>>>();
     const second = fakeFile(secondName);
     first.getFile.mockReturnValueOnce(pendingMetadata.promise);
     entries.push(first, second);
@@ -333,7 +370,7 @@ describe('read-only raid position session', () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(first.getFile).toHaveBeenCalledOnce();
     session.stop();
-    pendingMetadata.resolve({ lastModified: Date.now() + 1 });
+    pendingMetadata.resolve({ lastModified: Date.now() + 1, size: 200 });
     await vi.advanceTimersByTimeAsync(1);
     expect(second.getFile).not.toHaveBeenCalled();
     expect(session.position.value).toBeNull();

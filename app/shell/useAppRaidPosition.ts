@@ -3,6 +3,8 @@ import {
   type RaidPositionSession,
 } from '@/features/maps/composables/useRaidPosition';
 import { resolveRaidMap } from '@/features/maps/utils/raidMapFollow';
+import { useRaidMapNavigation } from '@/shell/useRaidMapNavigation';
+import { useRaidScreenshotHandoff } from '@/shell/useRaidScreenshotHandoff';
 import { useEftLogLiveSyncStore } from '@/stores/useEftLogLiveSyncStore';
 import { useMetadataStore } from '@/stores/useMetadata';
 const key = Symbol('app-raid-position');
@@ -27,6 +29,11 @@ export function provideAppRaidPosition() {
     { flush: 'sync' }
   );
   watch(() => metadata.currentGameMode, session.resetPosition, { flush: 'sync' });
+  const supabase = useNuxtApp().$supabase;
+  watch(() => supabase?.user.id, session.resetPosition, { flush: 'sync' });
+  const router = useRouter();
+  const prepareDashboardNavigation = useRaidScreenshotHandoff(router, session, metadata, supabase);
+  useRaidMapNavigation(router, session, () => liveLogs.currentRaid, prepareDashboardNavigation);
   return session;
 }
 export function useOptionalAppRaidPosition() {

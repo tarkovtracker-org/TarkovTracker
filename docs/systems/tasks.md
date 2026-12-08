@@ -71,10 +71,15 @@ Pick the raid map manually or opt into **Auto-switch map** under **In-raid posit
 app-bar Live Sync popover, or Settings → Imports. Live Log Sync must be connected to detect the map
 from a confirmed raid start. Choose to switch at the start or on the next in-raid screenshot, which
 also requires the Screenshots folder. Both the app bar and Settings surface readiness hints when the
-chosen mode needs an inactive watcher. It updates only the Maps view, leaves other pages alone, and
-catches up when the tab is visible. Map detection uses the game's location or scene path from the
-already-loaded catalog; screenshots are used only for the position. No logs, images, or coordinates
-are uploaded for this feature.
+chosen mode needs an inactive watcher. It opens the raid map from Dashboard or switches the selected
+map in Maps. Other pages stay put, and the watcher catches up when the tab is visible. Map detection
+uses the game's location or scene path from the already-loaded catalog; screenshots are used only
+for the position. When Dashboard must open Maps in a new document to protect replay privacy,
+the same tab briefly keeps a one-time capture timestamp, a salted local file fingerprint, and its
+map/account/mode scope. Maps waits for a confirmed local account state, then re-reads that one
+capture only if the remembered folder is still authorized and the file fingerprint matches.
+The cursor expires after 30 seconds and contains no screenshot name or coordinates.
+No logs, images, or coordinates are uploaded for this feature.
 The **You** marker shows the position and heading from the last detected in-game screenshot. Its halo pulses when motion is enabled. Follow mode centers the map
 and switches floors when the position matches one selectable floor. Inline and fullscreen maps
 share the same session.

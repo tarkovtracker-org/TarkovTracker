@@ -28,6 +28,8 @@ export interface SupabasePlugin {
   client: SupabaseClient;
   user: SupabaseUser;
   isOfflineMode: boolean;
+  /** A successful local session read or definitive auth event has applied the current owner. */
+  readonly sessionHydrated: boolean;
   signInWithOAuth: (
     provider: 'twitch' | 'discord' | 'google' | 'github',
     options?: { skipBrowserRedirect?: boolean; redirectTo?: string }

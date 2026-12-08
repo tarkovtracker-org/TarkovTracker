@@ -560,7 +560,6 @@
     meetsMapReputationMinimum,
     type MapTaskVisibilityActions,
   } from '@/features/maps/utils/mapTaskVisibility';
-  import { raidMapTrigger } from '@/features/maps/utils/raidMapFollow';
   import { useTaskFilters } from '@/features/tasks/composables/useTaskFilters';
   import {
     resolveEffectiveSecondaryView,
@@ -589,7 +588,6 @@
   } from '@/features/tasks/traderTaskGroups';
   import TraderTaskSections from '@/features/tasks/TraderTaskSections.vue';
   import { useAppRaidPosition } from '@/shell/useAppRaidPosition';
-  import { useEftLogLiveSyncStore } from '@/stores/useEftLogLiveSyncStore';
   import { useMetadataStore } from '@/stores/useMetadata';
   import { usePreferencesStore } from '@/stores/usePreferences';
   import { useProgressStore } from '@/stores/useProgress';
@@ -1127,30 +1125,7 @@
     preferencesStore.setHideCompletedMapObjectives(!getHideCompletedMapObjectives.value);
   };
   const router = useRouter();
-  const taskRouteSync = useTaskRouteSync({ maps, traders: sortedTraders });
-  const liveLogs = import.meta.client ? useEftLogLiveSyncStore() : undefined;
-  const detectedRaidMap = computed(() => raidPosition?.confirmedMapId?.value);
-  const canFollowRaidMap = computed(
-    () => Boolean(mapRaidPosition.value) && !taskRouteSync.isSyncingFromRoute.value
-  );
-  const raidMapSelection = computed(() => {
-    const raid = liveLogs?.currentRaid;
-    if (!raidPosition || !raid || !canFollowRaidMap.value) return null;
-    return raidMapTrigger(
-      raidPosition.autoSwitchMode.value,
-      raid,
-      raidPosition.position.value?.capturedAt
-    );
-  });
-  watch(
-    [raidMapSelection, detectedRaidMap],
-    ([trigger, mapId]) => {
-      if (!trigger || !mapId || !raidPosition?.consumeMapTrigger(trigger)) return;
-      raidPosition.scopeToMap(mapId, true);
-      preferencesStore.setTaskMapView(mapId);
-    },
-    { immediate: true, flush: 'post' }
-  );
+  useTaskRouteSync({ maps, traders: sortedTraders });
   const { dataLoading, switchMode, switchModeError } = useGameModeSwitch();
   const linkedTaskId = computed(() => getQueryString(route.query.task));
   const catalogMode = computed(() => {
