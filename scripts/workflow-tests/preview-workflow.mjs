@@ -56,7 +56,7 @@ function assertTrustedBoundary(workflow) {
   assert.match(smoke, /PREVIEW_URL: \$\{\{ needs\.deploy\.outputs\.url \}\}/);
   assert.match(
     smoke,
-    /uses: \.\/\.github\/actions\/setup-project\n {8}with:\n {10}prepare-nuxt: 'false'\n {6}- name: Install pinned browser/
+    /^ {6}- uses: \.\/\.github\/actions\/setup-project\n {8}with:\n {10}prepare-nuxt: 'false'\n {6}- name: Install pinned browser/m
   );
   assert.match(smoke, /playwright test --config scripts\/preview\/smoke\/playwright\.config\.mjs/);
   assert.match(workflowStep(smoke, 'Retain smoke evidence'), /retention-days: 30/);
@@ -182,6 +182,12 @@ test('tampering with the controller boundary is detected', () => {
     ['[ "$PREVIEW_BRANCH" != "main" ]', 'true'],
     ['name: ${{ needs.plan.outputs.environment }}', 'name: preview'],
     ["prepare-nuxt: 'false'", "prepare-nuxt: 'true'"],
+    [
+      '      - uses: ./.github/actions/setup-project\n        with:',
+      '      - uses: ./.github/actions/setup-project\n' +
+        '      - uses: ./.github/actions/other\n' +
+        '        # uses: ./.github/actions/setup-project\n        with:',
+    ],
   ];
   for (const [before, after] of mutations) {
     const changed = workflow.replace(before, after);
