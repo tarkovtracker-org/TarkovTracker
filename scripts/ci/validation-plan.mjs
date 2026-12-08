@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { isDeepStrictEqual } from 'node:util';
 import { formatterOnlyChange, formatterPaths } from './formatter-validation.mjs';
 import { gitExecutable } from './validation-tools.mjs';
 // `security` (dependency audit, Gitleaks, CodeQL through the reusable workflow) reports on every
@@ -328,25 +329,30 @@ function unexpectedJobsError(needs) {
 function classifierError(needs) {
   return needs.changes?.result === 'success' ? null : 'Classifier did not succeed';
 }
+const fullProfileError = 'Full validation is required for pushes and manual dispatches';
+const fullProfileErrors = new Map([
+  ['push', fullProfileError],
+  ['workflow_dispatch', fullProfileError],
+]);
+function eventProfileError(plan, eventName) {
+  if (eventName === 'pull_request') return null;
+  if (plan.supabaseScoped === true) return 'Missing or invalid validation plan';
+  return plan.full ? null : fullProfileErrors.get(eventName);
+}
+function databaseProfile({ full, previewRequired, supabaseScoped, jobs } = {}) {
+  return [full, previewRequired, supabaseScoped === true, jobs?.toSorted()];
+}
+function databaseSkipError(plan, eventName, trustedPrPlan) {
+  if (eventName !== 'pull_request' || plan.jobs.includes('supabase-db')) return null;
+  return isDeepStrictEqual(databaseProfile(plan), databaseProfile(trustedPrPlan))
+    ? null
+    : 'Supabase database skip requires matching trusted PR change evidence';
+}
 export function aggregateResults(plan, needs, eventName, trustedPrPlan) {
-  if (!isValidPlan(plan) || (plan.supabaseScoped === true && eventName !== 'pull_request')) {
-    return ['Missing or invalid validation plan'];
-  }
-  if (['push', 'workflow_dispatch'].includes(eventName) && !plan.full) {
-    return ['Full validation is required for pushes and manual dispatches'];
-  }
-  if (eventName === 'pull_request' && !plan.jobs.includes('supabase-db')) {
-    const matchesTrustedPlan =
-      trustedPrPlan &&
-      plan.full === trustedPrPlan.full &&
-      plan.previewRequired === trustedPrPlan.previewRequired &&
-      (plan.supabaseScoped === true) === (trustedPrPlan.supabaseScoped === true) &&
-      plan.jobs.length === trustedPrPlan.jobs.length &&
-      trustedPrPlan.jobs.every((job) => plan.jobs.includes(job));
-    if (!matchesTrustedPlan) {
-      return ['Supabase database skip requires matching trusted PR change evidence'];
-    }
-  }
+  if (!isValidPlan(plan)) return ['Missing or invalid validation plan'];
+  const planError =
+    eventProfileError(plan, eventName) ?? databaseSkipError(plan, eventName, trustedPrPlan);
+  if (planError) return [planError];
   return [
     ...fullJobs.map((job) => jobOutcomeError(plan, needs, job)),
     classifierError(needs),
