@@ -90,7 +90,6 @@ jobs:
         with:
           script: |
             const labels = context.payload.pull_request.labels.map(({ name }) => name);
-            const labelMatch = labels.includes('performance') || labels.includes('ui');
             const files = await github.paginate(github.rest.pulls.listFiles, {
               owner: context.repo.owner,
               repo: context.repo.repo,
@@ -100,7 +99,14 @@ jobs:
             // Keep the test exclusions aligned with the ui rules in .github/labeler.yml.
             const uiRoot = /^app\/(?:components|features)\//;
             const testFile = /\/__tests__\/|\.(?:test|spec)\.(?:[cm]?[jt]s|[jt]sx)$/;
-            const pathMatch = files.some(({ filename }) =>
+            const paths = files.flatMap(({ filename, previous_filename }) =>
+              previous_filename ? [filename, previous_filename] : [filename]
+            );
+            const testOnly = files.length > 0 && files.length < 3000 &&
+              paths.every((filename) => testFile.test(filename));
+            // A previously auto-applied UI label can remain after the diff becomes test-only.
+            const labelMatch = labels.includes('performance') || (labels.includes('ui') && !testOnly);
+            const pathMatch = paths.some((filename) =>
               filename === '.github/lighthouserc.json' ||
               filename === '.github/workflows/pr-checks.yml' ||
               (uiRoot.test(filename) && !testFile.test(filename))

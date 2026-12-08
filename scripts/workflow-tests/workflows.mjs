@@ -35,7 +35,7 @@ async function lighthouseScope(filenames, labels = []) {
     rest: { pulls: { listFiles } },
     paginate: async (method) => {
       assert.equal(method, listFiles);
-      return filenames.map((filename) => ({ filename }));
+      return filenames.map((file) => (typeof file === 'string' ? { filename: file } : file));
     },
   };
   const outputs = [];
@@ -48,13 +48,23 @@ test('Lighthouse skips test-only component and feature changes', async () => {
   for (const file of uiTestFiles) assert.equal(await lighthouseScope([file]), 'false', file);
   assert.equal(await lighthouseScope(uiTestFiles), 'false');
 });
+test('a stale UI label cannot opt a test-only PR into Lighthouse', async () => {
+  assert.equal(await lighthouseScope(uiTestFiles, ['ui']), 'false');
+  assert.equal(await lighthouseScope(uiTestFiles, ['ui', 'performance']), 'true');
+  assert.equal(await lighthouseScope(['app/pages/settings.test.ts'], ['ui']), 'false');
+  assert.equal(await lighthouseScope(['app/pages/settings.vue'], ['ui']), 'true');
+  assert.equal(
+    await lighthouseScope([
+      { filename: 'app/components/Badge.test.ts', previous_filename: 'app/components/Badge.vue' },
+    ]),
+    'true'
+  );
+});
 test('Lighthouse keeps mixed UI changes, config changes, and label overrides in scope', async () => {
   for (const file of [...uiFiles, '.github/lighthouserc.json', prChecks]) {
     assert.equal(await lighthouseScope([...uiTestFiles, file]), 'true', file);
   }
-  for (const label of ['ui', 'performance']) {
-    assert.equal(await lighthouseScope(uiTestFiles, [label]), 'true', label);
-  }
+  assert.equal(await lighthouseScope(uiTestFiles, ['performance']), 'true');
   const job = jobBlock(read(prChecks), 'lighthouse');
   assert.match(job, /github\.event\.pull_request\.head\.repo\.full_name == github\.repository &&/);
   assert.match(job, /needs\.lighthouse-scope\.outputs\.run_lighthouse == 'true'/);
