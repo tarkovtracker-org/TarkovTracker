@@ -328,9 +328,24 @@ function unexpectedJobsError(needs) {
 function classifierError(needs) {
   return needs.changes?.result === 'success' ? null : 'Classifier did not succeed';
 }
-export function aggregateResults(plan, needs, eventName) {
+export function aggregateResults(plan, needs, eventName, trustedPrPlan) {
   if (!isValidPlan(plan) || (plan.supabaseScoped === true && eventName !== 'pull_request')) {
     return ['Missing or invalid validation plan'];
+  }
+  if (['push', 'workflow_dispatch'].includes(eventName) && !plan.full) {
+    return ['Full validation is required for pushes and manual dispatches'];
+  }
+  if (eventName === 'pull_request' && !plan.jobs.includes('supabase-db')) {
+    const matchesTrustedPlan =
+      trustedPrPlan &&
+      plan.full === trustedPrPlan.full &&
+      plan.previewRequired === trustedPrPlan.previewRequired &&
+      (plan.supabaseScoped === true) === (trustedPrPlan.supabaseScoped === true) &&
+      plan.jobs.length === trustedPrPlan.jobs.length &&
+      trustedPrPlan.jobs.every((job) => plan.jobs.includes(job));
+    if (!matchesTrustedPlan) {
+      return ['Supabase database skip requires matching trusted PR change evidence'];
+    }
   }
   return [
     ...fullJobs.map((job) => jobOutcomeError(plan, needs, job)),

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -15,6 +15,7 @@ import {
 import { gitExecutable } from '../ci/validation-tools.mjs';
 import { toolingPaths } from './helpers/queue-preview-scope.mjs';
 const cli = resolve('scripts/ci/validate-changes.mjs');
+const resultCli = resolve('scripts/ci/check-ci-result.mjs');
 const reducedDocsJobs = ['lint-format', 'systems-drift', 'security'];
 const reducedPreviewJobs = ['lint-format', 'systems-drift', 'security', 'validate'];
 const frontendPath = 'app/features/tasks/TaskRow.vue';
@@ -35,10 +36,10 @@ test('only complete approved frontend PRs omit Supabase DB from the full job set
   assert.equal(plan.previewRequired, true);
   assert.deepEqual(plan.jobs, frontendJobs);
   const needs = passingNeeds(plan);
-  assert.deepEqual(aggregateResults(plan, needs, 'pull_request'), []);
+  assert.deepEqual(aggregateResults(plan, needs, 'pull_request', plan), []);
   for (const result of ['success', 'failure', 'cancelled', undefined]) {
     assert.deepEqual(
-      aggregateResults(plan, { ...needs, 'supabase-db': { result } }, 'pull_request'),
+      aggregateResults(plan, { ...needs, 'supabase-db': { result } }, 'pull_request', plan),
       ['supabase-db: expected skipped, received ' + String(result)]
     );
   }
@@ -456,6 +457,56 @@ function queueCli(f, head, extra = []) {
     )
   );
 }
+test('trusted CI Result verifies a PR database skip against the event revisions', (t) => {
+  const f = queueGit(t);
+  mkdirSync(join(f.cwd, 'app/features/tasks'), { recursive: true });
+  writeFileSync(join(f.cwd, frontendPath), 'changed Vue component');
+  f.git('add', '.');
+  f.git('-c', 'core.hooksPath=/dev/null', 'commit', '-qm', 'Vue change');
+  const frontendHead = f.git('rev-parse', 'HEAD');
+  writeFileSync(join(f.cwd, 'app.ts'), 'changed shared code');
+  f.git('add', '.');
+  f.git('-c', 'core.hooksPath=/dev/null', 'commit', '-qm', 'Shared change');
+  const mixedHead = f.git('rev-parse', 'HEAD');
+  const frontendPlan = classifyPaths([frontendPath], { pullRequest: true });
+  const docsPlan = classifyPaths(['docs/guide.md'], { pullRequest: true });
+  const run = (head, plan, event = 'pull_request', cwd = f.cwd) =>
+    spawnSync(process.execPath, [resultCli], {
+      cwd,
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        GITHUB_EVENT_NAME: event,
+        CI_PR_BASE_SHA: f.base,
+        CI_PR_HEAD_SHA: head,
+        VALIDATION_PLAN: JSON.stringify(plan),
+        CI_NEEDS: JSON.stringify(passingNeeds(plan)),
+      },
+    });
+  const allowed = run(frontendHead, frontendPlan);
+  assert.equal(allowed.status, 0, allowed.stderr);
+  const trusted = queueGit(t);
+  trusted.git('remote', 'add', 'origin', f.cwd);
+  trusted.git('fetch', '-q', '--depth', '1', 'origin', f.base);
+  assert.equal(trusted.git('rev-parse', '--is-shallow-repository'), 'true');
+  const fetched = run(frontendHead, frontendPlan, 'pull_request', trusted.cwd);
+  assert.equal(fetched.status, 0, fetched.stderr);
+  assert.equal(trusted.git('rev-parse', 'HEAD'), trusted.base);
+  for (const [head, plan] of [
+    [mixedHead, frontendPlan],
+    [mixedHead, docsPlan],
+    ['', frontendPlan],
+  ]) {
+    const result = run(head, plan);
+    assert.equal(result.status, 1, result.stdout + result.stderr);
+    assert.match(result.stderr, /database skip requires matching trusted PR change evidence/i);
+  }
+  for (const event of ['push', 'workflow_dispatch']) {
+    const result = run(frontendHead, docsPlan, event);
+    assert.equal(result.status, 1, result.stdout + result.stderr);
+    assert.match(result.stderr, /full validation is required/i);
+  }
+});
 test('queue CLI uses the complete exact parent delta, supports additions/deletions and fails closed on stale evidence', (t) => {
   const f = queueGit(t);
   writeFileSync(join(f.cwd, 'docs/added.md'), 'added');

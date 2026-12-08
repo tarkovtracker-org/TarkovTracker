@@ -90,7 +90,8 @@ CodeQL) is selected on every CI run. See the [workflow inventory](../../.github/
   approved Vue or CSS file under `app/assets/`, `app/components/`, `app/features/`,
   `app/layouts/`, `app/pages/`, or `app/shell/`. Mixed frontend and other changes select the DB
   job. Empty, unreadable, or malformed diffs select full validation, workflow linting, and a
-  preview.
+  preview. Before accepting a PR database skip, CI Result independently recomputes the plan
+  from the event's exact base and head Git commits.
 - Queue reuse requires a successful source PR `Supabase DB` job. A queued frontend change whose PR
   skipped it runs full validation.
 - Missing classifier output or selected jobs that fail, cancel, or unexpectedly skip fail CI Result.
@@ -264,8 +265,8 @@ checkout stays pinned to the validated SHA. The production build still runs in R
   supported for rollback; `strict-queue` retains strict freshness/tree validation while
   authenticating admission and accepting a pending native queue entry. Missing or weakened
   requirements fail closed. Candidate CI/preview waits remain bounded.
-- A green workflow run must continue to mean the test shards and Supabase validation passed;
-  making those jobs optional requires reconsidering this release gate.
+- The release gate requires successful test shards and Supabase validation on the dispatched
+  candidate. PR-only reductions do not apply to that dispatch.
 - Supabase validation must use an isolated local CI project and available port without omitting
   database checks. See [the CI wrapper contract](../../scripts/checks/README.md#supabase-ci-isolation).
 
