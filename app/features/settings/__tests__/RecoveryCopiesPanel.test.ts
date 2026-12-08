@@ -229,7 +229,7 @@ describe('RecoveryCopiesPanel', () => {
     const item = wrapper.get(`[data-testid="superseded-copy-${copy.id}"]`);
     expect(item.find('[data-testid="superseded-restore"]').exists()).toBe(false);
     expect(item.text()).toContain('settings.data_management.superseded_seasonal_paused');
-    expect(item.get('[data-testid="superseded-download"]').exists()).toBe(true);
+    expect(item.get('[data-testid="superseded-download"]').isVisible()).toBe(true);
     wrapper.unmount();
   });
   it('follows copies added by another tab and hides them from another account', async () => {
