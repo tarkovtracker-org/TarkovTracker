@@ -178,10 +178,9 @@ describe('supabase plugin', () => {
   it('keeps a confirmed account on inconclusive null events but honors explicit sign-out', async () => {
     const { getAuthStateChangeCallback } = createClientMock('known-owner');
     const plugin = (await import('@/plugins/supabase.client')).default;
-    const result = (await plugin.setup?.(
-      {} as Parameters<NonNullable<typeof plugin.setup>>[0]
-    )) as SupabasePluginProvide;
-    const { supabase } = result.provide;
+    const result = await plugin.setup?.({} as Parameters<NonNullable<typeof plugin.setup>>[0]);
+    const supabase = result?.provide?.supabase;
+    if (!supabase) throw new Error('Supabase provider was not installed');
     const authEvent = getAuthStateChangeCallback();
     expect(authEvent).not.toBeNull();
     expect(supabase.user.id).toBe('known-owner');
