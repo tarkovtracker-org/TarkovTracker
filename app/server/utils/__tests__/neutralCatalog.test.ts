@@ -546,6 +546,7 @@ describe('neutral catalogs', () => {
           translations: ['$.data[*].name'],
         },
         [`https://json.tarkov.dev/${mode}/traders`]: { data: [] },
+        [`https://json.tarkov.dev/${mode}/tasks`]: { data: { questItems: {} } },
         [`https://json.tarkov.dev/${mode}/crafts`]: {
           data: [
             {
@@ -625,6 +626,109 @@ describe('neutral catalogs', () => {
       expect(result.dataOverlay?.sha256).toBe('source');
     }
   );
+  it('localizes quest items in the Moreman and Sliderkey overlay recipes', async () => {
+    const mode = 'pvp-season';
+    const base = `https://json.tarkov.dev/${mode}`;
+    const phone = '68d271fc17de6a40270d5657';
+    const drive = '67ee77389fcc485cf10615f3';
+    const decrypted = '68e7d1be6656898e78015bd9';
+    const iconLink = 'https://assets.tarkov.dev/quest-item-icon.webp';
+    const recipe = (tool: string, product: string) => ({
+      station: 'station',
+      level: 1,
+      duration: 100,
+      requiredItems: [{ item: tool, count: 1, attributes: { tool: true } }],
+      productItem: { item: product, count: 1 },
+    });
+    const options = upstream({
+      [`${base}/hideout`]: { data: [{ id: 'station', levels: [{ level: 1 }] }] },
+      [`${base}/traders`]: { data: [] },
+      [`${base}/crafts`]: { data: [{ ...recipe(phone, 'ordinary-item'), id: 'upstream' }] },
+      [`${base}/tasks`]: {
+        data: {
+          questItems: Object.fromEntries(
+            [phone, drive, decrypted].map((id) => [id, { id, name: `${id} Name`, iconLink }])
+          ),
+        },
+        translations: ['$.data.questItems.*.name'],
+      },
+      [`${base}/tasks_en`]: {
+        data: {
+          [`${phone} Name`]: "Moreman's phone",
+          [`${drive} Name`]: 'Marked Sliderkey flash drive',
+          [`${decrypted} Name`]: 'Decrypted Sliderkey flash drive',
+        },
+      },
+      [`${base}/tasks_de`]: { data: { [`${phone} Name`]: 'Moremans Handy' } },
+    });
+    const local = {
+      ...snapshot,
+      overlay: {
+        ...snapshot.overlay,
+        craftsAdd: {
+          '68dbdd31cbbef1fa710f5311': recipe(phone, 'tape-one'),
+          '68dbddc362392833810125f7': recipe(phone, 'tape-two'),
+          '690a8dac7c24a3e1eb052b5d': recipe(drive, decrypted),
+        },
+      },
+    };
+    const neutral = await buildNeutralCatalog('hideout', mode, {
+      snapshot: local,
+      upstream: options,
+    });
+    const strings = await buildCatalogStrings('de', collectGameDataStrings(neutral.data), {
+      snapshot: local,
+      upstream: options,
+    });
+    const result = localizeGameData(neutral, strings.data.strings);
+    const withTool = (id: string, itemId: string, name: string) =>
+      expect.objectContaining({
+        id,
+        requiredItems: [
+          expect.objectContaining({
+            item: expect.objectContaining({ id: itemId, name, iconLink }),
+            attributes: [{ type: 'tool', name: 'tool', value: 'true' }],
+            count: 1,
+          }),
+        ],
+      });
+    expect(result.data).toMatchObject({
+      hideoutStations: [
+        {
+          levels: [
+            {
+              crafts: [
+                withTool('upstream', phone, 'Moremans Handy'),
+                withTool('68dbdd31cbbef1fa710f5311', phone, 'Moremans Handy'),
+                withTool('68dbddc362392833810125f7', phone, 'Moremans Handy'),
+                withTool('690a8dac7c24a3e1eb052b5d', drive, 'Marked Sliderkey flash drive'),
+              ],
+            },
+          ],
+        },
+      ],
+    });
+    expect(result.data).toMatchObject({
+      hideoutStations: [
+        {
+          levels: [
+            {
+              crafts: [
+                { rewardItems: [{ item: { id: 'ordinary-item' } }] },
+                { rewardItems: [{ item: { id: 'tape-one' } }] },
+                { rewardItems: [{ item: { id: 'tape-two' } }] },
+                {
+                  rewardItems: [
+                    { item: { id: decrypted, name: 'Decrypted Sliderkey flash drive', iconLink } },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+  });
   it.each([
     { rows: [], message: 'Missing upstream hideout recipes' },
     {
@@ -638,6 +742,7 @@ describe('neutral catalogs', () => {
       'https://json.tarkov.dev/pve/hideout': { data: [{ id: 'station', levels: [{ level: 1 }] }] },
       'https://json.tarkov.dev/pve/traders': { data: [] },
       'https://json.tarkov.dev/pve/crafts': { data: rows },
+      'https://json.tarkov.dev/pve/tasks': { data: { questItems: {} } },
     });
     await expect(
       buildNeutralCatalog('hideout', 'pve', { snapshot, upstream: options })
