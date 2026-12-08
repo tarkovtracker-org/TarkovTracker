@@ -6,6 +6,7 @@ import { defineConfig } from '@playwright/test';
 // `.smoke.mjs` so Vitest's default `*.{test,spec}.*` discovery never picks them up.
 export default defineConfig({
   testDir: '.',
+  tsconfig: fileURLToPath(new URL('./tsconfig.json', import.meta.url)),
   testMatch: /.*\.smoke\.mjs$/,
   // Files may overlap; tests within each file retain their existing order and serial groups.
   fullyParallel: false,
