@@ -27,6 +27,7 @@ jobs:
     outputs:
       plan: ${{ steps.plan.outputs.plan }}
       full: ${{ steps.plan.outputs.full }}
+      supabase_db: ${{ steps.plan.outputs.supabase_db }}
       tooling: ${{ steps.plan.outputs.tooling }}
       i18n: ${{ steps.plan.outputs.i18n }}
       workflows: ${{ steps.plan.outputs.workflows }}
@@ -85,14 +86,10 @@ jobs:
             fi
           elif [ "$EVENT_NAME" != "pull_request" ]; then
             args+=(--full)
+          else
+            args+=(--pull-request)
           fi
           node scripts/ci/validate-changes.mjs "${args[@]}"
-      - name: Observe Supabase DB selection
-        if: github.event_name == 'pull_request'
-        continue-on-error: true
-        env:
-          VALIDATION_PLAN: ${{ steps.plan.outputs.plan }}
-        run: node scripts/ci/supabase-shadow.mjs
   fallow:
     needs: changes
     if: needs.changes.outputs.full == 'true'
@@ -342,7 +339,7 @@ jobs:
           retention-days: 7
   supabase-db:
     needs: changes
-    if: needs.changes.outputs.full == 'true'
+    if: needs.changes.outputs.supabase_db != 'false'
     name: Supabase DB
     runs-on: ubuntu-24.04
     timeout-minutes: 10
