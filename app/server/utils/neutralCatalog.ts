@@ -1,5 +1,6 @@
 import { handOverDescription } from '@/server/utils/catalogTemplates';
 import { isPlainObject } from '@/server/utils/deepMerge';
+import { logger } from '@/server/utils/logger';
 import { bindOverlayLocaleTargets, fetchNeutralOverlay } from '@/server/utils/neutralOverlay';
 import { applyOverlay } from '@/server/utils/overlay';
 import {
@@ -24,6 +25,7 @@ import {
   createTarkovJsonTasksCoreFetcher,
   fetchTarkovJsonEndpoint,
   fetchTarkovJsonStrings,
+  hydrateCraftQuestItems,
 } from '@/server/utils/tarkov-json';
 import { sanitizeTaskRewards } from '@/server/utils/tarkov-sanitization';
 import { toTrustedGameLinkUrl } from '@/utils/externalUrl';
@@ -31,7 +33,11 @@ import { isGameDataString } from '@/utils/gameDataStrings';
 import type { NeutralOverlaySnapshot } from '@/server/utils/neutralOverlay';
 import type { OverlayMeta } from '@/server/utils/overlay';
 import type { ValidGameMode } from '@/server/utils/tarkov-cache-config';
-import type { TarkovJsonEndpoint, TarkovJsonOptions } from '@/server/utils/tarkov-json';
+import type {
+  JsonTasksPayload,
+  TarkovJsonEndpoint,
+  TarkovJsonOptions,
+} from '@/server/utils/tarkov-json';
 import type { CatalogDataset } from '@/utils/catalogDatasets';
 export type NeutralCatalogPayload = {
   data: Record<string, unknown>;
@@ -139,7 +145,18 @@ export async function buildNeutralCatalog(
       gameMode
     ) as unknown as NeutralCatalogPayload;
   }
-  const payload = await datasetFetchers[dataset](options)();
+  const [payload, craftQuestItems] = await Promise.all([
+    datasetFetchers[dataset](options)(),
+    dataset === 'hideout'
+      ? fetchTarkovJsonEndpoint<JsonTasksPayload>('tasks', options).catch((error: unknown) => {
+          logger.warn('Building hideout catalog without craft quest-item metadata', {
+            gameMode,
+            error,
+          });
+          return undefined;
+        })
+      : undefined,
+  ]);
   assertCatalogRows(dataset, payload);
   const response = await applyOverlay(payload, {
     gameMode,
@@ -150,6 +167,16 @@ export async function buildNeutralCatalog(
       itemDescription: (name) => `@tt:template:hand-over:${encodeURIComponent(name)}`,
     },
   });
+  if (
+    craftQuestItems &&
+    'hideoutStations' in response.data &&
+    Array.isArray(response.data.hideoutStations)
+  ) {
+    response.data.hideoutStations = hydrateCraftQuestItems(
+      response.data.hideoutStations,
+      craftQuestItems
+    );
+  }
   const ownsOptionalFields = dataset !== 'tasks-objectives' && dataset !== 'tasks-rewards';
   const catalog = bindOverlayLocaleTargets(
     response,

@@ -1185,6 +1185,33 @@ export function adaptHideoutResponse(
   }
   return { data: { hideoutStations } };
 }
+/** Fill sparse craft refs after upstream and supplemental recipes have been joined. */
+export function hydrateCraftQuestItems(
+  stations: HideoutStation[],
+  tasksPayload: JsonTasksPayload
+): HideoutStation[] {
+  const questItemsById = toLookup(tasksPayload.questItems);
+  const resolve = <T extends { item: TarkovItem }>(requirement: T): T => {
+    const item = requirement.item;
+    if (!item?.id || !questItemsById.has(item.id)) return requirement;
+    return {
+      ...requirement,
+      item: { ...adaptItemRef(item.id, { questItemsById }), ...item },
+    };
+  };
+  return stations.map((station) => ({
+    ...station,
+    levels: station.levels.map((level) => ({
+      ...level,
+      crafts: level.crafts.map((craft) => ({
+        ...craft,
+        requiredItems: craft.requiredItems.map(resolve),
+        requiredQuestItems: craft.requiredQuestItems?.map(resolve),
+        rewardItems: craft.rewardItems.map(resolve),
+      })),
+    })),
+  }));
+}
 export function adaptPrestigeResponse(
   tasksPayload: JsonTasksPayload,
   options: {
