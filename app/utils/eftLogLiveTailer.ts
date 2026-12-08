@@ -15,7 +15,16 @@ import {
   type EftParsedLogFile,
   type EftQuestImportEvent,
 } from '@/utils/eftLogQuestParser';
+import {
+  createEftRaidLogTracker,
+  isEftRaidLogFile,
+  RAID_EVIDENCE_LOOKBACK_MS,
+  readEftRaidLogSignals,
+  type EftLiveRaid,
+  type EftRaidLogSignal,
+} from '@/utils/eftLogRaidParser';
 export interface EftLogLiveTailTickResult {
+  currentRaid: EftLiveRaid | null;
   sessionName: string | null;
   bytesRead: number;
   newEvents: EftQuestImportEvent[];
@@ -29,6 +38,7 @@ export interface EftLogLiveTailerOptions {
   maxSeenKeys?: number;
   sinceTimestamp?: number | null;
   resumeSessionName?: string | null;
+  resumeRaid?: { sessionName: string; raid: EftLiveRaid } | null;
 }
 export interface EftLogLiveTailTickOptions {
   preferredAccountId?: string | null;
@@ -38,6 +48,7 @@ interface FileTailState {
   offset: number;
   decoder: TextDecoder;
   parser: ReturnType<typeof createEftLogFileParser>;
+  raidSource: boolean;
 }
 interface SessionCandidate {
   handle: EftLogDirectoryLike;
@@ -143,7 +154,26 @@ export function createEftLogLiveTailer(options: EftLogLiveTailerOptions = {}) {
   let cachedSelectedAccount: string | null = null;
   let cachedAccountPreference: string | null | undefined;
   let hadSessionRead = false;
+  let raidCutoff = Date.now();
+  let raidEvidenceSince = raidCutoff - RAID_EVIDENCE_LOOKBACK_MS;
+  let raidHandoff = options.resumeRaid ?? null;
+  let raidTracker = createEftRaidLogTracker(raidCutoff);
+  let currentRaid: EftLiveRaid | null = null;
+  const raidSignals: EftRaidLogSignal[] = [];
+  function resetRaid(cutoff = raidCutoff) {
+    if (cutoff !== raidCutoff) raidEvidenceSince = cutoff;
+    raidCutoff = cutoff;
+    raidTracker = createEftRaidLogTracker(raidCutoff);
+    currentRaid = null;
+    raidSignals.length = 0;
+  }
+  function queueRaidSignals(text: string) {
+    for (const signal of readEftRaidLogSignals(text)) {
+      if (signal.at >= raidEvidenceSince) raidSignals.push(signal);
+    }
+  }
   function resetSessionState() {
+    resetRaid();
     sessionEventKeys.clear();
     fileStates = new Map();
     cachedAccounts = [];
@@ -163,11 +193,14 @@ export function createEftLogLiveTailer(options: EftLogLiveTailerOptions = {}) {
   async function readIncrementally(path: string, handle: FileSystemFileHandle): Promise<number> {
     const file = await handle.getFile();
     let state = fileStates.get(path);
+    if (state?.raidSource && file.size < state.offset) resetRaid(Date.now());
     if (!state || file.size < state.offset) {
+      const raidSource = isEftRaidLogFile(path);
       state = {
         offset: 0,
         decoder: new TextDecoder(),
-        parser: createEftLogFileParser(path),
+        raidSource,
+        parser: createEftLogFileParser(path, undefined, raidSource ? queueRaidSignals : undefined),
       };
       fileStates.set(path, state);
     }
@@ -185,6 +218,7 @@ export function createEftLogLiveTailer(options: EftLogLiveTailerOptions = {}) {
   }
   function emptyTick(): EftLogLiveTailTickResult {
     return {
+      currentRaid: null,
       sessionName: null,
       bytesRead: 0,
       newEvents: [],
@@ -201,8 +235,22 @@ export function createEftLogLiveTailer(options: EftLogLiveTailerOptions = {}) {
     const sessions = await resolveSessions(root);
     const latest = sessions[0];
     if (!latest) {
+      raidHandoff = null;
       reset();
       return emptyTick();
+    }
+    if (raidHandoff) {
+      const handoff = raidHandoff;
+      raidHandoff = null;
+      if (
+        latest.name === handoff.sessionName &&
+        (!activeSessionName || activeSessionName === latest.name)
+      ) {
+        activeSessionName = latest.name;
+        raidCutoff = handoff.raid.startedAt;
+        raidEvidenceSince = raidCutoff;
+        raidTracker = createEftRaidLogTracker(raidCutoff, handoff.raid);
+      }
     }
     if (latest.name === activeSessionName) return readSession(latest, tickOptions);
     return switchSession(sessions, latest, tickOptions);
@@ -220,10 +268,10 @@ export function createEftLogLiveTailer(options: EftLogLiveTailerOptions = {}) {
         drained.newEvents.length ||
         (!tickOptions.preferredAccountId && drained.hasMultipleAccounts)
       )
-        return drained;
+        return { ...drained, currentRaid: null };
       if (drained.hasUnknownModeEvents && !presentedRetiredUnknownMode) {
         presentedRetiredUnknownMode = true;
-        return drained;
+        return { ...drained, currentRaid: null };
       }
     }
     const next = sessions[previousIndex - 1] ?? latest;
@@ -244,6 +292,7 @@ export function createEftLogLiveTailer(options: EftLogLiveTailerOptions = {}) {
     const preferenceChanged = preferredAccountId !== cachedAccountPreference;
     if (!pendingRead && hadSessionRead && !preferenceChanged) {
       return {
+        currentRaid,
         sessionName: activeSessionName,
         bytesRead: 0,
         newEvents: [],
@@ -253,6 +302,10 @@ export function createEftLogLiveTailer(options: EftLogLiveTailerOptions = {}) {
         hasUnknownModeEvents: cachedHasUnknownMode,
       };
     }
+    for (const state of fileStates.values()) {
+      if (state.raidSource) queueRaidSignals(state.parser.peekPending());
+    }
+    currentRaid = raidTracker.update(raidSignals.splice(0));
     const result = summarizeSession(bytesRead, preferredAccountId, tickOptions);
     pendingRead = false;
     return result;
@@ -294,6 +347,8 @@ export function createEftLogLiveTailer(options: EftLogLiveTailerOptions = {}) {
     const detectedAccountIds = parsed.availableAccounts
       .map((account) => account.id)
       .filter((id) => id !== UNIDENTIFIED_LOG_ACCOUNT);
+    // The raw raid event is not scoped to a pinned account when a session contains multiple accounts.
+    if (parsed.hasMultipleAccounts) resetRaid(Date.now());
     cachedAccounts = detectedAccountIds;
     cachedHasMultiple = parsed.hasMultipleAccounts;
     cachedSelectedAccount = parsed.selectedAccount;
@@ -313,6 +368,7 @@ export function createEftLogLiveTailer(options: EftLogLiveTailerOptions = {}) {
     if (needsAccountSelection) {
       cachedHasUnknownMode = false;
       return {
+        currentRaid: null,
         sessionName: activeSessionName,
         bytesRead,
         newEvents: [],
@@ -330,6 +386,7 @@ export function createEftLogLiveTailer(options: EftLogLiveTailerOptions = {}) {
       retainBoundedKey(seenEventKeys, event.eventKey, maxSeenKeys);
     }
     return {
+      currentRaid,
       sessionName: activeSessionName,
       bytesRead,
       newEvents,
@@ -349,6 +406,7 @@ export function createEftLogLiveTailer(options: EftLogLiveTailerOptions = {}) {
   return {
     tick,
     reset,
+    resetRaid: () => resetRaid(Date.now()),
     acknowledge,
     getSeenEventKeys: () => [...seenEventKeys],
   };

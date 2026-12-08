@@ -9,6 +9,7 @@ function setupMarker() {
   const scope = effectScope();
   const position = shallowRef({ x: 130, y: 17, z: 65, heading: 0, capturedAt: 1 });
   const loading = ref(false);
+  const confirmedMapId = ref<string>();
   const follow = ref(false);
   const floor = ref('Ground_Level');
   const positionLabel = ref('Last position');
@@ -33,7 +34,7 @@ function setupMarker() {
   const leaflet = { marker, divIcon } as unknown as typeof L;
   scope.run(() =>
     useRaidPositionMarker({
-      session: () => ({ position, follow }) as RaidPositionSession,
+      session: () => ({ position, follow, confirmedMapId }) as RaidPositionSession,
       map: () => map,
       instance: shallowRef(instance),
       leaflet: shallowRef(leaflet),
@@ -49,6 +50,7 @@ function setupMarker() {
   return {
     scope,
     loading,
+    confirmedMapId,
     position,
     floor,
     follow,
@@ -90,6 +92,21 @@ describe('raid position marker', () => {
       marker.scope.stop();
     }
     expect(marker.remove).toHaveBeenCalledTimes(3);
+  });
+  it('does not plot or follow a capture on a map that differs from the confirmed raid map', async () => {
+    const marker = setupMarker();
+    try {
+      marker.confirmedMapId.value = 'some-other-map';
+      marker.follow.value = true;
+      await nextTick();
+      expect(marker.remove).toHaveBeenCalledOnce();
+      expect(marker.panTo).not.toHaveBeenCalled();
+      marker.confirmedMapId.value = 'ground-zero';
+      await nextTick();
+      expect(marker.panTo).toHaveBeenCalledOnce();
+    } finally {
+      marker.scope.stop();
+    }
   });
   it('follows the capture to its floor and map coordinates only when enabled', async () => {
     const marker = setupMarker();

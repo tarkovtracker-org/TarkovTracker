@@ -26,6 +26,13 @@
         <p v-if="folderStorageError" role="alert" class="text-error-400 text-xs">
           {{ folderStorageError }}
         </p>
+        <UFormField
+          :label="t('maps.raid_position.auto_switch')"
+          :help="t('maps.raid_position.auto_switch_help')"
+          size="xs"
+        >
+          <USelect v-model="autoSwitchMode" :items="autoSwitchItems" class="w-full" />
+        </UFormField>
         <template v-if="active">
           <p
             role="status"
@@ -72,6 +79,17 @@
     get: () => session?.follow.value ?? false,
     set: (value) => session?.setFollow(value),
   });
+  const autoSwitchMode = computed({
+    get: () => session?.autoSwitchMode.value ?? 'off',
+    set: (value) => {
+      session?.setAutoSwitchMode(value);
+    },
+  });
+  const autoSwitchItems = computed(() => [
+    { value: 'off', label: t('maps.raid_position.auto_switch_off') },
+    { value: 'raid_start', label: t('maps.raid_position.auto_switch_raid_start') },
+    { value: 'screenshot', label: t('maps.raid_position.auto_switch_screenshot') },
+  ]);
   const active = computed(() => status.value === 'watching');
   const timeFormatter = computed(
     () => new Intl.DateTimeFormat(locale.value, { timeStyle: 'medium' })

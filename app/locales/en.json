@@ -1007,7 +1007,7 @@
     "map_settings": "Map settings",
     "raid_position": {
       "title": "In-raid position",
-      "instructions": "Connect Tarkov’s Screenshots folder. Keep this map visible and use the in-game screenshot key to update your position.",
+      "instructions": "Connect Tarkov’s Screenshots folder and use the in-game screenshot key to update your position.",
       "privacy": "TarkovTracker reads filenames and timestamps on this device. Your images stay in the folder.",
       "choose_folder": "Choose screenshots folder",
       "choose_different_folder": "Choose a different folder",
@@ -1022,6 +1022,11 @@
       "last_screenshot": "Last screenshot at {time}",
       "folder_error": "Couldn’t read the screenshots folder. Check access and try again.",
       "follow": "Follow my position",
+      "auto_switch": "Auto-switch map",
+      "auto_switch_off": "Off",
+      "auto_switch_raid_start": "When a raid starts",
+      "auto_switch_screenshot": "When I take a screenshot",
+      "auto_switch_help": "Requires Live Log Sync. Screenshot mode also needs the Screenshots folder.",
       "stop": "Stop tracking",
       "marker": "Your last screenshot position",
       "you": "You"
@@ -1368,6 +1373,7 @@
       "policies_title": "Support policies",
       "terms_summary": "Support funds a free project. Perks may change and are not guaranteed. Payments are generally non-refundable, subject to applicable law.",
       "payment_terms_link": "Refund and cancellation terms",
+      "checkout_refund_disclosure": "Supporter payments are generally non-refundable. Exceptions may apply for duplicate or accidental charges, billing errors, or where required by law. [{terms_label}]({terms_url}).",
       "retention_summary": "Qualifying support extends the inactivity window, and an active qualifying subscription exempts your account from routine cleanup. Refunds and chargebacks affect eligibility. This is not a guarantee of storage or protection from other account deletion.",
       "retention_terms_link": "Account retention terms",
       "privacy_summary": "Stripe processes payments. We keep limited payment and supporter records to manage your support.",

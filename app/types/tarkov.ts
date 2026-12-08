@@ -457,7 +457,11 @@ export interface MapBossSpawn {
 export interface TarkovMap {
   id: string;
   name: string;
+  /** EFT location identifier emitted in client logs. */
+  nameId?: string;
+  scenePath?: string;
   normalizedName?: string;
+  mergedIds?: string[];
   spawns?: MapSpawn[];
   bossSpawns?: MapBossSpawn[];
   /** Extraction points available on this map */
