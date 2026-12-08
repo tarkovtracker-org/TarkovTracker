@@ -108,7 +108,7 @@ describe('TaskCardBadges map link', () => {
     const link = wrapper.get('[data-testid="task-card-map-link"]');
     expect(JSON.parse(link.attributes('data-to') ?? '')).toEqual({
       path: '/tasks/maps',
-      query: { map: 'customs', task: 'task-1' },
+      query: { map: 'customs', task: 'task-1', focus: 'map' },
     });
     expect(link.attributes('aria-label')).toBe(
       'page.tasks.questcard.open_map_tooltip:{"map":"Customs"}'

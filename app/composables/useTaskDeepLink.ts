@@ -5,7 +5,7 @@ import { useMetadataStore } from '@/stores/useMetadata';
 import { usePreferencesStore } from '@/stores/usePreferences';
 import { useProgressStore } from '@/stores/useProgress';
 import { getQueryString } from '@/utils/routeHelpers';
-import { isTaskListPath, TASK_ROUTE_PATHS } from '@/utils/taskRouteView';
+import { isTaskListPath, resolveTaskRouteView, TASK_ROUTE_PATHS } from '@/utils/taskRouteView';
 import type { Task } from '@/types/tarkov';
 import type { TaskSecondaryView } from '@/types/taskFilter';
 export type UseTaskDeepLinkOptions = {
@@ -186,8 +186,8 @@ export function useTaskDeepLink({
     return true;
   };
   // Only the list shows every task; the maps and graph routes hand plain task links to it.
-  const handOffToListRoute = async (objectiveIdToHighlight: string | undefined) => {
-    if (objectiveIdToHighlight || isTaskListPath(route.path)) return false;
+  const handOffToListRoute = async (keepTaskView: boolean) => {
+    if (keepTaskView || isTaskListPath(route.path)) return false;
     await router.replace({ path: TASK_ROUTE_PATHS.list, query: { ...route.query } });
     return true;
   };
@@ -203,22 +203,22 @@ export function useTaskDeepLink({
     await setSearchQuery('');
     // The user may have left while the queue drained; never pull them back to the list.
     if (router.currentRoute.value.path !== startPath) return;
-    if (await handOffToListRoute(objectiveIdToHighlight)) return;
+    const focusOnMap =
+      resolveTaskRouteView(route.path) === 'maps' && getQueryString(route.query.focus) === 'map';
+    if (await handOffToListRoute(focusOnMap || Boolean(objectiveIdToHighlight))) return;
     if (!objectiveIdToHighlight) {
       const isKappaRequired = taskInMetadata.kappaRequired === true;
-      const isLightkeeperRequired = taskInMetadata.lightkeeperRequired === true;
       const isLightkeeperTraderTask =
         lightkeeperTraderId.value !== undefined
           ? taskInMetadata.trader?.id === lightkeeperTraderId.value
           : taskInMetadata.trader?.name?.toLowerCase() === 'lightkeeper';
-      const isNonSpecial = !isKappaRequired && !isLightkeeperRequired && !isLightkeeperTraderTask;
+      const isLightkeeperTask =
+        taskInMetadata.lightkeeperRequired === true || isLightkeeperTraderTask;
+      const isNonSpecial = !isKappaRequired && !isLightkeeperTask;
       const canEvaluateRequiredKeys = metadataStore.tasksObjectivesHydrated;
       const hasRequiredKeys =
         canEvaluateRequiredKeys && (taskInMetadata.requiredKeys?.length ?? 0) > 0;
-      if (
-        (isLightkeeperRequired || isLightkeeperTraderTask) &&
-        !preferencesStore.getShowLightkeeperTasks
-      ) {
+      if (isLightkeeperTask && !preferencesStore.getShowLightkeeperTasks) {
         preferencesStore.setShowLightkeeperTasks(true);
       }
       if (isKappaRequired && preferencesStore.getHideNonKappaTasks) {
@@ -234,16 +234,10 @@ export function useTaskDeepLink({
       ) {
         preferencesStore.setOnlyTasksWithRequiredKeys(false);
       }
-      const currentSecondaryView = preferencesStore.getTaskSecondaryView;
-      if (currentSecondaryView !== 'all') {
-        const status = getTaskStatus(taskId);
-        if (currentSecondaryView !== status) {
-          preferencesStore.setTaskSecondaryView(status);
-        }
+      if (preferencesStore.getTaskSecondaryView !== 'all') {
+        preferencesStore.setTaskSecondaryView(getTaskStatus(taskId));
       }
-      if (preferencesStore.getTaskPrimaryView !== 'all') {
-        preferencesStore.setTaskPrimaryView('all');
-      }
+      preferencesStore.setTaskPrimaryView(focusOnMap ? 'maps' : 'all');
     }
     await nextTick();
     const didFocusTask = await scrollToTask(taskId);
@@ -260,6 +254,7 @@ export function useTaskDeepLink({
     } as Record<string, string | string[] | undefined>;
     delete nextQuery.task;
     delete nextQuery.highlightObjective;
+    delete nextQuery.focus;
     router.replace({ query: nextQuery });
   };
   const cleanup = () => {

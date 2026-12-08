@@ -44,7 +44,10 @@
   const mapLink = computed(() => {
     const mapId = props.task.map?.id;
     if (!mapId || !mapName.value || resolveTaskRouteView(route.path) === 'maps') return undefined;
-    return { path: TASK_ROUTE_PATHS.maps, query: { map: mapId, task: props.task.id } };
+    return {
+      path: TASK_ROUTE_PATHS.maps,
+      query: { map: mapId, task: props.task.id, focus: 'map' },
+    };
   });
   const openMapTooltip = computed(() =>
     t('page.tasks.questcard.open_map_tooltip', { map: mapName.value ?? '' })

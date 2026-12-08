@@ -196,6 +196,32 @@ describe('useTaskDeepLink', () => {
     expect(setOnlyTasksWithRequiredKeys).toHaveBeenCalledWith(false);
     expect(preferenceState.onlyTasksWithRequiredKeys).toBe(false);
   });
+  it('focuses a map badge link on Maps without changing the selected view', async () => {
+    const task = { id: 'map-badge-task', name: 'Map task', requiredKeys: [] };
+    metadataTasks.value = [task];
+    routeState.path = '/tasks/maps';
+    preferenceState.taskPrimaryView = 'maps';
+    applyRouteQuery({ task: task.id, map: 'map-1', focus: 'map' });
+    const element = document.createElement('div');
+    element.id = `task-${task.id}`;
+    element.scrollIntoView = vi.fn();
+    document.body.appendChild(element);
+    try {
+      const { useTaskDeepLink } = await import('@/composables/useTaskDeepLink');
+      const link = useTaskDeepLink({
+        filteredTasks: ref(metadataTasks.value),
+        leafletMapRef: ref(null),
+      });
+      await link.handleTaskQueryParam();
+      expect(link.pinnedTaskId.value).toBe(task.id);
+      expect(element.scrollIntoView).toHaveBeenCalled();
+      expect(preferenceState.taskPrimaryView).toBe('maps');
+      expect(replace).toHaveBeenCalledWith({ query: { map: 'map-1', status: 'all' } });
+      expect(replace).not.toHaveBeenCalledWith(expect.objectContaining({ path: '/tasks' }));
+    } finally {
+      element.remove();
+    }
+  });
   it('hands a plain task link on the maps route to the list route', async () => {
     metadataTasks.value = [{ id: 'task-on-map', name: 'Map Task', requiredKeys: [] }];
     routeState.path = '/tasks/maps';
