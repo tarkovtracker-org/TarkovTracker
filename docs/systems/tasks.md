@@ -35,9 +35,13 @@ and replaces the canvas with an explanation that links to Traders (selected trad
 sort mode, sort direction and search carried in the URL). Below `sm` the tabs hide their primary
 icons while Graph keeps its monitor hint,
 so all four fit on one row at 333px. The sidebar has a Tasks entry, highlighted on the List, Traders
-and Graph views, and a separate Maps entry for `/tasks/maps` (`app/features/drawer/navigation.ts`).
+and Graph views, and a separate Maps entry for `/tasks/maps` (declared in
+`app/features/drawer/DrawerLinks.vue`, highlighted by `app/features/drawer/navigation.ts`).
 Off the Maps view, a quest card's map badge links to `/tasks/maps` with that map and the quest
 (`?map=<id>&task=<id>&focus=map`) selected (`TaskCardLocationBadge.vue`); any-map quests keep a plain badge.
+The deep link (`useTaskDeepLink.ts`) keeps a `focus=map` link on the Maps route and turns off the
+hide-completed-map-objectives filter so the quest stays listed; other plain `task` links on the Maps
+and Graph routes go to the list.
 No default-view selection is saved; the stored
 `taskPrimaryView` preference follows the route and is kept for compatibility. Legacy `/tasks?view=<view>` links are replaced by the matching route with the other
 params kept (`app/middleware/tasks-legacy-view.global.ts`).

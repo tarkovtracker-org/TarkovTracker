@@ -191,6 +191,48 @@ export function useTaskDeepLink({
     await router.replace({ path: TASK_ROUTE_PATHS.list, query: { ...route.query } });
     return true;
   };
+  const isLightkeeperTask = (task: Task) => {
+    if (task.lightkeeperRequired === true) return true;
+    if (lightkeeperTraderId.value !== undefined)
+      return task.trader?.id === lightkeeperTraderId.value;
+    return task.trader?.name?.toLowerCase() === 'lightkeeper';
+  };
+  const revealSpecialTaskFilters = (task: Task) => {
+    const isKappaRequired = task.kappaRequired === true;
+    const isLightkeeper = isLightkeeperTask(task);
+    if (isLightkeeper && !preferencesStore.getShowLightkeeperTasks) {
+      preferencesStore.setShowLightkeeperTasks(true);
+    }
+    if (isKappaRequired && preferencesStore.getHideNonKappaTasks) {
+      preferencesStore.setHideNonKappaTasks(false);
+    }
+    if (!isKappaRequired && !isLightkeeper && !preferencesStore.getShowNonSpecialTasks) {
+      preferencesStore.setShowNonSpecialTasks(true);
+    }
+  };
+  const revealRequiredKeysFilter = (task: Task) => {
+    if (!metadataStore.tasksObjectivesHydrated) return;
+    const hasRequiredKeys = (task.requiredKeys?.length ?? 0) > 0;
+    if (!hasRequiredKeys && preferencesStore.getOnlyTasksWithRequiredKeys) {
+      preferencesStore.setOnlyTasksWithRequiredKeys(false);
+    }
+  };
+  /** A quest whose objectives on the map are done would otherwise drop out of the Maps view. */
+  const revealCompletedMapObjectives = (focusOnMap: boolean) => {
+    if (focusOnMap && preferencesStore.getHideCompletedMapObjectives) {
+      preferencesStore.setHideCompletedMapObjectives(false);
+    }
+  };
+  /** Turns off the filters and views that would hide a task opened from a plain link. */
+  const revealLinkedTask = (task: Task, focusOnMap: boolean) => {
+    revealSpecialTaskFilters(task);
+    revealRequiredKeysFilter(task);
+    revealCompletedMapObjectives(focusOnMap);
+    if (preferencesStore.getTaskSecondaryView !== 'all') {
+      preferencesStore.setTaskSecondaryView(getTaskStatus(task.id));
+    }
+    preferencesStore.setTaskPrimaryView(focusOnMap ? 'maps' : 'all');
+  };
   const handleTaskQueryParam = async () => {
     const taskId = getQueryString(route.query.task);
     const objectiveIdToHighlight = getQueryString(route.query.highlightObjective);
@@ -206,39 +248,7 @@ export function useTaskDeepLink({
     const focusOnMap =
       resolveTaskRouteView(route.path) === 'maps' && getQueryString(route.query.focus) === 'map';
     if (await handOffToListRoute(focusOnMap || Boolean(objectiveIdToHighlight))) return;
-    if (!objectiveIdToHighlight) {
-      const isKappaRequired = taskInMetadata.kappaRequired === true;
-      const isLightkeeperTraderTask =
-        lightkeeperTraderId.value !== undefined
-          ? taskInMetadata.trader?.id === lightkeeperTraderId.value
-          : taskInMetadata.trader?.name?.toLowerCase() === 'lightkeeper';
-      const isLightkeeperTask =
-        taskInMetadata.lightkeeperRequired === true || isLightkeeperTraderTask;
-      const isNonSpecial = !isKappaRequired && !isLightkeeperTask;
-      const canEvaluateRequiredKeys = metadataStore.tasksObjectivesHydrated;
-      const hasRequiredKeys =
-        canEvaluateRequiredKeys && (taskInMetadata.requiredKeys?.length ?? 0) > 0;
-      if (isLightkeeperTask && !preferencesStore.getShowLightkeeperTasks) {
-        preferencesStore.setShowLightkeeperTasks(true);
-      }
-      if (isKappaRequired && preferencesStore.getHideNonKappaTasks) {
-        preferencesStore.setHideNonKappaTasks(false);
-      }
-      if (isNonSpecial && !preferencesStore.getShowNonSpecialTasks) {
-        preferencesStore.setShowNonSpecialTasks(true);
-      }
-      if (
-        canEvaluateRequiredKeys &&
-        !hasRequiredKeys &&
-        preferencesStore.getOnlyTasksWithRequiredKeys
-      ) {
-        preferencesStore.setOnlyTasksWithRequiredKeys(false);
-      }
-      if (preferencesStore.getTaskSecondaryView !== 'all') {
-        preferencesStore.setTaskSecondaryView(getTaskStatus(taskId));
-      }
-      preferencesStore.setTaskPrimaryView(focusOnMap ? 'maps' : 'all');
-    }
+    if (!objectiveIdToHighlight) revealLinkedTask(taskInMetadata, focusOnMap);
     await nextTick();
     const didFocusTask = await scrollToTask(taskId);
     if (!didFocusTask) return;

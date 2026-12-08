@@ -34,6 +34,7 @@ const metadataState = reactive({
   tasksObjectivesHydrated: false,
 });
 const preferenceState = reactive({
+  hideCompletedMapObjectives: false,
   hideNonKappaTasks: false,
   onlyTasksWithRequiredKeys: true,
   showLightkeeperTasks: true,
@@ -42,6 +43,9 @@ const preferenceState = reactive({
   taskSecondaryView: 'all',
   taskUserView: 'self',
   showAllFilter: true,
+});
+const setHideCompletedMapObjectives = vi.fn((value: boolean) => {
+  preferenceState.hideCompletedMapObjectives = value;
 });
 const setHideNonKappaTasks = vi.fn((value: boolean) => {
   preferenceState.hideNonKappaTasks = value;
@@ -77,6 +81,7 @@ describe('useTaskDeepLink', () => {
     applyRouteQuery({});
     metadataTasks.value = [];
     metadataState.tasksObjectivesHydrated = false;
+    preferenceState.hideCompletedMapObjectives = false;
     preferenceState.hideNonKappaTasks = false;
     preferenceState.onlyTasksWithRequiredKeys = true;
     preferenceState.showLightkeeperTasks = true;
@@ -113,6 +118,9 @@ describe('useTaskDeepLink', () => {
     }));
     vi.doMock('@/stores/usePreferences', () => ({
       usePreferencesStore: () => ({
+        get getHideCompletedMapObjectives() {
+          return preferenceState.hideCompletedMapObjectives;
+        },
         get getHideNonKappaTasks() {
           return preferenceState.hideNonKappaTasks;
         },
@@ -138,6 +146,7 @@ describe('useTaskDeepLink', () => {
           return preferenceState.showAllFilter;
         },
         setShowAllFilter,
+        setHideCompletedMapObjectives,
         setHideNonKappaTasks,
         setOnlyTasksWithRequiredKeys,
         setShowLightkeeperTasks,
@@ -201,6 +210,7 @@ describe('useTaskDeepLink', () => {
     metadataTasks.value = [task];
     routeState.path = '/tasks/maps';
     preferenceState.taskPrimaryView = 'maps';
+    preferenceState.hideCompletedMapObjectives = true;
     applyRouteQuery({ task: task.id, map: 'map-1', focus: 'map' });
     const element = document.createElement('div');
     element.id = `task-${task.id}`;
@@ -216,6 +226,7 @@ describe('useTaskDeepLink', () => {
       expect(link.pinnedTaskId.value).toBe(task.id);
       expect(element.scrollIntoView).toHaveBeenCalled();
       expect(preferenceState.taskPrimaryView).toBe('maps');
+      expect(setHideCompletedMapObjectives).toHaveBeenCalledWith(false);
       expect(replace).toHaveBeenCalledWith({ query: { map: 'map-1', status: 'all' } });
       expect(replace).not.toHaveBeenCalledWith(expect.objectContaining({ path: '/tasks' }));
     } finally {
