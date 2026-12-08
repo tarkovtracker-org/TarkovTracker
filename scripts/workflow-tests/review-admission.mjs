@@ -2207,18 +2207,15 @@ test('withdrawn approvals and reviews invalidate an already-green queue group', 
   const deletion = queuedControlFixture();
   deletion.f.files[0].filename = 'supabase/migrations/important.sql';
   await assertQueueRevoked(deletion, /exact-head collaborator approval/);
-
   const edit = queuedControlFixture();
   edit.f.files[0].filename = 'supabase/migrations/important.sql';
   edit.context.payload.action = 'edited';
   edit.context.payload.changes = { body: { from: edit.context.payload.comment.body } };
   edit.context.payload.comment.body = 'Approval withdrawn.';
   await assertQueueRevoked(edit, /exact-head collaborator approval/);
-
   const dismissal = signalFixture(queuedControlFixture());
   dismissal.f.reviews = [human('DISMISSED')];
   await assertQueueRevoked(dismissal, /exact-head independent review/);
-
   const requested = queuedControlFixture();
   requested.f.reviews.push(human('CHANGES_REQUESTED'));
   await assertQueueRevoked(requested, /Changes requested/);
