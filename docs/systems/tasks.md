@@ -34,8 +34,11 @@ monitor icon and a screen-reader note. The narrow `/tasks/graph` route hides the
 and replaces the canvas with an explanation that links to Traders (selected trader, saved status,
 sort mode, sort direction and search carried in the URL). Below `sm` the tabs hide their primary
 icons while Graph keeps its monitor hint,
-so all four fit on one row at 333px. The sidebar keeps one Tasks entry,
-highlighted on every view. No default-view selection is saved; the stored
+so all four fit on one row at 333px. The sidebar has a Tasks entry, highlighted on the List, Traders
+and Graph views, and a separate Maps entry for `/tasks/maps` (`app/features/drawer/navigation.ts`).
+Off the Maps view, a quest card's map badge links to `/tasks/maps` with that map and the quest
+(`?map=<id>&task=<id>`) selected (`TaskCardBadges.vue`); any-map quests keep a plain badge.
+No default-view selection is saved; the stored
 `taskPrimaryView` preference follows the route and is kept for compatibility. Legacy `/tasks?view=<view>` links are replaced by the matching route with the other
 params kept (`app/middleware/tasks-legacy-view.global.ts`).
 

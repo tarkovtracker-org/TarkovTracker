@@ -32,7 +32,7 @@ describe('isNavigationRouteActive', () => {
     expect(isNavigationRouteActive('/hideout', '/hideout')).toBe(true);
     expect(isNavigationRouteActive('/hideout', '/hideout/extra')).toBe(false);
   });
-  it.each(['/tasks', '/tasks/traders', '/tasks/maps', '/tasks/graph'])(
+  it.each(['/tasks', '/tasks/traders', '/tasks/graph'])(
     'keeps Tasks active on the %s view',
     (path) => {
       expect(isNavigationRouteActive('/tasks', path)).toBe(true);
@@ -41,4 +41,17 @@ describe('isNavigationRouteActive', () => {
   it.each(['/tasksevil', '/task', '/storyline'])('does not mark Tasks active on %s', (path) => {
     expect(isNavigationRouteActive('/tasks', path)).toBe(false);
   });
+  it.each(['/tasks/maps', '/tasks/maps/'])(
+    'gives %s to the Maps entry instead of Tasks',
+    (path) => {
+      expect(isNavigationRouteActive('/tasks/maps', path)).toBe(true);
+      expect(isNavigationRouteActive('/tasks', path)).toBe(false);
+    }
+  );
+  it.each(['/tasks', '/tasks/traders', '/tasks/mapsevil'])(
+    'does not mark Maps active on %s',
+    (path) => {
+      expect(isNavigationRouteActive('/tasks/maps', path)).toBe(false);
+    }
+  );
 });

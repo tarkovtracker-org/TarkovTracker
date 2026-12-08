@@ -2,23 +2,7 @@
   <div
     class="flex scrollbar-none flex-wrap items-center gap-1.5 sm:flex-nowrap sm:justify-end sm:overflow-x-auto"
   >
-    <AppTooltip :text="locationTooltip">
-      <UBadge
-        size="xs"
-        color="neutral"
-        variant="soft"
-        class="inline-flex max-w-40 shrink-0 cursor-help items-center gap-1 text-[11px] leading-none"
-      >
-        <UIcon
-          :name="task?.map?.name ? 'i-mdi-map-marker' : 'i-mdi-earth'"
-          aria-hidden="true"
-          class="h-3 w-3 shrink-0"
-        />
-        <span class="truncate leading-none">
-          {{ task?.map?.name || t('page.tasks.questcard.any_map') }}
-        </span>
-      </UBadge>
-    </AppTooltip>
+    <TaskCardLocationBadge :task="task" :location-tooltip="locationTooltip" />
     <UBadge
       v-if="showProgress && hasProgress"
       data-testid="task-card-progress"
@@ -134,6 +118,7 @@
   </div>
 </template>
 <script setup lang="ts">
+  import TaskCardLocationBadge from '@/features/tasks/TaskCardLocationBadge.vue';
   import TaskMapVisibilityToggles from '@/features/tasks/TaskMapVisibilityToggles.vue';
   import type { Task } from '@/types/tarkov';
   const props = defineProps<{
