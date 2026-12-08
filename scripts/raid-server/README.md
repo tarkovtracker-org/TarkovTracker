@@ -6,7 +6,7 @@ licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). See the
 DB-IP's Lite data has reduced accuracy and coverage; none of this estimates ping.
 
 The December 2026 input, `https://download.db-ip.com/free/dbip-city-lite-2026-12.csv.gz`,
-has SHA-256 `2abbd3e236894e0ac2e4c618da9a9a672dc6cdb23537bb08882584`.
+has SHA-256 `2abbd3e236894e0ac2e4c618da9a9eb107409a9a672dc6cdb23537bb08882584`.
 The vendor's published SHA-1 for the decompressed CSV is
 `34c215775b442c5e292d0fcf30444ba6aa3b9046`. Check the vendor's digest before recording a new SHA-256.
 The `.bin` suffix is deliberate: servers may automatically mark `.gz` as HTTP Content-Encoding,
@@ -15,7 +15,7 @@ which makes a browser unwrap the payload before the application's bounded decomp
 ```sh
 python3 scripts/raid-server/build-ip-region-index.py \
   dbip-city-lite-2026-12.csv.gz \
-  2abbd3e236894e0ac2e4c618da9a9a672dc6cdb23537bb08882584 \
+  2abbd3e236894e0ac2e4c618da9a9eb107409a9a672dc6cdb23537bb08882584 \
   public/raid-server/db-ip-2026-12.v1.bin
 ```
 
