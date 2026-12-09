@@ -90,6 +90,11 @@ async function recoverOpenSession(
       p_state: 'failed',
       p_session_id: session.id,
     });
+    throw createError({
+      statusCode: 409,
+      message: 'Season pass checkout expired',
+      data: { code: 'season_pass_checkout_expired' },
+    });
   }
   throw createError({ statusCode: 409, message: 'Awaiting Stripe confirmation' });
 }

@@ -1387,6 +1387,7 @@
       "season_pass_owned": "Pass active",
       "season_pass_included": "Already included in your subscription",
       "season_pass_confirmation": "Your pass will activate once Stripe confirms payment.",
+      "season_pass_checkout_expired": "Your previous checkout expired. Select Get the pass to try again.",
       "title": "Support TarkovTracker",
       "subtitle": "TarkovTracker is free, ad-free, and open source, and is built mostly by one developer. Your support pays for hosting and ongoing development.",
       "billing_monthly": "Monthly",

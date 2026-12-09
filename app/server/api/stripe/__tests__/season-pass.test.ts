@@ -65,6 +65,40 @@ describe('season pass Stripe checkout', () => {
     await expect(checkout()).resolves.toEqual({ url: 'https://checkout.example.test' });
     expect(createSession).not.toHaveBeenCalled();
   });
+  it('releases an expired checkout and tells the buyer to retry', async () => {
+    rpc
+      .mockResolvedValueOnce({ ...attempt, state: 'open', stripe_session_id: 'cs_expired' })
+      .mockResolvedValueOnce('fixture-user');
+    getSession.mockResolvedValue({ id: 'cs_expired', status: 'expired', url: null });
+    await expect(checkout()).rejects.toMatchObject({
+      statusCode: 409,
+      data: { code: 'season_pass_checkout_expired' },
+    });
+    expect(rpc).toHaveBeenLastCalledWith(
+      config.supabaseUrl,
+      config.supabaseServiceKey,
+      '/rest/v1/rpc/advance_season_supporter_pass',
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          p_attempt_id: attempt.attempt_id,
+          p_state: 'failed',
+          p_session_id: 'cs_expired',
+        }),
+      }
+    );
+    expect(createSession).not.toHaveBeenCalled();
+  });
+  it('keeps a completed checkout reserved until settlement', async () => {
+    rpc.mockResolvedValue({ ...attempt, state: 'open', stripe_session_id: 'cs_complete' });
+    getSession.mockResolvedValue({ id: 'cs_complete', status: 'complete', url: null });
+    await expect(checkout()).rejects.toMatchObject({
+      statusCode: 409,
+      message: 'Awaiting Stripe confirmation',
+    });
+    expect(rpc).toHaveBeenCalledTimes(1);
+    expect(createSession).not.toHaveBeenCalled();
+  });
   it('rejects an incorrectly configured price before creating a session', async () => {
     rpc.mockResolvedValue(attempt);
     getPrice.mockResolvedValue({

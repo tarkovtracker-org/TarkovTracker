@@ -59,6 +59,13 @@ function finishCheckout(url: string | null, signal: AbortSignal) {
 function reportSupporterRequestError(message: string, signal?: AbortSignal) {
   if (!signal?.aborted) error.value = message;
 }
+function supporterRequestErrorMessage(cause: unknown, translate: (key: string) => string) {
+  const code = (cause as { data?: { data?: { code?: unknown } } } | null)?.data?.data?.code;
+  if (code === 'season_pass_checkout_expired') {
+    return translate('page.supporter.season_pass_checkout_expired');
+  }
+  return cause instanceof Error ? cause.message : 'Request failed';
+}
 let channel: OwnedRealtimeChannel | null = null;
 const channelRelease = createChannelReleaseLatch();
 let channelUserId: string | null = null;
@@ -84,7 +91,7 @@ function prefersBillingAccess(
   );
 }
 export function useSupporter() {
-  const { $supabase } = useNuxtApp();
+  const { $supabase, $i18n } = useNuxtApp();
   const { track } = useSupporterFunnelAnalytics();
   const isCurrentStatusRequest = (userId: string, requestVersion: number) => {
     if (requestVersion !== statusRequestVersion) return false;
@@ -403,7 +410,7 @@ export function useSupporter() {
       });
       return result as T;
     } catch (e: unknown) {
-      const message = e instanceof Error ? e.message : 'Request failed';
+      const message = supporterRequestErrorMessage(e, (key) => $i18n.t(key));
       reportSupporterRequestError(message, signal);
       logger.error('Supporter request failed', { path, error: e });
       return null;

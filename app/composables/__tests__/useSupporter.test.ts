@@ -52,6 +52,7 @@ vi.mock('@/utils/logger', () => ({
 }));
 mockNuxtImport('useNuxtApp', () => () => ({
   $supabase: mockSupabase,
+  $i18n: { t: (key: string) => key },
 }));
 describe('useSupporter', () => {
   beforeEach(async () => {
@@ -102,6 +103,22 @@ describe('useSupporter', () => {
     expect(status.isActiveSubscriber.value).toBe(false);
     userState.id = 'user-2';
     expect(status.activeTier.value).toBeNull();
+  });
+  it('translates the expired pass checkout instead of showing the fetch error', async () => {
+    mockSupabase.client.auth.getSession.mockResolvedValue({
+      data: { session: { access_token: 'fixture-access-token' } },
+      error: null,
+    });
+    mockFetch.mockRejectedValue(
+      Object.assign(new Error('HTTP 409'), {
+        data: { data: { code: 'season_pass_checkout_expired' } },
+      })
+    );
+    const { useSupporter } = await import('@/composables/useSupporter');
+    const supporter = useSupporter();
+    await expect(supporter.createSeasonPassCheckout()).resolves.toBeNull();
+    expect(supporter.error.value).toBe('page.supporter.season_pass_checkout_expired');
+    expect(supporter.checkoutPending.value).toBe(false);
   });
   it('removes cached pass access when the pass read fails', async () => {
     const { useSupporter } = await import('@/composables/useSupporter');
