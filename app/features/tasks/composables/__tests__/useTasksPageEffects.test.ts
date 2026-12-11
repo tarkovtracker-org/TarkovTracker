@@ -231,6 +231,24 @@ describe('useTasksPageEffects', () => {
     expect(scrollTo).not.toHaveBeenCalled();
     expect(harness.checkAndLoadMore).toHaveBeenCalled();
   });
+  it('resets paging for a rendered-list filter without changing upstream task ids', async () => {
+    const ids = taskIds('task-', 28);
+    const harness = createEffectsHarness({ initialIds: ids, visibleTaskCount: 16 });
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
+    // Map reputation filters the rendered list downstream of filteredTasks.
+    harness.context.value = 'available|asc|map-reputation:0.25';
+    await nextTick();
+    await nextTick();
+    expect(harness.visibleTaskCount.value).toBe(8);
+    expect(harness.checkAndLoadMore).toHaveBeenCalledTimes(1);
+    expect(scrollTo).not.toHaveBeenCalled();
+    harness.visibleTaskCount.value = 16;
+    harness.localProgressRevision.value += 1;
+    harness.setFilteredIds(ids.slice(1));
+    await nextTick();
+    await nextTick();
+    expect(harness.visibleTaskCount.value).toBe(16);
+  });
   it('restores the next surviving card to the completed card position after local progress', async () => {
     const cardRect = (taskId: string, top: number, bottom: number) => {
       const card = document.createElement('div');

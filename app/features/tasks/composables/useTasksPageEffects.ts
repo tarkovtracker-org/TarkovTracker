@@ -167,14 +167,7 @@ export function useTasksPageEffects({
     if (typeof document === 'undefined') return false;
     return document.visibilityState !== 'hidden';
   };
-  let previousDeliberateContextKey = deliberateContextKey?.value;
   let consumedLocalProgressRevision = localProgressRevision?.value ?? 0;
-  const consumeDeliberateContext = (): boolean => {
-    const nextContextKey = deliberateContextKey?.value;
-    const preserveLoaded = shouldPreserveLoadedTasks(previousDeliberateContextKey, nextContextKey);
-    previousDeliberateContextKey = nextContextKey;
-    return preserveLoaded;
-  };
   const consumeLocalProgress = (): boolean => {
     const localProgressRevisionValue = localProgressRevision?.value;
     const hasLocalProgress =
@@ -210,14 +203,21 @@ export function useTasksPageEffects({
     }
   });
   watch(
-    () => filteredTasks.value,
-    (newTasks, oldTasks) => {
-      const preserveLoaded = consumeDeliberateContext();
+    [filteredTasks, () => deliberateContextKey?.value] as const,
+    ([newTasks, nextContextKey], [oldTasks, previousContextKey]) => {
+      // Some deliberate filters change rendered cards downstream of filteredTasks.
+      const contextChanged = nextContextKey !== previousContextKey;
+      const preserveLoaded = shouldPreserveLoadedTasks(previousContextKey, nextContextKey);
       const hasLocalProgress = consumeLocalProgress();
       // A pinned-only completion can leave the filtered id sequence unchanged
       // (unpinning in the all view) while a rendered card leaves its section;
       // local progress under an unchanged context still restores the anchor.
-      if (!hasListChanged(newTasks, oldTasks) && !(preserveLoaded && hasLocalProgress)) return;
+      if (
+        !contextChanged &&
+        !hasListChanged(newTasks, oldTasks) &&
+        !(preserveLoaded && hasLocalProgress)
+      )
+        return;
       const scrollAnchor = captureLocalScrollAnchor(preserveLoaded, hasLocalProgress);
       visibleTaskCount.value = preserveLoaded
         ? resolvePreservedVisibleTaskCount(visibleTaskCount.value, batchSize, newTasks.length)
