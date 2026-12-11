@@ -328,6 +328,7 @@
       "last_checked": "Checked {time}",
       "sync_now_button": "Sync now",
       "manage_in_settings": "Settings",
+      "import_logs_once": "Import Logs Once",
       "status": {
         "unlinked": "Not linked",
         "unsupported": "Unavailable",
@@ -3465,8 +3466,9 @@
       "view_changing_quests": "View {count} changing quests",
       "scan_details_label": "Scan details",
       "live_sync": {
-        "unsupported_hint": "This browser doesn’t provide live folder access. For automatic quest sync and live map position, use desktop Chrome or another browser that supports it. Brave disables folder access by default.",
-        "unsupported_alternatives": "On Windows, {monitor} can sync supported quest completions with a read-write API token, but it won’t show your position on TarkovTracker maps. Manual log import still works.",
+        "unsupported_hint": "Live folder sync is unavailable. Firefox doesn’t support it; Brave disables it by default.",
+        "supported_browsers": "Use desktop Chrome or Edge for live logs and map position on TarkovTracker.",
+        "unsupported_alternatives": "On Windows, {monitor} syncs supported quest completions with a TarkovTracker.org read-write API token. Pair it with Tarkov.dev for position there.",
         "save_failed": "Quest progress could not be saved. Live sync will retry.",
         "sync_failed": "Live log sync failed. Try syncing again.",
         "toggle_label": "Live Auto-Sync",

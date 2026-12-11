@@ -74,7 +74,13 @@
             class="text-info-300 hover:text-info-200 text-xs font-medium hover:underline"
             @click="open = false"
           >
-            {{ t('app_bar.log_sync.manage_in_settings') }}
+            {{
+              t(
+                liveSync.supported
+                  ? 'app_bar.log_sync.manage_in_settings'
+                  : 'app_bar.log_sync.import_logs_once'
+              )
+            }}
           </NuxtLink>
         </div>
       </div>
