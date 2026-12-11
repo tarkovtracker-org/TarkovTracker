@@ -109,7 +109,6 @@
   import { usePreferencesStore } from '@/stores/usePreferences';
   import { useTarkovStore } from '@/stores/useTarkov';
   import { distinctObjectiveItems } from '@/utils/objectiveEquipment';
-  import { getKeyDevUrl, getKeyPrimaryUrl } from '@/utils/tarkovKeyHelpers';
   import { isHandoverObjective } from '@/utils/taskObjectiveProgress';
   import type { TaskObjective, TarkovItem } from '@/types/tarkov';
   const jumpToMapObjective = inject(jumpToMapObjectiveKey, null);
@@ -129,10 +128,6 @@
     neededCount: number;
     currentCount: number;
     itemName: string;
-    itemIcon?: string;
-    itemPreview?: string;
-    itemDevUrl?: string;
-    itemPrimaryUrl?: string;
     foundInRaid: boolean;
   };
   type ObjectiveRow = {
@@ -183,63 +178,27 @@
     }
     return items;
   });
-  const objectiveMetaById = computed<Record<string, ObjectiveMeta>>(() => {
-    const map: Record<string, ObjectiveMeta> = {};
-    props.objectives.forEach((objective) => {
-      const full = fullObjectives.value.find((o) => o.id === objective.id) as
-        TaskObjective | undefined;
-      const neededCount = (full?.count ?? objective.count ?? 1) as number;
-      const currentCount = tarkovStore.getObjectiveCount(objective.id);
-      // Use item, markerItem, or questItem (quest items use questItem)
-      const item =
-        full?.item ||
-        full?.items?.[0] ||
-        full?.markerItem ||
-        full?.questItem ||
-        objective.item ||
-        objective.items?.[0] ||
-        objective.markerItem ||
-        objective.questItem;
-      // Prefer defaultPreset image for weapons (shows full gun instead of bare receiver)
-      const imageItem = item?.properties?.defaultPreset || item;
-      const image8xLink = imageItem?.image8xLink || item?.image8xLink;
-      const linkItem = item?.id ? item : imageItem?.id ? imageItem : undefined;
-      map[objective.id] = {
-        neededCount,
-        currentCount,
-        itemName: item?.name || item?.shortName || objective.description || t('common.item'),
-        itemIcon:
-          imageItem?.iconLink ||
-          imageItem?.image512pxLink ||
-          image8xLink ||
-          item?.iconLink ||
-          item?.image512pxLink ||
-          undefined,
-        itemPreview:
-          imageItem?.image512pxLink ||
-          image8xLink ||
-          item?.image512pxLink ||
-          imageItem?.iconLink ||
-          item?.iconLink ||
-          undefined,
-        itemDevUrl: linkItem ? getKeyDevUrl(linkItem) : undefined,
-        itemPrimaryUrl: linkItem ? getKeyPrimaryUrl(linkItem) : undefined,
-        foundInRaid: full?.foundInRaid === true || objective.foundInRaid === true,
-      };
-    });
-    return map;
-  });
+  const objectiveItem = (source: TaskObjective) =>
+    [source.item, source.items?.[0], source.markerItem, source.questItem].find(Boolean);
+  const objectiveItemName = (item: TarkovItem | undefined, description?: string) =>
+    [item?.name, item?.shortName, description].find(Boolean) || t('common.item');
+  const requiredCount = (objective: TaskObjective, full?: TaskObjective) =>
+    full?.count ?? objective.count ?? 1;
+  const requiresFoundInRaid = (objective: TaskObjective, full?: TaskObjective) =>
+    full?.foundInRaid === true || objective.foundInRaid === true;
   const objectiveRows = computed<ObjectiveRow[]>(() => {
-    return props.objectives.map((objective) => {
-      const fallback: ObjectiveMeta = {
-        neededCount: objective.count ?? 1,
+    const metaById = new Map<string, ObjectiveMeta>();
+    for (const objective of props.objectives) {
+      const full = fullObjectives.value.find((entry) => entry.id === objective.id);
+      const item = (full && objectiveItem(full)) || objectiveItem(objective);
+      metaById.set(objective.id, {
+        neededCount: requiredCount(objective, full),
         currentCount: tarkovStore.getObjectiveCount(objective.id),
-        itemName: objective.description || t('common.item'),
-        itemIcon: undefined,
-        foundInRaid: objective.foundInRaid === true,
-      };
-      return { objective, meta: objectiveMetaById.value[objective.id] ?? fallback };
-    });
+        itemName: objectiveItemName(item, objective.description),
+        foundInRaid: requiresFoundInRaid(objective, full),
+      });
+    }
+    return props.objectives.map((objective) => ({ objective, meta: metaById.get(objective.id)! }));
   });
   // Consolidate objectives by item ID - show one card per unique item
   const consolidatedRows = computed<ConsolidatedRow[]>(() => {
@@ -332,8 +291,7 @@
     const objective = row.objectives[0]?.objective;
     if (!objective) return undefined;
     const full = fullObjectives.value.find((o) => o.id === objective.id);
-    const source = full ?? objective;
-    return source.item ?? source.items?.[0] ?? source.markerItem ?? source.questItem ?? undefined;
+    return objectiveItem(full ?? objective);
   };
   const acceptedItemsFor = (objective: TaskObjective) => {
     const full = fullObjectives.value.find((entry) => entry.id === objective.id);
