@@ -1339,6 +1339,7 @@
       getRespectTaskFiltersForImpact.value,
       getHideGlobalTasks.value,
       getHideCompletedMapObjectives.value,
+      minimumMapReputation.value ?? '',
       normalizedSearch.value,
     ].join('|')
   );

@@ -314,6 +314,140 @@ describe('useTasksPageEffects', () => {
       taskList.remove();
     }
   });
+  const makeCard = (taskId: string, top: number, bottom: number) => {
+    const card = document.createElement('div');
+    card.dataset.taskId = taskId;
+    card.getBoundingClientRect = () => new DOMRect(0, top, 100, bottom - top);
+    return card;
+  };
+  const makeHeader = () => {
+    const header = document.createElement('header');
+    header.getBoundingClientRect = () => new DOMRect(0, 0, 100, 64);
+    return header;
+  };
+  it('clamps a tall removed card offset when restoring a shorter replacement', async () => {
+    const taskList = document.createElement('div');
+    // `b` (300px tall) crosses the y=64 line with offsetTop -250; `c` is 100px.
+    taskList.append(makeCard('a', -100, 50), makeCard('b', -186, 114), makeCard('c', 124, 274));
+    const header = makeHeader();
+    document.body.append(header, taskList);
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
+    try {
+      const harness = createEffectsHarness({
+        initialIds: ['a', 'b', 'c', ...taskIds('rest-', 20)],
+        taskListRef: ref(taskList),
+        visibleTaskCount: 24,
+      });
+      harness.localProgressRevision.value += 1;
+      harness.setFilteredIds(['a', 'c', ...taskIds('rest-', 20)]);
+      await Promise.resolve();
+      taskList.replaceChildren(makeCard('a', -100, 50), makeCard('c', 100, 200));
+      await nextTick();
+      await nextTick();
+      // Unclamped delta would be 286 and hide `c` above the header; clamped
+      // to -52 (100px tall, so 48px visible below the line) the delta is 88.
+      expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ behavior: 'instant', top: 88 });
+    } finally {
+      header.remove();
+      taskList.remove();
+    }
+  });
+  it('skips zero-height cards when resolving the restore target', async () => {
+    const taskList = document.createElement('div');
+    taskList.append(
+      makeCard('a', -100, 50),
+      makeCard('b', 50, 200),
+      makeCard('c', 210, 360),
+      makeCard('d', 370, 520)
+    );
+    const header = makeHeader();
+    document.body.append(header, taskList);
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
+    try {
+      const harness = createEffectsHarness({
+        initialIds: ['a', 'b', 'c', 'd', ...taskIds('rest-', 20)],
+        taskListRef: ref(taskList),
+        visibleTaskCount: 24,
+      });
+      harness.localProgressRevision.value += 1;
+      harness.setFilteredIds(['a', 'c', 'd', ...taskIds('rest-', 20)]);
+      await Promise.resolve();
+      // `c` collapses to zero height after the update; `d` is next eligible.
+      taskList.replaceChildren(
+        makeCard('a', -100, 50),
+        makeCard('c', 60, 60),
+        makeCard('d', 74, 224)
+      );
+      await nextTick();
+      await nextTick();
+      expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ behavior: 'instant', top: 24 });
+    } finally {
+      header.remove();
+      taskList.remove();
+    }
+  });
+  it('restores through a genuinely scrollable ancestor instead of the window', async () => {
+    const scrollRoot = document.createElement('div');
+    scrollRoot.style.overflowY = 'auto';
+    Object.defineProperties(scrollRoot, {
+      clientHeight: { configurable: true, value: 500 },
+      scrollHeight: { configurable: true, value: 2000 },
+      scrollTop: { configurable: true, value: 120, writable: true },
+    });
+    const rootScrollTo = vi.fn();
+    scrollRoot.scrollTo = rootScrollTo;
+    const taskList = document.createElement('div');
+    taskList.append(makeCard('a', -100, 50), makeCard('b', 50, 200), makeCard('c', 210, 360));
+    scrollRoot.append(taskList);
+    const header = makeHeader();
+    document.body.append(header, scrollRoot);
+    const windowScrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
+    try {
+      const harness = createEffectsHarness({
+        initialIds: ['a', 'b', 'c', ...taskIds('rest-', 20)],
+        taskListRef: ref(taskList),
+        visibleTaskCount: 24,
+      });
+      harness.localProgressRevision.value += 1;
+      harness.setFilteredIds(['a', 'c', ...taskIds('rest-', 20)]);
+      await Promise.resolve();
+      taskList.replaceChildren(makeCard('a', -100, 50), makeCard('c', 60, 210));
+      await nextTick();
+      await nextTick();
+      expect(rootScrollTo).toHaveBeenCalledExactlyOnceWith({ behavior: 'instant', top: 130 });
+      expect(windowScrollTo).not.toHaveBeenCalled();
+    } finally {
+      header.remove();
+      scrollRoot.remove();
+    }
+  });
+  it('restores after a pinned-only completion that leaves filtered ids unchanged', async () => {
+    const taskList = document.createElement('div');
+    taskList.append(makeCard('a', -100, 50), makeCard('b', 50, 200), makeCard('c', 210, 360));
+    const header = makeHeader();
+    document.body.append(header, taskList);
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
+    try {
+      const harness = createEffectsHarness({
+        initialIds: ['a', 'b', 'c', ...taskIds('rest-', 20)],
+        taskListRef: ref(taskList),
+        visibleTaskCount: 24,
+      });
+      harness.localProgressRevision.value += 1;
+      // Unpinning on completion (all view) can leave the filtered id sequence
+      // unchanged while the pinned card leaves its rendered section.
+      harness.setFilteredIds(['a', 'b', 'c', ...taskIds('rest-', 20)]);
+      await Promise.resolve();
+      taskList.replaceChildren(makeCard('a', -100, 50), makeCard('c', 60, 210));
+      await nextTick();
+      await nextTick();
+      expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ behavior: 'instant', top: 10 });
+      expect(harness.visibleTaskCount.value).toBe(23);
+    } finally {
+      header.remove();
+      taskList.remove();
+    }
+  });
   it('does not anchor background updates or while a deep link owns scrolling', async () => {
     const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
     const background = createEffectsHarness({

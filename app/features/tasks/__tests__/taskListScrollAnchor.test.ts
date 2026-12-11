@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   captureTaskListScrollAnchor,
+  clampTaskListScrollAnchorOffsetForCard,
   resolvePreservedVisibleTaskCount,
   resolveTaskListScrollAnchorTaskId,
   shouldPreserveLoadedTasks,
@@ -35,6 +36,11 @@ describe('captureTaskListScrollAnchor', () => {
       )
     ).toEqual({ offsetTop: 6, taskId: 'seen', taskIds: ['flat', 'nan', 'seen'] });
   });
+  it('skips a zero-height card below the line', () => {
+    expect(
+      captureTaskListScrollAnchor([rect('flat', 100, 100), rect('seen', 110, 200)], 64)
+    ).toEqual({ offsetTop: 46, taskId: 'seen', taskIds: ['flat', 'seen'] });
+  });
   it('returns null for a shallow list scrolled wholly above the line', () => {
     expect(captureTaskListScrollAnchor([rect('a', 0, 40)], 64)).toBeNull();
     expect(captureTaskListScrollAnchor([], 0)).toBeNull();
@@ -54,6 +60,36 @@ describe('resolveTaskListScrollAnchorTaskId', () => {
   it('returns null when the anchor was never listed or nothing survives', () => {
     expect(resolveTaskListScrollAnchorTaskId('missing', previous, ['a'])).toBeNull();
     expect(resolveTaskListScrollAnchorTaskId('b', previous, [])).toBeNull();
+  });
+});
+describe('clampTaskListScrollAnchorOffsetForCard', () => {
+  // For a negative offset, the extent visible below the anchor line is
+  // height + offsetTop; the clamp must leave min(48, height) of it visible.
+  const visibleBelowLine = (offsetTop: number, height: number): number =>
+    clampTaskListScrollAnchorOffsetForCard(offsetTop, height, true) + height;
+  it('clamps a replacement offset so exactly 48px stays below the line', () => {
+    expect(clampTaskListScrollAnchorOffsetForCard(-250, 100, true)).toBe(-52);
+    expect(visibleBelowLine(-250, 100)).toBe(48);
+    expect(clampTaskListScrollAnchorOffsetForCard(-300, 300, true)).toBe(-252);
+    expect(visibleBelowLine(-300, 300)).toBe(48);
+    expect(visibleBelowLine(-53, 100)).toBe(48);
+  });
+  it('keeps the whole replacement visible when it is 48px or shorter', () => {
+    expect(clampTaskListScrollAnchorOffsetForCard(-250, 30, true)).toBe(0);
+    expect(visibleBelowLine(-250, 30)).toBe(30);
+    expect(clampTaskListScrollAnchorOffsetForCard(-250, 48, true)).toBe(0);
+    expect(clampTaskListScrollAnchorOffsetForCard(-250, 49, true)).toBe(-1);
+    expect(visibleBelowLine(-250, 49)).toBe(48);
+  });
+  it('leaves offsets that already keep the replacement visible unchanged', () => {
+    expect(clampTaskListScrollAnchorOffsetForCard(-52, 100, true)).toBe(-52);
+    expect(clampTaskListScrollAnchorOffsetForCard(-48, 100, true)).toBe(-48);
+    expect(clampTaskListScrollAnchorOffsetForCard(-40, 100, true)).toBe(-40);
+    expect(clampTaskListScrollAnchorOffsetForCard(20, 100, true)).toBe(20);
+  });
+  it('never clamps the anchor card itself or a non-positive height', () => {
+    expect(clampTaskListScrollAnchorOffsetForCard(-250, 100, false)).toBe(-250);
+    expect(clampTaskListScrollAnchorOffsetForCard(-250, 0, true)).toBe(-250);
   });
 });
 describe('shouldPreserveLoadedTasks', () => {

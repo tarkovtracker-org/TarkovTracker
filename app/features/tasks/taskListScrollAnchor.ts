@@ -21,7 +21,7 @@ export function captureTaskListScrollAnchor(
 ): TaskListScrollAnchor | null {
   for (const rect of rects) {
     if (!Number.isFinite(rect.top) || !Number.isFinite(rect.bottom)) continue;
-    if (rect.bottom > anchorLine) {
+    if (rect.bottom > rect.top && rect.bottom > anchorLine) {
       return {
         offsetTop: rect.top - anchorLine,
         taskId: rect.taskId,
@@ -36,8 +36,9 @@ export function captureTaskListScrollAnchor(
  * it survives, otherwise its nearest surviving neighbour in the previous
  * order — the next task after it first (the card that slides into its place
  * when it is completed), then the nearest before it. Null when none survive.
- * Callers pass only the rendered candidates as `nextTaskIds`, so a survivor
- * reordered outside the rendered slice is skipped for the next fallback.
+ * Callers pass only the currently rendered, positive-height candidates as
+ * `nextTaskIds`, so a survivor that is not rendered is skipped for the next
+ * fallback.
  */
 export function resolveTaskListScrollAnchorTaskId(
   anchorTaskId: string,
@@ -53,6 +54,25 @@ export function resolveTaskListScrollAnchorTaskId(
     ...previousTaskIds.slice(0, anchorIndex).reverse(),
   ];
   return neighbours.find((taskId) => nextTaskIdSet.has(taskId)) ?? null;
+}
+/**
+ * Clamp the saved offset when restoring a replacement card: a tall removed
+ * card can sit mostly above the anchor line (large negative offset), and
+ * applying that to a shorter replacement would hide it wholly above the
+ * header. For a non-positive offset the extent visible below the line is
+ * `targetCardHeight + offsetTop`, so keep at least `min(48, height)` of the
+ * replacement below the line (all of it when the card is 48px or shorter):
+ * the offset must stay at or above `min(48, height) - height`. The anchor
+ * card itself, non-negative offsets, and non-positive heights are unchanged.
+ */
+export function clampTaskListScrollAnchorOffsetForCard(
+  anchorOffsetTop: number,
+  targetCardHeight: number,
+  isReplacementCard: boolean
+): number {
+  if (!isReplacementCard || anchorOffsetTop >= 0) return anchorOffsetTop;
+  if (!Number.isFinite(targetCardHeight) || targetCardHeight <= 0) return anchorOffsetTop;
+  return Math.max(anchorOffsetTop, Math.min(48, targetCardHeight) - targetCardHeight);
 }
 /**
  * A filtered-list change preserves the loaded batches only when the deliberate

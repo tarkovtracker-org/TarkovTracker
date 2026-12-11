@@ -1,5 +1,6 @@
 import {
   captureTaskListScrollAnchor,
+  clampTaskListScrollAnchorOffsetForCard,
   resolvePreservedVisibleTaskCount,
   resolveTaskListScrollAnchorTaskId,
   shouldPreserveLoadedTasks,
@@ -40,6 +41,29 @@ type TasksPageEffectsInputs = {
   taskListRef?: RefLike<HTMLElement | null>;
   tasksLoading: RefLike<boolean>;
   visibleTaskCount: RefLike<number>;
+};
+const SCROLLABLE_OVERFLOW_VALUES = new Set(['auto', 'scroll', 'overlay']);
+const hasFiniteScrollSize = (element: HTMLElement): boolean =>
+  Number.isFinite(element.scrollHeight) && Number.isFinite(element.clientHeight);
+const hasScrollableOverflow = (element: HTMLElement): boolean =>
+  element.scrollHeight > element.clientHeight + 1;
+const isScrollableAncestor = (element: HTMLElement): boolean =>
+  SCROLLABLE_OVERFLOW_VALUES.has(getComputedStyle(element).overflowY) &&
+  hasFiniteScrollSize(element) &&
+  hasScrollableOverflow(element);
+const isSearchableAncestor = (element: HTMLElement | null | undefined): element is HTMLElement =>
+  Boolean(element) && element !== document.body && element !== document.documentElement;
+// The tasks page normally scrolls with the window (the layout wrapper grows
+// with its content), but honour a genuinely scrollable ancestor when one
+// constrains the list: viewport-relative rects make the delta identical in
+// either coordinate space, only the scroll target differs.
+const findScrollRoot = (taskListElement: HTMLElement | null | undefined): HTMLElement | null => {
+  let element: HTMLElement | null | undefined = taskListElement;
+  while (isSearchableAncestor(element)) {
+    if (isScrollableAncestor(element)) return element;
+    element = element.parentElement;
+  }
+  return null;
 };
 export function useTasksPageEffects({
   batchSize,
@@ -94,12 +118,16 @@ export function useTasksPageEffects({
     anchor: TaskListScrollAnchor,
     previousTaskIds: readonly string[]
   ): HTMLElement | undefined => {
+    // Only currently rendered, positive-height cards are eligible: a
+    // survivor that is not rendered (e.g. reordered out of the slice) or has
+    // collapsed to zero height has no usable card to restore to, so the next
+    // eligible rendered neighbour is the fallback instead.
     const cards = Array.from(
       getTaskListElement()?.querySelectorAll<HTMLElement>('[data-task-id]') ?? []
-    );
-    // Resolve only among the cards actually rendered: a survivor reordered
-    // outside the rendered slice has no card to restore to, so the next
-    // eligible rendered neighbour is the fallback instead.
+    ).filter((card) => {
+      const rect = card.getBoundingClientRect();
+      return Number.isFinite(rect.top) && Number.isFinite(rect.bottom) && rect.bottom > rect.top;
+    });
     const targetTaskId = resolveTaskListScrollAnchorTaskId(
       anchor.taskId,
       previousTaskIds,
@@ -115,9 +143,21 @@ export function useTasksPageEffects({
     if (typeof window === 'undefined') return;
     const targetCard = findAnchorTargetCard(anchor, previousTaskIds);
     if (!targetCard) return;
-    const delta = targetCard.getBoundingClientRect().top - getAnchorLine() - anchor.offsetTop;
+    const rect = targetCard.getBoundingClientRect();
+    const restoredOffsetTop = clampTaskListScrollAnchorOffsetForCard(
+      anchor.offsetTop,
+      rect.bottom - rect.top,
+      targetCard.dataset.taskId !== anchor.taskId
+    );
+    const delta = rect.top - getAnchorLine() - restoredOffsetTop;
     if (!Number.isFinite(delta) || delta === 0) return;
     // Scroll only: focus is never moved for a progress-caused list change.
+    const scrollRoot = findScrollRoot(getTaskListElement());
+    if (scrollRoot) {
+      const top = scrollRoot.scrollTop + delta;
+      if (Number.isFinite(top)) scrollRoot.scrollTo({ behavior: 'instant', top });
+      return;
+    }
     window.scrollTo({ behavior: 'instant', top: window.scrollY + delta });
   };
   // A deep link owns scrolling while `?task=` is present, and a hidden page
@@ -174,7 +214,10 @@ export function useTasksPageEffects({
     (newTasks, oldTasks) => {
       const preserveLoaded = consumeDeliberateContext();
       const hasLocalProgress = consumeLocalProgress();
-      if (!hasListChanged(newTasks, oldTasks)) return;
+      // A pinned-only completion can leave the filtered id sequence unchanged
+      // (unpinning in the all view) while a rendered card leaves its section;
+      // local progress under an unchanged context still restores the anchor.
+      if (!hasListChanged(newTasks, oldTasks) && !(preserveLoaded && hasLocalProgress)) return;
       const scrollAnchor = captureLocalScrollAnchor(preserveLoaded, hasLocalProgress);
       visibleTaskCount.value = preserveLoaded
         ? resolvePreservedVisibleTaskCount(visibleTaskCount.value, batchSize, newTasks.length)
