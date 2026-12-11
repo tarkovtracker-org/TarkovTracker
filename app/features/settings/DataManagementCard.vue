@@ -91,75 +91,16 @@
             @allow-stale-mode="handleTarkovDevPreviewModeAction($event, true)"
           />
           <template v-else-if="tarkovDevImportState === 'preview' && tarkovDevPreview">
-            <div class="bg-surface-900/80 border-line space-y-3 rounded-md border p-3">
-              <div class="border-surface-800 flex items-center justify-between gap-2 border-b pb-2">
-                <span class="text-surface-100 min-w-0 truncate text-sm font-semibold">
-                  {{ tarkovDevPreview.displayName }}
-                </span>
-                <span
-                  class="text-surface-100 inline-flex shrink-0 items-center gap-1.5 text-sm font-semibold"
-                >
-                  <FactionBadge :faction="tarkovDevPreview.pmcFaction" :size="18" />
-                  <span>{{ tarkovDevPreview.pmcFaction }}</span>
-                </span>
-              </div>
-              <dl class="grid grid-cols-2 gap-x-4 gap-y-2.5 sm:grid-cols-4">
-                <div>
-                  <dt class="text-surface-400 text-xs">{{ $t('common.level') }}</dt>
-                  <dd class="text-surface-100 text-sm font-semibold tabular-nums">
-                    {{ previewLevel }}
-                  </dd>
-                </div>
-                <div>
-                  <dt class="text-surface-400 text-xs">{{ $t('common.prestige') }}</dt>
-                  <dd class="text-surface-100 text-sm font-semibold tabular-nums">
-                    {{ tarkovDevPreview.prestigeLevel }}
-                  </dd>
-                </div>
-                <div>
-                  <dt class="text-surface-400 text-xs">
-                    {{ $t('settings.tarkov_dev_import.last_refreshed') }}
-                  </dt>
-                  <dd class="mt-0.5">
-                    <UTooltip
-                      v-if="tarkovDevPreviewUpdatedTooltip"
-                      :text="tarkovDevPreviewUpdatedTooltip"
-                    >
-                      <time
-                        :datetime="tarkovDevPreviewUpdatedIso"
-                        tabindex="0"
-                        class="cursor-help text-sm font-semibold underline decoration-dotted underline-offset-4"
-                        :class="
-                          isTarkovDevPreviewDataAging ? 'text-warning-400' : 'text-surface-100'
-                        "
-                      >
-                        {{ tarkovDevPreviewUpdatedLabel }}
-                      </time>
-                    </UTooltip>
-                    <span
-                      v-else
-                      class="text-sm font-semibold"
-                      :class="isTarkovDevPreviewDataAging ? 'text-warning-400' : 'text-surface-100'"
-                    >
-                      {{ tarkovDevPreviewUpdatedLabel }}
-                    </span>
-                  </dd>
-                </div>
-                <div v-if="tarkovDevPreview.gameEditionGuess !== null">
-                  <dt class="text-surface-400 text-xs">
-                    {{ $t('settings.tarkov_dev_import.edition_guess') }}
-                  </dt>
-                  <dd class="text-surface-100 truncate text-sm font-semibold">
-                    {{ editionLabel }}
-                  </dd>
-                </div>
-              </dl>
-              <TarkovDevSkillsList
-                :skills="tarkovDevSkillDetails"
-                :columns="2"
-                :summary-label="`${$t('settings.tarkov_dev_import.skills_count', { count: skillCount })} · ${$t('settings.tarkov_dev_import.skills_details_toggle')}`"
-              />
-            </div>
+            <TarkovDevProfileSummary
+              :preview="tarkovDevPreview"
+              :level="previewLevel"
+              :edition-label="editionLabel"
+              :updated-tooltip="tarkovDevPreviewUpdatedTooltip"
+              :updated-iso="tarkovDevPreviewUpdatedIso"
+              :updated-label="tarkovDevPreviewUpdatedLabel"
+              :is-aging="isTarkovDevPreviewDataAging"
+              :skills="tarkovDevSkillDetails"
+            />
             <div
               v-if="isTarkovDevPreviewDataAging"
               class="bg-surface-900/80 border-line rounded-md border px-3 py-2"
@@ -238,29 +179,13 @@
               :hint-id="tarkovDevPrestigeHintId"
               @update:model-value="setTarkovDevPrestigeChoice(tarkovDevSingleTargetMode, $event)"
             />
-            <div class="flex gap-2">
-              <UButton
-                variant="soft"
-                color="neutral"
-                class="flex-1"
-                :disabled="tarkovDevIsImporting"
-                @click="resetTarkovDevImport()"
-              >
-                {{ $t('common.cancel') }}
-              </UButton>
-              <UButton
-                icon="i-mdi-check"
-                color="primary"
-                variant="solid"
-                class="flex-1"
-                :loading="tarkovDevIsImporting"
-                :disabled="tarkovDevSingleConfirmDisabled"
-                :aria-describedby="tarkovDevConfirmDescribedBy"
-                @click="handleTarkovDevConfirm"
-              >
-                {{ $t('common.confirm_import') }}
-              </UButton>
-            </div>
+            <ImportConfirmationActions
+              :loading="tarkovDevIsImporting"
+              :disabled="tarkovDevSingleConfirmDisabled"
+              :described-by="tarkovDevConfirmDescribedBy"
+              @cancel="resetTarkovDevImport()"
+              @confirm="handleTarkovDevConfirm"
+            />
           </template>
           <div v-if="showTurnstileWidget" class="space-y-1">
             <p class="text-surface-500 text-xs">
@@ -303,20 +228,12 @@
             @retry-fresh="handleTarkovDevStaleRetry"
             @allow-stale="handleTarkovDevAllowStale"
           />
-          <div
+          <DataImportFeedback
             v-else-if="tarkovDevImportState === 'error' && tarkovDevErrorMessage"
-            role="alert"
-            aria-live="assertive"
-            aria-atomic="true"
-          >
-            <UAlert
-              icon="i-mdi-alert-circle"
-              color="error"
-              variant="soft"
-              :title="$t('common.import_failed')"
-              :description="tarkovDevErrorMessage"
-            />
-          </div>
+            error
+            :title="$t('common.import_failed')"
+            :description="tarkovDevErrorMessage"
+          />
         </div>
       </template>
     </GenericCard>
@@ -428,35 +345,14 @@
               :disabled="eftLogsIsImporting"
               @full-rescan="handleFullEftLogsRescan"
             />
-            <div v-if="eftLogsAvailableVersions.length > 0" class="space-y-1">
-              <div class="flex items-center gap-1">
-                <label class="text-surface-200 text-sm font-semibold">
-                  {{ $t('settings.log_import.version_filter_label') }}
-                </label>
-                <UTooltip :text="$t('settings.log_import.version_filter_tooltip')">
-                  <UIcon name="i-mdi-information" class="text-surface-500 h-3.5 w-3.5" />
-                </UTooltip>
-              </div>
-              <div class="grid gap-2 sm:grid-cols-2">
-                <UCheckbox
-                  v-for="version in eftLogsAvailableVersions"
-                  :key="version"
-                  :model-value="eftLogsIncludedVersions.includes(version)"
-                  :disabled="
-                    eftLogsEditLocked ||
-                    (eftLogsIncludedVersions.length === 1 &&
-                      eftLogsIncludedVersions.includes(version))
-                  "
-                  :label="formatEftLogsVersionLabel(version)"
-                  @update:model-value="
-                    (enabled) => handleEftLogsVersionToggle(version, Boolean(enabled))
-                  "
-                />
-              </div>
-              <p class="text-surface-400 text-xs">
-                {{ $t('settings.log_import.version_filter_hint') }}
-              </p>
-            </div>
+            <EftLogVersionFilter
+              v-if="eftLogsAvailableVersions.length > 0"
+              :versions="eftLogsAvailableVersions"
+              :included="eftLogsIncludedVersions"
+              :disabled="eftLogsEditLocked"
+              :format-label="formatEftLogsVersionLabel"
+              @toggle="handleEftLogsVersionToggle"
+            />
             <EftLogImportPrestigeCutoff
               :selection="eftLogsSelection"
               :events="eftLogsPreviewEvents"
@@ -519,63 +415,31 @@
                 })
               }}
             </p>
-            <div class="flex gap-2">
-              <UButton
-                variant="soft"
-                color="neutral"
-                class="flex-1"
-                :disabled="eftLogsIsImporting"
-                @click="resetEftLogsImport()"
-              >
-                {{ $t('common.cancel') }}
-              </UButton>
-              <UButton
-                icon="i-mdi-check"
-                color="primary"
-                variant="solid"
-                class="flex-1"
-                :loading="eftLogsIsImporting"
-                :disabled="progressImportBlocked || eftLogsSelectionInvalid"
-                @click="handleEftLogsConfirm"
-              >
-                {{ $t(eftLogsNeedsSaveRetry ? 'setup.retry_save' : 'common.confirm_import') }}
-              </UButton>
-            </div>
+            <ImportConfirmationActions
+              :loading="eftLogsIsImporting"
+              :disabled="progressImportBlocked || eftLogsSelectionInvalid"
+              :retry="eftLogsNeedsSaveRetry"
+              @cancel="resetEftLogsImport()"
+              @confirm="handleEftLogsConfirm"
+            />
           </template>
-          <div
+          <DataImportFeedback
             v-if="eftLogsImportState === 'success'"
-            role="status"
-            aria-live="polite"
-            aria-atomic="true"
-          >
-            <UAlert
-              icon="i-mdi-check-circle"
-              color="success"
-              variant="soft"
-              :title="$t('settings.log_import.success_title')"
-              :description="
-                $t('settings.log_import.success_description', {
-                  active_count: eftLogsActiveCount,
-                  complete_count: eftLogsCompletedCount,
-                  failed_count: eftLogsFailedCount,
-                })
-              "
-            />
-          </div>
-          <div
+            :title="$t('settings.log_import.success_title')"
+            :description="
+              $t('settings.log_import.success_description', {
+                active_count: eftLogsActiveCount,
+                complete_count: eftLogsCompletedCount,
+                failed_count: eftLogsFailedCount,
+              })
+            "
+          />
+          <DataImportFeedback
             v-if="eftLogsImportState === 'error' && eftLogsImportError"
-            role="alert"
-            aria-live="assertive"
-            aria-atomic="true"
-          >
-            <UAlert
-              icon="i-mdi-alert-circle"
-              color="error"
-              variant="soft"
-              :title="$t('settings.log_import.error_title')"
-              :description="eftLogsImportError"
-            />
-          </div>
+            error
+            :title="$t('settings.log_import.error_title')"
+            :description="eftLogsImportError"
+          />
         </div>
       </template>
     </GenericCard>
@@ -703,150 +567,28 @@
             </UButton>
           </div>
           <template v-if="backupImportState === 'preview' && backupPreview">
-            <div
-              class="bg-surface-900/80 divide-surface-700 border-line divide-y rounded-md border"
-            >
-              <div class="flex items-center justify-between px-3 py-2">
-                <span class="text-surface-400 text-xs">
-                  {{ $t('settings.data_management.import_preview_exported_at') }}
-                </span>
-                <span class="text-surface-100 text-sm font-semibold">
-                  {{ formatDate(backupPreview.exportedAt) }}
-                </span>
-              </div>
-              <div class="flex items-center justify-between px-3 py-2">
-                <span class="text-surface-400 text-xs">
-                  {{ $t('common.game_edition') }}
-                </span>
-                <span class="text-surface-100 text-sm font-semibold">
-                  {{ editionLabelFromBackup }}
-                </span>
-              </div>
-              <div class="flex items-center justify-between px-3 py-2">
-                <span class="text-surface-400 text-xs">
-                  {{ $t('settings.data_management.import_preview_pvp_level') }}
-                </span>
-                <span class="text-surface-100 text-sm font-semibold">
-                  {{ backupPreview.pvp.level }} ({{ backupPreview.pvp.faction }})
-                </span>
-              </div>
-              <div class="flex items-center justify-between px-3 py-2">
-                <span class="text-surface-400 text-xs">
-                  {{ $t('settings.data_management.import_preview_pvp_tasks') }}
-                </span>
-                <span class="text-surface-100 text-sm font-semibold">
-                  {{ backupPreview.pvp.taskCount }}
-                </span>
-              </div>
-              <div class="flex items-center justify-between px-3 py-2">
-                <span class="text-surface-400 text-xs">
-                  {{ $t('settings.data_management.import_preview_pve_level') }}
-                </span>
-                <span class="text-surface-100 text-sm font-semibold">
-                  {{ backupPreview.pve.level }} ({{ backupPreview.pve.faction }})
-                </span>
-              </div>
-              <div class="flex items-center justify-between px-3 py-2">
-                <span class="text-surface-400 text-xs">
-                  {{ $t('settings.data_management.import_preview_pve_tasks') }}
-                </span>
-                <span class="text-surface-100 text-sm font-semibold">
-                  {{ backupPreview.pve.taskCount }}
-                </span>
-              </div>
-              <template v-if="backupPreview.seasonal">
-                <div class="flex items-center justify-between px-3 py-2">
-                  <span class="text-surface-400 text-xs">
-                    {{ $t('settings.data_management.import_preview_seasonal_level') }}
-                  </span>
-                  <span class="text-surface-100 text-sm font-semibold">
-                    {{ backupPreview.seasonal.level }} ({{ backupPreview.seasonal.faction }})
-                  </span>
-                </div>
-                <div class="flex items-center justify-between px-3 py-2">
-                  <span class="text-surface-400 text-xs">
-                    {{ $t('settings.data_management.import_preview_seasonal_tasks') }}
-                  </span>
-                  <span class="text-surface-100 text-sm font-semibold">
-                    {{ backupPreview.seasonal.taskCount }}
-                  </span>
-                </div>
-              </template>
-            </div>
-            <div class="space-y-1">
-              <label class="text-surface-200 text-sm font-semibold">
-                {{ $t('settings.data_management.import_target_label') }}
-              </label>
-              <div
-                class="grid grid-cols-2 gap-2 sm:auto-cols-fr sm:grid-flow-col sm:grid-cols-none"
-              >
-                <UButton
-                  v-for="mode in TRACKING_GAME_MODES"
-                  :key="mode"
-                  :variant="importTarget === mode ? 'solid' : 'soft'"
-                  color="primary"
-                  size="sm"
-                  block
-                  :disabled="!backupPreview[mode]"
-                  @click="importTarget = mode"
-                >
-                  <GameModeBadge :mode="mode" class="-my-1" />
-                  <span class="min-w-0 wrap-anywhere">{{ $t(backupModeTargetLabels[mode]) }}</span>
-                </UButton>
-                <UButton
-                  :variant="importTarget === 'all' ? 'solid' : 'soft'"
-                  color="primary"
-                  size="sm"
-                  block
-                  @click="importTarget = 'all'"
-                >
-                  {{ $t('settings.data_management.import_target_all', 'All Available') }}
-                </UButton>
-              </div>
-            </div>
-            <div class="flex gap-2">
-              <UButton variant="soft" color="neutral" class="flex-1" @click="resetBackupPreview">
-                {{ $t('common.cancel') }}
-              </UButton>
-              <UButton
-                icon="i-mdi-check"
-                color="primary"
-                variant="solid"
-                class="flex-1"
-                @click="handleBackupConfirm"
-              >
-                {{ $t('common.confirm_import') }}
-              </UButton>
-            </div>
+            <BackupImportPreview
+              v-model="importTarget"
+              :preview="backupPreview"
+              :exported-at="formatDate(backupPreview.exportedAt)"
+              :edition-label="editionLabelFromBackup"
+            />
+            <ImportConfirmationActions
+              @cancel="resetBackupPreview"
+              @confirm="handleBackupConfirm"
+            />
           </template>
-          <div
+          <DataImportFeedback
             v-if="backupImportState === 'success'"
-            role="status"
-            aria-live="polite"
-            aria-atomic="true"
-          >
-            <UAlert
-              icon="i-mdi-check-circle"
-              color="success"
-              variant="soft"
-              :title="$t('settings.data_management.import_success_title')"
-              :description="$t('settings.data_management.import_success_description')"
-            />
-          </div>
-          <div
+            :title="$t('settings.data_management.import_success_title')"
+            :description="$t('settings.data_management.import_success_description')"
+          />
+          <DataImportFeedback
             v-if="backupImportState === 'error' && backupImportError"
-            role="alert"
-            aria-live="assertive"
-            aria-atomic="true"
-          >
-            <UAlert
-              icon="i-mdi-alert-circle"
-              color="error"
-              variant="soft"
-              :title="$t('common.import_failed')"
-              :description="backupImportError"
-            />
-          </div>
+            error
+            :title="$t('common.import_failed')"
+            :description="backupImportError"
+          />
         </div>
       </template>
     </GenericCard>
@@ -858,26 +600,29 @@
   </template>
 </template>
 <script setup lang="ts">
-  import FactionBadge from '@/components/FactionBadge.vue';
   import GameModeBadge from '@/components/GameModeBadge.vue';
   import GenericCard from '@/components/ui/GenericCard.vue';
   import { eftLogAccountSuffix, useEftLogAccountNames } from '@/composables/useEftLogAccountNames';
   import { useProgressImportBlocked } from '@/composables/useGameModeSwitch';
   import { useTurnstileWidget } from '@/composables/useTurnstile';
+  import BackupImportPreview from '@/features/settings/BackupImportPreview.vue';
   import BugReportCard from '@/features/settings/BugReportCard.vue';
+  import DataImportFeedback from '@/features/settings/DataImportFeedback.vue';
   import EftLogDropzone from '@/features/settings/EftLogDropzone.vue';
   import EftLogImportAccount from '@/features/settings/EftLogImportAccount.vue';
   import EftLogImportControls from '@/features/settings/EftLogImportControls.vue';
   import EftLogImportDeltaSummary from '@/features/settings/EftLogImportDeltaSummary.vue';
   import EftLogImportPrestigeCutoff from '@/features/settings/EftLogImportPrestigeCutoff.vue';
   import EftLogImportScanDetails from '@/features/settings/EftLogImportScanDetails.vue';
+  import EftLogVersionFilter from '@/features/settings/EftLogVersionFilter.vue';
   import GameModeToggle from '@/features/settings/GameModeToggle.vue';
+  import ImportConfirmationActions from '@/features/settings/ImportConfirmationActions.vue';
   import RecoveryCopiesPanel from '@/features/settings/RecoveryCopiesPanel.vue';
   import TarkovDevLinkedRefresh from '@/features/settings/TarkovDevLinkedRefresh.vue';
   import TarkovDevLookupHelper from '@/features/settings/TarkovDevLookupHelper.vue';
   import TarkovDevModeMultiPreview from '@/features/settings/TarkovDevModeMultiPreview.vue';
   import TarkovDevPrestigeChoice from '@/features/settings/TarkovDevPrestigeChoice.vue';
-  import TarkovDevSkillsList from '@/features/settings/TarkovDevSkillsList.vue';
+  import TarkovDevProfileSummary from '@/features/settings/TarkovDevProfileSummary.vue';
   import TarkovDevStaleAlert from '@/features/settings/TarkovDevStaleAlert.vue';
   import TarkovDevUrlForm from '@/features/settings/TarkovDevUrlForm.vue';
   import {
@@ -968,11 +713,6 @@
   const backupFileInputRef = ref<HTMLInputElement | null>(null);
   const backupImportButtonRef = ref<{ $el?: HTMLElement } | null>(null);
   const importTarget = ref<GameMode | 'all'>('all');
-  const backupModeTargetLabels = {
-    pvp: 'settings.data_management.import_target_pvp',
-    pve: 'settings.data_management.import_target_pve',
-    seasonal: 'common.seasonal_pvp',
-  } satisfies Record<GameMode, string>;
   function resetBackupPreview() {
     importTarget.value = 'all';
     resetBackupImport();
@@ -1323,9 +1063,6 @@
     }
     return 1;
   });
-  const skillCount = computed(() =>
-    tarkovDevPreview.value ? Object.keys(tarkovDevPreview.value.skills).length : 0
-  );
   const tarkovDevSkillDetails = computed(() => {
     if (!tarkovDevPreview.value) return [];
     return sortSkillsByGameOrder(
