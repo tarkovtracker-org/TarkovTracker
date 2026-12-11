@@ -37,7 +37,9 @@ export function useKeybinds(): void {
       void actionHistoryStore.undoLastAction();
       return;
     }
-    if (matchesShortcut(omnibarShortcut)) {
+    const commandSearch =
+      keybindsConflict(omnibarShortcut, DEFAULT_KEYBINDS.omnibar) && matchesShortcut('meta+k');
+    if (matchesShortcut(omnibarShortcut) || commandSearch) {
       event.preventDefault();
       window.dispatchEvent(new CustomEvent(FOCUS_APP_SEARCH_EVENT));
       return;

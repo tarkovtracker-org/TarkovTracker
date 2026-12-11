@@ -32,7 +32,22 @@ mockNuxtImport('useRouter', () => () => ({
   beforeResolve: vi.fn(),
   onError: vi.fn(),
 }));
+vi.mock('@/stores/useTarkov', () => ({
+  useTarkovStore: () => ({
+    currentGameMode: 'pvp',
+    isTaskComplete: () => false,
+    isTaskFailed: () => false,
+    isTaskObjectiveComplete: () => false,
+    isHideoutModuleComplete: () => false,
+  }),
+}));
+vi.mock('@/stores/useProgress', () => ({ useProgressStore: () => ({ visibleTeamStores: {} }) }));
+vi.mock('@/stores/usePreferences', () => ({
+  usePreferencesStore: () => ({ getHiddenTaskIds: [] }),
+}));
 const metadataState = reactive({
+  hideoutModules: [],
+  craftSourcesByItemId: new Map(),
   tasks: [
     { id: 't1', name: 'Gunsmith - Part 1', map: { name: 'Factory' } },
     { id: 't2', name: 'Gunsmith - Part 2' },
@@ -131,7 +146,7 @@ describe('AppSearch', () => {
     await mountSearch();
     await typeQuery('gun');
     expect(replace).toHaveBeenLastCalledWith({ query: { status: 'available', q: 'gun' } });
-    expect(optionLabels()).toEqual(['Gunpowder "Eagle"Eagle']);
+    expect(optionLabels()[0]).toContain('omnibar.unknown');
     await press('Enter');
     expect(push).not.toHaveBeenCalled();
     expect(listboxShown()).toBe(false);
@@ -173,6 +188,30 @@ describe('AppSearch', () => {
     expect(scrollIntoView.mock.contexts.at(-1)).toBe(
       wrapper!.findAll('[data-testid="app-search-option"]')[1]!.element
     );
+  });
+  it('keeps catalog advice on Needed Items and clears sale advice on a mode mismatch', async () => {
+    setRoute('needed-items', '/needed-items');
+    const original = { ...metadataState };
+    try {
+      Object.assign(metadataState, {
+        initialized: true,
+        tasksObjectivesHydrated: true,
+        currentGameMode: 'pvp',
+        itemsGameMode: 'regular',
+        neededItemTaskObjectives: [],
+        neededItemHideoutModules: [],
+        hideoutModules: [{ id: 'm', itemRequirements: [] }],
+        tasks: [{ id: 't', objectives: [{ id: 'visit', type: 'visit' }] }],
+      });
+      await mountSearch();
+      await typeQuery('Eagle');
+      expect(optionLabels()[0]).toContain('omnibar.safe');
+      Object.assign(metadataState, { itemsGameMode: 'pve' });
+      await nextTick();
+      expect(optionLabels()[0]).toContain('omnibar.unknown');
+    } finally {
+      Object.assign(metadataState, original, { initialized: false });
+    }
   });
   it('starts from the page query and follows outside changes while blurred', async () => {
     setRoute('needed-items', '/needed-items', { q: 'salewa' });

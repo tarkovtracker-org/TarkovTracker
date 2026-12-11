@@ -10,7 +10,12 @@ clearing search cancels any pending update and restores the visible list immedia
 
 The app-bar search (`app/features/omnibar/AppSearch.vue`) replaced the page search boxes on Tasks and
 Needed Items (Resources keeps its own). There, typing writes the page's `q` (debounced 150 ms, with `router.replace`) and its dropdown
-offers jump results for the other entities; elsewhere the dropdown jumps to tasks, items, or hideout
+offers jump results for the other entities. Needed Items also shows all-catalog matches.
+Item rows reuse stash sell protection across the active mode, including hidden tasks and alternatives.
+Counts exclude shared alternatives, which appear separately on focus or hover. Meeting a count alone never releases a protected item.
+The sale label covers personal quests and hideout only. Visible teammate needs take precedence.
+Ctrl+K (also Cmd+K with the default binding) or / focuses search outside editable fields.
+On other pages the dropdown jumps to tasks, items, or hideout
 stations. Opening a `?task=` link clears `q` first so the linked task is not filtered out.
 Task deep-link cleanup retains the selected status filter when removing `task` from the URL, so
 the focused task remains visible after route preferences synchronize.

@@ -55,6 +55,12 @@ describe('useKeybinds', () => {
       })
     );
   };
+  it('accepts Command K with the default search binding', async () => {
+    const { wrapper } = await setup('ctrl+k', 'ctrl+z');
+    press({ key: 'k', metaKey: true });
+    expect(toggleSpy).toHaveBeenCalledOnce();
+    wrapper.unmount();
+  });
   it('fires neither action when undo and omnibar share the same binding', async () => {
     const { undoLastAction, wrapper } = await setup('ctrl+q', 'ctrl+q');
     press({ key: 'q', ctrlKey: true });

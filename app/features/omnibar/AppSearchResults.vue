@@ -29,8 +29,19 @@
           @click="emit('select', option)"
         >
           <UIcon :name="option.icon" class="size-4 shrink-0" />
-          <span class="min-w-0 flex-1 truncate">{{ option.label }}</span>
-          <span v-if="option.suffix" class="text-surface-450 shrink-0 text-[10px]">
+          <span class="min-w-0 flex-1">
+            <span class="block truncate">{{ option.label }}</span>
+            <ItemAdvice
+              v-if="option.item"
+              :item="option.item"
+              :verdict="advice(option.item)"
+              :active="option.index === props.activeIndex"
+            />
+          </span>
+          <span
+            v-if="option.suffix"
+            class="text-surface-450 max-w-1/4 shrink-0 self-start truncate text-[10px]"
+          >
             {{ option.suffix }}
           </span>
         </div>
@@ -42,10 +53,14 @@
   </div>
 </template>
 <script setup lang="ts">
+  import ItemAdvice from '@/features/omnibar/ItemAdvice.vue';
+  import { useItemAdvice } from '@/features/omnibar/useItemAdvice';
+  import type { TarkovItem } from '@/types/tarkov';
   export type AppSearchGroupId = 'tasks' | 'items' | 'hideout';
   export interface AppSearchTarget {
     label: string;
     suffix?: string;
+    item?: TarkovItem;
     icon: string;
     to: { path: string; query: Record<string, string> };
   }
@@ -65,6 +80,7 @@
     activeIndex: number;
     emptyMessage?: string;
   }>();
+  const advice = useItemAdvice(() => props.groups.some((group) => group.id === 'items'));
   const emit = defineEmits<{
     hover: [index: number];
     select: [option: AppSearchOption];
