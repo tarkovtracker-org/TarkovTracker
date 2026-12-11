@@ -3468,7 +3468,7 @@
       "live_sync": {
         "unsupported_hint": "Live folder sync is unavailable. Firefox doesn’t support it; Brave disables it by default.",
         "supported_browsers": "Use desktop Chrome or Edge for live logs and map position on TarkovTracker.",
-        "unsupported_alternatives": "{monitor} syncs quests on Windows. Pair it with Tarkov.dev to see your position there.",
+        "unsupported_alternatives": "On Windows, {monitor} syncs supported quest completions with a TarkovTracker.org read-write API token. Pair it with Tarkov.dev for position there.",
         "save_failed": "Quest progress could not be saved. Live sync will retry.",
         "sync_failed": "Live log sync failed. Try syncing again.",
         "toggle_label": "Live Auto-Sync",
