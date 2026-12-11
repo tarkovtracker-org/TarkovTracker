@@ -98,8 +98,6 @@ const LITE_ITEMS = {
 function loadItems(store: Store, full: boolean, forceRefresh: boolean, signal?: AbortSignal) {
   const language = store.languageCode;
   const mode = store.getApiGameMode();
-  const keepFullItems = () =>
-    !forceRefresh && store.itemsFullLoaded && itemScopeMatches(store, language, mode);
   const variant = full ? FULL_ITEMS : LITE_ITEMS;
   return store.fetchWithCache<TarkovItemsQueryResult>({
     ...datasetConfig(store, variant.type, mode, forceRefresh, signal),
@@ -107,10 +105,9 @@ function loadItems(store: Store, full: boolean, forceRefresh: boolean, signal?: 
     promiseKey: variant.promiseKey,
     cacheKey: `${ITEMS_CACHE_VERSION}-${mode}`,
     cacheTTL: CACHE_CONFIG.MAX_TTL,
-    loadingKey: 'itemsLoading',
     errorKey: 'itemsError',
     // Only lite requests must yield to a full catalog that finishes while they load.
-    canApply: full ? undefined : () => !keepFullItems(),
+    canApply: full ? undefined : () => !hasFullItems(store, forceRefresh),
     processData: (data) => applyItems(store, data, language, mode, full),
     onEmpty: () => clearItems(store, language, mode),
   });
@@ -175,7 +172,6 @@ export const metadataLoaderActions: {
       processData: (data) => this.processBootstrapData(data),
       logName: 'Bootstrap',
       promiseKey: 'bootstrapPromise',
-      promiseRequestKey: mode,
     });
   },
   async fetchMapSpawnsData(this: Store, forceRefresh = false, signal?: AbortSignal) {
@@ -326,7 +322,8 @@ export const metadataLoaderActions: {
       cacheKey: `${TASK_REWARDS_CACHE_VERSION}-${mode}`,
       processData: (data) => {
         this.mergeTaskRewards(data.tasks, { rebuildDerivedData: false });
-        this.hydrateTaskItems();
+        this.hydrateTaskItems({ rebuildDerivedData: false });
+        this.rebuildTaskDerivedData();
         this.tasksRewardsHydrated = true;
         this.tasksRewardsGameMode = gameModeForApiMode(mode);
       },

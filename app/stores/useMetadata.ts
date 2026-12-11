@@ -207,8 +207,8 @@ async function updateObservedPurge(
     promises.modeObjectiveCounts.clear();
   }
   try {
-    await clearAllCache();
     invalidateGameDataStrings(state);
+    await clearAllCache();
     neutralEditionCatalogs.delete(toRaw(state));
   } catch (error) {
     logger.error('[MetadataStore] Failed to clear local cache after server purge:', error);
@@ -811,8 +811,11 @@ export const useMetadataStore = defineStore('metadata', {
       signal?: AbortSignal,
       isOwner?: () => boolean
     ) {
+      if (cachedTaskAliasesNeedVerification(cached, this.taskIdAliases))
+        await this.verifyTaskAliases(false, signal, isOwner);
+    },
+    async verifyTaskAliases(force: boolean, signal?: AbortSignal, isOwner?: () => boolean) {
       const previousAliases = this.taskIdAliases;
-      if (!cachedTaskAliasesNeedVerification(cached, previousAliases)) return;
       const gameMode = this.getApiGameMode();
       const revision = this.tasksCoreRevision;
       const purgeGeneration = this.getCachePurgeGeneration();
@@ -829,7 +832,7 @@ export const useMetadataStore = defineStore('metadata', {
         const response = await this.fetchCatalogResponse<TarkovTasksCoreQueryResult>({
           cacheType: 'tasks-core',
           endpoint: '/api/tarkov/tasks-core',
-          query: { gameMode },
+          query: force ? { gameMode, cacheBust: '1' } : { gameMode },
           signal,
           isCurrent,
         });
@@ -845,7 +848,7 @@ export const useMetadataStore = defineStore('metadata', {
       }
     },
     async loadTaskIdAliases(): Promise<TaskIdAliases | null> {
-      if (this.taskIdAliases === undefined) await this.fetchTasksCoreData(true);
+      if (this.taskIdAliases === undefined) await this.verifyTaskAliases(true);
       if (this.taskIdAliases === undefined) throw new Error('Task identity catalog is unavailable');
       return this.taskIdAliases;
     },

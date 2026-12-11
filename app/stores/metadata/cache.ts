@@ -388,6 +388,8 @@ async function trackRequest<T>(store: Store, config: FetchCacheConfig<T>, key: P
   const promise = store._doFetchWithCache<T>({ ...config, promiseRequestId: id });
   if (config.signal) requestSignals.set(promise, config.signal);
   promises[key] = promise;
+  const items = key === 'itemsFullPromise' || key === 'itemsLitePromise';
+  if (items) store.itemsLoading = true;
   try {
     await promise;
   } finally {
@@ -395,6 +397,8 @@ async function trackRequest<T>(store: Store, config: FetchCacheConfig<T>, key: P
       promises[key] = null;
       keys[key] = undefined;
       ids[key] = undefined;
+      if (items)
+        store.itemsLoading = Boolean(promises.itemsFullPromise || promises.itemsLitePromise);
     }
   }
 }
@@ -414,7 +418,7 @@ export const cacheFetchActions: {
     patchFlag(this, config.errorKey, null);
     if (canReadCache(config) && (await loadCached(this, ctx))) return;
     throwIfAborted(config.signal);
-    patchFlag(this, config.loadingKey, true);
+    if (ctx.isCurrent()) patchFlag(this, config.loadingKey, true);
     let error = false;
     try {
       await loadNetwork(this, ctx);
