@@ -203,7 +203,7 @@ export function useTasksPageEffects({
     }
   });
   watch(
-    [filteredTasks, () => deliberateContextKey?.value] as const,
+    [() => filteredTasks.value, () => deliberateContextKey?.value] as const,
     ([newTasks, nextContextKey], [oldTasks, previousContextKey]) => {
       // Some deliberate filters change rendered cards downstream of filteredTasks.
       const contextChanged = nextContextKey !== previousContextKey;
