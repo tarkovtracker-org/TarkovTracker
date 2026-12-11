@@ -238,7 +238,8 @@ const isOverlayCurrentForPurge = (purgedAt: number) =>
   cachedOverlayPurgeTime >= purgedAt && cacheTimestamp >= purgedAt;
 async function fetchOverlayAfterPurge(purgedAt: number): Promise<OverlayFetchResult> {
   const deadline = Date.now() + FETCH_TIMEOUT_MS;
-  if (overlayRefreshPromise && lastOverlayRefreshPurgeTime < purgedAt) {
+  // Another waiter can start an intermediate generation before this one resumes.
+  while (overlayRefreshPromise && lastOverlayRefreshPurgeTime < purgedAt && Date.now() < deadline) {
     await overlayRefreshPromise;
   }
   const now = Date.now();

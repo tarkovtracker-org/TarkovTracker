@@ -69,6 +69,25 @@ describe('overlay URL validation', () => {
     );
   });
 });
+it('waits for each older refresh when concurrent cache purges overlap', async () => {
+  const fetchMock = stubOverlayFetch({
+    editions: testOverlayEditions,
+    $meta: { version: 'purge-test', generated: '2026-09-07', sha256: 'test-sha' },
+  });
+  const { applyOverlay, fetchOverlay } = await import('@/server/utils/overlay');
+  const [, first, second] = await Promise.all([
+    fetchOverlay(),
+    applyOverlay({ data: {} }, { purgedAt: 1 }),
+    applyOverlay({ data: {} }, { purgedAt: 2 }),
+  ]);
+  expect(first.dataOverlay.status).toBe('fresh');
+  expect(second.dataOverlay.status).toBe('fresh');
+  expect(fetchMock).toHaveBeenCalledTimes(3);
+  expect(fetchMock).toHaveBeenLastCalledWith(
+    expect.stringContaining('tarkovPurge=2'),
+    expect.any(Object)
+  );
+});
 describe('overlay redirect handling', () => {
   const redirectTo = (location: string) =>
     new Response(null, { status: 302, headers: { location } });
