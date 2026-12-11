@@ -1184,7 +1184,11 @@
     }
   };
   const debouncedRefreshVisibleTasks = debounce(refreshVisibleTasks, 50);
+  // Bumped only for this page's own task actions, so a progress-caused list
+  // change can restore the scroll anchor while background updates cannot.
+  const localTaskProgressRevision = ref(0);
   const handleTaskAction = (payload: TaskActionPayload) => {
+    localTaskProgressRevision.value += 1;
     onTaskAction(payload);
     trackFocusedTaskAction(payload);
     void nextTick(() => {
@@ -1312,6 +1316,32 @@
   provide(trackTaskProgressInteractionKey, handleTrackedTaskProgressInteraction);
   const BATCH_SIZE = 8;
   const visibleTaskCount = ref(BATCH_SIZE);
+  const taskListRef = ref<HTMLElement | null>(null);
+  // Every deliberate change that redefines the visible list. While this key is
+  // unchanged, a filtered-list change came from progress (tasks completing,
+  // failing, unlocking or reordering) and preserves the loaded batches.
+  const deliberateTaskListContextKey = computed(() =>
+    [
+      route.path,
+      catalogMode.value ?? '',
+      getTaskPrimaryView.value,
+      effectiveTaskSecondaryView.value,
+      getTaskUserView.value,
+      getTaskMapView.value,
+      getTaskTraderView.value,
+      getTaskSortMode.value,
+      getTaskSortDirection.value,
+      getTaskSharedByAllOnly.value,
+      getHideNonKappaTasks.value,
+      getShowNonSpecialTasks.value,
+      getShowLightkeeperTasks.value,
+      getOnlyTasksWithRequiredKeys.value,
+      getRespectTaskFiltersForImpact.value,
+      getHideGlobalTasks.value,
+      getHideCompletedMapObjectives.value,
+      normalizedSearch.value,
+    ].join('|')
+  );
   const loadMoreSentinel = ref<HTMLElement | null>(null);
   // Quests hidden from the map leave the main list so it matches the map; the task opened from a
   // link stays in its own section.
@@ -1417,13 +1447,16 @@
   useTasksPageEffects({
     batchSize: BATCH_SIZE,
     checkAndLoadMore,
+    deliberateContextKey: deliberateTaskListContextKey,
     filteredTasks,
     handleTaskQueryParam,
+    localProgressRevision: localTaskProgressRevision,
     metadataStore,
     route,
     selectedMapData,
     showMapDisplay,
     stopResize,
+    taskListRef,
     tasksLoading: isLoading,
     visibleTaskCount,
   });
