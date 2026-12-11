@@ -8,7 +8,37 @@ import { useTarkovStore } from '@/stores/useTarkov';
 import { API_GAME_MODES } from '@/utils/constants';
 import type { TarkovItem } from '@/types/tarkov';
 import type { ReviewedCell, ScanResult } from '@/utils/stashScan/types';
-function outsideProtectedCategories(item: TarkovItem, protectedCategories: ReadonlySet<string>) {
+export function useSellCatalogUnavailable(
+  mode: () => ReturnType<typeof useTarkovStore>['currentGameMode'],
+  modeChanged = ref(false)
+) {
+  const metadata = useMetadataStore();
+  return computed(() =>
+    [
+      !metadata.initialized,
+      metadata.initializationFailed,
+      metadata.loading,
+      metadata.tasksCoreRefreshing,
+      metadata.tasksObjectivesPending,
+      !metadata.tasksObjectivesHydrated,
+      metadata.tasksObjectivesError,
+      metadata.error,
+      metadata.hideoutLoading,
+      metadata.hideoutError,
+      metadata.itemsLoading,
+      metadata.itemsError,
+      !metadata.tasks.length,
+      !metadata.hideoutModules.length,
+      metadata.currentGameMode !== mode(),
+      metadata.itemsGameMode !== API_GAME_MODES[mode()],
+      modeChanged.value,
+    ].some(Boolean)
+  );
+}
+export function outsideProtectedCategories(
+  item: TarkovItem,
+  protectedCategories: ReadonlySet<string>
+) {
   if (!protectedCategories.size) return true;
   // Full metadata lists category membership. Sparse items cannot rule out a required category.
   const categories = item.categories;
@@ -31,27 +61,7 @@ export function useStashSellAdvice(
     },
     { flush: 'sync' }
   );
-  const unavailable = computed(() =>
-    [
-      !metadata.initialized,
-      metadata.initializationFailed,
-      metadata.loading,
-      metadata.tasksCoreRefreshing,
-      metadata.tasksObjectivesPending,
-      !metadata.tasksObjectivesHydrated,
-      metadata.tasksObjectivesError,
-      metadata.error,
-      metadata.hideoutLoading,
-      metadata.hideoutError,
-      metadata.itemsLoading,
-      metadata.itemsError,
-      !metadata.tasks.length,
-      !metadata.hideoutModules.length,
-      metadata.currentGameMode !== openedMode,
-      metadata.itemsGameMode !== API_GAME_MODES[openedMode],
-      modeChanged.value,
-    ].some(Boolean)
-  );
+  const unavailable = useSellCatalogUnavailable(() => openedMode, modeChanged);
   const remaining = computed(() =>
     unavailable.value
       ? undefined
