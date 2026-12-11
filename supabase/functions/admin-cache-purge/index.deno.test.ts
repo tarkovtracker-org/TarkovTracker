@@ -8,9 +8,13 @@ Deno.test('admin-cache-purge reports the cache and audit outcomes', async (t) =>
   let isAdmin = true;
   let purgeSucceeds = true;
   let audit: 'saved' | 'error' | 'reject' = 'saved';
+  let appUrl = 'https://app.invalid';
+  let expectedPayload: Record<string, unknown> | undefined = { purge_everything: true };
+  let expectedAction = 'cache_purge';
   const operations: string[] = [];
   const env = stub(Deno.env, 'get', (key) => {
     if (key === 'SUPABASE_URL') return 'https://supabase.invalid';
+    if (key === 'APP_URL') return appUrl;
     return 'isolated-test-value';
   });
   const serve = stub(Deno, 'serve', ((callback: typeof handler) => {
@@ -26,13 +30,15 @@ Deno.test('admin-cache-purge reports the cache and audit outcomes', async (t) =>
         return json({ id: userId });
       case 'https://api.cloudflare.com/client/v4/zones/isolated-test-value/purge_cache':
         operations.push('purge');
-        assertEquals(await req.json(), { purge_everything: true });
+        const payload = await req.json();
+        if (expectedPayload) assertEquals(payload, expectedPayload);
+        else assertEquals(Array.isArray(payload.files), true);
         return json({ success: purgeSucceeds, result: { id: 'mock-purge' } });
       case 'https://supabase.invalid/rest/v1/admin_audit_log': {
         operations.push('audit');
         const record = await req.json();
         assertEquals(record.admin_user_id, userId);
-        assertEquals(record.action, 'cache_purge');
+        assertEquals(record.action, expectedAction);
         assertEquals(record.details.success, purgeSucceeds);
         return audit === 'error'
           ? json({ message: 'private audit detail' }, 503)
@@ -63,6 +69,7 @@ Deno.test('admin-cache-purge reports the cache and audit outcomes', async (t) =>
     return originalFrom.call(this, relation);
   } as typeof originalFrom);
   const errorLog = stub(console, 'error', () => {});
+  const warnLog = stub(console, 'warn', () => {});
   const token =
     [
       { alg: 'HS256', typ: 'JWT' },
@@ -70,11 +77,11 @@ Deno.test('admin-cache-purge reports the cache and audit outcomes', async (t) =>
     ]
       .map((part) => btoa(JSON.stringify(part)).replace(/=+$/, ''))
       .join('.') + '.c2lnbmF0dXJl';
-  const request = (authenticated = true) =>
+  const request = (authenticated = true, body = JSON.stringify({ purgeType: 'all' })) =>
     new Request('https://function.invalid', {
       method: 'POST',
       headers: authenticated ? { authorization: `Bearer ${token}` } : {},
-      body: JSON.stringify({ purgeType: 'all' }),
+      body,
     });
   try {
     await import('./index.ts');
@@ -87,6 +94,64 @@ Deno.test('admin-cache-purge reports the cache and audit outcomes', async (t) =>
       assertEquals((await invoke(request())).status, 403);
       assertEquals(operations.splice(0), ['authenticate', 'authorize']);
       isAdmin = true;
+    });
+    await t.step('keeps camelCase precedence and legacy purge names', async () => {
+      for (const body of [{ purge_type: 'all' }, { purgeType: 'all', purge_type: 'invalid' }]) {
+        assertEquals((await invoke(request(true, JSON.stringify(body)))).status, 200);
+        assertEquals(operations.splice(0), ['authenticate', 'authorize', 'purge', 'audit']);
+      }
+      assertEquals(
+        (await invoke(request(true, '{"purgeType":"invalid","purge_type":"all"}'))).status,
+        400
+      );
+      assertEquals(operations.splice(0), ['authenticate', 'authorize']);
+    });
+    await t.step('defaults malformed, primitive and empty JSON bodies to Tarkov URLs', async () => {
+      expectedPayload = undefined;
+      for (const body of [
+        '',
+        '{',
+        'null',
+        'false',
+        '1',
+        '"text"',
+        '[]',
+        '{}',
+        '{"purgeType":"","purge_type":false}',
+      ]) {
+        const response = await invoke(request(true, body));
+        assertEquals(response.status, 200);
+        assertEquals((await response.json()).purgeType, 'tarkov-data');
+        const calls = operations.splice(0);
+        assertEquals(calls.slice(0, 2), ['authenticate', 'authorize']);
+        assertEquals(calls.at(-1), 'audit');
+        assertEquals(
+          calls.slice(2, -1).every((call) => call === 'purge'),
+          true
+        );
+        assertEquals(calls.length > 3, true);
+      }
+      expectedPayload = { purge_everything: true };
+    });
+    await t.step('validates APP_URL only for Tarkov purges', async () => {
+      for (const value of ['', 'invalid', 'ftp://app.invalid']) {
+        appUrl = value;
+        assertEquals((await invoke(request(true, '{}'))).status, 500);
+        assertEquals(operations.splice(0), ['authenticate', 'authorize']);
+        assertEquals((await invoke(request())).status, 200);
+        assertEquals(operations.splice(0), ['authenticate', 'authorize', 'purge', 'audit']);
+      }
+      appUrl = 'https://app.invalid';
+    });
+    await t.step('dispatches Twitch tag purges and preserves their audit action', async () => {
+      expectedPayload = { tags: ['promoted-twitch-config'] };
+      expectedAction = 'twitch_config_cache_purge';
+      const response = await invoke(request(true, '{"purge_type":"twitch-config"}'));
+      assertEquals(response.status, 200);
+      assertEquals((await response.json()).purgeType, 'twitch-config');
+      assertEquals(operations.splice(0), ['authenticate', 'authorize', 'purge', 'audit']);
+      expectedPayload = { purge_everything: true };
+      expectedAction = 'cache_purge';
     });
     await t.step('records a successful purge exactly once', async () => {
       const response = await invoke(request());
@@ -129,6 +194,7 @@ Deno.test('admin-cache-purge reports the cache and audit outcomes', async (t) =>
       }
     );
   } finally {
+    warnLog.restore();
     errorLog.restore();
     from.restore();
     fetchMock.restore();
