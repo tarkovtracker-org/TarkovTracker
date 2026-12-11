@@ -50,5 +50,6 @@ it('protects hidden tasks and outstanding uses even with all counts collected', 
 });
 it('requires affirmative catalog evidence before showing zero uses', () => {
   expect(getItemKeepVerdict({ ...empty, protectedUse: undefined }).status).toBe('unknown');
+  expect(getItemKeepVerdict({ ...empty, protectedUse: undefined, self }).status).toBe('keep');
   expect(getItemKeepVerdict(empty).status).toBe('safe');
 });

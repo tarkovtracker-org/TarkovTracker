@@ -45,7 +45,7 @@ vi.mock('@/stores/useProgress', () => ({ useProgressStore: () => ({ visibleTeamS
 vi.mock('@/stores/usePreferences', () => ({
   usePreferencesStore: () => ({ getHiddenTaskIds: [] }),
 }));
-const metadataState = reactive({
+let metadataState = reactive({
   hideoutModules: [],
   craftSourcesByItemId: new Map(),
   tasks: [
@@ -196,7 +196,8 @@ describe('AppSearch', () => {
   });
   it('keeps catalog advice on Needed Items and clears sale advice on a mode mismatch', async () => {
     setRoute('needed-items', '/needed-items');
-    const original = { ...metadataState };
+    const original = metadataState;
+    metadataState = reactive({ ...original });
     try {
       Object.assign(metadataState, {
         initialized: true,
@@ -215,8 +216,9 @@ describe('AppSearch', () => {
       await nextTick();
       expect(optionLabels()[0]).toContain('omnibar.unknown');
     } finally {
-      Object.assign(metadataState, original, { initialized: false });
+      metadataState = original;
     }
+    expect(metadataState).toBe(original);
   });
   it('starts from the page query and follows outside changes while blurred', async () => {
     setRoute('needed-items', '/needed-items', { q: 'salewa' });

@@ -78,8 +78,8 @@ function secondaryStatus(context: ItemContext) {
   return context.team.length ? 'team' : 'safe';
 }
 function statusFor(context: ItemContext) {
-  if (context.protectedUse === undefined) return 'unknown';
-  return context.self.length ? 'keep' : secondaryStatus(context);
+  if (context.self.length) return 'keep';
+  return context.protectedUse === undefined ? 'unknown' : secondaryStatus(context);
 }
 export function getItemKeepVerdict(context: ItemContext) {
   const total = (fir: boolean) =>

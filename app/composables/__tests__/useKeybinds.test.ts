@@ -55,6 +55,29 @@ describe('useKeybinds', () => {
       })
     );
   };
+  it('does not undo on a conflicting default Command K alias', async () => {
+    const { wrapper, undoLastAction } = await setup('ctrl+k', 'meta+k');
+    try {
+      press({ key: 'k', metaKey: true });
+      expect(undoLastAction).not.toHaveBeenCalled();
+      expect(toggleSpy).not.toHaveBeenCalled();
+    } finally {
+      wrapper.unmount();
+    }
+  });
+  it('leaves slash with a focused select', async () => {
+    const { wrapper } = await setup('ctrl+k', 'ctrl+z');
+    const select = document.createElement('select');
+    document.body.append(select);
+    try {
+      select.focus();
+      press({ key: '/' });
+      expect(toggleSpy).not.toHaveBeenCalled();
+    } finally {
+      select.remove();
+      wrapper.unmount();
+    }
+  });
   it('accepts Command K with the default search binding', async () => {
     const { wrapper } = await setup('ctrl+k', 'ctrl+z');
     press({ key: 'k', metaKey: true });

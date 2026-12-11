@@ -29,7 +29,9 @@ const readerFor = (state: UserState) => ({
   getObjectiveCount: getters.getObjectiveCount(state),
   getHideoutPartCount: getters.getHideoutPartCount(state),
 });
-export function useItemAdvice(hasItems: () => boolean) {
+export function useItemAdvice(
+  hasItems: () => boolean
+): (item: TarkovItem) => ReturnType<typeof getItemKeepVerdict> {
   const metadata = useMetadataStore();
   const store = useTarkovStore();
   const progress = useProgressStore();
