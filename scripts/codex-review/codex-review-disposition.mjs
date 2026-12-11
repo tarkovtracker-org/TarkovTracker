@@ -147,7 +147,31 @@ function validateSameRepoPull(context, pull, expectedBranch) {
   checkBranchMatch(head.ref, expectedBranch);
   return { branch: head.ref, headSha: head.sha.toLowerCase() };
 }
-function parseNextPath(rawUrl) {
+const ALLOWED_ACTIVITY_PARAMS = new Set([
+  'ref',
+  'per_page',
+  'after',
+  'direction',
+  'time_period',
+  'actor',
+]);
+function isActivityEndpointPath(pathname, expectedRepo) {
+  const lower = pathname.toLowerCase();
+  return (
+    lower === `/repos/${expectedRepo}/activity` || /^\/repositories\/\d+\/activity$/.test(lower)
+  );
+}
+function hasValidActivityQuery(searchParams, expectedRef) {
+  const keys = [...searchParams.keys()];
+  return [
+    searchParams.get('ref') === expectedRef,
+    searchParams.get('per_page') === '100',
+    searchParams.getAll('after').length === 1,
+    isNonEmptyString(searchParams.get('after')),
+    keys.every((key) => ALLOWED_ACTIVITY_PARAMS.has(key)),
+  ].every(Boolean);
+}
+function parseActivityUrl(rawUrl) {
   let parsed;
   try {
     parsed = new URL(rawUrl);
@@ -157,20 +181,35 @@ function parseNextPath(rawUrl) {
   if (parsed.origin !== 'https://api.github.com') {
     throw new Error('GitHub activity pagination returned an untrusted Link origin');
   }
+  return parsed;
+}
+function parseNextPath(rawUrl, expectedRepo, expectedRef) {
+  const parsed = parseActivityUrl(rawUrl);
+  if (!isActivityEndpointPath(parsed.pathname, expectedRepo)) {
+    throw new Error('GitHub activity pagination left the repository activity endpoint');
+  }
+  if (!hasValidActivityQuery(parsed.searchParams, expectedRef)) {
+    throw new Error('GitHub activity pagination changed branch scope or cursor parameters');
+  }
   return `${parsed.pathname.slice(1)}${parsed.search}`;
 }
-function nextLinkFromPart(part) {
+function nextLinkFromPart(part, expectedRepo, expectedRef) {
   const match = part.match(/<([^>]+)>\s*;\s*([^]*)/);
   if (!match) return null;
   const params = match[2].split(';').map((segment) => segment.trim().toLowerCase());
-  return params.includes('rel="next"') ? parseNextPath(match[1]) : null;
+  return params.includes('rel="next"') ? parseNextPath(match[1], expectedRepo, expectedRef) : null;
 }
-function parseNextLink(headers) {
+function parseNextLink(headers, expectedRepo, expectedRef) {
   const linkLine = headers.match(/^link:\s*(.+)$/im)?.[1];
   if (!linkLine) return null;
-  return linkLine.split(',').map(nextLinkFromPart).find(Boolean) ?? null;
+  return (
+    linkLine
+      .split(',')
+      .map((part) => nextLinkFromPart(part, expectedRepo, expectedRef))
+      .find(Boolean) ?? null
+  );
 }
-function parseActivityResponse(raw) {
+function parseActivityResponse(raw, expectedRepo, expectedRef) {
   const normalized = raw.replaceAll('\r\n', '\n');
   const separator = normalized.indexOf('\n\n');
   if (separator === -1) throw new Error('GitHub activity response lacked HTTP headers');
@@ -178,7 +217,7 @@ function parseActivityResponse(raw) {
   const body = normalized.slice(separator + 2);
   const entries = parseJson(body, 'repository activity');
   if (!Array.isArray(entries)) throw new Error('Repository activity response was not an array');
-  return { entries, nextPath: parseNextLink(headers) };
+  return { entries, nextPath: parseNextLink(headers, expectedRepo, expectedRef) };
 }
 function isValidActivityEntry(entry, expectedRef, seenIds) {
   if (!isPlainObject(entry)) return false;
@@ -250,10 +289,14 @@ function walkActivityPage(entries, state, receipt, expectedActivityId) {
   }
   return null;
 }
-function fetchActivityPage(context, endpoint, visited) {
+function fetchActivityPage(context, endpoint, visited, expectedRef) {
   if (visited.has(endpoint)) throw new Error('Repository activity pagination looped');
   visited.add(endpoint);
-  return parseActivityResponse(context.runGh(['api', '--include', endpoint]));
+  return parseActivityResponse(
+    context.runGh(['api', '--include', endpoint]),
+    context.repo,
+    expectedRef
+  );
 }
 function verifyActivityHistory(context, receipt, expectedActivityId = null) {
   const { branch, headSha } = validateSameRepoPull(context, context.pull, receipt.branch);
@@ -268,7 +311,7 @@ function verifyActivityHistory(context, receipt, expectedActivityId = null) {
     prev: null,
   };
   for (let page = 0; page < MAX_ACTIVITY_PAGES && endpoint; page++) {
-    const { entries, nextPath } = fetchActivityPage(context, endpoint, visited);
+    const { entries, nextPath } = fetchActivityPage(context, endpoint, visited, expectedRef);
     const matched = walkActivityPage(entries, state, receipt, expectedActivityId);
     if (matched) return matched;
     endpoint = nextPath;

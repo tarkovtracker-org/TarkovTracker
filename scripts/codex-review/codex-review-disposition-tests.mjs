@@ -439,35 +439,37 @@ test('rejects branch rename, forged receipt fields, edited comment, and non-form
         ),
       /edited/
     );
-    // 3. Security review or pending review does not satisfy completion
-    assert.throws(
-      () =>
-        applyRequestDispositions(
-          {
-            repo: 'example/repo',
-            pr: 44,
-            stateDirectory: join(root, 'codex-review-guard'),
-            runGh: makeGh({
-              comments: [oldReq],
-              reviews: [
-                formalReview(headA, '2026-10-02T07:49:40Z', {
-                  body: '### Codex Security Review\n\nNo security issues.',
-                }),
-              ],
-            }),
-          },
-          {
-            pull: makePull(headB),
-            comments: [oldReq],
-            reviews: [
-              formalReview(headA, '2026-10-02T07:49:40Z', {
-                body: '### Codex Security Review\n\nNo security issues.',
+    // 3. Security review and PENDING formal review do not satisfy completion
+    const nonQualifyingReviews = [
+      formalReview(headA, '2026-10-02T07:49:40Z', {
+        body: '### Codex Security Review\n\nNo security issues.',
+      }),
+      formalReview(headA, '2026-10-02T07:49:40Z', {
+        state: 'PENDING',
+      }),
+    ];
+    for (const review of nonQualifyingReviews) {
+      assert.throws(
+        () =>
+          applyRequestDispositions(
+            {
+              repo: 'example/repo',
+              pr: 44,
+              stateDirectory: join(root, 'codex-review-guard'),
+              runGh: makeGh({
+                comments: [oldReq],
+                reviews: [review],
               }),
-            ],
-          }
-        ),
-      /formal code-review completion/
-    );
+            },
+            {
+              pull: makePull(headB),
+              comments: [oldReq],
+              reviews: [review],
+            }
+          ),
+        /formal code-review completion/
+      );
+    }
     // 4. Tampered activityId fails revalidation
     rmSync(receiptFile);
     publishReceipt(receiptFile, { ...validReceipt, activityId: 999 });
@@ -563,11 +565,39 @@ test('fails closed on capped pagination, cyclic Link cursor, and untrusted Link 
       label: 'cyclic',
       activityPages: {
         [baseActivityUrl()]: httpResponse(
-          [activityEntry(2, headA, headB, '2026-10-02T10:00:00Z', 'push')],
-          { Link: `<https://api.github.com/${baseActivityUrl()}>; rel="next"` }
+          [activityEntry(2, headB, headB, '2026-10-02T10:00:00Z', 'push')],
+          { Link: `<https://api.github.com/${baseActivityUrl()}&after=cursor1>; rel="next"` }
+        ),
+        [`${baseActivityUrl()}&after=cursor1`]: httpResponse(
+          [activityEntry(3, headB, headB, '2026-10-02T09:00:00Z', 'push')],
+          { Link: `<https://api.github.com/${baseActivityUrl()}&after=cursor1>; rel="next"` }
         ),
       },
       pattern: /pagination looped/,
+    },
+    {
+      label: 'foreign activity endpoint',
+      activityPages: {
+        [baseActivityUrl()]: httpResponse(
+          [activityEntry(2, headA, headB, '2026-10-02T10:00:00Z', 'push')],
+          {
+            Link: `<https://api.github.com/repos/other/repo/activity?ref=${encodeURIComponent(`refs/heads/${branch}`)}&per_page=100&after=1>; rel="next"`,
+          }
+        ),
+      },
+      pattern: /left the repository activity endpoint/,
+    },
+    {
+      label: 'branch-changing Link cursor',
+      activityPages: {
+        [baseActivityUrl()]: httpResponse(
+          [activityEntry(2, headA, headB, '2026-10-02T10:00:00Z', 'push')],
+          {
+            Link: '<https://api.github.com/repos/example/repo/activity?ref=refs%2Fheads%2Fother&per_page=100&after=1>; rel="next"',
+          }
+        ),
+      },
+      pattern: /changed branch scope/,
     },
     {
       label: 'untrusted origin',
