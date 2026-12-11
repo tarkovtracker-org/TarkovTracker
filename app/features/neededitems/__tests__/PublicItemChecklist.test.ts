@@ -24,8 +24,9 @@ it('distinguishes same-name prestige quests by faction', async () => {
 });
 it('keeps the PvP scope and progress explanation inside a collapsed reference', async () => {
   const wrapper = await mountSuspended(PublicItemChecklist);
-  expect(wrapper.get('summary').text()).toBe('Game reference');
-  expect(wrapper.get('details').attributes('open')).toBeUndefined();
-  expect(wrapper.text()).toContain('PvP quest and hideout item checklist');
-  expect(wrapper.text()).toContain('your progress');
+  const reference = wrapper.get('details');
+  expect(reference.get('summary').text()).toBe('Game reference');
+  expect(reference.attributes('open')).toBeUndefined();
+  expect(reference.text()).toContain('PvP quest and hideout item checklist');
+  expect(reference.text()).toContain('your progress');
 });
