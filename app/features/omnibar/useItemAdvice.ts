@@ -15,6 +15,12 @@ import {
   type ItemNeed,
 } from '@/utils/itemKeepVerdict';
 import type { TarkovItem } from '@/types/tarkov';
+type Uses = NonNullable<ReturnType<typeof remainingSellUses>>;
+function protectsItem(item: TarkovItem, uses: Uses) {
+  if (uses.itemIds.has(item.id)) return true;
+  if (uses.categoryIds.size && !item.categories?.length) return undefined;
+  return !outsideProtectedCategories(item, uses.categoryIds);
+}
 const readerFor = (state: UserState) => ({
   isTaskComplete: getters.isTaskComplete(state),
   isTaskObjectiveComplete: getters.isTaskObjectiveComplete(state),
@@ -80,17 +86,9 @@ export function useItemAdvice(hasItems: () => boolean) {
     if (!catalog)
       return getItemKeepVerdict({ protectedUse: undefined, hidden: [], self: [], team: [] });
     const needs = index.value.get(item.id) ?? [];
-    const categoryKnown = !catalog.categoryIds.size || Boolean(item.categories?.length);
-    const direct = catalog.itemIds.has(item.id);
-    const protectedUse =
-      direct ||
-      (categoryKnown ? !outsideProtectedCategories(item, catalog.categoryIds) : undefined);
+    const protectedUse = protectsItem(item, catalog);
     const hiddenNames = hidden.value
-      .filter(
-        (entry) =>
-          entry.uses?.itemIds.has(item.id) ||
-          (categoryKnown && entry.uses && !outsideProtectedCategories(item, entry.uses.categoryIds))
-      )
+      .filter((entry) => entry.uses && protectsItem(item, entry.uses))
       .map((entry) => entry.name);
     return getItemKeepVerdict({
       protectedUse,

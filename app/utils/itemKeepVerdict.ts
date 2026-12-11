@@ -15,13 +15,15 @@ export interface ItemReader {
   getObjectiveCount: (id: string) => number;
   getHideoutPartCount: (id: string) => number;
 }
+function acceptedIds(need: ItemNeed) {
+  const accepted = need.needType === 'taskObjective' ? (need.acceptedItems ?? []) : [];
+  const ids = [getNeededItemId(need), ...accepted.map((item) => item.id)];
+  return new Set(ids.filter((id): id is string => Boolean(id)));
+}
 export function indexItemNeeds(needs: ItemNeed[]) {
   const index = new Map<string, ItemNeed[]>();
   for (const need of needs) {
-    const accepted = need.needType === 'taskObjective' ? (need.acceptedItems ?? []) : [];
-    const ids = new Set([getNeededItemId(need), ...accepted.map((item) => item.id)]);
-    for (const id of ids) {
-      if (!id) continue;
+    for (const id of acceptedIds(need)) {
       const entries = index.get(id) ?? [];
       entries.push(need);
       index.set(id, entries);

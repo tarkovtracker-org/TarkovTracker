@@ -86,14 +86,10 @@
     select: [option: AppSearchOption];
   }>();
   // Keyboard navigation keeps the active option inside the scrolled dropdown.
-  watch(
-    () => props.activeIndex,
-    (index) => {
-      const option = props.groups.flatMap((group) => group.options)[index];
-      if (option) document.getElementById(option.domId)?.scrollIntoView?.({ block: 'nearest' });
-    },
-    { flush: 'post' }
-  );
+  watchPostEffect(() => {
+    const option = props.groups.flatMap((group) => group.options)[props.activeIndex];
+    if (option) document.getElementById(option.domId)?.scrollIntoView?.({ block: 'nearest' });
+  });
   const optionClass = (option: AppSearchOption) =>
     option.index === props.activeIndex
       ? 'bg-primary-500/10 text-primary-300'

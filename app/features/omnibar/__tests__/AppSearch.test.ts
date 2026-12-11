@@ -185,6 +185,11 @@ describe('AppSearch', () => {
     await press('ArrowUp');
     await nextTick();
     expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' });
+    await press('Escape');
+    scrollIntoView.mockClear();
+    await press('ArrowUp');
+    await nextTick();
+    expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' });
     expect(scrollIntoView.mock.contexts.at(-1)).toBe(
       wrapper!.findAll('[data-testid="app-search-option"]')[1]!.element
     );
