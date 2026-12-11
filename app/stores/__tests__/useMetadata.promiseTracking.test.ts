@@ -188,6 +188,17 @@ describe('useMetadataStore promise tracking', () => {
     await old;
     expect(store.loading).toBe(false);
   });
+  it('preserves maps and traders when rewards arrive before core tasks', async () => {
+    const store = useMetadataStore();
+    const { maps, traders } = tasksCorePayload();
+    store.$patch({ maps, traders });
+    vi.stubGlobal('$fetch', vi.fn().mockResolvedValue({ data: { tasks: [] } }));
+    await store.fetchTaskRewardsData(true);
+    expect(store.maps).toEqual(maps);
+    expect(store.traders).toEqual(traders);
+    expect(store.tasksRewardsHydrated).toBe(false);
+    expect(store.tasksRewardsGameMode).toBeNull();
+  });
   it('indexes merged rewards even before items arrive', async () => {
     const store = useMetadataStore();
     store.processTasksCoreData(tasksCorePayload());

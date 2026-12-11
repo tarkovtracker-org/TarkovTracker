@@ -321,6 +321,7 @@ export const metadataLoaderActions: {
       ...datasetConfig(this, 'tasks-rewards', mode, forceRefresh, signal),
       cacheKey: `${TASK_REWARDS_CACHE_VERSION}-${mode}`,
       processData: (data) => {
+        if (!this.tasks.length) return;
         this.mergeTaskRewards(data.tasks, { rebuildDerivedData: false });
         this.hydrateTaskItems({ rebuildDerivedData: false });
         this.rebuildTaskDerivedData();
