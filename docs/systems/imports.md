@@ -511,8 +511,9 @@ that snapshot. The profile importer derives and saves the level from cumulative 
   read-only `FileSystemDirectoryHandle` in IndexedDB (`tarkovtracker-eft-logs`). On revisit,
   `queryPermission({ mode: 'read' })` checks whether persistent access (_"Allow on every visit"_)
   is already active without prompting; otherwise `requestPermission` prompts once on **Sync Logs**.
-  Unsupported browsers fall back to `<input webkitdirectory>`, drag-and-drop, or `.log`/`.zip`
-  file selection.
+  Firefox and Brave with default settings lack this access. In an unsupported browser,
+  **Import Logs Once** in Live Sync opens Settings → Imports for a one-time folder or file
+  selection (`<input webkitdirectory>`, drag-and-drop, or `.log`/`.zip`).
 - **Direct incremental reader (`eftLogDirectoryReader`)**: Directory handle scans skip `log_arena_*`
   directories and non-import files before opening `File` handles. Subsequent **Sync Logs** runs
   pass `lastSyncedAt` (recorded per user/guest via `userScopedStorage`) and skip session folders
