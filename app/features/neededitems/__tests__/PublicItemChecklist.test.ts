@@ -22,3 +22,10 @@ it('distinguishes same-name prestige quests by faction', async () => {
     'Quest · BEAR · Prestige 2',
   ]);
 });
+it('keeps the PvP scope and progress explanation inside a collapsed reference', async () => {
+  const wrapper = await mountSuspended(PublicItemChecklist);
+  expect(wrapper.get('summary').text()).toBe('Game reference');
+  expect(wrapper.get('details').attributes('open')).toBeUndefined();
+  expect(wrapper.text()).toContain('PvP quest and hideout item checklist');
+  expect(wrapper.text()).toContain('your progress');
+});
