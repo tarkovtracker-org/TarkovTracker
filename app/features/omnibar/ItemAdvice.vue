@@ -24,7 +24,7 @@
     >
       {{
         entry.alternative
-          ? t('omnibar.team_option', { name: entry.name, needs: amount(entry) })
+          ? t('omnibar.team_option', { name: entry.name })
           : t('omnibar.team', { name: entry.name, needs: amount(entry) })
       }}
     </span>

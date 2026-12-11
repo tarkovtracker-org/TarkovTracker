@@ -409,7 +409,7 @@
     "team": "{name} needs {needs}",
     "alternative": "Also accepted by {names}",
     "option": "Optional hand-in",
-    "team_option": "An option for {name} ({needs})",
+    "team_option": "An option for {name}",
     "more_sources": "{names} +{count}",
     "craft": "Craftable",
     "locked_craft": "Craft locked",

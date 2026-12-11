@@ -5,20 +5,21 @@ import { DEFAULT_KEYBINDS, keybindsConflict, matchesKeybind } from '@/utils/keyb
 import { logger } from '@/utils/logger';
 /** Asks the app-bar search to take focus; dispatched by the search shortcuts. */
 export const FOCUS_APP_SEARCH_EVENT = 'focus-app-search';
+function isEditing(element: Element | null) {
+  if (!(element instanceof HTMLElement)) return false;
+  return ['INPUT', 'TEXTAREA'].includes(element.tagName) || element.isContentEditable;
+}
+const slashSearch = (event: KeyboardEvent) =>
+  event.key === '/' && ![event.ctrlKey, event.altKey, event.metaKey].some(Boolean);
+const matchesSearch = (event: KeyboardEvent, binding: string) =>
+  matchesKeybind(event, binding) ||
+  slashSearch(event) ||
+  (keybindsConflict(binding, DEFAULT_KEYBINDS.omnibar) && matchesKeybind(event, 'meta+k'));
 export function useKeybinds(): void {
   const preferencesStore = usePreferencesStore();
   const actionHistoryStore = useActionHistoryStore();
   const handleKeydown = (event: KeyboardEvent) => {
-    // Ignore if typing in editable elements
-    const activeEl = document.activeElement;
-    if (
-      activeEl &&
-      (activeEl.tagName === 'INPUT' ||
-        activeEl.tagName === 'TEXTAREA' ||
-        (activeEl instanceof HTMLElement && activeEl.isContentEditable))
-    ) {
-      return;
-    }
+    if (isEditing(document.activeElement)) return;
     const matchesShortcut = (shortcut: string) => matchesKeybind(event, shortcut);
     const undoShortcut = preferencesStore.getKeybindUndo || DEFAULT_KEYBINDS.undo;
     const omnibarShortcut = preferencesStore.getKeybindOmnibar || DEFAULT_KEYBINDS.omnibar;
@@ -37,15 +38,7 @@ export function useKeybinds(): void {
       void actionHistoryStore.undoLastAction();
       return;
     }
-    const commandSearch =
-      keybindsConflict(omnibarShortcut, DEFAULT_KEYBINDS.omnibar) && matchesShortcut('meta+k');
-    if (matchesShortcut(omnibarShortcut) || commandSearch) {
-      event.preventDefault();
-      window.dispatchEvent(new CustomEvent(FOCUS_APP_SEARCH_EVENT));
-      return;
-    }
-    // Secondary global-search shortcut: "/" (GitHub-style), no modifiers
-    if (event.key === '/' && !event.ctrlKey && !event.altKey && !event.metaKey) {
+    if (matchesSearch(event, omnibarShortcut)) {
       event.preventDefault();
       window.dispatchEvent(new CustomEvent(FOCUS_APP_SEARCH_EVENT));
       return;

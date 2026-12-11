@@ -61,7 +61,10 @@ export function useItemAdvice(hasItems: () => boolean) {
     const visible = needs.filter(visibleNeed);
     return Object.entries(progress.visibleTeamStores).flatMap(([user, member]) => {
       if (user === 'self' || member.currentGameMode !== store.currentGameMode) return [];
-      return itemDemands(visible, readerFor(member), () => progress.getDisplayName(user));
+      const demands = itemDemands(visible, readerFor(member), () => progress.getDisplayName(user));
+      // A shared pool's total is never the number of this particular item to keep.
+      const direct = demands.filter((entry) => !entry.alternative);
+      return direct.length ? direct : demands.slice(0, 1);
     });
   };
   const needsCategories = computed(() => hasItems() && Boolean(uses.value?.categoryIds.size));
