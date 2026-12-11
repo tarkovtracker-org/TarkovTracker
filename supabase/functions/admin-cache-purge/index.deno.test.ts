@@ -1,6 +1,7 @@
 import { assertEquals, assertExists } from 'jsr:@std/assert@1.0.19';
 import { stub } from 'jsr:@std/testing@1.0.19/mock';
 import { SupabaseClient } from 'npm:@supabase/supabase-js@2';
+import { buildTarkovCacheUrls } from './cache-targets.ts';
 const userId = '00000000-0000-0000-0000-000000001491';
 const json = (value: unknown, status = 200) => Response.json(value, { status });
 Deno.test('admin-cache-purge reports the cache and audit outcomes', async (t) => {
@@ -10,6 +11,7 @@ Deno.test('admin-cache-purge reports the cache and audit outcomes', async (t) =>
   let audit: 'saved' | 'error' | 'reject' = 'saved';
   let appUrl = 'https://app.invalid';
   let expectedPayload: Record<string, unknown> | undefined = { purge_everything: true };
+  const files: string[] = [];
   let expectedAction = 'cache_purge';
   const operations: string[] = [];
   const env = stub(Deno.env, 'get', (key) => {
@@ -32,7 +34,10 @@ Deno.test('admin-cache-purge reports the cache and audit outcomes', async (t) =>
         operations.push('purge');
         const payload = await req.json();
         if (expectedPayload) assertEquals(payload, expectedPayload);
-        else assertEquals(Array.isArray(payload.files), true);
+        else {
+          assertEquals(Array.isArray(payload.files) && payload.files.length > 0, true);
+          files.push(...payload.files);
+        }
         return json({ success: purgeSucceeds, result: { id: 'mock-purge' } });
       case 'https://supabase.invalid/rest/v1/admin_audit_log': {
         operations.push('audit');
@@ -108,6 +113,7 @@ Deno.test('admin-cache-purge reports the cache and audit outcomes', async (t) =>
     });
     await t.step('defaults malformed, primitive and empty JSON bodies to Tarkov URLs', async () => {
       expectedPayload = undefined;
+      const targets = buildTarkovCacheUrls([appUrl, 'https://www.app.invalid']);
       for (const body of [
         '',
         '{',
@@ -122,6 +128,7 @@ Deno.test('admin-cache-purge reports the cache and audit outcomes', async (t) =>
         const response = await invoke(request(true, body));
         assertEquals(response.status, 200);
         assertEquals((await response.json()).purgeType, 'tarkov-data');
+        assertEquals(files.splice(0), targets);
         const calls = operations.splice(0);
         assertEquals(calls.slice(0, 2), ['authenticate', 'authorize']);
         assertEquals(calls.at(-1), 'audit');

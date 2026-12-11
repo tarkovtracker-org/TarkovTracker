@@ -159,8 +159,10 @@ describe('useProgressStore', () => {
       editions[0]!.defaultStashLevel = 2;
       editions[0]!.defaultCultistCircleLevel = 2;
       expect(store.hideoutLevels.station?.self).toBe(9);
+      Object.assign(selfState.pve, { hideoutModules: {} });
+      expect(store.hideoutLevels.station?.self).toBe(normalizedName === 'workbench' ? 0 : 2);
       editions.splice(0);
-      expect(store.hideoutLevels.station?.self).toBe(9);
+      expect(store.hideoutLevels.station?.self).toBe(0);
     }
   );
   it('skips invalid stations and accepts missing level arrays', async () => {

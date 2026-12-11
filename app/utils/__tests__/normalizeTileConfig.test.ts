@@ -22,7 +22,7 @@ describe('normalizeTileConfig', () => {
     expect(normalizeTileConfig(config)).toBe(config);
   });
   it('shifts both axes and preserves input and extra fields', () => {
-    const config = tile();
+    const config = tile({ extra: 'preserve-me' });
     expect(normalizeTileConfig(config)).toEqual({ ...config, transform: [2, 20, 3, 120] });
     expect(config.transform).toEqual([2, 0, 3, 0]);
   });
