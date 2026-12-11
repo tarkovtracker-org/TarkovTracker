@@ -41,7 +41,9 @@ vi.mock('@/stores/useTarkov', () => ({
     isHideoutModuleComplete: () => false,
   }),
 }));
-vi.mock('@/stores/useProgress', () => ({ useProgressStore: () => ({ visibleTeamStores: {} }) }));
+vi.mock('@/stores/useProgress', () => ({
+  useProgressStore: () => ({ visibleTeamStores: {}, hideoutLevels: { h1: { self: 2 } } }),
+}));
 vi.mock('@/stores/usePreferences', () => ({
   usePreferencesStore: () => ({ getHiddenTaskIds: [] }),
 }));
@@ -219,6 +221,33 @@ describe('AppSearch', () => {
       metadataState = original;
     }
     expect(metadataState).toBe(original);
+  });
+  it('shows a recipe without claiming it is unlocked when the station level is met', async () => {
+    const original = metadataState;
+    metadataState = reactive({ ...original, craftSourcesByItemId: new Map() });
+    try {
+      Object.assign(metadataState, {
+        initialized: true,
+        tasksObjectivesHydrated: true,
+        currentGameMode: 'pvp',
+        itemsGameMode: 'regular',
+        neededItemTaskObjectives: [],
+        neededItemHideoutModules: [],
+        hideoutModules: [{ id: 'm', itemRequirements: [] }],
+        tasks: [{ id: 't', objectives: [{ id: 'visit', type: 'visit' }] }],
+      });
+      await mountSearch();
+      await typeQuery('Eagle');
+      expect(optionLabels()[0]).not.toContain('omnibar.craft_recipe');
+      metadataState.craftSourcesByItemId.set('i1', [
+        { stationId: 'h1', stationName: 'Workbench', stationLevel: 2 },
+      ]);
+      await nextTick();
+      expect(optionLabels()[0]).toContain('omnibar.craft_recipe');
+      expect(wrapper!.find('[title="needed_items.craft.title"]').exists()).toBe(false);
+    } finally {
+      metadataState = original;
+    }
   });
   it('starts from the page query and follows outside changes while blurred', async () => {
     setRoute('needed-items', '/needed-items', { q: 'salewa' });

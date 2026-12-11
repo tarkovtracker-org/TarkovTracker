@@ -3,12 +3,11 @@
     <span :class="tone" class="font-semibold">{{ label }}</span>
     <span v-if="verdict.status === 'safe'" class="text-surface-400">{{ t('omnibar.scope') }}</span>
     <span
-      v-if="isCraftable && verdict.status !== 'unknown'"
-      :title="craftableTitle"
+      v-if="hasCraftRecipe && verdict.status !== 'unknown'"
       class="text-surface-300 inline-flex items-center gap-1"
     >
       <UIcon name="i-mdi-hammer-wrench" class="size-3" />
-      {{ isCraftableAvailable ? t('omnibar.craft') : t('omnibar.locked_craft') }}
+      {{ t('omnibar.craft_recipe') }}
     </span>
     <span
       v-for="name in verdict.hidden"
@@ -34,7 +33,7 @@
   </span>
 </template>
 <script setup lang="ts">
-  import { useCraftableItem } from '@/composables/useCraftableItem';
+  import { useMetadataStore } from '@/stores/useMetadata';
   import type { TarkovItem } from '@/types/tarkov';
   import type { getItemKeepVerdict, ItemDemand } from '@/utils/itemKeepVerdict';
   const props = defineProps<{
@@ -43,9 +42,8 @@
     active: boolean;
   }>();
   const { t } = useI18n({ useScope: 'global' });
-  const { isCraftable, isCraftableAvailable, craftableTitle } = useCraftableItem(
-    () => props.item.id
-  );
+  const metadataStore = useMetadataStore();
+  const hasCraftRecipe = computed(() => metadataStore.craftSourcesByItemId.has(props.item.id));
   const amount = ({ fir, count }: Pick<ItemDemand, 'fir' | 'count'>) =>
     fir ? t('omnibar.fir', { count }) : t('omnibar.any', { count });
   const preview = (names: string[]) => {

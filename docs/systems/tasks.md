@@ -16,6 +16,7 @@ Counts exclude shared alternatives. Focus or hover for your own alternative uses
 After applying team visibility filters, search shows a teammate's optional uses only when
 they have no visible direct need for that item. Meeting a count alone never releases a protected item.
 The sale label covers personal quests and hideout only. Visible teammate needs take precedence.
+The craft badge indicates a recipe exists, not that its unlocks or materials are ready.
 Ctrl+K (also Cmd+K with the default binding) or / focuses search outside editable fields.
 On other pages the dropdown jumps to tasks, items, or hideout
 stations. Opening a `?task=` link clears `q` first so the linked task is not filtered out.
