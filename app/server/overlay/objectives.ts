@@ -18,13 +18,9 @@ const DEFAULT_OBJECTIVE_TEXT: ObjectiveText = {
 const stringOr = (value: unknown, fallback: string) =>
   typeof value === 'string' ? value : fallback;
 function objectiveFields(entry: ObjectiveAddEntry, text: ObjectiveText, hasItems: boolean) {
-  const supplied = typeof entry.description === 'string';
-  const description = text.resolve(stringOr(entry.description, 'Hand over the found in raid item'));
-  // Default display text cannot supply type evidence absent from the source entry.
-  const inferred = inferObjectiveType({
-    ...entry,
-    description: supplied ? description : undefined,
-  });
+  // Only supplied text is evidence for type and found-in-raid inference.
+  const description = typeof entry.description === 'string' ? text.resolve(entry.description) : '';
+  const inferred = inferObjectiveType({ ...entry, description });
   const type = inferred?.trim() || (hasItems ? 'giveItem' : undefined);
   return { type, foundInRaid: inferFoundInRaid(description, entry) };
 }

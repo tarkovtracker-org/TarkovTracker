@@ -36,6 +36,25 @@ describe('overlay URL validation', () => {
       expect.any(Object)
     );
   });
+  it('keeps the cache buster in the query before a fragment', async () => {
+    vi.stubEnv('OVERLAY_URL', 'https://overlay.example.com/tasks.json?mode=pve#release');
+    vi.stubEnv('OVERLAY_CACHE_BUSTER', 'r&2');
+    const fetchMock = stubOverlayFetch({});
+    const { fetchOverlay } = await import('@/server/utils/overlay');
+    await fetchOverlay();
+    expect(fetchMock).toHaveBeenCalledWith(
+      'https://overlay.example.com/tasks.json?mode=pve&v=r%262#release',
+      expect.any(Object)
+    );
+  });
+  it('releases a failed response while preserving its HTTP error', async () => {
+    const cancel = vi.fn().mockRejectedValue(new Error('closed'));
+    const response = new Response(new ReadableStream({ cancel }), { status: 503 });
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response));
+    const { fetchOverlay } = await import('@/server/utils/overlay');
+    expect((await fetchOverlay()).meta.error).toBe('HTTP 503');
+    expect(cancel).toHaveBeenCalledOnce();
+  });
   it('uses a configured HTTPS overlay URL', async () => {
     vi.stubEnv('OVERLAY_URL', 'https://overlay.example.com/custom.json');
     const fetchMock = stubOverlayFetch({

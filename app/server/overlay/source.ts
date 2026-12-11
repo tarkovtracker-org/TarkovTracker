@@ -47,13 +47,10 @@ function resolveOverlayUrl(value: string | undefined): string {
   if (url.protocol !== OVERLAY_PROTOCOL) return DEFAULT_OVERLAY_URL;
   return url.toString();
 }
-const OVERLAY_URL = resolveOverlayUrl(process.env.OVERLAY_URL);
-const OVERLAY_CACHE_BUSTER = process.env.OVERLAY_CACHE_BUSTER?.trim();
-const OVERLAY_URL_WITH_BUSTER = OVERLAY_CACHE_BUSTER
-  ? `${OVERLAY_URL}${OVERLAY_URL.includes('?') ? '&' : '?'}v=${encodeURIComponent(
-      OVERLAY_CACHE_BUSTER
-    )}`
-  : OVERLAY_URL;
+const source = new URL(resolveOverlayUrl(process.env.OVERLAY_URL));
+const cacheBuster = process.env.OVERLAY_CACHE_BUSTER?.trim();
+if (cacheBuster) source.searchParams.append('v', cacheBuster);
+const OVERLAY_URL_WITH_BUSTER = source.toString();
 let lastOverlayMeta: OverlayMeta = {
   status: 'missing',
   sourceUrl: OVERLAY_URL_WITH_BUSTER,
@@ -140,6 +137,7 @@ async function processOverlayResponse(
   purgedAt: number
 ): Promise<OverlayFetchResult> {
   if (!response.ok) {
+    void response.body?.cancel().catch(() => {});
     logger.warn(`Failed to fetch overlay: ${response.status}`);
     return buildOverlayFailure(`HTTP ${response.status}`);
   }
