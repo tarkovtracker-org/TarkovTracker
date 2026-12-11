@@ -424,7 +424,7 @@
             />
           </template>
           <DataImportFeedback
-            v-if="eftLogsImportState === 'success'"
+            :visible="eftLogsImportState === 'success'"
             :title="$t('settings.log_import.success_title')"
             :description="
               $t('settings.log_import.success_description', {
@@ -579,7 +579,7 @@
             />
           </template>
           <DataImportFeedback
-            v-if="backupImportState === 'success'"
+            :visible="backupImportState === 'success'"
             :title="$t('settings.data_management.import_success_title')"
             :description="$t('settings.data_management.import_success_description')"
           />

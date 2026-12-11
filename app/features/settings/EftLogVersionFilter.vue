@@ -1,13 +1,19 @@
 <template>
-  <div class="space-y-1">
-    <div class="flex items-center gap-1">
-      <label class="text-surface-200 text-sm font-semibold">
+  <fieldset class="space-y-1">
+    <legend class="flex items-center gap-1">
+      <span class="text-surface-200 text-sm font-semibold">
         {{ $t('settings.log_import.version_filter_label') }}
-      </label>
+      </span>
       <UTooltip :text="$t('settings.log_import.version_filter_tooltip')">
-        <UIcon name="i-mdi-information" class="text-surface-500 h-3.5 w-3.5" />
+        <button
+          type="button"
+          class="text-surface-500 inline-flex"
+          :aria-label="$t('settings.log_import.version_filter_tooltip')"
+        >
+          <UIcon name="i-mdi-information" class="h-3.5 w-3.5" />
+        </button>
       </UTooltip>
-    </div>
+    </legend>
     <div class="grid gap-2 sm:grid-cols-2">
       <UCheckbox
         v-for="version in versions"
@@ -21,7 +27,7 @@
     <p class="text-surface-400 text-xs">
       {{ $t('settings.log_import.version_filter_hint') }}
     </p>
-  </div>
+  </fieldset>
 </template>
 <script setup lang="ts">
   defineProps<{

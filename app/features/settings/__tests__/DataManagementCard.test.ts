@@ -842,6 +842,17 @@ describe('DataManagementCard', () => {
     finish();
     await vi.waitFor(() => expect(copy.attributes('disabled')).toBeUndefined());
   });
+  it('updates an existing live region when backup import succeeds', async () => {
+    const wrapper = createWrapper();
+    const regions = wrapper.findAll('[role="status"]').map((node) => node.element);
+    backupState.importState.value = 'success';
+    await flushPromises();
+    const success = wrapper
+      .findAll('[role="status"]')
+      .find((node) => node.text().includes('settings.data_management.import_success_title'));
+    expect(success).toBeDefined();
+    expect(regions).toContain(success!.element);
+  });
   it('confirms backup import and shows success toast', async () => {
     backupState.importState.value = 'preview';
     backupFns.confirmBackupImport.mockImplementation(async () => {

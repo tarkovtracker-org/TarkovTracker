@@ -5,14 +5,15 @@
       <span class="text-surface-100 text-sm font-semibold">{{ row.value }}</span>
     </div>
   </div>
-  <div class="space-y-1">
-    <label class="text-surface-200 text-sm font-semibold">
+  <fieldset class="min-w-0 space-y-1">
+    <legend class="text-surface-200 text-sm font-semibold">
       {{ $t('settings.data_management.import_target_label') }}
-    </label>
+    </legend>
     <div class="grid grid-cols-2 gap-2 sm:auto-cols-fr sm:grid-flow-col sm:grid-cols-none">
       <UButton
         v-for="mode in TRACKING_GAME_MODES"
         :key="mode"
+        :aria-pressed="target === mode"
         :variant="target === mode ? 'solid' : 'soft'"
         color="primary"
         size="sm"
@@ -24,6 +25,7 @@
         <span class="min-w-0 wrap-anywhere">{{ $t(backupModeTargetLabels[mode]) }}</span>
       </UButton>
       <UButton
+        :aria-pressed="target === 'all'"
         :variant="target === 'all' ? 'solid' : 'soft'"
         color="primary"
         size="sm"
@@ -33,7 +35,7 @@
         {{ $t('settings.data_management.import_target_all', 'All Available') }}
       </UButton>
     </div>
-  </div>
+  </fieldset>
 </template>
 <script setup lang="ts">
   import GameModeBadge from '@/components/GameModeBadge.vue';
