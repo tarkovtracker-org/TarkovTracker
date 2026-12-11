@@ -11,7 +11,12 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanCloudflareOutput, filterAutoImports } from './buildHooks';
+import {
+  cleanCloudflareOutput,
+  filterAutoImports,
+  stampServiceWorkerVersion,
+  SW_CACHE_VERSION_PLACEHOLDER,
+} from './buildHooks';
 vi.mock('node:fs', { spy: true });
 describe('cleanCloudflareOutput', () => {
   let root: string;
@@ -84,5 +89,24 @@ describe('filterAutoImports', () => {
     filterAutoImports(imports);
     expect(imports).toEqual(kept);
     kept.forEach((entry, index) => expect(imports[index]).toBe(entry));
+  });
+});
+describe('stampServiceWorkerVersion', () => {
+  let root: string;
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), 'pwa-sw-stamp-'));
+  });
+  afterEach(() => rmSync(root, { force: true, recursive: true }));
+  it('replaces the cache version placeholder in sw.js', () => {
+    const swPath = join(root, 'sw.js');
+    writeFileSync(swPath, `const CACHE_VERSION = '${SW_CACHE_VERSION_PLACEHOLDER}';\n`);
+    stampServiceWorkerVersion(root, 'abc12345!');
+    expect(readFileSync(swPath, 'utf8')).toBe("const CACHE_VERSION = 'abc12345';\n");
+  });
+  it('throws when the version is empty, sw.js is missing, or the placeholder is absent', () => {
+    expect(() => stampServiceWorkerVersion(root, '   ')).toThrow('empty Service Worker version');
+    expect(() => stampServiceWorkerVersion(root, 'v1.0.0')).toThrow('Missing Service Worker');
+    writeFileSync(join(root, 'sw.js'), "const CACHE_VERSION = 'fixed';\n");
+    expect(() => stampServiceWorkerVersion(root, 'v1.0.0')).toThrow('Missing cache version');
   });
 });

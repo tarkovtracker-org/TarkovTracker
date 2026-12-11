@@ -50,6 +50,14 @@ vi.mock('vue-i18n', async (importOriginal) => ({
 const pending = ref(false);
 const status = ref('');
 const selectLocale = vi.fn();
+const canInstall = ref(false);
+const promptInstall = vi.fn();
+vi.mock('@/composables/usePwa', () => ({
+  usePwa: () => ({
+    canInstall,
+    promptInstall,
+  }),
+}));
 vi.mock('@/composables/useLocaleSwitch', () => ({
   useLocaleSwitch: () => ({
     locale: ref('en'),
@@ -66,6 +74,10 @@ const stubs = {
     props: ['title', 'icon', 'iconColor', 'highlightColor', 'fillHeight', 'titleClasses'],
   },
   UIcon: { template: '<span />', props: ['name'] },
+  UButton: {
+    template: '<button type="button" v-bind="$attrs" @click="$emit(\'click\')"><slot /></button>',
+    emits: ['click'],
+  },
   USeparator: true,
   USwitch: {
     template: `<button type="button" role="switch" :aria-checked="modelValue" :disabled="disabled" @click="$emit('update:modelValue', !modelValue)" />`,
@@ -89,6 +101,7 @@ describe('AppPreferencesCard', () => {
     loggedIn.value = false;
     pending.value = false;
     status.value = '';
+    canInstall.value = false;
   });
   it('renders the theme, language, and both switches inside App Preferences', () => {
     const wrapper = mountCard();
@@ -216,5 +229,13 @@ describe('AppPreferencesCard', () => {
     await wrapper.vm.$nextTick();
     expect(wrapper.get('select').attributes('disabled')).toBeUndefined();
     expect(wrapper.get('option[value="de"]').attributes('disabled')).toBeDefined();
+  });
+  it('shows the Install App control only when installable and triggers promptInstall', async () => {
+    const wrapper = mountCard();
+    expect(wrapper.find('[data-testid="pwa-install-button"]').exists()).toBe(false);
+    canInstall.value = true;
+    await wrapper.vm.$nextTick();
+    await wrapper.get('[data-testid="pwa-install-button"]').trigger('click');
+    expect(promptInstall).toHaveBeenCalledTimes(1);
   });
 });

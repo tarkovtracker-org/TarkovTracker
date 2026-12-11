@@ -1,5 +1,5 @@
-import { readdirSync, readFileSync, writeFileSync, type Dirent } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, readdirSync, readFileSync, writeFileSync, type Dirent } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { stripBareNodeImports } from '../../app/utils/stripBareNodeImports';
 function outputEntries(directory: string): Dirent[] {
   try {
@@ -26,6 +26,18 @@ function walkOutput(directory: string) {
 }
 export function cleanCloudflareOutput(preset: unknown, directory: string) {
   if (String(preset || '').includes('cloudflare')) walkOutput(directory);
+}
+export const SW_CACHE_VERSION_PLACEHOLDER = '__TT_SW_CACHE_VERSION__';
+export function stampServiceWorkerVersion(publicDir: string, version: string) {
+  const safeVersion = version.trim().replace(/[^a-zA-Z0-9._-]/g, '');
+  if (!safeVersion) throw new Error('[PWA] Cannot stamp empty Service Worker version.');
+  const swPath = resolve(publicDir, 'sw.js');
+  if (!existsSync(swPath)) throw new Error(`[PWA] Missing Service Worker output: ${swPath}`);
+  const source = readFileSync(swPath, 'utf8');
+  if (!source.includes(SW_CACHE_VERSION_PLACEHOLDER)) {
+    throw new Error(`[PWA] Missing cache version placeholder in ${swPath}`);
+  }
+  writeFileSync(swPath, source.replaceAll(SW_CACHE_VERSION_PLACEHOLDER, safeVersion));
 }
 type AutoImport = { as?: string; from?: string; name: string };
 const blockedBySource = Object.entries({

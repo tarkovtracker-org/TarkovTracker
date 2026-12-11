@@ -428,6 +428,43 @@ App boot
 - `app/assets/css/tailwind.css` — `@custom-variant light` and the `[data-theme='light']` token block
 - `app/utils/theme.ts` — ThemeMode, normalization, storage, apply, `THEME_BOOT_SCRIPT`
 - `app/composables/useTheme.ts` — singleton state + set/toggle
-- `app/features/settings/AppPreferencesCard.vue` — theme, language, Privacy Mode, and wiki-link preference
+- `app/features/settings/AppPreferencesCard.vue` — theme, language, Privacy Mode, wiki-link, and PWA install preference
 - `app/shell/AppBarPreferences.vue` — app-bar theme and language preferences for both account states
-- `nuxt.config.ts` — boot script, light skeleton fallbacks, pinned `colorMode`
+- `nuxt.config.ts` — boot script, light skeleton fallbacks, pinned `colorMode`, PWA meta tags, and Service Worker version stamping
+
+## Progressive Web App (PWA)
+
+**Summary.** TarkovTracker is installable as a standalone PWA via `public/manifest.webmanifest`
+and a zero-dependency, build-stamped Service Worker (`public/sw.js`) without installing third-party
+PWA build plugins. Dynamic, authenticated, and large-asset routes always bypass the Service Worker,
+and update reloads never run while unsaved in-memory progress exists (`CONTEXT.md`).
+
+### Invariants
+
+- `app/utils/pwaCachingPolicy.ts` defines the canonical request classification and cacheability rules
+  mirrored in `public/sw.js`: non-GET requests, cross-origin requests (Supabase, Stripe, analytics),
+  `/api/*`, `/auth/*`, `/oauth/*`, `/overlay/*`, `/profile/*`, `/@*`, `/_internal/*`,
+  `/stash-scan/*`, `/raid-server/*`, `public/sw.js`, and `_tt_retry` entry-recovery navigations always
+  bypass the Service Worker (`NetworkOnly`).
+- `/_nuxt/*` uses cache-first with bounded entry pruning; `/img/*`, `/icons/*`,
+  `public/favicon.ico`, `public/apple-touch-icon.png`, and `public/manifest.webmanifest` use
+  stale-while-revalidate; same-origin non-excluded navigations use network-first with cached
+  app-shell fallback. Responses with `Cache-Control: no-store`, non-200 status, or non-`basic`
+  type are never cached.
+- `public/sw.js` never calls `skipWaiting()` during `install`. Activation waits for an explicit
+  `SKIP_WAITING` message from `app/composables/usePwa.ts` after `hasUnsavedProgressChanges()`
+  confirms no unsaved in-memory progress would be discarded across reload.
+- `scripts/nuxt/buildHooks.ts` (`stampServiceWorkerVersion`) stamps the Nitro-compiled
+  `sw.js` cache version on every production build and fails the build if the placeholder is missing.
+- `public/_headers` serves `public/sw.js` with `Cache-Control: no-cache, no-store, must-revalidate`
+  while preserving `frame-ancestors 'self'` on `/*`.
+
+### Files
+
+- `public/manifest.webmanifest` & `public/icons/` — installable manifest and `192x192`, `512x512`,
+  and maskable icons
+- `public/sw.js` & `app/utils/pwaCachingPolicy.ts` — Service Worker runtime and tested caching policy
+- `public/_headers` & `app/utils/csp.ts` — SW no-store headers and `worker-src` / `manifest-src` CSP
+- `scripts/nuxt/buildHooks.ts` — build-time Service Worker cache version stamping
+- `app/composables/usePwa.ts` & `app/plugins/pwa.client.ts` — client install/update lifecycle
+- `app/shell/PwaUpdateBanner.vue` & `app/layouts/default.vue` — update prompt guarded by save status
