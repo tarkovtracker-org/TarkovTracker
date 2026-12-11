@@ -12,7 +12,9 @@ The app-bar search (`app/features/omnibar/AppSearch.vue`) replaced the page sear
 Needed Items (Resources keeps its own). There, typing writes the page's `q` (debounced 150 ms, with `router.replace`) and its dropdown
 offers jump results for the other entities. Needed Items also shows all-catalog matches.
 Item rows reuse stash sell protection across the active mode, including hidden tasks and alternatives.
-Counts exclude shared alternatives. Focus or hover for your own alternative uses. Teammates show optional uses only when they have no direct need for that item. Meeting a count alone never releases a protected item.
+Counts exclude shared alternatives. Focus or hover for your own alternative uses.
+After applying team visibility filters, search shows a teammate's optional uses only when
+they have no visible direct need for that item. Meeting a count alone never releases a protected item.
 The sale label covers personal quests and hideout only. Visible teammate needs take precedence.
 Ctrl+K (also Cmd+K with the default binding) or / focuses search outside editable fields.
 On other pages the dropdown jumps to tasks, items, or hideout
