@@ -380,6 +380,16 @@ describe('expandObjectiveAdditions', () => {
       expandObjectiveAdditions([entry, { ...entry, foundInRaid: true }]).map((x) => x.foundInRaid)
     ).toEqual([false, true]);
   });
+  it('keeps unrestricted multi-item descriptions neutral', () => {
+    const items = [
+      { id: 'a', name: 'Alpha' },
+      { id: 'b', name: 'Bravo' },
+    ];
+    expect(expandObjectiveAdditions([{ items }]).map((entry) => entry.description)).toEqual([
+      'Alpha',
+      'Bravo',
+    ]);
+  });
   it('expands multi-item entry into individual objectives', () => {
     const additions = [
       {

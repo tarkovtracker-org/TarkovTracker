@@ -237,7 +237,28 @@ export async function fetchOverlay(
 const isOverlayCurrentForPurge = (purgedAt: number) =>
   cachedOverlayPurgeTime >= purgedAt && cacheTimestamp >= purgedAt;
 async function fetchOverlayAfterPurge(purgedAt: number): Promise<OverlayFetchResult> {
-  const deadline = Date.now() + FETCH_TIMEOUT_MS;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<undefined>((resolve) => {
+    timer = setTimeout(() => resolve(undefined), FETCH_TIMEOUT_MS);
+  });
+  try {
+    const result = await Promise.race([
+      refreshAfterPurge(purgedAt, Date.now() + FETCH_TIMEOUT_MS),
+      timeout,
+    ]);
+    return (
+      result ?? {
+        overlay: null,
+        meta: buildOverlayMeta(null, 'missing', {
+          error: 'Overlay refresh pending after cache purge',
+        }),
+      }
+    );
+  } finally {
+    clearTimeout(timer);
+  }
+}
+async function refreshAfterPurge(purgedAt: number, deadline: number) {
   // Another waiter can start an intermediate generation before this one resumes.
   while (overlayRefreshPromise && lastOverlayRefreshPurgeTime < purgedAt && Date.now() < deadline) {
     await overlayRefreshPromise;
@@ -250,10 +271,6 @@ async function fetchOverlayAfterPurge(purgedAt: number): Promise<OverlayFetchRes
     const result = await promise;
     if (isOverlayCurrentForPurge(purgedAt)) return result;
   }
-  return {
-    overlay: null,
-    meta: buildOverlayMeta(null, 'missing', { error: 'Overlay refresh pending after cache purge' }),
-  };
 }
 export type OverlaySourceOptions = {
   /** An already validated snapshot keeps neutral datasets on one overlay identity. */

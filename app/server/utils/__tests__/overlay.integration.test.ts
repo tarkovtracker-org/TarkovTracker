@@ -69,6 +69,32 @@ describe('overlay URL validation', () => {
     );
   });
 });
+it('bounds purge waits even if the shared transport does not settle on abort', async () => {
+  const { applyOverlay, fetchOverlay } = await import('@/server/utils/overlay');
+  vi.useFakeTimers();
+  let finish!: (response: Response) => void;
+  const pending = new Promise<Response>((resolve) => {
+    finish = resolve;
+  });
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(() => pending)
+  );
+  const original = fetchOverlay();
+  const settled = vi.fn();
+  const purge = applyOverlay({ data: {} }, { purgedAt: 1 }).then(settled);
+  await vi.advanceTimersByTimeAsync(4999);
+  expect(settled).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(1);
+  try {
+    expect(settled).toHaveBeenCalledWith(
+      expect.objectContaining({ dataOverlay: expect.objectContaining({ status: 'missing' }) })
+    );
+  } finally {
+    finish(new Response(null, { status: 503 }));
+    await Promise.all([original, purge]);
+  }
+});
 it('waits for each older refresh when concurrent cache purges overlap', async () => {
   const fetchMock = stubOverlayFetch({
     editions: testOverlayEditions,

@@ -36,7 +36,9 @@ function expandItems(
   return items.map((item, itemIndex) => ({
     ...objective,
     id: `${baseId}:${stringOr(item.id, `item-${itemIndex}`)}`,
-    description: text.itemDescription(stringOr(item.name, 'item')),
+    description: objective.foundInRaid
+      ? text.itemDescription(stringOr(item.name, 'item'))
+      : stringOr(item.name, 'item'),
     items: [item],
   }));
 }
