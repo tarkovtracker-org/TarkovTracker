@@ -609,25 +609,15 @@ the popup without moving the map. A pinned popup can pan the map to fit.
 
 ### Task list loading
 
-Completing, failing, unlocking or reordering a quest is not a filter change. While the deliberate
-context key is unchanged (route, game mode, primary/secondary/user views, map, trader, sort mode and
-direction, status/search, map reputation and filter preferences), `useTasksPageEffects` preserves
-the loaded batch count — clamped to the new filtered length so the last batch refills from below
-— instead of resetting to one batch. A deliberate context change still resets to one batch, and
-`checkAndLoadMore` still runs after either path. For the page's own task actions
-(`localTaskProgressRevision` in `app/pages/tasks.vue`), the pre-render watcher also captures the
-first card crossing the line below the fixed app bar (`taskListScrollAnchor.ts`), and after render
-restores that card — or its nearest surviving neighbour that is still a rendered card in the
-task list (trader sections and pinned groups reorder cards, and expanded hidden sections render
-inside the same list, so any currently rendered positive-height card is eligible while a survivor
-that is not currently rendered is skipped) when it was completed away — to the same measured
-offset, clamped for a replacement so at least 48px stays below the line (the whole card when
-it is 48px or shorter). The restore goes
-to the genuinely scrollable ancestor when the list is height-constrained, otherwise to the window;
-it is a scroll-position adjustment only: it never moves focus, never runs while a `?task=` deep
-link owns scrolling, and never fires for background/teammate updates, which keep their batches
-without moving the viewport. The measured-rectangle anchor works in the single-column list at
-every width; grid-like rows simply anchor their first crossing card.
+Completing, failing, unlocking or reordering a quest is not a filter change: loaded batches are
+preserved (clamped to the new length, refilling from below) instead of resetting, while a
+deliberate context change still resets to one batch. For the page's own task actions, the anchor
+card — or its nearest surviving rendered neighbour — is restored to its pre-change position;
+background/teammate updates keep their batches without moving the viewport. Restoration only
+adjusts scroll (never focus), uses the genuine scroll root when the list is height-constrained
+(otherwise the window), and never runs while a `?task=` deep link owns scrolling. See
+`app/pages/tasks.vue`, `app/features/tasks/composables/useTasksPageEffects.ts` and
+`app/features/tasks/taskListScrollAnchor.ts`.
 
 `app/composables/useInfiniteScroll.ts` loads eight-card batches only for connected, laid-out
 sentinels. Hidden/detached elements use no budget. Keep preload margin and auto-load caps.
