@@ -12,7 +12,7 @@ const mockSupabase = reactive({
   user: {
     id: '',
     loggedIn: false,
-    photoURL: '',
+    avatarUrl: '',
     displayName: '',
     username: '',
   },
@@ -403,7 +403,7 @@ describe('AppBar account menu', () => {
 describe('AppBar workspace and supporter controls', () => {
   beforeEach(() => {
     mockSupabase.user.loggedIn = false;
-    mockSupabase.user.photoURL = '';
+    mockSupabase.user.avatarUrl = '';
     supporterTierRef.value = null;
     supporterActiveRef.value = false;
     mockThemeModeRef.value = 'dark';
@@ -540,7 +540,7 @@ describe('AppBar workspace and supporter controls', () => {
       mockSupabase.user.loggedIn = true;
     });
     it('falls back to default avatar when avatar image fails to load', async () => {
-      mockSupabase.user.photoURL = 'https://example.com/broken.jpg';
+      mockSupabase.user.avatarUrl = 'https://example.com/broken.jpg';
       const wrapper = await mountAppBar();
       const img = wrapper.find('button[aria-label="navigation_drawer.account_menu"] img');
       expect(img.exists()).toBe(true);

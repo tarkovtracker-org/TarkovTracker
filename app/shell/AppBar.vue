@@ -255,9 +255,9 @@
     overflowMenu.value?.clearPending();
   });
   const avatarSrc = computed(() => {
-    return preferencesStore.getStreamerMode || !$supabase.user.photoURL
+    return preferencesStore.getStreamerMode || !$supabase.user.avatarUrl
       ? '/img/default-avatar.svg'
-      : $supabase.user.photoURL;
+      : $supabase.user.avatarUrl;
   });
   const avatarFailed = ref(false);
   const effectiveAvatarSrc = computed(() =>

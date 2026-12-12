@@ -19,7 +19,6 @@ export interface SupabaseUser {
   displayName?: string | null;
   username?: string | null;
   emailVerified?: boolean;
-  photoURL?: string | null;
   avatarUrl?: string | null;
   lastLoginAt?: string | null;
   createdAt?: string | null;
