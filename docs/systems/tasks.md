@@ -456,8 +456,8 @@ or guaranteed in-game access. Raw coordinates and their upstream provenance rema
 
 ## Extract requirement cues and details
 
-Extract pins show always-visible requirement icons beside the pin head, ahead of the on-demand
-name label, in the map Legend tab's "Extract icons" order. Up to three icons show, then `+N`;
+Extract pins show always-visible requirement icons beside the pin head, in the map Legend tab's
+"Extract icons" order; the on-demand name label sits centered under the pin tip. Up to three icons show, then `+N`;
 the co-op handshake is skipped on co-op pins because the glyph already shows it. Selecting an
 extract (or pressing Enter on its marker) opens a compact plain-text popup above the pin head, so
 the pin and its name stay visible: one icon row per requirement with a short instruction and an

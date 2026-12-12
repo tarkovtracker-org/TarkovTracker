@@ -49,7 +49,8 @@ export function getExtractGlyphKind(
 // corner points down. Its tip (36px below the top of the head box) is the marker position. A
 // highlight, inner shading, a white border with a dark outer ring and a drop shadow keep it
 // readable on light and dark map areas; a small ground shadow sits under the tip. Beside the head,
-// a side row holds always-visible extract requirement icons followed by the name label. The label
+// a side row holds always-visible extract requirement icons. The name label sits centered under the
+// tip, so it stays in one place however many icons a pin has. The label
 // is hidden until the pin is hovered, tapped open (`is-open`), or the map shows all names
 // (`map-names-visible` on an ancestor). Showing all names labels only pins whose name tells the
 // player something new on the selected floor: spawn pins all read the same, and other floors' pins
@@ -66,10 +67,9 @@ const PIN_HEAD_CLASS =
   'map-pin-head absolute -top-9 -left-3.75 h-9 w-7.5 origin-bottom drop-shadow-[0_3px_3px_rgba(0,0,0,0.6)] transition-transform duration-150 group-hover/pin:scale-115 group-[.is-open]/pin:scale-115';
 const PIN_BODY_CLASS = `map-pin-body absolute top-0 left-0 size-7.5 border-2 ${MAP_PIN_BODY_SKIN_CLASS}`;
 const PIN_GLYPH_CLASS = `absolute top-1.5 left-1.5 size-4.5 ${MAP_PIN_GLYPH_SKIN_CLASS}`;
-// The side row is as tall as the label, so icons stay put when the label appears.
 const PIN_SIDE_CLASS = 'map-pin-side absolute -top-8 left-4.5 flex h-6 items-center gap-1';
 const PIN_LABEL_CLASS =
-  'map-pin-label hidden rounded-full border-2 border-(--pin-color) bg-surface-900 px-2 py-1 text-xs leading-none font-semibold whitespace-nowrap text-surface-100 shadow-md group-hover/pin:block group-[.is-open]/pin:block';
+  'map-pin-label absolute top-1.5 left-0 hidden -translate-x-1/2 rounded-full border-2 border-(--pin-color) bg-surface-900 px-2 py-1 text-xs leading-none font-semibold whitespace-nowrap text-surface-100 shadow-md group-hover/pin:block group-[.is-open]/pin:block';
 /** Shows the label while the map shows all names. */
 const ALL_NAMES_LABEL_CLASS = 'in-[.map-names-visible]:block';
 /** Pins whose name is the same on every marker, so it only shows on hover and tap. */
@@ -120,8 +120,7 @@ export function createMapPinElement(
     .filter(Boolean)
     .join(' ');
   text.textContent = label;
-  side.append(text);
-  pin.append(shadow, head, side);
+  pin.append(shadow, head, side, text);
   return pin;
 }
 /** Fade a pin's body, shadow and requirement icons; added indicators such as the floor arrow

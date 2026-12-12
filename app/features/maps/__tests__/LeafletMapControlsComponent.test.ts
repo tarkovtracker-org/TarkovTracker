@@ -652,7 +652,9 @@ describe('LeafletMap controls', () => {
     const pin = divIcon.mock.calls.at(-1)![0].html as HTMLElement;
     const strip = pin.querySelector<HTMLElement>('.map-pin-side > .map-extract-requirements');
     expect(strip?.dataset.tags).toBe('money conditional');
-    expect(strip?.nextElementSibling?.classList).toContain('map-pin-label');
+    // The name sits under the tip, apart from the icons beside the head.
+    expect(pin.querySelector('.map-pin-side .map-pin-label')).toBeNull();
+    expect(pin.querySelector(':scope > .map-pin-label')?.classList).toContain('-translate-x-1/2');
     expect(pin.getAttribute('aria-label')).toContain('Money, Conditional');
     expect(marker.mock.calls.at(-1)?.[1]).toMatchObject({ keyboard: true });
     const details = markerInstance.bindPopup.mock.calls.at(-1)![0] as HTMLElement;
