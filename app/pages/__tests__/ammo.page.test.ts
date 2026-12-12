@@ -15,9 +15,15 @@ const catalog = reactive({
   items: [
     {
       id: '1',
+      name: 'Alpha',
+      shortName: 'A',
+      properties: { caliber: 'Caliber12g' },
+      damage: 15,
+      penetrationPower: 0,
+      projectileCount: 4,
       types: ['ammo'],
       ammoType: 'bullet',
-      buyFromTrader: [{ trader: 'a', minTraderLevel: 2 }],
+      buyFromTrader: [{ trader: 'a', minTraderLevel: 2, priceRUB: 250 }],
     },
   ],
   fetchItemsFullData: vi.fn(async () => {
@@ -49,13 +55,69 @@ it('reloads full data when a locale switch replaces the item catalog with lite d
 });
 it('keeps flea counts available when a loaded catalog has no trader offers', async () => {
   const items = catalog.items;
-  catalog.items = [{ id: '1', types: ['ammo'], ammoType: 'bullet', buyFromTrader: [] }];
+  catalog.items = items.map((item) => ({ ...item, buyFromTrader: [] }));
   const wrapper = await mountSuspended(AmmoPage);
   try {
     await flushPromises();
     expect(wrapper.find('[role="alert"]').exists()).toBe(false);
-    expect(wrapper.find('table').exists()).toBe(false);
+    expect(wrapper.findAll('table')).toHaveLength(1);
+    expect(wrapper.get('tbody').text()).toContain('Alpha');
     expect(wrapper.get('dl dd').text()).toBe('1');
+  } finally {
+    catalog.items = items;
+    wrapper.unmount();
+  }
+});
+it('filters points and statistics together, preserving zero values and level previews', async () => {
+  const items = catalog.items;
+  catalog.items = [
+    ...items,
+    {
+      ...items[0]!,
+      id: '2',
+      name: 'Beta',
+      shortName: 'B',
+      properties: { caliber: 'Caliber9x19PARA' },
+      damage: 40,
+      penetrationPower: 20,
+      projectileCount: 1,
+      buyFromTrader: [{ trader: 'a', minTraderLevel: 1, priceRUB: 100 }],
+    },
+  ];
+  const wrapper = await mountSuspended(AmmoPage);
+  try {
+    await flushPromises();
+    const points = () => wrapper.findAll('svg [data-round]');
+    const rows = () => wrapper.findAll('#ammo-stats tbody tr');
+    expect(points()).toHaveLength(2);
+    expect(rows()).toHaveLength(2);
+    await wrapper.get('#ammo-stats th:nth-child(3) button').trigger('click');
+    expect(rows()[0]?.text()).toContain('Beta');
+    await wrapper.get('select').setValue('12/70');
+    expect(points()).toHaveLength(1);
+    expect(rows()).toHaveLength(1);
+    expect(rows()[0]?.text()).toContain('Alpha');
+    await wrapper.get('input[type="checkbox"]').setValue(true);
+    expect(rows()[0]?.findAll('td')[1]?.text()).toContain('60');
+    await wrapper.findAll('input[type="checkbox"]')[1]!.setValue(true);
+    expect(rows()).toHaveLength(0);
+    await wrapper.get('[role="group"] button:last-child').trigger('click');
+    expect(rows()).toHaveLength(1);
+    expect(points()).toHaveLength(1);
+  } finally {
+    catalog.items = items;
+    wrapper.unmount();
+  }
+});
+it('shows all names when several rounds share a point', async () => {
+  const items = catalog.items;
+  catalog.items = [...items, { ...items[0]!, id: '3', name: 'Gamma' }];
+  const wrapper = await mountSuspended(AmmoPage);
+  try {
+    await flushPromises();
+    await wrapper.get('svg [data-round="3"]').trigger('pointerenter');
+    expect(wrapper.get('section').text()).toContain('Gamma');
+    expect(wrapper.get('section').text()).toContain('Alpha');
   } finally {
     catalog.items = items;
     wrapper.unmount();

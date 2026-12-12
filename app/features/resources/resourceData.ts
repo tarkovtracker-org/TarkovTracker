@@ -122,11 +122,21 @@ export const RESOURCES: Resource[] = [
   {
     slug: 'ammo',
     logo: null,
-    icon: 'i-mdi-chart-bar',
+    icon: 'i-mdi-chart-scatter-plot',
     category: 'calculators_and_reference',
     hasGuide: false,
     primaryAction: 'ammo',
-    keywords: ['ammo', 'ammunition', 'flea', 'traders', 'loyalty', 'unlocks'],
+    keywords: [
+      'ammo',
+      'ammunition',
+      'caliber',
+      'damage',
+      'penetration',
+      'flea',
+      'traders',
+      'loyalty',
+      'unlocks',
+    ],
     links: [],
   },
   {
@@ -347,7 +357,7 @@ export const getPrimaryAction = (resource: Resource): ResourceAction | null => {
       '/resources/ammo',
       'page.resources.actions.open_chart',
       'Open chart',
-      'i-mdi-chart-bar'
+      'i-mdi-chart-scatter-plot'
     );
   }
   if (resource.primaryAction === 'planner') {
