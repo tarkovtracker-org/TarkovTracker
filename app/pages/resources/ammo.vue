@@ -141,11 +141,14 @@
       metadata.itemsFullLoaded && itemsInScope.value && metadata.tasksCoreGameMode === mode.value
   );
   let request = 0;
+  let initializingRequest = 0;
   async function loadCatalog(current: number, forceRefresh: boolean) {
     if (forceRefresh || metadata.tasksCoreGameMode !== mode.value) {
+      initializingRequest = current;
       await metadata.initialize({ gameMode: mode.value, forceRefresh });
     }
     if (current !== request) return;
+    initializingRequest = 0;
     await Promise.all([
       metadata.fetchItemsFullData(forceRefresh),
       (forceRefresh ? metadata.fetchEditionsData(true) : metadata.ensureEditionsData()).catch(
@@ -175,6 +178,8 @@
       () => metadata.itemsFullLoaded,
       (loaded) => {
         if (loaded || metadata.itemsError) return;
+        // Initialization publishes lite items before this request fetches the full catalog.
+        if (pending.value && initializingRequest === request) return;
         if (itemsInScope.value) void load();
       }
     );

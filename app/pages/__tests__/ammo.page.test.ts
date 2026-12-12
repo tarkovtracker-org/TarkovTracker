@@ -18,6 +18,10 @@ const catalog = reactive({
   storyChapters: [],
   tasks: [] as { id: string; name: string; finishRewards: { traderUnlock: string[] } }[],
   taskById: new Map(),
+  initialize: vi.fn(async () => {
+    catalog.itemsFullLoaded = false;
+  }),
+  fetchEditionsData: vi.fn(async () => {}),
   ensureEditionsData: vi.fn(async () => {}),
   fetchTaskRewardsData: vi.fn(async () => {}),
   items: [
@@ -196,6 +200,38 @@ it('restores the focused tooltip after hover and keeps Escape dismissed', async 
   } finally {
     wrapper.unmount();
     catalog.items = items;
+  }
+});
+it('clears a mouse-clicked tooltip when the pointer leaves the point', async () => {
+  const wrapper = await mountSuspended(AmmoPage);
+  try {
+    await flushPromises();
+    const point = wrapper.get('svg [data-round="1"]');
+    await point.trigger('pointerenter');
+    await point.trigger('focus');
+    await point.trigger('click');
+    expect(wrapper.get('section strong').text()).toBe('Alpha');
+    await point.trigger('pointerleave');
+    expect(wrapper.find('section strong').exists()).toBe(false);
+  } finally {
+    wrapper.unmount();
+  }
+});
+it('keeps the forced retry when initialization replaces the catalog with lite items', async () => {
+  catalog.storyChaptersGameMode = 'pve';
+  const wrapper = await mountSuspended(AmmoPage);
+  try {
+    await flushPromises();
+    catalog.fetchItemsFullData.mockClear();
+    await wrapper.get('[role="status"] button').trigger('click');
+    await flushPromises();
+    expect(catalog.initialize).toHaveBeenCalledWith({ gameMode: 'pvp', forceRefresh: true });
+    expect(catalog.fetchItemsFullData.mock.calls).toEqual([[true]]);
+    expect(catalog.fetchEditionsData).toHaveBeenCalledWith(true);
+    expect(wrapper.find('#ammo-stats').exists()).toBe(true);
+  } finally {
+    wrapper.unmount();
+    catalog.storyChaptersGameMode = 'pvp';
   }
 });
 it('reacquires the full catalog after a forced same-scope lite refresh finishes late', async () => {

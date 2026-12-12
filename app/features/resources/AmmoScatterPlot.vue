@@ -48,7 +48,7 @@
             @keydown.esc="dismiss"
             @pointerenter="pointer = point.row.id"
             @pointerleave="pointer = ''"
-            @click="pointer = point.row.id"
+            @click="clickPoint(point.row.id)"
           >
             <text
               v-if="point.show && showLabels"
@@ -153,6 +153,11 @@
     pointer.value = '';
     focused.value = id;
     focusIndex.value = index;
+  }
+  function clickPoint(id: string) {
+    // Mouse clicks also fire focus. Only keyboard focus should outlast pointer leave.
+    focused.value = '';
+    pointer.value = id;
   }
   function moveFocus(event: KeyboardEvent, index: number) {
     const point = event.currentTarget as SVGGElement;
