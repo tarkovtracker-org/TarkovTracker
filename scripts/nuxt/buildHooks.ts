@@ -9,6 +9,7 @@ import {
   type Dirent,
 } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { sanitizePwaCacheVersion } from '../../app/utils/pwaCachingPolicy';
 import { stripBareNodeImports } from '../../app/utils/stripBareNodeImports';
 function outputEntries(directory: string): Dirent[] {
   try {
@@ -91,7 +92,7 @@ function writeAllSync(fd: number, text: string) {
   }
 }
 export function stampServiceWorkerVersion(publicDir: string, version: string) {
-  const safeVersion = version.trim().replace(/[^a-zA-Z0-9._-]/g, '');
+  const safeVersion = sanitizePwaCacheVersion(version);
   if (!safeVersion) throw new Error('[PWA] Cannot stamp empty Service Worker version.');
   const assets = extractShellAssetUrls(publicDir);
   const swPath = resolve(publicDir, 'sw.js');

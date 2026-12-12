@@ -11,14 +11,34 @@ interface MockResponse {
   headers: { get: (name: string) => string | null };
   clone: () => MockResponse;
 }
+class SandboxResponse {
+  ok = true;
+  status = 200;
+  type = 'basic';
+  body: string;
+  headers = { get: () => null };
+  constructor(body: string) {
+    this.body = body;
+  }
+  async json() {
+    return JSON.parse(this.body);
+  }
+  clone() {
+    return new SandboxResponse(this.body);
+  }
+  static error() {
+    return { ok: false, status: 0, type: 'error' };
+  }
+}
 interface HarnessOptions {
   openRejects?: boolean;
   putRejects?: boolean;
   precacheAssets?: string[];
   failUrls?: Set<string>;
   trackStorage?: boolean;
-  windowClients?: unknown[];
+  windowClients?: Array<{ id: string }>;
   cacheVersion?: string;
+  stores?: Map<string, Map<string, MockResponse>>;
 }
 function makeResponse(body: string, status = 200): MockResponse {
   return {
@@ -91,7 +111,8 @@ function loadSwSource(precacheAssets?: string[], cacheVersion?: string): string 
 }
 function createSwHarness(options: HarnessOptions) {
   const handlers = new Map<string, (event: unknown) => void>();
-  const stores = new Map<string, Map<string, MockResponse>>();
+  const stores = options.stores ?? new Map<string, Map<string, MockResponse>>();
+  const windowClients = [...(options.windowClients ?? [])];
   const skipWaiting = vi.fn();
   const caches = createCachesMock(options, stores);
   const fetchMock = vi.fn(async (input: string | { url: string }) => {
@@ -104,7 +125,7 @@ function createSwHarness(options: HarnessOptions) {
     skipWaiting,
     clients: {
       claim: vi.fn().mockResolvedValue(undefined),
-      matchAll: vi.fn().mockResolvedValue(options.windowClients ?? []),
+      matchAll: vi.fn().mockImplementation(async () => [...windowClients]),
     },
     addEventListener: (name: string, cb: (event: unknown) => void) => {
       handlers.set(name, cb);
@@ -117,9 +138,10 @@ function createSwHarness(options: HarnessOptions) {
     URL,
     Set,
     Promise,
-    Response: { error: () => ({ ok: false, status: 0, type: 'error' }) },
+    Object,
+    Response: SandboxResponse,
   });
-  return { handlers, skipWaiting, fetchMock, stores };
+  return { handlers, skipWaiting, fetchMock, stores, windowClients };
 }
 async function dispatchFetch(
   handler: (event: unknown) => void,
@@ -146,6 +168,21 @@ async function dispatchLifecycle(handler: (event: unknown) => void, name: string
   });
   if (!promise) throw new Error(`SW ${name} did not call waitUntil`);
   await promise;
+}
+async function dispatchMessage(
+  handler: (event: unknown) => void,
+  options: { origin?: string; data: unknown; sourceId?: string }
+): Promise<void> {
+  const pending: Promise<unknown>[] = [];
+  handler({
+    origin: options.origin ?? 'https://tarkovtracker.org',
+    data: options.data,
+    source: options.sourceId ? { id: options.sourceId } : undefined,
+    waitUntil: (p: Promise<unknown>) => {
+      pending.push(p);
+    },
+  });
+  await Promise.all(pending);
 }
 describe('public/sw.js runtime resilience and origin checks', () => {
   it('returns 200 network responses across strategies when cache.put throws QuotaExceededError', async () => {
@@ -226,45 +263,104 @@ describe('public/sw.js runtime resilience and origin checks', () => {
     const offlineBoot = await dispatchFetch(fetchHandler, `https://tarkovtracker.org${bootAsset}`);
     expect(offlineBoot.status).toBe(200);
   });
-  it('retains prior asset caches while old tabs remain open, promotes hits, and deletes when none remain', async () => {
-    const withClients = createSwHarness({
+  it('retains prior asset caches for live client versions, promotes hits, and cleans up after upgrade or close', async () => {
+    const stores = new Map<string, Map<string, MockResponse>>([
+      ['tt-pwa-shell-v1', new Map()],
+      [
+        'tt-pwa-assets-v0',
+        new Map([['https://tarkovtracker.org/_nuxt/old-v0.js', makeResponse('v0-chunk')]]),
+      ],
+      [
+        'tt-pwa-assets-v1',
+        new Map([['https://tarkovtracker.org/_nuxt/old-v1.js', makeResponse('v1-chunk')]]),
+      ],
+      ['tt-pwa-assets-v2', new Map()],
+    ]);
+    const worker = createSwHarness({
       trackStorage: true,
       cacheVersion: 'v2',
-      windowClients: [{}],
+      windowClients: [{ id: 'tab-0' }, { id: 'tab-1' }],
+      stores,
     });
-    withClients.stores.set('tt-pwa-shell-v1', new Map());
-    withClients.stores.set(
-      'tt-pwa-assets-v0',
-      new Map([['https://tarkovtracker.org/_nuxt/old-v0.js', makeResponse('v0-chunk')]])
-    );
-    withClients.stores.set(
-      'tt-pwa-assets-v1',
-      new Map([['https://tarkovtracker.org/_nuxt/old-v1.js', makeResponse('v1-chunk')]])
-    );
-    await dispatchLifecycle(withClients.handlers.get('activate')!, 'activate');
-    expect(withClients.stores.has('tt-pwa-shell-v1')).toBe(false);
-    expect(withClients.stores.has('tt-pwa-assets-v0')).toBe(true);
-    expect(withClients.stores.has('tt-pwa-assets-v1')).toBe(true);
-    withClients.fetchMock.mockRejectedValueOnce(new Error('offline'));
+    await dispatchMessage(worker.handlers.get('message')!, {
+      data: { type: 'CLIENT_ACTIVE', version: 'v0' },
+      sourceId: 'tab-0',
+    });
+    await dispatchMessage(worker.handlers.get('message')!, {
+      data: { type: 'CLIENT_ACTIVE', version: 'v1' },
+      sourceId: 'tab-1',
+    });
+    await dispatchLifecycle(worker.handlers.get('activate')!, 'activate');
+    expect(stores.has('tt-pwa-shell-v1')).toBe(false);
+    expect(stores.has('tt-pwa-assets-v0')).toBe(true);
+    expect(stores.has('tt-pwa-assets-v1')).toBe(true);
+    worker.fetchMock.mockRejectedValueOnce(new Error('offline'));
     const hit = await dispatchFetch(
-      withClients.handlers.get('fetch')!,
+      worker.handlers.get('fetch')!,
       'https://tarkovtracker.org/_nuxt/old-v0.js'
     );
     expect(hit.status).toBe(200);
     expect(hit.body).toBe('v0-chunk');
-    expect(
-      withClients.stores.get('tt-pwa-assets-v2')?.has('https://tarkovtracker.org/_nuxt/old-v0.js')
-    ).toBe(true);
-    const noClients = createSwHarness({
-      trackStorage: true,
-      cacheVersion: 'v2',
-      windowClients: [],
+    expect(stores.get('tt-pwa-assets-v2')?.has('https://tarkovtracker.org/_nuxt/old-v0.js')).toBe(
+      true
+    );
+    await dispatchMessage(worker.handlers.get('message')!, {
+      data: { type: 'CLIENT_ACTIVE', version: 'v2' },
+      sourceId: 'tab-0',
     });
-    noClients.stores.set('tt-pwa-assets-v0', new Map());
-    noClients.stores.set('tt-pwa-assets-v1', new Map());
-    await dispatchLifecycle(noClients.handlers.get('activate')!, 'activate');
-    expect(noClients.stores.has('tt-pwa-assets-v0')).toBe(false);
-    expect(noClients.stores.has('tt-pwa-assets-v1')).toBe(false);
+    expect(stores.has('tt-pwa-assets-v0')).toBe(false);
+    expect(stores.has('tt-pwa-assets-v1')).toBe(true);
+    worker.windowClients.pop();
+    await dispatchMessage(worker.handlers.get('message')!, {
+      data: { type: 'CLIENT_CLOSED' },
+      sourceId: 'tab-1',
+    });
+    expect(stores.has('tt-pwa-assets-v1')).toBe(false);
+    expect(stores.has('tt-pwa-assets-v2')).toBe(true);
+  });
+  it('does not accumulate legacy asset caches across six successive updates', async () => {
+    const stores = new Map<string, Map<string, MockResponse>>();
+    for (let i = 1; i <= 6; i++) {
+      const version = `v${i}`;
+      stores.set(`tt-pwa-assets-${version}`, new Map());
+      const worker = createSwHarness({
+        trackStorage: true,
+        cacheVersion: version,
+        windowClients: [{ id: 'tab-main' }],
+        stores,
+      });
+      await dispatchMessage(worker.handlers.get('message')!, {
+        data: { type: 'CLIENT_ACTIVE', version },
+        sourceId: 'tab-main',
+      });
+      await dispatchLifecycle(worker.handlers.get('activate')!, 'activate');
+    }
+    const assetCaches = [...stores.keys()].filter((k) => k.startsWith('tt-pwa-assets-'));
+    expect(assetCaches).toEqual(['tt-pwa-assets-v6']);
+    const untracked = createSwHarness({
+      trackStorage: true,
+      cacheVersion: 'v7',
+      windowClients: [{ id: 'silent-tab' }],
+      stores: new Map([
+        ['tt-pwa-assets-v1', new Map()],
+        ['tt-pwa-assets-v2', new Map()],
+        ['tt-pwa-assets-v6', new Map()],
+        ['tt-pwa-assets-v7', new Map()],
+      ]),
+    });
+    await dispatchLifecycle(untracked.handlers.get('activate')!, 'activate');
+    const keptUntracked = [...untracked.stores.keys()].filter((k) =>
+      k.startsWith('tt-pwa-assets-')
+    );
+    expect(keptUntracked).toEqual(['tt-pwa-assets-v6', 'tt-pwa-assets-v7']);
+    const empty = createSwHarness({
+      trackStorage: true,
+      cacheVersion: 'v8',
+      windowClients: [],
+      stores: new Map([['tt-pwa-assets-v7', new Map()]]),
+    });
+    await dispatchLifecycle(empty.handlers.get('activate')!, 'activate');
+    expect(empty.stores.has('tt-pwa-assets-v7')).toBe(false);
   });
   it('only calls skipWaiting for same-origin SKIP_WAITING messages', () => {
     const { handlers, skipWaiting } = createSwHarness({});

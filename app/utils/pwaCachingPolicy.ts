@@ -13,6 +13,8 @@ export type PwaResponseDescriptor = {
   cacheControl?: string | null;
 };
 export const PWA_CACHE_PREFIX = 'tt-pwa-';
+export const sanitizePwaCacheVersion = (version: string): string =>
+  version.trim().replace(/[^a-zA-Z0-9._-]/g, '');
 /** Dynamic, auth, API, user-profile, and large shard paths that must always bypass the SW. */
 export const PWA_EXCLUDED_PATH_PREFIXES = [
   '/api/',

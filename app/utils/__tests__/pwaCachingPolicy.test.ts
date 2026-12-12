@@ -5,6 +5,7 @@ import {
   classifyPwaRequest,
   isCacheableResponse,
   PWA_EXCLUDED_PATH_PREFIXES,
+  sanitizePwaCacheVersion,
 } from '@/utils/pwaCachingPolicy';
 const ORIGIN = 'https://tarkovtracker.org';
 describe('pwaCachingPolicy', () => {
@@ -109,5 +110,9 @@ describe('pwaCachingPolicy', () => {
     const listLiteral = excludedMatch?.[1] ?? '';
     const swExcludedPrefixes = Array.from(listLiteral.matchAll(/'([^']+)'/g), (m) => m[1]);
     expect(swExcludedPrefixes).toEqual([...PWA_EXCLUDED_PATH_PREFIXES]);
+  });
+  it('sanitizes PWA cache versions consistently with sw.js stamping', () => {
+    expect(sanitizePwaCacheVersion(' 1.92.0+sha! ')).toBe('1.92.0sha');
+    expect(sanitizePwaCacheVersion('abc_123-rc.1')).toBe('abc_123-rc.1');
   });
 });
