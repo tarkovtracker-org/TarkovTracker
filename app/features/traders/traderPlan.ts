@@ -1,5 +1,5 @@
 import { hasTraderLoyalty } from '@/features/dashboard/traderStanding';
-import type { Task, Trader } from '@/types/tarkov';
+import type { Task, Trader, TraderStandingReward } from '@/types/tarkov';
 type RosterEntry = Trader & { unlock: unknown };
 export function nextTier(trader: Trader, level: number) {
   if (!hasTraderLoyalty(trader)) return undefined;
@@ -10,18 +10,34 @@ export function summarizeTraders(roster: RosterEntry[], level: (id: string) => n
   const max = standard.filter((entry) => !entry.unlock && !nextTier(entry, level(entry.id))).length;
   return { total: standard.length, max, locked: roster.filter((entry) => entry.unlock).length };
 }
-function netReward(task: Task, id: string) {
-  const rewards = task.finishRewards?.traderStanding ?? [];
-  const change = rewards
-    .filter((entry) => entry.trader.id === id)
-    .reduce((sum, entry) => sum + entry.standing, 0);
-  return Math.round(change * 100) / 100;
+function netRewards(task: Task) {
+  const rewards = new Map<string, TraderStandingReward>();
+  for (const { trader, standing } of task.finishRewards?.traderStanding ?? []) {
+    const total = rewards.get(trader.id)?.standing ?? 0;
+    rewards.set(trader.id, { trader, standing: total + standing });
+  }
+  return Array.from(rewards.values());
 }
-export function reputationTasks(tasks: Task[], id: string, hidden: string[]) {
+export function formatStandingGap(gap: number) {
+  return (Math.ceil(Math.max(0, gap) * 100 - 1e-9) / 100).toFixed(2);
+}
+const roundReputation = (standing: number) => Math.round(standing * 100) / 100;
+export function reputationTasks(tasks: Task[], id: string, hidden: string[], remaining = 0) {
   const excluded = new Set(hidden);
   return tasks
     .filter((task) => !excluded.has(task.id))
-    .map((task) => ({ task, change: netReward(task, id) }))
+    .map((task) => {
+      const rewards = netRewards(task);
+      const change = rewards.find((entry) => entry.trader.id === id)?.standing ?? 0;
+      return {
+        task,
+        change: roundReputation(change),
+        closesGap: remaining > 0 && change + 1e-9 >= remaining,
+        tradeoffs: rewards
+          .map(({ trader, standing }) => ({ trader, standing: roundReputation(standing) }))
+          .filter((entry) => entry.trader.id !== id && entry.standing < 0),
+      };
+    })
     .filter((entry) => entry.change > 0)
     .sort((a, b) => b.change - a.change);
 }

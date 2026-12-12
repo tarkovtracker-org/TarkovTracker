@@ -57,3 +57,32 @@ it('omits catalog entries without a task assignment', () => {
     )
   ).toEqual([trader]);
 });
+it('marks only single quests that close the gap and shows net losses for other traders', () => {
+  const task = (id: string, standing: number): Task => ({
+    id,
+    name: id,
+    finishRewards: {
+      traderStanding: [
+        { trader: { id: 'a', name: 'A' }, standing },
+        { trader: { id: 'b', name: 'B' }, standing: -0.05 },
+        { trader: { id: 'b', name: 'B' }, standing: 0.02 },
+        { trader: { id: 'c', name: 'C' }, standing: 0.01 },
+      ],
+    },
+  });
+  const tasks = [
+    task('first', 0.04),
+    task('second', 0.03),
+    task('enough', 0.05),
+    task('hidden', 0.1),
+  ];
+  const rewards = reputationTasks(tasks, 'a', ['hidden'], 0.05);
+  expect(rewards.map(({ task, closesGap }) => [task.id, closesGap])).toEqual([
+    ['enough', true],
+    ['first', false],
+    ['second', false],
+  ]);
+  expect(rewards[0]?.tradeoffs).toEqual([{ trader: { id: 'b', name: 'B' }, standing: -0.03 }]);
+  expect(reputationTasks(tasks, 'a', ['hidden'], 0.0501)[0]?.closesGap).toBe(false);
+  expect(reputationTasks(tasks, 'a', [], 0).every((entry) => !entry.closesGap)).toBe(true);
+});

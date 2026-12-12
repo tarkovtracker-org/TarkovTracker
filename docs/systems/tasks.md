@@ -31,9 +31,14 @@ status counts and search respect that selection. Changing game mode or opening a
 clears the selection. The graph keeps its own single trader picker.
 
 `/traders` shows personal loyalty, reputation, the next tier and available reputation rewards
-from any trader. The overview editor uses the same standing rules as guided setup.
+from any trader. Select a loyalty level to preview its requirements without changing saved standing.
+Available quests show whether their individual rewards cover the reputation gap and any
+reputation lost with other traders. The overview editor uses the same standing rules as guided setup.
 `/traders/tasks?trader=<id>` uses the shared Tasks list and groups by in-game task section
-outside search. `/traders/unlocks` lists unmet trader requirements for tasks and hideout levels.
+outside search. `/traders/unlocks` lists unmet trader requirements for tasks and hideout levels,
+plus purchases unlocked by completing quests. Filter by unlock type or use `?tier=<level>`
+to show the corresponding loyalty level. Browsing Overview and Unlocks preserves the saved
+task graph selection.
 These are individual gates, not a guarantee that every prerequisite is met. The dashboard links
 to Traders and summarizes maximum loyalty and locks. Legacy `/tasks/traders` links preserve
 their query on the new task route. Old dashboard trader links open the corresponding overview.

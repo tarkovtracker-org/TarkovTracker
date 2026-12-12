@@ -16,15 +16,18 @@ export interface TraderUnlockInput {
   tasks: readonly Task[];
   stations: readonly HideoutStation[];
   canStartTask: (task: Task) => boolean;
+  canEarnPurchase?: (task: Task) => boolean;
   onUnknownRequirement?: () => void;
   isUpgradeComplete: (station: HideoutStation, level: HideoutLevel) => boolean;
 }
 export type TraderUnlockEntry =
   | { kind: 'task'; id: string; name: string }
+  | { kind: 'purchase'; id: string; name: string; taskId: string; taskName: string }
   | { kind: 'hideout'; id: string; stationId: string; name: string; level: number };
+export type TraderUnlockFilter = TraderUnlockEntry['kind'] | 'all';
 type TraderGate = Exclude<NormalizedTraderRequirement, { requirementType: 'unknown' }>;
 interface TraderUnlockGroup {
-  type: TraderGate['requirementType'];
+  type: TraderGate['requirementType'] | 'purchase';
   value: number;
   method: RequirementComparison;
   entries: TraderUnlockEntry[];
@@ -43,21 +46,48 @@ function groupTraderUnlocks(input: TraderUnlockInput) {
     string,
     Omit<TraderUnlockGroup, 'entries'> & { entries: Map<string, TraderUnlockEntry> }
   >();
+  const addEntry = (
+    type: TraderUnlockGroup['type'],
+    method: RequirementComparison,
+    value: number,
+    entry: TraderUnlockEntry
+  ) => {
+    const key = `${type}:${method}:${value}`;
+    const group = groups.get(key) ?? { type, method, value, entries: new Map() };
+    group.entries.set(entryKey(entry), entry);
+    groups.set(key, group);
+  };
   const add = (requirements: NormalizedTraderRequirement[], entry: TraderUnlockEntry) => {
     // Normalized unknown gates have no reliable trader identity. Report partial coverage
     // without attaching a requirement to an arbitrary trader.
     if (requirements.some((req) => req.requirementType === 'unknown'))
       input.onUnknownRequirement?.();
     for (const req of requirements.filter((req) => doesTraderGateApply(req, input))) {
-      const type = req.requirementType;
       const method = req.compareMethod === '==' ? '=' : req.compareMethod;
-      const key = `${type}:${method}:${req.value}`;
-      const group = groups.get(key) ?? { type, method, value: req.value, entries: new Map() };
-      group.entries.set(entryKey(entry), entry);
-      groups.set(key, group);
+      addEntry(req.requirementType, method, req.value, entry);
     }
   };
-  return { groups, add };
+  return { groups, add, addEntry };
+}
+function addPurchaseUnlocks(
+  input: TraderUnlockInput,
+  addEntry: ReturnType<typeof groupTraderUnlocks>['addEntry'],
+  task: Task
+) {
+  const offers = task.finishRewards?.offerUnlock ?? [];
+  const traderOffers = offers.filter(
+    (offer) => offer.trader?.id === input.traderId && isLoyaltyTier(offer.level)
+  );
+  for (const offer of traderOffers) {
+    if (!offer.item?.id) continue;
+    addEntry('purchase', '>=', offer.level, {
+      kind: 'purchase',
+      id: `${task.id}:${offer.item.id}`,
+      name: offer.item.name ?? offer.item.id,
+      taskId: task.id,
+      taskName: task.name ?? task.id,
+    });
+  }
 }
 function addStationUpgrades(
   input: TraderUnlockInput,
@@ -83,13 +113,37 @@ function addStationUpgrades(
   }
 }
 export function collectTraderUnlocks(input: TraderUnlockInput): TraderUnlockGroup[] {
-  const { groups, add } = groupTraderUnlocks(input);
+  const { groups, add, addEntry } = groupTraderUnlocks(input);
   for (const task of input.tasks.filter(input.canStartTask)) {
     add(getTaskTraderRequirements(task), { kind: 'task', id: task.id, name: task.name ?? task.id });
   }
   for (const station of input.stations) addStationUpgrades(input, add, station);
+  for (const task of input.tasks.filter(input.canEarnPurchase ?? (() => false))) {
+    addPurchaseUnlocks(input, addEntry, task);
+  }
   return Array.from(groups.values(), (group) => ({
     ...group,
     entries: Array.from(group.entries.values()),
   })).sort((a, b) => a.type.localeCompare(b.type) || a.value - b.value);
+}
+export const isLoyaltyTier = (tier: number) => Number.isSafeInteger(tier) && tier > 0;
+export function unlockGroupTier(group: TraderUnlockGroup) {
+  if (group.type === 'purchase') return group.value;
+  if (group.type !== 'level') return undefined;
+  if (group.method === '>') return Math.floor(group.value) + 1;
+  if (group.method === '>=' || group.method === '=') return group.value;
+  return undefined;
+}
+export function filterTraderUnlocks(
+  groups: TraderUnlockGroup[],
+  tier: number | undefined,
+  kind: TraderUnlockFilter
+) {
+  return groups
+    .filter((group) => tier === undefined || unlockGroupTier(group) === tier)
+    .map((group) => ({
+      ...group,
+      entries: group.entries.filter((entry) => kind === 'all' || entry.kind === kind),
+    }))
+    .filter((group) => group.entries.length);
 }

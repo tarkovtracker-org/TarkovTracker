@@ -42,6 +42,7 @@ vi.mock('@/stores/usePreferences', () => ({
 }));
 vi.mock('@/stores/useTarkov', () => ({
   useTarkovStore: () => ({
+    playerLevel: () => 20,
     getTraderLevel: () => mockState.traderLevel,
     getTraderReputation: () => mockState.reputation,
     getCurrentProgressData: () => ({
@@ -240,6 +241,56 @@ describe('TraderChoice', () => {
         stubs: { UButton: true },
       },
     });
+  const mountPlan = () =>
+    mount(TraderOverview, {
+      props: {
+        trader: {
+          ...baseTrader,
+          levels: [...baseTrader.levels].reverse(),
+          completedTasks: 1,
+          totalTasks: 5,
+          unlock: null,
+        },
+      },
+      global: {
+        ...global,
+        stubs: {
+          ...global.stubs,
+          TraderRewards: {
+            props: ['targetLevel'],
+            template: '<div data-rewards>{{ targetLevel }}</div>',
+          },
+          DashboardProgressBar: true,
+        },
+      },
+    });
+  it('previews a future tier and its unlocks without editing saved standing', async () => {
+    const wrapper = mountPlan();
+    const steps = wrapper.findAll('button[data-tier]');
+    expect(steps.map((step) => step.attributes('data-tier'))).toEqual(['1', '2', '3', '4']);
+    expect(steps[1]!.attributes('aria-pressed')).toBe('true');
+    await steps[3]!.trigger('click');
+    expect(wrapper.text()).toContain('20 / 36');
+    expect(wrapper.get('[data-rewards]').text()).toBe('4');
+    expect(JSON.parse(wrapper.get('a[data-to]').attributes('data-to')!)).toEqual({
+      path: '/traders/unlocks',
+      query: { trader: 'prapor', tier: '4' },
+    });
+    expect(setTraderLevel).not.toHaveBeenCalled();
+    expect(setTraderReputation).not.toHaveBeenCalled();
+  });
+  it('follows the next tier after a standing change and stops planning at max', async () => {
+    const wrapper = mountPlan();
+    await wrapper.get('[data-tier="4"]').trigger('click');
+    mockState.traderLevel = 2;
+    await wrapper.vm.$nextTick();
+    expect(wrapper.get('[data-rewards]').text()).toBe('3');
+    mockState.traderLevel = 4;
+    await wrapper.vm.$nextTick();
+    expect(wrapper.text()).toContain('page.traders.maximum');
+    expect(wrapper.get('[data-rewards]').text()).toBe('');
+    expect(wrapper.find('a[data-to]').exists()).toBe(false);
+  });
   it('links traders without standing controls to their task list', () => {
     const wrapper = mount(TraderOverview, {
       props: {

@@ -6,6 +6,16 @@
     <p class="text-surface-300 mt-1 mb-3 text-sm">
       {{ $t('page.traders.recommendations_hint', { trader: trader.name }) }}
     </p>
+    <p v-if="targetLevel !== undefined" class="text-surface-100 mb-3 text-sm font-medium">
+      {{
+        remaining > 0
+          ? $t('page.traders.reputation_remaining', {
+              level: targetLevel,
+              value: remainingLabel,
+            })
+          : $t('page.traders.reputation_met', { level: targetLevel })
+      }}
+    </p>
     <p v-if="!metadataStore.tasksRewardsHydrated" class="text-surface-400 text-sm">
       {{ $t('page.traders.loading') }}
     </p>
@@ -13,34 +23,37 @@
       {{ $t('page.traders.empty') }}
     </p>
     <ul v-else class="divide-line-subtle divide-y">
-      <li v-for="{ task, change } in rewards" :key="task.id">
-        <NuxtLink
-          :to="{ path: '/tasks', query: { task: task.id } }"
-          class="hover:bg-state-hover focus-visible:ring-primary-500 flex min-h-12 items-center justify-between gap-3 rounded-md px-2 py-2 focus-visible:ring-2"
-        >
-          <span class="grid gap-0.5">
-            <span class="text-surface-100 text-sm font-medium">{{ task.name }}</span>
-            <span class="text-surface-400 text-xs">{{ task.trader?.name }}</span>
-          </span>
-          <span
-            class="text-success-400 light:text-success-800 shrink-0 text-sm font-semibold tabular-nums"
-          >
-            +{{ change.toFixed(2) }}
-          </span>
-        </NuxtLink>
+      <li v-for="reward in visibleRewards" :key="reward.task.id">
+        <TraderRewardLink :reward="reward" />
       </li>
     </ul>
+    <UButton
+      v-if="metadataStore.tasksRewardsHydrated && rewards.length > previewCount"
+      class="mt-2"
+      variant="ghost"
+      color="neutral"
+      size="sm"
+      :aria-expanded="expanded"
+      @click="expanded = !expanded"
+    >
+      {{
+        expanded
+          ? $t('common.show_less')
+          : $t('page.traders.reputation_show_more', { count: rewards.length - previewCount })
+      }}
+    </UButton>
   </section>
 </template>
 <script setup lang="ts">
   import { useUpNextTaskSets } from '@/composables/useDashboardUpNext';
-  import { reputationTasks } from '@/features/traders/traderPlan';
+  import { traderReputationMinimum } from '@/features/dashboard/traderStanding';
+  import { formatStandingGap, reputationTasks } from '@/features/traders/traderPlan';
   import { useMetadataStore } from '@/stores/useMetadata';
   import { usePreferencesStore } from '@/stores/usePreferences';
   import { useProgressStore } from '@/stores/useProgress';
   import { useTarkovStore } from '@/stores/useTarkov';
   import type { Trader } from '@/types/tarkov';
-  const props = defineProps<{ trader: Trader }>();
+  const props = defineProps<{ trader: Trader; targetLevel?: number }>();
   const tarkovStore = useTarkovStore();
   const metadataStore = useMetadataStore();
   const preferencesStore = usePreferencesStore();
@@ -51,7 +64,30 @@
     progressStore,
     tarkovStore,
   });
+  const previewCount = 4;
+  const expanded = ref(false);
+  watch(
+    () => props.trader.id,
+    () => {
+      expanded.value = false;
+    }
+  );
+  const remaining = computed(() => {
+    if (props.targetLevel === undefined) return 0;
+    const target = traderReputationMinimum(props.trader, props.targetLevel);
+    const current = tarkovStore.getTraderReputation(props.trader.id);
+    return Math.max(0, target - current);
+  });
+  const remainingLabel = computed(() => formatStandingGap(remaining.value));
   const rewards = computed(() =>
-    reputationTasks(available.value, props.trader.id, preferencesStore.getHiddenTaskIds)
+    reputationTasks(
+      available.value,
+      props.trader.id,
+      preferencesStore.getHiddenTaskIds,
+      remaining.value
+    )
+  );
+  const visibleRewards = computed(() =>
+    expanded.value ? rewards.value : rewards.value.slice(0, previewCount)
   );
 </script>

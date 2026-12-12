@@ -2,7 +2,11 @@ import { mockNuxtImport } from '@nuxt/test-utils/runtime';
 import { mount, RouterLinkStub } from '@vue/test-utils';
 import { describe, expect, it, vi } from 'vitest';
 import { nextTick, reactive } from 'vue';
-import { collectTraderUnlocks, type TraderUnlockInput } from '@/features/traders/traderUnlocks';
+import {
+  collectTraderUnlocks,
+  filterTraderUnlocks,
+  type TraderUnlockInput,
+} from '@/features/traders/traderUnlocks';
 import TraderUnlocks from '@/features/traders/TraderUnlocks.vue';
 import type { HideoutLevel, Task, TraderRequirement } from '@/types/tarkov';
 const trader = { id: 'prapor', name: 'Prapor' };
@@ -39,6 +43,33 @@ const input = (changes: Partial<TraderUnlockInput> = {}): TraderUnlockInput => (
   ...changes,
 });
 describe('collectTraderUnlocks', () => {
+  it('groups quest purchase unlocks by the selling trader and required loyalty', () => {
+    const offer = {
+      id: 'purchase',
+      trader,
+      level: 2,
+      item: { id: 'tourniquet', name: 'Tourniquet' },
+    };
+    const source = (id: string): Task => ({
+      ...task(id),
+      trader: { id: 'therapist' },
+      finishRewards: {
+        offerUnlock: [offer, offer, { ...offer, trader: { id: 'other', name: 'Other' } }],
+      },
+    });
+    const groups = collectTraderUnlocks(
+      input({
+        tasks: [source('active'), source('complete')],
+        canStartTask: () => false,
+        canEarnPurchase: ({ id }) => id === 'active',
+      })
+    );
+    expect(filterTraderUnlocks(groups, 2, 'purchase')).toMatchObject([
+      { type: 'purchase', value: 2, entries: [{ name: 'Tourniquet', taskId: 'active' }] },
+    ]);
+    expect(filterTraderUnlocks(groups, 3, 'all')).toEqual([]);
+    expect(filterTraderUnlocks(groups, undefined, 'task')).toEqual([]);
+  });
   it('groups and deduplicates unmet cross-trader task and hideout requirements', () => {
     expect(
       collectTraderUnlocks(
@@ -135,20 +166,39 @@ vi.mock('@/stores/useMetadata', () => ({ useMetadataStore: state.metadata }));
 vi.mock('@/stores/useProgress', () => ({ useProgressStore: state.progress }));
 vi.mock('@/stores/useTarkov', () => ({ useTarkovStore: state.tarkov }));
 mockNuxtImport('useI18n', () => () => ({ t: (key: string) => key }));
+const navigation = vi.hoisted(() => ({
+  route: vi.fn(() => ({ query: {} })),
+  router: vi.fn(() => ({ afterEach: vi.fn(), beforeResolve: vi.fn(), replace: vi.fn() })),
+}));
+mockNuxtImport('useRoute', () => navigation.route);
+mockNuxtImport('useRouter', () => navigation.router);
 describe('TraderUnlocks', () => {
   it('links only current-mode eligible quests and unbuilt upgrades', async () => {
+    const query = reactive({ trader: 'prapor', tier: '2' as string | undefined });
+    const replace = vi.fn(({ query: next }: { query: { tier?: string } }) =>
+      Object.assign(query, { tier: next.tier })
+    );
+    navigation.route.mockReturnValue({ query });
+    navigation.router.mockReturnValue({ afterEach: vi.fn(), beforeResolve: vi.fn(), replace });
     const metadata = reactive({
       currentGameMode: 'pve',
       tasksCoreGameMode: 'pvp',
       hasInitialized: true,
       tasksCoreRefreshing: false,
+      tasksRewardsHydrated: true,
+      tasksRewardsGameMode: 'pvp',
       editions: [],
       prestigeTaskMap: new Map([['prestige', 1]]),
       tasks: [
         task('quest'),
         task('bad-gate', [{ ...loyalty, value: Number.NaN }]),
         task('completed'),
-        task('active'),
+        {
+          ...task('active'),
+          finishRewards: {
+            offerUnlock: [{ id: 'offer', trader, level: 2, item: { id: 'med', name: 'Medkit' } }],
+          },
+        },
         task('failed'),
         task('invalid'),
         task('prestige'),
@@ -190,8 +240,19 @@ describe('TraderUnlocks', () => {
     metadata.tasksCoreGameMode = 'pve';
     await nextTick();
     expect(wrapper.text()).toContain('page.traders.unlocks.incomplete');
+    expect(routes()).toEqual([]);
+    metadata.tasksRewardsGameMode = 'pve';
+    await nextTick();
+    expect(routes()).toEqual([{ path: '/tasks', query: { task: 'active' } }]);
+    await wrapper.find('select').setValue('');
+    expect(replace).toHaveBeenCalledWith({ query: { trader: 'prapor' } });
     expect(routes()).toEqual([
       { path: '/tasks', query: { task: 'quest' } },
+      { path: '/hideout', query: { station: 'workbench', module: 'unbuilt' } },
+      { path: '/tasks', query: { task: 'active' } },
+    ]);
+    await wrapper.findAll('select')[1]!.setValue('hideout');
+    expect(routes()).toEqual([
       { path: '/hideout', query: { station: 'workbench', module: 'unbuilt' } },
     ]);
     metadata.tasksCoreRefreshing = true;

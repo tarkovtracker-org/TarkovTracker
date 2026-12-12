@@ -104,7 +104,8 @@
   const currentPath = computed(() => route.path.replace(/\/+$/, ''));
   const selected = computed(() => {
     const id = getQueryString(route.query.trader) ?? preferences.getTaskTraderView;
-    return roster.value.find((entry) => entry.id === id) ?? roster.value[0];
+    const preferred = roster.value.find((entry) => entry.id === id);
+    return preferred ?? roster.value.find((entry) => !entry.unlock) ?? roster.value[0];
   });
   const tabs = computed(() => {
     const query = { trader: selected.value?.id };

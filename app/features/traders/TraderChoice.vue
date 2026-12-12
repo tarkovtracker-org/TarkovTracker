@@ -14,6 +14,7 @@
       height="36"
       sizes="36px"
       class="bg-surface-800 size-9 shrink-0 rounded-md object-cover"
+      :class="{ 'opacity-70 grayscale': unlock && !selected }"
     />
     <UIcon
       v-else
@@ -24,12 +25,15 @@
     <span class="flex min-w-0 flex-1 flex-col gap-0.5">
       <span class="flex items-baseline justify-between gap-2">
         <span class="min-w-0 text-sm font-semibold wrap-anywhere">{{ trader.name }}</span>
-        <span class="text-primary-400 light:text-primary-800 shrink-0 text-xs tabular-nums">
+        <span
+          class="shrink-0 text-xs tabular-nums"
+          :class="unlock ? 'text-surface-400' : 'text-primary-400 light:text-primary-800'"
+        >
           <UIcon v-if="unlock" name="i-mdi-lock-outline" class="size-4" />
           <template v-else>{{ standingLabel }}</template>
         </span>
       </span>
-      <span v-if="unlock" class="text-warning-400 text-xs">{{ $t('common.locked') }}</span>
+      <span v-if="unlock" class="text-surface-400 text-xs">{{ $t('common.locked') }}</span>
       <span v-else class="text-surface-300 flex justify-between gap-2 text-xs tabular-nums">
         <span>
           {{ completedTasks }}/{{ totalTasks }}
@@ -88,6 +92,7 @@
   );
   const borderClass = computed(() => {
     if (props.selected) return 'border-primary-500 bg-primary-500/10';
+    if (props.unlock) return 'border-line-subtle bg-surface-900/50 text-surface-300';
     return complete.value ? 'border-success-500/15' : 'border-surface-700/70';
   });
 </script>
