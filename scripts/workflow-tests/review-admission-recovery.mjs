@@ -55,12 +55,19 @@ test('records only an admission controller refused before reaching a runner', as
   await recordDroppedAdmission(exact.input);
   assert.deepEqual(exact.outputs, [['marker', 'review-admission-recovery-pr-73']]);
   assert.equal(exact.writes[0][0], 'review-admission-recovery.json');
+  for (const steps of [[], null]) {
+    const unassigned = recording([{ ...droppedJob, runner_id: 0, steps }]);
+    await recordDroppedAdmission(unassigned.input);
+    assert.deepEqual(unassigned.outputs, exact.outputs);
+  }
   const cases = [
     [],
     [droppedJob, droppedJob],
     [{ ...droppedJob, conclusion: 'skipped' }],
     [{ ...droppedJob, run_attempt: 2 }],
     [{ ...droppedJob, runner_id: 1000167000 }],
+    [{ ...droppedJob, runner_id: '0' }],
+    [{ ...droppedJob, steps: undefined }],
     [{ ...droppedJob, steps: [{ name: 'Set up job' }] }],
     [{ ...droppedJob, name: 'Filter admission event' }],
   ];

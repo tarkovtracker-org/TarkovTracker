@@ -15,7 +15,7 @@ const MAX_DISPATCHES = 4;
 const markerName = (number) => `review-admission-recovery-pr-${number}`;
 const recoveryPullNumber = (title) => Number(RUN_TITLE.exec(title)?.[1]);
 const positiveInteger = (value) => Number.isSafeInteger(value) && value > 0;
-const emptySteps = (value) => Array.isArray(value) && value.length === 0;
+const emptySteps = (value) => value === null || (Array.isArray(value) && value.length === 0);
 function refusedBeforeStart(job, runId, attempt) {
   if (!job) return false;
   return [
@@ -23,7 +23,7 @@ function refusedBeforeStart(job, runId, attempt) {
     job.run_attempt === attempt,
     job.status === 'completed',
     job.conclusion === 'failure',
-    job.runner_id === null,
+    [null, 0].includes(job.runner_id),
     emptySteps(job.steps),
   ].every(Boolean);
 }
