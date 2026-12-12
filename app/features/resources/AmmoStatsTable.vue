@@ -36,15 +36,19 @@
             scope="row"
             class="bg-surface-900 group-hover:bg-surface-800 sticky left-0 px-3 py-2 text-left font-medium"
           >
-            <div class="flex w-24 items-center gap-3 sm:w-60">
+            <div class="flex w-28 items-center gap-3 sm:w-72">
               <img
                 v-if="row.icon"
                 :src="row.icon"
                 alt=""
                 loading="lazy"
                 class="bg-surface-800 hidden size-11 rounded sm:block"
+                @error="hideImage"
               />
-              <span class="wrap-anywhere">{{ row.name }}</span>
+              <div class="min-w-0 wrap-anywhere">
+                {{ row.name }}
+                <AmmoAccess :row="row" />
+              </div>
             </div>
           </th>
           <td class="px-3 py-2 whitespace-nowrap">
@@ -67,7 +71,9 @@
           <td class="px-3 py-2 whitespace-nowrap">
             {{ row.priceText }}
             <div class="text-surface-300 text-xs">{{ row.source }}</div>
-            <div class="text-warning-400 max-w-28 text-xs text-wrap sm:max-w-none">
+            <div
+              class="text-warning-300 light:text-warning-800 ml-auto max-w-32 text-xs text-wrap wrap-anywhere sm:max-w-52"
+            >
               {{ row.lock }}
             </div>
           </td>
@@ -78,6 +84,7 @@
   <p v-else role="status">{{ t('page.ammo.no_results') }}</p>
 </template>
 <script setup lang="ts">
+  import AmmoAccess from '@/features/resources/AmmoAccess.vue';
   import type { AmmoRound } from '@/features/resources/ammoAvailability';
   import type { AmmoLegend } from '@/features/resources/ammoPlot';
   const { t, locale } = useI18n({ useScope: 'global' });
@@ -130,6 +137,9 @@
     if (typeof left === 'number' && typeof right === 'number') return left - right;
     return collator.value.compare(String(left), String(right));
   }
+  function hideImage(event: Event) {
+    (event.target as HTMLImageElement).hidden = true;
+  }
   function formatted(value: number | undefined, formatter?: Intl.NumberFormat) {
     if (value === undefined) return '—';
     return formatter ? formatter.format(value) : String(value);
@@ -138,7 +148,7 @@
     if (!offer) return {};
     return {
       source: offer.trader + ' ' + t('page.ammo.level', { level: offer.level }),
-      lock: offer.status === 'ready' ? '' : t('page.ammo.' + offer.status),
+      lock: offer.requirement,
     };
   }
   const displayed = computed(() =>

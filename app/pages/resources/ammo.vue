@@ -46,8 +46,21 @@
         </div>
       </section>
       <div class="flex flex-wrap items-center justify-between gap-3">
-        <p class="text-surface-400 max-w-xl text-xs">{{ t('page.ammo.pricing') }}</p>
+        <div class="text-surface-400 max-w-xl text-xs">
+          <p v-if="preview" class="text-warning-300 light:text-warning-800">
+            {{ t('page.ammo.preview_note', { level: preview }) }}
+          </p>
+          <p>{{ t('page.ammo.pricing') }}</p>
+        </div>
         <AmmoLevelPreview v-if="summary.rows.length" v-model="preview" />
+      </div>
+      <div
+        v-if="!accessReady"
+        role="status"
+        class="text-warning-300 light:text-warning-800 flex flex-wrap items-center gap-2 text-sm"
+      >
+        {{ t('page.ammo.access_unknown') }}
+        <UButton :label="t('common.retry')" size="xs" variant="soft" @click="load(true)" />
       </div>
       <AmmoStatsTable :rows="filtered" :legend="legend" />
       <AmmoOfferSummary :summary="summary" />
@@ -56,6 +69,8 @@
 </template>
 <script setup lang="ts">
   import PageHeader from '@/components/ui/PageHeader.vue';
+  import { resolveTraderUnlock } from '@/features/dashboard/traderLockStatus';
+  import { useTraderLockDeps } from '@/features/dashboard/useTraderLockDeps';
   import { ammoSummary } from '@/features/resources/ammoAvailability';
   import AmmoLevelPreview from '@/features/resources/AmmoLevelPreview.vue';
   import AmmoOfferSummary from '@/features/resources/AmmoOfferSummary.vue';
@@ -67,7 +82,14 @@
   const { t } = useI18n({ useScope: 'global' });
   const metadata = useMetadataStore();
   const player = useTarkovStore();
-  const mode = computed(() => player.getCurrentGameMode());
+  const { traderGameMode: mode, traderLockDeps } = useTraderLockDeps();
+  const hasRewards = computed(
+    () => metadata.tasksRewardsHydrated && metadata.tasksRewardsGameMode === mode.value
+  );
+  const accessReady = computed(
+    () =>
+      hasRewards.value && metadata.storyChaptersGameMode === mode.value && !metadata.editionsError
+  );
   const pending = ref(true);
   const failed = ref(false);
   const preview = ref(0);
@@ -75,6 +97,10 @@
     ammoSummary(metadata.items, metadata.traders, {
       level: (id) => preview.value || player.getTraderLevel(id),
       completed: (id) => player.isTaskComplete(id),
+      playerLevel: player.playerLevel(),
+      taskName: (id) => metadata.taskById.get(id)?.name,
+      unlock: (trader) =>
+        accessReady.value ? resolveTraderUnlock(trader, traderLockDeps.value) : { kind: 'pending' },
     })
   );
   const legend = computed(() => ammoLegend(summary.value.stats));
@@ -118,7 +144,15 @@
       await metadata.initialize({ gameMode: mode.value, forceRefresh });
     }
     if (current !== request) return;
-    await metadata.fetchItemsFullData(forceRefresh);
+    await Promise.all([
+      metadata.fetchItemsFullData(forceRefresh),
+      (forceRefresh ? metadata.fetchEditionsData(true) : metadata.ensureEditionsData()).catch(
+        () => undefined
+      ),
+      hasRewards.value
+        ? undefined
+        : metadata.fetchTaskRewardsData(forceRefresh).catch(() => undefined),
+    ]);
   }
   async function load(forceRefresh = false) {
     const current = ++request;

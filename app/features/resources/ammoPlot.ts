@@ -58,7 +58,8 @@ export function plotPoints(rows: AmmoRound[], width: number, height: number) {
   });
 }
 function pointLabel(label: string, damage: number, penetration: number) {
-  if (damage > 170) return label + ' (' + damage + ')';
+  if (damage > 170)
+    return label + ' (' + damage + (penetration > 70 ? ', ' + penetration : '') + ')';
   if (penetration > 70) return label + ' (' + penetration + ')';
   return label;
 }

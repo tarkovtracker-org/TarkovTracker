@@ -90,14 +90,13 @@
 </template>
 <script setup lang="ts">
   import { resolveTraderUnlock } from '@/features/dashboard/traderLockStatus';
+  import { useTraderLockDeps } from '@/features/dashboard/useTraderLockDeps';
   import SetupDashboardPrompt from '@/features/setup/SetupDashboardPrompt.vue';
   import { useMetadataStore } from '@/stores/useMetadata';
   import { usePreferencesStore } from '@/stores/usePreferences';
   import { useTarkovStore } from '@/stores/useTarkov';
-  import { GAME_MODES, sortTraderStats } from '@/utils/constants';
+  import { sortTraderStats } from '@/utils/constants';
   import { getQueryString } from '@/utils/routeHelpers';
-  import { storyCatalogForMode } from '@/utils/storylineCompletion';
-  import { storylineTraderUnlocks } from '@/utils/storylineTraderUnlocks';
   import type { TraderSortMode, TraderSortDirection } from '@/utils/constants';
   const { isOpen: isHelpOpen } = usePageHelpState('dashboard');
   const { isDesktopHelpPanelOpen, isMobileHelpPanelOpen } = usePageSideRailState({
@@ -140,31 +139,7 @@
       tarkovStore.getTraderReputation
     );
   });
-  const traderGameMode = computed(() => tarkovStore.getCurrentGameMode?.() ?? GAME_MODES.PVP);
-  const hasCurrentTraderTasks = computed(
-    () => metadataStore.tasksCoreGameMode === traderGameMode.value
-  );
-  const traderStoryCatalog = computed(() =>
-    storyCatalogForMode(
-      metadataStore.storyChapters ?? [],
-      metadataStore.storyChaptersGameMode,
-      traderGameMode.value
-    )
-  );
-  const traderStoryUnlocks = computed(() => storylineTraderUnlocks(traderStoryCatalog.value));
-  const traderLockDeps = computed(() => ({
-    tasks: hasCurrentTraderTasks.value ? metadataStore.tasks : undefined,
-    taskUnlockDataReady: hasCurrentTraderTasks.value && metadataStore.tasksRewardsHydrated,
-    isTaskComplete: (id: string) => tarkovStore.isTaskComplete(id),
-    gameMode: traderGameMode.value,
-    storyChapters: traderStoryCatalog.value,
-    storyTraderUnlocks: traderStoryUnlocks.value,
-    isStoryObjectiveComplete: tarkovStore.isStoryObjectiveComplete,
-    isStoryChapterComplete: tarkovStore.isStoryChapterComplete,
-    getTraderLevel: (id: string) => tarkovStore.getCurrentProgressData()?.traders[id]?.level ?? 1,
-    getTraderReputation: (id: string) =>
-      tarkovStore.getCurrentProgressData()?.traders[id]?.reputation ?? 0,
-  }));
+  const { traderGameMode, traderLockDeps } = useTraderLockDeps();
   const metadataTasksLoaded = computed(() => metadataStore.tasks.length > 0);
   const tradersWithUnlock = computed(() =>
     traderStats.value.map((trader) => ({

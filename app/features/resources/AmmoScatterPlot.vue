@@ -1,6 +1,8 @@
 <template>
   <div class="flex min-w-0 flex-col-reverse gap-4 lg:flex-row">
-    <div ref="container" class="relative min-w-0 lg:flex-1">
+    <div class="relative min-w-0 lg:flex-1">
+      <!-- Measure width independently of the height that it controls. -->
+      <div ref="container" aria-hidden="true" class="absolute inset-x-0 top-0 h-0" />
       <svg
         class="block w-full overflow-visible"
         :height="height + 86"
@@ -35,7 +37,8 @@
             v-for="(point, index) in points"
             :key="point.row.id"
             :data-round="point.row.id"
-            role="img"
+            role="group"
+            aria-keyshortcuts="ArrowLeft ArrowRight Escape"
             :aria-label="pointName(point.row)"
             :tabindex="pointTabIndex(index)"
             @focus="focusPoint(point.row.id, index)"
@@ -79,6 +82,7 @@
             {{ t('page.ammo.damage') }} {{ row.damage }} · {{ t('page.ammo.penetration') }}
             {{ row.penetration }}
           </p>
+          <AmmoAccess :row="row" />
         </div>
       </div>
       <p
@@ -94,8 +98,10 @@
 </template>
 <script setup lang="ts">
   import { useElementSize } from '@vueuse/core';
+  import AmmoAccess from '@/features/resources/AmmoAccess.vue';
   import AmmoCaliberFilter from '@/features/resources/AmmoCaliberFilter.vue';
   import { plotPoints, type AmmoLegend } from '@/features/resources/ammoPlot';
+  import { useAmmoAccess } from '@/features/resources/useAmmoAccess';
   import type { AmmoRound } from '@/features/resources/ammoAvailability';
   const { t } = useI18n({ useScope: 'global' });
   const props = defineProps<{ rows: AmmoRound[]; legend: AmmoLegend }>();
@@ -127,9 +133,12 @@
   function pointTabIndex(index: number) {
     return index === Math.min(focusIndex.value, points.value.length - 1) ? 0 : -1;
   }
+  const { traderText, fleaText } = useAmmoAccess();
   function pointName(row: AmmoRound) {
     return [
       row.name,
+      traderText(row),
+      fleaText(row),
       t('page.ammo.damage') + ' ' + row.damage,
       t('page.ammo.penetration') + ' ' + row.penetration,
     ].join(', ');

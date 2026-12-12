@@ -27,6 +27,8 @@
     flea: t('page.ammo.flea'),
     restricted: t('page.ammo.restricted'),
     ready: t('page.ammo.ready'),
+    locked: t('page.ammo.locked'),
+    unverified: t('page.ammo.unverified'),
     quest: t('page.ammo.quest'),
     loyalty: t('page.ammo.loyalty'),
     total: t('page.ammo.total'),

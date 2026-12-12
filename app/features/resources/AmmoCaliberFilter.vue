@@ -9,7 +9,11 @@
       <option v-for="[name] in legend" :key="name" :value="name">{{ name }}</option>
     </select>
   </label>
-  <div class="border-line hidden w-40 shrink-0 border-l pl-3 lg:block">
+  <div
+    role="group"
+    :aria-label="t('page.ammo.caliber')"
+    class="border-line hidden w-40 shrink-0 border-l pl-3 lg:block"
+  >
     <div class="mb-1 flex items-center justify-between text-xs font-semibold">
       {{ t('page.ammo.caliber') }}
       <button

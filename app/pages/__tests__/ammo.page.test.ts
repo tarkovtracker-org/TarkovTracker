@@ -12,6 +12,14 @@ const catalog = reactive({
   itemsFullLoaded: true,
   getApiGameMode: () => 'regular',
   traders: [{ id: 'a', name: 'A' }],
+  tasksRewardsHydrated: true,
+  tasksRewardsGameMode: 'pvp',
+  storyChaptersGameMode: 'pvp',
+  storyChapters: [],
+  tasks: [] as { id: string; name: string; finishRewards: { traderUnlock: string[] } }[],
+  taskById: new Map(),
+  ensureEditionsData: vi.fn(async () => {}),
+  fetchTaskRewardsData: vi.fn(async () => {}),
   items: [
     {
       id: '1',
@@ -36,6 +44,8 @@ vi.mock('@/stores/useTarkov', () => ({
   useTarkovStore: () => ({
     getCurrentGameMode: () => 'pvp',
     getTraderLevel: () => 1,
+    playerLevel: () => 1,
+    getCurrentProgressData: () => undefined,
     isTaskComplete: () => false,
   }),
 }));
@@ -62,6 +72,8 @@ it('keeps flea counts available when a loaded catalog has no trader offers', asy
     expect(wrapper.find('[role="alert"]').exists()).toBe(false);
     expect(wrapper.findAll('table')).toHaveLength(1);
     expect(wrapper.get('tbody').text()).toContain('Alpha');
+    expect(wrapper.get('tbody').text()).toContain('No trader offer');
+    expect(wrapper.get('tbody').text()).toContain('Flea eligible');
     expect(wrapper.get('dl dd').text()).toBe('1');
   } finally {
     catalog.items = items;
@@ -101,7 +113,9 @@ it('filters points and statistics together, preserving zero values and level pre
     expect(rows()[0]?.findAll('td')[1]?.text()).toContain('60');
     await wrapper.findAll('input[type="checkbox"]')[1]!.setValue(true);
     expect(rows()).toHaveLength(0);
-    await wrapper.get('[role="group"] button:last-child').trigger('click');
+    await wrapper
+      .get('[aria-label="Preview loyalty level for all traders"] button:last-child')
+      .trigger('click');
     expect(rows()).toHaveLength(1);
     expect(points()).toHaveLength(1);
   } finally {
@@ -116,6 +130,8 @@ it('shows all names when several rounds share a point', async () => {
   try {
     await flushPromises();
     const first = wrapper.get('svg [data-round="1"]');
+    expect(first.attributes('role')).toBe('group');
+    expect(wrapper.get('[role="group"][aria-label="Caliber"]').findAll('button')).toHaveLength(2);
     expect(first.attributes('tabindex')).toBe('0');
     expect(first.attributes('aria-label')).toContain('Alpha');
     await first.trigger('focus');
@@ -128,5 +144,34 @@ it('shows all names when several rounds share a point', async () => {
   } finally {
     catalog.items = items;
     wrapper.unmount();
+  }
+});
+it('keeps trader unlocks and flea restrictions visible across loyalty previews', async () => {
+  const items = catalog.items;
+  catalog.items = items.map((item) => ({ ...item, types: ['ammo', 'noFlea'] }));
+  catalog.tasks = [{ id: 'intro', name: 'Introduction', finishRewards: { traderUnlock: ['a'] } }];
+  const wrapper = await mountSuspended(AmmoPage);
+  try {
+    await flushPromises();
+    await wrapper
+      .get('[aria-label="Preview loyalty level for all traders"] button:last-child')
+      .trigger('click');
+    const status = () => wrapper.get('#ammo-stats tbody').text();
+    expect(status()).toContain('Trader locked');
+    expect(status()).toContain('Introduction');
+    expect(status()).toContain('Flea restricted');
+    await wrapper.get('svg [data-round]').trigger('focus');
+    expect(wrapper.get('section').text()).toContain('Trader locked');
+    catalog.tasks = [];
+    await flushPromises();
+    expect(status()).toContain('Trader ready');
+    catalog.tasksRewardsGameMode = 'pve';
+    await flushPromises();
+    expect(status()).not.toContain('Trader ready');
+  } finally {
+    wrapper.unmount();
+    catalog.items = items;
+    catalog.tasks = [];
+    catalog.tasksRewardsGameMode = 'pvp';
   }
 });

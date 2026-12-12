@@ -1,3 +1,4 @@
+import type { TraderUnlockRequirement } from '@/features/dashboard/traderLockStatus';
 import type { TarkovItem, Trader } from '@/types/tarkov';
 interface Offer {
   trader: string;
@@ -7,6 +8,7 @@ interface Offer {
 }
 type CatalogItem = TarkovItem & {
   ammoType?: string;
+  minLevelForFlea?: number;
   buyFromTrader?: Offer[];
   damage?: number;
   projectileCount?: number;
@@ -14,13 +16,30 @@ type CatalogItem = TarkovItem & {
   armorDamage?: number;
   fragmentationChance?: number;
 };
-export const statuses = ['ready', 'quest', 'loyalty'] as const;
+export const statuses = ['ready', 'quest', 'loyalty', 'locked', 'unverified'] as const;
 export type Column = (typeof statuses)[number] | 'trader' | 'total';
 interface Progress {
+  playerLevel: number;
+  unlock: (trader: Trader) => TraderUnlockRequirement | null;
+  taskName?: (id: string) => string | undefined;
   level: (id: string) => number;
   completed: (id: string) => boolean;
 }
-function classify(offer: Offer, progress: Progress) {
+function traderGate(unlock: TraderUnlockRequirement | null): 'unverified' | 'locked' | undefined {
+  if (!unlock) return;
+  if (unlock.kind === 'pending' || unlock.kind === 'unknown') return 'unverified';
+  return 'locked';
+}
+function unlockName(unlock: TraderUnlockRequirement | null) {
+  if (unlock?.kind === 'task') return unlock.task.name;
+  if (unlock?.kind === 'story') return unlock.objective.name;
+}
+function fleaAccess(item: CatalogItem, playerLevel: number): 'restricted' | 'level' | 'eligible' {
+  if (item.types?.includes('noFlea')) return 'restricted';
+  if ((item.minLevelForFlea ?? 0) > playerLevel) return 'level';
+  return 'eligible';
+}
+function classify(offer: Offer, progress: Progress): 'loyalty' | 'quest' | 'ready' {
   if (offer.minTraderLevel > progress.level(offer.trader)) return 'loyalty';
   if (offer.taskUnlock && !progress.completed(offer.taskUnlock)) return 'quest';
   return 'ready';
@@ -86,11 +105,17 @@ function traderRow(trader: Trader, progress: Progress) {
     id: trader.id,
     trader: trader.name,
     level: progress.level(trader.id),
+    unlock: progress.unlock(trader),
+    locked: 0,
+    unverified: 0,
     ready: 0,
     quest: 0,
     loyalty: 0,
     total: 0,
   };
+}
+function validPrice(price?: number) {
+  return price && price > 0 ? stat(price) : undefined;
 }
 function roundOffers(
   item: CatalogItem,
@@ -101,14 +126,18 @@ function roundOffers(
   for (const offer of item.buyFromTrader ?? []) {
     const row = index.get(offer.trader);
     if (!row) continue;
-    const status = classify(offer, progress);
+    const status = traderGate(row.unlock) ?? classify(offer, progress);
     row[status]++;
     row.total++;
     offers.push({
       trader: row.trader,
       level: offer.minTraderLevel,
       status,
-      price: stat(offer.priceRUB),
+      requirement:
+        status === 'quest' && offer.taskUnlock
+          ? progress.taskName?.(offer.taskUnlock)
+          : unlockName(row.unlock),
+      price: validPrice(offer.priceRUB),
     });
   }
   return offers.sort((a, b) => (a.price ?? Infinity) - (b.price ?? Infinity));
@@ -121,7 +150,13 @@ export function ammoSummary(items: CatalogItem[], traders: Trader[], progress: P
   const stats = rounds.map((item) => {
     const offers = roundOffers(item, index, progress);
     const offer = offers.find((entry) => entry.status === 'ready') ?? offers[0];
-    return { ...statistics(item), offer, price: offer?.price };
+    return {
+      ...statistics(item),
+      offer,
+      price: offer?.price,
+      fleaStatus: fleaAccess(item, progress.playerLevel),
+      fleaLevel: item.minLevelForFlea,
+    };
   });
   return {
     stats,
