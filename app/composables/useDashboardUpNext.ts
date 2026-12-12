@@ -131,17 +131,19 @@ export function useTraderNextStep(traderId: () => string) {
   const trackable = computed(() =>
     sets.eligibleTasks.value.filter(belongs).filter(sets.isTrackable)
   );
-  return computed(() => {
-    if (sets.available.value.some(visible)) return undefined;
-    const unfinished = trackable.value.filter(
-      (task) => !stores.tarkovStore.isTaskComplete(task.id)
-    );
-    if (!unfinished.length)
-      return trackable.value.length ? { state: 'complete' as const } : undefined;
-    const locked = sets.pending.value.filter(visible);
-    if (!locked.length || unfinished.some(sets.isAvailable)) return { state: 'filtered' as const };
+  const unfinished = computed(() =>
+    trackable.value.filter((task) => !stores.tarkovStore.isTaskComplete(task.id))
+  );
+  const blockedStep = (locked: Task[]) => {
+    if (!locked.length || unfinished.value.some(sets.isAvailable))
+      return { state: 'filtered' as const };
     const candidates = pickClosestBlocked(locked, context.value, locked.length);
     return { state: 'blocked' as const, step: traderGate(candidates, normalizedChapters.value) };
+  };
+  return computed(() => {
+    if (sets.available.value.some(visible)) return undefined;
+    if (unfinished.value.length) return blockedStep(sets.pending.value.filter(visible));
+    return trackable.value.length ? { state: 'complete' as const, step: undefined } : undefined;
   });
 }
 function useUpNextContext(

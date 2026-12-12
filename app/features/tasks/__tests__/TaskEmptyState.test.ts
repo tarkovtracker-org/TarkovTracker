@@ -30,6 +30,7 @@ const i18n = createI18n({
   missingWarn: false,
   fallbackWarn: false,
   messages: createTestLocaleMessages({
+    page: { tasks: { no_filter_matches: 'No tasks match your filters.' } },
     filter_menu: { clear_filters: 'Clear filters ({count})' },
   }),
 });
@@ -94,8 +95,21 @@ describe('TaskEmptyState', () => {
     activeCount.value = 1;
     await wrapper.setProps({ isSearching: false });
     expect(wrapper.find('[data-testid="trader-guidance"]').exists()).toBe(false);
-    expect(wrapper.get('[data-testid="title"]').text()).toBe('page.tasks.no_filter_matches');
+    expect(wrapper.get('[data-testid="title"]').text()).toBe('No tasks match your filters.');
     expect(wrapper.get('[data-testid="action"]').text()).toBe('Clear filters (1)');
+  });
+  it('clears a list trader selection instead of recommending other traders', async () => {
+    activeCount.value = 0;
+    const wrapper = await mountEmptyState(false, true);
+    await wrapper.setProps({ traderIds: ['therapist'] });
+    expect(wrapper.find('[data-testid="progress-guidance"]').exists()).toBe(false);
+    expect(wrapper.get('[data-testid="title"]').text()).toBe('No tasks match your filters.');
+    expect(wrapper.get('[data-testid="action"]').text()).toBe('Clear filters (1)');
+    await wrapper.get('[data-testid="action"]').trigger('click');
+    expect(wrapper.emitted('update:traderIds')).toEqual([[[]]]);
+    preferences.getTaskPrimaryView = 'traders';
+    await nextTick();
+    expect(wrapper.find('[data-testid="trader-guidance"]').exists()).toBe(true);
   });
   it('keeps filter recovery ahead of progress guidance', async () => {
     activeCount.value = 1;

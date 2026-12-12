@@ -214,6 +214,7 @@
             </div>
             <div v-if="mapReputationFilteredTasks.length === 0" class="py-6">
               <TaskEmptyState
+                v-model:trader-ids="selectedTraderIds"
                 :is-searching="isSearchActive"
                 :reputation-filtered="filteredTasks.length > 0"
                 @clear-reputation="minimumMapReputation = null"

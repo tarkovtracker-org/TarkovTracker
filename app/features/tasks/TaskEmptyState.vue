@@ -18,8 +18,17 @@
   }>();
   const emit = defineEmits<{ 'clear-reputation': [] }>();
   const { t } = useI18n({ useScope: 'global' });
-  const { activeCount, clearAll } = useTaskContentFilters();
+  const traderIds = defineModel<string[]>('traderIds', { default: () => [] });
+  const { activeCount: contentCount, clearAll } = useTaskContentFilters();
   const preferences = usePreferencesStore();
+  const traderFiltered = computed(
+    () => preferences.getTaskPrimaryView === 'all' && traderIds.value.length > 0
+  );
+  const activeCount = computed(() => contentCount.value + Number(traderFiltered.value));
+  const clearFilters = () => {
+    if (traderFiltered.value) traderIds.value = [];
+    if (contentCount.value) clearAll();
+  };
   const isPersonalAvailableList = computed(
     () => preferences.getTaskSecondaryView === 'available' && preferences.getTaskUserView === 'self'
   );
@@ -35,9 +44,7 @@
     () => isPersonalAvailableList.value && preferences.getTaskPrimaryView === 'traders'
   );
   const showTrader = computed(() => canGuide.value && showTraderList.value);
-  const filtered = computed(
-    () => showTraderList.value && !props.isSearching && activeCount.value > 0
-  );
+  const filtered = computed(() => !props.isSearching && activeCount.value > 0);
   const title = computed(() => {
     if (props.reputationFiltered) {
       return t(
@@ -74,7 +81,7 @@
         icon: 'i-mdi-filter-remove-outline',
         color: 'primary' as const,
         variant: 'soft' as const,
-        onClick: clearAll,
+        onClick: clearFilters,
       });
     }
     return resets;
