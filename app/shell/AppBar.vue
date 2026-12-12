@@ -4,6 +4,7 @@
     :class="modeHeaderClass"
   >
     <div
+      :class="{ 'pb-1': appStore.winterEnabled }"
       class="grid h-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-1 px-1.5 sm:px-2 lg:grid-cols-[minmax(0,1fr)_clamp(200px,calc(100%_-_580px),520px)_minmax(0,1fr)] lg:gap-2 lg:px-3"
     >
       <div class="flex items-center gap-0.5 justify-self-start sm:gap-1.5">
@@ -126,6 +127,13 @@
         </NuxtLink>
       </div>
     </div>
+    <template v-if="appStore.winterEnabled">
+      <div
+        aria-hidden="true"
+        class="pointer-events-none absolute inset-x-0 top-full h-32 bg-linear-to-b from-sky-400/8 to-transparent print:hidden"
+      />
+      <WinterLights />
+    </template>
     <SignOutConfirmModal v-if="isLoggedIn" />
   </header>
 </template>
@@ -142,6 +150,7 @@
   import AppBarPreferences from '@/shell/AppBarPreferences.vue';
   import AppBarSupporter from '@/shell/AppBarSupporter.vue';
   import ProgressStorageIndicator from '@/shell/ProgressStorageIndicator.vue';
+  import WinterLights from '@/shell/WinterLights.vue';
   import { useActivityLogStore } from '@/stores/useActivityLogStore';
   import { useAppStore } from '@/stores/useApp';
   import { useMetadataStore } from '@/stores/useMetadata';

@@ -339,6 +339,11 @@ otherwise land at 1.0-3.6:1 on paper. The preference
 is device-local: a dedicated `tt_theme` localStorage key (not the user-scoped preferences store)
 so the pre-paint boot script and the in-app `useTheme` composable read the same source.
 
+Winter decorations are enabled by default, independently of the color scheme. The snowflake
+switch in the navigation drawer and Settings > Preferences both update `useAppStore.winterEnabled`.
+The device remembers the choice in `tt_winter` across reloads and sign-ins. Reduced motion keeps
+the static lights and logo artwork while hiding the snowfall.
+
 ### Flow
 
 ```text

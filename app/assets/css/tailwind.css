@@ -767,6 +767,17 @@ summary {
 .page-help-highlight {
   animation: page-help-highlight-pulse 1.6s ease-in-out infinite;
 }
+@keyframes winter-snow {
+  0% {
+    transform: translate3d(0, -1rem, 0);
+  }
+  45% {
+    transform: translate3d(var(--drift), 45vh, 0);
+  }
+  100% {
+    transform: translate3d(0, 100vh, 0);
+  }
+}
 @keyframes page-help-highlight-pulse {
   0%,
   100% {

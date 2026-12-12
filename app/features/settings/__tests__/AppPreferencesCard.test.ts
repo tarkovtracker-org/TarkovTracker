@@ -1,9 +1,11 @@
 // @vitest-environment happy-dom
 import { mockNuxtImport } from '@nuxt/test-utils/runtime';
 import { mount } from '@vue/test-utils';
+import { createPinia, setActivePinia } from 'pinia';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ref } from 'vue';
 import AppPreferencesCard from '@/features/settings/AppPreferencesCard.vue';
+import { useAppStore } from '@/stores/useApp';
 import type { ThemeMode } from '@/utils/theme';
 const { mockState, setters } = vi.hoisted(() => ({
   mockState: {
@@ -96,6 +98,7 @@ const mountCard = () =>
   });
 describe('AppPreferencesCard', () => {
   beforeEach(() => {
+    setActivePinia(createPinia());
     mockState.themeMode = 'dark';
     vi.clearAllMocks();
     loggedIn.value = false;
@@ -103,13 +106,20 @@ describe('AppPreferencesCard', () => {
     status.value = '';
     canInstall.value = false;
   });
-  it('renders the theme, language, and both switches inside App Preferences', () => {
+  it('renders the theme, language, and preference switches inside App Preferences', () => {
     const wrapper = mountCard();
     const card = wrapper.get('section');
     expect(card.get('h2').text()).toBe('settings.app_preferences.title');
     expect(card.find('fieldset').exists()).toBe(true);
     expect(card.find('select').exists()).toBe(true);
-    expect(card.findAll('[role="switch"]')).toHaveLength(2);
+    expect(card.findAll('[role="switch"]')).toHaveLength(3);
+  });
+  it('lets guests change the winter decorations independently of the color theme', async () => {
+    const wrapper = mountCard();
+    const toggle = wrapper.get('button[aria-labelledby="settings-winter-label"]');
+    await toggle.trigger('click');
+    expect(useAppStore().winterEnabled).toBe(false);
+    expect(setters.setThemeMode).not.toHaveBeenCalled();
   });
   it('keeps privacy mode disabled for guests and lets them change the wiki preference', async () => {
     const wrapper = mountCard();

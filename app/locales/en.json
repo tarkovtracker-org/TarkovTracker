@@ -2865,7 +2865,9 @@
       "theme": "Theme",
       "theme_hint": "Choose Dark, Light, or Auto to follow your system. Your choice is remembered on this device.",
       "theme_dark": "Dark",
-      "theme_light": "Light"
+      "theme_light": "Light",
+      "winter": "Winter theme",
+      "winter_hint": "Show falling snow, Christmas lights, and a festive logo on this device."
     },
     "interface": {
       "tasks": {
