@@ -477,8 +477,8 @@ or guaranteed in-game access. Raw coordinates and their upstream provenance rema
 
 ## Extract requirement cues and details
 
-Extract pins show always-visible requirement icons beside the pin head, ahead of the on-demand
-name label, in the Layers panel's "Extract icons" key order. Up to three icons show, then `+N`;
+Extract pins show always-visible requirement icons beside the pin head, in the map Legend tab's
+"Extract icons" order; the on-demand name label sits centered under the pin tip. Up to three icons show, then `+N`;
 the co-op handshake is skipped on co-op pins because the glyph already shows it. Selecting an
 extract (or pressing Enter on its marker) opens a compact plain-text popup above the pin head, so
 the pin and its name stay visible: one icon row per requirement with a short instruction and an
@@ -543,17 +543,30 @@ not invented when data is missing. Refresh both sections in the overlay; the app
 ## Map markers, legend, and sizing
 
 The map links to the creator of the active artwork using the credits in
-[`app/data/maps.json`](../../app/data/maps.json). Maps with a `satellite` entry open with the
-drawing and offer a Satellite toggle on floors with imagery. Satellite mode uses a shared basemap
+[`app/data/maps.json`](../../app/data/maps.json). Maps with a `satellite` entry offer a Map style choice
+(Drawn or Satellite) at the top of the Layers tab. The choice is stored locally as
+`map_basemap_style` and shared by every map, inline and full screen. Satellite mode uses a shared basemap
 and a raster floor overlay when one is configured. The drawing stays visible until the satellite
 basemap loads and on floors without imagery. If the basemap has no loaded tiles in the current
 view after requests settle, the drawing returns. Moving back to a supported floor restores
 the selected style. Both styles use the same map projection, viewport, quest markers and extracts.
 
+The map has no first-visit popup. A plain scroll over it (which scrolls the page) shows a short
+centered hint to hold Shift to zoom, plus Ctrl + Scroll for floors on multi-floor maps. The Help
+button lists every shortcut as one action-to-keys row and keeps its unseen dot until opened once.
+
 `app/features/maps/utils/markerGlyphs.ts` draws 30 px pins anchored at their tips. PMC, Scav,
 co-op and transit use distinct glyphs. Shared and unknown extracts share the exit glyph but
 keep their classification and colors. Names show on hover, tap, zoom or Always show names.
-Enter opens extract details. Transit pins stay out of the tab order. Accessible labels include
+Zoom and Always show names skip spawn pins (every one reads "PMC Spawn") and pins on other
+floors; those name themselves on hover and tap only.
+Enter opens extract details. Transit pins stay out of the tab order. PMC spawns draw one pin per
+spawn location (`app/features/maps/utils/spawnLocations.ts`): points on the same floor (from the map's floor data) within 12 m of each
+other join, usually the five points of one squad spawn, and the pin sits at their center. Points
+the floor data cannot place join only neighbors within 3 m in height, and their group spans at
+most 5 m. Points are sorted by height and position first, so catalog order never moves a pin.
+Grouping uses 12 m grid cells and reads at most 1,000 points, so an oversized catalog cannot
+stall the page. Accessible labels include
 name, floor direction and requirements.
 
 `app/features/maps/utils/objectiveGlyphs.ts` draws high-contrast 26 px chips by upstream type.
@@ -572,13 +585,22 @@ item/gear, quantity, FIR and key-group details. Multi-count objectives show prog
 popups omit toggles/progress. Editable popups mark/unmark, jump to the task list and hide or
 show only that quest. Compact density uses icon-only footer controls.
 
-`app/features/maps/utils/mapLayerGroups.ts` owns the Layers panel. Task rows are always
+`MapControlPanel.vue` is the map's one options panel, with one control type per tab: Layers
+(checkboxes), Legend (reference only) and View (switch, segmented choice and sliders that apply to
+the open map at once, so zoom and pan speed can be tried in place). A group checkbox is mixed
+while some rows are hidden; clicking it shows the hidden rows, or hides the group once all show.
+Legend explains chip colors for the current color mode and lists only objective icons present in
+the map's marks. Map options is its own card: its header button opens the panel directly under it, apart from
+the In-raid position and Help toolbar. The panel covers the map's right side, opens by default only
+on maps at least 768 px wide, and moves the zoom controls to its left edge while open.
+
+`app/features/maps/utils/mapLayerGroups.ts` owns the Layers rows. Task rows are always
 listed; extract/location rows depend on drawable markers. Hidden rows remain listed.
 Shared/unknown and co-op start visible when either faction's extracts starts visible.
 The shared row shows “unknown” only when the map contains unclassified markers. Local
 `mapLayerVisibility` overrides defaults across refresh, navigation and fullscreen. Changing
 the extract default clears remembered extract rows locally. Synced changes update unremembered
-rows only. Panel open state is local. In narrow containers controls stack above the map and
+rows only. Panel open state and tab are local. In narrow containers controls stack above the map and
 the panel scrolls within its height cap.
 
 Inline height follows 75% of the window, bounded by 320 px and 85%, until an explicit

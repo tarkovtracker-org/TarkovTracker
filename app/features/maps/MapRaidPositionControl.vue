@@ -21,7 +21,7 @@
           aria-hidden="true"
         />
       </span>
-      <span class="hidden whitespace-nowrap @min-[30rem]:inline">
+      <span class="hidden whitespace-nowrap @min-[44rem]:inline">
         {{ t('maps.raid_position.title') }}
       </span>
     </button>

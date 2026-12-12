@@ -158,9 +158,6 @@ export function useLeafletMapControls({
       preferencesStore.setMapZoneOpacity(clamped);
     },
   });
-  const zoomSpeedLabel = computed(() => `${mapZoomSpeed.value.toFixed(1)}x`);
-  const panSpeedLabel = computed(() => `${mapPanSpeed.value.toFixed(1)}x`);
-  const zoneOpacityLabel = computed(() => `${Math.round(mapZoneOpacity.value * 100)}%`);
   const mapTooltipDensity = computed({
     get: () => preferencesStore.getMapTooltipDensity,
     set: (value: 'default' | 'compact') => {
@@ -185,13 +182,10 @@ export function useLeafletMapControls({
     mapTooltipDensity,
     mapZoneOpacity,
     mapZoomSpeed,
-    panSpeedLabel,
     showPmcExtracts,
     showPmcSpawns,
     showScavExtracts,
     showSharedExtracts,
     showCoopExtracts,
-    zoomSpeedLabel,
-    zoneOpacityLabel,
   };
 }

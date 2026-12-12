@@ -969,7 +969,6 @@
   },
   "maps": {
     "basemap_credit": "By: {name}",
-    "satellite_view": "Satellite",
     "satellite_unavailable": "Satellite imagery is unavailable.",
     "floor_groups": {
       "label": "Deck group",
@@ -978,6 +977,7 @@
     },
     "boss_spawns": {
       "raid_chance": "Configured spawn chance",
+      "show_chances": "Show boss spawn chances",
       "area_chance": "{name} · {chance} if spawned",
       "no_location": "Spawn area unavailable",
       "no_pin": "No map pin"
@@ -1043,8 +1043,17 @@
       "below": "Go down {count} level | Go down {count} levels",
       "legend": "On another floor (number = floors away)"
     },
-    "tooltip_density": "Tooltips",
-    "map_settings": "Map settings",
+    "panel": {
+      "title": "Map options",
+      "legend": "Legend",
+      "view": "View",
+      "shown_count": "{shown} of {total} shown",
+      "marker_colors": "Marker colors",
+      "change_colors": "Change",
+      "display": "Display",
+      "controls": "Controls",
+      "customize_colors": "Customize marker colors"
+    },
     "raid_server": {
       "title": "Raid server",
       "privacy": "Live Auto-Sync reads the current or most recent raid on this device. TarkovTracker does not upload or save the address. Keep details closed when sharing your screen.",
@@ -1115,7 +1124,7 @@
         "locations": "Locations"
       },
       "hidden_count": "{count} hidden",
-      "names_hint": "Otherwise names show when zoomed in, on hover, or on tap",
+      "names_hint": "Otherwise names show when zoomed in, on hover, or on tap. Spawn pins and pins on other floors name themselves on hover or tap only.",
       "pmc_spawns": "PMC Spawns",
       "boss_spawns": "Boss Spawns",
       "shared": "Shared",
@@ -1154,29 +1163,28 @@
     },
     "help": {
       "title": "Map controls",
-      "groups": {
-        "navigate": "Navigate",
-        "floors": "Floors",
-        "interact": "Interact",
-        "view": "View"
+      "actions": {
+        "pan": "Pan",
+        "zoom": "Zoom",
+        "floor": "Change floor",
+        "reset": "Reset view",
+        "click_at_cursor": "Click at cursor",
+        "copy_coordinates": "Copy coordinates"
       },
-      "pan": "{keys} or drag to pan",
-      "zoom": "{keys} to zoom",
-      "reset": "{key} to reset view",
-      "cycle_floors": "{keys} to cycle floors",
-      "floor_panel": "Or use the floor panel.",
-      "click_at_cursor": "{key} to click at cursor",
-      "copy_coordinates": "{key} to copy the coordinates under the cursor",
+      "or_drag": "or drag",
       "click_marker": "Click a marker for details.",
-      "fullscreen": "Use the full screen button in the map controls.",
       "resize": "Drag the bottom edge of the map to resize.",
       "coordinates": "The bottom-left corner shows the game coordinates (x, z) under the cursor."
     },
     "hint": {
-      "title": "Quick map controls",
-      "summary": "Drag to pan · Shift + Scroll to zoom",
-      "summary_multi_floor": "Drag to pan · Shift + Scroll to zoom · Ctrl + Scroll to change floors",
-      "all_controls": "All controls"
+      "scroll": "Hold Shift and scroll to zoom the map",
+      "scroll_multi_floor": "Hold Shift and scroll to zoom · Ctrl + Scroll changes floors"
+    },
+    "basemap": {
+      "title": "Map style",
+      "drawn": "Drawn",
+      "satellite": "Satellite",
+      "floor_unavailable": "This floor has no satellite imagery."
     },
     "aria": {
       "tooltip_density": "Tooltip density"
@@ -3034,7 +3042,7 @@
           "mode_hints": {
             "category": "Your, pinned and team objectives use the category colors below.",
             "task": "Each quest gets its own color. Pick a quest's color under Choose quests on the Tasks map.",
-            "type": "Each objective type gets its own color, shown in the Layers panel's Objective icons key."
+            "type": "Each objective type gets its own color, shown under Objective icons in the map's Legend tab."
           },
           "palette": "Palette",
           "palettes": {

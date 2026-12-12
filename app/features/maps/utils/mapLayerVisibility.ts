@@ -1,5 +1,5 @@
 /**
- * Layers panel rows whose visibility is remembered across refreshes and page changes. Task rows
+ * Layers tab rows whose visibility is remembered across refreshes and page changes. Task rows
  * (Regular, Pinned, Team) already persist through their own preferences.
  */
 const SAVED_MAP_LAYER_KEYS = [

@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   buildMapLayerGroups,
   countHiddenLayers,
+  countVisibleLayers,
+  getLayerGroupState,
+  getLayerGroupToggleTargets,
   NEUTRAL_OBJECTIVE_SWATCH,
   type MapLayerGroupsInput,
 } from '@/features/maps/utils/mapLayerGroups';
@@ -61,6 +64,29 @@ describe('buildMapLayerGroups', () => {
   it('counts hidden rows', () => {
     expect(countHiddenLayers(buildMapLayerGroups(createInput()))).toBe(3);
     expect(countHiddenLayers(buildMapLayerGroups(createInput({ spawns: false })))).toBe(2);
+  });
+  it('reads a group checkbox from its rows and shows hidden rows before hiding all', () => {
+    const [tasks, extracts, locations] = buildMapLayerGroups(createInput());
+    expect(countVisibleLayers(tasks!)).toBe(2);
+    expect(getLayerGroupState(tasks!)).toBe('mixed');
+    expect(getLayerGroupToggleTargets(tasks!).map((item) => item.key)).toEqual(['team']);
+    const allShown = buildMapLayerGroups({
+      ...createInput(),
+      extracts: { pmc: toggle(true), scav: toggle(true), shared: toggle(true), coop: toggle(true) },
+    })[1]!;
+    expect(getLayerGroupState(allShown)).toBe(true);
+    expect(getLayerGroupToggleTargets(allShown)).toHaveLength(4);
+    expect(getLayerGroupState(extracts!)).toBe('mixed');
+    const noneShown = buildMapLayerGroups({
+      ...createInput(),
+      transit: toggle(false),
+    })[2]!;
+    expect(getLayerGroupState(noneShown)).toBe(false);
+    expect(getLayerGroupToggleTargets(noneShown).map((item) => item.key)).toEqual([
+      'transit',
+      'spawns',
+    ]);
+    expect(getLayerGroupState(locations!)).toBe('mixed');
   });
   it('shows task category colors only while chips are colored by category', () => {
     const colorsOf = (objectiveColorMode?: MapLayerGroupsInput['objectiveColorMode']) =>

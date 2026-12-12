@@ -1,5 +1,5 @@
 <template>
-  <div class="grid gap-2" :class="compact ? 'grid-cols-2' : 'sm:grid-cols-2'">
+  <div class="grid gap-2" :class="compact ? 'grid-cols-1' : 'sm:grid-cols-2'">
     <label
       v-for="option in options"
       :key="option.key"

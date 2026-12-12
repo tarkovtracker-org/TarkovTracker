@@ -1,6 +1,6 @@
 /**
  * 24x24 Material Design Icons path data (Apache-2.0, @iconify-json/mdi) for map overlays. Leaflet
- * markers and popups are plain DOM, so the map and the Layers legend share these paths.
+ * markers and popups are plain DOM, so the map and the Legend tab share these paths.
  */
 export const MAP_REQUIREMENT_ICON_PATHS: Record<string, string> = {
   // mdi:cash
@@ -51,7 +51,7 @@ export const MAP_ELEVATION_ARROW_PATHS = {
   up: 'M15 20H9v-8H4.16L12 4.16L19.84 12H15z',
   down: 'M9 4h6v8h4.84L12 19.84L4.16 12H9z',
 } as const;
-/** Requirement order for the Layers legend; the most common requirements come first. */
+/** Requirement order for the Legend tab; the most common requirements come first. */
 export const MAP_REQUIREMENT_LEGEND_KEYS = [
   'money',
   'transfer',
