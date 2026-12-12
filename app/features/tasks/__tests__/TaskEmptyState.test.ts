@@ -94,6 +94,7 @@ describe('TaskEmptyState', () => {
     activeCount.value = 1;
     await wrapper.setProps({ isSearching: false });
     expect(wrapper.find('[data-testid="trader-guidance"]').exists()).toBe(false);
+    expect(wrapper.get('[data-testid="title"]').text()).toBe('page.tasks.no_filter_matches');
     expect(wrapper.get('[data-testid="action"]').text()).toBe('Clear filters (1)');
   });
   it('keeps filter recovery ahead of progress guidance', async () => {

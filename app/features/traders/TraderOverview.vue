@@ -1,4 +1,5 @@
 <template>
+  <TraderNextStep v-if="!trader.unlock" :trader-id="trader.id" />
   <div class="grid items-start gap-4" :class="{ 'xl:grid-cols-2': showRewards }">
     <section class="border-line bg-surface-900 space-y-4 rounded-lg border p-4 sm:p-5">
       <div class="flex flex-wrap items-center justify-between gap-3">
@@ -50,16 +51,14 @@
         @preview="preview = $event"
       />
       <TraderRequirements v-if="tier" :trader="trader" :tier="tier" :current-level="level" />
-      <template v-else-if="!trader.unlock">
-        <p v-if="tiers.length" class="text-success-400 flex items-center gap-2 font-medium">
-          <UIcon name="i-mdi-check-circle-outline" />
-          {{ $t('page.traders.maximum') }}
-        </p>
-        <p v-if="reputation" class="text-surface-200 text-sm">
-          {{ $t(reputationLabel) }}
-          · {{ rep.toFixed(2) }}
-        </p>
-      </template>
+      <p v-if="atMaximum" class="text-success-400 flex items-center gap-2 font-medium">
+        <UIcon name="i-mdi-check-circle-outline" />
+        {{ $t('page.traders.maximum') }}
+      </p>
+      <p v-if="showStanding" class="text-surface-200 text-sm">
+        {{ $t(reputationLabel) }}
+        · {{ rep.toFixed(2) }}
+      </p>
       <div
         class="border-line-subtle flex flex-wrap items-center justify-between gap-2 border-t pt-3"
       >
@@ -134,6 +133,8 @@
       nextTier(props.trader, level.value)
     );
   });
+  const atMaximum = computed(() => tiers.value.length > 0 && !tier.value);
+  const showStanding = computed(() => showRewards.value && !tier.value);
   const targetLevel = computed(() =>
     tier.value && tier.value.level > level.value ? tier.value.level : undefined
   );

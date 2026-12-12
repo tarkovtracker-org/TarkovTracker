@@ -1201,7 +1201,13 @@
       "rewards_error": "Quest rewards could not be loaded.",
       "rewards_loading": "Loading quest rewards…",
       "next_step": "What to do next",
-      "required_for": "Required for {tasks}",
+      "unlock_count": "Unlocks {count} task | Unlocks {count} tasks",
+      "all_done": "All tasks complete",
+      "finished": "You’ve completed every eligible task for this trader.",
+      "filtered": "Tasks hidden",
+      "review_filters": "Check your task filters and hidden tasks to see what’s left.",
+      "locked_hint": "Open the locked tasks to review their remaining requirements.",
+      "review_tasks": "Review tasks",
       "more_tasks": "{tasks} and {count} more",
       "open_story": "Open story objective",
       "open_task": "View task requirements",
@@ -1224,7 +1230,7 @@
       "close": "Close editor",
       "recommendations": "Available reputation rewards",
       "recommendations_hint": "Tasks from any trader that increase {trader} reputation, based on your task filters.",
-      "empty": "No available tasks match these filters.",
+      "empty": "No reputation rewards available for this selection.",
       "tasks_done": "{done} of {total} tasks complete",
       "unlocks": {
         "title": "Trader unlocks",
@@ -1649,6 +1655,7 @@
           "repair_failed_action": "Repair"
         }
       },
+      "no_filter_matches": "No tasks match your filters.",
       "no_tasks_found": "No tasks found. Try changing your filters or updating your level.",
       "no_available_tasks": "No available tasks right now",
       "no_available_tasks_description": "Your tracked progress has no available tasks. Review the next steps and unmet requirements below.",

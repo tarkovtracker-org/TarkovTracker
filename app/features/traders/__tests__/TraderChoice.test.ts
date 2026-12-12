@@ -41,9 +41,13 @@ mockNuxtImport('useI18n', () => () => ({
 vi.mock('@/composables/useDashboardUpNext', () => ({
   useTraderNextStep: () =>
     ref({
-      taskName: 'Supply Plans',
-      blocker: { type: 'story_objective' },
-      storylineTarget: { chapter: 'tour', objective: 'talk' },
+      state: 'blocked',
+      step: {
+        taskName: 'Supply Plans',
+        related: ['Supply Plans', 'First in Line'],
+        blocker: { type: 'story_objective' },
+        storylineTarget: { chapter: 'tour', objective: 'talk' },
+      },
     }),
 }));
 vi.mock('@/composables/useTaskBlockerText', () => ({
@@ -135,7 +139,7 @@ describe('TraderChoice', () => {
   };
   const global = {
     mocks: {
-      $t: (key: string) => key,
+      $t: (key: string, count?: number) => (typeof count === 'number' ? key + ' ' + count : key),
     },
     stubs: {
       UButton: true,
@@ -268,6 +272,7 @@ describe('TraderChoice', () => {
         ...global,
         stubs: {
           ...global.stubs,
+          TraderNextStep: true,
           TraderRewards: {
             props: ['targetLevel'],
             template: '<div data-rewards>{{ targetLevel }}</div>',
@@ -305,6 +310,7 @@ describe('TraderChoice', () => {
   });
   it('keeps saved sorting on the locked list and links the specific story objective', () => {
     const wrapper = mount(TraderNextStep, { props: { traderId: 'therapist' }, global });
+    expect(wrapper.text()).toContain('page.traders.unlock_count 2');
     const links = wrapper.findAll('a').map((link) => JSON.parse(link.attributes('data-to')!));
     expect(links).toEqual([
       {
@@ -333,7 +339,8 @@ describe('TraderChoice', () => {
         },
       },
     });
-    expect(JSON.parse(wrapper.get('a').attributes('data-to')!)).toMatchObject({
+    expect(wrapper.find('[data-testid="trader-next-step"]').exists()).toBe(true);
+    expect(JSON.parse(wrapper.findAll('a').at(-1)!.attributes('data-to')!)).toMatchObject({
       path: '/traders/tasks',
       query: { trader: baseTrader.id },
     });

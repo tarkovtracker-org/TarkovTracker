@@ -75,6 +75,9 @@ export function useUpNextTaskSets({
   );
   return {
     available,
+    eligibleTasks,
+    isTrackable,
+    isAvailable,
     eligibleTaskIds,
     hasTrackable,
     hiddenAvailableCount,
@@ -119,16 +122,26 @@ function firstTraderGate(groups: TraderStoryGroup[], items: UpNextItem[]) {
 }
 export function useTraderNextStep(traderId: () => string) {
   const stores = useUpNextStores();
-  const { available, pending, eligibleTaskIds } = useUpNextTaskSets(stores);
-  const context = useUpNextContext(stores, eligibleTaskIds);
+  const sets = useUpNextTaskSets(stores);
+  const context = useUpNextContext(stores, sets.eligibleTaskIds);
   const { normalizedChapters } = useStorylineChapters();
   const hidden = computed(() => new Set(stores.preferencesStore.getHiddenTaskIds));
-  const belongs = (task: Task) => task.trader?.id === traderId() && !hidden.value.has(task.id);
+  const belongs = (task: Task) => task.trader?.id === traderId();
+  const visible = (task: Task) => belongs(task) && !hidden.value.has(task.id);
+  const trackable = computed(() =>
+    sets.eligibleTasks.value.filter(belongs).filter(sets.isTrackable)
+  );
   return computed(() => {
-    if (available.value.some(belongs)) return undefined;
-    const locked = pending.value.filter(belongs);
+    if (sets.available.value.some(visible)) return undefined;
+    const unfinished = trackable.value.filter(
+      (task) => !stores.tarkovStore.isTaskComplete(task.id)
+    );
+    if (!unfinished.length)
+      return trackable.value.length ? { state: 'complete' as const } : undefined;
+    const locked = sets.pending.value.filter(visible);
+    if (!locked.length || unfinished.some(sets.isAvailable)) return { state: 'filtered' as const };
     const candidates = pickClosestBlocked(locked, context.value, locked.length);
-    return traderGate(candidates, normalizedChapters.value);
+    return { state: 'blocked' as const, step: traderGate(candidates, normalizedChapters.value) };
   });
 }
 function useUpNextContext(

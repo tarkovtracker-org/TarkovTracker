@@ -31,7 +31,13 @@
       activeCount.value === 0
   );
   const showGuidance = computed(() => canGuide.value && preferences.getTaskPrimaryView === 'all');
-  const showTrader = computed(() => canGuide.value && preferences.getTaskPrimaryView === 'traders');
+  const showTraderList = computed(
+    () => isPersonalAvailableList.value && preferences.getTaskPrimaryView === 'traders'
+  );
+  const showTrader = computed(() => canGuide.value && showTraderList.value);
+  const filtered = computed(
+    () => showTraderList.value && !props.isSearching && activeCount.value > 0
+  );
   const title = computed(() => {
     if (props.reputationFiltered) {
       return t(
@@ -39,10 +45,11 @@
         'No mapped quests match this filter.'
       );
     }
+    if (filtered.value) return t('page.tasks.no_filter_matches');
     return t(props.isSearching ? 'page.tasks.no_search_matches' : 'page.tasks.no_tasks_found');
   });
   const description = computed(() => {
-    if (props.reputationFiltered) return undefined;
+    if (props.reputationFiltered || filtered.value) return undefined;
     return t(
       props.isSearching
         ? 'page.tasks.no_search_matches_description'
