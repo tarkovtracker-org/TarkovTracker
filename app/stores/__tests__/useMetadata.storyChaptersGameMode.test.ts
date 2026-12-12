@@ -4,8 +4,8 @@ import { createPinia, setActivePinia } from 'pinia';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useMetadataStore } from '@/stores/useMetadata';
 import * as cacheUtils from '@/utils/tarkovCache';
-import { createDeferred } from '@/utils/test-helpers';
 import type { GameEdition, StoryChapter } from '@/types/tarkov';
+import { createDeferred } from '#tests/test-helpers/createDeferred';
 vi.mock('@/utils/logger', () => ({
   logger: { debug: vi.fn(), error: vi.fn(), info: vi.fn(), warn: vi.fn() },
 }));

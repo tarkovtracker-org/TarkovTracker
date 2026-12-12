@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useMetadataStore } from '@/stores/useMetadata';
 import { STORAGE_KEYS } from '@/utils/storageKeys';
 import * as cache from '@/utils/tarkovCache';
-import { createDeferred } from '@/utils/test-helpers';
+import { createDeferred } from '#tests/test-helpers/createDeferred';
 vi.mock('@/utils/logger', () => ({
   logger: { debug: vi.fn(), warn: vi.fn(), error: vi.fn(), info: vi.fn() },
 }));

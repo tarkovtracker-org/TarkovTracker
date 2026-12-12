@@ -4,7 +4,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import AuthCallbackPage from '@/pages/auth/callback.vue';
 import { SupabaseCallbackPendingError } from '@/utils/supabaseReadiness';
-import { createDeferred } from '@/utils/test-helpers';
+import { createDeferred } from '#tests/test-helpers/createDeferred';
 const {
   clearPendingLoginProviderMock,
   navigateToMock,

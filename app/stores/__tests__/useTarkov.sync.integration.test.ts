@@ -47,9 +47,9 @@ import {
 } from '@/utils/constants';
 import { STORAGE_KEYS } from '@/utils/storageKeys';
 import { mergeTaskAvailability } from '@/utils/taskAvailabilityConfirmation';
-import { createDeferred } from '@/utils/test-helpers';
 import type { UserProgressData, UserState } from '@/stores/progressState';
 import type { Task } from '@/types/tarkov';
+import { createDeferred } from '#tests/test-helpers/createDeferred';
 const trackingModes = vi.hoisted((): GameMode[] => ['pvp', 'pve']);
 vi.mock('@/utils/constants', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/utils/constants')>()),

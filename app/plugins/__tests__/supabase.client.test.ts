@@ -3,8 +3,8 @@ import { mockNuxtImport } from '@nuxt/test-utils/runtime';
 import { flushPromises } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { STORAGE_KEYS } from '@/utils/storageKeys';
-import { createDeferred } from '@/utils/test-helpers';
 import type { SupabasePlugin } from '@/types/supabase-plugin';
+import { createDeferred } from '#tests/test-helpers/createDeferred';
 const runtimeConfig = {
   public: {
     supabaseAnonKey: 'test-anon-key',
