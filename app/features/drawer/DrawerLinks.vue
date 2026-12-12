@@ -125,6 +125,7 @@
   const leaderboardBaseUrl = useRuntimeConfig().public.leaderboardBaseUrl;
   const resourceSubLinks = computed(() => [
     { label: t('page.seasonal_modifiers.title'), to: '/resources/seasonal-modifiers' },
+    { label: t('page.ammo.title'), to: '/resources/ammo' },
     ...(leaderboardBaseUrl?.trim()
       ? [{ label: t('page.leaderboards.title'), to: '/leaderboards' }]
       : []),
