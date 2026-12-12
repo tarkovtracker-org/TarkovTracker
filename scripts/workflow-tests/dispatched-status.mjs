@@ -35,7 +35,19 @@ function assertStatusBoundary(workflow) {
       .sort(),
     ['actions: read', 'contents: read']
   );
-  assert.match(proof, /await confirmEvidence/);
+  const trusted = workflowStep(proof, 'Checkout trusted main evidence policy');
+  assert.match(trusted, /^ {10}ref: \$\{\{ github\.event\.repository\.default_branch \}\}$/m);
+  assert.match(trusted, /^ {10}persist-credentials: false$/m);
+  const recheck = workflowStep(
+    proof,
+    'Recheck the exact queue attempt before accepting skipped jobs'
+  );
+  assert.match(recheck, /^ {8}id: confirm$/m);
+  assert.match(recheck, /^ {8}uses: actions\/github-script@[a-f0-9]{40}/m);
+  assert.match(
+    recheck,
+    /^ {12}await confirmEvidence\(\{ github, context, core \}, process\.env\.EXPECTED_QUEUE_RUN\);$/m
+  );
   const validator = workflowStep(job, 'Require all selected jobs to succeed');
   assert.match(validator, /^ {8}id: validation$/m);
   assert.match(validator, /^ {8}run: node scripts\/ci\/check-ci-result\.mjs$/m);
@@ -117,4 +129,18 @@ test('status publication contracts reject misleading configuration changes', () 
     '\n      - name: Unrelated\n        with:\n          ref: ${{ github.event.repository.default_branch }}\n';
   assert.notEqual(candidateCheckout, workflow);
   assert.throws(() => assertStatusBoundary(candidateCheckout + decoy));
+});
+test('confirmation requires trusted policy and an executable check inside its named step', () => {
+  const workflow = readFileSync('.github/workflows/ci.yml', 'utf8');
+  const proof = jobBlock(workflow, 'confirmation');
+  for (const change of [
+    proof.replace('ref: ${{ github.event.repository.default_branch }}', 'ref: ${{ github.sha }}'),
+    proof.replace('await confirmEvidence(', '// await confirmEvidence('),
+  ]) {
+    assert.notEqual(change, proof);
+    assert.throws(
+      () => assertStatusBoundary(workflow.replace(proof, change)),
+      assert.AssertionError
+    );
+  }
 });
