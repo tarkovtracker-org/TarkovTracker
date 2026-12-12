@@ -5,9 +5,9 @@
     >
       <div class="pt-6">
         <PageHeader v-bind="header" />
-        <PublicHideoutRequirements />
       </div>
       <ClientOnly><HideoutPage /></ClientOnly>
+      <PublicHideoutRequirements />
     </div>
   </div>
 </template>

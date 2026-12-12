@@ -26,8 +26,9 @@
       <NuxtLink
         to="/"
         :aria-label="t('common.dashboard')"
-        class="group mt-1 flex shrink-0 flex-col items-center px-3 py-1.5 transition-opacity hover:opacity-90"
+        class="group relative mt-1 flex shrink-0 flex-col items-center px-3 py-1.5 transition-opacity hover:opacity-90"
       >
+        <WinterForest v-if="appStore.winterEnabled && !isCollapsed" />
         <div
           :class="isCollapsed ? 'w-8' : 'w-32.5'"
           class="relative mx-auto transition-all duration-200"
@@ -46,13 +47,15 @@
             fetchpriority="high"
             preload
           />
+          <WinterHat v-if="appStore.winterEnabled" :compact="isCollapsed" />
         </div>
-        <div v-if="!isCollapsed" class="mt-1 text-center">
+        <div v-if="!isCollapsed" class="relative mt-1 text-center">
           <div class="light:text-surface-50 text-base leading-tight font-medium text-white">
             {{ t('navigation_drawer.brand_name') }}
           </div>
         </div>
       </NuxtLink>
+      <WinterToggle v-model="appStore.winterEnabled" :compact="isCollapsed" />
       <template v-if="!isCollapsed">
         <DrawerLevel :is-collapsed="false" />
         <DrawerGameSettings />
@@ -69,6 +72,9 @@
   import DrawerGameSettings from '@/features/drawer/DrawerGameSettings.vue';
   import DrawerLevel from '@/features/drawer/DrawerLevel.vue';
   import DrawerLinks from '@/features/drawer/DrawerLinks.vue';
+  import WinterForest from '@/shell/WinterForest.vue';
+  import WinterHat from '@/shell/WinterHat.vue';
+  import WinterToggle from '@/shell/WinterToggle.vue';
   import { useAppStore } from '@/stores/useApp';
   import { useTarkovStore } from '@/stores/useTarkov';
   import { SHELL_DRAWER_COLLAPSED_WIDTH, SHELL_DRAWER_EXPANDED_WIDTH } from '@/utils/shellConfig';

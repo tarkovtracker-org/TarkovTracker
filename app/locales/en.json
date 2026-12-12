@@ -712,6 +712,8 @@
     }
   },
   "common": {
+    "game_reference": "Game reference",
+    "pvp_reference_hint": "This list shows PvP requirements regardless of your selected mode. It doesn’t reflect your progress.",
     "cancel": "Cancel",
     "close": "Close",
     "click": "Click",
@@ -1675,7 +1677,7 @@
       "trader_sections": {
         "loyalty_level": "Loyalty Level {level}",
         "essential": "Essential Tasks",
-        "essential_hint": "Not part of a loyalty level group, so they don't count toward its task unlocks.",
+        "essential_hint": "These tasks can require trader loyalty, a player level or earlier quests. They don't count toward LL1–LL4 task unlocks.",
         "other": "Other Tasks",
         "other_hint": "In-game group not known yet."
       },
@@ -2920,7 +2922,9 @@
       "theme": "Theme",
       "theme_hint": "Choose Dark, Light, or Auto to follow your system. Your choice is remembered on this device.",
       "theme_dark": "Dark",
-      "theme_light": "Light"
+      "theme_light": "Light",
+      "winter": "Winter theme",
+      "winter_hint": "Show falling snow, Christmas lights, and a festive logo on this device."
     },
     "interface": {
       "tasks": {
