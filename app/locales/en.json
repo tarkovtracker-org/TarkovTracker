@@ -1047,7 +1047,7 @@
     "map_settings": "Map settings",
     "raid_server": {
       "title": "Raid server",
-      "privacy": "Live Log Sync reads the current or most recent raid on this device. TarkovTracker does not upload or save the address. Keep details closed when sharing your screen.",
+      "privacy": "Live Auto-Sync reads the current or most recent raid on this device. TarkovTracker does not upload or save the address. Keep details closed when sharing your screen.",
       "current_raid": "Current raid",
       "last_raid": "Most recent raid (ended)",
       "awaiting": "No raid server captured yet",
@@ -3491,7 +3491,7 @@
         "supported_browsers": "Use desktop Chrome or Edge for live logs and map position on TarkovTracker.",
         "unsupported_alternatives": "On Windows, {monitor} syncs supported quest completions with a TarkovTracker.org read-write API token. Pair it with Tarkov.dev for position there.",
         "save_failed": "Quest progress could not be saved. Live sync will retry.",
-        "sync_failed": "Live log sync failed. Try syncing again.",
+        "sync_failed": "Couldn’t sync the logs. Try again.",
         "toggle_label": "Live Auto-Sync",
         "toggle_hint": "Watch your linked Logs folder and update quests automatically as you play.",
         "activity_detail": "Synced automatically from EFT logs",
