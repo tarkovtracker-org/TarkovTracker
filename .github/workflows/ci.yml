@@ -41,6 +41,14 @@ jobs:
       - uses: ./.github/actions/setup-project
         with:
           install-dependencies: 'false'
+      - name: Find full queue validation for this main commit
+        id: main
+        if: github.event_name == 'push'
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const { selectEvidence } = await import(`${process.env.GITHUB_WORKSPACE}/scripts/preview/main-reuse.mjs`);
+            await selectEvidence({ github, context, core });
       - name: Dependency Security before installation
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -67,14 +75,6 @@ jobs:
             }
             const { reportQueueReuse } = await import(policy);
             await reportQueueReuse({ github, context, core });
-      - name: Find full queue validation for this main commit
-        id: main
-        if: github.event_name == 'push'
-        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
-        with:
-          script: |
-            const { selectEvidence } = await import(`${process.env.GITHUB_WORKSPACE}/scripts/preview/main-reuse.mjs`);
-            await selectEvidence({ github, context, core });
       - name: Classify changes
         id: plan
         env:

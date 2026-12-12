@@ -14,7 +14,12 @@ function assertStatusBoundary(workflow) {
     .split('\n')
     .map((line) => line.trim())
     .sort();
-  assert.deepEqual(permissions, ['contents: read', 'pull-requests: read', 'statuses: write']);
+  assert.deepEqual(permissions, [
+    'actions: read',
+    'contents: read',
+    'pull-requests: read',
+    'statuses: write',
+  ]);
   assert.doesNotMatch(workflow.replace(job, ''), /statuses: write/);
   assert.match(job, /steps:\n {6}- name: Checkout trusted CI aggregation\n/);
   assert.equal(job.match(/uses: actions\/checkout@/g)?.length, 1);
@@ -22,6 +27,14 @@ function assertStatusBoundary(workflow) {
   assert.match(checkout, /^ {8}uses: actions\/checkout@[a-f0-9]{40}$/m);
   assert.match(checkout, /^ {10}ref: \$\{\{ github\.event\.repository\.default_branch \}\}$/m);
   assert.match(checkout, /^ {10}persist-credentials: false$/m);
+  const confirm = workflowStep(
+    job,
+    'Recheck the exact queue attempt before accepting skipped jobs'
+  );
+  assert.match(
+    confirm,
+    /^ {8}if: github\.event_name == 'push' && needs\.changes\.outputs\.main_evidence != ''$/m
+  );
   const validator = workflowStep(job, 'Require all selected jobs to succeed');
   assert.match(validator, /^ {8}id: validation$/m);
   assert.match(validator, /^ {8}run: node scripts\/ci\/check-ci-result\.mjs$/m);
