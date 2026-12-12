@@ -1,20 +1,25 @@
 <template>
-  <ClientOnly>
-    <NeededItemsPage>
-      <template #header>
-        <PageHeader v-bind="header" />
-        <PublicItemChecklist />
-      </template>
-    </NeededItemsPage>
-    <template #fallback>
-      <div class="px-3 py-6 sm:px-6">
-        <div class="mx-auto max-w-350">
+  <div>
+    <ClientOnly>
+      <NeededItemsPage>
+        <template #header>
           <PageHeader v-bind="header" />
-          <PublicItemChecklist />
+        </template>
+      </NeededItemsPage>
+      <template #fallback>
+        <div class="px-3 py-6 sm:px-6">
+          <div class="mx-auto max-w-350">
+            <PageHeader v-bind="header" />
+          </div>
         </div>
+      </template>
+    </ClientOnly>
+    <div class="px-3 sm:px-6">
+      <div class="mx-auto max-w-350">
+        <PublicItemChecklist />
       </div>
-    </template>
-  </ClientOnly>
+    </div>
+  </div>
 </template>
 <script setup lang="ts">
   import PageHeader from '@/components/ui/PageHeader.vue';
