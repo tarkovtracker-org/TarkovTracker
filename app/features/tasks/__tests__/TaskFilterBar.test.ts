@@ -1,6 +1,5 @@
 import { mount } from '@vue/test-utils';
 import { describe, expect, it, vi } from 'vitest';
-import { ref } from 'vue';
 const UButtonStub = {
   inheritAttrs: false,
   props: ['icon'],
@@ -32,7 +31,6 @@ type SetupOptions = {
   mapTaskTotals?: Record<string, number>;
   mapTaskTotalsHideCompleted?: Record<string, number>;
   statusCounts?: Partial<Record<'all' | 'available' | 'locked' | 'completed' | 'failed', number>>;
-  drawerOpen?: boolean;
 };
 const setup = async (options: SetupOptions = {}) => {
   const preferencesStore = {
@@ -108,23 +106,6 @@ const setup = async (options: SetupOptions = {}) => {
       t: (key: string, fallback?: string) => fallback ?? key.split('.').pop() ?? key,
     }),
   }));
-  const isDrawerOpenRef = ref(options.drawerOpen ?? false);
-  vi.doMock('@/composables/usePageSettingsDrawer', () => ({
-    usePageSettingsDrawer: () => ({
-      isOpen: isDrawerOpenRef,
-      // All three mutators update the shared ref, mirroring the real composable so a
-      // future test wired to open()/close() sees consistent state.
-      open: vi.fn(() => {
-        isDrawerOpenRef.value = true;
-      }),
-      close: vi.fn(() => {
-        isDrawerOpenRef.value = false;
-      }),
-      toggle: vi.fn(() => {
-        isDrawerOpenRef.value = !isDrawerOpenRef.value;
-      }),
-    }),
-  }));
   const { default: TaskFilterBar } = await import('@/features/tasks/TaskFilterBar.vue');
   return { TaskFilterBar, calculateTraderCounts, preferencesStore };
 };
@@ -139,6 +120,7 @@ const mountTaskFilterBar = (
       stubs: {
         AppTooltip: { template: '<span><slot /></span>' },
         TaskTeamFilter: true,
+        UPopover: { template: '<div><slot /></div>' },
         UBadge: true,
         UButton: UButtonStub,
         UIcon: true,
@@ -496,20 +478,13 @@ describe('TaskFilterBar', () => {
     mountTaskFilterBar(TaskFilterBar);
     expect(preferencesStore.setTaskSecondaryView).toHaveBeenCalledWith('locked');
   });
-  it('renders settings drawer button with theme classes when open, and toggles closed', async () => {
-    const { TaskFilterBar } = await setup({
-      drawerOpen: true,
-    });
+  it('uses one toolbar control for filters and display', async () => {
+    const { TaskFilterBar } = await setup();
     const wrapper = mountTaskFilterBar(TaskFilterBar);
-    const settingsButton = wrapper.find('button[data-icon="i-mdi-tune-variant"]');
-    expect(settingsButton.exists()).toBe(true);
-    expect(settingsButton.attributes('aria-expanded')).toBe('true');
-    expect(settingsButton.classes()).toContain('light:text-surface-50');
-    expect(settingsButton.classes()).toContain('light:bg-surface-700/70');
-    // Exercise the drawer toggle so the mocked toggle() and the off state are covered
-    // (and so the shared drawer state is left closed for later tests in this file).
-    await settingsButton.trigger('click');
-    expect(settingsButton.attributes('aria-expanded')).toBe('false');
+    expect(wrapper.find('[data-testid="task-settings-button"]').exists()).toBe(false);
+    expect(wrapper.get('[data-testid="task-filters-button"]').text()).toContain(
+      'filters_and_display'
+    );
   });
   it('renders neutral badge class when available count is zero', async () => {
     const { TaskFilterBar } = await setup({

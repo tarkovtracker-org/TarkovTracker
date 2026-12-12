@@ -38,6 +38,7 @@ const mountPopover = (props: { traderOptions?: { id: string; name: string }[] } 
         },
         UIcon: true,
         USwitch: true,
+        UTabs: { template: '<div><slot name="filters" /></div>' },
         UPopover: { template: '<div><slot /><slot name="content" /></div>' },
       },
     },

@@ -130,24 +130,24 @@ share the same session.
 
 ## Filters and page settings
 
-Tasks, Needed Items and Hideout share one pattern built from `app/components/ui/`:
+Tasks, Needed Items and Hideout share controls from `app/components/ui/`.
 
-- **Filters** (`FiltersPopover`, `FilterSection`, `PreferenceSwitch`): on Tasks and Needed Items, a
-  toolbar button showing the active count opens everything that changes _which_ items show. Its
-  Reset clears every saved filter, including ones idle in the current view. Hideout has no Filters
-  menu: its station status tabs stay in the toolbar, and its display and prerequisite switches live
-  in the Settings drawer.
+- **Filters & Display** (`TaskOptionsMenu`) opens beside the sort control on desktop or as a bottom
+  sheet on phones. All task views, including Traders, start on Filters. Display controls the content
+  and collapse behavior of task cards. Preferences controls status tabs, impact sorting and manual
+  fail actions. Changes apply immediately.
+- **Filters** (`FilterSection`, `PreferenceSwitch`) narrow tasks and needed items. The toolbar count
+  reflects active filters. Reset clears saved filters, including ones idle in the current view,
+  and leaves display and behavior preferences intact. Needed Items uses `FiltersPopover`.
 - **Active filter chips** (`ActiveFilterChips`): one removable chip per filter that is narrowing the
   current view. Clear all, shown when there are several, clears only those visible filters. A
   filter that cannot apply to the current view gets no chip and does not count: team-shared off the
   whole team's Available tab, map-only filters off Maps, and the Kappa-only filter on the Hideout
   scope, where it is disabled.
-- **Settings** (`SettingsButton`, `SettingsDrawer`, `PreferenceSettingGroups`): how items _look or
-  behave_. Tasks and Hideout keep a drawer, docked beside the content on wide screens and an overlay
-  otherwise (`usePageSettingsDrawer`). Needed Items has no drawer; its appearance options are the
-  toolbar view controls.
-- Navigation stays outside both menus: task status tabs and the team view selector on Tasks, and
-  the All, Tasks and Hideout scope tabs on Needed Items.
+- **Settings** on Hideout uses `SettingsDrawer`, docked beside the content on wide screens and
+  overlaid otherwise. Needed Items keeps its appearance options in the toolbar.
+- Navigation stays in the toolbar, including task status tabs, the team view selector on Tasks,
+  and the All, Tasks and Hideout scope tabs on Needed Items.
 - **Sort** (`SortControl`): the sort select plus a direction button.
 
 Task types (`useTaskContentFilters`) are additive: a task shows when it belongs to any selected type.

@@ -1,7 +1,5 @@
 <template>
-  <FiltersPopover
-    test-id-prefix="task-filters"
-    :title="t('page.tasks.filters.title')"
+  <TaskOptionsMenu
     :active-count="activeCount + Number(hasTraderFilter)"
     :can-reset="hasSavedFilters || traderIds.length > 0"
     @reset="resetFilters"
@@ -79,13 +77,13 @@
         :description="t('page.tasks.filters.map.hide_map_complete_hint')"
       />
     </FilterSection>
-  </FiltersPopover>
+  </TaskOptionsMenu>
 </template>
 <script setup lang="ts">
   import FilterSection from '@/components/ui/FilterSection.vue';
-  import FiltersPopover from '@/components/ui/FiltersPopover.vue';
   import PreferenceSwitch from '@/components/ui/PreferenceSwitch.vue';
   import { useTaskContentFilters } from '@/features/tasks/composables/useTaskContentFilters';
+  import TaskOptionsMenu from '@/features/tasks/TaskOptionsMenu.vue';
   import type { TaskTypeKey } from '@/features/tasks/composables/useTaskContentFilters';
   const props = defineProps<{ traderOptions?: { id: string; name: string }[] }>();
   const traderIds = defineModel<string[]>('traderIds', { default: () => [] });
