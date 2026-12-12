@@ -501,6 +501,9 @@ async function mergeBoundExpectation({ github, context, candidate, pull, manifes
   const claimed = await claimedMerge(github, context, manifest.checkedOutSha, expected, merge);
   return {
     ...expected,
+    // The PR API base snapshot belongs to the artifact claim. Only the verified
+    // test merge identifies the main revision whose smoke suite matches the UI.
+    readinessBase: candidate.readiness ? merge?.parents[0] : undefined,
     checkedOutSha: sameMergeContent(claimed, merge, pull)
       ? manifest.checkedOutSha
       : expected.checkedOutSha,
@@ -519,7 +522,7 @@ async function claimedMerge(github, context, sha, expected, merge) {
 async function verifiedArtifact({ github, context, candidate, pull, run, destination }) {
   const artifact = await fetchArtifact(github, context, run, destination);
   const manifest = readManifest(destination);
-  const expected = await mergeBoundExpectation({
+  const { readinessBase, ...expected } = await mergeBoundExpectation({
     github,
     context,
     candidate,
@@ -530,7 +533,7 @@ async function verifiedArtifact({ github, context, candidate, pull, run, destina
   const errors = verifyManifest(manifest, expected, digestDirectory(destination));
   if (errors.length === 1 && errors[0].startsWith(MERGE_PENDING)) throw pending(errors[0]);
   if (errors.length) throw failure(`Preview artifact verification failed: ${errors.join('; ')}`);
-  return { artifact, manifest };
+  return { artifact, manifest, readinessBase };
 }
 /* ------------------------------------------------------------------------------------------ */
 /* Decisions                                                                                   */
@@ -898,7 +901,7 @@ function deploymentEnvironment(fork, request) {
 async function deployDecision({ github, context, state, workspace }) {
   const { candidate, pull, run, fork } = state;
   const destination = join(workspace, 'plan-artifact');
-  const { artifact, manifest } = await verifiedArtifact({
+  const { artifact, manifest, readinessBase } = await verifiedArtifact({
     github,
     context,
     candidate,
@@ -910,6 +913,7 @@ async function deployDecision({ github, context, state, workspace }) {
   const previewRequest = commandBound ? enabledRequest(previewGrant(state.previewRequest)) : null;
   const common = {
     ...decisionBase(state),
+    readinessBase,
     readinessTree: candidate.readiness ? manifest.treeSha : undefined,
     artifactId: artifact.id,
     artifactExpiresAt: artifact.expires_at,
@@ -1132,7 +1136,11 @@ async function matchesPlannedMerge(github, context, pull, decision) {
   if (decision.previewAuthorization !== 'readiness')
     return equivalentTestMerge(github, context, pull, decision.mergeSha);
   const merge = await readinessMerge(github, context, pull, decision.mergeSha);
-  return [Boolean(merge), optional(merge, 'tree') === decision.readinessTree].every(Boolean);
+  return [
+    Boolean(merge),
+    merge?.parents[0] === decision.readinessBase,
+    optional(merge, 'tree') === decision.readinessTree,
+  ].every(Boolean);
 }
 async function pullFreshnessErrors(github, context, decision) {
   const pull = await getPull(github, context.repo, decision.pullRequest);
@@ -1286,6 +1294,11 @@ export async function verifyForDeploy({ github, context, core, decision, destina
     throw new Error('Artifact digest changed since planning.');
   await requireFreshDecision(github, context, decision);
   await verifyPreviewRequest(github, context, decision);
+  // Only readiness authenticates a historical first parent. Never use a candidate ref or
+  // an artifact field to select executable tests in the Access-authenticated smoke job.
+  const smokeRef =
+    decision.previewAuthorization === 'readiness' ? decision.readinessBase : PRODUCTION_BRANCH;
+  core.setOutput('smoke_ref', smokeRef);
   core.info(`Verified artifact ${manifest.digest} for ${manifest.headSha}.`);
   return manifest;
 }

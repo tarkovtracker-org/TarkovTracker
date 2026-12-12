@@ -2203,6 +2203,60 @@ async function assertQueueRevoked(f, reason) {
   assert.equal(f.statuses.findLast((status) => status.sha === head).state, 'failure');
   assert.equal(f.statuses.findLast((status) => status.sha === queued).state, 'failure');
 }
+function closedQueueFixture(overrides = {}) {
+  const f = queuedControlFixture();
+  f.context.eventName = 'pull_request_target';
+  f.context.payload = { pull_request: structuredClone(f.f.pr) };
+  Object.assign(f.f.pr, {
+    state: 'closed',
+    merged: true,
+    merged_at: '2026-12-12T05:56:31Z',
+    merge_commit_sha: queued,
+    ...overrides,
+  });
+  return f;
+}
+test('a completed queue merge cannot be revoked by delayed admission', async () => {
+  for (const duringDiscovery of [false, true]) {
+    const f = closedQueueFixture();
+    const core = stepCore();
+    const before = structuredClone(f.statuses);
+    if (duringDiscovery) {
+      const get = f.github.rest.pulls.get;
+      f.github.rest.pulls.get = async () => {
+        f.github.rest.pulls.get = get;
+        return { data: f.context.payload.pull_request };
+      };
+    }
+    await runReviewAdmissionStep({ ...f, core });
+    assert.deepEqual(f.statuses, before);
+    assert.deepEqual(core.outputs, {});
+    assert.match(core.notices.join(' '), /merged PR #1.*obsolete/);
+  }
+});
+test('a failed final queue lookup cannot preserve green admission', async () => {
+  const f = queuedControlFixture();
+  const get = f.github.rest.pulls.get;
+  f.github.rest.pulls.get = async (params) => {
+    f.github.rest.pulls.get = async () => {
+      throw new Error('refresh unavailable');
+    };
+    return get(params);
+  };
+  await assert.rejects(runReviewAdmission(f), /refresh unavailable/);
+  assert.equal(f.statuses.at(-1).state, 'failure');
+  assert.equal(f.statuses.at(-1).sha, queued);
+});
+test('incomplete or unrelated merge evidence still revokes stale queue admission', async () => {
+  for (const invalid of [
+    { merged: false },
+    { merged_at: null },
+    { merge_commit_sha: base },
+    { merge_commit_sha: null },
+  ]) {
+    await assertQueueRevoked(closedQueueFixture(invalid), /PR must be open and ready/);
+  }
+});
 test('withdrawn approvals and reviews invalidate an already-green queue group', async () => {
   const deletion = queuedControlFixture();
   deletion.f.files[0].filename = 'supabase/migrations/important.sql';

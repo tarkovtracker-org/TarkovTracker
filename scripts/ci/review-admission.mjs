@@ -423,14 +423,38 @@ async function requireSignal(github, context) {
 async function scopeStatuses(github, context, shas, state, description) {
   for (const sha of shas) await status(github, context, sha, state, description);
 }
+// A queue ref can outlive its merge. Re-read the PR after discovery, before writing
+// pending or failure to what may now be the production commit.
+function completedMerge(current, refs, target) {
+  const sha = current.merge_commit_sha;
+  return [
+    current.number === target.number,
+    current.state === 'closed',
+    current.merged === true,
+    typeof current.merged_at === 'string',
+    Number.isFinite(Date.parse(current.merged_at)),
+    SHA.test(sha),
+    refs.every((ref) => ref.object.sha === sha),
+    !target.group || target.group.head_sha === sha,
+  ].every(Boolean);
+}
+async function mergedDuringDiscovery(github, repo, pr, refs, target) {
+  if (!refs.length) return false;
+  const { data: current } = await github.rest.pulls.get({ ...repo, pull_number: target.number });
+  requirePrIdentity(current, repo);
+  requireEvidence(current.head.sha === pr.head.sha, 'PR head changed during queue discovery.');
+  return completedMerge(current, refs, target);
+}
 async function reviewScope(github, context, target) {
   const { data: pr } = await github.rest.pulls.get({ ...context.repo, pull_number: target.number });
   requirePrIdentity(pr, context.repo);
   const refs = await queuedRefs(github, context.repo, pr.number);
   const shas = [...new Set([pr.head.sha, ...refs.map((ref) => ref.object.sha)])];
+  if (completedMerge(pr, refs, target)) return null;
   let group;
   try {
     group = await activeQueueGroup(github, context.repo, pr, refs);
+    if (await mergedDuringDiscovery(github, context.repo, pr, refs, target)) return null;
   } catch (error) {
     await scopeStatuses(github, context, shas, 'failure', error.message);
     throw error;
@@ -456,6 +480,8 @@ function requireEventGroup(eventGroup, current) {
 }
 async function evaluateScope(github, context, core, target, source) {
   const scope = await reviewScope(github, context, target);
+  if (!scope)
+    return core.notice(`Admission for merged PR #${target.number} is obsolete; no status changed.`);
   try {
     const head = await evaluateAdmission({ github, context, number: scope.number, source });
     core.setOutput('admission_sha', head.statusSha);

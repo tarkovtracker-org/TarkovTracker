@@ -32,7 +32,9 @@ the queue ruleset. Roll back preview retention independently through the preview
 Trusted main verifies the current PR head and its native queue integration separately. Completed
 exact-head CodeRabbit/Cubic evidence, an independent collaborator review, or a valid admin
 attestation can admit an ordinary PR. Sensitive changes also need exact-head approval.
-Unresolved findings or threads, changes requested, drafts and closed PRs hold admission.
+Unresolved findings or threads, changes requested, drafts and unmerged closed PRs hold admission.
+Delayed events for a confirmed completed merge leave statuses untouched. A lingering queue
+ref must match the live PR's merge commit exactly. Incomplete evidence still blocks admission.
 A green provider check alone is insufficient. The authenticated CodeRabbit summary may report a
 clean result inline or in its dedicated status section. In both formats, the source and covered
 commit IDs must match the current head and the result must report no actionable findings.

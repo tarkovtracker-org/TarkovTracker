@@ -695,6 +695,8 @@ function commentEditTimesGraphql(state) {
 }
 function fakeCore() {
   const core = {
+    outputs: {},
+    setOutput: (name, value) => (core.outputs[name] = value),
     infos: [],
     warnings: [],
     failed: null,
@@ -819,6 +821,7 @@ test('ready and reopen reuse passed CI; readiness provenance survives the dispat
       context: workflowDispatchContext(),
       destination: join(tempDir(t), 'ready'),
     });
+    assert.equal(deployed.core.outputs.smoke_ref, BASE);
   }
 });
 test('reopen refreshes a standing command for same-repository and protected fork previews', async (t) => {
@@ -909,6 +912,17 @@ test('automatic readiness keeps a verified preview when main advances before pla
   assert.equal(f.decision.action, 'deploy', f.decision.description);
   await verifyForDeploy({ ...f, context: workflowDispatchContext(), destination: tempDir(t) });
 });
+test('readiness refuses a smoke ref other than the verified first parent', async (t) => {
+  const context = workflowDispatchContext();
+  const f = await plan(t, context, { inputs: readyInputs });
+  f.state.mainSha = sha('9');
+  f.state.commits[MERGE] = { tree: { sha: TREE }, parents: [{ sha: sha('9') }, { sha: HEAD }] };
+  await assert.rejects(
+    verifyForDeploy({ ...f, context, destination: tempDir(t) }),
+    /test merge changed/
+  );
+  assert.deepEqual(f.core.outputs, {});
+});
 test('readiness rejects incomplete or inconsistent ancestry proof for an old base', async (t) => {
   for (const mismatch of [
     { status: 'diverged' },
@@ -938,6 +952,7 @@ test('automatic readiness pins the tested merge through upload and smoke after m
   const manifest = await verifyForDeploy({ ...f, context, destination: tempDir(t) });
   assert.equal(manifest.checkedOutSha, MERGE);
   assert.equal(manifest.treeSha, TREE);
+  assert.equal(f.core.outputs.smoke_ref, BASE);
   assert.equal(await lateResult(f, context, fakeCore()), 'success');
 });
 test('automatic readiness publishes a successful smoke when main advances after upload', async (t) => {
@@ -2612,6 +2627,14 @@ function behindSnapshotOptions(overrides = {}) {
     ...overrides,
   };
 }
+test('readiness uses the actual main parent even when the API base snapshot lags', async (t) => {
+  const context = workflowDispatchContext();
+  const f = await plan(t, context, behindSnapshotOptions({ inputs: readyInputs }));
+  assert.equal(f.decision.action, 'deploy', f.decision.description);
+  const manifest = await verifyForDeploy({ ...f, context, destination: tempDir(t) });
+  assert.equal(manifest.baseSha, BASE);
+  assert.equal(f.core.outputs.smoke_ref, sha('7'));
+});
 test('a stale base snapshot accepts only the live-main test merge and preserves artifact claims', async (t) => {
   const automatic = await plan(t, workflowRunContext(), behindSnapshotOptions());
   assert.equal(automatic.decision.action, 'request', automatic.decision.description);
@@ -2626,10 +2649,11 @@ test('a stale base snapshot accepts only the live-main test merge and preserves 
   await verifyForDeploy({
     github: result.github,
     context,
-    core: fakeCore(),
+    core: result.core,
     decision: result.decision,
     destination: join(tempDir(t), 'behind-snapshot'),
   });
+  assert.equal(result.core.outputs.smoke_ref, 'main');
 });
 test('a stale base snapshot rejects wrong test-merge identities and artifact base claims', async (t) => {
   for (const [label, commit] of [
