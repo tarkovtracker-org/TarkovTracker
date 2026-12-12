@@ -253,6 +253,10 @@ test('finding a nested setting keeps mobile navigation reachable and the draft i
   await expect(search).toBeFocused();
   await search.fill('map zoom');
   await expect(dialog.getByRole('option')).toHaveAttribute('data-highlighted', '');
+  // Filtering can shrink the list out from under a stationary pointer.
+  await search.hover();
+  await page.mouse.move(1, 1);
+  await expect(dialog.getByRole('option')).toHaveAttribute('data-highlighted', '');
   await search.press('Enter');
   await expect(page).toHaveURL(/\?from=finder#map-settings$/);
   await expect(page.locator('#map-settings')).toBeFocused();

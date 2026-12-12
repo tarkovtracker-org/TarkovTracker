@@ -16,6 +16,7 @@
     </UButton>
     <template #body>
       <label :for="inputId" class="sr-only">{{ t('settings.find_setting') }}</label>
+      <!-- Keep keyboard selection when filtering shrinks the list under the pointer. -->
       <UCommandPalette
         v-model:search-term="query"
         :groups="groups"
@@ -27,6 +28,7 @@
           itemLabelBase: 'whitespace-normal',
           itemDescription: 'whitespace-normal',
         }"
+        @pointerleave.capture.self.stop
       />
     </template>
   </UModal>
