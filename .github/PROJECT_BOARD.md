@@ -91,34 +91,6 @@ When: Issue is closed
 Action: Set status to Done
 ```
 
-### Step 5: Configure Workflows (Optional)
-
-For more advanced automation, use GitHub Actions:
-
-Create `.github/workflows/project-automation.yml`:
-
-```yaml
-name: Project Automation
-
-on:
-  issues:
-    types: [opened, labeled, assigned]
-  pull_request:
-    types: [opened, ready_for_review, closed]
-
-jobs:
-  auto-label-from-template:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Auto-label from issue template
-        uses: actions/github-script@v8
-        with:
-          script: |
-            # Auto-assign labels based on issue body content
-            # Sync project fields with labels
-            # Add custom automation logic here
-```
-
 ## Using the Project Board
 
 ### For Contributors
@@ -244,7 +216,7 @@ Use keyboard shortcut `f` to quickly filter:
 - `is:open` - Only open items
 - `is:pr` - Only pull requests
 - `is:issue` - Only issues
-- `label:type:bug` - Only bugs
+- `type:bug` - Only bugs
 - `assignee:username` - Assigned to user
 
 ### Bulk Operations
@@ -265,21 +237,15 @@ Use keyboard shortcut `f` to quickly filter:
 
 ### Items not auto-adding to project
 
-- Check repository settings → Actions → General
-- Ensure "Allow GitHub Actions to create and approve pull requests" is enabled
-- Verify automation rules are configured correctly
+Check that the project’s auto-add workflow is enabled and its repository and filter match the item.
 
 ### Status not updating automatically
 
-- Check if automation workflows are running
-- Review workflow logs in Actions tab
-- Ensure project has proper permissions
+Check the project workflows configured in Step 4 and confirm that the item meets their conditions.
 
 ### Custom fields not syncing with labels
 
-- This requires custom GitHub Actions workflow
-- See Step 5 above for workflow template
-- Manual sync may be required
+Update project fields during triage. The built-in workflows above do not copy labels into custom fields.
 
 ## Questions?
 
