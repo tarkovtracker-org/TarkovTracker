@@ -46,6 +46,7 @@
   import { useUpNextTaskSets } from '@/composables/useDashboardUpNext';
   import { traderReputationMinimum } from '@/features/dashboard/traderStanding';
   import { formatStandingGap, reputationTasks } from '@/features/traders/traderPlan';
+  import { useTraderRewardsReady } from '@/features/traders/useTraderRewardsReady';
   import { useMetadataStore } from '@/stores/useMetadata';
   import { usePreferencesStore } from '@/stores/usePreferences';
   import { useProgressStore } from '@/stores/useProgress';
@@ -62,11 +63,7 @@
     progressStore,
     tarkovStore,
   });
-  const ready = computed(
-    () =>
-      metadataStore.tasksRewardsHydrated &&
-      metadataStore.tasksRewardsGameMode === tarkovStore.getCurrentGameMode()
-  );
+  const ready = useTraderRewardsReady();
   const previewCount = 4;
   const expanded = ref(false);
   watch(

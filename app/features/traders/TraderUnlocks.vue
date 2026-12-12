@@ -63,6 +63,7 @@
     unlockGroupTier,
     type TraderUnlockFilter,
   } from '@/features/traders/traderUnlocks';
+  import { useTraderRewardsReady } from '@/features/traders/useTraderRewardsReady';
   import { useMetadataStore } from '@/stores/useMetadata';
   import { useProgressStore } from '@/stores/useProgress';
   import { useTarkovStore } from '@/stores/useTarkov';
@@ -90,9 +91,7 @@
   const ready = computed(
     () => currentCatalog.value && metadata.hasInitialized && !refreshing.value && !unavailable.value
   );
-  const rewardsReady = computed(
-    () => metadata.tasksRewardsHydrated && metadata.tasksRewardsGameMode === currentMode.value
-  );
+  const rewardsReady = useTraderRewardsReady();
   const kinds = [
     { value: 'all', label: 'common.all' },
     { value: 'task', label: 'common.tasks' },

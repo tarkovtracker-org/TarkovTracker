@@ -276,6 +276,7 @@ interface MetadataState {
   // Indicates objectives still need to be fetched (set when tasks exist but objectives not yet loaded)
   tasksObjectivesPending: boolean;
   tasksObjectivesHydrated: boolean;
+  tasksRewardsLoading: boolean;
   tasksRewardsHydrated: boolean;
   tasksRewardsGameMode: GameMode | null;
   hideoutLoading: boolean;
@@ -640,6 +641,7 @@ export const useMetadataStore = defineStore('metadata', {
     tasksCoreRefreshing: false,
     tasksObjectivesPending: false,
     tasksObjectivesHydrated: false,
+    tasksRewardsLoading: false,
     tasksRewardsHydrated: false,
     tasksRewardsGameMode: null,
     hideoutLoading: false,
@@ -1673,6 +1675,7 @@ export const useMetadataStore = defineStore('metadata', {
       this.tasksObjectivesError = null;
       this.tasksRewardsError = null;
       this.tasksObjectivesHydrated = false;
+      this.tasksRewardsLoading = false;
       this.tasksRewardsHydrated = false;
       this.tasksRewardsGameMode = null;
       this.objectiveModeCountDifferences = markRaw({});
@@ -2221,6 +2224,7 @@ export const useMetadataStore = defineStore('metadata', {
       this.tasksObjectivesError = null;
       this.tasksRewardsError = null;
       this.tasksObjectivesHydrated = false;
+      this.tasksRewardsLoading = false;
       this.tasksRewardsHydrated = false;
       this.tasksRewardsGameMode = null;
       this.mapSpawnsLoaded = false;

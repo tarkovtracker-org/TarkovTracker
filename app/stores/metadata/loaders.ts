@@ -328,6 +328,7 @@ export const metadataLoaderActions: {
         this.tasksRewardsHydrated = true;
         this.tasksRewardsGameMode = gameModeForApiMode(mode);
       },
+      loadingKey: 'tasksRewardsLoading',
       errorKey: 'tasksRewardsError',
       logName: 'Task rewards',
       promiseKey: 'taskRewardsPromise',

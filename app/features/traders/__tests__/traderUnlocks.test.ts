@@ -185,6 +185,7 @@ describe('TraderUnlocks', () => {
       tasksCoreGameMode: 'pvp',
       hasInitialized: true,
       tasksCoreRefreshing: false,
+      tasksRewardsLoading: false,
       tasksRewardsHydrated: true,
       tasksRewardsError: new Error('offline') as Error | null,
       fetchTaskRewardsData: vi.fn(),
@@ -243,11 +244,17 @@ describe('TraderUnlocks', () => {
     await nextTick();
     expect(wrapper.text()).toContain('page.traders.unlocks.incomplete');
     expect(routes()).toEqual([]);
+    metadata.tasksRewardsGameMode = 'pve';
+    await nextTick();
+    expect(routes()).toEqual([]);
     expect(wrapper.text()).toContain('page.traders.rewards_error');
     await wrapper.get('button').trigger('click');
     expect(metadata.fetchTaskRewardsData).toHaveBeenCalledOnce();
     metadata.tasksRewardsError = null;
-    metadata.tasksRewardsGameMode = 'pve';
+    metadata.tasksRewardsLoading = true;
+    await nextTick();
+    expect(routes()).toEqual([]);
+    metadata.tasksRewardsLoading = false;
     await nextTick();
     expect(routes()).toEqual([{ path: '/tasks', query: { task: 'active' } }]);
     await wrapper.find('select').setValue('');

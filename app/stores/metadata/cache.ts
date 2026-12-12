@@ -191,7 +191,7 @@ const metadataErrorMessage = (error: string | Record<string, unknown>): string =
   if (typeof error.message === 'string') return error.message;
   return serializedMetadataError(error);
 };
-type DatasetStatus = 'hideout' | 'items' | 'mapSpawns' | 'prestige' | 'editions';
+type DatasetStatus = 'tasksRewards' | 'hideout' | 'items' | 'mapSpawns' | 'prestige' | 'editions';
 type FetchCacheConfig<T> = {
   cacheType: CacheType;
   cacheKey: string;
@@ -200,7 +200,7 @@ type FetchCacheConfig<T> = {
   queryParams?: Record<string, string>;
   cacheTTL: number;
   loadingKey?: 'loading' | 'tasksObjectivesPending' | `${DatasetStatus}Loading`;
-  errorKey?: 'error' | 'tasksObjectivesError' | 'tasksRewardsError' | `${DatasetStatus}Error`;
+  errorKey?: 'error' | 'tasksObjectivesError' | `${DatasetStatus}Error`;
   processData: (data: T, response?: FetchSuccess<T>) => void;
   onEmpty?: () => void;
   logName: string;
