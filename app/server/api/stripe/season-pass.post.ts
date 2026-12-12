@@ -12,12 +12,14 @@ const CLOCK_SKEW_MS = 5 * 60 * 1000;
 const MAX_SESSION_LIST_REQUESTS = 20;
 type SessionTimeRange = { gte: number; lte: number };
 type Attempt = {
+  user_id: string;
   attempt_id: string;
   created_at: string;
   state: string;
   stripe_price_id: string;
   stripe_session_id: string | null;
 };
+type PassLookup = Attempt | { user_id: string | null; attempt_id: null };
 type PassRpc = <T>(name: string, body: Record<string, unknown>) => Promise<T | null>;
 async function stripeCall<T>(operation: () => Promise<T>, unavailable = false): Promise<T> {
   try {
@@ -75,13 +77,14 @@ async function findOrReservePassAttempt(
   priceId: string
 ) {
   const existing = await reservePassAttempt(rpc, userId, null);
-  if (existing?.attempt_id) return { attempt: existing };
+  if (existing?.user_id !== userId) return { attempt: null };
+  if (existing.attempt_id !== null) return { attempt: existing };
   const validatedPriceId = await validatePassPrice(stripe, priceId);
   const attempt = await reservePassAttempt(rpc, userId, validatedPriceId);
   return { attempt, validatedPriceId };
 }
 function reservePassAttempt(rpc: PassRpc, userId: string, priceId: string | null) {
-  return rpc<Attempt>('reserve_season_supporter_pass', {
+  return rpc<PassLookup>('reserve_season_supporter_pass', {
     p_user_id: userId,
     p_season: SEASON,
     p_price_id: priceId,

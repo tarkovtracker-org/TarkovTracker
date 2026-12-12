@@ -302,13 +302,14 @@ const settle = `SELECT public.advance_season_supporter_pass('${attempt}', 'paid'
 const detach = `DELETE FROM auth.users WHERE id='${passUser}'`;
 const clearPass = `DELETE FROM public.season_supporter_passes WHERE attempt_id='${attempt}'`;
 const clearRoles = `DELETE FROM private.season_pass_discord_jobs WHERE discord_id='${passUser}'`;
-function preparePassRace() {
+function preparePassRace(state) {
   query(`INSERT INTO auth.users(id,email) VALUES ('${passUser}','${passUser}@pass.invalid');
-    INSERT INTO public.season_supporter_passes(user_id, season, attempt_id, stripe_price_id, created_at)
-    VALUES ('${passUser}', 2, '${attempt}', 'price_race', now()-interval '25 hours')`);
+    INSERT INTO public.season_supporter_passes(user_id, season, attempt_id, stripe_price_id, created_at, state, stripe_session_id)
+    VALUES ('${passUser}', 2, '${attempt}', 'price_race', now()-interval '25 hours', '${state}',
+      CASE WHEN '${state}' = 'processing' THEN 'cs_${attempt}' END)`);
 }
-async function runPassRace(first, second) {
-  preparePassRace();
+async function runPassRace(first, second, state = 'processing') {
+  preparePassRace(state);
   const holder = await heldTransaction(first);
   const waiter = connection(`SET application_name='${waiterName}'; ${second}`);
   await waitFor(activity(waiterName, "wait_event_type='Lock'"));
@@ -320,7 +321,7 @@ async function runPassRace(first, second) {
 }
 async function raceStaleRecovery() {
   const release = `SELECT public.release_stale_season_supporter_pass('${attempt}') IS NULL`;
-  const result = await runPassRace(settle, release);
+  const result = await runPassRace(settle, release, 'creating');
   assert.match(result, /(^|\n)t(\n|$)/);
   assert.equal(
     query(`SELECT state FROM public.season_supporter_passes WHERE attempt_id='${attempt}'`),

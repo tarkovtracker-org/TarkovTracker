@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(66);
+SELECT plan(69);
 INSERT INTO auth.users (id, email) VALUES
   ('00000000-0000-0000-0000-000000000e01', 'pass-test@example.invalid'),
   ('00000000-0000-0000-0000-000000000e02', 'pass-other@example.invalid');
@@ -7,7 +7,11 @@ SELECT is(
   (public.reserve_season_supporter_pass('00000000-0000-0000-0000-000000000e01', 2, 'price_fixture')).attempt_id,
   NULL::uuid, 'no sales until an official window is configured'
 );
+SELECT is((public.reserve_season_supporter_pass('00000000-0000-0000-0000-000000000e01', 2, NULL)).user_id,
+  NULL::uuid, 'a closed sale rejects the lookup before a Price check');
 INSERT INTO public.season_supporter_pass_windows VALUES (2, now() - interval '1 day', NULL);
+SELECT is((public.reserve_season_supporter_pass('00000000-0000-0000-0000-000000000e01', 2, NULL)).user_id,
+  '00000000-0000-0000-0000-000000000e01'::uuid, 'an eligible buyer is returned without creating a receipt');
 INSERT INTO public.discord_account_links (user_id,discord_user_id,discord_username)
 VALUES ('00000000-0000-0000-0000-000000000e01','123456789012345678','test');
 SELECT is((public.reserve_season_supporter_pass('00000000-0000-0000-0000-000000000e01', 2, NULL)).attempt_id,
@@ -131,6 +135,10 @@ SELECT is((SELECT tier FROM claimed), 'chad', 'billing added after pass activati
 SELECT is(pg_temp.ack(), 0, 'the higher billing tier is confirmed');
 SELECT is((SELECT due_at FROM private.season_pass_discord_jobs), now()+interval '10 days',
   'wake at earlier Chad expiry to restore Timmy while the pass remains active');
+UPDATE public.supporters SET one_time_tier='scav', one_time_remaining=interval '2 days'
+  WHERE user_id='00000000-0000-0000-0000-000000000e01';
+SELECT is((SELECT due_at FROM private.season_pass_discord_jobs), now(),
+  'a prepaid credit update alone schedules a fresh role check');
 UPDATE public.supporters SET tier='scav' WHERE user_id='00000000-0000-0000-0000-000000000e01';
 SET LOCAL ROLE service_role;
 SELECT is((SELECT tier FROM public.supporter_billing_entitlements WHERE user_id='00000000-0000-0000-0000-000000000e01'),

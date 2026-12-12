@@ -29,6 +29,7 @@ const config = {
 };
 mockNuxtImport('useRuntimeConfig', () => () => config);
 const attempt = {
+  user_id: 'fixture-user',
   attempt_id: 'fixture-attempt',
   created_at: new Date().toISOString(),
   state: 'creating',
@@ -85,6 +86,17 @@ describe('season pass Stripe checkout', () => {
     await expect(checkout({ context: {} })).rejects.toMatchObject({ statusCode: 401 });
     expect(rpc).not.toHaveBeenCalled();
   });
+  it.each([null, { user_id: null, attempt_id: null }])(
+    'rejects an ineligible buyer without a Stripe read for %j',
+    async (unavailable) => {
+      rpc.mockResolvedValue(unavailable);
+      getPrice.mockRejectedValue(new Error('Stripe unavailable'));
+      await expect(checkout()).rejects.toMatchObject({ statusCode: 409 });
+      expect(getPrice).not.toHaveBeenCalled();
+      expect(createSession).not.toHaveBeenCalled();
+      expect(rpc).toHaveBeenCalledOnce();
+    }
+  );
   it('reuses an existing chargeable session even if its Price is unavailable', async () => {
     rpc.mockResolvedValue({ ...attempt, state: 'open', stripe_session_id: 'cs_fixture' });
     config.stripeSeasonPassPrice = 'price_changed';
@@ -387,7 +399,7 @@ describe('season pass Stripe checkout', () => {
       if (!path.endsWith('reserve_season_supporter_pass')) return 'fixture-user';
       const { p_price_id: priceId } = JSON.parse(options.body);
       if (priceId && !reserved) reserved = { ...attempt, stripe_price_id: priceId };
-      return reserved;
+      return reserved ?? { user_id: attempt.user_id, attempt_id: null };
     });
     getPrice.mockImplementation(async (id: string) => ({
       ...validPrice,
@@ -407,7 +419,7 @@ describe('season pass Stripe checkout', () => {
   it('revalidates and uses the stored Price when a different attempt wins the reservation race', async () => {
     const existingPriceId = 'price_winner';
     rpc
-      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ user_id: attempt.user_id, attempt_id: null })
       .mockResolvedValueOnce({ ...attempt, stripe_price_id: existingPriceId })
       .mockResolvedValueOnce('fixture-user');
     getPrice.mockImplementation(async (id: string) => ({ ...validPrice, id }));

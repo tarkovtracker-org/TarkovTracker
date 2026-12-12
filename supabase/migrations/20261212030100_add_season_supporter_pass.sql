@@ -61,6 +61,9 @@ BEGIN
   IF p_price_id IS NULL THEN
     SELECT * INTO reserved FROM public.season_supporter_passes
       WHERE user_id = p_user_id AND season = p_season AND state <> 'failed';
+    -- An eligible buyer without a reservation gets their ID and no attempt.
+    -- An ineligible lookup above returns NULL instead, even when Stripe is down.
+    IF NOT FOUND THEN reserved.user_id := p_user_id; END IF;
     RETURN reserved;
   END IF;
   -- The conflict path locks the account's reservation and returns the same attempt to every tab.
@@ -358,7 +361,8 @@ BEGIN
 END;
 $$;
 REVOKE ALL ON FUNCTION private.notify_pass_billing() FROM PUBLIC, anon, authenticated;
-CREATE TRIGGER notify_pass_billing AFTER INSERT OR UPDATE OF tier, status, expires_at, supporter_disqualified_at
+CREATE TRIGGER notify_pass_billing AFTER INSERT OR UPDATE OF type, tier, status, expires_at,
+  has_ever_supported, supporter_disqualified_at, one_time_tier, one_time_expires_at, one_time_remaining
   ON public.supporters FOR EACH ROW EXECUTE FUNCTION private.notify_pass_billing();
 
 CREATE VIEW private.pass_discord_targets WITH (security_invoker = true) AS
