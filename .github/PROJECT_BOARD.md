@@ -91,34 +91,6 @@ When: Issue is closed
 Action: Set status to Done
 ```
 
-### Step 5: Configure Workflows (Optional)
-
-For more advanced automation, use GitHub Actions:
-
-Create `.github/workflows/project-automation.yml`:
-
-```yaml
-name: Project Automation
-
-on:
-  issues:
-    types: [opened, labeled, assigned]
-  pull_request:
-    types: [opened, ready_for_review, closed]
-
-jobs:
-  auto-label-from-template:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Auto-label from issue template
-        uses: actions/github-script@v8
-        with:
-          script: |
-            # Auto-assign labels based on issue body content
-            # Sync project fields with labels
-            # Add custom automation logic here
-```
-
 ## Using the Project Board
 
 ### For Contributors
@@ -244,7 +216,7 @@ Use keyboard shortcut `f` to quickly filter:
 - `is:open` - Only open items
 - `is:pr` - Only pull requests
 - `is:issue` - Only issues
-- `label:type:bug` - Only bugs
+- `type:bug` - Only bugs
 - `assignee:username` - Assigned to user
 
 ### Bulk Operations

@@ -24,7 +24,7 @@
 /supabase/migrations/     @DysektAI
 # Edge functions: auth, billing webhook, account deletion
 /supabase/functions/      @DysektAI
-# Public API gateway: auth + rate limiting
+# API contract tests and progress diagnostics
 /workers/                 @DysektAI
 # Server routes, API-protection middleware, and route guards
 /app/server/              @DysektAI

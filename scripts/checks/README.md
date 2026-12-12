@@ -3,6 +3,9 @@
 Formatting, linting, and consistency checks. Each one runs locally through a `pnpm` command and
 most also run in CI or the pre-commit hook.
 
+For manual progress checks, use `pnpm run test:progress-app` for application behavior or
+`pnpm run test:progress-native` for cross-renderer repository checks. Both use Chromium.
+
 | File                          | What it does                                                                                                                                                                                | Run by                                                    |
 | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
 | `format-files.mjs`            | Runs Prettier over tracked files.                                                                                                                                                           | `format:prettier`, `format:check:prettier`                |

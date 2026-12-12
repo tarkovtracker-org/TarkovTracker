@@ -43,9 +43,8 @@ config:
   - changed-files:
       - any-glob-to-any-file:
           - 'nuxt.config.ts'
-          - 'app.config.ts'
+          - 'app/app.config.ts'
           - 'vitest.config.ts'
-          - 'tailwind.config.ts'
           - 'tsconfig.json'
           - '.releaserc.json'
           - 'commitlint.config.js'

@@ -85,7 +85,8 @@ body:
       options:
         - PvP
         - PvE
-        - Both
+        - Seasonal PvP
+        - Multiple modes
         - Not Applicable
     validations:
       required: true
@@ -102,7 +103,7 @@ body:
     attributes:
       label: Discord Handle (Optional)
       description: Your Discord username if you'd like us to follow up
-      placeholder: username#1234
+      placeholder: username
     validations:
       required: false
   - type: textarea

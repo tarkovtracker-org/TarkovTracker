@@ -1,7 +1,7 @@
 name: Feature Request
 description: Suggest a new feature or major addition
 title: '[Feature]: '
-labels: ['feature']
+type: feature
 body:
   - type: markdown
     attributes:
@@ -89,7 +89,7 @@ body:
     attributes:
       label: Discord Handle (Optional)
       description: Your Discord username if you'd like to discuss further
-      placeholder: username#1234
+      placeholder: username
     validations:
       required: false
   - type: textarea
