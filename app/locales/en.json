@@ -3871,6 +3871,10 @@
         "title": "Tarkov Trader Unlocks · TarkovTracker.org",
         "description": "Find quests and hideout upgrades that require more loyalty or reputation."
       },
+      "legacy_trader_tasks": {
+        "title": "Opening Trader Tasks · TarkovTracker.org",
+        "description": "This link opens the selected trader’s task list in Traders."
+      },
       "tasks_traders": {
         "title": "Tarkov Quests by Trader · TarkovTracker.org",
         "description": "Work through each trader's Tarkov quests and see how many are left."
