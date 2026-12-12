@@ -49,6 +49,12 @@ describe('TaskFiltersPopover', () => {
     hasSavedFilters.value = false;
     resetAll.mockClear();
   });
+  it('resets a list selection even when its controls are hidden on another view', async () => {
+    const wrapper = mountPopover();
+    await wrapper.setProps({ traderIds: ['one'] });
+    await wrapper.get('[data-testid="task-filters-reset"]').trigger('click');
+    expect(wrapper.emitted('update:traderIds')?.at(-1)).toEqual([[]]);
+  });
   it('selects multiple traders and clears them with Reset', async () => {
     const wrapper = mountPopover({
       traderOptions: [

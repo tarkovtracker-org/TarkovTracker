@@ -6,6 +6,7 @@ import { reactive } from 'vue';
 import DashboardTraderEditor from '@/features/dashboard/DashboardTraderEditor.vue';
 import DashboardTraderUnlockLink from '@/features/dashboard/DashboardTraderUnlockLink.vue';
 import TraderChoice from '@/features/traders/TraderChoice.vue';
+import TraderOverview from '@/features/traders/TraderOverview.vue';
 import type { TraderUnlockRequirement } from '@/features/dashboard/traderLockStatus';
 import type { Trader, TraderLoyaltyLevel } from '@/types/tarkov';
 const mockState = reactive({
@@ -35,6 +36,9 @@ mockNuxtImport('useI18n', () => () => ({
       mockState.locale === 'en' ? key : `${mockState.locale} ${key}`,
       ...Object.values(params ?? {}),
     ].join(' '),
+}));
+vi.mock('@/stores/usePreferences', () => ({
+  usePreferencesStore: () => ({ getTaskSortMode: 'impact', getTaskSortDirection: 'desc' }),
 }));
 vi.mock('@/stores/useTarkov', () => ({
   useTarkovStore: () => ({
@@ -236,6 +240,30 @@ describe('TraderChoice', () => {
         stubs: { UButton: true },
       },
     });
+  it('links traders without standing controls to their task list', () => {
+    const wrapper = mount(TraderOverview, {
+      props: {
+        trader: {
+          ...baseTrader,
+          normalizedName: 'lightkeeper',
+          completedTasks: 1,
+          totalTasks: 5,
+          unlock: null,
+        },
+      },
+      global: {
+        ...global,
+        stubs: {
+          ...global.stubs,
+          UButton: { props: ['to'], template: '<a :data-to="JSON.stringify(to)"><slot /></a>' },
+        },
+      },
+    });
+    expect(JSON.parse(wrapper.get('a').attributes('data-to')!)).toMatchObject({
+      path: '/traders/tasks',
+      query: { trader: baseTrader.id },
+    });
+  });
   it('does not show standard loyalty requirements for Fence karma', () => {
     const editor = createEditor({ ...baseTrader, normalizedName: 'fence' });
     expect(editor.text()).toContain('scav_karma');

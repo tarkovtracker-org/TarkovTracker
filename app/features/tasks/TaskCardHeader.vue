@@ -84,6 +84,7 @@
 <script setup lang="ts">
   import { useWikiLink } from '@/composables/useWikiLink';
   import { getFactionIconPath } from '@/utils/factionIcons';
+  import { isTaskRoute } from '@/utils/taskRouteView';
   import type { Task } from '@/types/tarkov';
   const props = defineProps<{
     task: Task;
@@ -93,9 +94,7 @@
   const { toWikiUrl } = useWikiLink();
   const factionImage = computed(() => getFactionIconPath(props.task.factionName));
   const tarkovDevTaskUrl = computed(() => `https://tarkov.dev/task/${props.task.id}`);
-  const isTasksRoute = computed(
-    () => route.path.startsWith('/tasks') || route.path.replace(/\/+$/, '') === '/traders/tasks'
-  );
+  const isTasksRoute = computed(() => isTaskRoute(route.path));
   const taskWikiUrl = computed(() => toWikiUrl(props.task?.wikiLink));
   const shouldLinkToWiki = computed(() => isTasksRoute.value && Boolean(taskWikiUrl.value));
   const titleComponent = computed(() => {

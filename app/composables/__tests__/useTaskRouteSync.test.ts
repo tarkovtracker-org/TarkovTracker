@@ -435,7 +435,15 @@ describe('useTaskRouteSync', () => {
     expect(routeState.query.view).toBeUndefined();
     wrapper.unmount();
   });
-  it('selects the same first trader as the overview on a fresh visit with no query', async () => {
+  it('keeps the stored trader when the URL only specifies status', async () => {
+    storeState.taskTraderView = 'trader-2';
+    setRoute('/traders/tasks', { status: 'locked' });
+    const wrapper = await mountRouteSync();
+    await flushRouteSync();
+    expect(storeState.taskTraderView).toBe('trader-2');
+    wrapper.unmount();
+  });
+  it('selects the first available trader on a fresh visit with no query', async () => {
     setRoute('/traders/tasks', {});
     const wrapper = await mountRouteSync();
     await flushRouteSync();

@@ -1212,6 +1212,7 @@
         "loyalty": "Loyalty level {requirement}",
         "reputation": "Reputation {requirement}",
         "hideout_upgrade": "{station} level {level}",
+        "incomplete": "Some task or hideout requirements could not be matched to a trader. This list may be incomplete.",
         "empty": "No remaining loyalty or reputation requirements for this trader.",
         "loading": "Loading task and hideout requirements…",
         "unavailable": "Task and hideout requirements are unavailable."

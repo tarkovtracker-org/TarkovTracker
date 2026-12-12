@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   isTaskListPath,
+  isTaskRoute,
   resolveLegacyTaskViewRedirect,
   resolveTaskRouteView,
 } from '@/utils/taskRouteView';
@@ -26,6 +27,11 @@ describe('taskRouteView', () => {
       path: '/traders',
       query: { trader: 'prapor' },
     });
+  });
+  it('recognizes task screens independently of their section and trailing slash', () => {
+    expect(isTaskRoute('/traders/tasks/')).toBe(true);
+    expect(isTaskRoute('/traders')).toBe(false);
+    expect(isTaskRoute('/tasks/unknown')).toBe(false);
   });
   it('only treats the list path as the list route', () => {
     expect(isTaskListPath('/tasks/')).toBe(true);

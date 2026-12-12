@@ -1,3 +1,4 @@
+import { TASK_ROUTE_PATHS } from '@/utils/taskRouteView';
 import type { PageHelpKey } from '@/composables/usePageHelpContent';
 export interface PageHelpCloseOptions {
   restoreFocus?: boolean;
@@ -6,7 +7,7 @@ const PAGE_HELP_PATHS: Record<PageHelpKey, string[]> = {
   dashboard: ['/'],
   hideout: ['/hideout'],
   needed_items: ['/needed-items', '/neededitems'],
-  tasks: ['/tasks', '/traders/tasks', '/tasks/maps', '/tasks/graph'],
+  tasks: Object.values(TASK_ROUTE_PATHS),
 };
 export function usePageHelpState(pageKey: PageHelpKey): {
   isOpen: globalThis.Ref<boolean>;
@@ -41,7 +42,7 @@ export function usePageHelpState(pageKey: PageHelpKey): {
   watch(
     () => route.path,
     (path) => {
-      if (PAGE_HELP_PATHS[pageKey].includes(path)) return;
+      if (PAGE_HELP_PATHS[pageKey].includes(path.replace(/\/+$/, '') || '/')) return;
       restoreFocusOnClose.value = true;
       isOpen.value = false;
     },

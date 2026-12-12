@@ -146,6 +146,7 @@ describe('TraderUnlocks', () => {
       prestigeTaskMap: new Map([['prestige', 1]]),
       tasks: [
         task('quest'),
+        task('bad-gate', [{ ...loyalty, value: Number.NaN }]),
         task('completed'),
         task('active'),
         task('failed'),
@@ -188,6 +189,7 @@ describe('TraderUnlocks', () => {
     expect(routes()).toEqual([]);
     metadata.tasksCoreGameMode = 'pve';
     await nextTick();
+    expect(wrapper.text()).toContain('page.traders.unlocks.incomplete');
     expect(routes()).toEqual([
       { path: '/tasks', query: { task: 'quest' } },
       { path: '/hideout', query: { station: 'workbench', module: 'unbuilt' } },

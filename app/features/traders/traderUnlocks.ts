@@ -16,6 +16,7 @@ export interface TraderUnlockInput {
   tasks: readonly Task[];
   stations: readonly HideoutStation[];
   canStartTask: (task: Task) => boolean;
+  onUnknownRequirement?: () => void;
   isUpgradeComplete: (station: HideoutStation, level: HideoutLevel) => boolean;
 }
 export type TraderUnlockEntry =
@@ -43,6 +44,10 @@ function groupTraderUnlocks(input: TraderUnlockInput) {
     Omit<TraderUnlockGroup, 'entries'> & { entries: Map<string, TraderUnlockEntry> }
   >();
   const add = (requirements: NormalizedTraderRequirement[], entry: TraderUnlockEntry) => {
+    // Normalized unknown gates have no reliable trader identity. Report partial coverage
+    // without attaching a requirement to an arbitrary trader.
+    if (requirements.some((req) => req.requirementType === 'unknown'))
+      input.onUnknownRequirement?.();
     for (const req of requirements.filter((req) => doesTraderGateApply(req, input))) {
       const type = req.requirementType;
       const method = req.compareMethod === '==' ? '=' : req.compareMethod;

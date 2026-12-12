@@ -15,6 +15,7 @@ const ROUTE_VIEW_BY_PATH = new Map(
 const normalizeTaskPath = (path: string): string => path.replace(/\/+$/, '') || '/';
 export const resolveTaskRouteView = (path: string): TaskRouteView =>
   ROUTE_VIEW_BY_PATH.get(normalizeTaskPath(path)) ?? 'list';
+export const isTaskRoute = (path: string) => ROUTE_VIEW_BY_PATH.has(normalizeTaskPath(path));
 export const isTaskListPath = (path: string): boolean =>
   normalizeTaskPath(path) === TASK_ROUTE_PATHS.list;
 // A Map, so params like `constructor` cannot resolve to inherited object keys.

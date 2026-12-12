@@ -83,9 +83,13 @@ describe('useTaskCounts hidden tasks', () => {
       completed: 0,
       failed: 0,
     });
-    expect(calculateStatusCounts('self', ['trader-1', 'another-trader'])).toEqual(
-      calculateStatusCounts('self', [])
-    );
+    expect(calculateStatusCounts('self', ['trader-1', 'another-trader'])).toEqual({
+      all: 5,
+      available: 2,
+      locked: 1,
+      completed: 1,
+      failed: 1,
+    });
   });
   it('counts every task when nothing is hidden', () => {
     expect(useTaskCounts().calculateStatusCounts('self')).toEqual({

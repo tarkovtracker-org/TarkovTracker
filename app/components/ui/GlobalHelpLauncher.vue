@@ -113,6 +113,7 @@
 </template>
 <script setup lang="ts">
   import { logger } from '@/utils/logger';
+  import { isTaskRoute } from '@/utils/taskRouteView';
   import type { PageHelpContent, PageHelpKey } from '@/composables/usePageHelpContent';
   const PAGE_HELP_KEYS: PageHelpKey[] = ['dashboard', 'tasks', 'needed_items', 'hideout'];
   const { te, t } = useI18n({ useScope: 'global' });
@@ -143,7 +144,7 @@
   const copy = (key: string, fallback: string) => (te(key) ? t(key) : fallback);
   const resolvePageHelpKey = (path: string): PageHelpKey | null => {
     if (path === '/' || path.startsWith('/dashboard')) return 'dashboard';
-    if (path.startsWith('/tasks') || path === '/traders/tasks') return 'tasks';
+    if (isTaskRoute(path)) return 'tasks';
     if (path.startsWith('/needed-items')) return 'needed_items';
     if (path.startsWith('/hideout')) return 'hideout';
     return null;

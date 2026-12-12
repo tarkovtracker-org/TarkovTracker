@@ -29,7 +29,7 @@
     <template v-if="selected">
       <div
         ref="choices"
-        class="relative flex gap-2 overflow-x-auto p-0.5 pb-2 sm:grid sm:grid-cols-[repeat(auto-fit,minmax(11rem,1fr))] sm:overflow-visible sm:pb-0.5"
+        class="relative flex gap-2 overflow-x-auto p-0.5 pb-2 sm:grid sm:grid-cols-3 sm:overflow-visible sm:pb-0.5 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6"
       >
         <TraderChoice
           v-for="trader in sorted"
@@ -72,13 +72,7 @@
       <slot :key="traderGameMode + selected.id" :trader="selected" />
     </template>
     <p v-else role="status" class="text-surface-300 text-sm">
-      {{
-        $t(
-          metadata.initializationFailed || metadata.error
-            ? 'page.traders.unavailable'
-            : 'page.traders.loading'
-        )
-      }}
+      {{ $t(loadingLabel) }}
     </p>
   </div>
 </template>
@@ -92,6 +86,11 @@
   const route = useRoute();
   const router = useRouter();
   const metadata = useMetadataStore();
+  const loadingLabel = computed(() =>
+    metadata.initializationFailed || metadata.error
+      ? 'page.traders.unavailable'
+      : 'page.traders.loading'
+  );
   const preferences = usePreferencesStore();
   const {
     roster,
@@ -134,11 +133,15 @@
   const selectTrader = (id: string) =>
     router.push({ path: route.path, query: { ...route.query, trader: id } });
   const choices = useTemplateRef('choices');
-  watchPostEffect(() => {
-    if (!selected.value || !choices.value) return;
-    const active = choices.value.querySelector<HTMLElement>('[aria-pressed="true"]');
-    if (active && choices.value.scrollWidth > choices.value.clientWidth)
-      choices.value.scrollLeft =
-        active.offsetLeft - (choices.value.clientWidth - active.offsetWidth) / 2;
-  });
+  watch(
+    [() => selected.value?.id, choices],
+    () => {
+      if (!choices.value) return;
+      const active = choices.value.querySelector<HTMLElement>('[aria-pressed="true"]');
+      if (active && choices.value.scrollWidth > choices.value.clientWidth)
+        choices.value.scrollLeft =
+          active.offsetLeft - (choices.value.clientWidth - active.offsetWidth) / 2;
+    },
+    { flush: 'post' }
+  );
 </script>

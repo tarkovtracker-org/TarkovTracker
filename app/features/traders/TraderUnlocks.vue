@@ -8,10 +8,13 @@
         {{ $t('page.traders.unlocks.description') }}
       </p>
     </div>
+    <p v-if="incomplete" class="text-warning-400 text-sm">
+      {{ $t('page.traders.unlocks.incomplete') }}
+    </p>
     <p v-if="!ready" class="text-surface-300 text-sm">
       {{ $t(unavailable ? 'page.traders.unlocks.unavailable' : 'page.traders.unlocks.loading') }}
     </p>
-    <p v-else-if="!groups.length" class="text-surface-300 text-sm">
+    <p v-else-if="!groups.length && !incomplete" class="text-surface-300 text-sm">
       {{ $t('page.traders.unlocks.empty') }}
     </p>
     <div v-else class="grid gap-3 sm:grid-cols-2">
@@ -79,9 +82,13 @@
     isTaskUnstarted(task) &&
     progress.invalidTasks[task.id]?.self !== true &&
     isTaskApplicable(task);
-  const groups = computed(() =>
-    ready.value
+  const result = computed(() => {
+    let incomplete = false;
+    const groups = ready.value
       ? collectTraderUnlocks({
+          onUnknownRequirement: () => {
+            incomplete = true;
+          },
           traderId: props.trader.id,
           standing: {
             level: tarkov.getTraderLevel(props.trader.id),
@@ -93,8 +100,11 @@
           isUpgradeComplete: (station, level) =>
             level.level <= (progress.hideoutLevels[station.id]?.self ?? 0),
         })
-      : []
-  );
+      : [];
+    return { groups, incomplete };
+  });
+  const groups = computed(() => result.value.groups);
+  const incomplete = computed(() => result.value.incomplete);
   type Group = ReturnType<typeof collectTraderUnlocks>[number];
   const groupLabel = (group: Group) => {
     const reputation = group.type === 'reputation';

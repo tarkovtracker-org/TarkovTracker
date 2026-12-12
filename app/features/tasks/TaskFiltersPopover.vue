@@ -3,7 +3,7 @@
     test-id-prefix="task-filters"
     :title="t('page.tasks.filters.title')"
     :active-count="activeCount + Number(hasTraderFilter)"
-    :can-reset="hasSavedFilters || hasTraderFilter"
+    :can-reset="hasSavedFilters || traderIds.length > 0"
     @reset="resetFilters"
   >
     <FilterSection
@@ -109,7 +109,7 @@
   } = useTaskContentFilters();
   const resetFilters = () => {
     resetAll();
-    if (hasTraderFilter.value) traderIds.value = [];
+    traderIds.value = [];
   };
   const typeOptions: Array<{ key: TaskTypeKey; icon: string; iconClass: string }> = [
     { key: 'regular', icon: 'i-mdi-clipboard-text-outline', iconClass: 'text-surface-400' },

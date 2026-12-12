@@ -164,7 +164,11 @@ export function useTaskRouteSync({
       const primaryView = resolvePrimaryViewFromRoute(routeView.value);
       syncViewsFromRoute(preferencesStore, primaryView, values.status);
       syncMapFromRoute(preferencesStore, maps.value, primaryView, values.map);
-      syncTraderFromRoute(preferencesStore, traders.value, primaryView, values.trader);
+      const trader =
+        primaryView === 'traders' && !getQueryString(route.query.trader)
+          ? getTaskTraderView.value
+          : values.trader;
+      syncTraderFromRoute(preferencesStore, traders.value, primaryView, trader);
       syncSortFromRoute(preferencesStore, values);
     },
     onStoreToRoute: () => {
