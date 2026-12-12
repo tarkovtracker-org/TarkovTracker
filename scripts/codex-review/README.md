@@ -3,14 +3,15 @@
 Requests or waits for a Codex PR review without duplicate posts. Agents use it as described in
 [`AGENTS.md`](../../AGENTS.md); never post raw `@codex review` comments instead.
 
-| File                           | What it does                                                                  | Run by                   |
-| ------------------------------ | ----------------------------------------------------------------------------- | ------------------------ |
-| `codex-review.mjs`             | Command-line entry: `node scripts/codex-review/codex-review.mjs`.             | agents, by hand          |
-| `codex-review-state.mjs`       | Reads a PR's review state from GitHub.                                        | `codex-review.mjs`       |
-| `codex-review-unavailable.mjs` | Authenticates and scopes usage-limit refusals and explicit retry eligibility. | `codex-review-state.mjs` |
-| `codex-review-lock.mjs`        | Lock so two runs cannot request the same review.                              | `codex-review.mjs`       |
-| `codex-review-collapse.mjs`    | Collapses acknowledged or completed review commands.                          | `codex-review.mjs`       |
-| `*-tests.mjs`                  | `node --test` tests for the files above.                                      | `pnpm run test:workflow` |
+| File                           | What it does                                                                   | Run by                   |
+| ------------------------------ | ------------------------------------------------------------------------------ | ------------------------ |
+| `codex-review.mjs`             | Command-line entry: `node scripts/codex-review/codex-review.mjs`.              | agents, by hand          |
+| `codex-review-state.mjs`       | Reads a PR's review state from GitHub.                                         | `codex-review.mjs`       |
+| `codex-review-unavailable.mjs` | Authenticates and scopes usage-limit refusals and explicit retry eligibility.  | `codex-review-state.mjs` |
+| `codex-review-lock.mjs`        | Lock so two runs cannot request the same review.                               | `codex-review.mjs`       |
+| `codex-review-disposition.mjs` | Verifies and persists auditable dispositions for historical untagged requests. | `codex-review.mjs`       |
+| `codex-review-collapse.mjs`    | Collapses acknowledged or completed review commands.                           | `codex-review.mjs`       |
+| `*-tests.mjs`                  | `node --test` tests for the files above.                                       | `pnpm run test:workflow` |
 
 ## Guard behavior
 
@@ -122,10 +123,35 @@ force eligibility. The flag is an explicit retry choice, not proof that limits h
 ### Historical untagged requests
 
 An unmarked request blocks every new head until Codex completes a review of the current head
-(#1038). No supported disposition exists: Actions runs cannot prove which head an unmarked request
-targeted, because a push with a workflow skip instruction changes the head without a run. Do not
-edit, delete, or repost the request, or remove guard state, to bypass the block. Use another
-independent review provider for the current head, as `AGENTS.md` allows.
+(#1038), unless an operator retires that specific historical request with auditable proof:
+
+```sh
+node scripts/codex-review/codex-review.mjs <PR> --retire-request <COMMENT_ID> --request-sha <40-CHAR-SHA>
+```
+
+The disposition module (`codex-review-disposition.mjs`) fails closed unless every check passes
+both when publishing the local receipt and on every subsequent guard invocation:
+
+1. **Same-repository branch:** the PR head repository must match the target repository (forks fail
+   closed) and keep the same `head.ref`.
+2. **Unedited original request:** the comment must be an unchanged untagged `@codex review` command
+   from an `OWNER`/`MEMBER`/`COLLABORATOR` user account, verified via REST fields (`created_at`,
+   `SHA-256` body hash) and live GraphQL `lastEditedAt === null`.
+3. **Authenticated later formal review:** `chatgpt-codex-connector[bot]` (`type: Bot`) must have
+   completed a non-`PENDING`, non-security formal `Codex Review` on the exact `<40-CHAR-SHA>` at or
+   after `comment.created_at`. Summary-only completions and security reports never qualify.
+4. **Independent request-time head proof:** GitHub's Repository Activity API
+   (`GET /repos/{owner}/{repo}/activity?ref=refs/heads/<branch>&per_page=100`) must supply an
+   unbroken `before`/`after` chain from current `pull.head.sha` back past `comment.created_at`
+   (including `[skip ci]` pushes, rejecting `branch_deletion`, same-second timestamp ties, broken
+   links, or truncated history past 20 pages), proving the branch tip immediately before
+   `comment.created_at` was `<40-CHAR-SHA>`.
+
+Dispositions never edit, delete, or repost comments, never transfer completion to a newer head, and
+cannot be combined with `--request` in the same command. After retiring the historical request, run
+`--request` separately to issue one guarded review request for the current head. Do not edit,
+delete, or repost requests, or remove guard state, to bypass unproven blocks; use another
+independent review provider as `AGENTS.md` allows.
 
 The helper recovers a request lock only when complete owner metadata identifies this host and
 a PID confirmed dead (`ESRCH`). Live PIDs, permission errors, foreign hosts, missing or malformed
