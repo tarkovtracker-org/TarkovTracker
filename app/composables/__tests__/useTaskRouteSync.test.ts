@@ -432,6 +432,10 @@ describe('useTaskRouteSync', () => {
     const wrapper = await mountRouteSync();
     await flushRouteSync();
     expect(storeState.taskPrimaryView).toBe(expected);
+    // Account preferences can finish loading after the route has settled.
+    storeState.taskPrimaryView = stored;
+    await nextTick();
+    expect(storeState.taskPrimaryView).toBe(expected);
     expect(routeState.query.view).toBeUndefined();
     wrapper.unmount();
   });
