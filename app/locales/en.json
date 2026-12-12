@@ -1677,7 +1677,7 @@
       "trader_sections": {
         "loyalty_level": "Loyalty Level {level}",
         "essential": "Essential Tasks",
-        "essential_hint": "Not part of a loyalty level group, so they don't count toward its task unlocks.",
+        "essential_hint": "These tasks can require trader loyalty, a player level or earlier quests. They don't count toward LL1–LL4 task unlocks.",
         "other": "Other Tasks",
         "other_hint": "In-game group not known yet."
       },
