@@ -148,7 +148,7 @@ test('defers all replay until the publication workflow has capacity', async () =
 });
 test('coalesces a mixed burst into current-main dispatches scoped to the affected PRs', async () => {
   const f = fixture({
-    open: [73, 74, 75, 76, 77, 78, 79, 80],
+    open: [73, 74, 75, 76, 77, 78, 79, 80, 81],
     active: [recoveryRun(75, after, { status: 'pending' })],
     history: [
       recoveryRun(73, before, { status: 'completed', conclusion: 'success' }),
@@ -156,7 +156,7 @@ test('coalesces a mixed burst into current-main dispatches scoped to the affecte
       recoveryRun(76, after, { status: 'completed', conclusion: 'failure' }),
       recoveryRun(80, recent, { status: 'completed', conclusion: 'success' }),
     ],
-    sources: { 77: { path: '.github/workflows/other.yml' } },
+    sources: { 77: { path: '.github/workflows/other.yml' }, 81: { conclusion: 'cancelled' } },
     markers: {
       73: [recent, before, recent],
       78: ['2026-12-11T16:00:00Z'],
@@ -166,7 +166,7 @@ test('coalesces a mixed burst into current-main dispatches scoped to the affecte
   await recoverDroppedAdmissions(f.input);
   assert.deepEqual(
     f.sent,
-    [73, 76, 80].map((number) => ({
+    [73, 76, 80, 81].map((number) => ({
       ...repo,
       workflow_id: 'review-admission.yml',
       ref: 'main',

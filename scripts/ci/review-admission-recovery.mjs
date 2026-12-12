@@ -103,7 +103,8 @@ function trustedSource(run, marker, repo) {
     ADMISSION_EVENTS.includes(run.event),
     sourceRef(run),
     run.status === 'completed',
-    run.conclusion === 'failure',
+    // A manual retry can be cancelled after an earlier attempt recorded the marker.
+    ['failure', 'cancelled'].includes(run.conclusion),
     Date.parse(run.created_at) <= Date.parse(marker.created_at),
   ].every(Boolean);
 }
