@@ -438,6 +438,13 @@ function completedMerge(current, refs, target) {
     !target.group || target.group.head_sha === sha,
   ].every(Boolean);
 }
+async function mergedDuringDiscovery(github, repo, pr, refs, target) {
+  if (!refs.length) return false;
+  const { data: current } = await github.rest.pulls.get({ ...repo, pull_number: target.number });
+  requirePrIdentity(current, repo);
+  requireEvidence(current.head.sha === pr.head.sha, 'PR head changed during queue discovery.');
+  return completedMerge(current, refs, target);
+}
 async function reviewScope(github, context, target) {
   const { data: pr } = await github.rest.pulls.get({ ...context.repo, pull_number: target.number });
   requirePrIdentity(pr, context.repo);
@@ -447,15 +454,7 @@ async function reviewScope(github, context, target) {
   let group;
   try {
     group = await activeQueueGroup(github, context.repo, pr, refs);
-    if (refs.length) {
-      const { data: current } = await github.rest.pulls.get({
-        ...context.repo,
-        pull_number: target.number,
-      });
-      requirePrIdentity(current, context.repo);
-      requireEvidence(current.head.sha === pr.head.sha, 'PR head changed during queue discovery.');
-      if (completedMerge(current, refs, target)) return null;
-    }
+    if (await mergedDuringDiscovery(github, context.repo, pr, refs, target)) return null;
   } catch (error) {
     await scopeStatuses(github, context, shas, 'failure', error.message);
     throw error;
@@ -481,10 +480,8 @@ function requireEventGroup(eventGroup, current) {
 }
 async function evaluateScope(github, context, core, target, source) {
   const scope = await reviewScope(github, context, target);
-  if (!scope) {
-    core.notice(`Admission for merged PR #${target.number} is obsolete; no status changed.`);
-    return;
-  }
+  if (!scope)
+    return core.notice(`Admission for merged PR #${target.number} is obsolete; no status changed.`);
   try {
     const head = await evaluateAdmission({ github, context, number: scope.number, source });
     core.setOutput('admission_sha', head.statusSha);

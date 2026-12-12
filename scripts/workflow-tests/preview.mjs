@@ -2627,6 +2627,14 @@ function behindSnapshotOptions(overrides = {}) {
     ...overrides,
   };
 }
+test('readiness uses the actual main parent even when the API base snapshot lags', async (t) => {
+  const context = workflowDispatchContext();
+  const f = await plan(t, context, behindSnapshotOptions({ inputs: readyInputs }));
+  assert.equal(f.decision.action, 'deploy', f.decision.description);
+  const manifest = await verifyForDeploy({ ...f, context, destination: tempDir(t) });
+  assert.equal(manifest.baseSha, BASE);
+  assert.equal(f.core.outputs.smoke_ref, sha('7'));
+});
 test('a stale base snapshot accepts only the live-main test merge and preserves artifact claims', async (t) => {
   const automatic = await plan(t, workflowRunContext(), behindSnapshotOptions());
   assert.equal(automatic.decision.action, 'request', automatic.decision.description);

@@ -83,7 +83,7 @@ PR update → CI (selected validation + security + preview build + manifest + ar
 The trusted smoke suite reads expected SEO copy as JSON from the exact verified deployment revision.
 Automatic same-repository readiness previews run the smoke suite from the tested merge's
 first parent, verified against main history again before upload. This keeps selectors and UI
-contracts in sync when main advances. Queue, fork and command previews use current main.
+contracts in sync when main advances. All other previews use current main.
 No smoke checkout uses a PR head, synthetic merge or artifact-supplied ref.
 
 The smoke job installs frozen dependencies and uses a standalone Playwright TypeScript config

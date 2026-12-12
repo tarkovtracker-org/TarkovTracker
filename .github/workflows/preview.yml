@@ -1,7 +1,8 @@
 name: Preview
 run-name: Preview CI ${{ inputs.run_id }} request ${{ inputs.request_comment_id || '0' }} control ${{ inputs.request_control_run_id || '0' }}
-# Trusted preview controller. Every job checks out the default branch; candidate code is never
-# executed, installed, or used as Wrangler configuration. The controller verifies CI evidence and
+# Jobs use current main except automatic readiness smoke tests, which check out the verified
+# main parent of the tested merge. Candidate code is never executed, installed, or used
+# as Wrangler configuration. The controller verifies CI evidence and
 # the preview artifact's claims against live GitHub state, uploads only after an explicit trusted
 # dispatch, smoke-tests the unique deployment URL, and publishes the authoritative `Preview Result`
 # status. See docs/systems/previews.md. Automatic status refresh lives in preview-state.yml so
