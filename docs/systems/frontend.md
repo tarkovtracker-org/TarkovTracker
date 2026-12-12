@@ -446,16 +446,20 @@ and update reloads never run while unsaved in-memory progress exists (`CONTEXT.m
   `/api/*`, `/auth/*`, `/oauth/*`, `/overlay/*`, `/profile/*`, `/@*`, `/_internal/*`,
   `/stash-scan/*`, `/raid-server/*`, `public/sw.js`, and `_tt_retry` entry-recovery navigations always
   bypass the Service Worker (`NetworkOnly`).
-- `/_nuxt/*` uses cache-first with bounded entry pruning; `/img/*`, `/icons/*`,
-  `public/favicon.ico`, `public/apple-touch-icon.png`, and `public/manifest.webmanifest` use
-  stale-while-revalidate; same-origin non-excluded navigations use network-first with cached
-  app-shell fallback. Responses with `Cache-Control: no-store`, non-200 status, or non-`basic`
-  type are never cached.
-- `public/sw.js` never calls `skipWaiting()` during `install`. Activation waits for an explicit
-  `SKIP_WAITING` message from `app/composables/usePwa.ts` after `hasUnsavedProgressChanges()`
-  confirms no unsaved in-memory progress would be discarded across reload.
-- `scripts/nuxt/buildHooks.ts` (`stampServiceWorkerVersion`) stamps the Nitro-compiled
-  `sw.js` cache version on every production build and fails the build if the placeholder is missing.
+- `/_nuxt/*` uses cache-first with bounded entry pruning (with `/` entry `/_nuxt/*` assets
+  precached during `install`); `/img/*`, `/icons/*`, `public/favicon.ico`,
+  `public/apple-touch-icon.png`, and `public/manifest.webmanifest` use stale-while-revalidate;
+  same-origin non-excluded navigations use network-first with a bounded shell cache that retains
+  `/` as the app-shell fallback. Responses with `Cache-Control: no-store`, non-200 status, or
+  non-`basic` type are never cached.
+- `public/sw.js` never calls `skipWaiting()` during `install`. When an older worker still
+  controls open clients, activation waits for an explicit `SKIP_WAITING` message from
+  `app/composables/usePwa.ts` after `hasUnsavedProgressChanges()` confirms no unsaved in-memory
+  progress would be discarded across reload (browsers may activate a waiting worker on next load
+  after all controlled clients close).
+- `scripts/nuxt/buildHooks.ts` (`stampServiceWorkerVersion`) stamps the Nitro-compiled `sw.js`
+  cache version and `/` entry `/_nuxt/*` precache asset list on every production build and fails
+  the build if either placeholder is missing.
 - `public/_headers` serves `public/sw.js` with `Cache-Control: no-cache, no-store, must-revalidate`
   while preserving `frame-ancestors 'self'` on `/*`.
 

@@ -47,7 +47,7 @@
             :aria-label="t('common.close')"
             :class="ui.close?.()"
             data-testid="pwa-update-dismiss"
-            @click="dismissUpdate"
+            @click="handleDismiss"
           />
         </template>
       </UAlert>
@@ -61,4 +61,9 @@
   const { showUpdateBanner, isApplyingUpdate, updateBlockedByUnsaved, applyUpdate, dismissUpdate } =
     usePwa();
   const hasUnsaved = computed(() => updateBlockedByUnsaved.value || hasUnsavedProgressChanges());
+  const handleDismiss = () => {
+    dismissUpdate();
+    // The dismiss button unmounts with the banner; keep keyboard focus in the page.
+    document.getElementById('main-content')?.focus();
+  };
 </script>

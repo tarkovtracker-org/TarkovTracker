@@ -12,7 +12,8 @@ const updateAvailable = ref(false);
 const updateDismissed = ref(false);
 const isInstalled = ref(false);
 const isApplyingUpdate = ref(false);
-const updateBlockedByUnsaved = ref(false);
+const updateBlockedFlag = ref(false);
+let pendingReloadAfterActivation = false;
 let reloadCallback: () => void = () => {
   if (typeof window !== 'undefined') window.location.reload();
 };
@@ -20,6 +21,12 @@ let controllerListenerAttached = false;
 function onControllerChange() {
   if (!isApplyingUpdate.value) return;
   isApplyingUpdate.value = false;
+  if (hasUnsavedProgressChanges()) {
+    pendingReloadAfterActivation = true;
+    updateBlockedFlag.value = true;
+    updateDismissed.value = false;
+    return;
+  }
   reloadCallback();
 }
 function ensureControllerListener() {
@@ -44,9 +51,10 @@ function setRegistration(reg: ServiceWorkerRegistration | null) {
   }
 }
 function markUpdateAvailable() {
+  pendingReloadAfterActivation = false;
   updateAvailable.value = true;
   updateDismissed.value = false;
-  updateBlockedByUnsaved.value = false;
+  updateBlockedFlag.value = false;
 }
 function dismissUpdate() {
   updateDismissed.value = true;
@@ -54,24 +62,35 @@ function dismissUpdate() {
 async function promptInstall(): Promise<BeforeInstallPromptOutcome | 'unavailable'> {
   const event = deferredPrompt.value;
   if (!event) return 'unavailable';
+  deferredPrompt.value = null;
   await event.prompt();
   const choice = await event.userChoice;
-  if (choice.outcome === 'accepted') deferredPrompt.value = null;
   return choice.outcome;
 }
-function applyUpdate(): ApplyPwaUpdateResult {
-  if (isApplyingUpdate.value) return 'already_applying';
-  if (hasUnsavedProgressChanges()) {
-    updateBlockedByUnsaved.value = true;
-    return 'blocked_unsaved';
-  }
+function startWaitingWorker(): ApplyPwaUpdateResult {
   const waiting = registration.value?.waiting;
   if (!waiting) return 'no_waiting_worker';
-  updateBlockedByUnsaved.value = false;
   isApplyingUpdate.value = true;
   ensureControllerListener();
   waiting.postMessage({ type: 'SKIP_WAITING' });
   return 'reloading';
+}
+function activateWaitingWorker(): ApplyPwaUpdateResult {
+  if (pendingReloadAfterActivation) {
+    pendingReloadAfterActivation = false;
+    reloadCallback();
+    return 'reloading';
+  }
+  return startWaitingWorker();
+}
+function applyUpdate(): ApplyPwaUpdateResult {
+  if (isApplyingUpdate.value) return 'already_applying';
+  if (hasUnsavedProgressChanges()) {
+    updateBlockedFlag.value = true;
+    return 'blocked_unsaved';
+  }
+  updateBlockedFlag.value = false;
+  return activateWaitingWorker();
 }
 export function setPwaReloadHandlerForTests(handler: () => void) {
   reloadCallback = handler;
@@ -83,7 +102,8 @@ export function resetPwaStateForTests() {
   updateDismissed.value = false;
   isInstalled.value = false;
   isApplyingUpdate.value = false;
-  updateBlockedByUnsaved.value = false;
+  updateBlockedFlag.value = false;
+  pendingReloadAfterActivation = false;
   controllerListenerAttached = false;
   reloadCallback = () => {
     if (typeof window !== 'undefined') window.location.reload();
@@ -92,13 +112,16 @@ export function resetPwaStateForTests() {
 export function usePwa() {
   const canInstall = computed(() => deferredPrompt.value !== null && !isInstalled.value);
   const showUpdateBanner = computed(() => updateAvailable.value && !updateDismissed.value);
+  const updateBlockedByUnsaved = computed(
+    () => updateBlockedFlag.value && hasUnsavedProgressChanges()
+  );
   return {
     canInstall,
     showUpdateBanner,
     updateAvailable: readonly(updateAvailable),
     isInstalled: readonly(isInstalled),
     isApplyingUpdate: readonly(isApplyingUpdate),
-    updateBlockedByUnsaved: readonly(updateBlockedByUnsaved),
+    updateBlockedByUnsaved,
     handleBeforeInstallPrompt,
     handleAppInstalled,
     setRegistration,

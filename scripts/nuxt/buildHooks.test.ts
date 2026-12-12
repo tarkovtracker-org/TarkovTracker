@@ -16,6 +16,7 @@ import {
   filterAutoImports,
   stampServiceWorkerVersion,
   SW_CACHE_VERSION_PLACEHOLDER,
+  SW_PRECACHE_ASSETS_PLACEHOLDER,
 } from './buildHooks';
 vi.mock('node:fs', { spy: true });
 describe('cleanCloudflareOutput', () => {
@@ -97,16 +98,35 @@ describe('stampServiceWorkerVersion', () => {
     root = mkdtempSync(join(tmpdir(), 'pwa-sw-stamp-'));
   });
   afterEach(() => rmSync(root, { force: true, recursive: true }));
-  it('replaces the cache version placeholder in sw.js', () => {
+  it('replaces version and shell asset placeholders in sw.js while skipping prefetch tags', () => {
     const swPath = join(root, 'sw.js');
-    writeFileSync(swPath, `const CACHE_VERSION = '${SW_CACHE_VERSION_PLACEHOLDER}';\n`);
-    stampServiceWorkerVersion(root, 'abc12345!');
-    expect(readFileSync(swPath, 'utf8')).toBe("const CACHE_VERSION = 'abc12345';\n");
+    writeFileSync(
+      swPath,
+      `const CACHE_VERSION = '${SW_CACHE_VERSION_PLACEHOLDER}';\nconst PRECACHE_ASSETS = ${SW_PRECACHE_ASSETS_PLACEHOLDER};\n`
+    );
+    writeFileSync(
+      join(root, 'index.html'),
+      [
+        '<link rel="stylesheet" href="/_nuxt/entry.css">',
+        '<link rel="modulepreload" href="/_nuxt/chunk.js">',
+        '<link rel="prefetch" href="/_nuxt/lazy.js">',
+        '<script type="module" src="/_nuxt/entry.js"></script>',
+      ].join('')
+    );
+    stampServiceWorkerVersion(root, '1.92.0!');
+    expect(readFileSync(swPath, 'utf8')).toBe(
+      `const CACHE_VERSION = '1.92.0';\nconst PRECACHE_ASSETS = ["/_nuxt/entry.css","/_nuxt/chunk.js","/_nuxt/entry.js"];\n`
+    );
   });
-  it('throws when the version is empty, sw.js is missing, or the placeholder is absent', () => {
+  it('throws when version is empty, sw.js is missing, or either placeholder is absent', () => {
     expect(() => stampServiceWorkerVersion(root, '   ')).toThrow('empty Service Worker version');
     expect(() => stampServiceWorkerVersion(root, 'v1.0.0')).toThrow('Missing Service Worker');
     writeFileSync(join(root, 'sw.js'), "const CACHE_VERSION = 'fixed';\n");
     expect(() => stampServiceWorkerVersion(root, 'v1.0.0')).toThrow('Missing cache version');
+    writeFileSync(
+      join(root, 'sw.js'),
+      `const CACHE_VERSION = '${SW_CACHE_VERSION_PLACEHOLDER}';\n`
+    );
+    expect(() => stampServiceWorkerVersion(root, 'v1.0.0')).toThrow('Missing precache assets');
   });
 });

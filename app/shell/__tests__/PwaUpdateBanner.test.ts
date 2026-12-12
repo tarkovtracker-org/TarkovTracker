@@ -4,6 +4,7 @@ import { resetPwaStateForTests, setPwaReloadHandlerForTests, usePwa } from '@/co
 import PwaUpdateBanner from '@/shell/PwaUpdateBanner.vue';
 import {
   acknowledgeStartupSync,
+  recordLocalSave,
   recordLocalSavePending,
   resetCloudSaveStatus,
 } from '@/stores/tarkov/progressSaveStatus';
@@ -29,7 +30,11 @@ describe('PwaUpdateBanner', () => {
       'status'
     );
   });
-  it('shows update banner, triggers SKIP_WAITING on reload, and can be dismissed', async () => {
+  it('shows update banner, triggers SKIP_WAITING on reload, and restores focus on dismiss', async () => {
+    const main = document.createElement('main');
+    main.id = 'main-content';
+    main.tabIndex = -1;
+    document.body.appendChild(main);
     const pwa = usePwa();
     const postMessage = vi.fn();
     pwa.setRegistration({ waiting: { postMessage } } as unknown as ServiceWorkerRegistration);
@@ -40,8 +45,10 @@ describe('PwaUpdateBanner', () => {
     expect(postMessage).toHaveBeenCalledWith({ type: 'SKIP_WAITING' });
     await wrapper.get(DISMISS).trigger('click');
     expect(wrapper.find(BANNER).exists()).toBe(false);
+    expect(document.activeElement).toBe(main);
+    main.remove();
   });
-  it('warns and disables reload when unsaved progress exists', async () => {
+  it('warns and disables reload when unsaved progress exists, then clears once saved', async () => {
     const pwa = usePwa();
     const reload = vi.fn();
     setPwaReloadHandlerForTests(reload);
@@ -52,7 +59,12 @@ describe('PwaUpdateBanner', () => {
     expect(wrapper.get(BANNER).text()).toContain('unsaved');
     expect(wrapper.get(RELOAD).attributes('disabled')).toBeDefined();
     expect(wrapper.get(BACKUP).attributes('href')).toBe('/settings#backup-restore');
+    await wrapper.get(RELOAD).trigger('click');
     expect(postMessage).not.toHaveBeenCalled();
     expect(reload).not.toHaveBeenCalled();
+    recordLocalSave(true);
+    await wrapper.vm.$nextTick();
+    expect(wrapper.find(BACKUP).exists()).toBe(false);
+    expect(wrapper.get(RELOAD).attributes('disabled')).toBeUndefined();
   });
 });

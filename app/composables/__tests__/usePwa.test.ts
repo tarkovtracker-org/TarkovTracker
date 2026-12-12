@@ -7,6 +7,7 @@ import {
 } from '@/composables/usePwa';
 import {
   acknowledgeStartupSync,
+  recordLocalSave,
   recordLocalSavePending,
   resetCloudSaveStatus,
 } from '@/stores/tarkov/progressSaveStatus';
@@ -57,6 +58,17 @@ describe('usePwa', () => {
     expect(outcome).toBe('accepted');
     expect(pwa.canInstall.value).toBe(false);
   });
+  it('clears deferred install prompt even when dismissed because beforeinstallprompt is one-shot', async () => {
+    const pwa = usePwa();
+    const { event, prompt } = makeInstallEvent('dismissed');
+    pwa.handleBeforeInstallPrompt(event);
+    expect(pwa.canInstall.value).toBe(true);
+    const outcome = await pwa.promptInstall();
+    expect(prompt).toHaveBeenCalledTimes(1);
+    expect(outcome).toBe('dismissed');
+    expect(pwa.canInstall.value).toBe(false);
+    expect(await pwa.promptInstall()).toBe('unavailable');
+  });
   it('refuses to activate waiting SW or reload when unsaved progress exists', () => {
     const pwa = usePwa();
     const reload = vi.fn();
@@ -80,6 +92,30 @@ describe('usePwa', () => {
     expect(postMessage).toHaveBeenCalledWith({ type: 'SKIP_WAITING' });
     expect(reload).not.toHaveBeenCalled();
     for (const cb of listeners.get('controllerchange') ?? []) cb();
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+  it('blocks reload on controllerchange if local save fails after SKIP_WAITING, then retries once saved', () => {
+    const pwa = usePwa();
+    const reload = vi.fn();
+    setPwaReloadHandlerForTests(reload);
+    const { waiting, postMessage } = makeRegistration();
+    pwa.setRegistration({ waiting } as unknown as ServiceWorkerRegistration);
+    expect(pwa.applyUpdate()).toBe('reloading');
+    expect(postMessage).toHaveBeenCalledWith({ type: 'SKIP_WAITING' });
+    pwa.dismissUpdate();
+    expect(pwa.showUpdateBanner.value).toBe(false);
+    recordLocalSavePending(false);
+    recordLocalSave(false, 'quota');
+    for (const cb of listeners.get('controllerchange') ?? []) cb();
+    expect(reload).not.toHaveBeenCalled();
+    expect(pwa.isApplyingUpdate.value).toBe(false);
+    expect(pwa.updateBlockedByUnsaved.value).toBe(true);
+    expect(pwa.showUpdateBanner.value).toBe(true);
+    recordLocalSave(true);
+    expect(pwa.updateBlockedByUnsaved.value).toBe(false);
+    pwa.setRegistration({ waiting: null } as unknown as ServiceWorkerRegistration);
+    expect(pwa.applyUpdate()).toBe('reloading');
+    expect(pwa.updateBlockedByUnsaved.value).toBe(false);
     expect(reload).toHaveBeenCalledTimes(1);
   });
 });

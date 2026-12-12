@@ -101,11 +101,13 @@ describe('pwaCachingPolicy', () => {
       false
     );
   });
-  it('keeps public/sw.js excluded prefixes and placeholder synchronized with the policy', () => {
+  it('keeps public/sw.js excluded prefixes and placeholders synchronized with the policy', () => {
     const swSource = readFileSync(resolve(process.cwd(), 'public/sw.js'), 'utf8');
     expect(swSource).toContain("const CACHE_VERSION = '__TT_SW_CACHE_VERSION__';");
-    for (const prefix of PWA_EXCLUDED_PATH_PREFIXES) {
-      expect(swSource).toContain(`'${prefix}'`);
-    }
+    expect(swSource).toContain('const PRECACHE_ASSETS = /*__TT_SW_PRECACHE_ASSETS__*/ [];');
+    const excludedMatch = swSource.match(/const EXCLUDED_PREFIXES = (\[[\s\S]*?\]);/);
+    const listLiteral = excludedMatch?.[1] ?? '';
+    const swExcludedPrefixes = Array.from(listLiteral.matchAll(/'([^']+)'/g), (m) => m[1]);
+    expect(swExcludedPrefixes).toEqual([...PWA_EXCLUDED_PATH_PREFIXES]);
   });
 });
