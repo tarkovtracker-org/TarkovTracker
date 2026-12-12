@@ -226,7 +226,7 @@ describe('public/sw.js runtime resilience and origin checks', () => {
     const offlineBoot = await dispatchFetch(fetchHandler, `https://tarkovtracker.org${bootAsset}`);
     expect(offlineBoot.status).toBe(200);
   });
-  it('retains the prior asset cache while old tabs remain open and deletes it when none remain', async () => {
+  it('retains prior asset caches while old tabs remain open, promotes hits, and deletes when none remain', async () => {
     const withClients = createSwHarness({
       trackStorage: true,
       cacheVersion: 'v2',
@@ -234,26 +234,36 @@ describe('public/sw.js runtime resilience and origin checks', () => {
     });
     withClients.stores.set('tt-pwa-shell-v1', new Map());
     withClients.stores.set(
+      'tt-pwa-assets-v0',
+      new Map([['https://tarkovtracker.org/_nuxt/old-v0.js', makeResponse('v0-chunk')]])
+    );
+    withClients.stores.set(
       'tt-pwa-assets-v1',
-      new Map([['https://tarkovtracker.org/_nuxt/old-route.js', makeResponse('old-chunk')]])
+      new Map([['https://tarkovtracker.org/_nuxt/old-v1.js', makeResponse('v1-chunk')]])
     );
     await dispatchLifecycle(withClients.handlers.get('activate')!, 'activate');
     expect(withClients.stores.has('tt-pwa-shell-v1')).toBe(false);
+    expect(withClients.stores.has('tt-pwa-assets-v0')).toBe(true);
     expect(withClients.stores.has('tt-pwa-assets-v1')).toBe(true);
     withClients.fetchMock.mockRejectedValueOnce(new Error('offline'));
     const hit = await dispatchFetch(
       withClients.handlers.get('fetch')!,
-      'https://tarkovtracker.org/_nuxt/old-route.js'
+      'https://tarkovtracker.org/_nuxt/old-v0.js'
     );
     expect(hit.status).toBe(200);
-    expect(hit.body).toBe('old-chunk');
+    expect(hit.body).toBe('v0-chunk');
+    expect(
+      withClients.stores.get('tt-pwa-assets-v2')?.has('https://tarkovtracker.org/_nuxt/old-v0.js')
+    ).toBe(true);
     const noClients = createSwHarness({
       trackStorage: true,
       cacheVersion: 'v2',
       windowClients: [],
     });
+    noClients.stores.set('tt-pwa-assets-v0', new Map());
     noClients.stores.set('tt-pwa-assets-v1', new Map());
     await dispatchLifecycle(noClients.handlers.get('activate')!, 'activate');
+    expect(noClients.stores.has('tt-pwa-assets-v0')).toBe(false);
     expect(noClients.stores.has('tt-pwa-assets-v1')).toBe(false);
   });
   it('only calls skipWaiting for same-origin SKIP_WAITING messages', () => {

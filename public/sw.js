@@ -129,7 +129,9 @@ function isOldAssetCache(key) {
 async function matchLegacyAssetCache(request) {
   try {
     const keys = (await caches.keys()).filter(isOldAssetCache);
-    return await findCachedMatch(keys, request);
+    const hit = await findCachedMatch(keys, request);
+    if (hit) await putBounded(ASSET_CACHE, request, hit, MAX_ASSET_ENTRIES);
+    return hit;
   } catch {
     return undefined;
   }
@@ -210,16 +212,13 @@ async function hasWindowClients() {
     return false;
   }
 }
-function retainedAssetCache(keys, hasOpenClients) {
-  if (!hasOpenClients) return null;
-  const oldAssets = keys.filter(isOldAssetCache);
-  return oldAssets.length > 0 ? oldAssets[oldAssets.length - 1] : null;
+function shouldDeleteCache(key, keep, hasOpenClients) {
+  const retainedAsset = hasOpenClients && isOldAssetCache(key);
+  return [key.startsWith(CACHE_PREFIX), !keep.has(key), !retainedAsset].every(Boolean);
 }
 function selectObsoleteCaches(keys, hasOpenClients) {
   const keep = new Set([SHELL_CACHE, ASSET_CACHE, MEDIA_CACHE]);
-  const priorAssets = retainedAssetCache(keys, hasOpenClients);
-  if (priorAssets) keep.add(priorAssets);
-  return keys.filter((key) => key.startsWith(CACHE_PREFIX) && !keep.has(key));
+  return keys.filter((key) => shouldDeleteCache(key, keep, hasOpenClients));
 }
 async function cleanupOldCaches() {
   try {
