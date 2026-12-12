@@ -137,8 +137,9 @@ export function useTaskRouteSync({
   } = storeToRefs(preferencesStore);
   const routeView = computed(() => resolveTaskRouteView(route.path));
   watch(
-    routeView,
-    (view) => {
+    // A late preference restore must not override the view selected by the URL.
+    [routeView, getTaskPrimaryView],
+    ([view]) => {
       const mapParam = getQueryString(route.query.map);
       // Entering Maps schedules a filter write as soon as the primary view changes.
       // Apply an explicit map first so that write cannot replace it with the previous selection.
