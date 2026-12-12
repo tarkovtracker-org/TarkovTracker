@@ -1387,7 +1387,7 @@
         "rep_needed": "LL{level} requires {value} reputation. You have {current}.",
         "correct_rep": "Update to {value}",
         "keep_rep": "Keep current reputation",
-        "override": "Set LL{level} manually",
+        "override": "Set LL{level}",
         "hideout_reset": "This will reset completed hideout upgrades and their parts ({count} upgrades).",
         "reputation": "Reputation",
         "track_quest_reputation": "Track reputation from completed tasks",

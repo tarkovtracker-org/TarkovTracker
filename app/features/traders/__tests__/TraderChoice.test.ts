@@ -33,7 +33,11 @@ const setQuestReputationTracking = vi.fn((_id: string, _reputation: number, enab
 const setTraderReputation = vi.fn((_id: string, value: number) => {
   mockState.reputation = value;
 });
+vi.mock('@/composables/useRouteSearchQuery', () => ({
+  useRouteSearchQuery: () => ({ searchQuery: ref('') }),
+}));
 mockNuxtImport('useI18n', () => () => ({
+  locale: ref('en'),
   t: (key: string, params?: Record<string, string | number>) =>
     [
       mockState.locale === 'en' ? key : `${mockState.locale} ${key}`,
@@ -413,12 +417,29 @@ describe('TraderChoice', () => {
     await editor.get('[data-correct]').trigger('click');
     expect(setTraderReputation).toHaveBeenCalledWith('prapor', 0.2);
     expect(setTraderLoyaltyAuto).toHaveBeenCalledWith('prapor');
+    expect(setTraderLevel).toHaveBeenCalledWith('prapor', 2, false);
+    expect(setTraderLevel.mock.invocationCallOrder[0]).toBeLessThan(
+      setTraderLoyaltyAuto.mock.invocationCallOrder[0]!
+    );
     expect(editor.text()).toContain('loyalty_calculated');
+  });
+  it('previews resets before persisting a selection matching the calculated level', async () => {
+    mockState.reputation = 0.25;
+    mockState.traderLevel = 3;
+    previewTraderLevel.mockReturnValueOnce(1);
+    const editor = createEditor();
+    await editor.get('select').setValue('2');
+    expect(editor.text()).toContain('hideout_reset 1');
+    expect(setTraderLoyaltyAuto).not.toHaveBeenCalled();
+    await editor.get('[data-manual]').trigger('click');
+    expect(setTraderLevel).toHaveBeenCalledWith('prapor', 2, false);
+    expect(setTraderLoyaltyAuto).toHaveBeenCalledWith('prapor');
   });
   it('keeps reputation and allows a temporary override without changing PMC level', async () => {
     const editor = createEditor();
     await editor.get('select').setValue('3');
     expect(editor.text()).toContain('level_needed 3 26');
+    expect(editor.text()).toContain('commerce 1,500,000');
     await editor.get('[data-manual]').trigger('click');
     expect(setTraderLevel).toHaveBeenCalledWith('prapor', 3, true);
     expect(setTraderReputation).not.toHaveBeenCalled();

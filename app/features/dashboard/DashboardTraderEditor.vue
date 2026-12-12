@@ -178,7 +178,6 @@
     const next = Number((event.target as HTMLSelectElement).value);
     if (next === level.value) return cancel();
     pending.value = next;
-    if (next === calculated.value) return resume();
     if (needsConfirmation.value) return;
     applyLevel(false);
   }
@@ -191,8 +190,9 @@
     const next = pending.value;
     if (next === null) return;
     const earned = correct ? correctToMinimum() : calculated.value;
-    if (next === earned) return resume();
+    // Hideout prerequisites read the explicitly saved tier even in automatic mode.
     tarkovStore.setTraderLevel(props.trader.id, next, next > earned);
+    if (next === earned) return resume();
     cancel();
     updated.value = true;
   }

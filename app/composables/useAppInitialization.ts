@@ -82,6 +82,7 @@ export function useAppInitialization() {
     }
     return $supabase.user.id ?? null;
   };
+  const progressReady = ref(false);
   let syncStarted = false;
   let migrationAttempted = false;
   let syncRetryTimer: ReturnType<typeof setTimeout> | null = null;
@@ -235,7 +236,10 @@ export function useAppInitialization() {
     if (isStaleInitialization(expectedUserId, expectedToken)) return;
     await runMigrationIfNeeded(expectedUserId, expectedToken);
     if (isStaleInitialization(expectedUserId, expectedToken)) return;
-    if (startedSync) void eftLogLiveSyncStore.rehydrateForSession();
+    if (startedSync) {
+      progressReady.value = true;
+      void eftLogLiveSyncStore.rehydrateForSession();
+    }
     await loadSupporterStatusIfNeeded(expectedUserId, expectedToken);
     if (isStaleInitialization(expectedUserId, expectedToken)) return;
     await recordAccountActivityIfNeeded(expectedUserId, expectedToken);
@@ -431,6 +435,7 @@ export function useAppInitialization() {
   ) {
     const reset = await resetForAuthLoss(loggedIn, prevLoggedIn, prevUserId);
     if (token === authChangeToken && reset !== false && !loggedIn) {
+      progressReady.value = true;
       void eftLogLiveSyncStore.rehydrateForSession();
     }
   }
@@ -453,6 +458,7 @@ export function useAppInitialization() {
   watch(
     () => [$supabase.user.loggedIn, $supabase.user.id] as const,
     async ([loggedIn, userId], previous) => {
+      progressReady.value = false;
       const token = ++authChangeToken;
       eftLogLiveSyncStore.suspendForSessionChange();
       const [prevLoggedIn, prevUserId] = resolvePreviousAuthState(previous);
@@ -483,4 +489,5 @@ export function useAppInitialization() {
     },
     { immediate: true }
   );
+  return progressReady;
 }

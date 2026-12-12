@@ -214,7 +214,7 @@
     );
   });
   const statusTraderIds = computed(() => {
-    if (isTraderHubTaskView.value) return [preferencesStore.getTaskTraderView];
+    if (primaryView.value === 'traders') return [preferencesStore.getTaskTraderView];
     if (primaryView.value === 'all') return traderIds.value;
     return undefined;
   });

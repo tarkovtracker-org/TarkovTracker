@@ -22,7 +22,7 @@
         }}
       </p>
       <p v-if="commerce">
-        {{ $t('page.traders.commerce', { value: commerce }) }}
+        {{ $t('page.traders.commerce', { value: commerce.toLocaleString(locale) }) }}
       </p>
       <p v-if="removals">{{ $t('page.dashboard.traders.hideout_reset', { count: removals }) }}</p>
     </div>
@@ -60,6 +60,7 @@
   </div>
 </template>
 <script setup lang="ts">
+  const { locale } = useI18n();
   defineProps<{
     pending: number;
     minimum: number;

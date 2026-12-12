@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { ref } from 'vue';
 import { traderTaskRosterKey } from '@/features/tasks/task-context';
 import TraderHub from '@/features/traders/TraderHub.vue';
-const route = { path: '/traders/tasks/', query: { trader: 'therapist' } };
+const route = { path: '/traders/tasks/', query: { trader: 'therapist', q: 'gas' } };
 mockNuxtImport('useRoute', () => () => route);
 mockNuxtImport('useRouter', () => () => ({}));
 vi.mock('@/stores/useMetadata', () => ({ useMetadataStore: () => ({}) }));
@@ -60,7 +60,13 @@ describe('Trader hub navigation', () => {
       { path: '/traders', query: { trader: 'therapist' } },
       {
         path: '/traders/tasks',
-        query: { trader: 'therapist', status: 'locked', sort: 'alphabetical', sortDir: 'asc' },
+        query: {
+          trader: 'therapist',
+          q: 'gas',
+          status: 'locked',
+          sort: 'alphabetical',
+          sortDir: 'asc',
+        },
       },
       { path: '/traders/unlocks', query: { trader: 'therapist' } },
     ]);

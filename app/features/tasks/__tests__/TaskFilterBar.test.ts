@@ -74,6 +74,7 @@ const setup = async (options: SetupOptions = {}) => {
     failed: 0,
     ...(options.statusCounts ?? {}),
   };
+  const calculateStatusCounts = vi.fn(() => statusCounts);
   const calculateTraderCounts = vi.fn(() => traderCounts);
   vi.resetModules();
   vi.doMock('@/composables/useTaskFiltering', () => ({
@@ -86,7 +87,7 @@ const setup = async (options: SetupOptions = {}) => {
         _secondaryView: string,
         hideCompletedMapObjectives = false
       ) => (hideCompletedMapObjectives ? mapTaskTotalsHideCompleted : mapTaskTotals),
-      calculateStatusCounts: () => statusCounts,
+      calculateStatusCounts,
       calculateTraderCounts,
     }),
   }));
@@ -107,7 +108,7 @@ const setup = async (options: SetupOptions = {}) => {
     }),
   }));
   const { default: TaskFilterBar } = await import('@/features/tasks/TaskFilterBar.vue');
-  return { TaskFilterBar, calculateTraderCounts, preferencesStore };
+  return { TaskFilterBar, calculateStatusCounts, calculateTraderCounts, preferencesStore };
 };
 const mountTaskFilterBar = (
   TaskFilterBar: typeof import('@/features/tasks/TaskFilterBar.vue').default,
@@ -187,6 +188,13 @@ describe('TaskFilterBar', () => {
       expect(findTraderButton(wrapper, 'Trader Three')!.text()).toContain('5');
     }
   );
+  it('counts status badges for the selected trader on the compact page', async () => {
+    const { TaskFilterBar, calculateStatusCounts } = await setup({
+      preferencesStore: { getTaskPrimaryView: 'traders', getTaskTraderView: 'trader-1' },
+    });
+    mountTaskFilterBar(TaskFilterBar, false, { compactTraderView: true });
+    expect(calculateStatusCounts).toHaveBeenCalledWith('self', ['trader-1']);
+  });
   it('switches the shown trader from the strip', async () => {
     const { TaskFilterBar, preferencesStore } = await setup({
       preferencesStore: { getTaskPrimaryView: 'graph', getTaskTraderView: 'trader-1' },
