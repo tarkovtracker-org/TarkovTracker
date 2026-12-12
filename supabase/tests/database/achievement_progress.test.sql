@@ -54,9 +54,10 @@ SELECT lives_ok($q$
 $q$, 'an older client can still save');
 SELECT is(
   (SELECT progress_data->'achievements' FROM public.user_game_mode_progress
-    WHERE user_id = auth.uid() AND game_mode = 'pvp' AND season_number = 0),
+    WHERE user_id = auth.uid() AND game_mode = 'pvp' AND season_number = 0
+      AND progress_data->'level' = '21'::jsonb),
   '{"000000000000000000000001":{"complete":true,"timestamp":1797000000000}}'::jsonb,
-  'an older client omitting achievements cannot erase them'
+  'an older client saves level 21 without erasing achievements'
 );
 
 SELECT public.sync_user_game_mode_progress('pvp', 1, NULL,
