@@ -617,6 +617,16 @@ the popup without moving the map. A pinned popup can pan the map to fit.
 
 ### Task list loading
 
+Completing, failing, unlocking or reordering a quest is not a filter change: loaded batches are
+preserved (clamped to the new length, refilling from below) instead of resetting, while a
+deliberate context change still resets to one batch. For the page's own task actions, the anchor
+card — or its nearest surviving rendered neighbour — is restored to its pre-change position;
+background/teammate updates keep their batches without moving the viewport. Restoration only
+adjusts scroll (never focus), uses the genuine scroll root when the list is height-constrained
+(otherwise the window), and never runs while a `?task=` deep link owns scrolling. See
+`app/pages/tasks.vue`, `app/features/tasks/composables/useTasksPageEffects.ts` and
+`app/features/tasks/taskListScrollAnchor.ts`.
+
 `app/composables/useInfiniteScroll.ts` loads eight-card batches only for connected, laid-out
 sentinels. Hidden/detached elements use no budget. Keep preload margin and auto-load caps.
 
