@@ -2358,6 +2358,7 @@
       "next_milestone": "Next milestone",
       "total_actions": "Tracked Actions",
       "total_actions_value": "{count} objective/item increments logged",
+      "milestones": "Milestones",
       "achievements": "Achievements",
       "achievement_search": "Search achievements",
       "achievement_remaining": "Remaining",
