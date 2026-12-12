@@ -1,5 +1,6 @@
 <template>
   <GenericCard
+    v-if="isLoggedIn || showsIncompleteRemoval"
     icon="mdi-cellphone-remove"
     icon-color="warning"
     highlight-color="warning"
@@ -9,19 +10,20 @@
   >
     <template #content>
       <div class="space-y-3 px-4 py-4 text-sm">
-        <p class="text-surface-300">{{ t('settings.device_data.description') }}</p>
-        <p class="text-surface-400">{{ t('settings.device_data.cloud_unaffected') }}</p>
-        <UButton
-          color="error"
-          variant="soft"
-          size="sm"
-          icon="i-mdi-delete-outline"
-          :disabled="!isLoggedIn"
-          data-testid="device-data-remove"
-          @click="openRemovalConfirmation"
-        >
-          {{ t('settings.device_data.remove_button') }}
-        </UButton>
+        <template v-if="isLoggedIn">
+          <p class="text-surface-300">{{ t('settings.device_data.description') }}</p>
+          <p class="text-surface-400">{{ t('settings.device_data.cloud_unaffected') }}</p>
+          <UButton
+            color="error"
+            variant="soft"
+            size="sm"
+            icon="i-mdi-delete-outline"
+            data-testid="device-data-remove"
+            @click="openRemovalConfirmation"
+          >
+            {{ t('settings.device_data.remove_button') }}
+          </UButton>
+        </template>
         <UAlert
           v-if="showsIncompleteRemoval"
           icon="i-mdi-alert-circle"

@@ -48,7 +48,7 @@
           </span>
           <span
             class="relative h-4 w-7 shrink-0 rounded-full transition-colors"
-            :class="alwaysShowNames ? 'bg-primary-500' : 'bg-surface-600'"
+            :class="alwaysShowNames ? 'bg-switch-on' : 'bg-switch-off'"
             aria-hidden="true"
           >
             <span

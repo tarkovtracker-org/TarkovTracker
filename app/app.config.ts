@@ -744,21 +744,21 @@ const uiConfig = {
       },
     ],
   },
-  // Switch/Toggle configuration - neutral off state, semantic on state
+  // A disabled or saving switch keeps its thumb position but loses its active color.
   switch: {
     slots: {
-      base: 'data-[state=unchecked]:bg-surface-600 focus-visible:ring-primary-500 focus-visible:ring-offset-surface-900 focus-visible:ring-2 focus-visible:ring-offset-2 focus:outline-none',
+      base: 'data-[state=unchecked]:bg-switch-off focus-visible:ring-primary-500 focus-visible:ring-offset-surface-900 focus-visible:ring-2 focus-visible:ring-offset-2 focus:outline-none',
+      thumb: 'bg-white',
     },
     variants: {
       color: {
-        primary: {
-          base: 'data-[state=checked]:bg-primary-500 focus-visible:outline-primary-500',
-        },
         success: {
-          base: 'data-[state=checked]:bg-success-500 focus-visible:outline-success-500',
+          base: 'data-[state=checked]:bg-switch-on',
         },
-        neutral: {
-          base: 'data-[state=checked]:bg-surface-400 focus-visible:outline-surface-400',
+      },
+      disabled: {
+        true: {
+          base: 'data-[state=checked]:bg-switch-disabled data-[state=unchecked]:bg-switch-disabled',
         },
       },
     },

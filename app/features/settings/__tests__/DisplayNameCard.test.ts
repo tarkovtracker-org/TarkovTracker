@@ -111,6 +111,16 @@ describe('DisplayNameCard', () => {
     expect(wrapper.find('input[name="pvp-display-name"]').exists()).toBe(true);
     expect(wrapper.find('input[name="pve-display-name"]').exists()).toBe(true);
   });
+  it('puts active mode controls before names and distinguishes each save action', () => {
+    const wrapper = createWrapper();
+    const sections = wrapper.findAll('section');
+    expect(sections[0]?.attributes('aria-labelledby')).toBe('settings-active-mode');
+    const labels = wrapper
+      .findAll('form button')
+      .map((button) => button.attributes('aria-labelledby'));
+    expect(labels[0]).toContain('pvp');
+    expect(labels[1]).toContain('pve');
+  });
   it('saves the PvP display name and shows a success toast', async () => {
     const wrapper = createWrapper();
     await wrapper.find('input[name="pvp-display-name"]').setValue('NewPvP');

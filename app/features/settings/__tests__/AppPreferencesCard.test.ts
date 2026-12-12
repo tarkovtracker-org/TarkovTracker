@@ -131,6 +131,9 @@ describe('AppPreferencesCard', () => {
       'button[aria-labelledby="settings-antifandom-label"]'
     );
     expect(privacy.element.disabled).toBe(true);
+    expect(wrapper.get('#' + privacy.attributes('aria-describedby')).text()).toBe(
+      'settings.general.privacy_login'
+    );
     await wiki.trigger('click');
     expect(setters.setWikiUseAntifandom).toHaveBeenCalledWith(false);
   });
@@ -143,6 +146,9 @@ describe('AppPreferencesCard', () => {
         'button[aria-labelledby="settings-privacy-mode-label"]'
       );
       expect(privacy.element.disabled).toBe(false);
+      expect(wrapper.get('#' + privacy.attributes('aria-describedby')).text()).toBe(
+        'settings.general.privacy_mode_hint'
+      );
       await privacy.trigger('click');
       expect(setters.setStreamerMode).toHaveBeenCalledWith(true);
       expect(privacy.element.disabled).toBe(true);

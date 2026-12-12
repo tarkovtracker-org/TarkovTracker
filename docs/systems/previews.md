@@ -95,15 +95,16 @@ reusable service token never enters the instrumented browser or API client.
 
 ### Result contract
 
-| Situation                                                          | `Preview Result`                           |
-| ------------------------------------------------------------------ | ------------------------------------------ |
-| Validation running, deployable draft, fork awaiting approval       | pending, with reason                       |
-| Preview-required PR has successful CI but no dispatch yet          | pending, waiting for a maintainer request  |
-| Successful CI and a change set with no deployable paths            | success: not applicable                    |
-| Current deployment and smoke tests succeed                         | success, with digest/profile marker        |
-| Validation, artifact verification, deployment, or smoke tests fail | failure                                    |
-| Revision or attempt becomes obsolete                               | no success is published for that candidate |
-| PR candidate: main moves after upload, head and CI attempt current | failure: rebuild on current main           |
+| Situation                                                          | `Preview Result`                                             |
+| ------------------------------------------------------------------ | ------------------------------------------------------------ |
+| Validation running, deployable draft, fork awaiting approval       | pending, with reason                                         |
+| Preview-required PR has successful CI but no dispatch yet          | pending, waiting for a maintainer request                    |
+| Successful CI and a change set with no deployable paths            | success: not applicable                                      |
+| Current deployment and smoke tests succeed                         | success, with digest/profile marker                          |
+| Validation, artifact verification, deployment, or smoke tests fail | failure                                                      |
+| Revision or attempt becomes obsolete                               | no success is published for that candidate                   |
+| Automatic readiness preview, main advances after upload            | success if the verified snapshot and smoke checks still pass |
+| Other PR previews, main moves after upload                         | failure requiring a rebuild on current main                  |
 
 Statuses target only the validated head SHA, for pull requests and standalone branch previews
 alike, so GitHub shows one required result. They never target the controller's default-branch SHA
@@ -115,13 +116,13 @@ instead requires the head to contain current main). The status links to the cont
 records action, revision, digest, deployment URL, and validation-to-preview duration.
 Artifact claims still bind to the test merge. When GitHub has not computed it yet, the controller
 retries and leaves the required result pending. A regenerated test merge is the same candidate only
-when both commits have the current base and head as parents and identical trees. A dispatched branch
+when both commits have the same ordered parents and identical trees. A dispatched branch
 build associated with a PR can satisfy that PR only if its Git tree matches the test-merge tree
 and its base is current main, including when the change set has no deployable paths. The comparison is
 repeated before deployment and final success. An hourly state-only reconciliation re-evaluates a head
-with no result, or whose latest result is pending only because the test merge was not ready or the
-CI Result read was missing or unfinished, once GitHub has computed the test merge; other pending reasons are
-left alone. A `CI Result` check without a completed conclusion stays pending instead of failing.
+with no result or a pending result caused by a missing test merge, an unfinished or missing CI Result,
+or the former automatic readiness check reporting that main advanced. It waits for GitHub to compute
+the test merge and leaves other pending reasons alone. A `CI Result` check without a completed conclusion stays pending instead of failing.
 Because the hourly reconciliation covers only PR heads, the CI `workflow_run` evaluation of a
 completed, successful PR or merge-group run re-reads a missing or unfinished `CI Result` check
 after 3, 6 and 12 seconds before publishing pending; such a read is a stale checks-API response.
@@ -156,25 +157,21 @@ still needs current revision evidence.
 - Every manifest field is a claim: repository, pull request, head SHA, base SHA, checked-out
   test-merge SHA, tree SHA, run id, run attempt, build-profile version, preview branch, app URL,
   and digest are compared with live GitHub state and the recomputed digest before planning and
-  again immediately before upload. A superseded attempt, moved head, moved base, or test merge
-  with different parents or tree cannot deploy, and a late success is not published for an obsolete
-  candidate. When a newer event owns the head (a push, close, draft, retarget or CI rerun), the
-  late run publishes nothing. Otherwise a PR candidate whose interim status is still the head's
-  newest result reports the staleness. If live main differs from the main the upload verified, no
-  PR event follows and the run's artifact can never match the new test merge, so it publishes a
-  final failure asking for a rebuild on current main. If main is unchanged, the test merge was only
-  briefly unavailable, so the result stays pending under the test-merge retry reason that the
-  hourly reconciliation re-plans. Merge-group entries and standalone branch candidates keep
-  publishing nothing. A regenerated test merge with the same parents and tree is the same
-  candidate.
-  A `pull_request` build checks out the test merge, so its tree claim must equal the current test
-  merge's tree (not the head commit's, which differs whenever the branch is behind its base); push
-  and dispatched branch builds claim the tree of the commit the run built. The PR API's base SHA can
-  remain its original snapshot after main advances. That snapshot still binds the run/manifest
-  claims; integration proof instead reads live `heads/main` and requires the current GitHub test
-  merge's ordered parents to be exactly `[live main, PR head]`. The artifact's checked-out merge
-  must have those same parents and tree. This proof is repeated before upload, even when GitHub
-  reports the same test-merge SHA, so advancing main invalidates an older plan.
+  again immediately before upload. Automatic readiness for ordinary same-repository PRs binds
+  the CI attempt and artifact to the PR head and CI base snapshot. At planning GitHub must
+  identify the test merge, with exactly two ordered parents (main revision, PR head) and the
+  artifact's tree. The first parent must equal live main or be a proven ancestor via GitHub's
+  commit comparison. The controller pins this merge and tree through upload and final publication.
+  A later merge on main alone does not require a branch sync. Missing ancestry proof, a changed
+  head, superseded attempt, retarget, or changed tree cannot authorize upload. If GitHub has
+  already replaced the test merge before planning, the artifact still needs equivalent parents
+  and tree. Queue validation always uses live main and only reuses an identical tree.
+- Commands, forks and independent dispatches associated with a PR retain live-main validation.
+  Standalone branch previews bind to their own revision. If main moves after
+  a live-main PR upload, the controller reports failure while it owns the latest status. A temporarily
+  missing test merge on unchanged main is retried through hourly reconciliation. Newer head,
+  close, draft, retarget and CI rerun events own their results. Branch builds claim the tree of
+  the commit the run built.
 - Automatic state refresh uses the latest CI run for the candidate head and branch. A delayed
   completion from an older run does not overwrite the current preview status, including for forks.
 - Archives are parsed from the central directory before extraction; symbolic links, special
@@ -226,7 +223,7 @@ still needs current revision evidence.
   by a later stop.
   Readiness dispatches instead carry `authorization=readiness` and the selected `ci_attempt`.
   Immediately before upload the controller rechecks the stop barrier, open/non-draft status,
-  same repository, exact planned head/base, current main, latest successful PR CI and its
+  same repository, exact planned head and CI base, main ancestry, latest successful PR CI and its
   attempt-specific `CI Result` job. Readiness cannot fall back to independent dispatch authority.
   GitHub can suppress metadata events generated by `GITHUB_TOKEN`; automation must retain its
   existing explicit trusted dispatch fallback. No new credentials are needed.
