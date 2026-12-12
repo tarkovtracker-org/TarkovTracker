@@ -652,7 +652,10 @@ preference. Hydration discards legacy `taskCardDensity` values, including comfor
 database column for older clients; this UI change requires no column removal or data rewrite.
 
 Collapse-by-default and hide-rewards remain independent preferences, both off by default.
-Collapse-by-default applies to list cards; map cards start expanded. Matching deep links expand
+Collapse-by-default applies to list cards. Map cards start expanded. With two or more listed tasks,
+**Collapse all** folds the current filtered list, including later batches. **Expand all** opens
+the list when every card is collapsed. Hidden sections and the map panel stay unchanged. Individual
+chevrons still work. Card state resets on map, view or mode changes. Matching deep links expand
 their card. If a linked quest is absent from the current mode's catalog, the Tasks page explains
 why and offers to switch to any mode where the quest ID matches. The link stays active until
 the quest opens or the player dismisses the notice.

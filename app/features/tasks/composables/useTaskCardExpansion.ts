@@ -3,6 +3,7 @@ type ComputedRefLike<T> = Readonly<{ value: T }>;
 type TaskCardExpansionInputs = {
   taskId: () => string;
   onMapView: ComputedRefLike<boolean>;
+  collapsedMapTasks?: Set<string>;
   collapseByDefault: () => boolean;
   hideTaskRewards: () => boolean;
   routeTaskId: () => string | undefined;
@@ -15,6 +16,7 @@ export type UseTaskCardExpansionReturn = {
 export function useTaskCardExpansion({
   taskId,
   onMapView,
+  collapsedMapTasks,
   collapseByDefault,
   hideTaskRewards,
   routeTaskId,
@@ -32,11 +34,18 @@ export function useTaskCardExpansion({
   watch(isDeepLinkedTask, (linked) => {
     if (linked) taskToggle.value = true;
   });
-  const taskExpanded = computed(() => {
-    return taskToggle.value;
-  });
+  const mapCards = computed(() => (onMapView.value ? collapsedMapTasks : undefined));
+  const taskExpanded = computed(() =>
+    mapCards.value ? !mapCards.value.has(taskId()) : taskToggle.value
+  );
   const toggleTaskVisibility = () => {
-    taskToggle.value = !taskToggle.value;
+    const cards = mapCards.value;
+    if (!cards) {
+      taskToggle.value = !taskToggle.value;
+      return;
+    }
+    if (taskExpanded.value) cards.add(taskId());
+    else cards.delete(taskId());
   };
   return { rewardsHidden, taskExpanded, toggleTaskVisibility };
 }

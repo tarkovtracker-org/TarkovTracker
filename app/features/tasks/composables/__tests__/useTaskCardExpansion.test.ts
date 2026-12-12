@@ -16,6 +16,7 @@ const createExpansionHarness = (options: {
   routeTaskId?: string;
   onMapView?: boolean;
   ownTaskId?: string;
+  collapsedMapTasks?: Set<string>;
 }): ExpansionHarness => {
   const collapseDefault = ref(options.collapseDefault ?? false);
   const hideTaskRewards = ref(options.hideTaskRewards ?? false);
@@ -24,6 +25,7 @@ const createExpansionHarness = (options: {
   const expansion = useTaskCardExpansion({
     taskId: () => options.ownTaskId ?? 'task-1',
     onMapView,
+    collapsedMapTasks: options.collapsedMapTasks,
     collapseByDefault: () => collapseDefault.value,
     hideTaskRewards: () => hideTaskRewards.value,
     routeTaskId: () => routeTaskId.value,
@@ -105,6 +107,23 @@ describe('useTaskCardExpansion', () => {
     await nextTick();
     expect(state.taskExpanded.value).toBe(false);
     state.setCollapseDefault(false);
+    await nextTick();
+    expect(state.taskExpanded.value).toBe(true);
+  });
+  it('shares map expansion across batches and individual toggles without affecting list defaults', async () => {
+    const collapsedMapTasks = ref(new Set(['task-1', 'task-2'])).value;
+    const state = createExpansionHarness({ onMapView: true, collapsedMapTasks });
+    expect(state.taskExpanded.value).toBe(false);
+    state.toggleTaskVisibility();
+    expect(collapsedMapTasks.has('task-1')).toBe(false);
+    expect(collapsedMapTasks.has('task-2')).toBe(true);
+    state.toggleTaskVisibility();
+    expect(collapsedMapTasks.has('task-1')).toBe(true);
+    collapsedMapTasks.clear();
+    expect(state.taskExpanded.value).toBe(true);
+    collapsedMapTasks.add('task-1');
+    expect(state.taskExpanded.value).toBe(false);
+    state.setOnMapView(false);
     await nextTick();
     expect(state.taskExpanded.value).toBe(true);
   });

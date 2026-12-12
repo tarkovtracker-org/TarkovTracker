@@ -355,7 +355,7 @@
   import QuestObjectives from '@/features/tasks/QuestObjectives.vue';
   import QuestObjectivesPlaceholder from '@/features/tasks/QuestObjectivesPlaceholder.vue';
   import { formatExpectedStatuses } from '@/features/tasks/requirement-format';
-  import { impactEligibleTaskIdsKey } from '@/features/tasks/task-context';
+  import { collapsedMapTasksKey, impactEligibleTaskIdsKey } from '@/features/tasks/task-context';
   import {
     COMPACT_REQUIREMENT_LIMIT,
     getRequiredTaskStatuses,
@@ -743,6 +743,7 @@
   const { rewardsHidden, taskExpanded, toggleTaskVisibility } = useTaskCardExpansion({
     taskId: () => props.task.id,
     onMapView,
+    collapsedMapTasks: inject(collapsedMapTasksKey, undefined),
     collapseByDefault: () => preferencesStore.getTaskCollapseDefault,
     hideTaskRewards: () => preferencesStore.getHideTaskRewards,
     routeTaskId: () => getQueryString(route.query.task),

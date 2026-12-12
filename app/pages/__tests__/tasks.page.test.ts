@@ -881,6 +881,25 @@ describe('tasks page', () => {
     await toggleButton.trigger('click');
     expect(preferencesStoreMock.setHideCompletedMapObjectives).toHaveBeenCalledWith(false);
   });
+  it('collapses and expands the map task list independently of the map panel', async () => {
+    visibleTasksRef.value = [mapTask, globalTask];
+    preferencesStoreMock.getTaskPrimaryView = 'maps';
+    preferencesStoreMock.getTaskMapView = 'map-1';
+    await mountPage();
+    const toggle = wrapper.get('[data-testid="map-task-expansion"]');
+    expect(toggle.text()).toContain('page.tasks.collapse_all');
+    await toggle.trigger('click');
+    expect(toggle.text()).toContain('page.tasks.expand_all');
+    expect(wrapper.get('[data-testid="map-panel-toggle"]').attributes('aria-expanded')).toBe(
+      'true'
+    );
+    await toggle.trigger('click');
+    expect(toggle.text()).toContain('page.tasks.collapse_all');
+    visibleTasksRef.value = [mapTask];
+    await vi.waitFor(() =>
+      expect(wrapper.find('[data-testid="map-task-expansion"]').exists()).toBe(false)
+    );
+  });
   it('expands the map panel by default on the map view', async () => {
     preferencesStoreMock.getTaskPrimaryView = 'maps';
     preferencesStoreMock.getTaskMapView = 'map-1';
