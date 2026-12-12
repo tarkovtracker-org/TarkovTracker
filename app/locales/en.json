@@ -2364,7 +2364,7 @@
       "achievement_empty": "No achievements match these filters.",
       "achievement_error": "Couldn’t load achievements.",
       "achievement_loading": "Loading achievements…",
-      "achievement_wiki": "Open {name} on the wiki",
+      "achievement_percentage": "{percentage} of players earned this achievement (adjusted by tarkov.dev)",
       "achievement_dev": "Open {name} on tarkov.dev",
       "achievement_mode": "Switch your active game mode to edit these achievements.",
       "achievements_subtitle": "Major progression checkpoints",

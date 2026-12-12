@@ -45,13 +45,20 @@ describe('neutral catalogs', () => {
       imageLink: `https://assets.tarkov.dev/achievement-${id}-icon.webp`,
       hidden: true,
       normalizedRarity: 'rare',
+      playersCompletedPercent: 2.13,
+      adjustedPlayersCompletedPercent: 4.32,
     };
     const options = upstream({
       'https://json.tarkov.dev/pve/tasks': {
         data: {
           achievements: {
             [id]: raw,
-            [secondId]: { ...raw, id: secondId, imageLink: 'https://example.com/unsafe.webp' },
+            [secondId]: {
+              ...raw,
+              id: secondId,
+              adjustedPlayersCompletedPercent: 101,
+              imageLink: 'https://example.com/unsafe.webp',
+            },
             invalid: raw,
           },
         },
@@ -81,6 +88,7 @@ describe('neutral catalogs', () => {
         id,
         name: 'Localized title',
         description: 'English description',
+        adjustedPlayersCompletedPercent: 4.32,
         imageLink: raw.imageLink,
         hidden: true,
         rarity: 'rare',
