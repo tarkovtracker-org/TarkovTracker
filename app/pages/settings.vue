@@ -51,7 +51,7 @@
                         : 'text-surface-300 hover:bg-surface-800/80 hover:text-surface-100'
                     "
                     role="tab"
-                    :aria-controls="item.value"
+                    :aria-controls="mountedPanelId(item.value)"
                     :aria-selected="activeTab === item.value"
                     :tabindex="desktopTabIndex(item.value)"
                     :aria-current="activeTab === item.value ? 'page' : undefined"
@@ -408,6 +408,7 @@
     element.tabIndex = -1;
     element.focus({ preventScroll: true });
   };
+  const mountedPanelId = (tab: SettingsTabId) => (visitedTabs[tab] ? tab : undefined);
   const desktopTabIndex = (tab: SettingsTabId) => (activeTab.value === tab ? 0 : -1);
   const edgeIndex = { first: 0, last: -1 } as const;
   const moveDesktopTab = (event: KeyboardEvent, step: -1 | 1 | 'first' | 'last') => {

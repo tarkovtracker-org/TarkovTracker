@@ -95,15 +95,11 @@
             <p :id="privacyModeLabelId" class="text-surface-200 text-sm font-semibold">
               {{ $t('settings.general.privacy_mode', 'Privacy Mode') }}
             </p>
-            <p v-if="!isLoggedIn" class="text-surface-400 text-sm">
-              {{ $t('settings.general.privacy_login') }}
-            </p>
-            <p v-else class="text-surface-400 text-sm">
+            <p id="settings-privacy-mode-hint" class="text-surface-400 text-sm">
               {{
-                $t(
-                  'settings.general.privacy_mode_hint',
-                  "Hides sensitive information while you're streaming."
-                )
+                isLoggedIn
+                  ? $t('settings.general.privacy_mode_hint')
+                  : $t('settings.general.privacy_login')
               }}
             </p>
           </div>
@@ -111,6 +107,7 @@
             class="shrink-0"
             :model-value="streamerMode"
             :aria-labelledby="privacyModeLabelId"
+            aria-describedby="settings-privacy-mode-hint"
             :disabled="!isLoggedIn || streamerModeCooldown"
             @update:model-value="handleStreamerModeToggle"
           />

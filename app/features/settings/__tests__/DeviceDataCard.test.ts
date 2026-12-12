@@ -63,11 +63,18 @@ vi.mock('@/utils/logger', () => ({
 }));
 mockNuxtImport('useToast', () => () => ({ add: toastAdd }));
 mockNuxtImport('useNuxtApp', () => () => ({ $supabase: { user: reactiveUser } }));
-const mountCard = async () => {
-  const { default: Card } = await import('@/features/settings/DeviceDataCard.vue');
+const mountCard = async (withAccount = false) => {
+  const { default: Card } = withAccount
+    ? await import('@/features/settings/SettingsAccountPanel.vue')
+    : await import('@/features/settings/DeviceDataCard.vue');
   return mount(Card, {
     global: {
+      mocks: { $supabase: { user: reactiveUser }, $t: (key: string) => key },
       stubs: {
+        ProfileSharingCard: true,
+        DiscordLinkCard: true,
+        AccountDeletionCard: true,
+        LoginRequiredAlert: { template: '<div data-testid="guest-login" />' },
         GenericCard: { template: '<section><slot name="content" /></section>' },
         UModal: {
           props: ['open'],
@@ -308,12 +315,13 @@ describe('DeviceDataCard', () => {
       reactiveUser.loggedIn = false;
       return true;
     });
-    const wrapper = await mountCard();
+    const wrapper = await mountCard(true);
     await wrapper.get('[data-testid="device-data-remove"]').trigger('click');
     await wrapper.get('[data-testid="device-data-confirm"]').trigger('click');
     await flushPromises();
     expect(wrapper.find('[data-testid="device-data-remove"]').exists()).toBe(false);
     expect(wrapper.find('[data-testid="device-data-remove-incomplete"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="guest-login"]').exists()).toBe(true);
     toastAdd.mockClear();
     // The retry runs the real owner-scoped removal for the captured owner, not the signed-in one.
     await wrapper.get('[data-testid="device-data-retry-removal"]').trigger('click');

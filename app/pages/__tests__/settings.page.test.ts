@@ -424,14 +424,13 @@ describe('settings page', () => {
       expect(wrapper.find('[data-testid="account-deletion-card"]').exists()).toBe(true);
       expect(wrapper.find('#progression').exists()).toBe(false);
     });
-    it('offers one account sign-in and retains device cleanup recovery for guests', async () => {
+    it('offers one account sign-in for guests', async () => {
       configureMockState({ routeHash: '#account' });
       const wrapper = await mountSuspended(SettingsPage, { global: globalConfig });
       expect(wrapper.findAll('[data-testid="login"]')).toHaveLength(1);
       expect(wrapper.get('[data-testid="login"]').attributes('href')).toBe('/settings#account');
       expect(wrapper.find('[data-testid="profile-sharing-card"]').exists()).toBe(false);
       expect(wrapper.find('[data-testid="discord"]').exists()).toBe(false);
-      expect(wrapper.find('[data-testid="device-data"]').exists()).toBe(true);
     });
     it.each([
       ['#task-display', 'preferences'],
@@ -450,15 +449,64 @@ describe('settings page', () => {
             .exists()
         ).toBe(true);
     });
+    it('matches translated labels and descriptions and focuses the chosen card after closing', async () => {
+      const wrapper = await mountSuspended(SettingsPage, {
+        global: {
+          ...globalConfig,
+          stubs: {
+            ...defaultGlobalStubs,
+            SettingsFinder: false,
+            UModal: {
+              emits: ['after:leave'],
+              template:
+                '<div><slot name="body" /><button data-testid="leave" @click="$emit(&quot;after:leave&quot;)" /></div>',
+            },
+            UCommandPalette: {
+              props: ['groups', 'searchTerm'],
+              emits: ['update:searchTerm'],
+              template: `<div>
+              <input data-testid="find" :value="searchTerm" @input="$emit('update:searchTerm', $event.target.value)" />
+              <div v-for="group in groups" :key="group.id">
+                <button v-for="item in group.items" :key="item.label" data-testid="result" @click="item.onSelect()">{{item.label}}</button>
+              </div>
+            </div>`,
+            },
+          },
+        },
+      });
+      const search = wrapper.get('[data-testid="find"]');
+      await search.setValue('  ZOOM   common ');
+      const results = wrapper.findAll('[data-testid="result"]');
+      expect(results.map((result) => result.text())).toEqual(['common.maps']);
+      const card = document.createElement('div');
+      card.scrollIntoView = vi.fn();
+      const focus = vi.spyOn(card, 'focus');
+      vi.spyOn(document, 'getElementById').mockReturnValue(card);
+      mockFns.routerReplace.mockClear();
+      mockFns.routerReplace.mockImplementationOnce(({ hash }) => {
+        mockState.routeHash = hash;
+      });
+      await results[0]!.trigger('click');
+      expect(mockFns.routerReplace).not.toHaveBeenCalled();
+      await wrapper.get('[data-testid="leave"]').trigger('click');
+      await flushPromises();
+      expect(mockFns.routerReplace).toHaveBeenCalledWith({ hash: '#map-settings', query: {} });
+      expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+      expect(wrapper.findAll('[data-testid="result"]').length).toBeGreaterThan(8);
+    });
     it('moves the desktop tab stop across groups and wraps at the ends', async () => {
       const wrapper = await mountSuspended(SettingsPage, { global: globalConfig });
       const nav = wrapper.get('[role="tablist"][aria-orientation="vertical"]');
       const first = nav.get('[data-testid="desktop-tab-progression"]');
       expect(first.attributes('aria-selected')).toBe('true');
       expect(first.attributes('aria-controls')).toBe('progression');
+      expect(
+        nav.get('[data-testid="desktop-tab-streamer-tools"]').attributes('aria-controls')
+      ).toBeUndefined();
       await first.trigger('keydown', { key: 'ArrowUp' });
       const last = nav.get('[data-testid="desktop-tab-streamer-tools"]');
       expect(last.attributes('aria-selected')).toBe('true');
+      expect(last.attributes('aria-controls')).toBe('streamer-tools');
       expect(first.attributes('tabindex')).toBe('-1');
       expect(nav.findAll('[role="tab"][tabindex="0"]')).toHaveLength(1);
       await last.trigger('keydown', { key: 'ArrowDown' });

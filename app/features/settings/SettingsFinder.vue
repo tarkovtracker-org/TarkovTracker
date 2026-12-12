@@ -143,11 +143,11 @@
   ]);
   // Match every word against the translated labels before Enter selects an item.
   const groups = computed(() => {
-    const words = query.value.toLocaleLowerCase().trim().split(/\s+/);
+    const words = query.value.toLowerCase().trim().split(/\s+/);
     return sections.value.map((group) => ({
       ...group,
       items: group.items.filter((item) => {
-        const text = [item.label, item.description].join(' ').toLocaleLowerCase();
+        const text = [item.label, item.description].join(' ').toLowerCase();
         return words.every((word) => text.includes(word));
       }),
     }));
