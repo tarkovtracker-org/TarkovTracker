@@ -11,19 +11,13 @@
     <ClientOnly>
       <WinterSnow v-if="appStore.winterEnabled" />
       <NavDrawer />
-      <AppBar
-        class="left-(--shell-mobile-left) min-[960px]:left-(--shell-appbar-left) motion-safe:min-[960px]:transition-[left] motion-safe:min-[960px]:duration-300 motion-safe:min-[960px]:ease-in-out"
-        :style="{
-          '--shell-mobile-left': SHELL_DRAWER_COLLAPSED_WIDTH,
-          '--shell-appbar-left': mainMarginLeft,
-        }"
-      />
+      <AppBar :style="{ left: mainMarginLeft }" />
     </ClientOnly>
     <!-- Main content area -->
     <main
       id="main-content"
       tabindex="-1"
-      class="relative z-0 flex flex-1 flex-col pt-(--shell-bar-h) transition-all duration-300 ease-in-out"
+      class="relative z-0 flex flex-1 flex-col pt-(--shell-bar-h)"
       :style="{
         marginLeft: mainMarginLeft,
       }"
@@ -79,12 +73,12 @@
   onMounted(() => {
     isMounted.value = true;
   });
-  const drawerExpanded = computed(() =>
-    belowMd.value ? appStore.mobileDrawerExpanded : !appStore.drawerRail
-  );
   const mainMarginLeft = computed(() => {
     if (!isMounted.value) return 'var(--shell-w)';
-    return drawerExpanded.value ? SHELL_DRAWER_EXPANDED_WIDTH : SHELL_DRAWER_COLLAPSED_WIDTH;
+    // The expanded mobile drawer overlays the page, leaving the icon rail's offset in place.
+    return belowMd.value || appStore.drawerRail
+      ? SHELL_DRAWER_COLLAPSED_WIDTH
+      : SHELL_DRAWER_EXPANDED_WIDTH;
   });
   useHead(
     computed(() => ({

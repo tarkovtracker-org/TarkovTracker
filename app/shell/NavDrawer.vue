@@ -16,7 +16,7 @@
   </Transition>
   <nav
     :aria-label="t('navigation_drawer.main_navigation')"
-    class="bg-sidebar shadow-nav-drawer fixed inset-y-0 left-0 z-50 flex flex-col border-r transition-all duration-300"
+    class="bg-sidebar shadow-nav-drawer fixed inset-y-0 left-0 z-50 flex flex-col border-r transition-colors duration-300"
     :class="modeBorderClass"
     :style="{ width: sidebarWidth }"
   >
@@ -29,10 +29,7 @@
         class="group relative mt-1 flex shrink-0 flex-col items-center px-3 py-1.5 transition-opacity hover:opacity-90"
       >
         <WinterForest v-if="appStore.winterEnabled && !isCollapsed" />
-        <div
-          :class="isCollapsed ? 'w-8' : 'w-32.5'"
-          class="relative mx-auto transition-all duration-200"
-        >
+        <div :class="isCollapsed ? 'w-8' : 'w-32.5'" class="relative mx-auto">
           <div
             v-if="isCollapsed"
             class="bg-primary-500/15 ring-primary-400/30 mx-auto flex h-8 w-8 items-center justify-center rounded-md ring-1"
@@ -103,10 +100,7 @@
     }
     return appStore.drawerRail;
   });
-  const sidebarWidth = computed(() => {
-    if (belowMd.value) {
-      return mobileExpanded.value ? SHELL_DRAWER_EXPANDED_WIDTH : SHELL_DRAWER_COLLAPSED_WIDTH;
-    }
-    return appStore.drawerRail ? SHELL_DRAWER_COLLAPSED_WIDTH : SHELL_DRAWER_EXPANDED_WIDTH;
-  });
+  const sidebarWidth = computed(() =>
+    isCollapsed.value ? SHELL_DRAWER_COLLAPSED_WIDTH : SHELL_DRAWER_EXPANDED_WIDTH
+  );
 </script>
