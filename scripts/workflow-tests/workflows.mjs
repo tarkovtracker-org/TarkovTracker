@@ -751,7 +751,7 @@ test('workflow suppresses exactly the covered jobs and verifies the evidence aga
   );
   assert.match(
     jobBlock(yaml, 'ci-result'),
-    /MAIN_EVIDENCE: \$\{\{ steps\.confirm\.outputs\.evidence \}\}/
+    /MAIN_EVIDENCE: \$\{\{ needs\.confirmation\.outputs\.evidence \}\}/
   );
 });
 const sha = 'a'.repeat(40),
@@ -841,11 +841,13 @@ test('the aggregate rejects a superseded attempt and lookup errors select a full
     ['evidence', '42:1'],
     ['evidence', '42:1'],
   ]);
-  await assert.rejects(confirmEvidence(f, '42:2'), /evidence changed/);
+  f.run.run_attempt = 2;
+  for (const job of f.jobs) job.run_attempt = 2;
+  await assert.rejects(confirmEvidence(f, '42:1'), /evidence changed/);
   f.github.paginate = async () => {
     throw new Error('quota');
   };
   await selectEvidence(f);
   assert.equal(outputs.length, 2);
-  await assert.rejects(confirmEvidence(f, '42:1'), /quota/);
+  await assert.rejects(confirmEvidence(f, '42:2'), /quota/);
 });

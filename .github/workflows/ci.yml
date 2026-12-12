@@ -415,13 +415,36 @@ jobs:
       actions: read
       contents: read
       security-events: write
+  confirmation:
+    name: Confirm main queue evidence
+    needs: [changes, test]
+    if: github.event_name == 'push' && needs.changes.outputs.main_evidence != ''
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      evidence: ${{ steps.confirm.outputs.evidence }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Recheck the exact queue attempt before accepting skipped jobs
+        id: confirm
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          EXPECTED_QUEUE_RUN: ${{ needs.changes.outputs.main_evidence }}
+        with:
+          script: |
+            const { confirmEvidence } = await import(`${process.env.GITHUB_WORKSPACE}/scripts/preview/main-reuse.mjs`);
+            await confirmEvidence({ github, context, core }, process.env.EXPECTED_QUEUE_RUN);
   ci-result:
     concurrency:
       group: ci-result-${{ github.event_name == 'workflow_dispatch' && 'publication' || github.run_id }}
       queue: max
       cancel-in-progress: false
     permissions:
-      actions: read
       contents: read
       pull-requests: read
       statuses: write
@@ -430,6 +453,7 @@ jobs:
     needs:
       [
         changes,
+        confirmation,
         fallow,
         lint-format,
         typecheck,
@@ -453,22 +477,22 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
           node-version-file: .nvmrc
-      - name: Recheck the exact queue attempt before accepting skipped jobs
-        if: github.event_name == 'push' && needs.changes.outputs.main_evidence != ''
-        id: confirm
-        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+      # Keep the validation job inventory compatible with the current trusted aggregator.
+      # Only the proof job is separate. Unknown validation dependencies still fail closed.
+      - name: Verify confirmation outcome and separate validation jobs
+        id: checks
         env:
-          EXPECTED_QUEUE_RUN: ${{ needs.changes.outputs.main_evidence }}
-        with:
-          script: |
-            const { confirmEvidence } = await import(`${process.env.GITHUB_WORKSPACE}/scripts/preview/main-reuse.mjs`);
-            await confirmEvidence({ github, context, core }, process.env.EXPECTED_QUEUE_RUN);
+          ALL_NEEDS: ${{ toJSON(needs) }}
+          EXPECTED_CONFIRMATION: ${{ github.event_name == 'push' && needs.changes.outputs.main_evidence != '' && 'success' || 'skipped' }}
+        run: |
+          jobs=$(jq -ce 'select(.confirmation.result == env.EXPECTED_CONFIRMATION) | del(.confirmation)' <<< "$ALL_NEEDS")
+          echo "jobs=$jobs" >> "$GITHUB_OUTPUT"
       - name: Require all selected jobs to succeed
         id: validation
         env:
-          MAIN_EVIDENCE: ${{ steps.confirm.outputs.evidence }}
+          MAIN_EVIDENCE: ${{ needs.confirmation.outputs.evidence }}
           VALIDATION_PLAN: ${{ needs.changes.outputs.plan }}
-          CI_NEEDS: ${{ toJSON(needs) }}
+          CI_NEEDS: ${{ steps.checks.outputs.jobs }}
         run: node scripts/ci/check-ci-result.mjs
       - name: Report dispatched CI to branch rules
         if: always() && github.event_name == 'workflow_dispatch'

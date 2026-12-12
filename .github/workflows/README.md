@@ -22,8 +22,8 @@ Automated CI/CD and maintenance workflows for TarkovTracker.
   push, and every dispatch require full coverage. On main pushes, a successful full queue run
   for the same SHA and previous main revision can cover Fallow, lint and formatting, type checks,
   database and Workers. The production build, security, systems drift, test shards and Codecov
-  coverage still run. Missing or reduced evidence runs all jobs. CI Result independently verifies
-  the same run and attempt before accepting exactly those skips. Manual dispatch always runs all jobs.
+  coverage still run. Missing or reduced evidence runs all jobs. A separate read-only job verifies
+  the same run and attempt before CI Result accepts exactly those skips. Manual dispatch always runs all jobs.
   See [narrow formatter validation](../../docs/workflow-automation.md#narrow-formatter-validation).
   Merge-group runs first ask main's `scripts/preview/queue-reuse.mjs` whether the queue tree is
   identical to a fully validated and previewed PR revision; if so they run only the always-selected
