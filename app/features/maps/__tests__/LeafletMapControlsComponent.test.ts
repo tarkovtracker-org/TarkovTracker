@@ -568,8 +568,8 @@ describe('LeafletMap controls', () => {
     const wrapper = await mountMap();
     await openLayersPanel(wrapper);
     const option = (style: string) => wrapper.get(`[data-testid="map-basemap-${style}"]`);
-    expect(option('drawn').attributes('aria-checked')).toBe('true');
-    expect(option('satellite').attributes('aria-checked')).toBe('false');
+    expect(option('drawn').attributes('aria-pressed')).toBe('true');
+    expect(option('satellite').attributes('aria-pressed')).toBe('false');
     await option('satellite').trigger('click');
     expect(setSatellitePreferredSpy).toHaveBeenLastCalledWith(true);
     // The composable writes the choice through the shared ref, which is stored for later visits.
@@ -579,14 +579,14 @@ describe('LeafletMap controls', () => {
     prefersSatellite.value = true;
     await nextTick();
     expect(localStorage.getItem('map_basemap_style')).toBe('satellite');
-    expect(option('satellite').attributes('aria-checked')).toBe('true');
+    expect(option('satellite').attributes('aria-pressed')).toBe('true');
     wrapper.unmount();
     mapState.satelliteAvailable = false;
     localStorage.removeItem('map_layers_panel_open');
     const upperFloor = await mountMap();
     await openLayersPanel(upperFloor);
     const satellite = upperFloor.get('[data-testid="map-basemap-satellite"]');
-    expect(satellite.attributes('aria-checked')).toBe('true');
+    expect(satellite.attributes('aria-pressed')).toBe('true');
     expect(satellite.attributes('disabled')).toBeDefined();
     expect(upperFloor.get('[data-testid="map-basemap-notice"]').text()).toBe(
       'This floor has no satellite imagery.'
@@ -1473,6 +1473,36 @@ describe('LeafletMap controls', () => {
     await press('w', 'KeyW');
     await press('r', 'KeyR');
     expect(readout().props('keyboardActivity')).toBe(3);
+    wrapper.unmount();
+  });
+  it('leaves arrow and letter keys to the map controls while one of them has focus', async () => {
+    const wrapper = await mountMap();
+    const MapCursorCoordinates = (await import('@/features/maps/MapCursorCoordinates.vue')).default;
+    const activity = () => wrapper.findComponent(MapCursorCoordinates).props('keyboardActivity');
+    await openLayersPanel(wrapper);
+    const row = wrapper.get<HTMLElement>('[data-layer="self"]').element;
+    row.focus();
+    for (const [key, code] of [
+      ['ArrowRight', 'ArrowRight'],
+      ['w', 'KeyW'],
+      ['r', 'KeyR'],
+    ]) {
+      row.dispatchEvent(new KeyboardEvent('keydown', { key, code, bubbles: true }));
+      row.dispatchEvent(new KeyboardEvent('keyup', { key, code, bubbles: true }));
+    }
+    await nextTick();
+    expect(activity()).toBe(0);
+    expect(refreshViewSpy).not.toHaveBeenCalled();
+    // The same key on the map surface still pans.
+    (wrapper.element as HTMLElement).focus();
+    wrapper.element.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'w', code: 'KeyW', bubbles: true })
+    );
+    wrapper.element.dispatchEvent(
+      new KeyboardEvent('keyup', { key: 'w', code: 'KeyW', bubbles: true })
+    );
+    await nextTick();
+    expect(activity()).toBe(1);
     wrapper.unmount();
   });
 });

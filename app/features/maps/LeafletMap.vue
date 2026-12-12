@@ -26,6 +26,7 @@
     </div>
     <template v-else>
       <div
+        data-map-controls
         class="pointer-events-none absolute inset-2 z-1000 flex flex-wrap content-start items-start justify-between gap-2 @max-[30rem]:static @max-[30rem]:mb-2"
       >
         <MapFloorControl
@@ -861,7 +862,10 @@
     const mapSurface = mapSurfaceRef.value;
     if (!mapSurface) return false;
     const activeElement = document.activeElement;
-    return activeElement instanceof HTMLElement && mapSurface.contains(activeElement);
+    if (!(activeElement instanceof HTMLElement) || !mapSurface.contains(activeElement))
+      return false;
+    // Keys pressed in the floor picker, toolbars or Map options panel belong to those controls.
+    return !activeElement.closest('[data-map-controls]');
   };
   const stopMapKeyboardLoop = (clearKeys = false) => {
     if (mapKeyboardFrameId !== null) {

@@ -1070,9 +1070,9 @@ export function useLeafletMap(options: UseLeafletMapOptions): UseLeafletMapRetur
     prefersSatellite.value = preferred;
     return refreshSatelliteArtwork();
   }
-  /** Show the remembered style once a map or floor is ready. */
+  /** Show the remembered style once a map or floor is ready, recording what is now applied. */
   function restorePreferredArtwork(): void {
-    if (prefersSatellite.value || satelliteActive.value) void refreshSatelliteArtwork();
+    void refreshSatelliteArtwork();
   }
   /** Restore a saved view or fit the bounds, remembering only fitted views for resize refits. */
   function applyInitialView(instance: L.Map, bounds: L.LatLngBoundsExpression): void {

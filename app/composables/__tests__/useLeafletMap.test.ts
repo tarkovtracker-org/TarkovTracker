@@ -884,6 +884,38 @@ describe('useLeafletMap', () => {
       expect(leaflet.tileLayer).toHaveBeenCalledWith(svg.satellite.tilePath, expect.anything());
       wrapper.unmount();
     });
+    it('applies a later shared choice after one changed while this map was loading', async () => {
+      const { default: leaflet } = await import('leaflet');
+      const prefersSatellite = ref(true);
+      const { svg } = mapsData.customs;
+      const customs = { id: 'customs', name: 'Customs', normalizedName: 'customs', svg };
+      const { result, wrapper, mapRef } = await mountUseLeafletMap(
+        customs as unknown as TarkovMap,
+        undefined,
+        null,
+        prefersSatellite
+      );
+      emitTileEvent('tileload');
+      await waitFor(() => result.satelliteActive.value);
+      // New artwork in the same projection reloads the drawing without rebuilding the map.
+      mapRef.value = {
+        ...customs,
+        svg: { ...svg, file: 'customs-updated.svg' },
+      } as unknown as TarkovMap;
+      await nextTick();
+      expect(result.isLoading.value).toBe(true);
+      // The full-screen map switches to the drawing while this one is still loading.
+      prefersSatellite.value = false;
+      await nextTick();
+      await waitFor(() => !result.isLoading.value);
+      expect(result.satelliteActive.value).toBe(false);
+      vi.mocked(leaflet.tileLayer).mockClear();
+      // Choosing satellite there again must still reach this map.
+      prefersSatellite.value = true;
+      await nextTick();
+      expect(leaflet.tileLayer).toHaveBeenCalledWith(svg.satellite.tilePath, expect.anything());
+      wrapper.unmount();
+    });
     it('keeps the satellite basemap when the upper floor has no tiles in view', async () => {
       const { default: leaflet } = await import('leaflet');
       const { svg } = mapsData.customs;
