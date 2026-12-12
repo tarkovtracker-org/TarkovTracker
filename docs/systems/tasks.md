@@ -25,9 +25,29 @@ the focused task remains visible after route preferences synchronize.
 
 ## Task views
 
-The route picks the view (`app/utils/taskRouteView.ts`): `/tasks` is the list of every trader's
-tasks, `/tasks/traders` one trader at a time (`trader` param, picked from a strip of traders with
-tasks left and their counts), `/tasks/maps` one map and `/tasks/graph` the trader graph. The Maps
+The Tasks header switches between the list at `/tasks`, the map at `/tasks/maps` and the
+graph at `/tasks/graph`. The list supports a page-local multi-select trader filter. Its chips,
+status counts and search respect that selection. Changing game mode or opening a task link
+clears the selection. The graph keeps its own single trader picker.
+
+`/traders` shows personal loyalty, reputation, the next tier and available reputation rewards
+from any trader. Select a loyalty level to preview its requirements without changing saved standing.
+Available quests show whether their individual rewards cover the reputation gap and any
+reputation lost with other traders. Overview and the personal Available tab highlight a story
+objective that directly unlocks more tasks, even while an unrelated starter task is available.
+Alongside available tasks, only started or auto-started chapters qualify. Each link targets
+the objective in the current game mode. When no tasks are available, the unfiltered list
+also explains other unmet requirements, hidden tasks or completion. The overview editor uses the same standing rules as guided setup.
+`/traders/tasks?trader=<id>` uses the shared Tasks list and groups by in-game task section
+outside search. `/traders/unlocks` lists unmet trader requirements for tasks and hideout levels,
+plus purchases unlocked by completing quests. Filter by unlock type or use `?tier=<level>`
+to show the corresponding loyalty level. Browsing Overview and Unlocks preserves the saved
+task graph selection.
+These are individual gates, not a guarantee that every prerequisite is met. The dashboard links
+to Traders and summarizes maximum loyalty and locks. Legacy `/tasks/traders` links preserve
+their query on the new task route. Old dashboard trader links open the corresponding overview.
+
+The Maps
 view widens past the other views on large screens (`xl` and `2xl`) so the map gets the room. Its
 map picker (`TaskFilterBar.vue`) wraps every map and its count onto as many rows as needed from
 `sm` up; below `sm` it stays one scrolling row and scrolls the selected map into view. The selected
@@ -42,8 +62,8 @@ monitor icon and a screen-reader note. The narrow `/tasks/graph` route hides the
 and replaces the canvas with an explanation that links to Traders (selected trader, saved status,
 sort mode, sort direction and search carried in the URL). Below `sm` the tabs hide their primary
 icons while Graph keeps its monitor hint,
-so all four fit on one row at 333px. The sidebar has a Tasks entry, highlighted on the List, Traders
-and Graph views, and a separate Maps entry for `/tasks/maps` (`DrawerLinks.vue` and `navigation.ts`).
+so all three fit on one row at 333px. The sidebar highlights Tasks on List and Graph, Traders
+on all trader views, and Maps for `/tasks/maps` (`DrawerLinks.vue` and `navigation.ts`).
 Off the Maps view, a quest card's map badge links to `/tasks/maps` with that map and the quest
 (`?map=<id>&task=<id>&focus=map`) selected (`TaskCardLocationBadge.vue`); any-map quests keep a plain badge.
 No default-view selection is saved; the stored
@@ -311,7 +331,7 @@ quest's standing changes without leaving a new saved minimum.
 EFT cannot infer the quest branch from a completion with a story alternative. Tarkov.dev
 profile import has no quest-completion backfill.
 
-Personal quest gates and dashboard trader cards use standing derived from successful task IDs
+Personal quest gates and trader cards use standing derived from successful task IDs
 in the selected run. Finish rewards add signed reputation to each named recipient. Repeated
 completions contribute once, and undo removes the contribution. A manual reputation edit
 captures the completed IDs already included in that standing. Existing saved standing is

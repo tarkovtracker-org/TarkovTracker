@@ -276,6 +276,7 @@ interface MetadataState {
   // Indicates objectives still need to be fetched (set when tasks exist but objectives not yet loaded)
   tasksObjectivesPending: boolean;
   tasksObjectivesHydrated: boolean;
+  tasksRewardsLoading: boolean;
   tasksRewardsHydrated: boolean;
   tasksRewardsGameMode: GameMode | null;
   hideoutLoading: boolean;
@@ -289,6 +290,7 @@ interface MetadataState {
   editionsLoading: boolean;
   error: Error | null;
   tasksObjectivesError: Error | null;
+  tasksRewardsError: Error | null;
   hideoutError: Error | null;
   itemsError: Error | null;
   mapSpawnsError: Error | null;
@@ -639,6 +641,7 @@ export const useMetadataStore = defineStore('metadata', {
     tasksCoreRefreshing: false,
     tasksObjectivesPending: false,
     tasksObjectivesHydrated: false,
+    tasksRewardsLoading: false,
     tasksRewardsHydrated: false,
     tasksRewardsGameMode: null,
     hideoutLoading: false,
@@ -652,6 +655,7 @@ export const useMetadataStore = defineStore('metadata', {
     editionsLoading: false,
     error: null,
     tasksObjectivesError: null,
+    tasksRewardsError: null,
     hideoutError: null,
     itemsError: null,
     mapSpawnsError: null,
@@ -1669,7 +1673,9 @@ export const useMetadataStore = defineStore('metadata', {
       });
       this.tasksObjectivesPending = (data.tasks?.length ?? 0) > 0;
       this.tasksObjectivesError = null;
+      this.tasksRewardsError = null;
       this.tasksObjectivesHydrated = false;
+      this.tasksRewardsLoading = false;
       this.tasksRewardsHydrated = false;
       this.tasksRewardsGameMode = null;
       this.objectiveModeCountDifferences = markRaw({});
@@ -2216,7 +2222,9 @@ export const useMetadataStore = defineStore('metadata', {
       getPromiseStore(this).taskCatalogEpoch += 1;
       this.tasksObjectivesPending = false;
       this.tasksObjectivesError = null;
+      this.tasksRewardsError = null;
       this.tasksObjectivesHydrated = false;
+      this.tasksRewardsLoading = false;
       this.tasksRewardsHydrated = false;
       this.tasksRewardsGameMode = null;
       this.mapSpawnsLoaded = false;

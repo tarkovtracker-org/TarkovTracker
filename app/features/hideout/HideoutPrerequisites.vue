@@ -59,8 +59,7 @@
     },
   });
   const getTraderRequirementLink = (requirement: TraderRequirement) => ({
-    path: '/',
-    hash: '#dashboard-traders',
+    path: '/traders',
     query: {
       trader: requirement.trader.id,
     },

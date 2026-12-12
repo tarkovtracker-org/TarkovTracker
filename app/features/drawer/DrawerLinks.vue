@@ -117,6 +117,7 @@
       badge: t('page.storyline.wip_badge'),
     },
     { iconSrc: '/img/sidebar/tasks.svg', localeKey: 'common.tasks', to: '/tasks' },
+    { icon: 'i-mdi-account-group-outline', localeKey: 'common.traders', to: '/traders' },
     { icon: 'i-mdi-map-outline', localeKey: 'common.maps', to: TASK_ROUTE_PATHS.maps },
     { iconSrc: '/img/sidebar/stash.png', localeKey: 'common.needed_items', to: '/needed-items' },
     { iconSrc: '/img/sidebar/hideout.webp', localeKey: 'common.hideout', to: '/hideout' },

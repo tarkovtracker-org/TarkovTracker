@@ -2,7 +2,7 @@ import type { LocationQuery, LocationQueryRaw } from 'vue-router';
 export type TaskRouteView = 'list' | 'traders' | 'maps' | 'graph';
 export const TASK_ROUTE_PATHS: Record<TaskRouteView, string> = {
   list: '/tasks',
-  traders: '/tasks/traders',
+  traders: '/traders/tasks',
   maps: '/tasks/maps',
   graph: '/tasks/graph',
 };
@@ -15,6 +15,7 @@ const ROUTE_VIEW_BY_PATH = new Map(
 const normalizeTaskPath = (path: string): string => path.replace(/\/+$/, '') || '/';
 export const resolveTaskRouteView = (path: string): TaskRouteView =>
   ROUTE_VIEW_BY_PATH.get(normalizeTaskPath(path)) ?? 'list';
+export const isTaskRoute = (path: string) => ROUTE_VIEW_BY_PATH.has(normalizeTaskPath(path));
 export const isTaskListPath = (path: string): boolean =>
   normalizeTaskPath(path) === TASK_ROUTE_PATHS.list;
 // A Map, so params like `constructor` cannot resolve to inherited object keys.
@@ -29,6 +30,9 @@ export const resolveLegacyTaskViewRedirect = (
   path: string,
   query: LocationQuery
 ): { path: string; query: LocationQueryRaw } | null => {
+  if (normalizeTaskPath(path) === '/tasks/traders')
+    return { path: TASK_ROUTE_PATHS.traders, query };
+  if (path === '/' && query.trader) return { path: '/traders', query };
   if (!isTaskListPath(path) || query.view === undefined) return null;
   const { view, ...rest } = query;
   const legacyView = Array.isArray(view) ? view[0] : view;

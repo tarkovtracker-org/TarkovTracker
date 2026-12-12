@@ -8,7 +8,11 @@ import {
   type UpNextItem,
   type UpNextState,
 } from '@/features/dashboard/upNext';
-import { nextStorylineStep, storylineBlockerTarget } from '@/features/storyline/nextStep';
+import {
+  isStartedChapter,
+  nextStorylineStep,
+  storylineBlockerTarget,
+} from '@/features/storyline/nextStep';
 import { useMetadataStore } from '@/stores/useMetadata';
 import { usePreferencesStore } from '@/stores/usePreferences';
 import { useProgressStore } from '@/stores/useProgress';
@@ -25,7 +29,7 @@ type Stores = {
   progressStore: ReturnType<typeof useProgressStore>;
   tarkovStore: ReturnType<typeof useTarkovStore>;
 };
-function useUpNextTaskSets({
+export function useUpNextTaskSets({
   metadataStore,
   preferencesStore,
   progressStore,
@@ -75,12 +79,88 @@ function useUpNextTaskSets({
   );
   return {
     available,
+    eligibleTasks,
+    isTrackable,
+    isAvailable,
     eligibleTaskIds,
     hasTrackable,
     hiddenAvailableCount,
     pending,
     pendingEligibleIds,
   };
+}
+function useUpNextStores(): Stores {
+  return {
+    metadataStore: useMetadataStore(),
+    preferencesStore: usePreferencesStore(),
+    progressStore: useProgressStore(),
+    tarkovStore: useTarkovStore(),
+  };
+}
+type TraderStoryGroup = UpNextItem & { related: string[]; order: number };
+function traderGate(
+  items: UpNextItem[],
+  chapters: Parameters<typeof storylineBlockerTarget>[1]
+): (UpNextItem & { related?: string[] }) | undefined {
+  const grouped = new Map<string, TraderStoryGroup>();
+  const orders = new Map(chapters.map((chapter) => [chapter.id, chapter.order]));
+  const orderOf = (id: string) => orders.get(id) ?? Infinity;
+  for (const item of items) {
+    const target = storylineBlockerTarget(item.blocker, chapters);
+    if (!target) continue;
+    const key = JSON.stringify(target);
+    const group = grouped.get(key) ?? {
+      ...item,
+      storylineTarget: target,
+      related: [] as string[],
+      order: orderOf(target.chapter),
+    };
+    group.related.push(item.taskName);
+    grouped.set(key, group);
+  }
+  return firstTraderGate([...grouped.values()], items);
+}
+function firstTraderGate(groups: TraderStoryGroup[], items: UpNextItem[]) {
+  if (!groups.length) return items.at(0);
+  return groups.sort((a, b) => a.order - b.order || b.related.length - a.related.length)[0];
+}
+export function useTraderNextStep(traderId: () => string) {
+  const stores = useUpNextStores();
+  const sets = useUpNextTaskSets(stores);
+  const context = useUpNextContext(stores, sets.eligibleTaskIds);
+  const { normalizedChapters } = useStorylineChapters();
+  const hidden = computed(() => new Set(stores.preferencesStore.getHiddenTaskIds));
+  const belongs = (task: Task) => task.trader?.id === traderId();
+  const visible = (task: Task) => belongs(task) && !hidden.value.has(task.id);
+  const trackable = computed(() =>
+    sets.eligibleTasks.value.filter(belongs).filter(sets.isTrackable)
+  );
+  const unfinished = computed(() =>
+    trackable.value.filter((task) => !stores.tarkovStore.isTaskComplete(task.id))
+  );
+  const alongsideAvailable = () => {
+    const chapters = normalizedChapters.value.filter(
+      (chapter) => !chapter.complete && isStartedChapter(chapter)
+    );
+    const storyTasks = sets.pending.value.filter(
+      (task) =>
+        visible(task) && context.value.evaluation(task.id)?.blockers[0]?.type === 'story_objective'
+    );
+    const candidates = pickClosestBlocked(storyTasks, context.value, storyTasks.length);
+    const step = traderGate(candidates, chapters);
+    return step?.storylineTarget ? { state: 'story' as const, step } : undefined;
+  };
+  const blockedStep = (locked: Task[]) => {
+    if (!locked.length || unfinished.value.some(sets.isAvailable))
+      return { state: 'filtered' as const };
+    const candidates = pickClosestBlocked(locked, context.value, locked.length);
+    return { state: 'blocked' as const, step: traderGate(candidates, normalizedChapters.value) };
+  };
+  return computed(() => {
+    if (sets.available.value.some(visible)) return alongsideAvailable();
+    if (unfinished.value.length) return blockedStep(sets.pending.value.filter(visible));
+    return trackable.value.length ? { state: 'complete' as const, step: undefined } : undefined;
+  });
 }
 function useUpNextContext(
   { metadataStore, progressStore, tarkovStore }: Stores,
@@ -115,12 +195,7 @@ export function useDashboardUpNext(): {
   state: ComputedRef<UpNextState>;
   storyStep: ComputedRef<StorylineNextStep | undefined>;
 } {
-  const stores: Stores = {
-    metadataStore: useMetadataStore(),
-    preferencesStore: usePreferencesStore(),
-    progressStore: useProgressStore(),
-    tarkovStore: useTarkovStore(),
-  };
+  const stores = useUpNextStores();
   const { hasDashboardFiltersActive: filtersActive } = useDashboardFilters(stores.preferencesStore);
   const {
     available,

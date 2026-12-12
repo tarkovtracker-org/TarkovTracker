@@ -137,12 +137,118 @@ const setup = async (options: SetupOptions = {}) => {
   vi.doMock('@/stores/useTarkov', () => ({
     useTarkovStore: () => tarkovStore,
   }));
-  const { useDashboardUpNext } = await import('@/composables/useDashboardUpNext');
-  return useDashboardUpNext();
+  const { useDashboardUpNext, useTraderNextStep } =
+    await import('@/composables/useDashboardUpNext');
+  return { ...useDashboardUpNext(), traderStep: (id: string) => useTraderNextStep(() => id).value };
 };
 const flags = (ids: string[], value = false) =>
   Object.fromEntries(ids.map((id) => [id, { self: value }]));
 describe('useDashboardUpNext', () => {
+  it('explains Tour for a level 26 Therapist player even with quests available elsewhere', async () => {
+    const trader = { id: 'therapist', name: 'Therapist' };
+    const tasks: Task[] = [
+      { id: 'done', trader },
+      { id: 'other', trader: { id: 'ragman', name: 'Ragman' } },
+      {
+        id: 'supply',
+        name: 'Supply Plans',
+        trader,
+        otherRequirements: [
+          {
+            type: 'storyObjective',
+            id: 'gate',
+            storyChapter: { id: 'tour', name: 'Tour' },
+            objective: { id: 'talk', name: 'Talk to Therapist' },
+          },
+        ],
+      },
+    ];
+    const storyChapters: StoryChapter[] = [
+      {
+        id: 'tour',
+        name: 'Tour',
+        normalizedName: 'tour',
+        wikiLink: '',
+        order: 1,
+        autoStart: true,
+        objectives: {
+          talk: { id: 'talk', order: 1, type: 'main', description: 'Talk to Therapist' },
+        },
+      },
+    ];
+    storyChapters.push({
+      ...storyChapters[0]!,
+      id: 'later',
+      autoStart: false,
+      order: 2,
+      name: 'Later',
+      normalizedName: 'later',
+      objectives: { later: { id: 'later', order: 1, type: 'main', description: 'Later step' } },
+    });
+    tasks.push(
+      { ...tasks[2]!, id: 'another', name: 'Second task' },
+      {
+        id: 'later',
+        name: 'A higher priority task',
+        kappaRequired: true,
+        trader,
+        otherRequirements: [
+          {
+            type: 'storyObjective',
+            id: 'later',
+            storyChapter: { id: 'later', name: 'Later' },
+            objective: { id: 'later', name: 'Later step' },
+          },
+        ],
+      }
+    );
+    const options = {
+      tasks,
+      storyChapters,
+      progressStore: createProgressStore({ getLevel: () => 26 }),
+    };
+    const view = await setup({
+      ...options,
+      tarkovStore: createTarkovStore({ completedTasks: new Set(['done']) }),
+    });
+    expect(view.traderStep('therapist')?.step).toMatchObject({
+      related: expect.arrayContaining(['Supply Plans', 'Second task']),
+      storylineTarget: { chapter: 'tour', objective: 'talk' },
+    });
+    expect(view.traderStep('ragman')).toBeUndefined();
+    const available = await setup(options);
+    expect(available.traderStep('therapist')).toMatchObject({
+      state: 'story',
+      step: {
+        related: expect.arrayContaining(['Supply Plans', 'Second task']),
+        storylineTarget: { chapter: 'tour', objective: 'talk' },
+      },
+    });
+    const onlyUnstartedChapterBlocksTasks = await setup({
+      ...options,
+      tasks: tasks.filter((task) => !['supply', 'another'].includes(task.id)),
+    });
+    expect(onlyUnstartedChapterBlocksTasks.traderStep('therapist')).toBeUndefined();
+  });
+  it('distinguishes hidden work from completion and ignores ineligible branches', async () => {
+    const trader = { id: 'keeper', name: 'Lightkeeper' };
+    const tasks: Task[] = [
+      { id: 'done', trader },
+      { id: 'extra', trader },
+    ];
+    const tarkovStore = createTarkovStore({ completedTasks: new Set(['done']) });
+    const preferencesStore = createPreferencesStore({ getShowNonSpecialTasks: false });
+    const filtered = await setup({ tasks, tarkovStore, preferencesStore });
+    expect(filtered.traderStep('keeper')).toMatchObject({ state: 'filtered' });
+    const finished = await setup({ tasks, tarkovStore, excludedTaskIds: ['extra'] });
+    expect(finished.traderStep('keeper')).toMatchObject({ state: 'complete' });
+    expect(finished.traderStep('missing')).toBeUndefined();
+    const failed = await setup({
+      tasks,
+      tarkovStore: createTarkovStore({ failedTasks: new Set(['extra', 'done']) }),
+    });
+    expect(failed.traderStep('keeper')).toBeUndefined();
+  });
   it('connects a canonical trader story blocker to its catalog objective', async () => {
     const storyChapters: StoryChapter[] = [
       {

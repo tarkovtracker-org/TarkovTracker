@@ -24,8 +24,12 @@ vi.mock('@/features/tasks/composables/useTaskContentFilters', () => ({
     toggleType: vi.fn(),
   }),
 }));
-const mountPopover = () =>
-  mount(TaskFiltersPopover, {
+const mountPopover = (props: { traderOptions?: { id: string; name: string }[] } = {}) => {
+  const wrapper = mount(TaskFiltersPopover, {
+    props: {
+      ...props,
+      'onUpdate:traderIds': (traderIds: string[]) => wrapper.setProps({ traderIds }),
+    },
     global: {
       stubs: {
         UButton: {
@@ -38,10 +42,35 @@ const mountPopover = () =>
       },
     },
   });
+  return wrapper;
+};
 describe('TaskFiltersPopover', () => {
   beforeEach(() => {
     hasSavedFilters.value = false;
     resetAll.mockClear();
+  });
+  it('resets a list selection even when its controls are hidden on another view', async () => {
+    const wrapper = mountPopover();
+    await wrapper.setProps({ traderIds: ['one'] });
+    await wrapper.get('[data-testid="task-filters-reset"]').trigger('click');
+    expect(wrapper.emitted('update:traderIds')?.at(-1)).toEqual([[]]);
+  });
+  it('selects multiple traders and clears them with Reset', async () => {
+    const wrapper = mountPopover({
+      traderOptions: [
+        { id: 'one', name: 'One' },
+        { id: 'two', name: 'Two' },
+      ],
+    });
+    const one = wrapper.get<HTMLInputElement>('input[data-testid="task-trader-one"]');
+    const two = wrapper.get<HTMLInputElement>('input[data-testid="task-trader-two"]');
+    await one.setValue(true);
+    await two.setValue(true);
+    expect(wrapper.emitted('update:traderIds')).toEqual([[['one']], [['one', 'two']]]);
+    await wrapper.get('[data-testid="task-filters-reset"]').trigger('click');
+    expect(wrapper.emitted('update:traderIds')?.at(-1)).toEqual([[]]);
+    expect(one.element.checked).toBe(false);
+    expect(two.element.checked).toBe(false);
   });
   it('resets saved filters even when none is active in the current view', async () => {
     const wrapper = mountPopover();

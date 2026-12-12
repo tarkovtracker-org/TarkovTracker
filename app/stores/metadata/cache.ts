@@ -191,7 +191,7 @@ const metadataErrorMessage = (error: string | Record<string, unknown>): string =
   if (typeof error.message === 'string') return error.message;
   return serializedMetadataError(error);
 };
-type DatasetStatus = 'hideout' | 'items' | 'mapSpawns' | 'prestige' | 'editions';
+type DatasetStatus = 'tasksRewards' | 'hideout' | 'items' | 'mapSpawns' | 'prestige' | 'editions';
 type FetchCacheConfig<T> = {
   cacheType: CacheType;
   cacheKey: string;
