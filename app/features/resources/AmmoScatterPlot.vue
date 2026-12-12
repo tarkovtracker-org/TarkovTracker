@@ -1,16 +1,6 @@
 <template>
-  <div class="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_10rem]">
-    <label class="flex items-center justify-between gap-2 text-sm lg:hidden">
-      {{ t('page.ammo.caliber') }}
-      <select
-        v-model="caliber"
-        class="bg-surface-800 border-line min-w-0 rounded-md border px-3 py-2"
-      >
-        <option value="">{{ t('common.all') }}</option>
-        <option v-for="[name] in legend" :key="name" :value="name">{{ name }}</option>
-      </select>
-    </label>
-    <div ref="container" class="relative min-w-0">
+  <div class="flex min-w-0 flex-col-reverse gap-4 lg:flex-row">
+    <div ref="container" class="relative min-w-0 lg:flex-1">
       <svg
         class="block w-full overflow-visible"
         :height="height + 86"
@@ -20,15 +10,15 @@
       >
         <g transform="translate(52,32)">
           <g class="text-surface-400 fill-current text-xs tabular-nums">
-            <g v-for="n in ticks" :key="n" :transform="'translate(' + (n * width) / 170 + ',0)'">
+            <g v-for="tick in ticks" :key="tick.x" :transform="'translate(' + tick.x + ',0)'">
               <path :d="'M0 0V' + height" class="stroke-surface-700" stroke-dasharray="4 4" />
-              <text :y="height + 21" text-anchor="middle">{{ n === 170 ? '170+' : n }}</text>
+              <text :y="height + 21" text-anchor="middle">{{ tick.label }}</text>
             </g>
-            <g v-for="n in 8" :key="n" :transform="'translate(0,' + ((8 - n) * height) / 7 + ')'">
+            <g v-for="line in lines" :key="line.y" :transform="'translate(0,' + line.y + ')'">
               <path :d="'M0 0H' + width" class="stroke-surface-700" stroke-dasharray="4 4" />
-              <text x="-8" dy="4" text-anchor="end">{{ n === 8 ? '70+' : (n - 1) * 10 }}</text>
-              <text v-if="n > 1 && n < 8 && width > 480" x="4" y="-6" class="text-surface-500">
-                {{ t('page.ammo.class', { level: n - 1 }) }}
+              <text x="-8" dy="4" text-anchor="end">{{ line.label }}</text>
+              <text v-if="line.caption" x="4" y="-6" class="text-surface-500">
+                {{ line.caption }}
               </text>
             </g>
             <path :d="'M0 0V' + height + 'H' + width" class="stroke-surface-500 fill-none" />
@@ -50,7 +40,7 @@
             @click="active = point.row.id"
           >
             <text
-              v-if="point.show && (width > 480 || points.length < 25)"
+              v-if="point.show && showLabels"
               :x="point.labelX"
               :y="point.labelY"
               text-anchor="middle"
@@ -73,11 +63,7 @@
       <div
         v-if="hovered"
         class="bg-surface-950 border-line pointer-events-none absolute z-10 w-52 rounded-lg border px-3 py-2 text-xs shadow-lg"
-        :style="{
-          left: Math.max(0, Math.min(hovered.x - 52, containerWidth - 208)) + 'px',
-          top: hovered.y + 32 + 'px',
-          transform: hovered.y > height / 2 ? 'translateY(calc(-100% - 12px))' : 'translateY(12px)',
-        }"
+        :style="tooltipStyle"
       >
         <div v-for="{ row } in matches" :key="row.id" class="not-first:mt-2">
           <strong class="text-primary-300">{{ row.name }}</strong>
@@ -95,42 +81,12 @@
         {{ t('page.ammo.no_points') }}
       </p>
     </div>
-    <div class="border-line hidden border-l pl-3 lg:block">
-      <div class="mb-1 flex items-center justify-between text-xs font-semibold">
-        {{ t('page.ammo.caliber') }}
-        <button
-          class="text-primary-300 cursor-pointer px-2 py-1 hover:underline"
-          :aria-pressed="!caliber"
-          @click="caliber = ''"
-        >
-          {{ t('common.all') }}
-        </button>
-      </div>
-      <button
-        v-for="[name, marker] in legend"
-        :key="name"
-        :aria-pressed="caliber === name"
-        class="hover:bg-surface-800 aria-pressed:bg-surface-700 flex w-full cursor-pointer items-center gap-2 rounded px-1 py-0.5 text-left text-xs"
-        :class="caliber && caliber !== name ? 'text-surface-400' : 'text-surface-100'"
-        @click="caliber = caliber === name ? '' : name"
-      >
-        <svg
-          width="14"
-          height="14"
-          viewBox="-7 -7 14 14"
-          aria-hidden="true"
-          class="shrink-0 fill-current"
-          :class="marker.color"
-        >
-          <path :d="marker.shape" />
-        </svg>
-        {{ name }}
-      </button>
-    </div>
+    <AmmoCaliberFilter v-model="caliber" :legend="legend" />
   </div>
 </template>
 <script setup lang="ts">
   import { useElementSize } from '@vueuse/core';
+  import AmmoCaliberFilter from '@/features/resources/AmmoCaliberFilter.vue';
   import { plotPoints, type AmmoLegend } from '@/features/resources/ammoPlot';
   import type { AmmoRound } from '@/features/resources/ammoAvailability';
   const { t } = useI18n({ useScope: 'global' });
@@ -140,13 +96,36 @@
   const { width: containerWidth } = useElementSize(container);
   const width = computed(() => Math.max(100, containerWidth.value - 74));
   const height = computed(() => (width.value < 480 ? 300 : 546));
-  const ticks = computed(() =>
-    width.value < 480 ? [0, 40, 80, 120, 170] : Array.from({ length: 18 }, (_, i) => i * 10)
+  const ticks = computed(() => {
+    const values =
+      width.value < 480 ? [0, 40, 80, 120, 170] : Array.from({ length: 18 }, (_, i) => i * 10);
+    return values.map((n) => ({ x: (n * width.value) / 170, label: n === 170 ? '170+' : n }));
+  });
+  const lines = computed(() =>
+    Array.from({ length: 8 }, (_, level) => ({
+      y: ((7 - level) * height.value) / 7,
+      label: level === 7 ? '70+' : level * 10,
+      caption: classLabel(level),
+    }))
   );
+  function classLabel(level: number) {
+    if (width.value <= 480 || level < 1 || level > 6) return '';
+    return t('page.ammo.class', { level });
+  }
+  const showLabels = computed(() => width.value > 480 || points.value.length < 25);
   const points = computed(() => plotPoints(props.rows, width.value, height.value));
   const active = ref('');
   const hovered = computed(() => points.value.find(({ row }) => row.id === active.value));
   const matches = computed(() =>
     points.value.filter((point) => point.x === hovered.value?.x && point.y === hovered.value?.y)
   );
+  const tooltipStyle = computed(() => {
+    const point = hovered.value;
+    if (!point) return {};
+    return {
+      left: Math.max(0, Math.min(point.x - 52, containerWidth.value - 208)) + 'px',
+      top: point.y + 32 + 'px',
+      transform: point.y > height.value / 2 ? 'translateY(calc(-100% - 12px))' : 'translateY(12px)',
+    };
+  });
 </script>
