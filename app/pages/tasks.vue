@@ -406,21 +406,8 @@
     >
       <div v-if="isDesktopSideRailOpen" class="hidden w-104 shrink-0 px-4 py-6 lg:block">
         <PageHelpPanel v-if="isDesktopHelpPanelOpen" page-key="tasks" mode="docked" />
-        <TaskSettingsDrawer v-else-if="isDesktopSettingsDrawerOpen" mode="docked" />
       </div>
     </Transition>
-    <Teleport to="body">
-      <Transition
-        enter-active-class="transition-all duration-200 ease-out"
-        enter-from-class="translate-y-2 opacity-0 sm:translate-x-4 sm:translate-y-0"
-        enter-to-class="translate-y-0 opacity-100 sm:translate-x-0"
-        leave-active-class="transition-all duration-150 ease-in"
-        leave-from-class="translate-y-0 opacity-100 sm:translate-x-0"
-        leave-to-class="translate-y-2 opacity-0 sm:translate-x-4 sm:translate-y-0"
-      >
-        <TaskSettingsDrawer v-if="isMobileSettingsDrawerOpen" mode="overlay" />
-      </Transition>
-    </Teleport>
     <Teleport to="body">
       <Transition
         enter-active-class="transition-all duration-200 ease-out"
@@ -565,7 +552,6 @@
   import { useMapResize } from '@/composables/useMapResize';
   import { useMapTime } from '@/composables/useMapTime';
   import { usePageHelpState } from '@/composables/usePageHelpState';
-  import { usePageSettingsDrawer } from '@/composables/usePageSettingsDrawer';
   import { useSharedBreakpoints } from '@/composables/useSharedBreakpoints';
   import { useTarkovTime } from '@/composables/useTarkovTime';
   import { useTaskDeepLink } from '@/composables/useTaskDeepLink';
@@ -632,9 +618,6 @@
   import type { TaskFilterAndSortOptions, TaskPrimaryView } from '@/types/taskFilter';
   const LeafletMapComponent = defineAsyncComponent(() => import('@/features/maps/LeafletMap.vue'));
   const TaskGraphView = defineAsyncComponent(() => import('@/features/tasks/TaskGraphView.vue'));
-  const TaskSettingsDrawer = defineAsyncComponent(
-    () => import('@/features/tasks/TaskSettingsDrawer.vue')
-  );
   const { t } = useI18n({ useScope: 'global' });
   const preferencesStore = usePreferencesStore();
   const {
@@ -695,9 +678,7 @@
   const tarkovStore = useTarkovStore();
   const userGameEdition = computed(() => tarkovStore.getGameEdition());
   const { tarkovTime } = useTarkovTime();
-  const { close: closeHelp, isOpen: isHelpOpen } = usePageHelpState('tasks');
-  const { close: closeSettingsDrawer, isOpen: isSettingsDrawerOpen } =
-    usePageSettingsDrawer('tasks');
+  const { isOpen: isHelpOpen } = usePageHelpState('tasks');
   const showMapDisplay = computed(() => {
     return getTaskPrimaryView.value === 'maps' && getTaskMapView.value !== 'all';
   });
@@ -714,16 +695,10 @@
   // Below lg the Graph route explains its width requirement, and the toolbar has nothing to act on.
   const isNarrowGraphView = computed(() => showGraphView.value && !lgAndUp.value);
   const showSearchScopeHint = computed(() => isSearchActive.value && !showGraphView.value);
-  const {
-    isDesktopHelpPanelOpen,
-    isDesktopSettingsDrawerOpen,
-    isDesktopSideRailOpen,
-    isMobileHelpPanelOpen,
-    isMobileSettingsDrawerOpen,
-  } = usePageSideRailState({
-    helpOpen: isHelpOpen,
-    settingsOpen: isSettingsDrawerOpen,
-  });
+  const { isDesktopHelpPanelOpen, isDesktopSideRailOpen, isMobileHelpPanelOpen } =
+    usePageSideRailState({
+      helpOpen: isHelpOpen,
+    });
   const shouldShowCompletedObjectives = computed(() => {
     return ['completed', 'all'].includes(effectiveTaskSecondaryView.value);
   });
@@ -1231,22 +1206,6 @@
       debouncedRefreshVisibleTasks.cancel();
     });
   };
-  watch(
-    isSettingsDrawerOpen,
-    (isOpen) => {
-      if (!isOpen) return;
-      closeHelp({ restoreFocus: false });
-    },
-    { immediate: true }
-  );
-  watch(
-    isHelpOpen,
-    (isOpen) => {
-      if (!isOpen) return;
-      closeSettingsDrawer();
-    },
-    { immediate: true }
-  );
   watch(
     [
       getTaskPrimaryView,

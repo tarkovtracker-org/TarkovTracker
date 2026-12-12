@@ -1,7 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ref } from 'vue';
-import TaskSettingsDrawer from '@/features/tasks/TaskSettingsDrawer.vue';
+import TaskViewSettings from '@/features/tasks/TaskViewSettings.vue';
 vi.mock('vue-i18n', async (importOriginal) => ({
   ...(await importOriginal<typeof import('vue-i18n')>()),
   useI18n: () => ({ t: (key: string) => key }),
@@ -9,7 +9,7 @@ vi.mock('vue-i18n', async (importOriginal) => ({
 const failedTasksCount = ref(0);
 const repaired = vi.fn();
 const repairDecision = vi.fn();
-// Keeps the composable's contract: repair only runs once the drawer's confirm dialog says yes.
+// Keeps the composable's contract: repair only runs once the confirmation dialog says yes.
 vi.mock('@/composables/useTaskRepair', () => ({
   useTaskRepair: ({ requestRepairConfirm }: { requestRepairConfirm: () => Promise<boolean> }) => ({
     failedTasksCount,
@@ -24,15 +24,16 @@ vi.mock('@/features/tasks/composables/useTaskDisplaySettings', () => ({
   useTaskDisplaySettings: () => ({
     groups: ref([
       { key: 'cards', title: 'Cards', settings: [] },
+      { key: 'status_tabs', title: 'Status tabs', settings: [] },
       { key: 'behavior', title: 'Behavior', settings: [] },
     ]),
   }),
 }));
-const mountDrawer = () =>
-  mount(TaskSettingsDrawer, {
+const mountSettings = (section: 'display' | 'preferences' = 'preferences') =>
+  mount(TaskViewSettings, {
+    props: { section },
     global: {
       stubs: {
-        SettingsDrawer: { template: '<aside><slot /></aside>' },
         UButton: {
           emits: ['click'],
           template: '<button @click="$emit(\'click\')"><slot /></button>',
@@ -47,17 +48,22 @@ const mountDrawer = () =>
       },
     },
   });
-describe('TaskSettingsDrawer', () => {
+describe('TaskViewSettings', () => {
   beforeEach(() => {
     failedTasksCount.value = 0;
     repaired.mockClear();
     repairDecision.mockClear();
   });
-  it('points filter seekers to the Filters menu', () => {
-    expect(mountDrawer().find('[data-testid="task-settings-filters-note"]').exists()).toBe(true);
+  it('separates card display from status and behavior preferences', () => {
+    const headings = (section: 'display' | 'preferences') =>
+      mountSettings(section)
+        .findAll('h3')
+        .map((heading) => heading.text());
+    expect(headings('display')).toEqual(['Cards']);
+    expect(headings('preferences')).toEqual(['Status tabs', 'Behavior']);
   });
   it('offers failed-task repair under Behavior only when failed tasks exist', async () => {
-    const wrapper = mountDrawer();
+    const wrapper = mountSettings();
     expect(wrapper.find('[data-testid="task-settings-repair"]').exists()).toBe(false);
     failedTasksCount.value = 2;
     await wrapper.vm.$nextTick();
@@ -68,7 +74,7 @@ describe('TaskSettingsDrawer', () => {
   });
   it('resolves a dismissed Nuxt UI modal as cancellation and allows retrying', async () => {
     failedTasksCount.value = 2;
-    const wrapper = mountDrawer();
+    const wrapper = mountSettings();
     const repairButton = wrapper.get('[data-testid="task-settings-repair"] button');
     await repairButton.trigger('click');
     wrapper.getComponent({ name: 'RepairModalStub' }).vm.$emit('update:open', false);
@@ -88,7 +94,7 @@ describe('TaskSettingsDrawer', () => {
     ['leaves tasks alone after cancelling', 0, 0],
   ])('%s', async (_name, buttonIndex, expectedRepairs) => {
     failedTasksCount.value = 2;
-    const wrapper = mountDrawer();
+    const wrapper = mountSettings();
     await wrapper.get('[data-testid="task-settings-repair"] button').trigger('click');
     const buttons = wrapper.get('[data-testid="repair-confirm"]').findAll('button');
     await buttons[buttonIndex]!.trigger('click');

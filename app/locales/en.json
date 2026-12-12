@@ -898,15 +898,15 @@
         },
         "filters": {
           "title": "Trim the list",
-          "description": "Status tabs focus on what is available, locked, completed, or failed. The Filters button narrows tasks by type, keys, team, or map.",
+          "description": "Status tabs focus on what is available, locked, completed, or failed. Open Filters & Display to narrow tasks by type, keys, trader, team, or map.",
           "bullet_one": "Search works across task names and helps when the list feels too large.",
           "bullet_two": "Active filters show as chips under the toolbar; select one to remove it, or use Clear all."
         },
         "settings": {
           "title": "Adjust behavior",
-          "description": "The Settings button opens display preferences: what task cards show, which status tabs appear, and how sorting and fail actions behave.",
-          "bullet_one": "Use Filters to change which tasks appear, and Settings to change how they look.",
-          "bullet_two": "If the page feels off, settings are the first place to check before assuming data is missing."
+          "description": "In Filters & Display, choose Display to customize task cards.",
+          "bullet_one": "Choose Preferences to manage status tabs, impact sorting, and manual fail actions.",
+          "bullet_two": "Reset in Filters clears saved filters and keeps your display choices and preferences."
         }
       },
       "actions": {
@@ -1620,8 +1620,9 @@
         "progression": "Progression"
       },
       "settings": {
-        "title": "Task Settings",
-        "filters_moved": "Looking for task type, key, or map filters? They're under Filters in the toolbar.",
+        "filters_and_display": "Filters & Display",
+        "active": "Filters & Display, {count} active",
+        "display": "Display",
         "cards": {
           "title": "Task cards",
           "required_labels": "\"Required\" labels",

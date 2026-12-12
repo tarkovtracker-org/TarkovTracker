@@ -9,7 +9,6 @@
     >
       <template #actions>
         <TaskTeamFilter />
-        <TaskFiltersPopover v-model:trader-ids="traderIds" :trader-options="listTraderOptions" />
         <!-- The graph lays tasks out by dependency, so sorting only applies to list views. -->
         <SortControl
           v-if="!isGraphView"
@@ -21,11 +20,7 @@
           select-class="min-w-0 flex-1 sm:w-40 sm:flex-none 2xl:w-44"
           @toggle-direction="toggleSortDirection"
         />
-        <SettingsButton
-          data-testid="task-settings-button"
-          page-key="tasks"
-          :label="t('page.tasks.settings.title')"
-        />
+        <TaskFiltersPopover v-model:trader-ids="traderIds" :trader-options="listTraderOptions" />
       </template>
     </StatusTabBar>
     <ActiveFilterChips test-id-prefix="task-active-filters" :filters="activeFilters" />
@@ -118,7 +113,6 @@
 <script setup lang="ts">
   import { useResizeObserver } from '@vueuse/core';
   import ActiveFilterChips from '@/components/ui/ActiveFilterChips.vue';
-  import SettingsButton from '@/components/ui/SettingsButton.vue';
   import SortControl from '@/components/ui/SortControl.vue';
   import StatusTabBar from '@/components/ui/StatusTabBar.vue';
   import { useTaskFiltering } from '@/composables/useTaskFiltering';

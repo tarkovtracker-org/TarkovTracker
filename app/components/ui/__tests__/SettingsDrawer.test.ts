@@ -15,20 +15,20 @@ const stubs = {
 };
 const mountDrawer = (mode: 'overlay' | 'docked') =>
   mount(SettingsDrawer, {
-    props: { pageKey: 'tasks', title: 'Task settings', mode },
+    props: { pageKey: 'hideout', title: 'Hideout settings', mode },
     slots: { default: '<p>content</p>' },
     global: { stubs },
   });
 describe('SettingsDrawer', () => {
   afterEach(() => {
-    usePageSettingsDrawer('tasks').close();
+    usePageSettingsDrawer('hideout').close();
   });
   it('labels an overlay as a modal dialog by its title', () => {
     const wrapper = mountDrawer('overlay');
     const aside = wrapper.get('aside');
     expect(aside.attributes('role')).toBe('dialog');
     expect(aside.attributes('aria-modal')).toBe('true');
-    expect(wrapper.get(`#${aside.attributes('aria-labelledby')}`).text()).toBe('Task settings');
+    expect(wrapper.get(`#${aside.attributes('aria-labelledby')}`).text()).toBe('Hideout settings');
   });
   it('docks as a complementary region', () => {
     const aside = mountDrawer('docked').get('aside');
@@ -36,7 +36,7 @@ describe('SettingsDrawer', () => {
     expect(aside.attributes('aria-modal')).toBeUndefined();
   });
   it('closes from the close button and from Escape', async () => {
-    const drawer = usePageSettingsDrawer('tasks');
+    const drawer = usePageSettingsDrawer('hideout');
     drawer.open();
     const wrapper = mountDrawer('overlay');
     await wrapper.get('button[aria-label="common.close"]').trigger('click');
