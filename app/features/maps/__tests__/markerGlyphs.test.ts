@@ -52,8 +52,8 @@ describe('markerGlyphs', () => {
     const labelOf = (pin: HTMLElement) => pin.querySelector('.map-pin-label')!.classList;
     const extractPin = createMapPinElement('pmc', '#2ba86a', 'Crossroads');
     expect(labelOf(extractPin)).toContain(SHOWS_WITH_ALL_NAMES);
-    // Every spawn pin reads "PMC spawn", so repeating it adds clutter, not information.
-    const spawnPin = createMapPinElement('spawn', '#2280c3', 'PMC spawn');
+    // Every spawn pin reads "PMC Spawn", so repeating it adds clutter, not information.
+    const spawnPin = createMapPinElement('spawn', '#2280c3', 'PMC Spawn');
     expect(labelOf(spawnPin)).not.toContain(SHOWS_WITH_ALL_NAMES);
     expect(labelOf(spawnPin)).toContain('group-hover/pin:block');
     // Pins on other floors keep their names for hover and tap.

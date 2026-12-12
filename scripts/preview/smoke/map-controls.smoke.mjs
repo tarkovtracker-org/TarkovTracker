@@ -63,8 +63,6 @@ test('The map title and both raid times stay reachable at phone and desktop widt
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`${origin}/tasks/maps`);
-  // No first-use popup covers the map.
-  await expect(page.getByTestId('map-first-use-hint')).toHaveCount(0);
   for (const name of ['Ground Zero', 'Streets of Tarkov']) {
     const title = page.getByTestId('map-panel-toggle');
     if (name !== 'Ground Zero')

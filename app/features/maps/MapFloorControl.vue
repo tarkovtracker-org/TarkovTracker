@@ -25,6 +25,7 @@
         </button>
       </div>
       <div
+        ref="floorList"
         data-testid="map-floor-list"
         class="flex min-h-0 flex-col-reverse gap-0.5 overflow-y-auto @max-[30rem]:min-w-0 @max-[30rem]:flex-row"
         :class="activeGroup ? '@max-[30rem]:overflow-x-auto' : '@max-[30rem]:flex-wrap'"
@@ -72,4 +73,16 @@
   function selectGroup(group: MapFloorGroup) {
     if (group !== activeGroup.value) emit('select', group.defaultFloor);
   }
+  // The list scrolls on decks with many floors; keep a floor chosen elsewhere (raid follow,
+  // Ctrl + Scroll) in view.
+  const floorList = useTemplateRef<HTMLElement>('floorList');
+  watch(
+    () => props.selectedFloor,
+    async () => {
+      await nextTick();
+      floorList.value
+        ?.querySelector<HTMLElement>('[aria-pressed="true"]')
+        ?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    }
+  );
 </script>

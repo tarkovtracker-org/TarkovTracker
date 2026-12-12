@@ -49,12 +49,39 @@ function nearbyIndices(
       []
   );
 }
-/** Neighbors the floor data cannot place join only within this height (meters) of each other. */
+/**
+ * Points the floor data cannot place join only neighbors within this height (meters), and a group
+ * of them never spans more than {@link UNPLACED_MAX_HEIGHT_SPAN}, so stacked squads stay apart
+ * while squads on sloped outdoor ground stay together.
+ */
 const UNPLACED_MAX_HEIGHT_GAP = 3;
-/** Two same-floor points in range; without floor data, stacked points stay apart by height. */
-const canJoin = (a: MapPosition, b: MapPosition, floorKnown: boolean): boolean =>
-  Math.hypot(a.x - b.x, a.z - b.z) <= SPAWN_LOCATION_RADIUS &&
-  (floorKnown || Math.abs((a.y ?? 0) - (b.y ?? 0)) <= UNPLACED_MAX_HEIGHT_GAP);
+const UNPLACED_MAX_HEIGHT_SPAN = 5;
+/** Union-find over point indices; each root tracks its group's lowest and highest point. */
+interface SpawnGroups {
+  parents: number[];
+  heights: readonly number[];
+  low: number[];
+  high: number[];
+}
+const isNearby = (a: MapPosition, b: MapPosition): boolean =>
+  Math.hypot(a.x - b.x, a.z - b.z) <= SPAWN_LOCATION_RADIUS;
+/** Whether two unplaced points, and the groups they would form, stay within one floor's height. */
+function fitsOneHeight(groups: SpawnGroups, a: number, b: number, rootA: number, rootB: number) {
+  const gap = Math.abs(groups.heights[a]! - groups.heights[b]!);
+  const span =
+    Math.max(groups.high[rootA]!, groups.high[rootB]!) -
+    Math.min(groups.low[rootA]!, groups.low[rootB]!);
+  return gap <= UNPLACED_MAX_HEIGHT_GAP && span <= UNPLACED_MAX_HEIGHT_SPAN;
+}
+/** Join two points' groups; unplaced points also have to fit one floor's height. */
+function join(groups: SpawnGroups, a: number, b: number, floorKnown: boolean): void {
+  const rootA = findRoot(groups.parents, a);
+  const rootB = findRoot(groups.parents, b);
+  if (rootA === rootB || (!floorKnown && !fitsOneHeight(groups, a, b, rootA, rootB))) return;
+  groups.parents[rootA] = rootB;
+  groups.low[rootB] = Math.min(groups.low[rootA]!, groups.low[rootB]!);
+  groups.high[rootB] = Math.max(groups.high[rootA]!, groups.high[rootB]!);
+}
 function center(points: MapPosition[]): MapPosition {
   const sum = points.reduce(
     (total, point) => ({ x: total.x + point.x, y: total.y + (point.y ?? 0), z: total.z + point.z }),
@@ -65,8 +92,7 @@ function center(points: MapPosition[]): MapPosition {
 /**
  * Join nearby spawn points into spawn locations: points on the same floor chain together while each
  * is within {@link SPAWN_LOCATION_RADIUS} of another. `floorOf` names a point's floor. Points it cannot
- * place (maps without floor data) group only with each other, and only with neighbors within
- * {@link UNPLACED_MAX_HEIGHT_GAP} in height, so stacked squads stay apart.
+ * place (maps without floor data) group only with each other, within one floor's height.
  */
 export function groupSpawnLocations(
   spawns: MapSpawn[],
@@ -76,18 +102,24 @@ export function groupSpawnLocations(
     .filter((spawn): spawn is PositionedSpawn => Boolean(spawn.position))
     .slice(0, MAX_SPAWN_POINTS);
   const floors = points.map(({ position }) => floorOf(position) ?? '');
-  const parents = points.map((_, index) => index);
+  const heights = points.map(({ position }) => position.y ?? 0);
+  const groups: SpawnGroups = {
+    parents: points.map((_, index) => index),
+    heights,
+    low: [...heights],
+    high: [...heights],
+  };
   const cells = bucketByCell(points, floors);
   points.forEach(({ position }, index) => {
     for (const other of nearbyIndices(cells, floors[index]!, position)) {
-      if (other > index && canJoin(position, points[other]!.position, floors[index] !== '')) {
-        parents[findRoot(parents, index)] = findRoot(parents, other);
+      if (other > index && isNearby(position, points[other]!.position)) {
+        join(groups, index, other, floors[index] !== '');
       }
     }
   });
   const members = new Map<number, MapPosition[]>();
   points.forEach(({ position }, index) => {
-    const root = findRoot(parents, index);
+    const root = findRoot(groups.parents, index);
     members.set(root, [...(members.get(root) ?? []), position]);
   });
   return [...members.values()].map((group) => ({ position: center(group), count: group.length }));

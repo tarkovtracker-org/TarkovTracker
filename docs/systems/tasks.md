@@ -558,7 +558,7 @@ button lists every shortcut as one action-to-keys row and keeps its unseen dot u
 `app/features/maps/utils/markerGlyphs.ts` draws 30 px pins anchored at their tips. PMC, Scav,
 co-op and transit use distinct glyphs. Shared and unknown extracts share the exit glyph but
 keep their classification and colors. Names show on hover, tap, zoom or Always show names.
-Zoom and Always show names skip spawn pins (every one reads "PMC spawn") and pins on other
+Zoom and Always show names skip spawn pins (every one reads "PMC Spawn") and pins on other
 floors; those name themselves on hover and tap only.
 Enter opens extract details. Transit pins stay out of the tab order. PMC spawns draw one pin per
 spawn location (`app/features/maps/utils/spawnLocations.ts`): points on the same floor (from the map's floor data) within 12 m of each

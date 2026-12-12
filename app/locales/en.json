@@ -977,6 +977,7 @@
     },
     "boss_spawns": {
       "raid_chance": "Configured spawn chance",
+      "show_chances": "Show boss spawn chances",
       "area_chance": "{name} · {chance} if spawned",
       "no_location": "Spawn area unavailable",
       "no_pin": "No map pin"
@@ -1125,7 +1126,6 @@
       "hidden_count": "{count} hidden",
       "names_hint": "Otherwise names show when zoomed in, on hover, or on tap. Spawn pins and pins on other floors name themselves on hover or tap only.",
       "pmc_spawns": "PMC Spawns",
-      "pmc_spawn": "PMC spawn",
       "boss_spawns": "Boss Spawns",
       "shared": "Shared",
       "shared_hint": "Either faction",

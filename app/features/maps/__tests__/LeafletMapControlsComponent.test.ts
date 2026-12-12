@@ -215,7 +215,13 @@ describe('LeafletMap controls', () => {
     mapState.hasMultipleFloors = false;
     mapState.satelliteSupported = false;
     mapState.satelliteAvailable = false;
-    setSatellitePreferredSpy.mockClear();
+    setSatellitePreferredSpy.mockReset();
+    // Like the composable, the mocked setter writes the shared ref LeafletMap passed in.
+    setSatellitePreferredSpy.mockImplementation((preferred: boolean) => {
+      const options = useLeafletMapOptionsSpy.mock.calls.at(-1)?.[0] as
+        { prefersSatellite: { value: boolean } } | undefined;
+      if (options) options.prefersSatellite.value = preferred;
+    });
     mapState.leaflet = null;
     mapState.objectiveLayer = null;
     mapState.extractLayer = null;
@@ -270,7 +276,9 @@ describe('LeafletMap controls', () => {
     const selector = '[data-testid="map-boss-spawn-details"]';
     expect(firstRow('bosses').attributes('aria-checked')).toBe('false');
     // Chances stay readable while the layer is hidden; the info button opens them.
-    expect(first.find('[data-testid="map-boss-spawn-info"]').exists()).toBe(true);
+    expect(first.find('[data-testid="map-boss-spawn-info"]').attributes('aria-label')).toBe(
+      'Show boss spawn chances'
+    );
     expect(first.get(selector).text()).toContain('25%');
     expect(first.get(selector).text()).toContain('Partisan');
     await firstRow('bosses').trigger('click');
@@ -532,6 +540,9 @@ describe('LeafletMap controls', () => {
     };
     expect(view.text()).toContain('1.0x');
     expect(view.text()).toContain('30%');
+    // Screen readers announce the same value the label shows.
+    expect(slider('Zoom speed').attributes('aria-valuetext')).toBe('1.0x');
+    expect(slider('Zone opacity').attributes('aria-valuetext')).toBe('30%');
     await slider('Zoom speed').setValue('2.5');
     expect(viewSpies.setMapZoomSpeed).toHaveBeenLastCalledWith(2.5);
     await slider('Pan speed').setValue('9');
@@ -577,11 +588,7 @@ describe('LeafletMap controls', () => {
     expect(option('satellite').attributes('aria-pressed')).toBe('false');
     await option('satellite').trigger('click');
     expect(setSatellitePreferredSpy).toHaveBeenLastCalledWith(true);
-    // The composable writes the choice through the shared ref, which is stored for later visits.
-    const { prefersSatellite } = useLeafletMapOptionsSpy.mock.calls.at(-1)![0] as {
-      prefersSatellite: { value: boolean };
-    };
-    prefersSatellite.value = true;
+    // The click's choice is written through the shared ref and stored for later visits.
     await nextTick();
     expect(localStorage.getItem('map_basemap_style')).toBe('satellite');
     expect(option('satellite').attributes('aria-pressed')).toBe('true');

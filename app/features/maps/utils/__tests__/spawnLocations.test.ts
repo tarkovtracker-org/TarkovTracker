@@ -41,8 +41,12 @@ describe('groupSpawnLocations', () => {
     const stairs = [spawn(10, 10, 0), spawn(10, 11, 2.5), spawn(10, 12, 5)];
     const byHeight = ({ y = 0 }: MapPosition) => (y < 4 ? 'ground' : 'upper');
     expect(counts(stairs, byHeight)).toEqual([1, 2]);
-    // Without floor data, neighbors join only within 3 m in height, so stacked squads stay apart.
-    expect(counts(stairs)).toEqual([3]);
+    // Without floor data, a group stays within one floor's height: 0 m and 5 m stay apart even
+    // though each 2.5 m step is small, while a gentle outdoor slope still forms one squad.
+    expect(counts([spawn(10, 10, 0), spawn(10, 11, 2.5), spawn(10, 12, 5.5)])).toEqual([1, 2]);
+    expect(counts([0, 1.2, 2.4, 3.6, 4.8].map((y, index) => spawn(10 + index, 10, y)))).toEqual([
+      5,
+    ]);
     expect(
       counts([spawn(10, 10, 0), spawn(11, 10, 0), spawn(10, 10, 4.5), spawn(11, 10, 4.5)])
     ).toEqual([2, 2]);

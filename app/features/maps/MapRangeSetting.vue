@@ -11,6 +11,7 @@
       :min="min"
       :max="max"
       :step="step"
+      :aria-valuetext="valueLabel"
       class="accent-primary-500 h-1.5 w-full cursor-pointer"
     />
   </div>

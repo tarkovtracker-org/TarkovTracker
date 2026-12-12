@@ -1,5 +1,6 @@
 import { mountSuspended } from '@nuxt/test-utils/runtime';
 import { describe, expect, it } from 'vitest';
+import { nextTick } from 'vue';
 import maps from '@/data/maps.json';
 import MapFloorControl from '@/features/maps/MapFloorControl.vue';
 const stubs = { AppTooltip: { template: '<slot />' } };
@@ -26,6 +27,26 @@ describe('MapFloorControl', () => {
     await buttons[3]!.trigger('click');
     expect(wrapper.emitted('select')).toEqual([['Garage']]);
     wrapper.unmount();
+  });
+  it('scrolls a floor chosen elsewhere into view', async () => {
+    const scrolled: string[] = [];
+    const original = HTMLElement.prototype.scrollIntoView;
+    HTMLElement.prototype.scrollIntoView = function (this: HTMLElement) {
+      scrolled.push(this.textContent?.trim() ?? '');
+    };
+    try {
+      const { floors, floorGroups } = maps.icebreaker.tile;
+      const wrapper = await mountSuspended(MapFloorControl, {
+        props: { floors, groups: floorGroups, selectedFloor: 'Infirmary' },
+        global: { stubs },
+      });
+      await wrapper.setProps({ selectedFloor: 'Bridge Roof' });
+      await nextTick();
+      expect(scrolled.at(-1)).toBe('Bridge Roof');
+      wrapper.unmount();
+    } finally {
+      HTMLElement.prototype.scrollIntoView = original;
+    }
   });
 });
 describe('Icebreaker floor picker', () => {

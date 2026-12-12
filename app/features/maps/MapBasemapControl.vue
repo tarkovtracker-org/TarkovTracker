@@ -27,11 +27,12 @@
         {{ option.label }}
       </button>
     </div>
+    <!-- The live region stays mounted so screen readers announce text changes in it. -->
     <p
-      v-if="notice"
       role="status"
       data-testid="map-basemap-notice"
       class="text-surface-400 text-[11px] leading-snug"
+      :class="{ 'sr-only': !notice }"
     >
       {{ notice }}
     </p>

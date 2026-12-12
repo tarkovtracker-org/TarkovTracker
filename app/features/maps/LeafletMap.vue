@@ -1998,7 +1998,7 @@
     if (!layer || !L || !hasRenderConfig.value) return;
     layer.clearLayers();
     if (!showPmcSpawns.value) return;
-    const label = t('maps.layers.pmc_spawn');
+    const label = t('common.pmc_spawn');
     const floorOf = ({ x, y, z }: { x: number; y?: number; z: number }) =>
       y === undefined ? undefined : getPositionFloor(props.map, { x, y, z });
     groupSpawnLocations(mapPmcSpawns.value, floorOf).forEach(({ position }) => {
