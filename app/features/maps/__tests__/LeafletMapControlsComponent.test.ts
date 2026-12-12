@@ -64,6 +64,12 @@ const { mapState, mockMapInstance, resetMapMarkerColorsSpy } = vi.hoisted(() => 
   };
 });
 const { mockTarkovApiFetch } = vi.hoisted(() => ({ mockTarkovApiFetch: vi.fn() }));
+const viewSpies = vi.hoisted(() => ({
+  setMapZoomSpeed: vi.fn(),
+  setMapPanSpeed: vi.fn(),
+  setMapZoneOpacity: vi.fn(),
+  setMapTooltipDensity: vi.fn(),
+}));
 vi.mock('@/utils/tarkovApiFetch', () => ({ tarkovApiFetch: mockTarkovApiFetch }));
 const refreshViewSpy = vi.fn();
 const setFloorSpy = vi.fn();
@@ -121,7 +127,7 @@ vi.mock('@/stores/usePreferences', () => ({
       TRANSIT: '#cf5959',
       BOSS_SPAWN: '#b23434',
     },
-    getMapTooltipDensity: 'comfortable',
+    getMapTooltipDensity: 'default',
     getMapObjectiveColorMode: 'category',
     getMapObjectivePalette: 'okabe_ito',
     setMapObjectiveColorMode: vi.fn(),
@@ -136,10 +142,7 @@ vi.mock('@/stores/usePreferences', () => ({
     setMapShowPinnedObjectives: vi.fn(),
     setMapShowSelfObjectives: vi.fn(),
     setMapShowTeamObjectives: vi.fn(),
-    setMapPanSpeed: vi.fn(),
-    setMapTooltipDensity: vi.fn(),
-    setMapZoneOpacity: vi.fn(),
-    setMapZoomSpeed: vi.fn(),
+    ...viewSpies,
     get getMapLayerVisibility() {
       return savedLayers.value;
     },
@@ -235,7 +238,15 @@ describe('LeafletMap controls', () => {
     await wrapper.get('[data-testid="map-layers-toggle"]').trigger('click');
     return (key: string) => wrapper.find(`[data-testid="map-layers-panel"] [data-layer="${key}"]`);
   };
-  it('shows and remembers the boss layer even when its raid chance has no pinned area', async () => {
+  /** Reka tabs activate on a primary-button mousedown. */
+  const openPanelTab = async (wrapper: Awaited<ReturnType<typeof mountMap>>, label: string) => {
+    const tab = wrapper
+      .findAll('[data-testid="map-layers-panel"] [role="tab"]')
+      .find((candidate) => candidate.text() === label);
+    await tab!.trigger('mousedown', { button: 0 });
+    await nextTick();
+  };
+  it('shows and remembers the boss layer, with raid chances one tap away from its row', async () => {
     const map = {
       ...mapData,
       bossSpawns: [{ name: 'Partisan', chance: 0.25, locations: [] }],
@@ -243,17 +254,16 @@ describe('LeafletMap controls', () => {
     const first = await mountMap({ map });
     const firstRow = await openLayersPanel(first);
     const selector = '[data-testid="map-boss-spawn-details"]';
-    expect(firstRow('bosses').attributes('aria-pressed')).toBe('false');
-    expect(first.find(selector).exists()).toBe(false);
-    await firstRow('bosses').trigger('click');
+    expect(firstRow('bosses').attributes('aria-checked')).toBe('false');
+    // Chances stay readable while the layer is hidden; the info button opens them.
+    expect(first.find('[data-testid="map-boss-spawn-info"]').exists()).toBe(true);
     expect(first.get(selector).text()).toContain('25%');
     expect(first.get(selector).text()).toContain('Partisan');
+    await firstRow('bosses').trigger('click');
     expect(savedLayers.value).toEqual({ bosses: true });
     first.unmount();
     const second = await mountMap({ map });
-    expect(second.get('[data-layer="bosses"]').attributes('aria-pressed')).toBe('true');
-    await second.get('[data-layer="bosses"]').trigger('click');
-    expect(second.find(selector).exists()).toBe(false);
+    expect(second.get('[data-layer="bosses"]').attributes('aria-checked')).toBe('true');
     second.unmount();
   });
   it('refits an open boss popup when the map viewport shrinks', async () => {
@@ -290,7 +300,7 @@ describe('LeafletMap controls', () => {
     });
     const row = await openLayersPanel(wrapper);
     const pressed = () =>
-      ['pmc', 'scav', 'shared'].map((key) => row(key).attributes('aria-pressed'));
+      ['pmc', 'scav', 'shared'].map((key) => row(key).attributes('aria-checked'));
     expect(pressed()).toEqual(['false', 'false', 'false']);
     // The preference can arrive from account sync after the map mounted.
     await wrapper.setProps({ showExtracts: true });
@@ -336,7 +346,7 @@ describe('LeafletMap controls', () => {
     // A new map instance stands in for the reload: it starts from the saved rows.
     const second = await mountMap({ map });
     const row = await openLayersPanel(second);
-    expect(['pmc', 'scav', 'transit'].map((key) => row(key).attributes('aria-pressed'))).toEqual([
+    expect(['pmc', 'scav', 'transit'].map((key) => row(key).attributes('aria-checked'))).toEqual([
       'true',
       'false',
       'false',
@@ -344,7 +354,7 @@ describe('LeafletMap controls', () => {
     // A saved row is the user's choice, so a later default change leaves it alone.
     await second.setProps({ showExtracts: false });
     await second.setProps({ showExtracts: true });
-    expect(row('scav').attributes('aria-pressed')).toBe('false');
+    expect(row('scav').attributes('aria-checked')).toBe('false');
     // Show all layers is an explicit choice for every listed row, and is remembered.
     await second.get('[data-testid="map-layers-show-all"]').trigger('click');
     expect(savedLayers.value).toEqual({ pmc: true, scav: true, transit: true });
@@ -360,7 +370,7 @@ describe('LeafletMap controls', () => {
       showPmcExtracts: true,
     });
     const row = await openLayersPanel(wrapper);
-    expect(row('pmc').attributes('aria-pressed')).toBe('false');
+    expect(row('pmc').attributes('aria-checked')).toBe('false');
     wrapper.unmount();
   });
   it('follows a row saved by another map on the page, such as the full-screen map', async () => {
@@ -371,13 +381,13 @@ describe('LeafletMap controls', () => {
       },
     });
     const row = await openLayersPanel(wrapper);
-    expect(row('pmc').attributes('aria-pressed')).toBe('true');
+    expect(row('pmc').attributes('aria-checked')).toBe('true');
     savedLayers.value = { pmc: false };
     await nextTick();
-    expect(row('pmc').attributes('aria-pressed')).toBe('false');
+    expect(row('pmc').attributes('aria-checked')).toBe('false');
     wrapper.unmount();
   });
-  it('combines the legend and layer toggles in one panel that remembers being opened', async () => {
+  it('puts layer checkboxes, the legend and view settings in one panel that remembers being opened', async () => {
     const wrapper = await mountMap({
       map: {
         ...mapData,
@@ -401,15 +411,26 @@ describe('LeafletMap controls', () => {
     expect(localStorage.getItem('map_layers_panel_open')).toBe('true');
     const panel = wrapper.get('[data-testid="map-layers-panel"]');
     expect(panel.attributes('id')).toBe(toggle.attributes('aria-controls'));
-    expect(panel.findAll('[role="group"]').map((group) => group.find('p').text())).toEqual([
+    expect(panel.findAll('[role="tab"]').map((tab) => tab.text())).toEqual([
+      'Layers',
+      'Legend',
+      'View',
+    ]);
+    const groups = panel.findAll('[role="group"][data-layer-group]');
+    expect(groups.map((group) => group.get('[role="checkbox"]').text())).toEqual([
       'Tasks',
       'Extracts',
     ]);
+    // Pinned and Team start hidden, so the Tasks checkbox is mixed and reads 1/3.
+    const tasksGroup = groups[0]!.get('[role="checkbox"]');
+    expect(tasksGroup.attributes('aria-checked')).toBe('mixed');
+    expect(groups[0]!.text()).toContain('1/3');
+    expect(groups[1]!.get('[role="checkbox"]').attributes('aria-checked')).toBe('true');
     for (const key of ['self', 'pinned', 'team', 'pmc', 'scav', 'shared', 'coop']) {
       expect(row(key).exists()).toBe(true);
     }
     expect(row('transit').exists()).toBe(false);
-    expect(row('pmc').attributes('aria-pressed')).toBe('true');
+    expect(row('pmc').attributes('aria-checked')).toBe('true');
     expect(row('pmc').text()).toContain('PMC');
     expect(row('shared').text()).toContain('Shared');
     expect(row('shared').text()).toContain('Either faction');
@@ -422,17 +443,95 @@ describe('LeafletMap controls', () => {
     expect(row('coop').text()).toContain('PMC and Scav together');
     await row('pmc').trigger('click');
     await row('shared').trigger('click');
-    expect(row('pmc').attributes('aria-pressed')).toBe('false');
-    expect(row('shared').attributes('aria-pressed')).toBe('false');
-    expect(row('scav').attributes('aria-pressed')).toBe('true');
+    expect(row('pmc').attributes('aria-checked')).toBe('false');
+    expect(row('shared').attributes('aria-checked')).toBe('false');
+    expect(row('scav').attributes('aria-checked')).toBe('true');
     // Pinned and Team start hidden in the mocked preferences.
     expect(wrapper.get('[data-testid="map-layers-hidden-count"]').text()).toBe('4 hidden');
     await wrapper.get('[data-testid="map-layers-show-all"]').trigger('click');
-    expect(row('pmc').attributes('aria-pressed')).toBe('true');
-    expect(row('shared').attributes('aria-pressed')).toBe('true');
+    expect(row('pmc').attributes('aria-checked')).toBe('true');
+    expect(row('shared').attributes('aria-checked')).toBe('true');
+    // Once every row shows, the group checkbox hides the whole group.
+    const extractsGroup = () =>
+      wrapper.get('[data-layer-group="extracts"] [role="checkbox"]:not([data-layer])');
+    expect(extractsGroup().attributes('aria-checked')).toBe('true');
+    await extractsGroup().trigger('click');
+    expect(
+      ['pmc', 'scav', 'shared', 'coop'].map((key) => row(key).attributes('aria-checked'))
+    ).toEqual(['false', 'false', 'false', 'false']);
+    expect(savedLayers.value).toMatchObject({
+      pmc: false,
+      scav: false,
+      shared: false,
+      coop: false,
+    });
+    await row('scav').trigger('click');
+    expect(extractsGroup().attributes('aria-checked')).toBe('mixed');
+    // From mixed, the group checkbox shows the rows that are still hidden.
+    await extractsGroup().trigger('click');
+    expect(extractsGroup().attributes('aria-checked')).toBe('true');
+    // The Legend tab explains colors and icons without any toggles.
+    await openPanelTab(wrapper, 'Legend');
+    const legend = wrapper.get('[data-testid="map-legend"]');
+    expect(legend.find('[role="checkbox"]').exists()).toBe(false);
+    expect(legend.get('[data-testid="map-legend-color-mode"]').text()).toContain('category colors');
+    expect(legend.text()).toContain('Regular');
+    expect(legend.get('[data-testid="map-objective-icon-legend"]').text()).toContain('Visit');
+    expect(legend.get('[data-testid="map-extract-icon-legend"]').text()).toContain('Money');
+    expect(wrapper.find('[data-testid="map-layers-show-all"]').exists()).toBe(false);
+    // Its Change link jumps to the View tab, where the color controls live.
+    await legend.get('[data-testid="map-legend-change-colors"]').trigger('click');
+    expect(wrapper.find('[data-testid="map-view-settings"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="map-objective-color-controls"]').exists()).toBe(true);
+    expect(localStorage.getItem('map_panel_tab')).toBe('view');
+    await openPanelTab(wrapper, 'Layers');
     await toggle.trigger('click');
     expect(wrapper.find('[data-testid="map-layers-panel"]').exists()).toBe(false);
     expect(localStorage.getItem('map_layers_panel_open')).toBe('false');
+    wrapper.unmount();
+  });
+  it('changes zoom, pan, zone opacity and tooltip density from the View tab, clamped', async () => {
+    Object.values(viewSpies).forEach((spy) => spy.mockClear());
+    resetMapMarkerColorsSpy.mockClear();
+    const wrapper = await mountMap();
+    await openLayersPanel(wrapper);
+    await openPanelTab(wrapper, 'View');
+    const view = wrapper.get('[data-testid="map-view-settings"]');
+    const slider = (label: string) => {
+      const id = view
+        .findAll('label')
+        .find((candidate) => candidate.text() === label)!
+        .attributes('for');
+      return view.get(`input#${CSS.escape(id!)}`);
+    };
+    expect(view.text()).toContain('1.0x');
+    expect(view.text()).toContain('30%');
+    await slider('Zoom speed').setValue('2.5');
+    expect(viewSpies.setMapZoomSpeed).toHaveBeenLastCalledWith(2.5);
+    await slider('Pan speed').setValue('9');
+    expect(viewSpies.setMapPanSpeed).toHaveBeenLastCalledWith(3);
+    await slider('Zone opacity').setValue('0.2');
+    expect(viewSpies.setMapZoneOpacity).toHaveBeenLastCalledWith(0.2);
+    const compact = view.get('[data-testid="map-tooltip-density-compact"]');
+    expect(compact.attributes('aria-pressed')).toBe('false');
+    expect(view.get('[data-testid="map-tooltip-density-default"]').attributes('aria-pressed')).toBe(
+      'true'
+    );
+    await compact.trigger('click');
+    expect(viewSpies.setMapTooltipDensity).toHaveBeenLastCalledWith('compact');
+    const reset = view
+      .get('[data-testid="map-custom-colors"]')
+      .findAll('button')
+      .find((button) => button.text() === 'Reset');
+    await reset!.trigger('click');
+    expect(resetMapMarkerColorsSpy).toHaveBeenCalledOnce();
+    // The toolbar no longer carries separate color and settings popovers.
+    const toolbarLabels = wrapper
+      .get('[data-testid="map-toolbar"]')
+      .findAll('button')
+      .map((button) => button.attributes('aria-label') ?? button.text());
+    expect(toolbarLabels).not.toContain('Map Colors');
+    expect(toolbarLabels).not.toContain('Map settings');
     wrapper.unmount();
   });
   it('labels the shared row honestly when an extract has no known faction', async () => {
@@ -449,7 +548,7 @@ describe('LeafletMap controls', () => {
     expect(row('shared').text()).toContain('Either faction, or faction not supplied');
     expect(row('shared').findAll('svg path')).toHaveLength(1);
     await row('shared').trigger('click');
-    expect(row('shared').attributes('aria-pressed')).toBe('false');
+    expect(row('shared').attributes('aria-checked')).toBe('false');
     wrapper.unmount();
   });
   it('attaches visible vehicle requirements and keyboard details that fit after resizing', async () => {
@@ -605,7 +704,8 @@ describe('LeafletMap controls', () => {
     await nextTick();
     expect(viewport.classes()).not.toContain('map-names-visible');
     const row = await openLayersPanel(wrapper);
-    expect(row('pmc').attributes('aria-pressed')).toBe('true');
+    expect(row('pmc').attributes('aria-checked')).toBe('true');
+    await openPanelTab(wrapper, 'View');
     const names = wrapper.get('[data-testid="map-layers-always-names"]');
     expect(names.attributes('aria-checked')).toBe('false');
     expect(names.find('.bg-switch-off').exists()).toBe(true);
@@ -716,7 +816,7 @@ describe('LeafletMap controls', () => {
     await wrapper.setProps({ map: { ...transitMap } });
     const row = await openLayersPanel(wrapper);
     const toggle = row('transit');
-    expect(toggle.attributes('aria-pressed')).toBe('true');
+    expect(toggle.attributes('aria-checked')).toBe('true');
     expect(marker).toHaveBeenLastCalledWith([124.94, 650.64], expect.any(Object));
     const badge = divIcon.mock.calls.at(-1)?.[0].html as HTMLElement;
     expect(badge.textContent).toContain('Transit to <Reserve>');
@@ -725,12 +825,12 @@ describe('LeafletMap controls', () => {
     const added = transitLayer.addLayer.mock.calls.length;
     transitLayer.clearLayers.mockClear();
     await toggle.trigger('click');
-    expect(toggle.attributes('aria-pressed')).toBe('false');
+    expect(toggle.attributes('aria-checked')).toBe('false');
     expect(transitLayer.clearLayers).toHaveBeenCalledOnce();
     expect(transitLayer.addLayer).toHaveBeenCalledTimes(added);
     // This map has no extracts, so only the spawn row sits beside Transit outside the task rows.
     expect(row('pmc').exists()).toBe(false);
-    expect(row('spawns').attributes('aria-pressed')).toBe('true');
+    expect(row('spawns').attributes('aria-checked')).toBe('true');
     await toggle.trigger('click');
     expect(transitLayer.addLayer.mock.calls.length).toBeGreaterThan(added);
     transitLayer.addLayer.mockClear();

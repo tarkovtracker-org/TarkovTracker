@@ -48,7 +48,7 @@ export function getExtractGlyphKind(
 // a side row holds always-visible extract requirement icons followed by the name label. The label
 // is hidden until the pin is hovered, tapped open (`is-open`), or the map shows all names
 // (`map-names-visible` on an ancestor).
-/** Shared look of the pin body on the map and in the Layers legend. */
+/** Shared look of the pin body on the map and in the Layers rows. */
 export const MAP_PIN_BODY_SKIN_CLASS =
   'rounded-[50%_50%_50%_0] border-white bg-(--pin-color) bg-[radial-gradient(circle_at_50%_22%,rgba(255,255,255,0.6),rgba(255,255,255,0)_62%)] shadow-[inset_0_-4px_6px_rgba(0,0,0,0.35),0_0_0_1px_rgba(0,0,0,0.6)] -rotate-45';
 /** Shared look of the white glyph inside a pin body. */

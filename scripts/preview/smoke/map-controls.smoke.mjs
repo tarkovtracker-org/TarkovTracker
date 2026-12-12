@@ -84,26 +84,26 @@ test('Transit locations toggle independently in inline and fullscreen maps', asy
   await expect(inline.locator('.leaflet-image-layer')).toBeVisible();
   await page.getByTestId('map-hint-dismiss').click();
   const assertTransits = async (surface) => {
-    // Layer toggles live in the Layers panel.
+    // Layer checkboxes live in the Map options panel's Layers tab.
     const layersToggle = surface.getByTestId('map-layers-toggle');
     if ((await layersToggle.getAttribute('aria-expanded')) !== 'true') await layersToggle.click();
     await expect(layersToggle).toHaveAttribute('aria-expanded', 'true');
     const panel = surface.getByTestId('map-layers-panel');
-    const toggle = panel.getByRole('button', { name: 'Transit', exact: true });
+    const toggle = panel.getByRole('checkbox', { name: 'Transit', exact: true });
     const markers = surface.locator('.transit-marker');
-    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    await expect(toggle).toHaveAttribute('aria-checked', 'true');
     await expect(markers).not.toHaveCount(0);
     const count = await markers.count();
-    const extracts = panel.getByRole('button', { name: 'PMC', exact: true });
-    if ((await extracts.getAttribute('aria-pressed')) !== 'true') await extracts.click();
+    const extracts = panel.getByRole('checkbox', { name: 'PMC', exact: true });
+    if ((await extracts.getAttribute('aria-checked')) !== 'true') await extracts.click();
     await expectHitTarget(toggle);
     await toggle.click();
-    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    await expect(toggle).toHaveAttribute('aria-checked', 'false');
     await expect(markers).toHaveCount(0);
-    await expect(extracts).toHaveAttribute('aria-pressed', 'true');
+    await expect(extracts).toHaveAttribute('aria-checked', 'true');
     await toggle.focus();
     await page.keyboard.press('Enter');
-    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    await expect(toggle).toHaveAttribute('aria-checked', 'true');
     await expect(markers).toHaveCount(count);
   };
   const inlineLayers = inline.getByTestId('map-layers-toggle');
@@ -159,24 +159,24 @@ async function checkToolbarControl(page, control) {
 }
 async function checkLayerRow(row) {
   await expectHitTarget(row);
-  const pressed = await row.getAttribute('aria-pressed');
+  const pressed = await row.getAttribute('aria-checked');
   await row.click();
-  await expect(row).toHaveAttribute('aria-pressed', flip(pressed));
+  await expect(row).toHaveAttribute('aria-checked', flip(pressed));
   await row.click();
-  await expect(row).toHaveAttribute('aria-pressed', pressed);
+  await expect(row).toHaveAttribute('aria-checked', pressed);
 }
 // Leave the disclosure as found so later viewports keep their original layout.
 async function setLayersPanel(layersToggle, expanded) {
   if ((await layersToggle.getAttribute('aria-expanded')) !== expanded) await layersToggle.click();
   await expect(layersToggle).toHaveAttribute('aria-expanded', expanded);
 }
-// Layer rows inside the Layers panel must be reachable and flip, then restore their state.
+// Layer rows in the Layers tab must be reachable and flip, then restore their state.
 async function checkLayerRows(surface) {
   const layersToggle = surface.getByTestId('map-layers-toggle');
   await expect(layersToggle).toBeVisible();
   const expanded = await layersToggle.getAttribute('aria-expanded');
   await setLayersPanel(layersToggle, 'true');
-  const rows = surface.getByTestId('map-layers-panel').locator('button[aria-pressed]');
+  const rows = surface.getByTestId('map-layers-panel').locator('[role="checkbox"][data-layer]');
   await expect(rows.first()).toBeVisible();
   for (const row of await rows.all()) await checkLayerRow(row);
   await setLayersPanel(layersToggle, expanded);

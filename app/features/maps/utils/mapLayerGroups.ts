@@ -177,10 +177,25 @@ export function buildMapLayerGroups(input: MapLayerGroupsInput): MapLayerGroup[]
   ];
   return groups.filter((group) => group.items.length > 0);
 }
+/** Number of rows in a group whose markers are drawn. */
+export const countVisibleLayers = (group: MapLayerGroup): number =>
+  group.items.filter((item) => item.visible.value).length;
 /** Number of rows currently hidden, shown on the collapsed Layers button. */
 export function countHiddenLayers(groups: MapLayerGroup[]): number {
-  return groups.reduce(
-    (total, group) => total + group.items.filter((item) => !item.visible.value).length,
-    0
-  );
+  return groups.reduce((total, group) => total + group.items.length - countVisibleLayers(group), 0);
+}
+/** A group checkbox reads checked, unchecked, or mixed from its rows. */
+export type MapLayerGroupState = boolean | 'mixed';
+export function getLayerGroupState(group: MapLayerGroup): MapLayerGroupState {
+  const visible = countVisibleLayers(group);
+  if (visible === 0) return false;
+  return visible === group.items.length ? true : 'mixed';
+}
+/**
+ * Rows a group checkbox click changes: a fully shown group hides every row, otherwise every hidden
+ * row is shown, as checkbox groups in other apps do.
+ */
+export function getLayerGroupToggleTargets(group: MapLayerGroup): MapLayerItem[] {
+  const showAll = getLayerGroupState(group) !== true;
+  return group.items.filter((item) => item.visible.value !== showAll);
 }

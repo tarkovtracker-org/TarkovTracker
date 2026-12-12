@@ -36,7 +36,7 @@
           @select="setFloor"
         />
         <div
-          class="pointer-events-none order-first ml-auto flex max-h-full min-h-0 max-w-full flex-col items-end gap-2 pb-40 @max-[30rem]:w-full @max-[30rem]:pb-0 @min-[30rem]:order-last"
+          class="pointer-events-none order-first ml-auto flex max-h-full min-h-0 max-w-full flex-col items-end gap-2 @max-[30rem]:w-full @min-[30rem]:order-last @min-[30rem]:h-full"
         >
           <div
             class="bg-surface-850/95 border-line-subtle pointer-events-auto flex max-w-full flex-wrap items-center gap-1 rounded-lg border p-1 shadow-lg"
@@ -52,8 +52,8 @@
               :class="isLayersPanelOpen ? MAP_BUTTON_ACTIVE_CLASS : MAP_BUTTON_INACTIVE_CLASS"
               @click="isLayersPanelOpen = !isLayersPanelOpen"
             >
-              <UIcon name="i-mdi-layers-outline" class="h-4 w-4 shrink-0" />
-              <span class="whitespace-nowrap">{{ t('maps.layers.title') }}</span>
+              <UIcon name="i-mdi-tune-variant" class="h-4 w-4 shrink-0" />
+              <span class="whitespace-nowrap">{{ t('maps.panel.title') }}</span>
               <span
                 v-if="hiddenLayerCount > 0"
                 data-testid="map-layers-hidden-count"
@@ -77,169 +77,6 @@
             <div v-if="layerGroups.length > 0" class="mx-1 h-6 w-px bg-white/10" />
             <div class="flex items-center gap-1">
               <AppTooltip
-                :text="t('settings.interface.maps.colors.title')"
-                :disabled="mapColorsOpen"
-                :content="{ side: 'bottom' }"
-              >
-                <UPopover
-                  v-model:open="mapColorsOpen"
-                  arrow
-                  :content="{ align: 'end', side: 'bottom', sideOffset: 8 }"
-                  @update:open="onPopoverOpenChange('colors', $event)"
-                >
-                  <button
-                    :ref="(el) => (popoverTriggers.colors = el as HTMLElement | null)"
-                    type="button"
-                    :aria-label="t('settings.interface.maps.colors.title')"
-                    class="focus-visible:ring-primary-500 focus-visible:ring-offset-surface-850 flex h-8 w-8 items-center justify-center rounded-md border transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-offset-2"
-                    :class="
-                      mapColorsOpen
-                        ? MAP_BUTTON_ACTIVE_CLASS
-                        : 'text-surface-300 hover:text-surface-100 hover:bg-state-hover border-transparent'
-                    "
-                  >
-                    <UIcon name="i-mdi-palette" class="h-4 w-4" />
-                  </button>
-                  <template #content>
-                    <div class="w-80 space-y-3 p-3 md:w-96">
-                      <div class="flex items-start justify-between gap-3">
-                        <div class="space-y-0.5">
-                          <p class="text-surface-200 text-xs font-semibold tracking-wide uppercase">
-                            {{ t('settings.interface.maps.colors.title') }}
-                          </p>
-                          <p class="text-surface-400 text-xs">
-                            {{ t('settings.interface.maps.colors.description') }}
-                          </p>
-                        </div>
-                        <UButton
-                          color="neutral"
-                          size="xs"
-                          variant="ghost"
-                          @click="preferencesStore.resetMapMarkerColors()"
-                        >
-                          {{ t('common.reset') }}
-                        </UButton>
-                      </div>
-                      <MapObjectiveColorControls class="border-surface-700 border-b pb-3" />
-                      <MapMarkerColorControls compact />
-                    </div>
-                  </template>
-                </UPopover>
-              </AppTooltip>
-              <AppTooltip
-                :text="t('maps.map_settings')"
-                :disabled="mapSettingsOpen"
-                :content="{ side: 'bottom' }"
-              >
-                <UPopover
-                  v-model:open="mapSettingsOpen"
-                  arrow
-                  :content="{ align: 'end', side: 'bottom', sideOffset: 8 }"
-                  @update:open="onPopoverOpenChange('settings', $event)"
-                >
-                  <button
-                    :ref="(el) => (popoverTriggers.settings = el as HTMLElement | null)"
-                    type="button"
-                    :aria-label="t('maps.map_settings')"
-                    class="focus-visible:ring-primary-500 focus-visible:ring-offset-surface-850 flex h-8 w-8 items-center justify-center rounded-md border transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-offset-2"
-                    :class="
-                      mapSettingsOpen
-                        ? MAP_BUTTON_ACTIVE_CLASS
-                        : 'text-surface-300 hover:text-surface-100 hover:bg-state-hover border-transparent'
-                    "
-                  >
-                    <UIcon name="i-mdi-cog" class="h-4 w-4" />
-                  </button>
-                  <template #content>
-                    <div class="w-56 space-y-2 p-3">
-                      <p class="text-surface-200 text-xs font-semibold tracking-wide uppercase">
-                        {{ t('maps.map_settings') }}
-                      </p>
-                      <div class="space-y-2">
-                        <div class="space-y-1">
-                          <div
-                            class="text-surface-400 flex items-center justify-between text-[10px] font-semibold uppercase"
-                          >
-                            <span>{{ t('common.zoom_speed') }}</span>
-                            <span class="text-surface-200 tabular-nums">{{ zoomSpeedLabel }}</span>
-                          </div>
-                          <input
-                            v-model.number="mapZoomSpeed"
-                            type="range"
-                            :min="ZOOM_SPEED_MIN"
-                            :max="ZOOM_SPEED_MAX"
-                            step="0.1"
-                            class="accent-primary-500 h-1.5 w-full cursor-pointer"
-                            :aria-label="t('common.zoom_speed')"
-                          />
-                        </div>
-                        <div class="space-y-1">
-                          <div
-                            class="text-surface-400 flex items-center justify-between text-[10px] font-semibold uppercase"
-                          >
-                            <span>{{ t('common.pan_speed') }}</span>
-                            <span class="text-surface-200 tabular-nums">{{ panSpeedLabel }}</span>
-                          </div>
-                          <input
-                            v-model.number="mapPanSpeed"
-                            type="range"
-                            :min="PAN_SPEED_MIN"
-                            :max="PAN_SPEED_MAX"
-                            step="0.1"
-                            class="accent-primary-500 h-1.5 w-full cursor-pointer"
-                            :aria-label="t('common.pan_speed')"
-                          />
-                        </div>
-                        <div class="space-y-1">
-                          <div
-                            class="text-surface-400 flex items-center justify-between text-[10px] font-semibold uppercase"
-                          >
-                            <span>{{ t('common.zone_opacity') }}</span>
-                            <span class="text-surface-200 tabular-nums">
-                              {{ zoneOpacityLabel }}
-                            </span>
-                          </div>
-                          <input
-                            v-model.number="mapZoneOpacity"
-                            type="range"
-                            :min="ZONE_OPACITY_MIN"
-                            :max="ZONE_OPACITY_MAX"
-                            step="0.01"
-                            class="accent-primary-500 h-1.5 w-full cursor-pointer"
-                            :aria-label="t('common.zone_opacity')"
-                          />
-                        </div>
-                        <div class="flex items-center justify-between">
-                          <span class="text-surface-400 text-[10px] font-semibold uppercase">
-                            {{ t('maps.tooltip_density') }}
-                          </span>
-                          <button
-                            type="button"
-                            class="rounded px-2 py-0.5 text-[10px] font-medium transition-colors"
-                            :class="
-                              mapTooltipDensity === 'compact'
-                                ? 'bg-surface-600 text-surface-100'
-                                : 'bg-surface-800 text-surface-400 hover:text-surface-200'
-                            "
-                            :aria-label="t('maps.aria.tooltip_density')"
-                            @click="
-                              mapTooltipDensity =
-                                mapTooltipDensity === 'compact' ? 'default' : 'compact'
-                            "
-                          >
-                            {{
-                              mapTooltipDensity === 'compact'
-                                ? t('common.compact')
-                                : t('common.default')
-                            }}
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  </template>
-                </UPopover>
-              </AppTooltip>
-              <AppTooltip
                 :text="t('maps.help.title')"
                 :disabled="mapHelpOpen"
                 :content="{ side: 'bottom' }"
@@ -248,10 +85,10 @@
                   v-model:open="mapHelpOpen"
                   arrow
                   :content="{ align: 'end', side: 'bottom', sideOffset: 8 }"
-                  @update:open="onPopoverOpenChange('help', $event)"
+                  @update:open="onHelpOpenChange"
                 >
                   <button
-                    :ref="(el) => (popoverTriggers.help = el as HTMLElement | null)"
+                    ref="helpTrigger"
                     type="button"
                     data-testid="map-help-toggle"
                     :aria-label="t('maps.help.title')"
@@ -431,14 +268,24 @@
               </AppTooltip>
             </div>
           </div>
-          <MapLayersPanel
+          <MapControlPanel
             v-if="isLayersPanelOpen && layerGroups.length > 0"
             :id="layersPanelId"
+            v-model:tab="panelTab"
             v-model:always-show-names="alwaysShowNames"
+            v-model:tooltip-density="mapTooltipDensity"
+            v-model:zone-opacity="mapZoneOpacity"
+            v-model:zoom-speed="mapZoomSpeed"
+            v-model:pan-speed="mapPanSpeed"
+            class="@min-[30rem]:flex-1"
             :groups="layerGroups"
             :boss-spawns="props.map.bossSpawns"
+            :color-mode="preferencesStore.getMapObjectiveColorMode"
+            :category-colors="categoryColors"
             :objective-kind-colors="objectiveKindColors"
+            :objective-kinds="objectiveKinds"
             @toggle="toggleLayer"
+            @toggle-group="toggleLayerGroup"
             @show-all="showAllLayers"
           />
         </div>
@@ -461,7 +308,8 @@
           :style="mapHeightStyle"
         />
         <div
-          class="pointer-events-none absolute bottom-2 left-2 z-650 flex max-w-[calc(100%-4rem)] flex-col items-start gap-1"
+          class="pointer-events-none absolute bottom-2 left-2 z-650 flex flex-col items-start gap-1"
+          :class="panelCoversMap ? 'max-w-[calc(100%-22rem)]' : 'max-w-[calc(100%-4rem)]'"
         >
           <MapCursorCoordinates
             :map="mapInstance"
@@ -503,7 +351,8 @@
           </div>
         </div>
         <div
-          class="bg-surface-850/95 border-line absolute right-2 bottom-2 z-1000 flex flex-col overflow-hidden rounded-md border shadow-lg"
+          class="bg-surface-850/95 border-line absolute bottom-2 z-1000 flex flex-col overflow-hidden rounded-md border shadow-lg"
+          :class="panelCoversMap ? 'right-84' : 'right-2'"
         >
           <AppTooltip :text="t('maps.tooltips.zoom_in')" :kbds="['E']">
             <button
@@ -604,23 +453,15 @@
   import {
     MAP_BUTTON_ACTIVE_CLASS,
     MAP_BUTTON_INACTIVE_CLASS,
-    PAN_SPEED_MAX,
-    PAN_SPEED_MIN,
-    ZONE_OPACITY_MAX,
-    ZONE_OPACITY_MIN,
-    ZOOM_SPEED_MAX,
-    ZOOM_SPEED_MIN,
     useLeafletMapControls,
   } from '@/features/maps/composables/useLeafletMapControls';
   import { useRaidPositionMarker } from '@/features/maps/composables/useRaidPositionMarker';
   import LeafletObjectiveStack from '@/features/maps/LeafletObjectiveStack.vue';
   import LeafletObjectiveTooltip from '@/features/maps/LeafletObjectiveTooltip.vue';
   import MapBossSpawnDetails from '@/features/maps/MapBossSpawnDetails.vue';
+  import MapControlPanel, { type MapPanelTab } from '@/features/maps/MapControlPanel.vue';
   import MapCursorCoordinates from '@/features/maps/MapCursorCoordinates.vue';
   import MapFloorControl from '@/features/maps/MapFloorControl.vue';
-  import MapLayersPanel from '@/features/maps/MapLayersPanel.vue';
-  import MapMarkerColorControls from '@/features/maps/MapMarkerColorControls.vue';
-  import MapObjectiveColorControls from '@/features/maps/MapObjectiveColorControls.vue';
   import MapRaidPositionControl from '@/features/maps/MapRaidPositionControl.vue';
   import MapSatelliteToggle from '@/features/maps/MapSatelliteToggle.vue';
   import { getBossPins, type BossPin } from '@/features/maps/utils/bossSpawnLocations';
@@ -640,6 +481,8 @@
   import {
     buildMapLayerGroups,
     countHiddenLayers,
+    getLayerGroupToggleTargets,
+    type MapLayerGroup,
     type MapLayerItem,
   } from '@/features/maps/utils/mapLayerGroups';
   import { isSavedMapLayerKey } from '@/features/maps/utils/mapLayerVisibility';
@@ -890,14 +733,11 @@
     mapTooltipDensity,
     mapZoneOpacity,
     mapZoomSpeed,
-    panSpeedLabel,
     showPmcExtracts,
     showPmcSpawns,
     showScavExtracts,
     showSharedExtracts,
     showCoopExtracts,
-    zoomSpeedLabel,
-    zoneOpacityLabel,
   } = useLeafletMapControls({
     map: toRef(props, 'map'),
     preferencesStore,
@@ -907,40 +747,25 @@
     showScavExtracts: props.showScavExtracts,
     gameMode: currentGameMode,
   });
-  const mapColorsOpen = ref(false);
-  const mapSettingsOpen = ref(false);
   const mapHelpOpen = ref(false);
-  const popoverTriggers = { colors: null, settings: null, help: null } as Record<
-    'colors' | 'settings' | 'help',
-    HTMLElement | null
-  >;
-  let lastUserOpenedPopover: 'colors' | 'settings' | 'help' | null = null;
-  const onPopoverOpenChange = (key: 'colors' | 'settings' | 'help', isOpen: boolean) => {
+  const helpTrigger = ref<HTMLElement | null>(null);
+  let helpOpenedByUser = false;
+  /** Return focus to the Help button after the user closes the popover they opened. */
+  const onHelpOpenChange = (isOpen: boolean) => {
     if (isOpen) {
-      lastUserOpenedPopover = key;
+      helpOpenedByUser = true;
       return;
     }
-    if (lastUserOpenedPopover !== key) return;
-    lastUserOpenedPopover = null;
-    nextTick(() => popoverTriggers[key]?.focus());
+    if (!helpOpenedByUser) return;
+    helpOpenedByUser = false;
+    nextTick(() => helpTrigger.value?.focus());
   };
   watch(mapHelpOpen, (isOpen) => {
     if (!isOpen) return;
     markMapHelpSeen();
   });
-  watch([mapColorsOpen, mapSettingsOpen, mapHelpOpen], ([colors, settings, help]) => {
-    if (colors) {
-      mapSettingsOpen.value = false;
-      mapHelpOpen.value = false;
-    } else if (settings) {
-      mapColorsOpen.value = false;
-      mapHelpOpen.value = false;
-    } else if (help) {
-      mapColorsOpen.value = false;
-      mapSettingsOpen.value = false;
-    }
-  });
   const layersPanelId = `map-layers-${useId()}`;
+  const panelTab = useStorage<MapPanelTab>('map_panel_tab', 'layers');
   const hasRenderConfig = computed(
     () => isValidMapSvgConfig(props.map.svg) || isValidMapTileConfig(props.map.tile)
   );
@@ -981,6 +806,16 @@
     })
   );
   const hiddenLayerCount = computed(() => countHiddenLayers(layerGroups.value));
+  /** The Legend tab lists the category colors while chips are colored by category. */
+  const categoryColors = computed(() => [
+    { key: 'self', label: t('maps.legend.regular'), color: mapColors.value.SELF_OBJECTIVE },
+    { key: 'pinned', label: t('maps.legend.pinned'), color: mapColors.value.PINNED_OBJECTIVE },
+    { key: 'team', label: t('common.team'), color: mapColors.value.TEAM_OBJECTIVE },
+  ]);
+  /** Objective icons the map can draw, so the Legend tab skips types this map never shows. */
+  const objectiveKinds = computed(
+    () => new Set(props.marks.map((mark) => getObjectiveGlyphKind(mark.type)))
+  );
   /** The Objective icons key shows type colors only while chips are colored by type. */
   const objectiveKindColors = computed(() =>
     preferencesStore.getMapObjectiveColorMode === 'type'
@@ -1028,14 +863,18 @@
   const showAllLayers = () => {
     layerGroups.value.forEach((group) => group.items.forEach(showLayer));
   };
+  /** A group checkbox shows the group's hidden rows, or hides every row once all are shown. */
+  const toggleLayerGroup = (group: MapLayerGroup) => {
+    getLayerGroupToggleTargets(group).forEach(toggleLayer);
+  };
   const showLayer = (item: MapLayerItem) => {
     // Every row is saved, including ones already visible by default, so a later default change
     // cannot hide what the user chose to show.
     if (!item.visible.value) item.visible.value = true;
     rememberLayer(item);
   };
-  // The panel opens by default where there is room beside the map, and stays closed on narrow
-  // screens where it would push the map down. An explicit open/close choice is remembered.
+  // The panel covers part of the map, so it opens by default only where the map stays mostly
+  // visible beside it. An explicit open/close choice is remembered.
   const { width: mapSurfaceWidth } = useElementSize(mapSurfaceRef);
   const layersPanelPreference = useStorage<boolean | null>(
     'map_layers_panel_open',
@@ -1048,13 +887,21 @@
       },
     }
   );
-  const LAYERS_PANEL_MIN_WIDTH = 480;
+  const LAYERS_PANEL_MIN_WIDTH = 768;
   const isLayersPanelOpen = computed({
     get: () => layersPanelPreference.value ?? mapSurfaceWidth.value >= LAYERS_PANEL_MIN_WIDTH,
     set: (open: boolean) => {
       layersPanelPreference.value = open;
     },
   });
+  /** The 30rem container width where the panel sits over the map instead of above it. */
+  const PANEL_OVERLAY_MIN_WIDTH = 480;
+  const panelCoversMap = computed(
+    () =>
+      isLayersPanelOpen.value &&
+      layerGroups.value.length > 0 &&
+      mapSurfaceWidth.value >= PANEL_OVERLAY_MIN_WIDTH
+  );
   const currentMapZoom = ref(0);
   const canZoomIn = computed(() => {
     const instance = mapInstance.value;

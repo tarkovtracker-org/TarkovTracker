@@ -457,7 +457,7 @@ or guaranteed in-game access. Raw coordinates and their upstream provenance rema
 ## Extract requirement cues and details
 
 Extract pins show always-visible requirement icons beside the pin head, ahead of the on-demand
-name label, in the Layers panel's "Extract icons" key order. Up to three icons show, then `+N`;
+name label, in the map Legend tab's "Extract icons" order. Up to three icons show, then `+N`;
 the co-op handshake is skipped on co-op pins because the glyph already shows it. Selecting an
 extract (or pressing Enter on its marker) opens a compact plain-text popup above the pin head, so
 the pin and its name stay visible: one icon row per requirement with a short instruction and an
@@ -551,13 +551,21 @@ item/gear, quantity, FIR and key-group details. Multi-count objectives show prog
 popups omit toggles/progress. Editable popups mark/unmark, jump to the task list and hide or
 show only that quest. Compact density uses icon-only footer controls.
 
-`app/features/maps/utils/mapLayerGroups.ts` owns the Layers panel. Task rows are always
+`MapControlPanel.vue` is the map's one options panel, with one control type per tab: Layers
+(checkboxes), Legend (reference only) and View (switch, segmented choice and sliders that apply to
+the open map at once, so zoom and pan speed can be tried in place). A group checkbox is mixed
+while some rows are hidden; clicking it shows the hidden rows, or hides the group once all show.
+Legend explains chip colors for the current color mode and lists only objective icons present in
+the map's marks. The panel covers the map's right side below the toolbar, opens by default only
+on maps at least 768 px wide, and moves the zoom controls to its left edge while open.
+
+`app/features/maps/utils/mapLayerGroups.ts` owns the Layers rows. Task rows are always
 listed; extract/location rows depend on drawable markers. Hidden rows remain listed.
 Shared/unknown and co-op start visible when either faction's extracts starts visible.
 The shared row shows “unknown” only when the map contains unclassified markers. Local
 `mapLayerVisibility` overrides defaults across refresh, navigation and fullscreen. Changing
 the extract default clears remembered extract rows locally. Synced changes update unremembered
-rows only. Panel open state is local. In narrow containers controls stack above the map and
+rows only. Panel open state and tab are local. In narrow containers controls stack above the map and
 the panel scrolls within its height cap.
 
 Inline height follows 75% of the window, bounded by 320 px and 85%, until an explicit

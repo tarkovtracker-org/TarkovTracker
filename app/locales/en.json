@@ -1043,8 +1043,17 @@
       "below": "Go down {count} level | Go down {count} levels",
       "legend": "On another floor (number = floors away)"
     },
-    "tooltip_density": "Tooltips",
-    "map_settings": "Map settings",
+    "panel": {
+      "title": "Map options",
+      "legend": "Legend",
+      "view": "View",
+      "shown_count": "{shown} of {total} shown",
+      "marker_colors": "Marker colors",
+      "change_colors": "Change",
+      "display": "Display",
+      "controls": "Controls",
+      "customize_colors": "Customize marker colors"
+    },
     "raid_server": {
       "title": "Raid server",
       "privacy": "Live Auto-Sync reads the current or most recent raid on this device. TarkovTracker does not upload or save the address. Keep details closed when sharing your screen.",
@@ -2974,7 +2983,7 @@
           "mode_hints": {
             "category": "Your, pinned and team objectives use the category colors below.",
             "task": "Each quest gets its own color. Pick a quest's color under Choose quests on the Tasks map.",
-            "type": "Each objective type gets its own color, shown in the Layers panel's Objective icons key."
+            "type": "Each objective type gets its own color, shown under Objective icons in the map's Legend tab."
           },
           "palette": "Palette",
           "palettes": {
