@@ -228,6 +228,7 @@
               />
             </div>
             <div v-else ref="taskListRef" data-testid="task-list">
+              <TraderTaskStory :is-searching="isSearchActive" />
               <MapTaskExpansionToggle
                 :count="mapCardCount"
                 :has-expanded="hasExpandedMapCards"

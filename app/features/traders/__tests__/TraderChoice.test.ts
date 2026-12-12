@@ -320,6 +320,13 @@ describe('TraderChoice', () => {
       { path: '/storyline', query: { chapter: 'tour', objective: 'talk' } },
     ]);
   });
+  it('keeps ordinary guidance out of a populated task list', () => {
+    const wrapper = mount(TraderNextStep, {
+      props: { traderId: 'therapist', storyOnly: true },
+      global,
+    });
+    expect(wrapper.find('[data-testid="trader-next-step"]').exists()).toBe(false);
+  });
   it('links traders without standing controls to their task list', () => {
     const wrapper = mount(TraderOverview, {
       props: {

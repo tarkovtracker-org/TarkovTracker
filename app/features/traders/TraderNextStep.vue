@@ -1,6 +1,6 @@
 <template>
   <section
-    v-if="guidance"
+    v-if="guidance && (!storyOnly || guidance.state === 'story')"
     class="flex flex-wrap items-center justify-between gap-4 rounded-lg border p-4"
     :class="
       complete ? 'border-success-500/30 bg-success-500/5' : 'border-primary-500/30 bg-primary-500/5'
@@ -56,7 +56,7 @@
   import { useTaskBlockerText } from '@/composables/useTaskBlockerText';
   import { usePreferencesStore } from '@/stores/usePreferences';
   import { TASK_ROUTE_PATHS } from '@/utils/taskRouteView';
-  const props = defineProps<{ traderId: string }>();
+  const props = defineProps<{ traderId: string; storyOnly?: boolean }>();
   const preferences = usePreferencesStore();
   const guidance = useTraderNextStep(() => props.traderId);
   const blockerText = useTaskBlockerText();
@@ -87,6 +87,7 @@
     complete: 'i-mdi-check-circle-outline',
     filtered: 'i-mdi-filter-outline',
     blocked: 'i-mdi-lock-outline',
+    story: 'i-mdi-book-open-page-variant-outline',
   };
   const description = computed(() => {
     if (complete.value) return t('page.traders.finished');
@@ -94,6 +95,7 @@
     return step.value?.blocker ? blockerText(step.value.blocker) : t('page.traders.locked_hint');
   });
   const title = computed(() => {
+    if (guidance.value?.state === 'story') return t('page.traders.unlock_more');
     if (complete.value) return t('page.traders.all_done');
     return t(filtered.value ? 'page.traders.filtered' : 'page.traders.next_step');
   });

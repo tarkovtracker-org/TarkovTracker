@@ -8,7 +8,11 @@ import {
   type UpNextItem,
   type UpNextState,
 } from '@/features/dashboard/upNext';
-import { nextStorylineStep, storylineBlockerTarget } from '@/features/storyline/nextStep';
+import {
+  isStartedChapter,
+  nextStorylineStep,
+  storylineBlockerTarget,
+} from '@/features/storyline/nextStep';
 import { useMetadataStore } from '@/stores/useMetadata';
 import { usePreferencesStore } from '@/stores/usePreferences';
 import { useProgressStore } from '@/stores/useProgress';
@@ -134,6 +138,18 @@ export function useTraderNextStep(traderId: () => string) {
   const unfinished = computed(() =>
     trackable.value.filter((task) => !stores.tarkovStore.isTaskComplete(task.id))
   );
+  const alongsideAvailable = () => {
+    const chapters = normalizedChapters.value.filter(
+      (chapter) => !chapter.complete && isStartedChapter(chapter)
+    );
+    const storyTasks = sets.pending.value.filter(
+      (task) =>
+        visible(task) && context.value.evaluation(task.id)?.blockers[0]?.type === 'story_objective'
+    );
+    const candidates = pickClosestBlocked(storyTasks, context.value, storyTasks.length);
+    const step = traderGate(candidates, chapters);
+    return step?.storylineTarget ? { state: 'story' as const, step } : undefined;
+  };
   const blockedStep = (locked: Task[]) => {
     if (!locked.length || unfinished.value.some(sets.isAvailable))
       return { state: 'filtered' as const };
@@ -141,7 +157,7 @@ export function useTraderNextStep(traderId: () => string) {
     return { state: 'blocked' as const, step: traderGate(candidates, normalizedChapters.value) };
   };
   return computed(() => {
-    if (sets.available.value.some(visible)) return undefined;
+    if (sets.available.value.some(visible)) return alongsideAvailable();
     if (unfinished.value.length) return blockedStep(sets.pending.value.filter(visible));
     return trackable.value.length ? { state: 'complete' as const, step: undefined } : undefined;
   });

@@ -179,6 +179,7 @@ describe('useDashboardUpNext', () => {
     storyChapters.push({
       ...storyChapters[0]!,
       id: 'later',
+      autoStart: false,
       order: 2,
       name: 'Later',
       normalizedName: 'later',
@@ -216,7 +217,18 @@ describe('useDashboardUpNext', () => {
     });
     expect(view.traderStep('ragman')).toBeUndefined();
     const available = await setup(options);
-    expect(available.traderStep('therapist')).toBeUndefined();
+    expect(available.traderStep('therapist')).toMatchObject({
+      state: 'story',
+      step: {
+        related: expect.arrayContaining(['Supply Plans', 'Second task']),
+        storylineTarget: { chapter: 'tour', objective: 'talk' },
+      },
+    });
+    const afterTour = await setup({
+      ...options,
+      tasks: tasks.filter((task) => !['supply', 'another'].includes(task.id)),
+    });
+    expect(afterTour.traderStep('therapist')).toBeUndefined();
   });
   it('distinguishes hidden work from completion and ignores ineligible branches', async () => {
     const trader = { id: 'keeper', name: 'Lightkeeper' };

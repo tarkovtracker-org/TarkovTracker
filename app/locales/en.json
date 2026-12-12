@@ -1201,6 +1201,7 @@
       "rewards_error": "Quest rewards could not be loaded.",
       "rewards_loading": "Loading quest rewards…",
       "next_step": "What to do next",
+      "unlock_more": "Unlock more tasks",
       "unlock_count": "Unlocks {count} task | Unlocks {count} tasks",
       "all_done": "All tasks complete",
       "finished": "You’ve completed every eligible task for this trader.",

@@ -135,7 +135,11 @@
     router.push({ path: route.path, query: { ...route.query, trader: id } });
   const choices = useTemplateRef('choices');
   watch(
-    [() => selected.value?.id, choices],
+    [
+      () => selected.value?.id,
+      () => sorted.value.findIndex((entry) => entry.id === selected.value?.id),
+      choices,
+    ],
     () => {
       if (!choices.value) return;
       const active = choices.value.querySelector<HTMLElement>('[aria-pressed="true"]');
