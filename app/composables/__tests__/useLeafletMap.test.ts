@@ -3,8 +3,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { defineComponent, nextTick, ref, type Ref } from 'vue';
 import mapsData from '@/data/maps.json';
 import { logger } from '@/utils/logger';
-import { createDeferred } from '@/utils/test-helpers';
 import type { TarkovMap } from '@/types/tarkov';
+import { createDeferred } from '#tests/test-helpers/createDeferred';
 type UseLeafletMapFn = typeof import('@/composables/useLeafletMap').useLeafletMap;
 const mockMapInstance = {
   on: vi.fn(),

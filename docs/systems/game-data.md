@@ -165,7 +165,7 @@ Game data passes through four layers; each consumer should state which one it re
 
 The `/api/tarkov/*` routes serve the app's game catalogs. The public progress API
 on `api.tarkovtracker.org` has a separately owned contract defined by
-[TarkovTracker-API/src/openapi.ts](https://github.com/tarkovtracker-org/TarkovTracker-API/blob/v0.1.2/src/openapi.ts) and described in [API](../api.md).
+[TarkovTracker-API/src/openapi.ts](https://github.com/tarkovtracker-org/TarkovTracker-API/blob/v0.2.0/src/openapi.ts) and described in [API](../api.md).
 
 ## Upstream fetching and translation
 

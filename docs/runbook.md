@@ -180,8 +180,6 @@ and `failure_reason` as event-scoped custom dimensions for GA4 reports.
 5. `pnpm run supabase:check`
 6. `pnpm run build`
 7. `pnpm run audit:dependencies`
-8. For the tarkov.dev profile cleanup rollout, snapshot `public.user_progress` before applying the
-   destructive cleanup migration.
 
 ## Seasonal Rollover
 
@@ -359,57 +357,33 @@ integration fails or is unavailable, not the normal path.
 8. Smoke test:
    - `https://tarkovtracker.org`
    - `https://api.tarkovtracker.org/health`
-9. If the tarkov.dev profile cleanup migration shipped, note that old manual backups may still
-   contain historic imported profile snapshots until users regenerate them.
 
-### Admin audit retention rollout
+Older manual backups can contain imported tarkov.dev profile snapshots until regenerated.
 
-Record the pre-deploy `data.lastPurgeAt` from `/api/tarkov/cache-meta`. If the latest purge is already
-older than 90 days, verify that the Pages reader has deployed before the first 04:20 UTC cleanup.
-The new reader can use the audit log until the database migration lands.
+### Admin audit retention
 
-After both deployments, verify the `tarkov_cache_purge` setting through an authorized server
-connection. Confirm the public endpoint returns the same timestamp or a newer successful purge.
-Check the first `admin-audit-log-retention` job result in Supabase Cron. The migration backfills the
-setting before registering cleanup, so no separate production backfill is needed.
+Check the latest `admin-audit-log-retention` result in Supabase Cron. Compare the
+`tarkov_cache_purge` setting through an authorized server connection with
+`data.lastPurgeAt` from `/api/tarkov/cache-meta`. The endpoint should report the same
+timestamp or a newer successful purge, even after older audit rows expire. For deployment order
+and pre-deploy checks, see the [original retention rollout](https://github.com/tarkovtracker-org/TarkovTracker/blob/cc17517efef063c8970308a0cbc38fbcb45064f2/docs/runbook.md#admin-audit-retention-rollout).
 
-### Billing deletion cutover
+### Account deletion recovery
 
-Before merging the billing-safe deletion migration/handler, deploy the prerequisite
-`account-delete` maintenance gate as a separate release. It returns HTTP 503 with
-`Retry-After: 60` before authentication, limiter writes, job claims, team changes, or Auth
-deletion, and requires no new database objects. Account deletion is temporarily unavailable.
+If deletion fails, inspect pending and in-progress jobs and the latest
+`account-deletion-retry` and `inactive-account-cleanup` runs. The HTTP maintenance gate
+does not pause cron. The database jobs roll back team changes if the Auth billing guard
+raises `23514`. A concurrent job change or an error while recording a retry failure can leave the
+job row unchanged. Cron status alone cannot confirm each deletion. Check available database
+warnings and current account and job state before intervening.
 
-Record the prerequisite merge SHA and the production `account-delete` active version/source
-revision from Supabase (not a preview or merely a green CI check). Using a disposable test
-account's valid session, POST to the production function and verify HTTP 503, the retry header,
-and the maintenance error. Confirm that its teams, Auth user, deletion jobs, and limiter state
-remain unchanged. Do not log the session token. Wait for requests already running the old
-function version to drain before proceeding. Record the active version and matching deployed
-source, absence of old-version invocations in logs, and bounded-runtime evidence; a deploy
-success alone does not prove old invocations finished.
+Never restore the old team-first handler after the billing guard migration. If the billing-safe
+handler cannot run, keep or redeploy the maintenance gate under the
+[original cutover safeguards](https://github.com/tarkovtracker-org/TarkovTracker/blob/cc17517efef063c8970308a0cbc38fbcb45064f2/docs/runbook.md#billing-deletion-cutover).
+Verify the active function revision and test both refusal and eligible deletion with disposable
+accounts before restoring service.
 
-Only then merge the billing-safe release. Supabase applies migrations before deploying Edge
-Functions: the already-active gate prevents the old team-first handler from running against
-the new Auth deletion guard during that interval. Verify the expected migration and new active
-function version, then smoke-test the billing-safe refusal and eligible deletion paths with disposable fixtures.
-If rollout fails, keep/redeploy the maintenance gate; never roll back to the old team-first
-handler after the billing guard migration. Remove the gate only in the billing-safe handler
-release.
-
-The HTTP gate does not pause the database cron jobs. Unlike the old HTTP handler's separate
-committed calls, `private.retry_account_deletion` and `private.delete_inactive_account` run
-team preparation and Auth deletion within one transaction. Their callers' per-account
-`BEGIN ... EXCEPTION` blocks roll back those changes when the Auth billing guard raises
-`23514`; failure accounting then runs after that rollback. See migrations
-`20261006120000_retry_failed_account_deletions.sql` and
-`20260930003202_automate_inactive_account_cleanup.sql`. These cron paths do not have the HTTP
-handler's partial team-change gap.
-
-Before the billing migration, inspect pending/in-progress deletion jobs and the latest/running
-`account-deletion-retry` and `inactive-account-cleanup` cron runs. Record the read-only evidence
-and investigate failures or unexpected activity. This prerequisite does not require manually
-disabling cron: any additional operational intervention needs evidence and separate authority.
+### Discord linking and role sync
 
 The Settings Discord card reads the unique username from the matching Discord auth identity, not
 the display name or cached `discord_username` (which may contain a numeric ID or display name).
@@ -597,7 +571,7 @@ formatting out of migration history.
    unexpected modifications, deletes or renames. Replay on an isolated local database with
    `pnpm run supabase:check`. Inspect affected functions, policies, triggers, grants and indexes.
 2. Record Git SHA, CLI version, UTC capture time and verified project ref. Compare the remote ref
-   against the gitignored `supabase/.temp/project-ref`; `project_id` in `supabase/config.toml` is
+   against `ref` in the gitignored `supabase/.temp/linked-project.json`; `project_id` in `supabase/config.toml` is
    local. Check the pending version set and reviewed SQL.
 
    ```sh
@@ -770,20 +744,9 @@ metadata, normalized rows, Seasonal history, archives, preferences and team data
 that still ask for the retired columns or RPCs must update. Keep compatibility account timestamps
 and Realtime for normalized readers within the supported boundary.
 
-Before any production drop, require explicit authorization, exact pending SQL/history, independent
-review, CI, a fresh consistent PostgreSQL 17 custom-format table-only backup and an isolated restore
-receipt. Restore only pre-data and data without network, app/Auth access or scheduled extensions.
-Exclude post-data triggers, grants, FKs and publication. Compare counts and full-row aggregate
-fingerprints. Preserve the private archive and sanitized receipts outside Git. A [pinned synthetic
-rehearsal](https://github.com/tarkovtracker-org/TarkovTracker/blob/fdc78bd2db1a2ea263d3235cfcaf35445e6ad5b0/scripts/checks/legacy-progress-cleanup-rehearsal.py) is separate evidence and accepts
-only its original local archive and socket. Never substitute production bytes.
-
-Apply through the normal integration from merged main after all gates pass. The migration uses
-one transaction, a one-second lock timeout, a twenty-second statement timeout and `DROP COLUMN
-RESTRICT`. Lock acquisition can time out, and unexpected dependent database objects abort the
-transaction. Before deployment, verify that supported deployed readers no longer select the
-retired columns. After deployment, verify the ledger, affected catalogs, normalized reads/saves,
-team progress, prestige and backup/import. Physical reclamation
+Verify the migration ledger, normalized reads and saves, team progress, prestige and backup imports.
+The [original drop procedure](https://github.com/tarkovtracker-org/TarkovTracker/blob/cc17517efef063c8970308a0cbc38fbcb45064f2/docs/runbook.md#legacy-pvppve-storage-retirement)
+records the authorization, isolated restore and lock requirements. Physical reclamation still
 requires separate low-traffic maintenance authorization, headroom and a lock/outage plan.
 
 ### Durable leave and kick cooldown rollout (#1031)
@@ -888,17 +851,7 @@ first edit. See [browser progress authority](systems/progress-storage.md#browser
 - Verify a release by editing in two tabs, reloading both and confirming the edit persists with
   no recovery warning.
 
-### Combined task cache contract rollout (v2 to v3)
-
-Historical release #826 combined progression and overlay provenance in envelope
-format 2, superseding the incompatible standalone #825 writer. That rollout used
-48 `tasks-core-json-v3-*` language/mode entries and
-`overlay-precompute-manifest-json-v3`. These are historical keys. Current neutral
-readers use the complete release below. Reusing an old writer for a current
-snapshot namespace can replace a newer contract, so rollback always requires the
-matching reviewed producer and snapshots still inside their retention window.
-
-### Language-neutral catalog rollout (#1065)
+### Language-neutral catalog verification
 
 The production release contains 49 neutral objects across 33 mode catalogs, 3 counts views, and 13 language bundles,
 plus three independently validated whole English import snapshots. Follow the
@@ -906,8 +859,7 @@ plus three independently validated whole English import snapshots. Follow the
 
 1. Release the overlay's `overlay-neutral.json` sidecar alongside `overlay.json`.
    Verify both digests and that the sidecar's `$source` names the legacy artifact.
-2. Merge the reviewed Tracker producer while the deployed consumer keeps its old
-   contract. The initial migration runner writes both legacy and neutral catalogs.
+2. Verify the reviewed producer is deployed before changing the consumer.
 3. Read the intended published overlay's `$meta.sha256`, then dispatch
    `precompute-tarkov-data.yml` on `main` with that `expectedOverlaySha` and both
    `lang` and `gameMode` empty. The production-precompute environment owns the KV
@@ -931,9 +883,9 @@ plus three independently validated whole English import snapshots. Follow the
    Require one `strings` request and zero game-data requests respectively. Check
    mode-specific objective translations with stable task/objective IDs. Retain
    production evidence before closing the issue.
-7. Retire the legacy localized writer after promotion and verification. Preserve
-   the whole English import producer. Rollback must use a compatible reviewed
-   application and complete snapshots whose seven-day retention has not expired.
+7. Preserve the whole English import producer. Roll back only with a compatible reviewed
+   application and complete snapshots within their seven-day retention window. Never pair
+   a legacy localized writer with the current snapshot namespace.
 
 ### EFT import snapshot rollout (#1161)
 
@@ -966,10 +918,5 @@ The automatic-level removal migration is schema only. New clients and database w
 existing level until refresh, except through an intentional newer reset epoch. Refresh clients
 before validating manual level editing. See [manual player levels](systems/progress-storage.md#manual-player-levels).
 
-Production JSON offsets were removed by bounded maintenance on 2026-10-12, and a read-only
-sweep of the full user range found no remaining `xpOffset` in `user_progress`,
-`user_game_mode_progress`, `user_profile_mode_progress`, or `user_prestige_runs`. The one-off
-cleanup script has been retired ([#1168](https://github.com/tarkovtracker-org/TarkovTracker/issues/1168));
-recover it from git history only after re-reviewing its lock order against Realtime and auth.
-Frontend rollback to an automatic-level client is unsupported because offsets are no longer
-authoritative.
+[Cleanup #1168](https://github.com/tarkovtracker-org/TarkovTracker/issues/1168) removed stored offsets.
+Do not roll back to automatic-level clients or rerun the retired maintenance script.

@@ -112,7 +112,7 @@ profiles (gateway, teams, sharing, overlays, Realtime) can never see or mix its 
 - `app/server/api/profile/[userId]/[mode].get.ts`,
   `app/server/api/streamer/[userId]/[mode]/kappa.get.ts`, `app/server/api/team/members.ts` —
   mode-aware sharing and team routes
-- `app/utils/constants.ts`, [TarkovTracker-API/src/utils/gameMode.ts](https://github.com/tarkovtracker-org/TarkovTracker-API/blob/v0.1.2/src/utils/gameMode.ts) — runtime active-season
+- `app/utils/constants.ts`, [TarkovTracker-API/src/utils/gameMode.ts](https://github.com/tarkovtracker-org/TarkovTracker-API/blob/v0.2.0/src/utils/gameMode.ts) — runtime active-season
   constants and upstream mode mapping
 
 ### Backup file imports

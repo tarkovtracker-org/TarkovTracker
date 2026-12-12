@@ -416,10 +416,10 @@ test('full-validation job names match the CI workflow job names', () => {
     test,
     /^ {4}name: Test \(shard \$\{\{ matrix\.shard \}\}\/\$\{\{ matrix\.total \}\}\)$/m
   );
-  assert.match(test, /^ {8}shard: \[1, 2, 3, 4\]$/m);
-  assert.match(test, /^ {8}total: \[4\]$/m);
-  for (const shard of [1, 2, 3, 4])
-    assert.ok(FULL_VALIDATION_JOBS.includes(`Test (shard ${shard}/4)`));
+  assert.match(test, /^ {8}shard: \[1, 2, 3, 4, 5, 6\]$/m);
+  assert.match(test, /^ {8}total: \[6\]$/m);
+  for (const shard of [1, 2, 3, 4, 5, 6])
+    assert.ok(FULL_VALIDATION_JOBS.includes(`Test (shard ${shard}/6)`));
 });
 test('CI decides queue reuse with main code before the candidate classifier', () => {
   const ci = readFileSync('.github/workflows/ci.yml', 'utf8');

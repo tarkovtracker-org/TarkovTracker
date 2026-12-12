@@ -28,6 +28,9 @@ const publicPages = {
 };
 const privatePages = {
   '/tasks/traders': 'tasks_traders',
+  '/traders': 'traders',
+  '/traders/tasks': 'trader_tasks',
+  '/traders/unlocks': 'trader_unlocks',
   '/tasks/maps': 'tasks_maps',
   '/tasks/graph': 'tasks_graph',
   '/settings': 'settings',

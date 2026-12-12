@@ -17,6 +17,7 @@
           <!-- Narrow Graph shows only its explanation; v-show keeps the bar's selection watchers. -->
           <TaskFilterBar
             v-show="!isNarrowGraphView"
+            v-model:trader-ids="selectedTraderIds"
             :is-search-active="hasSearchQuery"
             :active-status-view="effectiveTaskSecondaryView"
             :search-status-counts="searchStatusCounts"
@@ -213,6 +214,7 @@
             </div>
             <div v-if="mapReputationFilteredTasks.length === 0" class="py-6">
               <TaskEmptyState
+                v-model:trader-ids="selectedTraderIds"
                 :is-searching="isSearchActive"
                 :reputation-filtered="filteredTasks.length > 0"
                 @clear-reputation="minimumMapReputation = null"
@@ -226,6 +228,7 @@
               />
             </div>
             <div v-else ref="taskListRef" data-testid="task-list">
+              <TraderTaskStory :is-searching="isSearchActive" />
               <MapTaskExpansionToggle
                 :count="mapCardCount"
                 :has-expanded="hasExpandedMapCards"
@@ -403,21 +406,8 @@
     >
       <div v-if="isDesktopSideRailOpen" class="hidden w-104 shrink-0 px-4 py-6 lg:block">
         <PageHelpPanel v-if="isDesktopHelpPanelOpen" page-key="tasks" mode="docked" />
-        <TaskSettingsDrawer v-else-if="isDesktopSettingsDrawerOpen" mode="docked" />
       </div>
     </Transition>
-    <Teleport to="body">
-      <Transition
-        enter-active-class="transition-all duration-200 ease-out"
-        enter-from-class="translate-y-2 opacity-0 sm:translate-x-4 sm:translate-y-0"
-        enter-to-class="translate-y-0 opacity-100 sm:translate-x-0"
-        leave-active-class="transition-all duration-150 ease-in"
-        leave-from-class="translate-y-0 opacity-100 sm:translate-x-0"
-        leave-to-class="translate-y-2 opacity-0 sm:translate-x-4 sm:translate-y-0"
-      >
-        <TaskSettingsDrawer v-if="isMobileSettingsDrawerOpen" mode="overlay" />
-      </Transition>
-    </Teleport>
     <Teleport to="body">
       <Transition
         enter-active-class="transition-all duration-200 ease-out"
@@ -562,7 +552,6 @@
   import { useMapResize } from '@/composables/useMapResize';
   import { useMapTime } from '@/composables/useMapTime';
   import { usePageHelpState } from '@/composables/usePageHelpState';
-  import { usePageSettingsDrawer } from '@/composables/usePageSettingsDrawer';
   import { useSharedBreakpoints } from '@/composables/useSharedBreakpoints';
   import { useTarkovTime } from '@/composables/useTarkovTime';
   import { useTaskDeepLink } from '@/composables/useTaskDeepLink';
@@ -610,6 +599,7 @@
     orderTasksByTraderSection,
   } from '@/features/tasks/traderTaskGroups';
   import TraderTaskSections from '@/features/tasks/TraderTaskSections.vue';
+  import { tradersWithTasks } from '@/features/traders/traderPlan';
   import { useAppRaidPosition } from '@/shell/useAppRaidPosition';
   import { useMetadataStore } from '@/stores/useMetadata';
   import { usePreferencesStore } from '@/stores/usePreferences';
@@ -628,9 +618,6 @@
   import type { TaskFilterAndSortOptions, TaskPrimaryView } from '@/types/taskFilter';
   const LeafletMapComponent = defineAsyncComponent(() => import('@/features/maps/LeafletMap.vue'));
   const TaskGraphView = defineAsyncComponent(() => import('@/features/tasks/TaskGraphView.vue'));
-  const TaskSettingsDrawer = defineAsyncComponent(
-    () => import('@/features/tasks/TaskSettingsDrawer.vue')
-  );
   const { t } = useI18n({ useScope: 'global' });
   const preferencesStore = usePreferencesStore();
   const {
@@ -656,7 +643,9 @@
   const { tasks, loading: tasksLoading } = storeToRefs(metadataStore);
   const taskDetailsReady = useTaskDetailReadiness();
   const maps = computed(() => metadataStore.mapsWithSvg);
-  const sortedTraders = computed(() => metadataStore.sortedTraders);
+  const sortedTraders = computed(() =>
+    tradersWithTasks(metadataStore.sortedTraders, metadataStore.tasks)
+  );
   const editions = computed(() => metadataStore.editions);
   const progressStore = useProgressStore();
   const { tasksCompletions, unlockedTasks, tasksFailed, objectiveCompletions } =
@@ -689,9 +678,7 @@
   const tarkovStore = useTarkovStore();
   const userGameEdition = computed(() => tarkovStore.getGameEdition());
   const { tarkovTime } = useTarkovTime();
-  const { close: closeHelp, isOpen: isHelpOpen } = usePageHelpState('tasks');
-  const { close: closeSettingsDrawer, isOpen: isSettingsDrawerOpen } =
-    usePageSettingsDrawer('tasks');
+  const { isOpen: isHelpOpen } = usePageHelpState('tasks');
   const showMapDisplay = computed(() => {
     return getTaskPrimaryView.value === 'maps' && getTaskMapView.value !== 'all';
   });
@@ -708,16 +695,10 @@
   // Below lg the Graph route explains its width requirement, and the toolbar has nothing to act on.
   const isNarrowGraphView = computed(() => showGraphView.value && !lgAndUp.value);
   const showSearchScopeHint = computed(() => isSearchActive.value && !showGraphView.value);
-  const {
-    isDesktopHelpPanelOpen,
-    isDesktopSettingsDrawerOpen,
-    isDesktopSideRailOpen,
-    isMobileHelpPanelOpen,
-    isMobileSettingsDrawerOpen,
-  } = usePageSideRailState({
-    helpOpen: isHelpOpen,
-    settingsOpen: isSettingsDrawerOpen,
-  });
+  const { isDesktopHelpPanelOpen, isDesktopSideRailOpen, isMobileHelpPanelOpen } =
+    usePageSideRailState({
+      helpOpen: isHelpOpen,
+    });
   const shouldShowCompletedObjectives = computed(() => {
     return ['completed', 'all'].includes(effectiveTaskSecondaryView.value);
   });
@@ -1137,12 +1118,14 @@
       mergedIds: (map as unknown as { mergedIds?: string[] }).mergedIds || [map.id],
     }));
   });
+  const selectedTraderIds = ref<string[]>([]);
   const mapTaskVisibilityFilterOptions = computed<TaskFilterAndSortOptions>(() => ({
     primaryView: getTaskPrimaryView.value as TaskPrimaryView,
     secondaryView: effectiveTaskSecondaryView.value,
     userView: getTaskUserView.value,
     mapView: getTaskMapView.value,
     traderView: getTaskTraderView.value,
+    traderIds: selectedTraderIds.value,
     mergedMaps: mergedMaps.value,
     sortMode: getTaskSortMode.value,
     sortDirection: getTaskSortDirection.value,
@@ -1157,6 +1140,12 @@
   const catalogMode = computed(() => {
     const mode = metadataStore.currentGameMode;
     return isGameMode(mode) ? mode : undefined;
+  });
+  watch(catalogMode, () => {
+    selectedTraderIds.value = [];
+  });
+  watch(linkedTaskId, (id) => {
+    if (id && selectedTraderIds.value.length) selectedTraderIds.value = [];
   });
   const unavailableTaskId = computed(() => {
     const id = linkedTaskId.value;
@@ -1218,28 +1207,13 @@
     });
   };
   watch(
-    isSettingsDrawerOpen,
-    (isOpen) => {
-      if (!isOpen) return;
-      closeHelp({ restoreFocus: false });
-    },
-    { immediate: true }
-  );
-  watch(
-    isHelpOpen,
-    (isOpen) => {
-      if (!isOpen) return;
-      closeSettingsDrawer();
-    },
-    { immediate: true }
-  );
-  watch(
     [
       getTaskPrimaryView,
       effectiveTaskSecondaryView,
       getTaskUserView,
       getTaskMapView,
       getTaskTraderView,
+      selectedTraderIds,
       getTaskSortMode,
       getTaskSortDirection,
       getTaskSharedByAllOnly,
@@ -1350,6 +1324,7 @@
       getTaskUserView.value,
       getTaskMapView.value,
       getTaskTraderView.value,
+      selectedTraderIds.value.join(','),
       getTaskSortMode.value,
       getTaskSortDirection.value,
       getTaskSharedByAllOnly.value,
@@ -1386,7 +1361,7 @@
     )
   );
   // The trader view mirrors the in-game Loyalty Level / Essential Tasks sections when the overlay
-  // supplies groups; otherwise it stays one sorted list. Search can span traders, so it stays flat.
+  // supplies groups; otherwise it stays one sorted list. Search stays flat to preserve relevance ordering.
   const shouldGroupTraderTasks = computed(
     () =>
       getTaskPrimaryView.value === 'traders' &&

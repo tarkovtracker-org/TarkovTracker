@@ -7,8 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useMetadataStore } from '@/stores/useMetadata';
 import { queueIdleTask } from '@/utils/idleScheduler';
 import * as cacheUtils from '@/utils/tarkovCache';
-import { createDeferred } from '@/utils/test-helpers';
 import type { TarkovItem, Task } from '@/types/tarkov';
+import { createDeferred } from '#tests/test-helpers/createDeferred';
 vi.mock('@/utils/idleScheduler', () => ({ queueIdleTask: vi.fn(async () => undefined) }));
 vi.mock('@/utils/logger', () => ({
   logger: { debug: vi.fn(), error: vi.fn(), info: vi.fn(), warn: vi.fn() },
@@ -330,9 +330,11 @@ describe('metadata task readiness ownership', () => {
     fetchMock.mockRejectedValueOnce(new Error('rewards offline'));
     await store.fetchTaskRewardsData();
     expect(store.tasksRewardsHydrated).toBe(false);
+    expect(store.tasksRewardsError?.message).toBe('rewards offline');
     const staleResponse = createDeferred<object>();
     fetchMock.mockReturnValueOnce(staleResponse.promise);
     const staleRequest = store.fetchTaskRewardsData();
+    expect(store.tasksRewardsError).toBeNull();
     await flushPromises();
     store.languageCode = 'fr';
     staleResponse.resolve({ data: { tasks: [] } });

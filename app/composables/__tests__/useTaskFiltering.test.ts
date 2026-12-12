@@ -241,6 +241,45 @@ describe('useTaskFiltering', () => {
     const result = taskFiltering.filterTasksByView(tasks, 'traders', 'all', 'trader-2', mergedMaps);
     expect(result.map((task) => task.id)).toEqual(['task-trader', 'task-lightkeeper']);
   });
+  it('applies selected traders together in the list before status and search filtering', async () => {
+    const { taskFiltering, tasks } = await setup();
+    const options: TaskFilterAndSortOptions = {
+      primaryView: 'all',
+      secondaryView: 'all',
+      userView: 'self',
+      mapView: 'all',
+      traderView: 'trader-2',
+      traderIds: ['trader-1', 'trader-2'],
+      mergedMaps: [],
+      sortMode: 'alphabetical',
+      sortDirection: 'asc',
+    };
+    const expectedIds = [
+      'task-kappa',
+      'task-lightkeeper',
+      'task-locked',
+      'task-map',
+      'task-trader',
+    ];
+    const ids = (results: Task[]) => results.map((task) => task.id).sort();
+    expect(ids(taskFiltering.calculateFilteredTasksForOptions(tasks, options, false))).toEqual(
+      expectedIds
+    );
+    await taskFiltering.updateVisibleTasks(options, false);
+    expect(ids(taskFiltering.visibleTasks.value)).toEqual(expectedIds);
+    expect(
+      ids(
+        taskFiltering.calculateFilteredTasksForOptions(
+          tasks,
+          { ...options, primaryView: 'traders' },
+          false
+        )
+      )
+    ).toEqual(['task-lightkeeper', 'task-trader']);
+    expect(
+      taskFiltering.calculateFilteredTasksForOptions(tasks, { ...options, traderIds: [] }, false)
+    ).toContainEqual(tasks.find((task) => task.id === 'task-global'));
+  });
   it('filters tasks by available status for a user', async () => {
     const { taskFiltering, tasks } = await setup();
     const result = taskFiltering.filterTasksByStatus(tasks, 'available', 'self');

@@ -6,8 +6,8 @@ import { getPromiseStore } from '@/stores/tarkov/promiseStore';
 import { useMetadataStore } from '@/stores/useMetadata';
 import { STORAGE_KEYS } from '@/utils/storageKeys';
 import * as cacheUtils from '@/utils/tarkovCache';
-import { createDeferred } from '@/utils/test-helpers';
 import type { GameEdition, SeasonalPerk, StoryChapter } from '@/types/tarkov';
+import { createDeferred } from '#tests/test-helpers/createDeferred';
 const loggerMock = vi.hoisted(() => ({
   debug: vi.fn(),
   error: vi.fn(),

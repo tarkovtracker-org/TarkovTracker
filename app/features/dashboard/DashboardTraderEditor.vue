@@ -50,17 +50,6 @@
     >
       {{ feedback }}
     </span>
-    <UButton
-      class="ms-auto min-h-11"
-      color="neutral"
-      variant="ghost"
-      icon="i-mdi-format-list-checks"
-      :to="{ path: '/tasks/traders', query: { trader: trader.id } }"
-      :aria-label="$t('page.dashboard.traders.view_tasks', { name: trader.name })"
-      @click="preferencesStore.setTaskTraderView(trader.id)"
-    >
-      {{ $t('page.dashboard.traders.view_tasks_short') }}
-    </UButton>
     <p
       v-if="requirement"
       :id="requirementId"
@@ -76,13 +65,11 @@
     hasTraderReputation,
     traderReputationMinimum,
   } from '@/features/dashboard/traderStanding';
-  import { usePreferencesStore } from '@/stores/usePreferences';
   import { useTarkovStore } from '@/stores/useTarkov';
   import { tracksQuestReputation, usesAutomaticTraderLoyalty } from '@/utils/traderProgress';
   import type { Trader } from '@/types/tarkov';
   const props = defineProps<{ trader: Trader }>();
   const { t } = useI18n({ useScope: 'global' });
-  const preferencesStore = usePreferencesStore();
   const tarkovStore = useTarkovStore();
   const hasLoyalty = computed(() => hasTraderLoyalty(props.trader));
   const hasReputation = computed(() => hasTraderReputation(props.trader));
@@ -107,6 +94,7 @@
     loyaltyLevels.value.find((option) => option > level.value && minimumFor(option) > minimum.value)
   );
   const requirement = computed(() => {
+    if (!hasLoyalty.value) return '';
     const hints = [];
     if (minimum.value) {
       hints.push(t('page.dashboard.traders.minimum_rep_hint', { value: minimum.value.toFixed(2) }));

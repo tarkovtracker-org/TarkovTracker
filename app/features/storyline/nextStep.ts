@@ -34,7 +34,7 @@ export const storylineBlockerTarget = (
   if (!chapter || !blocker.objective) return undefined;
   return { chapter: chapter.id, objective: blocker.objective.id };
 };
-const isStartedChapter = (chapter: StorylineNormalizedChapterView): boolean =>
+export const isStartedChapter = (chapter: StorylineNormalizedChapterView): boolean =>
   chapter.autoStart || chapter.objectives.some((objective) => objective.complete);
 const questRoutes = (
   chapter: StorylineNormalizedChapterView,

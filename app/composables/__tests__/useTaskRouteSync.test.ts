@@ -182,7 +182,7 @@ describe('useTaskRouteSync', () => {
     wrapper.unmount();
   });
   it('applies explicit map and status on a reused Tasks page before the map picker runs', async () => {
-    setRoute('/tasks/traders', {});
+    setRoute('/traders/tasks', {});
     const maps = ref<TarkovMap[]>([
       { id: 'map-1', name: 'Map One' } as TarkovMap,
       { id: 'map-2', name: 'Map Two' } as TarkovMap,
@@ -288,7 +288,7 @@ describe('useTaskRouteSync', () => {
     wrapper.unmount();
   });
   it('falls back to the first trader and syncs sort params from the route', async () => {
-    setRoute('/tasks/traders', { trader: 'unknown', sort: 'alphabetical', sortDir: 'asc' });
+    setRoute('/traders/tasks', { trader: 'unknown', sort: 'alphabetical', sortDir: 'asc' });
     const maps = ref<TarkovMap[]>([]);
     const traders = ref<Trader[]>([
       { id: 'trader-1', name: 'Trader One' } as Trader,
@@ -310,7 +310,7 @@ describe('useTaskRouteSync', () => {
     wrapper.unmount();
   });
   it('preserves pending trader query until traders load', async () => {
-    setRoute('/tasks/traders', { trader: 'trader-2' });
+    setRoute('/traders/tasks', { trader: 'trader-2' });
     const maps = ref<TarkovMap[]>([]);
     const traders = ref<Trader[]>([]);
     const { useTaskRouteSync } = await import('@/composables/useTaskRouteSync');
@@ -386,7 +386,7 @@ describe('useTaskRouteSync', () => {
     wrapper.unmount();
   });
   it('keeps a pending trader deep link when another watcher selects a fallback trader', async () => {
-    setRoute('/tasks/traders', { trader: 'trader-2' });
+    setRoute('/traders/tasks', { trader: 'trader-2' });
     const traders = ref<Trader[]>([]);
     const wrapper = await mountWithTraderFallback(traders);
     await flushRouteSync();
@@ -398,7 +398,7 @@ describe('useTaskRouteSync', () => {
     wrapper.unmount();
   });
   it('syncs the fallback trader to the route when the deep-linked trader is unknown', async () => {
-    setRoute('/tasks/traders', { trader: 'missing' });
+    setRoute('/traders/tasks', { trader: 'missing' });
     const traders = ref<Trader[]>([]);
     const wrapper = await mountWithTraderFallback(traders);
     await flushRouteSync();
@@ -422,7 +422,7 @@ describe('useTaskRouteSync', () => {
   it.each([
     ['/tasks/maps', 'all', 'maps'],
     ['/tasks/graph', 'traders', 'graph'],
-    ['/tasks/traders', 'all', 'traders'],
+    ['/traders/tasks', 'all', 'traders'],
     ['/tasks', 'traders', 'all'],
     ['/tasks', 'maps', 'all'],
     ['/tasks/', 'graph', 'all'],
@@ -433,6 +433,21 @@ describe('useTaskRouteSync', () => {
     await flushRouteSync();
     expect(storeState.taskPrimaryView).toBe(expected);
     expect(routeState.query.view).toBeUndefined();
+    wrapper.unmount();
+  });
+  it('keeps the stored trader when the URL only specifies status', async () => {
+    storeState.taskTraderView = 'trader-2';
+    setRoute('/traders/tasks', { status: 'locked' });
+    const wrapper = await mountRouteSync();
+    await flushRouteSync();
+    expect(storeState.taskTraderView).toBe('trader-2');
+    wrapper.unmount();
+  });
+  it('selects the first available trader on a fresh visit with no query', async () => {
+    setRoute('/traders/tasks', {});
+    const wrapper = await mountRouteSync();
+    await flushRouteSync();
+    expect(storeState.taskTraderView).toBe('trader-1');
     wrapper.unmount();
   });
   it('shows every trader on the list route', async () => {

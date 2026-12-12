@@ -16,7 +16,7 @@
       "
       :data-testid="`task-view-tab-${tab.view}`"
     >
-      <!-- Icons are decorative; below sm the labels alone keep all four tabs on one row. -->
+      <!-- Icons are decorative; below sm the labels alone keep the tabs on one row. -->
       <UIcon :name="tab.icon" class="hidden h-4 w-4 shrink-0 sm:inline-block" aria-hidden="true" />
       <span class="truncate leading-none">{{ t(tab.labelKey) }}</span>
       <template v-if="tab.needsWideScreen">
@@ -56,7 +56,6 @@
   };
   const TAB_CONFIGS: TabConfig[] = [
     { view: 'list', icon: 'i-mdi-format-list-checks', labelKey: 'common.list' },
-    { view: 'traders', icon: 'i-mdi-account-group-outline', labelKey: 'common.traders' },
     { view: 'maps', icon: 'i-mdi-map-outline', labelKey: 'common.maps' },
     {
       view: 'graph',

@@ -132,7 +132,7 @@ describe('TaskGraphView narrow screens', () => {
       savedStatus.value = status;
       const link = mountGraph().get('[data-testid="task-graph-narrow-traders-link"]');
       expect(JSON.parse(link.attributes('data-to') ?? '')).toEqual({
-        path: '/tasks/traders',
+        path: '/traders/tasks',
         query: {
           trader: '54cb57776803fa99248b456e',
           status: expectedStatus,

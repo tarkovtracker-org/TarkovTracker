@@ -4,7 +4,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, reactive, ref } from 'vue';
 import { useLocaleSwitch } from '@/composables/useLocaleSwitch';
-import { createDeferred } from '@/utils/test-helpers';
+import { createDeferred } from '#tests/test-helpers/createDeferred';
 const locale = ref('en');
 const setLocale = vi.fn(async (code: string) => {
   locale.value = code;

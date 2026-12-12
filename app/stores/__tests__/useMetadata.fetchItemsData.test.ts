@@ -4,13 +4,13 @@ import { createPinia, setActivePinia } from 'pinia';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useMetadataStore } from '@/stores/useMetadata';
 import * as cacheUtils from '@/utils/tarkovCache';
-import { createDeferred } from '@/utils/test-helpers';
 import type {
   TarkovBootstrapQueryResult,
   TarkovItem,
   TarkovItemsQueryResult,
   TarkovTasksCoreQueryResult,
 } from '@/types/tarkov';
+import { createDeferred } from '#tests/test-helpers/createDeferred';
 const loggerMock = vi.hoisted(() => ({
   debug: vi.fn(),
   error: vi.fn(),

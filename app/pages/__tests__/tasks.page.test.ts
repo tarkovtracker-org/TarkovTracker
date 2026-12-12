@@ -57,9 +57,14 @@ const ROUTE_NAVIGATION_MS = 100;
 const preferencesStoreMock = {
   getTaskPrimaryView: 'all',
   getTaskSecondaryView: 'available',
+  setTaskSecondaryView: (status: string) => {
+    preferencesStoreMock.getTaskSecondaryView = status;
+  },
   getTaskUserView: 'self',
   getTaskMapView: 'all',
   getTaskTraderView: 'all',
+  setTaskSortMode: vi.fn(),
+  setTaskSortDirection: vi.fn(),
   getTaskSortMode: 'none',
   getTaskSortDirection: 'asc',
   getTaskSharedByAllOnly: false,
@@ -282,7 +287,7 @@ vi.mock('vue-i18n', async (importOriginal) => ({
 // Each task view has its own route; keep the mocked route on the view the test picks.
 const TASK_VIEW_PATHS: Record<string, string> = {
   maps: '/tasks/maps',
-  traders: '/tasks/traders',
+  traders: '/traders/tasks',
   graph: '/tasks/graph',
 };
 mockNuxtImport('useRoute', (original) => () => {
@@ -421,6 +426,10 @@ const defaultGlobalStubs = {
     template:
       '<div data-testid="task-filter" :data-active-status="activeStatusView"><button data-testid="pin-status" @click="$emit(\'pin-status\', \'locked\')" /></div>',
   },
+  TraderNextStep: {
+    props: { traderId: String, storyOnly: Boolean },
+    template: '<aside v-if="storyOnly" data-testid="trader-story">{{ traderId }}</aside>',
+  },
   TaskEmptyState: {
     props: ['reputationFiltered'],
     emits: ['clear-reputation'],
@@ -498,6 +507,7 @@ describe('tasks page', () => {
     leafletSetFloorSpy.mockReset();
     isGlobalTaskMock.mockImplementation((_task: Task) => false);
     preferencesStoreMock.getTaskPrimaryView = 'all';
+    preferencesStoreMock.getTaskTraderView = 'all';
     preferencesStoreMock.getTaskSecondaryView = 'available';
     preferencesStoreMock.getTaskMapView = 'all';
     preferencesStoreMock.getHideGlobalTasks = false;
@@ -1387,6 +1397,18 @@ describe('tasks page', () => {
     isGlobalTaskMock.mockImplementation((task: Task) => task.id === 'task-global');
     await mountPage();
     expect(wrapper.text()).not.toContain('page.tasks.global_tasks_section');
+  });
+  it('keeps story guidance alongside an available essential task only for the selected trader', async () => {
+    visibleTasksRef.value = [{ ...mapTask, id: 'starter', traderTaskGroup: 0 }];
+    preferencesStoreMock.getTaskPrimaryView = 'traders';
+    preferencesStoreMock.getTaskTraderView = 'therapist';
+    await mountPage();
+    expect(wrapper.get('[data-testid="task-card"]').text()).toBe('starter');
+    expect(wrapper.get('[data-testid="trader-story"]').text()).toBe('therapist');
+    preferencesStoreMock.getTaskSecondaryView = 'completed';
+    await mountPage('/tasks?status=completed');
+    expect(preferencesStoreMock.getTaskSecondaryView).toBe('completed');
+    expect(wrapper.find('[data-testid="trader-story"]').exists()).toBe(false);
   });
   it('sections the trader view like the in-game task list', async () => {
     visibleTasksRef.value = [

@@ -50,32 +50,6 @@
     "@nuxt/eslint",
     "vue-tsc"
   ],
-  "ignoreDependencyOverrides": [
-    {
-      "package": "es-define-property",
-      "source": "pnpm-workspace.yaml"
-    },
-    {
-      "package": "function-bind",
-      "source": "pnpm-workspace.yaml"
-    },
-    {
-      "package": "gopd",
-      "source": "pnpm-workspace.yaml"
-    },
-    {
-      "package": "has-symbols",
-      "source": "pnpm-workspace.yaml"
-    },
-    {
-      "package": "has-tostringtag",
-      "source": "pnpm-workspace.yaml"
-    },
-    {
-      "package": "safer-buffer",
-      "source": "pnpm-workspace.yaml"
-    }
-  ],
   "ignoreUnresolvedImports": [
     "@/data/maps.json",
     "./.nuxt/eslint.config.mjs",

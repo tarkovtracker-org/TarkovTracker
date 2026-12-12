@@ -1,5 +1,8 @@
 import type { ComputedRef, InjectionKey, Ref } from '#imports';
 import type { DashboardFocusProgressInteraction } from '@/composables/useDashboardFocusAnalytics';
+import type { useTraderRoster } from '@/features/traders/useTraderRoster';
+export const traderTaskRosterKey: InjectionKey<ReturnType<typeof useTraderRoster>> =
+  Symbol('traderTaskRoster');
 export type JumpToMapObjective = (objectiveId: string) => void | Promise<void>;
 export type TrackTaskProgressInteraction = (
   taskId: string,

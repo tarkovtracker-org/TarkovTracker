@@ -15,8 +15,8 @@ import { useMetadataStore } from '@/stores/useMetadata';
 import { usePreferencesStore } from '@/stores/usePreferences';
 import { useTarkovStore } from '@/stores/useTarkov';
 import * as cache from '@/utils/tarkovCache';
-import { createDeferred } from '@/utils/test-helpers';
 import type { StoryChapter } from '@/types/tarkov';
+import { createDeferred } from '#tests/test-helpers/createDeferred';
 const idle = vi.hoisted(() => ({ tasks: [] as Array<() => void> }));
 vi.mock('@/utils/idleScheduler', () => ({
   queueIdleTask: vi.fn(

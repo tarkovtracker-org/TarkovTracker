@@ -2,9 +2,14 @@
 import { mockNuxtImport } from '@nuxt/test-utils/runtime';
 import { mount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { reactive } from 'vue';
-import DashboardTraderCard from '@/features/dashboard/DashboardTraderCard.vue';
+import { reactive, ref } from 'vue';
 import DashboardTraderEditor from '@/features/dashboard/DashboardTraderEditor.vue';
+import DashboardTraderUnlockLink from '@/features/dashboard/DashboardTraderUnlockLink.vue';
+import { traderTaskRosterKey } from '@/features/tasks/task-context';
+import TraderChoice from '@/features/traders/TraderChoice.vue';
+import TraderNextStep from '@/features/traders/TraderNextStep.vue';
+import TraderOverview from '@/features/traders/TraderOverview.vue';
+import type { TraderUnlockRequirement } from '@/features/dashboard/traderLockStatus';
 import type { Trader, TraderLoyaltyLevel } from '@/types/tarkov';
 const mockState = reactive({
   traderLevel: 1,
@@ -13,7 +18,6 @@ const mockState = reactive({
   trackQuestReputation: true,
   locale: 'en',
 });
-const { pushMock } = vi.hoisted(() => ({ pushMock: vi.fn() }));
 const setTraderLevel = vi.fn((_id: string, value: number) => {
   mockState.traderLevel = value;
   mockState.automaticLoyalty = false;
@@ -28,9 +32,6 @@ const setQuestReputationTracking = vi.fn((_id: string, _reputation: number, enab
 const setTraderReputation = vi.fn((_id: string, value: number) => {
   mockState.reputation = value;
 });
-mockNuxtImport('useRouter', () => () => ({
-  push: pushMock,
-}));
 mockNuxtImport('useI18n', () => () => ({
   t: (key: string, params?: Record<string, string | number>) =>
     [
@@ -38,14 +39,27 @@ mockNuxtImport('useI18n', () => () => ({
       ...Object.values(params ?? {}),
     ].join(' '),
 }));
+vi.mock('@/composables/useDashboardUpNext', () => ({
+  useTraderNextStep: () =>
+    ref({
+      state: 'blocked',
+      step: {
+        taskName: 'Supply Plans',
+        related: ['Supply Plans', 'First in Line'],
+        blocker: { type: 'story_objective' },
+        storylineTarget: { chapter: 'tour', objective: 'talk' },
+      },
+    }),
+}));
+vi.mock('@/composables/useTaskBlockerText', () => ({
+  useTaskBlockerText: () => () => 'Talk to Therapist',
+}));
 vi.mock('@/stores/usePreferences', () => ({
-  usePreferencesStore: () => ({
-    setTaskPrimaryView: vi.fn(),
-    setTaskTraderView: vi.fn(),
-  }),
+  usePreferencesStore: () => ({ getTaskSortMode: 'alphabetical', getTaskSortDirection: 'asc' }),
 }));
 vi.mock('@/stores/useTarkov', () => ({
   useTarkovStore: () => ({
+    playerLevel: () => 20,
     getTraderLevel: () => mockState.traderLevel,
     getTraderReputation: () => mockState.reputation,
     getCurrentProgressData: () => ({
@@ -77,7 +91,7 @@ vi.mock('@/composables/useTheme', () => ({
     toggleThemeMode: vi.fn(),
   }),
 }));
-describe('DashboardTraderCard', () => {
+describe('TraderChoice', () => {
   beforeEach(() => {
     mockState.traderLevel = 1;
     mockState.reputation = 0;
@@ -124,53 +138,51 @@ describe('DashboardTraderCard', () => {
       },
     ],
   };
+  const global = {
+    mocks: {
+      $t: (key: string, count?: number) => (typeof count === 'number' ? key + ' ' + count : key),
+    },
+    stubs: {
+      UButton: true,
+      NuxtLink: {
+        props: ['to'],
+        template: '<a :data-to="JSON.stringify(to)"><slot /></a>',
+      },
+      RouterLink: {
+        props: ['to'],
+        template: '<a :data-to="JSON.stringify(to)"><slot /></a>',
+      },
+      NuxtImg: {
+        props: ['src', 'alt'],
+        template: '<img :src="src" :alt="alt" />',
+      },
+      UIcon: {
+        props: ['name'],
+        template: '<i :data-icon="name" />',
+      },
+    },
+  };
   const createWrapper = (props = {}) =>
-    mount(DashboardTraderCard, {
-      props: {
-        trader: baseTrader,
-        completedTasks: 5,
-        totalTasks: 20,
-        percentage: 25,
-        ...props,
-      },
-      global: {
-        mocks: {
-          $t: (key: string) => key,
-        },
-        stubs: {
-          UButton: true,
-          NuxtLink: {
-            props: ['to'],
-            template: '<a :data-to="JSON.stringify(to)"><slot /></a>',
-          },
-          RouterLink: {
-            props: ['to'],
-            template: '<a :data-to="JSON.stringify(to)"><slot /></a>',
-          },
-          NuxtImg: {
-            props: ['src', 'alt'],
-            template: '<img :src="src" :alt="alt" />',
-          },
-          UIcon: {
-            props: ['name'],
-            template: '<i :data-icon="name" />',
-          },
-        },
-      },
+    mount(TraderChoice, {
+      props: { trader: baseTrader, completedTasks: 5, totalTasks: 20, percentage: 25, ...props },
+      global,
     });
   it('shows loyalty, reputation and task progress before the editor is opened', async () => {
     const wrapper = createWrapper();
     const summary = wrapper.get('button');
-    expect(summary.attributes('aria-expanded')).toBe('false');
+    expect(summary.attributes('aria-pressed')).toBe('false');
     expect(summary.text()).toContain('loyalty_short 1');
     expect(summary.text()).toContain('reputation_short 0.00');
     expect(summary.text()).toContain('5/20');
     await summary.trigger('click');
-    expect(wrapper.emitted('toggle')).toHaveLength(1);
-    expect(pushMock).not.toHaveBeenCalled();
+    expect(wrapper.emitted('select')).toHaveLength(1);
+    await wrapper.setProps({ selected: true });
+    expect(summary.attributes('aria-pressed')).toBe('true');
   });
+  const createRequirement = (props: { unlock: TraderUnlockRequirement }) =>
+    mount(DashboardTraderUnlockLink, { props: { trader: baseTrader, ...props }, global });
   it('renders a storyline requirement for a story-locked trader', () => {
-    const wrapper = createWrapper({
+    const wrapper = createRequirement({
       unlock: {
         kind: 'story',
         chapter: { id: 'tour', name: 'Tour' },
@@ -184,13 +196,8 @@ describe('DashboardTraderCard', () => {
       query: { chapter: 'tour', objective: 'talk-to-prapor' },
     });
   });
-  it('opens the tasks view directly for a trader without standing controls', async () => {
-    const wrapper = createWrapper({ trader: { ...baseTrader, normalizedName: 'lightkeeper' } });
-    await wrapper.get('[aria-label="page.dashboard.traders.view_tasks"]').trigger('click');
-    expect(pushMock).toHaveBeenCalledWith({ path: '/tasks/traders', query: { trader: 'prapor' } });
-  });
   it('links a task-locked trader to its unlock task', () => {
-    const wrapper = createWrapper({
+    const wrapper = createRequirement({
       unlock: { kind: 'task', task: { id: 'task-1', name: 'Getting Acquainted' } },
     });
     const requirement = wrapper.get('[data-testid="trader-unlock-requirement"]');
@@ -204,7 +211,7 @@ describe('DashboardTraderCard', () => {
     });
   });
   it('shows an unlinked warning when the unlock requirement is unconfirmed', () => {
-    const wrapper = createWrapper({ unlock: { kind: 'unknown' } });
+    const wrapper = createRequirement({ unlock: { kind: 'unknown' } });
     const requirement = wrapper.get('[data-testid="trader-unlock-requirement"]');
     expect(requirement.element.tagName).toBe('DIV');
     expect(requirement.text()).toContain('common.locked');
@@ -213,7 +220,7 @@ describe('DashboardTraderCard', () => {
     );
   });
   it('shows a neutral status when unlock data is unavailable', () => {
-    const wrapper = createWrapper({ unlock: { kind: 'pending' } });
+    const wrapper = createRequirement({ unlock: { kind: 'pending' } });
     const requirement = wrapper.get('[data-testid="trader-unlock-requirement"]');
     expect(requirement.element.tagName).toBe('DIV');
     expect(requirement.text()).toContain('common.locked');
@@ -226,8 +233,8 @@ describe('DashboardTraderCard', () => {
       unlock: { kind: 'task', task: { id: 'task-1', name: 'Getting Acquainted' } },
     });
     expect(wrapper.find('[role="progressbar"]').exists()).toBe(false);
-    expect(wrapper.find('button').exists()).toBe(false);
-    expect(wrapper.find('.tabular-nums').exists()).toBe(false);
+    expect(wrapper.get('button').text()).toContain('common.locked');
+    expect(wrapper.text()).not.toContain('loyalty_short');
   });
   it('shows no requirement for an open trader', () => {
     const wrapper = createWrapper({ unlock: null });
@@ -251,6 +258,139 @@ describe('DashboardTraderCard', () => {
         stubs: { UButton: true },
       },
     });
+  const mountPlan = () =>
+    mount(TraderOverview, {
+      props: {
+        trader: {
+          ...baseTrader,
+          levels: [...baseTrader.levels].reverse(),
+          completedTasks: 1,
+          totalTasks: 5,
+          unlock: null,
+        },
+      },
+      global: {
+        ...global,
+        stubs: {
+          ...global.stubs,
+          TraderNextStep: true,
+          TraderRewards: {
+            props: ['targetLevel'],
+            template: '<div data-rewards>{{ targetLevel }}</div>',
+          },
+          DashboardProgressBar: true,
+        },
+      },
+    });
+  it('previews a future tier and its unlocks without editing saved standing', async () => {
+    const wrapper = mountPlan();
+    const steps = wrapper.findAll('button[data-tier]');
+    expect(steps.map((step) => step.attributes('data-tier'))).toEqual(['1', '2', '3', '4']);
+    expect(steps[1]!.attributes('aria-pressed')).toBe('true');
+    await steps[3]!.trigger('click');
+    expect(wrapper.text()).toContain('20 / 36');
+    expect(wrapper.get('[data-rewards]').text()).toBe('4');
+    expect(JSON.parse(wrapper.get('a[data-to]').attributes('data-to')!)).toEqual({
+      path: '/traders/unlocks',
+      query: { trader: 'prapor', tier: '4' },
+    });
+    expect(setTraderLevel).not.toHaveBeenCalled();
+    expect(setTraderReputation).not.toHaveBeenCalled();
+  });
+  it('follows the next tier after a standing change and stops planning at max', async () => {
+    const wrapper = mountPlan();
+    await wrapper.get('[data-tier="4"]').trigger('click');
+    mockState.traderLevel = 2;
+    await wrapper.vm.$nextTick();
+    expect(wrapper.get('[data-rewards]').text()).toBe('3');
+    mockState.traderLevel = 4;
+    await wrapper.vm.$nextTick();
+    expect(wrapper.text()).toContain('page.traders.maximum');
+    expect(wrapper.get('[data-rewards]').text()).toBe('');
+    expect(wrapper.find('a[data-to]').exists()).toBe(false);
+  });
+  it('keeps saved sorting on the locked list and links the specific story objective', () => {
+    const wrapper = mount(TraderNextStep, { props: { traderId: 'therapist' }, global });
+    expect(wrapper.text()).toContain('page.traders.unlock_count 2');
+    const links = wrapper.findAll('a').map((link) => JSON.parse(link.attributes('data-to')!));
+    expect(links).toEqual([
+      {
+        path: '/traders/tasks',
+        query: { trader: 'therapist', status: 'locked', sort: 'alphabetical', sortDir: 'asc' },
+      },
+      { path: '/storyline', query: { chapter: 'tour', objective: 'talk' } },
+    ]);
+  });
+  it('shows the matching story step only in the locked trader header until unlocked', async () => {
+    const unlock = {
+      kind: 'story' as const,
+      chapter: { id: 'tour', name: 'Tour' },
+      objective: { id: 'talk', name: 'Talk to Therapist' },
+    };
+    const roster = ref<Array<{ id: string; unlock: TraderUnlockRequirement | null }>>([
+      { id: 'therapist', unlock },
+    ]);
+    const shared = { ...global, provide: { [traderTaskRosterKey]: { roster } } };
+    const props = { traderId: 'therapist' };
+    const header = mount(TraderNextStep, { props: { ...props, unlock }, global: shared });
+    const list = mount(TraderNextStep, { props, global: shared, slots: { default: 'No tasks' } });
+    expect(header.text()).toContain('Talk to Therapist');
+    expect(header.text()).toContain('Supply Plans');
+    expect(list.text()).toBe('');
+    roster.value = [{ id: 'therapist', unlock: null }];
+    await list.vm.$nextTick();
+    expect(list.text()).toContain('Talk to Therapist');
+  });
+  it('uses the original unlock link when the suggested step is for another objective', () => {
+    const unlock = {
+      kind: 'story' as const,
+      chapter: { id: 'tour', name: 'Tour' },
+      objective: { id: 'other', name: 'Other objective' },
+    };
+    const wrapper = mount(TraderNextStep, {
+      props: { traderId: 'therapist', unlock },
+      global,
+      slots: { default: 'Other objective' },
+    });
+    expect(wrapper.text()).toBe('Other objective');
+  });
+  it('keeps ordinary guidance out of a populated task list', () => {
+    const wrapper = mount(TraderNextStep, {
+      props: { traderId: 'therapist', storyOnly: true },
+      global,
+    });
+    expect(wrapper.find('[data-testid="trader-next-step"]').exists()).toBe(false);
+  });
+  it('links traders without standing controls to their task list', () => {
+    const wrapper = mount(TraderOverview, {
+      props: {
+        trader: {
+          ...baseTrader,
+          normalizedName: 'lightkeeper',
+          completedTasks: 1,
+          totalTasks: 5,
+          unlock: null,
+        },
+      },
+      global: {
+        ...global,
+        stubs: {
+          ...global.stubs,
+          UButton: { props: ['to'], template: '<a :data-to="JSON.stringify(to)"><slot /></a>' },
+        },
+      },
+    });
+    expect(wrapper.find('[data-testid="trader-next-step"]').exists()).toBe(true);
+    expect(JSON.parse(wrapper.findAll('a').at(-1)!.attributes('data-to')!)).toMatchObject({
+      path: '/traders/tasks',
+      query: { trader: baseTrader.id },
+    });
+  });
+  it('does not show standard loyalty requirements for Fence karma', () => {
+    const editor = createEditor({ ...baseTrader, normalizedName: 'fence' });
+    expect(editor.text()).toContain('scav_karma');
+    expect(editor.text()).not.toContain('next_rep_requirement');
+  });
   it('switches between a manual level and Auto without changing reputation', async () => {
     const editor = createEditor();
     const select = editor.get('select');
