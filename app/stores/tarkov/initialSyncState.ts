@@ -2,6 +2,7 @@ import { defaultState, type UserProgressData, type UserState } from '@/stores/pr
 import {
   mergeManualActivityHistory,
   mergePreferringSingleValues,
+  mergeCompletionMap,
   mergeProgressData,
   mergeStoryChapterProgress,
   toProgressEpoch,
@@ -80,6 +81,7 @@ const mergeModeHistories = (
 ): UserProgressData => ({
   ...(preferLocalMode ? localModeData : remoteModeData),
   ...mergeManualActivityHistory(localModeData, remoteModeData),
+  achievements: mergeCompletionMap(localModeData.achievements, remoteModeData.achievements),
   storyChapters: mergeStoryChapterProgress(
     localModeData.storyChapters,
     remoteModeData.storyChapters

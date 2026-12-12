@@ -43,6 +43,7 @@ const datasetData = {
     seasonalPerks: [],
   }),
   'map-spawns': () => ({ maps: [{ id: 'head-map', spawns: [] }] }),
+  achievements: () => ({ achievements: [{ id: '6512ea46f7a078264a4376e4', name: 'Achievement' }] }),
 };
 const overlay = { ...identity, generated, status: 'fresh', unconsumedSections: [] };
 const overlayHeaders = {
@@ -66,7 +67,11 @@ function stage(scope, data, usesOverlay = true) {
 }
 for (const mode of modes) {
   for (const [dataset, build] of Object.entries(datasetData))
-    stage(`${dataset}/${mode}`, build(mode), !['bootstrap', 'map-spawns'].includes(dataset));
+    stage(
+      `${dataset}/${mode}`,
+      build(mode),
+      !['bootstrap', 'map-spawns', 'achievements'].includes(dataset)
+    );
 }
 function objectiveText(lang, mode) {
   if (lang !== 'de') return `${mode} objective in English`;

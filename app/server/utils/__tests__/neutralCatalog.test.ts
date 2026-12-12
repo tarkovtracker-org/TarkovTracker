@@ -35,6 +35,65 @@ const upstream = (responses: Record<string, unknown>): TarkovJsonOptions => ({
   },
 });
 describe('neutral catalogs', () => {
+  it('publishes a mode-specific achievement catalogue with safe images and localized text', async () => {
+    const id = '6512ea46f7a078264a4376e4';
+    const secondId = '6512eb3ddfb0ae1ee75a0376';
+    const raw = {
+      id,
+      name: 'achievement-name-key',
+      description: 'achievement-description-key',
+      imageLink: `https://assets.tarkov.dev/achievement-${id}-icon.webp`,
+      hidden: true,
+      normalizedRarity: 'rare',
+    };
+    const options = upstream({
+      'https://json.tarkov.dev/pve/tasks': {
+        data: {
+          achievements: {
+            [id]: raw,
+            [secondId]: { ...raw, id: secondId, imageLink: 'https://example.com/unsafe.webp' },
+            invalid: raw,
+          },
+        },
+        translations: ['$.data.achievements.*.name', '$.data.achievements.*.description'],
+      },
+      'https://json.tarkov.dev/pve/tasks_de': {
+        data: { 'achievement-name-key': 'Localized title' },
+      },
+      'https://json.tarkov.dev/pve/tasks_en': {
+        data: {
+          'achievement-name-key': 'English title',
+          'achievement-description-key': 'English description',
+        },
+      },
+    });
+    const neutral = await buildNeutralCatalog('achievements', 'pve', {
+      snapshot,
+      upstream: options,
+    });
+    const strings = await buildCatalogStrings('de', collectGameDataStrings(neutral), {
+      snapshot,
+      upstream: options,
+    });
+    const { data } = localizeGameData(neutral, strings.data.strings);
+    expect(data.achievements).toEqual([
+      {
+        id,
+        name: 'Localized title',
+        description: 'English description',
+        imageLink: raw.imageLink,
+        hidden: true,
+        rarity: 'rare',
+      },
+      {
+        id: secondId,
+        name: 'Localized title',
+        description: 'English description',
+        hidden: true,
+        rarity: 'rare',
+      },
+    ]);
+  });
   it.each([undefined, emptyTaskIdAliases(), aliasFixture])(
     'carries the exact overlay alias ledger alongside task IDs',
     async (taskIdAliases) => {

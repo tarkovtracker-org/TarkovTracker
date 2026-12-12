@@ -1,3 +1,4 @@
+import { recordAchievement } from '@/utils/achievementProgress';
 /**
  * User Progress State Definition
  *
@@ -75,6 +76,7 @@ const defaultProgressData: UserProgressData = {
   prestigeStartedAt: 0,
   progressEpoch: 0,
   skillOffsets: {},
+  achievements: {},
   storyChapters: {},
   apiUpdateHistory: [],
   manualActivityHistory: [],
@@ -421,6 +423,12 @@ const setTraderLoyalty = (
 };
 // Simplified actions
 export const actions = {
+  setAchievement(this: UserState, id: string, complete: boolean) {
+    recordAchievement(this[this.currentGameMode], id, complete);
+  },
+  mergeImportedAchievements(this: UserState, mode: GameMode, ids: readonly string[]) {
+    for (const id of ids) recordAchievement(this[mode], id, true);
+  },
   switchGameMode(this: UserState, mode: GameMode) {
     this.currentGameMode = mode;
   },

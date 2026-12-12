@@ -75,7 +75,7 @@ describe('preview catalog refresh', () => {
     await expect(mirrorPreviewCatalog(source, preview, overlay.sha256)).resolves.toEqual({
       completedAt: manifest.completedAt,
       overlaySha: overlay.sha256,
-      catalogObjects: 46,
+      catalogObjects: 49,
       importSnapshots: 3,
     });
     const keys = preview.put.mock.calls.map(([key]) => key);
@@ -103,7 +103,7 @@ describe('preview catalog refresh', () => {
     let catalogsDone = 0;
     preview.put.mockImplementation(async (key, ...rest) => {
       if (key.startsWith('neutral-catalog-v1/')) peak = Math.max(peak, ++inFlight);
-      else expect(catalogsDone).toBe(46);
+      else expect(catalogsDone).toBe(49);
       await put(key, ...rest);
     });
     preview.read.mockImplementation(async (key) => {

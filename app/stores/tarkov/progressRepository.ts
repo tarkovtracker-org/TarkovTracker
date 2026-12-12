@@ -235,6 +235,9 @@ const modeChecks = {
   prestigeStartedAt: optional(counter),
   progressEpoch: optional(counter),
   skillOffsets: map(finite),
+  achievements: optional(
+    map((value, work) => fields(value, { complete: boolean, timestamp: counter }, work))
+  ),
   storyChapters: map(chapter),
   lastApiUpdate: optional(apiUpdate),
   apiUpdateHistory: optional(list(apiUpdate)),

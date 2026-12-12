@@ -84,6 +84,7 @@ describe('sanitizeOwnedProgressData', () => {
     });
     expect(result).not.toHaveProperty('xpOffset');
     expect(result).toEqual({
+      achievements: {},
       apiUpdateHistory: [{ at: 100, id: 'update-1', source: 'api' }],
       displayName: 'Test Player',
       hideoutModules: {},

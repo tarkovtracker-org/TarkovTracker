@@ -52,6 +52,7 @@
           :updated-iso="row.ready.updatedIso"
           :is-aging="row.ready.isAging"
           :skills="row.ready.skills"
+          :achievement-count="row.ready.achievementCount"
           :profile-url="row.profileUrl"
           :refreshing="refreshingMode === row.mode"
           :refresh-disabled="refreshDisabled || actionsLocked"
@@ -143,6 +144,7 @@
     updatedIso?: string;
     isAging: boolean;
     skills: Array<{ id: string; value: number }>;
+    achievementCount?: number;
   };
   type NonReadyRowData = {
     status: 'stale' | 'not_found' | 'cooldown' | 'fetchable' | 'error';
@@ -335,6 +337,7 @@
         updatedIso: updatedAt ? new Date(updatedAt).toISOString() : undefined,
         isAging,
         skills,
+        achievementCount: entry.data.achievementIds?.length,
       },
       nonReady: null,
     };

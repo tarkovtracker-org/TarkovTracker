@@ -107,6 +107,7 @@ type JsonItemsPayload = {
   skills?: unknown;
 };
 export type JsonTasksPayload = {
+  achievements?: unknown;
   questItems?: unknown;
   tasks?: unknown;
   prestige?: unknown;

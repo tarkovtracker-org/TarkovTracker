@@ -1,4 +1,5 @@
 import { capApiTaskUpdates } from '@tarkovtracker/progress-contracts/apiTaskUpdates';
+import { sanitizeAchievements } from '@/utils/achievementProgress';
 import { isGameMode, type GameMode } from '@/utils/constants';
 import { sanitizeTaskAvailabilityMap } from '@/utils/taskAvailabilityConfirmation';
 import type { ApiUpdateMeta, UserProgressData } from '@/stores/progressState';
@@ -111,6 +112,7 @@ export const normalizeSharedProgressData = (
         : 0,
     skillOffsets,
     skills,
+    achievements: sanitizeAchievements(value.achievements),
     storyChapters,
     taskCompletions,
     taskAvailability: sanitizeTaskAvailabilityMap(value.taskAvailability),

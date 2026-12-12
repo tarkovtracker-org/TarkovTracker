@@ -59,6 +59,7 @@ the official provisional values change.
 | `/api/tarkov/editions`             | mode             | Editions, story chapters, seasonal perks                 |
 | `/api/tarkov/season-preview`       | provisional      | Standalone UNTAR Control modifier preview                |
 | `/api/tarkov/map-spawns`           | mode             | Map spawn points                                         |
+| `/api/tarkov/achievements`         | mode             | In-game achievement text and artwork for player profiles |
 | `/api/tarkov/strings`              | API language     | Referenced strings for every mode, with English fallback |
 | `/api/tarkov/tasks-import`         | mode, English    | Whole validated EFT import catalog                       |
 | `/api/tarkov/extract-requirements` | all modes        | Overlay extract rules and cues                           |
@@ -74,7 +75,7 @@ component. `strings?lang=` covers all modes in one response. Fresh production ca
 `Cache-Control: no-store`, `X-Cache-Status: PRECOMPUTE`, and `X-Catalog-Release`.
 A last-good response carries `X-Cache-Status: STALE`. The development builder
 returns `X-Catalog-Release: development` without a production timestamp or cache status. Overlay-bearing scopes also include overlay identity
-headers. Bootstrap and map-spawns are upstream-only and have no `dataOverlay`.
+headers. Bootstrap, map-spawns, and achievements are upstream-only and have no `dataOverlay`.
 
 With `NUXT_CACHE_BYPASS_ENABLED`, a request using `cacheBust=1` reads the active
 manifest and its object directly from KV, skipping the per-colo last-good copy.
@@ -231,5 +232,5 @@ All browser game-data requests use `/api/tarkov/*`. The retired GraphQL API is o
 this data path. Production catalog handlers read prepared snapshots, and upstream
 work stays in reviewed producers. The manifest is activated only after every
 required scope passes its storage and provenance checks. The verifier requires all
-46 scopes to be current and preserves failure evidence for each import mode.
+49 scopes to be current and preserves failure evidence for each import mode.
 See the [task objectives API](../api.md#get-apitarkovtasks-objectives) for the counts view.

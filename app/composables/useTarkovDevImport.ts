@@ -488,6 +488,7 @@ export function useTarkovDevImport(
     if (shouldArchiveBeforeImport(mode, data) && !(await archiveThenRecheck(mode, data, isCurrent)))
       return false;
     applyImportData(data, editionOverride);
+    tarkovStore.mergeImportedAchievements(mode, data.achievementIds ?? []);
     return saveAppliedImport(mode, data.tarkovUid, isCurrent);
   }
   async function runImport(

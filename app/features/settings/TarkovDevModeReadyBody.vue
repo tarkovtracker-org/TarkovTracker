@@ -55,6 +55,14 @@
             </span>
           </dd>
         </div>
+        <div v-if="achievementCount !== undefined">
+          <dt class="text-surface-400 text-xs">
+            {{ $t('settings.tarkov_dev_import.achievements_label') }}
+          </dt>
+          <dd class="text-surface-100 text-sm font-semibold tabular-nums">
+            {{ achievementCount }}
+          </dd>
+        </div>
       </dl>
     </div>
     <TarkovDevSkillsList
@@ -117,6 +125,7 @@
     updatedIso?: string;
     isAging: boolean;
     skills: ReadonlyArray<{ id: string; value: number }>;
+    achievementCount?: number;
     profileUrl?: string;
     refreshing: boolean;
     refreshDisabled: boolean;

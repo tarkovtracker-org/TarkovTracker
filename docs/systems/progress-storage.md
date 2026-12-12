@@ -57,6 +57,14 @@ See [legacy retirement](../runbook.md#legacy-pvppve-storage-retirement) for the 
    that level. The SQL merge applies the same rule, which also covers older cached clients that
    omit the key. There is no "clear" action.
 
+### Profile achievements
+
+The Achievements tab loads the selected mode’s catalogue on demand. Only the owner’s active
+mode is editable. Shared profiles display saved progress under the same visibility rules as tasks.
+Each mode stores achievement IDs with a completion flag and a millisecond edit timestamp.
+Unchecking writes a newer false entry so an older device cannot restore a check. Prestige carries
+the checklist forward. An explicit progress reset clears it and a new season starts fresh.
+
 ### Game profiles
 
 An account's existing progress rows are its default profile; nothing about them changes. A second

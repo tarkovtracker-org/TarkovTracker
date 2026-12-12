@@ -45,7 +45,7 @@ Deno.test(
     const catalogLanguages = [
       ...new Set(SUPPORTED_LOCALES.map((locale) => LOCALE_TO_API_MAPPING[locale] ?? locale)),
     ];
-    assertEquals(datasets.length, 10);
+    assertEquals(datasets.length, 11);
     assertEquals(catalogLanguages.length, 13);
     const expected = origins.flatMap((origin) => [
       ...datasets.flatMap((dataset) =>
@@ -59,7 +59,7 @@ Deno.test(
       new URL(url).pathname.startsWith('/__neutral-catalog-v1/')
     );
     assertEquals(neutral.sort(), expected.sort());
-    assertEquals(neutral.length, 92);
+    assertEquals(neutral.length, 98);
     assertEquals(new Set(urls).size, urls.length);
   }
 );

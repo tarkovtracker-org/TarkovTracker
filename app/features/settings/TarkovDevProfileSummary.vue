@@ -11,7 +11,14 @@
         <span>{{ preview.pmcFaction }}</span>
       </span>
     </div>
-    <dl class="grid grid-cols-2 gap-x-4 gap-y-2.5 sm:grid-cols-4">
+    <dl
+      class="grid grid-cols-2 gap-x-4 gap-y-2.5"
+      :class="
+        preview.achievementIds && preview.gameEditionGuess !== null
+          ? 'sm:grid-cols-5'
+          : 'sm:grid-cols-4'
+      "
+    >
       <div>
         <dt class="text-surface-400 text-xs">{{ $t('common.level') }}</dt>
         <dd class="text-surface-100 text-sm font-semibold tabular-nums">
@@ -50,6 +57,14 @@
         </dt>
         <dd class="text-surface-100 truncate text-sm font-semibold">
           {{ editionLabel }}
+        </dd>
+      </div>
+      <div v-if="preview.achievementIds">
+        <dt class="text-surface-400 text-xs">
+          {{ $t('settings.tarkov_dev_import.achievements_label') }}
+        </dt>
+        <dd class="text-surface-100 text-sm font-semibold tabular-nums">
+          {{ preview.achievementIds.length }}
         </dd>
       </div>
     </dl>

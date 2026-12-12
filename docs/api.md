@@ -134,7 +134,7 @@ searching, or sorting by text. Entity IDs and object keys retain their identitie
 
 Catalog and strings responses use `Cache-Control: no-store`,
 `X-Cache-Status: PRECOMPUTE`, and `X-Catalog-Release: <completedAt>`. Overlay-bearing
-scopes also expose overlay headers and `dataOverlay`. Bootstrap and map-spawns
+scopes also expose overlay headers and `dataOverlay`. Bootstrap, map-spawns, and achievements
 have no overlay body identity. A KV failure can serve an eligible last-good
 compressed Cache API snapshot with `X-Cache-Status: STALE`; without one the route
 returns `503`. Release verification requires the active precomputed release.
@@ -352,7 +352,7 @@ previous complete manifest. Responses follow the shared neutral snapshot policy.
 ### GET /api/tarkov/overlay-status
 
 Returns the activated neutral release manifest with `completedAt`, `overlaySha`,
-and exactly 46 entries covering 30 mode catalogs, 3 objective count views, and
+and exactly 49 entries covering 33 mode catalogs, 3 objective count views, and
 13 language bundles. Each entry records its immutable object key, uncompressed
 byte length, and overlay response headers. `verify:overlay` compares every served response against this
 manifest and the freshly published overlay, then checks English imports separately.
@@ -371,6 +371,15 @@ Fetches map spawn point data.
 | Parameter  | Type   | Default   | Description                                   |
 | ---------- | ------ | --------- | --------------------------------------------- |
 | `gameMode` | string | `regular` | Game mode (`regular`, `pve`, or `pvp-season`) |
+
+---
+
+### GET /api/tarkov/achievements
+
+Fetches the in-game achievement catalogue for `gameMode` (`regular` by default,
+`pve`, or `pvp-season`). Rows include stable IDs, name and description references,
+rarity, hidden status, and a Tarkov.dev image when available. Resolve text
+references with `/api/tarkov/strings`.
 
 ---
 
