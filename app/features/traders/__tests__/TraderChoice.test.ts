@@ -56,7 +56,11 @@ vi.mock('@/composables/useTaskBlockerText', () => ({
   useTaskBlockerText: () => () => 'Talk to Therapist',
 }));
 vi.mock('@/stores/usePreferences', () => ({
-  usePreferencesStore: () => ({ getTaskSortMode: 'alphabetical', getTaskSortDirection: 'asc' }),
+  usePreferencesStore: () => ({
+    taskSecondaryView: 'locked',
+    getTaskSortMode: 'alphabetical',
+    getTaskSortDirection: 'asc',
+  }),
 }));
 vi.mock('@/stores/useTarkov', () => ({
   useTarkovStore: () => ({
@@ -290,7 +294,7 @@ describe('TraderChoice', () => {
     expect(wrapper.find('input[type="text"]').exists()).toBe(true);
     expect(JSON.parse(wrapper.get('a[data-to]').attributes('data-to')!)).toEqual({
       path: '/traders/tasks',
-      query: { trader: 'prapor' },
+      query: { trader: 'prapor', status: 'locked', sort: 'alphabetical', sortDir: 'asc' },
     });
     const steps = wrapper.findAll('button[data-tier]');
     expect(steps.map((step) => step.attributes('data-tier'))).toEqual(['1', '2', '3', '4']);
@@ -391,7 +395,7 @@ describe('TraderChoice', () => {
     expect(wrapper.find('[data-testid="trader-next-step"]').exists()).toBe(true);
     expect(JSON.parse(wrapper.findAll('a').at(-1)!.attributes('data-to')!)).toMatchObject({
       path: '/traders/tasks',
-      query: { trader: baseTrader.id },
+      query: { trader: baseTrader.id, status: 'locked', sort: 'alphabetical', sortDir: 'asc' },
     });
   });
   it('does not show standard loyalty requirements for Fence karma', () => {

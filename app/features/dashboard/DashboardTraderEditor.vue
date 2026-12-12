@@ -182,12 +182,15 @@
     if (needsConfirmation.value) return;
     applyLevel(false);
   }
+  function correctToMinimum() {
+    const target = minimum.value;
+    applyReputationEdit(target, reputation.value);
+    return calculatedFor(target);
+  }
   function applyLevel(correct: boolean) {
     const next = pending.value;
     if (next === null) return;
-    const rep = correct ? minimum.value : reputation.value;
-    const earned = calculatedFor(rep);
-    if (correct) applyReputationEdit(rep, reputation.value);
+    const earned = correct ? correctToMinimum() : calculated.value;
     if (next === earned) return resume();
     tarkovStore.setTraderLevel(props.trader.id, next, next > earned);
     cancel();

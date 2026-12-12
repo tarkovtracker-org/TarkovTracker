@@ -77,10 +77,10 @@
 <script setup lang="ts">
   import { traderTaskRosterKey } from '@/features/tasks/task-context';
   import { useTraderRoster } from '@/features/traders/useTraderRoster';
+  import { useTraderTaskFilters } from '@/features/traders/useTraderTaskFilters';
   import { useMetadataStore } from '@/stores/useMetadata';
   import { usePreferencesStore } from '@/stores/usePreferences';
   import { getQueryString } from '@/utils/routeHelpers';
-  import { normalizeSecondaryView } from '@/utils/taskFilterNormalization';
   import { TASK_ROUTE_PATHS } from '@/utils/taskRouteView';
   const route = useRoute();
   const router = useRouter();
@@ -106,11 +106,7 @@
     const preferred = roster.value.find((entry) => entry.id === id);
     return preferred ?? roster.value.find((entry) => !entry.unlock) ?? roster.value[0];
   });
-  const taskFilters = computed(() => ({
-    status: normalizeSecondaryView(preferences.taskSecondaryView ?? 'available'),
-    sort: preferences.getTaskSortMode,
-    sortDir: preferences.getTaskSortDirection,
-  }));
+  const taskFilters = useTraderTaskFilters();
   const tabs = computed(() => {
     const query = { trader: selected.value?.id };
     return [

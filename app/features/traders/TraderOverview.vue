@@ -18,7 +18,7 @@
           </h2>
           <NuxtLink
             class="text-primary-400 light:text-primary-800 inline-flex items-center gap-1 text-sm hover:underline"
-            :to="{ path: TASK_ROUTE_PATHS.traders, query: { trader: trader.id } }"
+            :to="taskLink"
           >
             {{
               $t('page.traders.tasks_done', {
@@ -57,12 +57,7 @@
           {{ $t('page.traders.see_unlocks', { level: tier.level }) }}
           <UIcon name="i-mdi-arrow-right" aria-hidden="true" />
         </NuxtLink>
-        <UButton
-          variant="link"
-          class="px-0"
-          trailing-icon="i-mdi-arrow-right"
-          :to="{ path: TASK_ROUTE_PATHS.traders, query: { trader: trader.id } }"
-        >
+        <UButton variant="link" class="px-0" trailing-icon="i-mdi-arrow-right" :to="taskLink">
           {{ $t('page.dashboard.traders.view_tasks', { name: trader.name }) }}
         </UButton>
       </div>
@@ -73,6 +68,7 @@
 <script setup lang="ts">
   import { hasTraderLoyalty, hasTraderReputation } from '@/features/dashboard/traderStanding';
   import { nextTier } from '@/features/traders/traderPlan';
+  import { useTraderTaskFilters } from '@/features/traders/useTraderTaskFilters';
   import { useTarkovStore } from '@/stores/useTarkov';
   import { TASK_ROUTE_PATHS } from '@/utils/taskRouteView';
   import type { TraderUnlockRequirement } from '@/features/dashboard/traderLockStatus';
@@ -85,6 +81,11 @@
     };
   }>();
   const tarkovStore = useTarkovStore();
+  const taskFilters = useTraderTaskFilters();
+  const taskLink = computed(() => ({
+    path: TASK_ROUTE_PATHS.traders,
+    query: { trader: props.trader.id, ...taskFilters.value },
+  }));
   const loyalty = computed(() => !props.trader.unlock && hasTraderLoyalty(props.trader));
   const reputation = computed(() => hasTraderReputation(props.trader));
   const editable = computed(() => !props.trader.unlock && (loyalty.value || reputation.value));
