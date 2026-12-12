@@ -2319,11 +2319,13 @@ test('hourly reconciliation re-evaluates a head left pending on an unready test 
 for (const description of [
   'CI Result is still running.',
   'Waiting for CI Result on this revision.',
+  'PR base is no longer current main; rerun PR CI before requesting a preview.',
 ]) {
   test(`hourly reconciliation re-evaluates a head left pending on "${description}"`, async (t) => {
     const fake = fakeGithub(t, {
       previewStatuses: [{ id: 10, context: 'Preview Result', state: 'pending', description }],
     });
+    advanceMain(fake.state);
     await reconcileMissingPreviewStatuses({
       github: fake.github,
       context: scheduleContext(),

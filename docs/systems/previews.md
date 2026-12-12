@@ -120,9 +120,9 @@ when both commits have the same ordered parents and identical trees. A dispatche
 build associated with a PR can satisfy that PR only if its Git tree matches the test-merge tree
 and its base is current main, including when the change set has no deployable paths. The comparison is
 repeated before deployment and final success. An hourly state-only reconciliation re-evaluates a head
-with no result, or whose latest result is pending only because the test merge was not ready or the
-CI Result read was missing or unfinished, once GitHub has computed the test merge; other pending reasons are
-left alone. A `CI Result` check without a completed conclusion stays pending instead of failing.
+with no result or a pending result caused by a missing test merge, an unfinished or missing CI Result,
+or the former automatic readiness check reporting that main advanced. It waits for GitHub to compute
+the test merge and leaves other pending reasons alone. A `CI Result` check without a completed conclusion stays pending instead of failing.
 Because the hourly reconciliation covers only PR heads, the CI `workflow_run` evaluation of a
 completed, successful PR or merge-group run re-reads a missing or unfinished `CI Result` check
 after 3, 6 and 12 seconds before publishing pending; such a read is a stale checks-API response.

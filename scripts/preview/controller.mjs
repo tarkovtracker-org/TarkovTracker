@@ -1071,13 +1071,15 @@ function refreshContext(context, pull) {
     payload: { ...context.payload, action: 'synchronize', pull_request: pull },
   };
 }
+// Recover automatic previews stranded by the former live-main check during rollout.
+const LEGACY_BASE_PENDING =
+  'PR base is no longer current main; rerun PR CI before requesting a preview.';
 function awaitingRetry(status) {
   const description = String(status.description);
-  return (
-    status.state === 'pending' &&
-    [MERGE_PENDING, CI_RESULT_PENDING, CI_RESULT_MISSING].some((prefix) =>
-      description.startsWith(prefix)
-    )
+  if (status.state !== 'pending') return false;
+  if (description === LEGACY_BASE_PENDING) return true;
+  return [MERGE_PENDING, CI_RESULT_PENDING, CI_RESULT_MISSING].some((prefix) =>
+    description.startsWith(prefix)
   );
 }
 /** Refresh a head with no result, or one left pending on a test merge or CI Result read. */
