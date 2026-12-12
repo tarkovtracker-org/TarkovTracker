@@ -989,9 +989,15 @@ async function findFailedCheckoutSupporter(
   // One-time credit is granted only on payment success. A failed session on
   // the same Stripe customer cannot identify or invalidate an earlier payment.
   const subscriptionId = getStripeReferenceId(session.subscription);
-  if (!subscriptionId) return null;
+  if (!subscriptionId) return ignoreFailedCheckout('no subscription');
   const supporter = await findSupporterBy('user_id', userId);
-  return supporter?.stripe_subscription_id === subscriptionId ? supporter : null;
+  if (supporter?.stripe_subscription_id !== subscriptionId)
+    return ignoreFailedCheckout('subscription mismatch');
+  return supporter;
+}
+function ignoreFailedCheckout(reason: 'no subscription' | 'subscription mismatch'): null {
+  console.info('[stripe-webhook] Ignored checkout.session.async_payment_failed', { reason });
+  return null;
 }
 async function reconcileFailedCheckout(supporter: SupporterRow, created: unknown): Promise<void> {
   // The expiry write may have committed before Discord or the entitlement lookup failed.

@@ -71,6 +71,7 @@ function createHarness(
   const denials: Array<{ name: string; params: Row }> = [];
   const roles = new Set<string>();
   const roleGrants: Array<{ id: string; tier: string }> = [];
+  const info = vi.fn();
   const from = (table: string) => {
     let values: Row | null = null;
     let filters: Array<[string, unknown]> = [];
@@ -248,12 +249,13 @@ function createHarness(
     fetch,
     URLSearchParams,
     Response,
-    console: { info: () => {}, warn: () => {}, error: () => {} },
+    console: { info, warn: () => {}, error: () => {} },
   });
   return {
     dispatch: (type: string, object: unknown, created = Math.floor(Date.now() / 1000)) =>
       exports.dispatchForTest!({ created, id: 'evt_1', type, data: { object } }),
     current: () => row,
+    info,
     writes,
     fulfillmentCalls,
     refundCalls,
@@ -951,6 +953,21 @@ describe('webhook Discord full-refund fencing', () => {
     subscription: 'sub_1',
     payment_status: 'unpaid',
   };
+  it.each([
+    [null, 'no subscription'],
+    ['sub_unrelated', 'subscription mismatch'],
+  ])('logs why a delayed failure was ignored for subscription %s', async (subscription, reason) => {
+    const harness = createHarness(linkedSubscription, {});
+    await harness.dispatch('checkout.session.async_payment_failed', {
+      ...failedSubscription,
+      subscription,
+    });
+    expect(harness.info).toHaveBeenCalledExactlyOnceWith(
+      '[stripe-webhook] Ignored checkout.session.async_payment_failed',
+      { reason }
+    );
+    expect(harness.writes).toEqual([]);
+  });
   it('retries a correlated delayed failure after expiration without rewriting billing', async () => {
     const unavailableOnce = vi
       .fn<() => string | undefined>()

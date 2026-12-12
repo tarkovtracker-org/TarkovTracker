@@ -1001,8 +1001,9 @@ ID as NUXT_STRIPE_SEASON_PASS_PRICE. Never use the sandbox Price in production.
 Deploy `season-pass-discord-reconcile` and configure an authenticated runner to
 POST every minute using the service role secret from the runtime secret store.
 See the [worker](../supabase/functions/_shared/seasonPassDiscord.ts) for batch
-and concurrency limits and the [queue functions](../supabase/migrations/20261212030100_add_season_supporter_pass.sql)
-for lease recovery, retry timing and corrections after a link or tier change.
+and concurrency limits. For lease recovery, retry timing and role corrections,
+inspect `public.claim_season_pass_discord()` and `public.finish_season_pass_discord(jsonb)`
+in the target database using the [read-only schema checks](#database-migrations).
 On `more: true`, run again after the current call. Alert on persistent 503s or
 growing overdue counts in `private.season_pass_discord_jobs`.
 Verify a grant, unlink during sync, refund,
