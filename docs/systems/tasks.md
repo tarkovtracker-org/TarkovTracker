@@ -130,7 +130,8 @@ share the same session.
 
 ## Filters and page settings
 
-Tasks, Needed Items and Hideout share controls from `app/components/ui/`.
+Tasks, Needed Items and Hideout share controls from `app/components/ui/`. The Tasks toolbar
+combines them in `app/features/tasks/TaskOptionsMenu.vue`.
 
 - **Filters & Display** (`TaskOptionsMenu`) opens beside the sort control on desktop or as a bottom
   sheet on phones. All task views, including Traders, start on Filters. Display controls the content
