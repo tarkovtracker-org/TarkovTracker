@@ -56,6 +56,13 @@ BEGIN
   ) THEN
     RETURN NULL;
   END IF;
+  -- Look up an existing attempt before validating the configured Price. A failed
+  -- or absent attempt must never pin an unchecked Price to the account.
+  IF p_price_id IS NULL THEN
+    SELECT * INTO reserved FROM public.season_supporter_passes
+      WHERE user_id = p_user_id AND season = p_season AND state <> 'failed';
+    RETURN reserved;
+  END IF;
   -- The conflict path locks the account's reservation and returns the same attempt to every tab.
   INSERT INTO public.season_supporter_passes (user_id, season, stripe_price_id)
     VALUES (p_user_id, p_season, p_price_id)
@@ -191,6 +198,15 @@ BEGIN
       WHEN 'revoked' THEN p.state IN ('creating', 'open', 'processing', 'paid', 'revoked')
       ELSE false END
   RETURNING p.user_id INTO owner_id;
+  -- FOUND distinguishes a matched detached receipt (NULL owner) from a lost
+  -- payment. A refund can legitimately precede replay of the same paid event.
+  IF NOT FOUND AND (p_state = 'paid' OR p_paid_at IS NOT NULL) AND NOT EXISTS (
+    SELECT 1 FROM public.season_supporter_passes
+    WHERE attempt_id = p_attempt_id AND state = 'revoked' AND stripe_payment_id = p_payment_id
+      AND (stripe_session_id IS NULL OR stripe_session_id = p_session_id)
+  ) THEN
+    RAISE EXCEPTION 'unmatched_season_pass_payment';
+  END IF;
   RETURN owner_id;
 END;
 $$;
@@ -276,6 +292,8 @@ BEGIN
   END IF;
   IF NEW.state IN ('paid', 'revoked') AND
     (TG_OP = 'INSERT' OR OLD.state IS DISTINCT FROM NEW.state OR OLD.paid_at IS DISTINCT FROM NEW.paid_at) THEN
+    -- Serialize with the link trigger before taking the next READ COMMITTED snapshot.
+    PERFORM pg_advisory_xact_lock(hashtext('pass-link'), hashtext(NEW.user_id::text));
     PERFORM private.enqueue_pass_discord(discord_user_id)
       FROM public.discord_account_links WHERE user_id = NEW.user_id;
   END IF;
@@ -308,6 +326,9 @@ BEGIN
   IF TG_OP = 'UPDATE' AND OLD.discord_user_id = NEW.discord_user_id AND OLD.user_id = NEW.user_id THEN
     RETURN NULL;
   END IF;
+  IF TG_OP <> 'DELETE' THEN
+    PERFORM pg_advisory_xact_lock(hashtext('pass-link'), hashtext(NEW.user_id::text));
+  END IF;
   IF TG_OP <> 'INSERT' AND EXISTS (
     SELECT 1 FROM private.season_pass_discord_jobs WHERE discord_id = OLD.discord_user_id
   ) THEN
@@ -325,13 +346,30 @@ REVOKE ALL ON FUNCTION private.notify_pass_link() FROM PUBLIC, anon, authenticat
 CREATE TRIGGER notify_pass_link AFTER INSERT OR UPDATE OR DELETE ON public.discord_account_links
   FOR EACH ROW EXECUTE FUNCTION private.notify_pass_link();
 
+-- A subscription or prepaid grant can start or change after the first pass sync.
+CREATE FUNCTION private.notify_pass_billing()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+BEGIN
+  IF EXISTS (SELECT FROM public.season_supporter_passes WHERE user_id = NEW.user_id AND state = 'paid') THEN
+    PERFORM private.enqueue_pass_discord(discord_user_id)
+      FROM public.discord_account_links WHERE user_id = NEW.user_id;
+  END IF;
+  RETURN NULL;
+END;
+$$;
+REVOKE ALL ON FUNCTION private.notify_pass_billing() FROM PUBLIC, anon, authenticated;
+CREATE TRIGGER notify_pass_billing AFTER INSERT OR UPDATE OF tier, status, expires_at, supporter_disqualified_at
+  ON public.supporters FOR EACH ROW EXECUTE FUNCTION private.notify_pass_billing();
+
 CREATE VIEW private.pass_discord_targets WITH (security_invoker = true) AS
 SELECT j.discord_id, l.user_id,
   CASE WHEN e.status IN ('active','past_due') AND (e.expires_at > now() OR
     (e.expires_at IS NULL AND e.status = 'active')) THEN e.tier
     WHEN e.has_ever_supported THEN 'supporter' END AS tier,
-  (SELECT min(p.expires_at) FROM public.active_season_supporter_passes p
-    WHERE p.user_id = l.user_id) AS next_expiry
+  (SELECT least(max(p.expires_at), CASE WHEN e.tier = 'chad' AND e.expires_at > now()
+      AND e.status IN ('active','past_due') THEN e.expires_at END)
+    FROM public.active_season_supporter_passes p
+    WHERE p.user_id = l.user_id HAVING count(*) > 0) AS next_expiry
 FROM private.season_pass_discord_jobs j
 LEFT JOIN public.discord_account_links l ON l.discord_user_id = j.discord_id
 -- Keep the lookup parameterized by the claimed identity. Flattening this join

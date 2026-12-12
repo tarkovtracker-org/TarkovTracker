@@ -301,11 +301,14 @@ const settle = `SELECT public.advance_season_supporter_pass('${attempt}', 'paid'
   'cs_${attempt}', 'pi_${attempt}', now())`;
 const detach = `DELETE FROM auth.users WHERE id='${passUser}'`;
 const clearPass = `DELETE FROM public.season_supporter_passes WHERE attempt_id='${attempt}'`;
-async function racePassSettlement(deletionFirst) {
+const clearRoles = `DELETE FROM private.season_pass_discord_jobs WHERE discord_id='${passUser}'`;
+function preparePassRace() {
   query(`INSERT INTO auth.users(id,email) VALUES ('${passUser}','${passUser}@pass.invalid');
-    INSERT INTO public.season_supporter_passes(user_id, season, attempt_id, stripe_price_id, state)
-    VALUES ('${passUser}', 2, '${attempt}', 'price_race', 'processing')`);
-  const [first, second] = deletionFirst ? [detach, settle] : [settle, detach];
+    INSERT INTO public.season_supporter_passes(user_id, season, attempt_id, stripe_price_id, created_at)
+    VALUES ('${passUser}', 2, '${attempt}', 'price_race', now()-interval '25 hours')`);
+}
+async function runPassRace(first, second) {
+  preparePassRace();
   const holder = await heldTransaction(first);
   const waiter = connection(`SET application_name='${waiterName}'; ${second}`);
   await waitFor(activity(waiterName, "wait_event_type='Lock'"));
@@ -313,6 +316,35 @@ async function racePassSettlement(deletionFirst) {
   assert.equal(released.code, 0, released.output);
   const result = await waiter;
   assert.equal(result.code, 0, result.output);
+  return result.output;
+}
+async function raceStaleRecovery() {
+  const release = `SELECT public.release_stale_season_supporter_pass('${attempt}') IS NULL`;
+  const result = await runPassRace(settle, release);
+  assert.match(result, /(^|\n)t(\n|$)/);
+  assert.equal(
+    query(`SELECT state FROM public.season_supporter_passes WHERE attempt_id='${attempt}'`),
+    'paid'
+  );
+  query(`${clearPass}; ${detach}`);
+  console.log('PASS stale recovery waits for settlement and cannot release a paid receipt');
+}
+async function racePassLink(linkFirst) {
+  const link = `INSERT INTO public.discord_account_links(user_id,discord_user_id,discord_username)
+    VALUES ('${passUser}','${passUser}','fixture')`;
+  await runPassRace(...(linkFirst ? [link, settle] : [settle, link]));
+  assert.equal(
+    query(`SELECT count(*) FROM private.season_pass_discord_jobs WHERE discord_id='${passUser}'`),
+    '1'
+  );
+  query(`${clearPass}; ${detach}; ${clearRoles}`);
+  console.log(
+    'PASS settlement and Discord link serialize and enqueue one job, link first:',
+    linkFirst
+  );
+}
+async function racePassSettlement(deletionFirst) {
+  await runPassRace(...(deletionFirst ? [detach, settle] : [settle, detach]));
   assert.equal(
     query(`SELECT count(*) FROM public.season_supporter_passes
     WHERE attempt_id='${attempt}' AND user_id IS NULL AND state='paid' AND paid_at IS NOT NULL`),
@@ -341,6 +373,9 @@ try {
   created = true;
   await racePassSettlement(true);
   await racePassSettlement(false);
+  await raceStaleRecovery();
+  await racePassLink(false);
+  await racePassLink(true);
   await claimWins();
   await activationWins();
   await leaseExpiryHistory();
@@ -356,7 +391,7 @@ try {
   await Promise.allSettled([...pendingConnections]);
   try {
     if (created)
-      query(`${clearPass}; ${detach};
+      query(`${clearPass}; ${detach}; ${clearRoles};
     DELETE FROM public.account_deletion_jobs WHERE user_id='${user}';
     DELETE FROM public.supporters WHERE user_id='${user}';
     DELETE FROM public.account_billing_subscriptions WHERE user_id='${user}';

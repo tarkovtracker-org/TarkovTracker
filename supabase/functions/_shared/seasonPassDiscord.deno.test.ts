@@ -55,7 +55,7 @@ Deno.test('unlink during grant prompts compensating removal even for a short bat
   assertEquals(result, { succeeded: 1, failed: 0, more: false });
 });
 Deno.test(
-  'one failing member is retried separately and database errors are not acknowledged',
+  'records each member outcome independently and propagates acknowledgement failures',
   async () => {
     const result = await drainPassRoles({
       claim: () => Promise.resolve([job(1), job(2)]),

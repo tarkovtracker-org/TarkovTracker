@@ -34,7 +34,13 @@ function reconcileConfiguredBatch(serviceKey: string) {
     apply: applyEffectiveRoles,
   })
     .then((totals) => Response.json(totals, { status: totals.failed ? 503 : 200 }))
-    .catch(() => new Response(null, { status: 503 }));
+    .catch((error: unknown) => {
+      console.error(
+        '[season-pass-discord-reconcile]',
+        error instanceof Error ? error.message : 'Batch failed'
+      );
+      return new Response(null, { status: 503 });
+    });
 }
 async function applyEffectiveRoles(discord: string, tier: string | null) {
   try {

@@ -49,45 +49,65 @@ export default defineEventHandler(async (event) => {
       method: 'POST',
       body: JSON.stringify(body),
     });
-  const attempt = await rpc<Attempt | null>('reserve_season_supporter_pass', {
-    p_user_id: userId,
-    p_season: SEASON,
-    p_price_id: priceId,
-  });
+  const stripe = new Stripe(config.stripeSecretKey, { timeout: 15_000, maxNetworkRetries: 1 });
+  const { attempt, validatedPriceId } = await findOrReservePassAttempt(
+    stripe,
+    rpc,
+    userId,
+    priceId
+  );
   if (!attempt?.attempt_id) {
     throw createError({ statusCode: 409, message: 'Season pass is not currently on sale' });
   }
-  const stripe = new Stripe(config.stripeSecretKey, { timeout: 15_000, maxNetworkRetries: 1 });
   if (attempt.stripe_session_id && attempt.state === 'open') {
     const session = await retrievePassSession(stripe, attempt.stripe_session_id);
     return resumePassSession(rpc, attempt.attempt_id, userId, session);
   }
-  return startPassCheckout(
-    stripe,
-    rpc,
-    attempt,
-    userId,
-    config.public.appUrl || 'https://tarkovtracker.org'
-  );
+  return startPassCheckout(stripe, rpc, attempt, userId, {
+    appUrl: config.public.appUrl || 'https://tarkovtracker.org',
+    validatedPriceId,
+  });
 });
+async function findOrReservePassAttempt(
+  stripe: Stripe,
+  rpc: PassRpc,
+  userId: string,
+  priceId: string
+) {
+  const existing = await reservePassAttempt(rpc, userId, null);
+  if (existing?.attempt_id) return { attempt: existing };
+  const validatedPriceId = await validatePassPrice(stripe, priceId);
+  const attempt = await reservePassAttempt(rpc, userId, validatedPriceId);
+  return { attempt, validatedPriceId };
+}
+function reservePassAttempt(rpc: PassRpc, userId: string, priceId: string | null) {
+  return rpc<Attempt>('reserve_season_supporter_pass', {
+    p_user_id: userId,
+    p_season: SEASON,
+    p_price_id: priceId,
+  });
+}
 async function startPassCheckout(
   stripe: Stripe,
   rpc: PassRpc,
   attempt: Attempt,
   userId: string,
-  appUrl: string
+  { appUrl, validatedPriceId }: { appUrl: string; validatedPriceId?: string }
 ) {
   const createdAt = requireCreatingAttempt(attempt);
   if (Date.now() - createdAt >= RETRY_WINDOW_MS) {
     return recoverStaleAttempt(stripe, rpc, attempt, userId, createdAt);
   }
-  const price = await stripeCall(() => stripe.prices.retrieve(attempt.stripe_price_id), true);
-  verifyPassPrice(price);
+  // Another checkout may have reserved a different Price while the configured Price was validated.
+  const priceId =
+    validatedPriceId === attempt.stripe_price_id
+      ? validatedPriceId
+      : await validatePassPrice(stripe, attempt.stripe_price_id);
   // A price lookup started within the retry window may finish after the cutoff.
   if (Date.now() - createdAt >= RETRY_WINDOW_MS) {
     return recoverStaleAttempt(stripe, rpc, attempt, userId, createdAt);
   }
-  const checkout = await createPassSession(stripe, price.id, attempt.attempt_id, userId, appUrl);
+  const checkout = await createPassSession(stripe, priceId, attempt.attempt_id, userId, appUrl);
   return bindOpenSession(rpc, attempt.attempt_id, userId, checkout);
 }
 async function bindOpenSession(
@@ -277,11 +297,14 @@ function createPassSession(
     )
   );
 }
-function verifyPassPrice(price: Stripe.Price) {
+async function validatePassPrice(stripe: Stripe, priceId: string) {
+  const price = await stripeCall(() => stripe.prices.retrieve(priceId), true);
   if (
+    price.id !== priceId ||
     [price.active, price.type, price.currency, price.unit_amount].join(':') !==
-    `true:one_time:usd:${CENTS}`
+      `true:one_time:usd:${CENTS}`
   ) {
     throw createError({ statusCode: 503, message: 'Season pass price unavailable' });
   }
+  return price.id;
 }

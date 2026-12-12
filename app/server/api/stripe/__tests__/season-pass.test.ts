@@ -35,6 +35,7 @@ const attempt = {
   stripe_price_id: 'price_test_pass',
   stripe_session_id: null,
 };
+const validPrice = { active: true, type: 'one_time', unit_amount: 1999, currency: 'usd' };
 const event = { context: { auth: { user: { id: 'fixture-user' } } } };
 const hourMs = 60 * 60 * 1000;
 const openSession = {
@@ -64,6 +65,7 @@ function expectLastRpc(name: string, body: Record<string, unknown>) {
 describe('season pass Stripe checkout', () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    config.stripeSeasonPassPrice = attempt.stripe_price_id;
     config.public.seasonPassEnabled = true;
     vi.stubGlobal('defineEventHandler', (handler: unknown) => handler);
   });
@@ -83,14 +85,22 @@ describe('season pass Stripe checkout', () => {
     await expect(checkout({ context: {} })).rejects.toMatchObject({ statusCode: 401 });
     expect(rpc).not.toHaveBeenCalled();
   });
-  it('reuses the existing chargeable session', async () => {
+  it('reuses an existing chargeable session even if its Price is unavailable', async () => {
     rpc.mockResolvedValue({ ...attempt, state: 'open', stripe_session_id: 'cs_fixture' });
+    config.stripeSeasonPassPrice = 'price_changed';
+    getPrice.mockRejectedValue({ code: 'resource_missing' });
     getSession.mockResolvedValue({
       id: 'cs_fixture',
       status: 'open',
       url: 'https://checkout.example.test',
     });
     await expect(checkout()).resolves.toEqual({ url: 'https://checkout.example.test' });
+    expectLastRpc('reserve_season_supporter_pass', {
+      p_user_id: 'fixture-user',
+      p_season: 2,
+      p_price_id: null,
+    });
+    expect(getPrice).not.toHaveBeenCalled();
     expect(createSession).not.toHaveBeenCalled();
   });
   it('releases an expired checkout and tells the buyer to retry', async () => {
@@ -368,6 +378,46 @@ describe('season pass Stripe checkout', () => {
     });
     await expect(checkout()).rejects.toMatchObject({ statusCode: 503 });
     expect(createSession).not.toHaveBeenCalled();
+  });
+  it('leaves a new attempt unreserved until the configured Price is corrected and validated', async () => {
+    const invalidPriceId = 'price_incorrect';
+    config.stripeSeasonPassPrice = invalidPriceId;
+    let reserved: typeof attempt | null = null;
+    rpc.mockImplementation(async (_db, _key, path, options) => {
+      if (!path.endsWith('reserve_season_supporter_pass')) return 'fixture-user';
+      const { p_price_id: priceId } = JSON.parse(options.body);
+      if (priceId && !reserved) reserved = { ...attempt, stripe_price_id: priceId };
+      return reserved;
+    });
+    getPrice.mockImplementation(async (id: string) => ({
+      ...validPrice,
+      id,
+      unit_amount: id === invalidPriceId ? 999 : 1999,
+    }));
+    createSession.mockResolvedValue(openSession);
+    await expect(checkout()).rejects.toMatchObject({ statusCode: 503 });
+    expect(reserved).toBeNull();
+    expect(createSession).not.toHaveBeenCalled();
+    config.stripeSeasonPassPrice = attempt.stripe_price_id;
+    await expect(checkout()).resolves.toEqual({ url: openSession.url });
+    expect(reserved).toEqual(attempt);
+    expect(getPrice.mock.calls).toEqual([[invalidPriceId], [attempt.stripe_price_id]]);
+    expect(createSession).toHaveBeenCalledTimes(1);
+  });
+  it('revalidates and uses the stored Price when a different attempt wins the reservation race', async () => {
+    const existingPriceId = 'price_winner';
+    rpc
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ ...attempt, stripe_price_id: existingPriceId })
+      .mockResolvedValueOnce('fixture-user');
+    getPrice.mockImplementation(async (id: string) => ({ ...validPrice, id }));
+    createSession.mockResolvedValue(openSession);
+    await expect(checkout()).resolves.toEqual({ url: openSession.url });
+    expect(getPrice.mock.calls).toEqual([[attempt.stripe_price_id], [existingPriceId]]);
+    expect(createSession.mock.calls[0]).toMatchObject([
+      { line_items: [{ price: existingPriceId, quantity: 1 }] },
+      { idempotencyKey: `season-supporter-pass:${attempt.attempt_id}` },
+    ]);
   });
   it('distinguishes a missing price from a temporary Stripe failure', async () => {
     rpc.mockResolvedValue(attempt);

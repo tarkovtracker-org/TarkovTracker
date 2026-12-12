@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(54);
+SELECT plan(66);
 INSERT INTO auth.users (id, email) VALUES
   ('00000000-0000-0000-0000-000000000e01', 'pass-test@example.invalid'),
   ('00000000-0000-0000-0000-000000000e02', 'pass-other@example.invalid');
@@ -10,9 +10,13 @@ SELECT is(
 INSERT INTO public.season_supporter_pass_windows VALUES (2, now() - interval '1 day', NULL);
 INSERT INTO public.discord_account_links (user_id,discord_user_id,discord_username)
 VALUES ('00000000-0000-0000-0000-000000000e01','123456789012345678','test');
+SELECT is((public.reserve_season_supporter_pass('00000000-0000-0000-0000-000000000e01', 2, NULL)).attempt_id,
+  NULL::uuid, 'checking an unvalidated Price cannot reserve a new attempt');
 CREATE TEMP TABLE pass_fixture AS
   SELECT (public.reserve_season_supporter_pass('00000000-0000-0000-0000-000000000e01', 2, 'price_fixture')).attempt_id AS attempt;
 SELECT isnt((SELECT attempt FROM pass_fixture), NULL::uuid, 'sale reserves a Checkout attempt');
+SELECT is((public.reserve_season_supporter_pass('00000000-0000-0000-0000-000000000e01', 2, NULL)).attempt_id,
+  (SELECT attempt FROM pass_fixture), 'lookup returns the existing reservation without changing its Price');
 SELECT is(
   (public.reserve_season_supporter_pass('00000000-0000-0000-0000-000000000e01', 2, 'price_fixture')).attempt_id,
   (SELECT attempt FROM pass_fixture), 'reuses the reservation across clients'
@@ -22,6 +26,10 @@ SELECT is(
   '00000000-0000-0000-0000-000000000e01'::uuid, 'pending payment is recorded'
 );
 SELECT is((SELECT count(*) FROM public.active_season_supporter_passes), 0::bigint, 'no pending access');
+SELECT throws_ok($$SELECT public.advance_season_supporter_pass(gen_random_uuid(), 'paid', 'cs_absent', 'pi_absent', now())$$,
+  'P0001', 'unmatched_season_pass_payment', 'a paid webhook cannot acknowledge a missing receipt');
+SELECT throws_ok($$SELECT public.advance_season_supporter_pass((SELECT attempt FROM pass_fixture), 'paid', 'cs_wrong', 'pi_wrong', now())$$,
+  'P0001', 'unmatched_season_pass_payment', 'a different Checkout cannot settle the reserved attempt');
 SELECT is(
   public.advance_season_supporter_pass((SELECT attempt FROM pass_fixture), 'paid', 'cs_fixture', 'pi_fixture', now()),
   '00000000-0000-0000-0000-000000000e01'::uuid, 'confirmed payment grants the pass'
@@ -65,6 +73,15 @@ INSERT INTO claimed SELECT * FROM public.claim_season_pass_discord();
 SELECT is(pg_temp.ack(), 0, 'relink invalidates backoff and reconciles the latest grant');
 SELECT is((SELECT due_at FROM private.season_pass_discord_jobs), now() + interval '2160 hours',
   'unknown end schedules removal at the guaranteed expiry');
+INSERT INTO public.season_supporter_pass_windows VALUES (1, now() - interval '80 days', now() - interval '1 day');
+INSERT INTO public.season_supporter_passes(user_id,season,stripe_price_id,stripe_payment_id,paid_at,state)
+VALUES ('00000000-0000-0000-0000-000000000e01',1,'price_prior','pi_prior',now()-interval '60 days','paid');
+TRUNCATE claimed;
+INSERT INTO claimed SELECT * FROM public.claim_season_pass_discord();
+SELECT is(pg_temp.ack(), 0, 'overlapping passes grant a single effective tier');
+SELECT is((SELECT due_at FROM private.season_pass_discord_jobs), now() + interval '2160 hours',
+  'overlapping passes wake only when the last pass expires');
+DELETE FROM public.season_supporter_passes WHERE stripe_payment_id = 'pi_prior';
 UPDATE public.season_supporter_passes SET paid_at = now() - interval '91 days';
 TRUNCATE claimed;
 INSERT INTO claimed SELECT * FROM public.claim_season_pass_discord();
@@ -107,13 +124,24 @@ SELECT ok((SELECT tier IS NULL AND season_pass_state='paid' AND pass_expires_at 
   FROM public.supporter_account_status), 'single read keeps pass-only billing empty');
 RESET ROLE;
 INSERT INTO public.supporters(user_id,type,status,tier,has_ever_supported,expires_at,stripe_subscription_id)
-VALUES ('00000000-0000-0000-0000-000000000e01','subscription','active','scav',true,now()+interval '10 days','sub_with_pass');
+VALUES ('00000000-0000-0000-0000-000000000e01','subscription','active','chad',true,now()+interval '10 days','sub_with_pass');
+TRUNCATE claimed;
+INSERT INTO claimed SELECT * FROM public.claim_season_pass_discord();
+SELECT is((SELECT tier FROM claimed), 'chad', 'billing added after pass activation updates the target');
+SELECT is(pg_temp.ack(), 0, 'the higher billing tier is confirmed');
+SELECT is((SELECT due_at FROM private.season_pass_discord_jobs), now()+interval '10 days',
+  'wake at earlier Chad expiry to restore Timmy while the pass remains active');
+UPDATE public.supporters SET tier='scav' WHERE user_id='00000000-0000-0000-0000-000000000e01';
 SET LOCAL ROLE service_role;
 SELECT is((SELECT tier FROM public.supporter_billing_entitlements WHERE user_id='00000000-0000-0000-0000-000000000e01'),
   'scav','refund source never borrows pass access');
 SELECT is((SELECT tier FROM public.supporter_entitlements WHERE user_id='00000000-0000-0000-0000-000000000e01'),
   'timmy','effective tier still includes the pass');
 RESET ROLE;
+SELECT is(public.advance_season_supporter_pass((SELECT attempt FROM pass_fixture), 'revoked', NULL, 'pi_unrelated'),
+  NULL::uuid, 'a different payment cannot revoke this receipt');
+SELECT is((SELECT state FROM public.season_supporter_passes WHERE attempt_id=(SELECT attempt FROM pass_fixture)),
+  'paid', 'a mismatched reversal leaves the receipt paid');
 SELECT is(
   public.advance_season_supporter_pass((SELECT attempt FROM pass_fixture), 'revoked', NULL, 'pi_fixture'),
   '00000000-0000-0000-0000-000000000e01'::uuid, 'refund revokes only the pass'
@@ -136,12 +164,14 @@ SELECT is(public.release_stale_season_supporter_pass((SELECT attempt FROM orphan
 UPDATE public.season_supporter_passes SET created_at=now()-interval '25 hours' WHERE attempt_id=(SELECT attempt FROM orphan_fixture);
 SELECT isnt(public.release_stale_season_supporter_pass((SELECT attempt FROM orphan_fixture)), NULL::uuid,
   'a verified empty stale attempt can be retired');
+SELECT is((public.reserve_season_supporter_pass('00000000-0000-0000-0000-000000000e02', 2, NULL)).attempt_id,
+  NULL::uuid, 'lookup alone does not replace a failed reservation');
 UPDATE orphan_fixture SET attempt =
   (public.reserve_season_supporter_pass('00000000-0000-0000-0000-000000000e02',2,'price_fixture')).attempt_id;
 SELECT public.advance_season_supporter_pass((SELECT attempt FROM orphan_fixture), 'processing', 'cs_orphan');
 UPDATE public.season_supporter_passes SET created_at=now()-interval '25 hours' WHERE attempt_id=(SELECT attempt FROM orphan_fixture);
 SELECT is(public.release_stale_season_supporter_pass((SELECT attempt FROM orphan_fixture)), NULL::uuid,
-  'concurrent settlement wins over stale recovery');
+  'an already bound session cannot be retired by stale recovery');
 SELECT public.disqualify_supporter_account('00000000-0000-0000-0000-000000000e02', 'ch_denied');
 SELECT public.advance_season_supporter_pass((SELECT attempt FROM orphan_fixture), 'paid', 'cs_orphan', 'pi_orphan', now());
 SELECT is((SELECT count(*) FROM public.active_season_supporter_passes), 0::bigint,
