@@ -664,11 +664,14 @@ export function useDataBackup(surface: ProgressImportSurface = 'settings'): UseD
     parsedBackup = null;
     previewOwner = undefined;
   }
-  function resetImport(): void {
-    importGeneration++;
+  function releaseImportWorker(): void {
     importClient?.cancel();
     importClient = null;
     workerOwner = undefined;
+  }
+  function resetImport(): void {
+    importGeneration++;
+    releaseImportWorker();
     clearParsedImport();
     recoveryArchiveEntries.value = [];
     selectedRecoveryArchiveEntry.value = null;
@@ -1135,18 +1138,29 @@ export function useDataBackup(surface: ProgressImportSurface = 'settings'): UseD
       ? t(message)
       : 'Failed to apply backup data';
   }
+  function canConfirmImport(targets: BackupImportTargetModes): boolean {
+    return (
+      GAME_MODE_VALUES.some((mode) => targets[mode]) &&
+      importState.value === 'preview' &&
+      previewMatchesCurrentOwner()
+    );
+  }
+  function selectedImport(targets: BackupImportTargetModes) {
+    const backup = parsedBackup;
+    if (!backup || importState.value !== 'preview') return;
+    const modes = getBackupRestoreModes(backup, targets);
+    const fallbackMode = modes[0];
+    if (fallbackMode) return { backup, modes, fallbackMode };
+  }
   async function confirmBackupImport(targetModes: BackupImportTargetModes): Promise<void> {
-    if (!targetModes.pvp && !targetModes.pve && !targetModes.seasonal) return;
-    if (importState.value !== 'preview' || !previewMatchesCurrentOwner()) return;
+    if (!canConfirmImport(targetModes)) return;
     analytics.apply();
     const generation = importGeneration;
     const owner = currentImportOwner();
     if (!(await receiveSelectedBackup()) || !workerResultIsCurrent(generation, owner)) return;
-    const backup = parsedBackup;
-    if (!backup || importState.value !== 'preview') return;
-    const modes = getBackupRestoreModes(backup, targetModes);
-    const fallbackMode = modes[0];
-    if (!fallbackMode) return;
+    const selected = selectedImport(targetModes);
+    if (!selected) return;
+    const { backup, modes, fallbackMode } = selected;
     try {
       const needsAliases = modes.some((mode) =>
         hasPlaceholderTaskProgress(backup[mode]!, backup.confirmationCandidates[mode])
@@ -1155,9 +1169,7 @@ export function useDataBackup(surface: ProgressImportSurface = 'settings'): UseD
       const ledger = needsAliases ? await loadRestoreAliases() : null;
       if (!workerResultIsCurrent(generation, owner)) return;
       applyRestoredBackup(backup, modes, fallbackMode, ledger);
-      importClient?.cancel();
-      importClient = null;
-      workerOwner = undefined;
+      releaseImportWorker();
       recoveryArchiveEntries.value = [];
       selectedRecoveryArchiveEntry.value = null;
       importState.value = 'success';

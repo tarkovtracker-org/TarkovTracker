@@ -63,14 +63,28 @@ describe('metadata task readiness ownership', () => {
         },
       },
     });
-    vi.mocked(store.fetchTasksCoreData).mockImplementationOnce(async () => {
-      store.processTasksCoreData({ ...catalog, taskIdAliases }, true);
-    });
+    store.tasksObjectivesHydrated = true;
+    store.tasksRewardsHydrated = true;
+    const fetch = vi.fn().mockResolvedValue({ data: { ...catalog, taskIdAliases } });
+    vi.stubGlobal('$fetch', fetch);
     await expect(store.loadTaskIdAliases()).resolves.toEqual(taskIdAliases);
-    expect(store.fetchTasksCoreData).toHaveBeenCalledWith(true);
+    expect(store.fetchTasksCoreData).not.toHaveBeenCalled();
+    expect(store.tasksObjectivesHydrated).toBe(true);
+    expect(store.tasksRewardsHydrated).toBe(true);
     store.processTasksCoreData(catalog);
     await expect(store.loadTaskIdAliases()).resolves.toEqual(taskIdAliases);
-    expect(store.fetchTasksCoreData).toHaveBeenCalledTimes(1);
+    expect(fetch).toHaveBeenCalledOnce();
+  });
+  it('distinguishes an unavailable alias catalog from verified absence', async () => {
+    vi.stubGlobal(
+      '$fetch',
+      vi
+        .fn()
+        .mockRejectedValueOnce(new Error('offline'))
+        .mockResolvedValueOnce({ data: { tasks: [], maps: [], traders: [] } })
+    );
+    await expect(store.loadTaskIdAliases()).rejects.toThrow('Task identity catalog is unavailable');
+    await expect(store.loadTaskIdAliases()).resolves.toBeNull();
   });
   it('contains deferred prestige and objective failures without rejecting the scheduler', async () => {
     vi.mocked(store.fetchPrestigeData).mockRejectedValue(new Error('Prestige offline'));
