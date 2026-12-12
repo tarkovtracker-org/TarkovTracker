@@ -102,18 +102,7 @@
               role="tabpanel"
               :aria-label="$t('common.account')"
             >
-              <template v-if="$supabase.user.loggedIn && $supabase.user.id">
-                <ProfileSharingCard />
-                <DiscordLinkCard />
-              </template>
-              <LoginRequiredAlert
-                v-else
-                :title="$t('settings.account_login')"
-                redirect-path="/settings#account"
-              />
-              <!-- Keep cleanup listeners and post-deletion dialogs alive across sign-out. -->
-              <DeviceDataCard />
-              <AccountDeletionCard />
+              <SettingsAccountPanel />
             </section>
             <section
               v-if="visitedTabs.imports"
@@ -163,21 +152,17 @@
   </div>
 </template>
 <script setup lang="ts">
-  import LoginRequiredAlert from '@/components/ui/LoginRequiredAlert.vue';
   import PageHeader from '@/components/ui/PageHeader.vue';
-  import AccountDeletionCard from '@/features/settings/AccountDeletionCard.vue';
   import ApiTokensCard from '@/features/settings/ApiTokensCard.vue';
   import AppPreferencesCard from '@/features/settings/AppPreferencesCard.vue';
   import DataManagementCard from '@/features/settings/DataManagementCard.vue';
-  import DeviceDataCard from '@/features/settings/DeviceDataCard.vue';
-  import DiscordLinkCard from '@/features/settings/DiscordLinkCard.vue';
   import DisplayNameCard from '@/features/settings/DisplayNameCard.vue';
   import KeybindsCard from '@/features/settings/KeybindsCard.vue';
   import MapSettingsCard from '@/features/settings/MapSettingsCard.vue';
   import PrestigeCard from '@/features/settings/PrestigeCard.vue';
-  import ProfileSharingCard from '@/features/settings/ProfileSharingCard.vue';
   import RaidPositionSettingsCard from '@/features/settings/RaidPositionSettingsCard.vue';
   import ResetProgressCard from '@/features/settings/ResetProgressCard.vue';
+  import SettingsAccountPanel from '@/features/settings/SettingsAccountPanel.vue';
   import SettingsFinder from '@/features/settings/SettingsFinder.vue';
   import SkillsCard from '@/features/settings/SkillsCard.vue';
   import TaskDisplayCard from '@/features/settings/TaskDisplayCard.vue';

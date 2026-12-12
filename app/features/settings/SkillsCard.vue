@@ -89,19 +89,15 @@
             v-if="canPreview"
             color="neutral"
             variant="soft"
-            :icon="expanded ? 'i-mdi-chevron-up' : 'i-mdi-chevron-down'"
+            :icon="previewToggle.icon"
             :aria-expanded="expanded"
             aria-controls="skill-rows"
             @click="expanded = !expanded"
           >
-            {{
-              expanded
-                ? $t('settings.skills.show_less')
-                : $t('settings.skills.show_all', { count: allGameSkills.length })
-            }}
+            {{ previewToggle.label }}
           </UButton>
           <div v-if="visibleSkills.length > 0" id="skill-rows" class="@container space-y-5">
-            <div v-for="group in skillGroups" :key="group.category ?? 'all'">
+            <div v-for="group in skillGroups" :key="group.category">
               <h3
                 v-if="group.label"
                 class="text-surface-400 mb-2 flex items-center gap-2 text-xs font-semibold tracking-wide uppercase"
@@ -197,7 +193,7 @@
   type SkillFilter = 'all' | 'needed' | 'adjusted';
   type ButtonVariant = 'solid' | 'outline' | 'soft' | 'ghost';
   interface SkillGroup {
-    category: SkillCategory | null;
+    category: SkillCategory | 'all';
     label?: string;
     skills: GameSkill[];
   }
@@ -276,6 +272,14 @@
   );
   const previewCount = 4;
   const expanded = ref(false);
+  const previewToggle = computed(() =>
+    expanded.value
+      ? { icon: 'i-mdi-chevron-up', label: t('settings.skills.show_less') }
+      : {
+          icon: 'i-mdi-chevron-down',
+          label: t('settings.skills.show_all', { count: allGameSkills.value.length }),
+        }
+  );
   const canPreview = computed(
     () =>
       skillFilter.value === 'all' &&
@@ -291,7 +295,7 @@
   });
   const skillGroups = computed<SkillGroup[]>(() => {
     if (skillSortMode.value !== 'ingame') {
-      return [{ category: null, skills: visibleSkills.value }];
+      return [{ category: 'all', skills: visibleSkills.value }];
     }
     return SKILL_CATEGORY_ORDER.map((category) => ({
       category,

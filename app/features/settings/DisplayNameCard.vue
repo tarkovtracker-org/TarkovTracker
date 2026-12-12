@@ -117,7 +117,7 @@
                       :maxlength="DISPLAY_NAME_MAX_LENGTH"
                       :placeholder="$t('settings.display_name.placeholder')"
                       :name="`${mode}-display-name`"
-                      class="min-w-0 flex-[1_1_8rem]"
+                      class="min-w-0 grow basis-32"
                     />
                     <UButton
                       :id="`save-display-name-${mode}`"
