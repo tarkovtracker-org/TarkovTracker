@@ -107,6 +107,7 @@ describe('PreferenceSwitch', () => {
       props: { label: 'Kappa only', description: 'Why', disabled: true, modelValue: false },
       global: { stubs },
     });
+    expect(wrapper.get('input').attributes('color')).toBeUndefined();
     expect(wrapper.get('input').attributes('disabled')).toBeDefined();
     expect(wrapper.get('label').classes()).toContain('cursor-not-allowed');
     expect(wrapper.text()).toContain('Why');
