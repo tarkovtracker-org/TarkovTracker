@@ -148,7 +148,8 @@ describe('DrawerLinks Resources navigation', () => {
     expect(toggle.attributes('aria-expanded')).toBe('true');
     expect(subList.isVisible()).toBe(true);
     const subLinks = subList.findAll('a');
-    expect(subLinks).toHaveLength(1);
+    expect(subLinks).toHaveLength(2);
+    expect(subLinks[1]?.attributes('href')).toBe('/resources/ammo');
     expect(subLinks[0]?.attributes('href')).toBe('/resources/seasonal-modifiers');
     expect(subLinks[0]?.text()).toBe('page.seasonal_modifiers.title');
     expect(subList.text()).not.toContain('navigation_drawer.resources_overview');

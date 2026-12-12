@@ -23,6 +23,7 @@ export const PUBLIC_SEO_ROUTES: string[] = [
 ];
 const CLIENT_PAGE_KEYS = {
   '/leaderboards': 'leaderboards',
+  '/resources/ammo': 'ammo',
   '/resources/seasonal-modifiers': 'seasonal_modifiers',
   '/tasks/traders': 'tasks_traders',
   '/tasks/maps': 'tasks_maps',

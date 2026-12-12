@@ -2414,6 +2414,7 @@
         "view_changes": "View changes",
         "open_tool": "Open tool",
         "download_release": "Download latest release",
+        "open_chart": "Open chart",
         "open_planner": "Open planner",
         "open_imports": "Open Imports",
         "create_api_token": "Create API token"
@@ -2473,6 +2474,10 @@
         "tarkovchanges": {
           "name": "Tarkov Changes",
           "description": "Review item, quest, and gameplay changes between Tarkov updates."
+        },
+        "ammo": {
+          "name": "Ammo availability",
+          "description": "Compare trader offers by loyalty level and quest progress, and see how many ammo types are flea eligible."
         },
         "seasonal_modifiers": {
           "name": "Seasonal Modifiers",
@@ -2606,6 +2611,27 @@
       "perk_summary": "Protection from routine inactivity deletion under the account-retention rules in Section 7.3, including one-time contributors and previous subscribers",
       "liability": "Any exclusion or limitation of liability for data loss or privacy-related incidents applies only to the extent permitted by applicable law. Nothing in this Policy excludes or limits rights or remedies that cannot lawfully be excluded or limited.",
       "liability_label": "Limits permitted by law:"
+    },
+    "ammo": {
+      "title": "Ammo availability",
+      "subtitle": "Compare cash offers against your tracked trader levels and completed quests.",
+      "loading": "Loading ammo availability…",
+      "error": "Ammo availability could not be loaded.",
+      "types": "Ammo types",
+      "flea": "Flea eligible",
+      "restricted": "Flea restricted",
+      "chart": "Trader offers",
+      "mine": "My levels",
+      "level": "LL {level}",
+      "preview": "Preview loyalty level for all traders",
+      "ready": "Requirements met",
+      "quest": "Quest needed",
+      "loyalty": "Higher level needed",
+      "table": "Offer breakdown",
+      "trader": "Trader",
+      "total": "Offers",
+      "note": "Counts exclude boxes, grenades and barters. Offers above the selected level count under higher level first. Quest checks always use your progress.",
+      "limits": "Flea eligibility follows catalog restrictions. Trader access, flea access, purchase limits and live stock are separate."
     },
     "seasonal_modifiers": {
       "title": "Seasonal Modifiers",
@@ -3896,6 +3922,10 @@
       "not_found": {
         "title": "Page Not Found",
         "description": "The requested TarkovTracker page could not be found."
+      },
+      "ammo": {
+        "title": "Ammo availability",
+        "description": "Explore ammo availability by trader, loyalty level, quest progress and flea market eligibility."
       },
       "seasonal_modifiers": {
         "title": "Seasonal Modifiers Planner",
