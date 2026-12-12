@@ -998,26 +998,36 @@ Before live sales: confirm the launch time from Battlestate, configure the
 Season 2 window with that UTC start, and set its end only when confirmed. Create
 a separate active one-time USD 1999 Price in live Stripe and configure its live
 ID as NUXT_STRIPE_SEASON_PASS_PRICE. Never use the sandbox Price in production.
-Deploy
-`season-pass-discord-reconcile` and configure an authenticated single runner to
-POST to it every five minutes using the service role secret from the runtime
-secret store. Verify a test grant and expiry are reconciled, verify the Stripe
-checkout disclosures, and only then enable the flag. Do not use payment links
+Deploy `season-pass-discord-reconcile` and configure an authenticated runner to
+POST every minute using the service role secret from the runtime secret store.
+Each call claims up to five batches of 25, with five simultaneous member updates.
+An interrupted claim becomes available after three minutes. The worker rechecks
+ownership and tier after writing roles and queues corrections for stale grants.
+On `more: true`, run again after the current call. Alert on persistent 503s or
+growing overdue counts in `private.season_pass_discord_jobs`. Individual failures
+back off from one to 64 minutes. Verify a grant, unlink during sync, refund,
+expiry and a late season extension in a test guild. Verify that a delayed
+payment updates an open tab through `season_pass_notifications`. Confirm Checkout
+disclosures before enabling the flag. Do not use payment links
 in place of the authenticated checkout. Stripe session funnel reporting tags this
 offer as `season_pass`.
 
 To stop new sales, turn the flag off and expire open pass Checkout Sessions in
 Stripe if they must not settle. Keep the webhook and Discord worker running for
-existing passes and pending settlements. If an attempt remains in `creating`
-outside Stripe's idempotency window, reconcile the original Session before
-marking it failed; do not create a replacement link without that evidence.
+existing passes and pending settlements. Checkout stops creating Sessions after
+23 hours and searches Stripe for the original attempt. After 24 hours only a
+complete negative lookup in the original Stripe account can release an unbound
+reservation. Investigate ambiguous matches or incomplete scans in Stripe before
+allowing a replacement. A full pass refund revokes only that pass. A dispute
+applies the account-wide [chargeback rule](account-retention.md).
 
 The pass entitlement ends when its account is removed. A detached payment
-receipt retains no account ID and cannot grant access. Before rollout, provide
-an operator queue or alert for detached paid receipts that still need Stripe
-review. Before live sales, use separate sandbox transactions to verify account
-deletion concurrent with settlement: retain the detached paid receipt, grant
-no access, and confirm the operator queue surfaces it. The ledger retains the
+receipt retains no account ID and cannot grant access. Billing operators should
+monitor the service-only `public.detached_season_pass_receipts` queue. Reconcile
+the PaymentIntent in Stripe and record the disposition before setting
+`reviewed_at` on that attempt in `public.season_supporter_passes`. Verify the
+queue with sandbox payments before launch. The local database suite races
+settlement and deletion in both orders using separate transactions. The ledger retains the
 season, attempt and Stripe references, state, and timestamps, but no account ID.
 Treat Stripe references as billing data: they still link to Stripe records.
 There is no automatic receipt deletion in this rollout. Before live sales, the billing and

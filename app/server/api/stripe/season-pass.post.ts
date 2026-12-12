@@ -5,7 +5,12 @@ import { createSupporterCheckout } from '@/server/utils/stripeCheckoutDisclosure
 const logger = createLogger('StripeSeasonPass');
 const SEASON = 2;
 const CENTS = 1999;
-const RETRY_WINDOW_MS = 23 * 60 * 60 * 1000;
+const HOUR_MS = 60 * 60 * 1000;
+const RETRY_WINDOW_MS = 23 * HOUR_MS;
+const RELEASE_WINDOW_MS = 24 * HOUR_MS;
+const CLOCK_SKEW_MS = 5 * 60 * 1000;
+const MAX_SESSION_LIST_REQUESTS = 20;
+type SessionTimeRange = { gte: number; lte: number };
 type Attempt = {
   attempt_id: string;
   created_at: string;
@@ -52,51 +57,199 @@ export default defineEventHandler(async (event) => {
   if (!attempt?.attempt_id) {
     throw createError({ statusCode: 409, message: 'Season pass is not currently on sale' });
   }
-  const stripe = new Stripe(config.stripeSecretKey);
+  const stripe = new Stripe(config.stripeSecretKey, { timeout: 15_000, maxNetworkRetries: 1 });
   if (attempt.stripe_session_id && attempt.state === 'open') {
-    return recoverOpenSession(stripe, rpc, attempt.attempt_id, attempt.stripe_session_id);
+    const session = await retrievePassSession(stripe, attempt.stripe_session_id);
+    return resumePassSession(rpc, attempt.attempt_id, userId, session);
   }
-  requireRetryableAttempt(attempt);
-  const price = await stripeCall(() => stripe.prices.retrieve(attempt.stripe_price_id), true);
-  verifyPassPrice(price);
-  const checkout = await createPassSession(
+  return startPassCheckout(
     stripe,
-    price.id,
-    attempt.attempt_id,
+    rpc,
+    attempt,
     userId,
     config.public.appUrl || 'https://tarkovtracker.org'
   );
+});
+async function startPassCheckout(
+  stripe: Stripe,
+  rpc: PassRpc,
+  attempt: Attempt,
+  userId: string,
+  appUrl: string
+) {
+  const createdAt = requireCreatingAttempt(attempt);
+  if (Date.now() - createdAt >= RETRY_WINDOW_MS) {
+    return recoverStaleAttempt(stripe, rpc, attempt, userId, createdAt);
+  }
+  const price = await stripeCall(() => stripe.prices.retrieve(attempt.stripe_price_id), true);
+  verifyPassPrice(price);
+  // A price lookup started within the retry window may finish after the cutoff.
+  if (Date.now() - createdAt >= RETRY_WINDOW_MS) {
+    return recoverStaleAttempt(stripe, rpc, attempt, userId, createdAt);
+  }
+  const checkout = await createPassSession(stripe, price.id, attempt.attempt_id, userId, appUrl);
+  return bindOpenSession(rpc, attempt.attempt_id, userId, checkout);
+}
+async function bindOpenSession(
+  rpc: PassRpc,
+  attemptId: string,
+  userId: string,
+  checkout: Stripe.Checkout.Session
+) {
   const owner = await rpc<string | null>('advance_season_supporter_pass', {
-    p_attempt_id: attempt.attempt_id,
+    p_attempt_id: attemptId,
     p_state: 'open',
     p_session_id: checkout.id,
   });
-  if (!owner || !checkout.url) {
-    throw createError({ statusCode: 409, message: 'Awaiting Stripe confirmation' });
-  }
+  if (owner !== userId || !checkout.url) throw awaitingConfirmation();
   return { url: checkout.url };
-});
-async function recoverOpenSession(
+}
+async function recoverStaleAttempt(
   stripe: Stripe,
   rpc: PassRpc,
-  attemptId: string,
+  attempt: Attempt,
+  userId: string,
+  createdAt: number
+) {
+  const scanStartedAt = Date.now();
+  const created = {
+    gte: Math.floor((createdAt - CLOCK_SKEW_MS) / 1000),
+    lte: Math.floor(Math.min(scanStartedAt, createdAt + RELEASE_WINDOW_MS + CLOCK_SKEW_MS) / 1000),
+  };
+  const matches = await listPassSessions(stripe, attempt.attempt_id, created);
+  if (matches.length > 1) throw awaitingConfirmation();
+  if (matches[0]) return reconcileDiscoveredSession(stripe, rpc, attempt, userId, matches[0].id);
+  // Let create calls already in flight at 23 hours settle before trusting an empty scan.
+  if (scanStartedAt - createdAt < RELEASE_WINDOW_MS) throw awaitingConfirmation();
+  return releaseStaleAttempt(stripe, rpc, attempt, userId);
+}
+async function listPassSessions(stripe: Stripe, attemptId: string, created: SessionTimeRange) {
+  const matches: Stripe.Checkout.Session[] = [];
+  const seenSessions = new Set<string>();
+  const pending = [created];
+  for (let requests = 0; pending.length > 0; requests++) {
+    if (requests >= MAX_SESSION_LIST_REQUESTS) throw awaitingConfirmation();
+    const range = pending.pop()!;
+    const page = await stripeCall(() =>
+      stripe.checkout.sessions.list({ created: range, limit: 100 }, { maxNetworkRetries: 0 })
+    );
+    if (page.has_more === true) {
+      // Cursor pagination can omit rows if Stripe reorders them. Use only complete time slices.
+      pending.push(...splitSessionRange(range));
+      continue;
+    }
+    matches.push(...matchCompleteSessionSlice(page, seenSessions, attemptId));
+  }
+  return matches;
+}
+function splitSessionRange({ gte, lte }: SessionTimeRange): SessionTimeRange[] {
+  if (gte >= lte) throw awaitingConfirmation();
+  const midpoint = Math.floor((gte + lte) / 2);
+  return [
+    { gte, lte: midpoint },
+    { gte: midpoint + 1, lte },
+  ];
+}
+function matchCompleteSessionSlice(
+  page: Stripe.ApiList<Stripe.Checkout.Session>,
+  seenSessions: Set<string>,
+  attemptId: string
+) {
+  if (page.has_more !== false) throw awaitingConfirmation();
+  page.data.forEach(({ id }) => {
+    if (!id || seenSessions.has(id)) throw awaitingConfirmation();
+    seenSessions.add(id);
+  });
+  return page.data.filter((session) => session.metadata?.pass_attempt === attemptId);
+}
+async function releaseStaleAttempt(stripe: Stripe, rpc: PassRpc, attempt: Attempt, userId: string) {
+  // The stored Price must be visible in this Stripe account and mode before we trust absence.
+  const price = await stripeCall(() => stripe.prices.retrieve(attempt.stripe_price_id), true);
+  if (price.id !== attempt.stripe_price_id) throw awaitingConfirmation();
+  const owner = await rpc<string>('release_stale_season_supporter_pass', {
+    p_attempt_id: attempt.attempt_id,
+  });
+  if (owner !== userId) throw awaitingConfirmation();
+  throw checkoutExpired();
+}
+async function reconcileDiscoveredSession(
+  stripe: Stripe,
+  rpc: PassRpc,
+  attempt: Attempt,
+  userId: string,
   sessionId: string
 ) {
-  const session = await stripeCall(() => stripe.checkout.sessions.retrieve(sessionId));
-  if (session.status === 'open' && session.url) return { url: session.url };
-  if (session.status === 'expired') {
+  const session = await retrievePassSession(stripe, sessionId);
+  if (!matchesPassSession(session, attempt.attempt_id, userId)) throw awaitingConfirmation();
+  if (session.status === 'open') return bindOpenSession(rpc, attempt.attempt_id, userId, session);
+  if (session.status === 'complete') {
     await rpc('advance_season_supporter_pass', {
-      p_attempt_id: attemptId,
-      p_state: 'failed',
+      p_attempt_id: attempt.attempt_id,
+      p_state: 'processing',
       p_session_id: session.id,
     });
+  }
+  return resumePassSession(rpc, attempt.attempt_id, userId, session);
+}
+function matchesPassSession(session: Stripe.Checkout.Session, attemptId: string, userId: string) {
+  const metadata = { type: 'season_pass', pass_attempt: attemptId, user_id: userId };
+  return (
+    session.mode === 'payment' &&
+    session.client_reference_id === userId &&
+    Object.entries(metadata).every(([key, value]) => session.metadata?.[key] === value)
+  );
+}
+function retrievePassSession(stripe: Stripe, sessionId: string) {
+  return stripeCall(() => stripe.checkout.sessions.retrieve(sessionId));
+}
+async function resumePassSession(
+  rpc: PassRpc,
+  attemptId: string,
+  userId: string,
+  session: Stripe.Checkout.Session
+) {
+  if (session.status === 'open' && session.url) return { url: session.url };
+  if (session.status === 'expired')
+    return releaseExpiredSession(rpc, attemptId, userId, session.id);
+  throw awaitingConfirmation();
+}
+async function releaseExpiredSession(
+  rpc: PassRpc,
+  attemptId: string,
+  userId: string,
+  sessionId: string
+) {
+  const owner = await rpc<string>('advance_season_supporter_pass', {
+    p_attempt_id: attemptId,
+    p_state: 'failed',
+    p_session_id: sessionId,
+  });
+  if (owner !== userId) throw awaitingConfirmation();
+  throw checkoutExpired();
+}
+function requireCreatingAttempt(attempt: Attempt) {
+  const createdAt = Date.parse(attempt.created_at);
+  if (
+    attempt.state !== 'creating' ||
+    attempt.stripe_session_id ||
+    !(createdAt <= Date.now() + CLOCK_SKEW_MS)
+  ) {
     throw createError({
       statusCode: 409,
-      message: 'Season pass checkout expired',
-      data: { code: 'season_pass_checkout_expired' },
+      message: 'Season pass already owned or awaiting confirmation',
     });
   }
-  throw createError({ statusCode: 409, message: 'Awaiting Stripe confirmation' });
+  return createdAt;
+}
+function awaitingConfirmation() {
+  return createError({ statusCode: 409, message: 'Awaiting Stripe confirmation' });
+}
+function checkoutExpired() {
+  return createError({
+    statusCode: 409,
+    message: 'Season pass checkout expired',
+    data: { code: 'season_pass_checkout_expired' },
+  });
 }
 function createPassSession(
   stripe: Stripe,
@@ -123,17 +276,6 @@ function createPassSession(
       { idempotencyKey: `season-supporter-pass:${attemptId}` }
     )
   );
-}
-function requireRetryableAttempt(attempt: Attempt) {
-  if (
-    attempt.state !== 'creating' ||
-    Date.now() - Date.parse(attempt.created_at) >= RETRY_WINDOW_MS
-  ) {
-    throw createError({
-      statusCode: 409,
-      message: 'Season pass already owned or awaiting confirmation',
-    });
-  }
 }
 function verifyPassPrice(price: Stripe.Price) {
   if (

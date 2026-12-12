@@ -539,7 +539,7 @@ async function syncActivatedSupporterRoles(
       await syncCurrentCheckoutRoles(userId, discordUserId, source);
       await removeExpiredCheckoutTier(userId, discordUserId, source);
     },
-    () => removeDeniedStripeRoles(discordUserId)
+    (current) => removeIneligibleStripeRoles(discordUserId, current)
   );
 }
 async function syncCurrentCheckoutRoles(
@@ -549,7 +549,7 @@ async function syncCurrentCheckoutRoles(
 ): Promise<void> {
   const current = await findFreshRoleSupporter(userId);
   if (!current || current.has_ever_supported === false || isSupporterDisqualified(current)) {
-    await removeDeniedStripeRoles(discordUserId);
+    await removeIneligibleStripeRoles(discordUserId, current);
     return;
   }
   const tier = currentCheckoutRoleTier(current);
@@ -835,7 +835,7 @@ async function syncReconciledSubscriptionRoles(
       await syncCurrentCheckoutRoles(context.userId, discordUserId, 'subscription reconciled');
       await removeExpiredCheckoutTier(context.userId, discordUserId, 'subscription reconciled');
     },
-    () => removeDeniedStripeRoles(discordUserId)
+    (current) => removeIneligibleStripeRoles(discordUserId, current)
   );
 }
 async function findFreshRoleSupporter(userId: string): Promise<SupporterRow | null> {
@@ -846,6 +846,18 @@ async function findFreshRoleSupporter(userId: string): Promise<SupporterRow | nu
     .maybeSingle();
   if (error) throw new Error(`Unable to read current supporter entitlement: ${error.message}`);
   return data;
+}
+async function removeIneligibleStripeRoles(
+  discordUserId: string,
+  current: { supporter_disqualified_at?: unknown } | null
+): Promise<void> {
+  if (isSupporterDisqualified(current)) return await removeDeniedStripeRoles(discordUserId);
+  await safeDiscordCall('remove tier roles', { discordUserId }, () =>
+    removeAllTierRoles(discordUserId)
+  );
+  await safeDiscordCall('remove supporter role', { discordUserId }, () =>
+    removeSupporterRole(discordUserId)
+  );
 }
 /** Chargeback denial must retry failed removals; an absent guild member has no roles. */
 async function removeDeniedStripeRoles(discordUserId: string): Promise<void> {
@@ -1082,14 +1094,7 @@ async function handleAsyncPaymentFailed(session: any): Promise<void> {
   if (error) {
     throw new Error(`Failed to expire async-failed supporter for ${userId}: ${error.message}`);
   }
-  const discordUserId = await resolveDiscordUserIdForSupporter(supporter);
-  if (discordUserId) {
-    await safeDiscordCall(
-      'remove tier roles (async payment failed)',
-      { userId, discordUserId },
-      () => removeAllTierRoles(discordUserId)
-    );
-  }
+  await syncRolesAfterBillingChange(supporter);
 }
 const clearedOneTimeCredit = {
   one_time_tier: null,
@@ -1103,8 +1108,12 @@ async function preservedCreditRevocationUpdates(
   preserveCredit: boolean
 ): Promise<Record<string, unknown>> {
   if (!preserveCredit) return {};
-  const current = await findFreshRoleSupporter(supporter.user_id);
-  if (!current) throw new Error('Unable to read independent credit before revocation');
+  const { data: current, error } = await eventClient()
+    .from('supporter_billing_entitlements')
+    .select('*')
+    .eq('user_id', supporter.user_id)
+    .maybeSingle();
+  if (error || !current) throw new Error('Unable to read independent credit before revocation');
   return preservedCreditAccess(current);
 }
 function preservedCreditAccess(current: SupporterRow): Record<string, unknown> {
@@ -1123,7 +1132,7 @@ function preservedCreditAccess(current: SupporterRow): Record<string, unknown> {
     return { subscription_ended_at: current.expires_at };
   return { subscription_ended_at: new Date().toISOString() };
 }
-async function syncRetainedCreditRoles(supporter: SupporterRow): Promise<void> {
+async function syncRolesAfterBillingChange(supporter: SupporterRow): Promise<void> {
   const current = await findSupporterBy('user_id', supporter.user_id);
   if (current)
     await syncReconciledSubscriptionRoles(current, supporter, {
@@ -1133,49 +1142,17 @@ async function syncRetainedCreditRoles(supporter: SupporterRow): Promise<void> {
 }
 async function syncRevokedSupporterRoles(
   supporter: SupporterRow,
-  fullRevoke: boolean,
-  reason: string,
-  disqualifiedAt: string | null,
-  preserveCredit: boolean
-): Promise<void> {
-  if (preserveCredit) {
-    await syncRetainedCreditRoles(supporter);
-    return;
-  }
-  await removeRevokedSupporterRoles(supporter, fullRevoke, reason, disqualifiedAt);
-}
-async function removeRevokedSupporterRoles(
-  supporter: SupporterRow,
-  fullRevoke: boolean,
-  reason: string,
   disqualifiedAt: string | null
 ): Promise<void> {
+  if (!disqualifiedAt) return await syncRolesAfterBillingChange(supporter);
   const discordUserId = await resolveDiscordUserIdForSupporter(supporter);
-  if (!discordUserId) return;
-  if (disqualifiedAt) {
-    await removeDeniedStripeRoles(discordUserId);
-    return;
-  }
-  await safeDiscordCall(
-    `remove tier roles (${reason})`,
-    { userId: supporter.user_id, discordUserId },
-    () => removeAllTierRoles(discordUserId)
-  );
-  if (fullRevoke) {
-    await safeDiscordCall(
-      `remove supporter role (${reason})`,
-      { userId: supporter.user_id, discordUserId },
-      () => removeSupporterRole(discordUserId)
-    );
-  }
+  if (discordUserId) await removeDeniedStripeRoles(discordUserId);
 }
 /**
  * Revoke supporter access following a refund or chargeback.
- * - fullRevoke=true clears has_ever_supported and removes the base Supporter
- *   role (chargeback or refund with no remaining valid payment).
- * - fullRevoke=false keeps the base Supporter role and only drops tier roles
- *   (long-time supporter refunding latest charge). Independently paid credit
- *   preserves its effective access, history, and roles for ordinary revocations.
+ * A final billing refund clears billing history unless independent one-time
+ * credit still applies. Discord roles follow the account's effective access.
+ * A chargeback clears all supporter history and roles.
  *
  * Uses an optimistic lock on `updated_at` so concurrent webhook events
  * (e.g., refund + new checkout arriving in parallel) can't flip-flop state.
@@ -1234,7 +1211,7 @@ async function revokeSupporter(
     // retry if state still warrants revocation. Treat as transient.
     throw new Error(`Supporter row for ${supporter.user_id} changed during ${reason}; will retry`);
   }
-  await syncRevokedSupporterRoles(supporter, fullRevoke, reason, disqualifiedAt, preserveCredit);
+  await syncRevokedSupporterRoles(supporter, disqualifiedAt);
 }
 // deno-lint-ignore no-explicit-any
 async function handleChargeRefunded(charge: any): Promise<void> {
@@ -1395,40 +1372,24 @@ async function refundBankedPayment(supporter: SupporterRow, charge: any): Promis
     ...legacy,
   });
   if (error) throw new Error(`Failed to refund banked payment: ${error.message}`);
-  await syncRetainedCreditRoles(supporter);
-}
-/**
- * Resolve the customer for a dispute. `dispute.charge` is a charge ID string
- * (Stripe webhooks send unexpanded refs), and disputes don't always carry a
- * top-level customer field, so fetch the charge directly when needed.
- */
-// deno-lint-ignore no-explicit-any
-async function resolveDisputeCustomerId(dispute: any): Promise<string | null> {
-  if (typeof dispute?.customer === 'string' && dispute.customer) return dispute.customer;
-  const chargeId = typeof dispute?.charge === 'string' ? dispute.charge : null;
-  if (!chargeId) return null;
-  const charge = await stripeGet<{ customer?: string | null }>(
-    `/charges/${encodeURIComponent(chargeId)}`
-  );
-  if (!charge)
-    throw new Error(`Unable to retrieve disputed charge ${chargeId}; deferring chargeback`);
-  return typeof charge.customer === 'string' && charge.customer ? charge.customer : null;
+  await syncRolesAfterBillingChange(supporter);
 }
 type StripePaymentAttribution = {
   metadata?: Record<string, string>;
   payment_intent?: unknown;
 };
-async function resolveDisputedChargeUserId(dispute: { charge?: unknown }): Promise<string | null> {
-  const chargeId = getStripeReferenceId(dispute.charge);
+type DisputedCharge = StripePaymentAttribution & { customer?: unknown };
+async function getDisputedCharge(chargeId: string | null): Promise<DisputedCharge | null> {
   if (!chargeId) return null;
-  const charge = await stripeGet<StripePaymentAttribution>(
-    `/charges/${encodeURIComponent(chargeId)}`
-  );
+  const charge = await stripeGet<DisputedCharge>(`/charges/${encodeURIComponent(chargeId)}`);
   if (!charge)
-    throw new Error(`Unable to retrieve charge attribution ${chargeId}; deferring chargeback`);
+    throw new Error(`Unable to retrieve disputed charge ${chargeId}; deferring chargeback`);
+  return charge;
+}
+async function resolveDisputedChargeUserId(charge: DisputedCharge | null): Promise<string | null> {
   const userId = getStripeBillingUserId(getSubscriptionUserId(charge));
   if (userId) return userId;
-  return await resolvePaymentIntentUserId(charge.payment_intent);
+  return await resolvePaymentIntentUserId(charge?.payment_intent);
 }
 async function resolvePaymentIntentUserId(reference: unknown): Promise<string | null> {
   const paymentIntentId = getStripeReferenceId(reference);
@@ -1460,14 +1421,6 @@ async function resolveCustomerCheckoutUserId(customerId: string): Promise<string
     throw new Error(`Unable to retrieve checkout attribution ${customerId}; deferring chargeback`);
   return sessions.data.map(getCheckoutBillingUserId).find((userId) => userId !== null) ?? null;
 }
-async function resolveDisputeUserId(
-  dispute: { charge?: unknown },
-  customerId: string
-): Promise<string | null> {
-  const userId = await resolveDisputedChargeUserId(dispute);
-  if (userId) return userId;
-  return await resolveCustomerCheckoutUserId(customerId);
-}
 async function recordCustomerDisqualification(
   customerId: string,
   userId: string | null
@@ -1479,21 +1432,51 @@ async function recordCustomerDisqualification(
   if (error)
     throw new Error(`Failed to disqualify Stripe customer ${customerId}: ${error.message}`);
 }
-// deno-lint-ignore no-explicit-any
-async function handleChargeDisputeCreated(dispute: any): Promise<void> {
-  const customerId = await resolveDisputeCustomerId(dispute);
-  if (!customerId) return await handleCustomerlessChargeback(dispute);
+async function disqualifyDisputedCustomer(customerId: string): Promise<void> {
   await recordCustomerDisqualification(customerId, null);
   const supporter = await findSupporterBy('stripe_customer_id', customerId);
   if (supporter) await revokeSupporter(supporter, true, 'chargeback');
-  const userId = await resolveDisputeUserId(dispute, customerId);
-  await recordCustomerDisqualification(customerId, userId);
-  await revokeAttributedChargeback(userId);
+}
+async function handleChargeDisputeCreated(input: unknown): Promise<void> {
+  const dispute = (input ?? {}) as { customer?: unknown; charge?: unknown };
+  const eventCustomerId = getStripeReferenceId(dispute.customer);
+  // Preserve early customer denial if the Stripe attribution read fails.
+  if (eventCustomerId) await disqualifyDisputedCustomer(eventCustomerId);
+  const chargeId = getStripeReferenceId(dispute.charge);
+  const charge = await getDisputedCharge(chargeId);
+  const customerId = eventCustomerId ?? (await disqualifyDisputedChargeCustomer(charge));
+  await reconcileChargebackAccount(chargeId, charge, customerId);
+}
+async function disqualifyDisputedChargeCustomer(
+  charge: DisputedCharge | null
+): Promise<string | null> {
+  const customerId = getStripeReferenceId(charge?.customer);
+  if (customerId) await disqualifyDisputedCustomer(customerId);
+  return customerId;
+}
+async function reconcileChargebackAccount(
+  chargeId: string | null,
+  charge: DisputedCharge | null,
+  customerId: string | null
+): Promise<void> {
+  const pass = await handleSeasonPassReversal(charge, true, advanceSeasonPass);
+  const userId = pass?.ownerId ?? (await resolveDisputedChargeUserId(charge));
+  if (!customerId) return await handleCustomerlessChargeback(chargeId, userId);
+  await handleAttributedCustomerChargeback(customerId, userId);
+}
+async function handleAttributedCustomerChargeback(
+  customerId: string,
+  userId: string | null
+): Promise<void> {
+  const attributedUserId = userId ?? (await resolveCustomerCheckoutUserId(customerId));
+  await recordCustomerDisqualification(customerId, attributedUserId);
+  await revokeAttributedChargeback(attributedUserId);
   console.warn(`[stripe-webhook] Disqualified Stripe customer on chargeback: ${customerId}`);
 }
-async function handleCustomerlessChargeback(dispute: { charge?: unknown }): Promise<void> {
-  const userId = await resolveDisputedChargeUserId(dispute);
-  const chargeId = getStripeReferenceId(dispute.charge);
+async function handleCustomerlessChargeback(
+  chargeId: string | null,
+  userId: string | null
+): Promise<void> {
   if (!userId || !chargeId) return;
   const { error } = await eventClient().rpc('disqualify_supporter_account', {
     p_user_id: userId,
@@ -1505,12 +1488,15 @@ async function handleCustomerlessChargeback(dispute: { charge?: unknown }): Prom
 async function revokeAttributedChargeback(userId: string | null): Promise<void> {
   if (!userId) return;
   const supporter = await findSupporterBy('user_id', userId);
-  if (supporter) await revokeSupporter(supporter, true, 'chargeback');
+  if (supporter) return await revokeSupporter(supporter, true, 'chargeback');
+  const discordUserId = await getDiscordUserId(userId);
+  if (discordUserId) await removeDeniedStripeRoles(discordUserId);
 }
 type StripeEvent = { id: string; type: string; created: number; data: { object: unknown } };
-async function advanceSeasonPass(transition: PassTransition): Promise<void> {
-  const { error } = await eventClient().rpc('advance_season_supporter_pass', transition);
+async function advanceSeasonPass(transition: PassTransition): Promise<string | null> {
+  const { data, error } = await eventClient().rpc('advance_season_supporter_pass', transition);
   if (error) throw new Error('Unable to update the season pass receipt');
+  return getStripeBillingUserId(data);
 }
 async function dispatchEvent(event: StripeEvent): Promise<void> {
   const passDeps = { stripeGet, advance: advanceSeasonPass };
@@ -1518,22 +1504,11 @@ async function dispatchEvent(event: StripeEvent): Promise<void> {
     if (await handleSeasonPassCheckout(event.data.object, event.type, event.created, passDeps))
       return;
   }
-  if (
-    event.type === 'charge.dispute.created' &&
-    (await isKnownBillingCustomer(event.data.object))
-  ) {
-    return handleChargeDisputeCreated(event.data.object);
-  }
-  if (event.type === 'charge.refunded' || event.type === 'charge.dispute.created') {
-    if (await handleSeasonPassReversal(event.data.object, event.type, passDeps)) return;
-  }
   return dispatchSupporterEvent(event);
 }
-// Pass Checkout never attaches to an existing billing customer. Keep the
-// legacy early chargeback denial even if the later Stripe charge read fails.
-async function isKnownBillingCustomer(dispute: unknown): Promise<boolean> {
-  const customer = getStripeReferenceId((dispute as { customer?: unknown } | null)?.customer);
-  return customer !== null && Boolean(await findSupporterBy('stripe_customer_id', customer));
+async function handleChargeRefundEvent(charge: unknown): Promise<void> {
+  if (await handleSeasonPassReversal(charge, isFullRefund(charge), advanceSeasonPass)) return;
+  await handleChargeRefunded(charge);
 }
 const supporterEventHandlers = new Map<
   string,
@@ -1547,7 +1522,7 @@ const supporterEventHandlers = new Map<
   ['customer.subscription.deleted', handleSubscriptionDeleted],
   ['invoice.payment_failed', handleInvoicePaymentFailed],
   ['invoice.paid', handleInvoicePaid],
-  ['charge.refunded', handleChargeRefunded],
+  ['charge.refunded', handleChargeRefundEvent],
   ['charge.dispute.created', handleChargeDisputeCreated],
 ]);
 function dispatchSupporterEvent(event: StripeEvent): Promise<void> {

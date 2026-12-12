@@ -29,6 +29,39 @@ export interface SupporterStatus {
   oneTimeExpiresAt?: string | null;
   stripeSubscriptionId?: string | null;
 }
+type SeasonPassStatus = 'creating' | 'open' | 'processing' | 'paid' | 'failed' | 'revoked';
+interface SupporterBillingRow {
+  tier: SupporterStatus['tier'];
+  status: SupporterStatus['status'];
+  type: SupporterStatus['type'];
+  has_ever_supported: boolean;
+  expires_at: string | null;
+  started_at: string;
+  one_time_tier: string | null;
+  one_time_remaining_seconds: number | null;
+  one_time_expires_at: string | null;
+  stripe_subscription_id: string | null;
+}
+type SupporterAccountRow = (SupporterBillingRow | { [K in keyof SupporterBillingRow]: null }) & {
+  pass_paid_at: string | null;
+  pass_expires_at: string | null;
+  season_pass_state: SeasonPassStatus | null;
+};
+function readBillingStatus(data: SupporterAccountRow | null): SupporterStatus | null {
+  if (!data?.tier) return null;
+  return {
+    tier: data.tier,
+    status: data.status,
+    type: data.type,
+    hasEverSupported: data.has_ever_supported === true,
+    expiresAt: data.expires_at,
+    startedAt: data.started_at,
+    oneTimeTier: data.one_time_tier,
+    oneTimeRemainingSeconds: data.one_time_remaining_seconds,
+    oneTimeExpiresAt: data.one_time_expires_at,
+    stripeSubscriptionId: data.stripe_subscription_id,
+  };
+}
 // Module-scoped reactive state: useSupporter() is a singleton-style composable
 // (similar to Pinia stores) so all components observe the same supporter status
 // without re-fetching. Per-call refs would defeat the purpose of the realtime channel.
@@ -36,6 +69,7 @@ const supporterState = ref<SupporterStatus | null>(null);
 const seasonPassState = ref<{ userId: string; expiresAt: string | null; startedAt: string } | null>(
   null
 );
+const seasonPassStatusState = ref<SeasonPassStatus | null>(null);
 const loading = ref(false);
 const error = ref<string | null>(null);
 const checkoutRequest = shallowRef<AbortController | null>(null);
@@ -93,19 +127,23 @@ function prefersBillingAccess(
 export function useSupporter() {
   const { $supabase, $i18n } = useNuxtApp();
   const { track } = useSupporterFunnelAnalytics();
-  const isCurrentStatusRequest = (userId: string, requestVersion: number) => {
-    if (requestVersion !== statusRequestVersion) return false;
-    if ($supabase.user?.loggedIn === false) return false;
-    const currentUserId = $supabase.user?.id ?? null;
-    return !currentUserId || currentUserId === userId;
-  };
+  const isCurrentUser = (userId: string) =>
+    $supabase?.user?.id === userId && $supabase.user.loggedIn !== false;
+  const isCurrentStatusRequest = (userId: string, requestVersion: number) =>
+    requestVersion === statusRequestVersion && isCurrentUser(userId);
+  const hasCurrentStatus = computed(
+    () => !!statusLoadedForUserId.value && isCurrentUser(statusLoadedForUserId.value)
+  );
+  const billingState = computed(() => (hasCurrentStatus.value ? supporterState.value : null));
+  const seasonPassStatus = computed(() =>
+    hasCurrentStatus.value ? seasonPassStatusState.value : null
+  );
   const now = useSupporterClock();
-  const billingAccess = useSupporterEntitlement(supporterState, now);
+  const billingAccess = useSupporterEntitlement(billingState, now);
+  const passExpiry = computed(() => Date.parse(seasonPassState.value?.expiresAt ?? ''));
   const activeSeasonPass = computed(() => {
-    const pass = seasonPassState.value;
-    if (!pass || pass.userId !== $supabase.user?.id) return null;
-    if (pass.expiresAt && Date.parse(pass.expiresAt) <= now.value.getTime()) return null;
-    return pass;
+    if (!hasCurrentStatus.value || passExpiry.value <= now.value.getTime()) return null;
+    return seasonPassState.value;
   });
   const hasBillingAccess = useSupporterActivity(billingAccess, now);
   const effectiveState = computed<SupporterStatus | null>(() => {
@@ -121,7 +159,7 @@ export function useSupporter() {
     () => billingAccess.value?.type === 'subscription' && hasBillingAccess.value
   );
   const billingSubscription = computed(() =>
-    supporterState.value?.type === 'subscription' ? supporterState.value : null
+    billingState.value?.type === 'subscription' ? billingState.value : null
   );
   const isSubscribed = computed(
     () =>
@@ -132,7 +170,7 @@ export function useSupporter() {
     if (isActiveStatus.value) {
       return effectiveState.value!.tier;
     }
-    if (supporterState.value?.hasEverSupported) return 'supporter';
+    if (billingState.value?.hasEverSupported) return 'supporter';
     return null;
   });
   const badgeLabel = computed(() => {
@@ -149,84 +187,50 @@ export function useSupporter() {
     initialRead = null;
   };
   async function fetchStatus(userId: string): Promise<boolean> {
-    if (!$supabase || !userId) return false;
+    if (!userId || !isCurrentUser(userId)) return false;
     const requestVersion = ++statusRequestVersion;
     loading.value = true;
     error.value = null;
     let success = false;
     try {
-      if (!(await loadBillingStatus(userId, requestVersion))) return false;
-      if (!(await fetchSeasonPass(userId, requestVersion))) return false;
-      statusLoadedForUserId.value = userId;
-      success = true;
-      return true;
-    } catch (e: unknown) {
-      logger.error('fetchStatus threw', { userId, err: e });
-      if (!isCurrentStatusRequest(userId, requestVersion)) return false;
-      error.value = e instanceof Error ? e.message : 'Failed to load supporter status';
-      supporterState.value = null;
-      seasonPassState.value = null;
-      statusLoadedForUserId.value = null;
+      success = await loadAccountStatus(userId, requestVersion);
+      return success;
+    } catch (err: unknown) {
+      handleStatusFailure(userId, requestVersion, err);
       return false;
     } finally {
       finishStatusRequest(userId, requestVersion, success);
     }
   }
-  async function loadBillingStatus(userId: string, requestVersion: number) {
+  function handleStatusFailure(userId: string, requestVersion: number, err: unknown) {
+    if (!isCurrentStatusRequest(userId, requestVersion)) return;
+    logger.error('Failed to fetch supporter status', { userId, err });
+    error.value = (err as { message?: string })?.message ?? 'Failed to load supporter status';
+    statusLoadedForUserId.value = null;
+    supporterState.value = null;
+    seasonPassState.value = null;
+    seasonPassStatusState.value = null;
+  }
+  function applyAccountStatus(userId: string, data: SupporterAccountRow | null) {
+    supporterState.value = readBillingStatus(data);
+    seasonPassState.value = data?.pass_paid_at
+      ? { userId, expiresAt: data.pass_expires_at, startedAt: data.pass_paid_at }
+      : null;
+    seasonPassStatusState.value = data && data.season_pass_state;
+    statusLoadedForUserId.value = userId;
+  }
+  async function loadAccountStatus(userId: string, requestVersion: number) {
     const { data, error: err } = await $supabase.client
       // Keep billing details raw; effective access is projected separately above.
-      .from('supporters')
+      .from('supporter_account_status')
       .select(
-        'tier, status, type, has_ever_supported, expires_at, started_at, one_time_tier, one_time_remaining_seconds, one_time_expires_at, stripe_subscription_id'
+        'tier, status, type, has_ever_supported, expires_at, started_at, one_time_tier, one_time_remaining_seconds, one_time_expires_at, stripe_subscription_id, pass_paid_at, pass_expires_at, season_pass_state'
       )
       .eq('user_id', userId)
-      .maybeSingle();
+      .maybeSingle<SupporterAccountRow>();
     if (!isCurrentStatusRequest(userId, requestVersion)) return false;
-    if (err) {
-      logger.error('Failed to fetch supporter status', { userId, err });
-      error.value = err.message;
-      seasonPassState.value = null;
-      statusLoadedForUserId.value = null;
-      return false;
-    }
-    if (data) {
-      supporterState.value = {
-        tier: data.tier,
-        status: data.status,
-        type: data.type,
-        hasEverSupported: data.has_ever_supported,
-        expiresAt: data.expires_at,
-        startedAt: data.started_at,
-        oneTimeTier: data.one_time_tier,
-        oneTimeRemainingSeconds: data.one_time_remaining_seconds,
-        oneTimeExpiresAt: data.one_time_expires_at,
-        stripeSubscriptionId: data.stripe_subscription_id,
-      };
-    } else {
-      supporterState.value = null;
-    }
-    return true;
-  }
-  async function fetchSeasonPass(userId: string, requestVersion: number) {
-    const { data, error: passError } = await $supabase.client
-      .from('active_season_supporter_passes')
-      .select('paid_at, expires_at')
-      .eq('user_id', userId)
-      .order('expires_at', { ascending: false, nullsFirst: true })
-      .order('season', { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    if (!isCurrentStatusRequest(userId, requestVersion)) return false;
-    if (passError) {
-      logger.warn('Unable to load supporter pass', { userId, error: passError });
-      error.value = passError.message;
-      seasonPassState.value = null;
-      statusLoadedForUserId.value = null;
-      return false;
-    }
-    seasonPassState.value = data?.paid_at
-      ? { userId, expiresAt: data.expires_at, startedAt: data.paid_at }
-      : null;
+    if (err) throw err;
+    applyAccountStatus(userId, data);
     return true;
   }
   function subscribeToSupporterChanges(
@@ -236,21 +240,18 @@ export function useSupporter() {
     requestVersion: number
   ) {
     let initialReadStarted = false;
-    const nextChannel = client.channel(topic).on(
-      'postgres_changes',
-      {
-        event: '*',
-        schema: 'public',
-        table: 'supporters',
-        filter: `user_id=eq.${userId}`,
-      },
-      () => {
-        if (requestVersion !== subscriptionRequestVersion) return;
-        fetchStatus(userId).catch((err) => {
-          logger.error('Realtime supporter status refresh failed', { userId, err });
-        });
-      }
-    );
+    const refresh = () => {
+      if (requestVersion !== subscriptionRequestVersion) return;
+      void fetchStatus(userId);
+    };
+    const nextChannel = client.channel(topic);
+    for (const table of ['supporters', 'season_pass_notifications']) {
+      nextChannel.on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table, filter: `user_id=eq.${userId}` },
+        refresh
+      );
+    }
     const readStatus = () => {
       initialReadStarted = true;
       void fetchStatus(userId);
@@ -308,6 +309,8 @@ export function useSupporter() {
   }
   function unsubscribe() {
     subscriptionRequestVersion += 1;
+    statusRequestVersion += 1;
+    loading.value = false;
     initialRead?.resolve(false);
     initialRead = null;
     statusLoadedForUserId.value = null;
@@ -319,12 +322,11 @@ export function useSupporter() {
     }
   }
   function reset() {
-    statusRequestVersion += 1;
     unsubscribe();
     supporterState.value = null;
     seasonPassState.value = null;
+    seasonPassStatusState.value = null;
     error.value = null;
-    loading.value = false;
     checkoutRequest.value?.abort();
     checkoutRequest.value = null;
     checkoutAttempt = null;
@@ -436,6 +438,8 @@ export function useSupporter() {
     createCheckout,
     createSeasonPassCheckout,
     activeSeasonPass,
+    seasonPassStatus,
+    hasCurrentStatus,
     openBillingPortal,
   };
 }

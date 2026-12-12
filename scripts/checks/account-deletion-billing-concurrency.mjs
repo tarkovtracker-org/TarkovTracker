@@ -295,11 +295,52 @@ async function directDeletionContention() {
     'PASS direct Auth deletion contention is retryable without deleting account or billing identity'
   );
 }
+const passUser = randomUUID();
+const attempt = randomUUID();
+const settle = `SELECT public.advance_season_supporter_pass('${attempt}', 'paid',
+  'cs_${attempt}', 'pi_${attempt}', now())`;
+const detach = `DELETE FROM auth.users WHERE id='${passUser}'`;
+const clearPass = `DELETE FROM public.season_supporter_passes WHERE attempt_id='${attempt}'`;
+async function racePassSettlement(deletionFirst) {
+  query(`INSERT INTO auth.users(id,email) VALUES ('${passUser}','${passUser}@pass.invalid');
+    INSERT INTO public.season_supporter_passes(user_id, season, attempt_id, stripe_price_id, state)
+    VALUES ('${passUser}', 2, '${attempt}', 'price_race', 'processing')`);
+  const [first, second] = deletionFirst ? [detach, settle] : [settle, detach];
+  const holder = await heldTransaction(first);
+  const waiter = connection(`SET application_name='${waiterName}'; ${second}`);
+  await waitFor(activity(waiterName, "wait_event_type='Lock'"));
+  const released = await holder.release();
+  assert.equal(released.code, 0, released.output);
+  const result = await waiter;
+  assert.equal(result.code, 0, result.output);
+  assert.equal(
+    query(`SELECT count(*) FROM public.season_supporter_passes
+    WHERE attempt_id='${attempt}' AND user_id IS NULL AND state='paid' AND paid_at IS NOT NULL`),
+    '1'
+  );
+  query(settle); // Webhook redelivery after both transactions committed.
+  assert.equal(
+    query(`SELECT count(*) FROM public.detached_season_pass_receipts
+    WHERE attempt_id='${attempt}' AND stripe_payment_id='pi_${attempt}'`),
+    '1'
+  );
+  assert.equal(
+    query(`SELECT count(*) FROM public.supporter_entitlements WHERE user_id='${passUser}'`),
+    '0'
+  );
+  query(clearPass);
+  console.log(
+    'PASS observed lock wait, detached paid receipt and no access, deletion first:',
+    deletionFirst
+  );
+}
 let created = false;
 let failure;
 try {
   query(`INSERT INTO auth.users(id,email) VALUES ('${user}','${user}@billing-delete.invalid')`);
   created = true;
+  await racePassSettlement(true);
+  await racePassSettlement(false);
   await claimWins();
   await activationWins();
   await leaseExpiryHistory();
@@ -315,7 +356,8 @@ try {
   await Promise.allSettled([...pendingConnections]);
   try {
     if (created)
-      query(`DELETE FROM public.account_deletion_jobs WHERE user_id='${user}';
+      query(`${clearPass}; ${detach};
+    DELETE FROM public.account_deletion_jobs WHERE user_id='${user}';
     DELETE FROM public.supporters WHERE user_id='${user}';
     DELETE FROM public.account_billing_subscriptions WHERE user_id='${user}';
     DELETE FROM auth.users WHERE id='${user}';`);

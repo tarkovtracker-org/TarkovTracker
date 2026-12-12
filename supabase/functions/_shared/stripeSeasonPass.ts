@@ -25,7 +25,7 @@ export type PassTransition = {
 type StripeGet = <T>(path: string) => Promise<T | null>;
 type PassDependencies = {
   stripeGet: StripeGet;
-  advance: (transition: PassTransition) => Promise<void>;
+  advance: (transition: PassTransition) => Promise<unknown>;
 };
 export async function handleSeasonPassCheckout(
   input: unknown,
@@ -79,26 +79,22 @@ function requirePassPaymentId(session: Checkout) {
 }
 export async function handleSeasonPassReversal(
   input: unknown,
-  event: string,
-  { stripeGet, advance }: PassDependencies
-): Promise<boolean> {
-  const charge = await resolveReversalCharge(input, event, stripeGet);
+  revokeReceipt: boolean,
+  advance: (transition: PassTransition) => Promise<string | null>
+): Promise<{ ownerId: string | null } | null> {
+  const charge = input as PassCharge | null;
   // Stripe copies PaymentIntent metadata onto the created Charge. Read the
   // signed snapshot rather than adding a network dependency to legacy refunds.
-  if (charge?.metadata?.type !== 'season_pass') return false;
-  const paymentId = getStripeReferenceId(charge.payment_intent);
-  const attempt = charge.metadata.pass_attempt;
-  if (!attempt || !paymentId) throw new Error('Season pass reversal is missing its reservation');
-  if (event === 'charge.dispute.created' || isFullRefund(charge)) {
-    await advance({ p_attempt_id: attempt, p_state: 'revoked', p_payment_id: paymentId });
+  if (charge?.metadata?.type !== 'season_pass') return null;
+  const transition = passRevocation(charge);
+  if (revokeReceipt) {
+    return { ownerId: await advance(transition) };
   }
-  return true;
+  return { ownerId: null };
 }
-async function resolveReversalCharge(input: unknown, event: string, stripeGet: StripeGet) {
-  if (event === 'charge.refunded') return input as PassCharge | null;
-  const chargeId = getStripeReferenceId((input as { charge?: unknown } | null)?.charge);
-  if (!chargeId) return null;
-  const charge = await stripeGet<PassCharge>(`/charges/${encodeURIComponent(chargeId)}`);
-  if (!charge) throw new Error('Cannot retrieve disputed Stripe charge');
-  return charge;
+function passRevocation(charge: PassCharge): PassTransition {
+  const paymentId = getStripeReferenceId(charge.payment_intent);
+  const attempt = charge.metadata?.pass_attempt;
+  if (!attempt || !paymentId) throw new Error('Season pass reversal is missing its reservation');
+  return { p_attempt_id: attempt, p_state: 'revoked', p_payment_id: paymentId };
 }

@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(26);
+SELECT plan(54);
 INSERT INTO auth.users (id, email) VALUES
   ('00000000-0000-0000-0000-000000000e01', 'pass-test@example.invalid'),
   ('00000000-0000-0000-0000-000000000e02', 'pass-other@example.invalid');
@@ -8,6 +8,8 @@ SELECT is(
   NULL::uuid, 'no sales until an official window is configured'
 );
 INSERT INTO public.season_supporter_pass_windows VALUES (2, now() - interval '1 day', NULL);
+INSERT INTO public.discord_account_links (user_id,discord_user_id,discord_username)
+VALUES ('00000000-0000-0000-0000-000000000e01','123456789012345678','test');
 CREATE TEMP TABLE pass_fixture AS
   SELECT (public.reserve_season_supporter_pass('00000000-0000-0000-0000-000000000e01', 2, 'price_fixture')).attempt_id AS attempt;
 SELECT isnt((SELECT attempt FROM pass_fixture), NULL::uuid, 'sale reserves a Checkout attempt');
@@ -30,12 +32,52 @@ SELECT is((SELECT guaranteed_until FROM public.active_season_supporter_passes), 
   'unknown season end still has a 90-day guarantee');
 SELECT is((SELECT expires_at FROM public.active_season_supporter_passes), now() + interval '2160 hours',
   'unknown season end uses the finite guaranteed deadline');
-UPDATE public.season_supporter_passes SET paid_at = now() - interval '91 days',
-  discord_reconciled_at = now() - interval '90 days';
-SELECT is((SELECT count(*) FROM public.pending_season_pass_discord_sync()), 1::bigint,
-  'an open-ended season still queues Discord reconciliation when the pass expires');
-UPDATE public.season_supporter_passes SET paid_at = now();
+SET LOCAL ROLE service_role;
+CREATE TEMP TABLE claimed AS SELECT * FROM public.claim_season_pass_discord();
+RESET ROLE;
+SELECT is((SELECT tier FROM claimed), 'timmy', 'batch reads the effective grant');
+SELECT is((SELECT count(*) FROM public.claim_season_pass_discord()), 0::bigint, 'a second runner cannot claim leased jobs');
+CREATE FUNCTION pg_temp.ack(success boolean DEFAULT true) RETURNS integer LANGUAGE sql AS $$
+  SELECT public.finish_season_pass_discord(jsonb_agg(to_jsonb(c) || jsonb_build_object('success', success))) FROM claimed c;
+$$;
+UPDATE private.season_pass_discord_jobs SET lease_until = now() - interval '1 second';
+CREATE TEMP TABLE reclaimed AS SELECT * FROM public.claim_season_pass_discord();
+SELECT isnt((SELECT claim_token FROM claimed), (SELECT claim_token FROM reclaimed),
+  'abandoned job receives a fresh lease');
+SELECT is(pg_temp.ack(), 0, 'stale completion does not requeue the current worker');
+SELECT is((SELECT claim_token FROM private.season_pass_discord_jobs), (SELECT claim_token FROM reclaimed),
+  'old acknowledgement cannot clear a newer lease');
+TRUNCATE claimed;
+INSERT INTO claimed SELECT * FROM reclaimed;
+DELETE FROM public.discord_account_links WHERE user_id = '00000000-0000-0000-0000-000000000e01';
+SELECT is(pg_temp.ack(), 1, 'unlink while granting cannot acknowledge stale access');
+TRUNCATE claimed;
+INSERT INTO claimed SELECT * FROM public.claim_season_pass_discord();
+SELECT is((SELECT count(*) FROM claimed WHERE user_id IS NULL AND tier IS NULL), 1::bigint,
+  'the old identity is queued for compensating removal');
+SELECT is(pg_temp.ack(false), 0, 'Discord errors do not hot-loop');
+SELECT ok((SELECT due_at > now() AND failures = 1 FROM private.season_pass_discord_jobs),
+  'a failed cleanup has durable backoff');
+INSERT INTO public.discord_account_links (user_id,discord_user_id,discord_username)
+VALUES ('00000000-0000-0000-0000-000000000e01','123456789012345678','test');
+TRUNCATE claimed;
+INSERT INTO claimed SELECT * FROM public.claim_season_pass_discord();
+SELECT is(pg_temp.ack(), 0, 'relink invalidates backoff and reconciles the latest grant');
+SELECT is((SELECT due_at FROM private.season_pass_discord_jobs), now() + interval '2160 hours',
+  'unknown end schedules removal at the guaranteed expiry');
+UPDATE public.season_supporter_passes SET paid_at = now() - interval '91 days';
+TRUNCATE claimed;
+INSERT INTO claimed SELECT * FROM public.claim_season_pass_discord();
+SELECT is((SELECT count(*) FROM claimed WHERE tier IS NULL), 1::bigint, 'expired pass drops tier');
+SELECT is(pg_temp.ack(), 0, 'expiry is acknowledged');
+SELECT is((SELECT count(*) FROM private.season_pass_discord_jobs), 0::bigint, 'completed cleanup leaves the queue');
 UPDATE public.season_supporter_pass_windows SET ends_at = now() + interval '120 days' WHERE season = 2;
+TRUNCATE claimed;
+INSERT INTO claimed SELECT * FROM public.claim_season_pass_discord();
+SELECT is((SELECT tier FROM claimed), 'timmy', 'late window extension restores the Discord grant');
+SELECT is(pg_temp.ack(), 0, 'extension is acknowledged');
+SELECT is((SELECT due_at FROM private.season_pass_discord_jobs), now() + interval '120 days',
+  'extension changes the scheduled expiry');
 SELECT is((SELECT expires_at FROM public.active_season_supporter_passes), now() + interval '120 days', 'longer season extends access');
 SELECT ok(NOT has_function_privilege('authenticated', 'public.advance_season_supporter_pass(uuid,text,text,text,timestamptz)', 'EXECUTE'),
   'authenticated clients cannot grant access');
@@ -43,12 +85,34 @@ SELECT ok(NOT has_function_privilege('anon', 'public.advance_season_supporter_pa
   'anonymous clients cannot grant access');
 SELECT ok(has_function_privilege('service_role', 'public.advance_season_supporter_pass(uuid,text,text,text,timestamptz)', 'EXECUTE'),
   'the billing service can grant confirmed access');
+SELECT ok(NOT has_function_privilege('authenticated','public.claim_season_pass_discord()','EXECUTE')
+  AND NOT has_function_privilege('authenticated','public.finish_season_pass_discord(jsonb)','EXECUTE')
+  AND NOT has_function_privilege('authenticated','public.release_stale_season_supporter_pass(uuid)','EXECUTE')
+  AND NOT has_table_privilege('authenticated','public.detached_season_pass_receipts','SELECT')
+  AND NOT has_table_privilege('authenticated','public.supporter_billing_entitlements','SELECT'),
+  'only the service manages Checkout recovery, detached receipts, billing and Discord');
+SELECT ok(EXISTS (SELECT FROM pg_publication_tables WHERE pubname='supabase_realtime'
+  AND tablename='season_pass_notifications') AND NOT EXISTS (SELECT FROM pg_publication_tables
+  WHERE pubname='supabase_realtime' AND tablename='season_supporter_passes'), 'only notifications are published');
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000e02', true);
 SELECT is((SELECT count(*) FROM public.active_season_supporter_passes), 0::bigint, 'another user cannot see the pass');
+SELECT is((SELECT count(*) FROM public.supporter_account_status), 0::bigint, 'account snapshot hides another buyer');
+SELECT is((SELECT count(*) FROM public.season_pass_notifications), 0::bigint, 'notifications are private');
 SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000e01', true);
 SELECT is((SELECT count(*) FROM public.active_season_supporter_passes), 1::bigint, 'the buyer can read the pass');
 SELECT is((SELECT tier FROM public.supporter_entitlements), 'timmy', 'the buyer can read effective access');
+SELECT is((SELECT count(*) FROM public.season_pass_notifications), 1::bigint, 'owner can receive updates');
+SELECT ok((SELECT tier IS NULL AND season_pass_state='paid' AND pass_expires_at = now()+interval '120 days'
+  FROM public.supporter_account_status), 'single read keeps pass-only billing empty');
+RESET ROLE;
+INSERT INTO public.supporters(user_id,type,status,tier,has_ever_supported,expires_at,stripe_subscription_id)
+VALUES ('00000000-0000-0000-0000-000000000e01','subscription','active','scav',true,now()+interval '10 days','sub_with_pass');
+SET LOCAL ROLE service_role;
+SELECT is((SELECT tier FROM public.supporter_billing_entitlements WHERE user_id='00000000-0000-0000-0000-000000000e01'),
+  'scav','refund source never borrows pass access');
+SELECT is((SELECT tier FROM public.supporter_entitlements WHERE user_id='00000000-0000-0000-0000-000000000e01'),
+  'timmy','effective tier still includes the pass');
 RESET ROLE;
 SELECT is(
   public.advance_season_supporter_pass((SELECT attempt FROM pass_fixture), 'revoked', NULL, 'pi_fixture'),
@@ -58,8 +122,8 @@ SELECT is(
   public.advance_season_supporter_pass((SELECT attempt FROM pass_fixture), 'paid', 'cs_fixture', 'pi_fixture', now()),
   NULL::uuid, 'replayed success cannot restore refunded access'
 );
-SELECT is((SELECT count(*) FROM public.pending_season_pass_discord_sync()), 1::bigint,
-  'a refund is queued for Discord reconciliation');
+SELECT is((SELECT tier FROM public.claim_season_pass_discord()), 'scav',
+  'refund reconciles the real subscription tier');
 SELECT is((SELECT count(*) FROM public.active_season_supporter_passes), 0::bigint,
   'the refunded buyer loses active access');
 SELECT is((SELECT count(*) FROM public.supporter_entitlements
@@ -67,7 +131,17 @@ SELECT is((SELECT count(*) FROM public.supporter_entitlements
   'refund removes the effective Timmy entitlement');
 CREATE TEMP TABLE orphan_fixture AS
   SELECT (public.reserve_season_supporter_pass('00000000-0000-0000-0000-000000000e02', 2, 'price_fixture')).attempt_id AS attempt;
+SELECT is(public.release_stale_season_supporter_pass((SELECT attempt FROM orphan_fixture)), NULL::uuid,
+  'a new attempt is protected');
+UPDATE public.season_supporter_passes SET created_at=now()-interval '25 hours' WHERE attempt_id=(SELECT attempt FROM orphan_fixture);
+SELECT isnt(public.release_stale_season_supporter_pass((SELECT attempt FROM orphan_fixture)), NULL::uuid,
+  'a verified empty stale attempt can be retired');
+UPDATE orphan_fixture SET attempt =
+  (public.reserve_season_supporter_pass('00000000-0000-0000-0000-000000000e02',2,'price_fixture')).attempt_id;
 SELECT public.advance_season_supporter_pass((SELECT attempt FROM orphan_fixture), 'processing', 'cs_orphan');
+UPDATE public.season_supporter_passes SET created_at=now()-interval '25 hours' WHERE attempt_id=(SELECT attempt FROM orphan_fixture);
+SELECT is(public.release_stale_season_supporter_pass((SELECT attempt FROM orphan_fixture)), NULL::uuid,
+  'concurrent settlement wins over stale recovery');
 SELECT public.disqualify_supporter_account('00000000-0000-0000-0000-000000000e02', 'ch_denied');
 SELECT public.advance_season_supporter_pass((SELECT attempt FROM orphan_fixture), 'paid', 'cs_orphan', 'pi_orphan', now());
 SELECT is((SELECT count(*) FROM public.active_season_supporter_passes), 0::bigint,
@@ -75,11 +149,10 @@ SELECT is((SELECT count(*) FROM public.active_season_supporter_passes), 0::bigin
 DELETE FROM auth.users WHERE id = '00000000-0000-0000-0000-000000000e02';
 SELECT is((SELECT user_id FROM public.season_supporter_passes WHERE attempt_id = (SELECT attempt FROM orphan_fixture)),
   NULL::uuid, 'a detached receipt carries no account ID');
-UPDATE public.season_supporter_passes SET state = 'processing', stripe_payment_id = NULL, paid_at = NULL
-WHERE attempt_id = (SELECT attempt FROM orphan_fixture);
-SELECT public.advance_season_supporter_pass((SELECT attempt FROM orphan_fixture), 'paid', 'cs_orphan', 'pi_orphan', now());
-SELECT is((SELECT state FROM public.season_supporter_passes WHERE attempt_id = (SELECT attempt FROM orphan_fixture)),
-  'paid', 'a payment that settles after deletion still has a durable receipt');
+SELECT is((SELECT count(*) FROM public.detached_season_pass_receipts WHERE stripe_payment_id='pi_orphan'),
+  1::bigint, 'operator queue retains an unresolved detached receipt');
+UPDATE public.season_supporter_passes SET reviewed_at=now() WHERE stripe_payment_id='pi_orphan';
+SELECT is((SELECT count(*) FROM public.detached_season_pass_receipts), 0::bigint, 'review closes the queue entry');
 SELECT is((SELECT count(*) FROM public.active_season_supporter_passes), 0::bigint,
   'a detached paid receipt cannot grant access');
 SELECT * FROM finish();

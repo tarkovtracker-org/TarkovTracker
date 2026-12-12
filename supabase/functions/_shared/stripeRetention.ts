@@ -383,25 +383,23 @@ async function stripeCheckoutInvoicePaymentCount(
   if (latest?.id !== session.id) return null;
   return await stripeInvoicePaymentCount(latest.invoice, lookup);
 }
+type StripeRoleSupporter = { supporter_disqualified_at?: unknown; has_ever_supported?: unknown };
 /** A grant concurrent with durable chargeback denial must finish by removing the roles. */
 export async function withFreshStripeRoleGrant(
-  lookup: () => Promise<{
-    supporter_disqualified_at?: unknown;
-    has_ever_supported?: unknown;
-  } | null>,
+  lookup: () => Promise<StripeRoleSupporter | null>,
   grant: () => Promise<void>,
-  revoke: () => Promise<void>
+  revoke: (current: StripeRoleSupporter | null) => Promise<void>
 ): Promise<void> {
-  if (isStripeRoleGrantDenied(await lookup())) {
-    await revoke();
+  const before = await lookup();
+  if (isStripeRoleGrantDenied(before)) {
+    await revoke(before);
     return;
   }
   await grant();
-  if (isStripeRoleGrantDenied(await lookup())) await revoke();
+  const after = await lookup();
+  if (isStripeRoleGrantDenied(after)) await revoke(after);
 }
-function isStripeRoleGrantDenied(
-  supporter: { supporter_disqualified_at?: unknown; has_ever_supported?: unknown } | null
-): boolean {
+function isStripeRoleGrantDenied(supporter: StripeRoleSupporter | null): boolean {
   return (
     supporter === null ||
     supporter.has_ever_supported === false ||

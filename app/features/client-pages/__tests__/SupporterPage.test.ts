@@ -2,11 +2,16 @@
 import { mockNuxtImport } from '@nuxt/test-utils/runtime';
 import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ref } from 'vue';
+import { reactive, ref, toRef } from 'vue';
 import SupporterTierCard from '@/features/supporter/SupporterTierCard.vue';
 const { fetchStatus, replace, add, query, user, pass } = vi.hoisted(() => ({
   fetchStatus: vi.fn(),
-  pass: { enabled: false, owned: null as object | null },
+  pass: {
+    enabled: false,
+    owned: null as object | null,
+    status: null as string | null,
+    loaded: false,
+  },
   replace: vi.fn(),
   add: vi.fn(),
   query: { thanks: 'one_time', keep: 'value' } as Record<string, string>,
@@ -15,17 +20,29 @@ const { fetchStatus, replace, add, query, user, pass } = vi.hoisted(() => ({
 const { getUser } = vi.hoisted(() => ({
   getUser: vi.fn(async () => ({ data: { user: user.id ? { id: user.id } : null } })),
 }));
+const currentPass = reactive(pass);
+const currentUser = reactive(user);
 vi.mock('@/composables/useSupporter', () => ({
-  useSupporter: () => ({ fetchStatus, activeSeasonPass: ref(pass.owned) }),
+  useSupporter: () => ({
+    fetchStatus,
+    activeSeasonPass: toRef(currentPass, 'owned'),
+    seasonPassStatus: toRef(currentPass, 'status'),
+    hasCurrentStatus: toRef(currentPass, 'loaded'),
+    loading: ref(false),
+    billingSubscription: ref(null),
+    isActiveSubscriber: ref(false),
+    checkoutPending: ref(false),
+    error: ref(null),
+  }),
 }));
 mockNuxtImport('useNuxtApp', () => () => ({
-  $supabase: { user, ready: vi.fn(async () => null), client: { auth: { getUser } } },
+  $supabase: { user: currentUser, ready: vi.fn(async () => null), client: { auth: { getUser } } },
 }));
 mockNuxtImport('useRuntimeConfig', () => () => ({ public: { seasonPassEnabled: pass.enabled } }));
 mockNuxtImport('useRoute', () => () => ({ query }));
 mockNuxtImport('useRouter', () => () => ({ replace }));
 mockNuxtImport('useToast', () => () => ({ add }));
-mockNuxtImport('useI18n', () => () => ({ t: (key: string) => key }));
+mockNuxtImport('useI18n', () => () => ({ t: (key: string) => key, locale: ref('en') }));
 afterEach(() => {
   vi.useRealTimers();
   getUser.mockClear();
@@ -33,10 +50,12 @@ afterEach(() => {
   query.thanks = 'one_time';
   delete query.pass;
   pass.enabled = false;
-  pass.owned = null;
+  currentPass.owned = null;
+  currentPass.status = null;
+  currentPass.loaded = false;
   fetchStatus.mockReset();
 });
-const mountPage = async () => {
+const mountPage = async (stubPass = true) => {
   const { default: Page } = await import('@/features/client-pages/SupporterPage.client.vue');
   return mount(Page, {
     global: {
@@ -44,7 +63,14 @@ const mountPage = async () => {
         SupporterStatusBanner: true,
         SupporterTierCard: true,
         SupporterOneTime: true,
-        SupporterSeasonPass: { template: '<div data-testid="season-pass-card" />' },
+        SupporterSeasonPass: stubPass
+          ? { template: '<div data-testid="season-pass-card" />' }
+          : false,
+        UCard: { template: '<div><slot /></div>' },
+        UButton: {
+          props: ['label', 'disabled'],
+          template: '<button :disabled="disabled">{{ label }}</button>',
+        },
         UAlert: { props: ['title'], template: '<div role="alert">{{ title }}</div>' },
       },
     },
@@ -130,6 +156,78 @@ describe('season pass access and confirmation', () => {
     pass.owned = owned ? {} : null;
     const wrapper = await mountPage();
     expect(wrapper.find('[data-testid="season-pass-card"]').exists()).toBe(visible);
+    wrapper.unmount();
+  });
+  it('shows pending, then stops fallback reads on a delayed checkout notification', async () => {
+    vi.useFakeTimers();
+    delete query.thanks;
+    query.pass = 'return';
+    const wrapper = await mountPage();
+    await flushPromises();
+    expect(wrapper.text()).toContain('page.supporter.season_pass_confirmation');
+    await vi.advanceTimersByTimeAsync(61_000);
+    currentPass.owned = {};
+    currentPass.status = 'paid';
+    await flushPromises();
+    expect(wrapper.text()).not.toContain('page.supporter.season_pass_confirmation');
+    const lastReadCount = fetchStatus.mock.calls.length;
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(fetchStatus).toHaveBeenCalledTimes(lastReadCount);
+    wrapper.unmount();
+  });
+  it('ends fallback polling and removes return confirmation on account change', async () => {
+    vi.useFakeTimers();
+    delete query.thanks;
+    query.pass = 'return';
+    const wrapper = await mountPage();
+    await flushPromises();
+    expect(fetchStatus).toHaveBeenCalledExactlyOnceWith('test-user');
+    currentUser.id = 'different-user';
+    await flushPromises();
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(fetchStatus).toHaveBeenCalledTimes(1);
+    expect(wrapper.text()).not.toContain('page.supporter.season_pass_confirmation');
+    wrapper.unmount();
+  });
+  it('ends automatic checks after six reads and leaves the checkout unconfirmed', async () => {
+    vi.useFakeTimers();
+    delete query.thanks;
+    query.pass = 'return';
+    const wrapper = await mountPage();
+    await flushPromises();
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(wrapper.text()).toContain('page.supporter.season_pass_unconfirmed');
+    expect(fetchStatus).toHaveBeenCalledTimes(6);
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(fetchStatus).toHaveBeenCalledTimes(6);
+    wrapper.unmount();
+  });
+  it('keeps checkout unavailable until loaded and handles processing, failure, and revocation', async () => {
+    delete query.thanks;
+    pass.enabled = true;
+    const wrapper = await mountPage(false);
+    await flushPromises();
+    const buyButton = () =>
+      wrapper
+        .findAll('button')
+        .find((button) => button.text() === 'page.supporter.season_pass_buy');
+    expect(buyButton()?.attributes('disabled')).toBeDefined();
+    currentPass.loaded = true;
+    currentPass.status = 'open';
+    await flushPromises();
+    expect(buyButton()?.attributes('disabled')).toBeUndefined();
+    currentPass.status = 'processing';
+    await flushPromises();
+    expect(wrapper.text()).toContain('page.supporter.season_pass_processing');
+    expect(buyButton()).toBeUndefined();
+    currentPass.status = 'failed';
+    await flushPromises();
+    expect(wrapper.text()).toContain('page.supporter.season_pass_payment_failed');
+    expect(buyButton()?.attributes('disabled')).toBeUndefined();
+    currentPass.status = 'revoked';
+    await flushPromises();
+    expect(wrapper.text()).toContain('page.supporter.season_pass_inactive');
+    expect(buyButton()).toBeUndefined();
     wrapper.unmount();
   });
   it('backs off and cancels pending confirmation checks when leaving', async () => {

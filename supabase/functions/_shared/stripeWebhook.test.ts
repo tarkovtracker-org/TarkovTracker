@@ -24,6 +24,17 @@ const charge = {
   created: Math.floor(new Date(contributionAt).getTime() / 1000),
 };
 const priorCharge = { ...charge, id: 'ch_prior', amount_refunded: 0, refunded: false };
+const passCharge = {
+  ...charge,
+  id: 'ch_pass',
+  payment_intent: 'pi_pass',
+  metadata: { type: 'season_pass', pass_attempt: 'pass_attempt', user_id: userId },
+};
+const passRevocation = {
+  p_attempt_id: 'pass_attempt',
+  p_state: 'revoked',
+  p_payment_id: 'pi_pass',
+};
 const source = readFileSync(new URL('../stripe-webhook/index.ts', import.meta.url), 'utf8');
 const compiled = ts.transpileModule(
   `${source}\nexport const dispatchForTest = (event: StripeEvent) => processingClient.run(fencedClient(event.id, 'test_claim'), () => dispatchEvent(event));`,
@@ -36,13 +47,15 @@ function createHarness(
   resources: Record<string, unknown>,
   options: {
     discord?: boolean;
-    grant?: () => Promise<void>;
+    grant?: (tier: string) => Promise<void>;
     remove?: () => Promise<void>;
     readError?: string;
     fulfillmentError?: string;
     refundError?: string;
     refundResult?: Row;
     entitlementResult?: Row;
+    billingEntitlementResult?: Row;
+    passOwner?: string | null;
     fulfillmentReplay?: boolean;
     writeResult?: Row;
   } = {}
@@ -51,6 +64,8 @@ function createHarness(
   const writes: Row[] = [];
   const fulfillmentCalls: Row[] = [];
   const refundCalls: Row[] = [];
+  const passTransitions: Row[] = [];
+  const denials: Array<{ name: string; params: Row }> = [];
   const roles = new Set<string>();
   const from = (table: string) => {
     let values: Row | null = null;
@@ -60,7 +75,9 @@ function createHarness(
       if (table === 'discord_account_links' && options.discord) {
         return { data: { discord_user_id: 'discord_1' }, error: null };
       }
-      if (!['supporters', 'supporter_entitlements'].includes(table))
+      if (
+        !['supporters', 'supporter_entitlements', 'supporter_billing_entitlements'].includes(table)
+      )
         return { data: null, error: null };
       if (options.readError) return { data: null, error: { message: options.readError } };
       if (filters.some(([key, value]) => row[key] !== value)) return { data: null, error: null };
@@ -73,10 +90,11 @@ function createHarness(
           ...options.writeResult,
         };
       }
-      return {
-        data: { ...row, ...(table === 'supporter_entitlements' ? options.entitlementResult : {}) },
-        error: null,
+      const projections: Record<string, Row | undefined> = {
+        supporter_entitlements: options.entitlementResult,
+        supporter_billing_entitlements: options.billingEntitlementResult,
       };
+      return { data: { ...row, ...projections[table] }, error: null };
     };
     const builder = {
       select: () => builder,
@@ -121,6 +139,13 @@ function createHarness(
             rpc: (name: string, params: Row) => {
               if (name === 'record_account_billing_subscription')
                 return Promise.resolve({ data: null, error: null });
+              if (name === 'advance_season_supporter_pass') {
+                passTransitions.push(params);
+                return Promise.resolve({
+                  data: options.passOwner === undefined ? userId : options.passOwner,
+                  error: null,
+                });
+              }
               if (name === 'refund_one_time_supporter') {
                 refundCalls.push(params);
                 if (options.refundError)
@@ -154,8 +179,18 @@ function createHarness(
                 writes.push({ ...row });
                 return Promise.resolve({ data: { ...row }, error: null });
               }
-              row = { ...row, supporter_disqualified_at: '2026-09-29T12:00:00Z' };
-              return Promise.resolve({ error: null });
+              if (
+                ['disqualify_supporter_customer', 'disqualify_supporter_account'].includes(name)
+              ) {
+                denials.push({ name, params });
+                if (
+                  row.user_id === params.p_user_id ||
+                  row.stripe_customer_id === params.p_customer_id
+                )
+                  row = { ...row, supporter_disqualified_at: '2026-09-29T12:00:00Z' };
+                return Promise.resolve({ error: null });
+              }
+              throw new Error(`Unexpected RPC ${name}`);
             },
             auth: {
               admin: {
@@ -183,7 +218,7 @@ function createHarness(
         removeSupporterRole: () => Promise.resolve(roles.delete('supporter')),
         syncLinkedAccountRole: async () => {},
         syncRolesForSupporter: async (_id: string, tier: string) => {
-          await options.grant?.();
+          await options.grant?.(tier);
           roles.add('supporter');
           if (tier !== 'supporter') roles.add('tier');
           else roles.delete('tier');
@@ -203,6 +238,8 @@ function createHarness(
     writes,
     fulfillmentCalls,
     refundCalls,
+    passTransitions,
+    denials,
     fetch,
     roles,
   };
@@ -442,8 +479,9 @@ describe('payment-specific webhook fulfillment', () => {
       {
         discord: true,
         fulfillmentReplay: true,
-        grant: async () => {
+        grant: () => {
           harness.current().expires_at = '2026-10-07T00:00:00Z';
+          return Promise.resolve();
         },
       }
     );
@@ -463,6 +501,78 @@ describe('payment-specific webhook fulfillment', () => {
   });
 });
 describe('webhook Discord chargeback fencing', () => {
+  it.each([null, 'cus_pass', 'cus_1'])(
+    'revokes a disputed pass and disqualifies its account with Stripe customer %s',
+    async (customer) => {
+      const harness = createHarness(
+        { ...supporter, one_time_tier: 'scav' },
+        { '/charges/ch_pass': { ...passCharge, customer } },
+        { discord: true }
+      );
+      harness.roles.add('supporter');
+      harness.roles.add('tier');
+      await harness.dispatch('charge.dispute.created', { charge: 'ch_pass', customer });
+      expect(harness.passTransitions).toEqual([passRevocation]);
+      expect(harness.denials).toContainEqual({
+        name: customer ? 'disqualify_supporter_customer' : 'disqualify_supporter_account',
+        params: customer
+          ? { p_user_id: userId, p_customer_id: customer }
+          : { p_user_id: userId, p_charge_id: 'ch_pass' },
+      });
+      expect(harness.current()).toMatchObject({
+        has_ever_supported: false,
+        one_time_tier: null,
+        supporter_disqualified_at: expect.any(String),
+      });
+      expect(harness.roles.size).toBe(0);
+    }
+  );
+  it('retries pass-only chargeback cleanup after Discord fails, including an already revoked pass', async () => {
+    const remove = vi
+      .fn<() => Promise<void>>()
+      .mockRejectedValueOnce(new Error('Discord unavailable'));
+    const harness = createHarness(
+      {},
+      {
+        '/charges/ch_pass': {
+          ...passCharge,
+          metadata: { type: 'season_pass', pass_attempt: 'pass_attempt' },
+        },
+      },
+      { discord: true, remove }
+    );
+    harness.roles.add('supporter');
+    harness.roles.add('tier');
+    const dispute = { charge: 'ch_pass' };
+    await expect(harness.dispatch('charge.dispute.created', dispute)).rejects.toThrow(
+      'Discord unavailable'
+    );
+    expect(harness.passTransitions).toEqual([passRevocation]);
+    expect(harness.denials[0]).toEqual({
+      name: 'disqualify_supporter_account',
+      params: { p_charge_id: 'ch_pass', p_user_id: userId },
+    });
+    await harness.dispatch('charge.dispute.created', dispute);
+    expect(harness.passTransitions).toEqual([passRevocation, passRevocation]);
+    expect(harness.denials).toEqual([harness.denials[0], harness.denials[0]]);
+    expect(harness.roles.size).toBe(0);
+  });
+  it('uses charge attribution when a disputed pass attempt no longer transitions', async () => {
+    const harness = createHarness(
+      supporter,
+      { '/charges/ch_pass': passCharge },
+      { passOwner: null }
+    );
+    await harness.dispatch('charge.dispute.created', { charge: 'ch_pass' });
+    expect(harness.passTransitions).toEqual([passRevocation]);
+    expect(harness.denials).toEqual([
+      {
+        name: 'disqualify_supporter_account',
+        params: { p_charge_id: 'ch_pass', p_user_id: userId },
+      },
+    ]);
+    expect(harness.current().has_ever_supported).toBe(false);
+  });
   it.each(['checkout.session.completed', 'customer.subscription.updated'])(
     'finishes without roles when chargeback completes during %s role grant',
     async (type) => {
@@ -703,6 +813,79 @@ describe('subscription grace contribution fence', () => {
   });
 });
 describe('webhook Discord full-refund fencing', () => {
+  it.each([false, true])(
+    'keeps pass refunds separate from billing, including full refund=%s',
+    async (refunded) => {
+      const harness = createHarness(supporter, {});
+      await harness.dispatch('charge.refunded', {
+        ...passCharge,
+        refunded,
+        amount_refunded: refunded ? 100 : 10,
+        customer: 'cus_1',
+      });
+      expect(harness.passTransitions).toEqual(refunded ? [passRevocation] : []);
+      expect(harness.denials).toEqual([]);
+      expect(harness.refundCalls).toEqual([]);
+      expect(harness.writes).toEqual([]);
+      expect(harness.fetch).not.toHaveBeenCalled();
+    }
+  );
+  it('keeps a paid pass on Discord after refunding the only subscription payment without banked credit', async () => {
+    const grant = vi.fn<(tier: string) => Promise<void>>();
+    const harness = createHarness(
+      {
+        ...supporter,
+        tier: 'chad',
+        type: 'subscription',
+        status: 'active',
+        stripe_subscription_id: 'sub_1',
+      },
+      {
+        '/invoices/in_new': { subscription: 'sub_1' },
+        '/charges?customer=cus_1&limit=100': { data: [charge], has_more: false },
+      },
+      {
+        discord: true,
+        grant,
+        entitlementResult: {
+          type: 'one_time',
+          status: 'active',
+          tier: 'timmy',
+          expires_at: '2100-01-01T00:00:00Z',
+          has_ever_supported: true,
+        },
+      }
+    );
+    await harness.dispatch('charge.refunded', { ...charge, customer: 'cus_1', invoice: 'in_new' });
+    expect(harness.current()).toMatchObject({
+      status: 'cancelled',
+      tier: 'supporter',
+      has_ever_supported: false,
+    });
+    expect(grant).toHaveBeenCalledWith('timmy');
+    expect(harness.roles).toEqual(new Set(['supporter', 'tier']));
+  });
+  it('keeps a paid pass on Discord after a correlated legacy checkout payment fails', async () => {
+    const grant = vi.fn<(tier: string) => Promise<void>>();
+    const harness = createHarness(
+      { ...supporter, tier: 'chad', type: 'one_time', status: 'active' },
+      {},
+      {
+        discord: true,
+        grant,
+        entitlementResult: {
+          type: 'one_time',
+          status: 'active',
+          tier: 'timmy',
+          expires_at: '2100-01-01T00:00:00Z',
+        },
+      }
+    );
+    await harness.dispatch('checkout.session.async_payment_failed', session);
+    expect(harness.current().status).toBe('expired');
+    expect(grant).toHaveBeenCalledWith('timmy');
+    expect(harness.roles).toEqual(new Set(['supporter', 'tier']));
+  });
   it.each(['checkout.session.completed', 'customer.subscription.updated'])(
     'finishes without roles when a sole refund completes during %s role grant',
     async (type) => {
@@ -1035,6 +1218,12 @@ describe('one-time refunds during a subscription', () => {
         entitlementResult: {
           type: 'one_time',
           status: 'active',
+          tier: 'timmy',
+          expires_at: '2100-01-01T00:00:00Z',
+        },
+        billingEntitlementResult: {
+          type: 'one_time',
+          status: 'active',
           tier: 'scav',
           expires_at: resumedExpiry,
         },
@@ -1058,7 +1247,13 @@ describe('one-time refunds during a subscription', () => {
         '/invoices/in_new': { subscription: 'sub_1' },
         '/charges?customer=cus_1&limit=100': { data: [charge, priorCharge], has_more: false },
       },
-      { entitlementResult: { type: 'subscription', status: 'past_due', expires_at: deadline } }
+      {
+        billingEntitlementResult: {
+          type: 'subscription',
+          status: 'past_due',
+          expires_at: deadline,
+        },
+      }
     );
     await harness.dispatch('charge.refunded', { ...charge, customer: 'cus_1', invoice: 'in_new' });
     expect(harness.writes[0]).toMatchObject({ subscription_ended_at: deadline });

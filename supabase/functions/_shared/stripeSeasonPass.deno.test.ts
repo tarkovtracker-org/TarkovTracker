@@ -60,14 +60,17 @@ Deno.test('verified success or an already refunded charge writes the correct sta
 });
 Deno.test('pass refunds never enter the donation or subscription flow', async () => {
   const transitions: PassTransition[] = [];
-  const deps = {
-    stripeGet: () => Promise.reject(new Error('Refund uses the signed Charge, not an API read')),
-    advance: (transition: PassTransition) => Promise.resolve(void transitions.push(transition)),
+  const advance = (transition: PassTransition) => {
+    transitions.push(transition);
+    return Promise.resolve('pass-owner');
   };
-  const event = 'charge.refunded';
   const charge = { payment_intent: session.payment_intent, metadata: session.metadata };
-  assertEquals(await handleSeasonPassReversal({ ...charge, refunded: false }, event, deps), true);
-  assertEquals(await handleSeasonPassReversal({ ...charge, refunded: true }, event, deps), true);
+  assertEquals(await handleSeasonPassReversal(charge, false, advance), {
+    ownerId: null,
+  });
+  assertEquals(await handleSeasonPassReversal(charge, true, advance), {
+    ownerId: 'pass-owner',
+  });
   assertEquals(
     transitions.map((t) => t.p_state),
     ['revoked']
@@ -76,28 +79,31 @@ Deno.test('pass refunds never enter the donation or subscription flow', async ()
 Deno.test('a paid session cannot grant while the Stripe intent is processing', async () => {
   await assertRejects(
     () =>
-      handleSeasonPassCheckout({ ...session, payment_status: 'paid' }, 'checkout.session.completed', 100, {
-        stripeGet: <T>() => Promise.resolve({ status: 'processing' } as T),
-        advance: () => Promise.reject(new Error('Must not advance')),
-      }),
+      handleSeasonPassCheckout(
+        { ...session, payment_status: 'paid' },
+        'checkout.session.completed',
+        100,
+        {
+          stripeGet: <T>() => Promise.resolve({ status: 'processing' } as T),
+          advance: () => Promise.reject(new Error('Must not advance')),
+        }
+      ),
     Error,
     'Season pass payment is not confirmed'
   );
 });
-Deno.test('dispute uses the linked Stripe charge and revokes the linked pass', async () => {
+Deno.test('disputed Charge revokes the pass and returns the receipt owner', async () => {
   const transitions: PassTransition[] = [];
   assertEquals(
-    await handleSeasonPassReversal({ charge: 'ch_pass' }, 'charge.dispute.created', {
-      stripeGet: <T>(path: string) => {
-        assertEquals(path, '/charges/ch_pass');
-        return Promise.resolve({
-          payment_intent: session.payment_intent,
-          metadata: session.metadata,
-        } as T);
-      },
-      advance: (transition) => Promise.resolve(void transitions.push(transition)),
-    }),
-    true
+    await handleSeasonPassReversal(
+      { payment_intent: session.payment_intent, metadata: session.metadata },
+      true,
+      (transition) => {
+        transitions.push(transition);
+        return Promise.resolve('pass-owner');
+      }
+    ),
+    { ownerId: 'pass-owner' }
   );
   assertEquals(transitions, [
     { p_attempt_id: 'synthetic-attempt', p_state: 'revoked', p_payment_id: 'pi_synthetic' },
