@@ -119,8 +119,10 @@ describe('stampServiceWorkerVersion', () => {
       `const CACHE_VERSION = '1.92.0';\nconst PRECACHE_ASSETS = ["/_nuxt/entry.css","/_nuxt/chunk.js","/_nuxt/entry.js"];\n`
     );
   });
-  it('throws when version is empty, sw.js is missing, or either placeholder is absent', () => {
+  it('throws when version is empty, index.html or sw.js is missing, or either placeholder is absent', () => {
     expect(() => stampServiceWorkerVersion(root, '   ')).toThrow('empty Service Worker version');
+    expect(() => stampServiceWorkerVersion(root, 'v1.0.0')).toThrow('index.html');
+    writeFileSync(join(root, 'index.html'), '<script type="module" src="/_nuxt/a.js"></script>');
     expect(() => stampServiceWorkerVersion(root, 'v1.0.0')).toThrow('Missing Service Worker');
     writeFileSync(join(root, 'sw.js'), "const CACHE_VERSION = 'fixed';\n");
     expect(() => stampServiceWorkerVersion(root, 'v1.0.0')).toThrow('Missing cache version');
@@ -138,6 +140,7 @@ describe('stampServiceWorkerVersion', () => {
       swPath,
       `const CACHE_VERSION = '${SW_CACHE_VERSION_PLACEHOLDER}';\nconst PRECACHE_ASSETS = ${SW_PRECACHE_ASSETS_PLACEHOLDER};\n`
     );
+    writeFileSync(join(root, 'index.html'), '<link rel="stylesheet" href="/_nuxt/entry.css">');
     vi.mocked(writeSync).mockImplementation((fd, buf, off, len, pos) =>
       (actualWriteSync as (...args: unknown[]) => number)(
         fd,
@@ -153,7 +156,7 @@ describe('stampServiceWorkerVersion', () => {
       vi.mocked(writeSync).mockImplementation(actualWriteSync);
     }
     expect(readFileSync(swPath, 'utf8')).toBe(
-      "const CACHE_VERSION = '1.92.0';\nconst PRECACHE_ASSETS = [];\n"
+      `const CACHE_VERSION = '1.92.0';\nconst PRECACHE_ASSETS = ["/_nuxt/entry.css"];\n`
     );
   });
 });

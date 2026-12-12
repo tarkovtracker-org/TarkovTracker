@@ -1,7 +1,8 @@
 const CACHE_VERSION = '__TT_SW_CACHE_VERSION__';
 const CACHE_PREFIX = 'tt-pwa-';
 const SHELL_CACHE = `${CACHE_PREFIX}shell-${CACHE_VERSION}`;
-const ASSET_CACHE = `${CACHE_PREFIX}assets-${CACHE_VERSION}`;
+const ASSET_CACHE_PREFIX = `${CACHE_PREFIX}assets-`;
+const ASSET_CACHE = `${ASSET_CACHE_PREFIX}${CACHE_VERSION}`;
 const MEDIA_CACHE = `${CACHE_PREFIX}media-${CACHE_VERSION}`;
 const PRECACHE_ASSETS = /*__TT_SW_PRECACHE_ASSETS__*/ [];
 const PRECACHE_ASSET_SET = new Set(PRECACHE_ASSETS);
@@ -115,8 +116,26 @@ async function putBounded(cacheName, request, response, maxEntries) {
   }
   await trimCache(cacheName, maxEntries);
 }
+async function findCachedMatch(keys, request) {
+  for (const key of keys) {
+    const hit = await matchCache(key, request);
+    if (hit) return hit;
+  }
+  return undefined;
+}
+function isOldAssetCache(key) {
+  return key.startsWith(ASSET_CACHE_PREFIX) && key !== ASSET_CACHE;
+}
+async function matchLegacyAssetCache(request) {
+  try {
+    const keys = (await caches.keys()).filter(isOldAssetCache);
+    return await findCachedMatch(keys, request);
+  } catch {
+    return undefined;
+  }
+}
 async function handleCacheFirst(request) {
-  const cached = await matchCache(ASSET_CACHE, request);
+  const cached = (await matchCache(ASSET_CACHE, request)) || (await matchLegacyAssetCache(request));
   if (cached) return cached;
   try {
     const response = await fetch(request);
@@ -183,15 +202,30 @@ async function precacheShell() {
     // Optional media precaching is best-effort.
   }
 }
-async function cleanupOldCaches() {
-  const keep = new Set([SHELL_CACHE, ASSET_CACHE, MEDIA_CACHE]);
+async function hasWindowClients() {
   try {
-    const keys = await caches.keys();
-    await Promise.all(
-      keys
-        .filter((key) => key.startsWith(CACHE_PREFIX) && !keep.has(key))
-        .map((key) => caches.delete(key).catch(() => false))
-    );
+    const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    return clients.length > 0;
+  } catch {
+    return false;
+  }
+}
+function retainedAssetCache(keys, hasOpenClients) {
+  if (!hasOpenClients) return null;
+  const oldAssets = keys.filter(isOldAssetCache);
+  return oldAssets.length > 0 ? oldAssets[oldAssets.length - 1] : null;
+}
+function selectObsoleteCaches(keys, hasOpenClients) {
+  const keep = new Set([SHELL_CACHE, ASSET_CACHE, MEDIA_CACHE]);
+  const priorAssets = retainedAssetCache(keys, hasOpenClients);
+  if (priorAssets) keep.add(priorAssets);
+  return keys.filter((key) => key.startsWith(CACHE_PREFIX) && !keep.has(key));
+}
+async function cleanupOldCaches() {
+  try {
+    const [keys, hasOpenClients] = await Promise.all([caches.keys(), hasWindowClients()]);
+    const obsolete = selectObsoleteCaches(keys, hasOpenClients);
+    await Promise.all(obsolete.map((key) => caches.delete(key).catch(() => false)));
   } catch {
     // Best-effort cleanup during activation.
   }

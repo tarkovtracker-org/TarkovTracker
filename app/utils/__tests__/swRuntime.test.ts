@@ -17,6 +17,8 @@ interface HarnessOptions {
   precacheAssets?: string[];
   failUrls?: Set<string>;
   trackStorage?: boolean;
+  windowClients?: unknown[];
+  cacheVersion?: string;
 }
 function makeResponse(body: string, status = 200): MockResponse {
   return {
@@ -53,6 +55,17 @@ function createStaticCache(putRejects: boolean) {
     delete: vi.fn().mockResolvedValue(true),
   };
 }
+function createMemoryCaches(stores: Map<string, Map<string, MockResponse>>) {
+  return {
+    open: vi.fn(async (name: string) => {
+      const store = stores.get(name) ?? new Map<string, MockResponse>();
+      stores.set(name, store);
+      return createMemoryCache(store);
+    }),
+    keys: vi.fn(async () => [...stores.keys()]),
+    delete: vi.fn(async (name: string) => stores.delete(name)),
+  };
+}
 function createCachesMock(options: HarnessOptions, stores: Map<string, Map<string, MockResponse>>) {
   if (options.openRejects) {
     return {
@@ -61,20 +74,17 @@ function createCachesMock(options: HarnessOptions, stores: Map<string, Map<strin
       delete: vi.fn().mockResolvedValue(true),
     };
   }
+  if (options.trackStorage) return createMemoryCaches(stores);
   const fixedCache = createStaticCache(Boolean(options.putRejects));
   return {
-    open: vi.fn(async (name: string) => {
-      if (!options.trackStorage) return fixedCache;
-      const store = stores.get(name) ?? new Map<string, MockResponse>();
-      stores.set(name, store);
-      return createMemoryCache(store);
-    }),
+    open: vi.fn().mockResolvedValue(fixedCache),
     keys: vi.fn().mockResolvedValue([]),
     delete: vi.fn().mockResolvedValue(true),
   };
 }
-function loadSwSource(precacheAssets?: string[]): string {
-  const source = readFileSync(resolve(process.cwd(), 'public/sw.js'), 'utf8');
+function loadSwSource(precacheAssets?: string[], cacheVersion?: string): string {
+  let source = readFileSync(resolve(process.cwd(), 'public/sw.js'), 'utf8');
+  if (cacheVersion) source = source.replaceAll('__TT_SW_CACHE_VERSION__', cacheVersion);
   return precacheAssets
     ? source.replace('/*__TT_SW_PRECACHE_ASSETS__*/ []', JSON.stringify(precacheAssets))
     : source;
@@ -92,12 +102,15 @@ function createSwHarness(options: HarnessOptions) {
   const selfObj = {
     location: { origin: 'https://tarkovtracker.org' },
     skipWaiting,
-    clients: { claim: vi.fn().mockResolvedValue(undefined) },
+    clients: {
+      claim: vi.fn().mockResolvedValue(undefined),
+      matchAll: vi.fn().mockResolvedValue(options.windowClients ?? []),
+    },
     addEventListener: (name: string, cb: (event: unknown) => void) => {
       handlers.set(name, cb);
     },
   };
-  runInNewContext(loadSwSource(options.precacheAssets), {
+  runInNewContext(loadSwSource(options.precacheAssets, options.cacheVersion), {
     self: selfObj,
     caches,
     fetch: fetchMock,
@@ -124,14 +137,14 @@ async function dispatchFetch(
   if (!responded) throw new Error(`SW bypassed ${url}`);
   return await responded;
 }
-async function dispatchInstall(handler: (event: unknown) => void): Promise<void> {
+async function dispatchLifecycle(handler: (event: unknown) => void, name: string): Promise<void> {
   let promise: Promise<unknown> | null = null;
   handler({
     waitUntil: (p: Promise<unknown>) => {
       promise = p;
     },
   });
-  if (!promise) throw new Error('SW install did not call waitUntil');
+  if (!promise) throw new Error(`SW ${name} did not call waitUntil`);
   await promise;
 }
 describe('public/sw.js runtime resilience and origin checks', () => {
@@ -157,15 +170,24 @@ describe('public/sw.js runtime resilience and origin checks', () => {
   });
   it('fails install when root shell or stamped entry assets fail, while tolerating optional media failures', async () => {
     const failRoot = createSwHarness({ failUrls: new Set(['/']) });
-    await expect(dispatchInstall(failRoot.handlers.get('install')!)).rejects.toThrow(
+    await expect(dispatchLifecycle(failRoot.handlers.get('install')!, 'install')).rejects.toThrow(
       'Uncacheable precache response for /'
     );
+    const failEntryAsset = createSwHarness({
+      precacheAssets: ['/_nuxt/entry.css', '/_nuxt/entry.js'],
+      failUrls: new Set(['/_nuxt/entry.js']),
+    });
+    await expect(
+      dispatchLifecycle(failEntryAsset.handlers.get('install')!, 'install')
+    ).rejects.toThrow('Uncacheable precache response for /_nuxt/entry.js');
     const okShell = createSwHarness({
       precacheAssets: ['/_nuxt/entry.css', '/_nuxt/entry.js'],
       failUrls: new Set(['/manifest.webmanifest']),
       trackStorage: true,
     });
-    await expect(dispatchInstall(okShell.handlers.get('install')!)).resolves.toBeUndefined();
+    await expect(
+      dispatchLifecycle(okShell.handlers.get('install')!, 'install')
+    ).resolves.toBeUndefined();
     expect(
       okShell.stores.get('tt-pwa-shell-__TT_SW_CACHE_VERSION__')?.has('https://tarkovtracker.org/')
     ).toBe(true);
@@ -177,7 +199,7 @@ describe('public/sw.js runtime resilience and origin checks', () => {
   });
   it('bounds shell navigation entries while retaining the root fallback shell', async () => {
     const { handlers, stores } = createSwHarness({ trackStorage: true });
-    await dispatchInstall(handlers.get('install')!);
+    await dispatchLifecycle(handlers.get('install')!, 'install');
     const shell = stores.get('tt-pwa-shell-__TT_SW_CACHE_VERSION__')!;
     const fetchHandler = handlers.get('fetch')!;
     for (let i = 0; i < 55; i++) {
@@ -192,7 +214,7 @@ describe('public/sw.js runtime resilience and origin checks', () => {
       precacheAssets: [bootAsset],
       trackStorage: true,
     });
-    await dispatchInstall(handlers.get('install')!);
+    await dispatchLifecycle(handlers.get('install')!, 'install');
     const assets = stores.get('tt-pwa-assets-__TT_SW_CACHE_VERSION__')!;
     const fetchHandler = handlers.get('fetch')!;
     for (let i = 0; i < 255; i++) {
@@ -203,6 +225,36 @@ describe('public/sw.js runtime resilience and origin checks', () => {
     fetchMock.mockRejectedValueOnce(new Error('offline'));
     const offlineBoot = await dispatchFetch(fetchHandler, `https://tarkovtracker.org${bootAsset}`);
     expect(offlineBoot.status).toBe(200);
+  });
+  it('retains the prior asset cache while old tabs remain open and deletes it when none remain', async () => {
+    const withClients = createSwHarness({
+      trackStorage: true,
+      cacheVersion: 'v2',
+      windowClients: [{}],
+    });
+    withClients.stores.set('tt-pwa-shell-v1', new Map());
+    withClients.stores.set(
+      'tt-pwa-assets-v1',
+      new Map([['https://tarkovtracker.org/_nuxt/old-route.js', makeResponse('old-chunk')]])
+    );
+    await dispatchLifecycle(withClients.handlers.get('activate')!, 'activate');
+    expect(withClients.stores.has('tt-pwa-shell-v1')).toBe(false);
+    expect(withClients.stores.has('tt-pwa-assets-v1')).toBe(true);
+    withClients.fetchMock.mockRejectedValueOnce(new Error('offline'));
+    const hit = await dispatchFetch(
+      withClients.handlers.get('fetch')!,
+      'https://tarkovtracker.org/_nuxt/old-route.js'
+    );
+    expect(hit.status).toBe(200);
+    expect(hit.body).toBe('old-chunk');
+    const noClients = createSwHarness({
+      trackStorage: true,
+      cacheVersion: 'v2',
+      windowClients: [],
+    });
+    noClients.stores.set('tt-pwa-assets-v1', new Map());
+    await dispatchLifecycle(noClients.handlers.get('activate')!, 'activate');
+    expect(noClients.stores.has('tt-pwa-assets-v1')).toBe(false);
   });
   it('only calls skipWaiting for same-origin SKIP_WAITING messages', () => {
     const { handlers, skipWaiting } = createSwHarness({});

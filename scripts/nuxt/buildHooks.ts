@@ -52,11 +52,7 @@ function parseShellAssets(html: string): string[] {
   return [...new Set(urls)];
 }
 function extractShellAssetUrls(publicDir: string): string[] {
-  try {
-    return parseShellAssets(readFileSync(resolve(publicDir, 'index.html'), 'utf8'));
-  } catch {
-    return [];
-  }
+  return parseShellAssets(readFileSync(resolve(publicDir, 'index.html'), 'utf8'));
 }
 function openServiceWorkerFd(swPath: string): number {
   try {

@@ -19,7 +19,9 @@ let reloadCallback: () => void = () => {
 };
 let controllerListenerAttached = false;
 function handleExternalControllerChange() {
-  if (updateAvailable.value) pendingReloadAfterActivation = true;
+  if (!updateAvailable.value) return;
+  pendingReloadAfterActivation = true;
+  updateDismissed.value = false;
 }
 function onControllerChange() {
   if (!isApplyingUpdate.value) {
