@@ -131,12 +131,14 @@
       .filter((row) => !min_penetration || (row.penetration ?? -1) >= min_penetration)
       .filter((row) => max_price === '' || (row.price ?? Infinity) <= max_price);
   });
+  const itemsInScope = computed(
+    () =>
+      metadata.itemsLanguage === metadata.languageCode &&
+      metadata.itemsGameMode === metadata.getApiGameMode()
+  );
   const currentCatalog = computed(
     () =>
-      metadata.itemsFullLoaded &&
-      metadata.itemsLanguage === metadata.languageCode &&
-      metadata.itemsGameMode === metadata.getApiGameMode() &&
-      metadata.tasksCoreGameMode === mode.value
+      metadata.itemsFullLoaded && itemsInScope.value && metadata.tasksCoreGameMode === mode.value
   );
   let request = 0;
   async function loadCatalog(current: number, forceRefresh: boolean) {
@@ -166,5 +168,15 @@
       if (current === request) pending.value = false;
     }
   }
-  onMounted(() => watch([mode, () => metadata.languageCode], () => load(), { immediate: true }));
+  onMounted(() => {
+    watch([mode, () => metadata.languageCode], () => load(), { immediate: true });
+    // A forced lite refresh can intentionally replace full data without changing scope.
+    watch(
+      () => metadata.itemsFullLoaded,
+      (loaded) => {
+        if (loaded || metadata.itemsError) return;
+        if (itemsInScope.value) void load();
+      }
+    );
+  });
 </script>

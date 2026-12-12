@@ -117,6 +117,16 @@ function traderRow(trader: Trader, progress: Progress) {
 function validPrice(price?: number) {
   return price && price > 0 ? stat(price) : undefined;
 }
+function offerDetails(offer: Offer, unlock: TraderUnlockRequirement | null, progress: Progress) {
+  const status = traderGate(unlock) ?? classify(offer, progress);
+  return {
+    status,
+    requirement: status === 'quest' ? taskRequirement(offer, progress) : unlockName(unlock),
+  };
+}
+function taskRequirement(offer: Offer, progress: Progress) {
+  return offer.taskUnlock ? progress.taskName?.(offer.taskUnlock) : undefined;
+}
 function roundOffers(
   item: CatalogItem,
   index: Map<string, ReturnType<typeof traderRow>>,
@@ -126,17 +136,14 @@ function roundOffers(
   for (const offer of item.buyFromTrader ?? []) {
     const row = index.get(offer.trader);
     if (!row) continue;
-    const status = traderGate(row.unlock) ?? classify(offer, progress);
+    const { status, requirement } = offerDetails(offer, row.unlock, progress);
     row[status]++;
     row.total++;
     offers.push({
       trader: row.trader,
       level: offer.minTraderLevel,
       status,
-      requirement:
-        status === 'quest' && offer.taskUnlock
-          ? progress.taskName?.(offer.taskUnlock)
-          : unlockName(row.unlock),
+      requirement,
       price: validPrice(offer.priceRUB),
     });
   }

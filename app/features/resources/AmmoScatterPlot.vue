@@ -8,7 +8,7 @@
         :height="height + 86"
         role="group"
         :aria-label="t('page.ammo.plot')"
-        @click.self="active = ''"
+        @click.self="dismiss"
       >
         <g transform="translate(52,32)">
           <g class="text-surface-400 fill-current text-xs tabular-nums">
@@ -42,13 +42,13 @@
             :aria-label="pointName(point.row)"
             :tabindex="pointTabIndex(index)"
             @focus="focusPoint(point.row.id, index)"
-            @blur="active = ''"
+            @blur="focused = ''"
             @keydown.right.prevent="moveFocus($event, index + 1)"
             @keydown.left.prevent="moveFocus($event, index - 1)"
-            @keydown.esc="active = ''"
-            @pointerenter="active = point.row.id"
-            @pointerleave="active = ''"
-            @click="active = point.row.id"
+            @keydown.esc="dismiss"
+            @pointerenter="pointer = point.row.id"
+            @pointerleave="pointer = ''"
+            @click="pointer = point.row.id"
           >
             <text
               v-if="point.show && showLabels"
@@ -128,7 +128,13 @@
   }
   const showLabels = computed(() => width.value > 480 || points.value.length < 25);
   const points = computed(() => plotPoints(props.rows, width.value, height.value));
-  const active = ref('');
+  const focused = ref('');
+  const pointer = ref('');
+  const active = computed(() => pointer.value || focused.value);
+  function dismiss() {
+    pointer.value = '';
+    focused.value = '';
+  }
   const focusIndex = ref(0);
   function pointTabIndex(index: number) {
     return index === Math.min(focusIndex.value, points.value.length - 1) ? 0 : -1;
@@ -144,7 +150,8 @@
     ].join(', ');
   }
   function focusPoint(id: string, index: number) {
-    active.value = id;
+    pointer.value = '';
+    focused.value = id;
     focusIndex.value = index;
   }
   function moveFocus(event: KeyboardEvent, index: number) {

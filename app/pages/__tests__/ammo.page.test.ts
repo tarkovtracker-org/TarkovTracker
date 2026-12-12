@@ -175,3 +175,47 @@ it('keeps trader unlocks and flea restrictions visible across loyalty previews',
     catalog.tasksRewardsGameMode = 'pvp';
   }
 });
+it('restores the focused tooltip after hover and keeps Escape dismissed', async () => {
+  const items = catalog.items;
+  catalog.items = [...items, { ...items[0]!, id: '4', name: 'Delta', damage: 60 }];
+  const wrapper = await mountSuspended(AmmoPage);
+  try {
+    await flushPromises();
+    const first = wrapper.get('svg [data-round="1"]');
+    const other = wrapper.get('svg [data-round="4"]');
+    await first.trigger('focus');
+    await other.trigger('pointerenter');
+    expect(wrapper.get('section strong').text()).toBe('Delta');
+    await other.trigger('pointerleave');
+    expect(wrapper.findAll('section strong').map((el) => el.text())).toEqual(['Alpha']);
+    await first.trigger('keydown', { key: 'Escape' });
+    await other.trigger('pointerenter');
+    await other.trigger('pointerleave');
+    expect(wrapper.find('section strong').exists()).toBe(false);
+  } finally {
+    wrapper.unmount();
+    catalog.items = items;
+  }
+});
+it('reacquires the full catalog after a forced same-scope lite refresh finishes late', async () => {
+  let applyLite!: () => void;
+  const lite = new Promise<void>((resolve) => {
+    applyLite = resolve;
+  }).then(() => {
+    catalog.itemsFullLoaded = false;
+  });
+  const wrapper = await mountSuspended(AmmoPage);
+  try {
+    await flushPromises();
+    expect(wrapper.find('#ammo-stats').exists()).toBe(true);
+    const loads = catalog.fetchItemsFullData.mock.calls.length;
+    applyLite();
+    await lite;
+    await flushPromises();
+    expect(catalog.fetchItemsFullData.mock.calls.length).toBe(loads + 1);
+    expect(wrapper.find('#ammo-stats').exists()).toBe(true);
+  } finally {
+    wrapper.unmount();
+    catalog.itemsFullLoaded = true;
+  }
+});
