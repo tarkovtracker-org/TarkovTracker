@@ -1,5 +1,5 @@
 <template>
-  <div id="skills" class="scroll-mt-16">
+  <div id="skills" class="scroll-mt-32 lg:scroll-mt-24">
     <GenericCard
       icon="mdi-brain"
       icon-color="info"
@@ -85,7 +85,22 @@
               {{ $t('settings.skills.reset_all') }}
             </UButton>
           </div>
-          <div v-if="visibleSkills.length > 0" class="@container space-y-5">
+          <UButton
+            v-if="canPreview"
+            color="neutral"
+            variant="soft"
+            :icon="expanded ? 'i-mdi-chevron-up' : 'i-mdi-chevron-down'"
+            :aria-expanded="expanded"
+            aria-controls="skill-rows"
+            @click="expanded = !expanded"
+          >
+            {{
+              expanded
+                ? $t('settings.skills.show_less')
+                : $t('settings.skills.show_all', { count: allGameSkills.length })
+            }}
+          </UButton>
+          <div v-if="visibleSkills.length > 0" id="skill-rows" class="@container space-y-5">
             <div v-for="group in skillGroups" :key="group.category ?? 'all'">
               <h3
                 v-if="group.label"
@@ -252,13 +267,28 @@
       value.toLocaleLowerCase().includes(query)
     );
   };
-  const visibleSkills = computed(() =>
+  const matchedSkills = computed(() =>
     allGameSkills.value.filter(
       (skill) =>
         skill.key === editingSkillKey.value ||
         (FILTER_PREDICATES[skillFilter.value](skill) && matchesSearch(skill))
     )
   );
+  const previewCount = 4;
+  const expanded = ref(false);
+  const canPreview = computed(
+    () =>
+      skillFilter.value === 'all' &&
+      !normalizedSearch.value &&
+      allGameSkills.value.length > previewCount
+  );
+  const visibleSkills = computed(() => {
+    if (!canPreview.value || expanded.value) return matchedSkills.value;
+    // Keep a focused editor mounted if late quest metadata changes priority order.
+    return matchedSkills.value.filter(
+      (skill, index) => index < previewCount || skill.key === editingSkillKey.value
+    );
+  });
   const skillGroups = computed<SkillGroup[]>(() => {
     if (skillSortMode.value !== 'ingame') {
       return [{ category: null, skills: visibleSkills.value }];
@@ -446,7 +476,8 @@
     return skillCalculation.getSkillMetadata(skillQuery);
   };
   const revealSkillCard = async (skillKey: string): Promise<HTMLElement | null> => {
-    if (!visibleSkills.value.some((skill) => skill.key === skillKey)) {
+    expanded.value = true;
+    if (!matchedSkills.value.some((skill) => skill.key === skillKey)) {
       clearFilters();
       await nextTick();
     }

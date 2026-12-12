@@ -226,7 +226,7 @@ describe('DeviceDataCard', () => {
     user.id = null;
     user.loggedIn = false;
     const wrapper = await mountCard();
-    expect(wrapper.get('[data-testid="device-data-remove"]').attributes('disabled')).toBeDefined();
+    expect(wrapper.find('[data-testid="device-data-remove"]').exists()).toBe(false);
   });
   it('reports a storage cleanup failure instead of claiming removal succeeded', async () => {
     deviceData.removeAccountDeviceData.mockReturnValue(false);
@@ -312,7 +312,7 @@ describe('DeviceDataCard', () => {
     await wrapper.get('[data-testid="device-data-remove"]').trigger('click');
     await wrapper.get('[data-testid="device-data-confirm"]').trigger('click');
     await flushPromises();
-    expect(wrapper.get('[data-testid="device-data-remove"]').attributes('disabled')).toBeDefined();
+    expect(wrapper.find('[data-testid="device-data-remove"]').exists()).toBe(false);
     expect(wrapper.find('[data-testid="device-data-remove-incomplete"]').exists()).toBe(true);
     toastAdd.mockClear();
     // The retry runs the real owner-scoped removal for the captured owner, not the signed-in one.

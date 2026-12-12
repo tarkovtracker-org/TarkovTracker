@@ -2824,16 +2824,16 @@
     "locale_loading": "Loading language and game data…",
     "locale_failed": "Language could not be loaded. Please try again.",
     "locale_cooldown": "Wait {seconds}s before loading another language. Cached languages are available now.",
-    "page_description": "Manage your account, game progression, and application preferences.",
+    "jump_to": "Jump to",
+    "find_setting": "Find a setting",
+    "account_login": "Log in for profile sharing, Discord linking and account settings.",
     "tabs": {
       "progression": "Progression",
       "imports": "Imports"
     },
     "tab_groups": {
-      "game_progress": "Game Progress",
-      "app": "App",
-      "data": "Data",
-      "account": "Account",
+      "game_app": "Game & app",
+      "data_account": "Data & account",
       "tools_integrations": "Tools & Integrations"
     },
     "account": {
@@ -2859,6 +2859,7 @@
     },
     "general": {
       "privacy_mode": "Privacy Mode",
+      "privacy_login": "Log in to hide sensitive details while streaming.",
       "privacy_mode_hint": "Hides sensitive information while you're streaming."
     },
     "appearance": {
@@ -3114,7 +3115,6 @@
       "member_since_label": "Member since",
       "account_id_label": "Account ID",
       "account_deletion_title": "Account Deletion",
-      "login_required_delete": "Log in to delete your account",
       "show_username": "Show username",
       "hide_username": "Hide username",
       "show_email": "Show email",
@@ -3251,9 +3251,9 @@
       "summary_description_manual": "{count} requirement(s) still need manual in-game verification."
     },
     "display_name": {
-      "explanation": "Your display name is shown to teammates and in the navigation. Each game mode (PvP, PvE, Seasonal PvP) has a separate display name. The panel for your currently active mode is highlighted.",
+      "explanation": "Choose a name for each mode. Teammates see it in the tracker.",
       "label": "Display Name",
-      "placeholder": "Enter your display name...",
+      "placeholder": "Display name",
       "save": "Save",
       "empty_error": "Display name cannot be empty",
       "max_error": "Display name cannot exceed {max} characters",
@@ -3262,6 +3262,7 @@
       "save_failed_title": "Save Failed",
       "save_failed_description": "Failed to save display name. Please try again.",
       "active_mode": "Active",
+      "editions_unavailable": "Game editions are unavailable right now.",
       "game_edition_hint": "Select the game edition you own so tracking matches your available content."
     },
     "faction": {
@@ -3282,6 +3283,8 @@
     "skills": {
       "title": "Skills Management",
       "intro": "Levels from completed quests are added automatically. Enter your in-game level (0-{max}) to override it.",
+      "show_all": "Show all {count} skills",
+      "show_less": "Show fewer skills",
       "no_skills": "No skills found in game data.",
       "no_matches": "No skills match your search or filter.",
       "clear_filters": "Clear filters",

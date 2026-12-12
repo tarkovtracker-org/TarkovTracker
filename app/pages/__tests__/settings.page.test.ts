@@ -92,6 +92,7 @@ vi.mock('vue-i18n', async (importOriginal) => ({
   }),
 }));
 const defaultGlobalStubs = {
+  SettingsFinder: true,
   AppPreferencesCard: { template: '<div data-testid="app-preferences-card" />' },
   AccountDeletionCard: { template: '<div data-testid="account-deletion-card" />' },
   ApiTokensCard: { template: '<div data-testid="api-tokens-card" />' },
@@ -124,6 +125,12 @@ const defaultGlobalStubs = {
   MapSettingsCard: { template: '<div data-testid="map-settings-card" />' },
   PlayerLevelField: { template: '<div data-testid="player-level-field" />' },
   PrestigeCard: { template: '<div data-testid="prestige-card" />' },
+  LoginRequiredAlert: {
+    props: ['redirectPath'],
+    template: '<a data-testid="login" :href="redirectPath" />',
+  },
+  DiscordLinkCard: { template: '<div data-testid="discord" />' },
+  DeviceDataCard: { template: '<div data-testid="device-data" />' },
   ProfileSharingCard: { template: '<div data-testid="profile-sharing-card" />' },
   ResetProgressCard: { template: '<div data-testid="reset-progress-card" />' },
   SkillsCard: { template: '<div id="skills" data-testid="skills-card" />' },
@@ -193,56 +200,60 @@ describe('settings page', () => {
   });
   const globalConfig = {
     stubs: defaultGlobalStubs,
-    mocks: { $t: (key: string, fallback?: string) => fallback ?? key },
+    mocks: {
+      $supabase: {
+        get user() {
+          return { loggedIn: mockState.isLoggedIn, id: mockState.isLoggedIn ? 'user' : null };
+        },
+      },
+      $t: (key: string, fallback?: string) => fallback ?? key,
+    },
   };
   it.each([
-    { hash: '#preferences', mobile: true, expected: 'tab' },
-    { hash: '#settings-preferences', mobile: true, expected: 'tab' },
-    { hash: '#preferences', mobile: false, expected: 'panel' },
-    { hash: '#skills', mobile: true, expected: 'panel' },
-    { hash: '#settings-skills', mobile: true, expected: 'panel' },
-    { hash: '#keybinds', mobile: true, expected: 'panel' },
-  ])('scrolls $hash to $expected when mobile=$mobile', async ({ hash, mobile, expected }) => {
-    configureMockState({ routeHash: hash });
-    const tab = document.createElement('button');
-    tab.setAttribute('role', 'tab');
-    const panel = document.createElement('section');
-    const scrollTab = vi.fn();
-    const scrollPanel = vi.fn();
-    tab.scrollIntoView = scrollTab;
-    panel.scrollIntoView = scrollPanel;
-    vi.spyOn(tab, 'getClientRects').mockReturnValue({ length: mobile ? 1 : 0 } as DOMRectList);
-    const querySelector = document.querySelector.bind(document);
-    vi.spyOn(document, 'querySelector').mockImplementation((selector) =>
-      selector === '#settings-tabs [role="tab"][data-state="active"]'
-        ? tab
-        : querySelector(selector)
-    );
-    vi.spyOn(document, 'getElementById').mockReturnValue(panel);
-    const frames: FrameRequestCallback[] = [];
-    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
-      frames.push(callback);
-      return frames.length;
-    });
-    const wrapper = await mountSuspended(SettingsPage, { global: globalConfig });
-    await nextTick();
-    const selectedScroll = expected === 'tab' ? scrollTab : scrollPanel;
-    const otherScroll = expected === 'tab' ? scrollPanel : scrollTab;
-    const options = {
-      behavior: 'instant',
-      block: 'start',
-      inline: 'nearest',
-    };
-    expect(selectedScroll).toHaveBeenCalledWith(options);
-    expect(selectedScroll).toHaveBeenCalledTimes(1);
-    // Re-assert the mobile tab's position after Nuxt scrolls to the panel.
-    vi.spyOn(tab, 'isConnected', 'get').mockReturnValue(true);
-    frames.splice(0).forEach((callback) => callback(0));
-    expect(selectedScroll).toHaveBeenCalledTimes(expected === 'tab' ? 2 : 1);
-    expect(selectedScroll).toHaveBeenLastCalledWith(options);
-    expect(otherScroll).not.toHaveBeenCalled();
-    wrapper.unmount();
-  });
+    { hash: '#preferences', mobile: true },
+    { hash: '#settings-preferences', mobile: true },
+    { hash: '#preferences', mobile: false },
+    { hash: '#skills', mobile: true },
+    { hash: '#settings-skills', mobile: true },
+    { hash: '#keybinds', mobile: true },
+  ])(
+    'scrolls to $hash and reveals the sticky tab when mobile=$mobile',
+    async ({ hash, mobile }) => {
+      configureMockState({ routeHash: hash });
+      const tab = document.createElement('button');
+      tab.setAttribute('role', 'tab');
+      const panel = document.createElement('section');
+      const scrollTab = vi.fn();
+      const scrollPanel = vi.fn();
+      tab.scrollIntoView = scrollTab;
+      panel.scrollIntoView = scrollPanel;
+      vi.spyOn(tab, 'getClientRects').mockReturnValue({ length: mobile ? 1 : 0 } as DOMRectList);
+      const querySelector = document.querySelector.bind(document);
+      vi.spyOn(document, 'querySelector').mockImplementation((selector) =>
+        selector === '#settings-tabs [role="tab"][data-state="active"]'
+          ? tab
+          : querySelector(selector)
+      );
+      vi.spyOn(document, 'getElementById').mockReturnValue(panel);
+      const wrapper = await mountSuspended(SettingsPage, { global: globalConfig });
+      await nextTick();
+      expect(scrollPanel).toHaveBeenCalledWith({
+        behavior: 'instant',
+        block: 'start',
+        inline: 'nearest',
+      });
+      if (mobile) {
+        expect(scrollTab).toHaveBeenCalledWith({
+          behavior: 'instant',
+          block: 'nearest',
+          inline: 'nearest',
+        });
+      } else {
+        expect(scrollTab).not.toHaveBeenCalled();
+      }
+      wrapper.unmount();
+    }
+  );
   it('renders settings layout', async () => {
     const wrapper = await mountSuspended(SettingsPage, {
       global: globalConfig,
@@ -377,7 +388,7 @@ describe('settings page', () => {
       expect(wrapper.find('[data-testid="app-preferences-card"]').exists()).toBe(true);
     });
     it('opens the account tab from the route hash without remounting', async () => {
-      configureMockState({ routeHash: '#account' });
+      configureMockState({ routeHash: '#account', isLoggedIn: true });
       const wrapper = await mountSuspended(SettingsPage, {
         global: globalConfig,
       });
@@ -403,7 +414,7 @@ describe('settings page', () => {
       });
     });
     it('opens the account tab from the account route without a hash', async () => {
-      configureMockState({ routePath: '/account' });
+      configureMockState({ routePath: '/account', isLoggedIn: true });
       const wrapper = await mountSuspended(SettingsPage, {
         global: globalConfig,
       });
@@ -412,14 +423,38 @@ describe('settings page', () => {
       expect(wrapper.find('[data-testid="account-deletion-card"]').exists()).toBe(true);
       expect(wrapper.find('#progression').exists()).toBe(false);
     });
+    it('offers one account sign-in and retains device cleanup recovery for guests', async () => {
+      configureMockState({ routeHash: '#account' });
+      const wrapper = await mountSuspended(SettingsPage, { global: globalConfig });
+      expect(wrapper.findAll('[data-testid="login"]')).toHaveLength(1);
+      expect(wrapper.get('[data-testid="login"]').attributes('href')).toBe('/settings#account');
+      expect(wrapper.find('[data-testid="profile-sharing-card"]').exists()).toBe(false);
+      expect(wrapper.find('[data-testid="discord"]').exists()).toBe(false);
+      expect(wrapper.find('[data-testid="device-data"]').exists()).toBe(true);
+    });
+    it.each([
+      ['#task-display', 'preferences'],
+      ['#map-settings', 'preferences'],
+      ['#reset-progress', 'progression'],
+      ['#eft-logs', 'imports'],
+    ])('opens the parent panel for %s', async (routeHash, panel) => {
+      configureMockState({ routeHash });
+      const wrapper = await mountSuspended(SettingsPage, { global: globalConfig });
+      expect(wrapper.find('section[role="tabpanel"]').attributes('id')).toBe(panel);
+      if (panel !== 'imports')
+        expect(
+          wrapper
+            .get('#' + panel)
+            .find(routeHash)
+            .exists()
+        ).toBe(true);
+    });
     it('groups desktop settings tabs and keeps mobile tabs in priority order', async () => {
       const wrapper = await mountSuspended(SettingsPage, {
         global: globalConfig,
       });
-      expect(wrapper.text()).toContain('settings.tab_groups.game_progress');
-      expect(wrapper.text()).toContain('settings.tab_groups.app');
-      expect(wrapper.text()).toContain('settings.tab_groups.data');
-      expect(wrapper.text()).toContain('settings.tab_groups.account');
+      expect(wrapper.text()).toContain('settings.tab_groups.game_app');
+      expect(wrapper.text()).toContain('settings.tab_groups.data_account');
       expect(wrapper.text()).toContain('settings.tab_groups.tools_integrations');
       expect(wrapper.findAll('[data-testid="tabs"] button').map((button) => button.text())).toEqual(
         [
