@@ -25,6 +25,8 @@ describe('nuxt.config CSP', () => {
       leaderboardBaseUrl: 'https://leaderboards.example.com/public',
     });
     expect(getDirectiveSources(csp, 'connect-src')).toContain('https://leaderboards.example.com');
+    expect(getDirectiveSources(csp, 'worker-src')).toContain("'self'");
+    expect(getDirectiveSources(csp, 'manifest-src')).toEqual(["'self'"]);
     expect(getConnectSrcSources()).not.toContain('https://leaderboards.example.com');
   });
   it('includes runtime backend origins in connect-src', () => {
