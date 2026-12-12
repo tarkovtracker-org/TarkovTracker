@@ -33,6 +33,48 @@ async function expectHitTarget(control) {
     )
     .toBe(true);
 }
+async function checkMapHeader(page) {
+  const title = page.getByTestId('map-panel-toggle');
+  const chevron = page.getByTestId('map-collapse-toggle');
+  const clock = page.getByTestId('map-raid-clock');
+  await expectHitTarget(title);
+  await expectHitTarget(chevron);
+  await expectHitTarget(clock);
+  // Read both rectangles in one frame while the map is still loading and scrolling.
+  const [titleBox, clockBox] = await title
+    .or(clock)
+    .evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect().toJSON()));
+  expect(areSeparate(titleBox, clockBox)).toBe(true);
+  const times = clock.getByText(/^\d{2}:\d{2}:\d{2}$/);
+  await expect(times).toHaveCount(2);
+  for (const time of await times.all()) await expect(time).toBeVisible();
+  await title.click();
+  await expect(chevron).toHaveAttribute('aria-expanded', 'false');
+  await expectHitTarget(title);
+  await title.click();
+  await expect(chevron).toHaveAttribute('aria-expanded', 'true');
+  await chevron.click();
+  await expect(title).toHaveAttribute('aria-expanded', 'false');
+  await chevron.click();
+  await expect(title).toHaveAttribute('aria-expanded', 'true');
+}
+test('The map title and both raid times stay reachable at phone and desktop widths', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${origin}/tasks/maps`);
+  await page.getByTestId('map-hint-dismiss').click();
+  for (const name of ['Ground Zero', 'Streets of Tarkov']) {
+    const title = page.getByTestId('map-panel-toggle');
+    if (name !== 'Ground Zero')
+      await page.getByTestId('task-map-picker').getByText(name, { exact: true }).click();
+    await expect(title).toHaveText(name);
+    for (const width of [390, 320, 1280]) {
+      await page.setViewportSize({ width, height: 844 });
+      await checkMapHeader(page);
+    }
+  }
+});
 test('Transit locations toggle independently in inline and fullscreen maps', async ({ page }) => {
   await page.goto(`${origin}/tasks/maps`);
   const inline = page
