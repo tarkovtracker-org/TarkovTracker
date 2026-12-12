@@ -7,76 +7,28 @@
     title-classes="text-lg font-semibold"
   >
     <template #content>
-      <div class="space-y-5 px-4 py-4">
-        <section class="space-y-3">
-          <div class="flex items-center gap-2">
-            <p class="text-surface-200 text-sm font-semibold">
-              {{ $t('settings.display_name.label') }}
-            </p>
-            <UTooltip :text="$t('settings.display_name.explanation')">
-              <UIcon name="i-mdi-information" class="text-surface-400 h-4 w-4" />
-            </UTooltip>
-          </div>
-          <div class="grid gap-3 lg:auto-cols-fr lg:grid-flow-col">
-            <form
-              v-for="mode in TRACKING_GAME_MODES"
-              :key="mode"
-              class="rounded-xl border p-3"
-              :class="getModePanelClass(mode)"
-              @submit.prevent="saveDisplayName(mode)"
-            >
-              <div class="space-y-3">
-                <div class="flex items-center justify-between gap-3">
-                  <label
-                    :for="getDisplayNameInputId(mode)"
-                    class="inline-flex rounded-md border px-2 py-1 text-xs font-semibold tracking-[0.18em] uppercase"
-                    :class="getModeBadgeClass(mode)"
-                  >
-                    {{ getModeLabel(mode) }}
-                  </label>
-                  <UBadge
-                    v-if="currentGameMode === mode"
-                    :color="getModeColor(mode)"
-                    variant="soft"
-                    size="xs"
-                  >
-                    {{ $t('settings.display_name.active_mode', 'Active') }}
-                  </UBadge>
-                </div>
-                <UFormField
-                  :name="`${mode}-display-name`"
-                  :error="getInlineDisplayNameError(mode)"
-                  class="space-y-0"
-                >
-                  <div class="flex flex-wrap items-start gap-2.5">
-                    <UInput
-                      :id="getDisplayNameInputId(mode)"
-                      v-model="localDisplayNames[mode]"
-                      :maxlength="DISPLAY_NAME_MAX_LENGTH"
-                      :placeholder="$t('settings.display_name.placeholder')"
-                      :name="`${mode}-display-name`"
-                      class="w-full sm:w-56"
-                    />
-                    <UButton
-                      type="submit"
-                      icon="i-mdi-check"
-                      :color="getModeColor(mode)"
-                      variant="soft"
-                      size="sm"
-                      class="min-w-24"
-                      :disabled="!hasDisplayNameChanges(mode)"
-                      :aria-label="$t('settings.display_name.save')"
-                    >
-                      {{ $t('settings.display_name.save') }}
-                    </UButton>
-                  </div>
-                </UFormField>
-              </div>
-            </form>
+      <div class="@container px-4">
+        <section aria-labelledby="settings-active-mode" class="space-y-3 py-4">
+          <h3
+            id="settings-active-mode"
+            class="text-surface-200 flex flex-wrap items-baseline gap-x-2 text-sm font-semibold"
+          >
+            {{ $t('settings.active_mode') }}
+            <span class="text-surface-400 text-xs font-normal">
+              {{ $t(getGameModeLabel(currentGameMode)) }}
+            </span>
+          </h3>
+          <div class="grid grid-cols-1 items-start gap-4 @min-[30rem]:grid-cols-2">
+            <div class="space-y-2">
+              <p class="text-surface-200 text-sm font-medium">
+                {{ $t('settings.faction.title', 'Faction') }}
+              </p>
+              <FactionPicker v-model="faction" :disabled="dataLoading" class="max-w-50" />
+            </div>
+            <PlayerLevelField />
           </div>
         </section>
-        <div class="h-px bg-white/6" />
-        <section class="max-w-sm space-y-2">
+        <section class="border-line-subtle space-y-2 border-t py-4">
           <div class="flex items-center gap-2">
             <label
               :for="gameEditionInputId"
@@ -95,37 +47,94 @@
               <UIcon name="i-mdi-information" class="text-surface-400 h-4 w-4" />
             </UTooltip>
           </div>
+          <p
+            v-if="!gameEditionOptions.length"
+            role="status"
+            class="text-surface-400 flex min-h-9 items-center text-sm"
+          >
+            {{
+              metadataStore.loading || metadataStore.editionsLoading
+                ? $t('app_bar.loading')
+                : $t('settings.display_name.editions_unavailable')
+            }}
+          </p>
           <SelectMenuFixed
+            v-else
             :id="gameEditionInputId"
             v-model="selectedGameEdition"
             :items="gameEditionOptions"
             value-key="value"
-            class="w-full"
+            class="min-h-9 w-full max-w-sm"
           >
             <template #leading>
               <UIcon name="i-mdi-gift-open" class="text-surface-300 h-4 w-4" />
             </template>
           </SelectMenuFixed>
         </section>
-        <div class="h-px bg-white/6" />
-        <section aria-labelledby="settings-active-mode" class="space-y-3">
-          <h3
-            id="settings-active-mode"
-            class="text-surface-200 flex flex-wrap items-baseline gap-x-2 text-sm font-semibold"
-          >
-            {{ $t('settings.active_mode') }}
-            <span class="text-surface-400 text-xs font-normal">
-              {{ $t(getGameModeLabel(currentGameMode)) }}
-            </span>
-          </h3>
-          <div class="grid grid-cols-1 items-start gap-4 md:grid-cols-2">
-            <div class="space-y-2">
-              <p class="text-surface-200 text-sm font-medium">
-                {{ $t('settings.faction.title', 'Faction') }}
-              </p>
-              <FactionPicker v-model="faction" :disabled="dataLoading" class="max-w-50" />
-            </div>
-            <PlayerLevelField />
+        <section class="border-line-subtle space-y-3 border-t py-4">
+          <div>
+            <p class="text-surface-200 text-sm font-semibold">
+              {{ $t('settings.display_name.label') }}
+            </p>
+            <p class="text-surface-400 mt-1 text-xs">
+              {{ $t('settings.display_name.explanation') }}
+            </p>
+          </div>
+          <div class="grid gap-4 @min-[42rem]:grid-cols-2">
+            <form
+              v-for="mode in TRACKING_GAME_MODES"
+              :key="mode"
+              class="min-w-0"
+              @submit.prevent="saveDisplayName(mode)"
+            >
+              <div class="space-y-1.5">
+                <div class="flex items-center gap-2">
+                  <label
+                    :id="`display-name-mode-${mode}`"
+                    :for="getDisplayNameInputId(mode)"
+                    class="text-surface-200 text-sm font-medium"
+                  >
+                    {{ getModeLabel(mode) }}
+                  </label>
+                  <UBadge
+                    v-if="currentGameMode === mode"
+                    :color="getModeColor(mode)"
+                    variant="soft"
+                    size="xs"
+                  >
+                    {{ $t('settings.display_name.active_mode', 'Active') }}
+                  </UBadge>
+                </div>
+                <UFormField
+                  :name="`${mode}-display-name`"
+                  :error="getInlineDisplayNameError(mode)"
+                  class="space-y-0"
+                >
+                  <div class="flex flex-wrap items-center gap-2">
+                    <UInput
+                      :id="getDisplayNameInputId(mode)"
+                      v-model="localDisplayNames[mode]"
+                      :maxlength="DISPLAY_NAME_MAX_LENGTH"
+                      :placeholder="$t('settings.display_name.placeholder')"
+                      :name="`${mode}-display-name`"
+                      class="min-w-0 grow basis-32"
+                    />
+                    <UButton
+                      :id="`save-display-name-${mode}`"
+                      type="submit"
+                      icon="i-mdi-check"
+                      :color="getModeColor(mode)"
+                      variant="soft"
+                      size="sm"
+                      :disabled="!hasDisplayNameChanges(mode)"
+                      :aria-labelledby="`save-display-name-${mode} display-name-mode-${mode}`"
+                    >
+                      {{ $t('settings.display_name.save') }}
+                    </UButton>
+                  </div>
+                </UFormField>
+              </div>
+            </form>
           </div>
         </section>
       </div>
@@ -191,26 +200,6 @@
   const hasDisplayNameChanges = (mode: GameMode) => {
     const trimmed = localDisplayNames[mode].trim();
     return trimmed !== getStoredDisplayName(mode) && trimmed.length > 0;
-  };
-  const getModeBadgeClass = (mode: GameMode) => {
-    if (mode === GAME_MODES.PVE)
-      return 'border-pve-500/30 bg-pve-700/25 text-pve-200 light:border-pve-600/40 light:text-pve-900';
-    if (mode === GAME_MODES.SEASONAL) {
-      return 'border-warning-500/30 bg-warning-700/20 text-warning-200 light:border-warning-600/40 light:text-warning-900';
-    }
-    return 'border-pvp-500/30 bg-pvp-700/25 text-pvp-200 light:border-pvp-600/40 light:text-pvp-900';
-  };
-  const getModePanelClass = (mode: GameMode) => {
-    if (currentGameMode.value !== mode) {
-      return 'border-line-subtle bg-surface-950/40';
-    }
-    if (mode === GAME_MODES.PVE) {
-      return 'border-pve-500/30 bg-pve-950/15 ring-1 ring-pve-500/20';
-    }
-    if (mode === GAME_MODES.SEASONAL) {
-      return 'border-warning-500/30 bg-warning-950/15 ring-1 ring-warning-500/20';
-    }
-    return 'border-pvp-500/30 bg-pvp-950/15 ring-1 ring-pvp-500/20';
   };
   const saveDisplayName = (mode: GameMode) => {
     const validationError = getDisplayNameValidationError(mode);

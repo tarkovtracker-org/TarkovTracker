@@ -2,7 +2,7 @@
   <button
     type="button"
     role="switch"
-    class="text-primary-400 focus-visible:outline-primary-500 inline-flex min-h-11 min-w-11 items-center justify-center rounded-full p-1 transition-colors duration-200 focus-visible:outline-3 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+    class="focus-visible:outline-primary-500 inline-flex min-h-11 min-w-11 items-center justify-center rounded-full p-1 transition-colors duration-200 focus-visible:outline-3 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
     :aria-label="label"
     :aria-checked="modelValue"
     :disabled="disabled"
@@ -11,11 +11,12 @@
   >
     <span
       aria-hidden="true"
-      class="bg-surface-600 data-[state=checked]:bg-success-500 relative flex h-5 w-10 shrink-0 items-center rounded-full transition-colors duration-200"
+      class="relative flex h-5 w-10 shrink-0 items-center rounded-full transition-colors duration-200"
+      :class="disabled ? 'bg-switch-disabled' : modelValue ? 'bg-switch-on' : 'bg-switch-off'"
       :data-state="modelValue ? 'checked' : 'unchecked'"
     >
       <span
-        class="bg-default size-4.5 rounded-full shadow-lg transition-transform duration-200"
+        class="size-4.5 rounded-full bg-white shadow-lg transition-transform duration-200"
         :class="modelValue ? 'translate-x-4.5' : 'translate-x-0'"
       />
     </span>

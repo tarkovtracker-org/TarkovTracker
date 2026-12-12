@@ -608,7 +608,9 @@ describe('LeafletMap controls', () => {
     expect(row('pmc').attributes('aria-pressed')).toBe('true');
     const names = wrapper.get('[data-testid="map-layers-always-names"]');
     expect(names.attributes('aria-checked')).toBe('false');
+    expect(names.find('.bg-switch-off').exists()).toBe(true);
     await names.trigger('click');
+    expect(names.find('.bg-switch-on').exists()).toBe(true);
     expect(names.attributes('aria-checked')).toBe('true');
     expect(viewport.classes()).toContain('map-names-visible');
     expect(localStorage.getItem('map_always_show_names')).toBe('true');

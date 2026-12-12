@@ -213,6 +213,10 @@ Use Nuxt UI components first for standard controls: `UButton`, `UInput`, `UAlert
 `PageHeader` (one `h1`, optional description and actions) at the top of the page content column;
 the app bar does not repeat the page title.
 
+Use the shared switch colors for binary preferences. Green (`bg-switch-on`) means on, muted red
+(`bg-switch-off`) means off, and gray (`bg-switch-disabled`) means unavailable or saving. Keep the thumb
+position or an equivalent non-color cue visible. Let `USwitch` inherit its default color.
+
 For icon-only actions, use an icon and an accessible label. Do not use text-only rounded rectangles
 when a standard icon button is clearer.
 
