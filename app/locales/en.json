@@ -1071,6 +1071,7 @@
       "title": "In-raid position",
       "instructions": "Connect Tarkov’s Screenshots folder and use the in-game screenshot key to update your position.",
       "privacy": "TarkovTracker reads filenames and timestamps on this device. Your images stay in the folder.",
+      "screenshots_folder": "Screenshots folder",
       "choose_folder": "Choose screenshots folder",
       "choose_different_folder": "Choose a different folder",
       "remember_folder": "Remember this folder in this browser",
@@ -1088,7 +1089,7 @@
       "auto_switch_off": "Off",
       "auto_switch_raid_start": "When a raid starts",
       "auto_switch_screenshot": "When I take a screenshot",
-      "auto_switch_help": "Opens the raid map from Dashboard or Maps. Requires Live Log Sync; screenshot mode also needs the Screenshots folder.",
+      "auto_switch_help": "Opens the raid map from Dashboard or Maps. Requires Live Auto-Sync. Screenshot mode also needs the screenshot watcher.",
       "stop": "Stop tracking",
       "marker": "Your last screenshot position",
       "you": "You"
@@ -2855,7 +2856,7 @@
         "disable": "Turn off cleanup",
         "error": "Cleanup is off. TarkovTracker could not get write access or remove a screenshot. Position tracking is still on."
       },
-      "description": "Watch your Tarkov Screenshots folder to show your in-raid position and heading on maps, and optionally auto-switch maps with Live Log Sync.",
+      "description": "Watch your Tarkov Screenshots folder to show your in-raid position and heading on maps, and optionally auto-switch maps with Live Auto-Sync.",
       "default_path_label": "Default folder:"
     },
     "app_preferences": {

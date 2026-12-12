@@ -45,6 +45,7 @@
         color="neutral"
         variant="soft"
         icon="i-mdi-sync"
+        :loading="liveSync.remoteSyncPending"
         loading-auto
         @click="liveSync.syncNow()"
       >

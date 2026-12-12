@@ -30,6 +30,7 @@ const mockStore = reactive({
   enableLiveSync: vi.fn(async () => true),
   disableLiveSync: vi.fn(),
   resumeWithPermission: vi.fn(async () => true),
+  remoteSyncPending: false,
   syncNow: vi.fn(async () => true),
   selectPinnedAccount: vi.fn(async () => undefined),
 });
@@ -121,7 +122,8 @@ const createWrapper = (open = false) =>
         UBadge: { template: '<span><slot /></span>' },
         UButton: {
           props: ['disabled', 'loading'],
-          template: '<button :disabled="disabled" @click="$emit(\'click\')"><slot /></button>',
+          template:
+            '<button :disabled="disabled || loading" @click="$emit(\'click\')"><slot /></button>',
           emits: ['click'],
         },
         UFormField: { template: '<div><slot /></div>' },
@@ -153,6 +155,7 @@ describe('AppBarLogSyncIndicator', () => {
     mockStore.reviewReason = null;
     mockStore.rememberedFolderName = 'Logs';
     mockStore.liveSyncEnabled = true;
+    mockStore.remoteSyncPending = false;
     mockStore.pinnedAccountId = null;
     mockStore.detectedAccountIds = [];
     mockStore.recentUpdates = [];
@@ -251,6 +254,20 @@ describe('AppBarLogSyncIndicator', () => {
     const accountBtn = wrapper.findAll('button').find((b) => b.text().includes('Dysekt'))!;
     await accountBtn.trigger('click');
     expect(mockStore.selectPinnedAccount).toHaveBeenCalledWith('11111111');
+    wrapper.unmount();
+  });
+  it('keeps the sync button busy while another tab checks the logs', async () => {
+    mockStore.status = 'watching';
+    mockStore.remoteSyncPending = true;
+    const wrapper = createWrapper(true);
+    const button = wrapper.get('[data-testid="app-bar-log-sync-controls"] button');
+    expect(button.attributes('disabled')).toBeDefined();
+    mockStore.remoteSyncPending = false;
+    await wrapper.vm.$nextTick();
+    expect(button.attributes('disabled')).toBeUndefined();
+    expect(wrapper.get('[data-testid="app-bar-log-sync"]').attributes('data-status')).toBe(
+      'watching'
+    );
     wrapper.unmount();
   });
   it('keeps manual sync beside the auto-sync switch and usable when paused', async () => {

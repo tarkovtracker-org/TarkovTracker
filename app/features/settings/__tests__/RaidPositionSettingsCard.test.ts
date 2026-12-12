@@ -155,6 +155,7 @@ describe('RaidPositionSettingsCard', () => {
   });
   it('renders choose folder when unlinked and forwards watching controls when linked', async () => {
     const wrapper = createWrapper();
+    expect(wrapper.text()).toContain('maps.raid_position.screenshots_folder');
     await wrapper.get('[data-testid="app-bar-raid-position-choose"]').trigger('click');
     expect(mockSession.start).toHaveBeenCalledWith(true);
     raidState.watcherStatus = 'needs_permission';

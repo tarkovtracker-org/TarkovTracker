@@ -1,3 +1,4 @@
+import { useTimeout } from '@vueuse/core';
 import { defineStore } from 'pinia';
 import { useProgressImportBlocked, useProgressImportClaim } from '@/composables/useGameModeSwitch';
 import { useRaidServerEndpoint } from '@/composables/useRaidServerEndpoint';
@@ -109,6 +110,8 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
   const serverEndpoint = useRaidServerEndpoint(nuxtApp);
   let raidSessionName: string | null = null;
   const isLeaderTab = ref(false);
+  // A suspended leader may miss the request. Allow retry after two polling intervals.
+  const remoteSync = useTimeout(2 * POLL_INTERVAL_MS, { controls: true, immediate: false });
   const errorMessage = ref<string | null>(null);
   const supported = computed(() => folder.supported.value);
   const rememberedFolderName = computed(() => folder.directory.value?.name ?? null);
@@ -253,6 +256,7 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
     }
   }
   function stopWatching(): void {
+    remoteSync.stop();
     clearServerDetails();
     currentRaid.value = null;
     raidSessionName = null;
@@ -624,6 +628,7 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
     if (generation !== watchGeneration) return false;
     folder.reloadPrefs();
     if (!folder.prefs.value.liveSyncEnabled) return false;
+    remoteSync.stop();
     isLeaderTab.value = true;
     if (!pendingEvents.length && !savePending) createTailer();
     startObserverAndPolling(handle, generation);
@@ -675,6 +680,7 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
   }
   function mirrorLeaderState(message: Extract<BroadcastPayload, { type: 'state_sync' }>) {
     if (message.owner !== hydratedOwner || isLeaderTab.value) return;
+    remoteSync.stop();
     status.value = message.status;
     reviewReason.value = message.reviewReason;
     detectedAccountIds.value = message.detectedAccountIds;
@@ -848,6 +854,7 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
       return true;
     }
     if (folder.prefs.value.liveSyncEnabled && !isLeaderTab.value) {
+      remoteSync.start();
       publishControl('sync_requested');
       return true;
     }
@@ -880,6 +887,7 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
     recentUpdates,
     currentRaid,
     isLeaderTab,
+    remoteSyncPending: computed(() => remoteSync.isPending.value),
     errorMessage,
     folderBusy,
     folderError,

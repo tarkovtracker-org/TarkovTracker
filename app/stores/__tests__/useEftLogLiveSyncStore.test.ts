@@ -782,10 +782,14 @@ describe('useEftLogLiveSyncStore', () => {
       recentUpdates: [],
       currentRaid,
     };
+    await store.syncNow();
+    expect(store.remoteSyncPending).toBe(true);
     receive?.(new MessageEvent('message', { data: { ...mirrored, owner: 'different-user' } }));
+    expect(store.remoteSyncPending).toBe(true);
     expect(store.currentRaid).toBeNull();
     receive?.(new MessageEvent('message', { data: { ...mirrored, owner: null } }));
     expect(store.currentRaid).toEqual(currentRaid);
+    expect(store.remoteSyncPending).toBe(false);
     persistedPreferences = { ...DEFAULT_PREFS };
     receive?.(
       new MessageEvent('message', {
@@ -1025,6 +1029,16 @@ describe('useEftLogLiveSyncStore', () => {
     await store.hydrateOnStartup();
     expect(store.status).toBe('watching');
     expect(store.isLeaderTab).toBe(false);
-    expect(handle.values).not.toHaveBeenCalled();
+    vi.useFakeTimers();
+    try {
+      await store.syncNow();
+      expect(store.remoteSyncPending).toBe(true);
+      await vi.advanceTimersByTimeAsync(8_000);
+      expect(store.remoteSyncPending).toBe(false);
+      expect(store.status).toBe('watching');
+      expect(handle.values).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

@@ -6,7 +6,7 @@
         {{ t('maps.raid_position.title') }}
       </h3>
       <p v-else class="text-surface-400 min-w-0 truncate text-xs">
-        {{ session.rememberedFolder.value }}
+        {{ folderLabel }}
       </p>
       <UBadge :color="badgeColor" variant="subtle" size="xs">
         {{ statusLabel }}
@@ -133,7 +133,13 @@
   const badgeColor = computed(() => BADGE_COLORS[watcherStatus.value]);
   const statusLabel = computed(() => t(`app_bar.log_sync.status.${watcherStatus.value}`));
   const folderLabel = computed(
-    () => session.rememberedFolder.value ?? t('app_bar.log_sync.screenshots.manage_folder')
+    () =>
+      session.rememberedFolder.value ??
+      t(
+        embedded
+          ? 'maps.raid_position.screenshots_folder'
+          : 'app_bar.log_sync.screenshots.manage_folder'
+      )
   );
   const hasFolderError = computed(
     () => watcherStatus.value === 'error' || session.folderPickerError.value
