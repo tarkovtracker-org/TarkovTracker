@@ -21,7 +21,9 @@
               :ui="mobileTabsUi"
               @update:model-value="onTabChange"
             />
-            <nav
+            <div
+              role="tablist"
+              aria-orientation="vertical"
               class="bg-surface-900/85 border-line-subtle hidden w-full rounded-xl border p-1.5 shadow-sm lg:block"
               :aria-label="$t('common.settings')"
             >
@@ -30,7 +32,10 @@
                 :key="group.label"
                 :class="groupIndex > 0 ? 'border-surface-700/70 mt-2 border-t pt-2' : ''"
               >
-                <p class="text-surface-400 px-3 py-1.5 text-xs font-semibold uppercase">
+                <p
+                  aria-hidden="true"
+                  class="text-surface-400 px-3 py-1.5 text-xs font-semibold uppercase"
+                >
                   {{ group.label }}
                 </p>
                 <div class="space-y-1">
@@ -45,7 +50,15 @@
                         ? 'bg-primary-500/15 text-primary-300 light:text-primary-800 font-semibold'
                         : 'text-surface-300 hover:bg-surface-800/80 hover:text-surface-100'
                     "
+                    role="tab"
+                    :aria-controls="item.value"
+                    :aria-selected="activeTab === item.value"
+                    :tabindex="desktopTabIndex(item.value)"
                     :aria-current="activeTab === item.value ? 'page' : undefined"
+                    @keydown.up.prevent="moveDesktopTab($event, -1)"
+                    @keydown.down.prevent="moveDesktopTab($event, 1)"
+                    @keydown.home.prevent="moveDesktopTab($event, 'first')"
+                    @keydown.end.prevent="moveDesktopTab($event, 'last')"
                     @click="onTabChange(item.value)"
                   >
                     <UIcon :name="item.icon" class="h-4 w-4 shrink-0" />
@@ -53,7 +66,7 @@
                   </button>
                 </div>
               </div>
-            </nav>
+            </div>
           </aside>
           <div class="isolate min-w-0">
             <!-- Leave room for the fixed app bar and sticky mobile navigation. -->
@@ -394,6 +407,19 @@
     if (!element) return;
     element.tabIndex = -1;
     element.focus({ preventScroll: true });
+  };
+  const desktopTabIndex = (tab: SettingsTabId) => (activeTab.value === tab ? 0 : -1);
+  const edgeIndex = { first: 0, last: -1 } as const;
+  const moveDesktopTab = (event: KeyboardEvent, step: -1 | 1 | 'first' | 'last') => {
+    const current = event.currentTarget as HTMLButtonElement;
+    const list = current.closest('[role="tablist"]');
+    if (!list) return;
+    const tabs = Array.from(list.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
+    const index =
+      typeof step === 'number' ? (tabs.indexOf(current) + step) % tabs.length : edgeIndex[step];
+    const tab = tabs.at(index);
+    tab?.focus();
+    tab?.click();
   };
   const onTabChange = (value: string | number) => {
     if (!isSettingsTabId(value)) {

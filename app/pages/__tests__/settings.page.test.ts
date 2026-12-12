@@ -93,6 +93,7 @@ vi.mock('vue-i18n', async (importOriginal) => ({
 }));
 const defaultGlobalStubs = {
   SettingsFinder: true,
+  StreamerToolsPanel: true,
   AppPreferencesCard: { template: '<div data-testid="app-preferences-card" />' },
   AccountDeletionCard: { template: '<div data-testid="account-deletion-card" />' },
   ApiTokensCard: { template: '<div data-testid="api-tokens-card" />' },
@@ -448,6 +449,21 @@ describe('settings page', () => {
             .find(routeHash)
             .exists()
         ).toBe(true);
+    });
+    it('moves the desktop tab stop across groups and wraps at the ends', async () => {
+      const wrapper = await mountSuspended(SettingsPage, { global: globalConfig });
+      const nav = wrapper.get('[role="tablist"][aria-orientation="vertical"]');
+      const first = nav.get('[data-testid="desktop-tab-progression"]');
+      expect(first.attributes('aria-selected')).toBe('true');
+      expect(first.attributes('aria-controls')).toBe('progression');
+      await first.trigger('keydown', { key: 'ArrowUp' });
+      const last = nav.get('[data-testid="desktop-tab-streamer-tools"]');
+      expect(last.attributes('aria-selected')).toBe('true');
+      expect(first.attributes('tabindex')).toBe('-1');
+      expect(nav.findAll('[role="tab"][tabindex="0"]')).toHaveLength(1);
+      await last.trigger('keydown', { key: 'ArrowDown' });
+      expect(first.attributes('aria-selected')).toBe('true');
+      expect(mockFns.routerReplace).toHaveBeenLastCalledWith({ hash: '#progression', query: {} });
     });
     it('groups desktop settings tabs and keeps mobile tabs in priority order', async () => {
       const wrapper = await mountSuspended(SettingsPage, {
