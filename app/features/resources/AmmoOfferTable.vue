@@ -1,8 +1,7 @@
 <template>
-  <h2 class="text-lg font-semibold">{{ t('page.ammo.table') }}</h2>
+  <h2 id="ammo-offers-heading" class="text-lg font-semibold">{{ t('page.ammo.table') }}</h2>
   <div class="border-line overflow-x-auto rounded-xl border">
-    <table class="w-full text-right text-sm tabular-nums">
-      <caption class="sr-only">{{ t('page.ammo.table') }}</caption>
+    <table aria-labelledby="ammo-offers-heading" class="w-full text-right text-sm tabular-nums">
       <thead class="bg-surface-800">
         <tr>
           <th
