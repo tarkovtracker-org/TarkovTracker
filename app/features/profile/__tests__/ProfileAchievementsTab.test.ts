@@ -31,12 +31,12 @@ const achievements = ref([first, second]);
 vi.mock('@/composables/useAchievements', () => ({
   useAchievements: () => ({ achievements, status, refresh }),
 }));
-function render(readOnly = false) {
+function render(readOnly = false, inactive = false) {
   return mount(ProfileAchievementsTab, {
     props: {
       mode: 'pvp',
       readOnly,
-      inactive: readOnly,
+      inactive,
       progress: { [first.id]: { complete: true, timestamp: 1 } },
     },
     global: {
@@ -60,6 +60,8 @@ it('links the title and alternate icon separately and shows only supplied player
   const wrapper = render();
   const rows = wrapper.findAll('li');
   expect(rows).toHaveLength(2);
+  expect(rows[0]!.get('img[width="56"]').attributes('src')).toBe(first.imageLink);
+  expect(rows[1]!.find('[name="i-mdi-trophy-outline"]').exists()).toBe(true);
   expect(rows[0]!.get('h3 a').attributes('href')).toBe(first.wikiLink);
   expect(rows[0]!.get('h3 a').text()).toBe(first.name);
   expect(rows[0]!.get('h3 a:last-child').attributes('href')).toBe(first.devLink);
@@ -81,13 +83,17 @@ it('combines status and description search without changing the overall total', 
   await wrapper.get('li button').trigger('click');
   expect(wrapper.emitted('change')).toEqual([[first.id, false]]);
 });
-it('blocks changes from disabled checkboxes even if the child emits', () => {
-  const wrapper = render(true);
-  const checkbox = wrapper.getComponent({ name: 'UCheckbox' });
-  expect(checkbox.props('disabled')).toBe(true);
-  checkbox.vm.$emit('update:modelValue', false);
-  expect(wrapper.emitted('change')).toBeUndefined();
-});
+it.each([true, false])(
+  'blocks edits and explains only inactive modes (inactive=%s)',
+  (inactive) => {
+    const wrapper = render(true, inactive);
+    expect(wrapper.text().includes('page.profile.achievement_mode')).toBe(inactive);
+    const checkbox = wrapper.getComponent({ name: 'UCheckbox' });
+    expect(checkbox.props('disabled')).toBe(true);
+    checkbox.vm.$emit('update:modelValue', false);
+    expect(wrapper.emitted('change')).toBeUndefined();
+  }
+);
 it('distinguishes loading and failure and allows a retry', async () => {
   const saved = achievements.value;
   try {
