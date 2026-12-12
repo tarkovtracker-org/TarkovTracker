@@ -19,7 +19,8 @@ as does the unsharded `test:coverage` run. The `Test (shard N/6)` check names an
 are contract: the trusted queue and main reuse policies require every name in
 `FULL_VALIDATION_JOBS` (`scripts/preview/queue-reuse.mjs`) to have succeeded, and
 `scripts/workflow-tests/queue-reuse.mjs` and `workflow-test-selection.mjs` assert the matrix and the
-command. Branch rules require the aggregate gate checks (`CI Result`, `Preview Result`, and`nfor the queue `Review Admission`), not individual shard checks.
+command. Branch rules require the aggregate gate checks (`CI Result`, `Preview Result`, and
+for the queue `Review Admission`), not individual shard checks.
 
 A component loaded through `defineAsyncComponent` starts its dynamic import when Vue first renders
 it. A test-harness `stub` replaces what renders but does not cancel that loader, so a real module
