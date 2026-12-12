@@ -479,6 +479,7 @@ function fakeMutableState(options) {
     readyMergeAfter: options.readyMergeAfter ?? null,
     mergeTree: options.mergeTree ?? TREE,
     commits: firstOption(options.commits, {}),
+    mainComparison: options.mainComparison,
     mainSha: options.mainSha ?? BASE,
     run: runFixture(options.run),
     previewStatuses: firstOption(options.previewStatuses, []),
@@ -569,12 +570,21 @@ function repoEndpoints(state) {
       },
     },
     repos: {
-      compareCommits: async () => ({
-        data: {
-          ...queueDocsComparison(),
-          files: state.files.map((file) => ({ status: 'modified', ...file })),
-        },
-      }),
+      compareCommits: async ({ base, head }) => {
+        if (state.mainComparison) {
+          assert.deepEqual({ base, head }, { base: BASE, head: state.mainSha });
+        }
+        if (head === state.mainSha)
+          return {
+            data: state.mainComparison ?? { status: 'diverged' },
+          };
+        return {
+          data: {
+            ...queueDocsComparison(),
+            files: state.files.map((file) => ({ status: 'modified', ...file })),
+          },
+        };
+      },
       getCollaboratorPermissionLevel: async () => ({ data: { role_name: state.requesterRole } }),
       listPullRequestsAssociatedWithCommit: 'associated',
       listCommitStatusesForRef: 'statuses',
@@ -886,6 +896,58 @@ test('readiness dispatch cannot bypass stop, draft, fork or missing attempt prov
     assert.notEqual(result.decision.action, 'deploy');
   }
 });
+const readyInputs = { run_id: '900', authorization: 'readiness', ci_attempt: '1' };
+function advanceMain(state) {
+  state.mainSha = sha('e');
+  state.mainComparison = queueDocsComparison();
+}
+test('automatic readiness keeps a verified preview when main advances before planning', async (t) => {
+  const options = { mainSha: sha('e'), mainComparison: queueDocsComparison() };
+  const request = await plan(t, workflowRunContext(), options);
+  assert.equal(request.decision.action, 'request', request.decision.description);
+  const f = await plan(t, workflowDispatchContext(), { ...options, inputs: readyInputs });
+  assert.equal(f.decision.action, 'deploy', f.decision.description);
+  await verifyForDeploy({ ...f, context: workflowDispatchContext(), destination: tempDir(t) });
+});
+test('readiness rejects incomplete or inconsistent ancestry proof for an old base', async (t) => {
+  for (const mismatch of [
+    { status: 'diverged' },
+    { behind_by: 1 },
+    { merge_base_commit: undefined },
+    { base_commit: { sha: sha('7') } },
+  ]) {
+    const f = await plan(t, workflowRunContext(), {
+      mainSha: sha('e'),
+      mainComparison: { ...queueDocsComparison(), ...mismatch },
+    });
+    assert.equal(f.decision.action, 'fail');
+    assert.match(f.decision.description, /treeSha/);
+    assert.equal(f.state.dispatches.length, 0);
+  }
+});
+test('automatic readiness pins the tested merge through upload and smoke after main advances', async (t) => {
+  const context = workflowDispatchContext();
+  const f = await plan(t, context, { inputs: readyInputs });
+  assert.equal(f.decision.action, 'deploy');
+  advanceMain(f.state);
+  f.state.commits[MERGE] = { tree: { sha: TREE }, parents: [{ sha: BASE }, { sha: HEAD }] };
+  f.state.pull.merge_commit_sha = sha('9');
+  // The PR API may still report an intermediate revision after a second merge.
+  f.state.pull.base.sha = sha('7');
+  f.state.mergeTree = sha('8');
+  const manifest = await verifyForDeploy({ ...f, context, destination: tempDir(t) });
+  assert.equal(manifest.checkedOutSha, MERGE);
+  assert.equal(manifest.treeSha, TREE);
+  assert.equal(await lateResult(f, context, fakeCore()), 'success');
+});
+test('automatic readiness publishes a successful smoke when main advances after upload', async (t) => {
+  const context = workflowDispatchContext();
+  const f = await plan(t, context, { inputs: readyInputs });
+  await verifyForDeploy({ ...f, context, destination: tempDir(t) });
+  f.state.previewStatuses = [interimStatus(context.runId, 20)];
+  advanceMain(f.state);
+  assert.equal(await lateResult(f, context, fakeCore()), 'success');
+});
 test('readiness revalidates revocation and exact CI head/base immediately before upload', async (t) => {
   for (const mutate of [
     (s) => s.comments.push(previewRequestComment(2, '/preview stop')),
@@ -904,7 +966,7 @@ test('readiness revalidates revocation and exact CI head/base immediately before
       s.pull.base.sha = sha('e');
     },
     (s) => {
-      s.mainSha = sha('e');
+      s.mergeTree = sha('e');
     },
     (s) => {
       s.run.run_attempt = 2;
@@ -2258,11 +2320,13 @@ test('hourly reconciliation re-evaluates a head left pending on an unready test 
 for (const description of [
   'CI Result is still running.',
   'Waiting for CI Result on this revision.',
+  'PR base is no longer current main; rerun PR CI before requesting a preview.',
 ]) {
   test(`hourly reconciliation re-evaluates a head left pending on "${description}"`, async (t) => {
     const fake = fakeGithub(t, {
       previewStatuses: [{ id: 10, context: 'Preview Result', state: 'pending', description }],
     });
+    if (description.startsWith('PR base')) advanceMain(fake.state);
     await reconcileMissingPreviewStatuses({
       github: fake.github,
       context: scheduleContext(),
