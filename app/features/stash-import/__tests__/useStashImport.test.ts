@@ -11,10 +11,10 @@ import {
   noteRemoteProgressApplied,
 } from '@/stores/tarkov/acknowledgedModes';
 import { sanitizeOwnedProgressData } from '@/utils/progressSanitizers';
-import { createDeferred } from '@/utils/test-helpers';
 import type { NeededItemTaskObjective, TarkovItem } from '@/types/tarkov';
 import type { ObservedTotals } from '@/utils/stashScan/review';
 import type { Store } from 'pinia';
+import { createDeferred } from '#tests/test-helpers/createDeferred';
 const h = vi.hoisted(() => ({
   store: {} as unknown,
   controller: {} as unknown,

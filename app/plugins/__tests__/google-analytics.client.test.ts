@@ -3,8 +3,8 @@ import { mockNuxtImport } from '@nuxt/test-utils/runtime';
 import { flushPromises } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { computed, effectScope, ref } from 'vue';
-import { createDeferred } from '@/utils/test-helpers';
 import type { AnalyticsConsentState } from '@/composables/useAnalyticsConsent';
+import { createDeferred } from '#tests/test-helpers/createDeferred';
 const shouldEnableAnalyticsIntegrations = vi.fn(() => true);
 const runtimeConfig = {
   public: {

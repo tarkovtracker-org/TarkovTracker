@@ -3,7 +3,7 @@ import { mockNuxtImport } from '@nuxt/test-utils/runtime';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { effectScope, reactive } from 'vue';
 import { resolveSupportBanner } from '@/features/dashboard/supportBanner';
-import { createDeferred } from '@/utils/test-helpers';
+import { createDeferred } from '#tests/test-helpers/createDeferred';
 const userState = reactive({
   id: 'user-1',
   loggedIn: true,
