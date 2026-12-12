@@ -1,62 +1,80 @@
 <template>
-  <div class="bg-surface-800/70 flex flex-wrap items-end gap-x-4 gap-y-2 rounded-md px-3 py-2.5">
-    <label v-if="hasLoyalty" class="text-surface-200 grid gap-1 text-xs">
+  <div class="grid grid-cols-2 items-end gap-x-3 gap-y-2">
+    <label v-if="hasLoyalty" class="text-surface-200 grid min-w-0 gap-1 text-sm">
       {{ $t('page.dashboard.traders.loyalty_level') }}
       <select
-        :value="automaticLoyalty ? 'auto' : level"
+        :value="pending ?? level"
         class="bg-surface-900 border-surface-600 focus-visible:ring-primary-500 min-h-11 rounded-md border px-2 text-base focus-visible:ring-2 focus-visible:outline-none"
+        @keydown.esc="cancel"
         @change="updateLevel"
       >
-        <option value="auto">
-          {{
-            automaticLoyalty
-              ? $t('page.dashboard.traders.loyalty_auto_level', { level })
-              : $t('page.dashboard.traders.loyalty_auto')
-          }}
-        </option>
         <option v-for="option in loyaltyLevels" :key="option" :value="option">
           {{ $t('page.dashboard.traders.loyalty_short', { level: option }) }}
         </option>
       </select>
     </label>
-    <label v-if="hasReputation" class="text-surface-200 flex min-h-11 items-center gap-2 text-xs">
-      <input
-        type="checkbox"
-        class="accent-primary-500 size-4"
-        :checked="questReputationTracking"
-        @change="updateQuestReputationTracking"
-      />
-      {{ $t('page.dashboard.traders.track_quest_reputation') }}
-    </label>
-    <label v-if="hasReputation" class="text-surface-200 grid gap-1 text-xs">
+    <label v-if="hasReputation" class="text-surface-200 grid min-w-0 gap-1 text-sm">
       {{ $t(reputationLabelKey) }}
       <input
         v-model="draft"
         type="text"
         inputmode="decimal"
-        class="bg-surface-900 border-surface-600 focus-visible:ring-primary-500 aria-invalid:border-error-500 min-h-11 w-22 rounded-md border px-2 text-base tabular-nums focus-visible:ring-2 focus-visible:outline-none"
+        class="bg-surface-900 border-surface-600 focus-visible:ring-primary-500 aria-invalid:border-error-500 min-h-11 w-full min-w-0 rounded-md border px-2 text-base tabular-nums focus-visible:ring-2 focus-visible:outline-none"
         :aria-invalid="Boolean(error)"
-        :aria-describedby="requirementId"
+        :aria-describedby="error ? feedbackId : undefined"
+        @keydown.esc.prevent="discardDraft"
         @input="onReputationInput"
         @blur="commitReputation"
         @keydown.enter.prevent="($event.target as HTMLInputElement).blur()"
       />
     </label>
-    <span
-      v-if="hasReputation"
-      role="status"
-      class="text-surface-300 self-center text-xs"
-      :class="{ 'text-error-500': error }"
+    <TraderLoyaltyPrompt
+      v-if="pending !== null"
+      :pending="pending"
+      :minimum="minimum"
+      :reputation="reputation"
+      :needs-rep="needsRep"
+      :needs-pmc="needsPmc"
+      :required-pmc="tier?.requiredPlayerLevel"
+      :commerce="tier?.requiredCommerce"
+      :removals="removals"
+      @apply="applyLevel"
+      @cancel="cancel"
+    />
+    <div
+      v-else-if="hasLoyalty"
+      class="text-surface-300 col-span-full flex flex-wrap items-center gap-x-2 text-xs"
     >
-      {{ feedback }}
-    </span>
-    <p
-      v-if="requirement"
-      :id="requirementId"
-      class="text-surface-300 basis-full text-xs tabular-nums"
-    >
-      {{ requirement }}
-    </p>
+      <span>{{ loyaltyHint }}</span>
+      <button
+        v-if="!automaticLoyalty"
+        type="button"
+        data-resume
+        class="text-primary-400 light:text-primary-800 min-h-8 font-semibold hover:underline"
+        @click="resume"
+      >
+        {{ $t('page.dashboard.traders.resume_loyalty') }}
+      </button>
+    </div>
+    <div class="col-span-full flex flex-wrap items-center justify-between gap-x-2">
+      <label v-if="hasReputation" class="text-surface-200 flex min-h-11 items-center gap-2 text-xs">
+        <input
+          type="checkbox"
+          class="accent-primary-500 size-4"
+          :checked="questReputationTracking"
+          @change="updateQuestReputationTracking"
+        />
+        {{ $t('page.dashboard.traders.track_quest_reputation') }}
+      </label>
+      <span
+        :id="feedbackId"
+        role="status"
+        class="text-surface-300 text-xs"
+        :class="{ 'text-error-500': error }"
+      >
+        {{ feedback }}
+      </span>
+    </div>
   </div>
 </template>
 <script setup lang="ts">
@@ -65,8 +83,13 @@
     hasTraderReputation,
     traderReputationMinimum,
   } from '@/features/dashboard/traderStanding';
+  import TraderLoyaltyPrompt from '@/features/traders/TraderLoyaltyPrompt.vue';
   import { useTarkovStore } from '@/stores/useTarkov';
-  import { tracksQuestReputation, usesAutomaticTraderLoyalty } from '@/utils/traderProgress';
+  import {
+    earnedLoyalty,
+    tracksQuestReputation,
+    usesAutomaticTraderLoyalty,
+  } from '@/utils/traderProgress';
   import type { Trader } from '@/types/tarkov';
   const props = defineProps<{ trader: Trader }>();
   const { t } = useI18n({ useScope: 'global' });
@@ -88,30 +111,32 @@
       ? props.trader.levels.map((entry) => entry.level).toSorted((a, b) => a - b)
       : [1, 2, 3, 4]
   );
-  const minimumFor = (option: number) => traderReputationMinimum(props.trader, option);
-  const minimum = computed(() => minimumFor(level.value));
-  const nextLevel = computed(() =>
-    loyaltyLevels.value.find((option) => option > level.value && minimumFor(option) > minimum.value)
+  const feedbackId = useId();
+  const pending = ref<number | null>(null);
+  const tier = computed(() => props.trader.levels?.find((entry) => entry.level === pending.value));
+  const minimum = computed(() => traderReputationMinimum(props.trader, pending.value ?? 1));
+  const needsRep = computed(
+    () => hasReputation.value && reputation.value < minimum.value && (pending.value ?? 1) > 1
   );
-  const requirement = computed(() => {
-    if (!hasLoyalty.value) return '';
-    const hints = [];
-    if (minimum.value) {
-      hints.push(t('page.dashboard.traders.minimum_rep_hint', { value: minimum.value.toFixed(2) }));
-    }
-    if (nextLevel.value) {
-      hints.push(
-        t('page.dashboard.traders.next_rep_requirement', {
-          level: nextLevel.value,
-          value: minimumFor(nextLevel.value).toFixed(2),
-        })
-      );
-    }
-    return hints.join(' · ');
+  const needsPmc = computed(
+    () => (tier.value?.requiredPlayerLevel ?? 1) > tarkovStore.playerLevel()
+  );
+  const calculatedFor = (rep: number) =>
+    earnedLoyalty(props.trader, tarkovStore.playerLevel(), rep);
+  const calculated = computed(() => calculatedFor(reputation.value));
+  const loyaltyHint = computed(() => {
+    if (automaticLoyalty.value) return t('page.dashboard.traders.loyalty_calculated');
+    if (savedStanding.value?.resumeOnEligibility)
+      return t('page.dashboard.traders.loyalty_temporary', { level: level.value });
+    return t('page.dashboard.traders.loyalty_manual', { level: calculated.value });
   });
-  const requirementId = computed(() =>
-    requirement.value ? `dashboard-trader-requirement-${props.trader.id}` : undefined
+  const removals = computed(() =>
+    pending.value === null ? 0 : tarkovStore.previewTraderLevel(props.trader.id, pending.value)
   );
+  function cancel() {
+    pending.value = null;
+  }
+  watch([level, reputation, () => tarkovStore.playerLevel()], cancel);
   const draft = ref(reputation.value.toFixed(2));
   const draftBase = ref<number | null>(null);
   const error = ref(false);
@@ -131,14 +156,41 @@
     updated.value = false;
   }
   function onReputationInput() {
+    cancel();
     draftBase.value ??= reputation.value;
     clearFeedback();
   }
-  function updateLevel(event: Event) {
-    const next = (event.target as HTMLSelectElement).value;
+  function discardDraft() {
+    draftBase.value = null;
+    draft.value = reputation.value.toFixed(2);
     clearFeedback();
-    if (next === 'auto') tarkovStore.setTraderLoyaltyAuto(props.trader.id);
-    else tarkovStore.setTraderLevel(props.trader.id, Number(next));
+  }
+  function resume() {
+    cancel();
+    tarkovStore.setTraderLoyaltyAuto(props.trader.id);
+    updated.value = true;
+  }
+  const needsConfirmation = computed(() =>
+    Boolean(needsRep.value || needsPmc.value || tier.value?.requiredCommerce || removals.value)
+  );
+  function updateLevel(event: Event) {
+    clearFeedback();
+    const next = Number((event.target as HTMLSelectElement).value);
+    if (next === level.value) return cancel();
+    pending.value = next;
+    if (next === calculated.value) return resume();
+    if (needsConfirmation.value) return;
+    applyLevel(false);
+  }
+  function applyLevel(correct: boolean) {
+    const next = pending.value;
+    if (next === null) return;
+    const rep = correct ? minimum.value : reputation.value;
+    const earned = calculatedFor(rep);
+    if (correct) applyReputationEdit(rep, reputation.value);
+    if (next === earned) return resume();
+    tarkovStore.setTraderLevel(props.trader.id, next, next > earned);
+    cancel();
     updated.value = true;
   }
   function updateQuestReputationTracking(event: Event) {
@@ -152,7 +204,7 @@
     if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(normalized)) return null;
     const value = Number(normalized);
     if (!Number.isFinite(value)) return null;
-    return Number(Math.max(-10, Math.min(Math.max(10, minimum.value), value)).toFixed(2));
+    return Number(Math.max(-10, Math.min(10, value)).toFixed(2));
   }
   function commitReputation() {
     const base = draftBase.value;

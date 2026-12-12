@@ -507,6 +507,14 @@ export function previewBlockedHideoutTiers(
 ): string[] {
   return describeBlockedHideoutTiers(store, planned).map((detail) => detail.moduleId);
 }
+export function previewTraderLevel(store: TarkovStoreInstance, traderId: string, level: number) {
+  const context = buildHideoutEnforcementContext(store, {
+    moduleIds: [],
+    questIds: [],
+    traderLevels: { [traderId]: level },
+  });
+  return context ? resolveValidationResult(context, store.gameEdition).removedModules.size : 0;
+}
 export const enforceHideoutPrereqs = (store: TarkovStoreInstance): string[] => {
   const context = buildHideoutEnforcementContext(store);
   if (!context) return [];

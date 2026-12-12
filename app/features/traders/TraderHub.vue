@@ -46,22 +46,22 @@
       </div>
       <nav
         :aria-label="$t('common.traders')"
-        class="border-line flex items-end gap-4 border-b sm:gap-7"
+        class="bg-surface-900 border-line grid w-full grid-cols-3 gap-1 rounded-lg border p-1 shadow-sm"
       >
         <NuxtLink
           v-for="tab in tabs"
           :key="tab.path"
           :to="{ path: tab.path, query: tab.query }"
           :aria-current="currentPath === tab.path ? 'page' : undefined"
-          class="focus-visible:ring-primary-500 flex min-h-11 items-center gap-2 border-b-2 text-sm font-semibold focus-visible:ring-2"
+          class="focus-visible:ring-primary-500 flex min-h-11 min-w-0 items-center justify-center gap-2 rounded-md border px-1.5 py-1.5 text-center text-xs leading-tight font-semibold wrap-break-word transition-colors focus:outline-none focus-visible:ring-2 sm:px-3 sm:text-sm"
           :class="
             currentPath === tab.path
-              ? 'text-primary-400 light:text-primary-800 border-primary-500'
-              : 'text-surface-300 hover:text-surface-100 border-transparent'
+              ? 'border-primary-500/45 bg-primary-500/12 ring-primary-500/25 light:text-primary-700 text-white ring-1'
+              : 'text-surface-300 light:hover:text-surface-50 hover:border-line hover:bg-state-hover border-transparent hover:text-white'
           "
         >
-          <UIcon :name="tab.icon" class="hidden size-4 sm:block" />
-          {{ $t(tab.label) }}
+          <UIcon :name="tab.icon" class="hidden size-4 shrink-0 sm:block" aria-hidden="true" />
+          <span class="min-w-0">{{ $t(tab.label) }}</span>
         </NuxtLink>
       </nav>
       <TraderNextStep v-if="selected.unlock" :trader-id="selected.id" :unlock="selected.unlock">
@@ -117,7 +117,7 @@
       { path: '/traders', label: 'common.overview', icon: 'i-mdi-view-dashboard-outline', query },
       {
         path: TASK_ROUTE_PATHS.traders,
-        label: 'common.tasks',
+        label: 'page.traders.tasks_tab',
         icon: 'i-mdi-format-list-checks',
         query: { ...query, ...taskFilters.value },
       },

@@ -1,10 +1,5 @@
 <template>
-  <TraderNextStep
-    v-if="showStory"
-    :trader-id="preferences.getTaskTraderView"
-    story-only
-    class="mb-4"
-  />
+  <TraderNextStep v-if="showStory" :trader-id="preferences.getTaskTraderView" story-only />
 </template>
 <script setup lang="ts">
   import { usePreferencesStore } from '@/stores/usePreferences';

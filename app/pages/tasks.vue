@@ -18,6 +18,7 @@
           <TaskFilterBar
             v-show="!isNarrowGraphView"
             v-model:trader-ids="selectedTraderIds"
+            :compact-trader-view="compactTraderView"
             :is-search-active="hasSearchQuery"
             :active-status-view="effectiveTaskSecondaryView"
             :search-status-counts="searchStatusCounts"
@@ -610,7 +611,7 @@
   import { logger } from '@/utils/logger';
   import { getQueryString, queueQueryWrite } from '@/utils/routeHelpers';
   import { STORAGE_KEYS } from '@/utils/storageKeys';
-  import { resolveTaskRouteView } from '@/utils/taskRouteView';
+  import { isCompactTaskTraderPath, resolveTaskRouteView } from '@/utils/taskRouteView';
   import { buildTaskTypeFilterOptions, filterTasksByTypeSettings } from '@/utils/taskTypeFilters';
   import type { MapViewState } from '@/composables/useLeafletMap';
   import type { TaskActionPayload } from '@/composables/useTaskActions';
@@ -712,6 +713,7 @@
   });
   const selectedMapId = computed(() => selectedMapData.value?.id ?? null);
   const route = useRoute();
+  const compactTraderView = computed(() => isCompactTaskTraderPath(route.path));
   const raidPosition = import.meta.client ? useAppRaidPosition() : undefined;
   const mapRaidPosition = computed(() =>
     resolveTaskRouteView(route.path) === 'maps' ? raidPosition : undefined

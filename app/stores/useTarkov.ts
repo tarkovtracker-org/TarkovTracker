@@ -32,6 +32,7 @@ import {
 import {
   enforceHideoutPrereqs,
   notifyHideoutPrereqEnforcement,
+  previewTraderLevel,
 } from '@/stores/tarkov/hideoutPrereqs';
 import {
   clearActiveProgressStorage,
@@ -356,8 +357,16 @@ const tarkovActions = {
     const removedModules = enforceHideoutPrereqs(this);
     notifyHideoutPrereqEnforcement(removedModules.length);
   },
-  setTraderLevel(this: TarkovStoreInstance, traderId: string, level: number) {
-    actions.setTraderLevel.call(this, traderId, level);
+  previewTraderLevel(this: TarkovStoreInstance, traderId: string, level: number) {
+    return previewTraderLevel(this, traderId, level);
+  },
+  setTraderLevel(
+    this: TarkovStoreInstance,
+    traderId: string,
+    level: number,
+    resumeOnEligibility = false
+  ) {
+    actions.setTraderLevel.call(this, traderId, level, resumeOnEligibility);
     const removedModules = enforceHideoutPrereqs(this);
     notifyHideoutPrereqEnforcement(removedModules.length);
   },
@@ -611,6 +620,7 @@ const tarkovActions = {
   fetchPrestigeRuns(mode?: GameMode, limit?: number): Promise<PrestigeRunRecord[]>;
   deletePrestigeRun(runId: string, mode?: GameMode): Promise<void>;
   setTasksAndObjectivesUncompleted(taskIds: string[], objectiveIds: string[]): void;
+  previewTraderLevel(traderId: string, level: number): number;
   enforceHideoutPrereqsNow(): number;
 };
 export const useTarkovStore = defineStore('swapTarkov', {

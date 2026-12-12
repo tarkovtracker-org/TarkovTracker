@@ -70,7 +70,7 @@
       </div>
     </div>
     <div
-      v-if="isGraphView && traders.length > 0"
+      v-if="showTraderPicker && traders.length > 0"
       class="w-full scrollbar-thin overflow-x-auto pb-1 [-webkit-overflow-scrolling:touch]"
     >
       <div
@@ -134,6 +134,7 @@
   import type { TaskSortDirection, TaskSortMode } from '@/types/taskSort';
   import type { StatusTabItem, StatusTone } from '@/utils/statusTones';
   const props = defineProps<{
+    compactTraderView?: boolean;
     /** A search is typed, so status tabs narrow it instead of saving a preference. */
     isSearchActive?: boolean;
     /** Status the list currently filters by; `all` while a search spans every status. */
@@ -152,6 +153,10 @@
     useTaskFiltering();
   const primaryView = computed(() => preferencesStore.getTaskPrimaryView);
   const isGraphView = computed(() => primaryView.value === 'graph');
+  const showTraderPicker = computed(() => isGraphView.value || props.compactTraderView);
+  const isTraderHubTaskView = computed(
+    () => primaryView.value === 'traders' && !props.compactTraderView
+  );
   const listTraderOptions = computed(() =>
     primaryView.value === 'all'
       ? tradersWithTasks(metadataStore.sortedTraders, metadataStore.tasks)
@@ -183,9 +188,9 @@
     const userView = preferencesStore.getTaskUserView;
     return calculateTraderCounts(userView, selectedStatusView.value);
   });
-  // The graph shows one trader at a time, picked from those with tasks left.
+  // The compact picker shows only traders with tasks for the selected status.
   const traders = computed(() => {
-    if (!isGraphView.value) return [];
+    if (!showTraderPicker.value) return [];
     return metadataStore.sortedTraders.filter((trader) => (traderCounts.value[trader.id] ?? 0) > 0);
   });
   const onTraderSelect = (traderId: string) => {
@@ -209,7 +214,7 @@
     );
   });
   const statusTraderIds = computed(() => {
-    if (primaryView.value === 'traders') return [preferencesStore.getTaskTraderView];
+    if (isTraderHubTaskView.value) return [preferencesStore.getTaskTraderView];
     if (primaryView.value === 'all') return traderIds.value;
     return undefined;
   });
@@ -243,7 +248,7 @@
   ];
   // Badge changes should never rewrite the saved status or remove the selected tab.
   const hasVisibleCount = (view: TaskSecondaryView) => {
-    if (primaryView.value !== 'traders') return true;
+    if (!isTraderHubTaskView.value) return true;
     if (view === selectedStatusView.value) return true;
     return ['completed', 'failed'].includes(view) ? displayStatusCounts.value[view] > 0 : true;
   };
@@ -375,7 +380,7 @@
   );
   useResizeObserver(mapPickerRef, scrollSelectedMapIntoView);
   watch(
-    [isGraphView, traders, () => preferencesStore.getTaskTraderView],
+    [showTraderPicker, traders, () => preferencesStore.getTaskTraderView],
     ([showsTrader, visibleTraders, selectedTrader]) => {
       if (!showsTrader) return;
       if (visibleTraders.some((trader) => trader.id === selectedTrader)) return;

@@ -406,7 +406,8 @@ const setTraderLoyalty = (
   state: UserState,
   traderId: string,
   level: number,
-  automaticLoyalty: boolean
+  automaticLoyalty: boolean,
+  resumeOnEligibility = false
 ) => {
   const existing = getCurrentData(state).traders[traderId];
   updateObjective(state, 'traders', traderId, {
@@ -418,6 +419,7 @@ const setTraderLoyalty = (
         }),
     level,
     automaticLoyalty,
+    resumeOnEligibility: resumeOnEligibility || undefined,
     loyaltyUpdatedAt: nextClock(existing?.loyaltyUpdatedAt ?? 0),
   });
 };
@@ -608,8 +610,8 @@ export const actions = {
       actions.setHideoutModuleComplete.call(this, hideoutId);
     }
   },
-  setTraderLevel(this: UserState, traderId: string, level: number) {
-    setTraderLoyalty(this, traderId, Math.max(1, level), false);
+  setTraderLevel(this: UserState, traderId: string, level: number, resumeOnEligibility = false) {
+    setTraderLoyalty(this, traderId, Math.max(1, level), false, resumeOnEligibility);
   },
   setTraderLoyaltyAuto(this: UserState, traderId: string) {
     setTraderLoyalty(this, traderId, getCurrentData(this).traders[traderId]?.level ?? 1, true);
