@@ -108,6 +108,7 @@
             <tr v-for="row in sorted" :key="row.id" class="hover:bg-surface-800/50">
               <th scope="row" class="bg-surface-900 sticky left-0 px-3 py-3 text-left font-medium">
                 {{ row.trader }}
+                <span class="sr-only">{{ t('page.ammo.level', { level: row.level }) }}</span>
               </th>
               <td v-for="key in counts" :key="key" class="px-3 py-3">{{ row[key] }}</td>
             </tr>
@@ -178,16 +179,19 @@
       metadata.tasksCoreGameMode === mode.value
   );
   let request = 0;
+  async function loadCatalog(current: number, forceRefresh: boolean) {
+    if (forceRefresh || metadata.tasksCoreGameMode !== mode.value) {
+      await metadata.initialize({ gameMode: mode.value, forceRefresh });
+    }
+    if (current !== request) return;
+    await metadata.fetchItemsFullData(forceRefresh);
+  }
   async function load(forceRefresh = false) {
     const current = ++request;
     pending.value = true;
     failed.value = false;
     try {
-      if (forceRefresh || metadata.tasksCoreGameMode !== mode.value) {
-        await metadata.initialize({ gameMode: mode.value, forceRefresh });
-      }
-      if (current !== request) return;
-      await metadata.fetchItemsFullData(forceRefresh);
+      await loadCatalog(current, forceRefresh);
     } catch {
       if (current === request) failed.value = true;
     } finally {
