@@ -25,7 +25,7 @@ type Stores = {
   progressStore: ReturnType<typeof useProgressStore>;
   tarkovStore: ReturnType<typeof useTarkovStore>;
 };
-function useUpNextTaskSets({
+export function useUpNextTaskSets({
   metadataStore,
   preferencesStore,
   progressStore,

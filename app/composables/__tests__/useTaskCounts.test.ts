@@ -74,6 +74,19 @@ describe('useTaskCounts hidden tasks', () => {
       Object.assign(progressStore, originalProgress);
     }
   });
+  it('counts only statuses belonging to selected traders', () => {
+    const { calculateStatusCounts } = useTaskCounts();
+    expect(calculateStatusCounts('self', ['another-trader'])).toEqual({
+      all: 0,
+      available: 0,
+      locked: 0,
+      completed: 0,
+      failed: 0,
+    });
+    expect(calculateStatusCounts('self', ['trader-1', 'another-trader'])).toEqual(
+      calculateStatusCounts('self', [])
+    );
+  });
   it('counts every task when nothing is hidden', () => {
     expect(useTaskCounts().calculateStatusCounts('self')).toEqual({
       all: 5,

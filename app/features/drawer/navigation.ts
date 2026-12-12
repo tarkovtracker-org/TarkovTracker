@@ -5,7 +5,7 @@ const SETTINGS_ROUTE_PATHS = new Set([
   '/prestige',
   '/preferences',
 ]);
-const SECTION_ROUTE_PATHS = new Set(['/resources', '/tasks']);
+const SECTION_ROUTE_PATHS = new Set(['/resources', '/tasks', '/traders']);
 /** Sub-pages with their own drawer entry, so their section entry stays inactive there. */
 const OWN_ENTRY_ROUTE_PATHS = new Set(['/tasks/maps']);
 const normalizeRoutePath = (path: string): string => path.replace(/\/+$/, '') || '/';

@@ -1,0 +1,144 @@
+<template>
+  <div class="mb-5 space-y-4">
+    <PageHeader :title="$t('common.traders')" :description="$t('seo.routes.traders.description')">
+      <template #actions>
+        <div class="flex items-center gap-1">
+          <SelectMenuFixed
+            :model-value="traderSortMode"
+            :items="traderSortOptions"
+            value-key="value"
+            size="sm"
+            class="w-24 sm:w-28"
+            :aria-label="$t('page.dashboard.traders.sort.aria_label')"
+            @update:model-value="traderSortMode = $event"
+          />
+          <UButton
+            v-show="traderSortMode !== 'default'"
+            variant="ghost"
+            color="neutral"
+            size="sm"
+            :icon="
+              traderSortDirection === 'desc' ? 'i-mdi-sort-descending' : 'i-mdi-sort-ascending'
+            "
+            :aria-label="$t('page.dashboard.traders.sort.direction_aria_label')"
+            @click="toggleSortDirection"
+          />
+        </div>
+      </template>
+    </PageHeader>
+    <template v-if="selected">
+      <div
+        ref="choices"
+        class="relative flex gap-2 overflow-x-auto p-0.5 pb-2 sm:grid sm:grid-cols-[repeat(auto-fit,minmax(11rem,1fr))] sm:overflow-visible sm:pb-0.5"
+      >
+        <TraderChoice
+          v-for="trader in sorted"
+          :key="trader.id"
+          :trader="trader"
+          class="max-sm:w-48 max-sm:shrink-0"
+          :completed-tasks="trader.completedTasks"
+          :total-tasks="trader.totalTasks"
+          :percentage="trader.percentage"
+          :unlock="trader.unlock"
+          :selected="trader.id === selected.id"
+          @select="selectTrader(trader.id)"
+        />
+      </div>
+      <nav
+        :aria-label="$t('common.traders')"
+        class="border-line flex items-end gap-4 border-b sm:gap-7"
+      >
+        <NuxtLink
+          v-for="tab in tabs"
+          :key="tab.path"
+          :to="{ path: tab.path, query: tab.query }"
+          :aria-current="currentPath === tab.path ? 'page' : undefined"
+          class="focus-visible:ring-primary-500 flex min-h-11 items-center gap-2 border-b-2 text-sm font-semibold focus-visible:ring-2"
+          :class="
+            currentPath === tab.path
+              ? 'text-primary-400 light:text-primary-800 border-primary-500'
+              : 'text-surface-300 hover:text-surface-100 border-transparent'
+          "
+        >
+          <UIcon :name="tab.icon" class="hidden size-4 sm:block" />
+          {{ $t(tab.label) }}
+        </NuxtLink>
+      </nav>
+      <DashboardTraderUnlockLink
+        v-if="selected.unlock"
+        :trader="selected"
+        :unlock="selected.unlock"
+      />
+      <slot :key="traderGameMode + selected.id" :trader="selected" />
+    </template>
+    <p v-else role="status" class="text-surface-300 text-sm">
+      {{
+        $t(
+          metadata.initializationFailed || metadata.error
+            ? 'page.traders.unavailable'
+            : 'page.traders.loading'
+        )
+      }}
+    </p>
+  </div>
+</template>
+<script setup lang="ts">
+  import { useTraderRoster } from '@/features/traders/useTraderRoster';
+  import { useMetadataStore } from '@/stores/useMetadata';
+  import { usePreferencesStore } from '@/stores/usePreferences';
+  import { getQueryString } from '@/utils/routeHelpers';
+  import { normalizeSecondaryView } from '@/utils/taskFilterNormalization';
+  import { TASK_ROUTE_PATHS } from '@/utils/taskRouteView';
+  const route = useRoute();
+  const router = useRouter();
+  const metadata = useMetadataStore();
+  const preferences = usePreferencesStore();
+  const {
+    roster,
+    sorted,
+    traderGameMode,
+    traderSortMode,
+    traderSortDirection,
+    toggleSortDirection,
+    traderSortOptions,
+  } = useTraderRoster();
+  const currentPath = computed(() => route.path.replace(/\/+$/, ''));
+  const selected = computed(() => {
+    const id = getQueryString(route.query.trader) ?? preferences.getTaskTraderView;
+    return roster.value.find((entry) => entry.id === id) ?? roster.value[0];
+  });
+  const tabs = computed(() => {
+    const query = { trader: selected.value?.id };
+    const filters = {
+      ...query,
+      status: normalizeSecondaryView(preferences.taskSecondaryView ?? 'available'),
+      sort: preferences.getTaskSortMode,
+      sortDir: preferences.getTaskSortDirection,
+    };
+    return [
+      { path: '/traders', label: 'common.overview', icon: 'i-mdi-view-dashboard-outline', query },
+      {
+        path: TASK_ROUTE_PATHS.traders,
+        label: 'common.tasks',
+        icon: 'i-mdi-format-list-checks',
+        query: filters,
+      },
+      {
+        path: '/traders/unlocks',
+        label: 'page.traders.unlocks_tab',
+        icon: 'i-mdi-lock-open-outline',
+        query,
+      },
+    ];
+  });
+  const selectTrader = (id: string) =>
+    router.push({ path: route.path, query: { ...route.query, trader: id } });
+  const choices = useTemplateRef('choices');
+  watchPostEffect(() => {
+    if (!selected.value || !choices.value) return;
+    const active = choices.value.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (active && choices.value.scrollWidth > choices.value.clientWidth)
+      choices.value.scrollLeft =
+        active.offsetLeft - (choices.value.clientWidth - active.offsetWidth) / 2;
+  });
+</script>

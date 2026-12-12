@@ -136,6 +136,11 @@ export function useTaskFiltering() {
       return completions[userView] === true;
     });
   };
+  const filterListTasksByTraders = (taskList: Task[], selectedIds?: readonly string[]): Task[] => {
+    if (!selectedIds?.length) return taskList;
+    const traderIds = new Set(selectedIds);
+    return taskList.filter((task) => traderIds.has(task.trader?.id ?? ''));
+  };
   const filterTasksByView = (
     taskList: Task[],
     primaryView: TaskPrimaryView,
@@ -143,6 +148,7 @@ export function useTaskFiltering() {
     traderView: string,
     mergedMaps: MergedMap[],
     options?: {
+      traderIds?: readonly string[];
       hideMapObjectiveCompleteTasks?: boolean;
       hideGlobalTasksOverride?: boolean;
       userView?: string;
@@ -155,7 +161,9 @@ export function useTaskFiltering() {
     if (primaryView === 'traders') {
       return taskList.filter((task) => task.trader?.id === traderView);
     }
-    return taskList;
+    return primaryView === 'all'
+      ? filterListTasksByTraders(taskList, options?.traderIds)
+      : taskList;
   };
   const filterTasksByMap = (
     taskList: Task[],
@@ -591,7 +599,8 @@ export function useTaskFiltering() {
     overrides: { hideGlobalTasks?: boolean } = {}
   ): Task[] => {
     const { primaryView, secondaryView, userView, mapView, traderView, mergedMaps } = options;
-    const mapFilterOptions = {
+    const viewFilterOptions = {
+      traderIds: options.traderIds,
       hideMapObjectiveCompleteTasks,
       hideGlobalTasksOverride: overrides.hideGlobalTasks,
       userView,
@@ -604,7 +613,7 @@ export function useTaskFiltering() {
       mapView,
       traderView,
       mergedMaps,
-      mapFilterOptions
+      viewFilterOptions
     );
     const statusFilteredTasks = filterTasksByStatus(viewFilteredTasks, secondaryView, userView);
     const requiredKeysFilteredTasks = filterTasksByRequiredKeysSetting(statusFilteredTasks);
@@ -656,7 +665,8 @@ export function useTaskFiltering() {
         perfOn
       );
       visibleTaskList = afterType;
-      const mapFilterOptions = {
+      const viewFilterOptions = {
+        traderIds: options.traderIds,
         hideMapObjectiveCompleteTasks: preferencesStore.getHideCompletedMapObjectives,
         userView,
         secondaryView,
@@ -669,7 +679,7 @@ export function useTaskFiltering() {
             mapView,
             traderView,
             mergedMaps,
-            mapFilterOptions
+            viewFilterOptions
           ),
         perfOn
       );

@@ -145,6 +145,9 @@ export function useTaskRouteSync({
       if (view === 'maps' && mapParam) {
         syncMapFromRoute(preferencesStore, maps.value, 'maps', mapParam);
       }
+      if (view === 'traders' && !getQueryString(route.query.trader)) {
+        syncTraderFromRoute(preferencesStore, traders.value, view, getTaskTraderView.value);
+      }
       alignPrimaryViewWithRoute(preferencesStore, view);
     },
     { immediate: true }
@@ -154,7 +157,8 @@ export function useTaskRouteSync({
     // Existing task pages are reused across their view routes. When the URL picks a
     // map, apply all incoming filters before the map picker can choose its default.
     applyRouteImmediately: () =>
-      routeView.value === 'maps' && Boolean(getQueryString(route.query.map)),
+      (routeView.value === 'maps' && Boolean(getQueryString(route.query.map))) ||
+      routeView.value === 'traders',
     extraRouteSources: [routeView],
     onRouteToStore: (values) => {
       const primaryView = resolvePrimaryViewFromRoute(routeView.value);

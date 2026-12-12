@@ -2,9 +2,9 @@
   <FiltersPopover
     test-id-prefix="task-filters"
     :title="t('page.tasks.filters.title')"
-    :active-count="activeCount"
-    :can-reset="hasSavedFilters"
-    @reset="resetAll"
+    :active-count="activeCount + Number(hasTraderFilter)"
+    :can-reset="hasSavedFilters || hasTraderFilter"
+    @reset="resetFilters"
   >
     <FilterSection
       :title="t('page.tasks.filters.types.title')"
@@ -30,6 +30,24 @@
           />
           {{ t(`page.tasks.filters.types.${type.key}`) }}
         </button>
+      </div>
+    </FilterSection>
+    <FilterSection v-if="traderOptions?.length" :title="t('common.traders')">
+      <div class="grid grid-cols-2 gap-1">
+        <label
+          v-for="trader in traderOptions"
+          :key="trader.id"
+          class="hover:bg-state-hover flex min-w-0 cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm"
+        >
+          <input
+            v-model="traderIds"
+            type="checkbox"
+            :value="trader.id"
+            :data-testid="`task-trader-${trader.id}`"
+            class="accent-primary-500 size-4 shrink-0"
+          />
+          {{ trader.name }}
+        </label>
       </div>
     </FilterSection>
     <FilterSection :title="t('page.tasks.filters.narrow.title')">
@@ -69,6 +87,11 @@
   import PreferenceSwitch from '@/components/ui/PreferenceSwitch.vue';
   import { useTaskContentFilters } from '@/features/tasks/composables/useTaskContentFilters';
   import type { TaskTypeKey } from '@/features/tasks/composables/useTaskContentFilters';
+  const props = defineProps<{ traderOptions?: { id: string; name: string }[] }>();
+  const traderIds = defineModel<string[]>('traderIds', { default: () => [] });
+  const hasTraderFilter = computed(() =>
+    Boolean(props.traderOptions?.length && traderIds.value.length)
+  );
   const { t } = useI18n({ useScope: 'global' });
   const {
     activeCount,
@@ -84,6 +107,10 @@
     showGlobalTasks,
     toggleType,
   } = useTaskContentFilters();
+  const resetFilters = () => {
+    resetAll();
+    if (hasTraderFilter.value) traderIds.value = [];
+  };
   const typeOptions: Array<{ key: TaskTypeKey; icon: string; iconClass: string }> = [
     { key: 'regular', icon: 'i-mdi-clipboard-text-outline', iconClass: 'text-surface-400' },
     { key: 'kappa', icon: 'i-mdi-trophy', iconClass: 'text-kappa' },

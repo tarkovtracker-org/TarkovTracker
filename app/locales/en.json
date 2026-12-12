@@ -875,7 +875,7 @@
         "review": {
           "title": "Longer-term review",
           "description": "Trader and milestone sections are for checking broader progression, not just your next click.",
-          "bullet_one": "Use traders to see which quest lines still have the most work left.",
+          "bullet_one": "Open Traders to manage loyalty, reputation and trader-specific tasks.",
           "bullet_two": "Use milestones to check Kappa, Lightkeeper, and overall completion pace at a glance."
         }
       },
@@ -890,9 +890,9 @@
       "sections": {
         "views": {
           "title": "Pick a view",
-          "description": "The top row changes how tasks are grouped so you can browse by list, trader, map, or graph.",
+          "description": "Switch between the list, map and graph. Filter the list by one or more traders.",
           "bullet_one": "List view is best for normal progression checks and quick search.",
-          "bullet_two": "Trader, map, and graph views are better when you already know the angle you want to review."
+          "bullet_two": "Open Traders in the sidebar for loyalty levels and tasks grouped by trader."
         },
         "filters": {
           "title": "Trim the list",
@@ -1188,6 +1188,35 @@
     }
   },
   "page": {
+    "traders": {
+      "unlocks_tab": "Unlocks",
+      "summary": "{max} of {total} at max loyalty · {locked} locked",
+      "manage": "Manage traders",
+      "loading": "Loading traders…",
+      "unavailable": "Trader data is unavailable.",
+      "next": "Next loyalty level · LL{level}",
+      "maximum": "Maximum loyalty reached",
+      "level": "PMC level",
+      "remaining": "{value} remaining",
+      "met": "Met",
+      "commerce": "Verify trade volume in game ({value} required) and set loyalty manually.",
+      "adjust": "Edit standing",
+      "close": "Close editor",
+      "recommendations": "Available reputation rewards",
+      "recommendations_hint": "Tasks from any trader that increase {trader} reputation, based on your task filters.",
+      "empty": "No available tasks match these filters.",
+      "tasks_done": "{done} of {total} tasks complete",
+      "unlocks": {
+        "title": "Tasks and hideout upgrades",
+        "description": "These tasks and upgrades have unmet loyalty or reputation requirements. Other prerequisites may also apply.",
+        "loyalty": "Loyalty level {requirement}",
+        "reputation": "Reputation {requirement}",
+        "hideout_upgrade": "{station} level {level}",
+        "empty": "No remaining loyalty or reputation requirements for this trader.",
+        "loading": "Loading task and hideout requirements…",
+        "unavailable": "Task and hideout requirements are unavailable."
+      }
+    },
     "leaderboards": {
       "title": "Player leaderboards",
       "description": "Compare Escape from Tarkov player stats from cached Tarkov.dev profiles.",
@@ -1303,9 +1332,7 @@
         "view_full_progress": "View full progress"
       },
       "traders": {
-        "title": "Trader Progress",
         "view_tasks": "View tasks from {name}",
-        "view_tasks_short": "View tasks",
         "tasks": "tasks",
         "loyalty_level": "Loyalty Level",
         "loyalty_short": "LL{level}",
@@ -3834,6 +3861,14 @@
       "tasks": {
         "title": "Tarkov Quest Tracker · TarkovTracker.org",
         "description": "Track Tarkov quests, objectives, rewards, and prerequisites across PvP, PvE, and Seasonal."
+      },
+      "traders": {
+        "title": "Tarkov Trader Progress · TarkovTracker.org",
+        "description": "Track loyalty levels, reputation and requirements for your next trader unlock."
+      },
+      "trader_unlocks": {
+        "title": "Tarkov Trader Unlocks · TarkovTracker.org",
+        "description": "Find quests and hideout upgrades that require more loyalty or reputation."
       },
       "tasks_traders": {
         "title": "Tarkov Quests by Trader · TarkovTracker.org",

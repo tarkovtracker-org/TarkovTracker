@@ -2,7 +2,7 @@ import type { LocationQuery, LocationQueryRaw } from 'vue-router';
 export type TaskRouteView = 'list' | 'traders' | 'maps' | 'graph';
 export const TASK_ROUTE_PATHS: Record<TaskRouteView, string> = {
   list: '/tasks',
-  traders: '/tasks/traders',
+  traders: '/traders/tasks',
   maps: '/tasks/maps',
   graph: '/tasks/graph',
 };
@@ -29,6 +29,9 @@ export const resolveLegacyTaskViewRedirect = (
   path: string,
   query: LocationQuery
 ): { path: string; query: LocationQueryRaw } | null => {
+  if (normalizeTaskPath(path) === '/tasks/traders')
+    return { path: TASK_ROUTE_PATHS.traders, query };
+  if (path === '/' && query.trader) return { path: '/traders', query };
   if (!isTaskListPath(path) || query.view === undefined) return null;
   const { view, ...rest } = query;
   const legacyView = Array.isArray(view) ? view[0] : view;

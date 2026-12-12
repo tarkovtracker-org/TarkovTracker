@@ -43,11 +43,11 @@ describe('TaskViewTabs', () => {
     routeState.query = {};
     pendingSearch.value = null;
   });
-  it('links every task view route', () => {
+  it('links list, maps and graph without a Traders tab', () => {
     const wrapper = mountTabs();
-    expect(['list', 'traders', 'maps', 'graph'].map((view) => linkTarget(wrapper, view))).toEqual([
+    expect(wrapper.find('[data-testid="task-view-tab-traders"]').exists()).toBe(false);
+    expect(['list', 'maps', 'graph'].map((view) => linkTarget(wrapper, view))).toEqual([
       { path: '/tasks', query: {} },
-      { path: '/tasks/traders', query: {} },
       { path: '/tasks/maps', query: {} },
       { path: '/tasks/graph', query: {} },
     ]);
@@ -70,8 +70,8 @@ describe('TaskViewTabs', () => {
     routeState.query = { q: 'mol' };
     pendingSearch.value = 'mole';
     const wrapper = mountTabs();
-    expect(linkTarget(wrapper, 'traders')).toEqual({
-      path: '/tasks/traders',
+    expect(linkTarget(wrapper, 'maps')).toEqual({
+      path: '/tasks/maps',
       query: { q: 'mole' },
     });
   });

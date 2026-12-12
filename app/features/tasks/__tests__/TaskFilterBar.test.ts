@@ -51,6 +51,8 @@ const setup = async (options: SetupOptions = {}) => {
     getHideGlobalTasks: false,
     getHideCompletedMapObjectives: false,
     getHideNonKappaTasks: false,
+    getShowNonSpecialTasks: true,
+    getShowLightkeeperTasks: true,
     getTaskSharedByAllOnly: false,
     setTaskPrimaryView: vi.fn(),
     setTaskSecondaryView: vi.fn(),
@@ -92,7 +94,7 @@ const setup = async (options: SetupOptions = {}) => {
   }));
   vi.doMock('@/stores/useMetadata', () => ({
     useMetadataStore: () => ({
-      tasks: [{ id: 'task-1' }],
+      tasks: sortedTraders.map((trader, index) => ({ id: 'task-' + (index + 1), trader })),
       mapsWithSvg: options.maps ?? [{ id: 'map-1', name: 'Map One' }],
       sortedTraders,
     }),
@@ -158,16 +160,32 @@ describe('TaskFilterBar', () => {
     mountTaskFilterBar(TaskFilterBar);
     expect(preferencesStore.setTaskMapView).toHaveBeenCalledWith('map-1');
   });
-  it('shows no trader strip on the list or maps routes', async () => {
-    for (const view of ['all', 'maps']) {
+  it('clears every selected trader before v-model props refresh', async () => {
+    const { TaskFilterBar } = await setup({
+      preferencesStore: { getTaskPrimaryView: 'all' },
+      sortedTraders: [
+        { id: 'one', name: 'One' },
+        { id: 'two', name: 'Two' },
+      ],
+    });
+    const update = vi.fn();
+    const wrapper = mountTaskFilterBar(TaskFilterBar, false, {
+      traderIds: ['one', 'two'],
+      'onUpdate:traderIds': update,
+    });
+    await wrapper.get('[data-testid="task-active-filters-clear"]').trigger('click');
+    expect(update).toHaveBeenLastCalledWith([]);
+  });
+  it('shows no trader strip outside the graph route', async () => {
+    for (const view of ['all', 'maps', 'traders']) {
       const { TaskFilterBar } = await setup({ preferencesStore: { getTaskPrimaryView: view } });
       const wrapper = mountTaskFilterBar(TaskFilterBar);
       expect(traderButtonNames(wrapper)).toEqual([]);
     }
   });
-  it('lays out every trader with tasks left and its count on the traders route', async () => {
+  it('lays out every trader with tasks left and its count on the graph route', async () => {
     const { TaskFilterBar } = await setup({
-      preferencesStore: { getTaskPrimaryView: 'traders', getTaskTraderView: 'trader-1' },
+      preferencesStore: { getTaskPrimaryView: 'graph', getTaskTraderView: 'trader-1' },
       sortedTraders: [
         { id: 'trader-1', name: 'Trader One' },
         { id: 'trader-2', name: 'Trader Two' },
@@ -184,7 +202,7 @@ describe('TaskFilterBar', () => {
   });
   it('switches the shown trader from the strip', async () => {
     const { TaskFilterBar, preferencesStore } = await setup({
-      preferencesStore: { getTaskPrimaryView: 'traders', getTaskTraderView: 'trader-1' },
+      preferencesStore: { getTaskPrimaryView: 'graph', getTaskTraderView: 'trader-1' },
       sortedTraders: [
         { id: 'trader-1', name: 'Trader One' },
         { id: 'trader-2', name: 'Trader Two' },
@@ -196,22 +214,19 @@ describe('TaskFilterBar', () => {
     expect(preferencesStore.setTaskTraderView).toHaveBeenCalledWith('trader-2');
     expect(preferencesStore.setTaskPrimaryView).not.toHaveBeenCalled();
   });
-  it.each(['traders', 'graph'])(
-    'moves the %s view to the first trader when the current one has no tasks',
-    async (view) => {
-      const { TaskFilterBar, preferencesStore } = await setup({
-        preferencesStore: { getTaskPrimaryView: view, getTaskTraderView: 'trader-2' },
-        sortedTraders: [
-          { id: 'trader-1', name: 'Trader One' },
-          { id: 'trader-2', name: 'Trader Two' },
-        ],
-        traderCounts: { 'trader-1': 3, 'trader-2': 0 },
-      });
-      const wrapper = mountTaskFilterBar(TaskFilterBar);
-      expect(preferencesStore.setTaskTraderView).toHaveBeenCalledWith('trader-1');
-      expect(traderButtonNames(wrapper)).toEqual(['Trader One']);
-    }
-  );
+  it('moves the graph view to the first trader when the current one has no tasks', async () => {
+    const { TaskFilterBar, preferencesStore } = await setup({
+      preferencesStore: { getTaskPrimaryView: 'graph', getTaskTraderView: 'trader-2' },
+      sortedTraders: [
+        { id: 'trader-1', name: 'Trader One' },
+        { id: 'trader-2', name: 'Trader Two' },
+      ],
+      traderCounts: { 'trader-1': 3, 'trader-2': 0 },
+    });
+    const wrapper = mountTaskFilterBar(TaskFilterBar);
+    expect(preferencesStore.setTaskTraderView).toHaveBeenCalledWith('trader-1');
+    expect(traderButtonNames(wrapper)).toEqual(['Trader One']);
+  });
   it('toggles sort direction', async () => {
     const { TaskFilterBar, preferencesStore } = await setup();
     const wrapper = mountTaskFilterBar(TaskFilterBar);
@@ -366,9 +381,9 @@ describe('TaskFilterBar', () => {
     await availableButton!.trigger('click');
     expect(wrapper.emitted('pin-status')).toEqual([['available']]);
   });
-  it('counts traders for the status the list is showing', async () => {
+  it('counts traders for the status the graph is showing', async () => {
     const { TaskFilterBar, calculateTraderCounts } = await setup({
-      preferencesStore: { getTaskPrimaryView: 'traders' },
+      preferencesStore: { getTaskPrimaryView: 'graph' },
     });
     mountTaskFilterBar(TaskFilterBar, true, { activeStatusView: 'all' });
     expect(calculateTraderCounts).toHaveBeenLastCalledWith('self', 'all');

@@ -60,6 +60,8 @@ const preferencesStoreMock = {
   getTaskUserView: 'self',
   getTaskMapView: 'all',
   getTaskTraderView: 'all',
+  setTaskSortMode: vi.fn(),
+  setTaskSortDirection: vi.fn(),
   getTaskSortMode: 'none',
   getTaskSortDirection: 'asc',
   getTaskSharedByAllOnly: false,
@@ -282,7 +284,7 @@ vi.mock('vue-i18n', async (importOriginal) => ({
 // Each task view has its own route; keep the mocked route on the view the test picks.
 const TASK_VIEW_PATHS: Record<string, string> = {
   maps: '/tasks/maps',
-  traders: '/tasks/traders',
+  traders: '/traders/tasks',
   graph: '/tasks/graph',
 };
 mockNuxtImport('useRoute', (original) => () => {

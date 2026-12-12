@@ -9,7 +9,7 @@
     >
       <template #actions>
         <TaskTeamFilter />
-        <TaskFiltersPopover />
+        <TaskFiltersPopover v-model:trader-ids="traderIds" :trader-options="listTraderOptions" />
         <!-- The graph lays tasks out by dependency, so sorting only applies to list views. -->
         <SortControl
           v-if="!isGraphView"
@@ -75,7 +75,7 @@
       </div>
     </div>
     <div
-      v-if="isTraderView && traders.length > 0"
+      v-if="isGraphView && traders.length > 0"
       class="w-full scrollbar-thin overflow-x-auto pb-1 [-webkit-overflow-scrolling:touch]"
     >
       <div
@@ -125,6 +125,7 @@
   import { useTaskContentFilters } from '@/features/tasks/composables/useTaskContentFilters';
   import TaskFiltersPopover from '@/features/tasks/TaskFiltersPopover.vue';
   import TaskTeamFilter from '@/features/tasks/TaskTeamFilter.vue';
+  import { tradersWithTasks } from '@/features/traders/traderPlan';
   import { useMetadataStore } from '@/stores/useMetadata';
   import { usePreferencesStore } from '@/stores/usePreferences';
   import { TASK_SORT_MODES } from '@/types/taskSort';
@@ -145,17 +146,40 @@
     activeStatusView?: TaskSecondaryView;
     searchStatusCounts?: TaskStatusCounts | null;
   }>();
+  const traderIds = defineModel<string[]>('traderIds', { default: () => [] });
   const emit = defineEmits<{
     'pin-status': [status: TaskSecondaryView];
   }>();
   const { t } = useI18n({ useScope: 'global' });
   const preferencesStore = usePreferencesStore();
   const metadataStore = useMetadataStore();
-  const { activeFilters } = useTaskContentFilters();
+  const { activeFilters: contentFilters } = useTaskContentFilters();
   const { calculateMapTaskTotals, calculateStatusCounts, calculateTraderCounts } =
     useTaskFiltering();
   const primaryView = computed(() => preferencesStore.getTaskPrimaryView);
   const isGraphView = computed(() => primaryView.value === 'graph');
+  const listTraderOptions = computed(() =>
+    primaryView.value === 'all'
+      ? tradersWithTasks(metadataStore.sortedTraders, metadataStore.tasks)
+      : []
+  );
+  const activeFilters = computed(() => {
+    // Clear all invokes every chip before the parent can echo the new v-model value.
+    const selected = new Set(traderIds.value);
+    return [
+      ...contentFilters.value,
+      ...listTraderOptions.value
+        .filter((trader) => selected.has(trader.id))
+        .map((trader) => ({
+          key: `trader-${trader.id}`,
+          label: trader.name,
+          clear: () => {
+            selected.delete(trader.id);
+            traderIds.value = [...selected];
+          },
+        })),
+    ];
+  });
   const maps = computed(() => metadataStore.mapsWithSvg);
   const secondaryView = computed(() =>
     getTaskSecondaryViewForPrimaryView(primaryView.value, preferencesStore.getTaskSecondaryView)
@@ -165,9 +189,9 @@
     const userView = preferencesStore.getTaskUserView;
     return calculateTraderCounts(userView, selectedStatusView.value);
   });
-  // The traders and graph views show one trader at a time, picked from those with tasks left.
-  const isTraderView = computed(() => primaryView.value === 'traders' || isGraphView.value);
+  // The graph shows one trader at a time, picked from those with tasks left.
   const traders = computed(() => {
+    if (!isGraphView.value) return [];
     return metadataStore.sortedTraders.filter((trader) => (traderCounts.value[trader.id] ?? 0) > 0);
   });
   const onTraderSelect = (traderId: string) => {
@@ -190,10 +214,15 @@
       (view) => statusViewVisibility.value[view]
     );
   });
+  const statusTraderIds = computed(() => {
+    if (primaryView.value === 'traders') return [preferencesStore.getTaskTraderView];
+    if (primaryView.value === 'all') return traderIds.value;
+    return undefined;
+  });
   // Calculate task counts for badges
   const statusCounts = computed(() => {
     const userView = preferencesStore.getTaskUserView;
-    return calculateStatusCounts(userView);
+    return calculateStatusCounts(userView, statusTraderIds.value);
   });
   const displayStatusCounts = computed(() => props.searchStatusCounts ?? statusCounts.value);
   const STATUS_TABS: Array<{
@@ -344,7 +373,7 @@
   );
   useResizeObserver(mapPickerRef, scrollSelectedMapIntoView);
   watch(
-    [isTraderView, traders, () => preferencesStore.getTaskTraderView],
+    [isGraphView, traders, () => preferencesStore.getTaskTraderView],
     ([showsTrader, visibleTraders, selectedTrader]) => {
       if (!showsTrader) return;
       if (visibleTraders.some((trader) => trader.id === selectedTrader)) return;
