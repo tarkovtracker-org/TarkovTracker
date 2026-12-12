@@ -15,15 +15,15 @@ permissions:
 jobs:
   changes:
     name: Validation plan
+    needs: queue-reuse
+    if: always() && !cancelled()
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    # Read-only API access for the trusted merge-queue reuse lookup below.
     permissions:
       actions: read
       checks: read
       contents: read
       pull-requests: read
-      security-events: read
       statuses: read
     outputs:
       plan: ${{ steps.plan.outputs.plan }}
@@ -33,7 +33,6 @@ jobs:
       i18n: ${{ steps.plan.outputs.i18n }}
       workflows: ${{ steps.plan.outputs.workflows }}
       preview: ${{ steps.plan.outputs.preview }}
-      codeql_reused: ${{ steps.reuse.outputs.codeql_reused }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -46,35 +45,13 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: node scripts/checks/dependency-security.mjs
-      # Queue reuse is decided by main's code, never the candidate's (docs/systems/previews.md).
-      - name: Checkout trusted queue reuse policy
-        if: github.event_name == 'merge_group'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.repository.default_branch }}
-          path: .trusted-main
-          persist-credentials: false
-      - name: Reuse an identical validated PR tree
-        id: reuse
-        if: github.event_name == 'merge_group'
-        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
-        with:
-          script: |
-            const { existsSync } = await import('node:fs');
-            const policy = `${process.env.GITHUB_WORKSPACE}/.trusted-main/scripts/preview/queue-reuse.mjs`;
-            if (!existsSync(policy)) {
-              core.setOutput('reused', 'false');
-              return;
-            }
-            const { reportQueueReuse } = await import(policy);
-            await reportQueueReuse({ github, context, core });
       - name: Classify changes
         id: plan
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           EVENT_NAME: ${{ github.event_name }}
-          QUEUE_REUSED: ${{ steps.reuse.outputs.reused }}
+          QUEUE_REUSED: ${{ needs.queue-reuse.result == 'success' && needs.queue-reuse.outputs.reused == 'true' }}
         # PRs select by path/proof; queues reduce only inert docs, verified formatter locks, or a
         # tree identical to a fully validated PR revision. Pushes and dispatches stay full.
         # Rollback: re-add the shadow flag of scripts/ci/validate-changes.mjs to force every job and
@@ -92,6 +69,42 @@ jobs:
             args+=(--pull-request)
           fi
           node scripts/ci/validate-changes.mjs "${args[@]}"
+  queue-reuse:
+    name: Queue validation reuse
+    if: github.event_name == 'merge_group'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    # Only trusted main code runs with permission to read code scanning analyses.
+    permissions:
+      actions: read
+      checks: read
+      contents: read
+      pull-requests: read
+      security-events: read
+      statuses: read
+    outputs:
+      reused: ${{ steps.reuse.outputs.reused }}
+      codeql_reused: ${{ steps.reuse.outputs.codeql_reused }}
+    steps:
+      - name: Checkout trusted queue reuse policy
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          path: .trusted-main
+          persist-credentials: false
+      - name: Reuse an identical validated PR tree
+        id: reuse
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const { existsSync } = await import('node:fs');
+            const policy = `${process.env.GITHUB_WORKSPACE}/.trusted-main/scripts/preview/queue-reuse.mjs`;
+            if (!existsSync(policy)) {
+              core.setOutput('reused', 'false');
+              return;
+            }
+            const { reportQueueReuse } = await import(policy);
+            await reportQueueReuse({ github, context, core });
   fallow:
     needs: changes
     if: needs.changes.outputs.full == 'true'
@@ -402,11 +415,11 @@ jobs:
   # workflow's scanner errors, cancellations, or missing jobs surface as a non-success result here.
   security:
     name: Security
-    needs: changes
+    needs: queue-reuse
     if: always() && !cancelled()
     uses: ./.github/workflows/security.yml
     with:
-      reuse-codeql: ${{ needs.changes.result == 'success' && needs.changes.outputs.codeql_reused == 'true' }}
+      reuse-codeql: ${{ needs.queue-reuse.result == 'success' && needs.queue-reuse.outputs.codeql_reused == 'true' }}
     permissions:
       actions: read
       contents: read

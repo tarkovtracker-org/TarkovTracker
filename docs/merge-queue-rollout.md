@@ -171,7 +171,7 @@ The queue then reuses that work instead of repeating it
 - the evidence's source CI run is the latest attempt of this repository's `pull_request` CI for
   that head, and every full-validation job in it succeeded.
 
-Main's code decides: the CI `Validation plan` job checks out the default branch into
+Main's code decides: the CI `Queue validation reuse` job checks out the default branch into
 `.trusted-main` for this lookup, and the preview controller repeats it before publishing. A reused
 entry runs only the always-selected jobs (`Lint & Format`, `Systems drift check`, `Security`) and
 publishes `Preview Result` on the queue commit pointing at the PR's preview run, with no new
@@ -183,9 +183,10 @@ The queue still runs dependency and secret checks on every entry. It skips the r
 only when the source PR CI attempt completed its CodeQL job and GitHub recorded the analysis for
 the same PR test merge tree, with the same base and PR head. Both workflow files for the scan must
 match the base versions. Missing, incomplete or unreadable analysis evidence runs CodeQL on the
-queue commit. PR, main, manually dispatched and scheduled scans continue as before. To roll back
-CodeQL reuse alone, remove the `reuse-codeql` input from the CI security call and restore the
-unconditional CodeQL job.
+queue commit. The queue-only lookup holds the permission to read analysis records. PR, main,
+manually dispatched and scheduled scans continue as before. To roll back CodeQL reuse alone, remove
+the `reuse-codeql` input, `needs` and `if` from the CI Security call, then restore the unconditional
+CodeQL job.
 
 GitHub queue guidance: <https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-a-merge-queue>.
 

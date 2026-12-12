@@ -274,7 +274,7 @@ async function safeCodeqlReuse(github, context, core, result) {
     return false;
   }
 }
-/** CI `Validation plan` entry point for merge_group runs. */
+/** CI `Queue validation reuse` entry point for merge_group runs. */
 export async function reportQueueReuse({ github, context, core }) {
   const result = await safeQueueReuse(github, context, core);
   core.setOutput('reused', String(result.reused));

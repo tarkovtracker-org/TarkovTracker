@@ -264,16 +264,17 @@ function codeqlFixture() {
   };
   const getCommit = f.github.rest.git.getCommit;
   f.github.rest.git.getCommit = async (params) =>
-    params.commit_sha === prTestMerge ? { data: analyzedCommit } : getCommit(params);
+    params.commit_sha === queueSha ? getCommit(params) : { data: analyzedCommit };
   const files = {
     '.github/workflows/ci.yml': 'f'.repeat(40),
     '.github/workflows/security.yml': '1'.repeat(40),
   };
+  const queueFiles = { ...files };
   f.github.rest.repos.getContent = async ({ path, ref }) => {
     assert.ok([mainSha, queueSha].includes(ref));
-    return { data: { type: 'file', sha: files[path] } };
+    return { data: { type: 'file', sha: (ref === mainSha ? files : queueFiles)[path] } };
   };
-  return { ...f, job, step, analysis, analyzedCommit };
+  return { ...f, job, step, analysis, analyzedCommit, queueFiles };
 }
 async function queueOutputs(f) {
   const outputs = {};
@@ -299,8 +300,11 @@ const codeqlRejections = {
   'the CodeQL job was skipped': (f) => (f.job.conclusion = 'skipped'),
   'the analysis step was skipped': (f) => (f.step.conclusion = 'skipped'),
   'analysis belongs to another attempt': (f) => (f.analysis.created_at = '2026-12-11T09:00:00Z'),
+  'analysis was created after the step': (f) => (f.analysis.created_at = '2026-12-11T10:03:00Z'),
   'analysis was uploaded for another ref': (f) => (f.analysis.ref = 'refs/heads/main'),
+  'analysis came from another tool': (f) => (f.analysis.tool.name = 'Another tool'),
   'analysis used another workflow key': (f) => (f.analysis.analysis_key = 'other.yml:codeql'),
+  'analysis used another category': (f) => (f.analysis.category = 'other category'),
   'analysis has a warning': (f) => (f.analysis.warning = 'Partial analysis'),
   'analysis has an error': (f) => (f.analysis.error = 'Analysis failed'),
   'the source attempt has conflicting analyses': (f) => {
@@ -309,12 +313,14 @@ const codeqlRejections = {
     });
   },
   'analysis did not run queries': (f) => (f.analysis.rules_count = 0),
+  'analysis recorded an invalid commit SHA': (f) => (f.analysis.commit_sha = 'main'),
   'analysis used a different PR head': (f) => (f.analyzedCommit.parents[1].sha = mainSha),
   'analysis used a different base': (f) => (f.analyzedCommit.parents[0].sha = queueSha),
   'analysis used a different tree': (f) => (f.analyzedCommit.tree.sha = mainSha),
-  'analysis workflow changed in the candidate': (f) => {
-    f.github.rest.repos.getContent = async ({ ref }) => ({ data: { type: 'file', sha: ref } });
-  },
+  'the CI workflow changed in the candidate': (f) =>
+    (f.queueFiles['.github/workflows/ci.yml'] = queueSha),
+  'the Security workflow changed in the candidate': (f) =>
+    (f.queueFiles['.github/workflows/security.yml'] = queueSha),
   'the analysis API is unavailable': (f) => {
     f.github.rest.codeScanning.listRecentAnalyses = async () => {
       throw new Error('Forbidden');
@@ -418,21 +424,28 @@ test('full-validation job names match the CI workflow job names', () => {
 test('CI decides queue reuse with main code before the candidate classifier', () => {
   const ci = readFileSync('.github/workflows/ci.yml', 'utf8');
   const changes = jobBlock(ci, 'changes');
-  const checkout = workflowStep(changes, 'Checkout trusted queue reuse policy');
-  assert.match(checkout, /if: github\.event_name == 'merge_group'/);
+  const lookup = jobBlock(ci, 'queue-reuse');
+  const checkout = workflowStep(lookup, 'Checkout trusted queue reuse policy');
+  assert.match(lookup, /^ {4}if: github\.event_name == 'merge_group'$/m);
   assert.match(checkout, /ref: \$\{\{ github\.event\.repository\.default_branch \}\}/);
   assert.match(checkout, /path: \.trusted-main/);
   assert.match(checkout, /persist-credentials: false/);
-  const reuse = workflowStep(changes, 'Reuse an identical validated PR tree');
+  const reuse = workflowStep(lookup, 'Reuse an identical validated PR tree');
   assert.match(reuse, /\.trusted-main\/scripts\/preview\/queue-reuse\.mjs/);
+  assert.doesNotMatch(lookup, /(?:^\s+run:|\.\/\.github\/actions\/)/m);
   const classify = workflowStep(changes, 'Classify changes');
-  assert.match(classify, /QUEUE_REUSED: \$\{\{ steps\.reuse\.outputs\.reused \}\}/);
+  assert.match(changes, /^ {4}needs: queue-reuse$/m);
+  assert.match(changes, /^ {4}if: always\(\) && !cancelled\(\)$/m);
+  assert.match(
+    classify,
+    /QUEUE_REUSED: \$\{\{ needs\.queue-reuse\.result == 'success' && needs\.queue-reuse\.outputs\.reused == 'true' \}\}/
+  );
   assert.match(
     classify,
     /args\+=\(--queue\)\n\s+if \[ "\$QUEUE_REUSED" = "true" \]; then\n\s+args\+=\(--reused\)/
   );
-  assert.doesNotMatch(changes, /: write/);
-  assert.ok(changes.indexOf('Reuse an identical') < changes.indexOf('Classify changes'));
+  assert.doesNotMatch(lookup, /: write/);
+  assert.doesNotMatch(changes, /: write|security-events:/);
 });
 test('preview deployment evidence records the verified build identity', () => {
   const preview = readFileSync('.github/workflows/preview.yml', 'utf8');
