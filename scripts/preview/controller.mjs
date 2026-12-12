@@ -1132,7 +1132,11 @@ async function matchesPlannedMerge(github, context, pull, decision) {
   if (decision.previewAuthorization !== 'readiness')
     return equivalentTestMerge(github, context, pull, decision.mergeSha);
   const merge = await readinessMerge(github, context, pull, decision.mergeSha);
-  return [Boolean(merge), optional(merge, 'tree') === decision.readinessTree].every(Boolean);
+  return [
+    Boolean(merge),
+    merge?.parents[0] === decision.baseSha,
+    optional(merge, 'tree') === decision.readinessTree,
+  ].every(Boolean);
 }
 async function pullFreshnessErrors(github, context, decision) {
   const pull = await getPull(github, context.repo, decision.pullRequest);
@@ -1286,6 +1290,11 @@ export async function verifyForDeploy({ github, context, core, decision, destina
     throw new Error('Artifact digest changed since planning.');
   await requireFreshDecision(github, context, decision);
   await verifyPreviewRequest(github, context, decision);
+  // Only readiness authenticates a historical first parent. Never use a candidate ref or
+  // an artifact field to select executable tests in the Access-authenticated smoke job.
+  const smokeRef =
+    decision.previewAuthorization === 'readiness' ? decision.baseSha : PRODUCTION_BRANCH;
+  core.setOutput('smoke_ref', smokeRef);
   core.info(`Verified artifact ${manifest.digest} for ${manifest.headSha}.`);
   return manifest;
 }
