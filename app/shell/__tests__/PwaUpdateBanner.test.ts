@@ -35,18 +35,21 @@ describe('PwaUpdateBanner', () => {
     main.id = 'main-content';
     main.tabIndex = -1;
     document.body.appendChild(main);
-    const pwa = usePwa();
-    const postMessage = vi.fn();
-    pwa.setRegistration({ waiting: { postMessage } } as unknown as ServiceWorkerRegistration);
-    const wrapper = await mountSuspended(PwaUpdateBanner);
-    expect(wrapper.find(BANNER).exists()).toBe(true);
-    expect(wrapper.find(BACKUP).exists()).toBe(false);
-    await wrapper.get(RELOAD).trigger('click');
-    expect(postMessage).toHaveBeenCalledWith({ type: 'SKIP_WAITING' });
-    await wrapper.get(DISMISS).trigger('click');
-    expect(wrapper.find(BANNER).exists()).toBe(false);
-    expect(document.activeElement).toBe(main);
-    main.remove();
+    try {
+      const pwa = usePwa();
+      const postMessage = vi.fn();
+      pwa.setRegistration({ waiting: { postMessage } } as unknown as ServiceWorkerRegistration);
+      const wrapper = await mountSuspended(PwaUpdateBanner);
+      expect(wrapper.find(BANNER).exists()).toBe(true);
+      expect(wrapper.find(BACKUP).exists()).toBe(false);
+      await wrapper.get(RELOAD).trigger('click');
+      expect(postMessage).toHaveBeenCalledWith({ type: 'SKIP_WAITING' });
+      await wrapper.get(DISMISS).trigger('click');
+      expect(wrapper.find(BANNER).exists()).toBe(false);
+      expect(document.activeElement).toBe(main);
+    } finally {
+      main.remove();
+    }
   });
   it('warns and disables reload when unsaved progress exists, then clears once saved', async () => {
     const pwa = usePwa();

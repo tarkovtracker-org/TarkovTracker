@@ -7,6 +7,7 @@ import {
   statSync,
   utimesSync,
   writeFileSync,
+  writeSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -128,5 +129,31 @@ describe('stampServiceWorkerVersion', () => {
       `const CACHE_VERSION = '${SW_CACHE_VERSION_PLACEHOLDER}';\n`
     );
     expect(() => stampServiceWorkerVersion(root, 'v1.0.0')).toThrow('Missing precache assets');
+  });
+  it('loops when writeSync performs short writes until the full sw.js payload is flushed', async () => {
+    const { writeSync: actualWriteSync } =
+      await vi.importActual<typeof import('node:fs')>('node:fs');
+    const swPath = join(root, 'sw.js');
+    writeFileSync(
+      swPath,
+      `const CACHE_VERSION = '${SW_CACHE_VERSION_PLACEHOLDER}';\nconst PRECACHE_ASSETS = ${SW_PRECACHE_ASSETS_PLACEHOLDER};\n`
+    );
+    vi.mocked(writeSync).mockImplementation((fd, buf, off, len, pos) =>
+      (actualWriteSync as (...args: unknown[]) => number)(
+        fd,
+        buf,
+        off,
+        Math.min(8, Number(len)),
+        pos
+      )
+    );
+    try {
+      stampServiceWorkerVersion(root, '1.92.0');
+    } finally {
+      vi.mocked(writeSync).mockImplementation(actualWriteSync);
+    }
+    expect(readFileSync(swPath, 'utf8')).toBe(
+      "const CACHE_VERSION = '1.92.0';\nconst PRECACHE_ASSETS = [];\n"
+    );
   });
 });

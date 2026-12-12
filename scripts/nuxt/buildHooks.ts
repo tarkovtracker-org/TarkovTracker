@@ -85,6 +85,15 @@ function replaceServiceWorkerPlaceholders(
     .replaceAll(SW_CACHE_VERSION_PLACEHOLDER, safeVersion)
     .replaceAll(SW_PRECACHE_ASSETS_PLACEHOLDER, JSON.stringify(assets));
 }
+function writeAllSync(fd: number, text: string) {
+  const buffer = Buffer.from(text, 'utf8');
+  let offset = 0;
+  while (offset < buffer.length) {
+    const written = writeSync(fd, buffer, offset, buffer.length - offset, offset);
+    if (written <= 0) throw new Error('[PWA] Failed to write complete Service Worker output.');
+    offset += written;
+  }
+}
 export function stampServiceWorkerVersion(publicDir: string, version: string) {
   const safeVersion = version.trim().replace(/[^a-zA-Z0-9._-]/g, '');
   if (!safeVersion) throw new Error('[PWA] Cannot stamp empty Service Worker version.');
@@ -94,7 +103,7 @@ export function stampServiceWorkerVersion(publicDir: string, version: string) {
   try {
     const stamped = replaceServiceWorkerPlaceholders(fd, swPath, safeVersion, assets);
     ftruncateSync(fd, 0);
-    writeSync(fd, stamped, 0, 'utf8');
+    writeAllSync(fd, stamped);
   } finally {
     closeSync(fd);
   }

@@ -208,6 +208,8 @@ describe('public/sw.js runtime resilience and origin checks', () => {
     const { handlers, skipWaiting } = createSwHarness({});
     const messageHandler = handlers.get('message')!;
     messageHandler({ origin: 'https://evil.example', data: { type: 'SKIP_WAITING' } });
+    messageHandler({ origin: 'https://tarkovtracker.org', data: { type: 'OTHER' } });
+    messageHandler({ origin: 'https://tarkovtracker.org', data: null });
     expect(skipWaiting).not.toHaveBeenCalled();
     messageHandler({ origin: 'https://tarkovtracker.org', data: { type: 'SKIP_WAITING' } });
     expect(skipWaiting).toHaveBeenCalledTimes(1);
