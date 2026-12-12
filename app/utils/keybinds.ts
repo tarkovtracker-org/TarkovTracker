@@ -51,6 +51,10 @@ export const keybindsConflict = (a: string, b: string): boolean => {
   const normalizedB = normalizeKeybind(b);
   return normalizedA !== null && normalizedA === normalizedB;
 };
+export const searchBindings = (binding: string): string[] =>
+  keybindsConflict(binding, DEFAULT_KEYBINDS.omnibar) ? [binding, 'meta+k'] : [binding];
+export const searchUndoConflict = (search: string, undo: string): boolean =>
+  searchBindings(search).some((binding) => keybindsConflict(binding, undo));
 export const matchesKeybind = (event: KeyboardEvent, shortcut: string): boolean => {
   if (!isValidKeybind(shortcut)) return false;
   const parts = shortcut.toLowerCase().split('+');
