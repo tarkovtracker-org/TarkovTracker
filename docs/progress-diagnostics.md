@@ -62,8 +62,9 @@ before enabling browser traffic; do not claim the platform stores no metadata.
 ## Retention and query destination
 
 The collector uses the existing Workers Logs destination. Before reactivation, verify the
-account plan, current retention, quotas, usage and pricing with the owner. Do not upgrade the
-plan or enable paid add-ons as part of verification.
+account plan, current retention, quotas, usage and pricing with the owner. Throughout verification and
+reactivation, do not upgrade the plan, enable paid add-ons or add an external service,
+Logpush destination, queue or database.
 
 Sources: [Workers Logs retention, limits and pricing](https://developers.cloudflare.com/workers/observability/logs/workers-logs/#pricing),
 [invocation logs](https://developers.cloudflare.com/workers/observability/logs/workers-logs/#invocation-logs),

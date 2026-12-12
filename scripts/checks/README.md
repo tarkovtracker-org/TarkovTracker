@@ -29,7 +29,8 @@ executable path for both commands. The application check requires an isolated lo
 - Run `pnpm run check:progress-contracts` to verify the shared contract pin and
   `pnpm run verify:api-parity` to check the matching API source.
 - Use `pnpm run test:progress-diagnostics` to exercise the diagnostic Worker in workerd.
-- Run `pnpm run bench:precomputed-response` to benchmark precomputed responses.
+- Run `pnpm run bench:precomputed-response /path/payload.json` with a public JSON fixture
+  containing `dataOverlay.version` and `dataOverlay.sha256`.
 - The Supabase concurrency checks cover Stripe events, one-time payments, account deletion,
   task identity, stash imports and owner-only teams. See the `supabase:test:*` commands in
   [package.json](../../package.json) for the individual entry points.

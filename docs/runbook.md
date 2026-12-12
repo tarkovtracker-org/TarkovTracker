@@ -365,7 +365,8 @@ Older manual backups can contain imported tarkov.dev profile snapshots until reg
 Check the latest `admin-audit-log-retention` result in Supabase Cron. Compare the
 `tarkov_cache_purge` setting through an authorized server connection with
 `data.lastPurgeAt` from `/api/tarkov/cache-meta`. The endpoint should report the same
-timestamp or a newer successful purge, even after older audit rows expire.
+timestamp or a newer successful purge, even after older audit rows expire. For deployment order
+and pre-deploy checks, see the [original retention rollout](https://github.com/tarkovtracker-org/TarkovTracker/blob/cc17517efef063c8970308a0cbc38fbcb45064f2/docs/runbook.md#admin-audit-retention-rollout).
 
 ### Account deletion recovery
 

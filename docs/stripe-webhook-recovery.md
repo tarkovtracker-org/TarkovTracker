@@ -106,7 +106,9 @@ installed definitions and active handler revision. A skipped preview cannot conf
 Never run an out-of-band `db push` from an unmerged branch. Test signed requests in an
 approved isolated environment and check lease recovery and processing errors.
 
-If a legacy one-time receipt has a finite expiry, stop and reconcile it against Stripe evidence.
+The initial ledger migration stops if any row in `public.supporters` matches
+`type = 'one_time' AND expires_at IS NOT NULL`. Reconcile those rows against Stripe evidence
+with explicit production write approval before retrying.
 Do not infer PaymentIntent identity from a timestamp or grant a second period. Reconcile
 unknown receipts from mixed-version deployments before attempting a replay.
 
