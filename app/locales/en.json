@@ -345,12 +345,14 @@
         "resume_button": "Resume position tracking",
         "unlinked_hint": "Connect your Tarkov Screenshots folder to track your live in-raid position on maps.",
         "toggle_label": "Screenshot watcher",
+        "manage_folder": "Manage folder",
         "change_folder": "Change folder"
       },
       "auto_switch": {
-        "needs_logs": "Enable Live Log Sync so TarkovTracker can detect your raid map.",
-        "needs_screenshots": "Enable the Screenshot watcher so in-game screenshots can trigger map switching.",
-        "needs_both": "Enable both Live Log Sync and the Screenshot watcher for screenshot-triggered map switching."
+        "help": "Opens the raid map from Dashboard or Maps.",
+        "needs_logs": "Map detection requires Live Auto-Sync.",
+        "needs_screenshots": "This mode requires the screenshot watcher.",
+        "needs_both": "This mode requires both Live Auto-Sync and the screenshot watcher."
       }
     }
   },
@@ -1045,7 +1047,7 @@
     "map_settings": "Map settings",
     "raid_server": {
       "title": "Raid server",
-      "privacy": "Live Log Sync reads the current or most recent raid on this device. TarkovTracker does not upload or save the address. Keep details closed when sharing your screen.",
+      "privacy": "Live Auto-Sync reads the current or most recent raid on this device. TarkovTracker does not upload or save the address. Keep details closed when sharing your screen.",
       "current_raid": "Current raid",
       "last_raid": "Most recent raid (ended)",
       "awaiting": "No raid server captured yet",
@@ -1069,6 +1071,7 @@
       "title": "In-raid position",
       "instructions": "Connect Tarkov’s Screenshots folder and use the in-game screenshot key to update your position.",
       "privacy": "TarkovTracker reads filenames and timestamps on this device. Your images stay in the folder.",
+      "screenshots_folder": "Screenshots folder",
       "choose_folder": "Choose screenshots folder",
       "choose_different_folder": "Choose a different folder",
       "remember_folder": "Remember this folder in this browser",
@@ -1086,7 +1089,7 @@
       "auto_switch_off": "Off",
       "auto_switch_raid_start": "When a raid starts",
       "auto_switch_screenshot": "When I take a screenshot",
-      "auto_switch_help": "Opens the raid map from Dashboard or Maps. Requires Live Log Sync; screenshot mode also needs the Screenshots folder.",
+      "auto_switch_help": "Opens the raid map from Dashboard or Maps. Requires Live Auto-Sync. Screenshot mode also needs the screenshot watcher.",
       "stop": "Stop tracking",
       "marker": "Your last screenshot position",
       "you": "You"
@@ -2911,7 +2914,7 @@
         "disable": "Turn off cleanup",
         "error": "Cleanup is off. TarkovTracker could not get write access or remove a screenshot. Position tracking is still on."
       },
-      "description": "Watch your Tarkov Screenshots folder to show your in-raid position and heading on maps, and optionally auto-switch maps with Live Log Sync.",
+      "description": "Watch your Tarkov Screenshots folder to show your in-raid position and heading on maps, and optionally auto-switch maps with Live Auto-Sync.",
       "default_path_label": "Default folder:"
     },
     "app_preferences": {
@@ -3546,7 +3549,7 @@
         "supported_browsers": "Use desktop Chrome or Edge for live logs and map position on TarkovTracker.",
         "unsupported_alternatives": "On Windows, {monitor} syncs supported quest completions with a TarkovTracker.org read-write API token. Pair it with Tarkov.dev for position there.",
         "save_failed": "Quest progress could not be saved. Live sync will retry.",
-        "sync_failed": "Live log sync failed. Try syncing again.",
+        "sync_failed": "Couldn’t sync the logs. Try again.",
         "toggle_label": "Live Auto-Sync",
         "toggle_hint": "Watch your linked Logs folder and update quests automatically as you play.",
         "activity_detail": "Synced automatically from EFT logs",
