@@ -63,6 +63,7 @@ const drawerRailRef = ref(false);
 const winterEnabled = ref(false);
 beforeEach(() => {
   drawerRailRef.value = false;
+  winterEnabled.value = false;
   windowWidthRef.value = 1280;
 });
 vi.mock('@vueuse/core', async (importOriginal) => ({
@@ -409,8 +410,9 @@ describe('AppBar workspace and supporter controls', () => {
     mockIsLightThemeRef.value = false;
     mockSetThemeMode.mockClear();
   });
-  it('hangs the lights below the bar and removes them on opt-out', async () => {
+  it('hangs the lights below the bar and removes them on opt-out', async ({ onTestFinished }) => {
     const wrapper = await mountAppBar();
+    onTestFinished(() => wrapper.unmount());
     winterEnabled.value = true;
     await flushPromises();
     const lights = wrapper.get('header > svg');
