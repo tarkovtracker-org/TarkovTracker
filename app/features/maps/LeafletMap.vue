@@ -36,38 +36,13 @@
           @select="setFloor"
         />
         <div
-          class="pointer-events-none order-first ml-auto flex max-h-full min-h-0 max-w-full flex-col items-end gap-2 @max-[30rem]:w-full @min-[30rem]:order-last @min-[30rem]:h-full"
+          class="pointer-events-none order-first ml-auto flex max-h-full min-h-0 max-w-full items-start justify-end gap-2 @max-[30rem]:w-full @max-[30rem]:flex-col @max-[30rem]:items-stretch @min-[30rem]:order-last @min-[30rem]:h-full"
         >
           <div
-            class="bg-surface-850/95 border-line-subtle pointer-events-auto flex max-w-full flex-wrap items-center gap-1 rounded-lg border p-1 shadow-lg"
+            class="bg-surface-850/95 border-line-subtle pointer-events-auto flex shrink-0 items-center gap-1 rounded-lg border p-1 shadow-lg @max-[30rem]:self-end"
             data-testid="map-toolbar"
           >
-            <button
-              v-if="layerGroups.length > 0"
-              type="button"
-              data-testid="map-layers-toggle"
-              :aria-expanded="isLayersPanelOpen"
-              :aria-controls="layersPanelId"
-              class="focus-visible:ring-primary-500 focus-visible:ring-offset-surface-850 flex h-8 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
-              :class="isLayersPanelOpen ? MAP_BUTTON_ACTIVE_CLASS : MAP_BUTTON_INACTIVE_CLASS"
-              @click="isLayersPanelOpen = !isLayersPanelOpen"
-            >
-              <UIcon name="i-mdi-tune-variant" class="h-4 w-4 shrink-0" />
-              <span class="whitespace-nowrap">{{ t('maps.panel.title') }}</span>
-              <span
-                v-if="hiddenLayerCount > 0"
-                data-testid="map-layers-hidden-count"
-                class="bg-surface-700 text-surface-200 rounded-full px-1.5 py-px text-[10px] leading-4 tabular-nums"
-              >
-                {{ t('maps.layers.hidden_count', { count: hiddenLayerCount }) }}
-              </span>
-              <UIcon
-                :name="isLayersPanelOpen ? 'i-mdi-chevron-up' : 'i-mdi-chevron-down'"
-                class="h-4 w-4 shrink-0 opacity-70"
-              />
-            </button>
             <MapRaidPositionControl :session="props.raidPosition" />
-            <div v-if="layerGroups.length > 0" class="mx-1 h-6 w-px bg-white/10" />
             <div class="flex items-center gap-1">
               <AppTooltip
                 :text="t('maps.help.title')"
@@ -109,28 +84,58 @@
               </AppTooltip>
             </div>
           </div>
-          <MapControlPanel
-            v-if="isLayersPanelOpen && layerGroups.length > 0"
-            :id="layersPanelId"
-            v-model:tab="panelTab"
-            v-model:always-show-names="alwaysShowNames"
-            v-model:tooltip-density="mapTooltipDensity"
-            v-model:zone-opacity="mapZoneOpacity"
-            v-model:zoom-speed="mapZoomSpeed"
-            v-model:pan-speed="mapPanSpeed"
-            class="@min-[30rem]:flex-1"
-            :groups="layerGroups"
-            :boss-spawns="props.map.bossSpawns"
-            :color-mode="preferencesStore.getMapObjectiveColorMode"
-            :category-colors="categoryColors"
-            :objective-kind-colors="objectiveKindColors"
-            :objective-kinds="objectiveKinds"
-            :basemap="basemap"
-            @toggle="toggleLayer"
-            @toggle-group="toggleLayerGroup"
-            @show-all="showAllLayers"
-            @select-basemap="setSatellitePreferred"
-          />
+          <div
+            v-if="layerGroups.length > 0"
+            data-testid="map-options"
+            class="bg-surface-850/95 border-line-subtle pointer-events-auto flex min-h-0 max-w-full flex-col overflow-hidden rounded-lg border shadow-lg @max-[30rem]:w-full"
+            :class="isLayersPanelOpen ? 'w-80 @min-[30rem]:h-full' : ''"
+          >
+            <button
+              type="button"
+              data-testid="map-layers-toggle"
+              :aria-expanded="isLayersPanelOpen"
+              :aria-controls="layersPanelId"
+              class="focus-visible:ring-primary-500 text-surface-100 hover:bg-state-hover flex h-10 w-full shrink-0 items-center gap-2 px-3 text-left text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset"
+              :class="{ 'border-line-subtle border-b': isLayersPanelOpen }"
+              @click="isLayersPanelOpen = !isLayersPanelOpen"
+            >
+              <UIcon name="i-mdi-tune-variant" class="text-primary-300 size-4 shrink-0" />
+              <span class="flex-1 whitespace-nowrap">{{ t('maps.panel.title') }}</span>
+              <span
+                v-if="hiddenLayerCount > 0"
+                data-testid="map-layers-hidden-count"
+                class="bg-surface-700 text-surface-200 rounded-full px-1.5 py-px text-[10px] leading-4 font-medium tabular-nums"
+              >
+                {{ t('maps.layers.hidden_count', { count: hiddenLayerCount }) }}
+              </span>
+              <UIcon
+                :name="isLayersPanelOpen ? 'i-mdi-chevron-up' : 'i-mdi-chevron-down'"
+                class="text-surface-300 size-4 shrink-0"
+              />
+            </button>
+            <MapControlPanel
+              v-if="isLayersPanelOpen"
+              :id="layersPanelId"
+              v-model:tab="panelTab"
+              v-model:always-show-names="alwaysShowNames"
+              v-model:tooltip-density="mapTooltipDensity"
+              v-model:zone-opacity="mapZoneOpacity"
+              v-model:zoom-speed="mapZoomSpeed"
+              v-model:pan-speed="mapPanSpeed"
+              class="min-h-0 flex-1"
+              :groups="layerGroups"
+              :boss-spawns="props.map.bossSpawns"
+              :color-mode="preferencesStore.getMapObjectiveColorMode"
+              :category-colors="categoryColors"
+              :objective-kind-colors="objectiveKindColors"
+              :objective-kinds="objectiveKinds"
+              :basemap="basemap"
+              @toggle="toggleLayer"
+              @toggle-group="toggleLayerGroup"
+              @show-all="showAllLayers"
+              @select-basemap="setSatellitePreferred"
+            />
+          </div>
         </div>
       </div>
       <div

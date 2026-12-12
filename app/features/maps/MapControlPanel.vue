@@ -4,7 +4,7 @@
     role="region"
     :aria-label="t('maps.panel.title')"
     data-testid="map-layers-panel"
-    class="bg-surface-850/95 border-line-subtle pointer-events-auto flex min-h-0 w-80 max-w-full flex-col rounded-lg border shadow-lg @max-[30rem]:max-h-[45vh] @max-[30rem]:w-full"
+    class="flex min-h-0 flex-col @max-[30rem]:max-h-[45vh]"
   >
     <UTabs
       v-model="tab"

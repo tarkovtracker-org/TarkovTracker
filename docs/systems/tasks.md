@@ -565,7 +565,8 @@ show only that quest. Compact density uses icon-only footer controls.
 the open map at once, so zoom and pan speed can be tried in place). A group checkbox is mixed
 while some rows are hidden; clicking it shows the hidden rows, or hides the group once all show.
 Legend explains chip colors for the current color mode and lists only objective icons present in
-the map's marks. The panel covers the map's right side below the toolbar, opens by default only
+the map's marks. Map options is its own card: its header button opens the panel directly under it, apart from
+the In-raid position and Help toolbar. The panel covers the map's right side, opens by default only
 on maps at least 768 px wide, and moves the zoom controls to its left edge while open.
 
 `app/features/maps/utils/mapLayerGroups.ts` owns the Layers rows. Task rows are always

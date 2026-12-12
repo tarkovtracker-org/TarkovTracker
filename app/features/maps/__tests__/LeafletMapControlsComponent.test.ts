@@ -421,7 +421,14 @@ describe('LeafletMap controls', () => {
     expect(wrapper.find('[data-testid="map-layers-panel"]').exists()).toBe(false);
     const row = await openLayersPanel(wrapper);
     expect(toggle.attributes('aria-expanded')).toBe('true');
-    expect(toggle.classes()).toContain('light:text-primary-900');
+    // Map options is its own card: the toggle is its header and the panel opens under it,
+    // apart from the In-raid position and Help toolbar.
+    const options = wrapper.get('[data-testid="map-options"]');
+    expect(options.element.firstElementChild).toBe(toggle.element);
+    expect(options.find('[data-testid="map-layers-panel"]').exists()).toBe(true);
+    expect(
+      wrapper.get('[data-testid="map-toolbar"]').find('[data-testid="map-layers-toggle"]').exists()
+    ).toBe(false);
     expect(localStorage.getItem('map_layers_panel_open')).toBe('true');
     const panel = wrapper.get('[data-testid="map-layers-panel"]');
     expect(panel.attributes('id')).toBe(toggle.attributes('aria-controls'));
