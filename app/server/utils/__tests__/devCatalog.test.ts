@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { devCatalog } from '@/server/utils/devCatalog';
+import { VALID_GAME_MODES } from '@/server/utils/tarkov-cache-config';
+import { CATALOG_DATASETS } from '@/utils/catalogDatasets';
 const { build, strings } = vi.hoisted(() => ({ build: vi.fn(), strings: vi.fn() }));
 vi.mock('@/server/utils/neutralCatalog', () => ({
   buildNeutralCatalog: build,
@@ -27,7 +29,9 @@ it('shares only the in-flight inventory between concurrent language requests', a
     devCatalog('strings', 'regular', 'en'),
     devCatalog('strings', 'regular', 'de'),
   ]);
-  expect(build).toHaveBeenCalledTimes(30);
+  expect(build.mock.calls.map(([dataset, mode]) => [dataset, mode])).toEqual(
+    VALID_GAME_MODES.flatMap((mode) => CATALOG_DATASETS.map((dataset) => [dataset, mode]))
+  );
 });
 it('does not retain a failed inventory', async () => {
   build.mockRejectedValueOnce(new Error('Source unavailable'));

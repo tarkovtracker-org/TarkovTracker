@@ -245,7 +245,7 @@ still needs current revision evidence.
 - Preview `TARKOV_DATA` binds a dedicated namespace shared by all preview branches,
   separate from production. After each complete production precompute, the trusted
   12-hour schedule copies the published release into preview. It checks the
-  complete set of 46 immutable objects and all three English imports, reads back
+  complete set of 49 immutable objects and all three English imports, reads back
   every preview write, and activates the manifest last. The workflow can also be
   dispatched on `main` with `previewOnly` and empty language/mode filters to
   refresh this namespace from the current production release. Writer credentials

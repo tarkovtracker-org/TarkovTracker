@@ -20,6 +20,7 @@ const { calculatePercentageCalls } = vi.hoisted(() => ({
 }));
 const profileMetadataError = ref<Error | null>(null);
 const profileMetadataScopes = vi.fn();
+const setAchievementMock = vi.fn();
 const setStoryChapterCompleteMock = vi.fn();
 const setStoryChapterUncompleteMock = vi.fn();
 const setStoryObjectiveCompleteMock = vi.fn();
@@ -79,6 +80,7 @@ vi.mock('@/stores/useTarkov', () => ({
   useTarkovStore: () => ({
     isStoryChapterComplete: isStoryChapterCompleteMock,
     isStoryObjectiveComplete: isStoryObjectiveCompleteMock,
+    setAchievement: setAchievementMock,
     setStoryChapterComplete: setStoryChapterCompleteMock,
     setStoryChapterUncomplete: setStoryChapterUncompleteMock,
     setStoryObjectiveComplete: setStoryObjectiveCompleteMock,
@@ -207,6 +209,12 @@ const createWrapper = async () => {
           template:
             '<div data-testid="tasks-tab"><span v-for="task in countedTasks" :key="task.id" :data-task="task.id" :data-locked="String(isTaskLocked(task.id))" /></div>',
         },
+        ProfileAchievementsTab: {
+          name: 'ProfileAchievementsTab',
+          props: ['readOnly', 'progress'],
+          emits: ['change'],
+          template: '<div />',
+        },
         ProfileStorylineTab: {
           name: 'ProfileStorylineTab',
           props: ['readOnly', 'completedObjectiveIds', 'storyObjectiveCompletionState'],
@@ -215,6 +223,7 @@ const createWrapper = async () => {
             '<div data-testid="storyline-tab" :data-read-only="String(readOnly)"><button data-testid="toggle-chapter" @click="$emit(\'toggle-chapter\', \'chapter-1\')" /></div>',
         },
         UTabs: {
+          name: 'ProfileTabs',
           props: ['items', 'modelValue'],
           emits: ['update:model-value'],
           template:
@@ -484,6 +493,32 @@ describe('ProfileProgression storyline chapter toggle', () => {
       gameEdition: 1,
     });
   });
+  it.each(['active', 'inactive', 'shared'])(
+    'guards achievement changes on %s profiles',
+    async (view) => {
+      if (view === 'inactive') routeState.query = { mode: 'pve' };
+      if (view === 'shared')
+        routeState.params = { userId: '11111111-1111-4111-8111-111111111111', mode: 'pvp' };
+      const wrapper = await createWrapper();
+      await flushPromises();
+      const tabs = wrapper.getComponent({ name: 'ProfileTabs' });
+      expect(tabs.props('items')).toHaveLength(5);
+      tabs.vm.$emit('update:model-value', '4');
+      await flushPromises();
+      const tab = wrapper.getComponent({ name: 'ProfileAchievementsTab' });
+      expect(tab.props('readOnly')).toBe(view !== 'active');
+      tab.vm.$emit('change', '6512ea46f7a078264a4376e4', true);
+      if (view === 'active') {
+        expect(setAchievementMock).toHaveBeenCalledExactlyOnceWith(
+          '6512ea46f7a078264a4376e4',
+          true
+        );
+      } else {
+        expect(setAchievementMock).not.toHaveBeenCalled();
+      }
+      wrapper.unmount();
+    }
+  );
   it('renders the viewed mode hideout instead of the active app catalog', async () => {
     routeState.query = { mode: 'pve' };
     pveOverrides = { hideoutModules: { 'pve-level': { complete: true } } };

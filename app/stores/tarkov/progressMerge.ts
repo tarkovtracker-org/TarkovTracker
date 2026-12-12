@@ -25,7 +25,6 @@ import type { ManualActivityEntry, TaskCompletion, TraderProgress } from '@/type
 import type { RawTaskCompletion } from '@/utils/taskStatus';
 const API_UPDATE_HISTORY_LIMIT = 50;
 type CountableEntry = { count?: number; complete?: boolean; timestamp?: number };
-type HideoutModuleEntry = UserProgressData['hideoutModules'][string];
 type StoryChapterEntry = UserProgressData['storyChapters'][string];
 type StoryObjectiveEntry = NonNullable<StoryChapterEntry['objectives']>[string];
 type TimestampedCompletionEntry = { complete?: boolean; timestamp?: number };
@@ -50,6 +49,7 @@ const PROGRESS_MAP_KEYS = [
   'taskObjectives',
   'hideoutParts',
   'hideoutModules',
+  'achievements',
   'storyChapters',
   'taskAvailability',
 ] as const;
@@ -180,17 +180,14 @@ export const mergeStoryChapterProgress = (
   }
   return merged;
 };
-const mergeHideoutModules = (
-  local: UserProgressData['hideoutModules'] | undefined,
-  remote: UserProgressData['hideoutModules'] | undefined
-): UserProgressData['hideoutModules'] => {
+export const mergeCompletionMap = <T extends TimestampedCompletionEntry>(
+  local: Record<string, T> | undefined,
+  remote: Record<string, T> | undefined
+): Record<string, T> => {
   const allModuleIds = new Set([...Object.keys(local || {}), ...Object.keys(remote || {})]);
-  const merged: UserProgressData['hideoutModules'] = {};
+  const merged: Record<string, T> = {};
   for (const moduleId of allModuleIds) {
-    const resolved = mergeTimestampedCompletion<HideoutModuleEntry>(
-      local?.[moduleId],
-      remote?.[moduleId]
-    );
+    const resolved = mergeTimestampedCompletion<T>(local?.[moduleId], remote?.[moduleId]);
     if (resolved) {
       merged[moduleId] = resolved;
     }
@@ -555,7 +552,8 @@ export function mergeProgressData(
       remote.taskObjectives,
       preferNewerCount
     ),
-    hideoutModules: mergeHideoutModules(local.hideoutModules, remote.hideoutModules),
+    achievements: mergeCompletionMap(local.achievements, remote.achievements),
+    hideoutModules: mergeCompletionMap(local.hideoutModules, remote.hideoutModules),
     hideoutParts: mergeCountableObjects(local.hideoutParts, remote.hideoutParts, preferNewerCount),
     storyChapters: mergeStoryChapterProgress(local.storyChapters, remote.storyChapters),
     taskAvailability: mergeTaskAvailability(local.taskAvailability, remote.taskAvailability),

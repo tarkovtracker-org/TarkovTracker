@@ -9,7 +9,7 @@ menu link to `/setup`. Setup uses the same import controls and confirmation rule
 reusing `DataManagementCard` with restore-only mode.
 
 Players choose between **Quick import** (starting with Tarkov.dev profile import, which detects
-the game mode from the profile URL and auto-fills level, faction, edition, prestige, and skills,
+the game mode from the profile URL and imports level, faction, edition, prestige, skills, and earned achievements,
 followed by optional EFT game logs), **Set up manually / Fresh wipe** (mode selection, account-wide
 game edition, and per-mode faction, level, and PvP/PvE prestige), or **Restore a backup** (which
 jumps straight to the ready summary after restore). If Tarkov.dev is skipped on the import path,
@@ -244,12 +244,15 @@ COMMIT;
 ## Tarkov.dev profile import
 
 **Summary.** Settings → Data Management lets a user import their in-game profile (level derived
-from cumulative XP, skills, faction, prestige, edition guess) from tarkov.dev's player-profile snapshots on the
-players.tarkov.dev host (the `profile/{aid}` path for PvP, `pve/{aid}` for PvE, and
-`pvp-season/{aid}` for Seasonal, each with a JSON suffix). Profile URLs fix the target mode, so
-Seasonal snapshots write only into active Seasonal progress. Opening the matching player page on tarkov.dev is the documented refresh workflow (Turnstile-guarded
-there); refetching here retrieves that snapshot, not live game progress. Snapshot freshness is
-checked independently, and propagation timing is not guaranteed.
+from cumulative XP, skills, faction, prestige, edition guess, and earned achievements) from
+tarkov.dev's player-profile snapshots on the players.tarkov.dev host (the `profile/{aid}` path for
+PvP, `pve/{aid}` for PvE, and `pvp-season/{aid}` for Seasonal, each with a JSON suffix). Profile
+URLs fix the target mode, so Seasonal snapshots write only into active Seasonal progress.
+Achievement imports add earned achievements to the selected mode's checklist after confirmation.
+Missing or empty achievement data leaves existing checklist progress intact. Opening the matching
+player page on tarkov.dev is the documented refresh workflow (Turnstile-guarded there). Refetching
+here retrieves the saved snapshot, which can lag behind live in-game progress. Snapshot freshness is checked independently, and propagation
+timing is not guaranteed.
 The upstream sends no CORS headers, so the browser cannot fetch it directly — everything goes
 through the Nitro proxy `/api/tarkov-dev/profile`, which layers cost and abuse controls.
 

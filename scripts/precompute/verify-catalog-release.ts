@@ -1,6 +1,10 @@
 import { createHash } from 'node:crypto';
 import { VALID_GAME_MODES } from '@/server/utils/tarkov-cache-config';
-import { CATALOG_DATASETS, CATALOG_LANGUAGES } from '@/utils/catalogDatasets';
+import {
+  CATALOG_DATASETS,
+  CATALOG_LANGUAGES,
+  isUpstreamOnlyCatalog,
+} from '@/utils/catalogDatasets';
 import { collectGameDataStrings } from '@/utils/gameDataStrings';
 import { OVERLAY_PROPAGATION_WINDOW_MS } from './verify-overlay';
 import type { CatalogRelease } from '@/utils/catalogDatasets';
@@ -28,8 +32,7 @@ const nonempty = (value: unknown): value is string =>
   typeof value === 'string' && value.trim().length > 0;
 const failed = (checks: Array<[boolean, string]>): string[] =>
   checks.filter(([valid]) => !valid).map(([, problem]) => problem);
-const overlayScope = (scope: string): boolean =>
-  !scope.startsWith('bootstrap/') && !scope.startsWith('map-spawns/');
+const overlayScope = (scope: string): boolean => !isUpstreamOnlyCatalog(scope.split('/')[0] ?? '');
 const timestampCurrent = (value: unknown, now: number): boolean =>
   Number.isSafeInteger(value) &&
   Number(value) > 0 &&

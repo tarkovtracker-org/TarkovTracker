@@ -101,6 +101,8 @@ const finite: ValueCheck = (value) =>
 const text: ValueCheck = (value) => requireShape(typeof value === 'string', 'owner');
 const boolean: ValueCheck = (value) => requireShape(typeof value === 'boolean', 'owner');
 const counter: ValueCheck = (value) => requireCounter(value, 'owner');
+const positiveCounter: ValueCheck = (value) =>
+  requireShape(typeof value === 'number' && Number.isSafeInteger(value) && value > 0, 'owner');
 const optional =
   (check: ValueCheck): ValueCheck =>
   (value, work) => {
@@ -235,6 +237,9 @@ const modeChecks = {
   prestigeStartedAt: optional(counter),
   progressEpoch: optional(counter),
   skillOffsets: map(finite),
+  achievements: optional(
+    map((value, work) => fields(value, { complete: boolean, timestamp: positiveCounter }, work))
+  ),
   storyChapters: map(chapter),
   lastApiUpdate: optional(apiUpdate),
   apiUpdateHistory: optional(list(apiUpdate)),

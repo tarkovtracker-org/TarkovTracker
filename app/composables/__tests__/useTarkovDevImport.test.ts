@@ -53,6 +53,7 @@ const tarkovStore = {
   getCurrentGameMode: vi.fn<() => GameMode>(() => 'pvp'),
   getTarkovUid: vi.fn<() => number | null>(),
   saveProgressNow: vi.fn<() => Promise<boolean>>(),
+  mergeImportedAchievements: vi.fn(),
   setDisplayName: vi.fn(),
   setGameEdition: vi.fn(),
   setLevel: vi.fn(),
@@ -707,6 +708,22 @@ describe('useTarkovDevImport', () => {
     await composable.confirmImport('pvp');
     expect(mockRecordImportCompletion).not.toHaveBeenCalled();
   });
+  it('applies achievements only after confirmation, before saving the target mode', async () => {
+    const id = '6554da7c63b2db07ca7fae64';
+    mockParseTarkovDevProfile.mockReturnValue({
+      data: { ...createImportData(), achievementIds: [id] },
+      ok: true,
+    });
+    const composable = await loadComposable();
+    await composable.parseFile(createFile('{}'));
+    expect(tarkovStore.mergeImportedAchievements).not.toHaveBeenCalled();
+    await composable.confirmImport('pve');
+    expect(tarkovStore.mergeImportedAchievements).toHaveBeenCalledExactlyOnceWith('pve', [id]);
+    expect(tarkovStore.mergeImportedAchievements).toHaveBeenCalledBefore(
+      tarkovStore.saveProgressNow
+    );
+    expect(tarkovStore.getCurrentGameMode()).toBe('pvp');
+  });
   it('applies imported profile data and restores the original mode', async () => {
     const parsedData = createImportData({
       gameEditionGuess: 5,
@@ -908,8 +925,18 @@ describe('useTarkovDevImport', () => {
     });
   });
   it('fetches multiple modes in one request and applies only selected ready modes', async () => {
-    const pvpData = createImportData({ displayName: 'PvpGuy', tarkovUid: 8560316, totalXP: 2500 });
-    const pveData = createImportData({ displayName: 'PveGuy', tarkovUid: 8560316, totalXP: 1000 });
+    const pvpData = createImportData({
+      displayName: 'PvpGuy',
+      tarkovUid: 8560316,
+      totalXP: 2500,
+      achievementIds: ['6512ea46f7a078264a4376e4'],
+    });
+    const pveData = createImportData({
+      displayName: 'PveGuy',
+      tarkovUid: 8560316,
+      totalXP: 1000,
+      achievementIds: ['6512eb3ddfb0ae1ee75a0376'],
+    });
     mockFetch.mockResolvedValue({
       tarkovUid: 8560316,
       profiles: {
@@ -938,8 +965,13 @@ describe('useTarkovDevImport', () => {
     expect(preview?.modes.pvp?.status).toBe('ok');
     expect(preview?.modes.pve?.status).toBe('ok');
     expect(preview?.modes.seasonal?.status).toBe('not_found');
+    expect(tarkovStore.mergeImportedAchievements).not.toHaveBeenCalled();
     const imported = await composable.confirmMultiImport(['pvp', 'pve']);
     expect(imported).toEqual(['pvp', 'pve']);
+    expect(tarkovStore.mergeImportedAchievements.mock.calls).toEqual([
+      ['pvp', pvpData.achievementIds],
+      ['pve', pveData.achievementIds],
+    ]);
     expect(composable.importState.value).toBe('success');
     expect(tarkovStore.setDisplayName).toHaveBeenNthCalledWith(1, 'PvpGuy');
     expect(tarkovStore.setDisplayName).toHaveBeenNthCalledWith(2, 'PveGuy');

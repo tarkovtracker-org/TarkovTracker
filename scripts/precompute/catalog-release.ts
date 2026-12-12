@@ -12,6 +12,7 @@ import {
   CATALOG_DATASETS,
   CATALOG_LANGUAGES,
   CATALOG_MANIFEST_KEY,
+  isUpstreamOnlyCatalog,
 } from '@/utils/catalogDatasets';
 import { collectGameDataStrings } from '@/utils/gameDataStrings';
 import { normalizeTaskObjectives } from '@/utils/taskNormalization';
@@ -30,7 +31,7 @@ type Builders = {
 type Entry = CatalogRelease['entries'][string];
 type StagingQueue = ReturnType<typeof createUploadQueue<[string, Entry]>>;
 function checkCatalog(dataset: CatalogDataset, payload: Payload, sha: string) {
-  if (dataset === 'bootstrap' || dataset === 'map-spawns') return;
+  if (isUpstreamOnlyCatalog(dataset)) return;
   if (precomputedOverlayIdentity(payload)?.sha256 !== sha)
     throw new Error(`Unexpected overlay in ${dataset}`);
 }

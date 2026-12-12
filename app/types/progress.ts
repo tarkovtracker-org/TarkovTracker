@@ -93,6 +93,7 @@ export interface UserProgressData {
   hideoutParts: { [objectiveId: string]: HideoutPart };
   hideoutModules: { [hideoutId: string]: HideoutModuleProgress };
   traders: { [traderId: string]: TraderProgress };
+  achievements?: Record<string, { complete: boolean; timestamp: number }>;
   skills: { [skillName: string]: number };
   prestigeLevel: number;
   /** Epoch ms when the current prestige run started; 0 or absent means not set. */

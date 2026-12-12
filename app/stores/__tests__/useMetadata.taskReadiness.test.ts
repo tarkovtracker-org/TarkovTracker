@@ -19,6 +19,7 @@ const deferredEdition = () => {
   return call![0];
 };
 describe('metadata task readiness ownership', () => {
+  const fetchMock = vi.fn<(url: string, options?: { signal?: AbortSignal }) => Promise<unknown>>();
   let store: ReturnType<typeof useMetadataStore>;
   beforeEach(() => {
     setActivePinia(createPinia());
@@ -42,7 +43,10 @@ describe('metadata task readiness ownership', () => {
       vi.spyOn(store, action).mockResolvedValue();
     }
     vi.spyOn(store, 'assertCriticalMetadataReady').mockImplementation(() => undefined);
-    vi.stubGlobal('$fetch', vi.fn().mockResolvedValue({ editions: {}, storyChapters: {} }));
+    vi.stubGlobal(
+      '$fetch',
+      fetchMock.mockReset().mockResolvedValue({ editions: {}, storyChapters: {} })
+    );
   });
   afterEach(() => {
     vi.restoreAllMocks();
@@ -214,7 +218,7 @@ describe('metadata task readiness ownership', () => {
       core = createDeferred<undefined>();
       vi.mocked(store.fetchTasksCoreData).mockReturnValueOnce(core.promise);
       vi.mocked(store.fetchItemsLiteData).mockRestore();
-      vi.mocked($fetch).mockResolvedValue({ data: { items: [item] } });
+      fetchMock.mockResolvedValue({ data: { items: [item] } });
     });
     it('fetches items in parallel without ending the core loading phase early', async () => {
       const startup = store.fetchAllData(false, startupOptions);
@@ -242,11 +246,10 @@ describe('metadata task readiness ownership', () => {
     });
     it('can retry after core fails while the old item download is pending', async () => {
       const oldResponse = createDeferred<{ data: { items: TarkovItem[] } }>();
-      const fetch = vi.mocked($fetch);
-      fetch.mockReturnValueOnce(oldResponse.promise);
+      fetchMock.mockReturnValueOnce(oldResponse.promise);
       const startup = store.fetchAllData(false, startupOptions);
       await flushPromises();
-      const signal = fetch.mock.calls[0]?.[1]?.signal;
+      const signal = fetchMock.mock.calls[0]?.[1]?.signal;
       expect(signal?.aborted).toBe(false);
       const failed = expect(startup).rejects.toThrow('core offline');
       core.reject(new Error('core offline'));
@@ -261,7 +264,7 @@ describe('metadata task readiness ownership', () => {
     });
     it('discards the prefetched response when the active locale changes', async () => {
       const response = createDeferred<{ data: { items: TarkovItem[] } }>();
-      vi.mocked($fetch).mockReturnValueOnce(response.promise);
+      fetchMock.mockReturnValueOnce(response.promise);
       const startup = store.fetchAllData(false, startupOptions);
       await flushPromises();
       expect($fetch).toHaveBeenCalledWith('/api/tarkov/items-lite', expect.any(Object));
@@ -285,7 +288,7 @@ describe('metadata task readiness ownership', () => {
   );
   it('consumes queued editions when the eager caller joins an existing request', async () => {
     const response = createDeferred<object>();
-    vi.mocked($fetch).mockReturnValueOnce(response.promise);
+    fetchMock.mockReturnValueOnce(response.promise);
     const first = store.fetchEditionsData();
     await flushPromises();
     await store.fetchAllData(false, { deferHeavy: true });
@@ -319,7 +322,6 @@ describe('metadata task readiness ownership', () => {
   });
   it('marks rewards hydrated only after applying the current catalog response', async () => {
     vi.mocked(store.fetchTaskRewardsData).mockRestore();
-    const fetchMock = vi.mocked($fetch);
     fetchMock.mockResolvedValueOnce({ data: { tasks: [] } });
     await store.fetchTaskRewardsData();
     expect(store.tasksRewardsHydrated).toBe(true);
