@@ -76,7 +76,7 @@ PR update → CI (selected validation + security + preview build + manifest + ar
           → environment `preview` or `preview-fork` (maintainer approval for forks)
           → recheck → wrangler pages deploy --branch preview-* → deployment record verified
           → shared readiness on the unique deployment URL (5-minute startup window)
-          → smoke tests across parallel file-level workers; existing serial groups stay ordered
+          → smoke tests across two file-level workers; existing serial groups stay ordered
           → freshness recheck → Preview Result success [preview <digest12> v<profile>]
 ```
 
@@ -88,8 +88,7 @@ No smoke checkout uses a PR head, synthetic merge or artifact-supplied ref.
 
 The smoke job installs frozen dependencies and uses a standalone Playwright TypeScript config
 for app imports, so test discovery works without running Nuxt preparation. The smoke runner
-finishes shared readiness before starting the browser workers set in
-`scripts/preview/smoke/playwright.config.mjs`. Files may overlap; tests within
+finishes shared readiness before starting two browser workers. Files may overlap; tests within
 each file keep their order and intentional serial groups. Each test starts in a fresh browser
 context. Public overflow checks resize the same loaded page for both widths within each route.
 Billing options and settings navigation start fresh for each viewport and scenario.
