@@ -98,6 +98,7 @@ const mountCard = () =>
   });
 describe('AppPreferencesCard', () => {
   beforeEach(() => {
+    localStorage.removeItem('tt_winter');
     setActivePinia(createPinia());
     mockState.themeMode = 'dark';
     vi.clearAllMocks();

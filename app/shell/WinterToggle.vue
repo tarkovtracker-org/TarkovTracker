@@ -22,7 +22,7 @@
         <UIcon name="i-lucide-snowflake" class="size-4.5" />
         <span
           v-if="!enabled && compact"
-          class="bg-surface-300 ring-sidebar absolute top-1/2 left-1/2 h-0.5 w-6 -translate-x-1/2 rotate-45 rounded-full ring-1"
+          class="bg-surface-300 ring-surface-900 absolute top-1/2 left-1/2 h-0.5 w-6 -translate-x-1/2 rotate-45 rounded-full ring-1"
         />
       </span>
       <template v-if="!compact">

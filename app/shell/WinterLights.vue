@@ -1,7 +1,7 @@
 <template>
   <svg
     aria-hidden="true"
-    class="pointer-events-none absolute inset-x-0 -bottom-2.5 h-10 w-full overflow-hidden print:hidden"
+    class="from-surface-950 via-surface-950/90 pointer-events-none absolute inset-x-0 top-full h-8 w-full overflow-hidden bg-linear-to-b to-transparent print:hidden"
   >
     <defs>
       <radialGradient v-for="(bulb, i) in bulbs" :id="`winter-halo-${i}`" :key="i" :class="bulb[3]">
@@ -14,13 +14,8 @@
         <ellipse cy="5.5" rx="3.2" ry="4" fill="currentColor" />
         <ellipse cy="5.5" rx="1.5" ry="2.7" class="fill-white/70" />
       </g>
-      <pattern id="winter-strand" width="264" height="40" patternUnits="userSpaceOnUse">
-        <path
-          d="M0 17Q132 24 264 17"
-          fill="none"
-          stroke-width="2"
-          class="light:stroke-slate-600 stroke-slate-950"
-        />
+      <pattern id="winter-strand" width="264" height="32" patternUnits="userSpaceOnUse">
+        <path d="M0 0Q132 16 264 0" fill="none" stroke-width="2" class="stroke-slate-600" />
         <g
           v-for="([x, y, angle, color], i) in bulbs"
           :key="i"
@@ -37,11 +32,11 @@
 </template>
 <script setup lang="ts">
   const bulbs = [
-    [22, 18, 14, 'text-rose-400'],
-    [66, 19.6, -8, 'text-amber-300'],
-    [110, 20.4, 6, 'text-emerald-400'],
-    [154, 20.4, -12, 'text-sky-400'],
-    [198, 19.6, 11, 'text-amber-300'],
-    [242, 18, -9, 'text-emerald-400'],
+    [22, 2.4, 14, 'text-rose-400'],
+    [66, 6, -8, 'text-amber-300'],
+    [110, 7.8, 6, 'text-emerald-400'],
+    [154, 7.8, -12, 'text-sky-400'],
+    [198, 6, 11, 'text-amber-300'],
+    [242, 2.4, -9, 'text-emerald-400'],
   ] as const;
 </script>
