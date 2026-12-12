@@ -245,8 +245,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
-        total: [4]
+        shard: [1, 2, 3, 4, 5, 6]
+        total: [6]
     env:
       CI: 'true'
       VITEST_SHARD: ${{ matrix.shard }}/${{ matrix.total }}
@@ -492,12 +492,12 @@ jobs:
     timeout-minutes: 15
     steps:
       - name: Checkout trusted CI aggregation
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # Never execute candidate-branch code in the status-writing job.
           ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
       # Keep the validation job inventory compatible with the current trusted aggregator.
@@ -519,7 +519,7 @@ jobs:
         run: node scripts/ci/check-ci-result.mjs
       - name: Report dispatched CI to branch rules
         if: always() && github.event_name == 'workflow_dispatch'
-        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           REVIEW_ADMISSION_APP_ID: ${{ vars.REVIEW_ADMISSION_APP_ID }}
           VALIDATION_OUTCOME: ${{ steps.validation.outcome }}

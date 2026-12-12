@@ -19,7 +19,7 @@ function assertStatusBoundary(workflow) {
   assert.match(job, /steps:\n {6}- name: Checkout trusted CI aggregation\n/);
   assert.equal(job.match(/uses: actions\/checkout@/g)?.length, 1);
   const checkout = workflowStep(job, 'Checkout trusted CI aggregation');
-  assert.match(checkout, /^ {8}uses: actions\/checkout@[a-f0-9]{40}$/m);
+  assert.match(checkout, /^ {8}uses: actions\/checkout@[a-f0-9]{40}(?: +#[^\n]*)?$/m);
   assert.match(checkout, /^ {10}ref: \$\{\{ github\.event\.repository\.default_branch \}\}$/m);
   assert.match(checkout, /^ {10}persist-credentials: false$/m);
   const proof = jobBlock(workflow, 'confirmation');
@@ -57,7 +57,7 @@ function assertStatusBoundary(workflow) {
   assert.match(report, /^ {10}VALIDATION_OUTCOME: \$\{\{ steps\.validation\.outcome \}\}$/m);
   assert.match(
     report,
-    /^ {8}uses: actions\/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3$/m
+    /^ {8}uses: actions\/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3(?: +#[^\n]*)?$/m
   );
   assert.ok(
     report.includes(

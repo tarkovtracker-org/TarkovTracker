@@ -10,7 +10,10 @@ export default defineConfig({
   testMatch: /.*\.smoke\.mjs$/,
   // Files may overlap; tests within each file retain their existing order and serial groups.
   fullyParallel: false,
-  workers: 2,
+  // map-controls alone takes 80-120 s on hosted runners. With two workers, the other worker runs
+  // the remaining four files back to back and finishes last. A third worker lets
+  // settings-navigation start in parallel, so map-controls bounds the run.
+  workers: 3,
   globalSetup: fileURLToPath(new URL('./setup.mjs', import.meta.url)),
   retries: 0,
   timeout: 120_000,

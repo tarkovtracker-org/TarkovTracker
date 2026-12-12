@@ -76,7 +76,7 @@ PR update → CI (selected validation + security + preview build + manifest + ar
           → environment `preview` or `preview-fork` (maintainer approval for forks)
           → recheck → wrangler pages deploy --branch preview-* → deployment record verified
           → shared readiness on the unique deployment URL (5-minute startup window)
-          → smoke tests across two file-level workers; existing serial groups stay ordered
+          → smoke tests across three file-level workers; existing serial groups stay ordered
           → freshness recheck → Preview Result success [preview <digest12> v<profile>]
 ```
 
