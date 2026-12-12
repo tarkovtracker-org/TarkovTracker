@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { verifiedFormatterChange } from '../ci/formatter-validation.mjs';
 import { classifyPaths } from '../ci/validation-plan.mjs';
 import { extractZip } from './archive.mjs';
+import { previewBindingError, samePreviewAuthorization } from './binding-policy.mjs';
 import {
   ciResultCheck,
   downloadArtifact,
@@ -25,7 +26,6 @@ import {
   requireQueueCi,
   queueRequiresPreview,
 } from './merge-queue.mjs';
-import { findQueueReuse } from './queue-reuse.mjs';
 import {
   MANIFEST_FILE,
   PREVIEW_PROFILE_VERSION,
@@ -33,8 +33,8 @@ import {
   previewAppUrl,
   previewBranchName,
 } from './profile.mjs';
+import { findQueueReuse } from './queue-reuse.mjs';
 import { assertReadinessCi, readinessEligible } from './ready-policy.mjs';
-import { previewBindingError, samePreviewAuthorization } from './binding-policy.mjs';
 import { readPreviewRequest, previewGrant } from './request-authorization.mjs';
 // Trusted preview controller. Everything here loads from the default branch and treats candidate
 // artifacts, workflow payloads, and manifests as claims to verify against live GitHub state.
@@ -59,7 +59,7 @@ const OWNED_STALENESS = [
   RUN_ATTEMPT_SUPERSEDED,
   RUN_HEAD_CHANGED,
 ];
-// When main really moved under a PR candidate, no PR event follows and the run's artifact can never
+// When main really moved under a live-main-only candidate, no PR event follows and the run's artifact can never
 // match the new test merge, so that result is final. With main unchanged, the test merge is only
 // briefly unavailable, so the result stays pending under a prefix the hourly fallback re-plans.
 const BASE_MOVED =
@@ -336,19 +336,35 @@ function dispatchMergePrerequisite(pull, run) {
   if (!runTreeSha(run)) return 'Dispatched CI run has no verifiable Git tree.';
   return null;
 }
-async function currentPullBaseMismatch(github, context, pull) {
-  if (!SHA_PATTERN.test(String(pull.merge_commit_sha))) return MERGE_RETRY;
-  const { data: main } = await github.rest.git.getRef({
+// Only automatic same-repository previews may follow an authenticated historical test merge.
+// The queue independently checks the actual integration tree against live main.
+async function onMainHistory(github, context, base, head) {
+  if (!SHA_PATTERN.test(String(head))) return false;
+  if (base === head) return true;
+  const { data } = await github.rest.repos.compareCommits({
     ...context.repo,
-    ref: `heads/${PRODUCTION_BRANCH}`,
+    base,
+    head,
+    per_page: 1,
   });
-  if (pull.base.sha === main.object.sha) return null;
-  // REST can retain the PR's original base snapshot after main advances. A current test merge
-  // is stronger integration proof; artifact/run base claims remain bound to that snapshot.
-  const merge = await commitShape(github, context, pull.merge_commit_sha);
-  return representsPull(merge, pull, main.object.sha)
-    ? null
-    : 'PR base is no longer current main; rerun PR CI before requesting a preview.';
+  return confirmsAncestry(data, base);
+}
+function confirmsAncestry(data, base) {
+  return [
+    data.status === 'ahead',
+    data.base_commit?.sha === base,
+    data.behind_by === 0,
+    data.merge_base_commit?.sha === base,
+  ].every(Boolean);
+}
+async function readinessMerge(github, context, pull, sha) {
+  if (!SHA_PATTERN.test(String(sha))) return null;
+  const merge = await commitShape(github, context, sha);
+  const base = merge?.parents[0];
+  if (!representsPull(merge, pull, base)) return null;
+  const main = await liveMainSha(github, context);
+  if (!(await onMainHistory(github, context, base, main))) return null;
+  return merge;
 }
 async function dispatchMergeMismatch(github, context, pull, run) {
   const prerequisite = dispatchMergePrerequisite(pull, run);
@@ -477,20 +493,28 @@ function bindsTestMerge(candidate, pull) {
     SHA_PATTERN.test(String(pull?.merge_commit_sha)),
   ].every(Boolean);
 }
-/** pull_request CI checks out the test merge, so its build tree is the merge tree, not the head's.
-   Equivalent regenerated merges share that tree, so the current merge's tree binds both. */
-async function testMergeTreeSha(github, context, pull) {
-  const shape = await currentTestMerge(github, context, pull);
-  return shape?.tree ?? null;
-}
+// Planning authenticates GitHub's test merge. Recheck that immutable commit before upload,
+// even if GitHub has since regenerated the PR ref on a newer main.
 async function mergeBoundExpectation({ github, context, candidate, pull, manifest, expected }) {
   if (!bindsTestMerge(candidate, pull)) return expected;
-  const equivalent = await equivalentTestMerge(github, context, pull, manifest.checkedOutSha);
+  const merge = await expectedMerge(github, context, pull, candidate);
+  const claimed = await claimedMerge(github, context, manifest.checkedOutSha, expected, merge);
   return {
     ...expected,
-    checkedOutSha: equivalent ? manifest.checkedOutSha : expected.checkedOutSha,
-    treeSha: await testMergeTreeSha(github, context, pull),
+    checkedOutSha: sameMergeContent(claimed, merge, pull)
+      ? manifest.checkedOutSha
+      : expected.checkedOutSha,
+    treeSha: optional(merge, 'tree'),
   };
+}
+function expectedMerge(github, context, pull, candidate) {
+  return candidate.readiness
+    ? readinessMerge(github, context, pull, pull.merge_commit_sha)
+    : currentTestMerge(github, context, pull);
+}
+async function claimedMerge(github, context, sha, expected, merge) {
+  if (!SHA_PATTERN.test(String(sha))) return null;
+  return sha === expected.checkedOutSha ? merge : commitShape(github, context, sha);
 }
 async function verifiedArtifact({ github, context, candidate, pull, run, destination }) {
   const artifact = await fetchArtifact(github, context, run, destination);
@@ -735,6 +759,7 @@ async function authorizeReadiness(github, context, inputs, state) {
   assertReadinessAttempt(context, inputs);
   await requireReadiness(github, context, state);
   state.previewAuthorization = 'readiness';
+  state.candidate.readiness = true;
 }
 function assertReadinessAttempt(context, inputs) {
   if ([context.eventName === 'workflow_dispatch', !inputs?.ci_attempt].every(Boolean))
@@ -766,8 +791,7 @@ async function requireReadiness(github, context, state) {
     throw pending(error.message);
   }
   await requireReadinessCiJob(github, context, state.run);
-  const mismatch = await currentPullBaseMismatch(github, context, state.pull);
-  if (mismatch) throw pending(mismatch);
+  if (!SHA_PATTERN.test(String(state.pull.merge_commit_sha))) throw pending(MERGE_RETRY);
 }
 async function requireReadinessCiJob(github, context, run) {
   const jobs = await github.paginate(github.rest.actions.listJobsForWorkflowRunAttempt, {
@@ -839,7 +863,7 @@ function enabledRequest(request) {
  *   environment without an explicit binding. Phase 2 re-verifies the opt-in too.
  * - `readiness`: a ready, same-repository ordinary PR after current successful PR CI. Its
  *   dispatch carries explicit provenance and the CI attempt; phase 2 repeats readiness, stop,
- *   current main and exact CI checks. It cannot become an independent dispatch after a stop.
+ *   main ancestry and exact CI checks. It cannot become an independent dispatch after a stop.
  * - `dispatch`: no command authorization - a same-repo trusted default-branch workflow dispatch
  *   (manual or automation-owned) or a fork awaiting manual approval. A later stop cannot revoke
  *   these; revision, CI, artifact and freshness checks still apply.
@@ -886,6 +910,7 @@ async function deployDecision({ github, context, state, workspace }) {
   const previewRequest = commandBound ? enabledRequest(previewGrant(state.previewRequest)) : null;
   const common = {
     ...decisionBase(state),
+    readinessTree: candidate.readiness ? manifest.treeSha : undefined,
     artifactId: artifact.id,
     artifactExpiresAt: artifact.expires_at,
     digest: manifest.digest,
@@ -922,7 +947,7 @@ function statusTargetUrl(context, decision) {
 async function publishDecision(github, context, decision) {
   if (!decision.state || !decision.headSha) return false;
   // Always report on the validated head. GitHub regenerates the test-merge commit when a merge is
-  // attempted, dropping any status on it; strict ruleset freshness binds the head to current main.
+  // attempted, dropping any status on it. The queue separately verifies integration with main.
   await publishStatus(github, context.repo, {
     sha: decision.headSha,
     state: decision.state,
@@ -1101,10 +1126,18 @@ function pullReadinessError(pull) {
   if (pull.base.ref !== PRODUCTION_BRANCH) return PULL_RETARGETED;
   return null;
 }
+async function matchesPlannedMerge(github, context, pull, decision) {
+  if (decision.previewAuthorization !== 'readiness')
+    return equivalentTestMerge(github, context, pull, decision.mergeSha);
+  if (pull.base.sha !== decision.baseSha && pull.base.sha !== (await liveMainSha(github, context)))
+    return false;
+  const merge = await readinessMerge(github, context, pull, decision.mergeSha);
+  return [Boolean(merge), optional(merge, 'tree') === decision.readinessTree].every(Boolean);
+}
 async function pullFreshnessErrors(github, context, decision) {
   const pull = await getPull(github, context.repo, decision.pullRequest);
   const headMoved = pull.head.sha !== decision.headSha ? PULL_HEAD_MOVED : null;
-  const mergeChanged = (await equivalentTestMerge(github, context, pull, decision.mergeSha))
+  const mergeChanged = (await matchesPlannedMerge(github, context, pull, decision))
     ? null
     : 'test merge changed';
   return [pullReadinessError(pull), headMoved, mergeChanged].filter(Boolean);
@@ -1153,6 +1186,7 @@ async function dispatchFreshnessMismatch(github, context, decision, run) {
 }
 function candidateFromDecision(decision) {
   return {
+    readiness: decision.previewAuthorization === 'readiness',
     runId: decision.runId,
     runEvent: decision.runEvent,
     headSha: decision.headSha,
@@ -1196,14 +1230,30 @@ async function verifyCommandRequest(github, context, decision) {
   if (!samePreviewAuthorization(request, decision.previewRequest))
     throw new Error('Preview request was revoked or superseded; request again.');
 }
+async function deploymentPull(github, context, decision) {
+  if (!decision.pullRequest) return null;
+  const pull = await getPull(github, context.repo, decision.pullRequest);
+  return decision.previewAuthorization === 'readiness' ? plannedPull(pull, decision) : pull;
+}
+function plannedPull(pull, decision) {
+  return {
+    ...pull,
+    base: { ...pull.base, sha: decision.baseSha },
+    merge_commit_sha: decision.mergeSha,
+  };
+}
 async function verifyReadinessRequest(github, context, decision) {
   const pull = await getPull(github, context.repo, decision.pullRequest);
-  if (pull.head.sha !== decision.headSha || pull.base.sha !== decision.baseSha)
-    throw new Error('Readiness candidate head or base changed.');
+  if (pull.head.sha !== decision.headSha || pull.base.ref !== PRODUCTION_BRANCH)
+    throw new Error('Readiness candidate head or target changed.');
   const request = await readPreviewRequest(github, context.repo, decision.pullRequest);
   const run = await getRun(github, context.repo, decision.runId);
-  await requireReadiness(github, context, { pull, previewRequest: request, run });
   const candidate = candidateFromDecision(decision);
+  await requireReadiness(github, context, {
+    pull: plannedPull(pull, decision),
+    previewRequest: request,
+    run,
+  });
   checkRunState(run, candidate);
   await resolvePullRun(github, context, candidate);
   await checkCiResult(github, context, candidate);
@@ -1217,9 +1267,7 @@ export async function verifyForDeploy({ github, context, core, decision, destina
   assertDeployablePlan(decision);
   await requireFreshDecision(github, context, decision);
   const candidate = candidateFromDecision(decision);
-  const pull = decision.pullRequest
-    ? await getPull(github, context.repo, decision.pullRequest)
-    : null;
+  const pull = await deploymentPull(github, context, decision);
   const run = await getRun(github, context.repo, decision.runId);
   requireQueueScope(queue, run.event);
   if (candidate.runEvent === 'merge_group') {
