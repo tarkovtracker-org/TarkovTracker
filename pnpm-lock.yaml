@@ -12,23 +12,17 @@ overrides:
   '@intlify/shared': 11.4.22
   '@nuxt/kit': 4.7.1
   '@nuxt/schema': 4.7.1
-  '@nuxt/test-utils>srvx': ^0.11.15
   aggregate-error: npm:@socketregistry/aggregate-error@^1
   brace-expansion: ^5.0.12
   cross-spawn@^7: 7.1.1
   deepmerge: npm:@stackline/deepmerge@1.1.0
-  es-define-property: npm:@socketregistry/es-define-property@^1
   es-set-tostringtag: npm:@socketregistry/es-set-tostringtag@^1
   esbuild: ^0.28.1
   fast-uri@3: ^3.1.8
   fast-xml-parser: 5.12.1
   follow-redirects: 1.16.2
-  function-bind: npm:@socketregistry/function-bind@^1
   glob: 14.0.6
-  gopd: npm:@socketregistry/gopd@^1
   handlebars: ^4.7.10
-  has-symbols: npm:@socketregistry/has-symbols@^1
-  has-tostringtag: npm:@socketregistry/has-tostringtag@^1
   hasown: npm:@socketregistry/hasown@^1
   indent-string: npm:@socketregistry/indent-string@^1
   is-core-module: npm:@socketregistry/is-core-module@^1
@@ -45,7 +39,6 @@ overrides:
   object-assign: npm:@socketregistry/object-assign@^1
   path-parse: npm:@socketregistry/path-parse@^1
   safe-buffer: npm:@socketregistry/safe-buffer@^1
-  safer-buffer: npm:@socketregistry/safer-buffer@^1
   serialize-javascript: ^7.1.3
   seroval: 1.6.12
   sharp@<0.35.5: 0.35.5
@@ -60,7 +53,6 @@ overrides:
   ws: 8.23.0
   yaml: ^2.8.3
   zod: 4.6.7
-  '@apidevtools/swagger-parser>ajv': ^8.18.0
 
 packageExtensionsChecksum: sha256-2eaVFnSq8pFu4K2x1IxkYQlr77abxhs42agaCyMhDQI=
 
