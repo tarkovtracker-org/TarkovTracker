@@ -57,6 +57,23 @@
           </fieldset>
         </div>
         <USeparator />
+        <div class="flex items-center justify-between gap-3">
+          <div class="space-y-1">
+            <p id="settings-winter-label" class="text-surface-200 text-sm font-semibold">
+              {{ $t('settings.appearance.winter') }}
+            </p>
+            <p id="settings-winter-hint" class="text-surface-400 text-sm">
+              {{ $t('settings.appearance.winter_hint') }}
+            </p>
+          </div>
+          <USwitch
+            v-model="appStore.winterEnabled"
+            class="shrink-0"
+            aria-labelledby="settings-winter-label"
+            aria-describedby="settings-winter-hint"
+          />
+        </div>
+        <USeparator />
         <div>
           <div class="flex flex-col items-start justify-between gap-2 sm:flex-row sm:items-center">
             <label for="settings-appearance-locale" class="text-surface-200 text-sm font-semibold">
@@ -161,6 +178,7 @@
   import { useLocaleSwitch } from '@/composables/useLocaleSwitch';
   import { usePwa } from '@/composables/usePwa';
   import { useTheme } from '@/composables/useTheme';
+  import { useAppStore } from '@/stores/useApp';
   import { usePreferencesStore } from '@/stores/usePreferences';
   import { getLocaleNativeName } from '@/utils/locales';
   import type { SupabaseUser } from '@/types/supabase-plugin';
@@ -192,6 +210,7 @@
       label: t('app_bar.theme_auto'),
     },
   ]);
+  const appStore = useAppStore();
   const preferencesStore = usePreferencesStore();
   const privacyModeLabelId = 'settings-privacy-mode-label';
   const antifandomLabelId = 'settings-antifandom-label';

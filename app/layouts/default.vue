@@ -9,6 +9,7 @@
     </a>
     <!-- Navigation Drawer (fixed) -->
     <ClientOnly>
+      <WinterSnow v-if="appStore.winterEnabled" />
       <NavDrawer />
       <AppBar
         class="left-(--shell-mobile-left) min-[960px]:left-(--shell-appbar-left) motion-safe:min-[960px]:transition-[left] motion-safe:min-[960px]:duration-300 motion-safe:min-[960px]:ease-in-out"
@@ -60,6 +61,7 @@
   import NavDrawer from '@/shell/NavDrawer.vue';
   import OlderTabRecoveryNotice from '@/shell/OlderTabRecoveryNotice.vue';
   import PwaUpdateBanner from '@/shell/PwaUpdateBanner.vue';
+  import WinterSnow from '@/shell/WinterSnow.vue';
   import { useAppStore } from '@/stores/useApp';
   import { logger } from '@/utils/logger';
   import { SHELL_DRAWER_COLLAPSED_WIDTH, SHELL_DRAWER_EXPANDED_WIDTH } from '@/utils/shellConfig';

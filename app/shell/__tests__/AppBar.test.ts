@@ -60,8 +60,10 @@ vi.mock('vue-i18n', async (importOriginal) => ({
 }));
 const windowWidthRef = ref(1280);
 const drawerRailRef = ref(false);
+const winterEnabled = ref(false);
 beforeEach(() => {
   drawerRailRef.value = false;
+  winterEnabled.value = false;
   windowWidthRef.value = 1280;
 });
 vi.mock('@vueuse/core', async (importOriginal) => ({
@@ -120,6 +122,9 @@ vi.mock('@/stores/useActivityLogStore', () => ({
 }));
 vi.mock('@/stores/useApp', () => ({
   useAppStore: () => ({
+    get winterEnabled() {
+      return winterEnabled.value;
+    },
     mobileDrawerExpanded: false,
     get drawerRail() {
       return drawerRailRef.value;
@@ -404,6 +409,18 @@ describe('AppBar workspace and supporter controls', () => {
     mockThemeModeRef.value = 'dark';
     mockIsLightThemeRef.value = false;
     mockSetThemeMode.mockClear();
+  });
+  it('hangs the lights below the bar and removes them on opt-out', async ({ onTestFinished }) => {
+    const wrapper = await mountAppBar();
+    onTestFinished(() => wrapper.unmount());
+    winterEnabled.value = true;
+    await flushPromises();
+    const lights = wrapper.get('header > svg');
+    expect(lights.classes()).toEqual(expect.arrayContaining(['top-full', 'pointer-events-none']));
+    expect(lights.get('#winter-strand').findAll('use').length).toBeGreaterThan(0);
+    winterEnabled.value = false;
+    await flushPromises();
+    expect(wrapper.find('#winter-strand').exists()).toBe(false);
   });
   it('keeps utilities before the primary Supporter and sign-in actions for guests', async () => {
     const wrapper = await mountAppBar();
