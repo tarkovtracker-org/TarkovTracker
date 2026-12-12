@@ -51,7 +51,9 @@ export function getExtractGlyphKind(
 // readable on light and dark map areas; a small ground shadow sits under the tip. Beside the head,
 // a side row holds always-visible extract requirement icons followed by the name label. The label
 // is hidden until the pin is hovered, tapped open (`is-open`), or the map shows all names
-// (`map-names-visible` on an ancestor).
+// (`map-names-visible` on an ancestor). Showing all names labels only pins whose name tells the
+// player something new on the selected floor: spawn pins all read the same, and other floors' pins
+// would crowd this one, so those keep their names for hover and tap.
 /** Shared look of the pin body on the map and in the Layers rows. */
 export const MAP_PIN_BODY_SKIN_CLASS =
   'rounded-[50%_50%_50%_0] border-white bg-(--pin-color) bg-[radial-gradient(circle_at_50%_22%,rgba(255,255,255,0.6),rgba(255,255,255,0)_62%)] shadow-[inset_0_-4px_6px_rgba(0,0,0,0.35),0_0_0_1px_rgba(0,0,0,0.6)] -rotate-45';
@@ -67,7 +69,11 @@ const PIN_GLYPH_CLASS = `absolute top-1.5 left-1.5 size-4.5 ${MAP_PIN_GLYPH_SKIN
 // The side row is as tall as the label, so icons stay put when the label appears.
 const PIN_SIDE_CLASS = 'map-pin-side absolute -top-8 left-4.5 flex h-6 items-center gap-1';
 const PIN_LABEL_CLASS =
-  'map-pin-label hidden rounded-full border-2 border-(--pin-color) bg-surface-900 px-2 py-1 text-xs leading-none font-semibold whitespace-nowrap text-surface-100 shadow-md group-hover/pin:block group-[.is-open]/pin:block in-[.map-names-visible]:block';
+  'map-pin-label hidden rounded-full border-2 border-(--pin-color) bg-surface-900 px-2 py-1 text-xs leading-none font-semibold whitespace-nowrap text-surface-100 shadow-md group-hover/pin:block group-[.is-open]/pin:block';
+/** Shows the label while the map shows all names. */
+const ALL_NAMES_LABEL_CLASS = 'in-[.map-names-visible]:block';
+/** Pins whose name is the same on every marker, so it only shows on hover and tap. */
+const HOVER_ONLY_NAME_KINDS: ReadonlySet<MapMarkerGlyphKind> = new Set(['spawn']);
 /**
  * A pin whose marker is on another floor fades and desaturates so the selected floor reads first;
  * its floor arrow stays fully opaque. Hovering or opening the pin restores it.
@@ -106,16 +112,23 @@ export function createMapPinElement(
   const side = document.createElement('span');
   side.className = PIN_SIDE_CLASS;
   const text = document.createElement('span');
-  text.className = kind === 'transit' ? `${PIN_LABEL_CLASS} border-dashed` : PIN_LABEL_CLASS;
+  text.className = [
+    PIN_LABEL_CLASS,
+    HOVER_ONLY_NAME_KINDS.has(kind) ? '' : ALL_NAMES_LABEL_CLASS,
+    kind === 'transit' ? 'border-dashed' : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
   text.textContent = label;
   side.append(text);
   pin.append(shadow, head, side);
   return pin;
 }
 /** Fade a pin's body, shadow and requirement icons; added indicators such as the floor arrow
- * keep full contrast. */
+ * keep full contrast. Its name shows on hover and tap only. */
 export function dimOffFloorPin(pin: HTMLElement): void {
   pin.classList.add('map-pin--off-floor');
+  pin.querySelector('.map-pin-label')?.classList.remove(ALL_NAMES_LABEL_CLASS);
   pin
     .querySelectorAll('.map-pin-head, .map-pin-shadow, .map-extract-requirements')
     .forEach((part) => part.classList.add(...OFF_FLOOR_CLASSES));
