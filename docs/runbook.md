@@ -1000,12 +1000,12 @@ a separate active one-time USD 1999 Price in live Stripe and configure its live
 ID as NUXT_STRIPE_SEASON_PASS_PRICE. Never use the sandbox Price in production.
 Deploy `season-pass-discord-reconcile` and configure an authenticated runner to
 POST every minute using the service role secret from the runtime secret store.
-Each call claims up to five batches of 25, with five simultaneous member updates.
-An interrupted claim becomes available after three minutes. The worker rechecks
-ownership and tier after writing roles and queues corrections for stale grants.
+See the [worker](../supabase/functions/_shared/seasonPassDiscord.ts) for batch
+and concurrency limits and the [queue functions](../supabase/migrations/20261212030100_add_season_supporter_pass.sql)
+for lease recovery, retry timing and corrections after a link or tier change.
 On `more: true`, run again after the current call. Alert on persistent 503s or
-growing overdue counts in `private.season_pass_discord_jobs`. Individual failures
-back off from one to 64 minutes. Verify a grant, unlink during sync, refund,
+growing overdue counts in `private.season_pass_discord_jobs`.
+Verify a grant, unlink during sync, refund,
 expiry and a late season extension in a test guild. Verify that a delayed
 payment updates an open tab through `season_pass_notifications`. Confirm Checkout
 disclosures before enabling the flag. Do not use payment links

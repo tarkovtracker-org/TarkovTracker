@@ -945,12 +945,18 @@ describe('webhook Discord full-refund fencing', () => {
       { id: 'discord_1', tier: 'scav' },
     ]);
   });
+  const failedSubscription = {
+    ...session,
+    mode: 'subscription',
+    subscription: 'sub_1',
+    payment_status: 'unpaid',
+  };
   it('retries a correlated delayed failure after expiration without rewriting billing', async () => {
     const unavailableOnce = vi
       .fn<() => string | undefined>()
       .mockReturnValueOnce('database unavailable');
     const harness = createHarness(
-      { ...supporter, status: 'active' },
+      linkedSubscription,
       {},
       {
         discord: true,
@@ -959,11 +965,11 @@ describe('webhook Discord full-refund fencing', () => {
       }
     );
     await expect(
-      harness.dispatch('checkout.session.async_payment_failed', session)
+      harness.dispatch('checkout.session.async_payment_failed', failedSubscription)
     ).rejects.toThrow('database unavailable');
     expect(harness.current().status).toBe('expired');
     const writes = harness.writes.length;
-    await harness.dispatch('checkout.session.async_payment_failed', session);
+    await harness.dispatch('checkout.session.async_payment_failed', failedSubscription);
     expect(harness.writes).toHaveLength(writes);
     expect(harness.roleGrants).toEqual([{ id: 'discord_1', tier: 'timmy' }]);
   });
@@ -972,7 +978,7 @@ describe('webhook Discord full-refund fencing', () => {
       .fn<() => string | undefined>()
       .mockReturnValueOnce('database unavailable');
     const harness = createHarness(
-      { ...supporter, status: 'active' },
+      linkedSubscription,
       {},
       {
         discord: true,
@@ -981,14 +987,14 @@ describe('webhook Discord full-refund fencing', () => {
       }
     );
     await expect(
-      harness.dispatch('checkout.session.async_payment_failed', session)
+      harness.dispatch('checkout.session.async_payment_failed', failedSubscription)
     ).rejects.toThrow('database unavailable');
     const writes = harness.writes.length;
     Object.assign(harness.current(), {
       status: 'active',
       last_contribution_at: new Date((session.created + 60) * 1000).toISOString(),
     });
-    await harness.dispatch('checkout.session.async_payment_failed', session);
+    await harness.dispatch('checkout.session.async_payment_failed', failedSubscription);
     expect(harness.writes).toHaveLength(writes);
     expect(harness.current().status).toBe('active');
   });
@@ -1068,26 +1074,23 @@ describe('webhook Discord full-refund fencing', () => {
     expect(grant).toHaveBeenCalledWith('timmy');
     expect(harness.roles).toEqual(new Set(['supporter', 'tier']));
   });
-  it('keeps a paid pass on Discord after a correlated legacy checkout payment fails', async () => {
-    const grant = vi.fn<(tier: string) => Promise<void>>();
-    const harness = createHarness(
-      { ...supporter, tier: 'chad', type: 'one_time', status: 'active' },
-      {},
-      {
-        discord: true,
-        grant,
-        entitlementResult: {
-          type: 'one_time',
-          status: 'active',
-          tier: 'timmy',
-          expires_at: '2100-01-01T00:00:00Z',
-        },
-      }
-    );
-    await harness.dispatch('checkout.session.async_payment_failed', session);
-    expect(harness.current().status).toBe('expired');
-    expect(grant).toHaveBeenCalledWith('timmy');
-    expect(harness.roles).toEqual(new Set(['supporter', 'tier']));
+  it('preserves prior paid credit when a later one-time checkout for the same customer fails', async () => {
+    const earlier = {
+      ...supporter,
+      tier: 'chad',
+      type: 'one_time',
+      status: 'active',
+      one_time_tier: 'chad',
+      expires_at: '2100-01-01T00:00:00Z',
+    };
+    const harness = createHarness(earlier, {}, { discord: true });
+    const failed = { ...session, payment_status: 'unpaid' };
+    expect(Date.parse(earlier.last_contribution_at)).toBeLessThan(failed.created * 1000);
+    await harness.dispatch('checkout.session.async_payment_failed', failed);
+    await harness.dispatch('checkout.session.async_payment_failed', failed);
+    expect(harness.current()).toMatchObject(earlier);
+    expect(harness.writes).toEqual([]);
+    expect(harness.roleGrants).toEqual([]);
   });
   it.each(['checkout.session.completed', 'customer.subscription.updated'])(
     'finishes without roles when a sole refund completes during %s role grant',

@@ -310,6 +310,9 @@ function preparePassRace(state) {
 }
 async function runPassRace(first, second, state = 'processing') {
   preparePassRace(state);
+  return await runPreparedPassRace(first, second);
+}
+async function runPreparedPassRace(first, second) {
   const holder = await heldTransaction(first);
   const waiter = connection(`SET application_name='${waiterName}'; ${second}`);
   await waitFor(activity(waiterName, "wait_event_type='Lock'"));
@@ -330,10 +333,21 @@ async function raceStaleRecovery() {
   query(`${clearPass}; ${detach}`);
   console.log('PASS stale recovery waits for settlement and cannot release a paid receipt');
 }
-async function racePassLink(linkFirst) {
-  const link = `INSERT INTO public.discord_account_links(user_id,discord_user_id,discord_username)
+const linkPass = `INSERT INTO public.discord_account_links(user_id,discord_user_id,discord_username)
     VALUES ('${passUser}','${passUser}','fixture')`;
-  await runPassRace(...(linkFirst ? [link, settle] : [settle, link]));
+async function racePassUnlink(unlinkFirst) {
+  preparePassRace('processing');
+  query(linkPass);
+  const unlink = `DELETE FROM public.discord_account_links WHERE user_id='${passUser}'`;
+  await runPreparedPassRace(...(unlinkFirst ? [unlink, settle] : [settle, unlink]));
+  const targets = query(`SELECT count(*) FROM private.pass_discord_targets
+    WHERE discord_id='${passUser}' AND user_id IS NULL AND tier IS NULL`);
+  assert.equal(targets, unlinkFirst ? '0' : '1');
+  query(`${clearPass}; ${detach}; ${clearRoles}`);
+  console.log('PASS settlement and Discord unlink serialize, unlink first:', unlinkFirst);
+}
+async function racePassLink(linkFirst) {
+  await runPassRace(...(linkFirst ? [linkPass, settle] : [settle, linkPass]));
   assert.equal(
     query(`SELECT count(*) FROM private.season_pass_discord_jobs WHERE discord_id='${passUser}'`),
     '1'
@@ -377,6 +391,8 @@ try {
   await raceStaleRecovery();
   await racePassLink(false);
   await racePassLink(true);
+  await racePassUnlink(true);
+  await racePassUnlink(false);
   await claimWins();
   await activationWins();
   await leaseExpiryHistory();

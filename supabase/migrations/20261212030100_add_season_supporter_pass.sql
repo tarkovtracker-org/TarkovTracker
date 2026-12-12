@@ -329,9 +329,11 @@ BEGIN
   IF TG_OP = 'UPDATE' AND OLD.discord_user_id = NEW.discord_user_id AND OLD.user_id = NEW.user_id THEN
     RETURN NULL;
   END IF;
-  IF TG_OP <> 'DELETE' THEN
-    PERFORM pg_advisory_xact_lock(hashtext('pass-link'), hashtext(NEW.user_id::text));
-  END IF;
+  -- Unlink must also serialize with settlement, even before the first job
+  -- exists. Lock both owners in a stable order if the link changes hands.
+  PERFORM pg_advisory_xact_lock(hashtext('pass-link'), hashtext(owner_id::text))
+    FROM (SELECT OLD.user_id AS owner_id UNION SELECT NEW.user_id) owners
+    WHERE owner_id IS NOT NULL ORDER BY owner_id;
   IF TG_OP <> 'INSERT' AND EXISTS (
     SELECT 1 FROM private.season_pass_discord_jobs WHERE discord_id = OLD.discord_user_id
   ) THEN

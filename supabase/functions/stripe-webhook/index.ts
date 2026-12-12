@@ -973,7 +973,6 @@ async function resolveChargeSubscription(charge: any): Promise<string | null | u
 type FailedCheckout = {
   client_reference_id?: unknown;
   subscription?: unknown;
-  customer?: unknown;
   created?: unknown;
 };
 async function handleAsyncPaymentFailed(input: unknown): Promise<void> {
@@ -987,18 +986,12 @@ async function findFailedCheckoutSupporter(
   userId: string,
   session: FailedCheckout
 ): Promise<SupporterRow | null> {
-  const supporter = await findSupporterBy('user_id', userId);
-  return supporter && matchesFailedCheckout(supporter, session) ? supporter : null;
-}
-function matchesFailedCheckout(supporter: SupporterRow, session: FailedCheckout): boolean {
+  // One-time credit is granted only on payment success. A failed session on
+  // the same Stripe customer cannot identify or invalidate an earlier payment.
   const subscriptionId = getStripeReferenceId(session.subscription);
-  if (subscriptionId) return supporter.stripe_subscription_id === subscriptionId;
-  const customerId = getStripeReferenceId(session.customer);
-  return (
-    customerId !== null &&
-    supporter.type === 'one_time' &&
-    supporter.stripe_customer_id === customerId
-  );
+  if (!subscriptionId) return null;
+  const supporter = await findSupporterBy('user_id', userId);
+  return supporter?.stripe_subscription_id === subscriptionId ? supporter : null;
 }
 async function reconcileFailedCheckout(supporter: SupporterRow, created: unknown): Promise<void> {
   // The expiry write may have committed before Discord or the entitlement lookup failed.
