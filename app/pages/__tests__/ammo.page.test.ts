@@ -115,6 +115,13 @@ it('shows all names when several rounds share a point', async () => {
   const wrapper = await mountSuspended(AmmoPage);
   try {
     await flushPromises();
+    const first = wrapper.get('svg [data-round="1"]');
+    expect(first.attributes('tabindex')).toBe('0');
+    expect(first.attributes('aria-label')).toContain('Alpha');
+    await first.trigger('focus');
+    expect(wrapper.get('section').text()).toContain('Gamma');
+    await first.trigger('blur');
+    expect(wrapper.get('section').text()).not.toContain('Gamma');
     await wrapper.get('svg [data-round="3"]').trigger('pointerenter');
     expect(wrapper.get('section').text()).toContain('Gamma');
     expect(wrapper.get('section').text()).toContain('Alpha');

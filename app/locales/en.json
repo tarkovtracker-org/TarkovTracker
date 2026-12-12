@@ -2622,7 +2622,7 @@
       "flea": "Flea eligible",
       "restricted": "Flea restricted",
       "chart": "Trader offers and flea eligibility · all calibers",
-      "plot": "Damage versus penetration by caliber. Exact values are in the ammo statistics table.",
+      "plot": "Damage versus penetration by caliber. Use the left and right arrow keys to explore rounds. Exact values are in the ammo statistics table.",
       "statistics": "Ammo statistics",
       "count": "1 round | {count} rounds",
       "name": "Name",

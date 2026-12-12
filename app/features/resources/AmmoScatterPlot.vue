@@ -4,7 +4,7 @@
       <svg
         class="block w-full overflow-visible"
         :height="height + 86"
-        role="img"
+        role="group"
         :aria-label="t('page.ammo.plot')"
         @click.self="active = ''"
       >
@@ -32,9 +32,17 @@
             </g>
           </g>
           <g
-            v-for="point in points"
+            v-for="(point, index) in points"
             :key="point.row.id"
             :data-round="point.row.id"
+            role="img"
+            :aria-label="pointName(point.row)"
+            :tabindex="pointTabIndex(index)"
+            @focus="focusPoint(point.row.id, index)"
+            @blur="active = ''"
+            @keydown.right.prevent="moveFocus($event, index + 1)"
+            @keydown.left.prevent="moveFocus($event, index - 1)"
+            @keydown.esc="active = ''"
             @pointerenter="active = point.row.id"
             @pointerleave="active = ''"
             @click="active = point.row.id"
@@ -115,6 +123,26 @@
   const showLabels = computed(() => width.value > 480 || points.value.length < 25);
   const points = computed(() => plotPoints(props.rows, width.value, height.value));
   const active = ref('');
+  const focusIndex = ref(0);
+  function pointTabIndex(index: number) {
+    return index === Math.min(focusIndex.value, points.value.length - 1) ? 0 : -1;
+  }
+  function pointName(row: AmmoRound) {
+    return [
+      row.name,
+      t('page.ammo.damage') + ' ' + row.damage,
+      t('page.ammo.penetration') + ' ' + row.penetration,
+    ].join(', ');
+  }
+  function focusPoint(id: string, index: number) {
+    active.value = id;
+    focusIndex.value = index;
+  }
+  function moveFocus(event: KeyboardEvent, index: number) {
+    const point = event.currentTarget as SVGGElement;
+    const siblings = point.parentElement?.querySelectorAll<SVGGElement>('[data-round]');
+    siblings?.[index]?.focus();
+  }
   const hovered = computed(() => points.value.find(({ row }) => row.id === active.value));
   const matches = computed(() =>
     points.value.filter((point) => point.x === hovered.value?.x && point.y === hovered.value?.y)
