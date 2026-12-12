@@ -373,9 +373,9 @@ and pre-deploy checks, see the [original retention rollout](https://github.com/t
 If deletion fails, inspect pending and in-progress jobs and the latest
 `account-deletion-retry` and `inactive-account-cleanup` runs. The HTTP maintenance gate
 does not pause cron. The database jobs roll back team changes if the Auth billing guard
-raises `23514`. Check the retry result’s `unrecorded` count as well as the job rows. A concurrent
-job change or a failure during error accounting can leave the row unchanged. Investigate before
-intervening in cron.
+raises `23514`. A concurrent job change or an error while recording a retry failure can leave the
+job row unchanged. Cron status alone cannot confirm each deletion. Check available database
+warnings and current account and job state before intervening.
 
 Never restore the old team-first handler after the billing guard migration. If the billing-safe
 handler cannot run, keep or redeploy the maintenance gate under the
