@@ -775,7 +775,7 @@ review, CI, a fresh consistent PostgreSQL 17 custom-format table-only backup and
 receipt. Restore only pre-data and data without network, app/Auth access or scheduled extensions.
 Exclude post-data triggers, grants, FKs and publication. Compare counts and full-row aggregate
 fingerprints. Preserve the private archive and sanitized receipts outside Git. A [pinned synthetic
-rehearsal](../scripts/checks/legacy-progress-cleanup-rehearsal.py) is separate evidence and accepts
+rehearsal](https://github.com/tarkovtracker-org/TarkovTracker/blob/fdc78bd2db1a2ea263d3235cfcaf35445e6ad5b0/scripts/checks/legacy-progress-cleanup-rehearsal.py) is separate evidence and accepts
 only its original local archive and socket. Never substitute production bytes.
 
 Apply through the normal integration from merged main after all gates pass. The migration uses
