@@ -2,9 +2,12 @@
   <section
     v-if="guidance"
     class="flex flex-wrap items-center justify-between gap-4 rounded-lg border p-4"
-    :class="
-      complete ? 'border-success-500/30 bg-success-500/5' : 'border-primary-500/30 bg-primary-500/5'
-    "
+    :class="[
+      storyOnly && 'mb-4',
+      complete
+        ? 'border-success-500/30 bg-success-500/5'
+        : 'border-primary-500/30 bg-primary-500/5',
+    ]"
     data-testid="trader-next-step"
   >
     <div class="min-w-0 space-y-1 text-sm">

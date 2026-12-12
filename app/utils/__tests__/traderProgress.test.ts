@@ -10,6 +10,7 @@ import {
 } from '@/utils/progressSanitizers';
 import {
   effectiveTraderStanding,
+  eligibleLoyaltyOverrides,
   checkpointLegacyTraderStanding,
   traderCatalogForMode,
 } from '@/utils/traderProgress';
@@ -241,6 +242,32 @@ describe('trader standing properties', () => {
   });
 });
 describe('effective trader standing', () => {
+  it('keeps an upward override through sync until the calculated tier catches up', () => {
+    const state = structuredClone(defaultState);
+    state.pvp.level = 10;
+    actions.correctTraderReputation.call(state, 'prapor', 0.2);
+    const earlier = structuredClone(state.pvp);
+    actions.setTraderLevel.call(state, 'prapor', 2, true);
+    state.pvp.traders = sanitizeTraderMap(state.pvp.traders);
+    state.pvp = mergeProgressData(state.pvp, earlier);
+    const eligible = () =>
+      eligibleLoyaltyOverrides(
+        state.pvp,
+        catalog.traders,
+        (id) => effectiveTraderStanding(state.pvp, catalog)[id]!.reputation
+      );
+    expect(eligible()).toEqual([]);
+    expect(state.pvp.traders.prapor?.resumeOnEligibility).toBe(true);
+    expect(effectiveTraderStanding(state.pvp, catalog).prapor?.level).toBe(2);
+    actions.setTaskComplete.call(state, 'quest-a');
+    expect(eligible()).toEqual([prapor]);
+    state.pvp.level = 20;
+    expect(effectiveTraderStanding(state.pvp, catalog).prapor?.level).toBe(3);
+    actions.setTraderLevel.call(state, 'prapor', 1);
+    expect(eligible()).toEqual([]);
+    expect(state.pvp.traders.prapor?.resumeOnEligibility).toBeFalsy();
+    expect(effectiveTraderStanding(state.pvp, catalog).prapor?.level).toBe(1);
+  });
   it('keeps an existing manual LL2 even when current standing qualifies for LL3', () => {
     const state = structuredClone(defaultState);
     state.pvp.level = 20;

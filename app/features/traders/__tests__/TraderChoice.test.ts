@@ -18,6 +18,7 @@ const mockState = reactive({
   trackQuestReputation: true,
   locale: 'en',
 });
+const previewTraderLevel = vi.fn(() => 0);
 const setTraderLevel = vi.fn((_id: string, value: number) => {
   mockState.traderLevel = value;
   mockState.automaticLoyalty = false;
@@ -32,7 +33,11 @@ const setQuestReputationTracking = vi.fn((_id: string, _reputation: number, enab
 const setTraderReputation = vi.fn((_id: string, value: number) => {
   mockState.reputation = value;
 });
+vi.mock('@/composables/useRouteSearchQuery', () => ({
+  useRouteSearchQuery: () => ({ searchQuery: ref('') }),
+}));
 mockNuxtImport('useI18n', () => () => ({
+  locale: ref('en'),
   t: (key: string, params?: Record<string, string | number>) =>
     [
       mockState.locale === 'en' ? key : `${mockState.locale} ${key}`,
@@ -55,7 +60,11 @@ vi.mock('@/composables/useTaskBlockerText', () => ({
   useTaskBlockerText: () => () => 'Talk to Therapist',
 }));
 vi.mock('@/stores/usePreferences', () => ({
-  usePreferencesStore: () => ({ getTaskSortMode: 'alphabetical', getTaskSortDirection: 'asc' }),
+  usePreferencesStore: () => ({
+    taskSecondaryView: 'locked',
+    getTaskSortMode: 'alphabetical',
+    getTaskSortDirection: 'asc',
+  }),
 }));
 vi.mock('@/stores/useTarkov', () => ({
   useTarkovStore: () => ({
@@ -74,6 +83,7 @@ vi.mock('@/stores/useTarkov', () => ({
         },
       },
     }),
+    previewTraderLevel,
     setTraderLevel,
     setTraderLoyaltyAuto,
     setQuestReputationTracking,
@@ -120,7 +130,7 @@ describe('TraderChoice', () => {
         level: 2,
         requiredPlayerLevel: 15,
         requiredReputation: 0.2,
-        requiredCommerce: 750000,
+        requiredCommerce: 0,
       },
       {
         id: 'prapor-3',
@@ -284,13 +294,19 @@ describe('TraderChoice', () => {
     });
   it('previews a future tier and its unlocks without editing saved standing', async () => {
     const wrapper = mountPlan();
+    expect(wrapper.get('select').element.value).toBe('1');
+    expect(wrapper.find('input[type="text"]').exists()).toBe(true);
+    expect(JSON.parse(wrapper.get('a[data-to]').attributes('data-to')!)).toEqual({
+      path: '/traders/tasks',
+      query: { trader: 'prapor', status: 'locked', sort: 'alphabetical', sortDir: 'asc' },
+    });
     const steps = wrapper.findAll('button[data-tier]');
     expect(steps.map((step) => step.attributes('data-tier'))).toEqual(['1', '2', '3', '4']);
     expect(steps[1]!.attributes('aria-pressed')).toBe('true');
     await steps[3]!.trigger('click');
     expect(wrapper.text()).toContain('20 / 36');
     expect(wrapper.get('[data-rewards]').text()).toBe('4');
-    expect(JSON.parse(wrapper.get('a[data-to]').attributes('data-to')!)).toEqual({
+    expect(JSON.parse(wrapper.findAll('a[data-to]').at(-1)!.attributes('data-to')!)).toEqual({
       path: '/traders/unlocks',
       query: { trader: 'prapor', tier: '4' },
     });
@@ -307,7 +323,7 @@ describe('TraderChoice', () => {
     await wrapper.vm.$nextTick();
     expect(wrapper.text()).toContain('page.traders.maximum');
     expect(wrapper.get('[data-rewards]').text()).toBe('');
-    expect(wrapper.find('a[data-to]').exists()).toBe(false);
+    expect(wrapper.findAll('a[data-to]')).toHaveLength(1);
   });
   it('keeps saved sorting on the locked list and links the specific story objective', () => {
     const wrapper = mount(TraderNextStep, { props: { traderId: 'therapist' }, global });
@@ -383,7 +399,7 @@ describe('TraderChoice', () => {
     expect(wrapper.find('[data-testid="trader-next-step"]').exists()).toBe(true);
     expect(JSON.parse(wrapper.findAll('a').at(-1)!.attributes('data-to')!)).toMatchObject({
       path: '/traders/tasks',
-      query: { trader: baseTrader.id },
+      query: { trader: baseTrader.id, status: 'locked', sort: 'alphabetical', sortDir: 'asc' },
     });
   });
   it('does not show standard loyalty requirements for Fence karma', () => {
@@ -391,17 +407,64 @@ describe('TraderChoice', () => {
     expect(editor.text()).toContain('scav_karma');
     expect(editor.text()).not.toContain('next_rep_requirement');
   });
-  it('switches between a manual level and Auto without changing reputation', async () => {
+  it('offers a correction before writing either field and resumes calculated loyalty', async () => {
     const editor = createEditor();
-    const select = editor.get('select');
-    expect(select.element.value).toBe('1');
-    await select.setValue('auto');
-    expect(setTraderLoyaltyAuto).toHaveBeenCalledWith('prapor');
-    expect(select.get('option[value="auto"]').text()).toContain('loyalty_auto_level 3');
-    await select.setValue('2');
-    expect(setTraderLevel).toHaveBeenCalledWith('prapor', 2);
+    expect(editor.find('option[value="auto"]').exists()).toBe(false);
+    await editor.get('select').setValue('2');
+    expect(setTraderLevel).not.toHaveBeenCalled();
     expect(setTraderReputation).not.toHaveBeenCalled();
-    expect(select.element.value).toBe('2');
+    expect(editor.text()).toContain('rep_needed 2 0.20 0.00');
+    await editor.get('[data-correct]').trigger('click');
+    expect(setTraderReputation).toHaveBeenCalledWith('prapor', 0.2);
+    expect(setTraderLoyaltyAuto).toHaveBeenCalledWith('prapor');
+    expect(setTraderLevel).toHaveBeenCalledWith('prapor', 2, false);
+    expect(setTraderLevel.mock.invocationCallOrder[0]).toBeLessThan(
+      setTraderLoyaltyAuto.mock.invocationCallOrder[0]!
+    );
+    expect(editor.text()).toContain('loyalty_calculated');
+  });
+  it('previews resets before persisting a selection matching the calculated level', async () => {
+    mockState.reputation = 0.25;
+    mockState.traderLevel = 3;
+    previewTraderLevel.mockReturnValueOnce(1);
+    const editor = createEditor();
+    await editor.get('select').setValue('2');
+    expect(editor.text()).toContain('hideout_reset 1');
+    expect(setTraderLoyaltyAuto).not.toHaveBeenCalled();
+    await editor.get('[data-manual]').trigger('click');
+    expect(setTraderLevel).toHaveBeenCalledWith('prapor', 2, false);
+    expect(setTraderLoyaltyAuto).toHaveBeenCalledWith('prapor');
+  });
+  it('keeps reputation and allows a temporary override without changing PMC level', async () => {
+    const editor = createEditor();
+    await editor.get('select').setValue('3');
+    expect(editor.text()).toContain('level_needed 3 26');
+    expect(editor.text()).toContain('commerce 1,500,000');
+    await editor.get('[data-manual]').trigger('click');
+    expect(setTraderLevel).toHaveBeenCalledWith('prapor', 3, true);
+    expect(setTraderReputation).not.toHaveBeenCalled();
+    await editor.get('[data-resume]').trigger('click');
+    expect(setTraderLoyaltyAuto).toHaveBeenCalledWith('prapor');
+  });
+  it('cancels a destructive downgrade without writing standing', async () => {
+    mockState.traderLevel = 3;
+    mockState.reputation = 0.45;
+    previewTraderLevel.mockReturnValueOnce(1);
+    const editor = createEditor();
+    await editor.get('select').setValue('1');
+    expect(editor.text()).toContain('hideout_reset 1');
+    await editor.get('[data-cancel]').trigger('click');
+    expect(editor.get('select').element.value).toBe('3');
+    expect(setTraderLevel).not.toHaveBeenCalled();
+  });
+  it('discards an uncommitted correction on Escape', async () => {
+    const editor = createEditor();
+    const rep = editor.get<HTMLInputElement>('input[type="text"]');
+    await rep.setValue('0.8');
+    await rep.trigger('keydown.esc');
+    await rep.trigger('blur');
+    expect(rep.element.value).toBe('0.00');
+    expect(setTraderReputation).not.toHaveBeenCalled();
   });
   it('allows a manual reputation correction below the selected loyalty tier threshold', async () => {
     mockState.reputation = 0.6;
@@ -474,6 +537,7 @@ describe('TraderChoice', () => {
     const editor = createEditor();
     const status = editor.get('[role="status"]');
     await editor.get('select').setValue('2');
+    await editor.get('[data-manual]').trigger('click');
     expect(status.text()).toBe('page.dashboard.traders.standing_saved');
     mockState.locale = 'de';
     await editor.vm.$nextTick();

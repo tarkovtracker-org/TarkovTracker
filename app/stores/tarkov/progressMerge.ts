@@ -436,8 +436,9 @@ const mergeTraderLoyalty = (local: TraderProgress, remote: TraderProgress) => {
       level: Math.max(local.level || 1, remote.level || 1),
       ...(local.automaticLoyalty && remote.automaticLoyalty ? { automaticLoyalty: true } : {}),
     };
-  const { level, automaticLoyalty, loyaltyUpdatedAt } = localTime > remoteTime ? local : remote;
-  return { level, automaticLoyalty, loyaltyUpdatedAt };
+  const { level, automaticLoyalty, loyaltyUpdatedAt, resumeOnEligibility } =
+    localTime > remoteTime ? local : remote;
+  return { level, automaticLoyalty, loyaltyUpdatedAt, resumeOnEligibility };
 };
 /**
  * A start time belongs to one prestige level, so only a side at the merged level can supply it.

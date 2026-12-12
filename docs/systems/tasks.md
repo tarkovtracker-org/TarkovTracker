@@ -25,27 +25,31 @@ the focused task remains visible after route preferences synchronize.
 
 ## Task views
 
-The Tasks header switches between the list at `/tasks`, the map at `/tasks/maps` and the
-graph at `/tasks/graph`. The list supports a page-local multi-select trader filter. Its chips,
-status counts and search respect that selection. Changing game mode or opening a task link
-clears the selection. The graph keeps its own single trader picker.
+The Tasks header switches between List at `/tasks`, By trader at `/tasks/traders`, Maps at
+`/tasks/maps`, and Graph at `/tasks/graph`. The list supports a page-local multi-select trader
+filter. Its chips, status counts and search respect that selection. Changing game mode or
+opening a task link clears the selection. By trader shows one trader at a time in a compact
+picker. Each trader's badge counts matching tasks for the current status and team. If the
+selected trader has no matches, the picker selects the first trader with matches. Graph uses
+the same picker with all statuses.
 
 `/traders` shows personal loyalty, reputation, the next tier and available reputation rewards
-from any trader. Select a loyalty level to preview its requirements without changing saved standing.
+from any trader. The preview buttons inspect tier requirements without editing standing.
 Available quests show whether their individual rewards cover the reputation gap and any
 reputation lost with other traders. Overview and the personal Available tab highlight a story
 objective that directly unlocks more tasks, even while an unrelated starter task is available.
 Alongside available tasks, only started or auto-started chapters qualify. Each link targets
 the objective in the current game mode. When no tasks are available, the unfiltered list
-also explains other unmet requirements, hidden tasks or completion. The overview editor uses the same standing rules as guided setup.
-`/traders/tasks?trader=<id>` uses the shared Tasks list and groups by in-game task section
-outside search. `/traders/unlocks` lists unmet trader requirements for tasks and hideout levels,
+also explains other unmet requirements, hidden tasks or completion.
+The trader hub's Overview, Trader tasks and Unlocks tabs keep the selected trader.
+By trader and `/traders/tasks?trader=<id>` use the shared Tasks list and group by in-game task
+section outside search. `/traders/unlocks` lists unmet trader requirements for tasks and hideout levels,
 plus purchases unlocked by completing quests. Filter by unlock type or use `?tier=<level>`
 to show the corresponding loyalty level. Browsing Overview and Unlocks preserves the saved
 task graph selection.
 These are individual gates, not a guarantee that every prerequisite is met. The dashboard links
-to Traders and summarizes maximum loyalty and locks. Legacy `/tasks/traders` links preserve
-their query on the new task route. Old dashboard trader links open the corresponding overview.
+to Traders and summarizes maximum loyalty and locks. Old dashboard trader links open the
+corresponding overview.
 
 The Maps
 view widens past the other views on large screens (`xl` and `2xl`) so the map gets the room. Its
@@ -61,9 +65,9 @@ The Graph canvas needs the `lg` breakpoint (1024px). Below it the Graph tab stay
 monitor icon and a screen-reader note. The narrow `/tasks/graph` route hides the mounted toolbar
 and replaces the canvas with an explanation that links to Traders (selected trader, saved status,
 sort mode, sort direction and search carried in the URL). Below `sm` the tabs hide their primary
-icons while Graph keeps its monitor hint,
-so all three fit on one row at 333px. The sidebar highlights Tasks on List and Graph, Traders
-on all trader views, and Maps for `/tasks/maps` (`DrawerLinks.vue` and `navigation.ts`).
+icons while Graph keeps its monitor hint. Labels can wrap within a tab. The sidebar highlights
+Tasks on List, By trader and Graph, Traders on the trader hub, and Maps for `/tasks/maps`
+(`DrawerLinks.vue` and `navigation.ts`).
 Off the Maps view, a quest card's map badge links to `/tasks/maps` with that map and the quest
 (`?map=<id>&task=<id>&focus=map`) selected (`TaskCardLocationBadge.vue`); any-map quests keep a plain badge.
 No default-view selection is saved; the stored
@@ -343,11 +347,14 @@ completion contributes when first recovered. Players can turn off quest reputati
 trader and edit the held value directly. Re-enabling applies future quest changes, and later
 reputation edits retain the distinction between quests completed before and after resuming.
 
-In Auto, standard trader loyalty uses the highest catalog tier whose PMC level and reputation
-are met. It skips tiers with a nonzero commerce requirement in the catalog since Tracker
-has no commerce progress to evaluate. Auto is the default when no loyalty has been saved.
-Existing saved loyalty stays manual until the player selects Auto. Manual loyalty and reputation
-can be set independently. Specialized traders keep their existing rules. Hideout reconciliation
+Standard loyalty defaults to the highest tier supported by PMC level and reputation.
+Tiers requiring trade volume need manual verification. Editing reputation sets an absolute
+baseline, including any untracked daily rewards. Choosing a tier with insufficient reputation
+offers a correction to the minimum or a manual override without changing PMC level. The editor
+previews any hideout resets before applying a manual change. An override above calculated
+loyalty resumes automatic calculation once the selected tier is earned, including after sync.
+Lower and legacy manual choices stay manual until the player resumes automatic loyalty.
+Quest reward tracking remains independent. Specialized traders keep their existing rules. Hideout reconciliation
 and public API reads use saved standing, so a change to the quest-derived estimate cannot
 revoke an existing build or change the public response contract.
 

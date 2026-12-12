@@ -319,14 +319,13 @@ Page load
 - The retry URL always carries `_tt_retry=<timestamp>` so the reload bypasses the browser's cached
   HTML and revalidates against the current deployment.
 
-## Dashboard trader progress
+## Trader progress
 
-Trader summaries keep task progress, loyalty level, and reputation visible. Fence shows Scav Karma.
-One inline editor opens at a time. Locked traders appear at the end of the same grid with their
-lock status and unlock requirements visible, with links to known quests or storyline objectives.
-Reputation edits commit on blur or Enter. Changing loyalty commits immediately and raises
-reputation to the catalog minimum when necessary. Existing standing is read as stored until
-edited, and the editor rejects reputation below the selected loyalty level's minimum.
+The dashboard links to Traders. The selected trader's Overview shows editable loyalty and
+reputation, with a separate preview of tier requirements. Fence shows Scav Karma. Locked
+traders show unlock requirements instead of controls. Reputation commits on blur or Enter,
+and Escape discards the draft. Players can correct untracked rewards without disabling
+future quest updates. See [trader standing](tasks.md) for calculation and override rules.
 
 ## Light/dark theme system
 

@@ -44,6 +44,7 @@ export interface TraderProgress {
   level: number;
   reputation: number;
   automaticLoyalty?: boolean;
+  resumeOnEligibility?: boolean;
   loyaltyUpdatedAt?: number;
   reputationCheckpoint?: {
     completedTaskIds: string[];

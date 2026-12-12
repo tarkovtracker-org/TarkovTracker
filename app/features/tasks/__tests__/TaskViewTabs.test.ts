@@ -43,21 +43,31 @@ describe('TaskViewTabs', () => {
     routeState.query = {};
     pendingSearch.value = null;
   });
-  it('links list, maps and graph without a Traders tab', () => {
+  it('links List, By trader, Maps and Graph in that order', () => {
     const wrapper = mountTabs();
-    expect(wrapper.find('[data-testid="task-view-tab-traders"]').exists()).toBe(false);
-    expect(['list', 'maps', 'graph'].map((view) => linkTarget(wrapper, view))).toEqual([
+    const links = wrapper.findAll('nav a');
+    expect(links.map((link) => link.attributes('data-testid'))).toEqual([
+      'task-view-tab-list',
+      'task-view-tab-traders',
+      'task-view-tab-maps',
+      'task-view-tab-graph',
+    ]);
+    expect(links.map((link) => JSON.parse(link.attributes('data-to') ?? ''))).toEqual([
       { path: '/tasks', query: {} },
+      { path: '/tasks/traders', query: {} },
       { path: '/tasks/maps', query: {} },
       { path: '/tasks/graph', query: {} },
     ]);
   });
-  it('marks only the current view as the current page', () => {
-    routeState.path = '/tasks/maps/';
+  it.each([
+    ['/tasks/maps/', 'maps'],
+    ['/tasks/traders/', 'traders'],
+  ])('marks only %s as the current page', (path, view) => {
+    routeState.path = path;
     const wrapper = mountTabs();
     const current = wrapper.findAll('[aria-current="page"]');
     expect(current).toHaveLength(1);
-    expect(current[0]!.attributes('data-testid')).toBe('task-view-tab-maps');
+    expect(current[0]!.attributes('data-testid')).toBe(`task-view-tab-${view}`);
   });
   it('carries the search across views but not view-specific params', () => {
     routeState.path = '/tasks/graph';
@@ -65,6 +75,10 @@ describe('TaskViewTabs', () => {
     const wrapper = mountTabs();
     expect(linkTarget(wrapper, 'list')).toEqual({ path: '/tasks', query: { q: 'mole' } });
     expect(linkTarget(wrapper, 'maps')).toEqual({ path: '/tasks/maps', query: { q: 'mole' } });
+    expect(linkTarget(wrapper, 'traders')).toEqual({
+      path: '/tasks/traders',
+      query: { q: 'mole' },
+    });
   });
   it('carries a search that has not reached the URL yet', () => {
     routeState.query = { q: 'mol' };

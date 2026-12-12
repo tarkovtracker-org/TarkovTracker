@@ -133,6 +133,10 @@ describe('useTarkovStore hideout skill prerequisites', () => {
     store.setTraderLevel('prapor', 3);
     store.setHideoutModuleComplete(level.id);
     store.setHideoutPartComplete('part-1');
+    expect(store.previewTraderLevel('prapor', 3)).toBe(0);
+    expect(store.previewTraderLevel('prapor', 2)).toBe(1);
+    expect(store.isHideoutModuleComplete(level.id)).toBe(true);
+    expect(store.isHideoutPartComplete('part-1')).toBe(true);
     store.setTraderLevel('prapor', 2);
     expect(store.isHideoutModuleComplete(level.id)).toBe(false);
     expect(store.isHideoutPartComplete('part-1')).toBe(false);

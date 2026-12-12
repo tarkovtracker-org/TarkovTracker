@@ -190,6 +190,7 @@ const sanitizeTraderLoyalty = (value: Record<string, unknown>, level: number | n
   return {
     level: level === null ? 1 : Math.max(1, Math.trunc(level)),
     ...sanitizeAutomaticLoyalty(value.automaticLoyalty, level),
+    ...(value.resumeOnEligibility === true ? { resumeOnEligibility: true } : {}),
     ...(timestamp === null ? {} : { loyaltyUpdatedAt: timestamp }),
   };
 };
