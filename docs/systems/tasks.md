@@ -653,10 +653,11 @@ database column for older clients; this UI change requires no column removal or 
 
 Collapse-by-default and hide-rewards remain independent preferences, both off by default.
 Collapse-by-default applies to list cards. Map cards start expanded. With two or more listed tasks,
-**Collapse all** folds the current filtered list, including later batches. **Expand all** opens
-the list when every card is collapsed. Hidden sections and the map panel stay unchanged. Individual
-chevrons still work. Card state resets on map, view or mode changes. Matching deep links expand
-their card. If a linked quest is absent from the current mode's catalog, the Tasks page explains
+one button shows **Collapse all** whenever any card is open. When every card is collapsed, it
+shows **Expand all** and opens every listed card. Newly listed tasks inherit the last bulk action.
+Hidden sections and the map panel stay independent. Changing map, view or mode resets the cards.
+Following a deep link opens its card. Players can still collapse it individually or with the group.
+If a linked quest is absent from the current mode's catalog, the Tasks page explains
 why and offers to switch to any mode where the quest ID matches. The link stays active until
 the quest opens or the player dismisses the notice.
 

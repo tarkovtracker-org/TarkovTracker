@@ -1,9 +1,9 @@
+import { mapTaskExpansionKey } from '@/features/tasks/composables/useMapTaskExpansion';
 import type { ComputedRef } from '#imports';
 type ComputedRefLike<T> = Readonly<{ value: T }>;
 type TaskCardExpansionInputs = {
   taskId: () => string;
   onMapView: ComputedRefLike<boolean>;
-  collapsedMapTasks?: Set<string>;
   collapseByDefault: () => boolean;
   hideTaskRewards: () => boolean;
   routeTaskId: () => string | undefined;
@@ -16,7 +16,6 @@ export type UseTaskCardExpansionReturn = {
 export function useTaskCardExpansion({
   taskId,
   onMapView,
-  collapsedMapTasks,
   collapseByDefault,
   hideTaskRewards,
   routeTaskId,
@@ -34,18 +33,12 @@ export function useTaskCardExpansion({
   watch(isDeepLinkedTask, (linked) => {
     if (linked) taskToggle.value = true;
   });
-  const mapCards = computed(() => (onMapView.value ? collapsedMapTasks : undefined));
-  const taskExpanded = computed(() =>
-    mapCards.value ? !mapCards.value.has(taskId()) : taskToggle.value
-  );
+  const mapCards = inject(mapTaskExpansionKey, undefined);
+  const mapExpanded = computed(() => mapCards?.expanded(taskId()));
+  const taskExpanded = computed(() => mapExpanded.value ?? taskToggle.value);
   const toggleTaskVisibility = () => {
-    const cards = mapCards.value;
-    if (!cards) {
-      taskToggle.value = !taskToggle.value;
-      return;
-    }
-    if (taskExpanded.value) cards.add(taskId());
-    else cards.delete(taskId());
+    if (mapCards && mapExpanded.value !== undefined) mapCards.toggle(taskId());
+    else taskToggle.value = !taskToggle.value;
   };
   return { rewardsHidden, taskExpanded, toggleTaskVisibility };
 }

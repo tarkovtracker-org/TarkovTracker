@@ -215,27 +215,11 @@
               />
             </div>
             <div v-else ref="taskListRef" data-testid="task-list">
-              <div v-if="mapCardIds.size > 1" class="mb-3 flex items-center justify-between gap-2">
-                <h3 class="text-surface-200 text-sm font-medium">
-                  {{ t('page.tasks.task_list_count', { count: mapCardIds.size }) }}
-                </h3>
-                <UButton
-                  data-testid="map-task-expansion"
-                  color="neutral"
-                  variant="ghost"
-                  size="sm"
-                  :icon="
-                    hasExpandedMapCards
-                      ? 'i-mdi-unfold-less-horizontal'
-                      : 'i-mdi-unfold-more-horizontal'
-                  "
-                  @click="toggleMapCards"
-                >
-                  {{
-                    hasExpandedMapCards ? t('page.tasks.collapse_all') : t('page.tasks.expand_all')
-                  }}
-                </UButton>
-              </div>
+              <MapTaskExpansionToggle
+                :count="mapCardCount"
+                :has-expanded="hasExpandedMapCards"
+                @toggle="toggleMapCards"
+              />
               <MapHiddenTasksSection
                 v-if="userHiddenListTasks.length > 0"
                 variant="list"
@@ -583,6 +567,10 @@
     meetsMapReputationMinimum,
     type MapTaskVisibilityActions,
   } from '@/features/maps/utils/mapTaskVisibility';
+  import {
+    mapTaskExpansionKey,
+    useMapTaskExpansion,
+  } from '@/features/tasks/composables/useMapTaskExpansion';
   import { useTaskFilters } from '@/features/tasks/composables/useTaskFilters';
   import {
     resolveEffectiveSecondaryView,
@@ -591,9 +579,9 @@
   import { useTasksPageEffects } from '@/features/tasks/composables/useTasksPageEffects';
   import { getListHiddenTaskIds } from '@/features/tasks/hiddenTasks';
   import MapHiddenTasksSection from '@/features/tasks/MapHiddenTasksSection.vue';
+  import MapTaskExpansionToggle from '@/features/tasks/MapTaskExpansionToggle.vue';
   import MapTaskVisibilityNotice from '@/features/tasks/MapTaskVisibilityNotice.vue';
   import {
-    collapsedMapTasksKey,
     impactEligibleTaskIdsKey,
     isMapViewKey,
     jumpToMapObjectiveKey,
@@ -1426,30 +1414,16 @@
     return [pinnedTask.value];
   });
   const focusTaskId = computed(() => pinnedTask.value?.id ?? null);
-  // Include later batches and focused links, but leave hidden sections alone.
-  const mapCardIds = computed(() => {
-    const ids = new Set<string>();
-    if (getTaskPrimaryView.value !== 'maps') return ids;
-    for (const task of listedTasks.value) ids.add(task.id);
-    if (focusTaskId.value) ids.add(focusTaskId.value);
-    return ids;
-  });
-  const collapsedMapTasks = reactive(new Set<string>());
-  provide(collapsedMapTasksKey, collapsedMapTasks);
-  watch([getTaskPrimaryView, getTaskMapView, catalogMode], () => collapsedMapTasks.clear());
-  watch(linkedTaskId, (id) => {
-    if (id) collapsedMapTasks.delete(id);
-  });
-  const hasExpandedMapCards = computed(() =>
-    [...mapCardIds.value].some((id) => !collapsedMapTasks.has(id))
+  const mapCardScope = computed(() =>
+    getTaskPrimaryView.value === 'maps' ? [catalogMode.value, getTaskMapView.value].join(':') : null
   );
-  const toggleMapCards = () => {
-    const collapse = hasExpandedMapCards.value;
-    for (const id of mapCardIds.value) {
-      if (collapse) collapsedMapTasks.add(id);
-      else collapsedMapTasks.delete(id);
-    }
-  };
+  const {
+    cards,
+    count: mapCardCount,
+    hasExpanded: hasExpandedMapCards,
+    toggleAll: toggleMapCards,
+  } = useMapTaskExpansion(listedTasks, focusTaskId, linkedTaskId, mapCardScope);
+  provide(mapTaskExpansionKey, cards);
   const pinnedTasksInSlice = computed(() => {
     const pinnedIds = getPinnedTaskIds.value.filter((id) => id !== focusTaskId.value);
     if (!pinnedIds.length) return [];

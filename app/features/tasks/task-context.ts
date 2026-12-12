@@ -7,7 +7,6 @@ export type TrackTaskProgressInteraction = (
 ) => void;
 export const jumpToMapObjectiveKey: InjectionKey<JumpToMapObjective> = Symbol('jumpToMapObjective');
 export const isMapViewKey: InjectionKey<Ref<boolean>> = Symbol('isMapView');
-export const collapsedMapTasksKey: InjectionKey<Set<string>> = Symbol('collapsedMapTasks');
 export const impactEligibleTaskIdsKey: InjectionKey<ComputedRef<Set<string> | undefined>> =
   Symbol('impactEligibleTaskIds');
 export const trackTaskProgressInteractionKey: InjectionKey<TrackTaskProgressInteraction> = Symbol(
