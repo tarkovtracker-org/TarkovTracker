@@ -90,12 +90,14 @@ function useUpNextStores(): Stores {
     tarkovStore: useTarkovStore(),
   };
 }
+type TraderStoryGroup = UpNextItem & { related: string[]; order: number };
 function traderGate(
   items: UpNextItem[],
   chapters: Parameters<typeof storylineBlockerTarget>[1]
 ): (UpNextItem & { related?: string[] }) | undefined {
-  const grouped = new Map<string, UpNextItem & { related: string[]; order: number }>();
+  const grouped = new Map<string, TraderStoryGroup>();
   const orders = new Map(chapters.map((chapter) => [chapter.id, chapter.order]));
+  const orderOf = (id: string) => orders.get(id) ?? Infinity;
   for (const item of items) {
     const target = storylineBlockerTarget(item.blocker, chapters);
     if (!target) continue;
@@ -104,15 +106,16 @@ function traderGate(
       ...item,
       storylineTarget: target,
       related: [] as string[],
-      order: orders.get(target.chapter) ?? Infinity,
+      order: orderOf(target.chapter),
     };
     group.related.push(item.taskName);
     grouped.set(key, group);
   }
-  const first = [...grouped.values()].sort(
-    (a, b) => a.order - b.order || b.related.length - a.related.length
-  )[0];
-  return first ?? items.at(0);
+  return firstTraderGate([...grouped.values()], items);
+}
+function firstTraderGate(groups: TraderStoryGroup[], items: UpNextItem[]) {
+  if (!groups.length) return items.at(0);
+  return groups.sort((a, b) => a.order - b.order || b.related.length - a.related.length)[0];
 }
 export function useTraderNextStep(traderId: () => string) {
   const stores = useUpNextStores();

@@ -2,10 +2,11 @@
 import { mockNuxtImport } from '@nuxt/test-utils/runtime';
 import { mount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { reactive } from 'vue';
+import { reactive, ref } from 'vue';
 import DashboardTraderEditor from '@/features/dashboard/DashboardTraderEditor.vue';
 import DashboardTraderUnlockLink from '@/features/dashboard/DashboardTraderUnlockLink.vue';
 import TraderChoice from '@/features/traders/TraderChoice.vue';
+import TraderNextStep from '@/features/traders/TraderNextStep.vue';
 import TraderOverview from '@/features/traders/TraderOverview.vue';
 import type { TraderUnlockRequirement } from '@/features/dashboard/traderLockStatus';
 import type { Trader, TraderLoyaltyLevel } from '@/types/tarkov';
@@ -37,8 +38,19 @@ mockNuxtImport('useI18n', () => () => ({
       ...Object.values(params ?? {}),
     ].join(' '),
 }));
+vi.mock('@/composables/useDashboardUpNext', () => ({
+  useTraderNextStep: () =>
+    ref({
+      taskName: 'Supply Plans',
+      blocker: { type: 'story_objective' },
+      storylineTarget: { chapter: 'tour', objective: 'talk' },
+    }),
+}));
+vi.mock('@/composables/useTaskBlockerText', () => ({
+  useTaskBlockerText: () => () => 'Talk to Therapist',
+}));
 vi.mock('@/stores/usePreferences', () => ({
-  usePreferencesStore: () => ({ getTaskSortMode: 'impact', getTaskSortDirection: 'desc' }),
+  usePreferencesStore: () => ({ getTaskSortMode: 'alphabetical', getTaskSortDirection: 'asc' }),
 }));
 vi.mock('@/stores/useTarkov', () => ({
   useTarkovStore: () => ({
@@ -290,6 +302,17 @@ describe('TraderChoice', () => {
     expect(wrapper.text()).toContain('page.traders.maximum');
     expect(wrapper.get('[data-rewards]').text()).toBe('');
     expect(wrapper.find('a[data-to]').exists()).toBe(false);
+  });
+  it('keeps saved sorting on the locked list and links the specific story objective', () => {
+    const wrapper = mount(TraderNextStep, { props: { traderId: 'therapist' }, global });
+    const links = wrapper.findAll('a').map((link) => JSON.parse(link.attributes('data-to')!));
+    expect(links).toEqual([
+      {
+        path: '/traders/tasks',
+        query: { trader: 'therapist', status: 'locked', sort: 'alphabetical', sortDir: 'asc' },
+      },
+      { path: '/storyline', query: { chapter: 'tour', objective: 'talk' } },
+    ]);
   });
   it('links traders without standing controls to their task list', () => {
     const wrapper = mount(TraderOverview, {

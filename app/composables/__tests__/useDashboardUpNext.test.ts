@@ -137,8 +137,8 @@ const setup = async (options: SetupOptions = {}) => {
   vi.doMock('@/stores/useTarkov', () => ({
     useTarkovStore: () => tarkovStore,
   }));
-  const { useDashboardUpNext } = await import('@/composables/useDashboardUpNext');
-  const { useTraderNextStep } = await import('@/composables/useDashboardUpNext');
+  const { useDashboardUpNext, useTraderNextStep } =
+    await import('@/composables/useDashboardUpNext');
   return { ...useDashboardUpNext(), traderStep: (id: string) => useTraderNextStep(() => id).value };
 };
 const flags = (ids: string[], value = false) =>

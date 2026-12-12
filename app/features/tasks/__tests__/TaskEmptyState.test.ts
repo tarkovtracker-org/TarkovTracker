@@ -85,6 +85,10 @@ describe('TaskEmptyState', () => {
     preferences.getTaskPrimaryView = 'traders';
     await nextTick();
     expect(wrapper.get('[data-testid="trader-guidance"]').text()).toBe('therapist');
+    preferences.getTaskTraderView = 'fence';
+    await nextTick();
+    expect(wrapper.get('[data-testid="trader-guidance"]').text()).toBe('fence');
+    preferences.getTaskTraderView = 'therapist';
     await wrapper.setProps({ isSearching: true });
     expect(wrapper.find('[data-testid="trader-guidance"]').exists()).toBe(false);
     activeCount.value = 1;

@@ -18,6 +18,20 @@
     </p>
     <div class="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
       <NuxtLink
+        :to="{
+          path: TASK_ROUTE_PATHS.traders,
+          query: {
+            trader: traderId,
+            status: 'locked',
+            sort: preferences.getTaskSortMode,
+            sortDir: preferences.getTaskSortDirection,
+          },
+        }"
+        class="text-surface-300 hover:underline"
+      >
+        {{ $t('page.traders.view_locked') }}
+      </NuxtLink>
+      <NuxtLink
         v-if="step.storylineTarget"
         :to="{ path: '/storyline', query: { ...step.storylineTarget } }"
         class="text-primary-400 light:text-primary-800 inline-flex items-center gap-1 font-semibold hover:underline"
@@ -32,12 +46,6 @@
       >
         {{ $t('page.traders.open_task') }}
       </NuxtLink>
-      <NuxtLink
-        :to="{ path: TASK_ROUTE_PATHS.traders, query: { trader: traderId, status: 'locked' } }"
-        class="text-surface-300 hover:underline"
-      >
-        {{ $t('page.traders.view_locked') }}
-      </NuxtLink>
     </div>
   </section>
   <slot v-else />
@@ -45,8 +53,10 @@
 <script setup lang="ts">
   import { useTraderNextStep } from '@/composables/useDashboardUpNext';
   import { useTaskBlockerText } from '@/composables/useTaskBlockerText';
+  import { usePreferencesStore } from '@/stores/usePreferences';
   import { TASK_ROUTE_PATHS } from '@/utils/taskRouteView';
   const props = defineProps<{ traderId: string }>();
+  const preferences = usePreferencesStore();
   const step = useTraderNextStep(() => props.traderId);
   const blockerText = useTaskBlockerText();
   const { t } = useI18n();
