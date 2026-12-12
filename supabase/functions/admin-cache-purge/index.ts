@@ -277,6 +277,49 @@ async function purgeTarkovDataCache(
   aggregate.result = { id: resultIds.join(',') };
   return aggregate;
 }
+async function readPurgeType(req: Request): Promise<PurgeType> {
+  const rawBody = await req.text();
+  try {
+    const body = JSON.parse(rawBody) as Partial<PurgeRequest & { purge_type?: PurgeType }>;
+    return body.purgeType || body.purge_type || 'tarkov-data';
+  } catch (err) {
+    console.warn(
+      '[admin-cache-purge] JSON parse failed, defaulting to tarkov-data.',
+      'Error:',
+      err,
+      'Body:',
+      rawBody
+    );
+    return 'tarkov-data';
+  }
+}
+function validAppUrl(baseUrl: string): boolean {
+  if (!baseUrl) {
+    console.error('[admin-cache-purge] Missing APP_URL');
+    return false;
+  }
+  try {
+    if (!['http:', 'https:'].includes(new URL(baseUrl).protocol)) {
+      throw new Error('Unsupported APP_URL protocol');
+    }
+    return true;
+  } catch {
+    console.error('[admin-cache-purge] Invalid APP_URL');
+    return false;
+  }
+}
+function logPurgeFailure(result: CloudflarePurgeResponse): void {
+  const errors = result.errors || [];
+  const messages = errors.length
+    ? errors.map((error) => error.message).join(', ')
+    : 'Unknown error (no details provided by Cloudflare)';
+  console.error('[admin-cache-purge] Cloudflare purge failed:', messages);
+}
+const purgeCache = {
+  all: purgeAllCache,
+  'twitch-config': purgeTwitchConfigCache,
+  'tarkov-data': purgeTarkovDataCache,
+};
 Deno.serve(async (req) => {
   // Handle CORS preflight
   const corsResponse = handleCorsPreflight(req);
@@ -296,28 +339,7 @@ Deno.serve(async (req) => {
     if (!isAdmin) {
       return createPurgeError('admin_privileges_required', 403, req);
     }
-    // Parse request body
-    const rawBody = await req.text();
-    let body: Partial<PurgeRequest & { purge_type?: PurgeType }>;
-    try {
-      body = JSON.parse(rawBody) as Partial<PurgeRequest & { purge_type?: PurgeType }>;
-      // Support both camelCase (new) and snake_case (legacy) for backward compatibility
-      if (!body.purgeType && !body.purge_type) {
-        body.purgeType = 'tarkov-data';
-      } else if (!body.purgeType && body.purge_type) {
-        body.purgeType = body.purge_type;
-      }
-    } catch (err) {
-      console.warn(
-        '[admin-cache-purge] JSON parse failed, defaulting to tarkov-data.',
-        'Error:',
-        err,
-        'Body:',
-        rawBody
-      );
-      body = { purgeType: 'tarkov-data' };
-    }
-    const purgeType = body.purgeType!;
+    const purgeType = await readPurgeType(req);
     // Validate purge type
     if (!['all', 'tarkov-data', 'twitch-config'].includes(purgeType)) {
       return createPurgeError('invalid_purge_type', 400, req);
@@ -330,30 +352,10 @@ Deno.serve(async (req) => {
       return createPurgeError('service_config_missing', 500, req);
     }
     const baseUrl = Deno.env.get('APP_URL')?.trim() ?? '';
-    if (purgeType === 'tarkov-data') {
-      if (!baseUrl) {
-        console.error('[admin-cache-purge] Missing APP_URL');
-        return createPurgeError('service_config_missing', 500, req);
-      }
-      try {
-        const protocol = new URL(baseUrl).protocol;
-        if (protocol !== 'http:' && protocol !== 'https:') {
-          throw new Error('Unsupported APP_URL protocol');
-        }
-      } catch {
-        console.error('[admin-cache-purge] Invalid APP_URL');
-        return createPurgeError('service_config_missing', 500, req);
-      }
+    if (purgeType === 'tarkov-data' && !validAppUrl(baseUrl)) {
+      return createPurgeError('service_config_missing', 500, req);
     }
-    // Execute cache purge
-    let purgeResult: CloudflarePurgeResponse;
-    if (purgeType === 'all') {
-      purgeResult = await purgeAllCache(zoneId, apiToken);
-    } else if (purgeType === 'twitch-config') {
-      purgeResult = await purgeTwitchConfigCache(zoneId, apiToken, baseUrl);
-    } else {
-      purgeResult = await purgeTarkovDataCache(zoneId, apiToken, baseUrl);
-    }
+    const purgeResult = await purgeCache[purgeType](zoneId, apiToken, baseUrl);
     if (purgeType === 'twitch-config' && purgeResult.success) {
       scheduleBackgroundTask(() => repurgeTwitchConfigCache(zoneId, apiToken, baseUrl));
     }
@@ -371,12 +373,7 @@ Deno.serve(async (req) => {
     );
     // Check Cloudflare response
     if (!purgeResult.success) {
-      const errors = purgeResult.errors || [];
-      const errorMessages =
-        errors.length > 0
-          ? errors.map((e) => e.message).join(', ')
-          : 'Unknown error (no details provided by Cloudflare)';
-      console.error('[admin-cache-purge] Cloudflare purge failed:', errorMessages);
+      logPurgeFailure(purgeResult);
       return createPurgeError('cache_purge_failed', 502, req);
     }
     return createSuccessResponse(

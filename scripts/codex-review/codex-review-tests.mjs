@@ -88,12 +88,35 @@ test('parses bounded CLI arguments and rejects invalid wait durations', () => {
       waitSeconds: 600,
       collapseRequests: false,
       retryUnavailable: false,
+      retireRequest: null,
+      requestSha: null,
     }
   );
   assert.throws(() => parseArgs(['944', '--wait-seconds', '-1']));
   assert.equal(parseArgs(['944', '--collapse-requests']).collapseRequests, true);
   assert.throws(() => parseArgs(['944', '--retry-unavailable']), /requires --request/);
   assert.equal(parseArgs(['944', '--request', '--retry-unavailable']).retryUnavailable, true);
+  assert.deepEqual(
+    parseArgs(['944', '--retire-request', '42', '--request-sha', head.toUpperCase()]),
+    {
+      pr: 944,
+      repo: null,
+      request: false,
+      waitSeconds: 0,
+      collapseRequests: false,
+      retryUnavailable: false,
+      retireRequest: 42,
+      requestSha: head,
+    }
+  );
+  assert.throws(() => parseArgs(['944', '--retire-request', '42']), /requires both/);
+  assert.throws(() => parseArgs(['944', '--request-sha', head]), /requires both/);
+  assert.throws(() => parseArgs(['944', '--retire-request=', '--request-sha=']), /requires both/);
+  assert.throws(() =>
+    parseArgs(['944', '--request', '--retire-request', '42', '--request-sha', head])
+  );
+  assert.throws(() => parseArgs(['944', '--retire-request', '0', '--request-sha', head]));
+  assert.throws(() => parseArgs(['944', '--retire-request', '42', '--request-sha', '84671de']));
 });
 test('plain observation stays read-only and authorized cleanup leaves guard completion unchanged', async () => {
   const command = {

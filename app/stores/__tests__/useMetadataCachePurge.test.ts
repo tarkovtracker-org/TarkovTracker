@@ -1,6 +1,7 @@
 import { createPinia, setActivePinia } from 'pinia';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useMetadataStore } from '@/stores/useMetadata';
+import { claimMetadataCacheWrite } from '@/utils/metadataLocalization';
 import { STORAGE_KEYS } from '@/utils/storageKeys';
 import * as cacheUtils from '@/utils/tarkovCache';
 const loggerMock = vi.hoisted(() => ({
@@ -25,7 +26,11 @@ describe('useMetadataStore checkCachePurge', () => {
   });
   it('clears local cache when server purge is newer', async () => {
     const store = useMetadataStore();
-    const clearSpy = vi.spyOn(cacheUtils, 'clearAllCache').mockResolvedValue();
+    const canWrite = claimMetadataCacheWrite(store, 'strings/de');
+    let writableDuringClear = true;
+    const clearSpy = vi.spyOn(cacheUtils, 'clearAllCache').mockImplementation(async () => {
+      writableDuringClear = canWrite();
+    });
     const lastPurgeAt = new Date('2025-01-01T00:00:00Z').toISOString();
     localStorage.setItem(STORAGE_KEYS.cachePurgeAt, '2024-12-31T00:00:00Z');
     const fetchMock = vi.fn().mockResolvedValue({ data: { lastPurgeAt } });
@@ -33,6 +38,7 @@ describe('useMetadataStore checkCachePurge', () => {
     await store.checkCachePurge();
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(clearSpy).toHaveBeenCalledTimes(1);
+    expect(writableDuringClear).toBe(false);
     expect(localStorage.getItem(STORAGE_KEYS.cachePurgeAt)).toBe(lastPurgeAt);
   });
   it('waits for an observed purge before reusing hydrated objectives', async () => {
