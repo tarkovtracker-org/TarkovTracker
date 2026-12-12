@@ -310,6 +310,7 @@
   import {
     createElevationIndicator,
     getMapFloorDelta,
+    getPositionFloor,
     type MapElevation,
   } from '@/features/maps/utils/mapElevation';
   import {
@@ -1998,7 +1999,9 @@
     layer.clearLayers();
     if (!showPmcSpawns.value) return;
     const label = t('maps.layers.pmc_spawn');
-    groupSpawnLocations(mapPmcSpawns.value).forEach(({ position }) => {
+    const floorOf = ({ x, y, z }: { x: number; y?: number; z: number }) =>
+      y === undefined ? undefined : getPositionFloor(props.map, { x, y, z });
+    groupSpawnLocations(mapPmcSpawns.value, floorOf).forEach(({ position }) => {
       layer.addLayer(createPinMarker(L, 'spawn', label, position, 'extract-marker spawn-marker'));
     });
   }

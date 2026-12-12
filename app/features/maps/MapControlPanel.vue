@@ -9,46 +9,52 @@
     <UTabs
       v-model="tab"
       :items="tabItems"
-      :content="false"
       size="xs"
-      class="shrink-0 p-1.5 pb-0"
-      :ui="{ trigger: 'flex-1 justify-center' }"
-    />
-    <div class="min-h-0 flex-1 overflow-y-auto p-3" data-testid="map-panel-body">
-      <div v-if="tab === 'layers'" class="-mx-2 space-y-3">
-        <MapBasemapControl
-          v-if="basemap"
-          class="border-line-subtle border-b pb-3"
-          :prefers-satellite="basemap.prefersSatellite"
-          :available="basemap.available"
-          :busy="basemap.busy"
-          :failed="basemap.failed"
-          @select="emit('select-basemap', $event)"
+      class="min-h-0 flex-1 gap-0"
+      :ui="{
+        list: 'mx-1.5 mt-1.5 shrink-0',
+        trigger: 'flex-1 justify-center',
+        content: 'min-h-0 flex-1 overflow-y-auto p-3',
+      }"
+    >
+      <template #layers>
+        <div class="-mx-2 space-y-3">
+          <MapBasemapControl
+            v-if="basemap"
+            class="border-line-subtle border-b pb-3"
+            :prefers-satellite="basemap.prefersSatellite"
+            :available="basemap.available"
+            :busy="basemap.busy"
+            :failed="basemap.failed"
+            @select="emit('select-basemap', $event)"
+          />
+          <MapLayerList
+            :groups="groups"
+            :boss-spawns="bossSpawns"
+            @toggle="emit('toggle', $event)"
+            @toggle-group="emit('toggle-group', $event)"
+          />
+        </div>
+      </template>
+      <template #legend>
+        <MapLegendPanel
+          :color-mode="colorMode"
+          :category-colors="categoryColors"
+          :objective-kind-colors="objectiveKindColors"
+          :objective-kinds="objectiveKinds"
+          @change-colors="tab = 'view'"
         />
-        <MapLayerList
-          :groups="groups"
-          :boss-spawns="bossSpawns"
-          @toggle="emit('toggle', $event)"
-          @toggle-group="emit('toggle-group', $event)"
+      </template>
+      <template #view>
+        <MapViewSettings
+          v-model:always-show-names="alwaysShowNames"
+          v-model:tooltip-density="tooltipDensity"
+          v-model:zone-opacity="zoneOpacity"
+          v-model:zoom-speed="zoomSpeed"
+          v-model:pan-speed="panSpeed"
         />
-      </div>
-      <MapLegendPanel
-        v-else-if="tab === 'legend'"
-        :color-mode="colorMode"
-        :category-colors="categoryColors"
-        :objective-kind-colors="objectiveKindColors"
-        :objective-kinds="objectiveKinds"
-        @change-colors="tab = 'view'"
-      />
-      <MapViewSettings
-        v-else
-        v-model:always-show-names="alwaysShowNames"
-        v-model:tooltip-density="tooltipDensity"
-        v-model:zone-opacity="zoneOpacity"
-        v-model:zoom-speed="zoomSpeed"
-        v-model:pan-speed="panSpeed"
-      />
-    </div>
+      </template>
+    </UTabs>
     <button
       v-if="tab === 'layers' && hiddenCount > 0"
       type="button"
@@ -109,8 +115,13 @@
   const { t } = useI18n({ useScope: 'global' });
   const hiddenCount = computed(() => countHiddenLayers(props.groups));
   const tabItems = computed(() => [
-    { label: t('maps.layers.title'), value: 'layers', icon: 'i-mdi-layers-outline' },
-    { label: t('maps.panel.legend'), value: 'legend', icon: 'i-mdi-map-legend' },
-    { label: t('maps.panel.view'), value: 'view', icon: 'i-mdi-tune-variant' },
+    {
+      label: t('maps.layers.title'),
+      value: 'layers',
+      slot: 'layers',
+      icon: 'i-mdi-layers-outline',
+    },
+    { label: t('maps.panel.legend'), value: 'legend', slot: 'legend', icon: 'i-mdi-map-legend' },
+    { label: t('maps.panel.view'), value: 'view', slot: 'view', icon: 'i-mdi-tune-variant' },
   ]);
 </script>

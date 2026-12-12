@@ -437,6 +437,11 @@ describe('LeafletMap controls', () => {
       'Legend',
       'View',
     ]);
+    // The tab's content is its labelled tabpanel, so assistive tech links the two.
+    const tabpanel = panel.get('[role="tabpanel"]');
+    const selected = panel.get('[role="tab"][aria-selected="true"]');
+    expect(tabpanel.attributes('aria-labelledby')).toBe(selected.attributes('id'));
+    expect(tabpanel.find('[data-layer="pmc"]').exists()).toBe(true);
     const groups = panel.findAll('[role="group"][data-layer-group]');
     expect(groups.map((group) => group.get('[role="checkbox"]').text())).toEqual([
       'Tasks',
