@@ -2419,6 +2419,7 @@
         "view_changes": "View changes",
         "open_tool": "Open tool",
         "download_release": "Download latest release",
+        "open_chart": "Open chart",
         "open_planner": "Open planner",
         "open_imports": "Open Imports",
         "create_api_token": "Create API token"
@@ -2478,6 +2479,10 @@
         "tarkovchanges": {
           "name": "Tarkov Changes",
           "description": "Review item, quest, and gameplay changes between Tarkov updates."
+        },
+        "ammo": {
+          "name": "Ammo chart",
+          "description": "Compare damage, penetration and trader prices by caliber."
         },
         "seasonal_modifiers": {
           "name": "Seasonal Modifiers",
@@ -2611,6 +2616,56 @@
       "perk_summary": "Protection from routine inactivity deletion under the account-retention rules in Section 7.3, including one-time contributors and previous subscribers",
       "liability": "Any exclusion or limitation of liability for data loss or privacy-related incidents applies only to the extent permitted by applicable law. Nothing in this Policy excludes or limits rights or remedies that cannot lawfully be excluded or limited.",
       "liability_label": "Limits permitted by law:"
+    },
+    "ammo": {
+      "title": "Ammo chart",
+      "subtitle": "Select a caliber to filter the chart and table. Point to a round to see its stats.",
+      "loading": "Loading ammo chart…",
+      "empty": "No cash offers are listed for this mode.",
+      "error": "The ammo chart could not be loaded.",
+      "types": "Ammo types",
+      "flea": "Flea eligible",
+      "restricted": "Flea restricted",
+      "chart": "Trader offers and flea eligibility · all calibers",
+      "plot": "Damage versus penetration by caliber. Use the left and right arrow keys to explore rounds. Exact values are in the ammo statistics table.",
+      "statistics": "Ammo statistics",
+      "count": "1 round | {count} rounds",
+      "name": "Name",
+      "caliber": "Caliber",
+      "class": "Class {level}",
+      "damage": "Damage",
+      "penetration": "Penetration",
+      "armor": "Armor damage",
+      "fragmentation": "Fragmentation chance",
+      "price": "Trader price",
+      "total_damage": "Total damage",
+      "ready_only": "Trader requirements met",
+      "min_damage": "Min damage",
+      "min_penetration": "Min penetration",
+      "max_price": "Max price (₽)",
+      "no_results": "No rounds match these filters.",
+      "no_points": "No rounds to plot.",
+      "pricing": "Trader status covers cash offers, tracked unlocks, loyalty and quests. Flea eligibility uses catalog restrictions and your level. Stock and live listings may vary.",
+      "mine": "My levels",
+      "level": "LL {level}",
+      "preview": "Preview loyalty level for all traders",
+      "ready": "Requirements met",
+      "locked": "Trader locked",
+      "unverified": "Trader unconfirmed",
+      "access_unknown": "Trader unlock data is unavailable. Prices are shown without confirming access.",
+      "trader_ready": "Trader ready",
+      "trader_quest": "Trader quest required",
+      "trader_level": "Trader LL {level} needed",
+      "no_cash": "No trader offer",
+      "flea_level": "Flea level {level} needed",
+      "preview_note": "Previewing LL {level} for all traders. Your quest, trader unlock and flea requirements still apply.",
+      "quest": "Quest needed",
+      "loyalty": "Higher level needed",
+      "table": "Offer breakdown",
+      "trader": "Trader",
+      "total": "Offers",
+      "note": "Counts include individual bullet and buckshot entries. Boxes and barter offers are excluded. Prices show the lowest qualifying cash offer, or the lowest listed offer if none qualify. Trader unlocks are checked before loyalty and quests.",
+      "limits": "Flea counts cover all catalog-eligible rounds, including those above your level. Purchase limits and market access are separate."
     },
     "seasonal_modifiers": {
       "title": "Seasonal Modifiers",
@@ -3906,6 +3961,10 @@
       "not_found": {
         "title": "Page Not Found",
         "description": "The requested TarkovTracker page could not be found."
+      },
+      "ammo": {
+        "title": "Ammo chart",
+        "description": "Compare ammo stats, trader prices and unlock requirements by caliber."
       },
       "seasonal_modifiers": {
         "title": "Seasonal Modifiers Planner",

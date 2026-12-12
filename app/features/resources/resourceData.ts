@@ -1,7 +1,7 @@
 type ResourceLinkType = 'website' | 'github' | 'discord' | 'api' | 'download';
 export type ResourceCategory =
   'tarkovtracker_guides' | 'companion_apps' | 'data_and_apis' | 'calculators_and_reference';
-type ResourcePrimaryAction = 'guide' | 'website' | 'api' | 'planner';
+type ResourcePrimaryAction = 'guide' | 'website' | 'api' | 'planner' | 'ammo';
 interface ResourceLink {
   type: ResourceLinkType;
   url: string;
@@ -119,6 +119,26 @@ const createApiTokenAction = internalAction(
   'i-mdi-key-variant'
 );
 export const RESOURCES: Resource[] = [
+  {
+    slug: 'ammo',
+    logo: null,
+    icon: 'i-mdi-chart-scatter-plot',
+    category: 'calculators_and_reference',
+    hasGuide: false,
+    primaryAction: 'ammo',
+    keywords: [
+      'ammo',
+      'ammunition',
+      'caliber',
+      'damage',
+      'penetration',
+      'flea',
+      'traders',
+      'loyalty',
+      'unlocks',
+    ],
+    links: [],
+  },
   {
     slug: 'seasonal_modifiers',
     logo: null,
@@ -332,6 +352,14 @@ const guideAction = (resource: Resource, useSetupLabel = true): ResourceAction =
   };
 };
 export const getPrimaryAction = (resource: Resource): ResourceAction | null => {
+  if (resource.primaryAction === 'ammo') {
+    return internalAction(
+      '/resources/ammo',
+      'page.resources.actions.open_chart',
+      'Open chart',
+      'i-mdi-chart-scatter-plot'
+    );
+  }
   if (resource.primaryAction === 'planner') {
     return internalAction(
       '/resources/seasonal-modifiers',
