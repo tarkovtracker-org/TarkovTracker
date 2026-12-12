@@ -187,7 +187,7 @@ describe('TraderUnlocks', () => {
       tasksCoreRefreshing: false,
       tasksRewardsLoading: false,
       tasksRewardsHydrated: true,
-      tasksRewardsError: new Error('offline') as Error | null,
+      tasksRewardsError: null as Error | null,
       fetchTaskRewardsData: vi.fn(),
       tasksRewardsGameMode: 'pvp',
       editions: [],
@@ -244,6 +244,7 @@ describe('TraderUnlocks', () => {
     await nextTick();
     expect(wrapper.text()).toContain('page.traders.unlocks.incomplete');
     expect(routes()).toEqual([]);
+    metadata.tasksRewardsError = new Error('offline');
     metadata.tasksRewardsGameMode = 'pve';
     await nextTick();
     expect(routes()).toEqual([]);
