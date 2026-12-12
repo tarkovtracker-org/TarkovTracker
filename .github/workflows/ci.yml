@@ -23,6 +23,7 @@ jobs:
       checks: read
       contents: read
       pull-requests: read
+      security-events: read
       statuses: read
     outputs:
       plan: ${{ steps.plan.outputs.plan }}
@@ -32,6 +33,7 @@ jobs:
       i18n: ${{ steps.plan.outputs.i18n }}
       workflows: ${{ steps.plan.outputs.workflows }}
       preview: ${{ steps.plan.outputs.preview }}
+      codeql_reused: ${{ steps.reuse.outputs.codeql_reused }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -400,7 +402,11 @@ jobs:
   # workflow's scanner errors, cancellations, or missing jobs surface as a non-success result here.
   security:
     name: Security
+    needs: changes
+    if: always() && !cancelled()
     uses: ./.github/workflows/security.yml
+    with:
+      reuse-codeql: ${{ needs.changes.result == 'success' && needs.changes.outputs.codeql_reused == 'true' }}
     permissions:
       actions: read
       contents: read

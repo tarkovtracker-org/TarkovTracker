@@ -1,10 +1,13 @@
 name: Security
-# Reusable security gate. CI calls it for pull requests, main pushes, and explicit dispatches
-# (including Crowdin and release staging) and requires its success in `CI Result`. The weekly
-# schedule keeps the standalone audit; ordinary push and pull_request triggers were removed so the
-# scans run exactly once per revision, inside the gated CI run.
+# Reusable security gate. CI requires its success on PRs, merge groups, main pushes, and
+# dispatches. The weekly schedule also runs the scans directly.
 on:
   workflow_call:
+    inputs:
+      reuse-codeql:
+        description: Trusted validation on an identical PR tree already produced a CodeQL analysis.
+        type: boolean
+        default: false
   schedule:
     - cron: '0 0 * * 0'
 permissions:
@@ -133,6 +136,7 @@ jobs:
           exit 1
   codeql:
     name: CodeQL
+    if: github.event_name != 'merge_group' || !inputs.reuse-codeql
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:

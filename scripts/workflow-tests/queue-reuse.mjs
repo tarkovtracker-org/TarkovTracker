@@ -15,6 +15,7 @@ const queueSha = 'a'.repeat(40);
 const mainSha = 'b'.repeat(40);
 const tree = 'c'.repeat(40);
 const prHead = 'd'.repeat(40);
+const prTestMerge = 'e'.repeat(40);
 const branch = `gh-readonly-queue/main/pr-7-${mainSha}`;
 const repository = 'example/repo';
 const server = 'https://github.com';
@@ -228,6 +229,105 @@ const rejected = {
   ],
   'source CI run is gone': [/GitHub returned 404/, (s) => (s.evidence.sourceCiRunId = 401)],
 };
+function codeqlFixture() {
+  const f = fixture();
+  const step = {
+    name: 'Perform CodeQL Analysis',
+    conclusion: 'success',
+    started_at: '2026-12-11T10:00:00Z',
+    completed_at: '2026-12-11T10:02:00Z',
+  };
+  const job = { name: 'Security / CodeQL', conclusion: 'success', steps: [step] };
+  const analysis = {
+    ref: 'refs/pull/7/merge',
+    commit_sha: prTestMerge,
+    created_at: '2026-12-11T10:01:30Z',
+    analysis_key: '.github/workflows/ci.yml:codeql',
+    category: '.github/workflows/ci.yml:codeql',
+    tool: { name: 'CodeQL' },
+    error: '',
+    warning: '',
+    rules_count: 103,
+    results_count: 5,
+  };
+  const analyzedCommit = {
+    tree: { sha: tree },
+    parents: [{ sha: mainSha }, { sha: prHead }],
+  };
+  f.state.jobs[400].push(job);
+  f.github.rest.codeScanning = {
+    listRecentAnalyses: async ({ ref, tool_name: toolName }) => {
+      assert.equal(ref, 'refs/pull/7/merge');
+      assert.equal(toolName, 'CodeQL');
+      return { data: [analysis] };
+    },
+  };
+  const getCommit = f.github.rest.git.getCommit;
+  f.github.rest.git.getCommit = async (params) =>
+    params.commit_sha === prTestMerge ? { data: analyzedCommit } : getCommit(params);
+  const files = {
+    '.github/workflows/ci.yml': 'f'.repeat(40),
+    '.github/workflows/security.yml': '1'.repeat(40),
+  };
+  f.github.rest.repos.getContent = async ({ path, ref }) => {
+    assert.ok([mainSha, queueSha].includes(ref));
+    return { data: { type: 'file', sha: files[path] } };
+  };
+  return { ...f, job, step, analysis, analyzedCommit };
+}
+async function queueOutputs(f) {
+  const outputs = {};
+  await reportQueueReuse({
+    github: f.github,
+    context: {
+      ...f.context,
+      payload: { merge_group: { head_ref: `refs/heads/${branch}`, head_sha: queueSha } },
+    },
+    core: {
+      setOutput: (key, value) => (outputs[key] = value),
+      notice: () => {},
+      info: () => {},
+      warning: () => {},
+    },
+  });
+  return outputs;
+}
+test('the queue reuses CodeQL when a trusted identical tree has a complete analysis', async () => {
+  assert.deepEqual(await queueOutputs(codeqlFixture()), { reused: 'true', codeql_reused: 'true' });
+});
+const codeqlRejections = {
+  'the CodeQL job was skipped': (f) => (f.job.conclusion = 'skipped'),
+  'the analysis step was skipped': (f) => (f.step.conclusion = 'skipped'),
+  'analysis belongs to another attempt': (f) => (f.analysis.created_at = '2026-12-11T09:00:00Z'),
+  'analysis was uploaded for another ref': (f) => (f.analysis.ref = 'refs/heads/main'),
+  'analysis used another workflow key': (f) => (f.analysis.analysis_key = 'other.yml:codeql'),
+  'analysis has a warning': (f) => (f.analysis.warning = 'Partial analysis'),
+  'analysis has an error': (f) => (f.analysis.error = 'Analysis failed'),
+  'the source attempt has conflicting analyses': (f) => {
+    f.github.rest.codeScanning.listRecentAnalyses = async () => ({
+      data: [f.analysis, { ...f.analysis, error: 'Analysis failed' }],
+    });
+  },
+  'analysis did not run queries': (f) => (f.analysis.rules_count = 0),
+  'analysis used a different PR head': (f) => (f.analyzedCommit.parents[1].sha = mainSha),
+  'analysis used a different base': (f) => (f.analyzedCommit.parents[0].sha = queueSha),
+  'analysis used a different tree': (f) => (f.analyzedCommit.tree.sha = mainSha),
+  'analysis workflow changed in the candidate': (f) => {
+    f.github.rest.repos.getContent = async ({ ref }) => ({ data: { type: 'file', sha: ref } });
+  },
+  'the analysis API is unavailable': (f) => {
+    f.github.rest.codeScanning.listRecentAnalyses = async () => {
+      throw new Error('Forbidden');
+    };
+  },
+};
+for (const [reason, mutate] of Object.entries(codeqlRejections)) {
+  test(`the queue keeps its CodeQL scan when ${reason}`, async () => {
+    const f = codeqlFixture();
+    mutate(f);
+    assert.deepEqual(await queueOutputs(f), { reused: 'true', codeql_reused: 'false' });
+  });
+}
 for (const [name, [reason, mutate]] of Object.entries(rejected)) {
   test(`queue validates in full when ${name}`, async () => {
     const f = fixture();
@@ -268,9 +368,11 @@ test('the CI entry point reads the merge_group payload and reports a step output
   };
   await reportQueueReuse({ github: f.github, context, core });
   assert.equal(outputs.reused, 'true');
+  assert.equal(outputs.codeql_reused, 'false');
   f.state.evidence.treeSha = 'e'.repeat(40);
   await reportQueueReuse({ github: f.github, context, core });
   assert.equal(outputs.reused, 'false');
+  assert.equal(outputs.codeql_reused, 'false');
 });
 test('a reused queue plan runs only the always-selected jobs and still aggregates strictly', () => {
   const plan = reusedQueuePlan(['app/components/Example.vue']);

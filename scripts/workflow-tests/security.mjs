@@ -126,6 +126,7 @@ test('security is a reusable workflow with only the weekly schedule as a standal
     'canary check runs before the repository scan'
   );
   const codeql = jobBlock(security, 'codeql');
+  assert.match(codeql, /^ {4}if: github\.event_name != 'merge_group' \|\| !inputs\.reuse-codeql$/m);
   assert.match(permissionsBlock(codeql, '    '), /^ {6}security-events: write$/m);
   assert.match(codeql, /github\/codeql-action\/analyze@[a-f0-9]{40}/);
   assert.doesNotMatch(codeql, /continue-on-error/);
@@ -134,9 +135,18 @@ test('CI calls the security workflow for every event and gates CI Result on it',
   const ci = read('.github/workflows/ci.yml');
   const security = jobBlock(ci, 'security');
   assert.match(security, /^ {4}uses: \.\/\.github\/workflows\/security\.yml$/m);
-  // No `if:`/`needs:` gate: pull requests, main pushes and explicit dispatches all run it.
-  assert.doesNotMatch(security, /^ {4}if:/m);
-  assert.doesNotMatch(security, /^ {4}needs:/m);
+  // Even a failed validation plan must run the security workflow without reuse.
+  assert.match(security, /^ {4}if: always\(\) && !cancelled\(\)$/m);
+  assert.match(security, /^ {4}needs: changes$/m);
+  assert.match(
+    security,
+    /reuse-codeql: \$\{\{ needs\.changes\.result == 'success' && needs\.changes\.outputs\.codeql_reused == 'true' \}\}/
+  );
+  const plan = jobBlock(ci, 'changes');
+  assert.match(plan, /^ {6}codeql_reused: \$\{\{ steps\.reuse\.outputs\.codeql_reused \}\}$/m);
+  assert.match(permissionsBlock(plan, '    '), /^ {6}security-events: read$/m);
+  const scan = jobBlock(read('.github/workflows/security.yml'), 'security-scan');
+  assert.doesNotMatch(scan, /^ {4}if:/m);
   const permissions = permissionsBlock(security, '    ');
   assert.match(permissions, /^ {6}security-events: write$/m);
   assert.match(permissions, /^ {6}actions: read$/m);

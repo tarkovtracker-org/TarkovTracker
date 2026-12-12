@@ -179,6 +179,14 @@ deployment. Any missing, mismatched or unreadable evidence validates the entry i
 version PRs are excluded because finalization needs a queue preview deployment on the merged SHA.
 Previews deployed before deployment evidence recorded `treeSha` are not reusable.
 
+The queue still runs dependency and secret checks on every entry. It skips the repeat CodeQL scan
+only when the source PR CI attempt completed its CodeQL job and GitHub recorded the analysis for
+the same PR test merge tree, with the same base and PR head. Both workflow files for the scan must
+match the base versions. Missing, incomplete or unreadable analysis evidence runs CodeQL on the
+queue commit. PR, main, manually dispatched and scheduled scans continue as before. To roll back
+CodeQL reuse alone, remove the `reuse-codeql` input from the CI security call and restore the
+unconditional CodeQL job.
+
 GitHub queue guidance: <https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-a-merge-queue>.
 
 Receipt helpers run in Ubuntu/WSL and require Node and `unzip`; workflow tests also use Python 3.
