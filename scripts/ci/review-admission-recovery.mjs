@@ -10,8 +10,11 @@ const ADMISSION_EVENTS = [
   'workflow_dispatch',
 ];
 const LOOKBACK = 6 * 60 * 60 * 1000;
+const SWEEP_INTERVAL = 15 * 60 * 1000;
 const MAX_ACTIVE_RUNS = 20;
 const MAX_DISPATCHES = 4;
+const MAX_SCANNED_PRS = 25;
+const CONTROLLER_NAME = 'Review admission controller';
 const markerName = (number) => `review-admission-recovery-pr-${number}`;
 const recoveryPullNumber = (title) => Number(RUN_TITLE.exec(title)?.[1]);
 const positiveInteger = (value) => Number.isSafeInteger(value) && value > 0;
@@ -41,7 +44,7 @@ export async function recordDroppedAdmission({
     run_id: context.runId,
     attempt_number: attempt,
   });
-  const matches = jobs.filter(({ name }) => name === 'Review admission controller');
+  const matches = jobs.filter(({ name }) => name === CONTROLLER_NAME);
   if (matches.length !== 1 || !refusedBeforeStart(matches[0], context.runId, attempt)) return;
   await write(
     'review-admission-recovery.json',
@@ -81,6 +84,44 @@ function lastRecovery(runs) {
   }
   return latest;
 }
+function completedController(job, run) {
+  return [
+    job.name === CONTROLLER_NAME,
+    job.run_id === run.id,
+    job.run_attempt === run.run_attempt,
+    job.status === 'completed',
+    job.conclusion === 'success',
+  ].every(Boolean);
+}
+async function controllerSucceeded(github, repo, run) {
+  if (run.conclusion === 'success') return true;
+  if (![run.id, run.run_attempt].every(positiveInteger)) return false;
+  const jobs = await allPages(github, github.rest.actions.listJobsForWorkflowRunAttempt, {
+    ...repo,
+    run_id: run.id,
+    attempt_number: run.run_attempt,
+  });
+  return (
+    jobs.filter(({ name }) => name === CONTROLLER_NAME).length === 1 &&
+    jobs.some((job) => completedController(job, run))
+  );
+}
+async function completedRecoveries(github, repo, since) {
+  const finished = await allPages(github, github.rest.actions.listWorkflowRuns, {
+    ...repo,
+    workflow_id: WORKFLOW,
+    event: 'workflow_dispatch',
+    status: 'completed',
+    branch: 'main',
+    created: `>=${new Date(since).toISOString()}`,
+  });
+  const successful = [];
+  for (const run of finished.filter(isRecoveryDispatch)) {
+    if (!positiveInteger(recoveryPullNumber(run.display_title))) continue;
+    if (await controllerSucceeded(github, repo, run)) successful.push(run);
+  }
+  return successful;
+}
 function validMarker(marker, name, cutoff, now) {
   const time = Date.parse(marker.created_at);
   return [
@@ -110,8 +151,11 @@ function trustedSource(run, marker, repo) {
 }
 async function recoveryMarker(github, repo, number, cutoff, now) {
   const name = markerName(number);
-  const { data } = await github.rest.actions.listArtifactsForRepo({ ...repo, name, per_page: 10 });
-  const candidates = data.artifacts
+  const markers = await allPages(github, github.rest.actions.listArtifactsForRepo, {
+    ...repo,
+    name,
+  });
+  const candidates = markers
     .filter((marker) => validMarker(marker, name, cutoff, now))
     .toSorted((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
   for (const marker of candidates) {
@@ -123,6 +167,13 @@ async function recoveryMarker(github, repo, number, cutoff, now) {
   }
   return null;
 }
+function pullBatch(pulls, now) {
+  if (pulls.length <= MAX_SCANNED_PRS) return pulls;
+  const batches = Math.ceil(pulls.length / MAX_SCANNED_PRS);
+  const batch = Math.floor(now / SWEEP_INTERVAL) % batches;
+  const start = batch * MAX_SCANNED_PRS;
+  return pulls.toSorted((a, b) => a.number - b.number).slice(start, start + MAX_SCANNED_PRS);
+}
 async function recoverable(github, repo, recent, since, now) {
   const pulls = await allPages(github, github.rest.pulls.list, {
     ...repo,
@@ -130,7 +181,7 @@ async function recoverable(github, repo, recent, since, now) {
     base: 'main',
   });
   const pending = [];
-  for (const { number } of pulls) {
+  for (const { number } of pullBatch(pulls, now)) {
     const cutoff = Math.max(since, recent.get(number) ?? 0);
     const marker = await recoveryMarker(github, repo, number, cutoff, now);
     if (marker) pending.push({ number, time: Date.parse(marker.created_at) });
@@ -153,19 +204,12 @@ export async function recoverDroppedAdmissions({ github, context, core, now = Da
     return;
   }
   const since = now - LOOKBACK;
-  const successful = await allPages(github, github.rest.actions.listWorkflowRuns, {
-    ...repo,
-    workflow_id: WORKFLOW,
-    event: 'workflow_dispatch',
-    status: 'success',
-    branch: 'main',
-    created: `>=${new Date(since).toISOString()}`,
-  });
+  const successful = await completedRecoveries(github, repo, since);
   const recent = lastRecovery([...active, ...successful]);
   const pending = await recoverable(github, repo, recent, since, now);
   if (pending.length > MAX_DISPATCHES) {
     core.warning(
-      `${pending.length - MAX_DISPATCHES} PRs remain eligible for the next recovery sweep.`
+      `${pending.length - MAX_DISPATCHES} PRs remain eligible for a later recovery sweep.`
     );
   }
   for (const { number } of pending.slice(0, MAX_DISPATCHES)) {
