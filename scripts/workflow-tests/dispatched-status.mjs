@@ -36,6 +36,7 @@ function assertStatusBoundary(workflow) {
     ['actions: read', 'contents: read']
   );
   const trusted = workflowStep(proof, 'Checkout trusted main evidence policy');
+  assert.match(trusted, /^ {8}uses: actions\/checkout@[a-f0-9]{40}(?: +#[^\n]*)?$/m);
   assert.match(trusted, /^ {10}ref: \$\{\{ github\.event\.repository\.default_branch \}\}$/m);
   assert.match(trusted, /^ {10}persist-credentials: false$/m);
   const recheck = workflowStep(
@@ -43,7 +44,7 @@ function assertStatusBoundary(workflow) {
     'Recheck the exact queue attempt before accepting skipped jobs'
   );
   assert.match(recheck, /^ {8}id: confirm$/m);
-  assert.match(recheck, /^ {8}uses: actions\/github-script@[a-f0-9]{40}/m);
+  assert.match(recheck, /^ {8}uses: actions\/github-script@[a-f0-9]{40}(?: +#[^\n]*)?$/m);
   assert.match(
     recheck,
     /^ {12}await confirmEvidence\(\{ github, context, core \}, process\.env\.EXPECTED_QUEUE_RUN\);$/m
@@ -134,6 +135,8 @@ test('confirmation requires trusted policy and an executable check inside its na
   const workflow = readFileSync('.github/workflows/ci.yml', 'utf8');
   const proof = jobBlock(workflow, 'confirmation');
   for (const change of [
+    proof.replace('uses: actions/checkout@', 'uses: other/checkout@'),
+    proof.replace(/(uses: actions\/github-script@[a-f0-9]{40})/, '$1-extra'),
     proof.replace('ref: ${{ github.event.repository.default_branch }}', 'ref: ${{ github.sha }}'),
     proof.replace('await confirmEvidence(', '// await confirmEvidence('),
   ]) {
