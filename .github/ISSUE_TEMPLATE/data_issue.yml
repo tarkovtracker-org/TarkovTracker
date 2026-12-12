@@ -1,6 +1,7 @@
 name: Data Issue
 description: Report incorrect quest, item, or game data
 title: '[Data]: '
+type: bug
 labels: ['upstream']
 body:
   - type: markdown

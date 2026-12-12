@@ -4,7 +4,9 @@ Formatting, linting, and consistency checks. Each one runs locally through a `pn
 most also run in CI or the pre-commit hook.
 
 For manual progress checks, use `pnpm run test:progress-app` for application behavior or
-`pnpm run test:progress-native` for cross-renderer repository checks. Both use Chromium.
+`pnpm run test:progress-native` for cross-renderer repository checks. Set `W10_CHROMIUM` to the Chromium
+executable path for both commands. The application check requires an isolated local dev server at
+`http://localhost:3102` or the loopback URL set in `PROGRESS_APP_URL`.
 
 | File                          | What it does                                                                                                                                                                                | Run by                                                    |
 | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |

@@ -10,18 +10,18 @@ hooks, previews, releases) and [`docs/systems/`](../docs/systems/README.md) (pre
 
 ## Folders
 
-| Folder                                 | Purpose                                                                    |
-| -------------------------------------- | -------------------------------------------------------------------------- |
-| [`checks/`](./checks/)                 | Formatting, linting, consistency checks and progress probes for local use. |
-| [`ci/`](./ci/)                         | CI job planning, result gates, and GitHub automation helpers.              |
-| [`codex-review/`](./codex-review/)     | Tool agents use to request or wait for a Codex PR review.                  |
-| [`nuxt/`](./nuxt/)                     | Build-time helpers for Nuxt hooks.                                         |
-| [`ops/`](./ops/)                       | Read-only production database observer.                                    |
-| [`precompute/`](./precompute/)         | Scheduled pipeline that precomputes Tarkov data into Cloudflare KV.        |
-| [`preview/`](./preview/)               | `/preview` pipeline that deploys a PR to Cloudflare Pages.                 |
-| [`release/`](./release/)               | semantic-release plugins, release gate, and recovery.                      |
-| [`setup/`](./setup/)                   | Local development setup, Git worktrees, and pnpm bootstrap.                |
-| [`workflow-tests/`](./workflow-tests/) | Contract tests for GitHub workflows and automation scripts.                |
+| Folder                                 | Purpose                                                                   |
+| -------------------------------------- | ------------------------------------------------------------------------- |
+| [`checks/`](./checks/)                 | Formatting, linting, and consistency checks you can run locally or in CI. |
+| [`ci/`](./ci/)                         | CI job planning, result gates, and GitHub automation helpers.             |
+| [`codex-review/`](./codex-review/)     | Tool agents use to request or wait for a Codex PR review.                 |
+| [`nuxt/`](./nuxt/)                     | Build-time helpers for Nuxt hooks.                                        |
+| [`ops/`](./ops/)                       | Read-only production database observer.                                   |
+| [`precompute/`](./precompute/)         | Scheduled pipeline that precomputes Tarkov data into Cloudflare KV.       |
+| [`preview/`](./preview/)               | `/preview` pipeline that deploys a PR to Cloudflare Pages.                |
+| [`release/`](./release/)               | semantic-release plugins, release gate, and recovery.                     |
+| [`setup/`](./setup/)                   | Local development setup, Git worktrees, and pnpm bootstrap.               |
+| [`workflow-tests/`](./workflow-tests/) | Contract tests for GitHub workflows and automation scripts.               |
 
 ## Why not `.github/`?
 

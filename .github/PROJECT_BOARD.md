@@ -237,21 +237,15 @@ Use keyboard shortcut `f` to quickly filter:
 
 ### Items not auto-adding to project
 
-- Check repository settings → Actions → General
-- Ensure "Allow GitHub Actions to create and approve pull requests" is enabled
-- Verify automation rules are configured correctly
+Check that the project’s auto-add workflow is enabled and its repository and filter match the item.
 
 ### Status not updating automatically
 
-- Check if automation workflows are running
-- Review workflow logs in Actions tab
-- Ensure project has proper permissions
+Check the project workflows configured in Step 4 and confirm that the item meets their conditions.
 
 ### Custom fields not syncing with labels
 
-- This requires custom GitHub Actions workflow
-- See Step 5 above for workflow template
-- Manual sync may be required
+Update project fields during triage. The built-in workflows above do not copy labels into custom fields.
 
 ## Questions?
 
