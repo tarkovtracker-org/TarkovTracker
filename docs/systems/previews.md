@@ -166,8 +166,9 @@ still needs current revision evidence.
   head, superseded attempt, retarget, or changed tree cannot authorize upload. If GitHub has
   already replaced the test merge before planning, the artifact still needs equivalent parents
   and tree. Queue validation always uses live main and only reuses an identical tree.
-- Command, fork and independent dispatch paths retain live-main validation. If main moves after
-  their PR upload, the controller reports failure while it owns the latest status. A temporarily
+- Commands, forks and independent dispatches associated with a PR retain live-main validation.
+  Standalone branch previews bind to their own revision. If main moves after
+  a live-main PR upload, the controller reports failure while it owns the latest status. A temporarily
   missing test merge on unchanged main is retried through hourly reconciliation. Newer head,
   close, draft, retarget and CI rerun events own their results. Branch builds claim the tree of
   the commit the run built.

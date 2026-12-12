@@ -570,7 +570,10 @@ function repoEndpoints(state) {
       },
     },
     repos: {
-      compareCommits: async ({ head }) => {
+      compareCommits: async ({ base, head }) => {
+        if (state.mainComparison) {
+          assert.deepEqual({ base, head }, { base: BASE, head: state.mainSha });
+        }
         if (head === state.mainSha)
           return {
             data: state.mainComparison ?? { status: 'diverged' },
