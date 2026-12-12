@@ -41,7 +41,7 @@ describe('groupSpawnLocations', () => {
     const stairs = [spawn(10, 10, 0), spawn(10, 11, 2.5), spawn(10, 12, 5)];
     const byHeight = ({ y = 0 }: MapPosition) => (y < 4 ? 'ground' : 'upper');
     expect(counts(stairs, byHeight)).toEqual([1, 2]);
-    // Without floor data, a group stays within one floor's height: 0 m and 5 m stay apart even
+    // Without floor data, a group stays within one floor's height: 0 m and 5.5 m stay apart even
     // though each 2.5 m step is small, while a gentle outdoor slope still forms one squad.
     expect(counts([spawn(10, 10, 0), spawn(10, 11, 2.5), spawn(10, 12, 5.5)])).toEqual([1, 2]);
     expect(counts([0, 1.2, 2.4, 3.6, 4.8].map((y, index) => spawn(10 + index, 10, y)))).toEqual([
@@ -59,6 +59,14 @@ describe('groupSpawnLocations', () => {
     const upper = [spawn(10, 10, 4.6), spawn(11, 10, 4.6)];
     expect(floorOf(ground[0]!.position)).not.toBe(floorOf(upper[0]!.position));
     expect(counts([...ground, ...upper], floorOf)).toEqual([2, 2]);
+  });
+  it('gives the same pins whatever order the catalog lists the points in', () => {
+    const points = [0, 3, 5, 6].map((y, index) => spawn(index, 0, y));
+    const centers = (spawns: MapSpawn[]) =>
+      groupSpawnLocations(spawns)
+        .map(({ position }) => `${position.x.toFixed(2)}/${position.y?.toFixed(2)}`)
+        .sort();
+    expect(centers([...points].reverse())).toEqual(centers(points));
   });
   it('reads at most the capped number of points, so an oversized catalog cannot stall the page', () => {
     const packed = Array.from({ length: MAX_SPAWN_POINTS + 5000 }, () => spawn(0, 0));

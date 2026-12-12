@@ -82,6 +82,9 @@ function join(groups: SpawnGroups, a: number, b: number, floorKnown: boolean): v
   groups.low[rootB] = Math.min(groups.low[rootA]!, groups.low[rootB]!);
   groups.high[rootB] = Math.max(groups.high[rootA]!, groups.high[rootB]!);
 }
+/** Lowest first, then by x and z, so groups never depend on catalog order. */
+const comparePositions = (a: MapPosition, b: MapPosition): number =>
+  (a.y ?? 0) - (b.y ?? 0) || a.x - b.x || a.z - b.z;
 function center(points: MapPosition[]): MapPosition {
   const sum = points.reduce(
     (total, point) => ({ x: total.x + point.x, y: total.y + (point.y ?? 0), z: total.z + point.z }),
@@ -98,8 +101,10 @@ export function groupSpawnLocations(
   spawns: MapSpawn[],
   floorOf: (position: MapPosition) => string | undefined = () => undefined
 ): SpawnLocation[] {
+  // A fixed order makes the same catalog give the same pins, whatever order it arrives in.
   const points = spawns
     .filter((spawn): spawn is PositionedSpawn => Boolean(spawn.position))
+    .sort((a, b) => comparePositions(a.position, b.position))
     .slice(0, MAX_SPAWN_POINTS);
   const floors = points.map(({ position }) => floorOf(position) ?? '');
   const heights = points.map(({ position }) => position.y ?? 0);

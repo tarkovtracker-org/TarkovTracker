@@ -563,8 +563,10 @@ floors; those name themselves on hover and tap only.
 Enter opens extract details. Transit pins stay out of the tab order. PMC spawns draw one pin per
 spawn location (`app/features/maps/utils/spawnLocations.ts`): points on the same floor (from the map's floor data) within 12 m of each
 other join, usually the five points of one squad spawn, and the pin sits at their center. Points
-the floor data cannot place join only neighbors within 3 m in height. Grouping uses 12 m grid
-cells and reads at most 1,000 points, so an oversized catalog cannot stall the page. Accessible labels include
+the floor data cannot place join only neighbors within 3 m in height, and their group spans at
+most 5 m. Points are sorted by height and position first, so catalog order never moves a pin.
+Grouping uses 12 m grid cells and reads at most 1,000 points, so an oversized catalog cannot
+stall the page. Accessible labels include
 name, floor direction and requirements.
 
 `app/features/maps/utils/objectiveGlyphs.ts` draws high-contrast 26 px chips by upstream type.
