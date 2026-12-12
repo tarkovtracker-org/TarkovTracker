@@ -71,10 +71,10 @@ jobs:
           node scripts/ci/validate-changes.mjs "${args[@]}"
   queue-reuse:
     name: Queue validation reuse
-    if: github.event_name == 'merge_group'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
-    # Only trusted main code runs with permission to read code scanning analyses.
+    # Keep the job successful on other events so GitHub runs downstream jobs.
+    # Only the queue steps run with permission to read code scanning analyses.
     permissions:
       actions: read
       checks: read
@@ -87,6 +87,7 @@ jobs:
       codeql_reused: ${{ steps.reuse.outputs.codeql_reused }}
     steps:
       - name: Checkout trusted queue reuse policy
+        if: github.event_name == 'merge_group'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.repository.default_branch }}
@@ -94,6 +95,7 @@ jobs:
           persist-credentials: false
       - name: Reuse an identical validated PR tree
         id: reuse
+        if: github.event_name == 'merge_group'
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |

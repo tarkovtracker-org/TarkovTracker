@@ -135,7 +135,7 @@ test('CI calls the security workflow for every event and gates CI Result on it',
   const ci = read('.github/workflows/ci.yml');
   const security = jobBlock(ci, 'security');
   assert.match(security, /^ {4}uses: \.\/\.github\/workflows\/security\.yml$/m);
-  // The queue-only lookup is skipped for other events and cannot suppress a fallback scan.
+  // The lookup job has no candidate steps and cannot suppress a fallback scan.
   assert.match(security, /^ {4}if: always\(\) && !cancelled\(\)$/m);
   assert.match(security, /^ {4}needs: queue-reuse$/m);
   assert.match(
@@ -143,7 +143,7 @@ test('CI calls the security workflow for every event and gates CI Result on it',
     /reuse-codeql: \$\{\{ needs\.queue-reuse\.result == 'success' && needs\.queue-reuse\.outputs\.codeql_reused == 'true' \}\}/
   );
   const lookup = jobBlock(ci, 'queue-reuse');
-  assert.match(lookup, /^ {4}if: github\.event_name == 'merge_group'$/m);
+  assert.doesNotMatch(lookup, /^ {4}if:/m);
   assert.match(lookup, /^ {6}codeql_reused: \$\{\{ steps\.reuse\.outputs\.codeql_reused \}\}$/m);
   assert.match(permissionsBlock(lookup, '    '), /^ {6}security-events: read$/m);
   const scan = jobBlock(read('.github/workflows/security.yml'), 'security-scan');
