@@ -26,8 +26,10 @@ function bindClientVersionLifecycle(version: string) {
 function isSwRuntimeSupported(): boolean {
   return !import.meta.dev && 'serviceWorker' in navigator;
 }
+const watchedWorkers = new WeakSet<ServiceWorker>();
 function watchInstallingWorker(worker: ServiceWorker | null, markUpdateAvailable: () => void) {
-  if (!worker) return;
+  if (!worker || watchedWorkers.has(worker)) return;
+  watchedWorkers.add(worker);
   worker.addEventListener('statechange', () => {
     if (worker.state === 'installed' && navigator.serviceWorker.controller) {
       markUpdateAvailable();
@@ -40,6 +42,7 @@ function registerServiceWorker(pwa: ReturnType<typeof usePwa>, version: string) 
     .then((reg) => {
       pwa.setRegistration(reg);
       reportClientVersion(version);
+      watchInstallingWorker(reg.installing, pwa.markUpdateAvailable);
       reg.addEventListener('updatefound', () => {
         watchInstallingWorker(reg.installing, pwa.markUpdateAvailable);
       });

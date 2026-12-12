@@ -5,7 +5,8 @@ const ASSET_CACHE_PREFIX = `${CACHE_PREFIX}assets-`;
 const ASSET_CACHE = `${ASSET_CACHE_PREFIX}${CACHE_VERSION}`;
 const MEDIA_CACHE = `${CACHE_PREFIX}media-${CACHE_VERSION}`;
 const META_CACHE = `${CACHE_PREFIX}meta`;
-const CLIENTS_META_URL = '/__tt_sw_clients__.json';
+const CLIENT_KEY_PREFIX = '/__tt_sw_client__/';
+const PENDING_KEY_PREFIX = '/__tt_sw_pending__/';
 let registryQueue = Promise.resolve();
 const PRECACHE_ASSETS = /*__TT_SW_PRECACHE_ASSETS__*/ [];
 const PRECACHE_ASSET_SET = new Set(PRECACHE_ASSETS);
@@ -224,43 +225,30 @@ function runRegistryTask(task) {
   registryQueue = next.catch(() => undefined);
   return next;
 }
-function isPlainObject(value) {
-  return Boolean(value && typeof value === 'object' && !Array.isArray(value));
+function clientKey(id) {
+  return `${CLIENT_KEY_PREFIX}${encodeURIComponent(id)}`;
 }
-function normalizeRegistry(value) {
-  if (!isPlainObject(value)) return { clients: {}, pending: {} };
-  return {
-    clients: isPlainObject(value.clients) ? value.clients : {},
-    pending: isPlainObject(value.pending) ? value.pending : {},
-  };
+function pendingKey(version) {
+  return `${PENDING_KEY_PREFIX}${encodeURIComponent(version)}`;
 }
-async function readClientRegistry() {
+function decodeKeySuffix(key, prefix) {
+  const pathname = pathnameOf(key);
+  if (!pathname.startsWith(prefix)) return null;
   try {
-    const cache = await caches.open(META_CACHE);
-    const res = await cache.match(CLIENTS_META_URL);
-    if (!res) return normalizeRegistry(null);
-    return normalizeRegistry(await res.json());
+    return decodeURIComponent(pathname.slice(prefix.length)) || null;
   } catch {
-    return normalizeRegistry(null);
-  }
-}
-async function writeClientRegistry(registry) {
-  try {
-    const cache = await caches.open(META_CACHE);
-    const body = JSON.stringify(registry);
-    await cache.put(
-      CLIENTS_META_URL,
-      new Response(body, { headers: { 'content-type': 'application/json' } })
-    );
-  } catch {
-    // Best-effort client version persistence.
+    return null;
   }
 }
 async function mutatePendingRegistry(present) {
-  const registry = await readClientRegistry();
-  if (present) registry.pending[CACHE_VERSION] = true;
-  else delete registry.pending[CACHE_VERSION];
-  await writeClientRegistry(registry);
+  try {
+    const cache = await caches.open(META_CACHE);
+    const key = pendingKey(CACHE_VERSION);
+    if (present) await cache.put(key, new Response('1'));
+    else await cache.delete(key);
+  } catch {
+    // Best-effort pending version tracking.
+  }
 }
 function setPendingVersion(present) {
   return runRegistryTask(() => mutatePendingRegistry(present));
@@ -270,34 +258,63 @@ async function listWindowClientIds(closedId) {
     const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     return clients.map((client) => client.id).filter((id) => Boolean(id) && id !== closedId);
   } catch {
-    return [];
+    return null;
   }
 }
-function validClientVersion(value) {
-  return typeof value === 'string' && value ? value : null;
+async function readTextValue(cache, key) {
+  const res = await cache.match(key);
+  return res ? (await res.text()).trim() : '';
 }
-function pruneClientRegistry(registry, liveIds) {
-  const next = {};
-  for (const id of liveIds) {
-    const version = validClientVersion(registry[id]);
-    if (version) next[id] = version;
+async function collectClientEntry(cache, key, liveSet, liveVersions) {
+  const id = decodeKeySuffix(key, CLIENT_KEY_PREFIX);
+  if (!id) return;
+  if (!liveSet.has(id)) {
+    await cache.delete(key).catch(() => false);
+    return;
   }
-  const activeVersions = new Set(Object.values(next));
-  const hasUntrackedClients = liveIds.some((id) => !next[id]);
-  return { next, activeVersions, hasUntrackedClients };
+  const version = await readTextValue(cache, key);
+  if (version) liveVersions.set(id, version);
+}
+async function collectMetaEntry(cache, key, liveSet, state) {
+  const pendingVersion = decodeKeySuffix(key, PENDING_KEY_PREFIX);
+  if (pendingVersion) {
+    state.pending.add(pendingVersion);
+    return;
+  }
+  await collectClientEntry(cache, key, liveSet, state.liveVersions);
+}
+async function readMetaState(liveIds) {
+  try {
+    const cache = await caches.open(META_CACHE);
+    const keys = await cache.keys();
+    const liveSet = new Set(liveIds);
+    const state = { cache, pending: new Set(), liveVersions: new Map() };
+    await Promise.all(keys.map((key) => collectMetaEntry(cache, key, liveSet, state)));
+    return state;
+  } catch {
+    return null;
+  }
 }
 function hasOtherPendingWorker() {
   const reg = self.registration;
   return !reg || Boolean(reg.installing || reg.waiting);
 }
-function prunePendingVersions(pending, dropSelf) {
-  if (!hasOtherPendingWorker()) return {};
-  const next = { ...pending };
-  if (dropSelf) delete next[CACHE_VERSION];
-  return next;
+function shouldDropPending(version, clearAll, dropSelf) {
+  return clearAll || (dropSelf && version === CACHE_VERSION);
+}
+async function prunePendingKeys(cache, pending, dropSelf) {
+  const clearAll = !hasOtherPendingWorker();
+  const toDelete = [...pending].filter((v) => shouldDropPending(v, clearAll, dropSelf));
+  await Promise.all(toDelete.map((v) => cache.delete(pendingKey(v)).catch(() => false)));
+  for (const version of toDelete) pending.delete(version);
+}
+function buildClientRetention(liveIds, liveVersions) {
+  const activeVersions = new Set(liveVersions.values());
+  const hasUntrackedClients = liveIds.some((id) => !liveVersions.has(id));
+  return { activeVersions, hasUntrackedClients };
 }
 function addPendingCaches(keep, pending) {
-  for (const version of Object.keys(pending)) {
+  for (const version of pending) {
     keep.add(`${CACHE_PREFIX}shell-${version}`);
     keep.add(`${ASSET_CACHE_PREFIX}${version}`);
     keep.add(`${CACHE_PREFIX}media-${version}`);
@@ -323,28 +340,34 @@ function selectObsoleteCaches(keys, activeVersions, pending, hasUntrackedClients
   const keep = buildKeepSet(keys, activeVersions, pending, hasUntrackedClients);
   return keys.filter((key) => shouldDeleteCache(key, keep, assetsOnly));
 }
-async function syncClientRegistry(updateFn, options) {
+async function pruneWithMeta(keys, liveIds, options) {
+  const state = await readMetaState(liveIds);
+  if (!state) return;
+  if (!options.assetsOnly) await prunePendingKeys(state.cache, state.pending, options.dropSelf);
+  const { activeVersions, hasUntrackedClients } = buildClientRetention(liveIds, state.liveVersions);
+  const obsolete = selectObsoleteCaches(
+    keys,
+    activeVersions,
+    state.pending,
+    hasUntrackedClients,
+    options.assetsOnly
+  );
+  await Promise.all(obsolete.map((key) => caches.delete(key).catch(() => false)));
+}
+async function mutateClientKey(mutateMeta) {
+  if (!mutateMeta) return;
+  const cache = await caches.open(META_CACHE);
+  await mutateMeta(cache);
+}
+async function syncClientRegistry(mutateMeta, options) {
   try {
-    const [registry, liveIds, keys] = await Promise.all([
-      readClientRegistry(),
+    await mutateClientKey(mutateMeta);
+    const [liveIds, keys] = await Promise.all([
       listWindowClientIds(options.closedId),
       caches.keys(),
     ]);
-    if (updateFn) updateFn(registry.clients);
-    const { next, activeVersions, hasUntrackedClients } = pruneClientRegistry(
-      registry.clients,
-      liveIds
-    );
-    const pending = prunePendingVersions(registry.pending, options.dropSelf);
-    await writeClientRegistry({ clients: next, pending });
-    const obsolete = selectObsoleteCaches(
-      keys,
-      activeVersions,
-      pending,
-      hasUntrackedClients,
-      options.assetsOnly
-    );
-    await Promise.all(obsolete.map((key) => caches.delete(key).catch(() => false)));
+    if (liveIds === null) return;
+    await pruneWithMeta(keys, liveIds, options);
   } catch {
     // Best-effort cleanup during lifecycle transitions.
   }
@@ -374,12 +397,11 @@ function dispatchClientLifecycle(event, id) {
   if (version) {
     event.waitUntil(
       runRegistryTask(() =>
-        syncClientRegistry(
-          (clients) => {
-            clients[id] = version;
-          },
-          { closedId: null, assetsOnly: true, dropSelf: false }
-        )
+        syncClientRegistry((cache) => cache.put(clientKey(id), new Response(version)), {
+          closedId: null,
+          assetsOnly: true,
+          dropSelf: false,
+        })
       )
     );
     return;
@@ -387,12 +409,11 @@ function dispatchClientLifecycle(event, id) {
   if (event.data?.type === 'CLIENT_CLOSED') {
     event.waitUntil(
       runRegistryTask(() =>
-        syncClientRegistry(
-          (clients) => {
-            delete clients[id];
-          },
-          { closedId: id, assetsOnly: true, dropSelf: false }
-        )
+        syncClientRegistry((cache) => cache.delete(clientKey(id)), {
+          closedId: id,
+          assetsOnly: true,
+          dropSelf: false,
+        })
       )
     );
   }

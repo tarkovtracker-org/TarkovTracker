@@ -23,6 +23,9 @@ class SandboxResponse {
   async json() {
     return JSON.parse(this.body);
   }
+  async text() {
+    return this.body;
+  }
   clone() {
     return new SandboxResponse(this.body);
   }
@@ -40,6 +43,7 @@ interface HarnessOptions {
   cacheVersion?: string;
   stores?: Map<string, Map<string, MockResponse>>;
   registration?: { installing?: unknown; waiting?: unknown };
+  clientsMatchAllRejects?: boolean;
 }
 function makeResponse(body: string, status = 200): MockResponse {
   return {
@@ -127,7 +131,9 @@ function createSwHarness(options: HarnessOptions) {
     registration: options.registration ?? { installing: null, waiting: null },
     clients: {
       claim: vi.fn().mockResolvedValue(undefined),
-      matchAll: vi.fn().mockImplementation(async () => [...windowClients]),
+      matchAll: options.clientsMatchAllRejects
+        ? vi.fn().mockRejectedValue(new Error('clients unavailable'))
+        : vi.fn().mockImplementation(async () => [...windowClients]),
     },
     addEventListener: (name: string, cb: (event: unknown) => void) => {
       handlers.set(name, cb);
@@ -139,8 +145,11 @@ function createSwHarness(options: HarnessOptions) {
     fetch: fetchMock,
     URL,
     Set,
+    Map,
     Promise,
     Object,
+    encodeURIComponent,
+    decodeURIComponent,
     Response: SandboxResponse,
   });
   return { handlers, skipWaiting, fetchMock, stores, windowClients };
@@ -399,10 +408,9 @@ describe('public/sw.js runtime resilience and origin checks', () => {
       stores,
     });
     await expect(dispatchLifecycle(v3Fail.handlers.get('install')!, 'install')).rejects.toThrow();
-    const meta = (await stores
-      .get('tt-pwa-meta')
-      ?.get('https://tarkovtracker.org/__tt_sw_clients__.json')) as unknown as SandboxResponse;
-    expect((await meta.json()).pending.v3).toBeUndefined();
+    expect(stores.get('tt-pwa-meta')?.has('https://tarkovtracker.org/__tt_sw_pending__/v3')).toBe(
+      false
+    );
     const v2Activate = createSwHarness({
       trackStorage: true,
       cacheVersion: 'v2',
@@ -418,6 +426,69 @@ describe('public/sw.js runtime resilience and origin checks', () => {
       sourceId: 'tab-1',
     });
     expect(stores.has('tt-pwa-assets-v1')).toBe(false);
+  });
+  it('isolates client writes from installing worker pending protection and ignores failed matchAll lookups', async () => {
+    const stores = new Map<string, Map<string, MockResponse>>([
+      ['tt-pwa-assets-v0', new Map()],
+      ['tt-pwa-assets-v1', new Map()],
+    ]);
+    const v1 = createSwHarness({
+      trackStorage: true,
+      cacheVersion: 'v1',
+      windowClients: [{ id: 'tab-1' }],
+      registration: { installing: {}, waiting: null },
+      stores,
+    });
+    const v2 = createSwHarness({
+      trackStorage: true,
+      cacheVersion: 'v2',
+      precacheAssets: ['/_nuxt/v2.js'],
+      stores,
+    });
+    await Promise.all([
+      dispatchMessage(v1.handlers.get('message')!, {
+        data: { type: 'CLIENT_ACTIVE', version: 'v1' },
+        sourceId: 'tab-1',
+      }),
+      dispatchLifecycle(v2.handlers.get('install')!, 'install'),
+    ]);
+    await dispatchMessage(v1.handlers.get('message')!, {
+      data: { type: 'CLIENT_ACTIVE', version: 'v1' },
+      sourceId: 'tab-1',
+    });
+    expect(stores.get('tt-pwa-meta')?.has('https://tarkovtracker.org/__tt_sw_pending__/v2')).toBe(
+      true
+    );
+    expect(stores.has('tt-pwa-assets-v2')).toBe(true);
+    const failingLookup = createSwHarness({
+      trackStorage: true,
+      cacheVersion: 'v2',
+      clientsMatchAllRejects: true,
+      stores: new Map([['tt-pwa-assets-v1', new Map()]]),
+    });
+    await dispatchLifecycle(failingLookup.handlers.get('activate')!, 'activate');
+    expect(failingLookup.stores.has('tt-pwa-assets-v1')).toBe(true);
+  });
+  it('ignores cross-origin CLIENT_ACTIVE and CLIENT_CLOSED messages', async () => {
+    const stores = new Map<string, Map<string, MockResponse>>([['tt-pwa-assets-v0', new Map()]]);
+    const worker = createSwHarness({
+      trackStorage: true,
+      cacheVersion: 'v1',
+      windowClients: [{ id: 'tab-1' }],
+      stores,
+    });
+    await dispatchMessage(worker.handlers.get('message')!, {
+      origin: 'https://evil.example',
+      data: { type: 'CLIENT_ACTIVE', version: 'v99' },
+      sourceId: 'tab-1',
+    });
+    await dispatchMessage(worker.handlers.get('message')!, {
+      origin: 'https://evil.example',
+      data: { type: 'CLIENT_CLOSED' },
+      sourceId: 'tab-1',
+    });
+    expect(stores.has('tt-pwa-assets-v0')).toBe(true);
+    expect(stores.get('tt-pwa-meta')?.size ?? 0).toBe(0);
   });
   it('only calls skipWaiting for same-origin SKIP_WAITING messages', () => {
     const { handlers, skipWaiting } = createSwHarness({});
