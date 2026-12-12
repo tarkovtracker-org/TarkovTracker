@@ -24,6 +24,16 @@ executable path for both commands. The application check requires an isolated lo
 | `seed-lighthouse-catalog.mjs` | Seeds local KV with a verified public catalog release.                                                                                                                                      | Lighthouse in `pr-checks.yml`                             |
 | `*.test.mjs`                  | Vitest tests for the scripts above.                                                                                                                                                         | `pnpm run test`                                           |
 
+## Other checks
+
+- Run `pnpm run check:progress-contracts` to verify the shared contract pin and
+  `pnpm run verify:api-parity` to check the matching API source.
+- Use `pnpm run test:progress-diagnostics` to exercise the diagnostic Worker in workerd.
+- Run `pnpm run bench:precomputed-response` to benchmark precomputed responses.
+- The Supabase concurrency checks cover Stripe events, one-time payments, account deletion,
+  task identity, stash imports and owner-only teams. See the `supabase:test:*` commands in
+  [package.json](../../package.json) for the individual entry points.
+
 ## Supabase CI isolation
 
 The Supabase DB job uses `check-supabase-ci.mjs` in its disposable checkout. It selects a unique
