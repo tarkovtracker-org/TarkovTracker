@@ -374,6 +374,22 @@ describe('expandObjectiveAdditions', () => {
       expect(expandObjectiveAdditions([{ id: 'untyped', description }])).toEqual([]);
     }
   );
+  it('does not infer a raid restriction from missing text', () => {
+    const entry = { type: 'giveItem', items: [{ id: 'one' }] };
+    expect(
+      expandObjectiveAdditions([entry, { ...entry, foundInRaid: true }]).map((x) => x.foundInRaid)
+    ).toEqual([false, true]);
+  });
+  it('keeps unrestricted multi-item descriptions neutral', () => {
+    const items = [
+      { id: 'a', name: 'Alpha' },
+      { id: 'b', name: 'Bravo' },
+    ];
+    expect(expandObjectiveAdditions([{ items }]).map((entry) => entry.description)).toEqual([
+      'Alpha',
+      'Bravo',
+    ]);
+  });
   it('expands multi-item entry into individual objectives', () => {
     const additions = [
       {

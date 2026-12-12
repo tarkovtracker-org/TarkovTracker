@@ -10,7 +10,15 @@ clearing search cancels any pending update and restores the visible list immedia
 
 The app-bar search (`app/features/omnibar/AppSearch.vue`) replaced the page search boxes on Tasks and
 Needed Items (Resources keeps its own). There, typing writes the page's `q` (debounced 150 ms, with `router.replace`) and its dropdown
-offers jump results for the other entities; elsewhere the dropdown jumps to tasks, items, or hideout
+offers jump results for the other entities. Needed Items also shows all-catalog matches.
+Item rows reuse stash sell protection across the active mode, including hidden tasks and alternatives.
+Counts exclude shared alternatives. Focus or hover for your own alternative uses.
+After applying team visibility filters, search shows a teammate's optional uses only when
+they have no visible direct need for that item. Meeting a count alone never releases a protected item.
+The sale label covers personal quests and hideout only. Visible teammate needs take precedence.
+The craft badge indicates a recipe exists, not that its unlocks or materials are ready.
+Ctrl+K (also Cmd+K with the default binding) or / focuses search outside editable fields.
+On other pages the dropdown jumps to tasks, items, or hideout
 stations. Opening a `?task=` link clears `q` first so the linked task is not filtered out.
 Task deep-link cleanup retains the selected status filter when removing `task` from the URL, so
 the focused task remains visible after route preferences synchronize.
@@ -608,6 +616,16 @@ the popup without moving the map. A pinned popup can pan the map to fit.
 ## Task list and Needed Items
 
 ### Task list loading
+
+Completing, failing, unlocking or reordering a quest is not a filter change: loaded batches are
+preserved (clamped to the new length, refilling from below) instead of resetting, while a
+deliberate context change still resets to one batch. For the page's own task actions, the anchor
+card — or its nearest surviving rendered neighbour — is restored to its pre-change position;
+background/teammate updates keep their batches without moving the viewport. Restoration only
+adjusts scroll (never focus), uses the genuine scroll root when the list is height-constrained
+(otherwise the window), and never runs while a `?task=` deep link owns scrolling. See
+`app/pages/tasks.vue`, `app/features/tasks/composables/useTasksPageEffects.ts` and
+`app/features/tasks/taskListScrollAnchor.ts`.
 
 `app/composables/useInfiniteScroll.ts` loads eight-card batches only for connected, laid-out
 sentinels. Hidden/detached elements use no budget. Keep preload margin and auto-load caps.
