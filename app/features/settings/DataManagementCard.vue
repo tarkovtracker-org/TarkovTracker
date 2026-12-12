@@ -240,6 +240,8 @@
   </template>
   <template v-if="showLogImport">
     <GenericCard
+      id="eft-logs"
+      class="scroll-mt-32 lg:scroll-mt-24"
       icon="mdi-folder-upload-outline"
       icon-color="info"
       highlight-color="info"

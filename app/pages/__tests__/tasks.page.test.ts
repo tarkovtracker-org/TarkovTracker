@@ -210,7 +210,7 @@ vi.mock('@/composables/useInfiniteScroll', () => ({
 }));
 vi.mock('@/composables/useTarkovTime', () => ({
   useTarkovTime: () => ({
-    tarkovTime: ref('12:00'),
+    tarkovTime: ref('12:00:00 / 00:00:00'),
   }),
 }));
 vi.mock('@/composables/useTaskDeepLink', () => ({
@@ -1163,6 +1163,24 @@ describe('tasks page', () => {
     await flushTransition();
     expect(wrapper.find('[data-testid="map-fullscreen-overlay"]').exists()).toBe(false);
     expect(document.activeElement).toBe(fullscreenToggle.element);
+  });
+  it('keeps both raid times outside the map title when the panel is expanded or collapsed', async () => {
+    preferencesStoreMock.getTaskPrimaryView = 'maps';
+    preferencesStoreMock.getTaskMapView = 'map-1';
+    metadataStoreMock.mapsWithSvg = [{ id: 'map-1', name: 'Map One' }];
+    await mountPage();
+    const title = wrapper.get('[data-testid="map-panel-toggle"]');
+    const checkClock = () => {
+      const clock = wrapper.get('[data-testid="map-raid-clock"]');
+      expect(title.element.contains(clock.element)).toBe(false);
+      expect(clock.isVisible()).toBe(true);
+      expect(clock.text().match(/\d{2}:\d{2}:\d{2}/g)).toEqual(['12:00:00', '00:00:00']);
+    };
+    checkClock();
+    await title.trigger('click');
+    await flushTransition();
+    expect(title.attributes('aria-expanded')).toBe('false');
+    checkClock();
   });
   it('names the map heading after the map and pairs both disclosure controls', async () => {
     preferencesStoreMock.getTaskPrimaryView = 'maps';

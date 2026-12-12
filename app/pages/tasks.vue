@@ -34,15 +34,19 @@
           <template v-else>
             <div v-if="showMapDisplay" ref="mapContainerRef" class="mb-6">
               <div class="bg-surface-800/50 rounded-lg p-2 sm:p-4">
-                <div class="mb-3 flex items-center justify-between gap-3">
-                  <div class="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1.5">
-                    <h3 class="min-w-0 flex-1">
+                <div
+                  class="mb-3 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 sm:flex"
+                >
+                  <div
+                    class="contents min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2 sm:flex"
+                  >
+                    <h3 class="min-w-0 flex-auto">
                       <button
                         type="button"
                         data-testid="map-panel-toggle"
                         :aria-expanded="isMapPanelExpanded"
                         aria-controls="tasks-map-panel-content"
-                        class="group hover:bg-surface-700/40 focus-visible:ring-primary-500 focus-visible:ring-offset-surface-800 -m-1.5 flex min-w-0 cursor-pointer items-center gap-2.5 rounded-lg p-1.5 text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+                        class="group hover:bg-surface-700/40 focus-visible:ring-primary-500 focus-visible:ring-offset-surface-800 -m-1.5 flex max-w-full cursor-pointer items-center gap-2.5 rounded-lg p-1.5 text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
                         @click="toggleMapPanelVisibility"
                       >
                         <span
@@ -54,7 +58,7 @@
                           />
                         </span>
                         <span
-                          class="text-surface-100 truncate text-base leading-tight font-semibold"
+                          class="text-surface-100 text-base leading-tight font-semibold wrap-anywhere"
                         >
                           {{ selectedMapData?.name || t('tasks.view.map') }}
                         </span>
@@ -65,13 +69,17 @@
                       :content="{ side: 'bottom' }"
                     >
                       <span
-                        class="bg-surface-900/50 border-line-subtle inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1"
+                        data-testid="map-raid-clock"
+                        class="bg-surface-900/50 border-line-subtle col-span-full inline-flex max-w-full flex-wrap items-center gap-x-3 gap-y-1 justify-self-start rounded-2xl border px-1.5 py-1 sm:gap-x-1.5 sm:px-2.5"
                       >
                         <template
                           v-for="(entry, index) in mapTimeEntries"
                           :key="`${entry.value}-${index}`"
                         >
-                          <span v-if="index > 0" class="bg-surface-700/60 h-3 w-px" />
+                          <span
+                            v-if="index > 0"
+                            class="bg-surface-700/60 hidden h-3 w-px sm:block"
+                          />
                           <span class="flex items-center gap-1 text-[11px]">
                             <UIcon
                               :name="entry.icon"
@@ -90,7 +98,10 @@
                         </template>
                       </span>
                     </AppTooltip>
-                    <span v-if="!isMapPanelExpanded" class="text-surface-500 text-xs font-medium">
+                    <span
+                      v-if="!isMapPanelExpanded"
+                      class="text-surface-500 col-span-full text-xs font-medium"
+                    >
                       {{ t('page.tasks.map.map_hidden_hint') }}
                     </span>
                   </div>
@@ -114,7 +125,7 @@
                           ? t('page.tasks.map.hide_map')
                           : t('page.tasks.map.show_map')
                       "
-                      class="h-8 w-8 shrink-0"
+                      class="col-start-2 row-start-1 h-8 w-8 shrink-0"
                       :ui="{ leadingIcon: 'transition-transform duration-200' }"
                       @click="toggleMapPanelVisibility"
                     />
