@@ -67,13 +67,6 @@
               />
             </button>
             <MapRaidPositionControl :session="props.raidPosition" />
-            <MapSatelliteToggle
-              :available="satelliteAvailable"
-              :active="satelliteActive"
-              :disabled="satelliteToggleDisabled"
-              :failed="satelliteLoadFailed"
-              @toggle="toggleSatellite"
-            />
             <div v-if="layerGroups.length > 0" class="mx-1 h-6 w-px bg-white/10" />
             <div class="flex items-center gap-1">
               <AppTooltip
@@ -107,162 +100,10 @@
                     <UIcon name="i-mdi-help-circle-outline" class="h-4 w-4" />
                   </button>
                   <template #content>
-                    <div class="w-80 space-y-2.5 p-3">
-                      <p class="text-surface-200 text-xs font-semibold tracking-wide uppercase">
-                        {{ t('maps.help.title') }}
-                      </p>
-                      <div class="grid grid-cols-2 gap-x-3 gap-y-2.5">
-                        <div class="space-y-1">
-                          <p
-                            class="text-surface-400 text-[10px] font-semibold tracking-wide uppercase"
-                          >
-                            {{ t('maps.help.groups.navigate') }}
-                          </p>
-                          <i18n-t
-                            keypath="maps.help.pan"
-                            tag="p"
-                            scope="global"
-                            class="text-surface-300 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[11px]"
-                          >
-                            <template #keys>
-                              <kbd
-                                class="bg-surface-700 text-surface-200 rounded px-1 py-0.5 font-mono text-[10px]"
-                              >
-                                {{ 'WASD' }}
-                              </kbd>
-                              <span>/</span>
-                              <kbd
-                                class="bg-surface-700 text-surface-200 rounded px-1 py-0.5 font-mono text-[10px]"
-                              >
-                                {{ '←↑↓→' }}
-                              </kbd>
-                            </template>
-                          </i18n-t>
-                          <i18n-t
-                            keypath="maps.help.zoom"
-                            tag="p"
-                            scope="global"
-                            class="text-surface-300 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[11px]"
-                          >
-                            <template #keys>
-                              <kbd
-                                class="bg-surface-700 text-surface-200 rounded px-1 py-0.5 font-mono text-[10px]"
-                              >
-                                {{ 'Shift' }}
-                              </kbd>
-                              <kbd
-                                class="bg-surface-700 text-surface-200 rounded px-1 py-0.5 font-mono text-[10px]"
-                              >
-                                {{ 'Scroll' }}
-                              </kbd>
-                              <span>/</span>
-                              <kbd
-                                class="bg-surface-700 text-surface-200 rounded px-1 py-0.5 font-mono text-[10px]"
-                              >
-                                {{ 'Q/E' }}
-                              </kbd>
-                            </template>
-                          </i18n-t>
-                          <i18n-t
-                            keypath="maps.help.reset"
-                            tag="p"
-                            scope="global"
-                            class="text-surface-300 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[11px]"
-                          >
-                            <template #key>
-                              <kbd
-                                class="bg-surface-700 text-surface-200 rounded px-1 py-0.5 font-mono text-[10px]"
-                              >
-                                {{ 'R' }}
-                              </kbd>
-                            </template>
-                          </i18n-t>
-                        </div>
-                        <div class="space-y-1">
-                          <div v-if="hasMultipleFloors" class="space-y-1">
-                            <p
-                              class="text-surface-400 text-[10px] font-semibold tracking-wide uppercase"
-                            >
-                              {{ t('maps.help.groups.floors') }}
-                            </p>
-                            <i18n-t
-                              keypath="maps.help.cycle_floors"
-                              tag="p"
-                              scope="global"
-                              class="text-surface-300 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[11px]"
-                            >
-                              <template #keys>
-                                <kbd
-                                  class="bg-surface-700 text-surface-200 rounded px-1 py-0.5 font-mono text-[10px]"
-                                >
-                                  {{ 'Ctrl' }}
-                                </kbd>
-                                <kbd
-                                  class="bg-surface-700 text-surface-200 rounded px-1 py-0.5 font-mono text-[10px]"
-                                >
-                                  {{ 'Scroll' }}
-                                </kbd>
-                              </template>
-                            </i18n-t>
-                            <p class="text-surface-400 text-[11px]">
-                              {{ t('maps.help.floor_panel') }}
-                            </p>
-                          </div>
-                          <p
-                            class="text-surface-400 pt-1 text-[10px] font-semibold tracking-wide uppercase"
-                          >
-                            {{ t('maps.help.groups.interact') }}
-                          </p>
-                          <i18n-t
-                            keypath="maps.help.click_at_cursor"
-                            tag="p"
-                            scope="global"
-                            class="text-surface-300 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[11px]"
-                          >
-                            <template #key>
-                              <kbd
-                                class="bg-surface-700 text-surface-200 rounded px-1 py-0.5 font-mono text-[10px]"
-                              >
-                                {{ 'F' }}
-                              </kbd>
-                            </template>
-                          </i18n-t>
-                          <i18n-t
-                            keypath="maps.help.copy_coordinates"
-                            tag="p"
-                            scope="global"
-                            class="text-surface-300 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[11px]"
-                          >
-                            <template #key>
-                              <kbd
-                                class="bg-surface-700 text-surface-200 rounded px-1 py-0.5 font-mono text-[10px]"
-                              >
-                                {{ 'C' }}
-                              </kbd>
-                            </template>
-                          </i18n-t>
-                          <p class="text-surface-300 text-[11px]">
-                            {{ t('maps.help.click_marker') }}
-                          </p>
-                        </div>
-                        <div class="col-span-2 space-y-1">
-                          <p
-                            class="text-surface-400 text-[10px] font-semibold tracking-wide uppercase"
-                          >
-                            {{ t('maps.help.groups.view') }}
-                          </p>
-                          <p class="text-surface-300 text-[11px]">
-                            {{ t('maps.help.fullscreen') }}
-                          </p>
-                          <p class="text-surface-300 text-[11px]">
-                            {{ t('maps.help.resize') }}
-                          </p>
-                          <p class="text-surface-300 text-[11px]">
-                            {{ t('maps.help.coordinates') }}
-                          </p>
-                        </div>
-                      </div>
-                    </div>
+                    <MapHelpContent
+                      :has-multiple-floors="hasMultipleFloors"
+                      :resizable="!props.fill"
+                    />
                   </template>
                 </UPopover>
               </AppTooltip>
@@ -284,9 +125,11 @@
             :category-colors="categoryColors"
             :objective-kind-colors="objectiveKindColors"
             :objective-kinds="objectiveKinds"
+            :basemap="basemap"
             @toggle="toggleLayer"
             @toggle-group="toggleLayerGroup"
             @show-all="showAllLayers"
+            @select-basemap="setSatellitePreferred"
           />
         </div>
       </div>
@@ -300,6 +143,7 @@
         class="relative"
         :class="{ 'min-h-0 flex-1': props.fill, 'map-names-visible': showAllNames }"
         data-testid="map-viewport"
+        @wheel.passive="onViewportWheel"
       >
         <div
           ref="mapContainer"
@@ -409,32 +253,16 @@
           </template>
         </div>
         <div
-          v-if="showFirstUseHint"
-          data-testid="map-first-use-hint"
-          class="bg-surface-850/95 border-line absolute bottom-3 left-1/2 z-1001 w-max max-w-[calc(100%-1.5rem)] -translate-x-1/2 rounded-lg border p-3 shadow-xl"
+          v-if="showScrollHint"
+          role="status"
+          data-testid="map-scroll-hint"
+          class="bg-surface-950/45 pointer-events-none absolute inset-0 z-1001 flex items-center justify-center rounded p-4"
         >
-          <p class="text-surface-100 text-xs font-semibold">{{ t('maps.hint.title') }}</p>
-          <p class="text-surface-300 mt-1 text-xs">
-            {{ hasMultipleFloors ? t('maps.hint.summary_multi_floor') : t('maps.hint.summary') }}
+          <p
+            class="bg-surface-850/95 border-line text-surface-100 rounded-md border px-3 py-2 text-center text-xs font-medium shadow-lg"
+          >
+            {{ hasMultipleFloors ? t('maps.hint.scroll_multi_floor') : t('maps.hint.scroll') }}
           </p>
-          <div class="mt-2.5 flex items-center gap-3">
-            <button
-              type="button"
-              class="bg-primary-500 light:bg-primary-800 hover:bg-primary-400 light:hover:bg-primary-900 text-surface-950 rounded px-3 py-1 text-xs font-semibold transition-colors"
-              data-testid="map-hint-dismiss"
-              @click="dismissFirstUseHint"
-            >
-              {{ t('common.got_it') }}
-            </button>
-            <button
-              type="button"
-              class="text-primary-300 hover:text-primary-200 text-xs font-medium underline-offset-2 transition-colors hover:underline"
-              data-testid="map-hint-all-controls"
-              @click="openHelpFromHint"
-            >
-              {{ t('maps.hint.all_controls') }}
-            </button>
-          </div>
         </div>
       </div>
     </template>
@@ -462,8 +290,8 @@
   import MapControlPanel, { type MapPanelTab } from '@/features/maps/MapControlPanel.vue';
   import MapCursorCoordinates from '@/features/maps/MapCursorCoordinates.vue';
   import MapFloorControl from '@/features/maps/MapFloorControl.vue';
+  import MapHelpContent from '@/features/maps/MapHelpContent.vue';
   import MapRaidPositionControl from '@/features/maps/MapRaidPositionControl.vue';
-  import MapSatelliteToggle from '@/features/maps/MapSatelliteToggle.vue';
   import { getBossPins, type BossPin } from '@/features/maps/utils/bossSpawnLocations';
   import {
     appendExtractRequirementTags,
@@ -518,13 +346,13 @@
     type ObjectiveStackEntry,
   } from '@/features/maps/utils/objectiveStack';
   import { zoneOutlineStyle, zoneScreenSize } from '@/features/maps/utils/objectiveZoneOutline';
+  import { groupSpawnLocations } from '@/features/maps/utils/spawnLocations';
   import { useMetadataStore } from '@/stores/useMetadata';
   import { usePreferencesStore } from '@/stores/usePreferences';
   import { isEditableTarget } from '@/utils/editableTarget';
   import { isWebUrl } from '@/utils/externalUrl';
   import { useLocaleNumberFormatter } from '@/utils/formatters';
   import { logger } from '@/utils/logger';
-  import { clusterSpawns } from '@/utils/mapClustering';
   import {
     gameToLatLng,
     outlineToLatLngArray,
@@ -535,20 +363,17 @@
   import type { MapTaskVisibilityActions } from '@/features/maps/utils/mapTaskVisibility';
   import type { TarkovMap } from '@/types/tarkov';
   import type L from 'leaflet';
-  const MAP_CONTROLS_HINT_KEY = 'mapControlsHintSeen';
   const MAP_HELP_SEEN_KEY = 'mapHelpSeen';
   const MAP_HELP_SEEN_EVENT = 'map-help-seen';
-  const mapControlsHintSeen = ref(false);
   const mapHelpSeen = ref(false);
   const onMapHelpSeenElsewhere = () => {
     mapHelpSeen.value = true;
   };
   onMounted(() => {
     try {
-      mapControlsHintSeen.value = window.localStorage.getItem(MAP_CONTROLS_HINT_KEY) === 'true';
       mapHelpSeen.value = window.localStorage.getItem(MAP_HELP_SEEN_KEY) === 'true';
     } catch (error) {
-      logger.warn('[LeafletMap] Failed to read map hint flags:', error);
+      logger.warn('[LeafletMap] Failed to read map help flag:', error);
     }
     window.addEventListener(MAP_HELP_SEEN_EVENT, onMapHelpSeenElsewhere);
   });
@@ -561,14 +386,6 @@
       logger.warn('[LeafletMap] Failed to persist map help seen flag:', error);
     }
     window.dispatchEvent(new CustomEvent(MAP_HELP_SEEN_EVENT));
-  };
-  const dismissMapControlsHint = () => {
-    mapControlsHintSeen.value = true;
-    try {
-      window.localStorage.setItem(MAP_CONTROLS_HINT_KEY, 'true');
-    } catch (error) {
-      logger.warn('[LeafletMap] Failed to persist map controls hint flag:', error);
-    }
   };
   interface Props {
     map: TarkovMap;
@@ -657,6 +474,14 @@
     set: (value: boolean) => preferencesStore.setMapShowTeamObjectives(value),
   });
   const mapContainer = ref<HTMLElement | null>(null);
+  /** Drawn map or satellite imagery; one remembered choice for every map that has imagery. */
+  const basemapStyle = useStorage<'drawn' | 'satellite'>('map_basemap_style', 'drawn');
+  const prefersSatellite = computed({
+    get: () => basemapStyle.value === 'satellite',
+    set: (satellite: boolean) => {
+      basemapStyle.value = satellite ? 'satellite' : 'drawn';
+    },
+  });
   const {
     mapInstance,
     leaflet,
@@ -664,12 +489,12 @@
     floors,
     hasMultipleFloors,
     isLoading,
+    satelliteSupported,
     satelliteAvailable,
-    satelliteActive,
     satelliteToggleDisabled,
     satelliteLoadFailed,
     artworkAttribution,
-    toggleSatellite,
+    setSatellitePreferred,
     objectiveLayer,
     extractLayer,
     spawnLayer,
@@ -684,7 +509,18 @@
     map: toRef(props, 'map'),
     initialView: props.initialView ?? null,
     initialFloor: props.initialFloor,
+    prefersSatellite,
   });
+  const basemap = computed(() =>
+    satelliteSupported.value
+      ? {
+          prefersSatellite: prefersSatellite.value,
+          available: satelliteAvailable.value,
+          busy: satelliteToggleDisabled.value,
+          failed: satelliteLoadFailed.value,
+        }
+      : null
+  );
   useRaidPositionMarker({
     session: () => props.raidPosition,
     canCleanupScreenshots: () => props.canCleanupScreenshots,
@@ -710,10 +546,6 @@
   const OBJECTIVE_POPUP_WIDTH = 320;
   /** Glyphs sit above objective dots and below extract pins; pointer input reaches the dots. */
   const OBJECTIVE_GLYPH_PANE = 'objectiveGlyphs';
-  const SPAWN_CLUSTER_ZOOM_THRESHOLD = 3.5;
-  const SPAWN_CLUSTER_GRID_SIZE = 50;
-  const SPAWN_CLUSTER_MIN_RADIUS = 6;
-  const SPAWN_CLUSTER_MAX_RADIUS = 14;
   const MARKER_SVG_LOAD_DELAY_MS = 500;
   const {
     hasTransits,
@@ -956,37 +788,21 @@
   const resetMapView = () => {
     refreshView();
   };
-  const showFirstUseHint = computed(() => {
-    return !mapControlsHintSeen.value && !isLoading.value && Boolean(mapInstance.value);
-  });
-  const dismissFirstUseHint = () => {
-    dismissMapControlsHint();
+  // Scrolling over the map scrolls the page; zoom needs Shift. Explain that only when a plain
+  // scroll shows the user expected something else, instead of a popup on every first visit.
+  const SCROLL_HINT_MS = 1500;
+  const showScrollHint = ref(false);
+  let scrollHintTimer: ReturnType<typeof setTimeout> | undefined;
+  const hideScrollHint = () => {
+    clearTimeout(scrollHintTimer);
+    showScrollHint.value = false;
   };
-  const openHelpFromHint = () => {
-    dismissMapControlsHint();
-    mapHelpOpen.value = true;
+  const onViewportWheel = (event: WheelEvent) => {
+    if (event.shiftKey || event.ctrlKey || event.metaKey) return hideScrollHint();
+    showScrollHint.value = true;
+    clearTimeout(scrollHintTimer);
+    scrollHintTimer = setTimeout(hideScrollHint, SCROLL_HINT_MS);
   };
-  let firstUseHintListeners: { instance: L.Map; dismiss: () => void } | null = null;
-  watch(
-    showFirstUseHint,
-    (visible) => {
-      if (visible) {
-        const instance = mapInstance.value;
-        if (!instance) return;
-        const dismiss = () => dismissMapControlsHint();
-        firstUseHintListeners = { instance, dismiss };
-        instance.on('dragstart', dismiss);
-        instance.on('zoomstart', dismiss);
-        return;
-      }
-      if (firstUseHintListeners) {
-        firstUseHintListeners.instance.off('dragstart', firstUseHintListeners.dismiss);
-        firstUseHintListeners.instance.off('zoomstart', firstUseHintListeners.dismiss);
-        firstUseHintListeners = null;
-      }
-    },
-    { immediate: true }
-  );
   const pressedMapKeys = new Set<'up' | 'down' | 'left' | 'right' | 'zoom-in' | 'zoom-out'>();
   let mapKeyboardFrameId: number | null = null;
   let mapKeyboardLastTick = 0;
@@ -2162,77 +1978,20 @@
       );
     });
   }
-  let lastSpawnZoomAboveThreshold: boolean | null = null;
+  /**
+   * One pin per spawn location, at the center of its points: a squad spawns together, so the
+   * individual points (usually five a few meters apart) add noise without telling players more.
+   */
   function createPmcSpawnMarkers(): void {
-    if (!leaflet.value || !spawnLayer.value || !props.map) return;
-    if (!isValidMapSvgConfig(props.map.svg) && !isValidMapTileConfig(props.map.tile)) return;
-    spawnLayer.value.clearLayers();
-    if (!showPmcSpawns.value || mapPmcSpawns.value.length === 0) return;
+    const layer = spawnLayer.value;
     const L = leaflet.value;
-    const currentZoom = mapInstance.value?.getZoom() ?? 0;
-    const aboveThreshold = currentZoom >= SPAWN_CLUSTER_ZOOM_THRESHOLD;
-    lastSpawnZoomAboveThreshold = aboveThreshold;
-    if (aboveThreshold) {
-      mapPmcSpawns.value.forEach((spawn) => {
-        const position = spawn.position;
-        if (!position) return;
-        const latLng = gameToLatLng(position.x, position.z);
-        const marker = L.circleMarker([latLng.lat, latLng.lng], {
-          radius: 3,
-          fillColor: mapColors.value.PMC_SPAWN,
-          fillOpacity: 0.9,
-          color: mapColors.value.MARKER_BORDER,
-          weight: 1,
-          interactive: false,
-        });
-        spawnLayer.value!.addLayer(marker);
-      });
-    } else {
-      const clusters = clusterSpawns(mapPmcSpawns.value, SPAWN_CLUSTER_GRID_SIZE);
-      for (const cluster of clusters) {
-        const latLng = gameToLatLng(cluster.centerX, cluster.centerZ);
-        if (cluster.count === 1) {
-          const marker = L.circleMarker([latLng.lat, latLng.lng], {
-            radius: 3,
-            fillColor: mapColors.value.PMC_SPAWN,
-            fillOpacity: 0.9,
-            color: mapColors.value.MARKER_BORDER,
-            weight: 1,
-            interactive: false,
-          });
-          spawnLayer.value!.addLayer(marker);
-        } else {
-          const clampedCount = Math.min(cluster.count, 20);
-          const radius =
-            SPAWN_CLUSTER_MIN_RADIUS +
-            ((clampedCount - 2) / 18) * (SPAWN_CLUSTER_MAX_RADIUS - SPAWN_CLUSTER_MIN_RADIUS);
-          const marker = L.circleMarker([latLng.lat, latLng.lng], {
-            radius,
-            fillColor: mapColors.value.PMC_SPAWN,
-            fillOpacity: 0.6,
-            color: mapColors.value.MARKER_BORDER,
-            weight: 1.5,
-            interactive: false,
-          });
-          spawnLayer.value!.addLayer(marker);
-          const label = L.tooltip({
-            permanent: true,
-            direction: 'center',
-            className: 'spawn-cluster-label',
-          })
-            .setContent(String(cluster.count))
-            .setLatLng([latLng.lat, latLng.lng]);
-          spawnLayer.value!.addLayer(label as unknown as L.Layer);
-        }
-      }
-    }
-  }
-  function handleSpawnZoomChange(): void {
-    if (!mapInstance.value || !showPmcSpawns.value) return;
-    const currentZoom = mapInstance.value.getZoom();
-    const aboveThreshold = currentZoom >= SPAWN_CLUSTER_ZOOM_THRESHOLD;
-    if (aboveThreshold === lastSpawnZoomAboveThreshold) return;
-    createPmcSpawnMarkers();
+    if (!layer || !L || !hasRenderConfig.value) return;
+    layer.clearLayers();
+    if (!showPmcSpawns.value) return;
+    const label = t('maps.layers.pmc_spawn');
+    groupSpawnLocations(mapPmcSpawns.value).forEach(({ position }) => {
+      layer.addLayer(createPinMarker(L, 'spawn', label, position, 'extract-marker spawn-marker'));
+    });
   }
   function updateMarkers(): void {
     try {
@@ -2325,7 +2084,6 @@
     () => props.map,
     () => {
       lastMarksHash.value = '';
-      lastSpawnZoomAboveThreshold = null;
       updateMarkers();
     }
   );
@@ -2358,7 +2116,6 @@
     ) => {
       const oldInstance = oldValues?.[4] as L.Map | null | undefined;
       if (oldInstance && oldInstance !== instance) {
-        oldInstance.off('zoomend', handleSpawnZoomChange);
         oldInstance.off('zoomend', updateCurrentMapZoom);
         oldInstance.off('zoomend', refreshZoneOutlines);
         oldInstance.off('resize', updateCurrentMapZoom);
@@ -2373,8 +2130,6 @@
       )
         return;
       lastMarksHash.value = '';
-      instance.off('zoomend', handleSpawnZoomChange);
-      instance.on('zoomend', handleSpawnZoomChange);
       instance.off('zoomend', updateCurrentMapZoom);
       instance.on('zoomend', updateCurrentMapZoom);
       instance.off('zoomend', refreshZoneOutlines);
@@ -2439,13 +2194,8 @@
     clearKeyboardCursorHover();
     stopMapKeyboardLoop(true);
     teardownSvgReadyWatcher();
-    if (firstUseHintListeners) {
-      firstUseHintListeners.instance.off('dragstart', firstUseHintListeners.dismiss);
-      firstUseHintListeners.instance.off('zoomstart', firstUseHintListeners.dismiss);
-      firstUseHintListeners = null;
-    }
+    hideScrollHint();
     if (mapInstance.value) {
-      mapInstance.value.off('zoomend', handleSpawnZoomChange);
       mapInstance.value.off('zoomend', updateCurrentMapZoom);
       mapInstance.value.off('zoomend', refreshZoneOutlines);
       mapInstance.value.off('resize', updateCurrentMapZoom);

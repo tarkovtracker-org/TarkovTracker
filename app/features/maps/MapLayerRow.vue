@@ -45,10 +45,9 @@
   const emit = defineEmits<{ toggle: [item: MapLayerItem] }>();
   const visible = computed(() => props.item.visible.value);
   type DotSwatch = Exclude<MapLayerSwatch, MapMarkerGlyphKind>;
-  // Objective rows use the map's raised chip; spawn markers are plain circles on the map.
+  // Objective rows use the map's raised chip; every other row uses its pin glyph.
   const DOT_CLASSES: Record<DotSwatch, string> = {
     objective: `size-4 border-2 ${MAP_OBJECTIVE_CHIP_SKIN_CLASS}`,
-    spawn: 'h-2 w-2 border',
   };
   const isDotSwatch = (swatch: MapLayerSwatch): swatch is DotSwatch => swatch in DOT_CLASSES;
   const dotClass = computed(() =>

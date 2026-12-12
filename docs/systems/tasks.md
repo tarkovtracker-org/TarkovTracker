@@ -522,17 +522,24 @@ not invented when data is missing. Refresh both sections in the overlay; the app
 ## Map markers, legend, and sizing
 
 The map links to the creator of the active artwork using the credits in
-[`app/data/maps.json`](../../app/data/maps.json). Maps with a `satellite` entry open with the
-drawing and offer a Satellite toggle on floors with imagery. Satellite mode uses a shared basemap
+[`app/data/maps.json`](../../app/data/maps.json). Maps with a `satellite` entry offer a Map style choice
+(Drawn or Satellite) at the top of the Layers tab. The choice is stored locally as
+`map_basemap_style` and shared by every map, inline and full screen. Satellite mode uses a shared basemap
 and a raster floor overlay when one is configured. The drawing stays visible until the satellite
 basemap loads and on floors without imagery. If the basemap has no loaded tiles in the current
 view after requests settle, the drawing returns. Moving back to a supported floor restores
 the selected style. Both styles use the same map projection, viewport, quest markers and extracts.
 
+The map has no first-visit popup. A plain scroll over it (which scrolls the page) shows a short
+centered hint to hold Shift to zoom, plus Ctrl + Scroll for floors on multi-floor maps. The Help
+button lists every shortcut as one action-to-keys row and keeps its unseen dot until opened once.
+
 `app/features/maps/utils/markerGlyphs.ts` draws 30 px pins anchored at their tips. PMC, Scav,
 co-op and transit use distinct glyphs. Shared and unknown extracts share the exit glyph but
 keep their classification and colors. Names show on hover, tap, zoom or Always show names.
-Enter opens extract details. Transit pins stay out of the tab order. Accessible labels include
+Enter opens extract details. Transit pins stay out of the tab order. PMC spawns draw one pin per
+spawn location (`utils/spawnLocations.ts`): points within 12 m of each other and 3 m in height
+join, usually the five points of one squad spawn, and the pin sits at their center. Accessible labels include
 name, floor direction and requirements.
 
 `app/features/maps/utils/objectiveGlyphs.ts` draws high-contrast 26 px chips by upstream type.

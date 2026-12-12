@@ -969,7 +969,6 @@
   },
   "maps": {
     "basemap_credit": "By: {name}",
-    "satellite_view": "Satellite",
     "satellite_unavailable": "Satellite imagery is unavailable.",
     "floor_groups": {
       "label": "Deck group",
@@ -1126,6 +1125,7 @@
       "hidden_count": "{count} hidden",
       "names_hint": "Otherwise names show when zoomed in, on hover, or on tap",
       "pmc_spawns": "PMC Spawns",
+      "pmc_spawn": "PMC spawn",
       "boss_spawns": "Boss Spawns",
       "shared": "Shared",
       "shared_hint": "Either faction",
@@ -1163,29 +1163,28 @@
     },
     "help": {
       "title": "Map controls",
-      "groups": {
-        "navigate": "Navigate",
-        "floors": "Floors",
-        "interact": "Interact",
-        "view": "View"
+      "actions": {
+        "pan": "Pan",
+        "zoom": "Zoom",
+        "floor": "Change floor",
+        "reset": "Reset view",
+        "click_at_cursor": "Click at cursor",
+        "copy_coordinates": "Copy coordinates"
       },
-      "pan": "{keys} or drag to pan",
-      "zoom": "{keys} to zoom",
-      "reset": "{key} to reset view",
-      "cycle_floors": "{keys} to cycle floors",
-      "floor_panel": "Or use the floor panel.",
-      "click_at_cursor": "{key} to click at cursor",
-      "copy_coordinates": "{key} to copy the coordinates under the cursor",
+      "or_drag": "or drag",
       "click_marker": "Click a marker for details.",
-      "fullscreen": "Use the full screen button in the map controls.",
       "resize": "Drag the bottom edge of the map to resize.",
       "coordinates": "The bottom-left corner shows the game coordinates (x, z) under the cursor."
     },
     "hint": {
-      "title": "Quick map controls",
-      "summary": "Drag to pan · Shift + Scroll to zoom",
-      "summary_multi_floor": "Drag to pan · Shift + Scroll to zoom · Ctrl + Scroll to change floors",
-      "all_controls": "All controls"
+      "scroll": "Hold Shift and scroll to zoom the map",
+      "scroll_multi_floor": "Hold Shift and scroll to zoom · Ctrl + Scroll changes floors"
+    },
+    "basemap": {
+      "title": "Map style",
+      "drawn": "Drawn",
+      "satellite": "Satellite",
+      "floor_unavailable": "This floor has no satellite imagery."
     },
     "aria": {
       "tooltip_density": "Tooltip density"

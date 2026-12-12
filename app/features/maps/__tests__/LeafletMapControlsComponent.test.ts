@@ -52,6 +52,8 @@ const { mapState, mockMapInstance, resetMapMarkerColorsSpy } = vi.hoisted(() => 
     resetMapMarkerColorsSpy: vi.fn(),
     mapState: {
       hasMultipleFloors: false,
+      satelliteSupported: false,
+      satelliteAvailable: false,
       isLoading: false,
       leaflet: null as unknown,
       fitZoom: null as number | null,
@@ -72,6 +74,7 @@ const viewSpies = vi.hoisted(() => ({
 }));
 vi.mock('@/utils/tarkovApiFetch', () => ({ tarkovApiFetch: mockTarkovApiFetch }));
 const refreshViewSpy = vi.fn();
+const setSatellitePreferredSpy = vi.fn();
 const setFloorSpy = vi.fn();
 const useLeafletMapOptionsSpy = vi.fn();
 vi.mock('@/composables/useLeafletMap', () => ({
@@ -101,6 +104,12 @@ vi.mock('@/composables/useLeafletMap', () => ({
       spawnLayer: shallowRef(mapState.spawnLayer),
       transitLayer: shallowRef(mapState.transitLayer),
       bossLayer: shallowRef(mapState.bossLayer),
+      satelliteSupported: ref(mapState.satelliteSupported),
+      satelliteAvailable: ref(mapState.satelliteAvailable),
+      satelliteToggleDisabled: ref(false),
+      satelliteLoadFailed: ref(false),
+      artworkAttribution: ref(undefined),
+      setSatellitePreferred: setSatellitePreferredSpy,
       setFloor: (floor: string) => {
         setFloorSpy(floor);
         selectedFloor.value = floor;
@@ -182,7 +191,9 @@ const mapData = {
 const mapStubs = {
   AppTooltip: { template: '<div><slot /></div>' },
   UPopover: {
-    template: '<div><slot /><slot name="content" /></div>',
+    emits: ['update:open'],
+    template:
+      '<div><div @click="$emit(\'update:open\', true)"><slot /></div><slot name="content" /></div>',
   },
   UButton: {
     inheritAttrs: false,
@@ -202,6 +213,9 @@ const mountMap = async (props: Record<string, unknown> = {}) => {
 describe('LeafletMap controls', () => {
   beforeEach(() => {
     mapState.hasMultipleFloors = false;
+    mapState.satelliteSupported = false;
+    mapState.satelliteAvailable = false;
+    setSatellitePreferredSpy.mockClear();
     mapState.leaflet = null;
     mapState.objectiveLayer = null;
     mapState.extractLayer = null;
@@ -534,6 +548,44 @@ describe('LeafletMap controls', () => {
     expect(toolbarLabels).not.toContain('Map settings');
     wrapper.unmount();
   });
+  it('offers the map style in the Layers tab and remembers it for every map', async () => {
+    const plain = await mountMap();
+    await openLayersPanel(plain);
+    // Maps without imagery have no style choice, and the toolbar has no Satellite button.
+    expect(plain.find('[data-testid="map-basemap-control"]').exists()).toBe(false);
+    expect(plain.get('[data-testid="map-toolbar"]').text()).not.toContain('Satellite');
+    plain.unmount();
+    mapState.satelliteSupported = true;
+    mapState.satelliteAvailable = true;
+    localStorage.removeItem('map_layers_panel_open');
+    const wrapper = await mountMap();
+    await openLayersPanel(wrapper);
+    const option = (style: string) => wrapper.get(`[data-testid="map-basemap-${style}"]`);
+    expect(option('drawn').attributes('aria-checked')).toBe('true');
+    expect(option('satellite').attributes('aria-checked')).toBe('false');
+    await option('satellite').trigger('click');
+    expect(setSatellitePreferredSpy).toHaveBeenLastCalledWith(true);
+    // The composable writes the choice through the shared ref, which is stored for later visits.
+    const { prefersSatellite } = useLeafletMapOptionsSpy.mock.calls.at(-1)![0] as {
+      prefersSatellite: { value: boolean };
+    };
+    prefersSatellite.value = true;
+    await nextTick();
+    expect(localStorage.getItem('map_basemap_style')).toBe('satellite');
+    expect(option('satellite').attributes('aria-checked')).toBe('true');
+    wrapper.unmount();
+    mapState.satelliteAvailable = false;
+    localStorage.removeItem('map_layers_panel_open');
+    const upperFloor = await mountMap();
+    await openLayersPanel(upperFloor);
+    const satellite = upperFloor.get('[data-testid="map-basemap-satellite"]');
+    expect(satellite.attributes('aria-checked')).toBe('true');
+    expect(satellite.attributes('disabled')).toBeDefined();
+    expect(upperFloor.get('[data-testid="map-basemap-notice"]').text()).toBe(
+      'This floor has no satellite imagery.'
+    );
+    upperFloor.unmount();
+  });
   it('labels the shared row honestly when an extract has no known faction', async () => {
     const wrapper = await mountMap({
       map: {
@@ -861,7 +913,7 @@ describe('LeafletMap controls', () => {
   });
   it('uses the same theme-aware active foreground for the opened help control', async () => {
     const wrapper = await mountMap();
-    await wrapper.find('[data-testid="map-hint-all-controls"]').trigger('click');
+    await wrapper.get('[data-testid="map-help-toggle"]').trigger('click');
     expect(wrapper.get('[data-testid="map-help-toggle"]').classes()).toContain(
       'light:text-primary-900'
     );
@@ -911,15 +963,12 @@ describe('LeafletMap controls', () => {
     expect(setFloorSpy).toHaveBeenCalledWith('garage');
     wrapper.unmount();
   });
-  it('clears the help notification dot when help is opened from the first-use hint', async () => {
+  it('clears the help notification dot once help is opened', async () => {
     const wrapper = await mountMap();
-    const hint = wrapper.find('[data-testid="map-first-use-hint"]');
-    expect(hint.exists()).toBe(true);
-    const helpTrigger = wrapper.find('[data-testid="map-help-toggle"]');
+    const helpTrigger = wrapper.get('[data-testid="map-help-toggle"]');
     expect(helpTrigger.find('[data-testid="map-help-unseen-dot"]').exists()).toBe(true);
-    await hint.find('[data-testid="map-hint-all-controls"]').trigger('click');
+    await helpTrigger.trigger('click');
     await nextTick();
-    expect(wrapper.find('[data-testid="map-first-use-hint"]').exists()).toBe(false);
     expect(
       wrapper
         .find('[data-testid="map-help-toggle"]')
@@ -928,44 +977,71 @@ describe('LeafletMap controls', () => {
     ).toBe(false);
     wrapper.unmount();
   });
-  it('renders localized help rows with their keyboard shortcuts in message slots', async () => {
+  it('opens no popup on first visit and explains Shift only after a plain scroll', async () => {
+    vi.useFakeTimers();
+    try {
+      const wrapper = await mountMap();
+      const viewport = wrapper.get('[data-testid="map-viewport"]');
+      const hint = () => wrapper.find('[data-testid="map-scroll-hint"]');
+      expect(hint().exists()).toBe(false);
+      await viewport.trigger('wheel', { deltaY: 100 });
+      expect(hint().text()).toBe('Hold Shift and scroll to zoom the map');
+      // Zooming the intended way clears it at once.
+      await viewport.trigger('wheel', { deltaY: 100, shiftKey: true });
+      expect(hint().exists()).toBe(false);
+      await viewport.trigger('wheel', { deltaY: 100 });
+      vi.advanceTimersByTime(1500);
+      await nextTick();
+      expect(hint().exists()).toBe(false);
+      wrapper.unmount();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it('lists every shortcut as one row per action, with floors only on multi-floor maps', async () => {
     mapState.hasMultipleFloors = true;
     const wrapper = await mountMap();
-    expect(wrapper.findAll('kbd')).toHaveLength(10);
-    expect(wrapper.text()).toMatch(/WASD\s*\/\s*←↑↓→\s+or drag to pan/);
-    expect(wrapper.text()).toMatch(/Shift\s*Scroll\s*\/\s*Q\/E\s+to zoom/);
-    expect(wrapper.text()).toMatch(/R\s+to reset view/);
-    expect(wrapper.text()).toMatch(/Ctrl\s*Scroll\s+to cycle floors/);
-    expect(wrapper.text()).toMatch(/F\s+to click at cursor/);
-    expect(wrapper.text()).toMatch(/C\s+to copy the coordinates under the cursor/);
-    const hint = wrapper.find('[data-testid="map-first-use-hint"]');
-    expect(hint.exists()).toBe(true);
-    expect(hint.text()).toMatch(/Ctrl \+ Scroll to change floors/);
+    const help = wrapper.get('[data-testid="map-help"]');
+    const keys = (row: string) =>
+      help
+        .get(`[data-help-row="${row}"]`)
+        .findAll('kbd')
+        .map((kbd) => kbd.text());
+    expect(help.findAll('dt').map((term) => term.text())).toEqual([
+      'Pan',
+      'Zoom',
+      'Change floor',
+      'Reset view',
+      'Click at cursor',
+      'Copy coordinates',
+    ]);
+    expect(keys('pan')).toEqual(['WASD', '←↑↓→']);
+    expect(help.get('[data-help-row="pan"]').text()).toContain('or drag');
+    expect(keys('zoom')).toEqual(['Shift', 'Scroll', 'Q/E']);
+    expect(keys('floor')).toEqual(['Ctrl', 'Scroll']);
+    expect(keys('reset')).toEqual(['R']);
+    expect(keys('click_at_cursor')).toEqual(['F']);
+    expect(keys('copy_coordinates')).toEqual(['C']);
+    expect(help.text()).toContain('Drag the bottom edge of the map to resize.');
+    await wrapper.get('[data-testid="map-viewport"]').trigger('wheel', { deltaY: 100 });
+    expect(wrapper.get('[data-testid="map-scroll-hint"]').text()).toContain(
+      'Ctrl + Scroll changes floors'
+    );
     wrapper.unmount();
   });
-  it('hides floor help and the floor shortcut from the hint on single-floor maps', async () => {
-    const wrapper = await mountMap();
-    expect(wrapper.findAll('kbd')).toHaveLength(8);
-    expect(wrapper.text()).not.toContain('to cycle floors');
-    expect(wrapper.text()).not.toContain('Or use the floor panel.');
-    const hint = wrapper.find('[data-testid="map-first-use-hint"]');
-    expect(hint.exists()).toBe(true);
-    expect(hint.text()).toContain('Drag to pan · Shift + Scroll to zoom');
-    expect(hint.text()).not.toContain('Ctrl');
-    wrapper.unmount();
-  });
-  it('dismisses the first-use hint and remembers it', async () => {
-    const wrapper = await mountMap();
-    await wrapper.find('[data-testid="map-hint-dismiss"]').trigger('click');
-    await nextTick();
-    expect(wrapper.find('[data-testid="map-first-use-hint"]').exists()).toBe(false);
-    expect(localStorage.getItem('mapControlsHintSeen')).toBe('true');
+  it('leaves the floor shortcut and resize tip out where they do not apply', async () => {
+    const wrapper = await mountMap({ fill: true });
+    const help = wrapper.get('[data-testid="map-help"]');
+    expect(help.find('[data-help-row="floor"]').exists()).toBe(false);
+    expect(help.text()).not.toContain('Drag the bottom edge');
+    await wrapper.get('[data-testid="map-viewport"]').trigger('wheel', { deltaY: 100 });
+    expect(wrapper.get('[data-testid="map-scroll-hint"]').text()).not.toContain('Ctrl');
     wrapper.unmount();
   });
   it('persists the help seen flag so the dot stays hidden after remount', async () => {
     const wrapper = await mountMap();
     expect(wrapper.find('[data-testid="map-help-unseen-dot"]').exists()).toBe(true);
-    await wrapper.find('[data-testid="map-hint-all-controls"]').trigger('click');
+    await wrapper.get('[data-testid="map-help-toggle"]').trigger('click');
     await nextTick();
     expect(wrapper.find('[data-testid="map-help-unseen-dot"]').exists()).toBe(false);
     expect(localStorage.getItem('mapHelpSeen')).toBe('true');
@@ -979,7 +1055,7 @@ describe('LeafletMap controls', () => {
     const fullscreenMap = await mountMap();
     expect(inlineMap.find('[data-testid="map-help-unseen-dot"]').exists()).toBe(true);
     expect(fullscreenMap.find('[data-testid="map-help-unseen-dot"]').exists()).toBe(true);
-    await fullscreenMap.find('[data-testid="map-hint-all-controls"]').trigger('click');
+    await fullscreenMap.get('[data-testid="map-help-toggle"]').trigger('click');
     await nextTick();
     expect(fullscreenMap.find('[data-testid="map-help-unseen-dot"]').exists()).toBe(false);
     expect(inlineMap.find('[data-testid="map-help-unseen-dot"]').exists()).toBe(false);

@@ -63,7 +63,8 @@ test('The map title and both raid times stay reachable at phone and desktop widt
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`${origin}/tasks/maps`);
-  await page.getByTestId('map-hint-dismiss').click();
+  // No first-use popup covers the map.
+  await expect(page.getByTestId('map-first-use-hint')).toHaveCount(0);
   for (const name of ['Ground Zero', 'Streets of Tarkov']) {
     const title = page.getByTestId('map-panel-toggle');
     if (name !== 'Ground Zero')
@@ -82,7 +83,6 @@ test('Transit locations toggle independently in inline and fullscreen maps', asy
     .filter({ has: page.locator('.leaflet-container') })
     .first();
   await expect(inline.locator('.leaflet-image-layer')).toBeVisible();
-  await page.getByTestId('map-hint-dismiss').click();
   const assertTransits = async (surface) => {
     // Layer checkboxes live in the Map options panel's Layers tab.
     const layersToggle = surface.getByTestId('map-layers-toggle');
@@ -234,10 +234,6 @@ test('Ground Zero floors and toolbar remain operable in normal and fullscreen ma
     .filter({ has: page.locator('.leaflet-container') })
     .first();
   await expect(inline.locator('.leaflet-image-layer')).toBeVisible();
-  await page
-    .getByTestId('map-first-use-hint')
-    .getByRole('button', { name: 'Got it', exact: true })
-    .click();
   for (const [width, height] of [
     [320, 568],
     [333, 507],

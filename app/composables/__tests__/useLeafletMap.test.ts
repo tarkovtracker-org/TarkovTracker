@@ -154,7 +154,8 @@ let containerRefForTest: Ref<HTMLElement | null>;
 const mountUseLeafletMap = async (
   mapValue: TarkovMap | null,
   initialFloor?: string,
-  initialView?: { center: [number, number]; zoom: number } | null
+  initialView?: { center: [number, number]; zoom: number } | null,
+  prefersSatellite?: Ref<boolean>
 ): Promise<{
   result: ReturnType<UseLeafletMapFn>;
   wrapper: ReturnType<typeof mount>;
@@ -172,6 +173,7 @@ const mountUseLeafletMap = async (
           initialFloor,
           initialView,
           enableIdleDetection: false,
+          prefersSatellite,
         });
         return () => null;
       },
@@ -803,9 +805,9 @@ describe('useLeafletMap', () => {
       expect(result.satelliteActive.value).toBe(false);
       expect(result.artworkAttribution.value).toEqual(mapsData.woods.svg.attribution);
       expect(leaflet.tileLayer).not.toHaveBeenCalled();
-      const failedAttempt = result.toggleSatellite();
+      const failedAttempt = result.setSatellitePreferred(!result.satelliteActive.value);
       expect(result.satelliteToggleDisabled.value).toBe(true);
-      await result.toggleSatellite();
+      await result.setSatellitePreferred(!result.satelliteActive.value);
       expect(leaflet.tileLayer).toHaveBeenCalledTimes(1);
       expect(leaflet.tileLayer).toHaveBeenCalledWith(
         mapsData.woods.svg.satellite.tilePath,
@@ -821,14 +823,14 @@ describe('useLeafletMap', () => {
       expect(mockSvgOverlay.setOpacity).not.toHaveBeenCalledWith(0);
       expect(result.svgLayer.value).toBeTruthy();
       expect(result.artworkAttribution.value).toEqual(mapsData.woods.svg.attribution);
-      const retry = result.toggleSatellite();
+      const retry = result.setSatellitePreferred(!result.satelliteActive.value);
       emitTileEvent('tileload');
       await retry;
       expect(result.satelliteActive.value).toBe(true);
       expect(mockSvgOverlay.setOpacity).toHaveBeenLastCalledWith(0);
       expect(result.satelliteLoadFailed.value).toBe(false);
       expect(result.artworkAttribution.value).toEqual(mapsData.woods.svg.satellite.attribution);
-      await result.toggleSatellite();
+      await result.setSatellitePreferred(!result.satelliteActive.value);
       expect(result.satelliteActive.value).toBe(false);
       expect(mockSvgOverlay.setOpacity).toHaveBeenLastCalledWith(1);
       expect(result.satelliteToggleDisabled.value).toBe(false);
@@ -838,6 +840,48 @@ describe('useLeafletMap', () => {
       expect(result.extractLayer.value).toBe(extracts);
       expect(mockMapInstance.fitBounds).toHaveBeenCalledTimes(initialFitCount);
       expect(leaflet.map).toHaveBeenCalledTimes(1);
+      wrapper.unmount();
+    });
+    it('opens every satellite map in the remembered style and keeps the choice across maps', async () => {
+      const { default: leaflet } = await import('leaflet');
+      const prefersSatellite = ref(true);
+      const woods = { id: 'woods', name: 'Woods', normalizedName: 'woods', ...mapsData.woods };
+      const { result, wrapper, mapRef } = await mountUseLeafletMap(
+        woods as TarkovMap,
+        undefined,
+        null,
+        prefersSatellite
+      );
+      // The remembered choice loads imagery without a click.
+      expect(leaflet.tileLayer).toHaveBeenCalledWith(
+        mapsData.woods.svg.satellite.tilePath,
+        expect.anything()
+      );
+      emitTileEvent('tileload');
+      await waitFor(() => result.satelliteActive.value);
+      // Choosing the drawing is stored in the shared ref.
+      await result.setSatellitePreferred(false);
+      expect(prefersSatellite.value).toBe(false);
+      expect(result.satelliteActive.value).toBe(false);
+      // Another map on the page choosing satellite applies here too.
+      vi.mocked(leaflet.tileLayer).mockClear();
+      prefersSatellite.value = true;
+      await nextTick();
+      expect(leaflet.tileLayer).toHaveBeenCalledTimes(1);
+      emitTileEvent('tileload');
+      await waitFor(() => result.satelliteActive.value);
+      // Switching maps keeps the choice and restores imagery once the new map loads.
+      vi.mocked(leaflet.tileLayer).mockClear();
+      const { svg } = mapsData.customs;
+      mapRef.value = {
+        id: 'customs',
+        name: 'Customs',
+        normalizedName: 'customs',
+        svg,
+      } as unknown as TarkovMap;
+      await waitFor(() => vi.mocked(leaflet.tileLayer).mock.calls.length > 0);
+      expect(prefersSatellite.value).toBe(true);
+      expect(leaflet.tileLayer).toHaveBeenCalledWith(svg.satellite.tilePath, expect.anything());
       wrapper.unmount();
     });
     it('keeps the satellite basemap when the upper floor has no tiles in view', async () => {
@@ -855,7 +899,7 @@ describe('useLeafletMap', () => {
       vi.mocked(leaflet.tileLayer)
         .mockReturnValueOnce(mockTileLayer as unknown as ReturnType<typeof leaflet.tileLayer>)
         .mockReturnValueOnce(floorTiles as unknown as ReturnType<typeof leaflet.tileLayer>);
-      const activating = result.toggleSatellite();
+      const activating = result.setSatellitePreferred(!result.satelliteActive.value);
       expect(leaflet.tileLayer).toHaveBeenNthCalledWith(
         1,
         svg.satellite.tilePath,
@@ -876,7 +920,7 @@ describe('useLeafletMap', () => {
       expect(floorTiles.setOpacity).toHaveBeenLastCalledWith(1);
       expect(mockSvgOverlay.setOpacity).toHaveBeenLastCalledWith(0);
       expect(result.svgLayer.value).toBe(drawing);
-      await result.toggleSatellite();
+      await result.setSatellitePreferred(!result.satelliteActive.value);
       expect(result.svgLayer.value).toBe(drawing);
       wrapper.unmount();
     });
@@ -890,7 +934,7 @@ describe('useLeafletMap', () => {
         svg,
       } as TarkovMap;
       const { result, wrapper } = await mountUseLeafletMap(map);
-      const activating = result.toggleSatellite();
+      const activating = result.setSatellitePreferred(!result.satelliteActive.value);
       result.setFloor('2nd Floor');
       await nextTick();
       await activating;
@@ -930,7 +974,7 @@ describe('useLeafletMap', () => {
       }
       addLoadedTile(510);
       mockMapInstance.removeLayer.mockImplementationOnce(() => emitTileEvent('remove'));
-      const initialAttempt = result.toggleSatellite();
+      const initialAttempt = result.setSatellitePreferred(!result.satelliteActive.value);
       emitTileEvent('tileload');
       emitTileEvent('load');
       await initialAttempt;
@@ -939,7 +983,7 @@ describe('useLeafletMap', () => {
       expect(result.satelliteActive.value).toBe(false);
       expect(mockSvgOverlay.setOpacity).toHaveBeenLastCalledWith(1);
       const visibleTile = addLoadedTile(100);
-      const activating = result.toggleSatellite();
+      const activating = result.setSatellitePreferred(!result.satelliteActive.value);
       emitTileEvent('tileload');
       await activating;
       expect(mockSvgOverlay.setOpacity).toHaveBeenLastCalledWith(0);

@@ -15,14 +15,23 @@
       :ui="{ trigger: 'flex-1 justify-center' }"
     />
     <div class="min-h-0 flex-1 overflow-y-auto p-3" data-testid="map-panel-body">
-      <MapLayerList
-        v-if="tab === 'layers'"
-        class="-mx-2"
-        :groups="groups"
-        :boss-spawns="bossSpawns"
-        @toggle="emit('toggle', $event)"
-        @toggle-group="emit('toggle-group', $event)"
-      />
+      <div v-if="tab === 'layers'" class="-mx-2 space-y-3">
+        <MapBasemapControl
+          v-if="basemap"
+          class="border-line-subtle border-b pb-3"
+          :prefers-satellite="basemap.prefersSatellite"
+          :available="basemap.available"
+          :busy="basemap.busy"
+          :failed="basemap.failed"
+          @select="emit('select-basemap', $event)"
+        />
+        <MapLayerList
+          :groups="groups"
+          :boss-spawns="bossSpawns"
+          @toggle="emit('toggle', $event)"
+          @toggle-group="emit('toggle-group', $event)"
+        />
+      </div>
       <MapLegendPanel
         v-else-if="tab === 'legend'"
         :color-mode="colorMode"
@@ -52,6 +61,7 @@
   </div>
 </template>
 <script setup lang="ts">
+  import MapBasemapControl from '@/features/maps/MapBasemapControl.vue';
   import MapLayerList from '@/features/maps/MapLayerList.vue';
   import MapLegendPanel from '@/features/maps/MapLegendPanel.vue';
   import MapViewSettings from '@/features/maps/MapViewSettings.vue';
@@ -76,11 +86,19 @@
     categoryColors: Array<{ key: string; label: string; color: string }>;
     objectiveKindColors?: Record<MapObjectiveGlyphKind, string> | null;
     objectiveKinds?: ReadonlySet<MapObjectiveGlyphKind>;
+    /** Map style state for maps with satellite imagery; null hides the choice. */
+    basemap?: {
+      prefersSatellite: boolean;
+      available: boolean;
+      busy: boolean;
+      failed: boolean;
+    } | null;
   }>();
   const emit = defineEmits<{
     toggle: [item: MapLayerItem];
     'toggle-group': [group: MapLayerGroup];
     'show-all': [];
+    'select-basemap': [satellite: boolean];
   }>();
   const tab = defineModel<MapPanelTab>('tab', { required: true });
   const alwaysShowNames = defineModel<boolean>('alwaysShowNames', { required: true });

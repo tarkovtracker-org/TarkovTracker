@@ -3,8 +3,8 @@ import type { MapObjectiveColorMode } from '@/features/maps/utils/objectiveColor
 import type { MapMarkerColors } from '@/utils/theme-colors';
 type TranslateFn = (key: string) => string;
 type Toggle = { value: boolean };
-/** How a layer row draws its swatch: an extract/transit glyph chip or a marker dot. */
-export type MapLayerSwatch = MapMarkerGlyphKind | 'objective' | 'spawn';
+/** How a layer row draws its swatch: the map's pin glyph, or the objective chip. */
+export type MapLayerSwatch = MapMarkerGlyphKind | 'objective';
 export interface MapLayerItem {
   key: string;
   label: string;
