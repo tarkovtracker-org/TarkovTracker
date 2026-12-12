@@ -133,7 +133,6 @@
     focusedTaskId.value = taskId;
   };
   const onNodeNavigate = (taskId: string) => {
-    preferencesStore.setTaskPrimaryView('all');
     router.push({ path: '/tasks', query: { task: taskId } });
   };
   const clearFocus = () => {
