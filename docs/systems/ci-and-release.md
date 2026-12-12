@@ -19,7 +19,7 @@ as does the unsharded `test:coverage` run. The `Test (shard N/6)` check names an
 are contract: the trusted queue and main reuse policies require every name in
 `FULL_VALIDATION_JOBS` (`scripts/preview/queue-reuse.mjs`) to have succeeded, and
 `scripts/workflow-tests/queue-reuse.mjs` and `workflow-test-selection.mjs` assert the matrix and the
-command. Branch rules require only the aggregate `CI Result`, not individual shard checks.
+command. Branch rules require the aggregate gate checks (`CI Result`, `Preview Result`, and`nfor the queue `Review Admission`), not individual shard checks.
 
 A component loaded through `defineAsyncComponent` starts its dynamic import when Vue first renders
 it. A test-harness `stub` replaces what renders but does not cancel that loader, so a real module
@@ -37,8 +37,8 @@ the loader never reaches a real import.
   lifecycle that produced the error instead.
 - Shard count, shard command, and the `Test (shard N/6)` check names stay stable. Changing them
   requires updating the `ci.yml` matrix, `FULL_VALIDATION_JOBS`, and its workflow test together.
-  Until main carries the new names, queue and main reuse find no matching evidence and run full
-  validation instead.
+  Until main carries the new names, queue and main reuse find no matching evidence: a queue run
+  keeps its normal path-based plan, and a main push runs every job.
 - Coverage thresholds apply to the merged full-validation gate and the unsharded local run.
   Individual shards skip thresholds: each sharded invocation must set `VITEST_SHARD` or it
   enforces thresholds it cannot satisfy.
