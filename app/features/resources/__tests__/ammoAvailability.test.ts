@@ -13,7 +13,10 @@ it('separates unique flea eligibility from offers and applies level before quest
       id: '2',
       types: ['ammo'],
       ammoType: 'buckshot',
-      buyFromTrader: [{ ...offer, taskUnlock: null }],
+      buyFromTrader: [
+        { ...offer, taskUnlock: null },
+        { ...offer, trader: 'b', taskUnlock: null },
+      ],
     },
     { id: '3', types: ['ammo'], ammoType: 'grenade' },
     { id: '4', types: ['ammo', 'ammoBox'] },
@@ -31,12 +34,12 @@ it('separates unique flea eligibility from offers and applies level before quest
     restricted: 2,
     rows: [
       { id: 'a', total: 2, ready: 1, quest: 1, loyalty: 0 },
-      { id: 'b', total: 1, ready: 0, quest: 0, loyalty: 1 },
+      { id: 'b', total: 2, ready: 0, quest: 0, loyalty: 2 },
     ],
   });
   expect(
     ammoSummary(items, traders, { level: () => 4, completed: (id) => id === 'q' }).rows.map(
       (row) => row.ready
     )
-  ).toEqual([2, 1]);
+  ).toEqual([2, 2]);
 });

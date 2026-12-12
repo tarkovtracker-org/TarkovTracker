@@ -2616,6 +2616,7 @@
       "title": "Ammo availability",
       "subtitle": "Compare cash offers against your tracked trader levels and completed quests.",
       "loading": "Loading ammo availability…",
+      "empty": "No cash offers are listed for this mode.",
       "error": "Ammo availability could not be loaded.",
       "types": "Ammo types",
       "flea": "Flea eligible",
@@ -2630,7 +2631,7 @@
       "table": "Offer breakdown",
       "trader": "Trader",
       "total": "Offers",
-      "note": "Counts exclude boxes, grenades and barters. Offers above the selected level count under higher level first. Quest checks always use your progress.",
+      "note": "Counts exclude boxes, grenades and barters. Offers above the selected level appear under “Higher level needed” even if they also require a quest. Quest checks always use your progress.",
       "limits": "Flea eligibility follows catalog restrictions. Trader access, flea access, purchase limits and live stock are separate."
     },
     "seasonal_modifiers": {
