@@ -127,7 +127,7 @@ unchanged. See [handler](../app/server/api/security/tarkov-verify.post.ts).
 
 ### Neutral catalog responses
 
-The ten hot datasets are language-neutral snapshots scoped by `gameMode`. Their
+The eleven hot datasets are language-neutral snapshots scoped by `gameMode`. Their
 names, descriptions, and localized links can be `@tt:` references. Load
 `/api/tarkov/strings?lang=<code>` and resolve those references before rendering,
 searching, or sorting by text. Entity IDs and object keys retain their identities.
@@ -378,7 +378,7 @@ Fetches map spawn point data.
 
 Fetches the in-game achievement catalogue for `gameMode` (`regular` by default,
 `pve`, or `pvp-season`). Rows include stable IDs, name and description references,
-rarity, hidden status, and a Tarkov.dev image when available. The optional
+rarity and a Tarkov.dev image when available. The optional
 `adjustedPlayersCompletedPercent` is Tarkov.dev’s displayed player completion rate on a 0–100 scale. Resolve text
 references with `/api/tarkov/strings`.
 

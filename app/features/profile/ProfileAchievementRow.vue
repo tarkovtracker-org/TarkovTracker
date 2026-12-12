@@ -58,6 +58,7 @@
     <span
       v-if="percentage"
       class="text-muted col-start-4 row-start-1 inline-flex items-center justify-end gap-1 text-xs font-medium tabular-nums sm:row-span-2 sm:text-sm"
+      role="img"
       :title="completionLabel"
       :aria-label="completionLabel"
     >

@@ -7,19 +7,21 @@ function playerCompletion(value: unknown) {
     ? { adjustedPlayersCompletedPercent: value }
     : {};
 }
+function achievementImage(id: string, url: unknown) {
+  const imageLink = `https://assets.tarkov.dev/achievement-${id}-icon.webp`;
+  return url === imageLink ? { imageLink } : {};
+}
 function adaptAchievement(id: string, raw: unknown): Achievement | undefined {
   if (!isPlainObject(raw) || raw.id !== id) return undefined;
   const name = readText(raw.name);
   if (!name) return undefined;
-  const expectedImage = `https://assets.tarkov.dev/achievement-${id}-icon.webp`;
   return {
     id,
     name,
     description: readText(raw.description),
-    hidden: raw.hidden === true,
     rarity: readText(raw.normalizedRarity),
     ...playerCompletion(raw.adjustedPlayersCompletedPercent),
-    ...(raw.imageLink === expectedImage ? { imageLink: expectedImage } : {}),
+    ...achievementImage(id, raw.imageLink),
   };
 }
 export function adaptAchievementCatalog(source: unknown): Achievement[] {

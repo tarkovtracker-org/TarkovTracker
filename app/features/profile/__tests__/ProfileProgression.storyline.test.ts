@@ -508,7 +508,14 @@ describe('ProfileProgression storyline chapter toggle', () => {
       const tab = wrapper.getComponent({ name: 'ProfileAchievementsTab' });
       expect(tab.props('readOnly')).toBe(view !== 'active');
       tab.vm.$emit('change', '6512ea46f7a078264a4376e4', true);
-      expect(setAchievementMock).toHaveBeenCalledTimes(view === 'active' ? 1 : 0);
+      if (view === 'active') {
+        expect(setAchievementMock).toHaveBeenCalledExactlyOnceWith(
+          '6512ea46f7a078264a4376e4',
+          true
+        );
+      } else {
+        expect(setAchievementMock).not.toHaveBeenCalled();
+      }
       wrapper.unmount();
     }
   );

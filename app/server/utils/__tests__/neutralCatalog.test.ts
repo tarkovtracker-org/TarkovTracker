@@ -90,14 +90,12 @@ describe('neutral catalogs', () => {
         description: 'English description',
         adjustedPlayersCompletedPercent: 4.32,
         imageLink: raw.imageLink,
-        hidden: true,
         rarity: 'rare',
       },
       {
         id: secondId,
         name: 'Localized title',
         description: 'English description',
-        hidden: true,
         rarity: 'rare',
       },
     ]);

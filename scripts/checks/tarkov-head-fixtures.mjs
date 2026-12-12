@@ -72,6 +72,9 @@ for (const mode of modes) {
       build(mode),
       !['bootstrap', 'map-spawns', 'achievements'].includes(dataset)
     );
+  stage(`tasks-objectives/${mode}/counts`, {
+    tasks: [{ id: task(mode).id, objectives: [{ id: objective(mode).id, count: 2 }] }],
+  });
 }
 function objectiveText(lang, mode) {
   if (lang !== 'de') return `${mode} objective in English`;

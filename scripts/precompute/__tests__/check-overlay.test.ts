@@ -6,6 +6,7 @@ import {
   parseCatalogJson,
   verifyCatalogResponse,
 } from '../verify-catalog-release';
+import { isUpstreamOnlyCatalog } from '@/utils/catalogDatasets';
 import type { CatalogRelease } from '@/utils/catalogDatasets';
 const { report, published, source } = vi.hoisted(() => ({
   source: { status: 'fresh', reads: 0, onRead: undefined as (() => void) | undefined },
@@ -78,7 +79,7 @@ function release(completedAt = Date.now()) {
   const bodies = new Map<string, string>();
   const entries: CatalogRelease['entries'] = {};
   for (const scope of CATALOG_SCOPES) {
-    const overlay = !/^(bootstrap|map-spawns|achievements)\//.test(scope);
+    const overlay = !isUpstreamOnlyCatalog(scope.split('/')[0] ?? '');
     const body = JSON.stringify({
       data: { rows: [{ id: scope }] },
       ...(overlay ? { dataOverlay: published } : {}),

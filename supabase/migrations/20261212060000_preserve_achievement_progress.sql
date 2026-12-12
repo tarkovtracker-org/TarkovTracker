@@ -197,7 +197,7 @@ AS $$
               skill.key,
               CASE
                 WHEN skill.value ~ '^-?[0-9]+(\.[0-9]+)?$'
-                THEN to_jsonb(least(51, greatest(0, trunc((skill.value)::numeric)::int)))
+                THEN to_jsonb(least(51, greatest(0, trunc((skill.value)::numeric)))::int)
                 ELSE to_jsonb(0)
               END
             ),

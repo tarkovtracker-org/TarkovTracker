@@ -1,5 +1,13 @@
 BEGIN;
-SELECT plan(12);
+SELECT plan(13);
+
+SELECT is(
+  public.sanitize_user_progress_mode_data(
+    '{"skills":{"Strength":999999999999,"Endurance":-999999999999,"Health":12.75}}'::jsonb
+  )->'skills',
+  '{"Strength":51,"Endurance":0,"Health":12}'::jsonb,
+  'skill values are clamped before conversion to integers'
+);
 
 SELECT is(
   public.sanitize_user_progress_mode_data('{"achievements":{

@@ -70,7 +70,7 @@ the official provisional values change.
 `/api/tarkov/cache-meta` reads the durable timestamp of the last successful game-data purge.
 During rollout, it can read the legacy audit log when the settings row is absent.
 
-The ten neutral datasets accept `gameMode`; their release keys have no language
+The eleven neutral datasets accept `gameMode`; their release keys have no language
 component. `strings?lang=` covers all modes in one response. Fresh production catalog and strings responses carry
 `Cache-Control: no-store`, `X-Cache-Status: PRECOMPUTE`, and `X-Catalog-Release`.
 A last-good response carries `X-Cache-Status: STALE`. The development builder
@@ -92,7 +92,7 @@ namespace. The compiled Worker regression checks GET and HEAD for every route.
 flowchart LR
     Upstream["json.tarkov.dev base envelopes"] --> Producer["Neutral catalog builder"]
     Overlay["Versioned neutral overlay"] --> Producer
-    Producer --> Objects["30 compressed immutable mode catalogs"]
+    Producer --> Objects["33 mode catalogs and 3 objective count views"]
     Dictionaries["Upstream dictionaries and overlay strings"] --> Strings["13 referenced-key language bundles"]
     Objects --> Manifest["Complete release manifest"]
     Strings --> Manifest
@@ -113,8 +113,8 @@ field correction to its mode-specific fallback.
 
 The producer gzips each JSON object, stores it under
 `neutral-catalog-v1/<scope>/<sha256-of-uncompressed-JSON>`, and reads it back before
-activation. `neutral-catalog-v1-manifest` names the complete 30 catalog and 13
-language objects. The reader fetches that manifest and streams the selected object
+activation. `neutral-catalog-v1-manifest` names all 33 mode catalogs, three objective count
+views, and 13 language objects. The reader fetches that manifest and streams the selected object
 through decompression. A successful active release can reuse its compressed per-colo Cache API copy.
 During a KV failure, an eligible last-good copy is served with
 `X-Cache-Status: STALE`. Without one, a missing manifest or object returns 503. Production catalog

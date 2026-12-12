@@ -263,9 +263,9 @@ test('compiled catalog GET and HEAD fail closed on cold missing or unavailable K
   assert.deepEqual(outbound, []);
 });
 async function assertCatalogObject(scope, entry, manifest) {
-  const [dataset, value] = scope.split('/');
+  const [dataset, value, view] = scope.split('/');
   const query = dataset === 'strings' ? `lang=${value}` : `gameMode=${value}`;
-  const url = `https://tarkovtracker.org/api/tarkov/${dataset}?${query}`;
+  const url = `https://tarkovtracker.org/api/tarkov/${dataset}?${query}${view ? `&view=${view}` : ''}`;
   const response = await harness.fetch(url);
   assert.equal(response.status, 200, scope);
   assert.equal(response.headers.get('X-Cache-Status'), 'PRECOMPUTE', scope);
@@ -285,7 +285,7 @@ async function assertCatalogObject(scope, entry, manifest) {
     assert.equal(response.headers.get(name), value, `${scope}: ${name}`);
   assert.ok(JSON.parse(bytes.toString('utf8')).data, scope);
 }
-test('compiled production readers serve all 46 immutable catalog objects with exact bytes and provenance', async () => {
+test('compiled production readers serve all 49 immutable catalog objects with exact bytes and provenance', async () => {
   const response = await harness.fetch('https://tarkovtracker.org/api/tarkov/overlay-status');
   assert.equal(response.status, 200);
   const manifest = await response.json();
@@ -306,6 +306,7 @@ test('compiled production readers serve all 46 immutable catalog objects with ex
   const languages = ['cs', 'de', 'en', 'es', 'fr', 'it', 'ja', 'ko', 'pl', 'pt', 'ru', 'tr', 'zh'];
   const expected = [
     ...datasets.flatMap((dataset) => modes.map((mode) => `${dataset}/${mode}`)),
+    ...modes.map((mode) => `tasks-objectives/${mode}/counts`),
     ...languages.map((lang) => `strings/${lang}`),
   ];
   assert.deepEqual(Object.keys(manifest.entries).sort(), expected.sort());

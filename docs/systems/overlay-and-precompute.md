@@ -318,7 +318,7 @@ retirement, and a future retirement needs the overlay to declare the replacement
 The GitHub Actions producer performs upstream fetch, adaptation, overlay merging,
 reference collection, and language fallback off the Pages request path. It runs
 on the 12-hour schedule and through the existing manual dispatch. A full release
-contains ten neutral datasets for each of the three modes and one bundle for each
+contains eleven neutral datasets and an objective count view per mode, plus one bundle for each
 of the 13 selectable API languages. The three whole English import snapshots are
 produced and validated separately by the same trusted runner.
 

@@ -169,8 +169,20 @@ describe('inactive progress transaction repository', () => {
     expect(await repository.activateOwner(null)).toEqual(token);
     expect((await rawRecords())['owner:null']).toEqual(original);
   });
+  it('round-trips positive achievement completion and uncheck timestamps', async () => {
+    const draft = state();
+    draft.pvp.achievements = {
+      '6512ea46f7a078264a4376e4': { complete: true, timestamp: 1 },
+      '6512ea46f7a078264a4376e5': { complete: false, timestamp: 2 },
+    };
+    await repository.commit({ token, expectedRevision: 0, kind: 'edit', state: draft });
+    expect((await repository.read(token)).state?.pvp.achievements).toEqual(draft.pvp.achievements);
+  });
   it.each([
     { apiUpdateHistory: 'corrupt' },
+    { achievements: { '6512ea46f7a078264a4376e4': { complete: false, timestamp: 0 } } },
+    { achievements: { '6512ea46f7a078264a4376e4': { complete: true, timestamp: 1.5 } } },
+    { achievements: { '6512ea46f7a078264a4376e4': { timestamp: 1 } } },
     { taskAvailability: [] },
     { taskCompletions: { task: { active: 'corrupt' } } },
     { skills: { Strength: 'corrupt' } },

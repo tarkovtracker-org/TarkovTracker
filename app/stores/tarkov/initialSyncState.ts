@@ -81,7 +81,9 @@ const mergeModeHistories = (
 ): UserProgressData => ({
   ...(preferLocalMode ? localModeData : remoteModeData),
   ...mergeManualActivityHistory(localModeData, remoteModeData),
-  achievements: mergeCompletionMap(localModeData.achievements, remoteModeData.achievements),
+  achievements: preferLocalMode
+    ? mergeCompletionMap(remoteModeData.achievements, localModeData.achievements)
+    : mergeCompletionMap(localModeData.achievements, remoteModeData.achievements),
   storyChapters: mergeStoryChapterProgress(
     localModeData.storyChapters,
     remoteModeData.storyChapters

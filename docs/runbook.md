@@ -913,7 +913,7 @@ plus three independently validated whole English import snapshots. Follow the
    `lang` and `gameMode` empty. The production-precompute environment owns the KV
    edit and private overlay read credentials. A changed published SHA requires a
    new approved full run before promotion.
-4. Require successful storage/readback for every immutable object, the exact 43
+4. Require successful storage/readback for every immutable object, the exact 49
    scopes in `catalogRelease`, its matching `overlaySha`, and successful results
    for all three English imports. Retain the workflow run and diagnostic artifact.
    A filtered run, preview namespace, or older localized manifest cannot satisfy

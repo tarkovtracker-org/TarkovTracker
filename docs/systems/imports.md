@@ -251,7 +251,7 @@ URLs fix the target mode, so Seasonal snapshots write only into active Seasonal 
 Achievement imports add earned achievements to the selected mode's checklist after confirmation.
 Missing or empty achievement data leaves existing checklist progress intact. Opening the matching
 player page on tarkov.dev is the documented refresh workflow (Turnstile-guarded there). Refetching
-here retrieves the saved snapshot. Snapshot freshness is checked independently, and propagation
+here retrieves the saved snapshot, which can lag behind live in-game progress. Snapshot freshness is checked independently, and propagation
 timing is not guaranteed.
 The upstream sends no CORS headers, so the browser cannot fetch it directly — everything goes
 through the Nitro proxy `/api/tarkov-dev/profile`, which layers cost and abuse controls.
