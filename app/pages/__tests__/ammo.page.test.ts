@@ -167,7 +167,8 @@ it('keeps trader unlocks and flea restrictions visible across loyalty previews',
     expect(status()).toContain('Trader ready');
     catalog.tasksRewardsGameMode = 'pve';
     await flushPromises();
-    expect(status()).not.toContain('Trader ready');
+    expect(status()).toContain('Trader unconfirmed');
+    expect(wrapper.get('#ammo-stats tbody th span').classes()).toContain('text-surface-400');
   } finally {
     wrapper.unmount();
     catalog.items = items;

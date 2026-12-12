@@ -27,11 +27,12 @@
     () => ({ eligible: ready, restricted: unavailable, level: locked })[props.row.fleaStatus]
   );
   const traderClass = computed(() => {
-    if (!props.row.offer) return unavailable;
+    if (!props.row.offer || props.row.offer.status === 'unverified') return unavailable;
     return props.row.offer.status === 'ready' ? ready : locked;
   });
   const traderIcon = computed(() => {
     if (!props.row.offer) return 'i-mdi-minus-circle-outline';
+    if (props.row.offer.status === 'unverified') return 'i-mdi-help-circle-outline';
     return props.row.offer.status === 'ready' ? 'i-mdi-check-circle-outline' : 'i-mdi-lock-outline';
   });
 </script>

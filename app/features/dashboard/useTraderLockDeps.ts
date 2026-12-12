@@ -27,6 +27,8 @@ export function useTraderLockDeps() {
     storyTraderUnlocks: traderStoryUnlocks.value,
     isStoryObjectiveComplete: tarkovStore.isStoryObjectiveComplete,
     isStoryChapterComplete: tarkovStore.isStoryChapterComplete,
+    // Only recorded standing is evidence of a legacy unlock. Another trader's
+    // quest can award reputation and automatic loyalty without opening this trader.
     getTraderLevel: (id: string) => tarkovStore.getCurrentProgressData()?.traders[id]?.level ?? 1,
     getTraderReputation: (id: string) =>
       tarkovStore.getCurrentProgressData()?.traders[id]?.reputation ?? 0,
