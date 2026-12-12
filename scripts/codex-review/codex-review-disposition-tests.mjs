@@ -18,7 +18,7 @@ function makePull(sha = headB, extra = {}) {
     head: {
       sha,
       ref: branch,
-      repo: { full_name: 'example/repo' },
+      repo: { id: 1098874862, full_name: 'example/repo' },
     },
     base: { ref: 'main', sha: zeroSha },
     created_at: '2026-10-02T07:40:00Z',
@@ -600,6 +600,57 @@ test('fails closed on capped pagination, cyclic Link cursor, and untrusted Link 
       pattern: /changed branch scope/,
     },
     {
+      label: 'foreign numeric repo ID endpoint',
+      activityPages: {
+        [baseActivityUrl()]: httpResponse(
+          [activityEntry(2, headA, headB, '2026-10-02T10:00:00Z', 'push')],
+          {
+            Link: `<https://api.github.com/repositories/999999/activity?ref=${encodeURIComponent(`refs/heads/${branch}`)}&per_page=100&after=1>; rel="next"`,
+          }
+        ),
+      },
+      pattern: /left the repository activity endpoint/,
+    },
+    {
+      label: 'numeric repo ID endpoint when head repo ID is absent',
+      pull: makePull(headB, {
+        head: { sha: headB, ref: branch, repo: { full_name: 'example/repo' } },
+      }),
+      activityPages: {
+        [baseActivityUrl()]: httpResponse(
+          [activityEntry(2, headA, headB, '2026-10-02T10:00:00Z', 'push')],
+          {
+            Link: `<https://api.github.com/repositories/1098874862/activity?ref=${encodeURIComponent(`refs/heads/${branch}`)}&per_page=100&after=1>; rel="next"`,
+          }
+        ),
+      },
+      pattern: /left the repository activity endpoint/,
+    },
+    {
+      label: 'duplicate ref query parameter in Link cursor',
+      activityPages: {
+        [baseActivityUrl()]: httpResponse(
+          [activityEntry(2, headA, headB, '2026-10-02T10:00:00Z', 'push')],
+          {
+            Link: `<https://api.github.com/repos/example/repo/activity?ref=${encodeURIComponent(`refs/heads/${branch}`)}&ref=refs%2Fheads%2Fother&per_page=100&after=1>; rel="next"`,
+          }
+        ),
+      },
+      pattern: /changed branch scope or cursor parameters/,
+    },
+    {
+      label: 'duplicate per_page query parameter in Link cursor',
+      activityPages: {
+        [baseActivityUrl()]: httpResponse(
+          [activityEntry(2, headA, headB, '2026-10-02T10:00:00Z', 'push')],
+          {
+            Link: `<https://api.github.com/repos/example/repo/activity?ref=${encodeURIComponent(`refs/heads/${branch}`)}&per_page=100&per_page=1&after=1>; rel="next"`,
+          }
+        ),
+      },
+      pattern: /changed branch scope or cursor parameters/,
+    },
+    {
       label: 'untrusted origin',
       activityPages: {
         [baseActivityUrl()]: httpResponse(
@@ -620,6 +671,7 @@ test('fails closed on capped pagination, cyclic Link cursor, and untrusted Link 
             gitCommonDir: root,
             now: () => now,
             runGh: makeGh({
+              pull: scenario.pull,
               comments: [oldReq],
               reviews: [oldRev],
               activityPages: scenario.activityPages,

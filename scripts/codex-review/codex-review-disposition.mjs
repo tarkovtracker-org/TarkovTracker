@@ -137,6 +137,9 @@ function checkHeadMetadata(head) {
     throw new Error('Pull request branch metadata is missing or invalid');
   }
 }
+function extractRepoId(repo) {
+  return repo && isPositiveSafeId(repo.id) ? repo.id : null;
+}
 function validateSameRepoPull(context, pull, expectedBranch) {
   const head = pull.head ?? {};
   const headRepo = head.repo?.full_name?.toLowerCase();
@@ -145,7 +148,7 @@ function validateSameRepoPull(context, pull, expectedBranch) {
   }
   checkHeadMetadata(head);
   checkBranchMatch(head.ref, expectedBranch);
-  return { branch: head.ref, headSha: head.sha.toLowerCase() };
+  return { branch: head.ref, headSha: head.sha.toLowerCase(), repoId: extractRepoId(head.repo) };
 }
 const ALLOWED_ACTIVITY_PARAMS = new Set([
   'ref',
@@ -155,17 +158,20 @@ const ALLOWED_ACTIVITY_PARAMS = new Set([
   'time_period',
   'actor',
 ]);
-function isActivityEndpointPath(pathname, expectedRepo) {
+function isActivityEndpointPath(pathname, expectedRepo, expectedRepoId) {
   const lower = pathname.toLowerCase();
-  return (
-    lower === `/repos/${expectedRepo}/activity` || /^\/repositories\/\d+\/activity$/.test(lower)
-  );
+  if (lower === `/repos/${expectedRepo}/activity`) return true;
+  return isPositiveSafeId(expectedRepoId) && lower === `/repositories/${expectedRepoId}/activity`;
+}
+function hasSingleParam(searchParams, name, expected) {
+  const values = searchParams.getAll(name);
+  return values.length === 1 && values[0] === expected;
 }
 function hasValidActivityQuery(searchParams, expectedRef) {
   const keys = [...searchParams.keys()];
   return [
-    searchParams.get('ref') === expectedRef,
-    searchParams.get('per_page') === '100',
+    hasSingleParam(searchParams, 'ref', expectedRef),
+    hasSingleParam(searchParams, 'per_page', '100'),
     searchParams.getAll('after').length === 1,
     isNonEmptyString(searchParams.get('after')),
     keys.every((key) => ALLOWED_ACTIVITY_PARAMS.has(key)),
@@ -183,9 +189,9 @@ function parseActivityUrl(rawUrl) {
   }
   return parsed;
 }
-function parseNextPath(rawUrl, expectedRepo, expectedRef) {
+function parseNextPath(rawUrl, expectedRepo, expectedRepoId, expectedRef) {
   const parsed = parseActivityUrl(rawUrl);
-  if (!isActivityEndpointPath(parsed.pathname, expectedRepo)) {
+  if (!isActivityEndpointPath(parsed.pathname, expectedRepo, expectedRepoId)) {
     throw new Error('GitHub activity pagination left the repository activity endpoint');
   }
   if (!hasValidActivityQuery(parsed.searchParams, expectedRef)) {
@@ -193,23 +199,25 @@ function parseNextPath(rawUrl, expectedRepo, expectedRef) {
   }
   return `${parsed.pathname.slice(1)}${parsed.search}`;
 }
-function nextLinkFromPart(part, expectedRepo, expectedRef) {
+function nextLinkFromPart(part, expectedRepo, expectedRepoId, expectedRef) {
   const match = part.match(/<([^>]+)>\s*;\s*([^]*)/);
   if (!match) return null;
   const params = match[2].split(';').map((segment) => segment.trim().toLowerCase());
-  return params.includes('rel="next"') ? parseNextPath(match[1], expectedRepo, expectedRef) : null;
+  return params.includes('rel="next"')
+    ? parseNextPath(match[1], expectedRepo, expectedRepoId, expectedRef)
+    : null;
 }
-function parseNextLink(headers, expectedRepo, expectedRef) {
+function parseNextLink(headers, expectedRepo, expectedRepoId, expectedRef) {
   const linkLine = headers.match(/^link:\s*(.+)$/im)?.[1];
   if (!linkLine) return null;
   return (
     linkLine
       .split(',')
-      .map((part) => nextLinkFromPart(part, expectedRepo, expectedRef))
+      .map((part) => nextLinkFromPart(part, expectedRepo, expectedRepoId, expectedRef))
       .find(Boolean) ?? null
   );
 }
-function parseActivityResponse(raw, expectedRepo, expectedRef) {
+function parseActivityResponse(raw, expectedRepo, expectedRepoId, expectedRef) {
   const normalized = raw.replaceAll('\r\n', '\n');
   const separator = normalized.indexOf('\n\n');
   if (separator === -1) throw new Error('GitHub activity response lacked HTTP headers');
@@ -217,7 +225,7 @@ function parseActivityResponse(raw, expectedRepo, expectedRef) {
   const body = normalized.slice(separator + 2);
   const entries = parseJson(body, 'repository activity');
   if (!Array.isArray(entries)) throw new Error('Repository activity response was not an array');
-  return { entries, nextPath: parseNextLink(headers, expectedRepo, expectedRef) };
+  return { entries, nextPath: parseNextLink(headers, expectedRepo, expectedRepoId, expectedRef) };
 }
 function isValidActivityEntry(entry, expectedRef, seenIds) {
   if (!isPlainObject(entry)) return false;
@@ -289,17 +297,18 @@ function walkActivityPage(entries, state, receipt, expectedActivityId) {
   }
   return null;
 }
-function fetchActivityPage(context, endpoint, visited, expectedRef) {
+function fetchActivityPage(context, endpoint, visited, expectedRepoId, expectedRef) {
   if (visited.has(endpoint)) throw new Error('Repository activity pagination looped');
   visited.add(endpoint);
   return parseActivityResponse(
     context.runGh(['api', '--include', endpoint]),
     context.repo,
+    expectedRepoId,
     expectedRef
   );
 }
 function verifyActivityHistory(context, receipt, expectedActivityId = null) {
-  const { branch, headSha } = validateSameRepoPull(context, context.pull, receipt.branch);
+  const { branch, headSha, repoId } = validateSameRepoPull(context, context.pull, receipt.branch);
   const expectedRef = `refs/heads/${branch}`;
   let endpoint = `repos/${context.repo}/activity?ref=${encodeURIComponent(expectedRef)}&per_page=100`;
   const visited = new Set();
@@ -311,7 +320,13 @@ function verifyActivityHistory(context, receipt, expectedActivityId = null) {
     prev: null,
   };
   for (let page = 0; page < MAX_ACTIVITY_PAGES && endpoint; page++) {
-    const { entries, nextPath } = fetchActivityPage(context, endpoint, visited, expectedRef);
+    const { entries, nextPath } = fetchActivityPage(
+      context,
+      endpoint,
+      visited,
+      repoId,
+      expectedRef
+    );
     const matched = walkActivityPage(entries, state, receipt, expectedActivityId);
     if (matched) return matched;
     endpoint = nextPath;
