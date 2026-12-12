@@ -46,34 +46,44 @@
       </UButton>
     </AppTooltip>
     <template #content>
-      <div class="w-92 max-w-(--reka-popper-available-width) space-y-3 p-4 text-sm">
-        <AppBarLogsSection
-          v-if="liveSync.supported"
-          :badge-color="logsPresentation.badgeColor"
-          :active-raid-map-name="activeRaidMapName"
-        />
-        <EftFolderAccessHint v-else @navigate="open = false" />
-        <template v-if="raidSupported">
-          <div v-if="liveSync.supported" class="border-surface-800 border-t" />
+      <div
+        class="font-ui max-h-(--reka-popper-available-height) w-88 max-w-(--reka-popper-available-width) overflow-y-auto overscroll-contain text-sm"
+      >
+        <div class="space-y-3 px-4 py-3">
+          <AppBarLogsSection
+            v-if="liveSync.supported"
+            :badge-color="logsPresentation.badgeColor"
+            :active-raid-map-name="activeRaidMapName"
+          />
+          <EftFolderAccessHint v-else @navigate="open = false" />
+        </div>
+        <div v-if="raidSupported" class="border-surface-800 space-y-3 border-t px-4 py-3">
           <AppBarRaidPositionSection :session="raidPosition!" />
-          <div class="border-surface-800 border-t" />
-          <AppBarMapAutoSwitchSection :session="raidPosition!" :logs-status="liveSync.status" />
-        </template>
-        <div class="flex items-center justify-between gap-2 pt-1">
+          <AppBarMapAutoSwitchSection
+            compact
+            :session="raidPosition!"
+            :logs-status="liveSync.status"
+          />
+        </div>
+        <div
+          class="border-surface-800 flex items-center justify-between gap-2 border-t px-4 py-2.5"
+        >
           <NuxtLink
             v-if="raidSupported"
             to="/tasks/maps"
-            class="text-info-300 hover:text-info-200 text-xs font-medium hover:underline"
+            class="text-info-300 hover:text-info-200 inline-flex min-h-6 items-center gap-1.5 text-xs font-medium hover:underline"
             @click="open = false"
           >
+            <UIcon name="i-mdi-map-outline" class="size-4" />
             {{ t('app_bar.log_sync.open_maps') }}
           </NuxtLink>
           <span v-else />
           <NuxtLink
             to="/settings#imports"
-            class="text-info-300 hover:text-info-200 text-xs font-medium hover:underline"
+            class="text-info-300 hover:text-info-200 inline-flex min-h-6 items-center gap-1.5 text-xs font-medium hover:underline"
             @click="open = false"
           >
+            <UIcon name="i-mdi-cog-outline" class="size-4" />
             {{
               t(
                 liveSync.supported

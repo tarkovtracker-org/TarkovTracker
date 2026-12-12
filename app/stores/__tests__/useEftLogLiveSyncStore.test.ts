@@ -1,7 +1,7 @@
 import { mockNuxtImport } from '@nuxt/test-utils/runtime';
 import { createPinia, setActivePinia } from 'pinia';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ref } from 'vue';
+import { ref, watch } from 'vue';
 import { invalidateStartupOwnership } from '@/stores/tarkov/startupOwnership';
 import { useEftLogLiveSyncStore } from '@/stores/useEftLogLiveSyncStore';
 import { TASK_ID_REGISTRY, type GameMode } from '@/utils/constants';
@@ -380,9 +380,14 @@ describe('useEftLogLiveSyncStore', () => {
       await store.hydrateOnStartup();
       await store.syncNow();
       expect(store.isLeaderTab).toBe(true);
+      const transitions = vi.fn();
+      const stop = watch(() => store.status, transitions, { flush: 'sync' });
       vi.mocked(handle.values).mockClear();
       await vi.advanceTimersByTimeAsync(4_000);
+      stop();
       expect(handle.values).toHaveBeenCalled();
+      expect(store.status).toBe('watching');
+      expect(transitions).not.toHaveBeenCalled();
     } finally {
       store.disableLiveSync();
       vi.useRealTimers();
@@ -777,10 +782,14 @@ describe('useEftLogLiveSyncStore', () => {
       recentUpdates: [],
       currentRaid,
     };
+    await store.syncNow();
+    expect(store.remoteSyncPending).toBe(true);
     receive?.(new MessageEvent('message', { data: { ...mirrored, owner: 'different-user' } }));
+    expect(store.remoteSyncPending).toBe(true);
     expect(store.currentRaid).toBeNull();
     receive?.(new MessageEvent('message', { data: { ...mirrored, owner: null } }));
     expect(store.currentRaid).toEqual(currentRaid);
+    expect(store.remoteSyncPending).toBe(false);
     persistedPreferences = { ...DEFAULT_PREFS };
     receive?.(
       new MessageEvent('message', {
@@ -1020,6 +1029,16 @@ describe('useEftLogLiveSyncStore', () => {
     await store.hydrateOnStartup();
     expect(store.status).toBe('watching');
     expect(store.isLeaderTab).toBe(false);
-    expect(handle.values).not.toHaveBeenCalled();
+    vi.useFakeTimers();
+    try {
+      await store.syncNow();
+      expect(store.remoteSyncPending).toBe(true);
+      await vi.advanceTimersByTimeAsync(8_000);
+      expect(store.remoteSyncPending).toBe(false);
+      expect(store.status).toBe('watching');
+      expect(handle.values).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
