@@ -905,11 +905,14 @@ describe('tasks page', () => {
     await wrapper.get('[data-testid="task-card"]').trigger('click');
     expect(toggle.text()).toContain('page.tasks.collapse_all');
     expect(wrapper.findAll('[data-testid="task-card"][aria-expanded="true"]')).toHaveLength(1);
+    const panel = wrapper.get('[data-testid="map-panel-toggle"]');
+    expect(panel.attributes('aria-expanded')).toBe('true');
+    await panel.trigger('click');
+    expect(panel.attributes('aria-expanded')).toBe('false');
     await toggle.trigger('click');
-    expect(wrapper.get('[data-testid="map-panel-toggle"]').attributes('aria-expanded')).toBe(
-      'true'
-    );
+    expect(panel.attributes('aria-expanded')).toBe('false');
     await toggle.trigger('click');
+    expect(panel.attributes('aria-expanded')).toBe('false');
     expect(toggle.text()).toContain('page.tasks.collapse_all');
     expect(wrapper.findAll('[data-testid="task-card"][aria-expanded="true"]')).toHaveLength(2);
     visibleTasksRef.value = [mapTask];
