@@ -247,8 +247,16 @@
     },
     { value: 'failed', labelKey: 'common.failed', icon: 'i-mdi-close-circle', tone: 'error' },
   ];
+  // Badge changes should never rewrite the saved status or remove the selected tab.
+  const hasVisibleCount = (view: TaskSecondaryView) => {
+    if (primaryView.value !== 'traders') return true;
+    if (view === selectedStatusView.value) return true;
+    return ['completed', 'failed'].includes(view) ? displayStatusCounts.value[view] > 0 : true;
+  };
   const statusTabs = computed<StatusTabItem<TaskSecondaryView>[]>(() =>
-    STATUS_TABS.filter((tab) => statusViewVisibility.value[tab.value]).map((tab) => ({
+    STATUS_TABS.filter(
+      (tab) => statusViewVisibility.value[tab.value] && hasVisibleCount(tab.value)
+    ).map((tab) => ({
       value: tab.value,
       label: t(tab.labelKey),
       icon: tab.icon,

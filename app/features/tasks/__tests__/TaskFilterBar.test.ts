@@ -129,7 +129,7 @@ const setup = async (options: SetupOptions = {}) => {
   return { TaskFilterBar, calculateTraderCounts, preferencesStore };
 };
 const mountTaskFilterBar = (
-  TaskFilterBar: Parameters<typeof mount>[0],
+  TaskFilterBar: typeof import('@/features/tasks/TaskFilterBar.vue').default,
   isSearchActive = false,
   extraProps: Record<string, unknown> = {}
 ) => {
@@ -421,6 +421,32 @@ describe('TaskFilterBar', () => {
     expect(buttonTexts.some((text) => text.includes('completed0'))).toBe(true);
     expect(buttonTexts.some((text) => text.includes('failed0'))).toBe(true);
   });
+  it.each(['completed', 'failed'] as const)(
+    'shows the trader %s tab only when populated or selected',
+    async (status) => {
+      const counts = { all: 0, available: 0, locked: 0, completed: 0, failed: 0 };
+      const { TaskFilterBar, preferencesStore } = await setup({
+        preferencesStore: { getTaskPrimaryView: 'traders' },
+        statusCounts: counts,
+      });
+      const wrapper = mountTaskFilterBar(TaskFilterBar);
+      const tab = (key: string) =>
+        wrapper.findAll('button').find((button) => button.text().includes(key));
+      expect(tab(status)).toBeUndefined();
+      expect(tab('available')).toBeDefined();
+      expect(tab('locked')).toBeDefined();
+      await wrapper.setProps({
+        isSearchActive: true,
+        searchStatusCounts: { ...counts, all: 1, [status]: 1 },
+      });
+      expect(tab(status)?.text()).toContain(status + '1');
+      await wrapper.setProps({ activeStatusView: status, searchStatusCounts: counts });
+      expect(tab(status)?.attributes('aria-pressed')).toBe('true');
+      await wrapper.setProps({ activeStatusView: 'all' });
+      expect(tab(status)).toBeUndefined();
+      expect(preferencesStore.setTaskSecondaryView).not.toHaveBeenCalled();
+    }
+  );
   it('forces graph view to show only the all status filter', async () => {
     const { TaskFilterBar } = await setup({
       preferencesStore: {
