@@ -1661,6 +1661,9 @@
           "reset_quest_colors": "Reset quest colors"
         }
       },
+      "task_list_count": "Tasks ({count})",
+      "collapse_all": "Collapse all",
+      "expand_all": "Expand all",
       "pinned_tasks_section": "Pinned Tasks",
       "hidden_tasks": {
         "section_title": "Hidden tasks ({count})",
