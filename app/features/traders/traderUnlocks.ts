@@ -130,6 +130,9 @@ export const isLoyaltyTier = (tier: number) => Number.isSafeInteger(tier) && tie
 export function unlockGroupTier(group: TraderUnlockGroup) {
   if (group.type === 'purchase') return group.value;
   if (group.type !== 'level') return undefined;
+  return levelTier(group);
+}
+function levelTier(group: TraderUnlockGroup) {
   if (group.method === '>') return Math.floor(group.value) + 1;
   if (group.method === '>=' || group.method === '=') return group.value;
   return undefined;

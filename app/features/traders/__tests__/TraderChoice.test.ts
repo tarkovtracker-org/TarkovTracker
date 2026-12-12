@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { reactive, ref } from 'vue';
 import DashboardTraderEditor from '@/features/dashboard/DashboardTraderEditor.vue';
 import DashboardTraderUnlockLink from '@/features/dashboard/DashboardTraderUnlockLink.vue';
+import { traderTaskRosterKey } from '@/features/tasks/task-context';
 import TraderChoice from '@/features/traders/TraderChoice.vue';
 import TraderNextStep from '@/features/traders/TraderNextStep.vue';
 import TraderOverview from '@/features/traders/TraderOverview.vue';
@@ -319,6 +320,39 @@ describe('TraderChoice', () => {
       },
       { path: '/storyline', query: { chapter: 'tour', objective: 'talk' } },
     ]);
+  });
+  it('shows the matching story step only in the locked trader header until unlocked', async () => {
+    const unlock = {
+      kind: 'story' as const,
+      chapter: { id: 'tour', name: 'Tour' },
+      objective: { id: 'talk', name: 'Talk to Therapist' },
+    };
+    const roster = ref<Array<{ id: string; unlock: TraderUnlockRequirement | null }>>([
+      { id: 'therapist', unlock },
+    ]);
+    const shared = { ...global, provide: { [traderTaskRosterKey]: { roster } } };
+    const props = { traderId: 'therapist' };
+    const header = mount(TraderNextStep, { props: { ...props, unlock }, global: shared });
+    const list = mount(TraderNextStep, { props, global: shared, slots: { default: 'No tasks' } });
+    expect(header.text()).toContain('Talk to Therapist');
+    expect(header.text()).toContain('Supply Plans');
+    expect(list.text()).toBe('');
+    roster.value = [{ id: 'therapist', unlock: null }];
+    await list.vm.$nextTick();
+    expect(list.text()).toContain('Talk to Therapist');
+  });
+  it('uses the original unlock link when the suggested step is for another objective', () => {
+    const unlock = {
+      kind: 'story' as const,
+      chapter: { id: 'tour', name: 'Tour' },
+      objective: { id: 'other', name: 'Other objective' },
+    };
+    const wrapper = mount(TraderNextStep, {
+      props: { traderId: 'therapist', unlock },
+      global,
+      slots: { default: 'Other objective' },
+    });
+    expect(wrapper.text()).toBe('Other objective');
   });
   it('keeps ordinary guidance out of a populated task list', () => {
     const wrapper = mount(TraderNextStep, {

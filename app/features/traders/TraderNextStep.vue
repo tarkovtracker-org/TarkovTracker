@@ -1,6 +1,6 @@
 <template>
   <section
-    v-if="guidance && (!storyOnly || guidance.state === 'story')"
+    v-if="guidance"
     class="flex flex-wrap items-center justify-between gap-4 rounded-lg border p-4"
     :class="
       complete ? 'border-success-500/30 bg-success-500/5' : 'border-primary-500/30 bg-primary-500/5'
@@ -49,16 +49,45 @@
       </NuxtLink>
     </div>
   </section>
-  <slot v-else />
+  <slot v-else-if="!coveredByHeader" />
 </template>
 <script setup lang="ts">
   import { useTraderNextStep } from '@/composables/useDashboardUpNext';
   import { useTaskBlockerText } from '@/composables/useTaskBlockerText';
+  import { traderTaskRosterKey } from '@/features/tasks/task-context';
   import { usePreferencesStore } from '@/stores/usePreferences';
   import { TASK_ROUTE_PATHS } from '@/utils/taskRouteView';
-  const props = defineProps<{ traderId: string; storyOnly?: boolean }>();
+  import type { TraderUnlockRequirement } from '@/features/dashboard/traderLockStatus';
+  import type { UpNextItem } from '@/features/dashboard/upNext';
+  const props = defineProps<{
+    traderId: string;
+    storyOnly?: boolean;
+    unlock?: TraderUnlockRequirement;
+  }>();
+  const taskRoster = inject(traderTaskRosterKey, null);
+  // The task list and the header are siblings. Only the header owns the trader unlock.
+  const coveredByHeader = computed(
+    () =>
+      !props.unlock && taskRoster?.roster.value.find((entry) => entry.id === props.traderId)?.unlock
+  );
   const preferences = usePreferencesStore();
-  const guidance = useTraderNextStep(() => props.traderId);
+  const next = useTraderNextStep(() => props.traderId);
+  const matchesUnlock = (unlock: TraderUnlockRequirement, item: UpNextItem) => {
+    if (unlock.kind === 'task') return item.blocker?.taskId === unlock.task.id;
+    if (unlock.kind !== 'story') return false;
+    const target = item.storylineTarget;
+    return target?.chapter === unlock.chapter.id && target.objective === unlock.objective.id;
+  };
+  const headerGuidance = (unlock: TraderUnlockRequirement) => {
+    const item = next.value?.step;
+    return item && matchesUnlock(unlock, item) ? next.value : undefined;
+  };
+  const showListStep = computed(() => !props.storyOnly || next.value?.state === 'story');
+  const guidance = computed(() => {
+    if (coveredByHeader.value) return undefined;
+    if (props.unlock) return headerGuidance(props.unlock);
+    return showListStep.value ? next.value : undefined;
+  });
   const blockerText = useTaskBlockerText();
   const { t } = useI18n();
   const complete = computed(() => guidance.value?.state === 'complete');
@@ -79,7 +108,10 @@
         label: t('page.traders.open_story'),
       };
     return {
-      to: { path: '/tasks', query: { task: item.taskId } },
+      to: {
+        path: '/tasks',
+        query: { task: props.unlock?.kind === 'task' ? props.unlock.task.id : item.taskId },
+      },
       label: t('page.traders.open_task'),
     };
   });

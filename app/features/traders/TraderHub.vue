@@ -64,11 +64,9 @@
           {{ $t(tab.label) }}
         </NuxtLink>
       </nav>
-      <DashboardTraderUnlockLink
-        v-if="selected.unlock"
-        :trader="selected"
-        :unlock="selected.unlock"
-      />
+      <TraderNextStep v-if="selected.unlock" :trader-id="selected.id" :unlock="selected.unlock">
+        <DashboardTraderUnlockLink :trader="selected" :unlock="selected.unlock" />
+      </TraderNextStep>
       <slot :key="traderGameMode + selected.id" :trader="selected" />
     </template>
     <p v-else role="status" class="text-surface-300 text-sm">
@@ -77,6 +75,7 @@
   </div>
 </template>
 <script setup lang="ts">
+  import { traderTaskRosterKey } from '@/features/tasks/task-context';
   import { useTraderRoster } from '@/features/traders/useTraderRoster';
   import { useMetadataStore } from '@/stores/useMetadata';
   import { usePreferencesStore } from '@/stores/usePreferences';
@@ -100,28 +99,27 @@
     traderSortDirection,
     toggleSortDirection,
     traderSortOptions,
-  } = useTraderRoster();
+  } = inject(traderTaskRosterKey, useTraderRoster, true);
   const currentPath = computed(() => route.path.replace(/\/+$/, ''));
   const selected = computed(() => {
     const id = getQueryString(route.query.trader) ?? preferences.getTaskTraderView;
     const preferred = roster.value.find((entry) => entry.id === id);
     return preferred ?? roster.value.find((entry) => !entry.unlock) ?? roster.value[0];
   });
+  const taskFilters = computed(() => ({
+    status: normalizeSecondaryView(preferences.taskSecondaryView ?? 'available'),
+    sort: preferences.getTaskSortMode,
+    sortDir: preferences.getTaskSortDirection,
+  }));
   const tabs = computed(() => {
     const query = { trader: selected.value?.id };
-    const filters = {
-      ...query,
-      status: normalizeSecondaryView(preferences.taskSecondaryView ?? 'available'),
-      sort: preferences.getTaskSortMode,
-      sortDir: preferences.getTaskSortDirection,
-    };
     return [
       { path: '/traders', label: 'common.overview', icon: 'i-mdi-view-dashboard-outline', query },
       {
         path: TASK_ROUTE_PATHS.traders,
         label: 'common.tasks',
         icon: 'i-mdi-format-list-checks',
-        query: filters,
+        query: { ...query, ...taskFilters.value },
       },
       {
         path: '/traders/unlocks',
@@ -131,8 +129,10 @@
       },
     ];
   });
-  const selectTrader = (id: string) =>
-    router.push({ path: route.path, query: { ...route.query, trader: id } });
+  const selectTrader = (id: string) => {
+    const filters = currentPath.value === TASK_ROUTE_PATHS.traders ? taskFilters.value : {};
+    return router.push({ path: route.path, query: { ...filters, ...route.query, trader: id } });
+  };
   const choices = useTemplateRef('choices');
   watch(
     [
