@@ -932,7 +932,8 @@ test('automatic readiness pins the tested merge through upload and smoke after m
   advanceMain(f.state);
   f.state.commits[MERGE] = { tree: { sha: TREE }, parents: [{ sha: BASE }, { sha: HEAD }] };
   f.state.pull.merge_commit_sha = sha('9');
-  f.state.pull.base.sha = f.state.mainSha;
+  // The PR API may still report an intermediate revision after a second merge.
+  f.state.pull.base.sha = sha('7');
   f.state.mergeTree = sha('8');
   const manifest = await verifyForDeploy({ ...f, context, destination: tempDir(t) });
   assert.equal(manifest.checkedOutSha, MERGE);
@@ -2325,7 +2326,7 @@ for (const description of [
     const fake = fakeGithub(t, {
       previewStatuses: [{ id: 10, context: 'Preview Result', state: 'pending', description }],
     });
-    advanceMain(fake.state);
+    if (description.startsWith('PR base')) advanceMain(fake.state);
     await reconcileMissingPreviewStatuses({
       github: fake.github,
       context: scheduleContext(),

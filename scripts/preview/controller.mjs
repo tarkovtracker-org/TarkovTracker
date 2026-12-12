@@ -1131,8 +1131,6 @@ function pullReadinessError(pull) {
 async function matchesPlannedMerge(github, context, pull, decision) {
   if (decision.previewAuthorization !== 'readiness')
     return equivalentTestMerge(github, context, pull, decision.mergeSha);
-  if (pull.base.sha !== decision.baseSha && pull.base.sha !== (await liveMainSha(github, context)))
-    return false;
   const merge = await readinessMerge(github, context, pull, decision.mergeSha);
   return [Boolean(merge), optional(merge, 'tree') === decision.readinessTree].every(Boolean);
 }
