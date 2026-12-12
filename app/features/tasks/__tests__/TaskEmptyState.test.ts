@@ -6,6 +6,7 @@ import { createTestLocaleMessages } from '#tests/test-helpers/i18nMessages';
 const activeCount = ref(0);
 const clearAll = vi.fn();
 const preferences = reactive({
+  getTaskTraderView: 'therapist',
   getTaskPrimaryView: 'all',
   getTaskSecondaryView: 'all',
   getTaskUserView: 'self',
@@ -43,6 +44,10 @@ const mountEmptyState = async (isSearching: boolean, showProgressGuidance = fals
       plugins: [i18n],
       stubs: {
         UAlert: UAlertStub,
+        TraderNextStep: {
+          props: ['traderId'],
+          template: '<div data-testid="trader-guidance">{{ traderId }}</div>',
+        },
         DashboardUpNext: { template: '<div data-testid="progress-guidance" />' },
       },
     },
@@ -62,7 +67,6 @@ describe('TaskEmptyState', () => {
   });
   it.each([
     ['getTaskPrimaryView', 'maps'],
-    ['getTaskPrimaryView', 'traders'],
     ['getTaskUserView', 'all'],
     ['getTaskUserView', 'teammate-id'],
     ['getTaskSecondaryView', 'locked'],
@@ -74,6 +78,19 @@ describe('TaskEmptyState', () => {
     await nextTick();
     expect(wrapper.find('[data-testid="progress-guidance"]').exists()).toBe(false);
     expect(wrapper.find('[data-testid="title"]').exists()).toBe(true);
+  });
+  it('guides only the selected trader on an empty personal Available list', async () => {
+    activeCount.value = 0;
+    const wrapper = await mountEmptyState(false, true);
+    preferences.getTaskPrimaryView = 'traders';
+    await nextTick();
+    expect(wrapper.get('[data-testid="trader-guidance"]').text()).toBe('therapist');
+    await wrapper.setProps({ isSearching: true });
+    expect(wrapper.find('[data-testid="trader-guidance"]').exists()).toBe(false);
+    activeCount.value = 1;
+    await wrapper.setProps({ isSearching: false });
+    expect(wrapper.find('[data-testid="trader-guidance"]').exists()).toBe(false);
+    expect(wrapper.get('[data-testid="action"]').text()).toBe('Clear filters (1)');
   });
   it('keeps filter recovery ahead of progress guidance', async () => {
     activeCount.value = 1;

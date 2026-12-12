@@ -138,11 +138,86 @@ const setup = async (options: SetupOptions = {}) => {
     useTarkovStore: () => tarkovStore,
   }));
   const { useDashboardUpNext } = await import('@/composables/useDashboardUpNext');
-  return useDashboardUpNext();
+  const { useTraderNextStep } = await import('@/composables/useDashboardUpNext');
+  return { ...useDashboardUpNext(), traderStep: (id: string) => useTraderNextStep(() => id).value };
 };
 const flags = (ids: string[], value = false) =>
   Object.fromEntries(ids.map((id) => [id, { self: value }]));
 describe('useDashboardUpNext', () => {
+  it('explains Tour for a level 26 Therapist player even with quests available elsewhere', async () => {
+    const trader = { id: 'therapist', name: 'Therapist' };
+    const tasks: Task[] = [
+      { id: 'done', trader },
+      { id: 'other', trader: { id: 'ragman', name: 'Ragman' } },
+      {
+        id: 'supply',
+        name: 'Supply Plans',
+        trader,
+        otherRequirements: [
+          {
+            type: 'storyObjective',
+            id: 'gate',
+            storyChapter: { id: 'tour', name: 'Tour' },
+            objective: { id: 'talk', name: 'Talk to Therapist' },
+          },
+        ],
+      },
+    ];
+    const storyChapters: StoryChapter[] = [
+      {
+        id: 'tour',
+        name: 'Tour',
+        normalizedName: 'tour',
+        wikiLink: '',
+        order: 1,
+        autoStart: true,
+        objectives: {
+          talk: { id: 'talk', order: 1, type: 'main', description: 'Talk to Therapist' },
+        },
+      },
+    ];
+    storyChapters.push({
+      ...storyChapters[0]!,
+      id: 'later',
+      order: 2,
+      name: 'Later',
+      normalizedName: 'later',
+      objectives: { later: { id: 'later', order: 1, type: 'main', description: 'Later step' } },
+    });
+    tasks.push(
+      { ...tasks[2]!, id: 'another', name: 'Second task' },
+      {
+        id: 'later',
+        name: 'A higher priority task',
+        kappaRequired: true,
+        trader,
+        otherRequirements: [
+          {
+            type: 'storyObjective',
+            id: 'later',
+            storyChapter: { id: 'later', name: 'Later' },
+            objective: { id: 'later', name: 'Later step' },
+          },
+        ],
+      }
+    );
+    const options = {
+      tasks,
+      storyChapters,
+      progressStore: createProgressStore({ getLevel: () => 26 }),
+    };
+    const view = await setup({
+      ...options,
+      tarkovStore: createTarkovStore({ completedTasks: new Set(['done']) }),
+    });
+    expect(view.traderStep('therapist')).toMatchObject({
+      related: expect.arrayContaining(['Supply Plans', 'Second task']),
+      storylineTarget: { chapter: 'tour', objective: 'talk' },
+    });
+    expect(view.traderStep('ragman')).toBeUndefined();
+    const available = await setup(options);
+    expect(available.traderStep('therapist')).toBeUndefined();
+  });
   it('connects a canonical trader story blocker to its catalog objective', async () => {
     const storyChapters: StoryChapter[] = [
       {

@@ -82,6 +82,52 @@ export function useUpNextTaskSets({
     pendingEligibleIds,
   };
 }
+function useUpNextStores(): Stores {
+  return {
+    metadataStore: useMetadataStore(),
+    preferencesStore: usePreferencesStore(),
+    progressStore: useProgressStore(),
+    tarkovStore: useTarkovStore(),
+  };
+}
+function traderGate(
+  items: UpNextItem[],
+  chapters: Parameters<typeof storylineBlockerTarget>[1]
+): (UpNextItem & { related?: string[] }) | undefined {
+  const grouped = new Map<string, UpNextItem & { related: string[]; order: number }>();
+  const orders = new Map(chapters.map((chapter) => [chapter.id, chapter.order]));
+  for (const item of items) {
+    const target = storylineBlockerTarget(item.blocker, chapters);
+    if (!target) continue;
+    const key = JSON.stringify(target);
+    const group = grouped.get(key) ?? {
+      ...item,
+      storylineTarget: target,
+      related: [] as string[],
+      order: orders.get(target.chapter) ?? Infinity,
+    };
+    group.related.push(item.taskName);
+    grouped.set(key, group);
+  }
+  const first = [...grouped.values()].sort(
+    (a, b) => a.order - b.order || b.related.length - a.related.length
+  )[0];
+  return first ?? items.at(0);
+}
+export function useTraderNextStep(traderId: () => string) {
+  const stores = useUpNextStores();
+  const { available, pending, eligibleTaskIds } = useUpNextTaskSets(stores);
+  const context = useUpNextContext(stores, eligibleTaskIds);
+  const { normalizedChapters } = useStorylineChapters();
+  const hidden = computed(() => new Set(stores.preferencesStore.getHiddenTaskIds));
+  const belongs = (task: Task) => task.trader?.id === traderId() && !hidden.value.has(task.id);
+  return computed(() => {
+    if (available.value.some(belongs)) return undefined;
+    const locked = pending.value.filter(belongs);
+    const candidates = pickClosestBlocked(locked, context.value, locked.length);
+    return traderGate(candidates, normalizedChapters.value);
+  });
+}
 function useUpNextContext(
   { metadataStore, progressStore, tarkovStore }: Stores,
   eligibleTaskIds: ComputedRef<ReadonlySet<string>>
@@ -115,12 +161,7 @@ export function useDashboardUpNext(): {
   state: ComputedRef<UpNextState>;
   storyStep: ComputedRef<StorylineNextStep | undefined>;
 } {
-  const stores: Stores = {
-    metadataStore: useMetadataStore(),
-    preferencesStore: usePreferencesStore(),
-    progressStore: useProgressStore(),
-    tarkovStore: useTarkovStore(),
-  };
+  const stores = useUpNextStores();
   const { hasDashboardFiltersActive: filtersActive } = useDashboardFilters(stores.preferencesStore);
   const {
     available,

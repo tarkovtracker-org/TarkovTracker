@@ -1,20 +1,16 @@
 <template>
   <div class="w-full">
     <DashboardUpNext v-if="showGuidance" in-task-list />
-    <UAlert
-      v-else
-      icon="i-mdi-clipboard-search"
-      color="primary"
-      variant="soft"
-      :title="title"
-      :description="description"
-      :actions="actions"
-    />
+    <TraderNextStep v-else-if="showTrader" :trader-id="preferences.getTaskTraderView">
+      <UAlert v-bind="alertProps" />
+    </TraderNextStep>
+    <UAlert v-else v-bind="alertProps" />
   </div>
 </template>
 <script setup lang="ts">
   import DashboardUpNext from '@/features/dashboard/DashboardUpNext.vue';
   import { useTaskContentFilters } from '@/features/tasks/composables/useTaskContentFilters';
+  import TraderNextStep from '@/features/traders/TraderNextStep.vue';
   import { usePreferencesStore } from '@/stores/usePreferences';
   const props = defineProps<{
     isSearching?: boolean;
@@ -25,18 +21,17 @@
   const { activeCount, clearAll } = useTaskContentFilters();
   const preferences = usePreferencesStore();
   const isPersonalAvailableList = computed(
-    () =>
-      preferences.getTaskPrimaryView === 'all' &&
-      preferences.getTaskSecondaryView === 'available' &&
-      preferences.getTaskUserView === 'self'
+    () => preferences.getTaskSecondaryView === 'available' && preferences.getTaskUserView === 'self'
   );
-  const showGuidance = computed(
+  const canGuide = computed(
     () =>
       isPersonalAvailableList.value &&
       !props.isSearching &&
       !props.reputationFiltered &&
       activeCount.value === 0
   );
+  const showGuidance = computed(() => canGuide.value && preferences.getTaskPrimaryView === 'all');
+  const showTrader = computed(() => canGuide.value && preferences.getTaskPrimaryView === 'traders');
   const title = computed(() => {
     if (props.reputationFiltered) {
       return t(
@@ -77,4 +72,12 @@
     }
     return resets;
   });
+  const alertProps = computed(() => ({
+    icon: 'i-mdi-clipboard-search',
+    color: 'primary' as const,
+    variant: 'soft' as const,
+    title: title.value,
+    description: description.value,
+    actions: actions.value,
+  }));
 </script>

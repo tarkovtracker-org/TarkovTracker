@@ -16,11 +16,13 @@
           : $t('page.traders.reputation_met', { level: targetLevel })
       }}
     </p>
+    <TraderNextStep :trader-id="trader.id">
+      <p v-if="ready && !rewards.length" class="text-surface-400 text-sm">
+        {{ $t('page.traders.empty') }}
+      </p>
+    </TraderNextStep>
     <TraderRewardStatus v-if="!ready" />
-    <p v-else-if="!rewards.length" class="text-surface-400 text-sm">
-      {{ $t('page.traders.empty') }}
-    </p>
-    <ul v-else class="divide-line-subtle divide-y">
+    <ul v-else-if="rewards.length" class="divide-line-subtle divide-y">
       <li v-for="reward in visibleRewards" :key="reward.task.id">
         <TraderRewardLink :reward="reward" />
       </li>

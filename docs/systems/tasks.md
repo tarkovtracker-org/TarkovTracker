@@ -33,7 +33,9 @@ clears the selection. The graph keeps its own single trader picker.
 `/traders` shows personal loyalty, reputation, the next tier and available reputation rewards
 from any trader. Select a loyalty level to preview its requirements without changing saved standing.
 Available quests show whether their individual rewards cover the reputation gap and any
-reputation lost with other traders. The overview editor uses the same standing rules as guided setup.
+reputation lost with other traders. When the trader has no available tasks, Overview and the unfiltered personal Available tab
+show a quest with one remaining requirement. Story objectives link directly to the chapter
+and objective in the current game mode. The overview editor uses the same standing rules as guided setup.
 `/traders/tasks?trader=<id>` uses the shared Tasks list and groups by in-game task section
 outside search. `/traders/unlocks` lists unmet trader requirements for tasks and hideout levels,
 plus purchases unlocked by completing quests. Filter by unlock type or use `?tier=<level>`
