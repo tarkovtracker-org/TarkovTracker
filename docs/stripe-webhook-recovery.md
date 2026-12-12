@@ -88,37 +88,36 @@ This change does not promise transactional or exactly-once Discord delivery.
 Unhandled event types still complete without billing effects. Raw request text is verified before
 parsing or claiming. The existing secret and API version contract are unchanged.
 
-## Rollout and recovery
+## Recovery
 
-1. Obtain the specific production migration and handler deployment approval. Review the added
-   `claim_stripe_event(text,text)` and `finish_stripe_event(text,uuid,text)` RPCs: security invoker,
-   empty search path, execution only for `service_role`. Private security-definer fencing helpers
-   have no direct execution grants. Existing table and chargeback RPC grants remain unchanged.
-2. Replay and test in an isolated database, then verify the target identity, migration history,
-   function definitions, trigger coverage and grants using the database migration runbook.
-3. The one-time ledger migration takes a table lock and refuses rollout if any legacy one-time
-   row has a finite expiry. Old payments have no stored PaymentIntent identity: do not infer it
-   from a timestamp or silently apply a second period. If the gate fails, stop and reconcile
-   those payments using Stripe evidence and explicit production write approval before retrying.
-   The installed migration also fences timed grants from the old webhook during the migration /
-   Edge Function deployment interval. Those writes roll back with a retryable error; redelivery
-   through the new handler commits the payment receipt and entitlement together. Trusted
-   non-webhook operations retain their existing permission and approval requirements.
-4. Merge the migration and handler together through the approved `main` change. Repository Actions
-   only validate the local database; the external Supabase GitHub integration deploys production.
-   Its [deployment workflow](https://supabase.com/docs/guides/deployment/branching) applies migrations
-   at step 5 before deploying changed Edge Functions at step 7; dependent steps skip on failure.
-   Verify the actual integration result and deployed migration/function definitions. Do not run
-   out-of-band `db push` from an unmerged branch. The previous handler can still insert receipts
-   during the deployment interval, but they become unknown; reconcile those deliveries. Deploying
-   the new handler first fails closed because the new RPCs are absent. Per-PR Supabase previews are
-   disabled in this repository; a skipped preview check does not verify a database deployment.
-5. Test signed requests in an approved isolated Stripe/Supabase environment. Local mocked-service
-   checks are not authenticated Stripe or production acceptance. Observe `in_progress`, unknown
-   receipts, processing errors and lease recovery after rollout.
-6. The existing cleanup job now deletes only completed/terminal receipts older than 30 days from
-   completion, using a partial completion-time index for resolved receipts. Unresolved receipts remain available for investigation. Alert and disposition them;
-   growth is an operational signal, not permission to replay them automatically.
+For a failed delivery, start with [receipt reconciliation](#receipt-reconciliation).
+Use the [original rollout checklist](https://github.com/tarkovtracker-org/TarkovTracker/blob/cc17517efef063c8970308a0cbc38fbcb45064f2/docs/stripe-webhook-recovery.md#rollout-and-recovery)
+when reviewing the initial migration or a mixed-version deployment.
+
+### Deployment safeguards
+
+Before changing production, obtain explicit approval and replay the change in isolation.
+Verify the target, migration ledger, trigger coverage and grants. Only `service_role` can
+execute `claim_stripe_event(text,text)` and `finish_stripe_event(text,uuid,text)`.
+Keep the private fencing helpers inaccessible to clients.
+
+Deploy migrations before dependent handlers through the approved integration. Verify the
+installed definitions and active handler revision. A skipped preview cannot confirm deployment.
+Never run an out-of-band `db push` from an unmerged branch. Test signed requests in an
+approved isolated environment and check lease recovery and processing errors.
+
+The initial ledger migration stops if any row in `public.supporters` matches
+`type = 'one_time' AND expires_at IS NOT NULL`. Reconcile those rows against Stripe evidence
+with explicit production write approval before retrying.
+Do not infer PaymentIntent identity from a timestamp or grant a second period. Reconcile
+unknown receipts from mixed-version deployments before attempting a replay.
+
+### Receipt retention
+
+Cleanup removes completed or terminal receipts 30 days after completion. Investigate growth
+in unresolved receipts. Their age alone never authorizes replay.
+
+### Receipt reconciliation
 
 For each unknown historical receipt, obtain its Stripe event and delivery evidence and inspect
 current supporter/chargeback state. Record the event ID, evidence, reviewer and disposition in the
@@ -155,17 +154,17 @@ Recovery tooling that completes an event must use the current header. The read-o
 `supporter_entitlements` view projects prepaid access after subscription grace expires,
 including when no further Stripe event arrives; its underlying supporter RLS still applies.
 
-The legacy production API gateway mirrors the entitlement reader from
+The public API gateway mirrors the entitlement reader from
 [TarkovTracker-API PR #4](https://github.com/tarkovtracker-org/TarkovTracker-API/pull/4)
 (commit `92f53ece02d7ab75b83d5745e60d2f113d812fdf`). It bounds paid-tier cache lifetime at
 entitlement expiry, normalizes the Supabase base URL and rejects non-HTTPS bases before sending
 service-role headers. Only a missing-view `404/PGRST205` permits the existing table read during
-schema rollout. The progress-contracts release remains v0.1.0; no pure rules changed.
+schema rollout. That change used progress-contracts v0.1.0 and left the pure rules unchanged.
 
 Only the gateway tolerates the schema being absent. The browser `useSupporter` read selects the new
 `one_time_*` columns from `supporters`, and `discord-role-sync` reads `supporter_entitlements`.
-The Supabase integration deploys changed Edge Functions only after the migration step (step 4
-above), but the Cloudflare Pages build is ordered independently of both. After merge, confirm the
+The Supabase integration deploys changed Edge Functions only after migrations.
+Cloudflare Pages builds independently. After merge, confirm the
 migration applied (`Supabase Preview` on the merge commit and `supabase migration list --linked`)
 before treating browser supporter-status read errors as a regression.
 
