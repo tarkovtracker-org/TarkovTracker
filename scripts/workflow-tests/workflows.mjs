@@ -4,7 +4,8 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, matchesGlob, resolve } from 'node:path';
 import { test } from 'node:test';
-import { classifyPaths, fullJobs } from '../ci/validation-plan.mjs';
+import { aggregateResults, classifyPaths, fullJobs } from '../ci/validation-plan.mjs';
+import { FULL_VALIDATION_JOBS } from '../preview/queue-reuse.mjs';
 import { fixture } from './helpers/automation-fixture.mjs';
 import { jobBlock, workflowEvent, workflowStep } from './helpers/workflow-blocks.mjs';
 const read = (path) => readFileSync(path, 'utf8');
@@ -364,7 +365,11 @@ test('CI job-level full gates match the classifier manifest', () => {
     ),
   ];
   const gated = jobs
-    .filter((match) => /^ {4}if: needs.changes.outputs.full == 'true'$/m.test(match[2]))
+    .filter((match) =>
+      /^ {4}if: needs.changes.outputs.full == 'true'(?: && needs\.changes\.outputs\.main_evidence == '')?$/m.test(
+        match[2]
+      )
+    )
     .map((match) => match[1]);
   const reduced = classifyPaths(['README.md']).jobs;
   const alphabetical = (left, right) => left.localeCompare(right);
@@ -374,7 +379,10 @@ test('CI job-level full gates match the classifier manifest', () => {
     .toSorted(alphabetical);
   assert.deepEqual(gated.toSorted(alphabetical), expected);
   const database = jobs.find((match) => match[1] === 'supabase-db')[2];
-  assert.match(database, /^ {4}if: needs\.changes\.outputs\.supabase_db != 'false'$/m);
+  assert.match(
+    database,
+    /^ {4}if: needs\.changes\.outputs\.supabase_db != 'false' && needs\.changes\.outputs\.main_evidence == ''$/m
+  );
   assert.match(
     jobBlock(read('.github/workflows/ci.yml'), 'changes'),
     /supabase_db: \$\{\{ steps\.plan\.outputs\.supabase_db \}\}/
@@ -705,4 +713,139 @@ test('Dependabot gate judges only the latest run of each check, not superseded c
     'CI Result|15368': 'failure',
     'CI Result|999': 'success',
   });
+});
+// Main push validation may reuse one fully validated queue commit.
+const skipped = ['fallow', 'typecheck', 'lint-format', 'supabase-db', 'workers'];
+const plan = classifyPaths(['app/a.ts'], { forceFull: true });
+function outcomes() {
+  return Object.fromEntries(
+    ['changes', ...plan.jobs].map((job) => [
+      job,
+      { result: skipped.includes(job) ? 'skipped' : 'success' },
+    ])
+  );
+}
+test('only independently confirmed main pushes may reuse the exact set of queue jobs', () => {
+  const result = outcomes();
+  assert.deepEqual(aggregateResults(plan, result, 'push', undefined, true), []);
+  for (const event of ['push', 'merge_group', 'pull_request', 'workflow_dispatch']) {
+    assert.ok(aggregateResults(plan, result, event, undefined, event !== 'push').length);
+  }
+  for (const name of Object.keys(result)) {
+    const changed = {
+      ...result,
+      [name]: { result: skipped.includes(name) ? 'failure' : 'skipped' },
+    };
+    assert.ok(aggregateResults(plan, changed, 'push', undefined, true).length, name);
+  }
+});
+test('workflow suppresses exactly the covered jobs and verifies the evidence again', () => {
+  const yaml = read('.github/workflows/ci.yml');
+  const gated = plan.jobs.filter((job) =>
+    jobBlock(yaml, job).includes("needs.changes.outputs.main_evidence == ''")
+  );
+  assert.deepEqual(gated.sort(), [...skipped].sort());
+  assert.match(
+    jobBlock(yaml, 'changes'),
+    /main_evidence: \$\{\{ steps\.main\.outputs\.evidence \}\}/
+  );
+  assert.match(
+    jobBlock(yaml, 'ci-result'),
+    /MAIN_EVIDENCE: \$\{\{ steps\.confirm\.outputs\.evidence \}\}/
+  );
+});
+const sha = 'a'.repeat(40),
+  before = 'b'.repeat(40);
+function mainPushFixture() {
+  const repository = { full_name: 'org/project' };
+  const context = {
+    repo: { owner: 'org', repo: 'project' },
+    eventName: 'push',
+    ref: 'refs/heads/main',
+    sha,
+    payload: { before, after: sha, forced: false, created: false, deleted: false },
+  };
+  const run = {
+    id: 42,
+    run_attempt: 1,
+    head_sha: sha,
+    head_branch: 'gh-readonly-queue/main/pr-123-' + before,
+    path: '.github/workflows/ci.yml',
+    event: 'merge_group',
+    repository,
+    head_repository: repository,
+    status: 'completed',
+    conclusion: 'success',
+  };
+  const jobs = [
+    ...FULL_VALIDATION_JOBS,
+    'Security / CodeQL',
+    'Security / Security Scan',
+    'Validation plan',
+  ].map((name) => ({
+    name,
+    run_id: 42,
+    run_attempt: 1,
+    head_sha: sha,
+    status: 'completed',
+    conclusion: 'success',
+  }));
+  const github = {
+    rest: {
+      actions: {
+        listWorkflowRuns: async () => ({ data: { total_count: 1, workflow_runs: [run] } }),
+        listJobsForWorkflowRunAttempt: 'jobs',
+      },
+    },
+    paginate: async () => jobs,
+  };
+  return { github, context, run, jobs };
+}
+test('queue evidence is bound to repository, workflow, revisions, successful attempt and every job', async () => {
+  const { mainEvidence } = await import('../preview/main-reuse.mjs');
+  assert.equal(await mainEvidence(mainPushFixture()), '42:1');
+  for (const mutate of [
+    (f) => (f.context.eventName = 'workflow_dispatch'),
+    (f) => (f.context.ref = 'refs/heads/topic'),
+    (f) => (f.context.payload.forced = true),
+    (f) => (f.context.payload.before = sha),
+    (f) => (f.run.event = 'pull_request'),
+    (f) => (f.run.head_repository = { full_name: 'fork/project' }),
+    (f) => (f.run.head_sha = before),
+    (f) => (f.run.conclusion = 'failure'),
+    (f) => (f.run.path = 'other.yml'),
+    (f) => f.run.run_attempt++,
+    (f) => f.jobs.pop(),
+    (f) => f.jobs.push(f.jobs[0]),
+    (f) => f.jobs[0].run_id++,
+    (f) => (f.jobs[0].head_sha = before),
+    (f) =>
+      (f.github.rest.actions.listWorkflowRuns = async () => ({
+        data: { total_count: 2, workflow_runs: [f.run] },
+      })),
+    ...mainPushFixture().jobs.map((_, i) => (f) => (f.jobs[i].conclusion = 'skipped')),
+  ]) {
+    const f = mainPushFixture();
+    mutate(f);
+    assert.equal(await mainEvidence(f), '', String(mutate));
+  }
+});
+test('the aggregate rejects a superseded attempt and lookup errors select a full run', async () => {
+  const { selectEvidence, confirmEvidence } = await import('../preview/main-reuse.mjs');
+  const f = mainPushFixture();
+  const outputs = [];
+  f.core = { info() {}, warning() {}, setOutput: (key, value) => outputs.push([key, value]) };
+  await selectEvidence(f);
+  await confirmEvidence(f, '42:1');
+  assert.deepEqual(outputs, [
+    ['evidence', '42:1'],
+    ['evidence', '42:1'],
+  ]);
+  await assert.rejects(confirmEvidence(f, '42:2'), /evidence changed/);
+  f.github.paginate = async () => {
+    throw new Error('quota');
+  };
+  await selectEvidence(f);
+  assert.equal(outputs.length, 2);
+  await assert.rejects(confirmEvidence(f, '42:1'), /quota/);
 });

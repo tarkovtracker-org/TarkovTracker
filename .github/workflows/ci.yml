@@ -25,6 +25,7 @@ jobs:
       pull-requests: read
       statuses: read
     outputs:
+      main_evidence: ${{ steps.main.outputs.evidence }}
       plan: ${{ steps.plan.outputs.plan }}
       full: ${{ steps.plan.outputs.full }}
       supabase_db: ${{ steps.plan.outputs.supabase_db }}
@@ -66,6 +67,14 @@ jobs:
             }
             const { reportQueueReuse } = await import(policy);
             await reportQueueReuse({ github, context, core });
+      - name: Find full queue validation for this main commit
+        id: main
+        if: github.event_name == 'push'
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const { selectEvidence } = await import(`${process.env.GITHUB_WORKSPACE}/scripts/preview/main-reuse.mjs`);
+            await selectEvidence({ github, context, core });
       - name: Classify changes
         id: plan
         env:
@@ -92,7 +101,7 @@ jobs:
           node scripts/ci/validate-changes.mjs "${args[@]}"
   fallow:
     needs: changes
-    if: needs.changes.outputs.full == 'true'
+    if: needs.changes.outputs.full == 'true' && needs.changes.outputs.main_evidence == ''
     name: Fallow audit
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -126,6 +135,7 @@ jobs:
         run: pnpm run lint:fallow --base "$FALLOW_BASE"
   lint-format:
     needs: changes
+    if: needs.changes.outputs.main_evidence == ''
     name: Lint & Format
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -193,7 +203,7 @@ jobs:
           "$RUNNER_TEMP/zizmor" --no-progress --min-severity low .github/
   typecheck:
     needs: changes
-    if: needs.changes.outputs.full == 'true'
+    if: needs.changes.outputs.full == 'true' && needs.changes.outputs.main_evidence == ''
     name: Type Check
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -339,7 +349,7 @@ jobs:
           retention-days: 7
   supabase-db:
     needs: changes
-    if: needs.changes.outputs.supabase_db != 'false'
+    if: needs.changes.outputs.supabase_db != 'false' && needs.changes.outputs.main_evidence == ''
     name: Supabase DB
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -374,7 +384,7 @@ jobs:
         run: node scripts/checks/check-systems-drift.mjs
   workers:
     needs: changes
-    if: needs.changes.outputs.full == 'true'
+    if: needs.changes.outputs.full == 'true' && needs.changes.outputs.main_evidence == ''
     name: Workers
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -411,6 +421,7 @@ jobs:
       queue: max
       cancel-in-progress: false
     permissions:
+      actions: read
       contents: read
       pull-requests: read
       statuses: write
@@ -442,9 +453,20 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
           node-version-file: .nvmrc
+      - name: Recheck the exact queue attempt before accepting skipped jobs
+        if: github.event_name == 'push' && needs.changes.outputs.main_evidence != ''
+        id: confirm
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          EXPECTED_QUEUE_RUN: ${{ needs.changes.outputs.main_evidence }}
+        with:
+          script: |
+            const { confirmEvidence } = await import(`${process.env.GITHUB_WORKSPACE}/scripts/preview/main-reuse.mjs`);
+            await confirmEvidence({ github, context, core }, process.env.EXPECTED_QUEUE_RUN);
       - name: Require all selected jobs to succeed
         id: validation
         env:
+          MAIN_EVIDENCE: ${{ steps.confirm.outputs.evidence }}
           VALIDATION_PLAN: ${{ needs.changes.outputs.plan }}
           CI_NEEDS: ${{ toJSON(needs) }}
         run: node scripts/ci/check-ci-result.mjs
