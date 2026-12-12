@@ -16,9 +16,7 @@
           : $t('page.traders.reputation_met', { level: targetLevel })
       }}
     </p>
-    <p v-if="!metadataStore.tasksRewardsHydrated" class="text-surface-400 text-sm">
-      {{ $t('page.traders.loading') }}
-    </p>
+    <TraderRewardStatus v-if="!ready" />
     <p v-else-if="!rewards.length" class="text-surface-400 text-sm">
       {{ $t('page.traders.empty') }}
     </p>
@@ -28,7 +26,7 @@
       </li>
     </ul>
     <UButton
-      v-if="metadataStore.tasksRewardsHydrated && rewards.length > previewCount"
+      v-if="ready && rewards.length > previewCount"
       class="mt-2"
       variant="ghost"
       color="neutral"
@@ -38,7 +36,7 @@
     >
       {{
         expanded
-          ? $t('common.show_less')
+          ? $t('page.tasks.requirements.show_less')
           : $t('page.traders.reputation_show_more', { count: rewards.length - previewCount })
       }}
     </UButton>
@@ -64,6 +62,11 @@
     progressStore,
     tarkovStore,
   });
+  const ready = computed(
+    () =>
+      metadataStore.tasksRewardsHydrated &&
+      metadataStore.tasksRewardsGameMode === tarkovStore.getCurrentGameMode()
+  );
   const previewCount = 4;
   const expanded = ref(false);
   watch(

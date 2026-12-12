@@ -42,9 +42,7 @@
     <p v-else-if="showEmpty" class="text-surface-300 text-sm" role="status">
       {{ $t(emptyMessage) }}
     </p>
-    <p v-if="rewardsPending" class="text-surface-300 text-sm" role="status">
-      {{ $t('page.traders.unlocks.rewards_loading') }}
-    </p>
+    <TraderRewardStatus v-if="rewardsPending" />
     <div v-if="groups.length" class="grid items-start gap-3 sm:grid-cols-2">
       <TraderUnlockGroupCard
         v-for="group in groups"

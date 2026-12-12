@@ -328,9 +328,11 @@ describe('metadata task readiness ownership', () => {
     fetchMock.mockRejectedValueOnce(new Error('rewards offline'));
     await store.fetchTaskRewardsData();
     expect(store.tasksRewardsHydrated).toBe(false);
+    expect(store.tasksRewardsError?.message).toBe('rewards offline');
     const staleResponse = createDeferred<object>();
     fetchMock.mockReturnValueOnce(staleResponse.promise);
     const staleRequest = store.fetchTaskRewardsData();
+    expect(store.tasksRewardsError).toBeNull();
     await flushPromises();
     store.languageCode = 'fr';
     staleResponse.resolve({ data: { tasks: [] } });

@@ -200,7 +200,7 @@ type FetchCacheConfig<T> = {
   queryParams?: Record<string, string>;
   cacheTTL: number;
   loadingKey?: 'loading' | 'tasksObjectivesPending' | `${DatasetStatus}Loading`;
-  errorKey?: 'error' | 'tasksObjectivesError' | `${DatasetStatus}Error`;
+  errorKey?: 'error' | 'tasksObjectivesError' | 'tasksRewardsError' | `${DatasetStatus}Error`;
   processData: (data: T, response?: FetchSuccess<T>) => void;
   onEmpty?: () => void;
   logName: string;

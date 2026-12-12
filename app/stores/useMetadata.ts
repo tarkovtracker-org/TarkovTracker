@@ -289,6 +289,7 @@ interface MetadataState {
   editionsLoading: boolean;
   error: Error | null;
   tasksObjectivesError: Error | null;
+  tasksRewardsError: Error | null;
   hideoutError: Error | null;
   itemsError: Error | null;
   mapSpawnsError: Error | null;
@@ -652,6 +653,7 @@ export const useMetadataStore = defineStore('metadata', {
     editionsLoading: false,
     error: null,
     tasksObjectivesError: null,
+    tasksRewardsError: null,
     hideoutError: null,
     itemsError: null,
     mapSpawnsError: null,
@@ -1669,6 +1671,7 @@ export const useMetadataStore = defineStore('metadata', {
       });
       this.tasksObjectivesPending = (data.tasks?.length ?? 0) > 0;
       this.tasksObjectivesError = null;
+      this.tasksRewardsError = null;
       this.tasksObjectivesHydrated = false;
       this.tasksRewardsHydrated = false;
       this.tasksRewardsGameMode = null;
@@ -2216,6 +2219,7 @@ export const useMetadataStore = defineStore('metadata', {
       getPromiseStore(this).taskCatalogEpoch += 1;
       this.tasksObjectivesPending = false;
       this.tasksObjectivesError = null;
+      this.tasksRewardsError = null;
       this.tasksObjectivesHydrated = false;
       this.tasksRewardsHydrated = false;
       this.tasksRewardsGameMode = null;
