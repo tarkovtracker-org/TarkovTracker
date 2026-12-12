@@ -3902,5 +3902,16 @@
         "description": "Plan a Season 2 UNTAR Control build with provisional perks, drawbacks, and a live point calculator."
       }
     }
+  },
+  "pwa": {
+    "update_title": "Update available",
+    "update_description": "A newer version of TarkovTracker is ready. Reload to use it.",
+    "update_unsaved_title": "Update ready — unsaved progress",
+    "update_unsaved_description": "This tab has unsaved in-memory changes. Retry saving or export a backup before reloading.",
+    "reload_action": "Reload to update",
+    "review_backup_link": "Review in {section}",
+    "install_title": "Install app",
+    "install_hint": "Install TarkovTracker as a standalone app for quick second-monitor and mobile access.",
+    "install_button": "Install App"
   }
 }

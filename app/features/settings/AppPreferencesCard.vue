@@ -128,6 +128,29 @@
           </div>
           <USwitch v-model="useAntifandom" class="shrink-0" :aria-labelledby="antifandomLabelId" />
         </div>
+        <template v-if="canInstall">
+          <USeparator />
+          <div class="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
+            <div class="space-y-1">
+              <p class="text-surface-200 text-sm font-semibold">
+                {{ $t('pwa.install_title') }}
+              </p>
+              <p class="text-surface-400 text-sm">
+                {{ $t('pwa.install_hint') }}
+              </p>
+            </div>
+            <UButton
+              color="primary"
+              variant="soft"
+              size="sm"
+              icon="i-mdi-download"
+              data-testid="pwa-install-button"
+              @click="promptInstall"
+            >
+              {{ $t('pwa.install_button') }}
+            </UButton>
+          </div>
+        </template>
       </div>
     </template>
   </GenericCard>
@@ -135,12 +158,14 @@
 <script setup lang="ts">
   import GenericCard from '@/components/ui/GenericCard.vue';
   import { useLocaleSwitch } from '@/composables/useLocaleSwitch';
+  import { usePwa } from '@/composables/usePwa';
   import { useTheme } from '@/composables/useTheme';
   import { usePreferencesStore } from '@/stores/usePreferences';
   import { getLocaleNativeName } from '@/utils/locales';
   import type { SupabaseUser } from '@/types/supabase-plugin';
   import type { ThemeMode } from '@/utils/theme';
   const { t } = useI18n({ useScope: 'global' });
+  const { canInstall, promptInstall } = usePwa();
   const { themeMode, setThemeMode } = useTheme();
   const { locale, availableLocales, pending, status, isDisabled, selectLocale } = useLocaleSwitch();
   const handleLocaleChange = async (event: Event) => {
