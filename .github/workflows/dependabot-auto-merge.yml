@@ -183,7 +183,7 @@ jobs:
             # a newer event on the same head and are not independent merge requirements.
             check_filter='.check_runs | map(select(.name != "Auto-merge safe Dependabot PR" and .name != "Refresh preview state" and .name != "Plan preview" and .name != "Deploy preview" and .name != "Preview smoke tests" and .name != "Publish preview result"))'
             if [ "$MAIN_MERGE_MODE" != strict ]; then
-              check_filter+=' | map(select(.app.id != 15368 or (.name != "Filter admission event" and .name != "Review admission controller")))'
+              check_filter+=' | map(select(.app.id != 15368 or (.name != "Filter admission event" and .name != "Review admission controller" and .name != "Record unstarted review admission")))'
             fi
             # Rebases and edits re-run checks on the same head, leaving the superseded run behind
             # as `cancelled`. Like GitHub's required-check evaluation, judge only the latest run

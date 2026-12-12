@@ -3214,7 +3214,7 @@ function assertAdmissionSecurity(workflow) {
     'pull-requests: read',
   ]);
   assert.match(filter, /ref: main/);
-  assert.match(filter, /filterAdmission\(\{ github, context \}\)/);
+  assert.match(filter, /admissionPreflight\(\{ github, context \}\)/);
 }
 function assertOldAdmissionMapGuard(name, changed) {
   if (name !== 'admission') return;
@@ -3533,8 +3533,8 @@ test('Cubic guard mutations expose unknown peer names, JWT, 0.x, PR reuse and an
 test('Cubic prefilter mutations cannot silently admit quoted commands or failed signals', async () => {
   const comments = await importMutationSource(
     'review-admission.mjs',
-    'return relevantPrComment(context.payload);',
-    'return true;'
+    "context.eventName !== 'issue_comment' || relevantPrComment(context.payload)",
+    'true'
   );
   const context = {
     eventName: 'issue_comment',
@@ -3544,7 +3544,7 @@ test('Cubic prefilter mutations cannot silently admit quoted commands or failed 
   assert.equal(await comments.filterAdmission({ context }), true);
   const signals = await importMutationSource(
     'review-admission.mjs',
-    "if (context.payload.workflow_run.conclusion !== 'success') return false;",
+    "if (context.payload.workflow_run.conclusion !== 'success') return { relevant: false };",
     ''
   );
   const f = signalFixture();

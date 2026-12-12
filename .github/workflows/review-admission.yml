@@ -1,7 +1,7 @@
 name: Review Admission
 # Display-only candidate locator; never used to authorize or trigger release promotion.
 # Provider-suite signals run on main, so their candidate remains unscoped in the title.
-run-name: Review Admission ${{ github.event.pull_request.head.ref || (github.event.workflow_run.event == 'check_suite' && 'unscoped') || github.event.workflow_run.head_branch || 'unscoped' }}
+run-name: Review Admission ${{ (github.event_name == 'workflow_dispatch' && inputs.recovery && format('recovery PR {0}', inputs.pull_request)) || github.event.pull_request.head.ref || (github.event.workflow_run.event == 'check_suite' && 'unscoped') || github.event.workflow_run.head_branch || 'unscoped' }}
 # Only trusted events publish. Candidate review/queue events use the separate read-only signal.
 on:
   pull_request_target:
@@ -18,6 +18,10 @@ on:
         description: Pull request number to recheck
         required: true
         type: string
+      recovery:
+        description: Identify a recovery dispatch in Actions
+        default: false
+        type: boolean
 permissions: {}
 jobs:
   filter:
@@ -46,6 +50,7 @@ jobs:
       pull-requests: read
     outputs:
       relevant: ${{ steps.filter.outputs.relevant }}
+      pull_request: ${{ steps.filter.outputs.pull_request }}
     steps:
       - name: Checkout trusted event filter
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -57,10 +62,11 @@ jobs:
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
-            const { filterAdmission } = await import(`${process.env.GITHUB_WORKSPACE}/scripts/ci/review-admission.mjs`);
-            const relevant = await filterAdmission({ github, context });
-            core.info(`Admission preflight source=${context.payload.workflow_run?.id ?? context.runId} attempt=${context.payload.workflow_run?.run_attempt ?? process.env.GITHUB_RUN_ATTEMPT} relevant=${relevant}`);
+            const { admissionPreflight } = await import(`${process.env.GITHUB_WORKSPACE}/scripts/ci/review-admission.mjs`);
+            const { relevant, number } = await admissionPreflight({ github, context });
+            core.info(`Admission preflight source=${context.payload.workflow_run?.id ?? context.runId} attempt=${context.payload.workflow_run?.run_attempt ?? process.env.GITHUB_RUN_ATTEMPT} event=${context.payload.workflow_run?.event ?? context.eventName} relevant=${relevant}`);
             core.setOutput('relevant', String(relevant));
+            if (Number.isSafeInteger(number) && number > 0) core.setOutput('pull_request', String(number));
   admission:
     name: Review admission controller
     outputs:
@@ -145,6 +151,42 @@ jobs:
             const releasePromotion = await publishReviewScope({ github: publisher, context, head: process.env.ADMISSION_SHA, queued: process.env.QUEUE_SHA });
             core.setOutput('release_promotion', String(releasePromotion));
             core.setOutput('admission_run_attempt', process.env.GITHUB_RUN_ATTEMPT);
+  record-recovery:
+    name: Record unstarted review admission
+    needs: [filter, admission]
+    if: >-
+      !cancelled() && needs.admission.result == 'failure' &&
+      needs.filter.outputs.pull_request != '' &&
+      (github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Checkout trusted recovery policy
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Check whether the admission job reached a runner
+        id: record
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          RECOVERY_PR: ${{ needs.filter.outputs.pull_request }}
+        with:
+          script: |
+            const { recordDroppedAdmission } = await import(`${process.env.GITHUB_WORKSPACE}/scripts/ci/review-admission-recovery.mjs`);
+            await recordDroppedAdmission({ github, context, core, number: Number(process.env.RECOVERY_PR), attempt: Number(process.env.GITHUB_RUN_ATTEMPT) });
+      - name: Save recovery marker
+        if: steps.record.outputs.marker != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.record.outputs.marker }}
+          path: review-admission-recovery.json
+          if-no-files-found: error
+          retention-days: 1
+          overwrite: true
   request-promotion:
     name: Request reviewed release promotion
     needs: admission

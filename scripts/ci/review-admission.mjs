@@ -484,17 +484,20 @@ export function relevantComment(payload) {
 function relevantPrComment(payload) {
   return Boolean(payload.issue?.pull_request) && relevantComment(payload);
 }
-async function successfulSignal(github, context) {
-  if (context.payload.workflow_run.conclusion !== 'success') return false;
+async function signalPreflight(github, context) {
+  if (context.payload.workflow_run.conclusion !== 'success') return { relevant: false };
   const signal = await requireSignal(github, context);
-  // Authenticate the target before joining the global publication queue. This only discards
-  // signals already proven obsolete by the publisher; ambiguity and API errors still throw.
-  return !obsoleteSignalNotice(await targets(github, context, signal));
+  const selected = await targets(github, context, signal);
+  if (obsoleteSignalNotice(selected)) return { relevant: false };
+  return { relevant: true, number: selected[0].number };
 }
-export async function filterAdmission({ github, context }) {
-  if (context.eventName === 'issue_comment') return relevantPrComment(context.payload);
-  if (context.eventName === 'workflow_run') return successfulSignal(github, context);
-  return true;
+export async function admissionPreflight({ github, context }) {
+  if (context.eventName === 'workflow_run') return signalPreflight(github, context);
+  const relevant = context.eventName !== 'issue_comment' || relevantPrComment(context.payload);
+  return { relevant, number: relevant ? directNumber(context.payload) : undefined };
+}
+export async function filterAdmission(input) {
+  return (await admissionPreflight(input)).relevant;
 }
 function obsoleteSignalNotice(selected) {
   if (selected === null) {

@@ -227,6 +227,25 @@ workflow-file change requires manual review, including changes to permissions, t
 Action updates additionally require repository or organization allowlist verification when they
 introduce a new pinned SHA.
 
+### Review Admission recovery (`review-admission-recovery.yml`)
+
+When the controller fails before GitHub assigns a runner or starts any steps, the admission
+workflow records a marker for the PR identified by its trusted filter. An admission decision
+that ran and held a PR is handled by the normal review workflow.
+
+Recovery runs every 15 minutes and defers while the admission workflow has at least 20 active
+runs. It searches all matching artifact pages for markers from the last six hours. Each sweep
+checks a rotating batch of up to 25 open PRs targeting `main` and requests at most four fresh
+evaluations. A newer in-flight recovery or a successful controller job for the same PR covers
+that marker, even if release promotion fails afterward. Additional eligible PRs in the batch are
+reported in the run log and stay eligible for a later sweep. An operator can dispatch
+`review-admission.yml` on `main` with the PR number
+if a marker expired or never got recorded.
+
+Only the existing controller can publish Review Admission. A recovery uses the current PR, its
+current queue entry and live review evidence, including withdrawals and changes to the head.
+Recovery dispatches carry only a PR number and a display flag.
+
 ### Stale (`stale.yml`)
 
 **Trigger:** Daily schedule
