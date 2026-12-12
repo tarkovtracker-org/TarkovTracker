@@ -23,13 +23,39 @@ import {
   isTaskFailed,
 } from '@/utils/taskStatus';
 import type { UserProgressData, UserState } from '@/stores/progressState';
-import type { GameEdition, Task } from '@/types/tarkov';
+import type { GameEdition, HideoutStation, Task } from '@/types/tarkov';
 import type { Store } from 'pinia';
 function getGameModeData(store: Store<string, UserState> | undefined): UserProgressData {
   if (!store) return createDefaultOwnedProgressData();
   const currentGameMode = store.$state.currentGameMode;
   const modeData = store.$state[currentGameMode];
   return modeData ?? createDefaultOwnedProgressData();
+}
+function completedHideoutLevel(station: HideoutStation, data: UserProgressData): number {
+  if (!Array.isArray(station.levels)) return 0;
+  const modules = data?.hideoutModules ?? {};
+  return station.levels.reduce((highest, level) => {
+    if (!level?.id || typeof level.level !== 'number') return highest;
+    return modules[level.id]?.complete ? Math.max(highest, level.level) : highest;
+  }, 0);
+}
+function cappedEditionLevel(defaultLevel: number, maximum: number, completed: number): number {
+  const effective = Math.min(defaultLevel, maximum);
+  return effective === maximum ? maximum : Math.max(effective, completed);
+}
+function stationDisplayLevel(
+  station: HideoutStation,
+  data: UserProgressData,
+  edition: GameEdition | undefined
+): number {
+  const completed = completedHideoutLevel(station, data);
+  const withDefault = (level?: number | null) =>
+    cappedEditionLevel(level ?? 0, station.levels?.length || 0, completed);
+  if (station.normalizedName === SPECIAL_STATIONS.STASH)
+    return withDefault(edition?.defaultStashLevel);
+  if (station.normalizedName === SPECIAL_STATIONS.CULTIST_CIRCLE)
+    return withDefault(edition?.defaultCultistCircleLevel);
+  return completed;
 }
 const createTaskAvailabilityTeamData = (
   store: Store<string, UserState>,
@@ -291,69 +317,23 @@ export const useProgressStore = defineStore('progress', () => {
       return {};
     }
     const teamIds = Object.keys(visibleTeamStores.value);
-    // Performance optimization: Pre-cache team data and edition info once
-    const teamDataCache = new Map<
-      string,
-      {
-        data: UserProgressData;
-        edition: GameEdition | undefined;
-        gameEditionVersion: number;
-      }
-    >();
-    for (const teamId of teamIds) {
+    const teamDataCache = teamIds.map((teamId) => {
       const store = visibleTeamStores.value[teamId];
-      const currentData = getGameModeData(store);
       const gameEditionVersion = store?.$state.gameEdition ?? 0;
-      const edition = gameEditionData.value.find((e) => e.value === gameEditionVersion);
-      teamDataCache.set(teamId, {
-        data: currentData,
-        edition,
-        gameEditionVersion,
-      });
-    }
-    // Iterate with cached data
+      return {
+        teamId,
+        data: getGameModeData(store),
+        edition: gameEditionData.value.find((edition) => edition.value === gameEditionVersion),
+      };
+    });
     for (const station of metadataStore.hideoutStations) {
       if (!station || !station.id) continue;
-      levels[station.id] = {};
-      const isStash = station.normalizedName === SPECIAL_STATIONS.STASH;
-      const isCultist = station.normalizedName === SPECIAL_STATIONS.CULTIST_CIRCLE;
-      const maxLevel = station.levels?.length || 0;
-      for (const teamId of teamIds) {
-        const cached = teamDataCache.get(teamId)!;
-        const modulesState = cached.data?.hideoutModules ?? {};
-        let maxManuallyCompletedLevel = 0;
-        if (station.levels && Array.isArray(station.levels)) {
-          for (const lvl of station.levels) {
-            if (lvl && lvl.id && modulesState[lvl.id]?.complete && typeof lvl.level === 'number') {
-              maxManuallyCompletedLevel = Math.max(maxManuallyCompletedLevel, lvl.level);
-            }
-          }
-        }
-        let currentStationDisplayLevel;
-        if (isStash) {
-          const defaultStashFromEdition = cached.edition?.defaultStashLevel ?? 0;
-          const effectiveStashLevel = Math.min(defaultStashFromEdition, maxLevel);
-          if (effectiveStashLevel === maxLevel) {
-            currentStationDisplayLevel = maxLevel;
-          } else {
-            currentStationDisplayLevel = Math.max(effectiveStashLevel, maxManuallyCompletedLevel);
-          }
-        } else if (isCultist) {
-          const defaultCultistCircleFromEdition = cached.edition?.defaultCultistCircleLevel ?? 0;
-          const effectiveCultistCircleLevel = Math.min(defaultCultistCircleFromEdition, maxLevel);
-          if (effectiveCultistCircleLevel === maxLevel) {
-            currentStationDisplayLevel = maxLevel;
-          } else {
-            currentStationDisplayLevel = Math.max(
-              effectiveCultistCircleLevel,
-              maxManuallyCompletedLevel
-            );
-          }
-        } else {
-          currentStationDisplayLevel = maxManuallyCompletedLevel;
-        }
-        levels[station.id]![teamId] = currentStationDisplayLevel;
-      }
+      levels[station.id] = Object.fromEntries(
+        teamDataCache.map(({ teamId, data, edition }) => [
+          teamId,
+          stationDisplayLevel(station, data, edition),
+        ])
+      );
     }
     perfEnd(perfTimer, { stations: metadataStore.hideoutStations.length });
     return levels;

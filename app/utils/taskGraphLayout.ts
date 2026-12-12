@@ -230,6 +230,41 @@ function compactLayer(
     xPositions.set(id, clampedX);
   }
 }
+function graphAdjacency(nodeIds: string[], edges: Edge[]) {
+  const children = new Map(nodeIds.map((id) => [id, [] as string[]]));
+  const parents = new Map(nodeIds.map((id) => [id, [] as string[]]));
+  for (const edge of edges) {
+    if (!children.has(edge.source) || !parents.has(edge.target)) continue;
+    children.get(edge.source)!.push(edge.target);
+    parents.get(edge.target)!.push(edge.source);
+  }
+  return { children, parents };
+}
+function graphLayerBuckets(layers: Map<string, number>): Map<number, string[]> {
+  const buckets = new Map<number, string[]>();
+  const maximum = Math.max(...layers.values(), 0);
+  for (let i = 0; i <= maximum; i++) buckets.set(i, []);
+  for (const [id, layer] of layers) buckets.get(layer)!.push(id);
+  return buckets;
+}
+function positionedNeighbors(
+  adjacency: Map<string, string[]>,
+  id: string,
+  xPositions: Map<string, number>
+): string[] {
+  return (adjacency.get(id) ?? []).filter((neighbor) => xPositions.has(neighbor));
+}
+function placeGraphLayer(
+  ids: string[],
+  xPositions: Map<string, number>,
+  sortAdjacent: (id: string) => string[],
+  placeAdjacent: (id: string) => string[],
+  dummySet: Set<string>
+): void {
+  const sorted = barycenterSort(ids, xPositions, sortAdjacent);
+  const placed = placeLayerNodes(sorted, xPositions, placeAdjacent, dummySet);
+  for (const [id, x] of placed) xPositions.set(id, x);
+}
 export function layoutTaskGraph(
   nodes: Node[],
   edges: Edge[],
@@ -237,69 +272,38 @@ export function layoutTaskGraph(
 ): Node[] {
   if (!nodes.length) return [];
   const nodeIds = nodes.map((n) => n.id);
-  const children = new Map<string, string[]>();
-  const parents = new Map<string, string[]>();
-  const nodeSet = new Set(nodeIds);
-  for (const id of nodeIds) {
-    children.set(id, []);
-    parents.set(id, []);
-  }
-  for (const edge of edges) {
-    if (!nodeSet.has(edge.source) || !nodeSet.has(edge.target)) continue;
-    children.get(edge.source)!.push(edge.target);
-    parents.get(edge.target)!.push(edge.source);
-  }
+  const { children, parents } = graphAdjacency(nodeIds, edges);
   const layers = assignLayers(nodeIds, children, parents);
-  const maxLayer = Math.max(...layers.values(), 0);
-  const layerBuckets = new Map<number, string[]>();
-  for (let i = 0; i <= maxLayer; i++) layerBuckets.set(i, []);
-  for (const [id, layer] of layers) {
-    layerBuckets.get(layer)!.push(id);
-  }
+  const layerBuckets = graphLayerBuckets(layers);
   const dummySet = new Set<string>();
   insertDummyNodes(layers, children, parents, layerBuckets, dummySet);
-  const updatedMaxLayer = Math.max(...layers.values(), 0);
-  for (let i = maxLayer + 1; i <= updatedMaxLayer; i++) {
-    if (!layerBuckets.has(i)) layerBuckets.set(i, []);
-  }
-  const xPositions = new Map<string, number>();
-  const rootIds = layerBuckets.get(0) ?? [];
-  for (let i = 0; i < rootIds.length; i++) {
-    xPositions.set(rootIds[i]!, i * MIN_SPACING);
-  }
-  for (let layer = 1; layer <= updatedMaxLayer; layer++) {
-    const ids = layerBuckets.get(layer) ?? [];
-    const sorted = barycenterSort(ids, xPositions, (id) => parents.get(id) ?? []);
-    const placed = placeLayerNodes(sorted, xPositions, (id) => parents.get(id) ?? [], dummySet);
-    for (const [id, x] of placed) xPositions.set(id, x);
-  }
+  const maxLayer = Math.max(...layers.values(), 0);
+  const xPositions = new Map(
+    (layerBuckets.get(0) ?? []).map((id, index) => [id, index * MIN_SPACING])
+  );
+  const parentIds = (id: string) => parents.get(id) ?? [];
+  const childIds = (id: string) => children.get(id) ?? [];
+  const connectedIds = (id: string) => {
+    const childNeighbors = positionedNeighbors(children, id, xPositions);
+    return childNeighbors.length ? childNeighbors : positionedNeighbors(parents, id, xPositions);
+  };
+  const place = (layer: number, sortAdjacent = parentIds, placeAdjacent = parentIds) =>
+    placeGraphLayer(
+      layerBuckets.get(layer) ?? [],
+      xPositions,
+      sortAdjacent,
+      placeAdjacent,
+      dummySet
+    );
+  for (let layer = 1; layer <= maxLayer; layer++) place(layer);
   for (let iter = 0; iter < LAYOUT_ITERATIONS; iter++) {
-    for (let layer = updatedMaxLayer - 1; layer >= 0; layer--) {
-      const ids = layerBuckets.get(layer) ?? [];
-      const sorted = barycenterSort(ids, xPositions, (id) => children.get(id) ?? []);
-      const placed = placeLayerNodes(
-        sorted,
-        xPositions,
-        (id) => {
-          const ch = (children.get(id) ?? []).filter((c) => xPositions.has(c));
-          const pa = (parents.get(id) ?? []).filter((p) => xPositions.has(p));
-          return ch.length ? ch : pa;
-        },
-        dummySet
-      );
-      for (const [id, x] of placed) xPositions.set(id, x);
-    }
-    for (let layer = 1; layer <= updatedMaxLayer; layer++) {
-      const ids = layerBuckets.get(layer) ?? [];
-      const sorted = barycenterSort(ids, xPositions, (id) => parents.get(id) ?? []);
-      const placed = placeLayerNodes(sorted, xPositions, (id) => parents.get(id) ?? [], dummySet);
-      for (const [id, x] of placed) xPositions.set(id, x);
-    }
+    for (let layer = maxLayer - 1; layer >= 0; layer--) place(layer, childIds, connectedIds);
+    for (let layer = 1; layer <= maxLayer; layer++) place(layer);
   }
-  for (let layer = 0; layer <= updatedMaxLayer; layer++) {
+  for (let layer = 0; layer <= maxLayer; layer++) {
     compactLayer(layerBuckets.get(layer) ?? [], xPositions, children, parents, dummySet);
   }
-  for (let layer = updatedMaxLayer; layer >= 0; layer--) {
+  for (let layer = maxLayer; layer >= 0; layer--) {
     compactLayer(layerBuckets.get(layer) ?? [], xPositions, children, parents, dummySet);
   }
   compactComponents(xPositions, children, parents);
