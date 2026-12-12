@@ -339,6 +339,11 @@ otherwise land at 1.0-3.6:1 on paper. The preference
 is device-local: a dedicated `tt_theme` localStorage key (not the user-scoped preferences store)
 so the pre-paint boot script and the in-app `useTheme` composable read the same source.
 
+Winter decorations are enabled by default, independently of the color scheme. The snowflake
+switch in the navigation drawer and Settings > Preferences both update `useAppStore.winterEnabled`.
+The device remembers the choice in `tt_winter` across reloads and sign-ins. Reduced motion keeps
+the static lights and logo artwork while hiding the snowfall.
+
 ### Flow
 
 ```text
@@ -384,9 +389,9 @@ App boot
 
 ### Invariants
 
-- Dark is the default and is pixel-identical to before: the `:root[data-theme='light']` overrides
+- Dark is the default color scheme. The `:root[data-theme='light']` overrides
   are inert in dark mode and every component `light:` utility requires `data-theme='light'`.
-- Theme state lives in `tt_theme` only; keep it out of the user-scoped preferences store so the
+- Color scheme state lives in `tt_theme` only; keep it out of the user-scoped preferences store so the
   boot script never depends on auth state. Account-level sync is a separate follow-up.
 - `normalizeThemeMode` is the runtime validator (unknown values become dark). The synchronous
   inline `THEME_BOOT_SCRIPT` mirrors this accepted-value validation check identically before runtime
@@ -428,6 +433,9 @@ App boot
 - `app/assets/css/tailwind.css` — `@custom-variant light` and the `[data-theme='light']` token block
 - `app/utils/theme.ts` — ThemeMode, normalization, storage, apply, `THEME_BOOT_SCRIPT`
 - `app/composables/useTheme.ts` — singleton state + set/toggle
+- `app/stores/useApp.ts` — device-local winter preference (`tt_winter`)
+- `app/shell/WinterToggle.vue`, `WinterForest.vue`, and `WinterHat.vue` — drawer switch and artwork
+- `app/shell/WinterLights.vue` and `WinterSnow.vue` — lights below the app bar and falling snow
 - `app/features/settings/AppPreferencesCard.vue` — theme, language, Privacy Mode, wiki-link, and PWA install preference
 - `app/shell/AppBarPreferences.vue` — app-bar theme and language preferences for both account states
 - `nuxt.config.ts` — boot script, light skeleton fallbacks, pinned `colorMode`, PWA meta tags, and Service Worker version stamping

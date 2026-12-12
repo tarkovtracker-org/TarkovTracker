@@ -126,6 +126,13 @@
         </NuxtLink>
       </div>
     </div>
+    <template v-if="appStore.winterEnabled">
+      <div
+        aria-hidden="true"
+        class="pointer-events-none absolute inset-x-0 top-full h-32 bg-linear-to-b from-sky-400/8 to-transparent print:hidden"
+      />
+      <WinterLights />
+    </template>
     <SignOutConfirmModal v-if="isLoggedIn" />
   </header>
 </template>
@@ -142,6 +149,7 @@
   import AppBarPreferences from '@/shell/AppBarPreferences.vue';
   import AppBarSupporter from '@/shell/AppBarSupporter.vue';
   import ProgressStorageIndicator from '@/shell/ProgressStorageIndicator.vue';
+  import WinterLights from '@/shell/WinterLights.vue';
   import { useActivityLogStore } from '@/stores/useActivityLogStore';
   import { useAppStore } from '@/stores/useApp';
   import { useMetadataStore } from '@/stores/useMetadata';
