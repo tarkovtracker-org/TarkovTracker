@@ -27,9 +27,9 @@ const publicPages = {
   '/resources/cultistcircle': 'cultistcircle',
 };
 const privatePages = {
-  '/tasks/traders': 'legacy_trader_tasks',
+  '/tasks/traders': 'tasks_traders',
   '/traders': 'traders',
-  '/traders/tasks': 'tasks_traders',
+  '/traders/tasks': 'trader_tasks',
   '/traders/unlocks': 'trader_unlocks',
   '/tasks/maps': 'tasks_maps',
   '/tasks/graph': 'tasks_graph',
