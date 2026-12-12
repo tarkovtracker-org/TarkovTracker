@@ -1,18 +1,55 @@
 <template>
   <div class="space-y-2.5" data-testid="app-bar-raid-position">
-    <div class="flex items-start justify-between gap-2">
-      <div class="min-w-0">
-        <p v-if="!embedded" class="text-surface-100 font-semibold">
-          {{ t('maps.raid_position.title') }}
-        </p>
-        <p class="text-surface-400 truncate text-xs">
-          {{ folderLabel }}
-        </p>
-      </div>
+    <div class="flex items-center justify-between gap-2">
+      <h3 v-if="!embedded" class="text-surface-100 flex items-center gap-2 font-semibold">
+        <UIcon name="i-mdi-crosshairs-gps" class="text-surface-400 size-4 shrink-0" />
+        {{ t('maps.raid_position.title') }}
+      </h3>
+      <p v-else class="text-surface-400 min-w-0 truncate text-xs">
+        {{ session.rememberedFolder.value }}
+      </p>
       <UBadge :color="badgeColor" variant="subtle" size="xs">
         {{ statusLabel }}
       </UBadge>
     </div>
+    <component
+      :is="embedded ? 'div' : 'details'"
+      v-if="watcherStatus !== 'unlinked'"
+      class="group open:space-y-2"
+      :class="{ '-mt-1.5': !embedded }"
+    >
+      <summary
+        v-if="!embedded"
+        class="text-surface-400 hover:text-surface-200 focus-visible:outline-primary-400 flex w-fit max-w-full cursor-pointer items-center gap-1 rounded ps-6 text-xs focus-visible:outline-2"
+      >
+        <span class="truncate">
+          {{ folderLabel }}
+        </span>
+        <UIcon name="i-mdi-chevron-down" class="size-4 shrink-0 group-open:rotate-180" />
+      </summary>
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <UButton
+          size="xs"
+          color="neutral"
+          variant="soft"
+          :disabled="busy || !session.rememberedFolder.value"
+          data-testid="app-bar-raid-position-forget"
+          @click="session.forgetFolder()"
+        >
+          {{ t('maps.raid_position.forget_folder') }}
+        </UButton>
+        <UButton
+          size="xs"
+          color="primary"
+          variant="soft"
+          :disabled="busy || session.status.value === 'connecting'"
+          data-testid="app-bar-raid-position-change"
+          @click="session.changeFolder()"
+        >
+          {{ t('app_bar.log_sync.screenshots.change_folder') }}
+        </UButton>
+      </div>
+    </component>
     <div
       v-if="watcherStatus === 'needs_permission'"
       class="bg-warning-500/10 border-warning-500/30 space-y-2 rounded-md border p-2.5 text-xs"
@@ -58,56 +95,21 @@
       </div>
     </template>
     <template v-else>
-      <div class="border-surface-800 flex items-center justify-between gap-2 border-y py-2">
-        <div class="min-w-0">
-          <p class="text-surface-200 text-xs font-semibold">
-            {{ t('app_bar.log_sync.screenshots.toggle_label') }}
-          </p>
-          <p class="text-surface-400 text-[11px]" data-testid="app-bar-raid-position-detail">
-            {{ detailLabel }}
-          </p>
-        </div>
-        <USwitch
-          v-model="watchToggle"
-          size="sm"
-          :disabled="busy"
-          :aria-label="t('app_bar.log_sync.screenshots.toggle_label')"
-          data-testid="app-bar-raid-position-toggle"
-        />
-      </div>
-      <div v-if="watcherStatus === 'watching'" class="flex items-center justify-between gap-2">
-        <p class="text-surface-200 text-xs font-semibold">
-          {{ t('maps.raid_position.follow') }}
-        </p>
-        <USwitch
-          v-model="follow"
-          size="sm"
-          :aria-label="t('maps.raid_position.follow')"
-          data-testid="app-bar-raid-position-follow"
-        />
-      </div>
-      <div class="flex items-center justify-between gap-2">
-        <UButton
-          size="xs"
-          color="neutral"
-          variant="soft"
-          :disabled="busy || !session.rememberedFolder.value"
-          data-testid="app-bar-raid-position-forget"
-          @click="session.forgetFolder()"
-        >
-          {{ t('maps.raid_position.forget_folder') }}
-        </UButton>
-        <UButton
-          size="xs"
-          color="primary"
-          variant="soft"
-          :disabled="busy || session.status.value === 'connecting'"
-          data-testid="app-bar-raid-position-change"
-          @click="session.changeFolder()"
-        >
-          {{ t('app_bar.log_sync.screenshots.change_folder') }}
-        </UButton>
-      </div>
+      <USwitch
+        v-model="watchToggle"
+        size="sm"
+        :disabled="busy"
+        :label="t('app_bar.log_sync.screenshots.toggle_label')"
+        :description="detailLabel"
+        data-testid="app-bar-raid-position-toggle"
+      />
+      <USwitch
+        v-if="watcherStatus === 'watching'"
+        v-model="follow"
+        size="sm"
+        :label="t('maps.raid_position.follow')"
+        data-testid="app-bar-raid-position-follow"
+      />
     </template>
   </div>
 </template>
@@ -131,7 +133,7 @@
   const badgeColor = computed(() => BADGE_COLORS[watcherStatus.value]);
   const statusLabel = computed(() => t(`app_bar.log_sync.status.${watcherStatus.value}`));
   const folderLabel = computed(
-    () => session.rememberedFolder.value ?? t('app_bar.log_sync.status.unlinked')
+    () => session.rememberedFolder.value ?? t('app_bar.log_sync.screenshots.manage_folder')
   );
   const hasFolderError = computed(
     () => watcherStatus.value === 'error' || session.folderPickerError.value
@@ -144,15 +146,8 @@
   const timeFormatter = computed(
     () => new Intl.DateTimeFormat(locale.value, { timeStyle: 'medium' })
   );
-  const DETAIL_KEYS = {
-    paused: 'app_bar.log_sync.status.paused',
-    needs_permission: 'app_bar.log_sync.status.needs_permission',
-    connecting: 'app_bar.log_sync.status.connecting',
-    error: 'app_bar.log_sync.status.error',
-    unlinked: 'app_bar.log_sync.status.unlinked',
-  } as const;
   const detailLabel = computed(() => {
-    if (watcherStatus.value !== 'watching') return t(DETAIL_KEYS[watcherStatus.value]);
+    if (watcherStatus.value !== 'watching') return undefined;
     const position = session.position.value;
     if (!position) return t('maps.raid_position.waiting');
     return t('maps.raid_position.last_screenshot', {

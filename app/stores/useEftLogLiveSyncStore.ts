@@ -530,8 +530,6 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
   }
   async function processTick(handle: EftLogsDirectoryHandle, ownership: TickOwnership) {
     const { ownsSession } = ownership;
-    status.value = 'syncing';
-    errorMessage.value = null;
     if (!tailer) createTailer();
     const knownTaskIds = metadataStore.tasks?.map((task) => task.id);
     const activeTailer = tailer!;
@@ -542,12 +540,14 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
     });
     if (!ownsSession()) return discardCancelledRead(activeTailer, result.sessionName);
     if (!acceptTickResult(result)) {
+      errorMessage.value = null;
       clearServerDetails();
       return;
     }
     clearStaleServerDetails(activeTailer);
     await flushEvents(ownership);
     if (!ownsSession()) return cancelServerDetailsAfterFlush(activeTailer);
+    errorMessage.value = null;
     serverEndpoint.value = canCaptureServer.value ? activeTailer.getServerDetails() : null;
     status.value = folder.prefs.value.liveSyncEnabled ? 'watching' : 'paused';
     reviewReason.value = null;
@@ -559,6 +559,8 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
     if (!handle || sessionSuspended) return;
     const ownsUser = captureUserOwnership();
     const ownsSession = captureTickOwnership(ownsUser);
+    // A live watcher stays connected during polls, observer reads and focus catch-ups.
+    if (!liveSyncEnabled.value) status.value = 'syncing';
     const task = processTick(handle, { ownsSession, ownsUser }).catch((error: unknown) => {
       if (ownsSession()) reportTickFailure(error);
     });

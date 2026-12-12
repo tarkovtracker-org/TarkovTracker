@@ -1,7 +1,7 @@
 import { mockNuxtImport } from '@nuxt/test-utils/runtime';
 import { createPinia, setActivePinia } from 'pinia';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ref } from 'vue';
+import { ref, watch } from 'vue';
 import { invalidateStartupOwnership } from '@/stores/tarkov/startupOwnership';
 import { useEftLogLiveSyncStore } from '@/stores/useEftLogLiveSyncStore';
 import { TASK_ID_REGISTRY, type GameMode } from '@/utils/constants';
@@ -380,9 +380,14 @@ describe('useEftLogLiveSyncStore', () => {
       await store.hydrateOnStartup();
       await store.syncNow();
       expect(store.isLeaderTab).toBe(true);
+      const transitions = vi.fn();
+      const stop = watch(() => store.status, transitions, { flush: 'sync' });
       vi.mocked(handle.values).mockClear();
       await vi.advanceTimersByTimeAsync(4_000);
+      stop();
       expect(handle.values).toHaveBeenCalled();
+      expect(store.status).toBe('watching');
+      expect(transitions).not.toHaveBeenCalled();
     } finally {
       store.disableLiveSync();
       vi.useRealTimers();

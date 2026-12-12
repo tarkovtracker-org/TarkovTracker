@@ -1,19 +1,16 @@
 <template>
+  <div class="flex items-center justify-between gap-2">
+    <h3 class="text-surface-100 flex items-center gap-2 font-semibold">
+      <UIcon name="i-mdi-folder-sync-outline" class="text-surface-400 size-4 shrink-0" />
+      {{ t('app_bar.log_sync.title') }}
+    </h3>
+    <UBadge :color="badgeColor" variant="subtle" size="xs">{{ statusLabel }}</UBadge>
+  </div>
   <template v-if="linked">
-    <div class="flex items-start justify-between gap-2">
-      <div class="min-w-0">
-        <p class="text-surface-100 font-semibold">
-          {{ t('app_bar.log_sync.title') }}
-        </p>
-        <p class="text-surface-400 truncate text-xs">
-          {{ liveSync.rememberedFolderName }}
-          <span v-if="pinnedAccountLabel">· {{ pinnedAccountLabel }}</span>
-        </p>
-      </div>
-      <UBadge :color="badgeColor" variant="subtle" size="xs">
-        {{ statusLabel }}
-      </UBadge>
-    </div>
+    <p class="text-surface-400 ms-6 -mt-2 truncate text-xs">
+      {{ liveSync.rememberedFolderName }}
+      <span v-if="pinnedAccountLabel">· {{ pinnedAccountLabel }}</span>
+    </p>
     <p
       v-if="activeRaidMapName"
       class="text-info-300 flex items-center gap-1.5 text-xs font-medium"
@@ -32,21 +29,27 @@
       @resume="liveSync.resumeWithPermission()"
       @select="liveSync.selectPinnedAccount"
     />
-    <div class="border-surface-800 flex items-center justify-between gap-2 border-y py-2">
-      <div>
-        <p class="text-surface-200 text-xs font-semibold">
-          {{ t('settings.log_import.live_sync.toggle_label') }}
-        </p>
-        <p class="text-surface-400 text-[11px]">
-          {{ lastCheckedLabel }}
-        </p>
-      </div>
+    <div
+      class="flex flex-wrap items-center justify-between gap-2"
+      data-testid="app-bar-log-sync-controls"
+    >
       <USwitch
         :model-value="liveSync.liveSyncEnabled"
         size="sm"
-        :aria-label="t('settings.log_import.live_sync.toggle_label')"
+        :label="t('settings.log_import.live_sync.toggle_label')"
+        :description="lastCheckedLabel"
         @update:model-value="onToggleLiveSync"
       />
+      <UButton
+        size="sm"
+        color="neutral"
+        variant="soft"
+        icon="i-mdi-sync"
+        loading-auto
+        @click="liveSync.syncNow()"
+      >
+        {{ t('app_bar.log_sync.sync_now_button') }}
+      </UButton>
     </div>
     <div v-if="recentUpdates.length > 0" class="space-y-1.5">
       <p class="text-surface-400 text-xs font-semibold">
@@ -72,28 +75,8 @@
         </li>
       </ul>
     </div>
-    <div class="flex justify-start">
-      <UButton
-        size="xs"
-        color="neutral"
-        variant="soft"
-        icon="i-mdi-sync"
-        :loading="liveSync.status === 'syncing'"
-        @click="liveSync.syncNow()"
-      >
-        {{ t('app_bar.log_sync.sync_now_button') }}
-      </UButton>
-    </div>
   </template>
-  <template v-else-if="liveSync.supported">
-    <div class="flex items-start justify-between gap-2">
-      <p class="text-surface-100 font-semibold">
-        {{ t('app_bar.log_sync.title') }}
-      </p>
-      <UBadge color="neutral" variant="subtle" size="xs">
-        {{ statusLabel }}
-      </UBadge>
-    </div>
+  <template v-else>
     <p class="text-surface-400 text-xs">
       {{ t('app_bar.log_sync.unlinked_hint') }}
     </p>

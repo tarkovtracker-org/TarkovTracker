@@ -345,12 +345,14 @@
         "resume_button": "Resume position tracking",
         "unlinked_hint": "Connect your Tarkov Screenshots folder to track your live in-raid position on maps.",
         "toggle_label": "Screenshot watcher",
+        "manage_folder": "Manage folder",
         "change_folder": "Change folder"
       },
       "auto_switch": {
-        "needs_logs": "Enable Live Log Sync so TarkovTracker can detect your raid map.",
-        "needs_screenshots": "Enable the Screenshot watcher so in-game screenshots can trigger map switching.",
-        "needs_both": "Enable both Live Log Sync and the Screenshot watcher for screenshot-triggered map switching."
+        "help": "Opens the raid map from Dashboard or Maps.",
+        "needs_logs": "Map detection requires Live Auto-Sync.",
+        "needs_screenshots": "This mode requires the screenshot watcher.",
+        "needs_both": "This mode requires both Live Auto-Sync and the screenshot watcher."
       }
     }
   },
