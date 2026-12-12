@@ -239,3 +239,33 @@ test('nested Skills target stays visible when level metadata replaces its loadin
   }, levels);
   await expectNestedTarget(page, '#skills', '#progression');
 });
+test('finding a nested setting keeps mobile navigation reachable and the draft intact', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 333, height: 507 });
+  await page.goto(`${origin}/settings?from=finder`);
+  const draft = page.locator('#settings-display-name-input-pvp');
+  await draft.fill('Unsubmitted');
+  const finder = page.getByRole('button', { name: 'Find a setting', exact: true });
+  await finder.click();
+  const dialog = page.getByRole('dialog');
+  const search = dialog.getByRole('textbox', { name: 'Find a setting' });
+  await expect(search).toBeFocused();
+  await search.fill('map zoom');
+  await expect(dialog.getByRole('option')).toHaveAttribute('data-highlighted', '');
+  // Filtering can shrink the list out from under a stationary pointer.
+  await search.hover();
+  await page.mouse.move(1, 1);
+  await expect(dialog.getByRole('option')).toHaveAttribute('data-highlighted', '');
+  await search.press('Enter');
+  await expect(page).toHaveURL(/\?from=finder#map-settings$/);
+  await expect(page.locator('#map-settings')).toBeFocused();
+  await expectNestedTarget(page, '#map-settings', '#preferences');
+  await expect(finder).toBeInViewport({ ratio: 1 });
+  await expectActiveTabVisible(page, 'Preferences');
+  await finder.click();
+  await search.fill('faction');
+  await dialog.getByRole('option', { name: /Progression/ }).click();
+  await expect(draft).toBeVisible();
+  await expect(draft).toHaveValue('Unsubmitted');
+});

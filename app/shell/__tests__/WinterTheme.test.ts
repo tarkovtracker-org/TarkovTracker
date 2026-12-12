@@ -36,9 +36,11 @@ describe('winter decorations', () => {
     });
     const toggle = drawer.get('button[role="switch"]');
     expect(toggle.text()).toContain('settings.appearance.winter');
+    expect(toggle.find('.bg-switch-on').exists()).toBe(true);
     expect(drawer.findComponent(WinterForest).exists()).toBe(true);
     await toggle.trigger('click');
     expect(app.winterEnabled).toBe(false);
+    expect(toggle.find('.bg-switch-off').exists()).toBe(true);
     expect(drawer.findComponent(WinterForest).exists()).toBe(false);
     expect(drawer.findComponent(WinterHat).exists()).toBe(false);
     app.toggleDrawerRail();

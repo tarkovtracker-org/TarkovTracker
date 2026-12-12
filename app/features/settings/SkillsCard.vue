@@ -1,5 +1,5 @@
 <template>
-  <div id="skills" class="scroll-mt-16">
+  <div id="skills" class="scroll-mt-32 lg:scroll-mt-24">
     <GenericCard
       icon="mdi-brain"
       icon-color="info"
@@ -85,8 +85,19 @@
               {{ $t('settings.skills.reset_all') }}
             </UButton>
           </div>
-          <div v-if="visibleSkills.length > 0" class="@container space-y-5">
-            <div v-for="group in skillGroups" :key="group.category ?? 'all'">
+          <UButton
+            v-if="canPreview"
+            color="neutral"
+            variant="soft"
+            :icon="previewToggle.icon"
+            :aria-expanded="expanded"
+            aria-controls="skill-rows"
+            @click="expanded = !expanded"
+          >
+            {{ previewToggle.label }}
+          </UButton>
+          <div v-if="visibleSkills.length > 0" id="skill-rows" class="@container space-y-5">
+            <div v-for="group in skillGroups" :key="group.category">
               <h3
                 v-if="group.label"
                 class="text-surface-400 mb-2 flex items-center gap-2 text-xs font-semibold tracking-wide uppercase"
@@ -182,7 +193,7 @@
   type SkillFilter = 'all' | 'needed' | 'adjusted';
   type ButtonVariant = 'solid' | 'outline' | 'soft' | 'ghost';
   interface SkillGroup {
-    category: SkillCategory | null;
+    category: SkillCategory | 'all';
     label?: string;
     skills: GameSkill[];
   }
@@ -252,16 +263,39 @@
       value.toLocaleLowerCase().includes(query)
     );
   };
-  const visibleSkills = computed(() =>
+  const matchedSkills = computed(() =>
     allGameSkills.value.filter(
       (skill) =>
         skill.key === editingSkillKey.value ||
         (FILTER_PREDICATES[skillFilter.value](skill) && matchesSearch(skill))
     )
   );
+  const previewCount = 4;
+  const expanded = ref(false);
+  const previewToggle = computed(() =>
+    expanded.value
+      ? { icon: 'i-mdi-chevron-up', label: t('settings.skills.show_less') }
+      : {
+          icon: 'i-mdi-chevron-down',
+          label: t('settings.skills.show_all', { count: allGameSkills.value.length }),
+        }
+  );
+  const canPreview = computed(
+    () =>
+      skillFilter.value === 'all' &&
+      !normalizedSearch.value &&
+      allGameSkills.value.length > previewCount
+  );
+  const visibleSkills = computed(() => {
+    if (!canPreview.value || expanded.value) return matchedSkills.value;
+    // Keep a focused editor mounted if late quest metadata changes priority order.
+    return matchedSkills.value.filter(
+      (skill, index) => index < previewCount || skill.key === editingSkillKey.value
+    );
+  });
   const skillGroups = computed<SkillGroup[]>(() => {
     if (skillSortMode.value !== 'ingame') {
-      return [{ category: null, skills: visibleSkills.value }];
+      return [{ category: 'all', skills: visibleSkills.value }];
     }
     return SKILL_CATEGORY_ORDER.map((category) => ({
       category,
@@ -446,7 +480,8 @@
     return skillCalculation.getSkillMetadata(skillQuery);
   };
   const revealSkillCard = async (skillKey: string): Promise<HTMLElement | null> => {
-    if (!visibleSkills.value.some((skill) => skill.key === skillKey)) {
+    expanded.value = true;
+    if (!matchedSkills.value.some((skill) => skill.key === skillKey)) {
       clearFilters();
       await nextTick();
     }

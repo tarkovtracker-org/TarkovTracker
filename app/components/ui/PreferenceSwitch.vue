@@ -17,7 +17,6 @@
     <USwitch
       v-model="model"
       size="sm"
-      color="primary"
       class="mt-0.5"
       :disabled="disabled"
       :aria-label="label"

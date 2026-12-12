@@ -283,6 +283,9 @@ html.no-smooth-scroll {
   --color-github: hsl(210 12% 20%);
   --color-github-hover: hsl(210 12% 30%);
   /* Custom semantic colors for Tarkov Tracker */
+  --color-switch-on: var(--color-success-500);
+  --color-switch-off: color-mix(in srgb, var(--color-error-400) 80%, var(--color-surface-500));
+  --color-switch-disabled: var(--color-surface-500);
   --color-complete: var(--color-success-700);
   --color-failed: var(--color-error-300);
   --color-tasklink: var(--color-info-500);
@@ -1022,6 +1025,7 @@ summary {
   --border-subtle: rgba(49, 37, 24, 0.08);
   --border-default: rgba(49, 37, 24, 0.14);
   --border-strong: rgba(49, 37, 24, 0.22);
+  --color-switch-off: color-mix(in srgb, var(--color-error-500) 80%, var(--color-surface-500));
   /* Links and status colors tuned for light backgrounds */
   --color-link: hsl(208 80% 36%);
   --color-link-hover: hsl(208 85% 30%);

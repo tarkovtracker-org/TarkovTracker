@@ -98,14 +98,21 @@ describe('app config theme guards', () => {
     expect(skeleton.base).toContain('animate-pulse');
     expect(formField.slots.label).toContain('text-surface-100');
   });
-  it('uses a neutral unchecked switch track and respects primary checked color', () => {
+  it('uses the shared switch palette and neutralizes both disabled states', () => {
     const switchConfig = uiRaw.switch as {
       slots: Record<string, string>;
-      variants: { color: Record<string, { base: string }> };
+      defaultVariants: { color: string };
+      variants: {
+        color: Record<string, { base: string }>;
+        disabled: { true: { base: string } };
+      };
     };
-    expect(switchConfig.slots.base).toContain('data-[state=unchecked]:bg-surface-600');
-    expect(switchConfig.slots.base).not.toContain('bg-error-500');
-    expect(switchConfig.variants.color.primary?.base).toContain('bg-primary-500');
-    expect(switchConfig.variants.color.success?.base).toContain('bg-success-500');
+    const { defaultVariants, slots, variants } = switchConfig;
+    expect(slots.base).toContain('data-[state=unchecked]:bg-switch-off');
+    expect(variants.color[defaultVariants.color]?.base).toContain(
+      'data-[state=checked]:bg-switch-on'
+    );
+    expect(variants.disabled.true.base).toContain('data-[state=checked]:bg-switch-disabled');
+    expect(variants.disabled.true.base).toContain('data-[state=unchecked]:bg-switch-disabled');
   });
 });
