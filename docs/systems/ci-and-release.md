@@ -11,14 +11,16 @@ The worker count stays bounded (`process.env.CI ? 4 : 8`) because an unbounded c
 Nuxt environments and worker-teardown pressure. `pnpm run test` and `pnpm run test:coverage`
 inherit that bound instead of passing a worker flag, since a CLI flag would override the config.
 
-CI splits the suite across four coverage shards. The `VITEST_SHARD` variable — not the `--shard`
+CI splits the suite across six coverage shards. The `VITEST_SHARD` variable — not the `--shard`
 argument alone — selects sharded coverage mode, which drops the global and per-file thresholds
 because one shard exercises only part of the suite. The required `Coverage thresholds` job
-merges the four blob reports and enforces those thresholds against the full application denominator,
-as does the unsharded `test:coverage` run. The `Test (shard N/4)` check names and the shard command
-are contract: branch protection and
-`dependabot-auto-merge.yml` require those names, and `scripts/workflow-tests/workflows.mjs` asserts the
-command.
+merges the six blob reports and enforces those thresholds against the full application denominator,
+as does the unsharded `test:coverage` run. The `Test (shard N/6)` check names and the shard command
+are contract: the trusted queue and main reuse policies require every name in
+`FULL_VALIDATION_JOBS` (`scripts/preview/queue-reuse.mjs`) to have succeeded, and
+`scripts/workflow-tests/queue-reuse.mjs` and `workflow-test-selection.mjs` assert the matrix and the
+command. Branch rules require the aggregate gate checks (`CI Result`, `Preview Result`, and
+for the queue `Review Admission`), not individual shard checks.
 
 A component loaded through `defineAsyncComponent` starts its dynamic import when Vue first renders
 it. A test-harness `stub` replaces what renders but does not cancel that loader, so a real module
@@ -34,8 +36,10 @@ the loader never reaches a real import.
   memory and teardown-error risk.
 - Unhandled errors fail the suite. Do not restore `--dangerouslyIgnoreUnhandledErrors`; fix the
   lifecycle that produced the error instead.
-- Shard count, shard command, and the `Test (shard N/4)` check names stay stable. Changing them
-  requires updating branch protection and `scripts/workflow-tests/workflows.mjs` together.
+- Shard count, shard command, and the `Test (shard N/6)` check names stay stable. Changing them
+  requires updating the `ci.yml` matrix, `FULL_VALIDATION_JOBS`, and its workflow test together.
+  Until main carries the new names, queue and main reuse find no matching evidence: a queue run
+  keeps its normal path-based plan, and a main push runs every job.
 - Coverage thresholds apply to the merged full-validation gate and the unsharded local run.
   Individual shards skip thresholds: each sharded invocation must set `VITEST_SHARD` or it
   enforces thresholds it cannot satisfy.
@@ -48,7 +52,7 @@ the loader never reaches a real import.
 
 - `vitest.config.ts` — pool, isolation, bounded workers, coverage thresholds, shard mode
 - `package.json` — `test`, `test:coverage`, and `verify:api-parity` scripts
-- `.github/workflows/ci.yml` — the four shard jobs, and the Deno and progress-diagnostics workerd
+- `.github/workflows/ci.yml` — the six shard jobs, and the Deno and progress-diagnostics workerd
   checks in the `Workers` job
 - `scripts/workflow-tests/workflows.mjs` — asserts the shard command and required check names
 - `tests/test-setup.ts` — shared fetch stubs, console filtering, auto-unmount
