@@ -18,8 +18,14 @@ let reloadCallback: () => void = () => {
   if (typeof window !== 'undefined') window.location.reload();
 };
 let controllerListenerAttached = false;
+function handleExternalControllerChange() {
+  if (updateAvailable.value) pendingReloadAfterActivation = true;
+}
 function onControllerChange() {
-  if (!isApplyingUpdate.value) return;
+  if (!isApplyingUpdate.value) {
+    handleExternalControllerChange();
+    return;
+  }
   isApplyingUpdate.value = false;
   if (hasUnsavedProgressChanges()) {
     pendingReloadAfterActivation = true;
@@ -46,12 +52,14 @@ function handleAppInstalled() {
 function setRegistration(reg: ServiceWorkerRegistration | null) {
   registration.value = reg;
   if (reg?.waiting) {
+    ensureControllerListener();
     updateAvailable.value = true;
     updateDismissed.value = false;
   }
 }
 function markUpdateAvailable() {
   pendingReloadAfterActivation = false;
+  ensureControllerListener();
   updateAvailable.value = true;
   updateDismissed.value = false;
   updateBlockedFlag.value = false;

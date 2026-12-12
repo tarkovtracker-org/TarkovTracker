@@ -4,6 +4,7 @@ const SHELL_CACHE = `${CACHE_PREFIX}shell-${CACHE_VERSION}`;
 const ASSET_CACHE = `${CACHE_PREFIX}assets-${CACHE_VERSION}`;
 const MEDIA_CACHE = `${CACHE_PREFIX}media-${CACHE_VERSION}`;
 const PRECACHE_ASSETS = /*__TT_SW_PRECACHE_ASSETS__*/ [];
+const PRECACHE_ASSET_SET = new Set(PRECACHE_ASSETS);
 const OPTIONAL_PRECACHE_URLS = ['/manifest.webmanifest', '/icons/icon-192.png'];
 const EXCLUDED_PREFIXES = [
   '/api/',
@@ -81,10 +82,15 @@ async function matchCache(cacheName, request) {
     return undefined;
   }
 }
-function isEvictableKey(cacheName, key) {
-  if (cacheName !== SHELL_CACHE) return true;
+function pathnameOf(key) {
   const rawUrl = typeof key === 'string' ? key : key.url;
-  return new URL(rawUrl, self.location.origin).pathname !== '/';
+  return new URL(rawUrl, self.location.origin).pathname;
+}
+function isEvictableKey(cacheName, key) {
+  const pathname = pathnameOf(key);
+  if (cacheName === SHELL_CACHE) return pathname !== '/';
+  if (cacheName === ASSET_CACHE) return !PRECACHE_ASSET_SET.has(pathname);
+  return true;
 }
 async function trimCache(cacheName, maxEntries) {
   if (!maxEntries) return;

@@ -15,6 +15,17 @@
         <template #actions>
           <div class="flex flex-wrap items-center gap-2">
             <UButton
+              v-if="hasUnsaved"
+              size="xs"
+              color="warning"
+              variant="outline"
+              to="/settings#backup-restore"
+              trailing-icon="i-mdi-arrow-right"
+              data-testid="pwa-update-backup-link"
+            >
+              {{ t('pwa.review_backup_link', { section: t('common.backup_restore') }) }}
+            </UButton>
+            <UButton
               size="xs"
               :color="hasUnsaved ? 'warning' : 'primary'"
               variant="solid"
@@ -25,17 +36,6 @@
               @click="applyUpdate"
             >
               {{ t('pwa.reload_action') }}
-            </UButton>
-            <UButton
-              v-if="hasUnsaved"
-              size="xs"
-              color="warning"
-              variant="outline"
-              to="/settings#backup-restore"
-              trailing-icon="i-mdi-arrow-right"
-              data-testid="pwa-update-backup-link"
-            >
-              {{ t('pwa.review_backup_link', { section: t('common.backup_restore') }) }}
             </UButton>
           </div>
         </template>

@@ -31,14 +31,17 @@ function makeResponse(body: string, status = 200): MockResponse {
 function keyOf(req: string | { url: string }): string {
   return typeof req === 'string' ? req : req.url;
 }
+function cacheKeyOf(req: string | { url: string }): string {
+  return new URL(keyOf(req), 'https://tarkovtracker.org').href;
+}
 function createMemoryCache(store: Map<string, MockResponse>) {
   return {
-    match: vi.fn(async (req: string | { url: string }) => store.get(keyOf(req))),
+    match: vi.fn(async (req: string | { url: string }) => store.get(cacheKeyOf(req))),
     put: vi.fn(async (req: string | { url: string }, res: MockResponse) => {
-      store.set(keyOf(req), res);
+      store.set(cacheKeyOf(req), res);
     }),
     keys: vi.fn(async () => [...store.keys()].map((url) => ({ url }))),
-    delete: vi.fn(async (req: string | { url: string }) => store.delete(keyOf(req))),
+    delete: vi.fn(async (req: string | { url: string }) => store.delete(cacheKeyOf(req))),
   };
 }
 function createStaticCache(putRejects: boolean) {
@@ -163,9 +166,13 @@ describe('public/sw.js runtime resilience and origin checks', () => {
       trackStorage: true,
     });
     await expect(dispatchInstall(okShell.handlers.get('install')!)).resolves.toBeUndefined();
-    expect(okShell.stores.get('tt-pwa-shell-__TT_SW_CACHE_VERSION__')?.has('/')).toBe(true);
     expect(
-      okShell.stores.get('tt-pwa-assets-__TT_SW_CACHE_VERSION__')?.has('/_nuxt/entry.js')
+      okShell.stores.get('tt-pwa-shell-__TT_SW_CACHE_VERSION__')?.has('https://tarkovtracker.org/')
+    ).toBe(true);
+    expect(
+      okShell.stores
+        .get('tt-pwa-assets-__TT_SW_CACHE_VERSION__')
+        ?.has('https://tarkovtracker.org/_nuxt/entry.js')
     ).toBe(true);
   });
   it('bounds shell navigation entries while retaining the root fallback shell', async () => {
@@ -176,8 +183,26 @@ describe('public/sw.js runtime resilience and origin checks', () => {
     for (let i = 0; i < 55; i++) {
       await dispatchFetch(fetchHandler, `https://tarkovtracker.org/tasks?page=${i}`, 'navigate');
     }
-    expect(shell.has('/')).toBe(true);
+    expect(shell.has('https://tarkovtracker.org/')).toBe(true);
     expect(shell.size).toBe(51);
+  });
+  it('protects precached boot assets from runtime asset cache eviction', async () => {
+    const bootAsset = '/_nuxt/entry.boot.js';
+    const { handlers, stores, fetchMock } = createSwHarness({
+      precacheAssets: [bootAsset],
+      trackStorage: true,
+    });
+    await dispatchInstall(handlers.get('install')!);
+    const assets = stores.get('tt-pwa-assets-__TT_SW_CACHE_VERSION__')!;
+    const fetchHandler = handlers.get('fetch')!;
+    for (let i = 0; i < 255; i++) {
+      await dispatchFetch(fetchHandler, `https://tarkovtracker.org/_nuxt/chunk-${i}.js`);
+    }
+    expect(assets.has(`https://tarkovtracker.org${bootAsset}`)).toBe(true);
+    expect(assets.size).toBe(251);
+    fetchMock.mockRejectedValueOnce(new Error('offline'));
+    const offlineBoot = await dispatchFetch(fetchHandler, `https://tarkovtracker.org${bootAsset}`);
+    expect(offlineBoot.status).toBe(200);
   });
   it('only calls skipWaiting for same-origin SKIP_WAITING messages', () => {
     const { handlers, skipWaiting } = createSwHarness({});

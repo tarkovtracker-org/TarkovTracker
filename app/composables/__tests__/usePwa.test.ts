@@ -118,4 +118,16 @@ describe('usePwa', () => {
     expect(pwa.updateBlockedByUnsaved.value).toBe(false);
     expect(reload).toHaveBeenCalledTimes(1);
   });
+  it('reloads when another tab already activated the waiting worker and waiting became null', () => {
+    const pwa = usePwa();
+    const reload = vi.fn();
+    setPwaReloadHandlerForTests(reload);
+    const { waiting } = makeRegistration();
+    pwa.setRegistration({ waiting } as unknown as ServiceWorkerRegistration);
+    pwa.setRegistration({ waiting: null } as unknown as ServiceWorkerRegistration);
+    for (const cb of listeners.get('controllerchange') ?? []) cb();
+    expect(reload).not.toHaveBeenCalled();
+    expect(pwa.applyUpdate()).toBe('reloading');
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
 });

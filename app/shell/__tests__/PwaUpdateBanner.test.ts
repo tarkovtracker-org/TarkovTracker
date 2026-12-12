@@ -57,6 +57,10 @@ describe('PwaUpdateBanner', () => {
     recordLocalSavePending(false);
     const wrapper = await mountSuspended(PwaUpdateBanner);
     expect(wrapper.get(BANNER).text()).toContain('unsaved');
+    const actionIds = wrapper
+      .findAll('[data-testid="pwa-update-backup-link"], [data-testid="pwa-update-reload"]')
+      .map((node) => node.attributes('data-testid'));
+    expect(actionIds).toEqual(['pwa-update-backup-link', 'pwa-update-reload']);
     expect(wrapper.get(RELOAD).attributes('disabled')).toBeDefined();
     expect(wrapper.get(BACKUP).attributes('href')).toBe('/settings#backup-restore');
     await wrapper.get(RELOAD).trigger('click');
