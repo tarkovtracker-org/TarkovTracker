@@ -712,6 +712,8 @@
     }
   },
   "common": {
+    "game_reference": "Game reference",
+    "pvp_reference_hint": "This list shows PvP requirements regardless of your selected mode. It doesn’t reflect your progress.",
     "cancel": "Cancel",
     "close": "Close",
     "click": "Click",

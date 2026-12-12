@@ -1,10 +1,5 @@
 <template>
-  <details v-if="checklist" class="mb-2 max-w-3xl text-sm">
-    <summary
-      class="text-surface-300 hover:text-surface-100 cursor-pointer py-2 underline underline-offset-2"
-    >
-      {{ t('page.needed_items.pvp_checklist') }}
-    </summary>
+  <GameReference v-if="checklist" :title="t('page.needed_items.pvp_checklist')">
     <details v-for="category in categories" :key="category" class="border-surface-700 border-b">
       <summary class="text-surface-200 cursor-pointer py-3 text-sm font-medium">
         {{ t(`common.${category}`) }}
@@ -18,9 +13,10 @@
         </ul>
       </div>
     </details>
-  </details>
+  </GameReference>
 </template>
 <script setup lang="ts">
+  import GameReference from '@/components/ui/GameReference.vue';
   const { t } = useI18n({ useScope: 'global' });
   const categories = ['tasks', 'hideout'] as const;
   prerenderRoutes('/data/needed-items-pvp.json');
