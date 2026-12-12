@@ -210,6 +210,19 @@ describe('settings page', () => {
       $t: (key: string, fallback?: string) => fallback ?? key,
     },
   };
+  function mockMobileTabScroll(mobile = true) {
+    const tab = document.createElement('button');
+    const scrollTab = vi.fn();
+    tab.scrollIntoView = scrollTab;
+    vi.spyOn(tab, 'getClientRects').mockReturnValue({ length: mobile ? 1 : 0 } as DOMRectList);
+    const querySelector = document.querySelector.bind(document);
+    vi.spyOn(document, 'querySelector').mockImplementation((selector) =>
+      selector === '#settings-tabs [role="tab"][data-state="active"]'
+        ? tab
+        : querySelector(selector)
+    );
+    return scrollTab;
+  }
   it.each([
     { hash: '#preferences', mobile: true },
     { hash: '#settings-preferences', mobile: true },
@@ -221,20 +234,10 @@ describe('settings page', () => {
     'scrolls to $hash and reveals the sticky tab when mobile=$mobile',
     async ({ hash, mobile }) => {
       configureMockState({ routeHash: hash });
-      const tab = document.createElement('button');
-      tab.setAttribute('role', 'tab');
+      const scrollTab = mockMobileTabScroll(mobile);
       const panel = document.createElement('section');
-      const scrollTab = vi.fn();
       const scrollPanel = vi.fn();
-      tab.scrollIntoView = scrollTab;
       panel.scrollIntoView = scrollPanel;
-      vi.spyOn(tab, 'getClientRects').mockReturnValue({ length: mobile ? 1 : 0 } as DOMRectList);
-      const querySelector = document.querySelector.bind(document);
-      vi.spyOn(document, 'querySelector').mockImplementation((selector) =>
-        selector === '#settings-tabs [role="tab"][data-state="active"]'
-          ? tab
-          : querySelector(selector)
-      );
       vi.spyOn(document, 'getElementById').mockReturnValue(panel);
       const wrapper = await mountSuspended(SettingsPage, { global: globalConfig });
       await nextTick();
@@ -247,7 +250,7 @@ describe('settings page', () => {
         expect(scrollTab).toHaveBeenCalledWith({
           behavior: 'instant',
           block: 'nearest',
-          inline: 'nearest',
+          inline: 'center',
         });
       } else {
         expect(scrollTab).not.toHaveBeenCalled();
@@ -700,12 +703,15 @@ describe('settings page', () => {
       const wrapper = await mountSuspended(SettingsPage, {
         global: globalConfig,
       });
+      const scrollTab = mockMobileTabScroll();
       mockFns.routerReplace.mockClear();
       let settleAccount = () => {};
       mockFns.routerReplace.mockImplementationOnce(
         () => new Promise<void>((resolve) => (settleAccount = resolve))
       );
       await wrapper.get('[data-testid="tab-account"]').trigger('click');
+      await flushPromises();
+      scrollTab.mockClear();
       // The route still reports #backup-restore while the #account replace is pending.
       await wrapper.get('[data-testid="tab-backup-restore"]').trigger('click');
       expect(mockFns.routerReplace).toHaveBeenNthCalledWith(1, { hash: '#account', query: {} });
@@ -713,6 +719,8 @@ describe('settings page', () => {
         hash: '#backup-restore',
         query: {},
       });
+      await flushPromises();
+      expect(scrollTab).toHaveBeenCalledWith(expect.objectContaining({ inline: 'center' }));
       settleAccount();
       await flushPromises();
       await wrapper.get('[data-testid="tab-backup-restore"]').trigger('click');

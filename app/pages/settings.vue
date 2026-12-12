@@ -360,10 +360,10 @@
     // An active import can temporarily replace a card with a status message.
     const target = document.getElementById(targetId) ?? document.getElementById(activeTab.value);
     target?.scrollIntoView({ behavior: 'instant', block: 'start', inline: 'nearest' });
-    // Reveal the selected label horizontally without moving the nested target.
+    // Center the label so fractional font widths cannot clip its focus outline.
     const tab = document.querySelector('#settings-tabs [role="tab"][data-state="active"]');
     if (tab?.getClientRects().length) {
-      tab.scrollIntoView({ behavior: 'instant', block: 'nearest', inline: 'nearest' });
+      tab.scrollIntoView({ behavior: 'instant', block: 'nearest', inline: 'center' });
     }
     return target;
   };
@@ -431,9 +431,10 @@
     // An earlier tab's replace can still be in flight and would land after this selection,
     // so only skip when the route already matches and nothing is pending. Replacing with the
     // current hash supersedes (cancels) the in-flight navigation.
-    if (route.hash === nextHash && pendingTabHash === null) {
+    if (route.hash === nextHash) {
+      // A cancelled switch leaves the hash unchanged, so the route watcher will not run.
       void scrollToHashTarget(nextHash);
-      return;
+      if (pendingTabHash === null) return;
     }
     void replaceTabHash(nextHash);
   };
