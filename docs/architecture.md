@@ -220,6 +220,8 @@ builds. This is a Vite build-time variable, not Nuxt runtime configuration.
 | `STRIPE_PRICE_CHAD_MONTHLY`                     | Stripe price ID for Chad monthly plan                           | Yes (prod) |
 | `STRIPE_PRICE_CHAD_6MONTH`                      | Stripe price ID for Chad 6-month plan                           | Yes (prod) |
 | `STRIPE_PRICE_CHAD_YEARLY`                      | Stripe price ID for Chad yearly plan                            | Yes (prod) |
+| `NUXT_STRIPE_SEASON_PASS_PRICE`                 | Server-only Stripe Price ID for the one-time Season 2 pass      | With flag  |
+| `NUXT_PUBLIC_SEASON_PASS_ENABLED`               | Enables pass sales; defaults to false and requires a Price ID   | No         |
 | `NUXT_ACCOUNT_IP_HASH_SECRET`                   | HMAC secret for account-level IP audit records                  | Yes (prod) |
 | `NUXT_TARKOV_DEV_PROFILE_CACHE_TTL_MS`          | Tarkov.dev profile shared-cache TTL in milliseconds             | No         |
 | `NUXT_TARKOV_DEV_PROFILE_RATE_LIMIT_PER_MINUTE` | Per-IP profile-import requests per minute                       | No         |

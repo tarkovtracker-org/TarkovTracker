@@ -295,11 +295,104 @@ async function directDeletionContention() {
     'PASS direct Auth deletion contention is retryable without deleting account or billing identity'
   );
 }
+const passUser = randomUUID();
+const attempt = randomUUID();
+const settle = `SELECT public.advance_season_supporter_pass('${attempt}', 'paid',
+  'cs_${attempt}', 'pi_${attempt}', now())`;
+const detach = `DELETE FROM auth.users WHERE id='${passUser}'`;
+const clearPass = `DELETE FROM public.season_supporter_passes WHERE attempt_id='${attempt}'`;
+const clearRoles = `DELETE FROM private.season_pass_discord_jobs WHERE discord_id='${passUser}'`;
+function preparePassRace(state) {
+  query(`INSERT INTO auth.users(id,email) VALUES ('${passUser}','${passUser}@pass.invalid');
+    INSERT INTO public.season_supporter_passes(user_id, season, attempt_id, stripe_price_id, created_at, state, stripe_session_id)
+    VALUES ('${passUser}', 2, '${attempt}', 'price_race', now()-interval '25 hours', '${state}',
+      CASE WHEN '${state}' = 'processing' THEN 'cs_${attempt}' END)`);
+}
+async function runPassRace(first, second, state = 'processing') {
+  preparePassRace(state);
+  return await runPreparedPassRace(first, second);
+}
+async function runPreparedPassRace(first, second) {
+  const holder = await heldTransaction(first);
+  const waiter = connection(`SET application_name='${waiterName}'; ${second}`);
+  await waitFor(activity(waiterName, "wait_event_type='Lock'"));
+  const released = await holder.release();
+  assert.equal(released.code, 0, released.output);
+  const result = await waiter;
+  assert.equal(result.code, 0, result.output);
+  return result.output;
+}
+async function raceStaleRecovery() {
+  const release = `SELECT public.release_stale_season_supporter_pass('${attempt}') IS NULL`;
+  const result = await runPassRace(settle, release, 'creating');
+  assert.match(result, /(^|\n)t(\n|$)/);
+  assert.equal(
+    query(`SELECT state FROM public.season_supporter_passes WHERE attempt_id='${attempt}'`),
+    'paid'
+  );
+  query(`${clearPass}; ${detach}`);
+  console.log('PASS stale recovery waits for settlement and cannot release a paid receipt');
+}
+const linkPass = `INSERT INTO public.discord_account_links(user_id,discord_user_id,discord_username)
+    VALUES ('${passUser}','${passUser}','fixture')`;
+async function racePassUnlink(unlinkFirst) {
+  preparePassRace('processing');
+  query(linkPass);
+  const unlink = `DELETE FROM public.discord_account_links WHERE user_id='${passUser}'`;
+  await runPreparedPassRace(...(unlinkFirst ? [unlink, settle] : [settle, unlink]));
+  const targets = query(`SELECT count(*) FROM private.pass_discord_targets
+    WHERE discord_id='${passUser}' AND user_id IS NULL AND tier IS NULL`);
+  assert.equal(targets, unlinkFirst ? '0' : '1');
+  query(`${clearPass}; ${detach}; ${clearRoles}`);
+  console.log('PASS settlement and Discord unlink serialize, unlink first:', unlinkFirst);
+}
+async function racePassLink(linkFirst) {
+  await runPassRace(...(linkFirst ? [linkPass, settle] : [settle, linkPass]));
+  assert.equal(
+    query(`SELECT count(*) FROM private.season_pass_discord_jobs WHERE discord_id='${passUser}'`),
+    '1'
+  );
+  query(`${clearPass}; ${detach}; ${clearRoles}`);
+  console.log(
+    'PASS settlement and Discord link serialize and enqueue one job, link first:',
+    linkFirst
+  );
+}
+async function racePassSettlement(deletionFirst) {
+  await runPassRace(...(deletionFirst ? [detach, settle] : [settle, detach]));
+  assert.equal(
+    query(`SELECT count(*) FROM public.season_supporter_passes
+    WHERE attempt_id='${attempt}' AND user_id IS NULL AND state='paid' AND paid_at IS NOT NULL`),
+    '1'
+  );
+  query(settle); // Webhook redelivery after both transactions committed.
+  assert.equal(
+    query(`SELECT count(*) FROM public.detached_season_pass_receipts
+    WHERE attempt_id='${attempt}' AND stripe_payment_id='pi_${attempt}'`),
+    '1'
+  );
+  assert.equal(
+    query(`SELECT count(*) FROM public.supporter_entitlements WHERE user_id='${passUser}'`),
+    '0'
+  );
+  query(clearPass);
+  console.log(
+    'PASS observed lock wait, detached paid receipt and no access, deletion first:',
+    deletionFirst
+  );
+}
 let created = false;
 let failure;
 try {
   query(`INSERT INTO auth.users(id,email) VALUES ('${user}','${user}@billing-delete.invalid')`);
   created = true;
+  await racePassSettlement(true);
+  await racePassSettlement(false);
+  await raceStaleRecovery();
+  await racePassLink(false);
+  await racePassLink(true);
+  await racePassUnlink(true);
+  await racePassUnlink(false);
   await claimWins();
   await activationWins();
   await leaseExpiryHistory();
@@ -315,7 +408,8 @@ try {
   await Promise.allSettled([...pendingConnections]);
   try {
     if (created)
-      query(`DELETE FROM public.account_deletion_jobs WHERE user_id='${user}';
+      query(`${clearPass}; ${detach}; ${clearRoles};
+    DELETE FROM public.account_deletion_jobs WHERE user_id='${user}';
     DELETE FROM public.supporters WHERE user_id='${user}';
     DELETE FROM public.account_billing_subscriptions WHERE user_id='${user}';
     DELETE FROM auth.users WHERE id='${user}';`);

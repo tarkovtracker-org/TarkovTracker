@@ -73,6 +73,13 @@ const {
   publicUrl: PUBLIC_SUPABASE_URL,
 } = resolveSupabaseRuntimeConfig(process.env);
 const IS_BUILD_COMMAND = process.argv.some((a) => a === 'build' || a === 'generate');
+const SEASON_PASS_ENABLED = process.env.NUXT_PUBLIC_SEASON_PASS_ENABLED === 'true';
+const STRIPE_SEASON_PASS_PRICE = (process.env.NUXT_STRIPE_SEASON_PASS_PRICE ?? '').trim();
+if (IS_PRODUCTION_BUILD && IS_BUILD_COMMAND && SEASON_PASS_ENABLED && !STRIPE_SEASON_PASS_PRICE) {
+  throw new Error(
+    '[Config] NUXT_STRIPE_SEASON_PASS_PRICE is required when Season Pass sales are enabled'
+  );
+}
 assertStripeBuildEnv(process.env, IS_BUILD_COMMAND);
 // Sitekeys are public identifiers; the secret stays in the Pages project env. Production and
 // preview builds require explicit configuration so a secret can never be deployed without the
@@ -134,6 +141,7 @@ export default defineNuxtConfig({
     teamMembersRateLimitPerMinute:
       Number(process.env.NUXT_TEAM_MEMBERS_RATE_LIMIT_PER_MINUTE || '120') || 120,
     stripeSecretKey: (process.env.STRIPE_SECRET_KEY ?? '').trim(),
+    stripeSeasonPassPrice: STRIPE_SEASON_PASS_PRICE,
     stripePortalConfigurationId: (process.env.STRIPE_PORTAL_CONFIGURATION_ID ?? '').trim(),
     stripePriceScavMonthly: (process.env.STRIPE_PRICE_SCAV_MONTHLY ?? '').trim(),
     stripePriceScav6month: (process.env.STRIPE_PRICE_SCAV_6MONTH ?? '').trim(),
@@ -192,6 +200,7 @@ export default defineNuxtConfig({
     },
     public: {
       leaderboardBaseUrl,
+      seasonPassEnabled: SEASON_PASS_ENABLED,
       NODE_ENV: process.env.NODE_ENV || 'production',
       logLevel: process.env.NUXT_PUBLIC_LOG_LEVEL || '',
       appUrl: PUBLIC_APP_URL,

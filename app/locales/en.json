@@ -1399,6 +1399,18 @@
       "retired_description": "The standalone checklist is out of date. Use Tasks to track quests and Needed Items to see what you still need."
     },
     "supporter": {
+      "season_pass_title": "Season 2 Supporter Pass",
+      "season_pass_description": "Timmy perks on TarkovTracker for at least 90 days, or through the end of Season 2 if it runs longer. One payment. No renewal. Does not include the in-game Battle Pass.",
+      "season_pass_buy": "Get the pass · {price}",
+      "season_pass_owned": "Pass active",
+      "season_pass_included": "Already included in your subscription",
+      "season_pass_confirmation": "Waiting for Stripe to confirm your pass payment.",
+      "season_pass_unconfirmed": "We could not confirm your pass payment yet. Check its status before starting a new checkout.",
+      "season_pass_check_status": "Check payment status",
+      "season_pass_processing": "Stripe is still processing your payment. Your pass will activate once payment is confirmed.",
+      "season_pass_inactive": "Your Season 2 pass is no longer active.",
+      "season_pass_payment_failed": "Checkout ended before Stripe confirmed your pass payment.",
+      "season_pass_checkout_expired": "Your previous checkout expired. Select Get the pass to try again.",
       "title": "Support TarkovTracker",
       "subtitle": "TarkovTracker is free, ad-free, and open source, and is built mostly by one developer. Your support pays for hosting and ongoing development.",
       "billing_monthly": "Monthly",
