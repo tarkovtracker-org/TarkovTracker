@@ -63,6 +63,7 @@ test('The map title and both raid times stay reachable at phone and desktop widt
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`${origin}/tasks/maps`);
+  await dismissFirstUseHint(page);
   for (const name of ['Ground Zero', 'Streets of Tarkov']) {
     const title = page.getByTestId('map-panel-toggle');
     if (name !== 'Ground Zero')
@@ -81,27 +82,29 @@ test('Transit locations toggle independently in inline and fullscreen maps', asy
     .filter({ has: page.locator('.leaflet-container') })
     .first();
   await expect(inline.locator('.leaflet-image-layer')).toBeVisible();
+  await dismissFirstUseHint(page);
   const assertTransits = async (surface) => {
-    // Layer checkboxes live in the Map options panel's Layers tab.
+    // Layer toggles live in the Layers panel.
     const layersToggle = surface.getByTestId('map-layers-toggle');
     if ((await layersToggle.getAttribute('aria-expanded')) !== 'true') await layersToggle.click();
     await expect(layersToggle).toHaveAttribute('aria-expanded', 'true');
     const panel = surface.getByTestId('map-layers-panel');
-    const toggle = panel.getByRole('checkbox', { name: 'Transit', exact: true });
+    const toggle = panel.locator('[data-layer="transit"]');
+    const state = await layerStateAttribute(toggle);
     const markers = surface.locator('.transit-marker');
-    await expect(toggle).toHaveAttribute('aria-checked', 'true');
+    await expect(toggle).toHaveAttribute(state, 'true');
     await expect(markers).not.toHaveCount(0);
     const count = await markers.count();
-    const extracts = panel.getByRole('checkbox', { name: 'PMC', exact: true });
-    if ((await extracts.getAttribute('aria-checked')) !== 'true') await extracts.click();
+    const extracts = panel.locator('[data-layer="pmc"]');
+    if ((await extracts.getAttribute(state)) !== 'true') await extracts.click();
     await expectHitTarget(toggle);
     await toggle.click();
-    await expect(toggle).toHaveAttribute('aria-checked', 'false');
+    await expect(toggle).toHaveAttribute(state, 'false');
     await expect(markers).toHaveCount(0);
-    await expect(extracts).toHaveAttribute('aria-checked', 'true');
+    await expect(extracts).toHaveAttribute(state, 'true');
     await toggle.focus();
     await page.keyboard.press('Enter');
-    await expect(toggle).toHaveAttribute('aria-checked', 'true');
+    await expect(toggle).toHaveAttribute(state, 'true');
     await expect(markers).toHaveCount(count);
   };
   const inlineLayers = inline.getByTestId('map-layers-toggle');
@@ -134,6 +137,16 @@ function areSeparate(first, second) {
   );
 }
 const flip = (value) => (value === 'true' ? 'false' : 'true');
+// Builds with the Map options card have no first-visit popup; older builds still need it dismissed.
+async function dismissFirstUseHint(page) {
+  await expect(page.getByTestId('map-toolbar').first()).toBeVisible();
+  if (await page.getByTestId('map-options').count()) return;
+  await page.getByTestId('map-hint-dismiss').click();
+}
+// Layer rows are checkboxes in the Map options panel and pressed buttons in older builds.
+async function layerStateAttribute(row) {
+  return (await row.getAttribute('role')) === 'checkbox' ? 'aria-checked' : 'aria-pressed';
+}
 async function checkPopover(page, control) {
   await expect(control).toHaveAttribute('data-state', 'open');
   await page.keyboard.press('Escape');
@@ -157,24 +170,25 @@ async function checkToolbarControl(page, control) {
 }
 async function checkLayerRow(row) {
   await expectHitTarget(row);
-  const pressed = await row.getAttribute('aria-checked');
+  const state = await layerStateAttribute(row);
+  const pressed = await row.getAttribute(state);
   await row.click();
-  await expect(row).toHaveAttribute('aria-checked', flip(pressed));
+  await expect(row).toHaveAttribute(state, flip(pressed));
   await row.click();
-  await expect(row).toHaveAttribute('aria-checked', pressed);
+  await expect(row).toHaveAttribute(state, pressed);
 }
 // Leave the disclosure as found so later viewports keep their original layout.
 async function setLayersPanel(layersToggle, expanded) {
   if ((await layersToggle.getAttribute('aria-expanded')) !== expanded) await layersToggle.click();
   await expect(layersToggle).toHaveAttribute('aria-expanded', expanded);
 }
-// Layer rows in the Layers tab must be reachable and flip, then restore their state.
+// Layer rows inside the Layers panel must be reachable and flip, then restore their state.
 async function checkLayerRows(surface) {
   const layersToggle = surface.getByTestId('map-layers-toggle');
   await expect(layersToggle).toBeVisible();
   const expanded = await layersToggle.getAttribute('aria-expanded');
   await setLayersPanel(layersToggle, 'true');
-  const rows = surface.getByTestId('map-layers-panel').locator('[role="checkbox"][data-layer]');
+  const rows = surface.getByTestId('map-layers-panel').locator('[data-layer]');
   await expect(rows.first()).toBeVisible();
   for (const row of await rows.all()) await checkLayerRow(row);
   await setLayersPanel(layersToggle, expanded);
@@ -232,6 +246,7 @@ test('Ground Zero floors and toolbar remain operable in normal and fullscreen ma
     .filter({ has: page.locator('.leaflet-container') })
     .first();
   await expect(inline.locator('.leaflet-image-layer')).toBeVisible();
+  await dismissFirstUseHint(page);
   for (const [width, height] of [
     [320, 568],
     [333, 507],
