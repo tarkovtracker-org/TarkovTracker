@@ -224,11 +224,11 @@ describe('useDashboardUpNext', () => {
         storylineTarget: { chapter: 'tour', objective: 'talk' },
       },
     });
-    const afterTour = await setup({
+    const onlyUnstartedChapterBlocksTasks = await setup({
       ...options,
       tasks: tasks.filter((task) => !['supply', 'another'].includes(task.id)),
     });
-    expect(afterTour.traderStep('therapist')).toBeUndefined();
+    expect(onlyUnstartedChapterBlocksTasks.traderStep('therapist')).toBeUndefined();
   });
   it('distinguishes hidden work from completion and ignores ineligible branches', async () => {
     const trader = { id: 'keeper', name: 'Lightkeeper' };
