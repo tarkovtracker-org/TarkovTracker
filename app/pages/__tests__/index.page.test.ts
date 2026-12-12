@@ -108,6 +108,10 @@ const setup = async (
   vi.resetModules();
   const setTraderSortMode = vi.fn();
   const setTraderSortDirection = vi.fn();
+  // Exercise the hub's fallback requirement without loading the quest evaluation stores.
+  vi.doMock('@/composables/useDashboardUpNext', () => ({
+    useTraderNextStep: () => ref(undefined),
+  }));
   vi.doMock('@/composables/useDashboardStats', () => ({
     useDashboardStats: createDashboardStatsMock(dashboardStatsOptions),
   }));
