@@ -857,10 +857,9 @@
 <script setup lang="ts">
   import GameModeBadge from '@/components/GameModeBadge.vue';
   import LoginRequiredAlert from '@/components/ui/LoginRequiredAlert.vue';
+  import { writeToClipboard } from '@/composables/useCopyToClipboard';
   import { useStreamerToolsOverlay } from '@/features/streamer-tools/composables/useStreamerToolsOverlay';
-  import { logger } from '@/utils/logger';
   const { t } = useI18n({ useScope: 'global' });
-  const { copyToClipboard } = useCopyToClipboard();
   const toast = useToast();
   const streamerTools = useStreamerToolsOverlay();
   const {
@@ -945,19 +944,13 @@
   const trackOpacityId = useId();
   const copyOverlayUrl = async () => {
     if (!isModePublic.value || !overlayUrl.value) return;
-    try {
-      await copyToClipboard(overlayUrl.value);
-      toast.add({
-        color: 'success',
-        title: t('streamer_tools.copy_success', 'Overlay URL copied'),
-      });
-    } catch (err) {
-      logger.error('[StreamerTools] Failed to copy overlay URL:', err);
-      toast.add({
-        color: 'error',
-        title: t('streamer_tools.copy_failed', 'Failed to copy overlay URL'),
-      });
-    }
+    const copied = await writeToClipboard(overlayUrl.value);
+    toast.add({
+      color: copied ? 'success' : 'error',
+      title: copied
+        ? t('streamer_tools.copy_success', 'Overlay URL copied')
+        : t('streamer_tools.copy_failed', 'Failed to copy overlay URL'),
+    });
   };
   const resetStreamerToolsSettings = () => {
     resetSettings();
