@@ -59,7 +59,7 @@ Verify every diff against the invariants in the root `AGENTS.md`, plus:
 
 ### KV Precompute Entries
 
-- **Where:** `scripts/precompute/`, `app/server/utils/edgeCache.ts`, request
+- **Where:** `scripts/precompute/`, `app/server/utils/serveCatalog.ts`, request
   handlers reading the `TARKOV_DATA` KV namespace
 - **Check:** Entry shape compatibility — the precompute script and the request
   handlers must agree on key shape and payload schema. Handlers must fall back to
