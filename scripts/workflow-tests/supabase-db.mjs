@@ -156,7 +156,20 @@ for (const [signal, code] of [
     // no database or production fixtures are needed to verify the signal cleanup path.
     const docker = `
       import { EventEmitter } from 'node:events';
-      export function spawnSync(_command,args) {
+      import assert from 'node:assert/strict';
+      function verify(command, args, { env }) {
+        assert.equal(command, 'docker');
+        for (const key of ['DOCKER_HOST','DOCKER_CONTEXT','DOCKER_TLS','DOCKER_TLS_VERIFY','DOCKER_CERT_PATH'])
+          assert.equal(env[key], undefined, key);
+        if (args[0] === 'context') {
+          assert.deepEqual(args.slice(0,3), ['context','inspect','local-test']);
+          return;
+        }
+        const host = process.env.DOCKER_HOST || 'unix:///local-test.sock';
+        assert.deepEqual(args.slice(0,3), ['--host',host,'exec']);
+      }
+      export function spawnSync(command,args,options) {
+        verify(command,args,options);
         if(args.includes('context')) return {status:0,stdout:'unix:///local-test.sock',stderr:''};
         const sql=args.at(-1);
         if(sql.includes('pg_terminate_backend')) console.log('terminated-sessions');
@@ -164,7 +177,8 @@ for (const [signal, code] of [
         const stdout=sql.includes('SELECT progress_data')?'{}':'1';
         return {status:0,stdout,stderr:''};
       }
-      export function spawn() {
+      export function spawn(command,args,options) {
+        verify(command,args,options);
         const child=new EventEmitter(); child.stdout=new EventEmitter();child.stderr=new EventEmitter();
         child.kill=()=>{console.log('stopped-child');return true;};
         child.stdin={end(){},write(){queueMicrotask(()=>{
@@ -186,7 +200,11 @@ for (const [signal, code] of [
       env: {
         ...process.env,
         STASH_IMPORT_TEST_SIGNAL: signal,
-        DOCKER_HOST: 'unix:///local-test.sock',
+        DOCKER_HOST: signal === 'SIGINT' ? 'unix:///override.sock' : '',
+        DOCKER_CONTEXT: 'local-test',
+        DOCKER_TLS: '1',
+        DOCKER_TLS_VERIFY: '1',
+        DOCKER_CERT_PATH: '/unused',
       },
     });
     assert.equal(result.error, undefined, result.error?.message);
@@ -194,5 +212,34 @@ for (const [signal, code] of [
     assert.equal(result.stdout.split('terminated-sessions').length - 1, 1);
     assert.equal(result.stdout.split('stopped-child').length - 1, 1);
     assert.equal(result.stdout.split('deleted-fixture-user').length - 1, 1);
+  });
+}
+for (const runner of [
+  'account-deletion-billing',
+  'owner-only-team',
+  'stash-item-import',
+  'stripe-event',
+  'stripe-one-time',
+  'task-identity',
+]) {
+  test(`${runner} rejects remote Docker hosts and contexts before running SQL`, () => {
+    const bootstrap = `
+      import processes from 'node:child_process';
+      import { syncBuiltinESMExports } from 'node:module';
+      processes.spawn = processes.spawnSync = (cmd, args) => {
+        if (cmd !== 'docker' || args[0] !== 'context') process.exit(42);
+        return { status: 0, stdout: args[2] === 'remote' ? 'ssh://remote.example' : 'unix:///local.sock' };
+      };
+      syncBuiltinESMExports();
+      await import('./scripts/checks/${runner}-concurrency.mjs');`;
+    for (const host of ['tcp://remote.example:2376', '']) {
+      const result = spawnSync(process.execPath, ['--input-type=module', '--eval', bootstrap], {
+        encoding: 'utf8',
+        timeout: 10000,
+        env: { ...process.env, DOCKER_HOST: host, DOCKER_CONTEXT: host ? 'local' : 'remote' },
+      });
+      assert.equal(result.status, 1, result.stderr);
+      assert.match(result.stderr, /local socket/);
+    }
   });
 }

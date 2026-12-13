@@ -1,41 +1,14 @@
 // Runs only against the local Supabase Docker container, with disposable account fixtures.
 import assert from 'node:assert/strict';
-import { spawn, spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { setTimeout as delay } from 'node:timers/promises';
-const isLocalEndpoint = (endpoint) => /^(unix:\/\/\/|npipe:\/\/\/\/\.\/pipe\/)/.test(endpoint);
-if (process.env.DOCKER_HOST)
-  assert.ok(isLocalEndpoint(process.env.DOCKER_HOST), 'DOCKER_HOST must use a local socket');
-const dockerEnv = { ...process.env };
-for (const name of [
-  'DOCKER_HOST',
-  'DOCKER_CONTEXT',
-  'DOCKER_TLS',
-  'DOCKER_TLS_VERIFY',
-  'DOCKER_CERT_PATH',
-])
-  delete dockerEnv[name];
-const context = spawnSync(
-  'docker',
-  [
-    'context',
-    'inspect',
-    ...(process.env.DOCKER_CONTEXT ? [process.env.DOCKER_CONTEXT] : []),
-    '--format',
-    '{{(index .Endpoints "docker").Host}}',
-  ],
-  { encoding: 'utf8', env: dockerEnv }
-);
-assert.equal(context.status, 0, context.stderr);
-assert.ok(isLocalEndpoint(context.stdout.trim()), 'Docker context must use a local socket');
-const dockerArgs = ['--host', process.env.DOCKER_HOST || context.stdout.trim()];
+import { runDocker, spawnDocker } from './local-docker.mjs';
 const project = readFileSync('supabase/config.toml', 'utf8').match(
   /^project_id\s*=\s*"([\w-]+)"/m
 )?.[1];
 assert.ok(project, 'Missing local Supabase project');
 const psql = [
-  ...dockerArgs,
   'exec',
   `supabase_db_${project}`,
   'psql',
@@ -54,14 +27,12 @@ const waiterName = `deletion_waiter_${user}`;
 const pendingConnections = new Set();
 const pendingChildren = new Set();
 function query(sql) {
-  const result = spawnSync('docker', [...psql, '-c', sql], { encoding: 'utf8', env: dockerEnv });
+  const result = runDocker([...psql, '-c', sql]);
   assert.equal(result.status, 0, result.stderr);
   return result.stdout.trim();
 }
 function connection(sql) {
-  return collect(
-    spawn('docker', [...psql, '-c', `SET statement_timeout='90s'; ${sql}`], { env: dockerEnv })
-  );
+  return collect(spawnDocker([...psql, '-c', `SET statement_timeout='90s'; ${sql}`]));
 }
 function collect(child) {
   pendingChildren.add(child);
@@ -95,8 +66,8 @@ const activity = (name, condition) =>
 // Holding stdin open is the release barrier; deadlines only abort a broken test.
 async function heldTransaction(sql) {
   const args = [...psql];
-  args.splice(dockerArgs.length + 1, 0, '-i');
-  const child = spawn('docker', args, { env: dockerEnv });
+  args.splice(1, 0, '-i');
+  const child = spawnDocker(args);
   child.stdin.on('error', () => {}); // Process exit is checked through collect().
   const timer = setTimeout(() => child.kill('SIGKILL'), 95_000);
   const done = collect(child).finally(() => clearTimeout(timer));
