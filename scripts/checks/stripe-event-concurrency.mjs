@@ -1,10 +1,10 @@
 // Multi-connection regression against the isolated Supabase Docker database only.
 // No connection URL, production credentials or remote target is accepted.
 import assert from 'node:assert/strict';
-import { spawn, spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { setTimeout as delay } from 'node:timers/promises';
+import { runDocker, spawnDocker } from './local-docker.mjs';
 const project = readFileSync('supabase/config.toml', 'utf8').match(
   /^project_id\s*=\s*"([\w-]+)"/m
 )?.[1];
@@ -28,12 +28,12 @@ const psql = [
   'ON_ERROR_STOP=1',
 ];
 function query(statement) {
-  const result = spawnSync('docker', [...psql, '-c', statement], { encoding: 'utf8' });
+  const result = runDocker([...psql, '-c', statement]);
   assert.equal(result.status, 0, result.stderr);
   return result.stdout.trim();
 }
 function runConnection(statement) {
-  const child = spawn('docker', [...psql, '-c', statement]);
+  const child = spawnDocker([...psql, '-c', statement]);
   let stderr = '';
   let stdout = '';
   child.stderr.on('data', (data) => {
@@ -73,7 +73,7 @@ function assertStaleRejected(token) {
   });
   const statement = `BEGIN; SELECT set_config('request.headers','${headers}',true);
     UPDATE public.supporters SET tier='timmy' WHERE user_id='${user}'; COMMIT;`;
-  const result = spawnSync('docker', [...psql, '-c', statement], { encoding: 'utf8' });
+  const result = runDocker([...psql, '-c', statement]);
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /Stripe event claim is no longer current/);
 }

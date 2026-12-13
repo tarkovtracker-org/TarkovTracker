@@ -81,7 +81,7 @@ export function requireLocalDocker(env = process.env, run = runCommand) {
   requireLocalEndpoint(endpoint);
   return env.DOCKER_HOST || endpoint;
 }
-function localDockerEnvironment(env = process.env, inspect = runCommand) {
+export function localDockerEnvironment(env = process.env, inspect = runCommand) {
   return { ...contextEnvironment(env), DOCKER_HOST: requireLocalDocker(env, inspect) };
 }
 function capture(binary, args, run) {

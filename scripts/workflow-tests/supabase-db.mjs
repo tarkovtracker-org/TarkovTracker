@@ -196,3 +196,32 @@ for (const [signal, code] of [
     assert.equal(result.stdout.split('deleted-fixture-user').length - 1, 1);
   });
 }
+for (const runner of [
+  'account-deletion-billing',
+  'owner-only-team',
+  'stash-item-import',
+  'stripe-event',
+  'stripe-one-time',
+  'task-identity',
+]) {
+  test(`${runner} rejects remote Docker hosts and contexts before running SQL`, () => {
+    const bootstrap = `
+      import processes from 'node:child_process';
+      import { syncBuiltinESMExports } from 'node:module';
+      processes.spawn = processes.spawnSync = (cmd, args) => {
+        if (cmd !== 'docker' || args[0] !== 'context') process.exit(42);
+        return { status: 0, stdout: process.env.DOCKER_HOST ? 'unix:///local.sock' : 'ssh://remote.example' };
+      };
+      syncBuiltinESMExports();
+      await import('./scripts/checks/${runner}-concurrency.mjs');`;
+    for (const host of ['tcp://remote.example:2376', '']) {
+      const result = spawnSync(process.execPath, ['--input-type=module', '--eval', bootstrap], {
+        encoding: 'utf8',
+        timeout: 10000,
+        env: { ...process.env, DOCKER_HOST: host, DOCKER_CONTEXT: 'remote' },
+      });
+      assert.equal(result.status, 1, result.stderr);
+      assert.match(result.stderr, /local socket/);
+    }
+  });
+}

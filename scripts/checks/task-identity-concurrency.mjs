@@ -1,35 +1,9 @@
 // Real row-lock coverage against this checkout's local Docker database only.
 import assert from 'node:assert/strict';
-import { spawn, spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { setTimeout as delay } from 'node:timers/promises';
-const isLocalEndpoint = (endpoint) => /^(unix:\/\/\/|npipe:\/\/\/\/\.\/pipe\/)/.test(endpoint);
-if (process.env.DOCKER_HOST)
-  assert.ok(isLocalEndpoint(process.env.DOCKER_HOST), 'DOCKER_HOST must use a local socket');
-const dockerEnv = { ...process.env };
-for (const name of [
-  'DOCKER_HOST',
-  'DOCKER_CONTEXT',
-  'DOCKER_TLS',
-  'DOCKER_TLS_VERIFY',
-  'DOCKER_CERT_PATH',
-])
-  delete dockerEnv[name];
-const context = spawnSync(
-  'docker',
-  [
-    'context',
-    'inspect',
-    ...(process.env.DOCKER_CONTEXT ? [process.env.DOCKER_CONTEXT] : []),
-    '--format',
-    '{{(index .Endpoints "docker").Host}}',
-  ],
-  { encoding: 'utf8', env: dockerEnv }
-);
-assert.equal(context.status, 0, context.stderr);
-assert.ok(isLocalEndpoint(context.stdout.trim()), 'Docker context must use a local socket');
-const dockerArgs = ['--host', process.env.DOCKER_HOST || context.stdout.trim()];
+import { runDocker, spawnDocker } from './local-docker.mjs';
 const project = readFileSync('supabase/config.toml', 'utf8').match(
   /^project_id\s*=\s*"([\w-]+)"/m
 )?.[1];
@@ -45,17 +19,12 @@ const target = '6a764077161e4b45b101566e';
 const args = ['psql', '-U', 'postgres', '-d', 'postgres', '-X', '-At', '-v', 'ON_ERROR_STOP=1'];
 const children = new Set();
 function query(sql) {
-  const result = spawnSync('docker', [...dockerArgs, 'exec', container, ...args, '-c', sql], {
-    encoding: 'utf8',
-    env: dockerEnv,
-  });
+  const result = runDocker(['exec', container, ...args, '-c', sql]);
   assert.equal(result.status, 0, result.stderr);
   return result.stdout.trim();
 }
 function connection(sql, keepOpen = false) {
-  const child = spawn('docker', [...dockerArgs, 'exec', '-i', container, ...args], {
-    env: dockerEnv,
-  });
+  const child = spawnDocker(['exec', '-i', container, ...args]);
   children.add(child);
   let output = '';
   child.stdout.on('data', (data) => {
