@@ -1,3 +1,55 @@
+# [1.93.0](https://github.com/tarkovtracker-org/TarkovTracker/compare/v1.92.0...v1.93.0) (2026-12-13)
+
+
+### Bug Fixes
+
+* **prestige:** ask when the player prestiged in game and stop silent import failures ([#1687](https://github.com/tarkovtracker-org/TarkovTracker/issues/1687)) ([14ed7cc](https://github.com/tarkovtracker-org/TarkovTracker/commit/14ed7cc19e745409cef5adb9f8ca1aff5a69c4c1))
+* **live-sync:** clarify Firefox and Brave options ([#1729](https://github.com/tarkovtracker-org/TarkovTracker/issues/1729)) ([4c33fe8](https://github.com/tarkovtracker-org/TarkovTracker/commit/4c33fe8303a053b94f0b32fcaf086a8db26f4f48))
+* **activity:** expand API sync changes ([#1685](https://github.com/tarkovtracker-org/TarkovTracker/issues/1685)) ([2479f92](https://github.com/tarkovtracker-org/TarkovTracker/commit/2479f92b2af6d8218f9fa6414f4f839b17012521))
+* **maps:** expose Live Sync setup and remember Follow ([#1718](https://github.com/tarkovtracker-org/TarkovTracker/issues/1718)) ([fa081c3](https://github.com/tarkovtracker-org/TarkovTracker/commit/fa081c3e925838eba7095d073ec8d64d26eaf6a2))
+* **maps:** hide drawing while satellite artwork is active ([#1693](https://github.com/tarkovtracker-org/TarkovTracker/issues/1693)) ([3e110a0](https://github.com/tarkovtracker-org/TarkovTracker/commit/3e110a0d7bbbeaf8271bf340eab7550256c774c7))
+* isolate reward fields in quest availability ([#1695](https://github.com/tarkovtracker-org/TarkovTracker/issues/1695)) ([2347038](https://github.com/tarkovtracker-org/TarkovTracker/commit/2347038b6f2ee5a4206b3d65335d8a82be30832e))
+* **tasks:** keep Maps visible when saved preferences load after navigation ([#1767](https://github.com/tarkovtracker-org/TarkovTracker/issues/1767)) ([e5fdf65](https://github.com/tarkovtracker-org/TarkovTracker/commit/e5fdf6584d7e9051582794160165ed790626fe4c))
+* **maps:** keep the raid clock clear of the map title on mobile ([#1745](https://github.com/tarkovtracker-org/TarkovTracker/issues/1745)) ([e1a0c90](https://github.com/tarkovtracker-org/TarkovTracker/commit/e1a0c90231694a0bc3c2b640e66f10d2f3aaaf75))
+* **leaderboards:** load Twitch links only from R2 ([#1689](https://github.com/tarkovtracker-org/TarkovTracker/issues/1689)) ([0155c4a](https://github.com/tarkovtracker-org/TarkovTracker/commit/0155c4a5cd1c759a08fca4b00e3c0f12fe2fa0e4))
+* **maps:** open the confirmed raid map on screenshot ([#1723](https://github.com/tarkovtracker-org/TarkovTracker/issues/1723)) ([c3d377c](https://github.com/tarkovtracker-org/TarkovTracker/commit/c3d377c23a55217140dae6f4784e6a8631d29172))
+* pause seasonal progress between seasons ([#1715](https://github.com/tarkovtracker-org/TarkovTracker/issues/1715)) ([53d5940](https://github.com/tarkovtracker-org/TarkovTracker/commit/53d59403f26ed4fcf49d9ccdb1bc785ec0feff0a))
+* **tasks:** preserve scroll position when a task completes ([#1726](https://github.com/tarkovtracker-org/TarkovTracker/issues/1726)) ([e9f0f92](https://github.com/tarkovtracker-org/TarkovTracker/commit/e9f0f92b4e8ca38048e1c0aceb658a62751a492d))
+* **shell:** prevent the mobile drawer from squeezing page content ([#1768](https://github.com/tarkovtracker-org/TarkovTracker/issues/1768)) ([5b3f9b9](https://github.com/tarkovtracker-org/TarkovTracker/commit/5b3f9b97cb2da2206efdaa37ce1202679b76a463))
+* resolve quest items in hideout recipes ([#1704](https://github.com/tarkovtracker-org/TarkovTracker/issues/1704)) ([11df6b5](https://github.com/tarkovtracker-org/TarkovTracker/commit/11df6b5ae9cc5979448a515ee384f631348f1c10))
+* **tasks:** restore Available as the working quest view ([#1691](https://github.com/tarkovtracker-org/TarkovTracker/issues/1691)) ([cc68c58](https://github.com/tarkovtracker-org/TarkovTracker/commit/cc68c58c28a46cb6b3a568322f9278f3c17b5cc1))
+* **tasks:** restore direct completion on available cards ([#1690](https://github.com/tarkovtracker-org/TarkovTracker/issues/1690)) ([f91b589](https://github.com/tarkovtracker-org/TarkovTracker/commit/f91b589b7558ce20f91c27fd24dca7c3b6de0059))
+* **ui:** separate public PvP references from personal trackers ([#1730](https://github.com/tarkovtracker-org/TarkovTracker/issues/1730)) ([cacbbf2](https://github.com/tarkovtracker-org/TarkovTracker/commit/cacbbf22b3364065fdb59dd4eeeb5d4c9ef2c1cf))
+* serve a multi-resolution favicon with the current logo ([#1757](https://github.com/tarkovtracker-org/TarkovTracker/issues/1757)) ([d483755](https://github.com/tarkovtracker-org/TarkovTracker/commit/d4837550de9d129f4797cf01bf0e96151a180a9b))
+* **maps:** show raid server details on demand ([#1725](https://github.com/tarkovtracker-org/TarkovTracker/issues/1725)) ([55dad11](https://github.com/tarkovtracker-org/TarkovTracker/commit/55dad119a5f7d8eda3bf86db78e0e637e689de7e))
+* **billing:** show the refund terms in Stripe Checkout ([#1702](https://github.com/tarkovtracker-org/TarkovTracker/issues/1702)) ([2688127](https://github.com/tarkovtracker-org/TarkovTracker/commit/26881272758f1015228ec0fd3e92ca75bcc5b155))
+* **shell:** simplify the EFT sync menu and stop the Live badge flashing ([#1743](https://github.com/tarkovtracker-org/TarkovTracker/issues/1743)) ([55176c9](https://github.com/tarkovtracker-org/TarkovTracker/commit/55176c9c3d337c9ecdab24e371ff3ff414d9d44b))
+
+
+### Features
+
+* **maps:** add a Maps sidebar entry and link quest map badges to the map ([#1713](https://github.com/tarkovtracker-org/TarkovTracker/issues/1713)) ([baae568](https://github.com/tarkovtracker-org/TarkovTracker/commit/baae5682e3233143669e70ac472d2f6a42896874))
+* **resources:** add an interactive ammo scatter plot and sortable stats table ([#1738](https://github.com/tarkovtracker-org/TarkovTracker/issues/1738)) ([904dc67](https://github.com/tarkovtracker-org/TarkovTracker/commit/904dc67af0077f3661f182c3eefd13ac0b934f25))
+* **pwa:** add installable manifest, offline shell, and safe update prompt ([#1737](https://github.com/tarkovtracker-org/TarkovTracker/issues/1737)) ([f0b197c](https://github.com/tarkovtracker-org/TarkovTracker/commit/f0b197c12e94baa22d04206d47c5b3fce39551d0))
+* **maps:** add opt-in screenshot cleanup ([#1720](https://github.com/tarkovtracker-org/TarkovTracker/issues/1720)) ([57da060](https://github.com/tarkovtracker-org/TarkovTracker/commit/57da060a732b150741ea1ae5c9d9613203cc8c66))
+* **maps:** add private raid server details ([#1722](https://github.com/tarkovtracker-org/TarkovTracker/issues/1722)) ([08a2951](https://github.com/tarkovtracker-org/TarkovTracker/commit/08a2951974809cab48f0a7e9a4c4b074e4219b57))
+* **theme:** add winter lights, snowfall and a one-click toggle ([#1740](https://github.com/tarkovtracker-org/TarkovTracker/issues/1740)) ([8c6c772](https://github.com/tarkovtracker-org/TarkovTracker/commit/8c6c772cac79d57c01da4b7ec8c29fb9860f8962))
+* **maps:** add Woods satellite view and artwork credits ([#1688](https://github.com/tarkovtracker-org/TarkovTracker/issues/1688)) ([7793fb9](https://github.com/tarkovtracker-org/TarkovTracker/commit/7793fb9e650c54c638bfcea7bda377024c2a9674))
+* **tasks:** collapse or expand all quest cards on Maps ([#1742](https://github.com/tarkovtracker-org/TarkovTracker/issues/1742)) ([e29bf43](https://github.com/tarkovtracker-org/TarkovTracker/commit/e29bf43672e058003a8a8c58c5481bda9fa3d3be))
+* **tasks:** combine filters and display preferences in one toolbar menu ([#1763](https://github.com/tarkovtracker-org/TarkovTracker/issues/1763)) ([0813a53](https://github.com/tarkovtracker-org/TarkovTracker/commit/0813a53aebd3550294d3562b1e954ad0483817cc))
+* compute authoritative map quest availability ([#1694](https://github.com/tarkovtracker-org/TarkovTracker/issues/1694)) ([3db61e2](https://github.com/tarkovtracker-org/TarkovTracker/commit/3db61e2943784df874b5f90b68f5df2dcac5a0c3))
+* **maps:** extend satellite imagery to supported locations ([#1692](https://github.com/tarkovtracker-org/TarkovTracker/issues/1692)) ([6a2a359](https://github.com/tarkovtracker-org/TarkovTracker/commit/6a2a359c3e6436edf10fd3d137ebee462003d43d))
+* **traders:** give loyalty, quests and unlocks a dedicated page ([#1747](https://github.com/tarkovtracker-org/TarkovTracker/issues/1747)) ([2109977](https://github.com/tarkovtracker-org/TarkovTracker/commit/2109977f52f44b16ce9d58d1b1df5ab577f86208))
+* **maps:** keep raid position connected and follow the active raid ([#1701](https://github.com/tarkovtracker-org/TarkovTracker/issues/1701)) ([9f583a7](https://github.com/tarkovtracker-org/TarkovTracker/commit/9f583a7d6b992ef91bb412a96d4347dce2a17f29))
+* **maps:** reorganize map controls into one Map options panel ([#1765](https://github.com/tarkovtracker-org/TarkovTracker/issues/1765)) ([1efcc68](https://github.com/tarkovtracker-org/TarkovTracker/commit/1efcc68e5267ac7bd67af186babc928a522d7424))
+* **traders:** restore Tasks by trader and make standing editable inline ([#1769](https://github.com/tarkovtracker-org/TarkovTracker/issues/1769)) ([71846b7](https://github.com/tarkovtracker-org/TarkovTracker/commit/71846b77a200af874c9406582adb13633131478a))
+* **omnibar:** show keep or sell advice for catalog items ([#1728](https://github.com/tarkovtracker-org/TarkovTracker/issues/1728)) ([0a6ec99](https://github.com/tarkovtracker-org/TarkovTracker/commit/0a6ec99c6ed37a2425ddb745c1ccdbc5bf88eed3))
+* **settings:** simplify navigation, progression and guest controls ([#1739](https://github.com/tarkovtracker-org/TarkovTracker/issues/1739)) ([78530b1](https://github.com/tarkovtracker-org/TarkovTracker/commit/78530b124f84b75407e6d29f9a5de4dc19eb6126))
+* **profile:** track achievements and import earned progress from Tarkov.dev ([#1756](https://github.com/tarkovtracker-org/TarkovTracker/issues/1756)) ([9f9a446](https://github.com/tarkovtracker-org/TarkovTracker/commit/9f9a4465286a4928c5feff6bd713a3567677c5d0))
+* **prestige:** track each run's start time and keep old logs out of new runs ([#1683](https://github.com/tarkovtracker-org/TarkovTracker/issues/1683)) ([5c65684](https://github.com/tarkovtracker-org/TarkovTracker/commit/5c656843b2c857866106103de804acb05e004e97))
+* **tasks:** track explicit acceptance for ordinary tasks ([#715](https://github.com/tarkovtracker-org/TarkovTracker/issues/715)) ([df9e305](https://github.com/tarkovtracker-org/TarkovTracker/commit/df9e305c8fc8a0521e68c2fbd7324bc5fe80f921))
+* **maps:** unify screenshot position watcher with app bar live sync ([#1717](https://github.com/tarkovtracker-org/TarkovTracker/issues/1717)) ([395139b](https://github.com/tarkovtracker-org/TarkovTracker/commit/395139bb07c7545578591822ab5b06245197ea45))
+
 # [1.92.0](https://github.com/tarkovtracker-org/TarkovTracker/compare/v1.91.0...v1.92.0) (2026-12-05)
 
 
