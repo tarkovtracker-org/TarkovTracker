@@ -5,6 +5,8 @@
     :aria-label="t('page.hideout.map.layout')"
   >
     <UButton
+      class="max-sm:min-w-0 max-sm:flex-1 max-sm:justify-center max-sm:px-1 max-sm:text-xs"
+      :ui="{ label: 'max-sm:whitespace-normal max-sm:wrap-anywhere' }"
       icon="i-mdi-view-grid-outline"
       :aria-pressed="!showMap"
       :variant="showMap ? 'ghost' : 'soft'"
@@ -13,6 +15,8 @@
       @click="emit('select', false)"
     />
     <UButton
+      class="max-sm:min-w-0 max-sm:flex-1 max-sm:justify-center max-sm:px-1 max-sm:text-xs"
+      :ui="{ label: 'max-sm:whitespace-normal max-sm:wrap-anywhere' }"
       icon="i-mdi-map-outline"
       :aria-pressed="showMap"
       :variant="showMap ? 'soft' : 'ghost'"

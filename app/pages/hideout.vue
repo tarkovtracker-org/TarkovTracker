@@ -14,6 +14,7 @@
         :model-value="displayPrimaryView"
         :group-label="t('page.hideout.status_tabs_label')"
         :inert-when-selected="false"
+        compact-actions
         tabs-help-target="hideout-status-filters"
         data-testid="hideout-view-switcher"
         data-help-target="hideout-view-switcher"

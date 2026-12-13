@@ -4,7 +4,7 @@
     :avatar="stationAvatar"
     :highlight-color="highlightColor"
     :avatar-height="50"
-    :fill-height="false"
+    :fill-height="isContentVisible"
     :show-divider="false"
     class="relative rounded-lg"
     :class="cardHighlightClasses"
@@ -102,7 +102,7 @@
             :class="
               inlineMaterials
                 ? 'grid-cols-1'
-                : 'grid-cols-2 sm:grid-cols-3 sm:gap-2.5 md:grid-cols-4 lg:grid-cols-5'
+                : 'grid-cols-[repeat(auto-fit,minmax(min(100%,5.25rem),1fr))] sm:gap-2.5'
             "
           >
             <HideoutRequirement

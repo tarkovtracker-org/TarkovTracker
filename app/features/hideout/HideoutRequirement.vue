@@ -58,7 +58,7 @@
     </div>
     <!-- Item Name -->
     <div
-      class="text-surface-200 w-full text-center leading-tight font-medium"
+      class="text-surface-200 w-full text-center leading-tight font-medium wrap-anywhere"
       :class="itemLabelClass"
     >
       {{ itemLabel }}

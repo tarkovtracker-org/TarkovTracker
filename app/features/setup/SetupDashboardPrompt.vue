@@ -2,11 +2,11 @@
   <section
     v-if="showPrompt"
     data-testid="setup-dashboard-prompt"
-    class="bg-surface-900 border-primary-500/30 mb-6 flex flex-col gap-3 rounded-xl border p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-5"
+    class="bg-surface-900 border-primary-500/30 mb-4 flex flex-col gap-3 rounded-lg border p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-5"
   >
     <div class="flex min-w-0 items-start gap-3.5">
       <span
-        class="bg-primary-500/15 border-primary-500/30 flex size-10 shrink-0 items-center justify-center rounded-xl border"
+        class="bg-primary-500/15 border-primary-500/30 hidden size-10 shrink-0 items-center justify-center rounded-lg border sm:flex"
       >
         <UIcon name="i-mdi-compass-outline" class="text-primary-300 size-5" />
       </span>
@@ -28,12 +28,19 @@
       <UButton
         color="neutral"
         variant="ghost"
-        size="sm"
+        size="md"
         icon="i-mdi-close"
         :aria-label="$t('setup.dashboard_dismiss')"
         @click="dismiss"
       />
-      <UButton to="/setup" color="primary" size="sm" icon="i-mdi-arrow-right" trailing>
+      <UButton
+        to="/setup"
+        color="primary"
+        variant="solid"
+        size="md"
+        icon="i-mdi-arrow-right"
+        trailing
+      >
         {{ $t(isResuming ? 'setup.resume' : 'setup.dashboard_cta') }}
       </UButton>
     </div>

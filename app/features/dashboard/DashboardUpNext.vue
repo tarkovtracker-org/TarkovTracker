@@ -1,7 +1,8 @@
 <template>
   <section
     v-if="isVisible"
-    class="bg-surface-900 border-line mb-8 rounded-lg border text-sm"
+    class="bg-surface-900 border-line rounded-lg border text-sm"
+    :class="inTaskList ? 'mb-8' : 'mb-4'"
     data-testid="dashboard-up-next"
     :data-state="state"
   >

@@ -5,14 +5,38 @@
         <slot name="header" />
         <ClientOnly><SetupDashboardPrompt /></ClientOnly>
         <DashboardSupportBanner :completed-tasks="dashboardStats.completedTasks.value" />
-        <DashboardProgressSummary>
-          <template #actions>
-            <DashboardMigrationBanner />
-            <DashboardChangelog />
+        <div
+          v-if="!metadata.initialized && !metadata.tasks.length"
+          role="status"
+          class="bg-surface-900 border-line space-y-4 rounded-lg border p-4 text-sm"
+        >
+          <p v-if="metadata.initializationFailed" class="text-error-400">
+            {{ $t('app_bar.error_loading') }}
+          </p>
+          <template v-else>
+            <p class="text-surface-300 flex items-center gap-2">
+              <UIcon
+                name="i-mdi-loading"
+                class="text-primary-400 size-4 motion-safe:animate-spin"
+              />
+              {{ $t('app_bar.loading') }}
+            </p>
+            <div v-for="row in 4" :key="row" aria-hidden="true" class="flex justify-between">
+              <USkeleton class="h-4 w-2/5 motion-reduce:animate-none" />
+              <USkeleton class="h-4 w-1/4 motion-reduce:animate-none" />
+            </div>
           </template>
-        </DashboardProgressSummary>
-        <DashboardUpNext />
-        <DashboardTraderSummary />
+        </div>
+        <template v-else>
+          <DashboardProgressSummary>
+            <template #actions>
+              <DashboardMigrationBanner />
+              <DashboardChangelog />
+            </template>
+          </DashboardProgressSummary>
+          <DashboardUpNext />
+          <DashboardTraderSummary />
+        </template>
       </div>
     </div>
     <Transition
@@ -43,6 +67,8 @@
 </template>
 <script setup lang="ts">
   import SetupDashboardPrompt from '@/features/setup/SetupDashboardPrompt.vue';
+  import { useMetadataStore } from '@/stores/useMetadata';
+  const metadata = useMetadataStore();
   const { isOpen: isHelpOpen } = usePageHelpState('dashboard');
   const { isDesktopHelpPanelOpen, isMobileHelpPanelOpen } = usePageSideRailState({
     helpOpen: isHelpOpen,
