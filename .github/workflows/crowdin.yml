@@ -101,6 +101,8 @@ jobs:
         if: steps.resolve-pr.outputs.pr_number != ''
       - name: Validate translations
         if: steps.resolve-pr.outputs.pr_number != ''
+        env:
+          CROWDIN_LOCALE_FILES: ${{ steps.candidate.outputs.locale_files }}
         run: |
           pnpm run format:check
           pnpm run i18n:check

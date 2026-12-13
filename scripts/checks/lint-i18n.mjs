@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-import { baseCompile } from '@intlify/message-compiler';
 import { readFileSync, readdirSync } from 'fs';
-import { join, relative } from 'path';
+import { join, relative, sep } from 'path';
+import { baseCompile } from '@intlify/message-compiler';
 const ROOT = process.cwd();
 const APP_DIR = join(ROOT, 'app');
 const LOCALES_DIR = join(APP_DIR, 'locales');
@@ -157,7 +157,7 @@ function listSourceFiles(dir) {
   return readdirSync(dir, { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile() && SOURCE_FILE_RE.test(entry.name))
     .map((entry) => join(entry.parentPath, entry.name))
-    .filter((path) => !SKIPPED_SOURCE_PATH_RE.test(relative(dir, path)));
+    .filter((path) => !SKIPPED_SOURCE_PATH_RE.test(relative(dir, path).split(sep).join('/')));
 }
 function readSource() {
   return listSourceFiles(APP_DIR)
@@ -199,6 +199,31 @@ function checkSource(source, errors) {
   checkUnusedKeys(source, errors);
   return { messages: source };
 }
+// English changes reach main before Crowdin exports translations. Only a fresh
+// export should block on stale keys, and only for files in its verified diff.
+function crowdinFiles(locales) {
+  const selection = process.env.CROWDIN_LOCALE_FILES;
+  if (selection === undefined) return new Set();
+  const files = new Set(selection.split(' '));
+  const translations = Object.keys(locales)
+    .filter((code) => code !== SOURCE_LOCALE)
+    .map((code) => code + LOCALE_EXTENSION);
+  for (const file of files) {
+    if (!translations.includes(file)) throw new Error(`Invalid Crowdin locale file: ${file}`);
+  }
+  return files;
+}
+function checkStaleMessages(code, messages, reference, files, errors) {
+  const stale = Object.keys(messages).filter(
+    (key) => typeof messages[key] === 'string' && !Object.hasOwn(reference.messages, key)
+  );
+  if (!stale.length) return;
+  const file = code + LOCALE_EXTENSION;
+  const sample = JSON.stringify(stale.slice(0, 3));
+  const report = `${file}: ${stale.length} stale translation(s) absent from en.json, e.g. ${sample}`;
+  if (files.has(file)) errors.push(report);
+  else console.warn(`Review in Crowdin: ${report}`);
+}
 function collectErrors() {
   const errors = [];
   const locales = readLocales(errors);
@@ -208,8 +233,10 @@ function collectErrors() {
     return errors.length > 0 ? errors : [`${SOURCE_LOCALE}${LOCALE_EXTENSION} not found`];
   }
   const reference = checkSource(source, errors);
+  const files = crowdinFiles(locales);
   for (const [code, messages] of Object.entries(locales).filter(([, value]) => value)) {
     checkLocale(code, messages, reference, errors);
+    checkStaleMessages(code, messages, reference, files, errors);
   }
   return errors;
 }
