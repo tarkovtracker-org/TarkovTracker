@@ -88,6 +88,8 @@ const setup = async (
     traderSortDirection?: 'asc' | 'desc';
   } = {},
   metadata: {
+    hideoutStations?: unknown[];
+    initializationFailed?: boolean;
     tasks?: unknown[];
     tasksCoreGameMode?: string;
     tasksRewardsHydrated?: boolean;
@@ -134,6 +136,12 @@ const setup = async (
   vi.doMock('@/stores/useMetadata', () => ({
     useMetadataStore: () => ({
       sortedTraders,
+      get hideoutStations() {
+        return metadata.hideoutStations ?? [{ id: 'station' }];
+      },
+      get initializationFailed() {
+        return metadata.initializationFailed ?? false;
+      },
       get tasks() {
         return [
           ...(metadata.tasks ?? []),
@@ -212,6 +220,28 @@ const defaultGlobalStubs = {
   UIcon: true,
 };
 describe('dashboard page', () => {
+  it('keeps unavailable progress out of the dashboard until the catalog arrives', async () => {
+    const metadata = reactive({
+      hideoutStations: [] as unknown[],
+      initializationFailed: false,
+      tasks: [] as unknown[],
+    });
+    const { DashboardPage } = await setup({ traderStats: [] }, {}, metadata);
+    const wrapper = await mountSuspended(DashboardPage, { global: { stubs: defaultGlobalStubs } });
+    const summary = '[data-testid="dashboard-progress-summary"]';
+    expect(wrapper.find(summary).exists()).toBe(false);
+    expect(wrapper.get('[role="status"]').text()).toContain('Loading Tarkov Data');
+    metadata.tasks = [{ id: 'cached' }];
+    await nextTick();
+    expect(wrapper.find(summary).exists()).toBe(false);
+    metadata.initializationFailed = true;
+    await nextTick();
+    expect(wrapper.get('[role="status"]').text()).toContain('Error Loading Tarkov Data');
+    metadata.hideoutStations = [{ id: 'station' }];
+    await nextTick();
+    expect(wrapper.find(summary).exists()).toBe(true);
+    expect(wrapper.find('[role="status"]').exists()).toBe(false);
+  });
   it('renders the up next list', async () => {
     const { DashboardPage } = await setup();
     const wrapper = await mountSuspended(DashboardPage, {

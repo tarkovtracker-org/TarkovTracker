@@ -1,13 +1,17 @@
 <template>
   <section
-    class="bg-surface-900 border-line mb-8 flex flex-wrap items-center gap-x-6 gap-y-2 rounded-lg border px-4 py-3 text-sm"
+    class="bg-surface-900 border-line mb-4 flex flex-wrap items-center gap-x-5 gap-y-3 rounded-lg border px-3 py-3 text-sm sm:px-4"
     data-testid="dashboard-progress-summary"
   >
-    <dl class="flex flex-wrap items-baseline gap-x-6 gap-y-1">
-      <div v-for="stat in stats" :key="stat.key" class="flex items-baseline gap-1.5">
-        <dt class="text-surface-400">{{ stat.label }}</dt>
+    <dl class="grid w-full grid-cols-3 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:gap-x-5">
+      <div
+        v-for="stat in stats"
+        :key="stat.key"
+        class="flex min-w-0 flex-col justify-between gap-1 sm:flex-row sm:items-baseline sm:gap-1.5"
+      >
+        <dt class="text-surface-400 text-xs wrap-anywhere sm:text-sm">{{ stat.label }}</dt>
         <dd
-          class="text-surface-100 font-semibold tabular-nums"
+          class="text-surface-50 text-base font-semibold tabular-nums sm:text-sm"
           :data-testid="`summary-${stat.key}`"
         >
           {{ stat.value }}
@@ -36,7 +40,7 @@
     </NuxtLink>
     <div
       v-if="$slots.actions"
-      class="ml-auto flex flex-wrap items-center gap-2"
+      class="border-line-subtle ml-auto flex flex-wrap items-center gap-2 max-sm:w-full max-sm:justify-between max-sm:border-t max-sm:pt-3"
       data-testid="dashboard-summary-actions"
     >
       <slot name="actions" />

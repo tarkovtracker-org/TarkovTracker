@@ -201,6 +201,9 @@ describe('HideoutCard', () => {
     expect(wrapper.text()).not.toContain('Not ready');
     expect(wrapper.html()).toContain('text-success-400');
     expect(wrapper.html()).not.toContain('text-error-400');
+    expect(wrapper.attributes('fill-height')).toBe('true');
+    await wrapper.setProps({ inlineMaterials: true });
+    expect(wrapper.attributes('fill-height')).toBe('false');
   });
   it('shows the Unheard Cultist Circle at its only level as maxed', async () => {
     gameEdition = 5;

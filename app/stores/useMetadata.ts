@@ -904,6 +904,7 @@ export const useMetadataStore = defineStore('metadata', {
       const isCurrent = () =>
         promiseStore.initVersion === version &&
         `${this.getApiGameMode()}-${this.languageCode}` === scope;
+      if (!this.initialized) this.initializationFailed = false;
       promiseStore.isInitializing = true;
       promiseStore.initPromise = (async () => {
         const taskCoreRefreshId = beginTaskCoreRefresh(this);

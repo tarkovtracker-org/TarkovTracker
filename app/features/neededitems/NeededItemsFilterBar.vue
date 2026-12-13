@@ -1,8 +1,5 @@
 <template>
   <div class="mb-4 space-y-2">
-    <p class="text-surface-400 px-1 text-xs">
-      {{ $t('page.needed_items.filter_tabs_label') }}
-    </p>
     <StatusTabBar
       v-model="activeFilter"
       :tabs="visibleFilterTabs"
@@ -26,13 +23,13 @@
           :label="$t('page.needed_items.sort.label')"
           leading-icon="i-mdi-sort"
           :direction="sortDirection"
-          select-class="w-32 sm:w-36"
+          select-class="min-w-0 flex-1 sm:w-36 sm:flex-none"
           @toggle-direction="toggleSortDirection"
         />
         <NeededItemsViewControls
           v-model:view-mode="viewMode"
           v-model:group-by-item="groupByItem"
-          class="ml-auto sm:ml-0"
+          class="w-full justify-between sm:w-auto"
         />
       </template>
     </StatusTabBar>

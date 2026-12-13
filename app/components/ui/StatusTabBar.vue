@@ -1,12 +1,12 @@
 <template>
   <div
-    class="bg-surface-900 border-line flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border px-3 py-2.5 shadow-sm sm:px-4"
+    class="bg-surface-900 border-line flex flex-wrap items-center gap-2 rounded-lg border p-2 shadow-sm sm:gap-x-3 sm:px-4 sm:py-2.5"
   >
     <div
       role="group"
       :aria-label="groupLabel"
       :data-help-target="tabsHelpTarget"
-      class="flex max-w-full min-w-0 flex-1 flex-wrap items-center gap-1.5 sm:flex-none"
+      class="flex max-w-full min-w-0 flex-1 items-center gap-1 sm:flex-none sm:flex-wrap sm:gap-1.5"
     >
       <template v-for="tab in orderedTabs" :key="tab.value">
         <UButton
@@ -14,7 +14,7 @@
           color="neutral"
           size="sm"
           :class="[
-            'shrink-0 gap-1.5',
+            'min-w-0 flex-1 flex-col justify-center gap-1 px-0.5 py-1.5 sm:flex-none sm:flex-row sm:gap-1.5 sm:px-2.5',
             ...getTabClass(tab.tone, tab.value === modelValue),
             { 'cursor-default!': inertWhenSelected && tab.value === modelValue },
           ]"
@@ -37,13 +37,14 @@
           v-if="tab.value === ALL_TAB && showDivider"
           aria-hidden="true"
           data-testid="status-tab-divider"
-          class="bg-surface-700/60 light:bg-surface-600 mx-0.5 h-6 w-px shrink-0 self-center"
+          class="bg-surface-700/60 light:bg-surface-600 mx-0.5 hidden h-6 w-px shrink-0 self-center sm:block"
         ></span>
       </template>
     </div>
     <div
       v-if="$slots.actions"
-      class="ml-auto flex w-full max-w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto sm:shrink-0"
+      class="ml-auto flex max-w-full min-w-0 flex-wrap items-center gap-2 sm:shrink-0"
+      :class="{ 'max-sm:w-full': !compactActions }"
     >
       <slot name="actions" />
     </div>
@@ -62,6 +63,8 @@
       inertWhenSelected?: boolean;
       /** Help tour anchor for the tab group as a whole. */
       tabsHelpTarget?: string;
+      /** Keep a single icon action beside the status counts on phones. */
+      compactActions?: boolean;
     }>(),
     { inertWhenSelected: true, tabsHelpTarget: undefined }
   );
