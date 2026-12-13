@@ -135,6 +135,8 @@ function messageErrors(key, value, reference) {
   return stringMessageErrors(key, value, reference);
 }
 function checkLocale(code, messages, reference, errors) {
+  const report = staleReport(code + LOCALE_EXTENSION, messages, reference.messages);
+  if (report) console.warn(`Review in Crowdin: ${report}`);
   for (const [key, value] of Object.entries(messages)) {
     for (const error of messageErrors(key, value, reference)) {
       errors.push(`${code}${LOCALE_EXTENSION}: ${error}`);
@@ -198,8 +200,6 @@ function collectErrors() {
   const reference = checkSource(source, errors);
   for (const [code, messages] of Object.entries(locales).filter(([, value]) => value)) {
     checkLocale(code, messages, reference, errors);
-    const report = staleReport(code + LOCALE_EXTENSION, messages, source);
-    if (report) console.warn(`Review in Crowdin: ${report}`);
   }
   return errors;
 }
