@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(12);
+SELECT plan(13);
 SET LOCAL track_functions = 'all';
 
 CREATE TEMP TABLE api_history_input(payload jsonb);
@@ -111,6 +111,14 @@ SELECT is(
   (SELECT data->'lastApiUpdate' FROM mode_result),
   '{"id":"same","source":"api","at":20}'::jsonb,
   'the matched timestamp advances without replacing last-update metadata'
+);
+
+SELECT is(
+  (SELECT public.sanitize_user_progress_mode_data(
+    jsonb_set(payload, '{lastApiUpdate,at}', '30'::jsonb)
+  )->'lastApiUpdate' FROM mode_input),
+  '{"id":"same","source":"api","at":30}'::jsonb,
+  'an older history match leaves the newer last update intact'
 );
 
 WITH input AS (
