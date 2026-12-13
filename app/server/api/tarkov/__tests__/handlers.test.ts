@@ -28,7 +28,7 @@ vi.mock('h3', async (original) => ({
   ...(await original<typeof import('h3')>()),
   setResponseHeaders: mockSetResponseHeaders,
 }));
-vi.mock('~/server/utils/edgeCache', () => ({ shouldBypassCache: () => false }));
+vi.mock('~/server/utils/cacheBypass', () => ({ shouldBypassCache: () => false }));
 vi.mock('~/server/utils/overlay', () => ({ fetchOverlay: mockFetchOverlay }));
 vi.mock('~/server/utils/overlayResponseHeaders', () => ({
   setOverlayResponseHeaders: mockSetOverlayResponseHeaders,

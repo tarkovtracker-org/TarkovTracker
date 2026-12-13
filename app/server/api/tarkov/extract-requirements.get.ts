@@ -5,7 +5,7 @@ import {
   type ExtractRuleData,
 } from '@/utils/extractRuleData';
 import type { OverlayData } from '~/server/utils/overlayTypes';
-import { shouldBypassCache } from '~/server/utils/edgeCache';
+import { shouldBypassCache } from '~/server/utils/cacheBypass';
 import { fetchOverlay } from '~/server/utils/overlay';
 import { setOverlayResponseHeaders } from '~/server/utils/overlayResponseHeaders';
 /**

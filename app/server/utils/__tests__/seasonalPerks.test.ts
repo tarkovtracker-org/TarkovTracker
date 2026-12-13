@@ -1,8 +1,6 @@
-import { describe, expect, it, vi } from 'vitest';
-import { edgeCache } from '@/server/utils/edgeCache';
+import { describe, expect, it } from 'vitest';
 import { adaptSeasonalPerks, projectSeasonalPerks } from '@/server/utils/seasonalPerks';
 import type { OverlayRecords } from '@/server/utils/overlayTypes';
-import type { H3Event } from 'h3';
 const sourcePerk = (id: string) => ({
   id,
   name: `Name ${id}`,
@@ -17,54 +15,6 @@ const catalog = () => ({
   },
 });
 describe('seasonal perk metadata and effect join', () => {
-  it('returns 502 on malformed cold reads without caching an empty catalog', async () => {
-    const cache = { match: vi.fn(async () => undefined), put: vi.fn() };
-    await expect(
-      edgeCache(
-        { context: {} } as H3Event,
-        'seasonal-perks-cold-test',
-        async () => adaptSeasonalPerks({ perks: {} }),
-        60,
-        { deps: { cache, setResponseHeadersFn: vi.fn() } }
-      )
-    ).rejects.toMatchObject({ statusCode: 502 });
-    expect(cache.put).not.toHaveBeenCalled();
-  });
-  it('keeps last-good metadata on an invalid background refresh and marks it stale', async () => {
-    const upstream = adaptSeasonalPerks(catalog());
-    const cache = {
-      match: vi.fn(
-        async () =>
-          new Response(JSON.stringify(upstream), {
-            headers: { 'X-Cache-Stored-At': String(Date.now() - 61_000) },
-          })
-      ),
-      put: vi.fn(),
-    };
-    const background: Promise<unknown>[] = [];
-    const headers = vi.fn();
-    const event = {
-      context: {
-        cloudflare: {
-          context: { waitUntil: (promise: Promise<unknown>) => background.push(promise) },
-        },
-      },
-    } as unknown as H3Event;
-    const result = await edgeCache(
-      event,
-      'seasonal-perks-stale-test',
-      async () => adaptSeasonalPerks({ perks: {} }),
-      60,
-      { deps: { cache, setResponseHeadersFn: headers } }
-    );
-    expect(result).toEqual(upstream);
-    expect(headers).toHaveBeenCalledWith(
-      event,
-      expect.objectContaining({ 'X-Cache-Status': 'STALE' })
-    );
-    await Promise.all(background);
-    expect(cache.put).not.toHaveBeenCalled();
-  });
   it('retains all 40 upstream perks when only 37 effect rows exist', () => {
     const source = {
       perks: {

@@ -8,6 +8,7 @@ import {
   type H3Event,
 } from 'h3';
 import { scheduleBackgroundTask } from '@/server/utils/backgroundTask';
+import { shouldBypassCache } from '@/server/utils/cacheBypass';
 import {
   canSendCatalogGzip,
   markCatalogGzip,
@@ -20,7 +21,6 @@ import {
   openCatalogBody,
   validateCatalogBytes,
 } from '@/server/utils/catalogStream';
-import { shouldBypassCache } from '@/server/utils/edgeCache';
 import { createLogger } from '@/server/utils/logger';
 import { getPrecomputedStore, type CatalogKvReader } from '@/server/utils/precomputedTarkov';
 import { validateGameMode } from '@/server/utils/tarkov-cache-config';
