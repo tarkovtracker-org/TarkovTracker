@@ -293,6 +293,10 @@ function assertWorkflowBoundaries(workflow) {
   assert.match(permissionsBlock(workflowSettings), /^ {2}actions: write$/m);
   workflowEvent(read('.github/workflows/ci.yml'), 'workflow_dispatch');
   const sync = jobBlock(workflow, 'sync');
+  assert.match(
+    sync,
+    /^ {4}if: github\.repository == 'tarkovtracker-org\/TarkovTracker' && github\.ref == 'refs\/heads\/main'$/m
+  );
   assertStepOrder(
     sync,
     '      - name: Preserve trusted merge gate\n',

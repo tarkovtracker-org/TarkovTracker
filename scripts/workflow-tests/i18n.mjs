@@ -48,12 +48,12 @@ test('i18n passes partially translated locales', (t) => {
 test('i18n reports extra translation keys without blocking English edits', (t) => {
   const result = runFixture(t, { locales: { de: { removed_key: 'Alt' } } });
   assert.equal(result.status, 0, result.stderr);
-  assert.match(result.stderr, /de.json: 1 stale.*removed_key/);
+  assert.match(result.stderr, /de\.json: 1 stale.*removed_key/);
 });
 test('Crowdin fails when the selected file is absent', (t) => {
   const result = runFixture(t, { exportFiles: 'de.json absent.json' });
   assert.equal(result.status, 1);
-  assert.match(result.stderr, /ENOENT.*absent.json/);
+  assert.match(result.stderr, /ENOENT.*absent\.json/);
 });
 test('Crowdin allows messages added by the uploaded source after the branch diverged', (t) => {
   const result = runFixture(t, {
@@ -70,7 +70,7 @@ test('Crowdin rejects messages retained only by the older branch source', (t) =>
     locales: { de: { greeting: 'Hallo {name}' } },
   });
   assert.equal(result.status, 1);
-  assert.match(result.stderr, /de.json: 1 stale.*greeting/);
+  assert.match(result.stderr, /de\.json: 1 stale.*greeting/);
 });
 test('Crowdin rejects an old message that became a group in the upload', (t) => {
   const result = runFixture(t, {
@@ -79,7 +79,7 @@ test('Crowdin rejects an old message that became a group in the upload', (t) => 
     locales: { de: { greeting: 'Hallo' } },
   });
   assert.equal(result.status, 1);
-  assert.match(result.stderr, /de.json: 1 stale.*greeting/);
+  assert.match(result.stderr, /de\.json: 1 stale.*greeting/);
 });
 test('Crowdin checks every changed export and counts only stale messages', (t) => {
   const result = runFixture(t, {
@@ -87,8 +87,8 @@ test('Crowdin checks every changed export and counts only stale messages', (t) =
     locales: { fr: { old: 'Ancien' }, de: { menu: { gone: 'Alt' }, removed: { nested: 'Alt' } } },
   });
   assert.equal(result.status, 1, result.stdout);
-  assert.match(result.stderr, /de.json: 2 stale.*menu.gone.*removed.nested/);
-  assert.match(result.stderr, /fr.json: 1 stale.*old/);
+  assert.match(result.stderr, /de\.json: 2 stale.*menu\.gone.*removed\.nested/);
+  assert.match(result.stderr, /fr\.json: 1 stale.*old/);
 });
 test('Crowdin permits missing translations and stale messages outside the export', (t) => {
   const result = runFixture(t, {
