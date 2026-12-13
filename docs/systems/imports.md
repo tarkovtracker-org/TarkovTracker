@@ -40,7 +40,7 @@ TarkovMonitor.
 Needed Items → Import items from a screenshot reads one PNG, JPEG, or WebP on the device. Players
 drop, paste (Ctrl+V or the clipboard button) or choose the image, check the detected items, then
 pick how to save them. A dedicated worker decodes bounded pixels, detects grid regions, and
-matches the MIT-licensed Cultist Circle recognition features against static, hashed catalog shards. Screenshots,
+calls RatEye-TS to match item artwork and short names against static, hashed catalog shards. Screenshots,
 pixel features, and corrections are neither uploaded nor persisted. The save contains
 reviewed requirement counts, an image fingerprint, and an idempotency key.
 
@@ -180,7 +180,8 @@ It never silently substitutes the store for a caller-supplied detached snapshot.
 ### Files and validation
 
 - `app/features/stash-import/` — review, selection, preview, and save adapter.
-- `app/workers/stashScan.worker.ts`, `app/utils/stashScan/` — local decoding and recognition.
+- `app/workers/stashScan.worker.ts`, `app/utils/stashScan/` — local decoding, catalog loading, and worker integration.
+- [RatEye-TS](https://github.com/tarkovtracker-org/RatEye-TS/tree/v0.1.0) — browser recognition for grids, items, FIR badges, and stack counts.
 - `scripts/stash-scan/build-index.ts`, `public/stash-scan/` — offline catalog build and assets.
 - `supabase/migrations/20261115033731_commit_stash_item_import.sql` — atomic save and receipts.
 - `supabase/tests/database/stash_item_import.test.sql` and

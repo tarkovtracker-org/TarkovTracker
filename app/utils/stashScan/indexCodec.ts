@@ -1,21 +1,19 @@
-import { decodeScanJsonObject } from '@/utils/stashScan/catalogJson';
 import {
+  addTemplate,
   artCoarsePx,
   artFinePx,
   BADGE_BAND_PX,
+  createIconIndex,
   FEATURE_VERSION,
   TEMPLATE_SLOT_PX,
   TEXT_BAND_PX,
   textHeight,
   textWidthFor,
-} from '@/utils/stashScan/core/features';
-import {
-  addTemplate,
-  createIconIndex,
   type IconIndex,
   type IconTemplate,
   type TemplateFeatures,
-} from '@/utils/stashScan/core/matcher';
+} from '@tarkovtracker/rateye-ts';
+import { decodeScanJsonObject } from '@/utils/stashScan/catalogJson';
 import { SCAN_LIMITS, scanError } from '@/utils/stashScan/types';
 type Vector = TemplateFeatures['text'];
 type VectorHeader = [number, number];

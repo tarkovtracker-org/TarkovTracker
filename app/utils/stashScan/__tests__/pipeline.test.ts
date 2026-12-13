@@ -3,8 +3,8 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { gunzipSync } from 'node:zlib';
+import { featureShape, FEATURE_VERSION, type IconTemplate } from '@tarkovtracker/rateye-ts';
 import { describe, expect, it } from 'vitest';
-import { featureShape, FEATURE_VERSION } from '@/utils/stashScan/core/features';
 import { validateRect } from '@/utils/stashScan/decodeImage';
 import { checkDimensions, imageDimensions } from '@/utils/stashScan/imageHeader';
 import { decodeScanShard, encodeScanShard } from '@/utils/stashScan/indexCodec';
@@ -25,7 +25,6 @@ import {
   type ScanItem,
   type ScanRect,
 } from '@/utils/stashScan/types';
-import type { IconTemplate } from '@/utils/stashScan/core/matcher';
 const item = (id = 'single', maxStack = 1): ScanItem => ({
   id,
   name: id,

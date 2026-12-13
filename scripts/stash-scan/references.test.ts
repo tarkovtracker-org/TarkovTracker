@@ -2,7 +2,7 @@
 import { readFile } from 'node:fs/promises';
 import { addGridImage, readReferenceGrid } from '@@/scripts/stash-scan/references';
 import { describe, expect, it, vi } from 'vitest';
-import { createIconIndex } from '@/utils/stashScan/core/matcher';
+import { createIconIndex } from '@tarkovtracker/rateye-ts';
 vi.mock('node:fs/promises', async (original) => {
   const actual = await original<typeof import('node:fs/promises')>();
   return { ...actual, readFile: vi.fn(actual.readFile) };
