@@ -32,6 +32,11 @@ describe('useMetadataStore initialize', () => {
     await expect(store.initialize()).rejects.toThrow('network down');
     expect(store.initialized).toBe(false);
     expect(store.initializationFailed).toBe(true);
+    const retry = store.initialize();
+    const failedDuringRetry = store.initializationFailed;
+    await expect(retry).rejects.toThrow('network down');
+    expect(failedDuringRetry).toBe(false);
+    expect(store.initializationFailed).toBe(true);
   });
   it('rethrows critical task core fetch errors', async () => {
     const store = useMetadataStore();

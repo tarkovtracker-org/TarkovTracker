@@ -88,7 +88,7 @@ const setup = async (
     traderSortDirection?: 'asc' | 'desc';
   } = {},
   metadata: {
-    initialized?: boolean;
+    hideoutStations?: unknown[];
     initializationFailed?: boolean;
     tasks?: unknown[];
     tasksCoreGameMode?: string;
@@ -136,8 +136,8 @@ const setup = async (
   vi.doMock('@/stores/useMetadata', () => ({
     useMetadataStore: () => ({
       sortedTraders,
-      get initialized() {
-        return metadata.initialized ?? true;
+      get hideoutStations() {
+        return metadata.hideoutStations ?? [{ id: 'station' }];
       },
       get initializationFailed() {
         return metadata.initializationFailed ?? false;
@@ -222,7 +222,7 @@ const defaultGlobalStubs = {
 describe('dashboard page', () => {
   it('keeps unavailable progress out of the dashboard until the catalog arrives', async () => {
     const metadata = reactive({
-      initialized: false,
+      hideoutStations: [] as unknown[],
       initializationFailed: false,
       tasks: [] as unknown[],
     });
@@ -231,10 +231,13 @@ describe('dashboard page', () => {
     const summary = '[data-testid="dashboard-progress-summary"]';
     expect(wrapper.find(summary).exists()).toBe(false);
     expect(wrapper.get('[role="status"]').text()).toContain('Loading Tarkov Data');
+    metadata.tasks = [{ id: 'cached' }];
+    await nextTick();
+    expect(wrapper.find(summary).exists()).toBe(false);
     metadata.initializationFailed = true;
     await nextTick();
     expect(wrapper.get('[role="status"]').text()).toContain('Error Loading Tarkov Data');
-    metadata.tasks = [{ id: 'cached' }];
+    metadata.hideoutStations = [{ id: 'station' }];
     await nextTick();
     expect(wrapper.find(summary).exists()).toBe(true);
     expect(wrapper.find('[role="status"]').exists()).toBe(false);

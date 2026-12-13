@@ -4,7 +4,7 @@
     :avatar="stationAvatar"
     :highlight-color="highlightColor"
     :avatar-height="50"
-    :fill-height="isContentVisible"
+    :fill-height="isContentVisible && !inlineMaterials"
     :show-divider="false"
     class="relative rounded-lg"
     :class="cardHighlightClasses"

@@ -6,7 +6,7 @@
         <ClientOnly><SetupDashboardPrompt /></ClientOnly>
         <DashboardSupportBanner :completed-tasks="dashboardStats.completedTasks.value" />
         <div
-          v-if="!metadata.initialized && !metadata.tasks.length"
+          v-if="!metadata.tasks.length || !metadata.hideoutStations.length"
           role="status"
           class="bg-surface-900 border-line space-y-4 rounded-lg border p-4 text-sm"
         >
