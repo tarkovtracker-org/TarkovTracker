@@ -219,6 +219,36 @@ It also checks current meds matching, the old-reference skip regression, flash-d
 and scaled/JPEG copies. The PNG is a calibration fixture, not held-out accuracy evidence. The
 checked-in original is never recompressed by the test.
 
+### Recognition comparison with native RatEye
+
+The migration to RatEye-TS preserves the existing browser recognition algorithms and tests
+the released package against the previous worker. Native RatEye uses OpenCV inventory and
+template processing, can use the cursor and hover geometry for single-item scans, and can
+verify an exact catalog short name with Tesseract. RatEye-TS finds grid regions across the
+frame and compares artwork and rendered label features against catalog templates. It reports
+candidate rankings, Found in Raid (FIR) evidence, and stack counts for review. The two engines
+have different geometry, identity, and abstention rules. Report a capability as unsupported
+when the tested native revision cannot produce it.
+
+Compare pinned engine revisions on the same captures with a frozen catalog and template
+bundle for each engine. Run whole-frame detection separately from identity recognition on
+supplied rectangles. Label item IDs, bounds, empty cells, visible FIR badges, and rendered
+stack counts. Include ambiguous artwork, rotated icons, wishlist and hover tints, raised and
+obscured badges, different scales and languages, and JPEG compression. Keep captures and
+labels local and share aggregate results by category. Reserve a set of entire captures for
+held-out evaluation so crops of one screenshot cannot enter both calibration and evaluation.
+
+For every revision, report matched-region precision and recall, exact top-1 ID among
+auto-accepted items, top-5 recall, the wrong auto-accept rate and review rate, separate FIR
+precision and recall on visible badges, and exact stack-count accuracy and abstentions.
+Report sample counts and p50 and p95 cold and warm browser timings on the same machine.
+Start with exact-label verification on the ambiguous-item cases where native RatEye resolves
+the correct item. Adopt a candidate only when held-out exact-ID accuracy improves at the
+same or lower wrong auto-accept rate, the known ambiguous controls still prompt review, and
+FIR false positives, stack-count errors, and p95 browser time stay within the baseline noise
+measured on repeated runs. Consider rotated or tinted template changes using the same
+protocol when the category breakdown shows a remaining gap.
+
 ### Rollout and rollback
 
 Apply the additive migration before deploying the importing frontend. To roll back the feature,
