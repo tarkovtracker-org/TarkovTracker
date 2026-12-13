@@ -4,7 +4,7 @@
     :avatar="stationAvatar"
     :highlight-color="highlightColor"
     :avatar-height="50"
-    :fill-height="isContentVisible && !inlineMaterials"
+    :fill-height="fillGridRow"
     :show-divider="false"
     class="relative rounded-lg"
     :class="cardHighlightClasses"
@@ -186,6 +186,7 @@
   const { t } = useI18n({ useScope: 'global' });
   const toast = useToast();
   const isContentVisible = ref(true);
+  const fillGridRow = computed(() => isContentVisible.value && !props.inlineMaterials);
   const highlightDismissed = ref(false);
   watch(
     () => [props.highlighted, props.highlightModuleId],
