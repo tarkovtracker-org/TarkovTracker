@@ -47,7 +47,9 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: Preserve trusted merge gate
-        run: cp scripts/ci/crowdin-pr.sh scripts/ci/github-ci-gate.sh scripts/ci/review-admission*.mjs scripts/ci/enqueue-pr*.mjs scripts/ci/queue-configuration.mjs scripts/ci/queue-submitter.mjs "$RUNNER_TEMP/"
+        run: |
+          cp app/locales/en.json scripts/checks/crowdin-exports.mjs "$RUNNER_TEMP/"
+          cp scripts/ci/crowdin-pr.sh scripts/ci/github-ci-gate.sh scripts/ci/review-admission*.mjs scripts/ci/enqueue-pr*.mjs scripts/ci/queue-configuration.mjs scripts/ci/queue-submitter.mjs "$RUNNER_TEMP/"
       - name: Synchronize Crowdin translations
         id: crowdin
         uses: crowdin/github-action@d651c77756acbe11a31d77a6fb79d8a239e1e05a # v3.6.0
@@ -101,9 +103,12 @@ jobs:
         if: steps.resolve-pr.outputs.pr_number != ''
       - name: Validate translations
         if: steps.resolve-pr.outputs.pr_number != ''
+        env:
+          CROWDIN_LOCALE_FILES: ${{ steps.candidate.outputs.locale_files }}
         run: |
           pnpm run format:check
           pnpm run i18n:check
+          node "$RUNNER_TEMP/crowdin-exports.mjs" "$RUNNER_TEMP/en.json"
           pnpm run systems:check
       - name: Record validated Crowdin provenance
         if: steps.resolve-pr.outputs.pr_number != ''

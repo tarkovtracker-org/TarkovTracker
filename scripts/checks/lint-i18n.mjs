@@ -1,7 +1,8 @@
 #!/usr/bin/env node
-import { baseCompile } from '@intlify/message-compiler';
 import { readFileSync, readdirSync } from 'fs';
-import { join, relative } from 'path';
+import { join, relative, sep } from 'path';
+import { baseCompile } from '@intlify/message-compiler';
+import { flatten, isNestedObject, staleReport } from './crowdin-exports.mjs';
 const ROOT = process.cwd();
 const APP_DIR = join(ROOT, 'app');
 const LOCALES_DIR = join(APP_DIR, 'locales');
@@ -23,19 +24,6 @@ function loadEnabledLocales() {
     throw new Error(`Could not parse SUPPORTED_LOCALES in ${LOCALES_UTILS_PATH}`);
   }
   return codes;
-}
-function isNestedObject(value) {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
-}
-function flatten(obj, prefix = '', result = {}) {
-  for (const [key, value] of Object.entries(obj)) {
-    const path = prefix ? `${prefix}.${key}` : key;
-    result[path] = value;
-    if (isNestedObject(value)) {
-      flatten(value, path, result);
-    }
-  }
-  return result;
 }
 function loadLocale(code, errors) {
   try {
@@ -147,6 +135,8 @@ function messageErrors(key, value, reference) {
   return stringMessageErrors(key, value, reference);
 }
 function checkLocale(code, messages, reference, errors) {
+  const report = staleReport(code + LOCALE_EXTENSION, messages, reference.messages);
+  if (report) console.warn(`Review in Crowdin: ${report}`);
   for (const [key, value] of Object.entries(messages)) {
     for (const error of messageErrors(key, value, reference)) {
       errors.push(`${code}${LOCALE_EXTENSION}: ${error}`);
@@ -157,7 +147,7 @@ function listSourceFiles(dir) {
   return readdirSync(dir, { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile() && SOURCE_FILE_RE.test(entry.name))
     .map((entry) => join(entry.parentPath, entry.name))
-    .filter((path) => !SKIPPED_SOURCE_PATH_RE.test(relative(dir, path)));
+    .filter((path) => !SKIPPED_SOURCE_PATH_RE.test(relative(dir, path).split(sep).join('/')));
 }
 function readSource() {
   return listSourceFiles(APP_DIR)
