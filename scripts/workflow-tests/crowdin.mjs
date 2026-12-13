@@ -322,7 +322,12 @@ function assertWorkflowBoundaries(workflow) {
   assert.match(mergeStep, /HEAD_SHA: \$\{\{ steps.candidate.outputs.head_sha \}\}/);
   assert.match(mergeStep, /BASE_SHA: \$\{\{ steps.candidate.outputs.base_sha \}\}/);
   assert.match(mergeStep, /run: bash "\$RUNNER_TEMP\/crowdin-pr.sh" merge/);
+  const preserve = workflowStep(sync, 'Preserve trusted merge gate');
+  assert.ok(
+    preserve.includes('cp app/locales/en.json scripts/checks/crowdin-exports.mjs "$RUNNER_TEMP/"')
+  );
   const validation = workflowStep(sync, 'Validate translations');
+  assert.ok(validation.includes('node "$RUNNER_TEMP/crowdin-exports.mjs" "$RUNNER_TEMP/en.json"'));
   assert.doesNotMatch(validation, /GH_TOKEN|secrets\./);
   assert.ok(
     validation.includes('CROWDIN_LOCALE_FILES: ${{ steps.candidate.outputs.locale_files }}')
