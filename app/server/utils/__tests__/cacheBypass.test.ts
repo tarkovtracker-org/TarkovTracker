@@ -12,6 +12,7 @@ it.each([
   [false, 'false', { 'x-bypass-cache': 'true' }, '?nocache=1', false],
   [true, 'false', { 'x-bypass-cache': 'YES' }, '', true],
   ['true', 'false', { 'x-cache-bypass': '1' }, '', true],
+  [true, 'false', { 'x-bypass-cache': '0', 'x-cache-bypass': '1' }, '', false],
   [true, 'false', {}, '?nocache=on', true],
   [false, 'true', {}, '?cacheBust=y', true],
   [true, 'false', {}, '?nocache=0&nocache=1', false],
