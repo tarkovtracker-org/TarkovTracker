@@ -26,7 +26,8 @@ function reconcileConfiguredBatch(serviceKey: string) {
     return !id || !/^\d+$/.test(id) || roles.indexOf(id) !== roles.lastIndexOf(id);
   });
   if (!/^\d+$/.test(Deno.env.get('DISCORD_GUILD_ID') ?? '')) invalid.push('DISCORD_GUILD_ID');
-  if (!Deno.env.get('DISCORD_BOT_TOKEN')?.trim()) invalid.push('DISCORD_BOT_TOKEN');
+  const token = Deno.env.get('DISCORD_BOT_TOKEN');
+  if (!token || /\s/.test(token)) invalid.push('DISCORD_BOT_TOKEN');
   if (!url) invalid.push('SUPABASE_URL');
   if (!url || invalid.length) {
     console.error('[season-pass-discord-reconcile] Invalid configuration', invalid.join(', '));

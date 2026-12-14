@@ -143,6 +143,12 @@ Deno.test(
     assertEquals(logs[2].includes('DISCORD_GUILD_ID'), true);
     assertEquals(logs.join('').includes('invalid-guild'), false);
     config.DISCORD_GUILD_ID = '1';
+    config.DISCORD_BOT_TOKEN = ' padded-token ';
+    assertEquals((await run()).status, 503);
+    assertEquals(calls, 0);
+    assertEquals(logs[3].includes('DISCORD_BOT_TOKEN'), true);
+    assertEquals(logs[3].includes('padded-token'), false);
+    config.DISCORD_BOT_TOKEN = 'test';
     assertEquals((await run()).status, 200);
     assertEquals(calls, 1);
   }
