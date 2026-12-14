@@ -61,7 +61,7 @@ describe('storylineObjectives', () => {
         },
         { map: { id: ' ' }, positions: [{ x: 1, y: 2, z: 3 }] },
       ],
-      visibilityConditionIds: ['first', 'first', 'second'],
+      visibilityConditionIds: [' first ', 'first', 'second'],
     };
     const normalized = normalizeStoryObjectives(normalizeStoryObjectives([pickup]));
     expect(normalized[pickup.id]).toMatchObject({

@@ -66,6 +66,7 @@
     completed: 'text-success-400',
     excluded: 'text-surface-400',
   } as const;
+  const props = withDefaults(defineProps<{ visible?: boolean }>(), { visible: true });
   const { t } = useI18n({ useScope: 'global' });
   const { normalizedChapters } = useStorylineChapters();
   const isOpen = ref(false);
@@ -79,6 +80,7 @@
     () => progress.value.filter(({ status }) => status === 'available').length
   );
   const chapters = computed(() => {
+    if (!props.visible) return [];
     const grouped = new Map<StorylineNormalizedChapterView, typeof progress.value>();
     for (const entry of progress.value) {
       const entries = grouped.get(entry.chapter) ?? [];

@@ -213,10 +213,7 @@
                 </Transition>
               </div>
             </div>
-            <TaskStorylineProgress
-              v-if="getTaskPrimaryView !== 'maps' && !isSearchActive"
-              class="mb-4"
-            />
+            <TaskStorylineProgress :visible="showStorylineProgress" class="mb-4" />
             <div v-if="mapReputationFilteredTasks.length === 0" class="py-6">
               <TaskEmptyState
                 v-model:trader-ids="selectedTraderIds"
@@ -703,6 +700,9 @@
   const { lgAndUp } = useSharedBreakpoints();
   // Below lg the Graph route explains its width requirement, and the toolbar has nothing to act on.
   const isNarrowGraphView = computed(() => showGraphView.value && !lgAndUp.value);
+  const showStorylineProgress = computed(
+    () => getTaskPrimaryView.value !== 'maps' && !isSearchActive.value
+  );
   const showSearchScopeHint = computed(() => isSearchActive.value && !showGraphView.value);
   const { isDesktopHelpPanelOpen, isDesktopSideRailOpen, isMobileHelpPanelOpen } =
     usePageSideRailState({

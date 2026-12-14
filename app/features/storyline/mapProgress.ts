@@ -46,7 +46,6 @@ const pendingStatus = (
   route: ReturnType<typeof routeState>,
   gates: GateState[]
 ): StoryMapStatus => {
-  if (route === 'excluded') return 'excluded';
   if (gates.includes('locked')) return 'locked';
   if (currentAndStarted && route === 'open' && gates.every((gate) => gate === 'satisfied'))
     return 'available';
@@ -125,7 +124,7 @@ const statusForObjective = (
   route: ReturnType<typeof routeState>,
   gates: GateState[]
 ): StoryMapStatus => {
-  if (isAutomaticStoryObjective(objective)) return 'excluded';
+  if (route === 'excluded' || isAutomaticStoryObjective(objective)) return 'excluded';
   if (objective.complete || chapter.complete) return 'completed';
   return pendingStatus(currentAndStarted, route, gates);
 };

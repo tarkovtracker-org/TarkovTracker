@@ -1,13 +1,14 @@
 import type { InjectionKey, Ref, ComputedRef } from '#imports';
 import type { MapMark } from '@/features/maps/utils/marksHash';
-import type { storyMapProgress } from '@/features/storyline/mapProgress';
+import type { StoryMapStatus, storyMapProgress } from '@/features/storyline/mapProgress';
+import type { StoryObjective } from '@/types/tarkov';
 export type StoryMode = 'available' | 'planning' | 'off';
 export type StoryPoint = {
   chapter: string;
   chapterId: string;
   objectiveId: string;
   description: string;
-  status: 'available' | 'locked' | 'uncertain';
+  status: Exclude<StoryMapStatus, 'completed' | 'excluded'>;
   count: number;
   mapNames: string[];
 };
@@ -17,12 +18,33 @@ export const storyLayerKey: InjectionKey<{
   marks: ComputedRef<StoryMark[]>;
   total: ComputedRef<number>;
 }> = Symbol('story-map');
+function locationsForMap(
+  groups: NonNullable<StoryObjective['possibleLocations']>,
+  mapId: string,
+  names: Map<string, string>
+) {
+  const possibleLocations: NonNullable<MapMark['possibleLocations']> = [];
+  let count = 0;
+  const mapNames = new Set<string>();
+  for (const group of groups) {
+    if (!group.map?.id) continue;
+    const valid = group.positions?.filter((p) => p && [p.x, p.y, p.z].every(Number.isFinite));
+    if (!valid?.length) continue;
+    const name = names.get(group.map.id);
+    if (name) mapNames.add(name);
+    count += valid.length;
+    if (group.map.id !== mapId) continue;
+    for (const p of valid) possibleLocations.push({ map: { id: mapId }, positions: [p] });
+  }
+  return { possibleLocations, count, mapNames };
+}
 export function storyMarks(
   rows: ReturnType<typeof storyMapProgress>,
   mapId: string,
   search: string,
   maps: readonly { id: string; name: string }[]
 ): StoryMark[] {
+  const names = new Map(maps.map((m) => [m.id, m.name]));
   const query = search.trim().toLocaleLowerCase();
   const marks: StoryMark[] = [];
   for (const { chapter, objective, status } of rows) {
@@ -30,19 +52,11 @@ export function storyMarks(
       continue;
     if (query && !(chapter.name + ' ' + objective.description).toLocaleLowerCase().includes(query))
       continue;
-    const possibleLocations: NonNullable<MapMark['possibleLocations']> = [];
-    let count = 0;
-    const mapNames = new Set<string>();
-    for (const group of objective.possibleLocations) {
-      if (!group.map?.id) continue;
-      for (const p of group.positions ?? []) {
-        if (!p || ![p.x, p.y, p.z].every(Number.isFinite) || (p.x === 0 && p.z === 0)) continue;
-        const name = maps.find((map) => map.id === group.map?.id)?.name;
-        if (name) mapNames.add(name);
-        count++;
-        if (group.map.id === mapId) possibleLocations.push({ map: { id: mapId }, positions: [p] });
-      }
-    }
+    const { possibleLocations, count, mapNames } = locationsForMap(
+      objective.possibleLocations,
+      mapId,
+      names
+    );
     if (!possibleLocations.length) continue;
     const story: StoryPoint = {
       chapter: chapter.name,

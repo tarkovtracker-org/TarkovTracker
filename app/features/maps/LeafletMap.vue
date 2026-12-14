@@ -2191,12 +2191,31 @@
     },
     { immediate: true, flush: 'post' }
   );
-  const locateStory = (id: string) => {
-    const marker = objectiveMarkers.get(id);
-    if (!marker) return;
+  const storyPoints = (id: string) =>
+    objectiveHitSources.flatMap((source) =>
+      source.kind === 'point' && source.objectiveId === id ? [source] : []
+    );
+  const nextStoryPoint = new Map<string, number>();
+  const storyTarget = (id: string) => {
+    const locations = props.marks.find((mark) => mark.id === id)?.possibleLocations;
+    if (!locations?.length) return;
+    const index = (nextStoryPoint.get(id) ?? 0) % locations.length;
+    const position = locations[index]?.positions?.[0];
+    if (!position || position.y === undefined) return;
+    return { index, floor: getPositionFloor(props.map, { ...position, y: position.y }) };
+  };
+  const locateStory = async (id: string) => {
+    const target = storyTarget(id);
+    if (!target) return;
+    const { index, floor } = target;
+    if (floor) setFloor(floor);
     isLayersPanelOpen.value = false;
-    mapInstance.value?.panTo(marker.getLatLng(), { animate: false });
-    marker.showPopup(true);
+    await nextTick();
+    const point = storyPoints(id)[index];
+    if (!point) return;
+    nextStoryPoint.set(id, index + 1);
+    mapInstance.value?.panTo(point.marker.getLatLng(), { animate: false });
+    point.control.showPopup(true);
   };
   const activateObjectivePopup = (objectiveId: string): boolean => {
     const markerData = objectiveMarkers.get(objectiveId);

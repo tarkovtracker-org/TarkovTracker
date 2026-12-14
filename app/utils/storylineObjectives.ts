@@ -12,7 +12,7 @@ const normalizeVisibilityConditionIds = (
   ids: StoryObjectiveLike['visibilityConditionIds']
 ): string[] | undefined =>
   Array.isArray(ids) && ids.every((id) => typeof id === 'string' && id.trim())
-    ? [...new Set(ids)]
+    ? [...new Set(ids.map((id) => id.trim()))]
     : undefined;
 const normalizePossibleLocations = (
   locations: StoryObjectiveLike['possibleLocations']
@@ -91,6 +91,16 @@ const normalizeObjectiveParents = (objectives: Record<string, StoryObjective>): 
     if (!isStoryObjectiveParent(objective, parent)) delete objective.parentObjectiveId;
   }
 };
+const normalizeStoryMapData = (objective: StoryObjectiveLike) => {
+  const visibilityConditionIds = normalizeVisibilityConditionIds(objective.visibilityConditionIds);
+  return {
+    visibilityConditionIds,
+    possibleLocations:
+      objective.visibilityConditionIds === undefined || visibilityConditionIds
+        ? normalizePossibleLocations(objective.possibleLocations)
+        : undefined,
+  };
+};
 export const normalizeStoryObjectives = (
   objectives: StoryObjectiveInput
 ): Record<string, StoryObjective> => {
@@ -100,9 +110,6 @@ export const normalizeStoryObjectives = (
     if (!objectiveId) {
       continue;
     }
-    const visibilityConditionIds = normalizeVisibilityConditionIds(
-      entry.objective.visibilityConditionIds
-    );
     objectiveMap[objectiveId] = {
       completionPolicy: entry.objective.completionPolicy === 'tutorial' ? 'tutorial' : undefined,
       description:
@@ -118,14 +125,10 @@ export const normalizeStoryObjectives = (
           : undefined,
       order: normalizeObjectiveOrder(entry.objective.order, entry.index + 1),
       parentObjectiveId: optionalText(entry.objective.parentObjectiveId),
-      possibleLocations:
-        entry.objective.visibilityConditionIds === undefined || visibilityConditionIds
-          ? normalizePossibleLocations(entry.objective.possibleLocations)
-          : undefined,
+      ...normalizeStoryMapData(entry.objective),
       sourceQuestId: optionalText(entry.objective.sourceQuestId),
       type: normalizeObjectiveType(entry.objective.type),
       unlocks: normalizeUnlocks(entry.objective.unlocks),
-      visibilityConditionIds,
     };
   }
   normalizeObjectiveParents(objectiveMap);

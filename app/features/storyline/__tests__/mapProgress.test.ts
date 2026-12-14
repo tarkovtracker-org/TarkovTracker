@@ -123,6 +123,7 @@ describe('storyline map progression', () => {
     );
     expect(statuses(progress([skies], ['skies:b1'])).b2).toBe('uncertain');
     expect(statuses(progress([skies], ['skies:a'])).b1).toBe('excluded');
+    expect(statuses(progress([skies], ['skies:a'], ['skies'])).b1).toBe('excluded');
     skies.referenceCoverage = { referencedSubquests: 3, resolvedSubquests: 2, partial: true };
     expect(statuses(progress([skies], ['skies:a'])).b1).toBe('uncertain');
   });
