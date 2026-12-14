@@ -75,6 +75,8 @@ describe('endpoint overlay projectors', () => {
               sourceQuestId: 'quest-a',
               parentObjectiveId: 'main',
               description: 'Find',
+              possibleLocations: [{ map: { id: 'map' }, positions: [{ x: 1, y: 2, z: 3 }] }],
+              visibilityConditionIds: ['main'],
             },
           },
         },
@@ -102,6 +104,8 @@ describe('endpoint overlay projectors', () => {
     expect(regular[0]?.objectives?.child).toMatchObject({
       parentObjectiveId: 'main',
       description: 'Finden',
+      possibleLocations: [{ map: { id: 'map' }, positions: [{ x: 1, y: 2, z: 3 }] }],
+      visibilityConditionIds: ['main'],
     });
     expect(regular[1]?.objectives?.orphan).not.toHaveProperty('parentObjectiveId');
     const pve = projectStoryChapters(data, 'pve', 'de');
