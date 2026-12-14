@@ -73,6 +73,7 @@
   </section>
 </template>
 <script setup lang="ts">
+  import { writeToClipboard } from '@/composables/useCopyToClipboard';
   import ApiTokenActivityChart from '@/features/settings/ApiTokenActivityChart.vue';
   import ApiTokenActivityRanking from '@/features/settings/ApiTokenActivityRanking.vue';
   import ApiTokenQuota from '@/features/settings/ApiTokenQuota.vue';
@@ -189,8 +190,9 @@
   }
   async function copyEvidence() {
     if (resultsStale.value) return;
+    let copied = false;
     try {
-      await navigator.clipboard.writeText(
+      copied = await writeToClipboard(
         JSON.stringify(
           {
             range: range.value,
@@ -206,11 +208,12 @@
           },
           null,
           2
-        )
+        ),
+        { fallback: false }
       );
-      toast.add({ title: text('copied') });
     } catch {
-      toast.add({ title: text('copy_error'), color: 'error' });
+      // Evidence serialization can fail before the clipboard write.
     }
+    toast.add(copied ? { title: text('copied') } : { title: text('copy_error'), color: 'error' });
   }
 </script>
