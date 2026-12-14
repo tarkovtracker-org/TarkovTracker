@@ -120,6 +120,8 @@ output). For `test:workflow`, set `NODE_OPTIONS=--test-reporter=dot`; failures s
 
 ## Docs
 
+Consult the [glossary](docs/glossary.md) only for ambiguous terms.
+
 Code and executable config outrank this file; this file outranks `docs/`. Docs may lag, so verify
 against code before changing behavior. Find the owning doc in `docs/README.md` and link owners
 instead of restating them. Generated files, Crowdin-owned locales, migration history, and `.cubic/`

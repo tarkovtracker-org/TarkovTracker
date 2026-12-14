@@ -19,12 +19,15 @@ const normalizePossibleLocations = (
 ): StoryObjective['possibleLocations'] => {
   if (!Array.isArray(locations)) return undefined;
   const validLocations = locations.flatMap((location) => {
-    if (typeof location?.map?.id !== 'string' || !location.map.id.trim()) return [];
-    if (!Array.isArray(location.positions)) return [];
-    const positions = location.positions.filter(
-      (position) => position && [position.x, position.y, position.z].every(Number.isFinite)
+    const rawId = location?.map?.id;
+    const id = typeof rawId === 'string' ? rawId.trim() : '';
+    if (!id || !Array.isArray(location.positions)) return [];
+    const positions = location.positions.flatMap((position) =>
+      position && [position.x, position.y, position.z].every(Number.isFinite)
+        ? [{ x: position.x, y: position.y, z: position.z }]
+        : []
     );
-    return positions.length ? [{ map: location.map, positions }] : [];
+    return positions.length ? [{ map: { id }, positions }] : [];
   });
   return validLocations.length ? validLocations : undefined;
 };

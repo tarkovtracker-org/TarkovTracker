@@ -1,9 +1,9 @@
 // @vitest-environment node
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { FEATURE_VERSION } from '@tarkovtracker/rateye-ts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadSizes, readScanCatalog } from '@/utils/stashScan/catalogClient';
-import { FEATURE_VERSION } from '@/utils/stashScan/core/features';
 function manifest(item: Record<string, unknown> = {}): Record<string, unknown> {
   return {
     version: 1,

@@ -20,19 +20,19 @@ function json(endpoint) {
 function repository(params) {
   return `repos/${params.owner}/${params.repo}`;
 }
-function collaboratorPermission(params) {
+function readAttestationData(readJson, endpoint) {
   try {
-    return json(`${repository(params)}/collaborators/${params.username}/permission`);
+    return readJson(endpoint);
   } catch (error) {
     const match = /\(HTTP (403|404)\)/.exec(String(error.stderr));
     if (match)
-      throw Object.assign(new Error('Collaborator permission is unavailable.'), {
+      throw Object.assign(new Error('Attestation data is unavailable.'), {
         status: Number(match[1]),
       });
-    throw new Error('Collaborator permission read failed.');
+    throw new Error('Attestation data read failed.');
   }
 }
-function adapter() {
+export function adapter(readJson = json) {
   return {
     graphql: async (query, variables) => {
       const response = JSON.parse(
@@ -54,8 +54,19 @@ function adapter() {
       return pages.flatMap(pageItems);
     },
     rest: {
+      issues: {
+        getComment: async (params) =>
+          readAttestationData(
+            readJson,
+            `${repository(params)}/issues/comments/${params.comment_id}`
+          ),
+      },
       repos: {
-        getCollaboratorPermissionLevel: async (params) => collaboratorPermission(params),
+        getCollaboratorPermissionLevel: async (params) =>
+          readAttestationData(
+            readJson,
+            `${repository(params)}/collaborators/${params.username}/permission`
+          ),
         listCommitStatusesForRef: (params) =>
           `${repository(params)}/commits/${params.ref}/statuses?per_page=100`,
         compareCommits: async (params) =>
@@ -98,7 +109,9 @@ async function main() {
   });
   process.stdout.write(`${JSON.stringify(receipt)}\n`);
 }
-main().catch((error) => {
-  process.stderr.write(`Review Admission: ${error.message}\n`);
-  process.exitCode = error instanceof AdmissionPending ? 2 : 1;
-});
+// Only an explicit module import may skip the admission check.
+if (import.meta.main !== false)
+  main().catch((error) => {
+    process.stderr.write(`Review Admission: ${error.message}\n`);
+    process.exitCode = error instanceof AdmissionPending ? 2 : 1;
+  });

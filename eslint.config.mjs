@@ -90,7 +90,6 @@ const AUTO_VUE_IMPORT_NAMES = [
   'withModifiers',
   'withScopeId',
 ];
-const AUTO_VUE_IMPORT_NAMES_WITHOUT_REF = AUTO_VUE_IMPORT_NAMES.filter((name) => name !== 'Ref');
 export default withNuxt(
   {
     // Deno code, not Node.js. This must be its own config object (only `ignores`,
@@ -149,23 +148,6 @@ export default withNuxt(
             {
               name: 'vue',
               importNames: AUTO_VUE_IMPORT_NAMES,
-              message: 'Use Nuxt auto-imports instead of importing from vue.',
-            },
-          ],
-        },
-      ],
-    },
-  },
-  {
-    files: ['app/composables/useMapResize.ts'],
-    rules: {
-      'no-restricted-imports': [
-        'error',
-        {
-          paths: [
-            {
-              name: 'vue',
-              importNames: AUTO_VUE_IMPORT_NAMES_WITHOUT_REF,
               message: 'Use Nuxt auto-imports instead of importing from vue.',
             },
           ],

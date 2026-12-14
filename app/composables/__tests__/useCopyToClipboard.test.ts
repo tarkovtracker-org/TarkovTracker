@@ -36,6 +36,15 @@ describe('useCopyToClipboard', () => {
     restoreDocumentProperty('execCommand', originalExecCommandDescriptor);
     restoreDocumentProperty('createElement', originalCreateElementDescriptor);
   });
+  it('keeps API-only writes out of the DOM when permission is denied', async () => {
+    const { writeToClipboard } = await import('@/composables/useCopyToClipboard');
+    vi.mocked(navigator.clipboard.writeText).mockRejectedValueOnce(new Error('denied'));
+    const create = vi.spyOn(document, 'createElement');
+    expect(await writeToClipboard('private', { fallback: false })).toBe(false);
+    expect(navigator.clipboard.writeText).toHaveBeenCalledExactlyOnceWith('private');
+    expect(create).not.toHaveBeenCalledWith('textarea');
+    expect(mockToast.add).not.toHaveBeenCalled();
+  });
   it('copies text and can hide sensitive values from success feedback', async () => {
     const { useCopyToClipboard } = await import('@/composables/useCopyToClipboard');
     const { copyToClipboard } = useCopyToClipboard();
