@@ -37,13 +37,7 @@
               <span class="text-surface-100 min-w-0 wrap-anywhere">
                 {{ objective.description }}
               </span>
-              <span
-                v-if="status === 'completed' && !objective.complete"
-                class="text-surface-400 text-xs"
-              >
-                {{ t('page.tasks.storyline.unrecorded') }}
-              </span>
-              <span v-else class="text-xs" :class="statusClasses[status]">
+              <span class="text-xs" :class="statusClasses[status]">
                 {{ t(statusKeys[status]) }}
               </span>
             </NuxtLink>
@@ -63,6 +57,7 @@
     locked: 'page.tasks.storyline.locked',
     uncertain: 'page.tasks.storyline.uncertain',
     completed: 'page.tasks.storyline.completed',
+    unrecorded: 'page.tasks.storyline.unrecorded',
     excluded: 'page.tasks.storyline.excluded',
   } as const;
   const statusClasses = {
@@ -70,6 +65,7 @@
     locked: 'text-surface-400',
     uncertain: 'text-warning-400',
     completed: 'text-success-400',
+    unrecorded: 'text-surface-400',
     excluded: 'text-surface-400',
   } as const;
   const props = withDefaults(defineProps<{ visible?: boolean }>(), { visible: true });
@@ -78,9 +74,13 @@
   const isOpen = ref(false);
   const openChapters = reactive(new Set<string>());
   const progress = computed(() =>
-    storyMapProgress(normalizedChapters.value).filter(
-      ({ objective }) => !isAutomaticStoryObjective(objective)
-    )
+    storyMapProgress(normalizedChapters.value)
+      .filter(({ objective }) => !isAutomaticStoryObjective(objective))
+      .map(({ chapter, objective, status }) => ({
+        chapter,
+        objective,
+        status: status === 'completed' && !objective.complete ? ('unrecorded' as const) : status,
+      }))
   );
   const availableCount = computed(
     () => progress.value.filter(({ status }) => status === 'available').length

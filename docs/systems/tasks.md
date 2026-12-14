@@ -676,12 +676,14 @@ The existing task status tabs select one view at a time. A fresh profile starts 
 Search temporarily selects All unless the player selects a tab during search. Clearing search
 restores the saved tab. Storyline markers follow that same selection.
 
-- **Available** shows actionable incomplete steps (gold ✦).
+- **Available** shows actionable incomplete steps (✦) in the **Your Objective** marker color.
 - **Locked** shows future steps (purple ◆) and steps labeled **Availability unknown** (purple ?).
 - **All** combines Available and Locked, including uncertain steps.
 - **Completed** shows recorded completed objectives (green ✓). Finishing a chapter alone does
   not confirm every optional pickup.
 - **Failed** shows no storyline objectives. Excluded branches stay hidden in every view.
+
+Locked, unknown, and completed markers keep fixed colors and distinct glyphs.
 
 Use **Find a step on this map** to locate a marker. Select the step again to cycle through local
 alternatives. The popup links to Storyline for completion. All possible spawns share one completion

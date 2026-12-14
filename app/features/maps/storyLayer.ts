@@ -1,9 +1,9 @@
+import { MAP_MARKER_COLORS } from '@/utils/theme-colors';
 import type { InjectionKey, Ref, ComputedRef } from '#imports';
 import type { MapMark } from '@/features/maps/utils/marksHash';
 import type { StoryMapStatus, storyMapProgress } from '@/features/storyline/mapProgress';
 import type { StoryObjective } from '@/types/tarkov';
 import type { TaskSecondaryView } from '@/types/taskFilter';
-import { MAP_MARKER_COLORS } from '@/utils/theme-colors';
 export type StoryPoint = {
   chapter: string;
   chapterId: string;
@@ -40,7 +40,7 @@ function locationsForMap(
   return { possibleLocations, count, mapNames };
 }
 const storyColors = {
-  available: MAP_MARKER_COLORS.SELF_OBJECTIVE,
+  available: undefined,
   locked: MAP_MARKER_COLORS.PINNED_OBJECTIVE,
   uncertain: MAP_MARKER_COLORS.PINNED_OBJECTIVE,
   completed: MAP_MARKER_COLORS.PMC_EXTRACT,
@@ -87,6 +87,7 @@ export function storyMarks(
       id: 'story:' + chapter.id + ':' + objective.id,
       story,
       type: 'findQuestItem',
+      users: ['self'],
       color: storyColors[status],
       zones: [],
       possibleLocations,
