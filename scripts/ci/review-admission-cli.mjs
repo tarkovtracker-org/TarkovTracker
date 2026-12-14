@@ -1,6 +1,5 @@
 // Trusted workflow helper; gh authentication is inherited without printing credentials.
 import { execFileSync } from 'node:child_process';
-import { pathToFileURL } from 'node:url';
 import { requireReviewAdmission } from './review-admission-binding.mjs';
 import {
   AdmissionPending,
@@ -110,7 +109,8 @@ async function main() {
   });
   process.stdout.write(`${JSON.stringify(receipt)}\n`);
 }
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)
+// Only an explicit module import may skip the admission check.
+if (import.meta.main !== false)
   main().catch((error) => {
     process.stderr.write(`Review Admission: ${error.message}\n`);
     process.exitCode = error instanceof AdmissionPending ? 2 : 1;
