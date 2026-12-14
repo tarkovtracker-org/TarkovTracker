@@ -140,7 +140,7 @@ const createWrapper = async () => {
           props: ['ariaLabel', 'modelValue'],
           emits: ['update:modelValue'],
           template:
-            '<input :aria-label="ariaLabel" :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" />',
+            '<div><input :aria-label="ariaLabel" :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" /><slot name="trailing" /></div>',
         },
         UModal: {
           props: ['open'],
@@ -236,6 +236,35 @@ describe('ApiTokens', () => {
   });
   afterEach(() => {
     vi.restoreAllMocks();
+  });
+  it('masks stored and generated credentials and reports copy failure without the value', async () => {
+    const wrapper = await createWrapper();
+    await flushPromises();
+    resolveLoad('user-a', 'Existing Token');
+    await flushPromises();
+    expect.soft(wrapper.get('code').attributes('data-clarity-mask')).toBe('true');
+    await clickButton(wrapper, 'page.settings.card.apitokens.new_token_expand');
+    await clickButton(wrapper, 'page.settings.card.apitokens.submit_new_token');
+    resolveCreate('user-a', 'generated-secret');
+    await flushPromises();
+    resolveLoad('user-a', 'Existing Token');
+    await flushPromises();
+    const field = wrapper
+      .findAll('input')
+      .find((input) => input.element.value === 'generated-secret');
+    expect(field).toBeDefined();
+    expect.soft(field?.element.closest('[data-clarity-mask="true"]')).toBeTruthy();
+    const write = vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new Error('denied'));
+    mockToast.add.mockClear();
+    await wrapper
+      .findAll('button[aria-label="page.settings.card.apitokens.copy_token"]')
+      .at(-1)!
+      .trigger('click');
+    await flushPromises();
+    expect(write).toHaveBeenCalledWith('generated-secret');
+    expect(mockToast.add.mock.calls).toEqual([
+      [{ title: 'page.settings.card.apitokens.copy_failed', color: 'error' }],
+    ]);
   });
   it('ignores stale token loads after an account switch', async () => {
     const wrapper = await createWrapper();
