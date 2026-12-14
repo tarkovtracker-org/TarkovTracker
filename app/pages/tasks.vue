@@ -160,7 +160,7 @@
                         :task-visibility-actions="mapTaskVisibilityActions"
                         :highlighted-task-id="highlightedMapTaskId"
                         :map="selectedMapData"
-                        :marks="mapObjectiveMarks"
+                        :marks="combinedMarks"
                         :show-extracts="preferencesStore.getShowMapExtracts"
                         :show-extract-toggle="true"
                         :show-legend="true"
@@ -213,6 +213,10 @@
                 </Transition>
               </div>
             </div>
+            <TaskStorylineProgress
+              v-if="getTaskPrimaryView !== 'maps' && !isSearchActive"
+              class="mb-4"
+            />
             <div v-if="mapReputationFilteredTasks.length === 0" class="py-6">
               <TaskEmptyState
                 v-model:trader-ids="selectedTraderIds"
@@ -521,7 +525,7 @@
               :task-visibility-actions="mapTaskVisibilityActions"
               :highlighted-task-id="highlightedMapTaskId"
               :map="selectedMapData"
-              :marks="mapObjectiveMarks"
+              :marks="combinedMarks"
               :show-extracts="preferencesStore.getShowMapExtracts"
               :show-extract-toggle="true"
               :show-legend="true"
@@ -554,6 +558,7 @@
   import { useMapTime } from '@/composables/useMapTime';
   import { usePageHelpState } from '@/composables/usePageHelpState';
   import { useSharedBreakpoints } from '@/composables/useSharedBreakpoints';
+  import { useStorylineChapters } from '@/composables/useStorylineChapters';
   import { useTarkovTime } from '@/composables/useTarkovTime';
   import { useTaskDeepLink } from '@/composables/useTaskDeepLink';
   import { useTaskFiltering } from '@/composables/useTaskFiltering';
@@ -562,12 +567,14 @@
   import { useMapTaskHighlight } from '@/features/maps/composables/useMapTaskHighlight';
   import MapTaskVisibilityPanel from '@/features/maps/MapTaskVisibilityPanel.vue';
   import RaidServerDetails from '@/features/maps/RaidServerDetails.vue';
+  import { storyMarks, storyLayerKey, type StoryMode } from '@/features/maps/storyLayer';
   import {
     getHiddenMapTaskIds,
     getMapReputationOptions,
     meetsMapReputationMinimum,
     type MapTaskVisibilityActions,
   } from '@/features/maps/utils/mapTaskVisibility';
+  import { storyMapProgress } from '@/features/storyline/mapProgress';
   import {
     mapTaskExpansionKey,
     useMapTaskExpansion,
@@ -595,6 +602,7 @@
   import TaskLinkUnavailable from '@/features/tasks/TaskLinkUnavailable.vue';
   import TaskLoadingState from '@/features/tasks/TaskLoadingState.vue';
   import TaskSearchScopeHint from '@/features/tasks/TaskSearchScopeHint.vue';
+  import TaskStorylineProgress from '@/features/tasks/TaskStorylineProgress.vue';
   import {
     hasTraderTaskGroups,
     orderTasksByTraderSection,
@@ -835,6 +843,36 @@
     ),
     enabled: computed(() => preferencesStore.getMapObjectiveColorMode === 'task'),
   });
+  const { normalizedChapters } = useStorylineChapters();
+  const storyMode = ref<StoryMode>('available');
+  const storyProgress = computed(() => storyMapProgress(normalizedChapters.value));
+  const storyCandidates = computed(() =>
+    showMapDisplay.value && selectedMapId.value
+      ? storyMarks(
+          storyProgress.value,
+          selectedMapId.value,
+          searchQuery.value ?? '',
+          metadataStore.maps
+        )
+      : []
+  );
+  const shownStory = computed(() =>
+    storyMode.value === 'off'
+      ? []
+      : storyCandidates.value.filter(
+          (m) => storyMode.value === 'planning' || m.story.status === 'available'
+        )
+  );
+  provide(storyLayerKey, {
+    mode: storyMode,
+    marks: shownStory,
+    total: computed(() => storyCandidates.value.length),
+  });
+  const combinedMarks = computed(() =>
+    shownStory.value.length
+      ? [...mapObjectiveMarks.value, ...shownStory.value]
+      : mapObjectiveMarks.value
+  );
   const mapPlanTasks = computed(() => {
     const taskIds = new Set(mapTaskIds.value);
     return sourceMapTasks.value.filter((task) => taskIds.has(task.id));

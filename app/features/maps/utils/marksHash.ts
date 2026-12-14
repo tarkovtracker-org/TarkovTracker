@@ -9,6 +9,7 @@ export interface MapMarkLocation {
   [key: string]: unknown;
 }
 export interface MapMark {
+  story?: import('../storyLayer').StoryPoint;
   id?: string;
   /** Upstream objective type; it picks the glyph drawn on the marker. */
   type?: string;
@@ -81,6 +82,7 @@ const markLocationHashes = (mark: MapMark, mapId: string): number[] =>
     .sort((a, b) => a - b);
 const hashMark = (hash: number, mark: MapMark, mapId: string): number => {
   let next = updateFnv1a(hash, mark.id ?? '');
+  if (mark.story) next = updateFnv1a(next, JSON.stringify(mark.story));
   next = updateFnv1a(next, mark.type ?? '');
   next = updateFnv1a(next, mark.taskId ?? '');
   next = updateFnv1a(next, mark.color ?? '');

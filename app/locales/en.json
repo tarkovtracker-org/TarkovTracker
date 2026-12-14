@@ -968,6 +968,18 @@
     }
   },
   "maps": {
+    "story": {
+      "title": "Storyline",
+      "available": "Available",
+      "planning": "Plan ahead",
+      "off": "Off",
+      "hint": "✦ Possible pickups for your current steps.",
+      "plan_hint": "Purple ? markers show locked or uncertain steps. Spawns can vary.",
+      "possible": "Possible spawn",
+      "alternatives": "Pick up at any one of {count} locations.",
+      "browse": "Find a step on this map",
+      "open": "View storyline step"
+    },
     "basemap_credit": "By: {name}",
     "satellite_unavailable": "Satellite imagery is unavailable.",
     "floor_groups": {
@@ -1554,6 +1566,16 @@
       "perk_discord_role_upgrade": "{tier} role in Discord, replacing the {previous} role"
     },
     "tasks": {
+      "storyline": {
+        "title": "Storyline objectives",
+        "available_count": "{count} available",
+        "chapter_progress": "{completed}/{total} complete",
+        "available": "Available",
+        "locked": "Locked",
+        "uncertain": "Availability unknown",
+        "completed": "Completed",
+        "excluded": "Excluded by your route"
+      },
       "status_tabs_label": "Task status",
       "auto_tracking_guide": "Automatic quest tracking with TarkovMonitor",
       "shared_link": {

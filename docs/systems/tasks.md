@@ -665,6 +665,39 @@ the popup without moving the map. A pinned popup can pan the map to fit.
 
 ## Task list and Needed Items
 
+### Storyline map layer
+
+**Map options → Layers → Storyline** defaults to Available each time Tasks mounts. Plan ahead
+adds uncertain and locked steps on the selected map. Off hides both. The choice is shared by
+the inline and fullscreen views. The layer is absent when the map or search has no matching
+incomplete pickups. Completed objectives and excluded routes stay hidden in every mode.
+
+The gold star denotes a current step with progress evidence. Purple question marks denote planning
+steps. Neither promises a spawn. Search by chapter or objective, or use **Find a step on this map**
+to open a marker. The popup links to Storyline for completion. Alternative spawns share one
+chapter/objective ID and disappear together. Ordinary task filters and teammate progress do not
+grant story availability.
+
+### Storyline status
+
+Tasks shows a collapsed chapter overview outside Maps and Graph. Its available count and per-objective
+statuses use the same mode-scoped storyline progress as the map. Open a chapter to see individual
+objectives and follow an objective link to edit its canonical progress in Storyline. Unknown
+availability and route exclusion have separate statuses. Storyline has no independent persisted
+failure state. Trader filters apply to ordinary task cards. The storyline overview is hidden during
+task search.
+
+The dashboard's **Up Next** already links to a storyline recommendation and can point from blocked
+trader tasks to their storyline gates. The chapter-by-chapter progress view stays on Storyline and
+the profile's Storyline tab.
+
+Needed Items still covers task and hideout requirements. The storyline catalog describes pickup
+alternatives. It does not publish a structured handover contract.
+To add remaining storyline handovers, publish each handover's chapter and objective IDs, accepted
+item IDs, count, found-in-raid rule, and mode coverage. Then read canonical storyline completion
+by chapter and objective ID. A pickup marker, localized description, or alternate spawn does not
+establish a handover quantity.
+
 ### Task list loading
 
 Completing, failing, unlocking or reordering a quest is not a filter change: loaded batches are

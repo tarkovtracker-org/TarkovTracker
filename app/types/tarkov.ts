@@ -564,6 +564,9 @@ export interface StoryObjective {
   parentObjectiveId?: string;
   /** `client/ending_list` id of the branch this objective belongs to, when the overlay tags one. */
   endingId?: string;
+  possibleLocations?: TaskObjective['possibleLocations'];
+  /** Client objective completions required for this marker's visibility. */
+  visibilityConditionIds?: string[];
   unlocks?: StoryObjectiveUnlock[];
 }
 /**

@@ -28,6 +28,46 @@
             :failed="basemap.failed"
             @select="emit('select-basemap', $event)"
           />
+          <div
+            v-if="storyLayer?.total.value"
+            class="border-line-subtle space-y-1 border-b px-2 pb-2"
+          >
+            <label class="flex items-center justify-between gap-2 text-xs font-semibold">
+              <span>{{ t('maps.story.title') }} · {{ storyLayer.marks.value.length }}</span>
+              <select
+                v-model="storyLayer.mode.value"
+                data-testid="story-map-mode"
+                class="bg-surface-800 min-h-8 min-w-0 rounded px-1 text-xs"
+              >
+                <option value="available">{{ t('maps.story.available') }}</option>
+                <option value="planning">{{ t('maps.story.planning') }}</option>
+                <option value="off">{{ t('maps.story.off') }}</option>
+              </select>
+            </label>
+            <p v-if="storyLayer.mode.value !== 'off'" class="text-surface-300 text-xs">
+              {{
+                t(storyLayer.mode.value === 'planning' ? 'maps.story.plan_hint' : 'maps.story.hint')
+              }}
+            </p>
+            <details v-if="storyLayer.marks.value.length" class="text-xs">
+              <summary class="cursor-pointer py-2 font-medium">
+                {{ t('maps.story.browse') }}
+              </summary>
+              <button
+                v-for="mark in storyLayer.marks.value"
+                :key="mark.id"
+                type="button"
+                data-testid="story-map-locate"
+                class="border-line-subtle hover:bg-surface-700 block w-full border-t px-1 py-2 text-left"
+                @click="emit('locate-story', mark.id)"
+              >
+                <span class="text-surface-300 block">
+                  {{ mark.story.chapter }} · {{ t('page.tasks.storyline.' + mark.story.status) }}
+                </span>
+                {{ mark.story.description }}
+              </button>
+            </details>
+          </div>
           <MapLayerList
             :groups="groups"
             :boss-spawns="bossSpawns"
@@ -76,9 +116,11 @@
     type MapLayerGroup,
     type MapLayerItem,
   } from '@/features/maps/utils/mapLayerGroups';
+  import { storyLayerKey } from './storyLayer';
   import type { MapObjectiveColorMode } from '@/features/maps/utils/objectiveColors';
   import type { MapObjectiveGlyphKind } from '@/features/maps/utils/objectiveGlyphs';
   import type { MapBossSpawn } from '@/types/tarkov';
+  const storyLayer = inject(storyLayerKey, null);
   export type MapPanelTab = 'layers' | 'legend' | 'view';
   /**
    * The map's one options panel. Layers decides what is drawn, Legend explains what it means,
@@ -101,6 +143,7 @@
     } | null;
   }>();
   const emit = defineEmits<{
+    'locate-story': [id: string];
     toggle: [item: MapLayerItem];
     'toggle-group': [group: MapLayerGroup];
     'show-all': [];

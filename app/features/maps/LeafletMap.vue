@@ -131,6 +131,7 @@
               :objective-kind-colors="objectiveKindColors"
               :objective-kinds="objectiveKinds"
               :basemap="basemap"
+              @locate-story="locateStory"
               @toggle="toggleLayer"
               @toggle-group="toggleLayerGroup"
               @show-all="showAllLayers"
@@ -366,6 +367,7 @@
     isValidMapSvgConfig,
     isValidMapTileConfig,
   } from '@/utils/mapCoordinates';
+  import StoryMapPopup from './StoryMapPopup.vue';
   import type { RaidPositionSession } from '@/features/maps/composables/useRaidPosition';
   import type { MapTaskVisibilityActions } from '@/features/maps/utils/mapTaskVisibility';
   import type { TarkovMap } from '@/types/tarkov';
@@ -1251,7 +1253,7 @@
     focusFirstButton?: () => void;
   };
   const mountPopupContent = (
-    component: typeof LeafletObjectiveTooltip | typeof LeafletObjectiveStack,
+    component: typeof LeafletObjectiveTooltip | typeof LeafletObjectiveStack | typeof StoryMapPopup,
     rootProps: Record<string, unknown>
   ): MountedPopupContent => {
     const container = document.createElement('div');
@@ -1266,18 +1268,45 @@
       focusFirstButton: () => componentInstance.focusFirstEntry?.(),
     };
   };
-  const mountObjectiveTooltip = (objectiveId: string, onClose: () => void) =>
-    mountPopupContent(LeafletObjectiveTooltip, {
+  const storyById = computed(
+    () =>
+      new Map(
+        props.marks.flatMap((mark) =>
+          mark.story && mark.id ? [[mark.id, mark.story] as const] : []
+        )
+      )
+  );
+  const mountObjectiveTooltip = (objectiveId: string, onClose: () => void) => {
+    const story = storyById.value.get(objectiveId);
+    if (story)
+      return mountPopupContent(StoryMapPopup, {
+        story,
+        onClose,
+        onOpen: () => {
+          onClose();
+          void router.push({
+            path: '/storyline',
+            query: { chapter: story.chapterId, objective: story.objectiveId },
+          });
+        },
+      });
+    return mountPopupContent(LeafletObjectiveTooltip, {
       objectiveId,
       onClose,
       taskVisibilityActions: props.taskVisibilityActions,
     });
+  };
   const mountObjectiveStack = (
     objectiveIds: string[],
     onSelect: (objectiveId: string) => void,
     onClose: () => void
   ): MountedPopupContent =>
-    mountPopupContent(LeafletObjectiveStack, { objectiveIds, onSelect, onClose });
+    mountPopupContent(LeafletObjectiveStack, {
+      objectiveIds,
+      stories: storyById.value,
+      onSelect,
+      onClose,
+    });
   const POPUP_HIDE_DELAY = 100;
   const attachHoverPinPopup = (
     layer: L.Layer,
@@ -1562,7 +1591,7 @@
       const objectiveId = mark.id;
       if (!objectiveId) return;
       const category = mapObjectiveCategory(mark.pinned === true, mark.users ?? []);
-      if (!categoryEnabled[category]) return;
+      if (!mark.story && !categoryEnabled[category]) return;
       const markerColor = mark.color ?? categoryColors[category];
       const taskId = mark.taskId;
       const glyphKind = getObjectiveGlyphKind(mark.type);
@@ -1582,6 +1611,12 @@
         });
         const offFloor = addObjectiveElevation(marker, { position: pos });
         const chip = addGlyph([latLng.lat, latLng.lng], glyphKind, markerColor, offFloor);
+        if (chip && mark.story) {
+          chip.dataset.story = mark.story.status;
+          chip.textContent = mark.story.status === 'available' ? '✦' : '?';
+          chip.style.fontWeight = '800';
+          chip.style.color = 'var(--chip-ink)';
+        }
         registerTaskChip(taskId, chip);
         pointEntries.push({ marker, chip, objectiveId, taskId });
       });
@@ -2156,6 +2191,13 @@
     },
     { immediate: true, flush: 'post' }
   );
+  const locateStory = (id: string) => {
+    const marker = objectiveMarkers.get(id);
+    if (!marker) return;
+    isLayersPanelOpen.value = false;
+    mapInstance.value?.panTo(marker.getLatLng(), { animate: false });
+    marker.showPopup(true);
+  };
   const activateObjectivePopup = (objectiveId: string): boolean => {
     const markerData = objectiveMarkers.get(objectiveId);
     if (!markerData) return false;

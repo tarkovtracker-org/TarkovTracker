@@ -39,7 +39,7 @@
               {{ entry.taskName }}
             </span>
             <span
-              v-if="!isCompact || hasDuplicateTaskNames"
+              v-if="!isCompact || hasDuplicateTaskNames || stories?.has(entry.id)"
               class="text-surface-400 line-clamp-2 w-full text-xs leading-snug"
             >
               {{ entry.description }}
@@ -65,7 +65,11 @@
   import { useMetadataStore } from '@/stores/useMetadata';
   import { usePreferencesStore } from '@/stores/usePreferences';
   import type { Composer } from 'vue-i18n';
-  const props = defineProps<{ objectiveIds: string[]; t: Composer['t'] }>();
+  const props = defineProps<{
+    objectiveIds: string[];
+    stories?: Map<string, import('./storyLayer').StoryPoint>;
+    t: Composer['t'];
+  }>();
   const emit = defineEmits<{ close: []; select: [objectiveId: string] }>();
   const metadataStore = useMetadataStore();
   const preferencesStore = usePreferencesStore();
@@ -74,6 +78,13 @@
   const entryButtons = ref<HTMLButtonElement[]>([]);
   const entries = computed(() =>
     props.objectiveIds.map((id) => {
+      const story = props.stories?.get(id);
+      if (story)
+        return {
+          ...describeStackEntry(id, undefined, undefined, story.chapter),
+          description: story.description,
+          glyphKind: 'find' as const,
+        };
       const objective = metadataStore.objectives.find((o) => o.id === id);
       const task = metadataStore.tasks.find((candidate) => candidate.id === objective?.taskId);
       return describeStackEntry(id, objective, task, props.t('common.task'));
