@@ -165,13 +165,9 @@ const normalizeChapterRequirements = (
           label,
         };
       }
-      const label =
-        rawRequirement.name?.trim() ||
-        rawRequirement.description?.trim() ||
-        rawRequirement.id?.trim();
-      if (!label) {
-        return null;
-      }
+      const label = rawRequirement.name?.trim() || rawRequirement.description?.trim() || '';
+      // A missing translation must not remove a known prerequisite from progression.
+      if (!label && !rawRequirement.id?.trim()) return null;
       return {
         id: rawRequirement.id?.trim() || `${chapter.id}-requirement-${index}`,
         label,
