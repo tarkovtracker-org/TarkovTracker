@@ -72,6 +72,7 @@ const changelogConfig = {
   DEFAULT_GITHUB_TIMEOUT_MS: 8000,
   MIN_GITHUB_TIMEOUT_MS: 1000,
   MAX_GITHUB_TIMEOUT_MS: 20000,
+  MAX_CACHE_KEY_LENGTH: 200, // Bound keys stored in both the local LRU and the Cache API.
 };
 type CacheEntry<T> = { value: T; timestamp: number };
 const sharedHandle = () => createSharedCacheHandle(useRuntimeConfig().public?.appUrl);
@@ -110,7 +111,7 @@ function createChangelogCache<T extends object>(prefix: string, max: number, ttl
       return shared.value;
     },
     async set(key: string, value: T) {
-      if (!key || key.length > 200) return;
+      if (!key || key.length > changelogConfig.MAX_CACHE_KEY_LENGTH) return;
       const entry = { value, timestamp: Date.now() };
       local.set(key, entry);
       await writeSharedCache(sharedHandle(), prefix, key, entry, ttlMs, logCacheError);
