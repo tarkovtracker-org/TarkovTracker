@@ -9,7 +9,7 @@ export interface MapMarkLocation {
   [key: string]: unknown;
 }
 export interface MapMark {
-  story?: import('../storyLayer').StoryPoint;
+  story?: import('@/features/maps/storyLayer').StoryPoint;
   id?: string;
   /** Upstream objective type; it picks the glyph drawn on the marker. */
   type?: string;

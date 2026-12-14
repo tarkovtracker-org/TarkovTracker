@@ -3,6 +3,7 @@ import type { MapMark } from '@/features/maps/utils/marksHash';
 import type { StoryMapStatus, storyMapProgress } from '@/features/storyline/mapProgress';
 import type { StoryObjective } from '@/types/tarkov';
 import type { TaskSecondaryView } from '@/types/taskFilter';
+import { MAP_MARKER_COLORS } from '@/utils/theme-colors';
 export type StoryPoint = {
   chapter: string;
   chapterId: string;
@@ -39,10 +40,10 @@ function locationsForMap(
   return { possibleLocations, count, mapNames };
 }
 const storyColors = {
-  available: '#fbbf24',
-  locked: '#c4b5fd',
-  uncertain: '#c4b5fd',
-  completed: '#6ee7b7',
+  available: MAP_MARKER_COLORS.SELF_OBJECTIVE,
+  locked: MAP_MARKER_COLORS.PINNED_OBJECTIVE,
+  uncertain: MAP_MARKER_COLORS.PINNED_OBJECTIVE,
+  completed: MAP_MARKER_COLORS.PMC_EXTRACT,
 };
 export const storyGlyph = { available: '✦', locked: '◆', uncertain: '?', completed: '✓' };
 export function storyStatusMatches(status: StoryPoint['status'], view: TaskSecondaryView) {
