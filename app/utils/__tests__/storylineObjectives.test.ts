@@ -48,6 +48,32 @@ const questRouteObjectives = [
   },
 ];
 describe('storylineObjectives', () => {
+  it('preserves valid alternatives and gates through repeated normalization', () => {
+    const pickup = {
+      ...objectives[2]!,
+      possibleLocations: [
+        {
+          map: { id: ' shoreline ', extra: 'not public' },
+          positions: [
+            { x: 1, y: 2, z: 3, extra: 'not public' },
+            { x: NaN, y: 2, z: 3 },
+          ],
+        },
+        { map: { id: ' ' }, positions: [{ x: 1, y: 2, z: 3 }] },
+      ],
+      visibilityConditionIds: [' first ', 'first', 'second'],
+    };
+    const normalized = normalizeStoryObjectives(normalizeStoryObjectives([pickup]));
+    expect(normalized[pickup.id]?.possibleLocations).toEqual([
+      { map: { id: 'shoreline' }, positions: [{ x: 1, y: 2, z: 3 }] },
+    ]);
+    expect(normalized[pickup.id]?.visibilityConditionIds).toEqual(['first', 'second']);
+    const malformed = normalizeStoryObjectives([
+      { ...pickup, visibilityConditionIds: ['first', ' '] },
+    ])[pickup.id];
+    expect(malformed?.visibilityConditionIds).toBeNull();
+    expect(malformed?.possibleLocations).toBeUndefined();
+  });
   it('preserves valid optional parents through array projection and cached record normalization', () => {
     const parent = { ...objectives[2]!, sourceQuestId: 'quest-a' };
     const child = {

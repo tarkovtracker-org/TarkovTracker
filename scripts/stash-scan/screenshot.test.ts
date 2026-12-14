@@ -6,11 +6,15 @@ import { gunzipSync } from 'node:zlib';
 import { addGridImage } from '@@/scripts/stash-scan/references';
 import sharp from 'sharp';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { cellFeatures } from '@/utils/stashScan/core/features';
-import { detectFirMark, matchFirMark } from '@/utils/stashScan/core/firMark';
-import { detectGrid, type RgbImage } from '@/utils/stashScan/core/grid';
-import { createIconIndex, matchCell, type IconIndex } from '@/utils/stashScan/core/matcher';
-import { readStackCount } from '@/utils/stashScan/core/stackCount';
+import {
+  cellFeatures,
+  createIconIndex,
+  detectGrid,
+  matchCell,
+  recognizeRegion,
+  type IconIndex,
+  type RgbImage,
+} from '@tarkovtracker/rateye-ts';
 import { decodeScanShard } from '@/utils/stashScan/indexCodec';
 import { blocksImport, reviewCell, reviewedTotals, selectItem } from '@/utils/stashScan/review';
 import type { ScanCatalog, ScanCell, ScanRect, ScanItem } from '@/utils/stashScan/types';
@@ -45,22 +49,7 @@ async function decode(bytes: Buffer): Promise<RgbImage> {
   return { data, width: info.width, height: info.height };
 }
 function region(image: RgbImage, rect: ScanRect): ScanCell {
-  const matched = matchCell(
-    cellFeatures(image, rect.x, rect.y, rect.width, rect.height, rect.slotsWide, rect.slotsHigh),
-    index
-  );
-  const mark = matchFirMark(image, rect);
-  const fir = detectFirMark(image, rect, mark);
-  const count = readStackCount(image, rect, fir && mark.lift <= 2);
-  return {
-    ...rect,
-    key: 0,
-    empty: matched.empty,
-    margin: matched.margin,
-    candidates: matched.matches,
-    fir,
-    stack: count.kind === 'number' ? count.value : count.kind === 'none' ? 1 : null,
-  };
+  return { ...rect, ...recognizeRegion(image, rect, index), key: 0 };
 }
 const medsRect: ScanRect = { x: 831, y: 116, width: 85, height: 85, slotsWide: 1, slotsHigh: 1 };
 describe('user-supplied 1440p demo screenshot', () => {
@@ -90,7 +79,7 @@ describe('user-supplied 1440p demo screenshot', () => {
   });
   it('matches meds on both current framing and a cleanly rendered label', async () => {
     const row = reviewCell(region(await decode(source), medsRect), items);
-    expect(row).toMatchObject({ itemId: MEDS, quantity: 1, reviewed: true });
+    expect(row).toMatchObject({ itemId: MEDS, quantity: 1, raidStatus: 'fir', reviewed: true });
     expect(row.cell.candidates[0]!.artScore).toBeGreaterThan(0.97);
     expect(row.cell.candidates[0]!.textScore).toBeGreaterThan(0.85);
   });
