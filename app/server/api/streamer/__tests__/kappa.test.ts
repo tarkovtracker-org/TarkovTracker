@@ -1,8 +1,6 @@
 // @vitest-environment happy-dom
-import { formatWithOptions } from 'node:util';
 import { mockNuxtImport } from '@nuxt/test-utils/runtime';
 import { emptyTaskIdAliases } from '@tarkovtracker/progress-contracts/taskIdAliases';
-import { createFetch } from 'ofetch';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BASE_SITE_CONTEXT, createRouterStub } from '@/server/utils/__tests__/eventStubs';
 import type { H3Event } from 'h3';
@@ -48,7 +46,6 @@ describe('Streamer Kappa API', () => {
   beforeEach(() => {
     vi.resetAllMocks();
     vi.resetModules();
-    vi.stubEnv('OVERLAY_TOKEN', '');
     mockUseRuntimeConfig.mockReturnValue({ public: { appUrl: 'https://tarkovtracker.org' } });
     mockEvent = {
       context: {
@@ -77,103 +74,81 @@ describe('Streamer Kappa API', () => {
     (globalThis as unknown as { $fetch?: typeof mockDollarFetch }).$fetch = mockDollarFetch;
   });
   afterEach(() => {
-    vi.unstubAllEnvs();
     if (typeof originalFetch === 'undefined') {
       delete (globalThis as unknown as { $fetch?: typeof mockDollarFetch }).$fetch;
       return;
     }
     (globalThis as unknown as { $fetch?: typeof mockDollarFetch }).$fetch = originalFetch;
   });
-  it.each(['', 'overlay-test-sentinel'])(
-    'returns computed streamer kappa metrics with overlay token %j',
-    async (overlayToken) => {
-      vi.stubEnv('OVERLAY_TOKEN', overlayToken);
-      mockDollarFetch.mockImplementation(async (input: string) => {
-        if (input === `/api/profile/${USER_ID}/pvp`) {
-          return {
-            data: {
-              displayName: 'PublicPlayer',
-              pmcFaction: 'USEC',
-              taskCompletions: { 'task-1': { complete: true, failed: false } },
-              taskObjectives: {},
-            },
-            gameEdition: 4,
-            mode: 'pvp',
-            userId: USER_ID,
-            visibility: 'public',
-          };
-        }
-        if (input === '/api/tarkov/strings') return { data: { strings: {} } };
-        if (input === '/api/tarkov/tasks-core') {
-          return { data: { tasks: [{ id: 'task-1' }] } };
-        }
-        if (input === '/api/tarkov/tasks-objectives') {
-          return { data: { tasks: [{ id: 'task-1', failConditions: [], objectives: [] }] } };
-        }
-        if (input.includes('tarkov-data-overlay/main/dist/overlay.json')) {
-          return {
-            editions: {
-              standard: {
-                defaultCultistCircleLevel: 0,
-                defaultStashLevel: 1,
-                excludedTaskIds: [],
-                id: 'standard',
-                title: 'Standard',
-                traderRepBonus: {},
-                value: 4,
-              },
-            },
-          };
-        }
-        throw new Error(`Unexpected fetch: ${input}`);
-      });
-      const { default: handler } = await import('@/server/api/streamer/[userId]/[mode]/kappa.get');
-      const result = await handler(mockEvent as H3Event);
-      expect(mockDollarFetch).toHaveBeenCalledWith(`/api/profile/${USER_ID}/pvp`, {
-        headers: {
-          host: 'tarkovtracker.org',
-          'x-forwarded-for': '203.0.113.5',
-        },
-      });
-      expect(mockDollarFetch).toHaveBeenCalledWith('/api/tarkov/tasks-core', {
-        headers: {
-          host: 'tarkovtracker.org',
-          'x-forwarded-for': '203.0.113.5',
-        },
-        query: { gameMode: 'regular' },
-        onResponse: expect.any(Function),
-      });
-      expect(mockDollarFetch).toHaveBeenCalledWith('/api/tarkov/tasks-objectives', {
-        headers: {
-          host: 'tarkovtracker.org',
-          'x-forwarded-for': '203.0.113.5',
-        },
-        query: { gameMode: 'regular' },
-        onResponse: expect.any(Function),
-      });
-      expect(mockSetResponseHeader).toHaveBeenCalledWith(
-        mockEvent,
-        'Cache-Control',
-        'no-store, max-age=0'
-      );
-      expect(mockComputeStreamerKappaMetrics).toHaveBeenCalled();
-      expect(mockDollarFetch).toHaveBeenCalledWith(
-        expect.stringContaining('tarkov-data-overlay/main/dist/overlay.json'),
-        {
-          headers: overlayToken ? { Authorization: `Bearer ${overlayToken}` } : {},
-          redirect: 'error',
-        }
-      );
-      expect(result).toMatchObject({
-        displayName: 'PublicPlayer',
-        items: { collected: 10, percentage: 50, remaining: 10, total: 20 },
-        mode: 'pvp',
-        tasks: { completed: 20, percentage: 40, remaining: 30, total: 50 },
-        userId: USER_ID,
-        visibility: 'public',
-      });
-    }
-  );
+  it('computes streamer metrics with the mode catalog and no direct overlay requests', async () => {
+    const editions = [{ value: 4, excludedTaskIds: ['excluded'] }];
+    mockDollarFetch.mockImplementation(async (input: string) => {
+      if (input === `/api/profile/${USER_ID}/pvp`) {
+        return {
+          data: {
+            displayName: 'PublicPlayer',
+            pmcFaction: 'USEC',
+            taskCompletions: { 'task-1': { complete: true, failed: false } },
+            taskObjectives: {},
+          },
+          gameEdition: 4,
+          mode: 'pvp',
+          userId: USER_ID,
+          visibility: 'public',
+        };
+      }
+      if (input === '/api/tarkov/strings') return { data: { strings: {} } };
+      if (input === '/api/tarkov/tasks-core') {
+        return { data: { tasks: [{ id: 'task-1' }] } };
+      }
+      if (input === '/api/tarkov/tasks-objectives') {
+        return { data: { tasks: [{ id: 'task-1', failConditions: [], objectives: [] }] } };
+      }
+      if (input === '/api/tarkov/editions') return { data: { editions } };
+      throw new Error(`Unexpected fetch: ${input}`);
+    });
+    const { default: handler } = await import('@/server/api/streamer/[userId]/[mode]/kappa.get');
+    const result = await handler(mockEvent as H3Event);
+    expect(mockDollarFetch).toHaveBeenCalledWith(`/api/profile/${USER_ID}/pvp`, {
+      headers: {
+        host: 'tarkovtracker.org',
+        'x-forwarded-for': '203.0.113.5',
+      },
+    });
+    expect(mockDollarFetch).toHaveBeenCalledWith('/api/tarkov/tasks-core', {
+      headers: {
+        host: 'tarkovtracker.org',
+        'x-forwarded-for': '203.0.113.5',
+      },
+      query: { gameMode: 'regular' },
+      onResponse: expect.any(Function),
+    });
+    expect(mockDollarFetch).toHaveBeenCalledWith('/api/tarkov/tasks-objectives', {
+      headers: {
+        host: 'tarkovtracker.org',
+        'x-forwarded-for': '203.0.113.5',
+      },
+      query: { gameMode: 'regular' },
+      onResponse: expect.any(Function),
+    });
+    expect(mockSetResponseHeader).toHaveBeenCalledWith(
+      mockEvent,
+      'Cache-Control',
+      'no-store, max-age=0'
+    );
+    expect(mockComputeStreamerKappaMetrics).toHaveBeenCalledWith(
+      expect.objectContaining({ editions, gameEdition: 4 })
+    );
+    expect(mockDollarFetch.mock.calls.every(([url]) => url.startsWith('/api/'))).toBe(true);
+    expect(result).toMatchObject({
+      displayName: 'PublicPlayer',
+      items: { collected: 10, percentage: 50, remaining: 10, total: 20 },
+      mode: 'pvp',
+      tasks: { completed: 20, percentage: 40, remaining: 30, total: 50 },
+      userId: USER_ID,
+      visibility: 'public',
+    });
+  });
   it('projects profile progress against the streamer catalog even when the profile response uses old IDs', async () => {
     const task = '111111111111111111111111';
     const objective = '222222222222222222222222';
@@ -198,7 +173,7 @@ describe('Streamer Kappa API', () => {
         return { data: { tasks: [{ id: task }], taskIdAliases: ledger } };
       }
       if (input === '/api/tarkov/tasks-objectives') return { data: { tasks: [{ id: task }] } };
-      if (input.includes('tarkov-data-overlay/main/dist/overlay.json')) return { editions: {} };
+      if (input === '/api/tarkov/editions') return { data: { editions: [] } };
       throw new Error(`Unexpected fetch: ${input}`);
     });
     const { default: handler } = await import('@/server/api/streamer/[userId]/[mode]/kappa.get');
@@ -210,52 +185,16 @@ describe('Streamer Kappa API', () => {
       })
     );
   });
-  it('does not log the configured token when the overlay request fails', async () => {
-    const token = 'overlay-test-sentinel';
-    vi.stubEnv('OVERLAY_TOKEN', token);
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const logSinkFetch = vi
-      .spyOn(globalThis, 'fetch')
-      .mockResolvedValue(new Response(null, { status: 204 }));
-    mockUseRuntimeConfig.mockReturnValue({
-      logSinkUrl: 'https://logs.example.com/',
-      public: { appUrl: 'https://tarkovtracker.org' },
-    });
-    const failedOverlayFetch = createFetch({
-      fetch: vi
-        .fn()
-        .mockResolvedValue(new Response(null, { status: 403, statusText: 'Forbidden' })),
-      Headers,
-      AbortController,
-    });
-    mockDollarFetch.mockImplementation(async (input: string, options) => {
-      if (input.includes('tarkov-data-overlay/main/dist/overlay.json')) {
-        return failedOverlayFetch(input, options);
-      }
-      if (input === `/api/profile/${USER_ID}/pvp`) {
-        return { data: {}, gameEdition: 4, mode: 'pvp', userId: USER_ID, visibility: 'public' };
-      }
+  it('retries an unavailable editions catalog without counting ineligible tasks', async () => {
+    mockDollarFetch.mockImplementation(async (input: string) => {
+      if (input.startsWith('/api/profile/')) return { data: {}, visibility: 'public' };
+      if (input === '/api/tarkov/editions') throw { statusCode: 503 };
       return { data: { tasks: [] } };
     });
     const { default: handler } = await import('@/server/api/streamer/[userId]/[mode]/kappa.get');
-    await handler(mockEvent as H3Event);
-    expect(mockDollarFetch).toHaveBeenCalledWith(
-      expect.stringContaining('tarkov-data-overlay/main/dist/overlay.json'),
-      { headers: { Authorization: `Bearer ${token}` }, redirect: 'error' }
-    );
-    expect(warn).toHaveBeenCalledWith(
-      '[StreamerKappaApi]',
-      'Failed to fetch editions overlay for streamer metrics',
-      expect.any(Error)
-    );
-    const logged = warn.mock.calls.map((args) => formatWithOptions({}, ...args)).join('\n');
-    expect(logged).not.toContain(token);
-    expect(logSinkFetch).toHaveBeenCalledWith(
-      'https://logs.example.com/',
-      expect.objectContaining({ method: 'POST' })
-    );
-    const sinkBodies = logSinkFetch.mock.calls.map(([, init]) => String(init?.body)).join('\n');
-    expect(sinkBodies).not.toContain(token);
+    await expect(handler(mockEvent as H3Event)).rejects.toMatchObject({ statusCode: 503 });
+    expect(mockDollarFetch.mock.calls.filter(([url]) => url.endsWith('/editions'))).toHaveLength(2);
+    expect(mockComputeStreamerKappaMetrics).not.toHaveBeenCalled();
   });
   it('conceals legacy private shared profile errors with the generic not-found response', async () => {
     mockDollarFetch.mockRejectedValueOnce({
@@ -287,10 +226,11 @@ describe('Streamer Kappa API', () => {
         if (input.startsWith('/api/profile/')) return { data: {}, visibility: 'public' };
         if (!input.startsWith('/api/tarkov/')) return {};
         if (input.endsWith('/tasks-core')) coreRequests++;
-        const release = input.endsWith('/strings') || coreRequests > 1 ? '2' : '1';
+        const release = !input.endsWith('/editions') || coreRequests > 1 ? '2' : '1';
         options.onResponse({
           response: { headers: new Headers({ 'X-Catalog-Release': release }) },
         });
+        if (input.endsWith('/editions')) return { data: { editions: [{ value: coreRequests }] } };
         if (input.endsWith('/strings')) return { data: { strings: { [key]: 'Second release' } } };
         if (input.endsWith('/tasks-core'))
           return { data: { tasks: [{ id: 'task-1', name: key, experience: coreRequests }] } };
@@ -310,7 +250,10 @@ describe('Streamer Kappa API', () => {
         }),
       ]);
       const requests = mockDollarFetch.mock.calls.filter(([url]) => url.startsWith('/api/tarkov/'));
-      expect(requests).toHaveLength(6);
+      expect(requests).toHaveLength(7);
+      expect(mockComputeStreamerKappaMetrics).toHaveBeenCalledWith(
+        expect.objectContaining({ editions: [{ value: 2 }] })
+      );
       for (const [url, options] of requests) {
         expect(options.query).toEqual(url.endsWith('/strings') ? { lang: 'en' } : { gameMode });
       }

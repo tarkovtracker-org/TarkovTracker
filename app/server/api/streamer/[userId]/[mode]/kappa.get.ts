@@ -8,8 +8,6 @@ import {
 import { useGraphBuilder } from '@/composables/useGraphBuilder';
 import { fetchLocalizedCatalogs } from '@/server/utils/localizedCatalogs';
 import { createLogger } from '@/server/utils/logger';
-import { overlayAuthHeaders } from '@/server/utils/overlayAuth';
-import { getSharedCache, resolveSharedCacheOrigin } from '@/server/utils/sharedEdgeStore';
 import { requireStreamerProfileParams } from '@/server/utils/sharedProfileHandle';
 import { computeStreamerKappaMetrics } from '@/server/utils/streamerKappa';
 import { API_GAME_MODES, type GameMode } from '@/utils/constants';
@@ -42,21 +40,9 @@ async function fetchStreamerCatalog(
   });
   return { data: response.data, release };
 }
-const EDITIONS_CACHE_TTL_MS = 60 * 60 * 1000;
-const EDITIONS_SHARED_CACHE_PREFIX = 'streamer-kappa-editions';
-const EDITIONS_CACHE_KEY = 'overlay-editions';
-const OVERLAY_URL =
-  'https://raw.githubusercontent.com/tarkovtracker-org/tarkov-data-overlay/main/dist/overlay.json';
-let cachedEditions: GameEdition[] = [];
-let cachedEditionsAt = 0;
-let editionsFetchPromise: Promise<GameEdition[]> | null = null;
 type TaskObjectiveProgress = {
   complete?: boolean;
   count?: number;
-};
-type EditionsCachePayload = {
-  editions: GameEdition[];
-  timestamp: number;
 };
 type SharedProfileResponse = {
   data: unknown;
@@ -133,126 +119,6 @@ const buildSharedProfileRequestHeaders = (event: H3Event): Record<string, string
   }
   return Object.keys(headers).length > 0 ? headers : undefined;
 };
-const isFreshTimestamp = (timestamp: number): boolean => {
-  return Date.now() - timestamp < EDITIONS_CACHE_TTL_MS;
-};
-const getSharedCacheOrigin = (): { host: string; protocol: string } => {
-  const runtimeConfig = useRuntimeConfig();
-  return resolveSharedCacheOrigin(runtimeConfig?.public?.appUrl);
-};
-const buildSharedEditionsCacheRequest = (): Request => {
-  const { host, protocol } = getSharedCacheOrigin();
-  const cacheUrl = new URL(
-    `${protocol}//${host}/__edge-cache/${EDITIONS_SHARED_CACHE_PREFIX}/${EDITIONS_CACHE_KEY}`
-  );
-  return new Request(cacheUrl.toString());
-};
-const readSharedEditionsCache = async (
-  options: { allowStale?: boolean } = {}
-): Promise<EditionsCachePayload | null> => {
-  const cache = getSharedCache();
-  if (!cache) {
-    return null;
-  }
-  try {
-    const response = await cache.match(buildSharedEditionsCacheRequest());
-    if (!response) {
-      return null;
-    }
-    const payload = (await response.json()) as EditionsCachePayload | null;
-    if (!payload || !Array.isArray(payload.editions) || typeof payload.timestamp !== 'number') {
-      return null;
-    }
-    if (!options.allowStale && !isFreshTimestamp(payload.timestamp)) {
-      return null;
-    }
-    return payload;
-  } catch (error) {
-    logger.warn('Failed to read shared editions cache', error);
-    return null;
-  }
-};
-const writeSharedEditionsCache = async (entry: EditionsCachePayload): Promise<void> => {
-  const cache = getSharedCache();
-  if (!cache) {
-    return;
-  }
-  const ttlSeconds = Math.max(1, Math.floor(EDITIONS_CACHE_TTL_MS / 1000));
-  try {
-    const response = new Response(JSON.stringify(entry), {
-      headers: {
-        'Content-Type': 'application/json',
-        'Cache-Control': `public, max-age=${ttlSeconds}, s-maxage=${ttlSeconds}`,
-      },
-    });
-    await cache.put(buildSharedEditionsCacheRequest(), response);
-  } catch (error) {
-    logger.warn('Failed to write shared editions cache', error);
-  }
-};
-const readInMemoryEditionsCache = (
-  options: { allowStale?: boolean } = {}
-): EditionsCachePayload | null => {
-  if (cachedEditions.length === 0 || cachedEditionsAt <= 0) {
-    return null;
-  }
-  if (!options.allowStale && !isFreshTimestamp(cachedEditionsAt)) {
-    return null;
-  }
-  return { editions: cachedEditions, timestamp: cachedEditionsAt };
-};
-const updateInMemoryEditionsCache = (entry: EditionsCachePayload): void => {
-  cachedEditions = entry.editions;
-  cachedEditionsAt = entry.timestamp;
-};
-const getEditions = async (): Promise<GameEdition[]> => {
-  const localCached = readInMemoryEditionsCache();
-  if (localCached) {
-    return localCached.editions;
-  }
-  const sharedCached = await readSharedEditionsCache();
-  if (sharedCached) {
-    updateInMemoryEditionsCache(sharedCached);
-    return sharedCached.editions;
-  }
-  if (editionsFetchPromise) {
-    return editionsFetchPromise;
-  }
-  editionsFetchPromise = (async () => {
-    try {
-      const overlay = await $fetch<{ editions?: Record<string, GameEdition> }>(OVERLAY_URL, {
-        headers: overlayAuthHeaders(OVERLAY_URL),
-        redirect: 'error',
-      });
-      const editions = overlay?.editions ? Object.values(overlay.editions) : [];
-      if (editions.length > 0) {
-        const entry: EditionsCachePayload = {
-          editions,
-          timestamp: Date.now(),
-        };
-        updateInMemoryEditionsCache(entry);
-        await writeSharedEditionsCache(entry);
-        return editions;
-      }
-      logger.warn('Editions overlay returned no editions; using cached fallback');
-    } catch (error) {
-      logger.warn('Failed to fetch editions overlay for streamer metrics', error);
-    }
-    const staleSharedCached = await readSharedEditionsCache({ allowStale: true });
-    if (staleSharedCached) {
-      updateInMemoryEditionsCache(staleSharedCached);
-      return staleSharedCached.editions;
-    }
-    const staleLocalCached = readInMemoryEditionsCache({ allowStale: true });
-    if (staleLocalCached) {
-      return staleLocalCached.editions;
-    }
-    return [];
-  })().finally(() => {
-    editionsFetchPromise = null;
-  });
-  return editionsFetchPromise;
-};
 export default defineEventHandler(async (event) => {
   setResponseHeader(event, 'Cache-Control', 'no-store, max-age=0');
   const forwardedHeaders = buildSharedProfileRequestHeaders(event);
@@ -281,13 +147,11 @@ export default defineEventHandler(async (event) => {
   const recordedProgress = normalizeSharedProgressData(sharedProfile.data);
   const gameMode = API_GAME_MODES[mode];
   try {
-    const [[tasksCore, tasksObjectives], editions] = await Promise.all([
-      fetchLocalizedCatalogs<[TarkovTasksCoreQueryResult, TarkovTaskObjectivesQueryResult]>(
-        ['tasks-core', 'tasks-objectives'],
-        (path) => fetchStreamerCatalog(path, gameMode, forwardedHeaders)
-      ),
-      getEditions(),
-    ]);
+    const [tasksCore, tasksObjectives, editionCatalog] = await fetchLocalizedCatalogs<
+      [TarkovTasksCoreQueryResult, TarkovTaskObjectivesQueryResult, { editions: GameEdition[] }]
+    >(['tasks-core', 'tasks-objectives', 'editions'], (path) =>
+      fetchStreamerCatalog(path, gameMode, forwardedHeaders)
+    );
     const aliases = readTaskAliasesForMode(tasksCore.taskIdAliases, mode);
     const profileData = projectTaskIdentityProgress(recordedProgress, aliases);
     const objectivesByTaskId = new Map(
@@ -304,7 +168,7 @@ export default defineEventHandler(async (event) => {
     const { processTaskData } = useGraphBuilder();
     const processedTaskData = processTaskData(mergedTasks);
     const metrics = computeStreamerKappaMetrics({
-      editions,
+      editions: editionCatalog.editions,
       gameEdition: typeof sharedProfile.gameEdition === 'number' ? sharedProfile.gameEdition : 1,
       neededItemTaskObjectives: processedTaskData.neededItemTaskObjectives,
       pmcFaction: profileData.pmcFaction,
