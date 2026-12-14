@@ -221,8 +221,8 @@ checked-in original is never recompressed by the test.
 
 ### Recognition comparison with native RatEye
 
-The migration to RatEye-TS preserves the existing browser recognition algorithms and tests
-the released package against the previous worker. Native RatEye uses OpenCV inventory and
+TarkovTracker keeps the same review and persistence workflow with RatEye-TS. The checked-in
+screenshot tests exercise the released package. Native RatEye uses OpenCV inventory and
 template processing, can use the cursor and hover geometry for single-item scans, and can
 verify an exact catalog short name with Tesseract. RatEye-TS finds grid regions across the
 frame and compares artwork and rendered label features against catalog templates. It reports
