@@ -42,7 +42,7 @@ export function storyMarks(
   rows: ReturnType<typeof storyMapProgress>,
   mapId: string,
   search: string,
-  maps: readonly { id: string; name: string }[]
+  maps: readonly { id: string; name: string }[] = []
 ): StoryMark[] {
   const names = new Map(maps.map((m) => [m.id, m.name]));
   const query = search.trim().toLocaleLowerCase();
