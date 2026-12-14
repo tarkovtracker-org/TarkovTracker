@@ -1,5 +1,4 @@
 import { useStorage, useWindowSize } from '@vueuse/core';
-import type { Ref } from 'vue';
 export type UseMapResizeOptions = {
   storageKey?: string;
   /** Fixed height used until resized; omit to size from the window via `autoHeightRatio`. */
