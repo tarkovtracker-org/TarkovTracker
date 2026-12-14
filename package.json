@@ -16,7 +16,7 @@
     "@iconify-json/mdi": "^1.2.3",
     "@nuxt/image": "^2.0.0",
     "@nuxt/ui": "4.13.1",
-    "@nuxtjs/i18n": "10.7.0",
+    "@nuxtjs/i18n": "10.8.0",
     "@nuxtjs/sitemap": "^8.3.2",
     "@pinia/nuxt": "^1.0.1",
     "@supabase/supabase-js": "2.120.0",
@@ -39,7 +39,7 @@
     "stripe": "^22.3.1",
     "vue": "^3.5.44",
     "vue-i18n": "catalog:",
-    "vue-router": "5.6.0"
+    "vue-router": "5.6.1"
   },
   "devDependencies": {
     "@codecov/nuxt-plugin": "^2.0.1",
