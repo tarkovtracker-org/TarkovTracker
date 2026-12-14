@@ -69,10 +69,10 @@ export function useTaskFiltering() {
   // Cached trader order map to avoid rebuilding on every sort
   let cachedTraderOrderMap: Map<string, number> | null = null;
   let cachedTradersRef: typeof metadataStore.traders | null = null;
-  const isRaidRelevantObjective = (obj: TaskObjective): boolean => {
+  const isRaidRelevantObjective = (obj: TaskObjective | null | undefined): boolean => {
+    if (!obj) return false;
     if (RAID_RELEVANT_OBJECTIVE_TYPES.includes(obj.type || '')) return true;
-    if (obj.type === 'giveItem' && obj.foundInRaid) return true;
-    return false;
+    return obj.type === 'giveItem' && Boolean(obj.foundInRaid);
   };
   const getTaskObjectives = (task: Task): TaskObjective[] => {
     const objectives = task.objectives;
@@ -95,12 +95,7 @@ export function useTaskFiltering() {
     isMapObjectiveType(objective.type);
   const isGlobalTask = (task: Task): boolean => {
     const objectives = getTaskObjectives(task);
-    const hasMapObjectives = objectives.some(hasObjectiveMaps);
-    const isMapless = !hasMapObjectives;
-    const hasRaidRelevantObjectives = objectives.some(
-      (objective) => objective != null && isRaidRelevantObjective(objective)
-    );
-    return isMapless && hasRaidRelevantObjectives;
+    return !objectives.some(hasObjectiveMaps) && objectives.some(isRaidRelevantObjective);
   };
   const taskHasMap = (task: Task, mapIds: string[]): boolean => {
     const objectives = getTaskObjectives(task);
@@ -400,24 +395,21 @@ export function useTaskFiltering() {
     if (!indexes) byMap.set(id, [taskIndex]);
     else if (indexes[indexes.length - 1] !== taskIndex) indexes.push(taskIndex);
   };
-  const indexObjectiveMaps = (
-    byMap: Map<string, number[]>,
-    objective: TaskObjective,
-    taskIndex: number
-  ): boolean => {
-    if (!hasObjectiveMaps(objective)) return false;
-    objective.maps.forEach((map) => addMapTask(byMap, map.id, taskIndex));
-    return true;
-  };
   const indexTasksByObjectiveMap = (tasks: Task[], hideGlobalTasks: boolean) => {
     const byMap = new Map<string, number[]>();
     let globalCount = 0;
     tasks.forEach((task, taskIndex) => {
-      let hasMapObjectives = false;
-      for (const objective of getTaskObjectives(task)) {
-        if (indexObjectiveMaps(byMap, objective, taskIndex)) hasMapObjectives = true;
-      }
-      if (!hasMapObjectives && !hideGlobalTasks && isGlobalTask(task)) globalCount++;
+      let mayCountAsGlobal = !hideGlobalTasks;
+      let raidRelevant = false;
+      getTaskObjectives(task).forEach((objective) => {
+        if (hasObjectiveMaps(objective)) {
+          mayCountAsGlobal = false;
+          objective.maps.forEach((map) => addMapTask(byMap, map.id, taskIndex));
+        } else if (mayCountAsGlobal && !raidRelevant) {
+          raidRelevant = isRaidRelevantObjective(objective);
+        }
+      });
+      if (mayCountAsGlobal && raidRelevant) globalCount++;
     });
     return { byMap, globalCount };
   };

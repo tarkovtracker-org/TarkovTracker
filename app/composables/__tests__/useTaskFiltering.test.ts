@@ -933,13 +933,14 @@ describe('useTaskFiltering', () => {
       );
       expect(counts['map-1']).toBe(1);
     });
-    it('counts a quest once across repeated map IDs and checks completion per map group', async () => {
+    it('counts a mixed quest only on its maps and checks completion per map group', async () => {
       const { taskFiltering, progressStore } = await setup();
       const task: Task = {
         id: 'two-map-task',
         name: 'Two-map task',
         factionName: 'Any',
         objectives: [
+          { id: 'raid', type: 'shoot' },
           { id: 'day', type: 'mark', maps: [{ id: 'day' }, { id: 'day' }] },
           { id: 'night', type: 'mark', maps: [{ id: 'night' }] },
         ],
@@ -951,7 +952,7 @@ describe('useTaskFiltering', () => {
         { id: 'other' },
       ];
       const count = (hideCompleted = false) =>
-        taskFiltering.calculateMapTaskTotals(maps, [task], true, 'self', 'all', hideCompleted);
+        taskFiltering.calculateMapTaskTotals(maps, [task], false, 'self', 'all', hideCompleted);
       expect(count()).toEqual({ merged: 1, day: 1, night: 1, other: 0 });
       progressStore.objectiveCompletions.day = { self: true };
       expect(count(true)).toEqual({ merged: 1, day: 0, night: 1, other: 0 });
