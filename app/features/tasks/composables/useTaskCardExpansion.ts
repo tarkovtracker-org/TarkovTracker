@@ -1,3 +1,4 @@
+import { mapTaskExpansionKey } from '@/features/tasks/composables/useMapTaskExpansion';
 import type { ComputedRef } from '#imports';
 type ComputedRefLike<T> = Readonly<{ value: T }>;
 type TaskCardExpansionInputs = {
@@ -32,11 +33,12 @@ export function useTaskCardExpansion({
   watch(isDeepLinkedTask, (linked) => {
     if (linked) taskToggle.value = true;
   });
-  const taskExpanded = computed(() => {
-    return taskToggle.value;
-  });
+  const mapCards = inject(mapTaskExpansionKey, undefined);
+  const mapExpanded = computed(() => mapCards?.expanded(taskId()));
+  const taskExpanded = computed(() => mapExpanded.value ?? taskToggle.value);
   const toggleTaskVisibility = () => {
-    taskToggle.value = !taskToggle.value;
+    if (mapCards && mapExpanded.value !== undefined) mapCards.toggle(taskId());
+    else taskToggle.value = !taskToggle.value;
   };
   return { rewardsHidden, taskExpanded, toggleTaskVisibility };
 }

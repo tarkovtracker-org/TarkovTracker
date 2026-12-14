@@ -33,7 +33,11 @@ import {
 import { assertStripeBuildEnv } from './app/utils/stripeBuildEnv';
 import { THEME_BOOT_SCRIPT } from './app/utils/theme';
 import { TURNSTILE_TEST_SECRET_KEY, TURNSTILE_TEST_SITE_KEY } from './app/utils/turnstileKeys';
-import { cleanCloudflareOutput, filterAutoImports } from './scripts/nuxt/buildHooks';
+import {
+  cleanCloudflareOutput,
+  filterAutoImports,
+  stampServiceWorkerVersion,
+} from './scripts/nuxt/buildHooks';
 const __dirname = fileURLToPath(new URL('.', import.meta.url));
 const appDir = resolve(__dirname, 'app');
 const pagesFunctionRoutes = [
@@ -284,7 +288,7 @@ export default defineNuxtConfig({
     buildAssetsDir: '/_nuxt/',
     head: {
       link: [
-        { rel: 'icon', href: '/favicon.ico', sizes: 'any' },
+        { rel: 'icon', href: '/favicon.ico', sizes: '16x16 32x32 48x48' },
         { rel: 'apple-touch-icon', href: '/apple-touch-icon.png', sizes: '180x180' },
         { rel: 'manifest', href: '/manifest.webmanifest' },
       ],
@@ -350,6 +354,9 @@ export default defineNuxtConfig({
         { charset: 'utf-8' },
         { name: 'viewport', content: 'width=device-width, initial-scale=1' },
         { name: 'theme-color', content: '#c8a882' },
+        { name: 'mobile-web-app-capable', content: 'yes' },
+        { name: 'apple-mobile-web-app-capable', content: 'yes' },
+        { name: 'apple-mobile-web-app-status-bar-style', content: 'black' },
         { name: 'apple-mobile-web-app-title', content: 'TarkovTracker' },
       ],
     },
@@ -444,6 +451,11 @@ export default defineNuxtConfig({
       }
     },
     'nitro:init': (nitro) => {
+      if (!nitro.options.dev) {
+        nitro.hooks.hook('compiled', () => {
+          stampServiceWorkerVersion(nitro.options.output.publicDir, buildCommit || appVersion);
+        });
+      }
       if (!String(nitro.options.preset || '').includes('cloudflare')) {
         return;
       }

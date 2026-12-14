@@ -349,6 +349,22 @@ describe('SkillsCard', () => {
     });
     expect(wrapper.findAll('h3')).toHaveLength(0);
   });
+  it('previews four skills but searches and expands the entire list', async () => {
+    const wrapper = createWrapper({
+      allGameSkills: computed(() =>
+        ['Strength', 'Endurance', 'Vitality', 'Health', 'Metabolism'].map((key) => makeSkill(key))
+      ),
+    });
+    expect(wrapper.findAll('[id^="settings-skill-"]')).toHaveLength(4);
+    const search = wrapper.get('#skills-search-input');
+    await search.setValue('metab');
+    expect(wrapper.find('#settings-skill-Metabolism').exists()).toBe(true);
+    await search.setValue('');
+    await findButton(wrapper, 'settings.skills.show_all')!.trigger('click');
+    expect(wrapper.findAll('[id^="settings-skill-"]')).toHaveLength(5);
+    await findButton(wrapper, 'settings.skills.show_less')!.trigger('click');
+    expect(wrapper.find('#settings-skill-Metabolism').exists()).toBe(false);
+  });
   it('filters to skills needed for quests', async () => {
     const wrapper = createWrapper({
       allGameSkills: computed(() => [

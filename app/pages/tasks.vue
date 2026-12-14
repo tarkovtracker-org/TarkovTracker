@@ -17,6 +17,8 @@
           <!-- Narrow Graph shows only its explanation; v-show keeps the bar's selection watchers. -->
           <TaskFilterBar
             v-show="!isNarrowGraphView"
+            v-model:trader-ids="selectedTraderIds"
+            :compact-trader-view="compactTraderView"
             :is-search-active="hasSearchQuery"
             :active-status-view="effectiveTaskSecondaryView"
             :search-status-counts="searchStatusCounts"
@@ -33,15 +35,19 @@
           <template v-else>
             <div v-if="showMapDisplay" ref="mapContainerRef" class="mb-6">
               <div class="bg-surface-800/50 rounded-lg p-2 sm:p-4">
-                <div class="mb-3 flex items-center justify-between gap-3">
-                  <div class="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1.5">
-                    <h3 class="min-w-0 flex-1">
+                <div
+                  class="mb-3 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 sm:flex"
+                >
+                  <div
+                    class="contents min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2 sm:flex"
+                  >
+                    <h3 class="min-w-0 flex-auto">
                       <button
                         type="button"
                         data-testid="map-panel-toggle"
                         :aria-expanded="isMapPanelExpanded"
                         aria-controls="tasks-map-panel-content"
-                        class="group hover:bg-surface-700/40 focus-visible:ring-primary-500 focus-visible:ring-offset-surface-800 -m-1.5 flex min-w-0 cursor-pointer items-center gap-2.5 rounded-lg p-1.5 text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+                        class="group hover:bg-surface-700/40 focus-visible:ring-primary-500 focus-visible:ring-offset-surface-800 -m-1.5 flex max-w-full cursor-pointer items-center gap-2.5 rounded-lg p-1.5 text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
                         @click="toggleMapPanelVisibility"
                       >
                         <span
@@ -53,7 +59,7 @@
                           />
                         </span>
                         <span
-                          class="text-surface-100 truncate text-base leading-tight font-semibold"
+                          class="text-surface-100 text-base leading-tight font-semibold wrap-anywhere"
                         >
                           {{ selectedMapData?.name || t('tasks.view.map') }}
                         </span>
@@ -64,13 +70,17 @@
                       :content="{ side: 'bottom' }"
                     >
                       <span
-                        class="bg-surface-900/50 border-line-subtle inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1"
+                        data-testid="map-raid-clock"
+                        class="bg-surface-900/50 border-line-subtle col-span-full inline-flex max-w-full flex-wrap items-center gap-x-3 gap-y-1 justify-self-start rounded-2xl border px-1.5 py-1 sm:gap-x-1.5 sm:px-2.5"
                       >
                         <template
                           v-for="(entry, index) in mapTimeEntries"
                           :key="`${entry.value}-${index}`"
                         >
-                          <span v-if="index > 0" class="bg-surface-700/60 h-3 w-px" />
+                          <span
+                            v-if="index > 0"
+                            class="bg-surface-700/60 hidden h-3 w-px sm:block"
+                          />
                           <span class="flex items-center gap-1 text-[11px]">
                             <UIcon
                               :name="entry.icon"
@@ -89,7 +99,10 @@
                         </template>
                       </span>
                     </AppTooltip>
-                    <span v-if="!isMapPanelExpanded" class="text-surface-500 text-xs font-medium">
+                    <span
+                      v-if="!isMapPanelExpanded"
+                      class="text-surface-500 col-span-full text-xs font-medium"
+                    >
                       {{ t('page.tasks.map.map_hidden_hint') }}
                     </span>
                   </div>
@@ -113,7 +126,7 @@
                           ? t('page.tasks.map.hide_map')
                           : t('page.tasks.map.show_map')
                       "
-                      class="h-8 w-8 shrink-0"
+                      class="col-start-2 row-start-1 h-8 w-8 shrink-0"
                       :ui="{ leadingIcon: 'transition-transform duration-200' }"
                       @click="toggleMapPanelVisibility"
                     />
@@ -202,6 +215,7 @@
             </div>
             <div v-if="mapReputationFilteredTasks.length === 0" class="py-6">
               <TaskEmptyState
+                v-model:trader-ids="selectedTraderIds"
                 :is-searching="isSearchActive"
                 :reputation-filtered="filteredTasks.length > 0"
                 @clear-reputation="minimumMapReputation = null"
@@ -215,6 +229,12 @@
               />
             </div>
             <div v-else ref="taskListRef" data-testid="task-list">
+              <TraderTaskStory :is-searching="isSearchActive" />
+              <MapTaskExpansionToggle
+                :count="mapCardCount"
+                :has-expanded="hasExpandedMapCards"
+                @toggle="toggleMapCards"
+              />
               <MapHiddenTasksSection
                 v-if="userHiddenListTasks.length > 0"
                 variant="list"
@@ -387,21 +407,8 @@
     >
       <div v-if="isDesktopSideRailOpen" class="hidden w-104 shrink-0 px-4 py-6 lg:block">
         <PageHelpPanel v-if="isDesktopHelpPanelOpen" page-key="tasks" mode="docked" />
-        <TaskSettingsDrawer v-else-if="isDesktopSettingsDrawerOpen" mode="docked" />
       </div>
     </Transition>
-    <Teleport to="body">
-      <Transition
-        enter-active-class="transition-all duration-200 ease-out"
-        enter-from-class="translate-y-2 opacity-0 sm:translate-x-4 sm:translate-y-0"
-        enter-to-class="translate-y-0 opacity-100 sm:translate-x-0"
-        leave-active-class="transition-all duration-150 ease-in"
-        leave-from-class="translate-y-0 opacity-100 sm:translate-x-0"
-        leave-to-class="translate-y-2 opacity-0 sm:translate-x-4 sm:translate-y-0"
-      >
-        <TaskSettingsDrawer v-if="isMobileSettingsDrawerOpen" mode="overlay" />
-      </Transition>
-    </Teleport>
     <Teleport to="body">
       <Transition
         enter-active-class="transition-all duration-200 ease-out"
@@ -546,7 +553,6 @@
   import { useMapResize } from '@/composables/useMapResize';
   import { useMapTime } from '@/composables/useMapTime';
   import { usePageHelpState } from '@/composables/usePageHelpState';
-  import { usePageSettingsDrawer } from '@/composables/usePageSettingsDrawer';
   import { useSharedBreakpoints } from '@/composables/useSharedBreakpoints';
   import { useTarkovTime } from '@/composables/useTarkovTime';
   import { useTaskDeepLink } from '@/composables/useTaskDeepLink';
@@ -562,6 +568,10 @@
     meetsMapReputationMinimum,
     type MapTaskVisibilityActions,
   } from '@/features/maps/utils/mapTaskVisibility';
+  import {
+    mapTaskExpansionKey,
+    useMapTaskExpansion,
+  } from '@/features/tasks/composables/useMapTaskExpansion';
   import { useTaskFilters } from '@/features/tasks/composables/useTaskFilters';
   import {
     resolveEffectiveSecondaryView,
@@ -570,6 +580,7 @@
   import { useTasksPageEffects } from '@/features/tasks/composables/useTasksPageEffects';
   import { getListHiddenTaskIds } from '@/features/tasks/hiddenTasks';
   import MapHiddenTasksSection from '@/features/tasks/MapHiddenTasksSection.vue';
+  import MapTaskExpansionToggle from '@/features/tasks/MapTaskExpansionToggle.vue';
   import MapTaskVisibilityNotice from '@/features/tasks/MapTaskVisibilityNotice.vue';
   import {
     impactEligibleTaskIdsKey,
@@ -589,6 +600,7 @@
     orderTasksByTraderSection,
   } from '@/features/tasks/traderTaskGroups';
   import TraderTaskSections from '@/features/tasks/TraderTaskSections.vue';
+  import { tradersWithTasks } from '@/features/traders/traderPlan';
   import { useAppRaidPosition } from '@/shell/useAppRaidPosition';
   import { useMetadataStore } from '@/stores/useMetadata';
   import { usePreferencesStore } from '@/stores/usePreferences';
@@ -599,7 +611,7 @@
   import { logger } from '@/utils/logger';
   import { getQueryString, queueQueryWrite } from '@/utils/routeHelpers';
   import { STORAGE_KEYS } from '@/utils/storageKeys';
-  import { resolveTaskRouteView } from '@/utils/taskRouteView';
+  import { isCompactTaskTraderPath, resolveTaskRouteView } from '@/utils/taskRouteView';
   import { buildTaskTypeFilterOptions, filterTasksByTypeSettings } from '@/utils/taskTypeFilters';
   import type { MapViewState } from '@/composables/useLeafletMap';
   import type { TaskActionPayload } from '@/composables/useTaskActions';
@@ -607,9 +619,6 @@
   import type { TaskFilterAndSortOptions, TaskPrimaryView } from '@/types/taskFilter';
   const LeafletMapComponent = defineAsyncComponent(() => import('@/features/maps/LeafletMap.vue'));
   const TaskGraphView = defineAsyncComponent(() => import('@/features/tasks/TaskGraphView.vue'));
-  const TaskSettingsDrawer = defineAsyncComponent(
-    () => import('@/features/tasks/TaskSettingsDrawer.vue')
-  );
   const { t } = useI18n({ useScope: 'global' });
   const preferencesStore = usePreferencesStore();
   const {
@@ -635,7 +644,9 @@
   const { tasks, loading: tasksLoading } = storeToRefs(metadataStore);
   const taskDetailsReady = useTaskDetailReadiness();
   const maps = computed(() => metadataStore.mapsWithSvg);
-  const sortedTraders = computed(() => metadataStore.sortedTraders);
+  const sortedTraders = computed(() =>
+    tradersWithTasks(metadataStore.sortedTraders, metadataStore.tasks)
+  );
   const editions = computed(() => metadataStore.editions);
   const progressStore = useProgressStore();
   const { tasksCompletions, unlockedTasks, tasksFailed, objectiveCompletions } =
@@ -668,9 +679,7 @@
   const tarkovStore = useTarkovStore();
   const userGameEdition = computed(() => tarkovStore.getGameEdition());
   const { tarkovTime } = useTarkovTime();
-  const { close: closeHelp, isOpen: isHelpOpen } = usePageHelpState('tasks');
-  const { close: closeSettingsDrawer, isOpen: isSettingsDrawerOpen } =
-    usePageSettingsDrawer('tasks');
+  const { isOpen: isHelpOpen } = usePageHelpState('tasks');
   const showMapDisplay = computed(() => {
     return getTaskPrimaryView.value === 'maps' && getTaskMapView.value !== 'all';
   });
@@ -687,16 +696,10 @@
   // Below lg the Graph route explains its width requirement, and the toolbar has nothing to act on.
   const isNarrowGraphView = computed(() => showGraphView.value && !lgAndUp.value);
   const showSearchScopeHint = computed(() => isSearchActive.value && !showGraphView.value);
-  const {
-    isDesktopHelpPanelOpen,
-    isDesktopSettingsDrawerOpen,
-    isDesktopSideRailOpen,
-    isMobileHelpPanelOpen,
-    isMobileSettingsDrawerOpen,
-  } = usePageSideRailState({
-    helpOpen: isHelpOpen,
-    settingsOpen: isSettingsDrawerOpen,
-  });
+  const { isDesktopHelpPanelOpen, isDesktopSideRailOpen, isMobileHelpPanelOpen } =
+    usePageSideRailState({
+      helpOpen: isHelpOpen,
+    });
   const shouldShowCompletedObjectives = computed(() => {
     return ['completed', 'all'].includes(effectiveTaskSecondaryView.value);
   });
@@ -710,6 +713,7 @@
   });
   const selectedMapId = computed(() => selectedMapData.value?.id ?? null);
   const route = useRoute();
+  const compactTraderView = computed(() => isCompactTaskTraderPath(route.path));
   const raidPosition = import.meta.client ? useAppRaidPosition() : undefined;
   const mapRaidPosition = computed(() =>
     resolveTaskRouteView(route.path) === 'maps' ? raidPosition : undefined
@@ -1116,12 +1120,14 @@
       mergedIds: (map as unknown as { mergedIds?: string[] }).mergedIds || [map.id],
     }));
   });
+  const selectedTraderIds = ref<string[]>([]);
   const mapTaskVisibilityFilterOptions = computed<TaskFilterAndSortOptions>(() => ({
     primaryView: getTaskPrimaryView.value as TaskPrimaryView,
     secondaryView: effectiveTaskSecondaryView.value,
     userView: getTaskUserView.value,
     mapView: getTaskMapView.value,
     traderView: getTaskTraderView.value,
+    traderIds: selectedTraderIds.value,
     mergedMaps: mergedMaps.value,
     sortMode: getTaskSortMode.value,
     sortDirection: getTaskSortDirection.value,
@@ -1136,6 +1142,12 @@
   const catalogMode = computed(() => {
     const mode = metadataStore.currentGameMode;
     return isGameMode(mode) ? mode : undefined;
+  });
+  watch(catalogMode, () => {
+    selectedTraderIds.value = [];
+  });
+  watch(linkedTaskId, (id) => {
+    if (id && selectedTraderIds.value.length) selectedTraderIds.value = [];
   });
   const unavailableTaskId = computed(() => {
     const id = linkedTaskId.value;
@@ -1184,7 +1196,11 @@
     }
   };
   const debouncedRefreshVisibleTasks = debounce(refreshVisibleTasks, 50);
+  // Bumped only for this page's own task actions, so a progress-caused list
+  // change can restore the scroll anchor while background updates cannot.
+  const localTaskProgressRevision = ref(0);
   const handleTaskAction = (payload: TaskActionPayload) => {
+    localTaskProgressRevision.value += 1;
     onTaskAction(payload);
     trackFocusedTaskAction(payload);
     void nextTick(() => {
@@ -1193,28 +1209,13 @@
     });
   };
   watch(
-    isSettingsDrawerOpen,
-    (isOpen) => {
-      if (!isOpen) return;
-      closeHelp({ restoreFocus: false });
-    },
-    { immediate: true }
-  );
-  watch(
-    isHelpOpen,
-    (isOpen) => {
-      if (!isOpen) return;
-      closeSettingsDrawer();
-    },
-    { immediate: true }
-  );
-  watch(
     [
       getTaskPrimaryView,
       effectiveTaskSecondaryView,
       getTaskUserView,
       getTaskMapView,
       getTaskTraderView,
+      selectedTraderIds,
       getTaskSortMode,
       getTaskSortDirection,
       getTaskSharedByAllOnly,
@@ -1312,6 +1313,34 @@
   provide(trackTaskProgressInteractionKey, handleTrackedTaskProgressInteraction);
   const BATCH_SIZE = 8;
   const visibleTaskCount = ref(BATCH_SIZE);
+  const taskListRef = ref<HTMLElement | null>(null);
+  // Every deliberate change that redefines the visible list. While this key is
+  // unchanged, a filtered-list change came from progress (tasks completing,
+  // failing, unlocking or reordering) and preserves the loaded batches.
+  const deliberateTaskListContextKey = computed(() =>
+    [
+      route.path,
+      catalogMode.value ?? '',
+      getTaskPrimaryView.value,
+      effectiveTaskSecondaryView.value,
+      getTaskUserView.value,
+      getTaskMapView.value,
+      getTaskTraderView.value,
+      selectedTraderIds.value.join(','),
+      getTaskSortMode.value,
+      getTaskSortDirection.value,
+      getTaskSharedByAllOnly.value,
+      getHideNonKappaTasks.value,
+      getShowNonSpecialTasks.value,
+      getShowLightkeeperTasks.value,
+      getOnlyTasksWithRequiredKeys.value,
+      getRespectTaskFiltersForImpact.value,
+      getHideGlobalTasks.value,
+      getHideCompletedMapObjectives.value,
+      minimumMapReputation.value ?? '',
+      normalizedSearch.value,
+    ].join('|')
+  );
   const loadMoreSentinel = ref<HTMLElement | null>(null);
   // Quests hidden from the map leave the main list so it matches the map; the task opened from a
   // link stays in its own section.
@@ -1334,7 +1363,7 @@
     )
   );
   // The trader view mirrors the in-game Loyalty Level / Essential Tasks sections when the overlay
-  // supplies groups; otherwise it stays one sorted list. Search can span traders, so it stays flat.
+  // supplies groups; otherwise it stays one sorted list. Search stays flat to preserve relevance ordering.
   const shouldGroupTraderTasks = computed(
     () =>
       getTaskPrimaryView.value === 'traders' &&
@@ -1373,6 +1402,16 @@
     return [pinnedTask.value];
   });
   const focusTaskId = computed(() => pinnedTask.value?.id ?? null);
+  const mapCardScope = computed(() =>
+    getTaskPrimaryView.value === 'maps' ? [catalogMode.value, getTaskMapView.value].join(':') : null
+  );
+  const {
+    cards,
+    count: mapCardCount,
+    hasExpanded: hasExpandedMapCards,
+    toggleAll: toggleMapCards,
+  } = useMapTaskExpansion(listedTasks, focusTaskId, linkedTaskId, mapCardScope);
+  provide(mapTaskExpansionKey, cards);
   const pinnedTasksInSlice = computed(() => {
     const pinnedIds = getPinnedTaskIds.value.filter((id) => id !== focusTaskId.value);
     if (!pinnedIds.length) return [];
@@ -1417,13 +1456,16 @@
   useTasksPageEffects({
     batchSize: BATCH_SIZE,
     checkAndLoadMore,
+    deliberateContextKey: deliberateTaskListContextKey,
     filteredTasks,
     handleTaskQueryParam,
+    localProgressRevision: localTaskProgressRevision,
     metadataStore,
     route,
     selectedMapData,
     showMapDisplay,
     stopResize,
+    taskListRef,
     tasksLoading: isLoading,
     visibleTaskCount,
   });

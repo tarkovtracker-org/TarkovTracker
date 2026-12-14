@@ -328,6 +328,7 @@
       "last_checked": "Checked {time}",
       "sync_now_button": "Sync now",
       "manage_in_settings": "Settings",
+      "import_logs_once": "Import Logs Once",
       "status": {
         "unlinked": "Not linked",
         "unsupported": "Unavailable",
@@ -344,12 +345,14 @@
         "resume_button": "Resume position tracking",
         "unlinked_hint": "Connect your Tarkov Screenshots folder to track your live in-raid position on maps.",
         "toggle_label": "Screenshot watcher",
+        "manage_folder": "Manage folder",
         "change_folder": "Change folder"
       },
       "auto_switch": {
-        "needs_logs": "Enable Live Log Sync so TarkovTracker can detect your raid map.",
-        "needs_screenshots": "Enable the Screenshot watcher so in-game screenshots can trigger map switching.",
-        "needs_both": "Enable both Live Log Sync and the Screenshot watcher for screenshot-triggered map switching."
+        "help": "Opens the raid map from Dashboard or Maps.",
+        "needs_logs": "Map detection requires Live Auto-Sync.",
+        "needs_screenshots": "This mode requires the screenshot watcher.",
+        "needs_both": "This mode requires both Live Auto-Sync and the screenshot watcher."
       }
     }
   },
@@ -398,6 +401,20 @@
     "retry_succeeded": "Your changes were saved to the cloud. You can sign out safely."
   },
   "omnibar": {
+    "unknown": "Requirements unverified",
+    "safe": "Safe to sell (0 remaining uses)",
+    "scope": "Your quests and hideout only",
+    "protected": "Keep for a possible requirement",
+    "hidden": "Hidden task · {name}",
+    "fir": "{count} FIR",
+    "any": "{count} any status",
+    "keep": "Keep · {needs}",
+    "team": "{name} needs {needs}",
+    "alternative": "Also accepted by {names}",
+    "option": "Optional hand-in",
+    "team_option": "An option for {name}",
+    "more_sources": "{names} +{count}",
+    "craft_recipe": "Craft recipe",
     "aria_label": "Global search",
     "placeholder": "Search tasks, needed items, hideout...",
     "no_results": "No results found for \"{query}\".",
@@ -697,6 +714,8 @@
     }
   },
   "common": {
+    "game_reference": "Game reference",
+    "pvp_reference_hint": "This list shows PvP requirements regardless of your selected mode. It doesn’t reflect your progress.",
     "cancel": "Cancel",
     "close": "Close",
     "click": "Click",
@@ -858,7 +877,7 @@
         "review": {
           "title": "Longer-term review",
           "description": "Trader and milestone sections are for checking broader progression, not just your next click.",
-          "bullet_one": "Use traders to see which quest lines still have the most work left.",
+          "bullet_one": "Open Traders to manage loyalty, reputation and trader-specific tasks.",
           "bullet_two": "Use milestones to check Kappa, Lightkeeper, and overall completion pace at a glance."
         }
       },
@@ -873,21 +892,21 @@
       "sections": {
         "views": {
           "title": "Pick a view",
-          "description": "The top row changes how tasks are grouped so you can browse by list, trader, map, or graph.",
+          "description": "Switch between the list, map and graph. Filter the list by one or more traders.",
           "bullet_one": "List view is best for normal progression checks and quick search.",
-          "bullet_two": "Trader, map, and graph views are better when you already know the angle you want to review."
+          "bullet_two": "Open Traders in the sidebar for loyalty levels and tasks grouped by trader."
         },
         "filters": {
           "title": "Trim the list",
-          "description": "Status tabs focus on what is available, locked, completed, or failed. The Filters button narrows tasks by type, keys, team, or map.",
+          "description": "Status tabs focus on what is available, locked, completed, or failed. Open Filters & Display to narrow tasks by type, keys, trader, team, or map.",
           "bullet_one": "Search works across task names and helps when the list feels too large.",
           "bullet_two": "Active filters show as chips under the toolbar; select one to remove it, or use Clear all."
         },
         "settings": {
           "title": "Adjust behavior",
-          "description": "The Settings button opens display preferences: what task cards show, which status tabs appear, and how sorting and fail actions behave.",
-          "bullet_one": "Use Filters to change which tasks appear, and Settings to change how they look.",
-          "bullet_two": "If the page feels off, settings are the first place to check before assuming data is missing."
+          "description": "In Filters & Display, choose Display to customize task cards.",
+          "bullet_one": "Choose Preferences to manage status tabs, impact sorting, and manual fail actions.",
+          "bullet_two": "Reset in Filters clears saved filters and keeps your display choices and preferences."
         }
       },
       "actions": {
@@ -950,7 +969,6 @@
   },
   "maps": {
     "basemap_credit": "By: {name}",
-    "satellite_view": "Satellite",
     "satellite_unavailable": "Satellite imagery is unavailable.",
     "floor_groups": {
       "label": "Deck group",
@@ -959,6 +977,7 @@
     },
     "boss_spawns": {
       "raid_chance": "Configured spawn chance",
+      "show_chances": "Show boss spawn chances",
       "area_chance": "{name} · {chance} if spawned",
       "no_location": "Spawn area unavailable",
       "no_pin": "No map pin"
@@ -1024,14 +1043,24 @@
       "below": "Go down {count} level | Go down {count} levels",
       "legend": "On another floor (number = floors away)"
     },
-    "tooltip_density": "Tooltips",
-    "map_settings": "Map settings",
+    "panel": {
+      "title": "Map options",
+      "legend": "Legend",
+      "view": "View",
+      "shown_count": "{shown} of {total} shown",
+      "marker_colors": "Marker colors",
+      "change_colors": "Change",
+      "display": "Display",
+      "controls": "Controls",
+      "customize_colors": "Customize marker colors"
+    },
     "raid_server": {
       "title": "Raid server",
-      "privacy": "Off by default. Turn this on before matchmaking. If you already started matchmaking, wait for the raid after that. Server details are read from your logs on this device. TarkovTracker does not upload or save your raid server data. Keep details closed when sharing your screen.",
-      "enable": "Show server details for new raids",
-      "disable": "Turn off server details",
-      "awaiting": "Waiting for your next raid",
+      "privacy": "Live Auto-Sync reads the current or most recent raid on this device. TarkovTracker does not upload or save the address. Keep details closed when sharing your screen.",
+      "current_raid": "Current raid",
+      "last_raid": "Most recent raid (ended)",
+      "awaiting": "No raid server captured yet",
+      "unavailable": "Server IP unavailable for this raid",
       "looking_up": "Estimating the server area…",
       "unknown": "Server area unknown",
       "local": "Local raid",
@@ -1051,6 +1080,7 @@
       "title": "In-raid position",
       "instructions": "Connect Tarkov’s Screenshots folder and use the in-game screenshot key to update your position.",
       "privacy": "TarkovTracker reads filenames and timestamps on this device. Your images stay in the folder.",
+      "screenshots_folder": "Screenshots folder",
       "choose_folder": "Choose screenshots folder",
       "choose_different_folder": "Choose a different folder",
       "remember_folder": "Remember this folder in this browser",
@@ -1068,7 +1098,7 @@
       "auto_switch_off": "Off",
       "auto_switch_raid_start": "When a raid starts",
       "auto_switch_screenshot": "When I take a screenshot",
-      "auto_switch_help": "Opens the raid map from Dashboard or Maps. Requires Live Log Sync; screenshot mode also needs the Screenshots folder.",
+      "auto_switch_help": "Opens the raid map from Dashboard or Maps. Requires Live Auto-Sync. Screenshot mode also needs the screenshot watcher.",
       "stop": "Stop tracking",
       "marker": "Your last screenshot position",
       "you": "You"
@@ -1094,7 +1124,7 @@
         "locations": "Locations"
       },
       "hidden_count": "{count} hidden",
-      "names_hint": "Otherwise names show when zoomed in, on hover, or on tap",
+      "names_hint": "Otherwise names show when zoomed in, on hover, or on tap. Spawn pins and pins on other floors name themselves on hover or tap only.",
       "pmc_spawns": "PMC Spawns",
       "boss_spawns": "Boss Spawns",
       "shared": "Shared",
@@ -1133,29 +1163,28 @@
     },
     "help": {
       "title": "Map controls",
-      "groups": {
-        "navigate": "Navigate",
-        "floors": "Floors",
-        "interact": "Interact",
-        "view": "View"
+      "actions": {
+        "pan": "Pan",
+        "zoom": "Zoom",
+        "floor": "Change floor",
+        "reset": "Reset view",
+        "click_at_cursor": "Click at cursor",
+        "copy_coordinates": "Copy coordinates"
       },
-      "pan": "{keys} or drag to pan",
-      "zoom": "{keys} to zoom",
-      "reset": "{key} to reset view",
-      "cycle_floors": "{keys} to cycle floors",
-      "floor_panel": "Or use the floor panel.",
-      "click_at_cursor": "{key} to click at cursor",
-      "copy_coordinates": "{key} to copy the coordinates under the cursor",
+      "or_drag": "or drag",
       "click_marker": "Click a marker for details.",
-      "fullscreen": "Use the full screen button in the map controls.",
       "resize": "Drag the bottom edge of the map to resize.",
       "coordinates": "The bottom-left corner shows the game coordinates (x, z) under the cursor."
     },
     "hint": {
-      "title": "Quick map controls",
-      "summary": "Drag to pan · Shift + Scroll to zoom",
-      "summary_multi_floor": "Drag to pan · Shift + Scroll to zoom · Ctrl + Scroll to change floors",
-      "all_controls": "All controls"
+      "scroll": "Hold Shift and scroll to zoom the map",
+      "scroll_multi_floor": "Hold Shift and scroll to zoom · Ctrl + Scroll changes floors"
+    },
+    "basemap": {
+      "title": "Map style",
+      "drawn": "Drawn",
+      "satellite": "Satellite",
+      "floor_unavailable": "This floor has no satellite imagery."
     },
     "aria": {
       "tooltip_density": "Tooltip density"
@@ -1170,6 +1199,67 @@
     }
   },
   "page": {
+    "traders": {
+      "by_trader": "By trader",
+      "tasks_by_trader": "Tasks by trader",
+      "tasks_tab": "Trader tasks",
+      "unlocks_tab": "Unlocks",
+      "summary": "{max} of {total} at max loyalty · {locked} locked",
+      "manage": "Manage traders",
+      "loading": "Loading traders…",
+      "unavailable": "Trader data is unavailable.",
+      "next": "Next loyalty level · LL{level}",
+      "rewards_error": "Quest rewards could not be loaded.",
+      "rewards_loading": "Loading quest rewards…",
+      "next_step": "What to do next",
+      "unlock_more": "Unlock more tasks",
+      "unlock_count": "Unlocks {count} task | Unlocks {count} tasks",
+      "all_done": "All tasks complete",
+      "finished": "You’ve completed every eligible task for this trader.",
+      "filtered": "Tasks hidden",
+      "review_filters": "Check your task filters and hidden tasks to see what’s left.",
+      "locked_hint": "Open the locked tasks to review their remaining requirements.",
+      "review_tasks": "Review tasks",
+      "more_tasks": "{tasks} and {count} more",
+      "open_story": "Open story objective",
+      "open_task": "View task requirements",
+      "view_locked": "View locked tasks",
+      "preview_tiers": "Preview loyalty requirements",
+      "achieved": "LL{level} · Reached",
+      "future": "LL{level} requirements",
+      "see_unlocks": "View LL{level} unlocks",
+      "reputation_remaining": "{value} reputation needed for LL{level}",
+      "reputation_met": "Reputation requirement met for LL{level}",
+      "reputation_closes_gap": "Meets the reputation requirement",
+      "reputation_show_more": "Show {count} more",
+      "reputation_tradeoff": "{trader} {value} reputation",
+      "maximum": "Maximum loyalty reached",
+      "level": "PMC level",
+      "remaining": "{value} remaining",
+      "met": "Met",
+      "commerce": "Trade volume required · {value}. Check your total in game.",
+      "recommendations": "Available reputation rewards",
+      "recommendations_hint": "Tasks from any trader that increase {trader} reputation, based on your task filters.",
+      "empty": "No reputation rewards available for this selection.",
+      "tasks_done": "{done} of {total} tasks complete",
+      "unlocks": {
+        "title": "Trader unlocks",
+        "tier_filter": "Loyalty level",
+        "type_filter": "Unlock type",
+        "purchase": "Purchase unlocks",
+        "purchase_tier": "Purchases at LL{level}",
+        "purchase_source": "Complete {task}",
+        "no_matches": "No unlocks match these filters.",
+        "description": "Explore purchases unlocked by quests, plus tasks and hideout upgrades that need more standing. Other requirements may apply.",
+        "loyalty": "Loyalty level {requirement}",
+        "reputation": "Reputation {requirement}",
+        "hideout_upgrade": "{station} level {level}",
+        "incomplete": "Some task or hideout requirements could not be matched to a trader. This list may be incomplete.",
+        "empty": "No remaining unlocks for this trader.",
+        "loading": "Loading task and hideout requirements…",
+        "unavailable": "Task and hideout requirements are unavailable."
+      }
+    },
     "leaderboards": {
       "title": "Player leaderboards",
       "description": "Compare Escape from Tarkov player stats from cached Tarkov.dev profiles.",
@@ -1285,19 +1375,23 @@
         "view_full_progress": "View full progress"
       },
       "traders": {
-        "title": "Trader Progress",
         "view_tasks": "View tasks from {name}",
-        "view_tasks_short": "View tasks",
         "tasks": "tasks",
         "loyalty_level": "Loyalty Level",
         "loyalty_short": "LL{level}",
-        "loyalty_auto": "Auto",
-        "loyalty_auto_level": "Auto (LL{level})",
+        "loyalty_calculated": "Loyalty updates with your PMC level and reputation.",
+        "loyalty_manual": "Manual loyalty · Calculated LL{level}",
+        "loyalty_temporary": "Manual for now. Automatic loyalty resumes when you qualify for LL{level}.",
+        "resume_loyalty": "Resume automatic loyalty",
+        "level_needed": "LL{level} requires PMC level {pmc}. Your PMC level will stay unchanged.",
+        "rep_needed": "LL{level} requires {value} reputation. You have {current}.",
+        "correct_rep": "Update to {value}",
+        "keep_rep": "Keep current reputation",
+        "override": "Set LL{level}",
+        "hideout_reset": "This will reset completed hideout upgrades and their parts ({count} upgrades).",
         "reputation": "Reputation",
-        "track_quest_reputation": "Apply quest reputation",
+        "track_quest_reputation": "Track reputation from completed tasks",
         "reputation_short": "{value} rep",
-        "minimum_rep_hint": "Minimum {value} rep",
-        "next_rep_requirement": "LL{level} requires {value} rep",
         "rep_invalid": "Enter a valid reputation value.",
         "standing_saved": "Updated in this browser",
         "scav_karma": "Scav Karma",
@@ -1553,8 +1647,9 @@
         "progression": "Progression"
       },
       "settings": {
-        "title": "Task Settings",
-        "filters_moved": "Looking for task type, key, or map filters? They're under Filters in the toolbar.",
+        "filters_and_display": "Filters & Display",
+        "active": "Filters & Display, {count} active",
+        "display": "Display",
         "cards": {
           "title": "Task cards",
           "required_labels": "\"Required\" labels",
@@ -1589,6 +1684,7 @@
           "repair_failed_action": "Repair"
         }
       },
+      "no_filter_matches": "No tasks match your filters.",
       "no_tasks_found": "No tasks found. Try changing your filters or updating your level.",
       "no_available_tasks": "No available tasks right now",
       "no_available_tasks_description": "Your tracked progress has no available tasks. Review the next steps and unmet requirements below.",
@@ -1655,6 +1751,9 @@
           "reset_quest_colors": "Reset quest colors"
         }
       },
+      "task_list_count": "Tasks ({count})",
+      "collapse_all": "Collapse all",
+      "expand_all": "Expand all",
       "pinned_tasks_section": "Pinned Tasks",
       "hidden_tasks": {
         "section_title": "Hidden tasks ({count})",
@@ -1671,7 +1770,7 @@
       "trader_sections": {
         "loyalty_level": "Loyalty Level {level}",
         "essential": "Essential Tasks",
-        "essential_hint": "Not part of a loyalty level group, so they don't count toward its task unlocks.",
+        "essential_hint": "These tasks can require trader loyalty, a player level or earlier quests. They don't count toward LL1–LL4 task unlocks.",
         "other": "Other Tasks",
         "other_hint": "In-game group not known yet."
       },
@@ -1680,7 +1779,6 @@
         "unpin_task": "Unpin task",
         "hide_task": "Hide task",
         "unhide_task": "Unhide task",
-        "wiki": "Wiki page",
         "unlocks_next": "Unlocks next",
         "copy_task_link": "Copy Task Link",
         "copy_key_name": "Copy Key Name",
@@ -2346,7 +2444,16 @@
       "next_milestone": "Next milestone",
       "total_actions": "Tracked Actions",
       "total_actions_value": "{count} objective/item increments logged",
+      "milestones": "Milestones",
       "achievements": "Achievements",
+      "achievement_search": "Search achievements",
+      "achievement_remaining": "Remaining",
+      "achievement_empty": "No achievements match these filters.",
+      "achievement_error": "Couldn’t load achievements.",
+      "achievement_loading": "Loading achievements…",
+      "achievement_percentage": "{percentage} of players earned this achievement (adjusted by tarkov.dev)",
+      "achievement_dev": "Open {name} on tarkov.dev",
+      "achievement_mode": "Switch your active game mode to edit these achievements.",
       "achievements_subtitle": "Major progression checkpoints",
       "kappa_projection": "Kappa Timeline",
       "kappa_projection_subtitle": "Finished duration or estimated ETA",
@@ -2410,6 +2517,7 @@
         "view_changes": "View changes",
         "open_tool": "Open tool",
         "download_release": "Download latest release",
+        "open_chart": "Open chart",
         "open_planner": "Open planner",
         "open_imports": "Open Imports",
         "create_api_token": "Create API token"
@@ -2469,6 +2577,10 @@
         "tarkovchanges": {
           "name": "Tarkov Changes",
           "description": "Review item, quest, and gameplay changes between Tarkov updates."
+        },
+        "ammo": {
+          "name": "Ammo chart",
+          "description": "Compare damage, penetration and trader prices by caliber."
         },
         "seasonal_modifiers": {
           "name": "Seasonal Modifiers",
@@ -2602,6 +2714,56 @@
       "perk_summary": "Protection from routine inactivity deletion under the account-retention rules in Section 7.3, including one-time contributors and previous subscribers",
       "liability": "Any exclusion or limitation of liability for data loss or privacy-related incidents applies only to the extent permitted by applicable law. Nothing in this Policy excludes or limits rights or remedies that cannot lawfully be excluded or limited.",
       "liability_label": "Limits permitted by law:"
+    },
+    "ammo": {
+      "title": "Ammo chart",
+      "subtitle": "Select a caliber to filter the chart and table. Point to a round to see its stats.",
+      "loading": "Loading ammo chart…",
+      "empty": "No cash offers are listed for this mode.",
+      "error": "The ammo chart could not be loaded.",
+      "types": "Ammo types",
+      "flea": "Flea eligible",
+      "restricted": "Flea restricted",
+      "chart": "Trader offers and flea eligibility · all calibers",
+      "plot": "Damage versus penetration by caliber. Use the left and right arrow keys to explore rounds. Exact values are in the ammo statistics table.",
+      "statistics": "Ammo statistics",
+      "count": "1 round | {count} rounds",
+      "name": "Name",
+      "caliber": "Caliber",
+      "class": "Class {level}",
+      "damage": "Damage",
+      "penetration": "Penetration",
+      "armor": "Armor damage",
+      "fragmentation": "Fragmentation chance",
+      "price": "Trader price",
+      "total_damage": "Total damage",
+      "ready_only": "Trader requirements met",
+      "min_damage": "Min damage",
+      "min_penetration": "Min penetration",
+      "max_price": "Max price (₽)",
+      "no_results": "No rounds match these filters.",
+      "no_points": "No rounds to plot.",
+      "pricing": "Trader status covers cash offers, tracked unlocks, loyalty and quests. Flea eligibility uses catalog restrictions and your level. Stock and live listings may vary.",
+      "mine": "My levels",
+      "level": "LL {level}",
+      "preview": "Preview loyalty level for all traders",
+      "ready": "Requirements met",
+      "locked": "Trader locked",
+      "unverified": "Trader unconfirmed",
+      "access_unknown": "Trader unlock data is unavailable. Prices are shown without confirming access.",
+      "trader_ready": "Trader ready",
+      "trader_quest": "Trader quest required",
+      "trader_level": "Trader LL {level} needed",
+      "no_cash": "No trader offer",
+      "flea_level": "Flea level {level} needed",
+      "preview_note": "Previewing LL {level} for all traders. Your quest, trader unlock and flea requirements still apply.",
+      "quest": "Quest needed",
+      "loyalty": "Higher level needed",
+      "table": "Offer breakdown",
+      "trader": "Trader",
+      "total": "Offers",
+      "note": "Counts include individual bullet and buckshot entries. Boxes and barter offers are excluded. Prices show the lowest qualifying cash offer, or the lowest listed offer if none qualify. Trader unlocks are checked before loyalty and quests.",
+      "limits": "Flea counts cover all catalog-eligible rounds, including those above your level. Purchase limits and market access are separate."
     },
     "seasonal_modifiers": {
       "title": "Seasonal Modifiers",
@@ -2820,16 +2982,16 @@
     "locale_loading": "Loading language and game data…",
     "locale_failed": "Language could not be loaded. Please try again.",
     "locale_cooldown": "Wait {seconds}s before loading another language. Cached languages are available now.",
-    "page_description": "Manage your account, game progression, and application preferences.",
+    "jump_to": "Jump to",
+    "find_setting": "Find a setting",
+    "account_login": "Log in for profile sharing, Discord linking and account settings.",
     "tabs": {
       "progression": "Progression",
       "imports": "Imports"
     },
     "tab_groups": {
-      "game_progress": "Game Progress",
-      "app": "App",
-      "data": "Data",
-      "account": "Account",
+      "game_app": "Game & app",
+      "data_account": "Data & account",
       "tools_integrations": "Tools & Integrations"
     },
     "account": {
@@ -2847,7 +3009,7 @@
         "disable": "Turn off cleanup",
         "error": "Cleanup is off. TarkovTracker could not get write access or remove a screenshot. Position tracking is still on."
       },
-      "description": "Watch your Tarkov Screenshots folder to show your in-raid position and heading on maps, and optionally auto-switch maps with Live Log Sync.",
+      "description": "Watch your Tarkov Screenshots folder to show your in-raid position and heading on maps, and optionally auto-switch maps with Live Auto-Sync.",
       "default_path_label": "Default folder:"
     },
     "app_preferences": {
@@ -2855,13 +3017,16 @@
     },
     "general": {
       "privacy_mode": "Privacy Mode",
+      "privacy_login": "Log in to hide sensitive details while streaming.",
       "privacy_mode_hint": "Hides sensitive information while you're streaming."
     },
     "appearance": {
       "theme": "Theme",
       "theme_hint": "Choose Dark, Light, or Auto to follow your system. Your choice is remembered on this device.",
       "theme_dark": "Dark",
-      "theme_light": "Light"
+      "theme_light": "Light",
+      "winter": "Winter theme",
+      "winter_hint": "Show falling snow, Christmas lights, and a festive logo on this device."
     },
     "interface": {
       "tasks": {
@@ -2896,7 +3061,7 @@
           "mode_hints": {
             "category": "Your, pinned and team objectives use the category colors below.",
             "task": "Each quest gets its own color. Pick a quest's color under Choose quests on the Tasks map.",
-            "type": "Each objective type gets its own color, shown in the Layers panel's Objective icons key."
+            "type": "Each objective type gets its own color, shown under Objective icons in the map's Legend tab."
           },
           "palette": "Palette",
           "palettes": {
@@ -3110,7 +3275,6 @@
       "member_since_label": "Member since",
       "account_id_label": "Account ID",
       "account_deletion_title": "Account Deletion",
-      "login_required_delete": "Log in to delete your account",
       "show_username": "Show username",
       "hide_username": "Hide username",
       "show_email": "Show email",
@@ -3247,9 +3411,9 @@
       "summary_description_manual": "{count} requirement(s) still need manual in-game verification."
     },
     "display_name": {
-      "explanation": "Your display name is shown to teammates and in the navigation. Each game mode (PvP, PvE, Seasonal PvP) has a separate display name. The panel for your currently active mode is highlighted.",
+      "explanation": "Choose a name for each mode. Teammates see it in the tracker.",
       "label": "Display Name",
-      "placeholder": "Enter your display name...",
+      "placeholder": "Display name",
       "save": "Save",
       "empty_error": "Display name cannot be empty",
       "max_error": "Display name cannot exceed {max} characters",
@@ -3258,6 +3422,7 @@
       "save_failed_title": "Save Failed",
       "save_failed_description": "Failed to save display name. Please try again.",
       "active_mode": "Active",
+      "editions_unavailable": "Game editions are unavailable right now.",
       "game_edition_hint": "Select the game edition you own so tracking matches your available content."
     },
     "faction": {
@@ -3278,6 +3443,8 @@
     "skills": {
       "title": "Skills Management",
       "intro": "Levels from completed quests are added automatically. Enter your in-game level (0-{max}) to override it.",
+      "show_all": "Show all {count} skills",
+      "show_less": "Show fewer skills",
       "no_skills": "No skills found in game data.",
       "no_matches": "No skills match your search or filter.",
       "clear_filters": "Clear filters",
@@ -3476,10 +3643,11 @@
       "view_changing_quests": "View {count} changing quests",
       "scan_details_label": "Scan details",
       "live_sync": {
-        "unsupported_hint": "This browser doesn’t provide live folder access. For automatic quest sync and live map position, use desktop Chrome or another browser that supports it. Brave disables folder access by default.",
-        "unsupported_alternatives": "On Windows, {monitor} can sync supported quest completions with a read-write API token, but it won’t show your position on TarkovTracker maps. Manual log import still works.",
+        "unsupported_hint": "Live folder sync is unavailable. Firefox doesn’t support it; Brave disables it by default.",
+        "supported_browsers": "Use desktop Chrome or Edge for live logs and map position on TarkovTracker.",
+        "unsupported_alternatives": "On Windows, {monitor} syncs supported quest completions with a TarkovTracker.org read-write API token. Pair it with Tarkov.dev for position there.",
         "save_failed": "Quest progress could not be saved. Live sync will retry.",
-        "sync_failed": "Live log sync failed. Try syncing again.",
+        "sync_failed": "Couldn’t sync the logs. Try again.",
         "toggle_label": "Live Auto-Sync",
         "toggle_hint": "Watch your linked Logs folder and update quests automatically as you play.",
         "activity_detail": "Synced automatically from EFT logs",
@@ -3491,6 +3659,7 @@
     },
     "tarkov_dev_import": {
       "title": "Tarkov.dev Profile Import",
+      "achievements_label": "Achievements in profile",
       "profile_url_label": "Tarkov.dev profile URL",
       "profile_url_placeholder": "https://tarkov.dev/players/regular/8560316",
       "guided_lookup_title": "How to find your Tarkov.dev profile URL",
@@ -3768,6 +3937,18 @@
         "title": "Tarkov Quest Tracker · TarkovTracker.org",
         "description": "Track Tarkov quests, objectives, rewards, and prerequisites across PvP, PvE, and Seasonal."
       },
+      "traders": {
+        "title": "Tarkov Trader Progress · TarkovTracker.org",
+        "description": "Track loyalty levels, reputation and requirements for your next trader unlock."
+      },
+      "trader_unlocks": {
+        "title": "Tarkov Trader Unlocks · TarkovTracker.org",
+        "description": "Find quests and hideout upgrades that require more loyalty or reputation."
+      },
+      "trader_tasks": {
+        "title": "Tarkov Trader Tasks · TarkovTracker.org",
+        "description": "Browse a trader's quests, track objectives and mark tasks complete."
+      },
       "tasks_traders": {
         "title": "Tarkov Quests by Trader · TarkovTracker.org",
         "description": "Work through each trader's Tarkov quests and see how many are left."
@@ -3892,10 +4073,25 @@
         "title": "Page Not Found",
         "description": "The requested TarkovTracker page could not be found."
       },
+      "ammo": {
+        "title": "Ammo chart",
+        "description": "Compare ammo stats, trader prices and unlock requirements by caliber."
+      },
       "seasonal_modifiers": {
         "title": "Seasonal Modifiers Planner",
         "description": "Plan a Season 2 UNTAR Control build with provisional perks, drawbacks, and a live point calculator."
       }
     }
+  },
+  "pwa": {
+    "update_title": "Update available",
+    "update_description": "A newer version of TarkovTracker is ready. Reload to use it.",
+    "update_unsaved_title": "Update ready — unsaved progress",
+    "update_unsaved_description": "This tab has unsaved in-memory changes. Retry saving or export a backup before reloading.",
+    "reload_action": "Reload to update",
+    "review_backup_link": "Review in {section}",
+    "install_title": "Install app",
+    "install_hint": "Install TarkovTracker as a standalone app for quick second-monitor and mobile access.",
+    "install_button": "Install App"
   }
 }

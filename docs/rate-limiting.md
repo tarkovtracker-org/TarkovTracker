@@ -201,7 +201,7 @@ flowchart LR
   W --> USAGE[record_api_usage RPC<br/>api_usage_daily]
 ```
 
-**Daily limits** (from [TarkovTracker-API/src/limits.ts](https://github.com/tarkovtracker-org/TarkovTracker-API/blob/v0.1.2/src/limits.ts)):
+**Daily limits** (from [TarkovTracker-API/src/limits.ts](https://github.com/tarkovtracker-org/TarkovTracker-API/blob/v0.2.0/src/limits.ts)):
 
 | Tier      | Reads/day | Writes/day |
 | --------- | --------: | ---------: |
@@ -241,7 +241,7 @@ Details and response headers: [`api.md`](./api.md#rate-limits-api-gateway)
 
 Implementation notes:
 
-- Enforcer class: `ApiGatewayRateLimiter` in [TarkovTracker-API/src/rateLimiter.ts](https://github.com/tarkovtracker-org/TarkovTracker-API/blob/v0.1.2/src/rateLimiter.ts)
+- Enforcer class: `ApiGatewayRateLimiter` in [TarkovTracker-API/src/rateLimiter.ts](https://github.com/tarkovtracker-org/TarkovTracker-API/blob/v0.2.0/src/rateLimiter.ts)
 - Gateway routing, authentication, and HTTP responses are isolated in `router.ts`,
   `authentication.ts`, and `responses.ts`; `index.ts` remains the Worker entrypoint
 - Keys are namespaced (`daily-read:<userId>`, `daily-write:<userId>`)
@@ -316,7 +316,7 @@ Important:
   Cloudflare Turnstile verification (production requires paired `NUXT_PUBLIC_TURNSTILE_SITE_KEY`
   and `NUXT_TURNSTILE_SECRET_KEY` values). See `docs/systems/imports.md` for the full flow.
 - Most static game-data routes (`/api/tarkov/*`) are not enrolled in this limiter. They are served
-  through `edgeCache` with CDN/WAF abuse protection and have no route-specific rate limit. The
+  from catalog snapshots with CDN/WAF abuse protection and have no route-specific rate limit. The
   `/api/tarkov/cache-meta` endpoint is an exception — it queries Supabase directly and relies on its
   own `Cache-Control` headers.
 
@@ -498,11 +498,11 @@ Treat these deliberately; do not “make everything fail open” without underst
 | Mutation RPC + table                   | `supabase/migrations/20260404120000_add_mutation_rate_limit_rpc.sql`                                                                                                                                                                   |
 | Edge consumers                         | `supabase/functions/{token-create,team-create,team-join,team-leave,team-kick,team-disband,discord-role-sync,discord-unlink}/`                                                                                                          |
 | Frontend mutation callers              | `app/composables/api/useEdgeFunctions.ts`                                                                                                                                                                                              |
-| Worker tier constants                  | [TarkovTracker-API/src/limits.ts](https://github.com/tarkovtracker-org/TarkovTracker-API/blob/v0.1.2/src/limits.ts)                                                                                                                    |
-| Worker entrypoint and routing          | [TarkovTracker-API/src/index.ts](https://github.com/tarkovtracker-org/TarkovTracker-API/blob/v0.1.2/src/index.ts), [TarkovTracker-API/src/router.ts](https://github.com/tarkovtracker-org/TarkovTracker-API/blob/v0.1.2/src/router.ts) |
-| Worker authentication and quotas       | [TarkovTracker-API/src/authentication.ts](https://github.com/tarkovtracker-org/TarkovTracker-API/blob/v0.1.2/src/authentication.ts)                                                                                                    |
-| Worker DO enforcer                     | [TarkovTracker-API/src/rateLimiter.ts](https://github.com/tarkovtracker-org/TarkovTracker-API/blob/v0.1.2/src/rateLimiter.ts) (`ApiGatewayRateLimiter`)                                                                                |
-| Worker response and cache handling     | [TarkovTracker-API/src/responses.ts](https://github.com/tarkovtracker-org/TarkovTracker-API/blob/v0.1.2/src/responses.ts)                                                                                                              |
+| Worker tier constants                  | [TarkovTracker-API/src/limits.ts](https://github.com/tarkovtracker-org/TarkovTracker-API/blob/v0.2.0/src/limits.ts)                                                                                                                    |
+| Worker entrypoint and routing          | [TarkovTracker-API/src/index.ts](https://github.com/tarkovtracker-org/TarkovTracker-API/blob/v0.2.0/src/index.ts), [TarkovTracker-API/src/router.ts](https://github.com/tarkovtracker-org/TarkovTracker-API/blob/v0.2.0/src/router.ts) |
+| Worker authentication and quotas       | [TarkovTracker-API/src/authentication.ts](https://github.com/tarkovtracker-org/TarkovTracker-API/blob/v0.2.0/src/authentication.ts)                                                                                                    |
+| Worker DO enforcer                     | [TarkovTracker-API/src/rateLimiter.ts](https://github.com/tarkovtracker-org/TarkovTracker-API/blob/v0.2.0/src/rateLimiter.ts) (`ApiGatewayRateLimiter`)                                                                                |
+| Worker response and cache handling     | [TarkovTracker-API/src/responses.ts](https://github.com/tarkovtracker-org/TarkovTracker-API/blob/v0.2.0/src/responses.ts)                                                                                                              |
 | Pages shared limiter                   | `app/server/utils/sharedEdgeStore.ts`                                                                                                                                                                                                  |
 | Pages consumers                        | `app/server/api/team/members.ts`, `app/server/api/profile/[userId]/[mode].get.ts`, `app/server/api/tarkov-dev/profile.get.ts`, `app/server/api/logs/client.post.ts`                                                                    |
 | Account-delete limiter                 | `supabase/functions/account-delete/index.ts`                                                                                                                                                                                           |

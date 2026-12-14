@@ -10,7 +10,8 @@ import {
 } from './helpers/workflow-blocks.mjs';
 const read = (path) => readFileSync(path, 'utf8');
 const TRUSTED_REF = 'ref: ${{ github.event.repository.default_branch }}';
-/** Every checkout in the controller must pin the default branch; candidate code never runs. */
+const SMOKE_REF = 'ref: ${{ needs.deploy.outputs.smoke_ref }}';
+/** Only smoke may use a verified main ancestor. All other jobs stay on current main. */
 function assertTrustedBoundary(workflow) {
   const checkouts = [
     ...workflow.matchAll(
@@ -18,14 +19,24 @@ function assertTrustedBoundary(workflow) {
     ),
   ];
   assert.ok(checkouts.length >= 4, 'every job checks out trusted code');
-  for (const [, block] of checkouts) {
-    assert.ok(block.includes(TRUSTED_REF), block);
+  const smokeCheckout = workflowStep(jobBlock(workflow, 'smoke'), 'Checkout trusted smoke suite');
+  assert.ok(smokeCheckout.includes(SMOKE_REF));
+  const smokeIndex =
+    workflow.indexOf(smokeCheckout) + smokeCheckout.indexOf('uses: actions/checkout@');
+  for (const match of checkouts) {
+    const block = match[1];
+    const expected = match.index === smokeIndex ? SMOKE_REF : TRUSTED_REF;
+    assert.deepEqual(
+      block.match(/^ +ref: .+$/gm)?.map((line) => line.trim()),
+      [expected]
+    );
     assert.ok(block.includes('persist-credentials: false'), block);
   }
   assert.doesNotMatch(workflow, /ref: \$\{\{ github\.event\.pull_request\.head/);
   assert.doesNotMatch(workflow, /ref: \$\{\{ github\.event\.workflow_run\.head/);
   assert.doesNotMatch(workflow, /repository: \$\{\{ github\.event\.pull_request\.head\.repo/);
   const deploy = jobBlock(workflow, 'deploy');
+  assert.match(deploy, /^      smoke_ref: \$\{\{ steps\.verify\.outputs\.smoke_ref \}\}$/m);
   assert.match(deploy, /^ {6}name: \$\{\{ needs\.plan\.outputs\.environment \}\}$/m);
   assert.match(
     workflowStep(deploy, 'Install pinned deployment tooling'),
@@ -174,6 +185,10 @@ test('tampering with the controller boundary is detected', () => {
   const workflow = read('.github/workflows/preview.yml');
   const mutations = [
     [TRUSTED_REF, 'ref: ${{ github.event.workflow_run.head_sha }}'],
+    [SMOKE_REF, TRUSTED_REF],
+    [TRUSTED_REF, SMOKE_REF],
+    [SMOKE_REF, 'ref: ${{ needs.deploy.outputs.head_sha }}'],
+    ['steps.verify.outputs.smoke_ref', 'steps.verify.outputs.checked_out_sha'],
     [
       '--project-name tarkovtracker',
       '--project-name tarkovtracker --config "$RUNNER_TEMP/preview-dist/wrangler.toml"',

@@ -13,6 +13,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { extractZip } from './archive.mjs';
+import { hasReusableCodeql, sourceCodeqlStep } from './codeql-reuse.mjs';
 import {
   downloadArtifact,
   findLatestPullRun,
@@ -34,10 +35,12 @@ export const FULL_VALIDATION_JOBS = [
   'Fallow audit',
   'Lint & Format',
   'Type Check',
-  'Test (shard 1/4)',
-  'Test (shard 2/4)',
-  'Test (shard 3/4)',
-  'Test (shard 4/4)',
+  'Test (shard 1/6)',
+  'Test (shard 2/6)',
+  'Test (shard 3/6)',
+  'Test (shard 4/6)',
+  'Test (shard 5/6)',
+  'Test (shard 6/6)',
   'Coverage thresholds',
   'Validate',
   'Supabase DB',
@@ -190,7 +193,7 @@ async function requireFullSourceCi(github, context, pull, evidence) {
   const jobs = await runJobs(github, context, run);
   const missing = FULL_VALIDATION_JOBS.filter((name) => !succeeded(jobs, name));
   ensure(!missing.length, `Source CI did not run full validation: ${missing.join(', ')}`);
-  return run;
+  return { run, codeqlStep: sourceCodeqlStep(jobs) };
 }
 async function reuseProof(github, context, candidate) {
   const revision = await queueRevision(github, context, candidate);
@@ -209,7 +212,8 @@ async function reuseProof(github, context, candidate) {
     headSha: pull.head.sha,
     treeSha: revision.treeSha,
     baseSha: revision.baseSha,
-    ciRunId: ci.id,
+    ciRunId: ci.run.id,
+    ...(ci.codeqlStep ? { codeqlStep: ci.codeqlStep } : {}),
     previewRunId: preview.id,
     previewUrl: typeof evidence.url === 'string' ? evidence.url : null,
   };
@@ -255,10 +259,28 @@ export async function findQueueReuseOrFull({ github, context, candidate, warn = 
     return { reused: false, reason: 'Reuse lookup failed.' };
   }
 }
-/** CI `Validation plan` entry point for merge_group runs; reports `reused` as a step output. */
+async function safeCodeqlReuse(github, context, core, result) {
+  if (!result.reused) return false;
+  try {
+    const reuse = await hasReusableCodeql(
+      github,
+      context.repo,
+      result,
+      context.payload.merge_group.head_sha
+    );
+    if (reuse) core.notice(`CodeQL analysis reused from PR CI run ${result.ciRunId}.`);
+    else core.info('No matching CodeQL analysis receipt; running CodeQL in the queue.');
+    return reuse;
+  } catch (error) {
+    core.warning(`CodeQL reuse lookup failed; running CodeQL in the queue: ${error.message}`);
+    return false;
+  }
+}
+/** CI `Queue validation reuse` entry point for merge_group runs. */
 export async function reportQueueReuse({ github, context, core }) {
   const result = await safeQueueReuse(github, context, core);
   core.setOutput('reused', String(result.reused));
+  core.setOutput('codeql_reused', String(await safeCodeqlReuse(github, context, core, result)));
   if (result.reused)
     core.notice(
       `Queue tree ${result.treeSha} matches PR #${result.pullRequest} head ${result.headSha}: reusing CI run ${result.ciRunId} and preview run ${result.previewRunId}.`

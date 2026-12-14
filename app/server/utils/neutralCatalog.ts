@@ -1,3 +1,4 @@
+import { adaptAchievementCatalog } from '@/server/utils/achievementCatalog';
 import { handOverDescription } from '@/server/utils/catalogTemplates';
 import { isPlainObject } from '@/server/utils/deepMerge';
 import { logger } from '@/server/utils/logger';
@@ -28,6 +29,7 @@ import {
   hydrateCraftQuestItems,
 } from '@/server/utils/tarkov-json';
 import { sanitizeTaskRewards } from '@/server/utils/tarkov-sanitization';
+import { isUpstreamOnlyCatalog } from '@/utils/catalogDatasets';
 import { toTrustedGameLinkUrl } from '@/utils/externalUrl';
 import { isGameDataString } from '@/utils/gameDataStrings';
 import type { NeutralOverlaySnapshot } from '@/server/utils/neutralOverlay';
@@ -55,6 +57,7 @@ const DATASET_ROWS: Record<CatalogDataset, string[]> = {
   'map-spawns': ['maps'],
   prestige: ['prestige'],
   editions: ['editions', 'storyChapters'],
+  achievements: ['achievements'],
 };
 function assertCatalogRows(
   dataset: CatalogDataset,
@@ -68,8 +71,15 @@ function assertCatalogRows(
   )
     throw new Error(`Invalid or empty ${dataset} source catalog`);
 }
-const datasetFetchers = {
+const upstreamCatalogFetchers = {
   bootstrap: createTarkovJsonBootstrapFetcher,
+  'map-spawns': createTarkovJsonMapSpawnsFetcher,
+  achievements: (options: TarkovJsonOptions) => async () => {
+    const payload = await fetchTarkovJsonEndpoint<JsonTasksPayload>('tasks', options);
+    return { data: { achievements: adaptAchievementCatalog(payload.achievements) } };
+  },
+};
+const datasetFetchers = {
   'tasks-core': createTarkovJsonTasksCoreFetcher,
   'tasks-objectives': createTarkovJsonTaskObjectivesFetcher,
   'tasks-rewards': (options: TarkovJsonOptions) => async () =>
@@ -78,7 +88,6 @@ const datasetFetchers = {
   'items-lite': (options: TarkovJsonOptions) =>
     createTarkovJsonItemsFetcher(options, { lite: true }),
   items: createTarkovJsonItemsFetcher,
-  'map-spawns': createTarkovJsonMapSpawnsFetcher,
 };
 async function editionsCatalog(
   snapshot: NeutralOverlaySnapshot,
@@ -117,8 +126,8 @@ export async function buildNeutralCatalog(
   build: BuildOptions = {}
 ): Promise<NeutralCatalogPayload> {
   const options = { ...build.upstream, gameMode, neutral: true };
-  if (dataset === 'bootstrap' || dataset === 'map-spawns') {
-    const response = await datasetFetchers[dataset](options)();
+  if (isUpstreamOnlyCatalog(dataset)) {
+    const response = await upstreamCatalogFetchers[dataset](options)();
     assertCatalogRows(dataset, response);
     return response;
   }

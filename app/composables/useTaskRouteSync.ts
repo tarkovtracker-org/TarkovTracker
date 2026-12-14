@@ -137,13 +137,17 @@ export function useTaskRouteSync({
   } = storeToRefs(preferencesStore);
   const routeView = computed(() => resolveTaskRouteView(route.path));
   watch(
-    routeView,
-    (view) => {
+    // A late preference restore must not override the view selected by the URL.
+    [routeView, getTaskPrimaryView],
+    ([view]) => {
       const mapParam = getQueryString(route.query.map);
       // Entering Maps schedules a filter write as soon as the primary view changes.
       // Apply an explicit map first so that write cannot replace it with the previous selection.
       if (view === 'maps' && mapParam) {
         syncMapFromRoute(preferencesStore, maps.value, 'maps', mapParam);
+      }
+      if (view === 'traders' && !getQueryString(route.query.trader)) {
+        syncTraderFromRoute(preferencesStore, traders.value, view, getTaskTraderView.value);
       }
       alignPrimaryViewWithRoute(preferencesStore, view);
     },
@@ -154,13 +158,18 @@ export function useTaskRouteSync({
     // Existing task pages are reused across their view routes. When the URL picks a
     // map, apply all incoming filters before the map picker can choose its default.
     applyRouteImmediately: () =>
-      routeView.value === 'maps' && Boolean(getQueryString(route.query.map)),
+      (routeView.value === 'maps' && Boolean(getQueryString(route.query.map))) ||
+      routeView.value === 'traders',
     extraRouteSources: [routeView],
     onRouteToStore: (values) => {
       const primaryView = resolvePrimaryViewFromRoute(routeView.value);
       syncViewsFromRoute(preferencesStore, primaryView, values.status);
       syncMapFromRoute(preferencesStore, maps.value, primaryView, values.map);
-      syncTraderFromRoute(preferencesStore, traders.value, primaryView, values.trader);
+      const trader =
+        primaryView === 'traders' && !getQueryString(route.query.trader)
+          ? getTaskTraderView.value
+          : values.trader;
+      syncTraderFromRoute(preferencesStore, traders.value, primaryView, trader);
       syncSortFromRoute(preferencesStore, values);
     },
     onStoreToRoute: () => {

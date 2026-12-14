@@ -4,13 +4,13 @@ import { createPinia, setActivePinia } from 'pinia';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useMetadataStore } from '@/stores/useMetadata';
 import * as cacheUtils from '@/utils/tarkovCache';
-import { createDeferred } from '@/utils/test-helpers';
 import type {
   TarkovBootstrapQueryResult,
   TarkovItem,
   TarkovItemsQueryResult,
   TarkovTasksCoreQueryResult,
 } from '@/types/tarkov';
+import { createDeferred } from '#tests/test-helpers/createDeferred';
 const loggerMock = vi.hoisted(() => ({
   debug: vi.fn(),
   error: vi.fn(),
@@ -44,6 +44,41 @@ describe('useMetadataStore fetchItemsData', () => {
   afterEach(() => {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
+  });
+  it('does not share a bootstrap request across languages', async () => {
+    const store = useMetadataStore();
+    const first = createDeferred<{ data: TarkovBootstrapQueryResult }>();
+    const fetch = vi
+      .fn()
+      .mockReturnValueOnce(first.promise)
+      .mockResolvedValue({ data: bootstrapData(2) });
+    vi.stubGlobal('$fetch', fetch);
+    const apply = vi.spyOn(store, 'processBootstrapData').mockImplementation(() => undefined);
+    const en = store.fetchBootstrapData();
+    await flushPromises();
+    store.languageCode = 'de';
+    const de = store.fetchBootstrapData();
+    await flushPromises();
+    first.resolve({ data: bootstrapData(1) });
+    await Promise.all([en, de]);
+    expect(apply).toHaveBeenCalledExactlyOnceWith(bootstrapData(2));
+  });
+  it('keeps loading while the full catalog is still pending', async () => {
+    const store = useMetadataStore();
+    const full = createDeferred<{ data: TarkovItemsQueryResult }>();
+    vi.stubGlobal(
+      '$fetch',
+      vi
+        .fn()
+        .mockReturnValueOnce(full.promise)
+        .mockResolvedValue({ data: { items: [] } })
+    );
+    const request = store.fetchItemsFullData(true);
+    await store.fetchItemsLiteData(true);
+    expect(store.itemsLoading).toBe(true);
+    full.resolve({ data: { items: [] } });
+    await request;
+    expect(store.itemsLoading).toBe(false);
   });
   it('does not reuse or apply an in-flight lite items response after a locale switch', async () => {
     const store = useMetadataStore();
@@ -97,6 +132,7 @@ describe('useMetadataStore fetchItemsData', () => {
       await flushPromises();
       await store.fetchItemsFullData();
       expect(store.itemsFullLoaded).toBe(true);
+      expect(store.itemsLoading).toBe(true);
       if (fail) lite.reject(new Error('Lite catalog unavailable'));
       else lite.resolve({ data: { items: [liteItem] } });
       await liteRequest;

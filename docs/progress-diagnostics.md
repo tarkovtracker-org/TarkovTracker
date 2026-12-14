@@ -61,25 +61,22 @@ before enabling browser traffic; do not claim the platform stores no metadata.
 
 ## Retention and query destination
 
-Use the existing account's Workers Logs destination, with no new external service,
-Logpush destination, queue or database. As verified on 2026-11-14, Cloudflare documents
-**3 days on Workers Free and 7 days on Workers Paid**. These are platform retention
-periods, not a configurable retention promise. The same page announces a pricing change
-on 2026-12-01; recheck retention, quotas and account usage immediately before rollout.
-Do not upgrade the plan or enable paid add-ons as part of this preparation.
+The collector uses the existing Workers Logs destination. Before reactivation, verify the
+account plan, current retention, quotas, usage and pricing with the owner. Throughout verification and
+reactivation, do not upgrade the plan, enable paid add-ons or add an external service,
+Logpush destination, queue or database.
 
 Sources: [Workers Logs retention, limits and pricing](https://developers.cloudflare.com/workers/observability/logs/workers-logs/#pricing),
 [invocation logs](https://developers.cloudflare.com/workers/observability/logs/workers-logs/#invocation-logs),
 [Pages environment configuration](https://developers.cloudflare.com/pages/functions/wrangler-configuration/#non-inheritable-keys),
 [Pages service bindings](https://developers.cloudflare.com/pages/functions/bindings/#service-bindings).
-The collector pins compatibility date `2026-10-26`, the newest supported by the
-installed workerd binary. A `2026-11-14` pin fails runtime startup; revisit this
-pin when updating the existing Wrangler dependency. `pnpm run test:progress-diagnostics`
+The collector pins compatibility date `2026-10-26`, which must remain compatible with
+the installed workerd binary. Recheck the pin when upgrading Wrangler. `pnpm run test:progress-diagnostics`
 checks the Worker in workerd and fails on startup or privacy regressions.
 The installed Wrangler schema also defines `observability.logs.persist`,
 `observability.logs.invocation_logs`, and `observability.traces.enabled/persist`.
 
-## Deployment and verification order — requires a later rollout
+## Reactivation and verification
 
 1. Agree the exact destination/account, quota budget and retention with the rollout owner.
    Verify a blocking edge/WAF rate-limit rule protects the canonical hostname and
@@ -92,7 +89,7 @@ The installed Wrangler schema also defines `observability.logs.persist`,
    `pnpm run test:progress-diagnostics`, and the targeted tests under `workers/progress-diagnostics/src`,
    `app/server/api/logs/__tests__/progress.post.test.ts`, and
    `app/server/utils/__tests__/clientLogBody.test.ts`.
-3. After rollout approval, deploy the private collector first:
+3. After reactivation approval, deploy the private collector first:
    `pnpm exec wrangler deploy --config workers/progress-diagnostics/wrangler.jsonc`.
    Verify the deployed settings: no routes, workers.dev or preview URL; persisted custom
    logs enabled, invocation logs and traces disabled. Do not enable tail/Logpush exports.

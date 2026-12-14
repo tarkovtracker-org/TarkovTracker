@@ -5,6 +5,9 @@ import { SHELL_DRAWER_RAIL_STORAGE_KEY } from '@/utils/shellConfig';
 // `useStorage` refs would never bind to localStorage on the client.
 export const useAppStore = defineStore('app', () => {
   const drawerRail = skipHydrate(useStorage<boolean>(SHELL_DRAWER_RAIL_STORAGE_KEY, false));
+  const winterEnabled = skipHydrate(
+    useStorage('tt_winter', true, undefined, { writeDefaults: false })
+  );
   const mobileDrawerExpanded = ref(false);
   const toggleDrawerRail = () => {
     drawerRail.value = !drawerRail.value;
@@ -17,6 +20,7 @@ export const useAppStore = defineStore('app', () => {
   };
   return {
     drawerRail,
+    winterEnabled,
     mobileDrawerExpanded,
     toggleDrawerRail,
     setMobileDrawerExpanded,

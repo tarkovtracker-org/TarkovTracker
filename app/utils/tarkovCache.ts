@@ -406,45 +406,6 @@ export async function setCachedData<T>(
   }
 }
 /**
- * Clears a specific cache entry
- */
-export async function clearCacheEntry(
-  type: CacheType,
-  gameMode: string,
-  lang: string = 'en'
-): Promise<void> {
-  try {
-    const cacheKey = generateCacheKey(type, gameMode, lang);
-    await executeDatabaseTransaction<undefined>(
-      'readwrite',
-      (store) => store.delete(cacheKey),
-      `delete ${type}`
-    );
-    logger.debug(`[TarkovCache] Cache DELETED: ${cacheKey}`);
-  } catch (error) {
-    logger.error('[TarkovCache] Error deleting cache entry:', error);
-    throw error;
-  }
-}
-/**
- * Clears all cached data for a specific game mode
- */
-export async function clearCacheByGameMode(gameMode: string): Promise<void> {
-  try {
-    const db = await getDatabase();
-    await executeCursorOperation(
-      db,
-      'readwrite',
-      (store) => store.index('gameMode').openCursor(IDBKeyRange.only(gameMode)),
-      (cursor) => cursor.delete(),
-      () => logger.debug(`[TarkovCache] Cleared all cache for gameMode: ${gameMode}`)
-    );
-  } catch (error) {
-    logger.error('[TarkovCache] Error clearing cache by game mode:', error);
-    throw error;
-  }
-}
-/**
  * Clears ALL cached Tarkov data
  */
 export async function clearAllCache(): Promise<void> {
@@ -454,52 +415,6 @@ export async function clearAllCache(): Promise<void> {
   } catch (error) {
     logger.error('[TarkovCache] Error clearing all cache:', error);
     throw error;
-  }
-}
-/**
- * Gets cache statistics (for debugging/display)
- */
-export interface CacheStats {
-  totalEntries: number;
-  totalSize: number;
-  entries: Array<{
-    cacheKey: string;
-    gameMode: string;
-    lang: string;
-    age: number;
-    ttl: number;
-    isExpired: boolean;
-  }>;
-}
-export async function getCacheStats(): Promise<CacheStats> {
-  try {
-    const entries = await executeDatabaseTransaction<CachedData<unknown>[]>('readonly', (store) =>
-      store.getAll()
-    );
-    const now = Date.now();
-    let totalSize = 0;
-    const mappedEntries = entries.map((entry) => {
-      const age = now - entry.timestamp;
-      // Rough size estimate
-      const entrySize = JSON.stringify(entry.data).length;
-      totalSize += entrySize;
-      return {
-        cacheKey: entry.cacheKey,
-        gameMode: entry.gameMode,
-        lang: entry.lang,
-        age: Math.round(age / 1000 / 60), // minutes
-        ttl: Math.round(entry.ttl / 1000 / 60), // minutes
-        isExpired: age > entry.ttl,
-      };
-    });
-    return {
-      totalEntries: entries.length,
-      totalSize,
-      entries: mappedEntries,
-    };
-  } catch (error) {
-    logger.error('[TarkovCache] Error getting cache stats:', error);
-    return { totalEntries: 0, totalSize: 0, entries: [] };
   }
 }
 /**

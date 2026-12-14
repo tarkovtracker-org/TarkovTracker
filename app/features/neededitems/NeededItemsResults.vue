@@ -78,7 +78,7 @@
   const listClass =
     'bg-surface-900 divide-y divide-white/5 overflow-hidden rounded-lg border border-line';
   const gridClass =
-    'grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 md:grid-cols-4 lg:grid-cols-5 2xl:grid-cols-6';
+    'grid grid-cols-1 gap-2 min-[360px]:grid-cols-2 sm:grid-cols-3 sm:gap-3 md:grid-cols-4 lg:grid-cols-5 2xl:grid-cols-6';
   const itemClass = computed(() =>
     isGrid.value ? 'content-visibility-auto-280 h-full' : 'content-visibility-auto-88'
   );

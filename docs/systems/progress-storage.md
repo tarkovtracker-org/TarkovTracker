@@ -57,6 +57,15 @@ See [legacy retirement](../runbook.md#legacy-pvppve-storage-retirement) for the 
    that level. The SQL merge applies the same rule, which also covers older cached clients that
    omit the key. There is no "clear" action.
 
+### Profile achievements
+
+The Achievements tab loads the selected mode’s catalogue on demand. Only the owner’s active
+mode is editable. Shared profiles show only earned achievements under the same visibility rules as tasks.
+Unchecked entries stay private for sync.
+Each mode stores achievement IDs with a completion flag and a millisecond edit timestamp.
+Unchecking writes a newer false entry so an older device cannot restore a check. Prestige carries
+the checklist forward. An explicit progress reset clears it and a new season starts fresh.
+
 ### Game profiles
 
 An account's existing progress rows are its default profile; nothing about them changes. A second
@@ -103,7 +112,7 @@ profiles (gateway, teams, sharing, overlays, Realtime) can never see or mix its 
 - `app/server/api/profile/[userId]/[mode].get.ts`,
   `app/server/api/streamer/[userId]/[mode]/kappa.get.ts`, `app/server/api/team/members.ts` —
   mode-aware sharing and team routes
-- `app/utils/constants.ts`, [TarkovTracker-API/src/utils/gameMode.ts](https://github.com/tarkovtracker-org/TarkovTracker-API/blob/v0.1.2/src/utils/gameMode.ts) — runtime active-season
+- `app/utils/constants.ts`, [TarkovTracker-API/src/utils/gameMode.ts](https://github.com/tarkovtracker-org/TarkovTracker-API/blob/v0.2.0/src/utils/gameMode.ts) — runtime active-season
   constants and upstream mode mapping
 
 ### Backup file imports

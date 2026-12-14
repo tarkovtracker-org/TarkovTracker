@@ -91,12 +91,23 @@ const meetsLoyaltyRequirements = (
   tier.requiredCommerce === 0 &&
   level >= tier.requiredPlayerLevel &&
   reputation >= tier.requiredReputation;
-const earnedLoyalty = (trader: Trader, level: number, reputation: number) =>
+export const earnedLoyalty = (trader: Trader, level: number, reputation: number) =>
   (trader.levels ?? []).reduce(
     (best, tier) =>
       meetsLoyaltyRequirements(tier, level, reputation) ? Math.max(best, tier.level) : best,
     1
   );
+export function eligibleLoyaltyOverrides(
+  progress: UserProgressData,
+  traders: Trader[],
+  reputationFor: (id: string) => number
+) {
+  return traders.filter((trader) => {
+    const saved = progress.traders[trader.id];
+    if (!saved?.resumeOnEligibility) return false;
+    return earnedLoyalty(trader, progress.level, reputationFor(trader.id)) >= saved.level;
+  });
+}
 const hasQuestBaseline = (trader: TraderProgress | undefined) =>
   !trader || Boolean(trader.reputationCheckpoint && tracksQuestReputation(trader));
 const effectiveLoyalty = (
@@ -104,10 +115,12 @@ const effectiveLoyalty = (
   trader: Trader,
   level: number,
   reputation: number
-) =>
-  usesAutomaticTraderLoyalty(saved) && standardLoyalty(trader)
-    ? earnedLoyalty(trader, level, reputation)
-    : (saved?.level ?? 1);
+) => {
+  const manual = saved?.level ?? 1;
+  if (!standardLoyalty(trader)) return manual;
+  if (saved?.resumeOnEligibility) return Math.max(manual, earnedLoyalty(trader, level, reputation));
+  return usesAutomaticTraderLoyalty(saved) ? earnedLoyalty(trader, level, reputation) : manual;
+};
 export function effectiveTraderStanding(
   progress: UserProgressData,
   catalog?: StandingCatalog

@@ -14,8 +14,9 @@ Payload extraction is off: prerendered documents inline their Nuxt payload becau
 or client document that references one fails the build.
 The `pages:extend` hook maps public routes to wrappers in `app/features/seo-pages/` and keeps the
 tracker modules in `app/pages/`. Most tracker wrappers pass their header through the module's
-`header` slot and render the same header in the prerendered fallback. The hideout wrapper renders
-its header and English PvP station requirements above the client-only tracker. Each station and
+`header` slot and render the same header in the prerendered fallback. Needed Items and Hideout render their public PvP data in a
+collapsed Game reference after the tracker, outside the client-only boundary. The mode and
+progress explanation stay inside the disclosure alongside the prerendered data. Each station and
 level has a fragment target in the initial HTML, so links can open the reference before hydration.
 Resource guides render their full article. Navigation, personal state, supporter checkout,
 changelog requests, and application initialization run only in the browser. English HTML hydrates

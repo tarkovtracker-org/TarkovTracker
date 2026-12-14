@@ -6,6 +6,7 @@
     "scripts/checks/legacy-api-pages.mjs",
     "scripts/checks/legacy-api-pages-worker.mjs",
     "app/server/pages-entry.ts",
+    "public/sw.js",
     "scripts/precompute/__tests__/*.test.ts",
     "supabase/functions/**/*.test.ts",
     "tests/**/*.test.ts",
@@ -48,32 +49,6 @@
     "@codecov/nuxt-plugin",
     "@nuxt/eslint",
     "vue-tsc"
-  ],
-  "ignoreDependencyOverrides": [
-    {
-      "package": "es-define-property",
-      "source": "pnpm-workspace.yaml"
-    },
-    {
-      "package": "function-bind",
-      "source": "pnpm-workspace.yaml"
-    },
-    {
-      "package": "gopd",
-      "source": "pnpm-workspace.yaml"
-    },
-    {
-      "package": "has-symbols",
-      "source": "pnpm-workspace.yaml"
-    },
-    {
-      "package": "has-tostringtag",
-      "source": "pnpm-workspace.yaml"
-    },
-    {
-      "package": "safer-buffer",
-      "source": "pnpm-workspace.yaml"
-    }
   ],
   "ignoreUnresolvedImports": [
     "@/data/maps.json",

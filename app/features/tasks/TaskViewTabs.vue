@@ -16,9 +16,9 @@
       "
       :data-testid="`task-view-tab-${tab.view}`"
     >
-      <!-- Icons are decorative; below sm the labels alone keep all four tabs on one row. -->
+      <!-- Icons are decorative; below sm the labels alone keep the tabs on one row. -->
       <UIcon :name="tab.icon" class="hidden h-4 w-4 shrink-0 sm:inline-block" aria-hidden="true" />
-      <span class="truncate leading-none">{{ t(tab.labelKey) }}</span>
+      <span class="min-w-0 text-center leading-tight wrap-break-word">{{ t(tab.labelKey) }}</span>
       <template v-if="tab.needsWideScreen">
         <UIcon
           name="i-mdi-monitor"
@@ -43,7 +43,7 @@
   import { useRouteSearchQuery } from '@/composables/useRouteSearchQuery';
   import {
     resolveTaskRouteView,
-    TASK_ROUTE_PATHS,
+    TASK_VIEW_TAB_PATHS,
     type TaskRouteView,
   } from '@/utils/taskRouteView';
   type TabConfig = {
@@ -56,7 +56,7 @@
   };
   const TAB_CONFIGS: TabConfig[] = [
     { view: 'list', icon: 'i-mdi-format-list-checks', labelKey: 'common.list' },
-    { view: 'traders', icon: 'i-mdi-account-group-outline', labelKey: 'common.traders' },
+    { view: 'traders', icon: 'i-mdi-account-group-outline', labelKey: 'page.traders.by_trader' },
     { view: 'maps', icon: 'i-mdi-map-outline', labelKey: 'common.maps' },
     {
       view: 'graph',
@@ -80,7 +80,7 @@
   const tabs = computed(() =>
     TAB_CONFIGS.map((tab) => ({
       ...tab,
-      to: { path: TASK_ROUTE_PATHS[tab.view], query: carriedQuery.value },
+      to: { path: TASK_VIEW_TAB_PATHS[tab.view], query: carriedQuery.value },
       isActive: activeView.value === tab.view,
     }))
   );

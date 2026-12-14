@@ -366,6 +366,10 @@ describe('Shared Profile API', () => {
     async (mode) => {
       const recorded = {
         level: 24,
+        achievements: {
+          '6512ea46f7a078264a4376e4': { complete: true, timestamp: 12 },
+          '6512ea46f7a078264a4376e5': { complete: false, timestamp: 13 },
+        },
         storyChapters: {
           tour: {
             objectives: {
@@ -408,6 +412,9 @@ describe('Shared Profile API', () => {
       const before = JSON.stringify(recorded);
       const { default: handler } = await import('@/server/api/profile/[userId]/[mode].get');
       const result = await handler(mockEvent as H3Event);
+      expect(result.data?.achievements).toEqual({
+        '6512ea46f7a078264a4376e4': { complete: true, timestamp: 12 },
+      });
       expect(result.data?.storyChapters?.tour?.objectives).toEqual({
         escape: { complete: true },
         therapist: { complete: false },

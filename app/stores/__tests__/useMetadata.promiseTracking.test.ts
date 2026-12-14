@@ -177,6 +177,39 @@ describe('useMetadataStore promise tracking', () => {
     expect(cacheUtils.setCachedData).not.toHaveBeenCalled();
     expect(store.error).toBeNull();
   });
+  it('does not restart loading after a superseded cache miss', async () => {
+    const store = useMetadataStore();
+    const cache = Promise.withResolvers<null>();
+    vi.mocked(cacheUtils.getCachedData).mockReturnValueOnce(cache.promise);
+    vi.stubGlobal('$fetch', vi.fn().mockResolvedValue({ data: tasksCorePayload() }));
+    const old = store.fetchTasksCoreData();
+    await store.fetchTasksCoreData(true);
+    cache.resolve(null);
+    await old;
+    expect(store.loading).toBe(false);
+  });
+  it('preserves maps and traders when rewards arrive before core tasks', async () => {
+    const store = useMetadataStore();
+    const { maps, traders } = tasksCorePayload();
+    store.$patch({ maps, traders });
+    vi.stubGlobal('$fetch', vi.fn().mockResolvedValue({ data: { tasks: [] } }));
+    await store.fetchTaskRewardsData(true);
+    expect(store.maps).toEqual(maps);
+    expect(store.traders).toEqual(traders);
+    expect(store.tasksRewardsHydrated).toBe(false);
+    expect(store.tasksRewardsGameMode).toBeNull();
+  });
+  it('indexes merged rewards even before items arrive', async () => {
+    const store = useMetadataStore();
+    store.processTasksCoreData(tasksCorePayload());
+    const rewards = { items: [] };
+    vi.stubGlobal(
+      '$fetch',
+      vi.fn().mockResolvedValue({ data: { tasks: [{ id: 'task-1', finishRewards: rewards }] } })
+    );
+    await store.fetchTaskRewardsData(true);
+    expect(store.getTaskById('task-1')?.finishRewards).toEqual(rewards);
+  });
   it('never starts network work when aborted during an IndexedDB lookup', async () => {
     const store = useMetadataStore();
     const controller = new AbortController();

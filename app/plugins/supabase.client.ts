@@ -76,7 +76,6 @@ const createSupabaseUserState = () =>
     displayName: null,
     username: null,
     avatarUrl: null,
-    photoURL: null,
     lastLoginAt: null,
     createdAt: null,
     provider: null,

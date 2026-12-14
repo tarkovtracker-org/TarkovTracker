@@ -20,11 +20,12 @@ Living roadmap for maintainers and agents. Either may update it; keep entries ve
 
 ## Ideas / later
 
-- PWA mode for offline tracking and notifications (no PWA module in `nuxt.config.ts` today).
 - Raid analytics and gear recommendations based on user feedback.
 - Richer usage/performance insight beyond the existing activity log (`app/stores/useActivityLogStore.ts`, `app/server/api/logs/client.post.ts`).
 
 ## Done (removed from active list)
+
+- PWA installability, offline app shell caching, and unsaved-progress-safe update prompts (`public/manifest.webmanifest`, `public/sw.js`, `app/composables/usePwa.ts`).
 
 - Supporter / sponsorship via Stripe exists (`app/pages/supporter.vue`, `app/server/api/stripe/`).
 - CI/CD pipelines exist (`.github/workflows/ci.yml`, `pr-checks.yml`).

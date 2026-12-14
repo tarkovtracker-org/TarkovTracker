@@ -64,4 +64,3 @@ export function createPrecomputedResponseReader(
     return freshResponse(serialized);
   };
 }
-export const readPrecomputedResponse = createPrecomputedResponseReader();

@@ -3,6 +3,7 @@ import { flushPromises } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, inject, isRef, nextTick, ref, type PropType } from 'vue';
 import { TASK_DETAIL_WAIT_MS } from '@/composables/useTaskDetailReadiness';
+import { useTaskCardExpansion } from '@/features/tasks/composables/useTaskCardExpansion';
 import { jumpToMapObjectiveKey } from '@/features/tasks/task-context';
 import { STORAGE_KEYS } from '@/utils/storageKeys';
 import type { TaskActionPayload } from '@/composables/useTaskActions';
@@ -56,9 +57,14 @@ const ROUTE_NAVIGATION_MS = 100;
 const preferencesStoreMock = {
   getTaskPrimaryView: 'all',
   getTaskSecondaryView: 'available',
+  setTaskSecondaryView: (status: string) => {
+    preferencesStoreMock.getTaskSecondaryView = status;
+  },
   getTaskUserView: 'self',
   getTaskMapView: 'all',
   getTaskTraderView: 'all',
+  setTaskSortMode: vi.fn(),
+  setTaskSortDirection: vi.fn(),
   getTaskSortMode: 'none',
   getTaskSortDirection: 'asc',
   getTaskSharedByAllOnly: false,
@@ -207,7 +213,7 @@ vi.mock('@/composables/useInfiniteScroll', () => ({
 }));
 vi.mock('@/composables/useTarkovTime', () => ({
   useTarkovTime: () => ({
-    tarkovTime: ref('12:00'),
+    tarkovTime: ref('12:00:00 / 00:00:00'),
   }),
 }));
 vi.mock('@/composables/useTaskDeepLink', () => ({
@@ -281,7 +287,7 @@ vi.mock('vue-i18n', async (importOriginal) => ({
 // Each task view has its own route; keep the mocked route on the view the test picks.
 const TASK_VIEW_PATHS: Record<string, string> = {
   maps: '/tasks/maps',
-  traders: '/tasks/traders',
+  traders: '/traders/tasks',
   graph: '/tasks/graph',
 };
 mockNuxtImport('useRoute', (original) => () => {
@@ -398,17 +404,31 @@ const AppTooltipStub = {
 };
 const defaultGlobalStubs = {
   AppTooltip: AppTooltipStub,
-  TaskCard: {
+  TaskCard: defineComponent({
     name: 'TaskCard',
-    props: ['accentVariant', 'task'],
+    props: { accentVariant: String, task: { type: Object as PropType<Task>, required: true } },
     emits: ['on-task-action'],
-    template: '<div data-testid="task-card" :data-accent="accentVariant">{{ task.id }}</div>',
-  },
+    setup(props) {
+      return useTaskCardExpansion({
+        taskId: () => props.task.id,
+        onMapView: ref(preferencesStoreMock.getTaskPrimaryView === 'maps'),
+        collapseByDefault: () => false,
+        hideTaskRewards: () => false,
+        routeTaskId: () => undefined,
+      });
+    },
+    template:
+      '<button data-testid="task-card" :data-accent="accentVariant" :aria-expanded="taskExpanded" @click="toggleTaskVisibility">{{ task.id }}</button>',
+  }),
   TaskFilterBar: {
     props: ['activeStatusView', 'searchStatusCounts'],
     emits: ['pin-status'],
     template:
       '<div data-testid="task-filter" :data-active-status="activeStatusView"><button data-testid="pin-status" @click="$emit(\'pin-status\', \'locked\')" /></div>',
+  },
+  TraderNextStep: {
+    props: { traderId: String, storyOnly: Boolean },
+    template: '<aside v-if="storyOnly" data-testid="trader-story">{{ traderId }}</aside>',
   },
   TaskEmptyState: {
     props: ['reputationFiltered'],
@@ -487,6 +507,7 @@ describe('tasks page', () => {
     leafletSetFloorSpy.mockReset();
     isGlobalTaskMock.mockImplementation((_task: Task) => false);
     preferencesStoreMock.getTaskPrimaryView = 'all';
+    preferencesStoreMock.getTaskTraderView = 'all';
     preferencesStoreMock.getTaskSecondaryView = 'available';
     preferencesStoreMock.getTaskMapView = 'all';
     preferencesStoreMock.getHideGlobalTasks = false;
@@ -881,6 +902,76 @@ describe('tasks page', () => {
     await toggleButton.trigger('click');
     expect(preferencesStoreMock.setHideCompletedMapObjectives).toHaveBeenCalledWith(false);
   });
+  it('collapses and expands the map task list independently of the map panel', async () => {
+    visibleTasksRef.value = [mapTask, globalTask];
+    preferencesStoreMock.getTaskPrimaryView = 'maps';
+    preferencesStoreMock.getTaskMapView = 'map-1';
+    await mountPage();
+    const toggle = wrapper.get('[data-testid="map-task-expansion"]');
+    expect(toggle.text()).toContain('page.tasks.collapse_all');
+    await toggle.trigger('click');
+    expect(toggle.text()).toContain('page.tasks.expand_all');
+    expect(wrapper.findAll('[data-testid="task-card"][aria-expanded="false"]')).toHaveLength(2);
+    await wrapper.get('[data-testid="task-card"]').trigger('click');
+    expect(toggle.text()).toContain('page.tasks.collapse_all');
+    expect(wrapper.findAll('[data-testid="task-card"][aria-expanded="true"]')).toHaveLength(1);
+    const panel = wrapper.get('[data-testid="map-panel-toggle"]');
+    expect(panel.attributes('aria-expanded')).toBe('true');
+    await panel.trigger('click');
+    expect(panel.attributes('aria-expanded')).toBe('false');
+    await toggle.trigger('click');
+    expect(panel.attributes('aria-expanded')).toBe('false');
+    await toggle.trigger('click');
+    expect(panel.attributes('aria-expanded')).toBe('false');
+    expect(toggle.text()).toContain('page.tasks.collapse_all');
+    expect(wrapper.findAll('[data-testid="task-card"][aria-expanded="true"]')).toHaveLength(2);
+    visibleTasksRef.value = [mapTask];
+    await vi.waitFor(() =>
+      expect(wrapper.find('[data-testid="map-task-expansion"]').exists()).toBe(false)
+    );
+  });
+  it('keeps newly listed cards collapsed until focused or the map changes', async () => {
+    const map = ref('map-1');
+    preferencesStoreMock.getTaskPrimaryView = 'maps';
+    preferencesStoreMock.getTaskMapView = map as unknown as string;
+    visibleTasksRef.value = [mapTask, globalTask];
+    await mountPage();
+    await wrapper.get('[data-testid="map-task-expansion"]').trigger('click');
+    visibleTasksRef.value = [mapTask, globalTask, defaultTask];
+    await vi.waitFor(() => expect(wrapper.findAll('[data-testid="task-card"]')).toHaveLength(3));
+    expect(wrapper.findAll('[data-testid="task-card"][aria-expanded="false"]')).toHaveLength(3);
+    focusedTaskRef.value = defaultTask;
+    await nextTick();
+    expect(
+      wrapper
+        .get('[data-testid="focused-task-section"] [data-testid="task-card"]')
+        .attributes('aria-expanded')
+    ).toBe('true');
+    map.value = 'map-2';
+    await nextTick();
+    expect(wrapper.findAll('[data-testid="task-card"][aria-expanded="true"]')).toHaveLength(3);
+  });
+  it('keeps hidden cards independent of the main map list', async () => {
+    const hidden = ref<string[]>([]);
+    preferencesStoreMock.getHiddenTaskIds = hidden as unknown as string[];
+    preferencesStoreMock.getTaskPrimaryView = 'maps';
+    preferencesStoreMock.getTaskMapView = 'map-1';
+    visibleTasksRef.value = [mapTask, globalTask, defaultTask];
+    await mountPage();
+    const toggle = wrapper.get('[data-testid="map-task-expansion"]');
+    await toggle.trigger('click');
+    hidden.value = [mapTask.id];
+    await nextTick();
+    await wrapper.get('[data-testid="user-hidden-tasks-toggle"]').trigger('click');
+    const card = wrapper.get('[data-testid="user-hidden-tasks-section"] [data-testid="task-card"]');
+    expect(card.attributes('aria-expanded')).toBe('true');
+    await card.trigger('click');
+    await toggle.trigger('click');
+    expect(card.attributes('aria-expanded')).toBe('false');
+    hidden.value = [];
+    await nextTick();
+    expect(wrapper.findAll('[data-testid="task-card"][aria-expanded="true"]')).toHaveLength(3);
+  });
   it('expands the map panel by default on the map view', async () => {
     preferencesStoreMock.getTaskPrimaryView = 'maps';
     preferencesStoreMock.getTaskMapView = 'map-1';
@@ -1080,6 +1171,24 @@ describe('tasks page', () => {
     await flushTransition();
     expect(wrapper.find('[data-testid="map-fullscreen-overlay"]').exists()).toBe(false);
     expect(document.activeElement).toBe(fullscreenToggle.element);
+  });
+  it('keeps both raid times outside the map title when the panel is expanded or collapsed', async () => {
+    preferencesStoreMock.getTaskPrimaryView = 'maps';
+    preferencesStoreMock.getTaskMapView = 'map-1';
+    metadataStoreMock.mapsWithSvg = [{ id: 'map-1', name: 'Map One' }];
+    await mountPage();
+    const title = wrapper.get('[data-testid="map-panel-toggle"]');
+    const checkClock = () => {
+      const clock = wrapper.get('[data-testid="map-raid-clock"]');
+      expect(title.element.contains(clock.element)).toBe(false);
+      expect(clock.isVisible()).toBe(true);
+      expect(clock.text().match(/\d{2}:\d{2}:\d{2}/g)).toEqual(['12:00:00', '00:00:00']);
+    };
+    checkClock();
+    await title.trigger('click');
+    await flushTransition();
+    expect(title.attributes('aria-expanded')).toBe('false');
+    checkClock();
   });
   it('names the map heading after the map and pairs both disclosure controls', async () => {
     preferencesStoreMock.getTaskPrimaryView = 'maps';
@@ -1288,6 +1397,18 @@ describe('tasks page', () => {
     isGlobalTaskMock.mockImplementation((task: Task) => task.id === 'task-global');
     await mountPage();
     expect(wrapper.text()).not.toContain('page.tasks.global_tasks_section');
+  });
+  it('keeps story guidance alongside an available essential task only for the selected trader', async () => {
+    visibleTasksRef.value = [{ ...mapTask, id: 'starter', traderTaskGroup: 0 }];
+    preferencesStoreMock.getTaskPrimaryView = 'traders';
+    preferencesStoreMock.getTaskTraderView = 'therapist';
+    await mountPage();
+    expect(wrapper.get('[data-testid="task-card"]').text()).toBe('starter');
+    expect(wrapper.get('[data-testid="trader-story"]').text()).toBe('therapist');
+    preferencesStoreMock.getTaskSecondaryView = 'completed';
+    await mountPage('/tasks?status=completed');
+    expect(preferencesStoreMock.getTaskSecondaryView).toBe('completed');
+    expect(wrapper.find('[data-testid="trader-story"]').exists()).toBe(false);
   });
   it('sections the trader view like the in-game task list', async () => {
     visibleTasksRef.value = [

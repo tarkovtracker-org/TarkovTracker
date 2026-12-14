@@ -1,5 +1,4 @@
 <script setup lang="ts">
-  import LoginRequiredAlert from '@/components/ui/LoginRequiredAlert.vue';
   import {
     recordDeviceDataRemovalOutcome,
     removeAccountDeviceData,
@@ -427,7 +426,7 @@
   };
 </script>
 <template>
-  <div :class="rootClass">
+  <div v-if="isLoggedIn" :class="rootClass">
     <GenericCard
       icon="mdi-account-circle"
       icon-color="info"
@@ -437,174 +436,166 @@
     >
       <template #content>
         <div class="p-4">
-          <template v-if="!isLoggedIn">
-            <LoginRequiredAlert
-              :title="$t('settings.account_data.login_required_delete')"
-              redirect-path="/settings#account"
-            />
-          </template>
-          <template v-else>
-            <div class="border-surface-700 bg-surface-800/50 mb-6 rounded-lg border p-4">
-              <div class="mb-3 text-base font-bold">
-                {{ $t('settings.account_data.account_info_title') }}
-              </div>
-              <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div>
-                  <div class="mb-2 flex items-center">
-                    <UIcon name="i-mdi-account" class="text-surface-400 mr-2 h-4.5 w-4.5" />
-                    <span class="text-sm">
-                      <span class="text-surface-400">
-                        {{ $t('settings.account_data.username_label') }}:
-                      </span>
-                      <span class="ml-1 font-mono font-medium">{{ maskedUsername }}</span>
+          <div class="border-surface-700 bg-surface-800/50 mb-6 rounded-lg border p-4">
+            <div class="mb-3 text-base font-bold">
+              {{ $t('settings.account_data.account_info_title') }}
+            </div>
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <div class="mb-2 flex items-center">
+                  <UIcon name="i-mdi-account" class="text-surface-400 mr-2 h-4.5 w-4.5" />
+                  <span class="text-sm">
+                    <span class="text-surface-400">
+                      {{ $t('settings.account_data.username_label') }}:
                     </span>
-                    <AppTooltip :text="showUsername ? $t('common.hide') : $t('common.show')">
-                      <UButton
-                        size="xs"
-                        variant="ghost"
-                        :icon="showUsername ? 'i-mdi-eye-off' : 'i-mdi-eye'"
-                        color="neutral"
-                        class="ml-1"
-                        :aria-label="
-                          showUsername
-                            ? $t('settings.account_data.hide_username')
-                            : $t('settings.account_data.show_username')
-                        "
-                        @click="showUsername = !showUsername"
-                      />
-                    </AppTooltip>
-                  </div>
-                  <div class="mb-2 flex items-center">
-                    <UIcon name="i-mdi-email" class="text-surface-400 mr-2 h-4.5 w-4.5" />
-                    <span class="text-sm">
-                      <span class="text-surface-400">
-                        {{ $t('settings.account_data.email_label') }}:
-                      </span>
-                      <span class="ml-1 font-mono font-medium">{{ maskedEmail }}</span>
-                    </span>
-                    <AppTooltip :text="showEmail ? $t('common.hide') : $t('common.show')">
-                      <UButton
-                        size="xs"
-                        variant="ghost"
-                        :icon="showEmail ? 'i-mdi-eye-off' : 'i-mdi-eye'"
-                        color="neutral"
-                        class="ml-1"
-                        :aria-label="
-                          showEmail
-                            ? $t('settings.account_data.hide_email')
-                            : $t('settings.account_data.show_email')
-                        "
-                        @click="showEmail = !showEmail"
-                      />
-                    </AppTooltip>
-                  </div>
+                    <span class="ml-1 font-mono font-medium">{{ maskedUsername }}</span>
+                  </span>
+                  <AppTooltip :text="showUsername ? $t('common.hide') : $t('common.show')">
+                    <UButton
+                      size="xs"
+                      variant="ghost"
+                      :icon="showUsername ? 'i-mdi-eye-off' : 'i-mdi-eye'"
+                      color="neutral"
+                      class="ml-1"
+                      :aria-label="
+                        showUsername
+                          ? $t('settings.account_data.hide_username')
+                          : $t('settings.account_data.show_username')
+                      "
+                      @click="showUsername = !showUsername"
+                    />
+                  </AppTooltip>
                 </div>
-                <div>
-                  <div class="mb-2 flex items-center">
-                    <UIcon name="i-mdi-login" class="text-surface-400 mr-2 h-4.5 w-4.5" />
-                    <span class="flex flex-wrap items-center gap-1 text-sm">
-                      <span class="text-surface-400 mr-1">{{ authMethodLabel }}:</span>
-                      <template v-if="providers.length > 0">
-                        <UBadge
-                          v-for="p in providers"
-                          :key="p"
-                          size="xs"
-                          variant="solid"
-                          :style="getProviderBadgeStyle(p)"
-                          :class="getProviderBadgeClass(p)"
-                        >
-                          <UIcon :name="getProviderIcon(p)" class="mr-1 h-4 w-4" />
-                          {{ getProviderLabel(p) }}
-                        </UBadge>
-                      </template>
-                      <span v-else class="text-surface-500">
-                        {{ $t('common.unknown') }}
-                      </span>
+                <div class="mb-2 flex items-center">
+                  <UIcon name="i-mdi-email" class="text-surface-400 mr-2 h-4.5 w-4.5" />
+                  <span class="text-sm">
+                    <span class="text-surface-400">
+                      {{ $t('settings.account_data.email_label') }}:
                     </span>
-                  </div>
-                  <div class="flex items-center">
-                    <UIcon name="i-mdi-calendar" class="text-surface-400 mr-2 h-4.5 w-4.5" />
-                    <span class="text-sm">
-                      <span class="text-surface-400">
-                        {{ $t('settings.account_data.member_since_label') }}:
-                      </span>
-                      <span class="ml-1 font-medium">
-                        {{ formatDate($supabase.user.createdAt) }}
-                      </span>
-                    </span>
-                  </div>
+                    <span class="ml-1 font-mono font-medium">{{ maskedEmail }}</span>
+                  </span>
+                  <AppTooltip :text="showEmail ? $t('common.hide') : $t('common.show')">
+                    <UButton
+                      size="xs"
+                      variant="ghost"
+                      :icon="showEmail ? 'i-mdi-eye-off' : 'i-mdi-eye'"
+                      color="neutral"
+                      class="ml-1"
+                      :aria-label="
+                        showEmail
+                          ? $t('settings.account_data.hide_email')
+                          : $t('settings.account_data.show_email')
+                      "
+                      @click="showEmail = !showEmail"
+                    />
+                  </AppTooltip>
                 </div>
               </div>
-              <div class="border-surface-700 my-3 border-t"></div>
-              <div class="flex items-center">
-                <UIcon name="i-mdi-identifier" class="text-surface-400 mr-2 h-4.5 w-4.5" />
-                <span class="text-surface-400 mr-2 text-sm">
-                  {{ $t('settings.account_data.account_id_label') }}:
-                </span>
-                <code class="bg-surface-700 rounded px-2 py-1 text-xs">{{ maskedAccountId }}</code>
-                <AppTooltip :text="showAccountId ? $t('common.hide') : $t('common.show')">
-                  <UButton
-                    size="xs"
-                    variant="ghost"
-                    :icon="showAccountId ? 'i-mdi-eye-off' : 'i-mdi-eye'"
-                    color="neutral"
-                    class="ml-1"
-                    :aria-label="
-                      showAccountId
-                        ? $t('settings.account_data.hide_account_id')
-                        : $t('settings.account_data.show_account_id')
-                    "
-                    @click="showAccountId = !showAccountId"
-                  />
-                </AppTooltip>
-                <AppTooltip
-                  :text="
+              <div>
+                <div class="mb-2 flex items-center">
+                  <UIcon name="i-mdi-login" class="text-surface-400 mr-2 h-4.5 w-4.5" />
+                  <span class="flex flex-wrap items-center gap-1 text-sm">
+                    <span class="text-surface-400 mr-1">{{ authMethodLabel }}:</span>
+                    <template v-if="providers.length > 0">
+                      <UBadge
+                        v-for="p in providers"
+                        :key="p"
+                        size="xs"
+                        variant="solid"
+                        :style="getProviderBadgeStyle(p)"
+                        :class="getProviderBadgeClass(p)"
+                      >
+                        <UIcon :name="getProviderIcon(p)" class="mr-1 h-4 w-4" />
+                        {{ getProviderLabel(p) }}
+                      </UBadge>
+                    </template>
+                    <span v-else class="text-surface-500">
+                      {{ $t('common.unknown') }}
+                    </span>
+                  </span>
+                </div>
+                <div class="flex items-center">
+                  <UIcon name="i-mdi-calendar" class="text-surface-400 mr-2 h-4.5 w-4.5" />
+                  <span class="text-sm">
+                    <span class="text-surface-400">
+                      {{ $t('settings.account_data.member_since_label') }}:
+                    </span>
+                    <span class="ml-1 font-medium">
+                      {{ formatDate($supabase.user.createdAt) }}
+                    </span>
+                  </span>
+                </div>
+              </div>
+            </div>
+            <div class="border-surface-700 my-3 border-t"></div>
+            <div class="flex items-center">
+              <UIcon name="i-mdi-identifier" class="text-surface-400 mr-2 h-4.5 w-4.5" />
+              <span class="text-surface-400 mr-2 text-sm">
+                {{ $t('settings.account_data.account_id_label') }}:
+              </span>
+              <code class="bg-surface-700 rounded px-2 py-1 text-xs">{{ maskedAccountId }}</code>
+              <AppTooltip :text="showAccountId ? $t('common.hide') : $t('common.show')">
+                <UButton
+                  size="xs"
+                  variant="ghost"
+                  :icon="showAccountId ? 'i-mdi-eye-off' : 'i-mdi-eye'"
+                  color="neutral"
+                  class="ml-1"
+                  :aria-label="
+                    showAccountId
+                      ? $t('settings.account_data.hide_account_id')
+                      : $t('settings.account_data.show_account_id')
+                  "
+                  @click="showAccountId = !showAccountId"
+                />
+              </AppTooltip>
+              <AppTooltip
+                :text="
+                  accountIdCopied
+                    ? $t('settings.account_data.account_id_copied')
+                    : $t('settings.account_data.copy_account_id')
+                "
+              >
+                <UButton
+                  size="xs"
+                  variant="ghost"
+                  :icon="accountIdCopied ? 'i-mdi-check' : 'i-mdi-content-copy'"
+                  :color="accountIdCopied ? 'success' : 'primary'"
+                  class="ml-1"
+                  :aria-label="
                     accountIdCopied
                       ? $t('settings.account_data.account_id_copied')
                       : $t('settings.account_data.copy_account_id')
                   "
-                >
-                  <UButton
-                    size="xs"
-                    variant="ghost"
-                    :icon="accountIdCopied ? 'i-mdi-check' : 'i-mdi-content-copy'"
-                    :color="accountIdCopied ? 'success' : 'primary'"
-                    class="ml-1"
-                    :aria-label="
-                      accountIdCopied
-                        ? $t('settings.account_data.account_id_copied')
-                        : $t('settings.account_data.copy_account_id')
-                    "
-                    @click="copyAccountId"
-                  />
-                </AppTooltip>
+                  @click="copyAccountId"
+                />
+              </AppTooltip>
+            </div>
+          </div>
+          <div class="border-error-500/25 bg-error-950/15 mt-6 space-y-4 rounded-lg border p-4">
+            <div class="flex items-start gap-2">
+              <UIcon name="i-mdi-account-remove" class="text-error-400 mt-0.5 h-4 w-4 shrink-0" />
+              <div class="space-y-0.5">
+                <p class="text-error-300 text-sm font-semibold">
+                  {{ $t('settings.account_data.account_deletion_title') }}
+                </p>
               </div>
             </div>
-            <div class="border-error-500/25 bg-error-950/15 mt-6 space-y-4 rounded-lg border p-4">
-              <div class="flex items-start gap-2">
-                <UIcon name="i-mdi-account-remove" class="text-error-400 mt-0.5 h-4 w-4 shrink-0" />
-                <div class="space-y-0.5">
-                  <p class="text-error-300 text-sm font-semibold">
-                    {{ $t('settings.account_data.account_deletion_title') }}
-                  </p>
-                </div>
-              </div>
-              <div class="flex justify-center">
-                <UButton
-                  color="error"
-                  variant="solid"
-                  size="lg"
-                  icon="i-mdi-delete-forever"
-                  :loading="isDeleting"
-                  :disabled="isDeleting"
-                  class="px-6 py-3 font-semibold shadow-lg transition-all hover:scale-105 hover:shadow-xl"
-                  @click="openDeletionConfirmation"
-                >
-                  {{ $t('settings.account.begin_deletion') }}
-                </UButton>
-              </div>
+            <div class="flex justify-center">
+              <UButton
+                color="error"
+                variant="solid"
+                size="lg"
+                icon="i-mdi-delete-forever"
+                :loading="isDeleting"
+                :disabled="isDeleting"
+                class="px-6 py-3 font-semibold shadow-lg transition-all hover:scale-105 hover:shadow-xl"
+                @click="openDeletionConfirmation"
+              >
+                {{ $t('settings.account.begin_deletion') }}
+              </UButton>
             </div>
-          </template>
+          </div>
         </div>
       </template>
     </GenericCard>

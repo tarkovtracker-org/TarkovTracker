@@ -126,6 +126,13 @@
         </NuxtLink>
       </div>
     </div>
+    <template v-if="appStore.winterEnabled">
+      <div
+        aria-hidden="true"
+        class="pointer-events-none absolute inset-x-0 top-full h-32 bg-linear-to-b from-sky-400/8 to-transparent print:hidden"
+      />
+      <WinterLights />
+    </template>
     <SignOutConfirmModal v-if="isLoggedIn" />
   </header>
 </template>
@@ -134,6 +141,7 @@
   import { useKeybinds } from '@/composables/useKeybinds';
   import { useLocaleSwitch } from '@/composables/useLocaleSwitch';
   import { useProgressSaveStatus } from '@/composables/useProgressSaveStatus';
+  import { useSharedBreakpoints } from '@/composables/useSharedBreakpoints';
   import { useSupporter } from '@/composables/useSupporter';
   import AppSearch from '@/features/omnibar/AppSearch.vue';
   import AppBarActivityButton from '@/shell/AppBarActivityButton.vue';
@@ -142,6 +150,7 @@
   import AppBarPreferences from '@/shell/AppBarPreferences.vue';
   import AppBarSupporter from '@/shell/AppBarSupporter.vue';
   import ProgressStorageIndicator from '@/shell/ProgressStorageIndicator.vue';
+  import WinterLights from '@/shell/WinterLights.vue';
   import { useActivityLogStore } from '@/stores/useActivityLogStore';
   import { useAppStore } from '@/stores/useApp';
   import { useMetadataStore } from '@/stores/useMetadata';
@@ -149,7 +158,6 @@
   import { useTarkovStore } from '@/stores/useTarkov';
   import { GAME_MODES } from '@/utils/constants';
   import { DEFAULT_KEYBINDS } from '@/utils/keybinds';
-  import { SHELL_DESKTOP_BREAKPOINT_PX } from '@/utils/shellConfig';
   const COMPACT_UTILITIES_BREAKPOINT_PX = 440;
   const { t, te } = useI18n({ useScope: 'global' });
   type Panel = 'activity' | 'help' | 'log-sync' | 'preferences' | 'support' | 'sync';
@@ -247,9 +255,9 @@
     overflowMenu.value?.clearPending();
   });
   const avatarSrc = computed(() => {
-    return preferencesStore.getStreamerMode || !$supabase.user.photoURL
+    return preferencesStore.getStreamerMode || !$supabase.user.avatarUrl
       ? '/img/default-avatar.svg'
-      : $supabase.user.photoURL;
+      : $supabase.user.avatarUrl;
   });
   const avatarFailed = ref(false);
   const effectiveAvatarSrc = computed(() =>
@@ -273,15 +281,15 @@
   });
   const { width } = useWindowSize();
   const compactUtilities = computed(() => width.value < COMPACT_UTILITIES_BREAKPOINT_PX);
-  const mdAndDown = computed(() => width.value < SHELL_DESKTOP_BREAKPOINT_PX);
+  const { belowMd } = useSharedBreakpoints();
   const isDrawerCollapsed = computed(() => {
-    if (mdAndDown.value) {
+    if (belowMd.value) {
       return !appStore.mobileDrawerExpanded;
     }
     return appStore.drawerRail;
   });
   const drawerToggleIcon = computed(() => {
-    if (mdAndDown.value) return 'i-lucide-menu';
+    if (belowMd.value) return 'i-lucide-menu';
     return isDrawerCollapsed.value ? 'i-lucide-panel-left-open' : 'i-lucide-panel-left-close';
   });
   const { pending: localeSwitchPending, error: dataError } = useLocaleSwitch();
@@ -306,7 +314,7 @@
     return null;
   });
   function handleKeydown(event: KeyboardEvent) {
-    if (event.key === 'Escape' && appStore.mobileDrawerExpanded && mdAndDown.value) {
+    if (event.key === 'Escape' && appStore.mobileDrawerExpanded && belowMd.value) {
       event.preventDefault();
       appStore.setMobileDrawerExpanded(false);
     }
@@ -318,7 +326,7 @@
     document.removeEventListener('keydown', handleKeydown);
   });
   function changeNavigationDrawer() {
-    if (mdAndDown.value) {
+    if (belowMd.value) {
       appStore.toggleMobileDrawerExpanded();
     } else {
       appStore.toggleDrawerRail();

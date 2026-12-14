@@ -2,81 +2,91 @@
   <div class="px-3 py-6 sm:px-6">
     <div class="mx-auto max-w-350">
       <div class="mx-auto max-w-290 space-y-4 lg:space-y-0">
-        <PageHeader
-          :title="$t('common.settings')"
-          :description="$t('settings.page_description')"
-          class="pb-4"
-        />
-        <UTabs
-          id="settings-tabs"
-          :items="settingsTabItems"
-          :model-value="activeTab"
-          :content="false"
-          color="neutral"
-          variant="link"
-          class="lg:hidden"
-          :ui="mobileTabsUi"
-          @update:model-value="onTabChange"
-        />
+        <PageHeader :title="$t('common.settings')" class="lg:pb-4" />
         <div
           class="lg:grid lg:grid-cols-[13rem_minmax(0,1fr)] lg:items-start lg:gap-5 xl:grid-cols-[13.5rem_minmax(0,1fr)] xl:gap-6"
         >
-          <aside class="hidden lg:block">
-            <div class="sticky top-24">
-              <nav
-                class="bg-surface-900/85 border-line-subtle w-full rounded-xl border p-1.5 shadow-sm"
-                :aria-label="$t('common.settings')"
+          <aside
+            class="bg-surface-950 sticky top-(--shell-bar-h) z-(--z-sticky) mb-3 flex min-w-0 items-center gap-2 py-1.5 lg:top-18 lg:mb-0 lg:block lg:max-h-[calc(100dvh-5.5rem)] lg:space-y-3 lg:overflow-y-auto lg:bg-transparent lg:p-0.5"
+          >
+            <SettingsFinder :tabs="settingsTabItems" @select="jumpToSetting" />
+            <UTabs
+              id="settings-tabs"
+              :items="settingsTabItems"
+              :model-value="activeTab"
+              :content="false"
+              color="neutral"
+              variant="link"
+              class="min-w-0 flex-1 lg:hidden"
+              :ui="mobileTabsUi"
+              @update:model-value="onTabChange"
+            />
+            <div
+              role="tablist"
+              aria-orientation="vertical"
+              class="bg-surface-900/85 border-line-subtle hidden w-full rounded-xl border p-1.5 shadow-sm lg:block"
+              :aria-label="$t('common.settings')"
+            >
+              <div
+                v-for="(group, groupIndex) in settingsTabGroups"
+                :key="group.label"
+                :class="groupIndex > 0 ? 'border-surface-700/70 mt-2 border-t pt-2' : ''"
               >
-                <div
-                  v-for="(group, groupIndex) in settingsTabGroups"
-                  :key="group.label"
-                  :class="groupIndex > 0 ? 'border-surface-700/70 mt-2 border-t pt-2' : ''"
+                <p
+                  aria-hidden="true"
+                  class="text-surface-400 px-3 py-1.5 text-xs font-semibold uppercase"
                 >
-                  <p class="text-surface-500 px-3 py-1.5 text-xs font-semibold uppercase">
-                    {{ group.label }}
-                  </p>
-                  <div class="space-y-1">
-                    <button
-                      v-for="item in group.items"
-                      :key="item.value"
-                      type="button"
-                      :data-testid="`desktop-tab-${item.value}`"
-                      class="focus-visible:ring-primary-500/60 flex min-h-11 w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none"
-                      :class="
-                        activeTab === item.value
-                          ? 'bg-surface-800 light:text-surface-50 light:ring-surface-600/40 text-white shadow-sm ring-1 ring-white/10'
-                          : 'text-surface-300 hover:bg-surface-800/80 hover:text-surface-100'
-                      "
-                      :aria-current="activeTab === item.value ? 'page' : undefined"
-                      @click="onTabChange(item.value)"
-                    >
-                      <UIcon :name="item.icon" class="h-4 w-4 shrink-0" />
-                      <span class="truncate">{{ item.label }}</span>
-                    </button>
-                  </div>
+                  {{ group.label }}
+                </p>
+                <div class="space-y-1">
+                  <button
+                    v-for="item in group.items"
+                    :key="item.value"
+                    type="button"
+                    :data-testid="`desktop-tab-${item.value}`"
+                    class="focus-visible:ring-primary-500/60 flex min-h-11 w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none"
+                    :class="
+                      activeTab === item.value
+                        ? 'bg-primary-500/15 text-primary-300 light:text-primary-800 font-semibold'
+                        : 'text-surface-300 hover:bg-surface-800/80 hover:text-surface-100'
+                    "
+                    role="tab"
+                    :aria-controls="mountedPanelId(item.value)"
+                    :aria-selected="activeTab === item.value"
+                    :tabindex="desktopTabIndex(item.value)"
+                    :aria-current="activeTab === item.value ? 'page' : undefined"
+                    @keydown.up.prevent="moveDesktopTab($event, -1)"
+                    @keydown.down.prevent="moveDesktopTab($event, 1)"
+                    @keydown.home.prevent="moveDesktopTab($event, 'first')"
+                    @keydown.end.prevent="moveDesktopTab($event, 'last')"
+                    @click="onTabChange(item.value)"
+                  >
+                    <UIcon :name="item.icon" class="h-4 w-4 shrink-0" />
+                    <span class="wrap-anywhere">{{ item.label }}</span>
+                  </button>
                 </div>
-              </nav>
+              </div>
             </div>
           </aside>
-          <div class="min-w-0">
-            <!-- Mobile offsets protect the tab strip during Nuxt's own panel hash scrolling. -->
+          <div class="isolate min-w-0">
+            <!-- Leave room for the fixed app bar and sticky mobile navigation. -->
             <section
               v-if="visitedTabs.progression"
               v-show="activeTab === 'progression'"
               id="progression"
-              class="scroll-mt-40 space-y-4 lg:scroll-mt-24"
+              class="scroll-mt-32 space-y-4 lg:scroll-mt-24"
               role="tabpanel"
               :aria-label="$t('settings.tabs.progression')"
             >
               <DisplayNameCard />
               <SkillsCard />
-              <ResetProgressCard />
+              <ResetProgressCard id="reset-progress" class="scroll-mt-32 lg:scroll-mt-24" />
             </section>
             <section
               v-if="visitedTabs.prestige && showPrestigeTab"
               v-show="activeTab === 'prestige'"
               id="prestige"
-              class="scroll-mt-40 space-y-4 lg:scroll-mt-24"
+              class="scroll-mt-32 space-y-4 lg:scroll-mt-24"
               role="tabpanel"
               :aria-label="$t('common.prestige')"
             >
@@ -86,14 +96,14 @@
               v-if="visitedTabs.preferences"
               v-show="activeTab === 'preferences'"
               id="preferences"
-              class="scroll-mt-40 space-y-4 lg:scroll-mt-24"
+              class="scroll-mt-32 space-y-4 lg:scroll-mt-24"
               role="tabpanel"
               :aria-label="$t('common.preferences')"
             >
               <AppPreferencesCard />
-              <TaskDisplayCard />
-              <MapSettingsCard />
-              <div id="keybinds" class="scroll-mt-24">
+              <TaskDisplayCard id="task-display" class="scroll-mt-32 lg:scroll-mt-24" />
+              <MapSettingsCard id="map-settings" class="scroll-mt-32 lg:scroll-mt-24" />
+              <div id="keybinds" class="scroll-mt-32 lg:scroll-mt-24">
                 <KeybindsCard />
               </div>
             </section>
@@ -101,31 +111,28 @@
               v-if="visitedTabs.account"
               v-show="activeTab === 'account'"
               id="account"
-              class="scroll-mt-40 space-y-4 lg:scroll-mt-24"
+              class="scroll-mt-32 space-y-4 lg:scroll-mt-24"
               role="tabpanel"
               :aria-label="$t('common.account')"
             >
-              <ProfileSharingCard />
-              <DiscordLinkCard />
-              <DeviceDataCard />
-              <AccountDeletionCard />
+              <SettingsAccountPanel />
             </section>
             <section
               v-if="visitedTabs.imports"
               v-show="activeTab === 'imports'"
               id="imports"
-              class="scroll-mt-40 space-y-4 lg:scroll-mt-24"
+              class="scroll-mt-32 space-y-4 lg:scroll-mt-24"
               role="tabpanel"
               :aria-label="$t('settings.tabs.imports')"
             >
               <DataManagementCard view="imports" :session="dataManagementSession" />
-              <RaidPositionSettingsCard />
+              <RaidPositionSettingsCard id="raid-position" class="scroll-mt-32 lg:scroll-mt-24" />
             </section>
             <section
               v-if="visitedTabs['backup-restore']"
               v-show="activeTab === 'backup-restore'"
               id="backup-restore"
-              class="scroll-mt-40 space-y-4 lg:scroll-mt-24"
+              class="scroll-mt-32 space-y-4 lg:scroll-mt-24"
               role="tabpanel"
               :aria-label="$t('common.backup_restore')"
             >
@@ -135,7 +142,7 @@
               v-if="visitedTabs.api"
               v-show="activeTab === 'api'"
               id="api"
-              class="scroll-mt-40 space-y-4 lg:scroll-mt-24"
+              class="scroll-mt-32 space-y-4 lg:scroll-mt-24"
               role="tabpanel"
               :aria-label="$t('common.api')"
             >
@@ -145,7 +152,7 @@
               v-if="visitedTabs['streamer-tools']"
               v-show="activeTab === 'streamer-tools'"
               id="streamer-tools"
-              class="scroll-mt-40 space-y-4 lg:scroll-mt-24"
+              class="scroll-mt-32 space-y-4 lg:scroll-mt-24"
               role="tabpanel"
               :aria-label="$t('common.streamer_tools')"
             >
@@ -159,19 +166,17 @@
 </template>
 <script setup lang="ts">
   import PageHeader from '@/components/ui/PageHeader.vue';
-  import AccountDeletionCard from '@/features/settings/AccountDeletionCard.vue';
   import ApiTokensCard from '@/features/settings/ApiTokensCard.vue';
   import AppPreferencesCard from '@/features/settings/AppPreferencesCard.vue';
   import DataManagementCard from '@/features/settings/DataManagementCard.vue';
-  import DeviceDataCard from '@/features/settings/DeviceDataCard.vue';
-  import DiscordLinkCard from '@/features/settings/DiscordLinkCard.vue';
   import DisplayNameCard from '@/features/settings/DisplayNameCard.vue';
   import KeybindsCard from '@/features/settings/KeybindsCard.vue';
   import MapSettingsCard from '@/features/settings/MapSettingsCard.vue';
   import PrestigeCard from '@/features/settings/PrestigeCard.vue';
-  import ProfileSharingCard from '@/features/settings/ProfileSharingCard.vue';
   import RaidPositionSettingsCard from '@/features/settings/RaidPositionSettingsCard.vue';
   import ResetProgressCard from '@/features/settings/ResetProgressCard.vue';
+  import SettingsAccountPanel from '@/features/settings/SettingsAccountPanel.vue';
+  import SettingsFinder from '@/features/settings/SettingsFinder.vue';
   import SkillsCard from '@/features/settings/SkillsCard.vue';
   import TaskDisplayCard from '@/features/settings/TaskDisplayCard.vue';
   import { useDataManagementSession } from '@/features/settings/useDataManagementSession';
@@ -180,10 +185,9 @@
   import { GAME_MODES } from '@/utils/constants';
   import type { TabsProps } from '@nuxt/ui';
   definePageMeta({
+    usesWindowScroll: true,
     alias: ['/progression', '/prestige', '/preferences'],
   });
-  // Nuxt's hash scroll uses `auto`, which otherwise inherits the document's smooth scrolling.
-  useHead({ htmlAttrs: { class: 'no-smooth-scroll' } });
   const { t } = useI18n({ useScope: 'global' });
   const route = useRoute();
   const router = useRouter();
@@ -225,6 +229,11 @@
   };
   const nestedTabHashes: Record<string, SettingsTabId> = {
     '#skills': 'progression',
+    '#reset-progress': 'progression',
+    '#task-display': 'preferences',
+    '#map-settings': 'preferences',
+    '#eft-logs': 'imports',
+    '#raid-position': 'imports',
     '#keybinds': 'preferences',
   };
   const legacyTabHashes: Record<string, SettingsTabId> = {
@@ -309,10 +318,8 @@
       }))
   );
   const settingsTabGroupDefinitions = [
-    ['game_progress', ['progression', 'prestige']],
-    ['app', ['preferences']],
-    ['data', ['imports', 'backup-restore']],
-    ['account', ['account']],
+    ['game_app', ['progression', 'prestige', 'preferences']],
+    ['data_account', ['imports', 'backup-restore', 'account']],
     ['tools_integrations', ['api', 'streamer-tools']],
   ] as const;
   const settingsTabGroups = computed(() =>
@@ -334,40 +341,12 @@
     'streamer-tools': false,
   });
   const mobileTabsUi: TabsProps['ui'] = {
-    root: 'w-full',
-    list: 'bg-surface-900 flex w-full gap-1 overflow-x-auto rounded-xl border border-line p-2 shadow-sm',
+    root: 'min-w-0',
+    list: 'bg-surface-900 flex w-full gap-1 overflow-x-auto rounded-lg border border-line p-1',
     indicator: 'hidden',
     trigger:
-      'text-surface-300 data-[state=active]:bg-surface-800 data-[state=active]:text-white light:data-[state=active]:text-surface-50 flex shrink-0 scroll-mx-2 scroll-mt-24 items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium whitespace-nowrap transition-colors',
-    leadingIcon: 'h-4 w-4',
-  };
-  const resolveScrollTarget = (targetId: string): Element | null => {
-    if (isSettingsTabId(targetId)) {
-      const mobileTab = document.querySelector('#settings-tabs [role="tab"][data-state="active"]');
-      // Keep the mobile navigation above the panel visible below the fixed app bar.
-      if (mobileTab?.getClientRects().length) {
-        return mobileTab;
-      }
-    }
-    return document.getElementById(targetId);
-  };
-  const scrollTarget = (element: Element, hash: string) => {
-    const isTab = element.getAttribute('role') === 'tab';
-    const options: ScrollIntoViewOptions = {
-      behavior: 'instant',
-      block: 'start',
-      inline: 'nearest',
-    };
-    element.scrollIntoView(options);
-    if (!isTab) {
-      return;
-    }
-    // Keep the mobile tab visible after Nuxt scrolls to the panel.
-    requestAnimationFrame(() => {
-      if (hash === route.hash && element.isConnected) {
-        element.scrollIntoView(options);
-      }
-    });
+      'text-surface-300 data-[state=active]:bg-surface-800 data-[state=active]:text-white light:data-[state=active]:text-surface-50 flex shrink-0 scroll-mx-1 items-center gap-2 rounded-md px-2 py-2 text-sm font-medium whitespace-nowrap transition-colors',
+    leadingIcon: 'hidden sm:block h-4 w-4',
   };
   const scrollToHashTarget = async (hash: string) => {
     if (!import.meta.client) {
@@ -378,10 +357,15 @@
       return;
     }
     const targetId = hashTargetIds[hash] ?? hash.replace(/^#/, '');
-    const targetElement = resolveScrollTarget(targetId);
-    if (targetElement) {
-      scrollTarget(targetElement, hash);
+    // An active import can temporarily replace a card with a status message.
+    const target = document.getElementById(targetId) ?? document.getElementById(activeTab.value);
+    target?.scrollIntoView({ behavior: 'instant', block: 'start', inline: 'nearest' });
+    // Center the label so fractional font widths cannot clip its focus outline.
+    const tab = document.querySelector('#settings-tabs [role="tab"][data-state="active"]');
+    if (tab?.getClientRects().length) {
+      tab.scrollIntoView({ behavior: 'instant', block: 'nearest', inline: 'center' });
     }
+    return target;
   };
   const hiddenPrestigeTarget = (
     path: string,
@@ -413,6 +397,31 @@
       }
     }
   };
+  const jumpToSetting = async (target: string) => {
+    const hash = '#' + target;
+    const tab = resolveTabFromHash(hash);
+    if (!tab) return;
+    activeTab.value = canonicalizeTab(tab);
+    await replaceTabHash(hash);
+    const element = await scrollToHashTarget(hash);
+    if (!element) return;
+    element.tabIndex = -1;
+    element.focus({ preventScroll: true });
+  };
+  const mountedPanelId = (tab: SettingsTabId) => (visitedTabs[tab] ? tab : undefined);
+  const desktopTabIndex = (tab: SettingsTabId) => (activeTab.value === tab ? 0 : -1);
+  const edgeIndex = { first: 0, last: -1 } as const;
+  const moveDesktopTab = (event: KeyboardEvent, step: -1 | 1 | 'first' | 'last') => {
+    const current = event.currentTarget as HTMLButtonElement;
+    const list = current.closest('[role="tablist"]');
+    if (!list) return;
+    const tabs = Array.from(list.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
+    const index =
+      typeof step === 'number' ? (tabs.indexOf(current) + step) % tabs.length : edgeIndex[step];
+    const tab = tabs.at(index);
+    tab?.focus();
+    tab?.click();
+  };
   const onTabChange = (value: string | number) => {
     if (!isSettingsTabId(value)) {
       return;
@@ -422,8 +431,10 @@
     // An earlier tab's replace can still be in flight and would land after this selection,
     // so only skip when the route already matches and nothing is pending. Replacing with the
     // current hash supersedes (cancels) the in-flight navigation.
-    if (route.hash === nextHash && pendingTabHash === null) {
-      return;
+    if (route.hash === nextHash) {
+      // A cancelled switch leaves the hash unchanged, so the route watcher will not run.
+      void scrollToHashTarget(nextHash);
+      if (pendingTabHash === null) return;
     }
     void replaceTabHash(nextHash);
   };

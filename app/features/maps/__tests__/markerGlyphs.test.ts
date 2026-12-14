@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   createMapPinElement,
+  dimOffFloorPin,
   getExtractGlyphKind,
   MAP_MARKER_GLYPH_COLOR_KEYS,
   MAP_MARKER_GLYPH_PATHS,
@@ -45,6 +46,20 @@ describe('markerGlyphs', () => {
     expect(label?.textContent).toBe('Transit to <Reserve>');
     expect(label?.classList).toContain('border-dashed');
     expect(pin.querySelector('reserve')).toBeNull();
+  });
+  it('shows all names only for pins whose name is new information on this floor', () => {
+    const SHOWS_WITH_ALL_NAMES = 'in-[.map-names-visible]:block';
+    const labelOf = (pin: HTMLElement) => pin.querySelector('.map-pin-label')!.classList;
+    const extractPin = createMapPinElement('pmc', '#2ba86a', 'Crossroads');
+    expect(labelOf(extractPin)).toContain(SHOWS_WITH_ALL_NAMES);
+    // Every spawn pin reads "PMC Spawn", so repeating it adds clutter, not information.
+    const spawnPin = createMapPinElement('spawn', '#2280c3', 'PMC Spawn');
+    expect(labelOf(spawnPin)).not.toContain(SHOWS_WITH_ALL_NAMES);
+    expect(labelOf(spawnPin)).toContain('group-hover/pin:block');
+    // Pins on other floors keep their names for hover and tap.
+    dimOffFloorPin(extractPin);
+    expect(labelOf(extractPin)).not.toContain(SHOWS_WITH_ALL_NAMES);
+    expect(labelOf(extractPin)).toContain('group-[.is-open]/pin:block');
   });
   it('ignores inherited property names when classifying factions', () => {
     const odd = { id: 'x', name: 'Odd', faction: 'toString' } as unknown as MapExtract;

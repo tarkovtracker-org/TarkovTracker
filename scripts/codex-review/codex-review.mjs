@@ -5,8 +5,9 @@ import { isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs as parseOptions } from 'node:util';
 import { acquireLock, releaseLock } from './codex-review-lock.mjs';
-import { classifyState, evidenceShas } from './codex-review-state.mjs';
 import { collapseReviewCommands } from './codex-review-collapse.mjs';
+import { applyRequestDispositions } from './codex-review-disposition.mjs';
+import { classifyState, evidenceShas } from './codex-review-state.mjs';
 export { classifyState } from './codex-review-state.mjs';
 const SCRIPT_PATH = fileURLToPath(import.meta.url);
 const POLL_INTERVAL_MS = 30_000;
@@ -80,7 +81,10 @@ function fetchState(context) {
     retryUnavailable: Boolean(context.request && context.retryUnavailable),
   };
   if (context.collapseRequests) collapseReviewCommands(context, inputs);
-  return classifyState(inputs, serverTime);
+  const resolvedInputs = applyRequestDispositions(context, inputs);
+  context.retireRequest = null;
+  context.requestSha = null;
+  return classifyState(resolvedInputs, serverTime);
 }
 function baseOf(pull) {
   return pull.base ?? {};
@@ -90,12 +94,22 @@ function baseChanged(pull, refreshed) {
   const refreshedBase = baseOf(refreshed);
   return originalBase.ref !== refreshedBase.ref || originalBase.sha !== refreshedBase.sha;
 }
+function headRefOf(pull) {
+  return pull.head?.ref ?? '';
+}
 function changedSnapshot(pull, refreshed) {
   if (headOf(pull) !== headOf(refreshed)) {
     return {
       status: 'unknown',
       headSha: headOf(refreshed),
       reason: 'PR head changed while collecting review evidence; inspect the new revision',
+    };
+  }
+  if (headRefOf(pull) !== headRefOf(refreshed)) {
+    return {
+      status: 'unknown',
+      headSha: headOf(refreshed),
+      reason: 'PR head branch changed while collecting review evidence; inspect the new branch',
     };
   }
   if (baseChanged(pull, refreshed)) {
@@ -151,7 +165,42 @@ function persistIntent(directory, repo, pr, sha, createdAt, requestedAt = null) 
   return path;
 }
 function usage() {
-  return 'Usage: node scripts/codex-review/codex-review.mjs PR [--repo owner/name] [--request] [--retry-unavailable] [--collapse-requests] [--wait-seconds N]';
+  return 'Usage: node scripts/codex-review/codex-review.mjs PR [--repo owner/name] [--request] [--retry-unavailable] [--collapse-requests] [--wait-seconds N] [--retire-request COMMENT_ID --request-sha SHA]';
+}
+function parsePositiveSafeId(raw) {
+  if (!/^[1-9]\d*$/.test(raw)) {
+    throw new Error('Historical disposition comment ID must be a positive integer');
+  }
+  const value = Number(raw);
+  if (!Number.isSafeInteger(value)) {
+    throw new Error('Historical disposition comment ID must be a positive safe integer');
+  }
+  return value;
+}
+function parseFullSha(raw) {
+  const sha = raw.toLowerCase();
+  if (!/^[0-9a-f]{40}$/.test(sha)) {
+    throw new Error('Historical disposition needs a full 40-character SHA');
+  }
+  return sha;
+}
+function dispositionOptions(values) {
+  const retireRaw = values['retire-request'];
+  const shaRaw = values['request-sha'];
+  if (retireRaw === undefined && shaRaw === undefined) {
+    return { retireRequest: null, requestSha: null };
+  }
+  validateDispositionFlags(retireRaw, shaRaw, values.request);
+  return {
+    retireRequest: parsePositiveSafeId(retireRaw),
+    requestSha: parseFullSha(shaRaw),
+  };
+}
+function validateDispositionFlags(retireRaw, shaRaw, requestFlag) {
+  if (!retireRaw || !shaRaw) {
+    throw new Error('Historical disposition requires both --retire-request and --request-sha');
+  }
+  if (requestFlag) throw new Error('Historical disposition cannot post a review');
 }
 function validateWait(waitSeconds) {
   if (!Number.isSafeInteger(waitSeconds) || waitSeconds < 0 || waitSeconds > 3600) {
@@ -177,6 +226,8 @@ export function parseArgs(argv) {
       'retry-unavailable': { type: 'boolean', default: false },
       'collapse-requests': { type: 'boolean', default: false },
       'wait-seconds': { type: 'string', default: '0' },
+      'retire-request': { type: 'string' },
+      'request-sha': { type: 'string' },
     },
   });
   const waitSeconds = Number(values['wait-seconds']);
@@ -191,6 +242,7 @@ export function parseArgs(argv) {
     repo: values.repo ?? null,
     waitSeconds,
     pr: validatePr(positionals),
+    ...dispositionOptions(values),
   };
 }
 function commandRepo(runGh) {

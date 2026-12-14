@@ -4,6 +4,42 @@ const origin = new URL(process.env.PREVIEW_URL).origin;
 test.beforeEach(async ({ page, request }) => {
   await protectPreviewBrowser(page, request, origin);
 });
+// Read the painted track in sRGB regardless of whether its token uses HSL, OKLCH or color-mix.
+async function switchTone(control) {
+  const [red, green, blue, alpha] = await control.evaluate((element) => {
+    const context = document.createElement('canvas').getContext('2d');
+    context.fillStyle = getComputedStyle(element).backgroundColor;
+    context.fillRect(0, 0, 1, 1);
+    return Array.from(context.getImageData(0, 0, 1, 1).data);
+  });
+  expect(alpha).toBe(255);
+  if (Math.max(red, green, blue) - Math.min(red, green, blue) < 20) return 'gray';
+  if (green > Math.max(red, blue)) return 'green';
+  if (red > Math.max(green, blue) + 40) return 'red';
+  return 'other';
+}
+test('task card switches distinguish on, off and unavailable in both themes', async ({ page }) => {
+  await page.goto(`${origin}/settings#task-display`);
+  const rewards = page.getByTestId('settings-task-setting-rewards').getByRole('switch');
+  const privacy = page.locator('[role="switch"][aria-labelledby="settings-privacy-mode-label"]');
+  await expect(privacy).toBeDisabled();
+  for (const theme of ['dark', 'light']) {
+    await page
+      .locator(`input[name="theme-mode-selection"][value="${theme}"]`)
+      .locator('..')
+      .click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+    await expect.poll(() => switchTone(privacy)).toBe('gray');
+    await expect(rewards).toHaveAttribute('aria-checked', 'true');
+    await expect.poll(() => switchTone(rewards)).toBe('green');
+    await rewards.click();
+    await expect(rewards).toHaveAttribute('aria-checked', 'false');
+    await expect.poll(() => switchTone(rewards)).toBe('red');
+    await rewards.press('Space');
+    await expect(rewards).toHaveAttribute('aria-checked', 'true');
+    await expect.poll(() => switchTone(rewards)).toBe('green');
+  }
+});
 async function expectPointerTarget(control) {
   await control.evaluate((element) => element.scrollIntoView({ block: 'center' }));
   await expect(control).toBeVisible();

@@ -1,6 +1,5 @@
 import { mount } from '@vue/test-utils';
 import { describe, expect, it, vi } from 'vitest';
-import { ref } from 'vue';
 const UButtonStub = {
   inheritAttrs: false,
   props: ['icon'],
@@ -32,7 +31,6 @@ type SetupOptions = {
   mapTaskTotals?: Record<string, number>;
   mapTaskTotalsHideCompleted?: Record<string, number>;
   statusCounts?: Partial<Record<'all' | 'available' | 'locked' | 'completed' | 'failed', number>>;
-  drawerOpen?: boolean;
 };
 const setup = async (options: SetupOptions = {}) => {
   const preferencesStore = {
@@ -51,6 +49,8 @@ const setup = async (options: SetupOptions = {}) => {
     getHideGlobalTasks: false,
     getHideCompletedMapObjectives: false,
     getHideNonKappaTasks: false,
+    getShowNonSpecialTasks: true,
+    getShowLightkeeperTasks: true,
     getTaskSharedByAllOnly: false,
     setTaskPrimaryView: vi.fn(),
     setTaskSecondaryView: vi.fn(),
@@ -74,6 +74,7 @@ const setup = async (options: SetupOptions = {}) => {
     failed: 0,
     ...(options.statusCounts ?? {}),
   };
+  const calculateStatusCounts = vi.fn(() => statusCounts);
   const calculateTraderCounts = vi.fn(() => traderCounts);
   vi.resetModules();
   vi.doMock('@/composables/useTaskFiltering', () => ({
@@ -86,13 +87,13 @@ const setup = async (options: SetupOptions = {}) => {
         _secondaryView: string,
         hideCompletedMapObjectives = false
       ) => (hideCompletedMapObjectives ? mapTaskTotalsHideCompleted : mapTaskTotals),
-      calculateStatusCounts: () => statusCounts,
+      calculateStatusCounts,
       calculateTraderCounts,
     }),
   }));
   vi.doMock('@/stores/useMetadata', () => ({
     useMetadataStore: () => ({
-      tasks: [{ id: 'task-1' }],
+      tasks: sortedTraders.map((trader, index) => ({ id: 'task-' + (index + 1), trader })),
       mapsWithSvg: options.maps ?? [{ id: 'map-1', name: 'Map One' }],
       sortedTraders,
     }),
@@ -106,28 +107,11 @@ const setup = async (options: SetupOptions = {}) => {
       t: (key: string, fallback?: string) => fallback ?? key.split('.').pop() ?? key,
     }),
   }));
-  const isDrawerOpenRef = ref(options.drawerOpen ?? false);
-  vi.doMock('@/composables/usePageSettingsDrawer', () => ({
-    usePageSettingsDrawer: () => ({
-      isOpen: isDrawerOpenRef,
-      // All three mutators update the shared ref, mirroring the real composable so a
-      // future test wired to open()/close() sees consistent state.
-      open: vi.fn(() => {
-        isDrawerOpenRef.value = true;
-      }),
-      close: vi.fn(() => {
-        isDrawerOpenRef.value = false;
-      }),
-      toggle: vi.fn(() => {
-        isDrawerOpenRef.value = !isDrawerOpenRef.value;
-      }),
-    }),
-  }));
   const { default: TaskFilterBar } = await import('@/features/tasks/TaskFilterBar.vue');
-  return { TaskFilterBar, calculateTraderCounts, preferencesStore };
+  return { TaskFilterBar, calculateStatusCounts, calculateTraderCounts, preferencesStore };
 };
 const mountTaskFilterBar = (
-  TaskFilterBar: Parameters<typeof mount>[0],
+  TaskFilterBar: typeof import('@/features/tasks/TaskFilterBar.vue').default,
   isSearchActive = false,
   extraProps: Record<string, unknown> = {}
 ) => {
@@ -137,6 +121,7 @@ const mountTaskFilterBar = (
       stubs: {
         AppTooltip: { template: '<span><slot /></span>' },
         TaskTeamFilter: true,
+        UPopover: { template: '<div><slot /></div>' },
         UBadge: true,
         UButton: UButtonStub,
         UIcon: true,
@@ -158,33 +143,61 @@ describe('TaskFilterBar', () => {
     mountTaskFilterBar(TaskFilterBar);
     expect(preferencesStore.setTaskMapView).toHaveBeenCalledWith('map-1');
   });
-  it('shows no trader strip on the list or maps routes', async () => {
-    for (const view of ['all', 'maps']) {
+  it('clears every selected trader before v-model props refresh', async () => {
+    const { TaskFilterBar } = await setup({
+      preferencesStore: { getTaskPrimaryView: 'all' },
+      sortedTraders: [
+        { id: 'one', name: 'One' },
+        { id: 'two', name: 'Two' },
+      ],
+    });
+    const update = vi.fn();
+    const wrapper = mountTaskFilterBar(TaskFilterBar, false, {
+      traderIds: ['one', 'two'],
+      'onUpdate:traderIds': update,
+    });
+    await wrapper.get('[data-testid="task-active-filters-clear"]').trigger('click');
+    expect(update).toHaveBeenLastCalledWith([]);
+  });
+  it('shows no trader strip on List, Maps or the trader hub', async () => {
+    for (const view of ['all', 'maps', 'traders']) {
       const { TaskFilterBar } = await setup({ preferencesStore: { getTaskPrimaryView: view } });
       const wrapper = mountTaskFilterBar(TaskFilterBar);
       expect(traderButtonNames(wrapper)).toEqual([]);
     }
   });
-  it('lays out every trader with tasks left and its count on the traders route', async () => {
-    const { TaskFilterBar } = await setup({
+  it.each(['graph', 'traders'])(
+    'shows the %s picker with traders and their counts',
+    async (view) => {
+      const { TaskFilterBar } = await setup({
+        preferencesStore: { getTaskPrimaryView: view, getTaskTraderView: 'trader-1' },
+        sortedTraders: [
+          { id: 'trader-1', name: 'Trader One' },
+          { id: 'trader-2', name: 'Trader Two' },
+          { id: 'trader-3', name: 'Trader Three' },
+        ],
+        traderCounts: { 'trader-1': 2, 'trader-2': 0, 'trader-3': 5 },
+      });
+      const wrapper = mountTaskFilterBar(TaskFilterBar, false, {
+        compactTraderView: view === 'traders',
+      });
+      expect(traderButtonNames(wrapper)).toEqual(['Trader One', 'Trader Three']);
+      const selected = findTraderButton(wrapper, 'Trader One')!;
+      expect(selected.attributes('aria-pressed')).toBe('true');
+      expect(selected.text()).toContain('2');
+      expect(findTraderButton(wrapper, 'Trader Three')!.text()).toContain('5');
+    }
+  );
+  it('counts status badges for the selected trader on the compact page', async () => {
+    const { TaskFilterBar, calculateStatusCounts } = await setup({
       preferencesStore: { getTaskPrimaryView: 'traders', getTaskTraderView: 'trader-1' },
-      sortedTraders: [
-        { id: 'trader-1', name: 'Trader One' },
-        { id: 'trader-2', name: 'Trader Two' },
-        { id: 'trader-3', name: 'Trader Three' },
-      ],
-      traderCounts: { 'trader-1': 2, 'trader-2': 0, 'trader-3': 5 },
     });
-    const wrapper = mountTaskFilterBar(TaskFilterBar);
-    expect(traderButtonNames(wrapper)).toEqual(['Trader One', 'Trader Three']);
-    const selected = findTraderButton(wrapper, 'Trader One')!;
-    expect(selected.attributes('aria-pressed')).toBe('true');
-    expect(selected.text()).toContain('2');
-    expect(findTraderButton(wrapper, 'Trader Three')!.text()).toContain('5');
+    mountTaskFilterBar(TaskFilterBar, false, { compactTraderView: true });
+    expect(calculateStatusCounts).toHaveBeenCalledWith('self', ['trader-1']);
   });
   it('switches the shown trader from the strip', async () => {
     const { TaskFilterBar, preferencesStore } = await setup({
-      preferencesStore: { getTaskPrimaryView: 'traders', getTaskTraderView: 'trader-1' },
+      preferencesStore: { getTaskPrimaryView: 'graph', getTaskTraderView: 'trader-1' },
       sortedTraders: [
         { id: 'trader-1', name: 'Trader One' },
         { id: 'trader-2', name: 'Trader Two' },
@@ -196,8 +209,8 @@ describe('TaskFilterBar', () => {
     expect(preferencesStore.setTaskTraderView).toHaveBeenCalledWith('trader-2');
     expect(preferencesStore.setTaskPrimaryView).not.toHaveBeenCalled();
   });
-  it.each(['traders', 'graph'])(
-    'moves the %s view to the first trader when the current one has no tasks',
+  it.each(['graph', 'traders'])(
+    'moves %s to the first trader when the selection has no tasks',
     async (view) => {
       const { TaskFilterBar, preferencesStore } = await setup({
         preferencesStore: { getTaskPrimaryView: view, getTaskTraderView: 'trader-2' },
@@ -207,7 +220,9 @@ describe('TaskFilterBar', () => {
         ],
         traderCounts: { 'trader-1': 3, 'trader-2': 0 },
       });
-      const wrapper = mountTaskFilterBar(TaskFilterBar);
+      const wrapper = mountTaskFilterBar(TaskFilterBar, false, {
+        compactTraderView: view === 'traders',
+      });
       expect(preferencesStore.setTaskTraderView).toHaveBeenCalledWith('trader-1');
       expect(traderButtonNames(wrapper)).toEqual(['Trader One']);
     }
@@ -366,9 +381,9 @@ describe('TaskFilterBar', () => {
     await availableButton!.trigger('click');
     expect(wrapper.emitted('pin-status')).toEqual([['available']]);
   });
-  it('counts traders for the status the list is showing', async () => {
+  it('counts traders for the status the graph is showing', async () => {
     const { TaskFilterBar, calculateTraderCounts } = await setup({
-      preferencesStore: { getTaskPrimaryView: 'traders' },
+      preferencesStore: { getTaskPrimaryView: 'graph' },
     });
     mountTaskFilterBar(TaskFilterBar, true, { activeStatusView: 'all' });
     expect(calculateTraderCounts).toHaveBeenLastCalledWith('self', 'all');
@@ -406,6 +421,32 @@ describe('TaskFilterBar', () => {
     expect(buttonTexts.some((text) => text.includes('completed0'))).toBe(true);
     expect(buttonTexts.some((text) => text.includes('failed0'))).toBe(true);
   });
+  it.each(['completed', 'failed'] as const)(
+    'shows the trader %s tab only when populated or selected',
+    async (status) => {
+      const counts = { all: 0, available: 0, locked: 0, completed: 0, failed: 0 };
+      const { TaskFilterBar, preferencesStore } = await setup({
+        preferencesStore: { getTaskPrimaryView: 'traders' },
+        statusCounts: counts,
+      });
+      const wrapper = mountTaskFilterBar(TaskFilterBar);
+      const tab = (key: string) =>
+        wrapper.findAll('button').find((button) => button.text().includes(key));
+      expect(tab(status)).toBeUndefined();
+      expect(tab('available')).toBeDefined();
+      expect(tab('locked')).toBeDefined();
+      await wrapper.setProps({
+        isSearchActive: true,
+        searchStatusCounts: { ...counts, all: 1, [status]: 1 },
+      });
+      expect(tab(status)?.text()).toContain(status + '1');
+      await wrapper.setProps({ activeStatusView: status, searchStatusCounts: counts });
+      expect(tab(status)?.attributes('aria-pressed')).toBe('true');
+      await wrapper.setProps({ activeStatusView: 'all' });
+      expect(tab(status)).toBeUndefined();
+      expect(preferencesStore.setTaskSecondaryView).not.toHaveBeenCalled();
+    }
+  );
   it('forces graph view to show only the all status filter', async () => {
     const { TaskFilterBar } = await setup({
       preferencesStore: {
@@ -455,20 +496,13 @@ describe('TaskFilterBar', () => {
     mountTaskFilterBar(TaskFilterBar);
     expect(preferencesStore.setTaskSecondaryView).toHaveBeenCalledWith('locked');
   });
-  it('renders settings drawer button with theme classes when open, and toggles closed', async () => {
-    const { TaskFilterBar } = await setup({
-      drawerOpen: true,
-    });
+  it('uses one toolbar control for filters and display', async () => {
+    const { TaskFilterBar } = await setup();
     const wrapper = mountTaskFilterBar(TaskFilterBar);
-    const settingsButton = wrapper.find('button[data-icon="i-mdi-tune-variant"]');
-    expect(settingsButton.exists()).toBe(true);
-    expect(settingsButton.attributes('aria-expanded')).toBe('true');
-    expect(settingsButton.classes()).toContain('light:text-surface-50');
-    expect(settingsButton.classes()).toContain('light:bg-surface-700/70');
-    // Exercise the drawer toggle so the mocked toggle() and the off state are covered
-    // (and so the shared drawer state is left closed for later tests in this file).
-    await settingsButton.trigger('click');
-    expect(settingsButton.attributes('aria-expanded')).toBe('false');
+    expect(wrapper.find('[data-testid="task-settings-button"]').exists()).toBe(false);
+    expect(wrapper.get('[data-testid="task-filters-button"]').text()).toContain(
+      'filters_and_display'
+    );
   });
   it('renders neutral badge class when available count is zero', async () => {
     const { TaskFilterBar } = await setup({

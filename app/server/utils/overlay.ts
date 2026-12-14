@@ -1,3 +1,13 @@
+import {
+  applyTaskObjectiveAdditions,
+  normalizeTaskAdditions,
+  type ObjectiveText,
+} from '@/server/overlay/objectives';
+import {
+  fetchOverlayForApplication,
+  type OverlaySourceOptions,
+  type OverlayMeta,
+} from '@/server/overlay/source';
 import { normalizeOtherRequirements } from '@/utils/taskOtherRequirements';
 import {
   hasDeclaredPrestigeLevel,
@@ -7,24 +17,9 @@ import {
   normalizeTraderRequirements,
   resolveRequiredPrestige,
 } from '@/utils/taskRequirements';
-/**
- * Overlay utility for applying tarkov-data-overlay corrections to tarkov.dev API data.
- *
- * Fetches overlay from GitHub and applies corrections to API responses.
- * The overlay contains corrections for incorrect data in tarkov.dev (e.g., wrong minPlayerLevel values).
- *
- * Deployment Note: Module-level cache persists across requests in long-running Node.js processes
- * but resets on cold starts in serverless/edge platforms. See fetchOverlay for TTL and fallback logic.
- */
 import { deepMerge, isPlainObject } from './deepMerge';
 import { createLogger } from './logger';
-import {
-  inferFoundInRaid,
-  inferObjectiveType,
-  normalizeObjectiveList,
-} from './objectiveTypeInferrer';
 import { addFallbackCrafts, addFallbackItems } from './overlayAdditions';
-import { overlayAuthHeaders } from './overlayAuth';
 import {
   attachCounterDerivations,
   progressionPools,
@@ -32,263 +27,15 @@ import {
 } from './overlayCounters';
 import { mergeOverlayRecords, overlayEntries, scopedOverlay } from './overlayProjectors';
 import { attachTraderTaskGroups } from './overlayTaskGroups';
-import { validateOverlayData, unknownOverlaySections } from './overlayValidation';
-import { TARKOVTRACKER_USER_AGENT } from './userAgent';
 import type { OverlayData, OverlayLocaleData as LocaleOverlayData } from './overlayTypes';
 import type { HideoutStation, TarkovItem, Task, TaskRequirementDiagnostic } from '@/types/tarkov';
+export { fetchOverlay, type OverlayMeta } from '@/server/overlay/source';
+export {
+  applyTaskObjectiveAdditions,
+  getObjectiveItemIds,
+  expandObjectiveAdditions,
+} from '@/server/overlay/objectives';
 const logger = createLogger('Overlay');
-type OverlayStatus = 'fresh' | 'cached' | 'stale' | 'missing';
-export interface OverlayMeta {
-  status: OverlayStatus;
-  version?: string;
-  generated?: string;
-  sha256?: string;
-  sourceUrl: string;
-  fetchedAt?: string;
-  cacheAgeMs?: number;
-  error?: string;
-  unconsumedSections?: string[];
-}
-// Module-level cache behavior: cachedOverlay and cacheTimestamp persist across requests in
-// long-running Node.js processes but reset on cold starts in serverless/edge platforms.
-// Features a 1-hour TTL (OVERLAY_CACHE_TTL) and falls back to stale data on fetch errors.
-// OVERLAY_URL can be overridden by the environment variable.
-let cachedOverlay: OverlayData | null = null;
-let cacheTimestamp = 0;
-let overlayRefreshPromise: Promise<OverlayFetchResult> | null = null;
-let nextOverlayRefreshAt = 0;
-let cachedOverlayPurgeTime = 0;
-let lastOverlayRefreshPurgeTime = 0;
-const OVERLAY_CACHE_TTL = 3600000; // 1 hour in milliseconds
-const OVERLAY_REFRESH_RETRY_MS = 60000;
-const FETCH_TIMEOUT_MS = 5000; // 5 seconds
-// GitHub raw URL for the overlay
-// Note: Using raw.githubusercontent.com directly until jsDelivr cache propagates
-const DEFAULT_OVERLAY_URL =
-  'https://raw.githubusercontent.com/tarkovtracker-org/tarkov-data-overlay/main/dist/overlay.json';
-const OVERLAY_PROTOCOL = 'https:';
-const MAX_OVERLAY_REDIRECTS = 3;
-const OVERLAY_REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
-function resolveOverlayUrl(value: string | undefined): string {
-  const candidate = value ? value.trim() : DEFAULT_OVERLAY_URL;
-  let url: URL;
-  try {
-    url = new URL(candidate);
-  } catch {
-    return DEFAULT_OVERLAY_URL;
-  }
-  if (url.protocol !== OVERLAY_PROTOCOL) return DEFAULT_OVERLAY_URL;
-  return url.toString();
-}
-const OVERLAY_URL = resolveOverlayUrl(process.env.OVERLAY_URL);
-const OVERLAY_CACHE_BUSTER = process.env.OVERLAY_CACHE_BUSTER?.trim();
-const OVERLAY_URL_WITH_BUSTER = OVERLAY_CACHE_BUSTER
-  ? `${OVERLAY_URL}${OVERLAY_URL.includes('?') ? '&' : '?'}v=${encodeURIComponent(
-      OVERLAY_CACHE_BUSTER
-    )}`
-  : OVERLAY_URL;
-let lastOverlayMeta: OverlayMeta = {
-  status: 'missing',
-  sourceUrl: OVERLAY_URL_WITH_BUSTER,
-};
-function buildOverlayMeta(
-  overlay: OverlayData | null,
-  status: OverlayStatus,
-  extra?: Partial<OverlayMeta>
-): OverlayMeta {
-  const { version, generated, sha256 } = overlay?.$meta ?? {};
-  return {
-    status,
-    version,
-    generated,
-    sha256,
-    sourceUrl: OVERLAY_URL_WITH_BUSTER,
-    fetchedAt: overlay ? new Date(cacheTimestamp).toISOString() : undefined,
-    unconsumedSections: overlay ? unknownOverlaySections(overlay) : [],
-    ...extra,
-  };
-}
-/**
- * Fetch the overlay data from CDN (with caching)
- */
-type OverlayFetchResult = { overlay: OverlayData | null; meta: OverlayMeta };
-type OverlayRefreshScheduler = (task: Promise<unknown>) => void;
-function buildOverlayFailure(error: string): OverlayFetchResult {
-  lastOverlayMeta = buildOverlayMeta(cachedOverlay, cachedOverlay ? 'stale' : 'missing', { error });
-  return { overlay: cachedOverlay, meta: lastOverlayMeta };
-}
-function resolveOverlayRedirect(response: Response, currentUrl: string): string {
-  const location = response.headers.get('location');
-  if (!location) throw new Error(`overlay_redirect_without_location (${response.status})`);
-  let target: URL;
-  try {
-    target = new URL(location, currentUrl);
-  } catch {
-    throw new Error('overlay_redirect_malformed_location');
-  }
-  if (target.protocol !== OVERLAY_PROTOCOL) {
-    throw new Error(`overlay_redirect_insecure_scheme (${target.protocol})`);
-  }
-  return target.toString();
-}
-async function fetchOverlayOverHttps(signal: AbortSignal, purgedAt: number): Promise<Response> {
-  const url = new URL(OVERLAY_URL_WITH_BUSTER);
-  if (purgedAt) url.searchParams.set('tarkovPurge', String(purgedAt));
-  let currentUrl = url.toString();
-  for (let hop = 0; hop <= MAX_OVERLAY_REDIRECTS; hop += 1) {
-    const response = await fetch(currentUrl, {
-      signal,
-      redirect: 'manual',
-      ...(purgedAt ? { cache: 'no-store' as const } : {}),
-      headers: {
-        Accept: 'application/json',
-        'User-Agent': TARKOVTRACKER_USER_AGENT,
-        ...overlayAuthHeaders(currentUrl),
-      },
-    });
-    if (!OVERLAY_REDIRECT_STATUSES.has(response.status)) return response;
-    await response.body?.cancel();
-    currentUrl = resolveOverlayRedirect(response, currentUrl);
-  }
-  throw new Error(`overlay_redirect_limit_exceeded (${MAX_OVERLAY_REDIRECTS})`);
-}
-type OverlayRequestOptions = { purgedAt?: number; timeoutMs?: number };
-function createOverlayRequest({
-  purgedAt = 0,
-  timeoutMs = FETCH_TIMEOUT_MS,
-}: OverlayRequestOptions): {
-  clearTimeout: () => void;
-  response: Promise<Response>;
-} {
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
-  return {
-    clearTimeout: () => clearTimeout(timeoutId),
-    response: Promise.resolve().then(() => fetchOverlayOverHttps(controller.signal, purgedAt)),
-  };
-}
-async function processOverlayResponse(
-  response: Response,
-  now: number,
-  purgedAt: number
-): Promise<OverlayFetchResult> {
-  if (!response.ok) {
-    logger.warn(`Failed to fetch overlay: ${response.status}`);
-    return buildOverlayFailure(`HTTP ${response.status}`);
-  }
-  const parsedData = await response.json();
-  if (!validateOverlayData(parsedData)) {
-    logger.warn('Fetched overlay failed validation, using stale cache');
-    return buildOverlayFailure('validation_failed');
-  }
-  const unconsumed = unknownOverlaySections(parsedData);
-  if (unconsumed.length) logger.warn('Unconsumed overlay sections:', unconsumed);
-  cachedOverlay = parsedData;
-  cacheTimestamp = now;
-  cachedOverlayPurgeTime = purgedAt;
-  logger.info(`Loaded overlay v${cachedOverlay.$meta!.version}`);
-  lastOverlayMeta = buildOverlayMeta(cachedOverlay, 'fresh', {
-    unconsumedSections: unconsumed,
-    cacheAgeMs: 0,
-  });
-  return { overlay: cachedOverlay, meta: lastOverlayMeta };
-}
-function logOverlayFetchError(error: unknown, timeoutMs = FETCH_TIMEOUT_MS): void {
-  if (error instanceof Error && error.name === 'AbortError') {
-    logger.warn(`Fetch timeout after ${timeoutMs}ms`);
-    return;
-  }
-  logger.warn('Error fetching overlay:', error);
-}
-async function refreshOverlay(
-  now: number,
-  options: OverlayRequestOptions
-): Promise<OverlayFetchResult> {
-  const request = createOverlayRequest(options);
-  try {
-    return await processOverlayResponse(await request.response, now, options.purgedAt ?? 0);
-  } catch (error) {
-    logOverlayFetchError(error, options.timeoutMs);
-    return buildOverlayFailure(error instanceof Error ? error.message : String(error));
-  } finally {
-    request.clearTimeout();
-  }
-}
-function startOverlayRefresh(
-  now: number,
-  options: OverlayRequestOptions = {}
-): {
-  promise: Promise<OverlayFetchResult>;
-  started: boolean;
-} {
-  if (overlayRefreshPromise) return { promise: overlayRefreshPromise, started: false };
-  const purgedAt = Math.max(options.purgedAt ?? 0, cachedOverlayPurgeTime);
-  lastOverlayRefreshPurgeTime = purgedAt;
-  const promise = refreshOverlay(now, { ...options, purgedAt })
-    .then((result) => {
-      nextOverlayRefreshAt =
-        result.meta.status === 'fresh' ? 0 : Date.now() + OVERLAY_REFRESH_RETRY_MS;
-      return result;
-    })
-    .finally(() => {
-      overlayRefreshPromise = null;
-    });
-  overlayRefreshPromise = promise;
-  return { promise, started: true };
-}
-function isOverlayCacheFresh(now: number, forceRefresh: boolean): boolean {
-  return !forceRefresh && cachedOverlay !== null && now - cacheTimestamp < OVERLAY_CACHE_TTL;
-}
-function canDeferOverlayRefresh(
-  forceRefresh: boolean,
-  scheduleRefresh: OverlayRefreshScheduler | undefined
-): scheduleRefresh is OverlayRefreshScheduler {
-  return !forceRefresh && cachedOverlay !== null && Boolean(scheduleRefresh);
-}
-function buildCachedOverlayResult(now: number, status: 'cached' | 'stale'): OverlayFetchResult {
-  const overlay = cachedOverlay as OverlayData;
-  lastOverlayMeta = buildOverlayMeta(overlay, status, { cacheAgeMs: now - cacheTimestamp });
-  return { overlay, meta: lastOverlayMeta };
-}
-function scheduleOverlayRefresh(now: number, scheduleRefresh: OverlayRefreshScheduler): void {
-  if (now < nextOverlayRefreshAt) return;
-  const refresh = startOverlayRefresh(now);
-  if (refresh.started) scheduleRefresh(refresh.promise);
-}
-export async function fetchOverlay(
-  forceRefresh: boolean = false,
-  scheduleRefresh?: OverlayRefreshScheduler
-): Promise<OverlayFetchResult> {
-  const now = Date.now();
-  if (isOverlayCacheFresh(now, forceRefresh)) {
-    return buildCachedOverlayResult(now, 'cached');
-  }
-  if (canDeferOverlayRefresh(forceRefresh, scheduleRefresh)) {
-    scheduleOverlayRefresh(now, scheduleRefresh);
-    return buildCachedOverlayResult(now, 'stale');
-  }
-  return await startOverlayRefresh(now).promise;
-}
-const isOverlayCurrentForPurge = (purgedAt: number) =>
-  cachedOverlayPurgeTime >= purgedAt && cacheTimestamp >= purgedAt;
-async function fetchOverlayAfterPurge(purgedAt: number): Promise<OverlayFetchResult> {
-  const deadline = Date.now() + FETCH_TIMEOUT_MS;
-  if (overlayRefreshPromise && lastOverlayRefreshPurgeTime < purgedAt) {
-    await overlayRefreshPromise;
-  }
-  const now = Date.now();
-  const canRefresh =
-    overlayRefreshPromise || lastOverlayRefreshPurgeTime < purgedAt || now >= nextOverlayRefreshAt;
-  if (now < deadline && canRefresh) {
-    const { promise } = startOverlayRefresh(now, { purgedAt, timeoutMs: deadline - now });
-    const result = await promise;
-    if (isOverlayCurrentForPurge(purgedAt)) return result;
-  }
-  return {
-    overlay: null,
-    meta: buildOverlayMeta(null, 'missing', { error: 'Overlay refresh pending after cache purge' }),
-  };
-}
 /**
  * Apply overlay corrections to an array of entities
  * Filters out entities marked as disabled after applying corrections
@@ -355,135 +102,6 @@ export function applyLocaleOverlay<T extends { id: string }>(
       : entity;
   });
 }
-type ObjectiveAddEntry = Record<string, unknown>;
-type ObjectiveText = {
-  resolve: (value: string) => string;
-  itemDescription: (name: string) => string;
-};
-const DEFAULT_OBJECTIVE_TEXT: ObjectiveText = {
-  resolve: (value) => value,
-  itemDescription: (name) => `Hand over the found in raid item: ${name}`,
-};
-const DEFAULT_OVERLAY_OBJECTIVE_TYPE = 'giveItem';
-const DEFAULT_OVERLAY_OBJECTIVE_COUNT = 1;
-function inferAdditionType(
-  entry: ObjectiveAddEntry,
-  resolvedDescription: string
-): string | undefined {
-  // Default display text cannot supply type evidence absent from the source entry.
-  const description = typeof entry.description === 'string' ? resolvedDescription : undefined;
-  return inferObjectiveType({ ...entry, description });
-}
-export function expandObjectiveAdditions(
-  additions: unknown[],
-  text: ObjectiveText = DEFAULT_OBJECTIVE_TEXT
-): ObjectiveAddEntry[] {
-  const expanded: ObjectiveAddEntry[] = [];
-  for (const [index, entry] of additions.entries()) {
-    if (!isPlainObject(entry)) continue;
-    const baseId = typeof entry.id === 'string' ? entry.id : `overlay-objective-${index}`;
-    const items = Array.isArray(entry.items) ? entry.items.filter(isPlainObject) : [];
-    const description =
-      typeof entry.description === 'string'
-        ? entry.description
-        : 'Hand over the found in raid item';
-    const resolvedDescription = text.resolve(description);
-    const foundInRaid = inferFoundInRaid(resolvedDescription, entry);
-    const count = typeof entry.count === 'number' ? entry.count : DEFAULT_OVERLAY_OBJECTIVE_COUNT;
-    const inferredType = inferAdditionType(entry, resolvedDescription);
-    const normalizedType =
-      typeof inferredType === 'string' && inferredType.trim().length > 0
-        ? inferredType.trim()
-        : undefined;
-    const objectiveType =
-      normalizedType ?? (items.length > 0 ? DEFAULT_OVERLAY_OBJECTIVE_TYPE : undefined);
-    // Expand multi-item objectives into individual objectives
-    if (!entry.type && items.length > 1) {
-      for (const [itemIndex, item] of items.entries()) {
-        const itemObj = item as Record<string, unknown>;
-        const itemId = typeof itemObj.id === 'string' ? itemObj.id : `item-${itemIndex}`;
-        const itemName = typeof itemObj.name === 'string' ? itemObj.name : 'item';
-        expanded.push({
-          ...entry,
-          id: `${baseId}:${itemId}`,
-          type: objectiveType ?? DEFAULT_OVERLAY_OBJECTIVE_TYPE,
-          count,
-          foundInRaid,
-          description: text.itemDescription(itemName),
-          items: [item],
-        });
-      }
-      continue;
-    }
-    // Validation check: objectiveType should have been determined above via normalizedType
-    // (inferred from entry.type or description) or via items.length fallback. If still
-    // undefined, the objective (baseId) is missing required type information and must be skipped.
-    if (objectiveType === undefined) {
-      logger.warn(
-        `Skipping overlay objective ${baseId}: missing type and unable to infer objective type`
-      );
-      continue;
-    }
-    expanded.push({
-      ...entry,
-      type: objectiveType,
-      count,
-      foundInRaid,
-    });
-  }
-  return expanded;
-}
-export function getObjectiveItemIds(objective: Record<string, unknown>): Set<string> {
-  const ids = new Set<string>();
-  const item = objective.item;
-  if (isPlainObject(item) && typeof item.id === 'string') ids.add(item.id);
-  const items = objective.items;
-  if (Array.isArray(items)) {
-    for (const entry of items) {
-      if (isPlainObject(entry) && typeof entry.id === 'string') ids.add(entry.id);
-    }
-  }
-  const questItem = objective.questItem;
-  if (isPlainObject(questItem) && typeof questItem.id === 'string') ids.add(questItem.id);
-  return ids;
-}
-export function applyTaskObjectiveAdditions<T extends { id: string }>(
-  task: T,
-  text: ObjectiveText = DEFAULT_OBJECTIVE_TEXT
-): T {
-  if (!isPlainObject(task)) return task;
-  const obj = task as Record<string, unknown>;
-  const additions = Array.isArray(obj.objectivesAdd) ? obj.objectivesAdd : [];
-  if (additions.length === 0) return task;
-  const existing = Array.isArray(obj.objectives) ? obj.objectives : [];
-  const expanded = expandObjectiveAdditions(additions, text);
-  if (expanded.length === 0) return task;
-  const existingItemIds = new Set<string>();
-  for (const objective of existing) {
-    if (isPlainObject(objective)) {
-      for (const id of getObjectiveItemIds(objective)) existingItemIds.add(id);
-    }
-  }
-  const deduped = expanded.filter((addition) => {
-    const additionItemIds = getObjectiveItemIds(addition);
-    if (additionItemIds.size === 0) return true;
-    for (const id of additionItemIds) {
-      if (existingItemIds.has(id)) return false;
-    }
-    return true;
-  });
-  if (deduped.length < expanded.length) {
-    logger.info(
-      `Skipped ${expanded.length - deduped.length} overlay objective(s) for task ${task.id} (items already in API)`
-    );
-  }
-  const { objectivesAdd, ...rest } = obj;
-  if (deduped.length === 0) return { ...(rest as T) };
-  return {
-    ...(rest as T),
-    objectives: [...existing, ...deduped],
-  };
-}
 const EXTRACT_FACTIONS = new Set(['pmc', 'scav', 'shared']);
 const nonEmptyString = (value: unknown): value is string =>
   typeof value === 'string' && value.trim().length > 0;
@@ -538,26 +156,6 @@ export function applyMapExtractAdditions<T extends { id: string }>(map: T): T {
   const additions = Array.isArray(obj.extractsAdd) ? obj.extractsAdd : [];
   if (additions.length === 0) return map;
   return mergeMapExtractAdditions(obj, additions) as T;
-}
-type OverlayTaskAddition = Record<string, unknown> & { id: string };
-function normalizeTaskAdditions(
-  additions: Record<string, Record<string, unknown>> | undefined,
-  text: ObjectiveText = DEFAULT_OBJECTIVE_TEXT
-): OverlayTaskAddition[] {
-  if (!additions) return [];
-  return Object.values(additions)
-    .filter((entry): entry is Record<string, unknown> & { id: string } => {
-      return isPlainObject(entry) && typeof entry.id === 'string' && entry.disabled !== true;
-    })
-    .map((entry) => {
-      const factionName = typeof entry.factionName === 'string' ? entry.factionName : 'Any';
-      const objectives = normalizeObjectiveList(entry.objectives, text.resolve);
-      const failConditions = normalizeObjectiveList(
-        entry.failConditions === undefined ? [] : entry.failConditions,
-        text.resolve
-      );
-      return { ...entry, factionName, objectives, failConditions };
-    });
 }
 const isLevelRequirement = (requirement: unknown): requirement is Record<string, unknown> =>
   isPlainObject(requirement) && requirement.requirementType === 'level';
@@ -683,7 +281,7 @@ function applyTaskPatchNormalization<T extends { id: string }>(
 /** Overlay additions never pass through the adapter, so their raw gates are all still readable. */
 function applyTaskAdditionNormalization<T extends { id: string }>(
   task: T,
-  text: ObjectiveText = DEFAULT_OBJECTIVE_TEXT
+  text?: ObjectiveText
 ): T {
   const record = task as Record<string, unknown>;
   if ('traderRequirements' in record) applyTraderRequirementSplit(record);
@@ -702,12 +300,6 @@ function mergeModeCorrections(
   }
   return merged;
 }
-/**
- * Apply overlay corrections to tarkov.dev API response
- *
- * @param data - The raw API response from tarkov.dev
- * @returns The data with overlay corrections applied
- */
 type OverlayTargetData = {
   maps?: Array<{ id: string }>;
   tasks?: Array<{ id: string }>;
@@ -797,23 +389,11 @@ const collectStoryUnlocks = (chapters: Record<string, Record<string, unknown>> =
   }
   return byTask;
 };
-type ApplyOverlayOptions = {
+type ApplyOverlayOptions = OverlaySourceOptions & {
   text?: ObjectiveText;
-  /** An already validated snapshot keeps neutral datasets on one overlay identity. */
-  snapshot?: OverlayFetchResult;
-  bypassCache?: boolean;
   gameMode?: string;
   locale?: string;
-  purgedAt?: number;
-  scheduleRefresh?: OverlayRefreshScheduler;
 };
-function fetchOverlayForApplication(options: ApplyOverlayOptions): Promise<OverlayFetchResult> {
-  if (options.snapshot) return Promise.resolve(options.snapshot);
-  const purgedAt = options.purgedAt ?? 0;
-  return isOverlayCurrentForPurge(purgedAt)
-    ? fetchOverlay(Boolean(options.bypassCache), options.scheduleRefresh)
-    : fetchOverlayAfterPurge(purgedAt);
-}
 export async function applyOverlay<T extends { data?: OverlayTargetData }>(
   data: T,
   options: ApplyOverlayOptions = {}

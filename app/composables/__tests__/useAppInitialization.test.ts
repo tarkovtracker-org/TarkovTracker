@@ -121,8 +121,8 @@ mockNuxtImport('useNuxtApp', () => () => ({
 const mountWithComposable = async () => {
   const Component = defineComponent({
     setup() {
-      useAppInitialization();
-      return () => h('div');
+      const ready = useAppInitialization();
+      return () => h('div', String(ready?.value));
     },
   });
   return mount(Component);
@@ -170,6 +170,25 @@ describe('useAppInitialization locale setup', () => {
     (logger.error as Mock).mockClear();
     mockSupabaseUser.loggedIn = false;
     mockSupabaseUser.id = null;
+  });
+  it('keeps progress reconciliation paused until the active account finishes loading', async () => {
+    const wrapper = await mountWithComposable();
+    await flushPromises();
+    let finish!: () => void;
+    mockInitializeTarkovSync.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          finish = resolve;
+        })
+    );
+    mockSupabaseUser.loggedIn = true;
+    mockSupabaseUser.id = 'owner';
+    await flushPromises();
+    expect(wrapper.text()).toBe('false');
+    finish();
+    await flushPromises();
+    expect(wrapper.text()).toBe('true');
+    wrapper.unmount();
   });
   it('activates the signed-in owner before starting cloud sync after guest login', async () => {
     const wrapper = await mountWithComposable();

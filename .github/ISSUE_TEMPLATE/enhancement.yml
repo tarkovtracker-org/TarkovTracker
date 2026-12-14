@@ -1,7 +1,7 @@
 name: Enhancement
 description: Suggest an improvement to an existing feature
 title: '[Enhancement]: '
-labels: ['enhancement']
+type: enhancement
 body:
   - type: markdown
     attributes:
@@ -89,7 +89,7 @@ body:
     attributes:
       label: Discord Handle (Optional)
       description: Your Discord username if you'd like to discuss further
-      placeholder: username#1234
+      placeholder: username
     validations:
       required: false
   - type: textarea

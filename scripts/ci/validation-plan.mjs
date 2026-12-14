@@ -348,13 +348,19 @@ function databaseSkipError(plan, eventName, trustedPrPlan) {
     ? null
     : 'Supabase database skip requires matching trusted PR change evidence';
 }
-export function aggregateResults(plan, needs, eventName, trustedPrPlan) {
+const coveredByQueue = new Set(['fallow', 'lint-format', 'typecheck', 'supabase-db', 'workers']);
+function selectedJobs(plan, eventName, confirmed) {
+  if (eventName !== 'push' || !confirmed) return plan;
+  return { ...plan, jobs: plan.jobs.filter((job) => !coveredByQueue.has(job)) };
+}
+export function aggregateResults(plan, needs, eventName, trustedPrPlan, confirmed = false) {
   if (!isValidPlan(plan)) return ['Missing or invalid validation plan'];
   const planError =
     eventProfileError(plan, eventName) ?? databaseSkipError(plan, eventName, trustedPrPlan);
   if (planError) return [planError];
+  const selected = selectedJobs(plan, eventName, confirmed);
   return [
-    ...fullJobs.map((job) => jobOutcomeError(plan, needs, job)),
+    ...fullJobs.map((job) => jobOutcomeError(selected, needs, job)),
     classifierError(needs),
     unexpectedJobsError(needs),
   ].filter(Boolean);

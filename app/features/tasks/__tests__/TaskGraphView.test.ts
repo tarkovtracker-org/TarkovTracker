@@ -9,7 +9,9 @@ const isLgAndUp = ref(false);
 const searchQuery = ref('');
 const savedStatus = ref<string | null>('locked');
 mockNuxtImport('useSharedBreakpoints', () => () => ({ lgAndUp: computed(() => isLgAndUp.value) }));
-mockNuxtImport('useRouter', () => () => ({ push: vi.fn() }));
+const push = vi.fn();
+const setTaskPrimaryView = vi.fn();
+mockNuxtImport('useRouter', () => () => ({ push }));
 vi.mock('@/composables/useRouteSearchQuery', () => ({
   useRouteSearchQuery: () => ({ searchQuery: computed(() => searchQuery.value) }),
 }));
@@ -67,7 +69,7 @@ vi.mock('@/stores/usePreferences', () => ({
     },
     getTaskSortMode: 'alphabetical',
     getTaskSortDirection: 'asc',
-    setTaskPrimaryView: vi.fn(),
+    setTaskPrimaryView,
   }),
 }));
 vi.mock('pinia', async (importOriginal) => ({
@@ -102,7 +104,8 @@ const mountGraph = () =>
           props: ['to'],
           template: '<a v-bind="$attrs" :data-to="JSON.stringify(to)"><slot /></a>',
         },
-        VueFlow: { template: '<div><slot /></div>' },
+        VueFlow: { template: '<div><slot /><slot name="node-taskNode" :data="{}" /></div>' },
+        TaskGraphNode: true,
         MiniMap: MiniMapProbe,
         Controls: true,
       },
@@ -132,7 +135,7 @@ describe('TaskGraphView narrow screens', () => {
       savedStatus.value = status;
       const link = mountGraph().get('[data-testid="task-graph-narrow-traders-link"]');
       expect(JSON.parse(link.attributes('data-to') ?? '')).toEqual({
-        path: '/tasks/traders',
+        path: '/traders/tasks',
         query: {
           trader: '54cb57776803fa99248b456e',
           status: expectedStatus,
@@ -156,6 +159,16 @@ describe('TaskGraphView available status', () => {
     expect(wrapper.get('[data-testid="minimap-available-color"]').attributes('data-color')).toBe(
       'var(--color-info-500)'
     );
+    wrapper.unmount();
+  });
+});
+describe('TaskGraphView navigation', () => {
+  it('opens the task without changing views before navigation succeeds', () => {
+    isLgAndUp.value = true;
+    const wrapper = mountGraph();
+    wrapper.getComponent({ name: 'TaskGraphNode' }).vm.$emit('navigate', 'available-task');
+    expect(push).toHaveBeenCalledWith({ path: '/tasks', query: { task: 'available-task' } });
+    expect(setTaskPrimaryView).not.toHaveBeenCalled();
     wrapper.unmount();
   });
 });

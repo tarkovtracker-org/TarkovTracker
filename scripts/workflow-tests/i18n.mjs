@@ -1,13 +1,16 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { spawnSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { test } from 'node:test';
 const cli = resolve('scripts/checks/lint-i18n.mjs');
 const EN = { greeting: 'Hello {name}', menu: { title: 'Menu' } };
 const USAGE = "t('greeting'); t('menu.title');";
-function runFixture(t, { en = EN, locales = { de: {} }, usage = USAGE, raw = {} } = {}) {
+function runFixture(
+  t,
+  { en = EN, locales = { de: {} }, usage = USAGE, raw = {}, exportFiles, uploaded = en } = {}
+) {
   const cwd = mkdtempSync(join(tmpdir(), 'i18n-check-'));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
   mkdirSync(join(cwd, 'app/locales'), { recursive: true });
@@ -27,17 +30,81 @@ function runFixture(t, { en = EN, locales = { de: {} }, usage = USAGE, raw = {} 
   for (const [code, content] of Object.entries(files)) {
     writeFileSync(join(cwd, 'app/locales', `${code}.json`), content);
   }
-  return spawnSync(process.execPath, [cli], { cwd, encoding: 'utf8' });
+  writeFileSync(join(cwd, 'uploaded.json'), JSON.stringify(uploaded));
+  const env = { ...process.env };
+  delete env.CROWDIN_LOCALE_FILES;
+  if (exportFiles !== undefined) env.CROWDIN_LOCALE_FILES = exportFiles;
+  const args =
+    exportFiles === undefined
+      ? [cli]
+      : [resolve('scripts/checks/crowdin-exports.mjs'), 'uploaded.json'];
+  return spawnSync(process.execPath, args, { cwd, encoding: 'utf8', env });
 }
 test('i18n passes partially translated locales', (t) => {
   const result = runFixture(t, { locales: { de: { greeting: 'Hallo {name}' } } });
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /all locales are valid/);
 });
-test('i18n ignores extra translation keys left for Crowdin to remove', (t) => {
+test('i18n reports extra translation keys without blocking English edits', (t) => {
   const result = runFixture(t, { locales: { de: { removed_key: 'Alt' } } });
   assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stderr, /de\.json: 1 stale.*removed_key/);
 });
+test('Crowdin fails when the selected file is absent', (t) => {
+  const result = runFixture(t, { exportFiles: 'de.json absent.json' });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /ENOENT.*absent\.json/);
+});
+test('Crowdin allows messages added by the uploaded source after the branch diverged', (t) => {
+  const result = runFixture(t, {
+    exportFiles: 'de.json',
+    uploaded: { ...EN, new_label: 'New' },
+    locales: { de: { new_label: 'Neu' } },
+  });
+  assert.equal(result.status, 0, result.stderr);
+});
+test('Crowdin rejects messages retained only by the older branch source', (t) => {
+  const result = runFixture(t, {
+    exportFiles: 'de.json',
+    uploaded: { menu: EN.menu },
+    locales: { de: { greeting: 'Hallo {name}' } },
+  });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /de\.json: 1 stale.*greeting/);
+});
+test('Crowdin rejects an old message that became a group in the upload', (t) => {
+  const result = runFixture(t, {
+    exportFiles: 'de.json',
+    uploaded: { greeting: { title: 'Hello' } },
+    locales: { de: { greeting: 'Hallo' } },
+  });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /de\.json: 1 stale.*greeting/);
+});
+test('Crowdin checks every changed export and counts only stale messages', (t) => {
+  const result = runFixture(t, {
+    exportFiles: 'fr.json de.json',
+    locales: { fr: { old: 'Ancien' }, de: { menu: { gone: 'Alt' }, removed: { nested: 'Alt' } } },
+  });
+  assert.equal(result.status, 1, result.stdout);
+  assert.match(result.stderr, /de\.json: 2 stale.*menu\.gone.*removed\.nested/);
+  assert.match(result.stderr, /fr\.json: 1 stale.*old/);
+});
+test('Crowdin permits missing translations and stale messages outside the export', (t) => {
+  const result = runFixture(t, {
+    exportFiles: 'de.json',
+    locales: { de: { greeting: 'Hallo {name}' }, fr: { old: 'Ancien' } },
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stderr, '');
+});
+for (const files of ['', 'en.json', '../de.json']) {
+  test(`Crowdin rejects invalid export selection "${files}"`, (t) => {
+    const result = runFixture(t, { exportFiles: files });
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /Invalid Crowdin locale/);
+  });
+}
 for (const target of ['deleted', 'renamed']) {
   test(`i18n fails when a supported locale file is ${target}`, (t) => {
     const result = runFixture(t, { locales: target === 'renamed' ? { fr: {} } : {} });

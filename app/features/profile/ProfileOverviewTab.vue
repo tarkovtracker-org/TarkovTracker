@@ -117,9 +117,9 @@
         </template>
       </GenericCard>
       <GenericCard
-        icon="i-mdi-trophy-outline"
+        icon="i-mdi-flag-checkered"
         highlight-color="kappa"
-        :title="t('page.profile.achievements')"
+        :title="t('page.profile.milestones')"
         :subtitle="t('page.profile.achievements_subtitle')"
         :fill-height="false"
       >

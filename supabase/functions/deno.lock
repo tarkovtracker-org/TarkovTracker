@@ -82,7 +82,6 @@
   },
   "workspace": {
     "dependencies": [
-      "jsr:@supabase/functions-js@2",
       "npm:@supabase/supabase-js@2"
     ]
   }

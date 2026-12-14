@@ -460,6 +460,7 @@ describe('DataManagementCard', () => {
           $t: (key: string) => key,
         },
         stubs: {
+          GameModeBadge: true,
           GameModeToggle: true,
           GenericCard: {
             template: '<div><slot name="content" /></div>',
@@ -841,6 +842,51 @@ describe('DataManagementCard', () => {
     expect(backupFns.serializeDebugSnapshot).not.toHaveBeenCalled();
     finish();
     await vi.waitFor(() => expect(copy.attributes('disabled')).toBeUndefined());
+  });
+  it('updates an existing live region when backup import succeeds', async () => {
+    const wrapper = createWrapper();
+    const regions = wrapper.findAll('[role="status"]').map((node) => node.element);
+    backupState.importState.value = 'success';
+    await flushPromises();
+    const success = wrapper
+      .findAll('[role="status"]')
+      .find((node) => node.text().includes('settings.data_management.import_success_title'));
+    expect(success).toBeDefined();
+    expect(regions).toContain(success!.element);
+  });
+  it('routes backup preview selections through the rendered controls', async () => {
+    backupState.importState.value = 'preview';
+    backupState.importPreview.value = {
+      exportedAt: '2026-01-01T00:00:00Z',
+      gameEdition: 1,
+      pvp: { level: 33, faction: 'BEAR', taskCount: 124 },
+      pve: { level: 17, faction: 'USEC', taskCount: 28 },
+      seasonal: null,
+    };
+    const wrapper = createWrapper({ view: 'backup' });
+    const button = (label: string) => findButtonByText(wrapper, label)!;
+    expect(wrapper.text()).toContain('33 (BEAR)');
+    expect(wrapper.text()).toContain('17 (USEC)');
+    expect(wrapper.text()).toContain('124');
+    expect(wrapper.text()).not.toContain('import_preview_seasonal_level');
+    const pve = button('settings.data_management.import_target_pve');
+    const all = button('settings.data_management.import_target_all');
+    await pve.trigger('click');
+    expect(pve.attributes('aria-pressed')).toBe('true');
+    expect(all.attributes('aria-pressed')).toBe('false');
+    await all.trigger('click');
+    expect(all.attributes('aria-pressed')).toBe('true');
+    await pve.trigger('click');
+    expect(backupFns.confirmBackupImport).not.toHaveBeenCalled();
+    await button('common.confirm_import').trigger('click');
+    await flushPromises();
+    expect(backupFns.confirmBackupImport).toHaveBeenCalledWith({
+      pve: true,
+      pvp: false,
+      seasonal: false,
+    });
+    await button('common.cancel').trigger('click');
+    expect(backupFns.resetImport).toHaveBeenCalledOnce();
   });
   it('confirms backup import and shows success toast', async () => {
     backupState.importState.value = 'preview';

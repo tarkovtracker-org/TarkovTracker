@@ -1,10 +1,6 @@
 <template>
   <div class="space-y-2" data-testid="app-bar-map-auto-switch">
-    <UFormField
-      :label="t('maps.raid_position.auto_switch')"
-      :help="t('maps.raid_position.auto_switch_help')"
-      size="xs"
-    >
+    <UFormField :label="t('maps.raid_position.auto_switch')" :help="help" size="xs">
       <USelect v-model="autoSwitchMode" :items="autoSwitchItems" class="w-full" />
     </UFormField>
     <div
@@ -23,6 +19,7 @@
   const props = defineProps<{
     session: RaidPositionSession;
     logsStatus: EftLogLiveSyncStatus;
+    compact?: boolean;
   }>();
   const { t } = useI18n({ useScope: 'global' });
   const autoSwitchMode = computed({
@@ -35,8 +32,9 @@
     { value: 'screenshot', label: t('maps.raid_position.auto_switch_screenshot') },
   ]);
   const HINTS = [null, 'needs_screenshots', 'needs_logs', 'needs_both'] as const;
-  const logsAvailable = computed(() => ['watching', 'syncing'].includes(props.logsStatus));
-  const needsLogs = computed(() => autoSwitchMode.value !== 'off' && !logsAvailable.value);
+  const needsLogs = computed(
+    () => autoSwitchMode.value !== 'off' && props.logsStatus !== 'watching'
+  );
   const screenshotsAvailable = computed(() =>
     ['watching', 'connecting'].includes(props.session.watcherStatus.value)
   );
@@ -44,4 +42,9 @@
     () => autoSwitchMode.value === 'screenshot' && !screenshotsAvailable.value
   );
   const hint = computed(() => HINTS[Number(needsLogs.value) * 2 + Number(needsScreenshots.value)]);
+  const help = computed(() => {
+    if (!props.compact) return t('maps.raid_position.auto_switch_help');
+    if (hint.value || autoSwitchMode.value === 'off') return undefined;
+    return t('app_bar.log_sync.auto_switch.help');
+  });
 </script>

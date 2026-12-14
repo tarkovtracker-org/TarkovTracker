@@ -25,6 +25,7 @@ export interface TaskFilterOptions {
   userView: string;
   mapView: string;
   traderView: string;
+  traderIds?: readonly string[];
   mergedMaps: MergedMap[];
 }
 /**

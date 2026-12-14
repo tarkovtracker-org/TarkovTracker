@@ -346,6 +346,7 @@ export const buildPrestigeResetData = (
   startedAt = 0
 ): UserProgressData => ({
   ...structuredClone(defaultState.pvp),
+  achievements: structuredClone(modeData.achievements ?? {}),
   displayName: modeData.displayName ?? null,
   pmcFaction: modeData.pmcFaction ?? 'USEC',
   prestigeLevel: clampPrestigeLevel(nextPrestigeLevel),

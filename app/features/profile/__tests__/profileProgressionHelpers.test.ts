@@ -61,6 +61,22 @@ describe('profileProgressionHelpers', () => {
     expect(normalized.hideoutModules).toEqual({});
     expect(normalized.taskAvailability).toEqual({});
   });
+  it('keeps only canonical achievement IDs with valid completion records in shared profiles', () => {
+    const id = '6512ea46f7a078264a4376e4';
+    const valid = { complete: true, timestamp: 10 };
+    const normalized = normalizeSharedProgressData(
+      {
+        achievements: {
+          [id]: { ...valid, internal: 'discarded' },
+          invalid: valid,
+          '6512ea46f7a078264a4376e5': { complete: false, timestamp: 0 },
+          '6512ea46f7a078264a4376e6': { complete: 'yes', timestamp: 10 },
+        },
+      },
+      defaultProgressData
+    );
+    expect(normalized.achievements).toEqual({ [id]: valid });
+  });
   it('keeps valid availability confirmations in shared profiles', () => {
     const normalized = normalizeSharedProgressData(
       {

@@ -1,9 +1,9 @@
 // Isolated local database only; no URL or remote credentials are accepted.
 import assert from 'node:assert/strict';
-import { spawn, spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { setTimeout as delay } from 'node:timers/promises';
+import { runDocker, spawnDocker } from './local-docker.mjs';
 const project = readFileSync('supabase/config.toml', 'utf8').match(
   /^project_id\s*=\s*"([\w-]+)"/m
 )?.[1];
@@ -28,12 +28,12 @@ const psql = [
   'ON_ERROR_STOP=1',
 ];
 function query(sql) {
-  const result = spawnSync('docker', [...psql, '-c', sql], { encoding: 'utf8' });
+  const result = runDocker([...psql, '-c', sql]);
   assert.equal(result.status, 0, result.stderr);
   return result.stdout.trim();
 }
 function connection(sql) {
-  const child = spawn('docker', [...psql, '-c', sql]);
+  const child = spawnDocker([...psql, '-c', sql]);
   let stderr = '';
   let stdout = '';
   child.stderr.on('data', (data) => {
@@ -107,7 +107,7 @@ function verifyCutover() {
   query(gate);
   query(`INSERT INTO public.supporters(user_id, tier, status, type, expires_at)
     VALUES ('${user}', 'scav', 'active', 'one_time', now() + interval '30 days')`);
-  const rejected = spawnSync('docker', [...psql, '-c', gate], { encoding: 'utf8' });
+  const rejected = runDocker([...psql, '-c', gate]);
   assert.notEqual(
     rejected.status,
     0,

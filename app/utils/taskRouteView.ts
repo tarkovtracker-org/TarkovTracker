@@ -2,25 +2,30 @@ import type { LocationQuery, LocationQueryRaw } from 'vue-router';
 export type TaskRouteView = 'list' | 'traders' | 'maps' | 'graph';
 export const TASK_ROUTE_PATHS: Record<TaskRouteView, string> = {
   list: '/tasks',
-  traders: '/tasks/traders',
+  traders: '/traders/tasks',
   maps: '/tasks/maps',
   graph: '/tasks/graph',
 };
-const ROUTE_VIEW_BY_PATH = new Map(
-  (Object.entries(TASK_ROUTE_PATHS) as [TaskRouteView, string][]).map(([view, path]) => [
-    path,
-    view,
-  ])
-);
+export const TASK_VIEW_TAB_PATHS = { ...TASK_ROUTE_PATHS, traders: '/tasks/traders' };
+const ROUTE_VIEW_BY_PATH = new Map<string, TaskRouteView>([
+  [TASK_ROUTE_PATHS.list, 'list'],
+  [TASK_VIEW_TAB_PATHS.traders, 'traders'],
+  [TASK_ROUTE_PATHS.traders, 'traders'],
+  [TASK_ROUTE_PATHS.maps, 'maps'],
+  [TASK_ROUTE_PATHS.graph, 'graph'],
+]);
 const normalizeTaskPath = (path: string): string => path.replace(/\/+$/, '') || '/';
+export const isCompactTaskTraderPath = (path: string): boolean =>
+  normalizeTaskPath(path) === TASK_VIEW_TAB_PATHS.traders;
 export const resolveTaskRouteView = (path: string): TaskRouteView =>
   ROUTE_VIEW_BY_PATH.get(normalizeTaskPath(path)) ?? 'list';
+export const isTaskRoute = (path: string) => ROUTE_VIEW_BY_PATH.has(normalizeTaskPath(path));
 export const isTaskListPath = (path: string): boolean =>
   normalizeTaskPath(path) === TASK_ROUTE_PATHS.list;
 // A Map, so params like `constructor` cannot resolve to inherited object keys.
 const LEGACY_VIEW_PATHS = new Map<string | null | undefined, string>([
   ['all', TASK_ROUTE_PATHS.list],
-  ['traders', TASK_ROUTE_PATHS.traders],
+  ['traders', TASK_VIEW_TAB_PATHS.traders],
   ['maps', TASK_ROUTE_PATHS.maps],
   ['graph', TASK_ROUTE_PATHS.graph],
 ]);
@@ -29,6 +34,7 @@ export const resolveLegacyTaskViewRedirect = (
   path: string,
   query: LocationQuery
 ): { path: string; query: LocationQueryRaw } | null => {
+  if (path === '/' && query.trader) return { path: '/traders', query };
   if (!isTaskListPath(path) || query.view === undefined) return null;
   const { view, ...rest } = query;
   const legacyView = Array.isArray(view) ? view[0] : view;

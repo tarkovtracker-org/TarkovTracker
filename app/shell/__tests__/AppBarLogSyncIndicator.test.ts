@@ -30,6 +30,7 @@ const mockStore = reactive({
   enableLiveSync: vi.fn(async () => true),
   disableLiveSync: vi.fn(),
   resumeWithPermission: vi.fn(async () => true),
+  remoteSyncPending: false,
   syncNow: vi.fn(async () => true),
   selectPinnedAccount: vi.fn(async () => undefined),
 });
@@ -121,7 +122,8 @@ const createWrapper = (open = false) =>
         UBadge: { template: '<span><slot /></span>' },
         UButton: {
           props: ['disabled', 'loading'],
-          template: '<button :disabled="disabled" @click="$emit(\'click\')"><slot /></button>',
+          template:
+            '<button :disabled="disabled || loading" @click="$emit(\'click\')"><slot /></button>',
           emits: ['click'],
         },
         UFormField: { template: '<div><slot /></div>' },
@@ -138,10 +140,10 @@ const createWrapper = (open = false) =>
           template: '<div><slot /><slot name="content" /></div>',
         },
         USwitch: {
-          props: ['modelValue', 'disabled'],
+          props: ['modelValue', 'disabled', 'label'],
           emits: ['update:modelValue'],
           template:
-            '<input type="checkbox" :checked="modelValue" :disabled="disabled" @change="$emit(\'update:modelValue\', $event.target.checked)" />',
+            '<input :aria-label="label" type="checkbox" :checked="modelValue" :disabled="disabled" @change="$emit(\'update:modelValue\', $event.target.checked)" />',
         },
       },
     },
@@ -153,6 +155,7 @@ describe('AppBarLogSyncIndicator', () => {
     mockStore.reviewReason = null;
     mockStore.rememberedFolderName = 'Logs';
     mockStore.liveSyncEnabled = true;
+    mockStore.remoteSyncPending = false;
     mockStore.pinnedAccountId = null;
     mockStore.detectedAccountIds = [];
     mockStore.recentUpdates = [];
@@ -181,6 +184,9 @@ describe('AppBarLogSyncIndicator', () => {
     expect(trigger.attributes('aria-label')).toMatch(
       /summary_logs[^·]*unlinked[^·]*·.*summary_position.*unlinked/
     );
+    expect(wrapper.get('a[href="/settings#imports"]').text()).toBe(
+      'app_bar.log_sync.manage_in_settings'
+    );
     expect(mockStore.linkFolder).not.toHaveBeenCalled();
     expect(mockRaidSession.start).not.toHaveBeenCalled();
     await wrapper.get('[data-testid="app-bar-log-sync-choose"]').trigger('click');
@@ -202,10 +208,13 @@ describe('AppBarLogSyncIndicator', () => {
     expect(trigger.find('[data-testid="app-bar-logs-indicator"]').exists()).toBe(true);
     expect(trigger.find('[data-testid="app-bar-raid-position-indicator"]').exists()).toBe(true);
     expect(wrapper.text()).toContain('settings.log_import.live_sync.unsupported_hint');
+    expect(wrapper.text()).toContain('settings.log_import.live_sync.supported_browsers');
     expect(wrapper.find('a[href="/resources/tarkovmonitor"]').exists()).toBe(true);
     expect(wrapper.find('[data-testid="app-bar-log-sync-choose"]').exists()).toBe(false);
     expect(wrapper.find('[data-testid="app-bar-raid-position-choose"]').exists()).toBe(false);
-    expect(wrapper.find('a[href="/settings#imports"]').exists()).toBe(true);
+    expect(wrapper.get('a[href="/settings#imports"]').text()).toBe(
+      'app_bar.log_sync.import_logs_once'
+    );
     wrapper.unmount();
   });
   it('renders when only screenshots watcher is linked and offers logs linking CTA', async () => {
@@ -247,6 +256,40 @@ describe('AppBarLogSyncIndicator', () => {
     expect(mockStore.selectPinnedAccount).toHaveBeenCalledWith('11111111');
     wrapper.unmount();
   });
+  it('keeps the sync button busy while another tab checks the logs', async () => {
+    mockStore.status = 'watching';
+    mockStore.remoteSyncPending = true;
+    const wrapper = createWrapper(true);
+    const button = wrapper.get('[data-testid="app-bar-log-sync-controls"] button');
+    expect(button.attributes('disabled')).toBeDefined();
+    mockStore.remoteSyncPending = false;
+    await wrapper.vm.$nextTick();
+    expect(button.attributes('disabled')).toBeUndefined();
+    expect(wrapper.get('[data-testid="app-bar-log-sync"]').attributes('data-status')).toBe(
+      'watching'
+    );
+    wrapper.unmount();
+  });
+  it('keeps manual sync beside the auto-sync switch and usable when paused', async () => {
+    mockStore.status = 'paused';
+    mockStore.liveSyncEnabled = false;
+    const wrapper = createWrapper(true);
+    const controls = wrapper.get('[data-testid="app-bar-log-sync-controls"]');
+    expect(controls.get('input').attributes('aria-label')).toBe(
+      'settings.log_import.live_sync.toggle_label'
+    );
+    const sync = controls.get('button');
+    expect(sync.text()).toBe('app_bar.log_sync.sync_now_button');
+    await sync.trigger('click');
+    expect(mockStore.syncNow).toHaveBeenCalledOnce();
+    expect(mockStore.enableLiveSync).not.toHaveBeenCalled();
+    mockStore.status = 'syncing';
+    await wrapper.get('select').setValue('raid_start');
+    expect(wrapper.get('[data-testid="app-bar-map-auto-switch-hint"]').text()).toContain(
+      'app_bar.log_sync.auto_switch.needs_logs'
+    );
+    wrapper.unmount();
+  });
   it('toggles live sync, screenshot watcher, follow, and displays active raid + auto-switch hints', async () => {
     mockStore.status = 'watching';
     mockStore.recentUpdates = [
@@ -279,10 +322,12 @@ describe('AppBarLogSyncIndicator', () => {
     (followToggle.element as HTMLInputElement).checked = true;
     await followToggle.trigger('change');
     expect(mockRaidSession.setFollow).toHaveBeenCalledWith(true);
-    await wrapper.get('[data-testid="app-bar-raid-position-change"]').trigger('click');
+    const folder = wrapper.get('details');
+    expect(folder.element.hasAttribute('open')).toBe(false);
+    await folder.get('summary').trigger('click');
+    await folder.get('[data-testid="app-bar-raid-position-change"]').trigger('click');
     expect(mockRaidSession.changeFolder).toHaveBeenCalledOnce();
     expect(mockRaidSession.stop).not.toHaveBeenCalled();
-    mockStore.status = 'syncing';
     raidState.watcherStatus = 'connecting';
     await wrapper.get('select').setValue('screenshot');
     expect(wrapper.find('[data-testid="app-bar-map-auto-switch-hint"]').exists()).toBe(false);

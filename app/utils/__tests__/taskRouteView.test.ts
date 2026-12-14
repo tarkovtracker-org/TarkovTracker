@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   isTaskListPath,
+  isTaskRoute,
   resolveLegacyTaskViewRedirect,
   resolveTaskRouteView,
 } from '@/utils/taskRouteView';
@@ -10,11 +11,28 @@ describe('taskRouteView', () => {
     ['/tasks/', 'list'],
     ['/tasks/maps', 'maps'],
     ['/tasks/maps/', 'maps'],
-    ['/tasks/traders', 'traders'],
+    ['/traders/tasks', 'traders'],
+    ['/tasks/traders/', 'traders'],
     ['/tasks/graph', 'graph'],
     ['/tasks/unknown', 'list'],
   ])('resolves %s to the %s view', (path, view) => {
     expect(resolveTaskRouteView(path)).toBe(view);
+  });
+  it('leaves direct compact trader links and their query intact', () => {
+    const query = { trader: 'prapor', status: 'locked', q: 'test' };
+    expect(resolveLegacyTaskViewRedirect('/tasks/traders/', query)).toBeNull();
+  });
+  it('preserves the trader in legacy dashboard links', () => {
+    expect(resolveLegacyTaskViewRedirect('/', { trader: 'prapor' })).toEqual({
+      path: '/traders',
+      query: { trader: 'prapor' },
+    });
+  });
+  it('recognizes task screens independently of their section and trailing slash', () => {
+    expect(isTaskRoute('/traders/tasks/')).toBe(true);
+    expect(isTaskRoute('/tasks/traders/')).toBe(true);
+    expect(isTaskRoute('/traders')).toBe(false);
+    expect(isTaskRoute('/tasks/unknown')).toBe(false);
   });
   it('only treats the list path as the list route', () => {
     expect(isTaskListPath('/tasks/')).toBe(true);

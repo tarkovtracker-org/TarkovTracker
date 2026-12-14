@@ -6,8 +6,6 @@ import type { User } from '@supabase/supabase-js';
 /**
  * User object structure for hydration.
  * Properties are optional to support reactive objects and partial hydration.
- * avatarUrl is canonical; photoURL mirrors it for legacy clients and can be removed
- * once all consumers read avatarUrl.
  */
 export interface HydratableUser {
   id?: string | null;
@@ -17,8 +15,6 @@ export interface HydratableUser {
   username?: string | null;
   /** Canonical profile image URL. */
   avatarUrl?: string | null;
-  /** Legacy alias for avatarUrl; remove after all clients migrate. */
-  photoURL?: string | null;
   lastLoginAt?: string | null;
   createdAt?: string | null;
   provider?: string | null;
@@ -37,7 +33,6 @@ export function hydrateUserFromSession(user: HydratableUser, sessionUser: User |
     user.displayName = null;
     user.username = null;
     user.avatarUrl = null;
-    user.photoURL = null;
     user.lastLoginAt = null;
     user.createdAt = null;
     if ('provider' in user) {
@@ -87,9 +82,7 @@ export function hydrateUserFromSession(user: HydratableUser, sessionUser: User |
     (typeof userMetadata.avatar_url === 'string' && userMetadata.avatar_url) ||
     (typeof userMetadata.picture === 'string' && userMetadata.picture) ||
     null;
-  // avatarUrl is canonical; photoURL mirrors it for legacy clients.
   user.avatarUrl = avatarUrl;
-  user.photoURL = avatarUrl;
   user.lastLoginAt =
     typeof sessionUser.last_sign_in_at === 'string' ? sessionUser.last_sign_in_at : null;
   user.createdAt = typeof sessionUser.created_at === 'string' ? sessionUser.created_at : null;

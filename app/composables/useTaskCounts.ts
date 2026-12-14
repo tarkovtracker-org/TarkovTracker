@@ -176,16 +176,23 @@ export function useTaskCounts() {
     }
     return counts;
   };
-  const calculateStatusCounts = (userView: string): TaskStatusCounts => {
+  const calculateStatusCounts = (
+    userView: string,
+    traderIds?: readonly string[]
+  ): TaskStatusCounts => {
+    const traderIdSet = new Set(traderIds);
+    const tasks = traderIdSet.size
+      ? metadataStore.tasks.filter((task) => traderIdSet.has(task.trader?.id ?? ''))
+      : metadataStore.tasks;
     const perfTimer = perfStart('[Tasks] calculateStatusCounts', {
-      tasks: metadataStore.tasks.length,
+      tasks: tasks.length,
       userView,
     });
     const taskFilterContext = getTaskFilterContext();
     const isAllUsers = isAllUsersView(userView);
     const visibleTeamIds = isAllUsers ? Object.keys(progressStore.visibleTeamStores || {}) : [];
     const counts = countTaskStatuses(
-      metadataStore.tasks,
+      tasks,
       userView,
       taskFilterContext,
       isAllUsers,

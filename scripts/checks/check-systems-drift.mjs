@@ -63,7 +63,7 @@ function extractDocumentedEndpoints(md) {
 }
 /**
  * Extract backtick-quoted file paths from the doc. Handles plain paths
- * (`app/server/utils/edgeCache.ts`) and glob patterns (`app/server/api/tarkov/*.get.ts`).
+ * (`app/server/utils/serveCatalog.ts`) and glob patterns (`app/server/api/tarkov/*.get.ts`).
  * Only paths that look like repo-relative files (contain a slash and a known
  * extension) are considered.
  */

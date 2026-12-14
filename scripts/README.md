@@ -2,8 +2,8 @@
 
 Repository tooling that is not part of the shipped app. Nothing here is bundled into the site. Each
 script is run by a `package.json` command, a Git hook, a GitHub Actions workflow, the release
-tooling, or a person or agent by hand. Every folder has its own README listing each file, what it
-does, and what runs it. If a file's **Run by** entry names nothing, it is a removal candidate.
+tooling, or a person or agent by hand. Use the folder guides and package scripts
+to find entry points. Check workflow and manual callers before removing a script.
 
 Behavior is documented in [`docs/workflow-automation.md`](../docs/workflow-automation.md) (CI,
 hooks, previews, releases) and [`docs/systems/`](../docs/systems/README.md) (precompute, drift checks).
@@ -19,8 +19,10 @@ hooks, previews, releases) and [`docs/systems/`](../docs/systems/README.md) (pre
 | [`ops/`](./ops/)                       | Read-only production database observer.                                   |
 | [`precompute/`](./precompute/)         | Scheduled pipeline that precomputes Tarkov data into Cloudflare KV.       |
 | [`preview/`](./preview/)               | `/preview` pipeline that deploys a PR to Cloudflare Pages.                |
+| [`raid-server/`](./raid-server/)       | Build the raid server IP region index.                                    |
 | [`release/`](./release/)               | semantic-release plugins, release gate, and recovery.                     |
 | [`setup/`](./setup/)                   | Local development setup, Git worktrees, and pnpm bootstrap.               |
+| [`stash-scan/`](./stash-scan/)         | Build the stash scan index and validate reference images.                 |
 | [`workflow-tests/`](./workflow-tests/) | Contract tests for GitHub workflows and automation scripts.               |
 
 ## Why not `.github/`?

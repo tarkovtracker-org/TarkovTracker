@@ -87,6 +87,30 @@ describe('parseTarkovDevProfile', () => {
     expect(result.data.prestigeLevel).toBe(0);
     expect(result.data).not.toHaveProperty('rawProfile');
   });
+  it('extracts only completed achievements from the upstream ID-to-timestamp map', () => {
+    const completedId = '6554da7c63b2db07ca7fae64';
+    const result = parseTarkovDevProfile(
+      buildValidProfile({
+        achievements: {
+          [completedId]: 1760000000,
+          '6554da7c63b2db07ca7fae65': 0,
+          '6554da7c63b2db07ca7fae66': -1,
+          '6554da7c63b2db07ca7fae67': '1760000000',
+          '6554da7c63b2db07ca7fae68': 1.5,
+          'not an id': 1760000000,
+          ['__proto__']: 1760000000,
+        },
+      })
+    );
+    expect(result.ok && result.data).toHaveProperty('achievementIds', [completedId]);
+  });
+  it('keeps legacy and malformed snapshots importable without achievement data', () => {
+    for (const achievements of [undefined, null, [], 'invalid']) {
+      const result = parseTarkovDevProfile(buildValidProfile({ achievements }));
+      expect(result.ok).toBe(true);
+      expect(result.ok && result.data.achievementIds).toBeUndefined();
+    }
+  });
   it('extracts the updated timestamp when present', () => {
     const result = parseTarkovDevProfile(buildValidProfile({ updated: 1785524290902 }));
     expect(result.ok).toBe(true);

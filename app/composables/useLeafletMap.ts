@@ -28,6 +28,11 @@ export interface UseLeafletMapOptions {
   enableIdleDetection?: boolean;
   /** Idle timeout in milliseconds */
   idleTimeout?: number;
+  /**
+   * Whether the user prefers satellite imagery over the drawing. Pass a shared, remembered ref so
+   * every map follows one choice; floors without imagery show the drawing and keep the choice.
+   */
+  prefersSatellite?: Ref<boolean>;
 }
 export interface UseLeafletMapReturn {
   /** Leaflet map instance */
@@ -46,12 +51,17 @@ export interface UseLeafletMapReturn {
   isIdle: Ref<boolean>;
   /** SVG overlay layer */
   svgLayer: ShallowRef<L.SVGOverlay | null>;
+  /** The map has satellite imagery on at least one floor. */
+  satelliteSupported: ComputedRef<boolean>;
+  /** The selected floor has satellite imagery. */
   satelliteAvailable: ComputedRef<boolean>;
   satelliteActive: ComputedRef<boolean>;
   satelliteToggleDisabled: ComputedRef<boolean>;
   satelliteLoadFailed: Ref<boolean>;
+  prefersSatellite: Ref<boolean>;
   artworkAttribution: ComputedRef<MapTileConfig['attribution']>;
-  toggleSatellite: () => Promise<void>;
+  /** Choose satellite imagery or the drawing, and show it where the current floor allows. */
+  setSatellitePreferred: (preferred: boolean) => Promise<void>;
   /** Objective markers layer group */
   objectiveLayer: ShallowRef<L.LayerGroup | null>;
   /** Extract markers layer group */
@@ -266,6 +276,7 @@ export function useLeafletMap(options: UseLeafletMapOptions): UseLeafletMapRetur
     initialView,
     enableIdleDetection = true,
     idleTimeout = 60000, // 1 minute
+    prefersSatellite = ref(false),
   } = options;
   // State
   const mapInstance = shallowRef<L.Map | null>(null);
@@ -274,7 +285,8 @@ export function useLeafletMap(options: UseLeafletMapOptions): UseLeafletMapRetur
   const isLoading = ref(false);
   const isSwitchingArtwork = ref(false);
   const satelliteLoadFailed = ref(false);
-  const prefersSatellite = ref(false);
+  /** The preference the current artwork reflects, so a change from another map is noticed. */
+  let appliedSatellitePreference = false;
   const satelliteLayers = shallowRef<L.TileLayer[]>([]);
   let satelliteLoadController: AbortController | null = null;
   const isIdle = ref(false);
@@ -386,6 +398,7 @@ export function useLeafletMap(options: UseLeafletMapOptions): UseLeafletMapRetur
   const satelliteFloorPath = computed(
     () => satelliteConfig.value?.floorTilePaths?.[selectedFloor.value]
   );
+  const satelliteSupported = computed(() => Boolean(satelliteConfig.value));
   const satelliteAvailable = computed(
     () =>
       Boolean(satelliteFloorPath.value) ||
@@ -429,7 +442,7 @@ export function useLeafletMap(options: UseLeafletMapOptions): UseLeafletMapRetur
     return undefined;
   });
   const getRenderKey = (): string | undefined => renderKeyRef.value;
-  watch(renderKeyRef, resetSatelliteArtwork);
+  watch(renderKeyRef, clearSatelliteArtwork);
   const rawFloors = computed<string[]>(() => {
     return getSvgConfig()?.floors ?? getTileConfig()?.floors ?? [];
   });
@@ -918,6 +931,7 @@ export function useLeafletMap(options: UseLeafletMapOptions): UseLeafletMapRetur
       if (containerRef.value) {
         containerRef.value.addEventListener('wheel', onWheel, { passive: false });
       }
+      restorePreferredArtwork();
     } catch (error) {
       logger.error('Failed to initialize Leaflet map:', error);
     } finally {
@@ -971,10 +985,6 @@ export function useLeafletMap(options: UseLeafletMapOptions): UseLeafletMapRetur
     }
     isSwitchingArtwork.value = false;
     satelliteLoadFailed.value = false;
-  }
-  function resetSatelliteArtwork(): void {
-    prefersSatellite.value = false;
-    clearSatelliteArtwork();
   }
   function watchSatelliteCoverage(instance: L.Map, basemap: L.TileLayer): void {
     let frame: number | undefined;
@@ -1047,16 +1057,22 @@ export function useLeafletMap(options: UseLeafletMapOptions): UseLeafletMapRetur
   }
   async function refreshSatelliteArtwork(): Promise<void> {
     clearSatelliteArtwork();
+    appliedSatellitePreference = prefersSatellite.value;
     const config = preferredSatelliteConfig.value;
     const library = leaflet.value;
     const instance = mapInstance.value;
     if (!config || !library || !instance) return;
     return showSatelliteFloor(library, instance, config);
   }
-  async function toggleSatellite(): Promise<void> {
-    if (!satelliteAvailable.value || satelliteToggleDisabled.value) return;
-    prefersSatellite.value = !satelliteActive.value;
+  async function setSatellitePreferred(preferred: boolean): Promise<void> {
+    if (satelliteToggleDisabled.value) return;
+    if (preferred && !satelliteAvailable.value) return;
+    prefersSatellite.value = preferred;
     return refreshSatelliteArtwork();
+  }
+  /** Show the remembered style once a map or floor is ready, recording what is now applied. */
+  function restorePreferredArtwork(): void {
+    void refreshSatelliteArtwork();
   }
   /** Restore a saved view or fit the bounds, remembering only fitted views for resize refits. */
   function applyInitialView(instance: L.Map, bounds: L.LatLngBoundsExpression): void {
@@ -1102,7 +1118,7 @@ export function useLeafletMap(options: UseLeafletMapOptions): UseLeafletMapRetur
   /** Cancel pending loads and release the map, timers, and all layer references. */
   function destroy(): void {
     initializeToken += 1;
-    resetSatelliteArtwork();
+    clearSatelliteArtwork();
     cancelMapLayerLoad();
     isLoading.value = false;
     if (idleTimer) {
@@ -1169,6 +1185,7 @@ export function useLeafletMap(options: UseLeafletMapOptions): UseLeafletMapRetur
           if (!isMapLayerLoadActive(loadToken)) return;
           // Finish fitting before loading clears and Follow can pan to a capture.
           refreshView({ animate: false });
+          restorePreferredArtwork();
         } finally {
           if (isMapLayerLoadActive(loadToken)) {
             isLoading.value = false;
@@ -1188,8 +1205,15 @@ export function useLeafletMap(options: UseLeafletMapOptions): UseLeafletMapRetur
     if (!tileConfig || !tileLayer.value || !leaflet.value || !mapInstance.value) return;
     void loadTileMap(leaflet.value, tileConfig, undefined, createMapLayerLoadToken());
   });
+  // A map change sets the floor while loading; the finished load restores the artwork instead.
   watch(selectedFloor, () => {
-    if (prefersSatellite.value) void refreshSatelliteArtwork();
+    if (!isLoading.value) restorePreferredArtwork();
+  });
+  // Another map on the page (inline or full screen) changed the shared choice.
+  watch(prefersSatellite, (preferred) => {
+    if (preferred !== appliedSatellitePreference && !isLoading.value) {
+      void refreshSatelliteArtwork();
+    }
   });
   // Lifecycle
   onMounted(() => {
@@ -1207,12 +1231,14 @@ export function useLeafletMap(options: UseLeafletMapOptions): UseLeafletMapRetur
     isLoading,
     isIdle,
     svgLayer,
+    satelliteSupported,
     satelliteAvailable,
     satelliteActive,
     satelliteToggleDisabled,
     satelliteLoadFailed,
+    prefersSatellite,
     artworkAttribution,
-    toggleSatellite,
+    setSatellitePreferred,
     objectiveLayer,
     extractLayer,
     spawnLayer,

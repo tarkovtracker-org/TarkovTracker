@@ -70,7 +70,7 @@
   import {
     DEFAULT_KEYBINDS,
     hasSystemConflict,
-    keybindsConflict,
+    searchUndoConflict,
     serializeKeybindEvent,
   } from '@/utils/keybinds';
   const { t } = useI18n();
@@ -156,11 +156,14 @@
       return;
     }
     const result = serializeKeybindEvent(event);
-    const otherValue = field === 'omnibar' ? keybindUndo.value : keybindOmnibar.value;
+    const conflict =
+      field === 'omnibar'
+        ? searchUndoConflict(result, keybindUndo.value)
+        : searchUndoConflict(keybindOmnibar.value, result);
     // Reject a combination already bound to the other action. The value is never
     // committed, so a conflicting keybind can never be saved. Recording stays
     // active so the user must resolve it now (or press Escape to keep the old value).
-    if (keybindsConflict(result, otherValue)) {
+    if (conflict) {
       captureError.value = field;
       tempKeys.value = t('settings.keybinds.recording', 'Press key combination...');
       return;
@@ -179,7 +182,7 @@
     warnings.value.undo = 'none';
     const omnibarVal = keybindOmnibar.value.toLowerCase();
     const undoVal = keybindUndo.value.toLowerCase();
-    if (keybindsConflict(omnibarVal, undoVal)) {
+    if (searchUndoConflict(omnibarVal, undoVal)) {
       warnings.value.omnibar = 'conflict';
       warnings.value.undo = 'conflict';
       return;

@@ -40,7 +40,7 @@ function queueRules() {
   }));
 }
 test('queue admission validates the PR diff without rewriting a behind translation branch', (t) => {
-  const f = fixture(t);
+  const f = fixture(t, { 'app/locales/fr.json': '{}', 'app/locales/de.json': '{}' });
   writeFileSync(join(f.repo, 'main-only.txt'), 'trusted new main content');
   git(f.repo, 'add', '.');
   git(f.repo, 'commit', '-m', 'main advanced');
@@ -50,7 +50,7 @@ test('queue admission validates the PR diff without rewriting a behind translati
   assert.ok(!f.calls().some((args) => args.includes('PUT')));
   passed(f.run('prepare', queue));
   assert.equal(git(f.repo, 'rev-parse', 'HEAD'), f.head);
-  assert.equal(f.output(), `head_sha=${f.head}\nbase_sha=${base}\n`);
+  assert.equal(f.output(), `locale_files=de.json fr.json\nhead_sha=${f.head}\nbase_sha=${base}\n`);
   passed(
     f.run('merge', {
       ...queue,
@@ -118,7 +118,7 @@ test('valid translation checkout and merge use the same immutable SHA', (t) => {
   const f = fixture(t);
   passed(f.run('prepare'));
   assert.equal(git(f.repo, 'rev-parse', 'HEAD'), f.head);
-  assert.equal(f.output(), `head_sha=${f.head}\nbase_sha=${f.base}\n`);
+  assert.equal(f.output(), `locale_files=fr.json\nhead_sha=${f.head}\nbase_sha=${f.base}\n`);
   passed(f.run('merge'));
   const ciRead = f.calls().find((args) => args.some((arg) => arg.includes('/check-runs?')));
   assert.ok(
@@ -293,6 +293,10 @@ function assertWorkflowBoundaries(workflow) {
   assert.match(permissionsBlock(workflowSettings), /^ {2}actions: write$/m);
   workflowEvent(read('.github/workflows/ci.yml'), 'workflow_dispatch');
   const sync = jobBlock(workflow, 'sync');
+  assert.match(
+    sync,
+    /^ {4}if: github\.repository == 'tarkovtracker-org\/TarkovTracker' && github\.ref == 'refs\/heads\/main'$/m
+  );
   assertStepOrder(
     sync,
     '      - name: Preserve trusted merge gate\n',
@@ -322,8 +326,16 @@ function assertWorkflowBoundaries(workflow) {
   assert.match(mergeStep, /HEAD_SHA: \$\{\{ steps.candidate.outputs.head_sha \}\}/);
   assert.match(mergeStep, /BASE_SHA: \$\{\{ steps.candidate.outputs.base_sha \}\}/);
   assert.match(mergeStep, /run: bash "\$RUNNER_TEMP\/crowdin-pr.sh" merge/);
+  const preserve = workflowStep(sync, 'Preserve trusted merge gate');
+  assert.ok(
+    preserve.includes('cp app/locales/en.json scripts/checks/crowdin-exports.mjs "$RUNNER_TEMP/"')
+  );
   const validation = workflowStep(sync, 'Validate translations');
+  assert.ok(validation.includes('node "$RUNNER_TEMP/crowdin-exports.mjs" "$RUNNER_TEMP/en.json"'));
   assert.doesNotMatch(validation, /GH_TOKEN|secrets\./);
+  assert.ok(
+    validation.includes('CROWDIN_LOCALE_FILES: ${{ steps.candidate.outputs.locale_files }}')
+  );
   for (const check of ['format:check', 'i18n:check', 'systems:check'])
     assert.ok(validation.includes(`pnpm run ${check}`));
 }

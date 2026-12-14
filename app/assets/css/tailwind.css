@@ -283,6 +283,9 @@ html.no-smooth-scroll {
   --color-github: hsl(210 12% 20%);
   --color-github-hover: hsl(210 12% 30%);
   /* Custom semantic colors for Tarkov Tracker */
+  --color-switch-on: var(--color-success-500);
+  --color-switch-off: color-mix(in srgb, var(--color-error-400) 80%, var(--color-surface-500));
+  --color-switch-disabled: var(--color-surface-500);
   --color-complete: var(--color-success-700);
   --color-failed: var(--color-error-300);
   --color-tasklink: var(--color-info-500);
@@ -767,6 +770,17 @@ summary {
 .page-help-highlight {
   animation: page-help-highlight-pulse 1.6s ease-in-out infinite;
 }
+@keyframes winter-snow {
+  0% {
+    transform: translate3d(0, -1rem, 0);
+  }
+  45% {
+    transform: translate3d(var(--drift), 45vh, 0);
+  }
+  100% {
+    transform: translate3d(0, 100vh, 0);
+  }
+}
 @keyframes page-help-highlight-pulse {
   0%,
   100% {
@@ -851,26 +865,6 @@ summary {
 .extract-marker {
   background: transparent;
   border: none;
-}
-.leaflet-tooltip.spawn-cluster-label {
-  background: transparent !important;
-  border: none !important;
-  box-shadow: none !important;
-  padding: 0 !important;
-  color: var(--color-surface-50) !important;
-  font-size: 10px;
-  font-weight: 700;
-  text-shadow:
-    0 1px 2px rgba(0, 0, 0, 0.9),
-    0 0 4px rgba(0, 0, 0, 0.6);
-  white-space: nowrap;
-}
-/* Map tiles remain dark in both themes; spawn counts must retain a light foreground. */
-:root[data-theme='light'] .leaflet-tooltip.spawn-cluster-label {
-  color: var(--color-white) !important;
-}
-.leaflet-tooltip.spawn-cluster-label::before {
-  display: none !important;
 }
 /* Vue Flow dark theme overrides */
 .vue-flow {
@@ -1011,6 +1005,7 @@ summary {
   --border-subtle: rgba(49, 37, 24, 0.08);
   --border-default: rgba(49, 37, 24, 0.14);
   --border-strong: rgba(49, 37, 24, 0.22);
+  --color-switch-off: color-mix(in srgb, var(--color-error-500) 80%, var(--color-surface-500));
   /* Links and status colors tuned for light backgrounds */
   --color-link: hsl(208 80% 36%);
   --color-link-hover: hsl(208 85% 30%);

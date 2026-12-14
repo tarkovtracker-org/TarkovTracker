@@ -11,7 +11,7 @@ vi.mock('@/stores/usePreferences', () => ({
   usePreferencesStore: () => ({ getMapMarkerColors: MAP_MARKER_COLORS, setMapMarkerColor }),
 }));
 it.each([
-  [true, 'grid-cols-2', 'w-9'],
+  [true, 'grid-cols-1', 'w-9'],
   [false, 'sm:grid-cols-2', 'w-11'],
 ] as const)('edits marker colors in the compact=%s layout', async (compact, grid, width) => {
   setMapMarkerColor.mockClear();

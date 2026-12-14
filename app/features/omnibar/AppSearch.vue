@@ -70,7 +70,7 @@
       aria-hidden="true"
     />
     <AppSearchResults
-      v-show="isDropdownVisible"
+      v-if="isDropdownVisible"
       :listbox-id="listboxId"
       :label="t('omnibar.aria_label')"
       :groups="groups"
@@ -104,10 +104,10 @@
   const MIN_QUERY_LENGTH = 2;
   // Long enough to batch keystrokes into one history entry, short enough to feel live.
   const ROUTE_WRITE_DELAY_MS = 150;
-  // A page that filters itself by `?q=` leaves its own group out; the dropdown jumps elsewhere.
+  // Needed Items also shows catalog matches outside the page's filtered requirements.
   const GROUP_ORDER: Record<OmnibarContext, AppSearchGroupId[]> = {
     tasks: ['items', 'hideout'],
-    items: ['tasks', 'hideout'],
+    items: ['items', 'tasks', 'hideout'],
     hideout: ['hideout', 'tasks', 'items'],
     global: ['tasks', 'items', 'hideout'],
   };
@@ -137,6 +137,7 @@
       to: { path: '/tasks', query: { task: task.id } },
     })),
     items: results.value.items.map((item) => ({
+      item,
       label: item.name ?? '',
       suffix: item.shortName ?? undefined,
       icon: 'i-mdi-package-variant-closed',

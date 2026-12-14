@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { nextTick, reactive, ref } from 'vue';
 import { TASK_ID_REGISTRY } from '@/utils/constants';
 import type { UserProgressData } from '@/types/progress';
-import type { StoryChapter } from '@/types/tarkov';
+import type { GameEdition, HideoutStation, StoryChapter } from '@/types/tarkov';
 type TraderProgress = Record<string, { level?: number; reputation?: number }>;
 const createProgressData = (
   taskCompletions: Record<string, unknown>,
@@ -52,6 +52,8 @@ const setupMocks = ({
   tasksRequireTraderLevels,
   storyChapters = [],
   storyChaptersGameMode = 'pvp',
+  hideoutStations = [],
+  editions = [],
 }: {
   selfCompletions?: Record<string, unknown>;
   teammateCompletions?: Record<string, unknown>;
@@ -62,6 +64,8 @@ const setupMocks = ({
   traders?: Array<Record<string, unknown>>;
   tasksRequireTraderLevels?: boolean;
   storyChapters?: StoryChapter[];
+  hideoutStations?: HideoutStation[];
+  editions?: GameEdition[];
   storyChaptersGameMode?: 'pvp' | 'pve' | 'seasonal';
 }) => {
   vi.resetModules();
@@ -94,12 +98,12 @@ const setupMocks = ({
       traders,
       storyChapters,
       storyChaptersGameMode,
-      hideoutStations: [],
+      hideoutStations,
       playerLevels: [
         { level: 1, exp: 0 },
         { level: 60, exp: 1000 },
       ],
-      editions: [],
+      editions,
     }),
   }));
   vi.doMock('@/stores/useTarkov', () => ({
@@ -117,6 +121,65 @@ const reputationRequirement = (
   compareMethod: '>=' | '<=' = '>='
 ) => ({ id, requirementType: 'reputation' as const, compareMethod, trader, value });
 describe('useProgressStore', () => {
+  it.each(['stash', 'cultist-circle', 'workbench'])(
+    'preserves edition caps and out-of-order manual %s completions',
+    async (normalizedName) => {
+      const selfState = reactive(createStoreState({ currentGameMode: 'pve' }));
+      Object.assign(selfState.pve, {
+        hideoutModules: {
+          first: { complete: true },
+          third: { complete: true },
+          incomplete: { complete: false },
+          invalid: { complete: true },
+        },
+      });
+      Object.assign(selfState.pvp, { hideoutModules: { incomplete: { complete: true } } });
+      const station = {
+        id: 'station',
+        normalizedName,
+        levels: [
+          { id: 'first', level: 1 },
+          { id: 'third', level: 9 },
+          { id: 'incomplete', level: 12 },
+          { id: 'invalid', level: '20' },
+          null,
+          { id: '', level: 30 },
+        ],
+      } as unknown as HideoutStation;
+      const edition = {
+        value: 1,
+        defaultStashLevel: 99,
+        defaultCultistCircleLevel: 99,
+      } as GameEdition;
+      const editions = reactive([edition]);
+      setupMocks({ selfState, hideoutStations: [station], editions });
+      const { useProgressStore } = await import('@/stores/useProgress');
+      const store = useProgressStore();
+      expect(store.hideoutLevels.station?.self).toBe(normalizedName === 'workbench' ? 9 : 6);
+      editions[0]!.defaultStashLevel = 2;
+      editions[0]!.defaultCultistCircleLevel = 2;
+      expect(store.hideoutLevels.station?.self).toBe(9);
+      Object.assign(selfState.pve, { hideoutModules: {} });
+      expect(store.hideoutLevels.station?.self).toBe(normalizedName === 'workbench' ? 0 : 2);
+      editions.splice(0);
+      expect(store.hideoutLevels.station?.self).toBe(0);
+    }
+  );
+  it('skips invalid stations and accepts missing level arrays', async () => {
+    setupMocks({
+      hideoutStations: [
+        null,
+        { id: '' },
+        { id: 'ordinary' },
+        { id: 'stash', normalizedName: 'stash', levels: [] },
+      ] as unknown as HideoutStation[],
+    });
+    const { useProgressStore } = await import('@/stores/useProgress');
+    expect(useProgressStore().hideoutLevels).toEqual({
+      ordinary: { self: 0, 'teammate-1': 0 },
+      stash: { self: 0, 'teammate-1': 0 },
+    });
+  });
   it.each(['pvp', 'pve', 'seasonal'] as const)(
     'uses the saved %s level despite stale automatic preferences and quest XP changes',
     async (mode) => {

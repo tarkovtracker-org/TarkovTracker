@@ -69,6 +69,11 @@ describe('KeybindsCard double-bind prevention', () => {
     const undoWarning = wrapper.findAll('span').find((s) => s.text().includes('conflict_rejected'));
     expect(undoWarning?.exists()).toBe(true);
   });
+  it('reserves Command K for default search when recording undo', async () => {
+    mockState.keybindOmnibar = 'ctrl+k';
+    await recordOn(createWrapper(), 1, { key: 'k', metaKey: true });
+    expect(setKeybindUndoMock).not.toHaveBeenCalled();
+  });
   it('accepts a non-conflicting binding', async () => {
     const wrapper = createWrapper();
     await recordOn(wrapper, 1, { key: 'u', ctrlKey: true });

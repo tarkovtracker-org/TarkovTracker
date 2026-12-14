@@ -1,10 +1,10 @@
 // Real sessions against this checkout's isolated Supabase Docker database only.
 // No remote URL or credentials are accepted.
 import assert from 'node:assert/strict';
-import { spawn, spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { setTimeout as delay } from 'node:timers/promises';
+import { runDocker, spawnDocker } from './local-docker.mjs';
 const project = readFileSync('supabase/config.toml', 'utf8').match(
   /^project_id\s*=\s*"([\w-]+)"/m
 )?.[1];
@@ -21,7 +21,7 @@ const psqlArgs = ['psql', '-U', 'postgres', '-d', 'postgres', '-X', '-At', '-v',
 const psql = ['exec', container, ...psqlArgs, '-v', 'VERBOSITY=verbose'];
 const children = new Set();
 function query(sql) {
-  const result = spawnSync('docker', [...psql, '-c', sql], { encoding: 'utf8' });
+  const result = runDocker([...psql, '-c', sql]);
   assert.equal(result.status, 0, result.stderr);
   return result.stdout.trim();
 }
@@ -44,7 +44,7 @@ function collect(child) {
   });
 }
 function connection(sql) {
-  return collect(spawn('docker', [...psql, '-c', sql]));
+  return collect(spawnDocker([...psql, '-c', sql]));
 }
 async function waitFor(sql, signal, timeoutMs = 10_000) {
   const deadline = Date.now() + timeoutMs;
@@ -67,7 +67,7 @@ function prepareTeam() {
 // The session keeps its transaction (and locks) open until release() is called, regardless of
 // runner speed. psql executes stdin statements as they arrive.
 async function heldTransaction(sql) {
-  const child = spawn('docker', ['exec', '-i', container, ...psqlArgs, '-v', 'VERBOSITY=verbose']);
+  const child = spawnDocker(['exec', '-i', container, ...psqlArgs, '-v', 'VERBOSITY=verbose']);
   const timer = setTimeout(() => child.kill('SIGKILL'), HOLD_TIMEOUT_MS);
   const pending = collect(child).finally(() => clearTimeout(timer));
   const observation = new AbortController();

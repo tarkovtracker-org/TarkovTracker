@@ -61,7 +61,7 @@ and changelog handler. Exact values are in `vitest.config.ts`. The larger team
 store retains the project gate rather than treating this test increment as
 complete coverage of every team behavior.
 
-CI runs four shards without thresholds and uploads their Vitest blob reports.
+CI runs six shards without thresholds and uploads their Vitest blob reports.
 The `Coverage thresholds` job merges them with `vitest run --merge-reports
 --coverage`, which applies every gate in `vitest.config.ts` and blocks `CI
 Result` when one fails. Merging uses `scripts/ci/vitest-merged-coverage.mjs`

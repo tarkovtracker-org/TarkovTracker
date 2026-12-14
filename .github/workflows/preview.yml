@@ -1,7 +1,8 @@
 name: Preview
 run-name: Preview CI ${{ inputs.run_id }} request ${{ inputs.request_comment_id || '0' }} control ${{ inputs.request_control_run_id || '0' }}
-# Trusted preview controller. Every job checks out the default branch; candidate code is never
-# executed, installed, or used as Wrangler configuration. The controller verifies CI evidence and
+# Jobs use current main except automatic readiness smoke tests, which check out the verified
+# main parent of the tested merge. Candidate code is never executed, installed, or used
+# as Wrangler configuration. The controller verifies CI evidence and
 # the preview artifact's claims against live GitHub state, uploads only after an explicit trusted
 # dispatch, smoke-tests the unique deployment URL, and publishes the authoritative `Preview Result`
 # status. See docs/systems/previews.md. Automatic status refresh lives in preview-state.yml so
@@ -122,6 +123,7 @@ jobs:
       url: ${{ steps.verify-deployment.outputs.url }}
       deployment_id: ${{ steps.verify-deployment.outputs.deployment_id }}
       head_sha: ${{ steps.verify.outputs.head_sha }}
+      smoke_ref: ${{ steps.verify.outputs.smoke_ref }}
       checked_out_sha: ${{ steps.verify.outputs.checked_out_sha }}
       digest: ${{ steps.verify.outputs.digest }}
       preview_branch: ${{ steps.verify.outputs.preview_branch }}
@@ -230,7 +232,7 @@ jobs:
       - name: Checkout trusted smoke suite
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.repository.default_branch }}
+          ref: ${{ needs.deploy.outputs.smoke_ref }}
           persist-credentials: false
       - uses: ./.github/actions/setup-project
         with:

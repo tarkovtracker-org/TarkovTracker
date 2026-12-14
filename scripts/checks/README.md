@@ -3,6 +3,11 @@
 Formatting, linting, and consistency checks. Each one runs locally through a `pnpm` command and
 most also run in CI or the pre-commit hook.
 
+For manual progress checks, use `pnpm run test:progress-app` for application behavior or
+`pnpm run test:progress-native` for cross-renderer repository checks. Set `W10_CHROMIUM` to the Chromium
+executable path for both commands. The application check requires an isolated local dev server at
+`http://localhost:3102` or the loopback URL set in `PROGRESS_APP_URL`.
+
 | File                          | What it does                                                                                                                                                                                | Run by                                                    |
 | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
 | `format-files.mjs`            | Runs Prettier over tracked files.                                                                                                                                                           | `format:prettier`, `format:check:prettier`                |
@@ -18,6 +23,17 @@ most also run in CI or the pre-commit hook.
 | `check-supabase-ci.mjs`       | Gives CI an isolated local project and available port, restores configuration, and records bounded port ownership diagnostics.                                                              | `ci.yml`; startup diagnostics from `check-supabase-db.sh` |
 | `seed-lighthouse-catalog.mjs` | Seeds local KV with a verified public catalog release.                                                                                                                                      | Lighthouse in `pr-checks.yml`                             |
 | `*.test.mjs`                  | Vitest tests for the scripts above.                                                                                                                                                         | `pnpm run test`                                           |
+
+## Other checks
+
+- Run `pnpm run check:progress-contracts` to verify the shared contract pin and
+  `pnpm run verify:api-parity` to check the matching API source.
+- Use `pnpm run test:progress-diagnostics` to exercise the diagnostic Worker in workerd.
+- Run `pnpm run bench:precomputed-response /path/payload.json` with a public JSON fixture
+  containing `dataOverlay.version` and `dataOverlay.sha256`.
+- The Supabase concurrency checks cover Stripe events, one-time payments, account deletion,
+  task identity, stash imports and owner-only teams. See the `supabase:test:*` commands in
+  [package.json](../../package.json) for the individual entry points.
 
 ## Supabase CI isolation
 

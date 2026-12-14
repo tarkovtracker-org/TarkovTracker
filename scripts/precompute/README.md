@@ -6,9 +6,9 @@ only to the trusted `main` workflow in the `production-precompute` environment.
 
 ## Release contents
 
-A full run publishes ten neutral datasets for each of the three game modes
+A full run publishes eleven neutral datasets for each of the three game modes
 and one objective counts view per mode, plus a strings bundle per distinct
-selectable API language. The current scope is 46 objects across 30 mode catalogs,
+selectable API language. The current scope is 49 objects across 33 mode catalogs,
 3 counts views, and 13 language bundles. Strings contain only references the final
 adapted catalogs use and include English fallback for every mode.
 

@@ -3,9 +3,10 @@
     <div class="min-w-0 flex-1 px-3 py-6 sm:px-6">
       <div class="mx-auto max-w-350">
         <slot name="header" />
-        <div class="mb-3 flex flex-wrap justify-end gap-2">
+        <div class="my-3 grid gap-2 sm:flex sm:flex-wrap sm:justify-end">
           <UButton
             v-if="canShareWindow"
+            class="justify-center whitespace-normal"
             icon="i-mdi-monitor-eye"
             variant="soft"
             :disabled="!stashImportReady"
@@ -15,6 +16,7 @@
           </UButton>
           <UButton
             data-testid="stash-import-open"
+            class="justify-center whitespace-normal"
             icon="i-mdi-image-search"
             variant="soft"
             :disabled="!stashImportReady"

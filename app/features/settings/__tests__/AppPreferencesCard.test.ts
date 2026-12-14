@@ -1,9 +1,11 @@
 // @vitest-environment happy-dom
 import { mockNuxtImport } from '@nuxt/test-utils/runtime';
 import { mount } from '@vue/test-utils';
+import { createPinia, setActivePinia } from 'pinia';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ref } from 'vue';
 import AppPreferencesCard from '@/features/settings/AppPreferencesCard.vue';
+import { useAppStore } from '@/stores/useApp';
 import type { ThemeMode } from '@/utils/theme';
 const { mockState, setters } = vi.hoisted(() => ({
   mockState: {
@@ -50,6 +52,14 @@ vi.mock('vue-i18n', async (importOriginal) => ({
 const pending = ref(false);
 const status = ref('');
 const selectLocale = vi.fn();
+const canInstall = ref(false);
+const promptInstall = vi.fn();
+vi.mock('@/composables/usePwa', () => ({
+  usePwa: () => ({
+    canInstall,
+    promptInstall,
+  }),
+}));
 vi.mock('@/composables/useLocaleSwitch', () => ({
   useLocaleSwitch: () => ({
     locale: ref('en'),
@@ -66,6 +76,10 @@ const stubs = {
     props: ['title', 'icon', 'iconColor', 'highlightColor', 'fillHeight', 'titleClasses'],
   },
   UIcon: { template: '<span />', props: ['name'] },
+  UButton: {
+    template: '<button type="button" v-bind="$attrs" @click="$emit(\'click\')"><slot /></button>',
+    emits: ['click'],
+  },
   USeparator: true,
   USwitch: {
     template: `<button type="button" role="switch" :aria-checked="modelValue" :disabled="disabled" @click="$emit('update:modelValue', !modelValue)" />`,
@@ -84,19 +98,29 @@ const mountCard = () =>
   });
 describe('AppPreferencesCard', () => {
   beforeEach(() => {
+    localStorage.removeItem('tt_winter');
+    setActivePinia(createPinia());
     mockState.themeMode = 'dark';
     vi.clearAllMocks();
     loggedIn.value = false;
     pending.value = false;
     status.value = '';
+    canInstall.value = false;
   });
-  it('renders the theme, language, and both switches inside App Preferences', () => {
+  it('renders the theme, language, and preference switches inside App Preferences', () => {
     const wrapper = mountCard();
     const card = wrapper.get('section');
     expect(card.get('h2').text()).toBe('settings.app_preferences.title');
     expect(card.find('fieldset').exists()).toBe(true);
     expect(card.find('select').exists()).toBe(true);
-    expect(card.findAll('[role="switch"]')).toHaveLength(2);
+    expect(card.findAll('[role="switch"]')).toHaveLength(3);
+  });
+  it('lets guests change the winter decorations independently of the color theme', async () => {
+    const wrapper = mountCard();
+    const toggle = wrapper.get('button[aria-labelledby="settings-winter-label"]');
+    await toggle.trigger('click');
+    expect(useAppStore().winterEnabled).toBe(false);
+    expect(setters.setThemeMode).not.toHaveBeenCalled();
   });
   it('keeps privacy mode disabled for guests and lets them change the wiki preference', async () => {
     const wrapper = mountCard();
@@ -107,6 +131,9 @@ describe('AppPreferencesCard', () => {
       'button[aria-labelledby="settings-antifandom-label"]'
     );
     expect(privacy.element.disabled).toBe(true);
+    expect(wrapper.get('#' + privacy.attributes('aria-describedby')).text()).toBe(
+      'settings.general.privacy_login'
+    );
     await wiki.trigger('click');
     expect(setters.setWikiUseAntifandom).toHaveBeenCalledWith(false);
   });
@@ -119,6 +146,9 @@ describe('AppPreferencesCard', () => {
         'button[aria-labelledby="settings-privacy-mode-label"]'
       );
       expect(privacy.element.disabled).toBe(false);
+      expect(wrapper.get('#' + privacy.attributes('aria-describedby')).text()).toBe(
+        'settings.general.privacy_mode_hint'
+      );
       await privacy.trigger('click');
       expect(setters.setStreamerMode).toHaveBeenCalledWith(true);
       expect(privacy.element.disabled).toBe(true);
@@ -216,5 +246,13 @@ describe('AppPreferencesCard', () => {
     await wrapper.vm.$nextTick();
     expect(wrapper.get('select').attributes('disabled')).toBeUndefined();
     expect(wrapper.get('option[value="de"]').attributes('disabled')).toBeDefined();
+  });
+  it('shows the Install App control only when installable and triggers promptInstall', async () => {
+    const wrapper = mountCard();
+    expect(wrapper.find('[data-testid="pwa-install-button"]').exists()).toBe(false);
+    canInstall.value = true;
+    await wrapper.vm.$nextTick();
+    await wrapper.get('[data-testid="pwa-install-button"]').trigger('click');
+    expect(promptInstall).toHaveBeenCalledTimes(1);
   });
 });

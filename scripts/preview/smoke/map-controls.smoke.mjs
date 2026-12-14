@@ -33,6 +33,48 @@ async function expectHitTarget(control) {
     )
     .toBe(true);
 }
+async function checkMapHeader(page) {
+  const title = page.getByTestId('map-panel-toggle');
+  const chevron = page.getByTestId('map-collapse-toggle');
+  const clock = page.getByTestId('map-raid-clock');
+  await expectHitTarget(title);
+  await expectHitTarget(chevron);
+  await expectHitTarget(clock);
+  // Read both rectangles in one frame while the map is still loading and scrolling.
+  const [titleBox, clockBox] = await title
+    .or(clock)
+    .evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect().toJSON()));
+  expect(areSeparate(titleBox, clockBox)).toBe(true);
+  const times = clock.getByText(/^\d{2}:\d{2}:\d{2}$/);
+  await expect(times).toHaveCount(2);
+  for (const time of await times.all()) await expect(time).toBeVisible();
+  await title.click();
+  await expect(chevron).toHaveAttribute('aria-expanded', 'false');
+  await expectHitTarget(title);
+  await title.click();
+  await expect(chevron).toHaveAttribute('aria-expanded', 'true');
+  await chevron.click();
+  await expect(title).toHaveAttribute('aria-expanded', 'false');
+  await chevron.click();
+  await expect(title).toHaveAttribute('aria-expanded', 'true');
+}
+test('The map title and both raid times stay reachable at phone and desktop widths', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${origin}/tasks/maps`);
+  await dismissFirstUseHint(page);
+  for (const name of ['Ground Zero', 'Streets of Tarkov']) {
+    const title = page.getByTestId('map-panel-toggle');
+    if (name !== 'Ground Zero')
+      await page.getByTestId('task-map-picker').getByText(name, { exact: true }).click();
+    await expect(title).toHaveText(name);
+    for (const width of [390, 320, 1280]) {
+      await page.setViewportSize({ width, height: 844 });
+      await checkMapHeader(page);
+    }
+  }
+});
 test('Transit locations toggle independently in inline and fullscreen maps', async ({ page }) => {
   await page.goto(`${origin}/tasks/maps`);
   const inline = page
@@ -40,28 +82,29 @@ test('Transit locations toggle independently in inline and fullscreen maps', asy
     .filter({ has: page.locator('.leaflet-container') })
     .first();
   await expect(inline.locator('.leaflet-image-layer')).toBeVisible();
-  await page.getByTestId('map-hint-dismiss').click();
+  await dismissFirstUseHint(page);
   const assertTransits = async (surface) => {
     // Layer toggles live in the Layers panel.
     const layersToggle = surface.getByTestId('map-layers-toggle');
     if ((await layersToggle.getAttribute('aria-expanded')) !== 'true') await layersToggle.click();
     await expect(layersToggle).toHaveAttribute('aria-expanded', 'true');
     const panel = surface.getByTestId('map-layers-panel');
-    const toggle = panel.getByRole('button', { name: 'Transit', exact: true });
+    const toggle = panel.locator('[data-layer="transit"]');
+    const state = await layerStateAttribute(toggle);
     const markers = surface.locator('.transit-marker');
-    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    await expect(toggle).toHaveAttribute(state, 'true');
     await expect(markers).not.toHaveCount(0);
     const count = await markers.count();
-    const extracts = panel.getByRole('button', { name: 'PMC', exact: true });
-    if ((await extracts.getAttribute('aria-pressed')) !== 'true') await extracts.click();
+    const extracts = panel.locator('[data-layer="pmc"]');
+    if ((await extracts.getAttribute(state)) !== 'true') await extracts.click();
     await expectHitTarget(toggle);
     await toggle.click();
-    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    await expect(toggle).toHaveAttribute(state, 'false');
     await expect(markers).toHaveCount(0);
-    await expect(extracts).toHaveAttribute('aria-pressed', 'true');
+    await expect(extracts).toHaveAttribute(state, 'true');
     await toggle.focus();
     await page.keyboard.press('Enter');
-    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    await expect(toggle).toHaveAttribute(state, 'true');
     await expect(markers).toHaveCount(count);
   };
   const inlineLayers = inline.getByTestId('map-layers-toggle');
@@ -94,6 +137,16 @@ function areSeparate(first, second) {
   );
 }
 const flip = (value) => (value === 'true' ? 'false' : 'true');
+// Builds with the Map options card have no first-visit popup; older builds still need it dismissed.
+async function dismissFirstUseHint(page) {
+  await expect(page.getByTestId('map-toolbar').first()).toBeVisible();
+  if (await page.getByTestId('map-options').count()) return;
+  await page.getByTestId('map-hint-dismiss').click();
+}
+// Layer rows are checkboxes in the Map options panel and pressed buttons in older builds.
+async function layerStateAttribute(row) {
+  return (await row.getAttribute('role')) === 'checkbox' ? 'aria-checked' : 'aria-pressed';
+}
 async function checkPopover(page, control) {
   await expect(control).toHaveAttribute('data-state', 'open');
   await page.keyboard.press('Escape');
@@ -117,11 +170,12 @@ async function checkToolbarControl(page, control) {
 }
 async function checkLayerRow(row) {
   await expectHitTarget(row);
-  const pressed = await row.getAttribute('aria-pressed');
+  const state = await layerStateAttribute(row);
+  const pressed = await row.getAttribute(state);
   await row.click();
-  await expect(row).toHaveAttribute('aria-pressed', flip(pressed));
+  await expect(row).toHaveAttribute(state, flip(pressed));
   await row.click();
-  await expect(row).toHaveAttribute('aria-pressed', pressed);
+  await expect(row).toHaveAttribute(state, pressed);
 }
 // Leave the disclosure as found so later viewports keep their original layout.
 async function setLayersPanel(layersToggle, expanded) {
@@ -134,7 +188,7 @@ async function checkLayerRows(surface) {
   await expect(layersToggle).toBeVisible();
   const expanded = await layersToggle.getAttribute('aria-expanded');
   await setLayersPanel(layersToggle, 'true');
-  const rows = surface.getByTestId('map-layers-panel').locator('button[aria-pressed]');
+  const rows = surface.getByTestId('map-layers-panel').locator('[data-layer]');
   await expect(rows.first()).toBeVisible();
   for (const row of await rows.all()) await checkLayerRow(row);
   await setLayersPanel(layersToggle, expanded);
@@ -192,10 +246,7 @@ test('Ground Zero floors and toolbar remain operable in normal and fullscreen ma
     .filter({ has: page.locator('.leaflet-container') })
     .first();
   await expect(inline.locator('.leaflet-image-layer')).toBeVisible();
-  await page
-    .getByTestId('map-first-use-hint')
-    .getByRole('button', { name: 'Got it', exact: true })
-    .click();
+  await dismissFirstUseHint(page);
   for (const [width, height] of [
     [320, 568],
     [333, 507],

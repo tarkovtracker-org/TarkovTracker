@@ -1,6 +1,5 @@
 const PAGE_SETTINGS_DRAWER_STATE_KEYS = {
   hideout: 'hideoutSettingsDrawer:isOpen',
-  tasks: 'taskSettingsDrawer:isOpen',
 } as const;
 export type PageSettingsDrawerKey = keyof typeof PAGE_SETTINGS_DRAWER_STATE_KEYS;
 type UsePageSettingsDrawerResult = {

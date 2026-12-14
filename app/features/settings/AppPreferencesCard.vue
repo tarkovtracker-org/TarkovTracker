@@ -23,15 +23,15 @@
               }}
             </p>
           </div>
-          <fieldset class="m-0 shrink-0 border-0 p-0" :aria-labelledby="themeLabelId">
+          <fieldset class="m-0 min-w-0 shrink-0 border-0 p-0" :aria-labelledby="themeLabelId">
             <legend class="sr-only">{{ $t('settings.appearance.theme', 'Theme') }}</legend>
             <div
-              class="bg-surface-800 border-surface-700 flex shrink-0 items-center gap-1 rounded-lg border p-1"
+              class="bg-surface-800 border-surface-700 flex flex-wrap items-center gap-1 rounded-lg border p-1"
             >
               <label
                 v-for="option in themeOptions"
                 :key="option.value"
-                class="focus-within:outline-primary-500 light:focus-within:outline-surface-50 relative flex min-h-9 cursor-pointer items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors focus-within:outline-2 focus-within:outline-offset-2"
+                class="focus-within:outline-primary-500 light:focus-within:outline-surface-50 relative flex min-h-9 flex-1 cursor-pointer items-center justify-center gap-1 rounded-md px-2 py-1.5 text-sm font-medium transition-colors focus-within:outline-2 focus-within:outline-offset-2 sm:px-3"
                 :class="
                   themeMode === option.value
                     ? 'bg-surface-700 text-surface-50 light:ring-surface-300 light:ring-2 light:ring-inset shadow-sm'
@@ -46,11 +46,32 @@
                   class="sr-only"
                   @change="setThemeMode(option.value)"
                 />
-                <UIcon :name="option.icon" class="h-4 w-4 shrink-0" aria-hidden="true" />
+                <UIcon
+                  :name="option.icon"
+                  class="hidden h-4 w-4 shrink-0 sm:block"
+                  aria-hidden="true"
+                />
                 <span>{{ option.label }}</span>
               </label>
             </div>
           </fieldset>
+        </div>
+        <USeparator />
+        <div class="flex items-center justify-between gap-3">
+          <div class="space-y-1">
+            <p id="settings-winter-label" class="text-surface-200 text-sm font-semibold">
+              {{ $t('settings.appearance.winter') }}
+            </p>
+            <p id="settings-winter-hint" class="text-surface-400 text-sm">
+              {{ $t('settings.appearance.winter_hint') }}
+            </p>
+          </div>
+          <USwitch
+            v-model="appStore.winterEnabled"
+            class="shrink-0"
+            aria-labelledby="settings-winter-label"
+            aria-describedby="settings-winter-hint"
+          />
         </div>
         <USeparator />
         <div>
@@ -91,12 +112,11 @@
             <p :id="privacyModeLabelId" class="text-surface-200 text-sm font-semibold">
               {{ $t('settings.general.privacy_mode', 'Privacy Mode') }}
             </p>
-            <p class="text-surface-400 text-sm">
+            <p id="settings-privacy-mode-hint" class="text-surface-400 text-sm">
               {{
-                $t(
-                  'settings.general.privacy_mode_hint',
-                  "Hides sensitive information while you're streaming."
-                )
+                isLoggedIn
+                  ? $t('settings.general.privacy_mode_hint')
+                  : $t('settings.general.privacy_login')
               }}
             </p>
           </div>
@@ -104,10 +124,8 @@
             class="shrink-0"
             :model-value="streamerMode"
             :aria-labelledby="privacyModeLabelId"
+            aria-describedby="settings-privacy-mode-hint"
             :disabled="!isLoggedIn || streamerModeCooldown"
-            :ui="{
-              base: 'data-[state=unchecked]:bg-error-500 data-[state=checked]:bg-success-500',
-            }"
             @update:model-value="handleStreamerModeToggle"
           />
         </div>
@@ -128,6 +146,29 @@
           </div>
           <USwitch v-model="useAntifandom" class="shrink-0" :aria-labelledby="antifandomLabelId" />
         </div>
+        <template v-if="canInstall">
+          <USeparator />
+          <div class="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
+            <div class="space-y-1">
+              <p class="text-surface-200 text-sm font-semibold">
+                {{ $t('pwa.install_title') }}
+              </p>
+              <p class="text-surface-400 text-sm">
+                {{ $t('pwa.install_hint') }}
+              </p>
+            </div>
+            <UButton
+              color="primary"
+              variant="soft"
+              size="sm"
+              icon="i-mdi-download"
+              data-testid="pwa-install-button"
+              @click="promptInstall"
+            >
+              {{ $t('pwa.install_button') }}
+            </UButton>
+          </div>
+        </template>
       </div>
     </template>
   </GenericCard>
@@ -135,12 +176,15 @@
 <script setup lang="ts">
   import GenericCard from '@/components/ui/GenericCard.vue';
   import { useLocaleSwitch } from '@/composables/useLocaleSwitch';
+  import { usePwa } from '@/composables/usePwa';
   import { useTheme } from '@/composables/useTheme';
+  import { useAppStore } from '@/stores/useApp';
   import { usePreferencesStore } from '@/stores/usePreferences';
   import { getLocaleNativeName } from '@/utils/locales';
   import type { SupabaseUser } from '@/types/supabase-plugin';
   import type { ThemeMode } from '@/utils/theme';
   const { t } = useI18n({ useScope: 'global' });
+  const { canInstall, promptInstall } = usePwa();
   const { themeMode, setThemeMode } = useTheme();
   const { locale, availableLocales, pending, status, isDisabled, selectLocale } = useLocaleSwitch();
   const handleLocaleChange = async (event: Event) => {
@@ -166,6 +210,7 @@
       label: t('app_bar.theme_auto'),
     },
   ]);
+  const appStore = useAppStore();
   const preferencesStore = usePreferencesStore();
   const privacyModeLabelId = 'settings-privacy-mode-label';
   const antifandomLabelId = 'settings-antifandom-label';

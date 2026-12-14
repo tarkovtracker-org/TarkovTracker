@@ -3,6 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { computed, reactive, ref } from 'vue';
 import RaidServerDetails from '@/features/maps/RaidServerDetails.vue';
+import type { EftRaidServerDetails } from '@/utils/eftRaidServerEvidence';
 const { loadRegion, route, flags } = vi.hoisted(() => ({
   loadRegion: vi.fn(),
   route: { path: '/tasks/maps' },
@@ -10,16 +11,12 @@ const { loadRegion, route, flags } = vi.hoisted(() => ({
 }));
 const preferences = reactive(flags);
 const activeRoute = reactive(route);
-const server = ref<{ ip: string; port: number } | null>(null);
+const server = ref<EftRaidServerDetails | null>(null);
+const endpoint = { ip: '198.51.100.42', port: 31337, recent: false };
 const liveSync = reactive({
   liveSyncEnabled: true,
   isLeaderTab: true,
-  serverDetailsEnabled: false,
   currentRaid: null as { raidId: string; startedAt: number } | null,
-  setServerDetailsEnabled(enabled: boolean) {
-    liveSync.serverDetailsEnabled = enabled;
-    if (!enabled) server.value = null;
-  },
 });
 vi.mock('@/stores/useEftLogLiveSyncStore', () => ({ useEftLogLiveSyncStore: () => liveSync }));
 vi.mock('@/stores/usePreferences', () => ({
@@ -35,7 +32,7 @@ vi.mock('vue-i18n', () => ({
 }));
 mockNuxtImport('useRoute', () => () => activeRoute);
 beforeEach(() => {
-  liveSync.setServerDetailsEnabled(false);
+  server.value = null;
   liveSync.currentRaid = null;
   activeRoute.path = '/tasks/maps';
   preferences.streamer = false;
@@ -48,31 +45,36 @@ function setup() {
   });
 }
 describe('private raid server details', () => {
-  it('opens opt-in without a lookup and hides exact details unless revealed', async () => {
+  it('reads a captured raid on demand, without rendering its address until revealed', async () => {
+    server.value = endpoint;
     const wrapper = setup();
     const details = wrapper.get('details');
+    expect(loadRegion).not.toHaveBeenCalled();
+    expect(wrapper.html()).not.toContain(endpoint.ip);
     details.element.open = true;
     await details.trigger('toggle');
-    expect(loadRegion).not.toHaveBeenCalled();
-    await wrapper.get('button').trigger('click');
-    expect(liveSync.serverDetailsEnabled).toBe(true);
-    expect(loadRegion).not.toHaveBeenCalled();
-    liveSync.currentRaid = { raidId: 'ABC123', startedAt: Date.now() };
-    server.value = { ip: '198.51.100.42', port: 31337 };
     await flushPromises();
-    expect(wrapper.text()).not.toContain('198.51.100.42');
+    expect(wrapper.text()).not.toContain(endpoint.ip);
+    expect(wrapper.text()).toContain('maps.raid_server.current_raid');
     expect(wrapper.get('p[role="status"]').text()).toContain('maps.raid_server.us_west');
     const writeText = vi.fn().mockResolvedValue(undefined);
     vi.stubGlobal('navigator', { clipboard: { writeText } });
-    await wrapper.findAll('button')[2]!.trigger('click');
-    expect(writeText).toHaveBeenCalledExactlyOnceWith('198.51.100.42:31337');
-    expect(wrapper.text()).not.toContain('198.51.100.42');
     await wrapper.findAll('button')[1]!.trigger('click');
+    expect(writeText).toHaveBeenCalledExactlyOnceWith('198.51.100.42:31337');
+    expect(wrapper.html()).not.toContain(endpoint.ip);
+    await wrapper.findAll('button')[0]!.trigger('click');
     expect(wrapper.text()).toContain('198.51.100.42:31337');
     details.element.open = false;
     await details.trigger('toggle');
-    expect(wrapper.text()).not.toContain('198.51.100.42');
-    expect(liveSync.serverDetailsEnabled).toBe(false);
+    expect(wrapper.html()).not.toContain(endpoint.ip);
+    expect(server.value).toEqual(endpoint);
+    details.element.open = true;
+    await details.trigger('toggle');
+    expect(wrapper.html()).not.toContain(endpoint.ip);
+    server.value = { ...endpoint, recent: true };
+    await flushPromises();
+    expect(wrapper.text()).toContain('maps.raid_server.last_raid');
+    expect(wrapper.html()).not.toContain(endpoint.ip);
     wrapper.unmount();
   });
   it('has no controls away from Maps or in Streamer Mode', async () => {

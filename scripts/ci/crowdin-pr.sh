@@ -29,6 +29,7 @@ check_identity() {
 # Validate pinned tree differences before any candidate project code executes.
 check_translation_tree() {
   local paths file mode
+  local -a locale_files=()
   paths="$(mktemp)"
   # Strict mode compares the full tree; queue mode validates only the immutable PR diff.
   # Disable rename detection so moving a disallowed file cannot hide its old path.
@@ -39,8 +40,10 @@ check_translation_tree() {
       fail "Crowdin PR modified a non-translation path: $file"
     mode="$(git ls-tree "$HEAD_SHA" -- "$file")"
     [[ "$mode" == '100644 blob '* ]] || fail "Expected a regular translation file: $file"
+    locale_files+=("${file##*/}")
   done < "$paths"
   rm "$paths"
+  printf 'locale_files=%s\n' "${locale_files[*]}" >> "$GITHUB_OUTPUT"
 }
 # Incorporate trusted main before capturing the candidate that project checks will validate.
 update() {

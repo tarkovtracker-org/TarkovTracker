@@ -12,8 +12,8 @@ import { STORAGE_KEYS } from '@/utils/storageKeys';
 import { getTarkovAccessState } from '@/utils/tarkovApiFetch';
 import * as cache from '@/utils/tarkovCache';
 import { projectDuplicateObjectiveProgress } from '@/utils/taskNormalization';
-import { createDeferred } from '@/utils/test-helpers';
 import type { GameMode } from '@/utils/constants';
+import { createDeferred } from '#tests/test-helpers/createDeferred';
 const { accessGate } = vi.hoisted(() => ({
   accessGate: { pending: null as Promise<number> | null },
 }));

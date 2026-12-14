@@ -6,6 +6,7 @@ import {
   type ManualActivityEntry,
   type ManualActivityType,
 } from '@/types/progress';
+import { sanitizeAchievements } from '@/utils/achievementProgress';
 import {
   ACTIVE_SEASON_NUMBER,
   GAME_MODE_VALUES,
@@ -189,6 +190,7 @@ const sanitizeTraderLoyalty = (value: Record<string, unknown>, level: number | n
   return {
     level: level === null ? 1 : Math.max(1, Math.trunc(level)),
     ...sanitizeAutomaticLoyalty(value.automaticLoyalty, level),
+    ...(value.resumeOnEligibility === true ? { resumeOnEligibility: true } : {}),
     ...(timestamp === null ? {} : { loyaltyUpdatedAt: timestamp }),
   };
 };
@@ -294,6 +296,7 @@ export const createDefaultOwnedProgressData = (): UserProgressData => ({
   prestigeStartedAt: 0,
   progressEpoch: 0,
   skillOffsets: {},
+  achievements: {},
   storyChapters: {},
   apiUpdateHistory: [],
   manualActivityHistory: [],
@@ -486,6 +489,7 @@ export const sanitizeOwnedProgressData = (value: unknown): UserProgressData => {
       Math.max(0, Math.min(MAX_SKILL_LEVEL, level)),
     ])
   );
+  sanitized.achievements = sanitizeAchievements(value.achievements);
   sanitized.storyChapters = sanitizeStoryChaptersMap(value.storyChapters);
   sanitized.taskCompletions = sanitizeTaskCompletionMap(value.taskCompletions);
   sanitized.taskAvailability = sanitizeTaskAvailabilityMap(value.taskAvailability);

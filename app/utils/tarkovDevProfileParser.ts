@@ -1,3 +1,4 @@
+import { isAchievementId } from '@/utils/achievementProgress';
 import { normalizePMCFaction, type PMCFaction } from '@/utils/constants';
 import { logger } from '@/utils/logger';
 const BOT_SKILLS = new Set(['BotReload', 'BotSound']);
@@ -8,6 +9,7 @@ export interface TarkovDevImportResult {
   totalXP: number;
   prestigeLevel: number;
   skills: Record<string, number>;
+  achievementIds?: string[];
   gameEditionGuess: number | null;
   updatedAt: number | null;
 }
@@ -21,6 +23,7 @@ function isValidTotalXP(value: unknown): value is number {
 }
 export function validateTarkovDevProfile(data: unknown): data is {
   aid: number;
+  achievements?: unknown;
   info: {
     nickname: string;
     side: string;
@@ -43,6 +46,16 @@ export function validateTarkovDevProfile(data: unknown): data is {
   if (!isRecord(data.skills)) return false;
   if (!Array.isArray(data.skills.Common)) return false;
   return true;
+}
+function isAchievementTimestamp(value: unknown): boolean {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
+}
+function readAchievementIds(value: unknown): string[] | undefined {
+  if (!isRecord(value)) return undefined;
+  // The player snapshot maps earned IDs to their completion times in Unix seconds.
+  return Object.entries(value)
+    .filter(([id, timestamp]) => isAchievementId(id) && isAchievementTimestamp(timestamp))
+    .map(([id]) => id);
 }
 function readUpdatedAt(data: unknown): number | null {
   if (!isRecord(data)) return null;
@@ -91,6 +104,7 @@ export function parseTarkovDevProfile(data: unknown): ParseResult {
       totalXP: data.info.experience,
       prestigeLevel,
       skills,
+      achievementIds: readAchievementIds(data.achievements),
       gameEditionGuess: mapMemberCategoryToEdition(data.info.memberCategory),
       updatedAt: readUpdatedAt(data),
     },

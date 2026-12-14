@@ -28,8 +28,12 @@ missing features, automatic quest sync and live map position. They suggest deskt
 another browser with folder access. They also offer manual log import and link to the
 [TarkovMonitor guide](https://tarkovtracker.org/resources/tarkovmonitor) for quest sync only on Windows. A compact `Resume` label appears when either
 linked folder needs permission.
-The popover also shows the detected raid map and shared auto-switch settings
-(`AppBarMapAutoSwitchSection.vue`). The right zone groups utility
+The log section pairs **Sync now** with Live Auto-Sync and shows the detected raid map.
+Routine checks leave the Live badge and toolbar indicator steady. The button shows progress
+during a manual sync. When another tab is watching the logs, the button waits for a status
+update and allows retry after eight seconds without a response. In-raid position groups the screenshot watcher, Follow, and map
+auto-switch settings (`AppBarMapAutoSwitchSection.vue`). Expand the screenshot folder name
+to change or forget it. The right zone groups utility
 controls (Discord, Activity for signed-in players, Help, and guest Preferences) to the left of a
 divider, followed by Supporter and Account or Sign In. On narrow mobile viewports (below 440 px),
 those utility controls collapse into a compact More menu so search, save status, Supporter, and
@@ -315,14 +319,13 @@ Page load
 - The retry URL always carries `_tt_retry=<timestamp>` so the reload bypasses the browser's cached
   HTML and revalidates against the current deployment.
 
-## Dashboard trader progress
+## Trader progress
 
-Trader summaries keep task progress, loyalty level, and reputation visible. Fence shows Scav Karma.
-One inline editor opens at a time. Locked traders appear at the end of the same grid with their
-lock status and unlock requirements visible, with links to known quests or storyline objectives.
-Reputation edits commit on blur or Enter. Changing loyalty commits immediately and raises
-reputation to the catalog minimum when necessary. Existing standing is read as stored until
-edited, and the editor rejects reputation below the selected loyalty level's minimum.
+The dashboard links to Traders. The selected trader's Overview shows editable loyalty and
+reputation, with a separate preview of tier requirements. Fence shows Scav Karma. Locked
+traders show unlock requirements instead of controls. Reputation commits on blur or Enter,
+and Escape discards the draft. Players can correct untracked rewards without disabling
+future quest updates. See [trader standing](tasks.md) for calculation and override rules.
 
 ## Light/dark theme system
 
@@ -338,6 +341,11 @@ hue under light, because those steps are authored as foregrounds for dark surfac
 otherwise land at 1.0-3.6:1 on paper. The preference
 is device-local: a dedicated `tt_theme` localStorage key (not the user-scoped preferences store)
 so the pre-paint boot script and the in-app `useTheme` composable read the same source.
+
+Winter decorations are enabled by default, independently of the color scheme. The snowflake
+switch in the navigation drawer and Settings > Preferences both update `useAppStore.winterEnabled`.
+The device remembers the choice in `tt_winter` across reloads and sign-ins. Reduced motion keeps
+the static lights and logo artwork while hiding the snowfall.
 
 ### Flow
 
@@ -384,9 +392,9 @@ App boot
 
 ### Invariants
 
-- Dark is the default and is pixel-identical to before: the `:root[data-theme='light']` overrides
+- Dark is the default color scheme. The `:root[data-theme='light']` overrides
   are inert in dark mode and every component `light:` utility requires `data-theme='light'`.
-- Theme state lives in `tt_theme` only; keep it out of the user-scoped preferences store so the
+- Color scheme state lives in `tt_theme` only; keep it out of the user-scoped preferences store so the
   boot script never depends on auth state. Account-level sync is a separate follow-up.
 - `normalizeThemeMode` is the runtime validator (unknown values become dark). The synchronous
   inline `THEME_BOOT_SCRIPT` mirrors this accepted-value validation check identically before runtime
@@ -428,6 +436,50 @@ App boot
 - `app/assets/css/tailwind.css` — `@custom-variant light` and the `[data-theme='light']` token block
 - `app/utils/theme.ts` — ThemeMode, normalization, storage, apply, `THEME_BOOT_SCRIPT`
 - `app/composables/useTheme.ts` — singleton state + set/toggle
-- `app/features/settings/AppPreferencesCard.vue` — theme, language, Privacy Mode, and wiki-link preference
+- `app/stores/useApp.ts` — device-local winter preference (`tt_winter`)
+- `app/shell/WinterToggle.vue`, `WinterForest.vue`, and `WinterHat.vue` — drawer switch and artwork
+- `app/shell/WinterLights.vue` and `WinterSnow.vue` — lights below the app bar and falling snow
+- `app/features/settings/AppPreferencesCard.vue` — theme, language, Privacy Mode, wiki-link, and PWA install preference
 - `app/shell/AppBarPreferences.vue` — app-bar theme and language preferences for both account states
-- `nuxt.config.ts` — boot script, light skeleton fallbacks, pinned `colorMode`
+- `nuxt.config.ts` — boot script, light skeleton fallbacks, pinned `colorMode`, PWA meta tags, and Service Worker version stamping
+
+## Progressive Web App (PWA)
+
+**Summary.** TarkovTracker is installable as a standalone PWA via `public/manifest.webmanifest`
+and a zero-dependency, build-stamped Service Worker (`public/sw.js`) without installing third-party
+PWA build plugins. Dynamic, authenticated, and large-asset routes always bypass the Service Worker,
+and update reloads never run while unsaved in-memory progress exists (`CONTEXT.md`).
+
+### Invariants
+
+- `app/utils/pwaCachingPolicy.ts` defines the canonical request classification and cacheability rules
+  mirrored in `public/sw.js`: non-GET requests, cross-origin requests (Supabase, Stripe, analytics),
+  `/api/*`, `/auth/*`, `/oauth/*`, `/overlay/*`, `/profile/*`, `/@*`, `/_internal/*`,
+  `/stash-scan/*`, `/raid-server/*`, `public/sw.js`, and `_tt_retry` entry-recovery navigations always
+  bypass the Service Worker (`NetworkOnly`).
+- `/_nuxt/*` uses cache-first with bounded entry pruning (with `/` entry `/_nuxt/*` assets
+  precached during `install`); `/img/*`, `/icons/*`, `public/favicon.ico`,
+  `public/apple-touch-icon.png`, and `public/manifest.webmanifest` use stale-while-revalidate;
+  same-origin non-excluded navigations use network-first with a bounded shell cache that retains
+  `/` as the app-shell fallback. Responses with `Cache-Control: no-store`, non-200 status, or
+  non-`basic` type are never cached.
+- `public/sw.js` never calls `skipWaiting()` during `install`. When an older worker still
+  controls open clients, activation waits for an explicit `SKIP_WAITING` message from
+  `app/composables/usePwa.ts` after `hasUnsavedProgressChanges()` confirms no unsaved in-memory
+  progress would be discarded across reload (browsers may activate a waiting worker on next load
+  after all controlled clients close).
+- `scripts/nuxt/buildHooks.ts` (`stampServiceWorkerVersion`) stamps the Nitro-compiled `sw.js`
+  cache version and `/` entry `/_nuxt/*` precache asset list on every production build and fails
+  the build if either placeholder is missing.
+- `public/_headers` serves `public/sw.js` with `Cache-Control: no-cache, no-store, must-revalidate`
+  while preserving `frame-ancestors 'self'` on `/*`.
+
+### Files
+
+- `public/manifest.webmanifest` & `public/icons/` — installable manifest and `192x192`, `512x512`,
+  and maskable icons
+- `public/sw.js` & `app/utils/pwaCachingPolicy.ts` — Service Worker runtime and tested caching policy
+- `public/_headers` & `app/utils/csp.ts` — SW no-store headers and `worker-src` / `manifest-src` CSP
+- `scripts/nuxt/buildHooks.ts` — build-time Service Worker cache version stamping
+- `app/composables/usePwa.ts` & `app/plugins/pwa.client.ts` — client install/update lifecycle
+- `app/shell/PwaUpdateBanner.vue` & `app/layouts/default.vue` — update prompt guarded by save status

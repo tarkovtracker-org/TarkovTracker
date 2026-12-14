@@ -1,3 +1,4 @@
+import { recordAchievement } from '@/utils/achievementProgress';
 /**
  * User Progress State Definition
  *
@@ -75,6 +76,7 @@ const defaultProgressData: UserProgressData = {
   prestigeStartedAt: 0,
   progressEpoch: 0,
   skillOffsets: {},
+  achievements: {},
   storyChapters: {},
   apiUpdateHistory: [],
   manualActivityHistory: [],
@@ -404,7 +406,8 @@ const setTraderLoyalty = (
   state: UserState,
   traderId: string,
   level: number,
-  automaticLoyalty: boolean
+  automaticLoyalty: boolean,
+  resumeOnEligibility = false
 ) => {
   const existing = getCurrentData(state).traders[traderId];
   updateObjective(state, 'traders', traderId, {
@@ -416,11 +419,18 @@ const setTraderLoyalty = (
         }),
     level,
     automaticLoyalty,
+    resumeOnEligibility: resumeOnEligibility || undefined,
     loyaltyUpdatedAt: nextClock(existing?.loyaltyUpdatedAt ?? 0),
   });
 };
 // Simplified actions
 export const actions = {
+  setAchievement(this: UserState, id: string, complete: boolean) {
+    recordAchievement(this[this.currentGameMode], id, complete);
+  },
+  mergeImportedAchievements(this: UserState, mode: GameMode, ids: readonly string[]) {
+    for (const id of ids) recordAchievement(this[mode], id, true);
+  },
   switchGameMode(this: UserState, mode: GameMode) {
     this.currentGameMode = mode;
   },
@@ -600,8 +610,8 @@ export const actions = {
       actions.setHideoutModuleComplete.call(this, hideoutId);
     }
   },
-  setTraderLevel(this: UserState, traderId: string, level: number) {
-    setTraderLoyalty(this, traderId, Math.max(1, level), false);
+  setTraderLevel(this: UserState, traderId: string, level: number, resumeOnEligibility = false) {
+    setTraderLoyalty(this, traderId, Math.max(1, level), false, resumeOnEligibility);
   },
   setTraderLoyaltyAuto(this: UserState, traderId: string) {
     setTraderLoyalty(this, traderId, getCurrentData(this).traders[traderId]?.level ?? 1, true);

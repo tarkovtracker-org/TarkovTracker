@@ -9,7 +9,6 @@
     >
       <template #actions>
         <TaskTeamFilter />
-        <TaskFiltersPopover />
         <!-- The graph lays tasks out by dependency, so sorting only applies to list views. -->
         <SortControl
           v-if="!isGraphView"
@@ -21,11 +20,7 @@
           select-class="min-w-0 flex-1 sm:w-40 sm:flex-none 2xl:w-44"
           @toggle-direction="toggleSortDirection"
         />
-        <SettingsButton
-          data-testid="task-settings-button"
-          page-key="tasks"
-          :label="t('page.tasks.settings.title')"
-        />
+        <TaskFiltersPopover v-model:trader-ids="traderIds" :trader-options="listTraderOptions" />
       </template>
     </StatusTabBar>
     <ActiveFilterChips test-id-prefix="task-active-filters" :filters="activeFilters" />
@@ -75,7 +70,7 @@
       </div>
     </div>
     <div
-      v-if="isTraderView && traders.length > 0"
+      v-if="showTraderPicker && traders.length > 0"
       class="w-full scrollbar-thin overflow-x-auto pb-1 [-webkit-overflow-scrolling:touch]"
     >
       <div
@@ -118,13 +113,13 @@
 <script setup lang="ts">
   import { useResizeObserver } from '@vueuse/core';
   import ActiveFilterChips from '@/components/ui/ActiveFilterChips.vue';
-  import SettingsButton from '@/components/ui/SettingsButton.vue';
   import SortControl from '@/components/ui/SortControl.vue';
   import StatusTabBar from '@/components/ui/StatusTabBar.vue';
   import { useTaskFiltering } from '@/composables/useTaskFiltering';
   import { useTaskContentFilters } from '@/features/tasks/composables/useTaskContentFilters';
   import TaskFiltersPopover from '@/features/tasks/TaskFiltersPopover.vue';
   import TaskTeamFilter from '@/features/tasks/TaskTeamFilter.vue';
+  import { tradersWithTasks } from '@/features/traders/traderPlan';
   import { useMetadataStore } from '@/stores/useMetadata';
   import { usePreferencesStore } from '@/stores/usePreferences';
   import { TASK_SORT_MODES } from '@/types/taskSort';
@@ -139,23 +134,51 @@
   import type { TaskSortDirection, TaskSortMode } from '@/types/taskSort';
   import type { StatusTabItem, StatusTone } from '@/utils/statusTones';
   const props = defineProps<{
+    compactTraderView?: boolean;
     /** A search is typed, so status tabs narrow it instead of saving a preference. */
     isSearchActive?: boolean;
     /** Status the list currently filters by; `all` while a search spans every status. */
     activeStatusView?: TaskSecondaryView;
     searchStatusCounts?: TaskStatusCounts | null;
   }>();
+  const traderIds = defineModel<string[]>('traderIds', { default: () => [] });
   const emit = defineEmits<{
     'pin-status': [status: TaskSecondaryView];
   }>();
   const { t } = useI18n({ useScope: 'global' });
   const preferencesStore = usePreferencesStore();
   const metadataStore = useMetadataStore();
-  const { activeFilters } = useTaskContentFilters();
+  const { activeFilters: contentFilters } = useTaskContentFilters();
   const { calculateMapTaskTotals, calculateStatusCounts, calculateTraderCounts } =
     useTaskFiltering();
   const primaryView = computed(() => preferencesStore.getTaskPrimaryView);
   const isGraphView = computed(() => primaryView.value === 'graph');
+  const showTraderPicker = computed(() => isGraphView.value || props.compactTraderView);
+  const isTraderHubTaskView = computed(
+    () => primaryView.value === 'traders' && !props.compactTraderView
+  );
+  const listTraderOptions = computed(() =>
+    primaryView.value === 'all'
+      ? tradersWithTasks(metadataStore.sortedTraders, metadataStore.tasks)
+      : []
+  );
+  const activeFilters = computed(() => {
+    // Clear all invokes every chip before the parent can echo the new v-model value.
+    const selected = new Set(traderIds.value);
+    return [
+      ...contentFilters.value,
+      ...listTraderOptions.value
+        .filter((trader) => selected.has(trader.id))
+        .map((trader) => ({
+          key: `trader-${trader.id}`,
+          label: trader.name,
+          clear: () => {
+            selected.delete(trader.id);
+            traderIds.value = [...selected];
+          },
+        })),
+    ];
+  });
   const maps = computed(() => metadataStore.mapsWithSvg);
   const secondaryView = computed(() =>
     getTaskSecondaryViewForPrimaryView(primaryView.value, preferencesStore.getTaskSecondaryView)
@@ -165,9 +188,9 @@
     const userView = preferencesStore.getTaskUserView;
     return calculateTraderCounts(userView, selectedStatusView.value);
   });
-  // The traders and graph views show one trader at a time, picked from those with tasks left.
-  const isTraderView = computed(() => primaryView.value === 'traders' || isGraphView.value);
+  // The compact picker shows only traders with tasks for the selected status.
   const traders = computed(() => {
+    if (!showTraderPicker.value) return [];
     return metadataStore.sortedTraders.filter((trader) => (traderCounts.value[trader.id] ?? 0) > 0);
   });
   const onTraderSelect = (traderId: string) => {
@@ -190,10 +213,15 @@
       (view) => statusViewVisibility.value[view]
     );
   });
+  const statusTraderIds = computed(() => {
+    if (primaryView.value === 'traders') return [preferencesStore.getTaskTraderView];
+    if (primaryView.value === 'all') return traderIds.value;
+    return undefined;
+  });
   // Calculate task counts for badges
   const statusCounts = computed(() => {
     const userView = preferencesStore.getTaskUserView;
-    return calculateStatusCounts(userView);
+    return calculateStatusCounts(userView, statusTraderIds.value);
   });
   const displayStatusCounts = computed(() => props.searchStatusCounts ?? statusCounts.value);
   const STATUS_TABS: Array<{
@@ -218,8 +246,16 @@
     },
     { value: 'failed', labelKey: 'common.failed', icon: 'i-mdi-close-circle', tone: 'error' },
   ];
+  // Badge changes should never rewrite the saved status or remove the selected tab.
+  const hasVisibleCount = (view: TaskSecondaryView) => {
+    if (!isTraderHubTaskView.value) return true;
+    if (view === selectedStatusView.value) return true;
+    return ['completed', 'failed'].includes(view) ? displayStatusCounts.value[view] > 0 : true;
+  };
   const statusTabs = computed<StatusTabItem<TaskSecondaryView>[]>(() =>
-    STATUS_TABS.filter((tab) => statusViewVisibility.value[tab.value]).map((tab) => ({
+    STATUS_TABS.filter(
+      (tab) => statusViewVisibility.value[tab.value] && hasVisibleCount(tab.value)
+    ).map((tab) => ({
       value: tab.value,
       label: t(tab.labelKey),
       icon: tab.icon,
@@ -344,7 +380,7 @@
   );
   useResizeObserver(mapPickerRef, scrollSelectedMapIntoView);
   watch(
-    [isTraderView, traders, () => preferencesStore.getTaskTraderView],
+    [showTraderPicker, traders, () => preferencesStore.getTaskTraderView],
     ([showsTrader, visibleTraders, selectedTrader]) => {
       if (!showsTrader) return;
       if (visibleTraders.some((trader) => trader.id === selectedTrader)) return;

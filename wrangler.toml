@@ -25,12 +25,10 @@ script_name = "api-gateway"
 binding = "PROGRESS_DIAGNOSTICS"
 service = "tarkovtracker-progress-diagnostics"
 
-# Globally-replicated store for precomputed heavy-route payloads (tasks-core).
-# Written by the scheduled GitHub Actions workflow
-# (.github/workflows/precompute-tarkov-data.yml, via scripts/precompute); read
-# by the Nitro request handlers via edgeCache's `precomputed` option. When this
-# binding is absent the handlers fall back to the per-colo Cache API path, so a
-# misconfigured deploy degrades instead of breaking.
+# The precompute workflow publishes catalog snapshots, task imports and the
+# overlay manifest here. Only neutral catalog routes can fall back to a
+# per-colo Cache API snapshot. Without KV, tasks-import and overlay-status
+# return 503.
 # kv_namespaces is non-inheritable; [env.preview] binds an isolated namespace
 # so previews cannot read or depend on the production namespace.
 # The same ID must be set as the TARKOV_DATA_KV_NAMESPACE_ID repository

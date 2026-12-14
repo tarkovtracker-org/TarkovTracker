@@ -7,7 +7,7 @@ import {
   localizeMetadata,
 } from '@/utils/metadataLocalization';
 import * as cache from '@/utils/tarkovCache';
-import { createDeferred } from '@/utils/test-helpers';
+import { createDeferred } from '#tests/test-helpers/createDeferred';
 vi.mock('@/utils/logger', () => ({
   logger: { debug: vi.fn(), error: vi.fn(), info: vi.fn(), warn: vi.fn() },
 }));

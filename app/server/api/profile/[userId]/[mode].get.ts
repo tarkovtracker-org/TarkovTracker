@@ -38,6 +38,7 @@ import {
 } from '@/server/utils/sharedProfileSupporterBadge';
 import { fetchTarkovJsonEndpoint, type JsonTasksPayload } from '@/server/utils/tarkov-json';
 import { toPositiveInteger } from '@/server/utils/tarkovAccessConfig';
+import { sanitizeAchievements } from '@/utils/achievementProgress';
 import { API_GAME_MODES, isGameMode, type GameMode } from '@/utils/constants';
 import { isProfileHandle, SHARED_PROFILE_MODES_HEADER } from '@/utils/profileHandle';
 import {
@@ -116,6 +117,7 @@ type SanitizedApiUpdateMeta = {
   taskCount?: number;
 };
 type SanitizedProgressData = Partial<{
+  achievements: ReturnType<typeof sanitizeAchievements>;
   displayName: string;
   hideoutModules: Record<string, SanitizedHideoutModule>;
   hideoutParts: Record<string, SanitizedObjectiveProgress>;
@@ -190,6 +192,11 @@ const sanitizeApiUpdateMeta = (value: unknown): SanitizedApiUpdateMeta | null =>
   }
   return sanitized;
 };
+// Only earned achievements belong on a shared profile. Unchecks exist for device sync.
+function sharedAchievements(value: unknown): SanitizedProgressData {
+  const earned = Object.entries(sanitizeAchievements(value)).filter(([, entry]) => entry.complete);
+  return earned.length ? { achievements: Object.fromEntries(earned) } : {};
+}
 const sanitizeProgressPayload = (
   value: unknown,
   options: { includeDisplayName: boolean }
@@ -197,7 +204,7 @@ const sanitizeProgressPayload = (
   if (!isRecord(value)) {
     return null;
   }
-  const sanitized: SanitizedProgressData = {};
+  const sanitized: SanitizedProgressData = sharedAchievements(value.achievements);
   if (options.includeDisplayName) {
     const displayName = sanitizeDisplayName(value.displayName);
     if (displayName) {

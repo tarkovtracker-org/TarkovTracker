@@ -3,6 +3,7 @@
     <p class="text-warning-300">
       {{ $t('settings.log_import.live_sync.unsupported_hint') }}
     </p>
+    <p class="text-surface-400">{{ $t('settings.log_import.live_sync.supported_browsers') }}</p>
     <i18n-t
       keypath="settings.log_import.live_sync.unsupported_alternatives"
       tag="p"

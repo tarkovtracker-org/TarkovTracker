@@ -88,6 +88,8 @@ const setup = async (
     traderSortDirection?: 'asc' | 'desc';
   } = {},
   metadata: {
+    hideoutStations?: unknown[];
+    initializationFailed?: boolean;
     tasks?: unknown[];
     tasksCoreGameMode?: string;
     tasksRewardsHydrated?: boolean;
@@ -108,6 +110,10 @@ const setup = async (
   vi.resetModules();
   const setTraderSortMode = vi.fn();
   const setTraderSortDirection = vi.fn();
+  // Exercise the hub's fallback requirement without loading the quest evaluation stores.
+  vi.doMock('@/composables/useDashboardUpNext', () => ({
+    useTraderNextStep: () => ref(undefined),
+  }));
   vi.doMock('@/composables/useDashboardStats', () => ({
     useDashboardStats: createDashboardStatsMock(dashboardStatsOptions),
   }));
@@ -126,10 +132,21 @@ const setup = async (
       ...tarkovOverrides,
     }),
   }));
+  const sortedTraders = createDashboardStatsMock(dashboardStatsOptions)().traderStats.value;
   vi.doMock('@/stores/useMetadata', () => ({
     useMetadataStore: () => ({
+      sortedTraders,
+      get hideoutStations() {
+        return metadata.hideoutStations ?? [{ id: 'station' }];
+      },
+      get initializationFailed() {
+        return metadata.initializationFailed ?? false;
+      },
       get tasks() {
-        return metadata.tasks ?? [];
+        return [
+          ...(metadata.tasks ?? []),
+          ...sortedTraders.map((trader) => ({ id: 'assigned-' + trader.id, trader })),
+        ];
       },
       get tasksCoreGameMode() {
         return metadata.tasksCoreGameMode ?? 'pvp';
@@ -172,7 +189,8 @@ const setup = async (
     useRouter: () => ({ push: vi.fn() }),
   }));
   const { default: DashboardPage } = await import('@/pages/index.vue');
-  return { DashboardPage, setTraderSortMode, setTraderSortDirection };
+  const { default: TraderHub } = await import('@/features/traders/TraderHub.vue');
+  return { DashboardPage, TraderHub, setTraderSortMode, setTraderSortDirection };
 };
 const defaultGlobalStubs = {
   AppTooltip: { template: '<span><slot /></span>' },
@@ -188,7 +206,7 @@ const defaultGlobalStubs = {
   DashboardChangelog: {
     template: '<div data-testid="dashboard-changelog"></div>',
   },
-  DashboardTraderCard: {
+  TraderChoice: {
     props: ['trader', 'completedTasks', 'totalTasks', 'percentage', 'unlock'],
     template:
       '<div data-testid="trader-card" :data-id="trader.id" :data-unlock="unlock?.kind ?? \'none\'">{{ trader.name }}</div>',
@@ -202,6 +220,28 @@ const defaultGlobalStubs = {
   UIcon: true,
 };
 describe('dashboard page', () => {
+  it('keeps unavailable progress out of the dashboard until the catalog arrives', async () => {
+    const metadata = reactive({
+      hideoutStations: [] as unknown[],
+      initializationFailed: false,
+      tasks: [] as unknown[],
+    });
+    const { DashboardPage } = await setup({ traderStats: [] }, {}, metadata);
+    const wrapper = await mountSuspended(DashboardPage, { global: { stubs: defaultGlobalStubs } });
+    const summary = '[data-testid="dashboard-progress-summary"]';
+    expect(wrapper.find(summary).exists()).toBe(false);
+    expect(wrapper.get('[role="status"]').text()).toContain('Loading Tarkov Data');
+    metadata.tasks = [{ id: 'cached' }];
+    await nextTick();
+    expect(wrapper.find(summary).exists()).toBe(false);
+    metadata.initializationFailed = true;
+    await nextTick();
+    expect(wrapper.get('[role="status"]').text()).toContain('Error Loading Tarkov Data');
+    metadata.hideoutStations = [{ id: 'station' }];
+    await nextTick();
+    expect(wrapper.find(summary).exists()).toBe(true);
+    expect(wrapper.find('[role="status"]').exists()).toBe(false);
+  });
   it('renders the up next list', async () => {
     const { DashboardPage } = await setup();
     const wrapper = await mountSuspended(DashboardPage, {
@@ -224,6 +264,12 @@ describe('dashboard page', () => {
     expect(wrapper.find('[data-testid="dashboard-progress-summary"]').exists()).toBe(true);
     expect(wrapper.find('[data-testid="dashboard-progress-toggle"]').exists()).toBe(false);
     expect(wrapper.text()).not.toContain('Milestones');
+  });
+  it('links to Traders without rendering the editor or trader grid', async () => {
+    const { DashboardPage } = await setup();
+    const wrapper = await mountSuspended(DashboardPage, { global: { stubs: defaultGlobalStubs } });
+    expect(wrapper.find('a[href="/traders"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="trader-card"]').exists()).toBe(false);
   });
   describe('locked traders', () => {
     const traders = [
@@ -301,16 +347,16 @@ describe('dashboard page', () => {
         ],
       });
       const refTrader = { ...traders[0]!, id: 'ref-id', name: 'Ref', normalizedName: 'ref' };
-      const { DashboardPage } = await setup({ traderStats: [refTrader] }, {}, taskMetadata, {
+      const { TraderHub } = await setup({ traderStats: [refTrader] }, {}, taskMetadata, {
         getCurrentGameMode: () => mode.value,
       });
-      const wrapper = await mountSuspended(DashboardPage, {
+      const wrapper = await mountSuspended(TraderHub, {
         global: { stubs: defaultGlobalStubs },
       });
       expect(renderedCards(wrapper)).toEqual(['ref-id:task']);
       mode.value = 'seasonal';
       await nextTick();
-      expect(renderedCards(wrapper)).toEqual(['ref-id:pending']);
+      expect(renderedCards(wrapper)).toEqual([]);
       taskMetadata.tasks = [{ id: 'other-task', name: 'Another task' }];
       taskMetadata.tasksCoreGameMode = 'seasonal';
       taskMetadata.tasksRewardsHydrated = false;
@@ -339,12 +385,12 @@ describe('dashboard page', () => {
     };
     it('renders Prapor locked until his explicit storyline objective is complete', async () => {
       const complete = ref(false);
-      const { DashboardPage } = await setup({ traderStats: traders }, {}, praporGateMetadata, {
+      const { TraderHub } = await setup({ traderStats: traders }, {}, praporGateMetadata, {
         getTraderReputation: () => 0.2,
         isStoryObjectiveComplete: (_chapter: string, objective: string) =>
           objective === 'open-prapor' && complete.value,
       });
-      const wrapper = await mountSuspended(DashboardPage, {
+      const wrapper = await mountSuspended(TraderHub, {
         global: { stubs: defaultGlobalStubs },
       });
       expect(renderedCards(wrapper)).toContain('prapor-id:story');
@@ -359,6 +405,9 @@ describe('dashboard page', () => {
       const readUnlocks = vi.fn(() => objective.unlocks);
       const catalog = {
         ...praporGateMetadata,
+        get tasksCoreGameMode() {
+          return mode.value;
+        },
         storyChapters: [
           {
             ...praporGateMetadata.storyChapters[0],
@@ -373,11 +422,11 @@ describe('dashboard page', () => {
           },
         ],
       };
-      const { DashboardPage } = await setup({ traderStats: traders }, {}, catalog, {
+      const { TraderHub } = await setup({ traderStats: traders }, {}, catalog, {
         getCurrentGameMode: () => mode.value,
         isStoryObjectiveComplete: () => complete.value,
       });
-      const wrapper = await mountSuspended(DashboardPage, {
+      const wrapper = await mountSuspended(TraderHub, {
         global: { stubs: defaultGlobalStubs },
       });
       expect(renderedCards(wrapper)).toContain('prapor-id:story');
@@ -396,17 +445,22 @@ describe('dashboard page', () => {
       expect(readUnlocks).toHaveBeenCalledTimes(2);
     });
     it('does not borrow trader gates from the previous mode catalog', async () => {
-      const { DashboardPage } = await setup({ traderStats: traders }, {}, praporGateMetadata, {
-        getCurrentGameMode: () => 'pve',
-      });
-      const wrapper = await mountSuspended(DashboardPage, {
+      const { TraderHub } = await setup(
+        { traderStats: traders },
+        {},
+        { ...praporGateMetadata, tasksCoreGameMode: 'pve' },
+        {
+          getCurrentGameMode: () => 'pve',
+        }
+      );
+      const wrapper = await mountSuspended(TraderHub, {
         global: { stubs: defaultGlobalStubs },
       });
       expect(renderedCards(wrapper)).toContain('prapor-id:none');
     });
     it('renders every trader in one grid with locked traders last', async () => {
-      const { DashboardPage } = await setup({ traderStats: traders }, {}, metadata);
-      const wrapper = await mountSuspended(DashboardPage, {
+      const { TraderHub } = await setup({ traderStats: traders }, {}, metadata);
+      const wrapper = await mountSuspended(TraderHub, {
         global: { stubs: defaultGlobalStubs },
       });
       expect(renderedCards(wrapper)).toEqual([
@@ -418,11 +472,11 @@ describe('dashboard page', () => {
       expect(wrapper.find('[data-testid="dashboard-locked-traders-toggle"]').exists()).toBe(false);
     });
     it('unlocks a story-gated trader once its objective is recorded', async () => {
-      const { DashboardPage } = await setup({ traderStats: traders }, {}, metadata, {
+      const { TraderHub } = await setup({ traderStats: traders }, {}, metadata, {
         isStoryObjectiveComplete: (chapterId: string, objectiveId: string) =>
           chapterId === 'tour' && objectiveId === 'talk-to-ragman',
       });
-      const wrapper = await mountSuspended(DashboardPage, {
+      const wrapper = await mountSuspended(TraderHub, {
         global: { stubs: defaultGlobalStubs },
       });
       expect(renderedCards(wrapper)).toEqual([
@@ -434,10 +488,10 @@ describe('dashboard page', () => {
     });
     it('unlocks a story-gated trader with a completed task hidden by dashboard filters', async () => {
       // traderStats counts only filtered tasks, so Ragman reports 0 completed here.
-      const { DashboardPage } = await setup({ traderStats: traders }, {}, metadata, {
+      const { TraderHub } = await setup({ traderStats: traders }, {}, metadata, {
         isTaskComplete: (id: string) => id === 'ragman-task',
       });
-      const wrapper = await mountSuspended(DashboardPage, {
+      const wrapper = await mountSuspended(TraderHub, {
         global: { stubs: defaultGlobalStubs },
       });
       expect(renderedCards(wrapper)).toContain('ragman-id:none');
@@ -475,46 +529,43 @@ describe('dashboard page', () => {
     ];
     const renderedTraderOrder = (wrapper: {
       findAll: (s: string) => Array<{ attributes: (a: string) => string | undefined }>;
-    }) =>
-      wrapper
-        .findAll('[id^="dashboard-trader-"]')
-        .map((node) => node.attributes('id')?.replace('dashboard-trader-', ''));
+    }) => wrapper.findAll('[data-testid="trader-card"]').map((node) => node.attributes('data-id'));
     it('renders traders in canonical order for default sort mode', async () => {
-      const { DashboardPage } = await setup(
+      const { TraderHub } = await setup(
         { traderStats: sortableTraders },
         { traderSortMode: 'default' }
       );
-      const wrapper = await mountSuspended(DashboardPage, {
+      const wrapper = await mountSuspended(TraderHub, {
         global: { stubs: defaultGlobalStubs },
       });
       expect(renderedTraderOrder(wrapper)).toEqual(['prapor', 'therapist', 'skier']);
     });
     it('sorts traders by progress descending', async () => {
-      const { DashboardPage } = await setup(
+      const { TraderHub } = await setup(
         { traderStats: sortableTraders },
         { traderSortMode: 'progress', traderSortDirection: 'desc' }
       );
-      const wrapper = await mountSuspended(DashboardPage, {
+      const wrapper = await mountSuspended(TraderHub, {
         global: { stubs: defaultGlobalStubs },
       });
       expect(renderedTraderOrder(wrapper)).toEqual(['therapist', 'skier', 'prapor']);
     });
     it('sorts traders by progress ascending', async () => {
-      const { DashboardPage } = await setup(
+      const { TraderHub } = await setup(
         { traderStats: sortableTraders },
         { traderSortMode: 'progress', traderSortDirection: 'asc' }
       );
-      const wrapper = await mountSuspended(DashboardPage, {
+      const wrapper = await mountSuspended(TraderHub, {
         global: { stubs: defaultGlobalStubs },
       });
       expect(renderedTraderOrder(wrapper)).toEqual(['prapor', 'skier', 'therapist']);
     });
     it('persists sort mode changes through the preferences store', async () => {
-      const { DashboardPage, setTraderSortMode } = await setup(
+      const { TraderHub, setTraderSortMode } = await setup(
         { traderStats: sortableTraders },
         { traderSortMode: 'default' }
       );
-      const wrapper = await mountSuspended(DashboardPage, {
+      const wrapper = await mountSuspended(TraderHub, {
         global: { stubs: defaultGlobalStubs },
       });
       const select = wrapper.findComponent({ name: 'SelectMenuFixed' });

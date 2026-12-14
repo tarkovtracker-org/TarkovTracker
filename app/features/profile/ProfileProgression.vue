@@ -164,6 +164,11 @@
         </section>
         <UTabs
           :items="profileTabItems"
+          :ui="{
+            label: 'max-md:sr-only',
+            trailingBadge: 'max-xl:hidden',
+            trigger: 'justify-center',
+          }"
           :model-value="String(selectedTabIndex)"
           class="w-full"
           @update:model-value="onTabChange"
@@ -208,10 +213,19 @@
           :chapters="profileChapters"
           :story-chapter-completion-state="storyChapterCompletionState"
           :story-objective-completion-state="storyObjectiveCompletionState"
-          :read-only="isViewingSharedProfile || !isViewingCurrentMode"
+          :read-only="!isViewingCurrentMode"
           :completed-objective-ids="storyCompletedObjectiveIds"
           @toggle-chapter="handleStoryChapterToggle"
           @toggle-objective="handleStoryObjectiveToggle"
+        />
+        <ProfileAchievementsTab
+          v-else
+          :key="selectedMode"
+          :mode="selectedMode"
+          :progress="modeData.achievements"
+          :inactive="isInactiveOwnMode"
+          :read-only="!isViewingCurrentMode"
+          @change="handleAchievementChange"
         />
       </template>
     </div>
@@ -226,6 +240,7 @@
     computeCriticalPathFloor,
     dampenPace,
   } from '@/features/profile/kappaProjectionHelpers';
+  import ProfileAchievementsTab from '@/features/profile/ProfileAchievementsTab.vue';
   import ProfileHideoutTab from '@/features/profile/ProfileHideoutTab.vue';
   import ProfileOverviewTab from '@/features/profile/ProfileOverviewTab.vue';
   import {
@@ -1691,6 +1706,12 @@
   const showMetadataHint = computed(
     () => canRenderProfileContent.value && profileMetadataLoading.value
   );
+  const isInactiveOwnMode = computed(
+    () => !isViewingSharedProfile.value && !isViewingCurrentMode.value
+  );
+  const handleAchievementChange = (id: string, complete: boolean) => {
+    if (isViewingCurrentMode.value) tarkovStore.setAchievement(id, complete);
+  };
   const selectedTabIndex = ref(0);
   const profileTabItems = computed(() => [
     {
@@ -1715,6 +1736,7 @@
           ? `${formatNumber(completedStoryMainObjectives.value)}/${formatNumber(totalStoryMainObjectives.value)}`
           : undefined,
     },
+    { label: t('page.profile.achievements'), icon: 'i-mdi-trophy-outline' },
   ]);
   const onTabChange = (val: string | number) => {
     selectedTabIndex.value = Number(val);
