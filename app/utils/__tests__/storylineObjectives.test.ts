@@ -53,7 +53,7 @@ describe('storylineObjectives', () => {
       ...objectives[2]!,
       possibleLocations: [
         {
-          map: { id: 'shoreline', extra: 'not public' },
+          map: { id: ' shoreline ', extra: 'not public' },
           positions: [
             { x: 1, y: 2, z: 3, extra: 'not public' },
             { x: NaN, y: 2, z: 3 },

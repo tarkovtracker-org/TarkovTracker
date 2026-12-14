@@ -19,8 +19,9 @@ const normalizePossibleLocations = (
 ): StoryObjective['possibleLocations'] => {
   if (!Array.isArray(locations)) return undefined;
   const validLocations = locations.flatMap((location) => {
-    const id = location?.map?.id;
-    if (typeof id !== 'string' || !id.trim() || !Array.isArray(location.positions)) return [];
+    const rawId = location?.map?.id;
+    const id = typeof rawId === 'string' ? rawId.trim() : '';
+    if (!id || !Array.isArray(location.positions)) return [];
     const positions = location.positions.flatMap((position) =>
       position && [position.x, position.y, position.z].every(Number.isFinite)
         ? [{ x: position.x, y: position.y, z: position.z }]
