@@ -122,7 +122,10 @@
               <div
                 class="bg-surface-950/60 border-line flex min-w-0 flex-1 items-start gap-2 rounded-md border"
               >
-                <code class="text-surface-100 min-w-0 flex-1 px-2.5 py-2 text-sm wrap-anywhere">
+                <code
+                  data-clarity-mask="true"
+                  class="text-surface-100 min-w-0 flex-1 px-2.5 py-2 text-sm wrap-anywhere"
+                >
                   {{ displayedToken(token) }}
                 </code>
                 <div class="flex shrink-0 items-center">
@@ -265,7 +268,7 @@
         </div>
       </template>
       <template #body>
-        <div class="space-y-3">
+        <div data-clarity-mask="true" class="space-y-3">
           <p class="text-surface-300 text-sm">
             {{ t('page.settings.card.apitokens.token_created_description') }}
           </p>
@@ -277,7 +280,7 @@
                 icon="i-mdi-clipboard-multiple-outline"
                 :padded="false"
                 :aria-label="t('page.settings.card.apitokens.copy_token')"
-                @click="copyToken"
+                @click="copyTokenValue(generatedToken)"
               />
             </template>
           </UInput>
@@ -296,6 +299,7 @@
 <script setup lang="ts">
   import GameModeBadge from '@/components/GameModeBadge.vue';
   import { useEdgeFunctions } from '@/composables/api/useEdgeFunctions';
+  import { writeToClipboard } from '@/composables/useCopyToClipboard';
   import { useDiagnosticToast } from '@/composables/useDiagnosticToast';
   import ApiTokenActivityDisclosure from '@/features/settings/ApiTokenActivityDisclosure.vue';
   import ApiTokenDetails from '@/features/settings/ApiTokenDetails.vue';
@@ -621,18 +625,6 @@
       }
     }
   };
-  const copyToken = async () => {
-    if (!generatedToken.value) return;
-    try {
-      await navigator.clipboard.writeText(generatedToken.value);
-      toast.add({
-        title: t('page.settings.card.apitokens.token_copied'),
-        color: 'success',
-      });
-    } catch (error) {
-      logger.error('[ApiTokens] Failed to copy token:', error);
-    }
-  };
   const toggleTokenVisibility = (tokenId: string) => {
     if (visibleTokens.value.has(tokenId)) {
       visibleTokens.value.delete(tokenId);
@@ -642,19 +634,13 @@
   };
   const copyTokenValue = async (tokenValue?: string | null) => {
     if (!tokenValue) return;
-    try {
-      await navigator.clipboard.writeText(tokenValue);
-      toast.add({
-        title: t('page.settings.card.apitokens.token_copied'),
-        color: 'success',
-      });
-    } catch (error) {
-      logger.error('[ApiTokens] Failed to copy token:', error);
-      toast.add({
-        title: t('page.settings.card.apitokens.copy_failed'),
-        color: 'error',
-      });
-    }
+    const copied = await writeToClipboard(tokenValue);
+    toast.add({
+      title: copied
+        ? t('page.settings.card.apitokens.token_copied')
+        : t('page.settings.card.apitokens.copy_failed'),
+      color: copied ? 'success' : 'error',
+    });
   };
   const maskToken = (token?: string | null) => {
     if (!token) return '';
