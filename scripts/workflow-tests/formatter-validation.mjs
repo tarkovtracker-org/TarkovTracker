@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { gitExecutable } from '../ci/validation-tools.mjs';
+import { initFixtureGit } from './helpers/git-fixture.mjs';
 import { formatterOnlyChange, verifiedFormatterChange } from '../ci/formatter-validation.mjs';
 import {
   collectChanges,
@@ -258,7 +259,7 @@ test('a divergent current-base lock update cannot create a CI/controller profile
     };
   };
   try {
-    git('init', '-q', '-b', 'main');
+    initFixtureGit(git, '-q', '-b', 'main');
     git('config', 'user.name', 'Fixture');
     git('config', 'user.email', 'fixture@example.invalid');
     const original = ranged('3.9.9');

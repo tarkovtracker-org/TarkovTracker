@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 // Native Node test execution has no Nuxt @/ alias resolution.
 import { gitExecutable } from '../../ci/validation-tools.mjs';
+import { initFixtureGit } from './git-fixture.mjs';
 // Missing-status cases poll the stubbed gh hundreds of times; loaded CI runners need the headroom.
 const GATE_SPAWN_TIMEOUT_MS = 60_000;
 const gate = resolve('scripts/ci/crowdin-pr.sh');
@@ -43,7 +44,7 @@ catch (error) { process.exit(error.status || 1); }
 `,
     { mode: 0o755 }
   );
-  git(repo, 'init', '-b', 'main');
+  initFixtureGit(git.bind(null, repo), '-b', 'main');
   git(repo, 'config', 'user.name', 'Workflow Test');
   git(repo, 'config', 'user.email', 'workflow@example.invalid');
   const put = (path, content) => {

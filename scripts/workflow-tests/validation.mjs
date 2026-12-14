@@ -13,6 +13,7 @@ import {
   fullJobs,
 } from '../ci/validation-plan.mjs';
 import { gitExecutable } from '../ci/validation-tools.mjs';
+import { initFixtureGit } from './helpers/git-fixture.mjs';
 import { toolingPaths } from './helpers/queue-preview-scope.mjs';
 const cli = resolve('scripts/ci/validate-changes.mjs');
 const resultCli = resolve('scripts/ci/check-ci-result.mjs');
@@ -346,11 +347,32 @@ test('activated coverage gate is required for full plans and reports each failur
     'Missing or invalid validation plan',
   ]);
 });
+test('fixture initialization refuses inherited repository paths before invoking Git', () => {
+  for (const key of [
+    'GIT_DIR',
+    'GIT_COMMON_DIR',
+    'GIT_WORK_TREE',
+    'GIT_INDEX_FILE',
+    'GIT_OBJECT_DIRECTORY',
+  ]) {
+    const previous = process.env[key];
+    try {
+      process.env[key] = 'outside-fixture';
+      assert.throws(
+        () => initFixtureGit(() => assert.fail('Git was invoked')),
+        new RegExp('Unset ' + key)
+      );
+    } finally {
+      if (previous === undefined) delete process.env[key];
+      else process.env[key] = previous;
+    }
+  }
+});
 test('local classifier includes committed, staged, unstaged and untracked paths; CI ignores dirt', (t) => {
   const cwd = mkdtempSync(join(tmpdir(), 'validation-git-'));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
   const git = (...args) => execFileSync(gitExecutable(), args, { cwd, encoding: 'utf8' }).trim();
-  git('init', '-q');
+  initFixtureGit(git, '-q');
   git('config', 'user.email', 'test@example.invalid');
   git('config', 'user.name', 'Test');
   writeFileSync(join(cwd, 'README.md'), 'base');
@@ -433,7 +455,7 @@ function queueGit(t) {
   const cwd = mkdtempSync(join(tmpdir(), 'queue-docs-git-'));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
   const git = (...args) => execFileSync(gitExecutable(), args, { cwd, encoding: 'utf8' }).trim();
-  git('init', '-q');
+  initFixtureGit(git, '-q');
   git('config', 'user.email', 'test@example.invalid');
   git('config', 'user.name', 'Test');
   mkdirSync(join(cwd, 'docs'));
