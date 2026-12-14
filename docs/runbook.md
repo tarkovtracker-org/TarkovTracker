@@ -947,6 +947,9 @@ a separate active one-time USD 1999 Price in live Stripe and configure its live
 ID as NUXT_STRIPE_SEASON_PASS_PRICE. Never use the sandbox Price in production.
 Deploy `season-pass-discord-reconcile` and configure an authenticated runner to
 POST every minute using the service role secret from the runtime secret store.
+Set `DISCORD_BOT_TOKEN`, `DISCORD_GUILD_ID` and distinct numeric role IDs for
+`DISCORD_SUPPORTER_ROLE_ID`, `DISCORD_SCAV_ROLE_ID`, `DISCORD_TIMMY_ROLE_ID` and
+`DISCORD_CHAD_ROLE_ID`. Incomplete configuration returns 503 before claiming jobs.
 See the [worker](../supabase/functions/_shared/seasonPassDiscord.ts) for batch
 and concurrency limits. For lease recovery, retry timing and role corrections,
 inspect `public.claim_season_pass_discord()` and `public.finish_season_pass_discord(jsonb)`

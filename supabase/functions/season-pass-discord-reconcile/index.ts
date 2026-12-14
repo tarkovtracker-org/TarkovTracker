@@ -18,7 +18,19 @@ Deno.serve((request) => {
 });
 function reconcileConfiguredBatch(serviceKey: string) {
   const url = Deno.env.get('SUPABASE_URL');
-  if (!url) return new Response(null, { status: 503 });
+  // Shared role helpers skip unset tier IDs. Never acknowledge a partial sync.
+  const roles = ['SUPPORTER', 'SCAV', 'TIMMY', 'CHAD'].map((name) =>
+    Deno.env.get(`DISCORD_${name}_ROLE_ID`)
+  );
+  if (
+    !url ||
+    !Deno.env.get('DISCORD_BOT_TOKEN') ||
+    !Deno.env.get('DISCORD_GUILD_ID') ||
+    roles.some((id) => !id || !/^\d+$/.test(id)) ||
+    new Set(roles).size !== roles.length
+  ) {
+    return new Response(null, { status: 503 });
+  }
   const db = createClient(url, serviceKey, { auth: { persistSession: false } });
   return drainPassRoles({
     async claim() {

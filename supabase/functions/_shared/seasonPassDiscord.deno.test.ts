@@ -1,3 +1,4 @@
+import { stub } from 'jsr:@std/testing@1.0.19/mock';
 import { assertEquals, assertRejects } from 'jsr:@std/assert@1.0.19';
 import { drainPassRoles, type PassRoleJob } from './seasonPassDiscord.ts';
 function job(id: number): PassRoleJob {
@@ -94,3 +95,43 @@ Deno.test('persistent backlog returns a continuation signal at the per-run cap',
   });
   assertEquals(result, { succeeded: 125, failed: 0, more: true });
 });
+Deno.test(
+  'worker rejects incomplete or overlapping role configuration before claiming jobs',
+  async () => {
+    let handler!: (request: Request) => Promise<Response>;
+    const config: Record<string, string> = {
+      SUPABASE_URL: 'http://localhost:54321',
+      SUPABASE_SERVICE_ROLE_KEY: 'fixture',
+      DISCORD_BOT_TOKEN: 'test',
+      DISCORD_GUILD_ID: '1',
+      DISCORD_SUPPORTER_ROLE_ID: '2',
+      DISCORD_SCAV_ROLE_ID: '3',
+      DISCORD_CHAD_ROLE_ID: '4',
+    };
+    let calls = 0;
+    using _env = stub(Deno.env, 'get', (name) => config[name]);
+    using _serve = stub(Deno, 'serve', ((callback: typeof handler) => {
+      handler = callback;
+      return {};
+    }) as typeof Deno.serve);
+    using _fetch = stub(globalThis, 'fetch', () => {
+      calls++;
+      return Promise.resolve(Response.json([]));
+    });
+    await import('../season-pass-discord-reconcile/index.ts');
+    const run = () =>
+      handler(
+        new Request('http://localhost', {
+          method: 'POST',
+          headers: { authorization: 'Bearer fixture' },
+        })
+      );
+    assertEquals((await run()).status, 503);
+    config.DISCORD_TIMMY_ROLE_ID = '2';
+    assertEquals((await run()).status, 503);
+    assertEquals(calls, 0);
+    config.DISCORD_TIMMY_ROLE_ID = '5';
+    assertEquals((await run()).status, 200);
+    assertEquals(calls, 1);
+  }
+);
