@@ -11,6 +11,7 @@ import { createLogger } from '@/server/utils/logger';
 import { requireStreamerProfileParams } from '@/server/utils/sharedProfileHandle';
 import { computeStreamerKappaMetrics } from '@/server/utils/streamerKappa';
 import { API_GAME_MODES, type GameMode } from '@/utils/constants';
+import { isGameEdition } from '@/utils/editionHelpers';
 import { projectTaskIdentityProgress, readTaskAliasesForMode } from '@/utils/taskIdentityReadModel';
 import type {
   GameEdition,
@@ -25,6 +26,10 @@ function throwMetricsError(error: unknown, mode: string, userId: string): never 
   logger.error('Failed to compute streamer metrics', { error, mode, userId });
   throw createError({ statusCode: 500, statusMessage: 'Failed to compute streamer metrics' });
 }
+function validEditions(data: unknown): boolean {
+  const editions = (data as { editions?: unknown } | null)?.editions;
+  return Array.isArray(editions) && editions.length > 0 && editions.every(isGameEdition);
+}
 async function fetchStreamerCatalog(
   path: string,
   gameMode: string,
@@ -38,6 +43,9 @@ async function fetchStreamerCatalog(
       release = response.headers.get('x-catalog-release');
     },
   });
+  if (path === 'editions' && !validEditions(response?.data)) {
+    throw createError({ statusCode: 503, statusMessage: 'Catalog snapshot unavailable' });
+  }
   return { data: response.data, release };
 }
 type TaskObjectiveProgress = {

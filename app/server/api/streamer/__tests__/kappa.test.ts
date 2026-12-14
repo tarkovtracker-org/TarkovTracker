@@ -3,6 +3,7 @@ import { mockNuxtImport } from '@nuxt/test-utils/runtime';
 import { emptyTaskIdAliases } from '@tarkovtracker/progress-contracts/taskIdAliases';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BASE_SITE_CONTEXT, createRouterStub } from '@/server/utils/__tests__/eventStubs';
+import { testOverlayEditions } from '@/server/utils/__tests__/overlayFixtures';
 import type { H3Event } from 'h3';
 const {
   mockComputeStreamerKappaMetrics,
@@ -19,6 +20,7 @@ const {
   mockSetResponseHeader: vi.fn(),
   mockUseRuntimeConfig: vi.fn(),
 }));
+const standard = { id: 'standard', ...testOverlayEditions.standard };
 const mockDollarFetch = vi.fn();
 vi.mock('h3', async () => {
   const actual = await vi.importActual('h3');
@@ -81,7 +83,7 @@ describe('Streamer Kappa API', () => {
     (globalThis as unknown as { $fetch?: typeof mockDollarFetch }).$fetch = originalFetch;
   });
   it('computes streamer metrics with the mode catalog and no direct overlay requests', async () => {
-    const editions = [{ value: 4, excludedTaskIds: ['excluded'] }];
+    const editions = [{ ...standard, value: 4, excludedTaskIds: ['excluded'] }];
     mockDollarFetch.mockImplementation(async (input: string) => {
       if (input === `/api/profile/${USER_ID}/pvp`) {
         return {
@@ -173,7 +175,7 @@ describe('Streamer Kappa API', () => {
         return { data: { tasks: [{ id: task }], taskIdAliases: ledger } };
       }
       if (input === '/api/tarkov/tasks-objectives') return { data: { tasks: [{ id: task }] } };
-      if (input === '/api/tarkov/editions') return { data: { editions: [] } };
+      if (input === '/api/tarkov/editions') return { data: { editions: [standard] } };
       throw new Error(`Unexpected fetch: ${input}`);
     });
     const { default: handler } = await import('@/server/api/streamer/[userId]/[mode]/kappa.get');
@@ -185,14 +187,27 @@ describe('Streamer Kappa API', () => {
       })
     );
   });
-  it('retries an unavailable editions catalog without counting ineligible tasks', async () => {
+  it.each([
+    'unavailable',
+    null,
+    {},
+    { editions: [] },
+    { editions: {} },
+    { editions: [standard, null] },
+  ])('rejects an invalid editions snapshot after one retry: %j', async (data) => {
     mockDollarFetch.mockImplementation(async (input: string) => {
       if (input.startsWith('/api/profile/')) return { data: {}, visibility: 'public' };
-      if (input === '/api/tarkov/editions') throw { statusCode: 503 };
+      if (input.endsWith('/editions')) {
+        if (data === 'unavailable') throw { statusCode: 503 };
+        return { data };
+      }
       return { data: { tasks: [] } };
     });
     const { default: handler } = await import('@/server/api/streamer/[userId]/[mode]/kappa.get');
-    await expect(handler(mockEvent as H3Event)).rejects.toMatchObject({ statusCode: 503 });
+    await expect(handler(mockEvent as H3Event)).rejects.toMatchObject({
+      statusCode: 503,
+      statusMessage: 'Catalog snapshot unavailable',
+    });
     expect(mockDollarFetch.mock.calls.filter(([url]) => url.endsWith('/editions'))).toHaveLength(2);
     expect(mockComputeStreamerKappaMetrics).not.toHaveBeenCalled();
   });
@@ -230,7 +245,8 @@ describe('Streamer Kappa API', () => {
         options.onResponse({
           response: { headers: new Headers({ 'X-Catalog-Release': release }) },
         });
-        if (input.endsWith('/editions')) return { data: { editions: [{ value: coreRequests }] } };
+        if (input.endsWith('/editions'))
+          return { data: { editions: [{ ...standard, value: coreRequests }] } };
         if (input.endsWith('/strings')) return { data: { strings: { [key]: 'Second release' } } };
         if (input.endsWith('/tasks-core'))
           return { data: { tasks: [{ id: 'task-1', name: key, experience: coreRequests }] } };
@@ -252,7 +268,7 @@ describe('Streamer Kappa API', () => {
       const requests = mockDollarFetch.mock.calls.filter(([url]) => url.startsWith('/api/tarkov/'));
       expect(requests).toHaveLength(7);
       expect(mockComputeStreamerKappaMetrics).toHaveBeenCalledWith(
-        expect.objectContaining({ editions: [{ value: 2 }] })
+        expect.objectContaining({ editions: [{ ...standard, value: 2 }] })
       );
       for (const [url, options] of requests) {
         expect(options.query).toEqual(url.endsWith('/strings') ? { lang: 'en' } : { gameMode });
@@ -274,6 +290,7 @@ describe('Streamer Kappa API', () => {
             headers: new Headers({ 'X-Catalog-Release': table && failure === 'skew' ? '2' : '1' }),
           },
         });
+        if (input.endsWith('/editions')) return { data: { editions: [standard] } };
         if (table)
           return {
             data: { strings: failure === 'missing-key' ? {} : { '@tt:key': 'Wrong release' } },
