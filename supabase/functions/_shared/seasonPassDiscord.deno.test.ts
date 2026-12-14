@@ -109,6 +109,10 @@ Deno.test(
       DISCORD_CHAD_ROLE_ID: '4',
     };
     let calls = 0;
+    const logs: string[] = [];
+    using _log = stub(console, 'error', (...args: unknown[]) => {
+      logs.push(args.join(' '));
+    });
     using _env = stub(Deno.env, 'get', (name) => config[name]);
     using _serve = stub(Deno, 'serve', ((callback: typeof handler) => {
       handler = callback;
@@ -129,8 +133,16 @@ Deno.test(
     assertEquals((await run()).status, 503);
     config.DISCORD_TIMMY_ROLE_ID = '2';
     assertEquals((await run()).status, 503);
-    assertEquals(calls, 0);
     config.DISCORD_TIMMY_ROLE_ID = '5';
+    config.DISCORD_GUILD_ID = 'invalid-guild';
+    assertEquals((await run()).status, 503);
+    assertEquals(calls, 0);
+    assertEquals(logs.length, 3);
+    assertEquals(logs[0].includes('DISCORD_TIMMY_ROLE_ID'), true);
+    assertEquals(logs[1].includes('DISCORD_SUPPORTER_ROLE_ID'), true);
+    assertEquals(logs[2].includes('DISCORD_GUILD_ID'), true);
+    assertEquals(logs.join('').includes('invalid-guild'), false);
+    config.DISCORD_GUILD_ID = '1';
     assertEquals((await run()).status, 200);
     assertEquals(calls, 1);
   }

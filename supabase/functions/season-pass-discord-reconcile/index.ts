@@ -19,16 +19,17 @@ Deno.serve((request) => {
 function reconcileConfiguredBatch(serviceKey: string) {
   const url = Deno.env.get('SUPABASE_URL');
   // Shared role helpers skip unset tier IDs. Never acknowledge a partial sync.
-  const roles = ['SUPPORTER', 'SCAV', 'TIMMY', 'CHAD'].map((name) =>
-    Deno.env.get(`DISCORD_${name}_ROLE_ID`)
-  );
-  if (
-    !url ||
-    !Deno.env.get('DISCORD_BOT_TOKEN') ||
-    !Deno.env.get('DISCORD_GUILD_ID') ||
-    roles.some((id) => !id || !/^\d+$/.test(id)) ||
-    new Set(roles).size !== roles.length
-  ) {
+  const roleNames = ['SUPPORTER', 'SCAV', 'TIMMY', 'CHAD'].map((name) => `DISCORD_${name}_ROLE_ID`);
+  const roles = roleNames.map((name) => Deno.env.get(name));
+  const invalid = roleNames.filter((_, i) => {
+    const id = roles[i];
+    return !id || !/^\d+$/.test(id) || roles.indexOf(id) !== roles.lastIndexOf(id);
+  });
+  if (!/^\d+$/.test(Deno.env.get('DISCORD_GUILD_ID') ?? '')) invalid.push('DISCORD_GUILD_ID');
+  if (!Deno.env.get('DISCORD_BOT_TOKEN')?.trim()) invalid.push('DISCORD_BOT_TOKEN');
+  if (!url) invalid.push('SUPABASE_URL');
+  if (!url || invalid.length) {
+    console.error('[season-pass-discord-reconcile] Invalid configuration', invalid.join(', '));
     return new Response(null, { status: 503 });
   }
   const db = createClient(url, serviceKey, { auth: { persistSession: false } });
