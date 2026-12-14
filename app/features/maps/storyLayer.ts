@@ -2,19 +2,19 @@ import type { InjectionKey, Ref, ComputedRef } from '#imports';
 import type { MapMark } from '@/features/maps/utils/marksHash';
 import type { StoryMapStatus, storyMapProgress } from '@/features/storyline/mapProgress';
 import type { StoryObjective } from '@/types/tarkov';
-export type StoryMode = 'available' | 'planning' | 'off';
+import type { TaskSecondaryView } from '@/types/taskFilter';
 export type StoryPoint = {
   chapter: string;
   chapterId: string;
   objectiveId: string;
   description: string;
-  status: Exclude<StoryMapStatus, 'completed' | 'excluded'>;
+  status: Exclude<StoryMapStatus, 'excluded'>;
   count: number;
   mapNames: string[];
 };
 export type StoryMark = MapMark & { id: string; story: StoryPoint };
 export const storyLayerKey: InjectionKey<{
-  mode: Ref<StoryMode>;
+  enabled: Ref<boolean>;
   marks: ComputedRef<StoryMark[]>;
   total: ComputedRef<number>;
 }> = Symbol('story-map');
@@ -38,6 +38,17 @@ function locationsForMap(
   }
   return { possibleLocations, count, mapNames };
 }
+const storyColors = {
+  available: '#fbbf24',
+  locked: '#c4b5fd',
+  uncertain: '#c4b5fd',
+  completed: '#6ee7b7',
+};
+export const storyGlyph = { available: '✦', locked: '◆', uncertain: '?', completed: '✓' };
+export function storyStatusMatches(status: StoryPoint['status'], view: TaskSecondaryView) {
+  if (view === 'all') return status !== 'completed';
+  return status === 'uncertain' ? view === 'locked' : status === view;
+}
 export function storyMarks(
   rows: ReturnType<typeof storyMapProgress>,
   mapId: string,
@@ -48,7 +59,11 @@ export function storyMarks(
   const query = search.trim().toLocaleLowerCase();
   const marks: StoryMark[] = [];
   for (const { chapter, objective, status } of rows) {
-    if (status === 'completed' || status === 'excluded' || !objective.possibleLocations?.length)
+    if (
+      (status === 'completed' && !objective.complete) ||
+      status === 'excluded' ||
+      !objective.possibleLocations?.length
+    )
       continue;
     if (query && !(chapter.name + ' ' + objective.description).toLocaleLowerCase().includes(query))
       continue;
@@ -71,7 +86,7 @@ export function storyMarks(
       id: 'story:' + chapter.id + ':' + objective.id,
       story,
       type: 'findQuestItem',
-      color: status === 'available' ? '#fbbf24' : '#c4b5fd',
+      color: storyColors[status],
       zones: [],
       possibleLocations,
     });

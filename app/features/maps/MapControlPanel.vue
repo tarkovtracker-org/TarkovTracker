@@ -32,22 +32,19 @@
             v-if="storyLayer?.total.value"
             class="border-line-subtle space-y-1 border-b px-2 pb-2"
           >
-            <label class="flex items-center justify-between gap-2 text-xs font-semibold">
+            <label
+              class="flex min-h-9 cursor-pointer items-center justify-between gap-2 text-xs font-semibold"
+            >
               <span>{{ t('maps.story.title') }} · {{ storyLayer.marks.value.length }}</span>
-              <select
-                v-model="storyLayer.mode.value"
-                data-testid="story-map-mode"
-                class="bg-surface-800 min-h-8 min-w-0 rounded px-1 text-xs"
-              >
-                <option value="available">{{ t('maps.story.available') }}</option>
-                <option value="planning">{{ t('maps.story.planning') }}</option>
-                <option value="off">{{ t('maps.story.off') }}</option>
-              </select>
+              <input
+                v-model="storyLayer.enabled.value"
+                type="checkbox"
+                data-testid="story-map-toggle"
+                class="size-4 shrink-0 accent-amber-400"
+              />
             </label>
-            <p v-if="storyLayer.mode.value !== 'off'" class="text-surface-300 text-xs">
-              {{
-                t(storyLayer.mode.value === 'planning' ? 'maps.story.plan_hint' : 'maps.story.hint')
-              }}
+            <p v-if="storyLayer.enabled.value" class="text-surface-300 text-xs">
+              {{ t('maps.story.hint') }}
             </p>
             <details v-if="storyLayer.marks.value.length" class="text-xs">
               <summary class="cursor-pointer py-2 font-medium">

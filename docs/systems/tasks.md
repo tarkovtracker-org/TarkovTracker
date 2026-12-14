@@ -667,16 +667,24 @@ the popup without moving the map. A pinned popup can pan the map to fit.
 
 ### Storyline map layer
 
-**Map options → Layers → Storyline** defaults to Available each time Tasks mounts. Plan ahead
-adds uncertain and locked steps on the selected map. Off hides both. The choice is shared by
-the inline and fullscreen views. The layer is absent when the map or search has no matching
-incomplete pickups. Completed objectives and excluded routes stay hidden in every mode.
+**Map options → Layers → Show storyline objectives** starts enabled. This toggle is shared by
+inline and fullscreen maps. It hides only storyline markers. The count is for matching objectives,
+including when several pickup points share one objective. Search matches chapter or objective text.
 
-The gold star denotes a current step with progress evidence. Purple question marks denote planning
-steps. Neither promises a spawn. Search by chapter or objective, or use **Find a step on this map**
-to open a marker. The popup links to Storyline for completion. Alternative spawns share one
-chapter/objective ID and disappear together. Ordinary task filters and teammate progress do not
-grant story availability.
+The existing task status tabs select one view at a time. A fresh profile starts on Available.
+Search temporarily selects All unless the player selects a tab during search. Clearing search
+restores the saved tab. Storyline markers follow that same selection.
+
+- **Available** shows actionable incomplete steps (gold ✦).
+- **Locked** shows future steps (purple ◆) and steps labeled **Availability unknown** (purple ?).
+- **All** combines Available and Locked, including uncertain steps.
+- **Completed** shows recorded completed objectives (green ✓). Finishing a chapter alone does
+  not confirm every optional pickup.
+- **Failed** shows no storyline objectives. Excluded branches stay hidden in every view.
+
+Use **Find a step on this map** to locate a marker. Select the step again to cycle through local
+alternatives. The popup links to Storyline for completion. All possible spawns share one completion
+record across maps. Markers do not guarantee a spawn. Teammate progress does not grant availability.
 
 ### Storyline status
 

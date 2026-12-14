@@ -1,17 +1,18 @@
 import { describe, it, expect } from 'vitest';
-import { storyMarks } from '@/features/maps/storyLayer';
+import { storyMarks, storyStatusMatches } from '@/features/maps/storyLayer';
 import { getMarksHash } from '@/features/maps/utils/marksHash';
 const maps = [
   { id: 'a', name: 'Woods' },
   { id: 'b', name: 'Customs' },
 ];
 const point = { x: 1, y: 2, z: 3 };
-const markers = (status: string, search = '', map = 'a') =>
+const markers = (status: string, search = '', map = 'a', complete = status === 'completed') =>
   storyMarks(
     [
       {
         chapter: { id: 'batya', name: 'Batya' },
         objective: {
+          complete,
           id: 'patch',
           description: 'Squad patch',
           possibleLocations: [
@@ -34,11 +35,30 @@ describe('story map layer', () => {
     expect(rows[0]?.story).toMatchObject({ count: 3, mapNames: ['Woods', 'Customs'] });
     expect(markers('available', '', 'b')[0]?.id).toBe(rows[0]?.id);
   });
-  it('hides completed and excluded branches, missing maps and unrelated searches', () => {
-    for (const status of ['completed', 'excluded']) expect(markers(status)).toEqual([]);
+  it('hides excluded branches, missing maps and unrelated searches', () => {
+    expect(markers('excluded')).toEqual([]);
     expect(markers('locked', 'batya')).toHaveLength(1);
     expect(markers('locked', 'other')).toEqual([]);
     expect(markers('available', '', 'nowhere')).toEqual([]);
+  });
+  it('does not infer a pickup from chapter completion alone', () => {
+    expect(markers('completed', '', 'a', false)).toEqual([]);
+  });
+  it.each([
+    ['available', ['available']],
+    ['locked', ['locked', 'uncertain']],
+    ['all', ['available', 'locked', 'uncertain']],
+    ['completed', ['completed']],
+    ['failed', []],
+  ] as const)('matches only the expected storyline steps for %s', (view, expected) => {
+    const candidates = ['available', 'locked', 'uncertain', 'completed', 'excluded'].flatMap(
+      (status) => markers(status)
+    );
+    expect(
+      candidates
+        .filter((mark) => storyStatusMatches(mark.story.status, view))
+        .map((mark) => mark.story.status)
+    ).toEqual(expected);
   });
   it('invalidates popups when availability changes without changing coordinates', () => {
     expect(getMarksHash(markers('uncertain'), 'a')).not.toBe(getMarksHash(markers('locked'), 'a'));

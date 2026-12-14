@@ -367,6 +367,7 @@
     isValidMapSvgConfig,
     isValidMapTileConfig,
   } from '@/utils/mapCoordinates';
+  import { storyGlyph } from './storyLayer';
   import StoryMapPopup from './StoryMapPopup.vue';
   import type { RaidPositionSession } from '@/features/maps/composables/useRaidPosition';
   import type { MapTaskVisibilityActions } from '@/features/maps/utils/mapTaskVisibility';
@@ -1613,7 +1614,7 @@
         const chip = addGlyph([latLng.lat, latLng.lng], glyphKind, markerColor, offFloor);
         if (chip && mark.story) {
           chip.dataset.story = mark.story.status;
-          chip.textContent = mark.story.status === 'available' ? '✦' : '?';
+          chip.textContent = storyGlyph[mark.story.status];
           chip.style.fontWeight = '800';
           chip.style.color = 'var(--chip-ink)';
         }

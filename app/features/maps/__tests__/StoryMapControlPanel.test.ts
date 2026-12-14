@@ -2,15 +2,15 @@ import { mount } from '@vue/test-utils';
 import { expect, it, vi } from 'vitest';
 import { computed, ref } from 'vue';
 import MapControlPanel from '@/features/maps/MapControlPanel.vue';
-import { storyLayerKey, type StoryMode } from '@/features/maps/storyLayer';
+import { storyLayerKey } from '@/features/maps/storyLayer';
 vi.mock('vue-i18n', async (original) => ({
   ...(await original<typeof import('vue-i18n')>()),
   useI18n: () => ({ t: (key: string) => key }),
 }));
-it('explains planning, locates the shared objective and hides it when off', async () => {
-  const mode = ref<StoryMode>('available');
+it('toggles the layer without adding a status picker and locates the shared objective', async () => {
+  const enabled = ref(true);
   const marks = computed(() =>
-    mode.value === 'planning'
+    enabled.value
       ? [
           {
             id: 'story:a:b',
@@ -33,7 +33,7 @@ it('explains planning, locates the shared objective and hides it when off', asyn
       panSpeed: 1,
     },
     global: {
-      provide: { [storyLayerKey]: { mode, marks, total: computed(() => 1) } },
+      provide: { [storyLayerKey]: { enabled, marks, total: computed(() => 1) } },
       stubs: {
         UTabs: { template: '<slot name="layers" />' },
         MapLayerList: true,
@@ -42,15 +42,17 @@ it('explains planning, locates the shared objective and hides it when off', asyn
       },
     },
   });
-  const select = wrapper.get('[data-testid="story-map-mode"]');
+  expect(wrapper.find('select').exists()).toBe(false);
+  const toggle = wrapper.get('[data-testid="story-map-toggle"]');
   expect(wrapper.text()).toContain('maps.story.hint');
-  await select.setValue('planning');
-  expect(wrapper.text()).toContain('maps.story.plan_hint');
+  expect(wrapper.text()).toContain('page.tasks.storyline.uncertain');
   const button = '[data-testid="story-map-locate"]';
   await wrapper.get(button).trigger('click');
   expect(wrapper.emitted('locate-story')).toEqual([['story:a:b']]);
-  await select.setValue('off');
+  await toggle.setValue(false);
+  expect(enabled.value).toBe(false);
   expect(wrapper.find(button).exists()).toBe(false);
-  expect(wrapper.text()).not.toContain('maps.story.plan_hint');
+  await toggle.setValue(true);
+  expect(wrapper.find(button).exists()).toBe(true);
   wrapper.unmount();
 });

@@ -564,7 +564,7 @@
   import { useMapTaskHighlight } from '@/features/maps/composables/useMapTaskHighlight';
   import MapTaskVisibilityPanel from '@/features/maps/MapTaskVisibilityPanel.vue';
   import RaidServerDetails from '@/features/maps/RaidServerDetails.vue';
-  import { storyMarks, storyLayerKey, type StoryMode } from '@/features/maps/storyLayer';
+  import { storyMarks, storyLayerKey, storyStatusMatches } from '@/features/maps/storyLayer';
   import {
     getHiddenMapTaskIds,
     getMapReputationOptions,
@@ -844,7 +844,7 @@
     enabled: computed(() => preferencesStore.getMapObjectiveColorMode === 'task'),
   });
   const { normalizedChapters } = useStorylineChapters();
-  const storyMode = ref<StoryMode>('available');
+  const storyEnabled = ref(true);
   const storyProgress = computed(() => storyMapProgress(normalizedChapters.value));
   const storyCandidates = computed(() =>
     showMapDisplay.value && selectedMapId.value
@@ -857,14 +857,14 @@
       : []
   );
   const shownStory = computed(() =>
-    storyMode.value === 'off'
-      ? []
-      : storyCandidates.value.filter(
-          (m) => storyMode.value === 'planning' || m.story.status === 'available'
+    storyEnabled.value
+      ? storyCandidates.value.filter((m) =>
+          storyStatusMatches(m.story.status, effectiveTaskSecondaryView.value)
         )
+      : []
   );
   provide(storyLayerKey, {
-    mode: storyMode,
+    enabled: storyEnabled,
     marks: shownStory,
     total: computed(() => storyCandidates.value.length),
   });

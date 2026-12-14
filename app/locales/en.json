@@ -969,12 +969,8 @@
   },
   "maps": {
     "story": {
-      "title": "Storyline",
-      "available": "Available",
-      "planning": "Plan ahead",
-      "off": "Off",
-      "hint": "✦ Possible pickups for your current steps.",
-      "plan_hint": "Purple ? markers show locked or uncertain steps. Spawns can vary.",
+      "title": "Show storyline objectives",
+      "hint": "✦ Available · ◆ Locked · ? Availability unknown · ✓ Completed. Use the task status tabs to change which steps appear.",
       "possible": "Possible spawn",
       "alternatives": "Pick up at any one of {count} locations.",
       "browse": "Find a step on this map",
