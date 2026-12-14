@@ -153,6 +153,13 @@ describe('storyline map progression', () => {
     });
     expect(statuses(progress([skies], ['skies:talk', 'skies:pickup'])).optional).toBe('uncertain');
   });
+  it('keeps malformed gates uncertain even when the quest has started', () => {
+    const tour = chapter('tour', [
+      objective('talk', 1),
+      objective('pickup', 2, { visibilityConditionIds: ['talk', ' '] }),
+    ]);
+    expect(statuses(progress([tour], ['tour:talk'])).pickup).toBe('uncertain');
+  });
   it('uses only a catalog loaded for the active game mode', () => {
     metadata.storyChaptersGameMode = 'pve';
     try {

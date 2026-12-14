@@ -94,7 +94,8 @@ const normalizeObjectiveParents = (objectives: Record<string, StoryObjective>): 
 const normalizeStoryMapData = (objective: StoryObjectiveLike) => {
   const visibilityConditionIds = normalizeVisibilityConditionIds(objective.visibilityConditionIds);
   return {
-    visibilityConditionIds,
+    visibilityConditionIds:
+      objective.visibilityConditionIds === undefined ? undefined : (visibilityConditionIds ?? null),
     possibleLocations:
       objective.visibilityConditionIds === undefined || visibilityConditionIds
         ? normalizePossibleLocations(objective.possibleLocations)

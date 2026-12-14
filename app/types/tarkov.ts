@@ -566,7 +566,8 @@ export interface StoryObjective {
   endingId?: string;
   possibleLocations?: TaskObjective['possibleLocations'];
   /** Client objective completions required for this marker's visibility. */
-  visibilityConditionIds?: string[];
+  /** Null records malformed gate evidence. Omitted means no declared gate. */
+  visibilityConditionIds?: string[] | null;
   unlocks?: StoryObjectiveUnlock[];
 }
 /**

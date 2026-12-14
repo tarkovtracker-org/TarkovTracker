@@ -98,7 +98,10 @@ const chapterProgress = (
   }
   return chapter.objectives.map((objective) => {
     const questId = objective.sourceQuestId ?? '';
-    const visibility = (objective.visibilityConditionIds ?? []).map((id) => objectives.get(id));
+    const visibility =
+      objective.visibilityConditionIds === null
+        ? [undefined]
+        : (objective.visibilityConditionIds ?? []).map((id) => objectives.get(id));
     const visibilityGate = gateState(visibility.map((gate) => gate?.complete));
     const currentAndStarted =
       (current?.id === objective.id && activeQuests.has(questId)) ||
