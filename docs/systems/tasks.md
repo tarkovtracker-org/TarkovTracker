@@ -691,7 +691,8 @@ record across maps. Markers do not guarantee a spawn. Teammate progress does not
 
 Tasks shows a collapsed chapter overview outside Maps and Graph. Its available count and per-objective
 statuses use the same mode-scoped storyline progress as the map. Open a chapter to see individual
-objectives and follow an objective link to edit its canonical progress in Storyline. Unknown
+objectives and follow an objective link to edit its canonical progress in Storyline. A completed
+chapter does not count an unrecorded objective as completed; its row shows **Not recorded**. Unknown
 availability and route exclusion have separate statuses. Storyline has no independent persisted
 failure state. Trader filters apply to ordinary task cards. The storyline overview is hidden during
 task search.

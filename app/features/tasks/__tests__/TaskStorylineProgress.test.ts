@@ -20,7 +20,7 @@ const chapter = { id: 'tour', name: 'Tour', mainObjectiveCompleted: 1, mainObjec
 const otherChapter = { ...chapter, id: 'batya', name: 'Batya' };
 const row = (status: string, entryChapter = chapter) => ({
   chapter: entryChapter,
-  objective: { id: status, description: `Objective ${status}` },
+  objective: { id: status, description: `Objective ${status}`, complete: status === 'completed' },
   status,
 });
 const mountProgress = () =>
@@ -76,5 +76,50 @@ describe('TaskStorylineProgress', () => {
     expect(wrapper.get('a[href="/storyline/batya/excluded"]').text()).toContain(
       'page.tasks.storyline.excluded'
     );
+  });
+  it('distinguishes unrecorded pickups from recorded pickups in a completed chapter', async () => {
+    const { storyMapProgress } = await vi.importActual<
+      typeof import('@/features/storyline/mapProgress')
+    >('@/features/storyline/mapProgress');
+    const recorded = {
+      id: 'recorded',
+      description: 'Recorded pickup',
+      complete: true,
+      type: 'main',
+    };
+    const unrecorded = {
+      ...recorded,
+      id: 'unrecorded',
+      description: 'Unrecorded pickup',
+      complete: false,
+    };
+    const excluded = {
+      ...unrecorded,
+      id: 'excluded',
+      description: 'Excluded pickup',
+      routeState: 'blocked',
+    };
+    const objectives = [recorded, unrecorded, excluded];
+    rows.value = storyMapProgress([
+      {
+        ...chapter,
+        complete: true,
+        objectives,
+        mainObjectives: objectives,
+        requirements: [],
+        questRouteChoices: [],
+      },
+    ] as Parameters<typeof storyMapProgress>[0]);
+    const wrapper = mountProgress();
+    await openDetails(wrapper, '[data-testid="task-storyline-progress"]');
+    await openDetails(wrapper, 'details > div > details');
+    expect(wrapper.get('details > div > details > summary').text()).toContain(
+      'page.tasks.storyline.chapter_progress 1 3'
+    );
+    expect(wrapper.findAll('a span:last-child').map((label) => label.text())).toEqual([
+      'page.tasks.storyline.completed',
+      'page.tasks.storyline.unrecorded',
+      'page.tasks.storyline.excluded',
+    ]);
   });
 });

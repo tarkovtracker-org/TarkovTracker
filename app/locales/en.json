@@ -1570,6 +1570,7 @@
         "locked": "Locked",
         "uncertain": "Availability unknown",
         "completed": "Completed",
+        "unrecorded": "Not recorded",
         "excluded": "Excluded by your route"
       },
       "status_tabs_label": "Task status",

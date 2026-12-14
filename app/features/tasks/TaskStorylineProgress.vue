@@ -37,7 +37,13 @@
               <span class="text-surface-100 min-w-0 wrap-anywhere">
                 {{ objective.description }}
               </span>
-              <span class="text-xs" :class="statusClasses[status]">
+              <span
+                v-if="status === 'completed' && !objective.complete"
+                class="text-surface-400 text-xs"
+              >
+                {{ t('page.tasks.storyline.unrecorded') }}
+              </span>
+              <span v-else class="text-xs" :class="statusClasses[status]">
                 {{ t(statusKeys[status]) }}
               </span>
             </NuxtLink>
