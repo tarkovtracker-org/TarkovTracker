@@ -51,7 +51,7 @@ const UInput = {
 };
 const UModal = {
   template:
-    '<div v-if="open"><slot name="header" /><slot name="body" /><slot name="footer" :close="close" /></div>',
+    '<div v-if="open"><slot name="header" /><div data-testid="dialog-title"><slot name="title" /></div><slot name="body" /><slot name="footer" :close="close" /></div>',
   props: ['open'],
   emits: ['update:open', 'close'],
   setup(
@@ -99,6 +99,14 @@ describe('ResetProgressSection', () => {
         },
       },
     });
+  it('names the dialog through the modal title and cancels without resetting', async () => {
+    const wrapper = createWrapper();
+    await findButtonByText(wrapper, 'common.reset_pvp_data')!.trigger('click');
+    expect(wrapper.get('[data-testid="dialog-title"]').text()).toBe('common.reset_pvp_data');
+    await findButtonByText(wrapper, 'common.cancel')!.trigger('click');
+    expect(wrapper.find('[data-testid="dialog-title"]').exists()).toBe(false);
+    expect(resetPvPDataMock).not.toHaveBeenCalled();
+  });
   it('requires confirm word before resetting all data', async () => {
     const wrapper = createWrapper();
     const openResetAllButton = findButtonByText(wrapper, 'common.reset_all_data');
