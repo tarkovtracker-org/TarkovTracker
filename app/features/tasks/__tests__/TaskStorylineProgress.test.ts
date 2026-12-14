@@ -109,7 +109,7 @@ describe('TaskStorylineProgress', () => {
         requirements: [],
         questRouteChoices: [],
       },
-    ] as Parameters<typeof storyMapProgress>[0]);
+    ] as unknown as Parameters<typeof storyMapProgress>[0]);
     const wrapper = mountProgress();
     await openDetails(wrapper, '[data-testid="task-storyline-progress"]');
     await openDetails(wrapper, 'details > div > details');
