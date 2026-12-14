@@ -118,8 +118,8 @@
       )
     "
     :loading="resetting"
-    @confirm="resetAllData"
     :disabled="resetAllConfirmText !== $t('settings.danger_zone.confirm_word')"
+    @confirm="resetAllData"
   >
     <div class="space-y-2">
       <p class="text-surface-100 text-sm font-medium">
