@@ -237,6 +237,21 @@ describe('ApiTokens', () => {
   afterEach(() => {
     vi.restoreAllMocks();
   });
+  it('copies a stored token with one success notification that omits the value', async () => {
+    const wrapper = await createWrapper();
+    await flushPromises();
+    resolveLoad('user-a', 'Existing Token');
+    await flushPromises();
+    const write = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined);
+    await wrapper
+      .get('button[aria-label="page.settings.card.apitokens.copy_token"]')
+      .trigger('click');
+    await flushPromises();
+    expect(write).toHaveBeenCalledExactlyOnceWith('user-a-value');
+    expect(mockToast.add.mock.calls).toEqual([
+      [{ title: 'page.settings.card.apitokens.token_copied', color: 'success' }],
+    ]);
+  });
   it('masks stored and generated credentials and reports copy failure without the value', async () => {
     const wrapper = await createWrapper();
     await flushPromises();
