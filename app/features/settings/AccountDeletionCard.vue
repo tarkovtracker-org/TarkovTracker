@@ -1,4 +1,5 @@
 <script setup lang="ts">
+  import { writeToClipboard } from '@/composables/useCopyToClipboard';
   import {
     recordDeviceDataRemovalOutcome,
     removeAccountDeviceData,
@@ -191,18 +192,17 @@
     return new Date(dateString).toLocaleDateString();
   };
   const copyAccountId = async () => {
-    try {
-      await navigator.clipboard.writeText($supabase.user.id || '');
+    if (await writeToClipboard($supabase.user.id || '', { fallback: false })) {
       accountIdCopied.value = true;
       setTimeout(() => {
         accountIdCopied.value = false;
       }, 2000);
-    } catch (error) {
+    } else {
+      logger.error('Failed to copy account ID');
       toast.add({
         title: t('settings.account_data.copy_failed'),
         color: 'error',
       });
-      logger.error('Failed to copy account ID:', error);
     }
   };
   const deleteAccount = async (openingOwner: string | null, openingRevision: number) => {

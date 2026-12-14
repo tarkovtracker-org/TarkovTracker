@@ -38,6 +38,7 @@
 </template>
 <script setup lang="ts">
   import { useEventListener } from '@vueuse/core';
+  import { writeToClipboard } from '@/composables/useCopyToClipboard';
   import { useRaidServerEndpoint } from '@/composables/useRaidServerEndpoint';
   import { useEftLogLiveSyncStore } from '@/stores/useEftLogLiveSyncStore';
   import { usePreferencesStore } from '@/stores/usePreferences';
@@ -140,11 +141,8 @@
   async function copyEndpoint() {
     const current = endpoint.value;
     if (!current) return;
-    try {
-      await navigator.clipboard.writeText(formattedEndpoint.value);
-      if (current === endpoint.value) copyStatus.value = 'maps.raid_server.copied';
-    } catch {
-      if (current === endpoint.value) copyStatus.value = 'maps.raid_server.copy_failed';
-    }
+    const copied = await writeToClipboard(formattedEndpoint.value, { fallback: false });
+    if (current === endpoint.value)
+      copyStatus.value = copied ? 'maps.raid_server.copied' : 'maps.raid_server.copy_failed';
   }
 </script>
