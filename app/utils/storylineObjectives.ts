@@ -8,6 +8,28 @@ const isNonEmptyString = (value: unknown): value is string =>
   typeof value === 'string' && value.length > 0;
 const optionalText = (value: unknown): string | undefined =>
   isNonEmptyString(value) ? value : undefined;
+const normalizeVisibilityConditionIds = (
+  ids: StoryObjectiveLike['visibilityConditionIds']
+): string[] | undefined =>
+  Array.isArray(ids) && ids.every((id) => typeof id === 'string' && id.trim())
+    ? [...new Set(ids.map((id) => id.trim()))]
+    : undefined;
+const normalizePossibleLocations = (
+  locations: StoryObjectiveLike['possibleLocations']
+): StoryObjective['possibleLocations'] => {
+  if (!Array.isArray(locations)) return undefined;
+  const validLocations = locations.flatMap((location) => {
+    const id = location?.map?.id;
+    if (typeof id !== 'string' || !id.trim() || !Array.isArray(location.positions)) return [];
+    const positions = location.positions.flatMap((position) =>
+      position && [position.x, position.y, position.z].every(Number.isFinite)
+        ? [{ x: position.x, y: position.y, z: position.z }]
+        : []
+    );
+    return positions.length ? [{ map: { id }, positions }] : [];
+  });
+  return validLocations.length ? validLocations : undefined;
+};
 const normalizeUnlocks = (
   value: StoryObjectiveLike['unlocks']
 ): StoryObjectiveUnlock[] | undefined =>
@@ -71,6 +93,17 @@ const normalizeObjectiveParents = (objectives: Record<string, StoryObjective>): 
     if (!isStoryObjectiveParent(objective, parent)) delete objective.parentObjectiveId;
   }
 };
+const normalizeStoryMapData = (objective: StoryObjectiveLike) => {
+  const visibilityConditionIds = normalizeVisibilityConditionIds(objective.visibilityConditionIds);
+  return {
+    visibilityConditionIds:
+      objective.visibilityConditionIds === undefined ? undefined : (visibilityConditionIds ?? null),
+    possibleLocations:
+      objective.visibilityConditionIds === undefined || visibilityConditionIds
+        ? normalizePossibleLocations(objective.possibleLocations)
+        : undefined,
+  };
+};
 export const normalizeStoryObjectives = (
   objectives: StoryObjectiveInput
 ): Record<string, StoryObjective> => {
@@ -95,6 +128,7 @@ export const normalizeStoryObjectives = (
           : undefined,
       order: normalizeObjectiveOrder(entry.objective.order, entry.index + 1),
       parentObjectiveId: optionalText(entry.objective.parentObjectiveId),
+      ...normalizeStoryMapData(entry.objective),
       sourceQuestId: optionalText(entry.objective.sourceQuestId),
       type: normalizeObjectiveType(entry.objective.type),
       unlocks: normalizeUnlocks(entry.objective.unlocks),
