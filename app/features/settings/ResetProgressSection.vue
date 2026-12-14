@@ -61,223 +61,86 @@
       </UButton>
     </div>
   </div>
-  <UModal v-model:open="showResetPvPDialog">
-    <template #header>
-      <div class="flex items-center gap-2">
-        <UIcon name="i-mdi-alert" class="text-pvp-400 h-5 w-5" />
-        <h3 class="text-lg font-semibold">
-          {{ $t('common.reset_pvp_data') }}
-        </h3>
-      </div>
-    </template>
-    <template #body>
-      <div class="space-y-3">
-        <UAlert
-          icon="i-mdi-alert"
-          color="pvp"
-          variant="subtle"
-          :title="$t('settings.data_management.reset_pvp_confirmation')"
-        />
-        <p class="text-surface-200 text-sm">
-          {{ $t('settings.data_management.reset_pvp_warning') }}
-        </p>
-      </div>
-    </template>
-    <template #footer="{ close }">
-      <div class="flex w-full items-center gap-3">
-        <UButton
-          color="neutral"
-          variant="soft"
-          class="min-w-26 justify-center text-center"
-          @click="close"
-        >
-          {{ $t('common.cancel') }}
-        </UButton>
-        <UButton
-          color="error"
-          variant="solid"
-          class="ml-auto min-w-30 justify-center text-center"
-          :loading="resetting"
-          @click="resetPvPData"
-        >
-          {{ $t('settings.data_management.reset_confirm') }}
-        </UButton>
-      </div>
-    </template>
-  </UModal>
-  <UModal v-if="seasonalTrackingOpen" v-model:open="showResetSeasonalDialog">
-    <template #header>
-      <div class="flex items-center gap-2">
-        <UIcon name="i-mdi-alert" class="text-warning-400 h-5 w-5" />
-        <h3 class="text-lg font-semibold">
-          {{ $t('common.reset_seasonal_data', 'Reset Seasonal PvP Data') }}
-        </h3>
-      </div>
-    </template>
-    <template #body>
-      <div class="space-y-3">
-        <UAlert
-          icon="i-mdi-alert"
-          color="warning"
-          variant="subtle"
-          :title="
-            $t(
-              'settings.data_management.reset_seasonal_confirmation',
-              'Are you sure you want to reset your Seasonal PvP progress?'
-            )
-          "
-        />
-        <p class="text-surface-200 text-sm">
-          {{
-            $t(
-              'settings.data_management.reset_seasonal_warning',
-              'This will permanently delete all your Seasonal PvP progress for the active season. Your persistent PvP and PvE data will not be affected.'
-            )
-          }}
-        </p>
-      </div>
-    </template>
-    <template #footer="{ close }">
-      <div class="flex w-full items-center gap-3">
-        <UButton
-          color="neutral"
-          variant="soft"
-          class="min-w-26 justify-center text-center"
-          @click="close"
-        >
-          {{ $t('common.cancel') }}
-        </UButton>
-        <UButton
-          color="error"
-          variant="solid"
-          class="ml-auto min-w-30 justify-center text-center"
-          :loading="resetting"
-          @click="resetSeasonalData"
-        >
-          {{ $t('settings.data_management.reset_confirm') }}
-        </UButton>
-      </div>
-    </template>
-  </UModal>
-  <UModal v-model:open="showResetPvEDialog">
-    <template #header>
-      <div class="flex items-center gap-2">
-        <UIcon name="i-mdi-alert" class="text-pve-400 h-5 w-5" />
-        <h3 class="text-lg font-semibold">
-          {{ $t('common.reset_pve_data') }}
-        </h3>
-      </div>
-    </template>
-    <template #body>
-      <div class="space-y-3">
-        <UAlert
-          icon="i-mdi-alert"
-          color="pve"
-          variant="subtle"
-          :title="$t('settings.data_management.reset_pve_confirmation')"
-        />
-        <p class="text-surface-200 text-sm">
-          {{ $t('settings.data_management.reset_pve_warning') }}
-        </p>
-      </div>
-    </template>
-    <template #footer="{ close }">
-      <div class="flex w-full items-center gap-3">
-        <UButton
-          color="neutral"
-          variant="soft"
-          class="min-w-26 justify-center text-center"
-          @click="close"
-        >
-          {{ $t('common.cancel') }}
-        </UButton>
-        <UButton
-          color="error"
-          variant="solid"
-          class="ml-auto min-w-30 justify-center text-center"
-          :loading="resetting"
-          @click="resetPvEData"
-        >
-          {{ $t('settings.data_management.reset_confirm') }}
-        </UButton>
-      </div>
-    </template>
-  </UModal>
-  <UModal v-model:open="showResetAllDialog">
-    <template #header>
-      <div class="flex items-center gap-2">
-        <UIcon name="i-mdi-alert-octagon" class="text-error-400 h-5 w-5" />
-        <h3 class="text-lg font-semibold">
-          {{ $t(combinedResetLabel) }}
-        </h3>
-      </div>
-    </template>
-    <template #body>
-      <div class="space-y-4">
-        <UAlert
-          icon="i-mdi-alert"
-          color="error"
-          variant="subtle"
-          :title="
-            $t(
-              seasonalTrackingOpen
-                ? 'settings.data_management.reset_all_confirmation'
-                : 'settings.data_management.reset_permanent_confirmation'
-            )
-          "
-        />
-        <p class="text-surface-200 text-sm">
-          {{
-            $t(
-              seasonalTrackingOpen
-                ? 'settings.data_management.reset_all_warning'
-                : 'settings.data_management.reset_permanent_warning'
-            )
-          }}
-        </p>
-        <div class="space-y-2">
-          <p class="text-surface-100 text-sm font-medium">
-            <i18n-t keypath="settings.danger_zone.confirm_instruction" tag="span">
-              <template #word>
-                <strong class="text-error-300">
-                  {{ $t('settings.danger_zone.confirm_word') }}
-                </strong>
-              </template>
-            </i18n-t>
-          </p>
-          <UInput
-            v-model="resetAllConfirmText"
-            :placeholder="$t('settings.danger_zone.confirm_word')"
-            class="font-mono"
-          />
-        </div>
-      </div>
-    </template>
-    <template #footer="{ close }">
-      <div class="flex w-full items-center gap-3">
-        <UButton
-          color="neutral"
-          variant="soft"
-          class="min-w-26 justify-center text-center"
-          @click="close"
-        >
-          {{ $t('common.cancel') }}
-        </UButton>
-        <UButton
-          color="error"
-          variant="solid"
-          class="ml-auto min-w-30 justify-center text-center"
-          :loading="resetting"
-          :disabled="resetAllConfirmText !== $t('settings.danger_zone.confirm_word')"
-          @click="resetAllData"
-        >
-          {{ $t('settings.data_management.reset_confirm') }}
-        </UButton>
-      </div>
-    </template>
-  </UModal>
+  <ResetProgressDialog
+    v-model:open="showResetPvPDialog"
+    color="pvp"
+    :title="$t('common.reset_pvp_data')"
+    :confirmation="$t('settings.data_management.reset_pvp_confirmation')"
+    :warning="$t('settings.data_management.reset_pvp_warning')"
+    :loading="resetting"
+    @confirm="resetPvPData"
+  />
+  <ResetProgressDialog
+    v-if="seasonalTrackingOpen"
+    v-model:open="showResetSeasonalDialog"
+    color="warning"
+    :title="$t('common.reset_seasonal_data', 'Reset Seasonal PvP Data')"
+    :confirmation="
+      $t(
+        'settings.data_management.reset_seasonal_confirmation',
+        'Are you sure you want to reset your Seasonal PvP progress?'
+      )
+    "
+    :warning="
+      $t(
+        'settings.data_management.reset_seasonal_warning',
+        'This will permanently delete all your Seasonal PvP progress for the active season. Your persistent PvP and PvE data will not be affected.'
+      )
+    "
+    :loading="resetting"
+    @confirm="resetSeasonalData"
+  />
+  <ResetProgressDialog
+    v-model:open="showResetPvEDialog"
+    color="pve"
+    :title="$t('common.reset_pve_data')"
+    :confirmation="$t('settings.data_management.reset_pve_confirmation')"
+    :warning="$t('settings.data_management.reset_pve_warning')"
+    :loading="resetting"
+    @confirm="resetPvEData"
+  />
+  <ResetProgressDialog
+    v-model:open="showResetAllDialog"
+    color="error"
+    :title="$t(combinedResetLabel)"
+    :confirmation="
+      $t(
+        seasonalTrackingOpen
+          ? 'settings.data_management.reset_all_confirmation'
+          : 'settings.data_management.reset_permanent_confirmation'
+      )
+    "
+    :warning="
+      $t(
+        seasonalTrackingOpen
+          ? 'settings.data_management.reset_all_warning'
+          : 'settings.data_management.reset_permanent_warning'
+      )
+    "
+    :loading="resetting"
+    @confirm="resetAllData"
+    :disabled="resetAllConfirmText !== $t('settings.danger_zone.confirm_word')"
+  >
+    <div class="space-y-2">
+      <p class="text-surface-100 text-sm font-medium">
+        <i18n-t keypath="settings.danger_zone.confirm_instruction" tag="span">
+          <template #word>
+            <strong class="text-error-300">
+              {{ $t('settings.danger_zone.confirm_word') }}
+            </strong>
+          </template>
+        </i18n-t>
+      </p>
+      <UInput
+        v-model="resetAllConfirmText"
+        :placeholder="$t('settings.danger_zone.confirm_word')"
+        class="font-mono"
+      />
+    </div>
+  </ResetProgressDialog>
 </template>
 <script setup lang="ts">
+  import ResetProgressDialog from '@/features/settings/ResetProgressDialog.vue';
   import { useTarkovStore } from '@/stores/useTarkov';
   import { GAME_MODES, TRACKING_GAME_MODES } from '@/utils/constants';
   import { logger } from '@/utils/logger';
