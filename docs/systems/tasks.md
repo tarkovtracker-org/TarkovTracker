@@ -668,8 +668,9 @@ the popup without moving the map. A pinned popup can pan the map to fit.
 ### Storyline map layer
 
 **Map options → Layers → Show storyline objectives** starts enabled. This toggle is shared by
-inline and fullscreen maps. It hides only storyline markers. The count is for matching objectives,
-including when several pickup points share one objective. Search matches chapter or objective text.
+inline and fullscreen maps. It hides only storyline markers. The count stays visible when the
+layer is off and counts each objective once across alternate spawns. Search matches chapter or
+objective text.
 
 The existing task status tabs select one view at a time. A fresh profile starts on Available.
 Search temporarily selects All unless the player selects a tab during search. Clearing search

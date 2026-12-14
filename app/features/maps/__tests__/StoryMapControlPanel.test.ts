@@ -9,16 +9,9 @@ vi.mock('vue-i18n', async (original) => ({
 }));
 it('toggles the layer without adding a status picker and locates the shared objective', async () => {
   const enabled = ref(true);
-  const marks = computed(() =>
-    enabled.value
-      ? [
-          {
-            id: 'story:a:b',
-            story: { chapter: 'Tour', description: 'Pickup', status: 'uncertain' },
-          },
-        ]
-      : []
-  );
+  const marks = computed(() => [
+    { id: 'story:a:b', story: { chapter: 'Tour', description: 'Pickup', status: 'uncertain' } },
+  ]);
   const wrapper = mount(MapControlPanel, {
     props: {
       id: 'panel',
@@ -51,6 +44,7 @@ it('toggles the layer without adding a status picker and locates the shared obje
   expect(wrapper.emitted('locate-story')).toEqual([['story:a:b']]);
   await toggle.setValue(false);
   expect(enabled.value).toBe(false);
+  expect(wrapper.text()).toContain('maps.story.title · 1');
   expect(wrapper.find(button).exists()).toBe(false);
   await toggle.setValue(true);
   expect(wrapper.find(button).exists()).toBe(true);

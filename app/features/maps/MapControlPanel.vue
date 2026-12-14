@@ -46,7 +46,10 @@
             <p v-if="storyLayer.enabled.value" class="text-surface-300 text-xs">
               {{ t('maps.story.hint') }}
             </p>
-            <details v-if="storyLayer.marks.value.length" class="text-xs">
+            <details
+              v-if="storyLayer.enabled.value && storyLayer.marks.value.length"
+              class="text-xs"
+            >
               <summary class="cursor-pointer py-2 font-medium">
                 {{ t('maps.story.browse') }}
               </summary>

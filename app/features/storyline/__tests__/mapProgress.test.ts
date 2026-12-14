@@ -108,6 +108,8 @@ describe('storyline map progression', () => {
     ]);
     expect(statuses(progress(catalog, [], ['skies'])).pickup).toBe('completed');
     const skies = catalog[1]!;
+    skies.chapterRequirements = [{ id: 'tour', name: ' ' }];
+    expect(statuses(progress(catalog, ['skies:talk', 'skies:gate'])).pickup).toBe('locked');
     delete skies.objectives!.gate;
     expect(statuses(progress(catalog, ['skies:talk'], ['tour'])).pickup).toBe('uncertain');
   });

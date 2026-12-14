@@ -856,16 +856,15 @@
         )
       : []
   );
-  const shownStory = computed(() =>
-    storyEnabled.value
-      ? storyCandidates.value.filter((m) =>
-          storyStatusMatches(m.story.status, effectiveTaskSecondaryView.value)
-        )
-      : []
+  const matchingStory = computed(() =>
+    storyCandidates.value.filter((mark) =>
+      storyStatusMatches(mark.story.status, effectiveTaskSecondaryView.value)
+    )
   );
+  const shownStory = computed(() => (storyEnabled.value ? matchingStory.value : []));
   provide(storyLayerKey, {
     enabled: storyEnabled,
-    marks: shownStory,
+    marks: matchingStory,
     total: computed(() => storyCandidates.value.length),
   });
   const combinedMarks = computed(() =>

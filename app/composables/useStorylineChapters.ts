@@ -165,7 +165,10 @@ const normalizeChapterRequirements = (
           label,
         };
       }
-      const label = rawRequirement.name?.trim() || rawRequirement.description?.trim();
+      const label =
+        rawRequirement.name?.trim() ||
+        rawRequirement.description?.trim() ||
+        rawRequirement.id?.trim();
       if (!label) {
         return null;
       }
