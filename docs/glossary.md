@@ -10,7 +10,7 @@
 
 ## Quests and items
 
-- **Quest / task** — One mission, represented by [`Task`](../app/types/tarkov.ts).
+- **Quest / task** — One mission on the **Tasks** page, represented by [`Task`](../app/types/tarkov.ts).
 - **Objective** — An [individual step](../app/features/tasks/QuestObjectives.vue) within a quest.
 - **Quest prerequisite** — A [required status on another quest](../app/types/tarkov.ts). The [trader filter](../app/composables/useTaskFiltering.ts) selects the issuer.
 - **Storyline** — The [chapter tracker](../app/pages/storyline.vue), separate from trader quests.
