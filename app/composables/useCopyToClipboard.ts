@@ -13,11 +13,12 @@ export interface CopyToClipboardOptions {
   revealValue?: boolean;
   shouldNotify?: () => boolean;
 }
-async function writeToClipboard(text: string): Promise<boolean> {
+async function writeToClipboard(text: string, { fallback = true } = {}): Promise<boolean> {
   try {
     await navigator.clipboard.writeText(text);
     return true;
   } catch (error) {
+    if (!fallback) return false;
     logger.warn('[Clipboard] Clipboard API failed, trying fallback:', error);
   }
   let textarea: HTMLTextAreaElement | undefined;

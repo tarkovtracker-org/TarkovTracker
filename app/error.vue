@@ -78,6 +78,7 @@
   </div>
 </template>
 <script setup lang="ts">
+  import { writeToClipboard } from '@/composables/useCopyToClipboard';
   import { logger } from '@/utils/logger';
   import { sanitizeForDebugLog, toSafeRedirectUri } from '@/utils/oauthConsent';
   import type { NuxtError } from '#app';
@@ -199,15 +200,14 @@
     if (!import.meta.client || !technicalDetailsText.value) {
       return;
     }
-    try {
-      await navigator.clipboard.writeText(technicalDetailsText.value);
-      copyState.value = 'done';
-      window.setTimeout(() => {
-        copyState.value = 'idle';
-      }, 2000);
-    } catch (error) {
-      logger.warn('[ErrorPage] Failed to copy technical details', error);
+    if (!(await writeToClipboard(technicalDetailsText.value, { fallback: false }))) {
+      logger.warn('[ErrorPage] Failed to copy technical details');
+      return;
     }
+    copyState.value = 'done';
+    window.setTimeout(() => {
+      copyState.value = 'idle';
+    }, 2000);
   };
   const errorTitle = computed(() => {
     if (statusCode.value === 404) {
