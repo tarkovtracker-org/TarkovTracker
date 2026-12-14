@@ -5,7 +5,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { gitExecutable } from '../ci/validation-tools.mjs';
-import { initFixtureGit } from './helpers/git-fixture.mjs';
 import { formatterOnlyChange, verifiedFormatterChange } from '../ci/formatter-validation.mjs';
 import {
   collectChanges,
@@ -15,6 +14,7 @@ import {
   fullJobs,
 } from '../ci/validation-plan.mjs';
 import { queueRequiresPreview } from '../preview/merge-queue.mjs';
+import { initFixtureGit } from './helpers/git-fixture.mjs';
 const base = 'a'.repeat(40);
 const head = 'b'.repeat(40);
 const repo = { owner: 'example', repo: 'repo' };
