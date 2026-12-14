@@ -193,7 +193,8 @@ The public item checklist and hideout requirements pages use one English table
 per prerendered projection to resolve all referenced item, task, and station names.
 The public projections and streamer Kappa response verify that catalogs and
 strings come from the same release, then retry the whole bundle once on a mismatch.
-A persistent mismatch produces an unavailable response. During the first deployment,
+Kappa loads edition exclusions from the same mode and release as tasks and objectives.
+A persistent mismatch or unavailable edition catalog produces an unavailable response. During the first deployment,
 prerender can also consume the preceding release's fully localized plaintext data.
 Profile consumers resolve their catalogs before rendering.
 After an admin purge, objective hydration accepts a response from the active
