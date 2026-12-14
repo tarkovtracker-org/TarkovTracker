@@ -52,7 +52,7 @@ wait_for_review_admission() {
     -f "inputs[pull_request]=$number" -F return_run_details=true --jq ".workflow_run_id")"
   [[ "$admission_run" =~ ^[1-9][0-9]*$ ]] || { echo "Admission dispatch returned no authenticated run ID" >&2; return 1; }
   # Poll quickly for the first minute, then allow for serialized publisher backlog.
-  # At most 27m45s of sleep within Crowdin's 90-minute job, with no extra API polls.
+  # At most 27m45s of sleep here. Earlier CI and preview waits share the 90-minute job cap.
   local max_attempts=120
   for ((attempt = 1; attempt <= max_attempts; attempt++)); do
     if node "$(dirname "${BASH_SOURCE[0]}")/review-admission-cli.mjs" "$GITHUB_REPOSITORY" "$sha" "$number" "$admission_run"; then
