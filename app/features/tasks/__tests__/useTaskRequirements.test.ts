@@ -91,6 +91,25 @@ describe('task requirement summary server gates', () => {
     state.data.completions.target = { complete: false, failed: false };
     expect(useTaskRequirements(() => gated).startedWithUnmetRequirements.value).toBe(false);
   });
+  it.each([
+    [[{ type: 'player_level' }], true],
+    [[{ type: 'trader_level' }], true],
+    [[{ type: 'prerequisite' }], true],
+    [[{ type: 'trader_unlock', taskId: 'unlock-quest' }], true],
+    [[{ type: 'unknown' }, { type: 'player_level' }], true],
+    [[{ type: 'prestige' }], false],
+    [[{ type: 'unknown' }], false],
+    [[{ type: 'faction' }], false],
+    [[{ type: 'trader_unlock', chapterIds: ['chapter'] }], false],
+  ] as Array<[TaskBlocker[], boolean]>)(
+    'limits the started note to blockers that progress updates clear (%j)',
+    (blockers, expected) => {
+      state.blockers = blockers;
+      state.data.completions.target = { active: true, complete: false, failed: false };
+      const { startedWithUnmetRequirements } = useTaskRequirements(() => ({ id: 'target' }));
+      expect(startedWithUnmetRequirements.value).toBe(expected);
+    }
+  );
   it('links a trader unlock blocker to its known unlock quest', () => {
     state.blockers = [{ type: 'trader_unlock', taskId: 'unlock-quest' }];
     const { blocking, summary } = useTaskRequirements(() => ({ id: 'target' }));
