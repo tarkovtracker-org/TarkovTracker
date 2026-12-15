@@ -69,10 +69,10 @@ export function useTaskFiltering() {
   // Cached trader order map to avoid rebuilding on every sort
   let cachedTraderOrderMap: Map<string, number> | null = null;
   let cachedTradersRef: typeof metadataStore.traders | null = null;
-  const isRaidRelevantObjective = (obj: TaskObjective): boolean => {
+  const isRaidRelevantObjective = (obj: TaskObjective | null | undefined): boolean => {
+    if (!obj) return false;
     if (RAID_RELEVANT_OBJECTIVE_TYPES.includes(obj.type || '')) return true;
-    if (obj.type === 'giveItem' && obj.foundInRaid) return true;
-    return false;
+    return obj.type === 'giveItem' && Boolean(obj.foundInRaid);
   };
   const getTaskObjectives = (task: Task): TaskObjective[] => {
     const objectives = task.objectives;
@@ -87,16 +87,15 @@ export function useTaskFiltering() {
     Array.isArray(objective?.maps) &&
     objective.maps.some((map) => mapIds.includes(map.id)) &&
     isMapObjectiveType(objective.type);
+  const hasObjectiveMaps = (
+    objective: TaskObjective | null | undefined
+  ): objective is TaskObjective & { maps: NonNullable<TaskObjective['maps']> } =>
+    Array.isArray(objective?.maps) &&
+    objective.maps.length > 0 &&
+    isMapObjectiveType(objective.type);
   const isGlobalTask = (task: Task): boolean => {
     const objectives = getTaskObjectives(task);
-    const hasMapObjectives = objectives.some(
-      (obj) => Array.isArray(obj?.maps) && obj.maps.length > 0 && isMapObjectiveType(obj.type)
-    );
-    const isMapless = !hasMapObjectives;
-    const hasRaidRelevantObjectives = objectives.some(
-      (objective) => objective != null && isRaidRelevantObjective(objective)
-    );
-    return isMapless && hasRaidRelevantObjectives;
+    return !objectives.some(hasObjectiveMaps) && objectives.some(isRaidRelevantObjective);
   };
   const taskHasMap = (task: Task, mapIds: string[]): boolean => {
     const objectives = getTaskObjectives(task);
@@ -391,6 +390,33 @@ export function useTaskFiltering() {
     }
     return taskList.filter(taskHasRequiredKeys);
   };
+  const addMapTask = (byMap: Map<string, number[]>, id: string, taskIndex: number): void => {
+    const indexes = byMap.get(id);
+    if (!indexes) byMap.set(id, [taskIndex]);
+    else if (indexes[indexes.length - 1] !== taskIndex) indexes.push(taskIndex);
+  };
+  const indexTasksByObjectiveMap = (tasks: Task[], hideGlobalTasks: boolean) => {
+    const byMap = new Map<string, number[]>();
+    let globalCount = 0;
+    tasks.forEach((task, taskIndex) => {
+      let mayCountAsGlobal = !hideGlobalTasks;
+      let raidRelevant = false;
+      getTaskObjectives(task).forEach((objective) => {
+        if (hasObjectiveMaps(objective)) {
+          mayCountAsGlobal = false;
+          objective.maps.forEach((map) => addMapTask(byMap, map.id, taskIndex));
+        } else if (mayCountAsGlobal && !raidRelevant) {
+          raidRelevant = isRaidRelevantObjective(objective);
+        }
+      });
+      if (mayCountAsGlobal && raidRelevant) globalCount++;
+    });
+    return { byMap, globalCount };
+  };
+  const matchingMapTasks = (byMap: ReadonlyMap<string, number[]>, ids: string[]): number[] =>
+    ids.length === 1
+      ? (byMap.get(ids[0]!) ?? [])
+      : [...new Set(ids.flatMap((id) => byMap.get(id) ?? []))];
   const calculateMapTaskTotals = (
     mergedMaps: MergedMap[],
     tasks: Task[],
@@ -415,29 +441,20 @@ export function useTaskFiltering() {
     );
     const keyFilteredTasks = filterTasksByRequiredKeysSetting(statusFilteredTasks);
     const baseTasks = filterSharedByAllTasks(keyFilteredTasks, activeUserView, secondaryView);
-    let globalTaskCount = 0;
-    if (!hideGlobalTasks) {
-      for (const task of baseTasks) {
-        if (isGlobalTask(task)) globalTaskCount++;
-      }
-    }
+    const { byMap, globalCount } = indexTasksByObjectiveMap(baseTasks, hideGlobalTasks);
     const mapTaskCounts: Record<string, number> = {};
     for (const map of mergedMaps) {
       const mapId = map.id;
       if (!mapId) continue;
       const ids = map.mergedIds || [mapId];
-      let count = globalTaskCount;
-      for (const task of baseTasks) {
-        if (!taskHasMap(task, ids)) continue;
-        if (
-          hideCompletedMapObjectives &&
-          areAllMapObjectivesComplete(task, ids, activeUserView, secondaryView)
-        ) {
-          continue;
-        }
-        count++;
-      }
-      mapTaskCounts[mapId] = count;
+      const matching = matchingMapTasks(byMap, ids);
+      const count = hideCompletedMapObjectives
+        ? matching.filter(
+            (index) =>
+              !areAllMapObjectivesComplete(baseTasks[index]!, ids, activeUserView, secondaryView)
+          ).length
+        : matching.length;
+      mapTaskCounts[mapId] = globalCount + count;
     }
     perfEnd(perfTimer, { mapsWithCounts: Object.keys(mapTaskCounts).length });
     return mapTaskCounts;
