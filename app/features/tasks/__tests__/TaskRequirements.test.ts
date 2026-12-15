@@ -171,6 +171,19 @@ describe('task requirement components', () => {
         ],
       },
     });
+  it('explains a recorded start only when the summary is flagged', () => {
+    const note = '[data-testid="task-requirements-started-note"]';
+    const started = mount(TaskRequirementSummary, {
+      props: { id: 'task-1', rows: [row('Level 9')], startedInGame: true },
+      global,
+    });
+    expect(started.get(note).text()).toBe('page.tasks.requirements.started_unmet_note');
+    expect(
+      mountRequirements([row('Level 9')], 'summary')
+        .find(note)
+        .exists()
+    ).toBe(false);
+  });
   it('emits the selected pool from its chip without truncating the label', async () => {
     const wrapper = mountRequirements([poolRow()], 'blocking');
     const chip = wrapper.get('[data-testid="task-requirement-chip"]');

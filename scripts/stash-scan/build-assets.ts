@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdir, readdir, rename, rm, rmdir, writeFile } from 'node:fs/promises';
 import { hostname } from 'node:os';
 import { basename, dirname, resolve } from 'node:path';
-import { joinChunks } from '@/utils/stashScan/core/byteChunks';
+import { joinChunks } from '@/utils/stashScan/byteChunks';
 import type { ScanCatalog } from '@/utils/stashScan/types';
 const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
 /** Hold from the first cache/shard write through manifest publication and pruning. */

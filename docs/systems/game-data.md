@@ -86,6 +86,10 @@ Every GET endpoint has an explicit HEAD counterpart. Unknown `/api/tarkov/*`
 paths return HTTP 404 JSON with `Cache-Control: no-store` and stay within the API
 namespace. The compiled Worker regression checks GET and HEAD for every route.
 
+Story objectives in the editions catalog may include pickup map IDs, finite coordinates, and
+visibility prerequisites. Older snapshots without these fields still work; the catalog does not
+store player progress.
+
 ### Producer and reader
 
 ```mermaid

@@ -1,7 +1,7 @@
 import { digest } from '@/utils/stashScan/catalogClient';
 import { checkDimensions, imageDimensions } from '@/utils/stashScan/imageHeader';
 import { SCAN_LIMITS, scanError, type ScanRect } from '@/utils/stashScan/types';
-import type { RgbImage } from '@/utils/stashScan/core/grid';
+import type { RgbImage } from '@tarkovtracker/rateye-ts';
 export function validateRect(rect: ScanRect, image: { width: number; height: number }): void {
   const integers = [rect.x, rect.y, rect.width, rect.height, rect.slotsWide, rect.slotsHigh];
   if (!integers.every(Number.isSafeInteger)) throw scanError('region_invalid');
