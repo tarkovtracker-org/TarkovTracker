@@ -186,6 +186,7 @@
             v-model:expanded="requirementsExpanded"
             :rows="expandedRequirements"
             :requested-pool="requestedPool"
+            :started-in-game="startedWithUnmetRequirements"
           >
             <template #actions>
               <AppTooltip
@@ -533,6 +534,7 @@
     blocking: rawBlockingRequirements,
     summary: requirementSummary,
     groupTraderRows,
+    startedWithUnmetRequirements,
   } = useTaskRequirements(() => props.task);
   const blockingRequirements = computed(() => groupTraderRows(rawBlockingRequirements.value));
   const requirementKey = (row: TaskRequirementRow) => JSON.stringify([row.kind, row.to, row.label]);

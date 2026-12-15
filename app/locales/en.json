@@ -1929,6 +1929,7 @@
         "story_chapter": "Story chapter: {chapter}",
         "in_game_progression": "Additional in-game progression",
         "availability_hint": "The tracker can't detect this. Use Mark available once the task is available in-game.",
+        "started_unmet_note": "Started in game, so this task is listed as available. Update your level, trader loyalty or completed tasks to match the game.",
         "named_pool_one": "Complete {requirement} LL{level} task for {trader}",
         "named_pool_other": "Complete {requirement} LL{level} tasks for {trader}",
         "task_pool_one": "Complete {requirement} task from the required pool",

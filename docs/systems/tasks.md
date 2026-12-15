@@ -362,7 +362,9 @@ revoke an existing build or change the public response contract.
 
 The Available view lists unfinished quests the player can work on. EFT starts and integrations
 can record acceptance for API consumers. The tracker uses the same Available view and Complete
-action for quests with or without a recorded start. Completion, failure and a neutral reset clear
+action for quests with or without a recorded start. When only a recorded start makes a quest
+available, its requirements section says so, because the tracker's level, loyalty or task progress
+is behind the game. Completion, failure and a neutral reset clear
 acceptance. Undo restores prior acceptance, including unknown acceptance and alternatives
 affected by completion.
 
