@@ -28,6 +28,7 @@ import { strictAcceptancePredecessor } from '@/utils/shiftingBalanceAcceptance';
 import { effectiveStoryProgress, storyCatalogForMode } from '@/utils/storylineCompletion';
 import { normalizeOtherRequirements } from '@/utils/taskOtherRequirements';
 import { compareRequirement, getTaskTraderRequirements } from '@/utils/taskRequirements';
+import { isTaskActive } from '@/utils/taskStatus';
 import type { TaskRequirementPool } from '@/features/tasks/task-pool';
 import type {
   NormalizedTraderRequirement,
@@ -279,6 +280,12 @@ export const useTaskRequirements = (task: () => Task) => {
   const blocking = computed(() =>
     blockers.value.filter((blocker) => !TERMINAL_BLOCKERS.has(blocker.type)).flatMap(rowsForBlocker)
   );
+  /** Available only through a recorded in-game start; tracker progress has not caught up. */
+  const startedWithUnmetRequirements = computed(
+    () =>
+      isTaskActive(completions.value[task().id]) &&
+      progressStore.taskEvaluations?.[task().id]?.self?.available === false
+  );
   const levelSummary = (): TaskRequirementRow[] => {
     const required = task().minPlayerLevel ?? 0;
     if (required <= 0) return [];
@@ -461,5 +468,5 @@ export const useTaskRequirements = (task: () => Task) => {
       ];
     });
   };
-  return { blocking, summary, groupTraderRows };
+  return { blocking, summary, groupTraderRows, startedWithUnmetRequirements };
 };

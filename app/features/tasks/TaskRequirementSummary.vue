@@ -13,6 +13,18 @@
       </template>
     </TaskCardSectionHeader>
     <div v-if="expanded" :id="listId" class="pb-1.5">
+      <p
+        v-if="startedInGame"
+        data-testid="task-requirements-started-note"
+        class="text-info-300 light:text-info-800 flex items-start gap-1 px-3 pb-1 text-[11px]"
+      >
+        <UIcon
+          name="i-mdi-play-circle-outline"
+          aria-hidden="true"
+          class="mt-0.5 h-3 w-3 shrink-0"
+        />
+        {{ t('page.tasks.requirements.started_unmet_note') }}
+      </p>
       <ul class="flex flex-col gap-1 px-3 text-xs">
         <TaskRequirementSummaryItem
           v-for="item in items"
@@ -45,6 +57,8 @@
     rows: TaskRequirementRow[];
     id: string;
     requestedPool?: { id: string };
+    /** The task is Available only because a start was recorded in game. */
+    startedInGame?: boolean;
   }>();
   const { t } = useI18n({ useScope: 'global' });
   const listId = computed(() => `task-requirements-${props.id}`);
