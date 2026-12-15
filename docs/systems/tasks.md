@@ -667,6 +667,51 @@ the popup without moving the map. A pinned popup can pan the map to fit.
 
 ## Task list and Needed Items
 
+### Storyline map layer
+
+**Map options → Layers → Show storyline objectives** starts enabled. This toggle is shared by
+inline and fullscreen maps. It hides only storyline markers. The count stays visible when the
+layer is off and counts each objective once across alternate spawns. Search matches chapter or
+objective text.
+
+The existing task status tabs select one view at a time. A fresh profile starts on Available.
+Search temporarily selects All unless the player selects a tab during search. Clearing search
+restores the saved tab. Storyline markers follow that same selection.
+
+- **Available** shows actionable incomplete steps (✦) in the **Your Objective** marker color.
+- **Locked** shows future steps (purple ◆) and steps labeled **Availability unknown** (purple ?).
+- **All** combines Available and Locked, including uncertain steps.
+- **Completed** shows recorded completed objectives (green ✓). Finishing a chapter alone does
+  not confirm every optional pickup.
+- **Failed** shows no storyline objectives. Excluded branches stay hidden in every view.
+
+Locked, unknown, and completed markers keep fixed colors and distinct glyphs.
+
+Use **Find a step on this map** to locate a marker. Select the step again to cycle through local
+alternatives. The popup links to Storyline for completion. All possible spawns share one completion
+record across maps. Markers do not guarantee a spawn. Teammate progress does not grant availability.
+
+### Storyline status
+
+Tasks shows a collapsed chapter overview outside Maps and Graph. Its available count and per-objective
+statuses use the same mode-scoped storyline progress as the map. Open a chapter to see individual
+objectives and follow an objective link to edit its canonical progress in Storyline. A completed
+chapter does not count an unrecorded objective as completed; its row shows **Not recorded**. Unknown
+availability and route exclusion have separate statuses. Storyline has no independent persisted
+failure state. Trader filters apply to ordinary task cards. The storyline overview is hidden during
+task search.
+
+The dashboard's **Up Next** already links to a storyline recommendation and can point from blocked
+trader tasks to their storyline gates. The chapter-by-chapter progress view stays on Storyline and
+the profile's Storyline tab.
+
+Needed Items still covers task and hideout requirements. The storyline catalog describes pickup
+alternatives. It does not publish a structured handover contract.
+To add remaining storyline handovers, publish each handover's chapter and objective IDs, accepted
+item IDs, count, found-in-raid rule, and mode coverage. Then read canonical storyline completion
+by chapter and objective ID. A pickup marker, localized description, or alternate spawn does not
+establish a handover quantity.
+
 ### Task list loading
 
 Completing, failing, unlocking or reordering a quest is not a filter change: loaded batches are

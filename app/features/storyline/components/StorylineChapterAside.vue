@@ -8,7 +8,7 @@
           :key="requirement.id"
           class="text-surface-200 text-sm"
         >
-          {{ requirement.label }}
+          {{ requirement.label || t('common.unknown') }}
         </li>
       </ul>
     </section>

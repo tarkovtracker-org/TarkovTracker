@@ -131,6 +131,7 @@
               :objective-kind-colors="objectiveKindColors"
               :objective-kinds="objectiveKinds"
               :basemap="basemap"
+              @locate-story="locateStory"
               @toggle="toggleLayer"
               @toggle-group="toggleLayerGroup"
               @show-all="showAllLayers"
@@ -298,6 +299,8 @@
   import MapFloorControl from '@/features/maps/MapFloorControl.vue';
   import MapHelpContent from '@/features/maps/MapHelpContent.vue';
   import MapRaidPositionControl from '@/features/maps/MapRaidPositionControl.vue';
+  import { storyGlyph, storySpawnAt } from '@/features/maps/storyLayer';
+  import StoryMapPopup from '@/features/maps/StoryMapPopup.vue';
   import { getBossPins, type BossPin } from '@/features/maps/utils/bossSpawnLocations';
   import {
     appendExtractRequirementTags,
@@ -1251,7 +1254,7 @@
     focusFirstButton?: () => void;
   };
   const mountPopupContent = (
-    component: typeof LeafletObjectiveTooltip | typeof LeafletObjectiveStack,
+    component: typeof LeafletObjectiveTooltip | typeof LeafletObjectiveStack | typeof StoryMapPopup,
     rootProps: Record<string, unknown>
   ): MountedPopupContent => {
     const container = document.createElement('div');
@@ -1266,18 +1269,45 @@
       focusFirstButton: () => componentInstance.focusFirstEntry?.(),
     };
   };
-  const mountObjectiveTooltip = (objectiveId: string, onClose: () => void) =>
-    mountPopupContent(LeafletObjectiveTooltip, {
+  const storyById = computed(
+    () =>
+      new Map(
+        props.marks.flatMap((mark) =>
+          mark.story && mark.id ? [[mark.id, mark.story] as const] : []
+        )
+      )
+  );
+  const mountObjectiveTooltip = (objectiveId: string, onClose: () => void) => {
+    const story = storyById.value.get(objectiveId);
+    if (story)
+      return mountPopupContent(StoryMapPopup, {
+        story,
+        onClose,
+        onOpen: () => {
+          onClose();
+          void router.push({
+            path: '/storyline',
+            query: { chapter: story.chapterId, objective: story.objectiveId },
+          });
+        },
+      });
+    return mountPopupContent(LeafletObjectiveTooltip, {
       objectiveId,
       onClose,
       taskVisibilityActions: props.taskVisibilityActions,
     });
+  };
   const mountObjectiveStack = (
     objectiveIds: string[],
     onSelect: (objectiveId: string) => void,
     onClose: () => void
   ): MountedPopupContent =>
-    mountPopupContent(LeafletObjectiveStack, { objectiveIds, onSelect, onClose });
+    mountPopupContent(LeafletObjectiveStack, {
+      objectiveIds,
+      stories: storyById.value,
+      onSelect,
+      onClose,
+    });
   const POPUP_HIDE_DELAY = 100;
   const attachHoverPinPopup = (
     layer: L.Layer,
@@ -1562,7 +1592,7 @@
       const objectiveId = mark.id;
       if (!objectiveId) return;
       const category = mapObjectiveCategory(mark.pinned === true, mark.users ?? []);
-      if (!categoryEnabled[category]) return;
+      if (!mark.story && !categoryEnabled[category]) return;
       const markerColor = mark.color ?? categoryColors[category];
       const taskId = mark.taskId;
       const glyphKind = getObjectiveGlyphKind(mark.type);
@@ -1582,6 +1612,11 @@
         });
         const offFloor = addObjectiveElevation(marker, { position: pos });
         const chip = addGlyph([latLng.lat, latLng.lng], glyphKind, markerColor, offFloor);
+        if (chip && mark.story) {
+          chip.dataset.story = mark.story.status;
+          chip.textContent = storyGlyph[mark.story.status];
+          chip.classList.add('font-extrabold');
+        }
         registerTaskChip(taskId, chip);
         pointEntries.push({ marker, chip, objectiveId, taskId });
       });
@@ -2156,6 +2191,29 @@
     },
     { immediate: true, flush: 'post' }
   );
+  const storyPoints = (id: string) =>
+    objectiveHitSources.flatMap((source) =>
+      source.kind === 'point' && source.objectiveId === id ? [source] : []
+    );
+  const nextStoryPoint = new Map<string, number>();
+  const storyTarget = (id: string) => {
+    const mark = props.marks.find((candidate) => candidate.id === id);
+    const spawn = storySpawnAt(mark?.possibleLocations, nextStoryPoint.get(id) ?? 0);
+    return spawn && { index: spawn.index, floor: getPositionFloor(props.map, spawn.position) };
+  };
+  const locateStory = async (id: string) => {
+    const target = storyTarget(id);
+    if (!target) return;
+    const { index, floor } = target;
+    if (floor) setFloor(floor);
+    isLayersPanelOpen.value = false;
+    await nextTick();
+    const point = storyPoints(id)[index];
+    if (!point) return;
+    nextStoryPoint.set(id, index + 1);
+    mapInstance.value?.panTo(point.marker.getLatLng(), { animate: false });
+    point.control.showPopup(true);
+  };
   const activateObjectivePopup = (objectiveId: string): boolean => {
     const markerData = objectiveMarkers.get(objectiveId);
     if (!markerData) return false;

@@ -3,8 +3,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick, shallowRef } from 'vue';
 import maps from '@/data/maps.json';
 import { resetExtractRuleData } from '@/features/maps/composables/useExtractRuleData';
+import { storyMarks } from '@/features/maps/storyLayer';
 import { MAP_MARKER_GLYPH_PATHS } from '@/features/maps/utils/markerGlyphs';
 import extractRuleFixture from '@/utils/__tests__/fixtures/extractRuleData.json';
+import { MAP_MARKER_COLORS } from '@/utils/theme-colors';
 import type { MapSvgConfig, TarkovMap } from '@/types/tarkov';
 // Saved Layers rows, shared by every map the test mounts and reactive like the real store. The
 // preferences mock reads it lazily, after module evaluation.
@@ -1318,6 +1320,33 @@ describe('LeafletMap controls', () => {
       expect(mapVm.activateObjectivePopup('objective-a')).toBe(true);
       expect(popups[1]?.options.autoPan).toBe(true);
       expect(popups[1]?.element.textContent).toContain('Task A');
+      const storyStatuses = ['available', 'locked', 'uncertain', 'completed'] as const;
+      const rows = storyStatuses.map((status, index) => ({
+        chapter: { id: 'tour', name: 'Tour' },
+        objective: {
+          id: status,
+          description: status,
+          complete: status === 'completed',
+          possibleLocations: [
+            { map: { id: 'customs' }, positions: [{ x: 10 + index, y: 0, z: 10 }] },
+          ],
+        },
+        status,
+      }));
+      await wrapper.setProps({
+        marks: storyMarks(rows as unknown as Parameters<typeof storyMarks>[0], 'customs', ''),
+      });
+      const storyChips = divIcon.mock.calls.map(([options]) => options.html).slice(-4);
+      expect(storyChips.map((chip) => chip.dataset.story)).toEqual(storyStatuses);
+      // The chip class owns ink so the selected state can switch it.
+      expect(storyChips.map((chip) => chip.style.color)).toEqual(['', '', '', '']);
+      expect(storyChips.every((chip) => chip.classList.contains('font-extrabold'))).toBe(true);
+      expect(storyChips.map((chip) => chip.style.getPropertyValue('--chip-color'))).toEqual([
+        '#111111',
+        MAP_MARKER_COLORS.PINNED_OBJECTIVE,
+        MAP_MARKER_COLORS.PINNED_OBJECTIVE,
+        MAP_MARKER_COLORS.PMC_EXTRACT,
+      ]);
     } finally {
       wrapper.unmount();
       popups.forEach((popup) => popup.element.remove());

@@ -160,7 +160,7 @@
                         :task-visibility-actions="mapTaskVisibilityActions"
                         :highlighted-task-id="highlightedMapTaskId"
                         :map="selectedMapData"
-                        :marks="mapObjectiveMarks"
+                        :marks="combinedMarks"
                         :show-extracts="preferencesStore.getShowMapExtracts"
                         :show-extract-toggle="true"
                         :show-legend="true"
@@ -213,6 +213,7 @@
                 </Transition>
               </div>
             </div>
+            <TaskStorylineProgress :visible="showStorylineProgress" class="mb-4" />
             <div v-if="mapReputationFilteredTasks.length === 0" class="py-6">
               <TaskEmptyState
                 v-model:trader-ids="selectedTraderIds"
@@ -521,7 +522,7 @@
               :task-visibility-actions="mapTaskVisibilityActions"
               :highlighted-task-id="highlightedMapTaskId"
               :map="selectedMapData"
-              :marks="mapObjectiveMarks"
+              :marks="combinedMarks"
               :show-extracts="preferencesStore.getShowMapExtracts"
               :show-extract-toggle="true"
               :show-legend="true"
@@ -554,6 +555,7 @@
   import { useMapTime } from '@/composables/useMapTime';
   import { usePageHelpState } from '@/composables/usePageHelpState';
   import { useSharedBreakpoints } from '@/composables/useSharedBreakpoints';
+  import { useStorylineChapters } from '@/composables/useStorylineChapters';
   import { useTarkovTime } from '@/composables/useTarkovTime';
   import { useTaskDeepLink } from '@/composables/useTaskDeepLink';
   import { useTaskFiltering } from '@/composables/useTaskFiltering';
@@ -562,6 +564,7 @@
   import { useMapTaskHighlight } from '@/features/maps/composables/useMapTaskHighlight';
   import MapTaskVisibilityPanel from '@/features/maps/MapTaskVisibilityPanel.vue';
   import RaidServerDetails from '@/features/maps/RaidServerDetails.vue';
+  import { storyLayerKey, useStoryMapLayer } from '@/features/maps/storyLayer';
   import {
     getHiddenMapTaskIds,
     getMapReputationOptions,
@@ -595,6 +598,7 @@
   import TaskLinkUnavailable from '@/features/tasks/TaskLinkUnavailable.vue';
   import TaskLoadingState from '@/features/tasks/TaskLoadingState.vue';
   import TaskSearchScopeHint from '@/features/tasks/TaskSearchScopeHint.vue';
+  import TaskStorylineProgress from '@/features/tasks/TaskStorylineProgress.vue';
   import {
     hasTraderTaskGroups,
     orderTasksByTraderSection,
@@ -695,6 +699,9 @@
   const { lgAndUp } = useSharedBreakpoints();
   // Below lg the Graph route explains its width requirement, and the toolbar has nothing to act on.
   const isNarrowGraphView = computed(() => showGraphView.value && !lgAndUp.value);
+  const showStorylineProgress = computed(
+    () => getTaskPrimaryView.value !== 'maps' && !isSearchActive.value
+  );
   const showSearchScopeHint = computed(() => isSearchActive.value && !showGraphView.value);
   const { isDesktopHelpPanelOpen, isDesktopSideRailOpen, isMobileHelpPanelOpen } =
     usePageSideRailState({
@@ -835,6 +842,21 @@
     ),
     enabled: computed(() => preferencesStore.getMapObjectiveColorMode === 'task'),
   });
+  const { normalizedChapters } = useStorylineChapters();
+  const storyLayer = useStoryMapLayer({
+    chapters: normalizedChapters,
+    mapId: computed(() => (showMapDisplay.value ? selectedMapId.value : null)),
+    search: normalizedSearch,
+    view: effectiveTaskSecondaryView,
+    maps: computed(() => metadataStore.maps),
+    baseMarks: mapObjectiveMarks,
+  });
+  provide(storyLayerKey, {
+    enabled: storyLayer.enabled,
+    marks: storyLayer.marks,
+    total: storyLayer.total,
+  });
+  const combinedMarks = storyLayer.combinedMarks;
   const mapPlanTasks = computed(() => {
     const taskIds = new Set(mapTaskIds.value);
     return sourceMapTasks.value.filter((task) => taskIds.has(task.id));
