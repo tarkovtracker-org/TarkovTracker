@@ -47,7 +47,7 @@ describe('story map layer', () => {
   it.each([
     ['available', ['available']],
     ['locked', ['locked', 'uncertain']],
-    ['all', ['available', 'locked', 'uncertain']],
+    ['all', ['available', 'locked', 'uncertain', 'completed']],
     ['completed', ['completed']],
     ['failed', []],
   ] as const)('matches only the expected storyline steps for %s', (view, expected) => {
