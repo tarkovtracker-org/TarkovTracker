@@ -40,7 +40,7 @@
                 v-model="storyLayer.enabled.value"
                 type="checkbox"
                 data-testid="story-map-toggle"
-                class="size-4 shrink-0 accent-amber-400"
+                class="accent-warning-400 size-4 shrink-0"
               />
             </label>
             <p v-if="storyLayer.enabled.value" class="text-surface-300 text-xs">
@@ -111,12 +111,12 @@
   import MapLayerList from '@/features/maps/MapLayerList.vue';
   import MapLegendPanel from '@/features/maps/MapLegendPanel.vue';
   import MapViewSettings from '@/features/maps/MapViewSettings.vue';
+  import { storyLayerKey } from '@/features/maps/storyLayer';
   import {
     countHiddenLayers,
     type MapLayerGroup,
     type MapLayerItem,
   } from '@/features/maps/utils/mapLayerGroups';
-  import { storyLayerKey } from './storyLayer';
   import type { MapObjectiveColorMode } from '@/features/maps/utils/objectiveColors';
   import type { MapObjectiveGlyphKind } from '@/features/maps/utils/objectiveGlyphs';
   import type { MapBossSpawn } from '@/types/tarkov';

@@ -1,7 +1,9 @@
+import { storyMapProgress } from '@/features/storyline/mapProgress';
 import { MAP_MARKER_COLORS } from '@/utils/theme-colors';
 import type { InjectionKey, Ref, ComputedRef } from '#imports';
-import type { MapMark } from '@/features/maps/utils/marksHash';
-import type { StoryMapStatus, storyMapProgress } from '@/features/storyline/mapProgress';
+import type { StorylineNormalizedChapterView } from '@/composables/useStorylineChapters';
+import type { MapMark, MapMarkLocation } from '@/features/maps/utils/marksHash';
+import type { StoryMapStatus } from '@/features/storyline/mapProgress';
 import type { StoryObjective } from '@/types/tarkov';
 import type { TaskSecondaryView } from '@/types/taskFilter';
 export type StoryPoint = {
@@ -19,25 +21,34 @@ export const storyLayerKey: InjectionKey<{
   marks: ComputedRef<StoryMark[]>;
   total: ComputedRef<number>;
 }> = Symbol('story-map');
+type StoryRow = ReturnType<typeof storyMapProgress>[number];
+type ShownStoryRow = StoryRow & { status: StoryPoint['status'] };
+type LocationGroup = NonNullable<StoryObjective['possibleLocations']>[number];
+type LocationPosition = NonNullable<LocationGroup['positions']>[number];
+const isFinitePosition = (p: LocationPosition | null | undefined): p is LocationPosition =>
+  p ? [p.x, p.y, p.z].every(Number.isFinite) : false;
+const groupPositions = (group: LocationGroup) =>
+  group.map?.id ? (group.positions ?? []).filter(isFinitePosition) : [];
+const mapName = (names: Map<string, string>, id: string) => {
+  const name = names.get(id);
+  return name ? [name] : [];
+};
 function locationsForMap(
   groups: NonNullable<StoryObjective['possibleLocations']>,
   mapId: string,
   names: Map<string, string>
 ) {
-  const possibleLocations: NonNullable<MapMark['possibleLocations']> = [];
-  let count = 0;
-  const mapNames = new Set<string>();
-  for (const group of groups) {
-    if (!group.map?.id) continue;
-    const valid = group.positions?.filter((p) => p && [p.x, p.y, p.z].every(Number.isFinite));
-    if (!valid?.length) continue;
-    const name = names.get(group.map.id);
-    if (name) mapNames.add(name);
-    count += valid.length;
-    if (group.map.id !== mapId) continue;
-    for (const p of valid) possibleLocations.push({ map: { id: mapId }, positions: [p] });
-  }
-  return { possibleLocations, count, mapNames };
+  const valid = groups
+    .map((group) => ({ id: group.map?.id ?? '', positions: groupPositions(group) }))
+    .filter((group) => group.positions.length);
+  const possibleLocations: NonNullable<MapMark['possibleLocations']> = valid
+    .filter((group) => group.id === mapId)
+    .flatMap((group) => group.positions.map((p) => ({ map: { id: mapId }, positions: [p] })));
+  return {
+    possibleLocations,
+    count: valid.reduce((sum, group) => sum + group.positions.length, 0),
+    mapNames: new Set(valid.flatMap((group) => mapName(names, group.id))),
+  };
 }
 const storyColors = {
   available: undefined,
@@ -50,6 +61,43 @@ export function storyStatusMatches(status: StoryPoint['status'], view: TaskSecon
   if (view === 'all') return status !== 'completed';
   return status === 'uncertain' ? view === 'locked' : status === view;
 }
+/** Completed pins need a recorded pickup; chapter completion alone does not place one. */
+const hasShownStatus = (row: StoryRow): row is ShownStoryRow =>
+  row.status !== 'excluded' && (row.status !== 'completed' || Boolean(row.objective.complete));
+const matchesStorySearch = ({ chapter, objective }: StoryRow, query: string) =>
+  !query || `${chapter.name} ${objective.description}`.toLocaleLowerCase().includes(query);
+const toStoryMarks = (
+  { chapter, objective, status }: ShownStoryRow,
+  mapId: string,
+  names: Map<string, string>
+): StoryMark[] => {
+  const { possibleLocations, count, mapNames } = locationsForMap(
+    objective.possibleLocations ?? [],
+    mapId,
+    names
+  );
+  if (!possibleLocations.length) return [];
+  const story: StoryPoint = {
+    chapter: chapter.name,
+    chapterId: chapter.id,
+    objectiveId: objective.id,
+    description: objective.description,
+    status,
+    count,
+    mapNames: [...mapNames],
+  };
+  return [
+    {
+      id: 'story:' + chapter.id + ':' + objective.id,
+      story,
+      type: 'findQuestItem',
+      users: ['self'],
+      color: storyColors[status],
+      zones: [],
+      possibleLocations,
+    },
+  ];
+};
 export function storyMarks(
   rows: ReturnType<typeof storyMapProgress>,
   mapId: string,
@@ -58,40 +106,46 @@ export function storyMarks(
 ): StoryMark[] {
   const names = new Map(maps.map((m) => [m.id, m.name]));
   const query = search.trim().toLocaleLowerCase();
-  const marks: StoryMark[] = [];
-  for (const { chapter, objective, status } of rows) {
-    if (
-      (status === 'completed' && !objective.complete) ||
-      status === 'excluded' ||
-      !objective.possibleLocations?.length
-    )
-      continue;
-    if (query && !(chapter.name + ' ' + objective.description).toLocaleLowerCase().includes(query))
-      continue;
-    const { possibleLocations, count, mapNames } = locationsForMap(
-      objective.possibleLocations,
-      mapId,
-      names
-    );
-    if (!possibleLocations.length) continue;
-    const story: StoryPoint = {
-      chapter: chapter.name,
-      chapterId: chapter.id,
-      objectiveId: objective.id,
-      description: objective.description,
-      status,
-      count,
-      mapNames: [...mapNames],
-    };
-    marks.push({
-      id: 'story:' + chapter.id + ':' + objective.id,
-      story,
-      type: 'findQuestItem',
-      users: ['self'],
-      color: storyColors[status],
-      zones: [],
-      possibleLocations,
-    });
-  }
-  return marks;
+  return rows
+    .filter(hasShownStatus)
+    .filter((row) => matchesStorySearch(row, query))
+    .flatMap((row) => toStoryMarks(row, mapId, names));
+}
+const firstPosition = (location: MapMarkLocation | undefined) => location?.positions?.[0];
+/** The local spawn for the `cursor`-th "Find a step" selection; repeated selections cycle. */
+export function storySpawnAt(locations: MapMarkLocation[] = [], cursor: number) {
+  const index = cursor % Math.max(locations.length, 1);
+  const position = firstPosition(locations[index]);
+  return position?.y === undefined
+    ? undefined
+    : { index, position: { ...position, y: position.y } };
+}
+/**
+ * Story pins for the selected raid map. They follow the effective Tasks status (including the
+ * search override) and the debounced search, and the toggle hides only story pins.
+ */
+export function useStoryMapLayer(options: {
+  chapters: Ref<StorylineNormalizedChapterView[]>;
+  mapId: Ref<string | null>;
+  search: Ref<string>;
+  view: Ref<TaskSecondaryView>;
+  maps: Ref<readonly { id: string; name: string }[]>;
+  baseMarks: Ref<MapMark[]>;
+}) {
+  const enabled = ref(true);
+  const progress = computed(() => storyMapProgress(options.chapters.value));
+  const candidates = computed(() =>
+    options.mapId.value
+      ? storyMarks(progress.value, options.mapId.value, options.search.value, options.maps.value)
+      : []
+  );
+  const marks = computed(() =>
+    candidates.value.filter((mark) => storyStatusMatches(mark.story.status, options.view.value))
+  );
+  const combinedMarks = computed<MapMark[]>(() =>
+    enabled.value && marks.value.length
+      ? [...options.baseMarks.value, ...marks.value]
+      : options.baseMarks.value
+  );
+  return { enabled, marks, total: computed(() => candidates.value.length), combinedMarks };
 }

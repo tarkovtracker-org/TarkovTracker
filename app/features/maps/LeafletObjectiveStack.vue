@@ -64,10 +64,11 @@
   import { describeStackEntry } from '@/features/maps/utils/objectivePopup';
   import { useMetadataStore } from '@/stores/useMetadata';
   import { usePreferencesStore } from '@/stores/usePreferences';
+  import type { StoryPoint } from '@/features/maps/storyLayer';
   import type { Composer } from 'vue-i18n';
   const props = defineProps<{
     objectiveIds: string[];
-    stories?: Map<string, import('./storyLayer').StoryPoint>;
+    stories?: Map<string, StoryPoint>;
     t: Composer['t'];
   }>();
   const emit = defineEmits<{ close: []; select: [objectiveId: string] }>();

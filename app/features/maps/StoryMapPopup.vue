@@ -1,7 +1,7 @@
 <template>
   <div data-testid="story-map-popup" class="w-56 max-w-full space-y-2 text-left text-xs">
     <div class="flex items-center justify-between gap-2">
-      <strong class="text-amber-300">{{ story.chapter }}</strong>
+      <strong class="text-warning-300">{{ story.chapter }}</strong>
       <button
         type="button"
         class="size-7 shrink-0"
@@ -23,7 +23,7 @@
   </div>
 </template>
 <script setup lang="ts">
-  import type { StoryPoint } from './storyLayer';
+  import type { StoryPoint } from '@/features/maps/storyLayer';
   import type { Composer } from 'vue-i18n';
   defineProps<{ story: StoryPoint; t: Composer['t'] }>();
   const emit = defineEmits<{ close: []; open: [] }>();

@@ -299,6 +299,8 @@
   import MapFloorControl from '@/features/maps/MapFloorControl.vue';
   import MapHelpContent from '@/features/maps/MapHelpContent.vue';
   import MapRaidPositionControl from '@/features/maps/MapRaidPositionControl.vue';
+  import { storyGlyph, storySpawnAt } from '@/features/maps/storyLayer';
+  import StoryMapPopup from '@/features/maps/StoryMapPopup.vue';
   import { getBossPins, type BossPin } from '@/features/maps/utils/bossSpawnLocations';
   import {
     appendExtractRequirementTags,
@@ -367,8 +369,6 @@
     isValidMapSvgConfig,
     isValidMapTileConfig,
   } from '@/utils/mapCoordinates';
-  import { storyGlyph } from './storyLayer';
-  import StoryMapPopup from './StoryMapPopup.vue';
   import type { RaidPositionSession } from '@/features/maps/composables/useRaidPosition';
   import type { MapTaskVisibilityActions } from '@/features/maps/utils/mapTaskVisibility';
   import type { TarkovMap } from '@/types/tarkov';
@@ -1616,7 +1616,6 @@
           chip.dataset.story = mark.story.status;
           chip.textContent = storyGlyph[mark.story.status];
           chip.style.fontWeight = '800';
-          chip.style.color = 'var(--chip-ink)';
         }
         registerTaskChip(taskId, chip);
         pointEntries.push({ marker, chip, objectiveId, taskId });
@@ -2198,12 +2197,9 @@
     );
   const nextStoryPoint = new Map<string, number>();
   const storyTarget = (id: string) => {
-    const locations = props.marks.find((mark) => mark.id === id)?.possibleLocations;
-    if (!locations?.length) return;
-    const index = (nextStoryPoint.get(id) ?? 0) % locations.length;
-    const position = locations[index]?.positions?.[0];
-    if (!position || position.y === undefined) return;
-    return { index, floor: getPositionFloor(props.map, { ...position, y: position.y }) };
+    const mark = props.marks.find((candidate) => candidate.id === id);
+    const spawn = storySpawnAt(mark?.possibleLocations, nextStoryPoint.get(id) ?? 0);
+    return spawn && { index: spawn.index, floor: getPositionFloor(props.map, spawn.position) };
   };
   const locateStory = async (id: string) => {
     const target = storyTarget(id);

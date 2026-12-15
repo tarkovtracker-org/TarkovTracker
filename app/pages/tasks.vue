@@ -564,14 +564,13 @@
   import { useMapTaskHighlight } from '@/features/maps/composables/useMapTaskHighlight';
   import MapTaskVisibilityPanel from '@/features/maps/MapTaskVisibilityPanel.vue';
   import RaidServerDetails from '@/features/maps/RaidServerDetails.vue';
-  import { storyMarks, storyLayerKey, storyStatusMatches } from '@/features/maps/storyLayer';
+  import { storyLayerKey, useStoryMapLayer } from '@/features/maps/storyLayer';
   import {
     getHiddenMapTaskIds,
     getMapReputationOptions,
     meetsMapReputationMinimum,
     type MapTaskVisibilityActions,
   } from '@/features/maps/utils/mapTaskVisibility';
-  import { storyMapProgress } from '@/features/storyline/mapProgress';
   import {
     mapTaskExpansionKey,
     useMapTaskExpansion,
@@ -844,34 +843,20 @@
     enabled: computed(() => preferencesStore.getMapObjectiveColorMode === 'task'),
   });
   const { normalizedChapters } = useStorylineChapters();
-  const storyEnabled = ref(true);
-  const storyProgress = computed(() => storyMapProgress(normalizedChapters.value));
-  const storyCandidates = computed(() =>
-    showMapDisplay.value && selectedMapId.value
-      ? storyMarks(
-          storyProgress.value,
-          selectedMapId.value,
-          searchQuery.value ?? '',
-          metadataStore.maps
-        )
-      : []
-  );
-  const matchingStory = computed(() =>
-    storyCandidates.value.filter((mark) =>
-      storyStatusMatches(mark.story.status, effectiveTaskSecondaryView.value)
-    )
-  );
-  const shownStory = computed(() => (storyEnabled.value ? matchingStory.value : []));
-  provide(storyLayerKey, {
-    enabled: storyEnabled,
-    marks: matchingStory,
-    total: computed(() => storyCandidates.value.length),
+  const storyLayer = useStoryMapLayer({
+    chapters: normalizedChapters,
+    mapId: computed(() => (showMapDisplay.value ? selectedMapId.value : null)),
+    search: normalizedSearch,
+    view: effectiveTaskSecondaryView,
+    maps: computed(() => metadataStore.maps),
+    baseMarks: mapObjectiveMarks,
   });
-  const combinedMarks = computed(() =>
-    shownStory.value.length
-      ? [...mapObjectiveMarks.value, ...shownStory.value]
-      : mapObjectiveMarks.value
-  );
+  provide(storyLayerKey, {
+    enabled: storyLayer.enabled,
+    marks: storyLayer.marks,
+    total: storyLayer.total,
+  });
+  const combinedMarks = storyLayer.combinedMarks;
   const mapPlanTasks = computed(() => {
     const taskIds = new Set(mapTaskIds.value);
     return sourceMapTasks.value.filter((task) => taskIds.has(task.id));

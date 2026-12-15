@@ -1338,6 +1338,8 @@ describe('LeafletMap controls', () => {
       });
       const storyChips = divIcon.mock.calls.map(([options]) => options.html).slice(-4);
       expect(storyChips.map((chip) => chip.dataset.story)).toEqual(storyStatuses);
+      // The chip class owns ink so the selected state can switch it.
+      expect(storyChips.map((chip) => chip.style.color)).toEqual(['', '', '', '']);
       expect(storyChips.map((chip) => chip.style.getPropertyValue('--chip-color'))).toEqual([
         '#111111',
         MAP_MARKER_COLORS.PINNED_OBJECTIVE,
