@@ -1340,6 +1340,7 @@ describe('LeafletMap controls', () => {
       expect(storyChips.map((chip) => chip.dataset.story)).toEqual(storyStatuses);
       // The chip class owns ink so the selected state can switch it.
       expect(storyChips.map((chip) => chip.style.color)).toEqual(['', '', '', '']);
+      expect(storyChips.every((chip) => chip.classList.contains('font-extrabold'))).toBe(true);
       expect(storyChips.map((chip) => chip.style.getPropertyValue('--chip-color'))).toEqual([
         '#111111',
         MAP_MARKER_COLORS.PINNED_OBJECTIVE,

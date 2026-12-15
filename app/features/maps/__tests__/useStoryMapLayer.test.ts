@@ -1,12 +1,30 @@
-import { describe, expect, it, vi } from 'vitest';
-import { ref } from 'vue';
+import { mockNuxtImport } from '@nuxt/test-utils/runtime';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { computed, effectScope, nextTick, reactive, ref } from 'vue';
 import { storySpawnAt, useStoryMapLayer } from '@/features/maps/storyLayer';
+import {
+  resolveEffectiveSecondaryView,
+  useTaskSearchQuery,
+} from '@/features/tasks/composables/useTaskSearchQuery';
 import type { StorylineNormalizedChapterView } from '@/composables/useStorylineChapters';
 import type { MapMark } from '@/features/maps/utils/marksHash';
 import type { TaskSecondaryView } from '@/types/taskFilter';
 // The progression rules have their own suite; feed classified rows straight through.
 vi.mock('@/features/storyline/mapProgress', () => ({
   storyMapProgress: (rows: unknown[]) => rows,
+}));
+const route = reactive({ query: reactive<Record<string, string | undefined>>({}) });
+mockNuxtImport('useRoute', () => () => route);
+// Search writes go through `?q=`, so the router mock applies them to the route.
+mockNuxtImport('useRouter', () => () => ({
+  currentRoute: { value: route },
+  afterEach: vi.fn(),
+  beforeEach: vi.fn(),
+  beforeResolve: vi.fn(),
+  onError: vi.fn(),
+  replace: vi.fn(async ({ query }: { query: Record<string, string | undefined> }) => {
+    route.query.q = query.q;
+  }),
 }));
 const row = (id: string, status: string, map = 'customs') => ({
   chapter: { id: 'tour', name: 'Tour' },
@@ -37,7 +55,11 @@ const setup = () => {
 };
 const ids = (marks: MapMark[]) => marks.map((mark) => mark.id);
 describe('useStoryMapLayer', () => {
-  it('follows the effective task status, including the All view that search selects', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    route.query.q = undefined;
+  });
+  it('follows each effective task status', () => {
     const { options, layer } = setup();
     expect(ids(layer.marks.value)).toEqual(['story:tour:ready']);
     options.view.value = 'locked';
@@ -53,6 +75,39 @@ describe('useStoryMapLayer', () => {
     options.view.value = 'failed';
     expect(layer.marks.value).toEqual([]);
     expect(layer.total.value).toBe(4);
+  });
+  it('switches to All with the debounced search, keeps a picked tab, then restores the saved tab', async () => {
+    vi.useFakeTimers();
+    const scope = effectScope();
+    const { view, layer, search } = scope.run(() => {
+      const search = useTaskSearchQuery();
+      const saved = ref<TaskSecondaryView>('available');
+      const view = computed(() =>
+        resolveEffectiveSecondaryView('maps', saved.value, search.searchStatusOverride.value)
+      );
+      const { options } = setup();
+      const layer = useStoryMapLayer({ ...options, search: search.normalizedSearch, view });
+      return { view, layer, search };
+    })!;
+    expect(ids(layer.marks.value)).toEqual(['story:tour:ready']);
+    search.searchQuery.value = 'later';
+    await nextTick();
+    // Story pins wait for the same debounce as the task list's All override.
+    expect(ids(layer.marks.value)).toEqual(['story:tour:ready']);
+    await vi.advanceTimersByTimeAsync(180);
+    expect(view.value).toBe('all');
+    expect(ids(layer.marks.value)).toEqual(['story:tour:later']);
+    search.pinStatus('completed');
+    expect(layer.marks.value).toEqual([]);
+    search.pinStatus('locked');
+    expect(ids(layer.marks.value)).toEqual(['story:tour:later']);
+    search.searchQuery.value = '';
+    await nextTick();
+    await nextTick();
+    expect(view.value).toBe('available');
+    expect(ids(layer.marks.value)).toEqual(['story:tour:ready']);
+    search.cleanup();
+    scope.stop();
   });
   it('narrows by the applied search and hides pins off the selected map', () => {
     const { options, layer } = setup();

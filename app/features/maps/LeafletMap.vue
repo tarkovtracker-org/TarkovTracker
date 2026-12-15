@@ -1615,7 +1615,7 @@
         if (chip && mark.story) {
           chip.dataset.story = mark.story.status;
           chip.textContent = storyGlyph[mark.story.status];
-          chip.style.fontWeight = '800';
+          chip.classList.add('font-extrabold');
         }
         registerTaskChip(taskId, chip);
         pointEntries.push({ marker, chip, objectiveId, taskId });
