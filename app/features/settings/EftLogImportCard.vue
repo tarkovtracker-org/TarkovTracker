@@ -142,7 +142,11 @@
   import GenericCard from '@/components/ui/GenericCard.vue';
   import { eftLogAccountSuffix, useEftLogAccountNames } from '@/composables/useEftLogAccountNames';
   import DataImportResult from '@/features/settings/DataImportResult.vue';
-  import { formatDate, useTrackerPrestigeLevels } from '@/features/settings/dataManagementShared';
+  import {
+    formatDate,
+    useDataManagementLocks,
+    useTrackerPrestigeLevels,
+  } from '@/features/settings/dataManagementShared';
   import EftLogDropzone from '@/features/settings/EftLogDropzone.vue';
   import EftLogImportAccount from '@/features/settings/EftLogImportAccount.vue';
   import EftLogImportConfirm from '@/features/settings/EftLogImportConfirm.vue';
@@ -185,16 +189,13 @@
   const props = defineProps<{
     session: DataManagementSession;
     visible: boolean;
-    anyImportActive: boolean;
-    anyImportPreviewActive: boolean;
     importBlocked: boolean;
   }>();
   const toast = useToast();
   const tarkovStore = useTarkovStore();
   const metadataStore: MetadataStore = useMetadataStore();
   const progressImportBlocked = toRef(() => props.importBlocked);
-  const isAnyImportActive = toRef(() => props.anyImportActive);
-  const isAnyImportPreviewActive = toRef(() => props.anyImportPreviewActive);
+  const { isAnyImportActive, isAnyImportPreviewActive } = useDataManagementLocks(props.session);
   const dataManagementSession = props.session;
   const trackerPrestigeLevels = useTrackerPrestigeLevels();
   const currentImportableMode = (): GameMode => tarkovStore.getCurrentGameMode();

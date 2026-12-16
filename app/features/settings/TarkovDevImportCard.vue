@@ -132,6 +132,7 @@
   import { useTurnstileWidget } from '@/composables/useTurnstile';
   import {
     formatDate,
+    useDataManagementLocks,
     useEditionLabel,
     useTrackerPrestigeLevels,
   } from '@/features/settings/dataManagementShared';
@@ -167,7 +168,6 @@
   const props = defineProps<{
     session: DataManagementSession;
     visible: boolean;
-    anyImportActive: boolean;
     importBlocked: boolean;
   }>();
   const emit = defineEmits<{
@@ -176,7 +176,7 @@
   const tarkovStore = useTarkovStore();
   const metadataStore: MetadataStore = useMetadataStore();
   const progressImportBlocked = toRef(() => props.importBlocked);
-  const isAnyImportActive = toRef(() => props.anyImportActive);
+  const { isAnyImportActive } = useDataManagementLocks(props.session);
   const dataManagementSession = props.session;
   const {
     importState: tarkovDevImportState,

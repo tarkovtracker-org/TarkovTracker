@@ -11,15 +11,12 @@
   <TarkovDevImportCard
     :visible="showProfileImport"
     :session="dataManagementSession"
-    :any-import-active="isAnyImportActive"
     :import-blocked="progressImportBlocked"
     @tarkov-dev-imported="emit('tarkovDevImported', $event)"
   />
   <EftLogImportCard
     :visible="showLogImport"
     :session="dataManagementSession"
-    :any-import-active="isAnyImportActive"
-    :any-import-preview-active="isAnyImportPreviewActive"
     :import-blocked="progressImportBlocked"
   />
   <BackupRestoreCard
@@ -27,9 +24,6 @@
     :session="dataManagementSession"
     :restore-only="props.restoreOnly"
     :show-bug-report="!props.restoreOnly && !isBlockedByOtherDataFlow"
-    :any-import-active="isAnyImportActive"
-    :any-import-preview-active="isAnyImportPreviewActive"
-    :backup-busy="isBackupBusy"
   />
 </template>
 <script setup lang="ts">
@@ -60,8 +54,7 @@
   }>();
   const progressImportBlocked = useProgressImportBlocked();
   const dataManagementSession = props.session ?? useDataManagementSession();
-  const { importState: backupImportState, restoringSupersededProgress } =
-    dataManagementSession.backup;
+  const { importState: backupImportState } = dataManagementSession.backup;
   const { importState: tarkovDevImportState } = dataManagementSession.tarkovDev;
   const { importState: eftLogsImportState, isParsing: eftLogsIsParsing } =
     dataManagementSession.eftLogs;
@@ -126,18 +119,5 @@
       !isTarkovDevImportPreviewActive.value &&
       !isEftLogsPreviewActive.value &&
       !eftLogsIsParsing.value
-  );
-  const isAnyImportPreviewActive = computed(
-    () => isBackupOrEftLogsImportPreviewActive.value || isTarkovDevImportPreviewActive.value
-  );
-  const isBackupBusy = computed(
-    () => backupImportState.value === 'parsing' || restoringSupersededProgress.value
-  );
-  const isAnyImportActive = computed(
-    () =>
-      isAnyImportPreviewActive.value ||
-      isBackupBusy.value ||
-      tarkovDevImportState.value === 'loading' ||
-      eftLogsIsParsing.value
   );
 </script>

@@ -136,7 +136,11 @@
   import BackupReadingStatus from '@/features/settings/BackupReadingStatus.vue';
   import BugReportCard from '@/features/settings/BugReportCard.vue';
   import DataImportResult from '@/features/settings/DataImportResult.vue';
-  import { formatDate, useEditionLabel } from '@/features/settings/dataManagementShared';
+  import {
+    formatDate,
+    useDataManagementLocks,
+    useEditionLabel,
+  } from '@/features/settings/dataManagementShared';
   import ImportConfirmationActions from '@/features/settings/ImportConfirmationActions.vue';
   import RecoveryArchiveEntryList from '@/features/settings/RecoveryArchiveEntryList.vue';
   import RecoveryCopiesPanel from '@/features/settings/RecoveryCopiesPanel.vue';
@@ -150,14 +154,11 @@
     visible: boolean;
     restoreOnly?: boolean;
     showBugReport: boolean;
-    anyImportActive: boolean;
-    anyImportPreviewActive: boolean;
-    backupBusy: boolean;
   }>();
   const toast = useToast();
-  const isAnyImportActive = toRef(() => props.anyImportActive);
-  const isAnyImportPreviewActive = toRef(() => props.anyImportPreviewActive);
-  const isBackupBusy = toRef(() => props.backupBusy);
+  const { isAnyImportActive, isAnyImportPreviewActive, isBackupBusy } = useDataManagementLocks(
+    props.session
+  );
   const dataManagementSession = props.session;
   const { isParsing: eftLogsIsParsing } = dataManagementSession.eftLogs;
   const {

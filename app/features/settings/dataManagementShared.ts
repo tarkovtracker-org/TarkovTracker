@@ -1,6 +1,33 @@
 import { useMetadataStore, type MetadataStore } from '@/stores/useMetadata';
 import { useTarkovStore } from '@/stores/useTarkov';
 import { TRACKING_GAME_MODES, type GameMode } from '@/utils/constants';
+import type { DataManagementSession } from '@/features/settings/useDataManagementSession';
+/**
+ * Cross-card import locks. Each card derives them from the shared session instead of receiving
+ * them as props, so a guard that runs right after a state change reads the current value.
+ */
+export function useDataManagementLocks(session: DataManagementSession) {
+  const { importState: backupImportState, restoringSupersededProgress } = session.backup;
+  const { importState: tarkovDevImportState } = session.tarkovDev;
+  const { importState: eftLogsImportState, isParsing: eftLogsIsParsing } = session.eftLogs;
+  const isAnyImportPreviewActive = computed(
+    () =>
+      backupImportState.value === 'preview' ||
+      eftLogsImportState.value === 'preview' ||
+      tarkovDevImportState.value === 'preview'
+  );
+  const isBackupBusy = computed(
+    () => backupImportState.value === 'parsing' || restoringSupersededProgress.value
+  );
+  const isAnyImportActive = computed(
+    () =>
+      isAnyImportPreviewActive.value ||
+      isBackupBusy.value ||
+      tarkovDevImportState.value === 'loading' ||
+      eftLogsIsParsing.value
+  );
+  return { isAnyImportActive, isAnyImportPreviewActive, isBackupBusy };
+}
 /** Live tracker prestige level per tracked mode, shared by the import cards. */
 export function useTrackerPrestigeLevels() {
   const tarkovStore = useTarkovStore();

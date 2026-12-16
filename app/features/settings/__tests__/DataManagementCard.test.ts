@@ -1077,10 +1077,11 @@ describe('DataManagementCard', () => {
       )
     ).toBeDefined();
     expect(wrapper.find('input:not([type="file"])').attributes('disabled')).toBeDefined();
-    expect(asVm<{ isAnyImportActive: boolean }>(wrapper.vm).isAnyImportActive).toBe(true);
-    expect(asVm<{ isAnyImportPreviewActive: boolean }>(wrapper.vm).isAnyImportPreviewActive).toBe(
-      false
+    const eftLogsCard = asVm<{ isAnyImportActive: boolean; isAnyImportPreviewActive: boolean }>(
+      wrapper.findComponent(EftLogImportCard).vm
     );
+    expect(eftLogsCard.isAnyImportActive).toBe(true);
+    expect(eftLogsCard.isAnyImportPreviewActive).toBe(false);
   });
   it('blocks backup controls while a shared imports flow is loading', () => {
     tarkovDevState.importState.value = 'loading';
@@ -2213,6 +2214,52 @@ describe('DataManagementCard', () => {
       expect.objectContaining({ since: undefined, isIncremental: false })
     );
     wrapper.unmount();
+  });
+  it('starts a Full Re-scan from an open logs preview after discarding the preview', async () => {
+    const originalImportState = eftLogsState.importState;
+    const importState = ref<'idle' | 'preview' | 'success' | 'error'>('idle');
+    eftLogsState.importState = importState as unknown as typeof originalImportState;
+    try {
+      vi.stubGlobal('indexedDB', new IDBFactory());
+      class CloneableDirectoryHandle {
+        kind = 'directory' as const;
+        name = 'Logs';
+      }
+      Object.assign(CloneableDirectoryHandle.prototype, {
+        queryPermission: vi.fn().mockResolvedValue('granted'),
+        requestPermission: vi.fn().mockResolvedValue('granted'),
+        isSameEntry: vi.fn().mockResolvedValue(true),
+        values: vi.fn(),
+      });
+      const handle = new CloneableDirectoryHandle();
+      vi.stubGlobal('showDirectoryPicker', vi.fn().mockResolvedValue(handle));
+      const wrapper = createWrapper({ view: 'imports' });
+      await flushPromises();
+      await vi.waitFor(() => {
+        const btn = findButtonByText(wrapper, 'settings.log_import.link_folder_button');
+        expect(btn?.attributes('disabled')).toBeUndefined();
+      });
+      await findButtonByText(wrapper, 'settings.log_import.link_folder_button')!.trigger('click');
+      await vi.waitFor(() => expect(eftLogsFns.parseDirectoryHandle).toHaveBeenCalledTimes(1));
+      importState.value = 'preview';
+      eftLogsFns.reset.mockImplementation(() => {
+        importState.value = 'idle';
+      });
+      await flushPromises();
+      const vm = asVm<{ handleFullEftLogsRescan: () => Promise<void> }>(
+        wrapper.findComponent(EftLogImportCard).vm
+      );
+      await vm.handleFullEftLogsRescan();
+      await vi.waitFor(() => expect(eftLogsFns.parseDirectoryHandle).toHaveBeenCalledTimes(2));
+      expect(eftLogsFns.parseDirectoryHandle).toHaveBeenLastCalledWith(
+        handle,
+        expect.objectContaining({ since: undefined, isIncremental: false })
+      );
+      wrapper.unmount();
+    } finally {
+      eftLogsState.importState = originalImportState;
+      eftLogsFns.reset.mockReset();
+    }
   });
   it('resolves detected account nicknames without exposing full UIDs and supports local aliases', async () => {
     const fetchMock = vi.fn().mockResolvedValue({
