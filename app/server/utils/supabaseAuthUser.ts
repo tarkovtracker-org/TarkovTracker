@@ -2,6 +2,23 @@ import { createError } from 'h3';
 import { normalizeSupabaseUrl } from '@/server/utils/adminSupabase';
 import { fetchWithTimeout } from '@/server/utils/fetchWithTimeout';
 import { isUuid } from '@/utils/uuid';
+export const normalizeAuthSupabaseUrl = (value: unknown, dev = import.meta.dev): string => {
+  const normalized = normalizeSupabaseUrl(value);
+  if (normalized || !dev || typeof value !== 'string') return normalized;
+  try {
+    const url = new URL(value);
+    if (
+      url.protocol !== 'http:' ||
+      !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) ||
+      url.username ||
+      url.password
+    )
+      return '';
+    return url.origin + url.pathname.replace(/\/+$/, '');
+  } catch {
+    return '';
+  }
+};
 type SupabaseAuthUserRequest = {
   authHeader: string;
   supabaseAnonKey: string;
@@ -22,7 +39,7 @@ type SupabaseAuthUserLookup = {
 export const lookupSupabaseAuthUser = async (
   request: SupabaseAuthUserRequest
 ): Promise<SupabaseAuthUserLookup> => {
-  const supabaseUrl = normalizeSupabaseUrl(request.supabaseUrl);
+  const supabaseUrl = normalizeAuthSupabaseUrl(request.supabaseUrl);
   if (!supabaseUrl) {
     throw createError({ statusCode: 500, statusMessage: 'Service configuration error' });
   }

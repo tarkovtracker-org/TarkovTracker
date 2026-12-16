@@ -1,5 +1,4 @@
 import { createError, defineEventHandler, getQuery, getRequestHeader, setResponseHeader } from 'h3';
-import { normalizeSupabaseUrl } from '@/server/utils/adminSupabase';
 import { fetchWithTimeout } from '@/server/utils/fetchWithTimeout';
 import { resolveGameModeSeason } from '@/server/utils/gameModeSeason';
 import { createLogger } from '@/server/utils/logger';
@@ -13,7 +12,7 @@ import {
   type SharedCacheHandle,
 } from '@/server/utils/sharedEdgeStore';
 import { logSharedStoreFailure } from '@/server/utils/sharedStoreFailureLogger';
-import { lookupSupabaseAuthUser } from '@/server/utils/supabaseAuthUser';
+import { lookupSupabaseAuthUser, normalizeAuthSupabaseUrl } from '@/server/utils/supabaseAuthUser';
 import { toPositiveInteger } from '@/server/utils/tarkovAccessConfig';
 import { isGameMode, type GameMode } from '@/utils/constants';
 import { isUuid } from '@/utils/uuid';
@@ -135,7 +134,7 @@ export default defineEventHandler(async (event) => {
   setResponseHeader(event, 'Cache-Control', 'no-store, max-age=0');
   setResponseHeader(event, 'Vary', 'Authorization');
   const config = useRuntimeConfig(event);
-  const supabaseUrl = normalizeSupabaseUrl(config.supabaseUrl);
+  const supabaseUrl = normalizeAuthSupabaseUrl(config.supabaseUrl);
   const supabaseServiceKey = config.supabaseServiceKey;
   const supabaseAnonKey = config.supabaseAnonKey;
   if (!supabaseUrl || typeof supabaseAnonKey !== 'string' || !supabaseAnonKey) {

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { lookupSupabaseAuthUser } from '@/server/utils/supabaseAuthUser';
+import { lookupSupabaseAuthUser, normalizeAuthSupabaseUrl } from '@/server/utils/supabaseAuthUser';
 const USER_ID = '11111111-1111-4111-8111-111111111111';
 const request = {
   authHeader: 'Bearer token-123',
@@ -13,6 +13,20 @@ const stubFetch = (response: Response | Promise<Response>) => {
   vi.stubGlobal('fetch', fetchMock);
   return fetchMock;
 };
+describe('normalizeAuthSupabaseUrl', () => {
+  it.each(['localhost', '127.0.0.1', '[::1]'])('allows HTTP on %s only in development', (host) => {
+    const origin = `http://${host}:54321`;
+    expect(normalizeAuthSupabaseUrl(origin + '/?local=true#test', true)).toBe(origin);
+    expect(normalizeAuthSupabaseUrl(origin, false)).toBe('');
+  });
+  it.each([
+    'http://localhost.example.com',
+    'http://localhost@example.org',
+    'http://user@localhost',
+  ])('rejects %s even in development', (url) => {
+    expect(normalizeAuthSupabaseUrl(url, true)).toBe('');
+  });
+});
 describe('lookupSupabaseAuthUser', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
