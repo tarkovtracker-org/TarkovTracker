@@ -6,7 +6,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ref, type Ref } from 'vue';
 import { clearEftLogAccountNameCache } from '@/composables/useEftLogAccountNames';
 import { useRememberedEftLogsFolder } from '@/composables/useRememberedEftLogsFolder';
+import BackupRestoreCard from '@/features/settings/BackupRestoreCard.vue';
 import DataManagementCard from '@/features/settings/DataManagementCard.vue';
+import EftLogImportCard from '@/features/settings/EftLogImportCard.vue';
+import TarkovDevImportCard from '@/features/settings/TarkovDevImportCard.vue';
 import TarkovDevModeReadyBody from '@/features/settings/TarkovDevModeReadyBody.vue';
 import TarkovDevModeStatusBody from '@/features/settings/TarkovDevModeStatusBody.vue';
 import { useEftLogLiveSyncStore } from '@/stores/useEftLogLiveSyncStore';
@@ -524,7 +527,7 @@ describe('DataManagementCard', () => {
     eftLogsState.previewData.value = { events };
     eftLogsState.selection.value = createEftLogImportSelection(events);
     const wrapper = createWrapper({ view: 'imports' });
-    const vm = asVm<{ eftLogsCompletedCount: number }>(wrapper.vm);
+    const vm = asVm<{ eftLogsCompletedCount: number }>(wrapper.findComponent(EftLogImportCard).vm);
     expect(vm.eftLogsCompletedCount).toBe(2);
     const controls = wrapper.findComponent({ name: 'EftLogImportControls' });
     await controls.find('input[aria-label="common.pvp (1)"]').setValue(false);
@@ -894,7 +897,9 @@ describe('DataManagementCard', () => {
       backupState.importState.value = 'success';
     });
     const wrapper = createWrapper();
-    await asVm<{ handleBackupConfirm: () => Promise<void> }>(wrapper.vm).handleBackupConfirm();
+    await asVm<{ handleBackupConfirm: () => Promise<void> }>(
+      wrapper.findComponent(BackupRestoreCard).vm
+    ).handleBackupConfirm();
     expect(backupFns.confirmBackupImport).toHaveBeenCalledWith({
       pve: true,
       pvp: true,
@@ -922,7 +927,7 @@ describe('DataManagementCard', () => {
       handleTarkovDevProfileUrlSubmit: () => Promise<void>;
       tarkovDevProfileUrlInput: string;
       tarkovDevTargetMode: 'pvp' | 'pve' | 'seasonal';
-    }>(wrapper.vm);
+    }>(wrapper.findComponent(TarkovDevImportCard).vm);
     vm.tarkovDevProfileUrlInput = 'https://tarkov.dev/players/pve/8560316';
     await vm.handleTarkovDevProfileUrlSubmit();
     expect(tarkovDevFns.parseProfileModes).toHaveBeenCalledWith(
@@ -940,7 +945,7 @@ describe('DataManagementCard', () => {
       tarkovDevProfileUrlInput: string;
       tarkovDevTargetMode: 'pvp' | 'pve' | 'seasonal';
       tarkovDevUrlModes: Array<'pvp' | 'pve' | 'seasonal'>;
-    }>(wrapper.vm);
+    }>(wrapper.findComponent(TarkovDevImportCard).vm);
     vm.tarkovDevUrlModes = ['seasonal'];
     vm.tarkovDevProfileUrlInput = 'https://tarkov.dev/players/pvp-season/8560316';
     await vm.handleTarkovDevProfileUrlSubmit();
@@ -960,7 +965,7 @@ describe('DataManagementCard', () => {
     const vm = asVm<{
       handleTarkovDevProfileUrlSubmit: () => Promise<void>;
       tarkovDevProfileUrlInput: string;
-    }>(wrapper.vm);
+    }>(wrapper.findComponent(TarkovDevImportCard).vm);
     vm.tarkovDevProfileUrlInput = 'https://tarkov.dev/players/pvp/8560316';
     await vm.handleTarkovDevProfileUrlSubmit();
     expect(tarkovDevFns.parseProfileModes).toHaveBeenCalledWith(
@@ -974,7 +979,9 @@ describe('DataManagementCard', () => {
     turnstileState.enabled = true;
     turnstileState.solved.value = false;
     const wrapper = createWrapper();
-    const vm = asVm<{ tarkovDevProfileUrlInput: string }>(wrapper.vm);
+    const vm = asVm<{ tarkovDevProfileUrlInput: string }>(
+      wrapper.findComponent(TarkovDevImportCard).vm
+    );
     vm.tarkovDevProfileUrlInput = 'https://tarkov.dev/players/pvp/8560316';
     await wrapper.vm.$nextTick();
     expect(
@@ -985,7 +992,9 @@ describe('DataManagementCard', () => {
     wrapper.unmount();
     turnstileState.solved.value = true;
     const solvedWrapper = createWrapper();
-    const solvedVm = asVm<{ tarkovDevProfileUrlInput: string }>(solvedWrapper.vm);
+    const solvedVm = asVm<{ tarkovDevProfileUrlInput: string }>(
+      solvedWrapper.findComponent(TarkovDevImportCard).vm
+    );
     solvedVm.tarkovDevProfileUrlInput = 'https://tarkov.dev/players/pvp/8560316';
     await solvedWrapper.vm.$nextTick();
     expect(
@@ -1002,7 +1011,7 @@ describe('DataManagementCard', () => {
     const vm = asVm<{
       handleTarkovDevProfileUrlSubmit: () => Promise<void>;
       tarkovDevProfileUrlInput: string;
-    }>(wrapper.vm);
+    }>(wrapper.findComponent(TarkovDevImportCard).vm);
     vm.tarkovDevProfileUrlInput = 'https://tarkov.dev/players/pvp/8560316';
     await vm.handleTarkovDevProfileUrlSubmit();
     expect(tarkovDevFns.parseProfileModes).not.toHaveBeenCalled();
@@ -1017,7 +1026,7 @@ describe('DataManagementCard', () => {
       handleTarkovDevProfileUrlSubmit: () => Promise<void>;
       resetTarkovDevImport: () => void;
       tarkovDevProfileUrlInput: string;
-    }>(wrapper.vm);
+    }>(wrapper.findComponent(TarkovDevImportCard).vm);
     vm.tarkovDevProfileUrlInput = 'https://tarkov.dev/players/pvp/8560316';
     const pending = vm.handleTarkovDevProfileUrlSubmit();
     vm.resetTarkovDevImport();
@@ -1037,7 +1046,7 @@ describe('DataManagementCard', () => {
       tarkovDevProfileUrlInput: string;
       tarkovDevTargetMode: 'pvp' | 'pve';
       tarkovDevUrlModes: Array<'pvp' | 'pve' | 'seasonal'>;
-    }>(wrapper.vm);
+    }>(wrapper.findComponent(TarkovDevImportCard).vm);
     vm.tarkovDevUrlModes = ['pvp'];
     vm.tarkovDevTargetMode = 'pve';
     vm.tarkovDevProfileUrlInput = 'https://players.tarkov.dev/profile/8560316.json';
@@ -1104,7 +1113,7 @@ describe('DataManagementCard', () => {
     const vm = asVm<{
       handleTarkovDevProfileUrlSubmit: () => Promise<void>;
       tarkovDevProfileUrlInput: string;
-    }>(wrapper.vm);
+    }>(wrapper.findComponent(TarkovDevImportCard).vm);
     vm.tarkovDevProfileUrlInput = 'https://tarkov.dev/players/regular/8560316';
     await vm.handleTarkovDevProfileUrlSubmit();
     expect(tarkovDevFns.setError).toHaveBeenCalledWith(
@@ -1123,7 +1132,7 @@ describe('DataManagementCard', () => {
     tarkovStoreState.tarkovUid = 123456;
     const wrapper = createWrapper();
     await asVm<{ handleTarkovDevRefetch: () => Promise<void> }>(
-      wrapper.vm
+      wrapper.findComponent(TarkovDevImportCard).vm
     ).handleTarkovDevRefetch();
     expect(tarkovDevFns.setError).toHaveBeenCalledWith(
       'settings.tarkov_dev_import.errors.unexpected_profile_flow'
@@ -1153,7 +1162,9 @@ describe('DataManagementCard', () => {
       findButtonByText(wrapper, 'settings.tarkov_dev_import.fetch_profiles_count')
     ).toBeUndefined();
     await findButtonByText(wrapper, 'common.pve')!.trigger('click');
-    const vm = asVm<{ handleTarkovDevRefetch: () => Promise<void> }>(wrapper.vm);
+    const vm = asVm<{ handleTarkovDevRefetch: () => Promise<void> }>(
+      wrapper.findComponent(TarkovDevImportCard).vm
+    );
     await vm.handleTarkovDevRefetch();
     await vm.handleTarkovDevRefetch();
     const request = [
@@ -1185,10 +1196,10 @@ describe('DataManagementCard', () => {
     tarkovStoreState.tarkovUid = 123456;
     const wrapper = createWrapper();
     asVm<{ selectTarkovDevRefetchMode: (mode: 'pve') => void }>(
-      wrapper.vm
+      wrapper.findComponent(TarkovDevImportCard).vm
     ).selectTarkovDevRefetchMode('pve');
     await asVm<{ handleTarkovDevRefetch: () => Promise<void> }>(
-      wrapper.vm
+      wrapper.findComponent(TarkovDevImportCard).vm
     ).handleTarkovDevRefetch();
     await wrapper.vm.$nextTick();
     expect(wrapper.text()).toContain(
@@ -1249,7 +1260,9 @@ describe('DataManagementCard', () => {
   it('unlinks a tarkov.dev profile without resetting imported tracker data', () => {
     tarkovStoreState.tarkovUid = 123456;
     const wrapper = createWrapper();
-    asVm<{ handleTarkovDevUnlink: () => void }>(wrapper.vm).handleTarkovDevUnlink();
+    asVm<{ handleTarkovDevUnlink: () => void }>(
+      wrapper.findComponent(TarkovDevImportCard).vm
+    ).handleTarkovDevUnlink();
     expect(tarkovStoreState.setTarkovUid).toHaveBeenCalledWith(null);
     expect(tarkovStoreState.tarkovUid).toBeNull();
     expect(backupFns.resetImport).not.toHaveBeenCalled();
@@ -1259,10 +1272,12 @@ describe('DataManagementCard', () => {
     tarkovStoreState.tarkovUid = 123456;
     const wrapper = createWrapper();
     asVm<{ selectTarkovDevRefetchMode: (mode: 'pve') => void }>(
-      wrapper.vm
+      wrapper.findComponent(TarkovDevImportCard).vm
     ).selectTarkovDevRefetchMode('pve');
     expect(tarkovStoreState.currentMode).toBe('pvp');
-    asVm<{ handleTarkovDevUnlink: () => void }>(wrapper.vm).handleTarkovDevUnlink();
+    asVm<{ handleTarkovDevUnlink: () => void }>(
+      wrapper.findComponent(TarkovDevImportCard).vm
+    ).handleTarkovDevUnlink();
     // The unlink handler resets refetchMode to currentGameMode (pvp).
     expect(tarkovStoreState.setTarkovUid).toHaveBeenCalledWith(null);
   });
@@ -1272,7 +1287,7 @@ describe('DataManagementCard', () => {
     const vm = asVm<{
       tarkovDevFixedTargetMode: 'pvp' | 'pve' | null;
       resetTarkovDevImport: () => void;
-    }>(wrapper.vm);
+    }>(wrapper.findComponent(TarkovDevImportCard).vm);
     vm.tarkovDevFixedTargetMode = 'pve';
     vm.resetTarkovDevImport();
     expect(vm.tarkovDevFixedTargetMode).toBeNull();
@@ -1458,10 +1473,12 @@ describe('DataManagementCard', () => {
     tarkovStoreState.currentMode = 'pve';
     const wrapper = createWrapper();
     await asVm<{ handleTarkovDevConfirm: () => Promise<void> }>(
-      wrapper.vm
+      wrapper.findComponent(TarkovDevImportCard).vm
     ).handleTarkovDevConfirm();
     expect(tarkovDevFns.confirmImport).toHaveBeenCalledWith('pve');
-    asVm<{ resetTarkovDevImport: () => void }>(wrapper.vm).resetTarkovDevImport();
+    asVm<{ resetTarkovDevImport: () => void }>(
+      wrapper.findComponent(TarkovDevImportCard).vm
+    ).resetTarkovDevImport();
     expect(tarkovDevFns.reset).toHaveBeenCalledTimes(1);
   });
   it.each([
@@ -1471,14 +1488,21 @@ describe('DataManagementCard', () => {
     tarkovStoreState.currentMode = mode;
     tarkovStoreState.tarkovUid = 123456;
     const wrapper = createWrapper();
-    expect(asVm<{ tarkovDevProfileUrl: string }>(wrapper.vm).tarkovDevProfileUrl).toBe(expected);
+    expect(
+      asVm<{ tarkovDevProfileUrl: string }>(wrapper.findComponent(TarkovDevImportCard).vm)
+        .tarkovDevProfileUrl
+    ).toBe(expected);
   });
   it('forwards EFT logs confirmation using current target mode', async () => {
     tarkovStoreState.currentMode = 'pve';
     const wrapper = createWrapper();
-    await asVm<{ handleEftLogsConfirm: () => Promise<void> }>(wrapper.vm).handleEftLogsConfirm();
+    await asVm<{ handleEftLogsConfirm: () => Promise<void> }>(
+      wrapper.findComponent(EftLogImportCard).vm
+    ).handleEftLogsConfirm();
     expect(eftLogsFns.confirmImport).toHaveBeenCalledWith('pve');
-    asVm<{ resetEftLogsImport: () => void }>(wrapper.vm).resetEftLogsImport();
+    asVm<{ resetEftLogsImport: () => void }>(
+      wrapper.findComponent(EftLogImportCard).vm
+    ).resetEftLogsImport();
     expect(eftLogsFns.reset).toHaveBeenCalledTimes(1);
   });
   it('shows info toast when EFT logs import has no quest events', async () => {
@@ -1488,7 +1512,7 @@ describe('DataManagementCard', () => {
     });
     const wrapper = createWrapper();
     await asVm<{ handleEftLogsFolderChange: (event: Event) => Promise<void> }>(
-      wrapper.vm
+      wrapper.findComponent(EftLogImportCard).vm
     ).handleEftLogsFolderChange({
       target: {
         files: [new File(['mock-log'], 'push-notifications_000.log', { type: 'text/plain' })],
@@ -1510,7 +1534,7 @@ describe('DataManagementCard', () => {
     });
     const wrapper = createWrapper();
     await asVm<{ handleEftLogsFolderChange: (event: Event) => Promise<void> }>(
-      wrapper.vm
+      wrapper.findComponent(EftLogImportCard).vm
     ).handleEftLogsFolderChange({
       target: {
         files: [new File(['mock-log'], 'backend_000.log', { type: 'text/plain' })],
@@ -1675,7 +1699,9 @@ describe('DataManagementCard', () => {
         .findComponent({ name: 'GameModeToggle' })
         .vm.$emit('update:modelValue', 'seasonal');
       await wrapper.vm.$nextTick();
-      const vm = asVm<{ eftLogsCompletedCount: number }>(wrapper.vm);
+      const vm = asVm<{ eftLogsCompletedCount: number }>(
+        wrapper.findComponent(EftLogImportCard).vm
+      );
       expect(vm.eftLogsCompletedCount).toBe(0);
       const confirm = wrapper
         .findAll('button')
@@ -1736,8 +1762,14 @@ describe('DataManagementCard', () => {
       },
     ];
     const wrapper = createWrapper();
-    expect(asVm<{ eftLogsCompletedCount: number }>(wrapper.vm).eftLogsCompletedCount).toBe(1);
-    expect(asVm<{ eftLogsActiveCount: number }>(wrapper.vm).eftLogsActiveCount).toBe(1);
+    expect(
+      asVm<{ eftLogsCompletedCount: number }>(wrapper.findComponent(EftLogImportCard).vm)
+        .eftLogsCompletedCount
+    ).toBe(1);
+    expect(
+      asVm<{ eftLogsActiveCount: number }>(wrapper.findComponent(EftLogImportCard).vm)
+        .eftLogsActiveCount
+    ).toBe(1);
   });
   it('routes archive copy selection into the existing preview', async () => {
     backupState.recoveryArchiveEntries.value = [
@@ -1776,7 +1808,7 @@ describe('DataManagementCard', () => {
     });
     const wrapper = createWrapper({ view: 'backup' });
     await asVm<{ handleBackupFileChange: (event: Event) => Promise<void> }>(
-      wrapper.vm
+      wrapper.findComponent(BackupRestoreCard).vm
     ).handleBackupFileChange({
       target: { files: [new File(['{}'], 'copies.json')], value: 'selected' },
     } as unknown as Event);
@@ -1793,7 +1825,7 @@ describe('DataManagementCard', () => {
     });
     const wrapper = createWrapper({ view: 'backup' });
     await asVm<{ handleBackupFileChange: (event: Event) => Promise<void> }>(
-      wrapper.vm
+      wrapper.findComponent(BackupRestoreCard).vm
     ).handleBackupFileChange({
       target: { files: [new File(['{}'], 'copies.json')], value: 'selected' },
     } as unknown as Event);
@@ -1856,8 +1888,9 @@ describe('DataManagementCard', () => {
     turnstileState.enabled = true;
     const wrapper = createWrapper({ view: 'imports' });
     expect(wrapper.text()).not.toContain('settings.tarkov_dev_import.turnstile_hint');
-    asVm<{ tarkovDevProfileUrlInput: string }>(wrapper.vm).tarkovDevProfileUrlInput =
-      'https://tarkov.dev/players/regular/8560316';
+    asVm<{ tarkovDevProfileUrlInput: string }>(
+      wrapper.findComponent(TarkovDevImportCard).vm
+    ).tarkovDevProfileUrlInput = 'https://tarkov.dev/players/regular/8560316';
     await wrapper.vm.$nextTick();
     expect(wrapper.text()).toContain('settings.tarkov_dev_import.turnstile_hint');
   });
@@ -1887,8 +1920,9 @@ describe('DataManagementCard', () => {
       tarkovUid: 8560316,
     });
     const wrapper = createWrapper({ view: 'imports' });
-    asVm<{ tarkovDevProfileUrlInput: string }>(wrapper.vm).tarkovDevProfileUrlInput =
-      'https://tarkov.dev/players/regular/8560316';
+    asVm<{ tarkovDevProfileUrlInput: string }>(
+      wrapper.findComponent(TarkovDevImportCard).vm
+    ).tarkovDevProfileUrlInput = 'https://tarkov.dev/players/regular/8560316';
     await wrapper.vm.$nextTick();
     expect(
       findButtonByText(wrapper, 'settings.tarkov_dev_import.refresh_on_tarkov_dev')
@@ -1915,7 +1949,7 @@ describe('DataManagementCard', () => {
       handleTarkovDevProfileUrlSubmit: () => Promise<void>;
       handleTarkovDevStaleRetry: () => Promise<void>;
       handleTarkovDevAllowStale: () => Promise<void>;
-    }>(wrapper.vm);
+    }>(wrapper.findComponent(TarkovDevImportCard).vm);
     vm.tarkovDevProfileUrlInput = 'https://tarkov.dev/players/regular/8560316';
     await wrapper.vm.$nextTick();
     vm.tarkovDevUrlModes = ['pve'];
@@ -2110,7 +2144,7 @@ describe('DataManagementCard', () => {
     const vm = asVm<{
       handleEftLogsFiles: (files: File[]) => Promise<void>;
       handleEftLogsConfirm: () => Promise<void>;
-    }>(wrapper.vm);
+    }>(wrapper.findComponent(EftLogImportCard).vm);
     eftLogsFns.confirmImport.mockImplementation(async () => {
       eftLogsState.importState.value = 'success';
     });
