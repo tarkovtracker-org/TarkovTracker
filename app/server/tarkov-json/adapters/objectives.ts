@@ -10,7 +10,14 @@ import {
   adaptTaskRef,
   adaptTraderRef,
 } from '@/server/tarkov-json/adapters/refs';
-import { compactObject, isRecord, stringId } from '@/server/tarkov-json/records';
+import {
+  asString,
+  compactObject,
+  ifTruthy,
+  isRecord,
+  mapArray,
+  stringId,
+} from '@/server/tarkov-json/records';
 import { buildSkillImageUrl } from '@/utils/tarkovUrls';
 import type { AdapterContext } from '@/server/tarkov-json/adapters/context';
 import type { JsonRecord } from '@/server/tarkov-json/records';
@@ -38,45 +45,47 @@ function adaptMapWithPositions(raw: unknown, context: AdapterContext) {
     map: adaptMapRef(raw.map, context),
   });
 }
+const adaptObjectiveMaps = (value: unknown, context: AdapterContext) =>
+  Array.isArray(value) ? value.map((map) => adaptMapRef(map, context)).filter(Boolean) : undefined;
+const objectiveSkillLevelValue = (raw: JsonRecord) =>
+  typeof raw.level === 'number' ? raw.level : raw.skillLevel;
+function adaptObjectiveSkillLevel(raw: JsonRecord) {
+  const skillName = asString(raw.skill);
+  const skillLevelValue = objectiveSkillLevelValue(raw);
+  return skillName && typeof skillLevelValue === 'number'
+    ? {
+        name: skillName,
+        level: skillLevelValue,
+        skill: { id: skillName, name: skillName, imageLink: buildSkillImageUrl(skillName) },
+      }
+    : raw.skillLevel;
+}
 export function adaptObjective(raw: JsonRecord, context: AdapterContext): TaskObjective {
-  const skillName = typeof raw.skill === 'string' ? raw.skill : undefined;
-  const skillLevelValue = typeof raw.level === 'number' ? raw.level : raw.skillLevel;
-  const stationValue = raw.hideoutStation ?? raw.station;
+  const adaptItem = (item: unknown) => adaptObjectiveItemRef(item, context);
   return compactObject({
     ...raw,
     id: stringId(raw) ?? '',
-    maps: Array.isArray(raw.maps)
-      ? raw.maps.map((map) => adaptMapRef(map, context)).filter(Boolean)
-      : undefined,
-    zones: Array.isArray(raw.zones) ? raw.zones.map((zone) => adaptZone(zone, context)) : undefined,
-    possibleLocations: Array.isArray(raw.possibleLocations)
-      ? raw.possibleLocations.map((location) => adaptMapWithPositions(location, context))
-      : undefined,
+    maps: adaptObjectiveMaps(raw.maps, context),
+    zones: mapArray(raw.zones, (zone) => adaptZone(zone, context)),
+    possibleLocations: mapArray(raw.possibleLocations, (location) =>
+      adaptMapWithPositions(location, context)
+    ),
     requiredKeys: adaptRequiredKeys(raw.requiredKeys, context),
-    item: raw.item ? adaptObjectiveItemRef(raw.item, context) : undefined,
+    item: ifTruthy(raw.item, adaptItem),
     items: adaptObjectiveItemRefs(raw.items, context),
-    markerItem: raw.markerItem ? adaptObjectiveItemRef(raw.markerItem, context) : undefined,
-    questItem: raw.questItem ? adaptItemRef(raw.questItem, context) : undefined,
-    containsAll: Array.isArray(raw.containsAll)
-      ? raw.containsAll.map((item) => adaptObjectiveItemRef(item, context))
-      : undefined,
-    useAny: Array.isArray(raw.useAny)
-      ? raw.useAny.map((item) => adaptObjectiveItemRef(item, context))
-      : undefined,
+    markerItem: ifTruthy(raw.markerItem, adaptItem),
+    questItem: ifTruthy(raw.questItem, (item) => adaptItemRef(item, context)),
+    containsAll: mapArray(raw.containsAll, adaptItem),
+    useAny: mapArray(raw.useAny, adaptItem),
     usingWeapon: adaptObjectiveEquipment(raw.usingWeapon, context),
     usingWeaponMods: adaptObjectiveEquipment(raw.usingWeaponMods, context),
     wearing: adaptObjectiveEquipment(raw.wearing, context),
     notWearing: adaptObjectiveEquipment(raw.notWearing, context),
-    hideoutStation: stationValue ? adaptHideoutRef(stationValue, context) : undefined,
-    skillLevel:
-      skillName && typeof skillLevelValue === 'number'
-        ? {
-            name: skillName,
-            level: skillLevelValue,
-            skill: { id: skillName, name: skillName, imageLink: buildSkillImageUrl(skillName) },
-          }
-        : raw.skillLevel,
-    task: raw.task ? adaptTaskRef(raw.task, context) : undefined,
-    trader: raw.trader ? adaptTraderRef(raw.trader, context) : undefined,
+    hideoutStation: ifTruthy(raw.hideoutStation ?? raw.station, (station) =>
+      adaptHideoutRef(station, context)
+    ),
+    skillLevel: adaptObjectiveSkillLevel(raw),
+    task: ifTruthy(raw.task, (task) => adaptTaskRef(task, context)),
+    trader: ifTruthy(raw.trader, (trader) => adaptTraderRef(trader, context)),
   }) as TaskObjective;
 }

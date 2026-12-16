@@ -37,3 +37,15 @@ export const readRecordRef = (
 };
 export const onlyIfPopulated = <T>(items: T[]): T[] | undefined =>
   items.length > 0 ? items : undefined;
+export const asString = (value: unknown): string | undefined =>
+  typeof value === 'string' ? value : undefined;
+export const asNumber = (value: unknown): number | undefined =>
+  typeof value === 'number' ? value : undefined;
+export const asBoolean = (value: unknown): boolean | undefined =>
+  typeof value === 'boolean' ? value : undefined;
+/** Adapts a truthy upstream value; falsy values stay absent. */
+export const ifTruthy = <T>(value: unknown, adapt: (value: unknown) => T): T | undefined =>
+  value ? adapt(value) : undefined;
+/** Maps an upstream array; any other value stays absent. */
+export const mapArray = <T>(value: unknown, adapt: (entry: unknown) => T): T[] | undefined =>
+  Array.isArray(value) ? value.map((entry) => adapt(entry)) : undefined;

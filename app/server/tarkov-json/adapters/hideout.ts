@@ -2,7 +2,9 @@ import { buildContext } from '@/server/tarkov-json/adapters/context';
 import { adaptItemRef } from '@/server/tarkov-json/adapters/items';
 import { adaptHideoutRef, adaptTraderRef } from '@/server/tarkov-json/adapters/refs';
 import {
+  asString,
   compactObject,
+  ifTruthy,
   isRecord,
   readRecordRef,
   stringId,
@@ -30,36 +32,33 @@ const HIDEOUT_SKILL_REQUIREMENT_SKILLS: Record<string, { id: string; name: strin
     name: 'Hideout Management',
   },
 };
-function adaptHideoutRequirement(raw: unknown, context: AdapterContext) {
-  if (!isRecord(raw)) return raw;
-  const attributes = isRecord(raw.attributes)
-    ? Object.entries(raw.attributes).map(([name, value]) => ({
+type HideoutSkill = { id: string; name: string };
+const adaptHideoutAttributes = (attributes: unknown) =>
+  isRecord(attributes)
+    ? Object.entries(attributes).map(([name, value]) => ({
         type: name,
         name,
         value: String(value),
       }))
-    : raw.attributes;
-  const skillValue = raw.skill;
-  const skillFallback =
-    typeof raw.id === 'string' ? HIDEOUT_SKILL_REQUIREMENT_SKILLS[raw.id] : undefined;
-  const skillName =
-    isRecord(skillValue) && typeof skillValue.name === 'string'
-      ? skillValue.name
-      : typeof skillValue === 'string'
-        ? skillValue
-        : typeof raw.name === 'string'
-          ? raw.name
-          : skillFallback?.name;
-  const skillId =
-    isRecord(skillValue) && typeof skillValue.id === 'string'
-      ? skillValue.id
-      : skillFallback?.id || skillName;
-  return compactObject({
-    ...raw,
-    attributes,
-    item: raw.item ? adaptItemRef(raw.item, context) : undefined,
+    : attributes;
+const hideoutSkillFallback = (id: unknown): HideoutSkill | undefined =>
+  typeof id === 'string' ? HIDEOUT_SKILL_REQUIREMENT_SKILLS[id] : undefined;
+const readSkillField = (skillValue: unknown, key: keyof HideoutSkill) =>
+  asString(isRecord(skillValue) ? skillValue[key] : undefined);
+const rawSkillName = (raw: JsonRecord) => asString(raw.skill) ?? asString(raw.name);
+const hideoutSkillName = (raw: JsonRecord, fallback: HideoutSkill | undefined) =>
+  readSkillField(raw.skill, 'name') ?? rawSkillName(raw) ?? fallback?.name;
+const hideoutSkillId = (
+  raw: JsonRecord,
+  fallback: HideoutSkill | undefined,
+  skillName: string | undefined
+) => readSkillField(raw.skill, 'id') ?? (fallback?.id || skillName);
+function adaptHideoutSkill(raw: JsonRecord) {
+  const skillFallback = hideoutSkillFallback(raw.id);
+  const skillName = hideoutSkillName(raw, skillFallback);
+  const skillId = hideoutSkillId(raw, skillFallback, skillName);
+  return {
     name: skillName,
-    quantity: typeof raw.quantity === 'number' ? raw.quantity : raw.count,
     skill:
       skillName && skillId
         ? {
@@ -67,8 +66,20 @@ function adaptHideoutRequirement(raw: unknown, context: AdapterContext) {
             name: skillName,
           }
         : undefined,
-    station: raw.station ? adaptHideoutRef(raw.station, context) : undefined,
-    trader: raw.trader ? adaptTraderRef(raw.trader, context) : undefined,
+  };
+}
+function adaptHideoutRequirement(raw: unknown, context: AdapterContext) {
+  if (!isRecord(raw)) return raw;
+  const { name, skill } = adaptHideoutSkill(raw);
+  return compactObject({
+    ...raw,
+    attributes: adaptHideoutAttributes(raw.attributes),
+    item: ifTruthy(raw.item, (item) => adaptItemRef(item, context)),
+    name,
+    quantity: typeof raw.quantity === 'number' ? raw.quantity : raw.count,
+    skill,
+    station: ifTruthy(raw.station, (station) => adaptHideoutRef(station, context)),
+    trader: ifTruthy(raw.trader, (trader) => adaptTraderRef(trader, context)),
   });
 }
 function adaptCraftQuestItem(raw: JsonRecord, context: AdapterContext) {

@@ -14,8 +14,12 @@ import {
   adaptTraderRequirements,
 } from '@/server/tarkov-json/adapters/traders';
 import {
+  asBoolean,
+  asNumber,
+  asString,
   compactObject,
   isRecord,
+  mapArray,
   onlyIfPopulated,
   stringId,
   toLookup,
@@ -56,21 +60,20 @@ const positiveSeconds = (value: unknown): number | undefined =>
 function adaptTaskCore(raw: JsonRecord, context: AdapterContext): Task {
   return compactObject({
     id: stringId(raw) ?? '',
-    name: typeof raw.name === 'string' ? raw.name : undefined,
+    name: asString(raw.name),
     trader: adaptTraderRef(raw.trader, context),
     map: adaptMapRef(raw.map, context),
-    kappaRequired: typeof raw.kappaRequired === 'boolean' ? raw.kappaRequired : undefined,
-    lightkeeperRequired:
-      typeof raw.lightkeeperRequired === 'boolean' ? raw.lightkeeperRequired : undefined,
-    experience: typeof raw.experience === 'number' ? raw.experience : undefined,
+    kappaRequired: asBoolean(raw.kappaRequired),
+    lightkeeperRequired: asBoolean(raw.lightkeeperRequired),
+    experience: asNumber(raw.experience),
     wikiLink: catalogLink(raw.wikiLink),
-    minPlayerLevel: typeof raw.minPlayerLevel === 'number' ? raw.minPlayerLevel : undefined,
+    minPlayerLevel: asNumber(raw.minPlayerLevel),
     availableDelaySecondsMin: positiveSeconds(raw.availableDelaySecondsMin),
     availableDelaySecondsMax: positiveSeconds(raw.availableDelaySecondsMax),
     requiredPrestige: resolveRequiredPrestige(raw.requiredPrestige),
-    taskRequirements: Array.isArray(raw.taskRequirements)
-      ? raw.taskRequirements.map((requirement) => adaptTaskRequirement(requirement, context))
-      : undefined,
+    taskRequirements: mapArray(raw.taskRequirements, (requirement) =>
+      adaptTaskRequirement(requirement, context)
+    ),
     // Dropping a declared gate above must stay observable, or a malformed gate reads as no gate.
     otherRequirements: onlyIfPopulated(normalizeOtherRequirements(raw.otherRequirements)),
     requirementDiagnostics: onlyIfPopulated(taskRequirementDiagnostics(raw)),
@@ -78,11 +81,11 @@ function adaptTaskCore(raw: JsonRecord, context: AdapterContext): Task {
     failConditions: [],
     ...adaptTraderRequirements(raw.traderRequirements, context),
     normalizedTraderRequirements: normalizeTraderRequirements(
-      Array.isArray(raw.traderRequirements)
-        ? raw.traderRequirements.map((requirement) => adaptTraderRequirement(requirement, context))
-        : raw.traderRequirements
+      mapArray(raw.traderRequirements, (requirement) =>
+        adaptTraderRequirement(requirement, context)
+      ) ?? raw.traderRequirements
     ),
-    factionName: typeof raw.factionName === 'string' ? raw.factionName : undefined,
+    factionName: asString(raw.factionName),
   }) as Task;
 }
 export function adaptReward(raw: unknown, context: AdapterContext): FinishRewards | undefined {
