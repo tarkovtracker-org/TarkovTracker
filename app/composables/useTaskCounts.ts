@@ -5,9 +5,14 @@ import { useTarkovStore } from '@/stores/useTarkov';
 import { isAllUsersView } from '@/types/taskFilter';
 import { matchesAllUsersView, type TeamTaskStatus } from '@/utils/allUsersTaskStatus';
 import { perfEnd, perfStart } from '@/utils/perf';
+import {
+  countsHiddenTasksInView,
+  excludesInvalidTasksInView,
+  matchesTaskFaction,
+  matchesUserTraderView,
+} from '@/utils/traderTaskCounts';
 import type { Task } from '@/types/tarkov';
 import type { TaskSecondaryView } from '@/types/taskFilter';
-const HIDDEN_TASK_COUNTED_VIEWS: ReadonlySet<TaskSecondaryView> = new Set(['completed', 'failed']);
 type TaskCountStatus = 'available' | 'locked' | 'completed' | 'failed';
 type TaskStatusCounts = Record<'all' | TaskCountStatus, number>;
 type TaskCountResult = { statuses: readonly TaskCountStatus[] };
@@ -21,6 +26,14 @@ type TaskCountFilterContext = {
   userPrestigeLevel: number;
   prestigeTaskMap: Map<string, number>;
   excludedTaskIds: Set<string>;
+};
+type TraderCountContext = {
+  userView: string;
+  secondaryView: TaskSecondaryView;
+  hiddenTaskIds: Set<string>;
+  taskFilterContext: TaskCountFilterContext;
+  isAllUsers: boolean;
+  visibleTeamIds: string[];
 };
 const TASK_STATUS_TO_COUNT_STATUS: Record<
   Exclude<TaskLifecycleStatus, 'incomplete'>,
@@ -111,6 +124,8 @@ export function useTaskCounts() {
       excludedTaskIds: metadataStore.getExcludedTaskIdsForEdition(tarkovStore.getGameEdition()),
     };
   };
+  const getVisibleTeamIds = (isAllUsers: boolean): string[] =>
+    isAllUsers ? Object.keys(progressStore.visibleTeamStores || {}) : [];
   const getTeamTaskStatus = (taskId: string, teamId: string): TeamTaskStatus => {
     const status = progressStore.getTaskStatus(teamId, taskId);
     return {
@@ -156,7 +171,7 @@ export function useTaskCounts() {
   ): void => {
     if (!isHidden) counts.all++;
     for (const status of result.statuses) {
-      if (!isHidden || HIDDEN_TASK_COUNTED_VIEWS.has(status)) counts[status]++;
+      if (!isHidden || countsHiddenTasksInView(status)) counts[status]++;
     }
   };
   const countTaskStatuses = (
@@ -190,7 +205,7 @@ export function useTaskCounts() {
     });
     const taskFilterContext = getTaskFilterContext();
     const isAllUsers = isAllUsersView(userView);
-    const visibleTeamIds = isAllUsers ? Object.keys(progressStore.visibleTeamStores || {}) : [];
+    const visibleTeamIds = getVisibleTeamIds(isAllUsers);
     const counts = countTaskStatuses(
       tasks,
       userView,
@@ -200,6 +215,67 @@ export function useTaskCounts() {
     );
     perfEnd(perfTimer, { total: counts.all });
     return counts;
+  };
+  const createTraderCountContext = (
+    userView: string,
+    secondaryView: TaskSecondaryView
+  ): TraderCountContext => {
+    const hiddenTaskIds = new Set(preferencesStore.getHiddenTaskIds);
+    const taskFilterContext = getTaskFilterContext();
+    const isAllUsers = isAllUsersView(userView);
+    return {
+      userView,
+      secondaryView,
+      hiddenTaskIds,
+      taskFilterContext,
+      isAllUsers,
+      visibleTeamIds: getVisibleTeamIds(isAllUsers),
+    };
+  };
+  const shouldCountAllUsersTraderTask = (task: Task, context: TraderCountContext): boolean => {
+    const relevantTeamIds = context.visibleTeamIds.filter((teamId) =>
+      matchesTaskFaction(task.factionName, progressStore.playerFaction[teamId])
+    );
+    if (relevantTeamIds.length === 0) return false;
+    const taskStatuses = relevantTeamIds.map((teamId) => getTeamTaskStatus(task.id, teamId));
+    if (context.secondaryView === 'all') return true;
+    return matchesAllUsersView(
+      context.secondaryView,
+      taskStatuses,
+      isTaskInvalid(task.id, 'all', relevantTeamIds)
+    );
+  };
+  const shouldCountUserTraderTask = (task: Task, context: TraderCountContext): boolean => {
+    const { userView, secondaryView } = context;
+    if (!matchesTaskFaction(task.factionName, progressStore.playerFaction[userView])) return false;
+    const state = getTeamTaskStatus(task.id, userView);
+    if (excludesInvalidTasksInView(secondaryView) && isTaskInvalid(task.id, userView)) {
+      return false;
+    }
+    return matchesUserTraderView(secondaryView, state);
+  };
+  const isCountedForTrader = (task: Task, context: TraderCountContext): boolean => {
+    if (context.hiddenTaskIds.has(task.id) && !countsHiddenTasksInView(context.secondaryView)) {
+      return false;
+    }
+    return context.isAllUsers
+      ? shouldCountAllUsersTraderTask(task, context)
+      : shouldCountUserTraderTask(task, context);
+  };
+  const getIncludedTraderId = (task: Task, context: TraderCountContext): string | undefined => {
+    if (!isTaskIncluded(task, context.taskFilterContext)) return undefined;
+    return task.trader?.id;
+  };
+  // Every trader with an included task gets a badge entry, even when nothing counts toward it.
+  const countTraderTask = (
+    counts: Record<string, number>,
+    task: Task,
+    context: TraderCountContext
+  ): void => {
+    const traderId = getIncludedTraderId(task, context);
+    if (!traderId) return;
+    if (!counts[traderId]) counts[traderId] = 0;
+    if (isCountedForTrader(task, context)) counts[traderId]++;
   };
   const calculateTraderCounts = (
     userView: string,
@@ -211,63 +287,8 @@ export function useTaskCounts() {
       secondaryView,
     });
     const counts: Record<string, number> = {};
-    const hiddenTaskIds = new Set(preferencesStore.getHiddenTaskIds);
-    const taskFilterContext = getTaskFilterContext();
-    const isAllUsers = isAllUsersView(userView);
-    const visibleTeamIds = isAllUsers ? Object.keys(progressStore.visibleTeamStores || {}) : [];
-    for (const task of metadataStore.tasks) {
-      if (!isTaskIncluded(task, taskFilterContext)) continue;
-      const traderId = task.trader?.id;
-      if (!traderId) continue;
-      if (!counts[traderId]) counts[traderId] = 0;
-      if (hiddenTaskIds.has(task.id) && !HIDDEN_TASK_COUNTED_VIEWS.has(secondaryView)) continue;
-      const taskFaction = task.factionName;
-      if (isAllUsers) {
-        const relevantTeamIds = visibleTeamIds.filter((teamId) => {
-          const teamFaction = progressStore.playerFaction[teamId];
-          return taskFaction === 'Any' || taskFaction === teamFaction;
-        });
-        if (relevantTeamIds.length === 0) continue;
-        const taskStatuses = relevantTeamIds.map((teamId) => getTeamTaskStatus(task.id, teamId));
-        const shouldCount =
-          secondaryView === 'all'
-            ? true
-            : matchesAllUsersView(
-                secondaryView,
-                taskStatuses,
-                isTaskInvalid(task.id, 'all', relevantTeamIds)
-              );
-        if (shouldCount) counts[traderId]++;
-      } else {
-        const userFaction = progressStore.playerFaction[userView];
-        if (taskFaction !== 'Any' && taskFaction !== userFaction) continue;
-        const isUnlocked = progressStore.unlockedTasks?.[task.id]?.[userView] === true;
-        const status = progressStore.getTaskStatus(userView, task.id);
-        const isCompleted = status === 'completed';
-        const isFailed = status === 'failed';
-        let shouldCount = false;
-        switch (secondaryView) {
-          case 'all':
-            shouldCount = true;
-            break;
-          case 'available':
-            if (isTaskInvalid(task.id, userView)) continue;
-            shouldCount = isUnlocked && !isCompleted && !isFailed;
-            break;
-          case 'locked':
-            if (isTaskInvalid(task.id, userView)) continue;
-            shouldCount = !isCompleted && !isFailed && !isUnlocked;
-            break;
-          case 'completed':
-            shouldCount = isCompleted && !isFailed;
-            break;
-          case 'failed':
-            shouldCount = isFailed;
-            break;
-        }
-        if (shouldCount) counts[traderId]++;
-      }
-    }
+    const context = createTraderCountContext(userView, secondaryView);
+    for (const task of metadataStore.tasks) countTraderTask(counts, task, context);
     perfEnd(perfTimer, { traders: Object.keys(counts).length });
     return counts;
   };
