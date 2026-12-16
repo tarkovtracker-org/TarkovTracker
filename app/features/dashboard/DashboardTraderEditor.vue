@@ -207,7 +207,8 @@
     if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(normalized)) return null;
     const value = Number(normalized);
     if (!Number.isFinite(value)) return null;
-    return Number(Math.max(-10, Math.min(10, value)).toFixed(2));
+    // No upper cap: quest rewards keep adding standing past the highest loyalty threshold.
+    return Number(Math.max(-10, value).toFixed(2));
   }
   function commitReputation() {
     const base = draftBase.value;
