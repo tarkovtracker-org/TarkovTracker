@@ -37,6 +37,7 @@ import {
   withSharedProfileSupporterBadge,
 } from '@/server/utils/sharedProfileSupporterBadge';
 import { logSharedStoreFailure } from '@/server/utils/sharedStoreFailureLogger';
+import { lookupSupabaseAuthUser } from '@/server/utils/supabaseAuthUser';
 import { fetchTarkovJsonEndpoint, type JsonTasksPayload } from '@/server/utils/tarkov-json';
 import { toPositiveInteger } from '@/server/utils/tarkovAccessConfig';
 import { sanitizeAchievements } from '@/utils/achievementProgress';
@@ -524,23 +525,18 @@ const resolveRequesterUserId = async (
     return null;
   }
   try {
-    const authResponse = await fetchWithTimeout(
-      `${supabaseUrl}/auth/v1/user`,
-      {
-        headers: {
-          Authorization: authHeader,
-          apikey: supabaseAnonKey,
-        },
-      },
-      REST_FETCH_TIMEOUT_MS,
-      'Timed out while validating shared profile access'
-    );
-    if (!authResponse.ok) {
-      logger.warn('Auth validation returned non-OK status', { status: authResponse.status });
+    const lookup = await lookupSupabaseAuthUser({
+      authHeader,
+      supabaseAnonKey,
+      supabaseUrl,
+      timeoutMessage: 'Timed out while validating shared profile access',
+      timeoutMs: REST_FETCH_TIMEOUT_MS,
+    });
+    if (!lookup.ok) {
+      logger.warn('Auth validation returned non-OK status', { status: lookup.status });
       return null;
     }
-    const user = (await authResponse.json()) as { id?: string };
-    return isUuid(user.id) ? user.id : null;
+    return lookup.userId;
   } catch (error) {
     if (
       typeof error === 'object' &&
