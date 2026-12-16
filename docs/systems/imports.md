@@ -346,7 +346,8 @@ through the Nitro proxy `/api/tarkov-dev/profile`, which layers cost and abuse c
   automatic `fresh=1` retry after a stale rejection
 - `app/composables/useTurnstile.ts`, `app/utils/turnstileKeys.ts` — widget lifecycle + test keys
 - `app/utils/tarkovDevImportCooldown.ts` — localStorage cooldown bookkeeping
-- `app/features/settings/DataManagementCard.vue` — import UI, snapshot age, cooldown countdown
+- `app/features/settings/TarkovDevImportCard.vue` — import UI, snapshot age, cooldown countdown,
+  rendered by `app/features/settings/DataManagementCard.vue`
 - `docs/rate-limiting.md` — limiter ownership for this route
 
 ### Invariants
