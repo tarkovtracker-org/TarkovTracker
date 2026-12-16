@@ -36,6 +36,7 @@ import {
   loadSharedProfileSupporterBadge,
   withSharedProfileSupporterBadge,
 } from '@/server/utils/sharedProfileSupporterBadge';
+import { logSharedStoreFailure } from '@/server/utils/sharedStoreFailureLogger';
 import { fetchTarkovJsonEndpoint, type JsonTasksPayload } from '@/server/utils/tarkov-json';
 import { toPositiveInteger } from '@/server/utils/tarkovAccessConfig';
 import { sanitizeAchievements } from '@/utils/achievementProgress';
@@ -56,10 +57,10 @@ import {
 import { effectiveStoryProgress } from '@/utils/storylineCompletion';
 import { sanitizeTaskAvailabilityMap } from '@/utils/taskAvailabilityConfirmation';
 import { projectRecordedTaskProgress, readTaskAliasesForMode } from '@/utils/taskIdentityReadModel';
+import { isUuid } from '@/utils/uuid';
 import type { ApiProtectionConfig } from '@/server/middleware/api-protection';
 import type { StoryChapter } from '@/types/tarkov';
 const logger = createLogger('SharedProfileApi');
-const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const REST_FETCH_TIMEOUT_MS = 8000;
 const RATE_LIMIT_WINDOW_MS = 60000;
 const DEFAULT_SHARED_PROFILE_RATE_LIMIT_PER_MINUTE = 120;
@@ -478,13 +479,7 @@ const consumeRateLimit = async (
     key,
     limit,
     RATE_LIMIT_WINDOW_MS,
-    ({ action, error, key: failedKey }) => {
-      logger.warn('Shared profile rate-limit cache operation failed', {
-        action,
-        error: error instanceof Error ? error.message : String(error),
-        key: failedKey,
-      });
-    }
+    logSharedStoreFailure(logger, 'Shared profile rate-limit cache operation failed')
   );
 };
 const getCachedProfile = async (
@@ -496,13 +491,7 @@ const getCachedProfile = async (
     handle,
     SHARED_PROFILE_CACHE_PREFIX,
     key,
-    ({ action, error, key: failedKey }) => {
-      logger.warn('Shared profile cache operation failed', {
-        action,
-        error: error instanceof Error ? error.message : String(error),
-        key: failedKey,
-      });
-    }
+    logSharedStoreFailure(logger, 'Shared profile cache operation failed')
   );
   return isSharedProfilePayload(payload) ? payload : null;
 };
@@ -518,13 +507,7 @@ const setCachedProfile = async (
     key,
     payload,
     ttlMs,
-    ({ action, error, key: failedKey }) => {
-      logger.warn('Shared profile cache operation failed', {
-        action,
-        error: error instanceof Error ? error.message : String(error),
-        key: failedKey,
-      });
-    }
+    logSharedStoreFailure(logger, 'Shared profile cache operation failed')
   );
 };
 const resolveRequesterUserId = async (
@@ -557,7 +540,7 @@ const resolveRequesterUserId = async (
       return null;
     }
     const user = (await authResponse.json()) as { id?: string };
-    return typeof user.id === 'string' && UUID_REGEX.test(user.id) ? user.id : null;
+    return isUuid(user.id) ? user.id : null;
   } catch (error) {
     if (
       typeof error === 'object' &&
@@ -695,7 +678,7 @@ const readProfileTarget = (event: H3Event) => {
   if (!requestedMode && !(handle && rawMode === 'default')) {
     throw createError({ statusCode: 400, statusMessage: 'Invalid profile mode' });
   }
-  if (handle === null ? !UUID_REGEX.test(identifier) : !isProfileHandle(handle)) {
+  if (handle === null ? !isUuid(identifier) : !isProfileHandle(handle)) {
     throw createError({ statusCode: 400, statusMessage: 'Invalid profile id' });
   }
   return { identifier, handle, requestedMode };

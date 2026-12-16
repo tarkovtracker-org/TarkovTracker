@@ -11,11 +11,12 @@ import {
   writeSharedCache,
   type SharedCacheHandle,
 } from '@/server/utils/sharedEdgeStore';
+import { logSharedStoreFailure } from '@/server/utils/sharedStoreFailureLogger';
 import { toPositiveInteger } from '@/server/utils/tarkovAccessConfig';
 import { isGameMode, type GameMode } from '@/utils/constants';
+import { isUuid } from '@/utils/uuid';
 import type { ApiProtectionConfig } from '@/server/middleware/api-protection';
 const logger = createLogger('TeamMembers');
-const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const REST_FETCH_TIMEOUT_MS = 8000;
 const RATE_LIMIT_WINDOW_MS = 60000;
 const DEFAULT_TEAM_MEMBERS_RATE_LIMIT_PER_MINUTE = 120;
@@ -23,7 +24,6 @@ const DEFAULT_TEAM_MEMBERS_CACHE_TTL_MS = 5000;
 const TEAM_MEMBERS_CACHE_PREFIX = 'team-members';
 const TEAM_MEMBERS_RATE_LIMIT_PREFIX = 'team-members-rate';
 const isTestEnvironment = process.env.NODE_ENV === 'test';
-const isValidUuid = (value: string): boolean => UUID_REGEX.test(value);
 const buildRestPath = (resource: string, params: Record<string, string | number>): string => {
   const searchParams = new URLSearchParams();
   for (const [key, value] of Object.entries(params)) {
@@ -99,13 +99,7 @@ const consumeRateLimit = async (
     key,
     limit,
     RATE_LIMIT_WINDOW_MS,
-    ({ action, error, key: failedKey }) => {
-      logger.warn('Team members rate-limit cache operation failed', {
-        action,
-        error: error instanceof Error ? error.message : String(error),
-        key: failedKey,
-      });
-    }
+    logSharedStoreFailure(logger, 'Team members rate-limit cache operation failed')
   );
 };
 const getCachedTeamMembers = async (
@@ -116,13 +110,7 @@ const getCachedTeamMembers = async (
     handle,
     TEAM_MEMBERS_CACHE_PREFIX,
     key,
-    ({ action, error, key: failedKey }) => {
-      logger.warn('Team members cache operation failed', {
-        action,
-        error: error instanceof Error ? error.message : String(error),
-        key: failedKey,
-      });
-    }
+    logSharedStoreFailure(logger, 'Team members cache operation failed')
   );
   return isTeamMembersPayload(payload) ? payload : null;
 };
@@ -138,13 +126,7 @@ const setCachedTeamMembers = async (
     key,
     payload,
     ttlMs,
-    ({ action, error, key: failedKey }) => {
-      logger.warn('Team members cache operation failed', {
-        action,
-        error: error instanceof Error ? error.message : String(error),
-        key: failedKey,
-      });
-    }
+    logSharedStoreFailure(logger, 'Team members cache operation failed')
   );
 };
 export default defineEventHandler(async (event) => {
@@ -169,7 +151,7 @@ export default defineEventHandler(async (event) => {
   if (!teamId) {
     throw createError({ statusCode: 400, statusMessage: 'teamId is required' });
   }
-  if (!isValidUuid(teamId)) {
+  if (!isUuid(teamId)) {
     throw createError({ statusCode: 400, statusMessage: 'Invalid teamId' });
   }
   const teamMembersRateLimitPerMinute = toPositiveInteger(
@@ -229,7 +211,7 @@ export default defineEventHandler(async (event) => {
   if (!userId) {
     throw createError({ statusCode: 401, statusMessage: 'Invalid token' });
   }
-  if (!isValidUuid(userId)) {
+  if (!isUuid(userId)) {
     throw createError({ statusCode: 401, statusMessage: 'Invalid token' });
   }
   if (!isTestEnvironment) {
@@ -318,7 +300,7 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 500, statusMessage: 'Failed to load members' });
   }
   const membersJson = (await membersResp.json()) as Array<{ user_id: string }>;
-  const validMemberIds = Array.from(new Set(membersJson.map((m) => m.user_id).filter(isValidUuid)));
+  const validMemberIds = Array.from(new Set(membersJson.map((m) => m.user_id).filter(isUuid)));
   const profileMap: Record<string, MemberProfile> = {};
   if (validMemberIds.length > 0) {
     const idsParam = `in.(${validMemberIds.map((id) => `"${id}"`).join(',')})`;
