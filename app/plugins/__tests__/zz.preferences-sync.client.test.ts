@@ -77,6 +77,40 @@ const createPreferencesStore = (state: Record<string, unknown> = {}) => {
   };
   return preferencesStore;
 };
+// Mirrors the real store, where the localeOverride getter reads the reactive state.
+const createLocaleAwarePreferencesStore = (state: Record<string, unknown> = {}) => {
+  const preferencesStore = createPreferencesStore(state);
+  Object.defineProperty(preferencesStore, 'localeOverride', {
+    configurable: true,
+    get: () => preferencesStore.$state.localeOverride ?? null,
+    set: (locale: unknown) => {
+      preferencesStore.$state.localeOverride = locale;
+    },
+  });
+  return preferencesStore;
+};
+const createPreferencesQuery = (maybeSingle: ReturnType<typeof vi.fn>) =>
+  vi.fn(() => ({ select: vi.fn(() => ({ eq: vi.fn(() => ({ maybeSingle })) })) }));
+const flushPendingWork = () => new Promise((resolve) => setTimeout(resolve, 0));
+const startPlugin = async (
+  user: { id: string | null; loggedIn: boolean },
+  from: ReturnType<typeof vi.fn>
+) => {
+  const plugin = (await import('@/plugins/zz.preferences-sync.client')).default as (
+    nuxtApp: unknown
+  ) => unknown;
+  plugin({ $pinia: {}, $supabase: { client: { from }, user } });
+  await flushPendingWork();
+};
+const ownerSnapshot = (
+  ownerUserId: string,
+  state: Record<string, unknown>,
+  persistedAt?: number
+) => ({
+  ownerUserId,
+  persistedAt,
+  state,
+});
 describe('preferences sync plugin', () => {
   beforeEach(() => {
     vi.resetModules();
@@ -552,5 +586,182 @@ describe('preferences sync plugin', () => {
     expect(preferencesStore.$state.neededItemsHideOwned).toBe(false);
     expect(preferencesStore.$state.localeOverride).toBe('fr');
     expect(syncController.syncToSupabase).not.toHaveBeenCalled();
+  });
+  it('resets the previous account when a signed-in session signs out', async () => {
+    const syncController = createSyncController();
+    vi.mocked(useSupabaseSync).mockReturnValue(syncController);
+    const preferencesStore = createPreferencesStore({ streamerMode: true });
+    vi.mocked(usePreferencesStore).mockReturnValue(preferencesStore as never);
+    const maybeSingle = vi.fn().mockResolvedValue({ data: null, error: { code: 'PGRST116' } });
+    const from = createPreferencesQuery(maybeSingle);
+    const user = reactive({ id: 'user-1' as string | null, loggedIn: true });
+    await startPlugin(user, from);
+    expect(useSupabaseSync).toHaveBeenCalledTimes(1);
+    user.loggedIn = false;
+    user.id = null;
+    await flushPendingWork();
+    expect(syncController.cleanup).toHaveBeenCalledTimes(1);
+    expect(resetPreferencesStoreForSessionTransition).toHaveBeenCalledTimes(1);
+    expect(resetPreferencesStoreForSessionTransition).toHaveBeenCalledWith('user-1');
+    expect(maybeSingle).toHaveBeenCalledTimes(1);
+    expect(useSupabaseSync).toHaveBeenCalledTimes(1);
+  });
+  it('resets the previous account and restores the next owner snapshot on account switch', async () => {
+    vi.mocked(useSupabaseSync).mockReturnValue(createSyncController());
+    const preferencesStore = createPreferencesStore({ streamerMode: false });
+    vi.mocked(usePreferencesStore).mockReturnValue(preferencesStore as never);
+    vi.mocked(readPersistedPreferencesSnapshot).mockImplementation((userId?: string | null) =>
+      userId === 'user-2' ? ownerSnapshot('user-2', { streamerMode: true }) : null
+    );
+    const maybeSingle = vi.fn().mockResolvedValue({ data: null, error: { code: 'PGRST116' } });
+    const user = reactive({ id: 'user-1' as string | null, loggedIn: true });
+    await startPlugin(user, createPreferencesQuery(maybeSingle));
+    vi.mocked(readPersistedPreferencesSnapshot).mockClear();
+    vi.mocked(getPersistedPreferencesState).mockClear();
+    preferencesStore.replacePersistedState.mockClear();
+    user.id = 'user-2';
+    await flushPendingWork();
+    expect(resetPreferencesStoreForSessionTransition).toHaveBeenCalledWith('user-1');
+    expect(preferencesStore.resetToDefaults).not.toHaveBeenCalled();
+    expect(readPersistedPreferencesSnapshot).toHaveBeenCalledTimes(1);
+    expect(readPersistedPreferencesSnapshot).toHaveBeenCalledWith('user-2');
+    expect(getPersistedPreferencesState).not.toHaveBeenCalled();
+    expect(preferencesStore.replacePersistedState).toHaveBeenCalledWith({ streamerMode: true });
+    expect(preferencesStore.setProfileSharePvePublic).not.toHaveBeenCalled();
+    expect(useSupabaseSync).toHaveBeenCalledTimes(2);
+    const latestController = vi.mocked(useSupabaseSync).mock.results.at(-1)?.value as ReturnType<
+      typeof createSyncController
+    >;
+    expect(latestController.syncToSupabase).toHaveBeenCalledWith(preferencesStore.$state);
+  });
+  it('applies private share defaults when a switched-to account has no local or remote preferences', async () => {
+    const syncController = createSyncController();
+    vi.mocked(useSupabaseSync).mockReturnValue(syncController);
+    const preferencesStore = createPreferencesStore({ streamerMode: true });
+    vi.mocked(usePreferencesStore).mockReturnValue(preferencesStore as never);
+    const maybeSingle = vi.fn().mockResolvedValue({ data: null, error: { code: 'PGRST116' } });
+    const user = reactive({ id: 'user-1' as string | null, loggedIn: true });
+    await startPlugin(user, createPreferencesQuery(maybeSingle));
+    syncController.syncToSupabase.mockClear();
+    user.id = 'user-2';
+    await flushPendingWork();
+    expect(resetPreferencesStoreForSessionTransition).toHaveBeenCalledWith('user-1');
+    expect(preferencesStore.replacePersistedState).toHaveBeenCalledTimes(1);
+    expect(preferencesStore.setProfileSharePvePublic).toHaveBeenCalledWith(false);
+    expect(preferencesStore.setProfileSharePvpPublic).toHaveBeenCalledWith(false);
+    expect(syncController.syncToSupabase).not.toHaveBeenCalled();
+    expect(clearPendingResetPreferencesSnapshot).not.toHaveBeenCalled();
+  });
+  it('resets to defaults when the same account re-authenticates without local preferences', async () => {
+    vi.mocked(useSupabaseSync).mockReturnValue(createSyncController());
+    const preferencesStore = createPreferencesStore({ streamerMode: true });
+    vi.mocked(usePreferencesStore).mockReturnValue(preferencesStore as never);
+    const maybeSingle = vi.fn().mockResolvedValue({ data: null, error: { code: 'PGRST116' } });
+    const user = reactive({ id: 'user-1' as string | null, loggedIn: false });
+    await startPlugin(user, createPreferencesQuery(maybeSingle));
+    user.loggedIn = true;
+    await flushPendingWork();
+    expect(resetPreferencesStoreForSessionTransition).not.toHaveBeenCalled();
+    expect(getPersistedPreferencesState).not.toHaveBeenCalled();
+    expect(preferencesStore.resetToDefaults).toHaveBeenCalledTimes(1);
+    expect(preferencesStore.replacePersistedState).not.toHaveBeenCalled();
+    expect(preferencesStore.setProfileSharePvePublic).toHaveBeenCalledWith(false);
+  });
+  it('keeps an explicit remote locale_override clear instead of restoring the local locale', async () => {
+    vi.mocked(useSupabaseSync).mockReturnValue(createSyncController());
+    const preferencesStore = createLocaleAwarePreferencesStore({ localeOverride: 'fr' });
+    vi.mocked(usePreferencesStore).mockReturnValue(preferencesStore as never);
+    vi.mocked(readPersistedPreferencesSnapshot).mockReturnValue(
+      ownerSnapshot('user-1', { localeOverride: 'de' }, Date.parse('2026-03-19T15:52:00.000Z'))
+    );
+    const maybeSingle = vi.fn().mockResolvedValue({
+      data: { locale_override: null, updated_at: '2026-03-19T15:52:10.000Z' },
+      error: null,
+    });
+    await startPlugin({ id: 'user-1', loggedIn: true }, createPreferencesQuery(maybeSingle));
+    expect(preferencesStore.$state.localeOverride).toBeNull();
+    expect(preferencesStore.setLocaleOverride).not.toHaveBeenCalled();
+  });
+  it('restores the local locale when the newer remote row has a blank locale_override', async () => {
+    vi.mocked(useSupabaseSync).mockReturnValue(createSyncController());
+    const preferencesStore = createLocaleAwarePreferencesStore({ localeOverride: 'fr' });
+    vi.mocked(usePreferencesStore).mockReturnValue(preferencesStore as never);
+    vi.mocked(readPersistedPreferencesSnapshot).mockReturnValue(
+      ownerSnapshot('user-1', { localeOverride: ' de ' }, Date.parse('2026-03-19T15:52:00.000Z'))
+    );
+    const maybeSingle = vi.fn().mockResolvedValue({
+      data: { locale_override: '  ', updated_at: '2026-03-19T15:52:10.000Z' },
+      error: null,
+    });
+    await startPlugin({ id: 'user-1', loggedIn: true }, createPreferencesQuery(maybeSingle));
+    expect(preferencesStore.setLocaleOverride).toHaveBeenCalledTimes(1);
+    expect(preferencesStore.setLocaleOverride).toHaveBeenCalledWith('de');
+  });
+  it('applies a remote row over a local snapshot without a persisted timestamp', async () => {
+    const syncController = createSyncController();
+    vi.mocked(useSupabaseSync).mockReturnValue(syncController);
+    const preferencesStore = createPreferencesStore({ streamerMode: false });
+    vi.mocked(usePreferencesStore).mockReturnValue(preferencesStore as never);
+    vi.mocked(readPersistedPreferencesSnapshot).mockReturnValue(
+      ownerSnapshot('user-1', { streamerMode: false })
+    );
+    const maybeSingle = vi.fn().mockResolvedValue({
+      data: { streamer_mode: true, updated_at: '2026-03-19T15:52:10.000Z' },
+      error: null,
+    });
+    await startPlugin({ id: 'user-1', loggedIn: true }, createPreferencesQuery(maybeSingle));
+    expect(preferencesStore.$state.streamerMode).toBe(true);
+    expect(syncController.syncToSupabase).not.toHaveBeenCalled();
+  });
+  it('keeps timestamped local preferences when the remote row has no usable updated_at', async () => {
+    const syncController = createSyncController();
+    vi.mocked(useSupabaseSync).mockReturnValue(syncController);
+    const preferencesStore = createPreferencesStore({ streamerMode: false });
+    vi.mocked(usePreferencesStore).mockReturnValue(preferencesStore as never);
+    vi.mocked(readPersistedPreferencesSnapshot).mockReturnValue(
+      ownerSnapshot('user-1', { streamerMode: false }, Date.parse('2026-03-19T15:52:00.000Z'))
+    );
+    const maybeSingle = vi.fn().mockResolvedValue({
+      data: { streamer_mode: true, updated_at: 'not a date' },
+      error: null,
+    });
+    await startPlugin({ id: 'user-1', loggedIn: true }, createPreferencesQuery(maybeSingle));
+    expect(preferencesStore.$state.streamerMode).toBe(false);
+    expect(syncController.syncToSupabase).toHaveBeenCalledWith(preferencesStore.$state);
+  });
+  it('does not start sync when the session changes while preferences are loading', async () => {
+    vi.mocked(useSupabaseSync).mockReturnValue(createSyncController());
+    const preferencesStore = createLocaleAwarePreferencesStore({ localeOverride: 'fr' });
+    vi.mocked(usePreferencesStore).mockReturnValue(preferencesStore as never);
+    vi.mocked(readPendingResetPreferencesSnapshot).mockReturnValue(
+      ownerSnapshot('user-1', { localeOverride: 'de' })
+    );
+    let resolveRow: (value: unknown) => void = () => {};
+    const maybeSingle = vi.fn(
+      () =>
+        new Promise((resolve) => {
+          resolveRow = resolve;
+        })
+    );
+    const user = { id: 'user-1' as string | null, loggedIn: true };
+    await startPlugin(user, createPreferencesQuery(maybeSingle));
+    user.id = 'user-2';
+    resolveRow({ data: null, error: { code: 'PGRST116' } });
+    await flushPendingWork();
+    expect(useSupabaseSync).not.toHaveBeenCalled();
+    expect(preferencesStore.setProfileSharePvePublic).not.toHaveBeenCalled();
+    expect(clearPendingResetPreferencesSnapshot).not.toHaveBeenCalled();
+  });
+  it('logs and stops when loading preferences throws', async () => {
+    vi.mocked(useSupabaseSync).mockReturnValue(createSyncController());
+    vi.mocked(usePreferencesStore).mockReturnValue(createPreferencesStore() as never);
+    const failure = new Error('network down');
+    const maybeSingle = vi.fn().mockRejectedValue(failure);
+    await startPlugin({ id: 'user-1', loggedIn: true }, createPreferencesQuery(maybeSingle));
+    expect(useSupabaseSync).not.toHaveBeenCalled();
+    expect(logger.error).toHaveBeenCalledWith(
+      '[PreferencesSyncPlugin] Failed to initialize preferences sync:',
+      failure
+    );
   });
 });
