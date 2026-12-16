@@ -40,13 +40,13 @@ const DEFAULT_ORIGIN: SharedCacheOrigin = {
   host: 'tarkovtracker.org',
   protocol: 'https:',
 };
-export const getSharedCache = (): Cache | null => {
+const getSharedCache = (): Cache | null => {
   const cacheStorage = (
     globalThis as typeof globalThis & { caches?: CacheStorage & { default?: Cache } }
   ).caches;
   return cacheStorage?.default ?? null;
 };
-export const resolveSharedCacheOrigin = (appUrl: unknown): SharedCacheOrigin => {
+const resolveSharedCacheOrigin = (appUrl: unknown): SharedCacheOrigin => {
   if (typeof appUrl !== 'string' || appUrl.trim().length === 0) {
     return DEFAULT_ORIGIN;
   }
