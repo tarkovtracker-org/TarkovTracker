@@ -13,8 +13,10 @@
 </template>
 <script setup lang="ts">
   import DataImportFeedback from '@/features/settings/DataImportFeedback.vue';
+  import type { BackupImportState } from '@/composables/useDataBackup';
+  import type { EftLogsImportState } from '@/composables/useEftLogsImport';
   defineProps<{
-    state: string;
+    state: BackupImportState | EftLogsImportState;
     successTitle: string;
     successDescription: string;
     errorTitle: string;

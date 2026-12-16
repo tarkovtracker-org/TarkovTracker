@@ -431,12 +431,6 @@
       logger.error('DataManagementCard: parseEftLogsFiles failed', err, eftLogsImportError.value);
     }
   }
-  async function handleEftLogsFolderChange(event: Event) {
-    const input = event.target as HTMLInputElement;
-    const files = input.files ? Array.from(input.files) : [];
-    await handleEftLogsFiles(files);
-    input.value = '';
-  }
   function handleEftLogsVersionToggle(version: string, enabled: boolean) {
     try {
       const nextVersions = new Set(eftLogsIncludedVersions.value);

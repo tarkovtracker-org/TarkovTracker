@@ -28,7 +28,13 @@
         <span class="inline-flex items-center gap-1">
           {{ $t('settings.log_import.deleted_logs_hint') }}
           <UTooltip :text="$t('settings.log_import.deleted_logs_hint_tooltip')">
-            <UIcon name="i-mdi-information" class="text-surface-500 h-3.5 w-3.5" />
+            <UIcon
+              name="i-mdi-information"
+              role="img"
+              tabindex="0"
+              :aria-label="$t('settings.log_import.deleted_logs_hint_tooltip')"
+              class="text-surface-500 h-3.5 w-3.5 cursor-help"
+            />
           </UTooltip>
         </span>
       </li>

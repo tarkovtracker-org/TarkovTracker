@@ -1512,14 +1512,13 @@ describe('DataManagementCard', () => {
       eftLogsState.importError.value = 'settings.log_import.errors.no_quest_events_found';
     });
     const wrapper = createWrapper();
-    await asVm<{ handleEftLogsFolderChange: (event: Event) => Promise<void> }>(
-      wrapper.findComponent(EftLogImportCard).vm
-    ).handleEftLogsFolderChange({
-      target: {
-        files: [new File(['mock-log'], 'push-notifications_000.log', { type: 'text/plain' })],
-        value: 'selected',
-      },
-    } as unknown as Event);
+    wrapper
+      .findComponent({ name: 'EftLogDropzone' })
+      .vm.$emit('selectFiles', [
+        new File(['mock-log'], 'push-notifications_000.log', { type: 'text/plain' }),
+      ]);
+    await flushPromises();
+    expect(eftLogsFns.parseFiles).toHaveBeenCalledTimes(1);
     expect(toastAddMock).toHaveBeenCalledWith(
       expect.objectContaining({
         color: 'info',
@@ -1534,14 +1533,11 @@ describe('DataManagementCard', () => {
       eftLogsState.importError.value = 'settings.log_import.errors.no_notification_logs_found';
     });
     const wrapper = createWrapper();
-    await asVm<{ handleEftLogsFolderChange: (event: Event) => Promise<void> }>(
-      wrapper.findComponent(EftLogImportCard).vm
-    ).handleEftLogsFolderChange({
-      target: {
-        files: [new File(['mock-log'], 'backend_000.log', { type: 'text/plain' })],
-        value: 'selected',
-      },
-    } as unknown as Event);
+    wrapper
+      .findComponent({ name: 'EftLogDropzone' })
+      .vm.$emit('selectFiles', [new File(['mock-log'], 'backend_000.log', { type: 'text/plain' })]);
+    await flushPromises();
+    expect(eftLogsFns.parseFiles).toHaveBeenCalledTimes(1);
     expect(toastAddMock).toHaveBeenCalledWith(
       expect.objectContaining({
         color: 'info',

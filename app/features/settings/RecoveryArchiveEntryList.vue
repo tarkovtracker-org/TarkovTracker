@@ -8,6 +8,7 @@
       :key="index"
       color="neutral"
       :variant="selected === index ? 'solid' : 'soft'"
+      :aria-pressed="selected === index"
       :data-testid="`recovery-archive-entry-${index}`"
       :disabled="disabled"
       @click="emit('review', index)"
