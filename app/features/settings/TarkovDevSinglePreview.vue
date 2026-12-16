@@ -38,7 +38,13 @@
             color="warning"
             variant="soft"
             size="xs"
-            :disabled="loading || !turnstileReady || !turnstileSolved || refetchCooldownMinutes > 0"
+            :disabled="
+              loading ||
+              isImporting ||
+              !turnstileReady ||
+              !turnstileSolved ||
+              refetchCooldownMinutes > 0
+            "
             :loading="loading"
             @click="emit('refetch')"
           >

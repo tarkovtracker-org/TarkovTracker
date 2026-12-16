@@ -613,6 +613,8 @@
     }
   }
   async function handleTarkovDevPreviewRefetch() {
+    // A refetch resets the preview and would orphan an import that is still saving.
+    if (tarkovDevIsImporting.value) return;
     try {
       const profileUrl = tarkovDevStaleRecoveryUrl.value;
       if (!profileUrl) return;
