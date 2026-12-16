@@ -2,9 +2,9 @@ import { capApiTaskUpdates } from '@tarkovtracker/progress-contracts/apiTaskUpda
 import { sanitizeAchievements } from '@/utils/achievementProgress';
 import { isGameMode, type GameMode } from '@/utils/constants';
 import { sanitizeTaskAvailabilityMap } from '@/utils/taskAvailabilityConfirmation';
+import { isUuid } from '@/utils/uuid';
 import type { ApiUpdateMeta, UserProgressData } from '@/stores/progressState';
 export const DAY_MS = 24 * 60 * 60 * 1000;
-const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   Boolean(value && typeof value === 'object');
 export const normalizeMode = (value: unknown): GameMode | null => {
@@ -21,7 +21,7 @@ export const normalizeUserId = (value: unknown): string | null => {
     return null;
   }
   const trimmed = value.trim();
-  if (!UUID_REGEX.test(trimmed)) {
+  if (!isUuid(trimmed)) {
     return null;
   }
   return trimmed;

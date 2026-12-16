@@ -58,7 +58,7 @@ const storyColors = {
 };
 export const storyGlyph = { available: '✦', locked: '◆', uncertain: '?', completed: '✓' };
 export function storyStatusMatches(status: StoryPoint['status'], view: TaskSecondaryView) {
-  if (view === 'all') return status !== 'completed';
+  if (view === 'all') return true;
   return status === 'uncertain' ? view === 'locked' : status === view;
 }
 /** Completed pins need a recorded pickup; chapter completion alone does not place one. */

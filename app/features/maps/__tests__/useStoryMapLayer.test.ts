@@ -69,6 +69,7 @@ describe('useStoryMapLayer', () => {
       'story:tour:ready',
       'story:tour:later',
       'story:tour:maybe',
+      'story:tour:done',
     ]);
     options.view.value = 'completed';
     expect(ids(layer.marks.value)).toEqual(['story:tour:done']);
@@ -114,6 +115,9 @@ describe('useStoryMapLayer', () => {
     options.view.value = 'all';
     options.search.value = 'later';
     expect(ids(layer.marks.value)).toEqual(['story:tour:later']);
+    // Search selects All, so it also finds a step the player already completed.
+    options.search.value = 'done';
+    expect(ids(layer.marks.value)).toEqual(['story:tour:done']);
     options.mapId.value = null;
     expect(layer.marks.value).toEqual([]);
     expect(layer.total.value).toBe(0);

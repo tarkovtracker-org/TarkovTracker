@@ -18,6 +18,8 @@ import {
   type SharedCacheHandle,
   type SharedRateLimitResult,
 } from '@/server/utils/sharedEdgeStore';
+import { logSharedStoreFailure } from '@/server/utils/sharedStoreFailureLogger';
+import { toPositiveInteger } from '@/server/utils/tarkovAccessConfig';
 import { verifyTurnstileToken } from '@/server/utils/turnstile';
 import { TARKOVTRACKER_USER_AGENT } from '@/server/utils/userAgent';
 import { isGameMode, type GameMode } from '@/utils/constants';
@@ -52,12 +54,6 @@ type CachedProfileEntry = {
 function readSingleQueryValue(value: unknown): string {
   if (Array.isArray(value)) return typeof value[0] === 'string' ? value[0] : '';
   return typeof value === 'string' ? value : '';
-}
-function toPositiveInteger(value: unknown, fallback: number): number {
-  const numeric = typeof value === 'number' ? value : Number(value);
-  if (!Number.isFinite(numeric)) return fallback;
-  const integer = Math.trunc(numeric);
-  return integer > 0 ? integer : fallback;
 }
 function toNonNegativeInteger(value: unknown, fallback: number): number {
   const numeric = typeof value === 'number' ? value : Number(value);
@@ -137,15 +133,6 @@ function setSuccessCacheHeaders(event: H3Event, cacheTtlMs: number, wantsFresh: 
   const maxAgeSeconds = Math.max(1, Math.floor(cacheTtlMs / 1000));
   setResponseHeader(event, 'Cache-Control', `private, max-age=${maxAgeSeconds}`);
 }
-function logSharedStoreFailure(message: string) {
-  return ({ action, error, key }: { action: string; error: unknown; key: string }) => {
-    logger.warn(message, {
-      action,
-      error: error instanceof Error ? error.message : String(error),
-      key,
-    });
-  };
-}
 async function consumeRateLimit(
   handle: SharedCacheHandle,
   prefix: string,
@@ -159,7 +146,7 @@ async function consumeRateLimit(
     key,
     limit,
     windowMs,
-    logSharedStoreFailure('Tarkov.dev profile rate-limit cache operation failed')
+    logSharedStoreFailure(logger, 'Tarkov.dev profile rate-limit cache operation failed')
   );
 }
 async function readCachedProfile(
@@ -170,7 +157,7 @@ async function readCachedProfile(
     handle,
     PROFILE_CACHE_PREFIX,
     key,
-    logSharedStoreFailure('Tarkov.dev profile cache operation failed')
+    logSharedStoreFailure(logger, 'Tarkov.dev profile cache operation failed')
   );
   return isCachedProfileEntry(payload) ? payload : null;
 }
@@ -186,7 +173,7 @@ async function writeCachedProfile(
     key,
     entry,
     ttlMs,
-    logSharedStoreFailure('Tarkov.dev profile cache operation failed')
+    logSharedStoreFailure(logger, 'Tarkov.dev profile cache operation failed')
   );
 }
 function resolveAllowedTurnstileHostnames(appUrl: unknown, secretKey: string): string[] {

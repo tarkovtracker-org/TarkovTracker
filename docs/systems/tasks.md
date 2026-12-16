@@ -680,7 +680,8 @@ restores the saved tab. Storyline markers follow that same selection.
 
 - **Available** shows actionable incomplete steps (✦) in the **Your Objective** marker color.
 - **Locked** shows future steps (purple ◆) and steps labeled **Availability unknown** (purple ?).
-- **All** combines Available and Locked, including uncertain steps.
+- **All** shows Available, Locked (including uncertain) and Completed steps, matching the task list.
+  A search therefore also finds steps the player already completed.
 - **Completed** shows recorded completed objectives (green ✓). Finishing a chapter alone does
   not confirm every optional pickup.
 - **Failed** shows no storyline objectives. Excluded branches stay hidden in every view.
