@@ -506,6 +506,19 @@ describe('TraderChoice', () => {
     await rep.trigger('blur');
     expect(setTraderReputation).toHaveBeenCalledExactlyOnceWith('prapor', -10);
   });
+  it('rejects reputation above 1000 so every saved value stays editable', async () => {
+    const editor = createEditor();
+    const rep = editor.get<HTMLInputElement>('input[type="text"]');
+    await rep.setValue('1000');
+    await rep.trigger('blur');
+    expect(setTraderReputation).toHaveBeenCalledExactlyOnceWith('prapor', 1000);
+    await rep.setValue('1000.01');
+    await rep.trigger('blur');
+    await rep.setValue('1'.padEnd(22, '0'));
+    await rep.trigger('blur');
+    expect(setTraderReputation).toHaveBeenCalledTimes(1);
+    expect(rep.attributes('aria-invalid')).toBe('true');
+  });
   it('supports signed Scav Karma without a loyalty selector', async () => {
     const editor = createEditor({ ...baseTrader, id: 'fence', normalizedName: 'fence' });
     expect(editor.find('select').exists()).toBe(false);

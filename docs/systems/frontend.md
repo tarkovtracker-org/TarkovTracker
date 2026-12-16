@@ -324,8 +324,8 @@ Page load
 The dashboard links to Traders. The selected trader's Overview shows editable loyalty and
 reputation, with a separate preview of tier requirements. Fence shows Scav Karma. Locked
 traders show unlock requirements instead of controls. Reputation commits on blur or Enter,
-and Escape discards the draft. Manual reputation has a -10 floor and no upper cap, so players
-can record standing earned past max loyalty. Players can correct untracked rewards without disabling
+and Escape discards the draft. Manual reputation has a -10 floor and accepts up to 1000, so
+players can record standing earned past max loyalty. Players can correct untracked rewards without disabling
 future quest updates. See [trader standing](tasks.md) for calculation and override rules.
 
 ## Light/dark theme system
