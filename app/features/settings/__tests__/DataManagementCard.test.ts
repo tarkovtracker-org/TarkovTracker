@@ -1263,6 +1263,33 @@ describe('DataManagementCard', () => {
     expect(refetchButton).toBeTruthy();
     expect(refetchButton!.attributes('disabled')).toBeUndefined();
   });
+  it('blocks the single-profile preview refetch while that import is saving', async () => {
+    window.localStorage.clear();
+    tarkovStoreState.tarkovUid = 123456;
+    tarkovDevState.importState.value = 'preview';
+    tarkovDevState.isImporting.value = true;
+    tarkovDevState.previewData.value = {
+      displayName: 'Tester',
+      gameEditionGuess: null,
+      pmcFaction: 'USEC',
+      prestigeLevel: 0,
+      skills: {},
+      tarkovUid: 123456,
+      totalXP: 0,
+      updatedAt: Date.now() - 3 * 86_400_000,
+    };
+    try {
+      const wrapper = createWrapper();
+      const refetchButton = findButtonByText(wrapper, 'settings.tarkov_dev_import.refetch_profile');
+      expect(refetchButton!.attributes('disabled')).toBeDefined();
+      await asVm<{ handleTarkovDevPreviewRefetch: () => Promise<void> }>(
+        wrapper.findComponent(TarkovDevImportCard).vm
+      ).handleTarkovDevPreviewRefetch();
+      expect(tarkovDevFns.parseProfileUrl).not.toHaveBeenCalled();
+    } finally {
+      tarkovDevState.isImporting.value = false;
+    }
+  });
   it('forwards tarkovDevImported from the tarkov.dev card', () => {
     const wrapper = createWrapper();
     const payload = { mode: 'pve' as const, modes: ['pve' as const], editionResolved: true };
