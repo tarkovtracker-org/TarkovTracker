@@ -35,7 +35,7 @@ describe('lookupSupabaseAuthUser', () => {
     const fetchMock = stubFetch(new Response('{}'));
     await lookupSupabaseAuthUser({
       ...request,
-      supabaseUrl: 'https://project.supabase.co/base/?extra=true#fragment',
+      supabaseUrl: 'https://project.supabase.co/base////?extra=true#fragment',
     });
     expect(fetchMock).toHaveBeenCalledWith(
       'https://project.supabase.co/base/auth/v1/user',

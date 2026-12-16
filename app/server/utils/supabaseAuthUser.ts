@@ -3,7 +3,7 @@ import { normalizeSupabaseUrl } from '@/server/utils/adminSupabase';
 import { fetchWithTimeout } from '@/server/utils/fetchWithTimeout';
 import { isUuid } from '@/utils/uuid';
 export const normalizeAuthSupabaseUrl = (value: unknown, dev = import.meta.dev): string => {
-  const normalized = normalizeSupabaseUrl(value);
+  const normalized = normalizeSupabaseUrl(value).replace(/\/+$/, '');
   if (normalized || !dev || typeof value !== 'string') return normalized;
   try {
     const url = new URL(value);

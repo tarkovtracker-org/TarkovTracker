@@ -11,7 +11,6 @@ import {
   type H3Event,
   setResponseHeader,
 } from 'h3';
-import { normalizeSupabaseUrl } from '@/server/utils/adminSupabase';
 import { fetchWithTimeout, isAbortError } from '@/server/utils/fetchWithTimeout';
 import { resolveGameModeSeason } from '@/server/utils/gameModeSeason';
 import { createLogger } from '@/server/utils/logger';
@@ -37,7 +36,7 @@ import {
   withSharedProfileSupporterBadge,
 } from '@/server/utils/sharedProfileSupporterBadge';
 import { logSharedStoreFailure } from '@/server/utils/sharedStoreFailureLogger';
-import { lookupSupabaseAuthUser } from '@/server/utils/supabaseAuthUser';
+import { lookupSupabaseAuthUser, normalizeAuthSupabaseUrl } from '@/server/utils/supabaseAuthUser';
 import { fetchTarkovJsonEndpoint, type JsonTasksPayload } from '@/server/utils/tarkov-json';
 import { toPositiveInteger } from '@/server/utils/tarkovAccessConfig';
 import { sanitizeAchievements } from '@/utils/achievementProgress';
@@ -683,7 +682,7 @@ const readProfileRuntime = (event: H3Event) => {
   const typedConfig = useRuntimeConfig(event) as ReturnType<typeof useRuntimeConfig> &
     ApiProtectionConfig;
   const { supabaseAnonKey } = typedConfig;
-  const supabaseUrl = normalizeSupabaseUrl(typedConfig.supabaseUrl);
+  const supabaseUrl = normalizeAuthSupabaseUrl(typedConfig.supabaseUrl);
   const supabaseServiceKey =
     typeof typedConfig.supabaseServiceKey === 'string' ? typedConfig.supabaseServiceKey : '';
   if (
