@@ -1,3 +1,5 @@
+import { createError } from 'h3';
+import { normalizeSupabaseUrl } from '@/server/utils/adminSupabase';
 import { fetchWithTimeout } from '@/server/utils/fetchWithTimeout';
 import { isUuid } from '@/utils/uuid';
 type SupabaseAuthUserRequest = {
@@ -20,8 +22,12 @@ type SupabaseAuthUserLookup = {
 export const lookupSupabaseAuthUser = async (
   request: SupabaseAuthUserRequest
 ): Promise<SupabaseAuthUserLookup> => {
+  const supabaseUrl = normalizeSupabaseUrl(request.supabaseUrl);
+  if (!supabaseUrl) {
+    throw createError({ statusCode: 500, statusMessage: 'Service configuration error' });
+  }
   const response = await fetchWithTimeout(
-    `${request.supabaseUrl}/auth/v1/user`,
+    `${supabaseUrl}/auth/v1/user`,
     {
       headers: {
         Authorization: request.authHeader,

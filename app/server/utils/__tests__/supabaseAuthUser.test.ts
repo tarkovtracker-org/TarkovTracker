@@ -17,6 +17,27 @@ describe('lookupSupabaseAuthUser', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
   });
+  it('normalizes the configured URL before appending the Auth path', async () => {
+    const fetchMock = stubFetch(new Response('{}'));
+    await lookupSupabaseAuthUser({
+      ...request,
+      supabaseUrl: 'https://project.supabase.co/base/?extra=true#fragment',
+    });
+    expect(fetchMock).toHaveBeenCalledWith(
+      'https://project.supabase.co/base/auth/v1/user',
+      expect.anything()
+    );
+  });
+  it.each(['', 'invalid', 'http://project.supabase.co'])(
+    'rejects invalid Supabase URL %s without fetching',
+    async (supabaseUrl) => {
+      const fetchMock = stubFetch(new Response('{}'));
+      await expect(lookupSupabaseAuthUser({ ...request, supabaseUrl })).rejects.toMatchObject({
+        statusCode: 500,
+      });
+      expect(fetchMock).not.toHaveBeenCalled();
+    }
+  );
   it('sends the bearer token and anon key to the Supabase Auth user endpoint', async () => {
     const fetchMock = stubFetch(new Response(JSON.stringify({ id: USER_ID }), { status: 200 }));
     await expect(lookupSupabaseAuthUser(request)).resolves.toEqual({

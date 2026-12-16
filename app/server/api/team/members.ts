@@ -1,4 +1,5 @@
 import { createError, defineEventHandler, getQuery, getRequestHeader, setResponseHeader } from 'h3';
+import { normalizeSupabaseUrl } from '@/server/utils/adminSupabase';
 import { fetchWithTimeout } from '@/server/utils/fetchWithTimeout';
 import { resolveGameModeSeason } from '@/server/utils/gameModeSeason';
 import { createLogger } from '@/server/utils/logger';
@@ -134,15 +135,10 @@ export default defineEventHandler(async (event) => {
   setResponseHeader(event, 'Cache-Control', 'no-store, max-age=0');
   setResponseHeader(event, 'Vary', 'Authorization');
   const config = useRuntimeConfig(event);
-  const supabaseUrl = config.supabaseUrl;
+  const supabaseUrl = normalizeSupabaseUrl(config.supabaseUrl);
   const supabaseServiceKey = config.supabaseServiceKey;
   const supabaseAnonKey = config.supabaseAnonKey;
-  if (
-    typeof supabaseUrl !== 'string' ||
-    !supabaseUrl ||
-    typeof supabaseAnonKey !== 'string' ||
-    !supabaseAnonKey
-  ) {
+  if (!supabaseUrl || typeof supabaseAnonKey !== 'string' || !supabaseAnonKey) {
     throw createError({
       statusCode: 500,
       statusMessage: 'Service configuration error',
