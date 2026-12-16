@@ -129,6 +129,7 @@
 </template>
 <script setup lang="ts">
   import GenericCard from '@/components/ui/GenericCard.vue';
+  import { useProgressImportBlocked } from '@/composables/useGameModeSwitch';
   import { useTurnstileWidget } from '@/composables/useTurnstile';
   import {
     formatDate,
@@ -168,14 +169,13 @@
   const props = defineProps<{
     session: DataManagementSession;
     visible: boolean;
-    importBlocked: boolean;
   }>();
   const emit = defineEmits<{
     tarkovDevImported: [payload: { mode: GameMode; modes?: GameMode[]; editionResolved: boolean }];
   }>();
   const tarkovStore = useTarkovStore();
   const metadataStore: MetadataStore = useMetadataStore();
-  const progressImportBlocked = toRef(() => props.importBlocked);
+  const progressImportBlocked = useProgressImportBlocked();
   const { isAnyImportActive } = useDataManagementLocks(props.session);
   const dataManagementSession = props.session;
   const {
