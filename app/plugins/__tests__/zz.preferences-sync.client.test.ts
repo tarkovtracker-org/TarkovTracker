@@ -643,11 +643,15 @@ describe('preferences sync plugin', () => {
     const user = reactive({ id: 'user-1' as string | null, loggedIn: true });
     await startPlugin(user, createPreferencesQuery(maybeSingle));
     syncController.syncToSupabase.mockClear();
+    preferencesStore.replacePersistedState.mockClear();
     user.id = 'user-2';
     await flushPendingWork();
     expect(resetPreferencesStoreForSessionTransition).toHaveBeenCalledWith('user-1');
-    expect(preferencesStore.replacePersistedState).toHaveBeenCalledTimes(1);
+    expect(preferencesStore.replacePersistedState).not.toHaveBeenCalled();
     expect(preferencesStore.setProfileSharePvePublic).toHaveBeenCalledWith(false);
+    expect(preferencesStore.setProfileSharePvePublic.mock.invocationCallOrder[0]).toBeLessThan(
+      vi.mocked(useSupabaseSync).mock.invocationCallOrder.at(-1)!
+    );
     expect(preferencesStore.setProfileSharePvpPublic).toHaveBeenCalledWith(false);
     expect(syncController.syncToSupabase).not.toHaveBeenCalled();
     expect(clearPendingResetPreferencesSnapshot).not.toHaveBeenCalled();
@@ -729,7 +733,38 @@ describe('preferences sync plugin', () => {
     expect(preferencesStore.$state.streamerMode).toBe(false);
     expect(syncController.syncToSupabase).toHaveBeenCalledWith(preferencesStore.$state);
   });
-  it('does not start sync when the session changes while preferences are loading', async () => {
+  it('pre-applies the pending reset snapshot and clears it only after sync starts', async () => {
+    const syncController = createSyncController();
+    vi.mocked(useSupabaseSync).mockReturnValue(syncController);
+    const preferencesStore = createPreferencesStore({ streamerMode: false });
+    vi.mocked(usePreferencesStore).mockReturnValue(preferencesStore as never);
+    vi.mocked(readPendingResetPreferencesSnapshot).mockReturnValue(
+      ownerSnapshot('user-1', { streamerMode: true })
+    );
+    const maybeSingle = vi.fn().mockResolvedValue({ data: null, error: { code: 'PGRST116' } });
+    await startPlugin({ id: 'user-1', loggedIn: true }, createPreferencesQuery(maybeSingle));
+    expect(readPersistedPreferencesSnapshot).not.toHaveBeenCalled();
+    const callOrder = [
+      preferencesStore.replacePersistedState.mock.invocationCallOrder[0],
+      maybeSingle.mock.invocationCallOrder[0],
+      vi.mocked(useSupabaseSync).mock.invocationCallOrder[0],
+      syncController.syncToSupabase.mock.invocationCallOrder[0],
+      vi.mocked(clearPendingResetPreferencesSnapshot).mock.invocationCallOrder[0],
+    ];
+    expect(callOrder.every((order) => typeof order === 'number')).toBe(true);
+    expect([...callOrder].sort((a, b) => a! - b!)).toEqual(callOrder);
+    expect(clearPendingResetPreferencesSnapshot).toHaveBeenCalledWith('user-1');
+  });
+  it.each([
+    [
+      'the account changes',
+      (user: { id: string | null; loggedIn: boolean }) => (user.id = 'user-2'),
+    ],
+    [
+      'the account signs out',
+      (user: { id: string | null; loggedIn: boolean }) => (user.loggedIn = false),
+    ],
+  ])('does not start sync when %s while preferences are loading', async (_, changeSession) => {
     vi.mocked(useSupabaseSync).mockReturnValue(createSyncController());
     const preferencesStore = createLocaleAwarePreferencesStore({ localeOverride: 'fr' });
     vi.mocked(usePreferencesStore).mockReturnValue(preferencesStore as never);
@@ -745,7 +780,7 @@ describe('preferences sync plugin', () => {
     );
     const user = { id: 'user-1' as string | null, loggedIn: true };
     await startPlugin(user, createPreferencesQuery(maybeSingle));
-    user.id = 'user-2';
+    changeSession(user);
     resolveRow({ data: null, error: { code: 'PGRST116' } });
     await flushPendingWork();
     expect(useSupabaseSync).not.toHaveBeenCalled();

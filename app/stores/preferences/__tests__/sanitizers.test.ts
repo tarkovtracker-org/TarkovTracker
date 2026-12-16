@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { isReactive, reactive } from 'vue';
 import {
+  DEFAULT_MAP_OBJECTIVE_COLOR_MODE,
+  DEFAULT_MAP_OBJECTIVE_PALETTE,
+} from '@/features/maps/utils/objectiveColors';
+import {
   clonePreferencesSnapshot,
   sanitizePersistedPreferencesState,
   type PersistedPreferencesStateWithLegacy,
@@ -156,7 +160,7 @@ describe('sanitizePersistedPreferencesState', () => {
     ]);
   });
   it('normalizes every present field and preserves key order', () => {
-    const sanitized = sanitizePersistedPreferencesState({
+    const input: PersistedPreferencesStateWithLegacy = {
       keybindUndo: 123 as never,
       keybindOmnibar: 'CTRL+J',
       mapTaskColors: 'bad' as never,
@@ -178,13 +182,14 @@ describe('sanitizePersistedPreferencesState', () => {
       taskTraderView: { value: 'trader-1' } as never,
       taskMapView: 42 as never,
       taskPrimaryView: { value: 'maps' } as never,
-    });
+    };
+    const sanitized = sanitizePersistedPreferencesState(input);
     expect(sanitized).toEqual({
       keybindUndo: DEFAULT_KEYBINDS.undo,
       keybindOmnibar: 'ctrl+j',
       mapTaskColors: {},
-      mapObjectivePalette: expect.any(String),
-      mapObjectiveColorMode: expect.any(String),
+      mapObjectivePalette: DEFAULT_MAP_OBJECTIVE_PALETTE,
+      mapObjectiveColorMode: DEFAULT_MAP_OBJECTIVE_COLOR_MODE,
       mapLayerVisibility: {},
       hiddenTaskIds: ['b'],
       mapHiddenTaskIds: ['a'],
@@ -202,8 +207,7 @@ describe('sanitizePersistedPreferencesState', () => {
       taskMapView: null,
       taskPrimaryView: 'maps',
     });
-    expect(Object.keys(sanitized)[0]).toBe('keybindUndo');
-    expect(Object.keys(sanitized).at(-1)).toBe('taskPrimaryView');
+    expect(Object.keys(sanitized)).toEqual(Object.keys(input));
   });
   it('drops explicitly undefined fields before applying field rules', () => {
     const sanitized = sanitizePersistedPreferencesState({
@@ -216,7 +220,7 @@ describe('sanitizePersistedPreferencesState', () => {
     });
     expect(sanitized).toStrictEqual({});
   });
-  it('keeps null optional selections as null', () => {
+  it('normalizes null selections by each field rule', () => {
     const sanitized = sanitizePersistedPreferencesState({
       neededTypeView: null,
       neededItemsViewMode: null,
