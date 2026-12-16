@@ -481,9 +481,14 @@ describe('DataManagementCard', () => {
           UIcon: true,
           UInput: {
             template:
-              '<input :value="modelValue" :disabled="disabled" @input="$emit(\'update:modelValue\', $event.target.value)" />',
+              '<input ref="el" :value="modelValue" :disabled="disabled" @input="$emit(\'update:modelValue\', $event.target.value)" />',
             props: ['disabled', 'modelValue'],
             emits: ['update:modelValue'],
+            expose: ['inputRef'],
+            data: () => ({ inputRef: null }),
+            mounted(this: { $refs: { el: HTMLInputElement }; inputRef: unknown }) {
+              this.inputRef = this.$refs.el;
+            },
           },
           UTooltip: {
             props: ['text'],
@@ -1257,6 +1262,23 @@ describe('DataManagementCard', () => {
     const refetchButton = findButtonByText(wrapper, 'settings.tarkov_dev_import.refetch_profile');
     expect(refetchButton).toBeTruthy();
     expect(refetchButton!.attributes('disabled')).toBeUndefined();
+  });
+  it('forwards tarkovDevImported from the tarkov.dev card', () => {
+    const wrapper = createWrapper();
+    const payload = { mode: 'pve' as const, modes: ['pve' as const], editionResolved: true };
+    wrapper.findComponent(TarkovDevImportCard).vm.$emit('tarkovDevImported', payload);
+    expect(wrapper.emitted('tarkovDevImported')).toEqual([[payload]]);
+  });
+  it('focuses the profile URL input after the tarkov.dev lookup opens', async () => {
+    tarkovStoreState.tarkovUid = null;
+    const wrapper = createWrapper({}, { attachTo: document.body });
+    try {
+      wrapper.findComponent({ name: 'TarkovDevLookupHelper' }).vm.$emit('openedLookup');
+      await flushPromises();
+      expect(document.activeElement).toBe(wrapper.get('#tarkov-dev-profile-url').element);
+    } finally {
+      wrapper.unmount();
+    }
   });
   it('unlinks a tarkov.dev profile without resetting imported tracker data', () => {
     tarkovStoreState.tarkovUid = 123456;

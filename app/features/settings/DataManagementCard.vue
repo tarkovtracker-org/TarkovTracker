@@ -11,14 +11,9 @@
   <TarkovDevImportCard
     :visible="showProfileImport"
     :session="dataManagementSession"
-    :import-blocked="progressImportBlocked"
     @tarkov-dev-imported="emit('tarkovDevImported', $event)"
   />
-  <EftLogImportCard
-    :visible="showLogImport"
-    :session="dataManagementSession"
-    :import-blocked="progressImportBlocked"
-  />
+  <EftLogImportCard :visible="showLogImport" :session="dataManagementSession" />
   <BackupRestoreCard
     :visible="showBackupTools"
     :session="dataManagementSession"
@@ -27,7 +22,6 @@
   />
 </template>
 <script setup lang="ts">
-  import { useProgressImportBlocked } from '@/composables/useGameModeSwitch';
   import BackupRestoreCard from '@/features/settings/BackupRestoreCard.vue';
   import EftLogImportCard from '@/features/settings/EftLogImportCard.vue';
   import TarkovDevImportCard from '@/features/settings/TarkovDevImportCard.vue';
@@ -52,7 +46,6 @@
   const emit = defineEmits<{
     tarkovDevImported: [payload: { mode: GameMode; modes?: GameMode[]; editionResolved: boolean }];
   }>();
-  const progressImportBlocked = useProgressImportBlocked();
   const dataManagementSession = props.session ?? useDataManagementSession();
   const { importState: backupImportState } = dataManagementSession.backup;
   const { importState: tarkovDevImportState } = dataManagementSession.tarkovDev;

@@ -141,6 +141,7 @@
 <script setup lang="ts">
   import GenericCard from '@/components/ui/GenericCard.vue';
   import { eftLogAccountSuffix, useEftLogAccountNames } from '@/composables/useEftLogAccountNames';
+  import { useProgressImportBlocked } from '@/composables/useGameModeSwitch';
   import DataImportResult from '@/features/settings/DataImportResult.vue';
   import {
     formatDate,
@@ -189,12 +190,11 @@
   const props = defineProps<{
     session: DataManagementSession;
     visible: boolean;
-    importBlocked: boolean;
   }>();
   const toast = useToast();
   const tarkovStore = useTarkovStore();
   const metadataStore: MetadataStore = useMetadataStore();
-  const progressImportBlocked = toRef(() => props.importBlocked);
+  const progressImportBlocked = useProgressImportBlocked();
   const { isAnyImportActive, isAnyImportPreviewActive } = useDataManagementLocks(props.session);
   const dataManagementSession = props.session;
   const trackerPrestigeLevels = useTrackerPrestigeLevels();
