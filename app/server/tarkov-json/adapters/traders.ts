@@ -1,11 +1,16 @@
 import { adaptTraderRef } from '@/server/tarkov-json/adapters/refs';
-import { compactObject, isRecord, onlyIfPopulated, stringId } from '@/server/tarkov-json/records';
+import {
+  compactObject,
+  isJsonRecord,
+  onlyIfPopulated,
+  stringId,
+} from '@/server/tarkov-json/records';
 import { isValidTraderLevel } from '@/utils/taskRequirements';
 import type { AdapterContext } from '@/server/tarkov-json/adapters/context';
 import type { JsonRecord } from '@/server/tarkov-json/records';
 import type { TaskTraderLevelRequirement, Trader, TraderRequirement } from '@/types/tarkov';
 export function adaptTraderRequirement(raw: unknown, context: AdapterContext) {
-  if (!isRecord(raw)) return raw;
+  if (!isJsonRecord(raw)) return raw;
   return compactObject({
     ...raw,
     trader: adaptTraderRef(raw.trader, context),

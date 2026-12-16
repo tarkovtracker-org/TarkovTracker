@@ -1,6 +1,6 @@
 import { $fetch } from 'ofetch';
 import { useRuntimeConfig } from '#imports';
-import { isRecord } from '@/server/tarkov-json/records';
+import { isJsonRecord } from '@/server/tarkov-json/records';
 import { createLogger } from '@/server/utils/logger';
 import { TARKOVTRACKER_USER_AGENT } from '@/server/utils/userAgent';
 import type { ValidGameMode } from '@/server/utils/tarkov-cache-config';
@@ -49,7 +49,7 @@ export const buildPath = (
   return `${gameMode}/${endpoint}${lang ? `_${lang}` : ''}`;
 };
 function validateEnvelope<T>(payload: unknown, path: string): TarkovJsonEnvelope<T> {
-  if (!isRecord(payload) || !Object.prototype.hasOwnProperty.call(payload, 'data')) {
+  if (!isJsonRecord(payload) || !Object.prototype.hasOwnProperty.call(payload, 'data')) {
     throw new Error(`Invalid json.tarkov.dev response for ${path}: missing data`);
   }
   if (payload.data === null || payload.data === undefined) {

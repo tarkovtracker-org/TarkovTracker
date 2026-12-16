@@ -18,7 +18,7 @@ import {
   asNumber,
   asString,
   compactObject,
-  isRecord,
+  isJsonRecord,
   mapArray,
   onlyIfPopulated,
   stringId,
@@ -48,7 +48,7 @@ import type {
   TarkovTasksCoreQueryResult,
 } from '@/types/tarkov';
 function adaptTaskRequirement(raw: unknown, context: AdapterContext) {
-  if (!isRecord(raw)) return raw;
+  if (!isJsonRecord(raw)) return raw;
   return compactObject({
     ...raw,
     task: adaptTaskRef(raw.task, context),
@@ -89,30 +89,30 @@ function adaptTaskCore(raw: JsonRecord, context: AdapterContext): Task {
   }) as Task;
 }
 export function adaptReward(raw: unknown, context: AdapterContext): FinishRewards | undefined {
-  if (!isRecord(raw)) return undefined;
+  if (!isJsonRecord(raw)) return undefined;
   return compactObject({
     ...raw,
     traderStanding: Array.isArray(raw.traderStanding)
-      ? raw.traderStanding.filter(isRecord).map((entry) => ({
+      ? raw.traderStanding.filter(isJsonRecord).map((entry) => ({
           ...entry,
           trader: adaptTraderRef(entry.trader, context),
         }))
       : undefined,
     items: Array.isArray(raw.items)
-      ? raw.items.filter(isRecord).map((entry) => ({
+      ? raw.items.filter(isJsonRecord).map((entry) => ({
           ...entry,
           item: adaptItemRef(entry.item, context),
         }))
       : undefined,
     offerUnlock: Array.isArray(raw.offerUnlock)
-      ? raw.offerUnlock.filter(isRecord).map((entry) => ({
+      ? raw.offerUnlock.filter(isJsonRecord).map((entry) => ({
           ...entry,
           trader: adaptTraderRef(entry.trader, context),
           item: adaptItemRef(entry.item, context),
         }))
       : undefined,
     skillLevelReward: Array.isArray(raw.skillLevelReward)
-      ? raw.skillLevelReward.filter(isRecord).map((entry) => {
+      ? raw.skillLevelReward.filter(isJsonRecord).map((entry) => {
           const skillName = typeof entry.skill === 'string' ? entry.skill : entry.name;
           return compactObject({
             ...entry,
@@ -137,10 +137,12 @@ function adaptTaskObjectives(
   return {
     id: stringId(raw) ?? '',
     objectives: Array.isArray(raw.objectives)
-      ? raw.objectives.filter(isRecord).map((objective) => adaptObjective(objective, context))
+      ? raw.objectives.filter(isJsonRecord).map((objective) => adaptObjective(objective, context))
       : [],
     failConditions: Array.isArray(raw.failConditions)
-      ? raw.failConditions.filter(isRecord).map((objective) => adaptObjective(objective, context))
+      ? raw.failConditions
+          .filter(isJsonRecord)
+          .map((objective) => adaptObjective(objective, context))
       : [],
   };
 }

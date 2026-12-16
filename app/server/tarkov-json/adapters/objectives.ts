@@ -14,7 +14,7 @@ import {
   asString,
   compactObject,
   ifTruthy,
-  isRecord,
+  isJsonRecord,
   mapArray,
   stringId,
 } from '@/server/tarkov-json/records';
@@ -32,14 +32,14 @@ function adaptRequiredKeys(value: unknown, context: AdapterContext): TarkovItem[
     .filter((group) => group.length > 0);
 }
 function adaptZone(raw: unknown, context: AdapterContext) {
-  if (!isRecord(raw)) return raw;
+  if (!isJsonRecord(raw)) return raw;
   return compactObject({
     ...raw,
     map: adaptMapRef(raw.map, context),
   });
 }
 function adaptMapWithPositions(raw: unknown, context: AdapterContext) {
-  if (!isRecord(raw)) return raw;
+  if (!isJsonRecord(raw)) return raw;
   return compactObject({
     ...raw,
     map: adaptMapRef(raw.map, context),

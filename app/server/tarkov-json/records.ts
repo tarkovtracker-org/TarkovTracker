@@ -1,10 +1,10 @@
 export type JsonRecord = Record<string, unknown>;
-export const isRecord = (value: unknown): value is JsonRecord => {
+export const isJsonRecord = (value: unknown): value is JsonRecord => {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 };
 export const toRecordArray = (value: unknown): JsonRecord[] => {
-  if (Array.isArray(value)) return value.filter(isRecord);
-  if (isRecord(value)) return Object.values(value).filter(isRecord);
+  if (Array.isArray(value)) return value.filter(isJsonRecord);
+  if (isJsonRecord(value)) return Object.values(value).filter(isJsonRecord);
   return [];
 };
 export const toLookup = (value: unknown): Map<string, JsonRecord> => {
@@ -18,14 +18,14 @@ export const compactObject = <T extends JsonRecord>(value: T): T => {
 };
 export const stringId = (value: unknown): string | undefined => {
   if (typeof value === 'string') return value;
-  if (isRecord(value) && typeof value.id === 'string') return value.id;
+  if (isJsonRecord(value) && typeof value.id === 'string') return value.id;
   return undefined;
 };
 export const readRecordRef = (
   value: unknown,
   ...lookups: Array<Map<string, JsonRecord> | undefined>
 ) => {
-  if (isRecord(value)) return value;
+  if (isJsonRecord(value)) return value;
   if (typeof value === 'string') {
     for (const lookup of lookups) {
       const record = lookup?.get(value);

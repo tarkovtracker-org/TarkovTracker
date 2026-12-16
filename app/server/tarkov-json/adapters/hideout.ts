@@ -5,7 +5,7 @@ import {
   asString,
   compactObject,
   ifTruthy,
-  isRecord,
+  isJsonRecord,
   readRecordRef,
   stringId,
   toLookup,
@@ -34,7 +34,7 @@ const HIDEOUT_SKILL_REQUIREMENT_SKILLS: Record<string, { id: string; name: strin
 };
 type HideoutSkill = { id: string; name: string };
 const adaptHideoutAttributes = (attributes: unknown) =>
-  isRecord(attributes)
+  isJsonRecord(attributes)
     ? Object.entries(attributes).map(([name, value]) => ({
         type: name,
         name,
@@ -44,7 +44,7 @@ const adaptHideoutAttributes = (attributes: unknown) =>
 const hideoutSkillFallback = (id: unknown): HideoutSkill | undefined =>
   typeof id === 'string' ? HIDEOUT_SKILL_REQUIREMENT_SKILLS[id] : undefined;
 const readSkillField = (skillValue: unknown, key: keyof HideoutSkill) =>
-  asString(isRecord(skillValue) ? skillValue[key] : undefined);
+  asString(isJsonRecord(skillValue) ? skillValue[key] : undefined);
 const rawSkillName = (raw: JsonRecord) => asString(raw.skill) ?? asString(raw.name);
 const hideoutSkillName = (raw: JsonRecord, fallback: HideoutSkill | undefined) =>
   readSkillField(raw.skill, 'name') ?? rawSkillName(raw) ?? fallback?.name;
@@ -69,7 +69,7 @@ function adaptHideoutSkill(raw: JsonRecord) {
   };
 }
 function adaptHideoutRequirement(raw: unknown, context: AdapterContext) {
-  if (!isRecord(raw)) return raw;
+  if (!isJsonRecord(raw)) return raw;
   const { name, skill } = adaptHideoutSkill(raw);
   return compactObject({
     ...raw,
@@ -95,7 +95,9 @@ function adaptHideoutCraft(craft: JsonRecord, context: AdapterContext) {
       ? craft.requiredItems.map((item) => adaptHideoutRequirement(item, context))
       : [],
     requiredQuestItems: Array.isArray(craft.requiredQuestItems)
-      ? craft.requiredQuestItems.filter(isRecord).map((item) => adaptCraftQuestItem(item, context))
+      ? craft.requiredQuestItems
+          .filter(isJsonRecord)
+          .map((item) => adaptCraftQuestItem(item, context))
       : undefined,
     rewardItems: Array.isArray(craft.rewardItems)
       ? craft.rewardItems.map((item) => adaptHideoutRequirement(item, context))
@@ -107,7 +109,7 @@ function adaptHideoutStation(raw: JsonRecord, context: AdapterContext): HideoutS
     ...raw,
     id: stringId(raw) ?? '',
     levels: Array.isArray(raw.levels)
-      ? raw.levels.filter(isRecord).map((level) =>
+      ? raw.levels.filter(isJsonRecord).map((level) =>
           compactObject({
             ...level,
             itemRequirements: Array.isArray(level.itemRequirements)
@@ -131,7 +133,7 @@ function adaptHideoutStation(raw: JsonRecord, context: AdapterContext): HideoutS
                 )
               : [],
             crafts: Array.isArray(level.crafts)
-              ? level.crafts.filter(isRecord).map((craft) => adaptHideoutCraft(craft, context))
+              ? level.crafts.filter(isJsonRecord).map((craft) => adaptHideoutCraft(craft, context))
               : [],
           })
         )
@@ -145,10 +147,10 @@ function readUpstreamCrafts(payload: unknown) {
   const crafts = new Map<string, JsonRecord>();
   for (const raw of payload as unknown[]) {
     const id = stringId(raw);
-    if (!isRecord(raw) || !id || crafts.has(id)) {
+    if (!isJsonRecord(raw) || !id || crafts.has(id)) {
       throw new Error('Invalid or duplicate upstream hideout recipe');
     }
-    if (!isRecord(raw.productItem) || !stringId(raw.productItem.item)) {
+    if (!isJsonRecord(raw.productItem) || !stringId(raw.productItem.item)) {
       throw new Error(`Missing product for hideout recipe ${id}`);
     }
     crafts.set(id, raw);

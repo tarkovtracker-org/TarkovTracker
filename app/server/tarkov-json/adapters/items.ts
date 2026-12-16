@@ -2,7 +2,7 @@ import { buildItemsContext } from '@/server/tarkov-json/adapters/context';
 import { catalogLink } from '@/server/tarkov-json/adapters/refs';
 import {
   compactObject,
-  isRecord,
+  isJsonRecord,
   readRecordRef,
   stringId,
   toRecordArray,
@@ -52,7 +52,7 @@ export function adaptItemRef(value: unknown, context: AdapterContext): TarkovIte
   const id = stringId(value) ?? '';
   const raw = readRecordRef(value, context.itemsById, context.questItemsById);
   if (!raw) return { id };
-  const rawProperties = isRecord(raw.properties) ? { ...raw.properties } : undefined;
+  const rawProperties = isJsonRecord(raw.properties) ? { ...raw.properties } : undefined;
   if (rawProperties && typeof rawProperties.defaultPreset === 'string') {
     rawProperties.defaultPreset = adaptItemRef(rawProperties.defaultPreset, context);
   }
@@ -63,8 +63,8 @@ export function adaptItemRef(value: unknown, context: AdapterContext): TarkovIte
 }
 const DEFAULT_PRESET_STRING_FIELDS = ['iconLink', 'image512pxLink', 'backgroundColor'] as const;
 function adaptObjectiveDefaultPreset(properties: unknown, context: AdapterContext) {
-  const ref = isRecord(properties) ? properties.defaultPreset : undefined;
-  const raw = isRecord(ref) ? ref : readRecordRef(ref, context.itemsById);
+  const ref = isJsonRecord(properties) ? properties.defaultPreset : undefined;
+  const raw = isJsonRecord(ref) ? ref : readRecordRef(ref, context.itemsById);
   if (!raw) return undefined;
   const preset: JsonRecord = { id: stringId(raw) };
   for (const key of DEFAULT_PRESET_STRING_FIELDS) {
@@ -115,7 +115,7 @@ function adaptItem(raw: JsonRecord, context: AdapterContext, lite = false): Tark
     ? raw.categories.map((category) => adaptCategoryRef(category, context)).filter(Boolean)
     : undefined;
   const containsItems = Array.isArray(raw.containsItems)
-    ? raw.containsItems.filter(isRecord).map((entry) => ({
+    ? raw.containsItems.filter(isJsonRecord).map((entry) => ({
         item: adaptItemRef(entry.item, context),
         count: typeof entry.count === 'number' ? entry.count : 1,
       }))

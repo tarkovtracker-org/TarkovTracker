@@ -10,7 +10,7 @@ import {
 } from '@/server/tarkov-json/adapters/tasks';
 import { buildPath, fetchEnvelope, logger } from '@/server/tarkov-json/client';
 import { ENGLISH_LANGUAGE, translateEnvelope } from '@/server/tarkov-json/localize';
-import { isRecord } from '@/server/tarkov-json/records';
+import { isJsonRecord } from '@/server/tarkov-json/records';
 import type {
   JsonItemsPayload,
   JsonMapsPayload,
@@ -38,7 +38,7 @@ export async function fetchTarkovJsonStrings(
     buildPath(endpoint, options, options.lang ?? ENGLISH_LANGUAGE),
     options
   );
-  if (!isRecord(response.data)) throw new Error('Invalid upstream translation table');
+  if (!isJsonRecord(response.data)) throw new Error('Invalid upstream translation table');
   return response.data;
 }
 export function createTarkovJsonBootstrapFetcher(options: TarkovJsonOptions) {

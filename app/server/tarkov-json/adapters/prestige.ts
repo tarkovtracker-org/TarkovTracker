@@ -3,7 +3,7 @@ import { adaptObjective } from '@/server/tarkov-json/adapters/objectives';
 import { adaptReward } from '@/server/tarkov-json/adapters/tasks';
 import {
   compactObject,
-  isRecord,
+  isJsonRecord,
   stringId,
   toLookup,
   toRecordArray,
@@ -22,7 +22,7 @@ function adaptPrestigeLevel(raw: JsonRecord, context: AdapterContext): PrestigeL
     level: typeof raw.level === 'number' ? raw.level : raw.prestigeLevel,
     prestigeLevel: typeof raw.prestigeLevel === 'number' ? raw.prestigeLevel : raw.level,
     conditions: Array.isArray(raw.conditions)
-      ? raw.conditions.filter(isRecord).map((condition) => adaptObjective(condition, context))
+      ? raw.conditions.filter(isJsonRecord).map((condition) => adaptObjective(condition, context))
       : [],
     rewards: adaptReward(raw.rewards, context) ?? raw.rewards,
   }) as PrestigeLevel;
