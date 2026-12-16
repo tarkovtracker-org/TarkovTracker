@@ -17,8 +17,12 @@ import type {
   GameEdition,
   HideoutStation,
   PrestigeLevel,
+  PrestigeStoryRequirement,
+  SkillRequirement,
   StoryChapter,
+  TarkovItem,
   Task,
+  TaskObjective,
 } from '@/types/tarkov';
 const MAX_PRESTIGE_LEVEL = 6;
 const PRESTIGE_PLAYER_LEVEL_REQUIREMENT = 47;
@@ -353,6 +357,316 @@ export const buildPrestigeResetData = (
   prestigeStartedAt: sanitizePrestigeStartedAt(startedAt),
   progressEpoch: getNextProgressEpoch(modeData),
 });
+type PrestigeRowContext = {
+  currentPlayerLevel: number;
+  modeProgress: UserProgressData;
+  prestigeId: string | null;
+  skillLevels: Record<string, number>;
+  stationLevels: Map<string, number>;
+  targetPrestigeLevel: number;
+};
+type PrestigeConditionRowBuilder = (
+  condition: TaskObjective,
+  context: PrestigeRowContext
+) => PrestigeRequirementRow | null;
+type PrestigeRequirementTask = { id: string; name: string; wikiLink?: string };
+type StoryProgress = UserProgressData['storyChapters'];
+const getLevelStatus = (currentLevel: number, requiredLevel: number): PrestigeRequirementStatus =>
+  currentLevel >= requiredLevel ? 'met' : 'unmet';
+const buildPrestigeWarningPayload = (context: PrestigeRowContext) => ({
+  prestigeId: context.prestigeId,
+  targetPrestigeLevel: context.targetPrestigeLevel,
+});
+const buildPlayerLevelRow = (
+  context: PrestigeRowContext,
+  requiredLevel: number,
+  source: PrestigeRequirementSource
+): PrestigeRequirementRow => ({
+  currentValue: context.currentPlayerLevel,
+  id: `player-level:${context.targetPrestigeLevel}`,
+  kind: 'playerLevel',
+  name: 'Level',
+  requiredValue: requiredLevel,
+  source,
+  status: getLevelStatus(context.currentPlayerLevel, requiredLevel),
+  targetPrestige: context.targetPrestigeLevel,
+  tracked: true,
+});
+const buildPlayerLevelConditionRow: PrestigeConditionRowBuilder = (condition, context) => {
+  const apiRequiredLevel = toSafeInteger(condition.playerLevel, 0);
+  if (apiRequiredLevel > 0) {
+    return buildPlayerLevelRow(context, apiRequiredLevel, 'tarkov.dev');
+  }
+  logger.warn(
+    '[Prestige] Missing player level requirement in prestige metadata, using wiki fallback',
+    buildPrestigeWarningPayload(context)
+  );
+  return buildPlayerLevelRow(context, PRESTIGE_PLAYER_LEVEL_REQUIREMENT, 'wiki');
+};
+const getConditionTaskRole = (task: PrestigeRequirementTask): PrestigeRequirementTaskRole => {
+  if (task.name === 'Collector') return 'collector';
+  if (isNewBeginningTask(task)) return 'newBeginning';
+  return 'task';
+};
+const buildTaskRow = (
+  context: PrestigeRowContext,
+  task: PrestigeRequirementTask,
+  source: PrestigeRequirementSource,
+  taskRole: PrestigeRequirementTaskRole
+): PrestigeRequirementRow => {
+  const isComplete = isTaskSuccessful(context.modeProgress, task.id);
+  return {
+    currentValue: isComplete ? 'complete' : 'incomplete',
+    href: task.wikiLink,
+    id: `task:${task.id}`,
+    kind: 'task',
+    name: task.name,
+    source,
+    status: isComplete ? 'met' : 'unmet',
+    targetPrestige: context.targetPrestigeLevel,
+    taskRole,
+    tracked: true,
+  };
+};
+const buildTaskConditionRow: PrestigeConditionRowBuilder = (condition, context) => {
+  if (!condition.task?.id) return null;
+  const task: PrestigeRequirementTask = {
+    id: condition.task.id,
+    name: condition.task.name || 'Task',
+    wikiLink: condition.task.wikiLink,
+  };
+  return buildTaskRow(context, task, 'tarkov.dev', getConditionTaskRole(task));
+};
+const getPrestigeSkillKey = (skillLevel: SkillRequirement): string => {
+  return getCanonicalSkillKey(skillLevel.name, skillLevel.skill?.id) || skillLevel.name;
+};
+const getCurrentSkillLevel = (context: PrestigeRowContext, skillKey: string): number => {
+  return context.skillLevels[skillKey] || 0;
+};
+const buildSkillConditionRow: PrestigeConditionRowBuilder = (condition, context) => {
+  const skillLevel = condition.skillLevel;
+  if (!skillLevel?.name) return null;
+  const requiredLevel = Math.max(0, skillLevel.level || 0);
+  const skillKey = getPrestigeSkillKey(skillLevel);
+  const currentLevel = getCurrentSkillLevel(context, skillKey);
+  return {
+    currentValue: currentLevel,
+    id: `skill:${skillKey}:${requiredLevel}`,
+    kind: 'skill',
+    name: skillLevel.name,
+    requiredValue: requiredLevel,
+    source: 'tarkov.dev',
+    status: getLevelStatus(currentLevel, requiredLevel),
+    targetPrestige: context.targetPrestigeLevel,
+    tracked: true,
+  };
+};
+const getCurrentStationLevel = (context: PrestigeRowContext, stationId: string): number => {
+  return context.stationLevels.get(stationId) ?? 0;
+};
+const buildHideoutStationConditionRow: PrestigeConditionRowBuilder = (condition, context) => {
+  const station = condition.hideoutStation;
+  if (!station?.id) return null;
+  const requiredLevel = Math.max(0, toSafeInteger(condition.stationLevel, 0));
+  const currentLevel = getCurrentStationLevel(context, station.id);
+  return {
+    currentValue: currentLevel,
+    id: `hideout:${station.id}:${requiredLevel}`,
+    kind: 'hideoutStation',
+    name: station.name || 'Hideout Station',
+    requiredValue: requiredLevel,
+    source: 'tarkov.dev',
+    status: getLevelStatus(currentLevel, requiredLevel),
+    targetPrestige: context.targetPrestigeLevel,
+    tracked: true,
+  };
+};
+// Item rows describe the first accepted item only.
+const getFirstConditionItem = (condition: TaskObjective): Partial<TarkovItem> => {
+  return condition.items?.[0] ?? {};
+};
+const buildItemConditionRow: PrestigeConditionRowBuilder = (condition, context) => {
+  const item = getFirstConditionItem(condition);
+  const itemName = item.name || 'Item';
+  const count = condition.count || 0;
+  return {
+    currentValue: null,
+    href: item.wikiLink,
+    id: `item:${itemName}:${count}`,
+    kind: 'item',
+    name: itemName,
+    requiredValue: count,
+    source: 'tarkov.dev',
+    status: 'manual',
+    targetPrestige: context.targetPrestigeLevel,
+    tracked: false,
+  };
+};
+const CONDITION_ROW_BUILDERS = new Map<string, PrestigeConditionRowBuilder>([
+  ['playerLevel', buildPlayerLevelConditionRow],
+  ['taskStatus', buildTaskConditionRow],
+  ['skill', buildSkillConditionRow],
+  ['hideoutStation', buildHideoutStationConditionRow],
+]);
+const getConditionRowBuilder = (type?: string): PrestigeConditionRowBuilder | undefined => {
+  if (!type) return undefined;
+  if (PRESTIGE_ITEM_CONDITION_TYPES.has(type)) return buildItemConditionRow;
+  return CONDITION_ROW_BUILDERS.get(type);
+};
+const buildConditionRows = (
+  conditions: TaskObjective[],
+  context: PrestigeRowContext
+): PrestigeRequirementRow[] => {
+  const rows: PrestigeRequirementRow[] = [];
+  for (const condition of conditions) {
+    const row = getConditionRowBuilder(condition.type)?.(condition, context);
+    if (row) rows.push(row);
+  }
+  return rows;
+};
+const buildFallbackPlayerLevelRows = (
+  context: PrestigeRowContext,
+  hasPlayerLevelRequirement: boolean
+): PrestigeRequirementRow[] => {
+  if (hasPlayerLevelRequirement) return [];
+  logger.warn(
+    '[Prestige] Prestige metadata missing player level condition, using wiki fallback',
+    buildPrestigeWarningPayload(context)
+  );
+  return [buildPlayerLevelRow(context, PRESTIGE_PLAYER_LEVEL_REQUIREMENT, 'wiki')];
+};
+const buildOverlayNewBeginningRows = (
+  tasks: Task[],
+  context: PrestigeRowContext,
+  hasNewBeginningRequirement: boolean
+): PrestigeRequirementRow[] => {
+  if (hasNewBeginningRequirement) return [];
+  const newBeginningTask = findNewBeginningTaskForPrestige(tasks, context.targetPrestigeLevel);
+  if (!newBeginningTask) return [];
+  const task: PrestigeRequirementTask = {
+    id: newBeginningTask.id,
+    name: newBeginningTask.name || 'New Beginning',
+    wikiLink: newBeginningTask.wikiLink,
+  };
+  return [buildTaskRow(context, task, 'overlay', 'newBeginning')];
+};
+const findStoryRequirementProgress = (
+  requirement: PrestigeStoryRequirement,
+  storyProgress: StoryProgress
+): { complete?: boolean } | undefined => {
+  const chapterProgress = storyProgress[requirement.storyChapter];
+  if (requirement.type !== 'storyObjectiveStatus') return chapterProgress;
+  return chapterProgress?.objectives?.[requirement.objective ?? ''];
+};
+const isStoryRequirementComplete = (
+  requirement: PrestigeStoryRequirement,
+  storyProgress: StoryProgress
+): boolean => {
+  if (requirement.unresolved === true) return false;
+  return findStoryRequirementProgress(requirement, storyProgress)?.complete === true;
+};
+const getStoryRequirementName = (
+  requirement: PrestigeStoryRequirement,
+  chapter: StoryChapter | undefined
+): string => {
+  return requirement.name || chapter?.name || requirement.storyChapter;
+};
+const getStoryRequirementId = (requirement: PrestigeStoryRequirement): string => {
+  return `story:${requirement.storyChapter}:${requirement.objective ?? 'chapter'}`;
+};
+const buildStoryRequirementRow = (
+  requirement: PrestigeStoryRequirement,
+  chapter: StoryChapter | undefined,
+  isComplete: boolean,
+  context: PrestigeRowContext
+): PrestigeRequirementRow => ({
+  currentValue: isComplete ? 'complete' : 'incomplete',
+  href: chapter?.wikiLink,
+  id: getStoryRequirementId(requirement),
+  kind: 'storyChapter',
+  name: getStoryRequirementName(requirement, chapter),
+  source: 'overlay',
+  status: isComplete ? 'met' : 'unmet',
+  targetPrestige: context.targetPrestigeLevel,
+  tracked: true,
+});
+const buildStoryRequirementRows = (
+  prestige: PrestigeLevel | undefined,
+  options: BuildPrestigeRequirementRowsOptions,
+  context: PrestigeRowContext
+): PrestigeRequirementRow[] => {
+  const requirements = prestige?.storyRequirements ?? [];
+  if (requirements.length === 0) return [];
+  const storyProgress = effectiveStoryProgress(
+    options.modeProgress.storyChapters,
+    options.storyChapters
+  );
+  return requirements.map((requirement) => {
+    const chapter = options.storyChapters.find((entry) => entry.id === requirement.storyChapter);
+    const isComplete = isStoryRequirementComplete(requirement, storyProgress);
+    return buildStoryRequirementRow(requirement, chapter, isComplete, context);
+  });
+};
+const getManualItemNames = (
+  prestige: PrestigeLevel | undefined,
+  targetPrestigeLevel: number
+): string[] => {
+  // Manual item rules only cover prestige payloads that predate overlay story requirements.
+  if (prestige?.storyRequirements !== undefined) return [];
+  return PRESTIGE_MANUAL_ITEM_RULES[targetPrestigeLevel] ?? [];
+};
+const buildManualItemRows = (
+  prestige: PrestigeLevel | undefined,
+  context: PrestigeRowContext
+): PrestigeRequirementRow[] => {
+  return getManualItemNames(prestige, context.targetPrestigeLevel).map(
+    (itemName): PrestigeRequirementRow => ({
+      currentValue: null,
+      id: `manual-item:${context.targetPrestigeLevel}:${itemName}`,
+      kind: 'item',
+      name: itemName,
+      requiredValue: 1,
+      source: 'wiki',
+      status: 'manual',
+      targetPrestige: context.targetPrestigeLevel,
+      tracked: false,
+    })
+  );
+};
+const keepFirstRowPerId = (rows: PrestigeRequirementRow[]): PrestigeRequirementRow[] => {
+  const rowIds = new Set<string>();
+  return rows.filter((row) => {
+    if (rowIds.has(row.id)) return false;
+    rowIds.add(row.id);
+    return true;
+  });
+};
+const withItemLabel = (row: PrestigeRequirementRow): PrestigeRequirementRow => {
+  if (row.kind !== 'item') return row;
+  return {
+    ...row,
+    name: buildItemLabel(
+      typeof row.requiredValue === 'number' ? row.requiredValue : undefined,
+      row.name
+    ),
+  };
+};
+const buildPrestigeRowContext = (
+  options: BuildPrestigeRequirementRowsOptions,
+  prestige: PrestigeLevel | undefined,
+  targetPrestigeLevel: number
+): PrestigeRowContext => ({
+  currentPlayerLevel: options.modeProgress.level ?? 1,
+  modeProgress: options.modeProgress,
+  prestigeId: prestige?.id ?? null,
+  skillLevels: buildModeSkillLevels(options.modeProgress, options.tasks),
+  stationLevels: buildHideoutStationLevels(
+    options.hideoutStations,
+    options.modeProgress.hideoutModules,
+    options.edition
+  ),
+  targetPrestigeLevel,
+});
 export const buildPrestigeRequirementRows = (
   options: BuildPrestigeRequirementRowsOptions
 ): PrestigeRequirementRow[] => {
@@ -361,221 +675,19 @@ export const buildPrestigeRequirementRows = (
   const prestige = options.prestigeLevels.find(
     (entry) => entry.prestigeLevel === targetPrestigeLevel
   );
-  const skillLevels = buildModeSkillLevels(options.modeProgress, options.tasks);
-  const stationLevels = buildHideoutStationLevels(
-    options.hideoutStations,
-    options.modeProgress.hideoutModules,
-    options.edition
-  );
-  const currentPlayerLevel = options.modeProgress.level ?? 1;
-  const rows: PrestigeRequirementRow[] = [];
-  const rowIds = new Set<string>();
-  let hasNewBeginningRequirement = false;
-  let hasPlayerLevelRequirement = false;
-  const pushRow = (row: PrestigeRequirementRow) => {
-    if (rowIds.has(row.id)) return;
-    rowIds.add(row.id);
-    rows.push(row);
-  };
-  for (const condition of prestige?.conditions || []) {
-    if (condition.type === 'playerLevel') {
-      const apiRequiredLevel = toSafeInteger(condition.playerLevel, 0);
-      const requiredLevel =
-        apiRequiredLevel > 0 ? apiRequiredLevel : PRESTIGE_PLAYER_LEVEL_REQUIREMENT;
-      hasPlayerLevelRequirement = true;
-      if (apiRequiredLevel <= 0) {
-        logger.warn(
-          '[Prestige] Missing player level requirement in prestige metadata, using wiki fallback',
-          {
-            prestigeId: prestige?.id ?? null,
-            targetPrestigeLevel,
-          }
-        );
-      }
-      pushRow({
-        currentValue: currentPlayerLevel,
-        id: `player-level:${targetPrestigeLevel}`,
-        kind: 'playerLevel',
-        name: 'Level',
-        requiredValue: requiredLevel,
-        source: apiRequiredLevel > 0 ? 'tarkov.dev' : 'wiki',
-        status: currentPlayerLevel >= requiredLevel ? 'met' : 'unmet',
-        targetPrestige: targetPrestigeLevel,
-        tracked: true,
-      });
-      continue;
-    }
-    if (condition.type === 'taskStatus' && condition.task?.id) {
-      const taskName = condition.task.name || 'Task';
-      const taskRole: PrestigeRequirementTaskRole =
-        taskName === 'Collector'
-          ? 'collector'
-          : isNewBeginningTask({
-                id: condition.task.id,
-                name: taskName,
-                wikiLink: condition.task.wikiLink,
-              })
-            ? 'newBeginning'
-            : 'task';
-      if (taskRole === 'newBeginning') {
-        hasNewBeginningRequirement = true;
-      }
-      pushRow({
-        currentValue: isTaskSuccessful(options.modeProgress, condition.task.id)
-          ? 'complete'
-          : 'incomplete',
-        href: condition.task.wikiLink,
-        id: `task:${condition.task.id}`,
-        kind: 'task',
-        name: taskName,
-        source: 'tarkov.dev',
-        status: isTaskSuccessful(options.modeProgress, condition.task.id) ? 'met' : 'unmet',
-        targetPrestige: targetPrestigeLevel,
-        taskRole,
-        tracked: true,
-      });
-      continue;
-    }
-    if (condition.type === 'skill' && condition.skillLevel?.name) {
-      const skillName = condition.skillLevel.name;
-      const requiredLevel = Math.max(0, condition.skillLevel.level || 0);
-      const skillKey = getCanonicalSkillKey(skillName, condition.skillLevel.skill?.id) || skillName;
-      const currentLevel = skillLevels[skillKey] || 0;
-      pushRow({
-        currentValue: currentLevel,
-        id: `skill:${skillKey}:${requiredLevel}`,
-        kind: 'skill',
-        name: skillName,
-        requiredValue: requiredLevel,
-        source: 'tarkov.dev',
-        status: currentLevel >= requiredLevel ? 'met' : 'unmet',
-        targetPrestige: targetPrestigeLevel,
-        tracked: true,
-      });
-      continue;
-    }
-    if (condition.type === 'hideoutStation' && condition.hideoutStation?.id) {
-      const stationId = condition.hideoutStation.id;
-      const requiredLevel = Math.max(0, toSafeInteger(condition.stationLevel, 0));
-      const currentLevel = stationLevels.get(stationId) ?? 0;
-      pushRow({
-        currentValue: currentLevel,
-        id: `hideout:${stationId}:${requiredLevel}`,
-        kind: 'hideoutStation',
-        name: condition.hideoutStation.name || 'Hideout Station',
-        requiredValue: requiredLevel,
-        source: 'tarkov.dev',
-        status: currentLevel >= requiredLevel ? 'met' : 'unmet',
-        targetPrestige: targetPrestigeLevel,
-        tracked: true,
-      });
-      continue;
-    }
-    if (condition.type && PRESTIGE_ITEM_CONDITION_TYPES.has(condition.type)) {
-      const itemName = condition.items?.[0]?.name || 'Item';
-      pushRow({
-        currentValue: null,
-        href: condition.items?.[0]?.wikiLink,
-        id: `item:${itemName}:${condition.count || 0}`,
-        kind: 'item',
-        name: itemName,
-        requiredValue: condition.count || 0,
-        source: 'tarkov.dev',
-        status: 'manual',
-        targetPrestige: targetPrestigeLevel,
-        tracked: false,
-      });
-    }
-  }
-  if (!hasPlayerLevelRequirement) {
-    logger.warn(
-      '[Prestige] Prestige metadata missing player level condition, using wiki fallback',
-      {
-        prestigeId: prestige?.id ?? null,
-        targetPrestigeLevel,
-      }
-    );
-    pushRow({
-      currentValue: currentPlayerLevel,
-      id: `player-level:${targetPrestigeLevel}`,
-      kind: 'playerLevel',
-      name: 'Level',
-      requiredValue: PRESTIGE_PLAYER_LEVEL_REQUIREMENT,
-      source: 'wiki',
-      status: currentPlayerLevel >= PRESTIGE_PLAYER_LEVEL_REQUIREMENT ? 'met' : 'unmet',
-      targetPrestige: targetPrestigeLevel,
-      tracked: true,
-    });
-  }
-  if (!hasNewBeginningRequirement) {
-    const newBeginningTask = findNewBeginningTaskForPrestige(options.tasks, targetPrestigeLevel);
-    if (newBeginningTask) {
-      pushRow({
-        currentValue: isTaskSuccessful(options.modeProgress, newBeginningTask.id)
-          ? 'complete'
-          : 'incomplete',
-        href: newBeginningTask.wikiLink,
-        id: `task:${newBeginningTask.id}`,
-        kind: 'task',
-        name: newBeginningTask.name || 'New Beginning',
-        source: 'overlay',
-        status: isTaskSuccessful(options.modeProgress, newBeginningTask.id) ? 'met' : 'unmet',
-        targetPrestige: targetPrestigeLevel,
-        taskRole: 'newBeginning',
-        tracked: true,
-      });
-    }
-  }
-  for (const requirement of prestige?.storyRequirements ?? []) {
-    const chapter = options.storyChapters.find(
-      (chapter) => chapter.id === requirement.storyChapter
-    );
-    const chapterProgress = effectiveStoryProgress(
-      options.modeProgress.storyChapters,
-      options.storyChapters
-    )[requirement.storyChapter];
-    const progress =
-      requirement.type === 'storyObjectiveStatus'
-        ? chapterProgress?.objectives?.[requirement.objective ?? '']
-        : chapterProgress;
-    const isComplete = requirement.unresolved !== true && progress?.complete === true;
-    pushRow({
-      currentValue: isComplete ? 'complete' : 'incomplete',
-      href: chapter?.wikiLink,
-      id: `story:${requirement.storyChapter}:${requirement.objective ?? 'chapter'}`,
-      kind: 'storyChapter',
-      name: requirement.name || chapter?.name || requirement.storyChapter,
-      source: 'overlay',
-      status: isComplete ? 'met' : 'unmet',
-      targetPrestige: targetPrestigeLevel,
-      tracked: true,
-    });
-  }
-  for (const itemName of (prestige?.storyRequirements === undefined
-    ? PRESTIGE_MANUAL_ITEM_RULES[targetPrestigeLevel]
-    : []) || []) {
-    pushRow({
-      currentValue: null,
-      id: `manual-item:${targetPrestigeLevel}:${itemName}`,
-      kind: 'item',
-      name: itemName,
-      requiredValue: 1,
-      source: 'wiki',
-      status: 'manual',
-      targetPrestige: targetPrestigeLevel,
-      tracked: false,
-    });
-  }
-  return sortPrestigeRequirementRows(rows).map((row) => {
-    if (row.kind !== 'item') return row;
-    return {
-      ...row,
-      name: buildItemLabel(
-        typeof row.requiredValue === 'number' ? row.requiredValue : undefined,
-        row.name
-      ),
-    };
-  });
+  const context = buildPrestigeRowContext(options, prestige, targetPrestigeLevel);
+  const conditionRows = buildConditionRows(prestige?.conditions || [], context);
+  // Read the flags before de-duplication so a repeated condition still counts.
+  const hasPlayerLevelRequirement = conditionRows.some((row) => row.kind === 'playerLevel');
+  const hasNewBeginningRequirement = conditionRows.some((row) => row.taskRole === 'newBeginning');
+  const rows = keepFirstRowPerId([
+    ...conditionRows,
+    ...buildFallbackPlayerLevelRows(context, hasPlayerLevelRequirement),
+    ...buildOverlayNewBeginningRows(options.tasks, context, hasNewBeginningRequirement),
+    ...buildStoryRequirementRows(prestige, options, context),
+    ...buildManualItemRows(prestige, context),
+  ]);
+  return sortPrestigeRequirementRows(rows).map(withItemLabel);
 };
 export const summarizePrestigeRequirementRows = (
   rows: PrestigeRequirementRow[]
