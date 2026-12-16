@@ -12,6 +12,7 @@ import {
   type SharedCacheHandle,
 } from '@/server/utils/sharedEdgeStore';
 import { logSharedStoreFailure } from '@/server/utils/sharedStoreFailureLogger';
+import { lookupSupabaseAuthUser, normalizeAuthSupabaseUrl } from '@/server/utils/supabaseAuthUser';
 import { toPositiveInteger } from '@/server/utils/tarkovAccessConfig';
 import { isGameMode, type GameMode } from '@/utils/constants';
 import { isUuid } from '@/utils/uuid';
@@ -133,15 +134,10 @@ export default defineEventHandler(async (event) => {
   setResponseHeader(event, 'Cache-Control', 'no-store, max-age=0');
   setResponseHeader(event, 'Vary', 'Authorization');
   const config = useRuntimeConfig(event);
-  const supabaseUrl = config.supabaseUrl;
+  const supabaseUrl = normalizeAuthSupabaseUrl(config.supabaseUrl);
   const supabaseServiceKey = config.supabaseServiceKey;
   const supabaseAnonKey = config.supabaseAnonKey;
-  if (
-    typeof supabaseUrl !== 'string' ||
-    !supabaseUrl ||
-    typeof supabaseAnonKey !== 'string' ||
-    !supabaseAnonKey
-  ) {
+  if (!supabaseUrl || typeof supabaseAnonKey !== 'string' || !supabaseAnonKey) {
     throw createError({
       statusCode: 500,
       statusMessage: 'Service configuration error',
@@ -191,25 +187,14 @@ export default defineEventHandler(async (event) => {
     if (!authHeader || !authHeader.startsWith('Bearer ')) {
       throw createError({ statusCode: 401, statusMessage: 'Missing auth token' });
     }
-    const authResp = await fetchWithTimeout(
-      `${supabaseUrl}/auth/v1/user`,
-      {
-        headers: {
-          Authorization: authHeader,
-          apikey: supabaseAnonKey,
-        },
-      },
-      REST_FETCH_TIMEOUT_MS,
-      'Timed out while validating auth token'
-    );
-    if (!authResp.ok) {
-      throw createError({ statusCode: 401, statusMessage: 'Invalid token' });
-    }
-    const user = (await authResp.json()) as { id: string };
-    userId = user.id;
-  }
-  if (!userId) {
-    throw createError({ statusCode: 401, statusMessage: 'Invalid token' });
+    const lookup = await lookupSupabaseAuthUser({
+      authHeader,
+      supabaseAnonKey,
+      supabaseUrl,
+      timeoutMessage: 'Timed out while validating auth token',
+      timeoutMs: REST_FETCH_TIMEOUT_MS,
+    });
+    userId = lookup.userId;
   }
   if (!isUuid(userId)) {
     throw createError({ statusCode: 401, statusMessage: 'Invalid token' });

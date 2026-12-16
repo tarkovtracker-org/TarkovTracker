@@ -11,7 +11,6 @@ import {
   type H3Event,
   setResponseHeader,
 } from 'h3';
-import { normalizeSupabaseUrl } from '@/server/utils/adminSupabase';
 import { fetchWithTimeout, isAbortError } from '@/server/utils/fetchWithTimeout';
 import { resolveGameModeSeason } from '@/server/utils/gameModeSeason';
 import { createLogger } from '@/server/utils/logger';
@@ -37,6 +36,7 @@ import {
   withSharedProfileSupporterBadge,
 } from '@/server/utils/sharedProfileSupporterBadge';
 import { logSharedStoreFailure } from '@/server/utils/sharedStoreFailureLogger';
+import { lookupSupabaseAuthUser, normalizeAuthSupabaseUrl } from '@/server/utils/supabaseAuthUser';
 import { fetchTarkovJsonEndpoint, type JsonTasksPayload } from '@/server/utils/tarkov-json';
 import { toPositiveInteger } from '@/server/utils/tarkovAccessConfig';
 import { sanitizeAchievements } from '@/utils/achievementProgress';
@@ -524,23 +524,18 @@ const resolveRequesterUserId = async (
     return null;
   }
   try {
-    const authResponse = await fetchWithTimeout(
-      `${supabaseUrl}/auth/v1/user`,
-      {
-        headers: {
-          Authorization: authHeader,
-          apikey: supabaseAnonKey,
-        },
-      },
-      REST_FETCH_TIMEOUT_MS,
-      'Timed out while validating shared profile access'
-    );
-    if (!authResponse.ok) {
-      logger.warn('Auth validation returned non-OK status', { status: authResponse.status });
+    const lookup = await lookupSupabaseAuthUser({
+      authHeader,
+      supabaseAnonKey,
+      supabaseUrl,
+      timeoutMessage: 'Timed out while validating shared profile access',
+      timeoutMs: REST_FETCH_TIMEOUT_MS,
+    });
+    if (!lookup.ok) {
+      logger.warn('Auth validation returned non-OK status', { status: lookup.status });
       return null;
     }
-    const user = (await authResponse.json()) as { id?: string };
-    return isUuid(user.id) ? user.id : null;
+    return lookup.userId;
   } catch (error) {
     if (
       typeof error === 'object' &&
@@ -687,7 +682,7 @@ const readProfileRuntime = (event: H3Event) => {
   const typedConfig = useRuntimeConfig(event) as ReturnType<typeof useRuntimeConfig> &
     ApiProtectionConfig;
   const { supabaseAnonKey } = typedConfig;
-  const supabaseUrl = normalizeSupabaseUrl(typedConfig.supabaseUrl);
+  const supabaseUrl = normalizeAuthSupabaseUrl(typedConfig.supabaseUrl);
   const supabaseServiceKey =
     typeof typedConfig.supabaseServiceKey === 'string' ? typedConfig.supabaseServiceKey : '';
   if (
