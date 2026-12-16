@@ -29,6 +29,7 @@ import {
   hasRecordedTaskPlaceholders,
   projectRecordedTaskProgress,
 } from '@/utils/taskIdentityReadModel';
+import { isUuid } from '@/utils/uuid';
 import type { MemberProfile, TeamGetters, TeamState } from '@/types/tarkov';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Store } from 'pinia';
@@ -96,14 +97,10 @@ const logTeammateModeProgressHydrationFailure = (error: unknown, teammateId: str
     teammateId,
   });
 };
-const TEAM_MEMBER_ID_PATTERN =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 export const buildMemberProgressFilter = (
   members: string[] | null | undefined
 ): string | undefined => {
-  const memberIds = Array.from(
-    new Set((members ?? []).filter((member) => TEAM_MEMBER_ID_PATTERN.test(member)))
-  );
+  const memberIds = Array.from(new Set((members ?? []).filter(isUuid)));
   return memberIds.length > 0 ? `user_id=in.(${memberIds.join(',')})` : undefined;
 };
 export type TeammateIdentity = {
