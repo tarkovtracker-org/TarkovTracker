@@ -212,44 +212,48 @@ const setCachedProfile = async (
     logSharedStoreFailure(logger, 'Shared profile cache operation failed')
   );
 };
-const resolveRequesterUserId = async (
-  authHeader: string | undefined,
-  supabaseAnonKey: string,
-  supabaseUrl: string | null | undefined
+const hasBearerAuth = (authHeader: string | undefined): authHeader is string =>
+  authHeader?.startsWith('Bearer ') === true;
+const hasSupabaseUrl = (supabaseUrl: string | null | undefined): supabaseUrl is string =>
+  typeof supabaseUrl === 'string' && supabaseUrl.trim().length > 0;
+const isGatewayTimeoutError = (error: unknown): boolean =>
+  typeof error === 'object' &&
+  error !== null &&
+  'statusCode' in error &&
+  (error as { statusCode?: unknown }).statusCode === 504;
+const lookupRequesterUserId = async (
+  request: Parameters<typeof lookupSupabaseAuthUser>[0]
 ): Promise<string | null> => {
-  if (
-    !authHeader ||
-    !authHeader.startsWith('Bearer ') ||
-    typeof supabaseUrl !== 'string' ||
-    supabaseUrl.trim().length === 0
-  ) {
-    return null;
-  }
   try {
-    const lookup = await lookupSupabaseAuthUser({
-      authHeader,
-      supabaseAnonKey,
-      supabaseUrl,
-      timeoutMessage: 'Timed out while validating shared profile access',
-      timeoutMs: REST_FETCH_TIMEOUT_MS,
-    });
+    const lookup = await lookupSupabaseAuthUser(request);
     if (!lookup.ok) {
       logger.warn('Auth validation returned non-OK status', { status: lookup.status });
       return null;
     }
     return lookup.userId;
   } catch (error) {
-    if (
-      typeof error === 'object' &&
-      error !== null &&
-      'statusCode' in error &&
-      (error as { statusCode?: unknown }).statusCode === 504
-    ) {
+    if (isGatewayTimeoutError(error)) {
       throw error;
     }
     logger.warn('Failed to resolve requester auth context', error);
     return null;
   }
+};
+const resolveRequesterUserId = async (
+  authHeader: string | undefined,
+  supabaseAnonKey: string,
+  supabaseUrl: string | null | undefined
+): Promise<string | null> => {
+  if (!hasBearerAuth(authHeader) || !hasSupabaseUrl(supabaseUrl)) {
+    return null;
+  }
+  return lookupRequesterUserId({
+    authHeader,
+    supabaseAnonKey,
+    supabaseUrl,
+    timeoutMessage: 'Timed out while validating shared profile access',
+    timeoutMs: REST_FETCH_TIMEOUT_MS,
+  });
 };
 const createProfileRateGuard = (cache: SharedCacheHandle, limit: number) => async (key: string) => {
   if (isTestEnvironment) return;
