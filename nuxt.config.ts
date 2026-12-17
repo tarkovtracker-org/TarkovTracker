@@ -164,7 +164,7 @@ export default defineNuxtConfig({
     // Tarkov data browser-clearance handoff (app/server/utils/tarkovAccessConfig.ts):
     // disabled by default. The secret and the exact hostname allowlist are per-deployment
     // settings — keep them in the Pages env/dashboard, never commit them. See
-    // .env.example and wrangler.toml for the commented deployment wiring.
+    // .env.example for deployment settings.
     tarkovAccessSecretKey: (process.env.NUXT_TARKOV_ACCESS_SECRET_KEY ?? '').trim(),
     tarkovAccessExpectedHostnames: (process.env.NUXT_TARKOV_ACCESS_EXPECTED_HOSTNAMES ?? '').trim(),
     tarkovVerifyRateLimitPerMinute:

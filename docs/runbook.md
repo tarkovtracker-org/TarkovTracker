@@ -7,7 +7,7 @@ Naming: `NUXT_*` = Nuxt private (server-only), `NUXT_PUBLIC_*` = Nuxt public (br
 
 **Nuxt app (Cloudflare Pages):** see the canonical map for `SUPABASE_URL`, `SUPABASE_ANON_KEY`,
 `NUXT_SUPABASE_SERVICE_KEY`, `APP_URL`, `API_ALLOWED_HOSTS`, and `API_TRUST_PROXY`. Plaintext
-`[vars]` stay in `wrangler.toml`; encrypted secrets stay in the Pages dashboard. Previews use
+variables stay in `wrangler.toml`; encrypted secrets stay in the Pages dashboard. Previews use
 `CF_PAGES_URL`. Forwarded headers are trusted only when `API_TRUST_PROXY=true` or `NITRO_PRESET`
 is explicitly set to a `cloudflare*` preset.
 
@@ -18,12 +18,12 @@ See the canonical map for `STRIPE_SECRET_KEY` and the nine `STRIPE_PRICE_*` IDs 
 
 When changing prices for new signups, create replacement recurring Prices on the existing Stripe
 products and set the `tarkovtracker_supporter_tier` metadata on each new Price to `scav`, `timmy`, or
-`chad`. Update the checkout IDs in both Pages configurations in `wrangler.toml` and match the prices
+`chad`. Update the checkout IDs in `[env.production.vars]` in `wrangler.toml` and match the prices
 shown on the supporter page. Keep the original Prices available for existing subscriptions and leave
 those subscriptions on their current Prices.
 
 Prepare a Stripe Customer Portal configuration that offers the same prices as Checkout for voluntary
-plan switches. Set `STRIPE_PORTAL_CONFIGURATION_ID` in both Pages configurations alongside the new
+plan switches. Set `STRIPE_PORTAL_CONFIGURATION_ID` in `[env.production.vars]` alongside the new
 Checkout IDs so the site switches both together. Keep the current live portal configuration in use
 while preparing its replacement. An existing subscription stays on its current Price until the
 supporter chooses a different plan.

@@ -1,4 +1,4 @@
-# Cloudflare Pages/Workers compatibility settings
+# Cloudflare Pages. Keep encrypted secrets in the Pages dashboard.
 name = "tarkovtracker"
 compatibility_date = "2026-01-09"
 compatibility_flags = ["nodejs_compat"]
@@ -7,71 +7,22 @@ pages_build_output_dir = "dist"
 [placement]
 mode = "smart"
 
-# Atomic, globally-consistent rate limiter shared with the api-gateway Worker.
-# The ApiGatewayRateLimiter Durable Object class is owned and deployed by
-# TarkovTracker-API; Pages binds to api-gateway by script_name (Pages cannot define a
-# DO class itself). When this binding is absent the rate limiter degrades to a
-# best-effort Cache API + in-memory path. durable_objects is a non-inheritable
-# key; it is deliberately not repeated under [env.preview] so anonymous previews
-# never bind to the production limiter.
+# Local development. The api-gateway Worker owns the shared rate limiter.
 [[durable_objects.bindings]]
 name = "API_GATEWAY_LIMITER"
 class_name = "ApiGatewayRateLimiter"
 script_name = "api-gateway"
 
-# Private aggregate-only collector. Deploy it before deploying this Pages binding.
-# Production-only: neither root/local nor anonymous previews receive this binding.
-[[env.production.services]]
-binding = "PROGRESS_DIAGNOSTICS"
-service = "tarkovtracker-progress-diagnostics"
-
-# The precompute workflow publishes catalog snapshots, task imports and the
-# overlay manifest here. Only neutral catalog routes can fall back to a
-# per-colo Cache API snapshot. Without KV, tasks-import and overlay-status
-# return 503.
-# kv_namespaces is non-inheritable; [env.preview] binds an isolated namespace
-# so previews cannot read or depend on the production namespace.
-# The same ID must be set as the TARKOV_DATA_KV_NAMESPACE_ID repository
-# variable so the Actions precompute writes where Pages reads.
+# Keep this ID in sync with the TARKOV_DATA_KV_NAMESPACE_ID repository variable.
 [[kv_namespaces]]
 binding = "TARKOV_DATA"
 id = "6034d8d7b7534946bf04110c33ac3b88"
 
-[vars]
-NODE_ENV = "production"
-APP_URL = "https://tarkovtracker.org"
-GA_MEASUREMENT_ID = "G-T1EESKHZPE"
-CLARITY_PROJECT_ID = "qw2qze9js7"
-# Browser log forwarding is intentionally opt-in; configure an external sink or
-# protect /api/logs/client with an edge rate-limit rule before setting this.
-NUXT_PUBLIC_CLIENT_LOG_SINK_URL = ""
-NUXT_PUBLIC_PROGRESS_DIAGNOSTIC_SINK_URL = ""
-SUPABASE_URL = "https://knptqelvsodccnoehmbj.supabase.co"
-SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImtucHRxZWx2c29kY2Nub2VobWJqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjM0NTQ2OTMsImV4cCI6MjA3OTAzMDY5M30.jnlspZYu4J7i7bKfJ0p7j5R_r0YmvJj0ph5uw3XUPeY"
-NUXT_PUBLIC_TURNSTILE_SITE_KEY = "0x4AAAAAAEDQJTvapp0PUVaO"
-# Tarkov data browser-clearance gate (Cloudflare Turnstile + WAF). Deliberately unset:
-# the public flag defaults off. With any strict key missing POST
-# /api/security/tarkov-verify answers 503. The widget must bind action
-# `tarkov_data_access` to the exact hostnames configured in
-# NUXT_TARKOV_ACCESS_EXPECTED_HOSTNAMES; the secret (NUXT_TARKOV_ACCESS_SECRET_KEY) is a
-# Pages dashboard secret — see .env.example, never a committed var.
-# NUXT_PUBLIC_TARKOV_ACCESS_ENABLED = "true"
-# NUXT_PUBLIC_TARKOV_ACCESS_SITE_KEY = "0x..."
-# NUXT_TARKOV_ACCESS_EXPECTED_HOSTNAMES = "tarkovtracker.org,www.tarkovtracker.org"
-# NUXT_TARKOV_VERIFY_RATE_LIMIT_PER_MINUTE = "10"
-STRIPE_PORTAL_CONFIGURATION_ID = "bpc_1UiffMLaRBke56G2rSnDmx4I"
-STRIPE_PRICE_SCAV_MONTHLY = "price_1Ta2niLaRBke56G2jQ8EOt7X"
-STRIPE_PRICE_SCAV_6MONTH = "price_1UifVtLaRBke56G2o7ZF4bv0"
-STRIPE_PRICE_SCAV_YEARLY = "price_1UifW2LaRBke56G2SRlieOBu"
-STRIPE_PRICE_TIMMY_MONTHLY = "price_1Ta2nkLaRBke56G2LK86uoAO"
-STRIPE_PRICE_TIMMY_6MONTH = "price_1UifW6LaRBke56G2A8Zvwd7w"
-STRIPE_PRICE_TIMMY_YEARLY = "price_1UifW9LaRBke56G22PXjRflx"
-STRIPE_PRICE_CHAD_MONTHLY = "price_1Ta2nnLaRBke56G2H3t2r2rz"
-STRIPE_PRICE_CHAD_6MONTH = "price_1UifWBLaRBke56G2XCh1B2qR"
-STRIPE_PRICE_CHAD_YEARLY = "price_1UifWELaRBke56G22B04dAOO"
+# Production must redeclare non-inheritable bindings. Deploy the collector first.
+[[env.production.services]]
+binding = "PROGRESS_DIAGNOSTICS"
+service = "tarkovtracker-progress-diagnostics"
 
-# Pages overrides replace all non-inheritable keys together. Keep these identical
-# to the root defaults except the verified production diagnostic sink.
 [[env.production.durable_objects.bindings]]
 name = "API_GATEWAY_LIMITER"
 class_name = "ApiGatewayRateLimiter"
@@ -84,13 +35,19 @@ id = "6034d8d7b7534946bf04110c33ac3b88"
 [env.production.vars]
 NODE_ENV = "production"
 APP_URL = "https://tarkovtracker.org"
+
+# Analytics and diagnostics. Rate-limit /api/logs/client before enabling it.
 GA_MEASUREMENT_ID = "G-T1EESKHZPE"
 CLARITY_PROJECT_ID = "qw2qze9js7"
 NUXT_PUBLIC_CLIENT_LOG_SINK_URL = ""
 NUXT_PUBLIC_PROGRESS_DIAGNOSTIC_SINK_URL = "/api/logs/progress"
+
+# Authentication
 SUPABASE_URL = "https://knptqelvsodccnoehmbj.supabase.co"
 SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImtucHRxZWx2c29kY2Nub2VobWJqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjM0NTQ2OTMsImV4cCI6MjA3OTAzMDY5M30.jnlspZYu4J7i7bKfJ0p7j5R_r0YmvJj0ph5uw3XUPeY"
 NUXT_PUBLIC_TURNSTILE_SITE_KEY = "0x4AAAAAAEDQJTvapp0PUVaO"
+
+# Stripe
 STRIPE_PORTAL_CONFIGURATION_ID = "bpc_1UiffMLaRBke56G2rSnDmx4I"
 STRIPE_PRICE_SCAV_MONTHLY = "price_1Ta2niLaRBke56G2jQ8EOt7X"
 STRIPE_PRICE_SCAV_6MONTH = "price_1UifVtLaRBke56G2o7ZF4bv0"
@@ -102,22 +59,8 @@ STRIPE_PRICE_CHAD_MONTHLY = "price_1Ta2nnLaRBke56G2H3t2r2rz"
 STRIPE_PRICE_CHAD_6MONTH = "price_1UifWBLaRBke56G2XCh1B2qR"
 STRIPE_PRICE_CHAD_YEARLY = "price_1UifWELaRBke56G22B04dAOO"
 
-# Preview deployments are isolated and anonymous. GitHub Actions (the trusted preview controller
-# in .github/workflows/preview.yml) uploads validated builds here with this configuration.
-# vars is non-inheritable, so keys are repeated. APP_URL is present but empty: the Actions build
-# sets the controlled preview branch alias explicitly, and the application derives per-deployment
-# host trust from it. Supabase, analytics, Turnstile, Stripe prices, and log forwarding are
-# deliberately empty so previews never carry production identifiers; the application's offline
-# Supabase fallback activates on `pages.dev` hostnames. Preview KV contains only public game-data
-# snapshots and is separate from production; it requires an explicit preview seed/refresh.
-# The production Durable Object binding is absent, so the rate limiter uses its Cache API path.
-# This binding applies to all preview branches. Preview environment secrets
-# (service-role, Stripe, Turnstile, log sinks) are managed in the Pages
-# dashboard and must remain unset so previews stay isolated.
-# KV bindings permit get/put/delete: approved preview runtime code can replace or
-# delete another preview's catalogs. This shared store is deliberately expendable.
-# Seed only merged public game catalogs, never raw overlays, credentials, or user
-# progress. Maintainers revalidate the seeded release before import verification.
+# Anonymous previews share writable KV for public catalogs only. Leave secrets unset.
+# The build supplies the preview URL. See docs/systems/previews.md.
 [[env.preview.kv_namespaces]]
 binding = "TARKOV_DATA"
 id = "8b1f5caca19c4d379b601e4bd0f815e6"
