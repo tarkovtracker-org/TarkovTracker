@@ -333,6 +333,16 @@ const automaticStoryObjective = (
 ): boolean => {
   return isAutomaticStoryObjective(catalogStoryObjective(state, chapterId, objectiveId));
 };
+/** Non-blank string ids, trimmed. */
+const usableIds = (ids: string[]): string[] =>
+  ids
+    .filter((id): id is string => typeof id === 'string' && id.trim().length > 0)
+    .map((id) => id.trim());
+/** The save failure message for a migration that changed progress; null when nothing changed. */
+const migrationSaveError = (restructured: boolean, schemaChanges: number): string | null => {
+  if (restructured) return 'Error saving migrated data to Supabase:';
+  return schemaChanges === 0 ? null : 'Error saving task completion migration to Supabase:';
+};
 const tarkovActions = {
   ...(actions as UserActions),
   setStoryObjectiveComplete(this: TarkovStoreInstance, chapterId: string, objectiveId: string) {
@@ -375,13 +385,8 @@ const tarkovActions = {
     taskIds: string[],
     objectiveIds: string[]
   ) {
-    const validTaskIds = taskIds
-      .filter((id): id is string => typeof id === 'string' && id.trim().length > 0)
-      .map((id) => id.trim());
-    const validObjectiveIds = objectiveIds
-      .filter((id): id is string => typeof id === 'string' && id.trim().length > 0)
-      .map((id) => id.trim());
-    if (!validTaskIds.length && !validObjectiveIds.length) return;
+    const validTaskIds = usableIds(taskIds);
+    const validObjectiveIds = usableIds(objectiveIds);
     for (const taskId of validTaskIds) {
       actions.setTaskUncompleted.call(this, taskId);
     }
@@ -411,13 +416,8 @@ const tarkovActions = {
       this.$patch(migrateToGameModeStructure(cloneStateSnapshot(this.$state)));
       this.migrateTaskCompletionSchema();
     }
-    if (!needsMigration && schemaChanges === 0) return;
-    await syncProgressIfLoggedIn(
-      this,
-      needsMigration
-        ? 'Error saving migrated data to Supabase:'
-        : 'Error saving task completion migration to Supabase:'
-    );
+    const saveError = migrationSaveError(needsMigration, schemaChanges);
+    if (saveError) await syncProgressIfLoggedIn(this, saveError);
   },
   /** Reconcile story objective marks with the chapter catalog; runs on every catalog load. */
   migrateStoryObjectiveIds(this: TarkovStoreInstance, mode?: GameMode) {
