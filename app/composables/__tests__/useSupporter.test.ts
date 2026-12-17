@@ -189,7 +189,7 @@ describe('useSupporter', () => {
   });
   it('loads supporter status while a join is deferred and refreshes once it subscribes', async () => {
     vi.useFakeTimers();
-    const { installRealtimeVisibility } = await import('@/utils/realtimeVisibility');
+    const { installRealtimeVisibility } = await import('@/utils/realtime/channel');
     const { useSupporter } = await import('@/composables/useSupporter');
     const supporter = useSupporter();
     const channel = { on: vi.fn(), subscribe: vi.fn() };

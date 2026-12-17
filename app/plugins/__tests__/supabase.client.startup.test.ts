@@ -32,8 +32,8 @@ vi.mock('@/utils/clientStorage', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/utils/clientStorage')>()),
   hasSupabaseAuthSessionHint: mocks.hasSupabaseAuthSessionHint,
 }));
-vi.mock('@/utils/realtimeVisibility', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/utils/realtimeVisibility')>()),
+vi.mock('@/utils/realtime/channel', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/utils/realtime/channel')>()),
   installRealtimeVisibility: mocks.installRealtimeVisibility,
 }));
 const MISSING_CONFIG = '[Supabase] Missing SUPABASE_URL or SUPABASE_ANON_KEY';

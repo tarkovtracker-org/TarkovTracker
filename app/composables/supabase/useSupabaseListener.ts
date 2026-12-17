@@ -6,8 +6,9 @@ import {
   logChannelSubscribeFailure,
   removeOwnedChannel,
   type OwnedRealtimeChannel,
-} from '@/utils/realtimeChannel';
-import { isRealtimeSuspended, subscribeRealtimeChannel } from '@/utils/realtimeVisibility';
+  isRealtimeSuspended,
+  subscribeRealtimeChannel,
+} from '@/utils/realtime/channel';
 import { clearStaleState, resetStore, safePatchStore } from '@/utils/storeHelpers';
 import type { RemoteStateMerge, WithRemoteSnapshot } from '@/utils/pendingState';
 import type { PostgrestError, RealtimePostgresChangesPayload } from '@supabase/supabase-js';

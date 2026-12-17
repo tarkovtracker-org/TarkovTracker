@@ -23,7 +23,7 @@
   </details>
 </template>
 <script setup lang="ts">
-  import { knownQuestEventTime, type EftQuestImportEvent } from '@/utils/eftLogQuestParser';
+  import { knownQuestEventTime, type EftQuestImportEvent } from '@/utils/eft-logs/questParser';
   const LIMIT = 50;
   const STATE_LABELS = {
     completed: 'settings.log_import.states.completed',

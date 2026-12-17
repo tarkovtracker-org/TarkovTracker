@@ -5,7 +5,7 @@ import { createI18n } from 'vue-i18n';
 import LeaderboardTable from '@/features/leaderboards/LeaderboardTable.vue';
 import { readPlayerSocialLinks } from '@/features/leaderboards/socialLinks';
 import en from '@/locales/en.json';
-import { buildTarkovDevProfileUrl } from '@/utils/tarkovDevProfileUrl';
+import { buildTarkovDevProfileUrl } from '@/utils/tarkovDevProfileSource';
 import { createTestLocaleMessages } from '#tests/test-helpers/i18nMessages';
 const i18n = createI18n({
   legacy: false,

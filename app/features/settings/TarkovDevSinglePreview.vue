@@ -97,8 +97,10 @@
   import TarkovDevPrestigeChoice from '@/features/settings/TarkovDevPrestigeChoice.vue';
   import TarkovDevProfileSummary from '@/features/settings/TarkovDevProfileSummary.vue';
   import type { GameMode } from '@/utils/constants';
-  import type { TarkovDevPrestigeChoice as PrestigeChoice } from '@/utils/tarkovDevPrestige';
-  import type { TarkovDevImportResult } from '@/utils/tarkovDevProfileParser';
+  import type {
+    TarkovDevPrestigeChoice as PrestigeChoice,
+    TarkovDevImportResult,
+  } from '@/utils/tarkovDevProfileParser';
   defineProps<{
     preview: TarkovDevImportResult;
     level: number;

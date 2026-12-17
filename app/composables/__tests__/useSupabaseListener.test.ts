@@ -2,9 +2,8 @@
 import { mockNuxtImport } from '@nuxt/test-utils/runtime';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPendingStateTracker } from '@/utils/pendingState';
-import { installRealtimeVisibility } from '@/utils/realtimeVisibility';
+import { installRealtimeVisibility, type SupabaseRealtimeChannel } from '@/utils/realtime/channel';
 import type { WithRemoteSnapshot } from '@/utils/pendingState';
-import type { SupabaseRealtimeChannel } from '@/utils/realtimeChannel';
 import type { Store } from 'pinia';
 const { channel, client, loggerMock, removeChannel } = vi.hoisted(() => {
   const realtimeChannel = {

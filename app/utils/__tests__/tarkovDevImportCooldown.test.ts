@@ -4,7 +4,7 @@ import { logger } from '@/utils/logger';
 import {
   getImportCooldownRemainingMs,
   recordImportCompletion,
-} from '@/utils/tarkovDevImportCooldown';
+} from '@/utils/tarkovDevProfileParser';
 const STORAGE_KEY = 'tarkovtracker:tarkov-dev-import-cooldowns';
 const HOUR_MS = 3_600_000;
 describe('tarkovDevImportCooldown', () => {

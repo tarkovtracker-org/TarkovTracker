@@ -13,28 +13,21 @@ import {
   isGameMode,
   type GameMode,
 } from '@/utils/constants';
-import { readEftLogDirectory, type EftLogDirectoryLike } from '@/utils/eftLogDirectoryReader';
 import {
-  EftLogArchiveError,
-  readEftLogSources,
-  type EftLogReadProgress,
-} from '@/utils/eftLogFileReader';
-import { EftLogImportBudgetError } from '@/utils/eftLogImportBudget';
-import { loadEftImportTaskCatalog } from '@/utils/eftLogImportCatalog';
-import {
+  loadEftImportTaskCatalog,
   createEftLogImportSelection,
   hasInvalidEftLogCutoff,
   isInvalidEftLogCutoff,
   selectEftImportEvents,
   type EftLogImportSelection,
-} from '@/utils/eftLogImportSelection';
+} from '@/utils/eft-logs/importPreview';
 import {
   applyAllModeImports,
   buildImportTaskSets,
   hasModeImports,
   restoreImportMode,
   type ImportTaskSets,
-} from '@/utils/eftLogProgressApply';
+} from '@/utils/eft-logs/progressApply';
 import {
   hasOutsideSeasonEvents,
   isEftQuestEvidenceLogFileName,
@@ -43,8 +36,16 @@ import {
   type EftParsedLogFile,
   type EftQuestImportPreview,
   type EftQuestImportEvent,
-} from '@/utils/eftLogQuestParser';
-import { EftLogRecordSizeError } from '@/utils/eftLogRecordReader';
+  EftLogRecordSizeError,
+} from '@/utils/eft-logs/questParser';
+import {
+  readEftLogDirectory,
+  type EftLogDirectoryLike,
+  EftLogArchiveError,
+  readEftLogSources,
+  type EftLogReadProgress,
+  EftLogImportBudgetError,
+} from '@/utils/eft-logs/sources';
 import { logger } from '@/utils/logger';
 import { getCurrentSupabaseUserId } from '@/utils/userScopedStorage';
 import type { Task } from '@/types/tarkov';

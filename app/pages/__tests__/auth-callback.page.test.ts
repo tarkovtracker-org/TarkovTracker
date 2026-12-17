@@ -3,7 +3,7 @@ import { mockNuxtImport } from '@nuxt/test-utils/runtime';
 import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import AuthCallbackPage from '@/pages/auth/callback.vue';
-import { SupabaseCallbackPendingError } from '@/utils/supabaseReadiness';
+import { SupabaseCallbackPendingError } from '@/utils/supabaseAuth';
 import { createDeferred } from '#tests/test-helpers/createDeferred';
 const {
   clearPendingLoginProviderMock,

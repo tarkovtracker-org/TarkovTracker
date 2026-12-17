@@ -2,8 +2,8 @@ import { strToU8, zipSync } from 'fflate';
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { invalidateStartupOwnership } from '@/stores/tarkov/startupOwnership';
 import { ACTIVE_SEASON, TASK_ID_REGISTRY } from '@/utils/constants';
-import * as logFileReader from '@/utils/eftLogFileReader';
-import { EftLogImportBudgetError } from '@/utils/eftLogImportBudget';
+import * as logFileReader from '@/utils/eft-logs/sources';
+import { EftLogImportBudgetError } from '@/utils/eft-logs/sources';
 import type { Task } from '@/types/tarkov';
 import type { GameMode } from '@/utils/constants';
 const tracking = vi.hoisted(() => ({ seasonalOpen: true }));
@@ -75,7 +75,8 @@ const i18nMessages: Record<string, string> = {
 vi.mock('@/stores/useMetadata', () => ({
   useMetadataStore: () => metadataStore,
 }));
-vi.mock('@/utils/eftLogImportCatalog', () => ({
+vi.mock('@/utils/eft-logs/importPreview', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/utils/eft-logs/importPreview')>()),
   loadEftImportTaskCatalog: vi.fn(async () => metadataStore.tasks),
 }));
 vi.mock('@/stores/useTarkov', () => ({
@@ -1224,7 +1225,7 @@ describe('destination catalog eligibility', () => {
     expect(importer.importState.value).toBe('success');
   });
   it('uses destination objectives rather than the currently selected mode metadata', async () => {
-    const { loadEftImportTaskCatalog } = await import('@/utils/eftLogImportCatalog');
+    const { loadEftImportTaskCatalog } = await import('@/utils/eft-logs/importPreview');
     vi.mocked(loadEftImportTaskCatalog).mockImplementationOnce(
       async () =>
         [
@@ -1241,7 +1242,7 @@ describe('destination catalog eligibility', () => {
     expect(tarkovStore.setObjectiveCount).toHaveBeenCalledWith('destination-objective', 5);
   });
   it('does not mutate progress when a required destination catalog fails', async () => {
-    const { loadEftImportTaskCatalog } = await import('@/utils/eftLogImportCatalog');
+    const { loadEftImportTaskCatalog } = await import('@/utils/eft-logs/importPreview');
     vi.mocked(loadEftImportTaskCatalog).mockRejectedValueOnce(new Error('metadata unavailable'));
     const importer = await loadComposable();
     await importer.parseFiles([
@@ -1265,7 +1266,7 @@ describe('missing configured trader-unlock recovery', () => {
   beforeEach(async () => {
     vi.clearAllMocks();
     metadataStore.tasks = [{ id: knownId }];
-    const { loadEftImportTaskCatalog } = await import('@/utils/eftLogImportCatalog');
+    const { loadEftImportTaskCatalog } = await import('@/utils/eft-logs/importPreview');
     vi.mocked(loadEftImportTaskCatalog).mockImplementation(async () => metadataStore.tasks);
     tarkovStore.getCurrentGameMode.mockReturnValue('pvp');
     tarkovStore.getCurrentProgressData.mockReturnValue({ taskCompletions: {} });
@@ -1410,7 +1411,7 @@ describe('missing unlock recovery with unavailable catalogs', () => {
   it('requires a validated destination catalog even for an allowlisted completion', async () => {
     vi.clearAllMocks();
     metadataStore.tasks = [{ id: '61604635c725987e815b1a46' }];
-    const { loadEftImportTaskCatalog } = await import('@/utils/eftLogImportCatalog');
+    const { loadEftImportTaskCatalog } = await import('@/utils/eft-logs/importPreview');
     vi.mocked(loadEftImportTaskCatalog).mockRejectedValueOnce(new Error('unavailable'));
     const importer = await loadComposable();
     await importer.parseFile(

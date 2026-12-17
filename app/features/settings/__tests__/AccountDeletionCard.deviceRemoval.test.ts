@@ -50,7 +50,8 @@ mockNuxtImport('useNuxtApp', () => () => ({
 mockNuxtImport('useI18n', () => () => ({ t: (key: string) => key }));
 mockNuxtImport('useToast', () => () => ({ add: toastAdd }));
 vi.mock('@/utils/logger', () => ({ logger: { info: vi.fn(), error: vi.fn(), warn: vi.fn() } }));
-vi.mock('@/utils/supabaseAuth', () => ({
+vi.mock('@/utils/supabaseAuth', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/utils/supabaseAuth')>()),
   refreshSupabaseSession: async () => ({
     access_token: 'deleted-owner-fixture-token',
     user: { id: refreshedOwner.id },

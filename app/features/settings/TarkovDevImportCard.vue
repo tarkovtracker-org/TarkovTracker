@@ -151,9 +151,11 @@
     type GameMode,
   } from '@/utils/constants';
   import { logger } from '@/utils/logger';
-  import { getImportCooldownRemainingMs } from '@/utils/tarkovDevImportCooldown';
-  import { resolveTarkovDevProfileSource } from '@/utils/tarkovDevProfileSource';
-  import { buildTarkovDevProfileUrl } from '@/utils/tarkovDevProfileUrl';
+  import { getImportCooldownRemainingMs } from '@/utils/tarkovDevProfileParser';
+  import {
+    resolveTarkovDevProfileSource,
+    buildTarkovDevProfileUrl,
+  } from '@/utils/tarkovDevProfileSource';
   import type { DataManagementSession } from '@/features/settings/useDataManagementSession';
   import type { TarkovDevModeFetchStatus } from '@/features/settings/useTarkovDevImport';
   const TARKOV_DEV_ARENA_MODE = 'arena' as const;

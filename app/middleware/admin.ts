@@ -1,6 +1,6 @@
 import { useSystemStoreWithSupabase } from '@/stores/useSystemStore';
 import { logger } from '@/utils/logger';
-import { ensureSupabaseReadyForRoute, handleSupabaseReadinessFailure } from '@/utils/supabaseGuard';
+import { ensureSupabaseReadyForRoute, handleSupabaseReadinessFailure } from '@/utils/supabaseAuth';
 import { hydrateUserFromSession } from '@/utils/userHydration';
 /**
  * Gets the admin watch timeout from runtime config with validation

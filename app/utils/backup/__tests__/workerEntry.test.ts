@@ -22,7 +22,7 @@ it('loads the real worker entrypoint and echoes the request id with its reply', 
   expect(send).toHaveBeenCalledExactlyOnceWith({ id: 73, reply });
 });
 it('preserves bounded expected validation errors without logging them', async () => {
-  const { BackupImportError } = await import('@/utils/backup/errors');
+  const { BackupImportError } = await import('@/utils/backup/transfer');
   run.mockRejectedValue(new BackupImportError('Invalid backup'));
   await dispatch();
   expect(send).toHaveBeenCalledExactlyOnceWith({ id: 73, error: 'Invalid backup' });

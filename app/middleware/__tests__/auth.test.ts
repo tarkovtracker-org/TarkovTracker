@@ -2,7 +2,7 @@
 import { mockNuxtImport } from '@nuxt/test-utils/runtime';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import authMiddleware from '@/middleware/auth';
-import { SupabaseCallbackPendingError } from '@/utils/supabaseReadiness';
+import { SupabaseCallbackPendingError } from '@/utils/supabaseAuth';
 const { abortNavigationMock, loggerMock, navigateToMock, readyMock, state } = vi.hoisted(() => ({
   abortNavigationMock: vi.fn(() => false as const),
   loggerMock: {

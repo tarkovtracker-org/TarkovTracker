@@ -73,7 +73,7 @@
     detectTarkovDevPrestigeMismatch,
     isTarkovDevPrestigeChoiceResolved,
     type TarkovDevPrestigeChoice,
-  } from '@/utils/tarkovDevPrestige';
+  } from '@/utils/tarkovDevProfileParser';
   const props = defineProps<{
     mode: GameMode;
     importedLevel: number;

@@ -5,7 +5,7 @@ import { getQueryString, queueQueryWrite } from '@/utils/routeHelpers';
 import { STORAGE_KEYS } from '@/utils/storageKeys';
 import { resolveTaskRouteView, TASK_ROUTE_PATHS } from '@/utils/taskRouteView';
 import type { RaidPositionSession } from '@/features/maps/composables/useRaidPosition';
-import type { EftLiveRaid } from '@/utils/eftLogRaidParser';
+import type { EftLiveRaid } from '@/utils/eft-logs/raid';
 import type { RouteLocationNormalizedLoaded, Router } from 'vue-router';
 type RaidMapSession = Pick<
   RaidPositionSession,

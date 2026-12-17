@@ -6,7 +6,7 @@ import {
   decodeRaidServerRegionIndex,
   loadRaidServerRegionIndex,
 } from '@/features/maps/utils/eftRaidServerRegion';
-import { parseRaidIpv4 } from '@/utils/eftRaidServerEvidence';
+import { parseRaidIpv4 } from '@/utils/eft-logs/raid';
 const assetPath = resolve(process.cwd(), 'public/raid-server/db-ip-2026-12.v1.bin');
 const asset = () => new Uint8Array(readFileSync(assetPath));
 afterEach(() => {
