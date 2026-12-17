@@ -6,6 +6,7 @@ import {
   type RawTaskCompletion,
 } from '@/utils/taskStatus';
 import type { UserProgressData, UserState } from '@/stores/progressState';
+import type { TaskObjectiveProgress } from '@/types/progress';
 import type { HideoutStation, Task, TaskRequirement } from '@/types/tarkov';
 import type { PMCFaction } from '@/utils/constants';
 type QuestSelection = 'active' | 'completed';
@@ -142,15 +143,18 @@ export function expandHideoutStationPrerequisites(
   }
   return expanded;
 }
+/** Counts an objective as progress once it is complete or has a recorded count. */
+function hasObjectiveProgress(entry: TaskObjectiveProgress | undefined): boolean {
+  if (!entry) return false;
+  return Boolean(entry.complete) || (entry.count ?? 0) > 0;
+}
 function modeHasSubstantialProgress(modeData: UserProgressData | undefined): boolean {
   if (!modeData) return false;
   const hasTasks = Object.values(modeData.taskCompletions ?? {}).some(
     (entry) => isTaskComplete(entry) || isTaskFailed(entry)
   );
   if (hasTasks) return true;
-  const hasObjectives = Object.values(modeData.taskObjectives ?? {}).some(
-    (entry) => Boolean(entry?.complete) || (entry?.count ?? 0) > 0
-  );
+  const hasObjectives = Object.values(modeData.taskObjectives ?? {}).some(hasObjectiveProgress);
   if (hasObjectives) return true;
   const hasHideout = Object.values(modeData.hideoutModules ?? {}).some((entry) =>
     Boolean(entry?.complete)
