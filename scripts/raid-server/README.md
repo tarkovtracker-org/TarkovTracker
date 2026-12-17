@@ -29,7 +29,7 @@ The format is gzip-compressed, with an unsigned-varint length followed by UTF-8 
 The generator preserves IPv4 gaps and merges only adjacent rows with identical projected labels.
 
 Check the dataset quarterly when maintaining Live Sync. To refresh, replace the immutable filename,
-update the sole fixed URL in `app/utils/eftRaidServerRegion.ts` and this notice/digest, run the
+update the sole fixed URL in `app/features/maps/utils/eftRaidServerRegion.ts` and this notice/digest, run the
 index tests and map privacy smoke check, then review the asset size budget before merging. Never add
 a request whose URL, headers, or body depend on the user's endpoint. The build never downloads this
 data; the reviewable refresh is done separately from CI.

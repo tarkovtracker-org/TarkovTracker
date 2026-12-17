@@ -125,7 +125,7 @@ vi.mock('@/composables/useTaskActions', () => ({
     return useTaskActionsMock;
   },
 }));
-vi.mock('@/composables/useTaskCardLinks', () => ({
+vi.mock('@/features/tasks/composables/useTaskCardLinks', () => ({
   useTaskCardLinks: () => useTaskCardLinksMock,
 }));
 vi.mock('@/composables/useTaskFiltering', () => ({

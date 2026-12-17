@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createI18n } from 'vue-i18n';
-import { useCraftableItem } from '@/composables/useCraftableItem';
+import { useCraftableItem } from '@/features/neededitems/useCraftableItem';
 import en from '@/locales/en.json';
 import type { CraftSource } from '@/stores/useMetadata';
 import { createTestLocaleMessages } from '#tests/test-helpers/i18nMessages';

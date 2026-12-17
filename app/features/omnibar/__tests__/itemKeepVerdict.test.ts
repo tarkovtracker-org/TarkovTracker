@@ -4,7 +4,7 @@ import {
   indexItemNeeds,
   itemDemands,
   type ItemNeed,
-} from '@/utils/itemKeepVerdict';
+} from '@/features/omnibar/itemKeepVerdict';
 import type { TarkovItem } from '@/types/tarkov';
 const item = { id: 'a' } as TarkovItem;
 const needs: ItemNeed[] = [

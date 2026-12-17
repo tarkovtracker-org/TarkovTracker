@@ -95,7 +95,7 @@ vi.mock('@/stores/useTarkov', () => ({
     getTarkovUid: () => null,
   }),
 }));
-vi.mock('@/composables/useProfileTaskMetadata', () => ({
+vi.mock('@/features/profile/useProfileTaskMetadata', () => ({
   useProfileTaskMetadata: (mode: Ref<string>, language: Ref<string>) => {
     profileMetadataScopes(mode, language);
     return {

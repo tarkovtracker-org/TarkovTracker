@@ -2,7 +2,7 @@ import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime';
 import { flushPromises } from '@vue/test-utils';
 import { expect, it, vi } from 'vitest';
 import { defineComponent, h, nextTick, shallowRef } from 'vue';
-import { useAchievements } from '@/composables/useAchievements';
+import { useAchievements } from '@/features/profile/useAchievements';
 import { tarkovApiFetch } from '@/utils/tarkovApiFetch';
 import type { GameMode } from '@/utils/constants';
 mockNuxtImport('useI18n', () => () => ({ locale: { value: 'en' } }));

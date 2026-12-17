@@ -234,7 +234,6 @@
 <script setup lang="ts">
   import { computeInvalidProgress } from '@tarkovtracker/progress-contracts/progressInvalidation';
   import GameModeBadge from '@/components/GameModeBadge.vue';
-  import { useProfileTaskMetadata } from '@/composables/useProfileTaskMetadata';
   import {
     computeConfidence,
     computeCriticalPathFloor,
@@ -259,6 +258,7 @@
   import ProfileStorylineTab from '@/features/profile/ProfileStorylineTab.vue';
   import ProfileSupporterBadge from '@/features/profile/ProfileSupporterBadge.vue';
   import ProfileTasksTab from '@/features/profile/ProfileTasksTab.vue';
+  import { useProfileTaskMetadata } from '@/features/profile/useProfileTaskMetadata';
   import { buildTaskEvaluations } from '@/stores/taskAvailability';
   import { useMetadataStore } from '@/stores/useMetadata';
   import { usePreferencesStore } from '@/stores/usePreferences';

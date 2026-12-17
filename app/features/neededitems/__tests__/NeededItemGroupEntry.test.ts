@@ -13,7 +13,7 @@ const completion = vi.hoisted(() => ({ done: false }));
 vi.mock('@/features/neededitems/useNeedSelfCompletion', () => ({
   useNeedSelfCompletion: () => ({ isSelfCompleted: () => completion.done }),
 }));
-vi.mock('@/composables/useCraftableItem', () => ({
+vi.mock('@/features/neededitems/useCraftableItem', () => ({
   useCraftableItem: () => ({
     isCraftable: computed(() => true),
     craftableTitle: computed(() => 'Craft'),

@@ -2,7 +2,7 @@
 import { mount } from '@vue/test-utils';
 import { describe, expect, it, vi } from 'vitest';
 import TaskGraphNode from '@/features/tasks/TaskGraphNode.vue';
-import type { TaskNodeData } from '@/composables/useTaskGraphData';
+import type { TaskNodeData } from '@/features/tasks/composables/useTaskGraphData';
 vi.mock('vue-i18n', async (importOriginal) => ({
   ...(await importOriginal<typeof import('vue-i18n')>()),
   useI18n: () => ({

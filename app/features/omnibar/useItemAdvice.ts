@@ -1,3 +1,9 @@
+import {
+  getItemKeepVerdict,
+  indexItemNeeds,
+  itemDemands,
+  type ItemNeed,
+} from '@/features/omnibar/itemKeepVerdict';
 import { remainingSellUses } from '@/features/stash-import/sellAdvice';
 import {
   outsideProtectedCategories,
@@ -8,12 +14,6 @@ import { useMetadataStore } from '@/stores/useMetadata';
 import { usePreferencesStore } from '@/stores/usePreferences';
 import { useProgressStore } from '@/stores/useProgress';
 import { useTarkovStore } from '@/stores/useTarkov';
-import {
-  getItemKeepVerdict,
-  indexItemNeeds,
-  itemDemands,
-  type ItemNeed,
-} from '@/utils/itemKeepVerdict';
 import type { TarkovItem } from '@/types/tarkov';
 type Uses = NonNullable<ReturnType<typeof remainingSellUses>>;
 function protectsItem(item: TarkovItem, uses: Uses) {

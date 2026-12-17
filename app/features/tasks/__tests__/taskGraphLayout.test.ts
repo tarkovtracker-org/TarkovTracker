@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { layoutTaskGraph } from '@/utils/taskGraphLayout';
+import { layoutTaskGraph } from '@/features/tasks/taskGraphLayout';
 import type { Edge, Node } from '@vue-flow/core';
 const fixtures = [
   { name: 'empty', ids: [], pairs: [], positions: [] },

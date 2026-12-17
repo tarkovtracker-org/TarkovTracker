@@ -40,10 +40,10 @@
   import { useEventListener } from '@vueuse/core';
   import { writeToClipboard } from '@/composables/useCopyToClipboard';
   import { useRaidServerEndpoint } from '@/composables/useRaidServerEndpoint';
+  import { loadRaidServerRegionIndex } from '@/features/maps/utils/eftRaidServerRegion';
   import { useEftLogLiveSyncStore } from '@/stores/useEftLogLiveSyncStore';
   import { usePreferencesStore } from '@/stores/usePreferences';
   import { parseRaidIpv4 } from '@/utils/eftRaidServerEvidence';
-  import { loadRaidServerRegionIndex } from '@/utils/eftRaidServerRegion';
   import { TASK_ROUTE_PATHS } from '@/utils/taskRouteView';
   const route = useRoute();
   const liveSync = useEftLogLiveSyncStore();

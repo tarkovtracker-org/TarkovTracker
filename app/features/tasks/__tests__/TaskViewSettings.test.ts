@@ -10,7 +10,7 @@ const failedTasksCount = ref(0);
 const repaired = vi.fn();
 const repairDecision = vi.fn();
 // Keeps the composable's contract: repair only runs once the confirmation dialog says yes.
-vi.mock('@/composables/useTaskRepair', () => ({
+vi.mock('@/features/tasks/composables/useTaskRepair', () => ({
   useTaskRepair: ({ requestRepairConfirm }: { requestRepairConfirm: () => Promise<boolean> }) => ({
     failedTasksCount,
     repairFailedTasks: async () => {

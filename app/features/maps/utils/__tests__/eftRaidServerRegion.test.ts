@@ -2,11 +2,11 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { parseRaidIpv4 } from '@/utils/eftRaidServerEvidence';
 import {
   decodeRaidServerRegionIndex,
   loadRaidServerRegionIndex,
-} from '@/utils/eftRaidServerRegion';
+} from '@/features/maps/utils/eftRaidServerRegion';
+import { parseRaidIpv4 } from '@/utils/eftRaidServerEvidence';
 const assetPath = resolve(process.cwd(), 'public/raid-server/db-ip-2026-12.v1.bin');
 const asset = () => new Uint8Array(readFileSync(assetPath));
 afterEach(() => {

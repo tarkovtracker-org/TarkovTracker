@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ref } from 'vue';
-import { collectAncestorTaskIds, resolveTaskNodeStatus } from '@/composables/useTaskGraphData';
+import {
+  collectAncestorTaskIds,
+  resolveTaskNodeStatus,
+} from '@/features/tasks/composables/useTaskGraphData';
 import { TASK_STATE } from '@/utils/constants';
 import type { Task } from '@/types/tarkov';
 const createTask = ({ id, ...task }: Partial<Task> & { id: string }): Task => ({
@@ -86,7 +89,7 @@ describe('useTaskGraphData', () => {
     vi.doMock('@/stores/useProgress', () => ({
       useProgressStore: () => ({ tasksState }),
     }));
-    const { useTaskGraphData } = await import('@/composables/useTaskGraphData');
+    const { useTaskGraphData } = await import('@/features/tasks/composables/useTaskGraphData');
     const graph = useTaskGraphData(ref('trader-1'), ref(null), ref(new Set(['trader-task'])));
     expect(graph.nodes.value.map(({ id }) => id)).toEqual(['trader-task']);
     expect(graph.nodes.value[0]?.data).toMatchObject({ status: 'available', isRoot: true });

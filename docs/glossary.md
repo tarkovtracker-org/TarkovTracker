@@ -19,7 +19,7 @@
 ## Data and progress
 
 - **Game mode / season** — A season identifies a numbered run within [Seasonal mode](systems/progress-storage.md#game-mode-and-seasonal-progress-storage).
-- **Profile** — A [game profile](systems/progress-storage.md#game-profiles) tracks an EFT account. A shared profile displays progress. A [Tarkov.dev profile](../app/composables/useTarkovDevImport.ts) supplies import data.
+- **Profile** — A [game profile](systems/progress-storage.md#game-profiles) tracks an EFT account. A shared profile displays progress. A [Tarkov.dev profile](../app/features/settings/useTarkovDevImport.ts) supplies import data.
 - **Catalog / data overlay** — The catalog contains game data. The [data overlay](systems/overlay-and-precompute.md) corrects or extends upstream records.
 - **Live Sync** — Watches the [linked EFT Logs folder](../app/stores/useEftLogLiveSyncStore.ts). Raid positions use a [separate screenshot watcher](../app/features/maps/composables/useRaidPosition.ts). [Manual imports](systems/imports.md) run once.
 

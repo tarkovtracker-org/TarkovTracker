@@ -22,7 +22,9 @@ vi.mock('@/stores/useEftLogLiveSyncStore', () => ({ useEftLogLiveSyncStore: () =
 vi.mock('@/stores/usePreferences', () => ({
   usePreferencesStore: () => reactive({ getStreamerMode: computed(() => preferences.streamer) }),
 }));
-vi.mock('@/utils/eftRaidServerRegion', () => ({ loadRaidServerRegionIndex: loadRegion }));
+vi.mock('@/features/maps/utils/eftRaidServerRegion', () => ({
+  loadRaidServerRegionIndex: loadRegion,
+}));
 vi.mock('@/composables/useRaidServerEndpoint', () => ({ useRaidServerEndpoint: () => server }));
 vi.mock('vue-i18n', () => ({
   useI18n: () => ({
