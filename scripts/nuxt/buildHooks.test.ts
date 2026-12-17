@@ -22,10 +22,22 @@ import {
 } from './buildHooks';
 vi.mock('node:fs', { spy: true });
 describe('deferSettingsPrefetch', () => {
+  it('warns when chunk names drift without blocking the build', () => {
+    const warn = vi.spyOn(process, 'emitWarning').mockImplementation(() => {});
+    try {
+      deferSettingsPrefetch({ 'a.js': { name: 'settings' }, 'b.js': { name: 'setup' } });
+      expect(warn).toHaveBeenCalledWith(
+        'Check Nuxt prefetch rules for missing chunks: DataManagementCard'
+      );
+    } finally {
+      warn.mockRestore();
+    }
+  });
   it('only disables speculative loading of settings and import tools', () => {
     const manifest = {
       'a.js': { name: 'settings', prefetch: true, preload: true, imports: ['b.js'] },
       'b.js': { name: 'DataManagementCard', prefetch: true, preload: true },
+      'setup.js': { name: 'setup', prefetch: true },
       'c.js': { name: 'tasks', prefetch: true },
       'd.css': { prefetch: true },
     };
@@ -33,6 +45,7 @@ describe('deferSettingsPrefetch', () => {
     expect(manifest).toEqual({
       'a.js': { name: 'settings', prefetch: false, preload: true, imports: ['b.js'] },
       'b.js': { name: 'DataManagementCard', prefetch: false, preload: true },
+      'setup.js': { name: 'setup', prefetch: false },
       'c.js': { name: 'tasks', prefetch: true },
       'd.css': { prefetch: true },
     });

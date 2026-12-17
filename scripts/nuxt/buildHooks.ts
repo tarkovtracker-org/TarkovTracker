@@ -16,10 +16,15 @@ import { stripBareNodeImports } from '../../app/utils/stripBareNodeImports';
 export function deferSettingsPrefetch(
   manifest: Record<string, { name?: string; prefetch?: boolean }>
 ) {
+  const targets = new Set(['settings', 'DataManagementCard', 'setup']);
+  const missing = new Set(targets);
   for (const chunk of Object.values(manifest)) {
-    if (chunk.name === 'settings' || chunk.name === 'DataManagementCard') {
-      chunk.prefetch = false;
-    }
+    if (!chunk.name || !targets.has(chunk.name)) continue;
+    chunk.prefetch = false;
+    missing.delete(chunk.name);
+  }
+  if (missing.size) {
+    process.emitWarning(`Check Nuxt prefetch rules for missing chunks: ${[...missing].join(', ')}`);
   }
 }
 function outputEntries(directory: string): Dirent[] {
