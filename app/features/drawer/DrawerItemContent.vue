@@ -2,6 +2,7 @@
   <NuxtLink
     v-if="isNuxtLink"
     :to="props.to ?? undefined"
+    :prefetch-on="props.to === '/settings' ? 'interaction' : undefined"
     :aria-label="props.labelText ?? ''"
     :aria-current="isCurrentPage ? 'page' : undefined"
     class="group flex items-center rounded-sm border-l-2 px-3 text-sm font-medium transition-colors duration-150"

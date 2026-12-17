@@ -11,6 +11,17 @@ import {
 import { join, resolve } from 'node:path';
 import { sanitizePwaCacheVersion } from '../../app/utils/pwaCachingPolicy';
 import { stripBareNodeImports } from '../../app/utils/stripBareNodeImports';
+// These shared chunks are large and only used by settings, account and setup.
+// Keep their imports and preloads intact when a route actually needs them.
+export function deferSettingsPrefetch(
+  manifest: Record<string, { name?: string; prefetch?: boolean }>
+) {
+  for (const chunk of Object.values(manifest)) {
+    if (chunk.name === 'settings' || chunk.name === 'DataManagementCard') {
+      chunk.prefetch = false;
+    }
+  }
+}
 function outputEntries(directory: string): Dirent[] {
   try {
     return readdirSync(directory, { withFileTypes: true });
@@ -60,7 +71,7 @@ function openServiceWorkerFd(swPath: string): number {
     return openSync(swPath, 'r+');
   } catch (error) {
     if (isEnoent(error)) {
-      throw new Error(`[PWA] Missing Service Worker output: ${swPath}`);
+      throw new Error(`[PWA] Missing Service Worker output: ${swPath}`, { cause: error });
     }
     throw error;
   }

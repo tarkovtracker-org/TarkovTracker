@@ -14,12 +14,30 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   cleanCloudflareOutput,
+  deferSettingsPrefetch,
   filterAutoImports,
   stampServiceWorkerVersion,
   SW_CACHE_VERSION_PLACEHOLDER,
   SW_PRECACHE_ASSETS_PLACEHOLDER,
 } from './buildHooks';
 vi.mock('node:fs', { spy: true });
+describe('deferSettingsPrefetch', () => {
+  it('only disables speculative loading of settings and import tools', () => {
+    const manifest = {
+      'a.js': { name: 'settings', prefetch: true, preload: true, imports: ['b.js'] },
+      'b.js': { name: 'DataManagementCard', prefetch: true, preload: true },
+      'c.js': { name: 'tasks', prefetch: true },
+      'd.css': { prefetch: true },
+    };
+    deferSettingsPrefetch(manifest);
+    expect(manifest).toEqual({
+      'a.js': { name: 'settings', prefetch: false, preload: true, imports: ['b.js'] },
+      'b.js': { name: 'DataManagementCard', prefetch: false, preload: true },
+      'c.js': { name: 'tasks', prefetch: true },
+      'd.css': { prefetch: true },
+    });
+  });
+});
 describe('cleanCloudflareOutput', () => {
   let root: string;
   const bare = 'import "node:fs";';
