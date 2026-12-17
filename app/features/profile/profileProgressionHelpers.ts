@@ -5,6 +5,8 @@ import { sanitizeTaskAvailabilityMap } from '@/utils/taskAvailabilityConfirmatio
 import { isUuid } from '@/utils/uuid';
 import type { ApiUpdateMeta, UserProgressData } from '@/stores/progressState';
 export const DAY_MS = 24 * 60 * 60 * 1000;
+/** vue-i18n `t` as the profile builders call it, injected so they stay pure. */
+export type ProfileTranslate = (key: string, defaultMessage: string) => string;
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   Boolean(value && typeof value === 'object');
 export const normalizeMode = (value: unknown): GameMode | null => {

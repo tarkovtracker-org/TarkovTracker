@@ -258,6 +258,12 @@
   import ProfileStorylineTab from '@/features/profile/ProfileStorylineTab.vue';
   import ProfileSupporterBadge from '@/features/profile/ProfileSupporterBadge.vue';
   import ProfileTasksTab from '@/features/profile/ProfileTasksTab.vue';
+  import {
+    buildHideoutModuleLabelById,
+    buildHideoutPartLabelById,
+    buildObjectiveMetaById,
+    buildTimelineEvents,
+  } from '@/features/profile/profileTimeline';
   import { useProfileTaskMetadata } from '@/features/profile/useProfileTaskMetadata';
   import { buildTaskEvaluations } from '@/stores/taskAvailability';
   import { useMetadataStore } from '@/stores/useMetadata';
@@ -913,28 +919,7 @@
     }, 0)
   );
   const remainingTasks = computed(() => Math.max(totalTasks.value - completedTasks.value, 0));
-  const objectiveMetaById = computed(() => {
-    const lookup = new Map<
-      string,
-      {
-        description: string;
-        taskName: string;
-      }
-    >();
-    for (const task of countedTasks.value) {
-      const taskName = task.name || t('common.task', 'Task');
-      for (const objective of task.objectives ?? []) {
-        if (!objective?.id) {
-          continue;
-        }
-        lookup.set(objective.id, {
-          description: objective.description || t('common.objective', 'Objective'),
-          taskName,
-        });
-      }
-    }
-    return lookup;
-  });
+  const objectiveMetaById = computed(() => buildObjectiveMetaById(countedTasks.value, t));
   const totalObjectives = computed(() => objectiveMetaById.value.size);
   const completedObjectives = computed(() => {
     let count = 0;
@@ -945,19 +930,9 @@
     }
     return count;
   });
-  const hideoutModuleLabelById = computed(() => {
-    const lookup = new Map<string, string>();
-    for (const station of profileHideoutStations.value ?? []) {
-      const stationName = station.name || t('common.hideout', 'Hideout');
-      for (const level of station.levels ?? []) {
-        if (!level?.id) {
-          continue;
-        }
-        lookup.set(level.id, `${stationName} Lv.${level.level}`);
-      }
-    }
-    return lookup;
-  });
+  const hideoutModuleLabelById = computed(() =>
+    buildHideoutModuleLabelById(profileHideoutStations.value, t)
+  );
   const totalHideoutModules = computed(() => hideoutModuleLabelById.value.size);
   const hideoutModuleCompletionState = computed<Record<string, boolean>>(() => {
     const editionData = effectiveEditions.value.find(
@@ -1075,20 +1050,9 @@
     }
     return count;
   });
-  const hideoutPartLabelById = computed(() => {
-    const lookup = new Map<string, string>();
-    for (const requirement of profileHideoutRequirements.value) {
-      if (!requirement.id || lookup.has(requirement.id)) {
-        continue;
-      }
-      const itemName =
-        requirement.item?.name ||
-        requirement.item?.shortName ||
-        t('page.profile.hideout_item_fallback', 'Hideout item');
-      lookup.set(requirement.id, itemName);
-    }
-    return lookup;
-  });
+  const hideoutPartLabelById = computed(() =>
+    buildHideoutPartLabelById(profileHideoutRequirements.value, t)
+  );
   const completedHideoutParts = computed(() =>
     Object.values(hideoutPartCompletions.value).reduce((count, part) => {
       if (part?.complete === true) {
@@ -1150,104 +1114,21 @@
   const hideoutCompletionPct = computed(() =>
     calculatePercentageNum(completedHideoutModules.value, totalHideoutModules.value)
   );
-  const timelineAllEvents = computed<TimelineEvent[]>(() => {
-    const events: TimelineEvent[] = [];
-    for (const task of relevantTasks.value) {
-      const completion = taskCompletions.value[task.id] as RawTaskCompletion;
-      if (!completion || typeof completion === 'boolean') {
-        continue;
-      }
-      const timestamp = normalizeTimestamp(completion.timestamp);
-      if (!timestamp) {
-        continue;
-      }
-      const flags = getCompletionFlags(completion);
-      if (flags.complete && !flags.failed) {
-        events.push({
-          key: `task:${task.id}`,
-          icon: 'i-mdi-checkbox-marked-circle-outline',
-          subtitle: task.trader?.name || t('page.profile.timeline_task', 'Task completion'),
-          timestamp,
-          title: task.name || t('common.task', 'Task'),
-          tone: 'success',
-        });
-        continue;
-      }
-      if (flags.failed) {
-        events.push({
-          key: `task-failed:${task.id}`,
-          icon: 'i-mdi-close-circle-outline',
-          subtitle: t('page.profile.timeline_failed', 'Task branch failed'),
-          timestamp,
-          title: task.name || t('common.task', 'Task'),
-          tone: 'error',
-        });
-      }
-    }
-    for (const [objectiveId, objective] of Object.entries(objectiveCompletions.value)) {
-      if (!objective?.complete) {
-        continue;
-      }
-      const timestamp = normalizeTimestamp(objective.timestamp);
-      if (!timestamp) {
-        continue;
-      }
-      const meta = objectiveMetaById.value.get(objectiveId);
-      if (!meta) {
-        continue;
-      }
-      events.push({
-        key: `objective:${objectiveId}`,
-        icon: 'i-mdi-bullseye-arrow',
-        subtitle: meta.taskName,
-        timestamp,
-        title: meta.description,
-        tone: 'info',
-      });
-    }
-    for (const [moduleId, moduleProgress] of Object.entries(hideoutModuleCompletions.value)) {
-      if (!moduleProgress?.complete) {
-        continue;
-      }
-      const timestamp = normalizeTimestamp(moduleProgress.timestamp);
-      if (!timestamp) {
-        continue;
-      }
-      const moduleLabel =
-        hideoutModuleLabelById.value.get(moduleId) ||
-        t('page.profile.hideout_module_fallback', 'Hideout upgrade');
-      events.push({
-        key: `hideout-module:${moduleId}`,
-        icon: 'i-mdi-home-city-outline',
-        subtitle: t('page.profile.timeline_hideout', 'Hideout module completed'),
-        timestamp,
-        title: moduleLabel,
-        tone: 'primary',
-      });
-    }
-    for (const [partId, partProgress] of Object.entries(hideoutPartCompletions.value)) {
-      if (!partProgress?.complete) {
-        continue;
-      }
-      const timestamp = normalizeTimestamp(partProgress.timestamp);
-      if (!timestamp) {
-        continue;
-      }
-      const partLabel =
-        hideoutPartLabelById.value.get(partId) ||
-        t('page.profile.hideout_item_fallback', 'Hideout item');
-      events.push({
-        key: `hideout-part:${partId}`,
-        icon: 'i-mdi-hammer-screwdriver',
-        subtitle: t('page.profile.timeline_hideout_item', 'Hideout materials delivered'),
-        timestamp,
-        title: partLabel,
-        tone: 'primary',
-      });
-    }
-    events.sort((a, b) => b.timestamp - a.timestamp);
-    return events;
-  });
+  const timelineAllEvents = computed<TimelineEvent[]>(() =>
+    buildTimelineEvents(
+      {
+        tasks: relevantTasks.value,
+        taskCompletions: taskCompletions.value,
+        objectiveCompletions: objectiveCompletions.value,
+        objectiveMetaById: objectiveMetaById.value,
+        hideoutModuleCompletions: hideoutModuleCompletions.value,
+        hideoutModuleLabelById: hideoutModuleLabelById.value,
+        hideoutPartCompletions: hideoutPartCompletions.value,
+        hideoutPartLabelById: hideoutPartLabelById.value,
+      },
+      t
+    )
+  );
   const timelineEvents = computed(() => timelineAllEvents.value.slice(0, TIMELINE_LIMIT));
   const firstProgressTimestamp = computed(() => {
     if (!timelineAllEvents.value.length) {
