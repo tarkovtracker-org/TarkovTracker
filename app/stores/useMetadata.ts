@@ -31,6 +31,14 @@ import {
   cacheFetchActions,
 } from '@/stores/metadata/cache';
 import {
+  buildAlternativeSourceIndex,
+  buildCraftSourceIndex,
+  buildObjectiveCountIndex,
+  indexById,
+  resolveItemIndex,
+  type CraftSource,
+} from '@/stores/metadata/derivedIndexes';
+import {
   gameModeForApiMode,
   isLiveTaskCatalog,
   metadataLoaderActions,
@@ -216,7 +224,7 @@ async function updateObservedPurge(
   }
 }
 // Exported type for craft sources used by components
-export type CraftSource = { stationId: string; stationName: string; stationLevel: number };
+export type { CraftSource };
 export interface MetadataStoreTaskLookup {
   getTaskById?: (id: string) => { name?: string } | undefined;
   tasks?: Array<{ id: string; name?: string }>;
@@ -1617,21 +1625,7 @@ export const useMetadataStore = defineStore('metadata', {
       return dedupeTaskObjectiveIds(tasks);
     },
     buildObjectiveCountMap(tasks: Array<Pick<Task, 'id' | 'objectives'>>): Map<string, number> {
-      const counts = new Map<string, number>();
-      tasks.forEach((task) => {
-        normalizeTaskObjectives<TaskObjective>(task.objectives).forEach((objective) => {
-          if (!objective?.id || typeof objective.count !== 'number') return;
-          counts.set(objective.id, objective.count);
-          const dedupSuffix = `:${task.id}`;
-          if (objective.id.endsWith(dedupSuffix)) {
-            const baseObjectiveId = objective.id.slice(0, -dedupSuffix.length);
-            if (baseObjectiveId && !counts.has(baseObjectiveId)) {
-              counts.set(baseObjectiveId, objective.count);
-            }
-          }
-        });
-      });
-      return counts;
+      return buildObjectiveCountIndex(tasks);
     },
     /**
      * Merge objective payloads into existing tasks
@@ -1811,7 +1805,7 @@ export const useMetadataStore = defineStore('metadata', {
      */
     rebuildTaskIndex() {
       const perfTimer = perfStart('[Metadata] rebuildTaskIndex', { tasks: this.tasks.length });
-      this.taskById = markRaw(new Map(this.tasks.map((task) => [task.id, task])));
+      this.taskById = markRaw(indexById(this.tasks));
       perfEnd(perfTimer, { size: this.taskById.size });
     },
     /**
@@ -1819,25 +1813,14 @@ export const useMetadataStore = defineStore('metadata', {
      */
     rebuildItemsIndex() {
       const perfTimer = perfStart('[Metadata] rebuildItemsIndex', { items: this.items.length });
-      this.itemsById = markRaw(new Map(this.items.map((item) => [item.id, item])));
+      this.itemsById = markRaw(indexById(this.items));
       perfEnd(perfTimer, { size: this.itemsById.size });
     },
     /**
      * Build reverse alternative task lookup for failure sources.
      */
     buildAlternativeTaskSources(alternatives: { [taskId: string]: string[] }) {
-      const sources: { [taskId: string]: string[] } = {};
-      Object.entries(alternatives).forEach(([sourceId, altIds]) => {
-        altIds.forEach((altId) => {
-          if (!sources[altId]) {
-            sources[altId] = [];
-          }
-          if (!sources[altId]!.includes(sourceId)) {
-            sources[altId]!.push(sourceId);
-          }
-        });
-      });
-      return sources;
+      return buildAlternativeSourceIndex(alternatives);
     },
     /**
      * Hydrate task item references with lightweight item data
@@ -1853,9 +1836,7 @@ export const useMetadataStore = defineStore('metadata', {
         perfEnd(perfTimer, { skipped: true });
         return;
       }
-      const itemsById = this.itemsById.size
-        ? this.itemsById
-        : new Map(this.items.map((item) => [item.id, item]));
+      const itemsById = resolveItemIndex(this.items, this.itemsById);
       const { pickItemLite, pickItemArray, pickItemMatrix, pickEquipment } =
         createItemPicker(itemsById);
       const hydrateObjective = (objective: TaskObjective): TaskObjective => {
@@ -1915,9 +1896,7 @@ export const useMetadataStore = defineStore('metadata', {
         perfEnd(perfTimer, { skipped: true });
         return;
       }
-      const itemsById = this.itemsById.size
-        ? this.itemsById
-        : new Map(this.items.map((item) => [item.id, item]));
+      const itemsById = resolveItemIndex(this.items, this.itemsById);
       const { pickItemLite } = createItemPicker(itemsById);
       this.hideoutStations = this.hideoutStations.map((station) => ({
         ...station,
@@ -1947,9 +1926,7 @@ export const useMetadataStore = defineStore('metadata', {
     },
     hydratePrestigeItems() {
       if (!this.items.length || !this.prestigeLevels.length) return;
-      const itemsById = this.itemsById.size
-        ? this.itemsById
-        : new Map(this.items.map((item) => [item.id, item]));
+      const itemsById = resolveItemIndex(this.items, this.itemsById);
       const { pickItemLite, pickItemArray } = createItemPicker(itemsById);
       this.prestigeLevels = markRaw(
         this.prestigeLevels.map((prestige) => ({
@@ -2055,30 +2032,7 @@ export const useMetadataStore = defineStore('metadata', {
      * Builds a map of craft sources indexed by item ID from hideout stations.
      */
     buildCraftSourcesMap(stations: HideoutStation[]): Map<string, CraftSource[]> {
-      const map = new Map<string, CraftSource[]>();
-      for (const station of stations) {
-        for (const level of station.levels || []) {
-          for (const craft of level.crafts || []) {
-            for (const reward of craft.rewardItems || []) {
-              const itemId = reward?.item?.id;
-              if (!itemId) continue;
-              const sources = map.get(itemId) ?? [];
-              const isDuplicate = sources.some(
-                (source) => source.stationId === station.id && source.stationLevel === level.level
-              );
-              if (!isDuplicate) {
-                sources.push({
-                  stationId: station.id,
-                  stationName: station.name,
-                  stationLevel: level.level,
-                });
-                map.set(itemId, sources);
-              }
-            }
-          }
-        }
-      }
-      return map;
+      return buildCraftSourceIndex(stations);
     },
     /**
      * Converts player level XP from per-level increments to cumulative totals
