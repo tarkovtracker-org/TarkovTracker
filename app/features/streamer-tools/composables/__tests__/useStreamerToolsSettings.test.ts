@@ -120,4 +120,12 @@ describe('useStreamerToolsSettings', () => {
       customBackgroundColor: expected,
     });
   });
+  it.each(['showPercent', 'showRemaining', 'showTitle'] as const)(
+    'keeps only a saved boolean %s',
+    (key) => {
+      expect(sanitizeStreamerToolsSettings({ [key]: false })[key]).toBe(false);
+      expect(sanitizeStreamerToolsSettings({ [key]: 'false' })[key]).toBe(true);
+      expect(sanitizeStreamerToolsSettings({ [key]: 0 })[key]).toBe(true);
+    }
+  );
 });
