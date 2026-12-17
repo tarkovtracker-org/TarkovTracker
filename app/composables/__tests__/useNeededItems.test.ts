@@ -1,5 +1,5 @@
 import { mount } from '@vue/test-utils';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, nextTick, reactive, ref } from 'vue';
 import { TASK_STATE, type TaskState } from '@/utils/constants';
 import type { UseNeededItemsReturn } from '@/composables/useNeededItems';
@@ -1202,5 +1202,83 @@ describe('useNeededItems', () => {
       });
       expect(neededItems.groupedNeedCount.value).toBe(5);
     });
+  });
+});
+describe('useNeededItems queueFullItemsLoad', () => {
+  const NORMAL_LOAD = [false, { priority: 'normal', timeout: 5000, minTime: 16 }];
+  const fullLoads = (metadataStore: { ensureItemsFullLoaded: ReturnType<typeof vi.fn> }) =>
+    metadataStore.ensureItemsFullLoaded.mock.calls;
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+  it('loads the full item data after a delay once the lite items are loaded', async () => {
+    const { metadataStore } = await setup({ metadataStore: { itemsFullLoaded: false } });
+    vi.advanceTimersByTime(1499);
+    expect(fullLoads(metadataStore)).toEqual([]);
+    vi.advanceTimersByTime(1);
+    expect(fullLoads(metadataStore)).toEqual([NORMAL_LOAD]);
+  });
+  it('keeps a single normal-priority load queued until it runs', async () => {
+    const { metadataStore, neededItems } = await setup({
+      metadataStore: { itemsFullLoaded: false },
+    });
+    neededItems.queueFullItemsLoad();
+    neededItems.queueFullItemsLoad({ delayMs: 0 });
+    vi.advanceTimersByTime(1500);
+    expect(fullLoads(metadataStore)).toEqual([NORMAL_LOAD]);
+    neededItems.queueFullItemsLoad({ delayMs: 200, minTime: 4, timeout: 900 });
+    vi.advanceTimersByTime(199);
+    expect(fullLoads(metadataStore)).toHaveLength(1);
+    vi.advanceTimersByTime(1);
+    expect(fullLoads(metadataStore)).toEqual([
+      NORMAL_LOAD,
+      [false, { priority: 'normal', timeout: 900, minTime: 4 }],
+    ]);
+  });
+  it('runs a high-priority load at once and drops the pending normal load', async () => {
+    const { metadataStore, neededItems } = await setup({
+      metadataStore: { itemsFullLoaded: false },
+    });
+    neededItems.queueFullItemsLoad({ priority: 'high', timeout: 800, minTime: 8, delayMs: 5000 });
+    expect(fullLoads(metadataStore)).toEqual([
+      [false, { priority: 'high', timeout: 800, minTime: 8 }],
+    ]);
+    neededItems.queueFullItemsLoad({ priority: 'high' });
+    expect(fullLoads(metadataStore)).toHaveLength(2);
+    neededItems.queueFullItemsLoad();
+    vi.advanceTimersByTime(5000);
+    expect(fullLoads(metadataStore)).toEqual([
+      [false, { priority: 'high', timeout: 800, minTime: 8 }],
+      [false, { priority: 'high', timeout: 5000, minTime: 16 }],
+    ]);
+  });
+  it('runs a normal-priority load at once without a delay', async () => {
+    const { metadataStore, neededItems } = await setup({
+      metadataStore: { itemsFullLoaded: false, items: [] },
+    });
+    neededItems.queueFullItemsLoad({ delayMs: 0 });
+    expect(fullLoads(metadataStore)).toEqual([NORMAL_LOAD]);
+    neededItems.queueFullItemsLoad({ delayMs: -1 });
+    expect(fullLoads(metadataStore)).toEqual([NORMAL_LOAD, NORMAL_LOAD]);
+  });
+  it('skips loading once the full item data is loaded', async () => {
+    const { metadataStore, neededItems } = await setup();
+    neededItems.queueFullItemsLoad();
+    neededItems.queueFullItemsLoad({ priority: 'high' });
+    vi.advanceTimersByTime(5000);
+    expect(fullLoads(metadataStore)).toEqual([]);
+  });
+  it('cancels the pending load when the component unmounts', async () => {
+    const { metadataStore, neededItems } = await setup({
+      metadataStore: { itemsFullLoaded: false },
+    });
+    mountedWrappers.pop()!.unmount();
+    vi.advanceTimersByTime(5000);
+    expect(fullLoads(metadataStore)).toEqual([]);
+    neededItems.queueFullItemsLoad({ delayMs: 0 });
+    expect(fullLoads(metadataStore)).toEqual([NORMAL_LOAD]);
   });
 });
