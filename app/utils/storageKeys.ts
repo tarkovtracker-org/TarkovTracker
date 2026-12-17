@@ -5,6 +5,8 @@ export const STORAGE_KEYS = {
   progress: `${STORAGE_PREFIX}progress`,
   preferences: `${STORAGE_PREFIX}preferences`,
   analyticsConsent: `${STORAGE_PREFIX}analytics_consent`,
+  lastUsedSignIn: `${STORAGE_PREFIX}last_used_sign_in`,
+  redirectSignInCandidate: `${STORAGE_PREFIX}redirect_sign_in_candidate`,
   dashboardFocusAttribution: `${STORAGE_PREFIX}dashboard_focus_attribution`,
   progressBackupPrefix: `${STORAGE_PREFIX}progress_backup_`,
   /** One account recovery copy per owner: `${prefix}${userId}` (see `CONTEXT.md`). */
