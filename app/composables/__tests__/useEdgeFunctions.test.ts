@@ -347,3 +347,68 @@ describe('useEdgeFunctions.purgeCache', () => {
     });
   });
 });
+describe('useEdgeFunctions function error normalization', () => {
+  beforeEach(() => {
+    vi.resetModules();
+    vi.clearAllMocks();
+    mockSupabaseReady.mockResolvedValue({ access_token: 'token-1' });
+  });
+  const createTokenFailure = async (error: unknown) => {
+    mockSupabaseClient.functions.invoke.mockResolvedValueOnce({ data: null, error });
+    const { useEdgeFunctions } = await import('@/composables/api/useEdgeFunctions');
+    return useEdgeFunctions()
+      .createToken({ permissions: ['GP'], gameMode: 'pvp' })
+      .then(
+        () => {
+          throw new Error('Expected token creation to fail');
+        },
+        (reason: unknown) => reason
+      );
+  };
+  it('keeps a non-JSON response body as text', async () => {
+    const error = {
+      context: new Response('Upstream unavailable', { status: 503, statusText: 'Unavailable' }),
+      message: 'Edge Function returned a non-2xx status code',
+    };
+    await expect(createTokenFailure(error)).resolves.toEqual({
+      cause: error,
+      code: 'FUNCTION_HTTP_ERROR',
+      data: 'Upstream unavailable',
+      functionName: 'token-create',
+      message: 'Edge Function returned a non-2xx status code',
+      name: 'SupabaseFunctionError',
+      status: 503,
+      statusText: 'Unavailable',
+    });
+  });
+  it('stores no data for a blank response body', async () => {
+    const error = { context: new Response('  \n ', { status: 500 }), message: 'Failed' };
+    await expect(createTokenFailure(error)).resolves.toMatchObject({ data: null, status: 500 });
+  });
+  it('stores no data when the response body cannot be read', async () => {
+    class UnreadableResponse extends Response {
+      override clone(): Response {
+        throw new TypeError('Body has already been consumed');
+      }
+    }
+    const error = {
+      context: new UnreadableResponse('ignored', { status: 502 }),
+      message: 'Failed',
+    };
+    await expect(createTokenFailure(error)).resolves.toMatchObject({ data: null, status: 502 });
+  });
+  it('names the function when the error has no string message', async () => {
+    const error = { context: new Response('{}', { status: 500 }), message: 42 };
+    await expect(createTokenFailure(error)).resolves.toMatchObject({
+      data: {},
+      message: 'Supabase function token-create failed',
+    });
+  });
+  it.each([
+    ['a string error', 'boom'],
+    ['an error without a response context', { context: { status: 500 }, message: 'Fetch failed' }],
+    ['an error without a context', new Error('Network down')],
+  ])('rethrows %s unchanged', async (_case, error) => {
+    await expect(createTokenFailure(error)).resolves.toBe(error);
+  });
+});
