@@ -32,8 +32,11 @@ const stubs = {
       '<button data-testid="visibility-notice" :data-count="count" @click="$emit(\'toggle\')" />',
   },
   TraderTaskSections: {
-    props: { tasks: Array, grouped: Boolean },
-    template: '<div data-testid="trader-task-sections" :data-grouped="String(grouped)" />',
+    components: { TaskCard: TaskCardStub },
+    props: { tasks: Array, grouped: Boolean, sectionGapClass: String, cardGapClass: String },
+    emits: ['on-task-action'],
+    template:
+      '<div data-testid="trader-task-sections" :data-grouped="String(grouped)" :data-section-gap="sectionGapClass" :data-card-gap="cardGapClass"><TaskCard v-for="entry in tasks" :key="entry.id" :task="entry" @on-task-action="$emit(\'on-task-action\', $event)" /></div>',
   },
   UIcon: true,
   UButton: {
@@ -82,6 +85,7 @@ describe('TaskListSections', () => {
       'map-hidden',
       'focused',
       'pinned',
+      'map',
       'global',
     ]);
     expect(wrapper.find('[data-testid="list-hidden-section"]').exists()).toBe(true);
@@ -90,7 +94,17 @@ describe('TaskListSections', () => {
     expect(wrapper.get('[data-task="pinned"]').element.parentElement?.className).toBe('pb-2');
     const globalSection = wrapper.get('[data-task="global"]').element.closest('.mt-2');
     expect(globalSection?.className).toBe('mt-2 mb-4');
-    expect(wrapper.find('[data-testid="trader-task-sections"]').exists()).toBe(true);
+    const trader = wrapper.get('[data-testid="trader-task-sections"]');
+    expect(trader.find('[data-task="map"]').exists()).toBe(true);
+    expect(trader.attributes('data-section-gap')).toBe('mb-4');
+    expect(trader.attributes('data-card-gap')).toBe('pb-2');
+  });
+  it('passes the trader grouping flag to the map quest sections', async () => {
+    const wrapper = mountSections({ mapSpecificTasks: [task('map')] });
+    const trader = () => wrapper.get('[data-testid="trader-task-sections"]');
+    expect(trader().attributes('data-grouped')).toBe('false');
+    await wrapper.setProps({ groupTraderTasks: true });
+    expect(trader().attributes('data-grouped')).toBe('true');
   });
   it('omits empty sections', () => {
     const wrapper = mountSections();
@@ -115,6 +129,7 @@ describe('TaskListSections', () => {
     await wrapper.setProps({ groupGlobalTasks: false });
     expect(accentOf(wrapper, 'global-focused')).toBe('default');
     expect(accentOf(wrapper, 'global-pinned')).toBe('default');
+    expect(accentOf(wrapper, 'global-listed')).toBe('global');
   });
   it.each([
     { map: 1, global: 0, after: false },
@@ -133,11 +148,15 @@ describe('TaskListSections', () => {
       });
       const notices = wrapper.findAll('[data-testid="visibility-notice"]');
       expect(notices).toHaveLength(1);
-      const trader = wrapper.get('[data-testid="trader-task-sections"]').element;
-      const followsTrader = Boolean(
-        trader.compareDocumentPosition(notices[0]!.element) & Node.DOCUMENT_POSITION_FOLLOWING
+      // Anchor on the last rendered task group: the global quests when present, else the map quests.
+      const anchor =
+        global > 0
+          ? wrapper.get('[data-task="global-0"]').element
+          : wrapper.get('[data-testid="trader-task-sections"]').element;
+      const followsAnchor = Boolean(
+        anchor.compareDocumentPosition(notices[0]!.element) & Node.DOCUMENT_POSITION_FOLLOWING
       );
-      expect(followsTrader).toBe(after);
+      expect(followsAnchor).toBe(after);
       expect(notices[0]!.attributes('data-count')).toBe('3');
     }
   );
@@ -150,10 +169,12 @@ describe('TaskListSections', () => {
       userHiddenTasks: [task('user-hidden')],
       hiddenTasks: [task('map-hidden')],
       focusedTasks: [task('focused')],
+      mapSpecificTasks: [task('map')],
       showVisibilityNotice: true,
     });
     await wrapper.get('[data-task="focused"]').trigger('click');
     await wrapper.get('[data-task="user-hidden"]').trigger('click');
+    await wrapper.get('[data-task="map"]').trigger('click');
     await wrapper.get('[data-testid="list-show-all"]').trigger('click');
     await wrapper.get('[data-testid="map-show-all"]').trigger('click');
     await wrapper.get('[data-testid="clear-focus"]').trigger('click');
@@ -161,6 +182,7 @@ describe('TaskListSections', () => {
     expect(wrapper.emitted('on-task-action')).toEqual([
       [{ taskId: 'focused' }],
       [{ taskId: 'user-hidden' }],
+      [{ taskId: 'map' }],
     ]);
     expect(wrapper.emitted('show-user-hidden')).toHaveLength(1);
     expect(wrapper.emitted('show-hidden')).toHaveLength(1);
