@@ -25,7 +25,7 @@
     getGuideSecondaryLinks,
     type Resource,
     type ResourceAction,
-  } from '@/features/resources/resourceData';
+  } from '@/utils/resources/resourceData';
   const props = defineProps<{ resource: Resource }>();
   const { t } = useI18n({ useScope: 'global' });
   const toGuideButton = (action: ResourceAction, isPrimary: boolean) => ({

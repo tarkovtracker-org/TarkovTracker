@@ -4,7 +4,7 @@ import {
   getMapReputationOptions,
   meetsMapReputationMinimum,
   normalizeTaskIdList,
-} from '@/features/maps/utils/mapTaskVisibility';
+} from '@/utils/maps/mapTaskVisibility';
 import type { Task } from '@/types/tarkov';
 describe('mapTaskVisibility', () => {
   it('returns hidden tasks on the current map in map order', () => {

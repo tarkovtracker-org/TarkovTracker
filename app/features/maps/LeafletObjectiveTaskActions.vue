@@ -23,7 +23,7 @@
   </template>
 </template>
 <script setup lang="ts">
-  import type { MapTaskVisibilityActions } from '@/features/maps/utils/mapTaskVisibility';
+  import type { MapTaskVisibilityActions } from '@/utils/maps/mapTaskVisibility';
   // Rendered inside the Leaflet popup's standalone app, so translation arrives as a prop.
   const props = defineProps<{
     taskId?: string;

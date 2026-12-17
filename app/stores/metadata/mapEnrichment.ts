@@ -1,10 +1,10 @@
-import { resolveMergedBossSpawns } from '@/features/maps/utils/bossSpawnLocations';
 import {
   MAP_NAME_MAPPING,
   MAP_NORMALIZED_NAME_MAPPING,
   sortMapsByGameOrder,
 } from '@/utils/constants';
 import { logger } from '@/utils/logger';
+import { resolveMergedBossSpawns } from '@/utils/maps/bossSpawnLocations';
 import type {
   MapExtract,
   MapSpawn,

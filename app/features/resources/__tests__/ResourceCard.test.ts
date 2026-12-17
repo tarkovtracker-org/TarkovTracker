@@ -3,8 +3,8 @@ import { mount } from '@vue/test-utils';
 import { assert, describe, expect, it, vi } from 'vitest';
 import { createI18n } from 'vue-i18n';
 import ResourceCard from '@/features/resources/ResourceCard.vue';
-import { getResourceBySlug, type Resource } from '@/features/resources/resourceData';
 import en from '@/locales/en.json';
+import { getResourceBySlug, type Resource } from '@/utils/resources/resourceData';
 import { createTestLocaleMessages } from '#tests/test-helpers/i18nMessages';
 const i18n = createI18n({ legacy: false, locale: 'en', messages: createTestLocaleMessages(en) });
 vi.mock('vue-i18n', async (importOriginal) => ({

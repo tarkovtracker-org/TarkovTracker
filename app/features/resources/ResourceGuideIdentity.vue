@@ -29,7 +29,7 @@
   </div>
 </template>
 <script setup lang="ts">
-  import type { Resource } from '@/features/resources/resourceData';
+  import type { Resource } from '@/utils/resources/resourceData';
   const props = defineProps<{
     resource: Resource;
     title: string;

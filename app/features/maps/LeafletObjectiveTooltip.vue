@@ -82,8 +82,8 @@
   import { usePreferencesStore } from '@/stores/usePreferences';
   import { useTarkovStore } from '@/stores/useTarkov';
   import { logger } from '@/utils/logger';
-  import type { MapTaskVisibilityActions } from '@/features/maps/utils/mapTaskVisibility';
   import type { TarkovItem } from '@/types/tarkov';
+  import type { MapTaskVisibilityActions } from '@/utils/maps/mapTaskVisibility';
   import type { Router } from 'vue-router';
   const props = withDefaults(
     defineProps<{

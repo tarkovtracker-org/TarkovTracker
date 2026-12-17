@@ -583,7 +583,7 @@ The transparent same-size dot or zone owns hover, click and stacked hit-testing.
 above its zone and below extract pins. Distant-floor chips fade and regain contrast on hover.
 Zone outlines appear at two chip widths/heights or on hover at any size.
 
-`app/features/maps/utils/objectiveColors.ts` owns category, quest and objective-type colors,
+`app/utils/maps/objectiveColors.ts` owns category, quest and objective-type colors,
 color-blind-safe palettes and overrides. Stable automatic colors use pre-hide `mapTaskIds`.
 Hiding, show-only and manual overrides cannot recolor other quests. Changing the eligible
 set may reassign colors. Category rows still filter in other color modes. Glyphs always identify
@@ -658,10 +658,10 @@ the popup without moving the map. A pinned popup can pan the map to fit.
 - `app/features/maps/composables/useMapRequiredItems.ts` — selected-map item/key aggregation.
 - `app/features/tasks/task-objective-equipment.ts` — canonical bring-mode equipment extraction.
 - `app/pages/tasks.vue` — passes filtered tasks and shared visibility into the map components.
-- `app/features/maps/utils/mapTaskVisibility.ts` — hidden-quest helpers and popup action type.
+- `app/utils/maps/mapTaskVisibility.ts` — hidden-quest helpers and popup action type.
 - `app/features/maps/MapTaskVisibilityPanel.vue` and `app/features/tasks/TaskMapVisibilityToggles.vue`
   — hide / "show only" controls above the map and on task cards (via `mapTaskVisibilityKey`).
-- `app/features/maps/utils/objectiveColors.ts`, `app/features/maps/MapObjectiveColorControls.vue`,
+- `app/utils/maps/objectiveColors.ts`, `app/features/maps/MapObjectiveColorControls.vue`,
   `app/features/maps/MapQuestLegend.vue` and `app/features/maps/composables/useMapTaskHighlight.ts` — objective color modes, quest colors and quest highlight.
 - `app/features/tasks/MapHiddenTasksSection.vue` — collapsed list section for hidden map quests.
 

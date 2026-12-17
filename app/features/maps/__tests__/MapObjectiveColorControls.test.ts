@@ -1,7 +1,7 @@
 import { mount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import MapObjectiveColorControls from '@/features/maps/MapObjectiveColorControls.vue';
-import { MAP_OBJECTIVE_PALETTES } from '@/features/maps/utils/objectiveColors';
+import { MAP_OBJECTIVE_PALETTES } from '@/utils/maps/objectiveColors';
 vi.mock('vue-i18n', async (importOriginal) => ({
   ...(await importOriginal<typeof import('vue-i18n')>()),
   useI18n: () => ({ t: (key: string) => key }),

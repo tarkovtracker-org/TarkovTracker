@@ -1,11 +1,8 @@
 import { currentExtractRuleData } from '@/features/maps/composables/useExtractRuleData';
-import { isDrawableMapPosition } from '@/features/maps/utils/mapLocations';
 import { extractRulesForMode } from '@/utils/extractRuleData';
-import type {
-  SavedMapLayerKey,
-  SavedMapLayerVisibility,
-} from '@/features/maps/utils/mapLayerVisibility';
+import { isDrawableMapPosition } from '@/utils/maps/mapLocations';
 import type { MapExtract, MapPosition, MapSpawn, MapTransit, TarkovMap } from '@/types/tarkov';
+import type { SavedMapLayerKey, SavedMapLayerVisibility } from '@/utils/maps/mapLayerVisibility';
 import type { MapMarkerColorKey } from '@/utils/theme-colors';
 type RefLike<T> = { value: T };
 type UseLeafletMapControlsOptions = {

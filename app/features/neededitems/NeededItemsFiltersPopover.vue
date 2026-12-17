@@ -73,7 +73,7 @@
   import FilterSection from '@/components/ui/FilterSection.vue';
   import FiltersPopover from '@/components/ui/FiltersPopover.vue';
   import PreferenceSwitch from '@/components/ui/PreferenceSwitch.vue';
-  import type { NeededItemsFirFilter } from '@/features/neededitems/neededitems-constants';
+  import type { NeededItemsFirFilter } from '@/utils/neededItems/neededitems-constants';
   defineProps<{
     activeCount: number;
     /** True while any saved filter is set, including Kappa idle on the Hideout tab. */

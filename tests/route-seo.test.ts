@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { RESOURCES } from '@/features/resources/resourceData';
+import { RESOURCES } from '@/utils/resources/resourceData';
 import {
   CLIENT_DOCUMENT_ROUTES,
   PUBLIC_SEO_ROUTES,

@@ -36,18 +36,18 @@ import {
 } from '@/utils/taskTypeFilters';
 import { matchesTaskFaction } from '@/utils/traderTaskCounts';
 import type {
-  NeededItemsFirFilter,
-  NeededItemsFilterType,
-  NeededItemsSortBy,
-  NeededItemsSortDirection,
-} from '@/features/neededitems/neededitems-constants';
-import type {
   GroupedNeededItem,
   NeededItemHideoutModule,
   NeededItemTaskObjective,
   TarkovItem,
   Task,
 } from '@/types/tarkov';
+import type {
+  NeededItemsFirFilter,
+  NeededItemsFilterType,
+  NeededItemsSortBy,
+  NeededItemsSortDirection,
+} from '@/utils/neededItems/neededitems-constants';
 import type { StatusTabItem } from '@/utils/statusTones';
 const DEFAULT_FULL_LOAD_TIMEOUT_MS = 5000;
 const DEFAULT_FULL_LOAD_MIN_TIME_MS = 16;

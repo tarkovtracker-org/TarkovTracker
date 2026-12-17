@@ -1,7 +1,7 @@
-import { getObjectiveMapId } from '@/features/maps/utils/mapLocations';
 import { useMetadataStore } from '@/stores/useMetadata';
 import { usePreferencesStore } from '@/stores/usePreferences';
 import { logger } from '@/utils/logger';
+import { getObjectiveMapId } from '@/utils/maps/mapLocations';
 export type LeafletMapRef = {
   activateObjectivePopup: (id: string) => boolean;
   closeActivePopup: () => void;

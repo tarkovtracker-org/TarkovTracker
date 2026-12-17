@@ -53,21 +53,21 @@
   import ActiveFilterChips from '@/components/ui/ActiveFilterChips.vue';
   import SortControl from '@/components/ui/SortControl.vue';
   import StatusTabBar from '@/components/ui/StatusTabBar.vue';
+  import NeededItemsFiltersPopover from '@/features/neededitems/NeededItemsFiltersPopover.vue';
+  import NeededItemsViewControls from '@/features/neededitems/NeededItemsViewControls.vue';
   import {
     normalizeNeededItemsFilterType,
     normalizeNeededItemsSortBy,
-  } from '@/features/neededitems/neededItemsFilterNormalization';
-  import NeededItemsFiltersPopover from '@/features/neededitems/NeededItemsFiltersPopover.vue';
-  import NeededItemsViewControls from '@/features/neededitems/NeededItemsViewControls.vue';
+  } from '@/utils/neededItems/neededItemsFilterNormalization';
   import type { FilterTab } from '@/composables/useNeededItems';
+  import type { ActiveFilter } from '@/types/filters';
   import type {
     NeededItemsFilterType,
     NeededItemsFirFilter,
     NeededItemsSortBy,
     NeededItemsSortDirection,
-  } from '@/features/neededitems/neededitems-constants';
-  import type { NeededItemsViewMode } from '@/features/neededitems/neededItemsFilterNormalization';
-  import type { ActiveFilter } from '@/types/filters';
+  } from '@/utils/neededItems/neededitems-constants';
+  import type { NeededItemsViewMode } from '@/utils/neededItems/neededItemsFilterNormalization';
   const props = defineProps<{
     filterTabs: FilterTab[];
     totalCount: number;

@@ -33,7 +33,7 @@ resource slugs real 404 responses. Legacy aliases remain HTTP 301 redirects.
 Preview title, card, and image-tag behavior is implemented in
 [`routeSeo.ts`](../app/utils/routeSeo.ts). The global `theme-color` is configured in
 [`nuxt.config.ts`](../nuxt.config.ts). Guide image settings are declared in
-[`resourceData.ts`](../app/features/resources/resourceData.ts).
+[`resourceData.ts`](../app/utils/resources/resourceData.ts).
 
 The [prerender validator](../app/utils/prerenderOutput.ts) checks initial link-preview metadata
 at build time. The [SEO preview smoke suite](../scripts/preview/smoke/seo.smoke.mjs) checks deployed

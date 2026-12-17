@@ -1,29 +1,5 @@
 import { defineStore } from 'pinia';
 import 'pinia-plugin-persistedstate';
-import { normalizeHexColor } from '@/features/maps/utils/colorContrast';
-import {
-  EXTRACT_LAYER_KEYS,
-  normalizeSavedMapLayerVisibility,
-  type SavedMapLayerKey,
-  type SavedMapLayerVisibility,
-} from '@/features/maps/utils/mapLayerVisibility';
-import { normalizeTaskIdList } from '@/features/maps/utils/mapTaskVisibility';
-import {
-  DEFAULT_MAP_OBJECTIVE_COLOR_MODE,
-  DEFAULT_MAP_OBJECTIVE_PALETTE,
-  normalizeMapObjectiveColorMode,
-  normalizeMapObjectivePalette,
-  normalizeMapTaskColors,
-  type MapObjectiveColorMode,
-  type MapObjectivePaletteKey,
-} from '@/features/maps/utils/objectiveColors';
-import {
-  normalizeNeededItemsFilterType,
-  normalizeNeededItemsFirFilter,
-  normalizeNeededItemsSortBy,
-  normalizeNeededItemsSortDirection,
-  normalizeNeededItemsViewMode,
-} from '@/features/neededitems/neededItemsFilterNormalization';
 import {
   clonePreferencesSnapshot,
   isPersistedPreferencesStateRecord,
@@ -55,6 +31,30 @@ import { clearPreferencesStorage } from '@/utils/clientStorage';
 import { TRADER_SORT_DIRECTIONS, TRADER_SORT_MODES } from '@/utils/constants';
 import { DEFAULT_KEYBINDS, LEGACY_OMNIBAR_KEYBIND, sanitizeKeybind } from '@/utils/keybinds';
 import { logger } from '@/utils/logger';
+import { normalizeHexColor } from '@/utils/maps/colorContrast';
+import {
+  EXTRACT_LAYER_KEYS,
+  normalizeSavedMapLayerVisibility,
+  type SavedMapLayerKey,
+  type SavedMapLayerVisibility,
+} from '@/utils/maps/mapLayerVisibility';
+import { normalizeTaskIdList } from '@/utils/maps/mapTaskVisibility';
+import {
+  DEFAULT_MAP_OBJECTIVE_COLOR_MODE,
+  DEFAULT_MAP_OBJECTIVE_PALETTE,
+  normalizeMapObjectiveColorMode,
+  normalizeMapObjectivePalette,
+  normalizeMapTaskColors,
+  type MapObjectiveColorMode,
+  type MapObjectivePaletteKey,
+} from '@/utils/maps/objectiveColors';
+import {
+  normalizeNeededItemsFilterType,
+  normalizeNeededItemsFirFilter,
+  normalizeNeededItemsSortBy,
+  normalizeNeededItemsSortDirection,
+  normalizeNeededItemsViewMode,
+} from '@/utils/neededItems/neededItemsFilterNormalization';
 import { STORAGE_KEYS } from '@/utils/storageKeys';
 import {
   getTaskSecondaryViewForPrimaryView,
@@ -73,12 +73,12 @@ import {
   parseUserScopedStorage,
   serializeUserScopedStorage,
 } from '@/utils/userScopedStorage';
+import type { TaskSortDirection, TaskSortMode } from '@/types/taskSort';
+import type { SkillSortMode, TraderSortMode, TraderSortDirection } from '@/utils/constants';
 import type {
   NeededItemsFirFilter,
   NeededItemsFilterType,
-} from '@/features/neededitems/neededitems-constants';
-import type { TaskSortDirection, TaskSortMode } from '@/types/taskSort';
-import type { SkillSortMode, TraderSortMode, TraderSortDirection } from '@/utils/constants';
+} from '@/utils/neededItems/neededitems-constants';
 export type { PersistedPreferencesState };
 export type TaskFilterSettings = {
   taskPrimaryView: TaskPrimaryView | null;

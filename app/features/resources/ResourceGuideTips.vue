@@ -20,7 +20,7 @@
 </template>
 <script setup lang="ts">
   import ResourceGuideSection from '@/features/resources/ResourceGuideSection.vue';
-  import type { Resource } from '@/features/resources/resourceData';
+  import type { Resource } from '@/utils/resources/resourceData';
   defineProps<{ resource: Resource }>();
   const { t } = useI18n({ useScope: 'global' });
 </script>

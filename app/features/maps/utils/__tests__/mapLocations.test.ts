@@ -4,7 +4,7 @@ import {
   getObjectiveMapId,
   hasObjectiveCoordinates,
   hasObjectiveGpsPoint,
-} from '@/features/maps/utils/mapLocations';
+} from '@/utils/maps/mapLocations';
 import type { TaskObjective } from '@/types/tarkov';
 const point = { x: 1, y: 2, z: 3 };
 const objectiveMaps = {

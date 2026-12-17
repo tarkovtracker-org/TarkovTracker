@@ -5,7 +5,7 @@ import {
   getMapFloorDelta,
   getPositionFloor,
 } from '@/features/maps/utils/mapElevation';
-import { isDrawableMapPosition } from '@/features/maps/utils/mapLocations';
+import { isDrawableMapPosition } from '@/utils/maps/mapLocations';
 import type { MapSvgConfig, TarkovMap } from '@/types/tarkov';
 const groundZero = {
   id: '653e6760052c01c1c805532f',

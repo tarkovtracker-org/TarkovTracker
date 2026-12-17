@@ -133,7 +133,7 @@
     RESOURCES,
     type Resource,
     type ResourceCategory,
-  } from '@/features/resources/resourceData';
+  } from '@/utils/resources/resourceData';
   type CategoryFilterId = 'all' | ResourceCategory;
   const { t } = useI18n({ useScope: 'global' });
   const route = useRoute();
