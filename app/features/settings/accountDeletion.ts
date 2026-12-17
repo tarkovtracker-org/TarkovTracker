@@ -1,6 +1,7 @@
 import { logger } from '@/utils/logger';
-// Pure parts of AccountDeletionCard: deletion failure messages, account field masking, and
-// sign-in provider badges. Session fencing, dialogs, and toasts stay in the component.
+// AccountDeletionCard helpers: deletion failure messages (including reading the failed response
+// body), account field masking, and sign-in provider badges. Session fencing, dialogs, and toasts
+// stay in the component.
 type Translate = (key: string) => string;
 /** Shown when a failed account deletion carries no usable detail. */
 export const ACCOUNT_DELETION_FALLBACK_ERROR = 'Failed to delete account. Please try again.';
@@ -49,7 +50,10 @@ const resolveResponseText = async (
     return null;
   }
 };
-/** A JSON body that cannot be parsed or interpreted falls back to the raw text body. */
+/**
+ * Only a body that fails JSON parsing falls back to the raw text body. A parsed body without a
+ * usable `error` resolves to nothing, so the caller falls back to the error message instead.
+ */
 const resolveResponseFailure = async (
   response: Response,
   translate: Translate
