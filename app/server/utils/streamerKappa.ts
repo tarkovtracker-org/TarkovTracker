@@ -15,6 +15,12 @@ type MergedKappaItemRequirement = {
   objectiveIds: string[];
   taskId: string;
 };
+type KappaTaskState = {
+  failed: boolean;
+  invalid: boolean;
+  successful: boolean;
+  task: Task;
+};
 const COLLECTOR_TASK_ID = '5c51aac186f77432ea65c552';
 export type StreamerKappaMetricSummary = {
   completed: number;
@@ -98,128 +104,137 @@ const isCollectorTask = (task: Task): boolean => {
   const normalizedTrader = task.trader?.name?.trim().toLowerCase();
   return normalizedName === 'collector' && normalizedTrader === 'fence';
 };
+const isEligibleKappaObjective = (
+  objective: NeededItemTaskObjective,
+  eligibleTaskIds: Set<string>
+): boolean => Boolean(objective?.id && objective.taskId && eligibleTaskIds.has(objective.taskId));
+const mergeKappaItemRequirement = (
+  existing: MergedKappaItemRequirement | undefined,
+  objective: NeededItemTaskObjective
+): MergedKappaItemRequirement => {
+  const normalizedCount = Math.max(0, objective.count ?? 1);
+  if (!existing) {
+    return { count: normalizedCount, objectiveIds: [objective.id], taskId: objective.taskId };
+  }
+  return {
+    ...existing,
+    count: existing.count + normalizedCount,
+    objectiveIds: existing.objectiveIds.includes(objective.id)
+      ? existing.objectiveIds
+      : [...existing.objectiveIds, objective.id],
+  };
+};
 const mergeKappaItemRequirements = (
   neededItemTaskObjectives: NeededItemTaskObjective[],
   eligibleTaskIds: Set<string>
 ): MergedKappaItemRequirement[] => {
   const merged = new Map<string, MergedKappaItemRequirement>();
   for (const objective of neededItemTaskObjectives) {
-    if (!objective?.id || !objective.taskId || !eligibleTaskIds.has(objective.taskId)) {
-      continue;
+    const itemId = isEligibleKappaObjective(objective, eligibleTaskIds)
+      ? getPrimaryItemId(objective)
+      : null;
+    if (itemId) {
+      const key = `${objective.taskId}:${itemId}`;
+      merged.set(key, mergeKappaItemRequirement(merged.get(key), objective));
     }
-    const itemId = getPrimaryItemId(objective);
-    if (!itemId) {
-      continue;
-    }
-    const key = `${objective.taskId}:${itemId}`;
-    const normalizedCount = Math.max(0, objective.count ?? 1);
-    const existing = merged.get(key);
-    if (existing) {
-      merged.set(key, {
-        ...existing,
-        count: existing.count + normalizedCount,
-        objectiveIds: existing.objectiveIds.includes(objective.id)
-          ? existing.objectiveIds
-          : [...existing.objectiveIds, objective.id],
-      });
-      continue;
-    }
-    merged.set(key, {
-      count: normalizedCount,
-      objectiveIds: [objective.id],
-      taskId: objective.taskId,
-    });
   }
   return [...merged.values()];
 };
-export const computeStreamerKappaMetrics = ({
-  editions,
-  gameEdition,
-  neededItemTaskObjectives,
-  pmcFaction,
-  taskCompletions,
-  taskObjectives,
-  tasks,
-}: ComputeStreamerKappaMetricsInput): StreamerKappaMetrics => {
-  const relevantTasks = tasks.filter((task) => {
-    if (!task?.id) {
-      return false;
-    }
-    if (task.factionName && task.factionName !== 'Any' && task.factionName !== pmcFaction) {
-      return false;
-    }
-    return checkTaskEdition(task.id, gameEdition, editions);
-  });
-  const invalidation = computeInvalidProgress({
-    pmcFaction,
-    taskCompletions: normalizeTaskCompletionsForInvalidation(taskCompletions),
+const matchesKappaFaction = (factionName: string | undefined, pmcFaction: string): boolean =>
+  !factionName || factionName === 'Any' || factionName === pmcFaction;
+const isRelevantKappaTask = (task: Task, input: ComputeStreamerKappaMetricsInput): boolean =>
+  Boolean(task?.id) &&
+  matchesKappaFaction(task.factionName, input.pmcFaction) &&
+  checkTaskEdition(task.id, input.gameEdition, input.editions);
+const readKappaTaskStates = (input: ComputeStreamerKappaMetricsInput): KappaTaskState[] => {
+  const relevantTasks = input.tasks.filter((task) => isRelevantKappaTask(task, input));
+  const { invalidTasks } = computeInvalidProgress({
+    pmcFaction: input.pmcFaction,
+    taskCompletions: normalizeTaskCompletionsForInvalidation(input.taskCompletions),
     tasks: relevantTasks,
   });
-  const eligibleCollectorTaskIds = new Set<string>();
-  let totalKappaTasks = 0;
-  let completedKappaTasks = 0;
-  for (const task of relevantTasks) {
-    const successful = isTaskSuccessful(taskCompletions, task.id);
-    const failed = isTaskFailed(taskCompletions, task.id);
-    const invalid = invalidation.invalidTasks[task.id] === true;
-    if (isCollectorTask(task) && (successful || (!failed && !invalid))) {
-      eligibleCollectorTaskIds.add(task.id);
-    }
-    if (task.kappaRequired !== true) {
-      continue;
-    }
-    if (successful) {
-      totalKappaTasks += 1;
-      completedKappaTasks += 1;
-      continue;
-    }
-    if (failed || invalid) {
-      continue;
-    }
-    totalKappaTasks += 1;
-  }
-  const mergedKappaItems = mergeKappaItemRequirements(
-    neededItemTaskObjectives,
-    eligibleCollectorTaskIds
-  );
-  let totalKappaItems = 0;
-  let collectedKappaItems = 0;
-  for (const requirement of mergedKappaItems) {
-    const requiredCount = Math.max(0, requirement.count || 1);
-    totalKappaItems += requiredCount;
-    if (isTaskSuccessful(taskCompletions, requirement.taskId)) {
-      collectedKappaItems += requiredCount;
-      continue;
-    }
-    const maxObjectiveCount = requirement.objectiveIds.reduce((currentMax, objectiveId) => {
-      return Math.max(currentMax, getObjectiveCount(taskObjectives, objectiveId));
-    }, 0);
-    const currentCount = Math.min(requiredCount, maxObjectiveCount);
-    const hasCompletedObjectives =
-      requirement.objectiveIds.length > 0 &&
-      requirement.objectiveIds.every(
-        (objectiveId) => taskObjectives[objectiveId]?.complete === true
-      );
-    if (hasCompletedObjectives || requiredCount <= currentCount) {
-      collectedKappaItems += requiredCount;
-      continue;
-    }
-    collectedKappaItems += currentCount;
-  }
-  const remainingKappaTasks = Math.max(totalKappaTasks - completedKappaTasks, 0);
-  const remainingKappaItems = Math.max(totalKappaItems - collectedKappaItems, 0);
+  return relevantTasks.map((task) => ({
+    failed: isTaskFailed(input.taskCompletions, task.id),
+    invalid: invalidTasks[task.id] === true,
+    successful: isTaskSuccessful(input.taskCompletions, task.id),
+    task,
+  }));
+};
+// Failed or invalidated branches leave the Kappa totals unless the task was already completed.
+const countsTowardKappa = (state: KappaTaskState): boolean =>
+  state.successful || (!state.failed && !state.invalid);
+const isEligibleCollectorTask = (state: KappaTaskState): boolean =>
+  isCollectorTask(state.task) && countsTowardKappa(state);
+const summarizeKappaTasks = (states: KappaTaskState[]): { completed: number; total: number } => {
+  const kappaStates = states.filter((state) => state.task.kappaRequired === true);
   return {
-    items: {
-      collected: collectedKappaItems,
-      percentage: calculatePercentage(collectedKappaItems, totalKappaItems),
-      remaining: remainingKappaItems,
-      total: totalKappaItems,
-    },
-    tasks: {
-      completed: completedKappaTasks,
-      percentage: calculatePercentage(completedKappaTasks, totalKappaTasks),
-      remaining: remainingKappaTasks,
-      total: totalKappaTasks,
-    },
+    completed: kappaStates.filter((state) => state.successful).length,
+    total: kappaStates.filter(countsTowardKappa).length,
+  };
+};
+const requiredKappaItemCount = (requirement: MergedKappaItemRequirement): number =>
+  Math.max(0, requirement.count || 1);
+const highestObjectiveCount = (
+  objectiveIds: string[],
+  taskObjectives: Record<string, TaskObjectiveProgress>
+): number =>
+  objectiveIds.reduce(
+    (currentMax, objectiveId) =>
+      Math.max(currentMax, getObjectiveCount(taskObjectives, objectiveId)),
+    0
+  );
+const hasCompletedObjectives = (
+  objectiveIds: string[],
+  taskObjectives: Record<string, TaskObjectiveProgress>
+): boolean =>
+  objectiveIds.length > 0 &&
+  objectiveIds.every((objectiveId) => taskObjectives[objectiveId]?.complete === true);
+const collectedKappaItemCount = (
+  requirement: MergedKappaItemRequirement,
+  input: ComputeStreamerKappaMetricsInput
+): number => {
+  const requiredCount = requiredKappaItemCount(requirement);
+  if (isTaskSuccessful(input.taskCompletions, requirement.taskId)) {
+    return requiredCount;
+  }
+  const currentCount = Math.min(
+    requiredCount,
+    highestObjectiveCount(requirement.objectiveIds, input.taskObjectives)
+  );
+  return hasCompletedObjectives(requirement.objectiveIds, input.taskObjectives) ||
+    requiredCount <= currentCount
+    ? requiredCount
+    : currentCount;
+};
+const summarizeKappaItems = (
+  input: ComputeStreamerKappaMetricsInput,
+  eligibleTaskIds: Set<string>
+): { collected: number; total: number } => {
+  const requirements = mergeKappaItemRequirements(input.neededItemTaskObjectives, eligibleTaskIds);
+  return {
+    collected: requirements.reduce(
+      (sum, requirement) => sum + collectedKappaItemCount(requirement, input),
+      0
+    ),
+    total: requirements.reduce((sum, requirement) => sum + requiredKappaItemCount(requirement), 0),
+  };
+};
+const summarizeProgress = (done: number, total: number) => ({
+  percentage: calculatePercentage(done, total),
+  remaining: Math.max(total - done, 0),
+  total,
+});
+export const computeStreamerKappaMetrics = (
+  input: ComputeStreamerKappaMetricsInput
+): StreamerKappaMetrics => {
+  const taskStates = readKappaTaskStates(input);
+  const eligibleCollectorTaskIds = new Set(
+    taskStates.filter(isEligibleCollectorTask).map((state) => state.task.id)
+  );
+  const tasks = summarizeKappaTasks(taskStates);
+  const items = summarizeKappaItems(input, eligibleCollectorTaskIds);
+  return {
+    items: { collected: items.collected, ...summarizeProgress(items.collected, items.total) },
+    tasks: { completed: tasks.completed, ...summarizeProgress(tasks.completed, tasks.total) },
   };
 };
