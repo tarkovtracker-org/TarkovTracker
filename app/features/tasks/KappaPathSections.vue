@@ -1,6 +1,6 @@
 <script setup lang="ts">
   import type { KappaPathSection } from '@/features/tasks/kappaPathModel';
-  import type { TraderTaskSection } from '@/features/tasks/traderTaskGroups';
+  import { traderTaskSectionTitle } from '@/features/tasks/traderTaskGroups';
   defineProps<{ sections: KappaPathSection[] }>();
   const { t } = useI18n({ useScope: 'global' });
   const taskLink = (id: string) => ({ path: '/tasks', query: { task: id } });
@@ -12,18 +12,6 @@
     total
       ? t('page.tasks.graph.kappa_prerequisite_count', { completed, total })
       : t('page.tasks.graph.kappa_catalog_only');
-  const SECTION_LEVELS: Partial<Record<TraderTaskSection, number>> = {
-    ll1: 1,
-    ll2: 2,
-    ll3: 3,
-    ll4: 4,
-  };
-  const sectionTitle = (section: TraderTaskSection) => {
-    const level = SECTION_LEVELS[section];
-    return level
-      ? t('page.tasks.trader_sections.loyalty_level', { level })
-      : t(`page.tasks.trader_sections.${section}`);
-  };
 </script>
 <template>
   <section class="space-y-2" aria-labelledby="kappa-groups-title">
@@ -41,7 +29,7 @@
         class="bg-surface-900 border-line rounded-lg border p-3"
       >
         <h4 class="text-primary-300 mb-2 text-sm font-semibold">
-          {{ sectionTitle(group.section) }}
+          {{ traderTaskSectionTitle(t, group.section) }}
         </h4>
         <details
           v-for="trader in group.traders"
@@ -49,7 +37,7 @@
           class="border-line border-t py-2"
         >
           <summary class="text-surface-100 cursor-pointer text-sm">
-            {{ trader.traderName || t('page.tasks.trader_sections.other') }}
+            {{ trader.traderName || t('page.tasks.graph.kappa_unknown_trader') }}
             <span class="text-surface-300 ml-1 text-xs">
               {{ traderSummary(trader.requiredCount, trader.completedCount) }}
             </span>

@@ -14,7 +14,6 @@
       to: {
         path: route.path,
         query: {
-          ...route.query,
           q: searchQuery.value || undefined,
           goal: key === 'kappa' ? 'kappa' : undefined,
         },

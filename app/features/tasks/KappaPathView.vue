@@ -1,4 +1,5 @@
 <script setup lang="ts">
+  import { useTaskPoolContext } from '@/features/tasks/composables/useTaskPoolRequirements';
   import KappaCollectorGates from '@/features/tasks/KappaCollectorGates.vue';
   import { buildKappaPath } from '@/features/tasks/kappaPathModel';
   import KappaPathPools from '@/features/tasks/KappaPathPools.vue';
@@ -9,15 +10,12 @@
     poolProgressLabel,
     poolRequirementLabel,
   } from '@/features/tasks/task-pool';
-  import { useMetadataStore } from '@/stores/useMetadata';
   import { useTarkovStore } from '@/stores/useTarkov';
   import { isTaskComplete, isTaskRelevant } from '@/utils/taskStatus';
   import type { KappaPoolGate } from '@/features/tasks/kappaPathModel';
-  import type { PoolTaskContext } from '@/features/tasks/task-pool';
   const { t } = useI18n({ useScope: 'global' });
-  const metadata = useMetadataStore();
+  const { context: contributorContext, data: progress, metadata } = useTaskPoolContext(() => '');
   const tarkov = useTarkovStore();
-  const progress = computed(() => tarkov.getCurrentProgressData());
   const completion = (id: string) => progress.value.taskCompletions?.[id];
   const complete = (id: string) => isTaskComplete(completion(id));
   const eligibility = computed(() => ({
@@ -33,13 +31,6 @@
   const traderNames = computed(
     () => new Map(metadata.traders.map((trader) => [trader.id, trader.name]))
   );
-  const contributorContext: PoolTaskContext = {
-    currentTaskId: '',
-    taskById: (id) => metadata.getTaskById(id),
-    completion,
-    available: () => false,
-    unavailable: () => false,
-  };
   const gateLabel = (gate: KappaPoolGate) => {
     if (!gate.pool && !gate.verified) return genericProgressionLabel(t);
     const trader = traderNames.value.get(gate.pool?.traderId ?? '');

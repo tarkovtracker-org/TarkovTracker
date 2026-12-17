@@ -56,6 +56,9 @@ const TASK_REFRESH_DEBOUNCE_MS = 50;
 const ROUTE_NAVIGATION_MS = 100;
 const preferencesStoreMock = {
   getTaskPrimaryView: 'all',
+  setTaskPrimaryView: (view: string) => {
+    preferencesStoreMock.getTaskPrimaryView = view;
+  },
   getTaskSecondaryView: 'available',
   setTaskSecondaryView: (status: string) => {
     preferencesStoreMock.getTaskSecondaryView = status;
@@ -63,6 +66,8 @@ const preferencesStoreMock = {
   getTaskUserView: 'self',
   getTaskMapView: 'all',
   getTaskTraderView: 'all',
+  setTaskMapView: vi.fn(),
+  setTaskTraderView: vi.fn(),
   setTaskSortMode: vi.fn(),
   setTaskSortDirection: vi.fn(),
   getTaskSortMode: 'none',
@@ -284,23 +289,12 @@ vi.mock('vue-i18n', async (importOriginal) => ({
       typeof fallback === 'string' ? fallback : key,
   }),
 }));
-// Each task view has its own route; keep the mocked route on the view the test picks.
+// Existing map and trader fixtures default to their corresponding route.
 const TASK_VIEW_PATHS: Record<string, string> = {
   maps: '/tasks/maps',
   traders: '/traders/tasks',
   graph: '/tasks/graph',
 };
-mockNuxtImport('useRoute', (original) => () => {
-  const route = original();
-  return {
-    get query() {
-      return route.query;
-    },
-    get path() {
-      return TASK_VIEW_PATHS[preferencesStoreMock.getTaskPrimaryView] ?? '/tasks';
-    },
-  };
-});
 vi.mock('vue-router', async (importOriginal) => ({
   ...(await importOriginal<typeof import('vue-router')>()),
   useRoute: () => ({ query: {} }),
@@ -396,8 +390,10 @@ vi.mock('@/shell/useAppRaidPosition', async () => {
 });
 const captureRaidSession = vi.hoisted(() => vi.fn<(session: RaidPositionSession) => void>());
 const UButtonStub = {
+  props: { to: [String, Object] },
   emits: ['click'],
-  template: '<button v-bind="$attrs" @click="$emit(\'click\')"><slot /></button>',
+  template:
+    '<button v-bind="$attrs" :data-destination="JSON.stringify(to)" @click="$emit(\'click\')"><slot /></button>',
 };
 const AppTooltipStub = {
   template: '<div><slot /></div>',
@@ -454,16 +450,16 @@ const defaultGlobalStubs = {
 describe('tasks page', () => {
   let wrapper: Awaited<ReturnType<typeof mountSuspended>>;
   let TasksPage: typeof import('@/pages/tasks.vue').default;
-  const mountPage = async (route = '/tasks', attachTo?: HTMLElement) => {
+  const mountPage = async (route?: string, attachTo?: HTMLElement) => {
     wrapper?.unmount();
     wrapper = await mountSuspended(TasksPage, {
-      route,
+      route: route ?? TASK_VIEW_PATHS[preferencesStoreMock.getTaskPrimaryView] ?? '/tasks',
       attachTo,
       global: { stubs: defaultGlobalStubs },
     });
     await vi.waitFor(() => expect(wrapper.find('task-loading-state-stub').exists()).toBe(false));
   };
-  const mountAttachedPage = () => mountPage('/tasks', document.body);
+  const mountAttachedPage = () => mountPage(undefined, document.body);
   const getLeafletMarks = (): MapObjectiveMark[] => {
     const raw = wrapper.find('[data-testid="leaflet-map"]').attributes('data-marks') ?? '[]';
     return JSON.parse(raw) as MapObjectiveMark[];
@@ -828,7 +824,7 @@ describe('tasks page', () => {
     expect(preferencesStoreMock.getTaskSecondaryView).toBe('available');
   });
   it('opens a shareable Kappa graph path without the trader toolbar', async () => {
-    preferencesStoreMock.getTaskPrimaryView = 'graph';
+    expect(preferencesStoreMock.getTaskPrimaryView).toBe('all');
     await mountPage('/tasks/graph?goal=kappa&q=food');
     await vi.waitFor(() => expect(wrapper.find('[data-testid="kappa-path"]').exists()).toBe(true));
     expect(wrapper.get('[data-testid="task-filter"]').attributes('style')).toContain(
@@ -838,6 +834,18 @@ describe('tasks page', () => {
       'page.tasks.graph.kappa_path'
     );
     expect(wrapper.find('[data-testid="task-graph-narrow"]').exists()).toBe(false);
+  });
+  it('keeps graph search but clears a previous task focus when switching scopes', async () => {
+    await mountPage('/tasks/graph?q=food&task=old&focus=map&highlightObjective=old-objective');
+    const nav = () => wrapper.find('nav[aria-label="page.tasks.graph.scope_label"]');
+    await vi.waitFor(() => expect(nav().exists()).toBe(true));
+    const button = nav()
+      .findAll('button')
+      .find((item) => item.text() === 'page.tasks.graph.kappa_path');
+    expect(JSON.parse(button!.attributes('data-destination')!)).toEqual({
+      path: '/tasks/graph',
+      query: { q: 'food', goal: 'kappa' },
+    });
   });
   it('searches every status while a query is active and restores the tab on clear', async () => {
     const latestSecondaryView = () => updateVisibleTasksMock.mock.calls.at(-1)?.[0].secondaryView;
@@ -1034,6 +1042,7 @@ describe('tasks page', () => {
     metadataStoreMock.mapsWithSvg = [{ id: 'map-1', name: 'Map One' }];
     wrapper?.unmount();
     wrapper = await mountSuspended(TasksPage, {
+      route: '/tasks/maps',
       global: {
         stubs: {
           ...defaultGlobalStubs,
@@ -1295,7 +1304,7 @@ describe('tasks page', () => {
     const view = ref('maps');
     const previousProperties = Object.getOwnPropertyDescriptors(preferencesStoreMock);
     Object.defineProperties(preferencesStoreMock, {
-      getTaskPrimaryView: { get: () => view.value },
+      getTaskPrimaryView: { get: () => view.value, set: (next: string) => (view.value = next) },
       getTaskMapView: { get: () => selectedMap.value },
     });
     metadataStoreMock.mapsWithSvg = [
@@ -1321,7 +1330,6 @@ describe('tasks page', () => {
       await nextTick();
       expect(session.status.value).toBe('watching');
       await wrapper.vm.$router.replace('/tasks');
-      view.value = 'all';
       await vi.waitFor(() =>
         expect(wrapper.find('[data-testid="start-raid-position"]').exists()).toBe(false)
       );
@@ -1419,7 +1427,7 @@ describe('tasks page', () => {
     expect(wrapper.get('[data-testid="task-card"]').text()).toBe('starter');
     expect(wrapper.get('[data-testid="trader-story"]').text()).toBe('therapist');
     preferencesStoreMock.getTaskSecondaryView = 'completed';
-    await mountPage('/tasks?status=completed');
+    await mountPage('/traders/tasks?status=completed');
     expect(preferencesStoreMock.getTaskSecondaryView).toBe('completed');
     expect(wrapper.find('[data-testid="trader-story"]').exists()).toBe(false);
   });

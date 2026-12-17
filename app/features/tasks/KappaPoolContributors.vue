@@ -9,7 +9,7 @@
 <template>
   <div class="space-y-1">
     <p class="text-surface-300">{{ t('page.tasks.graph.kappa_pool_contributors') }}</p>
-    <ul class="space-y-1">
+    <ul class="space-y-1" data-testid="kappa-pool-contributors">
       <li v-for="group in groups" :key="group.key" class="flex flex-wrap gap-x-2">
         <span v-if="group.tasks.length > 1" class="text-surface-400">
           {{ groupLabel(group.anyOf) }}
@@ -21,9 +21,14 @@
           class="text-primary-300 underline"
         >
           {{ task.name }}
-          <span v-if="task.status === 'completed'" class="sr-only">
-            ({{ t('common.completed') }})
-          </span>
+          <template v-if="task.status === 'completed'">
+            <UIcon
+              name="i-mdi-check-circle-outline"
+              class="text-success-400 inline-block size-4 align-text-bottom"
+              aria-hidden="true"
+            />
+            <span class="sr-only">({{ t('common.completed') }})</span>
+          </template>
         </NuxtLink>
       </li>
     </ul>

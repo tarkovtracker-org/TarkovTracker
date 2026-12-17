@@ -12,7 +12,7 @@
           <div class="flex items-center gap-2">
             <UIcon :name="SECTION_ICONS[group.section]" class="text-primary-400 h-4 w-4" />
             <h3 class="text-surface-200 text-sm font-medium">
-              {{ sectionTitle(group.section) }}
+              {{ traderTaskSectionTitle(t, group.section) }}
             </h3>
           </div>
           <p v-if="sectionHint(group.section)" class="text-surface-400 text-xs">
@@ -31,6 +31,8 @@
   import TaskCard from '@/features/tasks/TaskCard.vue';
   import {
     groupTasksByTraderSection,
+    TRADER_SECTION_LEVEL,
+    traderTaskSectionTitle,
     type TraderTaskSection,
   } from '@/features/tasks/traderTaskGroups';
   import type { TaskActionPayload } from '@/composables/useTaskActions';
@@ -52,20 +54,9 @@
     essential: 'i-mdi-format-list-bulleted',
     other: 'i-mdi-help-circle-outline',
   };
-  const LOYALTY_LEVEL: Partial<Record<TraderTaskSection, number>> = {
-    ll1: 1,
-    ll2: 2,
-    ll3: 3,
-    ll4: 4,
-  };
   const groups = computed<Array<{ section: TraderTaskSection | null; tasks: Task[] }>>(() =>
     props.grouped ? groupTasksByTraderSection(props.tasks) : [{ section: null, tasks: props.tasks }]
   );
-  const sectionTitle = (section: TraderTaskSection): string => {
-    const level = LOYALTY_LEVEL[section];
-    if (level) return t('page.tasks.trader_sections.loyalty_level', { level });
-    return t(`page.tasks.trader_sections.${section}`);
-  };
   const sectionHint = (section: TraderTaskSection): string =>
-    LOYALTY_LEVEL[section] ? '' : t(`page.tasks.trader_sections.${section}_hint`);
+    TRADER_SECTION_LEVEL[section] ? '' : t(`page.tasks.trader_sections.${section}_hint`);
 </script>

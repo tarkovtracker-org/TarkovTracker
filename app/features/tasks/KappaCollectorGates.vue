@@ -1,5 +1,6 @@
 <script setup lang="ts">
   import { useTaskRequirements } from '@/features/tasks/composables/useTaskRequirements';
+  import TaskRequirementDetail from '@/features/tasks/TaskRequirementDetail.vue';
   import type { Task } from '@/types/tarkov';
   const props = defineProps<{ task: Task; complete: boolean }>();
   const { t } = useI18n({ useScope: 'global' });
@@ -33,14 +34,16 @@
           class="mt-0.5 size-4 shrink-0"
           aria-hidden="true"
         />
-        <span>
+        <div class="min-w-0">
           <span class="sr-only">{{ statusLabel(row.met) }}:</span>
           <NuxtLink v-if="row.to" :to="row.to" class="text-primary-300 underline">
             {{ row.label }}
           </NuxtLink>
           <template v-else>{{ row.label }}</template>
-          <span>{{ row.progress }}</span>
-        </span>
+          <span v-if="row.progress" class="ml-1">· {{ row.progress }}</span>
+          <TaskRequirementDetail v-if="row.detail" :text="row.detail" />
+          <p v-if="row.hint" class="text-warning-400 mt-0.5 text-xs">{{ row.hint }}</p>
+        </div>
       </li>
     </ul>
   </section>

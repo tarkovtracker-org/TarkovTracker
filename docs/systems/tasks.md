@@ -66,9 +66,11 @@ shows a link to Traders carrying the selected trader, saved status, sort and sea
 (`/tasks/graph?goal=kappa`) works at any width. It uses the active mode and personal progress,
 not the selected trader or list filters. It separates known Collector completion prerequisites from
 Kappa catalog tags, organizes tasks by their in-game trader sections, and links to the full task
-details. Task-count gates show their source thresholds and only count tracked progress when the
-pool's definition is verified. The group label is not a loyalty requirement, and the task totals
-aren't a minimum required for earning loyalty. Below `sm` the tabs hide their primary icons. Labels can wrap within a tab. The sidebar highlights
+details. Task-count gates show their source thresholds. Tracked progress requires a counter
+definition; when pool metadata exists, it must be verified and have complete coverage. The group
+label is not a loyalty requirement, and the task totals aren't a minimum required for earning
+loyalty. Below `sm` the tabs hide their primary icons; Graph keeps its monitor hint and
+screen-reader note below `lg`. Labels can wrap within a tab. The sidebar highlights
 Tasks on List, By trader and Graph, Traders on the trader hub, and Maps for `/tasks/maps`
 (`DrawerLinks.vue` and `navigation.ts`).
 Off the Maps view, a quest card's map badge links to `/tasks/maps` with that map and the quest
