@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   formatStandingReward,
+  planCountDecrease,
+  planCountIncrease,
+  planCountSet,
+  planCountToggle,
   resolveBlockedSources,
   resolveFailureSources,
   resolveTaskStateVisual,
@@ -138,5 +142,31 @@ describe('formatStandingReward', () => {
     [-0.2, '-0.20', 'text-error-400'],
   ])('formats %d as %s', (standing, amount, toneClass) => {
     expect(formatStandingReward(standing)).toEqual({ amount, toneClass });
+  });
+});
+describe('objective count plans', () => {
+  it('decreases above zero and only ever uncompletes below the requirement', () => {
+    expect(planCountDecrease(0, 3)).toBeNull();
+    expect(planCountDecrease(-1, 3)).toBeNull();
+    expect(planCountDecrease(3, 3)).toEqual({ count: 2, complete: false });
+    expect(planCountDecrease(5, 3)).toEqual({ count: 4 });
+  });
+  it('increases below the requirement and only ever completes on reaching it', () => {
+    expect(planCountIncrease(3, 3)).toBeNull();
+    expect(planCountIncrease(4, 3)).toBeNull();
+    expect(planCountIncrease(1, 3)).toEqual({ count: 2 });
+    expect(planCountIncrease(2, 3)).toEqual({ count: 3, complete: true });
+  });
+  it('toggles a met requirement back to one short and an unmet one to full', () => {
+    expect(planCountToggle(3, 3)).toEqual({ count: 2, complete: false });
+    expect(planCountToggle(9, 3)).toEqual({ count: 2, complete: false });
+    expect(planCountToggle(0, 0)).toEqual({ count: 0, complete: false });
+    expect(planCountToggle(1, 3)).toEqual({ count: 3, complete: true });
+  });
+  it('clamps a typed count to the requirement and derives completion from it', () => {
+    expect(planCountSet(-2, 3)).toEqual({ count: 0, complete: false });
+    expect(planCountSet(2, 3)).toEqual({ count: 2, complete: false });
+    expect(planCountSet(3, 3)).toEqual({ count: 3, complete: true });
+    expect(planCountSet(7, 3)).toEqual({ count: 3, complete: true });
   });
 });

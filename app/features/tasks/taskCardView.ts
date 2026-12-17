@@ -127,3 +127,33 @@ export const formatStandingReward = (standing: number) => ({
   toneClass: standing >= 0 ? 'text-success-400' : 'text-error-400',
   amount: `${standing >= 0 ? '+' : ''}${standing.toFixed(2)}`,
 });
+/**
+ * An objective count write and, when it crosses the requirement, the completion state to apply
+ * afterwards. Each control only moves completion in its own direction.
+ */
+export type ObjectiveCountChange = { count: number; complete?: boolean };
+export const planCountDecrease = (
+  current: number,
+  required: number
+): ObjectiveCountChange | null => {
+  if (current <= 0) return null;
+  const count = current - 1;
+  return count < required ? { count, complete: false } : { count };
+};
+export const planCountIncrease = (
+  current: number,
+  required: number
+): ObjectiveCountChange | null => {
+  if (current >= required) return null;
+  const count = current + 1;
+  return count >= required ? { count, complete: true } : { count };
+};
+export const planCountToggle = (current: number, required: number): ObjectiveCountChange =>
+  current >= required
+    ? { count: Math.max(0, required - 1), complete: false }
+    : { count: required, complete: true };
+/** A typed count is clamped to the requirement and decides completion either way. */
+export const planCountSet = (value: number, required: number): ObjectiveCountChange => {
+  const count = Math.max(0, Math.min(required, value));
+  return { count, complete: count >= required };
+};
