@@ -1,11 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 import { defaultState } from '@/stores/progressState';
 import { buildPrestigeResetData } from '@/stores/tarkov/prestige';
-import { effectiveStoryProgress, storyCatalogForMode } from '@/utils/storylineCompletion';
 import {
+  effectiveStoryProgress,
+  storyCatalogForMode,
   normalizeStoryObjectives,
   toggleStoryChapterWithLinearObjectives,
-} from '@/utils/storylineObjectives';
+} from '@/utils/storyline/objectives';
 import type { StoryChapter, StoryObjective } from '@/types/tarkov';
 const chapter: StoryChapter = {
   id: 'tour',

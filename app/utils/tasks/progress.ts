@@ -9,8 +9,8 @@ import { isAvailabilityConfirmed } from '@/utils/taskAvailabilityConfirmation';
 import {
   otherRequirementsSignature,
   storyObjectiveRequirements,
-} from '@/utils/taskOtherRequirements';
-import { getTaskTraderRequirements } from '@/utils/taskRequirements';
+  getTaskTraderRequirements,
+} from '@/utils/tasks/requirements';
 import {
   isTaskComplete,
   isTaskFailed,
@@ -19,6 +19,8 @@ import {
 } from '@/utils/taskStatus';
 import type { TaskAvailabilityConfirmation, UserProgressData } from '@/types/progress';
 import type { Task, TaskObjective, TaskRequirement } from '@/types/tarkov';
+export const isHandoverObjective = (type: string | undefined): boolean =>
+  type === 'giveItem' || type === 'giveQuestItem';
 type TaskObjectiveProgressStore = {
   getObjectiveCount: (objectiveId: string) => number;
   setObjectiveCount: (objectiveId: string, count: number) => void;

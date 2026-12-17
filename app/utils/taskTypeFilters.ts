@@ -1,4 +1,30 @@
+import {
+  isValidSecondaryView,
+  type TaskPrimaryView,
+  type TaskSecondaryView,
+} from '@/types/taskFilter';
+import { isValidSortMode, type TaskSortMode } from '@/types/taskSort';
+import { readSelectValue } from '@/utils/selectValue';
 import type { Task } from '@/types/tarkov';
+export const normalizeSortMode = (value: unknown): TaskSortMode => {
+  const candidate = readSelectValue(value);
+  return isValidSortMode(candidate) ? candidate : 'none';
+};
+export const normalizeSecondaryView = (value: unknown): TaskSecondaryView => {
+  const candidate = readSelectValue(value);
+  // Preferences saved while the separate Active filter was visible belong in Available.
+  if (candidate === 'active') return 'available';
+  return typeof candidate === 'string' && isValidSecondaryView(candidate) ? candidate : 'all';
+};
+export const getTaskSecondaryViewForPrimaryView = (
+  primaryView: TaskPrimaryView | string | null | undefined,
+  value: unknown
+): TaskSecondaryView => {
+  if (primaryView === 'graph') {
+    return 'all';
+  }
+  return normalizeSecondaryView(value);
+};
 export interface TaskTypeFilterOptions {
   showKappa: boolean;
   showLightkeeper: boolean;

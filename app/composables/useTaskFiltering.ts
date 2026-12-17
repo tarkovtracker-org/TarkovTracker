@@ -25,11 +25,11 @@ import {
 import { TRADER_ORDER } from '@/utils/constants';
 import { logger } from '@/utils/logger';
 import { perfEnabled, perfEnd, perfNow, perfStart } from '@/utils/perf';
-import { resolveImpactTeamIds } from '@/utils/taskImpact';
 import {
+  resolveImpactTeamIds,
   buildTraderOrderMap as createTraderOrderMap,
   sortTasks as sortTaskList,
-} from '@/utils/taskSorter';
+} from '@/utils/tasks/sort';
 import {
   buildTaskTypeFilterOptions,
   filterTasksByTypeSettings as filterTasksByTypeSettingsUtil,

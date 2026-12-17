@@ -27,12 +27,12 @@ import {
 } from '@/server/tarkov-json/records';
 import { buildSkillImageUrl } from '@/utils/tarkovUrls';
 import { assertTaskImportSource } from '@/utils/taskImportCatalog';
-import { normalizeOtherRequirements } from '@/utils/taskOtherRequirements';
 import {
+  normalizeOtherRequirements,
   normalizeTraderRequirements,
   resolveRequiredPrestige,
   taskRequirementDiagnostics,
-} from '@/utils/taskRequirements';
+} from '@/utils/tasks/requirements';
 import type {
   AdapterContext,
   JsonItemsPayload,

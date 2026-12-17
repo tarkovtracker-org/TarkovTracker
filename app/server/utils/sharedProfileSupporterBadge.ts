@@ -1,7 +1,6 @@
 import { createLogger } from '@/server/utils/logger';
-import { normalizeProfileSupporterBadge } from '@/utils/profileSupporterBadge';
+import { normalizeProfileSupporterBadge, type ProfileSupporterBadge } from '@/utils/profile';
 import type { GameMode } from '@/utils/constants';
-import type { ProfileSupporterBadge } from '@/utils/profileSupporterBadge';
 const logger = createLogger('SharedProfileSupporterBadge');
 type RestFetch = (path: string, timeoutMs?: number) => Promise<Response>;
 export const loadSharedProfileSupporterBadge = async (

@@ -48,7 +48,7 @@
 </template>
 <script setup lang="ts">
   import StorylineUnlockBadges from '@/features/storyline/components/StorylineUnlockBadges.vue';
-  import { isAutomaticStoryObjective } from '@/utils/storylineCompletion';
+  import { isAutomaticStoryObjective } from '@/utils/storyline/objectives';
   import type { StorylineObjectiveProgress } from '@/composables/useStorylineChapters';
   type Accent = 'success' | 'warning' | 'info';
   interface Props {

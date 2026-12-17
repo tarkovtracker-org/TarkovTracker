@@ -1,8 +1,7 @@
 import { useMetadataStore } from '@/stores/useMetadata';
 import { useTarkovStore } from '@/stores/useTarkov';
 import { GAME_MODES } from '@/utils/constants';
-import { storyCatalogForMode } from '@/utils/storylineCompletion';
-import { storylineTraderUnlocks } from '@/utils/storylineTraderUnlocks';
+import { storyCatalogForMode, storylineTraderUnlocks } from '@/utils/storyline/objectives';
 export function useTraderLockDeps() {
   const metadataStore = useMetadataStore();
   const tarkovStore = useTarkovStore();

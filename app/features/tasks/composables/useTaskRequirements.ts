@@ -25,9 +25,12 @@ import { useMetadataStore } from '@/stores/useMetadata';
 import { useProgressStore } from '@/stores/useProgress';
 import { useTarkovStore } from '@/stores/useTarkov';
 import { strictAcceptancePredecessor } from '@/utils/shiftingBalanceAcceptance';
-import { effectiveStoryProgress, storyCatalogForMode } from '@/utils/storylineCompletion';
-import { normalizeOtherRequirements } from '@/utils/taskOtherRequirements';
-import { compareRequirement, getTaskTraderRequirements } from '@/utils/taskRequirements';
+import { effectiveStoryProgress, storyCatalogForMode } from '@/utils/storyline/objectives';
+import {
+  normalizeOtherRequirements,
+  compareRequirement,
+  getTaskTraderRequirements,
+} from '@/utils/tasks/requirements';
 import { isTaskActive } from '@/utils/taskStatus';
 import type { TaskRequirementPool } from '@/features/tasks/task-pool';
 import type {

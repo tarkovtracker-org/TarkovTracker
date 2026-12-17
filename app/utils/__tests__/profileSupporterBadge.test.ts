@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getOwnProfileSupporterBadge } from '@/utils/profileSupporterBadge';
+import { getOwnProfileSupporterBadge } from '@/utils/profile';
 import type { SupporterStatus } from '@/composables/useSupporter';
 const active: SupporterStatus = {
   tier: 'scav',

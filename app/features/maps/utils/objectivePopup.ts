@@ -1,5 +1,5 @@
 import { getObjectiveGlyphKind } from '@/features/maps/utils/objectiveGlyphs';
-import { objectiveEquipmentItems } from '@/utils/objectiveEquipment';
+import { objectiveEquipmentItems } from '@/utils/tasks/equipment';
 import type { ObjectiveEquipment, TarkovItem, Task, TaskObjective } from '@/types/tarkov';
 /** The item a player brings, plants or picks up for an objective, with how many alternatives. */
 export type ObjectivePopupItem = { item: TarkovItem; alternatives: number; isEquipment?: true };

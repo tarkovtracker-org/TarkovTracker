@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { classifyTaskLinkTraits, keepsTaskView } from '@/utils/taskDeepLink';
+import { classifyTaskLinkTraits, keepsTaskView } from '@/utils/taskRouteView';
 import type { Task } from '@/types/tarkov';
 const task = (overrides: Partial<Task> = {}): Task => ({ id: 'task', name: 'Task', ...overrides });
 describe('taskDeepLink helpers', () => {

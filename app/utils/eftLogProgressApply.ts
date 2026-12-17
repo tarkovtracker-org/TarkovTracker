@@ -14,13 +14,13 @@ import {
   hasImportedAcceptance,
   importedAcceptanceSignature,
 } from '@/utils/shiftingBalanceAcceptance';
-import { otherRequirementsSignature } from '@/utils/taskOtherRequirements';
 import {
   applyTaskAvailabilityRequirements,
   completeTaskForProgress,
   failTaskForProgress,
   recordImpliedStoryObjectives,
-} from '@/utils/taskProgress';
+} from '@/utils/tasks/progress';
+import { otherRequirementsSignature } from '@/utils/tasks/requirements';
 import { getCompletionFlags, isTaskActive } from '@/utils/taskStatus';
 import type { useTarkovStore } from '@/stores/useTarkov';
 import type { Task } from '@/types/tarkov';

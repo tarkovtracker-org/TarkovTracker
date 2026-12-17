@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { sortTasks, sortTasksByProgression, sortTasksByTrader } from '@/utils/taskSorter';
+import { sortTasks, sortTasksByProgression, sortTasksByTrader } from '@/utils/tasks/sort';
 import type { TaskBlocker, TaskEvaluationMap } from '@/stores/taskAvailability';
 import type { Task } from '@/types/tarkov';
 const task = (id: string, overrides: Partial<Task> = {}): Task => ({ id, name: id, ...overrides });

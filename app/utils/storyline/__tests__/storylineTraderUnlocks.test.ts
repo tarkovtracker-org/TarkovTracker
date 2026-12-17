@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { isStorylineTraderUnlocked, storylineTraderUnlocks } from '@/utils/storylineTraderUnlocks';
+import {
+  isStorylineTraderUnlocked,
+  storylineTraderUnlocks,
+  type TraderUnlockChapter,
+} from '@/utils/storyline/objectives';
 import type { StoryObjective, StoryObjectiveUnlock } from '@/types/tarkov';
-import type { TraderUnlockChapter } from '@/utils/storylineTraderUnlocks';
 const objective = (
   id: string,
   unlocks: StoryObjectiveUnlock[],

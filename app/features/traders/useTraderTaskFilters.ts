@@ -1,6 +1,6 @@
 import { useRouteSearchQuery } from '@/composables/useRouteSearchQuery';
 import { usePreferencesStore } from '@/stores/usePreferences';
-import { normalizeSecondaryView } from '@/utils/taskFilterNormalization';
+import { normalizeSecondaryView } from '@/utils/taskTypeFilters';
 // An explicit trader query makes route sync apply defaults for omitted filters.
 export function useTraderTaskFilters() {
   const { searchQuery } = useRouteSearchQuery();

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeTraderRequirements } from '@/utils/taskRequirements';
+import { normalizeTraderRequirements } from '@/utils/tasks/requirements';
 describe('canonical trader requirements', () => {
   const trader = { id: 'fence', name: 'Fence' };
   it.each([1, 2, 3, 4])('retains explicit Fence LL %s without treating it as standing', (value) => {

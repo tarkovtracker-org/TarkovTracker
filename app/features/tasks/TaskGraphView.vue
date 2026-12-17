@@ -25,8 +25,8 @@
     stepGraphViewport,
   } from '@/features/tasks/taskGraphViewport';
   import { usePreferencesStore } from '@/stores/usePreferences';
-  import { normalizeSecondaryView } from '@/utils/taskFilterNormalization';
   import { TASK_ROUTE_PATHS } from '@/utils/taskRouteView';
+  import { normalizeSecondaryView } from '@/utils/taskTypeFilters';
   import type { TaskNodeData, TaskNodeStatus } from '@/features/tasks/composables/useTaskGraphData';
   import type { GraphNode, Node } from '@vue-flow/core';
   import '@vue-flow/core/dist/style.css';

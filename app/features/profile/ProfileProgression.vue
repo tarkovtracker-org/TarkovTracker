@@ -275,23 +275,24 @@
   import { logger } from '@/utils/logger';
   import { buildPrestigeTaskMap } from '@/utils/prestige';
   import {
+    getOwnProfileSupporterBadge,
+    normalizeProfileSupporterBadge,
+    type ProfileSupporterBadge as SupporterBadge,
+    createProfileVisibility,
+    fetchProfileVisibilityRows,
+    isCurrentProfileVisibilityRequest,
+    loadCurrentProfileVisibility,
+  } from '@/utils/profile';
+  import {
     isProfileHandle,
     profileHandlePath,
     SHARED_PROFILE_MODES_HEADER,
   } from '@/utils/profileHandle';
   import {
-    getOwnProfileSupporterBadge,
-    normalizeProfileSupporterBadge,
-    type ProfileSupporterBadge as SupporterBadge,
-  } from '@/utils/profileSupporterBadge';
-  import {
-    createProfileVisibility,
-    fetchProfileVisibilityRows,
-    isCurrentProfileVisibilityRequest,
-    loadCurrentProfileVisibility,
-  } from '@/utils/profileVisibility';
-  import { effectiveStoryProgress } from '@/utils/storylineCompletion';
-  import { orderedStoryObjectives, createStoryProgressToggles } from '@/utils/storylineObjectives';
+    effectiveStoryProgress,
+    orderedStoryObjectives,
+    createStoryProgressToggles,
+  } from '@/utils/storyline/objectives';
   import { buildTarkovDevProfileUrl } from '@/utils/tarkovDevProfileUrl';
   import { projectTaskIdentityProgress } from '@/utils/taskIdentityReadModel';
   import { projectDuplicateObjectiveProgress } from '@/utils/taskNormalization';

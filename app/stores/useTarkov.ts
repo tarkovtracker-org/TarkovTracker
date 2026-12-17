@@ -124,7 +124,7 @@ import {
   isAutomaticStoryObjective,
   isEffectiveStoryObjectiveComplete,
   storyCatalogForMode,
-} from '@/utils/storylineCompletion';
+} from '@/utils/storyline/objectives';
 import {
   checkpointLegacyTraderStanding,
   effectiveTraderStanding,

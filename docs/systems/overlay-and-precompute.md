@@ -6,8 +6,8 @@ user's gameplay confirmation, not captured account state. The overlay attaches
 it only to Escape Ground Zero; Tracker never matches localized text or specific
 IDs to infer this policy. Missing/unknown policies retain normal tracked behavior.
 
-`storylineCompletion.ts` owns the metadata-driven read projection for Tracker's
-storyline UI and Nitro profile adapter. It keeps Therapist and chapter completion
+[`app/utils/storyline/objectives.ts`](../../app/utils/storyline/objectives.ts) owns the metadata-driven read
+projection for Tracker's storyline UI and Nitro profile adapter. It keeps Therapist and chapter completion
 independent, and is used by objective totals, availability, trader-lock reads and
 prestige requirements. Individual/bulk edit guards skip automatic objectives.
 Current-store and teammate consumers apply policy only when the loaded
@@ -270,7 +270,7 @@ IDs are upstream-owned: completed marks the reconciliation pass below leaves unr
 for re-checking on the viewer's own progress only, never remapped on a guess.
 
 Saved story objective marks are reconciled against the published catalog by
-`app/utils/storyProgressMigration.ts`, on every chapter-catalog load and after a realtime merge,
+`app/utils/storyline/migration.ts`, on every chapter-catalog load and after a realtime merge,
 which unions both sides' objective IDs and can reintroduce a retired one. Only the mode the loaded
 catalog belongs to is reconciled: neutral chapters are fetched per mode and the overlay may scope
 a chapter to one mode, so a catalog is evidence about its own mode only. A merge naming another mode is

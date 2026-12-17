@@ -5,7 +5,7 @@ import {
   storyExclusiveQuestPairs,
   toggleStoryChapterWithLinearObjectives,
   unknownStoryObjectiveIds,
-} from '@/utils/storylineObjectives';
+} from '@/utils/storyline/objectives';
 const objectives = [
   {
     id: 'obj-1',

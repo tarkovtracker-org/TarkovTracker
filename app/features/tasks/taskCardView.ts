@@ -7,7 +7,7 @@ import {
   getRequiredTaskStatuses,
   type RequirementExpectedStatus,
 } from '@/features/tasks/task-requirement-helpers';
-import { isHandoverObjective } from '@/utils/taskObjectiveProgress';
+import { isHandoverObjective } from '@/utils/tasks/progress';
 import { hasCompletionStatus } from '@/utils/taskStatus';
 import type { TarkovItem, Task, TaskObjective, TaskRequirement } from '@/types/tarkov';
 /** A successful task that failed or permanently blocked the card's task. */

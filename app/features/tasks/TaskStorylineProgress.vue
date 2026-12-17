@@ -50,7 +50,7 @@
 <script setup lang="ts">
   import { useStorylineChapters } from '@/composables/useStorylineChapters';
   import { storyMapProgress } from '@/features/storyline/mapProgress';
-  import { isAutomaticStoryObjective } from '@/utils/storylineCompletion';
+  import { isAutomaticStoryObjective } from '@/utils/storyline/objectives';
   import type { StorylineNormalizedChapterView } from '@/composables/useStorylineChapters';
   const statusKeys = {
     available: 'page.tasks.storyline.available',

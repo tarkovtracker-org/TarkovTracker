@@ -1,11 +1,11 @@
 import { isAvailabilityConfirmed } from '@/utils/taskAvailabilityConfirmation';
-import { counterValue } from '@/utils/taskCounters';
 import {
+  counterValue,
   globalVariableRequirementMet,
   normalizeOtherRequirements,
   otherRequirementsSignature,
-} from '@/utils/taskOtherRequirements';
-import { compareRequirement } from '@/utils/taskRequirements';
+  compareRequirement,
+} from '@/utils/tasks/requirements';
 import { isTaskActive, isTaskComplete } from '@/utils/taskStatus';
 import type { TaskAvailabilityTeamData, TaskBlocker } from '@/stores/taskAvailability';
 import type { Task, TaskCounterDerivation, TaskOtherRequirement } from '@/types/tarkov';

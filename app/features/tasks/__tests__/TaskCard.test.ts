@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick, reactive } from 'vue';
 import TaskCard from '@/features/tasks/TaskCard.vue';
 import TaskCardAlternatives from '@/features/tasks/TaskCardAlternatives.vue';
-import { otherRequirementsSignature } from '@/utils/taskOtherRequirements';
+import { otherRequirementsSignature } from '@/utils/tasks/requirements';
 import type { TaskActionPayload } from '@/composables/useTaskActions';
 import type { TaskEvaluationMap } from '@/stores/taskAvailability';
 import type { UserProgressData } from '@/types/progress';

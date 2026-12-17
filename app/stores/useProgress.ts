@@ -27,7 +27,7 @@ import { GAME_MODES, SPECIAL_STATIONS, type TaskState } from '@/utils/constants'
 import { logger } from '@/utils/logger';
 import { perfEnd, perfStart } from '@/utils/perf';
 import { createDefaultOwnedProgressData } from '@/utils/progressSanitizers';
-import { effectiveStoryProgress, storyCatalogForMode } from '@/utils/storylineCompletion';
+import { effectiveStoryProgress, storyCatalogForMode } from '@/utils/storyline/objectives';
 import { getCompletionFlags, getTaskStatusFromFlags, isTaskActive } from '@/utils/taskStatus';
 import type { UserProgressData, UserState } from '@/stores/progressState';
 import type { GameEdition, HideoutStation, Task } from '@/types/tarkov';

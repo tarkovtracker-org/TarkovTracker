@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { mockNuxtImport } from '@nuxt/test-utils/runtime';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { isHandleProfileShellPath, isPublicProfileShellPath } from '@/utils/profileShell';
+import { isHandleProfileShellPath, isPublicProfileShellPath } from '@/utils/profile';
 import type { H3Event } from 'h3';
 const { headers, fetchAsset } = vi.hoisted(() => ({
   headers: vi.fn(),

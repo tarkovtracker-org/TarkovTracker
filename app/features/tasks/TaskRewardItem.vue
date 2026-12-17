@@ -53,7 +53,7 @@
   import TaskItemLinks from '@/features/tasks/TaskItemLinks.vue';
   import { getCurrencySymbol } from '@/utils/constants';
   import { useLocaleNumberFormatter } from '@/utils/formatters';
-  import { getKeyIconSrc, getKeyPreviewSrc } from '@/utils/tarkovKeyHelpers';
+  import { getKeyIconSrc, getKeyPreviewSrc } from '@/utils/tasks/equipment';
   import type { TarkovItem } from '@/types/tarkov';
   const props = defineProps<{
     item?: TarkovItem;

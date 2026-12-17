@@ -4,10 +4,10 @@ import {
 } from '@tarkovtracker/progress-contracts/requirementStatus';
 import { GAME_MODE_VALUES, MANUAL_FAIL_TASK_IDS, type GameMode } from '@/utils/constants';
 import { logger } from '@/utils/logger';
-import { effectiveStoryProgress } from '@/utils/storylineCompletion';
+import { effectiveStoryProgress } from '@/utils/storyline/objectives';
 import { nextClock } from '@/utils/taskAvailabilityConfirmation';
-import { storyObjectiveRequirements } from '@/utils/taskOtherRequirements';
-import { provesStartGates } from '@/utils/taskProgress';
+import { provesStartGates } from '@/utils/tasks/progress';
+import { storyObjectiveRequirements } from '@/utils/tasks/requirements';
 import type { UserProgressData } from '@/stores/progressState';
 import type { TaskCompletion, TaskObjectiveProgress } from '@/types/progress';
 import type { StoryChapter, Task, TaskObjective as TaskObjectiveDefinition } from '@/types/tarkov';

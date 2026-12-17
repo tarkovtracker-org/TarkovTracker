@@ -19,7 +19,7 @@ import {
   importedAcceptanceSignature,
 } from '@/utils/shiftingBalanceAcceptance';
 import { MAX_CONFIRMATION_TIMESTAMP } from '@/utils/taskAvailabilityConfirmation';
-import { otherRequirementsSignature } from '@/utils/taskOtherRequirements';
+import { otherRequirementsSignature } from '@/utils/tasks/requirements';
 import { taskStatusSnapshot } from '@/utils/taskStatus';
 import type { UserProgressData } from '@/stores/progressState';
 import type { TaskStatusWrite } from '@/stores/useActionHistoryStore';

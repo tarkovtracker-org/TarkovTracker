@@ -153,7 +153,8 @@ vi.mock('@/utils/formatters', () => ({
 vi.mock('@/utils/tarkovDevProfileUrl', () => ({
   buildTarkovDevProfileUrl: () => undefined,
 }));
-vi.mock('@/utils/taskTypeFilters', () => ({
+vi.mock('@/utils/taskTypeFilters', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/utils/taskTypeFilters')>()),
   filterTasksByTypeSettings: (tasks: Task[]) => tasks,
 }));
 vi.mock('@tarkovtracker/progress-contracts/progressInvalidation', () => ({

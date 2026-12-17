@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildRequiredKeysFromObjectives } from '@/utils/taskRequiredKeys';
+import { buildRequiredKeysFromObjectives } from '@/utils/tasks/equipment';
 import type { TaskObjective, TarkovItem } from '@/types/tarkov';
 const createItem = (id: string, name = id): TarkovItem => ({
   id,

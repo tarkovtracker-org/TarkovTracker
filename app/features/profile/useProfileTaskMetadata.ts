@@ -12,9 +12,12 @@ import {
 } from '@/utils/metadataLocalization';
 import { ensureTarkovAccess, getTarkovAccessState } from '@/utils/tarkovApiFetch';
 import { CACHE_CONFIG, getCachedData, setCachedData, type CacheType } from '@/utils/tarkovCache';
-import { taskCoreCacheKey } from '@/utils/taskCatalogCache';
 import { readTaskAliasesForMode } from '@/utils/taskIdentityReadModel';
-import { dedupeTaskObjectiveIds, normalizeTaskObjectives } from '@/utils/taskNormalization';
+import {
+  taskCoreCacheKey,
+  dedupeTaskObjectiveIds,
+  normalizeTaskObjectives,
+} from '@/utils/taskNormalization';
 import type {
   Task,
   TarkovHideoutQueryResult,

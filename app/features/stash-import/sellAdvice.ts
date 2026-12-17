@@ -1,7 +1,7 @@
-import { objectiveEquipmentItems } from '@/utils/objectiveEquipment';
 import { overlapsRegion } from '@/utils/stashScan/regions';
 import { reviewState } from '@/utils/stashScan/review';
 import { SCAN_LIMITS } from '@/utils/stashScan/types';
+import { objectiveEquipmentItems } from '@/utils/tasks/equipment';
 import type { HideoutModule, TarkovItem, Task, TaskObjective } from '@/types/tarkov';
 import type { ReviewedCell, ScanItem } from '@/utils/stashScan/types';
 export interface SellProgress {

@@ -29,8 +29,8 @@ vi.mock(
     return { ...actual, usePersistedStreamerToolsSettings: () => persistedSettings.current };
   }
 );
-vi.mock('@/utils/profileVisibility', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/utils/profileVisibility')>();
+vi.mock('@/utils/profile', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/utils/profile')>();
   return {
     ...actual,
     loadCurrentProfileVisibility: vi.fn(async () => ({

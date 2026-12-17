@@ -17,7 +17,7 @@ import {
   normalizeNeededItemsSortDirection,
   normalizeNeededItemsViewMode,
 } from '@/utils/neededItems/neededItemsFilterNormalization';
-import { normalizeSecondaryView, normalizeSortMode } from '@/utils/taskFilterNormalization';
+import { normalizeSecondaryView, normalizeSortMode } from '@/utils/taskTypeFilters';
 import type { PreferencesState } from '@/stores/usePreferences';
 import type { NeededItemsFilterType } from '@/utils/neededItems/neededitems-constants';
 export type PersistedPreferencesState = Partial<Omit<PreferencesState, 'saving'>>;

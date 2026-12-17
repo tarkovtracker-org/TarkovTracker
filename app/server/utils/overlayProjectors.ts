@@ -1,4 +1,4 @@
-import { normalizeStoryChapter } from '@/utils/storylineObjectives';
+import { normalizeStoryChapter } from '@/utils/storyline/objectives';
 import { deepMerge, isPlainObject } from './deepMerge';
 import type { OverlayData, OverlayRecords, OverlaySections } from './overlayTypes';
 import type { GameEdition, StoryChapter } from '@/types/tarkov';

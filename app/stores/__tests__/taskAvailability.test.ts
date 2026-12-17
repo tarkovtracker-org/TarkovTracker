@@ -8,8 +8,10 @@ import {
 } from '@/stores/taskAvailability';
 import { TASK_ID_REGISTRY, type GameMode } from '@/utils/constants';
 import { importedAcceptanceSignature } from '@/utils/shiftingBalanceAcceptance';
-import { otherRequirementsSignature } from '@/utils/taskOtherRequirements';
-import { normalizeTraderRequirements } from '@/utils/taskRequirements';
+import {
+  otherRequirementsSignature,
+  normalizeTraderRequirements,
+} from '@/utils/tasks/requirements';
 import type { Task, RequirementComparison, StoryChapter } from '@/types/tarkov';
 const data = (overrides: Partial<TaskAvailabilityTeamData> = {}): TaskAvailabilityTeamData => ({
   completions: {},

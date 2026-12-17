@@ -1,4 +1,4 @@
-import { isStoryObjectiveParent } from '@/utils/storylineObjectives';
+import { isStoryObjectiveParent } from '@/utils/storyline/objectives';
 import type {
   StorylineNormalizedChapterView,
   StorylineObjectiveProgress,

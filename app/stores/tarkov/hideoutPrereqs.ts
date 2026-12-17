@@ -11,7 +11,7 @@ import {
   getCanonicalSkillKey,
   resolveSkillKey,
 } from '@/utils/skillHelpers';
-import { compareRequirement, MAX_TRADER_LEVEL } from '@/utils/taskRequirements';
+import { compareRequirement, MAX_TRADER_LEVEL } from '@/utils/tasks/requirements';
 import type { GameEdition, HideoutStation, SkillLevelReward, Task } from '@/types/tarkov';
 type TarkovStoreInstance = UserState & {
   $state: UserState;

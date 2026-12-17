@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useTaskPoolRequirements } from '@/features/tasks/composables/useTaskPoolRequirements';
-import { otherRequirementsSignature } from '@/utils/taskOtherRequirements';
+import { otherRequirementsSignature } from '@/utils/tasks/requirements';
 import type { TaskAvailabilityTeamData } from '@/stores/taskAvailability';
 import type { Task, TaskOtherRequirement, TaskProgressionPool } from '@/types/tarkov';
 const en = JSON.parse(readFileSync('app/locales/en.json', 'utf8'));

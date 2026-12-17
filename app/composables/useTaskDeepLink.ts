@@ -5,8 +5,14 @@ import { useMetadataStore } from '@/stores/useMetadata';
 import { usePreferencesStore } from '@/stores/usePreferences';
 import { useProgressStore } from '@/stores/useProgress';
 import { getQueryString } from '@/utils/routeHelpers';
-import { classifyTaskLinkTraits, keepsTaskView, type TaskLinkTraits } from '@/utils/taskDeepLink';
-import { isTaskListPath, resolveTaskRouteView, TASK_ROUTE_PATHS } from '@/utils/taskRouteView';
+import {
+  classifyTaskLinkTraits,
+  keepsTaskView,
+  type TaskLinkTraits,
+  isTaskListPath,
+  resolveTaskRouteView,
+  TASK_ROUTE_PATHS,
+} from '@/utils/taskRouteView';
 import type { Task } from '@/types/tarkov';
 import type { TaskSecondaryView } from '@/types/taskFilter';
 export type UseTaskDeepLinkOptions = {

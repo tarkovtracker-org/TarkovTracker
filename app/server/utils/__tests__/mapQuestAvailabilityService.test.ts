@@ -7,7 +7,7 @@ import availability from '@/server/routes/_internal/map-quest-availability.post'
 import { adminSupabaseFetch } from '@/server/utils/adminSupabase';
 import { guardMapAvailabilityRequest } from '@/server/utils/mapAvailabilityRequest';
 import { readNeutralCatalog } from '@/server/utils/serveCatalog';
-import { normalizeTraderRequirements } from '@/utils/taskRequirements';
+import { normalizeTraderRequirements } from '@/utils/tasks/requirements';
 vi.mock('@/server/utils/adminSupabase', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/server/utils/adminSupabase')>()),
   adminSupabaseFetch: vi.fn(),

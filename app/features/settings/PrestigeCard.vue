@@ -308,7 +308,7 @@
   import { type PrestigeRunRecord, useTarkovStore } from '@/stores/useTarkov';
   import { GAME_MODES, getGameModeLabel, type GameMode } from '@/utils/constants';
   import { logger } from '@/utils/logger';
-  import { storyCatalogForMode } from '@/utils/storylineCompletion';
+  import { storyCatalogForMode } from '@/utils/storyline/objectives';
   /** A history load in flight, tied to the account it was started for. */
   type HistoryRequest = { id: number; userId: string };
   const INITIAL_HISTORY_SESSION: PrestigeHistorySession = [false, null, GAME_MODES.PVE];
