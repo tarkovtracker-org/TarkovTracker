@@ -61,7 +61,7 @@
   </div>
 </template>
 <script setup lang="ts">
-  import type { EftLogImportDelta } from '@/utils/eftLogImportDelta';
+  import type { EftLogImportDelta } from '@/utils/eft-logs/importPreview';
   const props = defineProps<{
     delta: EftLogImportDelta;
     offerFullRescan: boolean;

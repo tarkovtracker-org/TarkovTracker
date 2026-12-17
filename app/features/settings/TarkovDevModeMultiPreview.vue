@@ -124,13 +124,15 @@
     type GameMode,
     type PMCFaction,
   } from '@/utils/constants';
-  import { buildTarkovDevProfileUrl } from '@/utils/tarkovDevProfileUrl';
+  import { buildTarkovDevProfileUrl } from '@/utils/tarkovDevProfileSource';
   import type {
     TarkovDevModeFetchStatus,
     TarkovDevMultiModePreview,
   } from '@/features/settings/useTarkovDevImport';
-  import type { TarkovDevPrestigeChoice as TarkovDevPrestigeChoiceValue } from '@/utils/tarkovDevPrestige';
-  import type { TarkovDevImportResult } from '@/utils/tarkovDevProfileParser';
+  import type {
+    TarkovDevPrestigeChoice as TarkovDevPrestigeChoiceValue,
+    TarkovDevImportResult,
+  } from '@/utils/tarkovDevProfileParser';
   const DAY_MS = 86_400_000;
   const AGE_WARNING_DAYS = 2;
   type ReadyRowData = {

@@ -2,7 +2,7 @@
  * Composable for calling Supabase Edge Functions
  * Provides typed methods for common edge function operations
  */
-import { getErrorStatus } from '@/utils/errors';
+import { getErrorStatus } from '@/utils/errorDiagnostics';
 import { logger } from '@/utils/logger';
 import { refreshSupabaseSession } from '@/utils/supabaseAuth';
 import type { PurgeCacheResponse } from '@/types/edge';

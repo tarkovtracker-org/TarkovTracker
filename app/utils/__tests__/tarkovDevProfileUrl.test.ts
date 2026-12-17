@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildTarkovDevProfileUrl } from '@/utils/tarkovDevProfileUrl';
+import { buildTarkovDevProfileUrl } from '@/utils/tarkovDevProfileSource';
 describe('buildTarkovDevProfileUrl', () => {
   it('builds a regular profile URL for pvp mode', () => {
     expect(buildTarkovDevProfileUrl(123456, 'pvp')).toBe(

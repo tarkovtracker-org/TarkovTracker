@@ -43,7 +43,7 @@
   import { loadRaidServerRegionIndex } from '@/features/maps/utils/eftRaidServerRegion';
   import { useEftLogLiveSyncStore } from '@/stores/useEftLogLiveSyncStore';
   import { usePreferencesStore } from '@/stores/usePreferences';
-  import { parseRaidIpv4 } from '@/utils/eftRaidServerEvidence';
+  import { parseRaidIpv4 } from '@/utils/eft-logs/raid';
   import { TASK_ROUTE_PATHS } from '@/utils/taskRouteView';
   const route = useRoute();
   const liveSync = useEftLogLiveSyncStore();

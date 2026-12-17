@@ -13,14 +13,13 @@ import { logger } from '@/utils/logger';
 import {
   getImportCooldownRemainingMs,
   recordImportCompletion,
-} from '@/utils/tarkovDevImportCooldown';
-import {
   detectTarkovDevPrestigeMismatch,
   isTarkovDevPrestigeChoiceResolved,
   type TarkovDevPrestigeChoice,
   type TarkovDevPrestigeMismatch,
-} from '@/utils/tarkovDevPrestige';
-import { parseTarkovDevProfile, type TarkovDevImportResult } from '@/utils/tarkovDevProfileParser';
+  parseTarkovDevProfile,
+  type TarkovDevImportResult,
+} from '@/utils/tarkovDevProfileParser';
 import {
   buildTarkovDevProfileSource,
   resolveTarkovDevProfileSource,

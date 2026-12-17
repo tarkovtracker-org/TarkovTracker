@@ -2,7 +2,7 @@
 import { mount } from '@vue/test-utils';
 import { describe, expect, it, vi } from 'vitest';
 import EftLogImportSkippedQuests from '@/features/settings/EftLogImportSkippedQuests.vue';
-import type { EftQuestImportEvent } from '@/utils/eftLogQuestParser';
+import type { EftQuestImportEvent } from '@/utils/eft-logs/questParser';
 vi.mock('vue-i18n', async (importOriginal) => ({
   ...(await importOriginal<typeof import('vue-i18n')>()),
   useI18n: () => ({ t: (key: string) => key }),

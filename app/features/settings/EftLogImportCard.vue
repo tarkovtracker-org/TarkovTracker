@@ -171,8 +171,11 @@
     getGameModeLabel,
     type GameMode,
   } from '@/utils/constants';
-  import { computeEftLogsImportDelta } from '@/utils/eftLogImportDelta';
-  import { hasInvalidEftLogCutoff, selectEftImportEvents } from '@/utils/eftLogImportSelection';
+  import {
+    computeEftLogsImportDelta,
+    hasInvalidEftLogCutoff,
+    selectEftImportEvents,
+  } from '@/utils/eft-logs/importPreview';
   import {
     hasOutsideSeasonEvents,
     isCurrentSeasonLogEvent,
@@ -180,7 +183,7 @@
     isEligibleImportEvent,
     UNIDENTIFIED_LOG_ACCOUNT,
     type EftLogAccountSummary,
-  } from '@/utils/eftLogQuestParser';
+  } from '@/utils/eft-logs/questParser';
   import { logger } from '@/utils/logger';
   import type { EftLogsDirectoryHandle } from '@/composables/useRememberedEftLogsFolder';
   import type { DataManagementSession } from '@/features/settings/useDataManagementSession';

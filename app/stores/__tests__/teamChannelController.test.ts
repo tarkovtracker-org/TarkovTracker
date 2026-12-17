@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTeamChannelController, type TeamChannelDeps } from '@/stores/useTeamStore';
-import { installRealtimeVisibility } from '@/utils/realtimeVisibility';
+import { installRealtimeVisibility } from '@/utils/realtime/channel';
 import type { SupabaseClient } from '@supabase/supabase-js';
 const loggerMock = vi.hoisted(() => ({
   debug: vi.fn(),

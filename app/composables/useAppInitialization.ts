@@ -21,7 +21,7 @@ import {
   useTarkovStore,
 } from '@/stores/useTarkov';
 import { logger } from '@/utils/logger';
-import { isProgressPayloadTooLarge } from '@/utils/progressPayload';
+import { isProgressPayloadTooLarge } from '@/utils/progressPayloadDiagnostics';
 interface AccountActivityResponse {
   recorded: boolean;
 }

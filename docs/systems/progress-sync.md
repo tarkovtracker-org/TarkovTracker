@@ -111,7 +111,7 @@ record fresh pre/post-release aggregate rejection windows and deployed RPC/app r
   session open. Only explicit discard lets that sign-out continue. Normal sign-out attempts
   global revocation and discloses uncertainty. Device-only sign-out is a separate explicit
   action when revocation cannot complete.
-- `app/utils/supabaseAuthFence.ts` binds SDK reads and removal to the initiating owner. A
+- `app/utils/supabaseAuth.ts` binds SDK reads and removal to the initiating owner. A
   different account's session stops both revocation and clearing. A failed persisted session
   write retains the new value in memory and removes stale persisted state. A later session
   written by another tab takes precedence. Fully blocked reads use the memory fallback.
@@ -130,7 +130,7 @@ record fresh pre/post-release aggregate rejection windows and deployed RPC/app r
 
 ### Files
 
-- `app/utils/progressPayload.ts`, `app/utils/progressPayloadDiagnostics.ts` — stable size-error
+- `app/utils/progressPayloadDiagnostics.ts`, `app/utils/progressPayloadDiagnostics.ts` — stable size-error
   classification and opt-in aggregate-only byte/count diagnostics
 - `app/stores/tarkov/progressPersistence.ts`, `app/stores/tarkov/startupLoad.ts`,
   `app/stores/tarkov/syncSession.ts`, `app/stores/tarkov/realtimeListener.ts`,
@@ -146,7 +146,7 @@ record fresh pre/post-release aggregate rejection windows and deployed RPC/app r
   and redundancy-only storage cleanup
 - `app/composables/useSignOut.ts`, `app/shell/SignOutConfirmModal.vue`,
   `app/stores/tarkov/deviceData.ts`, `app/features/settings/DeviceDataCard.vue`,
-  `app/utils/supabaseAuthFence.ts` — confirmed sign-out for memory-only changes, owner-fenced and
+  `app/utils/supabaseAuth.ts` — confirmed sign-out for memory-only changes, owner-fenced and
   device-only sign-out, and explicit device-data removal
 
 ### Invariants

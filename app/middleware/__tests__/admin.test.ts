@@ -3,7 +3,7 @@ import { mockNuxtImport } from '@nuxt/test-utils/runtime';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ref } from 'vue';
 import adminMiddleware from '@/middleware/admin';
-import { SupabaseCallbackPendingError } from '@/utils/supabaseReadiness';
+import { SupabaseCallbackPendingError } from '@/utils/supabaseAuth';
 const {
   abortNavigationMock,
   getSessionMock,

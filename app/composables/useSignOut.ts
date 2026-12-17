@@ -1,6 +1,6 @@
 import { hasUnsavedProgressChanges } from '@/stores/tarkov/progressSaveStatus';
 import { logger } from '@/utils/logger';
-import { isSupabaseSessionChangedError } from '@/utils/supabaseAuthFence';
+import { isSupabaseSessionChangedError } from '@/utils/supabaseAuth';
 /** Shared so any sign-out entry point opens the same confirmation. */
 const confirmOpen = ref(false);
 const confirmationOwner = ref<string | null>(null);

@@ -5,9 +5,8 @@ import { defaultState, type UserState } from '@/stores/progressState';
 import { recordLocalSyncTime, resetSyncTimeline } from '@/stores/tarkov/syncTimeline';
 import { GAME_MODE_VALUES, getGameModeSeasonNumber } from '@/utils/constants';
 import { logger } from '@/utils/logger';
-import { installRealtimeVisibility } from '@/utils/realtimeVisibility';
+import { installRealtimeVisibility, type SupabaseRealtimeChannel } from '@/utils/realtime/channel';
 import type { WithRemoteSnapshot } from '@/utils/pendingState';
-import type { SupabaseRealtimeChannel } from '@/utils/realtimeChannel';
 const showProgressMerged = vi.fn();
 type FakeChannel = {
   topic: string;

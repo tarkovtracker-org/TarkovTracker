@@ -5,7 +5,7 @@ import { ref, watch } from 'vue';
 import { invalidateStartupOwnership } from '@/stores/tarkov/startupOwnership';
 import { useEftLogLiveSyncStore } from '@/stores/useEftLogLiveSyncStore';
 import { TASK_ID_REGISTRY, type GameMode } from '@/utils/constants';
-import { loadEftImportTaskCatalog } from '@/utils/eftLogImportCatalog';
+import { loadEftImportTaskCatalog } from '@/utils/eft-logs/importPreview';
 import { importedAcceptanceSignature } from '@/utils/shiftingBalanceAcceptance';
 import type {
   EftLogsDirectoryHandle,
@@ -13,7 +13,7 @@ import type {
 } from '@/composables/useRememberedEftLogsFolder';
 import type { TaskAvailabilityConfirmation } from '@/types/progress';
 import type { Task } from '@/types/tarkov';
-import type { EftRaidServerDetails } from '@/utils/eftRaidServerEvidence';
+import type { EftRaidServerDetails } from '@/utils/eft-logs/raid';
 const DEFAULT_PREFS: EftLogsSyncPreferences = {
   lastSyncedAt: null,
   pinnedAccountId: null,
@@ -172,7 +172,8 @@ vi.mock('@/composables/useGameModeSwitch', () => ({
 vi.mock('@/stores/useMetadata', () => ({
   useMetadataStore: () => ({ tasks: hoisted.tasks }),
 }));
-vi.mock('@/utils/eftLogImportCatalog', () => ({
+vi.mock('@/utils/eft-logs/importPreview', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/utils/eft-logs/importPreview')>()),
   loadEftImportTaskCatalog: vi.fn(async () => hoisted.tasks),
 }));
 vi.mock('@/stores/useTarkov', () => ({

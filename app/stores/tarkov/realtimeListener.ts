@@ -60,13 +60,11 @@ import {
   createChannelReleaseLatch,
   removeOwnedChannel,
   type OwnedRealtimeChannel,
-} from '@/utils/realtimeChannel';
-import { startRealtimeRecovery } from '@/utils/realtimeRecovery';
-import {
   isRealtimeBackgroundSuspended,
   isRealtimeSuspended,
   subscribeRealtimeChannel,
-} from '@/utils/realtimeVisibility';
+} from '@/utils/realtime/channel';
+import { startRealtimeRecovery } from '@/utils/realtime/recovery';
 import { mergeTaskAvailability } from '@/utils/taskAvailabilityConfirmation';
 import type { TaskIdAliases } from '@tarkovtracker/progress-contracts/taskIdAliases';
 const SYNC_RESUME_DELAY_MS = 1000;

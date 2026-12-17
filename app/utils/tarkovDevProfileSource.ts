@@ -65,3 +65,16 @@ export function resolveTarkovDevProfileSource(input: string): TarkovDevProfileSo
   }
   return { ok: false, error: PROFILE_URL_ERROR };
 }
+export const buildTarkovDevProfileUrl = (
+  tarkovUid: number | null,
+  mode: GameMode | null | undefined
+): string | undefined => {
+  if (tarkovUid === null || !Number.isFinite(tarkovUid) || tarkovUid <= 0 || !mode) {
+    return undefined;
+  }
+  return `https://tarkov.dev/players/${API_GAME_MODES[mode]}/${tarkovUid}`;
+};
+export const buildTarkovDevPlayersUrl = (mode?: GameMode | null): string => {
+  if (!mode) return 'https://tarkov.dev/players';
+  return `https://tarkov.dev/players?gameMode=${API_GAME_MODES[mode]}`;
+};
