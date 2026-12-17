@@ -10,8 +10,8 @@ import {
   isAvailabilityConfirmed,
   taskStatusTimestamp,
 } from '@/utils/taskAvailabilityConfirmation';
-import { otherRequirementsSignature } from '@/utils/taskOtherRequirements';
-import { provesStartGates, releaseRecordedStoryObjectives } from '@/utils/taskProgress';
+import { otherRequirementsSignature } from '@/utils/tasks/requirements';
+import { provesStartGates, releaseRecordedStoryObjectives } from '@/utils/tasks/progress';
 import { taskStatusSnapshot } from '@/utils/taskStatus';
 import type { TaskActionPayload } from '@/composables/useTaskActions';
 import type { TaskAvailabilityConfirmation } from '@/types/progress';

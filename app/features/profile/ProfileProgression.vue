@@ -283,15 +283,16 @@
     getOwnProfileSupporterBadge,
     normalizeProfileSupporterBadge,
     type ProfileSupporterBadge as SupporterBadge,
-  } from '@/utils/profileSupporterBadge';
-  import {
     createProfileVisibility,
     fetchProfileVisibilityRows,
     isCurrentProfileVisibilityRequest,
     loadCurrentProfileVisibility,
-  } from '@/utils/profileVisibility';
-  import { effectiveStoryProgress } from '@/utils/storylineCompletion';
-  import { orderedStoryObjectives, createStoryProgressToggles } from '@/utils/storylineObjectives';
+  } from '@/utils/profile';
+  import {
+    effectiveStoryProgress,
+    orderedStoryObjectives,
+    createStoryProgressToggles,
+  } from '@/utils/storyline/objectives';
   import { buildTarkovDevProfileUrl } from '@/utils/tarkovDevProfileUrl';
   import { projectTaskIdentityProgress } from '@/utils/taskIdentityReadModel';
   import { projectDuplicateObjectiveProgress } from '@/utils/taskNormalization';

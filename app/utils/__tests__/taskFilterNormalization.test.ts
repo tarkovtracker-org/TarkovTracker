@@ -3,7 +3,7 @@ import {
   getTaskSecondaryViewForPrimaryView,
   normalizeSecondaryView,
   normalizeSortMode,
-} from '@/utils/taskFilterNormalization';
+} from '@/utils/taskTypeFilters';
 describe('retired Active task filter', () => {
   it('opens Available for an existing Active preference', () => {
     expect(normalizeSecondaryView('active')).toBe('available');

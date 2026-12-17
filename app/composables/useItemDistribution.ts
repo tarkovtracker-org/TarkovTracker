@@ -3,7 +3,7 @@ import { useMetadataStore } from '@/stores/useMetadata';
 import { useProgressStore } from '@/stores/useProgress';
 import { useTarkovStore } from '@/stores/useTarkov';
 import { logger } from '@/utils/logger';
-import { sortTasksByProgression } from '@/utils/taskSorter';
+import { sortTasksByProgression } from '@/utils/tasks/sort';
 import type { NeededItemHideoutModule, NeededItemTaskObjective } from '@/types/tarkov';
 export interface ObjectiveUpdate {
   id: string;

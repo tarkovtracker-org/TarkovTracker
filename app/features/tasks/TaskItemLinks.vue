@@ -36,7 +36,7 @@
 </template>
 <script setup lang="ts">
   import { useWikiLink } from '@/composables/useWikiLink';
-  import { getKeyDevUrl, getKeyPrimaryUrl } from '@/utils/tarkovKeyHelpers';
+  import { getKeyDevUrl, getKeyPrimaryUrl } from '@/utils/tasks/equipment';
   import type { TarkovItem } from '@/types/tarkov';
   const props = defineProps<{ item?: TarkovItem; label: string; tooltipText: string }>();
   const { t } = useI18n({ useScope: 'global' });

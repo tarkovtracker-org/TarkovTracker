@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildTaskEvaluations, type TaskAvailabilityTeamData } from '@/stores/taskAvailability';
-import {
-  normalizeOtherRequirements,
-  otherRequirementsSignature,
-} from '@/utils/taskOtherRequirements';
+import { normalizeOtherRequirements, otherRequirementsSignature } from '@/utils/tasks/requirements';
 import type { RequirementComparison, Task, TaskCounterDerivation } from '@/types/tarkov';
 const gate = (compareMethod: RequirementComparison = '>=', value = 3): Task => ({
   id: 'target',

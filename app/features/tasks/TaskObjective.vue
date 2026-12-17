@@ -132,7 +132,7 @@
   import { useSystemStoreWithSupabase } from '@/stores/useSystemStore';
   import { useTarkovStore } from '@/stores/useTarkov';
   import { GAME_MODES } from '@/utils/constants';
-  import { distinctObjectiveItems, objectiveEquipmentItems } from '@/utils/objectiveEquipment';
+  import { distinctObjectiveItems, objectiveEquipmentItems } from '@/utils/tasks/equipment';
   import type { TarkovItem, TaskObjective } from '@/types/tarkov';
   const FALLBACK_IS_MAP_VIEW_REF = ref(false);
   const { t } = useI18n({ useScope: 'global' });

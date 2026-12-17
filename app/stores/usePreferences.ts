@@ -60,7 +60,7 @@ import {
   getTaskSecondaryViewForPrimaryView,
   normalizeSecondaryView,
   normalizeSortMode,
-} from '@/utils/taskFilterNormalization';
+} from '@/utils/taskTypeFilters';
 import {
   MAP_MARKER_COLORS,
   migrateLegacyMapMarkerColors,

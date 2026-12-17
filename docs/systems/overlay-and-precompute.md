@@ -270,7 +270,7 @@ IDs are upstream-owned: completed marks the reconciliation pass below leaves unr
 for re-checking on the viewer's own progress only, never remapped on a guess.
 
 Saved story objective marks are reconciled against the published catalog by
-`app/utils/storyProgressMigration.ts`, on every chapter-catalog load and after a realtime merge,
+`app/utils/storyline/migration.ts`, on every chapter-catalog load and after a realtime merge,
 which unions both sides' objective IDs and can reintroduce a retired one. Only the mode the loaded
 catalog belongs to is reconciled: neutral chapters are fetched per mode and the overlay may scope
 a chapter to one mode, so a catalog is evidence about its own mode only. A merge naming another mode is

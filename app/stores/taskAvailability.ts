@@ -6,14 +6,14 @@ import {
   hasManualAcceptance,
   strictAcceptancePredecessor,
 } from '@/utils/shiftingBalanceAcceptance';
-import { isStorylineTraderUnlocked, storylineTraderUnlocks } from '@/utils/storylineTraderUnlocks';
-import { otherRequirementsSignature } from '@/utils/taskOtherRequirements';
+import { isStorylineTraderUnlocked, storylineTraderUnlocks } from '@/utils/storyline/objectives';
 import {
+  otherRequirementsSignature,
   compareRequirement,
   getTaskTraderRequirements,
   hasMalformedTaskRequirements,
   isDeclaredGate,
-} from '@/utils/taskRequirements';
+} from '@/utils/tasks/requirements';
 import {
   isTaskActive,
   isTaskComplete,

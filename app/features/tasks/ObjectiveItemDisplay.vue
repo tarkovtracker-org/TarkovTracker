@@ -43,7 +43,7 @@
   import { useCyclingItem } from '@/composables/useCyclingItem';
   import { resolveItemPreviewImage } from '@/features/tasks/taskCardView';
   import TaskItemLinks from '@/features/tasks/TaskItemLinks.vue';
-  import { getItemDisplayIcon } from '@/utils/tarkovKeyHelpers';
+  import { getItemDisplayIcon } from '@/utils/tasks/equipment';
   import type { TarkovItem } from '@/types/tarkov';
   const props = defineProps<{
     /** Primary/fallback item (canonical for the objective). */

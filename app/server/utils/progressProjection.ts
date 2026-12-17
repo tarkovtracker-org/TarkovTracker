@@ -19,7 +19,7 @@ import {
   sanitizeTraderMap,
   toFiniteNumber,
 } from '@/utils/progressSanitizers';
-import { effectiveStoryProgress } from '@/utils/storylineCompletion';
+import { effectiveStoryProgress } from '@/utils/storyline/objectives';
 import { sanitizeTaskAvailabilityMap } from '@/utils/taskAvailabilityConfirmation';
 import type { StoryChapter } from '@/types/tarkov';
 import type { GameMode } from '@/utils/constants';

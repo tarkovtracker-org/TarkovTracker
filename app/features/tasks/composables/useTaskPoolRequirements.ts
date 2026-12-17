@@ -10,7 +10,7 @@ import { useMetadataStore } from '@/stores/useMetadata';
 import { useProgressStore } from '@/stores/useProgress';
 import { useTarkovStore } from '@/stores/useTarkov';
 import { isAvailabilityConfirmed } from '@/utils/taskAvailabilityConfirmation';
-import { otherRequirementsSignature } from '@/utils/taskOtherRequirements';
+import { otherRequirementsSignature } from '@/utils/tasks/requirements';
 import type { TaskRequirementRow } from '@/features/tasks/composables/useTaskRequirements';
 import type { TaskBlocker } from '@/stores/taskAvailability';
 import type { Task, TaskCounterDerivation, TaskOtherRequirement } from '@/types/tarkov';

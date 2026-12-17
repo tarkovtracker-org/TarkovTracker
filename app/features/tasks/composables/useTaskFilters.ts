@@ -4,7 +4,7 @@ import {
   type TaskSecondaryView,
 } from '@/types/taskFilter';
 import { fuzzyMatchScore } from '@/utils/fuzzySearch';
-import { getTaskRewardItems } from '@/utils/taskRewards';
+import { getTaskRewardItems } from '@/utils/taskNormalization';
 import type { Task } from '@/types/tarkov';
 type RefLike<T> = { value: T };
 type ComputedRefLike<T> = Readonly<{ value: T }>;

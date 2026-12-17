@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import fixtures from '@/server/utils/__tests__/fixtures/objective-equipment.json';
 import { adaptTaskObjectivesResponse } from '@/server/utils/tarkov-json';
-import { objectiveEquipmentItems } from '@/utils/objectiveEquipment';
+import { objectiveEquipmentItems } from '@/utils/tasks/equipment';
 const fields = ['usingWeapon', 'usingWeaponMods', 'wearing', 'notWearing'] as const;
 const idsOnly = (value: unknown): unknown => {
   if (Array.isArray(value)) return value.map(idsOnly);

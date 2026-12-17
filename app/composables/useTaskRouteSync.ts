@@ -5,7 +5,7 @@ import { isValidSecondaryView } from '@/types/taskFilter';
 import { isValidSortDirection, isValidSortMode } from '@/types/taskSort';
 import { logger } from '@/utils/logger';
 import { getQueryString } from '@/utils/routeHelpers';
-import { getTaskSecondaryViewForPrimaryView } from '@/utils/taskFilterNormalization';
+import { getTaskSecondaryViewForPrimaryView } from '@/utils/taskTypeFilters';
 import { resolveTaskRouteView, type TaskRouteView } from '@/utils/taskRouteView';
 import type { Ref } from '#imports';
 import type { FilterParamConfigs } from '@/composables/useRouteFilters';

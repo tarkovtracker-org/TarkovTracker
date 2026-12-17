@@ -128,7 +128,7 @@
     getTaskSecondaryViewForPrimaryView,
     normalizeSecondaryView,
     normalizeSortMode,
-  } from '@/utils/taskFilterNormalization';
+  } from '@/utils/taskTypeFilters';
   import type { TaskStatusCounts } from '@/features/tasks/composables/useTaskFilters';
   import type { TaskSecondaryView } from '@/types/taskFilter';
   import type { TaskSortDirection, TaskSortMode } from '@/types/taskSort';

@@ -125,7 +125,7 @@
     fetchProfileVisibilityRows,
     isCurrentProfileVisibilityRequest,
     loadCurrentProfileVisibility,
-  } from '@/utils/profileVisibility';
+  } from '@/utils/profile';
   import type { SupabaseUser } from '@/types/supabase-plugin';
   const { t } = useI18n({ useScope: 'global' });
   const { $supabase } = useNuxtApp();

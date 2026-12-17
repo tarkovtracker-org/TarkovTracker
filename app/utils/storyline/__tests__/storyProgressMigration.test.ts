@@ -4,7 +4,7 @@ import {
   migrateStoryChapterObjectives,
   migrateStoryProgress,
   publishesClientObjectiveIds,
-} from '@/utils/storyProgressMigration';
+} from '@/utils/storyline/migration';
 import type { StoryChapter, StoryObjective } from '@/types/tarkov';
 const objective = (id: string, order: number): StoryObjective => ({
   description: `Objective ${order}`,

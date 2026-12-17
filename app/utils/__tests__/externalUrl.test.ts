@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { isWebUrl, toTrustedGameLinkUrl } from '@/utils/externalUrl';
-import { getKeyDevUrl, getKeyPrimaryUrl } from '@/utils/tarkovKeyHelpers';
+import { getKeyDevUrl, getKeyPrimaryUrl } from '@/utils/tasks/equipment';
 describe('toTrustedGameLinkUrl', () => {
   it.each([
     'https://tarkov.dev/item/abc',

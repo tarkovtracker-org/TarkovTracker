@@ -58,7 +58,7 @@
   import { useStorylineRouteFocus } from '@/features/storyline/useStorylineRouteFocus';
   import { useTarkovStore } from '@/stores/useTarkov';
   import { getQueryString } from '@/utils/routeHelpers';
-  import { createStoryProgressToggles } from '@/utils/storylineObjectives';
+  import { createStoryProgressToggles } from '@/utils/storyline/objectives';
   const { t } = useI18n({ useScope: 'global' });
   const tarkovStore = useTarkovStore();
   const route = useRoute();

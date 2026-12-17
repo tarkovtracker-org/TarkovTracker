@@ -1,4 +1,4 @@
-import { mapObjectiveEquipment } from '@/utils/objectiveEquipment';
+import { mapObjectiveEquipment } from '@/utils/tasks/equipment';
 import type { ObjectiveEquipment, TarkovItem, TaskObjective } from '@/types/tarkov';
 export type ObjectiveWithItems = TaskObjective & {
   item?: TarkovItem;

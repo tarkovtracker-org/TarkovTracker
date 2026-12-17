@@ -26,7 +26,7 @@ import {
   fetchProfileVisibilityRows,
   isCurrentProfileVisibilityRequest,
   loadCurrentProfileVisibility,
-} from '@/utils/profileVisibility';
+} from '@/utils/profile';
 interface IntervalOption {
   label: string;
   value: number;

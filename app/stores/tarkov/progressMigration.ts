@@ -4,7 +4,7 @@ import { logger } from '@/utils/logger';
 import {
   type StoryProgressMigrationResult,
   migrateStoryProgress,
-} from '@/utils/storyProgressMigration';
+} from '@/utils/storyline/migration';
 import type { UserProgressData, UserState } from '@/stores/progressState';
 import type { StoryChapter } from '@/types/tarkov';
 type ModeStates = Partial<Record<GameMode, UserProgressData | undefined>>;

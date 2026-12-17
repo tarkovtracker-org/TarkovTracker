@@ -4,13 +4,11 @@ import { GAME_MODES } from '@/utils/constants';
 import {
   isEffectiveStoryObjectiveComplete,
   storyCatalogForMode,
-} from '@/utils/storylineCompletion';
-import {
   normalizeStoryObjectives,
   orderedStoryObjectives,
   storyExclusiveQuestPairs,
   unknownStoryObjectiveIds,
-} from '@/utils/storylineObjectives';
+} from '@/utils/storyline/objectives';
 import type { ComputedRef } from '#imports';
 import type {
   StoryChapter,

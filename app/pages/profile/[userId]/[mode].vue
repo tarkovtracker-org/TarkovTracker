@@ -1,5 +1,5 @@
 <script setup lang="ts">
-  import { isPublicProfileShellPath } from '@/utils/profileShell';
+  import { isPublicProfileShellPath } from '@/utils/profile';
   definePageMeta({
     name: 'profile-shared',
     key: (route) => `profile-user:${String(route.params.userId)}`,

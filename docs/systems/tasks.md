@@ -236,7 +236,7 @@ Source, attribution, and reproducible updates are documented in
 
 ### Server-side start requirements
 
-`app/utils/taskOtherRequirements.ts` preserves published start gates. `app/stores/taskServerGates.ts`
+`app/utils/tasks/requirements.ts` preserves published start gates. `app/stores/taskServerGates.ts`
 evaluates global-variable comparisons literally, separately from quest edges. Missing or malformed
 values stay unknown, including for `== 0`. Unknown gates stay locked and share explanations
 across cards and recommendations. Finish/fail conditions do not become start gates.
@@ -291,7 +291,7 @@ task-ID ties follow PostgreSQL C/code-point order. Standalone imports sanitize a
 
 ### Trader, story and prestige gates
 
-`app/utils/taskRequirements.ts` normalizes trader loyalty and reputation comparisons. Apply
+`app/utils/tasks/requirements.ts` normalizes trader loyalty and reputation comparisons. Apply
 declared operators literally and default a missing legacy operator to `>=`. Preserve upstream
 type and record unknown diagnostics for malformed explicit task, trader or prestige gates.
 Only absent optional inputs omit a gate. Overlay and localized patches retain original IDs
@@ -373,7 +373,7 @@ put blockers first and group equivalent trader gates. Show story routes as indep
 alternatives. Time-gate notes display finite positive upstream min/max delay for unfinished
 tasks, with no countdown or effect on sorting, availability, or Mark available.
 
-`app/utils/taskSorter.ts` progression sorts available, single numeric gate by distance,
+`app/utils/tasks/sort.ts` progression sorts available, single numeric gate by distance,
 quest-chain gate, multiple gates, completed, terminal-blocked and unknown. All-users views use
 the best visible rank. Trader sorting uses trader/loyalty/readiness then stable name/ID.
 Pinned partitions, map/status groups and Kappa chains stay intact. Partial-rank chains take

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { mapAvailableQuestIds } from '@/server/utils/mapQuestAvailability';
 import { TASK_ID_REGISTRY } from '@/utils/constants';
 import { sanitizeOwnedProgressData } from '@/utils/progressSanitizers';
-import { normalizeTraderRequirements } from '@/utils/taskRequirements';
+import { normalizeTraderRequirements } from '@/utils/tasks/requirements';
 import type { Task } from '@/types/tarkov';
 const tasks: Task[] = [
   { id: 'starter' },

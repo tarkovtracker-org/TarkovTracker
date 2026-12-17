@@ -108,8 +108,8 @@
   import { useMetadataStore } from '@/stores/useMetadata';
   import { usePreferencesStore } from '@/stores/usePreferences';
   import { useTarkovStore } from '@/stores/useTarkov';
-  import { distinctObjectiveItems } from '@/utils/objectiveEquipment';
-  import { isHandoverObjective } from '@/utils/taskObjectiveProgress';
+  import { distinctObjectiveItems } from '@/utils/tasks/equipment';
+  import { isHandoverObjective } from '@/utils/tasks/progress';
   import type { TaskObjective, TarkovItem } from '@/types/tarkov';
   const jumpToMapObjective = inject(jumpToMapObjectiveKey, null);
   const isMapView = inject(isMapViewKey, ref(false));

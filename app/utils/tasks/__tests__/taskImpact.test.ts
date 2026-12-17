@@ -3,7 +3,7 @@ import {
   buildTaskImpactScores,
   countIncompleteSuccessors,
   resolveImpactTeamIds,
-} from '@/utils/taskImpact';
+} from '@/utils/tasks/sort';
 import type { Task } from '@/types/tarkov';
 const createTask = (overrides: Partial<Task> = {}): Task => ({
   id: 'task-1',

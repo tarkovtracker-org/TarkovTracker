@@ -17,7 +17,7 @@ import { API_GAME_MODES, type GameMode } from '@/utils/constants';
 import { queueIdleTask } from '@/utils/idleScheduler';
 import { logger } from '@/utils/logger';
 import { CACHE_CONFIG, type CacheType } from '@/utils/tarkovCache';
-import { taskCoreCacheKey, TASK_OBJECTIVES_CACHE_VERSION } from '@/utils/taskCatalogCache';
+import { taskCoreCacheKey, TASK_OBJECTIVES_CACHE_VERSION } from '@/utils/taskNormalization';
 import type { MetadataStore as Store } from '@/stores/useMetadata';
 import type {
   TarkovTasksCoreQueryResult,

@@ -3,7 +3,7 @@ import {
   collectProfileVisibility,
   fetchProfileVisibilityRows,
   loadCurrentProfileVisibility,
-} from '@/utils/profileVisibility';
+} from '@/utils/profile';
 type VisibilityClient = Parameters<typeof fetchProfileVisibilityRows>[0];
 const createVisibilityClient = (result: { data: unknown; error: unknown }) => {
   const query: Record<string, unknown> = {};

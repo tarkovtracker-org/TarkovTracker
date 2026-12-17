@@ -1,7 +1,7 @@
 import { useRouteSearchQuery } from '@/composables/useRouteSearchQuery';
 import { debounce, isDebounceRejection } from '@/utils/debounce';
 import { logger } from '@/utils/logger';
-import { getTaskSecondaryViewForPrimaryView } from '@/utils/taskFilterNormalization';
+import { getTaskSecondaryViewForPrimaryView } from '@/utils/taskTypeFilters';
 import type { TaskSecondaryView } from '@/types/taskFilter';
 /**
  * Owns the Tasks search query. While a query is active the page searches every

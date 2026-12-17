@@ -111,7 +111,7 @@ import {
 import { perfEnd, perfStart } from '@/utils/perf';
 import { buildPrestigeTaskMap } from '@/utils/prestige';
 import { resolveSeasonalPerks } from '@/utils/seasonalPerks';
-import { normalizeStoryChapter } from '@/utils/storylineObjectives';
+import { normalizeStoryChapter } from '@/utils/storyline/objectives';
 import { ensureTarkovAccess, tarkovApiFetch } from '@/utils/tarkovApiFetch';
 import {
   CACHE_CONFIG,
@@ -120,8 +120,12 @@ import {
   getCachedData,
   setCachedData,
 } from '@/utils/tarkovCache';
-import { taskCoreCacheKey, TASK_OBJECTIVES_CACHE_VERSION } from '@/utils/taskCatalogCache';
-import { dedupeTaskObjectiveIds, normalizeTaskObjectives } from '@/utils/taskNormalization';
+import {
+  taskCoreCacheKey,
+  TASK_OBJECTIVES_CACHE_VERSION,
+  dedupeTaskObjectiveIds,
+  normalizeTaskObjectives,
+} from '@/utils/taskNormalization';
 import type {
   FinishRewards,
   GameEdition,

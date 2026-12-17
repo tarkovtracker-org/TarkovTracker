@@ -5,7 +5,7 @@ import {
   onlyIfPopulated,
   stringId,
 } from '@/server/tarkov-json/records';
-import { isValidTraderLevel } from '@/utils/taskRequirements';
+import { isValidTraderLevel } from '@/utils/tasks/requirements';
 import type { AdapterContext } from '@/server/tarkov-json/adapters/context';
 import type { JsonRecord } from '@/server/tarkov-json/records';
 import type { TaskTraderLevelRequirement, Trader, TraderRequirement } from '@/types/tarkov';

@@ -1,4 +1,4 @@
-import { objectiveEquipmentItems } from '@/utils/objectiveEquipment';
+import { objectiveEquipmentItems } from '@/utils/tasks/equipment';
 import { overlapsRegion } from '@/utils/stashScan/regions';
 import { reviewState } from '@/utils/stashScan/review';
 import { SCAN_LIMITS } from '@/utils/stashScan/types';

@@ -11,7 +11,7 @@ import {
 } from '@/utils/graphHelpers';
 import { logger } from '@/utils/logger';
 import { normalizeTaskObjectives } from '@/utils/taskNormalization';
-import { buildRequiredKeysFromObjectives } from '@/utils/taskRequiredKeys';
+import { buildRequiredKeysFromObjectives } from '@/utils/tasks/equipment';
 import type {
   HideoutModule,
   HideoutStation,

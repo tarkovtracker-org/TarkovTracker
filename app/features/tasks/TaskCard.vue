@@ -279,8 +279,8 @@
   import { getExclusiveEditionsForTask } from '@/utils/editionHelpers';
   import { getQueryString } from '@/utils/routeHelpers';
   import { isAvailabilityConfirmed } from '@/utils/taskAvailabilityConfirmation';
-  import { countIncompleteSuccessors, resolveImpactTeamIds } from '@/utils/taskImpact';
-  import { otherRequirementsSignature } from '@/utils/taskOtherRequirements';
+  import { countIncompleteSuccessors, resolveImpactTeamIds } from '@/utils/tasks/sort';
+  import { otherRequirementsSignature } from '@/utils/tasks/requirements';
   import { buildTaskTypeFilterOptions, filterTasksByTypeSettings } from '@/utils/taskTypeFilters';
   import type { TaskRequirementRow } from '@/features/tasks/composables/useTaskRequirements';
   import type { GameEdition, Task } from '@/types/tarkov';

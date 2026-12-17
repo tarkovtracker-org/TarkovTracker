@@ -1,4 +1,4 @@
-import { distinctObjectiveItems, objectiveEquipmentItems } from '@/utils/objectiveEquipment';
+import { distinctObjectiveItems, objectiveEquipmentItems } from '@/utils/tasks/equipment';
 import type { ObjectiveEquipment, TarkovItem, TaskObjective } from '@/types/tarkov';
 export const MAX_RENDERED_OBJECTIVE_ITEMS = 24;
 export const getObjectiveEquipmentItems = (

@@ -9,7 +9,7 @@ import {
   sortTasksByName,
   sortTasksByTeammatesAvailable,
   sortTasksByTrader,
-} from '@/utils/taskSorter';
+} from '@/utils/tasks/sort';
 import type { Task } from '@/types/tarkov';
 describe('taskSorter', () => {
   const createTask = (overrides: Partial<Task> = {}): Task => {

@@ -124,15 +124,15 @@
   import { itemFullLabel, itemShortLabel } from '@/features/tasks/taskCardView';
   import { toTrustedGameLinkUrl } from '@/utils/externalUrl';
   import { logger } from '@/utils/logger';
-  import { distinctObjectiveItems } from '@/utils/objectiveEquipment';
-  import { openExternalUrl } from '@/utils/redirect';
   import {
+    distinctObjectiveItems,
     getKeyBackgroundClass,
     getKeyDevUrl,
     getKeyIconSrc,
     getKeyPreviewSrc,
     getKeyPrimaryUrl,
-  } from '@/utils/tarkovKeyHelpers';
+  } from '@/utils/tasks/equipment';
+  import { openExternalUrl } from '@/utils/redirect';
   import type ContextMenu from '@/components/ui/ContextMenu.vue';
   import type { TarkovItem } from '@/types/tarkov';
   const { t } = useI18n({ useScope: 'global' });

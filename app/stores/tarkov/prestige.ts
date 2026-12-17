@@ -11,7 +11,7 @@ import {
   resolveSkillKey as resolveSkillAliasKey,
   sumQuestSkillRewards,
 } from '@/utils/skillHelpers';
-import { effectiveStoryProgress } from '@/utils/storylineCompletion';
+import { effectiveStoryProgress } from '@/utils/storyline/objectives';
 import { getCompletionFlags } from '@/utils/taskStatus';
 import type { TaskCompletion } from '@/types/progress';
 import type {

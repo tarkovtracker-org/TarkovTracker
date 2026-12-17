@@ -1,4 +1,4 @@
-import { isAutomaticStoryObjective } from '@/utils/storylineCompletion';
+import { isAutomaticStoryObjective } from '@/utils/storyline/objectives';
 import type {
   StorylineNormalizedChapterView,
   StorylineObjectiveProgress,

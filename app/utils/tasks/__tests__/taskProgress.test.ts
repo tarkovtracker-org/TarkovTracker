@@ -7,7 +7,7 @@ import {
   ensureTaskMinPlayerLevel,
   failTaskForProgress,
   uncompleteTaskForProgress,
-} from '@/utils/taskProgress';
+} from '@/utils/tasks/progress';
 import type { Task } from '@/types/tarkov';
 const createStore = (
   options: {
