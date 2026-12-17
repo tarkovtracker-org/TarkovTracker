@@ -110,7 +110,7 @@
   import { useProgressStore } from '@/stores/useProgress';
   import { useTarkovStore } from '@/stores/useTarkov';
   import { CARD_HIGHLIGHT_GRADIENTS } from '@/utils/cardHighlights';
-  import { getEditionStationDefault } from '@/utils/editionHelpers';
+  import { SPECIAL_STATIONS } from '@/utils/constants';
   import type { HideoutLevel, HideoutStation, ItemRequirement } from '@/types/tarkov';
   const props = withDefaults(
     defineProps<{
@@ -167,11 +167,18 @@
   });
   const selfLevel = computed(() => progressStore.hideoutLevels?.[props.station.id]?.self ?? 0);
   // Stash and Cultist Circle start at a level set by the game edition; other stations have none.
+  const EDITION_DEFAULT_LEVEL_FIELDS = new Map<
+    string | undefined,
+    'defaultCultistCircleLevel' | 'defaultStashLevel'
+  >([
+    [SPECIAL_STATIONS.STASH, 'defaultStashLevel'],
+    [SPECIAL_STATIONS.CULTIST_CIRCLE, 'defaultCultistCircleLevel'],
+  ]);
   const editionDefaultLevel = computed(() => {
+    const field = EDITION_DEFAULT_LEVEL_FIELDS.get(props.station.normalizedName);
+    if (!field) return null;
     const editionId = tarkovStore.getGameEdition();
-    const edition = progressStore.gameEditionData.find((e) => e.value === editionId);
-    // The card compares against the edition default as is, without capping it at the level count.
-    return getEditionStationDefault(props.station.normalizedName, Infinity, edition);
+    return progressStore.gameEditionData.find((e) => e.value === editionId)?.[field] ?? 0;
   });
   const downgradeDisabled = computed(() => {
     const defaultLevel = editionDefaultLevel.value;
