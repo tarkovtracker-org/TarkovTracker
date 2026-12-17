@@ -2526,6 +2526,7 @@
       "results_count_one": "1 resource found",
       "filter_label": "Filter resources by category",
       "more_actions": "More actions",
+      "independent_moderation_notice": "TarkovTracker does not run this Discord server. Its staff enforce their own rules and may remove members who break them or disrupt the community.",
       "suggest_title": "Know a useful Tarkov resource?",
       "suggest_description": "Suggest a community tool or guide for inclusion on this page.",
       "suggest_cta": "Suggest a resource",
@@ -2537,13 +2538,15 @@
         "tarkovtracker_guides": "TarkovTracker.org Guides",
         "companion_apps": "Companion Apps",
         "data_and_apis": "Data & Developer Tools",
-        "calculators_and_reference": "Calculators & Reference"
+        "calculators_and_reference": "Calculators & Reference",
+        "community": "Community & LFG"
       },
       "category_badges": {
         "tarkovtracker_guides": "Official Guide",
         "companion_apps": "Desktop App",
         "data_and_apis": "Data Platform",
-        "calculators_and_reference": "Reference"
+        "calculators_and_reference": "Reference",
+        "community": "Discord Community"
       },
       "actions": {
         "setup_guide": "Setup guide",
@@ -2555,7 +2558,8 @@
         "open_chart": "Open chart",
         "open_planner": "Open planner",
         "open_imports": "Open Imports",
-        "create_api_token": "Create API token"
+        "create_api_token": "Create API token",
+        "join_discord": "Join Discord"
       },
       "back_to_hub": "Back to Resources",
       "browse_category": "Browse {category}",
@@ -2620,6 +2624,10 @@
         "seasonal_modifiers": {
           "name": "Seasonal Modifiers",
           "description": "Plan your Season 2 (UNTAR Control) perks and drawbacks while tracking your point budget."
+        },
+        "tarkov_team_finder": {
+          "name": "Tarkov Team Finder",
+          "description": "An unofficial Escape from Tarkov Discord for finding teammates and coordinating raids. A Discord account is required; some extra channels are paid."
         }
       },
       "guides": {

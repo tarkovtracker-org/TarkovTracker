@@ -237,6 +237,27 @@ describe('resourceData locale parity', () => {
       expect(resource.videoId, `${resource.slug} videoId`).toMatch(/^[\w-]{11}$/);
     }
   });
+  it('finds the Team Finder under community and does not duplicate its invite', () => {
+    const resource = RESOURCES.find((entry) => entry.slug === 'tarkov_team_finder');
+    if (!resource) throw new Error('tarkov_team_finder missing');
+    expect(resource.category).toBe('community');
+    expect(isResourceCategory('community')).toBe(true);
+    expect(
+      matchesResourceSearch(
+        resource,
+        'lfg',
+        'Tarkov Team Finder',
+        'Find teammates',
+        'Community & LFG'
+      )
+    ).toBe(true);
+    expect(getPrimaryAction(resource)).toMatchObject({
+      kind: 'external',
+      href: 'https://discord.gg/vhDQz3fawe',
+      labelKey: 'page.resources.actions.join_discord',
+    });
+    expect(getSecondaryActions(resource)).toEqual([]);
+  });
   it('matches search queries against name, purpose, and keywords', () => {
     const ratScanner = RESOURCES.find((resource) => resource.slug === 'ratscanner');
     if (!ratScanner) throw new Error('ratscanner missing');
