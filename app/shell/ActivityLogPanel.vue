@@ -34,16 +34,12 @@
             {{ formatTimestamp(entry.timestamp) }}
           </span>
           <UBadge
-            :color="entry.source === 'api' ? 'info' : 'primary'"
+            :color="sourceBadgeColor(entry.source)"
             variant="soft"
             size="xs"
             class="text-[10px]"
           >
-            {{
-              entry.source === 'api'
-                ? t('activity_log.badge_api', 'API Sync')
-                : t('common.manual', 'Manual')
-            }}
+            {{ sourceBadgeLabel(entry.source) }}
           </UBadge>
         </div>
         <ActivityLogApiEntry
@@ -82,6 +78,9 @@
       },
     });
   };
+  const sourceBadgeColor = (source: string) => (source === 'api' ? 'info' : 'primary');
+  const sourceBadgeLabel = (source: string) =>
+    source === 'api' ? t('activity_log.badge_api', 'API Sync') : t('common.manual', 'Manual');
   const formatTimestamp = (timestamp: number): string => {
     const date = new Date(timestamp);
     if (Number.isNaN(date.getTime())) return t('common.unknown', 'Unknown');
