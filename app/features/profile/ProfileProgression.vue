@@ -234,17 +234,15 @@
 <script setup lang="ts">
   import { computeInvalidProgress } from '@tarkovtracker/progress-contracts/progressInvalidation';
   import GameModeBadge from '@/components/GameModeBadge.vue';
-  import {
-    computeConfidence,
-    computeCriticalPathFloor,
-    dampenPace,
-  } from '@/features/profile/kappaProjectionHelpers';
+  import { computeCriticalPathFloor } from '@/features/profile/kappaProjectionHelpers';
   import ProfileAchievementsTab from '@/features/profile/ProfileAchievementsTab.vue';
   import ProfileHideoutTab from '@/features/profile/ProfileHideoutTab.vue';
   import ProfileOverviewTab from '@/features/profile/ProfileOverviewTab.vue';
   import {
     DAY_MS,
+    buildKappaProjection,
     countDaysInclusive,
+    kappaEtaSnapshotLine,
     normalizeMode,
     normalizeSharedProgressData,
     normalizeTimestamp,
@@ -306,7 +304,6 @@
   } from '@/features/profile/profileTypes';
   import type { UserProgressData } from '@/stores/progressState';
   import type { Task } from '@/types/tarkov';
-  const MIN_ESTIMATE_SAMPLE = 3;
   const TIMELINE_LIMIT = 12;
   const DEFAULT_PROGRESS_DATA: UserProgressData = {
     displayName: null,
@@ -1199,128 +1196,28 @@
     }
     return timestamps;
   });
-  const kappaProjection = computed<KappaProjection>(() => {
-    const total = totalKappaTasks.value;
-    const completed = completedKappaTasks.value;
-    if (total <= 0) {
-      return {
-        confidence: null,
-        daysRemaining: null,
-        detail: t('page.profile.kappa_unknown_detail', 'No Kappa tasks detected for this profile.'),
-        etaTimestamp: null,
-        headline: t('page.profile.kappa_unknown', 'Kappa timeline unavailable'),
-        state: 'unknown',
-      };
-    }
-    if (completed >= total) {
-      const timestamps = completedKappaTaskTimestamps.value;
-      if (timestamps.length >= 2) {
-        const minTimestamp = Math.min(...timestamps);
-        const maxTimestamp = Math.max(...timestamps);
-        const days = countDaysInclusive(minTimestamp, maxTimestamp);
-        return {
-          confidence: 'high',
-          daysRemaining: 0,
-          detail: t('page.profile.kappa_done_detail', {
-            days: formatNumber(days),
-            total: formatNumber(total),
-          }),
-          etaTimestamp: maxTimestamp,
-          headline: t('page.profile.kappa_done', 'Kappa complete in this mode'),
-          state: 'completed',
-        };
-      }
-      return {
-        confidence: 'high',
-        daysRemaining: 0,
-        detail: t(
-          'page.profile.kappa_done_detail_simple',
-          'All Kappa tasks are complete in this profile.'
-        ),
-        etaTimestamp: null,
-        headline: t('page.profile.kappa_done', 'Kappa complete in this mode'),
-        state: 'completed',
-      };
-    }
-    const remaining = total - completed;
-    let sampleCount = 0;
-    let sampleDays = 0;
-    if (completedKappaTaskTimestamps.value.length >= MIN_ESTIMATE_SAMPLE) {
-      sampleCount = completedKappaTaskTimestamps.value.length;
-      const first = Math.min(...completedKappaTaskTimestamps.value);
-      const last = Math.max(...completedKappaTaskTimestamps.value);
-      sampleDays = countDaysInclusive(first, last);
-    } else if (
-      completedTaskTimestamps.value.length >= MIN_ESTIMATE_SAMPLE &&
-      firstProgressTimestamp.value
-    ) {
-      sampleCount = completedTaskTimestamps.value.length;
-      sampleDays = countDaysInclusive(firstProgressTimestamp.value, Date.now());
-    }
-    if (sampleCount < MIN_ESTIMATE_SAMPLE || sampleDays <= 0) {
-      return {
-        confidence: null,
-        daysRemaining: null,
-        detail: t(
-          'page.profile.kappa_insufficient_detail',
-          'Complete more timestamped tasks to generate an ETA.'
-        ),
-        etaTimestamp: null,
-        headline: t('page.profile.kappa_insufficient', 'Kappa ETA needs more history'),
-        state: 'unknown',
-      };
-    }
-    const rawPacePerDay = sampleCount / sampleDays;
-    if (!Number.isFinite(rawPacePerDay) || rawPacePerDay <= 0) {
-      return {
-        confidence: null,
-        daysRemaining: null,
-        detail: t(
-          'page.profile.kappa_pace_unavailable',
-          'Not enough pace data to estimate completion.'
-        ),
-        etaTimestamp: null,
-        headline: t('page.profile.kappa_insufficient', 'Kappa ETA needs more history'),
-        state: 'unknown',
-      };
-    }
-    const pacePerDay = dampenPace(rawPacePerDay, sampleDays);
-    const paceBasedDays = Math.max(1, Math.ceil(remaining / pacePerDay));
-    const remainingKappaTasks = countedTasks.value.filter(
-      (task) => task.kappaRequired === true && !isTaskSuccessful(task.id)
-    );
-    const { floor: criticalPathFloor } = computeCriticalPathFloor(
-      remainingKappaTasks,
+  const kappaCriticalPathFloor = () =>
+    computeCriticalPathFloor(
+      countedTasks.value.filter(
+        (task) => task.kappaRequired === true && !isTaskSuccessful(task.id)
+      ),
       allTasksById.value,
       completedTaskIdSet.value,
       profileLevel.value
-    );
-    const floorActive = criticalPathFloor > paceBasedDays;
-    const daysRemaining = Math.max(paceBasedDays, criticalPathFloor);
-    const etaTimestamp = Date.now() + daysRemaining * DAY_MS;
-    const confidence = computeConfidence(sampleCount, sampleDays);
-    let detail = t('page.profile.kappa_projected_detail', {
-      sample_count: formatNumber(sampleCount),
-      sample_days: formatNumber(sampleDays),
-    });
-    if (floorActive) {
-      detail +=
-        ' ' +
-        t('page.profile.kappa_floor_note', {
-          critical_path_floor: formatNumber(criticalPathFloor),
-        });
-    }
-    return {
-      confidence,
-      daysRemaining,
-      detail,
-      etaTimestamp,
-      headline: t('page.profile.kappa_projected_headline', {
-        days_remaining: formatNumber(daysRemaining),
-      }),
-      state: 'projected',
-    };
-  });
+    ).floor;
+  const kappaProjection = computed<KappaProjection>(() =>
+    buildKappaProjection(
+      {
+        total: totalKappaTasks.value,
+        completed: completedKappaTasks.value,
+        completedKappaTimestamps: completedKappaTaskTimestamps.value,
+        completedTaskTimestamps: completedTaskTimestamps.value,
+        firstProgressTimestamp: firstProgressTimestamp.value,
+        criticalPathFloor: kappaCriticalPathFloor,
+      },
+      { t, formatNumber }
+    )
+  );
   const kappaConfidenceLabel = computed(() => {
     if (kappaProjection.value.confidence === 'high') {
       return t('page.profile.confidence_high', 'High confidence');
@@ -1477,11 +1374,7 @@
         : []),
       `Kappa: ${formatNumber(completedKappaTasks.value)}/${formatNumber(totalKappaTasks.value)}`,
       `Lightkeeper: ${formatNumber(completedLightkeeperTasks.value)}/${formatNumber(totalLightkeeperTasks.value)}`,
-      kappaProjection.value.state === 'projected' && kappaProjection.value.daysRemaining
-        ? `Kappa ETA: ~${formatNumber(kappaProjection.value.daysRemaining)} days (${formatDate(kappaProjection.value.etaTimestamp)})`
-        : kappaProjection.value.state === 'completed'
-          ? 'Kappa ETA: Complete'
-          : 'Kappa ETA: Insufficient history',
+      kappaEtaSnapshotLine(kappaProjection.value, formatNumber, formatDate),
       ...(canShareProfile.value ? [`Profile link: ${shareUrl.value}`] : []),
     ];
     return lines.join('\n');
