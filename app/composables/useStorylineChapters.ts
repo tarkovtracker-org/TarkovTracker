@@ -241,6 +241,85 @@ const remainingChapterUnlocks = (
     .filter((unlock) => !placedKeys.has(unlockKey(unlock)))
     .map((unlock) => ({ ...unlock, estimated: false }));
 };
+type RouteObjectiveIndex = Map<string, StorylineObjectiveProgress>;
+const compareRouteObjectives = (
+  left: StorylineObjectiveProgress,
+  right: StorylineObjectiveProgress
+): number => {
+  if (left.order !== right.order) return left.order - right.order;
+  return left.id.localeCompare(right.id);
+};
+/** Linked ids still to walk from `objective`: listed objectives outside the component so far. */
+const routeLinksToVisit = (
+  objective: StorylineObjectiveProgress | undefined,
+  objectiveById: RouteObjectiveIndex,
+  componentIds: Set<string>
+): string[] =>
+  (objective?.mutuallyExclusiveWith ?? []).filter(
+    (nextId) => objectiveById.has(nextId) && !componentIds.has(nextId)
+  );
+/** Ids reachable from `startId` by following route links one way, in walk order. */
+const collectRouteComponent = (
+  startId: string,
+  objectiveById: RouteObjectiveIndex
+): Set<string> => {
+  const stack = [startId];
+  const componentIds = new Set<string>();
+  while (stack.length > 0) {
+    const currentId = stack.pop()!;
+    if (componentIds.has(currentId)) continue;
+    componentIds.add(currentId);
+    stack.push(...routeLinksToVisit(objectiveById.get(currentId), objectiveById, componentIds));
+  }
+  return componentIds;
+};
+/** A choice between two or more objectives in display order; `null` for a lone objective. */
+const routeChoiceGroup = (
+  componentIds: Set<string>,
+  objectiveById: RouteObjectiveIndex
+): StorylineRouteChoiceGroup | null => {
+  const objectives = Array.from(componentIds)
+    .map((objectiveId) => objectiveById.get(objectiveId))
+    .filter((value): value is StorylineObjectiveProgress => Boolean(value))
+    .sort(compareRouteObjectives);
+  if (objectives.length < 2) return null;
+  return {
+    chosenObjectiveId: objectives.find((objective) => objective.complete)?.id ?? null,
+    id: `${objectives[0]!.id}-route-choice`,
+    objectives,
+  };
+};
+const startsRouteComponent = (
+  objective: StorylineObjectiveProgress,
+  visited: Set<string>
+): boolean => !visited.has(objective.id) && (objective.mutuallyExclusiveWith ?? []).length > 0;
+/** Walks each linked objective not yet visited and keeps the components that form a choice. */
+const collectRouteChoiceGroups = (
+  objectives: StorylineObjectiveProgress[],
+  objectiveById: RouteObjectiveIndex
+): StorylineRouteChoiceGroup[] => {
+  const visited = new Set<string>();
+  const groups: StorylineRouteChoiceGroup[] = [];
+  for (const objective of objectives) {
+    if (!startsRouteComponent(objective, visited)) continue;
+    const componentIds = collectRouteComponent(objective.id, objectiveById);
+    componentIds.forEach((objectiveId) => visited.add(objectiveId));
+    const group = routeChoiceGroup(componentIds, objectiveById);
+    if (group) groups.push(group);
+  }
+  return groups;
+};
+const routeChoiceOrder = (group: StorylineRouteChoiceGroup): number =>
+  Math.min(...group.objectives.map((objective) => objective.order));
+const compareRouteChoiceGroups = (
+  left: StorylineRouteChoiceGroup,
+  right: StorylineRouteChoiceGroup
+): number => {
+  const leftOrder = routeChoiceOrder(left);
+  const rightOrder = routeChoiceOrder(right);
+  if (leftOrder !== rightOrder) return leftOrder - rightOrder;
+  return left.id.localeCompare(right.id);
+};
 /** Splits objectives into linear steps and groups of mutually exclusive route choices. */
 export const buildRouteChoiceGroups = (
   objectives: StorylineObjectiveProgress[]
@@ -248,70 +327,15 @@ export const buildRouteChoiceGroups = (
   linearObjectives: StorylineObjectiveProgress[];
   routeChoiceGroups: StorylineRouteChoiceGroup[];
 } => {
-  const objectiveById = new Map(objectives.map((objective) => [objective.id, objective]));
-  const groupedObjectiveIds = new Set<string>();
-  const visited = new Set<string>();
-  const routeChoiceGroups: StorylineRouteChoiceGroup[] = [];
-  for (const objective of objectives) {
-    if (visited.has(objective.id)) {
-      continue;
-    }
-    const linkedIds = objective.mutuallyExclusiveWith ?? [];
-    if (linkedIds.length === 0) {
-      continue;
-    }
-    const stack = [objective.id];
-    const componentIds = new Set<string>();
-    while (stack.length > 0) {
-      const currentId = stack.pop()!;
-      if (componentIds.has(currentId)) {
-        continue;
-      }
-      componentIds.add(currentId);
-      visited.add(currentId);
-      const currentObjective = objectiveById.get(currentId);
-      if (!currentObjective) {
-        continue;
-      }
-      for (const nextId of currentObjective.mutuallyExclusiveWith ?? []) {
-        if (objectiveById.has(nextId) && !componentIds.has(nextId)) {
-          stack.push(nextId);
-        }
-      }
-    }
-    if (componentIds.size < 2) {
-      continue;
-    }
-    const groupedObjectives = Array.from(componentIds)
-      .map((objectiveId) => objectiveById.get(objectiveId))
-      .filter((value): value is StorylineObjectiveProgress => Boolean(value))
-      .sort((left, right) => {
-        if (left.order !== right.order) {
-          return left.order - right.order;
-        }
-        return left.id.localeCompare(right.id);
-      });
-    if (groupedObjectives.length < 2) {
-      continue;
-    }
-    groupedObjectives.forEach((groupedObjective) => {
-      groupedObjectiveIds.add(groupedObjective.id);
-    });
-    routeChoiceGroups.push({
-      chosenObjectiveId:
-        groupedObjectives.find((groupedObjective) => groupedObjective.complete)?.id ?? null,
-      id: `${groupedObjectives[0]!.id}-route-choice`,
-      objectives: groupedObjectives,
-    });
-  }
-  routeChoiceGroups.sort((left, right) => {
-    const leftOrder = Math.min(...left.objectives.map((objective) => objective.order));
-    const rightOrder = Math.min(...right.objectives.map((objective) => objective.order));
-    if (leftOrder !== rightOrder) {
-      return leftOrder - rightOrder;
-    }
-    return left.id.localeCompare(right.id);
-  });
+  const objectiveById: RouteObjectiveIndex = new Map(
+    objectives.map((objective) => [objective.id, objective])
+  );
+  const routeChoiceGroups = collectRouteChoiceGroups(objectives, objectiveById).sort(
+    compareRouteChoiceGroups
+  );
+  const groupedObjectiveIds = new Set(
+    routeChoiceGroups.flatMap((group) => group.objectives.map((objective) => objective.id))
+  );
   const linearObjectives = objectives.filter((objective) => !groupedObjectiveIds.has(objective.id));
   return {
     linearObjectives,
