@@ -1,6 +1,6 @@
 /**
  * Pure projections of stored player progress into server API payloads: shared profile
- * sanitization and task failures derived from upstream fail conditions.
+ * sanitization, task failures derived from upstream fail conditions, and team member summaries.
  */
 import {
   capApiTaskUpdates,
@@ -22,6 +22,7 @@ import {
 import { effectiveStoryProgress } from '@/utils/storylineCompletion';
 import { sanitizeTaskAvailabilityMap } from '@/utils/taskAvailabilityConfirmation';
 import type { StoryChapter } from '@/types/tarkov';
+import type { GameMode } from '@/utils/constants';
 type JsonFailCondition = {
   type?: string | null;
   task?: string | null;
@@ -84,6 +85,19 @@ type ProgressWithTaskCompletions = SanitizedProgressData & {
 };
 /** Sanitized fields in response order; `null` marks a field the payload omits. */
 type ProgressDraft = { [Key in keyof SanitizedProgressData]: SanitizedProgressData[Key] | null };
+export type TeamMemberSummaryRow = {
+  user_id: string;
+  display_name?: unknown;
+  level?: unknown;
+  tasks_completed?: unknown;
+};
+export type TeamMemberProfile = {
+  displayName: string | null;
+  gameEdition: number;
+  gameMode: GameMode;
+  level: number | null;
+  tasksCompleted: number | null;
+};
 const toCleanString = (value: unknown, maxLength = 128): string | null => {
   if (typeof value !== 'string') {
     return null;
@@ -318,4 +332,31 @@ export const applyTaskFailureSources = (
     failureSourcesByTask
   );
   return changed ? { ...progressData, taskCompletions: value } : progressData;
+};
+const projectTeamMemberProfile = (
+  row: TeamMemberSummaryRow,
+  gameMode: GameMode,
+  gameEdition: unknown
+): TeamMemberProfile => ({
+  displayName: toCleanString(row.display_name, 64),
+  gameEdition: truncateAtLeast(toFiniteNumber(gameEdition), 1) ?? 1,
+  gameMode,
+  level: truncateAtLeast(toFiniteNumber(row.level), 1),
+  tasksCompleted: truncateAtLeast(toFiniteNumber(row.tasks_completed), 0),
+});
+/** Keyed by member id; a later row for the same member replaces an earlier one. */
+export const projectTeamMemberProfiles = (
+  rows: TeamMemberSummaryRow[],
+  gameMode: GameMode,
+  editionsByUserId: ReadonlyMap<string, unknown>
+): Record<string, TeamMemberProfile> => {
+  const profiles: Record<string, TeamMemberProfile> = {};
+  for (const row of rows) {
+    profiles[row.user_id] = projectTeamMemberProfile(
+      row,
+      gameMode,
+      editionsByUserId.get(row.user_id)
+    );
+  }
+  return profiles;
 };

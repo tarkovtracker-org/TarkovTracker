@@ -4,6 +4,7 @@ import {
   buildTaskFailureSourcesMap,
   hasTaskCompletions,
   projectStoryReadModel,
+  projectTeamMemberProfiles,
   sanitizeSharedProfileProgress,
   type JsonTaskFailureMetadata,
   type SanitizedProgressData,
@@ -341,5 +342,67 @@ describe('applyTaskFailureSources', () => {
     );
     expect(result.taskCompletions?.branch?.failed).toBe(true);
     expect(result.taskCompletions?.leaf).toEqual({ complete: false });
+  });
+});
+describe('projectTeamMemberProfiles', () => {
+  it('projects summary rows with edition defaults', () => {
+    const editions = new Map<string, unknown>([
+      ['one', 3.9],
+      ['two', Number.NaN],
+      ['three', '4'],
+    ]);
+    expect(
+      projectTeamMemberProfiles(
+        [
+          {
+            user_id: 'one',
+            display_name: `  ${'n'.repeat(70)} `,
+            level: 15.7,
+            tasks_completed: 9.2,
+          },
+          { user_id: 'two', display_name: '   ', level: 0, tasks_completed: -4 },
+          { user_id: 'three', display_name: 7, level: '12', tasks_completed: null },
+          { user_id: 'four' },
+        ],
+        'pve',
+        editions
+      )
+    ).toEqual({
+      one: {
+        displayName: 'n'.repeat(64),
+        gameEdition: 3,
+        gameMode: 'pve',
+        level: 15,
+        tasksCompleted: 9,
+      },
+      two: { displayName: null, gameEdition: 1, gameMode: 'pve', level: 1, tasksCompleted: 0 },
+      three: {
+        displayName: null,
+        gameEdition: 1,
+        gameMode: 'pve',
+        level: null,
+        tasksCompleted: null,
+      },
+      four: {
+        displayName: null,
+        gameEdition: 1,
+        gameMode: 'pve',
+        level: null,
+        tasksCompleted: null,
+      },
+    });
+  });
+  it('lets a later row for the same member replace an earlier one', () => {
+    const profiles = projectTeamMemberProfiles(
+      [
+        { user_id: 'one', level: 1 },
+        { user_id: 'two', level: 2 },
+        { user_id: 'one', level: 3 },
+      ],
+      'pvp',
+      new Map([['one', 0]])
+    );
+    expect(Object.keys(profiles)).toEqual(['one', 'two']);
+    expect(profiles.one).toMatchObject({ gameEdition: 1, level: 3 });
   });
 });
