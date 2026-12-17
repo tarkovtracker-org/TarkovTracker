@@ -9,7 +9,7 @@
     <div
       v-if="isMapUnavailable"
       class="bg-surface-900 flex w-full flex-col items-center justify-center rounded"
-      :class="props.fill ? 'min-h-0 flex-1' : 'h-100 sm:h-125 lg:h-150'"
+      :class="{ 'min-h-0 flex-1': props.fill, 'h-100 sm:h-125 lg:h-150': !props.fill }"
       :style="mapHeightStyle"
     >
       <UIcon name="i-mdi-map-marker-off" class="text-surface-500 mb-4 h-16 w-16" />
@@ -17,11 +17,7 @@
         {{ t('maps.not_available_title') }}
       </h3>
       <p class="text-surface-500 max-w-md text-center text-sm">
-        {{
-          t('maps.not_available_description', {
-            mapName: props.map?.name || t('maps.placeholder'),
-          })
-        }}
+        {{ t('maps.not_available_description', { mapName: unavailableMapName }) }}
       </p>
     </div>
     <template v-else>
@@ -62,11 +58,7 @@
                     data-testid="map-help-toggle"
                     :aria-label="t('maps.help.title')"
                     class="focus-visible:ring-primary-500 focus-visible:ring-offset-surface-850 relative flex h-8 w-8 items-center justify-center rounded-md border transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-offset-2"
-                    :class="
-                      mapHelpOpen
-                        ? MAP_BUTTON_ACTIVE_CLASS
-                        : 'text-surface-300 hover:text-surface-100 hover:bg-state-hover border-transparent'
-                    "
+                    :class="helpToggleClass"
                   >
                     <span
                       v-if="!mapHelpSeen"
@@ -89,7 +81,7 @@
             v-if="layerGroups.length > 0"
             data-testid="map-options"
             class="bg-surface-850/95 border-line-subtle pointer-events-auto flex min-h-0 max-w-full flex-col overflow-hidden rounded-lg border shadow-lg @max-[30rem]:w-full"
-            :class="isLayersPanelOpen ? 'w-80 @min-[30rem]:h-full' : ''"
+            :class="{ 'w-80 @min-[30rem]:h-full': isLayersPanelOpen }"
           >
             <button
               type="button"
@@ -109,10 +101,7 @@
               >
                 {{ t('maps.layers.hidden_count', { count: hiddenLayerCount }) }}
               </span>
-              <UIcon
-                :name="isLayersPanelOpen ? 'i-mdi-chevron-up' : 'i-mdi-chevron-down'"
-                class="text-surface-300 size-4 shrink-0"
-              />
+              <UIcon :name="layersToggleIcon" class="text-surface-300 size-4 shrink-0" />
             </button>
             <MapControlPanel
               v-if="isLayersPanelOpen"
@@ -155,12 +144,15 @@
         <div
           ref="mapContainer"
           class="bg-surface-900 w-full rounded ring-1 ring-white/10 ring-inset"
-          :class="props.fill ? 'h-full' : 'h-100 sm:h-125 lg:h-150'"
+          :class="{ 'h-full': props.fill, 'h-100 sm:h-125 lg:h-150': !props.fill }"
           :style="mapHeightStyle"
         />
         <div
           class="pointer-events-none absolute bottom-2 left-2 z-650 flex flex-col items-start gap-1"
-          :class="panelCoversMap ? 'max-w-[calc(100%-22rem)]' : 'max-w-[calc(100%-4rem)]'"
+          :class="{
+            'max-w-[calc(100%-22rem)]': panelCoversMap,
+            'max-w-[calc(100%-4rem)]': !panelCoversMap,
+          }"
         >
           <MapCursorCoordinates
             :map="mapInstance"
@@ -179,13 +171,13 @@
             {{ extractSource.label }} · {{ t('maps.extract_requirements.raid_notice') }}
           </p>
           <a
-            v-if="artworkAttribution && isWebUrl(artworkAttribution.url)"
-            :href="artworkAttribution.url"
+            v-if="artworkCredit"
+            :href="artworkCredit.url"
             target="_blank"
             rel="noopener noreferrer"
             class="text-surface-300 pointer-events-auto rounded bg-black/70 px-1.5 py-0.5 text-[10px] leading-snug underline-offset-2 hover:underline"
           >
-            {{ t('maps.basemap_credit', { name: artworkAttribution.name }) }}
+            {{ t('maps.basemap_credit', { name: artworkCredit.name }) }}
           </a>
         </div>
         <div
@@ -203,7 +195,7 @@
         </div>
         <div
           class="bg-surface-850/95 border-line absolute bottom-2 z-1000 flex flex-col overflow-hidden rounded-md border shadow-lg"
-          :class="panelCoversMap ? 'right-84' : 'right-2'"
+          :class="{ 'right-84': panelCoversMap, 'right-2': !panelCoversMap }"
         >
           <AppTooltip :text="t('maps.tooltips.zoom_in')" :kbds="['E']">
             <button
@@ -251,10 +243,7 @@
                 class="focus-visible:ring-primary-500 text-surface-200 hover:text-surface-50 focus-visible:ring-offset-surface-850 hover:bg-state-hover flex h-9 w-9 items-center justify-center transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
                 @click="emit('toggle-fullscreen')"
               >
-                <UIcon
-                  :name="props.isFullscreen ? 'i-mdi-fullscreen-exit' : 'i-mdi-fullscreen'"
-                  class="h-4.5 w-4.5"
-                />
+                <UIcon :name="fullscreenToggleIcon" class="h-4.5 w-4.5" />
               </button>
             </AppTooltip>
           </template>
@@ -268,7 +257,7 @@
           <p
             class="bg-surface-850/95 border-line text-surface-100 rounded-md border px-3 py-2 text-center text-xs font-medium shadow-lg"
           >
-            {{ hasMultipleFloors ? t('maps.hint.scroll_multi_floor') : t('maps.hint.scroll') }}
+            {{ scrollHintText }}
           </p>
         </div>
       </div>
@@ -279,6 +268,11 @@
   import 'leaflet/dist/leaflet.css';
   import { useElementSize, useStorage } from '@vueuse/core';
   import { createApp, render } from 'vue';
+  import {
+    focusedElementWithin,
+    type PanZoomDirections,
+    useKeyboardPanZoom,
+  } from '@/composables/useKeyboardPanZoom';
   import { type MapViewState, useLeafletMap, withoutZoomSnap } from '@/composables/useLeafletMap';
   import {
     mapObjectiveCategory,
@@ -316,6 +310,7 @@
     getPositionFloor,
     type MapElevation,
   } from '@/features/maps/utils/mapElevation';
+  import { applyMapKeyboardFrame } from '@/features/maps/utils/mapKeyboardPanZoom';
   import {
     buildMapLayerGroups,
     countHiddenLayers,
@@ -359,7 +354,6 @@
   import { groupSpawnLocations } from '@/features/maps/utils/spawnLocations';
   import { useMetadataStore } from '@/stores/useMetadata';
   import { usePreferencesStore } from '@/stores/usePreferences';
-  import { isEditableTarget } from '@/utils/editableTarget';
   import { isWebUrl } from '@/utils/externalUrl';
   import { useLocaleNumberFormatter } from '@/utils/formatters';
   import { logger } from '@/utils/logger';
@@ -463,6 +457,9 @@
   const fullscreenToggleLabel = computed(() =>
     props.isFullscreen ? t('maps.tooltips.exit_fullscreen') : t('maps.tooltips.open_fullscreen')
   );
+  const fullscreenToggleIcon = computed(() =>
+    props.isFullscreen ? 'i-mdi-fullscreen-exit' : 'i-mdi-fullscreen'
+  );
   const mapHeightStyle = computed(() => {
     if (props.fill) return undefined;
     if (typeof props.height !== 'number' || Number.isNaN(props.height)) return undefined;
@@ -471,6 +468,7 @@
   const isMapUnavailable = computed(() => {
     return props.map?.unavailable === true;
   });
+  const unavailableMapName = computed(() => props.map?.name || t('maps.placeholder'));
   const mapShowSelfObjectives = computed({
     get: () => preferencesStore.getMapShowSelfObjectives,
     set: (value: boolean) => preferencesStore.setMapShowSelfObjectives(value),
@@ -531,6 +529,11 @@
         }
       : null
   );
+  /** The basemap artist credit, linked only when its address is a web URL. */
+  const artworkCredit = computed(() => {
+    const attribution = artworkAttribution.value;
+    return attribution && isWebUrl(attribution.url) ? attribution : null;
+  });
   useRaidPositionMarker({
     session: () => props.raidPosition,
     canCleanupScreenshots: () => props.canCleanupScreenshots,
@@ -591,6 +594,11 @@
   });
   const mapHelpOpen = ref(false);
   const helpTrigger = ref<HTMLElement | null>(null);
+  const helpToggleClass = computed(() =>
+    mapHelpOpen.value
+      ? MAP_BUTTON_ACTIVE_CLASS
+      : 'text-surface-300 hover:text-surface-100 hover:bg-state-hover border-transparent'
+  );
   let helpOpenedByUser = false;
   /** Return focus to the Help button after the user closes the popover they opened. */
   const onHelpOpenChange = (isOpen: boolean) => {
@@ -736,6 +744,9 @@
       layersPanelPreference.value = open;
     },
   });
+  const layersToggleIcon = computed(() =>
+    isLayersPanelOpen.value ? 'i-mdi-chevron-up' : 'i-mdi-chevron-down'
+  );
   /** The 30rem container width where the panel sits over the map instead of above it. */
   const PANEL_OVERLAY_MIN_WIDTH = 480;
   const panelCoversMap = computed(
@@ -802,6 +813,9 @@
   // scroll shows the user expected something else, instead of a popup on every first visit.
   const SCROLL_HINT_MS = 1500;
   const showScrollHint = ref(false);
+  const scrollHintText = computed(() =>
+    hasMultipleFloors.value ? t('maps.hint.scroll_multi_floor') : t('maps.hint.scroll')
+  );
   let scrollHintTimer: ReturnType<typeof setTimeout> | undefined;
   const hideScrollHint = () => {
     clearTimeout(scrollHintTimer);
@@ -813,73 +827,12 @@
     clearTimeout(scrollHintTimer);
     scrollHintTimer = setTimeout(hideScrollHint, SCROLL_HINT_MS);
   };
-  const pressedMapKeys = new Set<'up' | 'down' | 'left' | 'right' | 'zoom-in' | 'zoom-out'>();
-  let mapKeyboardFrameId: number | null = null;
-  let mapKeyboardLastTick = 0;
   let keyboardCursorHoverTarget: Element | null = null;
-  const MAP_KEYBOARD_PAN_SPEED = 225;
-  const MAP_KEYBOARD_ZOOM_SPEED = 1.7;
-  const normalizeMapControlKey = (
-    key: string,
-    code?: string
-  ): 'up' | 'down' | 'left' | 'right' | 'zoom-in' | 'zoom-out' | null => {
-    const normalizedKey = key.toLowerCase();
-    switch (normalizedKey) {
-      case 'w':
-      case 'arrowup':
-        return 'up';
-      case 's':
-      case 'arrowdown':
-        return 'down';
-      case 'a':
-      case 'arrowleft':
-        return 'left';
-      case 'd':
-      case 'arrowright':
-        return 'right';
-      case 'e':
-        return 'zoom-in';
-      case 'q':
-        return 'zoom-out';
-      default:
-        break;
-    }
-    switch (code) {
-      case 'KeyW':
-        return 'up';
-      case 'KeyS':
-        return 'down';
-      case 'KeyA':
-        return 'left';
-      case 'KeyD':
-        return 'right';
-      case 'KeyE':
-        return 'zoom-in';
-      case 'KeyQ':
-        return 'zoom-out';
-      default:
-        return null;
-    }
-  };
   const isMapKeyboardActive = (): boolean => {
     if (!mapInstance.value) return false;
-    const mapSurface = mapSurfaceRef.value;
-    if (!mapSurface) return false;
-    const activeElement = document.activeElement;
-    if (!(activeElement instanceof HTMLElement) || !mapSurface.contains(activeElement))
-      return false;
+    const focusedElement = focusedElementWithin(mapSurfaceRef.value);
     // Keys pressed in the floor picker, toolbars or Map options panel belong to those controls.
-    return !activeElement.closest('[data-map-controls]');
-  };
-  const stopMapKeyboardLoop = (clearKeys = false) => {
-    if (mapKeyboardFrameId !== null) {
-      window.cancelAnimationFrame(mapKeyboardFrameId);
-      mapKeyboardFrameId = null;
-    }
-    mapKeyboardLastTick = 0;
-    if (clearKeys) {
-      pressedMapKeys.clear();
-    }
+    return focusedElement !== null && !focusedElement.closest('[data-map-controls]');
   };
   const getMapCenterTarget = (): {
     clientX: number;
@@ -957,80 +910,27 @@
     }
     dispatchCenterMouseEvent('mousemove', target, clientX, clientY);
   };
-  const applyMapKeyboardStep = (elapsedMs: number) => {
+  const applyMapKeyboardStep = (elapsedMs: number, directions: PanZoomDirections) => {
     const instance = mapInstance.value;
-    if (!instance || !pressedMapKeys.size) return;
-    const panDelta = MAP_KEYBOARD_PAN_SPEED * mapPanSpeed.value * (elapsedMs / 1000);
-    const zoomDelta = MAP_KEYBOARD_ZOOM_SPEED * mapZoomSpeed.value * (elapsedMs / 1000);
-    let panX = 0;
-    let panY = 0;
-    const moveUp = pressedMapKeys.has('up');
-    const moveDown = pressedMapKeys.has('down');
-    const moveLeft = pressedMapKeys.has('left');
-    const moveRight = pressedMapKeys.has('right');
-    if (moveUp && !moveDown) panY -= panDelta;
-    if (moveDown && !moveUp) panY += panDelta;
-    if (moveLeft && !moveRight) panX -= panDelta;
-    if (moveRight && !moveLeft) panX += panDelta;
-    if (panX !== 0 || panY !== 0) {
-      instance.panBy([panX, panY], {
-        animate: false,
-        noMoveStart: true,
-      });
-    }
-    const zoomIn = pressedMapKeys.has('zoom-in');
-    const zoomOut = pressedMapKeys.has('zoom-out');
-    if ((zoomIn && zoomOut) || (!zoomIn && !zoomOut)) {
-      syncKeyboardCursorHover();
-      return;
-    }
-    const currentZoom = instance.getZoom();
-    const minZoom = Number.isFinite(instance.getMinZoom()) ? instance.getMinZoom() : currentZoom;
-    const maxZoom = Number.isFinite(instance.getMaxZoom()) ? instance.getMaxZoom() : currentZoom;
-    let nextZoom = currentZoom;
-    if (zoomIn) {
-      nextZoom = Math.min(maxZoom, currentZoom * (1 + zoomDelta));
-    } else {
-      nextZoom = Math.max(minZoom, currentZoom / (1 + zoomDelta));
-    }
-    if (nextZoom === currentZoom) {
-      syncKeyboardCursorHover();
-      return;
-    }
-    const container = instance.getContainer();
-    const center = instance.containerPointToLatLng([
-      container.clientWidth / 2,
-      container.clientHeight / 2,
-    ]);
-    const originalZoomSnap = instance.options.zoomSnap ?? 0;
-    instance.options.zoomSnap = 0;
-    try {
-      instance.setZoomAround(center, nextZoom, { animate: false });
-    } finally {
-      instance.options.zoomSnap = originalZoomSnap;
-    }
+    if (!instance) return;
+    applyMapKeyboardFrame(instance, directions, {
+      elapsedMs,
+      panSpeed: mapPanSpeed.value,
+      zoomSpeed: mapZoomSpeed.value,
+    });
     syncKeyboardCursorHover();
   };
-  const runMapKeyboardLoop = (timestamp: number) => {
-    if (!isMapKeyboardActive() || !pressedMapKeys.size) {
-      clearKeyboardCursorHover();
-      showKeyboardCursor.value = false;
-      stopMapKeyboardLoop(true);
-      return;
-    }
-    const elapsedMs = mapKeyboardLastTick ? Math.min(48, timestamp - mapKeyboardLastTick) : 16;
-    mapKeyboardLastTick = timestamp;
-    applyMapKeyboardStep(elapsedMs);
-    mapKeyboardFrameId = window.requestAnimationFrame(runMapKeyboardLoop);
-  };
-  const startMapKeyboardLoop = () => {
-    if (mapKeyboardFrameId !== null) return;
-    mapKeyboardLastTick = 0;
-    mapKeyboardFrameId = window.requestAnimationFrame(runMapKeyboardLoop);
-  };
-  const focusMapSurface = () => {
+  const hideKeyboardCrosshair = () => {
     clearKeyboardCursorHover();
     showKeyboardCursor.value = false;
+  };
+  /** Shows the crosshair and hovers whatever sits under it, as a pointer there would. */
+  const showKeyboardCrosshairHover = () => {
+    showKeyboardCrosshair();
+    syncKeyboardCursorHover();
+  };
+  const focusMapSurface = () => {
+    hideKeyboardCrosshair();
     mapSurfaceRef.value?.focus({ preventScroll: true });
   };
   const triggerCenterMapClick = () => {
@@ -1041,55 +941,24 @@
     dispatchCenterMouseEvent('mouseup', target, clientX, clientY);
     dispatchCenterMouseEvent('click', target, clientX, clientY, 0, 1);
   };
-  const onGlobalMapKeydown = (event: KeyboardEvent) => {
-    const normalizedKey = event.key.toLowerCase();
-    const normalizedCode = event.code.toLowerCase();
-    if (normalizedKey === 'f' || normalizedCode === 'keyf') {
-      if (event.metaKey || event.ctrlKey || event.altKey) return;
-      if (isEditableTarget(event.target)) return;
-      if (!isMapKeyboardActive()) return;
-      event.preventDefault();
-      showKeyboardCrosshair();
-      syncKeyboardCursorHover();
-      if (event.repeat) return;
-      triggerCenterMapClick();
-      return;
-    }
-    if (normalizedKey === 'r' || normalizedCode === 'keyr') {
-      if (event.metaKey || event.ctrlKey || event.altKey) return;
-      if (isEditableTarget(event.target)) return;
-      if (!isMapKeyboardActive()) return;
-      event.preventDefault();
-      showKeyboardCrosshair();
-      if (event.repeat) return;
-      refreshView();
-      window.requestAnimationFrame(syncKeyboardCursorHover);
-      return;
-    }
-    const controlKey = normalizeMapControlKey(event.key, event.code);
-    if (!controlKey) return;
-    if (event.metaKey || event.ctrlKey || event.altKey) return;
-    if (isEditableTarget(event.target)) return;
-    if (!isMapKeyboardActive()) return;
-    event.preventDefault();
-    showKeyboardCrosshair();
-    syncKeyboardCursorHover();
-    pressedMapKeys.add(controlKey);
-    startMapKeyboardLoop();
+  /** Resets the view, then hovers whatever lands under the crosshair once it has redrawn. */
+  const refreshViewUnderCrosshair = () => {
+    refreshView();
+    window.requestAnimationFrame(syncKeyboardCursorHover);
   };
-  const onGlobalMapKeyup = (event: KeyboardEvent) => {
-    const controlKey = normalizeMapControlKey(event.key, event.code);
-    if (!controlKey) return;
-    pressedMapKeys.delete(controlKey);
-    if (!pressedMapKeys.size) {
-      stopMapKeyboardLoop();
-    }
-  };
-  const onMapWindowBlur = () => {
-    clearKeyboardCursorHover();
-    showKeyboardCursor.value = false;
-    stopMapKeyboardLoop(true);
-  };
+  // F clicks under the crosshair and R resets the view. Physical keys also count, so the map
+  // responds on non-Latin keyboard layouts.
+  const mapKeyboard = useKeyboardPanZoom({
+    match: 'key-or-code',
+    isActive: isMapKeyboardActive,
+    step: applyMapKeyboardStep,
+    shortcuts: [
+      { letter: 'f', press: showKeyboardCrosshairHover, trigger: triggerCenterMapClick },
+      { letter: 'r', press: showKeyboardCrosshair, trigger: refreshViewUnderCrosshair },
+    ],
+    onHold: showKeyboardCrosshairHover,
+    onRelease: hideKeyboardCrosshair,
+  });
   const baseZoomDelta = ref<number | null>(null);
   const baseZoomSnap = ref<number | null>(null);
   let svgReadyFallbackTimeout: ReturnType<typeof setTimeout> | null = null;
@@ -2151,9 +2020,7 @@
     { immediate: true }
   );
   onMounted(() => {
-    window.addEventListener('keydown', onGlobalMapKeydown);
-    window.addEventListener('keyup', onGlobalMapKeyup);
-    window.addEventListener('blur', onMapWindowBlur);
+    mapKeyboard.addWindowListeners();
   });
   watch(
     [isLoading, objectiveLayer, extractLayer, spawnLayer, mapInstance],
@@ -2257,12 +2124,10 @@
   // Emit before teardown, while the parent still listens.
   onBeforeUnmount(releaseMarkerHover);
   onUnmounted(() => {
-    window.removeEventListener('keydown', onGlobalMapKeydown);
-    window.removeEventListener('keyup', onGlobalMapKeyup);
-    window.removeEventListener('blur', onMapWindowBlur);
+    mapKeyboard.removeWindowListeners();
     window.removeEventListener(MAP_HELP_SEEN_EVENT, onMapHelpSeenElsewhere);
     clearKeyboardCursorHover();
-    stopMapKeyboardLoop(true);
+    mapKeyboard.stop(true);
     teardownSvgReadyWatcher();
     hideScrollHint();
     if (mapInstance.value) {

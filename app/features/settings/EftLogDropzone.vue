@@ -253,12 +253,13 @@
     name: string;
     fullPath?: string;
     file?: (resolve: (file: File) => void, reject: (err: unknown) => void) => void;
-    createReader?: () => {
-      readEntries: (
-        resolve: (entries: DroppedEntry[]) => void,
-        reject: (err: unknown) => void
-      ) => void;
-    };
+    createReader?: () => DirectoryReader;
+  };
+  type DirectoryReader = {
+    readEntries: (
+      resolve: (entries: DroppedEntry[]) => void,
+      reject: (err: unknown) => void
+    ) => void;
   };
   function attachRelativePath(file: File, relativePath: string): File {
     if (!relativePath || file.webkitRelativePath) return file;
@@ -272,16 +273,18 @@
     }
     return file;
   }
+  function readEntryBatch(reader: DirectoryReader): Promise<DroppedEntry[]> {
+    return new Promise<DroppedEntry[]>((resolve, reject) => reader.readEntries(resolve, reject));
+  }
+  /** A directory reader returns its entries in batches and signals the end with an empty one. */
   async function readAllDirectoryEntries(entry: DroppedEntry): Promise<DroppedEntry[]> {
     const reader = entry.createReader?.();
     if (!reader) return [];
     const entries: DroppedEntry[] = [];
-    while (true) {
-      const batch = await new Promise<DroppedEntry[]>((resolve, reject) =>
-        reader.readEntries(resolve, reject)
-      );
-      if (batch.length === 0) break;
+    let batch = await readEntryBatch(reader);
+    while (batch.length > 0) {
       entries.push(...batch);
+      batch = await readEntryBatch(reader);
     }
     return entries;
   }

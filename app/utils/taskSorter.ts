@@ -123,6 +123,35 @@ function compareStrings(a: string, b: string, factor: number): number {
 function compareNumbers(a: number, b: number, factor: number): number {
   return (a - b) * factor;
 }
+/** Lowercased name used for alphabetical ordering; a missing name sorts as empty. */
+const getTaskSortName = (task: Task): string => task.name?.toLowerCase() ?? '';
+/** Final tie-breakers of every sort mode: name, then ID, both in the sort direction. */
+const compareByNameThenId = (a: Task, b: Task, factor: number): number =>
+  compareStrings(getTaskSortName(a), getTaskSortName(b), factor) ||
+  compareStrings(a.id, b.id, factor);
+/** Compares one numeric sort key; `undefined` means a tie, so the next criterion decides. */
+const compareNumericKeys = (valueA: number, valueB: number, factor: number): number | undefined =>
+  valueA !== valueB ? compareNumbers(valueA, valueB, factor) : undefined;
+/** Sorts by one numeric key, then by name and ID. */
+function sortTasksByNumericKey(
+  tasks: Task[],
+  getKey: (task: Task) => number,
+  direction: TaskSortDirection
+): Task[] {
+  const factor = getDirectionFactor(direction);
+  return [...tasks].sort(
+    (a, b) => compareNumericKeys(getKey(a), getKey(b), factor) ?? compareByNameThenId(a, b, factor)
+  );
+}
+/** Trader list position; tasks without a known trader share `defaultOrder`. */
+const getTraderSortOrder = (
+  task: Task,
+  traderOrderMap: Map<string, number>,
+  defaultOrder: number
+): number => {
+  const traderId = task.trader?.id;
+  return traderId ? (traderOrderMap.get(traderId) ?? defaultOrder) : defaultOrder;
+};
 /**
  * Sort tasks by impact score (number of incomplete successors)
  */
@@ -131,48 +160,21 @@ export function sortTasksByImpact(
   data: ImpactScoreData,
   direction: TaskSortDirection
 ): Task[] {
-  const factor = getDirectionFactor(direction);
   const impactScores = buildImpactScores(tasks, data);
-  return [...tasks].sort((a, b) => {
-    const impactA = impactScores.get(a.id) ?? 0;
-    const impactB = impactScores.get(b.id) ?? 0;
-    if (impactA !== impactB) {
-      return compareNumbers(impactA, impactB, factor);
-    }
-    const nameA = a.name?.toLowerCase() ?? '';
-    const nameB = b.name?.toLowerCase() ?? '';
-    return compareStrings(nameA, nameB, factor) || compareStrings(a.id, b.id, factor);
-  });
+  return sortTasksByNumericKey(tasks, (task) => impactScores.get(task.id) ?? 0, direction);
 }
 /**
  * Sort tasks alphabetically by name
  */
 export function sortTasksByName(tasks: Task[], direction: TaskSortDirection): Task[] {
   const factor = getDirectionFactor(direction);
-  return [...tasks].sort((a, b) => {
-    const nameA = a.name?.toLowerCase() ?? '';
-    const nameB = b.name?.toLowerCase() ?? '';
-    if (nameA !== nameB) {
-      return compareStrings(nameA, nameB, factor) || compareStrings(a.id, b.id, factor);
-    }
-    return compareStrings(a.id, b.id, factor);
-  });
+  return [...tasks].sort((a, b) => compareByNameThenId(a, b, factor));
 }
 /**
  * Sort tasks by minimum player level requirement
  */
 export function sortTasksByLevel(tasks: Task[], direction: TaskSortDirection): Task[] {
-  const factor = getDirectionFactor(direction);
-  return [...tasks].sort((a, b) => {
-    const levelA = a.minPlayerLevel ?? 0;
-    const levelB = b.minPlayerLevel ?? 0;
-    if (levelA !== levelB) {
-      return compareNumbers(levelA, levelB, factor);
-    }
-    const nameA = a.name?.toLowerCase() ?? '';
-    const nameB = b.name?.toLowerCase() ?? '';
-    return compareStrings(nameA, nameB, factor) || compareStrings(a.id, b.id, factor);
-  });
+  return sortTasksByNumericKey(tasks, (task) => task.minPlayerLevel ?? 0, direction);
 }
 /**
  * Sort tasks by trader (using trader order), then level, then name
@@ -186,23 +188,14 @@ export function sortTasksByTrader(
   teamIds: string[] = ['self']
 ): Task[] {
   const factor = getDirectionFactor(direction);
-  return [...tasks].sort((a, b) => {
-    const traderA = a.trader?.id ? (traderOrderMap.get(a.trader.id) ?? defaultOrder) : defaultOrder;
-    const traderB = b.trader?.id ? (traderOrderMap.get(b.trader.id) ?? defaultOrder) : defaultOrder;
-    if (traderA !== traderB) {
-      return compareNumbers(traderA, traderB, factor);
-    }
-    const levelA = getTaskTraderLoyaltyLevel(a);
-    const levelB = getTaskTraderLoyaltyLevel(b);
-    if (levelA !== levelB) {
-      return compareNumbers(levelA, levelB, factor);
-    }
-    const statusOrder = compareProgression(a.id, b.id, evaluations, teamIds, factor);
-    if (statusOrder) return statusOrder;
-    const nameA = a.name?.toLowerCase() ?? '';
-    const nameB = b.name?.toLowerCase() ?? '';
-    return compareStrings(nameA, nameB, factor) || compareStrings(a.id, b.id, factor);
-  });
+  const traderOrder = (task: Task) => getTraderSortOrder(task, traderOrderMap, defaultOrder);
+  return [...tasks].sort(
+    (a, b) =>
+      compareNumericKeys(traderOrder(a), traderOrder(b), factor) ??
+      compareNumericKeys(getTaskTraderLoyaltyLevel(a), getTaskTraderLoyaltyLevel(b), factor) ??
+      (compareProgression(a.id, b.id, evaluations, teamIds, factor) ||
+        compareByNameThenId(a, b, factor))
+  );
 }
 /**
  * Sort tasks by number of teammates who have the task available
@@ -212,34 +205,14 @@ export function sortTasksByTeammatesAvailable(
   data: TeammateAvailabilityData,
   direction: TaskSortDirection
 ): Task[] {
-  const factor = getDirectionFactor(direction);
   const counts = buildTeammateAvailableCounts(tasks, data);
-  return [...tasks].sort((a, b) => {
-    const countA = counts.get(a.id) ?? 0;
-    const countB = counts.get(b.id) ?? 0;
-    if (countA !== countB) {
-      return compareNumbers(countA, countB, factor);
-    }
-    const nameA = a.name?.toLowerCase() ?? '';
-    const nameB = b.name?.toLowerCase() ?? '';
-    return compareStrings(nameA, nameB, factor) || compareStrings(a.id, b.id, factor);
-  });
+  return sortTasksByNumericKey(tasks, (task) => counts.get(task.id) ?? 0, direction);
 }
 /**
  * Sort tasks by XP reward
  */
 function sortTasksByXp(tasks: Task[], direction: TaskSortDirection): Task[] {
-  const factor = getDirectionFactor(direction);
-  return [...tasks].sort((a, b) => {
-    const xpA = a.experience ?? 0;
-    const xpB = b.experience ?? 0;
-    if (xpA !== xpB) {
-      return compareNumbers(xpA, xpB, factor);
-    }
-    const nameA = a.name?.toLowerCase() ?? '';
-    const nameB = b.name?.toLowerCase() ?? '';
-    return compareStrings(nameA, nameB, factor) || compareStrings(a.id, b.id, factor);
-  });
+  return sortTasksByNumericKey(tasks, (task) => task.experience ?? 0, direction);
 }
 /**
  * Configuration for the sortTasks function
@@ -381,7 +354,6 @@ export const sortTasksByProgression = (
   return [...tasks].sort(
     (a, b) =>
       compareProgression(a.id, b.id, evaluations, teamIds, factor) ||
-      compareStrings(a.name?.toLowerCase() ?? '', b.name?.toLowerCase() ?? '', factor) ||
-      compareStrings(a.id, b.id, factor)
+      compareByNameThenId(a, b, factor)
   );
 };

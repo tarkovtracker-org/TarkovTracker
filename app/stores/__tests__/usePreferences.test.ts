@@ -14,8 +14,9 @@ import {
   type PreferencesState,
 } from '@/stores/usePreferences';
 import { DEFAULT_KEYBINDS } from '@/utils/keybinds';
+import { logger } from '@/utils/logger';
 import { STORAGE_KEYS } from '@/utils/storageKeys';
-import { MAP_MARKER_COLORS } from '@/utils/theme-colors';
+import { LEGACY_MAP_MARKER_COLORS, MAP_MARKER_COLORS } from '@/utils/theme-colors';
 import { serializeUserScopedStorage } from '@/utils/userScopedStorage';
 import type { NeededItemsFilterType } from '@/features/neededitems/neededitems-constants';
 import type { Task } from '@/types/tarkov';
@@ -216,6 +217,30 @@ describe('usePreferencesStore', () => {
         hideGlobalTasks: false,
         hideNonKappaTasks: false,
         hideCompletedMapObjectives: false,
+      });
+    });
+    it('builds the default state with the same keys, values, and key order', () => {
+      const store = usePreferencesStore();
+      expect(Object.keys(store.$state)).toEqual(Object.keys(preferencesDefaultState));
+      expect(JSON.stringify(store.$state)).toBe(JSON.stringify(preferencesDefaultState));
+    });
+    it('keeps the default key order when restoring and migrating saved preferences', () => {
+      localStorageMock.setItem(
+        STORAGE_KEYS.preferences,
+        serializeUserScopedStorage(
+          { keybindOmnibar: 'ctrl+q', localeOverride: 'de', streamerMode: true },
+          'user-1',
+          1234
+        )
+      );
+      currentUserId.value = 'user-1';
+      const store = usePreferencesStore();
+      expect(Object.keys(store.$state)).toEqual(Object.keys(preferencesDefaultState));
+      expect(store.$state).toEqual({
+        ...preferencesDefaultState,
+        keybindOmnibar: DEFAULT_KEYBINDS.omnibar,
+        localeOverride: 'de',
+        streamerMode: true,
       });
     });
   });
@@ -502,6 +527,83 @@ describe('usePreferencesStore', () => {
       currentUserId.value = 'user-1';
       const store = usePreferencesStore();
       expect(store.keybindOmnibar).toBe('ctrl+shift+p');
+    });
+    const seedLegacyColorsAndKeybind = () => {
+      const { PINNED_OBJECTIVE: _pinnedObjective, ...legacyMapMarkerColors } =
+        LEGACY_MAP_MARKER_COLORS;
+      localStorageMock.setItem(
+        STORAGE_KEYS.preferences,
+        serializeUserScopedStorage(
+          { keybindOmnibar: 'ctrl+q', mapMarkerColors: legacyMapMarkerColors },
+          'user-1',
+          1234
+        )
+      );
+      currentUserId.value = 'user-1';
+      localStorageMock.setItem.mockClear();
+    };
+    const preferenceWrites = () =>
+      localStorageMock.setItem.mock.calls
+        .filter(([key]) => key === STORAGE_KEYS.preferences)
+        .map(([, value]) => JSON.parse(value));
+    it('writes migrated map colors before the migrated omnibar keybind', () => {
+      seedLegacyColorsAndKeybind();
+      const store = usePreferencesStore();
+      const writes = preferenceWrites();
+      expect(writes).toHaveLength(2);
+      expect(writes[0]).toMatchObject({
+        _timestamp: 1234,
+        _userId: 'user-1',
+        data: { keybindOmnibar: 'ctrl+q', mapMarkerColors: MAP_MARKER_COLORS },
+      });
+      expect(writes[1]).toMatchObject({
+        _timestamp: 1234,
+        _userId: 'user-1',
+        data: { keybindOmnibar: 'ctrl+k', mapMarkerColors: MAP_MARKER_COLORS },
+      });
+      expect(store.mapMarkerColors).toEqual(MAP_MARKER_COLORS);
+      expect(store.keybindOmnibar).toBe('ctrl+k');
+    });
+    it('keeps the legacy omnibar keybind when saving migrated map colors fails', () => {
+      seedLegacyColorsAndKeybind();
+      const failure = new Error('quota exceeded');
+      localStorageMock.setItem.mockImplementation(() => {
+        throw failure;
+      });
+      const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {});
+      const store = usePreferencesStore();
+      expect(localStorageMock.setItem).toHaveBeenCalledTimes(1);
+      expect(warn).toHaveBeenCalledWith(
+        '[PreferencesStore] Failed to migrate local preferences:',
+        failure
+      );
+      expect(store.mapMarkerColors).toEqual(MAP_MARKER_COLORS);
+      expect(store.keybindOmnibar).toBe('ctrl+q');
+      expect(store.saving).toEqual({
+        streamerMode: false,
+        hideGlobalTasks: false,
+        hideNonKappaTasks: false,
+        hideCompletedMapObjectives: false,
+      });
+    });
+    it.each([
+      [
+        'a current scoped snapshot',
+        serializeUserScopedStorage({ localeOverride: 'de' }, 'user-1', 5),
+        0,
+      ],
+      ['a legacy unscoped snapshot', JSON.stringify({ localeOverride: 'de' }), 1],
+      [
+        'a snapshot owned by another account',
+        serializeUserScopedStorage({ keybindOmnibar: 'ctrl+q' }, 'user-2', 5),
+        0,
+      ],
+    ])('writes %s back to storage %i times', (_name, storedValue, expectedWrites) => {
+      localStorageMock.setItem(STORAGE_KEYS.preferences, storedValue);
+      currentUserId.value = 'user-1';
+      localStorageMock.setItem.mockClear();
+      usePreferencesStore();
+      expect(preferenceWrites()).toHaveLength(expectedWrites);
     });
   });
   describe('Auth Transition Preservation', () => {

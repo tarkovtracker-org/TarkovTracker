@@ -1,19 +1,20 @@
-import { getNeededItemId } from '@/features/neededitems/neededItemFilters';
+import {
+  countCompletedObjectives,
+  countSelfUnlocked,
+  mergeNeededHideoutItems,
+  mergeNeededTaskItems,
+  type MergedNeededTaskObjective,
+  type ObjectiveRelevanceContext,
+} from '@/features/dashboard/dashboardStats';
 import { useMetadataStore } from '@/stores/useMetadata';
 import { usePreferencesStore } from '@/stores/usePreferences';
 import { useProgressStore } from '@/stores/useProgress';
 import { useTarkovStore } from '@/stores/useTarkov';
-import { CURRENCY_ITEM_IDS } from '@/utils/constants';
 import { isTaskAvailableForEdition as checkTaskEdition } from '@/utils/editionHelpers';
 import { isTaskComplete, isTaskCounted } from '@/utils/taskStatus';
 import { buildTaskTypeFilterOptions, filterTasksByTypeSettings } from '@/utils/taskTypeFilters';
 import type { ComputedRef } from '#imports';
-import type {
-  NeededItemHideoutModule,
-  NeededItemTaskObjective,
-  Task,
-  Trader,
-} from '@/types/tarkov';
+import type { NeededItemHideoutModule, NeededItemTaskObjective, Trader } from '@/types/tarkov';
 export type TraderStats = {
   id: Trader['id'];
   name: Trader['name'];
@@ -24,7 +25,6 @@ export type TraderStats = {
   completedTasks: number;
   percentage: number;
 };
-type MergedNeededTaskObjective = NeededItemTaskObjective & { objectiveIds: string[] };
 export function useDashboardStats(): {
   availableTasksCount: ComputedRef<number>;
   failedTasksCount: ComputedRef<number>;
@@ -74,14 +74,7 @@ export function useDashboardStats(): {
     return filterTasksByTypeSettings(factionFiltered, options);
   });
   // Available tasks count
-  const availableTasksCount = computed(() => {
-    if (!progressStore.unlockedTasks) return 0;
-    let count = 0;
-    for (const taskId in progressStore.unlockedTasks) {
-      if (progressStore.unlockedTasks[taskId]?.self) count++;
-    }
-    return count;
-  });
+  const availableTasksCount = computed(() => countSelfUnlocked(progressStore.unlockedTasks));
   // Failed tasks count
   const failedTasksCount = computed(() => {
     if (!metadataStore.tasks) return 0;
@@ -91,58 +84,28 @@ export function useDashboardStats(): {
   const neededItemTaskObjectives = computed<NeededItemTaskObjective[]>(
     () => metadataStore.neededItemTaskObjectives ?? []
   );
-  const mergedNeededTaskItems = computed<MergedNeededTaskObjective[]>(() => {
-    if (!neededItemTaskObjectives.value.length) return [];
-    const merged = new Map<string, MergedNeededTaskObjective>();
-    for (const objective of neededItemTaskObjectives.value) {
-      if (!objective?.taskId || !objective.id) continue;
-      if (!isObjectiveRelevant(objective)) continue;
-      const itemId = getNeededItemId(objective);
-      if (!itemId) continue;
-      const key = `${objective.taskId}:${itemId}`;
-      const normalizedCount = objective.count || 1;
-      const existing = merged.get(key);
-      if (existing) {
-        merged.set(key, {
-          ...existing,
-          count: (existing.count || 1) + normalizedCount,
-          objectiveIds: existing.objectiveIds.includes(objective.id)
-            ? existing.objectiveIds
-            : [...existing.objectiveIds, objective.id],
-        });
-      } else {
-        merged.set(key, { ...objective, count: normalizedCount, objectiveIds: [objective.id] });
-      }
-    }
-    return Array.from(merged.values());
-  });
+  const taskById = computed(
+    () => new Map((metadataStore.tasks ?? []).map((task) => [task.id, task]))
+  );
+  // Objectives count toward item totals only for tasks this player can still progress
+  const objectiveRelevance: ObjectiveRelevanceContext = {
+    findTask: (taskId) => taskById.value.get(taskId),
+    isAvailableForEdition: isTaskAvailableForEdition,
+    isFailed: (taskId) => tarkovStore.isTaskFailed(taskId),
+    isSuccessful: isTaskSuccessful,
+    isInvalid: isTaskInvalid,
+    getFaction: () => tarkovStore.getPMCFaction(),
+  };
+  const mergedNeededTaskItems = computed<MergedNeededTaskObjective[]>(() =>
+    mergeNeededTaskItems(neededItemTaskObjectives.value, objectiveRelevance)
+  );
   const neededItemHideoutModules = computed<NeededItemHideoutModule[]>(
     () => metadataStore.neededItemHideoutModules ?? []
   );
   const isHideoutModuleCompleted = (moduleId: string): boolean =>
     progressStore.moduleCompletions?.[moduleId]?.['self'] ?? false;
-  const mergedNeededHideoutItems = computed<NeededItemHideoutModule[]>(() => {
-    if (!neededItemHideoutModules.value.length) return [];
-    const merged = new Map<string, NeededItemHideoutModule>();
-    for (const requirement of neededItemHideoutModules.value) {
-      const moduleId = requirement?.hideoutModule?.id;
-      if (!requirement?.id || !moduleId) continue;
-      const itemId = getNeededItemId(requirement);
-      if (!itemId) continue;
-      if (CURRENCY_ITEM_IDS.includes(itemId as (typeof CURRENCY_ITEM_IDS)[number])) continue;
-      const key = `${moduleId}:${itemId}`;
-      const normalizedCount = requirement.count || 1;
-      const existing = merged.get(key);
-      if (existing) {
-        merged.set(key, { ...existing, count: (existing.count || 1) + normalizedCount });
-      } else {
-        merged.set(key, { ...requirement, count: normalizedCount });
-      }
-    }
-    return Array.from(merged.values());
-  });
-  const taskById = computed(
-    () => new Map((metadataStore.tasks ?? []).map((task) => [task.id, task]))
+  const mergedNeededHideoutItems = computed<NeededItemHideoutModule[]>(() =>
+    mergeNeededHideoutItems(neededItemHideoutModules.value)
   );
   // Total tasks count - includes completed tasks, excludes failed and invalid tasks
   const totalTasks = computed(() => {
@@ -159,55 +122,16 @@ export function useDashboardStats(): {
   });
   // Completed objectives count - from completed tasks or non-failed/non-invalid incomplete tasks
   const completedObjectives = computed(() => {
-    if (!relevantTasks.value.length || !tarkovStore) {
-      return 0;
-    }
-    let count = 0;
-    for (const task of relevantTasks.value) {
-      if (!isCountedForStats(task.id)) {
-        continue;
-      }
-      for (const objective of task.objectives || []) {
-        if (objective?.id && tarkovStore.isTaskObjectiveComplete(objective.id)) {
-          count++;
-        }
-      }
-    }
-    return count;
+    if (!relevantTasks.value.length || !tarkovStore) return 0;
+    return countCompletedObjectives(relevantTasks.value, isCountedForStats, (objectiveId) =>
+      tarkovStore.isTaskObjectiveComplete(objectiveId)
+    );
   });
   // Completed tasks count (only faction-relevant tasks)
   const completedTasks = computed(() => {
     if (!relevantTasks.value.length) return 0;
     return relevantTasks.value.filter((task) => isTaskSuccessful(task.id)).length;
   });
-  // Helper to check if objective is relevant for current faction and edition
-  const isObjectiveRelevant = (
-    objective: Pick<NeededItemTaskObjective, 'item' | 'markerItem' | 'taskId'> | null | undefined
-  ) => {
-    if (!objective) return false;
-    const primaryItem = objective.item ?? objective.markerItem;
-    if (
-      primaryItem &&
-      CURRENCY_ITEM_IDS.includes(primaryItem.id as (typeof CURRENCY_ITEM_IDS)[number])
-    ) {
-      return false;
-    }
-    const relatedTask = (objective.taskId ? taskById.value.get(objective.taskId) : null) as
-      Task | null | undefined;
-    if (!relatedTask) return false;
-    // Exclude objectives from tasks not available for user's edition
-    if (!isTaskAvailableForEdition(relatedTask.id)) return false;
-    // Exclude objectives from failed tasks
-    if (tarkovStore.isTaskFailed(relatedTask.id)) return false;
-    // Exclude objectives from incomplete invalid tasks (but include from completed tasks)
-    if (!isTaskSuccessful(relatedTask.id) && isTaskInvalid(relatedTask.id)) return false;
-    const currentPMCFaction = tarkovStore.getPMCFaction();
-    return !!(
-      relatedTask.factionName &&
-      currentPMCFaction !== undefined &&
-      (relatedTask.factionName === 'Any' || relatedTask.factionName === currentPMCFaction)
-    );
-  };
   // Completed task items count
   const completedTaskItems = computed(() => {
     if (!mergedNeededTaskItems.value.length || !metadataStore.tasks || !tarkovStore) {

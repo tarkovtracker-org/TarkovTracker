@@ -64,6 +64,7 @@ const { mapState, mockMapInstance, resetMapMarkerColorsSpy } = vi.hoisted(() => 
       spawnLayer: null as unknown,
       transitLayer: null as unknown,
       bossLayer: null as unknown,
+      artworkAttribution: undefined as { name: string; url: string } | undefined,
     },
   };
 });
@@ -110,7 +111,7 @@ vi.mock('@/composables/useLeafletMap', () => ({
       satelliteAvailable: ref(mapState.satelliteAvailable),
       satelliteToggleDisabled: ref(false),
       satelliteLoadFailed: ref(false),
-      artworkAttribution: ref(undefined),
+      artworkAttribution: ref(mapState.artworkAttribution),
       setSatellitePreferred: setSatellitePreferredSpy,
       setFloor: (floor: string) => {
         setFloorSpy(floor);
@@ -231,6 +232,7 @@ describe('LeafletMap controls', () => {
     mapState.transitLayer = null;
     mapState.bossLayer = null;
     mapState.fitZoom = null;
+    mapState.artworkAttribution = undefined;
     localStorage.clear();
     savedLayers.value = {};
     resetExtractRuleData();
@@ -1545,5 +1547,102 @@ describe('LeafletMap controls', () => {
     await nextTick();
     expect(activity()).toBe(1);
     wrapper.unmount();
+  });
+  it('names the unavailable map, or a placeholder, at the map height', async () => {
+    const named = await mountMap({ map: { ...mapData, unavailable: true } });
+    expect(named.text()).toContain('The interactive map for Customs is not yet available.');
+    expect(named.get('.bg-surface-900').classes()).toEqual(
+      expect.arrayContaining(['h-100', 'sm:h-125', 'lg:h-150'])
+    );
+    named.unmount();
+    const unnamed = await mountMap({
+      map: { ...mapData, name: '', unavailable: true },
+      fill: true,
+    });
+    expect(unnamed.text()).toContain('The interactive map for this location is not yet available.');
+    expect(unnamed.get('.bg-surface-900').classes()).toEqual(
+      expect.arrayContaining(['min-h-0', 'flex-1'])
+    );
+    unnamed.unmount();
+  });
+  it('credits the basemap artist only through a web link', async () => {
+    const credit = (wrapper: Awaited<ReturnType<typeof mountMap>>) =>
+      wrapper.findAll('a').find((link) => link.text() === 'By: Artist');
+    mapState.artworkAttribution = { name: 'Artist', url: 'https://example.com/art' };
+    const web = await mountMap();
+    expect(credit(web)?.attributes('href')).toBe('https://example.com/art');
+    web.unmount();
+    mapState.artworkAttribution = { name: 'Artist', url: 'javascript:alert(1)' };
+    const unsafe = await mountMap();
+    expect(credit(unsafe)).toBeUndefined();
+    unsafe.unmount();
+  });
+  it('shows the fullscreen and layers toggle icons for their current state', async () => {
+    const icon = (wrapper: Awaited<ReturnType<typeof mountMap>>, testId: string) =>
+      wrapper.get(`[data-testid="${testId}"]`).findAll('span').at(-1)?.attributes('name');
+    const fullscreen = await mountMap({ isFullscreen: true });
+    expect(fullscreen.get('[data-testid="map-fullscreen-toggle"]').attributes('aria-label')).toBe(
+      'Exit full screen'
+    );
+    expect(icon(fullscreen, 'map-fullscreen-toggle')).toBe('i-mdi-fullscreen-exit');
+    fullscreen.unmount();
+    const windowed = await mountMap();
+    expect(icon(windowed, 'map-fullscreen-toggle')).toBe('i-mdi-fullscreen');
+    expect(icon(windowed, 'map-layers-toggle')).toBe('i-mdi-chevron-down');
+    await windowed.get('[data-testid="map-layers-toggle"]').trigger('click');
+    expect(icon(windowed, 'map-layers-toggle')).toBe('i-mdi-chevron-up');
+    windowed.unmount();
+  });
+  it('steers with physical keys, clicks under the crosshair with F and hides it on blur', async () => {
+    const wrapper = await mountMap();
+    const MapCursorCoordinates = (await import('@/features/maps/MapCursorCoordinates.vue')).default;
+    const crosshairShown = () =>
+      wrapper.findComponent(MapCursorCoordinates).props('crosshairShown');
+    const container = document.createElement('div');
+    const marker = document.createElement('span');
+    const onMarkerClick = vi.fn();
+    container.append(marker);
+    document.body.append(container);
+    marker.addEventListener('click', onMarkerClick);
+    vi.spyOn(container, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 200, 100));
+    vi.spyOn(document, 'elementFromPoint').mockReturnValue(marker);
+    mockMapInstance.getContainer.mockImplementation(() => container);
+    const frames: FrameRequestCallback[] = [];
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) =>
+      frames.push(callback)
+    );
+    vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => undefined);
+    const key = (type: 'keydown' | 'keyup', printed: string, code: string) =>
+      window.dispatchEvent(
+        new KeyboardEvent(type, { key: printed, code, bubbles: true, cancelable: true })
+      );
+    try {
+      (wrapper.element as HTMLElement).focus();
+      // Cyrillic layouts print other letters on the W, E and F keys.
+      key('keydown', 'ц', 'KeyW');
+      key('keydown', 'у', 'KeyE');
+      frames.shift()?.(1000);
+      expect(mockMapInstance.panBy).toHaveBeenCalledWith([0, -(225 * (16 / 1000))], {
+        animate: false,
+        noMoveStart: true,
+      });
+      expect(mockMapInstance.setZoomAround).toHaveBeenCalledWith(
+        { lat: 0, lng: 0 },
+        4.25 * (1 + 1.7 * (16 / 1000)),
+        { animate: false }
+      );
+      key('keyup', 'ц', 'KeyW');
+      key('keyup', 'у', 'KeyE');
+      key('keydown', 'а', 'KeyF');
+      expect(onMarkerClick).toHaveBeenCalledTimes(1);
+      await nextTick();
+      expect(crosshairShown()).toBe(true);
+      window.dispatchEvent(new Event('blur'));
+      await nextTick();
+      expect(crosshairShown()).toBe(false);
+    } finally {
+      wrapper.unmount();
+      container.remove();
+    }
   });
 });

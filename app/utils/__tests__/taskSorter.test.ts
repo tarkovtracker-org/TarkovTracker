@@ -3,6 +3,7 @@ import {
   buildImpactScores,
   buildTeammateAvailableCounts,
   buildTraderOrderMap,
+  sortTasks,
   sortTasksByImpact,
   sortTasksByLevel,
   sortTasksByName,
@@ -230,6 +231,55 @@ describe('taskSorter', () => {
       };
       const sorted = sortTasksByTeammatesAvailable(tasks, data, 'desc');
       expect(sorted.map((t) => t.id)).toEqual(['many', 'few']);
+    });
+  });
+  describe('shared tie-breakers', () => {
+    const ids = (tasks: Task[]) => tasks.map((task) => task.id);
+    const sortConfig = {
+      progressData: { tasksCompletions: {}, tasksFailed: {}, unlockedTasks: {} },
+      traderOrderMap: new Map<string, number>(),
+      defaultTraderOrder: 0,
+    };
+    it('sorts a task without a name as an empty name', () => {
+      const tasks: Task[] = [{ id: 'named', name: 'Alpha' }, { id: 'unnamed' }];
+      expect(ids(sortTasksByName(tasks, 'asc'))).toEqual(['unnamed', 'named']);
+      expect(ids(sortTasksByName(tasks, 'desc'))).toEqual(['named', 'unnamed']);
+    });
+    it('orders xp mode by experience, treating missing experience as zero', () => {
+      const tasks = [
+        createTask({ id: 'mid', name: 'Mid', experience: 500 }),
+        createTask({ id: 'none', name: 'None' }),
+        createTask({ id: 'high', name: 'High', experience: 9000 }),
+      ];
+      expect(ids(sortTasks(tasks, 'xp', 'asc', sortConfig))).toEqual(['none', 'mid', 'high']);
+      expect(ids(sortTasks(tasks, 'xp', 'desc', sortConfig))).toEqual(['high', 'mid', 'none']);
+    });
+    it('breaks numeric ties by case-insensitive name, then ID, in the sort direction', () => {
+      const tasks = [
+        createTask({ id: 'b', name: 'same', experience: 100 }),
+        createTask({ id: 'c', name: 'Alpha', experience: 100 }),
+        createTask({ id: 'a', name: 'Same', experience: 100 }),
+      ];
+      expect(ids(sortTasks(tasks, 'xp', 'asc', sortConfig))).toEqual(['c', 'a', 'b']);
+      expect(ids(sortTasks(tasks, 'xp', 'desc', sortConfig))).toEqual(['b', 'a', 'c']);
+    });
+    it('gives tasks without a known trader ID the default trader order', () => {
+      const tasks: Task[] = [
+        { id: 'known', name: 'Known', trader: { id: 'prapor' } },
+        { id: 'none', name: 'None' },
+        { id: 'blank', name: 'Blank', trader: { id: '' } },
+        { id: 'unmapped', name: 'Early', trader: { id: 'ref' } },
+      ];
+      const sorted = sortTasksByTrader(tasks, new Map([['prapor', 5]]), 1, 'asc');
+      expect(ids(sorted)).toEqual(['blank', 'unmapped', 'none', 'known']);
+    });
+    it('uses the mapped trader order over the default when the trader is known', () => {
+      const tasks: Task[] = [
+        { id: 'default', name: 'A', trader: { id: 'ref' } },
+        { id: 'mapped', name: 'B', trader: { id: 'prapor' } },
+      ];
+      const sorted = sortTasksByTrader(tasks, new Map([['prapor', 0]]), 3, 'asc');
+      expect(ids(sorted)).toEqual(['mapped', 'default']);
     });
   });
 });

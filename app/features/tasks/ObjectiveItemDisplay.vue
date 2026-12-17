@@ -41,6 +41,7 @@
 </template>
 <script setup lang="ts">
   import { useCyclingItem } from '@/composables/useCyclingItem';
+  import { resolveItemPreviewImage } from '@/features/tasks/taskCardView';
   import TaskItemLinks from '@/features/tasks/TaskItemLinks.vue';
   import { getItemDisplayIcon } from '@/utils/tarkovKeyHelpers';
   import type { TarkovItem } from '@/types/tarkov';
@@ -64,28 +65,11 @@
   const { currentItem, isCycling, hasAlternatives } = useCyclingItem(acceptedItems, primary, {
     enabled: () => !props.paused && !hovered.value && !acceptedItemsOpen.value,
   });
-  // Prefer the defaultPreset image for weapons (full gun vs bare receiver).
-  const imageItem = computed(() => {
-    const item = currentItem.value;
-    if (!item) return null;
-    return item.properties?.defaultPreset ?? item;
-  });
   const displayName = computed(
     () => currentItem.value?.name || currentItem.value?.shortName || props.fallbackName
   );
   const displayIcon = computed(() => getItemDisplayIcon(currentItem.value));
-  const displayPreview = computed(() => {
-    const img = imageItem.value;
-    const item = currentItem.value;
-    return (
-      img?.image512pxLink ||
-      img?.image8xLink ||
-      item?.image512pxLink ||
-      img?.iconLink ||
-      item?.iconLink ||
-      undefined
-    );
-  });
+  const displayPreview = computed(() => resolveItemPreviewImage(currentItem.value));
   const cyclingTooltip = computed(() => {
     if (hasAlternatives.value) {
       return t(

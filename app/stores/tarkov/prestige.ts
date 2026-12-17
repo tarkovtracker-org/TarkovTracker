@@ -13,6 +13,7 @@ import {
 } from '@/utils/skillHelpers';
 import { effectiveStoryProgress } from '@/utils/storylineCompletion';
 import { getCompletionFlags } from '@/utils/taskStatus';
+import type { TaskCompletion } from '@/types/progress';
 import type {
   GameEdition,
   HideoutStation,
@@ -213,85 +214,58 @@ const toSafeInteger = (value: unknown, fallback = 0): number => {
   }
   return Math.trunc(value);
 };
-const collectTimestamp = (timestamps: number[], value: number | undefined) => {
-  if (typeof value === 'number' && Number.isFinite(value) && value > 0) {
-    timestamps.push(Math.trunc(value));
-  }
+/** The shape every progress record entry shares: a completion flag and when it changed. */
+type ProgressRecordEntry = { complete?: boolean; timestamp?: number } | null | undefined;
+type StoryChapterEntry = UserProgressData['storyChapters'][string] | null | undefined;
+const recordEntries = <T>(record: Record<string, T> | null | undefined): T[] =>
+  Object.values(record || {});
+const countComplete = (entries: ProgressRecordEntry[]): number =>
+  entries.filter((entry) => entry?.complete === true).length;
+const isSuccessfulCompletion = (completion: TaskCompletion | null | undefined): boolean =>
+  completion?.complete === true && completion?.failed !== true;
+const isFailedCompletion = (completion: TaskCompletion | null | undefined): boolean =>
+  completion?.failed === true;
+const isActionTimestamp = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isFinite(value) && value > 0;
+const collectActionTimestamps = (entries: ProgressRecordEntry[]): number[] =>
+  entries
+    .map((entry) => entry?.timestamp)
+    .filter(isActionTimestamp)
+    .map((timestamp) => Math.trunc(timestamp));
+const withChapterObjectives = (chapter: StoryChapterEntry): ProgressRecordEntry[] => [
+  chapter,
+  ...recordEntries(chapter?.objectives),
+];
+const summarizeActionSpan = (timestamps: number[]) => {
+  const hasActions = timestamps.length > 0;
+  return {
+    firstActionAt: hasActions ? Math.min(...timestamps) : null,
+    lastActionAt: hasActions ? Math.max(...timestamps) : null,
+  };
 };
 export const buildPrestigeRunSummary = (
   modeData: UserProgressData
 ): Record<string, number | null> => {
-  const taskCompletions = Object.values(modeData.taskCompletions || {});
-  const taskObjectives = Object.values(modeData.taskObjectives || {});
-  const hideoutModules = Object.values(modeData.hideoutModules || {});
-  const hideoutParts = Object.values(modeData.hideoutParts || {});
-  const storyChapters = Object.values(modeData.storyChapters || {});
-  const completedTasks = taskCompletions.reduce((count, completion) => {
-    if (completion?.complete === true && completion?.failed !== true) {
-      return count + 1;
-    }
-    return count;
-  }, 0);
-  const failedTasks = taskCompletions.reduce((count, completion) => {
-    if (completion?.failed === true) {
-      return count + 1;
-    }
-    return count;
-  }, 0);
-  const completedObjectives = taskObjectives.reduce((count, objective) => {
-    if (objective?.complete === true) {
-      return count + 1;
-    }
-    return count;
-  }, 0);
-  const completedHideoutModules = hideoutModules.reduce((count, module) => {
-    if (module?.complete === true) {
-      return count + 1;
-    }
-    return count;
-  }, 0);
-  const completedHideoutParts = hideoutParts.reduce((count, part) => {
-    if (part?.complete === true) {
-      return count + 1;
-    }
-    return count;
-  }, 0);
-  const completedStoryChapters = storyChapters.reduce((count, chapter) => {
-    if (chapter?.complete === true) {
-      return count + 1;
-    }
-    return count;
-  }, 0);
-  const timestamps: number[] = [];
-  for (const completion of taskCompletions) {
-    collectTimestamp(timestamps, completion?.timestamp);
-  }
-  for (const objective of taskObjectives) {
-    collectTimestamp(timestamps, objective?.timestamp);
-  }
-  for (const module of hideoutModules) {
-    collectTimestamp(timestamps, module?.timestamp);
-  }
-  for (const part of hideoutParts) {
-    collectTimestamp(timestamps, part?.timestamp);
-  }
-  for (const chapter of storyChapters) {
-    collectTimestamp(timestamps, chapter?.timestamp);
-    for (const objective of Object.values(chapter?.objectives || {})) {
-      collectTimestamp(timestamps, objective?.timestamp);
-    }
-  }
-  const firstActionAt = timestamps.length > 0 ? Math.min(...timestamps) : null;
-  const lastActionAt = timestamps.length > 0 ? Math.max(...timestamps) : null;
+  const taskCompletions = recordEntries(modeData.taskCompletions);
+  const taskObjectives = recordEntries(modeData.taskObjectives);
+  const hideoutModules = recordEntries(modeData.hideoutModules);
+  const hideoutParts = recordEntries(modeData.hideoutParts);
+  const storyChapters: StoryChapterEntry[] = recordEntries(modeData.storyChapters);
+  const timestamps = collectActionTimestamps([
+    ...taskCompletions,
+    ...taskObjectives,
+    ...hideoutModules,
+    ...hideoutParts,
+    ...storyChapters.flatMap(withChapterObjectives),
+  ]);
   return {
-    completedHideoutModules,
-    completedHideoutParts,
-    completedObjectives,
-    completedStoryChapters,
-    completedTasks,
-    failedTasks,
-    firstActionAt,
-    lastActionAt,
+    completedHideoutModules: countComplete(hideoutModules),
+    completedHideoutParts: countComplete(hideoutParts),
+    completedObjectives: countComplete(taskObjectives),
+    completedStoryChapters: countComplete(storyChapters),
+    completedTasks: taskCompletions.filter(isSuccessfulCompletion).length,
+    failedTasks: taskCompletions.filter(isFailedCompletion).length,
+    ...summarizeActionSpan(timestamps),
     level: modeData.level ?? 1,
     prestigeLevel: modeData.prestigeLevel ?? 0,
   };

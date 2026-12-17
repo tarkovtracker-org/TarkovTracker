@@ -310,6 +310,78 @@ describe('useSupabaseListener cleanup', () => {
     expect(syncController.pause).not.toHaveBeenCalled();
     expect(onData).not.toHaveBeenCalled();
   });
+  it('keeps pending local edits when a realtime row arrives without a merge', async () => {
+    const { useSupabaseListener } = await import('@/composables/supabase/useSupabaseListener');
+    const onData = vi.fn();
+    const syncController = { pause: vi.fn(), resume: vi.fn(), hasPendingChanges: () => true };
+    const listener = useSupabaseListener({
+      filter: 'id=eq.row-1',
+      onData,
+      patchStore: false,
+      store: createStore(),
+      syncController,
+      table: 'test_table',
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    onData.mockClear();
+    syncController.resume.mockClear();
+    listener.loadError.value = { message: 'old' } as never;
+    channel.on.mock.calls[0]?.[2]({ eventType: 'UPDATE', new: { id: 'row-1' } });
+    expect(onData).not.toHaveBeenCalled();
+    expect(listener.hasInitiallyLoaded.value).toBe(true);
+    expect(listener.loadError.value).toEqual({ message: 'old' });
+    expect(syncController.pause).toHaveBeenCalledOnce();
+    await vi.advanceTimersByTimeAsync(99);
+    expect(syncController.resume).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(syncController.resume).toHaveBeenCalledOnce();
+    listener.cleanup();
+  });
+  it('restarts the resume delay for each realtime row', async () => {
+    const { useSupabaseListener } = await import('@/composables/supabase/useSupabaseListener');
+    const syncController = { pause: vi.fn(), resume: vi.fn() };
+    const listener = useSupabaseListener({
+      filter: 'id=eq.row-1',
+      patchStore: false,
+      store: createStore(),
+      syncController,
+      table: 'test_table',
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    syncController.resume.mockClear();
+    const payloadHandler = channel.on.mock.calls[0]?.[2];
+    payloadHandler?.({ eventType: 'UPDATE', new: { id: 'row-1' } });
+    await vi.advanceTimersByTimeAsync(60);
+    payloadHandler?.({ eventType: 'UPDATE', new: { id: 'row-1' } });
+    await vi.advanceTimersByTimeAsync(60);
+    expect(syncController.resume).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(40);
+    expect(syncController.resume).toHaveBeenCalledOnce();
+    expect(syncController.pause).toHaveBeenCalledTimes(2);
+    listener.cleanup();
+  });
+  it('drops a realtime row when pausing sync disposes the listener', async () => {
+    const { useSupabaseListener } = await import('@/composables/supabase/useSupabaseListener');
+    const onData = vi.fn();
+    const syncController = { pause: vi.fn(), resume: vi.fn() };
+    const listener = useSupabaseListener({
+      filter: 'id=eq.row-1',
+      onData,
+      patchStore: false,
+      store: createStore(),
+      syncController,
+      table: 'test_table',
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    onData.mockClear();
+    syncController.resume.mockClear();
+    syncController.pause.mockImplementationOnce(() => listener.cleanup());
+    channel.on.mock.calls[0]?.[2]({ eventType: 'UPDATE', new: { id: 'row-1' } });
+    expect(onData).not.toHaveBeenCalled();
+    expect(syncController.resume).toHaveBeenCalledOnce();
+    await vi.advanceTimersByTimeAsync(200);
+    expect(syncController.resume).toHaveBeenCalledOnce();
+  });
   it('waits for the previous channel to leave before rejoining the same topic', async () => {
     const { useSupabaseListener } = await import('@/composables/supabase/useSupabaseListener');
     let resolveRemoval: ((status: string) => void) | undefined;

@@ -4,6 +4,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { reactive, ref } from 'vue';
 import AdminCacheCard from '@/features/admin/AdminCacheCard.vue';
+import { logger } from '@/utils/logger';
 import { STORAGE_KEYS } from '@/utils/storageKeys';
 import type { PurgeCacheResponse } from '@/types/edge';
 const purgeCacheMock = vi.fn(
@@ -53,14 +54,18 @@ vi.mock('vue-i18n', async (importOriginal) => ({
       )[key] ?? key,
   }),
 }));
+type LastPurgeRows = { data: unknown[] | null; error: unknown };
+const lastPurgeRequest = {
+  select: vi.fn(() => lastPurgeRequest),
+  eq: vi.fn(() => lastPurgeRequest),
+  order: vi.fn(() => lastPurgeRequest),
+  limit: vi.fn(async (): Promise<LastPurgeRows> => ({ data: [], error: null })),
+};
+const auditLogTable = vi.fn(() => lastPurgeRequest);
 mockNuxtImport('useNuxtApp', () => () => ({
   $supabase: {
     client: {
-      from: () => ({
-        select: () => ({
-          eq: () => ({ order: () => ({ limit: async () => ({ data: [], error: null }) }) }),
-        }),
-      }),
+      from: auditLogTable,
     },
     user: supabaseUser,
   },
@@ -177,5 +182,84 @@ describe('AdminCacheCard', () => {
     );
     expect(JSON.stringify(toastAddMock.mock.calls)).not.toContain('private upstream detail');
     wrapper.unmount();
+  });
+  describe('last purge from the audit log', () => {
+    const readStoredPurge = () =>
+      JSON.parse(localStorage.getItem(STORAGE_KEYS.adminLastPurge) ?? 'null') as {
+        type: string;
+        timestamp: string;
+      } | null;
+    const cachePurge = () =>
+      localStorage.setItem(
+        STORAGE_KEYS.adminLastPurge,
+        JSON.stringify({ type: 'cached', timestamp: 'cached-at', expiresAt: Date.now() + 60_000 })
+      );
+    it('queries the newest cache purge record', async () => {
+      const wrapper = mountCard();
+      await flushPromises();
+      expect(auditLogTable).toHaveBeenCalledExactlyOnceWith('admin_audit_log');
+      expect(lastPurgeRequest.select).toHaveBeenCalledExactlyOnceWith('details, created_at');
+      expect(lastPurgeRequest.eq).toHaveBeenCalledExactlyOnceWith('action', 'cache_purge');
+      expect(lastPurgeRequest.order).toHaveBeenCalledExactlyOnceWith('created_at', {
+        ascending: false,
+      });
+      expect(lastPurgeRequest.limit).toHaveBeenCalledExactlyOnceWith(1);
+      wrapper.unmount();
+    });
+    it.each([
+      [{ purgeType: 'all' }, 'admin.all_cache_label'],
+      [{ purgeType: 'tarkov-data' }, 'admin.tarkov_data_label'],
+      [{ purge_type: 'all' }, 'admin.all_cache_label'],
+      [{ purgeType: 5, purge_type: 'all' }, 'admin.all_cache_label'],
+      [{ purgeType: '', purge_type: 'all' }, 'admin.tarkov_data_label'],
+      [{}, 'admin.tarkov_data_label'],
+      [null, 'admin.tarkov_data_label'],
+    ])('labels the %o purge record as %s', async (details, label) => {
+      lastPurgeRequest.limit.mockResolvedValueOnce({
+        data: [{ details, created_at: '2026-02-20T10:00:00.000Z' }],
+        error: null,
+      });
+      const wrapper = mountCard();
+      await flushPromises();
+      expect(readStoredPurge()).toMatchObject({
+        type: label,
+        timestamp: '2026-02-20T10:00:00.000Z',
+      });
+      expect(wrapper.text()).toContain('admin.last_purge_description');
+      wrapper.unmount();
+    });
+    it.each([
+      ['no rows', { data: [], error: null }],
+      ['a null result', { data: null, error: null }],
+    ])('keeps the cached purge when the audit log has %s', async (_case, rows) => {
+      cachePurge();
+      lastPurgeRequest.limit.mockResolvedValueOnce(rows);
+      const wrapper = mountCard();
+      await flushPromises();
+      expect(readStoredPurge()).toMatchObject({ type: 'cached', timestamp: 'cached-at' });
+      expect(wrapper.text()).toContain('admin.last_purge_description');
+      wrapper.unmount();
+    });
+    it('warns and keeps the cached purge when the audit query fails', async () => {
+      cachePurge();
+      const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {});
+      const failure = { code: '42501', message: 'denied' };
+      lastPurgeRequest.limit.mockResolvedValueOnce({ data: null, error: failure });
+      const wrapper = mountCard();
+      await flushPromises();
+      expect(warn).toHaveBeenCalledExactlyOnceWith(
+        '[AdminCacheCard] Failed to fetch last purge record',
+        failure
+      );
+      expect(readStoredPurge()).toMatchObject({ type: 'cached', timestamp: 'cached-at' });
+      wrapper.unmount();
+    });
+    it('skips the audit query for guests', async () => {
+      supabaseUser.loggedIn = false;
+      const wrapper = mountCard();
+      await flushPromises();
+      expect(auditLogTable).not.toHaveBeenCalled();
+      wrapper.unmount();
+    });
   });
 });

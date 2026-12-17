@@ -303,6 +303,14 @@
   import { useDiagnosticToast } from '@/composables/useDiagnosticToast';
   import ApiTokenActivityDisclosure from '@/features/settings/ApiTokenActivityDisclosure.vue';
   import ApiTokenDetails from '@/features/settings/ApiTokenDetails.vue';
+  import {
+    buildCreateTokenRequest,
+    isMissingTokenValueColumn,
+    isTokenCapError,
+    resolveCreatedToken,
+    toTokenRows,
+    type CreatedToken,
+  } from '@/features/settings/apiTokenLifecycle';
   import ApiTokenNameEditor from '@/features/settings/ApiTokenNameEditor.vue';
   import {
     API_PERMISSIONS,
@@ -477,6 +485,51 @@
       editingTokenId.value === tokenId
     );
   };
+  /** Older databases lack token_value: reload once without it, otherwise surface the error. */
+  const recoverTokenLoad = async (error: NonNullable<SupabaseTokenError>): Promise<void> => {
+    if (!isMissingTokenValueColumn(error) || !supportsRawTokens.value) throw error;
+    supportsRawTokens.value = false;
+    await loadTokens();
+  };
+  const fetchTokenList = async (
+    table: SupabaseTable,
+    requestId: number,
+    userId: string
+  ): Promise<void> => {
+    const { data, error } = await table
+      .select(buildSelectQuery())
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false });
+    if (!isCurrentTokenLoad(requestId, userId)) {
+      return;
+    }
+    if (error) {
+      await recoverTokenLoad(error);
+      return;
+    }
+    tokens.value = toTokenRows(data, supportsRawTokens.value);
+  };
+  const showTokenLoadError = (requestId: number, error: unknown, userId: string) => {
+    if (!isCurrentTokenLoad(requestId, userId)) {
+      return;
+    }
+    logger.error('[ApiTokens] Failed to load tokens:', error);
+    showErrorToast({
+      title: t('page.settings.card.apitokens.load_tokens_error'),
+      error,
+      context: {
+        action: 'load',
+        area: 'api_tokens',
+        userId,
+      },
+      reportTitle: t('page.settings.card.apitokens.report.load_failed'),
+    });
+  };
+  const finishTokenLoad = (requestId: number) => {
+    if (requestId === loadTokensRequestId) {
+      loading.value = false;
+    }
+  };
   const loadTokens = async () => {
     const table = tableClient();
     const userId = getActiveUserId();
@@ -490,52 +543,11 @@
     const requestId = ++loadTokensRequestId;
     loading.value = true;
     try {
-      const { data, error } = await table
-        .select(buildSelectQuery())
-        .eq('user_id', userId)
-        .order('created_at', { ascending: false });
-      if (!isCurrentTokenLoad(requestId, userId)) {
-        return;
-      }
-      if (error) {
-        if ((error as { code?: string })?.code === '42703' && supportsRawTokens.value) {
-          supportsRawTokens.value = false;
-          await loadTokens();
-          return;
-        }
-        throw error;
-      }
-      tokens.value =
-        (data as RawTokenRow[])?.map((row: RawTokenRow) => ({
-          id: row.token_id,
-          note: row.note,
-          permissions: row.permissions || [],
-          gameMode: row.game_mode,
-          createdAt: row.created_at,
-          lastUsedAt: row.last_used_at,
-          usageCount: row.usage_count ?? 0,
-          isActive: row.is_active ?? true,
-          tokenValue: supportsRawTokens.value ? (row.token_value ?? null) : null,
-        })) || [];
+      await fetchTokenList(table, requestId, userId);
     } catch (error) {
-      if (!isCurrentTokenLoad(requestId, userId)) {
-        return;
-      }
-      logger.error('[ApiTokens] Failed to load tokens:', error);
-      showErrorToast({
-        title: t('page.settings.card.apitokens.load_tokens_error'),
-        error,
-        context: {
-          action: 'load',
-          area: 'api_tokens',
-          userId,
-        },
-        reportTitle: t('page.settings.card.apitokens.report.load_failed'),
-      });
+      showTokenLoadError(requestId, error, userId);
     } finally {
-      if (requestId === loadTokensRequestId) {
-        loading.value = false;
-      }
+      finishTokenLoad(requestId);
     }
   };
   const generateToken = (gameMode: GameMode) => {
@@ -552,77 +564,95 @@
       selectedPermissions.value = selectedPermissions.value.filter((p) => p !== value);
     }
   };
+  const canCreateToken = (userId: string | null): userId is string =>
+    !creating.value && canSubmit.value && Boolean(userId);
+  /** Without stored token values, the new row shows the value returned at creation. */
+  const showCreatedTokenValue = ({ tokenId, tokenValue }: CreatedToken) => {
+    if (!tokenId || supportsRawTokens.value) return;
+    const created = tokens.value.find((token) => token.id === tokenId);
+    if (created) created.tokenValue = tokenValue;
+  };
+  const submitTokenCreate = async (requestId: number, userId: string): Promise<void> => {
+    const rawToken = generateToken(selectedGameMode.value);
+    const draft = {
+      permissions: selectedPermissions.value,
+      gameMode: selectedGameMode.value,
+      note: note.value,
+    };
+    const response = await edgeFunctions.createToken(
+      buildCreateTokenRequest(draft, rawToken, supportsRawTokens.value)
+    );
+    if (!isCurrentTokenCreate(requestId, userId)) {
+      return;
+    }
+    const created = resolveCreatedToken(response, rawToken);
+    generatedToken.value = created.tokenValue;
+    toast.add({
+      title: t('page.settings.card.apitokens.create_token_success'),
+      color: 'success',
+    });
+    showCreateDialog.value = false;
+    showTokenCreatedDialog.value = true;
+    await loadTokens();
+    if (!isCurrentTokenCreate(requestId, userId)) {
+      return;
+    }
+    showCreatedTokenValue(created);
+    resetForm();
+  };
+  const showTokenCreateError = (error: unknown, userId: string) => {
+    showErrorToast({
+      title: t('page.settings.card.apitokens.create_token_error'),
+      error,
+      context: {
+        action: 'create',
+        area: 'api_tokens',
+        gameMode: selectedGameMode.value,
+        permissionCount: selectedPermissions.value.length,
+        userId,
+      },
+      reportTitle: t('page.settings.card.apitokens.report.create_failed'),
+    });
+  };
+  const handleTokenCreateFailure = async (
+    requestId: number,
+    error: unknown,
+    userId: string
+  ): Promise<void> => {
+    if (!isCurrentTokenCreate(requestId, userId)) {
+      return;
+    }
+    logger.error('[ApiTokens] Failed to create token:', error);
+    if (!isTokenCapError(error)) {
+      showTokenCreateError(error, userId);
+      return;
+    }
+    toast.add({
+      title: t('page.settings.card.apitokens.token_cap_reached', 'Token limit reached'),
+      description: t(
+        'page.settings.card.apitokens.token_cap_reached_desc',
+        'You can have at most 3 active API tokens. Revoke an existing token to create a new one.'
+      ),
+      color: 'warning',
+    });
+    await loadTokens();
+  };
+  const finishTokenCreate = (requestId: number) => {
+    if (requestId === createTokenRequestId) {
+      creating.value = false;
+    }
+  };
   const createToken = async () => {
     const userId = getActiveUserId();
-    if (creating.value || !canSubmit.value || !userId) return;
+    if (!canCreateToken(userId)) return;
     const requestId = ++createTokenRequestId;
     creating.value = true;
     try {
-      const rawToken = generateToken(selectedGameMode.value);
-      const response = await edgeFunctions.createToken({
-        permissions: selectedPermissions.value,
-        gameMode: selectedGameMode.value,
-        note: note.value || null,
-        tokenValue: supportsRawTokens.value ? rawToken : undefined,
-      });
-      if (!isCurrentTokenCreate(requestId, userId)) {
-        return;
-      }
-      const tokenId = response?.tokenId || null;
-      const tokenValue = response?.tokenValue || rawToken;
-      generatedToken.value = tokenValue;
-      toast.add({
-        title: t('page.settings.card.apitokens.create_token_success'),
-        color: 'success',
-      });
-      showCreateDialog.value = false;
-      showTokenCreatedDialog.value = true;
-      await loadTokens();
-      if (!isCurrentTokenCreate(requestId, userId)) {
-        return;
-      }
-      if (tokenId && !supportsRawTokens.value) {
-        const created = tokens.value.find((token) => token.id === tokenId);
-        if (created) created.tokenValue = tokenValue;
-      }
-      resetForm();
+      await submitTokenCreate(requestId, userId);
     } catch (error) {
-      if (!isCurrentTokenCreate(requestId, userId)) {
-        return;
-      }
-      logger.error('[ApiTokens] Failed to create token:', error);
-      const isTokenCapError =
-        (error as { status?: number; statusCode?: number; message?: string })?.status === 409 ||
-        (error as { status?: number; statusCode?: number; message?: string })?.statusCode === 409 ||
-        (error as { message?: string })?.message?.includes('Token limit reached');
-      if (isTokenCapError) {
-        toast.add({
-          title: t('page.settings.card.apitokens.token_cap_reached', 'Token limit reached'),
-          description: t(
-            'page.settings.card.apitokens.token_cap_reached_desc',
-            'You can have at most 3 active API tokens. Revoke an existing token to create a new one.'
-          ),
-          color: 'warning',
-        });
-        await loadTokens();
-      } else {
-        showErrorToast({
-          title: t('page.settings.card.apitokens.create_token_error'),
-          error,
-          context: {
-            action: 'create',
-            area: 'api_tokens',
-            gameMode: selectedGameMode.value,
-            permissionCount: selectedPermissions.value.length,
-            userId,
-          },
-          reportTitle: t('page.settings.card.apitokens.report.create_failed'),
-        });
-      }
+      await handleTokenCreateFailure(requestId, error, userId);
     } finally {
-      if (requestId === createTokenRequestId) {
-        creating.value = false;
-      }
+      finishTokenCreate(requestId);
     }
   };
   const toggleTokenVisibility = (tokenId: string) => {

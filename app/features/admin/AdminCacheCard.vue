@@ -1,9 +1,11 @@
 <script setup lang="ts">
   import { useEdgeFunctions } from '@/composables/api/useEdgeFunctions';
+  import { firstAuditRecord, resolvePurgeType } from '@/features/admin/adminAuditRecords';
   import { useSystemStoreWithSupabase } from '@/stores/useSystemStore';
   import { ADMIN_ERROR_LOCALE_KEYS, getAdminErrorCode } from '@/utils/adminErrors';
   import { logger } from '@/utils/logger';
   import { STORAGE_KEYS } from '@/utils/storageKeys';
+  import type { AuditLogDetails } from '@/features/admin/adminAuditRecords';
   import type { PurgeCacheResponse } from '@/types/edge';
   const { purgeCache } = useEdgeFunctions();
   const toast = useToast();
@@ -134,25 +136,18 @@
     }
     await waitForSystemLoad();
     try {
-      const { data, error } = await $supabase.client
-        .from('admin_audit_log')
-        .select('details, created_at')
-        .eq('action', 'cache_purge')
-        .order('created_at', { ascending: false })
-        .limit(1);
-      if (error) throw error;
-      const record = data?.[0];
+      const record = firstAuditRecord(
+        await $supabase.client
+          .from('admin_audit_log')
+          .select('details, created_at')
+          .eq('action', 'cache_purge')
+          .order('created_at', { ascending: false })
+          .limit(1)
+      );
       if (!record) return;
-      const details = record.details as Record<string, unknown> | null;
-      // Support both camelCase (new) and snake_case (old audit records) for backward compatibility
-      const purgeType =
-        details && typeof details.purgeType === 'string'
-          ? details.purgeType
-          : details && typeof details.purge_type === 'string'
-            ? details.purge_type
-            : 'tarkov-data';
+      // Purge types are read from camelCase (new) and snake_case (old audit records) details.
       setLastPurge({
-        type: getPurgeLabel(purgeType),
+        type: getPurgeLabel(resolvePurgeType(record.details as AuditLogDetails)),
         timestamp: record.created_at,
       });
     } catch (error) {

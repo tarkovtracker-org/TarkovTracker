@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 import { mockNuxtImport } from '@nuxt/test-utils/runtime';
-import { mount } from '@vue/test-utils';
+import { flushPromises, mount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { logger } from '@/utils/logger';
 const mockToggleHidden = vi.fn();
 const mockKickTeamMember = vi.fn();
 const mockToast = { add: vi.fn() };
@@ -139,6 +140,87 @@ describe('TeamMemberCard', () => {
       description: 'page.team.card.manageteam.membercard.kick_error',
       title: 'page.team.card.manageteam.membercard.kick_error',
     });
+    wrapper.unmount();
+  });
+  const removeButton = (wrapper: Awaited<ReturnType<typeof mountCard>>) =>
+    wrapper.get('button[aria-label="page.team.card.manageteam.membercard.remove_member"]');
+  it('keeps the remove button busy until the removal settles', async () => {
+    const pending = Promise.withResolvers<unknown>();
+    mockKickTeamMember.mockReturnValue(pending.promise);
+    const wrapper = await mountCard({ isTeamOwnerView: true, teammember: 'user-2' });
+    await removeButton(wrapper).trigger('click');
+    expect(removeButton(wrapper).attributes('data-loading')).toBe('true');
+    expect(removeButton(wrapper).attributes('disabled')).toBeDefined();
+    pending.resolve({ success: true });
+    await flushPromises();
+    expect(mockToast.add).toHaveBeenCalledExactlyOnceWith({
+      color: 'success',
+      title: 'page.team.card.manageteam.membercard.kick_success',
+    });
+    expect(removeButton(wrapper).attributes('data-loading')).toBe('false');
+    expect(removeButton(wrapper).attributes('disabled')).toBeUndefined();
+    wrapper.unmount();
+  });
+  it.each([
+    [
+      'the service message',
+      { message: 'Cannot remove the owner', success: false },
+      'Cannot remove the owner',
+    ],
+    ['the fallback text', { success: false }, 'Failed to kick team member'],
+    ['the fallback text for an empty response', undefined, 'Failed to kick team member'],
+  ])('reports a rejected removal with %s', async (_label, response, title) => {
+    const errorSpy = vi.spyOn(logger, 'error').mockImplementation(() => {});
+    mockKickTeamMember.mockResolvedValue(response);
+    const wrapper = await mountCard({ isTeamOwnerView: true, teammember: 'user-2' });
+    await removeButton(wrapper).trigger('click');
+    await flushPromises();
+    expect(errorSpy).toHaveBeenCalledExactlyOnceWith(
+      '[TeamMemberCard] Error kicking teammate:',
+      expect.any(Error)
+    );
+    expect((errorSpy.mock.calls[0]?.[1] as Error).message).toBe(title);
+    expect(mockToast.add).toHaveBeenCalledExactlyOnceWith({ color: 'error', title });
+    expect(removeButton(wrapper).attributes('disabled')).toBeUndefined();
+    wrapper.unmount();
+  });
+  it.each([
+    ['a thrown message', new Error('Kick cooldown active'), 'Kick cooldown active'],
+    [
+      'a response body message',
+      Object.assign(new Error(''), { data: { message: 'Not the team owner' } }),
+      'Not the team owner',
+    ],
+    ['a non-error rejection', 'offline', 'offline'],
+    [
+      'the local fallback for an empty rejection',
+      '',
+      'page.team.card.manageteam.membercard.kick_error',
+    ],
+  ])('reports a failed removal request using %s', async (_label, failure, title) => {
+    const errorSpy = vi.spyOn(logger, 'error').mockImplementation(() => {});
+    mockKickTeamMember.mockRejectedValue(failure);
+    const wrapper = await mountCard({ isTeamOwnerView: true, teammember: 'user-2' });
+    await removeButton(wrapper).trigger('click');
+    await flushPromises();
+    expect(mockKickTeamMember).toHaveBeenCalledExactlyOnceWith('team-1', 'user-2');
+    expect(errorSpy).toHaveBeenCalledExactlyOnceWith(
+      '[TeamMemberCard] Error kicking teammate:',
+      failure
+    );
+    expect(mockToast.add).toHaveBeenCalledExactlyOnceWith({ color: 'error', title });
+    expect(errorSpy.mock.invocationCallOrder[0]).toBeLessThan(
+      mockToast.add.mock.invocationCallOrder[0]!
+    );
+    expect(removeButton(wrapper).attributes('disabled')).toBeUndefined();
+    wrapper.unmount();
+  });
+  it('ignores a removal request without a teammate id', async () => {
+    const wrapper = await mountCard({ isTeamOwnerView: true, teammember: '' });
+    await removeButton(wrapper).trigger('click');
+    await flushPromises();
+    expect(mockKickTeamMember).not.toHaveBeenCalled();
+    expect(mockToast.add).not.toHaveBeenCalled();
     wrapper.unmount();
   });
 });

@@ -87,12 +87,31 @@ export interface ParseEftLogsForQuestImportOptions {
 }
 interface ChatMessagePayload {
   eventId?: unknown;
-  message?: {
+  message: {
     _id?: unknown;
     dt?: unknown;
     templateId?: unknown;
     type?: unknown;
   };
+}
+type QuestEventBucket = 'startedEvents' | 'failedEvents' | 'completionEvents';
+/** Quest notification message types and the result list that collects each of them. */
+const QUEST_EVENT_BUCKETS = new Map<unknown, QuestEventBucket>([
+  [10, 'startedEvents'],
+  [11, 'failedEvents'],
+  [12, 'completionEvents'],
+]);
+interface ChatRecord {
+  timestamp: string;
+  payload: ChatMessagePayload | null;
+}
+interface BucketedQuestEvent {
+  bucket: QuestEventBucket;
+  event: EftQuestEvent;
+}
+interface VersionSortKey {
+  group: number;
+  parts: number[];
 }
 interface JsonBlock {
   end: number;
@@ -173,58 +192,55 @@ export function isCurrentSeasonLogEvent(event: EftQuestEvent): boolean {
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
+/** Returns the nesting change for a brace outside JSON strings. */
+function jsonDepthChange(char: string | undefined): number {
+  if (char === '{') return 1;
+  return char === '}' ? -1 : 0;
+}
+/** Returns the index after the string opened at `quoteIndex`, or the text length when unterminated. */
+function skipJsonString(text: string, quoteIndex: number): number {
+  for (let index = quoteIndex + 1; index < text.length; index++) {
+    if (text[index] === '\\') index++;
+    else if (text[index] === '"') return index + 1;
+  }
+  return text.length;
+}
+/** Advances one character, or past a whole string so quoted braces never change the depth. */
+function nextJsonScanIndex(text: string, index: number): number {
+  return text[index] === '"' ? skipJsonString(text, index) : index + 1;
+}
 /** Finds a balanced JSON object while respecting quoted braces and escape sequences. */
 function readJsonBlock(text: string, start: number): JsonBlock | null {
   let depth = 0;
-  let inString = false;
-  let escaped = false;
-  for (let index = start; index < text.length; index++) {
-    const char = text[index];
-    if (inString) {
-      if (escaped) {
-        escaped = false;
-      } else if (char === '\\') {
-        escaped = true;
-      } else if (char === '"') {
-        inString = false;
-      }
-      continue;
-    }
-    if (char === '"') {
-      inString = true;
-      continue;
-    }
-    if (char === '{') {
-      depth += 1;
-      continue;
-    }
-    if (char === '}') {
-      depth -= 1;
-      if (depth === 0) {
-        return {
-          end: index + 1,
-          text: text.slice(start, index + 1),
-        };
-      }
+  for (let index = start; index < text.length; index = nextJsonScanIndex(text, index)) {
+    depth += jsonDepthChange(text[index]);
+    if (depth === 0 && text[index] === '}') {
+      return { end: index + 1, text: text.slice(start, index + 1) };
     }
   }
   return null;
 }
-/** Accepts only a 24-character quest ID from the first notification template token. */
-function extractQuestId(templateId: string): string | null {
+/** Accepts only a 24-character quest ID from the first token of a string notification template. */
+function extractQuestId(templateId: unknown): string | null {
+  if (typeof templateId !== 'string') return null;
   const questId = templateId.trim().split(/\s+/)[0];
   return questId && /^[a-f\d]{24}$/i.test(questId) ? questId : null;
 }
+/** Returns a trimmed string field, or an empty string for any other value. */
+function trimmedString(value: unknown): string {
+  return typeof value === 'string' ? value.trim() : '';
+}
+/** Reads a notification send time in seconds when it is a positive finite number. */
+function positiveSendTime(dt: unknown): number | null {
+  return typeof dt === 'number' && Number.isFinite(dt) && dt > 0 ? dt : null;
+}
 /** Uses the server event ID, or stable message fields, to identify replayed notifications. */
 function buildEventKey(payload: ChatMessagePayload, questId: string, timestamp: string): string {
-  if (typeof payload.eventId === 'string' && payload.eventId.trim().length > 0) {
-    return `event:${payload.eventId.trim()}`;
-  }
-  const message = payload.message;
-  const messageId = typeof message?._id === 'string' ? message._id.trim() : '';
+  const eventId = trimmedString(payload.eventId);
+  if (eventId) return `event:${eventId}`;
+  const messageId = trimmedString(payload.message._id);
   if (messageId) return `message:${messageId}:${questId}`;
-  const dt = typeof message?.dt === 'number' && Number.isFinite(message.dt) ? message.dt : -1;
-  return `fallback:${dt > 0 ? dt : timestamp}:${questId}`;
+  return `fallback:${positiveSendTime(payload.message.dt) ?? timestamp}:${questId}`;
 }
 /** Validates the object envelope before interpreting quest notification fields. */
 function toChatMessagePayload(value: unknown): ChatMessagePayload | null {
@@ -272,24 +288,36 @@ function parseVersionParts(value: string): number[] | null {
   if (parsed.some((part) => Number.isNaN(part) || part < 0)) return null;
   return parsed;
 }
+/** Groups numeric builds first, then other labels, then the unknown version. */
+function versionSortKey(version: string): VersionSortKey {
+  if (version === UNKNOWN_LOG_VERSION) return { group: 2, parts: [] };
+  const parts = parseVersionParts(version);
+  return parts ? { group: 0, parts } : { group: 1, parts: [] };
+}
+/** Reads one build component, treating missing trailing components as zero. */
+function versionPart(parts: number[], index: number): number {
+  return parts[index] ?? 0;
+}
+/** Compares build components newest first; returns 0 when every component matches. */
+function compareVersionParts(left: number[], right: number[]): number {
+  const length = Math.max(left.length, right.length);
+  for (let index = 0; index < length; index++) {
+    const leftPart = versionPart(left, index);
+    const rightPart = versionPart(right, index);
+    if (leftPart !== rightPart) return rightPart - leftPart;
+  }
+  return 0;
+}
 /** Orders newer builds first and leaves unknown builds after known versions. */
 function compareVersionKeys(left: string, right: string): number {
   if (left === right) return 0;
-  if (left === UNKNOWN_LOG_VERSION) return 1;
-  if (right === UNKNOWN_LOG_VERSION) return -1;
-  const leftParts = parseVersionParts(left);
-  const rightParts = parseVersionParts(right);
-  if (!leftParts && !rightParts) return left.localeCompare(right);
-  if (!leftParts) return 1;
-  if (!rightParts) return -1;
-  const maxLength = Math.max(leftParts.length, rightParts.length);
-  for (let index = 0; index < maxLength; index++) {
-    const leftPart = leftParts[index] ?? 0;
-    const rightPart = rightParts[index] ?? 0;
-    if (leftPart === rightPart) continue;
-    return rightPart - leftPart;
-  }
-  return left.localeCompare(right);
+  const leftKey = versionSortKey(left);
+  const rightKey = versionSortKey(right);
+  return (
+    leftKey.group - rightKey.group ||
+    compareVersionParts(leftKey.parts, rightKey.parts) ||
+    left.localeCompare(right)
+  );
 }
 /** Returns distinct build identifiers in the preview selection order. */
 function sortVersionKeys(versions: Iterable<string>): string[] {
@@ -481,72 +509,88 @@ function resolveModeAtTime(time: number, timeline: BackendModeSignal[]): EftQues
 function copyEvidenceString(value: string): string {
   return JSON.parse(JSON.stringify(value)) as string;
 }
+/** Recognizes chat notifications on notification channels, with the payload inline or on later lines. */
+function isChatMessageRecord(record: LogRecord): boolean {
+  if (!['notifications', 'push-notifications'].includes(record.channel)) return false;
+  return (
+    record.message.trim() === CHAT_MESSAGE_MARKER ||
+    record.message.startsWith(`${CHAT_MESSAGE_MARKER} {`)
+  );
+}
+/** Reads the payload after the chat marker; null means a missing, unbalanced, or invalid object. */
+function readChatMessagePayload(record: LogRecord): ChatMessagePayload | null {
+  const json = (record.message.slice(CHAT_MESSAGE_MARKER.length) + record.body).trim();
+  const block = json.startsWith('{') ? readJsonBlock(json, 0) : null;
+  if (!block) return null;
+  try {
+    return toChatMessagePayload(JSON.parse(block.text));
+  } catch {
+    return null;
+  }
+}
+/** Yields every chat notification record with its payload, which is null when malformed. */
+function* readChatRecords(text: string): Generator<ChatRecord> {
+  for (const record of readLogRecords(text)) {
+    if (isChatMessageRecord(record)) {
+      yield { timestamp: record.timestamp, payload: readChatMessagePayload(record) };
+    }
+  }
+}
+/** Keeps the original send time in milliseconds only when the notification carries one. */
+function occurredAtField(dt: unknown): Pick<EftQuestEvent, 'occurredAt'> {
+  const seconds = positiveSendTime(dt);
+  return seconds === null ? {} : { occurredAt: seconds * 1000 };
+}
+/** Builds the retained event for a quest notification and charges its evidence to the budget. */
+function readQuestEvent(
+  payload: ChatMessagePayload,
+  timestamp: string,
+  budget?: EftLogImportBudget
+): BucketedQuestEvent | null {
+  const questId = extractQuestId(payload.message.templateId);
+  const bucket = QUEST_EVENT_BUCKETS.get(payload.message.type);
+  if (!questId || !bucket) return null;
+  const eventKey = buildEventKey(payload, questId, timestamp);
+  budget?.retain(eventKey.length + questId.length + timestamp.length);
+  return {
+    bucket,
+    event: {
+      eventKey: copyEvidenceString(eventKey),
+      questId: copyEvidenceString(questId),
+      timestamp: copyEvidenceString(timestamp),
+      ...occurredAtField(payload.message.dt),
+    },
+  };
+}
 /** Extracts quest starts, failures, and completions and counts malformed notification payloads. */
 export function parseEftNotificationLogText(
   text: string,
   budget?: EftLogImportBudget
 ): EftLogTextParseResult {
-  const completionEvents: EftQuestEvent[] = [];
-  const startedEvents: EftQuestEvent[] = [];
-  const failedEvents: EftQuestEvent[] = [];
-  const eventBuckets = new Map<unknown, EftQuestEvent[]>([
-    [10, startedEvents],
-    [11, failedEvents],
-    [12, completionEvents],
-  ]);
+  const events: Record<QuestEventBucket, EftQuestEvent[]> = {
+    completionEvents: [],
+    startedEvents: [],
+    failedEvents: [],
+  };
   let chatMessageCount = 0;
   let parseErrorCount = 0;
-  for (const record of readLogRecords(text)) {
-    if (!['notifications', 'push-notifications'].includes(record.channel)) continue;
-    if (
-      record.message.trim() !== CHAT_MESSAGE_MARKER &&
-      !record.message.startsWith(`${CHAT_MESSAGE_MARKER} {`)
-    )
-      continue;
-    const json = (record.message.slice(CHAT_MESSAGE_MARKER.length) + record.body).trim();
-    const block = json.startsWith('{') ? readJsonBlock(json, 0) : null;
-    if (!block) {
-      parseErrorCount++;
-      continue;
-    }
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(block.text);
-    } catch {
-      parseErrorCount++;
-      continue;
-    }
-    const payload = toChatMessagePayload(parsed);
+  for (const { timestamp, payload } of readChatRecords(text)) {
     if (!payload) {
       parseErrorCount++;
       continue;
     }
     chatMessageCount++;
-    const message = payload.message!;
-    if (typeof message.templateId !== 'string') continue;
-    const questId = extractQuestId(message.templateId);
-    if (!questId) continue;
-    const events = eventBuckets.get(message.type);
-    if (!events) continue;
-    const eventKey = buildEventKey(payload, questId, record.timestamp);
-    budget?.retain(eventKey.length + questId.length + record.timestamp.length);
-    events.push({
-      eventKey: copyEvidenceString(eventKey),
-      questId: copyEvidenceString(questId),
-      timestamp: copyEvidenceString(record.timestamp),
-      ...(typeof message.dt === 'number' && Number.isFinite(message.dt) && message.dt > 0
-        ? { occurredAt: message.dt * 1000 }
-        : {}),
-    });
+    const quest = readQuestEvent(payload, timestamp, budget);
+    if (quest) events[quest.bucket].push(quest.event);
   }
   return {
     chatMessageCount,
-    completionEventCount: completionEvents.length,
-    startedEventCount: startedEvents.length,
-    failedEventCount: failedEvents.length,
-    completionEvents,
-    startedEvents,
-    failedEvents,
+    completionEventCount: events.completionEvents.length,
+    startedEventCount: events.startedEvents.length,
+    failedEventCount: events.failedEvents.length,
+    completionEvents: events.completionEvents,
+    startedEvents: events.startedEvents,
+    failedEvents: events.failedEvents,
     parseErrorCount,
   };
 }

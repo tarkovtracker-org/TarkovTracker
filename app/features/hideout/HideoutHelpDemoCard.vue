@@ -85,204 +85,12 @@
       </template>
       <template #content>
         <div v-if="showRequirementsPanel" class="space-y-2.5 sm:space-y-3">
-          <div
-            data-help-target="hideout-help-demo-requirements"
-            class="bg-surface-800 relative rounded-lg p-2.5 sm:p-3"
-          >
-            <div class="mb-2.5 flex items-center text-sm font-medium sm:mb-3 sm:text-[15px]">
-              <UIcon
-                name="i-mdi-package-variant-closed-check"
-                class="text-success-500 light:text-success-800 mr-1.5 h-4 w-4 sm:mr-2 sm:h-5 sm:w-5"
-              />
-              {{ nextLevelLabel }}
-            </div>
-            <div
-              class="mb-2.5 grid grid-cols-2 gap-2 sm:mb-3 sm:grid-cols-3 sm:gap-2.5 md:grid-cols-4 lg:grid-cols-5"
-            >
-              <button
-                v-if="primaryRequirement"
-                type="button"
-                data-help-target="hideout-help-demo-item"
-                class="group border-surface-700 bg-surface-800/80 hover:border-surface-600 hover:bg-surface-800 relative flex flex-col items-center rounded-lg border p-1.5 text-left transition-all select-none hover:scale-105 sm:p-2"
-                :class="[
-                  primaryRequirementComplete ? 'border-success-500/50 bg-success-900/20' : '',
-                  mode === 'available'
-                    ? 'focus-visible:ring-primary-400/60 focus-visible:ring-2 focus-visible:outline-none'
-                    : '',
-                ]"
-                :disabled="mode !== 'available'"
-                @click="$emit('toggleRequirement')"
-              >
-                <div class="relative mb-1.5 h-14 w-14 shrink-0 sm:mb-2 sm:h-16 sm:w-16">
-                  <GameItem
-                    v-if="hasRequirementImage(primaryRequirement)"
-                    :item-id="primaryRequirement.item.id"
-                    :item-name="primaryRequirement.item.name"
-                    :dev-link="primaryRequirement.item.link"
-                    :wiki-link="primaryRequirement.item.wikiLink"
-                    :icon-link="primaryRequirement.item.iconLink"
-                    :image512px-link="primaryRequirement.item.image512pxLink"
-                    :background-color="primaryRequirement.item.backgroundColor"
-                    size="small"
-                    :show-actions="false"
-                    simple-mode
-                  />
-                  <div
-                    v-else
-                    class="bg-surface-800 flex h-full w-full items-center justify-center rounded"
-                  >
-                    <UIcon
-                      name="i-mdi-package-variant"
-                      class="text-surface-200 h-7 w-7 sm:h-8 sm:w-8"
-                    />
-                  </div>
-                  <div
-                    v-if="primaryRequirementComplete"
-                    class="bg-success-500/40 absolute inset-0 flex items-center justify-center rounded"
-                  >
-                    <UIcon
-                      name="i-mdi-check-circle"
-                      class="text-success-300 h-6 w-6 sm:h-8 sm:w-8"
-                    />
-                  </div>
-                  <div
-                    v-if="primaryRequirement.count > 1"
-                    class="absolute right-0 -bottom-1 left-0 flex justify-center"
-                  >
-                    <div
-                      class="border-surface-700 bg-surface-900/90 rounded border px-1 py-0.5 text-[9px] font-bold sm:px-1.5 sm:text-[10px]"
-                      :class="primaryRequirementComplete ? 'text-success-400' : 'text-surface-300'"
-                    >
-                      {{
-                        formatRequirementProgress(primaryRequirement, primaryRequirementComplete)
-                      }}
-                    </div>
-                  </div>
-                </div>
-                <div
-                  class="text-surface-200 line-clamp-2 w-full text-center text-[11px] leading-tight font-medium sm:text-xs"
-                >
-                  {{ primaryRequirement.item.name }}
-                </div>
-              </button>
-              <div
-                v-for="requirement in secondaryRequirements"
-                :key="requirement.id"
-                class="group border-surface-700 bg-surface-800/80 hover:border-surface-600 hover:bg-surface-800 relative flex flex-col items-center rounded-lg border p-1.5 transition-all select-none hover:scale-105 sm:p-2"
-              >
-                <div class="relative mb-1.5 h-14 w-14 shrink-0 sm:mb-2 sm:h-16 sm:w-16">
-                  <GameItem
-                    v-if="hasRequirementImage(requirement)"
-                    :item-id="requirement.item.id"
-                    :item-name="requirement.item.name"
-                    :dev-link="requirement.item.link"
-                    :wiki-link="requirement.item.wikiLink"
-                    :icon-link="requirement.item.iconLink"
-                    :image512px-link="requirement.item.image512pxLink"
-                    :background-color="requirement.item.backgroundColor"
-                    size="small"
-                    :show-actions="false"
-                    simple-mode
-                  />
-                  <div
-                    v-else
-                    class="bg-surface-800 flex h-full w-full items-center justify-center rounded"
-                  >
-                    <UIcon
-                      name="i-mdi-package-variant"
-                      class="text-surface-200 h-7 w-7 sm:h-8 sm:w-8"
-                    />
-                  </div>
-                  <div
-                    v-if="requirement.count > 1"
-                    class="absolute right-0 -bottom-1 left-0 flex justify-center"
-                  >
-                    <div
-                      class="border-surface-700 bg-surface-900/90 text-surface-300 rounded border px-1 py-0.5 text-[9px] font-bold sm:px-1.5 sm:text-[10px]"
-                    >
-                      {{ formatRequirementProgress(requirement) }}
-                    </div>
-                  </div>
-                </div>
-                <div
-                  class="text-surface-200 line-clamp-2 w-full text-center text-[11px] leading-tight font-medium sm:text-xs"
-                >
-                  {{ requirement.item.name }}
-                </div>
-              </div>
-            </div>
-            <div
-              v-if="showPrerequisites"
-              data-help-target="hideout-help-demo-prerequisites"
-              class="border-surface-700 space-y-1.5 border-t pt-2.5 sm:space-y-2 sm:pt-3"
-            >
-              <div
-                class="text-surface-400 mb-1.5 text-[11px] font-medium tracking-wider uppercase sm:mb-2 sm:text-xs"
-              >
-                {{ prerequisitesLabel }}
-              </div>
-              <div
-                v-for="requirement in activeDemoLevel.stationLevelRequirements"
-                :key="requirement.id"
-                class="text-xs sm:text-sm"
-              >
-                <div class="text-error-400 flex items-center gap-1.5 font-semibold sm:gap-2">
-                  <UIcon
-                    name="i-mdi-home"
-                    class="text-error-500 light:text-error-800 h-3.5 w-3.5 sm:h-4 sm:w-4"
-                  />
-                  <i18n-t keypath="page.hideout.stationcard.requirements.station" scope="global">
-                    <template #level>{{ requirement.level }}</template>
-                    <template #stationname>{{ requirement.station.name }}</template>
-                  </i18n-t>
-                  <UIcon
-                    name="i-mdi-arrow-top-right"
-                    class="h-3 w-3 shrink-0 opacity-75 sm:h-3.5 sm:w-3.5"
-                  />
-                </div>
-              </div>
-              <div
-                v-for="requirement in activeDemoLevel.skillRequirements"
-                :key="requirement.id"
-                class="text-xs sm:text-sm"
-              >
-                <div class="text-error-400 flex items-center gap-1.5 font-semibold sm:gap-2">
-                  <UIcon
-                    name="i-mdi-star"
-                    class="text-error-500 light:text-error-800 h-3.5 w-3.5 sm:h-4 sm:w-4"
-                  />
-                  <i18n-t keypath="page.hideout.stationcard.requirements.skill" scope="global">
-                    <template #level>{{ requirement.level }}</template>
-                    <template #skillname>{{ requirement.name }}</template>
-                  </i18n-t>
-                  <UIcon
-                    name="i-mdi-arrow-top-right"
-                    class="h-3 w-3 shrink-0 opacity-75 sm:h-3.5 sm:w-3.5"
-                  />
-                </div>
-              </div>
-              <div
-                v-for="requirement in activeDemoLevel.traderRequirements"
-                :key="requirement.id"
-                class="text-xs sm:text-sm"
-              >
-                <div class="text-error-400 flex items-center gap-1.5 font-semibold sm:gap-2">
-                  <UIcon
-                    name="i-mdi-account-tie"
-                    class="text-error-500 light:text-error-800 h-3.5 w-3.5 sm:h-4 sm:w-4"
-                  />
-                  <i18n-t keypath="page.hideout.stationcard.requirements.trader" scope="global">
-                    <template #loyaltylevel>{{ requirement.value }}</template>
-                    <template #tradername>{{ requirement.trader.name }}</template>
-                  </i18n-t>
-                  <UIcon
-                    name="i-mdi-arrow-top-right"
-                    class="h-3 w-3 shrink-0 opacity-75 sm:h-3.5 sm:w-3.5"
-                  />
-                </div>
-              </div>
-            </div>
-          </div>
+          <HideoutHelpDemoRequirements
+            :level="activeDemoLevel"
+            :mode="mode"
+            :requirement-complete="requirementComplete"
+            @toggle-requirement="$emit('toggleRequirement')"
+          />
         </div>
         <div v-else class="bg-surface-800 rounded p-2.5 sm:p-3">
           <div
@@ -329,12 +137,12 @@
   </div>
 </template>
 <script setup lang="ts">
+  import HideoutHelpDemoRequirements from '@/features/hideout/HideoutHelpDemoRequirements.vue';
   import { useMetadataStore } from '@/stores/useMetadata';
   import { CARD_HIGHLIGHT_GRADIENTS } from '@/utils/cardHighlights';
-  import { useLocaleNumberFormatter } from '@/utils/formatters';
-  import type { HideoutLevel, HideoutStation, ItemRequirement } from '@/types/tarkov';
+  import type { HideoutHelpDemoMode } from '@/features/hideout/hideoutHelpTour';
+  import type { HideoutLevel, HideoutStation } from '@/types/tarkov';
   const GenericCard = defineAsyncComponent(() => import('@/components/ui/GenericCard.vue'));
-  type HideoutHelpDemoMode = 'available' | 'built' | 'locked' | 'maxed';
   interface Props {
     mode: HideoutHelpDemoMode;
     requirementComplete: boolean;
@@ -458,7 +266,6 @@
   }>();
   const { t } = useI18n({ useScope: 'global' });
   const metadataStore = useMetadataStore();
-  const formatNumber = useLocaleNumberFormatter();
   const copy = (key: string, fallback: string) => {
     const value = t(key);
     return value === key ? fallback : value;
@@ -469,12 +276,6 @@
       level.skillRequirements.length > 0 ||
       level.traderRequirements.length > 0
     );
-  };
-  const hasRequirementImage = (requirement: ItemRequirement) => {
-    return Boolean(requirement.item.iconLink || requirement.item.image512pxLink);
-  };
-  const formatRequirementProgress = (requirement: ItemRequirement, isComplete = false) => {
-    return `${formatNumber(isComplete ? requirement.count : 0)}/${formatNumber(requirement.count)}`;
   };
   const demoLabel = computed(() => copy('page_help.hideout.demo.label', 'Guided preview'));
   const demoTitle = computed(() =>
@@ -488,8 +289,6 @@
   );
   const safeLabel = computed(() => copy('page_help.hideout.demo.safe', 'No progress saved'));
   const collapseLabel = computed(() => copy('hideout.collapse', 'Collapse'));
-  const nextLevelLabel = computed(() => t('page.hideout.stationcard.next_level'));
-  const prerequisitesLabel = computed(() => t('page.hideout.stationcard.prerequisites'));
   const builtLabel = computed(() => copy('page_help.hideout.demo.built', 'Upgrade complete'));
   const maxedLabel = computed(() => t('page.hideout.stationcard.max_level'));
   const upgradeButtonUi = {
@@ -541,18 +340,10 @@
   });
   const stationName = computed(() => demoStation.value.name || FALLBACK_DEMO_STATION.name);
   const stationAvatar = computed(() => demoStation.value.imageLink || '');
-  const primaryRequirement = computed(() => activeDemoLevel.value.itemRequirements[0] ?? null);
-  const secondaryRequirements = computed(() => activeDemoLevel.value.itemRequirements.slice(1));
-  const showPrerequisites = computed(
-    () => props.mode === 'locked' && hasLevelPrerequisites(activeDemoLevel.value)
-  );
   const showRequirementsPanel = computed(() => props.mode !== 'maxed');
   const showBuildButton = computed(() => props.mode === 'available' || props.mode === 'locked');
   const showBuiltState = computed(() => props.mode === 'built');
   const showStatusBadge = computed(() => props.mode !== 'maxed');
-  const primaryRequirementComplete = computed(
-    () => props.mode !== 'locked' && props.requirementComplete
-  );
   const statusLevel = computed(() => {
     if (props.mode === 'built') {
       return availableDemoLevel.value.level;

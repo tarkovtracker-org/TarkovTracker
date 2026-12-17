@@ -634,14 +634,17 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
     startObserverAndPolling(handle, generation);
     return true;
   }
+  /** True while this tab leads an enabled live sync of a linked folder. */
+  function isWatchingLeader(): boolean {
+    return Boolean(
+      isLeaderTab.value && folder.prefs.value.liveSyncEnabled && folder.directory.value
+    );
+  }
   function attachGlobalListeners(): void {
     if (listenersAttached || typeof globalThis === 'undefined') return;
     listenersAttached = true;
     const onForeground = () => {
-      if (!isVisibleDocument()) return;
-      if (isLeaderTab.value && folder.prefs.value.liveSyncEnabled && folder.directory.value) {
-        void runTick();
-      }
+      if (isVisibleDocument() && isWatchingLeader()) void runTick();
     };
     if (typeof document !== 'undefined')
       document.addEventListener('visibilitychange', onForeground);
@@ -792,6 +795,15 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
     }
     publishControl('folder_forgotten');
   }
+  /** Accepts a read-permission result only for the current session; a denial asks again. */
+  function applyReadPermission(granted: boolean, ownsSession: () => boolean): boolean {
+    if (!ownsSession()) return false;
+    if (!granted) {
+      status.value = 'needs_permission';
+      publishState();
+    }
+    return granted;
+  }
   async function enableLiveSync(): Promise<boolean> {
     if (sessionSuspended) return false;
     folder.setLiveSyncEnabled(true);
@@ -803,12 +815,7 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
     }
     const ownsSession = captureTickOwnership();
     const granted = await folder.ensureReadPermission(handle);
-    if (!ownsSession()) return false;
-    if (!granted) {
-      status.value = 'needs_permission';
-      publishState();
-      return false;
-    }
+    if (!applyReadPermission(granted, ownsSession)) return false;
     await startWatching(handle);
     return true;
   }
@@ -829,12 +836,7 @@ export const useEftLogLiveSyncStore = defineStore('eftLogLiveSync', () => {
     if (!handle) return false;
     const ownsSession = captureTickOwnership();
     const granted = await folder.ensureReadPermission(handle);
-    if (!ownsSession()) return false;
-    if (!granted) {
-      status.value = 'needs_permission';
-      publishState();
-      return false;
-    }
+    if (!applyReadPermission(granted, ownsSession)) return false;
     await startWatching(handle);
     return true;
   }

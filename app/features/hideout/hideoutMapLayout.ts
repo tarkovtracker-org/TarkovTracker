@@ -19,6 +19,54 @@ export const AREA_LABELS: Record<HideoutArea, string> = {
   security: 'page.hideout.map.areas.security',
 };
 export type HideoutPin = { area: HideoutArea; x: number; y: number };
+type PinnedStation = { station: { id: string }; pin?: HideoutPin };
+/** The map pin of a station, when the station is on the map. */
+export const findStationPin = (
+  entries: readonly PinnedStation[],
+  stationId: string
+): HideoutPin | undefined => entries.find((entry) => entry.station.id === stationId)?.pin;
+/** The map area of a station, or null when the station has no pin. */
+export const findStationArea = (
+  entries: readonly PinnedStation[],
+  stationId: string
+): HideoutArea | null => findStationPin(entries, stationId)?.area ?? null;
+type ImagePoint = [x: number, y: number];
+/** Converts an image-pixel position to a Leaflet `CRS.Simple` point, whose y axis points up. */
+export const worldPoint = (x: number, y: number): [lat: number, lng: number] => [
+  HIDEOUT_MAP_SIZE.height - y,
+  x,
+];
+/** Where each area label points to: the middle of its rooms. */
+export const AREA_LABEL_ANCHORS: Record<HideoutArea, ImagePoint> = {
+  workshop: [260, 292],
+  gym: [640, 125],
+  living: [1050, 171],
+  water: [975, 366],
+  utilities: [516, 442],
+  security: [695, 641],
+};
+const COMPACT_MAP_WIDTH = 500;
+const NARROW_MAP_WIDTH = 260;
+// Compact maps move the labels outside the rooms; a leader line points back to the anchor.
+const COMPACT_AREA_LABELS: Record<HideoutArea, ImagePoint> = {
+  workshop: [198, 235],
+  gym: [500, -16],
+  living: [925, 156],
+  water: [940, 419],
+  utilities: [250, 542],
+  security: [717, 755],
+};
+const NARROW_EDGE_SPACING: Partial<Record<HideoutArea, number>> = { gym: -110, security: 110 };
+/** Maps narrower than this many CSS pixels use the compact label layout. */
+export const isCompactMapWidth = (width: number): boolean => width < COMPACT_MAP_WIDTH;
+/** The image-pixel position of an area label on a map of the given width. */
+export const areaLabelPosition = (area: HideoutArea, width: number): ImagePoint => {
+  if (!isCompactMapWidth(width)) return AREA_LABEL_ANCHORS[area];
+  const [x, y] = COMPACT_AREA_LABELS[area];
+  // On the smallest phones, stagger the two end labels outside the central rooms.
+  const stagger = width < NARROW_MAP_WIDTH ? (NARROW_EDGE_SPACING[area] ?? 0) : 0;
+  return [x, y + stagger];
+};
 export const HIDEOUT_PINS: Readonly<Partial<Record<string, HideoutPin>>> = {
   'air-filtering-unit': { area: 'water', x: 974, y: 286 },
   'bitcoin-farm': { area: 'utilities', x: 589, y: 355 },

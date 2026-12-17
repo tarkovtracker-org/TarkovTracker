@@ -78,25 +78,30 @@ interface SupabaseUserData {
   pve_data?: UserProgressData;
   [key: string]: unknown;
 }
+/** The message, details and hint of an error joined by spaces; missing parts are blank. */
+const errorText = (error: SupabaseErrorLike): string =>
+  `${error.message ?? ''} ${error.details ?? ''} ${error.hint ?? ''}`;
+/** Ordered by precedence: the first pattern that names a column wins. */
+const MISSING_COLUMN_PATTERNS = [
+  /could not find the ['"]([^'"]+)['"] column/i,
+  /column ['"]([^'"]+)['"] does not exist/i,
+  /column\s+([a-zA-Z0-9_]+)\s+does not exist/i,
+] as const;
 function getMissingColumnName(error: SupabaseErrorLike): string | null {
-  const combined = `${error.message ?? ''} ${error.details ?? ''} ${error.hint ?? ''}`;
-  const schemaCacheMatch = combined.match(/could not find the ['"]([^'"]+)['"] column/i);
-  if (schemaCacheMatch?.[1]) return schemaCacheMatch[1];
-  const quotedColumnMatch = combined.match(/column ['"]([^'"]+)['"] does not exist/i);
-  if (quotedColumnMatch?.[1]) return quotedColumnMatch[1];
-  const bareColumnMatch = combined.match(/column\s+([a-zA-Z0-9_]+)\s+does not exist/i);
-  if (bareColumnMatch?.[1]) return bareColumnMatch[1];
+  const combined = errorText(error);
+  for (const pattern of MISSING_COLUMN_PATTERNS) {
+    const column = combined.match(pattern)?.[1];
+    if (column) return column;
+  }
   return null;
 }
 function isMissingColumnError(error: SupabaseErrorLike): boolean {
   if (error.code === 'PGRST204') return true;
-  const combined =
-    `${error.message ?? ''} ${error.details ?? ''} ${error.hint ?? ''}`.toLowerCase();
+  const combined = errorText(error).toLowerCase();
   return combined.includes('column') && combined.includes('does not exist');
 }
 function isAbortRequestError(error: SupabaseErrorLike): boolean {
-  const combined =
-    `${error.message ?? ''} ${error.details ?? ''} ${error.hint ?? ''}`.toLowerCase();
+  const combined = errorText(error).toLowerCase();
   return (
     combined.includes('aborterror') ||
     combined.includes('aborted') ||

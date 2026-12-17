@@ -1,3 +1,4 @@
+import type { ChangelogBullet, ChangelogStats } from '@/types/changelog';
 export const cleanText = (value: string): string => {
   let text = value.replace(/(?:\s*\(#\d+\))+\s*$/, '');
   text = text.replace(/\s*\[[^\]]+\]\s*$/, '');
@@ -16,8 +17,8 @@ export const toSentence = (value: string): string => {
   }
   return text;
 };
-// Conventional commit types players can notice, with the leading verb the changelog page turns
-// into a badge (`app/pages/changelog.vue`).
+// Conventional commit types players can notice, with the leading verb that
+// `changelogBulletKind` turns into a changelog badge.
 const USER_FACING_VERBS: Readonly<Record<string, string>> = Object.freeze({
   feat: 'Added',
   fix: 'Fixed',
@@ -194,3 +195,20 @@ export const normalizeCommitMessage = (message: string | null | undefined): stri
   if (!conventional) return inferredBullet(firstLine);
   return conventionalBullet(String(conventional[1]), conventional[2], String(conventional[3]));
 };
+export const changelogBulletText = (bullet: ChangelogBullet): string =>
+  typeof bullet === 'string' ? bullet : bullet.text;
+export const changelogBulletStats = (bullet: ChangelogBullet): ChangelogStats | undefined =>
+  typeof bullet === 'string' ? undefined : bullet.stats;
+/** Newest first by ISO day; entries sharing a day keep their order. */
+export const sortByDateDesc = <T extends { date: string }>(items: readonly T[]): T[] =>
+  [...items].sort((a, b) => b.date.localeCompare(a.date));
+const CHANGELOG_BULLET_KINDS = ['added', 'fixed', 'improved', 'updated'] as const;
+export type ChangelogBulletKind = (typeof CHANGELOG_BULLET_KINDS)[number] | 'changed';
+/** Badge kind from the bullet's leading verb (case-insensitive prefix); anything else is a change. */
+export const changelogBulletKind = (text: string): ChangelogBulletKind => {
+  const lower = text.toLowerCase();
+  return CHANGELOG_BULLET_KINDS.find((kind) => lower.startsWith(kind)) ?? 'changed';
+};
+/** Bullet text shown next to its badge: drops a leading verb plus whitespace and one final period. */
+export const stripChangelogBulletVerb = (text: string): string =>
+  text.replace(/^(added|fixed|improved|updated)\s+/i, '').replace(/\.$/, '');

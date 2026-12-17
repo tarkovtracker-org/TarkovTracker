@@ -109,7 +109,7 @@
         </div>
       </section>
       <UAlert
-        v-if="isViewingSharedProfile && sharedProfileLoading"
+        v-if="showSharedProfileLoading"
         icon="i-mdi-loading"
         color="info"
         variant="soft"
@@ -173,82 +173,81 @@
           class="w-full"
           @update:model-value="onTabChange"
         />
-        <ProfileOverviewTab
-          v-if="selectedTabIndex === 0"
-          :timeline-highlight="modeTheme.timelineHighlight"
-          :story-highlight="modeTheme.storyHighlight"
-          :first-progress-label="firstProgressLabel"
-          :latest-progress-label="latestProgressLabel"
-          :recent-completed-tasks="recentCompletedTasks"
-          :timeline-events="timelineEvents"
-          :timeline-tone-classes="timelineToneClasses"
-          :story-paragraph="storyParagraph"
-          :next-milestone-copy="nextMilestoneCopy"
-          :total-tracked-actions="totalTrackedActions"
-          :achievement-rows="achievementRows"
-          :kappa-projection="kappaProjection"
-          :kappa-confidence-class="kappaConfidenceClass"
-          :kappa-confidence-label="kappaConfidenceLabel"
-          :completed-kappa-tasks="completedKappaTasks"
-          :total-kappa-tasks="totalKappaTasks"
-          :format-date="formatDate"
-          :format-date-time="formatDateTime"
-        />
-        <ProfileTasksTab
-          v-else-if="selectedTabIndex === 1"
-          :counted-tasks="countedTasks"
-          :is-task-successful="isTaskSuccessful"
-          :is-task-failed="isTaskFailed"
-          :is-task-locked="isTaskLocked"
-          :objective-completions="objectiveCompletions"
-        />
-        <ProfileHideoutTab
-          v-else-if="selectedTabIndex === 2"
-          :hideout-stations="profileHideoutStations"
-          :hideout-module-completion-state="hideoutModuleCompletionState"
-          :hideout-catalog-status="hideoutCatalogStatus"
-        />
-        <ProfileStorylineTab
-          v-else-if="selectedTabIndex === 3"
-          :chapters="profileChapters"
-          :story-chapter-completion-state="storyChapterCompletionState"
-          :story-objective-completion-state="storyObjectiveCompletionState"
-          :read-only="!isViewingCurrentMode"
-          :completed-objective-ids="storyCompletedObjectiveIds"
-          @toggle-chapter="handleStoryChapterToggle"
-          @toggle-objective="handleStoryObjectiveToggle"
-        />
-        <ProfileAchievementsTab
-          v-else
-          :key="selectedMode"
-          :mode="selectedMode"
-          :progress="modeData.achievements"
-          :inactive="isInactiveOwnMode"
-          :read-only="!isViewingCurrentMode"
-          @change="handleAchievementChange"
-        />
       </template>
+      <ProfileOverviewTab
+        v-if="visibleProfileTab === 'overview'"
+        :timeline-highlight="modeTheme.timelineHighlight"
+        :story-highlight="modeTheme.storyHighlight"
+        :first-progress-label="firstProgressLabel"
+        :latest-progress-label="latestProgressLabel"
+        :recent-completed-tasks="recentCompletedTasks"
+        :timeline-events="timelineEvents"
+        :timeline-tone-classes="timelineToneClasses"
+        :story-paragraph="storyParagraph"
+        :next-milestone-copy="nextMilestoneCopy"
+        :total-tracked-actions="totalTrackedActions"
+        :achievement-rows="achievementRows"
+        :kappa-projection="kappaProjection"
+        :kappa-confidence-class="kappaConfidenceClass"
+        :kappa-confidence-label="kappaConfidenceLabel"
+        :completed-kappa-tasks="completedKappaTasks"
+        :total-kappa-tasks="totalKappaTasks"
+        :format-date="formatDate"
+        :format-date-time="formatDateTime"
+      />
+      <ProfileTasksTab
+        v-else-if="visibleProfileTab === 'tasks'"
+        :counted-tasks="countedTasks"
+        :is-task-successful="isTaskSuccessful"
+        :is-task-failed="isTaskFailed"
+        :is-task-locked="isTaskLocked"
+        :objective-completions="objectiveCompletions"
+      />
+      <ProfileHideoutTab
+        v-else-if="visibleProfileTab === 'hideout'"
+        :hideout-stations="profileHideoutStations"
+        :hideout-module-completion-state="hideoutModuleCompletionState"
+        :hideout-catalog-status="hideoutCatalogStatus"
+      />
+      <ProfileStorylineTab
+        v-else-if="visibleProfileTab === 'storyline'"
+        :chapters="profileChapters"
+        :story-chapter-completion-state="storyChapterCompletionState"
+        :story-objective-completion-state="storyObjectiveCompletionState"
+        :read-only="!isViewingCurrentMode"
+        :completed-objective-ids="storyCompletedObjectiveIds"
+        @toggle-chapter="handleStoryChapterToggle"
+        @toggle-objective="handleStoryObjectiveToggle"
+      />
+      <ProfileAchievementsTab
+        v-else-if="visibleProfileTab === 'achievements'"
+        :key="selectedMode"
+        :mode="selectedMode"
+        :progress="modeData.achievements"
+        :inactive="isInactiveOwnMode"
+        :read-only="!isViewingCurrentMode"
+        @change="handleAchievementChange"
+      />
     </div>
   </div>
 </template>
 <script setup lang="ts">
   import { computeInvalidProgress } from '@tarkovtracker/progress-contracts/progressInvalidation';
   import GameModeBadge from '@/components/GameModeBadge.vue';
-  import {
-    computeConfidence,
-    computeCriticalPathFloor,
-    dampenPace,
-  } from '@/features/profile/kappaProjectionHelpers';
+  import { computeCriticalPathFloor } from '@/features/profile/kappaProjectionHelpers';
   import ProfileAchievementsTab from '@/features/profile/ProfileAchievementsTab.vue';
   import ProfileHideoutTab from '@/features/profile/ProfileHideoutTab.vue';
   import ProfileOverviewTab from '@/features/profile/ProfileOverviewTab.vue';
   import {
     DAY_MS,
+    buildKappaProjection,
     countDaysInclusive,
+    kappaEtaSnapshotLine,
     normalizeMode,
     normalizeSharedProgressData,
     normalizeTimestamp,
     normalizeUserId,
+    sharedProfileStatusCode,
   } from '@/features/profile/profileProgressionHelpers';
   import ProfileSharingActions from '@/features/profile/ProfileSharingActions.vue';
   import {
@@ -258,6 +257,12 @@
   import ProfileStorylineTab from '@/features/profile/ProfileStorylineTab.vue';
   import ProfileSupporterBadge from '@/features/profile/ProfileSupporterBadge.vue';
   import ProfileTasksTab from '@/features/profile/ProfileTasksTab.vue';
+  import {
+    buildHideoutModuleLabelById,
+    buildHideoutPartLabelById,
+    buildObjectiveMetaById,
+    buildTimelineEvents,
+  } from '@/features/profile/profileTimeline';
   import { useProfileTaskMetadata } from '@/features/profile/useProfileTaskMetadata';
   import { buildTaskEvaluations } from '@/stores/taskAvailability';
   import { useMetadataStore } from '@/stores/useMetadata';
@@ -300,8 +305,10 @@
   } from '@/features/profile/profileTypes';
   import type { UserProgressData } from '@/stores/progressState';
   import type { Task } from '@/types/tarkov';
-  const MIN_ESTIMATE_SAMPLE = 3;
   const TIMELINE_LIMIT = 12;
+  /** Panels in tab order; any later tab index shows the achievements panel. */
+  const PROFILE_TAB_PANELS = ['overview', 'tasks', 'hideout', 'storyline'] as const;
+  type ProfileTabPanel = (typeof PROFILE_TAB_PANELS)[number] | 'achievements';
   const DEFAULT_PROGRESS_DATA: UserProgressData = {
     displayName: null,
     hideoutModules: {},
@@ -317,6 +324,8 @@
     storyChapters: {},
   };
   type StatTone = 'info' | 'primary' | 'success' | 'warning';
+  /** `default` asks the server for the profile's default public mode. */
+  type SharedProfileMode = GameMode | 'default';
   interface SharedProfileResponse {
     data: unknown;
     gameEdition: number | null;
@@ -623,14 +632,47 @@
     }
     return t('page.profile.shared_load_failed', 'Failed to load shared profile.');
   };
-  const loadSharedProfile = async (userId: string, mode: GameMode | 'default') => {
-    const requestId = ++sharedProfileRequestId;
-    sharedProfileLoading.value = true;
+  const resetSharedProfileState = (loading: boolean) => {
+    sharedProfileLoading.value = loading;
     sharedProfilePublic.value = false;
     sharedProfileError.value = null;
     sharedProfileData.value = null;
     sharedSupporterBadge.value = null;
     sharedProfileEdition.value = null;
+  };
+  /** Starts a shared-profile load; the returned guard runs an action only while it is the latest. */
+  const startSharedProfileRequest = () => {
+    const requestId = ++sharedProfileRequestId;
+    resetSharedProfileState(true);
+    return (action: () => void) => {
+      if (requestId === sharedProfileRequestId) action();
+    };
+  };
+  const applySharedProfileResponse = (response: SharedProfileResponse, mode: SharedProfileMode) => {
+    sharedProfileOwner.value = response.visibility === 'owner';
+    sharedPublicModes.value = response.publicModes;
+    sharedProfileData.value = normalizeSharedProgressData(response.data, DEFAULT_PROGRESS_DATA);
+    sharedSupporterBadge.value = normalizeProfileSupporterBadge(response.supporterBadge);
+    sharedProfilePublic.value = response.visibility === 'public' || response.profilePublic === true;
+    if (mode === 'default') selectedMode.value = response.mode;
+    sharedProfileEdition.value =
+      typeof response.gameEdition === 'number' ? response.gameEdition : 1;
+  };
+  const failSharedProfileLoad = (error: unknown, userId: string, mode: SharedProfileMode) => {
+    const statusCode = sharedProfileStatusCode(error);
+    sharedProfileError.value = sharedProfileErrorMessage(statusCode);
+    logger.warn('[Profile] Shared profile request failed:', {
+      error,
+      mode,
+      statusCode,
+      userId,
+    });
+  };
+  const finishSharedProfileLoad = () => {
+    sharedProfileLoading.value = false;
+  };
+  const loadSharedProfile = async (userId: string, mode: SharedProfileMode) => {
+    const whenCurrent = startSharedProfileRequest();
     try {
       const authHeader = await getAuthHeader(userId);
       const response = await $fetch<SharedProfileResponse>(`/api/profile/${userId}/${mode}`, {
@@ -639,37 +681,11 @@
           ...(authHeader ? { Authorization: authHeader } : {}),
         },
       });
-      if (requestId !== sharedProfileRequestId) {
-        return;
-      }
-      sharedProfileOwner.value = response.visibility === 'owner';
-      sharedPublicModes.value = response.publicModes;
-      sharedProfileData.value = normalizeSharedProgressData(response.data, DEFAULT_PROGRESS_DATA);
-      sharedSupporterBadge.value = normalizeProfileSupporterBadge(response.supporterBadge);
-      sharedProfilePublic.value =
-        response.visibility === 'public' || response.profilePublic === true;
-      if (mode === 'default') selectedMode.value = response.mode;
-      sharedProfileEdition.value =
-        typeof response.gameEdition === 'number' ? response.gameEdition : 1;
+      whenCurrent(() => applySharedProfileResponse(response, mode));
     } catch (error) {
-      if (requestId !== sharedProfileRequestId) {
-        return;
-      }
-      const statusCode =
-        (error as { statusCode?: number }).statusCode ??
-        (error as { status?: number }).status ??
-        (error as { response?: { status?: number } }).response?.status;
-      sharedProfileError.value = sharedProfileErrorMessage(statusCode);
-      logger.warn('[Profile] Shared profile request failed:', {
-        error,
-        mode,
-        statusCode,
-        userId,
-      });
+      whenCurrent(() => failSharedProfileLoad(error, userId, mode));
     } finally {
-      if (requestId === sharedProfileRequestId) {
-        sharedProfileLoading.value = false;
-      }
+      whenCurrent(finishSharedProfileLoad);
     }
   };
   const sharedMode = computed(() =>
@@ -684,12 +700,7 @@
       }
       if (!nextSharedUserId) {
         sharedProfileRequestId += 1;
-        sharedProfileLoading.value = false;
-        sharedProfilePublic.value = false;
-        sharedProfileError.value = null;
-        sharedProfileData.value = null;
-        sharedSupporterBadge.value = null;
-        sharedProfileEdition.value = null;
+        resetSharedProfileState(false);
         return;
       }
       void loadSharedProfile(nextSharedUserId, nextMode);
@@ -716,6 +727,9 @@
     }
     return sharedProfileData.value !== null;
   });
+  const showSharedProfileLoading = computed(
+    () => isViewingSharedProfile.value && sharedProfileLoading.value
+  );
   const modeTheme = computed(() => MODE_THEMES[selectedMode.value]);
   const modeLabel = computed(() => {
     if (selectedMode.value === GAME_MODES.PVE) return t('common.pve', 'PvE');
@@ -913,28 +927,7 @@
     }, 0)
   );
   const remainingTasks = computed(() => Math.max(totalTasks.value - completedTasks.value, 0));
-  const objectiveMetaById = computed(() => {
-    const lookup = new Map<
-      string,
-      {
-        description: string;
-        taskName: string;
-      }
-    >();
-    for (const task of countedTasks.value) {
-      const taskName = task.name || t('common.task', 'Task');
-      for (const objective of task.objectives ?? []) {
-        if (!objective?.id) {
-          continue;
-        }
-        lookup.set(objective.id, {
-          description: objective.description || t('common.objective', 'Objective'),
-          taskName,
-        });
-      }
-    }
-    return lookup;
-  });
+  const objectiveMetaById = computed(() => buildObjectiveMetaById(countedTasks.value, t));
   const totalObjectives = computed(() => objectiveMetaById.value.size);
   const completedObjectives = computed(() => {
     let count = 0;
@@ -945,19 +938,9 @@
     }
     return count;
   });
-  const hideoutModuleLabelById = computed(() => {
-    const lookup = new Map<string, string>();
-    for (const station of profileHideoutStations.value ?? []) {
-      const stationName = station.name || t('common.hideout', 'Hideout');
-      for (const level of station.levels ?? []) {
-        if (!level?.id) {
-          continue;
-        }
-        lookup.set(level.id, `${stationName} Lv.${level.level}`);
-      }
-    }
-    return lookup;
-  });
+  const hideoutModuleLabelById = computed(() =>
+    buildHideoutModuleLabelById(profileHideoutStations.value, t)
+  );
   const totalHideoutModules = computed(() => hideoutModuleLabelById.value.size);
   const hideoutModuleCompletionState = computed<Record<string, boolean>>(() => {
     const editionData = effectiveEditions.value.find(
@@ -1075,20 +1058,9 @@
     }
     return count;
   });
-  const hideoutPartLabelById = computed(() => {
-    const lookup = new Map<string, string>();
-    for (const requirement of profileHideoutRequirements.value) {
-      if (!requirement.id || lookup.has(requirement.id)) {
-        continue;
-      }
-      const itemName =
-        requirement.item?.name ||
-        requirement.item?.shortName ||
-        t('page.profile.hideout_item_fallback', 'Hideout item');
-      lookup.set(requirement.id, itemName);
-    }
-    return lookup;
-  });
+  const hideoutPartLabelById = computed(() =>
+    buildHideoutPartLabelById(profileHideoutRequirements.value, t)
+  );
   const completedHideoutParts = computed(() =>
     Object.values(hideoutPartCompletions.value).reduce((count, part) => {
       if (part?.complete === true) {
@@ -1150,104 +1122,21 @@
   const hideoutCompletionPct = computed(() =>
     calculatePercentageNum(completedHideoutModules.value, totalHideoutModules.value)
   );
-  const timelineAllEvents = computed<TimelineEvent[]>(() => {
-    const events: TimelineEvent[] = [];
-    for (const task of relevantTasks.value) {
-      const completion = taskCompletions.value[task.id] as RawTaskCompletion;
-      if (!completion || typeof completion === 'boolean') {
-        continue;
-      }
-      const timestamp = normalizeTimestamp(completion.timestamp);
-      if (!timestamp) {
-        continue;
-      }
-      const flags = getCompletionFlags(completion);
-      if (flags.complete && !flags.failed) {
-        events.push({
-          key: `task:${task.id}`,
-          icon: 'i-mdi-checkbox-marked-circle-outline',
-          subtitle: task.trader?.name || t('page.profile.timeline_task', 'Task completion'),
-          timestamp,
-          title: task.name || t('common.task', 'Task'),
-          tone: 'success',
-        });
-        continue;
-      }
-      if (flags.failed) {
-        events.push({
-          key: `task-failed:${task.id}`,
-          icon: 'i-mdi-close-circle-outline',
-          subtitle: t('page.profile.timeline_failed', 'Task branch failed'),
-          timestamp,
-          title: task.name || t('common.task', 'Task'),
-          tone: 'error',
-        });
-      }
-    }
-    for (const [objectiveId, objective] of Object.entries(objectiveCompletions.value)) {
-      if (!objective?.complete) {
-        continue;
-      }
-      const timestamp = normalizeTimestamp(objective.timestamp);
-      if (!timestamp) {
-        continue;
-      }
-      const meta = objectiveMetaById.value.get(objectiveId);
-      if (!meta) {
-        continue;
-      }
-      events.push({
-        key: `objective:${objectiveId}`,
-        icon: 'i-mdi-bullseye-arrow',
-        subtitle: meta.taskName,
-        timestamp,
-        title: meta.description,
-        tone: 'info',
-      });
-    }
-    for (const [moduleId, moduleProgress] of Object.entries(hideoutModuleCompletions.value)) {
-      if (!moduleProgress?.complete) {
-        continue;
-      }
-      const timestamp = normalizeTimestamp(moduleProgress.timestamp);
-      if (!timestamp) {
-        continue;
-      }
-      const moduleLabel =
-        hideoutModuleLabelById.value.get(moduleId) ||
-        t('page.profile.hideout_module_fallback', 'Hideout upgrade');
-      events.push({
-        key: `hideout-module:${moduleId}`,
-        icon: 'i-mdi-home-city-outline',
-        subtitle: t('page.profile.timeline_hideout', 'Hideout module completed'),
-        timestamp,
-        title: moduleLabel,
-        tone: 'primary',
-      });
-    }
-    for (const [partId, partProgress] of Object.entries(hideoutPartCompletions.value)) {
-      if (!partProgress?.complete) {
-        continue;
-      }
-      const timestamp = normalizeTimestamp(partProgress.timestamp);
-      if (!timestamp) {
-        continue;
-      }
-      const partLabel =
-        hideoutPartLabelById.value.get(partId) ||
-        t('page.profile.hideout_item_fallback', 'Hideout item');
-      events.push({
-        key: `hideout-part:${partId}`,
-        icon: 'i-mdi-hammer-screwdriver',
-        subtitle: t('page.profile.timeline_hideout_item', 'Hideout materials delivered'),
-        timestamp,
-        title: partLabel,
-        tone: 'primary',
-      });
-    }
-    events.sort((a, b) => b.timestamp - a.timestamp);
-    return events;
-  });
+  const timelineAllEvents = computed<TimelineEvent[]>(() =>
+    buildTimelineEvents(
+      {
+        tasks: relevantTasks.value,
+        taskCompletions: taskCompletions.value,
+        objectiveCompletions: objectiveCompletions.value,
+        objectiveMetaById: objectiveMetaById.value,
+        hideoutModuleCompletions: hideoutModuleCompletions.value,
+        hideoutModuleLabelById: hideoutModuleLabelById.value,
+        hideoutPartCompletions: hideoutPartCompletions.value,
+        hideoutPartLabelById: hideoutPartLabelById.value,
+      },
+      t
+    )
+  );
   const timelineEvents = computed(() => timelineAllEvents.value.slice(0, TIMELINE_LIMIT));
   const firstProgressTimestamp = computed(() => {
     if (!timelineAllEvents.value.length) {
@@ -1318,128 +1207,28 @@
     }
     return timestamps;
   });
-  const kappaProjection = computed<KappaProjection>(() => {
-    const total = totalKappaTasks.value;
-    const completed = completedKappaTasks.value;
-    if (total <= 0) {
-      return {
-        confidence: null,
-        daysRemaining: null,
-        detail: t('page.profile.kappa_unknown_detail', 'No Kappa tasks detected for this profile.'),
-        etaTimestamp: null,
-        headline: t('page.profile.kappa_unknown', 'Kappa timeline unavailable'),
-        state: 'unknown',
-      };
-    }
-    if (completed >= total) {
-      const timestamps = completedKappaTaskTimestamps.value;
-      if (timestamps.length >= 2) {
-        const minTimestamp = Math.min(...timestamps);
-        const maxTimestamp = Math.max(...timestamps);
-        const days = countDaysInclusive(minTimestamp, maxTimestamp);
-        return {
-          confidence: 'high',
-          daysRemaining: 0,
-          detail: t('page.profile.kappa_done_detail', {
-            days: formatNumber(days),
-            total: formatNumber(total),
-          }),
-          etaTimestamp: maxTimestamp,
-          headline: t('page.profile.kappa_done', 'Kappa complete in this mode'),
-          state: 'completed',
-        };
-      }
-      return {
-        confidence: 'high',
-        daysRemaining: 0,
-        detail: t(
-          'page.profile.kappa_done_detail_simple',
-          'All Kappa tasks are complete in this profile.'
-        ),
-        etaTimestamp: null,
-        headline: t('page.profile.kappa_done', 'Kappa complete in this mode'),
-        state: 'completed',
-      };
-    }
-    const remaining = total - completed;
-    let sampleCount = 0;
-    let sampleDays = 0;
-    if (completedKappaTaskTimestamps.value.length >= MIN_ESTIMATE_SAMPLE) {
-      sampleCount = completedKappaTaskTimestamps.value.length;
-      const first = Math.min(...completedKappaTaskTimestamps.value);
-      const last = Math.max(...completedKappaTaskTimestamps.value);
-      sampleDays = countDaysInclusive(first, last);
-    } else if (
-      completedTaskTimestamps.value.length >= MIN_ESTIMATE_SAMPLE &&
-      firstProgressTimestamp.value
-    ) {
-      sampleCount = completedTaskTimestamps.value.length;
-      sampleDays = countDaysInclusive(firstProgressTimestamp.value, Date.now());
-    }
-    if (sampleCount < MIN_ESTIMATE_SAMPLE || sampleDays <= 0) {
-      return {
-        confidence: null,
-        daysRemaining: null,
-        detail: t(
-          'page.profile.kappa_insufficient_detail',
-          'Complete more timestamped tasks to generate an ETA.'
-        ),
-        etaTimestamp: null,
-        headline: t('page.profile.kappa_insufficient', 'Kappa ETA needs more history'),
-        state: 'unknown',
-      };
-    }
-    const rawPacePerDay = sampleCount / sampleDays;
-    if (!Number.isFinite(rawPacePerDay) || rawPacePerDay <= 0) {
-      return {
-        confidence: null,
-        daysRemaining: null,
-        detail: t(
-          'page.profile.kappa_pace_unavailable',
-          'Not enough pace data to estimate completion.'
-        ),
-        etaTimestamp: null,
-        headline: t('page.profile.kappa_insufficient', 'Kappa ETA needs more history'),
-        state: 'unknown',
-      };
-    }
-    const pacePerDay = dampenPace(rawPacePerDay, sampleDays);
-    const paceBasedDays = Math.max(1, Math.ceil(remaining / pacePerDay));
-    const remainingKappaTasks = countedTasks.value.filter(
-      (task) => task.kappaRequired === true && !isTaskSuccessful(task.id)
-    );
-    const { floor: criticalPathFloor } = computeCriticalPathFloor(
-      remainingKappaTasks,
+  const kappaCriticalPathFloor = () =>
+    computeCriticalPathFloor(
+      countedTasks.value.filter(
+        (task) => task.kappaRequired === true && !isTaskSuccessful(task.id)
+      ),
       allTasksById.value,
       completedTaskIdSet.value,
       profileLevel.value
-    );
-    const floorActive = criticalPathFloor > paceBasedDays;
-    const daysRemaining = Math.max(paceBasedDays, criticalPathFloor);
-    const etaTimestamp = Date.now() + daysRemaining * DAY_MS;
-    const confidence = computeConfidence(sampleCount, sampleDays);
-    let detail = t('page.profile.kappa_projected_detail', {
-      sample_count: formatNumber(sampleCount),
-      sample_days: formatNumber(sampleDays),
-    });
-    if (floorActive) {
-      detail +=
-        ' ' +
-        t('page.profile.kappa_floor_note', {
-          critical_path_floor: formatNumber(criticalPathFloor),
-        });
-    }
-    return {
-      confidence,
-      daysRemaining,
-      detail,
-      etaTimestamp,
-      headline: t('page.profile.kappa_projected_headline', {
-        days_remaining: formatNumber(daysRemaining),
-      }),
-      state: 'projected',
-    };
-  });
+    ).floor;
+  const kappaProjection = computed<KappaProjection>(() =>
+    buildKappaProjection(
+      {
+        total: totalKappaTasks.value,
+        completed: completedKappaTasks.value,
+        completedKappaTimestamps: completedKappaTaskTimestamps.value,
+        completedTaskTimestamps: completedTaskTimestamps.value,
+        firstProgressTimestamp: firstProgressTimestamp.value,
+        criticalPathFloor: kappaCriticalPathFloor,
+      },
+      { t, formatNumber }
+    )
+  );
   const kappaConfidenceLabel = computed(() => {
     if (kappaProjection.value.confidence === 'high') {
       return t('page.profile.confidence_high', 'High confidence');
@@ -1596,11 +1385,7 @@
         : []),
       `Kappa: ${formatNumber(completedKappaTasks.value)}/${formatNumber(totalKappaTasks.value)}`,
       `Lightkeeper: ${formatNumber(completedLightkeeperTasks.value)}/${formatNumber(totalLightkeeperTasks.value)}`,
-      kappaProjection.value.state === 'projected' && kappaProjection.value.daysRemaining
-        ? `Kappa ETA: ~${formatNumber(kappaProjection.value.daysRemaining)} days (${formatDate(kappaProjection.value.etaTimestamp)})`
-        : kappaProjection.value.state === 'completed'
-          ? 'Kappa ETA: Complete'
-          : 'Kappa ETA: Insufficient history',
+      kappaEtaSnapshotLine(kappaProjection.value, formatNumber, formatDate),
       ...(canShareProfile.value ? [`Profile link: ${shareUrl.value}`] : []),
     ];
     return lines.join('\n');
@@ -1713,6 +1498,11 @@
     if (isViewingCurrentMode.value) tarkovStore.setAchievement(id, complete);
   };
   const selectedTabIndex = ref(0);
+  /** The panel below the tabs, or null while a shared profile cannot render. */
+  const visibleProfileTab = computed<ProfileTabPanel | null>(() => {
+    if (!canRenderProfileContent.value) return null;
+    return PROFILE_TAB_PANELS[selectedTabIndex.value] ?? 'achievements';
+  });
   const profileTabItems = computed(() => [
     {
       label: t('common.overview', 'Overview'),

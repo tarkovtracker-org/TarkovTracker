@@ -154,3 +154,75 @@ describe('EftLogDropzone', () => {
     wrapper.unmount();
   });
 });
+describe('EftLogDropzone folder drops', () => {
+  const mountDropzone = () =>
+    shallowMount(EftLogDropzone, {
+      global: { mocks: { $t: (key: string) => key }, stubs: { UButton: true } },
+    });
+  const fileEntry = (name: string, file: File, fullPath?: string) => ({
+    isFile: true,
+    isDirectory: false,
+    name,
+    fullPath,
+    file: (resolve: (result: File) => void) => resolve(file),
+  });
+  const folderEntry = (name: string, batches: unknown[][]) => {
+    let reads = 0;
+    return {
+      isFile: false,
+      isDirectory: true,
+      name,
+      createReader: () => ({
+        readEntries: (resolve: (entries: unknown[]) => void) => resolve(batches[reads++] ?? []),
+      }),
+      reads: () => reads,
+    };
+  };
+  const drop = async (wrapper: ReturnType<typeof mountDropzone>, entry: unknown) => {
+    await wrapper.trigger('drop', { dataTransfer: { items: [{ webkitGetAsEntry: () => entry }] } });
+    await flushPromises();
+  };
+  it('reads every batch of a dropped folder, including nested folders', async () => {
+    const files = ['a', 'b', 'c'].map((name) => new File([name], `${name}.log`));
+    const nested = folderEntry('sub', [[fileEntry('c.log', files[2]!)]]);
+    const root = folderEntry('Logs', [
+      [fileEntry('a.log', files[0]!)],
+      [fileEntry('b.log', files[1]!, '/Logs/b.log'), nested],
+    ]);
+    const wrapper = mountDropzone();
+    await drop(wrapper, root);
+    expect(wrapper.emitted('selectFiles')).toEqual([[files]]);
+    expect(files.map((file) => file.webkitRelativePath)).toEqual([
+      'Logs/a.log',
+      'Logs/b.log',
+      'Logs/sub/c.log',
+    ]);
+    expect(root.reads()).toBe(3);
+    expect(nested.reads()).toBe(2);
+    wrapper.unmount();
+  });
+  it('selects nothing from a folder that cannot list its contents', async () => {
+    const wrapper = mountDropzone();
+    await drop(wrapper, { isFile: false, isDirectory: true, name: 'Logs' });
+    expect(wrapper.emitted('selectFiles')).toBeUndefined();
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+    wrapper.unmount();
+  });
+  it('reports a folder whose listing fails', async () => {
+    const wrapper = mountDropzone();
+    await drop(wrapper, {
+      isFile: false,
+      isDirectory: true,
+      name: 'Logs',
+      createReader: () => ({
+        readEntries: (_resolve: unknown, reject: (error: Error) => void) =>
+          reject(new Error('denied')),
+      }),
+    });
+    expect(wrapper.emitted('selectFiles')).toBeUndefined();
+    expect(wrapper.get('[role="alert"]').text()).toBe(
+      'settings.log_import.errors.drop_read_failed'
+    );
+    wrapper.unmount();
+  });
+});

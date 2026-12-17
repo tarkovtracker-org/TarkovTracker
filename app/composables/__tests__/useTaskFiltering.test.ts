@@ -984,6 +984,71 @@ describe('useTaskFiltering', () => {
     });
   });
 });
+describe('useTaskFiltering filter stages', () => {
+  const ids = (results: Task[]) => results.map((task) => task.id);
+  const mergedMaps = [{ id: 'map-1', mergedIds: ['map-1'] }];
+  it('lists a task as locked only while it is not unlocked, finished, or invalid', async () => {
+    const { taskFiltering, tasks, progressStore } = await setup();
+    delete progressStore.unlockedTasks['task-non-raid'];
+    delete progressStore.unlockedTasks['task-trader'];
+    expect(ids(taskFiltering.filterTasksForUser(tasks, 'locked', 'self'))).toEqual([
+      'task-locked',
+      'task-non-raid',
+    ]);
+  });
+  it('lets an explicit global-task override win over the saved preference', async () => {
+    const { taskFiltering, tasks, preferencesStore } = await setup();
+    preferencesStore.getHideGlobalTasks = true;
+    expect(
+      ids(
+        taskFiltering.filterTasksByMap(tasks, 'map-1', mergedMaps, {
+          hideGlobalTasksOverride: false,
+        })
+      )
+    ).toEqual(['task-map', 'task-global']);
+    preferencesStore.getHideGlobalTasks = false;
+    expect(
+      ids(
+        taskFiltering.filterTasksByMap(tasks, 'map-1', mergedMaps, {
+          hideGlobalTasksOverride: true,
+        })
+      )
+    ).toEqual(['task-map']);
+  });
+  it('checks map completion for the current user when no view is given', async () => {
+    const { taskFiltering, tasks, preferencesStore, progressStore } = await setup();
+    preferencesStore.getHideGlobalTasks = true;
+    const hideComplete = { hideMapObjectiveCompleteTasks: true };
+    progressStore.objectiveCompletions['obj-map'] = { self: true, mate: false };
+    expect(taskFiltering.filterTasksByMap(tasks, 'map-1', mergedMaps, hideComplete)).toEqual([]);
+    progressStore.objectiveCompletions['obj-map'] = { self: false, mate: true };
+    expect(ids(taskFiltering.filterTasksByMap(tasks, 'map-1', mergedMaps, hideComplete))).toEqual([
+      'task-map',
+    ]);
+  });
+  it('applies the team-shared filter only to the whole team view', async () => {
+    const { taskFiltering, preferencesStore, progressStore } = await setup();
+    preferencesStore.getTaskSharedByAllOnly = true;
+    progressStore.visibleTeamStores = { self: {}, mate: {} };
+    progressStore.playerFaction = { self: 'USEC', mate: 'USEC' };
+    progressStore.unlockedTasks['task-map'] = { self: true, mate: true };
+    progressStore.unlockedTasks['task-global'] = { self: true, mate: false };
+    const options: TaskFilterAndSortOptions = {
+      primaryView: 'all',
+      secondaryView: 'available',
+      userView: 'all',
+      mapView: 'all',
+      traderView: 'all',
+      mergedMaps: [],
+      sortMode: 'none',
+      sortDirection: 'asc',
+    };
+    await taskFiltering.updateVisibleTasks(options, false);
+    expect(ids(taskFiltering.visibleTasks.value)).toEqual(['task-map']);
+    await taskFiltering.updateVisibleTasks({ ...options, userView: 'self' }, false);
+    expect(ids(taskFiltering.visibleTasks.value)).toContain('task-global');
+  });
+});
 it('handles absent team snapshots and recovers deterministic sorting without trader metadata', async () => {
   const { taskFiltering, metadataStore, progressStore } = await setup();
   Object.assign(metadataStore, { traders: undefined });

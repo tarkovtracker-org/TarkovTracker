@@ -1,3 +1,8 @@
+import {
+  findObjectiveMapInfo,
+  hasObjectiveCoordinates,
+  hasObjectiveGpsPoint,
+} from '@/features/maps/utils/mapLocations';
 import { useMetadataStore } from '@/stores/useMetadata';
 import type { TaskObjective } from '@/types/tarkov';
 const NON_LOCATION_OBJECTIVE_TYPES = new Set([
@@ -11,16 +16,19 @@ const NON_LOCATION_OBJECTIVE_TYPES = new Set([
   'experience',
   'buildWeapon',
 ]);
-interface ObjectiveWithLocation extends TaskObjective {
-  zones?: Array<{
-    map?: { id: string };
-    outline?: Array<{ x: number; y: number; z: number }>;
-    position?: { x: number; y: number; z: number };
-  }>;
-  possibleLocations?: Array<{
-    map?: { id: string };
-    positions?: Array<{ x: number; y: number; z: number }>;
-  }>;
+/** Hand-ins and level, standing, skill or build requirements never have a place on a map. */
+const isOffMapObjective = ({ type }: TaskObjective): boolean =>
+  type !== undefined && NON_LOCATION_OBJECTIVE_TYPES.has(type);
+/** An objective listed on a map can still jump to its GPS point from the metadata store. */
+function hasGpsFallback(target: TaskObjective, objective: TaskObjective): boolean {
+  const taskId = target.taskId ?? objective.taskId;
+  if (!taskId) return false;
+  const metadataStore = useMetadataStore();
+  const listed = { id: objective.id, taskId };
+  return (
+    findObjectiveMapInfo(metadataStore.objectiveMaps, listed) !== undefined &&
+    hasObjectiveGpsPoint(metadataStore.objectiveGPS, listed)
+  );
 }
 /**
  * Checks if an objective has actionable map location data.
@@ -39,31 +47,7 @@ export function objectiveHasMapLocation(
   objective: TaskObjective,
   fullObjective?: TaskObjective
 ): boolean {
-  const target: ObjectiveWithLocation = fullObjective ?? objective;
-  if (target.type && NON_LOCATION_OBJECTIVE_TYPES.has(target.type)) {
-    return false;
-  }
-  // Check for zones with actual outline coordinates
-  const hasZonesWithOutlines =
-    Array.isArray(target.zones) &&
-    target.zones.some((zone) => Array.isArray(zone?.outline) && zone.outline.length > 0);
-  // Check for possibleLocations with actual position coordinates
-  const hasLocationsWithPositions =
-    Array.isArray(target.possibleLocations) &&
-    target.possibleLocations.some(
-      (loc) => Array.isArray(loc?.positions) && loc.positions.length > 0
-    );
-  if (hasZonesWithOutlines || hasLocationsWithPositions) {
-    return true;
-  }
-  // Check GPS fallback from metadata store
-  const taskId = target.taskId ?? objective.taskId;
-  if (!taskId) return false;
-  const metadataStore = useMetadataStore();
-  const objectiveMaps = metadataStore.objectiveMaps?.[taskId] ?? [];
-  const objectiveGps = metadataStore.objectiveGPS?.[taskId] ?? [];
-  const isOnAnyMap = objectiveMaps.some((mapInfo) => mapInfo.objectiveID === objective.id);
-  const gpsInfo = objectiveGps.find((gps) => gps.objectiveID === objective.id);
-  const hasGpsCoordinates = !!gpsInfo && (gpsInfo.x !== undefined || gpsInfo.y !== undefined);
-  return isOnAnyMap && hasGpsCoordinates;
+  const target = fullObjective ?? objective;
+  if (isOffMapObjective(target)) return false;
+  return hasObjectiveCoordinates(target) || hasGpsFallback(target, objective);
 }

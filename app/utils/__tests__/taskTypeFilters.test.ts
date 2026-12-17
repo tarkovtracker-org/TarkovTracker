@@ -168,6 +168,48 @@ describe('filterTasksByTypeSettings', () => {
       expect(result.map((t) => t.id)).toEqual(['both']);
     });
   });
+  describe('type selection matrix', () => {
+    const tasks = [
+      createBaseTask({ id: 'regular' }),
+      createBaseTask({ id: 'regular-false', kappaRequired: false, lightkeeperRequired: false }),
+      createBaseTask({ id: 'kappa', kappaRequired: true }),
+      createBaseTask({ id: 'lightkeeper', lightkeeperRequired: true }),
+      createBaseTask({ id: 'both', kappaRequired: true, lightkeeperRequired: true }),
+    ];
+    it.each([
+      [false, false, false, ['regular', 'regular-false', 'kappa', 'lightkeeper', 'both']],
+      [true, false, false, ['kappa', 'both']],
+      [false, true, false, ['lightkeeper', 'both']],
+      [false, false, true, ['regular', 'regular-false']],
+      [true, true, false, ['kappa', 'lightkeeper', 'both']],
+      [true, false, true, ['regular', 'regular-false', 'kappa', 'both']],
+      [false, true, true, ['regular', 'regular-false', 'lightkeeper', 'both']],
+      [true, true, true, ['regular', 'regular-false', 'kappa', 'lightkeeper', 'both']],
+    ])(
+      'kappa=%s lightkeeper=%s regular=%s keeps the matching types in order',
+      (showKappa, showLightkeeper, showNonSpecial, expected) => {
+        const options = createOptions({ showKappa, showLightkeeper, showNonSpecial });
+        expect(filterTasksByTypeSettings(tasks, options).map((t) => t.id)).toEqual(expected);
+      }
+    );
+    it('applies edition and prestige scope before any type selection', () => {
+      const options = createOptions({
+        showKappa: true,
+        showLightkeeper: false,
+        showNonSpecial: false,
+        userPrestigeLevel: 2,
+        prestigeTaskMap: new Map([
+          ['kappa', 1],
+          ['both', 2],
+        ]),
+        excludedTaskIds: new Set(['lightkeeper']),
+      });
+      expect(filterTasksByTypeSettings(tasks, options).map((t) => t.id)).toEqual(['both']);
+      expect(
+        filterTasksByTypeSettings(tasks, { ...options, showKappa: false }).map((t) => t.id)
+      ).toEqual(['regular', 'regular-false', 'both']);
+    });
+  });
 });
 describe('buildTaskTypeFilterOptions', () => {
   const createPreferencesStore = (overrides = {}) => ({

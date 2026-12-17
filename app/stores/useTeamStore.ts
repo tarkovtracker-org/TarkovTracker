@@ -9,6 +9,19 @@ import { useSafeToast } from '@/composables/useSafeToast';
 import { actions, defaultState, getters, type UserState } from '@/stores/progressState';
 import { replayProgressMetadataMigration } from '@/stores/tarkov/metadataStoreBridge';
 import { taskAliasesForMode } from '@/stores/tarkov/taskIdentityProgress';
+import {
+  canShareMembersRead,
+  departedTeammateIds,
+  isActiveSeasonProgressEvent,
+  isTrackedTeammate,
+  localMemberProfile,
+  localProfileMatches,
+  shouldThrottleMembersRefresh,
+  signedInUserId,
+  teammateIdsFor,
+  teammateProfileAcceptsMode,
+  type LocalProgressSnapshot,
+} from '@/stores/team/membership';
 import { useMetadataStore } from '@/stores/useMetadata';
 import { getTeamIdFromState, useSystemStoreWithSupabase } from '@/stores/useSystemStore';
 import { useTarkovStore } from '@/stores/useTarkov';
@@ -129,27 +142,6 @@ export const resolveTeammateIdentity = (
 const MAX_CHANNEL_ERRORS = 5;
 /** Delay before a single recovery attempt after the rejoin loop is stopped. */
 const CHANNEL_RETRY_DELAY_MS = 60_000;
-/** A teammate we currently track, and never the viewer's own row. */
-const isTrackedTeammate = (
-  members: string[] | undefined,
-  viewerId: string | null | undefined,
-  userId: string | null
-): userId is string => userId !== null && userId !== viewerId && members?.includes(userId) === true;
-/** Rejects events for a mode/season pair that is not the active one. */
-const isActiveSeasonProgressEvent = (data: Record<string, unknown>): boolean => {
-  const mode = data.game_mode;
-  if (!isGameMode(mode)) return false;
-  const expectedSeason = getGameModeSeasonNumber(mode);
-  return data.season_number === expectedSeason;
-};
-/**
- * Keeps a profile pinned to the mode it was resolved for.
- *
- * A teammate is displayed in one game mode at a time, so an event for the other
- * mode must not overwrite the mode currently shown.
- */
-const teammateProfileAcceptsMode = (profile: MemberProfile | undefined, mode: GameMode): boolean =>
-  !profile?.gameMode || profile.gameMode === mode;
 const teammateProgressEventApplies = (
   teamStore: ReturnType<typeof useTeamStore>,
   viewerId: string | null | undefined,
@@ -505,8 +497,6 @@ export function useTeamStoreWithSupabase(): TeamStoreInstance {
   const { $supabase } = useNuxtApp();
   const listenerScope = effectScope(true);
   let lastMembersRefreshAt = 0;
-  let refreshInFlight: Promise<boolean> | null = null;
-  let refreshInFlightTeamId: string | null = null;
   let latestMembersRequestVersion = 0;
   let disposed = false;
   let authSessionVersion = 0;
@@ -522,15 +512,15 @@ export function useTeamStoreWithSupabase(): TeamStoreInstance {
     sessionVersion: number;
     queued: boolean;
   };
-  let refreshContext: RefreshContext | null = null;
+  /** The roster read in flight; refreshes for the same team share it. */
+  type MembersRefresh = { request: Promise<boolean>; context: RefreshContext };
+  let membersRefresh: MembersRefresh | null = null;
   const invalidateRefresh = () => {
     authSessionVersion += 1;
     authoritativeDeadlineTeamId = null;
     authoritativeOwnerTeamId = null;
     latestMembersRequestVersion += 1;
-    refreshInFlight = null;
-    refreshInFlightTeamId = null;
-    refreshContext = null;
+    membersRefresh = null;
     latestMembersRead = null;
     initialTeamRefresh = null;
     lastMembersRefreshAt = 0;
@@ -681,57 +671,75 @@ export function useTeamStoreWithSupabase(): TeamStoreInstance {
     });
     return true;
   };
-  const refreshMembers = async (force = false) => {
-    if (disposed) return false;
-    if (!$supabase.user?.loggedIn || !$supabase.user?.id) {
-      teamStore.$patch((state) => {
-        state.members = [];
-        state.memberProfiles = {};
-      });
-      return false;
+  const clearMemberState = () => {
+    teamStore.$patch((state) => {
+      state.members = [];
+      state.memberProfiles = {};
+    });
+  };
+  /** The viewer a roster refresh runs for; a signed-out viewer has no roster. */
+  const resolveRefreshUser = (): string | null => {
+    if (disposed) return null;
+    const userId = signedInUserId($supabase.user);
+    if (!userId) clearMemberState();
+    return userId;
+  };
+  /** Joins the read already running for the selected team, and forgets one for another team. */
+  const joinMembersRefresh = (force: boolean): Promise<boolean> | null => {
+    const inFlight = membersRefresh;
+    if (!inFlight) return null;
+    if (!canShareMembersRead(inFlight.context.teamId, getTeamIdFromSystemStore(systemStore))) {
+      membersRefresh = null;
+      return null;
     }
-    if (refreshInFlight) {
-      const currentTeamId = getTeamIdFromSystemStore(systemStore);
-      if (!currentTeamId || refreshInFlightTeamId !== currentTeamId) {
-        refreshInFlight = null;
-        refreshInFlightTeamId = null;
-      } else {
-        if (force && refreshContext) refreshContext.queued = true;
-        return await refreshInFlight;
-      }
-    }
-    const now = Date.now();
-    if (!force && now - lastMembersRefreshAt < 2000) {
-      return false;
-    }
-    const currentTeamId = getTeamIdFromSystemStore(systemStore);
-    if (!currentTeamId) {
-      teamStore.$patch((state) => {
-        state.members = [];
-        state.memberProfiles = {};
-      });
-      await teamChannel.cleanup();
-      return false;
-    }
-    refreshContext = {
-      teamId: currentTeamId,
-      userId: $supabase.user.id,
+    // A forced refresh makes the shared read fetch a fresh pair before it applies.
+    if (force) inFlight.context.queued = true;
+    return inFlight.request;
+  };
+  const startMembersRefresh = (teamId: string, userId: string, force: boolean) => {
+    const context: RefreshContext = {
+      teamId,
+      userId,
       sessionVersion: authSessionVersion,
       queued: false,
     };
-    const inFlightRequest = runRefresh(refreshContext, force);
-    latestMembersRead = { teamId: currentTeamId, result: inFlightRequest };
-    refreshInFlight = inFlightRequest;
-    refreshInFlightTeamId = currentTeamId;
+    const request = runRefresh(context, force);
+    latestMembersRead = { teamId, result: request };
+    membersRefresh = { request, context };
+    return request;
+  };
+  /** Without a selected team there is no roster to show, and the team channel is left. */
+  const leaveTeamRoster = (): Promise<void> => {
+    clearMemberState();
+    return teamChannel.cleanup();
+  };
+  /**
+   * What a refresh waits on: the shared read, a new read, or leaving the team channel.
+   * `null` when a recent read throttles an unforced refresh.
+   */
+  const pendingMembersRefresh = (userId: string, force: boolean): Promise<unknown> | null => {
+    const joined = joinMembersRefresh(force);
+    if (joined) return joined;
+    if (shouldThrottleMembersRefresh(force, lastMembersRefreshAt, Date.now())) return null;
+    const teamId = getTeamIdFromSystemStore(systemStore);
+    if (!teamId) return leaveTeamRoster();
+    return startMembersRefresh(teamId, userId, force);
+  };
+  /** Ends the read once it settles, unless a newer read already replaced it. */
+  const settleMembersRefresh = (pending: Promise<unknown>) => {
+    if (membersRefresh?.request !== pending) return;
+    lastMembersRefreshAt = Date.now();
+    membersRefresh = null;
+  };
+  const refreshMembers = async (force = false): Promise<boolean> => {
+    const userId = resolveRefreshUser();
+    const pending = userId ? pendingMembersRefresh(userId, force) : null;
+    if (!pending) return false;
     try {
-      return await inFlightRequest;
+      // Only a roster read reports success; leaving the channel resolves without a result.
+      return (await pending) === true;
     } finally {
-      if (refreshInFlight === inFlightRequest) {
-        lastMembersRefreshAt = Date.now();
-        refreshInFlight = null;
-        refreshInFlightTeamId = null;
-        refreshContext = null;
-      }
+      settleMembersRefresh(pending);
     }
   };
   const teamChannel = createTeamChannelController({
@@ -806,38 +814,25 @@ export function useTeamStoreWithSupabase(): TeamStoreInstance {
       tasksCompleted: completed,
     };
   });
+  /** The viewer's member id while they belong to a team. */
+  const teamViewerId = (): string | null | undefined => {
+    if (!getTeamIdFromSystemStore(systemStore)) return null;
+    return $supabase.user?.id;
+  };
+  /** Keeps the viewer's own roster card in step with their local progress. */
+  const mirrorLocalProgress = (snapshot: LocalProgressSnapshot) => {
+    const viewerId = teamViewerId();
+    if (!viewerId) return;
+    if (localProfileMatches(readMemberProfile(teamStore, viewerId), snapshot)) return;
+    teamStore.$patch((state) => {
+      state.memberProfiles = {
+        ...teamStore.memberProfiles,
+        [viewerId]: localMemberProfile(snapshot),
+      } as Record<string, MemberProfile>;
+    });
+  };
   listenerScope.run(() => {
-    watch(
-      () => localProgressSnapshot.value,
-      (snapshot) => {
-        const currentTeamId = getTeamIdFromSystemStore(systemStore);
-        if (!currentTeamId || !$supabase.user?.id) {
-          return;
-        }
-        const existingProfile = teamStore.memberProfiles?.[$supabase.user.id as string];
-        const profileMatches =
-          existingProfile &&
-          existingProfile.displayName === snapshot.displayName &&
-          existingProfile.level === snapshot.level &&
-          existingProfile.tasksCompleted === snapshot.tasksCompleted &&
-          existingProfile.gameMode === snapshot.mode;
-        if (profileMatches) {
-          return;
-        }
-        teamStore.$patch((state) => {
-          state.memberProfiles = {
-            ...teamStore.memberProfiles,
-            [$supabase.user.id as string]: {
-              displayName: snapshot.displayName,
-              gameEdition: snapshot.gameEdition,
-              level: snapshot.level,
-              tasksCompleted: snapshot.tasksCompleted,
-              gameMode: snapshot.mode,
-            },
-          } as Record<string, MemberProfile>;
-        });
-      }
-    );
+    watch(() => localProgressSnapshot.value, mirrorLocalProgress);
   });
   // Watch for filter changes handled by useSupabaseListener
   const instance: TeamStoreInstance = {
@@ -868,60 +863,68 @@ export function useTeammateStores() {
   const toast = useSafeToast();
   // Track pending retry timeouts for cleanup
   const pendingRetryTimeout = ref<ReturnType<typeof setTimeout> | null>(null);
+  /** Detaches a departed teammate's listeners, then drops its store. */
+  const removeTeammateStore = (teammateId: string) => {
+    const unsubscribe = teammateUnsubscribes.value[teammateId];
+    if (unsubscribe) {
+      unsubscribe();
+      const { [teammateId]: _removed, ...rest } = teammateUnsubscribes.value;
+      teammateUnsubscribes.value = rest;
+    }
+    const { [teammateId]: _storeRemoved, ...restStores } = teammateStores.value;
+    teammateStores.value = restStores as typeof teammateStores.value;
+  };
+  /** Creates a new teammate's store, or refreshes a retained store's mode and edition. */
+  const syncTeammateStore = (teammateId: string) => {
+    const store = teammateStores.value[teammateId];
+    if (!store) {
+      createTeammateStore(teammateId);
+      return;
+    }
+    const memberProfile = readMemberProfile(teamStore, teammateId);
+    store.$patch((state) => {
+      Object.assign(state, resolveTeammateIdentity(memberProfile, getCurrentGameMode()));
+    });
+  };
+  const createMissingTeammateStore = (teammateId: string) => {
+    if (!teammateStores.value[teammateId]) createTeammateStore(teammateId);
+  };
+  const retryTeammateStores = (teammateIds: string[]) => {
+    pendingRetryTimeout.value = null;
+    try {
+      teammateIds.forEach(createMissingTeammateStore);
+      toast?.add({ title: 'Teammate data loaded on retry', color: 'primary' });
+    } catch (e) {
+      logger.error('Retry failed for teammate stores:', e);
+      toast?.add({ title: 'Could not load teammate data', color: 'error' });
+    }
+  };
+  const scheduleTeammateStoreRetry = (error: unknown, teammateIds: string[]) => {
+    logger.error('Error managing teammate stores:', error);
+    toast?.add({ title: 'Failed to load teammate data. Retrying…', color: 'warning' });
+    // Clear any existing retry timeout before setting a new one
+    if (pendingRetryTimeout.value) clearTimeout(pendingRetryTimeout.value);
+    // Basic retry once after a short delay for transient issues
+    pendingRetryTimeout.value = setTimeout(() => retryTeammateStores(teammateIds), 1500);
+  };
+  /** Mirrors the roster: drops departed teammates, then creates or refreshes the rest. */
+  const reconcileTeammateStores = (members: string[] | null | undefined) => {
+    const teammateIds = teammateIdsFor(members, $supabase.user?.id);
+    departedTeammateIds(Object.keys(teammateStores.value), teammateIds).forEach(
+      removeTeammateStore
+    );
+    try {
+      teammateIds.forEach(syncTeammateStore);
+    } catch (error) {
+      scheduleTeammateStoreRetry(error, teammateIds);
+    }
+  };
   // Watch team state changes to manage teammate stores
   watch(
     [() => teamStore.members, () => teamStore.memberProfiles],
     async ([members]) => {
       await nextTick();
-      const currentUID = $supabase.user?.id;
-      const newTeammatesArray = members?.filter((member: string) => member !== currentUID) || [];
-      // Remove stores for teammates no longer in the team
-      for (const teammate of Object.keys(teammateStores.value)) {
-        if (!newTeammatesArray.includes(teammate)) {
-          if (teammateUnsubscribes.value[teammate]) {
-            teammateUnsubscribes.value[teammate]();
-            const { [teammate]: _removed, ...rest } = teammateUnsubscribes.value;
-            teammateUnsubscribes.value = rest;
-          }
-          const { [teammate]: _storeRemoved, ...restStores } = teammateStores.value;
-          teammateStores.value = restStores as typeof teammateStores.value;
-        }
-      }
-      // Add stores for new teammates
-      try {
-        for (const teammate of newTeammatesArray) {
-          if (!teammateStores.value[teammate]) {
-            createTeammateStore(teammate);
-          } else {
-            const memberProfile = teamStore.memberProfiles?.[teammate];
-            teammateStores.value[teammate].$patch((state) => {
-              Object.assign(state, resolveTeammateIdentity(memberProfile, getCurrentGameMode()));
-            });
-          }
-        }
-      } catch (error) {
-        logger.error('Error managing teammate stores:', error);
-        toast?.add({ title: 'Failed to load teammate data. Retrying…', color: 'warning' });
-        // Clear any existing retry timeout before setting a new one
-        if (pendingRetryTimeout.value) {
-          clearTimeout(pendingRetryTimeout.value);
-        }
-        // Basic retry once after a short delay for transient issues
-        pendingRetryTimeout.value = setTimeout(() => {
-          pendingRetryTimeout.value = null;
-          try {
-            for (const teammate of newTeammatesArray) {
-              if (!teammateStores.value[teammate]) {
-                createTeammateStore(teammate);
-              }
-            }
-            toast?.add({ title: 'Teammate data loaded on retry', color: 'primary' });
-          } catch (e) {
-            logger.error('Retry failed for teammate stores:', e);
-            toast?.add({ title: 'Could not load teammate data', color: 'error' });
-          }
-        }, 1500);
-      }
+      reconcileTeammateStores(members);
     },
     {
       immediate: true,

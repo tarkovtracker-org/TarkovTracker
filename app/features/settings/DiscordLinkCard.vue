@@ -81,6 +81,7 @@
   import LoginRequiredAlert from '@/components/ui/LoginRequiredAlert.vue';
   import { getLinkedDiscordIdentity, getLinkedDiscordUsername } from '@/utils/discordUsername';
   import { logger } from '@/utils/logger';
+  import type { UserIdentity } from '@supabase/supabase-js';
   interface DiscordAccountLink {
     discord_user_id: string;
   }
@@ -113,11 +114,18 @@
   );
   const currentUserId = computed(() => $supabase.user?.id ?? null);
   const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+  const loadUserIdentities = async (): Promise<UserIdentity[]> => {
+    const { data, error } = await $supabase.client.auth.getUser();
+    if (error) throw error;
+    return data.user?.identities ?? [];
+  };
+  const logDiscordError = (message: string, error: unknown): void => {
+    logger.error(message, { userId: $supabase.user?.id, error });
+  };
   const loadDiscordUsername = async (discordUserId: string) => {
     try {
-      const { data, error } = await $supabase.client.auth.getUser();
-      if (error) throw error;
-      discordUsername.value = getLinkedDiscordUsername(data.user?.identities ?? [], discordUserId);
+      const identities = await loadUserIdentities();
+      discordUsername.value = getLinkedDiscordUsername(identities, discordUserId);
     } catch (error) {
       logger.warn('[DiscordLinkCard] Failed to load Discord username', { error });
     }
@@ -193,45 +201,50 @@
       syncing.value = false;
     }
   };
-  const unlinkDiscord = async () => {
-    if (!link.value || unlinking.value) return;
-    unlinking.value = true;
-    errorMessage.value = null;
-    alertTone.value = 'error';
-    let restoreRolesOnFailure = false;
+  /** Revokes the Linked role, then unlinks the identity; restores roles when either step fails. */
+  const revokeDiscordIdentity = async (identity: UserIdentity): Promise<void> => {
     try {
-      const { data: userData, error: userError } = await $supabase.client.auth.getUser();
-      if (userError) throw userError;
-      const identities = userData.user?.identities ?? [];
-      const discordIdentity = getLinkedDiscordIdentity(identities, link.value.discord_user_id);
-      if (!discordIdentity) {
-        throw new Error('Discord identity was not found');
-      }
-      if (identities.length < 2) {
-        errorMessage.value = t(
-          'settings.discord_link.unlink_requires_login',
-          'Add another login method before unlinking your only sign-in identity.'
-        );
-        return;
-      }
-      restoreRolesOnFailure = true;
       const { error: revokeError } = await $supabase.client.functions.invoke<DiscordUnlinkResponse>(
         'discord-unlink',
         { body: {} }
       );
       if (revokeError) throw revokeError;
-      const { error: unlinkError } = await $supabase.client.auth.unlinkIdentity(discordIdentity);
+      const { error: unlinkError } = await $supabase.client.auth.unlinkIdentity(identity);
       if (unlinkError) throw unlinkError;
-      restoreRolesOnFailure = false;
-      link.value = null;
     } catch (error) {
-      if (restoreRolesOnFailure) {
-        await synchronizeRoles();
-      }
-      logger.error('[DiscordLinkCard] Failed to unlink Discord account', {
-        userId: $supabase.user?.id,
-        error,
-      });
+      await synchronizeRoles();
+      throw error;
+    }
+  };
+  /** Unlinks the linked Discord identity unless it is the only sign-in identity. */
+  const unlinkDiscordIdentity = async (
+    identities: UserIdentity[],
+    discordUserId: string
+  ): Promise<void> => {
+    const discordIdentity = getLinkedDiscordIdentity(identities, discordUserId);
+    if (!discordIdentity) {
+      throw new Error('Discord identity was not found');
+    }
+    if (identities.length < 2) {
+      errorMessage.value = t(
+        'settings.discord_link.unlink_requires_login',
+        'Add another login method before unlinking your only sign-in identity.'
+      );
+      return;
+    }
+    await revokeDiscordIdentity(discordIdentity);
+    link.value = null;
+  };
+  const unlinkDiscord = async () => {
+    if (!link.value || unlinking.value) return;
+    unlinking.value = true;
+    errorMessage.value = null;
+    alertTone.value = 'error';
+    try {
+      const identities = await loadUserIdentities();
+      await unlinkDiscordIdentity(identities, link.value.discord_user_id);
+    } catch (error) {
+      logDiscordError('[DiscordLinkCard] Failed to unlink Discord account', error);
       errorMessage.value = t(
         'settings.discord_link.unlink_error',
         'We could not unlink your Discord account. Your link remains active.'
@@ -240,25 +253,26 @@
       unlinking.value = false;
     }
   };
+  const requestDiscordLinkUrl = async (): Promise<string> => {
+    const redirectTo = `${window.location.origin}/settings?discord_linked=1#account`;
+    const { data, error } = await $supabase.client.auth.linkIdentity({
+      provider: 'discord',
+      options: { redirectTo },
+    });
+    if (error) throw error;
+    if (!data.url) throw new Error('Discord did not return a linking URL');
+    return data.url;
+  };
   const linkDiscord = async () => {
     if (linking.value) return;
     linking.value = true;
     errorMessage.value = null;
     alertTone.value = 'error';
     try {
-      const redirectTo = `${window.location.origin}/settings?discord_linked=1#account`;
-      const { data, error } = await $supabase.client.auth.linkIdentity({
-        provider: 'discord',
-        options: { redirectTo },
-      });
-      if (error) throw error;
-      if (!data.url) throw new Error('Discord did not return a linking URL');
-      window.location.assign(data.url);
+      const url = await requestDiscordLinkUrl();
+      window.location.assign(url);
     } catch (error) {
-      logger.error('[DiscordLinkCard] Failed to start Discord account link', {
-        userId: $supabase.user?.id,
-        error,
-      });
+      logDiscordError('[DiscordLinkCard] Failed to start Discord account link', error);
       errorMessage.value = t(
         'settings.discord_link.link_error',
         'We could not start Discord account linking. Please try again.'

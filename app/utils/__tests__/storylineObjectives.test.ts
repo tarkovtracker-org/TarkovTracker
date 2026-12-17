@@ -299,3 +299,132 @@ describe('storylineObjectives', () => {
     expect(setObjectiveComplete).not.toHaveBeenCalled();
   });
 });
+describe('normalizeStoryObjectives', () => {
+  type ObjectiveInput = Parameters<typeof normalizeStoryObjectives>[0];
+  const normalize = (input: unknown) => normalizeStoryObjectives(input as ObjectiveInput);
+  it.each([null, undefined, []])('returns an empty map for %s', (input) => {
+    expect(normalize(input)).toEqual({});
+  });
+  it('writes every field in a stable order and drops an unknown parent', () => {
+    const normalized = normalize([
+      {
+        completionPolicy: 'tutorial',
+        description: 'Reach the bunker',
+        endingId: 'ending-1',
+        id: 'obj-a',
+        notes: 'Bring a key',
+        order: 2,
+        parentObjectiveId: 'obj-parent',
+        sourceQuestId: 'quest-a',
+        type: 'optional',
+        unlocks: [],
+      },
+    ]);
+    expect(Object.keys(normalized['obj-a']!)).toEqual([
+      'completionPolicy',
+      'description',
+      'endingId',
+      'id',
+      'mutuallyExclusiveWith',
+      'notes',
+      'order',
+      'visibilityConditionIds',
+      'possibleLocations',
+      'sourceQuestId',
+      'type',
+      'unlocks',
+    ]);
+    expect(normalized['obj-a']).toStrictEqual({
+      completionPolicy: 'tutorial',
+      description: 'Reach the bunker',
+      endingId: 'ending-1',
+      id: 'obj-a',
+      mutuallyExclusiveWith: undefined,
+      notes: 'Bring a key',
+      order: 2,
+      visibilityConditionIds: undefined,
+      possibleLocations: undefined,
+      sourceQuestId: 'quest-a',
+      type: 'optional',
+      unlocks: [],
+    });
+  });
+  it.each([
+    ['a tutorial policy', { completionPolicy: 'tutorial' }, 'completionPolicy', 'tutorial'],
+    ['another policy', { completionPolicy: 'automatic' }, 'completionPolicy', undefined],
+    ['a description', { description: 'Find it' }, 'description', 'Find it'],
+    ['an empty description', { description: '' }, 'description', 'obj-x'],
+    ['a non-string description', { description: 42 }, 'description', 'obj-x'],
+    ['a missing description', {}, 'description', 'obj-x'],
+    ['notes', { notes: 'Note' }, 'notes', 'Note'],
+    ['empty notes', { notes: '' }, 'notes', ''],
+    ['null notes', { notes: null }, 'notes', null],
+    ['non-string notes', { notes: 7 }, 'notes', undefined],
+    ['an empty ending id', { endingId: '' }, 'endingId', undefined],
+    ['a zero order', { order: 0 }, 'order', 1],
+    ['an optional type', { type: 'optional' }, 'type', 'optional'],
+    ['an unknown type', { type: 'bonus' }, 'type', 'main'],
+  ])('normalizes %s', (_label, fields, key, expected) => {
+    const normalized = normalize([{ id: 'obj-x', ...fields }]);
+    expect(normalized['obj-x']?.[key as keyof (typeof normalized)['obj-x']]).toStrictEqual(
+      expected
+    );
+  });
+  it('derives ids from record keys or array positions and skips empty ids', () => {
+    expect(Object.keys(normalize({ keyed: { description: 'From key' }, nulled: null }))).toEqual([
+      'keyed',
+      'nulled',
+    ]);
+    const fromArray = normalize([{ description: 'First' }, null, { id: '' }, { id: 'obj-4' }]);
+    expect(Object.keys(fromArray)).toEqual(['objective-1', 'objective-2', 'obj-4']);
+    expect(fromArray['objective-2']).toMatchObject({
+      description: 'objective-2',
+      id: 'objective-2',
+      order: 2,
+      type: 'main',
+    });
+    expect(fromArray['obj-4']?.order).toBe(4);
+  });
+  it('keeps the first position but the last fields of a repeated id', () => {
+    const normalized = normalize([
+      { description: 'First', id: 'dup' },
+      { description: 'Other', id: 'other' },
+      { description: 'Last', id: 'dup' },
+    ]);
+    expect(Object.keys(normalized)).toEqual(['dup', 'other']);
+    expect(normalized.dup).toMatchObject({ description: 'Last', order: 3 });
+  });
+  it('cleans each mutually exclusive list and mirrors links onto existing objectives', () => {
+    const normalized = normalize([
+      { id: 'c', mutuallyExclusiveWith: ['b', 'a', 'c', '', 7, 'a', 'missing'] },
+      { id: 'a', mutuallyExclusiveWith: ['z'] },
+      { id: 'b' },
+      { id: 'm', mutuallyExclusiveWith: ['a'] },
+      { id: 'solo', mutuallyExclusiveWith: 'a' },
+      { id: 'empty', mutuallyExclusiveWith: [] },
+    ]);
+    expect(
+      Object.fromEntries(
+        Object.values(normalized).map((objective) => [
+          objective.id,
+          objective.mutuallyExclusiveWith,
+        ])
+      )
+    ).toStrictEqual({
+      a: ['c', 'm', 'z'],
+      b: ['c'],
+      c: ['a', 'b', 'missing'],
+      empty: undefined,
+      m: ['a'],
+      solo: undefined,
+    });
+  });
+  it('mirrors a link onto an objective whose own list was already cleared', () => {
+    const normalized = normalize([
+      { id: 'first' },
+      { id: 'second', mutuallyExclusiveWith: ['first'] },
+    ]);
+    expect(normalized.first?.mutuallyExclusiveWith).toEqual(['second']);
+    expect(normalized.second?.mutuallyExclusiveWith).toEqual(['first']);
+  });
+});

@@ -4,7 +4,8 @@ import { isJsonRecord } from '@/server/tarkov-json/records';
 import { createLogger } from '@/server/utils/logger';
 import { TARKOVTRACKER_USER_AGENT } from '@/server/utils/userAgent';
 import type { ValidGameMode } from '@/server/utils/tarkov-cache-config';
-export const logger = createLogger('TarkovJson');
+const logger = createLogger('TarkovJson');
+export type TarkovJsonLogger = Pick<typeof logger, 'error' | 'warn'>;
 const TARKOV_JSON_BASE_URL = 'https://json.tarkov.dev';
 // ponytail: budget kept under Cloudflare's 100s origin limit so a slow upstream
 // fails fast (502 the client retries) instead of a 524. Worst case per route:
@@ -28,7 +29,7 @@ type TarkovJsonFetcherRequest = <T = unknown>(
 ) => Promise<T>;
 type TarkovJsonDependencies = {
   fetcher?: TarkovJsonFetcherRequest;
-  logger?: Pick<typeof logger, 'error' | 'warn'>;
+  logger?: TarkovJsonLogger;
   sleep?: (ms: number) => Promise<void>;
 };
 export type TarkovJsonOptions = {
@@ -124,7 +125,7 @@ async function fetchEnvelopePayload(
   path: string,
   options: {
     fetcher: TarkovJsonFetcherRequest;
-    fetcherLogger: Pick<typeof logger, 'error' | 'warn'>;
+    fetcherLogger: TarkovJsonLogger;
     maxRetries: number;
     sleep: (ms: number) => Promise<void>;
     timeoutMs: number;
@@ -160,4 +161,5 @@ async function fetchEnvelopePayload(
   }
   throw lastError || new Error(`Failed to fetch ${path}`);
 }
-export const resolveLogger = (options: TarkovJsonOptions) => options.deps?.logger ?? logger;
+export const resolveLogger = (options: TarkovJsonOptions): TarkovJsonLogger =>
+  options.deps?.logger ?? logger;

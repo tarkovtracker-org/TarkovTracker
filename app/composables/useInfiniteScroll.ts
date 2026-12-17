@@ -194,18 +194,20 @@ export function useInfiniteScroll(
   const checkAndLoadMore = async (scrollTriggered = false) => {
     await checkAndLoadMoreInternal(scrollTriggered, !scrollTriggered);
   };
+  const isActiveIntersection = (
+    target: IntersectionObserverEntry | undefined
+  ): target is IntersectionObserverEntry => Boolean(target?.isIntersecting) && enabled.value;
   const handleIntersection = (entries: IntersectionObserverEntry[]) => {
     if (state.isStopped) return;
     const target = entries[0];
-    if (target?.isIntersecting && enabled.value) {
-      logDebug('intersection', {
-        autoLoadCount: state.autoLoadCount,
-        intersectionRatio: target.intersectionRatio,
-        rectTop: Math.round(target.boundingClientRect.top),
-      });
-      resetAutoLoadState('intersection');
-      void checkAndLoadMore(true);
-    }
+    if (!isActiveIntersection(target)) return;
+    logDebug('intersection', {
+      autoLoadCount: state.autoLoadCount,
+      intersectionRatio: target.intersectionRatio,
+      rectTop: Math.round(target.boundingClientRect.top),
+    });
+    resetAutoLoadState('intersection');
+    void checkAndLoadMore(true);
   };
   const createObserver = (): boolean => {
     if (!canUseObserver) {

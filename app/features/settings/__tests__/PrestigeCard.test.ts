@@ -1,9 +1,10 @@
 import { mockNuxtImport } from '@nuxt/test-utils/runtime';
 import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick, reactive, ref } from 'vue';
 import PrestigeCard from '@/features/settings/PrestigeCard.vue';
+import { logger } from '@/utils/logger';
 import type { PrestigeRunRecord } from '@/stores/useTarkov';
 import type { GameMode } from '@/utils/constants';
 const {
@@ -684,5 +685,137 @@ describe('PrestigeCard', () => {
         title: 'settings.prestige.delete_history_error_title',
       })
     );
+  });
+  describe('history loading', () => {
+    const historySelect = (wrapper: ReturnType<typeof mount>) =>
+      wrapper.findAllComponents(SelectMenuFixed)[1]!;
+    const historyOptions = (wrapper: ReturnType<typeof mount>) =>
+      (historySelect(wrapper).props('items') as { value: string }[]).map((item) => item.value);
+    const archiveNow = async (wrapper: ReturnType<typeof mount>) => {
+      await openArchiveDialog(wrapper);
+      await archiveConfirmButton(wrapper).trigger('click');
+      await flushPromises();
+    };
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+    it('ignores a history response that arrives after switching accounts', async () => {
+      const first = Promise.withResolvers<PrestigeRunRecord[]>();
+      fetchPrestigeRunsMock.mockImplementationOnce(() => first.promise);
+      fetchPrestigeRunsMock.mockResolvedValueOnce([createPrestigeRun('user-2-run')]);
+      const wrapper = createWrapper();
+      await flushPromises();
+      mockSupabaseUser.id = 'user-2';
+      await nextTick();
+      await flushPromises();
+      first.resolve([createPrestigeRun('user-1-run')]);
+      await flushPromises();
+      expect(fetchPrestigeRunsMock).toHaveBeenCalledTimes(2);
+      expect(historyOptions(wrapper)).toEqual(['user-2-run']);
+      wrapper.unmount();
+    });
+    it('keeps showing the loading state until the latest request settles', async () => {
+      const first = Promise.withResolvers<PrestigeRunRecord[]>();
+      const second = Promise.withResolvers<PrestigeRunRecord[]>();
+      fetchPrestigeRunsMock.mockImplementationOnce(() => first.promise);
+      fetchPrestigeRunsMock.mockImplementationOnce(() => second.promise);
+      const wrapper = createWrapper();
+      await flushPromises();
+      mockState.currentGameMode = 'pve';
+      await nextTick();
+      first.resolve([createPrestigeRun('pvp-run')]);
+      await flushPromises();
+      expect(wrapper.text()).toContain('settings.data_management.prestige_history_loading');
+      second.resolve([{ ...createPrestigeRun('pve-run'), mode: 'pve' }]);
+      await flushPromises();
+      expect(wrapper.text()).not.toContain('settings.data_management.prestige_history_loading');
+      expect(historyOptions(wrapper)).toEqual(['pve-run']);
+      wrapper.unmount();
+    });
+    it('reports a failed load for the signed-in account', async () => {
+      const error = vi.spyOn(logger, 'error').mockImplementation(() => undefined);
+      const failure = new Error('offline');
+      fetchPrestigeRunsMock.mockRejectedValueOnce(failure);
+      const wrapper = createWrapper();
+      await flushPromises();
+      expect(wrapper.text()).toContain('settings.data_management.prestige_history_load_error');
+      expect(wrapper.text()).not.toContain('settings.data_management.prestige_history_loading');
+      expect(error).toHaveBeenCalledWith(
+        '[PrestigeCard] Failed to load prestige history:',
+        failure
+      );
+      wrapper.unmount();
+    });
+    it('drops a failed load that settles after signing out', async () => {
+      const error = vi.spyOn(logger, 'error').mockImplementation(() => undefined);
+      const first = Promise.withResolvers<PrestigeRunRecord[]>();
+      fetchPrestigeRunsMock.mockImplementationOnce(() => first.promise);
+      const wrapper = createWrapper();
+      await flushPromises();
+      mockSupabaseUser.loggedIn = false;
+      await nextTick();
+      first.reject(new Error('offline'));
+      await flushPromises();
+      expect(error).not.toHaveBeenCalled();
+      expect(wrapper.text()).not.toContain('settings.data_management.prestige_history_load_error');
+      expect(wrapper.text()).toContain('settings.prestige.login_required');
+      wrapper.unmount();
+    });
+    it('keeps the selected run across a reload that still contains it', async () => {
+      fetchPrestigeRunsMock.mockResolvedValueOnce([
+        createPrestigeRun('run-2'),
+        createPrestigeRun('run-1'),
+      ]);
+      const wrapper = createWrapper();
+      await flushPromises();
+      expect(historySelect(wrapper).props('modelValue')).toBe('run-2');
+      historySelect(wrapper).vm.$emit('update:modelValue', 'run-1');
+      await nextTick();
+      fetchPrestigeRunsMock.mockResolvedValueOnce([
+        createPrestigeRun('run-3'),
+        createPrestigeRun('run-2'),
+        createPrestigeRun('run-1'),
+      ]);
+      await archiveNow(wrapper);
+      expect(historyOptions(wrapper)).toEqual(['run-3', 'run-2', 'run-1']);
+      expect(historySelect(wrapper).props('modelValue')).toBe('run-1');
+      wrapper.unmount();
+    });
+    it('selects the newest run when a reload drops the selected one, and clears it when empty', async () => {
+      fetchPrestigeRunsMock.mockResolvedValueOnce([createPrestigeRun('run-1')]);
+      const wrapper = createWrapper();
+      await flushPromises();
+      fetchPrestigeRunsMock.mockResolvedValueOnce([
+        createPrestigeRun('run-3'),
+        createPrestigeRun('run-2'),
+      ]);
+      await archiveNow(wrapper);
+      expect(historySelect(wrapper).props('modelValue')).toBe('run-3');
+      fetchPrestigeRunsMock.mockResolvedValueOnce([]);
+      await archiveNow(wrapper);
+      expect(wrapper.findAllComponents(SelectMenuFixed)).toHaveLength(1);
+      expect(wrapper.text()).toContain('settings.data_management.prestige_history_empty');
+      wrapper.unmount();
+    });
+    it('compares the selected run with the next older one', async () => {
+      fetchPrestigeRunsMock.mockResolvedValueOnce([
+        {
+          ...createPrestigeRun('run-2'),
+          summary: { ...createPrestigeRun('run-2').summary, completedTasks: 5, level: 10 },
+        },
+        createPrestigeRun('run-1'),
+      ]);
+      const wrapper = createWrapper();
+      await flushPromises();
+      expect(wrapper.text()).toContain('settings.data_management.prestige_history_compare_title');
+      expect(wrapper.text()).toContain('+2');
+      expect(wrapper.text()).toContain('-5');
+      historySelect(wrapper).vm.$emit('update:modelValue', 'run-1');
+      await nextTick();
+      expect(wrapper.text()).not.toContain(
+        'settings.data_management.prestige_history_compare_title'
+      );
+      wrapper.unmount();
+    });
   });
 });

@@ -25,31 +25,20 @@ let cachedLogLevel: LogLevel | null = null;
 function isLogLevel(value: unknown): value is LogLevel {
   return typeof value === 'string' && value in levelPriority;
 }
-function normalizeLogArg(arg: unknown): unknown {
-  if (arg instanceof Error) {
-    return {
-      message: arg.message,
-      name: arg.name,
-      stack: typeof arg.stack === 'string' ? arg.stack.slice(0, MAX_LOG_ARG_LENGTH) : undefined,
-    };
-  }
-  if (typeof arg === 'bigint') {
-    return arg.toString();
-  }
-  if (typeof arg === 'function') {
-    return `[Function ${arg.name || 'anonymous'}]`;
-  }
-  if (typeof arg === 'string') {
-    return arg.length > MAX_LOG_ARG_LENGTH ? `${arg.slice(0, MAX_LOG_ARG_LENGTH)}...` : arg;
-  }
-  if (
-    typeof arg === 'number' ||
-    typeof arg === 'boolean' ||
-    arg === null ||
-    typeof arg === 'undefined'
-  ) {
-    return arg;
-  }
+const keepLogArg = (arg: unknown): unknown => arg;
+const LOG_ARG_NORMALIZERS: Partial<Record<string, (arg: unknown) => unknown>> = {
+  bigint: (arg) => (arg as bigint).toString(),
+  boolean: keepLogArg,
+  function: (arg) => `[Function ${(arg as { name: string }).name || 'anonymous'}]`,
+  number: keepLogArg,
+  string: (arg) => {
+    const text = arg as string;
+    return text.length > MAX_LOG_ARG_LENGTH ? `${text.slice(0, MAX_LOG_ARG_LENGTH)}...` : text;
+  },
+  undefined: keepLogArg,
+};
+/** Round-trips JSON-safe values; JSON over the length limit is sent as a cut string. */
+const serializeLogObject = (arg: unknown): unknown => {
   try {
     const serialized = JSON.stringify(arg);
     if (typeof serialized !== 'string') {
@@ -62,6 +51,17 @@ function normalizeLogArg(arg: unknown): unknown {
   } catch {
     return String(arg);
   }
+};
+const normalizeLogError = (error: Error) => ({
+  message: error.message,
+  name: error.name,
+  stack: typeof error.stack === 'string' ? error.stack.slice(0, MAX_LOG_ARG_LENGTH) : undefined,
+});
+function normalizeLogArg(arg: unknown): unknown {
+  if (arg instanceof Error) return normalizeLogError(arg);
+  if (arg === null) return arg;
+  const normalize = LOG_ARG_NORMALIZERS[typeof arg] ?? serializeLogObject;
+  return normalize(arg);
 }
 const resolveClientLogSinkUrl = (): string => {
   if (cachedClientLogSinkUrl !== null) {
@@ -106,31 +106,18 @@ const canSendClientLog = (): boolean => {
   clientLogSessionCount++;
   return true;
 };
-const sendClientLog = (level: LogLevel, args: unknown[]): void => {
-  if (import.meta.env.MODE === 'test') {
-    return;
-  }
-  if (typeof window === 'undefined') {
-    return;
-  }
-  if (!shouldClientLog(level)) {
-    return;
-  }
-  const sinkUrl = resolveClientLogSinkUrl();
-  if (!sinkUrl) {
-    return;
-  }
-  if (!canSendClientLog()) {
-    return;
-  }
-  const payload: ClientLogPayload = {
-    args: args.map((arg) => normalizeLogArg(arg)),
-    href: window.location.href || null,
-    level,
-    timestamp: new Date().toISOString(),
-  };
-  const body = JSON.stringify(payload);
-  if (typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
+const canSendToClientSink = (level: LogLevel): boolean =>
+  import.meta.env.MODE !== 'test' && typeof window !== 'undefined' && shouldClientLog(level);
+const buildClientLogPayload = (level: LogLevel, args: unknown[]): ClientLogPayload => ({
+  args: args.map((arg) => normalizeLogArg(arg)),
+  href: window.location.href || null,
+  level,
+  timestamp: new Date().toISOString(),
+});
+const canUseSendBeacon = (): boolean =>
+  typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function';
+const postClientLog = (sinkUrl: string, body: string): void => {
+  if (canUseSendBeacon()) {
     const blob = new Blob([body], { type: 'application/json' });
     navigator.sendBeacon(sinkUrl, blob);
     return;
@@ -141,6 +128,16 @@ const sendClientLog = (level: LogLevel, args: unknown[]): void => {
     keepalive: true,
     method: 'POST',
   }).catch(() => undefined);
+};
+const sendClientLog = (level: LogLevel, args: unknown[]): void => {
+  if (!canSendToClientSink(level)) {
+    return;
+  }
+  const sinkUrl = resolveClientLogSinkUrl();
+  if (!sinkUrl || !canSendClientLog()) {
+    return;
+  }
+  postClientLog(sinkUrl, JSON.stringify(buildClientLogPayload(level, args)));
 };
 export const logger: Logger = {
   debug: (...args: unknown[]) => {

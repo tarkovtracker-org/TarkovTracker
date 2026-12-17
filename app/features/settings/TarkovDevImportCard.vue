@@ -155,6 +155,7 @@
   import { resolveTarkovDevProfileSource } from '@/utils/tarkovDevProfileSource';
   import { buildTarkovDevProfileUrl } from '@/utils/tarkovDevProfileUrl';
   import type { DataManagementSession } from '@/features/settings/useDataManagementSession';
+  import type { TarkovDevModeFetchStatus } from '@/features/settings/useTarkovDevImport';
   const TARKOV_DEV_ARENA_MODE = 'arena' as const;
   type TarkovDevRefetchMode = GameMode | typeof TARKOV_DEV_ARENA_MODE;
   type TarkovDevRefetchModeOption = {
@@ -446,23 +447,24 @@
       !isTarkovDevRefetchModeSupported.value ||
       tarkovDevRefetchCooldownMinutes.value > 0
   );
+  /** Mode statuses whose multi-mode preview always shows the Turnstile challenge. */
+  const TURNSTILE_RETRY_STATUSES = new Set<TarkovDevModeFetchStatus['status']>([
+    'error',
+    'not_found',
+    'stale',
+  ]);
+  const isPreviewDataAging = (updatedAt: number | null): boolean =>
+    updatedAt !== null &&
+    Math.floor((cooldownNow.value - updatedAt) / DAY_MS) >= TARKOV_DEV_AGE_WARNING_DAYS;
+  const doesModeEntryNeedTurnstile = (entry: TarkovDevModeFetchStatus | undefined): boolean => {
+    if (!entry) return false;
+    if (entry.status === 'ok') return isPreviewDataAging(entry.data.updatedAt);
+    return TURNSTILE_RETRY_STATUSES.has(entry.status);
+  };
   const doesMultiPreviewNeedTurnstile = computed(() => {
     const preview = tarkovDevMultiPreview.value;
     if (!preview) return false;
-    return preview.requestedModes.some((mode) => {
-      const entry = preview.modes[mode];
-      if (!entry) return false;
-      if (entry.status === 'stale' || entry.status === 'not_found' || entry.status === 'error') {
-        return true;
-      }
-      if (entry.status === 'ok' && entry.data.updatedAt !== null) {
-        return (
-          Math.floor((cooldownNow.value - entry.data.updatedAt) / DAY_MS) >=
-          TARKOV_DEV_AGE_WARNING_DAYS
-        );
-      }
-      return false;
-    });
+    return preview.requestedModes.some((mode) => doesModeEntryNeedTurnstile(preview.modes[mode]));
   });
   const isTurnstileNeededForForm = computed(
     () =>

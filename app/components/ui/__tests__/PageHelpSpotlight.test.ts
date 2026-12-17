@@ -56,13 +56,17 @@ const defaultSteps: HelpStep[] = [
     title: 'Settings',
   },
 ];
-const mountComponent = async (steps: HelpStep[] = defaultSteps) => {
+const mountComponent = async (
+  steps: HelpStep[] = defaultSteps,
+  props: { showStepTitle?: boolean; title?: string } = {}
+) => {
   const { default: PageHelpSpotlight } = await import('@/components/ui/PageHelpSpotlight.vue');
   return mountSuspended(PageHelpSpotlight, {
     attachTo: document.body,
     props: {
       steps,
       title: 'Hideout guide',
+      ...props,
     },
     global: {
       stubs: {
@@ -165,6 +169,56 @@ describe('PageHelpSpotlight', () => {
     expect(finishButton).toBeTruthy();
     finishButton!.click();
     expect(wrapper.emitted('close')).toHaveLength(1);
+    wrapper.unmount();
+  });
+  it('labels the dialog by the step title and marks the final advance action', async () => {
+    const wrapper = await mountComponent();
+    await flushUi(wrapper);
+    const dialog = document.body.querySelector('aside')!;
+    const eyebrow = dialog.querySelector('div.uppercase')!;
+    const stepTitle = dialog.querySelector('div.text-lg')!;
+    expect(dialog.hasAttribute('aria-label')).toBe(false);
+    expect(stepTitle.id).toMatch(/^page-help-spotlight-title-/);
+    expect(dialog.getAttribute('aria-labelledby')).toBe(stepTitle.id);
+    expect(eyebrow.hasAttribute('id')).toBe(false);
+    const nextButton = findBodyButton('Next')!;
+    expect([nextButton.getAttribute('color'), nextButton.getAttribute('icon')]).toEqual([
+      'primary',
+      'i-mdi-arrow-right',
+    ]);
+    expect(nextButton.hasAttribute('trailing')).toBe(true);
+    nextButton.click();
+    await flushUi(wrapper);
+    const finishButton = findBodyButton('Finish')!;
+    expect(finishButton.textContent?.trim()).toBe('Finish');
+    expect([finishButton.getAttribute('color'), finishButton.getAttribute('icon')]).toEqual([
+      'success',
+      'i-mdi-check',
+    ]);
+    expect(findBodyButton('Next')).toBeUndefined();
+    wrapper.unmount();
+  });
+  it('labels the dialog directly when the step title is hidden', async () => {
+    const wrapper = await mountComponent(defaultSteps, { showStepTitle: false });
+    await flushUi(wrapper);
+    const dialog = document.body.querySelector('aside')!;
+    const eyebrow = dialog.querySelector('div.uppercase')!;
+    expect(dialog.getAttribute('aria-label')).toBe('Hideout guide: Filter bar');
+    expect(dialog.hasAttribute('aria-labelledby')).toBe(false);
+    expect(eyebrow.id).toMatch(/^page-help-spotlight-title-/);
+    expect(dialog.querySelector('div.text-lg')).toBeNull();
+    wrapper.unmount();
+  });
+  it('falls back to the eyebrow title when there is no label text', async () => {
+    const untitledSteps = defaultSteps.map((step) => ({ ...step, title: '' }));
+    const wrapper = await mountComponent(untitledSteps, { title: '' });
+    await flushUi(wrapper);
+    const dialog = document.body.querySelector('aside')!;
+    const eyebrow = dialog.querySelector('div.uppercase')!;
+    expect(dialog.getAttribute('aria-label')).toBe('');
+    expect(eyebrow.id).toMatch(/^page-help-spotlight-title-/);
+    expect(dialog.getAttribute('aria-labelledby')).toBe(eyebrow.id);
+    expect(dialog.querySelector('div.text-lg')).toBeNull();
     wrapper.unmount();
   });
   it('emits close when pressing escape', async () => {

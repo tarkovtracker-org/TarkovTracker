@@ -8,39 +8,70 @@ const MAX_INITIALISM_LENGTH = 6;
 function getInitialism(text: string): string {
   return (text.match(/[\p{L}\p{N}]+/gu) ?? []).map((word) => word[0]).join('');
 }
-function getSubsequenceScore(text: string, query: string): number {
-  let bestGapCount = Number.POSITIVE_INFINITY;
-  let bestConsecutiveCount = 0;
-  let startIndex = text.indexOf(query.charAt(0));
-  while (startIndex !== -1) {
-    let lastMatchIndex = startIndex;
-    let maxConsecutiveCount = 1;
-    let consecutiveCount = 1;
-    let queryIndex = 1;
-    for (let textIndex = startIndex + 1; textIndex < text.length; textIndex++) {
-      if (text[textIndex] !== query[queryIndex]) continue;
-      consecutiveCount = textIndex === lastMatchIndex + 1 ? consecutiveCount + 1 : 1;
-      maxConsecutiveCount = Math.max(maxConsecutiveCount, consecutiveCount);
-      lastMatchIndex = textIndex;
-      queryIndex++;
-      if (queryIndex === query.length) break;
-    }
-    if (queryIndex === query.length) {
-      const gapCount = lastMatchIndex - startIndex + 1 - query.length;
-      if (
-        gapCount < bestGapCount ||
-        (gapCount === bestGapCount && maxConsecutiveCount > bestConsecutiveCount)
-      ) {
-        bestGapCount = gapCount;
-        bestConsecutiveCount = maxConsecutiveCount;
-      }
-    }
-    startIndex = text.indexOf(query.charAt(0), startIndex + 1);
+interface SubsequenceMatch {
+  gapCount: number;
+  consecutiveCount: number;
+}
+const NO_SUBSEQUENCE_MATCH: SubsequenceMatch = {
+  gapCount: Number.POSITIVE_INFINITY,
+  consecutiveCount: 0,
+};
+/** Greedily matches each later query character at its first occurrence after the previous match. */
+function greedyMatchPositions(text: string, query: string, startIndex: number): number[] | null {
+  const positions = [startIndex];
+  for (let queryIndex = 1; queryIndex < query.length; queryIndex++) {
+    const position = text.indexOf(query[queryIndex]!, positions[queryIndex - 1]! + 1);
+    if (position === -1) return null;
+    positions.push(position);
   }
+  return positions;
+}
+/** Counts the longest run of matched positions that are adjacent in the text. */
+function longestConsecutiveRun(positions: number[]): number {
+  let longest = 1;
+  let current = 1;
+  for (let index = 1; index < positions.length; index++) {
+    current = positions[index] === positions[index - 1]! + 1 ? current + 1 : 1;
+    longest = Math.max(longest, current);
+  }
+  return longest;
+}
+/** Measures the greedy match that starts at one occurrence of the first query character. */
+function matchSubsequenceFrom(
+  text: string,
+  query: string,
+  startIndex: number
+): SubsequenceMatch | null {
+  const positions = greedyMatchPositions(text, query, startIndex);
+  if (!positions) return null;
+  return {
+    gapCount: positions[positions.length - 1]! - startIndex + 1 - query.length,
+    consecutiveCount: longestConsecutiveRun(positions),
+  };
+}
+/** Prefers fewer skipped characters, then a longer consecutive run. */
+function isBetterSubsequenceMatch(candidate: SubsequenceMatch, best: SubsequenceMatch): boolean {
+  return (
+    candidate.gapCount < best.gapCount ||
+    (candidate.gapCount === best.gapCount && candidate.consecutiveCount > best.consecutiveCount)
+  );
+}
+/** Finds the most compact match across every occurrence of the first query character. */
+function bestSubsequenceMatch(text: string, query: string): SubsequenceMatch {
+  const first = query.charAt(0);
+  let best = NO_SUBSEQUENCE_MATCH;
+  for (let start = text.indexOf(first); start !== -1; start = text.indexOf(first, start + 1)) {
+    const candidate = matchSubsequenceFrom(text, query, start);
+    if (candidate && isBetterSubsequenceMatch(candidate, best)) best = candidate;
+  }
+  return best;
+}
+function getSubsequenceScore(text: string, query: string): number {
+  const { gapCount, consecutiveCount } = bestSubsequenceMatch(text, query);
   const maxGapCount = Math.max(2, Math.floor(query.length / 2));
-  if (bestGapCount > maxGapCount) return 0;
-  const compactness = query.length / (query.length + bestGapCount);
-  const consecutiveRatio = bestConsecutiveCount / query.length;
+  if (gapCount > maxGapCount) return 0;
+  const compactness = query.length / (query.length + gapCount);
+  const consecutiveRatio = consecutiveCount / query.length;
   return 0.3 + compactness * 0.175 + consecutiveRatio * 0.175;
 }
 export function fuzzyMatch(text: string, query: string): boolean {

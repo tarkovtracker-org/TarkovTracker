@@ -100,6 +100,38 @@ const fixtures = [
       [1040, 190],
     ],
   },
+  {
+    name: 'merge reached through parent links beside an isolated node',
+    ids: ['x', 'a', 'c', 'b'],
+    pairs: [
+      ['a', 'c'],
+      ['b', 'c'],
+    ],
+    positions: [
+      [520, 0],
+      [0, 0],
+      [130, 190],
+      [260, 0],
+    ],
+  },
+  {
+    name: 'chain and merge components compacted side by side',
+    ids: ['p', 'q', 'r', 's', 't', 'u'],
+    pairs: [
+      ['p', 'q'],
+      ['r', 's'],
+      ['t', 's'],
+      ['u', 'p'],
+    ],
+    positions: [
+      [520, 190],
+      [520, 380],
+      [0, 0],
+      [130, 190],
+      [260, 0],
+      [520, 0],
+    ],
+  },
 ];
 describe('layoutTaskGraph', () => {
   for (const direction of ['TB', 'LR'] as const) {

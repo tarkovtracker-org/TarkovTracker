@@ -19,17 +19,22 @@ type DashboardFocusAttribution = {
   variant: DashboardRecommendationClickVariant;
 };
 const DASHBOARD_FOCUS_ATTRIBUTION_MAX_AGE_MS = 1000 * 60 * 30;
+const ATTRIBUTION_FIELD_TYPES = {
+  clickedAt: 'number',
+  firstActionTracked: 'boolean',
+  recommendationId: 'string',
+  reason: 'string',
+  taskId: 'string',
+  taskVisibleTracked: 'boolean',
+} as const;
+const RECOMMENDATION_CLICK_VARIANTS: readonly unknown[] = ['primary', 'secondary'];
 const isDashboardFocusAttribution = (value: unknown): value is DashboardFocusAttribution => {
   if (!value || typeof value !== 'object') return false;
-  const candidate = value as Partial<DashboardFocusAttribution>;
+  const candidate = value as Record<string, unknown>;
   return (
-    typeof candidate.clickedAt === 'number' &&
-    typeof candidate.firstActionTracked === 'boolean' &&
-    typeof candidate.recommendationId === 'string' &&
-    typeof candidate.reason === 'string' &&
-    typeof candidate.taskId === 'string' &&
-    typeof candidate.taskVisibleTracked === 'boolean' &&
-    (candidate.variant === 'primary' || candidate.variant === 'secondary')
+    Object.entries(ATTRIBUTION_FIELD_TYPES).every(
+      ([field, type]) => typeof candidate[field] === type
+    ) && RECOMMENDATION_CLICK_VARIANTS.includes(candidate.variant)
   );
 };
 const getNow = () => Date.now();

@@ -599,3 +599,109 @@ describe('useStorylineChapters', () => {
     expect(chapter.staleObjectiveIds).toEqual([]);
   });
 });
+describe('buildRouteChoiceGroups', () => {
+  type RouteObjective = import('@/composables/useStorylineChapters').StorylineObjectiveProgress;
+  const objective = (
+    id: string,
+    order: number,
+    links?: string[],
+    complete = false
+  ): RouteObjective =>
+    ({ complete, id, mutuallyExclusiveWith: links, order, type: 'main' }) as RouteObjective;
+  const loadBuilder = async () =>
+    (await import('@/composables/useStorylineChapters')).buildRouteChoiceGroups;
+  const ids = (objectives: RouteObjective[]) => objectives.map((entry) => entry.id);
+  it('returns no groups for objectives without route links', async () => {
+    const build = await loadBuilder();
+    expect(build([])).toEqual({ linearObjectives: [], routeChoiceGroups: [] });
+    const objectives = [objective('b', 2), objective('a', 1, [])];
+    const { linearObjectives, routeChoiceGroups } = build(objectives);
+    expect(linearObjectives).toEqual(objectives);
+    expect(routeChoiceGroups).toEqual([]);
+  });
+  it('groups linked objectives in order, then id order, and keeps the rest linear', async () => {
+    const build = await loadBuilder();
+    const objectives = [
+      objective('late', 9),
+      objective('zeta', 3, ['alpha', 'beta']),
+      objective('beta', 3, ['zeta']),
+      objective('alpha', 1, ['zeta']),
+      objective('early', 0),
+    ];
+    const { linearObjectives, routeChoiceGroups } = build(objectives);
+    expect(ids(linearObjectives)).toEqual(['late', 'early']);
+    expect(routeChoiceGroups).toHaveLength(1);
+    expect(routeChoiceGroups[0]).toMatchObject({
+      chosenObjectiveId: null,
+      id: 'alpha-route-choice',
+    });
+    expect(ids(routeChoiceGroups[0]!.objectives)).toEqual(['alpha', 'beta', 'zeta']);
+    expect(routeChoiceGroups[0]!.objectives[0]).toBe(objectives[3]);
+  });
+  it('marks the first completed objective in group order as the chosen route', async () => {
+    const build = await loadBuilder();
+    const { routeChoiceGroups } = build([
+      objective('c', 3, ['a', 'b'], true),
+      objective('b', 2, ['c'], true),
+      objective('a', 1, ['c']),
+    ]);
+    expect(routeChoiceGroups[0]?.chosenObjectiveId).toBe('b');
+  });
+  it('follows one-way and chained links from each unvisited objective', async () => {
+    const build = await loadBuilder();
+    const { linearObjectives, routeChoiceGroups } = build([
+      objective('c', 3),
+      objective('a', 1, ['b']),
+      objective('b', 2, ['c']),
+      objective('d', 4, ['a']),
+    ]);
+    expect(linearObjectives).toEqual([]);
+    // Links are followed one way: a later one-way link re-walks objectives an earlier group holds.
+    expect(routeChoiceGroups.map((group) => ids(group.objectives))).toEqual([
+      ['a', 'b', 'c'],
+      ['a', 'b', 'c', 'd'],
+    ]);
+    expect(routeChoiceGroups.map((group) => group.id)).toEqual([
+      'a-route-choice',
+      'a-route-choice',
+    ]);
+  });
+  it('closes cycles and skips objectives already placed in a group', async () => {
+    const build = await loadBuilder();
+    const { routeChoiceGroups } = build([
+      objective('a', 1, ['b', 'c']),
+      objective('b', 2, ['c', 'a']),
+      objective('c', 3, ['a', 'b', 'a']),
+    ]);
+    expect(routeChoiceGroups).toHaveLength(1);
+    expect(ids(routeChoiceGroups[0]!.objectives)).toEqual(['a', 'b', 'c']);
+  });
+  it('ignores links to objectives outside the list', async () => {
+    const build = await loadBuilder();
+    const { linearObjectives, routeChoiceGroups } = build([
+      objective('lonely', 1, ['missing']),
+      objective('a', 2, ['b', 'missing']),
+      objective('b', 3, ['a']),
+    ]);
+    expect(ids(linearObjectives)).toEqual(['lonely']);
+    expect(routeChoiceGroups.map((group) => ids(group.objectives))).toEqual([['a', 'b']]);
+  });
+  it('orders groups by their earliest objective, then by group id', async () => {
+    const build = await loadBuilder();
+    const { linearObjectives, routeChoiceGroups } = build([
+      objective('x', 5, ['y']),
+      objective('y', 2, ['x']),
+      objective('m', 9, ['n']),
+      objective('n', 1, ['m']),
+      objective('q', 2, ['r']),
+      objective('r', 7, ['q']),
+      objective('step', 4),
+    ]);
+    expect(routeChoiceGroups.map((group) => group.id)).toEqual([
+      'n-route-choice',
+      'q-route-choice',
+      'y-route-choice',
+    ]);
+    expect(ids(linearObjectives)).toEqual(['step']);
+  });
+});

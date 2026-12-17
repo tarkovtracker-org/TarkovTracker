@@ -30,7 +30,7 @@
               <div
                 v-for="(group, groupIndex) in settingsTabGroups"
                 :key="group.label"
-                :class="groupIndex > 0 ? 'border-surface-700/70 mt-2 border-t pt-2' : ''"
+                :class="desktopTabGroupClass(groupIndex)"
               >
                 <p
                   aria-hidden="true"
@@ -45,16 +45,12 @@
                     type="button"
                     :data-testid="`desktop-tab-${item.value}`"
                     class="focus-visible:ring-primary-500/60 flex min-h-11 w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none"
-                    :class="
-                      activeTab === item.value
-                        ? 'bg-primary-500/15 text-primary-300 light:text-primary-800 font-semibold'
-                        : 'text-surface-300 hover:bg-surface-800/80 hover:text-surface-100'
-                    "
+                    :class="desktopTabClass(item.value)"
                     role="tab"
                     :aria-controls="mountedPanelId(item.value)"
                     :aria-selected="activeTab === item.value"
                     :tabindex="desktopTabIndex(item.value)"
-                    :aria-current="activeTab === item.value ? 'page' : undefined"
+                    :aria-current="desktopTabAriaCurrent(item.value)"
                     @keydown.up.prevent="moveDesktopTab($event, -1)"
                     @keydown.down.prevent="moveDesktopTab($event, 1)"
                     @keydown.home.prevent="moveDesktopTab($event, 'first')"
@@ -83,7 +79,7 @@
               <ResetProgressCard id="reset-progress" class="scroll-mt-32 lg:scroll-mt-24" />
             </section>
             <section
-              v-if="visitedTabs.prestige && showPrestigeTab"
+              v-if="showPrestigePanel"
               v-show="activeTab === 'prestige'"
               id="prestige"
               class="scroll-mt-32 space-y-4 lg:scroll-mt-24"
@@ -410,6 +406,15 @@
   };
   const mountedPanelId = (tab: SettingsTabId) => (visitedTabs[tab] ? tab : undefined);
   const desktopTabIndex = (tab: SettingsTabId) => (activeTab.value === tab ? 0 : -1);
+  const desktopTabAriaCurrent = (tab: SettingsTabId) =>
+    activeTab.value === tab ? 'page' : undefined;
+  const desktopTabClass = (tab: SettingsTabId) =>
+    activeTab.value === tab
+      ? 'bg-primary-500/15 text-primary-300 light:text-primary-800 font-semibold'
+      : 'text-surface-300 hover:bg-surface-800/80 hover:text-surface-100';
+  const desktopTabGroupClass = (groupIndex: number) =>
+    groupIndex > 0 ? 'border-surface-700/70 mt-2 border-t pt-2' : '';
+  const showPrestigePanel = computed(() => visitedTabs.prestige && showPrestigeTab.value);
   const edgeIndex = { first: 0, last: -1 } as const;
   const moveDesktopTab = (event: KeyboardEvent, step: -1 | 1 | 'first' | 'last') => {
     const current = event.currentTarget as HTMLButtonElement;

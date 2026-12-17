@@ -21,6 +21,8 @@ interface UseTaskCardLinksReturn {
   openItemOnTarkovDev: () => void;
   openItemOnWiki: () => void;
 }
+const itemWikiSearchUrl = (item: SelectedTaskItem): string =>
+  `https://escapefromtarkov.fandom.com/wiki/Special:Search?query=${encodeURIComponent(item.name?.trim() || item.id)}`;
 export function useTaskCardLinks(options: UseTaskCardLinksOptions): UseTaskCardLinksReturn {
   const { task } = options;
   const router = useRouter();
@@ -51,22 +53,12 @@ export function useTaskCardLinks(options: UseTaskCardLinksOptions): UseTaskCardL
     if (!selectedItem.value) return;
     openExternalUrl(`https://tarkov.dev/item/${selectedItem.value.id}`);
   };
+  // An item's own wiki link wins even when it is untrusted; only a missing link falls back to search.
   const openItemOnWiki = () => {
-    if (!selectedItem.value) return;
-    if (selectedItem.value.wikiLink) {
-      const wikiLink = toWikiUrl(selectedItem.value.wikiLink);
-      if (wikiLink) {
-        openExternalUrl(wikiLink);
-      }
-      return;
-    }
-    const fallbackQuery = selectedItem.value.name?.trim() || selectedItem.value.id;
-    const fallbackUrl = toWikiUrl(
-      `https://escapefromtarkov.fandom.com/wiki/Special:Search?query=${encodeURIComponent(fallbackQuery)}`
-    );
-    if (fallbackUrl) {
-      openExternalUrl(fallbackUrl);
-    }
+    const item = selectedItem.value;
+    if (!item) return;
+    const wikiUrl = toWikiUrl(item.wikiLink || itemWikiSearchUrl(item));
+    if (wikiUrl) openExternalUrl(wikiUrl);
   };
   return {
     selectedItem,

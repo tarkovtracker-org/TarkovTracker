@@ -4,10 +4,12 @@ import { ACTIVE_SEASON_NUMBER, MAX_SKILL_LEVEL } from '@/utils/constants';
 import {
   hasDeprecatedTarkovDevProfileData,
   MANUAL_ACTIVITY_HISTORY_LIMIT,
+  sanitizeHideoutModuleMap,
   sanitizeManualActivityHistory,
   sanitizeOwnedProgressData,
   sanitizeOwnedUserState,
   sanitizePrestigeStartedAt,
+  sanitizeStoryChaptersMap,
 } from '@/utils/progressSanitizers';
 describe('sanitizeOwnedProgressData', () => {
   it('still bounds oversized confirmation maps during standalone imports', () => {
@@ -460,5 +462,76 @@ describe('sanitizeOwnedUserState seasonal season reconciliation', () => {
     expect(result.seasonal.level).toBe(1);
     expect(result.pvp.level).toBe(42);
     expect(result.seasonalSeasonNumber).toBe(ACTIVE_SEASON_NUMBER);
+  });
+});
+describe('sanitizeHideoutModuleMap', () => {
+  it('keeps boolean completion flags and whole non-negative clocks', () => {
+    expect(sanitizeHideoutModuleMap(null)).toEqual({});
+    expect(sanitizeHideoutModuleMap([{ complete: true }])).toEqual({});
+    const sanitized = sanitizeHideoutModuleMap({
+      kept: { timestamp: 12.7, complete: true, extra: 1 },
+      negative: { timestamp: -4 },
+      flagOnly: { complete: false, timestamp: Number.NaN },
+      invalid: { complete: 'yes', timestamp: '5' },
+      notRecord: true,
+      list: [{ complete: true }],
+    });
+    expect(sanitized).toStrictEqual({
+      kept: { complete: true, timestamp: 12 },
+      negative: { timestamp: 0 },
+      flagOnly: { complete: false },
+    });
+    expect(Object.keys(sanitized.kept ?? {})).toEqual(['complete', 'timestamp']);
+  });
+});
+describe('sanitizeStoryChaptersMap', () => {
+  it('returns no chapters for non-record input', () => {
+    expect(sanitizeStoryChaptersMap(undefined)).toEqual({});
+    expect(sanitizeStoryChaptersMap('chapters')).toEqual({});
+    expect(sanitizeStoryChaptersMap([{ complete: true }])).toEqual({});
+  });
+  it('keeps chapter flags and sanitized objectives but drops chapter clocks and extras', () => {
+    const sanitized = sanitizeStoryChaptersMap({
+      chapter: {
+        objectives: {
+          done: { timestamp: 9.9, complete: true, extra: 1 },
+          negative: { timestamp: -3 },
+          flagOnly: { complete: false, timestamp: Number.POSITIVE_INFINITY },
+          invalid: { complete: 1, timestamp: '7' },
+          notRecord: 'done',
+        },
+        complete: true,
+        timestamp: 123,
+        extra: 'x',
+      },
+    });
+    expect(sanitized).toStrictEqual({
+      chapter: {
+        complete: true,
+        objectives: {
+          done: { complete: true, timestamp: 9 },
+          negative: { timestamp: 0 },
+          flagOnly: { complete: false },
+        },
+      },
+    });
+    expect(Object.keys(sanitized.chapter ?? {})).toEqual(['complete', 'objectives']);
+  });
+  it('omits empty objective maps and drops chapters without valid fields', () => {
+    expect(
+      sanitizeStoryChaptersMap({
+        flagged: { complete: false, objectives: { bad: { complete: 'no' } } },
+        listObjectives: { complete: true, objectives: [{ complete: true }] },
+        objectivesOnly: { objectives: { ok: { complete: true } } },
+        clockOnly: { timestamp: 5 },
+        invalidFlag: { complete: 'true', objectives: {} },
+        notRecord: true,
+        list: [{ complete: true }],
+      })
+    ).toStrictEqual({
+      flagged: { complete: false },
+      listObjectives: { complete: true },
+      objectivesOnly: { objectives: { ok: { complete: true } } },
+    });
   });
 });

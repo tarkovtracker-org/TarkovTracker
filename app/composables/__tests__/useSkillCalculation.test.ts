@@ -2,11 +2,12 @@
  * Test file for useSkillCalculation composable
  */
 import { setActivePinia, createPinia } from 'pinia';
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
 import { useSkillCalculation } from '@/composables/useSkillCalculation';
 import { useMetadataStore } from '@/stores/useMetadata';
+import { usePreferencesStore } from '@/stores/usePreferences';
 import { useTarkovStore } from '@/stores/useTarkov';
-import { MAX_SKILL_LEVEL } from '@/utils/constants';
+import { MAX_SKILL_LEVEL, sortSkillsByGameOrder } from '@/utils/constants';
 import { logger } from '@/utils/logger';
 import type { Task } from '@/types/tarkov';
 // Mock logger
@@ -228,5 +229,255 @@ describe('useSkillCalculation', () => {
     const { allGameSkills } = useSkillCalculation();
     const strength = allGameSkills.value.find((skill) => skill.key === 'Strength');
     expect(strength?.requiredLevels).toEqual([5]);
+  });
+});
+describe('useSkillCalculation characterization', () => {
+  const skillObjective = (
+    id: string,
+    name: string,
+    level: number,
+    skill?: { id?: string; imageLink?: string }
+  ) => ({
+    id,
+    type: 'skill',
+    skillLevel: { id: `req-${id}`, name, level, ...(skill ? { skill: { name, ...skill } } : {}) },
+  });
+  const rewardTask = (id: string, name: string | undefined, rewards: unknown[]) => ({
+    id,
+    name,
+    objectives: [],
+    finishRewards: { skillLevelReward: rewards },
+  });
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    useMetadataStore().tasks = [];
+    vi.clearAllMocks();
+  });
+  it('collects reward-only skills and skips unnamed rewards and unnamed tasks', () => {
+    useMetadataStore().tasks = [
+      rewardTask('task-a', 'Task A', [
+        { name: 'Charisma', level: 1, skill: { id: 'Charisma', name: 'Charisma', imageLink: 'c' } },
+        { name: '', level: 1, skill: { id: 'Ghost', name: 'Ghost' } },
+        { name: 'Attention', level: 0.5 },
+      ]),
+      rewardTask('task-b', 'Task B', [{ name: 'Charisma', level: 2 }]),
+      rewardTask('task-c', undefined, [{ name: 'Immunity', level: 2 }]),
+    ] as Task[];
+    const { allGameSkills } = useSkillCalculation();
+    expect(allGameSkills.value).toStrictEqual([
+      {
+        key: 'Attention',
+        id: undefined,
+        name: 'Attention',
+        requiredByTasks: [],
+        requiredLevels: [],
+        rewardedByTasks: ['Task A'],
+        imageLink: undefined,
+      },
+      {
+        key: 'Charisma',
+        id: 'Charisma',
+        name: 'Charisma',
+        requiredByTasks: [],
+        requiredLevels: [],
+        rewardedByTasks: ['Task A', 'Task B'],
+        imageLink: 'c',
+      },
+    ]);
+  });
+  it('merges rewards into objective skills and only backfills missing metadata', () => {
+    useMetadataStore().tasks = [
+      {
+        ...rewardTask('task-a', 'Task A', [
+          {
+            name: 'Vitality',
+            level: 1,
+            skill: { id: 'Vitality', name: 'Vitality', imageLink: 'a' },
+          },
+        ]),
+        objectives: [skillObjective('a', 'Vitality', 3)],
+      },
+      {
+        ...rewardTask('task-b', 'Task B', [
+          { name: 'Sila', level: 1, skill: { id: 'Vitality', name: 'Sila', imageLink: 'b' } },
+          { name: 'Vitality', level: 1, skill: { id: 'Vitality', name: 'Vitality' } },
+        ]),
+        objectives: [skillObjective('b', 'Vitality', 4, { id: 'Vitality', imageLink: 'b' })],
+      },
+    ] as Task[];
+    const { allGameSkills } = useSkillCalculation();
+    expect(allGameSkills.value).toStrictEqual([
+      {
+        key: 'Vitality',
+        id: 'Vitality',
+        name: 'Vitality',
+        requiredByTasks: ['Task A', 'Task B'],
+        requiredLevels: [3, 4],
+        rewardedByTasks: ['Task A', 'Task B', 'Task B'],
+        imageLink: 'a',
+      },
+    ]);
+  });
+  it('keeps the first reward name and image when a later reward shares the key', () => {
+    useMetadataStore().tasks = [
+      rewardTask('task-a', 'Task A', [
+        { name: 'Sila', level: 1, skill: { id: 'Strength', name: 'Sila', imageLink: 'a' } },
+        { name: 'Strength', level: 1, skill: { id: 'Strength', name: 'Strength', imageLink: 'b' } },
+      ]),
+    ] as Task[];
+    const { allGameSkills } = useSkillCalculation();
+    expect(allGameSkills.value).toStrictEqual([
+      {
+        key: 'Strength',
+        id: 'Strength',
+        name: 'Sila',
+        requiredByTasks: [],
+        requiredLevels: [],
+        rewardedByTasks: ['Task A', 'Task A'],
+        imageLink: 'a',
+      },
+    ]);
+  });
+  it('tolerates tasks without objectives or skill rewards', () => {
+    useMetadataStore().tasks = [
+      { id: 'task-a', name: 'Task A' },
+      { id: 'task-b', name: 'Task B', finishRewards: {} },
+      { id: 'task-c', name: 'Task C', finishRewards: { skillLevelReward: [{ name: 'Search' }] } },
+    ] as Task[];
+    const { allGameSkills } = useSkillCalculation();
+    expect(allGameSkills.value.map((skill) => skill.key)).toEqual(['Search']);
+  });
+  it('sorts quest-required skills first, then by name, in priority mode', () => {
+    useMetadataStore().tasks = [
+      rewardTask('task-a', 'Task A', [{ name: 'Alpha', level: 1 }]),
+      { id: 'task-b', name: 'Task B', objectives: [skillObjective('z', 'Zeta', 1)] },
+      { id: 'task-c', name: 'Task C', objectives: [skillObjective('b', 'Beta', 0)] },
+    ] as Task[];
+    const { allGameSkills } = useSkillCalculation();
+    expect(allGameSkills.value.map((skill) => skill.key)).toEqual(['Beta', 'Zeta', 'Alpha']);
+    expect(allGameSkills.value.find((skill) => skill.key === 'Beta')?.requiredLevels).toEqual([]);
+  });
+  it('uses the in-game skill order in in-game sort mode', () => {
+    usePreferencesStore().setSkillSortMode('ingame');
+    useMetadataStore().tasks = [
+      rewardTask('task-a', 'Task A', [{ name: 'Charisma', level: 1 }]),
+      { id: 'task-b', name: 'Task B', objectives: [skillObjective('s', 'Strength', 1)] },
+      rewardTask('task-c', 'Task C', [{ name: 'Endurance', level: 1 }]),
+    ] as Task[];
+    const { allGameSkills } = useSkillCalculation();
+    const keys = allGameSkills.value.map((skill) => skill.key);
+    expect(keys).toEqual(sortSkillsByGameOrder([...allGameSkills.value]).map((s) => s.key));
+    expect(keys).toEqual(['Endurance', 'Strength', 'Charisma']);
+  });
+  describe('migrateLegacySkillOffsets', () => {
+    const aliasTasks = () =>
+      [
+        {
+          id: 'task-a',
+          name: 'Task A',
+          objectives: [skillObjective('a', 'Sila', 1, { id: 'Strength' })],
+        },
+      ] as Task[];
+    const setOffsets = (offsets: Record<string, number>) => {
+      const tarkovStore = useTarkovStore();
+      Object.entries(offsets).forEach(([key, value]) => tarkovStore.setSkillOffset(key, value));
+      return tarkovStore;
+    };
+    const recordStoreWrites = (tarkovStore: ReturnType<typeof useTarkovStore>) => {
+      const writes: string[] = [];
+      const reset = tarkovStore.resetSkillOffset.bind(tarkovStore);
+      const set = tarkovStore.setSkillOffset.bind(tarkovStore);
+      vi.spyOn(tarkovStore, 'resetSkillOffset').mockImplementation((key) => {
+        writes.push(`reset:${key}`);
+        reset(key);
+      });
+      vi.spyOn(tarkovStore, 'setSkillOffset').mockImplementation((key, value) => {
+        writes.push(`set:${key}=${value}`);
+        set(key, value);
+      });
+      return writes;
+    };
+    beforeEach(() => {
+      useMetadataStore().tasks = aliasTasks();
+    });
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+    it('does nothing without stored offsets', () => {
+      const writes = recordStoreWrites(useTarkovStore());
+      expect(useSkillCalculation().migrateLegacySkillOffsets()).toBe(false);
+      expect(writes).toEqual([]);
+    });
+    it('does nothing when every stored offset already uses its canonical key', () => {
+      const tarkovStore = setOffsets({ Strength: 2, Endurance: 1 });
+      const writes = recordStoreWrites(tarkovStore);
+      expect(useSkillCalculation().migrateLegacySkillOffsets()).toBe(false);
+      expect(writes).toEqual([]);
+      expect(tarkovStore.getAllSkillOffsets()).toEqual({ Strength: 2, Endurance: 1 });
+    });
+    it('clears every stored key, then writes the collapsed offsets', () => {
+      const tarkovStore = setOffsets({ Sila: 5, Endurance: 1 });
+      const writes = recordStoreWrites(tarkovStore);
+      expect(useSkillCalculation().migrateLegacySkillOffsets()).toBe(true);
+      expect(writes).toEqual([
+        'reset:Sila',
+        'reset:Endurance',
+        'set:Strength=5',
+        'set:Endurance=1',
+      ]);
+      expect(Object.entries(tarkovStore.getAllSkillOffsets())).toEqual([
+        ['Strength', 5],
+        ['Endurance', 1],
+      ]);
+    });
+    it('keeps a canonical offset and drops its legacy alias', () => {
+      const tarkovStore = setOffsets({ Sila: 9, Strength: 2 });
+      expect(useSkillCalculation().migrateLegacySkillOffsets()).toBe(true);
+      expect(tarkovStore.getAllSkillOffsets()).toEqual({ Strength: 2 });
+    });
+    it('restores the original offsets when a write fails, then allows a later retry', () => {
+      const tarkovStore = setOffsets({ Sila: 5, Endurance: 1 });
+      const writes = recordStoreWrites(tarkovStore);
+      const failure = new Error('write failed');
+      vi.mocked(tarkovStore.setSkillOffset).mockImplementationOnce(() => {
+        throw failure;
+      });
+      const { migrateLegacySkillOffsets } = useSkillCalculation();
+      expect(migrateLegacySkillOffsets()).toBe(false);
+      expect(logger.error).toHaveBeenCalledTimes(1);
+      expect(logger.error).toHaveBeenCalledWith(
+        '[useSkillCalculation] Skill offset migration failed, restoring:',
+        failure
+      );
+      expect(writes).toEqual(['reset:Sila', 'reset:Endurance', 'set:Sila=5', 'set:Endurance=1']);
+      expect(tarkovStore.getAllSkillOffsets()).toEqual({ Sila: 5, Endurance: 1 });
+      expect(migrateLegacySkillOffsets()).toBe(true);
+      expect(tarkovStore.getAllSkillOffsets()).toEqual({ Strength: 5, Endurance: 1 });
+    });
+    it('logs a failed rollback and reports no migration', () => {
+      const tarkovStore = setOffsets({ Sila: 5 });
+      const failure = new Error('write failed');
+      vi.spyOn(tarkovStore, 'setSkillOffset').mockImplementation(() => {
+        throw failure;
+      });
+      expect(useSkillCalculation().migrateLegacySkillOffsets()).toBe(false);
+      expect(vi.mocked(logger.error).mock.calls).toEqual([
+        ['[useSkillCalculation] Skill offset migration failed, restoring:', failure],
+        ['[useSkillCalculation] Rollback also failed:', failure],
+      ]);
+    });
+    it('ignores a nested migration started by its own store writes', () => {
+      const tarkovStore = setOffsets({ Sila: 5 });
+      const { migrateLegacySkillOffsets } = useSkillCalculation();
+      const nested: boolean[] = [];
+      const set = tarkovStore.setSkillOffset.bind(tarkovStore);
+      vi.spyOn(tarkovStore, 'setSkillOffset').mockImplementation((key, value) => {
+        nested.push(migrateLegacySkillOffsets());
+        set(key, value);
+      });
+      expect(migrateLegacySkillOffsets()).toBe(true);
+      expect(nested).toEqual([false]);
+      expect(tarkovStore.getAllSkillOffsets()).toEqual({ Strength: 5 });
+    });
   });
 });

@@ -1,9 +1,9 @@
 import { buildPath, fetchEnvelope, resolveLogger } from '@/server/tarkov-json/client';
 import { isGameDataString, upstreamStringKey } from '@/utils/gameDataStrings';
 import type {
-  logger,
   TarkovJsonEndpoint,
   TarkovJsonEnvelope,
+  TarkovJsonLogger,
   TarkovJsonOptions,
 } from '@/server/tarkov-json/client';
 import type { JsonRecord } from '@/server/tarkov-json/records';
@@ -119,7 +119,7 @@ function translateAtPath(
     translateAtPath(value, segments, index + offset, translate)
   );
 }
-type TranslationLogger = Pick<typeof logger, 'warn'>;
+type TranslationLogger = Pick<TarkovJsonLogger, 'warn'>;
 function applyTranslationPath(
   current: unknown,
   path: string,

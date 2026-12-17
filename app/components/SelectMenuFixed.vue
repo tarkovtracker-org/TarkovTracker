@@ -26,23 +26,21 @@
     const hasKey = Object.prototype.hasOwnProperty.call(record, key) || key in (record as object);
     return hasKey ? record[key] : value;
   };
+  const getItemLabel = (item: SelectMenuValue) => {
+    const record = asRecord(item);
+    return record ? record[labelKey.value] : item;
+  };
   const getCurrentLabel = () => {
-    if (!props.items?.length) return '';
-    const currentItem = props.items.find((item) => {
+    const currentItem = props.items?.find((item) => {
       const itemValue = getProp(item, valueKey.value);
       const compareValue = getProp(props.modelValue, valueKey.value);
       return itemValue === compareValue;
     });
-    if (!currentItem) return '';
-    const currentRecord = asRecord(currentItem);
-    return currentRecord ? currentRecord[labelKey.value] : currentItem;
+    return currentItem ? getItemLabel(currentItem) : '';
   };
   const getLongestLabel = () => {
     if (!props.items?.length) return '';
-    const labels = props.items.map((item) => {
-      const record = asRecord(item);
-      return record ? record[labelKey.value] : item;
-    });
+    const labels = props.items.map((item) => getItemLabel(item));
     return labels.reduce((longest, label) => {
       const labelStr = String(label || '');
       const longestStr = String(longest || '');

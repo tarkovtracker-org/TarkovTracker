@@ -23,16 +23,14 @@
   const emit = defineEmits<{
     click: [];
   }>();
+  const IMAGE_ICON_PREFIXES = ['/', 'http'];
+  const IMAGE_ICON_EXTENSIONS = ['.webp', '.png', '.svg', '.jpg', '.jpeg'];
   const isImagePath = computed(() => {
-    if (!props.icon) return false;
+    const icon = props.icon;
+    if (!icon) return false;
     return (
-      props.icon.startsWith('/') ||
-      props.icon.startsWith('http') ||
-      props.icon.endsWith('.webp') ||
-      props.icon.endsWith('.png') ||
-      props.icon.endsWith('.svg') ||
-      props.icon.endsWith('.jpg') ||
-      props.icon.endsWith('.jpeg')
+      IMAGE_ICON_PREFIXES.some((prefix) => icon.startsWith(prefix)) ||
+      IMAGE_ICON_EXTENSIONS.some((extension) => icon.endsWith(extension))
     );
   });
   const itemClasses = computed(() => [

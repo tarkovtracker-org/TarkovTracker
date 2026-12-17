@@ -41,6 +41,51 @@ export function getTeamIdStateKey(
 export function hasTeamInState(state: SystemState, gameMode?: GameMode): boolean {
   return !!getTeamIdFromState(state, gameMode);
 }
+/** `user_system` columns that hydrate the store. */
+type SystemSnapshotRow = {
+  user_id?: string | null;
+  pvp_team_id?: string | null;
+  pve_team_id?: string | null;
+  seasonal_team_id?: string | null;
+  team_id?: string | null;
+  is_admin?: boolean | null;
+};
+/**
+ * Patch for an account without team membership or admin access. Keys keep the column order the
+ * snapshot patch writes in.
+ */
+const resetSystemState = (userId: string | null): Partial<SystemState> => ({
+  user_id: userId,
+  pvp_team_id: null,
+  pve_team_id: null,
+  seasonal_team_id: null,
+  team: null,
+  team_id: null,
+  is_admin: false,
+});
+/** The row's owner when that is the signed-in user; any other row must not hydrate the store. */
+const snapshotOwnerId = (
+  row: SystemSnapshotRow,
+  authenticatedUserId: string | null
+): string | null => (row.user_id && row.user_id === authenticatedUserId ? row.user_id : null);
+const snapshotTeamIds = (row: SystemSnapshotRow) => ({
+  pvp_team_id: row.pvp_team_id ?? null,
+  pve_team_id: row.pve_team_id ?? null,
+  seasonal_team_id: row.seasonal_team_id ?? null,
+});
+/** Maps an owned row onto state. The legacy columns keep the row's `team_id`, else the PvP team. */
+const systemStateFromSnapshot = (row: SystemSnapshotRow, userId: string): Partial<SystemState> => {
+  const teamIds = snapshotTeamIds(row);
+  const legacyTeamId = row.team_id || teamIds.pvp_team_id;
+  return {
+    user_id: userId,
+    ...teamIds,
+    team: legacyTeamId,
+    team_id: legacyTeamId,
+    // Server-validated; the client cannot modify it (see the SECURITY NOTE on the handler).
+    is_admin: row.is_admin ?? false,
+  };
+};
 /**
  * System store definition with getters for user tokens and team info
  */
@@ -165,40 +210,13 @@ export function useSystemStoreWithSupabase(): SystemStoreInstance {
    * protected server-side via RLS policies, edge function authorization, or service-role-only operations.
    */
   const handleSystemSnapshot = (data: Record<string, unknown> | null) => {
-    if (data) {
-      // User ID from the user_system row
-      const userId = (data as { user_id?: string | null }).user_id ?? null;
-      if (!userId || userId !== getAuthenticatedUserId()) return;
-      // Handle game-mode-specific team IDs
-      const pvpTeamId = (data as { pvp_team_id?: string | null }).pvp_team_id ?? null;
-      const pveTeamId = (data as { pve_team_id?: string | null }).pve_team_id ?? null;
-      const seasonalTeamId =
-        (data as { seasonal_team_id?: string | null }).seasonal_team_id ?? null;
-      // Legacy team_id field for backwards compatibility
-      const legacyTeamId = (data as { team_id?: string | null }).team_id ?? null;
-      // Admin status (server-validated, client cannot modify - see SECURITY NOTE above)
-      const isAdmin = (data as { is_admin?: boolean }).is_admin ?? false;
-      systemStore.$patch({
-        user_id: userId,
-        pvp_team_id: pvpTeamId,
-        pve_team_id: pveTeamId,
-        seasonal_team_id: seasonalTeamId,
-        // Keep legacy fields updated for backwards compatibility
-        team: legacyTeamId || pvpTeamId,
-        team_id: legacyTeamId || pvpTeamId,
-        is_admin: isAdmin,
-      } as Partial<SystemState>);
-    } else {
-      systemStore.$patch({
-        user_id: null,
-        pvp_team_id: null,
-        pve_team_id: null,
-        seasonal_team_id: null,
-        team: null,
-        team_id: null,
-        is_admin: false,
-      } as Partial<SystemState>);
+    if (!data) {
+      systemStore.$patch(resetSystemState(null));
+      return;
     }
+    const row = data as SystemSnapshotRow;
+    const userId = snapshotOwnerId(row, getAuthenticatedUserId());
+    if (userId) systemStore.$patch(systemStateFromSnapshot(row, userId));
   };
   const refreshTeamMemberships = async (userId: string, sessionId: number) => {
     const requestId = ++membershipRequestId;
@@ -217,9 +235,8 @@ export function useSystemStoreWithSupabase(): SystemStoreInstance {
   };
   // Computed reference to the system document - passed as ref for reactivity
   const systemFilter = computed(() => {
-    return $supabase.user?.loggedIn && $supabase.user?.id
-      ? `user_id=eq.${$supabase.user.id}`
-      : undefined;
+    const userId = getAuthenticatedUserId();
+    return userId ? `user_id=eq.${userId}` : undefined;
   });
   // Setup Supabase listener with reactive filter ref
   const listenerState = listenerScope.run(() =>
@@ -295,15 +312,7 @@ export function useSystemStoreWithSupabase(): SystemStoreInstance {
     watch(
       () => [$supabase.user?.loggedIn, $supabase.user?.id] as const,
       () => {
-        systemStore.$patch({
-          user_id: getAuthenticatedUserId(),
-          pvp_team_id: null,
-          pve_team_id: null,
-          seasonal_team_id: null,
-          team: null,
-          team_id: null,
-          is_admin: false,
-        } as Partial<SystemState>);
+        systemStore.$patch(resetSystemState(getAuthenticatedUserId()));
         void setupMembershipChannel();
       },
       { immediate: true }

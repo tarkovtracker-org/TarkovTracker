@@ -1,24 +1,29 @@
 import { logger } from '@/utils/logger';
+import { isRecord } from '@/utils/progressSanitizers';
 const STORAGE_KEY = 'tarkovtracker:tarkov-dev-import-cooldowns';
 const MAX_ENTRY_AGE_MS = 24 * 60 * 60 * 1000;
 type CooldownMap = Record<string, number>;
 function buildEntryKey(tarkovUid: number, mode: string): string {
   return `${mode}:${tarkovUid}`;
 }
+const isImportTimestamp = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isFinite(value) && value > 0;
+function pickImportTimestamps(stored: Record<string, unknown>): CooldownMap {
+  const entries: CooldownMap = {};
+  for (const [key, value] of Object.entries(stored)) {
+    if (isImportTimestamp(value)) entries[key] = value;
+  }
+  return entries;
+}
+function parseCooldownMap(raw: string | null): CooldownMap {
+  if (!raw) return {};
+  const parsed: unknown = JSON.parse(raw);
+  return isRecord(parsed) ? pickImportTimestamps(parsed) : {};
+}
 function readCooldownMap(): CooldownMap {
   if (typeof window === 'undefined') return {};
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return {};
-    const parsed = JSON.parse(raw) as unknown;
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
-    const entries: CooldownMap = {};
-    for (const [key, value] of Object.entries(parsed)) {
-      if (typeof value === 'number' && Number.isFinite(value) && value > 0) {
-        entries[key] = value;
-      }
-    }
-    return entries;
+    return parseCooldownMap(window.localStorage.getItem(STORAGE_KEY));
   } catch (error) {
     logger.debug('[TarkovDevImportCooldown] Failed to read cooldown storage:', error);
     return {};

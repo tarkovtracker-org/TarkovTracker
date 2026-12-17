@@ -536,6 +536,39 @@ describe('settings page', () => {
         ]
       );
     });
+    it('styles the active desktop tab and separates later tab groups', async () => {
+      configureMockState({ routeHash: '#preferences' });
+      const wrapper = await mountSuspended(SettingsPage, { global: globalConfig });
+      const nav = wrapper.get('[role="tablist"][aria-orientation="vertical"]');
+      const divider = 'border-surface-700/70 mt-2 border-t pt-2';
+      expect(Array.from(nav.element.children).map((group) => group.className)).toEqual([
+        '',
+        divider,
+        divider,
+      ]);
+      const active = nav.get('[data-testid="desktop-tab-preferences"]');
+      const inactive = nav.get('[data-testid="desktop-tab-progression"]');
+      expect(active.attributes('aria-current')).toBe('page');
+      expect(inactive.attributes('aria-current')).toBeUndefined();
+      expect(nav.findAll('[aria-current]')).toHaveLength(1);
+      expect(active.classes()).toEqual(
+        expect.arrayContaining([
+          'bg-primary-500/15',
+          'text-primary-300',
+          'light:text-primary-800',
+          'font-semibold',
+        ])
+      );
+      expect(active.classes()).not.toContain('text-surface-300');
+      expect(inactive.classes()).toEqual(
+        expect.arrayContaining([
+          'text-surface-300',
+          'hover:bg-surface-800/80',
+          'hover:text-surface-100',
+        ])
+      );
+      expect(inactive.classes()).not.toContain('bg-primary-500/15');
+    });
     it('hides the prestige tab in Seasonal PvP mode', async () => {
       configureMockState({ gameMode: 'seasonal' });
       const wrapper = await mountSuspended(SettingsPage, {

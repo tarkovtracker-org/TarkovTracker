@@ -509,6 +509,24 @@ describe('useAppInitialization locale setup', () => {
     expect(mockSupporter.subscribe).toHaveBeenCalledExactlyOnceWith('user-2');
     expect(mockSupporter.fetchStatus).not.toHaveBeenCalled();
   });
+  it('retries a superseded migration for the account that replaced it', async () => {
+    const staleMigration = Promise.withResolvers<undefined>();
+    const nextSync = Promise.withResolvers<undefined>();
+    mockMigrateDataIfNeeded.mockReturnValueOnce(staleMigration.promise);
+    mockSupabaseUser.loggedIn = true;
+    mockSupabaseUser.id = 'user-1';
+    await mountWithComposable();
+    await flushPromises();
+    expect(mockMigrateDataIfNeeded).toHaveBeenCalledTimes(1);
+    mockInitializeTarkovSync.mockReturnValueOnce(nextSync.promise);
+    mockSupabaseUser.id = 'user-2';
+    await flushPromises();
+    staleMigration.resolve(undefined);
+    await flushPromises();
+    nextSync.resolve(undefined);
+    await flushPromises();
+    expect(mockMigrateDataIfNeeded).toHaveBeenCalledTimes(2);
+  });
   it('does not resubscribe to a former account when its subscription finishes late', async () => {
     const pending = Promise.withResolvers<boolean>();
     mockSupporter.subscribe.mockReturnValueOnce(pending.promise);
@@ -933,6 +951,30 @@ describe('useAppInitialization locale setup', () => {
       expect(mockInitializeTarkovSync).toHaveBeenCalledTimes(2);
       expect(mockActivityLogMigrateLegacyManualEntries).toHaveBeenCalledTimes(1);
       expect(mockResetTarkovSync).not.toHaveBeenCalled();
+      wrapper.unmount();
+    });
+    it('ignores a former account cloud retry after switching users', async () => {
+      vi.useFakeTimers();
+      const { resetCloudSaveStatus, retryCloudSave } =
+        await import('@/stores/tarkov/progressSaveStatus');
+      resetCloudSaveStatus();
+      mockInitializeTarkovSync.mockRejectedValueOnce(new Error('offline'));
+      mockSupabaseUser.loggedIn = true;
+      mockSupabaseUser.id = 'user-1';
+      const wrapper = await mountWithComposable();
+      await vi.advanceTimersByTimeAsync(0);
+      mockSupabaseUser.id = 'user-2';
+      await vi.advanceTimersByTimeAsync(0);
+      expect(mockInitializeTarkovSync).toHaveBeenCalledTimes(2);
+      await retryCloudSave();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(mockInitializeTarkovSync).toHaveBeenCalledTimes(2);
+      expect(mockInitializeProgressAuthority.mock.calls.map(([userId]) => userId)).toEqual([
+        'user-1',
+        'user-2',
+      ]);
+      expect(mockPreserveUnsavedSessionProgress).not.toHaveBeenCalled();
+      expect(mockMigrateDataIfNeeded).toHaveBeenCalledTimes(2);
       wrapper.unmount();
     });
     it('treats a late superseded initialization failure as cancellation', async () => {

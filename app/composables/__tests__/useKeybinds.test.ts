@@ -42,18 +42,19 @@ describe('useKeybinds', () => {
     window.removeEventListener('focus-app-search', toggleSpy as EventListener);
     vi.restoreAllMocks();
   });
-  const press = (init: Partial<KeyboardEvent>) => {
-    window.dispatchEvent(
-      new KeyboardEvent('keydown', {
-        key: 'a',
-        ctrlKey: false,
-        altKey: false,
-        shiftKey: false,
-        metaKey: false,
-        cancelable: true,
-        ...init,
-      })
-    );
+  const press = (init: Partial<KeyboardEvent>, target: EventTarget = window) => {
+    const event = new KeyboardEvent('keydown', {
+      key: 'a',
+      ctrlKey: false,
+      altKey: false,
+      shiftKey: false,
+      metaKey: false,
+      bubbles: true,
+      cancelable: true,
+      ...init,
+    });
+    target.dispatchEvent(event);
+    return event;
   };
   it('does not undo on a conflicting default Command K alias', async () => {
     const { wrapper, undoLastAction } = await setup('ctrl+k', 'meta+k');
@@ -99,5 +100,79 @@ describe('useKeybinds', () => {
     press({ key: 'q', ctrlKey: true });
     expect(toggleSpy).toHaveBeenCalledTimes(1);
     wrapper.unmount();
+  });
+  it('prevents the default action of handled shortcuts only', async () => {
+    const { undoLastAction, wrapper } = await setup('ctrl+k', 'ctrl+z');
+    expect(press({ key: 'z', ctrlKey: true }).defaultPrevented).toBe(true);
+    expect(press({ key: 'k', ctrlKey: true }).defaultPrevented).toBe(true);
+    expect(press({ key: 'x', ctrlKey: true }).defaultPrevented).toBe(false);
+    expect(undoLastAction).toHaveBeenCalledTimes(1);
+    expect(toggleSpy).toHaveBeenCalledTimes(1);
+    wrapper.unmount();
+  });
+  it('opens search with slash unless Ctrl, Alt or Meta is held', async () => {
+    const { wrapper } = await setup('ctrl+k', 'ctrl+z');
+    expect(press({ key: '/' }).defaultPrevented).toBe(true);
+    expect(press({ key: '/', shiftKey: true }).defaultPrevented).toBe(true);
+    expect(toggleSpy).toHaveBeenCalledTimes(2);
+    for (const modifier of ['ctrlKey', 'altKey', 'metaKey'] as const) {
+      expect(press({ key: '/', [modifier]: true }).defaultPrevented).toBe(false);
+    }
+    expect(toggleSpy).toHaveBeenCalledTimes(2);
+    wrapper.unmount();
+  });
+  it('ignores shortcuts aimed at editable targets', async () => {
+    const { undoLastAction, wrapper } = await setup('ctrl+k', 'ctrl+z');
+    const input = document.createElement('input');
+    const editor = document.createElement('div');
+    editor.setAttribute('contenteditable', 'true');
+    editor.tabIndex = 0;
+    document.body.append(input, editor);
+    try {
+      expect(press({ key: 'z', ctrlKey: true }, input).defaultPrevented).toBe(false);
+      editor.focus();
+      expect(press({ key: 'k', ctrlKey: true }).defaultPrevented).toBe(false);
+      expect(undoLastAction).not.toHaveBeenCalled();
+      expect(toggleSpy).not.toHaveBeenCalled();
+    } finally {
+      input.remove();
+      editor.remove();
+      wrapper.unmount();
+    }
+  });
+  it('falls back to the default bindings when preferences are empty', async () => {
+    const { undoLastAction, wrapper } = await setup('', '');
+    press({ key: 'z', ctrlKey: true });
+    press({ key: 'k', ctrlKey: true });
+    press({ key: 'k', metaKey: true });
+    expect(undoLastAction).toHaveBeenCalledTimes(1);
+    expect(toggleSpy).toHaveBeenCalledTimes(2);
+    wrapper.unmount();
+  });
+  it('still searches with a binding that only conflicts through the Command K alias', async () => {
+    const { undoLastAction, wrapper } = await setup('ctrl+k', 'meta+k');
+    expect(press({ key: 'k', ctrlKey: true }).defaultPrevented).toBe(true);
+    expect(toggleSpy).toHaveBeenCalledOnce();
+    expect(undoLastAction).not.toHaveBeenCalled();
+    wrapper.unmount();
+  });
+  it('warns about an ambiguous shortcut without preventing it', async () => {
+    const { wrapper } = await setup('ctrl+q', 'ctrl+q');
+    const { logger } = await import('@/utils/logger');
+    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {});
+    expect(press({ key: 'q', ctrlKey: true }).defaultPrevented).toBe(false);
+    expect(warn).toHaveBeenCalledExactlyOnceWith(
+      '[useKeybinds] Ignoring ambiguous shortcut bound to multiple actions:',
+      'ctrl+q'
+    );
+    wrapper.unmount();
+  });
+  it('stops listening once unmounted', async () => {
+    const { undoLastAction, wrapper } = await setup('ctrl+k', 'ctrl+z');
+    wrapper.unmount();
+    press({ key: 'z', ctrlKey: true });
+    press({ key: '/' });
+    expect(undoLastAction).not.toHaveBeenCalled();
+    expect(toggleSpy).not.toHaveBeenCalled();
   });
 });

@@ -9,6 +9,12 @@ import {
   usePreferencesStore,
 } from '@/stores/usePreferences';
 import { logger } from '@/utils/logger';
+import {
+  LEGACY_MAP_MARKER_COLORS,
+  MAP_MARKER_COLORS,
+  migrateLegacyMapMarkerColors,
+  normalizeMapMarkerColors,
+} from '@/utils/theme-colors';
 vi.mock('@/composables/supabase/useSupabaseSync', () => ({
   useSupabaseSync: vi.fn(),
 }));
@@ -111,6 +117,9 @@ const ownerSnapshot = (
   persistedAt,
   state,
 });
+// Stored palettes from before PINNED_OBJECTIVE existed lack that key.
+const { PINNED_OBJECTIVE: _pinnedObjective, ...LEGACY_STORED_MAP_MARKER_COLORS } =
+  LEGACY_MAP_MARKER_COLORS;
 describe('preferences sync plugin', () => {
   beforeEach(() => {
     vi.resetModules();
@@ -926,5 +935,96 @@ describe('preferences sync plugin', () => {
       '[PreferencesSyncPlugin] Failed to initialize preferences sync:',
       failure
     );
+  });
+  describe('remote preferences row hydration', () => {
+    const hydrateRow = async (state: Record<string, unknown>, row: Record<string, unknown>) => {
+      vi.mocked(useSupabaseSync).mockReturnValue(createSyncController());
+      const preferencesStore = createPreferencesStore(state);
+      preferencesStore.resetToDefaults.mockImplementation(() => {});
+      vi.mocked(usePreferencesStore).mockReturnValue(preferencesStore as never);
+      const maybeSingle = vi.fn().mockResolvedValue({ data: row, error: null });
+      await startPlugin({ id: 'user-1', loggedIn: true }, createPreferencesQuery(maybeSingle));
+      expect(useSupabaseSync).toHaveBeenCalledTimes(1);
+      return preferencesStore.$state;
+    };
+    it('writes camelCase store keys and skips row metadata and unknown columns', async () => {
+      // Current behavior: an acronym store key such as itemsHideNonFIR does not match the
+      // camelCase form of its column (itemsHideNonFir), so that column is not hydrated.
+      const state = await hydrateRow(
+        {
+          createdAt: 'local',
+          hideGlobalTasks: false,
+          itemsHideNonFIR: false,
+          updatedAt: 'local',
+          userId: 'local',
+        },
+        {
+          user_id: 'user-1',
+          created_at: '2026-01-01T00:00:00Z',
+          updated_at: '2026-01-02T00:00:00Z',
+          hide_global_tasks: true,
+          items_hide_non_fir: true,
+          unknown_column: 1,
+        }
+      );
+      expect(state).toEqual({
+        createdAt: 'local',
+        hideGlobalTasks: true,
+        itemsHideNonFIR: false,
+        updatedAt: 'local',
+        userId: 'local',
+      });
+    });
+    it.each<[string, Record<string, unknown>, unknown]>([
+      [
+        'a boolean required-keys column over the legacy column',
+        { only_tasks_with_required_keys: true, only_tasks_with_suggested_keys: false },
+        true,
+      ],
+      [
+        'a boolean legacy column over a non-boolean required-keys column',
+        { only_tasks_with_required_keys: null, only_tasks_with_suggested_keys: true },
+        true,
+      ],
+      [
+        'a boolean legacy column listed before a non-boolean required-keys column',
+        { only_tasks_with_suggested_keys: false, only_tasks_with_required_keys: 'yes' },
+        false,
+      ],
+      ['the legacy column alone', { only_tasks_with_suggested_keys: true }, true],
+      [
+        'the last of two non-boolean columns',
+        { only_tasks_with_required_keys: null, only_tasks_with_suggested_keys: 'yes' },
+        'yes',
+      ],
+      [
+        'the last of two non-boolean columns in reverse order',
+        { only_tasks_with_suggested_keys: 'yes', only_tasks_with_required_keys: null },
+        null,
+      ],
+    ])('hydrates required keys from %s', async (_name, row, expected) => {
+      const state = await hydrateRow({ onlyTasksWithRequiredKeys: 'local' }, row);
+      expect(state).toEqual({ onlyTasksWithRequiredKeys: expected });
+    });
+    it.each<[string, unknown, unknown]>([
+      [
+        'migrates untouched legacy map marker defaults',
+        LEGACY_STORED_MAP_MARKER_COLORS,
+        migrateLegacyMapMarkerColors(LEGACY_STORED_MAP_MARKER_COLORS),
+      ],
+      [
+        'normalizes customized map marker colors',
+        { ...MAP_MARKER_COLORS, TEAM_OBJECTIVE: '#123456' },
+        normalizeMapMarkerColors({ ...MAP_MARKER_COLORS, TEAM_OBJECTIVE: '#123456' }),
+      ],
+      ['normalizes invalid map marker colors', 'oops', normalizeMapMarkerColors('oops')],
+    ])('%s', async (_name, mapMarkerColors, expected) => {
+      const state = await hydrateRow(
+        { mapMarkerColors: { local: true } },
+        { map_marker_colors: mapMarkerColors }
+      );
+      expect(expected).not.toBeNull();
+      expect(state).toEqual({ mapMarkerColors: expected });
+    });
   });
 });

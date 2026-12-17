@@ -12,6 +12,7 @@ import {
   normalizeCommitMessage,
   releaseBullets,
   releaseEntries,
+  sortByDateDesc,
 } from '@/utils/changelog';
 import type {
   ChangelogBullet,
@@ -149,74 +150,93 @@ const getGitHubConfig = (runtimeConfig: ReturnType<typeof useRuntimeConfig>): Gi
   );
   return { owner, repo, baseUrl, timeoutMs };
 };
-const fetchGithub = async <T>(
+const errorMessage = (error: unknown): string =>
+  error instanceof Error ? error.message : String(error);
+const isAbortFailure = (error: unknown): boolean =>
+  (error instanceof DOMException && error.name === 'AbortError') ||
+  (error instanceof Error && error.name === 'AbortError');
+const githubRequestHeaders = (githubToken: string | undefined): Record<string, string> => {
+  const trimmedToken = typeof githubToken === 'string' ? githubToken.trim() : '';
+  return {
+    Accept: 'application/vnd.github+json',
+    ...(trimmedToken ? { Authorization: `token ${trimmedToken}` } : {}),
+    'User-Agent': 'TarkovTracker',
+  };
+};
+const logGithubRequestFailure = (url: string, timeoutMs: number, error: unknown): void => {
+  const aborted = isAbortFailure(error);
+  logger.error(
+    aborted
+      ? '[Changelog] GitHub request timed out.'
+      : '[Changelog] Network error fetching GitHub data.',
+    { url, timeoutMs, aborted, error: errorMessage(error) }
+  );
+};
+// The timeout covers the request until GitHub answers; reading the body is not timed.
+const requestGithub = async (
   url: string,
-  githubToken?: string,
-  timeoutMs: number = changelogConfig.DEFAULT_GITHUB_TIMEOUT_MS
-): Promise<T | null> => {
+  githubToken: string | undefined,
+  timeoutMs: number
+): Promise<Response | null> => {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => {
     controller.abort();
   }, timeoutMs);
-  let response: Response;
   try {
-    const trimmedToken = typeof githubToken === 'string' ? githubToken.trim() : '';
-    response = await fetch(url, {
-      headers: {
-        Accept: 'application/vnd.github+json',
-        ...(trimmedToken ? { Authorization: `token ${trimmedToken}` } : {}),
-        'User-Agent': 'TarkovTracker',
-      },
+    return await fetch(url, {
+      headers: githubRequestHeaders(githubToken),
       signal: controller.signal,
     });
   } catch (error) {
-    const isAbortError =
-      (error instanceof DOMException && error.name === 'AbortError') ||
-      (error instanceof Error && error.name === 'AbortError');
-    logger.error(
-      isAbortError
-        ? '[Changelog] GitHub request timed out.'
-        : '[Changelog] Network error fetching GitHub data.',
-      {
-        url,
-        timeoutMs,
-        aborted: isAbortError,
-        error: error instanceof Error ? error.message : String(error),
-      }
-    );
+    logGithubRequestFailure(url, timeoutMs, error);
     return null;
   } finally {
     clearTimeout(timeoutId);
   }
-  const rateLimitRemaining = response.headers.get('x-ratelimit-remaining');
-  const rateLimitReset = response.headers.get('x-ratelimit-reset');
-  if (response.status === 403 || response.status === 429 || rateLimitRemaining === '0') {
-    logger.warn('[Changelog] GitHub rate limit reached.', {
-      url,
-      status: response.status,
-      rateLimitRemaining,
-      rateLimitReset: rateLimitReset ? new Date(Number(rateLimitReset) * 1000).toISOString() : null,
-    });
-    return null;
-  }
-  if (!response.ok) {
-    const bodySnippet = await readErrorBodySnippet(response);
-    logger.warn('[Changelog] Non-OK response from GitHub.', {
-      url,
-      status: response.status,
-      body: bodySnippet,
-    });
-    return null;
-  }
+};
+const RATE_LIMIT_STATUSES = new Set([403, 429]);
+// A reset header that is not a timestamp throws here and fails the whole changelog request.
+const formatRateLimitReset = (rateLimitReset: string | null): string | null =>
+  rateLimitReset ? new Date(Number(rateLimitReset) * 1000).toISOString() : null;
+const parseGithubJson = async <T>(url: string, response: Response): Promise<T | null> => {
   try {
     return (await response.json()) as T;
   } catch (error) {
     logger.error('[Changelog] Failed to parse GitHub response.', {
       url,
-      error: error instanceof Error ? error.message : String(error),
+      error: errorMessage(error),
     });
     return null;
   }
+};
+const readGithubResponse = async <T>(url: string, response: Response): Promise<T | null> => {
+  const rateLimitRemaining = response.headers.get('x-ratelimit-remaining');
+  if (RATE_LIMIT_STATUSES.has(response.status) || rateLimitRemaining === '0') {
+    logger.warn('[Changelog] GitHub rate limit reached.', {
+      url,
+      status: response.status,
+      rateLimitRemaining,
+      rateLimitReset: formatRateLimitReset(response.headers.get('x-ratelimit-reset')),
+    });
+    return null;
+  }
+  if (!response.ok) {
+    logger.warn('[Changelog] Non-OK response from GitHub.', {
+      url,
+      status: response.status,
+      body: await readErrorBodySnippet(response),
+    });
+    return null;
+  }
+  return parseGithubJson<T>(url, response);
+};
+const fetchGithub = async <T>(
+  url: string,
+  githubToken?: string,
+  timeoutMs: number = changelogConfig.DEFAULT_GITHUB_TIMEOUT_MS
+): Promise<T | null> => {
+  const response = await requestGithub(url, githubToken, timeoutMs);
+  return response ? readGithubResponse<T>(url, response) : null;
 };
 const fetchCommitStats = async (
   sha: string,
@@ -261,6 +281,35 @@ const fetchReleaseStats = async (
   await statsCache.set(cacheKey, stats);
   return stats;
 };
+type ReleaseItemData = {
+  date: string;
+  label: string;
+  bullets: ChangelogBullet[];
+  tagName: string | undefined;
+  prevTagName: string | undefined;
+};
+const releaseDay = (release: GitHubRelease): string =>
+  (release.published_at || release.created_at || '').slice(0, 10);
+const releaseLabel = (release: GitHubRelease): string =>
+  cleanText(release.name || release.tag_name || '');
+// Stats compare against the next older published release, even when that one is hidden.
+const releaseTags = (release: GitHubRelease, olderRelease: GitHubRelease | undefined) => ({
+  tagName: release.tag_name ?? undefined,
+  prevTagName: olderRelease?.tag_name ?? undefined,
+});
+const toReleaseItemData = (
+  release: GitHubRelease,
+  olderRelease: GitHubRelease | undefined
+): ReleaseItemData[] => {
+  const date = releaseDay(release);
+  const label = releaseLabel(release);
+  const bullets: ChangelogBullet[] = releaseBullets(release.body, label)
+    .slice(0, changelogConfig.MAX_BULLETS_PER_GROUP)
+    .map((text) => ({ text }));
+  return date && bullets.length
+    ? [{ date, label, bullets, ...releaseTags(release, olderRelease) }]
+    : [];
+};
 const buildReleaseItems = async (
   releases: GitHubRelease[],
   limit: number = changelogConfig.RELEASE_LIMIT,
@@ -269,29 +318,9 @@ const buildReleaseItems = async (
   timeoutMs: number = changelogConfig.DEFAULT_GITHUB_TIMEOUT_MS
 ): Promise<ChangelogItem[]> => {
   const validReleases = releases.filter((release) => !release.draft).slice(0, limit);
-  type ReleaseItemData = {
-    date: string;
-    label: string;
-    bullets: ChangelogBullet[];
-    tagName: string | undefined;
-    prevTagName: string | undefined;
-  };
-  const releaseData: ReleaseItemData[] = [];
-  for (let i = 0; i < validReleases.length; i++) {
-    const release = validReleases[i];
-    if (!release) continue;
-    const date = (release.published_at || release.created_at || '').slice(0, 10);
-    const label = cleanText(release.name || release.tag_name || '');
-    const bullets: ChangelogBullet[] = releaseBullets(release.body, label)
-      .slice(0, changelogConfig.MAX_BULLETS_PER_GROUP)
-      .map((text) => ({ text }));
-    const tagName = release.tag_name ?? undefined;
-    const prevRelease = validReleases[i + 1];
-    const prevTagName = prevRelease?.tag_name ?? undefined;
-    if (date && bullets.length) {
-      releaseData.push({ date, label, bullets, tagName, prevTagName });
-    }
-  }
+  const releaseData = validReleases.flatMap((release, i) =>
+    toReleaseItemData(release, validReleases[i + 1])
+  );
   const statsPromises = releaseData.map((data) =>
     data.tagName && data.prevTagName
       ? fetchReleaseStats(data.tagName, data.prevTagName, baseUrl, githubToken, timeoutMs)
@@ -320,9 +349,6 @@ type GroupedCommitItem = {
   date: string;
   bullets: CommitBullet[];
 };
-const sortByDateDesc = <T extends { date: string }>(items: T[]): T[] => {
-  return [...items].sort((a, b) => b.date.localeCompare(a.date));
-};
 // Commits shown as a release bullet are not repeated. Entries past the per-release cap are not
 // displayed, so they stay eligible for the commit fallback; internal ones are filtered there anyway.
 const displayedReleaseShas = (release: GitHubRelease): string[] =>
@@ -333,14 +359,18 @@ const collectReleasedShas = (releases: GitHubRelease[] | null): Set<string> => {
   const published = Array.isArray(releases) ? releases.filter((release) => !release.draft) : [];
   return new Set(published.flatMap(displayedReleaseShas));
 };
+// First available author or committer date, as an ISO day.
+const commitDay = (details: GitHubCommitListItem['commit']): string =>
+  ([details?.author?.date, details?.committer?.date].find(Boolean) ?? '').slice(0, 10);
+// A visible commit still needs a day and a SHA to be grouped and linked to its stats.
+const datedCommit = (commit: GitHubCommitListItem, bullet: string): ProcessedCommit | null => {
+  const day = commitDay(commit.commit);
+  const sha = commit.sha;
+  return day && sha ? { sha, date: day, bullet } : null;
+};
 const toProcessedCommit = (commit: GitHubCommitListItem): ProcessedCommit | null => {
   const bullet = normalizeCommitMessage(commit.commit?.message ?? '');
-  if (!bullet) return null;
-  const date = commit.commit?.author?.date || commit.commit?.committer?.date || '';
-  const day = date.slice(0, 10);
-  const sha = commit.sha;
-  if (!day || !sha) return null;
-  return { sha, date: day, bullet };
+  return bullet ? datedCommit(commit, bullet) : null;
 };
 type CommitCollector = {
   processed: ProcessedCommit[];

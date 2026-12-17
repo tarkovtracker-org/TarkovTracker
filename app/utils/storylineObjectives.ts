@@ -56,9 +56,8 @@ const normalizeMutualList = (objectiveId: string, objective: StoryObjectiveLike)
     )
   ).sort(compareIds);
 };
-const normalizeObjectiveEntries = (
-  objectives: StoryObjectiveInput
-): Array<{ key: string; objective: StoryObjectiveLike; index: number }> => {
+type StoryObjectiveEntry = { key: string; objective: StoryObjectiveLike; index: number };
+const normalizeObjectiveEntries = (objectives: StoryObjectiveInput): StoryObjectiveEntry[] => {
   if (!objectives) {
     return [];
   }
@@ -105,54 +104,72 @@ const normalizeStoryMapData = (objective: StoryObjectiveLike) => {
         : undefined,
   };
 };
+const normalizeCompletionPolicy = (
+  policy: StoryObjectiveLike['completionPolicy']
+): StoryObjective['completionPolicy'] => (policy === 'tutorial' ? 'tutorial' : undefined);
+const normalizeObjectiveNotes = (notes: StoryObjectiveLike['notes']): StoryObjective['notes'] =>
+  typeof notes === 'string' || notes === null ? notes : undefined;
+const normalizeStoryObjective = (
+  objectiveId: string,
+  entry: StoryObjectiveEntry
+): StoryObjective => {
+  const { objective } = entry;
+  return {
+    completionPolicy: normalizeCompletionPolicy(objective.completionPolicy),
+    description: optionalText(objective.description) ?? objectiveId,
+    endingId: optionalText(objective.endingId),
+    id: objectiveId,
+    mutuallyExclusiveWith: normalizeMutualList(objectiveId, objective),
+    notes: normalizeObjectiveNotes(objective.notes),
+    order: normalizeObjectiveOrder(objective.order, entry.index + 1),
+    parentObjectiveId: optionalText(objective.parentObjectiveId),
+    ...normalizeStoryMapData(objective),
+    sourceQuestId: optionalText(objective.sourceQuestId),
+    type: normalizeObjectiveType(objective.type),
+    unlocks: normalizeUnlocks(objective.unlocks),
+  };
+};
+/** The linked objective's list plus `objectiveId`, sorted and without its own id. */
+const withMutualLink = (linkedObjective: StoryObjective, objectiveId: string): string[] => {
+  const mergedLinkedIds = new Set(linkedObjective.mutuallyExclusiveWith ?? []);
+  mergedLinkedIds.add(objectiveId);
+  return Array.from(mergedLinkedIds)
+    .filter((id) => id !== linkedObjective.id)
+    .sort(compareIds);
+};
+/** Mirrors each of the objective's links onto the linked objective when it exists. */
+const mirrorMutualLinks = (
+  objectiveMap: Record<string, StoryObjective>,
+  objective: StoryObjective
+): void => {
+  for (const linkedId of objective.mutuallyExclusiveWith ?? []) {
+    const linkedObjective = objectiveMap[linkedId];
+    if (linkedObjective) {
+      linkedObjective.mutuallyExclusiveWith = withMutualLink(linkedObjective, objective.id);
+    }
+  }
+};
+/**
+ * Makes mutual exclusion symmetric in map order. A list that is empty when its objective is
+ * reached becomes `undefined`; a later objective can still mirror a link onto it.
+ */
+const linkMutualObjectives = (objectiveMap: Record<string, StoryObjective>): void => {
+  for (const objective of Object.values(objectiveMap)) {
+    mirrorMutualLinks(objectiveMap, objective);
+    if (!objective.mutuallyExclusiveWith?.length) objective.mutuallyExclusiveWith = undefined;
+  }
+};
 export const normalizeStoryObjectives = (
   objectives: StoryObjectiveInput
 ): Record<string, StoryObjective> => {
   const objectiveMap: Record<string, StoryObjective> = {};
   for (const entry of normalizeObjectiveEntries(objectives)) {
     const objectiveId = entry.objective.id ?? entry.key;
-    if (!objectiveId) {
-      continue;
-    }
-    objectiveMap[objectiveId] = {
-      completionPolicy: entry.objective.completionPolicy === 'tutorial' ? 'tutorial' : undefined,
-      description:
-        typeof entry.objective.description === 'string' && entry.objective.description.length > 0
-          ? entry.objective.description
-          : objectiveId,
-      endingId: optionalText(entry.objective.endingId),
-      id: objectiveId,
-      mutuallyExclusiveWith: normalizeMutualList(objectiveId, entry.objective),
-      notes:
-        typeof entry.objective.notes === 'string' || entry.objective.notes === null
-          ? entry.objective.notes
-          : undefined,
-      order: normalizeObjectiveOrder(entry.objective.order, entry.index + 1),
-      parentObjectiveId: optionalText(entry.objective.parentObjectiveId),
-      ...normalizeStoryMapData(entry.objective),
-      sourceQuestId: optionalText(entry.objective.sourceQuestId),
-      type: normalizeObjectiveType(entry.objective.type),
-      unlocks: normalizeUnlocks(entry.objective.unlocks),
-    };
+    if (!objectiveId) continue;
+    objectiveMap[objectiveId] = normalizeStoryObjective(objectiveId, entry);
   }
   normalizeObjectiveParents(objectiveMap);
-  for (const objective of Object.values(objectiveMap)) {
-    const linkedIds = objective.mutuallyExclusiveWith ?? [];
-    for (const linkedId of linkedIds) {
-      const linkedObjective = objectiveMap[linkedId];
-      if (!linkedObjective) {
-        continue;
-      }
-      const mergedLinkedIds = new Set(linkedObjective.mutuallyExclusiveWith ?? []);
-      mergedLinkedIds.add(objective.id);
-      linkedObjective.mutuallyExclusiveWith = Array.from(mergedLinkedIds)
-        .filter((id) => id !== linkedObjective.id)
-        .sort(compareIds);
-    }
-    if ((objective.mutuallyExclusiveWith?.length ?? 0) === 0) {
-      objective.mutuallyExclusiveWith = undefined;
-    }
-  }
+  linkMutualObjectives(objectiveMap);
   return objectiveMap;
 };
 export const orderedStoryObjectives = (objectives: StoryObjectiveInput): StoryObjective[] => {

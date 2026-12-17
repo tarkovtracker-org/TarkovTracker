@@ -745,3 +745,157 @@ describe('useDashboardStats', () => {
     expect(traderStat?.completedTasks).toBe(1);
   });
 });
+describe('useDashboardStats progress filters', () => {
+  const task = (id: string, objectiveIds: string[] = [], extra: Partial<Task> = {}): Task => ({
+    id,
+    name: id,
+    factionName: 'Any',
+    trader: { id: 'trader-1', name: 'Trader One' },
+    objectives: objectiveIds.map((objectiveId) => ({ id: objectiveId, taskId: id })),
+    ...extra,
+  });
+  const taskNeed = (
+    id: string,
+    taskId: string,
+    itemId: string | undefined,
+    count: number,
+    extra: Partial<NeededItemTaskObjective> = {}
+  ) =>
+    ({
+      id,
+      needType: 'taskObjective',
+      taskId,
+      type: 'giveItem',
+      item: itemId ? { id: itemId, name: itemId } : undefined,
+      count,
+      foundInRaid: false,
+      ...extra,
+    }) as NeededItemTaskObjective;
+  const hideoutNeed = (
+    id: string,
+    moduleId: string | undefined,
+    itemId: string | undefined,
+    count: number
+  ) =>
+    ({
+      id,
+      needType: 'hideoutModule',
+      hideoutModule: moduleId ? { id: moduleId } : undefined,
+      item: itemId ? { id: itemId, name: itemId } : undefined,
+      count,
+      foundInRaid: false,
+    }) as unknown as NeededItemHideoutModule;
+  it('counts tasks the player can start now', () => {
+    const { dashboardStats } = setup({
+      progressStore: {
+        unlockedTasks: {
+          'task-a': { self: true, 'teammate-1': false },
+          'task-b': { self: false, 'teammate-1': true },
+          'task-c': { 'teammate-1': true },
+          'task-d': { self: true },
+        },
+      } as SetupOverrides['progressStore'],
+    });
+    expect(dashboardStats.availableTasksCount.value).toBe(2);
+    expect(setup().dashboardStats.availableTasksCount.value).toBe(0);
+  });
+  it('counts completed objectives only for tasks that count toward progress', () => {
+    const { dashboardStats } = setup({
+      tasks: [
+        task('task-a', ['obj-a', 'obj-a2', '']),
+        task('task-b', ['obj-b']),
+        task('task-c', ['obj-c']),
+        task('task-d', ['obj-d']),
+        task('task-e', ['obj-e']),
+      ],
+      objectives: [],
+      progressStore: { invalidTasks: { 'task-c': { self: true }, 'task-d': { self: true } } },
+      tarkovStore: createTarkovStore({
+        completedTasks: new Set(['task-a', 'task-c']),
+        failedTasks: new Set(['task-b']),
+        completedObjectives: new Set(['obj-a', 'obj-b', 'obj-c', 'obj-d', 'obj-e', '']),
+      }),
+    });
+    expect(dashboardStats.completedObjectives.value).toBe(3);
+    expect(dashboardStats.totalObjectives.value).toBe(5);
+  });
+  it('counts needed task items only from tasks relevant to the player', () => {
+    const { dashboardStats } = setup({
+      tasks: [
+        task('task-ok'),
+        task('task-bear', [], { factionName: 'BEAR' }),
+        task('task-unassigned', [], { factionName: undefined }),
+        task('task-failed'),
+        task('task-invalid-open'),
+        task('task-invalid-done'),
+        task('task-edition'),
+      ],
+      objectives: [],
+      neededItemTaskObjectives: [
+        taskNeed('need-ok', 'task-ok', 'item-ok', 1),
+        taskNeed('need-bear', 'task-bear', 'item-1', 2),
+        taskNeed('need-unassigned', 'task-unassigned', 'item-1', 4),
+        taskNeed('need-failed', 'task-failed', 'item-1', 8),
+        taskNeed('need-invalid-open', 'task-invalid-open', 'item-1', 16),
+        taskNeed('need-invalid-done', 'task-invalid-done', 'item-1', 32),
+        taskNeed('need-edition', 'task-edition', 'item-1', 64),
+        taskNeed('need-missing-task', 'task-missing', 'item-1', 128),
+        taskNeed('need-currency', 'task-ok', '5449016a4bdc2d6f028b456f', 256),
+        taskNeed('need-marker-currency', 'task-ok', undefined, 512, {
+          markerItem: { id: '5696686a4bdc2da3298b456a', name: 'Dollars' },
+        }),
+        taskNeed('need-marker', 'task-ok', undefined, 1024, {
+          markerItem: { id: 'marker-item', name: 'Marker' },
+        }),
+      ],
+      progressStore: {
+        invalidTasks: { 'task-invalid-open': { self: true }, 'task-invalid-done': { self: true } },
+      },
+      tarkovStore: createTarkovStore({
+        completedTasks: new Set(['task-invalid-done']),
+        failedTasks: new Set(['task-failed']),
+        completedObjectives: new Set(),
+      }),
+    });
+    storeMocks.metadata().editions = [{ value: 1, excludedTaskIds: ['task-edition'] }];
+    expect(dashboardStats.totalTaskItems.value).toBe(1 + 32 + 1024);
+    expect(dashboardStats.completedTaskItems.value).toBe(32);
+  });
+  it('merges repeated task items once per objective id and skips malformed needs', () => {
+    const { dashboardStats } = setup({
+      neededItemTaskObjectives: [
+        taskNeed('obj-1', 'task-c', 'item-1', 2),
+        taskNeed('obj-1', 'task-c', 'item-1', 3),
+        taskNeed('obj-2', 'task-c', 'item-1', 0),
+        taskNeed('', 'task-c', 'item-1', 4),
+        taskNeed('obj-3', '', 'item-1', 8),
+        taskNeed('obj-4', 'task-c', undefined, 16),
+      ],
+      tarkovStore: createTarkovStore({
+        completedTasks: new Set(),
+        failedTasks: new Set(),
+        completedObjectives: new Set(['obj-1']),
+        getObjectiveCount: (objectiveId: string) => (objectiveId === 'obj-2' ? 4 : 1),
+      }),
+    });
+    expect(dashboardStats.totalTaskItems.value).toBe(6);
+    expect(dashboardStats.completedTaskItems.value).toBe(4);
+  });
+  it('skips malformed hideout requirements and merges repeated module items', () => {
+    const { dashboardStats } = setup({
+      neededItemHideoutModules: [
+        hideoutNeed('req-1', 'module-1', 'item-1', 2),
+        hideoutNeed('req-2', 'module-1', 'item-1', 0),
+        hideoutNeed('', 'module-1', 'item-2', 4),
+        hideoutNeed('req-4', undefined, 'item-3', 8),
+        hideoutNeed('req-5', 'module-2', undefined, 16),
+        hideoutNeed('req-6', 'module-2', 'item-1', 32),
+      ],
+      tarkovStore: createTarkovStore({
+        getHideoutPartCount: (partId: string) => (partId === 'req-1' ? 1 : 40),
+      }),
+    });
+    expect(dashboardStats.totalHideoutItems.value).toBe(3 + 32);
+    expect(dashboardStats.completedHideoutItems.value).toBe(1 + 32);
+  });
+});

@@ -9,20 +9,20 @@ type SiteverifyResponse = {
   hostname?: string;
   'error-codes'?: string[];
 };
-const isSiteverifyResponse = (value: unknown): value is SiteverifyResponse => {
-  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
-  const candidate = value as Record<string, unknown>;
-  if ('success' in candidate && typeof candidate.success !== 'boolean') return false;
-  if ('hostname' in candidate && typeof candidate.hostname !== 'string') return false;
-  if (
-    'error-codes' in candidate &&
-    (!Array.isArray(candidate['error-codes']) ||
-      !candidate['error-codes'].every((code) => typeof code === 'string'))
-  ) {
-    return false;
-  }
-  return true;
+const isSiteverifyObject = (value: unknown): value is Record<string, unknown> => {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 };
+const isStringArray = (value: unknown): value is string[] =>
+  Array.isArray(value) && value.every((code) => typeof code === 'string');
+// Optional siteverify fields: absent is fine, present (even inherited or undefined) must match.
+const SITEVERIFY_FIELD_GUARDS: ReadonlyArray<readonly [string, (value: unknown) => boolean]> = [
+  ['success', (value) => typeof value === 'boolean'],
+  ['hostname', (value) => typeof value === 'string'],
+  ['error-codes', isStringArray],
+];
+const isSiteverifyResponse = (value: unknown): value is SiteverifyResponse =>
+  isSiteverifyObject(value) &&
+  SITEVERIFY_FIELD_GUARDS.every(([field, isValid]) => !(field in value) || isValid(value[field]));
 const isAllowedHostname = (hostname: string | undefined, allowedHostnames: string[]): boolean => {
   if (allowedHostnames.length === 0) return true;
   if (!hostname) return false;
@@ -111,14 +111,7 @@ type StrictSiteverifyResult =
   | { outcome: 'rejected'; errorCodes: string[] }
   | { outcome: 'malformed' }
   | { outcome: 'unavailable' };
-const isSiteverifyObject = (value: unknown): value is Record<string, unknown> => {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
-};
-const parseTurnstileErrorCodes = (value: unknown): string[] => {
-  return Array.isArray(value) && value.every((code) => typeof code === 'string')
-    ? (value as string[])
-    : [];
-};
+const parseTurnstileErrorCodes = (value: unknown): string[] => (isStringArray(value) ? value : []);
 // A siteverify field that is absent is normalized to '' (Cloudflare omits the action
 // field when none was bound); a field present with a non-string type means the upstream
 // response no longer matches the documented contract.

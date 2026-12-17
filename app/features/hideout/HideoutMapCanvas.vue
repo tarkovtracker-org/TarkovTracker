@@ -51,9 +51,14 @@
   import { useResizeObserver } from '@vueuse/core';
   import 'leaflet/dist/leaflet.css';
   import {
+    AREA_LABEL_ANCHORS,
     AREA_LABELS,
+    areaLabelPosition,
+    findStationPin,
     HIDEOUT_AREAS,
     HIDEOUT_MAP_SIZE,
+    isCompactMapWidth,
+    worldPoint,
     type HideoutArea,
     type HideoutPin,
   } from '@/features/hideout/hideoutMapLayout';
@@ -80,29 +85,11 @@
     [HIDEOUT_MAP_SIZE.height, HIDEOUT_MAP_SIZE.width],
   ];
   const areaName = (area: HideoutArea) => t(AREA_LABELS[area]);
-  const positions: Record<HideoutArea, [number, number]> = {
-    workshop: [260, 292],
-    gym: [640, 125],
-    living: [1050, 171],
-    water: [975, 366],
-    utilities: [516, 442],
-    security: [695, 641],
-  };
   const surfaceWidth = ref(0);
-  const compact = computed(() => surfaceWidth.value < 500);
-  const compactLabels: Record<HideoutArea, [number, number]> = {
-    workshop: [198, 235],
-    gym: [500, -16],
-    living: [925, 156],
-    water: [940, 419],
-    utilities: [250, 542],
-    security: [717, 755],
-  };
-  const compactEdgeSpacing: Partial<Record<HideoutArea, number>> = { gym: -110, security: 110 };
+  const compact = computed(() => isCompactMapWidth(surfaceWidth.value));
   const visibleAreas = computed(() =>
     HIDEOUT_AREAS.filter((area) => props.entries.some((entry) => entry.pin?.area === area))
   );
-  const worldPoint = (x: number, y: number): L.LatLngTuple => [HIDEOUT_MAP_SIZE.height - y, x];
   const stationPoint = (pin: HideoutPin) => worldPoint(pin.x, pin.y);
   const chooseArea = (event: Event) => {
     const next = (event.target as HTMLSelectElement).value as HideoutArea;
@@ -123,7 +110,7 @@
     emit('reset');
   }
   function focusStation(id: string) {
-    const pin = props.entries.find((entry) => entry.station.id === id)?.pin;
+    const pin = findStationPin(props.entries, id);
     const instance = map.value;
     if (!pin || !instance) return;
     const point = stationPoint(pin);
@@ -189,23 +176,9 @@
       ready.textContent = '✓ ' + count;
       badge.append(ready);
     }
-    const anchor = worldPoint(...positions[area]);
-    let point = anchor;
-    if (compact.value) {
-      const [x, y] = compactLabels[area];
-      // On the smallest phones, stagger the two end labels outside the central rooms.
-      const stagger = surfaceWidth.value < 260 ? (compactEdgeSpacing[area] ?? 0) : 0;
-      point = worldPoint(x, y + stagger);
-    }
-    if (compact.value && leaflet.value && markers.value) {
-      leaflet.value
-        .polyline([anchor, point], {
-          color: 'var(--color-surface-400)',
-          weight: 1,
-          interactive: false,
-        })
-        .addTo(markers.value);
-    }
+    const anchor = worldPoint(...AREA_LABEL_ANCHORS[area]);
+    const point = worldPoint(...areaLabelPosition(area, surfaceWidth.value));
+    if (compact.value) addLeaderLine(anchor, point);
     addMarker(
       point,
       badge,
@@ -213,6 +186,16 @@
       () => emit('area', area),
       area
     );
+  }
+  function addLeaderLine(anchor: L.LatLngTuple, label: L.LatLngTuple) {
+    if (!leaflet.value || !markers.value) return;
+    leaflet.value
+      .polyline([anchor, label], {
+        color: 'var(--color-surface-400)',
+        weight: 1,
+        interactive: false,
+      })
+      .addTo(markers.value);
   }
   const stateBorders = {
     ready: 'border-success-400',
@@ -258,14 +241,21 @@
     layer.clearLayers();
     if (detailed.value) props.entries.forEach(stationMarker);
     else visibleAreas.value.forEach(areaMarker);
-    if (focused && surface.value) {
-      const target = surface.value.querySelector<HTMLElement>(
-        '[data-hideout-pin="' + CSS.escape(focused) + '"]'
-      );
-      (target ?? surface.value).focus({ preventScroll: true });
-    }
+    restorePinFocus(focused);
+  }
+  // Redrawing replaces the marker elements, so focus moves to the new pin with the same key.
+  function restorePinFocus(pin: string | undefined) {
+    if (!pin || !surface.value) return;
+    const target = surface.value.querySelector<HTMLElement>(
+      '[data-hideout-pin="' + CSS.escape(pin) + '"]'
+    );
+    (target ?? surface.value).focus({ preventScroll: true });
   }
   watchEffect(drawMarkers);
+  function focusInitialSelection() {
+    if (props.selectedId) focusStation(props.selectedId);
+    else if (props.activeArea) focusArea(props.activeArea);
+  }
   onMounted(async () => {
     const module = await import('leaflet');
     const api = module.default ?? module;
@@ -292,8 +282,7 @@
     });
     fit();
     markers.value = api.layerGroup().addTo(instance);
-    if (props.selectedId) focusStation(props.selectedId);
-    else if (props.activeArea) focusArea(props.activeArea);
+    focusInitialSelection();
   });
   useResizeObserver(surface, () => {
     const instance = map.value;
