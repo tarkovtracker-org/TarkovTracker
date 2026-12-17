@@ -224,6 +224,17 @@ describe('useTaskCounts hidden tasks', () => {
         expect(useTaskCounts().calculateTraderCounts('all', secondaryView)).toEqual(expected);
       });
     });
+    it('applies the same faction rule to status and trader counts', () => {
+      withTraderFixture(teamFixture, () => {
+        const { calculateStatusCounts, calculateTraderCounts } = useTaskCounts();
+        const traderTotal = Object.values(calculateTraderCounts('all', 'all')).reduce(
+          (sum, count) => sum + count,
+          0
+        );
+        expect(calculateStatusCounts('all').all).toBe(5);
+        expect(traderTotal).toBe(calculateStatusCounts('all').all);
+      });
+    });
     it('defaults to the available view', () => {
       withTraderFixture(userFixture, () => {
         expect(useTaskCounts().calculateTraderCounts('self')).toEqual({ A: 1, B: 0, C: 0 });

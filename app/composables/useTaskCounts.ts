@@ -136,7 +136,7 @@ export function useTaskCounts() {
     };
   };
   const matchesViewFaction = (task: Task, teamId: string): boolean =>
-    task.factionName === 'Any' || task.factionName === progressStore.playerFaction[teamId];
+    matchesTaskFaction(task.factionName, progressStore.playerFaction[teamId]);
   const getAllUsersTaskCount = (task: Task, visibleTeamIds: string[]): TaskCountResult | null => {
     const relevantTeamIds = visibleTeamIds.filter((teamId) => matchesViewFaction(task, teamId));
     if (relevantTeamIds.length === 0) return null;
@@ -234,7 +234,7 @@ export function useTaskCounts() {
   };
   const shouldCountAllUsersTraderTask = (task: Task, context: TraderCountContext): boolean => {
     const relevantTeamIds = context.visibleTeamIds.filter((teamId) =>
-      matchesTaskFaction(task.factionName, progressStore.playerFaction[teamId])
+      matchesViewFaction(task, teamId)
     );
     if (relevantTeamIds.length === 0) return false;
     const taskStatuses = relevantTeamIds.map((teamId) => getTeamTaskStatus(task.id, teamId));
@@ -247,7 +247,7 @@ export function useTaskCounts() {
   };
   const shouldCountUserTraderTask = (task: Task, context: TraderCountContext): boolean => {
     const { userView, secondaryView } = context;
-    if (!matchesTaskFaction(task.factionName, progressStore.playerFaction[userView])) return false;
+    if (!matchesViewFaction(task, userView)) return false;
     const state = getTeamTaskStatus(task.id, userView);
     if (excludesInvalidTasksInView(secondaryView) && isTaskInvalid(task.id, userView)) {
       return false;
