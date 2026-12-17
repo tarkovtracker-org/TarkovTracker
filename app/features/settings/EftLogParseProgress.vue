@@ -19,7 +19,7 @@
   </div>
 </template>
 <script setup lang="ts">
-  import type { EftLogReadProgress } from '@/utils/eftLogFileReader';
+  import type { EftLogReadProgress } from '@/utils/eft-logs/sources';
   defineProps<{
     parsing: boolean;
     progress: EftLogReadProgress;

@@ -1,5 +1,5 @@
 import { useTarkovStore } from '@/stores/useTarkov';
-import { UNIDENTIFIED_LOG_ACCOUNT } from '@/utils/eftLogQuestParser';
+import { UNIDENTIFIED_LOG_ACCOUNT } from '@/utils/eft-logs/questParser';
 export type EftLogAccountNameSource = 'alias' | 'linked' | 'tarkov-dev';
 export interface ResolvedEftLogAccountName {
   nickname: string;

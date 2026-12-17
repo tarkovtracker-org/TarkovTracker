@@ -3,14 +3,14 @@ import type { Session, SupabaseClient, User } from '@supabase/supabase-js';
 import { hasSupabaseAuthSessionHint } from '@/utils/clientStorage';
 import { rememberSuccessfulSignIn, takeRedirectSignIn } from '@/utils/lastUsedSignIn';
 import { logger } from '@/utils/logger';
-import { installRealtimeVisibility, isRealtimeSuspended } from '@/utils/realtimeVisibility';
+import { installRealtimeVisibility, isRealtimeSuspended } from '@/utils/realtime/channel';
 import { shouldUseOfflineSupabaseFallback } from '@/utils/runtimeConfig';
 import {
   createOwnerFencedAuthStorage,
   SupabaseSessionChangedError,
   supabaseAuthStorageKey,
-} from '@/utils/supabaseAuthFence';
-import { SupabaseCallbackPendingError } from '@/utils/supabaseReadiness';
+  SupabaseCallbackPendingError,
+} from '@/utils/supabaseAuth';
 import { hydrateUserFromSession, type HydratableUser } from '@/utils/userHydration';
 /**
  * `signed_out_locally`: this browser's session ended, but the server did not confirm

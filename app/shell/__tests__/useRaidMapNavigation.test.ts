@@ -7,7 +7,7 @@ import { queueQueryWrite } from '@/utils/routeHelpers';
 import { STORAGE_KEYS } from '@/utils/storageKeys';
 import type { RaidPositionSession } from '@/features/maps/composables/useRaidPosition';
 import type { RaidMapFollowMode } from '@/features/maps/utils/raidMapFollow';
-import type { EftLiveRaid } from '@/utils/eftLogRaidParser';
+import type { EftLiveRaid } from '@/utils/eft-logs/raid';
 const raid = { location: 'factory4_day', raidId: 'ABC123', startedAt: 100 };
 const point = { x: 1, y: 2, z: 3, heading: 0, capturedAt: 110 };
 describe('shell raid map navigation', () => {

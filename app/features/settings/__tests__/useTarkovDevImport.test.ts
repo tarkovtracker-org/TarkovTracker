@@ -39,10 +39,6 @@ const { mockGetImportCooldownRemainingMs, mockRecordImportCompletion, mockUseRun
   }));
 mockNuxtImport('useRuntimeConfig', () => mockUseRuntimeConfig);
 mockNuxtImport('useI18n', () => () => ({ t: (key: string) => key }));
-vi.mock('@/utils/tarkovDevImportCooldown', () => ({
-  getImportCooldownRemainingMs: mockGetImportCooldownRemainingMs,
-  recordImportCompletion: mockRecordImportCompletion,
-}));
 const mockLogger = {
   debug: vi.fn(),
   error: vi.fn(),
@@ -91,7 +87,10 @@ vi.mock('@/stores/useTarkov', () => ({
 vi.mock('@/utils/logger', () => ({
   logger: mockLogger,
 }));
-vi.mock('@/utils/tarkovDevProfileParser', () => ({
+vi.mock('@/utils/tarkovDevProfileParser', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/utils/tarkovDevProfileParser')>()),
+  getImportCooldownRemainingMs: mockGetImportCooldownRemainingMs,
+  recordImportCompletion: mockRecordImportCompletion,
   parseTarkovDevProfile: mockParseTarkovDevProfile,
 }));
 const createImportData = (

@@ -292,7 +292,7 @@
   } from '@/utils/profileVisibility';
   import { effectiveStoryProgress } from '@/utils/storylineCompletion';
   import { orderedStoryObjectives, createStoryProgressToggles } from '@/utils/storylineObjectives';
-  import { buildTarkovDevProfileUrl } from '@/utils/tarkovDevProfileUrl';
+  import { buildTarkovDevProfileUrl } from '@/utils/tarkovDevProfileSource';
   import { projectTaskIdentityProgress } from '@/utils/taskIdentityReadModel';
   import { projectDuplicateObjectiveProgress } from '@/utils/taskNormalization';
   import { getCompletionFlags, isTaskActive, type RawTaskCompletion } from '@/utils/taskStatus';

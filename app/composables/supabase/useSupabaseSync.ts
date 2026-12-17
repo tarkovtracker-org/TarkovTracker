@@ -7,7 +7,7 @@ import {
   type RemoteStateMerge,
   type WithRemoteSnapshot,
 } from '@/utils/pendingState';
-import { isProgressPayloadTooLarge } from '@/utils/progressPayload';
+import { isProgressPayloadTooLarge } from '@/utils/progressPayloadDiagnostics';
 import type {
   CloudSaveFailure,
   CloudSaveRetryResult,

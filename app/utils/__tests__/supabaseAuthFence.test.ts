@@ -4,7 +4,7 @@ import {
   createOwnerFencedAuthStorage,
   isSupabaseSessionChangedError,
   supabaseAuthStorageKey,
-} from '@/utils/supabaseAuthFence';
+} from '@/utils/supabaseAuth';
 const KEY = 'sb-project-auth-token';
 const session = (userId: string) => JSON.stringify({ access_token: 'a', user: { id: userId } });
 describe('owner-fenced Supabase auth storage', () => {

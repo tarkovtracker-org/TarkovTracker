@@ -150,7 +150,8 @@ vi.mock('@/utils/formatters', () => ({
   },
   useLocaleNumberFormatter: () => (n: number) => String(n),
 }));
-vi.mock('@/utils/tarkovDevProfileUrl', () => ({
+vi.mock('@/utils/tarkovDevProfileSource', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/utils/tarkovDevProfileSource')>()),
   buildTarkovDevProfileUrl: () => undefined,
 }));
 vi.mock('@/utils/taskTypeFilters', () => ({

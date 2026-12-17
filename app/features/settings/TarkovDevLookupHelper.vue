@@ -59,7 +59,7 @@
   </div>
 </template>
 <script setup lang="ts">
-  import { buildTarkovDevPlayersUrl } from '@/utils/tarkovDevProfileUrl';
+  import { buildTarkovDevPlayersUrl } from '@/utils/tarkovDevProfileSource';
   import type { GameMode } from '@/utils/constants';
   const props = defineProps<{
     initialMode: GameMode;

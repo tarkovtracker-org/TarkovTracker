@@ -43,8 +43,8 @@
     isInvalidEftLogCutoff,
     selectEftImportEvents,
     type EftLogImportSelection,
-  } from '@/utils/eftLogImportSelection';
-  import { knownQuestEventTime, type EftQuestImportEvent } from '@/utils/eftLogQuestParser';
+  } from '@/utils/eft-logs/importPreview';
+  import { knownQuestEventTime, type EftQuestImportEvent } from '@/utils/eft-logs/questParser';
   type CutoffKind = 'prestige' | 'custom' | 'cleared' | 'missing';
   interface CutoffRow {
     mode: GameMode;

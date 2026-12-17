@@ -1,4 +1,4 @@
-import type { EftRaidServerDetails } from '@/utils/eftRaidServerEvidence';
+import type { EftRaidServerDetails } from '@/utils/eft-logs/raid';
 const endpointByApp = new WeakMap<object, ShallowRef<EftRaidServerDetails | null>>();
 /** Local ephemera separate from Pinia state, getters, action results, and Nuxt payloads. */
 export function useRaidServerEndpoint(app = tryUseNuxtApp()) {

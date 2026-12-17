@@ -15,8 +15,7 @@
   } from '@/stores/tarkov/deviceData';
   import { resetTarkovSync } from '@/stores/useTarkov';
   import { logger } from '@/utils/logger';
-  import { refreshSupabaseSession } from '@/utils/supabaseAuth';
-  import { isSupabaseSessionChangedError } from '@/utils/supabaseAuthFence';
+  import { refreshSupabaseSession, isSupabaseSessionChangedError } from '@/utils/supabaseAuth';
   import type { AuthError, Session } from '@supabase/supabase-js';
   defineOptions({
     inheritAttrs: false,

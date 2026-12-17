@@ -17,12 +17,12 @@ import { ACTIVE_SEASON } from '@/utils/constants';
 import {
   createEftLogImportSelection,
   type EftLogImportSelection,
-} from '@/utils/eftLogImportSelection';
-import { parseEftLogsForQuestImport } from '@/utils/eftLogQuestParser';
+} from '@/utils/eft-logs/importPreview';
+import { parseEftLogsForQuestImport } from '@/utils/eft-logs/questParser';
 import {
   isTarkovDevPrestigeChoiceResolved,
   type TarkovDevPrestigeChoice,
-} from '@/utils/tarkovDevPrestige';
+} from '@/utils/tarkovDevProfileParser';
 const {
   backupFns,
   backupState,
@@ -1222,7 +1222,7 @@ describe('DataManagementCard', () => {
   });
   it('disables the age-warning preview refetch button during an active cooldown', async () => {
     const { getImportCooldownRemainingMs, recordImportCompletion } =
-      await import('@/utils/tarkovDevImportCooldown');
+      await import('@/utils/tarkovDevProfileParser');
     window.localStorage.clear();
     tarkovStoreState.tarkovUid = 123456;
     recordImportCompletion(123456, 'pvp', 60 * 60_000);

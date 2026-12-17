@@ -12,30 +12,33 @@ import { useMetadataStore } from '@/stores/useMetadata';
 import { usePreferencesStore } from '@/stores/usePreferences';
 import { useTarkovStore } from '@/stores/useTarkov';
 import { GAME_MODES, TRACKING_GAME_MODES, type GameMode } from '@/utils/constants';
-import { loadEftImportTaskCatalog } from '@/utils/eftLogImportCatalog';
-import { computeEftLogsImportDelta, type EftLogDeltaTask } from '@/utils/eftLogImportDelta';
-import { createEftLogImportSelection } from '@/utils/eftLogImportSelection';
+import {
+  loadEftImportTaskCatalog,
+  computeEftLogsImportDelta,
+  type EftLogDeltaTask,
+  createEftLogImportSelection,
+} from '@/utils/eft-logs/importPreview';
 import {
   createEftLogLiveTailer,
   type EftLogLiveTailer,
   type EftLogLiveTailTickResult,
-} from '@/utils/eftLogLiveTailer';
+} from '@/utils/eft-logs/liveTailer';
 import {
   applyAllModeImports,
   buildImportTaskSets,
   hasModeImports,
   restoreImportMode,
-} from '@/utils/eftLogProgressApply';
+} from '@/utils/eft-logs/progressApply';
 import {
   isCurrentSeasonLogEvent,
   knownQuestEventTime,
   type EftQuestImportEvent,
-} from '@/utils/eftLogQuestParser';
+} from '@/utils/eft-logs/questParser';
 import { logger } from '@/utils/logger';
 import { getCurrentSupabaseUserId } from '@/utils/userScopedStorage';
 import type { ManualActivityEntry } from '@/types/progress';
 import type { Task } from '@/types/tarkov';
-import type { EftLiveRaid } from '@/utils/eftLogRaidParser';
+import type { EftLiveRaid } from '@/utils/eft-logs/raid';
 export type EftLogLiveSyncStatus =
   'unlinked' | 'paused' | 'needs_permission' | 'watching' | 'syncing' | 'needs_review' | 'error';
 type EftLogLiveReviewReason = 'multiple_accounts' | 'unknown_mode' | null;

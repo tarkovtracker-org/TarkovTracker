@@ -6,8 +6,8 @@ import {
   logChannelSubscribeFailure,
   removeOwnedChannel,
   type OwnedRealtimeChannel,
-} from '@/utils/realtimeChannel';
-import { subscribeRealtimeChannel } from '@/utils/realtimeVisibility';
+  subscribeRealtimeChannel,
+} from '@/utils/realtime/channel';
 import { collectTeamMembershipIds } from '@/utils/teamMemberships';
 import type { SystemGetters, SystemState } from '@/types/tarkov';
 import type { GameMode } from '@/utils/constants';

@@ -8,8 +8,8 @@ import {
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { effectScope, reactive } from 'vue';
 import * as progressAuthority from '@/stores/tarkov/progressAuthority';
-import { backupWorkerError } from '@/utils/backup/errors';
 import { createBackupImportSession } from '@/utils/backup/importSession';
+import { backupWorkerError } from '@/utils/backup/transfer';
 import { ACTIVE_SEASON_NUMBER } from '@/utils/constants';
 import { LEGACY_STORAGE_KEYS, STORAGE_KEYS } from '@/utils/storageKeys';
 import type { UserProgressData, UserState } from '@/stores/progressState';

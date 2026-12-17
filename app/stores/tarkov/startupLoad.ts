@@ -45,7 +45,7 @@ import {
   type GameMode,
 } from '@/utils/constants';
 import { logger } from '@/utils/logger';
-import { isProgressPayloadTooLarge } from '@/utils/progressPayload';
+import { isProgressPayloadTooLarge } from '@/utils/progressPayloadDiagnostics';
 import {
   hasDeprecatedTarkovDevProfileData,
   sanitizeGameEdition,

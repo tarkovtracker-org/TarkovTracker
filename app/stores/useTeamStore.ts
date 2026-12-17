@@ -27,7 +27,7 @@ import { getTeamIdFromState, useSystemStoreWithSupabase } from '@/stores/useSyst
 import { useTarkovStore } from '@/stores/useTarkov';
 import { getCurrentGameMode } from '@/stores/utils/gameMode';
 import { GAME_MODES, getGameModeSeasonNumber, isGameMode, type GameMode } from '@/utils/constants';
-import { getErrorStatus } from '@/utils/errors';
+import { getErrorStatus } from '@/utils/errorDiagnostics';
 import { logger } from '@/utils/logger';
 import { sanitizeTeammateProgressData } from '@/utils/progressSanitizers';
 import {
@@ -36,8 +36,9 @@ import {
   removeOwnedChannel,
   type OwnedRealtimeChannel,
   type SupabaseRealtimeChannel,
-} from '@/utils/realtimeChannel';
-import { isRealtimeSuspended, subscribeRealtimeChannel } from '@/utils/realtimeVisibility';
+  isRealtimeSuspended,
+  subscribeRealtimeChannel,
+} from '@/utils/realtime/channel';
 import {
   hasRecordedTaskPlaceholders,
   projectRecordedTaskProgress,
