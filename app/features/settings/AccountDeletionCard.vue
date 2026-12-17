@@ -1,6 +1,12 @@
 <script setup lang="ts">
   import { writeToClipboard } from '@/composables/useCopyToClipboard';
   import {
+    formatAccountField,
+    getCopyAccountIdState,
+    getRevealToggle,
+    listAuthProviderBadges,
+  } from '@/features/settings/accountDeletion';
+  import {
     recordDeviceDataRemovalOutcome,
     removeAccountDeviceData,
     requestDeviceDataRemoval,
@@ -77,88 +83,25 @@
   const attrs = useAttrs();
   type CssClassValue = string | string[] | Record<string, boolean> | undefined;
   const rootClass = computed<CssClassValue>(() => attrs.class as CssClassValue);
-  const maskedUsername = computed(() => {
-    const username = $supabase?.user?.username;
-    if (!username) return 'N/A';
-    if (showUsername.value) return username;
-    if (username.length <= 3) return '***';
-    return username.slice(0, 2) + '***';
-  });
-  const maskedEmail = computed(() => {
-    const email = $supabase?.user?.email;
-    if (!email) return 'N/A';
-    if (showEmail.value) return email;
-    const atIndex = email.indexOf('@');
-    if (atIndex <= 0) return '***';
-    const localPart = email.slice(0, atIndex);
-    const domain = email.slice(atIndex);
-    const visibleChars = Math.min(2, localPart.length);
-    return localPart.slice(0, visibleChars) + '***' + domain;
-  });
-  const maskedAccountId = computed(() => {
-    const id = $supabase?.user?.id;
-    if (!id) return 'N/A';
-    if (showAccountId.value) return id;
-    if (id.length <= 4) return '***';
-    return '***' + id.slice(-4);
-  });
+  const maskedUsername = computed(() =>
+    formatAccountField('username', $supabase?.user?.username, showUsername.value)
+  );
+  const maskedEmail = computed(() =>
+    formatAccountField('email', $supabase?.user?.email, showEmail.value)
+  );
+  const maskedAccountId = computed(() =>
+    formatAccountField('accountId', $supabase?.user?.id, showAccountId.value)
+  );
+  const usernameToggle = computed(() => getRevealToggle('username', showUsername.value));
+  const emailToggle = computed(() => getRevealToggle('email', showEmail.value));
+  const accountIdToggle = computed(() => getRevealToggle('accountId', showAccountId.value));
+  const copyAccountIdState = computed(() => getCopyAccountIdState(accountIdCopied.value));
   const isLoggedIn = computed(() => {
     return Boolean($supabase?.user?.loggedIn);
   });
-  type AuthProvider = 'discord' | 'twitch' | 'google' | 'github';
-  interface UserWithProviders {
-    providers?: string[] | null;
-    provider?: string | null;
-  }
-  const providers = computed<AuthProvider[]>(() => {
-    if (!$supabase?.user) return [];
-    const user = $supabase.user as UserWithProviders;
-    const providersList = user.providers || [];
-    if (providersList.length > 0) {
-      return providersList.filter(
-        (p: string): p is AuthProvider =>
-          p === 'discord' || p === 'twitch' || p === 'google' || p === 'github'
-      );
-    }
-    const providerValue = user.provider;
-    if (
-      providerValue === 'discord' ||
-      providerValue === 'twitch' ||
-      providerValue === 'google' ||
-      providerValue === 'github'
-    ) {
-      return [providerValue];
-    }
-    return [];
-  });
-  const getProviderIcon = (provider: AuthProvider) => {
-    if (provider === 'discord') return 'i-mdi-discord';
-    if (provider === 'twitch') return 'i-mdi-twitch';
-    if (provider === 'google') return 'i-mdi-google';
-    if (provider === 'github') return 'i-mdi-github';
-    return 'i-mdi-account';
-  };
-  const PROVIDER_BADGE_CLASSES: Record<AuthProvider, string> = {
-    google: 'ring-surface-600 text-surface-900 ring-1 light:text-black',
-    github: 'ring-surface-600 text-white ring-1',
-    discord: 'text-white ring-1 ring-white/10',
-    twitch: 'text-white ring-1 ring-white/10',
-  };
-  const getProviderBadgeClass = (provider: AuthProvider) => {
-    return PROVIDER_BADGE_CLASSES[provider];
-  };
-  const getProviderBadgeStyle = (provider: AuthProvider) => {
-    if (provider === 'discord') return { backgroundColor: 'var(--color-discord)' };
-    if (provider === 'twitch') return { backgroundColor: 'var(--color-twitch)' };
-    if (provider === 'google') return { backgroundColor: 'white' };
-    if (provider === 'github') return { backgroundColor: 'var(--color-github)' };
-    return {};
-  };
-  const getProviderLabel = (provider: AuthProvider) => {
-    return provider.charAt(0).toUpperCase() + provider.slice(1);
-  };
+  const providerBadges = computed(() => listAuthProviderBadges($supabase?.user));
   const authMethodLabel = computed(() =>
-    providers.value.length > 1
+    providerBadges.value.length > 1
       ? t('settings.account_data.auth_methods_label')
       : t('settings.account_data.auth_method_label')
   );
@@ -168,6 +111,20 @@
       confirmationText.value.trim().toUpperCase() === confirmationPhrase.value.trim().toUpperCase()
     );
   });
+  const confirmationModalKey = computed(() => confirmationOwner.value ?? 'closed');
+  const confirmationInputColor = computed(() => (confirmationError.value ? 'error' : 'neutral'));
+  const successSrOnlyKey = computed(() =>
+    deviceCleanupFailed.value
+      ? 'settings.account_data.delete_success_cleanup_failed_sr_only'
+      : 'settings.account_data.delete_success_sr_only'
+  );
+  const successDescriptionKey = () =>
+    $supabase.user.id === deletedAccountOwner.value
+      ? 'settings.account_data.delete_success_description'
+      : 'settings.account_data.other_session_deleted_description';
+  const dashboardDisabled = computed(
+    () => deviceCleanupFailed.value || isRetryingDeviceCleanup.value
+  );
   const openDeletionConfirmation = (): void => {
     if (!isLoggedIn.value || !$supabase.user.id) return;
     clearDeletionConfirmation();
@@ -450,18 +407,14 @@
                     </span>
                     <span class="ml-1 font-mono font-medium">{{ maskedUsername }}</span>
                   </span>
-                  <AppTooltip :text="showUsername ? $t('common.hide') : $t('common.show')">
+                  <AppTooltip :text="$t(usernameToggle.tooltipKey)">
                     <UButton
                       size="xs"
                       variant="ghost"
-                      :icon="showUsername ? 'i-mdi-eye-off' : 'i-mdi-eye'"
+                      :icon="usernameToggle.icon"
                       color="neutral"
                       class="ml-1"
-                      :aria-label="
-                        showUsername
-                          ? $t('settings.account_data.hide_username')
-                          : $t('settings.account_data.show_username')
-                      "
+                      :aria-label="$t(usernameToggle.ariaLabelKey)"
                       @click="showUsername = !showUsername"
                     />
                   </AppTooltip>
@@ -474,18 +427,14 @@
                     </span>
                     <span class="ml-1 font-mono font-medium">{{ maskedEmail }}</span>
                   </span>
-                  <AppTooltip :text="showEmail ? $t('common.hide') : $t('common.show')">
+                  <AppTooltip :text="$t(emailToggle.tooltipKey)">
                     <UButton
                       size="xs"
                       variant="ghost"
-                      :icon="showEmail ? 'i-mdi-eye-off' : 'i-mdi-eye'"
+                      :icon="emailToggle.icon"
                       color="neutral"
                       class="ml-1"
-                      :aria-label="
-                        showEmail
-                          ? $t('settings.account_data.hide_email')
-                          : $t('settings.account_data.show_email')
-                      "
+                      :aria-label="$t(emailToggle.ariaLabelKey)"
                       @click="showEmail = !showEmail"
                     />
                   </AppTooltip>
@@ -496,17 +445,17 @@
                   <UIcon name="i-mdi-login" class="text-surface-400 mr-2 h-4.5 w-4.5" />
                   <span class="flex flex-wrap items-center gap-1 text-sm">
                     <span class="text-surface-400 mr-1">{{ authMethodLabel }}:</span>
-                    <template v-if="providers.length > 0">
+                    <template v-if="providerBadges.length > 0">
                       <UBadge
-                        v-for="p in providers"
-                        :key="p"
+                        v-for="badge in providerBadges"
+                        :key="badge.provider"
                         size="xs"
                         variant="solid"
-                        :style="getProviderBadgeStyle(p)"
-                        :class="getProviderBadgeClass(p)"
+                        :style="badge.badgeStyle"
+                        :class="badge.badgeClass"
                       >
-                        <UIcon :name="getProviderIcon(p)" class="mr-1 h-4 w-4" />
-                        {{ getProviderLabel(p) }}
+                        <UIcon :name="badge.icon" class="mr-1 h-4 w-4" />
+                        {{ badge.label }}
                       </UBadge>
                     </template>
                     <span v-else class="text-surface-500">
@@ -534,39 +483,25 @@
                 {{ $t('settings.account_data.account_id_label') }}:
               </span>
               <code class="bg-surface-700 rounded px-2 py-1 text-xs">{{ maskedAccountId }}</code>
-              <AppTooltip :text="showAccountId ? $t('common.hide') : $t('common.show')">
+              <AppTooltip :text="$t(accountIdToggle.tooltipKey)">
                 <UButton
                   size="xs"
                   variant="ghost"
-                  :icon="showAccountId ? 'i-mdi-eye-off' : 'i-mdi-eye'"
+                  :icon="accountIdToggle.icon"
                   color="neutral"
                   class="ml-1"
-                  :aria-label="
-                    showAccountId
-                      ? $t('settings.account_data.hide_account_id')
-                      : $t('settings.account_data.show_account_id')
-                  "
+                  :aria-label="$t(accountIdToggle.ariaLabelKey)"
                   @click="showAccountId = !showAccountId"
                 />
               </AppTooltip>
-              <AppTooltip
-                :text="
-                  accountIdCopied
-                    ? $t('settings.account_data.account_id_copied')
-                    : $t('settings.account_data.copy_account_id')
-                "
-              >
+              <AppTooltip :text="$t(copyAccountIdState.labelKey)">
                 <UButton
                   size="xs"
                   variant="ghost"
-                  :icon="accountIdCopied ? 'i-mdi-check' : 'i-mdi-content-copy'"
-                  :color="accountIdCopied ? 'success' : 'primary'"
+                  :icon="copyAccountIdState.icon"
+                  :color="copyAccountIdState.color"
                   class="ml-1"
-                  :aria-label="
-                    accountIdCopied
-                      ? $t('settings.account_data.account_id_copied')
-                      : $t('settings.account_data.copy_account_id')
-                  "
+                  :aria-label="$t(copyAccountIdState.labelKey)"
                   @click="copyAccountId"
                 />
               </AppTooltip>
@@ -601,7 +536,7 @@
     </GenericCard>
   </div>
   <UModal
-    :key="confirmationOwner ?? 'closed'"
+    :key="confirmationModalKey"
     v-model:open="showConfirmationDialog"
     :dismissible="false"
     :close="false"
@@ -682,7 +617,7 @@
           <UInput
             v-model="confirmationText"
             :placeholder="$t('settings.account_data.confirm_phrase_value')"
-            :color="confirmationError ? 'error' : 'neutral'"
+            :color="confirmationInputColor"
             @input="confirmationError = false"
           />
           <div v-if="confirmationError" class="text-error-500 light:text-error-800 mt-1 text-xs">
@@ -729,25 +664,13 @@
     </template>
     <template #description>
       <span class="sr-only">
-        {{
-          $t(
-            deviceCleanupFailed
-              ? 'settings.account_data.delete_success_cleanup_failed_sr_only'
-              : 'settings.account_data.delete_success_sr_only'
-          )
-        }}
+        {{ $t(successSrOnlyKey) }}
       </span>
     </template>
     <template #body>
       <div class="space-y-3">
         <div class="text-base">
-          {{
-            $t(
-              $supabase.user.id === deletedAccountOwner
-                ? 'settings.account_data.delete_success_description'
-                : 'settings.account_data.other_session_deleted_description'
-            )
-          }}
+          {{ $t(successDescriptionKey()) }}
         </div>
         <div v-if="cleanupScheduled" class="text-surface-400 text-sm">
           <UIcon name="i-mdi-information" class="mr-1 inline h-4 w-4" />
@@ -788,7 +711,7 @@
         <UButton
           color="primary"
           variant="solid"
-          :disabled="deviceCleanupFailed || isRetryingDeviceCleanup"
+          :disabled="dashboardDisabled"
           @click="redirectToHome()"
         >
           {{ $t('settings.account_data.go_to_dashboard') }}
