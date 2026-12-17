@@ -154,30 +154,38 @@ function placeLayerNodes(
   }
   return result;
 }
+/** Breadth-first walk over open nodes, in visit order; `isOpen` decides which nodes it may enter. */
+function connectedComponentFrom(
+  start: string,
+  isOpen: (id: string) => boolean,
+  neighborsOf: (id: string) => string[]
+): string[] {
+  const component: string[] = [];
+  const reached = new Set<string>();
+  const queue = [start];
+  while (queue.length) {
+    const current = queue.shift()!;
+    if (reached.has(current) || !isOpen(current)) continue;
+    reached.add(current);
+    component.push(current);
+    queue.push(...neighborsOf(current).filter((id) => !reached.has(id) && isOpen(id)));
+  }
+  return component;
+}
 function findConnectedComponents(
   xPositions: Map<string, number>,
   children: Map<string, string[]>,
   parents: Map<string, string[]>
 ): string[][] {
-  const visited = new Set<string>();
+  const assigned = new Set<string>();
+  const isOpen = (id: string) => xPositions.has(id) && !assigned.has(id);
+  const neighborsOf = (id: string) => [...(children.get(id) ?? []), ...(parents.get(id) ?? [])];
   const components: string[][] = [];
   for (const id of xPositions.keys()) {
-    if (visited.has(id)) continue;
-    const component: string[] = [];
-    const queue = [id];
-    while (queue.length) {
-      const current = queue.shift()!;
-      if (visited.has(current) || !xPositions.has(current)) continue;
-      visited.add(current);
-      component.push(current);
-      for (const child of children.get(current) ?? []) {
-        if (!visited.has(child) && xPositions.has(child)) queue.push(child);
-      }
-      for (const parent of parents.get(current) ?? []) {
-        if (!visited.has(parent) && xPositions.has(parent)) queue.push(parent);
-      }
-    }
-    if (component.length) components.push(component);
+    if (assigned.has(id)) continue;
+    const component = connectedComponentFrom(id, isOpen, neighborsOf);
+    component.forEach((member) => assigned.add(member));
+    components.push(component);
   }
   return components;
 }
@@ -265,12 +273,16 @@ function placeGraphLayer(
   const placed = placeLayerNodes(sorted, xPositions, placeAdjacent, dummySet);
   for (const [id, x] of placed) xPositions.set(id, x);
 }
-export function layoutTaskGraph(
-  nodes: Node[],
-  edges: Edge[],
-  direction: 'TB' | 'LR' = 'TB'
-): Node[] {
-  if (!nodes.length) return [];
+/** Graph prepared for positioning: adjacency, layer per node, and dummies splitting long edges. */
+interface LayeredGraph {
+  children: Map<string, string[]>;
+  parents: Map<string, string[]>;
+  layers: Map<string, number>;
+  layerBuckets: Map<number, string[]>;
+  dummySet: Set<string>;
+  maxLayer: number;
+}
+function buildLayeredGraph(nodes: Node[], edges: Edge[]): LayeredGraph {
   const nodeIds = nodes.map((n) => n.id);
   const { children, parents } = graphAdjacency(nodeIds, edges);
   const layers = assignLayers(nodeIds, children, parents);
@@ -278,6 +290,15 @@ export function layoutTaskGraph(
   const dummySet = new Set<string>();
   insertDummyNodes(layers, children, parents, layerBuckets, dummySet);
   const maxLayer = Math.max(...layers.values(), 0);
+  return { children, parents, layers, layerBuckets, dummySet, maxLayer };
+}
+/** Layer indexes from `first` to `last` inclusive; empty when `last` is below `first`. */
+function layerRange(first: number, last: number): number[] {
+  return Array.from({ length: Math.max(0, last - first + 1) }, (_, index) => first + index);
+}
+/** Cross-axis positions: barycenter sweeps, then per-layer and per-component compaction. */
+function positionLayers(graph: LayeredGraph): Map<string, number> {
+  const { children, parents, layerBuckets, dummySet, maxLayer } = graph;
   const xPositions = new Map(
     (layerBuckets.get(0) ?? []).map((id, index) => [id, index * MIN_SPACING])
   );
@@ -295,30 +316,46 @@ export function layoutTaskGraph(
       placeAdjacent,
       dummySet
     );
-  for (let layer = 1; layer <= maxLayer; layer++) place(layer);
+  const compact = (layer: number) =>
+    compactLayer(layerBuckets.get(layer) ?? [], xPositions, children, parents, dummySet);
+  const downward = layerRange(1, maxLayer);
+  const upward = layerRange(0, maxLayer - 1).reverse();
+  downward.forEach((layer) => place(layer));
   for (let iter = 0; iter < LAYOUT_ITERATIONS; iter++) {
-    for (let layer = maxLayer - 1; layer >= 0; layer--) place(layer, childIds, connectedIds);
-    for (let layer = 1; layer <= maxLayer; layer++) place(layer);
+    upward.forEach((layer) => place(layer, childIds, connectedIds));
+    downward.forEach((layer) => place(layer));
   }
-  for (let layer = 0; layer <= maxLayer; layer++) {
-    compactLayer(layerBuckets.get(layer) ?? [], xPositions, children, parents, dummySet);
-  }
-  for (let layer = maxLayer; layer >= 0; layer--) {
-    compactLayer(layerBuckets.get(layer) ?? [], xPositions, children, parents, dummySet);
-  }
+  const allLayers = layerRange(0, maxLayer);
+  allLayers.forEach((layer) => compact(layer));
+  allLayers.reverse().forEach((layer) => compact(layer));
   compactComponents(xPositions, children, parents);
-  const allX = [...xPositions.values()];
-  const minX = Math.min(...allX);
+  return xPositions;
+}
+function orientPosition(primary: number, cross: number, direction: 'TB' | 'LR') {
+  return direction === 'TB' ? { x: cross, y: primary } : { x: primary, y: cross };
+}
+/** Final positions of the real (non-dummy) nodes, shifted so the leftmost node sits at zero. */
+function nodePositions(
+  graph: LayeredGraph,
+  xPositions: Map<string, number>,
+  direction: 'TB' | 'LR'
+): Map<string, { x: number; y: number }> {
+  const minX = Math.min(...xPositions.values());
   const positions = new Map<string, { x: number; y: number }>();
   for (const [id, x] of xPositions) {
-    if (dummySet.has(id)) continue;
-    const layer = layers.get(id)!;
-    const primary = layer * (NODE_HEIGHT + RANK_SEP);
-    const cross = x - minX;
-    positions.set(id, direction === 'TB' ? { x: cross, y: primary } : { x: primary, y: cross });
+    if (graph.dummySet.has(id)) continue;
+    const primary = graph.layers.get(id)! * (NODE_HEIGHT + RANK_SEP);
+    positions.set(id, orientPosition(primary, x - minX, direction));
   }
-  return nodes.map((node) => {
-    const pos = positions.get(node.id) ?? { x: 0, y: 0 };
-    return { ...node, position: pos };
-  });
+  return positions;
+}
+export function layoutTaskGraph(
+  nodes: Node[],
+  edges: Edge[],
+  direction: 'TB' | 'LR' = 'TB'
+): Node[] {
+  if (!nodes.length) return [];
+  const graph = buildLayeredGraph(nodes, edges);
+  const positions = nodePositions(graph, positionLayers(graph), direction);
+  return nodes.map((node) => ({ ...node, position: positions.get(node.id) ?? { x: 0, y: 0 } }));
 }
