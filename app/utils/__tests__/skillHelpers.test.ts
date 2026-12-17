@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { logger } from '@/utils/logger';
 import {
   buildSkillKeyAliases,
   collapseSkillOffsets,
@@ -327,6 +328,85 @@ describe('collapseSkillOffsets', () => {
     expect(result.size).toBe(2);
     expect(result.get('Strength')?.offset).toBe(5);
     expect(result.get('Endurance')?.offset).toBe(3);
+  });
+});
+describe('collapseSkillOffsets characterization', () => {
+  const toStrength = (key: string) =>
+    ['Starke', 'Kraft', 'Sila'].includes(key) ? 'Strength' : key;
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+  it.each([
+    [
+      'keeps the first slot when a canonical entry replaces an alias',
+      { Starke: 12, Endurance: 3, Strength: 5 },
+      [
+        ['Strength', { offset: 5, sourceKey: 'Strength', isCanonical: true }],
+        ['Endurance', { offset: 3, sourceKey: 'Endurance', isCanonical: true }],
+      ],
+    ],
+    [
+      'ignores every alias after the canonical entry',
+      { Strength: 1, Starke: -40, Kraft: 40 },
+      [['Strength', { offset: 1, sourceKey: 'Strength', isCanonical: true }]],
+    ],
+    [
+      'keeps the first alias on an absolute-offset tie',
+      { Starke: -5, Kraft: 5 },
+      [['Strength', { offset: -5, sourceKey: 'Starke', isCanonical: false }]],
+    ],
+    [
+      'replaces an alias with a larger alias, then the canonical entry',
+      { Starke: 1, Kraft: -7, Strength: 0, Sila: 50 },
+      [['Strength', { offset: 0, sourceKey: 'Strength', isCanonical: true }]],
+    ],
+    [
+      'compares rounded offsets',
+      { Starke: 2.001, Kraft: 2.004 },
+      [['Strength', { offset: 2, sourceKey: 'Starke', isCanonical: false }]],
+    ],
+    [
+      'lets a finite alias beat a non-finite one',
+      { Starke: Number.NaN, Kraft: 3 },
+      [['Strength', { offset: 3, sourceKey: 'Kraft', isCanonical: false }]],
+    ],
+    [
+      'keeps a finite alias over a later non-finite one',
+      { Starke: 3, Kraft: Number.POSITIVE_INFINITY },
+      [['Strength', { offset: 3, sourceKey: 'Starke', isCanonical: false }]],
+    ],
+  ] as const)('%s', (_label, offsets, expected) => {
+    vi.spyOn(logger, 'warn').mockImplementation(() => undefined);
+    const result = collapseSkillOffsets({ ...offsets }, toStrength);
+    expect([...result.entries()]).toEqual(expected);
+  });
+  it('resolves each key once, in stored order', () => {
+    const resolve = vi.fn(toStrength);
+    collapseSkillOffsets({ Starke: 1, Strength: 2, Endurance: 3 }, resolve);
+    expect(resolve.mock.calls).toEqual([['Starke'], ['Strength'], ['Endurance']]);
+  });
+  it('warns for each non-finite or non-numeric offset, even when it is discarded', () => {
+    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => undefined);
+    const offsets = { Strength: 4, Starke: Number.NaN, Endurance: '7' } as unknown as Record<
+      string,
+      number
+    >;
+    const result = collapseSkillOffsets(offsets, toStrength);
+    expect(warn.mock.calls).toEqual([
+      ['[collapseSkillOffsets] Non-finite offset "NaN" for key "Starke" — defaulting to 0'],
+      ['[collapseSkillOffsets] Non-finite offset "7" for key "Endurance" — defaulting to 0'],
+    ]);
+    expect(result.get('Strength')?.offset).toBe(4);
+    expect(result.get('Endurance')).toEqual({
+      offset: 0,
+      sourceKey: 'Endurance',
+      isCanonical: true,
+    });
+  });
+  it('does not warn for finite offsets', () => {
+    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => undefined);
+    collapseSkillOffsets({ Strength: -3.333, Starke: 0 }, toStrength);
+    expect(warn).not.toHaveBeenCalled();
   });
 });
 describe('formatSkillName', () => {
