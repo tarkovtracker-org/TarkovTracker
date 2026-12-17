@@ -64,4 +64,24 @@ describe('fuzzySearch', () => {
       expect(score).toBeLessThanOrEqual(0.65);
     });
   });
+  describe('subsequence scoring', () => {
+    const score = (length: number, gap: number, run: number) =>
+      0.3 + (length / (length + gap)) * 0.175 + (run / length) * 0.175;
+    it.each<[name: string, text: string, query: string, expected: number]>([
+      ['the smallest gap over an earlier match', 'axbxcyyabxc', 'abc', score(3, 1, 2)],
+      ['the longest run among equal gaps', 'abxcdzaxbcd', 'abcd', score(4, 1, 3)],
+      ['an earlier longer run among equal gaps', 'axbcdzabxcd', 'abcd', score(4, 1, 3)],
+      ['a smaller gap over a longer run', 'abcdxxezabxcde', 'abcde', score(5, 1, 3)],
+      ['a complete match when a later start is incomplete', 'axbxca', 'abc', score(3, 2, 1)],
+      ['a gap at the limit for long queries', 'abcdxxxxefgh', 'abcdefgh', score(8, 4, 4)],
+      ['UTF-16 code units', '\u{1F600}x\u{1F600}', '\u{1F600}\u{1F600}', score(4, 1, 2)],
+      ['zero when the gap exceeds the minimum limit', 'axxxbc', 'abc', 0],
+      ['zero when the gap exceeds a long query limit', 'abcdxxxxxefgh', 'abcdefgh', 0],
+      ['zero without the first character', 'xyz', 'ab', 0],
+      ['zero without the remaining characters', 'bxa', 'ab', 0],
+    ])('scores %s', (_name, text, query, expected) => {
+      expect(fuzzyMatchScore(text, query)).toBe(expected);
+      expect(fuzzyMatch(text, query)).toBe(expected > 0);
+    });
+  });
 });
