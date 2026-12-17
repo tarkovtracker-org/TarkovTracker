@@ -19,6 +19,17 @@ export const AREA_LABELS: Record<HideoutArea, string> = {
   security: 'page.hideout.map.areas.security',
 };
 export type HideoutPin = { area: HideoutArea; x: number; y: number };
+type PinnedStation = { station: { id: string }; pin?: HideoutPin };
+/** The map pin of a station, when the station is on the map. */
+export const findStationPin = (
+  entries: readonly PinnedStation[],
+  stationId: string
+): HideoutPin | undefined => entries.find((entry) => entry.station.id === stationId)?.pin;
+/** The map area of a station, or null when the station has no pin. */
+export const findStationArea = (
+  entries: readonly PinnedStation[],
+  stationId: string
+): HideoutArea | null => findStationPin(entries, stationId)?.area ?? null;
 type ImagePoint = [x: number, y: number];
 /** Converts an image-pixel position to a Leaflet `CRS.Simple` point, whose y axis points up. */
 export const worldPoint = (x: number, y: number): [lat: number, lng: number] => [

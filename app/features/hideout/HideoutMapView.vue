@@ -53,10 +53,13 @@
 <script setup lang="ts">
   import HideoutCard from '@/features/hideout/HideoutCard.vue';
   import HideoutMapCanvas from '@/features/hideout/HideoutMapCanvas.vue';
-  import { AREA_LABELS, type HideoutArea } from '@/features/hideout/hideoutMapLayout';
+  import {
+    AREA_LABELS,
+    findStationArea,
+    type HideoutArea,
+  } from '@/features/hideout/hideoutMapLayout';
   import HideoutUpgradeDirectory from '@/features/hideout/HideoutUpgradeDirectory.vue';
   import {
-    findStationArea,
     STATE_LABELS,
     STATE_ICONS,
     useHideoutMapStations,

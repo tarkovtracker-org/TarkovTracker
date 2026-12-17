@@ -2,10 +2,13 @@ import { describe, expect, it } from 'vitest';
 import {
   AREA_LABEL_ANCHORS,
   areaLabelPosition,
+  findStationArea,
+  findStationPin,
   HIDEOUT_AREAS,
   HIDEOUT_MAP_SIZE,
   isCompactMapWidth,
   worldPoint,
+  type HideoutPin,
 } from '@/features/hideout/hideoutMapLayout';
 describe('worldPoint', () => {
   it('flips the image y axis into a Leaflet latitude', () => {
@@ -44,5 +47,19 @@ describe('areaLabelPosition', () => {
       [250, 542],
       [717, 865],
     ]);
+  });
+});
+describe('station pin lookup', () => {
+  const entry = (id: string, pin?: HideoutPin) => ({ pin, station: { id } });
+  const entries = [entry('gym', { area: 'gym', x: 699, y: 134 }), entry('unmapped')];
+  it('finds the pin and area of a station on the map', () => {
+    expect(findStationPin(entries, 'gym')).toEqual({ area: 'gym', x: 699, y: 134 });
+    expect(findStationArea(entries, 'gym')).toBe('gym');
+  });
+  it('has no pin or area for stations that are unmapped or unknown', () => {
+    expect(findStationPin(entries, 'unmapped')).toBeUndefined();
+    expect(findStationPin(entries, 'missing')).toBeUndefined();
+    expect(findStationArea(entries, 'unmapped')).toBeNull();
+    expect(findStationArea(entries, 'missing')).toBeNull();
   });
 });

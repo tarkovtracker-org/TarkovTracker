@@ -54,6 +54,7 @@
     AREA_LABEL_ANCHORS,
     AREA_LABELS,
     areaLabelPosition,
+    findStationPin,
     HIDEOUT_AREAS,
     HIDEOUT_MAP_SIZE,
     isCompactMapWidth,
@@ -61,11 +62,7 @@
     type HideoutArea,
     type HideoutPin,
   } from '@/features/hideout/hideoutMapLayout';
-  import {
-    findStationPin,
-    STATE_LABELS,
-    type HideoutMapStation,
-  } from '@/features/hideout/useHideoutMapStations';
+  import { STATE_LABELS, type HideoutMapStation } from '@/features/hideout/useHideoutMapStations';
   import type L from 'leaflet';
   const props = defineProps<{
     entries: HideoutMapStation[];

@@ -1,10 +1,6 @@
 import { useHideoutStationStatus } from '@/composables/useHideoutStationStatus';
 import { formatHideoutTraderRequirement } from '@/features/hideout/formatHideoutTraderRequirement';
-import {
-  HIDEOUT_PINS,
-  type HideoutArea,
-  type HideoutPin,
-} from '@/features/hideout/hideoutMapLayout';
+import { HIDEOUT_PINS, type HideoutPin } from '@/features/hideout/hideoutMapLayout';
 import { useProgressStore } from '@/stores/useProgress';
 import { useTarkovStore } from '@/stores/useTarkov';
 import type { HideoutLevel, HideoutStation, ItemRequirement } from '@/types/tarkov';
@@ -29,16 +25,6 @@ export interface HideoutMapStation {
   state: UpgradeState;
   reason: string;
 }
-/** The map pin of a station, when the station is on the map. */
-export const findStationPin = (
-  entries: readonly HideoutMapStation[],
-  stationId: string
-): HideoutPin | undefined => entries.find((entry) => entry.station.id === stationId)?.pin;
-/** The map area of a station, or null when the station has no pin. */
-export const findStationArea = (
-  entries: readonly HideoutMapStation[],
-  stationId: string
-): HideoutArea | null => findStationPin(entries, stationId)?.area ?? null;
 export function useHideoutMapStations(stations: () => HideoutStation[]) {
   const { t } = useI18n({ useScope: 'global' });
   const progress = useProgressStore();
