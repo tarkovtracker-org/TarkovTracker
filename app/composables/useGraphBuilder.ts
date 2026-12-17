@@ -19,6 +19,8 @@ import type {
   NeededItemTaskObjective,
   ObjectiveGPSInfo,
   ObjectiveMapInfo,
+  StationLevelRequirement,
+  TarkovItem,
   Task,
   TaskObjective,
   TaskRequirement,
@@ -40,6 +42,97 @@ function buildContainsAllNeeds(
       foundInRaid: objective.foundInRaid ?? false,
     }));
 }
+interface ObjectiveEntry {
+  taskId: string;
+  objective: TaskObjective | null | undefined;
+}
+interface LocatedObjectiveEntry {
+  taskId: string;
+  objective: TaskObjective & { location: { id: string } };
+}
+/** Every objective with its task ID, in task and objective order; object-form lists included. */
+const listObjectiveEntries = (taskList: Task[]): ObjectiveEntry[] =>
+  taskList.flatMap((task) => {
+    const objectives = Array.isArray(task.objectives)
+      ? task.objectives
+      : normalizeTaskObjectives<TaskObjective>(task.objectives);
+    return objectives.map((objective) => ({ taskId: task.id, objective }));
+  });
+const isLocatedEntry = (entry: ObjectiveEntry): entry is LocatedObjectiveEntry =>
+  Boolean(entry.objective?.location?.id);
+const hasGpsCoordinates = ({ objective }: LocatedObjectiveEntry): boolean =>
+  objective.x !== undefined && objective.y !== undefined;
+/** Groups values by key, keeping first-seen key order and value order. */
+const groupByKey = <T>(pairs: Array<readonly [string, T]>): Record<string, T[]> => {
+  const groups: Record<string, T[]> = {};
+  for (const [key, value] of pairs) (groups[key] ??= []).push(value);
+  return groups;
+};
+const withUniqueValues = (groups: Record<string, string[]>): Record<string, string[]> =>
+  Object.fromEntries(Object.entries(groups).map(([key, values]) => [key, [...new Set(values)]]));
+/**
+ * "findItem" and "findQuestItem" objectives are passive checks that complete once the player
+ * holds the items for the matching "giveItem"/"giveQuestItem" objective, so they add no need.
+ */
+const PASSIVE_ITEM_OBJECTIVE_TYPES: ReadonlySet<string | undefined> = new Set([
+  'findItem',
+  'findQuestItem',
+]);
+const NEEDED_ITEM_SOURCES: ReadonlyArray<(objective: TaskObjective) => TarkovItem | undefined> = [
+  (objective) => objective.item,
+  (objective) => objective.items?.[0],
+  (objective) => objective.markerItem,
+];
+const isNeededItemObjective = (
+  objective: TaskObjective | null | undefined
+): objective is TaskObjective =>
+  objective != null &&
+  NEEDED_ITEM_SOURCES.some((source) => Boolean(source(objective)?.id)) &&
+  !PASSIVE_ITEM_OBJECTIVE_TYPES.has(objective.type);
+/** Accepted items that have an ID, so the "Any N" count matches the cycled candidates. */
+const validObjectiveItems = (objective: TaskObjective): TarkovItem[] =>
+  Array.isArray(objective.items)
+    ? objective.items.filter((entry): entry is NonNullable<typeof entry> => Boolean(entry?.id))
+    : [];
+/**
+ * Canonical item for grouping, keying and progress: the explicit item, then the first valid
+ * accepted item; never a sparse or ID-less entry that would break grouping.
+ */
+const primaryNeedItem = (objective: TaskObjective, validItems: TarkovItem[]): TarkovItem =>
+  objective.item ?? validItems[0] ?? objective.markerItem!;
+/**
+ * When an objective accepts more than one item (e.g. "hand over any found-in-raid medicine
+ * item"), the full list lets the UI show that alternatives are valid. Display-only.
+ */
+const acceptedItemsField = (validItems: TarkovItem[]): { acceptedItems?: TarkovItem[] } =>
+  validItems.length > 1 ? { acceptedItems: validItems } : {};
+const buildObjectiveNeed = (taskId: string, objective: TaskObjective): NeededItemTaskObjective => {
+  const validItems = validObjectiveItems(objective);
+  return {
+    id: objective.id,
+    needType: 'taskObjective',
+    taskId,
+    type: objective.type,
+    item: primaryNeedItem(objective, validItems),
+    markerItem: objective.markerItem,
+    count: objective.count ?? 1,
+    foundInRaid: objective.foundInRaid ?? false,
+    ...acceptedItemsField(validItems),
+  };
+};
+/** The objective's item need followed by one need per required weapon-build part. */
+const buildObjectiveNeeds = ({ taskId, objective }: ObjectiveEntry): NeededItemTaskObjective[] =>
+  isNeededItemObjective(objective)
+    ? [buildObjectiveNeed(taskId, objective), ...buildContainsAllNeeds(taskId, objective)]
+    : [];
+/** ID of the station level a requirement points at, when that station and level exist. */
+const findRequiredLevelId = (
+  stations: HideoutStation[],
+  requirement: StationLevelRequirement
+): string | undefined =>
+  stations
+    .find((station) => station.id === requirement.station.id)
+    ?.levels.find((level) => level.level === requirement.level)?.id;
 /**
  * Composable for building task and hideout dependency graphs
  * Extracts complex graph algorithms from the metadata store
@@ -98,90 +191,30 @@ export function useGraphBuilder() {
    * Processes tasks to extract map, GPS, and item information
    */
   function processTaskRelationships(taskList: Task[]) {
-    const tempMapTasks: { [mapId: string]: string[] } = {};
-    const tempObjectiveMaps: { [taskId: string]: ObjectiveMapInfo[] } = {};
-    const tempObjectiveGPS: { [taskId: string]: ObjectiveGPSInfo[] } = {};
-    const tempAlternativeTasks = buildTaskFailureAlternatives(taskList);
-    const tempNeededObjectives: NeededItemTaskObjective[] = [];
-    taskList.forEach((task) => {
-      // Process objectives
-      const objectives = Array.isArray(task.objectives)
-        ? task.objectives
-        : normalizeTaskObjectives<TaskObjective>(task.objectives);
-      objectives.forEach((objective) => {
-        // Map and location data
-        if (objective?.location?.id) {
-          const mapId = objective.location.id;
-          if (!tempMapTasks[mapId]) {
-            tempMapTasks[mapId] = [];
-          }
-          if (!tempMapTasks[mapId].includes(task.id)) {
-            tempMapTasks[mapId].push(task.id);
-          }
-          if (!tempObjectiveMaps[task.id]) {
-            tempObjectiveMaps[task.id] = [];
-          }
-          tempObjectiveMaps[task.id]!.push({
-            objectiveID: String(objective.id),
-            mapID: String(mapId),
-          });
-          // GPS coordinates
-          if (objective.x !== undefined && objective.y !== undefined) {
-            if (!tempObjectiveGPS[task.id]) {
-              tempObjectiveGPS[task.id] = [];
-            }
-            tempObjectiveGPS[task.id]!.push({
-              objectiveID: objective.id,
-              x: objective.x,
-              y: objective.y,
-            });
-          }
-        }
-        // Item requirements
-        // Exclude "findItem" and "findQuestItem" objectives as they are passive checks that auto-complete
-        // when the player acquires the items for the corresponding "giveItem"/"giveQuestItem" objective
-        if (
-          (objective?.item?.id || objective?.items?.[0]?.id || objective?.markerItem?.id) &&
-          objective.type !== 'findItem' &&
-          objective.type !== 'findQuestItem'
-        ) {
-          // When an objective accepts more than one item (e.g. "hand over any
-          // found-in-raid medicine item"), keep the full list so the UI can show
-          // that alternatives are valid. The primary item stays canonical for
-          // grouping/keying/progress; acceptedItems is display-only. Filter to
-          // valid items so the "Any N" count matches the cycled candidates.
-          const validItems = Array.isArray(objective.items)
-            ? objective.items.filter((entry): entry is NonNullable<typeof entry> =>
-                Boolean(entry?.id)
-              )
-            : [];
-          // Prefer an explicit item, then the first valid (id-bearing) accepted
-          // item; never a sparse/id-less array entry that would break grouping.
-          const primaryItem = objective.item ?? validItems[0];
-          const acceptedItems = validItems.length > 1 ? validItems : undefined;
-          tempNeededObjectives.push(
-            {
-              id: objective.id,
-              needType: 'taskObjective',
-              taskId: task.id,
-              type: objective.type,
-              item: primaryItem ?? objective.markerItem!,
-              markerItem: objective.markerItem,
-              count: objective.count ?? 1,
-              foundInRaid: objective.foundInRaid ?? false,
-              ...(acceptedItems ? { acceptedItems } : {}),
-            },
-            ...buildContainsAllNeeds(task.id, objective)
-          );
-        }
-      });
-    });
+    const entries = listObjectiveEntries(taskList);
+    const located = entries.filter(isLocatedEntry);
+    const mapTaskPairs = located.map(
+      ({ taskId, objective }) => [objective.location.id, taskId] as const
+    );
+    const objectiveMapPairs = located.map(
+      ({ taskId, objective }) =>
+        [
+          taskId,
+          { objectiveID: String(objective.id), mapID: String(objective.location.id) },
+        ] as const
+    );
+    const objectiveGpsPairs = located
+      .filter(hasGpsCoordinates)
+      .map(
+        ({ taskId, objective }) =>
+          [taskId, { objectiveID: objective.id, x: objective.x, y: objective.y }] as const
+      );
     return {
-      tempMapTasks,
-      tempObjectiveMaps,
-      tempObjectiveGPS,
-      tempAlternativeTasks,
-      tempNeededObjectives,
+      tempMapTasks: withUniqueValues(groupByKey(mapTaskPairs)),
+      tempObjectiveMaps: groupByKey<ObjectiveMapInfo>(objectiveMapPairs),
+      tempObjectiveGPS: groupByKey<ObjectiveGPSInfo>(objectiveGpsPairs),
+      tempAlternativeTasks: buildTaskFailureAlternatives(taskList),
+      tempNeededObjectives: entries.flatMap(buildObjectiveNeeds),
     };
   }
   /**
@@ -214,21 +247,16 @@ export function useGraphBuilder() {
       station.levels.forEach((level) => {
         safeAddNode(newGraph, level.id);
         level.stationLevelRequirements?.forEach((requirement) => {
-          if (requirement?.station?.id) {
-            // Find the required level's ID
-            const requiredStation = stations.find((s) => s.id === requirement.station.id);
-            const requiredLevel = requiredStation?.levels.find(
-              (l) => l.level === requirement.level
+          if (!requirement?.station?.id) return;
+          const requiredLevelId = findRequiredLevelId(stations, requirement);
+          if (requiredLevelId) {
+            safeAddNode(newGraph, requiredLevelId);
+            safeAddEdge(newGraph, requiredLevelId, level.id);
+          } else {
+            logger.warn(
+              `[GraphBuilder] Could not find required level ID for station ${requirement.station.id} ` +
+                `level ${requirement.level} needed by ${level.id}`
             );
-            if (requiredLevel?.id) {
-              safeAddNode(newGraph, requiredLevel.id);
-              safeAddEdge(newGraph, requiredLevel.id, level.id);
-            } else {
-              logger.warn(
-                `[GraphBuilder] Could not find required level ID for station ${requirement.station.id} ` +
-                  `level ${requirement.level} needed by ${level.id}`
-              );
-            }
           }
         });
       });
