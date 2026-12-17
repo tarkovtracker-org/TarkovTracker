@@ -1739,9 +1739,9 @@ describe('Team realtime resources', () => {
       try {
         tarkovStore.$patch(viewerProgress);
         await vi.waitFor(() =>
-          expect(instance.teamStore.memberProfiles[currentUserId]).toEqual(mirroredViewer)
+          expect(instance.teamStore.memberProfiles?.[currentUserId]).toEqual(mirroredViewer)
         );
-        expect(instance.teamStore.memberProfiles[teammateId]).toMatchObject({
+        expect(instance.teamStore.memberProfiles?.[teammateId]).toMatchObject({
           displayName: 'Teammate',
         });
       } finally {
@@ -1754,7 +1754,7 @@ describe('Team realtime resources', () => {
       try {
         tarkovStore.$patch(viewerProgress);
         await vi.waitFor(() =>
-          expect(instance.teamStore.memberProfiles[currentUserId]).toEqual(mirroredViewer)
+          expect(instance.teamStore.memberProfiles?.[currentUserId]).toEqual(mirroredViewer)
         );
         const profiles = instance.teamStore.memberProfiles;
         tarkovStore.$patch((state) => {
@@ -1766,7 +1766,7 @@ describe('Team realtime resources', () => {
         });
         await settle();
         expect(instance.teamStore.memberProfiles).toBe(profiles);
-        expect(instance.teamStore.memberProfiles[currentUserId]).toEqual(mirroredViewer);
+        expect(instance.teamStore.memberProfiles?.[currentUserId]).toEqual(mirroredViewer);
       } finally {
         instance.cleanup();
         tarkovStore.$reset();
@@ -1802,14 +1802,14 @@ describe('Team realtime resources', () => {
       try {
         tarkovStore.$patch(viewerProgress);
         await vi.waitFor(() =>
-          expect(instance.teamStore.memberProfiles[currentUserId]).toEqual(mirroredViewer)
+          expect(instance.teamStore.memberProfiles?.[currentUserId]).toEqual(mirroredViewer)
         );
         tarkovStore.$patch((state) => {
           state.gameEdition = 4;
           change(state);
         });
         await vi.waitFor(() =>
-          expect(instance.teamStore.memberProfiles[currentUserId]).toEqual({
+          expect(instance.teamStore.memberProfiles?.[currentUserId]).toEqual({
             ...mirroredViewer,
             gameEdition: 4,
             ...expected,
@@ -1831,7 +1831,7 @@ describe('Team realtime resources', () => {
         });
         tarkovStore.$patch(viewerProgress);
         await vi.waitFor(() =>
-          expect(instance.teamStore.memberProfiles[currentUserId]).toEqual(mirroredViewer)
+          expect(instance.teamStore.memberProfiles?.[currentUserId]).toEqual(mirroredViewer)
         );
       } finally {
         instance.cleanup();
@@ -1847,7 +1847,7 @@ describe('Team realtime resources', () => {
         await settle();
         tarkovStore.$patch(viewerProgress);
         await settle();
-        expect(instance.teamStore.memberProfiles[currentUserId]).toBeUndefined();
+        expect(instance.teamStore.memberProfiles?.[currentUserId]).toBeUndefined();
       } finally {
         instance.cleanup();
         tarkovStore.$reset();
@@ -1861,7 +1861,7 @@ describe('Team realtime resources', () => {
         await settle();
         tarkovStore.$patch(viewerProgress);
         await settle();
-        expect(Object.keys(instance.teamStore.memberProfiles)).toEqual([teammateId]);
+        expect(Object.keys(instance.teamStore.memberProfiles ?? {})).toEqual([teammateId]);
       } finally {
         instance.cleanup();
         tarkovStore.$reset();

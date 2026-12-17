@@ -269,7 +269,7 @@ describe('useSystemStoreWithSupabase', () => {
     ['a null owner', { user_id: null }],
     ['an empty owner', { user_id: '' }],
   ])('ignores a snapshot for %s', (_label, row) => {
-    instance.systemStore.$patch({ pvp_team_id: 'kept-team' });
+    instance.systemStore.$patch({ pvp_team_id: 'kept-team' } as Partial<SystemState>);
     const patchSpy = vi.spyOn(instance.systemStore, '$patch');
     listener.onData({ ...row, is_admin: true, pvp_team_id: 'other-team' });
     expect(patchSpy).not.toHaveBeenCalled();
@@ -300,7 +300,7 @@ describe('useSystemStoreWithSupabase', () => {
     supabase().user.loggedIn = false;
     await flushPromises();
     const signOutPatch = patchSpy.mock.calls.findIndex(
-      ([patch]) => typeof patch === 'object' && patch.user_id === null
+      ([patch]) => typeof patch === 'object' && (patch as Partial<SystemState>).user_id === null
     );
     expect(patchEntries(patchSpy, signOutPatch)).toEqual(teamlessEntries(null));
   });
