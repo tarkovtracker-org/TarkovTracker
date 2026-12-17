@@ -247,19 +247,20 @@ export const useProgressStore = defineStore('progress', () => {
       ])
     );
   });
+  const hasVisibleTeam = (): boolean => Object.keys(visibleTeamStores.value).length > 0;
   const objectiveCompletions = computed(() => {
     const objectives = metadataStore.objectives;
     const perfTimer = perfStart('[Progress] objectiveCompletions', {
       objectives: objectives.length,
     });
-    const teamIds = Object.keys(visibleTeamStores.value);
-    if (!hasTeamInputs(objectives, teamIds)) {
+    // Team stores are read only once objectives exist, so team changes cannot re-run it first.
+    if (!objectives.length || !hasVisibleTeam()) {
       perfEnd(perfTimer, { skipped: true });
       return {};
     }
     const team = readTeamProgress(visibleTeamStores.value);
     const completions = buildObjectiveCompletions(objectives, team);
-    perfEnd(perfTimer, { objectives: objectives.length, teams: teamIds.length });
+    perfEnd(perfTimer, { objectives: objectives.length, teams: team.length });
     return completions;
   });
   const invalidProgressByTeam = computed(() => {
@@ -326,7 +327,7 @@ export const useProgressStore = defineStore('progress', () => {
   const moduleCompletions = computed(() => {
     const stations = metadataStore.hideoutStations;
     const perfTimer = perfStart('[Progress] moduleCompletions', { stations: stations.length });
-    if (!hasTeamInputs(stations, Object.keys(visibleTeamStores.value))) {
+    if (!stations.length || !hasVisibleTeam()) {
       perfEnd(perfTimer, { skipped: true });
       return {};
     }
@@ -338,7 +339,7 @@ export const useProgressStore = defineStore('progress', () => {
   const modulePartCompletions = computed(() => {
     const stations = metadataStore.hideoutStations;
     const perfTimer = perfStart('[Progress] modulePartCompletions', { stations: stations.length });
-    if (!hasTeamInputs(stations, Object.keys(visibleTeamStores.value))) {
+    if (!stations.length || !hasVisibleTeam()) {
       perfEnd(perfTimer, { skipped: true });
       return {};
     }
