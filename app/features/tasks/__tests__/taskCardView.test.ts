@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   resolveBlockedSources,
   resolveFailureSources,
+  resolveTaskStateVisual,
   type StatusSourceLookup,
 } from '@/features/tasks/taskCardView';
 import type { Task, TaskObjective, TaskRequirement } from '@/types/tarkov';
@@ -109,5 +110,23 @@ describe('resolveBlockedSources', () => {
       { id: 'a', name: 'Task A', triggerStatuses: ['completed'] },
       { id: 'alt', name: 'Alternative', triggerStatuses: ['completed'] },
     ]);
+  });
+});
+describe('resolveTaskStateVisual', () => {
+  const flags = { isComplete: false, isFailed: false, isLocked: false, isInvalid: false };
+  it.each([
+    [
+      { isFailed: true, isComplete: true, isInvalid: true, isLocked: true },
+      'mdi-close-octagon',
+      'text-error-400',
+    ],
+    [{ isComplete: true, isInvalid: true, isLocked: true }, 'mdi-check', 'text-completed-400'],
+    [{ isInvalid: true, isLocked: true }, 'mdi-cancel', 'text-surface-400'],
+    [{ isLocked: true }, 'mdi-lock', 'text-locked-500'],
+  ])('picks the highest-priority state mark for %o', (state, icon, color) => {
+    expect(resolveTaskStateVisual({ ...flags, ...state })).toMatchObject({ icon, color });
+  });
+  it('has no mark for an available task', () => {
+    expect(resolveTaskStateVisual(flags)).toBeUndefined();
   });
 });

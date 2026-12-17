@@ -105,3 +105,20 @@ export const resolveBlockedSources = (
       .map((requirement) => blockingRequirementSource(requirement, lookup)),
     ...alternativeSources(lookup),
   ]);
+export type TaskStateFlags = {
+  isComplete: boolean;
+  isFailed: boolean;
+  isLocked: boolean;
+  isInvalid: boolean;
+};
+// Ordered by priority: a failed task also counts as complete, so the failure mark must win.
+const TASK_STATE_VISUALS = [
+  { flag: 'isFailed', icon: 'mdi-close-octagon', color: 'text-error-400' },
+  { flag: 'isComplete', icon: 'mdi-check', color: 'text-completed-400' },
+  { flag: 'isInvalid', icon: 'mdi-cancel', color: 'text-surface-400' },
+  { flag: 'isLocked', icon: 'mdi-lock', color: 'text-locked-500' },
+] as const;
+export type TaskStateVisual = (typeof TASK_STATE_VISUALS)[number];
+/** The background mark of a task card, or undefined for an available task. */
+export const resolveTaskStateVisual = (flags: TaskStateFlags): TaskStateVisual | undefined =>
+  TASK_STATE_VISUALS.find(({ flag }) => flags[flag]);

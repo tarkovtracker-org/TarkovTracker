@@ -12,33 +12,21 @@
   </div>
 </template>
 <script setup lang="ts">
+  import { resolveTaskStateVisual } from '@/features/tasks/taskCardView';
   const props = defineProps<{
     isComplete: boolean;
     isFailed: boolean;
     isLocked: boolean;
     isInvalid: boolean;
   }>();
-  const showIcon = computed(
-    () => props.isLocked || props.isFailed || props.isComplete || props.isInvalid
-  );
-  const icon = computed(() => {
-    if (props.isFailed) return 'mdi-close-octagon';
-    if (props.isComplete) return 'mdi-check';
-    if (props.isInvalid) return 'mdi-cancel';
-    if (props.isLocked) return 'mdi-lock';
-    return '';
-  });
+  const stateVisual = computed(() => resolveTaskStateVisual(props));
+  const showIcon = computed(() => Boolean(stateVisual.value));
+  const icon = computed(() => stateVisual.value?.icon ?? '');
   const iconName = computed(() => {
     const base = icon.value;
     return base.startsWith('mdi-') ? `i-${base}` : base;
   });
-  const iconColor = computed(() => {
-    if (props.isFailed) return 'text-error-400';
-    if (props.isComplete) return 'text-completed-400';
-    if (props.isInvalid) return 'text-surface-400';
-    if (props.isLocked) return 'text-locked-500';
-    return 'text-brand-200';
-  });
+  const iconColor = computed(() => stateVisual.value?.color ?? 'text-brand-200');
   const iconOpacity = computed(() => {
     if (props.isComplete && !props.isFailed) return 'opacity-[0.12]';
     if (props.isLocked) return 'opacity-20';
