@@ -20,7 +20,7 @@
 [discord-link]: https://discord.gg/M8nBgA2sT6
 
 TarkovTracker tracks Escape from Tarkov tasks, hideout upgrades, required items, levels, and team
-progress across PvP, PvE, and Seasonal PvP.
+progress separately for PvP and PvE.
 
 [![TarkovTracker dashboard showing task progress, hideout modules, and team overview](.github/assets/dashboard.png)](https://tarkovtracker.org)
 
@@ -35,7 +35,7 @@ in your browser's local storage and stays there between visits.
 
 ### What works without an account
 
-- Track task and objective completion by game mode
+- Track task and objective completion (PvP and PvE separately)
 - Explore the angled Hideout map, pan or zoom into a station, and track its upgrades and missing parts
 - View player level, faction progress, and needed items
 - Browse interactive maps with spawn points and objectives
