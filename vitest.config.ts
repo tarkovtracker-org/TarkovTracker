@@ -90,7 +90,7 @@ export default defineVitestConfig({
                 functions: 100,
                 branches: 85,
               },
-              'app/composables/useTaskRepair.ts': {
+              'app/features/tasks/composables/useTaskRepair.ts': {
                 lines: 90,
                 statements: 90,
                 functions: 85,

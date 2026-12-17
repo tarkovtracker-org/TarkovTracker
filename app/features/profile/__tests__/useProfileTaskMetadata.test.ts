@@ -4,7 +4,7 @@ import { flushPromises } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { effectScope, ref } from 'vue';
-import { useProfileTaskMetadata } from '@/composables/useProfileTaskMetadata';
+import { useProfileTaskMetadata } from '@/features/profile/useProfileTaskMetadata';
 import { useMetadataStore } from '@/stores/useMetadata';
 import * as asyncUtils from '@/utils/async';
 import { localizeMetadata } from '@/utils/metadataLocalization';

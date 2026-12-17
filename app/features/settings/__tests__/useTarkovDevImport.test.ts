@@ -115,7 +115,7 @@ const createFile = (text: string): File =>
     text: vi.fn().mockResolvedValue(text),
   }) as unknown as File;
 const loadComposable = async () => {
-  const module = await import('@/composables/useTarkovDevImport');
+  const module = await import('@/features/settings/useTarkovDevImport');
   return module.useTarkovDevImport();
 };
 describe('useTarkovDevImport', () => {

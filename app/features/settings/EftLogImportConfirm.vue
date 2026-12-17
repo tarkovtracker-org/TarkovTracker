@@ -43,7 +43,7 @@
 <script setup lang="ts">
   import GameModeToggle from '@/features/settings/GameModeToggle.vue';
   import ImportConfirmationActions from '@/features/settings/ImportConfirmationActions.vue';
-  import type { EftLogsImportPreviewData } from '@/composables/useEftLogsImport';
+  import type { EftLogsImportPreviewData } from '@/features/settings/useEftLogsImport';
   import type { GameMode } from '@/utils/constants';
   defineProps<{
     preview: EftLogsImportPreviewData;

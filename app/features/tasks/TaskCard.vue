@@ -347,10 +347,10 @@
   import ContextMenuItem from '@/components/ui/ContextMenuItem.vue';
   import { useSharedBreakpoints } from '@/composables/useSharedBreakpoints';
   import { useTaskActions, type TaskActionPayload } from '@/composables/useTaskActions';
-  import { useTaskCardLinks } from '@/composables/useTaskCardLinks';
   import { useTaskFiltering } from '@/composables/useTaskFiltering';
   import { isTaskSuccessful, useTaskState } from '@/composables/useTaskState';
   import { useTaskCardExpansion } from '@/features/tasks/composables/useTaskCardExpansion';
+  import { useTaskCardLinks } from '@/features/tasks/composables/useTaskCardLinks';
   import { useTaskHiding } from '@/features/tasks/composables/useTaskHiding';
   import { useTaskRequirements } from '@/features/tasks/composables/useTaskRequirements';
   import QuestObjectives from '@/features/tasks/QuestObjectives.vue';

@@ -342,7 +342,7 @@ through the Nitro proxy `/api/tarkov-dev/profile`, which layers cost and abuse c
 - `app/server/utils/turnstile.ts` — siteverify wrapper (fail-open on availability errors)
 - `app/utils/tarkovDevProfileSource.ts`, `app/utils/tarkovDevProfileParser.ts` — URL resolution and
   payload parsing (`updatedAt`)
-- `app/composables/useTarkovDevImport.ts` — client flow, cooldown check, error-code mapping,
+- `app/features/settings/useTarkovDevImport.ts` — client flow, cooldown check, error-code mapping,
   automatic `fresh=1` retry after a stale rejection
 - `app/composables/useTurnstile.ts`, `app/utils/turnstileKeys.ts` — widget lifecycle + test keys
 - `app/utils/tarkovDevImportCooldown.ts` — localStorage cooldown bookkeeping

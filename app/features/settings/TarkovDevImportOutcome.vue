@@ -44,7 +44,7 @@
 <script setup lang="ts">
   import DataImportFeedback from '@/features/settings/DataImportFeedback.vue';
   import TarkovDevStaleAlert from '@/features/settings/TarkovDevStaleAlert.vue';
-  import type { ImportState } from '@/composables/useTarkovDevImport';
+  import type { ImportState } from '@/features/settings/useTarkovDevImport';
   defineProps<{
     importState: ImportState;
     isStaleError: boolean;

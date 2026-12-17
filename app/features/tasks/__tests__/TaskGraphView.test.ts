@@ -4,7 +4,7 @@ import { mount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { computed, defineComponent, h, ref } from 'vue';
 import TaskGraphView from '@/features/tasks/TaskGraphView.vue';
-import type { TaskNodeData } from '@/composables/useTaskGraphData';
+import type { TaskNodeData } from '@/features/tasks/composables/useTaskGraphData';
 const isLgAndUp = ref(false);
 const searchQuery = ref('');
 const savedStatus = ref<string | null>('locked');
@@ -15,7 +15,7 @@ mockNuxtImport('useRouter', () => () => ({ push }));
 vi.mock('@/composables/useRouteSearchQuery', () => ({
   useRouteSearchQuery: () => ({ searchQuery: computed(() => searchQuery.value) }),
 }));
-vi.mock('@/composables/useTaskGraphData', async () => {
+vi.mock('@/features/tasks/composables/useTaskGraphData', async () => {
   const { ref } = await import('vue');
   const data: TaskNodeData = {
     taskId: 'available-task',
@@ -57,7 +57,7 @@ vi.mock('@vue-flow/core', async (importOriginal) => {
     }),
   };
 });
-vi.mock('@/utils/taskGraphLayout', () => ({
+vi.mock('@/features/tasks/taskGraphLayout', () => ({
   layoutTaskGraph: (nodes: unknown[]) => nodes,
 }));
 vi.mock('@/stores/usePreferences', () => ({

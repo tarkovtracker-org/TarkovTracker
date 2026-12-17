@@ -6,14 +6,14 @@
   import { useMapResize } from '@/composables/useMapResize';
   import { useRouteSearchQuery } from '@/composables/useRouteSearchQuery';
   import { LG_BREAKPOINT_PX } from '@/composables/useSharedBreakpoints';
-  import { useTaskGraphData } from '@/composables/useTaskGraphData';
+  import { useTaskGraphData } from '@/features/tasks/composables/useTaskGraphData';
+  import { layoutTaskGraph } from '@/features/tasks/taskGraphLayout';
   import TaskGraphNode from '@/features/tasks/TaskGraphNode.vue';
   import { usePreferencesStore } from '@/stores/usePreferences';
   import { isEditableTarget } from '@/utils/editableTarget';
   import { normalizeSecondaryView } from '@/utils/taskFilterNormalization';
-  import { layoutTaskGraph } from '@/utils/taskGraphLayout';
   import { TASK_ROUTE_PATHS } from '@/utils/taskRouteView';
-  import type { TaskNodeData, TaskNodeStatus } from '@/composables/useTaskGraphData';
+  import type { TaskNodeData, TaskNodeStatus } from '@/features/tasks/composables/useTaskGraphData';
   import type { Node } from '@vue-flow/core';
   import '@vue-flow/core/dist/style.css';
   import '@vue-flow/controls/dist/style.css';

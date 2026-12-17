@@ -1,7 +1,7 @@
 import { mockNuxtImport } from '@nuxt/test-utils/runtime';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { reactive } from 'vue';
-import { useTaskRepair } from '@/composables/useTaskRepair';
+import { useTaskRepair } from '@/features/tasks/composables/useTaskRepair';
 import { MANUAL_FAIL_TASK_IDS } from '@/utils/constants';
 import type { Task } from '@/types/tarkov';
 const { notify, confirm, reset } = vi.hoisted(() => ({

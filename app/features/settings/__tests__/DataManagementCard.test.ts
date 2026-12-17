@@ -231,7 +231,7 @@ vi.mock('@/composables/useDataBackup', () => ({
 vi.mock('@/composables/useCopyToClipboard', () => ({
   useCopyToClipboard: () => ({ copyToClipboard: backupFns.copyToClipboard }),
 }));
-vi.mock('@/composables/useTarkovDevImport', () => ({
+vi.mock('@/features/settings/useTarkovDevImport', () => ({
   useTarkovDevImport: () => ({
     importState: tarkovDevState.importState,
     isImporting: tarkovDevState.isImporting,
@@ -261,7 +261,7 @@ vi.mock('@/composables/useTarkovDevImport', () => ({
     reset: tarkovDevFns.reset,
   }),
 }));
-vi.mock('@/composables/useEftLogsImport', () => ({
+vi.mock('@/features/settings/useEftLogsImport', () => ({
   useEftLogsImport: () => ({
     isParsing: eftLogsState.isParsing,
     parseProgress: eftLogsState.parseProgress,

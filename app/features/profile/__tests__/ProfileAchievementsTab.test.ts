@@ -28,7 +28,7 @@ const second = {
   adjustedPlayersCompletedPercent: undefined,
 };
 const achievements = ref([first, second]);
-vi.mock('@/composables/useAchievements', () => ({
+vi.mock('@/features/profile/useAchievements', () => ({
   useAchievements: () => ({ achievements, status, refresh }),
 }));
 function render(readOnly = false, inactive = false) {

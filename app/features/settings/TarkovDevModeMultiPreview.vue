@@ -128,7 +128,7 @@
   import type {
     TarkovDevModeFetchStatus,
     TarkovDevMultiModePreview,
-  } from '@/composables/useTarkovDevImport';
+  } from '@/features/settings/useTarkovDevImport';
   import type { TarkovDevPrestigeChoice as TarkovDevPrestigeChoiceValue } from '@/utils/tarkovDevPrestige';
   import type { TarkovDevImportResult } from '@/utils/tarkovDevProfileParser';
   const DAY_MS = 86_400_000;

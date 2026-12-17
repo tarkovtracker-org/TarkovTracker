@@ -139,7 +139,7 @@ ${day} ${time}|Info|push-notifications|Got notification | ChatMessageReceived
 const backendLog = (host = 'prod-01.escapefromtarkov.com', path = '/client/quest/list') =>
   `2026-02-21 10:14:18.000|Info|backend|---> Request HTTPS, id [1]: URL: https://${host}${path}, crc: .`;
 const loadComposable = async () => {
-  const module = await import('@/composables/useEftLogsImport');
+  const module = await import('@/features/settings/useEftLogsImport');
   return module.useEftLogsImport();
 };
 describe('useEftLogsImport', () => {

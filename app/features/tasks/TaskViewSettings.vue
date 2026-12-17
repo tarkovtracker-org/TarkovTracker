@@ -56,8 +56,8 @@
 </template>
 <script setup lang="ts">
   import PreferenceSettingGroups from '@/components/ui/PreferenceSettingGroups.vue';
-  import { useTaskRepair } from '@/composables/useTaskRepair';
   import { useTaskDisplaySettings } from '@/features/tasks/composables/useTaskDisplaySettings';
+  import { useTaskRepair } from '@/features/tasks/composables/useTaskRepair';
   const props = defineProps<{ section: 'display' | 'preferences' }>();
   const { t } = useI18n({ useScope: 'global' });
   const showRepairConfirm = ref(false);

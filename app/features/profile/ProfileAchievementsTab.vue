@@ -68,8 +68,8 @@
   </div>
 </template>
 <script setup lang="ts">
-  import { useAchievements } from '@/composables/useAchievements';
   import ProfileAchievementRow from '@/features/profile/ProfileAchievementRow.vue';
+  import { useAchievements } from '@/features/profile/useAchievements';
   import type { UserProgressData } from '@/types/progress';
   import type { GameMode } from '@/utils/constants';
   const props = defineProps<{
