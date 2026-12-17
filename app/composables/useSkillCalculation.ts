@@ -19,7 +19,9 @@ import {
   readSkillObjective,
   resolveSkillKey as resolveSkillAliasKey,
   sumQuestSkillRewards,
+  type CollapsedSkillOffset,
 } from '@/utils/skillHelpers';
+import type { Task } from '@/types/tarkov';
 interface SkillMetadata {
   key: string;
   id?: string;
@@ -29,6 +31,97 @@ interface SkillMetadata {
   rewardedByTasks: string[];
   imageLink?: string;
 }
+/** One quest objective or reward that names a skill, in task order. */
+type SkillReference = {
+  imageLink?: string;
+  requiredLevel: number;
+  skillId?: string;
+  skillKey: string;
+  skillName: string;
+  source: 'objective' | 'reward';
+  taskName: string;
+};
+const readObjectiveSkillReferences = (task: Task, taskName: string): SkillReference[] =>
+  (task.objectives ?? []).flatMap((objective) => {
+    const skill = readSkillObjective(objective);
+    if (!skill) return [];
+    const { imageLink, requiredLevel, skillId, skillKey, skillName } = skill;
+    return [
+      { imageLink, requiredLevel, skillId, skillKey, skillName, source: 'objective', taskName },
+    ];
+  });
+const readRewardSkillReferences = (task: Task, taskName: string): SkillReference[] =>
+  (task.finishRewards?.skillLevelReward ?? []).flatMap((reward) => {
+    const skillKey = getNamedSkillRewardKey(reward);
+    if (!skillKey) return [];
+    const { name: skillName, skill } = reward;
+    return [
+      {
+        imageLink: skill?.imageLink,
+        requiredLevel: 0,
+        skillId: skill?.id,
+        skillKey,
+        skillName,
+        source: 'reward',
+        taskName,
+      },
+    ];
+  });
+const readTaskSkillReferences = (task: Task): SkillReference[] => {
+  const taskName = task.name;
+  if (!taskName) return [];
+  return [
+    ...readObjectiveSkillReferences(task, taskName),
+    ...readRewardSkillReferences(task, taskName),
+  ];
+};
+const groupSkillReferences = (references: SkillReference[]): SkillReference[][] => {
+  const groups = new Map<string, SkillReference[]>();
+  for (const reference of references) {
+    const group = groups.get(reference.skillKey);
+    if (group) group.push(reference);
+    else groups.set(reference.skillKey, [reference]);
+  }
+  return [...groups.values()];
+};
+/** The first reference that has the detail wins; otherwise the first reference's value stays. */
+const pickSkillDetail = (
+  references: [SkillReference, ...SkillReference[]],
+  detail: 'imageLink' | 'skillId'
+): string | undefined =>
+  references.find((reference) => reference[detail])?.[detail] ?? references[0][detail];
+const taskNamesFrom = (references: SkillReference[], source: SkillReference['source']) =>
+  references
+    .filter((reference) => reference.source === source)
+    .map((reference) => reference.taskName);
+const collectRequiredLevels = (references: SkillReference[]): number[] =>
+  [...new Set(references.map((reference) => reference.requiredLevel))]
+    .filter((level) => level > 0)
+    .sort((a, b) => a - b);
+const buildSkillMetadata = (references: SkillReference[]): SkillMetadata => {
+  const group = references as [SkillReference, ...SkillReference[]];
+  return {
+    key: group[0].skillKey,
+    id: pickSkillDetail(group, 'skillId'),
+    name: group[0].skillName,
+    requiredByTasks: taskNamesFrom(group, 'objective'),
+    requiredLevels: collectRequiredLevels(group),
+    rewardedByTasks: taskNamesFrom(group, 'reward'),
+    imageLink: pickSkillDetail(group, 'imageLink'),
+  };
+};
+const compareSkillPriority = (a: SkillMetadata, b: SkillMetadata): number => {
+  const aRequired = a.requiredByTasks.length > 0;
+  const bRequired = b.requiredByTasks.length > 0;
+  if (aRequired !== bRequired) return bRequired ? 1 : -1;
+  return a.name.localeCompare(b.name);
+};
+const needsSkillOffsetMigration = (
+  skillKey: string,
+  resolvedSkillKey: string,
+  migrated: Map<string, CollapsedSkillOffset>
+): boolean =>
+  resolvedSkillKey !== skillKey || migrated.get(resolvedSkillKey)?.sourceKey !== skillKey;
 export function useSkillCalculation() {
   const tarkovStore = useTarkovStore();
   const metadataStore = useMetadataStore();
@@ -37,74 +130,12 @@ export function useSkillCalculation() {
   const isTaskSuccessful = (taskId: string) =>
     tarkovStore.isTaskComplete(taskId) && !tarkovStore.isTaskFailed(taskId);
   const allGameSkills = computed<SkillMetadata[]>(() => {
-    const skillsMap = new Map<string, SkillMetadata>();
-    metadataStore.tasks.forEach((task) => {
-      const taskName = task.name;
-      if (!taskName) return;
-      task.objectives?.forEach((objective) => {
-        const skill = readSkillObjective(objective);
-        if (!skill) return;
-        const { imageLink, requiredLevel, skillId, skillKey, skillName } = skill;
-        if (!skillsMap.has(skillKey)) {
-          skillsMap.set(skillKey, {
-            key: skillKey,
-            id: skillId,
-            name: skillName,
-            requiredByTasks: [],
-            requiredLevels: [],
-            rewardedByTasks: [],
-            imageLink,
-          });
-        } else if (imageLink && !skillsMap.get(skillKey)!.imageLink) {
-          skillsMap.get(skillKey)!.imageLink = imageLink;
-        }
-        if (!skillsMap.get(skillKey)!.id && skillId) {
-          skillsMap.get(skillKey)!.id = skillId;
-        }
-        skillsMap.get(skillKey)!.requiredByTasks.push(taskName);
-        if (requiredLevel > 0 && !skillsMap.get(skillKey)!.requiredLevels.includes(requiredLevel)) {
-          skillsMap.get(skillKey)!.requiredLevels.push(requiredLevel);
-        }
-      });
-      task.finishRewards?.skillLevelReward?.forEach((reward) => {
-        const skillKey = getNamedSkillRewardKey(reward);
-        if (!skillKey) return;
-        const { name: skillName, skill } = reward;
-        const skillId = skill?.id;
-        const imageLink = skill?.imageLink;
-        if (!skillsMap.has(skillKey)) {
-          skillsMap.set(skillKey, {
-            key: skillKey,
-            id: skillId,
-            name: skillName,
-            requiredByTasks: [],
-            requiredLevels: [],
-            rewardedByTasks: [],
-            imageLink,
-          });
-        } else if (imageLink && !skillsMap.get(skillKey)!.imageLink) {
-          skillsMap.get(skillKey)!.imageLink = imageLink;
-        }
-        if (!skillsMap.get(skillKey)!.id && skillId) {
-          skillsMap.get(skillKey)!.id = skillId;
-        }
-        skillsMap.get(skillKey)!.rewardedByTasks.push(taskName);
-      });
-    });
-    skillsMap.forEach((skill) => {
-      skill.requiredLevels.sort((a, b) => a - b);
-    });
-    const skills = Array.from(skillsMap.values());
-    const sortMode = preferencesStore.getSkillSortMode;
-    if (sortMode === 'ingame') {
+    const references = metadataStore.tasks.flatMap(readTaskSkillReferences);
+    const skills = groupSkillReferences(references).map(buildSkillMetadata);
+    if (preferencesStore.getSkillSortMode === 'ingame') {
       return sortSkillsByGameOrder(skills);
     }
-    return skills.sort((a, b) => {
-      const aRequired = a.requiredByTasks.length > 0;
-      const bRequired = b.requiredByTasks.length > 0;
-      if (aRequired !== bRequired) return bRequired ? 1 : -1;
-      return a.name.localeCompare(b.name);
-    });
+    return skills.sort(compareSkillPriority);
   });
   const skillKeyAliases = computed(() => {
     return buildSkillKeyAliases(metadataStore.tasks);
@@ -165,23 +196,23 @@ export function useSkillCalculation() {
     }
     tarkovStore.resetSkillOffset(resolvedSkillKey);
   };
-  const migrateLegacySkillOffsets = (): boolean => {
-    if (migratingSkillOffsets) return false;
-    const offsets = tarkovStore.getAllSkillOffsets();
-    const entries = Object.entries(offsets);
-    if (!entries.length) return false;
-    const migrated = collapseSkillOffsets(offsets, resolveSkillKey);
-    const hasChanges = entries.some(([skillKey]) => {
-      const resolvedSkillKey = resolveSkillKey(skillKey);
-      return (
-        resolvedSkillKey !== skillKey || migrated.get(resolvedSkillKey)?.sourceKey !== skillKey
-      );
-    });
-    if (!hasChanges) return false;
-    const snapshot = { ...offsets };
-    migratingSkillOffsets = true;
+  const restoreSkillOffsets = (snapshot: Record<string, number>) => {
     try {
-      entries.forEach(([skillKey]) => {
+      Object.entries(snapshot).forEach(([key, value]) => {
+        tarkovStore.setSkillOffset(key, value);
+      });
+    } catch (rollbackError) {
+      logger.error('[useSkillCalculation] Rollback also failed:', rollbackError);
+    }
+  };
+  /** Clears every stored key, then writes the collapsed offsets; restores the stored ones on failure. */
+  const writeMigratedSkillOffsets = (
+    offsets: Record<string, number>,
+    migrated: Map<string, CollapsedSkillOffset>
+  ): boolean => {
+    const snapshot = { ...offsets };
+    try {
+      Object.keys(offsets).forEach((skillKey) => {
         tarkovStore.resetSkillOffset(skillKey);
       });
       migrated.forEach((entry, skillKey) => {
@@ -190,14 +221,23 @@ export function useSkillCalculation() {
       return true;
     } catch (error) {
       logger.error('[useSkillCalculation] Skill offset migration failed, restoring:', error);
-      try {
-        Object.entries(snapshot).forEach(([key, value]) => {
-          tarkovStore.setSkillOffset(key, value);
-        });
-      } catch (rollbackError) {
-        logger.error('[useSkillCalculation] Rollback also failed:', rollbackError);
-      }
+      restoreSkillOffsets(snapshot);
       return false;
+    }
+  };
+  const migrateLegacySkillOffsets = (): boolean => {
+    if (migratingSkillOffsets) return false;
+    const offsets = tarkovStore.getAllSkillOffsets();
+    const skillKeys = Object.keys(offsets);
+    if (!skillKeys.length) return false;
+    const migrated = collapseSkillOffsets(offsets, resolveSkillKey);
+    const hasChanges = skillKeys.some((skillKey) =>
+      needsSkillOffsetMigration(skillKey, resolveSkillKey(skillKey), migrated)
+    );
+    if (!hasChanges) return false;
+    migratingSkillOffsets = true;
+    try {
+      return writeMigratedSkillOffsets(offsets, migrated);
     } finally {
       migratingSkillOffsets = false;
     }
