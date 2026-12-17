@@ -8,7 +8,7 @@ import {
   adaptTasksCoreResponse,
   adaptTasksImportResponse,
 } from '@/server/tarkov-json/adapters/tasks';
-import { buildPath, fetchEnvelope, logger } from '@/server/tarkov-json/client';
+import { buildPath, fetchEnvelope, resolveLogger } from '@/server/tarkov-json/client';
 import { ENGLISH_LANGUAGE, translateEnvelope } from '@/server/tarkov-json/localize';
 import { isJsonRecord } from '@/server/tarkov-json/records';
 import type {
@@ -112,9 +112,12 @@ export function createTarkovJsonTaskObjectivesFetcher(options: TarkovJsonOptions
         tradersPayload,
       });
     } catch (error) {
-      logger.error('Failed to build task objectives payload from tasks, hideout, and traders', {
-        error,
-      });
+      resolveLogger(options).error(
+        'Failed to build task objectives payload from tasks, hideout, and traders',
+        {
+          error,
+        }
+      );
       throw error;
     }
   };
@@ -139,7 +142,9 @@ export function createTarkovJsonTaskRewardsFetcher(options: TarkovJsonOptions) {
       ]);
       return adaptTaskRewardsResponse(tasksPayload, { tradersPayload });
     } catch (error) {
-      logger.error('Failed to build task rewards payload from tasks and traders', { error });
+      resolveLogger(options).error('Failed to build task rewards payload from tasks and traders', {
+        error,
+      });
       throw error;
     }
   };
@@ -154,7 +159,10 @@ export function createTarkovJsonHideoutFetcher(options: TarkovJsonOptions) {
       ]);
       return adaptHideoutResponse(hideoutPayload, { tradersPayload, craftsPayload });
     } catch (error) {
-      logger.error('Failed to build hideout payload from stations, traders and crafts', { error });
+      resolveLogger(options).error(
+        'Failed to build hideout payload from stations, traders and crafts',
+        { error }
+      );
       throw error;
     }
   };
@@ -176,9 +184,12 @@ export function createTarkovJsonPrestigeFetcher(options: TarkovJsonPrestigeOptio
         tradersPayload,
       });
     } catch (error) {
-      logger.error('Failed to build prestige payload from tasks, hideout, and traders', {
-        error,
-      });
+      resolveLogger(options).error(
+        'Failed to build prestige payload from tasks, hideout, and traders',
+        {
+          error,
+        }
+      );
       throw error;
     }
   };
