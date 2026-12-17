@@ -3,7 +3,11 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   clampViewportToBounds,
   clampViewportToGraph,
+  coversMostOfGraph,
+  hasMeasuredWidth,
+  isMeasuredNode,
   isSameViewport,
+  nodesBoundingRect,
   stepGraphViewport,
 } from '@/features/tasks/taskGraphViewport';
 import type { PanZoomDirections } from '@/composables/useKeyboardPanZoom';
@@ -148,5 +152,36 @@ describe('stepGraphViewport', () => {
         surface: createSurface().element,
       }).zoom
     ).toBe(4);
+  });
+});
+describe('focus chain framing helpers', () => {
+  const node = (x: number, y: number, width: number, height: number) => ({
+    position: { x, y },
+    dimensions: { width, height },
+  });
+  it('frames only nodes Vue Flow has measured', () => {
+    expect(isMeasuredNode(undefined)).toBe(false);
+    expect(isMeasuredNode(node(0, 0, 0, 70))).toBe(false);
+    expect(isMeasuredNode(node(0, 0, 180, 0))).toBe(false);
+    expect(isMeasuredNode(node(0, 0, 180, 70))).toBe(true);
+  });
+  it('centers on a node once its width is measured', () => {
+    expect(hasMeasuredWidth(undefined)).toBe(false);
+    expect(hasMeasuredWidth(node(0, 0, 0, 70))).toBe(false);
+    expect(hasMeasuredWidth(node(0, 0, 180, 0))).toBe(true);
+  });
+  it('treats a chain with at least 70% of the tasks as most of the graph', () => {
+    expect(coversMostOfGraph(7, 10)).toBe(true);
+    expect(coversMostOfGraph(6, 10)).toBe(false);
+    expect(coversMostOfGraph(1, 0)).toBe(true);
+    expect(coversMostOfGraph(0, 0)).toBe(false);
+  });
+  it('bounds the nodes in flow coordinates', () => {
+    expect(nodesBoundingRect([node(10, 20, 180, 70), node(-40, 200, 100, 50)])).toEqual({
+      height: 250 - 20,
+      width: 190 - -40,
+      x: -40,
+      y: 20,
+    });
   });
 });

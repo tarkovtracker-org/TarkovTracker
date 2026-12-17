@@ -42,7 +42,9 @@ vi.mock('@/features/tasks/composables/useTaskGraphData', async () => {
   };
 });
 const flow = vi.hoisted(() => ({
+  findNode: vi.fn(),
   fitView: vi.fn(async () => undefined),
+  setCenter: vi.fn(async () => undefined),
   setViewport: vi.fn(async () => undefined),
 }));
 vi.mock('@vue-flow/core', async (importOriginal) => {
@@ -51,11 +53,11 @@ vi.mock('@vue-flow/core', async (importOriginal) => {
   return {
     ...actual,
     useVueFlow: () => ({
-      findNode: vi.fn(),
+      findNode: flow.findNode,
       fitBounds: vi.fn(async () => undefined),
       fitView: flow.fitView,
       getViewport: () => ({ x: 0, y: 0, zoom: 1 }),
-      setCenter: vi.fn(async () => undefined),
+      setCenter: flow.setCenter,
       setViewport: flow.setViewport,
       viewport: ref({ x: 0, y: 0, zoom: 1 }),
     }),
@@ -203,6 +205,55 @@ describe('TaskGraphView keyboard', () => {
         duration: 320,
         interpolate: 'smooth',
         padding: 0.2,
+      });
+    } finally {
+      wrapper.unmount();
+    }
+  });
+});
+describe('TaskGraphView focus framing', () => {
+  const focusTask = async (wrapper: ReturnType<typeof mountGraph>) => {
+    wrapper.getComponent({ name: 'TaskGraphNode' }).vm.$emit('focus', 'available-task');
+    await flushPromises();
+  };
+  it('fits an unmeasured focus chain by node id, then the whole graph once focus clears', async () => {
+    isLgAndUp.value = true;
+    flow.findNode.mockReturnValue(undefined);
+    const wrapper = mountGraph();
+    try {
+      await focusTask(wrapper);
+      expect(flow.fitView).toHaveBeenLastCalledWith({
+        duration: 380,
+        interpolate: 'smooth',
+        nodes: ['available-task'],
+        padding: { bottom: '28px', left: '20px', right: '20px', top: '28px' },
+      });
+      const clear = wrapper.findAll('a').find((link) => link.text() === 'common.clear_focus');
+      await clear!.trigger('click');
+      await flushPromises();
+      expect(flow.fitView).toHaveBeenLastCalledWith({
+        duration: 300,
+        interpolate: 'smooth',
+        padding: 0.2,
+      });
+    } finally {
+      wrapper.unmount();
+    }
+  });
+  it('centers on the focused task when its chain spans most of the graph', async () => {
+    isLgAndUp.value = true;
+    flow.findNode.mockReturnValue({
+      id: 'available-task',
+      position: { x: 10, y: 20 },
+      dimensions: { width: 180, height: 70 },
+    });
+    const wrapper = mountGraph();
+    try {
+      await focusTask(wrapper);
+      expect(flow.setCenter).toHaveBeenCalledWith(10 + 180 / 2, 20 + 70 / 2, {
+        duration: 320,
+        interpolate: 'smooth',
+        zoom: 1,
       });
     } finally {
       wrapper.unmount();

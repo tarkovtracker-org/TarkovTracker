@@ -16,15 +16,19 @@
   import TaskGraphNode from '@/features/tasks/TaskGraphNode.vue';
   import {
     clampViewportToGraph,
+    coversMostOfGraph,
     type GraphViewport,
+    hasMeasuredWidth,
+    isMeasuredNode,
     isSameViewport,
+    nodesBoundingRect,
     stepGraphViewport,
   } from '@/features/tasks/taskGraphViewport';
   import { usePreferencesStore } from '@/stores/usePreferences';
   import { normalizeSecondaryView } from '@/utils/taskFilterNormalization';
   import { TASK_ROUTE_PATHS } from '@/utils/taskRouteView';
   import type { TaskNodeData, TaskNodeStatus } from '@/features/tasks/composables/useTaskGraphData';
-  import type { Node } from '@vue-flow/core';
+  import type { GraphNode, Node } from '@vue-flow/core';
   import '@vue-flow/core/dist/style.css';
   import '@vue-flow/controls/dist/style.css';
   import '@vue-flow/minimap/dist/style.css';
@@ -229,59 +233,56 @@
     },
     { immediate: true }
   );
+  const FOCUS_CHAIN_PADDING = { bottom: '28px', left: '20px', right: '20px', top: '28px' } as const;
+  const fitWholeGraph = () => fitView({ duration: 300, interpolate: 'smooth', padding: 0.2 });
+  const centerOnNode = (node: GraphNode) =>
+    setCenter(
+      node.position.x + node.dimensions.width / 2,
+      node.position.y + node.dimensions.height / 2,
+      { duration: 320, interpolate: 'smooth', zoom: Math.max(getViewport().zoom, 0.85) }
+    );
+  /** Fits the measured chain nodes, or lets Vue Flow measure the chain when none are measured. */
+  const fitFocusChain = (chainIds: string[], chainNodes: GraphNode[]) => {
+    if (!chainNodes.length) {
+      return fitView({
+        duration: 380,
+        interpolate: 'smooth',
+        nodes: chainIds,
+        padding: FOCUS_CHAIN_PADDING,
+      });
+    }
+    return fitBounds(nodesBoundingRect(chainNodes), {
+      duration: 380,
+      interpolate: 'smooth',
+      padding: FOCUS_CHAIN_PADDING,
+    });
+  };
+  /** A chain spanning most of the graph centers on its focused task; others are fitted whole. */
+  const frameFocusChain = (
+    chainIds: string[],
+    chainNodes: GraphNode[],
+    focusedNode: GraphNode | undefined
+  ) => {
+    const centersOnTask = coversMostOfGraph(chainIds.length, rawNodes.value.length);
+    if (centersOnTask && hasMeasuredWidth(focusedNode)) return centerOnNode(focusedNode);
+    return fitFocusChain(chainIds, chainNodes);
+  };
+  const focusOnChain = (focusedId: string) => {
+    const chainIds = focusChainNodeIds.value;
+    if (!chainIds.length) return;
+    const chainNodes = chainIds.map((nodeId) => findNode(nodeId)).filter(isMeasuredNode);
+    const focusedNode = chainNodes.find((node) => node.id === focusedId) ?? findNode(focusedId);
+    return frameFocusChain(chainIds, chainNodes, focusedNode);
+  };
+  const frameFocusTarget = (focusedId: string | null) =>
+    focusedId ? focusOnChain(focusedId) : fitWholeGraph();
   watch(
     [focusedTaskId, isFocusChainIsolated],
     async ([nextFocusedId]) => {
       if (!isGraphMounted.value || !hasNodes.value) return;
       await nextTick();
       if (!isGraphMounted.value) return;
-      if (!nextFocusedId) {
-        await fitView({ duration: 300, interpolate: 'smooth', padding: 0.2 });
-        return;
-      }
-      if (!focusChainNodeIds.value.length) return;
-      const focusPadding = { bottom: '28px', left: '20px', right: '20px', top: '28px' } as const;
-      const focusRatio = focusChainNodeIds.value.length / Math.max(rawNodes.value.length, 1);
-      const chainNodes = focusChainNodeIds.value
-        .map((nodeId) => findNode(nodeId))
-        .filter(
-          (node): node is NonNullable<typeof node> =>
-            !!node && node.dimensions.width > 0 && node.dimensions.height > 0
-        );
-      const focusedNode =
-        chainNodes.find((node) => node.id === nextFocusedId) ?? findNode(nextFocusedId);
-      if (focusRatio >= 0.7 && focusedNode && focusedNode.dimensions.width > 0) {
-        const focusedCenterX = focusedNode.position.x + focusedNode.dimensions.width / 2;
-        const focusedCenterY = focusedNode.position.y + focusedNode.dimensions.height / 2;
-        const targetZoom = Math.max(getViewport().zoom, 0.85);
-        await setCenter(focusedCenterX, focusedCenterY, {
-          duration: 320,
-          interpolate: 'smooth',
-          zoom: targetZoom,
-        });
-        return;
-      }
-      if (!chainNodes.length) {
-        await fitView({
-          duration: 380,
-          interpolate: 'smooth',
-          nodes: focusChainNodeIds.value,
-          padding: focusPadding,
-        });
-        return;
-      }
-      const minX = Math.min(...chainNodes.map((node) => node.position.x));
-      const minY = Math.min(...chainNodes.map((node) => node.position.y));
-      const maxX = Math.max(...chainNodes.map((node) => node.position.x + node.dimensions.width));
-      const maxY = Math.max(...chainNodes.map((node) => node.position.y + node.dimensions.height));
-      await fitBounds(
-        { height: maxY - minY, width: maxX - minX, x: minX, y: minY },
-        {
-          duration: 380,
-          interpolate: 'smooth',
-          padding: focusPadding,
-        }
-      );
+      await frameFocusTarget(nextFocusedId);
     },
     { flush: 'post' }
   );

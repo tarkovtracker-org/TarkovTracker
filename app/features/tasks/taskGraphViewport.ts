@@ -4,6 +4,7 @@ import {
   stepPanAxis,
   type PanZoomDirections,
 } from '@/composables/useKeyboardPanZoom';
+import type { GraphNode } from '@vue-flow/core';
 /** A Vue Flow viewport: the screen offset of the flow origin in px, and the zoom. */
 export interface GraphViewport {
   x: number;
@@ -30,6 +31,7 @@ interface AxisRange {
   min: number;
   max: number;
 }
+type NodeBox = Pick<GraphNode, 'position' | 'dimensions'>;
 const GRAPH_MIN_ZOOM = 0.05;
 const GRAPH_MAX_ZOOM = 4;
 /** Screen px per second the view pans while a key is held. */
@@ -38,6 +40,8 @@ const GRAPH_PAN_SPEED = 1000;
 const GRAPH_ZOOM_SPEED = 1.7;
 /** Screen px of the graph that stay in view at every edge. */
 const GRAPH_EDGE_VISIBILITY_PADDING = 24;
+/** A focus chain with at least this share of the graph's tasks is centered, not fitted. */
+const FOCUS_CENTER_RATIO = 0.7;
 const clampValue = (value: number, minValue: number, maxValue: number) =>
   Math.max(minValue, Math.min(maxValue, value));
 /** Offsets on one axis that keep the padding's worth of the graph span [low, high] on screen. */
@@ -119,4 +123,21 @@ export const stepGraphViewport = (
     max: GRAPH_MAX_ZOOM,
   });
   return zoomAroundSurfaceCenter(panned, zoom, surface);
+};
+/** Whether Vue Flow has measured the node, so it can be framed. */
+export const isMeasuredNode = <T extends NodeBox>(node: T | undefined): node is T =>
+  !!node && node.dimensions.width > 0 && node.dimensions.height > 0;
+/** Whether the node has a measured width, which is enough to center on it. */
+export const hasMeasuredWidth = <T extends NodeBox>(node: T | undefined): node is T =>
+  node !== undefined && node.dimensions.width > 0;
+/** Whether a focus chain covers most of the graph, so centering its task frames it better. */
+export const coversMostOfGraph = (chainLength: number, nodeCount: number): boolean =>
+  chainLength / Math.max(nodeCount, 1) >= FOCUS_CENTER_RATIO;
+/** The flow-space rectangle around the nodes. */
+export const nodesBoundingRect = (nodes: readonly NodeBox[]) => {
+  const minX = Math.min(...nodes.map((node) => node.position.x));
+  const minY = Math.min(...nodes.map((node) => node.position.y));
+  const maxX = Math.max(...nodes.map((node) => node.position.x + node.dimensions.width));
+  const maxY = Math.max(...nodes.map((node) => node.position.y + node.dimensions.height));
+  return { height: maxY - minY, width: maxX - minX, x: minX, y: minY };
 };
