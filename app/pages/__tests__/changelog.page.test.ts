@@ -88,7 +88,7 @@ describe('changelog page', () => {
       ['page.changelog.types.changed', 'neutral'],
       ['page.changelog.types.updated', 'warning'],
     ]);
-    expect(texts(latest!, 'li > .flex-1')).toEqual([
+    expect(latest?.findAll('li > .flex-1').map((node) => node.text())).toEqual([
       'map filters',
       'loading',
       'Changed layout',

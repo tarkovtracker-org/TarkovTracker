@@ -167,7 +167,12 @@ describe('api protection hosts', () => {
   it('allows loopback hosts and missing hosts in development', async () => {
     setEnv('development');
     config.public = {};
-    for (const headers of [{}, { host: 'localhost:3000' }, { host: '127.0.0.1' }]) {
+    const headerSets: Record<string, string>[] = [
+      {},
+      { host: 'localhost:3000' },
+      { host: '127.0.0.1' },
+    ];
+    for (const headers of headerSets) {
       await expect((await run({ headers })).result).resolves.toBeUndefined();
     }
     await expect((await run({ headers: { host: 'evil.test' } })).result).resolves.toBeUndefined();
@@ -413,14 +418,15 @@ describe('api protection authentication', () => {
       signal: expect.any(AbortSignal),
     });
   });
-  it.each([{}, { authorization: 'Basic abc' }, { authorization: 'bearer abc' }])(
-    'blocks %j without calling Supabase',
-    async (headers) => {
-      const { result } = await runProtected(headers);
-      await expectBlocked(result, Object.keys(headers).length > 0);
-      expect(mocks.fetch).not.toHaveBeenCalled();
-    }
-  );
+  it.each<Record<string, string>>([
+    {},
+    { authorization: 'Basic abc' },
+    { authorization: 'bearer abc' },
+  ])('blocks %j without calling Supabase', async (headers) => {
+    const { result } = await runProtected(headers);
+    await expectBlocked(result, Object.keys(headers).length > 0);
+    expect(mocks.fetch).not.toHaveBeenCalled();
+  });
   it.each([
     { supabaseUrl: '', supabaseAnonKey: 'anon-key' },
     { supabaseUrl: 'https://project.supabase.co', supabaseAnonKey: undefined },
