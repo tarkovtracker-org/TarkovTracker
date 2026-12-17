@@ -337,12 +337,14 @@ const loadRemotePreferences = async (
   if (!isCurrentPreferencesLoad(request)) return null;
   return reconcileRemotePreferencesRow(request.preferencesStore, response, request.localPlan);
 };
-/** Sync starts only after a successful load and while the same account is still signed in. */
+/** Sync starts only for the latest successful load in the active session. */
 const canActivatePreferencesSync = (
   outcome: RemotePreferencesOutcome | null,
   user: SupabasePreferencesApi['user'],
-  userId: string
-): outcome is RemotePreferencesOutcome => outcome !== null && isCurrentSession(user, userId);
+  userId: string,
+  loadRun: number
+): outcome is RemotePreferencesOutcome =>
+  outcome !== null && loadRun === latestPreferencesLoadRun && isCurrentSession(user, userId);
 const applyPrivateShareVisibilityDefaults = (preferencesStore: PreferencesStore): void => {
   preferencesStore.setProfileSharePvePublic(false);
   preferencesStore.setProfileSharePvpPublic(false);
@@ -411,7 +413,8 @@ export default defineNuxtPlugin((nuxtApp) => {
         logger.error('[PreferencesSyncPlugin] Failed to initialize preferences sync:', error);
         return;
       }
-      if (!canActivatePreferencesSync(outcome, $supabase.user, session.activeUserId)) return;
+      if (!canActivatePreferencesSync(outcome, $supabase.user, session.activeUserId, loadRun))
+        return;
       activatePreferencesSync(preferencesStore, session.activeUserId, localPlan, outcome);
     },
     { immediate: true }
