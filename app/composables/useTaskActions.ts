@@ -21,6 +21,7 @@ import {
 import {
   hasUnsupportedOtherRequirement,
   otherRequirementsSignature,
+  storyObjectiveRequirements,
 } from '@/utils/tasks/requirements';
 import { taskStatusSnapshot } from '@/utils/taskStatus';
 import type { TaskStatusWrite } from '@/stores/useActionHistoryStore';
