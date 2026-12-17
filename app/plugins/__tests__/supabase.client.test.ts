@@ -2,6 +2,7 @@
 import { mockNuxtImport } from '@nuxt/test-utils/runtime';
 import { flushPromises } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { readLastUsedSignIn, stageRedirectSignIn } from '@/utils/lastUsedSignIn';
 import { STORAGE_KEYS } from '@/utils/storageKeys';
 import type { SupabasePlugin } from '@/types/supabase-plugin';
 import { createDeferred } from '#tests/test-helpers/createDeferred';
@@ -364,6 +365,8 @@ describe('supabase plugin', () => {
     ['/settings', '?discord_linked=1', '#account'],
   ])('exchanges an oauth callback code on %s when ready is called', async (path, query, hash) => {
     localStorage.removeItem('sb-test-auth-token');
+    localStorage.removeItem(STORAGE_KEYS.lastUsedSignIn);
+    stageRedirectSignIn('github');
     window.history.replaceState(null, '', '/');
     try {
       window.history.replaceState(
@@ -400,6 +403,7 @@ describe('supabase plugin', () => {
       expect(exchangeCodeForSession).toHaveBeenCalledWith('oauth-code', { flowId: 'flow-id' });
       expect(result?.provide.supabase.user.id).toBe('user-code');
       expect(result?.provide.supabase.user.loggedIn).toBe(true);
+      expect(readLastUsedSignIn()).toBe(path === '/auth/callback' ? 'github' : null);
       expect(window.location.pathname).toBe(path);
       expect(window.location.search).toBe(query);
       expect(window.location.hash).toBe(hash);
@@ -435,6 +439,8 @@ describe('supabase plugin', () => {
     async (path) => {
       localStorage.removeItem('sb-test-auth-token');
       window.history.replaceState(null, '', '/');
+      localStorage.removeItem(STORAGE_KEYS.lastUsedSignIn);
+      stageRedirectSignIn('google');
       try {
         window.history.replaceState(null, '', path);
         const exchangeError = new Error('invalid_grant');
@@ -462,10 +468,12 @@ describe('supabase plugin', () => {
         expect(window.location.search).toBe(path.slice(path.indexOf('?')));
         expect(result?.provide.supabase.user.loggedIn).toBe(false);
         await expect(result?.provide.supabase.ready()).rejects.toBe(exchangeError);
+        expect(readLastUsedSignIn()).toBeNull();
         expect(getSession).toHaveBeenCalledTimes(1);
         expect(exchangeCodeForSession).toHaveBeenCalledTimes(1);
         expect(result?.provide.supabase.user.loggedIn).toBe(false);
       } finally {
+        sessionStorage.removeItem(STORAGE_KEYS.redirectSignInCandidate);
         window.history.replaceState(null, '', '/');
       }
     }

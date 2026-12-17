@@ -2377,6 +2377,7 @@
       "continue_discord": "Continue with Discord",
       "continue_google": "Continue with Google",
       "continue_github": "Continue with GitHub",
+      "last_used": "Last used",
       "popup_blocked_title": "Popup Blocked",
       "popup_blocked_description": "Your browser blocked the sign-in window. Redirecting you now...",
       "authenticating": "Authenticating...",

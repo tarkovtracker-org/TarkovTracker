@@ -1,6 +1,7 @@
 // eslint-disable-next-line import-x/order
 import type { Session, SupabaseClient, User } from '@supabase/supabase-js';
 import { hasSupabaseAuthSessionHint } from '@/utils/clientStorage';
+import { rememberSuccessfulSignIn, takeRedirectSignIn } from '@/utils/lastUsedSignIn';
 import { logger } from '@/utils/logger';
 import { installRealtimeVisibility, isRealtimeSuspended } from '@/utils/realtimeVisibility';
 import { shouldUseOfflineSupabaseFallback } from '@/utils/runtimeConfig';
@@ -82,6 +83,11 @@ const createSupabaseUserState = () =>
     providers: null,
   });
 const OAUTH_CALLBACK_PATH = '/auth/callback';
+const rememberRedirectProvider = (session: Session | null): void => {
+  if (!session || window.location.pathname !== OAUTH_CALLBACK_PATH) return;
+  const provider = takeRedirectSignIn();
+  if (provider) rememberSuccessfulSignIn(provider);
+};
 const OAUTH_HASH_TOKEN_KEYS = ['access_token', 'refresh_token', 'error'] as const;
 const currentSearchParams = () => new URLSearchParams(window.location.search || '');
 const isOAuthCodeCallback = (params: URLSearchParams): boolean =>
@@ -475,6 +481,7 @@ export default defineNuxtPlugin({
       }
       hydrateFromSession(result.data.session);
       clearOAuthCallbackCode();
+      rememberRedirectProvider(result.data.session);
     };
     const refreshFromStoredSession = async (): Promise<Session | null> => {
       if (!supabaseClient) {
