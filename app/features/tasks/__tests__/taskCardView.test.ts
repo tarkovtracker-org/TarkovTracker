@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   consolidateObjectiveRows,
   formatStandingReward,
+  itemFullLabel,
+  itemShortLabel,
   planCountDecrease,
   planCountIncrease,
   planCountSet,
@@ -297,5 +299,18 @@ describe('resolveItemPreviewImage', () => {
     ).toBe('preset-icon');
     expect(resolveItemPreviewImage({ id: 'item', iconLink: 'item-icon' })).toBe('item-icon');
     expect(resolveItemPreviewImage({ id: 'item', iconLink: '' })).toBeUndefined();
+  });
+});
+describe('item labels', () => {
+  it('prefers the full name for alt text and the short name for link text', () => {
+    const item = { id: 'key', name: 'Factory emergency exit key', shortName: 'Factory' };
+    expect(itemFullLabel(item)).toBe('Factory emergency exit key');
+    expect(itemShortLabel(item)).toBe('Factory');
+  });
+  it('falls back to the other name and then to the id', () => {
+    expect(itemFullLabel({ id: 'key', name: '', shortName: 'Short' })).toBe('Short');
+    expect(itemShortLabel({ id: 'key', shortName: '', name: 'Full' })).toBe('Full');
+    expect(itemFullLabel({ id: 'key' })).toBe('key');
+    expect(itemShortLabel({ id: 'key' })).toBe('key');
   });
 });

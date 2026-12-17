@@ -12,7 +12,7 @@
       <AppTooltip :ui="{ content: 'p-0 h-auto rounded-lg overflow-hidden' }">
         <img
           :src="getKeyIconSrc(item)"
-          :alt="item.name || item.shortName || item.id"
+          :alt="itemFullLabel(item)"
           loading="lazy"
           class="h-6 w-6 shrink-0 cursor-pointer rounded transition-opacity hover:opacity-80"
           @error="($event.target as HTMLImageElement).style.display = 'none'"
@@ -21,7 +21,7 @@
         <template #content>
           <img
             :src="getKeyPreviewSrc(item)"
-            :alt="item.name || item.shortName || item.id"
+            :alt="itemFullLabel(item)"
             loading="lazy"
             class="block h-32 w-32 object-contain"
             :class="getKeyBackgroundClass(item)"
@@ -36,7 +36,7 @@
           class="text-link hover:text-link-hover focus-visible:ring-primary-500 inline-flex items-center gap-0.5 rounded-sm text-xs font-bold no-underline focus:outline-none focus-visible:ring-2"
           @click.stop
         >
-          {{ item.shortName || item.name || item.id }}
+          {{ itemShortLabel(item) }}
           <UIcon name="i-mdi-open-in-new" class="text-surface-400 h-2.5 w-2.5 shrink-0" />
         </a>
       </AppTooltip>
@@ -90,11 +90,7 @@
         <ContextMenuItem
           v-if="activeWikiUrl"
           icon="/img/logos/wikilogo.webp"
-          :label="
-            t('page.tasks.questcard.view_task_on_wiki', {
-              name: activeItem?.name || activeItem?.shortName || '',
-            })
-          "
+          :label="t('page.tasks.questcard.view_task_on_wiki', { name: activeItemLabel })"
           @click="
             openWikiLink();
             close();
@@ -102,19 +98,15 @@
         />
         <ContextMenuItem
           icon="/img/logos/tarkovdevlogo.webp"
-          :label="
-            t('quest.view_on_dev', {
-              name: activeItem?.name || activeItem?.shortName || '',
-            })
-          "
+          :label="t('quest.view_on_dev', { name: activeItemLabel })"
           @click="
             openDevLink();
             close();
           "
         />
-        <div v-if="activeItem?.name" class="border-surface-700 my-1 border-t" />
+        <div v-if="activeItemName" class="border-surface-700 my-1 border-t" />
         <ContextMenuItem
-          v-if="activeItem?.name"
+          v-if="activeItemName"
           icon="i-mdi-content-copy"
           :label="$t(variantCopyKey)"
           @click="
@@ -129,6 +121,7 @@
 <script setup lang="ts">
   import { useWikiLink } from '@/composables/useWikiLink';
   import ObjectiveItemDisplay from '@/features/tasks/ObjectiveItemDisplay.vue';
+  import { itemFullLabel, itemShortLabel } from '@/features/tasks/taskCardView';
   import { toTrustedGameLinkUrl } from '@/utils/externalUrl';
   import { logger } from '@/utils/logger';
   import { distinctObjectiveItems } from '@/utils/objectiveEquipment';
@@ -221,21 +214,26 @@
     }
   };
   const activeWikiUrl = computed(() => toWikiUrl(activeItem.value?.wikiLink));
+  const activeItemName = computed(() => activeItem.value?.name);
+  const activeItemLabel = computed(() => {
+    const item = activeItem.value;
+    return item ? item.name || item.shortName || '' : '';
+  });
   const openWikiLink = () => {
     if (activeWikiUrl.value) {
       openExternalUrl(activeWikiUrl.value);
     }
   };
   const copyItemName = async () => {
-    if (activeItem.value?.name) {
-      try {
-        await copyToClipboard(activeItem.value.name);
-      } catch (error) {
-        logger.error(`Failed to copy ${config.value.logLabel} name`, {
-          error,
-          itemName: activeItem.value?.name,
-        });
-      }
+    const name = activeItemName.value;
+    if (!name) return;
+    try {
+      await copyToClipboard(name);
+    } catch (error) {
+      logger.error(`Failed to copy ${config.value.logLabel} name`, {
+        error,
+        itemName: activeItemName.value,
+      });
     }
   };
 </script>

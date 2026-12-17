@@ -260,3 +260,7 @@ export const resolveItemPreviewImage = (
     item.iconLink,
   ].find(Boolean);
 };
+/** Full name first, for image alt text. */
+export const itemFullLabel = (item: TarkovItem): string => item.name || item.shortName || item.id;
+/** Short name first, for compact link text. */
+export const itemShortLabel = (item: TarkovItem): string => item.shortName || item.name || item.id;
