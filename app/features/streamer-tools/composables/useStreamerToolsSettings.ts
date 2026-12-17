@@ -209,6 +209,8 @@ const sanitizeFont = (value: unknown): OverlayFont => {
 };
 const sanitizeOpacity = (value: unknown, fallback: number): number =>
   clampRoundedSetting(Number(value), fallback, OPACITY_RANGE);
+const sanitizeBoolean = (value: unknown, fallback: boolean): boolean =>
+  typeof value === 'boolean' ? value : fallback;
 export const sanitizeStreamerToolsSettings = (value: unknown): StreamerToolsSettings => {
   if (!isObject(value)) {
     return { ...DEFAULT_STREAMER_TOOLS_SETTINGS };
@@ -245,18 +247,12 @@ export const sanitizeStreamerToolsSettings = (value: unknown): StreamerToolsSett
     metric: sanitizeMetric(value.metric),
     mode: sanitizeMode(value.mode),
     resolution: sanitizeResolution(value.resolution),
-    showPercent:
-      typeof value.showPercent === 'boolean'
-        ? value.showPercent
-        : DEFAULT_STREAMER_TOOLS_SETTINGS.showPercent,
-    showRemaining:
-      typeof value.showRemaining === 'boolean'
-        ? value.showRemaining
-        : DEFAULT_STREAMER_TOOLS_SETTINGS.showRemaining,
-    showTitle:
-      typeof value.showTitle === 'boolean'
-        ? value.showTitle
-        : DEFAULT_STREAMER_TOOLS_SETTINGS.showTitle,
+    showPercent: sanitizeBoolean(value.showPercent, DEFAULT_STREAMER_TOOLS_SETTINGS.showPercent),
+    showRemaining: sanitizeBoolean(
+      value.showRemaining,
+      DEFAULT_STREAMER_TOOLS_SETTINGS.showRemaining
+    ),
+    showTitle: sanitizeBoolean(value.showTitle, DEFAULT_STREAMER_TOOLS_SETTINGS.showTitle),
     size: sanitizeSize(value.size),
     textColor: sanitizeHexColor(value.textColor, DEFAULT_STREAMER_TOOLS_SETTINGS.textColor),
     trackColor: sanitizeHexColor(value.trackColor, DEFAULT_STREAMER_TOOLS_SETTINGS.trackColor),
