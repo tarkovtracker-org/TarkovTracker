@@ -78,6 +78,46 @@ describe('TaskCardBadges', () => {
         .exists()
     ).toBe(false);
   });
+  it('switches the pin button between pin and unpin', () => {
+    const pinButton = (isPinned: boolean) =>
+      mountBadges({ isPinned }).get('[data-testid="task-card-icon-actions"] button');
+    expect(pinButton(false).attributes()).toMatchObject({
+      'aria-label': 'page.tasks.questcard.pin_task',
+      color: 'neutral',
+      icon: 'i-mdi-pin-outline',
+    });
+    expect(pinButton(true).attributes()).toMatchObject({
+      'aria-label': 'page.tasks.questcard.unpin_task',
+      color: 'primary',
+      icon: 'i-mdi-pin',
+    });
+  });
+  it('shows kappa, lightkeeper, and edition labels only when required labels are enabled', () => {
+    const task = {
+      id: 'task-1',
+      name: 'Test task',
+      kappaRequired: true,
+      lightkeeperRequired: true,
+    };
+    const labels = (showRequiredLabels: boolean) => {
+      const wrapper = mountBadges({ task, showRequiredLabels, exclusiveEditionBadge: 'EOD' });
+      return {
+        icons: wrapper.findAll('u-icon-stub').map((icon) => icon.attributes('name')),
+        text: wrapper.text(),
+      };
+    };
+    expect(labels(true).icons).toEqual(
+      expect.arrayContaining(['i-mdi-trophy', 'i-mdi-lighthouse'])
+    );
+    expect(labels(true).text).toContain('EOD');
+    expect(labels(false).icons).not.toEqual(expect.arrayContaining(['i-mdi-trophy']));
+    expect(labels(false).icons).not.toEqual(expect.arrayContaining(['i-mdi-lighthouse']));
+    expect(labels(false).text).not.toContain('EOD');
+    const plain = mountBadges({ showRequiredLabels: true });
+    expect(plain.findAll('u-icon-stub').map((icon) => icon.attributes('name'))).not.toEqual(
+      expect.arrayContaining(['i-mdi-trophy'])
+    );
+  });
 });
 it('leaves trader requirements to the requirements surface', () => {
   const wrapper = mountBadges({

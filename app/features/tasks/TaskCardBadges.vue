@@ -4,7 +4,7 @@
   >
     <TaskCardLocationBadge :task="task" :location-tooltip="locationTooltip" />
     <UBadge
-      v-if="showProgress && hasProgress"
+      v-if="showProgressBadge"
       data-testid="task-card-progress"
       size="xs"
       color="neutral"
@@ -25,7 +25,7 @@
       {{ t('common.failed', 'Failed') }}
     </UBadge>
     <AppTooltip
-      v-if="isInvalid && !isFailed"
+      v-if="showBlockedBadge"
       :text="
         t(
           'page.tasks.questcard.blocked_tooltip',
@@ -37,20 +37,14 @@
         {{ t('common.blocked', 'Blocked') }}
       </UBadge>
     </AppTooltip>
-    <AppTooltip
-      v-if="showRequiredLabels && task.kappaRequired"
-      :text="t('page.tasks.questcard.kappa_tooltip')"
-    >
+    <AppTooltip v-if="showKappaLabel" :text="t('page.tasks.questcard.kappa_tooltip')">
       <UIcon
         name="i-mdi-trophy"
         class="text-kappa h-4 w-4 shrink-0 cursor-help"
         aria-hidden="true"
       />
     </AppTooltip>
-    <AppTooltip
-      v-if="showRequiredLabels && task.lightkeeperRequired"
-      :text="t('page.tasks.questcard.lightkeeper_tooltip')"
-    >
+    <AppTooltip v-if="showLightkeeperLabel" :text="t('page.tasks.questcard.lightkeeper_tooltip')">
       <UIcon
         name="i-mdi-lighthouse"
         class="text-lightkeeper h-4 w-4 shrink-0 cursor-help"
@@ -59,7 +53,7 @@
     </AppTooltip>
     <slot name="alternatives" />
     <AppTooltip
-      v-if="showRequiredLabels && exclusiveEditionBadge"
+      v-if="showEditionLabel"
       :text="
         t(
           'page.tasks.questcard.edition_exclusive_tooltip',
@@ -73,30 +67,26 @@
       </UBadge>
     </AppTooltip>
     <div class="flex shrink-0 items-center" data-testid="task-card-icon-actions">
-      <AppTooltip
-        :text="isPinned ? t('page.tasks.questcard.unpin_task') : t('page.tasks.questcard.pin_task')"
-      >
+      <AppTooltip :text="pinButton.label">
         <UButton
           size="xs"
           variant="ghost"
-          :color="isPinned ? 'primary' : 'neutral'"
-          :icon="isPinned ? 'i-mdi-pin' : 'i-mdi-pin-outline'"
+          :color="pinButton.color"
+          :icon="pinButton.icon"
           class="shrink-0"
-          :aria-label="
-            isPinned ? t('page.tasks.questcard.unpin_task') : t('page.tasks.questcard.pin_task')
-          "
+          :aria-label="pinButton.label"
           @click.stop="emit('togglePin')"
         />
       </AppTooltip>
-      <AppTooltip :text="hideLabel">
+      <AppTooltip :text="hideButton.label">
         <UButton
           size="xs"
           variant="ghost"
-          :color="isHidden ? 'primary' : 'neutral'"
-          :icon="isHidden ? 'i-mdi-eye-off-outline' : 'i-mdi-eye-outline'"
+          :color="hideButton.color"
+          :icon="hideButton.icon"
           class="shrink-0"
           data-testid="task-card-hide"
-          :aria-label="hideLabel"
+          :aria-label="hideButton.label"
           @click.stop="emit('toggleHide')"
         />
       </AppTooltip>
@@ -141,7 +131,41 @@
   }>();
   const { t } = useI18n({ useScope: 'global' });
   const hasProgress = computed(() => props.progressTotal > 0);
-  const hideLabel = computed(() =>
-    props.isHidden ? t('page.tasks.questcard.unhide_task') : t('page.tasks.questcard.hide_task')
+  const showProgressBadge = computed(() => props.showProgress && hasProgress.value);
+  const showBlockedBadge = computed(() => props.isInvalid && !props.isFailed);
+  const showKappaLabel = computed(
+    () => props.showRequiredLabels && Boolean(props.task.kappaRequired)
+  );
+  const showLightkeeperLabel = computed(
+    () => props.showRequiredLabels && Boolean(props.task.lightkeeperRequired)
+  );
+  const showEditionLabel = computed(
+    () => props.showRequiredLabels && Boolean(props.exclusiveEditionBadge)
+  );
+  const pinButton = computed(() =>
+    props.isPinned
+      ? {
+          label: t('page.tasks.questcard.unpin_task'),
+          color: 'primary' as const,
+          icon: 'i-mdi-pin',
+        }
+      : {
+          label: t('page.tasks.questcard.pin_task'),
+          color: 'neutral' as const,
+          icon: 'i-mdi-pin-outline',
+        }
+  );
+  const hideButton = computed(() =>
+    props.isHidden
+      ? {
+          label: t('page.tasks.questcard.unhide_task'),
+          color: 'primary' as const,
+          icon: 'i-mdi-eye-off-outline',
+        }
+      : {
+          label: t('page.tasks.questcard.hide_task'),
+          color: 'neutral' as const,
+          icon: 'i-mdi-eye-outline',
+        }
   );
 </script>
