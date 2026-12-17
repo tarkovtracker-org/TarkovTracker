@@ -8,6 +8,7 @@ import {
   planCountToggle,
   pickMapObjectiveId,
   resolveBlockedSources,
+  resolveItemPreviewImage,
   resolveFailureSources,
   resolveTaskStateVisual,
   type ObjectiveRow,
@@ -260,5 +261,41 @@ describe('pickMapObjectiveId', () => {
     expect(pickMapObjectiveId(allDone, true)).toBe('first');
     expect(pickMapObjectiveId(allDone, false)).toBeNull();
     expect(pickMapObjectiveId([], true)).toBeNull();
+  });
+});
+describe('resolveItemPreviewImage', () => {
+  it('has no preview without an item', () => {
+    expect(resolveItemPreviewImage(null)).toBeUndefined();
+    expect(resolveItemPreviewImage(undefined)).toBeUndefined();
+  });
+  it("prefers the default preset's large images over the item's own", () => {
+    const preset = {
+      id: 'preset',
+      image512pxLink: '',
+      image8xLink: 'preset-8x',
+      iconLink: 'preset-icon',
+    };
+    const item = {
+      id: 'gun',
+      image512pxLink: 'gun-512',
+      iconLink: 'gun-icon',
+      properties: { defaultPreset: preset },
+    };
+    expect(resolveItemPreviewImage(item)).toBe('preset-8x');
+    expect(
+      resolveItemPreviewImage({ ...item, properties: { defaultPreset: { id: 'bare' } } })
+    ).toBe('gun-512');
+  });
+  it('falls back to the icons, preset first, and to nothing', () => {
+    const preset = { id: 'preset', iconLink: 'preset-icon' };
+    expect(
+      resolveItemPreviewImage({
+        id: 'gun',
+        iconLink: 'gun-icon',
+        properties: { defaultPreset: preset },
+      })
+    ).toBe('preset-icon');
+    expect(resolveItemPreviewImage({ id: 'item', iconLink: 'item-icon' })).toBe('item-icon');
+    expect(resolveItemPreviewImage({ id: 'item', iconLink: '' })).toBeUndefined();
   });
 });

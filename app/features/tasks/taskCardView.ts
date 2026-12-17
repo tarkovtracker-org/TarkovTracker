@@ -9,7 +9,7 @@ import {
 } from '@/features/tasks/task-requirement-helpers';
 import { isHandoverObjective } from '@/utils/taskObjectiveProgress';
 import { hasCompletionStatus } from '@/utils/taskStatus';
-import type { Task, TaskObjective, TaskRequirement } from '@/types/tarkov';
+import type { TarkovItem, Task, TaskObjective, TaskRequirement } from '@/types/tarkov';
 /** A successful task that failed or permanently blocked the card's task. */
 export type TaskStatusSource = {
   id: string;
@@ -246,3 +246,17 @@ export const pickMapObjectiveId = (
   candidates: MapObjectiveCandidate[],
   showCompleted: boolean
 ): string | null => mapObjectiveTarget(candidates, showCompleted)?.id ?? null;
+/** The large preview image of an item, preferring its default preset (full gun, not a receiver). */
+export const resolveItemPreviewImage = (
+  item: TarkovItem | null | undefined
+): string | undefined => {
+  if (!item) return undefined;
+  const image = item.properties?.defaultPreset ?? item;
+  return [
+    image.image512pxLink,
+    image.image8xLink,
+    item.image512pxLink,
+    image.iconLink,
+    item.iconLink,
+  ].find(Boolean);
+};
