@@ -1,8 +1,8 @@
-import { normalizeHexColor } from '@/features/maps/utils/colorContrast';
+import { normalizeHexColor } from '@/utils/maps/colorContrast';
 import {
   MAP_OBJECTIVE_GLYPH_LEGEND_KINDS,
   type MapObjectiveGlyphKind,
-} from '@/features/maps/utils/objectiveGlyphs';
+} from '@/utils/maps/objectiveGlyphKinds';
 /**
  * What an objective chip's fill encodes (#920): its task category (Regular, Pinned, Team), its
  * quest, or the action its objective type asks for. The glyph always names the action, so color is

@@ -22,7 +22,7 @@
   import ResourceGuideTips from '@/features/resources/ResourceGuideTips.vue';
   import ResourceGuideTroubleshooting from '@/features/resources/ResourceGuideTroubleshooting.vue';
   import ResourceGuideVideo from '@/features/resources/ResourceGuideVideo.vue';
-  import type { ResourceWithGuide } from '@/features/resources/resourceData';
+  import type { ResourceWithGuide } from '@/utils/resources/resourceData';
   const props = defineProps<{
     resource: ResourceWithGuide;
     guideTitle: string;

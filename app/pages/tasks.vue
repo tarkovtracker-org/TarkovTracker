@@ -173,12 +173,6 @@
   import RaidServerDetails from '@/features/maps/RaidServerDetails.vue';
   import { storyLayerKey, useStoryMapLayer } from '@/features/maps/storyLayer';
   import {
-    getHiddenMapTaskIds,
-    getMapReputationOptions,
-    meetsMapReputationMinimum,
-    type MapTaskVisibilityActions,
-  } from '@/features/maps/utils/mapTaskVisibility';
-  import {
     mapTaskExpansionKey,
     useMapTaskExpansion,
   } from '@/features/tasks/composables/useMapTaskExpansion';
@@ -220,6 +214,12 @@
   import { isGameMode } from '@/utils/constants';
   import { debounce, isDebounceRejection } from '@/utils/debounce';
   import { logger } from '@/utils/logger';
+  import {
+    getHiddenMapTaskIds,
+    getMapReputationOptions,
+    meetsMapReputationMinimum,
+    type MapTaskVisibilityActions,
+  } from '@/utils/maps/mapTaskVisibility';
   import { getQueryString, queueQueryWrite } from '@/utils/routeHelpers';
   import { STORAGE_KEYS } from '@/utils/storageKeys';
   import { isCompactTaskTraderPath, resolveTaskRouteView } from '@/utils/taskRouteView';

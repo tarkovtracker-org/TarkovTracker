@@ -85,5 +85,133 @@
   },
   "audit": {
     "gate": "new-only"
+  },
+  "boundaries": {
+    "zones": [
+      {
+        "name": "types",
+        "patterns": ["app/types/**"]
+      },
+      {
+        "name": "utils",
+        "patterns": ["app/utils/**"]
+      },
+      {
+        "name": "stores",
+        "patterns": ["app/stores/**"]
+      },
+      {
+        "name": "composables",
+        "patterns": ["app/composables/**"]
+      },
+      {
+        "name": "components",
+        "patterns": ["app/components/**"]
+      },
+      {
+        "name": "features",
+        "patterns": ["app/features/**"]
+      },
+      {
+        "name": "shell",
+        "patterns": ["app/shell/**"]
+      },
+      {
+        "name": "pages",
+        "patterns": ["app/pages/**"]
+      },
+      {
+        "name": "plugins",
+        "patterns": ["app/plugins/**"]
+      },
+      {
+        "name": "server",
+        "patterns": ["app/server/**"]
+      }
+    ],
+    "rules": [
+      {
+        "from": "types",
+        "allow": [],
+        "allowTypeOnly": ["utils"]
+      },
+      {
+        "from": "utils",
+        "allow": ["types", "stores", "composables"]
+      },
+      {
+        "from": "stores",
+        "allow": ["types", "utils", "composables", "plugins"]
+      },
+      {
+        "from": "composables",
+        "allow": ["types", "utils", "stores", "components", "features", "shell", "pages", "plugins"]
+      },
+      {
+        "from": "components",
+        "allow": [
+          "types",
+          "utils",
+          "stores",
+          "composables",
+          "features",
+          "shell",
+          "pages",
+          "plugins"
+        ]
+      },
+      {
+        "from": "features",
+        "allow": [
+          "types",
+          "utils",
+          "stores",
+          "composables",
+          "components",
+          "shell",
+          "pages",
+          "plugins"
+        ]
+      },
+      {
+        "from": "shell",
+        "allow": [
+          "types",
+          "utils",
+          "stores",
+          "composables",
+          "components",
+          "features",
+          "pages",
+          "plugins"
+        ]
+      },
+      {
+        "from": "pages",
+        "allow": [
+          "types",
+          "utils",
+          "stores",
+          "composables",
+          "components",
+          "features",
+          "shell",
+          "plugins"
+        ]
+      },
+      {
+        "from": "plugins",
+        "allow": [
+          "types",
+          "utils",
+          "stores",
+          "composables",
+          "components",
+          "features",
+          "shell",
+          "pages"
+        ]
+      }
+    ]
   }
 }

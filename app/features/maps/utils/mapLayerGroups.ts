@@ -1,5 +1,5 @@
 import type { MapMarkerGlyphKind } from '@/features/maps/utils/markerGlyphs';
-import type { MapObjectiveColorMode } from '@/features/maps/utils/objectiveColors';
+import type { MapObjectiveColorMode } from '@/utils/maps/objectiveColors';
 import type { MapMarkerColors } from '@/utils/theme-colors';
 type TranslateFn = (key: string) => string;
 type Toggle = { value: boolean };

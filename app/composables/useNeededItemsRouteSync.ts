@@ -1,13 +1,13 @@
 import { storeToRefs } from 'pinia';
 import { useRouteFilters } from '@/composables/useRouteFilters';
+import { usePreferencesStore } from '@/stores/usePreferences';
 import {
   isValidNeededItemsFilterType,
   isValidNeededItemsSortBy,
   isValidNeededItemsSortDirection,
-} from '@/features/neededitems/neededitems-constants';
-import { usePreferencesStore } from '@/stores/usePreferences';
+} from '@/utils/neededItems/neededitems-constants';
 import type { Ref } from '#imports';
-import type { NeededItemsFilterType } from '@/features/neededitems/neededitems-constants';
+import type { NeededItemsFilterType } from '@/utils/neededItems/neededitems-constants';
 export type UseNeededItemsRouteSyncOptions = {
   activeFilter: Ref<NeededItemsFilterType>;
 };

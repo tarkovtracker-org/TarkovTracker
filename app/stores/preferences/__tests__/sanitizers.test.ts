@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { isReactive, reactive } from 'vue';
 import {
-  DEFAULT_MAP_OBJECTIVE_COLOR_MODE,
-  DEFAULT_MAP_OBJECTIVE_PALETTE,
-} from '@/features/maps/utils/objectiveColors';
-import {
   clonePreferencesSnapshot,
   sanitizePersistedPreferencesState,
   type PersistedPreferencesStateWithLegacy,
 } from '@/stores/preferences/sanitizers';
 import { DEFAULT_KEYBINDS } from '@/utils/keybinds';
+import {
+  DEFAULT_MAP_OBJECTIVE_COLOR_MODE,
+  DEFAULT_MAP_OBJECTIVE_PALETTE,
+} from '@/utils/maps/objectiveColors';
 describe('clonePreferencesSnapshot', () => {
   it('returns primitives unchanged', () => {
     expect(clonePreferencesSnapshot(null)).toBeNull();

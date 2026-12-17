@@ -295,7 +295,6 @@
   import MapRaidPositionControl from '@/features/maps/MapRaidPositionControl.vue';
   import { storyGlyph, storySpawnAt } from '@/features/maps/storyLayer';
   import StoryMapPopup from '@/features/maps/StoryMapPopup.vue';
-  import { getBossPins, type BossPin } from '@/features/maps/utils/bossSpawnLocations';
   import {
     appendExtractRequirementTags,
     createExtractDetails,
@@ -318,7 +317,6 @@
     type MapLayerGroup,
     type MapLayerItem,
   } from '@/features/maps/utils/mapLayerGroups';
-  import { isSavedMapLayerKey } from '@/features/maps/utils/mapLayerVisibility';
   import {
     createMapPinElement,
     dimOffFloorPin,
@@ -328,10 +326,6 @@
     type MapMarkerGlyphKind,
   } from '@/features/maps/utils/markerGlyphs';
   import { getMarksHash, type MapMark } from '@/features/maps/utils/marksHash';
-  import {
-    getObjectiveTypeColors,
-    MAP_OBJECTIVE_PALETTES,
-  } from '@/features/maps/utils/objectiveColors';
   import {
     createObjectiveGlyphElement,
     getObjectiveGlyphKind,
@@ -363,9 +357,12 @@
     isValidMapSvgConfig,
     isValidMapTileConfig,
   } from '@/utils/mapCoordinates';
+  import { getBossPins, type BossPin } from '@/utils/maps/bossSpawnLocations';
+  import { isSavedMapLayerKey } from '@/utils/maps/mapLayerVisibility';
+  import { getObjectiveTypeColors, MAP_OBJECTIVE_PALETTES } from '@/utils/maps/objectiveColors';
   import type { RaidPositionSession } from '@/features/maps/composables/useRaidPosition';
-  import type { MapTaskVisibilityActions } from '@/features/maps/utils/mapTaskVisibility';
   import type { TarkovMap } from '@/types/tarkov';
+  import type { MapTaskVisibilityActions } from '@/utils/maps/mapTaskVisibility';
   import type L from 'leaflet';
   const MAP_HELP_SEEN_KEY = 'mapHelpSeen';
   const MAP_HELP_SEEN_EVENT = 'map-help-seen';

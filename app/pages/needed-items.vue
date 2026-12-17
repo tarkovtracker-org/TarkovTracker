@@ -116,14 +116,14 @@
   import { usePageHelpState } from '@/composables/usePageHelpState';
   import { useProductAnalytics } from '@/composables/useProductAnalytics';
   import { useRouteSearchQuery } from '@/composables/useRouteSearchQuery';
+  import NeededItemsFilterBar from '@/features/neededitems/NeededItemsFilterBar.vue';
+  import NeededItemsResults from '@/features/neededitems/NeededItemsResults.vue';
+  import { logger } from '@/utils/logger';
   import {
     INFINITE_SCROLL_BATCH_SIZE,
     INFINITE_SCROLL_MARGIN,
     INITIAL_RENDER_COUNT,
-  } from '@/features/neededitems/neededitems-constants';
-  import NeededItemsFilterBar from '@/features/neededitems/NeededItemsFilterBar.vue';
-  import NeededItemsResults from '@/features/neededitems/NeededItemsResults.vue';
-  import { logger } from '@/utils/logger';
+  } from '@/utils/neededItems/neededitems-constants';
   import { perfNow, roundPerfMs } from '@/utils/perf';
   const { t } = useI18n({ useScope: 'global' });
   const stashScan = ref<'screenshot' | 'window'>();

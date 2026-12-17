@@ -55,7 +55,7 @@
 </template>
 <script setup lang="ts">
   import PreferenceSwitch from '@/components/ui/PreferenceSwitch.vue';
-  import type { NeededItemsViewMode } from '@/features/neededitems/neededItemsFilterNormalization';
+  import type { NeededItemsViewMode } from '@/utils/neededItems/neededItemsFilterNormalization';
   /**
    * Two independent choices: what one entry stands for (an item, or one quest/hideout need)
    * and how entries are laid out (list rows or grid tiles). Every combination uses the same

@@ -2,7 +2,7 @@ import { mockNuxtImport } from '@nuxt/test-utils/runtime';
 import { mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { computed, defineComponent, h, isRef, nextTick, reactive, ref } from 'vue';
-import type { NeededItemsFilterType } from '@/features/neededitems/neededitems-constants';
+import type { NeededItemsFilterType } from '@/utils/neededItems/neededitems-constants';
 import type { Ref } from 'vue';
 type QueryRecord = Record<string, string | undefined>;
 type RouteState = {

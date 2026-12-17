@@ -1,14 +1,14 @@
 import { storeToRefs } from 'pinia';
-import {
-  assignTaskColors,
-  getObjectiveTypeColors,
-  MAP_OBJECTIVE_PALETTES,
-} from '@/features/maps/utils/objectiveColors';
 import { getObjectiveGlyphKind } from '@/features/maps/utils/objectiveGlyphs';
 import { useMetadataStore } from '@/stores/useMetadata';
 import { usePreferencesStore } from '@/stores/usePreferences';
 import { useProgressStore } from '@/stores/useProgress';
 import { useTarkovStore } from '@/stores/useTarkov';
+import {
+  assignTaskColors,
+  getObjectiveTypeColors,
+  MAP_OBJECTIVE_PALETTES,
+} from '@/utils/maps/objectiveColors';
 import type { ComputedRef } from '#imports';
 import type { MapElevation } from '@/features/maps/utils/mapElevation';
 import type { ObjectiveGPSInfo, ObjectiveMapInfo, Task, TaskObjective } from '@/types/tarkov';

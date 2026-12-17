@@ -18,8 +18,8 @@ import { logger } from '@/utils/logger';
 import { STORAGE_KEYS } from '@/utils/storageKeys';
 import { LEGACY_MAP_MARKER_COLORS, MAP_MARKER_COLORS } from '@/utils/theme-colors';
 import { serializeUserScopedStorage } from '@/utils/userScopedStorage';
-import type { NeededItemsFilterType } from '@/features/neededitems/neededitems-constants';
 import type { Task } from '@/types/tarkov';
+import type { NeededItemsFilterType } from '@/utils/neededItems/neededitems-constants';
 const { currentUserId } = vi.hoisted(() => ({
   currentUserId: {
     value: null as string | null,

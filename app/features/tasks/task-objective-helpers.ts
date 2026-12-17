@@ -1,9 +1,9 @@
+import { useMetadataStore } from '@/stores/useMetadata';
 import {
   findObjectiveMapInfo,
   hasObjectiveCoordinates,
   hasObjectiveGpsPoint,
-} from '@/features/maps/utils/mapLocations';
-import { useMetadataStore } from '@/stores/useMetadata';
+} from '@/utils/maps/mapLocations';
 import type { TaskObjective } from '@/types/tarkov';
 const NON_LOCATION_OBJECTIVE_TYPES = new Set([
   'giveItem',

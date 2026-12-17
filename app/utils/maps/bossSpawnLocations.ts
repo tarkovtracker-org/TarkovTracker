@@ -1,4 +1,4 @@
-import { isDrawableMapPosition } from '@/features/maps/utils/mapLocations';
+import { isDrawableMapPosition } from '@/utils/maps/mapLocations';
 import type { MapBossSpawn, MapBossSpawnLocation, MapPosition, TarkovMap } from '@/types/tarkov';
 export type BossPin = {
   position: MapPosition;

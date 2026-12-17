@@ -23,9 +23,8 @@
 </template>
 <script setup lang="ts">
   import { useLocaleNumberFormatter } from '@/utils/formatters';
-  import type { loadHideoutRequirements } from '@/server/utils/loadHideoutRequirements';
-  type Level = Awaited<ReturnType<typeof loadHideoutRequirements>>[number]['levels'][number];
-  const props = defineProps<{ level: Level; stationName: string }>();
+  import type { PublicHideoutRequirementLevel } from '@/types/hideoutRequirements';
+  const props = defineProps<{ level: PublicHideoutRequirementLevel; stationName: string }>();
   const { t } = useI18n({ useScope: 'global' });
   const formatNumber = useLocaleNumberFormatter();
   interface Row {

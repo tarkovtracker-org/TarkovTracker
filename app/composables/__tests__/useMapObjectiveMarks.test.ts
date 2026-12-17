@@ -4,7 +4,7 @@ import {
   assignTaskColors,
   getObjectiveTypeColors,
   MAP_OBJECTIVE_PALETTES,
-} from '@/features/maps/utils/objectiveColors';
+} from '@/utils/maps/objectiveColors';
 import type { Task } from '@/types/tarkov';
 const objectiveCompletions = ref<Record<string, Record<string, boolean>>>({});
 const tasksCompletions = ref<Record<string, Record<string, boolean>>>({});

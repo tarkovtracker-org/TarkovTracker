@@ -6,7 +6,7 @@ import {
   type NeededItemsFirFilter,
   type NeededItemsSortBy,
   type NeededItemsSortDirection,
-} from '@/features/neededitems/neededitems-constants';
+} from '@/utils/neededItems/neededitems-constants';
 import { readSelectValue } from '@/utils/selectValue';
 const NEEDED_ITEMS_CARD_STYLES = ['compact', 'expanded'] as const;
 const NEEDED_ITEMS_FIR_FILTERS = ['all', 'fir', 'non-fir'] as const;

@@ -1,5 +1,4 @@
 import { useSupabaseSync, type SupabaseSyncReturn } from '@/composables/supabase/useSupabaseSync';
-import { normalizeTaskIdList } from '@/features/maps/utils/mapTaskVisibility';
 import {
   buildKeepLocalOutcome,
   buildMissingRowOutcome,
@@ -33,6 +32,7 @@ import {
 } from '@/stores/usePreferences';
 import { SKILL_SORT_MODES, TRADER_SORT_DIRECTIONS, TRADER_SORT_MODES } from '@/utils/constants';
 import { logger } from '@/utils/logger';
+import { normalizeTaskIdList } from '@/utils/maps/mapTaskVisibility';
 import { migrateLegacyMapMarkerColors, normalizeMapMarkerColors } from '@/utils/theme-colors';
 import type { Pinia } from 'pinia';
 const NEEDED_ITEMS_CARD_STYLES = ['compact', 'expanded'] as const;

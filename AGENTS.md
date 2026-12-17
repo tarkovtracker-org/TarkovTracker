@@ -8,6 +8,8 @@ Merges follow the merge class below.
 
 ## Project map
 
+- [Domain map](docs/domain-map.md): owning stores, helpers, features, and server endpoints.
+
 - Nuxt 4 with prerendered public documents and client-rendered trackers/accounts (no server-side personalized fetching), Vue 3 Composition API, strict
   TypeScript, Pinia, Supabase, Tailwind CSS v4, Vitest, Cloudflare Pages/Workers.
 - `app/`: application, features, stores, composables, shell, server routes; Tarkov.dev proxy in

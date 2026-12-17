@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { MAP_OBJECTIVE_GLYPH_LEGEND_KINDS } from '@/features/maps/utils/objectiveGlyphs';
 import {
   assignTaskColors,
   DEFAULT_MAP_OBJECTIVE_COLOR_MODE,
@@ -10,8 +11,7 @@ import {
   normalizeMapObjectivePalette,
   normalizeMapTaskColors,
   OTHER_OBJECTIVE_TYPE_COLOR,
-} from '@/features/maps/utils/objectiveColors';
-import { MAP_OBJECTIVE_GLYPH_LEGEND_KINDS } from '@/features/maps/utils/objectiveGlyphs';
+} from '@/utils/maps/objectiveColors';
 // Machado, Oliveira & Fernandes (2009) full-severity dichromacy matrices on linear RGB.
 const SIMULATIONS = {
   normal: [

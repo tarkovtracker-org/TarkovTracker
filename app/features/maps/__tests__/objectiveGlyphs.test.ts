@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { DARK_GLYPH_INK, LIGHT_GLYPH_INK } from '@/features/maps/utils/colorContrast';
 import { MAP_MARKER_GLYPH_PATHS } from '@/features/maps/utils/markerGlyphs';
 import {
   createObjectiveGlyphElement,
@@ -8,6 +7,7 @@ import {
   MAP_OBJECTIVE_GLYPH_PATHS,
 } from '@/features/maps/utils/objectiveGlyphs';
 import { MAP_OBJECTIVE_TYPES } from '@/features/tasks/taskObjectiveTypes';
+import { DARK_GLYPH_INK, LIGHT_GLYPH_INK } from '@/utils/maps/colorContrast';
 describe('objective glyphs', () => {
   it.each([
     ['visit', 'visit'],

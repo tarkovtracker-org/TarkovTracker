@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { RESOURCES } from '@/features/resources/resourceData';
+import { RESOURCES } from '@/utils/resources/resourceData';
 import { STORAGE_KEYS } from '@/utils/storageKeys';
 import { previewGet, protectPreviewBrowser } from './access.mjs';
 import { previewOrigin } from './readiness.mjs';

@@ -1,8 +1,8 @@
 import type { MapViewState } from '@/composables/useLeafletMap';
 import type { RaidPositionSession } from '@/features/maps/composables/useRaidPosition';
-import type { MapTaskVisibilityActions } from '@/features/maps/utils/mapTaskVisibility';
 import type { MapMark } from '@/features/maps/utils/marksHash';
 import type { TarkovMap, Task } from '@/types/tarkov';
+import type { MapTaskVisibilityActions } from '@/utils/maps/mapTaskVisibility';
 /**
  * One async wrapper for the inline and fullscreen Tasks maps, so opening fullscreen renders the
  * map chunk the inline card already loaded instead of resolving it a second time.

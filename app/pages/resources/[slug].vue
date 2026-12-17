@@ -67,18 +67,18 @@
   </div>
 </template>
 <script setup lang="ts">
+  import ResourceGuideArticle from '@/features/resources/ResourceGuideArticle.vue';
+  import ResourceGuideHeader from '@/features/resources/ResourceGuideHeader.vue';
+  import ResourceGuideToc, {
+    type ResourceGuideTocItem,
+  } from '@/features/resources/ResourceGuideToc.vue';
   import {
     CATEGORY_LABEL_FALLBACKS,
     getGuideTocEntries,
     getResourceBySlug,
     resolveActiveSectionId,
     RESOURCE_META_ITEMS,
-  } from '@/features/resources/resourceData';
-  import ResourceGuideArticle from '@/features/resources/ResourceGuideArticle.vue';
-  import ResourceGuideHeader from '@/features/resources/ResourceGuideHeader.vue';
-  import ResourceGuideToc, {
-    type ResourceGuideTocItem,
-  } from '@/features/resources/ResourceGuideToc.vue';
+  } from '@/utils/resources/resourceData';
   const { t } = useI18n({ useScope: 'global' });
   const route = useRoute();
   const slug = computed(() => {

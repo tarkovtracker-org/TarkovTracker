@@ -1,9 +1,11 @@
-import { getGlyphInk, LIGHT_GLYPH_INK } from '@/features/maps/utils/colorContrast';
 import { createMapIconSvg } from '@/features/maps/utils/mapIcons';
 import { MAP_MARKER_GLYPH_PATHS } from '@/features/maps/utils/markerGlyphs';
-/** What the player does at an objective's map location; each action has one glyph. */
-export type MapObjectiveGlyphKind =
-  'visit' | 'find' | 'plant' | 'mark' | 'shoot' | 'use' | 'extract' | 'other';
+import { getGlyphInk, LIGHT_GLYPH_INK } from '@/utils/maps/colorContrast';
+import type { MapObjectiveGlyphKind } from '@/utils/maps/objectiveGlyphKinds';
+export {
+  MAP_OBJECTIVE_GLYPH_LEGEND_KINDS,
+  type MapObjectiveGlyphKind,
+} from '@/utils/maps/objectiveGlyphKinds';
 /** Upstream objective `type` to the action its map location asks for. */
 const OBJECTIVE_TYPE_GLYPHS: Record<string, MapObjectiveGlyphKind> = {
   visit: 'visit',
@@ -44,17 +46,6 @@ export const MAP_OBJECTIVE_GLYPH_PATHS: Record<MapObjectiveGlyphKind, string> = 
   other:
     'M6 3a1 1 0 0 1 1 1v.88C8.06 4.44 9.5 4 11 4c3 0 3 2 5 2c3 0 4-2 4-2v8s-1 2-4 2s-3-2-5-2c-3 0-4 2-4 2v7H5V4a1 1 0 0 1 1-1',
 };
-/** Legend tab order: the most common objective locations first. */
-export const MAP_OBJECTIVE_GLYPH_LEGEND_KINDS = [
-  'visit',
-  'plant',
-  'find',
-  'mark',
-  'shoot',
-  'use',
-  'extract',
-  'other',
-] as const satisfies readonly MapObjectiveGlyphKind[];
 /** The glyph for an objective type; unknown or missing types use the generic flag. */
 export const getObjectiveGlyphKind = (type: string | undefined): MapObjectiveGlyphKind =>
   (type && Object.hasOwn(OBJECTIVE_TYPE_GLYPHS, type) ? OBJECTIVE_TYPE_GLYPHS[type] : undefined) ??

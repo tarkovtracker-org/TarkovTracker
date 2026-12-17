@@ -1,10 +1,14 @@
-import { normalizeSavedMapLayerVisibility } from '@/features/maps/utils/mapLayerVisibility';
-import { normalizeTaskIdList } from '@/features/maps/utils/mapTaskVisibility';
+import { isValidPrimaryView, type TaskPrimaryView } from '@/types/taskFilter';
+import { isValidSortDirection, type TaskSortDirection } from '@/types/taskSort';
+import { DEFAULT_KEYBINDS, sanitizeKeybind } from '@/utils/keybinds';
+import { logger } from '@/utils/logger';
+import { normalizeSavedMapLayerVisibility } from '@/utils/maps/mapLayerVisibility';
+import { normalizeTaskIdList } from '@/utils/maps/mapTaskVisibility';
 import {
   normalizeMapObjectiveColorMode,
   normalizeMapObjectivePalette,
   normalizeMapTaskColors,
-} from '@/features/maps/utils/objectiveColors';
+} from '@/utils/maps/objectiveColors';
 import {
   normalizeNeededItemsCardStyle,
   normalizeNeededItemsFilterType,
@@ -12,14 +16,10 @@ import {
   normalizeNeededItemsSortBy,
   normalizeNeededItemsSortDirection,
   normalizeNeededItemsViewMode,
-} from '@/features/neededitems/neededItemsFilterNormalization';
-import { isValidPrimaryView, type TaskPrimaryView } from '@/types/taskFilter';
-import { isValidSortDirection, type TaskSortDirection } from '@/types/taskSort';
-import { DEFAULT_KEYBINDS, sanitizeKeybind } from '@/utils/keybinds';
-import { logger } from '@/utils/logger';
+} from '@/utils/neededItems/neededItemsFilterNormalization';
 import { normalizeSecondaryView, normalizeSortMode } from '@/utils/taskFilterNormalization';
-import type { NeededItemsFilterType } from '@/features/neededitems/neededitems-constants';
 import type { PreferencesState } from '@/stores/usePreferences';
+import type { NeededItemsFilterType } from '@/utils/neededItems/neededitems-constants';
 export type PersistedPreferencesState = Partial<Omit<PreferencesState, 'saving'>>;
 export type PersistedPreferencesStateWithLegacy = PersistedPreferencesState & {
   taskCardDensity?: unknown;

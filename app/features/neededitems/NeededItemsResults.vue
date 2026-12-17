@@ -49,12 +49,12 @@
   import NeededItemGroupedModal from '@/features/neededitems/NeededItemGroupedModal.vue';
   import NeededItemGroupEntry from '@/features/neededitems/NeededItemGroupEntry.vue';
   import { useTarkovStore } from '@/stores/useTarkov';
-  import type { NeededItemsViewMode } from '@/features/neededitems/neededItemsFilterNormalization';
   import type {
     GroupedNeededItem,
     NeededItemHideoutModule,
     NeededItemTaskObjective,
   } from '@/types/tarkov';
+  import type { NeededItemsViewMode } from '@/utils/neededItems/neededItemsFilterNormalization';
   type GroupObjectives = {
     taskObjectives: NeededItemTaskObjective[];
     hideoutModules: NeededItemHideoutModule[];

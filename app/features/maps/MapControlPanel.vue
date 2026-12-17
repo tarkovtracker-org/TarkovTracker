@@ -117,9 +117,9 @@
     type MapLayerGroup,
     type MapLayerItem,
   } from '@/features/maps/utils/mapLayerGroups';
-  import type { MapObjectiveColorMode } from '@/features/maps/utils/objectiveColors';
   import type { MapObjectiveGlyphKind } from '@/features/maps/utils/objectiveGlyphs';
   import type { MapBossSpawn } from '@/types/tarkov';
+  import type { MapObjectiveColorMode } from '@/utils/maps/objectiveColors';
   const storyLayer = inject(storyLayerKey, null);
   export type MapPanelTab = 'layers' | 'legend' | 'view';
   /**
