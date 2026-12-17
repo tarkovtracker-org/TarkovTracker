@@ -25,7 +25,7 @@ describe('taskDeepLink helpers', () => {
     });
   });
   it('matches the Lightkeeper trader by id when known, else by name', () => {
-    const byName = task({ trader: { id: 'trader-lk', name: 'LightKeeper' } } as Partial<Task>);
+    const byName = task({ trader: { id: 'trader-lk', name: 'LightKeeper' } });
     expect(classifyTaskLinkTraits(byName, undefined, false).isLightkeeperTask).toBe(true);
     expect(classifyTaskLinkTraits(byName, 'other-id', false).isLightkeeperTask).toBe(false);
     expect(classifyTaskLinkTraits(byName, 'trader-lk', false).isLightkeeperTask).toBe(true);
