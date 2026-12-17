@@ -759,34 +759,43 @@ describe('preferences sync plugin', () => {
     [
       'the account changes',
       (user: { id: string | null; loggedIn: boolean }) => (user.id = 'user-2'),
+      2,
     ],
     [
       'the account signs out',
       (user: { id: string | null; loggedIn: boolean }) => (user.loggedIn = false),
+      1,
     ],
-  ])('does not start sync when %s while preferences are loading', async (_, changeSession) => {
-    vi.mocked(useSupabaseSync).mockReturnValue(createSyncController());
-    const preferencesStore = createLocaleAwarePreferencesStore({ localeOverride: 'fr' });
-    vi.mocked(usePreferencesStore).mockReturnValue(preferencesStore as never);
-    vi.mocked(readPendingResetPreferencesSnapshot).mockReturnValue(
-      ownerSnapshot('user-1', { localeOverride: 'de' })
-    );
-    let resolveRow: (value: unknown) => void = () => {};
-    const maybeSingle = vi.fn(
-      () =>
-        new Promise((resolve) => {
-          resolveRow = resolve;
-        })
-    );
-    const user = { id: 'user-1' as string | null, loggedIn: true };
-    await startPlugin(user, createPreferencesQuery(maybeSingle));
-    changeSession(user);
-    resolveRow({ data: null, error: { code: 'PGRST116' } });
-    await flushPendingWork();
-    expect(useSupabaseSync).not.toHaveBeenCalled();
-    expect(preferencesStore.setProfileSharePvePublic).not.toHaveBeenCalled();
-    expect(clearPendingResetPreferencesSnapshot).not.toHaveBeenCalled();
-  });
+  ])(
+    'does not start sync when %s while preferences are loading',
+    async (_, changeSession, expectedLoads) => {
+      vi.mocked(useSupabaseSync).mockReturnValue(createSyncController());
+      const preferencesStore = createLocaleAwarePreferencesStore({ localeOverride: 'fr' });
+      vi.mocked(usePreferencesStore).mockReturnValue(preferencesStore as never);
+      vi.mocked(readPendingResetPreferencesSnapshot).mockReturnValue(
+        ownerSnapshot('user-1', { localeOverride: 'de' })
+      );
+      const rowResolvers: Array<(value: unknown) => void> = [];
+      const maybeSingle = vi.fn(
+        () =>
+          new Promise((resolve) => {
+            rowResolvers.push(resolve);
+          })
+      );
+      const user = reactive({ id: 'user-1' as string | null, loggedIn: true });
+      await startPlugin(user, createPreferencesQuery(maybeSingle));
+      changeSession(user);
+      await flushPendingWork();
+      // Resolve only the first account's load; a switched-to account's load stays pending.
+      rowResolvers[0]!({ data: null, error: { code: 'PGRST116' } });
+      await flushPendingWork();
+      expect(maybeSingle).toHaveBeenCalledTimes(expectedLoads);
+      expect(resetPreferencesStoreForSessionTransition).toHaveBeenCalledWith('user-1');
+      expect(useSupabaseSync).not.toHaveBeenCalled();
+      expect(preferencesStore.setProfileSharePvePublic).not.toHaveBeenCalled();
+      expect(clearPendingResetPreferencesSnapshot).not.toHaveBeenCalled();
+    }
+  );
   it('logs and stops when loading preferences throws', async () => {
     vi.mocked(useSupabaseSync).mockReturnValue(createSyncController());
     vi.mocked(usePreferencesStore).mockReturnValue(createPreferencesStore() as never);

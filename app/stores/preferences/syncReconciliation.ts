@@ -59,7 +59,10 @@ const parseTimestamp = (value: unknown): number | null => {
 };
 const isUsableTimestamp = (value: number | null | undefined): value is number =>
   typeof value === 'number' && !Number.isNaN(value);
-/** Local preferences win only when they carry a timestamp newer than the remote row. */
+/**
+ * Timestamped local preferences win when they are newer than the remote row or when the remote
+ * row has no usable updated_at. Local preferences without a timestamp never win.
+ */
 const shouldPreferLocalState = (
   persistedAt: number | null | undefined,
   row: PreferencesRow
