@@ -3,19 +3,19 @@ import { getErrorStatus } from '@/utils/errors';
 import { sanitizeForDebugLog } from '@/utils/oauthConsent';
 type DiagnosticContextValue = boolean | number | string | null | undefined;
 export type DiagnosticContext = Record<string, DiagnosticContextValue>;
-const getErrorCode = (error: unknown): string | null => {
-  if (!error || typeof error !== 'object') {
-    return null;
-  }
-  if ('code' in error && typeof error.code === 'string' && error.code.trim().length > 0) {
-    return error.code.trim();
-  }
-  const cause = 'cause' in error ? error.cause : null;
-  if (cause && typeof cause === 'object' && 'code' in cause && typeof cause.code === 'string') {
-    return cause.code.trim();
-  }
-  return null;
-};
+const isObjectValue = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null;
+/** Reads a field of an object value; other values have no fields. */
+const readField = (value: unknown, key: string): unknown =>
+  isObjectValue(value) ? value[key] : undefined;
+const toTrimmedText = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
+const readNonBlankText = (value: unknown): string | null => toTrimmedText(value) || null;
+/** An Error's message, or the `message` field of any other object. */
+const readMessageField = (value: unknown): unknown =>
+  value instanceof Error ? value.message : readField(value, 'message');
+const getErrorCode = (error: unknown): string | null =>
+  readNonBlankText(readField(error, 'code')) ??
+  readNonBlankText(readField(readField(error, 'cause'), 'code'));
 const getErrorName = (error: unknown): string | null => {
   if (error instanceof Error && error.name.trim().length > 0) {
     return error.name.trim();
@@ -28,47 +28,23 @@ const getErrorName = (error: unknown): string | null => {
   }
   return null;
 };
-const getErrorMessage = (error: unknown, fallback: string): string => {
-  const messages = new Set<string>();
-  const addMessage = (value: unknown) => {
-    if (typeof value !== 'string') {
-      return;
-    }
-    const trimmed = value.trim();
-    if (trimmed.length > 0) {
-      messages.add(trimmed);
-    }
-  };
-  addMessage(error);
-  if (error instanceof Error) {
-    addMessage(error.message);
-  }
-  if (error && typeof error === 'object') {
-    if ('message' in error) {
-      addMessage(error.message);
-    }
-    if ('statusText' in error) {
-      addMessage(error.statusText);
-    }
-    if ('data' in error) {
-      const { data } = error as { data?: unknown };
-      addMessage(data);
-      if (data && typeof data === 'object' && 'message' in data) {
-        addMessage(data.message);
-      }
-      if (data && typeof data === 'object' && 'error' in data) {
-        addMessage(data.error);
-      }
-    }
-    const cause = 'cause' in error ? error.cause : null;
-    if (cause instanceof Error) {
-      addMessage(cause.message);
-    } else if (cause && typeof cause === 'object' && 'message' in cause) {
-      addMessage(cause.message);
-    }
-  }
-  return [...messages][0] || fallback;
-};
+const readDataMessages = (data: unknown): unknown[] => [
+  data,
+  readField(data, 'message'),
+  readField(data, 'error'),
+];
+/** Message sources in priority order, read in that same order. */
+const listMessageSources = (error: unknown): unknown[] => [
+  error,
+  readMessageField(error),
+  readField(error, 'statusText'),
+  ...readDataMessages(readField(error, 'data')),
+  readMessageField(readField(error, 'cause')),
+];
+const getErrorMessage = (error: unknown, fallback: string): string =>
+  listMessageSources(error)
+    .map(toTrimmedText)
+    .find((text) => text.length > 0) ?? fallback;
 export const getErrorSummary = (error: unknown, fallback: string): string => {
   const status = getErrorStatus(error);
   const code = getErrorCode(error);
