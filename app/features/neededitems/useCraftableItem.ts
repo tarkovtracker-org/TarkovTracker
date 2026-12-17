@@ -16,6 +16,27 @@ export interface UseCraftableItemReturn {
   craftableTitle: ComputedRef<string>;
   goToCraftStation: () => Promise<void>;
 }
+const byStationLevel = (a: CraftSourceStatus, b: CraftSourceStatus) =>
+  a.stationLevel - b.stationLevel;
+// Fewest missing levels first, then the lowest station level.
+const byClosestToAvailable = (a: CraftSourceStatus, b: CraftSourceStatus) => {
+  if (a.missingLevels !== b.missingLevels) {
+    return a.missingLevels - b.missingLevels;
+  }
+  return a.stationLevel - b.stationLevel;
+};
+/**
+ * The craft source a craft link opens: the lowest-level source available now, otherwise the
+ * source closest to becoming available. Sorting copies keeps the statuses unchanged.
+ */
+export const pickCraftTarget = (
+  statuses: readonly CraftSourceStatus[]
+): CraftSourceStatus | undefined => {
+  const available = statuses.filter((source) => source.isAvailable);
+  return available.length > 0
+    ? available.sort(byStationLevel)[0]
+    : [...statuses].sort(byClosestToAvailable)[0];
+};
 /**
  * Composable for craftable item logic.
  * Provides craft source information, availability status, and navigation.
@@ -55,22 +76,7 @@ export function useCraftableItem(
     if (!isCraftable.value) {
       return '';
     }
-    // Prefer available stations, sorted by level (lowest first)
-    const available = craftSourceStatuses.value
-      .filter((source) => source.isAvailable)
-      .sort((a, b) => a.stationLevel - b.stationLevel);
-    if (available.length > 0) {
-      return available[0]?.stationId ?? '';
-    }
-    // Otherwise, find the closest to being available
-    // Sort a spread copy to avoid mutation: fewest missingLevels first, then lowest stationLevel.
-    const closest = [...craftSourceStatuses.value].sort((a, b) => {
-      if (a.missingLevels !== b.missingLevels) {
-        return a.missingLevels - b.missingLevels;
-      }
-      return a.stationLevel - b.stationLevel;
-    });
-    return closest[0]?.stationId ?? craftSources.value[0]?.stationId ?? '';
+    return pickCraftTarget(craftSourceStatuses.value)?.stationId ?? '';
   });
   const craftableIconClass = computed(() => {
     if (!isCraftable.value) {

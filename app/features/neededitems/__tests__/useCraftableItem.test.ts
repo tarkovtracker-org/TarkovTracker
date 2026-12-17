@@ -1,7 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ref } from 'vue';
 import { createI18n } from 'vue-i18n';
-import { useCraftableItem } from '@/features/neededitems/useCraftableItem';
+import {
+  pickCraftTarget,
+  useCraftableItem,
+  type CraftSourceStatus,
+} from '@/features/neededitems/useCraftableItem';
 import en from '@/locales/en.json';
 import type { CraftSource } from '@/stores/useMetadata';
 import { createTestLocaleMessages } from '#tests/test-helpers/i18nMessages';
@@ -111,5 +115,31 @@ describe('useCraftableItem craftStationTargetId', () => {
     expect(craftStationTargetId.value).toBe('target-two-high');
     itemId.value = undefined;
     expect(craftStationTargetId.value).toBe('');
+  });
+});
+describe('pickCraftTarget', () => {
+  const status = (stationId: string, stationLevel: number, currentLevel: number) =>
+    ({
+      currentLevel,
+      isAvailable: currentLevel >= stationLevel,
+      missingLevels: Math.max(0, stationLevel - currentLevel),
+      stationId,
+      stationLevel,
+      stationName: stationId,
+    }) as CraftSourceStatus;
+  it('has no target without craft sources', () => {
+    expect(pickCraftTarget([])).toBeUndefined();
+  });
+  it('prefers the lowest-level available source and keeps the list order on ties', () => {
+    const statuses = [status('high', 3, 3), status('low', 1, 2), status('low-twin', 1, 1)];
+    expect(pickCraftTarget(statuses)?.stationId).toBe('low');
+    expect(pickCraftTarget([status('closer', 2, 1), status('available', 4, 4)])?.stationId).toBe(
+      'available'
+    );
+  });
+  it('falls back to the fewest missing levels, then the lowest station level', () => {
+    const statuses = [status('far', 4, 0), status('near-high', 3, 2), status('near-low', 2, 1)];
+    expect(pickCraftTarget(statuses)?.stationId).toBe('near-low');
+    expect(statuses.map((source) => source.stationId)).toEqual(['far', 'near-high', 'near-low']);
   });
 });
