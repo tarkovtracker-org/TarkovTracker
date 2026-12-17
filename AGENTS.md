@@ -120,7 +120,7 @@ output). For `test:workflow`, set `NODE_OPTIONS=--test-reporter=dot`; failures s
 
 ## Docs
 
-Consult the [glossary](docs/glossary.md) only for ambiguous terms.
+For terminology, use the [glossary](docs/glossary.md) or [progress vocabulary](CONTEXT.md#language).
 
 Code and executable config outrank this file; this file outranks `docs/`. Docs may lag, so verify
 against code before changing behavior. Find the owning doc in `docs/README.md` and link owners
