@@ -9,7 +9,7 @@
     <div
       v-if="isMapUnavailable"
       class="bg-surface-900 flex w-full flex-col items-center justify-center rounded"
-      :class="props.fill ? 'min-h-0 flex-1' : 'h-100 sm:h-125 lg:h-150'"
+      :class="mapHeightClasses.notice"
       :style="mapHeightStyle"
     >
       <UIcon name="i-mdi-map-marker-off" class="text-surface-500 mb-4 h-16 w-16" />
@@ -17,11 +17,7 @@
         {{ t('maps.not_available_title') }}
       </h3>
       <p class="text-surface-500 max-w-md text-center text-sm">
-        {{
-          t('maps.not_available_description', {
-            mapName: props.map?.name || t('maps.placeholder'),
-          })
-        }}
+        {{ t('maps.not_available_description', { mapName: unavailableMapName }) }}
       </p>
     </div>
     <template v-else>
@@ -62,11 +58,7 @@
                     data-testid="map-help-toggle"
                     :aria-label="t('maps.help.title')"
                     class="focus-visible:ring-primary-500 focus-visible:ring-offset-surface-850 relative flex h-8 w-8 items-center justify-center rounded-md border transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-offset-2"
-                    :class="
-                      mapHelpOpen
-                        ? MAP_BUTTON_ACTIVE_CLASS
-                        : 'text-surface-300 hover:text-surface-100 hover:bg-state-hover border-transparent'
-                    "
+                    :class="helpToggleClass"
                   >
                     <span
                       v-if="!mapHelpSeen"
@@ -89,7 +81,7 @@
             v-if="layerGroups.length > 0"
             data-testid="map-options"
             class="bg-surface-850/95 border-line-subtle pointer-events-auto flex min-h-0 max-w-full flex-col overflow-hidden rounded-lg border shadow-lg @max-[30rem]:w-full"
-            :class="isLayersPanelOpen ? 'w-80 @min-[30rem]:h-full' : ''"
+            :class="{ 'w-80 @min-[30rem]:h-full': isLayersPanelOpen }"
           >
             <button
               type="button"
@@ -109,10 +101,7 @@
               >
                 {{ t('maps.layers.hidden_count', { count: hiddenLayerCount }) }}
               </span>
-              <UIcon
-                :name="isLayersPanelOpen ? 'i-mdi-chevron-up' : 'i-mdi-chevron-down'"
-                class="text-surface-300 size-4 shrink-0"
-              />
+              <UIcon :name="layersToggleIcon" class="text-surface-300 size-4 shrink-0" />
             </button>
             <MapControlPanel
               v-if="isLayersPanelOpen"
@@ -155,12 +144,12 @@
         <div
           ref="mapContainer"
           class="bg-surface-900 w-full rounded ring-1 ring-white/10 ring-inset"
-          :class="props.fill ? 'h-full' : 'h-100 sm:h-125 lg:h-150'"
+          :class="mapHeightClasses.container"
           :style="mapHeightStyle"
         />
         <div
           class="pointer-events-none absolute bottom-2 left-2 z-650 flex flex-col items-start gap-1"
-          :class="panelCoversMap ? 'max-w-[calc(100%-22rem)]' : 'max-w-[calc(100%-4rem)]'"
+          :class="panelOffsetClasses.info"
         >
           <MapCursorCoordinates
             :map="mapInstance"
@@ -179,13 +168,13 @@
             {{ extractSource.label }} · {{ t('maps.extract_requirements.raid_notice') }}
           </p>
           <a
-            v-if="artworkAttribution && isWebUrl(artworkAttribution.url)"
-            :href="artworkAttribution.url"
+            v-if="artworkCredit"
+            :href="artworkCredit.url"
             target="_blank"
             rel="noopener noreferrer"
             class="text-surface-300 pointer-events-auto rounded bg-black/70 px-1.5 py-0.5 text-[10px] leading-snug underline-offset-2 hover:underline"
           >
-            {{ t('maps.basemap_credit', { name: artworkAttribution.name }) }}
+            {{ t('maps.basemap_credit', { name: artworkCredit.name }) }}
           </a>
         </div>
         <div
@@ -203,7 +192,7 @@
         </div>
         <div
           class="bg-surface-850/95 border-line absolute bottom-2 z-1000 flex flex-col overflow-hidden rounded-md border shadow-lg"
-          :class="panelCoversMap ? 'right-84' : 'right-2'"
+          :class="panelOffsetClasses.zoom"
         >
           <AppTooltip :text="t('maps.tooltips.zoom_in')" :kbds="['E']">
             <button
@@ -251,10 +240,7 @@
                 class="focus-visible:ring-primary-500 text-surface-200 hover:text-surface-50 focus-visible:ring-offset-surface-850 hover:bg-state-hover flex h-9 w-9 items-center justify-center transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
                 @click="emit('toggle-fullscreen')"
               >
-                <UIcon
-                  :name="props.isFullscreen ? 'i-mdi-fullscreen-exit' : 'i-mdi-fullscreen'"
-                  class="h-4.5 w-4.5"
-                />
+                <UIcon :name="fullscreenToggleIcon" class="h-4.5 w-4.5" />
               </button>
             </AppTooltip>
           </template>
@@ -268,7 +254,7 @@
           <p
             class="bg-surface-850/95 border-line text-surface-100 rounded-md border px-3 py-2 text-center text-xs font-medium shadow-lg"
           >
-            {{ hasMultipleFloors ? t('maps.hint.scroll_multi_floor') : t('maps.hint.scroll') }}
+            {{ scrollHintText }}
           </p>
         </div>
       </div>
@@ -468,14 +454,25 @@
   const fullscreenToggleLabel = computed(() =>
     props.isFullscreen ? t('maps.tooltips.exit_fullscreen') : t('maps.tooltips.open_fullscreen')
   );
+  const fullscreenToggleIcon = computed(() =>
+    props.isFullscreen ? 'i-mdi-fullscreen-exit' : 'i-mdi-fullscreen'
+  );
   const mapHeightStyle = computed(() => {
     if (props.fill) return undefined;
     if (typeof props.height !== 'number' || Number.isNaN(props.height)) return undefined;
     return { height: `${props.height}px` };
   });
+  const FIXED_MAP_HEIGHT_CLASS = 'h-100 sm:h-125 lg:h-150';
+  /** Height classes of the unavailable notice and the map container, filling the parent or fixed. */
+  const MAP_HEIGHT_CLASSES = {
+    fill: { notice: 'min-h-0 flex-1', container: 'h-full' },
+    fixed: { notice: FIXED_MAP_HEIGHT_CLASS, container: FIXED_MAP_HEIGHT_CLASS },
+  } as const;
+  const mapHeightClasses = computed(() => MAP_HEIGHT_CLASSES[props.fill ? 'fill' : 'fixed']);
   const isMapUnavailable = computed(() => {
     return props.map?.unavailable === true;
   });
+  const unavailableMapName = computed(() => props.map?.name || t('maps.placeholder'));
   const mapShowSelfObjectives = computed({
     get: () => preferencesStore.getMapShowSelfObjectives,
     set: (value: boolean) => preferencesStore.setMapShowSelfObjectives(value),
@@ -536,6 +533,11 @@
         }
       : null
   );
+  /** The basemap artist credit, linked only when its address is a web URL. */
+  const artworkCredit = computed(() => {
+    const attribution = artworkAttribution.value;
+    return attribution && isWebUrl(attribution.url) ? attribution : null;
+  });
   useRaidPositionMarker({
     session: () => props.raidPosition,
     canCleanupScreenshots: () => props.canCleanupScreenshots,
@@ -596,6 +598,11 @@
   });
   const mapHelpOpen = ref(false);
   const helpTrigger = ref<HTMLElement | null>(null);
+  const helpToggleClass = computed(() =>
+    mapHelpOpen.value
+      ? MAP_BUTTON_ACTIVE_CLASS
+      : 'text-surface-300 hover:text-surface-100 hover:bg-state-hover border-transparent'
+  );
   let helpOpenedByUser = false;
   /** Return focus to the Help button after the user closes the popover they opened. */
   const onHelpOpenChange = (isOpen: boolean) => {
@@ -741,6 +748,9 @@
       layersPanelPreference.value = open;
     },
   });
+  const layersToggleIcon = computed(() =>
+    isLayersPanelOpen.value ? 'i-mdi-chevron-up' : 'i-mdi-chevron-down'
+  );
   /** The 30rem container width where the panel sits over the map instead of above it. */
   const PANEL_OVERLAY_MIN_WIDTH = 480;
   const panelCoversMap = computed(
@@ -748,6 +758,14 @@
       isLayersPanelOpen.value &&
       layerGroups.value.length > 0 &&
       mapSurfaceWidth.value >= PANEL_OVERLAY_MIN_WIDTH
+  );
+  /** The bottom overlays keep clear of the open Map options panel where it covers the map. */
+  const PANEL_OFFSET_CLASSES = {
+    covered: { info: 'max-w-[calc(100%-22rem)]', zoom: 'right-84' },
+    clear: { info: 'max-w-[calc(100%-4rem)]', zoom: 'right-2' },
+  } as const;
+  const panelOffsetClasses = computed(
+    () => PANEL_OFFSET_CLASSES[panelCoversMap.value ? 'covered' : 'clear']
   );
   const currentMapZoom = ref(0);
   const canZoomIn = computed(() => {
@@ -807,6 +825,9 @@
   // scroll shows the user expected something else, instead of a popup on every first visit.
   const SCROLL_HINT_MS = 1500;
   const showScrollHint = ref(false);
+  const scrollHintText = computed(() =>
+    hasMultipleFloors.value ? t('maps.hint.scroll_multi_floor') : t('maps.hint.scroll')
+  );
   let scrollHintTimer: ReturnType<typeof setTimeout> | undefined;
   const hideScrollHint = () => {
     clearTimeout(scrollHintTimer);
