@@ -1,6 +1,6 @@
 <script setup lang="ts">
-  import type { KappaPathSection } from '@/features/tasks/kappaPathModel';
   import { traderTaskSectionTitle } from '@/features/tasks/traderTaskGroups';
+  import type { KappaPathSection } from '@/features/tasks/kappaPathModel';
   defineProps<{ sections: KappaPathSection[] }>();
   const { t } = useI18n({ useScope: 'global' });
   const taskLink = (id: string) => ({ path: '/tasks', query: { task: id } });

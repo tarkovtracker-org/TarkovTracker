@@ -839,10 +839,9 @@ describe('tasks page', () => {
     await mountPage('/tasks/graph?q=food&task=old&focus=map&highlightObjective=old-objective');
     const nav = () => wrapper.find('nav[aria-label="page.tasks.graph.scope_label"]');
     await vi.waitFor(() => expect(nav().exists()).toBe(true));
-    const button = nav()
-      .findAll('button')
-      .find((item) => item.text() === 'page.tasks.graph.kappa_path');
-    expect(JSON.parse(button!.attributes('data-destination')!)).toEqual({
+    const button = nav().get('button:last-child');
+    expect(button.text()).toBe('page.tasks.graph.kappa_path');
+    expect(JSON.parse(button.attributes('data-destination')!)).toEqual({
       path: '/tasks/graph',
       query: { q: 'food', goal: 'kappa' },
     });
