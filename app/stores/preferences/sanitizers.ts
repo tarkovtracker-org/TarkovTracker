@@ -1,10 +1,14 @@
-import { normalizeSavedMapLayerVisibility } from '@/features/maps/utils/mapLayerVisibility';
-import { normalizeTaskIdList } from '@/features/maps/utils/mapTaskVisibility';
+import { isValidPrimaryView, type TaskPrimaryView } from '@/types/taskFilter';
+import { isValidSortDirection, type TaskSortDirection } from '@/types/taskSort';
+import { DEFAULT_KEYBINDS, sanitizeKeybind } from '@/utils/keybinds';
+import { logger } from '@/utils/logger';
+import { normalizeSavedMapLayerVisibility } from '@/utils/maps/mapLayerVisibility';
+import { normalizeTaskIdList } from '@/utils/maps/mapTaskVisibility';
 import {
   normalizeMapObjectiveColorMode,
   normalizeMapObjectivePalette,
   normalizeMapTaskColors,
-} from '@/features/maps/utils/objectiveColors';
+} from '@/utils/maps/objectiveColors';
 import {
   normalizeNeededItemsCardStyle,
   normalizeNeededItemsFilterType,
@@ -12,14 +16,10 @@ import {
   normalizeNeededItemsSortBy,
   normalizeNeededItemsSortDirection,
   normalizeNeededItemsViewMode,
-} from '@/features/neededitems/neededItemsFilterNormalization';
-import { isValidPrimaryView, type TaskPrimaryView } from '@/types/taskFilter';
-import { isValidSortDirection, type TaskSortDirection } from '@/types/taskSort';
-import { DEFAULT_KEYBINDS, sanitizeKeybind } from '@/utils/keybinds';
-import { logger } from '@/utils/logger';
-import { normalizeSecondaryView, normalizeSortMode } from '@/utils/taskFilterNormalization';
-import type { NeededItemsFilterType } from '@/features/neededitems/neededitems-constants';
+} from '@/utils/neededItems/neededItemsFilterNormalization';
+import { normalizeSecondaryView, normalizeSortMode } from '@/utils/taskTypeFilters';
 import type { PreferencesState } from '@/stores/usePreferences';
+import type { NeededItemsFilterType } from '@/utils/neededItems/neededitems-constants';
 export type PersistedPreferencesState = Partial<Omit<PreferencesState, 'saving'>>;
 export type PersistedPreferencesStateWithLegacy = PersistedPreferencesState & {
   taskCardDensity?: unknown;
@@ -70,66 +70,86 @@ const extractSelectionString = (value: unknown): string | null => {
   }
   return null;
 };
-const cloneSerializablePreferencesValue = (
-  value: unknown,
-  seen = new WeakMap<object, unknown>()
-): unknown => {
-  const rawValue = value !== null && typeof value === 'object' ? toRaw(value) : value;
-  if (
-    rawValue === null ||
-    rawValue === undefined ||
-    typeof rawValue === 'string' ||
-    typeof rawValue === 'number' ||
-    typeof rawValue === 'boolean'
-  ) {
-    return rawValue;
+type CloneReferences = WeakMap<object, unknown>;
+const PROTOTYPE_POLLUTING_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const unwrapReactiveValue = (value: unknown): unknown =>
+  value !== null && typeof value === 'object' ? toRaw(value) : value;
+// Objects whose prototype chain lacks this realm's Object.prototype (null-prototype or cross-realm
+// objects) fail this check and are returned as-is rather than copied.
+const isTraversableObject = (value: unknown): value is object =>
+  value instanceof Object && typeof value !== 'function';
+const cloneNonTraversableValue = (value: unknown): unknown => {
+  if (typeof value === 'bigint') {
+    return value.toString();
   }
-  if (typeof rawValue === 'bigint') {
-    return rawValue.toString();
-  }
-  if (typeof rawValue === 'function' || typeof rawValue === 'symbol') {
+  if (typeof value === 'function' || typeof value === 'symbol') {
     return undefined;
   }
-  if (!(rawValue instanceof Object)) {
-    return rawValue;
+  return value;
+};
+const cloneArrayValue = (value: unknown[], seen: CloneReferences): unknown[] => {
+  const clonedArray: unknown[] = [];
+  seen.set(value, clonedArray);
+  for (const item of value) {
+    const clonedItem = cloneSerializablePreferencesValue(item, seen);
+    clonedArray.push(clonedItem === undefined ? null : clonedItem);
+  }
+  return clonedArray;
+};
+const cloneRecordValue = (
+  value: Record<string, unknown>,
+  seen: CloneReferences
+): Record<string, unknown> => {
+  const clonedRecord: Record<string, unknown> = {};
+  seen.set(value, clonedRecord);
+  for (const [key, nestedValue] of Object.entries(value)) {
+    if (PROTOTYPE_POLLUTING_KEYS.has(key)) {
+      continue;
+    }
+    const clonedValue = cloneSerializablePreferencesValue(nestedValue, seen);
+    if (clonedValue !== undefined) {
+      clonedRecord[key] = clonedValue;
+    }
+  }
+  return clonedRecord;
+};
+const structuredCloneOrDrop = (value: object): unknown => {
+  try {
+    return structuredClone(value);
+  } catch {
+    return undefined;
+  }
+};
+const cloneNonArrayObject = (value: object, seen: CloneReferences): unknown => {
+  if (isBlockedBrowserObject(value)) {
+    return undefined;
+  }
+  if (isPlainObject(value)) {
+    return cloneRecordValue(value, seen);
+  }
+  return structuredCloneOrDrop(value);
+};
+const cloneTraversableObject = (value: object, seen: CloneReferences): unknown => {
+  if (value instanceof Date) {
+    return new Date(value.getTime());
+  }
+  if (Array.isArray(value)) {
+    return cloneArrayValue(value, seen);
+  }
+  return cloneNonArrayObject(value, seen);
+};
+const cloneSerializablePreferencesValue = (
+  value: unknown,
+  seen: CloneReferences = new WeakMap()
+): unknown => {
+  const rawValue = unwrapReactiveValue(value);
+  if (!isTraversableObject(rawValue)) {
+    return cloneNonTraversableValue(rawValue);
   }
   if (seen.has(rawValue)) {
     return seen.get(rawValue);
   }
-  if (rawValue instanceof Date) {
-    return new Date(rawValue.getTime());
-  }
-  if (Array.isArray(rawValue)) {
-    const clonedArray: unknown[] = [];
-    seen.set(rawValue, clonedArray);
-    for (const item of rawValue) {
-      const clonedItem = cloneSerializablePreferencesValue(item, seen);
-      clonedArray.push(clonedItem === undefined ? null : clonedItem);
-    }
-    return clonedArray;
-  }
-  if (isBlockedBrowserObject(rawValue)) {
-    return undefined;
-  }
-  if (isPlainObject(rawValue)) {
-    const clonedRecord: Record<string, unknown> = {};
-    seen.set(rawValue, clonedRecord);
-    for (const [key, nestedValue] of Object.entries(rawValue)) {
-      if (key === '__proto__' || key === 'constructor' || key === 'prototype') {
-        continue;
-      }
-      const clonedValue = cloneSerializablePreferencesValue(nestedValue, seen);
-      if (clonedValue !== undefined) {
-        clonedRecord[key] = clonedValue;
-      }
-    }
-    return clonedRecord;
-  }
-  try {
-    return structuredClone(rawValue);
-  } catch {
-    return undefined;
-  }
+  return cloneTraversableObject(rawValue, seen);
 };
 export const normalizeOptionalStringSelection = (value: unknown): string | null => {
   const candidate = extractSelectionString(value);
@@ -178,19 +198,72 @@ const normalizeOptionalNeededItemsCardStyle = (
 export const clonePreferencesSnapshot = <T>(value: T): T => {
   return cloneSerializablePreferencesValue(value) as T;
 };
-const sanitizeMapTaskVisibilityIds = (state: PersistedPreferencesStateWithLegacy): void => {
-  if ('mapHiddenTaskIds' in state)
-    state.mapHiddenTaskIds = normalizeTaskIdList(state.mapHiddenTaskIds);
-  if ('hiddenTaskIds' in state) state.hiddenTaskIds = normalizeTaskIdList(state.hiddenTaskIds);
-  if ('mapLayerVisibility' in state)
-    state.mapLayerVisibility = normalizeSavedMapLayerVisibility(state.mapLayerVisibility);
+type PersistedFieldSanitizers = {
+  [Key in keyof PersistedPreferencesState]: (value: unknown) => PersistedPreferencesState[Key];
 };
-const sanitizeMapObjectiveColors = (state: PersistedPreferencesStateWithLegacy): void => {
-  if ('mapObjectiveColorMode' in state)
-    state.mapObjectiveColorMode = normalizeMapObjectiveColorMode(state.mapObjectiveColorMode);
-  if ('mapObjectivePalette' in state)
-    state.mapObjectivePalette = normalizeMapObjectivePalette(state.mapObjectivePalette);
-  if ('mapTaskColors' in state) state.mapTaskColors = normalizeMapTaskColors(state.mapTaskColors);
+const keepUndefined =
+  <T>(normalize: (value: unknown) => T) =>
+  (value: unknown): T | undefined =>
+    value === undefined ? undefined : normalize(value);
+// Applied only to keys already present in the saved state; key order is preserved.
+const PERSISTED_FIELD_SANITIZERS: Partial<PersistedFieldSanitizers> = {
+  taskPrimaryView: normalizeOptionalTaskPrimaryView,
+  taskMapView: normalizeOptionalStringSelection,
+  taskTraderView: normalizeOptionalStringSelection,
+  taskSecondaryView: keepUndefined(normalizeSecondaryView),
+  taskUserView: normalizeOptionalStringSelection,
+  taskSortMode: keepUndefined(normalizeSortMode),
+  taskSortDirection: normalizeOptionalTaskSortDirection,
+  neededTypeView: normalizeOptionalNeededItemsFilterType,
+  neededItemsViewMode: normalizeOptionalNeededItemsViewMode,
+  neededItemsFirFilter: normalizeOptionalNeededItemsFirFilter,
+  neededItemsSortBy: normalizeNeededItemsSortBy,
+  neededItemsSortDirection: normalizeNeededItemsSortDirection,
+  neededItemsCardStyle: normalizeOptionalNeededItemsCardStyle,
+  mapHiddenTaskIds: normalizeTaskIdList,
+  hiddenTaskIds: normalizeTaskIdList,
+  mapLayerVisibility: normalizeSavedMapLayerVisibility,
+  mapObjectiveColorMode: normalizeMapObjectiveColorMode,
+  mapObjectivePalette: normalizeMapObjectivePalette,
+  mapTaskColors: normalizeMapTaskColors,
+  keybindOmnibar: (value) => sanitizeKeybind(value, DEFAULT_KEYBINDS.omnibar),
+  keybindUndo: (value) => sanitizeKeybind(value, DEFAULT_KEYBINDS.undo),
+};
+const RETIRED_PREFERENCE_KEYS = [
+  'useAutomaticLevelCalculation',
+  'taskCardDensity',
+  'hideoutSortReadyFirst',
+  'hideoutCollapseCompleted',
+] as const;
+const removeRetiredPreferences = (state: PersistedPreferencesStateWithLegacy): void => {
+  for (const key of RETIRED_PREFERENCE_KEYS) {
+    Reflect.deleteProperty(state, key);
+  }
+};
+const migrateLegacyHideCollected = (state: PersistedPreferencesStateWithLegacy): void => {
+  const legacyHideCollected = state.neededItemsHideCollected;
+  if (typeof legacyHideCollected === 'boolean') {
+    state.neededItemsHideOwned = state.neededItemsHideOwned === true || legacyHideCollected;
+  }
+  delete state.neededItemsHideCollected;
+};
+const migrateLegacySuggestedKeys = (state: PersistedPreferencesStateWithLegacy): void => {
+  const legacySuggestedKeys = state.onlyTasksWithSuggestedKeys;
+  if (
+    typeof state.onlyTasksWithRequiredKeys !== 'boolean' &&
+    typeof legacySuggestedKeys === 'boolean'
+  ) {
+    state.onlyTasksWithRequiredKeys = legacySuggestedKeys;
+  }
+  delete state.onlyTasksWithSuggestedKeys;
+};
+const applyPersistedFieldSanitizers = (state: PersistedPreferencesStateWithLegacy): void => {
+  const record = state as Record<string, unknown>;
+  for (const [key, sanitize] of Object.entries(PERSISTED_FIELD_SANITIZERS)) {
+    if (key in record) {
+      record[key] = (sanitize as (value: unknown) => unknown)(record[key]);
+    }
+  }
 };
 export const sanitizePersistedPreferencesState = (
   persistedState: PersistedPreferencesStateWithLegacy = {}
@@ -198,97 +271,10 @@ export const sanitizePersistedPreferencesState = (
   const sanitizedState = clonePreferencesSnapshot(
     persistedState
   ) as PersistedPreferencesStateWithLegacy;
-  delete sanitizedState.useAutomaticLevelCalculation;
-  delete sanitizedState.taskCardDensity;
-  delete sanitizedState.hideoutSortReadyFirst;
-  delete sanitizedState.hideoutCollapseCompleted;
-  const legacyHideCollected = sanitizedState.neededItemsHideCollected;
-  if (typeof legacyHideCollected === 'boolean') {
-    sanitizedState.neededItemsHideOwned =
-      sanitizedState.neededItemsHideOwned === true || legacyHideCollected;
-  }
-  if ('neededItemsHideCollected' in sanitizedState) {
-    delete sanitizedState.neededItemsHideCollected;
-  }
-  if (
-    typeof sanitizedState.onlyTasksWithRequiredKeys !== 'boolean' &&
-    typeof sanitizedState.onlyTasksWithSuggestedKeys === 'boolean'
-  ) {
-    sanitizedState.onlyTasksWithRequiredKeys = sanitizedState.onlyTasksWithSuggestedKeys;
-  }
-  if ('onlyTasksWithSuggestedKeys' in sanitizedState) {
-    delete sanitizedState.onlyTasksWithSuggestedKeys;
-  }
-  if ('taskPrimaryView' in sanitizedState) {
-    sanitizedState.taskPrimaryView = normalizeOptionalTaskPrimaryView(
-      sanitizedState.taskPrimaryView
-    );
-  }
-  if ('taskMapView' in sanitizedState) {
-    sanitizedState.taskMapView = normalizeOptionalStringSelection(sanitizedState.taskMapView);
-  }
-  if ('taskTraderView' in sanitizedState) {
-    sanitizedState.taskTraderView = normalizeOptionalStringSelection(sanitizedState.taskTraderView);
-  }
-  if ('taskSecondaryView' in sanitizedState) {
-    sanitizedState.taskSecondaryView =
-      sanitizedState.taskSecondaryView === undefined
-        ? undefined
-        : normalizeSecondaryView(sanitizedState.taskSecondaryView);
-  }
-  if ('taskUserView' in sanitizedState) {
-    sanitizedState.taskUserView = normalizeOptionalStringSelection(sanitizedState.taskUserView);
-  }
-  if ('taskSortMode' in sanitizedState) {
-    sanitizedState.taskSortMode =
-      sanitizedState.taskSortMode === undefined
-        ? undefined
-        : normalizeSortMode(sanitizedState.taskSortMode);
-  }
-  if ('taskSortDirection' in sanitizedState) {
-    sanitizedState.taskSortDirection = normalizeOptionalTaskSortDirection(
-      sanitizedState.taskSortDirection
-    );
-  }
-  if ('neededTypeView' in sanitizedState) {
-    sanitizedState.neededTypeView = normalizeOptionalNeededItemsFilterType(
-      sanitizedState.neededTypeView
-    );
-  }
-  if ('neededItemsViewMode' in sanitizedState) {
-    sanitizedState.neededItemsViewMode = normalizeOptionalNeededItemsViewMode(
-      sanitizedState.neededItemsViewMode
-    );
-  }
-  if ('neededItemsFirFilter' in sanitizedState) {
-    sanitizedState.neededItemsFirFilter = normalizeOptionalNeededItemsFirFilter(
-      sanitizedState.neededItemsFirFilter
-    );
-  }
-  if ('neededItemsSortBy' in sanitizedState) {
-    sanitizedState.neededItemsSortBy = normalizeNeededItemsSortBy(sanitizedState.neededItemsSortBy);
-  }
-  if ('neededItemsSortDirection' in sanitizedState) {
-    sanitizedState.neededItemsSortDirection = normalizeNeededItemsSortDirection(
-      sanitizedState.neededItemsSortDirection
-    );
-  }
-  if ('neededItemsCardStyle' in sanitizedState) {
-    sanitizedState.neededItemsCardStyle = normalizeOptionalNeededItemsCardStyle(
-      sanitizedState.neededItemsCardStyle
-    );
-  }
-  sanitizeMapTaskVisibilityIds(sanitizedState);
-  sanitizeMapObjectiveColors(sanitizedState);
-  if ('keybindOmnibar' in sanitizedState) {
-    sanitizedState.keybindOmnibar = sanitizeKeybind(
-      sanitizedState.keybindOmnibar,
-      DEFAULT_KEYBINDS.omnibar
-    );
-  }
-  if ('keybindUndo' in sanitizedState) {
-    sanitizedState.keybindUndo = sanitizeKeybind(sanitizedState.keybindUndo, DEFAULT_KEYBINDS.undo);
-  }
+  removeRetiredPreferences(sanitizedState);
+  migrateLegacyHideCollected(sanitizedState);
+  migrateLegacySuggestedKeys(sanitizedState);
+  applyPersistedFieldSanitizers(sanitizedState);
   return sanitizedState;
 };
 export const isPersistedPreferencesStateRecord = (

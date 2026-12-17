@@ -4,10 +4,10 @@ import {
 } from '@tarkovtracker/progress-contracts/requirementStatus';
 import { GAME_MODE_VALUES, MANUAL_FAIL_TASK_IDS, type GameMode } from '@/utils/constants';
 import { logger } from '@/utils/logger';
-import { effectiveStoryProgress } from '@/utils/storylineCompletion';
+import { effectiveStoryProgress } from '@/utils/storyline/objectives';
 import { nextClock } from '@/utils/taskAvailabilityConfirmation';
-import { storyObjectiveRequirements } from '@/utils/taskOtherRequirements';
-import { provesStartGates } from '@/utils/taskProgress';
+import { provesStartGates } from '@/utils/tasks/progress';
+import { storyObjectiveRequirements } from '@/utils/tasks/requirements';
 import type { UserProgressData } from '@/stores/progressState';
 import type { TaskCompletion, TaskObjectiveProgress } from '@/types/progress';
 import type { StoryChapter, Task, TaskObjective as TaskObjectiveDefinition } from '@/types/tarkov';
@@ -30,15 +30,29 @@ const zeroObjective = (
   existing.complete = false;
   if (hasCountedProgress(existing, objective)) existing.count = 0;
 };
+type IdentifiedObjective = TaskObjectiveDefinition & { id: string };
+/** Objective definitions that carry an id; catalog entries can be incomplete. */
+const identifiedObjectives = (
+  objectives: readonly (TaskObjectiveDefinition | null | undefined)[]
+): IdentifiedObjective[] =>
+  objectives.filter((objective): objective is IdentifiedObjective => Boolean(objective?.id));
+/** Zero one objective in place, creating its entry, and restamp it when a clock is given. */
+const resetObjective = (
+  objectives: Record<string, TaskObjectiveProgress>,
+  objective: IdentifiedObjective,
+  timestamp?: number
+): void => {
+  const existing = objectives[objective.id] ?? {};
+  zeroObjective(existing, objective);
+  if (timestamp !== undefined) existing.timestamp = timestamp;
+  objectives[objective.id] = existing;
+};
+/** Without an objective list the mode is left untouched; an empty list still creates the map. */
 const resetTaskObjectives = (modeData: UserProgressData, task?: Task, timestamp?: number): void => {
   if (!task?.objectives) return;
   const objectives = objectivesOf(modeData);
-  for (const objective of task.objectives) {
-    if (!objective?.id) continue;
-    const existing = objectives[objective.id] ?? {};
-    zeroObjective(existing, objective);
-    if (timestamp !== undefined) existing.timestamp = timestamp;
-    objectives[objective.id] = existing;
+  for (const objective of identifiedObjectives(task.objectives)) {
+    resetObjective(objectives, objective, timestamp);
   }
 };
 /** Mark a task failed (keeping manual intent) and clear its objectives. */
@@ -199,6 +213,9 @@ const clearFailedTaskObjectives: ModeRepair = (modeData, tasks) => {
   }
   return cleared;
 };
+/** True when no count is required or the saved count already reaches it (false for NaN). */
+const meetsRequiredCount = (existing: TaskObjectiveProgress, requiredCount: number): boolean =>
+  requiredCount <= 0 || (existing.count ?? 0) >= requiredCount;
 const fillObjective = (
   existing: TaskObjectiveProgress,
   objective: TaskObjectiveDefinition
@@ -206,26 +223,32 @@ const fillObjective = (
   const changed = existing.complete !== true;
   existing.complete = true;
   const requiredCount = objective.count ?? 0;
-  if (requiredCount <= 0 || (existing.count ?? 0) >= requiredCount) return changed;
+  if (meetsRequiredCount(existing, requiredCount)) return changed;
   existing.count = requiredCount;
   return true;
+};
+const repairClock = (completion: TaskCompletion): number => completion.timestamp ?? Date.now();
+/** Complete one objective in place; 1 when its saved progress changed, else 0. */
+const completeObjective = (
+  objectives: Record<string, TaskObjectiveProgress>,
+  objective: IdentifiedObjective,
+  completion: TaskCompletion
+): number => {
+  const existing = objectives[objective.id] ?? {};
+  if (!fillObjective(existing, objective)) return 0;
+  existing.timestamp ||= repairClock(completion);
+  objectives[objective.id] = existing;
+  return 1;
 };
 const completeTaskObjectives = (
   objectives: Record<string, TaskObjectiveProgress>,
   task: Task,
   completion: TaskCompletion
-): number => {
-  let repaired = 0;
-  for (const objective of task.objectives ?? []) {
-    if (!objective?.id) continue;
-    const existing = objectives[objective.id] ?? {};
-    if (!fillObjective(existing, objective)) continue;
-    existing.timestamp ||= completion.timestamp ?? Date.now();
-    objectives[objective.id] = existing;
-    repaired += 1;
-  }
-  return repaired;
-};
+): number =>
+  identifiedObjectives(task.objectives ?? []).reduce(
+    (repaired, objective) => repaired + completeObjective(objectives, objective, completion),
+    0
+  );
 /** Every successfully completed task has all objectives complete at their required count. */
 const repairModeCompletedObjectives: ModeRepair = (modeData, tasks) => {
   const objectives = objectivesOf(modeData);

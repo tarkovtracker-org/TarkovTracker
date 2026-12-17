@@ -25,9 +25,13 @@ import { useMetadataStore } from '@/stores/useMetadata';
 import { useProgressStore } from '@/stores/useProgress';
 import { useTarkovStore } from '@/stores/useTarkov';
 import { strictAcceptancePredecessor } from '@/utils/shiftingBalanceAcceptance';
-import { effectiveStoryProgress, storyCatalogForMode } from '@/utils/storylineCompletion';
-import { normalizeOtherRequirements } from '@/utils/taskOtherRequirements';
-import { compareRequirement, getTaskTraderRequirements } from '@/utils/taskRequirements';
+import { effectiveStoryProgress, storyCatalogForMode } from '@/utils/storyline/objectives';
+import {
+  normalizeOtherRequirements,
+  compareRequirement,
+  getTaskTraderRequirements,
+} from '@/utils/tasks/requirements';
+import { isTaskActive } from '@/utils/taskStatus';
 import type { TaskRequirementPool } from '@/features/tasks/task-pool';
 import type {
   NormalizedTraderRequirement,
@@ -56,6 +60,17 @@ type KnownTraderRequirement = Exclude<NormalizedTraderRequirement, { requirement
 type StatusLists = Array<string[] | undefined>;
 type KnownOtherRequirement = Exclude<TaskOtherRequirement, { type: 'unknown' }>;
 const TERMINAL_BLOCKERS = new Set<TaskBlocker['type']>(['complete', 'failed']);
+// Blockers that updating level, trader loyalty or completed tasks in the tracker can clear.
+const PROGRESS_LAG_BLOCKERS = new Set<TaskBlocker['type']>([
+  'player_level',
+  'trader_level',
+  'trader_reputation',
+  'prerequisite',
+]);
+/** A trader unlock counts only when an unlock quest, not a story objective, gates it. */
+const isProgressLagBlocker = (blocker: TaskBlocker) =>
+  PROGRESS_LAG_BLOCKERS.has(blocker.type) ||
+  (blocker.type === 'trader_unlock' && Boolean(blocker.taskId));
 // Gates the tracker cannot observe; the user confirms them with Mark available.
 const CONFIRMATION_BLOCKERS = new Set<TaskBlocker['type']>([
   'dialogue',
@@ -279,6 +294,10 @@ export const useTaskRequirements = (task: () => Task) => {
   const blocking = computed(() =>
     blockers.value.filter((blocker) => !TERMINAL_BLOCKERS.has(blocker.type)).flatMap(rowsForBlocker)
   );
+  /** Available only through a recorded in-game start; tracker progress has not caught up. */
+  const startedWithUnmetRequirements = computed(
+    () => isTaskActive(completions.value[task().id]) && blockers.value.some(isProgressLagBlocker)
+  );
   const levelSummary = (): TaskRequirementRow[] => {
     const required = task().minPlayerLevel ?? 0;
     if (required <= 0) return [];
@@ -461,5 +480,5 @@ export const useTaskRequirements = (task: () => Task) => {
       ];
     });
   };
-  return { blocking, summary, groupTraderRows };
+  return { blocking, summary, groupTraderRows, startedWithUnmetRequirements };
 };

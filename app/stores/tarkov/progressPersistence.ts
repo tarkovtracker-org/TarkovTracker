@@ -19,8 +19,8 @@ import { logger } from '@/utils/logger';
 import {
   isProgressPayloadTooLarge,
   PROGRESS_SYNC_INTERRUPTED as SPLIT_SYNC_INTERRUPTED,
-} from '@/utils/progressPayload';
-import { reportProgressPayload } from '@/utils/progressPayloadDiagnostics';
+  reportProgressPayload,
+} from '@/utils/progressPayloadDiagnostics';
 import { isRecord, sanitizeTarkovUid } from '@/utils/progressSanitizers';
 import type { UserProgressData, UserState } from '@/stores/progressState';
 type SupabaseError = { code?: string; message: string };

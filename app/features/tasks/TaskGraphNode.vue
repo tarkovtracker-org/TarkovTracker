@@ -1,6 +1,6 @@
 <script setup lang="ts">
   import { Handle, Position } from '@vue-flow/core';
-  import type { TaskNodeData, TaskNodeStatus } from '@/composables/useTaskGraphData';
+  import type { TaskNodeData, TaskNodeStatus } from '@/features/tasks/composables/useTaskGraphData';
   const props = defineProps<{
     data: TaskNodeData;
   }>();

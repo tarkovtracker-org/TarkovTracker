@@ -23,31 +23,30 @@ const OBJECTIVE_TYPE_PREFIXES: Array<{ prefix: string; type: string }> = [
   { prefix: 'eat', type: 'useItem' },
   { prefix: 'use', type: 'useItem' },
 ];
+/** Quest-item variants of the item types, used when the objective carries a quest item. */
+const QUEST_ITEM_OBJECTIVE_TYPES: Readonly<Record<string, string>> = {
+  findItem: 'findQuestItem',
+  giveItem: 'giveQuestItem',
+  plantItem: 'plantQuestItem',
+};
+const isNonEmptyString = (value: unknown): boolean =>
+  typeof value === 'string' && value.trim().length > 0;
+const isFiniteNumber = (value: unknown): boolean =>
+  typeof value === 'number' && Number.isFinite(value);
+const hasFinitePosition = (position: unknown): boolean =>
+  isPlainObject(position) && [position.x, position.y, position.z].every(isFiniteNumber);
 /**
  * Check if a marker item has valid properties.
  * Valid if it has a non-empty id, type, or position with x/y/z coordinates.
  */
 function hasValidMarkerItem(entry: Record<string, unknown>): boolean {
-  if (!isPlainObject(entry.markerItem)) return false;
   const markerItem = entry.markerItem;
-  // Check for valid id (non-empty string)
-  const markerId = markerItem.id;
-  if (typeof markerId === 'string' && markerId.trim().length > 0) return true;
-  // Check for valid type (non-empty string)
-  const markerType = markerItem.type;
-  if (typeof markerType === 'string' && markerType.trim().length > 0) return true;
-  // Check for valid position (object with finite numeric x, y, z)
-  const position = markerItem.position;
-  if (isPlainObject(position)) {
-    const x = position.x;
-    const y = position.y;
-    const z = position.z;
-    const hasValidX = typeof x === 'number' && Number.isFinite(x);
-    const hasValidY = typeof y === 'number' && Number.isFinite(y);
-    const hasValidZ = typeof z === 'number' && Number.isFinite(z);
-    if (hasValidX && hasValidY && hasValidZ) return true;
-  }
-  return false;
+  if (!isPlainObject(markerItem)) return false;
+  return (
+    isNonEmptyString(markerItem.id) ||
+    isNonEmptyString(markerItem.type) ||
+    hasFinitePosition(markerItem.position)
+  );
 }
 /**
  * Infer whether an objective requires found-in-raid items.
@@ -59,6 +58,14 @@ export function inferFoundInRaid(description: string, entry: Record<string, unkn
   }
   return description.toLowerCase().includes('found in raid');
 }
+const withQuestItemVariant = (type: string, entry: Record<string, unknown>): string =>
+  (isPlainObject(entry.questItem) && QUEST_ITEM_OBJECTIVE_TYPES[type]) || type;
+const inferTypeFromDescription = (entry: Record<string, unknown>): string | undefined => {
+  const description = typeof entry.description === 'string' ? entry.description.trim() : '';
+  const lower = description.toLowerCase();
+  const match = OBJECTIVE_TYPE_PREFIXES.find(({ prefix }) => lower.startsWith(prefix));
+  return match ? withQuestItemVariant(match.type, entry) : undefined;
+};
 /**
  * Infer the objective type from entry properties and description.
  *
@@ -69,33 +76,13 @@ export function inferFoundInRaid(description: string, entry: Record<string, unkn
  * 4. Undefined if no inference possible
  */
 export function inferObjectiveType(entry: Record<string, unknown>): string | undefined {
-  // Return explicit type if already set
   if (typeof entry.type === 'string' && entry.type.length > 0) {
     return entry.type;
   }
-  // Check for valid marker item
   if (hasValidMarkerItem(entry)) {
     return 'mark';
   }
-  // Infer from description
-  const description = typeof entry.description === 'string' ? entry.description.trim() : '';
-  const lower = description.toLowerCase();
-  for (const { prefix, type } of OBJECTIVE_TYPE_PREFIXES) {
-    if (lower.startsWith(prefix)) {
-      // Adjust type for quest item variants
-      if (type === 'plantItem' && isPlainObject(entry.questItem)) {
-        return 'plantQuestItem';
-      }
-      if (type === 'giveItem' && isPlainObject(entry.questItem)) {
-        return 'giveQuestItem';
-      }
-      if (type === 'findItem' && isPlainObject(entry.questItem)) {
-        return 'findQuestItem';
-      }
-      return type;
-    }
-  }
-  return undefined;
+  return inferTypeFromDescription(entry);
 }
 /**
  * Normalize an objective entry with inferred type and foundInRaid.

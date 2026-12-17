@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getBossPins, resolveMergedBossSpawns } from '@/features/maps/utils/bossSpawnLocations';
+import { getBossPins, resolveMergedBossSpawns } from '@/utils/maps/bossSpawnLocations';
 describe('boss spawn map locations', () => {
   it('keeps shared spawn entries under one real pin and skips disabled or unmapped areas', () => {
     const position = { x: 10, y: 20, z: 30 };

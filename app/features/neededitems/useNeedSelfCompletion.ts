@@ -1,7 +1,7 @@
 import { isTaskSuccessful } from '@/composables/useTaskState';
 import { useMetadataStore } from '@/stores/useMetadata';
 import { useProgressStore } from '@/stores/useProgress';
-import { isHandoverObjective } from '@/utils/taskObjectiveProgress';
+import { isHandoverObjective } from '@/utils/tasks/progress';
 import type { NeededItemHideoutModule, NeededItemTaskObjective } from '@/types/tarkov';
 type Need = NeededItemTaskObjective | NeededItemHideoutModule;
 /**

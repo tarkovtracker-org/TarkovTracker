@@ -60,6 +60,11 @@ describe('DrawerItem', () => {
       );
     }
   );
+  it('prefetches settings on interaction and leaves other routes on the Nuxt default', () => {
+    expect(mountSettingsDrawerItem().get('a').attributes('prefetch-on')).toBe('interaction');
+    const tasks = mountSettingsDrawerItem({ to: '/tasks' });
+    expect(tasks.get('a').attributes('prefetch-on')).toBeUndefined();
+  });
   it('does not mark settings active outside the settings route group', () => {
     routeState.path = '/tasks';
     const wrapper = mountSettingsDrawerItem();

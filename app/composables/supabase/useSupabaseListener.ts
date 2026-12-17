@@ -6,8 +6,9 @@ import {
   logChannelSubscribeFailure,
   removeOwnedChannel,
   type OwnedRealtimeChannel,
-} from '@/utils/realtimeChannel';
-import { isRealtimeSuspended, subscribeRealtimeChannel } from '@/utils/realtimeVisibility';
+  isRealtimeSuspended,
+  subscribeRealtimeChannel,
+} from '@/utils/realtime/channel';
 import { clearStaleState, resetStore, safePatchStore } from '@/utils/storeHelpers';
 import type { RemoteStateMerge, WithRemoteSnapshot } from '@/utils/pendingState';
 import type { PostgrestError, RealtimePostgresChangesPayload } from '@supabase/supabase-js';
@@ -68,6 +69,10 @@ const registerComponentCleanup = (scope: ListenerScope | undefined, cleanup: () 
     onUnmounted(cleanup);
   }
 };
+/** The row a realtime change leaves behind; a delete leaves none. */
+const realtimeRow = <TData>(
+  payload: RealtimePostgresChangesPayload<Record<string, unknown>>
+): TData | null => (payload.eventType === 'DELETE' ? null : (payload.new as TData));
 const isAbortError = (error: unknown): boolean => {
   if (error instanceof Error && error.name === 'AbortError') {
     return true;
@@ -246,6 +251,33 @@ export function useSupabaseListener<
       version === cleanupVersion ? fetchData(reconnecting, reconcile, notify) : Promise.resolve();
     return syncController?.withSnapshot ? syncController.withSnapshot(read) : read();
   };
+  /** A realtime row is newer than any read still in flight, so that read must not apply. */
+  const supersedeActiveFetch = () => {
+    latestFetchVersion += 1;
+    activeFetchController?.abort();
+  };
+  /** Applies a realtime row unless it would replace local edits still waiting for upload. */
+  const applyRealtimeChange = (
+    payload: RealtimePostgresChangesPayload<Record<string, unknown>>
+  ) => {
+    const reconcile = captureRemoteMerge();
+    if (!reconcile && syncController?.hasPendingChanges?.()) {
+      hasInitiallyLoaded.value = true;
+      return;
+    }
+    applyFetchedData(reconcileData(realtimeRow<TData>(payload), reconcile));
+    hasInitiallyLoaded.value = true;
+    loadError.value = null;
+  };
+  /** Resumes sync once Vue has settled the latest realtime update of a live subscription. */
+  const scheduleSyncResume = (subscriptionVersion: number) => {
+    if (subscriptionVersion !== cleanupVersion) return;
+    if (pendingSyncResumeTimeout) clearTimeout(pendingSyncResumeTimeout);
+    pendingSyncResumeTimeout = setTimeout(() => {
+      pendingSyncResumeTimeout = null;
+      if (subscriptionVersion === cleanupVersion) syncController?.resume();
+    }, VUE_REACTIVITY_SETTLE_MS);
+  };
   const listenerTopic = (currentFilter: string) => `public:${table}:${currentFilter}`;
   const createSubscription = () => {
     const currentFilter = getFilterValue();
@@ -265,28 +297,13 @@ export function useSupabaseListener<
       },
       (payload: RealtimePostgresChangesPayload<Record<string, unknown>>) => {
         if (subscriptionVersion !== cleanupVersion) return;
-        latestFetchVersion += 1;
-        activeFetchController?.abort();
+        supersedeActiveFetch();
         syncController?.pause();
         try {
-          if (subscriptionVersion !== cleanupVersion) return;
-          const reconcile = syncController?.captureRemoteMerge?.();
-          if (!reconcile && syncController?.hasPendingChanges?.()) {
-            hasInitiallyLoaded.value = true;
-            return;
-          }
-          const data = payload.eventType === 'DELETE' ? null : (payload.new as TData);
-          applyFetchedData(reconcileData(data, reconcile));
-          hasInitiallyLoaded.value = true;
-          loadError.value = null;
+          // Pausing can dispose this listener, which must then drop the row.
+          if (subscriptionVersion === cleanupVersion) applyRealtimeChange(payload);
         } finally {
-          if (subscriptionVersion === cleanupVersion) {
-            if (pendingSyncResumeTimeout) clearTimeout(pendingSyncResumeTimeout);
-            pendingSyncResumeTimeout = setTimeout(() => {
-              pendingSyncResumeTimeout = null;
-              if (subscriptionVersion === cleanupVersion) syncController?.resume();
-            }, VUE_REACTIVITY_SETTLE_MS);
-          }
+          scheduleSyncResume(subscriptionVersion);
         }
       }
     );

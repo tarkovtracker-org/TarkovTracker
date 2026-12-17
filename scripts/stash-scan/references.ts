@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import sharp from 'sharp';
-import { addCatalogIcon, type IconIndex } from '@/utils/stashScan/core/matcher';
+import { addCatalogIcon, type IconIndex } from '@tarkovtracker/rateye-ts';
 import type { ScanItem } from '@/utils/stashScan/types';
 /** Curated supplements retain the upstream template as well. Provenance: references/README.md. */
 const references = new Map([

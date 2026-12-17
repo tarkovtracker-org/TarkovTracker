@@ -290,6 +290,40 @@ describe('ProfileStorylineTab', () => {
     expect(wrapper.emitted('toggleChapter')).toEqual([['chapter-1']]);
     wrapper.unmount();
   });
+  it('fills each chapter bar by its main objective progress', async () => {
+    const chapter = requireDefined(cloneTestChapters()[0], 'Expected first chapter');
+    const variant = (
+      id: string,
+      complete: boolean,
+      mainObjectiveCompleted: number,
+      mainObjectiveTotal: number
+    ) => ({ ...chapter, id, complete, mainObjectiveCompleted, mainObjectiveTotal });
+    normalizedChapters.value = [
+      variant('complete', true, 1, 1),
+      variant('partial', false, 1, 3),
+      variant('untouched', false, 0, 2),
+      variant('no-main-complete', true, 0, 0),
+      variant('no-main-open', false, 0, 0),
+      variant('no-main-progress', false, 2, 0),
+    ];
+    const wrapper = await createWrapper(true);
+    const bars = wrapper.findAll('.grid > .space-y-2 > div:last-child > div');
+    expect(bars.map((bar) => [bar.classes().at(-1), bar.attributes('style')])).toEqual([
+      ['bg-success-500/70', 'width: 100%;'],
+      ['bg-primary-500/70', 'width: 33.33333333333333%;'],
+      ['bg-surface-700', 'width: 0%;'],
+      ['bg-success-500/70', 'width: 100%;'],
+      ['bg-surface-700', 'width: 0%;'],
+      ['bg-primary-500/70', 'width: 0%;'],
+    ]);
+    wrapper.unmount();
+  });
+  it('replaces the chapter grid with an alert when there are no chapters', async () => {
+    normalizedChapters.value = [];
+    const wrapper = await createWrapper(false);
+    expect(wrapper.find('.grid').exists()).toBe(false);
+    wrapper.unmount();
+  });
 });
 it('reads the isolated chapter catalog supplied by the profile', async () => {
   const wrapper = await createWrapper(false);

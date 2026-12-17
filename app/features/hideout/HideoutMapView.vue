@@ -53,7 +53,11 @@
 <script setup lang="ts">
   import HideoutCard from '@/features/hideout/HideoutCard.vue';
   import HideoutMapCanvas from '@/features/hideout/HideoutMapCanvas.vue';
-  import { AREA_LABELS, type HideoutArea } from '@/features/hideout/hideoutMapLayout';
+  import {
+    AREA_LABELS,
+    findStationArea,
+    type HideoutArea,
+  } from '@/features/hideout/hideoutMapLayout';
   import HideoutUpgradeDirectory from '@/features/hideout/HideoutUpgradeDirectory.vue';
   import {
     STATE_LABELS,
@@ -84,8 +88,7 @@
     canvas.value?.focusArea(next);
   }
   async function openStation(id: string) {
-    if (area.value)
-      area.value = entries.value.find((entry) => entry.station.id === id)?.pin?.area ?? null;
+    if (area.value) area.value = findStationArea(entries.value, id);
     stationId.value = id;
     canvas.value?.focusStation(id);
     await nextTick();

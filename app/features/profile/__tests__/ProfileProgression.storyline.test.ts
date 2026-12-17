@@ -95,7 +95,7 @@ vi.mock('@/stores/useTarkov', () => ({
     getTarkovUid: () => null,
   }),
 }));
-vi.mock('@/composables/useProfileTaskMetadata', () => ({
+vi.mock('@/features/profile/useProfileTaskMetadata', () => ({
   useProfileTaskMetadata: (mode: Ref<string>, language: Ref<string>) => {
     profileMetadataScopes(mode, language);
     return {
@@ -150,10 +150,12 @@ vi.mock('@/utils/formatters', () => ({
   },
   useLocaleNumberFormatter: () => (n: number) => String(n),
 }));
-vi.mock('@/utils/tarkovDevProfileUrl', () => ({
+vi.mock('@/utils/tarkovDevProfileSource', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/utils/tarkovDevProfileSource')>()),
   buildTarkovDevProfileUrl: () => undefined,
 }));
-vi.mock('@/utils/taskTypeFilters', () => ({
+vi.mock('@/utils/taskTypeFilters', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/utils/taskTypeFilters')>()),
   filterTasksByTypeSettings: (tasks: Task[]) => tasks,
 }));
 vi.mock('@tarkovtracker/progress-contracts/progressInvalidation', () => ({
@@ -304,6 +306,59 @@ describe('ProfileProgression storyline chapter toggle', () => {
       `/api/profile/${userId}/pve`,
       `/api/profile/${userId}/pvp`,
     ]);
+    wrapper.unmount();
+  });
+  it('ignores shared profile responses that a newer mode switch replaced', async () => {
+    const userId = '11111111-1111-4111-8111-111111111111';
+    routeState.params = { userId, mode: 'pvp' };
+    const publicModes = ['pvp', 'pve'];
+    let rejectStale: (reason: unknown) => void = () => {};
+    let resolveLatest: (value: unknown) => void = () => {};
+    sharedProfileFetch
+      .mockResolvedValueOnce({ data: createProgressData(), mode: 'pvp', publicModes })
+      .mockReturnValueOnce(new Promise((_, reject) => (rejectStale = reject)))
+      .mockReturnValueOnce(new Promise((resolve) => (resolveLatest = resolve)));
+    const wrapper = await createWrapper();
+    await flushPromises();
+    await wrapper.get('button[data-profile-mode="pve"]').trigger('click');
+    await flushPromises();
+    await wrapper.get('button[data-profile-mode="pvp"]').trigger('click');
+    await flushPromises();
+    resolveLatest({
+      data: createProgressData({ displayName: 'Latest' }),
+      mode: 'pvp',
+      publicModes,
+    });
+    await flushPromises();
+    rejectStale({ statusCode: 503 });
+    await flushPromises();
+    expect(sharedProfileFetch.mock.calls.map(([url]) => url)).toEqual([
+      `/api/profile/${userId}/pvp`,
+      `/api/profile/${userId}/pve`,
+      `/api/profile/${userId}/pvp`,
+    ]);
+    expect(wrapper.text()).toContain('Latest');
+    expect(wrapper.find('[data-testid="tabs"]').exists()).toBe(true);
+    wrapper.unmount();
+  });
+  it('renders no tab panel while a shared profile cannot be shown', async () => {
+    routeState.params = { userId: '11111111-1111-4111-8111-111111111111', mode: 'pvp' };
+    sharedProfileFetch.mockRejectedValueOnce({ statusCode: 404 });
+    const wrapper = await createWrapper();
+    await flushPromises();
+    expect(wrapper.find('[data-testid="tabs"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="overview-tab"]').exists()).toBe(false);
+    expect(wrapper.findComponent({ name: 'ProfileAchievementsTab' }).exists()).toBe(false);
+    wrapper.unmount();
+  });
+  it('shows the achievements panel for any tab index after the storyline', async () => {
+    const wrapper = await createWrapper();
+    await flushPromises();
+    expect(wrapper.find('[data-testid="overview-tab"]').exists()).toBe(true);
+    wrapper.getComponent({ name: 'ProfileTabs' }).vm.$emit('update:model-value', '9');
+    await flushPromises();
+    expect(wrapper.find('[data-testid="overview-tab"]').exists()).toBe(false);
+    expect(wrapper.findComponent({ name: 'ProfileAchievementsTab' }).exists()).toBe(true);
     wrapper.unmount();
   });
   it('lets a visitor try another mode when their initial private link returns a 404', async () => {

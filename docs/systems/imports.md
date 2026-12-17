@@ -40,7 +40,7 @@ TarkovMonitor.
 Needed Items → Import items from a screenshot reads one PNG, JPEG, or WebP on the device. Players
 drop, paste (Ctrl+V or the clipboard button) or choose the image, check the detected items, then
 pick how to save them. A dedicated worker decodes bounded pixels, detects grid regions, and
-matches the MIT-licensed Cultist Circle recognition features against static, hashed catalog shards. Screenshots,
+calls RatEye-TS to match item artwork and short names against static, hashed catalog shards. Screenshots,
 pixel features, and corrections are neither uploaded nor persisted. The save contains
 reviewed requirement counts, an image fingerprint, and an idempotency key.
 
@@ -180,7 +180,8 @@ It never silently substitutes the store for a caller-supplied detached snapshot.
 ### Files and validation
 
 - `app/features/stash-import/` — review, selection, preview, and save adapter.
-- `app/workers/stashScan.worker.ts`, `app/utils/stashScan/` — local decoding and recognition.
+- `app/workers/stashScan.worker.ts`, `app/utils/stashScan/` — local decoding, catalog loading, and worker integration.
+- [RatEye-TS](https://github.com/tarkovtracker-org/RatEye-TS/tree/v0.1.0) — browser recognition for grids, items, FIR badges, and stack counts.
 - `scripts/stash-scan/build-index.ts`, `public/stash-scan/` — offline catalog build and assets.
 - `supabase/migrations/20261115033731_commit_stash_item_import.sql` — atomic save and receipts.
 - `supabase/tests/database/stash_item_import.test.sql` and
@@ -217,6 +218,36 @@ uses the real catalog shards to match and count the five documents at their dete
 It also checks current meds matching, the old-reference skip regression, flash-drive ambiguity,
 and scaled/JPEG copies. The PNG is a calibration fixture, not held-out accuracy evidence. The
 checked-in original is never recompressed by the test.
+
+### Recognition comparison with native RatEye
+
+TarkovTracker keeps the same review and persistence workflow with RatEye-TS. The checked-in
+screenshot tests exercise the released package. Native RatEye uses OpenCV inventory and
+template processing, can use the cursor and hover geometry for single-item scans, and can
+verify an exact catalog short name with Tesseract. RatEye-TS finds grid regions across the
+frame and compares artwork and rendered label features against catalog templates. It reports
+candidate rankings, Found in Raid (FIR) evidence, and stack counts for review. The two engines
+have different geometry, identity, and abstention rules. Report a capability as unsupported
+when the tested native revision cannot produce it.
+
+Compare pinned engine revisions on the same captures with a frozen catalog and template
+bundle for each engine. Run whole-frame detection separately from identity recognition on
+supplied rectangles. Label item IDs, bounds, empty cells, visible FIR badges, and rendered
+stack counts. Include ambiguous artwork, rotated icons, wishlist and hover tints, raised and
+obscured badges, different scales and languages, and JPEG compression. Keep captures and
+labels local and share aggregate results by category. Reserve a set of entire captures for
+held-out evaluation so crops of one screenshot cannot enter both calibration and evaluation.
+
+For every revision, report matched-region precision and recall, exact top-1 ID among
+auto-accepted items, top-5 recall, the wrong auto-accept rate and review rate, separate FIR
+precision and recall on visible badges, and exact stack-count accuracy and abstentions.
+Report sample counts and p50 and p95 cold and warm browser timings on the same machine.
+Start with exact-label verification on the ambiguous-item cases where native RatEye resolves
+the correct item. Adopt a candidate only when held-out exact-ID accuracy improves at the
+same or lower wrong auto-accept rate, the known ambiguous controls still prompt review, and
+FIR false positives, stack-count errors, and p95 browser time stay within the baseline noise
+measured on repeated runs. Consider rotated or tinted template changes using the same
+protocol when the category breakdown shows a remaining gap.
 
 ### Rollout and rollback
 
@@ -310,12 +341,12 @@ through the Nitro proxy `/api/tarkov-dev/profile`, which layers cost and abuse c
 - `app/server/api/tarkov-dev/profile.get.ts` — proxy: limits, Turnstile, cache, freshness gate
 - `app/server/utils/turnstile.ts` — siteverify wrapper (fail-open on availability errors)
 - `app/utils/tarkovDevProfileSource.ts`, `app/utils/tarkovDevProfileParser.ts` — URL resolution and
-  payload parsing (`updatedAt`)
-- `app/composables/useTarkovDevImport.ts` — client flow, cooldown check, error-code mapping,
+  profile link generation, payload parsing (`updatedAt`), and localStorage cooldown bookkeeping
+- `app/features/settings/useTarkovDevImport.ts` — client flow, cooldown check, error-code mapping,
   automatic `fresh=1` retry after a stale rejection
 - `app/composables/useTurnstile.ts`, `app/utils/turnstileKeys.ts` — widget lifecycle + test keys
-- `app/utils/tarkovDevImportCooldown.ts` — localStorage cooldown bookkeeping
-- `app/features/settings/DataManagementCard.vue` — import UI, snapshot age, cooldown countdown
+- `app/features/settings/TarkovDevImportCard.vue` — import UI, snapshot age, cooldown countdown,
+  rendered by `app/features/settings/DataManagementCard.vue`
 - `docs/rate-limiting.md` — limiter ownership for this route
 
 ### Invariants
@@ -458,7 +489,7 @@ four-character suffix. Switching accounts resets version and data selection to t
 
 ### EFT log import resource budgets
 
-`app/utils/eftLogImportBudget.ts` caps a selection at 1 GiB supported input, 1 GiB actual expanded bytes, 100,000 evidence items, 16 Mi UTF-16 evidence characters, 8,192 files and archive entries, and 1 Mi UTF-16 characters in aggregate names. Count ignored entries and duplicate events and mode signals before retention. For loose-file selections, finish each session before reading the next, then reclaim evidence slots by keeping only mode transitions after combining all of its log channels. Keep the original source order for review. Archive and mixed selections retain the existing shared evidence accounting because later archive entries can add context to any session. Charge expanded bytes before decoding and copy retained strings to release decoded batches.
+`app/utils/eft-logs/sources.ts` caps a selection at 1 GiB supported input, 1 GiB actual expanded bytes, 100,000 evidence items, 16 Mi UTF-16 evidence characters, 8,192 files and archive entries, and 1 Mi UTF-16 characters in aggregate names. Count ignored entries and duplicate events and mode signals before retention. For loose-file selections, finish each session before reading the next, then reclaim evidence slots by keeping only mode transitions after combining all of its log channels. Keep the original source order for review. Archive and mixed selections retain the existing shared evidence accounting because later archive entries can add context to any session. Charge expanded bytes before decoding and copy retained strings to release decoded batches.
 
 Filesystem reads and decoded batches are 256 KiB, with 1 KiB compressed inflation slices and an independent 8 Mi-character unfinished-record ceiling. Yield after expanded batches and check cancellation between slices. Ignore unsupported entries without inflating them. An exceeded budget aborts the whole selection without a partial preview or progress write. Retry with fewer sessions or only relevant files.
 

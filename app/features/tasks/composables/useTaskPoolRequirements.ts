@@ -10,13 +10,12 @@ import { useMetadataStore } from '@/stores/useMetadata';
 import { useProgressStore } from '@/stores/useProgress';
 import { useTarkovStore } from '@/stores/useTarkov';
 import { isAvailabilityConfirmed } from '@/utils/taskAvailabilityConfirmation';
-import { otherRequirementsSignature } from '@/utils/taskOtherRequirements';
+import { otherRequirementsSignature } from '@/utils/tasks/requirements';
 import type { TaskRequirementRow } from '@/features/tasks/composables/useTaskRequirements';
 import type { TaskBlocker } from '@/stores/taskAvailability';
 import type { Task, TaskCounterDerivation, TaskOtherRequirement } from '@/types/tarkov';
 type VariableRequirement = Extract<TaskOtherRequirement, { type: 'globalVariable' }>;
-export const useTaskPoolRequirements = (task: () => Task) => {
-  const { t } = useI18n({ useScope: 'global' });
+export const useTaskPoolContext = (currentTaskId: () => string) => {
   const metadata = useMetadataStore();
   const progress = useProgressStore();
   const tarkov = useTarkovStore();
@@ -31,13 +30,18 @@ export const useTaskPoolRequirements = (task: () => Task) => {
   };
   const context: PoolTaskContext = {
     get currentTaskId() {
-      return task().id;
+      return currentTaskId();
     },
     taskById: (id) => metadata.getTaskById(id),
     completion: (id) => data.value.taskCompletions?.[id],
     available: (id) => evaluation(id)?.available ?? progress.unlockedTasks?.[id]?.self === true,
     unavailable,
   };
+  return { context, data, metadata };
+};
+export const useTaskPoolRequirements = (task: () => Task) => {
+  const { t } = useI18n({ useScope: 'global' });
+  const { context, data, metadata } = useTaskPoolContext(() => task().id);
   const confirmed = () =>
     isAvailabilityConfirmed(
       data.value.taskAvailability?.[task().id],

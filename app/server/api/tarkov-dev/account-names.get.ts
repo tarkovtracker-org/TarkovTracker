@@ -16,6 +16,7 @@ import {
   writeSharedCache,
   type SharedCacheHandle,
 } from '@/server/utils/sharedEdgeStore';
+import { logSharedStoreFailure } from '@/server/utils/sharedStoreFailureLogger';
 import { TARKOVTRACKER_USER_AGENT } from '@/server/utils/userAgent';
 import { GAME_MODES, type GameMode } from '@/utils/constants';
 import { buildTarkovDevProfileSource } from '@/utils/tarkovDevProfileSource';
@@ -55,13 +56,7 @@ function isCachedName(value: unknown): value is CachedName {
   const nickname = (value as CachedName).nickname;
   return nickname === null || typeof nickname === 'string';
 }
-function logStoreFailure({ action, error, key }: { action: string; error: unknown; key: string }) {
-  logger.warn('Account name cache operation failed', {
-    action,
-    error: error instanceof Error ? error.message : String(error),
-    key,
-  });
-}
+const logStoreFailure = logSharedStoreFailure(logger, 'Account name cache operation failed');
 function createRateLimitError(event: H3Event, resetAt: number | null, windowMs: number) {
   const retryAfterSeconds = Math.max(
     1,

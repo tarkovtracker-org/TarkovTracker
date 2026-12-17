@@ -14,6 +14,7 @@ import {
   fullJobs,
 } from '../ci/validation-plan.mjs';
 import { queueRequiresPreview } from '../preview/merge-queue.mjs';
+import { initFixtureGit } from './helpers/git-fixture.mjs';
 const base = 'a'.repeat(40);
 const head = 'b'.repeat(40);
 const repo = { owner: 'example', repo: 'repo' };
@@ -258,7 +259,7 @@ test('a divergent current-base lock update cannot create a CI/controller profile
     };
   };
   try {
-    git('init', '-q', '-b', 'main');
+    initFixtureGit(git, '-q', '-b', 'main');
     git('config', 'user.name', 'Fixture');
     git('config', 'user.email', 'fixture@example.invalid');
     const original = ranged('3.9.9');

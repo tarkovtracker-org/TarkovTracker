@@ -31,7 +31,7 @@ filter. Its chips, status counts and search respect that selection. Changing gam
 opening a task link clears the selection. By trader shows one trader at a time in a compact
 picker. Each trader's badge counts matching tasks for the current status and team. If the
 selected trader has no matches, the picker selects the first trader with matches. Graph uses
-the same picker with all statuses.
+the same picker with all statuses in its By trader scope once the graph is open.
 
 `/traders` shows personal loyalty, reputation, the next tier and available reputation rewards
 from any trader. The preview buttons inspect tier requirements without editing standing.
@@ -61,11 +61,16 @@ page header (`app/features/tasks/TaskViewTabs.vue`) switch views and carry the s
 including a search still being debounced into the URL; sort, trader and map come back from
 preferences, and so does status everywhere except Graph, which always shows every status without
 overwriting the saved one. Graph also drops the sort control, since its layout follows dependencies.
-The Graph canvas needs the `lg` breakpoint (1024px). Below it the Graph tab stays in the header with a
-monitor icon and a screen-reader note. The narrow `/tasks/graph` route hides the mounted toolbar
-and replaces the canvas with an explanation that links to Traders (selected trader, saved status,
-sort mode, sort direction and search carried in the URL). Below `sm` the tabs hide their primary
-icons while Graph keeps its monitor hint. Labels can wrap within a tab. The sidebar highlights
+The By trader graph canvas needs the `lg` breakpoint (1024px). On narrower screens its scope
+shows a link to Traders carrying the selected trader, saved status, sort and search. The Kappa path
+(`/tasks/graph?goal=kappa`) works at any width. It uses the active mode and personal progress,
+not the selected trader or list filters. It separates known Collector completion prerequisites from
+Kappa catalog tags, organizes tasks by their in-game trader sections, and links to the full task
+details. Task-count gates show their source thresholds. Tracked progress requires a counter
+definition; when pool metadata exists, it must be verified and have complete coverage. The group
+label is not a loyalty requirement, and the task totals aren't a minimum required for earning
+loyalty. Below `sm` the tabs hide their primary icons; Graph keeps its monitor hint and
+screen-reader note below `lg`. Labels can wrap within a tab. The sidebar highlights
 Tasks on List, By trader and Graph, Traders on the trader hub, and Maps for `/tasks/maps`
 (`DrawerLinks.vue` and `navigation.ts`).
 Off the Maps view, a quest card's map badge links to `/tasks/maps` with that map and the quest
@@ -236,7 +241,7 @@ Source, attribution, and reproducible updates are documented in
 
 ### Server-side start requirements
 
-`app/utils/taskOtherRequirements.ts` preserves published start gates. `app/stores/taskServerGates.ts`
+`app/utils/tasks/requirements.ts` preserves published start gates. `app/stores/taskServerGates.ts`
 evaluates global-variable comparisons literally, separately from quest edges. Missing or malformed
 values stay unknown, including for `== 0`. Unknown gates stay locked and share explanations
 across cards and recommendations. Finish/fail conditions do not become start gates.
@@ -291,7 +296,7 @@ task-ID ties follow PostgreSQL C/code-point order. Standalone imports sanitize a
 
 ### Trader, story and prestige gates
 
-`app/utils/taskRequirements.ts` normalizes trader loyalty and reputation comparisons. Apply
+`app/utils/tasks/requirements.ts` normalizes trader loyalty and reputation comparisons. Apply
 declared operators literally and default a missing legacy operator to `>=`. Preserve upstream
 type and record unknown diagnostics for malformed explicit task, trader or prestige gates.
 Only absent optional inputs omit a gate. Overlay and localized patches retain original IDs
@@ -362,7 +367,9 @@ revoke an existing build or change the public response contract.
 
 The Available view lists unfinished quests the player can work on. EFT starts and integrations
 can record acceptance for API consumers. The tracker uses the same Available view and Complete
-action for quests with or without a recorded start. Completion, failure and a neutral reset clear
+action for quests with or without a recorded start. When only a recorded start makes a quest
+available, its requirements section says so, because the tracker's level, loyalty or task progress
+is behind the game. Completion, failure and a neutral reset clear
 acceptance. Undo restores prior acceptance, including unknown acceptance and alternatives
 affected by completion.
 
@@ -371,7 +378,7 @@ put blockers first and group equivalent trader gates. Show story routes as indep
 alternatives. Time-gate notes display finite positive upstream min/max delay for unfinished
 tasks, with no countdown or effect on sorting, availability, or Mark available.
 
-`app/utils/taskSorter.ts` progression sorts available, single numeric gate by distance,
+`app/utils/tasks/sort.ts` progression sorts available, single numeric gate by distance,
 quest-chain gate, multiple gates, completed, terminal-blocked and unknown. All-users views use
 the best visible rank. Trader sorting uses trader/loyalty/readiness then stable name/ID.
 Pinned partitions, map/status groups and Kappa chains stay intact. Partial-rank chains take
@@ -581,7 +588,7 @@ The transparent same-size dot or zone owns hover, click and stacked hit-testing.
 above its zone and below extract pins. Distant-floor chips fade and regain contrast on hover.
 Zone outlines appear at two chip widths/heights or on hover at any size.
 
-`app/features/maps/utils/objectiveColors.ts` owns category, quest and objective-type colors,
+`app/utils/maps/objectiveColors.ts` owns category, quest and objective-type colors,
 color-blind-safe palettes and overrides. Stable automatic colors use pre-hide `mapTaskIds`.
 Hiding, show-only and manual overrides cannot recolor other quests. Changing the eligible
 set may reassign colors. Category rows still filter in other color modes. Glyphs always identify
@@ -656,14 +663,60 @@ the popup without moving the map. A pinned popup can pan the map to fit.
 - `app/features/maps/composables/useMapRequiredItems.ts` — selected-map item/key aggregation.
 - `app/features/tasks/task-objective-equipment.ts` — canonical bring-mode equipment extraction.
 - `app/pages/tasks.vue` — passes filtered tasks and shared visibility into the map components.
-- `app/features/maps/utils/mapTaskVisibility.ts` — hidden-quest helpers and popup action type.
+- `app/utils/maps/mapTaskVisibility.ts` — hidden-quest helpers and popup action type.
 - `app/features/maps/MapTaskVisibilityPanel.vue` and `app/features/tasks/TaskMapVisibilityToggles.vue`
   — hide / "show only" controls above the map and on task cards (via `mapTaskVisibilityKey`).
-- `app/features/maps/utils/objectiveColors.ts`, `app/features/maps/MapObjectiveColorControls.vue`,
+- `app/utils/maps/objectiveColors.ts`, `app/features/maps/MapObjectiveColorControls.vue`,
   `app/features/maps/MapQuestLegend.vue` and `app/features/maps/composables/useMapTaskHighlight.ts` — objective color modes, quest colors and quest highlight.
 - `app/features/tasks/MapHiddenTasksSection.vue` — collapsed list section for hidden map quests.
 
 ## Task list and Needed Items
+
+### Storyline map layer
+
+**Map options → Layers → Show storyline objectives** starts enabled. This toggle is shared by
+inline and fullscreen maps. It hides only storyline markers. The count stays visible when the
+layer is off and counts each objective once across alternate spawns. Search matches chapter or
+objective text.
+
+The existing task status tabs select one view at a time. A fresh profile starts on Available.
+Search temporarily selects All unless the player selects a tab during search. Clearing search
+restores the saved tab. Storyline markers follow that same selection.
+
+- **Available** shows actionable incomplete steps (✦) in the **Your Objective** marker color.
+- **Locked** shows future steps (purple ◆) and steps labeled **Availability unknown** (purple ?).
+- **All** shows Available, Locked (including uncertain) and Completed steps, matching the task list.
+  A search therefore also finds steps the player already completed.
+- **Completed** shows recorded completed objectives (green ✓). Finishing a chapter alone does
+  not confirm every optional pickup.
+- **Failed** shows no storyline objectives. Excluded branches stay hidden in every view.
+
+Locked, unknown, and completed markers keep fixed colors and distinct glyphs.
+
+Use **Find a step on this map** to locate a marker. Select the step again to cycle through local
+alternatives. The popup links to Storyline for completion. All possible spawns share one completion
+record across maps. Markers do not guarantee a spawn. Teammate progress does not grant availability.
+
+### Storyline status
+
+Tasks shows a collapsed chapter overview outside Maps and Graph. Its available count and per-objective
+statuses use the same mode-scoped storyline progress as the map. Open a chapter to see individual
+objectives and follow an objective link to edit its canonical progress in Storyline. A completed
+chapter does not count an unrecorded objective as completed; its row shows **Not recorded**. Unknown
+availability and route exclusion have separate statuses. Storyline has no independent persisted
+failure state. Trader filters apply to ordinary task cards. The storyline overview is hidden during
+task search.
+
+The dashboard's **Up Next** already links to a storyline recommendation and can point from blocked
+trader tasks to their storyline gates. The chapter-by-chapter progress view stays on Storyline and
+the profile's Storyline tab.
+
+Needed Items still covers task and hideout requirements. The storyline catalog describes pickup
+alternatives. It does not publish a structured handover contract.
+To add remaining storyline handovers, publish each handover's chapter and objective IDs, accepted
+item IDs, count, found-in-raid rule, and mode coverage. Then read canonical storyline completion
+by chapter and objective ID. A pickup marker, localized description, or alternate spawn does not
+establish a handover quantity.
 
 ### Task list loading
 

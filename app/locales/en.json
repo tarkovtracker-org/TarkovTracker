@@ -968,6 +968,14 @@
     }
   },
   "maps": {
+    "story": {
+      "title": "Show storyline objectives",
+      "hint": "✦ Available · ◆ Locked · ? Availability unknown · ✓ Completed. Use the task status tabs to change which steps appear.",
+      "possible": "Possible spawn",
+      "alternatives": "Pick up at any one of {count} locations.",
+      "browse": "Find a step on this map",
+      "open": "View storyline step"
+    },
     "basemap_credit": "By: {name}",
     "satellite_unavailable": "Satellite imagery is unavailable.",
     "floor_groups": {
@@ -1567,6 +1575,17 @@
       "perk_discord_role_upgrade": "{tier} role in Discord, replacing the {previous} role"
     },
     "tasks": {
+      "storyline": {
+        "title": "Storyline objectives",
+        "available_count": "{count} available",
+        "chapter_progress": "{completed}/{total} complete",
+        "available": "Available",
+        "locked": "Locked",
+        "uncertain": "Availability unknown",
+        "completed": "Completed",
+        "unrecorded": "Not recorded",
+        "excluded": "Excluded by your route"
+      },
       "status_tabs_label": "Task status",
       "auto_tracking_guide": "Automatic quest tracking with TarkovMonitor",
       "shared_link": {
@@ -1579,9 +1598,35 @@
       "primary_views": {
         "aria_label": "Task views",
         "graph": "Graph",
-        "needs_wider_screen": "(needs a wider screen)"
+        "needs_wider_screen": "(trader canvas needs a wider screen)"
       },
       "graph": {
+        "scope_label": "Graph views",
+        "trader_path": "By trader",
+        "kappa_path": "Kappa path",
+        "kappa_intro": "Follow the known path to Collector using your progress in this game mode.",
+        "kappa_unknown_trader": "Unknown trader",
+        "kappa_goal": "Kappa unlock",
+        "kappa_gate_met": "Met",
+        "kappa_gate_not_met": "Not met",
+        "kappa_catalog_missing": "No Kappa path is available in this game mode’s task data.",
+        "kappa_collector_missing": "Collector is missing from this task catalog. Only catalog-tagged tasks are shown.",
+        "kappa_incomplete_data": "Some prerequisites are missing, have alternate routes, or require a status other than completion. Check the individual quest details.",
+        "kappa_pool_short": "Unlock gates",
+        "kappa_pool_target_summary": "Gate for: {tasks}",
+        "kappa_pool_title": "Task-count gates for listed quests",
+        "kappa_pool_hint": "These counts apply to individual quest unlocks, not to earning a trader’s loyalty level. The same completed tasks can count toward more than one gate.",
+        "kappa_pool_targets": "Quests with this gate",
+        "kappa_pool_contributors": "Tasks that can count",
+        "kappa_pool_unverified": "The game’s count or exact contributing tasks can’t be verified from tracker progress.",
+        "kappa_any_one": "Any one of:",
+        "kappa_all_one": "All of these count together:",
+        "kappa_groups_title": "Quests by in-game loyalty group",
+        "kappa_groups_hint": "These totals count known Collector prerequisites. Catalog-tagged quests are listed separately from required completions. A task’s group is not an unlock requirement.",
+        "kappa_prerequisite_count": "{completed}/{total} prerequisites complete",
+        "kappa_catalog_only": "Catalog tags only",
+        "kappa_prerequisite": "Collector prerequisite",
+        "kappa_catalog_tag": "Catalog-tagged for Kappa",
         "focus_mode_active": "Showing dependency chain for {taskName}",
         "isolate_chain": "Isolate chain",
         "show_context": "Show context",
@@ -1942,6 +1987,7 @@
         "story_chapter": "Story chapter: {chapter}",
         "in_game_progression": "Additional in-game progression",
         "availability_hint": "The tracker can't detect this. Use Mark available once the task is available in-game.",
+        "started_unmet_note": "Started in game, so this task is listed as available. Update your level, trader loyalty or completed tasks to match the game.",
         "named_pool_one": "Complete {requirement} LL{level} task for {trader}",
         "named_pool_other": "Complete {requirement} LL{level} tasks for {trader}",
         "task_pool_one": "Complete {requirement} task from the required pool",
@@ -2370,6 +2416,7 @@
       "continue_discord": "Continue with Discord",
       "continue_google": "Continue with Google",
       "continue_github": "Continue with GitHub",
+      "last_used": "Last used",
       "popup_blocked_title": "Popup Blocked",
       "popup_blocked_description": "Your browser blocked the sign-in window. Redirecting you now...",
       "authenticating": "Authenticating...",

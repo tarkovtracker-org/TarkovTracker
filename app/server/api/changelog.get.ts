@@ -2,12 +2,17 @@ import { defineEventHandler, getQuery, setResponseHeaders } from 'h3';
 import { LRUCache } from 'lru-cache';
 import { readErrorBodySnippet } from '@/server/utils/fetchWithTimeout';
 import { createLogger } from '@/server/utils/logger';
-import { getSharedCache, resolveSharedCacheOrigin } from '@/server/utils/sharedEdgeStore';
+import {
+  createSharedCacheHandle,
+  readSharedCache,
+  writeSharedCache,
+} from '@/server/utils/sharedEdgeStore';
 import {
   cleanText,
   normalizeCommitMessage,
   releaseBullets,
   releaseEntries,
+  sortByDateDesc,
 } from '@/utils/changelog';
 import type {
   ChangelogBullet,
@@ -54,236 +59,72 @@ type GitHubCompareResponse = {
     changes?: number;
   }>;
 };
-type StatsCacheEntry = { stats: ChangelogStats; timestamp: number };
-type ResponseCacheEntry = { response: ChangelogResponse; timestamp: number };
 type GitHubConfig = { owner: string; repo: string; baseUrl: string; timeoutMs: number };
 const logger = createLogger('Changelog');
-const changelogConfig = (() => {
-  const MAX_STATS_CACHE_ENTRIES = 1000;
-  const MAX_RESPONSE_CACHE_ENTRIES = 100;
-  const STATS_CACHE_TTL_MS = 30 * 60 * 1000;
-  const RESPONSE_CACHE_TTL_MS = 5 * 60 * 1000;
+const changelogConfig = {
+  DEFAULT_OWNER: 'tarkovtracker-org',
+  DEFAULT_REPO: 'TarkovTracker',
+  DEFAULT_LIMIT: 10,
+  MAX_LIMIT: 50,
+  RELEASE_LIMIT: 3,
+  MAX_BULLETS_PER_GROUP: 5,
+  COMMIT_PAGE_SIZE: 100,
+  MAX_COMMIT_PAGES: 15,
+  DEFAULT_GITHUB_TIMEOUT_MS: 8000,
+  MIN_GITHUB_TIMEOUT_MS: 1000,
+  MAX_GITHUB_TIMEOUT_MS: 20000,
+  MAX_CACHE_KEY_LENGTH: 200, // Bound keys stored in both the local LRU and the Cache API.
+};
+type CacheEntry<T> = { value: T; timestamp: number };
+const sharedHandle = () => createSharedCacheHandle(useRuntimeConfig().public?.appUrl);
+const logCacheError: NonNullable<Parameters<typeof readSharedCache>[3]> = ({
+  action,
+  error,
+  key,
+  prefix,
+}) => {
+  logger.warn(`Failed to ${action} shared changelog cache.`, {
+    prefix,
+    key,
+    error: error instanceof Error ? error.message : String(error),
+  });
+};
+function createChangelogCache<T extends object>(prefix: string, max: number, ttlMs: number) {
+  const local = new LRUCache<string, CacheEntry<T>>({ max });
+  // Keep the original write time when promoting a shared hit into the local LRU.
+  const fresh = (entry: CacheEntry<T> | null | undefined): entry is CacheEntry<T> =>
+    Boolean(entry?.value) &&
+    typeof entry?.timestamp === 'number' &&
+    Date.now() - entry.timestamp < ttlMs;
   return {
-    DEFAULT_OWNER: 'tarkovtracker-org',
-    DEFAULT_REPO: 'TarkovTracker',
-    DEFAULT_LIMIT: 10,
-    MAX_LIMIT: 50,
-    RELEASE_LIMIT: 3,
-    MAX_BULLETS_PER_GROUP: 5,
-    COMMIT_PAGE_SIZE: 100,
-    MAX_COMMIT_PAGES: 15,
-    DEFAULT_GITHUB_TIMEOUT_MS: 8000,
-    MIN_GITHUB_TIMEOUT_MS: 1000,
-    MAX_GITHUB_TIMEOUT_MS: 20000,
-    STATS_CACHE_TTL_MS,
-    RESPONSE_CACHE_TTL_MS,
-    MAX_STATS_CACHE_ENTRIES,
-    MAX_RESPONSE_CACHE_ENTRIES,
-    SHARED_STATS_CACHE_PREFIX: 'changelog-stats',
-    SHARED_RESPONSE_CACHE_PREFIX: 'changelog-response',
-    MAX_KEY_LENGTH: 200, // Defensive bound for local/Cache API cache keys.
-    STATS_EVICTION_BATCH_SIZE: Math.ceil(MAX_STATS_CACHE_ENTRIES * 0.1),
-    RESPONSE_EVICTION_BATCH_SIZE: Math.ceil(MAX_RESPONSE_CACHE_ENTRIES * 0.1),
-    FULL_EVICTION_INTERVAL_MS: 5 * 60 * 1000, // Local in-memory eviction cadence; not shared across instances.
-    cache: {
-      statsCache: new LRUCache<string, StatsCacheEntry>({ max: MAX_STATS_CACHE_ENTRIES }),
-      responseCache: new LRUCache<string, ResponseCacheEntry>({ max: MAX_RESPONSE_CACHE_ENTRIES }),
-      lastFullEviction: 0,
+    async get(key: string): Promise<T | null> {
+      const cached = local.get(key);
+      if (fresh(cached)) return cached.value;
+      local.delete(key);
+      const shared = await readSharedCache<CacheEntry<T>>(
+        sharedHandle(),
+        prefix,
+        key,
+        logCacheError
+      );
+      if (!fresh(shared)) return null;
+      local.set(key, shared);
+      return shared.value;
+    },
+    async set(key: string, value: T) {
+      if (!key || key.length > changelogConfig.MAX_CACHE_KEY_LENGTH) return;
+      const entry = { value, timestamp: Date.now() };
+      local.set(key, entry);
+      await writeSharedCache(sharedHandle(), prefix, key, entry, ttlMs, logCacheError);
     },
   };
-})();
-const evictStaleEntries = (): number => {
-  const now = Date.now();
-  let evicted = 0;
-  for (const [key, entry] of changelogConfig.cache.statsCache) {
-    if (now - entry.timestamp >= changelogConfig.STATS_CACHE_TTL_MS) {
-      changelogConfig.cache.statsCache.delete(key);
-      evicted++;
-    }
-  }
-  for (const [key, entry] of changelogConfig.cache.responseCache) {
-    if (now - entry.timestamp >= changelogConfig.RESPONSE_CACHE_TTL_MS) {
-      changelogConfig.cache.responseCache.delete(key);
-      evicted++;
-    }
-  }
-  return evicted;
-};
-const evictLRU = <T extends object>(cache: LRUCache<string, T>, count: number): void => {
-  if (count <= 0) return;
-  let evicted = 0;
-  while (evicted < count) {
-    const removed = cache.pop();
-    if (!removed) break;
-    evicted++;
-  }
-};
-const maybeRunFullEviction = (): void => {
-  const now = Date.now();
-  if (now - changelogConfig.cache.lastFullEviction < changelogConfig.FULL_EVICTION_INTERVAL_MS) {
-    return;
-  }
-  changelogConfig.cache.lastFullEviction = now;
-  evictStaleEntries();
-  if (changelogConfig.cache.statsCache.size > changelogConfig.MAX_STATS_CACHE_ENTRIES) {
-    evictLRU(
-      changelogConfig.cache.statsCache,
-      changelogConfig.cache.statsCache.size -
-        changelogConfig.MAX_STATS_CACHE_ENTRIES +
-        changelogConfig.STATS_EVICTION_BATCH_SIZE
-    );
-  }
-  if (changelogConfig.cache.responseCache.size > changelogConfig.MAX_RESPONSE_CACHE_ENTRIES) {
-    evictLRU(
-      changelogConfig.cache.responseCache,
-      changelogConfig.cache.responseCache.size -
-        changelogConfig.MAX_RESPONSE_CACHE_ENTRIES +
-        changelogConfig.RESPONSE_EVICTION_BATCH_SIZE
-    );
-  }
-};
-const isValidCacheKey = (key: string): boolean => {
-  return typeof key === 'string' && key.length > 0 && key.length <= changelogConfig.MAX_KEY_LENGTH;
-};
-const getLocalCacheEntry = (key: string): StatsCacheEntry | null => {
-  const cached = changelogConfig.cache.statsCache.get(key);
-  if (!cached) return null;
-  const now = Date.now();
-  if (now - cached.timestamp >= changelogConfig.STATS_CACHE_TTL_MS) {
-    changelogConfig.cache.statsCache.delete(key);
-    return null;
-  }
-  return cached;
-};
-const setLocalCacheEntry = (key: string, entry: StatsCacheEntry): void => {
-  if (!isValidCacheKey(key)) return;
-  maybeRunFullEviction();
-  if (
-    changelogConfig.cache.statsCache.size >= changelogConfig.MAX_STATS_CACHE_ENTRIES &&
-    !changelogConfig.cache.statsCache.has(key)
-  ) {
-    evictLRU(changelogConfig.cache.statsCache, changelogConfig.STATS_EVICTION_BATCH_SIZE);
-  }
-  changelogConfig.cache.statsCache.set(key, entry);
-};
-const getLocalResponseCacheEntry = (key: string): ResponseCacheEntry | null => {
-  const cached = changelogConfig.cache.responseCache.get(key);
-  if (!cached) return null;
-  const now = Date.now();
-  if (now - cached.timestamp >= changelogConfig.RESPONSE_CACHE_TTL_MS) {
-    changelogConfig.cache.responseCache.delete(key);
-    return null;
-  }
-  return cached;
-};
-const setLocalResponseCacheEntry = (key: string, entry: ResponseCacheEntry): void => {
-  if (!isValidCacheKey(key)) return;
-  maybeRunFullEviction();
-  if (
-    changelogConfig.cache.responseCache.size >= changelogConfig.MAX_RESPONSE_CACHE_ENTRIES &&
-    !changelogConfig.cache.responseCache.has(key)
-  ) {
-    evictLRU(changelogConfig.cache.responseCache, changelogConfig.RESPONSE_EVICTION_BATCH_SIZE);
-  }
-  changelogConfig.cache.responseCache.set(key, entry);
-};
-const getSharedCacheOrigin = (): { host: string; protocol: string } => {
-  const runtimeConfig = useRuntimeConfig();
-  return resolveSharedCacheOrigin(runtimeConfig?.public?.appUrl);
-};
-const buildSharedCacheRequest = (key: string): Request => {
-  const { host, protocol } = getSharedCacheOrigin();
-  const encodedKey = encodeURIComponent(key);
-  const cacheUrl = new URL(
-    `${protocol}//${host}/__edge-cache/${changelogConfig.SHARED_STATS_CACHE_PREFIX}/${encodedKey}`
-  );
-  return new Request(cacheUrl.toString());
-};
-const getSharedCacheEntry = async (key: string): Promise<StatsCacheEntry | null> => {
-  const cache = getSharedCache();
-  if (!cache) return null;
-  try {
-    const cachedResponse = await cache.match(buildSharedCacheRequest(key));
-    if (!cachedResponse) return null;
-    const payload = (await cachedResponse.json()) as StatsCacheEntry | null;
-    if (!payload?.stats || typeof payload.timestamp !== 'number') return null;
-    if (Date.now() - payload.timestamp >= changelogConfig.STATS_CACHE_TTL_MS) return null;
-    return payload;
-  } catch (error) {
-    logger.warn('[Changelog] Failed to read shared cache.', {
-      key,
-      error: error instanceof Error ? error.message : String(error),
-    });
-    return null;
-  }
-};
-const setSharedCacheEntry = async (key: string, entry: StatsCacheEntry): Promise<void> => {
-  const cache = getSharedCache();
-  if (!cache) return;
-  const ttlSeconds = Math.max(1, Math.floor(changelogConfig.STATS_CACHE_TTL_MS / 1000));
-  try {
-    const response = new Response(JSON.stringify(entry), {
-      headers: {
-        'Content-Type': 'application/json',
-        'Cache-Control': `public, max-age=${ttlSeconds}, s-maxage=${ttlSeconds}`,
-      },
-    });
-    await cache.put(buildSharedCacheRequest(key), response);
-  } catch (error) {
-    logger.warn('[Changelog] Failed to write shared cache.', {
-      key,
-      error: error instanceof Error ? error.message : String(error),
-    });
-  }
-};
-const buildSharedResponseCacheRequest = (key: string): Request => {
-  const { host, protocol } = getSharedCacheOrigin();
-  const encodedKey = encodeURIComponent(key);
-  const cacheUrl = new URL(
-    `${protocol}//${host}/__edge-cache/${changelogConfig.SHARED_RESPONSE_CACHE_PREFIX}/${encodedKey}`
-  );
-  return new Request(cacheUrl.toString());
-};
-const getSharedResponseCacheEntry = async (key: string): Promise<ResponseCacheEntry | null> => {
-  const cache = getSharedCache();
-  if (!cache) return null;
-  try {
-    const cachedResponse = await cache.match(buildSharedResponseCacheRequest(key));
-    if (!cachedResponse) return null;
-    const payload = (await cachedResponse.json()) as ResponseCacheEntry | null;
-    if (!payload?.response || typeof payload.timestamp !== 'number') return null;
-    if (Date.now() - payload.timestamp >= changelogConfig.RESPONSE_CACHE_TTL_MS) return null;
-    return payload;
-  } catch (error) {
-    logger.warn('[Changelog] Failed to read shared response cache.', {
-      key,
-      error: error instanceof Error ? error.message : String(error),
-    });
-    return null;
-  }
-};
-const setSharedResponseCacheEntry = async (
-  key: string,
-  entry: ResponseCacheEntry
-): Promise<void> => {
-  const cache = getSharedCache();
-  if (!cache) return;
-  const ttlSeconds = Math.max(1, Math.floor(changelogConfig.RESPONSE_CACHE_TTL_MS / 1000));
-  try {
-    const response = new Response(JSON.stringify(entry), {
-      headers: {
-        'Content-Type': 'application/json',
-        'Cache-Control': `public, max-age=${ttlSeconds}, s-maxage=${ttlSeconds}`,
-      },
-    });
-    await cache.put(buildSharedResponseCacheRequest(key), response);
-  } catch (error) {
-    logger.warn('[Changelog] Failed to write shared response cache.', {
-      key,
-      error: error instanceof Error ? error.message : String(error),
-    });
-  }
-};
+}
+const statsCache = createChangelogCache<ChangelogStats>('changelog-stats', 1000, 30 * 60 * 1000);
+const responseCache = createChangelogCache<ChangelogResponse>(
+  'changelog-response',
+  100,
+  5 * 60 * 1000
+);
 const parseNumber = (value: unknown, fallback: number): number => {
   if (Array.isArray(value)) return parseNumber(value[0], fallback);
   const parsed = Number(value);
@@ -309,74 +150,93 @@ const getGitHubConfig = (runtimeConfig: ReturnType<typeof useRuntimeConfig>): Gi
   );
   return { owner, repo, baseUrl, timeoutMs };
 };
-const fetchGithub = async <T>(
+const errorMessage = (error: unknown): string =>
+  error instanceof Error ? error.message : String(error);
+const isAbortFailure = (error: unknown): boolean =>
+  (error instanceof DOMException && error.name === 'AbortError') ||
+  (error instanceof Error && error.name === 'AbortError');
+const githubRequestHeaders = (githubToken: string | undefined): Record<string, string> => {
+  const trimmedToken = typeof githubToken === 'string' ? githubToken.trim() : '';
+  return {
+    Accept: 'application/vnd.github+json',
+    ...(trimmedToken ? { Authorization: `token ${trimmedToken}` } : {}),
+    'User-Agent': 'TarkovTracker',
+  };
+};
+const logGithubRequestFailure = (url: string, timeoutMs: number, error: unknown): void => {
+  const aborted = isAbortFailure(error);
+  logger.error(
+    aborted
+      ? '[Changelog] GitHub request timed out.'
+      : '[Changelog] Network error fetching GitHub data.',
+    { url, timeoutMs, aborted, error: errorMessage(error) }
+  );
+};
+// The timeout covers the request until GitHub answers; reading the body is not timed.
+const requestGithub = async (
   url: string,
-  githubToken?: string,
-  timeoutMs: number = changelogConfig.DEFAULT_GITHUB_TIMEOUT_MS
-): Promise<T | null> => {
+  githubToken: string | undefined,
+  timeoutMs: number
+): Promise<Response | null> => {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => {
     controller.abort();
   }, timeoutMs);
-  let response: Response;
   try {
-    const trimmedToken = typeof githubToken === 'string' ? githubToken.trim() : '';
-    response = await fetch(url, {
-      headers: {
-        Accept: 'application/vnd.github+json',
-        ...(trimmedToken ? { Authorization: `token ${trimmedToken}` } : {}),
-        'User-Agent': 'TarkovTracker',
-      },
+    return await fetch(url, {
+      headers: githubRequestHeaders(githubToken),
       signal: controller.signal,
     });
   } catch (error) {
-    const isAbortError =
-      (error instanceof DOMException && error.name === 'AbortError') ||
-      (error instanceof Error && error.name === 'AbortError');
-    logger.error(
-      isAbortError
-        ? '[Changelog] GitHub request timed out.'
-        : '[Changelog] Network error fetching GitHub data.',
-      {
-        url,
-        timeoutMs,
-        aborted: isAbortError,
-        error: error instanceof Error ? error.message : String(error),
-      }
-    );
+    logGithubRequestFailure(url, timeoutMs, error);
     return null;
   } finally {
     clearTimeout(timeoutId);
   }
-  const rateLimitRemaining = response.headers.get('x-ratelimit-remaining');
-  const rateLimitReset = response.headers.get('x-ratelimit-reset');
-  if (response.status === 403 || response.status === 429 || rateLimitRemaining === '0') {
-    logger.warn('[Changelog] GitHub rate limit reached.', {
-      url,
-      status: response.status,
-      rateLimitRemaining,
-      rateLimitReset: rateLimitReset ? new Date(Number(rateLimitReset) * 1000).toISOString() : null,
-    });
-    return null;
-  }
-  if (!response.ok) {
-    const bodySnippet = await readErrorBodySnippet(response);
-    logger.warn('[Changelog] Non-OK response from GitHub.', {
-      url,
-      status: response.status,
-      body: bodySnippet,
-    });
-    return null;
-  }
+};
+const RATE_LIMIT_STATUSES = new Set([403, 429]);
+// A reset header that is not a timestamp throws here and fails the whole changelog request.
+const formatRateLimitReset = (rateLimitReset: string | null): string | null =>
+  rateLimitReset ? new Date(Number(rateLimitReset) * 1000).toISOString() : null;
+const parseGithubJson = async <T>(url: string, response: Response): Promise<T | null> => {
   try {
     return (await response.json()) as T;
   } catch (error) {
     logger.error('[Changelog] Failed to parse GitHub response.', {
       url,
-      error: error instanceof Error ? error.message : String(error),
+      error: errorMessage(error),
     });
     return null;
   }
+};
+const readGithubResponse = async <T>(url: string, response: Response): Promise<T | null> => {
+  const rateLimitRemaining = response.headers.get('x-ratelimit-remaining');
+  if (RATE_LIMIT_STATUSES.has(response.status) || rateLimitRemaining === '0') {
+    logger.warn('[Changelog] GitHub rate limit reached.', {
+      url,
+      status: response.status,
+      rateLimitRemaining,
+      rateLimitReset: formatRateLimitReset(response.headers.get('x-ratelimit-reset')),
+    });
+    return null;
+  }
+  if (!response.ok) {
+    logger.warn('[Changelog] Non-OK response from GitHub.', {
+      url,
+      status: response.status,
+      body: await readErrorBodySnippet(response),
+    });
+    return null;
+  }
+  return parseGithubJson<T>(url, response);
+};
+const fetchGithub = async <T>(
+  url: string,
+  githubToken?: string,
+  timeoutMs: number = changelogConfig.DEFAULT_GITHUB_TIMEOUT_MS
+): Promise<T | null> => {
+  const response = await requestGithub(url, githubToken, timeoutMs);
+  return response ? readGithubResponse<T>(url, response) : null;
 };
 const fetchCommitStats = async (
   sha: string,
@@ -385,13 +245,8 @@ const fetchCommitStats = async (
   timeoutMs: number = changelogConfig.DEFAULT_GITHUB_TIMEOUT_MS
 ): Promise<ChangelogStats | null> => {
   const cacheKey = `commit:${sha}`;
-  const cached = getLocalCacheEntry(cacheKey);
-  if (cached) return cached.stats;
-  const sharedCached = await getSharedCacheEntry(cacheKey);
-  if (sharedCached) {
-    setLocalCacheEntry(cacheKey, sharedCached);
-    return sharedCached.stats;
-  }
+  const cached = await statsCache.get(cacheKey);
+  if (cached) return cached;
   const detail = await fetchGithub<GitHubCommitDetail>(
     `${baseUrl}/commits/${sha}`,
     githubToken,
@@ -402,9 +257,7 @@ const fetchCommitStats = async (
     additions: detail.stats.additions ?? 0,
     deletions: detail.stats.deletions ?? 0,
   };
-  const entry = { stats, timestamp: Date.now() };
-  setLocalCacheEntry(cacheKey, entry);
-  await setSharedCacheEntry(cacheKey, entry);
+  await statsCache.set(cacheKey, stats);
   return stats;
 };
 const fetchReleaseStats = async (
@@ -415,13 +268,8 @@ const fetchReleaseStats = async (
   timeoutMs: number = changelogConfig.DEFAULT_GITHUB_TIMEOUT_MS
 ): Promise<ChangelogStats | null> => {
   const cacheKey = `release:${tagName}:${prevTagName || 'initial'}`;
-  const cached = getLocalCacheEntry(cacheKey);
-  if (cached) return cached.stats;
-  const sharedCached = await getSharedCacheEntry(cacheKey);
-  if (sharedCached) {
-    setLocalCacheEntry(cacheKey, sharedCached);
-    return sharedCached.stats;
-  }
+  const cached = await statsCache.get(cacheKey);
+  if (cached) return cached;
   if (!prevTagName) return null;
   const compareUrl = `${baseUrl}/compare/${prevTagName}...${tagName}`;
   const compare = await fetchGithub<GitHubCompareResponse>(compareUrl, githubToken, timeoutMs);
@@ -430,10 +278,37 @@ const fetchReleaseStats = async (
     additions: compare.files.reduce((sum, f) => sum + (f.additions ?? 0), 0),
     deletions: compare.files.reduce((sum, f) => sum + (f.deletions ?? 0), 0),
   };
-  const entry = { stats, timestamp: Date.now() };
-  setLocalCacheEntry(cacheKey, entry);
-  await setSharedCacheEntry(cacheKey, entry);
+  await statsCache.set(cacheKey, stats);
   return stats;
+};
+type ReleaseItemData = {
+  date: string;
+  label: string;
+  bullets: ChangelogBullet[];
+  tagName: string | undefined;
+  prevTagName: string | undefined;
+};
+const releaseDay = (release: GitHubRelease): string =>
+  (release.published_at || release.created_at || '').slice(0, 10);
+const releaseLabel = (release: GitHubRelease): string =>
+  cleanText(release.name || release.tag_name || '');
+// Stats compare against the next older published release, even when that one is hidden.
+const releaseTags = (release: GitHubRelease, olderRelease: GitHubRelease | undefined) => ({
+  tagName: release.tag_name ?? undefined,
+  prevTagName: olderRelease?.tag_name ?? undefined,
+});
+const toReleaseItemData = (
+  release: GitHubRelease,
+  olderRelease: GitHubRelease | undefined
+): ReleaseItemData[] => {
+  const date = releaseDay(release);
+  const label = releaseLabel(release);
+  const bullets: ChangelogBullet[] = releaseBullets(release.body, label)
+    .slice(0, changelogConfig.MAX_BULLETS_PER_GROUP)
+    .map((text) => ({ text }));
+  return date && bullets.length
+    ? [{ date, label, bullets, ...releaseTags(release, olderRelease) }]
+    : [];
 };
 const buildReleaseItems = async (
   releases: GitHubRelease[],
@@ -443,29 +318,9 @@ const buildReleaseItems = async (
   timeoutMs: number = changelogConfig.DEFAULT_GITHUB_TIMEOUT_MS
 ): Promise<ChangelogItem[]> => {
   const validReleases = releases.filter((release) => !release.draft).slice(0, limit);
-  type ReleaseItemData = {
-    date: string;
-    label: string;
-    bullets: ChangelogBullet[];
-    tagName: string | undefined;
-    prevTagName: string | undefined;
-  };
-  const releaseData: ReleaseItemData[] = [];
-  for (let i = 0; i < validReleases.length; i++) {
-    const release = validReleases[i];
-    if (!release) continue;
-    const date = (release.published_at || release.created_at || '').slice(0, 10);
-    const label = cleanText(release.name || release.tag_name || '');
-    const bullets: ChangelogBullet[] = releaseBullets(release.body, label)
-      .slice(0, changelogConfig.MAX_BULLETS_PER_GROUP)
-      .map((text) => ({ text }));
-    const tagName = release.tag_name ?? undefined;
-    const prevRelease = validReleases[i + 1];
-    const prevTagName = prevRelease?.tag_name ?? undefined;
-    if (date && bullets.length) {
-      releaseData.push({ date, label, bullets, tagName, prevTagName });
-    }
-  }
+  const releaseData = validReleases.flatMap((release, i) =>
+    toReleaseItemData(release, validReleases[i + 1])
+  );
   const statsPromises = releaseData.map((data) =>
     data.tagName && data.prevTagName
       ? fetchReleaseStats(data.tagName, data.prevTagName, baseUrl, githubToken, timeoutMs)
@@ -494,9 +349,6 @@ type GroupedCommitItem = {
   date: string;
   bullets: CommitBullet[];
 };
-const sortByDateDesc = <T extends { date: string }>(items: T[]): T[] => {
-  return [...items].sort((a, b) => b.date.localeCompare(a.date));
-};
 // Commits shown as a release bullet are not repeated. Entries past the per-release cap are not
 // displayed, so they stay eligible for the commit fallback; internal ones are filtered there anyway.
 const displayedReleaseShas = (release: GitHubRelease): string[] =>
@@ -507,14 +359,18 @@ const collectReleasedShas = (releases: GitHubRelease[] | null): Set<string> => {
   const published = Array.isArray(releases) ? releases.filter((release) => !release.draft) : [];
   return new Set(published.flatMap(displayedReleaseShas));
 };
+// First available author or committer date, as an ISO day.
+const commitDay = (details: GitHubCommitListItem['commit']): string =>
+  ([details?.author?.date, details?.committer?.date].find(Boolean) ?? '').slice(0, 10);
+// A visible commit still needs a day and a SHA to be grouped and linked to its stats.
+const datedCommit = (commit: GitHubCommitListItem, bullet: string): ProcessedCommit | null => {
+  const day = commitDay(commit.commit);
+  const sha = commit.sha;
+  return day && sha ? { sha, date: day, bullet } : null;
+};
 const toProcessedCommit = (commit: GitHubCommitListItem): ProcessedCommit | null => {
   const bullet = normalizeCommitMessage(commit.commit?.message ?? '');
-  if (!bullet) return null;
-  const date = commit.commit?.author?.date || commit.commit?.committer?.date || '';
-  const day = date.slice(0, 10);
-  const sha = commit.sha;
-  if (!day || !sha) return null;
-  return { sha, date: day, bullet };
+  return bullet ? datedCommit(commit, bullet) : null;
 };
 type CommitCollector = {
   processed: ProcessedCommit[];
@@ -628,15 +484,8 @@ export default defineEventHandler(async (event): Promise<ChangelogResponse> => {
       10
     );
     const responseCacheKey = `${baseUrl}:limit=${limit}:releases=${releaseLimit}`;
-    const localCachedResponse = getLocalResponseCacheEntry(responseCacheKey);
-    if (localCachedResponse) {
-      return localCachedResponse.response;
-    }
-    const sharedCachedResponse = await getSharedResponseCacheEntry(responseCacheKey);
-    if (sharedCachedResponse) {
-      setLocalResponseCacheEntry(responseCacheKey, sharedCachedResponse);
-      return sharedCachedResponse.response;
-    }
+    const cached = await responseCache.get(responseCacheKey);
+    if (cached) return cached;
     const releaseUrl = `${baseUrl}/releases?per_page=${releaseLimit}`;
     const releases = await fetchGithub<GitHubRelease[]>(releaseUrl, githubToken, timeoutMs);
     const releaseFetchFailed = !Array.isArray(releases);
@@ -670,9 +519,7 @@ export default defineEventHandler(async (event): Promise<ChangelogResponse> => {
       items,
       hasMore,
     };
-    const entry = { response, timestamp: Date.now() };
-    setLocalResponseCacheEntry(responseCacheKey, entry);
-    await setSharedResponseCacheEntry(responseCacheKey, entry);
+    await responseCache.set(responseCacheKey, response);
     return response;
   } catch (error) {
     logger.error('[Changelog] Failed to build changelog.', {

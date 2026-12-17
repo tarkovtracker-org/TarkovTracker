@@ -28,7 +28,9 @@ const activity = {
   quota: [],
 };
 describe('ApiTokenActivity', () => {
-  it('keeps the existing history mounted while applying a throttle filter', async () => {
+  it('keeps the existing history mounted while applying a throttle filter', async ({
+    onTestFinished,
+  }) => {
     mockRpc.mockReset();
     const plain = Promise.resolve({ data: activity, error: null });
     const pending = Promise.withResolvers<{ data: typeof activity; error: null }>();
@@ -81,6 +83,16 @@ describe('ApiTokenActivity', () => {
     expect(wrapper.get('table').element).toBe(table);
     expect(wrapper.get('tbody').text()).toContain('429');
     expect(wrapper.get('tbody').text()).not.toContain('200');
+    const write = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined);
+    onTestFinished(() => {
+      write.mockRestore();
+    });
+    await copy!.trigger('click');
+    await flushPromises();
+    expect(JSON.parse(write.mock.calls[0]![0])).toMatchObject({
+      filters: { throttledOnly: true },
+      requests: [{ id: 'throttle' }],
+    });
     wrapper.unmount();
   });
 });

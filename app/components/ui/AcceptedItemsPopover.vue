@@ -104,7 +104,7 @@
 </template>
 <script setup lang="ts">
   import { useWikiLink } from '@/composables/useWikiLink';
-  import { getItemDisplayIcon, getKeyPrimaryUrl } from '@/utils/tarkovKeyHelpers';
+  import { getItemDisplayIcon, getKeyPrimaryUrl } from '@/utils/tasks/equipment';
   import type { TarkovItem } from '@/types/tarkov';
   const props = withDefaults(
     defineProps<{

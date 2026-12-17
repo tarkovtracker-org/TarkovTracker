@@ -1,10 +1,10 @@
 // @vitest-environment happy-dom
 import { mockNuxtImport } from '@nuxt/test-utils/runtime';
-import { mount } from '@vue/test-utils';
+import { flushPromises, mount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { computed, defineComponent, h, ref } from 'vue';
 import TaskGraphView from '@/features/tasks/TaskGraphView.vue';
-import type { TaskNodeData } from '@/composables/useTaskGraphData';
+import type { TaskNodeData } from '@/features/tasks/composables/useTaskGraphData';
 const isLgAndUp = ref(false);
 const searchQuery = ref('');
 const savedStatus = ref<string | null>('locked');
@@ -15,7 +15,7 @@ mockNuxtImport('useRouter', () => () => ({ push }));
 vi.mock('@/composables/useRouteSearchQuery', () => ({
   useRouteSearchQuery: () => ({ searchQuery: computed(() => searchQuery.value) }),
 }));
-vi.mock('@/composables/useTaskGraphData', async () => {
+vi.mock('@/features/tasks/composables/useTaskGraphData', async () => {
   const { ref } = await import('vue');
   const data: TaskNodeData = {
     taskId: 'available-task',
@@ -41,23 +41,29 @@ vi.mock('@/composables/useTaskGraphData', async () => {
     }),
   };
 });
+const flow = vi.hoisted(() => ({
+  findNode: vi.fn(),
+  fitView: vi.fn(async () => undefined),
+  setCenter: vi.fn(async () => undefined),
+  setViewport: vi.fn(async () => undefined),
+}));
 vi.mock('@vue-flow/core', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@vue-flow/core')>();
   const { ref } = await import('vue');
   return {
     ...actual,
     useVueFlow: () => ({
-      findNode: vi.fn(),
+      findNode: flow.findNode,
       fitBounds: vi.fn(async () => undefined),
-      fitView: vi.fn(async () => undefined),
+      fitView: flow.fitView,
       getViewport: () => ({ x: 0, y: 0, zoom: 1 }),
-      setCenter: vi.fn(async () => undefined),
-      setViewport: vi.fn(async () => undefined),
+      setCenter: flow.setCenter,
+      setViewport: flow.setViewport,
       viewport: ref({ x: 0, y: 0, zoom: 1 }),
     }),
   };
 });
-vi.mock('@/utils/taskGraphLayout', () => ({
+vi.mock('@/features/tasks/taskGraphLayout', () => ({
   layoutTaskGraph: (nodes: unknown[]) => nodes,
 }));
 vi.mock('@/stores/usePreferences', () => ({
@@ -95,8 +101,9 @@ const MiniMapProbe = defineComponent({
       });
   },
 });
-const mountGraph = () =>
+const mountGraph = (options: { attachTo?: HTMLElement } = {}) =>
   mount(TaskGraphView, {
+    ...options,
     global: {
       stubs: {
         UIcon: true,
@@ -170,5 +177,86 @@ describe('TaskGraphView navigation', () => {
     expect(push).toHaveBeenCalledWith({ path: '/tasks', query: { task: 'available-task' } });
     expect(setTaskPrimaryView).not.toHaveBeenCalled();
     wrapper.unmount();
+  });
+});
+describe('TaskGraphView keyboard', () => {
+  it('pans with printed keys only, opposite to the held key, and resets the view with R', async () => {
+    isLgAndUp.value = true;
+    const frames: FrameRequestCallback[] = [];
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) =>
+      frames.push(callback)
+    );
+    vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => undefined);
+    const wrapper = mountGraph({ attachTo: document.body });
+    const press = (type: 'keydown' | 'keyup', key: string, code: string) =>
+      window.dispatchEvent(new KeyboardEvent(type, { key, code, bubbles: true, cancelable: true }));
+    try {
+      wrapper.findAll<HTMLElement>('[tabindex="0"]')[0]!.element.focus();
+      press('keydown', 'd', 'KeyD');
+      frames.shift()?.(1000);
+      expect(flow.setViewport).toHaveBeenCalledWith({ x: -(1000 * (16 / 1000)), y: 0, zoom: 1 });
+      press('keyup', 'd', 'KeyD');
+      // A Cyrillic layout prints another letter on the D key; the graph reads printed keys only.
+      press('keydown', 'в', 'KeyD');
+      expect(window.requestAnimationFrame).toHaveBeenCalledTimes(2);
+      press('keydown', 'r', 'KeyR');
+      await flushPromises();
+      expect(flow.fitView).toHaveBeenCalledWith({
+        duration: 320,
+        interpolate: 'smooth',
+        padding: 0.2,
+      });
+    } finally {
+      wrapper.unmount();
+    }
+  });
+});
+describe('TaskGraphView focus framing', () => {
+  const focusTask = async (wrapper: ReturnType<typeof mountGraph>) => {
+    wrapper.getComponent({ name: 'TaskGraphNode' }).vm.$emit('focus', 'available-task');
+    await flushPromises();
+  };
+  it('fits an unmeasured focus chain by node id, then the whole graph once focus clears', async () => {
+    isLgAndUp.value = true;
+    flow.findNode.mockReturnValue(undefined);
+    const wrapper = mountGraph();
+    try {
+      await focusTask(wrapper);
+      expect(flow.fitView).toHaveBeenLastCalledWith({
+        duration: 380,
+        interpolate: 'smooth',
+        nodes: ['available-task'],
+        padding: { bottom: '28px', left: '20px', right: '20px', top: '28px' },
+      });
+      const clear = wrapper.findAll('a').find((link) => link.text() === 'common.clear_focus');
+      await clear!.trigger('click');
+      await flushPromises();
+      expect(flow.fitView).toHaveBeenLastCalledWith({
+        duration: 300,
+        interpolate: 'smooth',
+        padding: 0.2,
+      });
+    } finally {
+      wrapper.unmount();
+    }
+  });
+  it('centers on the focused task when its chain spans most of the graph', async () => {
+    isLgAndUp.value = true;
+    flow.findNode.mockReturnValue({
+      id: 'available-task',
+      position: { x: 10, y: 20 },
+      dimensions: { width: 180, height: 70 },
+    });
+    const wrapper = mountGraph();
+    try {
+      await focusTask(wrapper);
+      expect(flow.setCenter).toHaveBeenCalledWith(10 + 180 / 2, 20 + 70 / 2, {
+        duration: 320,
+        interpolate: 'smooth',
+        zoom: 1,
+      });
+    } finally {
+      wrapper.unmount();
+    }
   });
 });

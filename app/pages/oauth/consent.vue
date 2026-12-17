@@ -1,11 +1,14 @@
 <script setup lang="ts">
-  import { useOAuthConsent } from '@/composables/useOAuthConsent';
-  import { logger } from '@/utils/logger';
   import {
-    sanitizeForDebugLog,
-    toSafeRedirectUri,
-    validateOAuthRedirectUri,
-  } from '@/utils/oauthConsent';
+    describeApproveResult,
+    isAllowedOAuthRedirect,
+    redirectExpectationsFromDetails,
+    requireRedirectUrl,
+    toConsentErrorMessage,
+    useOAuthConsent,
+  } from '@/composables/useOAuthConsent';
+  import { logger } from '@/utils/logger';
+  import { toSafeRedirectUri } from '@/utils/oauthConsent';
   const route = useRoute();
   const { t } = useI18n({ useScope: 'global' });
   const { client: supabase } = useNuxtApp().$supabase;
@@ -18,16 +21,9 @@
     await init();
   });
   function redirectToOAuthCallback(redirectUrl: string) {
-    const expectedRedirectUri = details.value?.redirect_uri ?? details.value?.redirect_url;
-    const isSafeRedirect = validateOAuthRedirectUri(redirectUrl, {
-      expectedRedirectUri,
-      preservedQuerySource: details.value?.redirect_url,
-    });
-    if (!isSafeRedirect) {
-      logger.warn('[OAuth] Blocked invalid redirect URL:', {
-        authorizationId: authorizationId.value,
-        redirectUri: toSafeRedirectUri(redirectUrl),
-      });
+    const expectations = redirectExpectationsFromDetails(details.value);
+    const audit = { authorizationId: authorizationId.value, logger };
+    if (!isAllowedOAuthRedirect(redirectUrl, expectations, audit)) {
       throw new Error('Invalid redirect URL returned');
     }
     window.location.href = redirectUrl;
@@ -40,34 +36,20 @@
       const { data, error: approveError } = await supabase.auth.oauth.approveAuthorization(
         authorizationId.value
       );
-      const safeApproveResult = {
-        approved: !approveError,
-        authorizationId: authorizationId.value,
-        clientId: details.value?.client?.id ?? null,
-        redirectUri: toSafeRedirectUri(data?.redirect_url),
-        scopes: details.value?.scope?.split(' ').filter(Boolean) ?? [],
-      };
-      const sanitizedApproveError = approveError
-        ? sanitizeForDebugLog({
-            message: approveError.message,
-            code: 'code' in approveError ? approveError.code : undefined,
-            type: approveError.name,
-          })
-        : null;
-      logger.debug('[OAuth] Approve result:', {
-        error: sanitizedApproveError,
-        result: safeApproveResult,
-      });
+      logger.debug(
+        '[OAuth] Approve result:',
+        describeApproveResult(approveError, data, {
+          authorizationId: authorizationId.value,
+          details: details.value,
+        })
+      );
       if (approveError) throw approveError;
-      if (data?.redirect_url) {
-        logger.debug('[OAuth] Redirecting to:', toSafeRedirectUri(data.redirect_url));
-        redirectToOAuthCallback(data.redirect_url);
-      } else {
-        throw new Error('No redirect URL returned');
-      }
+      const redirectUrl = requireRedirectUrl(data);
+      logger.debug('[OAuth] Redirecting to:', toSafeRedirectUri(redirectUrl));
+      redirectToOAuthCallback(redirectUrl);
     } catch (e) {
       logger.error('[OAuth] Approve error:', e);
-      error.value = e instanceof Error ? e.message : 'Failed to approve authorization';
+      error.value = toConsentErrorMessage(e, 'Failed to approve authorization');
       loading.value = false;
     }
   }
@@ -84,11 +66,7 @@
         authorizationId: authorizationId.value,
         redirect_url: toSafeRedirectUri(data?.redirect_url),
       });
-      if (data?.redirect_url) {
-        redirectToOAuthCallback(data.redirect_url);
-      } else {
-        throw new Error('No redirect URL returned');
-      }
+      redirectToOAuthCallback(requireRedirectUrl(data));
     } catch (e) {
       logger.error(`Failed to deny authorization for authorizationId=${authorizationId.value}:`, e);
       error.value = 'Failed to deny authorization. Please try again.';

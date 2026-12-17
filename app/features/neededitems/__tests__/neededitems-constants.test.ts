@@ -3,7 +3,7 @@ import {
   isValidNeededItemsFilterType,
   isValidNeededItemsSortBy,
   isValidNeededItemsSortDirection,
-} from '@/features/neededitems/neededitems-constants';
+} from '@/utils/neededItems/neededitems-constants';
 describe('isValidNeededItemsFilterType', () => {
   it('returns true for valid filter types', () => {
     expect(isValidNeededItemsFilterType('all')).toBe(true);

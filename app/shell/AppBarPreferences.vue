@@ -144,8 +144,18 @@
   }));
   const accountLinks = computed(() => [
     { to: '/profile', icon: 'i-lucide-user-round', label: t('navigation_drawer.profile') },
-    { to: '/settings', icon: 'i-lucide-settings', label: t('common.settings') },
-    { to: '/settings#api', icon: 'i-lucide-key-round', label: t('app_bar.api_tokens') },
+    {
+      to: '/settings',
+      prefetchOn: 'interaction' as const,
+      icon: 'i-lucide-settings',
+      label: t('common.settings'),
+    },
+    {
+      to: '/settings#api',
+      prefetchOn: 'interaction' as const,
+      icon: 'i-lucide-key-round',
+      label: t('app_bar.api_tokens'),
+    },
   ]);
   async function signOut() {
     open.value = false;

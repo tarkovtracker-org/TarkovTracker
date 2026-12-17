@@ -67,20 +67,31 @@ export function useRaidScreenshotHandoff(
   function screenshotForHandoff() {
     if (session.autoSwitchMode.value === 'screenshot') return session.position.value;
   }
-  return async (mapId: string) => {
+  /** The screenshot and scope a handoff would record, when both are known. */
+  function handoffSource() {
     const point = screenshotForHandoff();
     const ownerId = currentOwner();
-    if (!point || ownerId === undefined) return;
-    const gameMode = metadata.currentGameMode;
-    const proof = await session.captureScreenshotProof(point);
-    const stillOwned = () => currentOwner() === ownerId && metadata.currentGameMode === gameMode;
-    if (!proof || session.position.value !== point || !stillOwned()) return;
+    if (!point || ownerId === undefined) return null;
+    return { point, ownerId, gameMode: metadata.currentGameMode };
+  }
+  function stillCurrent(source: NonNullable<ReturnType<typeof handoffSource>>) {
+    return (
+      session.position.value === source.point &&
+      currentOwner() === source.ownerId &&
+      metadata.currentGameMode === source.gameMode
+    );
+  }
+  return async (mapId: string) => {
+    const source = handoffSource();
+    if (!source) return;
+    const proof = await session.captureScreenshotProof(source.point);
+    if (!proof || !stillCurrent(source)) return;
     return saveRaidScreenshotHandoff({
       mapId,
-      capturedAt: point.capturedAt,
+      capturedAt: source.point.capturedAt,
       proof,
-      gameMode,
-      ownerId,
+      gameMode: source.gameMode,
+      ownerId: source.ownerId,
       createdAt: Date.now(),
     });
   };

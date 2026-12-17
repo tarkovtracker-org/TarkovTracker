@@ -34,8 +34,8 @@
 </template>
 <script setup lang="ts">
   import { useMetadataStore } from '@/stores/useMetadata';
+  import type { getItemKeepVerdict, ItemDemand } from '@/features/omnibar/itemKeepVerdict';
   import type { TarkovItem } from '@/types/tarkov';
-  import type { getItemKeepVerdict, ItemDemand } from '@/utils/itemKeepVerdict';
   const props = defineProps<{
     item: TarkovItem;
     verdict: ReturnType<typeof getItemKeepVerdict>;

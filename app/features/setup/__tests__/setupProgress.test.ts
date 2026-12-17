@@ -7,6 +7,7 @@ import {
   planSetupQuests,
 } from '@/features/setup/setupProgress';
 import { defaultState } from '@/stores/progressState';
+import type { TaskObjectiveProgress } from '@/types/progress';
 import type { HideoutLevel, HideoutStation, Task } from '@/types/tarkov';
 import type { RawTaskCompletion } from '@/utils/taskStatus';
 const need = (id: string, ...status: string[]) => ({ task: { id }, status });
@@ -168,5 +169,17 @@ describe('substantial progress detection', () => {
     const withStory = structuredClone(defaultState);
     withStory.pvp.storyChapters = { 'chap-1': { complete: true } };
     expect(hasAnySubstantialProgress(withStory)).toBe(true);
+  });
+  it.each<[name: string, objective: TaskObjectiveProgress | undefined, expected: boolean]>([
+    ['a completed objective', { complete: true }, true],
+    ['an objective with a recorded count', { count: 2 }, true],
+    ['an untouched objective', { complete: false, count: 0 }, false],
+    ['a negative count', { count: -1 }, false],
+    ['an empty objective entry', {}, false],
+    ['a missing objective entry', undefined, false],
+  ])('detects objective progress from %s', (_name, objective, expected) => {
+    const state = structuredClone(defaultState);
+    state.pve.taskObjectives = { 'objective-1': objective as TaskObjectiveProgress };
+    expect(hasAnySubstantialProgress(state)).toBe(expected);
   });
 });

@@ -33,11 +33,7 @@
             <div
               v-if="!upgradeDisabled"
               class="inline-flex items-center rounded-md border px-2 py-0.5 text-[10px] leading-none font-semibold sm:px-2.5 sm:text-xs"
-              :class="
-                prerequisitesMet
-                  ? 'bg-success-500/20 border-success-500/50 text-success-400'
-                  : 'border-locked-500/50 bg-locked-500/20 text-locked-400'
-              "
+              :class="stationBadgeClasses"
             >
               <span class="whitespace-nowrap">{{ stationBadge }}</span>
             </div>
@@ -58,8 +54,8 @@
         </div>
         <!-- Collapse Toggle -->
         <UButton
-          :icon="isContentVisible ? 'i-mdi-chevron-up' : 'i-mdi-chevron-down'"
-          :aria-label="isContentVisible ? $t('hideout.collapse') : $t('hideout.expand')"
+          :icon="collapseIcon"
+          :aria-label="$t(collapseLabelKey)"
           color="neutral"
           variant="ghost"
           size="sm"
@@ -69,63 +65,13 @@
       </div>
     </template>
     <template #content>
-      <div v-if="isContentVisible">
-        <!-- Stash station special content -->
-        <div
-          v-if="props.station.normalizedName === SPECIAL_STATIONS.STASH"
-          class="bg-surface-700 mb-2.5 rounded-lg p-2.5 text-center sm:mb-3 sm:p-3"
-        >
-          <div class="mb-2 text-xs sm:text-sm">
-            {{ $t('page.hideout.stationcard.game_edition_description') }}
-          </div>
-          <UButton variant="soft" to="/settings" color="neutral">
-            {{ $t('page.hideout.stationcard.settings_button') }}
-          </UButton>
-        </div>
-        <!-- Next level requirements -->
-        <div
-          v-if="nextLevel && hasRequirements"
-          class="bg-surface-800 relative rounded-lg p-2.5 sm:p-3"
-          :class="moduleHighlightClasses"
-        >
-          <div class="mb-2.5 flex items-center text-sm font-medium sm:mb-3 sm:text-base">
-            <UIcon
-              name="i-mdi-package-variant-closed-check"
-              class="text-success-500 light:text-success-800 mr-1.5 h-4 w-4 sm:mr-2 sm:h-5 sm:w-5"
-            />
-            {{ $t('page.hideout.stationcard.next_level') }}
-          </div>
-          <!-- Item Requirements Grid -->
-          <div
-            v-if="hasItemRequirements"
-            class="mb-2.5 grid gap-2 sm:mb-3"
-            :class="
-              inlineMaterials
-                ? 'grid-cols-1'
-                : 'grid-cols-[repeat(auto-fit,minmax(min(100%,5.25rem),1fr))] sm:gap-2.5'
-            "
-          >
-            <HideoutRequirement
-              v-for="requirement in nextLevel.itemRequirements"
-              :key="requirement.id"
-              :requirement="requirement"
-              :inline="inlineMaterials"
-              :station-id="props.station.id"
-              :level="nextLevel.level"
-            />
-          </div>
-          <HideoutPrerequisites :level="nextLevel" />
-        </div>
-        <!-- Max level indicator -->
-        <div v-if="!nextLevel" class="bg-surface-800 rounded p-2.5 sm:p-3">
-          <div
-            class="text-warning-500 light:text-warning-800 flex items-center justify-center text-center text-sm font-medium sm:text-base"
-          >
-            <UIcon name="i-mdi-star-check" class="mr-1.5 h-5 w-5 sm:mr-2 sm:h-6 sm:w-6" />
-            {{ $t('page.hideout.stationcard.max_level') }}
-          </div>
-        </div>
-      </div>
+      <HideoutCardContent
+        v-if="isContentVisible"
+        :station="station"
+        :next-level="nextLevel"
+        :inline-materials="inlineMaterials"
+        :module-highlight-class="moduleHighlightClasses"
+      />
     </template>
     <template #footer>
       <div v-if="isContentVisible" class="p-1.5 sm:p-2">
@@ -160,8 +106,7 @@
   import GenericCard from '@/components/ui/GenericCard.vue';
   import { useAnalyticsEvents } from '@/composables/useAnalyticsEvents';
   import { useHideoutStationStatus } from '@/composables/useHideoutStationStatus';
-  import HideoutPrerequisites from '@/features/hideout/HideoutPrerequisites.vue';
-  import HideoutRequirement from '@/features/hideout/HideoutRequirement.vue';
+  import HideoutCardContent from '@/features/hideout/HideoutCardContent.vue';
   import { useProgressStore } from '@/stores/useProgress';
   import { useTarkovStore } from '@/stores/useTarkov';
   import { CARD_HIGHLIGHT_GRADIENTS } from '@/utils/cardHighlights';
@@ -220,22 +165,24 @@
   const upgradeDisabled = computed(() => {
     return nextLevel.value === null;
   });
+  const selfLevel = computed(() => progressStore.hideoutLevels?.[props.station.id]?.self ?? 0);
+  // Stash and Cultist Circle start at a level set by the game edition; other stations have none.
+  const EDITION_DEFAULT_LEVEL_FIELDS = new Map<
+    string | undefined,
+    'defaultCultistCircleLevel' | 'defaultStashLevel'
+  >([
+    [SPECIAL_STATIONS.STASH, 'defaultStashLevel'],
+    [SPECIAL_STATIONS.CULTIST_CIRCLE, 'defaultCultistCircleLevel'],
+  ]);
+  const editionDefaultLevel = computed(() => {
+    const field = EDITION_DEFAULT_LEVEL_FIELDS.get(props.station.normalizedName);
+    if (!field) return null;
+    const editionId = tarkovStore.getGameEdition();
+    return progressStore.gameEditionData.find((e) => e.value === editionId)?.[field] ?? 0;
+  });
   const downgradeDisabled = computed(() => {
-    if (props.station.normalizedName === SPECIAL_STATIONS.STASH) {
-      const currentStash = progressStore.hideoutLevels?.[props.station.id]?.self ?? 0;
-      const editionId = tarkovStore.getGameEdition();
-      const editionData = progressStore.gameEditionData.find((e) => e.value === editionId);
-      const defaultStash = editionData?.defaultStashLevel ?? 0;
-      return currentStash <= defaultStash;
-    }
-    if (props.station.normalizedName === SPECIAL_STATIONS.CULTIST_CIRCLE) {
-      const currentLevel = progressStore.hideoutLevels?.[props.station.id]?.self ?? 0;
-      const editionId = tarkovStore.getGameEdition();
-      const editionData = progressStore.gameEditionData.find((e) => e.value === editionId);
-      const defaultCultistCircle = editionData?.defaultCultistCircleLevel ?? 0;
-      return currentLevel <= defaultCultistCircle;
-    }
-    return false;
+    const defaultLevel = editionDefaultLevel.value;
+    return defaultLevel !== null && selfLevel.value <= defaultLevel;
   });
   const nextLevel = computed<HideoutLevel | null>(() => {
     return (
@@ -254,13 +201,24 @@
     );
   });
   const stationBadge = computed(() => {
-    const level = progressStore.hideoutLevels?.[props.station.id]?.self ?? 0;
+    const level = selfLevel.value;
     if (props.inlineMaterials)
       return level ? t('page.hideout.map.level', { level }) : t('page.hideout.map.not_built');
     return prerequisitesMet.value
       ? t('page.hideout.stationcard.level', { level, count: level }, level)
       : t('page.hideout.stationcard.level_not_ready');
   });
+  const stationBadgeClasses = computed(() =>
+    prerequisitesMet.value
+      ? 'bg-success-500/20 border-success-500/50 text-success-400'
+      : 'border-locked-500/50 bg-locked-500/20 text-locked-400'
+  );
+  const collapseIcon = computed(() =>
+    isContentVisible.value ? 'i-mdi-chevron-up' : 'i-mdi-chevron-down'
+  );
+  const collapseLabelKey = computed(() =>
+    isContentVisible.value ? 'hideout.collapse' : 'hideout.expand'
+  );
   const actionLayout = computed(() =>
     upgradeDisabled.value
       ? 'flex flex-wrap items-center justify-center gap-2'
@@ -279,18 +237,6 @@
   });
   const hasItemRequirements = computed(() => {
     return (nextLevel.value?.itemRequirements?.length || 0) > 0;
-  });
-  const hasRequirements = computed(() => {
-    const level = nextLevel.value;
-    return (
-      level &&
-      [
-        level.itemRequirements,
-        level.stationLevelRequirements,
-        level.skillRequirements,
-        level.traderRequirements,
-      ].some((rows) => rows.length > 0)
-    );
   });
   const stationAvatar = computed(() => props.station.imageLink);
   const highlightedLevel = computed(() => {

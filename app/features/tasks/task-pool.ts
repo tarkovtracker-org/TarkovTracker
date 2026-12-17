@@ -1,4 +1,4 @@
-import { counterValue } from '@/utils/taskCounters';
+import { counterValue } from '@/utils/tasks/requirements';
 import { getTaskStatusFromFlags, isTaskComplete } from '@/utils/taskStatus';
 import type { RequirementTranslate } from '@/features/tasks/requirement-format';
 import type {

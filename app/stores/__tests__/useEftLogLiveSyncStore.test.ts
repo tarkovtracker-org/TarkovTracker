@@ -5,7 +5,7 @@ import { ref, watch } from 'vue';
 import { invalidateStartupOwnership } from '@/stores/tarkov/startupOwnership';
 import { useEftLogLiveSyncStore } from '@/stores/useEftLogLiveSyncStore';
 import { TASK_ID_REGISTRY, type GameMode } from '@/utils/constants';
-import { loadEftImportTaskCatalog } from '@/utils/eftLogImportCatalog';
+import { loadEftImportTaskCatalog } from '@/utils/eft-logs/importPreview';
 import { importedAcceptanceSignature } from '@/utils/shiftingBalanceAcceptance';
 import type {
   EftLogsDirectoryHandle,
@@ -13,7 +13,7 @@ import type {
 } from '@/composables/useRememberedEftLogsFolder';
 import type { TaskAvailabilityConfirmation } from '@/types/progress';
 import type { Task } from '@/types/tarkov';
-import type { EftRaidServerDetails } from '@/utils/eftRaidServerEvidence';
+import type { EftRaidServerDetails } from '@/utils/eft-logs/raid';
 const DEFAULT_PREFS: EftLogsSyncPreferences = {
   lastSyncedAt: null,
   pinnedAccountId: null,
@@ -172,7 +172,8 @@ vi.mock('@/composables/useGameModeSwitch', () => ({
 vi.mock('@/stores/useMetadata', () => ({
   useMetadataStore: () => ({ tasks: hoisted.tasks }),
 }));
-vi.mock('@/utils/eftLogImportCatalog', () => ({
+vi.mock('@/utils/eft-logs/importPreview', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/utils/eft-logs/importPreview')>()),
   loadEftImportTaskCatalog: vi.fn(async () => hoisted.tasks),
 }));
 vi.mock('@/stores/useTarkov', () => ({
@@ -1040,5 +1041,125 @@ describe('useEftLogLiveSyncStore', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+  describe('foreground catch-up', () => {
+    const focus = () => window.dispatchEvent(new Event('focus'));
+    const show = () => document.dispatchEvent(new Event('visibilitychange'));
+    async function leadingStore() {
+      vi.useFakeTimers();
+      vi.stubGlobal('FileSystemObserver', undefined);
+      const handle = makeDirHandle('log_2026.03.01_10-00-00_1.2.0.0.47888', {});
+      setupRememberedFolder(handle, { liveSyncEnabled: true });
+      const store = useEftLogLiveSyncStore();
+      await store.hydrateOnStartup();
+      await store.syncNow();
+      expect(store.isLeaderTab).toBe(true);
+      vi.mocked(handle.values).mockClear();
+      return { store, values: vi.mocked(handle.values) };
+    }
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+    it('reads the folder when the leading tab regains focus or becomes visible', async () => {
+      const { store, values } = await leadingStore();
+      focus();
+      await vi.advanceTimersByTimeAsync(50);
+      expect(values).toHaveBeenCalledOnce();
+      await store.syncNow();
+      values.mockClear();
+      show();
+      await vi.advanceTimersByTimeAsync(50);
+      expect(values).toHaveBeenCalledOnce();
+    });
+    it.each<[name: string, change: () => void]>([
+      [
+        'the document is hidden',
+        () => vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden'),
+      ],
+      [
+        'live sync was turned off elsewhere',
+        () => (folderState.prefs.value = { ...folderState.prefs.value, liveSyncEnabled: false }),
+      ],
+      ['the folder is no longer linked', () => (folderState.directory.value = null)],
+    ])('does not read the folder in the foreground when %s', async (_name, change) => {
+      const { values } = await leadingStore();
+      change();
+      focus();
+      show();
+      await vi.advanceTimersByTimeAsync(50);
+      expect(values).not.toHaveBeenCalled();
+    });
+    it('does not read the folder in the foreground on a tab that is not leading', async () => {
+      const request = vi.fn(
+        async (_name: string, _opts: unknown, cb: (lock: Lock | null) => Promise<unknown>) =>
+          cb(null)
+      );
+      vi.stubGlobal('navigator', { ...navigator, locks: { request } });
+      vi.useFakeTimers();
+      const handle = makeDirHandle('log_2026.03.01_10-00-00_1.2.0.0.47888', {});
+      setupRememberedFolder(handle, { liveSyncEnabled: true });
+      const store = useEftLogLiveSyncStore();
+      await store.hydrateOnStartup();
+      expect(store.isLeaderTab).toBe(false);
+      focus();
+      show();
+      await vi.advanceTimersByTimeAsync(50);
+      expect(handle.values).not.toHaveBeenCalled();
+    });
+  });
+  describe('permission prompts', () => {
+    const folderName = 'log_2026.03.01_10-00-00_1.2.0.0.47888';
+    type LiveSyncStore = ReturnType<typeof useEftLogLiveSyncStore>;
+    const entryPoints: [name: string, run: (store: LiveSyncStore) => Promise<boolean>][] = [
+      ['resuming', (store) => store.resumeWithPermission()],
+      ['enabling live sync', (store) => store.enableLiveSync()],
+    ];
+    it('does not resume while live sync is off or without a linked folder', async () => {
+      const handle = makeDirHandle(folderName, {});
+      setupRememberedFolder(handle, { liveSyncEnabled: false });
+      const store = useEftLogLiveSyncStore();
+      await expect(store.resumeWithPermission()).resolves.toBe(false);
+      expect(handle.queryPermission).not.toHaveBeenCalled();
+      folderState.directory.value = null;
+      folderState.prefs.value = { ...DEFAULT_PREFS, liveSyncEnabled: true };
+      await expect(store.resumeWithPermission()).resolves.toBe(false);
+      expect(store.status).toBe('unlinked');
+      expect(store.isLeaderTab).toBe(false);
+    });
+    it.each(entryPoints)(
+      'asks for permission again when %s is still denied',
+      async (_name, run) => {
+        const handle = makeDirHandle(folderName, {}, { query: 'prompt', request: 'denied' });
+        setupRememberedFolder(handle, { liveSyncEnabled: true });
+        const store = useEftLogLiveSyncStore();
+        await expect(run(store)).resolves.toBe(false);
+        expect(handle.requestPermission).toHaveBeenCalledOnce();
+        expect(store.status).toBe('needs_permission');
+        expect(store.isLeaderTab).toBe(false);
+      }
+    );
+    it.each(entryPoints)('starts watching once %s is granted', async (_name, run) => {
+      const handle = makeDirHandle(folderName, {}, { query: 'prompt', request: 'granted' });
+      setupRememberedFolder(handle, { liveSyncEnabled: true });
+      const store = useEftLogLiveSyncStore();
+      await expect(run(store)).resolves.toBe(true);
+      expect(store.status).toBe('watching');
+      await vi.waitFor(() => expect(store.isLeaderTab).toBe(true));
+    });
+    it.each(entryPoints)(
+      'ignores a grant that arrives after live sync was paused while %s',
+      async (_name, run) => {
+        const handle = makeDirHandle(folderName, {});
+        setupRememberedFolder(handle, { liveSyncEnabled: true });
+        const store = useEftLogLiveSyncStore();
+        vi.mocked(handle.queryPermission!).mockImplementationOnce(async () => {
+          store.disableLiveSync();
+          return 'granted';
+        });
+        await expect(run(store)).resolves.toBe(false);
+        expect(store.status).toBe('paused');
+        expect(store.isLeaderTab).toBe(false);
+      }
+    );
   });
 });

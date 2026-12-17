@@ -1,3 +1,4 @@
+import type { PublicHideoutRequirementLevel } from '@/types/hideoutRequirements';
 import type {
   HideoutLevel,
   HideoutStation,
@@ -26,7 +27,7 @@ function projectLevel(
   level: HideoutLevel,
   names: Map<string, string | undefined>,
   anchors: Map<string, string>
-) {
+): PublicHideoutRequirementLevel {
   return {
     level: level.level,
     anchor: anchors.get(`${stationId}:${level.level}`)!,

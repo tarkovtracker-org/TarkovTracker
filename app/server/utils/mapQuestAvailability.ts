@@ -3,7 +3,7 @@ import { buildTaskFailureAlternatives } from '@tarkovtracker/progress-contracts/
 import { buildTaskEvaluations } from '@/stores/taskAvailability';
 import { getExcludedTaskIdsForEdition } from '@/utils/editionHelpers';
 import { buildPrestigeTaskMap } from '@/utils/prestige';
-import { effectiveStoryProgress } from '@/utils/storylineCompletion';
+import { effectiveStoryProgress } from '@/utils/storyline/objectives';
 import { isTaskActive, isTaskComplete, isTaskFailed } from '@/utils/taskStatus';
 import { filterTasksByTypeSettings } from '@/utils/taskTypeFilters';
 import { effectiveTraderStanding } from '@/utils/traderProgress';

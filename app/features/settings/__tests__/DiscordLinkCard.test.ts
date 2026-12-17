@@ -4,6 +4,7 @@ import { mount, flushPromises } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import LoginRequiredAlert from '@/components/ui/LoginRequiredAlert.vue';
 import DiscordLinkCard from '@/features/settings/DiscordLinkCard.vue';
+import { logger } from '@/utils/logger';
 const {
   invokeMock,
   linkIdentityMock,
@@ -391,5 +392,92 @@ describe('DiscordLinkCard', () => {
     expect(wrapper.get('a').attributes('href')).toBe('/login?redirect=%2Fsettings%23account');
     expect(wrapper.text()).toContain('settings.discord_link.login_to_link');
     expect(linkIdentityMock).not.toHaveBeenCalled();
+  });
+  it('keeps the link and skips role revocation when the account identities cannot be read', async () => {
+    maybeSingleMock.mockResolvedValue({ data: { discord_user_id: 'discord-123' }, error: null });
+    const wrapper = await mountCard();
+    userGetMock.mockResolvedValueOnce({ data: { user: null }, error: new Error('Auth down') });
+    await wrapper.findAll('button')[1]!.trigger('click');
+    await flushPromises();
+    expect(invokeMock).not.toHaveBeenCalled();
+    expect(unlinkIdentityMock).not.toHaveBeenCalled();
+    expect(wrapper.text()).toContain('settings.discord_link.unlink_error');
+    expect(wrapper.text()).toContain('Linked as linked-user');
+  });
+  it('reports the unlink failure after a role restore that needs the Discord server', async () => {
+    maybeSingleMock.mockResolvedValue({ data: { discord_user_id: 'discord-123' }, error: null });
+    invokeMock
+      .mockResolvedValueOnce({ data: null, error: new Error('Discord unavailable') })
+      .mockResolvedValueOnce({ data: { synced: false, reason: 'not_in_guild' }, error: null });
+    const wrapper = await mountCard();
+    await wrapper.findAll('button')[1]!.trigger('click');
+    await flushPromises();
+    const alert = wrapper.get('[data-color]');
+    expect(alert.attributes('data-color')).toBe('warning');
+    expect(alert.text()).toContain('settings.discord_link.not_in_guild_title');
+    expect(alert.text()).toContain('settings.discord_link.unlink_error');
+  });
+  describe('linking', () => {
+    const originalLocation = window.location;
+    const assign = vi.fn();
+    beforeEach(() => {
+      maybeSingleMock.mockResolvedValue({ data: null, error: null });
+      Object.defineProperty(window, 'location', {
+        configurable: true,
+        value: { origin: 'https://tarkovtracker.test', assign } as unknown as Location,
+        writable: true,
+      });
+    });
+    afterEach(() => {
+      Object.defineProperty(window, 'location', {
+        configurable: true,
+        value: originalLocation,
+        writable: true,
+      });
+    });
+    it('starts Discord identity linking and follows the provider URL', async () => {
+      linkIdentityMock.mockResolvedValue({
+        data: { url: 'https://discord.com/oauth2/authorize?client_id=1' },
+        error: null,
+      });
+      const wrapper = await mountCard();
+      await wrapper.get('button').trigger('click');
+      await flushPromises();
+      expect(linkIdentityMock).toHaveBeenCalledExactlyOnceWith({
+        provider: 'discord',
+        options: { redirectTo: 'https://tarkovtracker.test/settings?discord_linked=1#account' },
+      });
+      expect(assign).toHaveBeenCalledExactlyOnceWith(
+        'https://discord.com/oauth2/authorize?client_id=1'
+      );
+      expect(wrapper.findComponent(UAlert).exists()).toBe(false);
+    });
+    it('ignores repeated clicks while linking starts', async () => {
+      linkIdentityMock.mockReturnValue(new Promise(() => {}));
+      const wrapper = await mountCard();
+      await wrapper.get('button').trigger('click');
+      await wrapper.get('button').trigger('click');
+      await flushPromises();
+      expect(linkIdentityMock).toHaveBeenCalledTimes(1);
+    });
+    it.each([
+      ['a provider error', { data: { url: null }, error: new Error('Linking disabled') }],
+      ['a missing provider URL', { data: { url: null }, error: null }],
+    ])('reports %s and allows another attempt', async (_case, result) => {
+      const errorSpy = vi.spyOn(logger, 'error').mockImplementation(() => {});
+      linkIdentityMock.mockResolvedValue(result);
+      const wrapper = await mountCard();
+      await wrapper.get('button').trigger('click');
+      await flushPromises();
+      expect(errorSpy).toHaveBeenCalledWith(
+        '[DiscordLinkCard] Failed to start Discord account link',
+        { userId: 'user-1', error: expect.any(Error) }
+      );
+      expect(assign).not.toHaveBeenCalled();
+      expect(wrapper.text()).toContain('settings.discord_link.link_error');
+      await wrapper.get('button').trigger('click');
+      await flushPromises();
+      expect(linkIdentityMock).toHaveBeenCalledTimes(2);
+    });
   });
 });

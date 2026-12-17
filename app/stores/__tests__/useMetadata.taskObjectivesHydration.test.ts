@@ -5,7 +5,7 @@ import * as asyncUtils from '@/utils/async';
 import { GAME_MODES } from '@/utils/constants';
 import { STORAGE_KEYS } from '@/utils/storageKeys';
 import * as cacheUtils from '@/utils/tarkovCache';
-import { TASK_OBJECTIVES_CACHE_VERSION } from '@/utils/taskCatalogCache';
+import { TASK_OBJECTIVES_CACHE_VERSION } from '@/utils/taskNormalization';
 import type { Task } from '@/types/tarkov';
 const progressStoreMock = vi.hoisted(() => ({
   migrateDuplicateObjectiveProgress: vi.fn(),

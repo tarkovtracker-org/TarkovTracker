@@ -14,14 +14,11 @@
     <div class="-mr-1.5 space-y-1.5 pl-6">
       <div
         v-for="row in consolidatedRows"
-        :id="getRowObjectiveIds(row)[0] ? `objective-${getRowObjectiveIds(row)[0]}` : undefined"
+        :id="rowElementId(row)"
         :key="row.itemKey"
         :data-objective-ids="getRowObjectiveIds(row).join(',')"
         class="flex w-full max-w-full flex-wrap items-center gap-1.5 rounded-md border px-1.5 py-1 transition-colors"
-        :class="[
-          row.allComplete ? 'border-success-500/50 bg-success-500/10' : 'border-line bg-white/5',
-          isParentTaskLocked ? 'opacity-70' : '',
-        ]"
+        :class="rowClasses(row)"
       >
         <div class="flex min-w-0 grow basis-36 items-center gap-1.5">
           <ObjectiveItemDisplay
@@ -53,11 +50,7 @@
           <button
             type="button"
             class="focus-visible:ring-primary-500 focus-visible:ring-offset-surface-900 text-surface-300 border-line flex h-7 w-7 items-center justify-center rounded-md border bg-white/5 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
-            :class="
-              isJumpToMapDisabledForRow(row)
-                ? 'cursor-not-allowed opacity-50'
-                : 'hover:bg-state-pressed'
-            "
+            :class="jumpToMapButtonClass(row)"
             :aria-label="t('page.tasks.questcard.jump_to_map')"
             :disabled="isJumpToMapDisabledForRow(row)"
             @click.stop="onJumpToMapClick($event, row)"
@@ -105,11 +98,18 @@
     trackTaskProgressInteractionKey,
   } from '@/features/tasks/task-context';
   import { objectiveHasMapLocation } from '@/features/tasks/task-objective-helpers';
+  import {
+    consolidateObjectiveRows,
+    pickMapObjectiveId,
+    type ConsolidatedObjectiveRow,
+    type ObjectiveRow,
+    type ObjectiveRowMeta,
+  } from '@/features/tasks/taskCardView';
   import { useMetadataStore } from '@/stores/useMetadata';
   import { usePreferencesStore } from '@/stores/usePreferences';
   import { useTarkovStore } from '@/stores/useTarkov';
-  import { distinctObjectiveItems } from '@/utils/objectiveEquipment';
-  import { isHandoverObjective } from '@/utils/taskObjectiveProgress';
+  import { distinctObjectiveItems } from '@/utils/tasks/equipment';
+  import { isHandoverObjective } from '@/utils/tasks/progress';
   import type { TaskObjective, TarkovItem } from '@/types/tarkov';
   const jumpToMapObjective = inject(jumpToMapObjectiveKey, null);
   const isMapView = inject(isMapViewKey, ref(false));
@@ -124,27 +124,7 @@
   const tarkovStore = useTarkovStore();
   const metadataStore = useMetadataStore();
   const preferencesStore = usePreferencesStore();
-  type ObjectiveMeta = {
-    neededCount: number;
-    currentCount: number;
-    itemName: string;
-    foundInRaid: boolean;
-  };
-  type ObjectiveRow = {
-    objective: TaskObjective;
-    meta: ObjectiveMeta;
-  };
-  const findObjectiveTypes = new Set(['findItem', 'findQuestItem']);
-  // Consolidated row groups objectives by item ID
-  type ConsolidatedRow = {
-    itemKey: string;
-    meta: ObjectiveMeta;
-    objectives: ObjectiveRow[];
-    countObjectives: ObjectiveRow[];
-    handedOverCount: number;
-    allComplete: boolean;
-    currentCount: number;
-  };
+  type ConsolidatedRow = ConsolidatedObjectiveRow;
   const fullObjectives = computed(() => metadataStore.objectives);
   const groupRequiredKeys = computed<TarkovItem[][]>(() => {
     const allKeys: TarkovItem[][] = [];
@@ -187,7 +167,7 @@
   const requiresFoundInRaid = (objective: TaskObjective, full?: TaskObjective) =>
     full?.foundInRaid === true || objective.foundInRaid === true;
   const objectiveRows = computed<ObjectiveRow[]>(() => {
-    const metaById = new Map<string, ObjectiveMeta>();
+    const metaById = new Map<string, ObjectiveRowMeta>();
     for (const objective of props.objectives) {
       const full = fullObjectives.value.find((entry) => entry.id === objective.id);
       const item = (full && objectiveItem(full)) || objectiveItem(objective);
@@ -201,90 +181,20 @@
     return props.objectives.map((objective) => ({ objective, meta: metaById.get(objective.id)! }));
   });
   // Consolidate objectives by item ID - show one card per unique item
-  const consolidatedRows = computed<ConsolidatedRow[]>(() => {
-    const itemMap = new Map<string, ConsolidatedRow>();
-    objectiveRows.value.forEach((row) => {
-      // Use item, markerItem, or questItem ID (quest items use questItem)
-      const itemId =
-        row.objective.item?.id ||
-        row.objective.items?.[0]?.id ||
-        row.objective.markerItem?.id ||
-        row.objective.questItem?.id;
-      const foundInRaid = row.meta.foundInRaid;
-      // Use item ID + foundInRaid as key, fallback to objective ID if no item
-      const key = itemId ? `${itemId}:${foundInRaid ? 1 : 0}` : row.objective.id;
-      if (!itemMap.has(key)) {
-        itemMap.set(key, {
-          itemKey: key,
-          meta: { ...row.meta }, // Initial meta, will be aggregated below
-          objectives: [],
-          countObjectives: [],
-          handedOverCount: 0,
-          allComplete: true,
-          currentCount: 0,
-        });
-      }
-      const consolidated = itemMap.get(key)!;
-      consolidated.objectives.push(row);
-    });
-    // Second pass to aggregate values
-    // For find+give pairs, only count the "give" objectives since "find" is a passive check
-    return Array.from(itemMap.values()).map((consolidated) => {
-      let allComplete = true;
-      const firstRow = consolidated.objectives[0];
-      if (!firstRow) return consolidated;
-      // Separate objectives by type
-      const findObjectives = consolidated.objectives.filter((row) =>
-        findObjectiveTypes.has(row.objective.type ?? '')
-      );
-      const giveObjectives = consolidated.objectives.filter((row) =>
-        isHandoverObjective(row.objective.type)
-      );
-      // Determine which objectives to count for the total
-      // If we have give objectives, use those (find is just a passive check)
-      // If we only have find objectives, use those
-      const objectivesToCount =
-        giveObjectives.length > 0
-          ? giveObjectives
-          : findObjectives.length > 0
-            ? findObjectives
-            : consolidated.objectives;
-      let handedOverCount = 0;
-      let totalCurrent = 0;
-      let totalNeeded = 0;
-      const countObjectives = objectivesToCount.filter((row) => {
-        totalNeeded += row.meta.neededCount;
-        if (isHandoverObjective(row.objective.type) && isObjectiveComplete(row.objective.id)) {
-          handedOverCount += row.meta.neededCount;
-          return false;
-        }
-        totalCurrent += row.meta.currentCount;
-        return true;
-      });
-      totalCurrent += handedOverCount;
-      // Check completion status across ALL objectives (both find and give must be complete)
-      consolidated.objectives.forEach((row) => {
-        if (!isObjectiveComplete(row.objective.id)) {
-          allComplete = false;
-        }
-      });
-      return {
-        ...consolidated,
-        countObjectives,
-        handedOverCount,
-        allComplete,
-        currentCount: totalCurrent,
-        meta: {
-          ...firstRow.meta,
-          neededCount: totalNeeded,
-          currentCount: totalCurrent,
-        },
-      };
-    });
-  });
+  const consolidatedRows = computed<ConsolidatedRow[]>(() =>
+    consolidateObjectiveRows(objectiveRows.value, isObjectiveComplete)
+  );
   const getRowObjectiveIds = (row: ConsolidatedRow): string[] => {
     return row.objectives.map((objRow) => objRow.objective.id);
   };
+  const rowElementId = (row: ConsolidatedRow) => {
+    const firstObjectiveId = getRowObjectiveIds(row)[0];
+    return firstObjectiveId ? `objective-${firstObjectiveId}` : undefined;
+  };
+  const rowClasses = (row: ConsolidatedRow) => [
+    row.allComplete ? 'border-success-500/50 bg-success-500/10' : 'border-line bg-white/5',
+    isParentTaskLocked.value ? 'opacity-70' : '',
+  ];
   // Resolve the canonical (primary) item for a consolidated row, preferring the
   // hydrated full objective so we get complete item data.
   const getRowPrimaryItem = (row: ConsolidatedRow): TarkovItem | undefined => {
@@ -316,23 +226,22 @@
       return objectiveHasMapLocation(objRow.objective, fullObj);
     });
   };
+  const mapObjectiveCandidates = (row: ConsolidatedRow) =>
+    row.objectives
+      .map(({ objective }) => objective)
+      .filter((objective) =>
+        objectiveHasMapLocation(
+          objective,
+          fullObjectives.value.find((o) => o.id === objective.id)
+        )
+      )
+      .map((objective) => ({
+        id: objective.id,
+        complete: tarkovStore.isTaskObjectiveComplete(objective.id),
+      }));
   const getMapObjectiveId = (row: ConsolidatedRow): string | null => {
     if (!isMapView.value) return null;
-    const showCompleted = ['completed', 'all'].includes(preferencesStore.getTaskSecondaryView);
-    let fallbackCompleteId: string | null = null;
-    for (const objRow of row.objectives) {
-      const obj = objRow.objective;
-      const fullObj = fullObjectives.value.find((o) => o.id === obj.id);
-      if (!objectiveHasMapLocation(obj, fullObj)) continue;
-      const isComplete = tarkovStore.isTaskObjectiveComplete(obj.id);
-      if (!isComplete) {
-        return obj.id;
-      }
-      if (showCompleted && !fallbackCompleteId) {
-        fallbackCompleteId = obj.id;
-      }
-    }
-    return fallbackCompleteId;
+    return pickMapObjectiveId(mapObjectiveCandidates(row), shouldShowCompletedOnMap.value);
   };
   const shouldShowCompletedOnMap = computed(() =>
     ['completed', 'all'].includes(preferencesStore.getTaskSecondaryView)
@@ -343,6 +252,8 @@
     if (hasIncompleteWithLocation) return false;
     return hasLocation && !shouldShowCompletedOnMap.value;
   };
+  const jumpToMapButtonClass = (row: ConsolidatedRow) =>
+    isJumpToMapDisabledForRow(row) ? 'cursor-not-allowed opacity-50' : 'hover:bg-state-pressed';
   const onJumpToMapClick = (event: MouseEvent, row: ConsolidatedRow) => {
     const objectiveId = getMapObjectiveId(row);
     if (!objectiveId) return;

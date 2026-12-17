@@ -13,8 +13,8 @@ import {
   logChannelSubscribeFailure,
   removeOwnedChannel,
   type OwnedRealtimeChannel,
-} from '@/utils/realtimeChannel';
-import { subscribeRealtimeChannel } from '@/utils/realtimeVisibility';
+  subscribeRealtimeChannel,
+} from '@/utils/realtime/channel';
 import { getOrRefreshSupabaseAccessToken } from '@/utils/supabaseAuth';
 import type { SupabaseClient } from '@supabase/supabase-js';
 export interface SupporterStatus {

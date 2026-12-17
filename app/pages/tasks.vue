@@ -14,9 +14,9 @@
             @switch-mode="switchMode"
             @dismiss="dismissTaskLink"
           />
-          <!-- Narrow Graph shows only its explanation; v-show keeps the bar's selection watchers. -->
+          <!-- Keep the trader selection watchers mounted when only the graph scope is visible. -->
           <TaskFilterBar
-            v-show="!isNarrowGraphView"
+            v-show="!hideTaskToolbar"
             v-model:trader-ids="selectedTraderIds"
             :compact-trader-view="compactTraderView"
             :is-search-active="hasSearchQuery"
@@ -31,188 +31,30 @@
             :return-status="savedTaskSecondaryView"
             @clear="clearSearch"
           />
-          <TaskGraphView v-if="showGraphView" :allowed-task-ids="graphVisibleTaskIds" />
+          <TaskGraphScope
+            v-if="showGraphView"
+            :kappa="showKappaPath"
+            :allowed-task-ids="graphVisibleTaskIds"
+          />
           <template v-else>
             <div v-if="showMapDisplay" ref="mapContainerRef" class="mb-6">
-              <div class="bg-surface-800/50 rounded-lg p-2 sm:p-4">
-                <div
-                  class="mb-3 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 sm:flex"
-                >
-                  <div
-                    class="contents min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2 sm:flex"
-                  >
-                    <h3 class="min-w-0 flex-auto">
-                      <button
-                        type="button"
-                        data-testid="map-panel-toggle"
-                        :aria-expanded="isMapPanelExpanded"
-                        aria-controls="tasks-map-panel-content"
-                        class="group hover:bg-surface-700/40 focus-visible:ring-primary-500 focus-visible:ring-offset-surface-800 -m-1.5 flex max-w-full cursor-pointer items-center gap-2.5 rounded-lg p-1.5 text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
-                        @click="toggleMapPanelVisibility"
-                      >
-                        <span
-                          class="bg-primary-500/15 border-primary-500/25 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border"
-                        >
-                          <UIcon
-                            name="i-mdi-map-marker-radius-outline"
-                            class="text-primary-300 h-4.5 w-4.5"
-                          />
-                        </span>
-                        <span
-                          class="text-surface-100 text-base leading-tight font-semibold wrap-anywhere"
-                        >
-                          {{ selectedMapData?.name || t('tasks.view.map') }}
-                        </span>
-                      </button>
-                    </h3>
-                    <AppTooltip
-                      :text="t('page.tasks.map.raid_time_tooltip')"
-                      :content="{ side: 'bottom' }"
-                    >
-                      <span
-                        data-testid="map-raid-clock"
-                        class="bg-surface-900/50 border-line-subtle col-span-full inline-flex max-w-full flex-wrap items-center gap-x-3 gap-y-1 justify-self-start rounded-2xl border px-1.5 py-1 sm:gap-x-1.5 sm:px-2.5"
-                      >
-                        <template
-                          v-for="(entry, index) in mapTimeEntries"
-                          :key="`${entry.value}-${index}`"
-                        >
-                          <span
-                            v-if="index > 0"
-                            class="bg-surface-700/60 hidden h-3 w-px sm:block"
-                          />
-                          <span class="flex items-center gap-1 text-[11px]">
-                            <UIcon
-                              :name="entry.icon"
-                              :class="['h-3.5 w-3.5 shrink-0', clockEntryIconClass(entry.period)]"
-                            />
-                            <span
-                              class="tracking-wide uppercase"
-                              :class="clockEntryLabelClass(entry.period)"
-                            >
-                              {{ getMapTimeLabel(entry.period) }}
-                            </span>
-                            <span class="tabular-nums" :class="clockEntryValueClass(entry.period)">
-                              {{ entry.value }}
-                            </span>
-                          </span>
-                        </template>
-                      </span>
-                    </AppTooltip>
-                    <span
-                      v-if="!isMapPanelExpanded"
-                      class="text-surface-500 col-span-full text-xs font-medium"
-                    >
-                      {{ t('page.tasks.map.map_hidden_hint') }}
-                    </span>
-                  </div>
-                  <AppTooltip
-                    :text="
-                      isMapPanelExpanded
-                        ? t('page.tasks.map.hide_map')
-                        : t('page.tasks.map.show_map')
-                    "
-                  >
-                    <UButton
-                      data-testid="map-collapse-toggle"
-                      :icon="isMapPanelExpanded ? 'i-mdi-chevron-up' : 'i-mdi-chevron-down'"
-                      variant="ghost"
-                      color="neutral"
-                      size="sm"
-                      :aria-expanded="isMapPanelExpanded"
-                      aria-controls="tasks-map-panel-content"
-                      :aria-label="
-                        isMapPanelExpanded
-                          ? t('page.tasks.map.hide_map')
-                          : t('page.tasks.map.show_map')
-                      "
-                      class="col-start-2 row-start-1 h-8 w-8 shrink-0"
-                      :ui="{ leadingIcon: 'transition-transform duration-200' }"
-                      @click="toggleMapPanelVisibility"
-                    />
-                  </AppTooltip>
-                </div>
-                <Transition
-                  enter-active-class="transition duration-150 ease-out"
-                  enter-from-class="opacity-0 -translate-y-1"
-                  enter-to-class="opacity-100 translate-y-0"
-                  leave-active-class="transition duration-100 ease-in"
-                  leave-from-class="opacity-100 translate-y-0"
-                  leave-to-class="opacity-0 -translate-y-1"
-                >
-                  <div v-show="isMapPanelExpanded" id="tasks-map-panel-content">
-                    <template v-if="selectedMapData">
-                      <MapTaskVisibilityPanel
-                        v-model:minimum-reputation="minimumMapReputation"
-                        :reputation-options="mapReputationOptions"
-                        :tasks="mapPlanTasks"
-                        :hidden-task-ids="hiddenTaskIds"
-                        :task-colors="mapTaskColors"
-                        :highlighted-task-id="highlightedMapTaskId"
-                        :locked-task-id="lockedMapTaskId"
-                        @highlight="setLegendMapTask"
-                        @toggle-highlight-lock="toggleLockedMapTask"
-                      />
-                      <LeafletMapComponent
-                        ref="leafletMapRef"
-                        :raid-position="mapRaidPosition"
-                        :can-cleanup-screenshots="canCleanupInlineScreenshots"
-                        :task-visibility-actions="mapTaskVisibilityActions"
-                        :highlighted-task-id="highlightedMapTaskId"
-                        :map="selectedMapData"
-                        :marks="mapObjectiveMarks"
-                        :show-extracts="preferencesStore.getShowMapExtracts"
-                        :show-extract-toggle="true"
-                        :show-legend="true"
-                        :show-fullscreen-toggle="true"
-                        :height="mapHeight"
-                        @objective-hover="setMarkerMapTask"
-                        @toggle-fullscreen="openMapFullscreen"
-                      />
-                      <AppTooltip
-                        :text="t('maps.tooltips.drag_to_resize')"
-                        :content="{ side: 'top' }"
-                      >
-                        <div
-                          ref="resizeHandleRef"
-                          role="separator"
-                          aria-orientation="horizontal"
-                          :aria-label="t('page.tasks.map.resize_handle')"
-                          :aria-description="t('maps.tooltips.drag_to_resize')"
-                          :aria-valuemin="mapHeightMin"
-                          :aria-valuemax="mapHeightMax"
-                          :aria-valuenow="mapHeight"
-                          tabindex="0"
-                          class="group hover:border-primary-500/40 focus-visible:ring-primary-500 focus-visible:ring-offset-surface-900 mt-3 flex h-3.5 w-full cursor-ns-resize touch-none items-center justify-center rounded-md border border-transparent transition focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
-                          :class="{ 'ring-primary-500 ring-1': isResizing }"
-                          @pointerdown="startResize"
-                          @dblclick="resetMapHeight"
-                          @keydown="onResizeKeydown"
-                        >
-                          <span
-                            class="bg-surface-600 group-hover:bg-primary-400 h-1 w-8 rounded-full transition-colors"
-                            :class="{ 'bg-primary-400': isResizing }"
-                          />
-                        </div>
-                      </AppTooltip>
-                    </template>
-                    <UAlert
-                      v-else
-                      icon="i-mdi-alert-circle"
-                      color="warning"
-                      variant="soft"
-                      :title="t('alerts.no_map_data')"
-                    />
-                    <MapRequiredItemsSummary
-                      v-if="selectedMapData"
-                      :map-id="selectedMapData.id"
-                      :objective-visibility="mapObjectiveVisibility"
-                      :tasks="filteredTasks"
-                    />
-                  </div>
-                </Transition>
-              </div>
+              <TaskMapDisplayCard
+                ref="mapCard"
+                v-model:minimum-reputation="minimumMapReputation"
+                :view="taskMapView"
+                :expanded="isMapPanelExpanded"
+                :can-cleanup-screenshots="canCleanupInlineScreenshots"
+                :resize="mapResize"
+                :objective-visibility="mapObjectiveVisibility"
+                :summary-tasks="filteredTasks"
+                @toggle="toggleMapPanelVisibility"
+                @open-fullscreen="openMapFullscreen"
+                @highlight="setLegendMapTask"
+                @toggle-highlight-lock="toggleLockedMapTask"
+                @objective-hover="setMarkerMapTask"
+              />
             </div>
+            <TaskStorylineProgress :visible="showStorylineProgress" class="mb-4" />
             <div v-if="mapReputationFilteredTasks.length === 0" class="py-6">
               <TaskEmptyState
                 v-model:trader-ids="selectedTraderIds"
@@ -235,163 +77,27 @@
                 :has-expanded="hasExpandedMapCards"
                 @toggle="toggleMapCards"
               />
-              <MapHiddenTasksSection
-                v-if="userHiddenListTasks.length > 0"
-                variant="list"
-                :count="userHiddenListTasks.length"
-                @show-all="unhideListedTasks"
-              >
-                <div
-                  v-for="task in userHiddenListTasks"
-                  :key="`user-hidden-${task.id}`"
-                  :class="taskCardGapClass"
-                >
-                  <TaskCard :task="task" @on-task-action="handleTaskAction" />
-                </div>
-              </MapHiddenTasksSection>
-              <MapHiddenTasksSection
-                v-if="hiddenListTasks.length > 0"
-                :count="hiddenListTasks.length"
-                @show-all="showHiddenListTasks"
-              >
-                <div
-                  v-for="task in hiddenListTasks"
-                  :key="`hidden-${task.id}`"
-                  :class="taskCardGapClass"
-                >
-                  <TaskCard :task="task" @on-task-action="handleTaskAction" />
-                </div>
-              </MapHiddenTasksSection>
-              <div
-                v-if="focusedTaskInSlice.length > 0"
-                data-testid="focused-task-section"
-                :class="taskSectionGapClass"
-              >
-                <div class="mb-3 flex items-center justify-between gap-3">
-                  <div class="flex min-w-0 items-center gap-2">
-                    <UIcon name="i-mdi-crosshairs-gps" class="text-primary-400 h-4 w-4 shrink-0" />
-                    <div class="min-w-0">
-                      <h3 class="text-surface-100 text-sm font-medium">
-                        {{ t('page.tasks.focused_task_section') }}
-                      </h3>
-                      <p class="text-surface-400 text-xs">
-                        {{ t('page.tasks.focused_task_description') }}
-                      </p>
-                    </div>
-                  </div>
-                  <UButton
-                    color="neutral"
-                    variant="ghost"
-                    size="xs"
-                    :aria-label="t('common.clear_focus')"
-                    @click="clearPinnedTask"
-                  >
-                    {{ t('common.clear_focus') }}
-                  </UButton>
-                </div>
-                <div>
-                  <div
-                    v-for="task in focusedTaskInSlice"
-                    :key="`focused-${task.id}`"
-                    :class="taskCardGapClass"
-                  >
-                    <TaskCard
-                      :accent-variant="
-                        shouldGroupGlobalTasks && isGlobalTask(task) ? 'global' : 'default'
-                      "
-                      :task="task"
-                      @on-task-action="handleTaskAction"
-                    />
-                  </div>
-                </div>
-              </div>
-              <div v-if="pinnedTasksInSlice.length > 0" :class="taskSectionGapClass">
-                <div class="mb-3 flex items-center gap-2">
-                  <div class="bg-surface-700 h-px flex-1" />
-                  <div class="flex items-center gap-2">
-                    <UIcon name="i-mdi-pin" class="text-primary-400 h-4 w-4" />
-                    <h3 class="text-surface-200 text-sm font-medium">
-                      {{ t('page.tasks.pinned_tasks_section') }}
-                    </h3>
-                  </div>
-                  <div class="bg-surface-700 h-px flex-1" />
-                </div>
-                <div>
-                  <div
-                    v-for="task in pinnedTasksInSlice"
-                    :key="`pinned-${task.id}`"
-                    :class="taskCardGapClass"
-                  >
-                    <TaskCard
-                      :accent-variant="
-                        shouldGroupGlobalTasks && isGlobalTask(task) ? 'global' : 'default'
-                      "
-                      :task="task"
-                      @on-task-action="handleTaskAction"
-                    />
-                  </div>
-                </div>
-              </div>
-              <MapTaskVisibilityNotice
-                v-if="
-                  showMapTaskVisibilityNotice &&
-                  (mapSpecificTasksInSlice.length > 0 || globalTasksInSlice.length === 0)
-                "
-                class="mb-6"
-                :count="mapCompleteTasksCountOnMap"
-                :is-hiding="getHideCompletedMapObjectives"
-                @toggle="toggleMapTaskVisibilityFilter"
-              />
-              <TraderTaskSections
-                :tasks="mapSpecificTasksInSlice"
-                :grouped="shouldGroupTraderTasks"
-                :section-gap-class="taskSectionGapClass"
-                :card-gap-class="taskCardGapClass"
+              <TaskListSections
+                ref="taskListSections"
+                :user-hidden-tasks="userHiddenListTasks"
+                :hidden-tasks="hiddenListTasks"
+                :focused-tasks="focusedTaskInSlice"
+                :pinned-tasks="pinnedTasksInSlice"
+                :map-specific-tasks="mapSpecificTasksInSlice"
+                :global-tasks="globalTasksInSlice"
+                :group-trader-tasks="shouldGroupTraderTasks"
+                :group-global-tasks="shouldGroupGlobalTasks"
+                :is-global-task="isGlobalTask"
+                :show-visibility-notice="showMapTaskVisibilityNotice"
+                :completed-on-map-count="mapCompleteTasksCountOnMap"
+                :hiding-completed-on-map="getHideCompletedMapObjectives"
+                :has-more="hasMoreTasks"
                 @on-task-action="handleTaskAction"
+                @show-user-hidden="unhideListedTasks"
+                @show-hidden="showHiddenListTasks"
+                @clear-focus="clearPinnedTask"
+                @toggle-visibility-notice="toggleMapTaskVisibilityFilter"
               />
-              <div v-if="globalTasksInSlice.length > 0" class="mt-2" :class="taskSectionGapClass">
-                <div class="mb-3 flex items-center gap-2">
-                  <div class="bg-surface-700 h-px flex-1" />
-                  <div class="flex items-center gap-2">
-                    <UIcon name="i-mdi-earth" class="text-primary-400 h-4 w-4" />
-                    <h3 class="text-surface-200 text-sm font-medium">
-                      {{ t('page.tasks.global_tasks_section') }}
-                    </h3>
-                  </div>
-                  <div class="bg-surface-700 h-px flex-1" />
-                </div>
-                <div>
-                  <div
-                    v-for="task in globalTasksInSlice"
-                    :key="`global-${task.id}`"
-                    :class="taskCardGapClass"
-                  >
-                    <TaskCard
-                      accent-variant="global"
-                      :task="task"
-                      @on-task-action="handleTaskAction"
-                    />
-                  </div>
-                </div>
-              </div>
-              <MapTaskVisibilityNotice
-                v-if="
-                  showMapTaskVisibilityNotice &&
-                  mapSpecificTasksInSlice.length === 0 &&
-                  globalTasksInSlice.length > 0
-                "
-                class="mb-6"
-                :count="mapCompleteTasksCountOnMap"
-                :is-hiding="getHideCompletedMapObjectives"
-                @toggle="toggleMapTaskVisibilityFilter"
-              />
-              <div
-                v-if="hasMoreTasks"
-                ref="loadMoreSentinel"
-                class="flex items-center justify-center py-4"
-              >
-                <UIcon name="i-mdi-loading" class="text-surface-400 h-5 w-5 animate-spin" />
-              </div>
             </div>
           </template>
         </div>
@@ -430,111 +136,18 @@
         leave-from-class="opacity-100"
         leave-to-class="opacity-0"
       >
-        <dialog
+        <TaskMapFullscreenModal
           v-if="isMapFullscreen"
-          open
-          data-testid="map-fullscreen-overlay"
-          aria-modal="true"
-          :aria-label="t('page.tasks.map.fullscreen_label')"
-          class="bg-surface-950 text-surface-200 fixed inset-0 z-(--z-modal) flex h-full max-h-none w-full max-w-none flex-col"
-        >
-          <div
-            class="bg-surface-900 border-surface-800 flex items-center justify-between gap-3 border-b px-4 py-3"
-          >
-            <div class="flex min-w-0 items-center gap-2.5">
-              <span
-                class="bg-primary-500/15 border-primary-500/25 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border"
-              >
-                <UIcon
-                  name="i-mdi-map-marker-radius-outline"
-                  class="text-primary-300 h-4.5 w-4.5"
-                />
-              </span>
-              <h3 class="text-surface-100 truncate text-base leading-tight font-semibold">
-                {{ selectedMapData?.name || t('tasks.view.map') }}
-              </h3>
-              <span class="text-surface-500 hidden text-xs font-medium sm:inline">
-                {{ t('page.tasks.map.fullscreen_label') }}
-              </span>
-              <AppTooltip
-                :text="t('page.tasks.map.raid_time_tooltip')"
-                :content="{ side: 'bottom' }"
-              >
-                <span
-                  class="bg-surface-950/60 border-line-subtle hidden items-center gap-1.5 rounded-full border px-2.5 py-1 md:inline-flex"
-                >
-                  <template
-                    v-for="(entry, index) in mapTimeEntries"
-                    :key="`fullscreen-${entry.value}-${index}`"
-                  >
-                    <span v-if="index > 0" class="h-3 w-px bg-white/10" />
-                    <span class="flex items-center gap-1 text-[11px]">
-                      <UIcon
-                        :name="entry.icon"
-                        :class="['h-3.5 w-3.5 shrink-0', clockEntryIconClass(entry.period)]"
-                      />
-                      <span
-                        class="tracking-wide uppercase"
-                        :class="clockEntryLabelClass(entry.period)"
-                      >
-                        {{ getMapTimeLabel(entry.period) }}
-                      </span>
-                      <span class="tabular-nums" :class="clockEntryValueClass(entry.period)">
-                        {{ entry.value }}
-                      </span>
-                    </span>
-                  </template>
-                </span>
-              </AppTooltip>
-            </div>
-            <AppTooltip :text="t('maps.tooltips.exit_fullscreen')">
-              <UButton
-                data-testid="map-fullscreen-exit"
-                icon="i-mdi-fullscreen-exit"
-                color="neutral"
-                variant="soft"
-                size="sm"
-                class="h-8 w-8"
-                :aria-label="t('maps.tooltips.exit_fullscreen')"
-                @click="closeMapFullscreen"
-              />
-            </AppTooltip>
-          </div>
-          <div v-if="selectedMapData" class="bg-surface-900 px-4 pt-3">
-            <MapTaskVisibilityPanel
-              v-model:minimum-reputation="minimumMapReputation"
-              :reputation-options="mapReputationOptions"
-              :tasks="mapPlanTasks"
-              :hidden-task-ids="hiddenTaskIds"
-              :task-colors="mapTaskColors"
-              :highlighted-task-id="highlightedMapTaskId"
-              :locked-task-id="lockedMapTaskId"
-              @highlight="setLegendMapTask"
-              @toggle-highlight-lock="toggleLockedMapTask"
-            />
-          </div>
-          <div v-if="selectedMapData" class="flex min-h-0 flex-1">
-            <LeafletMapComponent
-              ref="fullscreenLeafletMapRef"
-              :raid-position="mapRaidPosition"
-              :can-cleanup-screenshots="isMapFullscreen"
-              :task-visibility-actions="mapTaskVisibilityActions"
-              :highlighted-task-id="highlightedMapTaskId"
-              :map="selectedMapData"
-              :marks="mapObjectiveMarks"
-              :show-extracts="preferencesStore.getShowMapExtracts"
-              :show-extract-toggle="true"
-              :show-legend="true"
-              :show-fullscreen-toggle="true"
-              :is-fullscreen="true"
-              fill
-              :initial-view="fullscreenMapView"
-              :initial-floor="fullscreenInitialFloor"
-              @objective-hover="setMarkerMapTask"
-              @toggle-fullscreen="closeMapFullscreen"
-            />
-          </div>
-        </dialog>
+          ref="fullscreenMap"
+          v-model:minimum-reputation="minimumMapReputation"
+          :view="taskMapView"
+          :initial-view="fullscreenMapView"
+          :initial-floor="fullscreenInitialFloor"
+          @close="closeMapFullscreen"
+          @highlight="setLegendMapTask"
+          @toggle-highlight-lock="toggleLockedMapTask"
+          @objective-hover="setMarkerMapTask"
+        />
       </Transition>
     </Teleport>
   </div>
@@ -554,20 +167,15 @@
   import { useMapTime } from '@/composables/useMapTime';
   import { usePageHelpState } from '@/composables/usePageHelpState';
   import { useSharedBreakpoints } from '@/composables/useSharedBreakpoints';
+  import { useStorylineChapters } from '@/composables/useStorylineChapters';
   import { useTarkovTime } from '@/composables/useTarkovTime';
   import { useTaskDeepLink } from '@/composables/useTaskDeepLink';
   import { useTaskFiltering } from '@/composables/useTaskFiltering';
   import { useTaskNotification } from '@/composables/useTaskNotification';
   import { useTaskRouteSync } from '@/composables/useTaskRouteSync';
   import { useMapTaskHighlight } from '@/features/maps/composables/useMapTaskHighlight';
-  import MapTaskVisibilityPanel from '@/features/maps/MapTaskVisibilityPanel.vue';
   import RaidServerDetails from '@/features/maps/RaidServerDetails.vue';
-  import {
-    getHiddenMapTaskIds,
-    getMapReputationOptions,
-    meetsMapReputationMinimum,
-    type MapTaskVisibilityActions,
-  } from '@/features/maps/utils/mapTaskVisibility';
+  import { storyLayerKey, useStoryMapLayer } from '@/features/maps/storyLayer';
   import {
     mapTaskExpansionKey,
     useMapTaskExpansion,
@@ -579,7 +187,6 @@
   } from '@/features/tasks/composables/useTaskSearchQuery';
   import { useTasksPageEffects } from '@/features/tasks/composables/useTasksPageEffects';
   import { getListHiddenTaskIds } from '@/features/tasks/hiddenTasks';
-  import MapHiddenTasksSection from '@/features/tasks/MapHiddenTasksSection.vue';
   import MapTaskExpansionToggle from '@/features/tasks/MapTaskExpansionToggle.vue';
   import MapTaskVisibilityNotice from '@/features/tasks/MapTaskVisibilityNotice.vue';
   import {
@@ -590,16 +197,18 @@
     mapTaskVisibilityKey,
     trackTaskProgressInteractionKey,
   } from '@/features/tasks/task-context';
-  import TaskCard from '@/features/tasks/TaskCard.vue';
   import TaskEmptyState from '@/features/tasks/TaskEmptyState.vue';
   import TaskLinkUnavailable from '@/features/tasks/TaskLinkUnavailable.vue';
+  import TaskListSections from '@/features/tasks/TaskListSections.vue';
   import TaskLoadingState from '@/features/tasks/TaskLoadingState.vue';
+  import TaskMapDisplayCard from '@/features/tasks/TaskMapDisplayCard.vue';
+  import TaskMapFullscreenModal from '@/features/tasks/TaskMapFullscreenModal.vue';
   import TaskSearchScopeHint from '@/features/tasks/TaskSearchScopeHint.vue';
+  import TaskStorylineProgress from '@/features/tasks/TaskStorylineProgress.vue';
   import {
     hasTraderTaskGroups,
     orderTasksByTraderSection,
   } from '@/features/tasks/traderTaskGroups';
-  import TraderTaskSections from '@/features/tasks/TraderTaskSections.vue';
   import { tradersWithTasks } from '@/features/traders/traderPlan';
   import { useAppRaidPosition } from '@/shell/useAppRaidPosition';
   import { useMetadataStore } from '@/stores/useMetadata';
@@ -609,16 +218,22 @@
   import { isGameMode } from '@/utils/constants';
   import { debounce, isDebounceRejection } from '@/utils/debounce';
   import { logger } from '@/utils/logger';
+  import {
+    getHiddenMapTaskIds,
+    getMapReputationOptions,
+    meetsMapReputationMinimum,
+    type MapTaskVisibilityActions,
+  } from '@/utils/maps/mapTaskVisibility';
   import { getQueryString, queueQueryWrite } from '@/utils/routeHelpers';
   import { STORAGE_KEYS } from '@/utils/storageKeys';
   import { isCompactTaskTraderPath, resolveTaskRouteView } from '@/utils/taskRouteView';
   import { buildTaskTypeFilterOptions, filterTasksByTypeSettings } from '@/utils/taskTypeFilters';
   import type { MapViewState } from '@/composables/useLeafletMap';
   import type { TaskActionPayload } from '@/composables/useTaskActions';
+  import type { TaskMapClockEntry, TaskMapView } from '@/features/tasks/taskMapView';
   import type { Task } from '@/types/tarkov';
   import type { TaskFilterAndSortOptions, TaskPrimaryView } from '@/types/taskFilter';
-  const LeafletMapComponent = defineAsyncComponent(() => import('@/features/maps/LeafletMap.vue'));
-  const TaskGraphView = defineAsyncComponent(() => import('@/features/tasks/TaskGraphView.vue'));
+  const TaskGraphScope = defineAsyncComponent(() => import('@/features/tasks/TaskGraphScope.vue'));
   const { t } = useI18n({ useScope: 'global' });
   const preferencesStore = usePreferencesStore();
   const {
@@ -687,14 +302,18 @@
   const pageWidthClass = computed(() =>
     getTaskPrimaryView.value === 'maps' ? 'max-w-350 xl:max-w-440 2xl:max-w-560' : 'max-w-350'
   );
-  const taskCardGapClass = 'pb-2';
-  const taskSectionGapClass = 'mb-4';
   const showGraphView = computed(() => {
     return getTaskPrimaryView.value === 'graph';
   });
   const { lgAndUp } = useSharedBreakpoints();
   // Below lg the Graph route explains its width requirement, and the toolbar has nothing to act on.
-  const isNarrowGraphView = computed(() => showGraphView.value && !lgAndUp.value);
+  const showKappaPath = computed(() => getQueryString(route.query.goal) === 'kappa');
+  const hideTaskToolbar = computed(
+    () => showGraphView.value && (!lgAndUp.value || showKappaPath.value)
+  );
+  const showStorylineProgress = computed(
+    () => getTaskPrimaryView.value !== 'maps' && !isSearchActive.value
+  );
   const showSearchScopeHint = computed(() => isSearchActive.value && !showGraphView.value);
   const { isDesktopHelpPanelOpen, isDesktopSideRailOpen, isMobileHelpPanelOpen } =
     usePageSideRailState({
@@ -726,56 +345,16 @@
     { immediate: true, flush: 'sync' }
   );
   const { getMapTimeLabel, mapTimeEntries } = useMapTime(getTaskMapView, tarkovTime);
-  type MapClockPeriod = 'dawn' | 'day' | 'dusk' | 'night' | 'default';
-  interface ClockEntryStyle {
-    icon: string;
-    label: string;
-    value: string;
-  }
-  const DEFAULT_CLOCK_ENTRY_STYLE: ClockEntryStyle = {
-    icon: 'text-surface-300/80',
-    label: 'text-surface-300/70',
-    value: 'text-surface-200/85',
-  };
-  const MAP_CLOCK_ENTRY_STYLES: Record<MapClockPeriod, ClockEntryStyle> = {
-    dawn: {
-      icon: 'text-primary-300/80',
-      label: 'text-primary-300/70',
-      value: 'text-primary-200/85',
-    },
-    day: {
-      icon: 'text-warning-300/80',
-      label: 'text-warning-300/70',
-      value: 'text-warning-200/85',
-    },
-    dusk: {
-      icon: 'text-warning-300/70',
-      label: 'text-warning-300/60 light:text-warning-900',
-      value: 'text-warning-200/80',
-    },
-    night: {
-      icon: 'text-info-300/80',
-      label: 'text-info-300/70',
-      value: 'text-info-200/85',
-    },
-    default: DEFAULT_CLOCK_ENTRY_STYLE,
-  };
-  const getClockEntryStyle = (period: string): ClockEntryStyle =>
-    MAP_CLOCK_ENTRY_STYLES[period as MapClockPeriod] ?? DEFAULT_CLOCK_ENTRY_STYLE;
-  const clockEntryIconClass = (period: string) => getClockEntryStyle(period).icon;
-  const clockEntryLabelClass = (period: string) => getClockEntryStyle(period).label;
-  const clockEntryValueClass = (period: string) => getClockEntryStyle(period).value;
-  const {
-    mapHeight,
-    mapHeightMax,
-    mapHeightMin,
-    resizeHandleRef,
-    isResizing,
-    startResize,
-    stopResize,
-    onResizeKeydown,
-    resetHeight: resetMapHeight,
-  } = useMapResize();
+  const mapClockEntries = computed<TaskMapClockEntry[]>(() =>
+    mapTimeEntries.value.map(({ icon, period, value }) => ({
+      icon,
+      period,
+      value,
+      label: getMapTimeLabel(period),
+    }))
+  );
+  const mapResize = useMapResize();
+  const { stopResize } = mapResize;
   const isMapPanelExpanded = useStorage<boolean>(STORAGE_KEYS.tasksMapPanelExpanded, true);
   const toggleMapPanelVisibility = () => {
     if (isMapFullscreen.value) {
@@ -835,6 +414,21 @@
     ),
     enabled: computed(() => preferencesStore.getMapObjectiveColorMode === 'task'),
   });
+  const { normalizedChapters } = useStorylineChapters();
+  const storyLayer = useStoryMapLayer({
+    chapters: normalizedChapters,
+    mapId: computed(() => (showMapDisplay.value ? selectedMapId.value : null)),
+    search: normalizedSearch,
+    view: effectiveTaskSecondaryView,
+    maps: computed(() => metadataStore.maps),
+    baseMarks: mapObjectiveMarks,
+  });
+  provide(storyLayerKey, {
+    enabled: storyLayer.enabled,
+    marks: storyLayer.marks,
+    total: storyLayer.total,
+  });
+  const combinedMarks = storyLayer.combinedMarks;
   const mapPlanTasks = computed(() => {
     const taskIds = new Set(mapTaskIds.value);
     return sourceMapTasks.value.filter((task) => taskIds.has(task.id));
@@ -853,20 +447,14 @@
     return new Set(filteredTasks.map((task) => task.id));
   });
   const mapContainerRef = ref<HTMLElement | null>(null);
-  interface MapComponentRef {
-    activateObjectivePopup: (id: string) => boolean;
-    closeActivePopup: () => void;
-    getViewState: () => MapViewState | null;
-    setViewState: (state: MapViewState) => void;
-    getFloor: () => string;
-    setFloor: (floor: string) => void;
-  }
-  const leafletMapRef = ref<MapComponentRef | null>(null);
+  const mapCard = useTemplateRef('mapCard');
+  const leafletMapRef = computed(() => mapCard.value?.leafletMap ?? null);
   const { jumpToMapObjective, cleanup: cleanupMapPopup } = useMapObjectivePopup({
     leafletMapRef,
     mapContainerRef,
   });
-  const fullscreenLeafletMapRef = ref<MapComponentRef | null>(null);
+  const fullscreenMap = useTemplateRef('fullscreenMap');
+  const fullscreenLeafletMapRef = computed(() => fullscreenMap.value?.leafletMap ?? null);
   const fullscreenMapView = ref<MapViewState | null>(null);
   const fullscreenInitialFloor = ref<string | undefined>(undefined);
   const isMapFullscreen = ref(false);
@@ -1038,6 +626,21 @@
     hideTask: (taskId) => preferencesStore.toggleMapHiddenTask(taskId),
     showOnlyTask: (taskId) => preferencesStore.showOnlyMapTask(taskId, mapTaskIds.value),
   };
+  // Read only while the inline card or the fullscreen overlay is mounted, as the inline map was.
+  const taskMapView = computed<TaskMapView>(() => ({
+    map: selectedMapData.value,
+    marks: combinedMarks.value,
+    raidPosition: mapRaidPosition.value,
+    taskVisibilityActions: mapTaskVisibilityActions,
+    showExtracts: preferencesStore.getShowMapExtracts,
+    clockEntries: mapClockEntries.value,
+    planTasks: mapPlanTasks.value,
+    hiddenTaskIds: hiddenTaskIds.value,
+    taskColors: mapTaskColors.value,
+    reputationOptions: mapReputationOptions.value,
+    highlightedTaskId: highlightedMapTaskId.value,
+    lockedTaskId: lockedMapTaskId.value,
+  }));
   const handleJumpToMapObjective = async (objectiveId: string) => {
     isMapPanelExpanded.value = true;
     revealObjectiveTask(objectiveId);
@@ -1341,7 +944,8 @@
       normalizedSearch.value,
     ].join('|')
   );
-  const loadMoreSentinel = ref<HTMLElement | null>(null);
+  const taskListSections = useTemplateRef('taskListSections');
+  const loadMoreSentinel = computed(() => taskListSections.value?.sentinel ?? null);
   // Quests hidden from the map leave the main list so it matches the map; the task opened from a
   // link stays in its own section.
   const hiddenListTaskIds = computed<ReadonlySet<string>>(() => {

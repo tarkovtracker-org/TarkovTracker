@@ -1,5 +1,5 @@
-import { RESOURCES } from '../features/resources/resourceData';
 import english from '../locales/en.json';
+import { RESOURCES } from './resources/resourceData';
 export const SEO_ORIGIN = 'https://tarkovtracker.org';
 const PUBLIC_PAGE_KEYS = {
   '/': 'home',

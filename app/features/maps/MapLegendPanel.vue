@@ -88,7 +88,6 @@
 </template>
 <script setup lang="ts">
   import MapPanelSection from '@/features/maps/MapPanelSection.vue';
-  import { getGlyphInk } from '@/features/maps/utils/colorContrast';
   import {
     MAP_ELEVATION_ARROW_PATHS,
     MAP_REQUIREMENT_ICON_PATHS,
@@ -100,7 +99,8 @@
     MAP_OBJECTIVE_GLYPH_PATHS,
     type MapObjectiveGlyphKind,
   } from '@/features/maps/utils/objectiveGlyphs';
-  import type { MapObjectiveColorMode } from '@/features/maps/utils/objectiveColors';
+  import { getGlyphInk } from '@/utils/maps/colorContrast';
+  import type { MapObjectiveColorMode } from '@/utils/maps/objectiveColors';
   /**
    * Legend tab: what marker colors and the icons inside markers mean. It has no toggles; the
    * Layers tab owns visibility and the View tab owns appearance.

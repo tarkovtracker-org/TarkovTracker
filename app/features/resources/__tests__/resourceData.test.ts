@@ -16,7 +16,7 @@ import {
   RESOURCE_CATEGORIES,
   RESOURCES,
   splitSecondaryActions,
-} from '@/features/resources/resourceData';
+} from '@/utils/resources/resourceData';
 type LocaleNode = Record<string, unknown>;
 const en = JSON.parse(readFileSync(join(process.cwd(), 'app/locales/en.json'), 'utf8')) as {
   page: {

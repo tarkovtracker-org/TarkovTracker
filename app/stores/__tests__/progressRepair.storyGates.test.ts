@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { repairCompletedProgress } from '@/stores/tarkov/progressRepair';
-import { otherRequirementsSignature } from '@/utils/taskOtherRequirements';
+import { otherRequirementsSignature } from '@/utils/tasks/requirements';
 import type { UserProgressData } from '@/stores/progressState';
 import type { Task } from '@/types/tarkov';
 const progress = (overrides: Partial<UserProgressData>): UserProgressData =>

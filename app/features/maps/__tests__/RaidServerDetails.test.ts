@@ -3,7 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { computed, reactive, ref } from 'vue';
 import RaidServerDetails from '@/features/maps/RaidServerDetails.vue';
-import type { EftRaidServerDetails } from '@/utils/eftRaidServerEvidence';
+import type { EftRaidServerDetails } from '@/utils/eft-logs/raid';
 const { loadRegion, route, flags } = vi.hoisted(() => ({
   loadRegion: vi.fn(),
   route: { path: '/tasks/maps' },
@@ -22,7 +22,9 @@ vi.mock('@/stores/useEftLogLiveSyncStore', () => ({ useEftLogLiveSyncStore: () =
 vi.mock('@/stores/usePreferences', () => ({
   usePreferencesStore: () => reactive({ getStreamerMode: computed(() => preferences.streamer) }),
 }));
-vi.mock('@/utils/eftRaidServerRegion', () => ({ loadRaidServerRegionIndex: loadRegion }));
+vi.mock('@/features/maps/utils/eftRaidServerRegion', () => ({
+  loadRaidServerRegionIndex: loadRegion,
+}));
 vi.mock('@/composables/useRaidServerEndpoint', () => ({ useRaidServerEndpoint: () => server }));
 vi.mock('vue-i18n', () => ({
   useI18n: () => ({

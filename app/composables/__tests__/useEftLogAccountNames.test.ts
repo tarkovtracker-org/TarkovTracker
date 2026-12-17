@@ -4,7 +4,7 @@ import {
   eftLogAccountSuffix,
   useEftLogAccountNames,
 } from '@/composables/useEftLogAccountNames';
-import { UNIDENTIFIED_LOG_ACCOUNT } from '@/utils/eftLogQuestParser';
+import { UNIDENTIFIED_LOG_ACCOUNT } from '@/utils/eft-logs/questParser';
 const store = vi.hoisted(() => ({
   getTarkovUid: vi.fn<() => number | null>(() => null),
   getDisplayName: vi.fn<() => string | null>(() => null),

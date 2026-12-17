@@ -1,8 +1,10 @@
-import { decodeScanJsonObject, scanJsonObject } from '@/utils/stashScan/catalogJson';
-import { joinChunks } from '@/utils/stashScan/core/byteChunks';
-import { FEATURE_VERSION } from '@/utils/stashScan/core/features';
-import { createIconIndex, type IconIndex } from '@/utils/stashScan/core/matcher';
-import { decodeScanShard } from '@/utils/stashScan/indexCodec';
+import { createIconIndex, FEATURE_VERSION, type IconIndex } from '@tarkovtracker/rateye-ts';
+import {
+  joinChunks,
+  decodeScanJsonObject,
+  scanJsonObject,
+  decodeScanShard,
+} from '@/utils/stashScan/indexCodec';
 import { SCAN_LIMITS, scanError, type ScanCatalog, type ScanShard } from '@/utils/stashScan/types';
 export async function digest(bytes: Uint8Array): Promise<string> {
   const hash = await crypto.subtle.digest('SHA-256', bytes as Uint8Array<ArrayBuffer>);

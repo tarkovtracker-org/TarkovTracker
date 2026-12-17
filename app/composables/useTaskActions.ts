@@ -5,12 +5,8 @@ import { usePreferencesStore } from '@/stores/usePreferences';
 import { useProgressStore } from '@/stores/useProgress';
 import { useTarkovStore } from '@/stores/useTarkov';
 import { strictAcceptancePredecessor } from '@/utils/shiftingBalanceAcceptance';
-import { effectiveStoryProgress, storyCatalogForMode } from '@/utils/storylineCompletion';
+import { effectiveStoryProgress, storyCatalogForMode } from '@/utils/storyline/objectives';
 import { hasUnconfirmableStatusClock } from '@/utils/taskAvailabilityConfirmation';
-import {
-  hasUnsupportedOtherRequirement,
-  otherRequirementsSignature,
-} from '@/utils/taskOtherRequirements';
 import {
   applyTaskAvailabilityRequirements,
   canApplyTaskAvailabilityRequirements,
@@ -21,7 +17,12 @@ import {
   recordImpliedStoryObjectives,
   uncompleteTaskForProgress,
   type StoryObjectiveRef,
-} from '@/utils/taskProgress';
+} from '@/utils/tasks/progress';
+import {
+  hasUnsupportedOtherRequirement,
+  otherRequirementsSignature,
+  storyObjectiveRequirements,
+} from '@/utils/tasks/requirements';
 import { taskStatusSnapshot } from '@/utils/taskStatus';
 import type { TaskStatusWrite } from '@/stores/useActionHistoryStore';
 import type { Task, TaskRequirement } from '@/types/tarkov';

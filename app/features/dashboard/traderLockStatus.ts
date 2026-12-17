@@ -4,8 +4,8 @@ import {
   storylineTraderUnlocks,
   type TraderUnlockChapter,
   type StorylineTraderUnlock,
-} from '@/utils/storylineTraderUnlocks';
-import { storyObjectiveRequirements } from '@/utils/taskOtherRequirements';
+} from '@/utils/storyline/objectives';
+import { storyObjectiveRequirements } from '@/utils/tasks/requirements';
 import { rewardTraderUnlockIds } from '@/utils/traderUnlockRewards';
 import type { Task, Trader } from '@/types/tarkov';
 import type { GameMode } from '@/utils/constants';

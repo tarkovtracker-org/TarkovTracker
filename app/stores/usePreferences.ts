@@ -1,29 +1,5 @@
 import { defineStore } from 'pinia';
 import 'pinia-plugin-persistedstate';
-import { normalizeHexColor } from '@/features/maps/utils/colorContrast';
-import {
-  EXTRACT_LAYER_KEYS,
-  normalizeSavedMapLayerVisibility,
-  type SavedMapLayerKey,
-  type SavedMapLayerVisibility,
-} from '@/features/maps/utils/mapLayerVisibility';
-import { normalizeTaskIdList } from '@/features/maps/utils/mapTaskVisibility';
-import {
-  DEFAULT_MAP_OBJECTIVE_COLOR_MODE,
-  DEFAULT_MAP_OBJECTIVE_PALETTE,
-  normalizeMapObjectiveColorMode,
-  normalizeMapObjectivePalette,
-  normalizeMapTaskColors,
-  type MapObjectiveColorMode,
-  type MapObjectivePaletteKey,
-} from '@/features/maps/utils/objectiveColors';
-import {
-  normalizeNeededItemsFilterType,
-  normalizeNeededItemsFirFilter,
-  normalizeNeededItemsSortBy,
-  normalizeNeededItemsSortDirection,
-  normalizeNeededItemsViewMode,
-} from '@/features/neededitems/neededItemsFilterNormalization';
 import {
   clonePreferencesSnapshot,
   isPersistedPreferencesStateRecord,
@@ -55,12 +31,36 @@ import { clearPreferencesStorage } from '@/utils/clientStorage';
 import { TRADER_SORT_DIRECTIONS, TRADER_SORT_MODES } from '@/utils/constants';
 import { DEFAULT_KEYBINDS, LEGACY_OMNIBAR_KEYBIND, sanitizeKeybind } from '@/utils/keybinds';
 import { logger } from '@/utils/logger';
+import { normalizeHexColor } from '@/utils/maps/colorContrast';
+import {
+  EXTRACT_LAYER_KEYS,
+  normalizeSavedMapLayerVisibility,
+  type SavedMapLayerKey,
+  type SavedMapLayerVisibility,
+} from '@/utils/maps/mapLayerVisibility';
+import { normalizeTaskIdList } from '@/utils/maps/mapTaskVisibility';
+import {
+  DEFAULT_MAP_OBJECTIVE_COLOR_MODE,
+  DEFAULT_MAP_OBJECTIVE_PALETTE,
+  normalizeMapObjectiveColorMode,
+  normalizeMapObjectivePalette,
+  normalizeMapTaskColors,
+  type MapObjectiveColorMode,
+  type MapObjectivePaletteKey,
+} from '@/utils/maps/objectiveColors';
+import {
+  normalizeNeededItemsFilterType,
+  normalizeNeededItemsFirFilter,
+  normalizeNeededItemsSortBy,
+  normalizeNeededItemsSortDirection,
+  normalizeNeededItemsViewMode,
+} from '@/utils/neededItems/neededItemsFilterNormalization';
 import { STORAGE_KEYS } from '@/utils/storageKeys';
 import {
   getTaskSecondaryViewForPrimaryView,
   normalizeSecondaryView,
   normalizeSortMode,
-} from '@/utils/taskFilterNormalization';
+} from '@/utils/taskTypeFilters';
 import {
   MAP_MARKER_COLORS,
   migrateLegacyMapMarkerColors,
@@ -73,12 +73,12 @@ import {
   parseUserScopedStorage,
   serializeUserScopedStorage,
 } from '@/utils/userScopedStorage';
+import type { TaskSortDirection, TaskSortMode } from '@/types/taskSort';
+import type { SkillSortMode, TraderSortMode, TraderSortDirection } from '@/utils/constants';
 import type {
   NeededItemsFirFilter,
   NeededItemsFilterType,
-} from '@/features/neededitems/neededitems-constants';
-import type { TaskSortDirection, TaskSortMode } from '@/types/taskSort';
-import type { SkillSortMode, TraderSortMode, TraderSortDirection } from '@/utils/constants';
+} from '@/utils/neededItems/neededitems-constants';
 export type { PersistedPreferencesState };
 export type TaskFilterSettings = {
   taskPrimaryView: TaskPrimaryView | null;
@@ -401,6 +401,72 @@ const serializePersistedPreferencesSnapshot = (
     ? serializeUserScopedStorage(state, userId, persistedAt)
     : serializeUserScopedStorage(state, userId);
 };
+const writeLocalPreferencesSnapshot = (
+  persistedState: PersistedPreferencesState,
+  snapshot: PersistedPreferencesSnapshot
+): void => {
+  localStorage.setItem(
+    STORAGE_KEYS.preferences,
+    serializePersistedPreferencesSnapshot(
+      persistedState,
+      snapshot.ownerUserId,
+      snapshot.persistedAt
+    )
+  );
+};
+/** Sets the restored map colors in the new state and its storage copy; true when legacy. */
+const migrateSnapshotMapMarkerColors = (
+  state: PreferencesState,
+  persistedState: PersistedPreferencesState
+): boolean => {
+  if (!('mapMarkerColors' in persistedState)) return false;
+  const migratedMapColors = migrateLegacyMapMarkerColors(persistedState.mapMarkerColors);
+  if (!migratedMapColors) {
+    state.mapMarkerColors = normalizeMapMarkerColors(persistedState.mapMarkerColors);
+    return false;
+  }
+  state.mapMarkerColors = migratedMapColors;
+  persistedState.mapMarkerColors = migratedMapColors;
+  return true;
+};
+/** Replaces the retired omnibar keybind in the new state and its storage copy; true when found. */
+const migrateSnapshotOmnibarKeybind = (
+  state: PreferencesState,
+  persistedState: PersistedPreferencesState
+): boolean => {
+  if (persistedState.keybindOmnibar !== LEGACY_OMNIBAR_KEYBIND) return false;
+  state.keybindOmnibar = DEFAULT_KEYBINDS.omnibar;
+  persistedState.keybindOmnibar = DEFAULT_KEYBINDS.omnibar;
+  return true;
+};
+/**
+ * Upgrades legacy data from the local snapshot that seeded `state`. Each upgrade is written back
+ * before the next one starts, so a failed write leaves the later upgrades unapplied.
+ */
+const applyLocalPreferencesMigrations = (
+  state: PreferencesState,
+  persistedState: PersistedPreferencesState,
+  snapshot: PersistedPreferencesSnapshot
+): void => {
+  const mapColorsMigrated = migrateSnapshotMapMarkerColors(state, persistedState);
+  if (mapColorsMigrated || snapshot.requiresStorageMigration === true) {
+    writeLocalPreferencesSnapshot(persistedState, snapshot);
+  }
+  if (migrateSnapshotOmnibarKeybind(state, persistedState)) {
+    writeLocalPreferencesSnapshot(persistedState, snapshot);
+  }
+};
+const migrateLocalPreferencesSnapshot = (
+  state: PreferencesState,
+  persistedState: PersistedPreferencesState,
+  snapshot: PersistedPreferencesSnapshot
+): void => {
+  try {
+    applyLocalPreferencesMigrations(state, persistedState, snapshot);
+  } catch (_error) {
+    logger.warn('[PreferencesStore] Failed to migrate local preferences:', _error);
+  }
+};
 export const usePreferencesStore = defineStore('preferences', {
   state: (): PreferencesState => {
     const persistedSnapshot = import.meta.client ? readPersistedPreferencesSnapshot() : null;
@@ -408,49 +474,9 @@ export const usePreferencesStore = defineStore('preferences', {
       ? getPersistedPreferencesState(persistedSnapshot.state)
       : {};
     const state = buildPreferencesState(persistedState);
-    if (import.meta.client) {
-      try {
-        if (persistedSnapshot) {
-          let shouldPersistMigratedState = persistedSnapshot.requiresStorageMigration === true;
-          if ('mapMarkerColors' in persistedState) {
-            const migratedMapColors = migrateLegacyMapMarkerColors(persistedState.mapMarkerColors);
-            if (migratedMapColors) {
-              state.mapMarkerColors = migratedMapColors;
-              persistedState.mapMarkerColors = migratedMapColors;
-              shouldPersistMigratedState = true;
-            } else {
-              state.mapMarkerColors = normalizeMapMarkerColors(persistedState.mapMarkerColors);
-            }
-          }
-          if (shouldPersistMigratedState) {
-            localStorage.setItem(
-              STORAGE_KEYS.preferences,
-              serializePersistedPreferencesSnapshot(
-                persistedState,
-                persistedSnapshot.ownerUserId,
-                persistedSnapshot.persistedAt
-              )
-            );
-          }
-          if (
-            typeof persistedState.keybindOmnibar === 'string' &&
-            persistedState.keybindOmnibar === LEGACY_OMNIBAR_KEYBIND
-          ) {
-            state.keybindOmnibar = DEFAULT_KEYBINDS.omnibar;
-            persistedState.keybindOmnibar = DEFAULT_KEYBINDS.omnibar;
-            localStorage.setItem(
-              STORAGE_KEYS.preferences,
-              serializePersistedPreferencesSnapshot(
-                persistedState,
-                persistedSnapshot.ownerUserId,
-                persistedSnapshot.persistedAt
-              )
-            );
-          }
-        }
-      } catch (_error) {
-        logger.warn('[PreferencesStore] Failed to migrate local preferences:', _error);
-      }
+    // Only a client-side read returns a snapshot, so there is nothing to migrate on the server.
+    if (persistedSnapshot) {
+      migrateLocalPreferencesSnapshot(state, persistedState, persistedSnapshot);
     }
     // Always reset saving state on store creation
     state.saving = { ...initialSavingState };
@@ -1182,4 +1208,3 @@ export const resetPreferencesStoreForSessionTransition = (
   clearPreferencesStorage();
 };
 export type PreferencesStore = ReturnType<typeof usePreferencesStore>;
-export type { TaskSortDirection, TaskSortMode } from '@/types/taskSort';

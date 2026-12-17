@@ -14,7 +14,7 @@
   </UBadge>
 </template>
 <script setup lang="ts">
-  import type { ProfileSupporterBadge } from '@/utils/profileSupporterBadge';
+  import type { ProfileSupporterBadge } from '@/utils/profile';
   const { badge, holiday } = defineProps<{
     holiday?: boolean;
     badge: ProfileSupporterBadge | null;

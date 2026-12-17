@@ -129,14 +129,13 @@
     'hover:bg-state-pressed focus:outline-none',
     'focus-visible:ring-2 focus-visible:ring-offset-2',
   ];
+  const taskName = computed(() => props.task?.name ?? '');
   const titleTooltip = computed(() => {
-    if (shouldLinkToWiki.value) {
-      return t(
-        'page.tasks.questcard.view_task_on_wiki',
-        { name: props.task?.name ?? '' },
-        `View ${props.task?.name ?? ''} on Wiki`
-      );
-    }
-    return props.task?.name ?? '';
+    if (!shouldLinkToWiki.value) return taskName.value;
+    return t(
+      'page.tasks.questcard.view_task_on_wiki',
+      { name: taskName.value },
+      `View ${taskName.value} on Wiki`
+    );
   });
 </script>

@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { useGraphBuilder } from '@/composables/useGraphBuilder';
+import { logger } from '@/utils/logger';
 import type { HideoutStation, Task } from '@/types/tarkov';
 describe('useGraphBuilder hideout requirements', () => {
   it.each(['5449016a4bdc2d6f028b456f', '5696686a4bdc2da3298b456a', '569668774bdc2da2298b4568'])(
@@ -315,5 +316,150 @@ describe('useGraphBuilder buildWeapon containsAll needs', () => {
     const { processTaskData } = useGraphBuilder();
     const needs = processTaskData([buildTask(true)]).neededItemTaskObjectives;
     expect(needs.every((need) => need.foundInRaid === true)).toBe(true);
+  });
+});
+describe('useGraphBuilder objective map and GPS lookups', () => {
+  const objectiveTask = (id: string, objectives: unknown): Task =>
+    ({ id, name: id, objectives, taskRequirements: [] }) as unknown as Task;
+  it('lists each task once per objective map, in first-seen order', () => {
+    const tasks = [
+      objectiveTask('task-a', [
+        { id: 'a1', location: { id: 'customs' } },
+        { id: 'a2', location: { id: 'woods' } },
+        { id: 'a3', location: { id: 'customs' } },
+      ]),
+      objectiveTask('task-b', [null, { id: 'b1' }, { id: 'b2', location: { id: 'customs' } }]),
+    ];
+    const { tempMapTasks, tempObjectiveMaps } = useGraphBuilder().processTaskRelationships(tasks);
+    expect(tempMapTasks).toEqual({ customs: ['task-a', 'task-b'], woods: ['task-a'] });
+    expect(Object.keys(tempMapTasks)).toEqual(['customs', 'woods']);
+    expect(tempObjectiveMaps).toEqual({
+      'task-a': [
+        { objectiveID: 'a1', mapID: 'customs' },
+        { objectiveID: 'a2', mapID: 'woods' },
+        { objectiveID: 'a3', mapID: 'customs' },
+      ],
+      'task-b': [{ objectiveID: 'b2', mapID: 'customs' }],
+    });
+  });
+  it('reads object-form objectives and skips objectives without a location ID', () => {
+    const tasks = [
+      objectiveTask('task-object', {
+        first: { id: 'o1', location: { id: 'interchange' } },
+        second: { id: 'o2', location: { id: '' } },
+      }),
+    ];
+    const { tempMapTasks, tempObjectiveMaps } = useGraphBuilder().processTaskRelationships(tasks);
+    expect(tempMapTasks).toEqual({ interchange: ['task-object'] });
+    expect(tempObjectiveMaps).toEqual({
+      'task-object': [{ objectiveID: 'o1', mapID: 'interchange' }],
+    });
+  });
+  it('records GPS only for located objectives with both coordinates', () => {
+    const tasks = [
+      objectiveTask('task-gps', [
+        { id: 'g1', location: { id: 'shoreline' }, x: 0, y: 12 },
+        { id: 'g2', location: { id: 'shoreline' }, x: 5 },
+        { id: 'g3', x: 1, y: 2 },
+      ]),
+    ];
+    const { tempObjectiveGPS } = useGraphBuilder().processTaskRelationships(tasks);
+    expect(tempObjectiveGPS).toEqual({ 'task-gps': [{ objectiveID: 'g1', x: 0, y: 12 }] });
+  });
+});
+describe('useGraphBuilder objective item needs', () => {
+  const needsFor = (objectives: unknown[]) =>
+    useGraphBuilder().processTaskRelationships([
+      { id: 'task', name: 'Task', objectives, taskRequirements: [] } as unknown as Task,
+    ]).tempNeededObjectives;
+  const bitcoin = { id: 'bitcoin', name: 'Physical Bitcoin' };
+  const marker = { id: 'marker', name: 'Marker' };
+  it('skips passive find objectives and objectives without an item ID', () => {
+    const needs = needsFor([
+      null,
+      { id: 'find', type: 'findItem', item: bitcoin },
+      { id: 'find-quest', type: 'findQuestItem', item: bitcoin },
+      { id: 'no-item', type: 'giveItem', item: { name: 'Nameless' }, items: [] },
+      { id: 'give', type: 'giveItem', item: bitcoin },
+    ]);
+    expect(needs.map((need) => need.id)).toEqual(['give']);
+  });
+  it('fills count and found-in-raid defaults and keeps the marker item', () => {
+    const [need] = needsFor([{ id: 'give', type: 'giveItem', item: bitcoin, markerItem: marker }]);
+    expect(need).toStrictEqual({
+      id: 'give',
+      needType: 'taskObjective',
+      taskId: 'task',
+      type: 'giveItem',
+      item: bitcoin,
+      markerItem: marker,
+      count: 1,
+      foundInRaid: false,
+    });
+  });
+  it('falls back to the marker item when no accepted item has an ID', () => {
+    const [need] = needsFor([
+      { id: 'mark', type: 'mark', items: [{ name: 'Nameless' }], markerItem: marker },
+    ]);
+    expect(need?.item).toBe(marker);
+    expect(need).not.toHaveProperty('acceptedItems');
+  });
+  it('prefers the explicit item over accepted items while listing the alternatives', () => {
+    const analgin = { id: 'analgin', name: 'Analgin' };
+    const [need] = needsFor([
+      { id: 'meds', type: 'giveItem', item: bitcoin, items: [analgin, bitcoin], count: 2 },
+    ]);
+    expect(need?.item).toBe(bitcoin);
+    expect(need?.count).toBe(2);
+    expect(need?.acceptedItems).toEqual([analgin, bitcoin]);
+  });
+});
+describe('useGraphBuilder hideout station requirements', () => {
+  const level = (id: string, levelNumber: number, requirements: unknown[] = []) => ({
+    id,
+    level: levelNumber,
+    constructionTime: 0,
+    itemRequirements: [],
+    stationLevelRequirements: requirements,
+    skillRequirements: [],
+    traderRequirements: [],
+    crafts: [],
+  });
+  const stations = (requirements: unknown[]): HideoutStation[] =>
+    [
+      { id: 'generator', name: 'Generator', levels: [level('generator-1', 1)] },
+      { id: 'medstation', name: 'Medstation', levels: [level('medstation-1', 1, requirements)] },
+    ] as unknown as HideoutStation[];
+  it('links the required station level to the level that needs it', () => {
+    const graph = useGraphBuilder().buildHideoutGraph(
+      stations([{ id: 'r', station: { id: 'generator', name: 'Generator' }, level: 1 }])
+    );
+    expect(graph.outNeighbors('generator-1')).toEqual(['medstation-1']);
+  });
+  it('warns when the required station or level does not exist', () => {
+    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {});
+    const graph = useGraphBuilder().buildHideoutGraph(
+      stations([
+        { id: 'r1', station: { id: 'generator', name: 'Generator' }, level: 3 },
+        { id: 'r2', station: { id: 'missing', name: 'Missing' }, level: 1 },
+      ])
+    );
+    expect(warn.mock.calls).toEqual([
+      [
+        '[GraphBuilder] Could not find required level ID for station generator level 3 needed by medstation-1',
+      ],
+      [
+        '[GraphBuilder] Could not find required level ID for station missing level 1 needed by medstation-1',
+      ],
+    ]);
+    expect(graph.inNeighbors('medstation-1')).toEqual([]);
+  });
+  it('ignores requirements without a station ID', () => {
+    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {});
+    const graph = useGraphBuilder().buildHideoutGraph(
+      stations([null, { id: 'r', station: { id: '', name: '' }, level: 1 }])
+    );
+    expect(warn).not.toHaveBeenCalled();
+    expect(graph.nodes()).toEqual(['generator-1', 'medstation-1']);
   });
 });

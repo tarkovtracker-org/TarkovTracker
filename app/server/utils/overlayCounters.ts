@@ -13,7 +13,7 @@ import {
   counterTaskIds,
   isCounterGroups,
   isCounterTaskIds,
-} from '@/utils/taskCounters';
+} from '@/utils/tasks/requirements';
 import { isPlainObject } from './deepMerge';
 import type { OverlayData } from './overlayTypes';
 import type { TaskCounterDerivation, TaskProgressionPool } from '@/types/tarkov';

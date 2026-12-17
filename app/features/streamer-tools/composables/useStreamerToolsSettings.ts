@@ -162,13 +162,21 @@ const sanitizeResolution = (value: unknown): OverlayResolution => {
   }
   return DEFAULT_STREAMER_TOOLS_SETTINGS.resolution;
 };
-const sanitizeCustomScalePercent = (value: unknown): number => {
-  const numeric = Number(value);
-  if (!Number.isFinite(numeric)) {
-    return DEFAULT_STREAMER_TOOLS_SETTINGS.customScalePercent;
-  }
-  return Math.min(250, Math.max(50, Math.round(numeric)));
-};
+interface NumericRange {
+  min: number;
+  max: number;
+}
+const OPACITY_RANGE: NumericRange = { min: 0, max: 100 };
+const SCALE_PERCENT_RANGE: NumericRange = { min: 50, max: 250 };
+/** Rounds a finite number into the range; any other value, including a non-number, falls back. */
+const clampRoundedSetting = (value: number, fallback: number, range: NumericRange): number =>
+  Number.isFinite(value) ? Math.min(range.max, Math.max(range.min, Math.round(value))) : fallback;
+const sanitizeCustomScalePercent = (value: unknown): number =>
+  clampRoundedSetting(
+    Number(value),
+    DEFAULT_STREAMER_TOOLS_SETTINGS.customScalePercent,
+    SCALE_PERCENT_RANGE
+  );
 export const sanitizeHexColor = (value: unknown, fallback: string): string => {
   if (typeof value !== 'string') {
     return fallback;
@@ -178,23 +186,6 @@ export const sanitizeHexColor = (value: unknown, fallback: string): string => {
     return normalized;
   }
   return fallback;
-};
-const sanitizeCustomBackgroundColor = (value: unknown): string => {
-  if (typeof value !== 'string') {
-    return DEFAULT_STREAMER_TOOLS_SETTINGS.customBackgroundColor;
-  }
-  const normalized = value.trim().toLowerCase();
-  if (/^#[0-9a-f]{6}$/.test(normalized)) {
-    return normalized;
-  }
-  return DEFAULT_STREAMER_TOOLS_SETTINGS.customBackgroundColor;
-};
-const sanitizeCustomBackgroundOpacity = (value: unknown): number => {
-  const numeric = Number(value);
-  if (!Number.isFinite(numeric)) {
-    return DEFAULT_STREAMER_TOOLS_SETTINGS.customBackgroundOpacity;
-  }
-  return Math.min(100, Math.max(0, Math.round(numeric)));
 };
 const sanitizeCustomLabel = (value: unknown): string => {
   if (typeof value !== 'string') {
@@ -216,13 +207,10 @@ const sanitizeFont = (value: unknown): OverlayFont => {
   }
   return DEFAULT_STREAMER_TOOLS_SETTINGS.font;
 };
-const sanitizeOpacity = (value: unknown, fallback: number): number => {
-  const numeric = Number(value);
-  if (!Number.isFinite(numeric)) {
-    return fallback;
-  }
-  return Math.min(100, Math.max(0, Math.round(numeric)));
-};
+const sanitizeOpacity = (value: unknown, fallback: number): number =>
+  clampRoundedSetting(Number(value), fallback, OPACITY_RANGE);
+const sanitizeBoolean = (value: unknown, fallback: boolean): boolean =>
+  typeof value === 'boolean' ? value : fallback;
 export const sanitizeStreamerToolsSettings = (value: unknown): StreamerToolsSettings => {
   if (!isObject(value)) {
     return { ...DEFAULT_STREAMER_TOOLS_SETTINGS };
@@ -243,8 +231,14 @@ export const sanitizeStreamerToolsSettings = (value: unknown): StreamerToolsSett
       value.customAccentColor,
       DEFAULT_STREAMER_TOOLS_SETTINGS.customAccentColor
     ),
-    customBackgroundColor: sanitizeCustomBackgroundColor(value.customBackgroundColor),
-    customBackgroundOpacity: sanitizeCustomBackgroundOpacity(value.customBackgroundOpacity),
+    customBackgroundColor: sanitizeHexColor(
+      value.customBackgroundColor,
+      DEFAULT_STREAMER_TOOLS_SETTINGS.customBackgroundColor
+    ),
+    customBackgroundOpacity: sanitizeOpacity(
+      value.customBackgroundOpacity,
+      DEFAULT_STREAMER_TOOLS_SETTINGS.customBackgroundOpacity
+    ),
     customLabel: sanitizeCustomLabel(value.customLabel),
     customScalePercent: sanitizeCustomScalePercent(value.customScalePercent),
     font: sanitizeFont(value.font),
@@ -253,23 +247,56 @@ export const sanitizeStreamerToolsSettings = (value: unknown): StreamerToolsSett
     metric: sanitizeMetric(value.metric),
     mode: sanitizeMode(value.mode),
     resolution: sanitizeResolution(value.resolution),
-    showPercent:
-      typeof value.showPercent === 'boolean'
-        ? value.showPercent
-        : DEFAULT_STREAMER_TOOLS_SETTINGS.showPercent,
-    showRemaining:
-      typeof value.showRemaining === 'boolean'
-        ? value.showRemaining
-        : DEFAULT_STREAMER_TOOLS_SETTINGS.showRemaining,
-    showTitle:
-      typeof value.showTitle === 'boolean'
-        ? value.showTitle
-        : DEFAULT_STREAMER_TOOLS_SETTINGS.showTitle,
+    showPercent: sanitizeBoolean(value.showPercent, DEFAULT_STREAMER_TOOLS_SETTINGS.showPercent),
+    showRemaining: sanitizeBoolean(
+      value.showRemaining,
+      DEFAULT_STREAMER_TOOLS_SETTINGS.showRemaining
+    ),
+    showTitle: sanitizeBoolean(value.showTitle, DEFAULT_STREAMER_TOOLS_SETTINGS.showTitle),
     size: sanitizeSize(value.size),
     textColor: sanitizeHexColor(value.textColor, DEFAULT_STREAMER_TOOLS_SETTINGS.textColor),
     trackColor: sanitizeHexColor(value.trackColor, DEFAULT_STREAMER_TOOLS_SETTINGS.trackColor),
     trackOpacity: sanitizeOpacity(value.trackOpacity, DEFAULT_STREAMER_TOOLS_SETTINGS.trackOpacity),
   };
+};
+const EDITED_COLOR_KEYS = [
+  'borderColor',
+  'cardColor',
+  'customAccentColor',
+  'customBackgroundColor',
+  'textColor',
+  'trackColor',
+] as const;
+const EDITED_NUMBER_RANGES = {
+  borderOpacity: OPACITY_RANGE,
+  cardOpacity: OPACITY_RANGE,
+  customBackgroundOpacity: OPACITY_RANGE,
+  customScalePercent: SCALE_PERCENT_RANGE,
+  trackOpacity: OPACITY_RANGE,
+} as const;
+const EDITED_NUMBER_KEYS = Object.keys(
+  EDITED_NUMBER_RANGES
+) as (keyof typeof EDITED_NUMBER_RANGES)[];
+/**
+ * Normalizes in-progress editor values the way the overlay link and saved settings use them.
+ * Invalid colors and non-finite numbers fall back to the defaults, and numbers are rounded into
+ * their range; unlike `sanitizeStreamerToolsSettings`, a number is never coerced from another type.
+ */
+export const normalizeEditedStreamerToolsSettings = (
+  settings: StreamerToolsSettings
+): StreamerToolsSettings => {
+  const normalized = { ...settings };
+  for (const key of EDITED_COLOR_KEYS) {
+    normalized[key] = sanitizeHexColor(settings[key], DEFAULT_STREAMER_TOOLS_SETTINGS[key]);
+  }
+  for (const key of EDITED_NUMBER_KEYS) {
+    normalized[key] = clampRoundedSetting(
+      settings[key],
+      DEFAULT_STREAMER_TOOLS_SETTINGS[key],
+      EDITED_NUMBER_RANGES[key]
+    );
+  }
+  return normalized;
 };
 export function usePersistedStreamerToolsSettings() {
   return useStorage<StreamerToolsSettings>(

@@ -1,3 +1,9 @@
+import {
+  getSentinelSkipReason,
+  isBeyondPreloadRange,
+  isWithinScrollTriggerBudget,
+  parseRootMarginPx,
+} from '@/utils/infiniteScroll';
 import { logger } from '@/utils/logger';
 import { perfNow, roundPerfMs } from '@/utils/perf';
 export interface UseInfiniteScrollOptions {
@@ -19,6 +25,7 @@ export interface UseInfiniteScrollReturn {
   start: () => void;
   checkAndLoadMore: (scrollTriggered?: boolean) => Promise<void>;
 }
+type ActiveLoad = { rect: DOMRect; startedAt: number; loadStartedAt: number };
 /**
  * Load bounded batches when a rendered sentinel approaches the viewport.
  * Detached or hidden sentinels wait for an observer, scroll, or explicit check
@@ -65,121 +72,142 @@ export function useInfiniteScroll(
       logDebug('auto-load-reset', { reason });
     }
   };
-  const checkAndLoadMoreInternal = async (scrollTriggered = false, resetAutoLoadCycle = false) => {
-    if (state.isStopped) {
-      logDebug('skip', { reason: 'stopped', scrollTriggered });
-      return;
+  const debugTimestamp = () => (debug.value ? perfNow() : 0);
+  const getRunSkipReason = (): string | null => {
+    if (state.isStopped) return 'stopped';
+    if (!enabled.value) return 'disabled';
+    if (isLoading.value) return 'already-loading';
+    return null;
+  };
+  const getLoadableSentinel = (scrollTriggered: boolean): HTMLElement | null => {
+    const reason = getRunSkipReason() ?? getSentinelSkipReason(sentinelRef.value);
+    if (reason) {
+      logDebug('skip', { reason, scrollTriggered });
+      return null;
     }
-    if (!enabled.value) {
-      logDebug('skip', { reason: 'disabled', scrollTriggered });
-      return;
-    }
-    if (isLoading.value) {
-      logDebug('skip', { reason: 'already-loading', scrollTriggered });
-      return;
-    }
-    if (!sentinelRef.value) {
-      logDebug('skip', { reason: 'missing-sentinel', scrollTriggered });
-      return;
-    }
-    if (typeof window === 'undefined') {
-      logDebug('skip', { reason: 'missing-window', scrollTriggered });
-      return;
-    }
-    // Suspense can mount the list in a detached tree. Its zero bounding rect is
-    // not evidence that the sentinel is near the viewport; wait for real layout.
-    if (!sentinelRef.value.isConnected || sentinelRef.value.getClientRects().length === 0) {
-      logDebug('skip', { reason: 'sentinel-without-layout', scrollTriggered });
-      return;
-    }
-    if (autoFill && resetAutoLoadCycle) {
-      resetAutoLoadState('manual-check');
-    }
-    const startedAt = debug.value ? perfNow() : 0;
-    const rect = sentinelRef.value.getBoundingClientRect();
-    const marginPx = parseInt(rootMargin) || 1500;
-    if (rect.top >= window.innerHeight + marginPx) {
-      resetAutoLoadState('sentinel-out-of-range');
-      logDebug('defer', {
-        autoLoadCount: state.autoLoadCount,
-        marginPx,
-        rectTop: Math.round(rect.top),
-        scrollTriggered,
-        viewportHeight: window.innerHeight,
-      });
-      return;
-    }
-    if (autoFill && state.autoLoadCount >= maxAutoLoads) {
-      if (!state.maxAutoLoadWarned) {
-        state.maxAutoLoadWarned = true;
-        logger.warn('[useInfiniteScroll] Max auto-load cycles reached, pausing');
-      }
-      logDebug('max-auto-loads', {
-        autoLoadCount: state.autoLoadCount,
-        maxAutoLoads,
-        rectTop: Math.round(rect.top),
-        scrollTriggered,
-      });
-      return;
-    }
+    return sentinelRef.value;
+  };
+  const startAutoLoadCycle = (resetAutoLoadCycle: boolean) => {
+    if (autoFill && resetAutoLoadCycle) resetAutoLoadState('manual-check');
+  };
+  const deferIfOutOfRange = (rect: DOMRect, scrollTriggered: boolean): boolean => {
+    const marginPx = parseRootMarginPx(rootMargin);
+    if (!isBeyondPreloadRange(rect.top, window.innerHeight, marginPx)) return false;
+    resetAutoLoadState('sentinel-out-of-range');
+    logDebug('defer', {
+      autoLoadCount: state.autoLoadCount,
+      marginPx,
+      rectTop: Math.round(rect.top),
+      scrollTriggered,
+      viewportHeight: window.innerHeight,
+    });
+    return true;
+  };
+  const warnMaxAutoLoadsOnce = () => {
+    if (state.maxAutoLoadWarned) return;
+    state.maxAutoLoadWarned = true;
+    logger.warn('[useInfiniteScroll] Max auto-load cycles reached, pausing');
+  };
+  const pauseIfAutoLoadCapped = (rect: DOMRect, scrollTriggered: boolean): boolean => {
+    if (!autoFill || state.autoLoadCount < maxAutoLoads) return false;
+    warnMaxAutoLoadsOnce();
+    logDebug('max-auto-loads', {
+      autoLoadCount: state.autoLoadCount,
+      maxAutoLoads,
+      rectTop: Math.round(rect.top),
+      scrollTriggered,
+    });
+    return true;
+  };
+  const isLoadBlocked = (rect: DOMRect, scrollTriggered: boolean): boolean =>
+    deferIfOutOfRange(rect, scrollTriggered) || pauseIfAutoLoadCapped(rect, scrollTriggered);
+  const startBatch = () => {
     if (autoFill) {
       state.autoLoadCount += 1;
       state.maxAutoLoadWarned = false;
     }
     isLoading.value = true;
-    const loadStartedAt = debug.value ? perfNow() : 0;
+  };
+  // Runs every guard synchronously, so a started batch always owns `isLoading` before awaiting.
+  const beginLoad = (scrollTriggered: boolean, resetAutoLoadCycle: boolean): ActiveLoad | null => {
+    const sentinel = getLoadableSentinel(scrollTriggered);
+    if (!sentinel) return null;
+    startAutoLoadCycle(resetAutoLoadCycle);
+    const startedAt = debugTimestamp();
+    const rect = sentinel.getBoundingClientRect();
+    if (isLoadBlocked(rect, scrollTriggered)) return null;
+    startBatch();
+    return { rect, startedAt, loadStartedAt: debugTimestamp() };
+  };
+  const logLoadComplete = (load: ActiveLoad, scrollTriggered: boolean) => {
+    if (!debug.value) return;
+    logDebug('load-complete', {
+      autoLoadCount: state.autoLoadCount,
+      loadMs: roundPerfMs(perfNow() - load.loadStartedAt),
+      rectTop: Math.round(load.rect.top),
+      scrollTriggered,
+      totalMs: roundPerfMs(perfNow() - load.startedAt),
+    });
+  };
+  const canContinueLoading = (): boolean =>
+    !state.isStopped && enabled.value && Boolean(sentinelRef.value);
+  const logScrollTriggerCap = (withinBudget: boolean) => {
+    if (!autoFill || withinBudget) return;
+    logDebug('queue-stop', {
+      autoLoadCount: state.autoLoadCount,
+      maxAutoLoadsPerScrollTrigger,
+      reason: 'scroll-trigger-cap',
+    });
+  };
+  const shouldQueueNextLoad = (scrollTriggered: boolean): boolean => {
+    const withinBudget = isWithinScrollTriggerBudget(
+      scrollTriggered,
+      state.autoLoadCount,
+      maxAutoLoadsPerScrollTrigger
+    );
+    const shouldQueueNext = autoFill && canContinueLoading() && withinBudget;
+    logScrollTriggerCap(withinBudget);
+    if (shouldQueueNext) {
+      logDebug('queue-next', { autoLoadCount: state.autoLoadCount, scrollTriggered });
+    }
+    return shouldQueueNext;
+  };
+  const checkAndLoadMoreInternal = async (scrollTriggered = false, resetAutoLoadCycle = false) => {
+    const load = beginLoad(scrollTriggered, resetAutoLoadCycle);
+    if (!load) return;
     try {
       await Promise.resolve(onLoadMore());
-      if (debug.value) {
-        logDebug('load-complete', {
-          autoLoadCount: state.autoLoadCount,
-          loadMs: roundPerfMs(perfNow() - loadStartedAt),
-          rectTop: Math.round(rect.top),
-          scrollTriggered,
-          totalMs: roundPerfMs(perfNow() - startedAt),
-        });
-      }
+      logLoadComplete(load, scrollTriggered);
     } catch (error) {
       logger.error('[useInfiniteScroll] Failed to load more items:', error);
     } finally {
       isLoading.value = false;
-      const shouldQueueNext =
-        autoFill &&
-        !state.isStopped &&
-        enabled.value &&
-        sentinelRef.value &&
-        (!scrollTriggered || state.autoLoadCount < maxAutoLoadsPerScrollTrigger);
-      if (autoFill && scrollTriggered && state.autoLoadCount >= maxAutoLoadsPerScrollTrigger) {
-        logDebug('queue-stop', {
-          autoLoadCount: state.autoLoadCount,
-          maxAutoLoadsPerScrollTrigger,
-          reason: 'scroll-trigger-cap',
-        });
-      }
-      if (shouldQueueNext) {
-        logDebug('queue-next', { autoLoadCount: state.autoLoadCount, scrollTriggered });
+      if (shouldQueueNextLoad(scrollTriggered)) {
         await nextTick();
-        if (!state.isStopped && enabled.value && sentinelRef.value) {
-          void checkAndLoadMoreInternal(scrollTriggered);
-        }
+        resumeAutoFill(scrollTriggered);
       }
     }
+  };
+  const resumeAutoFill = (scrollTriggered: boolean) => {
+    if (canContinueLoading()) void checkAndLoadMoreInternal(scrollTriggered);
   };
   const checkAndLoadMore = async (scrollTriggered = false) => {
     await checkAndLoadMoreInternal(scrollTriggered, !scrollTriggered);
   };
+  const isActiveIntersection = (
+    target: IntersectionObserverEntry | undefined
+  ): target is IntersectionObserverEntry => Boolean(target?.isIntersecting) && enabled.value;
   const handleIntersection = (entries: IntersectionObserverEntry[]) => {
     if (state.isStopped) return;
     const target = entries[0];
-    if (target?.isIntersecting && enabled.value) {
-      logDebug('intersection', {
-        autoLoadCount: state.autoLoadCount,
-        intersectionRatio: target.intersectionRatio,
-        rectTop: Math.round(target.boundingClientRect.top),
-      });
-      resetAutoLoadState('intersection');
-      void checkAndLoadMore(true);
-    }
+    if (!isActiveIntersection(target)) return;
+    logDebug('intersection', {
+      autoLoadCount: state.autoLoadCount,
+      intersectionRatio: target.intersectionRatio,
+      rectTop: Math.round(target.boundingClientRect.top),
+    });
+    resetAutoLoadState('intersection');
+    void checkAndLoadMore(true);
   };
   const createObserver = (): boolean => {
     if (!canUseObserver) {

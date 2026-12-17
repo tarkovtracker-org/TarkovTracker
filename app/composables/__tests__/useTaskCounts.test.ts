@@ -121,6 +121,126 @@ describe('useTaskCounts hidden tasks', () => {
     expect(calculateTraderCounts('self', 'completed')).toEqual({ 'trader-1': 1 });
     expect(calculateTraderCounts('self', 'failed')).toEqual({ 'trader-1': 1 });
   });
+  describe('calculateTraderCounts', () => {
+    type TraderFixture = {
+      tasks: Task[];
+      visibleTeamStores: Record<string, object>;
+      playerFaction: Record<string, string>;
+      unlockedTasks: Record<string, Record<string, boolean>>;
+      invalidTasks: Record<string, Record<string, boolean>>;
+      statuses: Record<string, Record<string, string>>;
+    };
+    const traderTask = (id: string, traderId: string | null, factionName = 'Any') =>
+      ({
+        id,
+        name: id,
+        factionName,
+        trader: traderId ? { id: traderId, name: traderId } : undefined,
+      }) as Task;
+    const withTraderFixture = (fixture: TraderFixture, run: () => void) => {
+      const originalProgress = { ...progressStore };
+      const originalTasks = metadataStore.tasks;
+      try {
+        metadataStore.tasks = fixture.tasks;
+        Object.assign(progressStore, {
+          visibleTeamStores: fixture.visibleTeamStores,
+          playerFaction: fixture.playerFaction,
+          unlockedTasks: fixture.unlockedTasks,
+          invalidTasks: fixture.invalidTasks,
+          getTaskStatus: (teamId: string, taskId: string) =>
+            fixture.statuses[taskId]?.[teamId] ?? 'incomplete',
+        });
+        run();
+      } finally {
+        metadataStore.tasks = originalTasks;
+        Object.assign(progressStore, originalProgress);
+      }
+    };
+    const userFixture: TraderFixture = {
+      tasks: [
+        traderTask('a-available', 'A'),
+        traderTask('a-locked', 'A'),
+        traderTask('a-invalid-locked', 'A'),
+        traderTask('a-failed-invalid', 'A'),
+        traderTask('b-bear', 'B', 'BEAR'),
+        traderTask('b-completed', 'B'),
+        traderTask('no-trader', null),
+        traderTask('c-hidden-locked', 'C'),
+      ],
+      visibleTeamStores: { self: {} },
+      playerFaction: { self: 'USEC' },
+      unlockedTasks: {
+        'a-available': { self: true },
+        'b-bear': { self: true },
+        'no-trader': { self: true },
+      },
+      invalidTasks: { 'a-invalid-locked': { self: true }, 'a-failed-invalid': { self: true } },
+      statuses: {
+        'a-failed-invalid': { self: 'failed' },
+        'b-completed': { self: 'completed' },
+      },
+    };
+    it.each([
+      ['all', { A: 4, B: 1, C: 0 }],
+      ['available', { A: 1, B: 0, C: 0 }],
+      ['locked', { A: 1, B: 0, C: 0 }],
+      ['completed', { A: 0, B: 1, C: 0 }],
+      ['failed', { A: 1, B: 0, C: 0 }],
+    ] as const)('buckets a single user view for %s', (secondaryView, expected) => {
+      preferencesStore.getHiddenTaskIds = ['c-hidden-locked'];
+      withTraderFixture(userFixture, () => {
+        expect(useTaskCounts().calculateTraderCounts('self', secondaryView)).toEqual(expected);
+      });
+    });
+    const teamFixture: TraderFixture = {
+      tasks: [
+        traderTask('usec-only', 'A', 'USEC'),
+        traderTask('a-locked-team', 'A'),
+        traderTask('shared-completed', 'A'),
+        traderTask('bear-only', 'B', 'BEAR'),
+        traderTask('shared-invalid', 'B'),
+        traderTask('unknown-faction', 'C', 'Other'),
+      ],
+      visibleTeamStores: { self: {}, mate: {} },
+      playerFaction: { self: 'USEC', mate: 'BEAR' },
+      unlockedTasks: {
+        'usec-only': { self: true },
+        'shared-invalid': { self: true, mate: true },
+      },
+      invalidTasks: { 'shared-invalid': { self: true, mate: true } },
+      statuses: {
+        'shared-completed': { self: 'completed', mate: 'completed' },
+        'bear-only': { mate: 'failed' },
+      },
+    };
+    it.each([
+      ['all', { A: 3, B: 2, C: 0 }],
+      ['available', { A: 1, B: 0, C: 0 }],
+      ['locked', { A: 1, B: 0, C: 0 }],
+      ['completed', { A: 1, B: 0, C: 0 }],
+      ['failed', { A: 0, B: 1, C: 0 }],
+    ] as const)('buckets the all-users view for %s', (secondaryView, expected) => {
+      withTraderFixture(teamFixture, () => {
+        expect(useTaskCounts().calculateTraderCounts('all', secondaryView)).toEqual(expected);
+      });
+    });
+    it('applies the same faction rule to status and trader counts', () => {
+      withTraderFixture(teamFixture, () => {
+        const { calculateStatusCounts, calculateTraderCounts } = useTaskCounts();
+        const traderTotal = Object.values(calculateTraderCounts('all', 'all')).reduce(
+          (sum, count) => sum + count,
+          0
+        );
+        expect(calculateStatusCounts('all').all).toBe(5);
+        expect(traderTotal).toBe(calculateStatusCounts('all').all);
+      });
+    });
+    it('defaults to the available view', () => {
+      withTraderFixture(userFixture, () => {
+        expect(useTaskCounts().calculateTraderCounts('self')).toEqual({ A: 1, B: 0, C: 0 });
+      });
+    });
+  });
   it('applies the same rule in the all-users view', () => {
     preferencesStore.getHiddenTaskIds = [
       'hidden-available',

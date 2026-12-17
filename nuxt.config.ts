@@ -35,6 +35,7 @@ import { THEME_BOOT_SCRIPT } from './app/utils/theme';
 import { TURNSTILE_TEST_SECRET_KEY, TURNSTILE_TEST_SITE_KEY } from './app/utils/turnstileKeys';
 import {
   cleanCloudflareOutput,
+  deferSettingsPrefetch,
   filterAutoImports,
   stampServiceWorkerVersion,
 } from './scripts/nuxt/buildHooks';
@@ -427,6 +428,7 @@ export default defineNuxtConfig({
     vueI18n: 'i18n.config.ts',
   },
   hooks: {
+    'build:manifest': deferSettingsPrefetch,
     // Tracker modules keep their client state; route entrypoints render public summaries.
     'pages:extend': (pages) => {
       const wrappers: Record<string, string> = {

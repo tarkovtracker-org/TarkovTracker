@@ -68,14 +68,14 @@
     EFT_QUEST_STATES,
     isInvalidEftLogCutoff,
     type EftLogImportSelection,
-  } from '@/utils/eftLogImportSelection';
+  } from '@/utils/eft-logs/importPreview';
   import {
     isEligibleImportEvent,
     latestEftQuestEvents,
     type EftQuestEventMode,
     type EftQuestEventStatus,
     type EftQuestImportEvent,
-  } from '@/utils/eftLogQuestParser';
+  } from '@/utils/eft-logs/questParser';
   import { fromLocalDateTimeInput, toLocalDateTimeInput } from '@/utils/localDateTimeInput';
   const props = defineProps<{
     modelValue: EftLogImportSelection;

@@ -140,7 +140,7 @@ const createWrapper = async () => {
           props: ['ariaLabel', 'modelValue'],
           emits: ['update:modelValue'],
           template:
-            '<input :aria-label="ariaLabel" :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" />',
+            '<div><input :aria-label="ariaLabel" :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" /><slot name="trailing" /></div>',
         },
         UModal: {
           props: ['open'],
@@ -236,6 +236,50 @@ describe('ApiTokens', () => {
   });
   afterEach(() => {
     vi.restoreAllMocks();
+  });
+  it('copies a stored token with one success notification that omits the value', async () => {
+    const wrapper = await createWrapper();
+    await flushPromises();
+    resolveLoad('user-a', 'Existing Token');
+    await flushPromises();
+    const write = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined);
+    await wrapper
+      .get('button[aria-label="page.settings.card.apitokens.copy_token"]')
+      .trigger('click');
+    await flushPromises();
+    expect(write).toHaveBeenCalledExactlyOnceWith('user-a-value');
+    expect(mockToast.add.mock.calls).toEqual([
+      [{ title: 'page.settings.card.apitokens.token_copied', color: 'success' }],
+    ]);
+  });
+  it('masks stored and generated credentials and reports copy failure without the value', async () => {
+    const wrapper = await createWrapper();
+    await flushPromises();
+    resolveLoad('user-a', 'Existing Token');
+    await flushPromises();
+    expect.soft(wrapper.get('code').attributes('data-clarity-mask')).toBe('true');
+    await clickButton(wrapper, 'page.settings.card.apitokens.new_token_expand');
+    await clickButton(wrapper, 'page.settings.card.apitokens.submit_new_token');
+    resolveCreate('user-a', 'generated-secret');
+    await flushPromises();
+    resolveLoad('user-a', 'Existing Token');
+    await flushPromises();
+    const field = wrapper
+      .findAll('input')
+      .find((input) => input.element.value === 'generated-secret');
+    expect(field).toBeDefined();
+    expect.soft(field?.element.closest('[data-clarity-mask="true"]')).toBeTruthy();
+    const write = vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new Error('denied'));
+    mockToast.add.mockClear();
+    await wrapper
+      .findAll('button[aria-label="page.settings.card.apitokens.copy_token"]')
+      .at(-1)!
+      .trigger('click');
+    await flushPromises();
+    expect(write).toHaveBeenCalledWith('generated-secret');
+    expect(mockToast.add.mock.calls).toEqual([
+      [{ title: 'page.settings.card.apitokens.copy_failed', color: 'error' }],
+    ]);
   });
   it('ignores stale token loads after an account switch', async () => {
     const wrapper = await createWrapper();
@@ -622,5 +666,128 @@ describe('ApiTokens', () => {
         ([payload]) => payload.title === 'page.settings.card.apitokens.create_token_error'
       )
     ).toHaveLength(0);
+  });
+  it('falls back to hidden token values when the database lacks the token value column', async () => {
+    const wrapper = await createWrapper();
+    await flushPromises();
+    const [firstTable] = mockFrom.mock.results.map((result) => result.value);
+    expect(firstTable.select).toHaveBeenCalledWith(
+      'token_id, note, permissions, game_mode, created_at, last_used_at, usage_count, is_active, token_value'
+    );
+    pendingLoads.get('user-a')?.({ data: null, error: { code: '42703' } } as never);
+    await flushPromises();
+    const secondTable = mockFrom.mock.results.at(-1)!.value;
+    expect(secondTable).not.toBe(firstTable);
+    expect(secondTable.select).toHaveBeenCalledWith(
+      'token_id, note, permissions, game_mode, created_at, last_used_at, usage_count, is_active'
+    );
+    pendingLoads.get('user-a')?.({
+      data: [
+        {
+          ...makeTokenRow('user-a', 'Legacy Token'),
+          permissions: null,
+          usage_count: null,
+          is_active: null,
+        },
+      ],
+      error: null,
+    } as never);
+    await flushPromises();
+    expect(wrapper.text()).toContain('page.settings.card.apitokens.token_value_unavailable');
+    expect(wrapper.text()).toContain('Legacy Token');
+    expect(wrapper.get('code').text()).toBe('page.settings.card.apitokens.token_value_hidden');
+    expect(wrapper.text()).not.toContain('page.settings.card.apitokens.list.revoked');
+    expect(mockToast.add).not.toHaveBeenCalled();
+  });
+  it('shows the value of a new token created without stored token values', async () => {
+    const wrapper = await createWrapper();
+    await flushPromises();
+    pendingLoads.get('user-a')?.({ data: null, error: { code: '42703' } } as never);
+    await flushPromises();
+    resolveLoad('user-a', 'Existing Token');
+    await flushPromises();
+    await clickButton(wrapper, 'page.settings.card.apitokens.new_token_expand');
+    await clickButton(wrapper, 'page.settings.card.apitokens.submit_new_token');
+    expect(mockCreateToken).toHaveBeenCalledWith({
+      permissions: ['GP'],
+      gameMode: 'pvp',
+      note: null,
+      tokenValue: undefined,
+    });
+    pendingCreates.get('user-a')?.({
+      tokenId: 'user-a-new-token',
+      tokenValue: 'PVP_server_value_1234',
+    });
+    await flushPromises();
+    resolveLoadMany('user-a', [
+      makeTokenRow('user-a', 'New Token', { token_id: 'user-a-new-token', token_value: null }),
+    ]);
+    await flushPromises();
+    expect(wrapper.get('code').text()).toBe('PVP_serv...1234');
+  });
+  it('keeps the generated value when token creation returns no token details', async () => {
+    mockCreateToken.mockResolvedValueOnce(null);
+    const wrapper = await createWrapper();
+    await flushPromises();
+    resolveLoad('user-a', 'Existing Token');
+    await flushPromises();
+    await clickButton(wrapper, 'page.settings.card.apitokens.new_token_expand');
+    await clickButton(wrapper, 'page.settings.card.apitokens.submit_new_token');
+    await flushPromises();
+    const generated = mockCreateToken.mock.calls[0]![0].tokenValue as string;
+    expect(generated).toMatch(/^PVP_[0-9a-f]{18}$/);
+    expect(
+      wrapper
+        .findAll('input')
+        .some((input) => (input.element as HTMLInputElement).value === generated)
+    ).toBe(true);
+  });
+  it('reports a failed token load', async () => {
+    const wrapper = await createWrapper();
+    await flushPromises();
+    pendingLoads.get('user-a')?.({
+      data: null,
+      error: { code: '500', message: 'Load failed' },
+    } as never);
+    await flushPromises();
+    expect(mockToast.add).toHaveBeenCalledWith(
+      expect.objectContaining({
+        description: '500 · Load failed',
+        title: 'page.settings.card.apitokens.load_tokens_error',
+      })
+    );
+    expect(wrapper.text()).toContain('page.settings.card.apitokens.no_tokens');
+  });
+  it('reports a token cap conflict signalled by a status code field', async () => {
+    mockCreateToken.mockRejectedValueOnce({ statusCode: 409, message: 'Conflict' });
+    const wrapper = await createWrapper();
+    await flushPromises();
+    resolveLoad('user-a', 'Existing Token');
+    await flushPromises();
+    pendingLoads.clear();
+    await clickButton(wrapper, 'page.settings.card.apitokens.new_token_expand');
+    await clickButton(wrapper, 'page.settings.card.apitokens.submit_new_token');
+    await flushPromises();
+    expect(mockToast.add).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: 'page.settings.card.apitokens.token_cap_reached',
+        color: 'warning',
+      })
+    );
+    expect(pendingLoads.has('user-a')).toBe(true);
+  });
+  it('reports a token cap conflict signalled only by its message', async () => {
+    mockCreateToken.mockRejectedValueOnce(new Error('Token limit reached (3 active)'));
+    const wrapper = await createWrapper();
+    await flushPromises();
+    await clickButton(wrapper, 'page.settings.card.apitokens.new_token_expand');
+    await clickButton(wrapper, 'page.settings.card.apitokens.submit_new_token');
+    await flushPromises();
+    expect(mockToast.add).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: 'page.settings.card.apitokens.token_cap_reached',
+        color: 'warning',
+      })
+    );
   });
 });

@@ -97,12 +97,12 @@
   </article>
 </template>
 <script setup lang="ts">
-  import { useCraftableItem } from '@/composables/useCraftableItem';
   import ItemIndicators from '@/features/neededitems/ItemIndicators.vue';
   import NeededItemGroupBreakdown from '@/features/neededitems/NeededItemGroupBreakdown.vue';
   import NeededItemGroupProgress from '@/features/neededitems/NeededItemGroupProgress.vue';
   import NeededItemGroupTracking from '@/features/neededitems/NeededItemGroupTracking.vue';
   import NeededItemThumb from '@/features/neededitems/NeededItemThumb.vue';
+  import { useCraftableItem } from '@/features/neededitems/useCraftableItem';
   import { useGroupedItemTracking } from '@/features/neededitems/useGroupedItemTracking';
   import { useLocaleNumberFormatter } from '@/utils/formatters';
   import type {

@@ -64,7 +64,7 @@
 </template>
 <script setup lang="ts">
   import { formatRelativeTime } from '@/utils/formatters';
-  import { buildTarkovDevProfileUrl } from '@/utils/tarkovDevProfileUrl';
+  import { buildTarkovDevProfileUrl } from '@/utils/tarkovDevProfileSource';
   import type { PlayerSocialLink } from '@/features/leaderboards/socialLinks';
   import type { LeaderboardRanking } from '@/features/leaderboards/types';
   import type { GameMode } from '@/utils/constants';

@@ -1,21 +1,18 @@
-import { decodeScanJsonObject } from '@/utils/stashScan/catalogJson';
 import {
+  addTemplate,
   artCoarsePx,
   artFinePx,
   BADGE_BAND_PX,
+  createIconIndex,
   FEATURE_VERSION,
   TEMPLATE_SLOT_PX,
   TEXT_BAND_PX,
   textHeight,
   textWidthFor,
-} from '@/utils/stashScan/core/features';
-import {
-  addTemplate,
-  createIconIndex,
   type IconIndex,
   type IconTemplate,
   type TemplateFeatures,
-} from '@/utils/stashScan/core/matcher';
+} from '@tarkovtracker/rateye-ts';
 import { SCAN_LIMITS, scanError } from '@/utils/stashScan/types';
 type Vector = TemplateFeatures['text'];
 type VectorHeader = [number, number];
@@ -206,4 +203,26 @@ function decodeTemplates(
   }
   if (cursor.offset !== bytes.length) throw scanError('catalog_invalid');
   return { index, width: header.width, height: header.height };
+}
+export function joinChunks(chunks: Uint8Array[], length: number): Uint8Array {
+  const result = new Uint8Array(length);
+  let offset = 0;
+  for (const chunk of chunks) {
+    result.set(chunk, offset);
+    offset += chunk.length;
+  }
+  return result;
+}
+export function scanJsonObject(value: unknown): Record<string, unknown> {
+  if (value === null || typeof value !== 'object' || Array.isArray(value))
+    throw scanError('catalog_invalid');
+  return value as Record<string, unknown>;
+}
+/** Catalog failures cross the worker boundary as stable translation keys. */
+export function decodeScanJsonObject(bytes: Uint8Array): Record<string, unknown> {
+  try {
+    return scanJsonObject(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)));
+  } catch {
+    throw scanError('catalog_invalid');
+  }
 }

@@ -22,6 +22,7 @@ import {
   type GameMode,
 } from '@/utils/constants';
 import {
+  createDefaultOwnedProgressData,
   reconcileSeasonalProgressSeason,
   sanitizeManualActivityEpoch,
   sanitizeManualActivityHistory,
@@ -61,105 +62,82 @@ export interface UserState {
   seasonal: UserProgressData;
   seasonalSeasonNumber?: number;
 }
-const defaultProgressData: UserProgressData = {
-  level: 1,
-  pmcFaction: 'USEC',
-  displayName: null,
-  taskObjectives: {},
-  taskCompletions: {},
-  taskAvailability: {},
-  hideoutParts: {},
-  hideoutModules: {},
-  traders: {},
-  skills: {},
-  prestigeLevel: 0,
-  prestigeStartedAt: 0,
-  progressEpoch: 0,
-  skillOffsets: {},
-  achievements: {},
-  storyChapters: {},
-  apiUpdateHistory: [],
-  manualActivityHistory: [],
-  manualActivityEpoch: 0,
-};
 export const defaultState: UserState = {
   currentGameMode: GAME_MODES.PVP,
   gameEdition: 1,
   tarkovUid: null,
-  pvp: structuredClone(defaultProgressData),
-  pve: structuredClone(defaultProgressData),
-  seasonal: structuredClone(defaultProgressData),
+  pvp: createDefaultOwnedProgressData(),
+  pve: createDefaultOwnedProgressData(),
+  seasonal: createDefaultOwnedProgressData(),
   seasonalSeasonNumber: ACTIVE_SEASON_NUMBER,
 };
-// Migration function to convert legacy data structure to new gamemode-aware structure
-export function migrateToGameModeStructure(legacyData: unknown): UserState {
-  // If already in new format and properly structured, return as-is
-  if (
-    legacyData &&
-    typeof legacyData === 'object' &&
-    'currentGameMode' in legacyData &&
-    'pvp' in legacyData &&
-    'pve' in legacyData
-  ) {
-    const data = legacyData as Record<string, unknown>;
-    return {
-      currentGameMode: (data.currentGameMode as GameMode) || GAME_MODES.PVP,
-      gameEdition: (data.gameEdition as number) || defaultState.gameEdition,
-      tarkovUid: (data.tarkovUid as number | null) ?? null,
-      pvp: sanitizeOwnedProgressData(data.pvp),
-      pve: sanitizeOwnedProgressData(data.pve),
-      ...reconcileSeasonalProgressSeason(
-        sanitizeOwnedProgressData(data.seasonal),
-        data.seasonalSeasonNumber
-      ),
-    };
-  }
-  // Handle partial migration case - has currentGameMode but missing pvp/pve structure
-  if (
-    legacyData &&
-    typeof legacyData === 'object' &&
-    'currentGameMode' in legacyData &&
-    (!('pvp' in legacyData) || !('pve' in legacyData))
-  ) {
-    const data = legacyData as Record<string, unknown>;
-    const hasPvp = 'pvp' in data;
-    const hasPve = 'pve' in data;
-    const hasSeasonal = 'seasonal' in data;
-    const currentGameMode = Object.values(GAME_MODES).includes(data.currentGameMode as GameMode)
-      ? (data.currentGameMode as GameMode)
-      : GAME_MODES.PVP;
-    const migratedLegacy = sanitizeOwnedProgressData(data);
-    return {
-      currentGameMode,
-      gameEdition: (data.gameEdition as number) || defaultState.gameEdition,
-      tarkovUid: (data.tarkovUid as number | null) ?? null,
-      pvp: hasPvp
-        ? sanitizeOwnedProgressData(data.pvp)
-        : currentGameMode === GAME_MODES.SEASONAL
-          ? structuredClone(defaultProgressData)
-          : migratedLegacy,
-      pve: hasPve ? sanitizeOwnedProgressData(data.pve) : structuredClone(defaultProgressData),
-      ...reconcileSeasonalProgressSeason(
-        hasSeasonal
-          ? sanitizeOwnedProgressData(data.seasonal)
-          : currentGameMode === GAME_MODES.SEASONAL
-            ? migratedLegacy
-            : structuredClone(defaultProgressData),
-        data.seasonalSeasonNumber
-      ),
-    };
-  }
-  // Create new structure with migrated data from legacy format
-  const data = (legacyData as Record<string, unknown>) || {};
+type StoredState = Record<string, unknown>;
+/** Account fields every migrated shape carries over as stored. */
+const migratedAccountFields = (data: StoredState) => ({
+  gameEdition: (data.gameEdition as number) || defaultState.gameEdition,
+  tarkovUid: (data.tarkovUid as number | null) ?? null,
+});
+/** Already in the mode-aware format: keep the stored mode and sanitize every mode. */
+const normalizeModeStructure = (data: StoredState): UserState => ({
+  currentGameMode: (data.currentGameMode as GameMode) || GAME_MODES.PVP,
+  ...migratedAccountFields(data),
+  pvp: sanitizeOwnedProgressData(data.pvp),
+  pve: sanitizeOwnedProgressData(data.pve),
+  ...reconcileSeasonalProgressSeason(
+    sanitizeOwnedProgressData(data.seasonal),
+    data.seasonalSeasonNumber
+  ),
+});
+/** A missing mode starts empty unless it receives the legacy top-level progress. */
+const migratePartialMode = (
+  data: StoredState,
+  mode: GameMode,
+  legacyMode: GameMode
+): UserProgressData => {
+  if (mode in data) return sanitizeOwnedProgressData(data[mode]);
+  return mode === legacyMode ? sanitizeOwnedProgressData(data) : createDefaultOwnedProgressData();
+};
+/**
+ * Partial migration: a stored mode but no PvP or PvE bucket. Legacy top-level progress belongs to
+ * Seasonal when that mode is selected and to PvP otherwise.
+ */
+const migratePartialModeStructure = (data: StoredState): UserState => {
+  const currentGameMode = Object.values(GAME_MODES).includes(data.currentGameMode as GameMode)
+    ? (data.currentGameMode as GameMode)
+    : GAME_MODES.PVP;
+  const legacyMode = currentGameMode === GAME_MODES.SEASONAL ? GAME_MODES.SEASONAL : GAME_MODES.PVP;
+  const modeProgress = (mode: GameMode) => migratePartialMode(data, mode, legacyMode);
+  return {
+    currentGameMode,
+    ...migratedAccountFields(data),
+    pvp: modeProgress(GAME_MODES.PVP),
+    pve: modeProgress(GAME_MODES.PVE),
+    ...reconcileSeasonalProgressSeason(
+      modeProgress(GAME_MODES.SEASONAL),
+      data.seasonalSeasonNumber
+    ),
+  };
+};
+/** Pre-mode format: the whole record is PvP progress. */
+const migrateLegacyProgress = (legacyData: unknown): UserState => {
+  const data = (legacyData as StoredState) || {};
   return {
     currentGameMode: GAME_MODES.PVP, // Default to PvP for existing users
-    gameEdition: (data.gameEdition as number) || defaultState.gameEdition,
-    tarkovUid: (data.tarkovUid as number | null) ?? null,
+    ...migratedAccountFields(data),
     pvp: sanitizeOwnedProgressData(data),
-    pve: structuredClone(defaultProgressData),
-    seasonal: structuredClone(defaultProgressData),
+    pve: createDefaultOwnedProgressData(),
+    seasonal: createDefaultOwnedProgressData(),
     seasonalSeasonNumber: ACTIVE_SEASON_NUMBER,
   };
+};
+const hasStoredGameMode = (value: unknown): value is StoredState =>
+  Boolean(value) && typeof value === 'object' && 'currentGameMode' in (value as object);
+// Migration function to convert legacy data structure to new gamemode-aware structure
+export function migrateToGameModeStructure(legacyData: unknown): UserState {
+  if (!hasStoredGameMode(legacyData)) return migrateLegacyProgress(legacyData);
+  return 'pvp' in legacyData && 'pve' in legacyData
+    ? normalizeModeStructure(legacyData)
+    : migratePartialModeStructure(legacyData);
 }
 // Helper to get current gamemode data
 const getCurrentData = (state: UserState): UserProgressData => {

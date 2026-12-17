@@ -8,6 +8,8 @@ Merges follow the merge class below.
 
 ## Project map
 
+- [Domain map](docs/domain-map.md): owning stores, helpers, features, and server endpoints.
+
 - Nuxt 4 with prerendered public documents and client-rendered trackers/accounts (no server-side personalized fetching), Vue 3 Composition API, strict
   TypeScript, Pinia, Supabase, Tailwind CSS v4, Vitest, Cloudflare Pages/Workers.
 - `app/`: application, features, stores, composables, shell, server routes; Tarkov.dev proxy in
@@ -119,6 +121,8 @@ output). For `test:workflow`, set `NODE_OPTIONS=--test-reporter=dot`; failures s
 - Review risk areas and severity live in `docs/code-review.md`.
 
 ## Docs
+
+For terminology, use the [glossary](docs/glossary.md) or [progress vocabulary](CONTEXT.md#language).
 
 Code and executable config outrank this file; this file outranks `docs/`. Docs may lag, so verify
 against code before changing behavior. Find the owning doc in `docs/README.md` and link owners

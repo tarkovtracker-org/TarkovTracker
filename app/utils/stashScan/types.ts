@@ -1,3 +1,4 @@
+import type { GridCell } from '@tarkovtracker/rateye-ts';
 export const SCAN_LIMITS = {
   fileBytes: 32 * 1024 * 1024,
   pixels: 16_777_216,
@@ -7,14 +8,7 @@ export const SCAN_LIMITS = {
   decodedShardBytes: 48 * 1024 * 1024,
   quantity: 1_000_000,
 } as const;
-export interface ScanRect {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-  slotsWide: number;
-  slotsHigh: number;
-}
+export type ScanRect = GridCell;
 export interface ScanItem {
   id: string;
   name: string;

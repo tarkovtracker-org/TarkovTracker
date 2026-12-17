@@ -86,6 +86,10 @@ Every GET endpoint has an explicit HEAD counterpart. Unknown `/api/tarkov/*`
 paths return HTTP 404 JSON with `Cache-Control: no-store` and stay within the API
 namespace. The compiled Worker regression checks GET and HEAD for every route.
 
+Story objectives in the editions catalog may include pickup map IDs, finite coordinates, and
+visibility prerequisites. Older snapshots without these fields still work; the catalog does not
+store player progress.
+
 ### Producer and reader
 
 ```mermaid
@@ -153,7 +157,7 @@ Game data passes through four layers; each consumer should state which one it re
   Overlay task patches keep this shape for trader requirements (see
   [Overlay](./overlay-and-precompute.md#behavior-details)).
 - **Adapted** — the client shapes in `app/types/tarkov.ts`, produced by the adapters in
-  `tarkov-json.ts` (`app/server/utils/__tests__/tarkov-json.test.ts`).
+  `app/server/tarkov-json/adapters/*.ts` (`app/server/utils/__tests__/tarkov-json.test.ts`).
 - **Overlay-corrected** — adapted data after `applyOverlay()` (`app/server/utils/overlay.ts`,
   `app/server/utils/__tests__/overlay.test.ts`); this is what `/api/tarkov/*` serves for overlay
   endpoints.
@@ -169,8 +173,12 @@ on `api.tarkovtracker.org` has a separately owned contract defined by
 
 ## Upstream fetching and translation
 
-`app/server/utils/tarkov-json.ts` owns upstream envelope fetching, adaptation,
-timeouts, retries, and in-flight request deduplication. The producer's neutral
+`app/server/utils/tarkov-json.ts` is the public entry point for upstream envelope fetching,
+adaptation, timeouts, retries, and in-flight request deduplication. It re-exports the
+implementation: `app/server/tarkov-json/client.ts` (URLs, envelope validation, retries,
+deduplication), `app/server/tarkov-json/localize.ts` (translation paths),
+`app/server/tarkov-json/fetchers.ts` (endpoint fetchers) and
+`app/server/tarkov-json/adapters/*.ts` (schema adapters). The producer's neutral
 path fetches base envelopes without their language dictionaries. String building
 loads dictionaries separately and resolves every referenced key before publication.
 The legacy localized path remains available to explicit English import and

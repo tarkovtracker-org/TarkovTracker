@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { mockNuxtImport } from '@nuxt/test-utils/runtime';
-import { mount } from '@vue/test-utils';
+import { flushPromises, mount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import AccountDeletionCard from '@/features/settings/AccountDeletionCard.vue';
 const mockUserState = {
@@ -18,9 +18,8 @@ mockNuxtImport('useNuxtApp', () => () => ({
 mockNuxtImport('useI18n', () => () => ({
   t: (key: string) => key,
 }));
-mockNuxtImport('useToast', () => () => ({
-  add: vi.fn(),
-}));
+const add = vi.fn();
+mockNuxtImport('useToast', () => () => ({ add }));
 vi.mock('@/stores/useActivityLogStore', () => ({
   useActivityLogStore: () => ({}),
 }));
@@ -77,6 +76,31 @@ describe('AccountDeletionCard', () => {
         },
       },
     });
+  it('copies the account ID and restores the initial label after two seconds', async ({
+    onTestFinished,
+  }) => {
+    vi.useFakeTimers({ toFake: ['setTimeout'] });
+    const write = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined);
+    onTestFinished(() => {
+      vi.useRealTimers();
+      write.mockRestore();
+    });
+    const card = createWrapper();
+    const button = card.get('[aria-label="settings.account_data.copy_account_id"]');
+    await button.trigger('click');
+    await flushPromises();
+    expect(write).toHaveBeenCalledExactlyOnceWith(mockUserState.id);
+    expect(button.attributes('aria-label')).toBe('settings.account_data.account_id_copied');
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(button.attributes('aria-label')).toBe('settings.account_data.copy_account_id');
+    write.mockRejectedValueOnce(new Error('denied'));
+    await button.trigger('click');
+    await flushPromises();
+    expect(add).toHaveBeenCalledWith({
+      title: 'settings.account_data.copy_failed',
+      color: 'error',
+    });
+  });
   it('renders provider badges with theme-aware classes for all linked providers', () => {
     const wrapper = createWrapper();
     const badges = wrapper.findAll('[data-testid="provider-badge"]');

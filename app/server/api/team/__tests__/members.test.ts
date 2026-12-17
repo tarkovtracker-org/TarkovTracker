@@ -662,6 +662,37 @@ describe('Team Members API', () => {
         }
       }
     );
+    it('checks membership before serving a cached roster to a removed member', async () => {
+      const originalNodeEnv = process.env.NODE_ENV;
+      try {
+        process.env.NODE_ENV = 'development';
+        vi.resetModules();
+        const entries = stubEdgeCache();
+        mockGetQuery.mockReturnValue({ teamId: VALID_TEAM_ID });
+        let isMember = true;
+        mockFetch.mockImplementation(async (url: string | URL) => {
+          const target = String(url);
+          if (target.includes('team_memberships?')) {
+            return isMember ? membershipResponse('pvp') : { ok: true, json: async () => [] };
+          }
+          if (target.includes('team_member_mode_summary?')) return emptySummaryResponse();
+          if (target.includes('user_progress?')) return editionResponse(1);
+          throw new Error(`Unexpected test request: ${target}`);
+        });
+        const { default: handler } = await import('@/server/api/team/members');
+        await handler(mockEvent as H3Event);
+        expect([...entries.keys()].some((url) => url.includes('/__edge-cache/team-members/'))).toBe(
+          true
+        );
+        isMember = false;
+        await expect(handler(mockEvent as H3Event)).rejects.toThrow('Not a team member');
+      } finally {
+        if (originalNodeEnv === undefined) delete process.env.NODE_ENV;
+        else process.env.NODE_ENV = originalNodeEnv;
+        vi.unstubAllGlobals();
+        vi.resetModules();
+      }
+    });
   });
   describe('Authentication fallback', () => {
     it('should reject malformed auth context user id', async () => {
@@ -748,6 +779,161 @@ describe('Team Members API', () => {
       });
       const { default: handler } = await import('@/server/api/team/members');
       await expect(handler(mockEvent as H3Event)).rejects.toThrow('Invalid token');
+    });
+  });
+  describe('Request step branches', () => {
+    const SECOND_USER_ID = '22222222-2222-4222-8222-222222222222';
+    const summaryCalls = () =>
+      mockFetch.mock.calls.filter((call) => String(call[0]).includes('team_member_mode_summary'));
+    const withServerEnvironment = async (run: () => Promise<void>) => {
+      const originalNodeEnv = process.env.NODE_ENV;
+      process.env.NODE_ENV = 'development';
+      vi.resetModules();
+      stubEdgeCache();
+      try {
+        await run();
+      } finally {
+        if (originalNodeEnv === undefined) delete process.env.NODE_ENV;
+        else process.env.NODE_ENV = originalNodeEnv;
+        vi.unstubAllGlobals();
+        vi.resetModules();
+      }
+    };
+    it('rejects a membership with an unknown game mode', async () => {
+      mockGetQuery.mockReturnValue({ teamId: VALID_TEAM_ID });
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: async () => [{ game_mode: 'arena', user_id: VALID_USER_ID }],
+      });
+      const { default: handler } = await import('@/server/api/team/members');
+      await expect(handler(mockEvent as H3Event)).rejects.toMatchObject({
+        statusCode: 500,
+        statusMessage: 'Team has an invalid game mode',
+      });
+    });
+    it('returns no profiles without loading summaries when no member id is valid', async () => {
+      mockGetQuery.mockReturnValue({ teamId: VALID_TEAM_ID });
+      mockFetch.mockResolvedValueOnce(membershipResponse('pvp')).mockResolvedValueOnce({
+        ok: true,
+        json: async () => [{ user_id: 'not-a-uuid' }],
+      });
+      const { default: handler } = await import('@/server/api/team/members');
+      await expect(handler(mockEvent as H3Event)).resolves.toEqual({ members: [], profiles: {} });
+      expect(summaryCalls()).toHaveLength(0);
+    });
+    it('skips members whose individual summary cannot be loaded', async () => {
+      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+      try {
+        mockGetQuery.mockReturnValue({ teamId: VALID_TEAM_ID });
+        mockFetch
+          .mockResolvedValueOnce(membershipResponse('pvp'))
+          .mockResolvedValueOnce({
+            ok: true,
+            json: async () => [
+              { user_id: VALID_USER_ID },
+              { user_id: SECOND_USER_ID },
+              { user_id: VALID_USER_ID },
+            ],
+          })
+          .mockResolvedValueOnce({ ok: false, status: 502, text: async () => 'Bad gateway' })
+          .mockResolvedValueOnce({ ok: true, json: async () => [] })
+          .mockResolvedValueOnce({ ok: false, status: 500 })
+          .mockResolvedValueOnce({
+            ok: true,
+            json: async () => [{ user_id: SECOND_USER_ID, display_name: 'Second', level: 4 }],
+          });
+        const { default: handler } = await import('@/server/api/team/members');
+        const result = await handler(mockEvent as H3Event);
+        expect(result.members).toEqual([VALID_USER_ID, SECOND_USER_ID]);
+        expect(result.profiles).toEqual({
+          [SECOND_USER_ID]: {
+            displayName: 'Second',
+            gameEdition: 1,
+            gameMode: 'pvp',
+            level: 4,
+            tasksCompleted: null,
+          },
+        });
+        expect(summaryCalls().map((call) => String(call[0]))).toEqual([
+          expect.stringContaining('user_id=in.%28%2211111111-1111-4111-8111-111111111111%22%2C'),
+          expect.stringContaining(`user_id=eq.${VALID_USER_ID}`),
+          expect.stringContaining(`user_id=eq.${SECOND_USER_ID}`),
+        ]);
+      } finally {
+        errorSpy.mockRestore();
+      }
+    });
+    it('keeps profiles with the default edition when edition metadata throws', async () => {
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      try {
+        mockGetQuery.mockReturnValue({ teamId: VALID_TEAM_ID });
+        mockFetch
+          .mockResolvedValueOnce(membershipResponse('pvp'))
+          .mockResolvedValueOnce(memberIdsResponse())
+          .mockResolvedValueOnce({
+            ok: true,
+            json: async () => [{ user_id: VALID_USER_ID, display_name: 'Player', level: 3 }],
+          })
+          .mockRejectedValueOnce(new Error('Edition lookup exploded'));
+        const { default: handler } = await import('@/server/api/team/members');
+        const result = await handler(mockEvent as H3Event);
+        expect(result.profiles[VALID_USER_ID]).toMatchObject({ gameEdition: 1, level: 3 });
+        expect(warnSpy).toHaveBeenCalledWith(
+          '[TeamMembers]',
+          'Team edition metadata fetch failed',
+          {
+            error: 'Edition lookup exploded',
+            teamId: VALID_TEAM_ID,
+          }
+        );
+      } finally {
+        warnSpy.mockRestore();
+      }
+    });
+    it('reloads profiles instead of serving the cache when refresh is requested', async () => {
+      await withServerEnvironment(async () => {
+        mockFetch.mockImplementation(async (url: string | URL) => {
+          const target = String(url);
+          if (target.includes('team_memberships?')) return membershipResponse('pvp');
+          if (target.includes('team_member_mode_summary?')) return emptySummaryResponse();
+          if (target.includes('user_progress?')) return editionResponse(2);
+          throw new Error(`Unexpected test request: ${target}`);
+        });
+        const { default: handler } = await import('@/server/api/team/members');
+        mockGetQuery.mockReturnValue({ teamId: VALID_TEAM_ID });
+        await handler(mockEvent as H3Event);
+        await handler(mockEvent as H3Event);
+        expect(summaryCalls()).toHaveLength(1);
+        mockGetQuery.mockReturnValue({ teamId: VALID_TEAM_ID, refresh: '1' });
+        await handler(mockEvent as H3Event);
+        expect(summaryCalls()).toHaveLength(2);
+      });
+    });
+    it('rate limits repeated requests from one client before authentication', async () => {
+      const config = runtimeConfig as typeof runtimeConfig & {
+        teamMembersRateLimitPerMinute?: number;
+      };
+      config.teamMembersRateLimitPerMinute = 1;
+      try {
+        await withServerEnvironment(async () => {
+          mockFetch.mockImplementation(async (url: string | URL) => {
+            const target = String(url);
+            if (target.includes('team_memberships?')) return membershipResponse('pvp');
+            if (target.includes('team_member_mode_summary?')) return emptySummaryResponse();
+            if (target.includes('user_progress?')) return editionResponse(2);
+            throw new Error(`Unexpected test request: ${target}`);
+          });
+          mockGetQuery.mockReturnValue({ teamId: VALID_TEAM_ID });
+          const { default: handler } = await import('@/server/api/team/members');
+          await handler(mockEvent as H3Event);
+          await expect(handler(mockEvent as H3Event)).rejects.toMatchObject({
+            statusCode: 429,
+            statusMessage: 'Too many requests',
+          });
+        });
+      } finally {
+        delete config.teamMembersRateLimitPerMinute;
+      }
     });
   });
 });

@@ -1,13 +1,7 @@
-import {
-  parseTaskIdAliases,
-  type AliasMode,
-  type TaskIdAliases,
-} from '@tarkovtracker/progress-contracts/taskIdAliases';
 import { defineStore } from 'pinia';
 import { extractLanguageCode, useSafeLocale } from '@/composables/i18nHelpers';
 import { useGraphBuilder } from '@/composables/useGraphBuilder';
 import mapsData from '@/data/maps.json';
-import { resolveMergedBossSpawns } from '@/features/maps/utils/bossSpawnLocations';
 import {
   fetchMetadataForCache,
   requestSignals,
@@ -32,10 +26,49 @@ import {
   cacheFetchActions,
 } from '@/stores/metadata/cache';
 import {
+  buildAlternativeSourceIndex,
+  buildCraftSourceIndex,
+  buildObjectiveCountIndex,
+  indexById,
+  resolveItemIndex,
+  type CraftSource,
+} from '@/stores/metadata/derivedIndexes';
+import {
   gameModeForApiMode,
   isLiveTaskCatalog,
   metadataLoaderActions,
 } from '@/stores/metadata/loaders';
+import { buildMapsWithSvg, mergeSpawnsIntoMaps } from '@/stores/metadata/mapEnrichment';
+import {
+  beginTaskCoreRefresh,
+  cleanupExpiredStartupCache,
+  createStartupRequest,
+  finishTaskCoreRefresh,
+  hasRenderableCriticalMetadata,
+  hydrateStartupTasks,
+  isStartupCurrent,
+  loadStartupCore,
+  markRenderableInitialized,
+  metadataScope,
+  releaseInitialization,
+  reusableInitialization,
+  runInitialization,
+} from '@/stores/metadata/startup';
+import {
+  cachedTaskAliasesNeedVerification,
+  canMergeTaskUpdates,
+  catalogLists,
+  catalogSizes,
+  indexTaskUpdates,
+  logDuplicateObjectiveUpdates,
+  logUnmappedRewardUpdates,
+  mergeTaskUpdates,
+  normalizeCatalogTasks,
+  readCatalogTaskIdAliases,
+  withObjectiveUpdate,
+  withPrimaryObjectiveItems,
+  withRewardUpdate,
+} from '@/stores/metadata/taskCatalog';
 import { type FetchResponse, isFetchError, isFetchSuccess } from '@/stores/tarkov/fetchResponse';
 import { type ObjectiveWithItems, createItemPicker } from '@/stores/tarkov/itemPicker';
 import {
@@ -57,9 +90,6 @@ import {
   GAME_MODES,
   LIMITS,
   LOCALE_TO_API_MAPPING,
-  MAP_NAME_MAPPING,
-  MAP_NORMALIZED_NAME_MAPPING,
-  sortMapsByGameOrder,
   sortTradersByGameOrder,
   type GameMode,
 } from '@/utils/constants';
@@ -77,23 +107,25 @@ import {
   invalidateGameDataStrings,
   localizeCachedMetadata,
   localizeMetadata,
-  prefetchGameDataStrings,
 } from '@/utils/metadataLocalization';
 import { perfEnd, perfStart } from '@/utils/perf';
 import { buildPrestigeTaskMap } from '@/utils/prestige';
 import { resolveSeasonalPerks } from '@/utils/seasonalPerks';
-import { normalizeStoryChapter } from '@/utils/storylineObjectives';
+import { normalizeStoryChapter } from '@/utils/storyline/objectives';
 import { ensureTarkovAccess, tarkovApiFetch } from '@/utils/tarkovApiFetch';
 import {
   CACHE_CONFIG,
   type CacheType,
-  cleanupExpiredCache,
   clearAllCache,
   getCachedData,
   setCachedData,
 } from '@/utils/tarkovCache';
-import { taskCoreCacheKey, TASK_OBJECTIVES_CACHE_VERSION } from '@/utils/taskCatalogCache';
-import { dedupeTaskObjectiveIds, normalizeTaskObjectives } from '@/utils/taskNormalization';
+import {
+  taskCoreCacheKey,
+  TASK_OBJECTIVES_CACHE_VERSION,
+  dedupeTaskObjectiveIds,
+  normalizeTaskObjectives,
+} from '@/utils/taskNormalization';
 import type {
   FinishRewards,
   GameEdition,
@@ -101,7 +133,6 @@ import type {
   HideoutStation,
   NeededItemHideoutModule,
   NeededItemTaskObjective,
-  MapExtract,
   ObjectiveGPSInfo,
   ObjectiveMapInfo,
   PlayerLevel,
@@ -124,24 +155,7 @@ import type {
   TaskObjective,
   Trader,
 } from '@/types/tarkov';
-const readCatalogTaskIdAliases = (
-  current: MetadataState['taskIdAliases'],
-  incoming: TarkovTasksCoreQueryResult['taskIdAliases'],
-  verified: boolean
-): MetadataState['taskIdAliases'] => {
-  if (!verified) return current;
-  return incoming === undefined ? (current ?? null) : markRaw(parseTaskIdAliases(incoming));
-};
-const cachedTaskAliasesNeedVerification = (
-  cached: TaskIdAliases | undefined,
-  verified: TaskIdAliases | null | undefined
-): boolean =>
-  Object.entries(cached?.modes ?? {}).some(([mode, mapping]) => {
-    const liveTasks = verified?.modes[mode as AliasMode]?.tasks;
-    return Object.entries(mapping?.tasks ?? {}).some(
-      ([retired, target]) => liveTasks?.[retired] !== target
-    );
-  });
+import type { TaskIdAliases } from '@tarkovtracker/progress-contracts/taskIdAliases';
 const editionRequestOwners = new WeakMap<Promise<unknown>, () => boolean>();
 const liveEditionRequests = new WeakSet<Promise<void>>();
 const neutralEditionCatalogs = new WeakMap<
@@ -220,49 +234,11 @@ async function updateObservedPurge(
   }
 }
 // Exported type for craft sources used by components
-export type CraftSource = { stationId: string; stationName: string; stationLevel: number };
+export type { CraftSource };
 export interface MetadataStoreTaskLookup {
   getTaskById?: (id: string) => { name?: string } | undefined;
   tasks?: Array<{ id: string; name?: string }>;
 }
-const hasRenderableCriticalMetadata = (
-  state: Pick<MetadataState, 'hideoutStations' | 'tasks'>
-): boolean => {
-  return state.tasks.length > 0 && state.hideoutStations.length > 0;
-};
-function prepareStartupItems(
-  store: Pick<MetadataState, 'initialized'> & {
-    fetchItemsLiteData: (forceRefresh?: boolean, signal?: AbortSignal) => Promise<void>;
-  },
-  tasksCore: Promise<void>,
-  hints: { prefetchItems?: boolean; forceRefresh: boolean; signal?: AbortSignal }
-): () => Promise<void> {
-  const loadItems = () => store.fetchItemsLiteData(hints.forceRefresh, hints.signal);
-  if (hints.forceRefresh || hints.signal || !canPrefetchStartupItems(store, hints.prefetchItems))
-    return loadItems;
-  // Item data is scoped independently and later objective and reward loads hydrate its references.
-  const prefetch = new AbortController();
-  const items = store.fetchItemsLiteData(false, prefetch.signal);
-  void items.catch(() => {});
-  void tasksCore.catch(() => prefetch.abort());
-  return () => items;
-}
-const canPrefetchStartupItems = (store: Pick<MetadataState, 'initialized'>, enabled = false) =>
-  enabled && !store.initialized && !getPromiseStore(store).itemsLitePromise;
-const prefetchStartupStrings = (
-  store: Pick<MetadataState, 'languageCode'>,
-  cacheApplied: boolean,
-  prioritize: boolean | undefined
-) => {
-  if (prioritize && !cacheApplied) prefetchGameDataStrings(store, store.languageCode);
-};
-const scheduleStartupTaskObjectives = (load: () => void | Promise<void>, prioritize = false) => {
-  if (prioritize) {
-    void load();
-    return;
-  }
-  void queueIdleTask(load, { timeout: 3000, minTime: 8, priority: 'normal' });
-};
 interface MetadataState {
   // Initialization and loading states
   initialized: boolean;
@@ -332,57 +308,34 @@ interface MetadataState {
   currentGameMode: string;
   lastCachePurgeCheckAt: number;
 }
-/** Upstream shares the artwork for these variants, while each variant retains its own raid data. */
-const MAP_ARTWORK_ALIASES: Record<string, string> = {
-  infectedfactory: 'factory',
-  infectedlab: 'lab',
-  thelabdark: 'lab',
-  'thelab(dark)': 'lab',
-};
-const getMapArtwork = (data: StaticMapData | null, key: string) =>
-  data?.[key] ?? data?.[MAP_ARTWORK_ALIASES[key] ?? ''];
-const deriveStaticMapKey = (mapName: string, normalizedName?: string): string => {
-  if (normalizedName) {
-    return MAP_NORMALIZED_NAME_MAPPING[normalizedName] ?? normalizedName.replace(/-/g, '');
+/** Saved progress follows deduplicated objective ids before completed objectives are repaired. */
+const reconcileDedupedObjectiveProgress = (duplicateObjectiveIds: Map<string, string[]>) => {
+  if (duplicateObjectiveIds.size > 0) {
+    migrateMetadataDuplicateObjectiveProgress(duplicateObjectiveIds);
   }
-  const lower = mapName.toLowerCase();
-  return MAP_NAME_MAPPING[lower] ?? lower.replace(/[\s+-]/g, '');
+  repairMetadataCompletedTaskObjectives();
 };
-const isMapExtractPresent = (existing: MapExtract[], addition: MapExtract): boolean =>
-  existing.some(
-    (ext) =>
-      (addition.id && ext.id === addition.id) || (addition.name && ext.name === addition.name)
-  );
-const withStaticNameKey = (extract: MapExtract, additions: MapExtract[]): MapExtract => {
-  if (extract.nameKey) return extract;
-  const nameKey = additions.find((add) => isMapExtractPresent([extract], add))?.nameKey;
-  return nameKey ? { ...extract, nameKey } : extract;
+type ObjectiveMergeStore = Pick<MetadataState, 'tasks' | 'tasksObjectivesHydrated'> & {
+  dedupeObjectiveIds(tasks: Task[]): ReturnType<typeof dedupeTaskObjectiveIds>;
+  rebuildTaskDerivedData(): void;
 };
-const resolveMergedMapExtracts = (
-  baseExtracts?: MapExtract[],
-  additions?: MapExtract[]
-): MapExtract[] | undefined => {
-  if (!additions || additions.length === 0) return baseExtracts;
-  const current = (baseExtracts ?? []).map((extract) => withStaticNameKey(extract, additions));
-  const missing = additions.reduce<MapExtract[]>(
-    (added, add) => (isMapExtractPresent([...current, ...added], add) ? added : [...added, add]),
-    []
-  );
-  return [...current, ...missing];
-};
-const beginTaskCoreRefresh = (state: Pick<MetadataState, 'tasksCoreRefreshing'>): symbol => {
-  const token = Symbol('taskCoreRefresh');
-  getPromiseStore(state).taskCoreRefreshes.add(token);
-  state.tasksCoreRefreshing = true;
-  return token;
-};
-const finishTaskCoreRefresh = (
-  state: Pick<MetadataState, 'tasksCoreRefreshing'>,
-  token: symbol
+const applyMergedObjectives = (
+  store: ObjectiveMergeStore,
+  merged: Task[],
+  options: { rebuildDerivedData: boolean; repairFailedTaskStates: boolean }
 ) => {
-  const promises = getPromiseStore(state);
-  promises.taskCoreRefreshes.delete(token);
-  state.tasksCoreRefreshing = promises.taskCoreRefreshes.size > 0;
+  const deduped = store.dedupeObjectiveIds(merged);
+  store.tasks = markRaw(deduped.tasks);
+  store.tasksObjectivesHydrated = store.tasks.some(
+    (task) => Array.isArray(task.objectives) && task.objectives.length > 0
+  );
+  reconcileDedupedObjectiveProgress(deduped.duplicateObjectiveIds);
+  if (options.rebuildDerivedData) {
+    store.rebuildTaskDerivedData();
+  }
+  if (options.repairFailedTaskStates) {
+    repairMetadataFailedTaskStates();
+  }
 };
 type CriticalCacheData = {
   scope: string;
@@ -735,54 +688,7 @@ export const useMetadataStore = defineStore('metadata', {
       if (!state.maps.length || !state.staticMapData) {
         return [];
       }
-      const mapGroups: Record<string, TarkovMap[]> = {};
-      state.maps.forEach((map) => {
-        const mapKey = deriveStaticMapKey(map.name, map.normalizedName);
-        if (!mapGroups[mapKey]) {
-          mapGroups[mapKey] = [];
-        }
-        mapGroups[mapKey]!.push(map);
-      });
-      const mergedMaps = Object.entries(mapGroups)
-        .map(([mapKey, maps]) => {
-          const primaryMap = maps.find((map) => map.normalizedName === 'ground-zero') ?? maps[0];
-          if (!primaryMap) return null;
-          const staticData = state.staticMapData?.[mapKey];
-          const artwork = getMapArtwork(state.staticMapData, mapKey);
-          const mergedIds = maps.map((map) => map.id);
-          // Check for unavailable before svg check (unavailable maps may not have svg)
-          const unavailable = staticData?.unavailable;
-          const extracts = resolveMergedMapExtracts(primaryMap.extracts, staticData?.extractsAdd);
-          const bossSpawns = resolveMergedBossSpawns(maps);
-          if (artwork?.svg || artwork?.tile) {
-            return {
-              ...primaryMap,
-              extracts,
-              bossSpawns,
-              svg: artwork.svg,
-              tile: artwork.tile,
-              unavailable,
-              mergedIds,
-            };
-          }
-          if (!staticData) {
-            logger.warn(
-              `[MetadataStore] Static SVG data not found for map: ${primaryMap.name} (lookup key: ${mapKey})`
-            );
-          }
-          return {
-            ...primaryMap,
-            extracts,
-            bossSpawns,
-            unavailable,
-            mergedIds,
-          };
-        })
-        .filter((map): map is NonNullable<typeof map> => map !== null);
-      // Sort maps by task progression order using the mapKey for lookup
-      return sortMapsByGameOrder(mergedMaps, (map) =>
-        deriveStaticMapKey(map.name, map.normalizedName)
-      );
+      return buildMapsWithSvg(state.maps, state.staticMapData);
     },
     // Computed properties for traders (sorted by in-game order)
     sortedTraders: (state): Trader[] => sortTradersByGameOrder(state.traders),
@@ -894,46 +800,27 @@ export const useMetadataStore = defineStore('metadata', {
       const perfTimer = perfStart('[Metadata] initialize');
       const promiseStore = getPromiseStore(this);
       this.updateLanguageAndGameMode(useSafeLocale().value, gameMode);
-      const scope = `${this.getApiGameMode()}-${this.languageCode}`;
-      if (promiseStore.initPromise && promiseStore.initScope === scope && !forceRefresh) {
+      const scope = metadataScope(this);
+      const reusable = reusableInitialization(promiseStore, scope, forceRefresh);
+      if (reusable) {
         perfEnd(perfTimer, { reused: true });
-        return promiseStore.initPromise;
+        return reusable;
       }
       const version = ++promiseStore.initVersion;
       promiseStore.initScope = scope;
-      const isCurrent = () =>
-        promiseStore.initVersion === version &&
-        `${this.getApiGameMode()}-${this.languageCode}` === scope;
+      const isCurrent = () => promiseStore.initVersion === version && metadataScope(this) === scope;
       if (!this.initialized) this.initializationFailed = false;
       promiseStore.isInitializing = true;
       promiseStore.initPromise = (async () => {
         const taskCoreRefreshId = beginTaskCoreRefresh(this);
         try {
-          await this.loadStaticMapData();
-          if (!isCurrent()) return;
-          let cachedData: Awaited<ReturnType<typeof this.loadCriticalCacheData>> = null;
-          if (typeof window !== 'undefined' && !forceRefresh) {
-            cachedData = await this.loadCriticalCacheData();
-            if (!isCurrent()) return;
-            if (cachedData) {
-              this.initialized = true;
-              logger.debug('[MetadataStore] Critical cache exists, skipping loading screen');
-            }
-          }
-          const dataRefresh = this.fetchAllData(forceRefresh, {
-            deferHeavy: !forceRefresh,
-            cachedData,
-            isOwner: isCurrent,
+          await runInitialization(this, {
+            forceRefresh,
             prefetchItems,
             prioritizeTaskObjectives,
+            isCurrent,
+            taskCoreRefreshId,
           });
-          // fetchAllData registers its core phase synchronously; release setup ownership now.
-          finishTaskCoreRefresh(this, taskCoreRefreshId);
-          await dataRefresh;
-          if (!isCurrent()) return;
-          this.assertCriticalMetadataReady();
-          this.initialized = true;
-          this.initializationFailed = false;
         } catch (err) {
           if (!isCurrent()) return;
           logger.error('[MetadataStore] Failed to initialize metadata:', err);
@@ -943,10 +830,7 @@ export const useMetadataStore = defineStore('metadata', {
           throw err;
         } finally {
           finishTaskCoreRefresh(this, taskCoreRefreshId);
-          if (promiseStore.initVersion === version) {
-            promiseStore.isInitializing = false;
-            promiseStore.initPromise = null;
-          }
+          releaseInitialization(promiseStore, version);
           perfEnd(perfTimer, {
             initialized: this.initialized,
             failed: this.initializationFailed,
@@ -1143,163 +1027,17 @@ export const useMetadataStore = defineStore('metadata', {
     ) {
       throwIfAborted(options.signal);
       invalidateGameDataStrings(this, forceRefresh);
-      const requestScope = `${this.getApiGameMode()}-${this.languageCode}`;
-      const isCurrent = () =>
-        !options.signal?.aborted &&
-        `${this.getApiGameMode()}-${this.languageCode}` === requestScope &&
-        (options.isOwner?.() ?? true);
-      const { deferHeavy = false, cachedData = null } = options;
-      const perfTimer = perfStart('[Metadata] fetchAllData', { forceRefresh, deferHeavy });
-      // Run cleanup once per session
-      if (typeof window !== 'undefined') {
-        cleanupExpiredCache().catch((err) =>
-          logger.error('[MetadataStore] Error during cache cleanup:', err)
-        );
-      }
-      const promiseStore = getPromiseStore(this);
-      const taskCoreRefreshId = beginTaskCoreRefresh(this);
-      let hideoutPromise: Promise<void> = Promise.resolve();
-      let prestigePromise: Promise<void> = Promise.resolve();
-      let editionsPromise: Promise<void> = Promise.resolve();
-      let tasksCorePromise: Promise<void>;
-      let loadItemsLite = () => this.fetchItemsLiteData(forceRefresh, options.signal);
-      try {
-        await this.checkCachePurge().catch((err) =>
-          logger.warn('[MetadataStore] Cache purge check failed:', err)
-        );
-        throwIfAborted(options.signal);
-        if (!isCurrent()) return;
-        const cacheApplied =
-          !forceRefresh && cachedData !== null && this.applyCriticalCachedData(cachedData);
-        prefetchStartupStrings(this, cacheApplied, options.prioritizeTaskObjectives);
-        await this.fetchBootstrapData(forceRefresh, options.signal);
-        throwIfAborted(options.signal);
-        if (!isCurrent()) return;
-        if (cacheApplied) {
-          hideoutPromise = Promise.resolve();
-          tasksCorePromise = Promise.resolve();
-          void this.revalidateCachedTaskAliases(
-            cachedData.tasksCore.taskIdAliases,
-            options.signal,
-            isCurrent
-          );
-          this.scheduleCachedEditionsRevalidation(isCurrent, options.signal);
-        } else {
-          hideoutPromise = this.fetchHideoutData(forceRefresh, options.signal);
-          void hideoutPromise.catch(() => {});
-          if (deferHeavy) {
-            queueIdleTask(
-              () =>
-                isCurrent()
-                  ? this.fetchPrestigeData(forceRefresh, options.signal).catch((err) =>
-                      options.signal?.aborted
-                        ? undefined
-                        : logger.error(
-                            '[MetadataStore] Error fetching deferred prestige data:',
-                            err
-                          )
-                    )
-                  : undefined,
-              { timeout: 3000, minTime: 8, priority: 'normal' }
-            );
-            const editionsRequestVersion = promiseStore.editionsRequestVersion;
-            queueIdleTask(
-              () => {
-                if (!isCurrent() || promiseStore.editionsRequestVersion !== editionsRequestVersion)
-                  return;
-                return this.fetchEditionsData(forceRefresh, { signal: options.signal }).catch(
-                  (err) =>
-                    options.signal?.aborted
-                      ? undefined
-                      : logger.error('[MetadataStore] Error fetching deferred editions data:', err)
-                );
-              },
-              { timeout: 3500, minTime: 8, priority: 'normal' }
-            );
-          } else {
-            prestigePromise = this.fetchPrestigeData(forceRefresh, options.signal);
-            editionsPromise = this.fetchEditionsData(forceRefresh, { signal: options.signal });
-            void prestigePromise.catch(() => {});
-            void editionsPromise.catch(() => {});
-          }
-          tasksCorePromise = this.fetchTasksCoreData(forceRefresh, options.signal, isCurrent);
-          loadItemsLite = prepareStartupItems(this, tasksCorePromise, {
-            prefetchItems: options.prefetchItems,
-            forceRefresh,
-            signal: options.signal,
-          });
-        }
-        await tasksCorePromise;
-      } catch (error) {
-        await Promise.allSettled([hideoutPromise, prestigePromise, editionsPromise]);
-        throw error;
-      } finally {
-        finishTaskCoreRefresh(this, taskCoreRefreshId);
-      }
-      throwIfAborted(options.signal);
-      if (!isCurrent()) return;
-      // Fetch critical data directly (not deferred) - needed for UI to render
-      const itemsLitePromise = loadItemsLite();
-      void itemsLitePromise.catch(() => {});
-      let taskObjectivesPromise: Promise<void> = Promise.resolve();
-      const deferTaskHydration = this.tasks.length > 0 && deferHeavy;
-      if (deferTaskHydration) {
-        scheduleStartupTaskObjectives(
-          () =>
-            isCurrent()
-              ? this.fetchTaskObjectivesData(forceRefresh, options.signal).catch((err) =>
-                  options.signal?.aborted
-                    ? undefined
-                    : logger.error(
-                        '[MetadataStore] Error fetching deferred task objectives data:',
-                        err
-                      )
-                )
-              : undefined,
-          options.prioritizeTaskObjectives
-        );
-      } else {
-        taskObjectivesPromise = this.fetchTaskObjectivesData(forceRefresh, options.signal);
-        void taskObjectivesPromise.catch(() => {});
-      }
-      // Only defer non-critical task rewards
-      if (deferTaskHydration) {
-        const rewardsRequestVersion = promiseStore.taskRewardsRequestVersion;
-        queueIdleTask(
-          () => {
-            if (!isCurrent() || promiseStore.taskRewardsRequestVersion !== rewardsRequestVersion)
-              return;
-            return this.fetchTaskRewardsData(forceRefresh, options.signal).catch((err) =>
-              options.signal?.aborted
-                ? undefined
-                : logger.error('[MetadataStore] Error fetching deferred data:', err)
-            );
-          },
-          { timeout: 4000, minTime: 8, priority: 'normal' }
-        );
-      } else if (this.tasks.length) {
-        try {
-          await this.fetchTaskRewardsData(forceRefresh, options.signal);
-        } catch (error) {
-          await Promise.allSettled([
-            hideoutPromise,
-            itemsLitePromise,
-            taskObjectivesPromise,
-            prestigePromise,
-            editionsPromise,
-          ]);
-          throw error;
-        }
-      }
-      // Full items are heavy; load on-demand via ensureItemsFullLoaded.
-      await Promise.all([hideoutPromise, itemsLitePromise, taskObjectivesPromise]);
-      await Promise.all([prestigePromise, editionsPromise]);
-      throwIfAborted(options.signal);
-      if (!isCurrent()) return;
-      if (!this.initialized && hasRenderableCriticalMetadata(this)) {
-        this.initialized = true;
-        this.initializationFailed = false;
-      }
+      const request = createStartupRequest(this, forceRefresh, options);
+      const perfTimer = perfStart('[Metadata] fetchAllData', {
+        forceRefresh,
+        deferHeavy: request.deferHeavy,
+      });
+      cleanupExpiredStartupCache();
+      const loads = await loadStartupCore(this, request);
+      if (!loads || !isStartupCurrent(request)) return;
+      await hydrateStartupTasks(this, request, loads);
+      if (!isStartupCurrent(request)) return;
+      markRenderableInitialized(this);
       this.assertCriticalMetadataReady();
       perfEnd(perfTimer, {
         tasks: this.tasks.length,
@@ -1667,12 +1405,9 @@ export const useMetadataStore = defineStore('metadata', {
         data.taskIdAliases,
         verified
       );
-      const perfTimer = perfStart('[Metadata] processTasksCoreData', {
-        tasks: data.tasks?.length ?? 0,
-        maps: data.maps?.length ?? 0,
-        traders: data.traders?.length ?? 0,
-      });
-      this.tasksObjectivesPending = (data.tasks?.length ?? 0) > 0;
+      const sizes = catalogSizes(data);
+      const perfTimer = perfStart('[Metadata] processTasksCoreData', sizes);
+      this.tasksObjectivesPending = sizes.tasks > 0;
       this.tasksObjectivesError = null;
       this.tasksRewardsError = null;
       this.tasksObjectivesHydrated = false;
@@ -1682,11 +1417,7 @@ export const useMetadataStore = defineStore('metadata', {
       this.objectiveModeCountDifferences = markRaw({});
       this.objectiveModeCountDifferencesHydrated = false;
       getPromiseStore(this).taskCatalogEpoch += 1;
-      this.processTasksData({
-        tasks: data.tasks || [],
-        maps: data.maps || [],
-        traders: data.traders || [],
-      });
+      this.processTasksData(catalogLists(data));
       this.tasksCoreGameMode = gameModeForApiMode(this.getApiGameMode());
       this.tasksCoreRevision += 1;
       perfEnd(perfTimer, { tasks: this.tasks.length });
@@ -1696,21 +1427,8 @@ export const useMetadataStore = defineStore('metadata', {
         this.mapSpawnsLoaded = false;
         return;
       }
-      const spawnsByMapId = new Map(
-        (data.maps || []).map((map) => [map.id, map.spawns || []] as const)
-      );
-      if (spawnsByMapId.size === 0) {
-        this.mapSpawnsLoaded = true;
-        return;
-      }
-      let changed = false;
-      const mergedMaps = this.maps.map((map) => {
-        const spawns = spawnsByMapId.get(map.id);
-        if (!spawns) return map;
-        changed = true;
-        return { ...map, spawns };
-      });
-      if (changed) {
+      const mergedMaps = mergeSpawnsIntoMaps(this.maps, data.maps);
+      if (mergedMaps) {
         this.maps = markRaw(mergedMaps);
       }
       this.mapSpawnsLoaded = true;
@@ -1719,21 +1437,7 @@ export const useMetadataStore = defineStore('metadata', {
       return dedupeTaskObjectiveIds(tasks);
     },
     buildObjectiveCountMap(tasks: Array<Pick<Task, 'id' | 'objectives'>>): Map<string, number> {
-      const counts = new Map<string, number>();
-      tasks.forEach((task) => {
-        normalizeTaskObjectives<TaskObjective>(task.objectives).forEach((objective) => {
-          if (!objective?.id || typeof objective.count !== 'number') return;
-          counts.set(objective.id, objective.count);
-          const dedupSuffix = `:${task.id}`;
-          if (objective.id.endsWith(dedupSuffix)) {
-            const baseObjectiveId = objective.id.slice(0, -dedupSuffix.length);
-            if (baseObjectiveId && !counts.has(baseObjectiveId)) {
-              counts.set(baseObjectiveId, objective.count);
-            }
-          }
-        });
-      });
-      return counts;
+      return buildObjectiveCountIndex(tasks);
     },
     /**
      * Merge objective payloads into existing tasks
@@ -1743,77 +1447,32 @@ export const useMetadataStore = defineStore('metadata', {
       options: { rebuildDerivedData?: boolean; repairFailedTaskStates?: boolean } = {}
     ) {
       const { rebuildDerivedData = true, repairFailedTaskStates = rebuildDerivedData } = options;
-      const validUpdates = (tasks || []).filter(
-        (task): task is NonNullable<TarkovTaskObjectivesQueryResult['tasks'][number]> =>
-          Boolean(task?.id)
-      );
-      const updateMap = new Map(validUpdates.map((task) => [task.id, task]));
-      const duplicateUpdates = validUpdates.length - updateMap.size;
+      const updates = indexTaskUpdates(tasks);
       const perfTimer = perfStart('[Metadata] mergeTaskObjectives', {
-        updates: updateMap.size,
-        duplicateUpdates,
+        updates: updates.byId.size,
+        duplicateUpdates: updates.duplicates,
         existing: this.tasks.length,
       });
-      if (updateMap.size === 0 || !this.tasks.length) {
+      if (!canMergeTaskUpdates(updates.byId, this.tasks)) {
         perfEnd(perfTimer, { skipped: true });
         return;
       }
-      let changed = false;
-      let matchedUpdates = 0;
-      const merged = this.tasks.map((task) => {
-        const update = updateMap.get(task.id);
-        if (!update) return task;
-        matchedUpdates += 1;
-        changed = true;
-        return {
-          ...task,
-          objectives:
-            update.objectives !== undefined
-              ? this.normalizeObjectiveItems(
-                  normalizeTaskObjectives<TaskObjective>(update.objectives)
-                )
-              : task.objectives,
-          failConditions:
-            update.failConditions !== undefined
-              ? this.normalizeObjectiveItems(
-                  normalizeTaskObjectives<TaskObjective>(update.failConditions)
-                )
-              : task.failConditions,
-        };
-      });
+      const merge = mergeTaskUpdates(this.tasks, updates.byId, withObjectiveUpdate);
+      const changed = merge.matched > 0;
       if (changed) {
-        const deduped = this.dedupeObjectiveIds(merged);
-        this.tasks = markRaw(deduped.tasks);
-        this.tasksObjectivesHydrated = this.tasks.some(
-          (task) => Array.isArray(task.objectives) && task.objectives.length > 0
-        );
-        if (deduped.duplicateObjectiveIds.size > 0) {
-          migrateMetadataDuplicateObjectiveProgress(deduped.duplicateObjectiveIds);
-        }
-        repairMetadataCompletedTaskObjectives();
-        if (rebuildDerivedData) {
-          this.rebuildTaskDerivedData();
-        }
-        if (repairFailedTaskStates) {
-          repairMetadataFailedTaskStates();
-        }
+        applyMergedObjectives(this, merge.tasks, { rebuildDerivedData, repairFailedTaskStates });
       }
       perfEnd(perfTimer, {
         changed,
         tasks: this.tasks.length,
         objectivesHydrated: this.tasksObjectivesHydrated,
-        matchedUpdates,
-        unmatchedUpdates: Math.max(updateMap.size - matchedUpdates, 0),
-        duplicateUpdates,
+        matchedUpdates: merge.matched,
+        unmatchedUpdates: Math.max(updates.byId.size - merge.matched, 0),
+        duplicateUpdates: updates.duplicates,
         rebuildDerivedData,
         repairFailedTaskStates,
       });
-      if (import.meta.env.DEV && duplicateUpdates > 0) {
-        logger.debug('[MetadataStore] Duplicate task objective updates detected', {
-          duplicateUpdates,
-          updates: updateMap.size,
-        });
-      }
+      logDuplicateObjectiveUpdates(updates.duplicates, updates.byId.size);
     },
     /**
      * Merge reward payloads into existing tasks
@@ -1823,60 +1482,39 @@ export const useMetadataStore = defineStore('metadata', {
       options: { rebuildDerivedData?: boolean } = {}
     ) {
       const { rebuildDerivedData = true } = options;
-      const validUpdates = (tasks || []).filter(
-        (task): task is NonNullable<TarkovTaskRewardsQueryResult['tasks'][number]> =>
-          Boolean(task?.id)
-      );
-      const updateMap = new Map(validUpdates.map((task) => [task.id, task]));
-      const duplicateUpdates = validUpdates.length - updateMap.size;
+      const updates = indexTaskUpdates(tasks);
       const perfTimer = perfStart('[Metadata] mergeTaskRewards', {
-        updates: updateMap.size,
-        duplicateUpdates,
+        updates: updates.byId.size,
+        duplicateUpdates: updates.duplicates,
         existing: this.tasks.length,
       });
-      if (updateMap.size === 0 || !this.tasks.length) {
+      if (!canMergeTaskUpdates(updates.byId, this.tasks)) {
         perfEnd(perfTimer, { skipped: true });
         return;
       }
-      let changed = false;
-      let matchedUpdates = 0;
-      const merged = this.tasks.map((task) => {
-        const update = updateMap.get(task.id);
-        if (!update) return task;
-        matchedUpdates += 1;
-        changed = true;
-        return {
-          ...task,
-          startRewards: update.startRewards !== undefined ? update.startRewards : task.startRewards,
-          finishRewards:
-            update.finishRewards !== undefined ? update.finishRewards : task.finishRewards,
-          failureOutcome:
-            update.failureOutcome !== undefined ? update.failureOutcome : task.failureOutcome,
-        };
-      });
+      const merge = mergeTaskUpdates(this.tasks, updates.byId, withRewardUpdate);
+      const changed = merge.matched > 0;
       if (changed) {
-        this.tasks = markRaw(merged);
+        this.tasks = markRaw(merge.tasks);
         if (rebuildDerivedData) {
           this.rebuildTaskDerivedData();
         }
       }
+      const unmatchedUpdates = Math.max(updates.byId.size - merge.matched, 0);
       perfEnd(perfTimer, {
         changed,
         tasks: this.tasks.length,
-        matchedUpdates,
-        unmatchedUpdates: Math.max(updateMap.size - matchedUpdates, 0),
-        duplicateUpdates,
+        matchedUpdates: merge.matched,
+        unmatchedUpdates,
+        duplicateUpdates: updates.duplicates,
         rebuildDerivedData,
       });
-      const unmatchedUpdates = Math.max(updateMap.size - matchedUpdates, 0);
-      if (import.meta.env.DEV && (unmatchedUpdates > 0 || duplicateUpdates > 0)) {
-        logger.debug('[MetadataStore] Task reward updates did not map cleanly to loaded tasks', {
-          unmatchedUpdates,
-          duplicateUpdates,
-          loadedTasks: this.tasks.length,
-          updates: updateMap.size,
-        });
-      }
+      logUnmappedRewardUpdates({
+        unmatchedUpdates,
+        duplicateUpdates: updates.duplicates,
+        loadedTasks: this.tasks.length,
+        updates: updates.byId.size,
+      });
     },
     /**
      * Rebuild derived task structures after incremental merges
@@ -1913,7 +1551,7 @@ export const useMetadataStore = defineStore('metadata', {
      */
     rebuildTaskIndex() {
       const perfTimer = perfStart('[Metadata] rebuildTaskIndex', { tasks: this.tasks.length });
-      this.taskById = markRaw(new Map(this.tasks.map((task) => [task.id, task])));
+      this.taskById = markRaw(indexById(this.tasks));
       perfEnd(perfTimer, { size: this.taskById.size });
     },
     /**
@@ -1921,25 +1559,14 @@ export const useMetadataStore = defineStore('metadata', {
      */
     rebuildItemsIndex() {
       const perfTimer = perfStart('[Metadata] rebuildItemsIndex', { items: this.items.length });
-      this.itemsById = markRaw(new Map(this.items.map((item) => [item.id, item])));
+      this.itemsById = markRaw(indexById(this.items));
       perfEnd(perfTimer, { size: this.itemsById.size });
     },
     /**
      * Build reverse alternative task lookup for failure sources.
      */
     buildAlternativeTaskSources(alternatives: { [taskId: string]: string[] }) {
-      const sources: { [taskId: string]: string[] } = {};
-      Object.entries(alternatives).forEach(([sourceId, altIds]) => {
-        altIds.forEach((altId) => {
-          if (!sources[altId]) {
-            sources[altId] = [];
-          }
-          if (!sources[altId]!.includes(sourceId)) {
-            sources[altId]!.push(sourceId);
-          }
-        });
-      });
-      return sources;
+      return buildAlternativeSourceIndex(alternatives);
     },
     /**
      * Hydrate task item references with lightweight item data
@@ -1955,9 +1582,7 @@ export const useMetadataStore = defineStore('metadata', {
         perfEnd(perfTimer, { skipped: true });
         return;
       }
-      const itemsById = this.itemsById.size
-        ? this.itemsById
-        : new Map(this.items.map((item) => [item.id, item]));
+      const itemsById = resolveItemIndex(this.items, this.itemsById);
       const { pickItemLite, pickItemArray, pickItemMatrix, pickEquipment } =
         createItemPicker(itemsById);
       const hydrateObjective = (objective: TaskObjective): TaskObjective => {
@@ -2017,9 +1642,7 @@ export const useMetadataStore = defineStore('metadata', {
         perfEnd(perfTimer, { skipped: true });
         return;
       }
-      const itemsById = this.itemsById.size
-        ? this.itemsById
-        : new Map(this.items.map((item) => [item.id, item]));
+      const itemsById = resolveItemIndex(this.items, this.itemsById);
       const { pickItemLite } = createItemPicker(itemsById);
       this.hideoutStations = this.hideoutStations.map((station) => ({
         ...station,
@@ -2049,9 +1672,7 @@ export const useMetadataStore = defineStore('metadata', {
     },
     hydratePrestigeItems() {
       if (!this.items.length || !this.prestigeLevels.length) return;
-      const itemsById = this.itemsById.size
-        ? this.itemsById
-        : new Map(this.items.map((item) => [item.id, item]));
+      const itemsById = resolveItemIndex(this.items, this.itemsById);
       const { pickItemLite, pickItemArray } = createItemPicker(itemsById);
       this.prestigeLevels = markRaw(
         this.prestigeLevels.map((prestige) => ({
@@ -2073,39 +1694,18 @@ export const useMetadataStore = defineStore('metadata', {
      * Process tasks data and build derived structures using the graph builder composable
      */
     processTasksData(data: TarkovDataQueryResult) {
-      const perfTimer = perfStart('[Metadata] processTasksData', {
-        tasks: data.tasks?.length ?? 0,
-        maps: data.maps?.length ?? 0,
-        traders: data.traders?.length ?? 0,
-      });
-      const allTasks = data.tasks || [];
-      const tradersById = new Map((data.traders || []).map((trader) => [trader.id, trader]));
-      const normalizedTasks = allTasks
-        .filter((task): task is Task => Boolean(task))
-        .map((task) => ({
-          ...task,
-          trader:
-            task.trader?.id && tradersById.has(task.trader.id)
-              ? { ...tradersById.get(task.trader.id), ...task.trader }
-              : task.trader,
-          objectives: this.normalizeObjectiveItems(
-            normalizeTaskObjectives<TaskObjective>(task.objectives)
-          ),
-          failConditions: this.normalizeObjectiveItems(
-            normalizeTaskObjectives<TaskObjective>(task.failConditions)
-          ),
-        }));
-      const deduped = this.dedupeObjectiveIds(normalizedTasks);
+      const perfTimer = perfStart('[Metadata] processTasksData', catalogSizes(data));
+      const catalog = catalogLists(data);
+      const deduped = this.dedupeObjectiveIds(
+        normalizeCatalogTasks(catalog.tasks, catalog.traders)
+      );
       this.tasks = markRaw(deduped.tasks);
       // Note: Don't set tasksObjectivesHydrated here - it's managed by processTasksCoreData
       // and mergeTaskObjectives to properly track the two-phase loading
-      if (deduped.duplicateObjectiveIds.size > 0) {
-        migrateMetadataDuplicateObjectiveProgress(deduped.duplicateObjectiveIds);
-      }
-      repairMetadataCompletedTaskObjectives();
-      this.maps = markRaw(data.maps || []);
+      reconcileDedupedObjectiveProgress(deduped.duplicateObjectiveIds);
+      this.maps = markRaw(catalog.maps);
       this.mapSpawnsLoaded = false;
-      this.traders = markRaw(data.traders || []);
+      this.traders = markRaw(catalog.traders);
       if (Array.isArray(data.playerLevels)) {
         this.playerLevels = markRaw(this.convertToCumulativeXP(data.playerLevels));
       }
@@ -2123,15 +1723,7 @@ export const useMetadataStore = defineStore('metadata', {
      * Ensure objective.item is populated from objective.items when using the new schema.
      */
     normalizeObjectiveItems(objectives: TaskObjective[]): TaskObjective[] {
-      if (!objectives?.length) return objectives;
-      return objectives.map((objective) => {
-        if (!objective) return objective;
-        const obj = objective as ObjectiveWithItems;
-        if (!obj.item && Array.isArray(obj.items) && obj.items.length > 0) {
-          return { ...objective, item: obj.items[0] };
-        }
-        return objective;
-      });
+      return withPrimaryObjectiveItems(objectives);
     },
     /**
      * Process hideout data and build derived structures using the graph builder composable
@@ -2157,30 +1749,7 @@ export const useMetadataStore = defineStore('metadata', {
      * Builds a map of craft sources indexed by item ID from hideout stations.
      */
     buildCraftSourcesMap(stations: HideoutStation[]): Map<string, CraftSource[]> {
-      const map = new Map<string, CraftSource[]>();
-      for (const station of stations) {
-        for (const level of station.levels || []) {
-          for (const craft of level.crafts || []) {
-            for (const reward of craft.rewardItems || []) {
-              const itemId = reward?.item?.id;
-              if (!itemId) continue;
-              const sources = map.get(itemId) ?? [];
-              const isDuplicate = sources.some(
-                (source) => source.stationId === station.id && source.stationLevel === level.level
-              );
-              if (!isDuplicate) {
-                sources.push({
-                  stationId: station.id,
-                  stationName: station.name,
-                  stationLevel: level.level,
-                });
-                map.set(itemId, sources);
-              }
-            }
-          }
-        }
-      }
-      return map;
+      return buildCraftSourceIndex(stations);
     },
     /**
      * Converts player level XP from per-level increments to cumulative totals

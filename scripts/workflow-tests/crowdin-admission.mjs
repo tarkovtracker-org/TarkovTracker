@@ -420,11 +420,48 @@ test('Crowdin retains the existing bounded trusted merge path and permission bou
   const shared = readFileSync('scripts/ci/github-ci-gate.sh', 'utf8');
   assert.match(workflow, /run: bash "\$RUNNER_TEMP\/crowdin-pr.sh" merge/);
   assert.doesNotMatch(workflow, /workflow_run:|handoff/);
-  assert.match(shared, /attempt <= 120/);
   assert.match(shared, /inputs\[pull_request\]=\$number/);
   assert.match(shared, /"\$sha" "\$number" "\$admission_run"/);
   assert.match(gate, /wait_for_review_admission "\$PR_NUMBER" "\$HEAD_SHA"/);
   assert.match(gate, /enqueue_reviewed_pr "\$PR_NUMBER" "\$HEAD_SHA"/);
+});
+test('Crowdin waits for the same queued publisher and stops on rejection or exhaustion', () => {
+  const replay = (ready, decision) =>
+    execFileSync(
+      'bash',
+      [
+        '-c',
+        `
+          set -eu
+          source scripts/ci/github-ci-gate.sh
+          GITHUB_REPOSITORY=owner/repo
+          elapsed=0 calls=0
+          # Dispatch runs in a subshell. Record every gh call outside its captured stdout.
+          exec 3>&1
+          gh() { printf 'dispatch ' >&3; echo 49184358604; }
+          sleep() { elapsed=$((elapsed + $1)); }
+          node() {
+            [[ "$1" == scripts/ci/review-admission-cli.mjs ]] || exit 98
+            [[ "$2 $3 $4 $5" == "owner/repo pinned 1780 49184358604" ]] || exit 99
+            calls=$((calls + 1))
+            if (( elapsed < READY )); then return 2; fi
+            return "$RESULT"
+          }
+          result=0
+          wait_for_review_admission 1780 pinned || result=$?
+          echo "$result $calls $elapsed"
+        `,
+      ],
+      {
+        encoding: 'utf8',
+        stdio: 'pipe',
+        env: { ...process.env, READY: String(ready), RESULT: String(decision) },
+      }
+    ).trim();
+  // #1780 took 721 seconds to start and another 23 seconds to publish.
+  assert.equal(replay(744, 0), 'dispatch 0 59 750');
+  assert.equal(replay(0, 1), 'dispatch 1 1 0');
+  assert.equal(replay(3600, 0), 'dispatch 1 120 1665');
 });
 test('only the supported non-English locale inventory can use the exemption', async () => {
   const codes = [...readFileSync('app/utils/locales.ts', 'utf8').matchAll(/'([a-z]{2})'/g)]

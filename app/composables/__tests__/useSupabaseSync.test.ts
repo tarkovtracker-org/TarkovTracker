@@ -102,6 +102,74 @@ describe('useSupabaseSync', () => {
     expect(store.$state).toEqual({ streamerMode: true });
     sync.cleanup();
   });
+  it.each([
+    ['a quoted message', { code: '42703', message: 'column "legacy_column" does not exist' }],
+    ['bare details', { message: 'failed', details: 'column legacy_column does not exist' }],
+    [
+      'a schema cache hint',
+      { code: 'PGRST204', hint: "Could not find the 'legacy_column' column" },
+    ],
+  ])('drops a missing column named in %s', async (_source, error) => {
+    const { useSupabaseSync } = await import('@/composables/supabase/useSupabaseSync');
+    upsert.mockImplementation(async (candidate: Record<string, unknown>) =>
+      'legacy_column' in candidate ? { error } : { error: null }
+    );
+    const store = createMockStore({ value: 1 });
+    const sync = useSupabaseSync({
+      store,
+      table: 'test_table',
+      transform: () => ({ user_id: 'user-1', value: 1, legacy_column: true }),
+    });
+    await sync.syncToSupabase();
+    expect(upsert).toHaveBeenCalledTimes(2);
+    expect(upsert).toHaveBeenLastCalledWith({ user_id: 'user-1', value: 1 });
+    expect(sync.hasPendingChanges!()).toBe(false);
+    sync.cleanup();
+  });
+  it('prefers the schema cache column name over a later pattern', async () => {
+    const { useSupabaseSync } = await import('@/composables/supabase/useSupabaseSync');
+    const error = {
+      code: 'PGRST204',
+      message: "Could not find the 'first' column of 'test_table' in the schema cache",
+      details: 'column second does not exist',
+    };
+    upsert.mockImplementation(async (candidate: Record<string, unknown>) =>
+      'first' in candidate ? { error } : { error: null }
+    );
+    const store = createMockStore({ value: 1 });
+    const sync = useSupabaseSync({
+      store,
+      table: 'test_table',
+      transform: () => ({ user_id: 'user-1', first: 1, second: 2 }),
+    });
+    await sync.syncToSupabase();
+    expect(upsert).toHaveBeenCalledTimes(2);
+    expect(upsert).toHaveBeenLastCalledWith({ user_id: 'user-1', second: 2 });
+    sync.cleanup();
+  });
+  it.each([
+    ['a column the payload lacks', "Could not find the 'ghost' column of 'test_table'"],
+    ['no column name', 'schema cache is stale'],
+  ])('reports a missing-column failure naming %s without retrying', async (_case, message) => {
+    const { useSupabaseSync } = await import('@/composables/supabase/useSupabaseSync');
+    upsert.mockResolvedValue({ error: { code: 'PGRST204', message } });
+    const store = createMockStore({ value: 1 });
+    const sync = useSupabaseSync({
+      store,
+      table: 'test_table',
+      transform: () => ({ user_id: 'user-1', value: 1 }),
+    });
+    await sync.syncToSupabase();
+    expect(upsert).toHaveBeenCalledTimes(1);
+    expect(sync.hasPendingChanges!()).toBe(true);
+    expect(loggerMock.error).toHaveBeenCalledWith('[Sync] Error syncing to test_table:', {
+      code: 'PGRST204',
+      details: null,
+      hint: null,
+      message,
+    });
+    sync.cleanup();
+  });
   it.each(['realtime', 'snapshot'])(
     'persists a revert to an earlier upload after a %s observation',
     async (observation) => {

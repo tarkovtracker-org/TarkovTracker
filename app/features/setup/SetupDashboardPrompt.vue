@@ -35,6 +35,7 @@
       />
       <UButton
         to="/setup"
+        prefetch-on="interaction"
         color="primary"
         variant="solid"
         size="md"

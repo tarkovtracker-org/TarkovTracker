@@ -3,7 +3,10 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { computed, defineComponent, ref } from 'vue';
 import { useOverlayFocusTrap } from '@/composables/useOverlayFocusTrap';
 const mountedWrappers: ReturnType<typeof mount>[] = [];
-const mountHarness = (initialOverlayMode = true) => {
+const TWO_BUTTONS = `
+        <button id="first-button" type="button">First</button>
+        <button id="last-button" type="button">Last</button>`;
+const mountHarness = (initialOverlayMode = true, content = TWO_BUTTONS) => {
   const Harness = defineComponent({
     setup() {
       const containerRef = ref<HTMLElement | null>(null);
@@ -21,9 +24,7 @@ const mountHarness = (initialOverlayMode = true) => {
       };
     },
     template: `
-      <aside ref="containerRef" tabindex="-1" @keydown="trapFocus">
-        <button id="first-button" type="button">First</button>
-        <button id="last-button" type="button">Last</button>
+      <aside ref="containerRef" tabindex="-1" @keydown="trapFocus">${content}
       </aside>
     `,
   });
@@ -117,5 +118,98 @@ describe('useOverlayFocusTrap', () => {
     wrapper.vm.restoreTriggerFocus();
     await wrapper.vm.$nextTick();
     expect(document.activeElement).toBe(triggerButton);
+  });
+  const pressTab = (target: Element, init: KeyboardEventInit = {}) => {
+    const event = new KeyboardEvent('keydown', {
+      bubbles: true,
+      cancelable: true,
+      key: 'Tab',
+      ...init,
+    });
+    target.dispatchEvent(event);
+    return event;
+  };
+  const mountFocused = async (initialOverlayMode = true, content = TWO_BUTTONS) => {
+    const wrapper = mountHarness(initialOverlayMode, content);
+    await wrapper.vm.$nextTick();
+    await wrapper.vm.$nextTick();
+    return wrapper;
+  };
+  it('wraps from the focused container to the first or last element', async () => {
+    const wrapper = await mountFocused();
+    const overlay = wrapper.get('aside').element as HTMLElement;
+    expect(document.activeElement).toBe(overlay);
+    expect(pressTab(overlay).defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(wrapper.get('#first-button').element);
+    overlay.focus();
+    expect(pressTab(overlay, { shiftKey: true }).defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(wrapper.get('#last-button').element);
+  });
+  it('lets Tab move normally away from the trap edges', async () => {
+    const wrapper = await mountFocused(
+      true,
+      '<button id="a">A</button><button id="b">B</button><button id="c">C</button>'
+    );
+    const [first, middle, last] = ['#a', '#b', '#c'].map(
+      (selector) => wrapper.get(selector).element as HTMLElement
+    );
+    for (const [element, shiftKey] of [
+      [middle, false],
+      [middle, true],
+      [first, false],
+      [last, true],
+    ] as const) {
+      element!.focus();
+      expect(pressTab(element!, { shiftKey }).defaultPrevented).toBe(false);
+      expect(document.activeElement).toBe(element);
+    }
+  });
+  it('skips disabled and negative tabindex elements when wrapping', async () => {
+    const wrapper = await mountFocused(
+      true,
+      [
+        '<button id="disabled-button" disabled>Off</button>',
+        '<button id="first">First</button>',
+        '<a id="hidden-link" href="#" tabindex="-1">Hidden</a>',
+        '<span id="skipped" tabindex="-1">Skipped</span>',
+        '<a id="link" href="#">Link</a>',
+        '<input id="disabled-input" disabled />',
+        '<div id="last" tabindex="0">Last</div>',
+        '<textarea id="disabled-text" disabled></textarea>',
+      ].join('')
+    );
+    const first = wrapper.get('#first').element as HTMLElement;
+    const last = wrapper.get('#last').element as HTMLElement;
+    last.focus();
+    expect(pressTab(last).defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(first);
+    expect(pressTab(first, { shiftKey: true }).defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(last);
+    const link = wrapper.get('#link').element as HTMLElement;
+    link.focus();
+    expect(pressTab(link).defaultPrevented).toBe(false);
+  });
+  it('holds focus on the container when nothing inside is focusable', async () => {
+    const wrapper = await mountFocused(true, '<p>Nothing to focus</p>');
+    const overlay = wrapper.get('aside').element as HTMLElement;
+    const outside = document.createElement('button');
+    document.body.appendChild(outside);
+    outside.focus();
+    const event = new KeyboardEvent('keydown', { cancelable: true, key: 'Tab', shiftKey: true });
+    wrapper.vm.trapFocus(event);
+    expect(event.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(overlay);
+  });
+  it('ignores other keys and docked mode', async () => {
+    const overlayWrapper = await mountFocused();
+    const last = overlayWrapper.get('#last-button').element as HTMLElement;
+    last.focus();
+    expect(pressTab(last, { key: 'Enter' }).defaultPrevented).toBe(false);
+    expect(document.activeElement).toBe(last);
+    const dockedWrapper = await mountFocused(false);
+    const dockedLast = dockedWrapper.get('#last-button').element as HTMLElement;
+    dockedLast.focus();
+    expect(pressTab(dockedLast).defaultPrevented).toBe(false);
+    expect(document.activeElement).toBe(dockedLast);
   });
 });

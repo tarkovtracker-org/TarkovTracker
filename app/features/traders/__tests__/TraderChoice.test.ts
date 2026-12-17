@@ -489,6 +489,36 @@ describe('TraderChoice', () => {
       ['prapor', 0.45, true],
     ]);
   });
+  it('saves reputation above 10 for players who keep earning standing after max loyalty', async () => {
+    mockState.reputation = 12.4;
+    const editor = createEditor();
+    const rep = editor.get<HTMLInputElement>('input[type="text"]');
+    expect(rep.element.value).toBe('12.40');
+    await rep.setValue('24.35');
+    await rep.trigger('blur');
+    expect(setTraderReputation).toHaveBeenCalledExactlyOnceWith('prapor', 24.35);
+    expect(rep.element.value).toBe('24.35');
+  });
+  it('still clamps reputation at the -10 floor', async () => {
+    const editor = createEditor();
+    const rep = editor.get<HTMLInputElement>('input[type="text"]');
+    await rep.setValue('-12');
+    await rep.trigger('blur');
+    expect(setTraderReputation).toHaveBeenCalledExactlyOnceWith('prapor', -10);
+  });
+  it('rejects reputation above 1000 so every saved value stays editable', async () => {
+    const editor = createEditor();
+    const rep = editor.get<HTMLInputElement>('input[type="text"]');
+    await rep.setValue('1000');
+    await rep.trigger('blur');
+    expect(setTraderReputation).toHaveBeenCalledExactlyOnceWith('prapor', 1000);
+    await rep.setValue('1000.01');
+    await rep.trigger('blur');
+    await rep.setValue('1'.padEnd(22, '0'));
+    await rep.trigger('blur');
+    expect(setTraderReputation).toHaveBeenCalledTimes(1);
+    expect(rep.attributes('aria-invalid')).toBe('true');
+  });
   it('supports signed Scav Karma without a loyalty selector', async () => {
     const editor = createEditor({ ...baseTrader, id: 'fence', normalizedName: 'fence' });
     expect(editor.find('select').exists()).toBe(false);

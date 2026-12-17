@@ -617,12 +617,17 @@ describe('ChapterCard story contract rendering', () => {
             routeState: 'blocked',
           },
         ],
-        requirements: [{ id: 'req-1', label: 'Finish Tour' }],
+        requirements: [
+          { id: 'req-1', label: 'Finish Tour' },
+          { id: 'internal-id', label: '' },
+        ],
       })
     );
     const text = wrapper.text();
     expect(text).toContain('common.requires');
     expect(text).toContain('Finish Tour');
+    expect(text).toContain('common.unknown');
+    expect(text).not.toContain('internal-id');
     expect(text).toContain('page.storyline.route_unlocks_chapter');
     expect(text).toContain('page.storyline.route_decision:{"index":2}');
     expect(text).toContain('Give the case');

@@ -1,7 +1,20 @@
+import type { RequirementTranslate } from '@/features/tasks/requirement-format';
 import type { Task } from '@/types/tarkov';
 /** In-game trader task-list sections, in the order the game shows them; `other` is unknown. */
 const TRADER_TASK_SECTIONS = ['ll1', 'll2', 'll3', 'll4', 'essential', 'other'] as const;
 export type TraderTaskSection = (typeof TRADER_TASK_SECTIONS)[number];
+export const TRADER_SECTION_LEVEL: Partial<Record<TraderTaskSection, number>> = {
+  ll1: 1,
+  ll2: 2,
+  ll3: 3,
+  ll4: 4,
+};
+export const traderTaskSectionTitle = (t: RequirementTranslate, section: TraderTaskSection) => {
+  const level = TRADER_SECTION_LEVEL[section];
+  return level
+    ? t('page.tasks.trader_sections.loyalty_level', { level })
+    : t(`page.tasks.trader_sections.${section}`);
+};
 export interface TraderTaskSectionGroup {
   section: TraderTaskSection;
   tasks: Task[];

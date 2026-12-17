@@ -114,29 +114,36 @@ export const sanitizeObjectiveProgressMap = (
   }
   return sanitized;
 };
-export const sanitizeHideoutModuleMap = (value: unknown): UserProgressData['hideoutModules'] => {
-  if (!isRecord(value)) {
-    return {};
-  }
-  const sanitized: UserProgressData['hideoutModules'] = {};
-  for (const [moduleId, moduleValue] of Object.entries(value)) {
-    if (!isRecord(moduleValue)) {
-      continue;
-    }
-    const normalized: UserProgressData['hideoutModules'][string] = {};
-    if (typeof moduleValue.complete === 'boolean') {
-      normalized.complete = moduleValue.complete;
-    }
-    const timestamp = toFiniteNumber(moduleValue.timestamp);
-    if (timestamp !== null) {
-      normalized.timestamp = Math.max(0, Math.trunc(timestamp));
-    }
-    if (Object.keys(normalized).length > 0) {
-      sanitized[moduleId] = normalized;
-    }
+type CompletionEntry = { complete?: boolean; timestamp?: number };
+/** Keeps a boolean `complete` and a whole, non-negative clock; drops everything else. */
+const sanitizeCompletionEntry = (value: Record<string, unknown>): CompletionEntry => {
+  const timestamp = toFiniteNumber(value.timestamp);
+  return {
+    ...(typeof value.complete === 'boolean' ? { complete: value.complete } : {}),
+    ...(timestamp !== null ? { timestamp: Math.max(0, Math.trunc(timestamp)) } : {}),
+  };
+};
+/** The record-valued entries of a record; any other value has none. */
+const recordEntries = (value: unknown): [string, Record<string, unknown>][] =>
+  isRecord(value)
+    ? Object.entries(value).filter((entry): entry is [string, Record<string, unknown>] =>
+        isRecord(entry[1])
+      )
+    : [];
+/** Sanitizes each record entry and keeps the ones left with at least one field. */
+const sanitizeRecordMap = <T extends object>(
+  value: unknown,
+  sanitizeEntry: (entry: Record<string, unknown>) => T
+): Record<string, T> => {
+  const sanitized: Record<string, T> = {};
+  for (const [id, entry] of recordEntries(value)) {
+    const normalized = sanitizeEntry(entry);
+    if (Object.keys(normalized).length > 0) sanitized[id] = normalized;
   }
   return sanitized;
 };
+export const sanitizeHideoutModuleMap = (value: unknown): UserProgressData['hideoutModules'] =>
+  sanitizeRecordMap(value, sanitizeCompletionEntry);
 const sanitizeCheckpointTaskIds = (ids: unknown[]) => [
   ...new Set(ids.filter((id): id is string => typeof id === 'string' && id.length > 0)),
 ];
@@ -230,47 +237,18 @@ export const sanitizeNumberMap = (value: unknown): Record<string, number> => {
   }
   return sanitized;
 };
-export const sanitizeStoryChaptersMap = (value: unknown): UserProgressData['storyChapters'] => {
-  if (!isRecord(value)) {
-    return {};
-  }
-  const sanitized: UserProgressData['storyChapters'] = {};
-  for (const [chapterId, chapter] of Object.entries(value)) {
-    if (!isRecord(chapter)) {
-      continue;
-    }
-    const normalized: UserProgressData['storyChapters'][string] = {};
-    if (typeof chapter.complete === 'boolean') {
-      normalized.complete = chapter.complete;
-    }
-    if (isRecord(chapter.objectives)) {
-      const objectives: Record<string, { complete?: boolean; timestamp?: number }> = {};
-      for (const [objectiveId, objective] of Object.entries(chapter.objectives)) {
-        if (!isRecord(objective)) {
-          continue;
-        }
-        const normalizedObjective: { complete?: boolean; timestamp?: number } = {};
-        if (typeof objective.complete === 'boolean') {
-          normalizedObjective.complete = objective.complete;
-        }
-        const timestamp = toFiniteNumber(objective.timestamp);
-        if (timestamp !== null) {
-          normalizedObjective.timestamp = Math.max(0, Math.trunc(timestamp));
-        }
-        if (Object.keys(normalizedObjective).length > 0) {
-          objectives[objectiveId] = normalizedObjective;
-        }
-      }
-      if (Object.keys(objectives).length > 0) {
-        normalized.objectives = objectives;
-      }
-    }
-    if (Object.keys(normalized).length > 0) {
-      sanitized[chapterId] = normalized;
-    }
-  }
-  return sanitized;
+/** A chapter keeps its boolean flag and valid objectives; its own clock is not stored. */
+const sanitizeStoryChapter = (
+  chapter: Record<string, unknown>
+): UserProgressData['storyChapters'][string] => {
+  const objectives = sanitizeRecordMap(chapter.objectives, sanitizeCompletionEntry);
+  return {
+    ...(typeof chapter.complete === 'boolean' ? { complete: chapter.complete } : {}),
+    ...(Object.keys(objectives).length > 0 ? { objectives } : {}),
+  };
 };
+export const sanitizeStoryChaptersMap = (value: unknown): UserProgressData['storyChapters'] =>
+  sanitizeRecordMap(value, sanitizeStoryChapter);
 const API_UPDATE_HISTORY_LIMIT = 50;
 // Manual activity entries are cosmetic feed rows that ride along in the synced
 // progress blob. Limits bound this cosmetic history, not the size of complete

@@ -31,7 +31,7 @@
   import ResourceGuideActions from '@/features/resources/ResourceGuideActions.vue';
   import ResourceGuideCompatibility from '@/features/resources/ResourceGuideCompatibility.vue';
   import ResourceGuideIdentity from '@/features/resources/ResourceGuideIdentity.vue';
-  import type { Resource } from '@/features/resources/resourceData';
+  import type { Resource } from '@/utils/resources/resourceData';
   defineProps<{
     resource: Resource;
     title: string;

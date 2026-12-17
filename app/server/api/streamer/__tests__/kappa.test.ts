@@ -306,4 +306,71 @@ describe('Streamer Kappa API', () => {
       expect(mockComputeStreamerKappaMetrics).not.toHaveBeenCalled();
     }
   );
+  it.each([
+    [{ statusCode: 404 }, 404, 'Profile not found'],
+    [{ statusCode: 503 }, 503, 'Shared profiles unavailable'],
+    [{ statusCode: 500, statusMessage: 'Profile is private for this mode' }, 500, undefined],
+    [{ status: 429 }, 429, undefined],
+    [{ response: { status: 502 } }, 502, undefined],
+    [{ statusCode: '404' }, 500, undefined],
+    [new Error('network down'), 500, undefined],
+    [{ statusCode: 403, statusText: 'Profile is private for this mode' }, 404, 'Profile not found'],
+    [
+      { statusCode: 403, data: { statusMessage: 'Profile is private for this mode' } },
+      404,
+      'Profile not found',
+    ],
+    [{ statusCode: 403, statusMessage: 42 }, 503, 'Shared profiles unavailable'],
+  ])('maps shared profile failure %j to %i', async (failure, statusCode, statusMessage) => {
+    mockDollarFetch.mockRejectedValueOnce(failure);
+    const { default: handler } = await import('@/server/api/streamer/[userId]/[mode]/kappa.get');
+    await expect(handler(mockEvent as H3Event)).rejects.toMatchObject({
+      statusCode,
+      statusMessage: statusMessage ?? 'Failed to load shared profile',
+    });
+  });
+  it('merges objective data onto core tasks and defaults a non-numeric game edition', async () => {
+    mockDollarFetch.mockImplementation(async (input: string) => {
+      if (input.startsWith('/api/profile/')) {
+        return { data: {}, gameEdition: '4', visibility: 'public' };
+      }
+      if (input === '/api/tarkov/tasks-core') {
+        return { data: { tasks: [{ id: 'task-1' }, { id: 'task-2', name: 'Second' }] } };
+      }
+      if (input === '/api/tarkov/tasks-objectives') {
+        return {
+          data: { tasks: [{ id: 'task-1', failConditions: [{ id: 'f' }], objectives: [] }] },
+        };
+      }
+      if (input === '/api/tarkov/editions') return { data: { editions: [standard] } };
+      return { data: { strings: {} } };
+    });
+    const { default: handler } = await import('@/server/api/streamer/[userId]/[mode]/kappa.get');
+    await handler(mockEvent as H3Event);
+    expect(mockProcessTaskData).toHaveBeenCalledWith([
+      { id: 'task-1', failConditions: [{ id: 'f' }], objectives: [] },
+      { id: 'task-2', name: 'Second', failConditions: undefined, objectives: undefined },
+    ]);
+    expect(mockComputeStreamerKappaMetrics).toHaveBeenCalledWith(
+      expect.objectContaining({ gameEdition: 1 })
+    );
+  });
+  it('processes an empty task list when the catalogs carry no tasks', async () => {
+    mockDollarFetch.mockImplementation(async (input: string) => {
+      if (input.startsWith('/api/profile/')) return { data: null, visibility: 'owner' };
+      if (input === '/api/tarkov/editions') return { data: { editions: [standard] } };
+      return { data: {} };
+    });
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const { default: handler } = await import('@/server/api/streamer/[userId]/[mode]/kappa.get');
+      await expect(handler(mockEvent as H3Event)).resolves.toMatchObject({
+        displayName: null,
+        visibility: 'owner',
+      });
+      expect(mockProcessTaskData).toHaveBeenCalledWith([]);
+    } finally {
+      warnSpy.mockRestore();
+    }
+  });
 });

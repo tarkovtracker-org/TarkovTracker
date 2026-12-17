@@ -14,7 +14,7 @@ import {
   importedAcceptanceSignature,
 } from '@/utils/shiftingBalanceAcceptance';
 import { MAX_CONFIRMATION_TIMESTAMP } from '@/utils/taskAvailabilityConfirmation';
-import { otherRequirementsSignature } from '@/utils/taskOtherRequirements';
+import { otherRequirementsSignature } from '@/utils/tasks/requirements';
 import type { Task } from '@/types/tarkov';
 const createBaseState = (): UserState =>
   ({
@@ -472,6 +472,106 @@ describe('migrateToGameModeStructure', () => {
     expect(migrated.seasonalSeasonNumber).toBe(ACTIVE_SEASON_NUMBER);
     expect(migrated.pvp.level).toBe(5);
     expect(migrated.pve.level).toBe(3);
+  });
+});
+describe('migrateToGameModeStructure input shapes', () => {
+  const STATE_KEYS = [
+    'currentGameMode',
+    'gameEdition',
+    'tarkovUid',
+    'pvp',
+    'pve',
+    'seasonal',
+    'seasonalSeasonNumber',
+  ];
+  it('keeps the stored account fields of the current structure without validating them', () => {
+    const migrated = migrateToGameModeStructure({
+      currentGameMode: 'garbage',
+      gameEdition: 'x',
+      tarkovUid: 0,
+      pvp: { level: 4 },
+      pve: { level: 2 },
+    });
+    expect(Object.keys(migrated)).toEqual(STATE_KEYS);
+    expect(migrated.currentGameMode).toBe('garbage');
+    expect(migrated.gameEdition).toBe('x');
+    expect(migrated.tarkovUid).toBe(0);
+    expect([migrated.pvp.level, migrated.pve.level, migrated.seasonal.level]).toEqual([4, 2, 1]);
+    const defaults = migrateToGameModeStructure({ currentGameMode: '', pvp: {}, pve: {} });
+    expect([defaults.currentGameMode, defaults.gameEdition, defaults.tarkovUid]).toEqual([
+      'pvp',
+      1,
+      null,
+    ]);
+  });
+  it('moves partial legacy progress to PvP unless Seasonal is selected', () => {
+    const pve = migrateToGameModeStructure({ currentGameMode: 'pve', level: 8, pve: { level: 2 } });
+    expect(Object.keys(pve)).toEqual(STATE_KEYS);
+    expect([pve.currentGameMode, pve.pvp.level, pve.pve.level, pve.seasonal.level]).toEqual([
+      'pve',
+      8,
+      2,
+      1,
+    ]);
+    const invalid = migrateToGameModeStructure({
+      currentGameMode: 'garbage',
+      gameEdition: 3,
+      tarkovUid: 5,
+      level: 12,
+    });
+    expect([invalid.currentGameMode, invalid.pvp.level, invalid.pve.level]).toEqual(['pvp', 12, 1]);
+    expect([invalid.gameEdition, invalid.tarkovUid]).toEqual([3, 5]);
+    const kept = migrateToGameModeStructure({
+      currentGameMode: 'pve',
+      pvp: { level: 9 },
+      level: 30,
+    });
+    expect([kept.pvp.level, kept.pve.level, kept.seasonal.level]).toEqual([9, 1, 1]);
+  });
+  it('moves partial legacy progress to Seasonal and reconciles its season', () => {
+    const seasonal = migrateToGameModeStructure({
+      currentGameMode: 'seasonal',
+      pvp: { level: 4 },
+      level: 11,
+    });
+    expect([seasonal.pvp.level, seasonal.pve.level, seasonal.seasonal.level]).toEqual([4, 1, 11]);
+    const stored = migrateToGameModeStructure({
+      currentGameMode: 'seasonal',
+      pvp: { level: 2 },
+      seasonal: { level: 6 },
+      level: 40,
+    });
+    expect([stored.pvp.level, stored.pve.level, stored.seasonal.level]).toEqual([2, 1, 6]);
+    const stale = migrateToGameModeStructure({
+      currentGameMode: 'seasonal',
+      level: 11,
+      seasonalSeasonNumber: ACTIVE_SEASON_NUMBER - 1,
+    });
+    expect([stale.seasonal.level, stale.seasonalSeasonNumber]).toEqual([1, ACTIVE_SEASON_NUMBER]);
+  });
+  it('treats state without a stored mode as PvP-only legacy progress', () => {
+    const legacy = migrateToGameModeStructure({
+      level: 15,
+      gameEdition: 2,
+      tarkovUid: 77,
+      seasonalSeasonNumber: 1,
+      pvp: { level: 9 },
+      pve: { level: 4 },
+    });
+    expect(Object.keys(legacy)).toEqual(STATE_KEYS);
+    expect([legacy.currentGameMode, legacy.gameEdition, legacy.tarkovUid]).toEqual(['pvp', 2, 77]);
+    expect([legacy.pvp.level, legacy.pve.level, legacy.seasonal.level]).toEqual([15, 1, 1]);
+    expect(legacy.seasonalSeasonNumber).toBe(ACTIVE_SEASON_NUMBER);
+    expect(legacy.pve).not.toBe(legacy.seasonal);
+    for (const input of [null, undefined, 5]) {
+      const migrated = migrateToGameModeStructure(input);
+      expect([migrated.currentGameMode, migrated.gameEdition, migrated.tarkovUid]).toEqual([
+        'pvp',
+        1,
+        null,
+      ]);
+      expect(migrated.pvp).toEqual(migrated.pve);
+    }
   });
 });
 describe('manual activity history actions', () => {

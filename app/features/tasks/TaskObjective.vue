@@ -72,9 +72,7 @@
           <button
             type="button"
             class="focus-visible:ring-primary-500 focus-visible:ring-offset-surface-900 text-surface-300 border-line flex h-7 w-7 items-center justify-center rounded-md border bg-white/5 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
-            :class="
-              isJumpToMapDisabled ? 'cursor-not-allowed opacity-50' : 'hover:bg-state-pressed'
-            "
+            :class="jumpToMapButtonClass"
             :aria-label="t('page.tasks.questcard.jump_to_map')"
             :disabled="isJumpToMapDisabled"
             @click.stop="onJumpToMapClick"
@@ -92,28 +90,17 @@
           @toggle="toggleCount"
           @set-count="setCount"
         />
-        <AppTooltip
-          v-else
-          :text="isComplete ? t('page.tasks.questcard.uncomplete') : t('common.complete')"
-        >
+        <AppTooltip v-else :text="completionActionLabel">
           <button
             type="button"
             class="focus-visible:ring-primary-500 focus-visible:ring-offset-surface-900 flex h-7 w-7 items-center justify-center rounded-md border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:cursor-not-allowed"
             :aria-label="toggleObjectiveLabel"
             :aria-pressed="isComplete"
             :disabled="isParentTaskLocked"
-            :class="
-              isComplete
-                ? 'bg-success-600 border-success-500 hover:bg-success-500 text-white disabled:opacity-60'
-                : 'text-surface-300 border-line hover:bg-state-pressed bg-white/5 disabled:opacity-60'
-            "
+            :class="completionButton.class"
             @click="toggleObjectiveCompletion()"
           >
-            <UIcon
-              :name="isComplete ? 'i-mdi-check' : 'i-mdi-circle-outline'"
-              aria-hidden="true"
-              class="h-4 w-4"
-            />
+            <UIcon :name="completionButton.icon" aria-hidden="true" class="h-4 w-4" />
           </button>
         </AppTooltip>
       </div>
@@ -132,13 +119,20 @@
   import { OBJECTIVE_ICON_MAP } from '@/features/tasks/task-objective-constants';
   import { getTaskEquipmentDisplay } from '@/features/tasks/task-objective-equipment';
   import { objectiveHasMapLocation } from '@/features/tasks/task-objective-helpers';
+  import {
+    planCountDecrease,
+    planCountIncrease,
+    planCountSet,
+    planCountToggle,
+    type ObjectiveCountChange,
+  } from '@/features/tasks/taskCardView';
   import { useMetadataStore } from '@/stores/useMetadata';
   import { usePreferencesStore } from '@/stores/usePreferences';
   import { useProgressStore } from '@/stores/useProgress';
   import { useSystemStoreWithSupabase } from '@/stores/useSystemStore';
   import { useTarkovStore } from '@/stores/useTarkov';
   import { GAME_MODES } from '@/utils/constants';
-  import { distinctObjectiveItems, objectiveEquipmentItems } from '@/utils/objectiveEquipment';
+  import { distinctObjectiveItems, objectiveEquipmentItems } from '@/utils/tasks/equipment';
   import type { TarkovItem, TaskObjective } from '@/types/tarkov';
   const FALLBACK_IS_MAP_VIEW_REF = ref(false);
   const { t } = useI18n({ useScope: 'global' });
@@ -167,22 +161,32 @@
   const objectiveLabel = computed(() => {
     return props.objective.description || t('common.objective');
   });
+  const completionActionLabel = computed(() =>
+    isComplete.value ? t('page.tasks.questcard.uncomplete') : t('common.complete')
+  );
   const toggleObjectiveLabel = computed(() => {
-    const actionLabel = isComplete.value
-      ? t('page.tasks.questcard.uncomplete')
-      : t('common.complete');
-    return `${actionLabel}: ${objectiveLabel.value}`;
+    return `${completionActionLabel.value}: ${objectiveLabel.value}`;
   });
   const objectiveAriaLabel = computed(() => {
     const optionalPrefix = props.objective.optional ? `${t('common.optional')}. ` : '';
     const status = isComplete.value
       ? t('common.completed')
       : t('page.tasks.questcard.not_completed');
-    const toggleAction = isComplete.value
-      ? t('page.tasks.questcard.uncomplete')
-      : t('common.complete');
-    return `${optionalPrefix}${objectiveLabel.value}. ${status}. ${toggleAction}.`;
+    return `${optionalPrefix}${objectiveLabel.value}. ${status}. ${completionActionLabel.value}.`;
   });
+  const completionButton = computed(() =>
+    isComplete.value
+      ? {
+          class:
+            'bg-success-600 border-success-500 hover:bg-success-500 text-white disabled:opacity-60',
+          icon: 'i-mdi-check',
+        }
+      : {
+          class:
+            'text-surface-300 border-line hover:bg-state-pressed bg-white/5 disabled:opacity-60',
+          icon: 'i-mdi-circle-outline',
+        }
+  );
   const fullObjective = computed(() => {
     return objectives.value.find((o) => o.id == props.objective.id);
   });
@@ -365,6 +369,9 @@
     ['completed', 'all'].includes(preferencesStore.getTaskSecondaryView)
   );
   const isJumpToMapDisabled = computed(() => isComplete.value && !shouldShowCompletedOnMap.value);
+  const jumpToMapButtonClass = computed(() =>
+    isJumpToMapDisabled.value ? 'cursor-not-allowed opacity-50' : 'hover:bg-state-pressed'
+  );
   const onJumpToMapClick = (event: MouseEvent) => {
     if (isJumpToMapDisabled.value) return;
     (event.currentTarget as HTMLElement | null)?.blur();
@@ -411,65 +418,35 @@
       }
     }
   });
+  const setObjectiveCompletion = (complete: boolean) => {
+    if (complete === Boolean(isComplete.value)) return;
+    if (complete) tarkovStore.setTaskObjectiveComplete(props.objective.id);
+    else tarkovStore.setTaskObjectiveUncomplete(props.objective.id);
+  };
+  // Completion is read after the count write, as each control applies it on top of the new count.
+  const commitCountChange = (change: ObjectiveCountChange | null) => {
+    if (!change) return;
+    tarkovStore.setObjectiveCount(props.objective.id, change.count);
+    if (change.complete !== undefined) setObjectiveCompletion(change.complete);
+    trackDashboardFocusProgress();
+  };
   const decreaseCount = () => {
     if (isParentTaskLocked.value) return;
-    const currentCount = currentObjectiveCount.value;
-    if (currentCount > 0) {
-      const newCount = currentCount - 1;
-      tarkovStore.setObjectiveCount(props.objective.id, newCount);
-      // If we drop below needed count and objective was complete, uncomplete it
-      const requiredCount = neededCount.value;
-      if (newCount < requiredCount && isComplete.value) {
-        tarkovStore.setTaskObjectiveUncomplete(props.objective.id);
-      }
-      trackDashboardFocusProgress();
-    }
+    commitCountChange(planCountDecrease(currentObjectiveCount.value, neededCount.value));
   };
   const increaseCount = () => {
     if (isParentTaskLocked.value) return;
-    const currentCount = currentObjectiveCount.value;
-    const requiredCount = neededCount.value;
-    if (currentCount < requiredCount) {
-      const newCount = currentCount + 1;
-      tarkovStore.setObjectiveCount(props.objective.id, newCount);
-      if (newCount >= requiredCount && !isComplete.value) {
-        tarkovStore.setTaskObjectiveComplete(props.objective.id);
-      }
-      trackDashboardFocusProgress();
-    }
+    commitCountChange(planCountIncrease(currentObjectiveCount.value, neededCount.value));
   };
   const toggleCount = () => {
     if (isParentTaskLocked.value) return;
-    const currentCount = currentObjectiveCount.value;
-    const requiredCount = neededCount.value;
-    if (currentCount >= requiredCount) {
-      tarkovStore.setObjectiveCount(props.objective.id, Math.max(0, requiredCount - 1));
-      if (isComplete.value) {
-        tarkovStore.setTaskObjectiveUncomplete(props.objective.id);
-      }
-    } else {
-      tarkovStore.setObjectiveCount(props.objective.id, requiredCount);
-      if (!isComplete.value) {
-        tarkovStore.setTaskObjectiveComplete(props.objective.id);
-      }
-    }
-    trackDashboardFocusProgress();
+    commitCountChange(planCountToggle(currentObjectiveCount.value, neededCount.value));
   };
   /**
    * Set count to a specific value (from direct input)
    */
   const setCount = (newCount: number) => {
     if (isParentTaskLocked.value) return;
-    const requiredCount = neededCount.value;
-    // Value is already clamped by the component, but ensure it's valid
-    const clampedCount = Math.max(0, Math.min(requiredCount, newCount));
-    tarkovStore.setObjectiveCount(props.objective.id, clampedCount);
-    // Update completion status based on new count
-    if (clampedCount >= requiredCount && !isComplete.value) {
-      tarkovStore.setTaskObjectiveComplete(props.objective.id);
-    } else if (clampedCount < requiredCount && isComplete.value) {
-      tarkovStore.setTaskObjectiveUncomplete(props.objective.id);
-    }
-    trackDashboardFocusProgress();
+    commitCountChange(planCountSet(newCount, neededCount.value));
   };
 </script>

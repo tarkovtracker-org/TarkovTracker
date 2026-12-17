@@ -1,7 +1,11 @@
+import { mockNuxtImport } from '@nuxt/test-utils/runtime';
 import { flushPromises, mount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, ref } from 'vue';
 import GameItem from '@/components/ui/GameItem.vue';
+import { openExternalUrl } from '@/utils/redirect';
+const { copyToClipboardMock } = vi.hoisted(() => ({ copyToClipboardMock: vi.fn() }));
+mockNuxtImport('useCopyToClipboard', () => () => ({ copyToClipboard: copyToClipboardMock }));
 vi.mock('vue-i18n', async (importOriginal) => ({
   ...(await importOriginal<typeof import('vue-i18n')>()),
   useI18n: () => ({
@@ -128,5 +132,93 @@ describe('GameItem', () => {
     await rootDiv.trigger('contextmenu');
     await flushPromises();
     expect(openMock).not.toHaveBeenCalled();
+  });
+  describe('context menu entries', () => {
+    const MenuItemStub = defineComponent({
+      props: ['icon', 'label'],
+      emits: ['click'],
+      template: '<button class="menu-item" :data-icon="icon" @click="$emit(\'click\')" />',
+    });
+    const openMenu = async (props: Record<string, unknown>) => {
+      const wrapper = mount(GameItem, {
+        props: { simpleMode: true, ...props },
+        global: { stubs: { ...defaultStubs, ContextMenuItem: MenuItemStub } },
+      });
+      await wrapper.find('.group').trigger('contextmenu');
+      await flushPromises();
+      return wrapper;
+    };
+    const entries = (wrapper: Awaited<ReturnType<typeof openMenu>>) =>
+      wrapper
+        .findAll('.menu-item, .border-t')
+        .map((entry) => entry.attributes('data-icon') ?? 'divider');
+    const WIKI = '/img/logos/wikilogo.webp';
+    const DEV = '/img/logos/tarkovdevlogo.webp';
+    const COPY = 'i-mdi-content-copy';
+    it('separates the task, item link, and copy groups that are present', async () => {
+      const links = { wikiLink: 'https://wiki/item', devLink: 'https://tarkov.dev/item/x' };
+      const task = { taskWikiLink: 'https://wiki/task' };
+      expect(entries(await openMenu({ ...task, ...links, itemName: 'Item' }))).toEqual([
+        WIKI,
+        'divider',
+        WIKI,
+        DEV,
+        'divider',
+        COPY,
+      ]);
+      expect(entries(await openMenu({ ...links }))).toEqual([WIKI, DEV]);
+      expect(entries(await openMenu({ ...task, itemName: 'Item' }))).toEqual([
+        WIKI,
+        'divider',
+        COPY,
+      ]);
+      expect(entries(await openMenu({ ...task }))).toEqual([WIKI]);
+      expect(entries(await openMenu({ itemName: 'Item', itemId: 'item-1' }))).toEqual([
+        DEV,
+        'divider',
+        COPY,
+      ]);
+    });
+    it('opens each link and copies the copy value before closing the menu', async () => {
+      const wrapper = await openMenu({
+        taskWikiLink: 'https://wiki/task',
+        wikiLink: 'https://wiki/item',
+        devLink: 'https://tarkov.dev/item/x',
+        itemName: 'Item',
+        copyValue: 'Copied value',
+      });
+      for (const item of wrapper.findAll('.menu-item')) await item.trigger('click');
+      expect(vi.mocked(openExternalUrl).mock.calls).toEqual([
+        ['https://wiki/task'],
+        ['https://wiki/item'],
+        ['https://tarkov.dev/item/x'],
+      ]);
+      expect(copyToClipboardMock).toHaveBeenCalledExactlyOnceWith('Copied value');
+      wrapper.unmount();
+    });
+  });
+  it('links the wiki from the hover overlay and copies the item name', async () => {
+    const wrapper = mount(GameItem, {
+      props: { itemId: 'test-item', itemName: 'Test Item', wikiLink: 'https://wiki/item' },
+      global: {
+        stubs: { ...defaultStubs, AppTooltip: { template: '<div><slot /></div>' } },
+      },
+    });
+    expect(wrapper.findAll('a').map((link) => link.attributes('href'))).toEqual([
+      'https://tarkov.dev/item/test-item',
+      'https://wiki/item',
+    ]);
+    await wrapper.get('button').trigger('click');
+    expect(copyToClipboardMock).toHaveBeenCalledExactlyOnceWith('Test Item');
+    wrapper.unmount();
+  });
+  it('hides the hover overlay when actions are off or no link resolves', () => {
+    const overlay = (props: Record<string, unknown>) =>
+      mount(GameItem, { props, global: { stubs: defaultStubs } })
+        .find('.bg-black\\/80')
+        .exists();
+    expect(overlay({ itemId: 'test-item', itemName: 'Test Item' })).toBe(true);
+    expect(overlay({ itemId: 'test-item', itemName: 'Test Item', showActions: false })).toBe(false);
+    expect(overlay({ itemName: 'Test Item' })).toBe(false);
   });
 });

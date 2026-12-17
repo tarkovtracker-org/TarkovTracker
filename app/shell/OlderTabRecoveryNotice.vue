@@ -16,6 +16,7 @@
             color="warning"
             variant="solid"
             :to="BACKUP_RESTORE_TARGET"
+            prefetch-on="interaction"
             trailing-icon="i-mdi-arrow-right"
             data-testid="older-tab-recovery-link"
           >

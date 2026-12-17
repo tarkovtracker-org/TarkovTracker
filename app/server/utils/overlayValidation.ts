@@ -1,6 +1,6 @@
 import { isGameEdition } from '@/utils/editionHelpers';
 import { isExtractCuesSection, isExtractRequirementsSection } from '@/utils/extractRuleData';
-import { validStoryUnlock } from '@/utils/storylineUnlocks';
+import { validStoryUnlock } from '@/utils/storyline/objectives';
 import { isPlainObject } from './deepMerge';
 import { validProgressionCounters } from './overlayCounters';
 import { mergeOverlayRecords, overlayEntries, scopedOverlay } from './overlayProjectors';

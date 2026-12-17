@@ -25,7 +25,7 @@ import { type CacheType, getCachedData, setCachedData } from '@/utils/tarkovCach
 import {
   TASK_OBJECTIVES_CACHE_VERSION,
   TASK_OBJECTIVES_PURGE_CHECK_TTL_MS,
-} from '@/utils/taskCatalogCache';
+} from '@/utils/taskNormalization';
 import type { MetadataStore as Store } from '@/stores/useMetadata';
 // A replacement startup must not join a request fenced to its previous owner.
 export const requestSignals = new WeakMap<Promise<unknown>, AbortSignal>();

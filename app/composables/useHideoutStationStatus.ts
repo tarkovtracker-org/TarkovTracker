@@ -4,7 +4,7 @@ import { useProgressStore } from '@/stores/useProgress';
 import { useTarkovStore } from '@/stores/useTarkov';
 import { logger } from '@/utils/logger';
 import { getCanonicalSkillKey } from '@/utils/skillHelpers';
-import { compareRequirement } from '@/utils/taskRequirements';
+import { compareRequirement } from '@/utils/tasks/requirements';
 import type {
   HideoutLevel,
   HideoutStation,

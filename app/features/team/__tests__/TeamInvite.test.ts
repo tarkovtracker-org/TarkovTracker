@@ -3,8 +3,10 @@ import { mockNuxtImport } from '@nuxt/test-utils/runtime';
 import { flushPromises, mount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { reactive } from 'vue';
+import { logger } from '@/utils/logger';
 import type { SystemState } from '@/types/tarkov';
 const mockJoinTeam = vi.fn();
+const mockCurrentGameMode = vi.fn(() => 'pvp');
 const mockToast = { add: vi.fn() };
 const mockRoute = reactive({
   query: { code: 'season-one-code', team: 'seasonal-team-1' } as Record<string, string>,
@@ -49,7 +51,7 @@ vi.mock('@/stores/useSystemStore', async () => {
   };
 });
 vi.mock('@/stores/useTarkov', () => ({
-  useTarkovStore: () => ({ getCurrentGameMode: () => 'pvp' }),
+  useTarkovStore: () => ({ getCurrentGameMode: mockCurrentGameMode }),
 }));
 const mountInvite = async () => {
   const { default: TeamInvite } = await import('@/features/team/TeamInvite.vue');
@@ -73,6 +75,10 @@ describe('TeamInvite', () => {
     mockSystemState.pvp_team_id = null;
     mockSystemState.pve_team_id = null;
     mockSystemState.seasonal_team_id = null;
+    mockSystemState.team = null;
+    mockSystemState.team_id = null;
+    mockRoute.query = { code: 'season-one-code', team: 'seasonal-team-1' };
+    mockCurrentGameMode.mockReturnValue('pvp');
   });
   it('stores the joined team under the game mode returned by the team service', async () => {
     mockJoinTeam.mockResolvedValue({
@@ -86,6 +92,101 @@ describe('TeamInvite', () => {
     expect(mockSystemState.seasonal_team_id).toBe('seasonal-team-1');
     expect(mockSystemState.pvp_team_id).toBeNull();
     expect(mockSystemState.pve_team_id).toBeNull();
+    wrapper.unmount();
+  });
+  it('announces a PvP join before mirroring the invite team into the legacy columns', async () => {
+    const pending = Promise.withResolvers<unknown>();
+    mockJoinTeam.mockReturnValue(pending.promise);
+    const wrapper = await mountInvite();
+    await wrapper.find('button').trigger('click');
+    expect(wrapper.find('button').attributes('disabled')).toBeDefined();
+    pending.resolve({ success: true, team: { gameMode: 'pvp', id: 'service-team-id' } });
+    await flushPromises();
+    expect(mockToast.add).toHaveBeenCalledExactlyOnceWith({
+      color: 'success',
+      title: 'page.team.card.teaminvite.join_success',
+    });
+    expect(mockSystemStore.$patch).toHaveBeenCalledExactlyOnceWith(expect.any(Function));
+    expect(mockToast.add.mock.invocationCallOrder[0]).toBeLessThan(
+      mockSystemStore.$patch.mock.invocationCallOrder[0]!
+    );
+    expect(mockSystemState).toMatchObject({
+      pve_team_id: null,
+      pvp_team_id: 'seasonal-team-1',
+      seasonal_team_id: null,
+      team: 'seasonal-team-1',
+      team_id: 'seasonal-team-1',
+    });
+    expect(wrapper.find('button').exists()).toBe(false);
+    wrapper.unmount();
+  });
+  it('stores an unrecognized team mode under the current game mode', async () => {
+    mockCurrentGameMode.mockReturnValue('pve');
+    mockJoinTeam.mockResolvedValue({ success: true, team: { gameMode: 'arena', id: 'team-9' } });
+    const wrapper = await mountInvite();
+    await wrapper.find('button').trigger('click');
+    await flushPromises();
+    expect(mockSystemState).toMatchObject({
+      pve_team_id: 'seasonal-team-1',
+      pvp_team_id: null,
+      seasonal_team_id: null,
+      team: null,
+      team_id: null,
+    });
+    wrapper.unmount();
+  });
+  it.each([
+    ['the service message', { message: 'Team is full', success: false }, 'Team is full'],
+    ['the fallback copy', { success: false }, 'page.team.card.teaminvite.join_error'],
+    ['the fallback copy for an empty response', undefined, 'page.team.card.teaminvite.join_error'],
+  ])('reports a rejected join with %s', async (_label, response, title) => {
+    const errorSpy = vi.spyOn(logger, 'error').mockImplementation(() => {});
+    mockJoinTeam.mockResolvedValue(response);
+    const wrapper = await mountInvite();
+    await wrapper.find('button').trigger('click');
+    await flushPromises();
+    expect(errorSpy).toHaveBeenCalledExactlyOnceWith(
+      '[TeamInvite] Error joining team:',
+      expect.any(Error)
+    );
+    expect((errorSpy.mock.calls[0]?.[1] as Error).message).toBe(title);
+    expect(mockToast.add).toHaveBeenCalledExactlyOnceWith({ color: 'error', title });
+    expect(mockSystemStore.$patch).not.toHaveBeenCalled();
+    expect(wrapper.find('button').attributes('disabled')).toBeUndefined();
+    wrapper.unmount();
+  });
+  it.each([
+    ['a thrown message', new Error('Invite expired'), 'Invite expired'],
+    [
+      'a response body message',
+      Object.assign(new Error(''), { data: { message: 'Code mismatch' } }),
+      'Code mismatch',
+    ],
+    ['a non-error rejection', 'network down', 'network down'],
+    ['the error name of an empty error', new Error(''), 'Error'],
+  ])('reports a failed join request using %s', async (_label, failure, title) => {
+    const errorSpy = vi.spyOn(logger, 'error').mockImplementation(() => {});
+    mockJoinTeam.mockRejectedValue(failure);
+    const wrapper = await mountInvite();
+    await wrapper.find('button').trigger('click');
+    await flushPromises();
+    expect(errorSpy).toHaveBeenCalledExactlyOnceWith('[TeamInvite] Error joining team:', failure);
+    expect(mockToast.add).toHaveBeenCalledExactlyOnceWith({ color: 'error', title });
+    expect(errorSpy.mock.invocationCallOrder[0]).toBeLessThan(
+      mockToast.add.mock.invocationCallOrder[0]!
+    );
+    expect(mockSystemStore.$patch).not.toHaveBeenCalled();
+    expect(wrapper.find('button').attributes('disabled')).toBeUndefined();
+    wrapper.unmount();
+  });
+  it('ignores an accept once the invite link loses its code', async () => {
+    const wrapper = await mountInvite();
+    const acceptButton = wrapper.find('button');
+    mockRoute.query = { team: 'seasonal-team-1' };
+    await acceptButton.trigger('click');
+    await flushPromises();
+    expect(mockJoinTeam).not.toHaveBeenCalled();
+    expect(mockToast.add).not.toHaveBeenCalled();
     wrapper.unmount();
   });
 });

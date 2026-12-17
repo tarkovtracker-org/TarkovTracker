@@ -9,8 +9,7 @@ import {
   writeScanAsset,
 } from '@@/scripts/stash-scan/build-assets';
 import { addGridImage, readReferenceGrid } from '@@/scripts/stash-scan/references';
-import { FEATURE_VERSION } from '@/utils/stashScan/core/features';
-import { createIconIndex, type IconIndex } from '@/utils/stashScan/core/matcher';
+import { createIconIndex, FEATURE_VERSION, type IconIndex } from '@tarkovtracker/rateye-ts';
 import { encodeScanShard } from '@/utils/stashScan/indexCodec';
 import {
   SCAN_LIMITS,

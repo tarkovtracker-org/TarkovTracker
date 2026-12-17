@@ -85,7 +85,7 @@
     splitSecondaryActions,
     type Resource,
     type ResourceAction,
-  } from '@/features/resources/resourceData';
+  } from '@/utils/resources/resourceData';
   import type { DropdownMenuItem } from '@nuxt/ui';
   const { t } = useI18n({ useScope: 'global' });
   const props = withDefaults(

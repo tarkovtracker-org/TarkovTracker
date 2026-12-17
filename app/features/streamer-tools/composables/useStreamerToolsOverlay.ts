@@ -1,6 +1,6 @@
 import {
   DEFAULT_STREAMER_TOOLS_SETTINGS,
-  sanitizeHexColor,
+  normalizeEditedStreamerToolsSettings,
   sanitizeStreamerToolsSettings,
   usePersistedStreamerToolsSettings,
   type OverlayAccent,
@@ -12,15 +12,21 @@ import {
   type OverlayMetric,
   type OverlayResolution,
   type OverlaySize,
+  type StreamerToolsSettings,
 } from '@/features/streamer-tools/composables/useStreamerToolsSettings';
+import {
+  buildOverlayUrl,
+  calculateSelfContainedPreviewHeight,
+  hasCustomColorGroup,
+  resolveConfiguredAppOrigin,
+} from '@/features/streamer-tools/overlayView';
 import { logger } from '@/utils/logger';
 import {
   createProfileVisibility,
   fetchProfileVisibilityRows,
   isCurrentProfileVisibilityRequest,
   loadCurrentProfileVisibility,
-} from '@/utils/profileVisibility';
-import type { GameMode } from '@/utils/constants';
+} from '@/utils/profile';
 interface IntervalOption {
   label: string;
   value: number;
@@ -39,32 +45,39 @@ export function useStreamerToolsOverlay() {
   const { t } = useI18n({ useScope: 'global' });
   const { $supabase } = useNuxtApp();
   const runtimeConfig = useRuntimeConfig();
-  const selectedMode = ref<GameMode>(persistedSettings.value.mode);
-  const selectedMetric = ref<OverlayMetric>(persistedSettings.value.metric);
-  const selectedLayout = ref<OverlayLayout>(persistedSettings.value.layout);
-  const selectedAccent = ref<OverlayAccent>(persistedSettings.value.accent);
-  const selectedSize = ref<OverlaySize>(persistedSettings.value.size);
-  const selectedAlign = ref<OverlayAlign>(persistedSettings.value.align);
-  const selectedBackground = ref<OverlayBackground>(persistedSettings.value.background);
-  const selectedContainer = ref<OverlayContainer>(persistedSettings.value.container);
-  const selectedResolution = ref<OverlayResolution>(persistedSettings.value.resolution);
-  const intervalMs = ref<number>(persistedSettings.value.intervalMs);
-  const customAccentColor = ref(persistedSettings.value.customAccentColor);
-  const customBackgroundColor = ref(persistedSettings.value.customBackgroundColor);
-  const customBackgroundOpacity = ref(persistedSettings.value.customBackgroundOpacity);
-  const customScalePercent = ref(persistedSettings.value.customScalePercent);
-  const showPercent = ref(persistedSettings.value.showPercent);
-  const showRemaining = ref(persistedSettings.value.showRemaining);
-  const customLabel = ref(persistedSettings.value.customLabel);
-  const selectedFont = ref<OverlayFont>(persistedSettings.value.font);
-  const showTitle = ref(persistedSettings.value.showTitle);
-  const textColor = ref(persistedSettings.value.textColor);
-  const cardColor = ref(persistedSettings.value.cardColor);
-  const cardOpacity = ref(persistedSettings.value.cardOpacity);
-  const borderColor = ref(persistedSettings.value.borderColor);
-  const borderOpacity = ref(persistedSettings.value.borderOpacity);
-  const trackColor = ref(persistedSettings.value.trackColor);
-  const trackOpacity = ref(persistedSettings.value.trackOpacity);
+  /** Editor state; every field below is a ref into it, starting from the saved settings. */
+  const settings = reactive<StreamerToolsSettings>({ ...persistedSettings.value });
+  const settingRefs = toRefs(settings);
+  const {
+    mode: selectedMode,
+    metric: selectedMetric,
+    layout: selectedLayout,
+    accent: selectedAccent,
+    size: selectedSize,
+    align: selectedAlign,
+    background: selectedBackground,
+    container: selectedContainer,
+    resolution: selectedResolution,
+    font: selectedFont,
+  } = settingRefs;
+  const {
+    intervalMs,
+    customAccentColor,
+    customBackgroundColor,
+    customBackgroundOpacity,
+    customScalePercent,
+    showPercent,
+    showRemaining,
+    customLabel,
+    showTitle,
+    textColor,
+    cardColor,
+    cardOpacity,
+    borderColor,
+    borderOpacity,
+    trackColor,
+    trackOpacity,
+  } = settingRefs;
   const intervalOptions = computed<IntervalOption[]>(() => [
     { label: t('streamer_tools.interval_60s', 'Every 60 seconds'), value: 60000 },
     { label: t('streamer_tools.interval_120s', 'Every 2 minutes'), value: 120000 },
@@ -153,69 +166,26 @@ export function useStreamerToolsOverlay() {
   const isCustomResolution = computed(() => selectedResolution.value === 'custom');
   const isCustomBackground = computed(() => selectedBackground.value === 'custom');
   const isSelfContained = computed(() => selectedContainer.value === 'self-contained');
-  const normalizedCustomAccentColor = computed(() => {
-    const normalized = customAccentColor.value.trim().toLowerCase();
-    if (/^#[0-9a-f]{6}$/.test(normalized)) return normalized;
-    return DEFAULT_STREAMER_TOOLS_SETTINGS.customAccentColor;
-  });
-  const normalizedCustomBackgroundColor = computed(() => {
-    const normalized = customBackgroundColor.value.trim().toLowerCase();
-    if (/^#[0-9a-f]{6}$/.test(normalized)) return normalized;
-    return DEFAULT_STREAMER_TOOLS_SETTINGS.customBackgroundColor;
-  });
-  const normalizedCustomBackgroundOpacity = computed(() => {
-    if (!Number.isFinite(customBackgroundOpacity.value)) {
-      return DEFAULT_STREAMER_TOOLS_SETTINGS.customBackgroundOpacity;
-    }
-    return Math.min(100, Math.max(0, Math.round(customBackgroundOpacity.value)));
-  });
-  const normalizedCustomScalePercent = computed(() => {
-    if (!Number.isFinite(customScalePercent.value)) {
-      return DEFAULT_STREAMER_TOOLS_SETTINGS.customScalePercent;
-    }
-    return Math.min(250, Math.max(50, Math.round(customScalePercent.value)));
-  });
-  const normalizedTextColor = computed(() =>
-    sanitizeHexColor(textColor.value, DEFAULT_STREAMER_TOOLS_SETTINGS.textColor)
+  /** Edited values as the overlay link and saved settings use them. */
+  const normalizedSettings = computed(() => normalizeEditedStreamerToolsSettings(settings));
+  const normalizedCustomBackgroundOpacity = computed(
+    () => normalizedSettings.value.customBackgroundOpacity
   );
-  const normalizedCardColor = computed(() =>
-    sanitizeHexColor(cardColor.value, DEFAULT_STREAMER_TOOLS_SETTINGS.cardColor)
-  );
-  const normalizedCardOpacity = computed(() => {
-    if (!Number.isFinite(cardOpacity.value)) return DEFAULT_STREAMER_TOOLS_SETTINGS.cardOpacity;
-    return Math.min(100, Math.max(0, Math.round(cardOpacity.value)));
-  });
-  const normalizedBorderColor = computed(() =>
-    sanitizeHexColor(borderColor.value, DEFAULT_STREAMER_TOOLS_SETTINGS.borderColor)
-  );
-  const normalizedBorderOpacity = computed(() => {
-    if (!Number.isFinite(borderOpacity.value)) return DEFAULT_STREAMER_TOOLS_SETTINGS.borderOpacity;
-    return Math.min(100, Math.max(0, Math.round(borderOpacity.value)));
-  });
-  const normalizedTrackColor = computed(() =>
-    sanitizeHexColor(trackColor.value, DEFAULT_STREAMER_TOOLS_SETTINGS.trackColor)
-  );
-  const normalizedTrackOpacity = computed(() => {
-    if (!Number.isFinite(trackOpacity.value)) return DEFAULT_STREAMER_TOOLS_SETTINGS.trackOpacity;
-    return Math.min(100, Math.max(0, Math.round(trackOpacity.value)));
-  });
+  const normalizedCustomScalePercent = computed(() => normalizedSettings.value.customScalePercent);
+  const normalizedCardOpacity = computed(() => normalizedSettings.value.cardOpacity);
+  const normalizedBorderOpacity = computed(() => normalizedSettings.value.borderOpacity);
+  const normalizedTrackOpacity = computed(() => normalizedSettings.value.trackOpacity);
   const isNonDefaultTextColor = computed(
-    () => normalizedTextColor.value !== DEFAULT_STREAMER_TOOLS_SETTINGS.textColor
+    () => normalizedSettings.value.textColor !== DEFAULT_STREAMER_TOOLS_SETTINGS.textColor
   );
-  const isNonDefaultCardColor = computed(
-    () =>
-      normalizedCardColor.value !== DEFAULT_STREAMER_TOOLS_SETTINGS.cardColor ||
-      normalizedCardOpacity.value !== DEFAULT_STREAMER_TOOLS_SETTINGS.cardOpacity
+  const isNonDefaultCardColor = computed(() =>
+    hasCustomColorGroup(normalizedSettings.value, 'card')
   );
-  const isNonDefaultBorderColor = computed(
-    () =>
-      normalizedBorderColor.value !== DEFAULT_STREAMER_TOOLS_SETTINGS.borderColor ||
-      normalizedBorderOpacity.value !== DEFAULT_STREAMER_TOOLS_SETTINGS.borderOpacity
+  const isNonDefaultBorderColor = computed(() =>
+    hasCustomColorGroup(normalizedSettings.value, 'border')
   );
-  const isNonDefaultTrackColor = computed(
-    () =>
-      normalizedTrackColor.value !== DEFAULT_STREAMER_TOOLS_SETTINGS.trackColor ||
-      normalizedTrackOpacity.value !== DEFAULT_STREAMER_TOOLS_SETTINGS.trackOpacity
+  const isNonDefaultTrackColor = computed(() =>
+    hasCustomColorGroup(normalizedSettings.value, 'track')
   );
   const isNonDefaultFont = computed(
     () => selectedFont.value !== DEFAULT_STREAMER_TOOLS_SETTINGS.font
@@ -260,14 +230,11 @@ export function useStreamerToolsOverlay() {
   };
   const isModePublic = computed(() => modeVisibility[selectedMode.value] === true);
   watch(currentUserId, () => void loadModeVisibility(), { immediate: true });
-  const appOrigin = computed(() => {
-    if (import.meta.client && typeof window !== 'undefined') return window.location.origin;
-    const configured = runtimeConfig.public.appUrl;
-    if (typeof configured === 'string' && configured.trim().length > 0) {
-      return configured.replace(/\/$/, '');
-    }
-    return '';
-  });
+  const appOrigin = computed(() =>
+    import.meta.client && typeof window !== 'undefined'
+      ? window.location.origin
+      : resolveConfiguredAppOrigin(runtimeConfig.public.appUrl)
+  );
   const overlayPath = computed(() => {
     if (!currentUserId.value) return '';
     return `/overlay/kappa/${currentUserId.value}/${selectedMode.value}`;
@@ -276,60 +243,9 @@ export function useStreamerToolsOverlay() {
     if (!currentUserId.value) return '';
     return `/api/streamer/${currentUserId.value}/${selectedMode.value}/kappa`;
   });
-  const sanitizedCustomLabel = computed(() => customLabel.value.trim().slice(0, 60));
   const overlayUrl = computed(() => {
     if (!overlayPath.value) return '';
-    const query = new URLSearchParams({
-      accent: selectedAccent.value,
-      align: selectedAlign.value,
-      bg: selectedBackground.value,
-      container: selectedContainer.value,
-      interval: String(intervalMs.value),
-      layout: selectedLayout.value,
-      metric: selectedMetric.value,
-      resolution: selectedResolution.value,
-      showPercent: showPercent.value ? '1' : '0',
-      showRemaining: showRemaining.value ? '1' : '0',
-      size: selectedSize.value,
-    });
-    if (selectedAccent.value === 'custom') {
-      query.set('accentColor', normalizedCustomAccentColor.value);
-    }
-    if (selectedBackground.value === 'transparent') {
-      query.set('transparent', '1');
-    }
-    if (selectedBackground.value === 'custom') {
-      query.set('bgColor', normalizedCustomBackgroundColor.value);
-      query.set('bgOpacity', String(normalizedCustomBackgroundOpacity.value));
-    }
-    if (selectedResolution.value === 'custom') {
-      query.set('scale', String(normalizedCustomScalePercent.value));
-    }
-    if (sanitizedCustomLabel.value) {
-      query.set('label', sanitizedCustomLabel.value);
-    }
-    if (isNonDefaultFont.value) {
-      query.set('font', selectedFont.value);
-    }
-    if (!showTitle.value) {
-      query.set('showTitle', '0');
-    }
-    if (isNonDefaultTextColor.value) {
-      query.set('textColor', normalizedTextColor.value);
-    }
-    if (isNonDefaultCardColor.value) {
-      query.set('cardColor', normalizedCardColor.value);
-      query.set('cardOpacity', String(normalizedCardOpacity.value));
-    }
-    if (isNonDefaultBorderColor.value) {
-      query.set('borderColor', normalizedBorderColor.value);
-      query.set('borderOpacity', String(normalizedBorderOpacity.value));
-    }
-    if (isNonDefaultTrackColor.value) {
-      query.set('trackColor', normalizedTrackColor.value);
-      query.set('trackOpacity', String(normalizedTrackOpacity.value));
-    }
-    return `${appOrigin.value}${overlayPath.value}?${query.toString()}`;
+    return buildOverlayUrl(`${appOrigin.value}${overlayPath.value}`, normalizedSettings.value);
   });
   const apiUrl = computed(() => {
     if (!apiPath.value) return '';
@@ -349,25 +265,9 @@ export function useStreamerToolsOverlay() {
     if (isSelfContained.value) return t('streamer_tools.preview_dim_self', 'Widget only');
     return `${recommendedWidth.value} × ${recommendedHeight.value}`;
   });
-  const selfContainedPreviewHeight = computed(() => {
-    const scale =
-      selectedResolution.value === '1440p'
-        ? 4 / 3
-        : selectedResolution.value === 'custom'
-          ? normalizedCustomScalePercent.value / 100
-          : 1;
-    const sizeMultiplier =
-      selectedSize.value === 'sm' ? 0.8 : selectedSize.value === 'lg' ? 1.2 : 1;
-    let base: number;
-    if (selectedLayout.value === 'text') {
-      base = selectedMetric.value === 'summary' ? 100 : 60;
-    } else if (selectedLayout.value === 'minimal') {
-      base = selectedMetric.value === 'summary' ? 120 : 80;
-    } else {
-      base = selectedMetric.value === 'summary' ? 280 : 200;
-    }
-    return Math.round(base * scale * sizeMultiplier + 24);
-  });
+  const selfContainedPreviewHeight = computed(() =>
+    calculateSelfContainedPreviewHeight(normalizedSettings.value)
+  );
   const previewHelpText = computed(() => {
     if (isSelfContained.value) {
       return t(
@@ -381,34 +281,7 @@ export function useStreamerToolsOverlay() {
     );
   });
   const persistSettings = () => {
-    persistedSettings.value = sanitizeStreamerToolsSettings({
-      accent: selectedAccent.value,
-      align: selectedAlign.value,
-      background: selectedBackground.value,
-      container: selectedContainer.value,
-      borderColor: normalizedBorderColor.value,
-      borderOpacity: normalizedBorderOpacity.value,
-      cardColor: normalizedCardColor.value,
-      cardOpacity: normalizedCardOpacity.value,
-      customAccentColor: normalizedCustomAccentColor.value,
-      customBackgroundColor: normalizedCustomBackgroundColor.value,
-      customBackgroundOpacity: normalizedCustomBackgroundOpacity.value,
-      customLabel: customLabel.value,
-      customScalePercent: normalizedCustomScalePercent.value,
-      font: selectedFont.value,
-      intervalMs: intervalMs.value,
-      layout: selectedLayout.value,
-      metric: selectedMetric.value,
-      mode: selectedMode.value,
-      resolution: selectedResolution.value,
-      showPercent: showPercent.value,
-      showRemaining: showRemaining.value,
-      showTitle: showTitle.value,
-      size: selectedSize.value,
-      textColor: normalizedTextColor.value,
-      trackColor: normalizedTrackColor.value,
-      trackOpacity: normalizedTrackOpacity.value,
-    });
+    persistedSettings.value = sanitizeStreamerToolsSettings(normalizedSettings.value);
   };
   let persistTimeout: ReturnType<typeof setTimeout> | null = null;
   const debouncedPersist = () => {
@@ -425,66 +298,11 @@ export function useStreamerToolsOverlay() {
     persistSettings();
   };
   const resetSettings = () => {
-    const defaults = { ...DEFAULT_STREAMER_TOOLS_SETTINGS };
-    selectedMode.value = defaults.mode;
-    selectedMetric.value = defaults.metric;
-    selectedLayout.value = defaults.layout;
-    selectedAccent.value = defaults.accent;
-    selectedSize.value = defaults.size;
-    selectedAlign.value = defaults.align;
-    selectedBackground.value = defaults.background;
-    selectedContainer.value = defaults.container;
-    customAccentColor.value = defaults.customAccentColor;
-    selectedResolution.value = defaults.resolution;
-    intervalMs.value = defaults.intervalMs;
-    customBackgroundColor.value = defaults.customBackgroundColor;
-    customBackgroundOpacity.value = defaults.customBackgroundOpacity;
-    customScalePercent.value = defaults.customScalePercent;
-    showPercent.value = defaults.showPercent;
-    showRemaining.value = defaults.showRemaining;
-    customLabel.value = defaults.customLabel;
-    selectedFont.value = defaults.font;
-    showTitle.value = defaults.showTitle;
-    textColor.value = defaults.textColor;
-    cardColor.value = defaults.cardColor;
-    cardOpacity.value = defaults.cardOpacity;
-    borderColor.value = defaults.borderColor;
-    borderOpacity.value = defaults.borderOpacity;
-    trackColor.value = defaults.trackColor;
-    trackOpacity.value = defaults.trackOpacity;
+    Object.assign(settings, DEFAULT_STREAMER_TOOLS_SETTINGS);
     debouncedPersist();
   };
-  watch(
-    [
-      selectedMode,
-      selectedMetric,
-      selectedLayout,
-      selectedAccent,
-      customAccentColor,
-      selectedSize,
-      selectedAlign,
-      selectedBackground,
-      selectedContainer,
-      selectedResolution,
-      intervalMs,
-      customBackgroundColor,
-      customBackgroundOpacity,
-      customScalePercent,
-      showPercent,
-      showRemaining,
-      customLabel,
-      selectedFont,
-      showTitle,
-      textColor,
-      cardColor,
-      cardOpacity,
-      borderColor,
-      borderOpacity,
-      trackColor,
-      trackOpacity,
-    ],
-    debouncedPersist
-  );
+  // Each setting is its own watch source, so a save is scheduled only when a value changed.
+  watch(Object.values(settingRefs), debouncedPersist);
   onBeforeUnmount(flushPersist);
   return {
     selectedMode,
@@ -550,3 +368,5 @@ export function useStreamerToolsOverlay() {
     resetSettings,
   };
 }
+/** The overlay editor state shared by the streamer tools panel and its appearance card. */
+export type StreamerToolsOverlay = ReturnType<typeof useStreamerToolsOverlay>;

@@ -5,27 +5,16 @@
     @contextmenu="handleContextMenu"
   >
     <!-- Simple image display mode (for ItemImage compatibility) -->
-    <div
-      v-if="simpleMode"
-      :class="[
-        'relative overflow-hidden',
-        imageContainerClasses,
-        imageTileClasses,
-        fill ? 'flex items-center justify-center p-2 sm:p-3' : '',
-      ]"
-    >
+    <div v-if="simpleMode" :class="simpleTileClasses">
       <NuxtImg
-        v-if="isVisible && computedImageSrc"
+        v-if="showSimpleImage"
         :src="computedImageSrc"
-        :alt="props.itemName || 'Item'"
+        :alt="imageAlt"
         :width="imageSize"
         :height="imageSize"
-        :densities="fill ? 'x1 x2' : undefined"
-        :sizes="fill ? undefined : `${imageSize}px`"
-        :class="[
-          fill ? 'max-h-full max-w-full object-contain' : 'h-full w-full object-contain',
-          imageElementClasses,
-        ]"
+        :densities="simpleImage.densities"
+        :sizes="simpleImage.sizes"
+        :class="simpleImage.class"
         loading="lazy"
         @error="handleImgError"
       />
@@ -46,7 +35,7 @@
           :width="imageSize"
           :height="imageSize"
           :src="computedImageSrc"
-          :alt="props.itemName || 'Item'"
+          :alt="imageAlt"
           :sizes="`${imageSize}px`"
           :class="imageClasses"
           class="rounded"
@@ -74,143 +63,35 @@
         {{ props.itemName }}
       </div>
       <!-- Hover action buttons - covers entire row -->
-      <div
-        v-if="showActions && (safeDevLink || safeWikiLink)"
-        class="absolute inset-0 flex items-center justify-center gap-2 rounded bg-black/80 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100"
-      >
-        <AppTooltip v-if="safeDevLink" :text="t('common.view_on_tarkov_dev', 'View on Tarkov.dev')">
-          <a
-            :href="safeDevLink"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="text-surface-200 inline-flex items-center justify-center rounded p-1.5 transition-colors hover:bg-white/20 hover:text-white"
-            @click.stop
-          >
-            <NuxtImg
-              src="/img/logos/tarkovdevlogo.webp"
-              alt="tarkov.dev"
-              width="20"
-              height="20"
-              sizes="20px"
-              class="h-5 w-5"
-            />
-          </a>
-        </AppTooltip>
-        <AppTooltip v-if="safeWikiLink" :text="t('common.view_on_wiki', 'View on Wiki')">
-          <a
-            :href="safeWikiLink"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="text-surface-200 inline-flex items-center justify-center rounded p-1.5 transition-colors hover:bg-white/20 hover:text-white"
-            @click.stop
-          >
-            <NuxtImg
-              src="/img/logos/wikilogo.webp"
-              alt="Wiki"
-              width="20"
-              height="20"
-              sizes="20px"
-              class="h-5 w-5"
-            />
-          </a>
-        </AppTooltip>
-        <AppTooltip
-          v-if="props.itemName"
-          :text="t('page.tasks.questcard.copy_item_name', 'Copy Item Name')"
-        >
-          <button
-            type="button"
-            class="text-surface-200 light:text-white inline-flex cursor-pointer items-center justify-center rounded p-1.5 transition-colors hover:bg-white/20 hover:text-white"
-            @click.stop="copyItemName"
-          >
-            <UIcon name="i-mdi-content-copy" class="h-5 w-5" />
-          </button>
-        </AppTooltip>
-      </div>
+      <GameItemHoverActions
+        v-if="showHoverActions"
+        :dev-link="safeDevLink"
+        :wiki-link="safeWikiLink"
+        :item-name="props.itemName"
+        @copy="copyItemName"
+      />
     </div>
     <!-- Context Menu -->
-    <ContextMenu v-if="contextMenuOpened" ref="contextMenu">
-      <template #default="{ close }">
-        <!-- Task Options -->
-        <template v-if="safeTaskWikiLink">
-          <ContextMenuItem
-            icon="/img/logos/wikilogo.webp"
-            :label="t('common.view_on_wiki', 'View on Wiki')"
-            @click="
-              openTaskWiki();
-              close();
-            "
-          />
-          <div
-            v-if="safeWikiLink || safeDevLink || props.itemName"
-            class="border-surface-700 my-1 border-t"
-          />
-        </template>
-        <!-- Item Options -->
-        <ContextMenuItem
-          v-if="props.itemName && safeWikiLink"
-          icon="/img/logos/wikilogo.webp"
-          :label="t('common.view_on_wiki', 'View on Wiki')"
-          @click="
-            openWikiLink();
-            close();
-          "
-        />
-        <ContextMenuItem
-          v-if="props.itemName && safeDevLink"
-          icon="/img/logos/tarkovdevlogo.webp"
-          :label="t('common.view_on_tarkov_dev', 'View on Tarkov.dev')"
-          @click="
-            openTarkovDevLink();
-            close();
-          "
-        />
-        <template v-if="!props.itemName">
-          <ContextMenuItem
-            v-if="safeWikiLink"
-            icon="/img/logos/wikilogo.webp"
-            :label="t('common.view_on_wiki', 'View on Wiki')"
-            @click="
-              openWikiLink();
-              close();
-            "
-          />
-          <ContextMenuItem
-            v-if="safeDevLink"
-            icon="/img/logos/tarkovdevlogo.webp"
-            :label="t('common.view_on_tarkov_dev', 'View on Tarkov.dev')"
-            @click="
-              openTarkovDevLink();
-              close();
-            "
-          />
-        </template>
-        <div
-          v-if="props.itemName && (safeWikiLink || safeDevLink)"
-          class="border-surface-700 my-1 border-t"
-        />
-        <ContextMenuItem
-          v-if="props.itemName"
-          icon="i-mdi-content-copy"
-          :label="t('page.tasks.questcard.copy_item_name', 'Copy Item Name')"
-          @click="
-            copyItemName();
-            close();
-          "
-        />
-      </template>
-    </ContextMenu>
+    <GameItemContextMenu
+      v-if="contextMenuOpened"
+      ref="contextMenu"
+      :task-wiki-link="safeTaskWikiLink"
+      :wiki-link="safeWikiLink"
+      :dev-link="safeDevLink"
+      :item-name="props.itemName"
+      @copy="copyItemName"
+    />
   </div>
 </template>
 <script setup lang="ts">
+  import GameItemContextMenu from '@/components/ui/GameItemContextMenu.vue';
+  import GameItemHoverActions from '@/components/ui/GameItemHoverActions.vue';
   import { useWikiLink } from '@/composables/useWikiLink';
   import ItemCountControls from '@/features/neededitems/ItemCountControls.vue';
   import { toTrustedGameLinkUrl } from '@/utils/externalUrl';
   import { useLocaleNumberFormatter } from '@/utils/formatters';
   import { logger } from '@/utils/logger';
-  import { openExternalUrl } from '@/utils/redirect';
   import { buildItemPageUrl } from '@/utils/tarkovUrls';
-  import type ContextMenu from '@/components/ui/ContextMenu.vue';
   interface Props {
     // Basic item identification
     itemId?: string;
@@ -277,7 +158,6 @@
     decrease: [];
     toggle: [];
   }>();
-  const { t } = useI18n({ useScope: 'global' });
   const { copyToClipboard } = useCopyToClipboard();
   const { toWikiUrl } = useWikiLink();
   const itemPageUrl = computed(() => (props.itemId ? buildItemPageUrl(props.itemId) : undefined));
@@ -297,7 +177,7 @@
     default: 'bg-rarity-default',
   } as const;
   type BackgroundKey = keyof typeof BACKGROUND_CLASS_MAP;
-  const contextMenu = ref<InstanceType<typeof ContextMenu>>();
+  const contextMenu = ref<InstanceType<typeof GameItemContextMenu>>();
   const contextMenuOpened = ref(false);
   // Compute image source based on available props
   const computedImageSrc = computed(() => {
@@ -376,23 +256,37 @@
     return classes;
   });
   const imageElementClasses = ['rounded'];
+  const imageAlt = computed(() => props.itemName || 'Item');
+  const simpleTileClasses = computed(() => [
+    'relative overflow-hidden',
+    imageContainerClasses.value,
+    imageTileClasses.value,
+    props.fill ? 'flex items-center justify-center p-2 sm:p-3' : '',
+  ]);
+  const showSimpleImage = computed(() => props.isVisible && Boolean(computedImageSrc.value));
+  // A filled tile scales the image to its box; a fixed tile requests the exact rendered size.
+  const simpleImage = computed(() =>
+    props.fill
+      ? {
+          densities: 'x1 x2',
+          sizes: undefined,
+          class: ['max-h-full max-w-full object-contain', imageElementClasses],
+        }
+      : {
+          densities: undefined,
+          sizes: `${imageSize.value}px`,
+          class: ['h-full w-full object-contain', imageElementClasses],
+        }
+  );
+  const showHoverActions = computed(
+    () => props.showActions && Boolean(safeDevLink.value || safeWikiLink.value)
+  );
   // Image error handling
   const handleImgError = () => {
     // Log error for debugging if needed
     logger.warn(`[GameItem] Failed to load image for item: ${props.itemId || 'unknown'}`);
   };
   // Action methods
-  const openTarkovDevLink = () => {
-    if (safeDevLink.value) {
-      openExternalUrl(safeDevLink.value);
-    }
-  };
-  const openWikiLink = () => {
-    const url = safeWikiLink.value;
-    if (url) {
-      openExternalUrl(url);
-    }
-  };
   const copyItemName = async () => {
     const textToCopy = props.copyValue || props.itemName;
     if (textToCopy) {
@@ -407,12 +301,6 @@
       nextTick(() => {
         contextMenu.value?.open(event);
       });
-    }
-  };
-  const openTaskWiki = () => {
-    const url = safeTaskWikiLink.value;
-    if (url) {
-      openExternalUrl(url);
     }
   };
 </script>

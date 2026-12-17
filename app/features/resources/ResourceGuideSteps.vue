@@ -24,8 +24,8 @@
   </ResourceGuideSection>
 </template>
 <script setup lang="ts">
-  import { getGuideStepsHeading, type Resource } from '@/features/resources/resourceData';
   import ResourceGuideSection from '@/features/resources/ResourceGuideSection.vue';
+  import { getGuideStepsHeading, type Resource } from '@/utils/resources/resourceData';
   const props = defineProps<{ resource: Resource }>();
   const { t } = useI18n({ useScope: 'global' });
   const sectionTitle = computed(() => {

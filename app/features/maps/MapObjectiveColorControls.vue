@@ -72,12 +72,12 @@
   </div>
 </template>
 <script setup lang="ts">
+  import { usePreferencesStore } from '@/stores/usePreferences';
   import {
     MAP_OBJECTIVE_COLOR_MODES,
     MAP_OBJECTIVE_PALETTE_KEYS,
     MAP_OBJECTIVE_PALETTES,
-  } from '@/features/maps/utils/objectiveColors';
-  import { usePreferencesStore } from '@/stores/usePreferences';
+  } from '@/utils/maps/objectiveColors';
   /** Chooses what objective chip colors encode and which color-blind-safe palette they use. */
   const { t } = useI18n({ useScope: 'global' });
   const preferencesStore = usePreferencesStore();

@@ -1,5 +1,5 @@
 import { mount } from '@vue/test-utils';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, nextTick, reactive, ref } from 'vue';
 import { TASK_STATE, type TaskState } from '@/utils/constants';
 import type { UseNeededItemsReturn } from '@/composables/useNeededItems';
@@ -1010,5 +1010,275 @@ describe('useNeededItems', () => {
       expect(neededItems.itemsError.value).not.toBeNull();
       expect(neededItems.itemsReady.value).toBe(false);
     });
+  });
+  describe('allItems collection rules', () => {
+    const tasks = [
+      { id: 'task-1', name: 'Task One', factionName: 'Any' },
+      { id: 'task-bear', name: 'Bear Task', factionName: 'BEAR' },
+      { id: 'task-usec', name: 'Usec Task', factionName: 'USEC' },
+      { id: 'task-excluded', name: 'Edition Task', factionName: 'Any' },
+      { id: 'task-prestige', name: 'Prestige Task', factionName: 'Any' },
+    ];
+    const metadataWith = (
+      neededItemTaskObjectives: NeededItemTaskObjective[],
+      neededItemHideoutModules: NeededItemHideoutModule[] = []
+    ) => ({
+      tasks,
+      neededItemTaskObjectives,
+      neededItemHideoutModules,
+      getTaskById: (taskId: string) => tasks.find((task) => task.id === taskId),
+    });
+    it('sums repeated keys in first-seen order and normalizes missing counts', async () => {
+      const bolts = createItem('item-bolts', 'Bolts');
+      const screws = createItem('item-screws', 'Screws');
+      const wires = createItem('item-wires', 'Wires');
+      const { neededItems } = await setup({
+        metadataStore: metadataWith(
+          [
+            createTaskObjective('obj-1', 'task-1', bolts, 2),
+            createTaskObjective('obj-2', 'task-1', screws, 3),
+            createTaskObjective('obj-1', 'task-1', bolts, 4),
+          ],
+          [
+            createHideoutModule('hideout-1', 'station-1', 1, bolts, 10),
+            createHideoutModule('hideout-2', 'station-2', 2, screws, 1),
+            createHideoutModule('hideout-1b', 'station-1', 1, bolts, 5),
+            { ...createHideoutModule('hideout-3', 'station-3', 1, wires, 0), count: undefined },
+          ] as NeededItemHideoutModule[]
+        ),
+      });
+      expect(neededItems.allItems.value.map(({ id, count }) => ({ id, count }))).toEqual([
+        { id: 'obj-1', count: 6 },
+        { id: 'obj-2', count: 3 },
+        { id: 'hideout-1', count: 15 },
+        { id: 'hideout-2', count: 1 },
+        { id: 'hideout-3', count: 0 },
+      ]);
+      expect(neededItems.allItems.value.some((need) => 'hiddenForSelf' in need)).toBe(false);
+    });
+    it('skips needs without an item and warns once per need', async () => {
+      const { neededItems } = await setup({
+        metadataStore: metadataWith(
+          [
+            {
+              ...createTaskObjective('obj-empty', 'task-1', createItem('', ''), 1),
+              item: undefined,
+            } as unknown as NeededItemTaskObjective,
+          ],
+          [{ ...createHideoutModule('hideout-empty', 'station-1', 1, createItem('', ''), 1) }]
+        ),
+      });
+      const { logger } = await import('@/utils/logger');
+      const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {});
+      try {
+        expect(neededItems.allItems.value).toEqual([]);
+        expect(warn).toHaveBeenCalledTimes(2);
+        expect(warn).toHaveBeenCalledWith(
+          '[NeededItems] Skipping objective without item/markerItem:',
+          expect.objectContaining({ id: 'obj-empty' })
+        );
+        expect(warn).toHaveBeenCalledWith(
+          '[NeededItems] Skipping hideout requirement without item:',
+          expect.objectContaining({ id: 'hideout-empty' })
+        );
+      } finally {
+        warn.mockRestore();
+      }
+    });
+    it('resolves the faction and validity of each need from its team', async () => {
+      const item = createItem('item-bolts', 'Bolts');
+      const { neededItems } = await setup({
+        metadataStore: metadataWith([
+          createTaskObjective('self-bear', 'task-bear', item, 1),
+          createTaskObjective('self-usec', 'task-usec', item, 1),
+          { ...createTaskObjective('team-id-usec', 'task-usec', item, 1), teamId: 'team-1' },
+          { ...createTaskObjective('team-string-usec', 'task-usec', item, 1), team: 'team-1' },
+          {
+            ...createTaskObjective('team-object-usec', 'task-usec', item, 1),
+            team: { id: 'team-1' },
+          },
+          { ...createTaskObjective('empty-team-usec', 'task-usec', item, 1), team: '' },
+          { ...createTaskObjective('unknown-team-usec', 'task-usec', item, 1), teamId: 'team-2' },
+          { ...createTaskObjective('invalid-team', 'task-1', item, 1), teamId: 'team-2' },
+          createTaskObjective('self-any', 'task-1', item, 1),
+        ] as NeededItemTaskObjective[]),
+        progressStore: {
+          playerFaction: { self: 'USEC', 'team-1': 'BEAR' } as { self: string },
+          invalidTasks: { 'task-1': { 'team-2': true } } as unknown as ReturnType<
+            typeof createProgressStore
+          >['invalidTasks'],
+        },
+      });
+      expect(neededIds(neededItems.allItems.value)).toEqual([
+        'self-usec',
+        'empty-team-usec',
+        'unknown-team-usec',
+        'self-any',
+      ]);
+    });
+    it('drops edition-excluded and other-prestige tasks', async () => {
+      const item = createItem('item-bolts', 'Bolts');
+      const { neededItems } = await setup({
+        metadataStore: {
+          ...metadataWith([
+            createTaskObjective('excluded', 'task-excluded', item, 1),
+            createTaskObjective('prestige', 'task-prestige', item, 1),
+            createTaskObjective('kept', 'task-1', item, 1),
+          ]),
+          getExcludedTaskIdsForEdition: () => new Set(['task-excluded']),
+          prestigeTaskMap: new Map([
+            ['task-prestige', 1],
+            ['task-1', 0],
+          ]),
+        },
+      });
+      expect(neededIds(neededItems.allItems.value)).toEqual(['kept']);
+    });
+    it.each([
+      [{}, true],
+      [{ getShowNonSpecialTasks: false }, false],
+      [
+        {
+          getHideNonKappaTasks: true,
+          getShowLightkeeperTasks: false,
+          getShowNonSpecialTasks: false,
+        },
+        true,
+      ],
+    ])('keeps objectives of unknown tasks for type settings %o: %s', async (prefs, kept) => {
+      const { neededItems } = await setup({
+        metadataStore: metadataWith([
+          createTaskObjective('unknown', 'task-unknown', createItem('item-bolts', 'Bolts'), 1),
+        ]),
+        preferencesStore: prefs,
+      });
+      expect(neededIds(neededItems.allItems.value)).toEqual(kept ? ['unknown'] : []);
+    });
+  });
+  describe('groupedItems buckets', () => {
+    it('splits task and hideout needs into capped FIR and non-FIR totals', async () => {
+      const item = { ...createItem('item-x', 'Item X'), backgroundColor: 'violet' };
+      const other = createItem('item-y', 'Item Y');
+      const { neededItems } = await setup({
+        metadataStore: {
+          neededItemTaskObjectives: [
+            createTaskObjective('task-fir', 'task-1', item, 3, true),
+            createTaskObjective('task-non-fir', 'task-1', item, 2, false),
+            createTaskObjective('task-other', 'task-1', other, 1, false),
+          ],
+          neededItemHideoutModules: [
+            createHideoutModule('hideout-fir', 'station-1', 1, item, 4, true),
+            createHideoutModule('hideout-non-fir', 'station-2', 2, item, 6, false),
+          ],
+        },
+        tarkovStore: {
+          getObjectiveCount: (id: string) => ({ 'task-fir': 1, 'task-non-fir': 5 })[id] ?? 0,
+          getHideoutPartCount: (id: string) =>
+            ({ 'hideout-fir': 1, 'hideout-non-fir': 10 })[id] ?? 0,
+        },
+      });
+      const grouped = neededItems.groupedItems.value;
+      expect(grouped).toHaveLength(2);
+      expect(grouped.find((group) => group.item.id === 'item-x')).toEqual({
+        item: {
+          id: 'item-x',
+          name: 'Item X',
+          iconLink: item.iconLink,
+          image512pxLink: item.image512pxLink,
+          backgroundColor: 'violet',
+          wikiLink: item.wikiLink,
+          link: item.link,
+        },
+        taskFir: 3,
+        taskFirCurrent: 1,
+        taskNonFir: 2,
+        taskNonFirCurrent: 2,
+        hideoutFir: 4,
+        hideoutFirCurrent: 1,
+        hideoutNonFir: 6,
+        hideoutNonFirCurrent: 6,
+        total: 15,
+        currentCount: 10,
+      });
+      expect(neededItems.groupedNeedCount.value).toBe(5);
+    });
+  });
+});
+describe('useNeededItems queueFullItemsLoad', () => {
+  const NORMAL_LOAD = [false, { priority: 'normal', timeout: 5000, minTime: 16 }];
+  const fullLoads = (metadataStore: { ensureItemsFullLoaded: ReturnType<typeof vi.fn> }) =>
+    metadataStore.ensureItemsFullLoaded.mock.calls;
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+  it('loads the full item data after a delay once the lite items are loaded', async () => {
+    const { metadataStore } = await setup({ metadataStore: { itemsFullLoaded: false } });
+    vi.advanceTimersByTime(1499);
+    expect(fullLoads(metadataStore)).toEqual([]);
+    vi.advanceTimersByTime(1);
+    expect(fullLoads(metadataStore)).toEqual([NORMAL_LOAD]);
+  });
+  it('keeps a single normal-priority load queued until it runs', async () => {
+    const { metadataStore, neededItems } = await setup({
+      metadataStore: { itemsFullLoaded: false },
+    });
+    neededItems.queueFullItemsLoad();
+    neededItems.queueFullItemsLoad({ delayMs: 0 });
+    vi.advanceTimersByTime(1500);
+    expect(fullLoads(metadataStore)).toEqual([NORMAL_LOAD]);
+    neededItems.queueFullItemsLoad({ delayMs: 200, minTime: 4, timeout: 900 });
+    vi.advanceTimersByTime(199);
+    expect(fullLoads(metadataStore)).toHaveLength(1);
+    vi.advanceTimersByTime(1);
+    expect(fullLoads(metadataStore)).toEqual([
+      NORMAL_LOAD,
+      [false, { priority: 'normal', timeout: 900, minTime: 4 }],
+    ]);
+  });
+  it('runs a high-priority load at once and drops the pending normal load', async () => {
+    const { metadataStore, neededItems } = await setup({
+      metadataStore: { itemsFullLoaded: false },
+    });
+    neededItems.queueFullItemsLoad({ priority: 'high', timeout: 800, minTime: 8, delayMs: 5000 });
+    expect(fullLoads(metadataStore)).toEqual([
+      [false, { priority: 'high', timeout: 800, minTime: 8 }],
+    ]);
+    neededItems.queueFullItemsLoad({ priority: 'high' });
+    expect(fullLoads(metadataStore)).toHaveLength(2);
+    neededItems.queueFullItemsLoad();
+    vi.advanceTimersByTime(5000);
+    expect(fullLoads(metadataStore)).toEqual([
+      [false, { priority: 'high', timeout: 800, minTime: 8 }],
+      [false, { priority: 'high', timeout: 5000, minTime: 16 }],
+    ]);
+  });
+  it('runs a normal-priority load at once without a delay', async () => {
+    const { metadataStore, neededItems } = await setup({
+      metadataStore: { itemsFullLoaded: false, items: [] },
+    });
+    neededItems.queueFullItemsLoad({ delayMs: 0 });
+    expect(fullLoads(metadataStore)).toEqual([NORMAL_LOAD]);
+    neededItems.queueFullItemsLoad({ delayMs: -1 });
+    expect(fullLoads(metadataStore)).toEqual([NORMAL_LOAD, NORMAL_LOAD]);
+  });
+  it('skips loading once the full item data is loaded', async () => {
+    const { metadataStore, neededItems } = await setup();
+    neededItems.queueFullItemsLoad();
+    neededItems.queueFullItemsLoad({ priority: 'high' });
+    vi.advanceTimersByTime(5000);
+    expect(fullLoads(metadataStore)).toEqual([]);
+  });
+  it('cancels the pending load when the component unmounts', async () => {
+    const { metadataStore, neededItems } = await setup({
+      metadataStore: { itemsFullLoaded: false },
+    });
+    mountedWrappers.pop()!.unmount();
+    vi.advanceTimersByTime(5000);
+    expect(fullLoads(metadataStore)).toEqual([]);
+    neededItems.queueFullItemsLoad({ delayMs: 0 });
+    expect(fullLoads(metadataStore)).toEqual([NORMAL_LOAD]);
   });
 });

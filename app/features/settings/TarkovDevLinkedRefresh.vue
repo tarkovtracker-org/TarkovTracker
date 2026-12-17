@@ -177,7 +177,7 @@
 <script setup lang="ts">
   import GameModeBadge from '@/components/GameModeBadge.vue';
   import { getGameModeLabel, type GameMode } from '@/utils/constants';
-  import { buildTarkovDevProfileUrl } from '@/utils/tarkovDevProfileUrl';
+  import { buildTarkovDevProfileUrl } from '@/utils/tarkovDevProfileSource';
   type RefetchMode = GameMode | 'arena';
   type RefetchModeOption = {
     value: RefetchMode;

@@ -54,7 +54,7 @@ const mountHarness = async (
   if (!result) {
     throw new Error('Failed to initialize useInfiniteScroll harness');
   }
-  return { result, wrapper, sentinel };
+  return { result, wrapper, sentinel, sentinelRef };
 };
 describe('useInfiniteScroll', () => {
   beforeEach(() => {
@@ -144,5 +144,195 @@ describe('useInfiniteScroll', () => {
       '[useInfiniteScroll] Max auto-load cycles reached, pausing'
     );
     wrapper.unmount();
+  });
+  it('ignores checks while a batch is still loading', async () => {
+    let finishLoad = () => {};
+    const onLoadMore = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          finishLoad = resolve;
+        })
+    );
+    const { result, wrapper } = await mountHarness(onLoadMore, {
+      autoFill: false,
+      autoLoadOnReady: false,
+      debug: true,
+      debugLabel: 'busy',
+    });
+    const firstLoad = result.checkAndLoadMore();
+    expect(result.isLoading.value).toBe(true);
+    await result.checkAndLoadMore();
+    expect(onLoadMore).toHaveBeenCalledTimes(1);
+    expect(logger.info).toHaveBeenCalledWith('[useInfiniteScroll:busy] skip', {
+      reason: 'already-loading',
+      scrollTriggered: false,
+    });
+    finishLoad();
+    await firstLoad;
+    expect(result.isLoading.value).toBe(false);
+    expect(logger.info).toHaveBeenCalledWith(
+      '[useInfiniteScroll:busy] load-complete',
+      expect.objectContaining({ autoLoadCount: 0, rectTop: 100, scrollTriggered: false })
+    );
+    wrapper.unmount();
+  });
+  it('logs a failed batch and clears the loading flag', async () => {
+    const error = new Error('load failed');
+    const onLoadMore = vi.fn(() => Promise.reject(error));
+    const { result, wrapper } = await mountHarness(onLoadMore, {
+      autoFill: false,
+      autoLoadOnReady: false,
+    });
+    await result.checkAndLoadMore();
+    await flushMicrotasks();
+    expect(onLoadMore).toHaveBeenCalledTimes(1);
+    expect(logger.error).toHaveBeenCalledWith(
+      '[useInfiniteScroll] Failed to load more items:',
+      error
+    );
+    expect(result.isLoading.value).toBe(false);
+    wrapper.unmount();
+  });
+  it('caps chained batches per scroll trigger', async () => {
+    const onLoadMore = vi.fn();
+    const { result, wrapper } = await mountHarness(onLoadMore, {
+      autoLoadOnReady: false,
+      debug: true,
+      debugLabel: 'cap',
+      maxAutoLoads: 10,
+      maxAutoLoadsPerScrollTrigger: 2,
+    });
+    await result.checkAndLoadMore(true);
+    await flushMicrotasks(12);
+    expect(onLoadMore).toHaveBeenCalledTimes(2);
+    expect(logger.info).toHaveBeenCalledWith('[useInfiniteScroll:cap] queue-stop', {
+      autoLoadCount: 2,
+      maxAutoLoadsPerScrollTrigger: 2,
+      reason: 'scroll-trigger-cap',
+    });
+    expect(logger.warn).not.toHaveBeenCalled();
+    wrapper.unmount();
+  });
+  it('reports why a check was skipped or deferred', async () => {
+    const onLoadMore = vi.fn();
+    const enabled = ref(true);
+    const { result, wrapper, sentinel, sentinelRef } = await mountHarness(onLoadMore, {
+      autoLoadOnReady: false,
+      debug: true,
+      debugLabel: 'skip',
+      enabled,
+      rootMargin: '200px',
+    });
+    const info = vi.mocked(logger.info);
+    sentinelRef.value = null;
+    await result.checkAndLoadMore(true);
+    sentinelRef.value = sentinel;
+    sentinel.getBoundingClientRect = () => new DOMRect(0, window.innerHeight + 200, 100, 20);
+    await result.checkAndLoadMore();
+    enabled.value = false;
+    await result.checkAndLoadMore();
+    await nextTick();
+    await result.checkAndLoadMore();
+    expect(onLoadMore).not.toHaveBeenCalled();
+    expect(info).toHaveBeenCalledWith('[useInfiniteScroll:skip] skip', {
+      reason: 'missing-sentinel',
+      scrollTriggered: true,
+    });
+    expect(info).toHaveBeenCalledWith('[useInfiniteScroll:skip] defer', {
+      autoLoadCount: 0,
+      marginPx: 200,
+      rectTop: window.innerHeight + 200,
+      scrollTriggered: false,
+      viewportHeight: window.innerHeight,
+    });
+    expect(info).toHaveBeenCalledWith('[useInfiniteScroll:skip] skip', {
+      reason: 'disabled',
+      scrollTriggered: false,
+    });
+    expect(info).toHaveBeenLastCalledWith('[useInfiniteScroll:skip] skip', {
+      reason: 'stopped',
+      scrollTriggered: false,
+    });
+    wrapper.unmount();
+  });
+  describe('observer intersections', () => {
+    let observerCallback: IntersectionObserverCallback | undefined;
+    class CapturingIntersectionObserver extends MockIntersectionObserver {
+      constructor(callback: IntersectionObserverCallback) {
+        super();
+        observerCallback = callback;
+      }
+    }
+    const entry = (isIntersecting: boolean) =>
+      ({
+        boundingClientRect: new DOMRect(0, 100.4, 100, 20),
+        intersectionRatio: 0.5,
+        isIntersecting,
+      }) as IntersectionObserverEntry;
+    const intersect = (...entries: IntersectionObserverEntry[]) =>
+      observerCallback?.(entries, {} as IntersectionObserver);
+    beforeEach(() => {
+      observerCallback = undefined;
+      vi.stubGlobal('IntersectionObserver', CapturingIntersectionObserver);
+    });
+    it('loads when the first observed entry intersects', async () => {
+      const onLoadMore = vi.fn();
+      const { wrapper } = await mountHarness(onLoadMore, { autoLoadOnReady: false });
+      intersect(entry(true));
+      await flushMicrotasks();
+      expect(onLoadMore).toHaveBeenCalledTimes(1);
+      wrapper.unmount();
+    });
+    it('ignores empty batches and a first entry that does not intersect', async () => {
+      const onLoadMore = vi.fn();
+      const { wrapper } = await mountHarness(onLoadMore, { autoLoadOnReady: false });
+      intersect();
+      intersect(entry(false));
+      intersect(entry(false), entry(true));
+      await flushMicrotasks();
+      expect(onLoadMore).not.toHaveBeenCalled();
+      wrapper.unmount();
+    });
+    it('ignores intersections while disabled or stopped', async () => {
+      const onLoadMore = vi.fn();
+      const enabled = ref(true);
+      const { result, wrapper } = await mountHarness(onLoadMore, {
+        autoLoadOnReady: false,
+        enabled,
+      });
+      enabled.value = false;
+      intersect(entry(true));
+      await flushMicrotasks();
+      enabled.value = true;
+      await flushMicrotasks();
+      result.stop();
+      intersect(entry(true));
+      await flushMicrotasks();
+      expect(onLoadMore).not.toHaveBeenCalled();
+      wrapper.unmount();
+    });
+    it('logs each intersection before resetting the auto-load budget', async () => {
+      const onLoadMore = vi.fn();
+      const { wrapper } = await mountHarness(onLoadMore, {
+        autoLoadOnReady: false,
+        debug: true,
+        debugLabel: 'observer',
+      });
+      const info = vi.mocked(logger.info);
+      intersect(entry(true));
+      await flushMicrotasks();
+      info.mockClear();
+      intersect(entry(true));
+      await flushMicrotasks();
+      expect(info.mock.calls.slice(0, 2)).toEqual([
+        [
+          '[useInfiniteScroll:observer] intersection',
+          { autoLoadCount: 1, intersectionRatio: 0.5, rectTop: 100 },
+        ],
+        ['[useInfiniteScroll:observer] auto-load-reset', { reason: 'intersection' }],
+      ]);
+      expect(onLoadMore).toHaveBeenCalledTimes(2);
+      wrapper.unmount();
+    });
   });
 });

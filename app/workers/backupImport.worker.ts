@@ -1,5 +1,5 @@
-import { backupWorkerError } from '@/utils/backup/errors';
 import { createBackupImportSession, type BackupCommand } from '@/utils/backup/importSession';
+import { backupWorkerError } from '@/utils/backup/transfer';
 const run = createBackupImportSession();
 // Dedicated worker messages arrive through its private creator port, not Window.postMessage.
 // DOM and worker lib globals overlap; use the small endpoint contract instead of loading both libs.

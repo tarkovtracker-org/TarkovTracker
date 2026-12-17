@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { getBossPins } from '@/features/maps/utils/bossSpawnLocations';
 import { projectBossSpawns } from '@/server/utils/bossSpawnProjection';
+import { getBossPins } from '@/utils/maps/bossSpawnLocations';
 import type { TarkovMap } from '@/types/tarkov';
 const cases = [
   {

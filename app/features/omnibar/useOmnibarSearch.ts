@@ -1,7 +1,7 @@
 import { refDebounced } from '@vueuse/core';
 import { useMetadataStore } from '@/stores/useMetadata';
 import { fuzzyMatchScore } from '@/utils/fuzzySearch';
-import { getTaskRewardItems } from '@/utils/taskRewards';
+import { getTaskRewardItems } from '@/utils/taskNormalization';
 import type { ComputedRef, Ref } from '#imports';
 import type { Task, TarkovItem, HideoutStation } from '@/types/tarkov';
 export interface SearchResult {

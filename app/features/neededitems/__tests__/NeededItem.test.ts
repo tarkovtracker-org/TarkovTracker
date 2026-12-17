@@ -79,7 +79,7 @@ vi.mock('vue-i18n', async (importOriginal) => ({
   }),
 }));
 vi.mock('@/stores/usePreferences', () => ({ usePreferencesStore: () => ({}) }));
-vi.mock('@/composables/useCraftableItem', () => ({
+vi.mock('@/features/neededitems/useCraftableItem', () => ({
   useCraftableItem: () => ({ isCraftable: computed(() => false) }),
 }));
 vi.mock('@/composables/useCyclingItem', () => ({

@@ -1,5 +1,15 @@
 import { useTaskCounts } from '@/composables/useTaskCounts';
-import { isMapObjectiveType } from '@/features/tasks/taskObjectiveTypes';
+import {
+  appendMissingTasks,
+  formatStageTimings,
+  getTaskObjectives,
+  hasObjectiveMaps,
+  isGlobalTask,
+  isObjectiveOnMap,
+  isRaidRelevantObjective,
+  resolveMapViewIds,
+  taskHasMap,
+} from '@/features/tasks/taskListFiltering';
 import { useMetadataStore } from '@/stores/useMetadata';
 import { usePreferencesStore } from '@/stores/usePreferences';
 import { useProgressStore } from '@/stores/useProgress';
@@ -15,43 +25,36 @@ import {
 import { TRADER_ORDER } from '@/utils/constants';
 import { logger } from '@/utils/logger';
 import { perfEnabled, perfEnd, perfNow, perfStart } from '@/utils/perf';
-import { resolveImpactTeamIds } from '@/utils/taskImpact';
-import { normalizeTaskObjectives } from '@/utils/taskNormalization';
 import {
+  resolveImpactTeamIds,
   buildTraderOrderMap as createTraderOrderMap,
   sortTasks as sortTaskList,
-} from '@/utils/taskSorter';
+} from '@/utils/tasks/sort';
 import {
   buildTaskTypeFilterOptions,
   filterTasksByTypeSettings as filterTasksByTypeSettingsUtil,
 } from '@/utils/taskTypeFilters';
-import type { Task, TaskObjective } from '@/types/tarkov';
+import type { Task } from '@/types/tarkov';
 import type {
   MergedMap,
   TaskFilterAndSortOptions,
+  TaskFilterOptions,
   TaskPrimaryView,
   TaskSecondaryView,
 } from '@/types/taskFilter';
 import type { TaskSortDirection, TaskSortMode } from '@/types/taskSort';
-const RAID_RELEVANT_OBJECTIVE_TYPES = [
-  'shoot',
-  'extract',
-  'mark',
-  'visit',
-  'findItem',
-  'findQuestItem',
-  'plantItem',
-  'plantQuestItem',
-  'useItem',
-  'experience',
-];
 type AllUsersTaskBuilder = (task: Task, statuses: TeamTaskStatus[]) => Task | null;
+type MapFilterOptions = {
+  hideMapObjectiveCompleteTasks?: boolean;
+  userView?: string;
+  secondaryView?: TaskSecondaryView;
+  hideGlobalTasksOverride?: boolean;
+};
 export function useTaskFiltering() {
   const progressStore = useProgressStore();
   const metadataStore = useMetadataStore();
   const preferencesStore = usePreferencesStore();
   const tarkovStore = useTarkovStore();
-  const roundMs = (value: number) => Math.round(value * 10) / 10;
   /**
    * Execute a function and return [result, elapsedMs].
    * When perf is disabled, elapsedMs is 0 to avoid overhead.
@@ -64,44 +67,15 @@ export function useTaskFiltering() {
     const result = fn();
     return [result, perfNow() - t0];
   };
+  /** Milliseconds since `start`; 0 when perf is disabled, so the clock is not read. */
+  const elapsedSince = (start: number, perfOn: boolean): number => (perfOn ? perfNow() - start : 0);
   const reloadingTasks = ref(false);
   const visibleTasks = shallowRef<Task[]>([]);
   // Cached trader order map to avoid rebuilding on every sort
   let cachedTraderOrderMap: Map<string, number> | null = null;
   let cachedTradersRef: typeof metadataStore.traders | null = null;
-  const isRaidRelevantObjective = (obj: TaskObjective): boolean => {
-    if (RAID_RELEVANT_OBJECTIVE_TYPES.includes(obj.type || '')) return true;
-    if (obj.type === 'giveItem' && obj.foundInRaid) return true;
-    return false;
-  };
-  const getTaskObjectives = (task: Task): TaskObjective[] => {
-    const objectives = task.objectives;
-    return Array.isArray(objectives)
-      ? objectives
-      : normalizeTaskObjectives<TaskObjective>(objectives);
-  };
-  const isObjectiveOnMap = (
-    objective: TaskObjective | null | undefined,
-    mapIds: string[]
-  ): boolean =>
-    Array.isArray(objective?.maps) &&
-    objective.maps.some((map) => mapIds.includes(map.id)) &&
-    isMapObjectiveType(objective.type);
-  const isGlobalTask = (task: Task): boolean => {
-    const objectives = getTaskObjectives(task);
-    const hasMapObjectives = objectives.some(
-      (obj) => Array.isArray(obj?.maps) && obj.maps.length > 0 && isMapObjectiveType(obj.type)
-    );
-    const isMapless = !hasMapObjectives;
-    const hasRaidRelevantObjectives = objectives.some(
-      (objective) => objective != null && isRaidRelevantObjective(objective)
-    );
-    return isMapless && hasRaidRelevantObjectives;
-  };
-  const taskHasMap = (task: Task, mapIds: string[]): boolean => {
-    const objectives = getTaskObjectives(task);
-    return objectives.some((objective) => isObjectiveOnMap(objective, mapIds));
-  };
+  const isTaskUnlockedFor = (taskId: string, teamId: string): boolean =>
+    progressStore.unlockedTasks?.[taskId]?.[teamId] === true;
   const areAllMapObjectivesComplete = (
     task: Task,
     mapIds: string[],
@@ -165,44 +139,30 @@ export function useTaskFiltering() {
       ? filterListTasksByTraders(taskList, options?.traderIds)
       : taskList;
   };
+  /** Matches map tasks to hide because every objective on the selected maps is complete. */
+  const completedMapTaskMatcher = (
+    mapIds: string[],
+    options: MapFilterOptions = {}
+  ): ((task: Task) => boolean) => {
+    if (!options.hideMapObjectiveCompleteTasks) return () => false;
+    const userView = options.userView ?? 'self';
+    const secondaryView = options.secondaryView ?? 'all';
+    return (task) => areAllMapObjectivesComplete(task, mapIds, userView, secondaryView);
+  };
+  /** Tasks with objectives on the selected map view, then global tasks unless they are hidden. */
   const filterTasksByMap = (
     taskList: Task[],
     mapView: string,
     mergedMaps: MergedMap[],
-    options?: {
-      hideMapObjectiveCompleteTasks?: boolean;
-      userView?: string;
-      secondaryView?: TaskSecondaryView;
-      hideGlobalTasksOverride?: boolean;
-    }
+    options?: MapFilterOptions
   ): Task[] => {
-    const hideMapObjectiveCompleteTasks = options?.hideMapObjectiveCompleteTasks ?? false;
-    const userView = options?.userView ?? 'self';
-    const secondaryView = options?.secondaryView ?? 'all';
     const hideGlobalTasks = options?.hideGlobalTasksOverride ?? preferencesStore.getHideGlobalTasks;
-    const showGlobalTasks = !hideGlobalTasks;
-    const mergedMap = mergedMaps.find((m) => m.mergedIds && m.mergedIds.includes(mapView));
-    const mapIds = mergedMap?.mergedIds || [mapView];
-    const result: Task[] = [];
-    for (const task of taskList) {
-      if (!taskHasMap(task, mapIds)) continue;
-      if (
-        hideMapObjectiveCompleteTasks &&
-        areAllMapObjectivesComplete(task, mapIds, userView, secondaryView)
-      ) {
-        continue;
-      }
-      result.push(task);
-    }
-    if (showGlobalTasks) {
-      const globalTasks = taskList.filter(isGlobalTask);
-      for (const task of globalTasks) {
-        if (!result.some((t) => t.id === task.id)) {
-          result.push(task);
-        }
-      }
-    }
-    return result;
+    const mapIds = resolveMapViewIds(mapView, mergedMaps);
+    const isHiddenAsComplete = completedMapTaskMatcher(mapIds, options);
+    const mapTasks = taskList.filter(
+      (task) => taskHasMap(task, mapIds) && !isHiddenAsComplete(task)
+    );
+    return hideGlobalTasks ? mapTasks : appendMissingTasks(mapTasks, taskList.filter(isGlobalTask));
   };
   /**
    * Check if a task is invalid (permanently blocked) for a user
@@ -336,7 +296,7 @@ export function useTaskFiltering() {
       case 'available':
         filtered = filtered.filter((task) => {
           if (isUserTaskInvalid(task.id, userView)) return false;
-          const isUnlocked = progressStore.unlockedTasks?.[task.id]?.[userView] === true;
+          const isUnlocked = isTaskUnlockedFor(task.id, userView);
           const { isCompleted, isFailed } = getUserTaskStatus(task.id, userView);
           return isUnlocked && !isCompleted && !isFailed;
         });
@@ -348,8 +308,8 @@ export function useTaskFiltering() {
         filtered = filtered.filter((task) => {
           if (isUserTaskInvalid(task.id, userView)) return false;
           const { isCompleted, isFailed } = getUserTaskStatus(task.id, userView);
-          const unlockedTasks = progressStore.unlockedTasks?.[task.id];
-          return !isCompleted && !isFailed && unlockedTasks?.[userView] !== true;
+          const isUnlocked = isTaskUnlockedFor(task.id, userView);
+          return !isCompleted && !isFailed && !isUnlocked;
         });
         break;
       case 'completed':
@@ -391,6 +351,33 @@ export function useTaskFiltering() {
     }
     return taskList.filter(taskHasRequiredKeys);
   };
+  const addMapTask = (byMap: Map<string, number[]>, id: string, taskIndex: number): void => {
+    const indexes = byMap.get(id);
+    if (!indexes) byMap.set(id, [taskIndex]);
+    else if (indexes[indexes.length - 1] !== taskIndex) indexes.push(taskIndex);
+  };
+  const indexTasksByObjectiveMap = (tasks: Task[], hideGlobalTasks: boolean) => {
+    const byMap = new Map<string, number[]>();
+    let globalCount = 0;
+    tasks.forEach((task, taskIndex) => {
+      let mayCountAsGlobal = !hideGlobalTasks;
+      let raidRelevant = false;
+      getTaskObjectives(task).forEach((objective) => {
+        if (hasObjectiveMaps(objective)) {
+          mayCountAsGlobal = false;
+          objective.maps.forEach((map) => addMapTask(byMap, map.id, taskIndex));
+        } else if (mayCountAsGlobal && !raidRelevant) {
+          raidRelevant = isRaidRelevantObjective(objective);
+        }
+      });
+      if (mayCountAsGlobal && raidRelevant) globalCount++;
+    });
+    return { byMap, globalCount };
+  };
+  const matchingMapTasks = (byMap: ReadonlyMap<string, number[]>, ids: string[]): number[] =>
+    ids.length === 1
+      ? (byMap.get(ids[0]!) ?? [])
+      : [...new Set(ids.flatMap((id) => byMap.get(id) ?? []))];
   const calculateMapTaskTotals = (
     mergedMaps: MergedMap[],
     tasks: Task[],
@@ -415,29 +402,20 @@ export function useTaskFiltering() {
     );
     const keyFilteredTasks = filterTasksByRequiredKeysSetting(statusFilteredTasks);
     const baseTasks = filterSharedByAllTasks(keyFilteredTasks, activeUserView, secondaryView);
-    let globalTaskCount = 0;
-    if (!hideGlobalTasks) {
-      for (const task of baseTasks) {
-        if (isGlobalTask(task)) globalTaskCount++;
-      }
-    }
+    const { byMap, globalCount } = indexTasksByObjectiveMap(baseTasks, hideGlobalTasks);
     const mapTaskCounts: Record<string, number> = {};
     for (const map of mergedMaps) {
       const mapId = map.id;
       if (!mapId) continue;
       const ids = map.mergedIds || [mapId];
-      let count = globalTaskCount;
-      for (const task of baseTasks) {
-        if (!taskHasMap(task, ids)) continue;
-        if (
-          hideCompletedMapObjectives &&
-          areAllMapObjectivesComplete(task, ids, activeUserView, secondaryView)
-        ) {
-          continue;
-        }
-        count++;
-      }
-      mapTaskCounts[mapId] = count;
+      const matching = matchingMapTasks(byMap, ids);
+      const count = hideCompletedMapObjectives
+        ? matching.filter(
+            (index) =>
+              !areAllMapObjectivesComplete(baseTasks[index]!, ids, activeUserView, secondaryView)
+          ).length
+        : matching.length;
+      mapTaskCounts[mapId] = globalCount + count;
     }
     perfEnd(perfTimer, { mapsWithCounts: Object.keys(mapTaskCounts).length });
     return mapTaskCounts;
@@ -619,6 +597,83 @@ export function useTaskFiltering() {
     const requiredKeysFilteredTasks = filterTasksByRequiredKeysSetting(statusFilteredTasks);
     return filterSharedByAllTasks(requiredKeysFilteredTasks, userView, secondaryView);
   };
+  /** The team-shared filter only runs for the whole team, as in `filterSharedByAllTasks`. */
+  const timedSharedFilter = (
+    taskList: Task[],
+    { userView, secondaryView }: TaskFilterOptions,
+    perfOn: boolean
+  ): [Task[], number] =>
+    preferencesStore.getTaskSharedByAllOnly && isAllUsersView(userView)
+      ? timed(() => filterSharedByAllTasks(taskList, userView, secondaryView), perfOn)
+      : [taskList, 0];
+  /** Runs the list filters in order, timing each stage for the perf log. */
+  const filterVisibleTaskList = (
+    taskList: Task[],
+    options: TaskFilterAndSortOptions,
+    perfOn: boolean
+  ) => {
+    const { primaryView, secondaryView, userView, mapView, traderView, mergedMaps } = options;
+    const [afterType, filterTypeMs] = timed(() => filterTasksByTypeSettings(taskList), perfOn);
+    const viewFilterOptions = {
+      traderIds: options.traderIds,
+      hideMapObjectiveCompleteTasks: preferencesStore.getHideCompletedMapObjectives,
+      userView,
+      secondaryView,
+    };
+    const [afterView, filterViewMs] = timed(
+      () =>
+        filterTasksByView(
+          afterType,
+          primaryView,
+          mapView,
+          traderView,
+          mergedMaps,
+          viewFilterOptions
+        ),
+      perfOn
+    );
+    const [afterStatus, filterStatusMs] = timed(
+      () => filterTasksByStatus(afterView, secondaryView, userView),
+      perfOn
+    );
+    const [afterRequiredKeys, filterRequiredKeysMs] = timed(
+      () => filterTasksByRequiredKeysSetting(afterStatus),
+      perfOn
+    );
+    const [afterShared, sharedFilterMs] = timedSharedFilter(afterRequiredKeys, options, perfOn);
+    const timings = {
+      filterTypeMs,
+      filterViewMs,
+      filterStatusMs,
+      filterRequiredKeysMs,
+      sharedFilterMs,
+    };
+    return { tasks: afterShared, timings };
+  };
+  /** Map views list map-specific tasks before global ones while global tasks are shown. */
+  const shouldPrioritizeMapSpecificTasks = ({ primaryView, mapView }: TaskFilterOptions) =>
+    primaryView === 'maps' && mapView !== 'all' && !preferencesStore.getHideGlobalTasks;
+  /** Sorts the filtered list, then applies the view's status grouping and map ordering. */
+  const arrangeVisibleTasks = (
+    taskList: Task[],
+    options: TaskFilterAndSortOptions,
+    perfOn: boolean
+  ) => {
+    const { primaryView, secondaryView, userView, sortMode, sortDirection } = options;
+    const [sorted, sortMs] = timed(
+      () => sortTasks(taskList, userView, sortMode, sortDirection),
+      perfOn
+    );
+    const shouldGroupTraderByStatus = primaryView === 'traders' && secondaryView === 'all';
+    const [statusGrouped, statusGroupMs] = timed(
+      () => (shouldGroupTraderByStatus ? groupTraderTasksByStatus(sorted, userView) : sorted),
+      perfOn
+    );
+    const tasks = shouldPrioritizeMapSpecificTasks(options)
+      ? reorderMapViewTasks(statusGrouped)
+      : statusGrouped;
+    return { tasks, timings: { sortMs, statusGroupMs } };
+  };
   /**
    * Main function to update visible tasks based on all filters.
    * Uses TaskFilterAndSortOptions parameter object for cleaner API.
@@ -627,16 +682,8 @@ export function useTaskFiltering() {
     options: TaskFilterAndSortOptions,
     tasksLoading: boolean
   ): Promise<void> => {
-    const {
-      primaryView,
-      secondaryView,
-      userView,
-      mapView,
-      traderView,
-      mergedMaps,
-      sortMode,
-      sortDirection,
-    } = options;
+    const { primaryView, secondaryView, userView, mapView, traderView, sortMode, sortDirection } =
+      options;
     const perfTimer = perfStart('[Tasks] updateVisibleTasks', {
       primaryView,
       secondaryView,
@@ -658,76 +705,20 @@ export function useTaskFiltering() {
     }
     reloadingTasks.value = true;
     try {
-      let visibleTaskList = metadataStore.tasks;
-      const tasksIn = visibleTaskList.length;
-      const [afterType, filterTypeMs] = timed(
-        () => filterTasksByTypeSettings(visibleTaskList),
-        perfOn
-      );
-      visibleTaskList = afterType;
-      const viewFilterOptions = {
-        traderIds: options.traderIds,
-        hideMapObjectiveCompleteTasks: preferencesStore.getHideCompletedMapObjectives,
-        userView,
-        secondaryView,
+      const allTasks = metadataStore.tasks;
+      const tasksIn = allTasks.length;
+      const filtered = filterVisibleTaskList(allTasks, options, perfOn);
+      const arranged = arrangeVisibleTasks(filtered.tasks, options, perfOn);
+      visibleTasks.value = arranged.tasks;
+      const timings = {
+        totalMs: elapsedSince(startOverall, perfOn),
+        ...filtered.timings,
+        ...arranged.timings,
       };
-      const [afterView, filterViewMs] = timed(
-        () =>
-          filterTasksByView(
-            visibleTaskList,
-            primaryView,
-            mapView,
-            traderView,
-            mergedMaps,
-            viewFilterOptions
-          ),
-        perfOn
-      );
-      visibleTaskList = afterView;
-      const [afterStatus, filterStatusMs] = timed(
-        () => filterTasksByStatus(visibleTaskList, secondaryView, userView),
-        perfOn
-      );
-      visibleTaskList = afterStatus;
-      const [afterRequiredKeys, filterRequiredKeysMs] = timed(
-        () => filterTasksByRequiredKeysSetting(visibleTaskList),
-        perfOn
-      );
-      visibleTaskList = afterRequiredKeys;
-      let sharedFilterMs = 0;
-      if (preferencesStore.getTaskSharedByAllOnly && isAllUsersView(userView)) {
-        const [afterShared, ms] = timed(
-          () => filterSharedByAllTasks(visibleTaskList, userView, secondaryView),
-          perfOn
-        );
-        visibleTaskList = afterShared;
-        sharedFilterMs = ms;
-      }
-      const [sorted, sortMs] = timed(
-        () => sortTasks(visibleTaskList, userView, sortMode, sortDirection),
-        perfOn
-      );
-      const shouldGroupTraderByStatus = primaryView === 'traders' && secondaryView === 'all';
-      const [statusGrouped, statusGroupMs] = timed(
-        () => (shouldGroupTraderByStatus ? groupTraderTasksByStatus(sorted, userView) : sorted),
-        perfOn
-      );
-      const shouldPrioritizeMapSpecificTasks =
-        primaryView === 'maps' && mapView !== 'all' && !preferencesStore.getHideGlobalTasks;
-      visibleTasks.value = shouldPrioritizeMapSpecificTasks
-        ? reorderMapViewTasks(statusGrouped)
-        : statusGrouped;
       perfEnd(perfTimer, {
         tasksIn,
         tasksOut: visibleTasks.value.length,
-        totalMs: perfOn ? roundMs(perfNow() - startOverall) : undefined,
-        filterTypeMs: perfOn ? roundMs(filterTypeMs) : undefined,
-        filterViewMs: perfOn ? roundMs(filterViewMs) : undefined,
-        filterStatusMs: perfOn ? roundMs(filterStatusMs) : undefined,
-        filterRequiredKeysMs: perfOn ? roundMs(filterRequiredKeysMs) : undefined,
-        sharedFilterMs: perfOn ? roundMs(sharedFilterMs) : undefined,
-        sortMs: perfOn ? roundMs(sortMs) : undefined,
-        statusGroupMs: perfOn ? roundMs(statusGroupMs) : undefined,
+        ...formatStageTimings(timings, perfOn),
       });
     } finally {
       reloadingTasks.value = false;

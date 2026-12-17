@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
-import { RESOURCES } from '@/features/resources/resourceData';
+import { RESOURCES } from '@/utils/resources/resourceData';
 import { assertLinkPreviewMetadata } from '@/utils/prerenderOutput';
 import * as routeSeo from '@/utils/routeSeo';
 import { CLIENT_DOCUMENT_ROUTES, PUBLIC_SEO_ROUTES, createRouteSeoHead } from '@/utils/routeSeo';

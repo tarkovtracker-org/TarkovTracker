@@ -1,4 +1,3 @@
-import { BackupImportError } from '@/utils/backup/errors';
 import {
   MAX_BACKUP_SIZE,
   MAX_RECOVERY_ARCHIVE_SIZE,
@@ -17,7 +16,12 @@ import {
   type SupersededArchiveCopy,
   type ValidatedBackup,
 } from '@/utils/backup/parsing';
-import { backupTokens, readBackupBatch, type BackupToken } from '@/utils/backup/transfer';
+import {
+  BackupImportError,
+  backupTokens,
+  readBackupBatch,
+  type BackupToken,
+} from '@/utils/backup/transfer';
 export type BackupMetadata = Pick<
   ValidatedBackup['export'],
   'exportedAt' | 'appVersion' | 'currentGameMode' | 'gameEdition' | 'tarkovUid'

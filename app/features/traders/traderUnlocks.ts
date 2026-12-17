@@ -2,7 +2,7 @@ import {
   compareRequirement,
   getTaskTraderRequirements,
   normalizeTraderRequirements,
-} from '@/utils/taskRequirements';
+} from '@/utils/tasks/requirements';
 import type {
   HideoutLevel,
   HideoutStation,

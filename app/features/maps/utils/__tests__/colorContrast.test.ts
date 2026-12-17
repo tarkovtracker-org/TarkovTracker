@@ -5,8 +5,8 @@ import {
   LIGHT_GLYPH_INK,
   normalizeHexColor,
   relativeLuminance,
-} from '@/features/maps/utils/colorContrast';
-import { MAP_OBJECTIVE_PALETTES } from '@/features/maps/utils/objectiveColors';
+} from '@/utils/maps/colorContrast';
+import { MAP_OBJECTIVE_PALETTES } from '@/utils/maps/objectiveColors';
 import { MAP_MARKER_COLORS } from '@/utils/theme-colors';
 const contrast = (a: string, b: string) => {
   const [high, low] = [relativeLuminance(a)!, relativeLuminance(b)!].sort((x, y) => y - x);

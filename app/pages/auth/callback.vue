@@ -25,7 +25,7 @@
   import { useSupporterFunnelAnalytics } from '@/composables/useSupporterFunnelAnalytics';
   import { buildDiagnosticReport, getErrorSummary } from '@/utils/errorDiagnostics';
   import { sanitizeInternalRedirect } from '@/utils/redirect';
-  import { SupabaseCallbackPendingError } from '@/utils/supabaseReadiness';
+  import { SupabaseCallbackPendingError } from '@/utils/supabaseAuth';
   const AUTH_CALLBACK_HASH_SETTLE_TIMEOUT_MS = 500;
   const AUTH_SESSION_SETTLE_TIMEOUT_MS = 5000;
   type CallbackResult =

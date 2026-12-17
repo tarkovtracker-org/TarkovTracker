@@ -1,4 +1,4 @@
-import { ensureSupabaseReadyForRoute, handleSupabaseReadinessFailure } from '@/utils/supabaseGuard';
+import { ensureSupabaseReadyForRoute, handleSupabaseReadinessFailure } from '@/utils/supabaseAuth';
 export default defineNuxtRouteMiddleware(async () => {
   const { $supabase } = useNuxtApp();
   const readiness = await ensureSupabaseReadyForRoute($supabase, 'Auth middleware');

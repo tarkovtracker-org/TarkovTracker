@@ -3,18 +3,32 @@
   import { VueFlow, useVueFlow } from '@vue-flow/core';
   import { MiniMap } from '@vue-flow/minimap';
   import { storeToRefs } from 'pinia';
+  import {
+    focusedElementWithin,
+    type PanZoomDirections,
+    useKeyboardPanZoom,
+  } from '@/composables/useKeyboardPanZoom';
   import { useMapResize } from '@/composables/useMapResize';
   import { useRouteSearchQuery } from '@/composables/useRouteSearchQuery';
   import { LG_BREAKPOINT_PX } from '@/composables/useSharedBreakpoints';
-  import { useTaskGraphData } from '@/composables/useTaskGraphData';
+  import { useTaskGraphData } from '@/features/tasks/composables/useTaskGraphData';
+  import { layoutTaskGraph } from '@/features/tasks/taskGraphLayout';
   import TaskGraphNode from '@/features/tasks/TaskGraphNode.vue';
+  import {
+    clampViewportToGraph,
+    coversMostOfGraph,
+    type GraphViewport,
+    hasMeasuredWidth,
+    isMeasuredNode,
+    isSameViewport,
+    nodesBoundingRect,
+    stepGraphViewport,
+  } from '@/features/tasks/taskGraphViewport';
   import { usePreferencesStore } from '@/stores/usePreferences';
-  import { isEditableTarget } from '@/utils/editableTarget';
-  import { normalizeSecondaryView } from '@/utils/taskFilterNormalization';
-  import { layoutTaskGraph } from '@/utils/taskGraphLayout';
   import { TASK_ROUTE_PATHS } from '@/utils/taskRouteView';
-  import type { TaskNodeData, TaskNodeStatus } from '@/composables/useTaskGraphData';
-  import type { Node } from '@vue-flow/core';
+  import { normalizeSecondaryView } from '@/utils/taskTypeFilters';
+  import type { TaskNodeData, TaskNodeStatus } from '@/features/tasks/composables/useTaskGraphData';
+  import type { GraphNode, Node } from '@vue-flow/core';
   import '@vue-flow/core/dist/style.css';
   import '@vue-flow/controls/dist/style.css';
   import '@vue-flow/minimap/dist/style.css';
@@ -72,16 +86,8 @@
   } = useVueFlow('task-graph');
   const isGraphMounted = ref(false);
   const graphSurfaceRef = ref<HTMLElement | null>(null);
-  const pressedGraphKeys = new Set<'up' | 'down' | 'left' | 'right' | 'zoom-in' | 'zoom-out'>();
-  let graphKeyboardFrameId: number | null = null;
-  let graphKeyboardLastTick = 0;
-  const GRAPH_MIN_ZOOM = 0.05;
-  const GRAPH_MAX_ZOOM = 4;
-  const GRAPH_PAN_SPEED = 1000;
-  const GRAPH_ZOOM_SPEED = 1.7;
   const GRAPH_NODE_WIDTH = 180;
   const GRAPH_NODE_HEIGHT = 70;
-  const GRAPH_EDGE_VISIBILITY_PADDING = 24;
   const isApplyingViewportClamp = ref(false);
   const hasNodes = computed(() => visibleNodes.value.length > 0);
   const {
@@ -142,164 +148,44 @@
   const toggleFocusIsolation = () => {
     isFocusChainIsolated.value = !isFocusChainIsolated.value;
   };
-  const normalizeGraphControlKey = (
-    key: string
-  ): 'up' | 'down' | 'left' | 'right' | 'zoom-in' | 'zoom-out' | null => {
-    switch (key.toLowerCase()) {
-      case 'w':
-      case 'arrowup':
-        return 'up';
-      case 's':
-      case 'arrowdown':
-        return 'down';
-      case 'a':
-      case 'arrowleft':
-        return 'left';
-      case 'd':
-      case 'arrowright':
-        return 'right';
-      case 'e':
-        return 'zoom-in';
-      case 'q':
-        return 'zoom-out';
-      default:
-        return null;
-    }
-  };
-  const isGraphKeyboardActive = () => {
-    if (!hasNodes.value || !isLgAndUp.value) return false;
-    const graphSurface = graphSurfaceRef.value;
-    if (!graphSurface) return false;
-    const activeElement = document.activeElement;
-    return activeElement instanceof HTMLElement && graphSurface.contains(activeElement);
-  };
-  const stopGraphKeyboardLoop = (clearKeys = false) => {
-    if (graphKeyboardFrameId !== null) {
-      window.cancelAnimationFrame(graphKeyboardFrameId);
-      graphKeyboardFrameId = null;
-    }
-    graphKeyboardLastTick = 0;
-    if (clearKeys) {
-      pressedGraphKeys.clear();
-    }
-  };
-  const clampValue = (value: number, minValue: number, maxValue: number) =>
-    Math.max(minValue, Math.min(maxValue, value));
-  const clampViewportToVisibleGraph = (transform: { x: number; y: number; zoom: number }) => {
-    const graphBounds = graphLayoutBounds.value;
-    const graphSurface = graphSurfaceRef.value;
-    if (!graphBounds || !graphSurface) return transform;
-    const { height, width } = graphSurface.getBoundingClientRect();
-    if (width <= 0 || height <= 0) return transform;
-    const clampedZoom = clampValue(transform.zoom, GRAPH_MIN_ZOOM, GRAPH_MAX_ZOOM);
-    const minX = GRAPH_EDGE_VISIBILITY_PADDING - graphBounds.maxX * clampedZoom;
-    const maxX = width - GRAPH_EDGE_VISIBILITY_PADDING - graphBounds.minX * clampedZoom;
-    const minY = GRAPH_EDGE_VISIBILITY_PADDING - graphBounds.maxY * clampedZoom;
-    const maxY = height - GRAPH_EDGE_VISIBILITY_PADDING - graphBounds.minY * clampedZoom;
-    const clampedX = minX > maxX ? (minX + maxX) / 2 : clampValue(transform.x, minX, maxX);
-    const clampedY = minY > maxY ? (minY + maxY) / 2 : clampValue(transform.y, minY, maxY);
-    return {
-      x: clampedX,
-      y: clampedY,
-      zoom: clampedZoom,
-    };
-  };
-  const applyGraphKeyboardStep = (elapsedMs: number) => {
-    if (!pressedGraphKeys.size) return;
+  const isGraphKeyboardActive = () =>
+    hasNodes.value && isLgAndUp.value && focusedElementWithin(graphSurfaceRef.value) !== null;
+  const clampViewportToVisibleGraph = (viewport: GraphViewport) =>
+    clampViewportToGraph(viewport, graphLayoutBounds.value, graphSurfaceRef.value);
+  const applyGraphKeyboardStep = (elapsedMs: number, directions: PanZoomDirections) => {
     const graphSurface = graphSurfaceRef.value;
     if (!graphSurface) return;
     const viewport = getViewport();
-    let nextX = viewport.x;
-    let nextY = viewport.y;
-    let nextZoom = viewport.zoom;
-    const panDelta = GRAPH_PAN_SPEED * (elapsedMs / 1000);
-    const zoomDelta = GRAPH_ZOOM_SPEED * (elapsedMs / 1000);
-    const moveUp = pressedGraphKeys.has('up');
-    const moveDown = pressedGraphKeys.has('down');
-    const moveLeft = pressedGraphKeys.has('left');
-    const moveRight = pressedGraphKeys.has('right');
-    const zoomIn = pressedGraphKeys.has('zoom-in');
-    const zoomOut = pressedGraphKeys.has('zoom-out');
-    if (moveUp && !moveDown) nextY += panDelta;
-    if (moveDown && !moveUp) nextY -= panDelta;
-    if (moveLeft && !moveRight) nextX += panDelta;
-    if (moveRight && !moveLeft) nextX -= panDelta;
-    if (zoomIn && !zoomOut) {
-      nextZoom = Math.min(GRAPH_MAX_ZOOM, viewport.zoom * (1 + zoomDelta));
-    } else if (zoomOut && !zoomIn) {
-      nextZoom = Math.max(GRAPH_MIN_ZOOM, viewport.zoom / (1 + zoomDelta));
-    }
-    if (nextZoom !== viewport.zoom) {
-      const { height, width } = graphSurface.getBoundingClientRect();
-      const centerScreenX = width / 2;
-      const centerScreenY = height / 2;
-      const centerFlowX = (centerScreenX - nextX) / viewport.zoom;
-      const centerFlowY = (centerScreenY - nextY) / viewport.zoom;
-      nextX = centerScreenX - centerFlowX * nextZoom;
-      nextY = centerScreenY - centerFlowY * nextZoom;
-    }
-    const clampedViewport = clampViewportToVisibleGraph({ x: nextX, y: nextY, zoom: nextZoom });
-    nextX = clampedViewport.x;
-    nextY = clampedViewport.y;
-    nextZoom = clampedViewport.zoom;
-    if (nextX === viewport.x && nextY === viewport.y && nextZoom === viewport.zoom) return;
-    void setViewport({ x: nextX, y: nextY, zoom: nextZoom });
-  };
-  const runGraphKeyboardLoop = (timestamp: number) => {
-    if (!isGraphKeyboardActive() || !pressedGraphKeys.size) {
-      stopGraphKeyboardLoop(true);
-      return;
-    }
-    const elapsedMs = graphKeyboardLastTick ? Math.min(48, timestamp - graphKeyboardLastTick) : 16;
-    graphKeyboardLastTick = timestamp;
-    applyGraphKeyboardStep(elapsedMs);
-    graphKeyboardFrameId = window.requestAnimationFrame(runGraphKeyboardLoop);
-  };
-  const startGraphKeyboardLoop = () => {
-    if (graphKeyboardFrameId !== null) return;
-    graphKeyboardLastTick = 0;
-    graphKeyboardFrameId = window.requestAnimationFrame(runGraphKeyboardLoop);
+    const nextViewport = clampViewportToVisibleGraph(
+      stepGraphViewport(viewport, directions, { elapsedMs, surface: graphSurface })
+    );
+    if (isSameViewport(nextViewport, viewport)) return;
+    void setViewport(nextViewport);
   };
   const focusGraphSurface = () => {
     graphSurfaceRef.value?.focus({ preventScroll: true });
   };
   const resetGraphViewport = async () => {
-    stopGraphKeyboardLoop(true);
+    graphKeyboard.stop(true);
     if (!isGraphMounted.value || !hasNodes.value) return;
     await nextTick();
     if (!isGraphMounted.value) return;
     await fitView({ duration: 320, interpolate: 'smooth', padding: 0.2 });
   };
-  const onGlobalGraphKeydown = (event: KeyboardEvent) => {
-    if (event.key.toLowerCase() === 'r') {
-      if (event.metaKey || event.ctrlKey || event.altKey) return;
-      if (isEditableTarget(event.target)) return;
-      if (!isGraphKeyboardActive()) return;
-      event.preventDefault();
-      if (event.repeat) return;
-      void resetGraphViewport();
-      return;
-    }
-    const controlKey = normalizeGraphControlKey(event.key);
-    if (!controlKey) return;
-    if (event.metaKey || event.ctrlKey || event.altKey) return;
-    if (isEditableTarget(event.target)) return;
-    if (!isGraphKeyboardActive()) return;
-    event.preventDefault();
-    pressedGraphKeys.add(controlKey);
-    startGraphKeyboardLoop();
-  };
-  const onGlobalGraphKeyup = (event: KeyboardEvent) => {
-    const controlKey = normalizeGraphControlKey(event.key);
-    if (!controlKey) return;
-    pressedGraphKeys.delete(controlKey);
-    if (!pressedGraphKeys.size) {
-      stopGraphKeyboardLoop();
-    }
-  };
-  const onGraphWindowBlur = () => {
-    stopGraphKeyboardLoop(true);
-  };
+  // The graph reads printed keys only; R resets the view.
+  const graphKeyboard = useKeyboardPanZoom({
+    match: 'key',
+    isActive: isGraphKeyboardActive,
+    step: applyGraphKeyboardStep,
+    shortcuts: [
+      {
+        letter: 'r',
+        trigger: () => {
+          void resetGraphViewport();
+        },
+      },
+    ],
+  });
   watch(traderId, () => {
     focusedTaskId.value = null;
     isFocusChainIsolated.value = false;
@@ -310,57 +196,32 @@
     focusedTaskId.value = null;
     isFocusChainIsolated.value = false;
   });
+  const canClampViewport = () =>
+    isGraphMounted.value && hasNodes.value && !isApplyingViewportClamp.value;
+  /** Pulls a viewport that drifted off the graph back into view. */
+  const clampCurrentViewport = () => {
+    if (!canClampViewport()) return;
+    const currentViewport = getViewport();
+    const clampedViewport = clampViewportToVisibleGraph(currentViewport);
+    if (isSameViewport(clampedViewport, currentViewport)) return;
+    isApplyingViewportClamp.value = true;
+    void setViewport(clampedViewport).finally(() => {
+      isApplyingViewportClamp.value = false;
+    });
+  };
   watch(
     () => [flowViewport.value.x, flowViewport.value.y, flowViewport.value.zoom],
-    () => {
-      if (!isGraphMounted.value || !hasNodes.value || isApplyingViewportClamp.value) return;
-      const currentViewport = getViewport();
-      const clampedViewport = clampViewportToVisibleGraph(currentViewport);
-      if (
-        clampedViewport.x === currentViewport.x &&
-        clampedViewport.y === currentViewport.y &&
-        clampedViewport.zoom === currentViewport.zoom
-      ) {
-        return;
-      }
-      isApplyingViewportClamp.value = true;
-      void setViewport(clampedViewport).finally(() => {
-        isApplyingViewportClamp.value = false;
-      });
-    }
+    clampCurrentViewport
   );
-  watch(
-    [graphHeight, graphSignature],
-    () => {
-      if (!isGraphMounted.value || !hasNodes.value || isApplyingViewportClamp.value) return;
-      const currentViewport = getViewport();
-      const clampedViewport = clampViewportToVisibleGraph(currentViewport);
-      if (
-        clampedViewport.x === currentViewport.x &&
-        clampedViewport.y === currentViewport.y &&
-        clampedViewport.zoom === currentViewport.zoom
-      ) {
-        return;
-      }
-      isApplyingViewportClamp.value = true;
-      void setViewport(clampedViewport).finally(() => {
-        isApplyingViewportClamp.value = false;
-      });
-    },
-    { flush: 'post' }
-  );
+  watch([graphHeight, graphSignature], clampCurrentViewport, { flush: 'post' });
   onMounted(() => {
     isGraphMounted.value = true;
-    window.addEventListener('keydown', onGlobalGraphKeydown);
-    window.addEventListener('keyup', onGlobalGraphKeyup);
-    window.addEventListener('blur', onGraphWindowBlur);
+    graphKeyboard.addWindowListeners();
   });
   onBeforeUnmount(() => {
     isGraphMounted.value = false;
-    window.removeEventListener('keydown', onGlobalGraphKeydown);
-    window.removeEventListener('keyup', onGlobalGraphKeyup);
-    window.removeEventListener('blur', onGraphWindowBlur);
-    stopGraphKeyboardLoop(true);
+    graphKeyboard.removeWindowListeners();
+    graphKeyboard.stop(true);
   });
   watch(
     [traderId, graphSignature],
@@ -372,59 +233,56 @@
     },
     { immediate: true }
   );
+  const FOCUS_CHAIN_PADDING = { bottom: '28px', left: '20px', right: '20px', top: '28px' } as const;
+  const fitWholeGraph = () => fitView({ duration: 300, interpolate: 'smooth', padding: 0.2 });
+  const centerOnNode = (node: GraphNode) =>
+    setCenter(
+      node.position.x + node.dimensions.width / 2,
+      node.position.y + node.dimensions.height / 2,
+      { duration: 320, interpolate: 'smooth', zoom: Math.max(getViewport().zoom, 0.85) }
+    );
+  /** Fits the measured chain nodes, or lets Vue Flow measure the chain when none are measured. */
+  const fitFocusChain = (chainIds: string[], chainNodes: GraphNode[]) => {
+    if (!chainNodes.length) {
+      return fitView({
+        duration: 380,
+        interpolate: 'smooth',
+        nodes: chainIds,
+        padding: FOCUS_CHAIN_PADDING,
+      });
+    }
+    return fitBounds(nodesBoundingRect(chainNodes), {
+      duration: 380,
+      interpolate: 'smooth',
+      padding: FOCUS_CHAIN_PADDING,
+    });
+  };
+  /** A chain spanning most of the graph centers on its focused task; others are fitted whole. */
+  const frameFocusChain = (
+    chainIds: string[],
+    chainNodes: GraphNode[],
+    focusedNode: GraphNode | undefined
+  ) => {
+    const centersOnTask = coversMostOfGraph(chainIds.length, rawNodes.value.length);
+    if (centersOnTask && hasMeasuredWidth(focusedNode)) return centerOnNode(focusedNode);
+    return fitFocusChain(chainIds, chainNodes);
+  };
+  const focusOnChain = (focusedId: string) => {
+    const chainIds = focusChainNodeIds.value;
+    if (!chainIds.length) return;
+    const chainNodes = chainIds.map((nodeId) => findNode(nodeId)).filter(isMeasuredNode);
+    const focusedNode = chainNodes.find((node) => node.id === focusedId) ?? findNode(focusedId);
+    return frameFocusChain(chainIds, chainNodes, focusedNode);
+  };
+  const frameFocusTarget = (focusedId: string | null) =>
+    focusedId ? focusOnChain(focusedId) : fitWholeGraph();
   watch(
     [focusedTaskId, isFocusChainIsolated],
     async ([nextFocusedId]) => {
       if (!isGraphMounted.value || !hasNodes.value) return;
       await nextTick();
       if (!isGraphMounted.value) return;
-      if (!nextFocusedId) {
-        await fitView({ duration: 300, interpolate: 'smooth', padding: 0.2 });
-        return;
-      }
-      if (!focusChainNodeIds.value.length) return;
-      const focusPadding = { bottom: '28px', left: '20px', right: '20px', top: '28px' } as const;
-      const focusRatio = focusChainNodeIds.value.length / Math.max(rawNodes.value.length, 1);
-      const chainNodes = focusChainNodeIds.value
-        .map((nodeId) => findNode(nodeId))
-        .filter(
-          (node): node is NonNullable<typeof node> =>
-            !!node && node.dimensions.width > 0 && node.dimensions.height > 0
-        );
-      const focusedNode =
-        chainNodes.find((node) => node.id === nextFocusedId) ?? findNode(nextFocusedId);
-      if (focusRatio >= 0.7 && focusedNode && focusedNode.dimensions.width > 0) {
-        const focusedCenterX = focusedNode.position.x + focusedNode.dimensions.width / 2;
-        const focusedCenterY = focusedNode.position.y + focusedNode.dimensions.height / 2;
-        const targetZoom = Math.max(getViewport().zoom, 0.85);
-        await setCenter(focusedCenterX, focusedCenterY, {
-          duration: 320,
-          interpolate: 'smooth',
-          zoom: targetZoom,
-        });
-        return;
-      }
-      if (!chainNodes.length) {
-        await fitView({
-          duration: 380,
-          interpolate: 'smooth',
-          nodes: focusChainNodeIds.value,
-          padding: focusPadding,
-        });
-        return;
-      }
-      const minX = Math.min(...chainNodes.map((node) => node.position.x));
-      const minY = Math.min(...chainNodes.map((node) => node.position.y));
-      const maxX = Math.max(...chainNodes.map((node) => node.position.x + node.dimensions.width));
-      const maxY = Math.max(...chainNodes.map((node) => node.position.y + node.dimensions.height));
-      await fitBounds(
-        { height: maxY - minY, width: maxX - minX, x: minX, y: minY },
-        {
-          duration: 380,
-          interpolate: 'smooth',
-          padding: focusPadding,
-        }
-      );
+      await frameFocusTarget(nextFocusedId);
     },
     { flush: 'post' }
   );

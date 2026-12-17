@@ -38,11 +38,12 @@
 </template>
 <script setup lang="ts">
   import { useEventListener } from '@vueuse/core';
+  import { writeToClipboard } from '@/composables/useCopyToClipboard';
   import { useRaidServerEndpoint } from '@/composables/useRaidServerEndpoint';
+  import { loadRaidServerRegionIndex } from '@/features/maps/utils/eftRaidServerRegion';
   import { useEftLogLiveSyncStore } from '@/stores/useEftLogLiveSyncStore';
   import { usePreferencesStore } from '@/stores/usePreferences';
-  import { parseRaidIpv4 } from '@/utils/eftRaidServerEvidence';
-  import { loadRaidServerRegionIndex } from '@/utils/eftRaidServerRegion';
+  import { parseRaidIpv4 } from '@/utils/eft-logs/raid';
   import { TASK_ROUTE_PATHS } from '@/utils/taskRouteView';
   const route = useRoute();
   const liveSync = useEftLogLiveSyncStore();
@@ -140,11 +141,8 @@
   async function copyEndpoint() {
     const current = endpoint.value;
     if (!current) return;
-    try {
-      await navigator.clipboard.writeText(formattedEndpoint.value);
-      if (current === endpoint.value) copyStatus.value = 'maps.raid_server.copied';
-    } catch {
-      if (current === endpoint.value) copyStatus.value = 'maps.raid_server.copy_failed';
-    }
+    const copied = await writeToClipboard(formattedEndpoint.value, { fallback: false });
+    if (current === endpoint.value)
+      copyStatus.value = copied ? 'maps.raid_server.copied' : 'maps.raid_server.copy_failed';
   }
 </script>

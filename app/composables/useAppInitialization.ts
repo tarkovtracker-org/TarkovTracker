@@ -21,7 +21,7 @@ import {
   useTarkovStore,
 } from '@/stores/useTarkov';
 import { logger } from '@/utils/logger';
-import { isProgressPayloadTooLarge } from '@/utils/progressPayload';
+import { isProgressPayloadTooLarge } from '@/utils/progressPayloadDiagnostics';
 interface AccountActivityResponse {
   recorded: boolean;
 }
@@ -268,21 +268,28 @@ export function useAppInitialization() {
     supporter.reset();
     if (!loggedIn) activityLogStore.migrateLegacyManualEntries();
   };
-  const isCurrentSupporterRequest = (expectedUserId?: string, expectedToken?: number) =>
+  // True while a step still targets the signed-in user and the latest auth change. Unlike
+  // isStaleInitialization, disposal is ignored and a missing expected user matches anyone.
+  const isCurrentSessionRequest = (expectedUserId?: string, expectedToken?: number) =>
     (!expectedUserId || getAuthenticatedUserId() === expectedUserId) &&
     (expectedToken === undefined || expectedToken === authChangeToken);
+  /** The signed-in user a not-yet-done initialization step may run for, or null. */
+  const userForPendingStep = (done: boolean, expectedUserId?: string, expectedToken?: number) =>
+    !done && isCurrentSessionRequest(expectedUserId, expectedToken)
+      ? getAuthenticatedUserId()
+      : null;
   const loadSupporterStatusIfNeeded = async (expectedUserId?: string, expectedToken?: number) => {
     const authenticatedUserId = getAuthenticatedUserId();
-    if (!isCurrentSupporterRequest(expectedUserId, expectedToken)) return;
+    if (!isCurrentSessionRequest(expectedUserId, expectedToken)) return;
     if (!authenticatedUserId) return;
     if (supporterLoadedForUserId === authenticatedUserId) return;
     try {
       let loaded = await supporter.subscribe(authenticatedUserId);
-      if (!isCurrentSupporterRequest(expectedUserId, expectedToken)) return;
+      if (!isCurrentSessionRequest(expectedUserId, expectedToken)) return;
       // An unclean channel leave can decline the subscription before any status
       // request runs. Supporter status remains available over the normal read.
       if (!loaded) loaded = await supporter.fetchStatus(authenticatedUserId);
-      if (!isCurrentSupporterRequest(expectedUserId, expectedToken)) return;
+      if (!isCurrentSessionRequest(expectedUserId, expectedToken)) return;
       if (loaded) supporterLoadedForUserId = authenticatedUserId;
     } catch (error) {
       logger.error('[useAppInitialization] Failed to load supporter status:', error);
@@ -352,47 +359,47 @@ export function useAppInitialization() {
     if (import.meta.client)
       document.removeEventListener('visibilitychange', recordForegroundActivity);
   });
+  /** A sync started for the current session clears the failure state of earlier attempts. */
+  const finishSyncStart = (isCurrent: () => boolean) => {
+    // The replacement session owns syncStarted; stale completions must not clear it.
+    if (!isCurrent()) return;
+    activityLogStore.migrateLegacyManualEntries();
+    payloadFailureReported = false;
+    cancelSyncRetry();
+    cancelProgressRecovery();
+    syncRetryAttempts = 0;
+    return true;
+  };
+  const failSyncStart = (error: unknown, expectedUserId?: string, expectedToken?: number) => {
+    // Cancel silently rather than reporting failure or resetting a newer session.
+    if (isStaleInitialization(expectedUserId, expectedToken)) return;
+    syncStarted = false;
+    logger.error('[useAppInitialization] Error initializing Supabase sync:', error);
+    handleSyncFailure(error, expectedUserId, expectedToken);
+  };
   const startSyncIfNeeded = async (expectedUserId?: string, expectedToken?: number) => {
-    const authenticatedUserId = getAuthenticatedUserId();
-    if (expectedUserId && authenticatedUserId !== expectedUserId) return;
-    if (expectedToken !== undefined && expectedToken !== authChangeToken) return;
-    if (!authenticatedUserId || syncStarted) return;
+    const authenticatedUserId = userForPendingStep(syncStarted, expectedUserId, expectedToken);
+    if (!authenticatedUserId) return;
     syncStarted = true;
+    const isCurrent = () => !isStaleInitialization(expectedUserId, expectedToken);
     try {
-      await initializeProgressAuthority(
-        authenticatedUserId,
-        false,
-        () => !isStaleInitialization(expectedUserId, expectedToken)
-      );
-      if (isStaleInitialization(expectedUserId, expectedToken)) return;
+      await initializeProgressAuthority(authenticatedUserId, false, isCurrent);
+      if (!isCurrent()) return;
       await initializeTarkovSync();
-      // The replacement session owns syncStarted; stale completions must not clear it.
-      if (isStaleInitialization(expectedUserId, expectedToken)) return;
-      activityLogStore.migrateLegacyManualEntries();
-      payloadFailureReported = false;
-      cancelSyncRetry();
-      cancelProgressRecovery();
-      syncRetryAttempts = 0;
-      return true;
+      return finishSyncStart(isCurrent);
     } catch (error) {
-      // Cancel silently rather than reporting failure or resetting a newer session.
-      if (isStaleInitialization(expectedUserId, expectedToken)) return;
-      syncStarted = false;
-      logger.error('[useAppInitialization] Error initializing Supabase sync:', error);
-      handleSyncFailure(error, expectedUserId, expectedToken);
+      failSyncStart(error, expectedUserId, expectedToken);
     }
   };
+  /** A migration that finished for a superseded session must not block the next one. */
+  const markMigrationAttempted = (expectedUserId?: string, expectedToken?: number) => {
+    if (isCurrentSessionRequest(expectedUserId, expectedToken)) migrationAttempted = true;
+  };
   const runMigrationIfNeeded = async (expectedUserId?: string, expectedToken?: number) => {
-    const authenticatedUserId = getAuthenticatedUserId();
-    if (expectedUserId && authenticatedUserId !== expectedUserId) return;
-    if (expectedToken !== undefined && expectedToken !== authChangeToken) return;
-    if (!authenticatedUserId || migrationAttempted) return;
+    if (!userForPendingStep(migrationAttempted, expectedUserId, expectedToken)) return;
     try {
-      const store = useTarkovStore();
-      await store.migrateDataIfNeeded?.();
-      if (expectedUserId && getAuthenticatedUserId() !== expectedUserId) return;
-      if (expectedToken !== undefined && expectedToken !== authChangeToken) return;
-      migrationAttempted = true;
+      await useTarkovStore().migrateDataIfNeeded?.();
+      markMigrationAttempted(expectedUserId, expectedToken);
     } catch (error) {
       migrationAttempted = false;
       logger.error('[useAppInitialization] Error running data migration:', error);

@@ -1,16 +1,14 @@
 <script setup lang="ts">
+  import {
+    resolveAuditAdminName,
+    resolveAuditLogFetchFailure,
+  } from '@/features/admin/adminAuditRecords';
   import { useSystemStoreWithSupabase } from '@/stores/useSystemStore';
+  import type { AuditLogEntry, AuditLogFetchFailure } from '@/features/admin/adminAuditRecords';
+  import type { PostgrestError } from '@supabase/supabase-js';
   const { $supabase } = useNuxtApp();
   const { systemStore, hasInitiallyLoaded } = useSystemStoreWithSupabase();
   const { locale, t } = useI18n({ useScope: 'global' });
-  interface AuditLogEntry {
-    id: string;
-    admin_user_id: string;
-    action: string;
-    details: Record<string, unknown> | null;
-    ip_address: string | null;
-    created_at: string;
-  }
   const logs = ref<AuditLogEntry[]>([]);
   const isLoading = ref(true);
   const error = ref<string | null>(null);
@@ -39,63 +37,60 @@
       }, timeoutMs);
     });
   };
-  const fetchLogs = async () => {
-    isLoading.value = true;
-    error.value = null;
-    errorDescription.value = null;
-    // Defensive check: Ensure user is logged in
-    if (!$supabase.user.loggedIn) {
-      error.value = t('admin.audit_log_login_required');
-      isLoading.value = false;
+  const stopWithError = (messageKey: string) => {
+    error.value = t(messageKey);
+    isLoading.value = false;
+  };
+  const showFetchFailure = ({ errorKey, descriptionKey }: AuditLogFetchFailure) => {
+    error.value = t(errorKey);
+    if (descriptionKey) errorDescription.value = t(descriptionKey);
+  };
+  const applyFetchResult = (result: {
+    data: AuditLogEntry[] | null;
+    error: PostgrestError | null;
+  }) => {
+    if (!result.error) {
+      logs.value = result.data || [];
       return;
     }
-    // Wait for system store to load and verify admin status
-    const loaded = await waitForSystemLoad();
-    if (!loaded || !systemStore.isAdmin) {
-      error.value = t('admin.audit_log_admin_required');
-      isLoading.value = false;
-      return;
-    }
+    const failure = resolveAuditLogFetchFailure(result.error.code);
+    if (!failure) throw result.error;
+    showFetchFailure(failure);
+  };
+  const loadLogs = async () => {
     try {
-      const { data, error: fetchError } = await $supabase.client
-        .from('admin_audit_log')
-        .select('*')
-        .order('created_at', { ascending: false })
-        .limit(50);
-      if (fetchError) {
-        if (fetchError.code === '42P01') {
-          error.value = t('admin.audit_log_table_not_found');
-          errorDescription.value = t('admin.audit_log_table_not_found_description');
-          return;
-        }
-        if (fetchError.code === '42501') {
-          error.value = t('admin.audit_log_admin_required');
-          return;
-        }
-        throw fetchError;
-      }
-      const entries = data || [];
-      logs.value = entries;
+      applyFetchResult(
+        await $supabase.client
+          .from('admin_audit_log')
+          .select('*')
+          .order('created_at', { ascending: false })
+          .limit(50)
+      );
     } catch (e) {
       error.value = e instanceof Error ? e.message : t('admin.audit_log_fetch_failed');
     } finally {
       isLoading.value = false;
     }
   };
-  const getAdminDisplay = (log: AuditLogEntry) => {
-    const adminId = log.admin_user_id;
-    // For the current user, show their display name or email
-    if (adminId === $supabase.user.id) {
-      return $supabase.user.displayName || $supabase.user.email || adminId;
+  const fetchLogs = async () => {
+    isLoading.value = true;
+    error.value = null;
+    errorDescription.value = null;
+    // Defensive check: Ensure user is logged in
+    if (!$supabase.user.loggedIn) {
+      stopWithError('admin.audit_log_login_required');
+      return;
     }
-    const details = log.details;
-    const adminDisplayName =
-      details && typeof details.adminDisplayName === 'string' ? details.adminDisplayName : null;
-    const adminEmail =
-      details && typeof details.adminEmail === 'string' ? details.adminEmail : null;
-    // For other admins, prefer stored display name/email if available
-    return adminDisplayName || adminEmail || adminId;
+    // Wait for system store to load and verify admin status
+    const loaded = await waitForSystemLoad();
+    if (!loaded || !systemStore.isAdmin) {
+      stopWithError('admin.audit_log_admin_required');
+      return;
+    }
+    await loadLogs();
   };
+  // Shows the current user's profile name, otherwise the name recorded with the entry.
+  const getAdminDisplay = (log: AuditLogEntry) => resolveAuditAdminName(log, $supabase.user);
   const formatDate = (timestamp: string) => {
     return new Date(timestamp).toLocaleString(locale.value, {
       year: 'numeric',

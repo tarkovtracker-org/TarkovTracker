@@ -1,6 +1,7 @@
 import { useMetadataStore } from '@/stores/useMetadata';
 import { usePreferencesStore } from '@/stores/usePreferences';
 import { logger } from '@/utils/logger';
+import { getObjectiveMapId } from '@/utils/maps/mapLocations';
 export type LeafletMapRef = {
   activateObjectivePopup: (id: string) => boolean;
   closeActivePopup: () => void;
@@ -37,21 +38,7 @@ export function useMapObjectivePopup({
   };
   const findObjectiveMapId = (objectiveId: string): string | null => {
     const objective = metadataStore.objectives.find((o) => o.id === objectiveId);
-    if (!objective) return null;
-    const taskId = objective.taskId;
-    if (!taskId) return null;
-    if (objective.zones?.length) {
-      const zoneMapId = objective.zones[0]?.map?.id;
-      if (zoneMapId) return zoneMapId;
-    }
-    if (objective.possibleLocations?.length) {
-      const locMapId = objective.possibleLocations[0]?.map?.id;
-      if (locMapId) return locMapId;
-    }
-    const objectiveMapsForTask = metadataStore.objectiveMaps?.[taskId] ?? [];
-    const mapInfo = objectiveMapsForTask.find((m) => m.objectiveID === objectiveId);
-    if (mapInfo?.mapID) return mapInfo.mapID;
-    return null;
+    return objective ? getObjectiveMapId(objective, metadataStore.objectiveMaps) : null;
   };
   const activateObjectivePopupWithRetry = (objectiveId: string) => {
     clearPopupActivateTimers();
@@ -79,43 +66,52 @@ export function useMapObjectivePopup({
     }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
-  const jumpToMapObjective = async (objectiveId: string) => {
-    const requestId = (mapJumpRequestId += 1);
-    if (jumpToMapTimeoutId) {
-      clearTimeout(jumpToMapTimeoutId);
-      jumpToMapTimeoutId = null;
-    }
+  const isCurrentJump = (requestId: number): boolean =>
+    isMounted.value && requestId === mapJumpRequestId;
+  const clearJumpTimeout = () => {
+    if (!jumpToMapTimeoutId) return;
+    clearTimeout(jumpToMapTimeoutId);
+    jumpToMapTimeoutId = null;
+  };
+  /** The objective's map when another map is on screen. */
+  const findMapToShow = (objectiveId: string): string | null => {
     const targetMapId = findObjectiveMapId(objectiveId);
-    const currentMapId = preferencesStore.getTaskMapView;
-    if (targetMapId && targetMapId !== currentMapId) {
-      preferencesStore.setTaskMapView(targetMapId);
-      await nextTick();
-      if (!isMounted.value || requestId !== mapJumpRequestId) return;
-      await new Promise((resolve) => {
-        setTimeout(resolve, MAP_POPUP_POST_RERENDER_DELAY);
-      });
-      if (!isMounted.value || requestId !== mapJumpRequestId) return;
-    }
-    const isNearTop = window.scrollY < NEAR_TOP_SCROLL_THRESHOLD;
-    if (!isNearTop) {
-      scrollToMap();
-    }
-    if (isNearTop) {
+    return targetMapId && targetMapId !== preferencesStore.getTaskMapView ? targetMapId : null;
+  };
+  /** Show the map and give it time to render, unless a newer jump or unmount takes over. */
+  const showTaskMap = async (mapId: string, requestId: number): Promise<void> => {
+    preferencesStore.setTaskMapView(mapId);
+    await nextTick();
+    if (!isCurrentJump(requestId)) return;
+    await new Promise((resolve) => {
+      setTimeout(resolve, MAP_POPUP_POST_RERENDER_DELAY);
+    });
+  };
+  /** Open the popup now when the map is in view, otherwise after scrolling to it. */
+  const openObjectivePopup = (objectiveId: string, requestId: number) => {
+    if (window.scrollY < NEAR_TOP_SCROLL_THRESHOLD) {
       activateObjectivePopupWithRetry(objectiveId);
       return;
     }
+    scrollToMap();
     jumpToMapTimeoutId = setTimeout(() => {
       jumpToMapTimeoutId = null;
-      if (!isMounted.value || requestId !== mapJumpRequestId) return;
-      activateObjectivePopupWithRetry(objectiveId);
+      if (isCurrentJump(requestId)) activateObjectivePopupWithRetry(objectiveId);
     }, SCROLL_TO_MAP_POPUP_DELAY);
+  };
+  const jumpToMapObjective = async (objectiveId: string) => {
+    const requestId = (mapJumpRequestId += 1);
+    clearJumpTimeout();
+    const mapId = findMapToShow(objectiveId);
+    if (mapId) {
+      await showTaskMap(mapId, requestId);
+      if (!isCurrentJump(requestId)) return;
+    }
+    openObjectivePopup(objectiveId, requestId);
   };
   const cleanup = () => {
     isMounted.value = false;
-    if (jumpToMapTimeoutId) {
-      clearTimeout(jumpToMapTimeoutId);
-      jumpToMapTimeoutId = null;
-    }
+    clearJumpTimeout();
     clearPopupActivateTimers();
   };
   onUnmounted(() => {

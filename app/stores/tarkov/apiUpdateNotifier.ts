@@ -23,6 +23,14 @@ const FALLBACK_TOAST_COPY: Record<string, string> = {
   'toast.api_updated.state.uncompleted': 'uncompleted',
   'toast.api_updated.description_fallback': 'Your progress was updated via API.',
 };
+/** Offline copy for the parameterized "+N more" suffix; null without a numeric count. */
+const fallbackMoreCopy = (params?: Record<string, unknown>): string | null =>
+  typeof params?.count === 'number' ? `, +${params.count} more` : null;
+/** English toast copy used when Nuxt i18n is unavailable; unknown keys are returned as-is. */
+export const translateFallbackToastCopy: ToastTranslate = (key, params) => {
+  const more = key === 'toast.api_updated.more' ? fallbackMoreCopy(params) : null;
+  return more ?? FALLBACK_TOAST_COPY[key] ?? key;
+};
 const getToastTranslator = (): ToastTranslate => {
   try {
     const { $i18n } = useNuxtApp();
@@ -32,12 +40,7 @@ const getToastTranslator = (): ToastTranslate => {
   } catch (e) {
     logger.warn('[TarkovStore] Could not resolve i18n translator for API update toast:', e);
   }
-  return (key: string, params?: Record<string, unknown>) => {
-    if (key === 'toast.api_updated.more' && typeof params?.count === 'number') {
-      return `, +${params.count} more`;
-    }
-    return FALLBACK_TOAST_COPY[key] ?? key;
-  };
+  return translateFallbackToastCopy;
 };
 const formatApiUpdateDescription = (
   updates: ApiTaskUpdate[],

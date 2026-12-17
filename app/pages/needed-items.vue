@@ -116,14 +116,14 @@
   import { usePageHelpState } from '@/composables/usePageHelpState';
   import { useProductAnalytics } from '@/composables/useProductAnalytics';
   import { useRouteSearchQuery } from '@/composables/useRouteSearchQuery';
+  import NeededItemsFilterBar from '@/features/neededitems/NeededItemsFilterBar.vue';
+  import NeededItemsResults from '@/features/neededitems/NeededItemsResults.vue';
+  import { logger } from '@/utils/logger';
   import {
     INFINITE_SCROLL_BATCH_SIZE,
     INFINITE_SCROLL_MARGIN,
     INITIAL_RENDER_COUNT,
-  } from '@/features/neededitems/neededitems-constants';
-  import NeededItemsFilterBar from '@/features/neededitems/NeededItemsFilterBar.vue';
-  import NeededItemsResults from '@/features/neededitems/NeededItemsResults.vue';
-  import { logger } from '@/utils/logger';
+  } from '@/utils/neededItems/neededitems-constants';
   import { perfNow, roundPerfMs } from '@/utils/perf';
   const { t } = useI18n({ useScope: 'global' });
   const stashScan = ref<'screenshot' | 'window'>();
@@ -162,6 +162,11 @@
     logger.info(`[NeededItemsPerf] ${event}`, payload);
   };
   const perfSessionStartedAt = ref<number | null>(null);
+  // Null while no perf session started, i.e. the page mounted without the perf flag.
+  const perfSessionElapsedMs = () => {
+    const startedAt = perfSessionStartedAt.value;
+    return startedAt === null ? null : roundPerfMs(perfNow() - startedAt);
+  };
   const hasUserScrolled = ref(false);
   const canPageScroll = ref(false);
   const updatePageScrollState = () => {
@@ -340,9 +345,8 @@
   );
   watch(itemsReady, (ready, wasReady) => {
     if (!perfDebug.value || !ready || wasReady) return;
-    const startedAt = perfSessionStartedAt.value;
     logPerf('items-ready', {
-      elapsedMs: startedAt === null ? null : roundPerfMs(perfNow() - startedAt),
+      elapsedMs: perfSessionElapsedMs(),
       filteredItems: filteredItems.value.length,
       groupedItems: groupedItems.value.length,
       totalItems: displayItems.value.length,

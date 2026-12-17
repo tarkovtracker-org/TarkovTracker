@@ -130,7 +130,7 @@
   </div>
 </template>
 <script setup lang="ts">
-  import type { EftLogsImportPreviewData } from '@/composables/useEftLogsImport';
+  import type { EftLogsImportPreviewData } from '@/features/settings/useEftLogsImport';
   const props = defineProps<{
     preview: EftLogsImportPreviewData;
     completedCount: number;

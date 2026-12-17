@@ -8,15 +8,15 @@ import {
   type OverlaySourceOptions,
   type OverlayMeta,
 } from '@/server/overlay/source';
-import { normalizeOtherRequirements } from '@/utils/taskOtherRequirements';
 import {
+  normalizeOtherRequirements,
   hasDeclaredPrestigeLevel,
   isDeclaredGate,
   isValidTraderLevel,
   normalizeTraderReference,
   normalizeTraderRequirements,
   resolveRequiredPrestige,
-} from '@/utils/taskRequirements';
+} from '@/utils/tasks/requirements';
 import { deepMerge, isPlainObject } from './deepMerge';
 import { createLogger } from './logger';
 import { addFallbackCrafts, addFallbackItems } from './overlayAdditions';

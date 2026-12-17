@@ -112,6 +112,9 @@
       : [1, 2, 3, 4]
   );
   const feedbackId = useId();
+  // Quest rewards keep adding standing past max loyalty (about 24 at most today). Larger input is a
+  // typo, and values from 1e21 up would render in exponent notation the parser cannot read back.
+  const MAX_REPUTATION = 1000;
   const pending = ref<number | null>(null);
   const tier = computed(() => props.trader.levels?.find((entry) => entry.level === pending.value));
   const minimum = computed(() => traderReputationMinimum(props.trader, pending.value ?? 1));
@@ -206,8 +209,8 @@
     const normalized = text.trim().replace(',', '.');
     if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(normalized)) return null;
     const value = Number(normalized);
-    if (!Number.isFinite(value)) return null;
-    return Number(Math.max(-10, Math.min(10, value)).toFixed(2));
+    if (!Number.isFinite(value) || value > MAX_REPUTATION) return null;
+    return Number(Math.max(-10, value).toFixed(2));
   }
   function commitReputation() {
     const base = draftBase.value;

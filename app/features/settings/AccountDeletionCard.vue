@@ -1,4 +1,13 @@
 <script setup lang="ts">
+  import { writeToClipboard } from '@/composables/useCopyToClipboard';
+  import {
+    ACCOUNT_DELETION_FALLBACK_ERROR,
+    formatAccountField,
+    getCopyAccountIdState,
+    getRevealToggle,
+    listAuthProviderBadges,
+    resolveAccountDeletionFailure,
+  } from '@/features/settings/accountDeletion';
   import {
     recordDeviceDataRemovalOutcome,
     removeAccountDeviceData,
@@ -6,8 +15,8 @@
   } from '@/stores/tarkov/deviceData';
   import { resetTarkovSync } from '@/stores/useTarkov';
   import { logger } from '@/utils/logger';
-  import { refreshSupabaseSession } from '@/utils/supabaseAuth';
-  import { isSupabaseSessionChangedError } from '@/utils/supabaseAuthFence';
+  import { refreshSupabaseSession, isSupabaseSessionChangedError } from '@/utils/supabaseAuth';
+  import type { AuthError, Session } from '@supabase/supabase-js';
   defineOptions({
     inheritAttrs: false,
   });
@@ -29,11 +38,6 @@
   const deletionDisabled = computed(() =>
     [!canDelete.value, isDeleting.value, requiresRecentLogin.value].some(Boolean)
   );
-  const deletionErrorKeys = new Map<unknown, string>([
-    ['account_deletion_subscription_active', 'settings.account_data.subscription_active'],
-    ['account_deletion_billing_unavailable', 'settings.account_data.billing_unavailable'],
-    ['account_deletion_recent_login_required', 'settings.account_data.recent_login_required'],
-  ]);
   const clearDeletionConfirmation = (): void => {
     showConfirmationDialog.value = false;
     confirmationOwner.value = null;
@@ -56,10 +60,14 @@
     if (!ownsDeletionSession(owner, revision))
       throw new Error(t('settings.account_data.session_changed'));
   };
-  const assertRefreshedDeletionOwner = (
-    session: NonNullable<Awaited<ReturnType<typeof refreshSupabaseSession>>>,
-    owner: string | null
-  ): void => {
+  type RefreshedSession = NonNullable<Awaited<ReturnType<typeof refreshSupabaseSession>>>;
+  type AccountDeletionResponse = {
+    success?: boolean;
+    cleanupScheduled?: boolean;
+    message?: string;
+  };
+  type AccountDeletionResult = { data: AccountDeletionResponse | null; error: unknown };
+  const assertRefreshedDeletionOwner = (session: RefreshedSession, owner: string | null): void => {
     if (session.user.id !== owner) throw new Error(t('settings.account_data.session_changed'));
   };
   const canResetDeletedSession = (owner: string, revision: number): boolean =>
@@ -76,88 +84,25 @@
   const attrs = useAttrs();
   type CssClassValue = string | string[] | Record<string, boolean> | undefined;
   const rootClass = computed<CssClassValue>(() => attrs.class as CssClassValue);
-  const maskedUsername = computed(() => {
-    const username = $supabase?.user?.username;
-    if (!username) return 'N/A';
-    if (showUsername.value) return username;
-    if (username.length <= 3) return '***';
-    return username.slice(0, 2) + '***';
-  });
-  const maskedEmail = computed(() => {
-    const email = $supabase?.user?.email;
-    if (!email) return 'N/A';
-    if (showEmail.value) return email;
-    const atIndex = email.indexOf('@');
-    if (atIndex <= 0) return '***';
-    const localPart = email.slice(0, atIndex);
-    const domain = email.slice(atIndex);
-    const visibleChars = Math.min(2, localPart.length);
-    return localPart.slice(0, visibleChars) + '***' + domain;
-  });
-  const maskedAccountId = computed(() => {
-    const id = $supabase?.user?.id;
-    if (!id) return 'N/A';
-    if (showAccountId.value) return id;
-    if (id.length <= 4) return '***';
-    return '***' + id.slice(-4);
-  });
+  const maskedUsername = computed(() =>
+    formatAccountField('username', $supabase?.user?.username, showUsername.value)
+  );
+  const maskedEmail = computed(() =>
+    formatAccountField('email', $supabase?.user?.email, showEmail.value)
+  );
+  const maskedAccountId = computed(() =>
+    formatAccountField('accountId', $supabase?.user?.id, showAccountId.value)
+  );
+  const usernameToggle = computed(() => getRevealToggle('username', showUsername.value));
+  const emailToggle = computed(() => getRevealToggle('email', showEmail.value));
+  const accountIdToggle = computed(() => getRevealToggle('accountId', showAccountId.value));
+  const copyAccountIdState = computed(() => getCopyAccountIdState(accountIdCopied.value));
   const isLoggedIn = computed(() => {
     return Boolean($supabase?.user?.loggedIn);
   });
-  type AuthProvider = 'discord' | 'twitch' | 'google' | 'github';
-  interface UserWithProviders {
-    providers?: string[] | null;
-    provider?: string | null;
-  }
-  const providers = computed<AuthProvider[]>(() => {
-    if (!$supabase?.user) return [];
-    const user = $supabase.user as UserWithProviders;
-    const providersList = user.providers || [];
-    if (providersList.length > 0) {
-      return providersList.filter(
-        (p: string): p is AuthProvider =>
-          p === 'discord' || p === 'twitch' || p === 'google' || p === 'github'
-      );
-    }
-    const providerValue = user.provider;
-    if (
-      providerValue === 'discord' ||
-      providerValue === 'twitch' ||
-      providerValue === 'google' ||
-      providerValue === 'github'
-    ) {
-      return [providerValue];
-    }
-    return [];
-  });
-  const getProviderIcon = (provider: AuthProvider) => {
-    if (provider === 'discord') return 'i-mdi-discord';
-    if (provider === 'twitch') return 'i-mdi-twitch';
-    if (provider === 'google') return 'i-mdi-google';
-    if (provider === 'github') return 'i-mdi-github';
-    return 'i-mdi-account';
-  };
-  const PROVIDER_BADGE_CLASSES: Record<AuthProvider, string> = {
-    google: 'ring-surface-600 text-surface-900 ring-1 light:text-black',
-    github: 'ring-surface-600 text-white ring-1',
-    discord: 'text-white ring-1 ring-white/10',
-    twitch: 'text-white ring-1 ring-white/10',
-  };
-  const getProviderBadgeClass = (provider: AuthProvider) => {
-    return PROVIDER_BADGE_CLASSES[provider];
-  };
-  const getProviderBadgeStyle = (provider: AuthProvider) => {
-    if (provider === 'discord') return { backgroundColor: 'var(--color-discord)' };
-    if (provider === 'twitch') return { backgroundColor: 'var(--color-twitch)' };
-    if (provider === 'google') return { backgroundColor: 'white' };
-    if (provider === 'github') return { backgroundColor: 'var(--color-github)' };
-    return {};
-  };
-  const getProviderLabel = (provider: AuthProvider) => {
-    return provider.charAt(0).toUpperCase() + provider.slice(1);
-  };
+  const providerBadges = computed(() => listAuthProviderBadges($supabase?.user));
   const authMethodLabel = computed(() =>
-    providers.value.length > 1
+    providerBadges.value.length > 1
       ? t('settings.account_data.auth_methods_label')
       : t('settings.account_data.auth_method_label')
   );
@@ -167,6 +112,20 @@
       confirmationText.value.trim().toUpperCase() === confirmationPhrase.value.trim().toUpperCase()
     );
   });
+  const confirmationModalKey = computed(() => confirmationOwner.value ?? 'closed');
+  const confirmationInputColor = computed(() => (confirmationError.value ? 'error' : 'neutral'));
+  const successSrOnlyKey = computed(() =>
+    deviceCleanupFailed.value
+      ? 'settings.account_data.delete_success_cleanup_failed_sr_only'
+      : 'settings.account_data.delete_success_sr_only'
+  );
+  const successDescriptionKey = () =>
+    $supabase.user.id === deletedAccountOwner.value
+      ? 'settings.account_data.delete_success_description'
+      : 'settings.account_data.other_session_deleted_description';
+  const dashboardDisabled = computed(
+    () => deviceCleanupFailed.value || isRetryingDeviceCleanup.value
+  );
   const openDeletionConfirmation = (): void => {
     if (!isLoggedIn.value || !$supabase.user.id) return;
     clearDeletionConfirmation();
@@ -174,11 +133,13 @@
     confirmationRevision = accountRevision;
     showConfirmationDialog.value = true;
   };
-  const completeDeletion = (
+  /** Forgets the deleted account on this device before the success dialog opens. */
+  const completeDeletion = async (
     owner: string,
     revision: number,
-    data: { cleanupScheduled?: boolean; message?: string }
-  ): void => {
+    data: AccountDeletionResponse
+  ): Promise<void> => {
+    deviceCleanupFailed.value = !(await forgetAccountOnDevice(owner));
     deletedAccountOwner.value = owner;
     deletedAccountRevision = revision;
     clearDeletionConfirmation();
@@ -191,164 +152,125 @@
     return new Date(dateString).toLocaleDateString();
   };
   const copyAccountId = async () => {
-    try {
-      await navigator.clipboard.writeText($supabase.user.id || '');
+    if (await writeToClipboard($supabase.user.id || '', { fallback: false })) {
       accountIdCopied.value = true;
       setTimeout(() => {
         accountIdCopied.value = false;
       }, 2000);
-    } catch (error) {
+    } else {
+      logger.error('Failed to copy account ID');
       toast.add({
         title: t('settings.account_data.copy_failed'),
         color: 'error',
       });
-      logger.error('Failed to copy account ID:', error);
     }
   };
-  const deleteAccount = async (openingOwner: string | null, openingRevision: number) => {
-    if (openingOwner !== confirmationOwner.value || openingRevision !== confirmationRevision)
-      return;
-    if (
-      !showConfirmationDialog.value ||
-      !openingOwner ||
-      !ownsDeletionSession(openingOwner, openingRevision)
-    ) {
+  const isCurrentConfirmation = (owner: string | null, revision: number): boolean =>
+    owner === confirmationOwner.value && revision === confirmationRevision;
+  const isDeletionDialogOwner = (owner: string | null, revision: number): boolean =>
+    showConfirmationDialog.value && ownsDeletionSession(owner, revision);
+  /** Settles a stale or unconfirmed request; true when this request may start deleting. */
+  const acceptDeletionRequest = (owner: string | null, revision: number): owner is string => {
+    if (!isCurrentConfirmation(owner, revision)) return false;
+    if (!isDeletionDialogOwner(owner, revision)) {
       clearDeletionConfirmation();
+      return false;
+    }
+    if (canDelete.value) return true;
+    confirmationError.value = true;
+    return false;
+  };
+  const assertStoredDeletionSession = (
+    sessionData: { session: Session | null },
+    sessionError: AuthError | null
+  ): void => {
+    if (sessionError) {
+      logger.error('Session error:', sessionError);
+      throw new Error(`Session error: ${sessionError.message}`);
+    }
+    if (!sessionData.session) {
+      throw new Error('You must be logged in to delete your account.');
+    }
+  };
+  const refreshDeletionSession = async (): Promise<RefreshedSession> => {
+    let refreshedSession: Awaited<ReturnType<typeof refreshSupabaseSession>>;
+    try {
+      refreshedSession = await refreshSupabaseSession($supabase.client);
+    } catch (error) {
+      logger.error('Account deletion session refresh failed:', error);
+      throw new Error('Your session has expired. Please refresh the page and try again.', {
+        cause: error,
+      });
+    }
+    if (!refreshedSession) {
+      throw new Error('Unable to verify your session. Please refresh the page and try again.');
+    }
+    return refreshedSession;
+  };
+  const isDeletionSuccess = (
+    data: AccountDeletionResponse | null
+  ): data is AccountDeletionResponse => Boolean(data?.success);
+  /** The account was deleted, but this browser switched sessions while the request ran. */
+  const deletedAfterSessionChange = (
+    data: AccountDeletionResponse | null,
+    owner: string,
+    revision: number
+  ): data is AccountDeletionResponse =>
+    isDeletionSuccess(data) && !ownsDeletionSession(owner, revision);
+  /** Only a known failure code changes whether a recent sign-in is required. */
+  const rejectDeletion = async (error: unknown): Promise<never> => {
+    logger.error('Edge function error:', error);
+    const failure = await resolveAccountDeletionFailure(error, t);
+    if (failure.requiresRecentLogin !== undefined) {
+      requiresRecentLogin.value = failure.requiresRecentLogin;
+    }
+    throw new Error(failure.message);
+  };
+  const settleDeletionResult = async (
+    { data, error }: AccountDeletionResult,
+    owner: string,
+    revision: number
+  ): Promise<void> => {
+    if (deletedAfterSessionChange(data, owner, revision)) {
+      return completeDeletion(owner, revision, data);
+    }
+    assertDeletionSession(owner, revision);
+    if (error) return rejectDeletion(error);
+    if (!isDeletionSuccess(data)) throw new Error('Failed to delete account.');
+    return completeDeletion(owner, revision, data);
+  };
+  /** Each await is followed by a session check before the next request starts. */
+  const requestAccountDeletion = async (owner: string, revision: number): Promise<void> => {
+    assertDeletionSession(owner, revision);
+    const { data: sessionData, error: sessionError } = await $supabase.client.auth.getSession();
+    assertDeletionSession(owner, revision);
+    assertStoredDeletionSession(sessionData, sessionError);
+    const refreshedSession = await refreshDeletionSession();
+    assertDeletionSession(owner, revision);
+    assertRefreshedDeletionOwner(refreshedSession, owner);
+    const result = await $supabase.client.functions.invoke('account-delete', {
+      headers: { Authorization: `Bearer ${refreshedSession.access_token}` },
+      body: { action: 'delete_account' },
+    });
+    await settleDeletionResult(result, owner, revision);
+  };
+  const handleDeletionFailure = (error: unknown, owner: string, revision: number): void => {
+    logger.error('Account deletion error:', error);
+    if (!ownsDeletionSession(owner, revision)) {
+      clearDeletionConfirmation();
+      toast.add({ title: t('settings.account_data.session_changed'), color: 'warning' });
       return;
     }
-    if (!canDelete.value) {
-      confirmationError.value = true;
-      return;
-    }
+    deleteError.value = (error as Error).message || ACCOUNT_DELETION_FALLBACK_ERROR;
+  };
+  const deleteAccount = async (openingOwner: string | null, openingRevision: number) => {
+    if (!acceptDeletionRequest(openingOwner, openingRevision)) return;
     isDeleting.value = true;
     deleteError.value = '';
-    const requestedOwner = openingOwner;
-    const requestedRevision = openingRevision;
     try {
-      assertDeletionSession(requestedOwner, requestedRevision);
-      const { data: sessionData, error: sessionError } = await $supabase.client.auth.getSession();
-      assertDeletionSession(requestedOwner, requestedRevision);
-      if (sessionError) {
-        logger.error('Session error:', sessionError);
-        throw new Error(`Session error: ${sessionError.message}`);
-      }
-      if (!sessionData.session) {
-        throw new Error('You must be logged in to delete your account.');
-      }
-      let refreshedSession: Awaited<ReturnType<typeof refreshSupabaseSession>>;
-      try {
-        refreshedSession = await refreshSupabaseSession($supabase.client);
-      } catch (error) {
-        logger.error('Account deletion session refresh failed:', error);
-        throw new Error('Your session has expired. Please refresh the page and try again.', {
-          cause: error,
-        });
-      }
-      if (!refreshedSession) {
-        throw new Error('Unable to verify your session. Please refresh the page and try again.');
-      }
-      assertDeletionSession(requestedOwner, requestedRevision);
-      assertRefreshedDeletionOwner(refreshedSession, requestedOwner);
-      const { data, error } = await $supabase.client.functions.invoke('account-delete', {
-        headers: { Authorization: `Bearer ${refreshedSession.access_token}` },
-        body: { action: 'delete_account' },
-      });
-      if (data?.success && !ownsDeletionSession(requestedOwner, requestedRevision)) {
-        deviceCleanupFailed.value = !(await forgetAccountOnDevice(requestedOwner));
-        completeDeletion(requestedOwner, requestedRevision, data);
-        return;
-      }
-      assertDeletionSession(requestedOwner, requestedRevision);
-      if (error) {
-        logger.error('Edge function error:', error);
-        let errorMessage = 'Failed to delete account. Please try again.';
-        const applyBodyError = (body: unknown) => {
-          if (!body) return false;
-          if (typeof body === 'string' && body.trim()) {
-            errorMessage = body;
-            return true;
-          }
-          if (typeof body === 'object' && 'error' in body) {
-            const bodyError = (body as { error?: unknown }).error;
-            const translationKey = deletionErrorKeys.get(bodyError);
-            if (translationKey) {
-              requiresRecentLogin.value = bodyError === 'account_deletion_recent_login_required';
-              errorMessage = t(translationKey);
-              return true;
-            }
-            if (bodyError) {
-              errorMessage = String(bodyError);
-              return true;
-            }
-          }
-          return false;
-        };
-        const getErrorContext = (err: unknown): unknown => {
-          if (err && typeof err === 'object' && 'context' in err) {
-            return (err as { context?: unknown }).context;
-          }
-          return undefined;
-        };
-        const getErrorMessage = (err: unknown): string | undefined => {
-          if (err && typeof err === 'object' && 'message' in err) {
-            const message = (err as { message?: unknown }).message;
-            return typeof message === 'string' ? message : undefined;
-          }
-          return undefined;
-        };
-        const context = getErrorContext(error);
-        if (context instanceof Response) {
-          try {
-            const body = await context.clone().json();
-            applyBodyError(body);
-          } catch (parseError) {
-            try {
-              const text = await context.clone().text();
-              applyBodyError(text);
-            } catch (textError) {
-              logger.warn('Failed to parse account deletion error response', {
-                parseError,
-                textError,
-              });
-            }
-          }
-        } else if ((context as { body?: { error?: string } }).body?.error) {
-          errorMessage = (context as { body?: { error?: string } }).body?.error || errorMessage;
-        }
-        if (
-          errorMessage === 'Failed to delete account. Please try again.' &&
-          getErrorMessage(error)
-        ) {
-          errorMessage = getErrorMessage(error) || errorMessage;
-        } else if (
-          typeof error === 'string' &&
-          errorMessage === 'Failed to delete account. Please try again.'
-        ) {
-          errorMessage = error;
-        }
-        if (errorMessage.includes('Too many deletion requests')) {
-          const match = errorMessage.match(/wait (\d+) seconds/);
-          if (match) {
-            errorMessage = `Rate limit exceeded. Please wait ${match[1]} seconds before trying again.`;
-          }
-        }
-        throw new Error(errorMessage);
-      }
-      if (data?.success) {
-        deviceCleanupFailed.value = !(await forgetAccountOnDevice(requestedOwner));
-        completeDeletion(requestedOwner, requestedRevision, data);
-      } else {
-        throw new Error('Failed to delete account.');
-      }
+      await requestAccountDeletion(openingOwner, openingRevision);
     } catch (error) {
-      logger.error('Account deletion error:', error);
-      if (!ownsDeletionSession(requestedOwner, requestedRevision)) {
-        clearDeletionConfirmation();
-        toast.add({ title: t('settings.account_data.session_changed'), color: 'warning' });
-      } else {
-        deleteError.value =
-          (error as Error).message || 'Failed to delete account. Please try again.';
-      }
+      handleDeletionFailure(error, openingOwner, openingRevision);
     } finally {
       isDeleting.value = false;
     }
@@ -450,18 +372,14 @@
                     </span>
                     <span class="ml-1 font-mono font-medium">{{ maskedUsername }}</span>
                   </span>
-                  <AppTooltip :text="showUsername ? $t('common.hide') : $t('common.show')">
+                  <AppTooltip :text="$t(usernameToggle.tooltipKey)">
                     <UButton
                       size="xs"
                       variant="ghost"
-                      :icon="showUsername ? 'i-mdi-eye-off' : 'i-mdi-eye'"
+                      :icon="usernameToggle.icon"
                       color="neutral"
                       class="ml-1"
-                      :aria-label="
-                        showUsername
-                          ? $t('settings.account_data.hide_username')
-                          : $t('settings.account_data.show_username')
-                      "
+                      :aria-label="$t(usernameToggle.ariaLabelKey)"
                       @click="showUsername = !showUsername"
                     />
                   </AppTooltip>
@@ -474,18 +392,14 @@
                     </span>
                     <span class="ml-1 font-mono font-medium">{{ maskedEmail }}</span>
                   </span>
-                  <AppTooltip :text="showEmail ? $t('common.hide') : $t('common.show')">
+                  <AppTooltip :text="$t(emailToggle.tooltipKey)">
                     <UButton
                       size="xs"
                       variant="ghost"
-                      :icon="showEmail ? 'i-mdi-eye-off' : 'i-mdi-eye'"
+                      :icon="emailToggle.icon"
                       color="neutral"
                       class="ml-1"
-                      :aria-label="
-                        showEmail
-                          ? $t('settings.account_data.hide_email')
-                          : $t('settings.account_data.show_email')
-                      "
+                      :aria-label="$t(emailToggle.ariaLabelKey)"
                       @click="showEmail = !showEmail"
                     />
                   </AppTooltip>
@@ -496,17 +410,17 @@
                   <UIcon name="i-mdi-login" class="text-surface-400 mr-2 h-4.5 w-4.5" />
                   <span class="flex flex-wrap items-center gap-1 text-sm">
                     <span class="text-surface-400 mr-1">{{ authMethodLabel }}:</span>
-                    <template v-if="providers.length > 0">
+                    <template v-if="providerBadges.length > 0">
                       <UBadge
-                        v-for="p in providers"
-                        :key="p"
+                        v-for="badge in providerBadges"
+                        :key="badge.provider"
                         size="xs"
                         variant="solid"
-                        :style="getProviderBadgeStyle(p)"
-                        :class="getProviderBadgeClass(p)"
+                        :style="badge.badgeStyle"
+                        :class="badge.badgeClass"
                       >
-                        <UIcon :name="getProviderIcon(p)" class="mr-1 h-4 w-4" />
-                        {{ getProviderLabel(p) }}
+                        <UIcon :name="badge.icon" class="mr-1 h-4 w-4" />
+                        {{ badge.label }}
                       </UBadge>
                     </template>
                     <span v-else class="text-surface-500">
@@ -534,39 +448,25 @@
                 {{ $t('settings.account_data.account_id_label') }}:
               </span>
               <code class="bg-surface-700 rounded px-2 py-1 text-xs">{{ maskedAccountId }}</code>
-              <AppTooltip :text="showAccountId ? $t('common.hide') : $t('common.show')">
+              <AppTooltip :text="$t(accountIdToggle.tooltipKey)">
                 <UButton
                   size="xs"
                   variant="ghost"
-                  :icon="showAccountId ? 'i-mdi-eye-off' : 'i-mdi-eye'"
+                  :icon="accountIdToggle.icon"
                   color="neutral"
                   class="ml-1"
-                  :aria-label="
-                    showAccountId
-                      ? $t('settings.account_data.hide_account_id')
-                      : $t('settings.account_data.show_account_id')
-                  "
+                  :aria-label="$t(accountIdToggle.ariaLabelKey)"
                   @click="showAccountId = !showAccountId"
                 />
               </AppTooltip>
-              <AppTooltip
-                :text="
-                  accountIdCopied
-                    ? $t('settings.account_data.account_id_copied')
-                    : $t('settings.account_data.copy_account_id')
-                "
-              >
+              <AppTooltip :text="$t(copyAccountIdState.labelKey)">
                 <UButton
                   size="xs"
                   variant="ghost"
-                  :icon="accountIdCopied ? 'i-mdi-check' : 'i-mdi-content-copy'"
-                  :color="accountIdCopied ? 'success' : 'primary'"
+                  :icon="copyAccountIdState.icon"
+                  :color="copyAccountIdState.color"
                   class="ml-1"
-                  :aria-label="
-                    accountIdCopied
-                      ? $t('settings.account_data.account_id_copied')
-                      : $t('settings.account_data.copy_account_id')
-                  "
+                  :aria-label="$t(copyAccountIdState.labelKey)"
                   @click="copyAccountId"
                 />
               </AppTooltip>
@@ -601,7 +501,7 @@
     </GenericCard>
   </div>
   <UModal
-    :key="confirmationOwner ?? 'closed'"
+    :key="confirmationModalKey"
     v-model:open="showConfirmationDialog"
     :dismissible="false"
     :close="false"
@@ -682,7 +582,7 @@
           <UInput
             v-model="confirmationText"
             :placeholder="$t('settings.account_data.confirm_phrase_value')"
-            :color="confirmationError ? 'error' : 'neutral'"
+            :color="confirmationInputColor"
             @input="confirmationError = false"
           />
           <div v-if="confirmationError" class="text-error-500 light:text-error-800 mt-1 text-xs">
@@ -729,25 +629,13 @@
     </template>
     <template #description>
       <span class="sr-only">
-        {{
-          $t(
-            deviceCleanupFailed
-              ? 'settings.account_data.delete_success_cleanup_failed_sr_only'
-              : 'settings.account_data.delete_success_sr_only'
-          )
-        }}
+        {{ $t(successSrOnlyKey) }}
       </span>
     </template>
     <template #body>
       <div class="space-y-3">
         <div class="text-base">
-          {{
-            $t(
-              $supabase.user.id === deletedAccountOwner
-                ? 'settings.account_data.delete_success_description'
-                : 'settings.account_data.other_session_deleted_description'
-            )
-          }}
+          {{ $t(successDescriptionKey()) }}
         </div>
         <div v-if="cleanupScheduled" class="text-surface-400 text-sm">
           <UIcon name="i-mdi-information" class="mr-1 inline h-4 w-4" />
@@ -788,7 +676,7 @@
         <UButton
           color="primary"
           variant="solid"
-          :disabled="deviceCleanupFailed || isRetryingDeviceCleanup"
+          :disabled="dashboardDisabled"
           @click="redirectToHome()"
         >
           {{ $t('settings.account_data.go_to_dashboard') }}

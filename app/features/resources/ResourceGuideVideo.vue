@@ -18,7 +18,7 @@
 <script setup lang="ts">
   import ResourceGuideSection from '@/features/resources/ResourceGuideSection.vue';
   import ResourceVideoEmbed from '@/features/resources/ResourceVideoEmbed.vue';
-  import type { Resource } from '@/features/resources/resourceData';
+  import type { Resource } from '@/utils/resources/resourceData';
   const props = defineProps<{ resource: Resource; guideTitle: string }>();
   const { t } = useI18n({ useScope: 'global' });
   const videoTitle = computed(() =>
