@@ -11,47 +11,55 @@ type BootstrapSupabaseContext = {
     id: string | null;
   };
 };
-function getInitialLocale(supabase?: BootstrapSupabaseContext): SupportedLocale {
-  let localeOverride: string | null = null;
-  if (typeof window !== 'undefined' && window.localStorage) {
-    try {
-      const savedPrefs = window.localStorage.getItem(STORAGE_KEYS.preferences);
-      if (savedPrefs) {
-        const expectedUserId = supabase?.user?.id ?? null;
-        const prefs = parseBootstrapPreferencesState(savedPrefs, {
-          allowScopedStateDuringSessionHydration:
-            expectedUserId === null && hasSupabaseAuthSessionHint(),
-          expectedUserId,
-        });
-        localeOverride = typeof prefs?.localeOverride === 'string' ? prefs.localeOverride : null;
-      }
-    } catch (error) {
-      logger.warn('[i18n] Failed to read locale from localStorage:', error);
-    }
+const readExpectedUserId = (supabase?: BootstrapSupabaseContext): string | null =>
+  supabase?.user?.id ?? null;
+const parseLocaleOverride = (savedPrefs: string, expectedUserId: string | null): string | null => {
+  const prefs = parseBootstrapPreferencesState(savedPrefs, {
+    allowScopedStateDuringSessionHydration: expectedUserId === null && hasSupabaseAuthSessionHint(),
+    expectedUserId,
+  });
+  return typeof prefs?.localeOverride === 'string' ? prefs.localeOverride : null;
+};
+const readStoredLocaleOverride = (supabase?: BootstrapSupabaseContext): string | null => {
+  try {
+    const savedPrefs = window.localStorage.getItem(STORAGE_KEYS.preferences);
+    return savedPrefs ? parseLocaleOverride(savedPrefs, readExpectedUserId(supabase)) : null;
+  } catch (error) {
+    logger.warn('[i18n] Failed to read locale from localStorage:', error);
+    return null;
   }
+};
+const canReadLocalStorage = (): boolean =>
+  typeof window !== 'undefined' && Boolean(window.localStorage);
+function getInitialLocale(supabase?: BootstrapSupabaseContext): SupportedLocale {
+  const localeOverride = canReadLocalStorage() ? readStoredLocaleOverride(supabase) : null;
   const navLang = typeof navigator !== 'undefined' ? navigator.language : 'en';
   return resolveAppLocale(localeOverride, navLang);
 }
 type ComposerWithSetLocale = Composer & {
   setLocale?: (locale: SupportedLocale) => Promise<void> | void;
 };
-async function setI18nLocale(i18n: I18n | Composer, locale: SupportedLocale): Promise<boolean> {
-  const target = ('global' in i18n ? i18n.global : i18n) as ComposerWithSetLocale;
-  if (typeof target.setLocale === 'function') {
-    await target.setLocale(locale);
-    return true;
-  }
+const resolveLocaleTarget = (i18n: I18n | Composer): ComposerWithSetLocale =>
+  ('global' in i18n ? i18n.global : i18n) as ComposerWithSetLocale;
+/** Writes `locale` into a ref-like locale; false when `localeValue` is not one. */
+const writeRefLocale = (localeValue: unknown, locale: SupportedLocale): boolean => {
+  if (!localeValue || typeof localeValue !== 'object' || !('value' in localeValue)) return false;
+  (localeValue as { value: string }).value = locale;
+  return true;
+};
+/** Writes `locale` into the target's plain or ref locale; false when it has neither. */
+const writeLocale = (target: ComposerWithSetLocale, locale: SupportedLocale): boolean => {
   if (!('locale' in target)) return false;
   const localeValue = target.locale as unknown;
-  if (typeof localeValue === 'string') {
-    (target as unknown as { locale: string }).locale = locale;
-    return true;
-  }
-  if (localeValue && typeof localeValue === 'object' && 'value' in localeValue) {
-    (localeValue as { value: string }).value = locale;
-    return true;
-  }
-  return false;
+  if (typeof localeValue !== 'string') return writeRefLocale(localeValue, locale);
+  (target as unknown as { locale: string }).locale = locale;
+  return true;
+};
+async function setI18nLocale(i18n: I18n | Composer, locale: SupportedLocale): Promise<boolean> {
+  const target = resolveLocaleTarget(i18n);
+  if (typeof target.setLocale !== 'function') return writeLocale(target, locale);
+  await target.setLocale(locale);
+  return true;
 }
 export default defineNuxtPlugin({
   name: 'i18n-ready',
