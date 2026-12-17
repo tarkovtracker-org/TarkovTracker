@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { mockNuxtImport } from '@nuxt/test-utils/runtime';
-import { mount } from '@vue/test-utils';
+import { flushPromises, mount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { computed, defineComponent, h, ref } from 'vue';
 import TaskGraphView from '@/features/tasks/TaskGraphView.vue';
@@ -41,6 +41,10 @@ vi.mock('@/features/tasks/composables/useTaskGraphData', async () => {
     }),
   };
 });
+const flow = vi.hoisted(() => ({
+  fitView: vi.fn(async () => undefined),
+  setViewport: vi.fn(async () => undefined),
+}));
 vi.mock('@vue-flow/core', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@vue-flow/core')>();
   const { ref } = await import('vue');
@@ -49,10 +53,10 @@ vi.mock('@vue-flow/core', async (importOriginal) => {
     useVueFlow: () => ({
       findNode: vi.fn(),
       fitBounds: vi.fn(async () => undefined),
-      fitView: vi.fn(async () => undefined),
+      fitView: flow.fitView,
       getViewport: () => ({ x: 0, y: 0, zoom: 1 }),
       setCenter: vi.fn(async () => undefined),
-      setViewport: vi.fn(async () => undefined),
+      setViewport: flow.setViewport,
       viewport: ref({ x: 0, y: 0, zoom: 1 }),
     }),
   };
@@ -95,8 +99,9 @@ const MiniMapProbe = defineComponent({
       });
   },
 });
-const mountGraph = () =>
+const mountGraph = (options: { attachTo?: HTMLElement } = {}) =>
   mount(TaskGraphView, {
+    ...options,
     global: {
       stubs: {
         UIcon: true,
@@ -170,5 +175,37 @@ describe('TaskGraphView navigation', () => {
     expect(push).toHaveBeenCalledWith({ path: '/tasks', query: { task: 'available-task' } });
     expect(setTaskPrimaryView).not.toHaveBeenCalled();
     wrapper.unmount();
+  });
+});
+describe('TaskGraphView keyboard', () => {
+  it('pans with printed keys only, opposite to the held key, and resets the view with R', async () => {
+    isLgAndUp.value = true;
+    const frames: FrameRequestCallback[] = [];
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) =>
+      frames.push(callback)
+    );
+    vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => undefined);
+    const wrapper = mountGraph({ attachTo: document.body });
+    const press = (type: 'keydown' | 'keyup', key: string, code: string) =>
+      window.dispatchEvent(new KeyboardEvent(type, { key, code, bubbles: true, cancelable: true }));
+    try {
+      wrapper.findAll<HTMLElement>('[tabindex="0"]')[0]!.element.focus();
+      press('keydown', 'd', 'KeyD');
+      frames.shift()?.(1000);
+      expect(flow.setViewport).toHaveBeenCalledWith({ x: -(1000 * (16 / 1000)), y: 0, zoom: 1 });
+      press('keyup', 'd', 'KeyD');
+      // A Cyrillic layout prints another letter on the D key; the graph reads printed keys only.
+      press('keydown', 'в', 'KeyD');
+      expect(window.requestAnimationFrame).toHaveBeenCalledTimes(2);
+      press('keydown', 'r', 'KeyR');
+      await flushPromises();
+      expect(flow.fitView).toHaveBeenCalledWith({
+        duration: 320,
+        interpolate: 'smooth',
+        padding: 0.2,
+      });
+    } finally {
+      wrapper.unmount();
+    }
   });
 });
