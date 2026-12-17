@@ -82,4 +82,36 @@ describe('ActivityLogPanel', () => {
     expect(toggle.attributes('aria-expanded')).toBe('false');
     expect(wrapper.text()).not.toContain('task-e');
   });
+  it('badges API and manual entries and shows manual details only when present', () => {
+    const manualEntries = [
+      { id: 'manual-detail', timestamp: 3_000, source: 'manual', title: 'Done A', details: 'Why' },
+      { id: 'manual-plain', timestamp: 4_000, source: 'manual', title: 'Done B' },
+    ];
+    entries.push(...(manualEntries as unknown as typeof entries));
+    try {
+      const wrapper = mount(ActivityLogPanel, {
+        global: {
+          stubs: {
+            UButton: true,
+            UIcon: true,
+            UBadge: { props: ['color'], template: '<b :data-color="color"><slot /></b>' },
+          },
+        },
+      });
+      const badges = wrapper
+        .findAll('b')
+        .map((badge) => [badge.attributes('data-color'), badge.text()]);
+      expect(badges).toEqual([
+        ['info', 'activity_log.badge_api'],
+        ['info', 'activity_log.badge_api'],
+        ['primary', 'common.manual'],
+        ['primary', 'common.manual'],
+      ]);
+      const manualTitles = wrapper.findAll('p.font-medium').map((title) => title.text());
+      expect(manualTitles).toEqual(['Done A', 'Done B']);
+      expect(wrapper.findAll('p.leading-snug').map((details) => details.text())).toEqual(['Why']);
+    } finally {
+      entries.splice(2);
+    }
+  });
 });
