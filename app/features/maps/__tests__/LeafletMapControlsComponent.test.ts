@@ -1546,4 +1546,56 @@ describe('LeafletMap controls', () => {
     expect(activity()).toBe(1);
     wrapper.unmount();
   });
+  it('steers with physical keys, clicks under the crosshair with F and hides it on blur', async () => {
+    const wrapper = await mountMap();
+    const MapCursorCoordinates = (await import('@/features/maps/MapCursorCoordinates.vue')).default;
+    const crosshairShown = () =>
+      wrapper.findComponent(MapCursorCoordinates).props('crosshairShown');
+    const container = document.createElement('div');
+    const marker = document.createElement('span');
+    const onMarkerClick = vi.fn();
+    container.append(marker);
+    document.body.append(container);
+    marker.addEventListener('click', onMarkerClick);
+    vi.spyOn(container, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 200, 100));
+    vi.spyOn(document, 'elementFromPoint').mockReturnValue(marker);
+    mockMapInstance.getContainer.mockImplementation(() => container);
+    const frames: FrameRequestCallback[] = [];
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) =>
+      frames.push(callback)
+    );
+    vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => undefined);
+    const key = (type: 'keydown' | 'keyup', printed: string, code: string) =>
+      window.dispatchEvent(
+        new KeyboardEvent(type, { key: printed, code, bubbles: true, cancelable: true })
+      );
+    try {
+      (wrapper.element as HTMLElement).focus();
+      // Cyrillic layouts print other letters on the W, E and F keys.
+      key('keydown', 'ц', 'KeyW');
+      key('keydown', 'у', 'KeyE');
+      frames.shift()?.(1000);
+      expect(mockMapInstance.panBy).toHaveBeenCalledWith([0, -(225 * (16 / 1000))], {
+        animate: false,
+        noMoveStart: true,
+      });
+      expect(mockMapInstance.setZoomAround).toHaveBeenCalledWith(
+        { lat: 0, lng: 0 },
+        4.25 * (1 + 1.7 * (16 / 1000)),
+        { animate: false }
+      );
+      key('keyup', 'ц', 'KeyW');
+      key('keyup', 'у', 'KeyE');
+      key('keydown', 'а', 'KeyF');
+      expect(onMarkerClick).toHaveBeenCalledTimes(1);
+      await nextTick();
+      expect(crosshairShown()).toBe(true);
+      window.dispatchEvent(new Event('blur'));
+      await nextTick();
+      expect(crosshairShown()).toBe(false);
+    } finally {
+      wrapper.unmount();
+      container.remove();
+    }
+  });
 });

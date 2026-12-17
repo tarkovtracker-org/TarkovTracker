@@ -279,6 +279,11 @@
   import 'leaflet/dist/leaflet.css';
   import { useElementSize, useStorage } from '@vueuse/core';
   import { createApp, render } from 'vue';
+  import {
+    focusedElementWithin,
+    type PanZoomDirections,
+    useKeyboardPanZoom,
+  } from '@/composables/useKeyboardPanZoom';
   import { type MapViewState, useLeafletMap, withoutZoomSnap } from '@/composables/useLeafletMap';
   import {
     mapObjectiveCategory,
@@ -316,6 +321,7 @@
     getPositionFloor,
     type MapElevation,
   } from '@/features/maps/utils/mapElevation';
+  import { applyMapKeyboardFrame } from '@/features/maps/utils/mapKeyboardPanZoom';
   import {
     buildMapLayerGroups,
     countHiddenLayers,
@@ -359,7 +365,6 @@
   import { groupSpawnLocations } from '@/features/maps/utils/spawnLocations';
   import { useMetadataStore } from '@/stores/useMetadata';
   import { usePreferencesStore } from '@/stores/usePreferences';
-  import { isEditableTarget } from '@/utils/editableTarget';
   import { isWebUrl } from '@/utils/externalUrl';
   import { useLocaleNumberFormatter } from '@/utils/formatters';
   import { logger } from '@/utils/logger';
@@ -813,73 +818,12 @@
     clearTimeout(scrollHintTimer);
     scrollHintTimer = setTimeout(hideScrollHint, SCROLL_HINT_MS);
   };
-  const pressedMapKeys = new Set<'up' | 'down' | 'left' | 'right' | 'zoom-in' | 'zoom-out'>();
-  let mapKeyboardFrameId: number | null = null;
-  let mapKeyboardLastTick = 0;
   let keyboardCursorHoverTarget: Element | null = null;
-  const MAP_KEYBOARD_PAN_SPEED = 225;
-  const MAP_KEYBOARD_ZOOM_SPEED = 1.7;
-  const normalizeMapControlKey = (
-    key: string,
-    code?: string
-  ): 'up' | 'down' | 'left' | 'right' | 'zoom-in' | 'zoom-out' | null => {
-    const normalizedKey = key.toLowerCase();
-    switch (normalizedKey) {
-      case 'w':
-      case 'arrowup':
-        return 'up';
-      case 's':
-      case 'arrowdown':
-        return 'down';
-      case 'a':
-      case 'arrowleft':
-        return 'left';
-      case 'd':
-      case 'arrowright':
-        return 'right';
-      case 'e':
-        return 'zoom-in';
-      case 'q':
-        return 'zoom-out';
-      default:
-        break;
-    }
-    switch (code) {
-      case 'KeyW':
-        return 'up';
-      case 'KeyS':
-        return 'down';
-      case 'KeyA':
-        return 'left';
-      case 'KeyD':
-        return 'right';
-      case 'KeyE':
-        return 'zoom-in';
-      case 'KeyQ':
-        return 'zoom-out';
-      default:
-        return null;
-    }
-  };
   const isMapKeyboardActive = (): boolean => {
     if (!mapInstance.value) return false;
-    const mapSurface = mapSurfaceRef.value;
-    if (!mapSurface) return false;
-    const activeElement = document.activeElement;
-    if (!(activeElement instanceof HTMLElement) || !mapSurface.contains(activeElement))
-      return false;
+    const focusedElement = focusedElementWithin(mapSurfaceRef.value);
     // Keys pressed in the floor picker, toolbars or Map options panel belong to those controls.
-    return !activeElement.closest('[data-map-controls]');
-  };
-  const stopMapKeyboardLoop = (clearKeys = false) => {
-    if (mapKeyboardFrameId !== null) {
-      window.cancelAnimationFrame(mapKeyboardFrameId);
-      mapKeyboardFrameId = null;
-    }
-    mapKeyboardLastTick = 0;
-    if (clearKeys) {
-      pressedMapKeys.clear();
-    }
+    return focusedElement !== null && !focusedElement.closest('[data-map-controls]');
   };
   const getMapCenterTarget = (): {
     clientX: number;
@@ -957,80 +901,27 @@
     }
     dispatchCenterMouseEvent('mousemove', target, clientX, clientY);
   };
-  const applyMapKeyboardStep = (elapsedMs: number) => {
+  const applyMapKeyboardStep = (elapsedMs: number, directions: PanZoomDirections) => {
     const instance = mapInstance.value;
-    if (!instance || !pressedMapKeys.size) return;
-    const panDelta = MAP_KEYBOARD_PAN_SPEED * mapPanSpeed.value * (elapsedMs / 1000);
-    const zoomDelta = MAP_KEYBOARD_ZOOM_SPEED * mapZoomSpeed.value * (elapsedMs / 1000);
-    let panX = 0;
-    let panY = 0;
-    const moveUp = pressedMapKeys.has('up');
-    const moveDown = pressedMapKeys.has('down');
-    const moveLeft = pressedMapKeys.has('left');
-    const moveRight = pressedMapKeys.has('right');
-    if (moveUp && !moveDown) panY -= panDelta;
-    if (moveDown && !moveUp) panY += panDelta;
-    if (moveLeft && !moveRight) panX -= panDelta;
-    if (moveRight && !moveLeft) panX += panDelta;
-    if (panX !== 0 || panY !== 0) {
-      instance.panBy([panX, panY], {
-        animate: false,
-        noMoveStart: true,
-      });
-    }
-    const zoomIn = pressedMapKeys.has('zoom-in');
-    const zoomOut = pressedMapKeys.has('zoom-out');
-    if ((zoomIn && zoomOut) || (!zoomIn && !zoomOut)) {
-      syncKeyboardCursorHover();
-      return;
-    }
-    const currentZoom = instance.getZoom();
-    const minZoom = Number.isFinite(instance.getMinZoom()) ? instance.getMinZoom() : currentZoom;
-    const maxZoom = Number.isFinite(instance.getMaxZoom()) ? instance.getMaxZoom() : currentZoom;
-    let nextZoom = currentZoom;
-    if (zoomIn) {
-      nextZoom = Math.min(maxZoom, currentZoom * (1 + zoomDelta));
-    } else {
-      nextZoom = Math.max(minZoom, currentZoom / (1 + zoomDelta));
-    }
-    if (nextZoom === currentZoom) {
-      syncKeyboardCursorHover();
-      return;
-    }
-    const container = instance.getContainer();
-    const center = instance.containerPointToLatLng([
-      container.clientWidth / 2,
-      container.clientHeight / 2,
-    ]);
-    const originalZoomSnap = instance.options.zoomSnap ?? 0;
-    instance.options.zoomSnap = 0;
-    try {
-      instance.setZoomAround(center, nextZoom, { animate: false });
-    } finally {
-      instance.options.zoomSnap = originalZoomSnap;
-    }
+    if (!instance) return;
+    applyMapKeyboardFrame(instance, directions, {
+      elapsedMs,
+      panSpeed: mapPanSpeed.value,
+      zoomSpeed: mapZoomSpeed.value,
+    });
     syncKeyboardCursorHover();
   };
-  const runMapKeyboardLoop = (timestamp: number) => {
-    if (!isMapKeyboardActive() || !pressedMapKeys.size) {
-      clearKeyboardCursorHover();
-      showKeyboardCursor.value = false;
-      stopMapKeyboardLoop(true);
-      return;
-    }
-    const elapsedMs = mapKeyboardLastTick ? Math.min(48, timestamp - mapKeyboardLastTick) : 16;
-    mapKeyboardLastTick = timestamp;
-    applyMapKeyboardStep(elapsedMs);
-    mapKeyboardFrameId = window.requestAnimationFrame(runMapKeyboardLoop);
-  };
-  const startMapKeyboardLoop = () => {
-    if (mapKeyboardFrameId !== null) return;
-    mapKeyboardLastTick = 0;
-    mapKeyboardFrameId = window.requestAnimationFrame(runMapKeyboardLoop);
-  };
-  const focusMapSurface = () => {
+  const hideKeyboardCrosshair = () => {
     clearKeyboardCursorHover();
     showKeyboardCursor.value = false;
+  };
+  /** Shows the crosshair and hovers whatever sits under it, as a pointer there would. */
+  const showKeyboardCrosshairHover = () => {
+    showKeyboardCrosshair();
+    syncKeyboardCursorHover();
+  };
+  const focusMapSurface = () => {
+    hideKeyboardCrosshair();
     mapSurfaceRef.value?.focus({ preventScroll: true });
   };
   const triggerCenterMapClick = () => {
@@ -1041,55 +932,24 @@
     dispatchCenterMouseEvent('mouseup', target, clientX, clientY);
     dispatchCenterMouseEvent('click', target, clientX, clientY, 0, 1);
   };
-  const onGlobalMapKeydown = (event: KeyboardEvent) => {
-    const normalizedKey = event.key.toLowerCase();
-    const normalizedCode = event.code.toLowerCase();
-    if (normalizedKey === 'f' || normalizedCode === 'keyf') {
-      if (event.metaKey || event.ctrlKey || event.altKey) return;
-      if (isEditableTarget(event.target)) return;
-      if (!isMapKeyboardActive()) return;
-      event.preventDefault();
-      showKeyboardCrosshair();
-      syncKeyboardCursorHover();
-      if (event.repeat) return;
-      triggerCenterMapClick();
-      return;
-    }
-    if (normalizedKey === 'r' || normalizedCode === 'keyr') {
-      if (event.metaKey || event.ctrlKey || event.altKey) return;
-      if (isEditableTarget(event.target)) return;
-      if (!isMapKeyboardActive()) return;
-      event.preventDefault();
-      showKeyboardCrosshair();
-      if (event.repeat) return;
-      refreshView();
-      window.requestAnimationFrame(syncKeyboardCursorHover);
-      return;
-    }
-    const controlKey = normalizeMapControlKey(event.key, event.code);
-    if (!controlKey) return;
-    if (event.metaKey || event.ctrlKey || event.altKey) return;
-    if (isEditableTarget(event.target)) return;
-    if (!isMapKeyboardActive()) return;
-    event.preventDefault();
-    showKeyboardCrosshair();
-    syncKeyboardCursorHover();
-    pressedMapKeys.add(controlKey);
-    startMapKeyboardLoop();
+  /** Resets the view, then hovers whatever lands under the crosshair once it has redrawn. */
+  const refreshViewUnderCrosshair = () => {
+    refreshView();
+    window.requestAnimationFrame(syncKeyboardCursorHover);
   };
-  const onGlobalMapKeyup = (event: KeyboardEvent) => {
-    const controlKey = normalizeMapControlKey(event.key, event.code);
-    if (!controlKey) return;
-    pressedMapKeys.delete(controlKey);
-    if (!pressedMapKeys.size) {
-      stopMapKeyboardLoop();
-    }
-  };
-  const onMapWindowBlur = () => {
-    clearKeyboardCursorHover();
-    showKeyboardCursor.value = false;
-    stopMapKeyboardLoop(true);
-  };
+  // F clicks under the crosshair and R resets the view. Physical keys also count, so the map
+  // responds on non-Latin keyboard layouts.
+  const mapKeyboard = useKeyboardPanZoom({
+    match: 'key-or-code',
+    isActive: isMapKeyboardActive,
+    step: applyMapKeyboardStep,
+    shortcuts: [
+      { letter: 'f', press: showKeyboardCrosshairHover, trigger: triggerCenterMapClick },
+      { letter: 'r', press: showKeyboardCrosshair, trigger: refreshViewUnderCrosshair },
+    ],
+    onHold: showKeyboardCrosshairHover,
+    onRelease: hideKeyboardCrosshair,
+  });
   const baseZoomDelta = ref<number | null>(null);
   const baseZoomSnap = ref<number | null>(null);
   let svgReadyFallbackTimeout: ReturnType<typeof setTimeout> | null = null;
@@ -2151,9 +2011,7 @@
     { immediate: true }
   );
   onMounted(() => {
-    window.addEventListener('keydown', onGlobalMapKeydown);
-    window.addEventListener('keyup', onGlobalMapKeyup);
-    window.addEventListener('blur', onMapWindowBlur);
+    mapKeyboard.addWindowListeners();
   });
   watch(
     [isLoading, objectiveLayer, extractLayer, spawnLayer, mapInstance],
@@ -2257,12 +2115,10 @@
   // Emit before teardown, while the parent still listens.
   onBeforeUnmount(releaseMarkerHover);
   onUnmounted(() => {
-    window.removeEventListener('keydown', onGlobalMapKeydown);
-    window.removeEventListener('keyup', onGlobalMapKeyup);
-    window.removeEventListener('blur', onMapWindowBlur);
+    mapKeyboard.removeWindowListeners();
     window.removeEventListener(MAP_HELP_SEEN_EVENT, onMapHelpSeenElsewhere);
     clearKeyboardCursorHover();
-    stopMapKeyboardLoop(true);
+    mapKeyboard.stop(true);
     teardownSvgReadyWatcher();
     hideScrollHint();
     if (mapInstance.value) {
