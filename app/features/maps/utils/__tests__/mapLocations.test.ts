@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   findObjectiveMapInfo,
+  getObjectiveMapId,
   hasObjectiveCoordinates,
   hasObjectiveGpsPoint,
 } from '@/features/maps/utils/mapLocations';
@@ -11,6 +12,7 @@ const objectiveMaps = {
     { objectiveID: 'obj-other', mapID: 'woods' },
     { objectiveID: 'obj-1', mapID: 'customs' },
   ],
+  'task-2': [{ objectiveID: 'obj-2', mapID: '' }],
 };
 describe('findObjectiveMapInfo', () => {
   it("finds the objective's entry in its task's map list", () => {
@@ -68,5 +70,30 @@ describe('hasObjectiveCoordinates', () => {
       possibleLocations: { positions: [point] },
     } as unknown as TaskObjective;
     expect(hasObjectiveCoordinates(malformed)).toBe(false);
+  });
+});
+describe('getObjectiveMapId', () => {
+  it("uses the first zone's map, then the first possible location's map", () => {
+    const zones = [{ map: { id: 'factory' } }, { map: { id: 'woods' } }];
+    const possibleLocations = [{ map: { id: 'interchange' } }];
+    expect(getObjectiveMapId({ id: 'o', taskId: 't', zones, possibleLocations })).toBe('factory');
+    expect(getObjectiveMapId({ id: 'o', taskId: 't', zones: [{}], possibleLocations })).toBe(
+      'interchange'
+    );
+    expect(getObjectiveMapId({ id: 'o', taskId: 't', zones: [], possibleLocations })).toBe(
+      'interchange'
+    );
+  });
+  it('falls back to the map listed for the objective', () => {
+    expect(getObjectiveMapId({ id: 'obj-1', taskId: 'task-1' }, objectiveMaps)).toBe('customs');
+    expect(
+      getObjectiveMapId({ id: 'obj-1', taskId: 'task-1', possibleLocations: [{}] }, objectiveMaps)
+    ).toBe('customs');
+  });
+  it('has no map without a task, a known location or a listed map id', () => {
+    expect(getObjectiveMapId({ id: 'obj-1', zones: [{ map: { id: 'factory' } }] })).toBeNull();
+    expect(getObjectiveMapId({ id: 'obj-2', taskId: 'task-2' }, objectiveMaps)).toBeNull();
+    expect(getObjectiveMapId({ id: 'obj-9', taskId: 'task-1' }, objectiveMaps)).toBeNull();
+    expect(getObjectiveMapId({ id: 'obj-1', taskId: 'task-1' })).toBeNull();
   });
 });

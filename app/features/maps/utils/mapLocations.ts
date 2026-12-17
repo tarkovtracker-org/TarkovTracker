@@ -44,3 +44,22 @@ const someEntry = <T>(entries: readonly T[] | undefined, test: (entry: T) => boo
 export const hasObjectiveCoordinates = (objective: TaskObjective): boolean =>
   someEntry(objective.zones, (zone) => hasPoints(zone?.outline)) ||
   someEntry(objective.possibleLocations, (location) => hasPoints(location?.positions));
+const firstEntryMapId = (entries?: readonly { map?: { id: string } }[]): string | undefined =>
+  entries?.[0]?.map?.id;
+const getListedMapId = (
+  objectiveMaps: TaskObjectiveIndex<ObjectiveMapInfo> | undefined,
+  objective: TaskObjectiveRef
+): string | null => findObjectiveMapInfo(objectiveMaps, objective)?.mapID || null;
+/** The objective's map: its first zone's, else its first possible location's, else its listed map. */
+export function getObjectiveMapId(
+  objective: TaskObjective,
+  objectiveMaps?: TaskObjectiveIndex<ObjectiveMapInfo>
+): string | null {
+  const { id, taskId } = objective;
+  if (!taskId) return null;
+  return (
+    firstEntryMapId(objective.zones) ||
+    firstEntryMapId(objective.possibleLocations) ||
+    getListedMapId(objectiveMaps, { id, taskId })
+  );
+}
