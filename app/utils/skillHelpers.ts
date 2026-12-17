@@ -91,45 +91,39 @@ export type CollapsedSkillOffset = {
   sourceKey: string;
   isCanonical: boolean;
 };
+const normalizeSkillOffset = (skillKey: string, rawOffset: number): number => {
+  if (Number.isFinite(rawOffset)) return Number(rawOffset.toFixed(2));
+  logger.warn(
+    `[collapseSkillOffsets] Non-finite offset "${rawOffset}" for key "${skillKey}" — defaulting to 0`
+  );
+  return 0;
+};
+/**
+ * A canonical key beats its aliases; between entries of the same kind, the larger absolute
+ * offset wins and the earlier entry keeps a tie.
+ */
+const outranksCollapsedOffset = (
+  candidate: CollapsedSkillOffset,
+  existing: CollapsedSkillOffset | undefined
+): boolean => {
+  if (!existing) return true;
+  if (candidate.isCanonical !== existing.isCanonical) return candidate.isCanonical;
+  return Math.abs(candidate.offset) > Math.abs(existing.offset);
+};
 export const collapseSkillOffsets = (
   offsets: Record<string, number> | null | undefined,
   resolveSkillKey: (skillKey: string) => string
 ): Map<string, CollapsedSkillOffset> => {
   const collapsed = new Map<string, CollapsedSkillOffset>();
-  if (!offsets) return collapsed;
-  for (const [skillKey, rawOffset] of Object.entries(offsets)) {
+  for (const [skillKey, rawOffset] of Object.entries(offsets ?? {})) {
     const resolvedSkillKey = resolveSkillKey(skillKey);
-    if (!Number.isFinite(rawOffset)) {
-      logger.warn(
-        `[collapseSkillOffsets] Non-finite offset "${rawOffset}" for key "${skillKey}" — defaulting to 0`
-      );
-    }
-    const normalizedOffset = Number.isFinite(rawOffset) ? Number(rawOffset.toFixed(2)) : 0;
-    const isCanonical = resolvedSkillKey === skillKey;
-    const existing = collapsed.get(resolvedSkillKey);
-    if (!existing) {
-      collapsed.set(resolvedSkillKey, {
-        offset: normalizedOffset,
-        sourceKey: skillKey,
-        isCanonical,
-      });
-    } else if (isCanonical && !existing.isCanonical) {
-      collapsed.set(resolvedSkillKey, {
-        offset: normalizedOffset,
-        sourceKey: skillKey,
-        isCanonical,
-      });
-    } else if (!isCanonical && existing.isCanonical) {
-      // Canonical already stored — ignore this non-canonical alias
-    } else {
-      // Same canonicity: keep whichever has the larger absolute offset
-      if (Math.abs(normalizedOffset) > Math.abs(existing.offset)) {
-        collapsed.set(resolvedSkillKey, {
-          offset: normalizedOffset,
-          sourceKey: skillKey,
-          isCanonical,
-        });
-      }
+    const candidate: CollapsedSkillOffset = {
+      offset: normalizeSkillOffset(skillKey, rawOffset),
+      sourceKey: skillKey,
+      isCanonical: resolvedSkillKey === skillKey,
+    };
+    if (outranksCollapsedOffset(candidate, collapsed.get(resolvedSkillKey))) {
+      collapsed.set(resolvedSkillKey, candidate);
     }
   }
   return collapsed;
