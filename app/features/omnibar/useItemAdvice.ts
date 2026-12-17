@@ -14,7 +14,7 @@ import { useMetadataStore } from '@/stores/useMetadata';
 import { usePreferencesStore } from '@/stores/usePreferences';
 import { useProgressStore } from '@/stores/useProgress';
 import { useTarkovStore } from '@/stores/useTarkov';
-import type { TarkovItem } from '@/types/tarkov';
+import type { HideoutModule, TarkovItem } from '@/types/tarkov';
 type Uses = NonNullable<ReturnType<typeof remainingSellUses>>;
 function protectsItem(item: TarkovItem, uses: Uses) {
   if (uses.itemIds.has(item.id)) return true;
@@ -54,12 +54,11 @@ export function useItemAdvice(
         uses: remainingSellUses([task], [], store),
       }));
   });
-  const source = (need: ItemNeed) => {
-    if (need.needType === 'taskObjective')
-      return metadata.getTaskById(need.taskId)?.name ?? need.taskId;
-    const { stationId, level } = need.hideoutModule;
-    return [metadata.getStationById(stationId)?.name ?? stationId, level].join(' ');
-  };
+  const taskSource = (taskId: string) => metadata.getTaskById(taskId)?.name ?? taskId;
+  const stationSource = ({ stationId, level }: HideoutModule) =>
+    [metadata.getStationById(stationId)?.name ?? stationId, level].join(' ');
+  const source = (need: ItemNeed) =>
+    need.needType === 'taskObjective' ? taskSource(need.taskId) : stationSource(need.hideoutModule);
   const visibleNeed = (need: ItemNeed) => {
     if (preferences.itemsTeamNonFIRHidden && !need.foundInRaid) return false;
     return need.needType !== 'hideoutModule' || !preferences.itemsTeamHideoutHidden;
