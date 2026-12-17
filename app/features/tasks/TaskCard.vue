@@ -13,10 +13,7 @@
       :is-locked="isLocked"
       :is-invalid="isInvalid"
     />
-    <div
-      class="relative z-10 flex h-full flex-col"
-      :class="{ 'opacity-80': isComplete && !isFailed }"
-    >
+    <div class="relative z-10 flex h-full flex-col" :class="{ 'opacity-80': isSuccessful }">
       <!-- 1) Identity + Header (Padded) -->
       <div data-testid="task-card-header" class="flex flex-col" :class="compactClasses.header">
         <div class="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-2">
@@ -63,11 +60,7 @@
             <button
               type="button"
               class="focus-visible:ring-primary-500 focus-visible:ring-offset-surface-900 hover:bg-state-pressed flex h-7 w-7 shrink-0 items-center justify-center rounded transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
-              :aria-label="
-                taskExpanded
-                  ? t('page.tasks.questcard.collapse_task', 'Collapse task')
-                  : t('page.tasks.questcard.expand_task', 'Expand task')
-              "
+              :aria-label="expandToggleLabel"
               :aria-expanded="taskExpanded"
               :aria-controls="`task-content-${task.id}`"
               @click="toggleTaskVisibility"
@@ -150,10 +143,7 @@
             @toggle="toggleObjectivesVisibility"
           >
             <template #actions>
-              <AppTooltip
-                v-if="taskItemObjectives.length > 0"
-                :text="resetItemCountsDisabledReason || resetItemCountsLabel"
-              >
+              <AppTooltip v-if="taskItemObjectives.length > 0" :text="resetItemCountsTooltip">
                 <span class="inline-flex">
                   <UButton
                     size="xs"
@@ -169,40 +159,19 @@
               </AppTooltip>
             </template>
           </TaskCardSectionHeader>
-          <Transition
-            :css="false"
-            @before-enter="onObjectivesBeforeEnter"
-            @enter="onObjectivesEnter"
-            @after-enter="onObjectivesAfterEnter"
-            @before-leave="onObjectivesBeforeLeave"
-            @leave="onObjectivesLeave"
-          >
-            <div
-              v-if="objectivesVisible"
-              :id="`objectives-content-${task.id}`"
-              :class="compactClasses.objectivesBody"
-            >
-              <QuestObjectivesPlaceholder
-                v-if="showObjectivesPlaceholder"
-                :load-failed="objectivesLoadFailed"
-                :objectives="relevantViewObjectives"
-                @retry="metadataStore.fetchTaskObjectivesData()"
-              />
-              <QuestObjectives
-                v-else
-                :objectives="relevantViewObjectives"
-                :irrelevant-count="irrelevantObjectives.length"
-                :uncompleted-irrelevant="uncompletedIrrelevantObjectives.length"
-              />
-            </div>
-          </Transition>
+          <TaskCardObjectivesPanel
+            :task-id="task.id"
+            :expanded="objectivesVisible"
+            :objectives="taskObjectives"
+            :is-map-view="onMapView"
+          />
         </div>
       </Transition>
     </div>
     <!-- 3) Rewards Summary Section (Fixed to bottom, Full Width) -->
     <template #footer>
       <TaskCardRewards
-        v-if="taskExpanded && !rewardsHidden"
+        v-if="showRewards"
         :trader-standing-rewards="traderStandingRewards"
         :skill-rewards="skillRewards"
         :trader-unlock-reward="traderUnlockReward"
@@ -217,10 +186,8 @@
       <template #default="{ close }">
         <ContextMenuItem
           data-testid="task-hide-toggle"
-          :icon="isHidden ? 'i-mdi-eye-outline' : 'i-mdi-eye-off-outline'"
-          :label="
-            isHidden ? t('page.tasks.questcard.unhide_task') : t('page.tasks.questcard.hide_task')
-          "
+          :icon="hideMenuItem.icon"
+          :label="hideMenuItem.label"
           @click="
             toggleHidden();
             close();
@@ -288,8 +255,6 @@
   import { useTaskCardLinks } from '@/features/tasks/composables/useTaskCardLinks';
   import { useTaskHiding } from '@/features/tasks/composables/useTaskHiding';
   import { useTaskRequirements } from '@/features/tasks/composables/useTaskRequirements';
-  import QuestObjectives from '@/features/tasks/QuestObjectives.vue';
-  import QuestObjectivesPlaceholder from '@/features/tasks/QuestObjectivesPlaceholder.vue';
   import { impactEligibleTaskIdsKey } from '@/features/tasks/task-context';
   import { COMPACT_REQUIREMENT_LIMIT } from '@/features/tasks/task-requirement-helpers';
   import TaskCardActions from '@/features/tasks/TaskCardActions.vue';
@@ -297,11 +262,8 @@
   import TaskCardBackground from '@/features/tasks/TaskCardBackground.vue';
   import TaskCardBadges from '@/features/tasks/TaskCardBadges.vue';
   import TaskCardHeader from '@/features/tasks/TaskCardHeader.vue';
-  import {
-    categorizeObjectivesForMapView,
-    resolveSelectedMapIds,
-    resolveTaskObjectives,
-  } from '@/features/tasks/taskCardHelpers';
+  import { resolveTaskObjectives } from '@/features/tasks/taskCardHelpers';
+  import TaskCardObjectivesPanel from '@/features/tasks/TaskCardObjectivesPanel.vue';
   import TaskCardRewards from '@/features/tasks/TaskCardRewards.vue';
   import TaskCardSectionHeader from '@/features/tasks/TaskCardSectionHeader.vue';
   import TaskCardStatusReason from '@/features/tasks/TaskCardStatusReason.vue';
@@ -359,7 +321,9 @@
   const { copyTaskLink, setSelectedItem, openItemOnTarkovDev, openItemOnWiki } = useTaskCardLinks({
     task: () => props.task,
   });
-  const { isComplete, isFailed, isLocked, isInvalid } = useTaskState(() => props.task.id);
+  const { isComplete, isFailed, isLocked, isInvalid, isSuccessful } = useTaskState(
+    () => props.task.id
+  );
   const objectivesExpanded = ref(true);
   const requestedPool = shallowRef<{ id: string }>();
   const showRequirementPool = (id: string) => {
@@ -387,44 +351,6 @@
     objectivesExpanded.value = !objectivesExpanded.value;
   };
   const route = useRoute();
-  const OBJECTIVES_ENTER_MS = 150;
-  const OBJECTIVES_LEAVE_MS = 120;
-  const onObjectivesBeforeEnter = (el: Element) => {
-    const htmlEl = el as HTMLElement;
-    htmlEl.style.maxHeight = '0';
-    htmlEl.style.overflow = 'hidden';
-    htmlEl.style.opacity = '0';
-  };
-  const onObjectivesEnter = (el: Element, done: () => void) => {
-    const htmlEl = el as HTMLElement;
-    const height = htmlEl.scrollHeight;
-    htmlEl.style.transition = `max-height ${OBJECTIVES_ENTER_MS}ms ease-out, opacity ${OBJECTIVES_ENTER_MS}ms ease-out`;
-    requestAnimationFrame(() => {
-      htmlEl.style.maxHeight = `${height}px`;
-      htmlEl.style.opacity = '1';
-    });
-    setTimeout(done, OBJECTIVES_ENTER_MS + 10);
-  };
-  const onObjectivesAfterEnter = (el: Element) => {
-    const htmlEl = el as HTMLElement;
-    htmlEl.style.maxHeight = '';
-    htmlEl.style.overflow = '';
-    htmlEl.style.transition = '';
-  };
-  const onObjectivesBeforeLeave = (el: Element) => {
-    const htmlEl = el as HTMLElement;
-    htmlEl.style.maxHeight = `${htmlEl.scrollHeight}px`;
-    htmlEl.style.overflow = 'hidden';
-  };
-  const onObjectivesLeave = (el: Element, done: () => void) => {
-    const htmlEl = el as HTMLElement;
-    htmlEl.style.transition = `max-height ${OBJECTIVES_LEAVE_MS}ms ease-in, opacity ${OBJECTIVES_LEAVE_MS}ms ease-in`;
-    requestAnimationFrame(() => {
-      htmlEl.style.maxHeight = '0';
-      htmlEl.style.opacity = '0';
-    });
-    setTimeout(done, OBJECTIVES_LEAVE_MS + 10);
-  };
   // Use extracted task actions composable
   const {
     markTaskComplete,
@@ -501,7 +427,6 @@
   });
   const compactClasses = computed(() => ({
     header: 'gap-1.5 px-3 py-2',
-    objectivesBody: 'px-3 pb-1.5',
   }));
   const neededBy = computed(() => props.task.neededBy ?? []);
   const showNeededBy = computed(
@@ -563,6 +488,11 @@
   const isPinned = computed(() => preferencesStore.getPinnedTaskIds.includes(props.task.id));
   const togglePin = () => preferencesStore.togglePinnedTask(props.task.id);
   const { isHidden, toggleHidden } = useTaskHiding(() => props.task);
+  const hideMenuItem = computed(() =>
+    isHidden.value
+      ? { icon: 'i-mdi-eye-outline', label: t('page.tasks.questcard.unhide_task') }
+      : { icon: 'i-mdi-eye-off-outline', label: t('page.tasks.questcard.hide_task') }
+  );
   const canMarkFailed = computed(
     () => preferencesStore.getEnableManualTaskFail && isOurFaction.value && !isFailed.value
   );
@@ -588,6 +518,12 @@
     hideTaskRewards: () => preferencesStore.getHideTaskRewards,
     routeTaskId: () => getQueryString(route.query.task),
   });
+  const expandToggleLabel = computed(() =>
+    taskExpanded.value
+      ? t('page.tasks.questcard.collapse_task', 'Collapse task')
+      : t('page.tasks.questcard.expand_task', 'Expand task')
+  );
+  const showRewards = computed(() => taskExpanded.value && !rewardsHidden.value);
   const showCompactRequirements = computed(() => isLocked.value && !taskExpanded.value);
   const showAllCompactRequirements = ref(false);
   watch(showCompactRequirements, (show) => {
@@ -607,12 +543,6 @@
   const linkedPreviousTasks = computed(() => {
     const shownLinks = new Set(shownRequirements.value.map((row) => row.to));
     return parentTasks.value.filter((task) => !shownLinks.has(`/tasks?task=${task.id}`));
-  });
-  const selectedMapIds = computed(() => {
-    return resolveSelectedMapIds(
-      preferencesStore.getTaskMapView,
-      metadataStore.mapsWithSvg as Array<{ id: string; mergedIds?: string[] }>
-    );
   });
   // Get objectives from props or fall back to store when props are stale
   // This handles the case where visibleTasks holds old task objects after objectives merge
@@ -661,6 +591,9 @@
     }
     return '';
   });
+  const resetItemCountsTooltip = computed(
+    () => resetItemCountsDisabledReason.value || resetItemCountsLabel.value
+  );
   const nonOptionalTaskObjectives = computed(() =>
     taskObjectives.value.filter((objective) => !objective.optional)
   );
@@ -673,32 +606,6 @@
   const taskProgressTotal = computed(() => nonOptionalTaskObjectives.value.length);
   const objectivesMeta = computed(() =>
     taskProgressTotal.value > 0 ? `${taskProgressCompleted.value}/${taskProgressTotal.value}` : ''
-  );
-  /**
-   * Consolidated objective categorization - single pass through objectives array.
-   * Categorizes objectives into relevant, irrelevant, and uncompleted irrelevant.
-   */
-  const categorizedObjectives = computed(() => {
-    return categorizeObjectivesForMapView({
-      isMapView: onMapView.value,
-      isObjectiveComplete: (objectiveId) => tarkovStore.isTaskObjectiveComplete(objectiveId),
-      mapIds: selectedMapIds.value,
-      objectives: taskObjectives.value,
-    });
-  });
-  // Derived values from consolidated categorization
-  const relevantViewObjectives = computed(() => categorizedObjectives.value.relevant);
-  const irrelevantObjectives = computed(() => categorizedObjectives.value.irrelevant);
-  const uncompletedIrrelevantObjectives = computed(
-    () => categorizedObjectives.value.uncompletedIrrelevant
-  );
-  const showObjectivesPlaceholder = computed(() => {
-    // Keep already loaded objectives visible.
-    if (taskObjectives.value.length > 0) return false;
-    return metadataStore.tasksObjectivesPending || !metadataStore.tasksObjectivesHydrated;
-  });
-  const objectivesLoadFailed = computed(
-    () => !metadataStore.tasksObjectivesPending && Boolean(metadataStore.tasksObjectivesError)
   );
   const hasAvailabilityConfirmation = computed(() => {
     const progress = tarkovStore.getCurrentProgressData();
