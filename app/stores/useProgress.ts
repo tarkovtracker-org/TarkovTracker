@@ -1,5 +1,18 @@
-import { computeInvalidProgress } from '@tarkovtracker/progress-contracts/progressInvalidation';
 import { defineStore } from 'pinia';
+import {
+  buildFactionMap,
+  buildInvalidProgressByTeam,
+  buildInvalidTasks,
+  buildModuleCompletions,
+  buildObjectiveCompletions,
+  buildPartCompletions,
+  buildTasksState,
+  collectHideoutPartIds,
+  migrateDuplicateObjectiveIds,
+  type CompletionsMap,
+  type TeamHideoutProgress,
+  type TeamProgress,
+} from '@/stores/progress/teamProgress';
 import { registerProgressMetadataHooks } from '@/stores/tarkov/metadataStoreBridge';
 import {
   buildTaskEvaluations,
@@ -10,18 +23,12 @@ import { useMetadataStore } from '@/stores/useMetadata';
 import { usePreferencesStore } from '@/stores/usePreferences';
 import { useTarkovStore } from '@/stores/useTarkov';
 import { useTeammateStores, useTeamStore } from '@/stores/useTeamStore';
-import { GAME_MODES, SPECIAL_STATIONS, TASK_STATE, type TaskState } from '@/utils/constants';
+import { GAME_MODES, SPECIAL_STATIONS, type TaskState } from '@/utils/constants';
 import { logger } from '@/utils/logger';
 import { perfEnd, perfStart } from '@/utils/perf';
 import { createDefaultOwnedProgressData } from '@/utils/progressSanitizers';
 import { effectiveStoryProgress, storyCatalogForMode } from '@/utils/storylineCompletion';
-import {
-  getCompletionFlags,
-  getTaskStatusFromFlags,
-  isTaskActive,
-  isTaskComplete,
-  isTaskFailed,
-} from '@/utils/taskStatus';
+import { getCompletionFlags, getTaskStatusFromFlags, isTaskActive } from '@/utils/taskStatus';
 import type { UserProgressData, UserState } from '@/stores/progressState';
 import type { GameEdition, HideoutStation, Task } from '@/types/tarkov';
 import type { Store } from 'pinia';
@@ -31,6 +38,21 @@ function getGameModeData(store: Store<string, UserState> | undefined): UserProgr
   const modeData = store.$state[currentGameMode];
   return modeData ?? createDefaultOwnedProgressData();
 }
+const readTeamProgress = (stores: TeamStoresMap): TeamProgress[] =>
+  Object.entries(stores).map(([teamId, store]) => ({ teamId, data: getGameModeData(store) }));
+const findTeamEdition = (store: Store<string, UserState> | undefined, editions: GameEdition[]) => {
+  const gameEditionVersion = store?.$state.gameEdition ?? 0;
+  return editions.find((edition) => edition.value === gameEditionVersion);
+};
+const readTeamHideoutProgress = (
+  stores: TeamStoresMap,
+  editions: GameEdition[]
+): TeamHideoutProgress[] =>
+  Object.entries(stores).map(([teamId, store]) => ({
+    teamId,
+    data: getGameModeData(store),
+    edition: findTeamEdition(store, editions),
+  }));
 function completedHideoutLevel(station: HideoutStation, data: UserProgressData): number {
   if (!Array.isArray(station.levels)) return 0;
   const modules = data?.hideoutModules ?? {};
@@ -81,15 +103,11 @@ const createTaskAvailabilityTeamData = (
     storyChapters: effectiveStoryProgress(currentData.storyChapters, storyCatalog),
   };
 };
-const hasTaskAvailabilityInputs = (tasks: Task[], teamIds: string[]) =>
-  [tasks.length > 0, teamIds.length > 0].every(Boolean);
+const hasTeamInputs = (items: readonly unknown[], teamIds: readonly string[]) =>
+  items.length > 0 && teamIds.length > 0;
 type TeamStoresMap = Record<string, Store<string, UserState>>;
-type CompletionsMap = Record<string, Record<string, boolean>>;
 type FailedTasksMap = Record<string, Record<string, boolean>>;
-type FactionMap = Record<string, string>;
-type ObjectiveCompletionsMap = Record<string, Record<string, boolean>>;
 type HideoutLevelMap = Record<string, Record<string, number>>;
-type InvalidTasksMap = Record<string, Record<string, boolean>>;
 /*
 type ProgressGetters = {
   teamStores: TeamStoresMap;
@@ -173,16 +191,12 @@ export const useProgressStore = defineStore('progress', () => {
   const gameEditionData = computed<GameEdition[]>(() => metadataStore.editions);
   const playerFaction = computed(() => {
     const perfTimer = perfStart('[Progress] playerFaction');
-    const faction: FactionMap = {};
-    if (Object.keys(visibleTeamStores.value).length === 0) {
+    const team = readTeamProgress(visibleTeamStores.value);
+    if (!team.length) {
       perfEnd(perfTimer, { skipped: true });
       return {};
     }
-    for (const teamId of Object.keys(visibleTeamStores.value)) {
-      const store = visibleTeamStores.value[teamId];
-      const currentData = getGameModeData(store);
-      faction[teamId] = currentData?.pmcFaction ?? 'USEC';
-    }
+    const faction = buildFactionMap(team);
     perfEnd(perfTimer);
     return faction;
   });
@@ -197,7 +211,7 @@ export const useProgressStore = defineStore('progress', () => {
     });
     const tasks = metadataStore.tasks as Task[];
     const teamIds = Object.keys(visibleTeamStores.value);
-    if (!hasTaskAvailabilityInputs(tasks, teamIds)) {
+    if (!hasTeamInputs(tasks, teamIds)) {
       perfEnd(perfTimer, { skipped: true });
       return {};
     }
@@ -234,74 +248,45 @@ export const useProgressStore = defineStore('progress', () => {
     );
   });
   const objectiveCompletions = computed(() => {
+    const objectives = metadataStore.objectives;
     const perfTimer = perfStart('[Progress] objectiveCompletions', {
-      objectives: metadataStore.objectives.length,
+      objectives: objectives.length,
     });
-    const completions: ObjectiveCompletionsMap = {};
-    if (
-      metadataStore.objectives.length === 0 ||
-      Object.keys(visibleTeamStores.value).length === 0
-    ) {
+    const teamIds = Object.keys(visibleTeamStores.value);
+    if (!hasTeamInputs(objectives, teamIds)) {
       perfEnd(perfTimer, { skipped: true });
       return {};
     }
-    const teamCount = Object.keys(visibleTeamStores.value).length;
-    for (const objective of metadataStore.objectives) {
-      completions[objective.id] = {};
-      for (const teamId of Object.keys(visibleTeamStores.value)) {
-        const store = visibleTeamStores.value[teamId];
-        const currentData = getGameModeData(store);
-        completions[objective.id]![teamId] =
-          currentData?.taskObjectives?.[objective.id]?.complete ?? false;
-      }
-    }
-    perfEnd(perfTimer, { objectives: metadataStore.objectives.length, teams: teamCount });
+    const team = readTeamProgress(visibleTeamStores.value);
+    const completions = buildObjectiveCompletions(objectives, team);
+    perfEnd(perfTimer, { objectives: objectives.length, teams: teamIds.length });
     return completions;
   });
   const invalidProgressByTeam = computed(() => {
-    const perfTimer = perfStart('[Progress] invalidProgressByTeam', {
-      tasks: metadataStore.tasks.length,
-    });
-    const invalidByTeam: Record<
-      string,
-      { invalidTasks: Record<string, boolean>; invalidObjectives: Record<string, boolean> }
-    > = {};
     const tasks = metadataStore.tasks as Task[];
+    const perfTimer = perfStart('[Progress] invalidProgressByTeam', { tasks: tasks.length });
     const teamIds = Object.keys(visibleTeamStores.value);
-    if (tasks.length === 0 || teamIds.length === 0) {
+    if (!hasTeamInputs(tasks, teamIds)) {
       perfEnd(perfTimer, { skipped: true });
       return {};
     }
-    for (const teamId of teamIds) {
-      const store = visibleTeamStores.value[teamId];
-      const currentData = getGameModeData(store);
-      invalidByTeam[teamId] = computeInvalidProgress({
-        tasks,
-        taskCompletions: currentData?.taskCompletions ?? {},
-        pmcFaction: currentData?.pmcFaction ?? 'USEC',
-      });
-    }
+    const invalidByTeam = buildInvalidProgressByTeam(
+      tasks,
+      readTeamProgress(visibleTeamStores.value)
+    );
     perfEnd(perfTimer, { tasks: tasks.length, teams: teamIds.length });
     return invalidByTeam;
   });
   const invalidTasks = computed(() => {
-    const perfTimer = perfStart('[Progress] invalidTasks', {
-      tasks: metadataStore.tasks.length,
-    });
-    const invalids: InvalidTasksMap = {};
+    const tasks = metadataStore.tasks as Task[];
+    const perfTimer = perfStart('[Progress] invalidTasks', { tasks: tasks.length });
     const teamIds = Object.keys(visibleTeamStores.value);
-    if (metadataStore.tasks.length === 0 || teamIds.length === 0) {
+    if (!hasTeamInputs(tasks, teamIds)) {
       perfEnd(perfTimer, { skipped: true });
       return {};
     }
-    const invalidByTeam = invalidProgressByTeam.value;
-    for (const task of metadataStore.tasks as Task[]) {
-      invalids[task.id] = {};
-      for (const teamId of teamIds) {
-        invalids[task.id]![teamId] = invalidByTeam[teamId]?.invalidTasks?.[task.id] ?? false;
-      }
-    }
-    perfEnd(perfTimer, { tasks: metadataStore.tasks.length, teams: teamIds.length });
+    const invalids = buildInvalidTasks(tasks, teamIds, invalidProgressByTeam.value);
+    perfEnd(perfTimer, { tasks: tasks.length, teams: teamIds.length });
     return invalids;
   });
   const hideoutLevels = computed(() => {
@@ -339,138 +324,44 @@ export const useProgressStore = defineStore('progress', () => {
     return levels;
   });
   const moduleCompletions = computed(() => {
-    const perfTimer = perfStart('[Progress] moduleCompletions', {
-      stations: metadataStore.hideoutStations.length,
-    });
-    const completions: CompletionsMap = {};
-    if (
-      !metadataStore.hideoutStations.length ||
-      Object.keys(visibleTeamStores.value).length === 0
-    ) {
+    const stations = metadataStore.hideoutStations;
+    const perfTimer = perfStart('[Progress] moduleCompletions', { stations: stations.length });
+    if (!hasTeamInputs(stations, Object.keys(visibleTeamStores.value))) {
       perfEnd(perfTimer, { skipped: true });
       return {};
     }
-    const teamIds = Object.keys(visibleTeamStores.value);
-    // Performance optimization: Pre-cache team edition data
-    const teamEditionCache = new Map<
-      string,
-      {
-        data: UserProgressData;
-        edition: GameEdition | undefined;
-      }
-    >();
-    for (const teamId of teamIds) {
-      const store = visibleTeamStores.value[teamId];
-      const currentData = getGameModeData(store);
-      const gameEditionVersion = store?.$state.gameEdition ?? 0;
-      const edition = gameEditionData.value.find((e) => e.value === gameEditionVersion);
-      teamEditionCache.set(teamId, { data: currentData, edition });
-    }
-    for (const station of metadataStore.hideoutStations) {
-      if (!station || !station.id || !station.levels) continue;
-      const isStash = station.normalizedName === SPECIAL_STATIONS.STASH;
-      const isCultist = station.normalizedName === SPECIAL_STATIONS.CULTIST_CIRCLE;
-      for (const level of station.levels) {
-        if (!level || !level.id) continue;
-        completions[level.id] = {};
-        for (const teamId of teamIds) {
-          const cached = teamEditionCache.get(teamId)!;
-          // Check if manually completed
-          const isManuallyComplete = cached.data?.hideoutModules?.[level.id]?.complete ?? false;
-          if (isManuallyComplete) {
-            completions[level.id]![teamId] = true;
-            continue;
-          }
-          // Check if auto-completed by game edition for special stations
-          if (isStash) {
-            const defaultStashLevel = cached.edition?.defaultStashLevel ?? 0;
-            // Module is complete if its level is <= default stash level from edition
-            if (level.level <= defaultStashLevel) {
-              completions[level.id]![teamId] = true;
-              continue;
-            }
-          } else if (isCultist) {
-            const defaultCultistCircleLevel = cached.edition?.defaultCultistCircleLevel ?? 0;
-            // Module is complete if its level is <= default cultist circle level from edition
-            if (level.level <= defaultCultistCircleLevel) {
-              completions[level.id]![teamId] = true;
-              continue;
-            }
-          }
-          completions[level.id]![teamId] = false;
-        }
-      }
-    }
-    perfEnd(perfTimer, { stations: metadataStore.hideoutStations.length });
+    const team = readTeamHideoutProgress(visibleTeamStores.value, gameEditionData.value);
+    const completions = buildModuleCompletions(stations, team);
+    perfEnd(perfTimer, { stations: stations.length });
     return completions;
   });
   const modulePartCompletions = computed(() => {
-    const perfTimer = perfStart('[Progress] modulePartCompletions', {
-      stations: metadataStore.hideoutStations.length,
-    });
-    const completions: CompletionsMap = {};
-    if (
-      !metadataStore.hideoutStations.length ||
-      Object.keys(visibleTeamStores.value).length === 0
-    ) {
+    const stations = metadataStore.hideoutStations;
+    const perfTimer = perfStart('[Progress] modulePartCompletions', { stations: stations.length });
+    if (!hasTeamInputs(stations, Object.keys(visibleTeamStores.value))) {
       perfEnd(perfTimer, { skipped: true });
       return {};
     }
-    const teamIds = Object.keys(visibleTeamStores.value);
-    // Performance optimization: Pre-cache team data once
-    const teamDataCache = new Map<string, UserProgressData>();
-    for (const teamId of teamIds) {
-      const store = visibleTeamStores.value[teamId];
-      teamDataCache.set(teamId, getGameModeData(store));
-    }
-    // Performance optimization: Use Set for deduplication instead of flatMap
-    const allPartIds = new Set<string>();
-    for (const station of metadataStore.hideoutStations) {
-      if (!station.levels) continue;
-      for (const level of station.levels) {
-        if (!level.itemRequirements) continue;
-        for (const req of level.itemRequirements) {
-          if (req.id) allPartIds.add(req.id);
-        }
-      }
-    }
-    for (const partId of allPartIds) {
-      completions[partId] = {};
-      for (const teamId of teamIds) {
-        const currentData = teamDataCache.get(teamId)!;
-        completions[partId]![teamId] = currentData?.hideoutParts?.[partId]?.complete ?? false;
-      }
-    }
-    perfEnd(perfTimer, { parts: allPartIds.size });
+    const team = readTeamProgress(visibleTeamStores.value);
+    const partIds = collectHideoutPartIds(stations);
+    const completions = buildPartCompletions(partIds, team);
+    perfEnd(perfTimer, { parts: partIds.size });
     return completions;
   });
   const getTeamIndex = (teamId: string): string => {
     const { $supabase } = useNuxtApp();
     return teamId === $supabase.user?.id ? 'self' : teamId;
   };
+  const storedDisplayName = (storeKey: string) =>
+    getGameModeData(teamStores.value[storeKey]).displayName;
+  // Teammate profiles are the server-side source of truth; synced progress is the fallback.
+  const teammateDisplayName = (teamId: string): string => {
+    const profileName = teamStore.memberProfiles?.[teamId]?.displayName;
+    return profileName || storedDisplayName(teamId) || teamId.substring(0, 6);
+  };
   const getDisplayName = (teamId: string): string => {
     const storeKey = getTeamIndex(teamId);
-    // If it's the current user, get from tarkov store
-    if (storeKey === 'self') {
-      const store = teamStores.value[storeKey];
-      const currentData = getGameModeData(store);
-      return currentData?.displayName || 'You';
-    }
-    // For teammates, try to get from memberProfiles first (server-side source of truth)
-    const profile = teamStore.memberProfiles?.[teamId];
-    if (profile?.displayName) {
-      return profile.displayName;
-    }
-    // Fallback to store data if available
-    const store = teamStores.value[storeKey];
-    if (store) {
-      const currentData = getGameModeData(store);
-      if (currentData?.displayName) {
-        return currentData.displayName;
-      }
-    }
-    // Final fallback
-    return teamId.substring(0, 6);
+    return storeKey === 'self' ? storedDisplayName(storeKey) || 'You' : teammateDisplayName(teamId);
   };
   const getLevel = (teamId: string): number => {
     const storeKey = getTeamIndex(teamId);
@@ -486,57 +377,20 @@ export const useProgressStore = defineStore('progress', () => {
     return getTaskStatusFromFlags(taskCompletion);
   };
   const tasksState = computed<Record<string, TaskState>>(() => {
-    const state: Record<string, TaskState> = {};
     const tasks = metadataStore.tasks as Task[];
     if (!tasks.length) return {};
-    const store = teamStores.value['self'];
-    const currentData = getGameModeData(store);
-    const completions = currentData?.taskCompletions ?? {};
-    for (const task of tasks) {
-      const taskId = task.id;
-      const completion = completions[taskId];
-      if (isTaskComplete(completion)) {
-        state[taskId] = TASK_STATE.COMPLETE;
-      } else if (isTaskFailed(completion)) {
-        state[taskId] = TASK_STATE.FAILED;
-      } else if (isTaskActive(completion)) {
-        state[taskId] = TASK_STATE.ACTIVE;
-      } else if (unlockedTasks.value[taskId]?.['self']) {
-        state[taskId] = TASK_STATE.AVAILABLE;
-      } else {
-        state[taskId] = TASK_STATE.LOCKED;
-      }
-    }
-    return state;
+    const completions = getGameModeData(teamStores.value['self']).taskCompletions ?? {};
+    return buildTasksState(tasks, completions, (taskId) =>
+      Boolean(unlockedTasks.value[taskId]?.['self'])
+    );
   });
   const migrateDuplicateObjectiveProgress = (duplicateObjectiveIds: Map<string, string[]>) => {
     if (!duplicateObjectiveIds.size) return;
-    const migrateObjectiveMap = (
-      objectiveMap?: Record<string, { complete?: boolean; count?: number; timestamp?: number }>
-    ) => {
-      if (!objectiveMap) return objectiveMap;
-      let updated = objectiveMap;
-      duplicateObjectiveIds.forEach((newIds, originalId) => {
-        const existing = updated[originalId];
-        if (!existing) return;
-        const merged = { ...updated };
-        newIds.forEach((newId) => {
-          if (!merged[newId]) {
-            merged[newId] = { ...existing };
-          }
-        });
-        const { [originalId]: _removed, ...rest } = merged;
-        updated = rest;
-      });
-      return updated;
-    };
     Object.values(teamStores.value).forEach((store) => {
       for (const mode of Object.values(GAME_MODES)) {
         const objectives = store?.$state?.[mode]?.taskObjectives;
-        const nextObjectives = migrateObjectiveMap(objectives);
-        if (objectives && nextObjectives && nextObjectives !== objectives) {
-          store.$state[mode].taskObjectives = nextObjectives;
-        }
+        const migrated = migrateDuplicateObjectiveIds(objectives, duplicateObjectiveIds);
+        if (migrated) store.$state[mode].taskObjectives = migrated;
       }
     });
   };
