@@ -56,12 +56,16 @@ const isTrackableHideoutRequirement = (need: NeededItemHideoutModule): boolean =
   const itemId = getNeededItemId(need);
   return !itemId || !isCurrencyItemId(itemId);
 };
+type FullItemsLoadPriority = 'normal' | 'high';
 type FullItemsLoadOptions = {
-  priority?: 'normal' | 'high';
+  priority?: FullItemsLoadPriority;
   timeout?: number;
   minTime?: number;
   delayMs?: number;
 };
+// Without a window, without a delay, or at high priority, the full item data loads right away.
+const loadsFullItemsNow = (priority: FullItemsLoadPriority, delayMs: number): boolean =>
+  typeof window === 'undefined' || delayMs <= 0 || priority === 'high';
 type NeededItemsViewMode = 'list' | 'grid';
 export interface UseNeededItemsOptions {
   perfDebug?: boolean | Ref<boolean> | ComputedRef<boolean>;
@@ -261,6 +265,19 @@ export function useNeededItems(options: UseNeededItemsOptions = {}): UseNeededIt
     return teamId ? progressStore.getTeamIndex(teamId) : 'self';
   };
   const fullItemsLoadTimerId = ref<number | null>(null);
+  const clearFullItemsLoadTimer = () => {
+    if (fullItemsLoadTimerId.value !== null && typeof window !== 'undefined') {
+      window.clearTimeout(fullItemsLoadTimerId.value);
+    }
+    fullItemsLoadTimerId.value = null;
+  };
+  // Normal-priority loads share one queue slot until they run; high-priority loads always run.
+  const claimFullItemsQueue = (priority: FullItemsLoadPriority): boolean => {
+    if (priority === 'high') return true;
+    if (fullItemsQueued.value) return false;
+    fullItemsQueued.value = true;
+    return true;
+  };
   const queueFullItemsLoad = (loadOptions: FullItemsLoadOptions = {}) => {
     if (itemsFullLoaded.value) return;
     const {
@@ -269,34 +286,23 @@ export function useNeededItems(options: UseNeededItemsOptions = {}): UseNeededIt
       minTime = DEFAULT_FULL_LOAD_MIN_TIME_MS,
       delayMs = DEFAULT_FULL_LOAD_DELAY_MS,
     } = loadOptions;
-    if (priority !== 'high' && fullItemsQueued.value) return;
-    if (priority !== 'high') {
-      fullItemsQueued.value = true;
-    }
+    if (!claimFullItemsQueue(priority)) return;
     const run = () => {
-      if (fullItemsLoadTimerId.value !== null && typeof window !== 'undefined') {
-        window.clearTimeout(fullItemsLoadTimerId.value);
-      }
-      fullItemsLoadTimerId.value = null;
+      clearFullItemsLoadTimer();
       if (priority !== 'high') {
         fullItemsQueued.value = false;
       }
       void metadataStore.ensureItemsFullLoaded(false, { priority, timeout, minTime });
     };
-    if (typeof window === 'undefined' || delayMs <= 0 || priority === 'high') {
+    if (loadsFullItemsNow(priority, delayMs)) {
       run();
       return;
     }
-    if (fullItemsLoadTimerId.value !== null) {
-      window.clearTimeout(fullItemsLoadTimerId.value);
-    }
+    clearFullItemsLoadTimer();
     fullItemsLoadTimerId.value = window.setTimeout(run, delayMs);
   };
   onUnmounted(() => {
-    if (fullItemsLoadTimerId.value !== null && typeof window !== 'undefined') {
-      window.clearTimeout(fullItemsLoadTimerId.value);
-    }
-    fullItemsLoadTimerId.value = null;
+    clearFullItemsLoadTimer();
     fullItemsQueued.value = false;
   });
   const ensureTaskObjectives = () => {
