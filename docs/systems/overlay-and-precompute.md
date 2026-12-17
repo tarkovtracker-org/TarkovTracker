@@ -6,7 +6,7 @@ user's gameplay confirmation, not captured account state. The overlay attaches
 it only to Escape Ground Zero; Tracker never matches localized text or specific
 IDs to infer this policy. Missing/unknown policies retain normal tracked behavior.
 
-[`storyline/objectives.ts`](../../app/utils/storyline/objectives.ts) owns the metadata-driven read
+[`app/utils/storyline/objectives.ts`](../../app/utils/storyline/objectives.ts) owns the metadata-driven read
 projection for Tracker's storyline UI and Nitro profile adapter. It keeps Therapist and chapter completion
 independent, and is used by objective totals, availability, trader-lock reads and
 prestige requirements. Individual/bulk edit guards skip automatic objectives.
