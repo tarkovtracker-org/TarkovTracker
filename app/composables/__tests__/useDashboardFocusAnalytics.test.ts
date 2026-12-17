@@ -127,3 +127,72 @@ describe('useDashboardFocusAnalytics', () => {
     expect(window.sessionStorage.getItem(STORAGE_KEYS.dashboardFocusAttribution)).toBeNull();
   });
 });
+describe('useDashboardFocusAnalytics stored attribution', () => {
+  const NOW = new Date('2026-03-12T12:00:00.000Z').getTime();
+  const valid = {
+    clickedAt: NOW - 1000,
+    firstActionTracked: false,
+    recommendationId: 'available-task-1',
+    reason: 'impact',
+    taskId: 'task-1',
+    taskVisibleTracked: false,
+    variant: 'primary',
+  };
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+    window.sessionStorage.clear();
+    window.__ttGoogleAnalyticsReady = true;
+    window.gtag = vi.fn();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    window.sessionStorage.clear();
+    delete window.__ttGoogleAnalyticsReady;
+    delete window.gtag;
+  });
+  const storeRaw = (raw: string) => {
+    window.sessionStorage.setItem(STORAGE_KEYS.dashboardFocusAttribution, raw);
+  };
+  const readStored = () => window.sessionStorage.getItem(STORAGE_KEYS.dashboardFocusAttribution);
+  const visibleEvents = () =>
+    vi
+      .mocked(window.gtag!)
+      .mock.calls.filter(([, name]) => name === 'dashboard_recommendation_task_visible');
+  it.each([
+    ['a primary attribution', valid],
+    ['a secondary attribution', { ...valid, variant: 'secondary' }],
+    ['an attribution with extra fields', { ...valid, extra: 'kept' }],
+  ])('uses %s', (_label, attribution) => {
+    storeRaw(JSON.stringify(attribution));
+    useDashboardFocusAnalytics().trackFocusedTaskVisible('task-1');
+    expect(visibleEvents()).toHaveLength(1);
+    expect(JSON.parse(readStored() ?? '{}')).toMatchObject({ taskVisibleTracked: true });
+  });
+  it.each([
+    ['null', 'null'],
+    ['a string', '"task-1"'],
+    ['a number', '42'],
+    ['an array', '[]'],
+    ['an unknown variant', JSON.stringify({ ...valid, variant: 'tertiary' })],
+    ['a missing variant', JSON.stringify({ ...valid, variant: undefined })],
+    ['a string clickedAt', JSON.stringify({ ...valid, clickedAt: String(NOW) })],
+    ['a string firstActionTracked', JSON.stringify({ ...valid, firstActionTracked: 'false' })],
+    ['a numeric recommendationId', JSON.stringify({ ...valid, recommendationId: 1 })],
+    ['a missing reason', JSON.stringify({ ...valid, reason: undefined })],
+    ['a null taskId', JSON.stringify({ ...valid, taskId: null })],
+    ['a numeric taskVisibleTracked', JSON.stringify({ ...valid, taskVisibleTracked: 0 })],
+    ['invalid JSON', '{'],
+  ])('drops %s', (_label, raw) => {
+    storeRaw(raw);
+    useDashboardFocusAnalytics().trackFocusedTaskVisible('task-1');
+    expect(visibleEvents()).toHaveLength(0);
+    expect(readStored()).toBeNull();
+  });
+  it('drops an attribution older than thirty minutes', () => {
+    storeRaw(JSON.stringify({ ...valid, clickedAt: NOW - 30 * 60 * 1000 - 1 }));
+    useDashboardFocusAnalytics().trackFocusedTaskVisible('task-1');
+    expect(visibleEvents()).toHaveLength(0);
+    expect(readStored()).toBeNull();
+  });
+});
