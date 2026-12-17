@@ -1,3 +1,4 @@
+import { manualAcceptanceGate } from '@/utils/shiftingBalanceAcceptance';
 import type {
   NormalizedTraderRequirement,
   RequirementComparison,
@@ -8,7 +9,6 @@ import type {
   TaskOtherRequirement,
   TaskProgressionPool,
 } from '@/types/tarkov';
-import { manualAcceptanceGate } from '@/utils/shiftingBalanceAcceptance';
 import type { RawTaskCompletion } from '@/utils/taskStatus';
 const comparisons = new Set(['>=', '>', '<=', '<', '=', '==', '!=']);
 const isRecord = (value: unknown): value is Record<string, unknown> =>

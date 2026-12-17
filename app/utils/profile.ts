@@ -1,10 +1,10 @@
-import type { SupporterStatus } from '@/composables/useSupporter';
 import {
   GAME_MODE_VALUES,
   getGameModeSeasonNumber,
   isGameMode,
   type GameMode,
 } from '@/utils/constants';
+import type { SupporterStatus } from '@/composables/useSupporter';
 import type { SupabaseClient } from '@supabase/supabase-js';
 const PUBLIC_PROFILE_PATH =
   /^\/profile\/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-5][0-9a-fA-F]{3}-[89ab][0-9a-fA-F]{3}-[0-9a-fA-F]{12}\/(?:pvp|pve|seasonal)$(?![\s\S])/;

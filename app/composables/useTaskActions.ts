@@ -8,10 +8,6 @@ import { strictAcceptancePredecessor } from '@/utils/shiftingBalanceAcceptance';
 import { effectiveStoryProgress, storyCatalogForMode } from '@/utils/storyline/objectives';
 import { hasUnconfirmableStatusClock } from '@/utils/taskAvailabilityConfirmation';
 import {
-  hasUnsupportedOtherRequirement,
-  otherRequirementsSignature,
-} from '@/utils/tasks/requirements';
-import {
   applyTaskAvailabilityRequirements,
   canApplyTaskAvailabilityRequirements,
   applyTaskTraderRequirements,
@@ -22,6 +18,10 @@ import {
   uncompleteTaskForProgress,
   type StoryObjectiveRef,
 } from '@/utils/tasks/progress';
+import {
+  hasUnsupportedOtherRequirement,
+  otherRequirementsSignature,
+} from '@/utils/tasks/requirements';
 import { taskStatusSnapshot } from '@/utils/taskStatus';
 import type { TaskStatusWrite } from '@/stores/useActionHistoryStore';
 import type { Task, TaskRequirement } from '@/types/tarkov';

@@ -124,6 +124,7 @@
   import { itemFullLabel, itemShortLabel } from '@/features/tasks/taskCardView';
   import { toTrustedGameLinkUrl } from '@/utils/externalUrl';
   import { logger } from '@/utils/logger';
+  import { openExternalUrl } from '@/utils/redirect';
   import {
     distinctObjectiveItems,
     getKeyBackgroundClass,
@@ -132,7 +133,6 @@
     getKeyPreviewSrc,
     getKeyPrimaryUrl,
   } from '@/utils/tasks/equipment';
-  import { openExternalUrl } from '@/utils/redirect';
   import type ContextMenu from '@/components/ui/ContextMenu.vue';
   import type { TarkovItem } from '@/types/tarkov';
   const { t } = useI18n({ useScope: 'global' });

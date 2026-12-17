@@ -119,13 +119,13 @@
     type GameMode,
   } from '@/utils/constants';
   import { logger } from '@/utils/logger';
-  import { profileHandlePath } from '@/utils/profileHandle';
   import {
     createProfileVisibility,
     fetchProfileVisibilityRows,
     isCurrentProfileVisibilityRequest,
     loadCurrentProfileVisibility,
   } from '@/utils/profile';
+  import { profileHandlePath } from '@/utils/profileHandle';
   import type { SupabaseUser } from '@/types/supabase-plugin';
   const { t } = useI18n({ useScope: 'global' });
   const { $supabase } = useNuxtApp();

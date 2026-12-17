@@ -125,13 +125,13 @@
   import { usePreferencesStore } from '@/stores/usePreferences';
   import { useProgressStore } from '@/stores/useProgress';
   import { useTarkovStore } from '@/stores/useTarkov';
-  import { otherRequirementsSignature } from '@/utils/tasks/requirements';
   import {
     applyTaskTraderRequirements,
     completeTaskForProgress,
     ensureTaskMinPlayerLevel,
     recordImpliedStoryObjectives,
   } from '@/utils/tasks/progress';
+  import { otherRequirementsSignature } from '@/utils/tasks/requirements';
   const emit = defineEmits<{
     busy: [value: boolean];
     dirty: [value: boolean];

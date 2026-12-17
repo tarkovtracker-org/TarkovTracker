@@ -1,11 +1,11 @@
+import { toTrustedGameLinkUrl } from '@/utils/externalUrl';
+import { buildItemImageUrl, buildItemPageUrl } from '@/utils/tarkovUrls';
 import type {
   ObjectiveEquipment,
   TarkovItem,
   RequiredKeyGroup,
   TaskObjective,
 } from '@/types/tarkov';
-import { toTrustedGameLinkUrl } from '@/utils/externalUrl';
-import { buildItemImageUrl, buildItemPageUrl } from '@/utils/tarkovUrls';
 export function distinctObjectiveItems(items: readonly (TarkovItem | undefined)[]): TarkovItem[] {
   const seen = new Set<string>();
   return items.filter((item): item is TarkovItem => {

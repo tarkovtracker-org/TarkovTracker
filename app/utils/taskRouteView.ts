@@ -1,5 +1,5 @@
-import type { LocationQuery, LocationQueryRaw } from 'vue-router';
 import type { Task } from '@/types/tarkov';
+import type { LocationQuery, LocationQueryRaw } from 'vue-router';
 export type TaskRouteView = 'list' | 'traders' | 'maps' | 'graph';
 export const TASK_ROUTE_PATHS: Record<TaskRouteView, string> = {
   list: '/tasks',

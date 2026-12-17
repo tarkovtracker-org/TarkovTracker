@@ -275,11 +275,6 @@
   import { logger } from '@/utils/logger';
   import { buildPrestigeTaskMap } from '@/utils/prestige';
   import {
-    isProfileHandle,
-    profileHandlePath,
-    SHARED_PROFILE_MODES_HEADER,
-  } from '@/utils/profileHandle';
-  import {
     getOwnProfileSupporterBadge,
     normalizeProfileSupporterBadge,
     type ProfileSupporterBadge as SupporterBadge,
@@ -288,6 +283,11 @@
     isCurrentProfileVisibilityRequest,
     loadCurrentProfileVisibility,
   } from '@/utils/profile';
+  import {
+    isProfileHandle,
+    profileHandlePath,
+    SHARED_PROFILE_MODES_HEADER,
+  } from '@/utils/profileHandle';
   import {
     effectiveStoryProgress,
     orderedStoryObjectives,

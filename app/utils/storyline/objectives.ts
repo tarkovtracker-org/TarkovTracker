@@ -1,5 +1,5 @@
-import type { StoryObjectiveUnlock, StoryChapter, StoryObjective } from '@/types/tarkov';
 import type { UserProgressData } from '@/types/progress';
+import type { StoryObjectiveUnlock, StoryChapter, StoryObjective } from '@/types/tarkov';
 import type { GameMode } from '@/utils/constants';
 const unlockTypes = new Set(['achievement', 'barter', 'map', 'quest', 'trader', 'other']);
 const isPlainUnlockObject = (value: unknown): value is Record<string, unknown> => {
