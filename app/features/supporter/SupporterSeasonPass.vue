@@ -4,6 +4,10 @@
       <div class="space-y-1">
         <h2 class="text-lg font-semibold">{{ t('page.supporter.season_pass_title') }}</h2>
         <p class="text-surface-400 text-sm">{{ t('page.supporter.season_pass_description') }}</p>
+        <div v-if="holidayOffer" class="mt-2 flex items-center gap-2 text-sm">
+          <img src="/img/christmas-2026.webp" width="48" height="48" alt="" />
+          {{ t('page.supporter.season_pass_holiday') }}
+        </div>
       </div>
       <UBadge v-if="activeSeasonPass" :label="t('page.supporter.season_pass_owned')" />
       <UBadge v-else-if="included" :label="t('page.supporter.season_pass_included')" />
@@ -28,6 +32,7 @@
   </UCard>
 </template>
 <script setup lang="ts">
+  import { useNow } from '@vueuse/core';
   import { useSupporter } from '@/composables/useSupporter';
   import { useSupporterFunnelAnalytics } from '@/composables/useSupporterFunnelAnalytics';
   import {
@@ -36,6 +41,8 @@
   } from '@/features/supporter/useSupporterActions';
   const props = defineProps<{ auth: SupporterAuthState; confirming: boolean }>();
   const { t, locale } = useI18n({ useScope: 'global' });
+  const clock = useNow({ interval: 60000 });
+  const holidayOffer = computed(() => clock.value.toISOString().startsWith('2026-12'));
   const { seasonPassEnabled } = useRuntimeConfig().public;
   const {
     activeSeasonPass,
@@ -72,7 +79,7 @@
       isActiveSubscriber.value && ['timmy', 'chad'].includes(billingSubscription.value?.tier ?? '')
   );
   const price = computed(() =>
-    new Intl.NumberFormat(locale.value, { style: 'currency', currency: 'USD' }).format(19.99)
+    new Intl.NumberFormat(locale.value, { style: 'currency', currency: 'USD' }).format(20)
   );
   const { track } = useSupporterFunnelAnalytics();
   function handleCheckout() {

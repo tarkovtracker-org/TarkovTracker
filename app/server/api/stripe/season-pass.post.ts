@@ -4,7 +4,7 @@ import { createLogger } from '@/server/utils/logger';
 import { createSupporterCheckout } from '@/server/utils/stripeCheckoutDisclosure';
 const logger = createLogger('StripeSeasonPass');
 const SEASON = 2;
-const CENTS = 1999;
+const CENTS = 2000;
 const HOUR_MS = 60 * 60 * 1000;
 const RETRY_WINDOW_MS = 23 * HOUR_MS;
 const RELEASE_WINDOW_MS = 24 * HOUR_MS;

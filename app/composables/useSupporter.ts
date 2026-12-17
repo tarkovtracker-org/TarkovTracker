@@ -46,6 +46,7 @@ type SupporterAccountRow = (SupporterBillingRow | { [K in keyof SupporterBilling
   pass_paid_at: string | null;
   pass_expires_at: string | null;
   season_pass_state: SeasonPassStatus | null;
+  christmas_2026: boolean;
 };
 function readBillingStatus(data: SupporterAccountRow | null): SupporterStatus | null {
   if (!data?.tier) return null;
@@ -69,6 +70,7 @@ const supporterState = ref<SupporterStatus | null>(null);
 const seasonPassState = ref<{ userId: string; expiresAt: string | null; startedAt: string } | null>(
   null
 );
+const holidayState = ref(false);
 const seasonPassStatusState = ref<SeasonPassStatus | null>(null);
 const loading = ref(false);
 const error = ref<string | null>(null);
@@ -210,6 +212,7 @@ export function useSupporter() {
     supporterState.value = null;
     seasonPassState.value = null;
     seasonPassStatusState.value = null;
+    holidayState.value = false;
   }
   function applyAccountStatus(userId: string, data: SupporterAccountRow | null) {
     supporterState.value = readBillingStatus(data);
@@ -217,6 +220,7 @@ export function useSupporter() {
       ? { userId, expiresAt: data.pass_expires_at, startedAt: data.pass_paid_at }
       : null;
     seasonPassStatusState.value = data && data.season_pass_state;
+    holidayState.value = data?.christmas_2026 === true;
     statusLoadedForUserId.value = userId;
   }
   async function loadAccountStatus(userId: string, requestVersion: number) {
@@ -224,7 +228,7 @@ export function useSupporter() {
       // Keep billing details raw; effective access is projected separately above.
       .from('supporter_account_status')
       .select(
-        'tier, status, type, has_ever_supported, expires_at, started_at, one_time_tier, one_time_remaining_seconds, one_time_expires_at, stripe_subscription_id, pass_paid_at, pass_expires_at, season_pass_state'
+        'tier, status, type, has_ever_supported, expires_at, started_at, one_time_tier, one_time_remaining_seconds, one_time_expires_at, stripe_subscription_id, pass_paid_at, pass_expires_at, season_pass_state, christmas_2026'
       )
       .eq('user_id', userId)
       .maybeSingle<SupporterAccountRow>();
@@ -326,6 +330,7 @@ export function useSupporter() {
     supporterState.value = null;
     seasonPassState.value = null;
     seasonPassStatusState.value = null;
+    holidayState.value = false;
     error.value = null;
     checkoutRequest.value?.abort();
     checkoutRequest.value = null;
@@ -438,6 +443,7 @@ export function useSupporter() {
     createCheckout,
     createSeasonPassCheckout,
     activeSeasonPass,
+    hasHolidayBadge: computed(() => hasCurrentStatus.value && holidayState.value),
     seasonPassStatus,
     hasCurrentStatus,
     openBillingPortal,

@@ -36,7 +36,7 @@ const attempt = {
   stripe_price_id: 'price_test_pass',
   stripe_session_id: null,
 };
-const validPrice = { active: true, type: 'one_time', unit_amount: 1999, currency: 'usd' };
+const validPrice = { active: true, type: 'one_time', unit_amount: 2000, currency: 'usd' };
 const event = { context: { auth: { user: { id: 'fixture-user' } } } };
 const hourMs = 60 * 60 * 1000;
 const openSession = {
@@ -351,7 +351,7 @@ describe('season pass Stripe checkout', () => {
         id: attempt.stripe_price_id,
         active: true,
         type: 'one_time',
-        unit_amount: 1999,
+        unit_amount: 2000,
         currency: 'usd',
       };
     });
@@ -371,7 +371,7 @@ describe('season pass Stripe checkout', () => {
       id: attempt.stripe_price_id,
       active: true,
       type: 'one_time',
-      unit_amount: 1999,
+      unit_amount: 2000,
       currency: 'usd',
     });
     createSession.mockResolvedValue(openSession);
@@ -404,7 +404,7 @@ describe('season pass Stripe checkout', () => {
     getPrice.mockImplementation(async (id: string) => ({
       ...validPrice,
       id,
-      unit_amount: id === invalidPriceId ? 999 : 1999,
+      unit_amount: id === invalidPriceId ? 999 : 2000,
     }));
     createSession.mockResolvedValue(openSession);
     await expect(checkout()).rejects.toMatchObject({ statusCode: 503 });
@@ -447,7 +447,7 @@ describe('season pass Stripe checkout', () => {
       id: 'price_test_pass',
       active: true,
       type: 'one_time',
-      unit_amount: 1999,
+      unit_amount: 2000,
       currency: 'usd',
     });
     createSession.mockResolvedValue({ id: 'cs_fixture', url: 'https://checkout.example.test' });
@@ -476,7 +476,7 @@ describe('season pass Stripe checkout', () => {
       id: 'price_test_pass',
       active: true,
       type: 'one_time',
-      unit_amount: 1999,
+      unit_amount: 2000,
       currency: 'usd',
     });
     createSession

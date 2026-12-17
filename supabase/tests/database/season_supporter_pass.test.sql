@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(69);
+SELECT plan(72);
 INSERT INTO auth.users (id, email) VALUES
   ('00000000-0000-0000-0000-000000000e01', 'pass-test@example.invalid'),
   ('00000000-0000-0000-0000-000000000e02', 'pass-other@example.invalid');
@@ -42,8 +42,8 @@ SELECT is((SELECT tier FROM public.supporter_entitlements WHERE user_id = '00000
   'timmy', 'pass-only owner has effective Timmy access');
 SELECT is((SELECT guaranteed_until FROM public.active_season_supporter_passes), now() + interval '2160 hours',
   'unknown season end still has a 90-day guarantee');
-SELECT is((SELECT expires_at FROM public.active_season_supporter_passes), now() + interval '2160 hours',
-  'unknown season end uses the finite guaranteed deadline');
+SELECT is((SELECT expires_at FROM public.active_season_supporter_passes), NULL::timestamptz,
+  'unknown season end keeps access open');
 SET LOCAL ROLE service_role;
 CREATE TEMP TABLE claimed AS SELECT * FROM public.claim_season_pass_discord();
 RESET ROLE;
@@ -75,8 +75,15 @@ VALUES ('00000000-0000-0000-0000-000000000e01','123456789012345678','test');
 TRUNCATE claimed;
 INSERT INTO claimed SELECT * FROM public.claim_season_pass_discord();
 SELECT is(pg_temp.ack(), 0, 'relink invalidates backoff and reconciles the latest grant');
-SELECT is((SELECT due_at FROM private.season_pass_discord_jobs), now() + interval '2160 hours',
-  'unknown end schedules removal at the guaranteed expiry');
+SELECT is((SELECT count(*) FROM private.season_pass_discord_jobs), 0::bigint, 'open season needs no removal');
+UPDATE public.season_supporter_passes SET paid_at = '2026-12-01 00:00Z';
+SELECT is((SELECT count(*) FROM public.christmas_2026_badges), 1::bigint, 'December pass earns badge');
+UPDATE public.season_supporter_passes SET paid_at = '2027-01-01 00:00Z';
+SELECT is((SELECT count(*) FROM public.christmas_2026_badges), 0::bigint, 'January excluded');
+UPDATE public.season_supporter_passes SET paid_at = now() - interval '91 days';
+SELECT is((SELECT count(*) FROM public.active_season_supporter_passes), 1::bigint, 'covered beyond day 90');
+UPDATE public.season_supporter_passes SET paid_at = now();
+UPDATE public.season_supporter_pass_windows SET ends_at = now() - interval '1 hour' WHERE season = 2;
 INSERT INTO public.season_supporter_pass_windows VALUES (1, now() - interval '80 days', now() - interval '1 day');
 INSERT INTO public.season_supporter_passes(user_id,season,stripe_price_id,stripe_payment_id,paid_at,state)
 VALUES ('00000000-0000-0000-0000-000000000e01',1,'price_prior','pi_prior',now()-interval '60 days','paid');

@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(15);
+SELECT plan(16);
 
 INSERT INTO auth.users (id, email) VALUES
   ('00000000-0000-4000-8000-000000000661', 'badge-owner@example.invalid'),
@@ -44,6 +44,11 @@ RESET ROLE;
 SET LOCAL ROLE service_role;
 SELECT is((SELECT badge FROM public.shared_profile_supporter_badges WHERE game_mode = 'pvp'),
   'active_subscriber', 'a paid active subscription earns the subscriber badge');
+RESET ROLE;
+INSERT INTO public.christmas_2026_members VALUES ('00000000-0000-4000-8000-000000000661') ON CONFLICT DO NOTHING;
+SET LOCAL ROLE service_role;
+SELECT ok((SELECT christmas_2026 FROM public.shared_profile_supporter_badges WHERE game_mode = 'pvp'),
+  'holiday award coexists with the subscriber badge');
 SELECT is((SELECT count(*) FROM public.shared_profile_supporter_badges WHERE game_mode = 'pve'),
   0::bigint, 'private modes expose no badge');
 RESET ROLE;

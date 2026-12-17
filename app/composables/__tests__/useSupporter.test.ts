@@ -89,15 +89,17 @@ describe('useSupporter', () => {
     const { useSupporter } = await import('@/composables/useSupporter');
     const status = useSupporter();
     mockMaybeSingle.mockResolvedValue({
-      data: { pass_paid_at: '2026-12-22T12:00:00Z', pass_expires_at: null },
+      data: { pass_paid_at: '2026-12-22T12:00:00Z', pass_expires_at: null, christmas_2026: true },
       error: null,
     });
     await status.fetchStatus('user-1');
     expect(status.activeTier.value).toBe('timmy');
     expect(status.billingSubscription.value).toBeNull();
     expect(status.isActiveSubscriber.value).toBe(false);
+    expect(status.hasHolidayBadge.value).toBe(true);
     userState.id = 'user-2';
     expect(status.activeTier.value).toBeNull();
+    expect(status.hasHolidayBadge.value).toBe(false);
   });
   it('reads one account row and refreshes for delayed payment, an extension, and a refund', async () => {
     const { supporter, subscribing, status, nextChannel } = await startInitialSubscription();

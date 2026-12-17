@@ -72,7 +72,7 @@ async function fulfillPass(
 }
 function requirePassPaymentId(session: Checkout) {
   const paymentId = getStripeReferenceId(session.payment_intent);
-  if (!paymentId || session.amount_total !== 1999 || session.currency !== 'usd') {
+  if (!paymentId || session.amount_total !== 2000 || session.currency !== 'usd') {
     throw new Error('Season pass payment does not match the configured USD price');
   }
   return paymentId;

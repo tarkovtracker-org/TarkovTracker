@@ -7,7 +7,7 @@ import {
 const session = {
   id: 'cs_synthetic',
   mode: 'payment',
-  amount_total: 1999,
+  amount_total: 2000,
   currency: 'usd',
   payment_intent: 'pi_synthetic',
   metadata: { type: 'season_pass', pass_attempt: 'synthetic-attempt' },

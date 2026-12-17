@@ -1476,6 +1476,7 @@
     },
     "supporter": {
       "season_pass_title": "Season 2 Supporter Pass",
+      "season_pass_holiday": "Support in December 2026 UTC to earn the Christmas profile badge. Active subscribers already qualify.",
       "season_pass_description": "Timmy perks on TarkovTracker for at least 90 days, or through the end of Season 2 if it runs longer. One payment. No renewal. Does not include the in-game Battle Pass.",
       "season_pass_buy": "Get the pass · {price}",
       "season_pass_owned": "Pass active",
@@ -2383,6 +2384,7 @@
       "shared_player": "Shared Player",
       "shared_view": "Shared View",
       "badge_supporter": "Supporter",
+      "badge_christmas_2026": "Christmas 2026 Supporter",
       "badge_active_subscriber": "Active Subscriber",
       "loading_shared_profile": "Loading shared profile...",
       "loading_data": "Loading progression metadata...",

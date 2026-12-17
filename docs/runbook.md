@@ -923,15 +923,22 @@ Do not roll back to automatic-level clients or rerun the retired maintenance scr
 
 ### Season 2 Supporter Pass rollout
 
-The $19.99 USD pass does not create a subscription, modify a current plan, or add
+The $20.00 USD pass does not create a subscription, modify a current plan, or add
 donation credit. Timmy access lasts until the later of 90 days from confirmed
-payment and the official Season 2 end. While the official end is unknown, the
-expiry is the 90-day deadline. Update the window as soon as Battlestate confirms
-a later end. The pass grants no in-game items or Battle Pass access.
+payment and the official Season 2 end. A null end keeps access open. Record the
+confirmed UTC end promptly and update it if extended. Disable sales at wipe end.
+The pass grants no in-game items or Battle Pass access.
+
+During December UTC, after both migrations, run `scripts/ops/christmas-2026-members.sql`
+once to recognize existing active paid members. The trigger records subsequent active
+subscriptions and one-time support through December 31 UTC. Check members whose
+access ended before rollout separately against verified payment history. December
+Season 2 purchases qualify from paid receipts and lose the award on revocation.
+The badge follows public profile consent and Streamer Mode.
 
 Sales are off by default. Deploy the additive database migration and Stripe webhook
 before enabling the UI. In an isolated Stripe sandbox, create a dedicated active
-one-time USD 1999 Price, configure `NUXT_STRIPE_SEASON_PASS_PRICE`, and keep the
+one-time USD Price of 2,000 cents, configure `NUXT_STRIPE_SEASON_PASS_PRICE`, and keep the
 webhook signing secret and API key in that environment's secret store. Ensure
 `checkout.session.completed`, `checkout.session.async_payment_succeeded`,
 `checkout.session.async_payment_failed`, `checkout.session.expired`,
@@ -941,9 +948,9 @@ a test season window. Use a fake account and Stripe test payment instruments to
 verify cross-tab checkout reuse, successful and delayed payment, a refund, and
 expiry with and without an underlying subscription.
 
-Before live sales: confirm the launch time from Battlestate, configure the
-Season 2 window with that UTC start, and set its end only when confirmed. Create
-a separate active one-time USD 1999 Price in live Stripe and configure its live
+For early sales, use the actual checkout opening time as starts_at. Access begins
+on payment. Leave ends_at null until the official end is confirmed. Create
+a separate active one-time USD Price of 2,000 cents in live Stripe and configure its live
 ID as NUXT_STRIPE_SEASON_PASS_PRICE. Never use the sandbox Price in production.
 Deploy `season-pass-discord-reconcile` and configure an authenticated runner to
 POST every minute using the service role secret from the runtime secret store.
