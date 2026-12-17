@@ -648,11 +648,8 @@ describe('SkillsCard level keystrokes', () => {
     expect(toastAdd).toHaveBeenCalledTimes(1);
     expect(toastAdd).toHaveBeenCalledWith({
       id: 'skill-limit-error',
-      title: i18n.global.t('settings.skills.limit_exceeded'),
-      description: i18n.global.t(
-        'settings.skills.max_level',
-        `Maximum skill level is ${MAX_SKILL_LEVEL}.`
-      ),
+      title: 'settings.skills.limit_exceeded',
+      description: `Maximum skill level is ${MAX_SKILL_LEVEL}.`,
       color: 'error',
       icon: 'i-mdi-alert-circle',
     });
