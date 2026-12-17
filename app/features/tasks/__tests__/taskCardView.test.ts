@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  formatStandingReward,
   resolveBlockedSources,
   resolveFailureSources,
   resolveTaskStateVisual,
@@ -128,5 +129,14 @@ describe('resolveTaskStateVisual', () => {
   });
   it('has no mark for an available task', () => {
     expect(resolveTaskStateVisual(flags)).toBeUndefined();
+  });
+});
+describe('formatStandingReward', () => {
+  it.each([
+    [0.15, '+0.15', 'text-success-400'],
+    [0, '+0.00', 'text-success-400'],
+    [-0.2, '-0.20', 'text-error-400'],
+  ])('formats %d as %s', (standing, amount, toneClass) => {
+    expect(formatStandingReward(standing)).toEqual({ amount, toneClass });
   });
 });

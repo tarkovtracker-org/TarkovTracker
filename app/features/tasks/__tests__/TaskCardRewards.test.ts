@@ -225,4 +225,27 @@ describe('TaskCardRewards', () => {
     expect(footer.find('button').exists()).toBe(false);
     wrapper.unmount();
   });
+  it('signs and tones trader standing changes next to the trader unlocks', async () => {
+    const wrapper = await mountSuspended(TaskCardRewards, {
+      global: tooltipStubs,
+      props: {
+        ...emptyRewards,
+        traderStandingRewards: [
+          { trader: { id: 'prapor', name: 'Prapor' }, standing: 0.15 },
+          { trader: { id: 'skier', name: 'Skier' }, standing: -0.2 },
+        ],
+        traderUnlockReward: [
+          { id: 'jaeger', name: 'Jaeger' },
+          { id: 'nameless', name: '' },
+        ],
+      },
+    });
+    const progression = wrapper.get('[role="group"][aria-label="Progression"]');
+    const amounts = progression.findAll('span.leading-none.font-medium');
+    expect(amounts.map((amount) => amount.text())).toEqual(['+0.15', '-0.20', 'Jaeger']);
+    expect(amounts[0]!.classes()).toContain('text-success-400');
+    expect(amounts[1]!.classes()).toContain('text-error-400');
+    expect(progression.text()).toMatch(/\+0\.15\s*Prapor\s*-0\.20\s*Skier\s*Jaeger/);
+    wrapper.unmount();
+  });
 });

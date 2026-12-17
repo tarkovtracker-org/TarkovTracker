@@ -122,3 +122,8 @@ export type TaskStateVisual = (typeof TASK_STATE_VISUALS)[number];
 /** The background mark of a task card, or undefined for an available task. */
 export const resolveTaskStateVisual = (flags: TaskStateFlags): TaskStateVisual | undefined =>
   TASK_STATE_VISUALS.find(({ flag }) => flags[flag]);
+/** Signed two-decimal standing change and its gain or loss tone. */
+export const formatStandingReward = (standing: number) => ({
+  toneClass: standing >= 0 ? 'text-success-400' : 'text-error-400',
+  amount: `${standing >= 0 ? '+' : ''}${standing.toFixed(2)}`,
+});
