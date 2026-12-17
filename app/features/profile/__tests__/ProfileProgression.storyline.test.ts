@@ -339,6 +339,26 @@ describe('ProfileProgression storyline chapter toggle', () => {
     expect(wrapper.find('[data-testid="tabs"]').exists()).toBe(true);
     wrapper.unmount();
   });
+  it('renders no tab panel while a shared profile cannot be shown', async () => {
+    routeState.params = { userId: '11111111-1111-4111-8111-111111111111', mode: 'pvp' };
+    sharedProfileFetch.mockRejectedValueOnce({ statusCode: 404 });
+    const wrapper = await createWrapper();
+    await flushPromises();
+    expect(wrapper.find('[data-testid="tabs"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="overview-tab"]').exists()).toBe(false);
+    expect(wrapper.findComponent({ name: 'ProfileAchievementsTab' }).exists()).toBe(false);
+    wrapper.unmount();
+  });
+  it('shows the achievements panel for any tab index after the storyline', async () => {
+    const wrapper = await createWrapper();
+    await flushPromises();
+    expect(wrapper.find('[data-testid="overview-tab"]').exists()).toBe(true);
+    wrapper.getComponent({ name: 'ProfileTabs' }).vm.$emit('update:model-value', '9');
+    await flushPromises();
+    expect(wrapper.find('[data-testid="overview-tab"]').exists()).toBe(false);
+    expect(wrapper.findComponent({ name: 'ProfileAchievementsTab' }).exists()).toBe(true);
+    wrapper.unmount();
+  });
   it('lets a visitor try another mode when their initial private link returns a 404', async () => {
     const userId = '11111111-1111-4111-8111-111111111111';
     routeState.params = { userId, mode: 'pve' };

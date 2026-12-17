@@ -109,7 +109,7 @@
         </div>
       </section>
       <UAlert
-        v-if="isViewingSharedProfile && sharedProfileLoading"
+        v-if="showSharedProfileLoading"
         icon="i-mdi-loading"
         color="info"
         variant="soft"
@@ -173,61 +173,61 @@
           class="w-full"
           @update:model-value="onTabChange"
         />
-        <ProfileOverviewTab
-          v-if="selectedTabIndex === 0"
-          :timeline-highlight="modeTheme.timelineHighlight"
-          :story-highlight="modeTheme.storyHighlight"
-          :first-progress-label="firstProgressLabel"
-          :latest-progress-label="latestProgressLabel"
-          :recent-completed-tasks="recentCompletedTasks"
-          :timeline-events="timelineEvents"
-          :timeline-tone-classes="timelineToneClasses"
-          :story-paragraph="storyParagraph"
-          :next-milestone-copy="nextMilestoneCopy"
-          :total-tracked-actions="totalTrackedActions"
-          :achievement-rows="achievementRows"
-          :kappa-projection="kappaProjection"
-          :kappa-confidence-class="kappaConfidenceClass"
-          :kappa-confidence-label="kappaConfidenceLabel"
-          :completed-kappa-tasks="completedKappaTasks"
-          :total-kappa-tasks="totalKappaTasks"
-          :format-date="formatDate"
-          :format-date-time="formatDateTime"
-        />
-        <ProfileTasksTab
-          v-else-if="selectedTabIndex === 1"
-          :counted-tasks="countedTasks"
-          :is-task-successful="isTaskSuccessful"
-          :is-task-failed="isTaskFailed"
-          :is-task-locked="isTaskLocked"
-          :objective-completions="objectiveCompletions"
-        />
-        <ProfileHideoutTab
-          v-else-if="selectedTabIndex === 2"
-          :hideout-stations="profileHideoutStations"
-          :hideout-module-completion-state="hideoutModuleCompletionState"
-          :hideout-catalog-status="hideoutCatalogStatus"
-        />
-        <ProfileStorylineTab
-          v-else-if="selectedTabIndex === 3"
-          :chapters="profileChapters"
-          :story-chapter-completion-state="storyChapterCompletionState"
-          :story-objective-completion-state="storyObjectiveCompletionState"
-          :read-only="!isViewingCurrentMode"
-          :completed-objective-ids="storyCompletedObjectiveIds"
-          @toggle-chapter="handleStoryChapterToggle"
-          @toggle-objective="handleStoryObjectiveToggle"
-        />
-        <ProfileAchievementsTab
-          v-else
-          :key="selectedMode"
-          :mode="selectedMode"
-          :progress="modeData.achievements"
-          :inactive="isInactiveOwnMode"
-          :read-only="!isViewingCurrentMode"
-          @change="handleAchievementChange"
-        />
       </template>
+      <ProfileOverviewTab
+        v-if="visibleProfileTab === 'overview'"
+        :timeline-highlight="modeTheme.timelineHighlight"
+        :story-highlight="modeTheme.storyHighlight"
+        :first-progress-label="firstProgressLabel"
+        :latest-progress-label="latestProgressLabel"
+        :recent-completed-tasks="recentCompletedTasks"
+        :timeline-events="timelineEvents"
+        :timeline-tone-classes="timelineToneClasses"
+        :story-paragraph="storyParagraph"
+        :next-milestone-copy="nextMilestoneCopy"
+        :total-tracked-actions="totalTrackedActions"
+        :achievement-rows="achievementRows"
+        :kappa-projection="kappaProjection"
+        :kappa-confidence-class="kappaConfidenceClass"
+        :kappa-confidence-label="kappaConfidenceLabel"
+        :completed-kappa-tasks="completedKappaTasks"
+        :total-kappa-tasks="totalKappaTasks"
+        :format-date="formatDate"
+        :format-date-time="formatDateTime"
+      />
+      <ProfileTasksTab
+        v-else-if="visibleProfileTab === 'tasks'"
+        :counted-tasks="countedTasks"
+        :is-task-successful="isTaskSuccessful"
+        :is-task-failed="isTaskFailed"
+        :is-task-locked="isTaskLocked"
+        :objective-completions="objectiveCompletions"
+      />
+      <ProfileHideoutTab
+        v-else-if="visibleProfileTab === 'hideout'"
+        :hideout-stations="profileHideoutStations"
+        :hideout-module-completion-state="hideoutModuleCompletionState"
+        :hideout-catalog-status="hideoutCatalogStatus"
+      />
+      <ProfileStorylineTab
+        v-else-if="visibleProfileTab === 'storyline'"
+        :chapters="profileChapters"
+        :story-chapter-completion-state="storyChapterCompletionState"
+        :story-objective-completion-state="storyObjectiveCompletionState"
+        :read-only="!isViewingCurrentMode"
+        :completed-objective-ids="storyCompletedObjectiveIds"
+        @toggle-chapter="handleStoryChapterToggle"
+        @toggle-objective="handleStoryObjectiveToggle"
+      />
+      <ProfileAchievementsTab
+        v-else-if="visibleProfileTab === 'achievements'"
+        :key="selectedMode"
+        :mode="selectedMode"
+        :progress="modeData.achievements"
+        :inactive="isInactiveOwnMode"
+        :read-only="!isViewingCurrentMode"
+        @change="handleAchievementChange"
+      />
     </div>
   </div>
 </template>
@@ -306,6 +306,9 @@
   import type { UserProgressData } from '@/stores/progressState';
   import type { Task } from '@/types/tarkov';
   const TIMELINE_LIMIT = 12;
+  /** Panels in tab order; any later tab index shows the achievements panel. */
+  const PROFILE_TAB_PANELS = ['overview', 'tasks', 'hideout', 'storyline'] as const;
+  type ProfileTabPanel = (typeof PROFILE_TAB_PANELS)[number] | 'achievements';
   const DEFAULT_PROGRESS_DATA: UserProgressData = {
     displayName: null,
     hideoutModules: {},
@@ -724,6 +727,9 @@
     }
     return sharedProfileData.value !== null;
   });
+  const showSharedProfileLoading = computed(
+    () => isViewingSharedProfile.value && sharedProfileLoading.value
+  );
   const modeTheme = computed(() => MODE_THEMES[selectedMode.value]);
   const modeLabel = computed(() => {
     if (selectedMode.value === GAME_MODES.PVE) return t('common.pve', 'PvE');
@@ -1492,6 +1498,11 @@
     if (isViewingCurrentMode.value) tarkovStore.setAchievement(id, complete);
   };
   const selectedTabIndex = ref(0);
+  /** The panel below the tabs, or null while a shared profile cannot render. */
+  const visibleProfileTab = computed<ProfileTabPanel | null>(() => {
+    if (!canRenderProfileContent.value) return null;
+    return PROFILE_TAB_PANELS[selectedTabIndex.value] ?? 'achievements';
+  });
   const profileTabItems = computed(() => [
     {
       label: t('common.overview', 'Overview'),
