@@ -25,38 +25,39 @@ function isLogLevel(value: unknown): value is LogLevel {
 function shouldServerLog(level: LogLevel): boolean {
   return levelPriority[level] >= levelPriority[LOG_LEVEL];
 }
-function normalizeLogArg(arg: unknown): unknown {
-  if (arg instanceof Error) {
-    return {
-      message: arg.message,
-      name: arg.name,
-      stack: typeof arg.stack === 'string' ? arg.stack.slice(0, LOG_PAYLOAD_ARG_MAX_LENGTH) : null,
-    };
-  }
-  if (typeof arg === 'bigint') {
-    return arg.toString();
-  }
-  if (typeof arg === 'function') {
-    return `[Function ${arg.name || 'anonymous'}]`;
-  }
-  if (typeof arg === 'string') {
-    return arg.length > LOG_PAYLOAD_ARG_MAX_LENGTH
-      ? `${arg.slice(0, LOG_PAYLOAD_ARG_MAX_LENGTH)}...`
-      : arg;
-  }
-  if (
-    typeof arg === 'number' ||
-    typeof arg === 'boolean' ||
-    arg === null ||
-    typeof arg === 'undefined'
-  ) {
-    return arg;
-  }
+// This module also runs in the standalone precompute scripts (scripts/precompute), so it must
+// not import the client logger, which reads Vite's import.meta.env when it loads.
+const keepLogArg = (arg: unknown): unknown => arg;
+const LOG_ARG_NORMALIZERS: Partial<Record<string, (arg: unknown) => unknown>> = {
+  bigint: (arg) => (arg as bigint).toString(),
+  boolean: keepLogArg,
+  function: (arg) => `[Function ${(arg as { name: string }).name || 'anonymous'}]`,
+  number: keepLogArg,
+  string: (arg) => {
+    const text = arg as string;
+    return text.length > LOG_PAYLOAD_ARG_MAX_LENGTH
+      ? `${text.slice(0, LOG_PAYLOAD_ARG_MAX_LENGTH)}...`
+      : text;
+  },
+  undefined: keepLogArg,
+};
+const roundTripLogObject = (arg: unknown): unknown => {
   try {
     return JSON.parse(JSON.stringify(arg));
   } catch {
     return String(arg);
   }
+};
+const normalizeLogError = (error: Error) => ({
+  message: error.message,
+  name: error.name,
+  stack: typeof error.stack === 'string' ? error.stack.slice(0, LOG_PAYLOAD_ARG_MAX_LENGTH) : null,
+});
+function normalizeLogArg(arg: unknown): unknown {
+  if (arg instanceof Error) return normalizeLogError(arg);
+  if (arg === null) return arg;
+  const normalize = LOG_ARG_NORMALIZERS[typeof arg] ?? roundTripLogObject;
+  return normalize(arg);
 }
 function resolveLogSinkUrl(): string {
   if (hasResolvedSinkUrl) {
