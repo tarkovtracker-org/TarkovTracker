@@ -1,6 +1,7 @@
 import { createPinia, setActivePinia } from 'pinia';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useSystemStore, useSystemStoreWithSupabase } from '@/stores/useSystemStore';
+import { useTarkovStore } from '@/stores/useTarkov';
 import {
   applyTeammateProgressEvent,
   buildMemberProgressFilter,
@@ -1703,6 +1704,169 @@ describe('Team realtime resources', () => {
       instance.cleanup();
       warnSpy.mockRestore();
     }
+  });
+  describe('viewer profile mirroring', () => {
+    type TarkovState = ReturnType<typeof useTarkovStore>['$state'];
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+    const viewerProgress = (state: TarkovState) => {
+      state.gameEdition = 3;
+      state.pvp.displayName = 'Viewer';
+      state.pvp.level = 15;
+      state.pvp.taskCompletions = {
+        first: { complete: true },
+        second: { complete: false, failed: true },
+        third: { complete: true },
+      } as TarkovState['pvp']['taskCompletions'];
+    };
+    const mirroredViewer = {
+      displayName: 'Viewer',
+      gameEdition: 3,
+      gameMode: GAME_MODES.PVP,
+      level: 15,
+      tasksCompleted: 2,
+    };
+    const startMirroring = async () => {
+      const harness = buildRealtimeHarness();
+      const tarkovStore = useTarkovStore();
+      tarkovStore.$reset();
+      const instance = useTeamStoreWithSupabase();
+      await vi.waitFor(() => expect(harness.teamRecords()).toHaveLength(1));
+      await settle();
+      return { ...harness, instance, tarkovStore };
+    };
+    it('mirrors local progress into the viewer member profile while in a team', async () => {
+      const { currentUserId, instance, tarkovStore, teammateId } = await startMirroring();
+      try {
+        tarkovStore.$patch(viewerProgress);
+        await vi.waitFor(() =>
+          expect(instance.teamStore.memberProfiles[currentUserId]).toEqual(mirroredViewer)
+        );
+        expect(instance.teamStore.memberProfiles[teammateId]).toMatchObject({
+          displayName: 'Teammate',
+        });
+      } finally {
+        instance.cleanup();
+        tarkovStore.$reset();
+      }
+    });
+    it('keeps an unchanged viewer profile, including after an edition-only change', async () => {
+      const { currentUserId, instance, tarkovStore } = await startMirroring();
+      try {
+        tarkovStore.$patch(viewerProgress);
+        await vi.waitFor(() =>
+          expect(instance.teamStore.memberProfiles[currentUserId]).toEqual(mirroredViewer)
+        );
+        const profiles = instance.teamStore.memberProfiles;
+        tarkovStore.$patch((state) => {
+          state.gameEdition = 5;
+          state.pvp.taskCompletions = {
+            ...state.pvp.taskCompletions,
+            fourth: { complete: false },
+          } as TarkovState['pvp']['taskCompletions'];
+        });
+        await settle();
+        expect(instance.teamStore.memberProfiles).toBe(profiles);
+        expect(instance.teamStore.memberProfiles[currentUserId]).toEqual(mirroredViewer);
+      } finally {
+        instance.cleanup();
+        tarkovStore.$reset();
+      }
+    });
+    it.each([
+      [
+        'display name',
+        (state: TarkovState) => {
+          state.pvp.displayName = 'Renamed';
+        },
+        { displayName: 'Renamed' },
+      ],
+      [
+        'level',
+        (state: TarkovState) => {
+          state.pvp.level = 16;
+        },
+        { level: 16 },
+      ],
+      [
+        'completed task count',
+        (state: TarkovState) => {
+          state.pvp.taskCompletions = {
+            ...state.pvp.taskCompletions,
+            fourth: { complete: true },
+          } as TarkovState['pvp']['taskCompletions'];
+        },
+        { tasksCompleted: 3 },
+      ],
+    ])('refreshes the viewer profile when the %s changes', async (_label, change, expected) => {
+      const { currentUserId, instance, tarkovStore } = await startMirroring();
+      try {
+        tarkovStore.$patch(viewerProgress);
+        await vi.waitFor(() =>
+          expect(instance.teamStore.memberProfiles[currentUserId]).toEqual(mirroredViewer)
+        );
+        tarkovStore.$patch((state) => {
+          state.gameEdition = 4;
+          change(state);
+        });
+        await vi.waitFor(() =>
+          expect(instance.teamStore.memberProfiles[currentUserId]).toEqual({
+            ...mirroredViewer,
+            gameEdition: 4,
+            ...expected,
+          })
+        );
+      } finally {
+        instance.cleanup();
+        tarkovStore.$reset();
+      }
+    });
+    it('rewrites a viewer profile pinned to another mode', async () => {
+      const { currentUserId, instance, tarkovStore } = await startMirroring();
+      try {
+        instance.teamStore.$patch((state) => {
+          state.memberProfiles = {
+            ...state.memberProfiles,
+            [currentUserId]: { ...mirroredViewer, gameMode: GAME_MODES.PVE },
+          };
+        });
+        tarkovStore.$patch(viewerProgress);
+        await vi.waitFor(() =>
+          expect(instance.teamStore.memberProfiles[currentUserId]).toEqual(mirroredViewer)
+        );
+      } finally {
+        instance.cleanup();
+        tarkovStore.$reset();
+      }
+    });
+    it('does not mirror local progress outside a team', async () => {
+      const { currentUserId, instance, tarkovStore } = await startMirroring();
+      try {
+        useSystemStore().$patch((state) => {
+          state.pvp_team_id = null;
+        });
+        await settle();
+        tarkovStore.$patch(viewerProgress);
+        await settle();
+        expect(instance.teamStore.memberProfiles[currentUserId]).toBeUndefined();
+      } finally {
+        instance.cleanup();
+        tarkovStore.$reset();
+      }
+    });
+    it('does not mirror local progress without a viewer id', async () => {
+      const { instance, tarkovStore, teammateId } = await startMirroring();
+      const user = useNuxtApp().$supabase.user as { id: string | null };
+      try {
+        user.id = null;
+        await settle();
+        tarkovStore.$patch(viewerProgress);
+        await settle();
+        expect(Object.keys(instance.teamStore.memberProfiles)).toEqual([teammateId]);
+      } finally {
+        instance.cleanup();
+        tarkovStore.$reset();
+      }
+    });
   });
 });
 describe('Teammate progress helpers', () => {

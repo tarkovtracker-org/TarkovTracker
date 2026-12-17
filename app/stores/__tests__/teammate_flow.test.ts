@@ -14,11 +14,13 @@ import {
   useTeammateStores,
 } from '@/stores/useTeamStore';
 import { ACTIVE_SEASON_NUMBER } from '@/utils/constants';
+import { logger } from '@/utils/logger';
 const mocks = vi.hoisted(() => ({
   eq: vi.fn(),
   rpc: vi.fn(),
   replay: vi.fn(),
   cleanup: vi.fn(),
+  toastAdd: vi.fn(),
   user: { id: 'self', loggedIn: false },
 }));
 const taskIdAliases = shallowRef<TaskIdAliases>();
@@ -42,7 +44,7 @@ vi.mock('@/stores/useTarkov', () => ({
 vi.mock('@/composables/supabase/useSupabaseListener', () => ({
   useSupabaseListener: () => ({ cleanup: mocks.cleanup, isSubscribed: { value: false } }),
 }));
-vi.mock('@/composables/useSafeToast', () => ({ useSafeToast: () => ({ add: vi.fn() }) }));
+vi.mock('@/composables/useSafeToast', () => ({ useSafeToast: () => ({ add: mocks.toastAdd }) }));
 vi.mock('@/stores/tarkov/metadataStoreBridge', () => ({
   replayProgressMetadataMigration: mocks.replay,
 }));
@@ -312,4 +314,118 @@ describe('teammate store hydration and lifetime', () => {
       expect(mocks.replay).not.toHaveBeenCalled();
     }
   );
+  it('removes every teammate store when the roster is cleared', async () => {
+    await addMember();
+    instance.teamStore.members = null as unknown as string[];
+    await flushPromises();
+    expect(flow.teammateStores.value).toEqual({});
+    expect(flow.teammateUnsubscribes.value).toEqual({});
+  });
+  it('detaches a departed teammate before dropping its store', async () => {
+    await addMember();
+    const detach = flow.teammateUnsubscribes.value.other!;
+    const storeAtDetach = vi.fn();
+    flow.teammateUnsubscribes.value.other = () => {
+      storeAtDetach(flow.teammateStores.value.other);
+      detach();
+    };
+    const departed = flow.teammateStores.value.other;
+    instance.teamStore.members = ['self'];
+    await flushPromises();
+    expect(storeAtDetach).toHaveBeenCalledExactlyOnceWith(departed);
+    expect(flow.teammateStores.value).toEqual({});
+    expect(flow.teammateUnsubscribes.value).toEqual({});
+  });
+  it('drops a departed teammate store that has no listener teardown', async () => {
+    await addMember();
+    flow.teammateUnsubscribes.value = {};
+    instance.teamStore.members = ['self'];
+    await flushPromises();
+    expect(flow.teammateStores.value).toEqual({});
+  });
+  describe('failed teammate store updates', () => {
+    const retryToast = { color: 'warning', title: 'Failed to load teammate data. Retrying…' };
+    const loadedToast = { color: 'primary', title: 'Teammate data loaded on retry' };
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+      mocks.toastAdd.mockReset();
+    });
+    const failNextIdentityPatch = (times = 1) => {
+      const existing = flow.teammateStores.value.other!;
+      const failure = new Error('patch failed');
+      const patchSpy = vi.spyOn(existing, '$patch');
+      for (let attempt = 0; attempt < times; attempt += 1) {
+        patchSpy.mockImplementationOnce(() => {
+          throw failure;
+        });
+      }
+      return failure;
+    };
+    const addThirdTeammate = async () => {
+      instance.teamStore.members = ['self', 'other', 'third'];
+      await flushPromises();
+    };
+    it('creates the missing teammate stores once after a short delay', async () => {
+      const errorSpy = vi.spyOn(logger, 'error').mockImplementation(() => {});
+      await addMember();
+      mocks.toastAdd.mockClear();
+      const failure = failNextIdentityPatch();
+      await addThirdTeammate();
+      expect(errorSpy).toHaveBeenCalledExactlyOnceWith('Error managing teammate stores:', failure);
+      expect(mocks.toastAdd).toHaveBeenCalledExactlyOnceWith(retryToast);
+      expect(flow.teammateStores.value.third).toBeUndefined();
+      vi.advanceTimersByTime(1499);
+      expect(flow.teammateStores.value.third).toBeUndefined();
+      vi.advanceTimersByTime(1);
+      expect(flow.teammateStores.value.third).toBeDefined();
+      expect(mocks.toastAdd).toHaveBeenLastCalledWith(loadedToast);
+      expect(mocks.toastAdd).toHaveBeenCalledTimes(2);
+    });
+    it('replaces a pending retry when another update fails', async () => {
+      vi.spyOn(logger, 'error').mockImplementation(() => {});
+      await addMember();
+      mocks.toastAdd.mockClear();
+      failNextIdentityPatch(2);
+      await addThirdTeammate();
+      vi.advanceTimersByTime(1000);
+      instance.teamStore.memberProfiles = { ...instance.teamStore.memberProfiles };
+      await flushPromises();
+      vi.advanceTimersByTime(1499);
+      expect(flow.teammateStores.value.third).toBeUndefined();
+      vi.advanceTimersByTime(1);
+      expect(flow.teammateStores.value.third).toBeDefined();
+      expect(mocks.toastAdd.mock.calls).toEqual([[retryToast], [retryToast], [loadedToast]]);
+    });
+    it('cancels a pending retry when the owning scope is disposed', async () => {
+      vi.spyOn(logger, 'error').mockImplementation(() => {});
+      await addMember();
+      mocks.toastAdd.mockClear();
+      failNextIdentityPatch();
+      await addThirdTeammate();
+      scope.stop();
+      vi.advanceTimersByTime(1500);
+      expect(flow.teammateStores.value).toEqual({});
+      expect(mocks.toastAdd).toHaveBeenCalledExactlyOnceWith(retryToast);
+    });
+    it('reports a retry that fails to finish', async () => {
+      const errorSpy = vi.spyOn(logger, 'error').mockImplementation(() => {});
+      await addMember();
+      mocks.toastAdd.mockClear();
+      const toastFailure = new Error('toast unavailable');
+      mocks.toastAdd.mockImplementation((toast: { title: string }) => {
+        if (toast.title === loadedToast.title) throw toastFailure;
+      });
+      failNextIdentityPatch();
+      await addThirdTeammate();
+      vi.advanceTimersByTime(1500);
+      expect(errorSpy).toHaveBeenLastCalledWith('Retry failed for teammate stores:', toastFailure);
+      expect(mocks.toastAdd).toHaveBeenLastCalledWith({
+        color: 'error',
+        title: 'Could not load teammate data',
+      });
+    });
+  });
 });
