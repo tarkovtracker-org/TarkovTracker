@@ -59,6 +59,21 @@
       triggerRef.value?.focus();
     });
   };
+  /** Index of the item each navigation key focuses, from the current index and item count. */
+  const MENU_FOCUS_TARGETS = new Map<string, (currentIndex: number, count: number) => number>([
+    ['ArrowDown', (currentIndex, count) => (currentIndex < count - 1 ? currentIndex + 1 : 0)],
+    ['ArrowUp', (currentIndex, count) => (currentIndex > 0 ? currentIndex - 1 : count - 1)],
+    ['Home', () => 0],
+    ['End', (_currentIndex, count) => count - 1],
+  ]);
+  const moveMenuFocus = (event: KeyboardEvent) => {
+    const items = getMenuItems();
+    const resolveTarget = MENU_FOCUS_TARGETS.get(event.key);
+    if (!items.length || !resolveTarget) return;
+    event.preventDefault();
+    const currentIndex = items.findIndex((item) => item === document.activeElement);
+    items[resolveTarget(currentIndex, items.length)]?.focus();
+  };
   const handleMenuKeydown = (event: KeyboardEvent) => {
     if (event.key === 'Escape') {
       event.preventDefault();
@@ -66,24 +81,31 @@
       closeMenu();
       return;
     }
-    const items = getMenuItems();
-    if (!items.length) return;
-    const currentIndex = items.findIndex((item) => item === document.activeElement);
-    if (event.key === 'ArrowDown') {
-      event.preventDefault();
-      const nextIndex = currentIndex < items.length - 1 ? currentIndex + 1 : 0;
-      items[nextIndex]?.focus();
-    } else if (event.key === 'ArrowUp') {
-      event.preventDefault();
-      const prevIndex = currentIndex > 0 ? currentIndex - 1 : items.length - 1;
-      items[prevIndex]?.focus();
-    } else if (event.key === 'Home') {
-      event.preventDefault();
-      items[0]?.focus();
-    } else if (event.key === 'End') {
-      event.preventDefault();
-      items[items.length - 1]?.focus();
-    }
+    moveMenuFocus(event);
+  };
+  const MENU_VIEWPORT_PADDING = 8;
+  /** Moves a menu coordinate back inside the viewport when the menu overflows its far edge. */
+  const fitMenuCoordinate = (
+    coordinate: number,
+    menuExtent: { end: number; size: number },
+    viewportSize: number
+  ) => {
+    const padding = MENU_VIEWPORT_PADDING;
+    const shifted =
+      menuExtent.end > viewportSize - padding
+        ? Math.max(padding, viewportSize - menuExtent.size - padding)
+        : coordinate;
+    return Math.max(shifted, padding);
+  };
+  const keepMenuInViewport = () => {
+    if (!menuRef.value) return;
+    const rect = menuRef.value.getBoundingClientRect();
+    x.value = fitMenuCoordinate(x.value, { end: rect.right, size: rect.width }, window.innerWidth);
+    y.value = fitMenuCoordinate(
+      y.value,
+      { end: rect.bottom, size: rect.height },
+      window.innerHeight
+    );
   };
   const open = (event: MouseEvent) => {
     event.preventDefault();
@@ -98,20 +120,7 @@
     x.value = event.clientX;
     y.value = event.clientY;
     visible.value = true;
-    nextTick(() => {
-      if (menuRef.value) {
-        const rect = menuRef.value.getBoundingClientRect();
-        const padding = 8;
-        if (rect.right > window.innerWidth - padding) {
-          x.value = Math.max(padding, window.innerWidth - rect.width - padding);
-        }
-        if (rect.bottom > window.innerHeight - padding) {
-          y.value = Math.max(padding, window.innerHeight - rect.height - padding);
-        }
-        if (x.value < padding) x.value = padding;
-        if (y.value < padding) y.value = padding;
-      }
-    });
+    nextTick(keepMenuInViewport);
   };
   watch(visible, (isVisible) => {
     if (isVisible) {
