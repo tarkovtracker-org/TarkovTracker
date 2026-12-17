@@ -123,6 +123,14 @@ describe('hideout prerequisite tier validation', () => {
       },
     ]);
   });
+  it('walks tiers in level order regardless of catalog order', () => {
+    setMetadata({
+      stations: [station('empty', []), station('workbench', [tier('w-2', 2), tier('w-1', 1)])],
+    });
+    const store = progressStore();
+    expect(previewBlockedHideoutTiers(store, plan(['w-2']))).toEqual(['w-2']);
+    expect(previewBlockedHideoutTiers(store, plan(['w-2', 'w-1']))).toEqual([]);
+  });
   it('keeps completed tiers within the edition default level regardless of requirements', () => {
     const stash = station('stash', [
       tier('stash-1', 1, needsPrapor(4)),
@@ -217,6 +225,39 @@ describe('hideout prerequisite skill totals', () => {
       })
     ).toEqual([]);
     expect(previewBlockedHideoutTiers(progressStore(), plan(['gym-1']))).toEqual(['gym-1']);
+  });
+  it('treats missing rewards, reward levels, completions, and offsets as zero', () => {
+    setMetadata({
+      stations: [gym],
+      tasks: [
+        { id: 'quest-plain', objectives: [] } as unknown as Task,
+        {
+          id: 'quest-levelless',
+          objectives: [],
+          finishRewards: { skillLevelReward: [{ name: 'Strength' }] },
+        } as unknown as Task,
+        strengthQuest('quest-done', 5),
+      ],
+    });
+    const legacy = progressStore({
+      hideoutModules: { 'gym-1': { complete: true } },
+      taskCompletions: undefined as never,
+      skillOffsets: undefined as never,
+    });
+    expect(enforceHideoutPrereqs(legacy)).toEqual(['gym-1']);
+    const store = progressStore({
+      taskCompletions: {
+        'quest-plain': { complete: true },
+        'quest-levelless': { complete: true },
+        'quest-done': { complete: true },
+      },
+    });
+    expect(describeBlockedHideoutTiers(store, plan(['gym-1', 'gym-2']))).toEqual([
+      expect.objectContaining({
+        moduleId: 'gym-2',
+        missingSkills: [{ skillName: 'Strength', requiredLevel: 6, currentLevel: 5 }],
+      }),
+    ]);
   });
 });
 describe('hideout prerequisite enforcement', () => {
