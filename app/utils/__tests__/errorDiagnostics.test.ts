@@ -4,6 +4,8 @@ import {
   buildDiagnosticReport,
   copyDiagnosticReport,
   getErrorSummary,
+  listErrorTextCandidates,
+  readErrorText,
 } from '@/utils/errorDiagnostics';
 const writeToClipboard = vi.hoisted(() => vi.fn(async (_text: string) => true));
 vi.mock('@/composables/useCopyToClipboard', () => ({ writeToClipboard }));
@@ -173,6 +175,53 @@ describe('buildDiagnosticReport', () => {
       'Details:',
       'null',
     ]);
+  });
+});
+describe('readErrorText', () => {
+  it.each([
+    ['an Error message, trimmed', new Error('  boom  '), 'boom'],
+    ['a blank Error message', new Error('   '), ''],
+    ['an object message, untrimmed', { message: '  as is  ' }, '  as is  '],
+    ['an inherited object message', Object.create({ message: 'inherited' }), 'inherited'],
+    ['a blank object message', { message: '   ' }, ''],
+    ['a non-string object message', { message: 404 }, ''],
+    ['a string, trimmed', '  text  ', 'text'],
+    ['a blank string', '   ', ''],
+    ['a function message', Object.assign(() => undefined, { message: 'fn' }), ''],
+    ['null', null, ''],
+    ['undefined', undefined, ''],
+    ['a number', 7, ''],
+  ])('reads %s', (_label, error, expected) => {
+    expect(readErrorText(error)).toBe(expected);
+  });
+  it('throws for an Error whose message is not a string', () => {
+    const error = new Error('x');
+    Object.defineProperty(error, 'message', { value: 42 });
+    expect(() => readErrorText(error)).toThrow(TypeError);
+  });
+});
+describe('listErrorTextCandidates', () => {
+  it('lists the error, cause and reason texts in order', () => {
+    expect(
+      listErrorTextCandidates({
+        message: ' root ',
+        cause: new Error(' cause '),
+        reason: ' reason ',
+      })
+    ).toEqual([' root ', 'cause', 'reason']);
+  });
+  it('skips blank and missing texts', () => {
+    expect(listErrorTextCandidates({ cause: { message: '  ' }, reason: 'Load failed' })).toEqual([
+      'Load failed',
+    ]);
+    expect(listErrorTextCandidates(new Error(''))).toEqual([]);
+    expect(listErrorTextCandidates('  only text  ')).toEqual(['only text']);
+    expect(listErrorTextCandidates(null)).toEqual([]);
+  });
+  it('reads one level of cause and reason', () => {
+    expect(
+      listErrorTextCandidates({ cause: { cause: { message: 'deep' } }, reason: { reason: 'deep' } })
+    ).toEqual([]);
   });
 });
 describe('copyDiagnosticReport', () => {

@@ -16,6 +16,22 @@ const readMessageField = (value: unknown): unknown =>
 const getErrorCode = (error: unknown): string | null =>
   readNonBlankText(readField(error, 'code')) ??
   readNonBlankText(readField(readField(error, 'cause'), 'code'));
+/**
+ * The text app-level error recovery matches: an Error's trimmed message, another object's
+ * non-blank `message` as is, or a trimmed string. Anything else reads as `''`.
+ */
+export const readErrorText = (error: unknown): string => {
+  if (error instanceof Error) return error.message.trim();
+  const message = readField(error, 'message');
+  return typeof message === 'string' && message.trim().length > 0 ? message : toTrimmedText(error);
+};
+/** The non-blank texts of an error, its `cause`, and its `reason` (rejection events). */
+export const listErrorTextCandidates = (error: unknown): string[] =>
+  [
+    readErrorText(error),
+    readErrorText(readField(error, 'cause')),
+    readErrorText(readField(error, 'reason')),
+  ].filter((text) => text.length > 0);
 const getErrorName = (error: unknown): string | null => {
   if (error instanceof Error && error.name.trim().length > 0) {
     return error.name.trim();
