@@ -18,21 +18,8 @@
         <div class="bg-surface-800/60 h-1.5 overflow-hidden rounded-full">
           <div
             class="h-full rounded-full transition-[width] duration-300"
-            :class="
-              chapter.complete
-                ? 'bg-success-500/70'
-                : chapter.mainProgress > 0
-                  ? 'bg-primary-500/70'
-                  : 'bg-surface-700'
-            "
-            :style="{
-              width:
-                chapter.mainTotal > 0
-                  ? `${(chapter.mainProgress / chapter.mainTotal) * 100}%`
-                  : chapter.complete
-                    ? '100%'
-                    : '0%',
-            }"
+            :class="chapter.barClass"
+            :style="{ width: chapter.barWidth }"
           ></div>
         </div>
       </div>
@@ -68,18 +55,27 @@
     completedObjectiveIds: (chapterId: string) => props.completedObjectiveIds?.(chapterId) ?? [],
   });
   interface ChapterProgress extends StorylineNormalizedChapterView {
-    mainProgress: number;
-    mainTotal: number;
+    barClass: string;
+    barWidth: string;
   }
-  const chapterProgress = computed<ChapterProgress[]>(() => {
-    return normalizedChapters.value.map((chapter) => {
-      return {
-        ...chapter,
-        mainProgress: chapter.mainObjectiveCompleted,
-        mainTotal: chapter.mainObjectiveTotal,
-      };
-    });
-  });
+  const chapterBarClass = (chapter: StorylineNormalizedChapterView): string => {
+    if (chapter.complete) return 'bg-success-500/70';
+    return chapter.mainObjectiveCompleted > 0 ? 'bg-primary-500/70' : 'bg-surface-700';
+  };
+  /** Share of main objectives done; a chapter without main objectives fills once complete. */
+  const chapterBarWidth = (chapter: StorylineNormalizedChapterView): string => {
+    if (chapter.mainObjectiveTotal > 0) {
+      return `${(chapter.mainObjectiveCompleted / chapter.mainObjectiveTotal) * 100}%`;
+    }
+    return chapter.complete ? '100%' : '0%';
+  };
+  const chapterProgress = computed<ChapterProgress[]>(() =>
+    normalizedChapters.value.map((chapter) => ({
+      ...chapter,
+      barClass: chapterBarClass(chapter),
+      barWidth: chapterBarWidth(chapter),
+    }))
+  );
   const handleObjectiveToggle = (chapterId: string, objectiveId: string) => {
     if (props.readOnly) {
       return;
