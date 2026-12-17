@@ -9,7 +9,7 @@
     <div
       v-if="isMapUnavailable"
       class="bg-surface-900 flex w-full flex-col items-center justify-center rounded"
-      :class="mapHeightClasses.notice"
+      :class="{ 'min-h-0 flex-1': props.fill, 'h-100 sm:h-125 lg:h-150': !props.fill }"
       :style="mapHeightStyle"
     >
       <UIcon name="i-mdi-map-marker-off" class="text-surface-500 mb-4 h-16 w-16" />
@@ -144,12 +144,15 @@
         <div
           ref="mapContainer"
           class="bg-surface-900 w-full rounded ring-1 ring-white/10 ring-inset"
-          :class="mapHeightClasses.container"
+          :class="{ 'h-full': props.fill, 'h-100 sm:h-125 lg:h-150': !props.fill }"
           :style="mapHeightStyle"
         />
         <div
           class="pointer-events-none absolute bottom-2 left-2 z-650 flex flex-col items-start gap-1"
-          :class="panelOffsetClasses.info"
+          :class="{
+            'max-w-[calc(100%-22rem)]': panelCoversMap,
+            'max-w-[calc(100%-4rem)]': !panelCoversMap,
+          }"
         >
           <MapCursorCoordinates
             :map="mapInstance"
@@ -192,7 +195,7 @@
         </div>
         <div
           class="bg-surface-850/95 border-line absolute bottom-2 z-1000 flex flex-col overflow-hidden rounded-md border shadow-lg"
-          :class="panelOffsetClasses.zoom"
+          :class="{ 'right-84': panelCoversMap, 'right-2': !panelCoversMap }"
         >
           <AppTooltip :text="t('maps.tooltips.zoom_in')" :kbds="['E']">
             <button
@@ -462,13 +465,6 @@
     if (typeof props.height !== 'number' || Number.isNaN(props.height)) return undefined;
     return { height: `${props.height}px` };
   });
-  const FIXED_MAP_HEIGHT_CLASS = 'h-100 sm:h-125 lg:h-150';
-  /** Height classes of the unavailable notice and the map container, filling the parent or fixed. */
-  const MAP_HEIGHT_CLASSES = {
-    fill: { notice: 'min-h-0 flex-1', container: 'h-full' },
-    fixed: { notice: FIXED_MAP_HEIGHT_CLASS, container: FIXED_MAP_HEIGHT_CLASS },
-  } as const;
-  const mapHeightClasses = computed(() => MAP_HEIGHT_CLASSES[props.fill ? 'fill' : 'fixed']);
   const isMapUnavailable = computed(() => {
     return props.map?.unavailable === true;
   });
@@ -758,14 +754,6 @@
       isLayersPanelOpen.value &&
       layerGroups.value.length > 0 &&
       mapSurfaceWidth.value >= PANEL_OVERLAY_MIN_WIDTH
-  );
-  /** The bottom overlays keep clear of the open Map options panel where it covers the map. */
-  const PANEL_OFFSET_CLASSES = {
-    covered: { info: 'max-w-[calc(100%-22rem)]', zoom: 'right-84' },
-    clear: { info: 'max-w-[calc(100%-4rem)]', zoom: 'right-2' },
-  } as const;
-  const panelOffsetClasses = computed(
-    () => PANEL_OFFSET_CLASSES[panelCoversMap.value ? 'covered' : 'clear']
   );
   const currentMapZoom = ref(0);
   const canZoomIn = computed(() => {
