@@ -88,71 +88,7 @@
           :rows="blockingRequirements"
           @show-pool="showRequirementPool"
         />
-        <div
-          v-if="isFailed || isInvalid"
-          class="text-xs"
-          :class="isFailed ? 'text-error-300' : 'text-surface-300'"
-        >
-          <span :class="isFailed ? 'text-error-200/70' : 'text-surface-500'">
-            {{
-              isFailed
-                ? t('page.tasks.questcard.failed_because')
-                : t('page.tasks.questcard.blocked_because', 'Blocked because')
-            }}:
-          </span>
-          <template v-if="statusSources.length > 0">
-            <span class="ml-2 inline-flex flex-wrap items-center gap-x-3 gap-y-1">
-              <AppTooltip
-                v-for="source in statusSources"
-                :key="source.id"
-                :text="getStatusSourceTooltipText(source)"
-              >
-                <span class="inline-flex items-center gap-1.5">
-                  <router-link
-                    :to="`/tasks?task=${source.id}`"
-                    :class="
-                      isFailed
-                        ? 'text-error-200 decoration-error-400/40 hover:decoration-error-400/70'
-                        : 'text-surface-200 decoration-white/30 hover:decoration-white/60'
-                    "
-                    class="text-[11px] underline underline-offset-2"
-                  >
-                    {{ source.name }}
-                  </router-link>
-                  <span
-                    :class="isFailed ? 'text-error-300' : 'text-surface-400'"
-                    class="text-[11px]"
-                  >
-                    {{
-                      isFailed
-                        ? t(
-                            'common.was_status',
-                            {
-                              status: formatExpectedStatuses(t, source.triggerStatuses),
-                            },
-                            `was ${formatExpectedStatuses(t, source.triggerStatuses)}`
-                          )
-                        : t(
-                            'common.was_status',
-                            {
-                              status: formatExpectedStatuses(t, source.triggerStatuses),
-                            },
-                            `was ${formatExpectedStatuses(t, source.triggerStatuses)}`
-                          )
-                    }}
-                  </span>
-                </span>
-              </AppTooltip>
-            </span>
-          </template>
-          <span v-else class="ml-2" :class="isFailed ? 'text-error-200/80' : 'text-surface-400'">
-            {{
-              isFailed
-                ? t('page.tasks.questcard.failed_because_unknown')
-                : t('page.tasks.questcard.blocked_because_unknown', 'Blocked by prerequisites')
-            }}
-          </span>
-        </div>
+        <TaskCardStatusReason :task="task" :is-failed="isFailed" :is-invalid="isInvalid" />
         <div v-if="showNeededBy" class="text-surface-400 text-xs">
           <span class="text-surface-500">
             <UIcon name="i-mdi-account-multiple-outline" class="mr-1 inline h-4 w-4" />
@@ -342,26 +278,20 @@
   </UCard>
 </template>
 <script setup lang="ts">
-  import { isFailedOnlyRequirement } from '@tarkovtracker/progress-contracts/requirementStatus';
   import ContextMenu from '@/components/ui/ContextMenu.vue';
   import ContextMenuItem from '@/components/ui/ContextMenuItem.vue';
   import { useSharedBreakpoints } from '@/composables/useSharedBreakpoints';
   import { useTaskActions, type TaskActionPayload } from '@/composables/useTaskActions';
   import { useTaskFiltering } from '@/composables/useTaskFiltering';
-  import { isTaskSuccessful, useTaskState } from '@/composables/useTaskState';
+  import { useTaskState } from '@/composables/useTaskState';
   import { useTaskCardExpansion } from '@/features/tasks/composables/useTaskCardExpansion';
   import { useTaskCardLinks } from '@/features/tasks/composables/useTaskCardLinks';
   import { useTaskHiding } from '@/features/tasks/composables/useTaskHiding';
   import { useTaskRequirements } from '@/features/tasks/composables/useTaskRequirements';
   import QuestObjectives from '@/features/tasks/QuestObjectives.vue';
   import QuestObjectivesPlaceholder from '@/features/tasks/QuestObjectivesPlaceholder.vue';
-  import { formatExpectedStatuses } from '@/features/tasks/requirement-format';
   import { impactEligibleTaskIdsKey } from '@/features/tasks/task-context';
-  import {
-    COMPACT_REQUIREMENT_LIMIT,
-    getRequiredTaskStatuses,
-    type RequirementExpectedStatus,
-  } from '@/features/tasks/task-requirement-helpers';
+  import { COMPACT_REQUIREMENT_LIMIT } from '@/features/tasks/task-requirement-helpers';
   import TaskCardActions from '@/features/tasks/TaskCardActions.vue';
   import TaskCardAlternatives from '@/features/tasks/TaskCardAlternatives.vue';
   import TaskCardBackground from '@/features/tasks/TaskCardBackground.vue';
@@ -374,6 +304,7 @@
   } from '@/features/tasks/taskCardHelpers';
   import TaskCardRewards from '@/features/tasks/TaskCardRewards.vue';
   import TaskCardSectionHeader from '@/features/tasks/TaskCardSectionHeader.vue';
+  import TaskCardStatusReason from '@/features/tasks/TaskCardStatusReason.vue';
   import TaskRequirementChips from '@/features/tasks/TaskRequirementChips.vue';
   import TaskRequirementSummary from '@/features/tasks/TaskRequirementSummary.vue';
   import TaskTimeGateNote from '@/features/tasks/TaskTimeGateNote.vue';
@@ -388,16 +319,10 @@
   import { isAvailabilityConfirmed } from '@/utils/taskAvailabilityConfirmation';
   import { countIncompleteSuccessors, resolveImpactTeamIds } from '@/utils/taskImpact';
   import { otherRequirementsSignature } from '@/utils/taskOtherRequirements';
-  import { hasCompletionStatus } from '@/utils/taskStatus';
   import { buildTaskTypeFilterOptions, filterTasksByTypeSettings } from '@/utils/taskTypeFilters';
   import type { TaskRequirementRow } from '@/features/tasks/composables/useTaskRequirements';
   import type { GameEdition, Task } from '@/types/tarkov';
   type ContextMenuRef = { open: (event: MouseEvent) => void };
-  type FailureSource = {
-    id: string;
-    name: string;
-    triggerStatuses: RequirementExpectedStatus[];
-  };
   // Module-level constants (moved from reactive scope)
   const MAX_DISPLAYED_NAMES = 3;
   const EDITION_SHORT_NAMES: Record<string, string> = {
@@ -511,21 +436,6 @@
     () => props.task,
     (payload) => emit('on-task-action', payload)
   );
-  const getStatusSourceTooltipText = (source: FailureSource): string => {
-    const status = formatExpectedStatuses(t, source.triggerStatuses);
-    if (isFailed.value) {
-      return t(
-        'page.tasks.questcard.failed_because_status_tooltip',
-        { name: source.name, status },
-        `Auto-failed when "${source.name}" was ${status}`
-      );
-    }
-    return t(
-      'page.tasks.questcard.blocked_because_status_tooltip',
-      { name: source.name, status },
-      `Permanently blocked — "${source.name}" was ${status}`
-    );
-  };
   const isOurFaction = computed(() => {
     const taskFaction = props.task.factionName;
     return taskFaction === 'Any' || taskFaction === tarkovStore.getPMCFaction();
@@ -633,77 +543,6 @@
       .map((id) => metadataStore.getTaskById(id))
       .filter((task): task is Task => task !== undefined);
   });
-  const failureSources = computed<FailureSource[]>(() => {
-    if (!isFailed.value) return [];
-    const sources = new Map<string, FailureSource>();
-    (props.task.failConditions ?? [])
-      .filter((objective) => objective?.task?.id && hasCompletionStatus(objective.status))
-      .filter((objective) => isTaskSuccessful(objective.task!.id))
-      .forEach((objective) => {
-        const id = objective.task!.id;
-        const triggerStatuses = getRequiredTaskStatuses(objective.status).filter(
-          (status): status is RequirementExpectedStatus => status !== 'active'
-        );
-        const existing = sources.get(id);
-        if (existing) {
-          const mergedStatuses: RequirementExpectedStatus[] = [
-            ...existing.triggerStatuses,
-            ...(triggerStatuses.length
-              ? triggerStatuses
-              : (['completed'] as RequirementExpectedStatus[])),
-          ];
-          existing.triggerStatuses = Array.from(new Set<RequirementExpectedStatus>(mergedStatuses));
-          return;
-        }
-        sources.set(id, {
-          id,
-          name: objective.task!.name ?? id,
-          triggerStatuses: triggerStatuses.length ? triggerStatuses : ['completed'],
-        });
-      });
-    const alternativeSourceIds = metadataStore.alternativeTaskSources[props.task.id] ?? [];
-    alternativeSourceIds.forEach((taskId) => {
-      if (!isTaskSuccessful(taskId)) return;
-      const task = metadataStore.getTaskById(taskId);
-      if (!task?.name) return;
-      const existing = sources.get(taskId);
-      if (existing) {
-        if (!existing.triggerStatuses.includes('completed')) {
-          existing.triggerStatuses.push('completed');
-        }
-        return;
-      }
-      sources.set(taskId, { id: taskId, name: task.name, triggerStatuses: ['completed'] });
-    });
-    return Array.from(sources.values());
-  });
-  const blockedSources = computed<FailureSource[]>(() => {
-    if (!isInvalid.value || isFailed.value) return [];
-    const sources = new Map<string, FailureSource>();
-    (props.task.taskRequirements ?? []).forEach((requirement) => {
-      const sourceTaskId = requirement?.task?.id;
-      if (!sourceTaskId) return;
-      if (!isFailedOnlyRequirement(requirement.status)) return;
-      if (!isTaskSuccessful(sourceTaskId)) return;
-      const sourceTask = metadataStore.getTaskById(sourceTaskId);
-      sources.set(sourceTaskId, {
-        id: sourceTaskId,
-        name: sourceTask?.name ?? sourceTaskId,
-        triggerStatuses: ['completed'],
-      });
-    });
-    const alternativeSourceIds = metadataStore.alternativeTaskSources[props.task.id] ?? [];
-    alternativeSourceIds.forEach((taskId) => {
-      if (!isTaskSuccessful(taskId)) return;
-      const task = metadataStore.getTaskById(taskId);
-      if (!task?.name) return;
-      sources.set(taskId, { id: taskId, name: task.name, triggerStatuses: ['completed'] });
-    });
-    return Array.from(sources.values());
-  });
-  const statusSources = computed<FailureSource[]>(() =>
-    isFailed.value ? failureSources.value : blockedSources.value
-  );
   const childTasks = computed(() => {
     if (!props.task.children?.length) return [];
     return props.task.children
