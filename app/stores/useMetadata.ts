@@ -1,8 +1,3 @@
-import {
-  parseTaskIdAliases,
-  type AliasMode,
-  type TaskIdAliases,
-} from '@tarkovtracker/progress-contracts/taskIdAliases';
 import { defineStore } from 'pinia';
 import { extractLanguageCode, useSafeLocale } from '@/composables/i18nHelpers';
 import { useGraphBuilder } from '@/composables/useGraphBuilder';
@@ -44,6 +39,21 @@ import {
   metadataLoaderActions,
 } from '@/stores/metadata/loaders';
 import { buildMapsWithSvg, mergeSpawnsIntoMaps } from '@/stores/metadata/mapEnrichment';
+import {
+  cachedTaskAliasesNeedVerification,
+  canMergeTaskUpdates,
+  catalogLists,
+  catalogSizes,
+  indexTaskUpdates,
+  logDuplicateObjectiveUpdates,
+  logUnmappedRewardUpdates,
+  mergeTaskUpdates,
+  normalizeCatalogTasks,
+  readCatalogTaskIdAliases,
+  withObjectiveUpdate,
+  withPrimaryObjectiveItems,
+  withRewardUpdate,
+} from '@/stores/metadata/taskCatalog';
 import { type FetchResponse, isFetchError, isFetchSuccess } from '@/stores/tarkov/fetchResponse';
 import { type ObjectiveWithItems, createItemPicker } from '@/stores/tarkov/itemPicker';
 import {
@@ -128,24 +138,7 @@ import type {
   TaskObjective,
   Trader,
 } from '@/types/tarkov';
-const readCatalogTaskIdAliases = (
-  current: MetadataState['taskIdAliases'],
-  incoming: TarkovTasksCoreQueryResult['taskIdAliases'],
-  verified: boolean
-): MetadataState['taskIdAliases'] => {
-  if (!verified) return current;
-  return incoming === undefined ? (current ?? null) : markRaw(parseTaskIdAliases(incoming));
-};
-const cachedTaskAliasesNeedVerification = (
-  cached: TaskIdAliases | undefined,
-  verified: TaskIdAliases | null | undefined
-): boolean =>
-  Object.entries(cached?.modes ?? {}).some(([mode, mapping]) => {
-    const liveTasks = verified?.modes[mode as AliasMode]?.tasks;
-    return Object.entries(mapping?.tasks ?? {}).some(
-      ([retired, target]) => liveTasks?.[retired] !== target
-    );
-  });
+import type { TaskIdAliases } from '@tarkovtracker/progress-contracts/taskIdAliases';
 const editionRequestOwners = new WeakMap<Promise<unknown>, () => boolean>();
 const liveEditionRequests = new WeakSet<Promise<void>>();
 const neutralEditionCatalogs = new WeakMap<
@@ -349,6 +342,35 @@ const finishTaskCoreRefresh = (
   const promises = getPromiseStore(state);
   promises.taskCoreRefreshes.delete(token);
   state.tasksCoreRefreshing = promises.taskCoreRefreshes.size > 0;
+};
+/** Saved progress follows deduplicated objective ids before completed objectives are repaired. */
+const reconcileDedupedObjectiveProgress = (duplicateObjectiveIds: Map<string, string[]>) => {
+  if (duplicateObjectiveIds.size > 0) {
+    migrateMetadataDuplicateObjectiveProgress(duplicateObjectiveIds);
+  }
+  repairMetadataCompletedTaskObjectives();
+};
+type ObjectiveMergeStore = Pick<MetadataState, 'tasks' | 'tasksObjectivesHydrated'> & {
+  dedupeObjectiveIds(tasks: Task[]): ReturnType<typeof dedupeTaskObjectiveIds>;
+  rebuildTaskDerivedData(): void;
+};
+const applyMergedObjectives = (
+  store: ObjectiveMergeStore,
+  merged: Task[],
+  options: { rebuildDerivedData: boolean; repairFailedTaskStates: boolean }
+) => {
+  const deduped = store.dedupeObjectiveIds(merged);
+  store.tasks = markRaw(deduped.tasks);
+  store.tasksObjectivesHydrated = store.tasks.some(
+    (task) => Array.isArray(task.objectives) && task.objectives.length > 0
+  );
+  reconcileDedupedObjectiveProgress(deduped.duplicateObjectiveIds);
+  if (options.rebuildDerivedData) {
+    store.rebuildTaskDerivedData();
+  }
+  if (options.repairFailedTaskStates) {
+    repairMetadataFailedTaskStates();
+  }
 };
 type CriticalCacheData = {
   scope: string;
@@ -1586,12 +1608,9 @@ export const useMetadataStore = defineStore('metadata', {
         data.taskIdAliases,
         verified
       );
-      const perfTimer = perfStart('[Metadata] processTasksCoreData', {
-        tasks: data.tasks?.length ?? 0,
-        maps: data.maps?.length ?? 0,
-        traders: data.traders?.length ?? 0,
-      });
-      this.tasksObjectivesPending = (data.tasks?.length ?? 0) > 0;
+      const sizes = catalogSizes(data);
+      const perfTimer = perfStart('[Metadata] processTasksCoreData', sizes);
+      this.tasksObjectivesPending = sizes.tasks > 0;
       this.tasksObjectivesError = null;
       this.tasksRewardsError = null;
       this.tasksObjectivesHydrated = false;
@@ -1601,11 +1620,7 @@ export const useMetadataStore = defineStore('metadata', {
       this.objectiveModeCountDifferences = markRaw({});
       this.objectiveModeCountDifferencesHydrated = false;
       getPromiseStore(this).taskCatalogEpoch += 1;
-      this.processTasksData({
-        tasks: data.tasks || [],
-        maps: data.maps || [],
-        traders: data.traders || [],
-      });
+      this.processTasksData(catalogLists(data));
       this.tasksCoreGameMode = gameModeForApiMode(this.getApiGameMode());
       this.tasksCoreRevision += 1;
       perfEnd(perfTimer, { tasks: this.tasks.length });
@@ -1635,77 +1650,32 @@ export const useMetadataStore = defineStore('metadata', {
       options: { rebuildDerivedData?: boolean; repairFailedTaskStates?: boolean } = {}
     ) {
       const { rebuildDerivedData = true, repairFailedTaskStates = rebuildDerivedData } = options;
-      const validUpdates = (tasks || []).filter(
-        (task): task is NonNullable<TarkovTaskObjectivesQueryResult['tasks'][number]> =>
-          Boolean(task?.id)
-      );
-      const updateMap = new Map(validUpdates.map((task) => [task.id, task]));
-      const duplicateUpdates = validUpdates.length - updateMap.size;
+      const updates = indexTaskUpdates(tasks);
       const perfTimer = perfStart('[Metadata] mergeTaskObjectives', {
-        updates: updateMap.size,
-        duplicateUpdates,
+        updates: updates.byId.size,
+        duplicateUpdates: updates.duplicates,
         existing: this.tasks.length,
       });
-      if (updateMap.size === 0 || !this.tasks.length) {
+      if (!canMergeTaskUpdates(updates.byId, this.tasks)) {
         perfEnd(perfTimer, { skipped: true });
         return;
       }
-      let changed = false;
-      let matchedUpdates = 0;
-      const merged = this.tasks.map((task) => {
-        const update = updateMap.get(task.id);
-        if (!update) return task;
-        matchedUpdates += 1;
-        changed = true;
-        return {
-          ...task,
-          objectives:
-            update.objectives !== undefined
-              ? this.normalizeObjectiveItems(
-                  normalizeTaskObjectives<TaskObjective>(update.objectives)
-                )
-              : task.objectives,
-          failConditions:
-            update.failConditions !== undefined
-              ? this.normalizeObjectiveItems(
-                  normalizeTaskObjectives<TaskObjective>(update.failConditions)
-                )
-              : task.failConditions,
-        };
-      });
+      const merge = mergeTaskUpdates(this.tasks, updates.byId, withObjectiveUpdate);
+      const changed = merge.matched > 0;
       if (changed) {
-        const deduped = this.dedupeObjectiveIds(merged);
-        this.tasks = markRaw(deduped.tasks);
-        this.tasksObjectivesHydrated = this.tasks.some(
-          (task) => Array.isArray(task.objectives) && task.objectives.length > 0
-        );
-        if (deduped.duplicateObjectiveIds.size > 0) {
-          migrateMetadataDuplicateObjectiveProgress(deduped.duplicateObjectiveIds);
-        }
-        repairMetadataCompletedTaskObjectives();
-        if (rebuildDerivedData) {
-          this.rebuildTaskDerivedData();
-        }
-        if (repairFailedTaskStates) {
-          repairMetadataFailedTaskStates();
-        }
+        applyMergedObjectives(this, merge.tasks, { rebuildDerivedData, repairFailedTaskStates });
       }
       perfEnd(perfTimer, {
         changed,
         tasks: this.tasks.length,
         objectivesHydrated: this.tasksObjectivesHydrated,
-        matchedUpdates,
-        unmatchedUpdates: Math.max(updateMap.size - matchedUpdates, 0),
-        duplicateUpdates,
+        matchedUpdates: merge.matched,
+        unmatchedUpdates: Math.max(updates.byId.size - merge.matched, 0),
+        duplicateUpdates: updates.duplicates,
         rebuildDerivedData,
         repairFailedTaskStates,
       });
-      if (import.meta.env.DEV && duplicateUpdates > 0) {
-        logger.debug('[MetadataStore] Duplicate task objective updates detected', {
-          duplicateUpdates,
-          updates: updateMap.size,
-        });
-      }
+      logDuplicateObjectiveUpdates(updates.duplicates, updates.byId.size);
     },
     /**
      * Merge reward payloads into existing tasks
@@ -1715,60 +1685,39 @@ export const useMetadataStore = defineStore('metadata', {
       options: { rebuildDerivedData?: boolean } = {}
     ) {
       const { rebuildDerivedData = true } = options;
-      const validUpdates = (tasks || []).filter(
-        (task): task is NonNullable<TarkovTaskRewardsQueryResult['tasks'][number]> =>
-          Boolean(task?.id)
-      );
-      const updateMap = new Map(validUpdates.map((task) => [task.id, task]));
-      const duplicateUpdates = validUpdates.length - updateMap.size;
+      const updates = indexTaskUpdates(tasks);
       const perfTimer = perfStart('[Metadata] mergeTaskRewards', {
-        updates: updateMap.size,
-        duplicateUpdates,
+        updates: updates.byId.size,
+        duplicateUpdates: updates.duplicates,
         existing: this.tasks.length,
       });
-      if (updateMap.size === 0 || !this.tasks.length) {
+      if (!canMergeTaskUpdates(updates.byId, this.tasks)) {
         perfEnd(perfTimer, { skipped: true });
         return;
       }
-      let changed = false;
-      let matchedUpdates = 0;
-      const merged = this.tasks.map((task) => {
-        const update = updateMap.get(task.id);
-        if (!update) return task;
-        matchedUpdates += 1;
-        changed = true;
-        return {
-          ...task,
-          startRewards: update.startRewards !== undefined ? update.startRewards : task.startRewards,
-          finishRewards:
-            update.finishRewards !== undefined ? update.finishRewards : task.finishRewards,
-          failureOutcome:
-            update.failureOutcome !== undefined ? update.failureOutcome : task.failureOutcome,
-        };
-      });
+      const merge = mergeTaskUpdates(this.tasks, updates.byId, withRewardUpdate);
+      const changed = merge.matched > 0;
       if (changed) {
-        this.tasks = markRaw(merged);
+        this.tasks = markRaw(merge.tasks);
         if (rebuildDerivedData) {
           this.rebuildTaskDerivedData();
         }
       }
+      const unmatchedUpdates = Math.max(updates.byId.size - merge.matched, 0);
       perfEnd(perfTimer, {
         changed,
         tasks: this.tasks.length,
-        matchedUpdates,
-        unmatchedUpdates: Math.max(updateMap.size - matchedUpdates, 0),
-        duplicateUpdates,
+        matchedUpdates: merge.matched,
+        unmatchedUpdates,
+        duplicateUpdates: updates.duplicates,
         rebuildDerivedData,
       });
-      const unmatchedUpdates = Math.max(updateMap.size - matchedUpdates, 0);
-      if (import.meta.env.DEV && (unmatchedUpdates > 0 || duplicateUpdates > 0)) {
-        logger.debug('[MetadataStore] Task reward updates did not map cleanly to loaded tasks', {
-          unmatchedUpdates,
-          duplicateUpdates,
-          loadedTasks: this.tasks.length,
-          updates: updateMap.size,
-        });
-      }
+      logUnmappedRewardUpdates({
+        unmatchedUpdates,
+        duplicateUpdates: updates.duplicates,
+        loadedTasks: this.tasks.length,
+        updates: updates.byId.size,
+      });
     },
     /**
      * Rebuild derived task structures after incremental merges
@@ -1948,39 +1897,18 @@ export const useMetadataStore = defineStore('metadata', {
      * Process tasks data and build derived structures using the graph builder composable
      */
     processTasksData(data: TarkovDataQueryResult) {
-      const perfTimer = perfStart('[Metadata] processTasksData', {
-        tasks: data.tasks?.length ?? 0,
-        maps: data.maps?.length ?? 0,
-        traders: data.traders?.length ?? 0,
-      });
-      const allTasks = data.tasks || [];
-      const tradersById = new Map((data.traders || []).map((trader) => [trader.id, trader]));
-      const normalizedTasks = allTasks
-        .filter((task): task is Task => Boolean(task))
-        .map((task) => ({
-          ...task,
-          trader:
-            task.trader?.id && tradersById.has(task.trader.id)
-              ? { ...tradersById.get(task.trader.id), ...task.trader }
-              : task.trader,
-          objectives: this.normalizeObjectiveItems(
-            normalizeTaskObjectives<TaskObjective>(task.objectives)
-          ),
-          failConditions: this.normalizeObjectiveItems(
-            normalizeTaskObjectives<TaskObjective>(task.failConditions)
-          ),
-        }));
-      const deduped = this.dedupeObjectiveIds(normalizedTasks);
+      const perfTimer = perfStart('[Metadata] processTasksData', catalogSizes(data));
+      const catalog = catalogLists(data);
+      const deduped = this.dedupeObjectiveIds(
+        normalizeCatalogTasks(catalog.tasks, catalog.traders)
+      );
       this.tasks = markRaw(deduped.tasks);
       // Note: Don't set tasksObjectivesHydrated here - it's managed by processTasksCoreData
       // and mergeTaskObjectives to properly track the two-phase loading
-      if (deduped.duplicateObjectiveIds.size > 0) {
-        migrateMetadataDuplicateObjectiveProgress(deduped.duplicateObjectiveIds);
-      }
-      repairMetadataCompletedTaskObjectives();
-      this.maps = markRaw(data.maps || []);
+      reconcileDedupedObjectiveProgress(deduped.duplicateObjectiveIds);
+      this.maps = markRaw(catalog.maps);
       this.mapSpawnsLoaded = false;
-      this.traders = markRaw(data.traders || []);
+      this.traders = markRaw(catalog.traders);
       if (Array.isArray(data.playerLevels)) {
         this.playerLevels = markRaw(this.convertToCumulativeXP(data.playerLevels));
       }
@@ -1998,15 +1926,7 @@ export const useMetadataStore = defineStore('metadata', {
      * Ensure objective.item is populated from objective.items when using the new schema.
      */
     normalizeObjectiveItems(objectives: TaskObjective[]): TaskObjective[] {
-      if (!objectives?.length) return objectives;
-      return objectives.map((objective) => {
-        if (!objective) return objective;
-        const obj = objective as ObjectiveWithItems;
-        if (!obj.item && Array.isArray(obj.items) && obj.items.length > 0) {
-          return { ...objective, item: obj.items[0] };
-        }
-        return objective;
-      });
+      return withPrimaryObjectiveItems(objectives);
     },
     /**
      * Process hideout data and build derived structures using the graph builder composable
