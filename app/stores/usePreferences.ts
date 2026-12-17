@@ -1182,4 +1182,3 @@ export const resetPreferencesStoreForSessionTransition = (
   clearPreferencesStorage();
 };
 export type PreferencesStore = ReturnType<typeof usePreferencesStore>;
-export type { TaskSortDirection, TaskSortMode } from '@/types/taskSort';

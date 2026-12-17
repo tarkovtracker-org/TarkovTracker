@@ -3,16 +3,12 @@ import {
   type TaskPrimaryView,
   type TaskSecondaryView,
 } from '@/types/taskFilter';
-import { TASK_SORT_MODES, type TaskSortMode } from '@/types/taskSort';
+import { isValidSortMode, type TaskSortMode } from '@/types/taskSort';
 import { readSelectValue } from '@/utils/selectValue';
-const VALID_SORT_MODES = new Set<TaskSortMode>(TASK_SORT_MODES);
 const VALID_SECONDARY_VIEWS = new Set<TaskSecondaryView>(TASK_SECONDARY_VIEWS);
 export const normalizeSortMode = (value: unknown): TaskSortMode => {
   const candidate = readSelectValue(value);
-  if (typeof candidate === 'string' && VALID_SORT_MODES.has(candidate as TaskSortMode)) {
-    return candidate as TaskSortMode;
-  }
-  return 'none';
+  return isValidSortMode(candidate) ? candidate : 'none';
 };
 export const normalizeSecondaryView = (value: unknown): TaskSecondaryView => {
   const candidate = readSelectValue(value);
