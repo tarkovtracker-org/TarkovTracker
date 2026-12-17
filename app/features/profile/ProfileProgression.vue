@@ -73,7 +73,6 @@
         :recent-completed-tasks="recentCompletedTasks"
         :timeline-events="timelineEvents"
         :timeline-tone-classes="timelineToneClasses"
-        :total-tracked-actions="totalTrackedActions"
         :kappa-projection="kappaProjection"
         :kappa-confidence-class="kappaConfidenceClass"
         :kappa-confidence-label="kappaConfidenceLabel"
@@ -152,6 +151,7 @@
     buildActivityHeatmap,
     buildOperatorSummaryLine,
     buildTraderStandings,
+    groupTimelineEvents,
     selectShowcaseAchievements,
   } from '@/features/profile/profileShowcaseHelpers';
   import {
@@ -181,9 +181,9 @@
     hasSeededPreviewProgress,
   } from '@/utils/previewSampleProgress';
   import {
-    PREVIEW_TEST_HANDLE,
     PREVIEW_TEST_USER_ID,
     buildPreviewSharedProfile,
+    readPreviewTestDb,
   } from '@/utils/previewTestAccount';
   import {
     getOwnProfileSupporterBadge,
@@ -323,7 +323,9 @@
     loading: profileMetadataLoading,
   } = metadataResult;
   const profileTraders = computed(() => metadataResult.traders?.value ?? []);
-  const { achievements: achievementsList } = useAchievements(() => selectedMode.value);
+  const { achievements: achievementsList, status: achievementsStatus } = useAchievements(
+    () => selectedMode.value
+  );
   // Prefer the selected mode's catalog and fall back to the active mode's while pending/failed.
   const effectiveEditions = computed(() =>
     profileEditions.value.length > 0 ? profileEditions.value : metadataStore.editions
@@ -482,10 +484,11 @@
     sharedProfileError.value = sharedProfileErrorMessage(statusCode);
     logger.warn('[Profile] Shared profile request failed:', { error, mode, statusCode, userId });
   };
-  const isLocalPreviewTarget = (userId: string): boolean =>
-    $supabase.isOfflineMode === true &&
-    isPreviewAccount.value &&
-    (userId === `@${PREVIEW_TEST_HANDLE}` || userId === PREVIEW_TEST_USER_ID);
+  const isLocalPreviewTarget = (userId: string): boolean => {
+    if ($supabase.isOfflineMode !== true || !isPreviewAccount.value) return false;
+    if (userId === PREVIEW_TEST_USER_ID) return true;
+    return userId === `@${readPreviewTestDb().handle}`;
+  };
   const fetchSharedProfilePayload = async (
     userId: string,
     mode: SharedProfileMode
@@ -600,12 +603,15 @@
       : tarkovStore.getModeProgressData(selectedMode.value);
     return projectTaskIdentityProgress(progress, profileTaskAliases.value);
   });
-  const applyPreviewSampleProgress = (force: boolean) => {
-    if (!isPreviewAccount.value || isViewingSharedProfile.value) return;
-    if (!profileTasks.value.length) return;
-    const rawCurrent = tarkovStore.getModeProgressData(selectedMode.value);
-    if (!force && hasSeededPreviewProgress(rawCurrent)) return;
-    const sample = buildPreviewSampleProgress({
+  const previewAchievementsSeeded = new Set<GameMode>();
+  const patchPreviewMode = (mode: GameMode, patch: Record<string, unknown>) => {
+    tarkovStore.$patch?.((state: Record<string, unknown>) => {
+      const current = (state[mode] as Record<string, unknown>) ?? {};
+      state[mode] = { ...current, ...patch };
+    });
+  };
+  const buildCurrentSample = () =>
+    buildPreviewSampleProgress({
       tasks: profileTasks.value,
       hideoutStations: profileHideoutStations.value ?? [],
       traders: profileTraders.value,
@@ -613,11 +619,36 @@
       achievements: achievementsList.value,
       now: Date.now(),
     });
+  const canSeedPreview = () => {
+    if (!isPreviewAccount.value || isViewingSharedProfile.value) return false;
+    return profileTasks.value.length > 0;
+  };
+  const hasSeededAchievements = (rawCurrent: UserProgressData): boolean =>
+    Object.keys(rawCurrent.achievements ?? {}).length > 0;
+  const canSeedAchievements = (mode: GameMode, rawCurrent: UserProgressData): boolean => {
+    if (previewAchievementsSeeded.has(mode) || hasSeededAchievements(rawCurrent)) return false;
+    return achievementsStatus.value === 'success' && achievementsList.value.length > 0;
+  };
+  const backfillPreviewAchievements = (mode: GameMode, rawCurrent: UserProgressData) => {
+    if (!canSeedAchievements(mode, rawCurrent)) return;
+    patchPreviewMode(mode, { achievements: buildCurrentSample().achievements });
+    previewAchievementsSeeded.add(mode);
+  };
+  const markAchievementsSeeded = (mode: GameMode) => {
+    if (achievementsStatus.value === 'success' && achievementsList.value.length > 0) {
+      previewAchievementsSeeded.add(mode);
+    }
+  };
+  const applyPreviewSampleProgress = (force: boolean) => {
+    if (!canSeedPreview()) return;
     const mode = selectedMode.value;
-    tarkovStore.$patch?.((state: Record<string, unknown>) => {
-      const current = (state[mode] as Record<string, unknown>) ?? {};
-      state[mode] = { ...current, ...sample };
-    });
+    const rawCurrent = tarkovStore.getModeProgressData(mode);
+    if (!force && hasSeededPreviewProgress(rawCurrent)) {
+      backfillPreviewAchievements(mode, rawCurrent);
+      return;
+    }
+    patchPreviewMode(mode, buildCurrentSample());
+    markAchievementsSeeded(mode);
   };
   watch(
     [
@@ -626,12 +657,13 @@
       () => profileTasks.value.length,
       () => profileHideoutStations.value?.length ?? 0,
       () => achievementsList.value.length,
+      achievementsStatus,
     ],
     () => applyPreviewSampleProgress(false),
     { immediate: true }
   );
   const resetPreviewSampleProgress = () => {
-    $supabase.resetPreviewAccountData?.();
+    previewAchievementsSeeded.delete(selectedMode.value);
     applyPreviewSampleProgress(true);
   };
   const isViewingCurrentMode = computed(
@@ -906,21 +938,6 @@
   const hideoutPartLabelById = computed(() =>
     buildHideoutPartLabelById(profileHideoutRequirements.value, t)
   );
-  const objectiveProgressCount = computed(() =>
-    Object.values(objectiveCompletions.value).reduce(
-      (count, objective) => count + Math.max(0, objective?.count ?? 0),
-      0
-    )
-  );
-  const hideoutProgressCount = computed(() =>
-    Object.values(hideoutPartCompletions.value).reduce(
-      (count, part) => count + Math.max(0, part?.count ?? 0),
-      0
-    )
-  );
-  const totalTrackedActions = computed(
-    () => objectiveProgressCount.value + hideoutProgressCount.value
-  );
   const totalKappaTasks = computed(
     () => countedTasks.value.filter((task) => task.kappaRequired === true).length
   );
@@ -972,7 +989,9 @@
       t
     )
   );
-  const timelineEvents = computed(() => timelineAllEvents.value.slice(0, TIMELINE_LIMIT));
+  const timelineEvents = computed(() =>
+    groupTimelineEvents(timelineAllEvents.value, t).slice(0, TIMELINE_LIMIT)
+  );
   const activityHeatmap = computed(() =>
     buildActivityHeatmap(timelineAllEvents.value.map((event) => event.timestamp))
   );

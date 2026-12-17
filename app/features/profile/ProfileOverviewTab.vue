@@ -29,12 +29,11 @@
     <ProfileActivityCard
       v-if="showActivity"
       :heatmap="heatmap"
-      :events="groupedTimelineEvents"
+      :events="timelineEvents"
       :timeline-tone-classes="timelineToneClasses"
       :first-progress-label="firstProgressLabel"
       :latest-progress-label="latestProgressLabel"
       :recent-completed-tasks="recentCompletedTasks"
-      :total-tracked-actions="totalTrackedActions"
       :format-date-time="formatDateTime"
     />
   </div>
@@ -45,15 +44,14 @@
   import ProfileProgressStrip, {
     type ProgressStripTile,
   } from '@/features/profile/ProfileProgressStrip.vue';
-  import {
-    groupTimelineEvents,
-    type HeatmapCell,
-    type ShowcaseAchievement,
-    type TraderStanding,
-  } from '@/features/profile/profileShowcaseHelpers';
   import ProfileTraderStrip from '@/features/profile/ProfileTraderStrip.vue';
   import ProfileTrophyCase from '@/features/profile/ProfileTrophyCase.vue';
   import type { ProfileModuleKey } from '@/features/profile/profileCustomization';
+  import type {
+    HeatmapCell,
+    ShowcaseAchievement,
+    TraderStanding,
+  } from '@/features/profile/profileShowcaseHelpers';
   import type {
     KappaProjection,
     TimelineEvent,
@@ -72,7 +70,6 @@
     recentCompletedTasks: number;
     timelineEvents: TimelineEvent[];
     timelineToneClasses: Record<TimelineTone, { chip: string; icon: string }>;
-    totalTrackedActions: number;
     kappaProjection: KappaProjection;
     kappaConfidenceClass: string;
     kappaConfidenceLabel: string;
@@ -86,7 +83,6 @@
   }
   const props = defineProps<Props>();
   const emit = defineEmits<{ jumpTab: [tabIndex: number] }>();
-  const { t } = useI18n({ useScope: 'global' });
   const isVisible = (key: ProfileModuleKey) => !props.hiddenModules.includes(key);
   const showEndgame = computed(() => isVisible('endgame'));
   const showTrophies = computed(() => isVisible('trophies'));
@@ -97,5 +93,4 @@
     showRightColumn.value ? 'xl:col-span-5' : 'xl:col-span-12'
   );
   const rightColClass = computed(() => (showEndgame.value ? 'xl:col-span-7' : 'xl:col-span-12'));
-  const groupedTimelineEvents = computed(() => groupTimelineEvents(props.timelineEvents, t));
 </script>

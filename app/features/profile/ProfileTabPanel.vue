@@ -13,7 +13,6 @@
     :recent-completed-tasks="recentCompletedTasks"
     :timeline-events="timelineEvents"
     :timeline-tone-classes="timelineToneClasses"
-    :total-tracked-actions="totalTrackedActions"
     :kappa-projection="kappaProjection"
     :kappa-confidence-class="kappaConfidenceClass"
     :kappa-confidence-label="kappaConfidenceLabel"
@@ -95,7 +94,6 @@
     recentCompletedTasks: number;
     timelineEvents: TimelineEvent[];
     timelineToneClasses: Record<TimelineTone, { chip: string; icon: string }>;
-    totalTrackedActions: number;
     kappaProjection: KappaProjection;
     kappaConfidenceClass: string;
     kappaConfidenceLabel: string;

@@ -43,7 +43,7 @@
             {{ t('page.profile.heatmap_title') }}
           </span>
           <span class="text-surface-400 font-mono text-[11px] tabular-nums">
-            {{ t('page.profile.heatmap_total', { count: formatNumber(totalTrackedActions) }) }}
+            {{ t('page.profile.heatmap_total', { count: formatNumber(heatmapTotal) }) }}
           </span>
         </div>
         <div class="overflow-x-auto py-1">
@@ -66,6 +66,16 @@
               ></span>
             </div>
           </div>
+        </div>
+        <div class="sr-only">
+          <p>
+            {{ t('page.profile.heatmap_summary', { days: formatNumber(activeDayEntries.length) }) }}
+          </p>
+          <ul v-if="activeDayEntries.length">
+            <li v-for="entry in activeDayEntries" :key="entry.dateKey">
+              {{ entry.dateKey }}: {{ formatNumber(entry.count) }}
+            </li>
+          </ul>
         </div>
         <div class="text-surface-500 mt-2 flex items-center justify-between text-[11px]">
           <span class="font-ui">{{ t('page.profile.heatmap_less') }}</span>
@@ -125,18 +135,23 @@
   import { useLocaleNumberFormatter } from '@/utils/formatters';
   import type { HeatmapCell } from '@/features/profile/profileShowcaseHelpers';
   import type { TimelineEvent, TimelineTone } from '@/features/profile/profileTypes';
-  defineProps<{
+  const props = defineProps<{
     heatmap: readonly (readonly HeatmapCell[])[];
     events: readonly TimelineEvent[];
     timelineToneClasses: Record<TimelineTone, { chip: string; icon: string }>;
     firstProgressLabel: string;
     latestProgressLabel: string;
     recentCompletedTasks: number;
-    totalTrackedActions: number;
     formatDateTime: (timestamp: number) => string;
   }>();
   const { t } = useI18n({ useScope: 'global' });
   const formatNumber = useLocaleNumberFormatter();
+  const activeDayEntries = computed(() =>
+    props.heatmap.flatMap((week) => week.filter((cell) => cell.count > 0))
+  );
+  const heatmapTotal = computed(() =>
+    activeDayEntries.value.reduce((sum, cell) => sum + cell.count, 0)
+  );
   const HEATMAP_CELL_CLASSES = {
     0: 'bg-surface-800/70 light:bg-surface-200',
     1: 'bg-primary-900/70 light:bg-primary-200',

@@ -9,6 +9,7 @@
           v-for="theme in PROFILE_ACCENT_THEMES"
           :key="theme"
           type="button"
+          :aria-pressed="modelValue.accent === theme"
           class="border-line flex items-center gap-2 rounded-md border px-2.5 py-2 text-xs transition-colors"
           :class="
             modelValue.accent === theme
@@ -34,6 +35,7 @@
           v-for="bannerId in PROFILE_BANNER_IDS"
           :key="bannerId"
           type="button"
+          :aria-pressed="modelValue.banner === bannerId"
           class="border-line relative overflow-hidden rounded-md border p-2 text-left text-xs transition-colors"
           :class="
             modelValue.banner === bannerId
@@ -67,6 +69,7 @@
           v-for="mode in PROFILE_AVATAR_MODES"
           :key="mode"
           size="xs"
+          :aria-pressed="modelValue.avatarMode === mode"
           class="flex-1 justify-center"
           :color="modelValue.avatarMode === mode ? 'primary' : 'neutral'"
           :variant="modelValue.avatarMode === mode ? 'soft' : 'outline'"

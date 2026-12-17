@@ -62,7 +62,11 @@
           <span class="font-ui text-surface-200 text-xs">
             {{ t(`page.profile.module_${mod}`) }}
           </span>
-          <USwitch :model-value="!isModuleHidden(mod)" @update:model-value="toggleModule(mod)" />
+          <USwitch
+            :model-value="!isModuleHidden(mod)"
+            :aria-label="t(`page.profile.module_${mod}`)"
+            @update:model-value="toggleModule(mod)"
+          />
         </div>
       </div>
     </div>

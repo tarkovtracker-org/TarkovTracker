@@ -31,6 +31,13 @@
           </UButton>
         </div>
       </div>
+      <UAlert
+        v-if="!hasVisibleRows"
+        icon="i-mdi-filter-off-outline"
+        color="neutral"
+        variant="soft"
+        :title="t('page.profile.tasks_filter_empty')"
+      />
       <ProfileTaskSection
         v-for="section in sections"
         :key="section.key"
@@ -173,4 +180,5 @@
       },
     ];
   });
+  const hasVisibleRows = computed(() => sections.value.some((section) => section.rows.length > 0));
 </script>

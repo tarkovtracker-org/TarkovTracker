@@ -104,12 +104,15 @@
   const toast = useToast();
   const cardBlob = shallowRef<Blob | null>(null);
   const previewUrl = ref<string | null>(null);
+  let renderVersion = 0;
   const revokePreview = () => {
     if (previewUrl.value) URL.revokeObjectURL(previewUrl.value);
     previewUrl.value = null;
   };
   const renderPreview = async () => {
+    const version = ++renderVersion;
     const blob = await renderOperatorCardBlob(props.cardPayload);
+    if (version !== renderVersion || !props.open) return;
     revokePreview();
     cardBlob.value = blob;
     if (blob) previewUrl.value = URL.createObjectURL(blob);
@@ -117,12 +120,20 @@
   watch(
     () => [props.open, props.cardPayload] as const,
     ([isOpen]) => {
-      if (isOpen) void renderPreview();
-      else revokePreview();
+      if (isOpen) {
+        void renderPreview();
+        return;
+      }
+      renderVersion += 1;
+      cardBlob.value = null;
+      revokePreview();
     },
     { immediate: true }
   );
-  onBeforeUnmount(revokePreview);
+  onBeforeUnmount(() => {
+    renderVersion += 1;
+    revokePreview();
+  });
   const downloadCard = () => {
     if (!cardBlob.value) return;
     downloadOperatorCard(cardBlob.value, `${props.cardPayload.displayName || 'operator'}-card.png`);

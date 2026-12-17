@@ -120,6 +120,12 @@ const drawLevelBlock = (ctx: CanvasRenderingContext2D, level: number, palette: P
   ctx.font = '700 62px ui-monospace, SFMono-Regular, monospace';
   ctx.fillText(String(level), 984, 174);
 };
+const fitText = (ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string => {
+  if (ctx.measureText(text).width <= maxWidth) return text;
+  let end = text.length;
+  while (end > 1 && ctx.measureText(`${text.slice(0, end)}…`).width > maxWidth) end -= 1;
+  return `${text.slice(0, end)}…`;
+};
 const drawCard = (ctx: CanvasRenderingContext2D, data: OperatorCardPayload, palette: Palette) => {
   ctx.fillStyle = palette.bg;
   ctx.fillRect(0, 0, CARD_WIDTH, CARD_HEIGHT);
@@ -133,21 +139,21 @@ const drawCard = (ctx: CanvasRenderingContext2D, data: OperatorCardPayload, pale
   ctx.fillRect(24, 24, CARD_WIDTH - 48, 6);
   ctx.fillStyle = palette.text;
   ctx.font = '700 52px ui-sans-serif, system-ui, sans-serif';
-  ctx.fillText(data.displayName.slice(0, 24), 64, 114);
+  ctx.fillText(fitText(ctx, data.displayName, 860), 64, 114);
   if (data.handle) {
     ctx.fillStyle = palette.muted;
     ctx.font = '500 22px ui-monospace, SFMono-Regular, monospace';
-    ctx.fillText(`@${data.handle}`, 64, 148);
+    ctx.fillText(fitText(ctx, `@${data.handle}`, 860), 64, 148);
   }
   drawLevelBlock(ctx, data.level, palette);
   drawBadges(ctx, data, palette);
   ctx.fillStyle = palette.muted;
   ctx.font = '400 24px ui-sans-serif, system-ui, sans-serif';
-  ctx.fillText(data.bio.slice(0, 74), 64, 266);
+  ctx.fillText(fitText(ctx, data.bio, CARD_WIDTH - 128), 64, 266);
   data.stats.slice(0, 3).forEach((stat, index) => drawStatCard(ctx, stat, index, palette));
   ctx.fillStyle = palette.muted;
   ctx.font = '500 18px ui-monospace, SFMono-Regular, monospace';
-  ctx.fillText(data.footerUrl || 'tarkovtracker.org', 64, 568);
+  ctx.fillText(fitText(ctx, data.footerUrl || 'tarkovtracker.org', CARD_WIDTH - 128), 64, 568);
 };
 /** Renders a 1200x630 operator showcase PNG suitable for Discord or social sharing. */
 export const renderOperatorCardBlob = (data: OperatorCardPayload): Promise<Blob | null> => {

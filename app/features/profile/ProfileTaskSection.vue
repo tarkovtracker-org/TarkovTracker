@@ -2,6 +2,7 @@
   <div v-if="rows.length">
     <button
       type="button"
+      :aria-expanded="!collapsed"
       class="mb-2 flex w-full items-center gap-2 text-left"
       @click="emit('toggleSection')"
     >

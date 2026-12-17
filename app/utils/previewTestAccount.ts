@@ -64,19 +64,28 @@ export const createPreviewTestDb = (): PreviewTestDb => ({
   },
   modeProgress: {},
 });
-const readStorage = (key: string): string | null => {
+let memoryFallbackDb: PreviewTestDb | null = null;
+const cloneDb = (db: PreviewTestDb): PreviewTestDb => ({
+  ...db,
+  visibility: { ...db.visibility },
+  preferences: { ...db.preferences },
+  userProgress: { ...db.userProgress },
+  modeProgress: { ...db.modeProgress },
+});
+const readStorage = (key: string): { ok: boolean; value: string | null } => {
   try {
-    return localStorage.getItem(key);
+    return { ok: true, value: localStorage.getItem(key) };
   } catch {
-    return null;
+    return { ok: false, value: null };
   }
 };
-const writeStorage = (key: string, value: string | null): void => {
+const writeStorage = (key: string, value: string | null): boolean => {
   try {
     if (value === null) localStorage.removeItem(key);
     else localStorage.setItem(key, value);
+    return true;
   } catch {
-    // Storage may be full or blocked; the preview account then lasts only for this page load.
+    return false;
   }
 };
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -91,7 +100,9 @@ const parseDb = (raw: string | null): Partial<PreviewTestDb> => {
 };
 export const readPreviewTestDb = (): PreviewTestDb => {
   const fallback = createPreviewTestDb();
-  const stored = parseDb(readStorage(PREVIEW_TEST_DB_KEY));
+  const storage = readStorage(PREVIEW_TEST_DB_KEY);
+  if (!storage.ok && memoryFallbackDb) return cloneDb(memoryFallbackDb);
+  const stored = parseDb(storage.value);
   return {
     handle: stored.handle === undefined ? fallback.handle : stored.handle,
     visibility: { ...fallback.visibility, ...stored.visibility },
@@ -100,13 +111,19 @@ export const readPreviewTestDb = (): PreviewTestDb => {
     modeProgress: isRecord(stored.modeProgress) ? stored.modeProgress : fallback.modeProgress,
   };
 };
-export const writePreviewTestDb = (db: PreviewTestDb): void =>
-  writeStorage(PREVIEW_TEST_DB_KEY, JSON.stringify(db));
-export const resetPreviewTestDb = (): void => writeStorage(PREVIEW_TEST_DB_KEY, null);
+export const writePreviewTestDb = (db: PreviewTestDb): void => {
+  memoryFallbackDb = cloneDb(db);
+  if (writeStorage(PREVIEW_TEST_DB_KEY, JSON.stringify(db))) memoryFallbackDb = null;
+};
+export const resetPreviewTestDb = (): void => {
+  memoryFallbackDb = null;
+  writeStorage(PREVIEW_TEST_DB_KEY, null);
+};
 export const isPreviewTestAccountActive = (): boolean =>
-  readStorage(PREVIEW_TEST_ACTIVE_KEY) === '1';
-export const setPreviewTestAccountActive = (active: boolean): void =>
+  readStorage(PREVIEW_TEST_ACTIVE_KEY).value === '1';
+export const setPreviewTestAccountActive = (active: boolean): void => {
   writeStorage(PREVIEW_TEST_ACTIVE_KEY, active ? '1' : null);
+};
 export const createPreviewTestUser = (): SupabaseUser => ({
   id: PREVIEW_TEST_USER_ID,
   loggedIn: true,

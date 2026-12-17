@@ -1,5 +1,5 @@
 <template>
-  <div v-if="earnedAchievements.length" class="space-y-2">
+  <div v-if="pinOptions.length" class="space-y-2">
     <div class="flex items-center justify-between">
       <span class="font-ui text-surface-200 text-xs font-semibold tracking-wider uppercase">
         {{ t('page.profile.customize_pinned') }}
@@ -10,7 +10,7 @@
     </div>
     <div class="max-h-40 space-y-1 overflow-y-auto pr-1">
       <button
-        v-for="entry in earnedAchievements"
+        v-for="entry in pinOptions"
         :key="entry.id"
         type="button"
         class="border-line-subtle flex w-full items-center gap-2 rounded-md border px-2.5 py-1.5 text-left text-xs transition-colors"
@@ -46,6 +46,13 @@
   }>();
   const emit = defineEmits<{ update: [ids: string[]] }>();
   const { t } = useI18n({ useScope: 'global' });
+  const pinOptions = computed(() => {
+    const earnedIds = new Set(props.earnedAchievements.map((entry) => entry.id));
+    const missingPins = props.pinnedIds
+      .filter((id) => !earnedIds.has(id))
+      .map((id) => ({ id, name: id, imageLink: undefined }));
+    return [...missingPins, ...props.earnedAchievements];
+  });
   const isPinned = (id: string) => props.pinnedIds.includes(id);
   const togglePin = (id: string) => {
     const next = isPinned(id)

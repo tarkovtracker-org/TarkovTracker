@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   buildPreviewSampleProgress,
   hasSeededPreviewProgress,
@@ -14,6 +14,7 @@ import {
   readPreviewTestDb,
   resetPreviewTestDb,
   setPreviewTestAccountActive,
+  writePreviewTestDb,
 } from '@/utils/previewTestAccount';
 import type { SupabaseClient } from '@supabase/supabase-js';
 const createBaseStub = (): SupabaseClient =>
@@ -146,5 +147,30 @@ describe('previewTestAccount', () => {
     expect(sample.storyChapters.c1?.objectives?.so1?.complete).toBe(true);
     expect(hasSeededPreviewProgress(sample)).toBe(true);
     expect(hasSeededPreviewProgress({ taskCompletions: {} })).toBe(false);
+  });
+  it('falls back to in-memory DB when localStorage throws', () => {
+    const getSpy = vi.spyOn(localStorage, 'getItem').mockImplementation(() => {
+      throw new DOMException('Blocked', 'SecurityError');
+    });
+    const setSpy = vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
+      throw new DOMException('Blocked', 'SecurityError');
+    });
+    const removeSpy = vi.spyOn(localStorage, 'removeItem').mockImplementation(() => {
+      throw new DOMException('Blocked', 'SecurityError');
+    });
+    try {
+      const db = readPreviewTestDb();
+      db.handle = 'in_memory_handle';
+      writePreviewTestDb(db);
+      expect(readPreviewTestDb().handle).toBe('in_memory_handle');
+      resetPreviewTestDb();
+      expect(readPreviewTestDb().handle).toBe(PREVIEW_TEST_HANDLE);
+      setPreviewTestAccountActive(true);
+      expect(isPreviewTestAccountActive()).toBe(false);
+    } finally {
+      getSpy.mockRestore();
+      setSpy.mockRestore();
+      removeSpy.mockRestore();
+    }
   });
 });
