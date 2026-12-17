@@ -1,6 +1,6 @@
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime';
 import { flushPromises } from '@vue/test-utils';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
 import HideoutPage from '@/pages/hideout.vue';
 import type { HideoutStation } from '@/types/tarkov';
@@ -231,6 +231,17 @@ describe('hideout page help tour', () => {
   });
 });
 describe('hideout page station deep links', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  });
+  afterEach(async () => {
+    // Finish deferred scrolling while the test DOM still exists.
+    try {
+      await vi.runOnlyPendingTimersAsync();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
   it('opens the station status tab, reveals and highlights the station, then clears the link', async () => {
     page.statuses['station-8'] = 'locked';
     page.route.query = { module: 'station-8-2', station: 'station-8' };
