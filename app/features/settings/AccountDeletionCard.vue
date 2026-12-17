@@ -1,10 +1,12 @@
 <script setup lang="ts">
   import { writeToClipboard } from '@/composables/useCopyToClipboard';
   import {
+    ACCOUNT_DELETION_FALLBACK_ERROR,
     formatAccountField,
     getCopyAccountIdState,
     getRevealToggle,
     listAuthProviderBadges,
+    resolveAccountDeletionFailure,
   } from '@/features/settings/accountDeletion';
   import {
     recordDeviceDataRemovalOutcome,
@@ -15,6 +17,7 @@
   import { logger } from '@/utils/logger';
   import { refreshSupabaseSession } from '@/utils/supabaseAuth';
   import { isSupabaseSessionChangedError } from '@/utils/supabaseAuthFence';
+  import type { AuthError, Session } from '@supabase/supabase-js';
   defineOptions({
     inheritAttrs: false,
   });
@@ -36,11 +39,6 @@
   const deletionDisabled = computed(() =>
     [!canDelete.value, isDeleting.value, requiresRecentLogin.value].some(Boolean)
   );
-  const deletionErrorKeys = new Map<unknown, string>([
-    ['account_deletion_subscription_active', 'settings.account_data.subscription_active'],
-    ['account_deletion_billing_unavailable', 'settings.account_data.billing_unavailable'],
-    ['account_deletion_recent_login_required', 'settings.account_data.recent_login_required'],
-  ]);
   const clearDeletionConfirmation = (): void => {
     showConfirmationDialog.value = false;
     confirmationOwner.value = null;
@@ -63,10 +61,14 @@
     if (!ownsDeletionSession(owner, revision))
       throw new Error(t('settings.account_data.session_changed'));
   };
-  const assertRefreshedDeletionOwner = (
-    session: NonNullable<Awaited<ReturnType<typeof refreshSupabaseSession>>>,
-    owner: string | null
-  ): void => {
+  type RefreshedSession = NonNullable<Awaited<ReturnType<typeof refreshSupabaseSession>>>;
+  type AccountDeletionResponse = {
+    success?: boolean;
+    cleanupScheduled?: boolean;
+    message?: string;
+  };
+  type AccountDeletionResult = { data: AccountDeletionResponse | null; error: unknown };
+  const assertRefreshedDeletionOwner = (session: RefreshedSession, owner: string | null): void => {
     if (session.user.id !== owner) throw new Error(t('settings.account_data.session_changed'));
   };
   const canResetDeletedSession = (owner: string, revision: number): boolean =>
@@ -132,11 +134,13 @@
     confirmationRevision = accountRevision;
     showConfirmationDialog.value = true;
   };
-  const completeDeletion = (
+  /** Forgets the deleted account on this device before the success dialog opens. */
+  const completeDeletion = async (
     owner: string,
     revision: number,
-    data: { cleanupScheduled?: boolean; message?: string }
-  ): void => {
+    data: AccountDeletionResponse
+  ): Promise<void> => {
+    deviceCleanupFailed.value = !(await forgetAccountOnDevice(owner));
     deletedAccountOwner.value = owner;
     deletedAccountRevision = revision;
     clearDeletionConfirmation();
@@ -162,150 +166,112 @@
       });
     }
   };
-  const deleteAccount = async (openingOwner: string | null, openingRevision: number) => {
-    if (openingOwner !== confirmationOwner.value || openingRevision !== confirmationRevision)
-      return;
-    if (
-      !showConfirmationDialog.value ||
-      !openingOwner ||
-      !ownsDeletionSession(openingOwner, openingRevision)
-    ) {
+  const isCurrentConfirmation = (owner: string | null, revision: number): boolean =>
+    owner === confirmationOwner.value && revision === confirmationRevision;
+  const isDeletionDialogOwner = (owner: string | null, revision: number): boolean =>
+    showConfirmationDialog.value && ownsDeletionSession(owner, revision);
+  /** Settles a stale or unconfirmed request; true when this request may start deleting. */
+  const acceptDeletionRequest = (owner: string | null, revision: number): owner is string => {
+    if (!isCurrentConfirmation(owner, revision)) return false;
+    if (!isDeletionDialogOwner(owner, revision)) {
       clearDeletionConfirmation();
+      return false;
+    }
+    if (canDelete.value) return true;
+    confirmationError.value = true;
+    return false;
+  };
+  const assertStoredDeletionSession = (
+    sessionData: { session: Session | null },
+    sessionError: AuthError | null
+  ): void => {
+    if (sessionError) {
+      logger.error('Session error:', sessionError);
+      throw new Error(`Session error: ${sessionError.message}`);
+    }
+    if (!sessionData.session) {
+      throw new Error('You must be logged in to delete your account.');
+    }
+  };
+  const refreshDeletionSession = async (): Promise<RefreshedSession> => {
+    let refreshedSession: Awaited<ReturnType<typeof refreshSupabaseSession>>;
+    try {
+      refreshedSession = await refreshSupabaseSession($supabase.client);
+    } catch (error) {
+      logger.error('Account deletion session refresh failed:', error);
+      throw new Error('Your session has expired. Please refresh the page and try again.', {
+        cause: error,
+      });
+    }
+    if (!refreshedSession) {
+      throw new Error('Unable to verify your session. Please refresh the page and try again.');
+    }
+    return refreshedSession;
+  };
+  const isDeletionSuccess = (
+    data: AccountDeletionResponse | null
+  ): data is AccountDeletionResponse => Boolean(data?.success);
+  /** The account was deleted, but this browser switched sessions while the request ran. */
+  const deletedAfterSessionChange = (
+    data: AccountDeletionResponse | null,
+    owner: string,
+    revision: number
+  ): data is AccountDeletionResponse =>
+    isDeletionSuccess(data) && !ownsDeletionSession(owner, revision);
+  /** Only a known failure code changes whether a recent sign-in is required. */
+  const rejectDeletion = async (error: unknown): Promise<never> => {
+    logger.error('Edge function error:', error);
+    const failure = await resolveAccountDeletionFailure(error, t);
+    if (failure.requiresRecentLogin !== undefined) {
+      requiresRecentLogin.value = failure.requiresRecentLogin;
+    }
+    throw new Error(failure.message);
+  };
+  const settleDeletionResult = async (
+    { data, error }: AccountDeletionResult,
+    owner: string,
+    revision: number
+  ): Promise<void> => {
+    if (deletedAfterSessionChange(data, owner, revision)) {
+      return completeDeletion(owner, revision, data);
+    }
+    assertDeletionSession(owner, revision);
+    if (error) return rejectDeletion(error);
+    if (!isDeletionSuccess(data)) throw new Error('Failed to delete account.');
+    return completeDeletion(owner, revision, data);
+  };
+  /** Each await is followed by a session check before the next request starts. */
+  const requestAccountDeletion = async (owner: string, revision: number): Promise<void> => {
+    assertDeletionSession(owner, revision);
+    const { data: sessionData, error: sessionError } = await $supabase.client.auth.getSession();
+    assertDeletionSession(owner, revision);
+    assertStoredDeletionSession(sessionData, sessionError);
+    const refreshedSession = await refreshDeletionSession();
+    assertDeletionSession(owner, revision);
+    assertRefreshedDeletionOwner(refreshedSession, owner);
+    const result = await $supabase.client.functions.invoke('account-delete', {
+      headers: { Authorization: `Bearer ${refreshedSession.access_token}` },
+      body: { action: 'delete_account' },
+    });
+    await settleDeletionResult(result, owner, revision);
+  };
+  const handleDeletionFailure = (error: unknown, owner: string, revision: number): void => {
+    logger.error('Account deletion error:', error);
+    if (!ownsDeletionSession(owner, revision)) {
+      clearDeletionConfirmation();
+      toast.add({ title: t('settings.account_data.session_changed'), color: 'warning' });
       return;
     }
-    if (!canDelete.value) {
-      confirmationError.value = true;
-      return;
-    }
+    deleteError.value = (error as Error).message || ACCOUNT_DELETION_FALLBACK_ERROR;
+  };
+  const deleteAccount = async (openingOwner: string | null, openingRevision: number) => {
+    if (!acceptDeletionRequest(openingOwner, openingRevision)) return;
     isDeleting.value = true;
     deleteError.value = '';
-    const requestedOwner = openingOwner;
-    const requestedRevision = openingRevision;
     try {
-      assertDeletionSession(requestedOwner, requestedRevision);
-      const { data: sessionData, error: sessionError } = await $supabase.client.auth.getSession();
-      assertDeletionSession(requestedOwner, requestedRevision);
-      if (sessionError) {
-        logger.error('Session error:', sessionError);
-        throw new Error(`Session error: ${sessionError.message}`);
-      }
-      if (!sessionData.session) {
-        throw new Error('You must be logged in to delete your account.');
-      }
-      let refreshedSession: Awaited<ReturnType<typeof refreshSupabaseSession>>;
-      try {
-        refreshedSession = await refreshSupabaseSession($supabase.client);
-      } catch (error) {
-        logger.error('Account deletion session refresh failed:', error);
-        throw new Error('Your session has expired. Please refresh the page and try again.', {
-          cause: error,
-        });
-      }
-      if (!refreshedSession) {
-        throw new Error('Unable to verify your session. Please refresh the page and try again.');
-      }
-      assertDeletionSession(requestedOwner, requestedRevision);
-      assertRefreshedDeletionOwner(refreshedSession, requestedOwner);
-      const { data, error } = await $supabase.client.functions.invoke('account-delete', {
-        headers: { Authorization: `Bearer ${refreshedSession.access_token}` },
-        body: { action: 'delete_account' },
-      });
-      if (data?.success && !ownsDeletionSession(requestedOwner, requestedRevision)) {
-        deviceCleanupFailed.value = !(await forgetAccountOnDevice(requestedOwner));
-        completeDeletion(requestedOwner, requestedRevision, data);
-        return;
-      }
-      assertDeletionSession(requestedOwner, requestedRevision);
-      if (error) {
-        logger.error('Edge function error:', error);
-        let errorMessage = 'Failed to delete account. Please try again.';
-        const applyBodyError = (body: unknown) => {
-          if (!body) return false;
-          if (typeof body === 'string' && body.trim()) {
-            errorMessage = body;
-            return true;
-          }
-          if (typeof body === 'object' && 'error' in body) {
-            const bodyError = (body as { error?: unknown }).error;
-            const translationKey = deletionErrorKeys.get(bodyError);
-            if (translationKey) {
-              requiresRecentLogin.value = bodyError === 'account_deletion_recent_login_required';
-              errorMessage = t(translationKey);
-              return true;
-            }
-            if (bodyError) {
-              errorMessage = String(bodyError);
-              return true;
-            }
-          }
-          return false;
-        };
-        const getErrorContext = (err: unknown): unknown => {
-          if (err && typeof err === 'object' && 'context' in err) {
-            return (err as { context?: unknown }).context;
-          }
-          return undefined;
-        };
-        const getErrorMessage = (err: unknown): string | undefined => {
-          if (err && typeof err === 'object' && 'message' in err) {
-            const message = (err as { message?: unknown }).message;
-            return typeof message === 'string' ? message : undefined;
-          }
-          return undefined;
-        };
-        const context = getErrorContext(error);
-        if (context instanceof Response) {
-          try {
-            const body = await context.clone().json();
-            applyBodyError(body);
-          } catch (parseError) {
-            try {
-              const text = await context.clone().text();
-              applyBodyError(text);
-            } catch (textError) {
-              logger.warn('Failed to parse account deletion error response', {
-                parseError,
-                textError,
-              });
-            }
-          }
-        } else if ((context as { body?: { error?: string } }).body?.error) {
-          errorMessage = (context as { body?: { error?: string } }).body?.error || errorMessage;
-        }
-        if (
-          errorMessage === 'Failed to delete account. Please try again.' &&
-          getErrorMessage(error)
-        ) {
-          errorMessage = getErrorMessage(error) || errorMessage;
-        } else if (
-          typeof error === 'string' &&
-          errorMessage === 'Failed to delete account. Please try again.'
-        ) {
-          errorMessage = error;
-        }
-        if (errorMessage.includes('Too many deletion requests')) {
-          const match = errorMessage.match(/wait (\d+) seconds/);
-          if (match) {
-            errorMessage = `Rate limit exceeded. Please wait ${match[1]} seconds before trying again.`;
-          }
-        }
-        throw new Error(errorMessage);
-      }
-      if (data?.success) {
-        deviceCleanupFailed.value = !(await forgetAccountOnDevice(requestedOwner));
-        completeDeletion(requestedOwner, requestedRevision, data);
-      } else {
-        throw new Error('Failed to delete account.');
-      }
+      await requestAccountDeletion(openingOwner, openingRevision);
     } catch (error) {
-      logger.error('Account deletion error:', error);
-      if (!ownsDeletionSession(requestedOwner, requestedRevision)) {
-        clearDeletionConfirmation();
-        toast.add({ title: t('settings.account_data.session_changed'), color: 'warning' });
-      } else {
-        deleteError.value =
-          (error as Error).message || 'Failed to delete account. Please try again.';
-      }
+      handleDeletionFailure(error, openingOwner, openingRevision);
     } finally {
       isDeleting.value = false;
     }

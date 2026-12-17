@@ -1,4 +1,101 @@
-// Pure parts of AccountDeletionCard: account field masking and sign-in provider badges.
+import { logger } from '@/utils/logger';
+// Pure parts of AccountDeletionCard: deletion failure messages, account field masking, and
+// sign-in provider badges. Session fencing, dialogs, and toasts stay in the component.
+type Translate = (key: string) => string;
+/** Shown when a failed account deletion carries no usable detail. */
+export const ACCOUNT_DELETION_FALLBACK_ERROR = 'Failed to delete account. Please try again.';
+const RECENT_LOGIN_REQUIRED = 'account_deletion_recent_login_required';
+const DELETION_ERROR_KEYS = new Map<unknown, string>([
+  ['account_deletion_subscription_active', 'settings.account_data.subscription_active'],
+  ['account_deletion_billing_unavailable', 'settings.account_data.billing_unavailable'],
+  [RECENT_LOGIN_REQUIRED, 'settings.account_data.recent_login_required'],
+]);
+const RATE_LIMIT_MARKER = 'Too many deletion requests';
+const RATE_LIMIT_WAIT = /wait (\d+) seconds/;
+export interface AccountDeletionFailure {
+  message: string;
+  /** Set only when the server named a known deletion failure code. */
+  requiresRecentLogin?: boolean;
+}
+type ResolvedFailure = AccountDeletionFailure | null;
+type ContextWithBody = { body?: { error?: string } };
+const readProperty = (value: unknown, key: string): unknown =>
+  value && typeof value === 'object' && key in value
+    ? (value as Record<string, unknown>)[key]
+    : undefined;
+const resolveBodyError = (bodyError: unknown, translate: Translate): ResolvedFailure => {
+  const translationKey = DELETION_ERROR_KEYS.get(bodyError);
+  if (translationKey) {
+    return {
+      message: translate(translationKey),
+      requiresRecentLogin: bodyError === RECENT_LOGIN_REQUIRED,
+    };
+  }
+  return bodyError ? { message: String(bodyError) } : null;
+};
+const resolveTextBody = (text: string): ResolvedFailure => (text.trim() ? { message: text } : null);
+const resolveBody = (body: unknown, translate: Translate): ResolvedFailure =>
+  typeof body === 'string'
+    ? resolveTextBody(body)
+    : resolveBodyError(readProperty(body, 'error'), translate);
+const resolveResponseText = async (
+  response: Response,
+  parseError: unknown
+): Promise<ResolvedFailure> => {
+  try {
+    return resolveTextBody(await response.clone().text());
+  } catch (textError) {
+    logger.warn('Failed to parse account deletion error response', { parseError, textError });
+    return null;
+  }
+};
+/** A JSON body that cannot be parsed or interpreted falls back to the raw text body. */
+const resolveResponseFailure = async (
+  response: Response,
+  translate: Translate
+): Promise<ResolvedFailure> => {
+  try {
+    return resolveBody(await response.clone().json(), translate);
+  } catch (parseError) {
+    return resolveResponseText(response, parseError);
+  }
+};
+const resolveContextFailure = async (
+  context: unknown,
+  translate: Translate
+): Promise<ResolvedFailure> => {
+  if (context instanceof Response) return resolveResponseFailure(context, translate);
+  // Reading `body` of a missing context throws; the deletion flow shows that TypeError's message.
+  const bodyError = (context as ContextWithBody).body?.error;
+  return bodyError ? { message: bodyError } : null;
+};
+const withErrorMessage = (errorMessage: string, error: unknown): string => {
+  if (errorMessage !== ACCOUNT_DELETION_FALLBACK_ERROR) return errorMessage;
+  const message = readProperty(error, 'message');
+  return (typeof message === 'string' && message) || errorMessage;
+};
+const rewriteRateLimitMessage = (errorMessage: string): string => {
+  if (!errorMessage.includes(RATE_LIMIT_MARKER)) return errorMessage;
+  const match = errorMessage.match(RATE_LIMIT_WAIT);
+  return match
+    ? `Rate limit exceeded. Please wait ${match[1]} seconds before trying again.`
+    : errorMessage;
+};
+/**
+ * Explains a failed `account-delete` invocation from its HTTP response body, then a context
+ * body, then the error message, and finally the generic fallback.
+ */
+export const resolveAccountDeletionFailure = async (
+  error: unknown,
+  translate: Translate
+): Promise<AccountDeletionFailure> => {
+  const resolved = await resolveContextFailure(readProperty(error, 'context'), translate);
+  const errorMessage = withErrorMessage(
+    resolved?.message ?? ACCOUNT_DELETION_FALLBACK_ERROR,
+    error
+  );
+  return { ...resolved, message: rewriteRateLimitMessage(errorMessage) };
+};
 export type MaskedAccountField = 'username' | 'email' | 'accountId';
 const MASK = '***';
 const maskEmail = (email: string): string => {
