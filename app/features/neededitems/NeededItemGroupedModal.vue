@@ -16,7 +16,7 @@
         <div class="border-line flex items-center gap-4 border-b p-4">
           <div class="bg-surface-800 relative h-16 w-16 shrink-0 overflow-hidden rounded">
             <GameItem
-              :src="itemInfo.image512pxLink || itemInfo.iconLink"
+              :src="itemImageSrc"
               :item-id="itemInfo.id"
               :item-name="itemInfo.name"
               :wiki-link="itemInfo.wikiLink"
@@ -33,7 +33,7 @@
             <h3 class="text-lg font-semibold">{{ itemInfo.name }}</h3>
             <div class="text-surface-400 text-sm">
               {{ $t('needed_items.total') }}
-              <span :class="isComplete ? 'text-success-400' : 'text-primary-400'" class="font-bold">
+              <span :class="totalClass" class="font-bold">
                 {{ formatNumber(totals.current) }}/{{ formatNumber(totals.needed) }}
               </span>
             </div>
@@ -79,64 +79,46 @@
               {{ $t('common.tasks') }} ({{ taskObjectivesList.length }})
             </h4>
             <div class="space-y-2">
-              <div
+              <NeededItemGroupedNeedRow
                 v-for="obj in sortedTaskObjectives"
                 :key="obj.id"
-                class="bg-surface-800 flex items-center justify-between gap-3 rounded-lg p-3"
+                :to="{ path: '/tasks', query: { task: obj.taskId } }"
+                :label="getTaskName(obj.taskId)"
+                :image-src="getTraderImage(obj)"
+                :image-alt="getTraderName(obj)"
+                image-class="h-6 w-6 shrink-0 rounded-full"
+                :found-in-raid="obj.foundInRaid"
+                :current-count="handoverCount(obj)"
+                :needed-count="neededCountOf(obj)"
+                :disabled="isTaskObjectiveDisabled(obj)"
+                :decrease-label="
+                  t('needed_items.aria.decrease_objective_count', {
+                    task_name: getTaskName(obj.taskId),
+                  })
+                "
+                :increase-label="
+                  t('needed_items.aria.increase_objective_count', {
+                    task_name: getTaskName(obj.taskId),
+                  })
+                "
+                @decrease="mutate(() => progress.decrease(obj))"
+                @increase="mutate(() => progress.increase(obj))"
+                @toggle="mutate(() => progress.toggle(obj))"
+                @set-count="(count) => mutate(() => progress.setCount(obj, count))"
               >
-                <div class="flex min-w-0 flex-1 items-center gap-2">
-                  <router-link
-                    :to="{ path: '/tasks', query: { task: obj.taskId } }"
-                    class="flex min-w-0 items-center gap-2 no-underline"
-                  >
-                    <img
-                      v-if="taskLookup[obj.taskId]?.trader?.imageLink"
-                      :src="taskLookup[obj.taskId]?.trader?.imageLink"
-                      :alt="taskLookup[obj.taskId]?.trader?.name"
-                      class="h-6 w-6 shrink-0 rounded-full"
-                    />
-                    <span class="text-link hover:text-link-hover truncate text-sm font-medium">
-                      {{ getTaskName(obj.taskId) }}
-                    </span>
-                  </router-link>
+                <template #details>
                   <UBadge v-if="isKappa(obj)" color="kappa" size="xs">
                     {{ $t('common.kappa') }}
                   </UBadge>
-                </div>
-                <div class="flex shrink-0 items-center gap-2">
+                </template>
+                <template #extras>
                   <AcceptedItemsPopover
                     v-if="acceptedItemsFor(obj).length > 1"
                     :items="acceptedItemsFor(obj)"
                     trigger-class="bg-surface-700/60 text-surface-200 px-1.5 py-0.5 text-[10px] font-semibold ring-1 ring-white/10"
                   />
-                  <span
-                    class="text-xs"
-                    :class="obj.foundInRaid ? 'text-warning-400' : 'text-surface-400'"
-                  >
-                    {{ obj.foundInRaid ? $t('common.fir') : $t('needed_items.non') }}
-                  </span>
-                  <ItemCountControls
-                    size="sm"
-                    :current-count="handoverCount(obj)"
-                    :needed-count="neededCountOf(obj)"
-                    :disabled="isTaskObjectiveDisabled(obj)"
-                    :decrease-label="
-                      t('needed_items.aria.decrease_objective_count', {
-                        task_name: getTaskName(obj.taskId),
-                      })
-                    "
-                    :increase-label="
-                      t('needed_items.aria.increase_objective_count', {
-                        task_name: getTaskName(obj.taskId),
-                      })
-                    "
-                    @decrease="mutate(() => progress.decrease(obj))"
-                    @increase="mutate(() => progress.increase(obj))"
-                    @toggle="mutate(() => progress.toggle(obj))"
-                    @set-count="(count) => mutate(() => progress.setCount(obj, count))"
-                  />
-                </div>
-              </div>
+                </template>
+              </NeededItemGroupedNeedRow>
             </div>
           </div>
           <div v-if="sortedHideoutModules.length > 0">
@@ -147,62 +129,42 @@
               {{ $t('common.hideout') }} ({{ hideoutModulesList.length }})
             </h4>
             <div class="space-y-2">
-              <div
+              <NeededItemGroupedNeedRow
                 v-for="mod in sortedHideoutModules"
                 :key="mod.id"
-                class="bg-surface-800 flex items-center justify-between gap-3 rounded-lg p-3"
+                :to="{
+                  path: '/hideout',
+                  query: { station: mod.hideoutModule.stationId, module: mod.hideoutModule.id },
+                }"
+                :label="getStationName(mod)"
+                :image-src="getStationImage(mod)"
+                :image-alt="getStationName(mod)"
+                image-class="h-6 w-6 shrink-0"
+                :found-in-raid="mod.foundInRaid"
+                :current-count="progress.storedCountOf(mod)"
+                :needed-count="neededCountOf(mod)"
+                :disabled="!isTargetGameModeActive"
+                :decrease-label="
+                  t('needed_items.aria.decrease_hideout_count', {
+                    station_name: getStationName(mod),
+                  })
+                "
+                :increase-label="
+                  t('needed_items.aria.increase_hideout_count', {
+                    station_name: getStationName(mod),
+                  })
+                "
+                @decrease="mutate(() => progress.decrease(mod))"
+                @increase="mutate(() => progress.increase(mod))"
+                @toggle="mutate(() => progress.toggle(mod))"
+                @set-count="(count) => mutate(() => progress.setCount(mod, count))"
               >
-                <div class="flex min-w-0 flex-1 items-center gap-2">
-                  <router-link
-                    :to="{
-                      path: '/hideout',
-                      query: { station: mod.hideoutModule.stationId, module: mod.hideoutModule.id },
-                    }"
-                    class="flex min-w-0 items-center gap-2 no-underline"
-                  >
-                    <img
-                      v-if="getStation(mod)?.imageLink"
-                      :src="getStation(mod)?.imageLink"
-                      :alt="getStationName(mod)"
-                      class="h-6 w-6 shrink-0"
-                    />
-                    <span class="text-link hover:text-link-hover truncate text-sm font-medium">
-                      {{ getStationName(mod) }}
-                    </span>
-                  </router-link>
+                <template #details>
                   <span class="text-surface-400 text-xs">
                     {{ $t('common.lvl_level', { level: mod.hideoutModule.level }) }}
                   </span>
-                </div>
-                <div class="flex shrink-0 items-center gap-2">
-                  <span
-                    class="text-xs"
-                    :class="mod.foundInRaid ? 'text-warning-400' : 'text-surface-400'"
-                  >
-                    {{ mod.foundInRaid ? $t('common.fir') : $t('needed_items.non') }}
-                  </span>
-                  <ItemCountControls
-                    size="sm"
-                    :current-count="progress.storedCountOf(mod)"
-                    :needed-count="neededCountOf(mod)"
-                    :disabled="!isTargetGameModeActive"
-                    :decrease-label="
-                      t('needed_items.aria.decrease_hideout_count', {
-                        station_name: getStationName(mod),
-                      })
-                    "
-                    :increase-label="
-                      t('needed_items.aria.increase_hideout_count', {
-                        station_name: getStationName(mod),
-                      })
-                    "
-                    @decrease="mutate(() => progress.decrease(mod))"
-                    @increase="mutate(() => progress.increase(mod))"
-                    @toggle="mutate(() => progress.toggle(mod))"
-                    @set-count="(count) => mutate(() => progress.setCount(mod, count))"
-                  />
-                </div>
-              </div>
+                </template>
+              </NeededItemGroupedNeedRow>
             </div>
           </div>
         </div>
@@ -211,8 +173,8 @@
   </UModal>
 </template>
 <script setup lang="ts">
-  import ItemCountControls from '@/features/neededitems/ItemCountControls.vue';
   import NeededItemGroupedInputControls from '@/features/neededitems/NeededItemGroupedInputControls.vue';
+  import NeededItemGroupedNeedRow from '@/features/neededitems/NeededItemGroupedNeedRow.vue';
   import {
     neededCountOf,
     useNeededItemProgress,
@@ -286,6 +248,10 @@
     taskLookup.value[taskId]?.name || t('needed_items.unknown_task');
   const getStationName = (mod: NeededItemHideoutModule) =>
     getStation(mod)?.name || t('needed_items.unknown_station');
+  const getStationImage = (mod: NeededItemHideoutModule) => getStation(mod)?.imageLink;
+  const getTrader = (obj: NeededItemTaskObjective) => taskLookup.value[obj.taskId]?.trader;
+  const getTraderImage = (obj: NeededItemTaskObjective) => getTrader(obj)?.imageLink;
+  const getTraderName = (obj: NeededItemTaskObjective) => getTrader(obj)?.name;
   const taskLookup = computed(() => {
     const lookup: Record<string, ReturnType<typeof getTask>> = {};
     for (const obj of taskObjectivesList.value) {
@@ -361,6 +327,8 @@
     () => isTargetGameModeActive.value && (firInput.value > 0 || nonFirInput.value > 0)
   );
   const isComplete = computed(() => totals.value.current >= totals.value.needed);
+  const totalClass = computed(() => (isComplete.value ? 'text-success-400' : 'text-primary-400'));
+  const itemImageSrc = computed(() => props.itemInfo.image512pxLink || props.itemInfo.iconLink);
   const handleSmartFill = () => {
     if (!canMutateTargetGameMode()) return;
     try {
