@@ -162,18 +162,17 @@ async function serveSnapshot(
     return fallbackSnapshot(cached, scope);
   }
 }
-export async function readNeutralCatalog<T>(
-  event: H3Event,
+async function readDevNeutralCatalog<T>(
   dataset: CatalogDataset,
   mode: ReturnType<typeof validateGameMode>
 ): Promise<{ data: T; release: string | null }> {
-  const store = getPrecomputedStore(event);
-  if (import.meta.dev && !store) {
-    const { devCatalog } = await import('@/server/utils/devCatalog');
-    const payload = await devCatalog(dataset, mode, 'en');
-    return { data: payload.data as T, release: 'development' };
-  }
-  const response = await serveSnapshot(event, store, dataset + '/' + mode, false);
+  const { devCatalog } = await import('@/server/utils/devCatalog');
+  const payload = await devCatalog(dataset, mode, 'en');
+  return { data: payload.data as T, release: 'development' };
+}
+async function readSnapshotCatalogData<T>(
+  response: Response
+): Promise<{ data: T; release: string | null }> {
   try {
     const payload = (await response.json()) as { data?: T } | null;
     if (!payload?.data) throw new Error('Missing catalog data');
@@ -181,6 +180,16 @@ export async function readNeutralCatalog<T>(
   } catch {
     throw createError({ statusCode: 503, statusMessage: 'Catalog snapshot unavailable' });
   }
+}
+export async function readNeutralCatalog<T>(
+  event: H3Event,
+  dataset: CatalogDataset,
+  mode: ReturnType<typeof validateGameMode>
+): Promise<{ data: T; release: string | null }> {
+  const store = getPrecomputedStore(event);
+  if (import.meta.dev && !store) return readDevNeutralCatalog<T>(dataset, mode);
+  const response = await serveSnapshot(event, store, dataset + '/' + mode, false);
+  return readSnapshotCatalogData<T>(response);
 }
 export function catalogHandler(dataset: CatalogDataset | 'strings') {
   return defineEventHandler(async (event) => {
