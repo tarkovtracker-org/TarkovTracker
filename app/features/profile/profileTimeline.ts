@@ -48,7 +48,7 @@ const taskStatusTimestamp = (completion: RawTaskCompletion): number | null => {
   if (!completion || typeof completion === 'boolean') return null;
   return normalizeTimestamp(completion.timestamp);
 };
-/** A failed flag wins over a completed one, as on the task cards. */
+/** Failed takes precedence over completed, the rule documented in `@/utils/taskStatus`. */
 const taskOutcome = (completion: RawTaskCompletion): TaskOutcome | null => {
   const flags = getCompletionFlags(completion);
   if (flags.failed) return 'failed';
