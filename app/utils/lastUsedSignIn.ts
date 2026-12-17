@@ -1,9 +1,8 @@
 import { STORAGE_KEYS } from '@/utils/storageKeys';
 import type { OAuthProvider } from '@/composables/useOAuthLogin';
+const PROVIDERS: readonly OAuthProvider[] = ['discord', 'github', 'google', 'twitch'];
 const parseProvider = (value: string | null): OAuthProvider | null =>
-  value === 'discord' || value === 'github' || value === 'google' || value === 'twitch'
-    ? value
-    : null;
+  PROVIDERS.find((provider) => provider === value) ?? null;
 /** This browser hint is optional; storage failures must not interfere with OAuth. */
 export function readLastUsedSignIn(): OAuthProvider | null {
   try {
