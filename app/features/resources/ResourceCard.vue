@@ -46,6 +46,7 @@
       <UButton
         v-if="primaryButton"
         v-bind="primaryButton"
+        :aria-describedby="moderationNoticeId"
         size="sm"
         color="primary"
         variant="solid"
@@ -76,6 +77,13 @@
         />
       </UDropdownMenu>
     </div>
+    <p
+      v-if="moderationNoticeId"
+      :id="moderationNoticeId"
+      class="border-line text-surface-300 mt-4 border-t pt-3 text-sm leading-relaxed"
+    >
+      {{ t('page.resources.independent_moderation_notice') }}
+    </p>
   </article>
 </template>
 <script setup lang="ts">
@@ -96,6 +104,11 @@
     {
       showCategoryBadge: false,
     }
+  );
+  const moderationNoticeId = computed(() =>
+    props.resource.hasIndependentModeration
+      ? `resource-disclaimer-${props.resource.slug}`
+      : undefined
   );
   const fallbackIcon = computed(() => props.resource.icon ?? 'i-mdi-bookmark');
   const name = computed(() =>
