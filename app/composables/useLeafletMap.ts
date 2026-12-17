@@ -1,10 +1,20 @@
 import { useDebounceFn } from '@vueuse/core';
+import {
+  applyFloorVisibility,
+  fetchSvgContent,
+  getMapSvgName,
+  getMapSvgSources,
+  getWheelAction,
+  getWheelFloor,
+  getWheelZoom,
+  isBottomOverlayFloor,
+  parseSvgContent,
+  resolveInitialFloor,
+} from '@/features/maps/utils/mapSvgFloors';
 import { logger } from '@/utils/logger';
 import {
   getLeafletBounds,
   getLeafletMapOptions,
-  getMapSvgCdnUrl,
-  getMapSvgFallbackUrl,
   getSvgOverlayBounds,
   isValidMapSvgConfig,
   isValidMapTileConfig,
@@ -86,7 +96,6 @@ interface MapLayerLoadToken {
   id: number;
   signal: AbortSignal;
 }
-const svgCache = new Map<string, string>();
 function createTileOverlay(
   library: typeof import('leaflet'),
   config: MapTileConfig,
@@ -131,95 +140,6 @@ function isTileInViewport(tile: HTMLImageElement, viewport: DOMRect): boolean {
     Math.min(bounds.right, viewport.right) > Math.max(bounds.left, viewport.left) &&
     Math.min(bounds.bottom, viewport.bottom) > Math.max(bounds.top, viewport.top)
   );
-}
-function resolveInitialFloor(
-  svgConfig?: MapSvgConfig,
-  tileConfig?: MapTileConfig,
-  preferredFloor?: string
-): string {
-  if (svgConfig) {
-    return (
-      preferredFloor ||
-      svgConfig.defaultFloor ||
-      svgConfig.floors[svgConfig.floors.length - 1] ||
-      ''
-    );
-  }
-  if (tileConfig) {
-    return (
-      preferredFloor ||
-      tileConfig.defaultFloor ||
-      tileConfig.floors?.[tileConfig.floors.length - 1] ||
-      ''
-    );
-  }
-  return '';
-}
-function isAbortError(error: unknown): boolean {
-  return (
-    (error instanceof DOMException && error.name === 'AbortError') ||
-    (typeof error === 'object' &&
-      error !== null &&
-      'name' in error &&
-      (error as { name?: string }).name === 'AbortError')
-  );
-}
-async function fetchSvgContent(
-  primaryUrl: string,
-  fallbackUrls: string[] = [],
-  signal?: AbortSignal
-): Promise<string | null> {
-  if (signal?.aborted) return null;
-  // Check cache first
-  if (svgCache.has(primaryUrl)) {
-    return svgCache.get(primaryUrl)!;
-  }
-  try {
-    const response = await fetch(primaryUrl, { signal });
-    if (response.ok) {
-      const content = await response.text();
-      svgCache.set(primaryUrl, content);
-      return content;
-    }
-  } catch (e) {
-    if (isAbortError(e) || signal?.aborted) return null;
-    logger.warn(`Failed to fetch SVG from primary URL: ${primaryUrl}`, e);
-  }
-  // Try fallbacks in order
-  for (const fallbackUrl of fallbackUrls) {
-    if (signal?.aborted) return null;
-    if (!fallbackUrl) continue;
-    if (svgCache.has(fallbackUrl)) {
-      return svgCache.get(fallbackUrl)!;
-    }
-    try {
-      const response = await fetch(fallbackUrl, { signal });
-      if (response.ok) {
-        const content = await response.text();
-        svgCache.set(fallbackUrl, content);
-        svgCache.set(primaryUrl, content); // Cache under primary URL too
-        return content;
-      }
-    } catch (e) {
-      if (isAbortError(e) || signal?.aborted) return null;
-      logger.warn(`Failed to fetch SVG from fallback URL: ${fallbackUrl}`, e);
-    }
-  }
-  return null;
-}
-/**
- * Parses SVG content string to SVG element.
- */
-function parseSvgContent(content: string): SVGElement | null {
-  const parser = new DOMParser();
-  const doc = parser.parseFromString(content, 'image/svg+xml');
-  // Check for parse errors
-  const parseError = doc.querySelector('parsererror');
-  if (parseError) {
-    logger.error('SVG parse error:', parseError.textContent);
-    return null;
-  }
-  return doc.documentElement as unknown as SVGElement;
 }
 export interface MapViewState {
   center: [number, number];
@@ -307,39 +227,23 @@ export function useLeafletMap(options: UseLeafletMapOptions): UseLeafletMapRetur
     return initialView ?? null;
   };
   // Map event handlers
-  const onWheel = (e: WheelEvent) => {
-    if (!mapInstance.value) return;
-    // Shift + Scroll: Zoom
-    if (e.shiftKey) {
-      e.preventDefault();
-      const options = mapInstance.value.options;
-      const zoomDelta = options?.zoomDelta ?? 1;
-      const zoomSnap = options?.zoomSnap ?? 1;
-      const delta = e.deltaY > 0 ? -zoomDelta : zoomDelta;
-      let newZoom = mapInstance.value.getZoom() + delta;
-      if (zoomSnap > 0) {
-        newZoom = Math.round(newZoom / zoomSnap) * zoomSnap;
-      }
-      const zoomTarget = mapInstance.value.mouseEventToLatLng(e);
-      mapInstance.value.setZoomAround(zoomTarget, newZoom);
-    }
-    // Ctrl + Scroll: Cycle Floors
-    else if (e.ctrlKey && hasMultipleFloors.value) {
-      e.preventDefault();
-      const currentIndex = floors.value.indexOf(selectedFloor.value);
-      if (currentIndex === -1) return;
-      // Scroll UP (negative delta) -> Go UP a floor (next index)
-      // Scroll DOWN (positive delta) -> Go DOWN a floor (previous index)
-      // Assuming floors are ordered lowest to highest in array
-      const direction = e.deltaY < 0 ? 1 : -1;
-      const nextIndex = currentIndex + direction;
-      if (nextIndex >= 0 && nextIndex < floors.value.length) {
-        const nextFloor = floors.value[nextIndex];
-        if (nextFloor !== undefined) {
-          setFloor(nextFloor);
-        }
-      }
-    }
+  const zoomWithWheel = (instance: L.Map, event: WheelEvent) => {
+    event.preventDefault();
+    const zoom = getWheelZoom(instance.getZoom(), event.deltaY, instance.options);
+    instance.setZoomAround(instance.mouseEventToLatLng(event), zoom);
+  };
+  const changeFloorWithWheel = (event: WheelEvent) => {
+    event.preventDefault();
+    const nextFloor = getWheelFloor(floors.value, selectedFloor.value, event.deltaY);
+    if (nextFloor !== undefined) setFloor(nextFloor);
+  };
+  /** Shift + scroll zooms around the cursor; Ctrl + scroll cycles floors. */
+  const onWheel = (event: WheelEvent) => {
+    const instance = mapInstance.value;
+    if (!instance) return;
+    const action = getWheelAction(event, hasMultipleFloors.value);
+    if (action === 'zoom') zoomWithWheel(instance, event);
+    else if (action === 'floor') changeFloorWithWheel(event);
   };
   // Idle detection timer
   let idleTimer: ReturnType<typeof setTimeout> | null = null;
@@ -487,6 +391,58 @@ export function useLeafletMap(options: UseLeafletMapOptions): UseLeafletMapRetur
       }
     }, idleTimeout);
   }
+  /** Fetch and parse the drawing; null when the load was superseded or the drawing is unusable. */
+  async function fetchSvgDrawing(
+    svgConfig: MapSvgConfig,
+    initToken?: number,
+    loadToken?: MapLayerLoadToken
+  ): Promise<SVGElement | null> {
+    const mapName = getMapSvgName(svgConfig.file, map.value);
+    const sources = getMapSvgSources(svgConfig, mapName, selectedFloor.value);
+    const svgContent = await fetchSvgContent(sources, loadToken?.signal);
+    if (!isLayerLoadOperationActive(initToken, loadToken)) return null;
+    if (!svgContent) {
+      logger.error(`Failed to load SVG for map: ${mapName}`);
+      return null;
+    }
+    return parseSvgContent(svgContent);
+  }
+  function removeTileLayer(instance: L.Map): void {
+    if (!tileLayer.value) return;
+    instance.removeLayer(tileLayer.value);
+    // Leaflet unregisters its map listeners on the layer's remove event.
+    tileLayer.value.off();
+    tileLayer.value = null;
+  }
+  /** Take the tiles and the current drawing off the map; the drawing stays referenced until replaced. */
+  function clearBackgroundLayers(): void {
+    const instance = mapInstance.value;
+    if (!instance) return;
+    removeTileLayer(instance);
+    if (svgLayer.value) instance.removeLayer(svgLayer.value);
+  }
+  function showSvgLayer(nextSvgLayer: L.SVGOverlay, svgElement: SVGElement): void {
+    svgLayer.value = nextSvgLayer;
+    if (!mapInstance.value) return;
+    nextSvgLayer.addTo(mapInstance.value);
+    // Apply floor visibility if there are multiple floors in a single SVG
+    if (floors.value.length > 1) updateFloorVisibility(svgElement);
+  }
+  /** Replace the background with the new drawing unless a newer load took over meanwhile. */
+  function attachSvgDrawing(
+    L: typeof import('leaflet'),
+    drawing: { config: MapSvgConfig; element: SVGElement },
+    isActive: () => boolean
+  ): void {
+    if (!isActive()) return;
+    clearBackgroundLayers();
+    if (!isActive()) return;
+    // Create new SVG overlay using svgBounds if available
+    const bounds = getSvgOverlayBounds(drawing.config);
+    const nextSvgLayer = L.svgOverlay(drawing.element, bounds, { pane: 'mapBackground' });
+    if (!isActive()) return;
+    showSvgLayer(nextSvgLayer, drawing.element);
+  }
   /**
    * Loads SVG overlay for a standard map (single SVG file).
    */
@@ -495,49 +451,12 @@ export function useLeafletMap(options: UseLeafletMapOptions): UseLeafletMapRetur
     initToken?: number,
     loadToken?: MapLayerLoadToken
   ): Promise<void> {
-    if (!isLayerLoadOperationActive(initToken, loadToken)) return;
-    const svgConfig = map.value?.svg;
-    if (!isValidMapSvgConfig(svgConfig)) return;
-    const floor = selectedFloor.value || svgConfig.defaultFloor;
-    const fileBase = svgConfig.file.replace(/\.svg$/i, '');
-    const mapName = fileBase || map.value?.normalizedName || map.value?.name || '';
-    const baseUrl = `https://assets.tarkov.dev/maps/svg/${svgConfig.file}`;
-    const perFloorUrl = getMapSvgCdnUrl(mapName, floor);
-    const fallbackUrl = getMapSvgFallbackUrl(svgConfig.file);
-    const hasMultipleFloors = svgConfig.floors.length > 1;
-    const primaryUrl = baseUrl;
-    const fallbackUrls = hasMultipleFloors ? [fallbackUrl] : [perFloorUrl, fallbackUrl];
-    const svgContent = await fetchSvgContent(primaryUrl, fallbackUrls, loadToken?.signal);
-    if (!isLayerLoadOperationActive(initToken, loadToken)) return;
-    if (!svgContent) {
-      logger.error(`Failed to load SVG for map: ${mapName}`);
-      return;
-    }
-    const svgElement = parseSvgContent(svgContent);
-    if (!svgElement) return;
-    if (!isLayerLoadOperationActive(initToken, loadToken)) return;
-    if (tileLayer.value && mapInstance.value) {
-      mapInstance.value.removeLayer(tileLayer.value);
-      tileLayer.value.off();
-      tileLayer.value = null;
-    }
-    // Remove existing SVG layer
-    if (svgLayer.value && mapInstance.value) {
-      mapInstance.value.removeLayer(svgLayer.value);
-    }
-    // Create new SVG overlay using svgBounds if available
-    if (!isLayerLoadOperationActive(initToken, loadToken)) return;
-    const bounds = getSvgOverlayBounds(svgConfig);
-    const nextSvgLayer = L.svgOverlay(svgElement, bounds, { pane: 'mapBackground' });
-    if (!isLayerLoadOperationActive(initToken, loadToken)) return;
-    svgLayer.value = nextSvgLayer;
-    if (mapInstance.value) {
-      nextSvgLayer.addTo(mapInstance.value);
-      // Apply floor visibility if there are multiple floors in a single SVG
-      if (floors.value.length > 1) {
-        updateFloorVisibility(svgElement);
-      }
-    }
+    const isActive = () => isLayerLoadOperationActive(initToken, loadToken);
+    if (!isActive()) return;
+    const svgConfig = getSvgConfig();
+    if (!svgConfig) return;
+    const element = await fetchSvgDrawing(svgConfig, initToken, loadToken);
+    if (element) attachSvgDrawing(L, { config: svgConfig, element }, isActive);
   }
   async function loadTileMap(
     L: typeof import('leaflet'),
@@ -601,268 +520,13 @@ export function useLeafletMap(options: UseLeafletMapOptions): UseLeafletMapRetur
     instance.removeLayer(svgLayer.value);
     svgLayer.value = null;
   }
-  function normalizeFloorName(floorName: string): string {
-    return floorName.toLowerCase().replace(/_/g, ' ');
-  }
-  function normalizeFloorIdToken(token: string): string {
-    return token.toLowerCase().replace(/[^a-z0-9]/g, '');
-  }
-  function parseConfiguredOrdinalFloor(floorName: string): number | null {
-    const match = normalizeFloorName(floorName).match(/^(\d+)(st|nd|rd|th)\s+floor$/);
-    if (!match?.[1]) return null;
-    const parsed = Number.parseInt(match[1], 10);
-    return Number.isFinite(parsed) ? parsed : null;
-  }
-  function parseSvgOrdinalFloor(groupId: string): number | null {
-    const normalized = groupId.toLowerCase().replace(/[- ]+/g, '_');
-    const numericMatch = normalized.match(/^floor_(\d+)$/);
-    if (numericMatch?.[1]) {
-      const parsed = Number.parseInt(numericMatch[1], 10);
-      return Number.isFinite(parsed) ? parsed : null;
-    }
-    const textMatch = normalized.match(
-      /^(first|second|third|fourth|fifth|sixth|seventh|eighth)_floor$/
-    );
-    if (!textMatch?.[1]) return null;
-    const ordinalMap: Record<string, number> = {
-      first: 1,
-      second: 2,
-      third: 3,
-      fourth: 4,
-      fifth: 5,
-      sixth: 6,
-      seventh: 7,
-      eighth: 8,
-    };
-    return ordinalMap[textMatch[1]] ?? null;
-  }
-  function getFloorIdCandidates(floorName: string): string[] {
-    const normalized = normalizeFloorName(floorName);
-    const candidates = new Set<string>([
-      floorName,
-      floorName.replace(/\s+/g, '_'),
-      floorName.replace(/\s+/g, '-'),
-      normalized,
-      normalized.replace(/\s+/g, '_'),
-      normalized.replace(/\s+/g, '-'),
-    ]);
-    if (isGroundFloor(floorName)) {
-      candidates.add('Ground_Level');
-      candidates.add('Ground_Floor');
-      candidates.add('Ground');
-    }
-    if (normalized.includes('underground') || normalized.includes('basement')) {
-      candidates.add('Underground_Level');
-      candidates.add('Basement');
-      candidates.add('Floor-U');
-      candidates.add('Floor-b');
-    }
-    if (normalized.includes('tunnel')) {
-      candidates.add('Tunnels');
-      candidates.add('Tunnel');
-      candidates.add('Basement');
-      candidates.add('Floor-b');
-      candidates.add('Floor-U');
-      candidates.add('Underground_Level');
-    }
-    if (normalized.includes('bunker')) {
-      candidates.add('Bunkers');
-      candidates.add('Bunker');
-      candidates.add('Bunker_entr');
-      candidates.add('Basement');
-      candidates.add('Floor-b');
-      candidates.add('Floor-U');
-      candidates.add('Underground_Level');
-    }
-    if (normalized.includes('garage')) {
-      candidates.add('Garage');
-      candidates.add('Garages');
-      candidates.add('Garages-2');
-      candidates.add('Floor-U');
-      candidates.add('Underground_Level');
-    }
-    const configuredOrdinal = parseConfiguredOrdinalFloor(floorName);
-    if (configuredOrdinal !== null) {
-      const ordinalWordMap: Record<number, string> = {
-        1: 'First',
-        2: 'Second',
-        3: 'Third',
-        4: 'Fourth',
-        5: 'Fifth',
-        6: 'Sixth',
-        7: 'Seventh',
-        8: 'Eighth',
-      };
-      const ordinalWord = ordinalWordMap[configuredOrdinal];
-      if (ordinalWord) {
-        candidates.add(`${ordinalWord}_Floor`);
-      }
-      candidates.add(`Floor-${configuredOrdinal}`);
-      const shiftedOrdinal = configuredOrdinal - 1;
-      const shiftedOrdinalWord = ordinalWordMap[shiftedOrdinal];
-      if (shiftedOrdinalWord) {
-        candidates.add(`${shiftedOrdinalWord}_Floor`);
-      }
-      if (shiftedOrdinal > 0) {
-        candidates.add(`Floor-${shiftedOrdinal}`);
-      }
-    }
-    return Array.from(candidates);
-  }
-  function resolveConfiguredFloorToSvgId(
-    floorOrder: string[],
-    availableIds: Set<string>
-  ): Map<string, string> {
-    const floorToId = new Map<string, string>();
-    const canonicalIdLookup = new Map<string, string>();
-    for (const id of availableIds) {
-      canonicalIdLookup.set(normalizeFloorIdToken(id), id);
-    }
-    const ordinalEntries = floorOrder
-      .map((floorName) => ({ floorName, ordinal: parseConfiguredOrdinalFloor(floorName) }))
-      .filter((entry): entry is { floorName: string; ordinal: number } => entry.ordinal !== null);
-    const ordinalSvgIdsByNumber = new Map<number, string>();
-    for (const id of availableIds) {
-      const ordinal = parseSvgOrdinalFloor(id);
-      if (ordinal === null) continue;
-      const existing = ordinalSvgIdsByNumber.get(ordinal);
-      const isPreferred = /_floor$/i.test(id);
-      const existingIsPreferred = existing ? /_floor$/i.test(existing) : false;
-      if (!existing || (isPreferred && !existingIsPreferred)) {
-        ordinalSvgIdsByNumber.set(ordinal, id);
-      }
-    }
-    if (ordinalEntries.length > 0 && ordinalSvgIdsByNumber.size > 0) {
-      const maxConfiguredOrdinal = Math.max(...ordinalEntries.map((entry) => entry.ordinal));
-      const maxSvgOrdinal = Math.max(...ordinalSvgIdsByNumber.keys());
-      const inferredOffset = maxSvgOrdinal - maxConfiguredOrdinal;
-      for (const entry of ordinalEntries) {
-        const svgId = ordinalSvgIdsByNumber.get(entry.ordinal + inferredOffset);
-        if (svgId) {
-          floorToId.set(entry.floorName, svgId);
-        }
-      }
-    }
-    for (const floorName of floorOrder) {
-      if (floorToId.has(floorName)) continue;
-      const candidates = getFloorIdCandidates(floorName);
-      const resolvedId = candidates
-        .map((candidate) => canonicalIdLookup.get(normalizeFloorIdToken(candidate)))
-        .find((candidate): candidate is string => Boolean(candidate));
-      if (resolvedId) {
-        floorToId.set(floorName, resolvedId);
-      }
-    }
-    return floorToId;
-  }
-  const FLOOR_GROUP_ID_PATTERN = /(ground|underground|basement|bunker|tunnel|garage|floor|level)/i;
-  function getTopLevelFloorGroups(svgElement: SVGElement): SVGGElement[] {
-    return Array.from(svgElement.children).filter(
-      (child): child is SVGGElement =>
-        child instanceof SVGGElement && !!child.id && FLOOR_GROUP_ID_PATTERN.test(child.id)
-    );
-  }
-  function isBottomOverlayFloor(floorName: string): boolean {
-    const lowerName = normalizeFloorName(floorName);
-    return (
-      lowerName.includes('underground') ||
-      lowerName.includes('basement') ||
-      lowerName.includes('bunker') ||
-      lowerName.includes('tunnel') ||
-      lowerName.includes('garage')
-    );
-  }
-  function isGroundFloor(floorName: string): boolean {
-    return /\bground\b/.test(normalizeFloorName(floorName));
-  }
-  function findGroundOverlayIndex(floorNames: string[], selectedFloorName: string): number {
-    const selectedIndex = floorNames.indexOf(selectedFloorName);
-    if (selectedIndex === -1) return -1;
-    let nearestGroundIndex = -1;
-    let nearestDistance = Number.POSITIVE_INFINITY;
-    for (let index = 0; index < floorNames.length; index++) {
-      const floor = floorNames[index];
-      if (!floor || !isGroundFloor(floor)) continue;
-      const distance = Math.abs(index - selectedIndex);
-      if (distance < nearestDistance) {
-        nearestGroundIndex = index;
-        nearestDistance = distance;
-      }
-    }
-    if (nearestGroundIndex !== -1) return nearestGroundIndex;
-    const floorAbove = selectedIndex + 1;
-    if (floorAbove < floorNames.length) return floorAbove;
-    const floorBelow = selectedIndex - 1;
-    if (floorBelow >= 0) return floorBelow;
-    return -1;
-  }
+  /** Apply the selected floor to a drawing that holds every floor as a top-level group. */
   function updateFloorVisibility(svgElement: SVGElement): void {
-    const floorOrder = rawFloors.value.length > 0 ? rawFloors.value : floors.value;
-    const selectedIndex = floorOrder.indexOf(selectedFloor.value);
-    if (selectedIndex === -1) return;
-    const topLevelFloorGroups = getTopLevelFloorGroups(svgElement);
-    if (topLevelFloorGroups.length === 0) return;
-    const availableFloorIds = new Set<string>(topLevelFloorGroups.map((group) => group.id));
-    const floorToSvgId = resolveConfiguredFloorToSvgId(floorOrder, availableFloorIds);
-    const selectedFloorSvgId = floorToSvgId.get(selectedFloor.value);
-    if (!selectedFloorSvgId) return;
-    const selectedFloorSvgIdToken = normalizeFloorIdToken(selectedFloorSvgId);
-    const svgConfig = map.value?.svg;
-    const stackFloors =
-      isValidMapSvgConfig(svgConfig) && svgConfig.stackFloors === false ? false : true;
-    const inactiveFloorOpacity = 0.7;
-    const undergroundOverlayOpacity = 0.3;
-    const isUnderground = isBottomOverlayFloor(selectedFloor.value);
-    const groundFloorIndex = isUnderground
-      ? findGroundOverlayIndex(floorOrder, selectedFloor.value)
-      : -1;
-    const groundOverlayFloor = groundFloorIndex >= 0 ? floorOrder[groundFloorIndex] : undefined;
-    const groundOverlaySvgId = groundOverlayFloor
-      ? floorToSvgId.get(groundOverlayFloor)
-      : undefined;
-    const mappedFloorIndexBySvgId = new Map<string, number>();
-    for (let index = 0; index < floorOrder.length; index++) {
-      const floor = floorOrder[index];
-      const mappedId = floor ? floorToSvgId.get(floor) : undefined;
-      if (!mappedId) continue;
-      const existing = mappedFloorIndexBySvgId.get(mappedId);
-      if (existing === undefined || index < existing) {
-        mappedFloorIndexBySvgId.set(mappedId, index);
-      }
-    }
-    let selectedFloorGroup: SVGElement | null = null;
-    for (const floorGroup of topLevelFloorGroups) {
-      const keepWith = floorGroup.getAttribute('data-keep-with-group');
-      const mappedFloorIndex = mappedFloorIndexBySvgId.get(floorGroup.id);
-      const isSelected = floorGroup.id === selectedFloorSvgId;
-      const isKeptWithSelected = normalizeFloorIdToken(keepWith ?? '') === selectedFloorSvgIdToken;
-      const isGroundOverlay = isUnderground && floorGroup.id === groundOverlaySvgId;
-      const shouldShow =
-        isSelected ||
-        isKeptWithSelected ||
-        isGroundOverlay ||
-        (!isUnderground &&
-          stackFloors &&
-          mappedFloorIndex !== undefined &&
-          mappedFloorIndex <= selectedIndex);
-      floorGroup.style.display = shouldShow ? 'block' : 'none';
-      if (!shouldShow) {
-        floorGroup.style.opacity = '0';
-        floorGroup.style.pointerEvents = 'none';
-        continue;
-      }
-      let opacity = inactiveFloorOpacity;
-      if (isSelected) opacity = 1;
-      else if (isGroundOverlay) opacity = undergroundOverlayOpacity;
-      floorGroup.style.opacity = String(opacity);
-      floorGroup.style.pointerEvents = 'auto';
-      if (isSelected) {
-        selectedFloorGroup = floorGroup;
-      }
-    }
-    if (selectedFloorGroup?.parentNode) {
-      selectedFloorGroup.parentNode.appendChild(selectedFloorGroup);
-    }
+    applyFloorVisibility(svgElement, {
+      floorOrder: rawFloors.value,
+      selectedFloor: selectedFloor.value,
+      stackFloors: getSvgConfig()?.stackFloors !== false,
+    });
   }
   function setFloor(floor: string): void {
     if (!floors.value.includes(floor)) return;
