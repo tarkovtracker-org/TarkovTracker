@@ -37,6 +37,7 @@ export const STORAGE_KEYS = {
   changelogLastSeen: `${STORAGE_PREFIX}changelog_last_seen`,
   raidPositionFollow: `${STORAGE_PREFIX}raid_position_follow`,
   raidPositionWatchEnabled: `${STORAGE_PREFIX}raid_position_watch_enabled`,
+  profileCustomization: `${STORAGE_PREFIX}profile_customization`,
 } as const;
 export const seasonTwoModifiersStorageKey = (userId: string | null): string =>
   `${STORAGE_PREFIX}season_2_modifiers:${userId === null ? 'guest' : `account:${userId}`}`;

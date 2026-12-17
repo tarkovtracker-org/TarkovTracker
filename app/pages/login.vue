@@ -47,6 +47,20 @@
                 </code>
                 {{ $t('page.login.offline_mode_suffix', 'to enable login.') }}
               </p>
+              <template v-if="canUsePreviewAccount">
+                <p class="light:text-amber-700 mt-3 text-sm text-amber-300/80">
+                  {{ $t('page.login.preview_account_hint') }}
+                </p>
+                <UButton
+                  class="mt-3"
+                  color="primary"
+                  icon="i-lucide-flask-conical"
+                  :loading="previewSigningIn"
+                  @click="signInAsPreviewAccount"
+                >
+                  {{ $t('page.login.preview_account_button') }}
+                </UButton>
+              </template>
             </div>
           </div>
         </div>
@@ -236,6 +250,10 @@
   import { sanitizeInternalRedirect } from '@/utils/redirect';
   const { $supabase } = useNuxtApp();
   const isOfflineMode = computed(() => $supabase.isOfflineMode === true);
+  const canUsePreviewAccount = computed(
+    () => isOfflineMode.value && typeof $supabase.signInAsPreviewAccount === 'function'
+  );
+  const previewSigningIn = ref(false);
   const loading = ref({
     twitch: false,
     discord: false,
@@ -506,6 +524,19 @@
     }
     activePopupCleanups.clear();
   });
+  const signInAsPreviewAccount = async () => {
+    if (!$supabase.signInAsPreviewAccount || previewSigningIn.value) return;
+    previewSigningIn.value = true;
+    try {
+      await $supabase.signInAsPreviewAccount();
+      toast.add({ title: t('page.login.preview_account_success'), icon: 'i-lucide-flask-conical' });
+      await navigateTo(sanitizeInternalRedirect(route.query.redirect, '/profile'), {
+        replace: true,
+      });
+    } finally {
+      previewSigningIn.value = false;
+    }
+  };
   const signInWithTwitch = () => signInWithProvider('twitch');
   const signInWithDiscord = () => signInWithProvider('discord');
   const signInWithGoogle = () => signInWithProvider('google');

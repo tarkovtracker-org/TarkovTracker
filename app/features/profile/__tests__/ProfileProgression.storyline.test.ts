@@ -95,6 +95,9 @@ vi.mock('@/stores/useTarkov', () => ({
     getTarkovUid: () => null,
   }),
 }));
+vi.mock('@/features/profile/useAchievements', () => ({
+  useAchievements: () => ({ achievements: ref([]), status: ref('success'), refresh: vi.fn() }),
+}));
 vi.mock('@/features/profile/useProfileTaskMetadata', () => ({
   useProfileTaskMetadata: (mode: Ref<string>, language: Ref<string>) => {
     profileMetadataScopes(mode, language);
@@ -105,6 +108,7 @@ vi.mock('@/features/profile/useProfileTaskMetadata', () => ({
       chapters: ref(storyChaptersMetadata),
       editions: ref([]),
       prestige: ref([]),
+      traders: ref([]),
       hideoutStations: profileHideoutStations,
       neededItemHideoutModules: ref([]),
       error: profileMetadataError,
@@ -204,6 +208,23 @@ const createWrapper = async () => {
         ProfileOverviewTab: {
           props: ['kappaProjection'],
           template: '<div data-testid="overview-tab" :data-state="kappaProjection.state" />',
+        },
+        ProfileShareModal: {
+          name: 'ProfileShareModal',
+          props: ['canShareProfile', 'open', 'shareIsPrivate', 'shareUrl', 'cardPayload'],
+          template: '<div data-testid="share-modal" />',
+        },
+        ProfileCustomizeDrawer: {
+          name: 'ProfileCustomizeDrawer',
+          props: ['open', 'modelValue', 'earnedAchievements', 'isPreviewTestAccount'],
+          template: '<div data-testid="customize-drawer" />',
+        },
+        ProfileHeroCard: {
+          name: 'ProfileHeroCard',
+          props: ['displayName', 'canSelectMode', 'supporterBadge', 'selectedMode'],
+          emits: ['select-mode', 'open-customize', 'open-share'],
+          template:
+            '<section><span>{{ displayName }}</span><span v-if="supporterBadge === \'supporter\'">Supporter</span><span v-if="supporterBadge === \'active_subscriber\'">Active Subscriber</span><button data-profile-mode="pvp" :disabled="!canSelectMode(\'pvp\')" :aria-pressed="selectedMode === \'pvp\'" @click="$emit(\'select-mode\', \'pvp\')" /><button data-profile-mode="pve" :disabled="!canSelectMode(\'pve\')" :aria-pressed="selectedMode === \'pve\'" @click="$emit(\'select-mode\', \'pve\')" /><button data-profile-mode="seasonal" :disabled="!canSelectMode(\'seasonal\')" :aria-pressed="selectedMode === \'seasonal\'" @click="$emit(\'select-mode\', \'seasonal\')" /></section>',
         },
         ProfileTasksTab: {
           name: 'ProfileTasksTab',
@@ -434,9 +455,9 @@ describe('ProfileProgression storyline chapter toggle', () => {
       const wrapper = await createWrapper();
       await flushPromises();
       expect(wrapper.text()).toContain('Rat One');
-      expect(
-        wrapper.findComponent({ name: 'ProfileSharingActions' }).props('canShareProfile')
-      ).toBe(profilePublic);
+      expect(wrapper.findComponent({ name: 'ProfileShareModal' }).props('canShareProfile')).toBe(
+        profilePublic
+      );
       wrapper.unmount();
     }
   );
@@ -583,7 +604,6 @@ describe('ProfileProgression storyline chapter toggle', () => {
     const wrapper = await createWrapper();
     await wrapper.get('[data-testid="select-hideout-tab"]').trigger('click');
     expect(wrapper.text()).toContain('PvE station');
-    expect(wrapper.text()).toContain('1/1 hideout upgrades');
     expect(wrapper.text()).toContain('Level 1/1');
     wrapper.unmount();
   });
@@ -594,8 +614,13 @@ describe('ProfileProgression storyline chapter toggle', () => {
     profileMetadataError.value = new Error('Hideout unavailable');
     const wrapper = await createWrapper();
     await wrapper.get('[data-testid="select-hideout-tab"]').trigger('click');
-    expect(wrapper.text()).toContain('Hideout data is unavailable for this mode.');
-    expect(wrapper.text()).not.toContain('0/0 hideout upgrades');
+    expect(wrapper.findComponent({ name: 'ProfileHideoutTab' }).props('hideoutCatalogStatus')).toBe(
+      'Hideout data is unavailable for this mode.'
+    );
+    expect(
+      wrapper.find('u-alert-stub[title="Hideout data is unavailable for this mode."]').exists()
+    ).toBe(true);
+    expect(wrapper.text()).not.toContain('0/0');
     expect(wrapper.text()).not.toContain('Level 0/0');
     wrapper.unmount();
   });
