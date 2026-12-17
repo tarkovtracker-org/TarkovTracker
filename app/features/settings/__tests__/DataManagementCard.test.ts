@@ -2493,4 +2493,75 @@ describe('DataManagementCard', () => {
     expect(liveStore.status).toBe('paused');
     wrapper.unmount();
   });
+  describe('multi-mode preview Turnstile', () => {
+    const DAY_MS = 86_400_000;
+    const source = (mode: string) => ({
+      mode,
+      profileJsonUrl: `https://players.tarkov.dev/${mode}/8560316.json`,
+      tarkovUid: 8560316,
+    });
+    const okEntry = (mode: string, updatedAt: number | null) => ({
+      status: 'ok',
+      source: source(mode),
+      data: {
+        displayName: 'Player',
+        pmcFaction: 'USEC',
+        totalXP: 0,
+        prestigeLevel: 0,
+        skills: {},
+        gameEditionGuess: 1,
+        tarkovUid: 8560316,
+        updatedAt,
+      },
+    });
+    const entries: Record<string, (mode: string, now: number) => Record<string, unknown>> = {
+      fresh: (mode, now) => okEntry(mode, now - 5 * 60_000),
+      almostAging: (mode, now) => okEntry(mode, now - 2 * DAY_MS + 60_000),
+      aging: (mode, now) => okEntry(mode, now - 2 * DAY_MS - 60_000),
+      undated: (mode) => okEntry(mode, null),
+      stale: (mode, now) => ({
+        status: 'stale',
+        ageDays: 10,
+        maxUpdatedAgeDays: 7,
+        updatedAt: now - 10 * DAY_MS,
+        source: source(mode),
+      }),
+      notFound: (mode) => ({ status: 'not_found', source: source(mode) }),
+      error: (mode) => ({ status: 'error', source: source(mode) }),
+      cooldown: (mode, now) => ({
+        status: 'cooldown',
+        expiresAt: now + DAY_MS,
+        source: source(mode),
+      }),
+    };
+    it.each([
+      [['fresh'], false],
+      [['almostAging'], false],
+      [['aging'], true],
+      [['undated'], false],
+      [['stale'], true],
+      [['notFound'], true],
+      [['error'], true],
+      [['cooldown'], false],
+      [[], false],
+      [['fresh', 'cooldown'], false],
+      [['cooldown', 'error'], true],
+      [['fresh', 'aging'], true],
+    ] as const)('shows the widget for %j: %s', (kinds, shown) => {
+      const now = Date.now();
+      const modes = ['pvp', 'pve'] as const;
+      turnstileState.enabled = true;
+      tarkovDevState.importState.value = 'preview';
+      tarkovDevState.multiPreview.value = {
+        tarkovUid: 8560316,
+        requestedModes: kinds.length === 0 ? ['pvp'] : modes.slice(0, kinds.length),
+        modes: Object.fromEntries(
+          kinds.map((kind, index) => [modes[index], entries[kind]!(modes[index]!, now)])
+        ),
+      };
+      const wrapper = createWrapper({ view: 'imports' });
+      expect(wrapper.text().includes('settings.tarkov_dev_import.turnstile_hint')).toBe(shown);
+      wrapper.unmount();
+    });
+  });
 });
