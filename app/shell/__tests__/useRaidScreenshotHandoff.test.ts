@@ -84,7 +84,13 @@ describe('raid screenshot handoff owner scope', () => {
   });
 });
 describe('raid screenshot handoff capture', () => {
-  const proof = { salt: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', digest: '0'.repeat(64) };
+  type CapturedProof = Awaited<
+    ReturnType<ReturnType<typeof useRaidPosition>['captureScreenshotProof']>
+  >;
+  const proof: NonNullable<CapturedProof> = {
+    salt: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+    digest: '0'.repeat(64),
+  };
   const makeCaptureFixture = (ownerId: string | null = 'owner-1') => {
     const auth = reactive({
       sessionHydrated: true,
@@ -173,38 +179,41 @@ describe('raid screenshot handoff capture', () => {
       fixture.close();
     }
   });
-  it.each([
-    ['no proof is captured', () => null],
+  type CaptureOutcome = (fixture: ReturnType<typeof makeCaptureFixture>) => CapturedProof;
+  it.each<[string, CaptureOutcome]>([
+    ['no proof is captured', () => undefined],
     [
       'the screenshot position changes',
-      (fixture: ReturnType<typeof makeCaptureFixture>) => {
+      (fixture) => {
         fixture.session.position.value = { capturedAt: fixture.point.capturedAt } as RaidPosition;
+        return proof;
       },
     ],
     [
       'the account changes',
-      (fixture: ReturnType<typeof makeCaptureFixture>) => {
+      (fixture) => {
         fixture.auth.user.id = 'owner-2';
+        return proof;
       },
     ],
     [
       'the session hydration is lost',
-      (fixture: ReturnType<typeof makeCaptureFixture>) => {
+      (fixture) => {
         fixture.auth.sessionHydrated = false;
+        return proof;
       },
     ],
     [
       'the game mode changes',
-      (fixture: ReturnType<typeof makeCaptureFixture>) => {
+      (fixture) => {
         fixture.metadata.currentGameMode = 'pve';
+        return proof;
       },
     ],
-  ])('drops the capture when %s meanwhile', async (_case, change) => {
+  ])('drops the capture when %s meanwhile', async (_case, capture) => {
     const fixture = makeCaptureFixture();
     try {
-      fixture.session.captureScreenshotProof.mockImplementation(async () =>
-        change(fixture) === null ? null : proof
-      );
+      fixture.session.captureScreenshotProof.mockImplementation(async () => capture(fixture));
       await expect(fixture.save()).resolves.toBeUndefined();
       expect(takeRaidScreenshotHandoff()).toBeUndefined();
     } finally {

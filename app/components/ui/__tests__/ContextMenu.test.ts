@@ -61,7 +61,7 @@ const mountMenu = (withItems = true) => {
 };
 const menuElement = () => document.body.querySelector<HTMLElement>('[role="menu"]');
 const items = () => Array.from(document.body.querySelectorAll<HTMLElement>('[role="menuitem"]'));
-const press = (target: Element, key: string) => {
+const press = (target: EventTarget, key: string) => {
   const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key });
   target.dispatchEvent(event);
   return event;
