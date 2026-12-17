@@ -831,7 +831,9 @@ describe('tasks page', () => {
     preferencesStoreMock.getTaskPrimaryView = 'graph';
     await mountPage('/tasks/graph?goal=kappa&q=food');
     await vi.waitFor(() => expect(wrapper.find('[data-testid="kappa-path"]').exists()).toBe(true));
-    expect(wrapper.get('[data-testid="task-filter"]').attributes('style')).toContain('display: none');
+    expect(wrapper.get('[data-testid="task-filter"]').attributes('style')).toContain(
+      'display: none'
+    );
     expect(wrapper.get('nav[aria-label="page.tasks.graph.scope_label"]').text()).toContain(
       'page.tasks.graph.kappa_path'
     );
