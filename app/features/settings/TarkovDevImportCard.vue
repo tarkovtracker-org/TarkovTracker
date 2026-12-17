@@ -84,7 +84,7 @@
           :is-aging="isTarkovDevPreviewDataAging"
           :skills="tarkovDevSkillDetails"
           :stale-recovery-url="tarkovDevStaleRecoveryUrl"
-          :loading="isTarkovDevProfileUrlLoading"
+          :loading="isTarkovDevProfileUrlLoading || tarkovDevPreviewRefetching"
           :turnstile-ready="isTurnstileReady"
           :turnstile-solved="isTurnstileSolved"
           :refetch-cooldown-minutes="tarkovDevRefetchCooldownMinutes"
@@ -222,8 +222,12 @@
       ? hasUnresolvedTarkovDevPrestige([{ mode: tarkovDevSingleTargetMode.value, data }])
       : false;
   });
+  const tarkovDevPreviewRefetching = ref(false);
   const tarkovDevSingleConfirmDisabled = computed(
-    () => progressImportBlocked.value || tarkovDevSinglePrestigeUnresolved.value
+    () =>
+      progressImportBlocked.value ||
+      tarkovDevSinglePrestigeUnresolved.value ||
+      tarkovDevPreviewRefetching.value
   );
   const tarkovDevPrestigeHintId = useId();
   const tarkovDevConfirmDescribedBy = computed(() =>
@@ -613,8 +617,10 @@
     }
   }
   async function handleTarkovDevPreviewRefetch() {
-    // A refetch resets the preview and would orphan an import that is still saving.
-    if (tarkovDevIsImporting.value) return;
+    // A refetch resets the preview and would orphan an import that is still saving. The lock
+    // also keeps Confirm disabled while Turnstile verification runs before that reset.
+    if (tarkovDevIsImporting.value || tarkovDevPreviewRefetching.value) return;
+    tarkovDevPreviewRefetching.value = true;
     try {
       const profileUrl = tarkovDevStaleRecoveryUrl.value;
       if (!profileUrl) return;
@@ -622,6 +628,8 @@
       updateTarkovDevImportTarget(source?.mode);
     } catch (err) {
       handleTarkovDevUnexpectedError('profile_preview_refetch', err);
+    } finally {
+      tarkovDevPreviewRefetching.value = false;
     }
   }
   async function handleTarkovDevStaleRetry() {
@@ -661,6 +669,7 @@
     tarkovStore.setTarkovUid(null);
   }
   async function handleTarkovDevConfirm() {
+    if (tarkovDevPreviewRefetching.value) return;
     const targetMode = tarkovDevFixedTargetMode.value ?? tarkovDevTargetMode.value;
     const editionResolved =
       tarkovDevPreview.value?.gameEditionGuess !== null &&
