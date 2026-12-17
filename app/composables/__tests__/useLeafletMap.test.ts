@@ -1146,6 +1146,70 @@ describe('useLeafletMap', () => {
       expect(mockMapInstance.removeLayer).toHaveBeenCalledBefore(mockTileLayer.off);
       wrapper.unmount();
     });
+    it('moves a failing tile layer through each fallback URL once', async () => {
+      const mapData = {
+        id: 'lab',
+        name: 'The Lab',
+        normalizedName: 'lab',
+        tile: {
+          tilePath: 'https://tiles.example.com/lab/{z}/{x}/{y}.png',
+          tileFallbacks: ['https://mirror.example.com/lab/{z}/{x}/{y}.png'],
+          coordinateRotation: 0,
+          bounds: [
+            [0, 0],
+            [100, 100],
+          ],
+        },
+      } as unknown as TarkovMap;
+      const { wrapper } = await mountUseLeafletMap(mapData);
+      const tileErrorHandlers = () =>
+        mockTileLayer.on.mock.calls
+          .filter(([event]) => event === 'tileerror')
+          .map(([, handler]) => handler);
+      const [firstHandler] = tileErrorHandlers();
+      firstHandler({ type: 'tileerror' });
+      expect(logger.warn).toHaveBeenCalledExactlyOnceWith(
+        'Tile layer failed for https://tiles.example.com/lab/{z}/{x}/{y}.png. Trying fallback: https://mirror.example.com/lab/{z}/{x}/{y}.png',
+        { type: 'tileerror' }
+      );
+      expect(mockTileLayer.off).toHaveBeenCalledWith('tileerror', firstHandler);
+      expect(mockTileLayer.setUrl).toHaveBeenCalledExactlyOnceWith(
+        'https://mirror.example.com/lab/{z}/{x}/{y}.png',
+        true
+      );
+      const handlers = tileErrorHandlers();
+      expect(handlers).toHaveLength(2);
+      handlers[1]({ type: 'tileerror' });
+      expect(mockTileLayer.off).toHaveBeenCalledWith('tileerror', handlers[1]);
+      expect(mockTileLayer.setUrl).toHaveBeenCalledTimes(1);
+      expect(logger.warn).toHaveBeenCalledTimes(1);
+      wrapper.unmount();
+    });
+    it('ignores tile errors after the map is destroyed', async () => {
+      const mapData = {
+        id: 'lab',
+        name: 'The Lab',
+        normalizedName: 'lab',
+        tile: {
+          tilePath: 'https://tiles.example.com/lab/{z}/{x}/{y}.png',
+          tileFallbacks: ['https://mirror.example.com/lab/{z}/{x}/{y}.png'],
+          coordinateRotation: 0,
+          bounds: [
+            [0, 0],
+            [100, 100],
+          ],
+        },
+      } as unknown as TarkovMap;
+      const { result, wrapper } = await mountUseLeafletMap(mapData);
+      const tileError = mockTileLayer.on.mock.calls.findLast(
+        ([event]) => event === 'tileerror'
+      )?.[1];
+      result.destroy();
+      tileError?.({ type: 'tileerror' });
+      expect(mockTileLayer.setUrl).not.toHaveBeenCalled();
+      expect(logger.warn).not.toHaveBeenCalled();
+      wrapper.unmount();
+    });
   });
   describe('marker management', () => {
     it('clearMarkers removes all layers', async () => {

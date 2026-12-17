@@ -96,6 +96,8 @@ interface MapLayerLoadToken {
   id: number;
   signal: AbortSignal;
 }
+/** The dynamically imported Leaflet module; bundlers may expose it under `default`. */
+type LeafletModule = typeof import('leaflet') & { default?: typeof import('leaflet') };
 function createTileOverlay(
   library: typeof import('leaflet'),
   config: MapTileConfig,
@@ -109,6 +111,34 @@ function createTileOverlay(
     pane: 'mapBackground',
     tileSize: config.tileSize ?? 256,
   });
+}
+interface TileFallbackChain {
+  layer: L.TileLayer;
+  /** The floor's tile URL, then the configured fallbacks. */
+  tilePaths: readonly string[];
+  /** The layer still belongs to the current load. */
+  isCurrent: () => boolean;
+}
+/** On a tile error, move the layer to the next fallback URL while it is still current. */
+function attachTileFallback(chain: TileFallbackChain, index: number): void {
+  const { layer, tilePaths } = chain;
+  const handleTileError = (event: L.LeafletEvent) => {
+    if (!chain.isCurrent()) return;
+    const nextUrl = tilePaths[index + 1];
+    if (!nextUrl) {
+      // Sparse tile sets omit tiles outside the artwork. Keep the valid tiles and floor switching.
+      layer.off('tileerror', handleTileError);
+      return;
+    }
+    logger.warn(
+      `Tile layer failed for ${tilePaths[index] ?? ''}. Trying fallback: ${nextUrl}`,
+      event
+    );
+    layer.off('tileerror', handleTileError);
+    layer.setUrl(nextUrl, true);
+    attachTileFallback(chain, index + 1);
+  };
+  layer.on('tileerror', handleTileError);
 }
 function waitForSatelliteTile(layer: L.TileLayer, instance: L.Map, signal: AbortSignal) {
   return new Promise<boolean>((resolve) => {
@@ -186,6 +216,13 @@ function isStillFitted(instance: L.Map, fitted: FittedView | null): boolean {
   const current = fitted ? readFittedView(instance) : null;
   if (!fitted || !current) return false;
   return current.zoom === fitted.zoom && current.center.equals(fitted.center);
+}
+/** The map's valid drawing and tile configs. */
+function readRenderConfigs(mapData: TarkovMap): { svg?: MapSvgConfig; tile?: MapTileConfig } {
+  return {
+    svg: isValidMapSvgConfig(mapData.svg) ? mapData.svg : undefined,
+    tile: isValidMapTileConfig(mapData.tile) ? normalizeTileConfig(mapData.tile) : undefined,
+  };
 }
 /** Own the map instance, background loading, marker layers, and their reactive lifecycle. */
 export function useLeafletMap(options: UseLeafletMapOptions): UseLeafletMapReturn {
@@ -458,61 +495,44 @@ export function useLeafletMap(options: UseLeafletMapOptions): UseLeafletMapRetur
     const element = await fetchSvgDrawing(svgConfig, initToken, loadToken);
     if (element) attachSvgDrawing(L, { config: svgConfig, element }, isActive);
   }
+  /** Add the selected floor's tiles with their fallbacks, then drop the drawing they replace. */
+  function attachTileLayer(
+    L: typeof import('leaflet'),
+    { leafletMap, tileConfig }: { leafletMap: L.Map; tileConfig: MapTileConfig },
+    isActive: () => boolean
+  ): void {
+    const initialPath = resolveFloorTilePath(tileConfig, selectedFloor.value);
+    const tilePaths = [initialPath, ...(tileConfig.tileFallbacks ?? [])];
+    const layer = createTileOverlay(L, tileConfig, initialPath);
+    tileLayer.value = layer;
+    if (isActive()) {
+      const isCurrent = () => tileLayer.value === layer && isActive();
+      attachTileFallback({ layer, tilePaths, isCurrent }, 0);
+      layer.addTo(leafletMap);
+    }
+    if (isActive()) removeDrawing(leafletMap);
+  }
+  function discardTileLayer(leafletMap: L.Map, error: unknown): void {
+    if (tileLayer.value && leafletMap.hasLayer(tileLayer.value)) {
+      leafletMap.removeLayer(tileLayer.value);
+    }
+    tileLayer.value = null;
+    logger.error('Failed to load tile map layer:', error);
+  }
   async function loadTileMap(
     L: typeof import('leaflet'),
     tileConfig: MapTileConfig,
     initToken?: number,
     loadToken?: MapLayerLoadToken
   ): Promise<void> {
-    if (!isLayerLoadOperationActive(initToken, loadToken)) return;
+    const isActive = () => isLayerLoadOperationActive(initToken, loadToken);
     const leafletMap = mapInstance.value;
-    if (!leafletMap) return;
-    if (tileLayer.value) {
-      leafletMap.removeLayer(tileLayer.value);
-      // Leaflet unregisters its map listeners on the layer's remove event.
-      tileLayer.value.off();
-      tileLayer.value = null;
-    }
+    if (!isActive() || !leafletMap) return;
+    removeTileLayer(leafletMap);
     try {
-      const initialPath = resolveFloorTilePath(tileConfig, selectedFloor.value);
-      const tilePaths = [initialPath, ...(tileConfig.tileFallbacks ?? [])];
-      tileLayer.value = createTileOverlay(L, tileConfig, initialPath);
-      const layer = tileLayer.value;
-      const attachTileErrorHandler = (currentIndex: number) => {
-        const handleTileError = (event: L.LeafletEvent) => {
-          if (
-            !layer ||
-            tileLayer.value !== layer ||
-            !isLayerLoadOperationActive(initToken, loadToken)
-          )
-            return;
-          const failedUrl = tilePaths[currentIndex] ?? tileConfig.tilePath;
-          const nextIndex = currentIndex + 1;
-          const nextUrl = tilePaths[nextIndex];
-          if (nextUrl) {
-            logger.warn(`Tile layer failed for ${failedUrl}. Trying fallback: ${nextUrl}`, event);
-            layer.off('tileerror', handleTileError);
-            layer.setUrl(nextUrl, true);
-            attachTileErrorHandler(nextIndex);
-            return;
-          }
-          // Sparse tile sets omit tiles outside the artwork. Keep the valid tiles and floor switching.
-          layer.off('tileerror', handleTileError);
-        };
-        layer.on('tileerror', handleTileError);
-      };
-      if (layer && isLayerLoadOperationActive(initToken, loadToken)) {
-        attachTileErrorHandler(0);
-        layer.addTo(leafletMap);
-      }
-      if (!isLayerLoadOperationActive(initToken, loadToken)) return;
-      removeDrawing(leafletMap);
+      attachTileLayer(L, { leafletMap, tileConfig }, isActive);
     } catch (error) {
-      if (tileLayer.value && leafletMap.hasLayer(tileLayer.value)) {
-        leafletMap.removeLayer(tileLayer.value);
-      }
-      tileLayer.value = null;
-      logger.error('Failed to load tile map layer:', error);
+      discardTileLayer(leafletMap, error);
     }
   }
   function removeDrawing(instance: L.Map): void {
@@ -540,71 +560,88 @@ export function useLeafletMap(options: UseLeafletMapOptions): UseLeafletMapRetur
     }
     resetIdleTimer();
   }
+  /** Clear the loading state unless a newer initialization or background load took over. */
+  function finishLoading(initToken?: number, loadToken?: MapLayerLoadToken): void {
+    if (isLayerLoadOperationActive(initToken, loadToken)) isLoading.value = false;
+  }
+  /** The container to build in, unless initialization was superseded or the map is unavailable. */
+  const getInitContainer = (initToken: number): HTMLElement | null =>
+    isInitializeTokenActive(initToken) && !isMapUnavailable() ? containerRef.value : null;
+  /** Create the Leaflet map for the current render config and start its background load. */
+  function createMap(L: LeafletModule, container: HTMLElement): MapLayerLoadToken {
+    leaflet.value = L.default || L;
+    const svgConfig = getSvgConfig();
+    const tileConfig = getTileConfig();
+    const renderConfig = svgConfig ?? tileConfig;
+    crsKey.value = getCrsKey(renderConfig);
+    // Create map instance with custom CRS
+    const mapOptions = getLeafletMapOptions(leaflet.value, renderConfig);
+    mapInstance.value = leaflet.value.map(container, mapOptions);
+    // Create a custom pane for the map background to ensure it stays behind markers
+    const backgroundPane = mapInstance.value.createPane('mapBackground');
+    backgroundPane.style.zIndex = '200'; // Below overlayPane (400) and markerPane (600)
+    const bounds = getLeafletBounds(renderConfig);
+    applyInitialView(mapInstance.value, bounds);
+    // Set initial floor
+    selectedFloor.value = resolveInitialFloor(svgConfig, tileConfig, initialFloor);
+    renderKey.value = getRenderKey() ?? '';
+    return createMapLayerLoadToken();
+  }
+  function addMarkerLayers(library: typeof L, instance: L.Map): void {
+    objectiveLayer.value = library.layerGroup().addTo(instance);
+    extractLayer.value = library.layerGroup().addTo(instance);
+    spawnLayer.value = library.layerGroup().addTo(instance);
+    transitLayer.value = library.layerGroup().addTo(instance);
+    bossLayer.value = library.layerGroup().addTo(instance);
+  }
+  /** Reset the idle timer on interaction and take over Shift/Ctrl + scroll. */
+  function attachInteractionHandlers(instance: L.Map): void {
+    // Setup idle detection
+    if (enableIdleDetection) {
+      instance.on('movestart', resetIdleTimer);
+      instance.on('zoomstart', resetIdleTimer);
+      instance.on('click', resetIdleTimer);
+      resetIdleTimer();
+    }
+    // Attach custom wheel handler
+    containerRef.value?.addEventListener('wheel', onWheel, { passive: false });
+  }
+  /** Load the background, then add marker layers and handlers; false when superseded. */
+  async function completeMap(initToken: number, loadToken: MapLayerLoadToken): Promise<boolean> {
+    await loadMapLayer(initToken, loadToken);
+    const library = leaflet.value;
+    const instance = mapInstance.value;
+    if (!isLayerLoadOperationActive(initToken, loadToken) || !library || !instance) return false;
+    // Create layer groups for markers
+    addMarkerLayers(library, instance);
+    attachInteractionHandlers(instance);
+    restorePreferredArtwork();
+    return true;
+  }
+  /** Build the map; true when it finished or failed while still the latest initialization. */
+  async function runInitialization(initToken: number): Promise<boolean> {
+    let loadToken: MapLayerLoadToken | undefined;
+    try {
+      // Dynamic import Leaflet
+      const L = await import('leaflet');
+      const container = getInitContainer(initToken);
+      if (!container) return false;
+      loadToken = createMap(L, container);
+      if (!(await completeMap(initToken, loadToken))) return false;
+    } catch (error) {
+      logger.error('Failed to initialize Leaflet map:', error);
+    } finally {
+      finishLoading(initToken, loadToken);
+    }
+    return isInitializeTokenActive(initToken);
+  }
   /** Initialize the active map and layer groups, ignoring superseded asynchronous loads. */
   async function initializeMap(): Promise<void> {
     // Skip initialization for unavailable maps or missing container
     if (!containerRef.value || isMapUnavailable()) return;
     const initToken = ++initializeToken;
-    let loadToken: MapLayerLoadToken | undefined;
     isLoading.value = true;
-    try {
-      // Dynamic import Leaflet
-      const L = await import('leaflet');
-      if (!isInitializeTokenActive(initToken) || !containerRef.value || isMapUnavailable()) {
-        return;
-      }
-      leaflet.value = L.default || L;
-      const svgConfig = getSvgConfig();
-      const tileConfig = getTileConfig();
-      const renderConfig = svgConfig ?? tileConfig;
-      crsKey.value = getCrsKey(renderConfig);
-      // Create map instance with custom CRS
-      const mapOptions = getLeafletMapOptions(leaflet.value, renderConfig);
-      mapInstance.value = leaflet.value.map(containerRef.value, mapOptions);
-      // Create a custom pane for the map background to ensure it stays behind markers
-      const backgroundPane = mapInstance.value.createPane('mapBackground');
-      backgroundPane.style.zIndex = '200'; // Below overlayPane (400) and markerPane (600)
-      const bounds = getLeafletBounds(renderConfig);
-      applyInitialView(mapInstance.value, bounds);
-      // Set initial floor
-      selectedFloor.value = resolveInitialFloor(svgConfig, tileConfig, initialFloor);
-      renderKey.value = getRenderKey() ?? '';
-      loadToken = createMapLayerLoadToken();
-      await loadMapLayer(initToken, loadToken);
-      if (
-        !isLayerLoadOperationActive(initToken, loadToken) ||
-        !leaflet.value ||
-        !mapInstance.value
-      ) {
-        return;
-      }
-      // Create layer groups for markers
-      objectiveLayer.value = leaflet.value.layerGroup().addTo(mapInstance.value);
-      extractLayer.value = leaflet.value.layerGroup().addTo(mapInstance.value);
-      spawnLayer.value = leaflet.value.layerGroup().addTo(mapInstance.value);
-      transitLayer.value = leaflet.value.layerGroup().addTo(mapInstance.value);
-      bossLayer.value = leaflet.value.layerGroup().addTo(mapInstance.value);
-      // Setup idle detection
-      if (enableIdleDetection && mapInstance.value) {
-        mapInstance.value.on('movestart', resetIdleTimer);
-        mapInstance.value.on('zoomstart', resetIdleTimer);
-        mapInstance.value.on('click', resetIdleTimer);
-        resetIdleTimer();
-      }
-      // Attach custom wheel handler
-      if (containerRef.value) {
-        containerRef.value.addEventListener('wheel', onWheel, { passive: false });
-      }
-      restorePreferredArtwork();
-    } catch (error) {
-      logger.error('Failed to initialize Leaflet map:', error);
-    } finally {
-      if (isInitializeTokenActive(initToken) && isMapLayerLoadActive(loadToken)) {
-        isLoading.value = false;
-      }
-    }
-    if (!isInitializeTokenActive(initToken)) return;
-    observeContainerResize();
+    if (await runInitialization(initToken)) observeContainerResize();
   }
   /** Keep Leaflet sized to its container; an untouched view also refits as the container changes. */
   function observeContainerResize(): void {
@@ -810,6 +847,40 @@ export function useLeafletMap(options: UseLeafletMapOptions): UseLeafletMapRetur
     fittedView = null;
     leaflet.value = null;
   }
+  const hasMapInstance = (): boolean => Boolean(mapInstance.value && leaflet.value);
+  async function initializeAfterRender(): Promise<void> {
+    // Wait for DOM to update (container may be inside v-else that just became visible)
+    await nextTick();
+    await initializeMap();
+  }
+  /** Reload the background when the artwork changed, then refit and restore the chosen style. */
+  async function reloadChangedArtwork(): Promise<void> {
+    const nextRenderKey = getRenderKey() ?? '';
+    if (nextRenderKey === renderKey.value) return;
+    const loadToken = createMapLayerLoadToken();
+    isLoading.value = true;
+    try {
+      renderKey.value = nextRenderKey;
+      await loadMapLayer(undefined, loadToken);
+      if (!isMapLayerLoadActive(loadToken)) return;
+      // Finish fitting before loading clears and Follow can pan to a capture.
+      refreshView({ animate: false });
+      restorePreferredArtwork();
+    } finally {
+      finishLoading(undefined, loadToken);
+    }
+  }
+  /** A new projection rebuilds the map; otherwise reset the floor and reload changed artwork. */
+  async function updateMap(newMap: TarkovMap): Promise<void> {
+    const { svg, tile } = readRenderConfigs(newMap);
+    if (getCrsKey(svg ?? tile) !== crsKey.value) {
+      destroy();
+      return initializeAfterRender();
+    }
+    // Update floor selection
+    selectedFloor.value = resolveInitialFloor(svg, tile);
+    return reloadChangedArtwork();
+  }
   // Watch for map changes
   watch(
     () => map.value,
@@ -820,42 +891,8 @@ export function useLeafletMap(options: UseLeafletMapOptions): UseLeafletMapRetur
         return;
       }
       // If no existing map instance, try to initialize (handles switching from unavailable to available)
-      if (!mapInstance.value || !leaflet.value) {
-        // Wait for DOM to update (container may be inside v-else that just became visible)
-        await nextTick();
-        await initializeMap();
-        return;
-      }
-      const newSvgConfig = isValidMapSvgConfig(newMap.svg) ? newMap.svg : undefined;
-      const newTileConfig = isValidMapTileConfig(newMap.tile)
-        ? normalizeTileConfig(newMap.tile)
-        : undefined;
-      const nextCrsKey = getCrsKey(newSvgConfig ?? newTileConfig);
-      if (nextCrsKey !== crsKey.value) {
-        destroy();
-        await nextTick();
-        await initializeMap();
-        return;
-      }
-      // Update floor selection
-      selectedFloor.value = resolveInitialFloor(newSvgConfig, newTileConfig);
-      const nextRenderKey = getRenderKey() ?? '';
-      if (nextRenderKey !== renderKey.value) {
-        const loadToken = createMapLayerLoadToken();
-        isLoading.value = true;
-        try {
-          renderKey.value = nextRenderKey;
-          await loadMapLayer(undefined, loadToken);
-          if (!isMapLayerLoadActive(loadToken)) return;
-          // Finish fitting before loading clears and Follow can pan to a capture.
-          refreshView({ animate: false });
-          restorePreferredArtwork();
-        } finally {
-          if (isMapLayerLoadActive(loadToken)) {
-            isLoading.value = false;
-          }
-        }
-      }
+      if (!hasMapInstance()) return initializeAfterRender();
+      return updateMap(newMap);
     }
   );
   // Rebuild the tile layer on a user-initiated floor change so the tile-error fallback chain
