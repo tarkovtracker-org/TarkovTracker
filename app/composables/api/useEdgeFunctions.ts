@@ -31,6 +31,28 @@ interface NormalizedFunctionError {
   status: number;
   statusText: string;
 }
+/** A blank or unreadable text body carries no data. */
+const readResponseText = async (response: Response): Promise<string | null> => {
+  try {
+    const text = await response.clone().text();
+    return text.trim().length > 0 ? text : null;
+  } catch {
+    return null;
+  }
+};
+const readResponseData = async (response: Response): Promise<unknown> => {
+  try {
+    return await response.clone().json();
+  } catch {
+    return readResponseText(response);
+  }
+};
+const readErrorContext = (error: object): unknown => ('context' in error ? error.context : null);
+const readFunctionErrorMessage = (error: object, fnName: string): string =>
+  'message' in error && typeof error.message === 'string'
+    ? error.message
+    : `Supabase function ${fnName} failed`;
+/** Errors without an HTTP response context are rethrown unchanged. */
 const normalizeFunctionError = async <TError>(
   fnName: string,
   error: TError
@@ -38,30 +60,16 @@ const normalizeFunctionError = async <TError>(
   if (!error || typeof error !== 'object') {
     return error;
   }
-  const context = 'context' in error ? error.context : null;
+  const context = readErrorContext(error);
   if (!(context instanceof Response)) {
     return error;
-  }
-  let data: unknown;
-  try {
-    data = await context.clone().json();
-  } catch {
-    try {
-      const text = await context.clone().text();
-      data = text.trim().length > 0 ? text : null;
-    } catch {
-      data = null;
-    }
   }
   return {
     cause: error,
     code: 'FUNCTION_HTTP_ERROR',
-    data,
+    data: await readResponseData(context),
     functionName: fnName,
-    message:
-      'message' in error && typeof error.message === 'string'
-        ? error.message
-        : `Supabase function ${fnName} failed`,
+    message: readFunctionErrorMessage(error, fnName),
     name: 'SupabaseFunctionError',
     status: context.status,
     statusText: context.statusText,
