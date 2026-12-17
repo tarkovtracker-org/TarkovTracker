@@ -95,6 +95,7 @@
 </template>
 <script setup lang="ts">
   import { useEdgeFunctions } from '@/composables/api/useEdgeFunctions';
+  import { assertTeamMutationSucceeded, teamMutationErrorMessage } from '@/stores/team/membership';
   import { useMetadataStore } from '@/stores/useMetadata';
   import { usePreferencesStore } from '@/stores/usePreferences';
   import { useProgressStore } from '@/stores/useProgress';
@@ -102,6 +103,7 @@
   import { useTeamStoreWithSupabase } from '@/stores/useTeamStore';
   import { getCurrentGameMode } from '@/stores/utils/gameMode';
   import { logger } from '@/utils/logger';
+  import type { KickMemberResponse } from '@/types/team';
   const { $supabase } = useNuxtApp();
   const toast = useToast();
   const { t } = useI18n({ useScope: 'global' });
@@ -169,6 +171,19 @@
     return entry?.levelBadgeImageLink ?? '';
   });
   const kickingTeammate = ref(false);
+  const completeKick = (result: KickMemberResponse) => {
+    assertTeamMutationSucceeded(result, () => 'Failed to kick team member');
+    toast.add({
+      title: t('page.team.card.manageteam.membercard.kick_success'),
+      color: 'success',
+    });
+  };
+  const reportKickFailure = (err: unknown) => {
+    const message =
+      teamMutationErrorMessage(err) || t('page.team.card.manageteam.membercard.kick_error');
+    logger.error('[TeamMemberCard] Error kicking teammate:', err);
+    toast.add({ title: message, color: 'error' });
+  };
   const kickTeammate = async () => {
     if (!props.teammember) return;
     const teamId = getTeamIdFromState(systemStore.$state, getCurrentGameMode());
@@ -182,21 +197,9 @@
     }
     kickingTeammate.value = true;
     try {
-      const result = await kickTeamMember(teamId, props.teammember);
-      if (result?.success) {
-        toast.add({
-          title: t('page.team.card.manageteam.membercard.kick_success'),
-          color: 'success',
-        });
-      } else {
-        throw new Error((result as { message?: string })?.message || 'Failed to kick team member');
-      }
+      completeKick(await kickTeamMember(teamId, props.teammember));
     } catch (err) {
-      const error = err as Error & { data?: { message?: string } };
-      const backendMsg = error?.message || error?.data?.message || String(err);
-      const message = backendMsg || t('page.team.card.manageteam.membercard.kick_error');
-      logger.error('[TeamMemberCard] Error kicking teammate:', error);
-      toast.add({ title: message, color: 'error' });
+      reportKickFailure(err);
     } finally {
       kickingTeammate.value = false;
     }

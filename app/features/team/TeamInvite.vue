@@ -31,14 +31,16 @@
 </template>
 <script setup lang="ts">
   import { useEdgeFunctions } from '@/composables/api/useEdgeFunctions';
+  import { assertTeamMutationSucceeded, teamMutationErrorMessage } from '@/stores/team/membership';
   import {
     getTeamIdFromState,
     getTeamIdStateKey,
     useSystemStoreWithSupabase,
   } from '@/stores/useSystemStore';
   import { useTarkovStore } from '@/stores/useTarkov';
-  import { GAME_MODE_VALUES, GAME_MODES, type GameMode } from '@/utils/constants';
+  import { GAME_MODE_VALUES, GAME_MODES, isGameMode, type GameMode } from '@/utils/constants';
   import { logger } from '@/utils/logger';
+  import type { JoinTeamResponse } from '@/types/team';
   const { systemStore } = useSystemStoreWithSupabase();
   const tarkovStore = useTarkovStore();
   const route = useRoute();
@@ -62,44 +64,45 @@
   });
   const declined = ref(false);
   const accepting = ref(false);
+  const storeJoinedTeam = (teamId: string, joinedMode: unknown) => {
+    const gameMode = isGameMode(joinedMode) ? joinedMode : getCurrentGameMode();
+    const teamIdColumn = getTeamIdStateKey(gameMode);
+    systemStore.$patch((state) => {
+      state[teamIdColumn] = teamId;
+      if (gameMode === GAME_MODES.PVP) {
+        state.team = teamId;
+        state.team_id = teamId;
+      }
+    });
+  };
+  const completeJoin = (teamId: string, result: JoinTeamResponse) => {
+    assertTeamMutationSucceeded(result, () =>
+      t('page.team.card.teaminvite.join_error', 'Failed to join team')
+    );
+    toast.add({
+      title: t('page.team.card.teaminvite.join_success', 'Joined team successfully!'),
+      color: 'success',
+    });
+    storeJoinedTeam(teamId, result.team.gameMode);
+    declined.value = false;
+  };
+  const reportJoinFailure = (err: unknown) => {
+    const message = teamMutationErrorMessage(err);
+    logger.error('[TeamInvite] Error joining team:', err);
+    toast.add({
+      title: message,
+      color: 'error',
+    });
+  };
   const acceptInvite = async () => {
     if (!route.query.team || !route.query.code) return;
     accepting.value = true;
     try {
       const teamId = String(route.query.team);
       const code = String(route.query.code);
-      const result = await joinTeam(teamId, code);
-      if (result?.success) {
-        toast.add({
-          title: t('page.team.card.teaminvite.join_success', 'Joined team successfully!'),
-          color: 'success',
-        });
-        const gameMode = Object.values(GAME_MODES).includes(result.team.gameMode as GameMode)
-          ? (result.team.gameMode as GameMode)
-          : getCurrentGameMode();
-        const teamIdColumn = getTeamIdStateKey(gameMode);
-        systemStore.$patch((state) => {
-          state[teamIdColumn] = teamId;
-          if (gameMode === GAME_MODES.PVP) {
-            state.team = teamId;
-            state.team_id = teamId;
-          }
-        });
-        declined.value = false;
-      } else {
-        throw new Error(
-          (result as { message?: string })?.message ||
-            t('page.team.card.teaminvite.join_error', 'Failed to join team')
-        );
-      }
+      completeJoin(teamId, await joinTeam(teamId, code));
     } catch (err) {
-      const error = err as Error & { data?: { message?: string } };
-      const message = error?.message || error?.data?.message || String(err);
-      logger.error('[TeamInvite] Error joining team:', error);
-      toast.add({
-        title: message,
-        color: 'error',
-      });
+      reportJoinFailure(err);
     } finally {
       accepting.value = false;
     }
