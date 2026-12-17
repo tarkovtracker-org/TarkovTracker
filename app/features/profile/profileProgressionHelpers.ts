@@ -54,14 +54,38 @@ export const countDaysInclusive = (start: number, end: number): number => {
   }
   return Math.max(1, Math.ceil((end - start) / DAY_MS));
 };
+type RecordField =
+  | 'hideoutModules'
+  | 'hideoutParts'
+  | 'skillOffsets'
+  | 'skills'
+  | 'storyChapters'
+  | 'taskCompletions'
+  | 'taskObjectives'
+  | 'traders';
+const isFiniteNumber = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isFinite(value);
+/** A finite number, rounded and raised to at least `min`; anything else becomes `min`. */
+const roundedAtLeast = (value: unknown, min: number): number =>
+  isFiniteNumber(value) ? Math.max(min, Math.round(value)) : min;
+const displayNameOrNull = (value: unknown): string | null =>
+  typeof value === 'string' && value.trim().length > 0 ? value : null;
+/** A record-valued progress field as sent, or the default when the payload holds no record. */
+const recordField = <K extends RecordField>(
+  value: Record<string, unknown>,
+  defaults: UserProgressData,
+  key: K
+): UserProgressData[K] =>
+  isRecord(value[key]) ? (value[key] as UserProgressData[K]) : defaults[key];
+const isApiUpdateHeader = (
+  value: unknown
+): value is Record<string, unknown> & { at: number; id: string; source: 'api' } =>
+  isRecord(value) &&
+  typeof value.id === 'string' &&
+  isFiniteNumber(value.at) &&
+  value.source === 'api';
 const normalizeApiUpdateMeta = (value: unknown): ApiUpdateMeta | undefined => {
-  if (!isRecord(value)) {
-    return undefined;
-  }
-  if (typeof value.id !== 'string' || typeof value.at !== 'number' || !Number.isFinite(value.at)) {
-    return undefined;
-  }
-  if (value.source !== 'api') {
+  if (!isApiUpdateHeader(value)) {
     return undefined;
   }
   const { tasks, taskCount } = capApiTaskUpdates(value.tasks, value.taskCount);
@@ -80,57 +104,23 @@ export const normalizeSharedProgressData = (
   if (!isRecord(value)) {
     return structuredClone(defaultProgressData);
   }
-  const level =
-    typeof value.level === 'number' && Number.isFinite(value.level)
-      ? Math.max(1, Math.round(value.level))
-      : 1;
-  const pmcFaction = value.pmcFaction === 'BEAR' ? 'BEAR' : 'USEC';
-  const traders = isRecord(value.traders)
-    ? (value.traders as UserProgressData['traders'])
-    : defaultProgressData.traders;
-  const skills = isRecord(value.skills)
-    ? (value.skills as UserProgressData['skills'])
-    : defaultProgressData.skills;
-  const taskObjectives = isRecord(value.taskObjectives)
-    ? (value.taskObjectives as UserProgressData['taskObjectives'])
-    : defaultProgressData.taskObjectives;
-  const taskCompletions = isRecord(value.taskCompletions)
-    ? (value.taskCompletions as UserProgressData['taskCompletions'])
-    : defaultProgressData.taskCompletions;
-  const hideoutParts = isRecord(value.hideoutParts)
-    ? (value.hideoutParts as UserProgressData['hideoutParts'])
-    : defaultProgressData.hideoutParts;
-  const hideoutModules = isRecord(value.hideoutModules)
-    ? (value.hideoutModules as UserProgressData['hideoutModules'])
-    : defaultProgressData.hideoutModules;
-  const skillOffsets = isRecord(value.skillOffsets)
-    ? (value.skillOffsets as UserProgressData['skillOffsets'])
-    : defaultProgressData.skillOffsets;
-  const storyChapters = isRecord(value.storyChapters)
-    ? (value.storyChapters as UserProgressData['storyChapters'])
-    : defaultProgressData.storyChapters;
+  const field = <K extends RecordField>(key: K) => recordField(value, defaultProgressData, key);
   return {
-    displayName:
-      typeof value.displayName === 'string' && value.displayName.trim().length > 0
-        ? value.displayName
-        : null,
-    hideoutModules,
-    hideoutParts,
+    displayName: displayNameOrNull(value.displayName),
+    hideoutModules: field('hideoutModules'),
+    hideoutParts: field('hideoutParts'),
     lastApiUpdate: normalizeApiUpdateMeta(value.lastApiUpdate),
-    level,
-    pmcFaction,
-    prestigeLevel:
-      typeof value.prestigeLevel === 'number' && Number.isFinite(value.prestigeLevel)
-        ? Math.max(0, Math.round(value.prestigeLevel))
-        : 0,
-    skillOffsets,
-    skills,
+    level: roundedAtLeast(value.level, 1),
+    pmcFaction: value.pmcFaction === 'BEAR' ? 'BEAR' : 'USEC',
+    prestigeLevel: roundedAtLeast(value.prestigeLevel, 0),
+    skillOffsets: field('skillOffsets'),
+    skills: field('skills'),
     achievements: sanitizeAchievements(value.achievements),
-    storyChapters,
-    taskCompletions,
+    storyChapters: field('storyChapters'),
+    taskCompletions: field('taskCompletions'),
     taskAvailability: sanitizeTaskAvailabilityMap(value.taskAvailability),
-    taskObjectives,
-    traders,
+    taskObjectives: field('taskObjectives'),
+    traders: field('traders'),
   };
 };
 /** HTTP status of a failed shared-profile `$fetch`, wherever ofetch or the server put it. */

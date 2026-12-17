@@ -95,6 +95,101 @@ describe('profileProgressionHelpers', () => {
     expect(normalized.taskAvailability).toEqual({ a: { requirements: 'sig', timestamp: 5 } });
   });
 });
+describe('normalizeSharedProgressData field rules', () => {
+  it('returns a copy of the defaults for a payload that is not a record', () => {
+    const normalized = normalizeSharedProgressData('not-a-record', defaultProgressData);
+    expect(normalized).toEqual(defaultProgressData);
+    expect(normalized).not.toBe(defaultProgressData);
+  });
+  it('rounds finite levels and raises them to their minimum', () => {
+    const rounded = normalizeSharedProgressData(
+      { level: 18.6, prestigeLevel: 2.4 },
+      defaultProgressData
+    );
+    expect([rounded.level, rounded.prestigeLevel]).toEqual([19, 2]);
+    const raised = normalizeSharedProgressData(
+      { level: -3, prestigeLevel: -1 },
+      defaultProgressData
+    );
+    expect([raised.level, raised.prestigeLevel]).toEqual([1, 0]);
+    const invalid = normalizeSharedProgressData(
+      { level: '18', prestigeLevel: Number.NaN },
+      defaultProgressData
+    );
+    expect([invalid.level, invalid.prestigeLevel]).toEqual([1, 0]);
+  });
+  it('keeps only non-blank display names and the BEAR faction value', () => {
+    const blank = normalizeSharedProgressData(
+      { displayName: '   ', pmcFaction: 'bear' },
+      defaultProgressData
+    );
+    expect([blank.displayName, blank.pmcFaction]).toEqual([null, 'USEC']);
+    expect(normalizeSharedProgressData({ displayName: 7 }, defaultProgressData).displayName).toBe(
+      null
+    );
+  });
+  it('keeps record fields as sent and falls back to the defaults otherwise', () => {
+    const traders = { prapor: { level: 2, reputation: 0.1 } };
+    const normalized = normalizeSharedProgressData(
+      { traders, skills: 'invalid', hideoutModules: null },
+      defaultProgressData
+    );
+    expect(normalized.traders).toBe(traders);
+    expect(normalized.skills).toBe(defaultProgressData.skills);
+    expect(normalized.hideoutModules).toBe(defaultProgressData.hideoutModules);
+  });
+  it('keeps a valid API update record with its capped task list', () => {
+    const tasks = Array.from({ length: 22 }, (_, index) => ({
+      id: `task-${index}`,
+      state: 'completed',
+    }));
+    const normalized = normalizeSharedProgressData(
+      { lastApiUpdate: { id: 'update', at: 5, source: 'api', tasks } },
+      defaultProgressData
+    );
+    expect(normalized.lastApiUpdate).toEqual({
+      at: 5,
+      id: 'update',
+      source: 'api',
+      tasks: tasks.slice(0, 20),
+      taskCount: 22,
+    });
+  });
+  it('keeps the API update count without a task list', () => {
+    const counted = normalizeSharedProgressData(
+      { lastApiUpdate: { id: 'update', at: 5, source: 'api', tasks: 'none', taskCount: 7 } },
+      defaultProgressData
+    );
+    expect(counted.lastApiUpdate).toEqual({
+      at: 5,
+      id: 'update',
+      source: 'api',
+      tasks: undefined,
+      taskCount: 7,
+    });
+    const bare = normalizeSharedProgressData(
+      { lastApiUpdate: { id: 'update', at: 5, source: 'api' } },
+      defaultProgressData
+    );
+    expect(bare.lastApiUpdate).toStrictEqual({
+      at: 5,
+      id: 'update',
+      source: 'api',
+      tasks: undefined,
+    });
+  });
+  it.each([
+    ['a non-record', 'update'],
+    ['a non-string id', { id: 1, at: 5, source: 'api' }],
+    ['a non-finite time', { id: 'update', at: Number.NaN, source: 'api' }],
+    ['a non-number time', { id: 'update', at: '5', source: 'api' }],
+    ['another source', { id: 'update', at: 5, source: 'sync' }],
+  ])('drops an API update record with %s', (_label, lastApiUpdate) => {
+    expect(
+      normalizeSharedProgressData({ lastApiUpdate }, defaultProgressData).lastApiUpdate
+    ).toBeUndefined();
+  });
+});
 describe('sharedProfileStatusCode', () => {
   it('reads the status from ofetch, the response, or nowhere', () => {
     expect(sharedProfileStatusCode({ statusCode: 404, status: 500 })).toBe(404);
