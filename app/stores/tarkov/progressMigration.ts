@@ -10,12 +10,14 @@ import type { StoryChapter } from '@/types/tarkov';
 type ModeStates = Partial<Record<GameMode, UserProgressData | undefined>>;
 export type StoryIdChanges = { migrated: number; dropped: number };
 const NO_STORY_ID_CHANGES: StoryIdChanges = { migrated: 0, dropped: 0 };
+/** A legacy top-level `level` still awaits migration while PvP has no level of its own. */
+const hasUnmigratedLegacyLevel = (state: UserState): boolean =>
+  (state as unknown as Record<string, unknown>).level !== undefined && !state.pvp?.level;
 /** Legacy single-mode state (no per-mode buckets, or a top-level level) needs restructuring. */
-export const needsGameModeMigration = (state: UserState): boolean => {
-  const legacyLevel = (state as unknown as Record<string, unknown>).level;
-  if (GAME_MODE_VALUES.some((mode) => !state[mode])) return true;
-  return !state.currentGameMode || (legacyLevel !== undefined && !state.pvp?.level);
-};
+export const needsGameModeMigration = (state: UserState): boolean =>
+  GAME_MODE_VALUES.some((mode) => !state[mode]) ||
+  !state.currentGameMode ||
+  hasUnmigratedLegacyLevel(state);
 /** Normalize every mode's task-completion records. Returns the number of records changed. */
 export const migrateTaskCompletionSchemas = (state: ModeStates): number => {
   const counts = Object.fromEntries(
