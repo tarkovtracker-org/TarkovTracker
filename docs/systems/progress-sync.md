@@ -130,7 +130,7 @@ record fresh pre/post-release aggregate rejection windows and deployed RPC/app r
 
 ### Files
 
-- `app/utils/progressPayloadDiagnostics.ts`, `app/utils/progressPayloadDiagnostics.ts` — stable size-error
+- `app/utils/progressPayloadDiagnostics.ts` — stable size-error
   classification and opt-in aggregate-only byte/count diagnostics
 - `app/stores/tarkov/progressPersistence.ts`, `app/stores/tarkov/startupLoad.ts`,
   `app/stores/tarkov/syncSession.ts`, `app/stores/tarkov/realtimeListener.ts`,

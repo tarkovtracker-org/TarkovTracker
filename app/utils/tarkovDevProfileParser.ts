@@ -170,13 +170,15 @@ function writeCooldownMap(entries: CooldownMap): void {
     logger.debug('[TarkovDevImportCooldown] Failed to write cooldown storage:', error);
   }
 }
+const isActiveImportCooldown = (cooldownMs: number): boolean =>
+  Number.isFinite(cooldownMs) && cooldownMs > 0;
 export function getImportCooldownRemainingMs(
   tarkovUid: number,
   mode: string,
   cooldownMs: number,
   now = Date.now()
 ): number {
-  if (!Number.isFinite(cooldownMs) || cooldownMs <= 0) return 0;
+  if (!isActiveImportCooldown(cooldownMs)) return 0;
   const importedAt = readCooldownMap()[buildEntryKey(tarkovUid, mode)];
   if (typeof importedAt !== 'number' || importedAt > now) return 0;
   return Math.max(0, importedAt + cooldownMs - now);

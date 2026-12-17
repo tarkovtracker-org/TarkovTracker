@@ -64,14 +64,14 @@ describe('EFT import progress application', () => {
     const sets: ImportTaskSets = {
       completed: { pvp: new Set(), pve: new Set(['task']), seasonal: new Set() },
       completedAt: { pvp: new Map(), pve: new Map(), seasonal: new Map() },
-      started: { pvp: new Set(), pve: new Set(), seasonal: new Set() },
-      failed: { pvp: new Set(), pve: new Set(), seasonal: new Set() },
+      started: { pvp: new Set(), pve: new Set(['started']), seasonal: new Set() },
+      failed: { pvp: new Set(), pve: new Set(['failed']), seasonal: new Set() },
     };
     const onSwitched = vi.fn();
     await expect(
       applyModeImports(
         store,
-        new Map([['pve', [{ id: 'task' }]]]),
+        new Map([['pve', [{ id: 'task' }, { id: 'started' }, { id: 'failed' }]]]),
         'pve',
         'pvp',
         sets,
@@ -82,5 +82,7 @@ describe('EFT import progress application', () => {
     expect(onSwitched).toHaveBeenCalledWith('pve');
     expect(methods.switchGameMode).toHaveBeenCalledWith('pve');
     expect(methods.setTaskComplete).not.toHaveBeenCalled();
+    expect(methods.setTaskActive).not.toHaveBeenCalled();
+    expect(methods.setTaskFailed).not.toHaveBeenCalled();
   });
 });
