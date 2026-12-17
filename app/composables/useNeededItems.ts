@@ -7,6 +7,18 @@ import {
   itemMatchesQuery,
   neededCountOf,
 } from '@/features/neededitems/neededItemFilters';
+import {
+  addAggregatedNeed,
+  addGroupedNeedCounts,
+  createGroupAccumulator,
+  hasTaskTypeSelection,
+  passesTaskEditionAndPrestige,
+  showsUnknownTaskNeeds,
+  withGroupTotals,
+  type CollectedNeed,
+  type GroupedNeededItemAccumulator,
+  type GroupTarget,
+} from '@/features/neededitems/neededItemsAggregation';
 import { useNeedSelfCompletion } from '@/features/neededitems/useNeedSelfCompletion';
 import { useMetadataStore } from '@/stores/useMetadata';
 import { usePreferencesStore } from '@/stores/usePreferences';
@@ -17,7 +29,12 @@ import { fuzzyMatch } from '@/utils/fuzzySearch';
 import { logger } from '@/utils/logger';
 import { perfNow, roundPerfMs } from '@/utils/perf';
 import { ALL_TAB_ICON } from '@/utils/statusTones';
-import { buildTaskTypeFilterOptions, filterTasksByTypeSettings } from '@/utils/taskTypeFilters';
+import {
+  buildTaskTypeFilterOptions,
+  filterTasksByTypeSettings,
+  type TaskTypeFilterOptions,
+} from '@/utils/taskTypeFilters';
+import { matchesTaskFaction } from '@/utils/traderTaskCounts';
 import type {
   NeededItemsFirFilter,
   NeededItemsFilterType,
@@ -29,6 +46,7 @@ import type {
   NeededItemHideoutModule,
   NeededItemTaskObjective,
   TarkovItem,
+  Task,
 } from '@/types/tarkov';
 import type { StatusTabItem } from '@/utils/statusTones';
 const DEFAULT_FULL_LOAD_TIMEOUT_MS = 5000;
@@ -313,89 +331,109 @@ export function useNeededItems(options: UseNeededItemsOptions = {}): UseNeededIt
       queueFullItemsLoad({ priority: 'high', timeout: 800, minTime: 8, delayMs: 0 });
     }
   });
+  type NeedCollectionContext = {
+    taskTypeOptions: TaskTypeFilterOptions;
+    hasTypeSelection: boolean;
+  };
+  const combinedNeeds = (): (NeededItemTaskObjective | NeededItemHideoutModule)[] => [
+    ...(neededItemTaskObjectives.value || []),
+    ...(neededItemHideoutModules.value || []),
+  ];
+  const matchesNeedFaction = (task: Task | undefined, progressTeamId: string): boolean => {
+    const taskFaction = progressStore.playerFaction[progressTeamId] ?? userFaction.value;
+    return !task || matchesTaskFaction(task.factionName, taskFaction);
+  };
+  const isInvalidOrHiddenForTeam = (
+    need: NeededItemTaskObjective,
+    progressTeamId: string,
+    hiddenForSelf: boolean
+  ): boolean =>
+    progressStore.invalidTasks?.[need.taskId]?.[progressTeamId] === true ||
+    (hiddenForSelf && !neededByTeammate(need));
+  const isNeedTaskTypeVisible = (task: Task | undefined, context: NeedCollectionContext) => {
+    if (task) return visibleTaskIds.value.has(task.id);
+    return showsUnknownTaskNeeds(context.taskTypeOptions, context.hasTypeSelection);
+  };
+  /** The need's `hiddenForSelf` flag, or null when its task or team excludes it. */
+  const resolveTeamVisibility = (
+    need: NeededItemTaskObjective,
+    task: Task | undefined,
+    progressTeamId: string,
+    context: NeedCollectionContext
+  ): boolean | null => {
+    const hiddenForSelf = isHiddenForSelf(need, progressTeamId);
+    if (isInvalidOrHiddenForTeam(need, progressTeamId, hiddenForSelf)) return null;
+    if (!isNeedTaskTypeVisible(task, context)) return null;
+    return hiddenForSelf;
+  };
+  const resolveTaskNeedVisibility = (
+    need: NeededItemTaskObjective,
+    context: NeedCollectionContext
+  ): boolean | null => {
+    if (!passesTaskEditionAndPrestige(need.taskId, context.taskTypeOptions)) return null;
+    const task = metadataStore.getTaskById(need.taskId);
+    const progressTeamId = getNeedProgressTeamId(need);
+    if (!matchesNeedFaction(task, progressTeamId)) return null;
+    return resolveTeamVisibility(need, task, progressTeamId, context);
+  };
+  const resolveNeedItemId = (
+    need: NeededItemTaskObjective | NeededItemHideoutModule,
+    warning: string
+  ): string | undefined => {
+    const itemId = getNeededItemId(need);
+    if (!itemId) logger.warn(warning, need);
+    return itemId;
+  };
+  const collectTaskObjectiveNeed = (
+    need: NeededItemTaskObjective,
+    context: NeedCollectionContext
+  ): CollectedNeed | null => {
+    const hiddenForSelf = resolveTaskNeedVisibility(need, context);
+    if (hiddenForSelf === null) return null;
+    const itemId = resolveNeedItemId(
+      need,
+      '[NeededItems] Skipping objective without item/markerItem:'
+    );
+    if (!itemId) return null;
+    return { key: `task:${need.taskId}:${itemId}:${need.id}`, need, hiddenForSelf };
+  };
+  const collectHideoutNeed = (need: NeededItemHideoutModule): CollectedNeed | null => {
+    const itemId = resolveNeedItemId(
+      need,
+      '[NeededItems] Skipping hideout requirement without item:'
+    );
+    if (!itemId) return null;
+    return { key: `hideout:${need.hideoutModule.id}:${itemId}`, need, hiddenForSelf: false };
+  };
+  const collectNeed = (
+    need: NeededItemTaskObjective | NeededItemHideoutModule,
+    context: NeedCollectionContext
+  ): CollectedNeed | null =>
+    need.needType === 'taskObjective'
+      ? collectTaskObjectiveNeed(need, context)
+      : collectHideoutNeed(need);
+  const logAllItemsPerf = (inputItems: number, outputItems: number, startedAt: number) => {
+    if (!perfDebug.value) return;
+    logPerf('all-items', {
+      inputItems,
+      outputItems,
+      ms: roundPerfMs(perfNow() - startedAt),
+      taskObjectives: (neededItemTaskObjectives.value || []).length,
+      hideoutModules: (neededItemHideoutModules.value || []).length,
+    });
+  };
   const allItems = computed(() => {
     const startedAt = perfDebug.value ? perfNow() : 0;
-    const combined = [
-      ...(neededItemTaskObjectives.value || []),
-      ...(neededItemHideoutModules.value || []),
-    ];
+    const combined = combinedNeeds();
     const taskTypeOptions = taskTypeFilterOptions.value;
-    const hasTypeSelection =
-      taskTypeOptions.showKappa ||
-      taskTypeOptions.showLightkeeper ||
-      taskTypeOptions.showNonSpecial;
+    const context = { taskTypeOptions, hasTypeSelection: hasTaskTypeSelection(taskTypeOptions) };
     const aggregated = new Map<string, NeededItemTaskObjective | NeededItemHideoutModule>();
     for (const need of combined) {
-      let key: string;
-      let itemId: string | undefined;
-      let hiddenForSelf = false;
-      if (need.needType === 'taskObjective') {
-        if (taskTypeOptions.excludedTaskIds.has(need.taskId)) {
-          continue;
-        }
-        const taskPrestigeLevel = taskTypeOptions.prestigeTaskMap.get(need.taskId);
-        if (
-          taskPrestigeLevel !== undefined &&
-          taskPrestigeLevel !== taskTypeOptions.userPrestigeLevel
-        ) {
-          continue;
-        }
-        const task = metadataStore.getTaskById(need.taskId);
-        const progressTeamId = getNeedProgressTeamId(need);
-        const taskFaction = progressStore.playerFaction[progressTeamId] ?? userFaction.value;
-        if (task && task.factionName !== 'Any' && task.factionName !== taskFaction) {
-          continue;
-        }
-        hiddenForSelf = isHiddenForSelf(need, progressTeamId);
-        if (
-          progressStore.invalidTasks?.[need.taskId]?.[progressTeamId] === true ||
-          (hiddenForSelf && !neededByTeammate(need))
-        ) {
-          continue;
-        }
-        if (task && !visibleTaskIds.value.has(task.id)) {
-          continue;
-        }
-        if (!task && hasTypeSelection && !taskTypeOptions.showNonSpecial) {
-          continue;
-        }
-        itemId = getNeededItemId(need);
-        if (!itemId) {
-          logger.warn('[NeededItems] Skipping objective without item/markerItem:', need);
-          continue;
-        }
-        key = `task:${need.taskId}:${itemId}:${need.id}`;
-      } else {
-        itemId = getNeededItemId(need);
-        if (!itemId) {
-          logger.warn('[NeededItems] Skipping hideout requirement without item:', need);
-          continue;
-        }
-        key = `hideout:${need.hideoutModule.id}:${itemId}`;
-      }
-      const existing = aggregated.get(key);
-      const normalizedCount = need.count ?? 0;
-      if (existing) {
-        const newCount = (existing.count ?? 0) + normalizedCount;
-        aggregated.set(key, { ...existing, count: newCount });
-      } else {
-        aggregated.set(key, {
-          ...need,
-          count: normalizedCount,
-          ...(hiddenForSelf && { hiddenForSelf }),
-        });
-      }
+      const collected = collectNeed(need, context);
+      if (collected) addAggregatedNeed(aggregated, collected);
     }
     const result = Array.from(aggregated.values());
-    if (perfDebug.value) {
-      logPerf('all-items', {
-        inputItems: combined.length,
-        outputItems: result.length,
-        ms: roundPerfMs(perfNow() - startedAt),
-        taskObjectives: (neededItemTaskObjectives.value || []).length,
-        hideoutModules: (neededItemHideoutModules.value || []).length,
-      });
-    }
+    logAllItemsPerf(combined.length, result.length, startedAt);
     return result;
   });
   const isParentCompleted = (need: NeededItemTaskObjective | NeededItemHideoutModule): boolean => {
@@ -614,8 +652,6 @@ export function useNeededItems(options: UseNeededItemsOptions = {}): UseNeededIt
     }
     return sorted;
   });
-  type GroupedNeededItemAccumulator = Omit<GroupedNeededItem, 'total' | 'currentCount'>;
-  type GroupTarget = { id: string; data: TarkovItem; name: string };
   const canGroupItem = (item: TarkovItem | undefined): item is TarkovItem & { name: string } =>
     Boolean(item?.id && item?.name);
   const groupEntryName = (item: TarkovItem | undefined): string | undefined => {
@@ -688,67 +724,32 @@ export function useNeededItems(options: UseNeededItemsOptions = {}): UseNeededIt
   const groupedNeeds = computed((): GroupedNeed[] => resolveGroupedNeeds(selfFilteredItems.value));
   // Needs folded into the Group by item groups; teammate-only needs are not among them.
   const groupedNeedCount = computed(() => groupedNeeds.value.length);
+  const groupNeedCurrentCount = (
+    need: NeededItemTaskObjective | NeededItemHideoutModule,
+    count: number
+  ): number =>
+    need.needType === 'taskObjective'
+      ? taskNeedCount(need, count)
+      : Math.min(tarkovStore.getHideoutPartCount(need.id) ?? 0, count);
+  const getOrCreateGroup = (
+    groups: Map<string, GroupedNeededItemAccumulator>,
+    target: GroupTarget
+  ): GroupedNeededItemAccumulator => {
+    const existingGroup = groups.get(target.id);
+    if (existingGroup) return existingGroup;
+    const group = createGroupAccumulator(target);
+    groups.set(target.id, group);
+    return group;
+  };
   const groupedItems = computed((): GroupedNeededItem[] => {
     const startedAt = perfDebug.value ? perfNow() : 0;
     const groups = new Map<string, GroupedNeededItemAccumulator>();
     for (const { need, target } of groupedNeeds.value) {
-      const { id: itemId, data: itemData, name: itemName } = target;
-      const existingGroup = groups.get(itemId);
-      if (!existingGroup) {
-        groups.set(itemId, {
-          item: {
-            id: itemData.id,
-            name: itemName,
-            iconLink: itemData.iconLink,
-            image512pxLink: itemData.image512pxLink,
-            backgroundColor: itemData.backgroundColor,
-            wikiLink: itemData.wikiLink,
-            link: itemData.link,
-          },
-          taskFir: 0,
-          taskFirCurrent: 0,
-          taskNonFir: 0,
-          taskNonFirCurrent: 0,
-          hideoutFir: 0,
-          hideoutFirCurrent: 0,
-          hideoutNonFir: 0,
-          hideoutNonFirCurrent: 0,
-        });
-      }
-      const group = groups.get(itemId)!;
+      const group = getOrCreateGroup(groups, target);
       const count = neededCountOf(need);
-      let needCurrentCount: number;
-      if (need.needType === 'taskObjective') {
-        needCurrentCount = taskNeedCount(need, count);
-        if (need.foundInRaid) {
-          group.taskFir += count;
-          group.taskFirCurrent += needCurrentCount;
-        } else {
-          group.taskNonFir += count;
-          group.taskNonFirCurrent += needCurrentCount;
-        }
-      } else {
-        const hideoutPartCount = tarkovStore.getHideoutPartCount(need.id);
-        needCurrentCount = Math.min(hideoutPartCount ?? 0, count);
-        if (need.foundInRaid) {
-          group.hideoutFir += count;
-          group.hideoutFirCurrent += needCurrentCount;
-        } else {
-          group.hideoutNonFir += count;
-          group.hideoutNonFirCurrent += needCurrentCount;
-        }
-      }
+      addGroupedNeedCounts(group, need, count, groupNeedCurrentCount(need, count));
     }
-    const mapped = Array.from(groups.values()).map((group) => ({
-      ...group,
-      total: group.taskFir + group.taskNonFir + group.hideoutFir + group.hideoutNonFir,
-      currentCount:
-        group.taskFirCurrent +
-        group.taskNonFirCurrent +
-        group.hideoutFirCurrent +
-        group.hideoutNonFirCurrent,
-    }));
-    const sorted = sortGroupedItems(mapped);
+    const sorted = sortGroupedItems(Array.from(groups.values()).map(withGroupTotals));
     if (perfDebug.value) {
       logPerf('grouped-items', {
         inputItems: filteredItems.value.length,
