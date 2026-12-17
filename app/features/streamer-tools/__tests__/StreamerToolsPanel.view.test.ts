@@ -3,6 +3,7 @@ import { mockNuxtImport } from '@nuxt/test-utils/runtime';
 import { mount } from '@vue/test-utils';
 import { describe, expect, it, vi } from 'vitest';
 import { computed, ref } from 'vue';
+import StreamerToolsAppearanceCard from '@/features/streamer-tools/StreamerToolsAppearanceCard.vue';
 import StreamerToolsPanel from '@/features/streamer-tools/StreamerToolsPanel.vue';
 const { editorHolder } = vi.hoisted(() => ({ editorHolder: { current: {} as object } }));
 mockNuxtImport('useToast', () => () => ({ add: vi.fn() }));
@@ -51,6 +52,18 @@ const mountPanel = () =>
     },
   });
 describe('StreamerToolsPanel view state', () => {
+  it('passes the shared editor and distinct field ids to the appearance card', () => {
+    const editor = createEditor();
+    const wrapper = mountPanel();
+    const card = wrapper.findComponent(StreamerToolsAppearanceCard);
+    expect(card.props('editor')).toBe(editor);
+    const ids = Object.values(card.props('fieldIds') as Record<string, string>);
+    const radioGroupIds = wrapper
+      .findAll('[role="radiogroup"]')
+      .map((group) => group.attributes('aria-labelledby'));
+    expect(ids).toHaveLength(11);
+    expect(new Set([...ids, ...radioGroupIds]).size).toBe(13);
+  });
   it('styles the game mode and widget choices by selection and switches them on click', async () => {
     const editor = createEditor();
     const wrapper = mountPanel();

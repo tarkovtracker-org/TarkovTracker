@@ -368,3 +368,5 @@ export function useStreamerToolsOverlay() {
     resetSettings,
   };
 }
+/** The overlay editor state shared by the streamer tools panel and its appearance card. */
+export type StreamerToolsOverlay = ReturnType<typeof useStreamerToolsOverlay>;

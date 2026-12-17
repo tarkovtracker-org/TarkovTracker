@@ -4,6 +4,7 @@ import {
   type OverlaySize,
   type StreamerToolsSettings,
 } from '@/features/streamer-tools/composables/useStreamerToolsSettings';
+import { GAME_MODES, type GameMode } from '@/utils/constants';
 /** Origin used without a browser window: the configured app URL without its trailing slash. */
 export const resolveConfiguredAppOrigin = (configured: unknown): string =>
   typeof configured === 'string' && configured.trim().length > 0
@@ -115,3 +116,43 @@ export const calculateSelfContainedPreviewHeight = (settings: StreamerToolsSetti
       (PREVIEW_SIZE_MULTIPLIERS[settings.size] ?? 1) +
       PREVIEW_FRAME_PADDING_PX
   );
+const MODE_BUTTON_CLASSES: Record<GameMode, { active: string; inactive: string }> = {
+  [GAME_MODES.PVP]: {
+    active: 'bg-pvp-800 text-pvp-100',
+    inactive: 'text-pvp-300 hover:bg-pvp-950/60 light:text-pvp-700 light:hover:bg-pvp-100/70',
+  },
+  [GAME_MODES.PVE]: {
+    active: 'bg-pve-700 text-pve-100',
+    inactive: 'text-pve-300 hover:bg-pve-950/60 light:text-pve-700 light:hover:bg-pve-100/70',
+  },
+  [GAME_MODES.SEASONAL]: {
+    active: 'bg-warning-700 text-warning-50',
+    inactive:
+      'text-warning-300 hover:bg-warning-950/60 light:text-warning-700 light:hover:bg-warning-100/70',
+  },
+};
+/** Color classes for a game mode radio button. */
+export const modeButtonClass = (mode: GameMode, selectedMode: GameMode): string =>
+  MODE_BUTTON_CLASSES[mode][mode === selectedMode ? 'active' : 'inactive'];
+/** Color classes for a widget radio card. */
+export const metricOptionClass = (isSelected: boolean): string =>
+  isSelected
+    ? 'border-primary-400 bg-primary-800/30 light:bg-primary-100 text-primary-100 light:text-primary-800'
+    : 'text-surface-200 hover:bg-surface-800/80 border-line';
+interface PreviewFrameView {
+  frameClass: string;
+  iframeClass: string;
+  iframeStyle?: { height: string };
+}
+/** Preview frame styling: widget-sized for self-contained overlays, 16:9 for a scene canvas. */
+export const describePreviewFrame = (
+  isSelfContained: boolean,
+  selfContainedHeight: number
+): PreviewFrameView =>
+  isSelfContained
+    ? {
+        frameClass: 'bg-surface-950/70 p-3',
+        iframeClass: 'rounded-md',
+        iframeStyle: { height: `${selfContainedHeight}px` },
+      }
+    : { frameClass: 'aspect-video', iframeClass: 'h-full' };

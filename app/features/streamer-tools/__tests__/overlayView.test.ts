@@ -6,7 +6,10 @@ import {
 import {
   buildOverlayUrl,
   calculateSelfContainedPreviewHeight,
+  describePreviewFrame,
   hasCustomColorGroup,
+  metricOptionClass,
+  modeButtonClass,
   resolveConfiguredAppOrigin,
 } from '@/features/streamer-tools/overlayView';
 const settingsWith = (changes: Partial<StreamerToolsSettings>): StreamerToolsSettings => ({
@@ -91,5 +94,44 @@ describe('calculateSelfContainedPreviewHeight', () => {
     [{ size: 'unknown' as StreamerToolsSettings['size'] }, 224],
   ])('sizes %o to %i pixels', (changes, expected) => {
     expect(calculateSelfContainedPreviewHeight(settingsWith(changes))).toBe(expected);
+  });
+});
+describe('panel view classes', () => {
+  it.each([
+    [
+      'pvp',
+      'bg-pvp-800 text-pvp-100',
+      'text-pvp-300 hover:bg-pvp-950/60 light:text-pvp-700 light:hover:bg-pvp-100/70',
+    ],
+    [
+      'pve',
+      'bg-pve-700 text-pve-100',
+      'text-pve-300 hover:bg-pve-950/60 light:text-pve-700 light:hover:bg-pve-100/70',
+    ],
+    [
+      'seasonal',
+      'bg-warning-700 text-warning-50',
+      'text-warning-300 hover:bg-warning-950/60 light:text-warning-700 light:hover:bg-warning-100/70',
+    ],
+  ] as const)('styles the %s mode button by selection', (mode, active, inactive) => {
+    expect(modeButtonClass(mode, mode)).toBe(active);
+    expect(modeButtonClass(mode, mode === 'pvp' ? 'pve' : 'pvp')).toBe(inactive);
+  });
+  it('styles widget cards by selection', () => {
+    expect(metricOptionClass(true)).toBe(
+      'border-primary-400 bg-primary-800/30 light:bg-primary-100 text-primary-100 light:text-primary-800'
+    );
+    expect(metricOptionClass(false)).toBe('text-surface-200 hover:bg-surface-800/80 border-line');
+  });
+  it('sizes the preview frame for each container', () => {
+    expect(describePreviewFrame(true, 188)).toEqual({
+      frameClass: 'bg-surface-950/70 p-3',
+      iframeClass: 'rounded-md',
+      iframeStyle: { height: '188px' },
+    });
+    expect(describePreviewFrame(false, 188)).toEqual({
+      frameClass: 'aspect-video',
+      iframeClass: 'h-full',
+    });
   });
 });
