@@ -1,14 +1,35 @@
 import { useSupabaseSync, type SupabaseSyncReturn } from '@/composables/supabase/useSupabaseSync';
 import { normalizeTaskIdList } from '@/features/maps/utils/mapTaskVisibility';
 import {
+  buildKeepLocalOutcome,
+  buildMissingRowOutcome,
+  buildRemoteRowOutcome,
+  canUseGuestFallback,
+  describeSessionTransition,
+  isAccountSwitch,
+  isActiveSession,
+  isPreferencesLoadError,
+  readSnapshotState,
+  resolveLocaleOverrideToRestore,
+  resolveSnapshotPersistedAt,
+  selectOwnerSnapshot,
+  shouldKeepLocalState,
+  type ActivePreferencesSessionTransition,
+  type PreferencesRow,
+  type PreferencesSessionTransition,
+  type RemotePreferencesOutcome,
+} from '@/stores/preferences/syncReconciliation';
+import {
   clearPendingResetPreferencesSnapshot,
   getPersistedPreferencesState,
   readPersistedPreferencesSnapshot,
   readPendingResetPreferencesSnapshot,
   resetPreferencesStoreForSessionTransition,
   usePreferencesStore,
+  type PersistedPreferencesSnapshot,
   type PersistedPreferencesState,
   type PreferencesState,
+  type PreferencesStore,
 } from '@/stores/usePreferences';
 import { SKILL_SORT_MODES, TRADER_SORT_DIRECTIONS, TRADER_SORT_MODES } from '@/utils/constants';
 import { logger } from '@/utils/logger';
@@ -22,12 +43,6 @@ function normalizeEnum<T>(value: T, allowed: readonly T[]): T | null {
 }
 let stopUserWatch: (() => void) | null = null;
 let preferencesSyncController: SupabaseSyncReturn<PreferencesState> | null = null;
-function getRowLocaleOverride(row: Record<string, unknown>): string | null {
-  const localeOverride = row.locale_override;
-  if (typeof localeOverride !== 'string') return null;
-  const trimmedLocaleOverride = localeOverride.trim();
-  return trimmedLocaleOverride.length > 0 ? trimmedLocaleOverride : null;
-}
 type SupabasePreferencesClient = {
   from: (table: string) => {
     select: (query: string) => {
@@ -70,26 +85,6 @@ const applyPersistedPreferencesState = (
 ) => {
   preferencesStore.replacePersistedState(state);
 };
-const parseTimestamp = (value: unknown): number | null => {
-  if (typeof value !== 'string' || value.trim().length === 0) {
-    return null;
-  }
-  const parsed = Date.parse(value);
-  return Number.isNaN(parsed) ? null : parsed;
-};
-const shouldPreferLocalState = (
-  persistedAt: number | null | undefined,
-  row: Record<string, unknown>
-): boolean => {
-  if (typeof persistedAt !== 'number' || Number.isNaN(persistedAt)) {
-    return false;
-  }
-  const remoteUpdatedAt = parseTimestamp(row.updated_at);
-  if (remoteUpdatedAt === null) {
-    return true;
-  }
-  return persistedAt > remoteUpdatedAt;
-};
 const applyPreferencesRow = (
   preferencesStore: ReturnType<typeof usePreferencesStore>,
   row: Record<string, unknown>
@@ -122,12 +117,6 @@ const applyPreferencesRow = (
       (preferencesStore.$state as unknown as Record<string, unknown>)[camelKey] = value;
     }
   }
-};
-const getPersistedLocaleOverride = (state: PersistedPreferencesState | null): string | null => {
-  const localeOverride = state?.localeOverride;
-  if (typeof localeOverride !== 'string') return null;
-  const trimmedLocaleOverride = localeOverride.trim();
-  return trimmedLocaleOverride.length > 0 ? trimmedLocaleOverride : null;
 };
 const buildPreferencesSyncPayload = (
   preferencesState: PreferencesState,
@@ -223,6 +212,147 @@ const buildPreferencesSyncPayload = (
     ),
   };
 };
+type LocalRestorePlan = {
+  /** Snapshot kept by a session-transition reset; cleared once sync starts for its owner. */
+  pendingSnapshot: PersistedPreferencesSnapshot | null;
+  restoreState: PersistedPreferencesState | null;
+  persistedAt: number | null | undefined;
+};
+const readPendingSnapshot = (userId: string | null): PersistedPreferencesSnapshot | null =>
+  userId ? readPendingResetPreferencesSnapshot(userId) : null;
+const readGuestSnapshot = (
+  allowGuestFallback: boolean,
+  ownerSnapshot: PersistedPreferencesSnapshot | null
+): PersistedPreferencesSnapshot | null =>
+  allowGuestFallback && !ownerSnapshot ? readPersistedPreferencesSnapshot(null) : null;
+const resolveRestoreState = (
+  allowGuestFallback: boolean,
+  ownerSnapshot: PersistedPreferencesSnapshot | null,
+  guestSnapshot: PersistedPreferencesSnapshot | null,
+  preferencesStore: PreferencesStore
+): PersistedPreferencesState | null => {
+  const ownerState = readSnapshotState(ownerSnapshot);
+  if (ownerState || !allowGuestFallback) return ownerState;
+  return readSnapshotState(guestSnapshot) ?? getPersistedPreferencesState(preferencesStore.$state);
+};
+const resolveLocalRestorePlan = (
+  session: PreferencesSessionTransition,
+  preferencesStore: PreferencesStore
+): LocalRestorePlan => {
+  const pendingSnapshot = readPendingSnapshot(session.userId);
+  const persistedSnapshot = pendingSnapshot ?? readPersistedPreferencesSnapshot(session.userId);
+  const ownerSnapshot = selectOwnerSnapshot(session.activeUserId, persistedSnapshot);
+  const allowGuestFallback = canUseGuestFallback(session);
+  const guestSnapshot = readGuestSnapshot(allowGuestFallback, ownerSnapshot);
+  return {
+    pendingSnapshot,
+    restoreState: resolveRestoreState(
+      allowGuestFallback,
+      ownerSnapshot,
+      guestSnapshot,
+      preferencesStore
+    ),
+    persistedAt: resolveSnapshotPersistedAt(ownerSnapshot, guestSnapshot),
+  };
+};
+const resetForSignedOutSession = (session: PreferencesSessionTransition): void => {
+  // The initial logged-out run keeps guest preferences while auth hydrates.
+  if (!session.isInitialRun) {
+    resetPreferencesStoreForSessionTransition(session.previousUserId);
+  }
+};
+const resetForSignedInSession = (
+  preferencesStore: PreferencesStore,
+  session: ActivePreferencesSessionTransition,
+  restoreState: PersistedPreferencesState | null
+): void => {
+  if (isAccountSwitch(session)) {
+    resetPreferencesStoreForSessionTransition(session.previousUserId);
+    return;
+  }
+  if (!restoreState) {
+    preferencesStore.resetToDefaults();
+  }
+};
+/** Resets and pre-applies local preferences; returns false when no account is signed in. */
+const prepareStoreForSessionTransition = (
+  preferencesStore: PreferencesStore,
+  session: PreferencesSessionTransition,
+  restoreState: PersistedPreferencesState | null
+): session is ActivePreferencesSessionTransition => {
+  if (!isActiveSession(session)) {
+    resetForSignedOutSession(session);
+    return false;
+  }
+  resetForSignedInSession(preferencesStore, session, restoreState);
+  if (restoreState) {
+    applyPersistedPreferencesState(preferencesStore, restoreState);
+  }
+  return true;
+};
+type PreferencesRowResponse = { data: unknown; error: { code?: string } | null };
+const queryPreferencesRow = (
+  client: SupabasePreferencesClient,
+  userId: string
+): Promise<PreferencesRowResponse> =>
+  client.from('user_preferences').select('*').eq('user_id', userId).maybeSingle();
+/** Returns null when the remote row could not be loaded and sync must not start. */
+const reconcileRemotePreferencesRow = (
+  preferencesStore: PreferencesStore,
+  { data, error }: PreferencesRowResponse,
+  localPlan: LocalRestorePlan
+): RemotePreferencesOutcome | null => {
+  if (isPreferencesLoadError(error)) {
+    logger.error('[PreferencesSyncPlugin] Error loading preferences from Supabase:', error);
+    return null;
+  }
+  if (!data) return buildMissingRowOutcome(localPlan.restoreState);
+  logger.debug('[PreferencesSyncPlugin] Loading preferences from Supabase:', data);
+  const row = data as PreferencesRow;
+  if (shouldKeepLocalState(localPlan.restoreState, localPlan.persistedAt, row)) {
+    return buildKeepLocalOutcome();
+  }
+  applyPreferencesRow(preferencesStore, row);
+  return buildRemoteRowOutcome(resolveLocaleOverrideToRestore(row, localPlan.restoreState));
+};
+const isCurrentSession = (user: SupabasePreferencesApi['user'], userId: string): boolean =>
+  user.loggedIn && user.id === userId;
+/** Sync starts only after a successful load and while the same account is still signed in. */
+const canActivatePreferencesSync = (
+  outcome: RemotePreferencesOutcome | null,
+  user: SupabasePreferencesApi['user'],
+  userId: string
+): outcome is RemotePreferencesOutcome => outcome !== null && isCurrentSession(user, userId);
+const applyPrivateShareVisibilityDefaults = (preferencesStore: PreferencesStore): void => {
+  preferencesStore.setProfileSharePvePublic(false);
+  preferencesStore.setProfileSharePvpPublic(false);
+};
+const restoreLocaleOverride = (
+  preferencesStore: PreferencesStore,
+  localeOverride: string | null
+): void => {
+  if (localeOverride && preferencesStore.localeOverride !== localeOverride) {
+    preferencesStore.setLocaleOverride(localeOverride);
+  }
+};
+const activatePreferencesSync = (
+  preferencesStore: PreferencesStore,
+  userId: string,
+  localPlan: LocalRestorePlan,
+  outcome: RemotePreferencesOutcome
+): void => {
+  if (outcome.shouldApplyShareVisibilityDefaults) {
+    applyPrivateShareVisibilityDefaults(preferencesStore);
+  }
+  const syncController = startPreferencesSync(preferencesStore, userId);
+  if (outcome.shouldSyncLocalStateToRemote) {
+    void syncController.syncToSupabase(preferencesStore.$state);
+  }
+  restoreLocaleOverride(preferencesStore, outcome.localeOverrideToRestore);
+  if (localPlan.pendingSnapshot) {
+    clearPendingResetPreferencesSnapshot(userId);
+  }
+};
 export default defineNuxtPlugin((nuxtApp) => {
   if (import.meta.env.MODE === 'test') return;
   const pinia = nuxtApp.$pinia as Pinia | undefined;
@@ -239,97 +369,24 @@ export default defineNuxtPlugin((nuxtApp) => {
   stopPreferencesSync();
   stopUserWatch = watch(
     () => [$supabase.user.loggedIn, $supabase.user.id] as const,
-    async ([loggedIn, userId], previous) => {
-      const previousUserId = previous?.[1] ?? null;
-      const isInitialRun = previous === undefined;
-      let localeOverrideToRestore: string | null = null;
-      let shouldApplyShareVisibilityDefaults = false;
-      let shouldSyncLocalStateToRemote = false;
-      const pendingSnapshot = userId ? readPendingResetPreferencesSnapshot(userId) : null;
-      const persistedSnapshot = pendingSnapshot ?? readPersistedPreferencesSnapshot(userId);
-      const matchingLocalSnapshot =
-        loggedIn && userId && persistedSnapshot?.ownerUserId === userId ? persistedSnapshot : null;
-      const guestLocalSnapshot =
-        loggedIn && userId && !matchingLocalSnapshot && previousUserId === null
-          ? readPersistedPreferencesSnapshot(null)
-          : null;
-      const matchingLocalState = matchingLocalSnapshot?.state ?? null;
-      const legacyLocalState =
-        loggedIn && userId && !matchingLocalState && previousUserId === null
-          ? (guestLocalSnapshot?.state ?? getPersistedPreferencesState(preferencesStore.$state))
-          : null;
-      const restoreState = matchingLocalState ?? legacyLocalState;
+    async (current, previous) => {
+      const session = describeSessionTransition(current, previous);
+      // Read local snapshots before any reset below replaces the pending reset snapshot.
+      const localPlan = resolveLocalRestorePlan(session, preferencesStore);
+      let outcome: RemotePreferencesOutcome | null;
       try {
         stopPreferencesSync();
-        if (!loggedIn || !userId) {
-          if (!isInitialRun) {
-            resetPreferencesStoreForSessionTransition(previousUserId);
-          }
+        if (!prepareStoreForSessionTransition(preferencesStore, session, localPlan.restoreState)) {
           return;
         }
-        if (previousUserId && previousUserId !== userId) {
-          resetPreferencesStoreForSessionTransition(previousUserId);
-        } else if (!restoreState) {
-          preferencesStore.resetToDefaults();
-        }
-        if (restoreState) {
-          applyPersistedPreferencesState(preferencesStore, restoreState);
-        }
-        const { data, error } = await $supabase.client
-          .from('user_preferences')
-          .select('*')
-          .eq('user_id', userId)
-          .maybeSingle();
-        if (error && error.code !== 'PGRST116') {
-          logger.error('[PreferencesSyncPlugin] Error loading preferences from Supabase:', error);
-          return;
-        }
-        if (data) {
-          logger.debug('[PreferencesSyncPlugin] Loading preferences from Supabase:', data);
-          const row = data as Record<string, unknown>;
-          const preferLocalState =
-            Boolean(restoreState) &&
-            shouldPreferLocalState(
-              matchingLocalSnapshot?.persistedAt ?? guestLocalSnapshot?.persistedAt,
-              row
-            );
-          if (preferLocalState) {
-            shouldSyncLocalStateToRemote = true;
-          } else {
-            const rowLocaleOverride = getRowLocaleOverride(row);
-            applyPreferencesRow(preferencesStore, row);
-            if (
-              Object.prototype.hasOwnProperty.call(row, 'locale_override') &&
-              row['locale_override'] === null
-            ) {
-              localeOverrideToRestore = null;
-            } else if (!rowLocaleOverride) {
-              localeOverrideToRestore = getPersistedLocaleOverride(restoreState);
-            }
-          }
-        } else {
-          shouldApplyShareVisibilityDefaults = !restoreState;
-          shouldSyncLocalStateToRemote = Boolean(restoreState);
-        }
+        const response = await queryPreferencesRow($supabase.client, session.activeUserId);
+        outcome = reconcileRemotePreferencesRow(preferencesStore, response, localPlan);
       } catch (error) {
         logger.error('[PreferencesSyncPlugin] Failed to initialize preferences sync:', error);
         return;
       }
-      if (!$supabase.user.loggedIn || !userId || $supabase.user.id !== userId) return;
-      if (shouldApplyShareVisibilityDefaults) {
-        preferencesStore.setProfileSharePvePublic(false);
-        preferencesStore.setProfileSharePvpPublic(false);
-      }
-      const syncController = startPreferencesSync(preferencesStore, userId);
-      if (shouldSyncLocalStateToRemote) {
-        void syncController.syncToSupabase(preferencesStore.$state);
-      }
-      if (localeOverrideToRestore && preferencesStore.localeOverride !== localeOverrideToRestore) {
-        preferencesStore.setLocaleOverride(localeOverrideToRestore);
-      }
-      if (pendingSnapshot) {
-        clearPendingResetPreferencesSnapshot(userId);
-      }
+      if (!canActivatePreferencesSync(outcome, $supabase.user, session.activeUserId)) return;
+      activatePreferencesSync(preferencesStore, session.activeUserId, localPlan, outcome);
     },
     { immediate: true }
   );
