@@ -2,6 +2,8 @@
 import { mockNuxtImport } from '@nuxt/test-utils/runtime';
 import { createPinia, setActivePinia } from 'pinia';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { defaultState } from '@/stores/progressState';
+import { needsGameModeMigration } from '@/stores/tarkov/progressMigration';
 import { useTarkovStore } from '@/stores/useTarkov';
 import { logger } from '@/utils/logger';
 import type { UserState } from '@/stores/progressState';
@@ -104,5 +106,30 @@ describe('useTarkov setTasksAndObjectivesUncompleted', () => {
     const before = JSON.stringify(store.$state);
     store.setTasksAndObjectivesUncompleted([' ', ''], []);
     expect(JSON.stringify(store.$state)).toBe(before);
+  });
+});
+describe('needsGameModeMigration', () => {
+  const state = (overrides: Record<string, unknown>): UserState =>
+    ({ ...structuredClone(defaultState), ...overrides }) as UserState;
+  it('accepts the mode-aware structure', () => {
+    expect(needsGameModeMigration(state({}))).toBe(false);
+    expect(needsGameModeMigration(state({ currentGameMode: 'pve' }))).toBe(false);
+  });
+  it.each(['pvp', 'pve', 'seasonal'])('migrates state without a %s bucket', (mode) => {
+    expect(needsGameModeMigration(state({ [mode]: undefined }))).toBe(true);
+    expect(needsGameModeMigration(state({ [mode]: null }))).toBe(true);
+  });
+  it('migrates state without a selected mode', () => {
+    expect(needsGameModeMigration(state({ currentGameMode: '' }))).toBe(true);
+    expect(needsGameModeMigration(state({ currentGameMode: undefined }))).toBe(true);
+  });
+  it('migrates a top-level legacy level only while PvP has no level', () => {
+    const pvp = structuredClone(defaultState.pvp);
+    expect(needsGameModeMigration(state({ level: 12, pvp: { ...pvp, level: 0 } }))).toBe(true);
+    expect(needsGameModeMigration(state({ level: 12, pvp: { ...pvp, level: 3 } }))).toBe(false);
+    expect(needsGameModeMigration(state({ level: undefined, pvp: { ...pvp, level: 0 } }))).toBe(
+      false
+    );
+    expect(needsGameModeMigration(state({ level: null, pvp: { ...pvp, level: 0 } }))).toBe(true);
   });
 });
