@@ -662,6 +662,37 @@ describe('Team Members API', () => {
         }
       }
     );
+    it('checks membership before serving a cached roster to a removed member', async () => {
+      const originalNodeEnv = process.env.NODE_ENV;
+      try {
+        process.env.NODE_ENV = 'development';
+        vi.resetModules();
+        const entries = stubEdgeCache();
+        mockGetQuery.mockReturnValue({ teamId: VALID_TEAM_ID });
+        let isMember = true;
+        mockFetch.mockImplementation(async (url: string | URL) => {
+          const target = String(url);
+          if (target.includes('team_memberships?')) {
+            return isMember ? membershipResponse('pvp') : { ok: true, json: async () => [] };
+          }
+          if (target.includes('team_member_mode_summary?')) return emptySummaryResponse();
+          if (target.includes('user_progress?')) return editionResponse(1);
+          throw new Error(`Unexpected test request: ${target}`);
+        });
+        const { default: handler } = await import('@/server/api/team/members');
+        await handler(mockEvent as H3Event);
+        expect([...entries.keys()].some((url) => url.includes('/__edge-cache/team-members/'))).toBe(
+          true
+        );
+        isMember = false;
+        await expect(handler(mockEvent as H3Event)).rejects.toThrow('Not a team member');
+      } finally {
+        if (originalNodeEnv === undefined) delete process.env.NODE_ENV;
+        else process.env.NODE_ENV = originalNodeEnv;
+        vi.unstubAllGlobals();
+        vi.resetModules();
+      }
+    });
   });
   describe('Authentication fallback', () => {
     it('should reject malformed auth context user id', async () => {
