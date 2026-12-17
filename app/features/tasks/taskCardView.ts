@@ -7,6 +7,7 @@ import {
   getRequiredTaskStatuses,
   type RequirementExpectedStatus,
 } from '@/features/tasks/task-requirement-helpers';
+import { isHandoverObjective } from '@/utils/taskObjectiveProgress';
 import { hasCompletionStatus } from '@/utils/taskStatus';
 import type { Task, TaskObjective, TaskRequirement } from '@/types/tarkov';
 /** A successful task that failed or permanently blocked the card's task. */
@@ -157,3 +158,91 @@ export const planCountSet = (value: number, required: number): ObjectiveCountCha
   const count = Math.max(0, Math.min(required, value));
   return { count, complete: count >= required };
 };
+export type ObjectiveRowMeta = {
+  neededCount: number;
+  currentCount: number;
+  itemName: string;
+  foundInRaid: boolean;
+};
+export type ObjectiveRow = { objective: TaskObjective; meta: ObjectiveRowMeta };
+/** Objectives for one item and found-in-raid requirement, shown as a single row. */
+export type ConsolidatedObjectiveRow = {
+  itemKey: string;
+  meta: ObjectiveRowMeta;
+  objectives: ObjectiveRow[];
+  countObjectives: ObjectiveRow[];
+  handedOverCount: number;
+  allComplete: boolean;
+  currentCount: number;
+};
+const FIND_OBJECTIVE_TYPES = new Set(['findItem', 'findQuestItem']);
+const consolidationItemId = (objective: TaskObjective): string | undefined =>
+  [objective.item, objective.items?.[0], objective.markerItem, objective.questItem]
+    .map((item) => item?.id)
+    .find(Boolean);
+// Objectives without an item keep a row of their own.
+const consolidationKey = (row: ObjectiveRow): string => {
+  const itemId = consolidationItemId(row.objective);
+  return itemId ? `${itemId}:${row.meta.foundInRaid ? 1 : 0}` : row.objective.id;
+};
+const groupRowsByKey = (rows: ObjectiveRow[]): Map<string, ObjectiveRow[]> => {
+  const groups = new Map<string, ObjectiveRow[]>();
+  for (const row of rows) {
+    const key = consolidationKey(row);
+    const group = groups.get(key);
+    if (group) group.push(row);
+    else groups.set(key, [row]);
+  }
+  return groups;
+};
+// A paired find objective is only a passive check, so hand-overs are what the row counts.
+const countedRows = (rows: ObjectiveRow[]): ObjectiveRow[] => {
+  const handovers = rows.filter((row) => isHandoverObjective(row.objective.type));
+  if (handovers.length > 0) return handovers;
+  const finds = rows.filter((row) => FIND_OBJECTIVE_TYPES.has(row.objective.type ?? ''));
+  return finds.length > 0 ? finds : rows;
+};
+const sumNeeded = (rows: ObjectiveRow[]) =>
+  rows.reduce((total, row) => total + row.meta.neededCount, 0);
+const sumCurrent = (rows: ObjectiveRow[]) =>
+  rows.reduce((total, row) => total + row.meta.currentCount, 0);
+const aggregateRows = (
+  itemKey: string,
+  rows: ObjectiveRow[],
+  isObjectiveComplete: (objectiveId: string) => boolean
+): ConsolidatedObjectiveRow => {
+  const counted = countedRows(rows);
+  // A completed hand-over counts as fully delivered and leaves the adjustable rows.
+  const handedOver = counted.filter(
+    (row) => isHandoverObjective(row.objective.type) && isObjectiveComplete(row.objective.id)
+  );
+  const countObjectives = counted.filter((row) => !handedOver.includes(row));
+  const handedOverCount = sumNeeded(handedOver);
+  const currentCount = sumCurrent(countObjectives) + handedOverCount;
+  return {
+    itemKey,
+    meta: { ...rows[0]!.meta, neededCount: sumNeeded(counted), currentCount },
+    objectives: rows,
+    countObjectives,
+    handedOverCount,
+    allComplete: rows.every((row) => isObjectiveComplete(row.objective.id)),
+    currentCount,
+  };
+};
+/** One row per item, in first-seen order, with counts and completion across its objectives. */
+export const consolidateObjectiveRows = (
+  rows: ObjectiveRow[],
+  isObjectiveComplete: (objectiveId: string) => boolean
+): ConsolidatedObjectiveRow[] =>
+  Array.from(groupRowsByKey(rows), ([itemKey, group]) =>
+    aggregateRows(itemKey, group, isObjectiveComplete)
+  );
+export type MapObjectiveCandidate = { id: string; complete: boolean };
+const mapObjectiveTarget = (candidates: MapObjectiveCandidate[], showCompleted: boolean) =>
+  candidates.find((candidate) => !candidate.complete) ??
+  (showCompleted ? candidates[0] : undefined);
+/** The first incomplete located objective, else the first located one if completed ones show. */
+export const pickMapObjectiveId = (
+  candidates: MapObjectiveCandidate[],
+  showCompleted: boolean
+): string | null => mapObjectiveTarget(candidates, showCompleted)?.id ?? null;

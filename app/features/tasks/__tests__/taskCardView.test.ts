@@ -1,13 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import {
+  consolidateObjectiveRows,
   formatStandingReward,
   planCountDecrease,
   planCountIncrease,
   planCountSet,
   planCountToggle,
+  pickMapObjectiveId,
   resolveBlockedSources,
   resolveFailureSources,
   resolveTaskStateVisual,
+  type ObjectiveRow,
   type StatusSourceLookup,
 } from '@/features/tasks/taskCardView';
 import type { Task, TaskObjective, TaskRequirement } from '@/types/tarkov';
@@ -168,5 +171,94 @@ describe('objective count plans', () => {
     expect(planCountSet(2, 3)).toEqual({ count: 2, complete: false });
     expect(planCountSet(3, 3)).toEqual({ count: 3, complete: true });
     expect(planCountSet(7, 3)).toEqual({ count: 3, complete: true });
+  });
+});
+describe('consolidateObjectiveRows', () => {
+  const row = (
+    id: string,
+    type: string,
+    item: Partial<TaskObjective>,
+    meta: Partial<ObjectiveRow['meta']> = {}
+  ): ObjectiveRow => ({
+    objective: { id, type, ...item },
+    meta: { neededCount: 1, currentCount: 0, itemName: id, foundInRaid: false, ...meta },
+  });
+  const none = () => false;
+  it('groups by the first item id and found-in-raid flag, keeping first-seen order', () => {
+    const rows = [
+      row('a', 'giveItem', { item: { id: '' }, items: [{ id: 'x' }] }),
+      row('b', 'giveItem', { markerItem: { id: 'x' } }),
+      row('c', 'giveItem', { questItem: { id: 'x' } }, { foundInRaid: true }),
+      row('d', 'mark', {}),
+    ];
+    expect(consolidateObjectiveRows(rows, none).map((entry) => entry.itemKey)).toEqual([
+      'x:0',
+      'x:1',
+      'd',
+    ]);
+  });
+  it('counts hand-overs over their paired find objective', () => {
+    const rows = [
+      row('find', 'findItem', { item: { id: 'x' } }, { neededCount: 3, currentCount: 3 }),
+      row('give', 'giveItem', { item: { id: 'x' } }, { neededCount: 3, currentCount: 1 }),
+    ];
+    const [entry] = consolidateObjectiveRows(rows, (id) => id === 'find');
+    expect(entry).toMatchObject({
+      countObjectives: [rows[1]],
+      handedOverCount: 0,
+      allComplete: false,
+      currentCount: 1,
+      meta: { itemName: 'find', neededCount: 3, currentCount: 1 },
+    });
+    expect(entry!.objectives).toEqual(rows);
+  });
+  it('treats completed hand-overs as delivered and leaves them out of the adjustable rows', () => {
+    const rows = [
+      row('g1', 'giveItem', { item: { id: 'x' } }, { neededCount: 2, currentCount: 0 }),
+      row('g2', 'giveItem', { item: { id: 'x' } }, { neededCount: 3, currentCount: 1 }),
+    ];
+    const [entry] = consolidateObjectiveRows(rows, (id) => id === 'g1');
+    expect(entry).toMatchObject({
+      countObjectives: [rows[1]],
+      handedOverCount: 2,
+      currentCount: 3,
+      meta: { neededCount: 5, currentCount: 3 },
+    });
+    expect(consolidateObjectiveRows(rows, () => true)[0]).toMatchObject({
+      countObjectives: [],
+      allComplete: true,
+      currentCount: 5,
+    });
+  });
+  it('counts find objectives when there is no hand-over, and every row otherwise', () => {
+    const finds = [
+      row('f1', 'findItem', { item: { id: 'x' } }, { neededCount: 2, currentCount: 1 }),
+      row('f2', 'findQuestItem', { item: { id: 'x' } }, { neededCount: 1, currentCount: 1 }),
+      row('p1', 'plantItem', { item: { id: 'x' } }, { neededCount: 4, currentCount: 4 }),
+    ];
+    expect(consolidateObjectiveRows(finds, none)[0]).toMatchObject({
+      countObjectives: [finds[0], finds[1]],
+      meta: { neededCount: 3, currentCount: 2 },
+    });
+    const plants = [row('p1', 'plantItem', { item: { id: 'x' } }, { neededCount: 4 })];
+    expect(consolidateObjectiveRows(plants, none)[0]!.countObjectives).toEqual(plants);
+  });
+});
+describe('pickMapObjectiveId', () => {
+  const located = [
+    { id: 'done', complete: true },
+    { id: 'open', complete: false },
+  ];
+  it('prefers the first incomplete located objective', () => {
+    expect(pickMapObjectiveId(located, false)).toBe('open');
+  });
+  it('falls back to the first located objective only when completed objectives show', () => {
+    const allDone = [
+      { id: 'first', complete: true },
+      { id: 'second', complete: true },
+    ];
+    expect(pickMapObjectiveId(allDone, true)).toBe('first');
+    expect(pickMapObjectiveId(allDone, false)).toBeNull();
+    expect(pickMapObjectiveId([], true)).toBeNull();
   });
 });
