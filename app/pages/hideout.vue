@@ -594,25 +594,33 @@
       }
     }, 100);
   };
-  const handleStationQueryParam = () => {
-    const stationQuery = route.query.station;
-    const moduleQuery = route.query.module;
-    const stationId = Array.isArray(stationQuery) ? stationQuery[0] : stationQuery;
-    const moduleId = Array.isArray(moduleQuery) ? moduleQuery[0] : moduleQuery;
-    if (!stationId || isStoreLoading.value) return;
-    // Determine station status and set appropriate filter
+  // Deep links (`?station=<id>&module=<levelId>`) use the first value of a repeated param.
+  const firstQueryParam = (key: 'module' | 'station') => {
+    const value = route.query[key];
+    return Array.isArray(value) ? value[0] : value;
+  };
+  const stationView = (stationId: string): HideoutPrimaryView => {
     const station = hideoutStations.value?.find((s) => s.id === stationId);
-    const status = station ? getStationStatus(station) : 'locked';
-    if (activePrimaryView.value !== status) {
-      activePrimaryView.value = status;
+    return station ? getStationStatus(station) : 'locked';
+  };
+  // Switch to the station's status tab and load enough cards to include it.
+  const revealStation = (stationId: string, view: HideoutPrimaryView) => {
+    if (activePrimaryView.value !== view) {
+      activePrimaryView.value = view;
     }
-    const targetStations = stationsForView(stationList.value, status);
-    const stationIndex = targetStations.findIndex(
+    const stationIndex = stationsForView(stationList.value, view).findIndex(
       (targetStation) => targetStation.id === stationId
     );
     if (stationIndex >= 0) {
       visibleStationCount.value = Math.max(BATCH_SIZE, stationIndex + 1);
     }
+  };
+  const handleStationQueryParam = () => {
+    const stationId = firstQueryParam('station');
+    const moduleId = firstQueryParam('module');
+    if (!stationId || isStoreLoading.value) return;
+    // Determine station status and set appropriate filter
+    revealStation(stationId, stationView(stationId));
     highlightedStationId.value = stationId;
     highlightedModuleId.value = moduleId || null;
     // Scroll to the station after filters are applied
