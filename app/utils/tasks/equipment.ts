@@ -58,14 +58,6 @@ export const getKeyDevUrl = (key: TarkovItem): string =>
   toTrustedGameLinkUrl(key.link) ?? buildItemPageUrl(key.id);
 export const getKeyPrimaryUrl = (key: TarkovItem): string =>
   toTrustedGameLinkUrl(key.wikiLink) ?? getKeyDevUrl(key);
-const dedupeItems = (items: TarkovItem[]): TarkovItem[] => {
-  const seen = new Set<string>();
-  return items.filter((item) => {
-    if (!item?.id || seen.has(item.id)) return false;
-    seen.add(item.id);
-    return true;
-  });
-};
 const dedupeMaps = (
   maps: TaskObjective['maps']
 ): NonNullable<RequiredKeyGroup['maps']> | undefined => {
@@ -99,7 +91,7 @@ export const buildRequiredKeysFromObjectives = (
   objectives.forEach((objective) => {
     const objectiveMaps = dedupeMaps(objective.maps);
     const keyMatrix = (objective.requiredKeys ?? [])
-      .map((keyGroup) => dedupeItems(keyGroup))
+      .map(distinctObjectiveItems)
       .filter((keyGroup) => keyGroup.length > 0);
     if (!keyMatrix.length) return;
     const isOptional = objective.optional === true;
