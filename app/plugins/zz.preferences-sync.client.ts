@@ -87,37 +87,50 @@ const applyPersistedPreferencesState = (
 ) => {
   preferencesStore.replacePersistedState(state);
 };
+/** Columns that describe the row itself rather than a preference. */
+const PREFERENCES_ROW_METADATA_COLUMNS = new Set(['user_id', 'created_at', 'updated_at']);
+const REQUIRED_KEYS_COLUMN = 'only_tasks_with_required_keys';
+/** Legacy name of the required-keys filter, hydrated into the same preference. */
+const SUGGESTED_KEYS_COLUMN = 'only_tasks_with_suggested_keys';
+/** The legacy column is ignored while the row has a boolean required-keys column. */
+const isSupersededSuggestedKeysColumn = (column: string, row: Record<string, unknown>): boolean =>
+  column === SUGGESTED_KEYS_COLUMN && typeof row[REQUIRED_KEYS_COLUMN] === 'boolean';
+/** A non-boolean required-keys column is ignored while the legacy column is boolean. */
+const isSupersededRequiredKeysColumn = (
+  column: string,
+  value: unknown,
+  row: Record<string, unknown>
+): boolean =>
+  column === REQUIRED_KEYS_COLUMN &&
+  typeof value !== 'boolean' &&
+  typeof row[SUGGESTED_KEYS_COLUMN] === 'boolean';
+const isSkippedPreferencesColumn = (
+  column: string,
+  value: unknown,
+  row: Record<string, unknown>
+): boolean =>
+  PREFERENCES_ROW_METADATA_COLUMNS.has(column) ||
+  isSupersededSuggestedKeysColumn(column, row) ||
+  isSupersededRequiredKeysColumn(column, value, row);
+const toPreferencesStateKey = (column: string): string =>
+  (column === SUGGESTED_KEYS_COLUMN ? REQUIRED_KEYS_COLUMN : column).replace(
+    /_([a-z])/g,
+    (_, letter: string) => letter.toUpperCase()
+  );
+const toPreferencesStateValue = (stateKey: string, value: unknown): unknown =>
+  stateKey === 'mapMarkerColors'
+    ? (migrateLegacyMapMarkerColors(value) ?? normalizeMapMarkerColors(value))
+    : value;
+/** Writes each row column whose camelCase name is a store key, in row order. */
 const applyPreferencesRow = (
   preferencesStore: ReturnType<typeof usePreferencesStore>,
   row: Record<string, unknown>
 ) => {
-  const requiredKeysValue = row.only_tasks_with_required_keys;
-  const suggestedKeysValue = row.only_tasks_with_suggested_keys;
-  const shouldPreferRequiredKeys = typeof requiredKeysValue === 'boolean';
-  for (const [key, value] of Object.entries(row)) {
-    if (key === 'user_id' || key === 'created_at' || key === 'updated_at') continue;
-    if (key === 'only_tasks_with_suggested_keys' && shouldPreferRequiredKeys) continue;
-    if (
-      key === 'only_tasks_with_required_keys' &&
-      typeof value !== 'boolean' &&
-      typeof suggestedKeysValue === 'boolean'
-    ) {
-      continue;
-    }
-    const normalizedKey =
-      key === 'only_tasks_with_suggested_keys' ? 'only_tasks_with_required_keys' : key;
-    const camelKey = normalizedKey.replace(/_([a-z])/g, (_, letter: string) =>
-      letter.toUpperCase()
-    );
-    if (camelKey in preferencesStore.$state) {
-      if (camelKey === 'mapMarkerColors') {
-        const migratedMapColors = migrateLegacyMapMarkerColors(value);
-        (preferencesStore.$state as unknown as Record<string, unknown>)[camelKey] =
-          migratedMapColors ?? normalizeMapMarkerColors(value);
-        continue;
-      }
-      (preferencesStore.$state as unknown as Record<string, unknown>)[camelKey] = value;
-    }
+  const state = preferencesStore.$state as unknown as Record<string, unknown>;
+  for (const [column, value] of Object.entries(row)) {
+    if (isSkippedPreferencesColumn(column, value, row)) continue;
+    const stateKey = toPreferencesStateKey(column);
+    if (stateKey in state) state[stateKey] = toPreferencesStateValue(stateKey, value);
   }
 };
 const buildPreferencesSyncPayload = (
