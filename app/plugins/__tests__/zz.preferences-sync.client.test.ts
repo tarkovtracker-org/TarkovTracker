@@ -948,6 +948,8 @@ describe('preferences sync plugin', () => {
       return preferencesStore.$state;
     };
     it('writes camelCase store keys and skips row metadata and unknown columns', async () => {
+      // Current behavior: an acronym store key such as itemsHideNonFIR does not match the
+      // camelCase form of its column (itemsHideNonFir), so that column is not hydrated.
       const state = await hydrateRow(
         {
           createdAt: 'local',
