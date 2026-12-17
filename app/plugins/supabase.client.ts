@@ -241,29 +241,50 @@ const buildStub = () => {
     ready: async (): Promise<Session | null> => null,
   };
 };
+const MISSING_CONFIG_MESSAGE = '[Supabase] Missing SUPABASE_URL or SUPABASE_ANON_KEY';
+const readConfigText = (value: unknown): string => String(value || '').trim();
+/**
+ * Without Supabase config, development and preview deployments run on the offline stub;
+ * anywhere else start-up fails.
+ */
+const provideOfflineSupabase = () => {
+  const allowOfflineFallback = shouldUseOfflineSupabaseFallback({
+    hostname: import.meta.client ? window.location.hostname : undefined,
+    isProduction: import.meta.env.PROD,
+  });
+  if (!allowOfflineFallback) {
+    logger.error(MISSING_CONFIG_MESSAGE);
+    throw new Error(MISSING_CONFIG_MESSAGE);
+  }
+  logger.warn(
+    `${MISSING_CONFIG_MESSAGE}. Running in offline mode${
+      import.meta.env.PROD ? ' for this preview deployment' : ' for development'
+    }. Set SUPABASE_URL and SUPABASE_ANON_KEY to enable auth and sync.`
+  );
+  const stub = buildStub();
+  return { provide: { supabase: stub } };
+};
+/**
+ * Start-up waits for the session only for OAuth callback parameters or a stored session.
+ * A pending OAuth code is exchanged in the background, without reading the session hint.
+ */
+const shouldAwaitStartupSession = (
+  hasOAuthCallbackCode: boolean,
+  hasStoredSession: () => boolean
+): boolean => !hasOAuthCallbackCode && (hasOAuthCallbackParams() || hasStoredSession());
+/** The session's access token, only while the session belongs to `ownerId`. */
+const readOwnedAccessToken = (session: Session | null, ownerId: string | null): string | null => {
+  if (!session?.access_token || session.user.id !== ownerId) return null;
+  return session.access_token;
+};
 export default defineNuxtPlugin({
   name: 'supabase',
   async setup() {
     const runtimeConfig = useRuntimeConfig();
-    const supabaseUrl = String(runtimeConfig.public.supabaseUrl || '').trim();
-    const supabaseKey = String(runtimeConfig.public.supabaseAnonKey || '').trim();
-    const missingConfigMessage = '[Supabase] Missing SUPABASE_URL or SUPABASE_ANON_KEY';
+    const supabaseUrl = readConfigText(runtimeConfig.public.supabaseUrl);
+    const supabaseKey = readConfigText(runtimeConfig.public.supabaseAnonKey);
     if (!supabaseUrl || !supabaseKey) {
-      const allowOfflineFallback = shouldUseOfflineSupabaseFallback({
-        hostname: import.meta.client ? window.location.hostname : undefined,
-        isProduction: import.meta.env.PROD,
-      });
-      if (!allowOfflineFallback) {
-        logger.error(missingConfigMessage);
-        throw new Error(missingConfigMessage);
-      }
-      logger.warn(
-        `${missingConfigMessage}. Running in offline mode${
-          import.meta.env.PROD ? ' for this preview deployment' : ' for development'
-        }. Set SUPABASE_URL and SUPABASE_ANON_KEY to enable auth and sync.`
-      );
-      const stub = buildStub();
-      return { provide: { supabase: stub } };
+      return provideOfflineSupabase();
     }
     const user = createSupabaseUserState();
     const stub = buildStub();
@@ -350,10 +371,10 @@ export default defineNuxtPlugin({
       const ownerId = user.id;
       const { data, error } = await client.auth.getSession();
       if (error) throw error;
-      const session = data.session;
-      if (!session?.access_token || session.user.id !== ownerId) return null;
+      const accessToken = readOwnedAccessToken(data.session, ownerId);
+      if (!accessToken) return null;
       return {
-        accessToken: session.access_token,
+        accessToken,
         isCurrent: () => version === authInvalidationToken && ownerId === user.id,
       };
     };
@@ -623,9 +644,7 @@ export default defineNuxtPlugin({
       signOutThisDevice,
       ready,
     });
-    if (oauthCallbackCode) {
-      initializeClientInBackground();
-    } else if (hasOAuthCallbackParams() || hasStoredSession()) {
+    if (shouldAwaitStartupSession(Boolean(oauthCallbackCode), hasStoredSession)) {
       await awaitSessionWithinBudget(ready);
     } else {
       initializeClientInBackground();
