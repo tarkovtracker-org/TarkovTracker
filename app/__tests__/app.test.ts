@@ -169,15 +169,20 @@ describe('app error boundary', () => {
   });
   it('hard reloads a chunk error when session storage is unavailable', async () => {
     const wrapper = await mountApp();
-    const getItem = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+    const denied = () => {
       throw new Error('denied');
-    });
-    const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
-      throw new Error('denied');
-    });
-    wrapper.findComponent(ErrorBoundaryStub).vm.$emit('error', chunkError());
-    getItem.mockRestore();
-    setItem.mockRestore();
+    };
+    const storage = { getItem: vi.fn(denied), setItem: vi.fn(denied) };
+    // happy-dom's Storage ignores prototype and instance spies, so install a throwing fake.
+    const original = Object.getOwnPropertyDescriptor(window, 'sessionStorage');
+    Object.defineProperty(window, 'sessionStorage', { configurable: true, value: storage });
+    try {
+      wrapper.findComponent(ErrorBoundaryStub).vm.$emit('error', chunkError());
+    } finally {
+      if (original) Object.defineProperty(window, 'sessionStorage', original);
+    }
+    expect(storage.getItem).toHaveBeenCalledWith(RETRY_KEY);
+    expect(storage.setItem).toHaveBeenCalledWith(RETRY_KEY, String(NOW));
     expect(logger.warn).toHaveBeenCalledTimes(1);
     expect(replace).toHaveBeenCalledTimes(1);
   });
