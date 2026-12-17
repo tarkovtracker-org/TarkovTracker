@@ -29,62 +29,16 @@
           <p class="text-surface-400 text-xs">
             {{ $t('settings.skills.intro', { max: MAX_SKILL_LEVEL }) }}
           </p>
-          <div
+          <SkillsToolbar
             v-if="allGameSkills.length > 0"
-            class="flex flex-col gap-3 md:flex-row md:flex-wrap md:items-center"
-          >
-            <UInput
-              :id="SEARCH_INPUT_ID"
-              v-model="searchQuery"
-              type="text"
-              autocomplete="off"
-              icon="i-mdi-magnify"
-              size="sm"
-              class="w-full md:w-60"
-              :placeholder="$t('settings.skills.search_placeholder')"
-              :aria-label="$t('settings.skills.search_placeholder')"
-            >
-              <template v-if="searchQuery" #trailing>
-                <UButton
-                  icon="i-mdi-close"
-                  size="xs"
-                  variant="link"
-                  color="neutral"
-                  :aria-label="$t('common.clear_search')"
-                  @click="searchQuery = ''"
-                />
-              </template>
-            </UInput>
-            <div
-              class="flex flex-wrap items-center gap-1"
-              role="group"
-              :aria-label="$t('settings.skills.filter_label')"
-            >
-              <UButton
-                v-for="option in filterOptions"
-                :key="option.value"
-                size="xs"
-                v-bind="getToggleProps(skillFilter === option.value, 'soft', 'ghost')"
-                :disabled="option.disabled"
-                @click="skillFilter = option.value"
-              >
-                {{ option.label }}
-                <span class="text-surface-400 tabular-nums">{{ option.count }}</span>
-              </UButton>
-            </div>
-            <UButton
-              v-if="adjustedSkills.length > 0"
-              :id="RESET_ALL_BUTTON_ID"
-              icon="i-mdi-restore"
-              size="xs"
-              variant="ghost"
-              color="neutral"
-              class="md:ml-auto"
-              @click="openResetAllDialog"
-            >
-              {{ $t('settings.skills.reset_all') }}
-            </UButton>
-          </div>
+            v-model:search="searchQuery"
+            v-model:filter="skillFilter"
+            :filter-options="filterOptions"
+            :can-reset-all="adjustedSkills.length > 0"
+            :search-input-id="SEARCH_INPUT_ID"
+            :reset-all-button-id="RESET_ALL_BUTTON_ID"
+            @reset-all="openResetAllDialog"
+          />
           <UButton
             v-if="canPreview"
             color="neutral"
@@ -179,6 +133,7 @@
   import { useSkillCalculation } from '@/composables/useSkillCalculation';
   import SkillLevelRow from '@/features/settings/SkillLevelRow.vue';
   import { getSkillCardId, getSkillInputId } from '@/features/settings/skillsCardIds';
+  import SkillsToolbar from '@/features/settings/SkillsToolbar.vue';
   import { usePreferencesStore } from '@/stores/usePreferences';
   import {
     getSkillCategory,
@@ -240,6 +195,7 @@
     label,
     count,
     disabled: count === 0 && skillFilter.value !== value,
+    toggle: getToggleProps(skillFilter.value === value, 'soft', 'ghost'),
   });
   const filterOptions = computed(() => [
     createFilterOption('all', t('common.all'), allGameSkills.value.length),
