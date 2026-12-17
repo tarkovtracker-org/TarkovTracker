@@ -1,7 +1,7 @@
 import { useAnalyticsConsent, type AnalyticsConsentState } from '@/composables/useAnalyticsConsent';
 import type { BillingInterval, SupporterTier } from '@/features/supporter/supporterTypes';
 type SupporterOffer =
-  | { offer_type: 'one_time' }
+  | { offer_type: 'one_time' | 'season_pass' }
   | {
       offer_type: 'subscription';
       tier: SupporterTier['id'] | undefined;

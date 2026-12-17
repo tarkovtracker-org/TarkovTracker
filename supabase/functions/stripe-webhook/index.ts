@@ -32,8 +32,13 @@ import {
   subscriptionGraceDate,
   stripeCheckoutPaymentCount,
   stripeInvoicePaymentCount,
-  withFreshStripeRoleGrant,
+  syncFreshStripeRoles,
 } from '../_shared/stripeRetention.ts';
+import {
+  handleSeasonPassCheckout,
+  handleSeasonPassReversal,
+  type PassTransition,
+} from '../_shared/stripeSeasonPass.ts';
 import { oneTimePaymentDate } from '../_shared/stripeOneTime.ts';
 import { cancelDeletedUserSubscription } from '../_shared/account-deletion-billing.ts';
 import {
@@ -178,77 +183,26 @@ function fencedClient(eventId: string, token: string): typeof supabase {
     },
   });
 }
-/**
- * Extract Discord user ID from Supabase auth identities.
- * Prefer identity_data.provider_id (Discord snowflake) and fall back to
- * identity_data.sub. Avoid identity.id, which can be the Supabase row UUID
- * depending on auth client version, not the Discord-side user id.
- */
 async function getDiscordUserId(userId: string): Promise<string | null> {
-  const { data: linkedAccount, error: linkedAccountError } = await eventClient()
+  const { data, error } = await eventClient()
     .from('discord_account_links')
     .select('discord_user_id')
     .eq('user_id', userId)
     .maybeSingle();
-  if (linkedAccount?.discord_user_id) return linkedAccount.discord_user_id;
-  if (linkedAccountError) {
-    console.warn('[stripe-webhook] Discord link lookup failed:', {
-      userId,
-      error: linkedAccountError,
-    });
-  }
-  const { data } = await eventClient().auth.admin.getUserById(userId);
-  if (!data?.user?.identities) return null;
-  const discordIdentity = data.user.identities.find((i) => i.provider === 'discord');
-  if (!discordIdentity) return null;
-  const providerId = discordIdentity.identity_data?.provider_id;
-  if (typeof providerId === 'string' && providerId) return providerId;
-  const sub = discordIdentity.identity_data?.sub;
-  if (typeof sub === 'string' && sub) return sub;
-  return null;
+  if (error) throw new Error(`Unable to read Discord link: ${error.message}`);
+  return data?.discord_user_id ?? null;
 }
-/**
- * Prefer live Discord identity (discord_account_links / auth.identities) over
- * the denormalized supporters.discord_user_id column so users who link Discord
- * after checkout still get role updates on portal/refund/cancel events.
- */
-// deno-lint-ignore no-explicit-any
-async function resolveDiscordUserIdForSupporter(supporter: any): Promise<string | null> {
-  const userId = typeof supporter?.user_id === 'string' ? supporter.user_id : null;
-  if (!userId) return null;
-  const persisted =
-    typeof supporter.discord_user_id === 'string' && supporter.discord_user_id
-      ? supporter.discord_user_id
-      : null;
-  const resolved = await getDiscordUserId(userId);
-  if (!resolved) return persisted;
-  if (supporter.discord_user_id !== resolved) {
-    const { error } = await eventClient()
-      .from('supporters')
-      .update({ discord_user_id: resolved })
-      .eq('user_id', userId);
-    if (error) {
-      console.warn('[stripe-webhook] Failed to backfill supporters.discord_user_id:', {
-        userId,
-        error,
-      });
-    } else {
-      supporter.discord_user_id = resolved;
-    }
-  }
-  return resolved;
+async function removeStripeRolesFromLinkedOrStoredAccount(supporter: {
+  user_id: string;
+  discord_user_id?: string | null;
+}): Promise<void> {
+  const discordId = (await getDiscordUserId(supporter.user_id)) ?? supporter.discord_user_id;
+  if (discordId) await removeStripeRolesIfAvailable(supporter.user_id, discordId);
 }
 function resolveTier(metadata: Record<string, string> | null | undefined): string {
   return isSupporterTier(metadata?.tier) ? metadata.tier : 'supporter';
 }
-/**
- * Wrap a Discord role sync call so failures don't break the payment path.
- *
- * Policy: Discord role sync is treated as eventual consistency. A Discord
- * outage or 5xx must NOT cause the whole Stripe webhook to retry, because
- * Stripe would replay the payment event repeatedly and risk duplicate side
- * effects. Operators can reconcile drift via admin role-sync tooling.
- */
+/** Linked account role sync is best effort. Paid role changes use webhook retries. */
 async function safeDiscordCall(
   label: string,
   context: Record<string, unknown>,
@@ -293,7 +247,7 @@ async function rejectPaymentGrant(
 ): Promise<void> {
   if (!supporter) return;
   if (isSupporterDisqualified(supporter)) {
-    await revokeSupporter(supporter, true, reason);
+    await revokeSupporterAndSyncRoles(supporter, true, reason);
     return;
   }
   await rejectEligiblePaymentGrant(supporter, customerId, reason, preserveLiveSubscription);
@@ -307,7 +261,7 @@ async function rejectEligiblePaymentGrant(
   if (preserveLiveSubscription && (await hasVerifiedLiveSubscription(supporter))) return;
   const count = await getRejectedPaymentHistoryCount(customerId, supporter);
   if (count === null) throw new Error('Unable to verify preserved Stripe contribution history');
-  await revokeSupporter(supporter, count === 0, reason, !customerId);
+  await revokeSupporterAndSyncRoles(supporter, count === 0, reason, !customerId);
 }
 /** A guest payment supplies no customer-wide evidence for erasing retained support. */
 async function getRejectedPaymentHistoryCount(
@@ -403,7 +357,7 @@ async function activateSubscriptionSupporter(
   };
   const activated = await upsertSubscriptionSupporter(record, userId, subscription);
   if (!activated) return;
-  await syncActivatedSupporterRoles(activated, { userId, discordUserId, source });
+  await syncActivatedSupporterRoles(activated, source);
   console.info(
     `[stripe-webhook] Supporter activated (${source}): ${userId} tier=${tier} type=subscription`
   );
@@ -463,11 +417,7 @@ async function fulfillOneTimeSupporter(
     p_record: oneTimeSupporterRecord(session, discordUserId),
   });
   const supporter = requireFulfilledSupporter(activated, error);
-  await syncActivatedSupporterRoles(supporter, {
-    userId: supporter.user_id,
-    discordUserId: supporter.discord_user_id,
-    source,
-  });
+  await syncActivatedSupporterRoles(supporter, source);
 }
 function requireOneTimePaymentId(reference: unknown): string {
   const id = getStripeReferenceId(reference);
@@ -510,60 +460,41 @@ async function verifyCheckoutSubscriptionPayment(
   return false;
 }
 type SupporterRow = NonNullable<Awaited<ReturnType<typeof findSupporterBy>>>;
-type CheckoutRoleContext = {
-  userId: string;
-  discordUserId: string | null;
-  source: string;
-};
-async function syncActivatedSupporterRoles(
-  supporter: SupporterRow,
-  context: CheckoutRoleContext
-): Promise<void> {
+async function syncActivatedSupporterRoles(supporter: SupporterRow, source: string): Promise<void> {
   if (isSupporterDisqualified(supporter)) {
-    await revokeSupporter(supporter, true, 'disqualified checkout');
+    await revokeSupporterAndSyncRoles(supporter, true, 'disqualified checkout');
     return;
   }
-  const { userId, discordUserId, source } = context;
-  if (!discordUserId) return;
-  await withFreshStripeRoleGrant(
-    () => findFreshRoleSupporter(userId),
-    async () => {
-      await safeDiscordCall(`linked role sync (${source})`, { userId, discordUserId }, () =>
-        syncLinkedAccountRole(discordUserId)
-      );
-      await syncCurrentCheckoutRoles(userId, discordUserId, source);
-      await removeExpiredCheckoutTier(userId, discordUserId, source);
-    },
-    () => removeDeniedStripeRoles(discordUserId)
+  await syncEffectiveSupporterRoles(supporter, source);
+}
+async function syncEffectiveSupporterRoles(
+  supporter: SupporterRow,
+  checkoutSource?: string
+): Promise<void> {
+  const userId = supporter.user_id;
+  const discordUserId = await getDiscordUserId(userId);
+  if (!discordUserId) return await removePersistedStripeRoles(supporter);
+  if (checkoutSource)
+    await safeDiscordCall(`linked role sync (${checkoutSource})`, { userId, discordUserId }, () =>
+      syncLinkedAccountRole(discordUserId)
+    );
+  await syncFreshStripeRoles(
+    () => findCurrentStripeTier(userId, discordUserId),
+    (tier) => applyEffectiveStripeTier(userId, discordUserId, tier)
   );
 }
-async function syncCurrentCheckoutRoles(
+async function findCurrentStripeTier(
   userId: string,
-  discordUserId: string,
-  source: string
-): Promise<void> {
+  discordUserId: string
+): Promise<string | null> {
   const current = await findFreshRoleSupporter(userId);
-  if (!current || current.has_ever_supported === false || isSupporterDisqualified(current)) {
-    await removeDeniedStripeRoles(discordUserId);
-    return;
-  }
-  const tier = currentCheckoutRoleTier(current);
-  await safeDiscordCall(`role sync (${source})`, { userId, discordUserId, tier }, () =>
-    syncRolesForSupporter(discordUserId, tier, true)
-  );
+  if ((await getDiscordUserId(userId)) !== discordUserId) return null;
+  return eligibleStripeTier(current);
 }
-async function removeExpiredCheckoutTier(
-  userId: string,
-  discordUserId: string,
-  source: string
-): Promise<void> {
-  const current = await findFreshRoleSupporter(userId);
-  if (!current || currentCheckoutRoleTier(current) !== 'supporter') return;
-  // Expiry can pass while Discord is processing the first grant. Never grant
-  // another paid role after the outer chargeback guard has completed.
-  await safeDiscordCall(`expired tier removal (${source})`, { userId, discordUserId }, () =>
-    removeAllTierRoles(discordUserId)
-  );
+function eligibleStripeTier(current: SupporterRow | null): string | null {
+  if (!current || current.has_ever_supported === false || isSupporterDisqualified(current))
+    return null;
+  return currentCheckoutRoleTier(current);
 }
 function currentCheckoutRoleTier(supporter: SupporterRow): string {
   if (!['active', 'past_due'].includes(supporter.status)) return 'supporter';
@@ -636,7 +567,7 @@ async function reconcileSubscriptionWithVerifiedHistory(
   const supporter = await findSubscriptionSupporter(subscription);
   if (!(await retainSubscriptionIdentity(subscription, supporter))) return;
   if (isSupporterDisqualified(supporter)) {
-    await revokeSupporter(supporter, true, 'disqualified subscription');
+    await revokeSupporterAndSyncRoles(supporter, true, 'disqualified subscription');
     return;
   }
   await reconcileEligibleSubscription(subscription, supporter, contributionDate);
@@ -791,47 +722,14 @@ async function reconcileSubscription(
     subscription
   );
   if (!reconciled) return;
-  await syncReconciledSubscriptionRoles(reconciled, supporter, {
-    userId,
-    discordUserId,
-  });
+  await syncReconciledSubscriptionRoles(reconciled);
 }
-type SubscriptionRoleContext = {
-  userId: string;
-  discordUserId: string | null;
-};
-async function resolveSubscriptionDiscordUserId(
-  supporter: SupporterRow | null,
-  userId: string,
-  discordUserId: string | null
-): Promise<string | null> {
-  if (discordUserId) return discordUserId;
-  if (!supporter) return null;
-  return await resolveDiscordUserIdForSupporter({ ...supporter, user_id: userId });
-}
-async function syncReconciledSubscriptionRoles(
-  reconciled: SupporterRow,
-  previous: SupporterRow | null,
-  context: SubscriptionRoleContext
-): Promise<void> {
+async function syncReconciledSubscriptionRoles(reconciled: SupporterRow): Promise<void> {
   if (isSupporterDisqualified(reconciled)) {
-    await revokeSupporter(reconciled, true, 'disqualified subscription write');
+    await revokeSupporterAndSyncRoles(reconciled, true, 'disqualified subscription write');
     return;
   }
-  const discordUserId = await resolveSubscriptionDiscordUserId(
-    previous,
-    context.userId,
-    context.discordUserId
-  );
-  if (!discordUserId) return;
-  await withFreshStripeRoleGrant(
-    () => findFreshRoleSupporter(context.userId),
-    async () => {
-      await syncCurrentCheckoutRoles(context.userId, discordUserId, 'subscription reconciled');
-      await removeExpiredCheckoutTier(context.userId, discordUserId, 'subscription reconciled');
-    },
-    () => removeDeniedStripeRoles(discordUserId)
-  );
+  await syncEffectiveSupporterRoles(reconciled);
 }
 async function findFreshRoleSupporter(userId: string): Promise<SupporterRow | null> {
   const { data, error } = await eventClient()
@@ -842,7 +740,36 @@ async function findFreshRoleSupporter(userId: string): Promise<SupporterRow | nu
   if (error) throw new Error(`Unable to read current supporter entitlement: ${error.message}`);
   return data;
 }
-/** Chargeback denial must retry failed removals; an absent guild member has no roles. */
+async function findDiscordOwner(discordUserId: string): Promise<string | null> {
+  const { data, error } = await eventClient()
+    .from('discord_account_links')
+    .select('user_id')
+    .eq('discord_user_id', discordUserId)
+    .maybeSingle();
+  if (error) throw new Error(`Unable to read Discord link owner: ${error.message}`);
+  return data?.user_id ?? null;
+}
+async function removePersistedStripeRoles(supporter: SupporterRow): Promise<void> {
+  const id = supporter.discord_user_id;
+  if (id && !(await findDiscordOwner(id))) await removeDeniedStripeRoles(id);
+}
+async function removeStripeRolesIfAvailable(userId: string, discordUserId: string): Promise<void> {
+  const owner = await findDiscordOwner(discordUserId);
+  if (!owner || owner === userId) await removeDeniedStripeRoles(discordUserId);
+}
+async function applyEffectiveStripeTier(
+  userId: string,
+  discordUserId: string,
+  tier: string | null
+): Promise<void> {
+  if (!tier) return await removeStripeRolesIfAvailable(userId, discordUserId);
+  try {
+    await syncRolesForSupporter(discordUserId, tier, true);
+  } catch (error) {
+    if (!isDiscordNotInGuildError(error)) throw error;
+  }
+}
+/** A failed removal stays retryable. An absent guild member has no roles. */
 async function removeDeniedStripeRoles(discordUserId: string): Promise<void> {
   try {
     await removeAllTierRoles(discordUserId);
@@ -854,23 +781,32 @@ async function removeDeniedStripeRoles(discordUserId: string): Promise<void> {
 // deno-lint-ignore no-explicit-any
 async function handleSubscriptionDeleted(subscription: any): Promise<void> {
   const currentSubscription = await fetchLatestSubscription(subscription.id);
-  const supporter = await retainedDeletedSupporter(currentSubscription);
-  if (!supporter) return;
+  const supporter = await findSupporterBy('stripe_subscription_id', currentSubscription.id);
+  if (!(await retainSubscriptionIdentity(currentSubscription, supporter))) return;
   if (hasSubscriptionAccess(currentSubscription)) return;
-  if (!(await expireDeletedSubscription(supporter, currentSubscription))) return;
-  const current = await findSupporterBy('user_id', supporter.user_id);
-  if (current)
-    await syncReconciledSubscriptionRoles(current, supporter, {
-      userId: supporter.user_id,
-      discordUserId: null,
-    });
+  await reconcileDeletedSubscription(currentSubscription, supporter);
+}
+async function reconcileDeletedSubscription(
+  subscription: StripeSubscription,
+  supporter: SupporterRow | null
+): Promise<void> {
+  if (!supporter) return await syncDeletedSubscriptionReplay(subscription);
+  if (!(await expireDeletedSubscription(supporter, subscription))) return;
+  await syncRolesAfterBillingChange(supporter);
   console.info(`[stripe-webhook] Subscription expired: ${supporter.user_id}`);
 }
-async function retainedDeletedSupporter(
+async function findDeletedSubscriptionAccount(
   subscription: StripeSubscription
 ): Promise<SupporterRow | null> {
-  const supporter = await findSupporterBy('stripe_subscription_id', subscription.id);
-  return (await retainSubscriptionIdentity(subscription, supporter)) ? supporter : null;
+  const userId = getStripeBillingUserId(getSubscriptionUserId(subscription));
+  if (userId) return await findSupporterBy('user_id', userId);
+  const customerId = getStripeReferenceId(subscription.customer);
+  return customerId ? await findSupporterBy('stripe_customer_id', customerId) : null;
+}
+async function syncDeletedSubscriptionReplay(subscription: StripeSubscription): Promise<void> {
+  // The ended row no longer has the Stripe subscription ID after the first write.
+  const supporter = await findDeletedSubscriptionAccount(subscription);
+  if (supporter?.subscription_ended_at) await syncEffectiveSupporterRoles(supporter);
 }
 function hasSubscriptionAccess(subscription: StripeSubscription): boolean {
   return ['active', 'trialing', 'past_due'].includes(String(subscription.status));
@@ -1034,57 +970,65 @@ async function resolveChargeSubscription(charge: any): Promise<string | null | u
   if (invoice === null) return undefined;
   return getInvoiceSubscriptionId(invoice);
 }
-// deno-lint-ignore no-explicit-any
-async function handleAsyncPaymentFailed(session: any): Promise<void> {
-  const userId = session.client_reference_id;
-  if (!userId) {
-    throw new PermanentError('async_payment_failed without client_reference_id');
-  }
-  console.warn(
-    `[stripe-webhook] Async payment failed (ACH/delayed): user=${userId} session=${session.id}`
-  );
+type FailedCheckout = {
+  client_reference_id?: unknown;
+  subscription?: unknown;
+  created?: unknown;
+};
+async function handleAsyncPaymentFailed(input: unknown): Promise<void> {
+  const session = (input ?? {}) as FailedCheckout;
+  const userId = getStripeBillingUserId(session.client_reference_id);
+  if (!userId) throw new PermanentError('async_payment_failed without client_reference_id');
+  const supporter = await findFailedCheckoutSupporter(userId, session);
+  if (supporter) await reconcileFailedCheckout(supporter, session.created);
+}
+async function findFailedCheckoutSupporter(
+  userId: string,
+  session: FailedCheckout
+): Promise<SupporterRow | null> {
+  // One-time credit is granted only on payment success. A failed session on
+  // the same Stripe customer cannot identify or invalidate an earlier payment.
+  const subscriptionId = getStripeReferenceId(session.subscription);
+  if (!subscriptionId) return ignoreFailedCheckout('no subscription');
   const supporter = await findSupporterBy('user_id', userId);
-  // Nothing to revert. Activation is deferred for delayed payments, so the
-  // expected state when a delayed payment fails is no supporter row at all.
-  if (!supporter || supporter.status !== 'active') return;
-  // Correlation guard: only revert the active supporter row if its Stripe
-  // identifiers match this failed session. Without this guard, an existing
-  // active supporter starting an unrelated delayed checkout (e.g., a renewal
-  // attempt or a separate one-time purchase) that fails would wipe out the
-  // active row even though its underlying payment is still good.
-  const sessionSubscriptionId =
-    typeof session.subscription === 'string' ? session.subscription : null;
-  const sessionCustomerId = typeof session.customer === 'string' ? session.customer : null;
-  const matchesSubscription = Boolean(
-    sessionSubscriptionId && supporter.stripe_subscription_id === sessionSubscriptionId
-  );
-  const matchesOneTime = Boolean(
-    !sessionSubscriptionId &&
-    supporter.type === 'one_time' &&
-    sessionCustomerId &&
-    supporter.stripe_customer_id === sessionCustomerId
-  );
-  if (!matchesSubscription && !matchesOneTime) {
-    console.info(
-      `[stripe-webhook] async_payment_failed for ${userId} session=${session.id} does not correlate with active supporter row (sub=${supporter.stripe_subscription_id} customer=${supporter.stripe_customer_id} type=${supporter.type}); leaving row untouched`
-    );
-    return;
-  }
-  const { error } = await eventClient()
+  if (supporter?.stripe_subscription_id !== subscriptionId)
+    return ignoreFailedCheckout('subscription mismatch');
+  return supporter;
+}
+function ignoreFailedCheckout(reason: 'no subscription' | 'subscription mismatch'): null {
+  console.info('[stripe-webhook] Ignored checkout.session.async_payment_failed', { reason });
+  return null;
+}
+async function reconcileFailedCheckout(supporter: SupporterRow, created: unknown): Promise<void> {
+  // The expiry write may have committed before Discord or the entitlement lookup failed.
+  if (supporter.status === 'expired') return await syncRolesAfterBillingChange(supporter);
+  if (supporter.status !== 'active' || !isCurrentFailedCheckout(supporter, created)) return;
+  await expireFailedCheckout(supporter);
+  await syncRolesAfterBillingChange(supporter);
+}
+function isCurrentFailedCheckout(supporter: SupporterRow, created: unknown): boolean {
+  if (typeof created !== 'number' || !Number.isFinite(created)) return false;
+  const lastContribution = Date.parse(supporter.last_contribution_at ?? supporter.started_at);
+  return !(lastContribution > created * 1000);
+}
+async function expireFailedCheckout(supporter: SupporterRow): Promise<void> {
+  const now = new Date().toISOString();
+  const { data, error } = await eventClient()
     .from('supporters')
-    .update({ status: 'expired', expires_at: new Date().toISOString() })
-    .eq('user_id', userId);
+    .update({ status: 'expired', expires_at: now, updated_at: now })
+    .eq('user_id', supporter.user_id)
+    .eq('updated_at', supporter.updated_at)
+    .select('user_id')
+    .maybeSingle();
   if (error) {
-    throw new Error(`Failed to expire async-failed supporter for ${userId}: ${error.message}`);
-  }
-  const discordUserId = await resolveDiscordUserIdForSupporter(supporter);
-  if (discordUserId) {
-    await safeDiscordCall(
-      'remove tier roles (async payment failed)',
-      { userId, discordUserId },
-      () => removeAllTierRoles(discordUserId)
+    throw new Error(
+      `Failed to expire async-failed supporter for ${supporter.user_id}: ${error.message}`
     );
   }
+  if (!data)
+    throw new Error(
+      `Supporter row for ${supporter.user_id} changed during checkout expiration; will retry`
+    );
 }
 const clearedOneTimeCredit = {
   one_time_tier: null,
@@ -1098,8 +1042,12 @@ async function preservedCreditRevocationUpdates(
   preserveCredit: boolean
 ): Promise<Record<string, unknown>> {
   if (!preserveCredit) return {};
-  const current = await findFreshRoleSupporter(supporter.user_id);
-  if (!current) throw new Error('Unable to read independent credit before revocation');
+  const { data: current, error } = await eventClient()
+    .from('supporter_billing_entitlements')
+    .select('*')
+    .eq('user_id', supporter.user_id)
+    .maybeSingle();
+  if (error || !current) throw new Error('Unable to read independent credit before revocation');
   return preservedCreditAccess(current);
 }
 function preservedCreditAccess(current: SupporterRow): Record<string, unknown> {
@@ -1118,70 +1066,47 @@ function preservedCreditAccess(current: SupporterRow): Record<string, unknown> {
     return { subscription_ended_at: current.expires_at };
   return { subscription_ended_at: new Date().toISOString() };
 }
-async function syncRetainedCreditRoles(supporter: SupporterRow): Promise<void> {
+async function syncRolesAfterBillingChange(supporter: SupporterRow): Promise<void> {
   const current = await findSupporterBy('user_id', supporter.user_id);
-  if (current)
-    await syncReconciledSubscriptionRoles(current, supporter, {
-      userId: supporter.user_id,
-      discordUserId: null,
-    });
+  if (current) await syncReconciledSubscriptionRoles(current);
 }
 async function syncRevokedSupporterRoles(
   supporter: SupporterRow,
-  fullRevoke: boolean,
-  reason: string,
-  disqualifiedAt: string | null,
-  preserveCredit: boolean
-): Promise<void> {
-  if (preserveCredit) {
-    await syncRetainedCreditRoles(supporter);
-    return;
-  }
-  await removeRevokedSupporterRoles(supporter, fullRevoke, reason, disqualifiedAt);
-}
-async function removeRevokedSupporterRoles(
-  supporter: SupporterRow,
-  fullRevoke: boolean,
-  reason: string,
   disqualifiedAt: string | null
 ): Promise<void> {
-  const discordUserId = await resolveDiscordUserIdForSupporter(supporter);
-  if (!discordUserId) return;
-  if (disqualifiedAt) {
-    await removeDeniedStripeRoles(discordUserId);
-    return;
-  }
-  await safeDiscordCall(
-    `remove tier roles (${reason})`,
-    { userId: supporter.user_id, discordUserId },
-    () => removeAllTierRoles(discordUserId)
-  );
-  if (fullRevoke) {
-    await safeDiscordCall(
-      `remove supporter role (${reason})`,
-      { userId: supporter.user_id, discordUserId },
-      () => removeSupporterRole(discordUserId)
-    );
-  }
+  if (!disqualifiedAt) return await syncRolesAfterBillingChange(supporter);
+  await removeStripeRolesFromLinkedOrStoredAccount(supporter);
 }
 /**
  * Revoke supporter access following a refund or chargeback.
- * - fullRevoke=true clears has_ever_supported and removes the base Supporter
- *   role (chargeback or refund with no remaining valid payment).
- * - fullRevoke=false keeps the base Supporter role and only drops tier roles
- *   (long-time supporter refunding latest charge). Independently paid credit
- *   preserves its effective access, history, and roles for ordinary revocations.
+ * A final billing refund clears billing history unless independent one-time
+ * credit still applies. Discord roles follow the account's effective access.
+ * A chargeback clears all supporter history and roles.
  *
  * Uses an optimistic lock on `updated_at` so concurrent webhook events
  * (e.g., refund + new checkout arriving in parallel) can't flip-flop state.
  */
+async function revokeSupporterAndSyncRoles(
+  supporter: SupporterRow,
+  fullRevoke: boolean,
+  reason: string,
+  preserveHistoryVerification = false
+): Promise<void> {
+  const disqualifiedAt = await revokeSupporter(
+    supporter,
+    fullRevoke,
+    reason,
+    preserveHistoryVerification
+  );
+  await syncRevokedSupporterRoles(supporter, disqualifiedAt);
+}
 async function revokeSupporter(
   // deno-lint-ignore no-explicit-any
   supporter: any,
   fullRevoke: boolean,
   reason: string,
   preserveHistoryVerification = false
-): Promise<void> {
+): Promise<string | null> {
   const disqualifiedAt = supporterDisqualificationDate(
     supporter.supporter_disqualified_at ?? null,
     reason === 'chargeback',
@@ -1229,7 +1154,7 @@ async function revokeSupporter(
     // retry if state still warrants revocation. Treat as transient.
     throw new Error(`Supporter row for ${supporter.user_id} changed during ${reason}; will retry`);
   }
-  await syncRevokedSupporterRoles(supporter, fullRevoke, reason, disqualifiedAt, preserveCredit);
+  return disqualifiedAt;
 }
 // deno-lint-ignore no-explicit-any
 async function handleChargeRefunded(charge: any): Promise<void> {
@@ -1281,7 +1206,11 @@ async function handleChargeRefunded(charge: any): Promise<void> {
     );
   }
   const fullRevoke = paymentCount === 0;
-  await revokeSupporter(supporter, fullRevoke, fullRevoke ? 'refund (first)' : 'refund (partial)');
+  await revokeSupporterAndSyncRoles(
+    supporter,
+    fullRevoke,
+    fullRevoke ? 'refund (first)' : 'refund (partial)'
+  );
   console.info(
     `[stripe-webhook] ${fullRevoke ? 'Full' : 'Partial'} revoke on refund: ${supporter.user_id}`
   );
@@ -1308,7 +1237,7 @@ async function reconcileRefundedCreditHistory(
   if (!needsRefundedCreditHistory(current)) return;
   const count = await getCustomerPaymentCount(supporter.stripe_customer_id!, chargeId);
   if (count === null) throw new Error('Unable to verify refunded credit contribution history');
-  if (count === 0) await revokeSupporter(current, true, 'refund (first)');
+  if (count === 0) await revokeSupporterAndSyncRoles(current, true, 'refund (first)');
 }
 async function refundUnrelatedSubscriptionPayment(
   supporter: SupporterRow,
@@ -1390,40 +1319,24 @@ async function refundBankedPayment(supporter: SupporterRow, charge: any): Promis
     ...legacy,
   });
   if (error) throw new Error(`Failed to refund banked payment: ${error.message}`);
-  await syncRetainedCreditRoles(supporter);
-}
-/**
- * Resolve the customer for a dispute. `dispute.charge` is a charge ID string
- * (Stripe webhooks send unexpanded refs), and disputes don't always carry a
- * top-level customer field, so fetch the charge directly when needed.
- */
-// deno-lint-ignore no-explicit-any
-async function resolveDisputeCustomerId(dispute: any): Promise<string | null> {
-  if (typeof dispute?.customer === 'string' && dispute.customer) return dispute.customer;
-  const chargeId = typeof dispute?.charge === 'string' ? dispute.charge : null;
-  if (!chargeId) return null;
-  const charge = await stripeGet<{ customer?: string | null }>(
-    `/charges/${encodeURIComponent(chargeId)}`
-  );
-  if (!charge)
-    throw new Error(`Unable to retrieve disputed charge ${chargeId}; deferring chargeback`);
-  return typeof charge.customer === 'string' && charge.customer ? charge.customer : null;
+  await syncRolesAfterBillingChange(supporter);
 }
 type StripePaymentAttribution = {
   metadata?: Record<string, string>;
   payment_intent?: unknown;
 };
-async function resolveDisputedChargeUserId(dispute: { charge?: unknown }): Promise<string | null> {
-  const chargeId = getStripeReferenceId(dispute.charge);
+type DisputedCharge = StripePaymentAttribution & { customer?: unknown };
+async function getDisputedCharge(chargeId: string | null): Promise<DisputedCharge | null> {
   if (!chargeId) return null;
-  const charge = await stripeGet<StripePaymentAttribution>(
-    `/charges/${encodeURIComponent(chargeId)}`
-  );
+  const charge = await stripeGet<DisputedCharge>(`/charges/${encodeURIComponent(chargeId)}`);
   if (!charge)
-    throw new Error(`Unable to retrieve charge attribution ${chargeId}; deferring chargeback`);
+    throw new Error(`Unable to retrieve disputed charge ${chargeId}; deferring chargeback`);
+  return charge;
+}
+async function resolveDisputedChargeUserId(charge: DisputedCharge | null): Promise<string | null> {
   const userId = getStripeBillingUserId(getSubscriptionUserId(charge));
   if (userId) return userId;
-  return await resolvePaymentIntentUserId(charge.payment_intent);
+  return await resolvePaymentIntentUserId(charge?.payment_intent);
 }
 async function resolvePaymentIntentUserId(reference: unknown): Promise<string | null> {
   const paymentIntentId = getStripeReferenceId(reference);
@@ -1455,14 +1368,6 @@ async function resolveCustomerCheckoutUserId(customerId: string): Promise<string
     throw new Error(`Unable to retrieve checkout attribution ${customerId}; deferring chargeback`);
   return sessions.data.map(getCheckoutBillingUserId).find((userId) => userId !== null) ?? null;
 }
-async function resolveDisputeUserId(
-  dispute: { charge?: unknown },
-  customerId: string
-): Promise<string | null> {
-  const userId = await resolveDisputedChargeUserId(dispute);
-  if (userId) return userId;
-  return await resolveCustomerCheckoutUserId(customerId);
-}
 async function recordCustomerDisqualification(
   customerId: string,
   userId: string | null
@@ -1474,60 +1379,117 @@ async function recordCustomerDisqualification(
   if (error)
     throw new Error(`Failed to disqualify Stripe customer ${customerId}: ${error.message}`);
 }
-// deno-lint-ignore no-explicit-any
-async function handleChargeDisputeCreated(dispute: any): Promise<void> {
-  const customerId = await resolveDisputeCustomerId(dispute);
-  if (!customerId) return await handleCustomerlessChargeback(dispute);
+type DisputedCustomer = { id: string; supporter: SupporterRow | null };
+async function disqualifyDisputedCustomer(customerId: string): Promise<DisputedCustomer> {
   await recordCustomerDisqualification(customerId, null);
   const supporter = await findSupporterBy('stripe_customer_id', customerId);
   if (supporter) await revokeSupporter(supporter, true, 'chargeback');
-  const userId = await resolveDisputeUserId(dispute, customerId);
-  await recordCustomerDisqualification(customerId, userId);
-  await revokeAttributedChargeback(userId);
-  console.warn(`[stripe-webhook] Disqualified Stripe customer on chargeback: ${customerId}`);
+  return { id: customerId, supporter };
 }
-async function handleCustomerlessChargeback(dispute: { charge?: unknown }): Promise<void> {
-  const userId = await resolveDisputedChargeUserId(dispute);
+async function handleChargeDisputeCreated(input: unknown): Promise<void> {
+  const dispute = (input ?? {}) as { customer?: unknown; charge?: unknown };
+  const eventCustomerId = getStripeReferenceId(dispute.customer);
+  // Preserve early customer denial if the Stripe attribution read fails.
+  const knownCustomer = eventCustomerId ? await disqualifyDisputedCustomer(eventCustomerId) : null;
   const chargeId = getStripeReferenceId(dispute.charge);
-  if (!userId || !chargeId) return;
+  const charge = await getDisputedCharge(chargeId);
+  const customer = knownCustomer ?? (await disqualifyDisputedChargeCustomer(charge));
+  await reconcileChargebackAccount(chargeId, charge, customer);
+}
+async function disqualifyDisputedChargeCustomer(
+  charge: DisputedCharge | null
+): Promise<DisputedCustomer | null> {
+  const customerId = getStripeReferenceId(charge?.customer);
+  return customerId ? await disqualifyDisputedCustomer(customerId) : null;
+}
+async function reconcileChargebackAccount(
+  chargeId: string | null,
+  charge: DisputedCharge | null,
+  customer: DisputedCustomer | null
+): Promise<void> {
+  const pass = await handleSeasonPassReversal(charge, true, advanceSeasonPass);
+  const userId = pass?.ownerId ?? (await resolveDisputedChargeUserId(charge));
+  const attributed = await persistChargebackAttribution(customer, chargeId, userId);
+  await syncChargebackTargets(customer?.supporter, attributed);
+}
+async function persistChargebackAttribution(
+  customer: DisputedCustomer | null,
+  chargeId: string | null,
+  userId: string | null
+): Promise<string | null> {
+  if (!customer) return await persistCustomerlessChargeback(chargeId, userId);
+  const attributedUserId = userId ?? (await resolveCustomerCheckoutUserId(customer.id));
+  await recordCustomerDisqualification(customer.id, attributedUserId);
+  console.warn(`[stripe-webhook] Disqualified Stripe customer on chargeback: ${customer.id}`);
+  return attributedUserId;
+}
+async function persistCustomerlessChargeback(
+  chargeId: string | null,
+  userId: string | null
+): Promise<string | null> {
+  if (!userId || !chargeId) return null;
   const { error } = await eventClient().rpc('disqualify_supporter_account', {
     p_user_id: userId,
     p_charge_id: chargeId,
   });
   if (error) throw new Error(`Failed to disqualify account ${userId}: ${error.message}`);
-  await revokeAttributedChargeback(userId);
+  return userId;
 }
-async function revokeAttributedChargeback(userId: string | null): Promise<void> {
-  if (!userId) return;
+async function persistAttributedChargeback(userId: string | null) {
+  if (!userId) return null;
   const supporter = await findSupporterBy('user_id', userId);
   if (supporter) await revokeSupporter(supporter, true, 'chargeback');
+  return supporter ?? { user_id: userId };
+}
+async function syncChargebackTargets(
+  customerSupporter: SupporterRow | null | undefined,
+  attributedUserId: string | null
+): Promise<void> {
+  const attributed =
+    attributedUserId === customerSupporter?.user_id
+      ? null
+      : await persistAttributedChargeback(attributedUserId);
+  const targets = [customerSupporter, attributed].filter((target) => target != null);
+  for (const target of targets) await removeStripeRolesFromLinkedOrStoredAccount(target);
 }
 type StripeEvent = { id: string; type: string; created: number; data: { object: unknown } };
-function dispatchEvent(event: StripeEvent): Promise<void> {
-  switch (event.type) {
-    case 'checkout.session.completed':
-      return handleCheckoutCompleted(event.data.object, event.created);
-    case 'checkout.session.async_payment_succeeded':
-      return handleAsyncPaymentSucceeded(event.data.object, event.created);
-    case 'checkout.session.async_payment_failed':
-      return handleAsyncPaymentFailed(event.data.object);
-    case 'customer.subscription.created':
-    case 'customer.subscription.updated':
-      return handleSubscriptionUpdated(event.data.object);
-    case 'customer.subscription.deleted':
-      return handleSubscriptionDeleted(event.data.object);
-    case 'invoice.payment_failed':
-      return handleInvoicePaymentFailed(event.data.object);
-    case 'invoice.paid':
-      return handleInvoicePaid(event.data.object);
-    case 'charge.refunded':
-      return handleChargeRefunded(event.data.object);
-    case 'charge.dispute.created':
-      return handleChargeDisputeCreated(event.data.object);
-    default:
-      console.info(`[stripe-webhook] Unhandled event: ${event.type}`);
-      return Promise.resolve();
+async function advanceSeasonPass(transition: PassTransition): Promise<string | null> {
+  const { data, error } = await eventClient().rpc('advance_season_supporter_pass', transition);
+  if (error) throw new Error('Unable to update the season pass receipt');
+  return getStripeBillingUserId(data);
+}
+async function dispatchEvent(event: StripeEvent): Promise<void> {
+  const passDeps = { stripeGet, advance: advanceSeasonPass };
+  if (event.type.startsWith('checkout.session.')) {
+    if (await handleSeasonPassCheckout(event.data.object, event.type, event.created, passDeps))
+      return;
   }
+  return dispatchSupporterEvent(event);
+}
+async function handleChargeRefundEvent(charge: unknown): Promise<void> {
+  if (await handleSeasonPassReversal(charge, isFullRefund(charge), advanceSeasonPass)) return;
+  await handleChargeRefunded(charge);
+}
+const supporterEventHandlers = new Map<
+  string,
+  (payload: unknown, created: number) => Promise<void>
+>([
+  ['checkout.session.completed', handleCheckoutCompleted],
+  ['checkout.session.async_payment_succeeded', handleAsyncPaymentSucceeded],
+  ['checkout.session.async_payment_failed', handleAsyncPaymentFailed],
+  ['customer.subscription.created', handleSubscriptionUpdated],
+  ['customer.subscription.updated', handleSubscriptionUpdated],
+  ['customer.subscription.deleted', handleSubscriptionDeleted],
+  ['invoice.payment_failed', handleInvoicePaymentFailed],
+  ['invoice.paid', handleInvoicePaid],
+  ['charge.refunded', handleChargeRefundEvent],
+  ['charge.dispute.created', handleChargeDisputeCreated],
+]);
+function dispatchSupporterEvent(event: StripeEvent): Promise<void> {
+  const handle = supporterEventHandlers.get(event.type);
+  if (handle) return handle(event.data.object, event.created);
+  console.info('[stripe-webhook] Unhandled event:', event.type);
+  return Promise.resolve();
 }
 function jsonResponse(body: unknown, status: number, req: Request): Response {
   return new Response(JSON.stringify(body), {

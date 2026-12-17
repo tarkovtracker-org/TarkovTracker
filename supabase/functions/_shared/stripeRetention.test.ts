@@ -18,7 +18,7 @@ import {
   isPreservedStripeSubscriptionGrace,
   stripeCheckoutPaymentCount,
   stripeInvoicePaymentCount,
-  withFreshStripeRoleGrant,
+  syncFreshStripeRoles,
   type StripeEvidenceLookup,
 } from './stripeRetention.ts';
 const now = new Date('2026-09-29T12:00:00.000Z');
@@ -364,7 +364,7 @@ describe('fresh Stripe Discord role grant guard', () => {
   it.each(['checkout', 'subscription'])(
     'removes roles when a chargeback completes during the %s grant',
     async () => {
-      let supporter = { supporter_disqualified_at: null as string | null };
+      let tier: string | null = 'chad';
       const roles = new Set<string>();
       let startGrant!: () => void;
       let resumeGrant!: () => void;
@@ -381,9 +381,12 @@ describe('fresh Stripe Discord role grant guard', () => {
         roles.add('supporter');
       };
       const revoke = vi.fn(() => Promise.resolve(roles.clear()));
-      const pending = withFreshStripeRoleGrant(() => Promise.resolve(supporter), grant, revoke);
+      const pending = syncFreshStripeRoles(
+        () => Promise.resolve(tier),
+        (current) => (current ? grant() : revoke())
+      );
       await started;
-      supporter = { supporter_disqualified_at: now.toISOString() };
+      tier = null;
       await revoke();
       resumeGrant();
       await pending;
@@ -391,35 +394,27 @@ describe('fresh Stripe Discord role grant guard', () => {
       expect(revoke).toHaveBeenCalledTimes(2);
     }
   );
-  it.each([null, { has_ever_supported: false }, { supporter_disqualified_at: now.toISOString() }])(
-    'denies grants after deletion, full refund, or chargeback',
-    async (supporter) => {
-      const grant = vi.fn(async () => {});
-      const revoke = vi.fn(async () => {});
-      await withFreshStripeRoleGrant(() => Promise.resolve(supporter), grant, revoke);
-      expect(grant).not.toHaveBeenCalled();
-      expect(revoke).toHaveBeenCalledOnce();
-    }
-  );
+  it.each([null, 'scav'])('applies an unchanged entitlement snapshot %s once', async (tier) => {
+    const apply = vi.fn(async () => {});
+    await syncFreshStripeRoles(() => Promise.resolve(tier), apply);
+    expect(apply).toHaveBeenCalledExactlyOnceWith(tier);
+  });
   it('propagates failed denial lookups before or after grant for webhook retry', async () => {
     for (const after of [false, true]) {
-      const lookup = vi.fn(() => Promise.resolve({ supporter_disqualified_at: null }));
-      if (after) lookup.mockResolvedValueOnce({ supporter_disqualified_at: null });
+      const lookup = vi.fn(() => Promise.resolve('scav'));
+      if (after) lookup.mockResolvedValueOnce('scav');
       lookup.mockRejectedValueOnce(new Error('denial lookup unavailable'));
-      const grant = vi.fn(async () => {});
-      const revoke = vi.fn(async () => {});
-      await expect(withFreshStripeRoleGrant(lookup, grant, revoke)).rejects.toThrow(
+      const apply = vi.fn(async () => {});
+      await expect(syncFreshStripeRoles(lookup, apply)).rejects.toThrow(
         'denial lookup unavailable'
       );
-      expect(grant).toHaveBeenCalledTimes(after ? 1 : 0);
-      expect(revoke).not.toHaveBeenCalled();
+      expect(apply).toHaveBeenCalledTimes(after ? 1 : 0);
     }
   });
   it('propagates failed role removal for webhook retry', async () => {
     await expect(
-      withFreshStripeRoleGrant(
-        () => Promise.resolve({ supporter_disqualified_at: now.toISOString() }),
-        async () => {},
+      syncFreshStripeRoles(
+        () => Promise.resolve(null),
         () => Promise.reject(new Error('Discord unavailable'))
       )
     ).rejects.toThrow('Discord unavailable');
