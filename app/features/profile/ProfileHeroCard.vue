@@ -94,12 +94,15 @@
         :can-select-mode="canSelectMode"
         :can-customize="canCustomize"
         :can-share="canShare"
+        :can-share-profile="canShareProfile"
+        :share-url="shareUrl"
         :share-is-private="shareIsPrivate"
         :is-viewing-shared-profile="isViewingSharedProfile"
         :visibility-label="visibilityLabel"
         @select-mode="emit('selectMode', $event)"
         @open-customize="emit('openCustomize')"
         @open-share="emit('openShare')"
+        @copy-link="emit('copyLink')"
       />
     </div>
   </section>
@@ -137,6 +140,8 @@
     isViewingSharedProfile: boolean;
     canCustomize: boolean;
     canShare: boolean;
+    canShareProfile: boolean;
+    shareUrl: string;
     shareIsPrivate: boolean;
     visibilityLabel: string;
     tarkovDevProfileUrl?: string;
@@ -149,6 +154,7 @@
     selectMode: [mode: GameMode];
     openCustomize: [];
     openShare: [];
+    copyLink: [];
   }>();
   const { t } = useI18n({ useScope: 'global' });
   const formatNumber = useLocaleNumberFormatter();

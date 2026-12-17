@@ -41,12 +41,19 @@
         {{ t('page.profile.share_button') }}
       </UButton>
     </div>
-    <div class="text-surface-400 flex items-center gap-1.5 text-[11px]">
-      <UIcon
-        :name="shareIsPrivate ? 'i-lucide-lock' : 'i-lucide-globe'"
-        class="h-3.5 w-3.5 shrink-0"
-      />
-      <template v-if="showPrivateSettingsLink">
+    <div class="text-surface-400 flex max-w-full items-center gap-1.5 text-[11px]">
+      <button
+        v-if="canShareProfile"
+        type="button"
+        class="hover:text-surface-200 inline-flex max-w-full items-center gap-1.5 transition-colors"
+        :title="t('page.profile.copy_profile_link')"
+        @click="emit('copyLink')"
+      >
+        <UIcon name="i-lucide-globe" class="h-3.5 w-3.5 shrink-0" />
+        <span class="truncate font-mono">{{ shareUrl }}</span>
+      </button>
+      <template v-else-if="showPrivateSettingsLink">
+        <UIcon name="i-lucide-lock" class="h-3.5 w-3.5 shrink-0" />
         <span>{{ t('page.profile.visibility_private_short') }}</span>
         <NuxtLink
           to="/settings#account"
@@ -55,7 +62,10 @@
           {{ t('page.profile.account_settings_link', 'Account Settings') }}
         </NuxtLink>
       </template>
-      <span v-else>{{ visibilityLabel }}</span>
+      <template v-else>
+        <UIcon :name="statusIcon" class="h-3.5 w-3.5 shrink-0" />
+        <span>{{ visibilityLabel }}</span>
+      </template>
     </div>
   </div>
 </template>
@@ -70,6 +80,8 @@
     canSelectMode: (mode: GameMode) => boolean;
     canCustomize: boolean;
     canShare: boolean;
+    canShareProfile: boolean;
+    shareUrl: string;
     shareIsPrivate: boolean;
     isViewingSharedProfile: boolean;
     visibilityLabel: string;
@@ -78,11 +90,13 @@
     selectMode: [mode: GameMode];
     openCustomize: [];
     openShare: [];
+    copyLink: [];
   }>();
   const { t } = useI18n({ useScope: 'global' });
   const showPrivateSettingsLink = computed(
     () => props.shareIsPrivate && !props.isViewingSharedProfile
   );
+  const statusIcon = computed(() => (props.shareIsPrivate ? 'i-lucide-lock' : 'i-lucide-globe'));
   const modeOptions = computed(() => [
     {
       mode: GAME_MODES.PVP,

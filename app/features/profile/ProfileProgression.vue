@@ -27,6 +27,8 @@
         :is-viewing-shared-profile="isViewingSharedProfile"
         :can-customize="!isViewingSharedProfile"
         :can-share="canRenderProfileContent && (canShareProfile || !isViewingSharedProfile)"
+        :can-share-profile="canShareProfile"
+        :share-url="shareUrl"
         :share-is-private="shareIsPrivate"
         :visibility-label="shareAccessLabel"
         :tarkov-dev-profile-url="tarkovDevProfileUrl"
@@ -36,6 +38,7 @@
         @select-mode="selectProfileMode"
         @open-customize="customizeOpen = true"
         @open-share="shareModalOpen = true"
+        @copy-link="copyToClipboard(shareUrl)"
       />
       <UAlert
         v-if="statusAlert"
