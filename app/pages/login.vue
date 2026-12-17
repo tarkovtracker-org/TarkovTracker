@@ -58,9 +58,7 @@
             :style="{ backgroundColor: 'var(--color-twitch)' }"
             class="hover:bg-twitch-hover hover:shadow-twitch/25 relative flex h-12 w-full items-center justify-center text-white ring-1 ring-white/10 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg"
             :loading="loading.twitch"
-            :disabled="
-              isOfflineMode || loading.twitch || loading.discord || loading.google || loading.github
-            "
+            :disabled="isSignInUnavailable"
             :aria-label="$t('page.login.continue_twitch')"
             :aria-description="lastUsedDescription('twitch')"
             @click="signInWithTwitch"
@@ -86,9 +84,7 @@
             :style="{ backgroundColor: 'var(--color-discord)' }"
             class="hover:bg-discord-hover hover:shadow-discord/25 relative flex h-12 w-full items-center justify-center text-white ring-1 ring-white/10 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg"
             :loading="loading.discord"
-            :disabled="
-              isOfflineMode || loading.twitch || loading.discord || loading.google || loading.github
-            "
+            :disabled="isSignInUnavailable"
             :aria-label="$t('page.login.continue_discord')"
             :aria-description="lastUsedDescription('discord')"
             @click="signInWithDiscord"
@@ -126,9 +122,7 @@
             variant="solid"
             class="ring-surface-600 hover:bg-surface-100 light:hover:bg-surface-800 relative flex h-12 w-full items-center justify-center bg-white ring-1 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-black/10"
             :loading="loading.google"
-            :disabled="
-              isOfflineMode || loading.twitch || loading.discord || loading.google || loading.github
-            "
+            :disabled="isSignInUnavailable"
             :aria-label="$t('page.login.continue_google')"
             :aria-description="lastUsedDescription('google')"
             @click="signInWithGoogle"
@@ -177,9 +171,7 @@
             :style="{ backgroundColor: 'var(--color-github)' }"
             class="ring-surface-600 hover:bg-github-hover hover:shadow-github/25 relative flex h-12 w-full items-center justify-center text-white ring-1 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg"
             :loading="loading.github"
-            :disabled="
-              isOfflineMode || loading.twitch || loading.discord || loading.google || loading.github
-            "
+            :disabled="isSignInUnavailable"
             :aria-label="$t('page.login.continue_github')"
             :aria-description="lastUsedDescription('github')"
             @click="signInWithGitHub"
@@ -250,6 +242,9 @@
     google: false,
     github: false,
   });
+  const isSignInUnavailable = computed(
+    () => isOfflineMode.value || Object.values(loading.value).some(Boolean)
+  );
   const activePopupCleanups = new Set<() => void>();
   let loginPageUnmounted = false;
   const route = useRoute();
