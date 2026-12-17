@@ -165,6 +165,13 @@
   import { useInfiniteScroll } from '@/composables/useInfiniteScroll';
   import { usePageSettingsDrawer } from '@/composables/usePageSettingsDrawer';
   import { usePrereqModal, type PrereqType } from '@/composables/usePrereqModal';
+  import {
+    HIDEOUT_HELP_STEP,
+    isHideoutHelpDemoStep,
+    resolveHideoutHelpDemoMode,
+    resolveHideoutHelpView,
+    type HideoutHelpDemoMode,
+  } from '@/features/hideout/hideoutHelpTour';
   import HideoutLayoutSwitch from '@/features/hideout/HideoutLayoutSwitch.vue';
   import HideoutSettingsDrawer from '@/features/hideout/HideoutSettingsDrawer.vue';
   import HideoutStationGrid from '@/features/hideout/HideoutStationGrid.vue';
@@ -202,18 +209,6 @@
   const hideoutHelpPrimaryView = ref<HideoutPrimaryView | null>(null);
   const hideoutHelpRequirementCompleteState = ref(false);
   const hideoutHelpBuiltState = ref(false);
-  const HIDEOUT_HELP_STEP = {
-    intro: 0,
-    cardStatus: 1,
-    requirement: 2,
-    build: 3,
-    locked: 4,
-    prerequisites: 5,
-    settingsButton: 6,
-    settingsPanel: 7,
-    maxed: 8,
-    all: 9,
-  } as const;
   const helpText = (key: string, fallback: string, params?: Record<string, string>) => {
     const value = params ? t(key, params) : t(key);
     return value === key ? fallback : value;
@@ -467,20 +462,12 @@
     }
     debouncedCheckAndLoadMore();
   });
-  type HideoutHelpDemoMode = 'available' | 'built' | 'locked' | 'maxed';
   const resetHideoutHelpState = () => {
     hideoutHelpStepIndex.value = 0;
     hideoutHelpPrimaryView.value = null;
     hideoutHelpRequirementCompleteState.value = false;
     hideoutHelpBuiltState.value = false;
     isSettingsOpen.value = false;
-  };
-  const resolveHideoutHelpView = (stepIndex: number): HideoutPrimaryView => {
-    if (stepIndex === HIDEOUT_HELP_STEP.intro) return 'all';
-    if (stepIndex <= HIDEOUT_HELP_STEP.build) return 'available';
-    if (stepIndex <= HIDEOUT_HELP_STEP.settingsPanel) return 'locked';
-    if (stepIndex === HIDEOUT_HELP_STEP.maxed) return 'maxed';
-    return 'all';
   };
   const applyHideoutHelpStep = (stepIndex: number) => {
     hideoutHelpPrimaryView.value = resolveHideoutHelpView(stepIndex);
@@ -517,27 +504,12 @@
       hideoutHelpStepIndex.value >= HIDEOUT_HELP_STEP.build
     );
   });
-  const hideoutHelpDemoMode = computed<HideoutHelpDemoMode>(() => {
-    if (hideoutHelpStepIndex.value === HIDEOUT_HELP_STEP.build && hideoutHelpBuiltState.value) {
-      return 'built';
-    }
-    if (hideoutHelpStepIndex.value === HIDEOUT_HELP_STEP.prerequisites) {
-      return 'locked';
-    }
-    if (hideoutHelpStepIndex.value === HIDEOUT_HELP_STEP.maxed) {
-      return 'maxed';
-    }
-    return 'available';
-  });
-  const showHideoutHelpDemo = computed(() => {
-    return (
-      isHideoutHelpTourActive.value &&
-      (hideoutHelpStepIndex.value === HIDEOUT_HELP_STEP.cardStatus ||
-        hideoutHelpStepIndex.value === HIDEOUT_HELP_STEP.requirement ||
-        hideoutHelpStepIndex.value === HIDEOUT_HELP_STEP.build ||
-        hideoutHelpStepIndex.value === HIDEOUT_HELP_STEP.prerequisites)
-    );
-  });
+  const hideoutHelpDemoMode = computed<HideoutHelpDemoMode>(() =>
+    resolveHideoutHelpDemoMode(hideoutHelpStepIndex.value, hideoutHelpBuiltState.value)
+  );
+  const showHideoutHelpDemo = computed(
+    () => isHideoutHelpTourActive.value && isHideoutHelpDemoStep(hideoutHelpStepIndex.value)
+  );
   watch(isHelpOpen, (isOpen) => {
     if (!isOpen) {
       resetHideoutHelpState();
