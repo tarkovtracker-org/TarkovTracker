@@ -7,7 +7,6 @@ import { defineStore } from 'pinia';
 import { extractLanguageCode, useSafeLocale } from '@/composables/i18nHelpers';
 import { useGraphBuilder } from '@/composables/useGraphBuilder';
 import mapsData from '@/data/maps.json';
-import { resolveMergedBossSpawns } from '@/features/maps/utils/bossSpawnLocations';
 import {
   fetchMetadataForCache,
   requestSignals,
@@ -36,6 +35,7 @@ import {
   isLiveTaskCatalog,
   metadataLoaderActions,
 } from '@/stores/metadata/loaders';
+import { buildMapsWithSvg, mergeSpawnsIntoMaps } from '@/stores/metadata/mapEnrichment';
 import { type FetchResponse, isFetchError, isFetchSuccess } from '@/stores/tarkov/fetchResponse';
 import { type ObjectiveWithItems, createItemPicker } from '@/stores/tarkov/itemPicker';
 import {
@@ -57,9 +57,6 @@ import {
   GAME_MODES,
   LIMITS,
   LOCALE_TO_API_MAPPING,
-  MAP_NAME_MAPPING,
-  MAP_NORMALIZED_NAME_MAPPING,
-  sortMapsByGameOrder,
   sortTradersByGameOrder,
   type GameMode,
 } from '@/utils/constants';
@@ -101,7 +98,6 @@ import type {
   HideoutStation,
   NeededItemHideoutModule,
   NeededItemTaskObjective,
-  MapExtract,
   ObjectiveGPSInfo,
   ObjectiveMapInfo,
   PlayerLevel,
@@ -332,44 +328,6 @@ interface MetadataState {
   currentGameMode: string;
   lastCachePurgeCheckAt: number;
 }
-/** Upstream shares the artwork for these variants, while each variant retains its own raid data. */
-const MAP_ARTWORK_ALIASES: Record<string, string> = {
-  infectedfactory: 'factory',
-  infectedlab: 'lab',
-  thelabdark: 'lab',
-  'thelab(dark)': 'lab',
-};
-const getMapArtwork = (data: StaticMapData | null, key: string) =>
-  data?.[key] ?? data?.[MAP_ARTWORK_ALIASES[key] ?? ''];
-const deriveStaticMapKey = (mapName: string, normalizedName?: string): string => {
-  if (normalizedName) {
-    return MAP_NORMALIZED_NAME_MAPPING[normalizedName] ?? normalizedName.replace(/-/g, '');
-  }
-  const lower = mapName.toLowerCase();
-  return MAP_NAME_MAPPING[lower] ?? lower.replace(/[\s+-]/g, '');
-};
-const isMapExtractPresent = (existing: MapExtract[], addition: MapExtract): boolean =>
-  existing.some(
-    (ext) =>
-      (addition.id && ext.id === addition.id) || (addition.name && ext.name === addition.name)
-  );
-const withStaticNameKey = (extract: MapExtract, additions: MapExtract[]): MapExtract => {
-  if (extract.nameKey) return extract;
-  const nameKey = additions.find((add) => isMapExtractPresent([extract], add))?.nameKey;
-  return nameKey ? { ...extract, nameKey } : extract;
-};
-const resolveMergedMapExtracts = (
-  baseExtracts?: MapExtract[],
-  additions?: MapExtract[]
-): MapExtract[] | undefined => {
-  if (!additions || additions.length === 0) return baseExtracts;
-  const current = (baseExtracts ?? []).map((extract) => withStaticNameKey(extract, additions));
-  const missing = additions.reduce<MapExtract[]>(
-    (added, add) => (isMapExtractPresent([...current, ...added], add) ? added : [...added, add]),
-    []
-  );
-  return [...current, ...missing];
-};
 const beginTaskCoreRefresh = (state: Pick<MetadataState, 'tasksCoreRefreshing'>): symbol => {
   const token = Symbol('taskCoreRefresh');
   getPromiseStore(state).taskCoreRefreshes.add(token);
@@ -735,54 +693,7 @@ export const useMetadataStore = defineStore('metadata', {
       if (!state.maps.length || !state.staticMapData) {
         return [];
       }
-      const mapGroups: Record<string, TarkovMap[]> = {};
-      state.maps.forEach((map) => {
-        const mapKey = deriveStaticMapKey(map.name, map.normalizedName);
-        if (!mapGroups[mapKey]) {
-          mapGroups[mapKey] = [];
-        }
-        mapGroups[mapKey]!.push(map);
-      });
-      const mergedMaps = Object.entries(mapGroups)
-        .map(([mapKey, maps]) => {
-          const primaryMap = maps.find((map) => map.normalizedName === 'ground-zero') ?? maps[0];
-          if (!primaryMap) return null;
-          const staticData = state.staticMapData?.[mapKey];
-          const artwork = getMapArtwork(state.staticMapData, mapKey);
-          const mergedIds = maps.map((map) => map.id);
-          // Check for unavailable before svg check (unavailable maps may not have svg)
-          const unavailable = staticData?.unavailable;
-          const extracts = resolveMergedMapExtracts(primaryMap.extracts, staticData?.extractsAdd);
-          const bossSpawns = resolveMergedBossSpawns(maps);
-          if (artwork?.svg || artwork?.tile) {
-            return {
-              ...primaryMap,
-              extracts,
-              bossSpawns,
-              svg: artwork.svg,
-              tile: artwork.tile,
-              unavailable,
-              mergedIds,
-            };
-          }
-          if (!staticData) {
-            logger.warn(
-              `[MetadataStore] Static SVG data not found for map: ${primaryMap.name} (lookup key: ${mapKey})`
-            );
-          }
-          return {
-            ...primaryMap,
-            extracts,
-            bossSpawns,
-            unavailable,
-            mergedIds,
-          };
-        })
-        .filter((map): map is NonNullable<typeof map> => map !== null);
-      // Sort maps by task progression order using the mapKey for lookup
-      return sortMapsByGameOrder(mergedMaps, (map) =>
-        deriveStaticMapKey(map.name, map.normalizedName)
-      );
+      return buildMapsWithSvg(state.maps, state.staticMapData);
     },
     // Computed properties for traders (sorted by in-game order)
     sortedTraders: (state): Trader[] => sortTradersByGameOrder(state.traders),
@@ -1696,21 +1607,8 @@ export const useMetadataStore = defineStore('metadata', {
         this.mapSpawnsLoaded = false;
         return;
       }
-      const spawnsByMapId = new Map(
-        (data.maps || []).map((map) => [map.id, map.spawns || []] as const)
-      );
-      if (spawnsByMapId.size === 0) {
-        this.mapSpawnsLoaded = true;
-        return;
-      }
-      let changed = false;
-      const mergedMaps = this.maps.map((map) => {
-        const spawns = spawnsByMapId.get(map.id);
-        if (!spawns) return map;
-        changed = true;
-        return { ...map, spawns };
-      });
-      if (changed) {
+      const mergedMaps = mergeSpawnsIntoMaps(this.maps, data.maps);
+      if (mergedMaps) {
         this.maps = markRaw(mergedMaps);
       }
       this.mapSpawnsLoaded = true;
