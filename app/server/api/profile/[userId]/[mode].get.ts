@@ -1,7 +1,3 @@
-import {
-  capApiTaskUpdates,
-  type ApiTaskUpdateEntry,
-} from '@tarkovtracker/progress-contracts/apiTaskUpdates';
 import { hasMaterializedProgress } from '@tarkovtracker/progress-contracts/modeProgress';
 import {
   createError,
@@ -16,6 +12,16 @@ import { resolveGameModeSeason } from '@/server/utils/gameModeSeason';
 import { createLogger } from '@/server/utils/logger';
 import { fetchOverlay } from '@/server/utils/overlay';
 import { projectStoryChapters } from '@/server/utils/overlayProjectors';
+import {
+  applyTaskFailureSources,
+  buildTaskFailureSourcesMap,
+  hasTaskCompletions,
+  projectStoryReadModel,
+  sanitizeSharedProfileProgress,
+  type JsonTaskFailureMetadata,
+  type SanitizedProgressData,
+  type TaskFailureSourcesMap,
+} from '@/server/utils/progressProjection';
 import { getProxyAwareClientIdentifier } from '@/server/utils/requestIdentity';
 import {
   consumeSharedRateLimit,
@@ -39,27 +45,11 @@ import { logSharedStoreFailure } from '@/server/utils/sharedStoreFailureLogger';
 import { lookupSupabaseAuthUser, normalizeAuthSupabaseUrl } from '@/server/utils/supabaseAuthUser';
 import { fetchTarkovJsonEndpoint, type JsonTasksPayload } from '@/server/utils/tarkov-json';
 import { toPositiveInteger } from '@/server/utils/tarkovAccessConfig';
-import { sanitizeAchievements } from '@/utils/achievementProgress';
 import { API_GAME_MODES, isGameMode, type GameMode } from '@/utils/constants';
 import { isProfileHandle, SHARED_PROFILE_MODES_HEADER } from '@/utils/profileHandle';
-import {
-  isRecord,
-  sanitizeDisplayName,
-  sanitizeFaction,
-  sanitizeHideoutModuleMap,
-  sanitizeNumberMap,
-  sanitizeObjectiveProgressMap,
-  sanitizeStoryChaptersMap,
-  sanitizeTaskCompletionMap,
-  sanitizeTraderMap,
-  toFiniteNumber,
-} from '@/utils/progressSanitizers';
-import { effectiveStoryProgress } from '@/utils/storylineCompletion';
-import { sanitizeTaskAvailabilityMap } from '@/utils/taskAvailabilityConfirmation';
 import { projectRecordedTaskProgress, readTaskAliasesForMode } from '@/utils/taskIdentityReadModel';
 import { isUuid } from '@/utils/uuid';
 import type { ApiProtectionConfig } from '@/server/middleware/api-protection';
-import type { StoryChapter } from '@/types/tarkov';
 const logger = createLogger('SharedProfileApi');
 const REST_FETCH_TIMEOUT_MS = 8000;
 const RATE_LIMIT_WINDOW_MS = 60000;
@@ -69,15 +59,6 @@ const SHARED_PROFILE_CACHE_PREFIX = 'shared-profile';
 const SHARED_PROFILE_RATE_LIMIT_PREFIX = 'shared-profile-rate';
 const TASK_FAILURE_METADATA_CACHE_TTL_MS = 60 * 60 * 1000;
 const isTestEnvironment = process.env.NODE_ENV === 'test';
-type JsonFailCondition = {
-  type?: string | null;
-  task?: string | null;
-  status?: string[] | null;
-};
-type JsonTaskFailureMetadata = {
-  id?: string | null;
-  failConditions?: JsonFailCondition[] | null;
-};
 type PreferencesRow = {
   streamer_mode?: boolean | null;
 };
@@ -90,53 +71,6 @@ type ModeProgressRow = {
   progress_data?: unknown | null;
   user_id: string;
 };
-type SanitizedTaskCompletion = {
-  complete?: boolean;
-  failed?: boolean;
-  active?: boolean;
-  manual?: boolean;
-  timestamp?: number;
-};
-type SanitizedObjectiveProgress = {
-  complete?: boolean;
-  count?: number;
-  timestamp?: number;
-};
-type SanitizedHideoutModule = {
-  complete?: boolean;
-  timestamp?: number;
-};
-type SanitizedTrader = {
-  level: number;
-  reputation: number;
-};
-type SanitizedApiUpdateMeta = {
-  id: string;
-  at: number;
-  source: 'api';
-  tasks?: ApiTaskUpdateEntry[];
-  taskCount?: number;
-};
-type SanitizedProgressData = Partial<{
-  achievements: ReturnType<typeof sanitizeAchievements>;
-  displayName: string;
-  hideoutModules: Record<string, SanitizedHideoutModule>;
-  hideoutParts: Record<string, SanitizedObjectiveProgress>;
-  lastApiUpdate: SanitizedApiUpdateMeta;
-  level: number;
-  pmcFaction: 'BEAR' | 'USEC';
-  prestigeLevel: number;
-  skillOffsets: Record<string, number>;
-  skills: Record<string, number>;
-  storyChapters: Record<
-    string,
-    { complete?: boolean; objectives?: Record<string, { complete?: boolean; timestamp?: number }> }
-  >;
-  taskCompletions: Record<string, SanitizedTaskCompletion>;
-  taskAvailability: Record<string, { requirements: string; timestamp: number }>;
-  taskObjectives: Record<string, SanitizedObjectiveProgress>;
-  traders: Record<string, SanitizedTrader>;
-}>;
 type SharedProfilePayload = {
   data: SanitizedProgressData | null;
   gameEdition: number;
@@ -145,7 +79,6 @@ type SharedProfilePayload = {
   userId: string;
   visibility: 'owner' | 'public';
 };
-type TaskFailureSourcesMap = Record<string, string[]>;
 type TaskFailureSourcesCacheEntry = {
   expiresAt: number;
   value: TaskFailureSourcesMap;
@@ -155,124 +88,6 @@ const taskFailureSourcesPromises: Partial<Record<GameMode, Promise<TaskFailureSo
   {};
 const normalizeMode = (value: string | undefined): GameMode | null =>
   isGameMode(value) ? value : null;
-const toCleanString = (value: unknown, maxLength = 128): string | null => {
-  if (typeof value !== 'string') {
-    return null;
-  }
-  const trimmed = value.trim();
-  if (trimmed.length === 0) {
-    return null;
-  }
-  return trimmed.slice(0, maxLength);
-};
-const cleanApiTaskUpdate = (task: unknown): unknown =>
-  isRecord(task) ? { id: toCleanString(task.id, 128), state: task.state } : null;
-const sanitizeApiUpdateMeta = (value: unknown): SanitizedApiUpdateMeta | null => {
-  if (!isRecord(value)) {
-    return null;
-  }
-  const id = toCleanString(value.id, 64);
-  const at = toFiniteNumber(value.at);
-  if (!id || at === null || value.source !== 'api') {
-    return null;
-  }
-  const sanitized: SanitizedApiUpdateMeta = {
-    id,
-    at: Math.max(0, Math.trunc(at)),
-    source: 'api',
-  };
-  const { tasks, taskCount } = capApiTaskUpdates(
-    Array.isArray(value.tasks) ? value.tasks.map(cleanApiTaskUpdate) : [],
-    value.taskCount
-  );
-  if (tasks.length > 0) {
-    sanitized.tasks = tasks;
-  }
-  if (taskCount !== undefined) {
-    sanitized.taskCount = taskCount;
-  }
-  return sanitized;
-};
-// Only earned achievements belong on a shared profile. Unchecks exist for device sync.
-function sharedAchievements(value: unknown): SanitizedProgressData {
-  const earned = Object.entries(sanitizeAchievements(value)).filter(([, entry]) => entry.complete);
-  return earned.length ? { achievements: Object.fromEntries(earned) } : {};
-}
-const sanitizeProgressPayload = (
-  value: unknown,
-  options: { includeDisplayName: boolean }
-): SanitizedProgressData | null => {
-  if (!isRecord(value)) {
-    return null;
-  }
-  const sanitized: SanitizedProgressData = sharedAchievements(value.achievements);
-  if (options.includeDisplayName) {
-    const displayName = sanitizeDisplayName(value.displayName);
-    if (displayName) {
-      sanitized.displayName = displayName;
-    }
-  }
-  const level = toFiniteNumber(value.level);
-  if (level !== null) {
-    sanitized.level = Math.max(1, Math.trunc(level));
-  }
-  if (value.pmcFaction === 'BEAR' || value.pmcFaction === 'USEC') {
-    sanitized.pmcFaction = sanitizeFaction(value.pmcFaction);
-  }
-  const taskCompletions = sanitizeTaskCompletionMap(value.taskCompletions);
-  if (Object.keys(taskCompletions).length > 0) {
-    sanitized.taskCompletions = taskCompletions;
-  }
-  const taskObjectives = sanitizeObjectiveProgressMap(value.taskObjectives);
-  if (Object.keys(taskObjectives).length > 0) {
-    sanitized.taskObjectives = taskObjectives;
-  }
-  const hideoutParts = sanitizeObjectiveProgressMap(value.hideoutParts);
-  if (Object.keys(hideoutParts).length > 0) {
-    sanitized.hideoutParts = hideoutParts;
-  }
-  const hideoutModules = sanitizeHideoutModuleMap(value.hideoutModules);
-  if (Object.keys(hideoutModules).length > 0) {
-    sanitized.hideoutModules = hideoutModules;
-  }
-  const traders = sanitizeTraderMap(value.traders);
-  if (Object.keys(traders).length > 0) {
-    sanitized.traders = traders;
-  }
-  const skills = sanitizeNumberMap(value.skills);
-  if (Object.keys(skills).length > 0) {
-    sanitized.skills = skills;
-  }
-  const skillOffsets = sanitizeNumberMap(value.skillOffsets);
-  if (Object.keys(skillOffsets).length > 0) {
-    sanitized.skillOffsets = skillOffsets;
-  }
-  const prestigeLevel = toFiniteNumber(value.prestigeLevel);
-  if (prestigeLevel !== null) {
-    sanitized.prestigeLevel = Math.max(0, Math.min(6, Math.trunc(prestigeLevel)));
-  }
-  const storyChapters = sanitizeStoryChaptersMap(value.storyChapters);
-  if (Object.keys(storyChapters).length > 0) {
-    sanitized.storyChapters = storyChapters;
-  }
-  const taskAvailability = sanitizeTaskAvailabilityMap(value.taskAvailability);
-  if (Object.keys(taskAvailability).length > 0) {
-    sanitized.taskAvailability = taskAvailability;
-  }
-  const lastApiUpdate = sanitizeApiUpdateMeta(value.lastApiUpdate);
-  if (lastApiUpdate) {
-    sanitized.lastApiUpdate = lastApiUpdate;
-  }
-  return sanitized;
-};
-/** Effective read model; backups continue exporting the unmodified recorded store. */
-const projectStoryReadModel = (
-  data: SanitizedProgressData | null,
-  chapters: StoryChapter[]
-): SanitizedProgressData | null => {
-  const storyChapters = effectiveStoryProgress(data?.storyChapters, chapters);
-  return data || Object.keys(storyChapters).length ? { ...data, storyChapters } : data;
-};
 const projectSharedProfile = async (
   progress: ReturnType<typeof readSharedProgress>,
   mode: GameMode
@@ -281,7 +96,7 @@ const projectSharedProfile = async (
   try {
     const { overlay } = await fetchOverlay();
     const aliases = readTaskAliasesForMode(overlay?.taskIdAliases, mode);
-    const data = sanitizeProgressPayload(projectRecordedTaskProgress(profileData, aliases), {
+    const data = sanitizeSharedProfileProgress(projectRecordedTaskProgress(profileData, aliases), {
       includeDisplayName,
     });
     if (!overlay) return data;
@@ -289,46 +104,8 @@ const projectSharedProfile = async (
     return projectStoryReadModel(data, chapters);
   } catch {
     logger.warn('Story baseline metadata unavailable; preserving recorded profile progress');
-    return sanitizeProgressPayload(profileData, { includeDisplayName });
+    return sanitizeSharedProfileProgress(profileData, { includeDisplayName });
   }
-};
-const normalizeStatusList = (statuses: unknown): string[] => {
-  if (!Array.isArray(statuses)) {
-    return [];
-  }
-  return statuses
-    .filter((status): status is string => typeof status === 'string')
-    .map((status) => status.toLowerCase());
-};
-const hasCompleteStatus = (statuses: unknown): boolean => {
-  const normalizedStatuses = normalizeStatusList(statuses);
-  return normalizedStatuses.includes('complete') || normalizedStatuses.includes('completed');
-};
-const buildTaskFailureSourcesMap = (tasks: JsonTaskFailureMetadata[]): TaskFailureSourcesMap => {
-  const sourcesByTarget: TaskFailureSourcesMap = {};
-  for (const task of tasks) {
-    const targetTaskId = toCleanString(task?.id, 128);
-    if (!targetTaskId) {
-      continue;
-    }
-    const failConditions = Array.isArray(task?.failConditions) ? task.failConditions : [];
-    for (const objective of failConditions) {
-      if (objective?.type !== 'taskStatus') {
-        continue;
-      }
-      const sourceTaskId = toCleanString(objective.task, 128);
-      if (!sourceTaskId || !hasCompleteStatus(objective.status)) {
-        continue;
-      }
-      if (!sourcesByTarget[targetTaskId]) {
-        sourcesByTarget[targetTaskId] = [];
-      }
-      if (!sourcesByTarget[targetTaskId]!.includes(sourceTaskId)) {
-        sourcesByTarget[targetTaskId]!.push(sourceTaskId);
-      }
-    }
-  }
-  return sourcesByTarget;
 };
 const getTaskFailureSources = async (mode: GameMode): Promise<TaskFailureSourcesMap | null> => {
   const cached = taskFailureSourcesCache[mode];
@@ -372,89 +149,14 @@ const getTaskFailureSources = async (mode: GameMode): Promise<TaskFailureSources
   taskFailureSourcesPromises[mode] = requestPromise;
   return requestPromise;
 };
-const getCompletionTimestamp = (
-  completion: SanitizedTaskCompletion | undefined
-): number | undefined =>
-  typeof completion?.timestamp === 'number' ? completion.timestamp : undefined;
-const isTaskSuccessfullyCompleted = (completion: SanitizedTaskCompletion | undefined): boolean =>
-  completion?.complete === true && completion?.failed !== true;
-const applyDerivedTaskFailures = (
-  taskCompletions: Record<string, SanitizedTaskCompletion>,
-  failureSourcesByTask: TaskFailureSourcesMap
-): { changed: boolean; value: Record<string, SanitizedTaskCompletion> } => {
-  let changed = false;
-  const mergedTaskCompletions: Record<string, SanitizedTaskCompletion> = Object.fromEntries(
-    Object.entries(taskCompletions).map(([taskId, completion]) => [taskId, { ...completion }])
-  );
-  for (const [targetTaskId, sourceTaskIds] of Object.entries(failureSourcesByTask)) {
-    const targetCompletion = mergedTaskCompletions[targetTaskId];
-    if (
-      targetCompletion?.failed === true ||
-      !Array.isArray(sourceTaskIds) ||
-      sourceTaskIds.length === 0
-    ) {
-      continue;
-    }
-    let triggerTimestamp: number | undefined;
-    let shouldFailTarget = false;
-    for (const sourceTaskId of sourceTaskIds) {
-      const sourceCompletion = mergedTaskCompletions[sourceTaskId];
-      if (!isTaskSuccessfullyCompleted(sourceCompletion)) {
-        continue;
-      }
-      if (targetCompletion?.complete === true) {
-        const targetTimestamp = getCompletionTimestamp(targetCompletion);
-        const sourceTimestamp = getCompletionTimestamp(sourceCompletion);
-        if (targetTimestamp === undefined || sourceTimestamp === undefined) {
-          continue;
-        }
-        if (targetTimestamp < sourceTimestamp) {
-          continue;
-        }
-      }
-      triggerTimestamp = getCompletionTimestamp(sourceCompletion);
-      shouldFailTarget = true;
-      break;
-    }
-    if (!shouldFailTarget) {
-      continue;
-    }
-    const nextCompletion: SanitizedTaskCompletion = {
-      ...(targetCompletion ?? {}),
-      complete: true,
-      failed: true,
-      active: false,
-    };
-    if (nextCompletion.timestamp === undefined && triggerTimestamp !== undefined) {
-      nextCompletion.timestamp = triggerTimestamp;
-    }
-    mergedTaskCompletions[targetTaskId] = nextCompletion;
-    changed = true;
-  }
-  return { changed, value: mergedTaskCompletions };
-};
 const enrichProgressTaskFailures = async (
   progressData: SanitizedProgressData | null,
   mode: GameMode
 ): Promise<SanitizedProgressData | null> => {
-  if (!progressData?.taskCompletions || Object.keys(progressData.taskCompletions).length === 0) {
+  if (!hasTaskCompletions(progressData)) {
     return progressData;
   }
-  const failureSourcesByTask = await getTaskFailureSources(mode);
-  if (!failureSourcesByTask || Object.keys(failureSourcesByTask).length === 0) {
-    return progressData;
-  }
-  const { changed, value } = applyDerivedTaskFailures(
-    progressData.taskCompletions,
-    failureSourcesByTask
-  );
-  if (!changed) {
-    return progressData;
-  }
-  return {
-    ...progressData,
-    taskCompletions: value,
-  };
+  return applyTaskFailureSources(progressData, await getTaskFailureSources(mode));
 };
 const isSharedProfilePayload = (value: unknown): value is SharedProfilePayload => {
   if (!value || typeof value !== 'object') {
