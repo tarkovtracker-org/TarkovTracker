@@ -1,0 +1,72 @@
+import { describe, expect, it } from 'vitest';
+import {
+  findObjectiveMapInfo,
+  hasObjectiveCoordinates,
+  hasObjectiveGpsPoint,
+} from '@/features/maps/utils/mapLocations';
+import type { TaskObjective } from '@/types/tarkov';
+const point = { x: 1, y: 2, z: 3 };
+const objectiveMaps = {
+  'task-1': [
+    { objectiveID: 'obj-other', mapID: 'woods' },
+    { objectiveID: 'obj-1', mapID: 'customs' },
+  ],
+};
+describe('findObjectiveMapInfo', () => {
+  it("finds the objective's entry in its task's map list", () => {
+    expect(findObjectiveMapInfo(objectiveMaps, { id: 'obj-1', taskId: 'task-1' })).toEqual({
+      objectiveID: 'obj-1',
+      mapID: 'customs',
+    });
+  });
+  it('finds nothing for unlisted objectives, unknown tasks or a missing index', () => {
+    expect(findObjectiveMapInfo(objectiveMaps, { id: 'obj-9', taskId: 'task-1' })).toBeUndefined();
+    expect(findObjectiveMapInfo(objectiveMaps, { id: 'obj-1', taskId: 'task-9' })).toBeUndefined();
+    expect(findObjectiveMapInfo(undefined, { id: 'obj-1', taskId: 'task-1' })).toBeUndefined();
+  });
+});
+describe('hasObjectiveGpsPoint', () => {
+  const objectiveGps = {
+    'task-1': [
+      { objectiveID: 'x-only', x: 10 },
+      { objectiveID: 'y-only', y: 0 },
+      { objectiveID: 'no-coordinates' },
+    ],
+  };
+  it('needs an x or a y coordinate', () => {
+    expect(hasObjectiveGpsPoint(objectiveGps, { id: 'x-only', taskId: 'task-1' })).toBe(true);
+    expect(hasObjectiveGpsPoint(objectiveGps, { id: 'y-only', taskId: 'task-1' })).toBe(true);
+    expect(hasObjectiveGpsPoint(objectiveGps, { id: 'no-coordinates', taskId: 'task-1' })).toBe(
+      false
+    );
+  });
+  it('is false without a GPS entry', () => {
+    expect(hasObjectiveGpsPoint(objectiveGps, { id: 'missing', taskId: 'task-1' })).toBe(false);
+    expect(hasObjectiveGpsPoint(objectiveGps, { id: 'x-only', taskId: 'task-9' })).toBe(false);
+    expect(hasObjectiveGpsPoint(undefined, { id: 'x-only', taskId: 'task-1' })).toBe(false);
+  });
+});
+describe('hasObjectiveCoordinates', () => {
+  it('accepts zones with an outline or possible locations with positions', () => {
+    expect(hasObjectiveCoordinates({ id: 'o', zones: [{}, { outline: [point] }] })).toBe(true);
+    expect(hasObjectiveCoordinates({ id: 'o', possibleLocations: [{ positions: [point] }] })).toBe(
+      true
+    );
+  });
+  it('rejects empty, missing or malformed location data', () => {
+    expect(hasObjectiveCoordinates({ id: 'o' })).toBe(false);
+    expect(
+      hasObjectiveCoordinates({
+        id: 'o',
+        zones: [{ outline: [] }, { position: point }],
+        possibleLocations: [{ positions: [] }, {}],
+      })
+    ).toBe(false);
+    const malformed = {
+      id: 'o',
+      zones: [null],
+      possibleLocations: { positions: [point] },
+    } as unknown as TaskObjective;
+    expect(hasObjectiveCoordinates(malformed)).toBe(false);
+  });
+});

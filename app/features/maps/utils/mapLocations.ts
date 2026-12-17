@@ -1,5 +1,5 @@
 import { isValidMapSvgConfig, isValidMapTileConfig } from '@/utils/mapCoordinates';
-import type { TarkovMap } from '@/types/tarkov';
+import type { ObjectiveGPSInfo, ObjectiveMapInfo, TarkovMap, TaskObjective } from '@/types/tarkov';
 type Position = { x: number; z: number };
 function withinBounds(position: Position, bounds: [[number, number], [number, number]]): boolean {
   return [position.x, position.z].every(
@@ -21,3 +21,26 @@ export function isDrawableMapPosition(map: TarkovMap, position?: Position): bool
   const groundZero = ['653e6760052c01c1c805532f', '65b8d6f5cdde2479cb2a3125'].includes(map.id);
   return !groundZero || withinMapBounds(map, position);
 }
+/** Per-task lists from the metadata store, keyed by task id. */
+type TaskObjectiveIndex<T> = Readonly<Record<string, readonly T[]>>;
+/** An objective as the per-task lists find it. */
+type TaskObjectiveRef = { id: string; taskId: string };
+/** The objective's entry in its task's list of maps. */
+export const findObjectiveMapInfo = (
+  objectiveMaps: TaskObjectiveIndex<ObjectiveMapInfo> | undefined,
+  { id, taskId }: TaskObjectiveRef
+): ObjectiveMapInfo | undefined => objectiveMaps?.[taskId]?.find((info) => info.objectiveID === id);
+const hasGpsCoordinate = (point: ObjectiveGPSInfo | undefined): boolean =>
+  point !== undefined && (point.x !== undefined || point.y !== undefined);
+/** The task's GPS list gives the objective an x or y coordinate. */
+export const hasObjectiveGpsPoint = (
+  objectiveGps: TaskObjectiveIndex<ObjectiveGPSInfo> | undefined,
+  { id, taskId }: TaskObjectiveRef
+): boolean => hasGpsCoordinate(objectiveGps?.[taskId]?.find((point) => point.objectiveID === id));
+const hasPoints = (points: unknown): boolean => Array.isArray(points) && points.length > 0;
+const someEntry = <T>(entries: readonly T[] | undefined, test: (entry: T) => boolean): boolean =>
+  Array.isArray(entries) && entries.some(test);
+/** A zone with an outline or a possible location with positions gives the map a place to show. */
+export const hasObjectiveCoordinates = (objective: TaskObjective): boolean =>
+  someEntry(objective.zones, (zone) => hasPoints(zone?.outline)) ||
+  someEntry(objective.possibleLocations, (location) => hasPoints(location?.positions));
