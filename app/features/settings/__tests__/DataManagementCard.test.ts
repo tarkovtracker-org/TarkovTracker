@@ -1290,6 +1290,39 @@ describe('DataManagementCard', () => {
       tarkovDevState.isImporting.value = false;
     }
   });
+  it('keeps confirm locked while a preview refetch waits for Turnstile', async () => {
+    window.localStorage.clear();
+    tarkovStoreState.tarkovUid = 123456;
+    turnstileState.enabled = true;
+    const token = Promise.withResolvers<string | null>();
+    turnstileState.getToken.mockReturnValueOnce(token.promise);
+    tarkovDevState.importState.value = 'preview';
+    tarkovDevState.previewData.value = {
+      displayName: 'Tester',
+      gameEditionGuess: null,
+      pmcFaction: 'USEC',
+      prestigeLevel: 0,
+      skills: {},
+      tarkovUid: 123456,
+      totalXP: 0,
+      updatedAt: Date.now() - 3 * 86_400_000,
+    };
+    const wrapper = createWrapper();
+    const vm = asVm<{
+      handleTarkovDevPreviewRefetch: () => Promise<void>;
+      handleTarkovDevConfirm: () => Promise<void>;
+      tarkovDevSingleConfirmDisabled: boolean;
+    }>(wrapper.findComponent(TarkovDevImportCard).vm);
+    const refetch = vm.handleTarkovDevPreviewRefetch();
+    await flushPromises();
+    expect(vm.tarkovDevSingleConfirmDisabled).toBe(true);
+    await vm.handleTarkovDevConfirm();
+    expect(tarkovDevFns.confirmImport).not.toHaveBeenCalled();
+    token.resolve('turnstile-token');
+    await refetch;
+    expect(tarkovDevFns.parseProfileUrl).toHaveBeenCalledTimes(1);
+    expect(vm.tarkovDevSingleConfirmDisabled).toBe(false);
+  });
   it('forwards tarkovDevImported from the tarkov.dev card', () => {
     const wrapper = createWrapper();
     const payload = { mode: 'pve' as const, modes: ['pve' as const], editionResolved: true };
