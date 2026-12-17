@@ -8,6 +8,7 @@ import {
   normalizeSharedProgressData,
   normalizeTimestamp,
   normalizeUserId,
+  sharedProfileStatusCode,
 } from '@/features/profile/profileProgressionHelpers';
 import { GAME_MODES } from '@/utils/constants';
 import type { KappaProjection } from '@/features/profile/profileTypes';
@@ -92,6 +93,15 @@ describe('profileProgressionHelpers', () => {
       defaultProgressData
     );
     expect(normalized.taskAvailability).toEqual({ a: { requirements: 'sig', timestamp: 5 } });
+  });
+});
+describe('sharedProfileStatusCode', () => {
+  it('reads the status from ofetch, the response, or nowhere', () => {
+    expect(sharedProfileStatusCode({ statusCode: 404, status: 500 })).toBe(404);
+    expect(sharedProfileStatusCode({ status: 503, response: { status: 500 } })).toBe(503);
+    expect(sharedProfileStatusCode({ response: { status: 500 } })).toBe(500);
+    expect(sharedProfileStatusCode({ response: {} })).toBeUndefined();
+    expect(sharedProfileStatusCode(new Error('offline'))).toBeUndefined();
   });
 });
 const NOW = Date.UTC(2026, 8, 8, 12);

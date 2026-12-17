@@ -247,6 +247,7 @@
     normalizeSharedProgressData,
     normalizeTimestamp,
     normalizeUserId,
+    sharedProfileStatusCode,
   } from '@/features/profile/profileProgressionHelpers';
   import ProfileSharingActions from '@/features/profile/ProfileSharingActions.vue';
   import {
@@ -320,6 +321,8 @@
     storyChapters: {},
   };
   type StatTone = 'info' | 'primary' | 'success' | 'warning';
+  /** `default` asks the server for the profile's default public mode. */
+  type SharedProfileMode = GameMode | 'default';
   interface SharedProfileResponse {
     data: unknown;
     gameEdition: number | null;
@@ -626,14 +629,47 @@
     }
     return t('page.profile.shared_load_failed', 'Failed to load shared profile.');
   };
-  const loadSharedProfile = async (userId: string, mode: GameMode | 'default') => {
-    const requestId = ++sharedProfileRequestId;
-    sharedProfileLoading.value = true;
+  const resetSharedProfileState = (loading: boolean) => {
+    sharedProfileLoading.value = loading;
     sharedProfilePublic.value = false;
     sharedProfileError.value = null;
     sharedProfileData.value = null;
     sharedSupporterBadge.value = null;
     sharedProfileEdition.value = null;
+  };
+  /** Starts a shared-profile load; the returned guard runs an action only while it is the latest. */
+  const startSharedProfileRequest = () => {
+    const requestId = ++sharedProfileRequestId;
+    resetSharedProfileState(true);
+    return (action: () => void) => {
+      if (requestId === sharedProfileRequestId) action();
+    };
+  };
+  const applySharedProfileResponse = (response: SharedProfileResponse, mode: SharedProfileMode) => {
+    sharedProfileOwner.value = response.visibility === 'owner';
+    sharedPublicModes.value = response.publicModes;
+    sharedProfileData.value = normalizeSharedProgressData(response.data, DEFAULT_PROGRESS_DATA);
+    sharedSupporterBadge.value = normalizeProfileSupporterBadge(response.supporterBadge);
+    sharedProfilePublic.value = response.visibility === 'public' || response.profilePublic === true;
+    if (mode === 'default') selectedMode.value = response.mode;
+    sharedProfileEdition.value =
+      typeof response.gameEdition === 'number' ? response.gameEdition : 1;
+  };
+  const failSharedProfileLoad = (error: unknown, userId: string, mode: SharedProfileMode) => {
+    const statusCode = sharedProfileStatusCode(error);
+    sharedProfileError.value = sharedProfileErrorMessage(statusCode);
+    logger.warn('[Profile] Shared profile request failed:', {
+      error,
+      mode,
+      statusCode,
+      userId,
+    });
+  };
+  const finishSharedProfileLoad = () => {
+    sharedProfileLoading.value = false;
+  };
+  const loadSharedProfile = async (userId: string, mode: SharedProfileMode) => {
+    const whenCurrent = startSharedProfileRequest();
     try {
       const authHeader = await getAuthHeader(userId);
       const response = await $fetch<SharedProfileResponse>(`/api/profile/${userId}/${mode}`, {
@@ -642,37 +678,11 @@
           ...(authHeader ? { Authorization: authHeader } : {}),
         },
       });
-      if (requestId !== sharedProfileRequestId) {
-        return;
-      }
-      sharedProfileOwner.value = response.visibility === 'owner';
-      sharedPublicModes.value = response.publicModes;
-      sharedProfileData.value = normalizeSharedProgressData(response.data, DEFAULT_PROGRESS_DATA);
-      sharedSupporterBadge.value = normalizeProfileSupporterBadge(response.supporterBadge);
-      sharedProfilePublic.value =
-        response.visibility === 'public' || response.profilePublic === true;
-      if (mode === 'default') selectedMode.value = response.mode;
-      sharedProfileEdition.value =
-        typeof response.gameEdition === 'number' ? response.gameEdition : 1;
+      whenCurrent(() => applySharedProfileResponse(response, mode));
     } catch (error) {
-      if (requestId !== sharedProfileRequestId) {
-        return;
-      }
-      const statusCode =
-        (error as { statusCode?: number }).statusCode ??
-        (error as { status?: number }).status ??
-        (error as { response?: { status?: number } }).response?.status;
-      sharedProfileError.value = sharedProfileErrorMessage(statusCode);
-      logger.warn('[Profile] Shared profile request failed:', {
-        error,
-        mode,
-        statusCode,
-        userId,
-      });
+      whenCurrent(() => failSharedProfileLoad(error, userId, mode));
     } finally {
-      if (requestId === sharedProfileRequestId) {
-        sharedProfileLoading.value = false;
-      }
+      whenCurrent(finishSharedProfileLoad);
     }
   };
   const sharedMode = computed(() =>
@@ -687,12 +697,7 @@
       }
       if (!nextSharedUserId) {
         sharedProfileRequestId += 1;
-        sharedProfileLoading.value = false;
-        sharedProfilePublic.value = false;
-        sharedProfileError.value = null;
-        sharedProfileData.value = null;
-        sharedSupporterBadge.value = null;
-        sharedProfileEdition.value = null;
+        resetSharedProfileState(false);
         return;
       }
       void loadSharedProfile(nextSharedUserId, nextMode);

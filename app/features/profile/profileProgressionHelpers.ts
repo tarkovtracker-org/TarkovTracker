@@ -133,6 +133,11 @@ export const normalizeSharedProgressData = (
     traders,
   };
 };
+/** HTTP status of a failed shared-profile `$fetch`, wherever ofetch or the server put it. */
+export const sharedProfileStatusCode = (error: unknown): number | undefined =>
+  (error as { statusCode?: number }).statusCode ??
+  (error as { status?: number }).status ??
+  (error as { response?: { status?: number } }).response?.status;
 /** Kappa progress of one profile; timestamps are in milliseconds. */
 interface KappaProgress {
   total: number;

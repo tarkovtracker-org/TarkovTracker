@@ -306,6 +306,39 @@ describe('ProfileProgression storyline chapter toggle', () => {
     ]);
     wrapper.unmount();
   });
+  it('ignores shared profile responses that a newer mode switch replaced', async () => {
+    const userId = '11111111-1111-4111-8111-111111111111';
+    routeState.params = { userId, mode: 'pvp' };
+    const publicModes = ['pvp', 'pve'];
+    let rejectStale: (reason: unknown) => void = () => {};
+    let resolveLatest: (value: unknown) => void = () => {};
+    sharedProfileFetch
+      .mockResolvedValueOnce({ data: createProgressData(), mode: 'pvp', publicModes })
+      .mockReturnValueOnce(new Promise((_, reject) => (rejectStale = reject)))
+      .mockReturnValueOnce(new Promise((resolve) => (resolveLatest = resolve)));
+    const wrapper = await createWrapper();
+    await flushPromises();
+    await wrapper.get('button[data-profile-mode="pve"]').trigger('click');
+    await flushPromises();
+    await wrapper.get('button[data-profile-mode="pvp"]').trigger('click');
+    await flushPromises();
+    resolveLatest({
+      data: createProgressData({ displayName: 'Latest' }),
+      mode: 'pvp',
+      publicModes,
+    });
+    await flushPromises();
+    rejectStale({ statusCode: 503 });
+    await flushPromises();
+    expect(sharedProfileFetch.mock.calls.map(([url]) => url)).toEqual([
+      `/api/profile/${userId}/pvp`,
+      `/api/profile/${userId}/pve`,
+      `/api/profile/${userId}/pvp`,
+    ]);
+    expect(wrapper.text()).toContain('Latest');
+    expect(wrapper.find('[data-testid="tabs"]').exists()).toBe(true);
+    wrapper.unmount();
+  });
   it('lets a visitor try another mode when their initial private link returns a 404', async () => {
     const userId = '11111111-1111-4111-8111-111111111111';
     routeState.params = { userId, mode: 'pve' };
