@@ -117,8 +117,8 @@ describe('analytics consent mode plugin', () => {
   });
   it('logs a failed consent update and keeps watching', async () => {
     const error = new Error('gtag failed');
-    const gtag = vi.fn((_command: string, action: string) => {
-      if (action === 'update') throw error;
+    const gtag = vi.fn((...args: unknown[]) => {
+      if (args[1] === 'update') throw error;
     });
     window.gtag = gtag;
     await runPlugin();
