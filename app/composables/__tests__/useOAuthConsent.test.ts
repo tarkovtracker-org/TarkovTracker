@@ -1,8 +1,16 @@
 // @vitest-environment happy-dom
 import { mockNuxtImport } from '@nuxt/test-utils/runtime';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { useOAuthConsent } from '@/composables/useOAuthConsent';
+import {
+  describeApproveResult,
+  isAllowedOAuthRedirect,
+  redirectExpectationsFromDetails,
+  requireRedirectUrl,
+  toConsentErrorMessage,
+  useOAuthConsent,
+} from '@/composables/useOAuthConsent';
 import type { logger } from '@/utils/logger';
+import type { AuthError } from '@supabase/supabase-js';
 const { getSessionMock, getAuthorizationDetailsMock } = vi.hoisted(() => ({
   getSessionMock: vi.fn(),
   getAuthorizationDetailsMock: vi.fn(),
@@ -215,5 +223,121 @@ describe('useOAuthConsent', () => {
     expect(consent.error.value).toBe(
       'This authorization request has expired or was already processed.'
     );
+  });
+});
+describe('redirectExpectationsFromDetails', () => {
+  it.each([
+    [null, { expectedRedirectUri: undefined, preservedQuerySource: undefined }],
+    [
+      { authorization_id: 'a', redirect_uri: 'https://client.test/cb' },
+      { expectedRedirectUri: 'https://client.test/cb', preservedQuerySource: undefined },
+    ],
+    [
+      { authorization_id: 'a', redirect_url: 'https://client.test/cb?state=s' },
+      {
+        expectedRedirectUri: 'https://client.test/cb?state=s',
+        preservedQuerySource: 'https://client.test/cb?state=s',
+      },
+    ],
+    [
+      {
+        authorization_id: 'a',
+        redirect_uri: '',
+        redirect_url: 'https://client.test/cb?state=s',
+      },
+      { expectedRedirectUri: '', preservedQuerySource: 'https://client.test/cb?state=s' },
+    ],
+  ])('derives the callback checks from %j', (details, expected) => {
+    expect(redirectExpectationsFromDetails(details)).toEqual(expected);
+  });
+});
+describe('isAllowedOAuthRedirect', () => {
+  const expectations = { expectedRedirectUri: 'https://client.test/cb' };
+  it('allows a matching callback without logging', () => {
+    const audit = { authorizationId: 'auth-1', logger: { warn: vi.fn() } };
+    expect(
+      isAllowedOAuthRedirect('https://client.test/cb?code=c&state=s', expectations, audit)
+    ).toBe(true);
+    expect(audit.logger.warn).not.toHaveBeenCalled();
+  });
+  it('blocks a different callback and logs it without the query string', () => {
+    const audit = { authorizationId: 'auth-1', logger: { warn: vi.fn() } };
+    expect(
+      isAllowedOAuthRedirect('https://client.test/other?code=c&state=s', expectations, audit)
+    ).toBe(false);
+    expect(audit.logger.warn).toHaveBeenCalledExactlyOnceWith(
+      '[OAuth] Blocked invalid redirect URL:',
+      { authorizationId: 'auth-1', redirectUri: 'https://client.test/other' }
+    );
+  });
+});
+describe('consent result helpers', () => {
+  it.each([null, { redirect_url: '' }])('requires a redirect URL in %j', (data) => {
+    expect(() => requireRedirectUrl(data)).toThrow('No redirect URL returned');
+  });
+  it('returns the redirect URL', () => {
+    expect(requireRedirectUrl({ redirect_url: 'https://client.test/cb' })).toBe(
+      'https://client.test/cb'
+    );
+  });
+  it('uses the message of an Error and the fallback otherwise', () => {
+    expect(toConsentErrorMessage(new Error('Denied'), 'Fallback')).toBe('Denied');
+    expect(toConsentErrorMessage({ message: 'Denied' }, 'Fallback')).toBe('Fallback');
+  });
+  it('describes a successful approval without user data', () => {
+    expect(
+      describeApproveResult(
+        null,
+        { redirect_url: 'https://client.test/cb?code=secret&state=s' },
+        {
+          authorizationId: 'auth-1',
+          details: {
+            authorization_id: 'auth-1',
+            client: { id: 'client-1', name: 'Client' },
+            scope: ' openid  email ',
+            user: { id: 'user-1', email: 'pilot@example.com' },
+          },
+        }
+      )
+    ).toEqual({
+      error: null,
+      result: {
+        approved: true,
+        authorizationId: 'auth-1',
+        clientId: 'client-1',
+        redirectUri: 'https://client.test/cb',
+        scopes: ['openid', 'email'],
+      },
+    });
+  });
+  it('describes a failed approval of a request without details', () => {
+    const approveError = Object.assign(new Error('Expired'), { name: 'AuthApiError' });
+    expect(
+      describeApproveResult(approveError as AuthError, null, {
+        authorizationId: 'auth-1',
+        details: null,
+      })
+    ).toEqual({
+      error: { message: 'Expired', code: undefined, type: 'AuthApiError' },
+      result: {
+        approved: false,
+        authorizationId: 'auth-1',
+        clientId: null,
+        redirectUri: undefined,
+        scopes: [],
+      },
+    });
+  });
+  it('redacts sensitive fields of an approval error code', () => {
+    const approveError = Object.assign(new Error('Expired'), {
+      code: { token: 'secret' },
+      name: 'AuthApiError',
+    });
+    expect(
+      describeApproveResult(approveError as unknown as AuthError, null, {
+        authorizationId: 'auth-1',
+        details: { authorization_id: 'auth-1', client: { id: 'c', name: 'C' }, scope: '' },
+      }).error
+    ).toEqual({ message: 'Expired', code: { token: '[REDACTED]' }, type: 'AuthApiError' });
   });
 });
