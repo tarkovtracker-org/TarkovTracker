@@ -14,9 +14,9 @@
             @switch-mode="switchMode"
             @dismiss="dismissTaskLink"
           />
-          <!-- Narrow Graph shows only its explanation; v-show keeps the bar's selection watchers. -->
+          <!-- Keep the trader selection watchers mounted when only the graph scope is visible. -->
           <TaskFilterBar
-            v-show="!isNarrowGraphView"
+            v-show="!hideTaskToolbar"
             v-model:trader-ids="selectedTraderIds"
             :compact-trader-view="compactTraderView"
             :is-search-active="hasSearchQuery"
@@ -31,7 +31,11 @@
             :return-status="savedTaskSecondaryView"
             @clear="clearSearch"
           />
-          <TaskGraphView v-if="showGraphView" :allowed-task-ids="graphVisibleTaskIds" />
+          <TaskGraphScope
+            v-if="showGraphView"
+            :kappa="showKappaPath"
+            :allowed-task-ids="graphVisibleTaskIds"
+          />
           <template v-else>
             <div v-if="showMapDisplay" ref="mapContainerRef" class="mb-6">
               <TaskMapDisplayCard
@@ -229,7 +233,7 @@
   import type { TaskMapClockEntry, TaskMapView } from '@/features/tasks/taskMapView';
   import type { Task } from '@/types/tarkov';
   import type { TaskFilterAndSortOptions, TaskPrimaryView } from '@/types/taskFilter';
-  const TaskGraphView = defineAsyncComponent(() => import('@/features/tasks/TaskGraphView.vue'));
+  const TaskGraphScope = defineAsyncComponent(() => import('@/features/tasks/TaskGraphScope.vue'));
   const { t } = useI18n({ useScope: 'global' });
   const preferencesStore = usePreferencesStore();
   const {
@@ -303,7 +307,10 @@
   });
   const { lgAndUp } = useSharedBreakpoints();
   // Below lg the Graph route explains its width requirement, and the toolbar has nothing to act on.
-  const isNarrowGraphView = computed(() => showGraphView.value && !lgAndUp.value);
+  const showKappaPath = computed(() => getQueryString(route.query.goal) === 'kappa');
+  const hideTaskToolbar = computed(
+    () => showGraphView.value && (!lgAndUp.value || showKappaPath.value)
+  );
   const showStorylineProgress = computed(
     () => getTaskPrimaryView.value !== 'maps' && !isSearchActive.value
   );

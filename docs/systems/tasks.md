@@ -31,7 +31,7 @@ filter. Its chips, status counts and search respect that selection. Changing gam
 opening a task link clears the selection. By trader shows one trader at a time in a compact
 picker. Each trader's badge counts matching tasks for the current status and team. If the
 selected trader has no matches, the picker selects the first trader with matches. Graph uses
-the same picker with all statuses.
+the same picker with all statuses in its By trader scope once the graph is open.
 
 `/traders` shows personal loyalty, reputation, the next tier and available reputation rewards
 from any trader. The preview buttons inspect tier requirements without editing standing.
@@ -61,11 +61,14 @@ page header (`app/features/tasks/TaskViewTabs.vue`) switch views and carry the s
 including a search still being debounced into the URL; sort, trader and map come back from
 preferences, and so does status everywhere except Graph, which always shows every status without
 overwriting the saved one. Graph also drops the sort control, since its layout follows dependencies.
-The Graph canvas needs the `lg` breakpoint (1024px). Below it the Graph tab stays in the header with a
-monitor icon and a screen-reader note. The narrow `/tasks/graph` route hides the mounted toolbar
-and replaces the canvas with an explanation that links to Traders (selected trader, saved status,
-sort mode, sort direction and search carried in the URL). Below `sm` the tabs hide their primary
-icons while Graph keeps its monitor hint. Labels can wrap within a tab. The sidebar highlights
+The By trader graph canvas needs the `lg` breakpoint (1024px). On narrower screens its scope
+shows a link to Traders carrying the selected trader, saved status, sort and search. The Kappa path
+(`/tasks/graph?goal=kappa`) works at any width. It uses the active mode and personal progress,
+not the selected trader or list filters. It separates known Collector completion prerequisites from
+Kappa catalog tags, organizes tasks by their in-game trader sections, and links to the full task
+details. Task-count gates show their source thresholds and only count tracked progress when the
+pool's definition is verified. The group label is not a loyalty requirement, and the task totals
+aren't a minimum required for earning loyalty. Below `sm` the tabs hide their primary icons. Labels can wrap within a tab. The sidebar highlights
 Tasks on List, By trader and Graph, Traders on the trader hub, and Maps for `/tasks/maps`
 (`DrawerLinks.vue` and `navigation.ts`).
 Off the Maps view, a quest card's map badge links to `/tasks/maps` with that map and the quest

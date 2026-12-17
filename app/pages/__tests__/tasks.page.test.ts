@@ -437,6 +437,7 @@ const defaultGlobalStubs = {
       '<div data-testid="task-empty-state"><button v-if="reputationFiltered" data-testid="clear-map-reputation" @click="$emit(\'clear-reputation\')" /></div>',
   },
   TaskLoadingState: true,
+  KappaPathView: { template: '<div data-testid="kappa-path" />' },
   Teleport: true,
   Transition: false,
   UAlert: {
@@ -825,6 +826,16 @@ describe('tasks page', () => {
       secondaryView: 'all',
     });
     expect(preferencesStoreMock.getTaskSecondaryView).toBe('available');
+  });
+  it('opens a shareable Kappa graph path without the trader toolbar', async () => {
+    preferencesStoreMock.getTaskPrimaryView = 'graph';
+    await mountPage('/tasks/graph?goal=kappa&q=food');
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="kappa-path"]').exists()).toBe(true));
+    expect(wrapper.get('[data-testid="task-filter"]').attributes('style')).toContain('display: none');
+    expect(wrapper.get('nav[aria-label="page.tasks.graph.scope_label"]').text()).toContain(
+      'page.tasks.graph.kappa_path'
+    );
+    expect(wrapper.find('[data-testid="task-graph-narrow"]').exists()).toBe(false);
   });
   it('searches every status while a query is active and restores the tab on clear', async () => {
     const latestSecondaryView = () => updateVisibleTasksMock.mock.calls.at(-1)?.[0].secondaryView;
