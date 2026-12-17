@@ -41,7 +41,7 @@
         role="dialog"
         aria-modal="true"
         :aria-label="dialogLabel"
-        :aria-labelledby="dialogLabel ? undefined : titleId"
+        :aria-labelledby="dialogLabelledBy"
         class="bg-surface-900/96 border-surface-700/70 pointer-events-auto fixed flex flex-col overflow-hidden rounded-[28px] border shadow-2xl backdrop-blur-sm"
         :style="panelStyle"
         @keydown="handleKeydown"
@@ -51,7 +51,7 @@
         >
           <div class="min-w-0">
             <div
-              :id="showStepTitle ? undefined : titleId"
+              :id="eyebrowTitleId"
               class="text-surface-400 text-[11px] font-semibold tracking-[0.18em] uppercase"
             >
               {{ title }}
@@ -118,14 +118,14 @@
             {{ previousLabel }}
           </UButton>
           <UButton
-            :color="isLastStep ? 'success' : 'primary'"
+            :color="advanceAction.color"
             variant="soft"
             size="sm"
-            :icon="isLastStep ? 'i-mdi-check' : 'i-mdi-arrow-right'"
+            :icon="advanceAction.icon"
             trailing
             @click="handleAdvance"
           >
-            {{ isLastStep ? finishLabel : nextLabel }}
+            {{ advanceAction.label }}
           </UButton>
         </div>
       </aside>
@@ -203,6 +203,8 @@
     if (showStepTitle.value) return undefined;
     return currentStep.value.title ? `${props.title}: ${currentStep.value.title}` : props.title;
   });
+  const dialogLabelledBy = computed(() => (dialogLabel.value ? undefined : titleId));
+  const eyebrowTitleId = computed(() => (showStepTitle.value ? undefined : titleId));
   const closeLabel = computed(() => t('common.close'));
   const previousLabel = computed(() => t('common.previous'));
   const nextLabel = computed(() => t('common.next'));
@@ -216,6 +218,11 @@
   });
   const isFirstStep = computed(() => currentStepIndex.value === 0);
   const isLastStep = computed(() => currentStepIndex.value === props.steps.length - 1);
+  const advanceAction = computed(() =>
+    isLastStep.value
+      ? { color: 'success' as const, icon: 'i-mdi-check', label: finishLabel.value }
+      : { color: 'primary' as const, icon: 'i-mdi-arrow-right', label: nextLabel.value }
+  );
   const isOverlayMode = computed(() => true);
   const { restoreTriggerFocus, trapFocus } = useOverlayFocusTrap({
     containerRef: panelRef,
