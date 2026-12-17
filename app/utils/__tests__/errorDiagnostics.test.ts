@@ -6,6 +6,7 @@ import {
   getErrorSummary,
   listErrorTextCandidates,
   readErrorText,
+  readStringField,
 } from '@/utils/errorDiagnostics';
 const writeToClipboard = vi.hoisted(() => vi.fn(async (_text: string) => true));
 vi.mock('@/composables/useCopyToClipboard', () => ({ writeToClipboard }));
@@ -222,6 +223,24 @@ describe('listErrorTextCandidates', () => {
     expect(
       listErrorTextCandidates({ cause: { cause: { message: 'deep' } }, reason: { reason: 'deep' } })
     ).toEqual([]);
+  });
+});
+describe('readStringField', () => {
+  it.each([
+    ['a string field', { name: 'TaskCard' }, 'TaskCard'],
+    ['an empty string field', { name: '' }, ''],
+    ['an inherited string field', Object.create({ name: 'Base' }), 'Base'],
+    ['a non-string field', { name: 42 }, null],
+    ['a missing field', {}, null],
+    ['a function value', Object.assign(() => undefined, { displayName: 'fn' }), null],
+    ['null', null, null],
+    ['undefined', undefined, null],
+    ['a string value', 'TaskCard', null],
+  ])('reads the name of %s', (_label, value, expected) => {
+    expect(readStringField(value, 'name')).toBe(expected);
+  });
+  it('reads the requested key', () => {
+    expect(readStringField({ name: 'a', label: 'b' }, 'label')).toBe('b');
   });
 });
 describe('copyDiagnosticReport', () => {

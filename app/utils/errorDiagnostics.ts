@@ -10,6 +10,11 @@ const readField = (value: unknown, key: string): unknown =>
   isObjectValue(value) ? value[key] : undefined;
 const toTrimmedText = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
 const readNonBlankText = (value: unknown): string | null => toTrimmedText(value) || null;
+/** A string field of an object value, such as the `name` of a Vue component type. */
+export const readStringField = (value: unknown, key: string): string | null => {
+  const field = readField(value, key);
+  return typeof field === 'string' ? field : null;
+};
 /** An Error's message, or the `message` field of any other object. */
 const readMessageField = (value: unknown): unknown =>
   value instanceof Error ? value.message : readField(value, 'message');

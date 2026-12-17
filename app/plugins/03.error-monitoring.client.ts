@@ -1,17 +1,10 @@
+import { readStringField } from '@/utils/errorDiagnostics';
 import { logger } from '@/utils/logger';
 export default defineNuxtPlugin((nuxtApp) => {
   const previousErrorHandler = nuxtApp.vueApp.config.errorHandler;
   nuxtApp.vueApp.config.errorHandler = (error, instance, info) => {
-    const componentType = instance?.$?.type;
-    const componentName =
-      typeof componentType === 'object' &&
-      componentType &&
-      'name' in componentType &&
-      typeof componentType.name === 'string'
-        ? componentType.name
-        : null;
     logger.error('[VueError]', {
-      componentName,
+      componentName: readStringField(instance?.$?.type, 'name'),
       error,
       info,
       route: window.location.pathname,
