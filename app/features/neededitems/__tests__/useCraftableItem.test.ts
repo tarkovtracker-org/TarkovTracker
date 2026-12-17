@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { ref } from 'vue';
 import { createI18n } from 'vue-i18n';
 import { useCraftableItem } from '@/features/neededitems/useCraftableItem';
 import en from '@/locales/en.json';
@@ -63,5 +64,52 @@ describe('useCraftableItem craftableTitle', () => {
     } finally {
       i18n.global.locale.value = 'en';
     }
+  });
+});
+describe('useCraftableItem craftStationTargetId', () => {
+  it('is empty when the item has no craft sources', () => {
+    expect(useCraftableItem('target-missing').craftStationTargetId.value).toBe('');
+    expect(useCraftableItem(undefined).craftStationTargetId.value).toBe('');
+  });
+  it('opens the lowest-level station that can craft the item now', () => {
+    craftSourcesByItemId.set('target-available', [
+      source('target-medstation', 'Medstation', 3),
+      source('target-workbench', 'Workbench', 1),
+      source('target-lavatory', 'Lavatory', 1),
+      source('target-locked', 'Locked', 0.5),
+    ]);
+    hideoutLevels['target-medstation'] = { self: 3 };
+    hideoutLevels['target-workbench'] = { self: 2 };
+    hideoutLevels['target-lavatory'] = { self: 1 };
+    expect(useCraftableItem('target-available').craftStationTargetId.value).toBe(
+      'target-workbench'
+    );
+  });
+  it('opens the station closest to unlocking the craft when none is available', () => {
+    craftSourcesByItemId.set('target-closest', [
+      source('target-far', 'Far', 4),
+      source('target-near-high', 'Near high', 3),
+      source('target-near-low', 'Near low', 2),
+      source('target-near-low-twin', 'Near low twin', 2),
+    ]);
+    hideoutLevels['target-far'] = { self: 0 };
+    hideoutLevels['target-near-high'] = { self: 2 };
+    hideoutLevels['target-near-low'] = { self: 1 };
+    hideoutLevels['target-near-low-twin'] = { self: 1 };
+    expect(useCraftableItem('target-closest').craftStationTargetId.value).toBe('target-near-low');
+  });
+  it('follows the item id and the station levels as they change', () => {
+    craftSourcesByItemId.set('target-one', [source('target-one-station', 'One', 1)]);
+    craftSourcesByItemId.set('target-two', [
+      source('target-two-high', 'Two high', 2),
+      source('target-two-low', 'Two low', 5),
+    ]);
+    const itemId = ref<string | undefined>('target-one');
+    const { craftStationTargetId } = useCraftableItem(itemId);
+    expect(craftStationTargetId.value).toBe('target-one-station');
+    itemId.value = 'target-two';
+    expect(craftStationTargetId.value).toBe('target-two-high');
+    itemId.value = undefined;
+    expect(craftStationTargetId.value).toBe('');
   });
 });
