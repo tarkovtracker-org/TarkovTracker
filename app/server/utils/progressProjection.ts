@@ -99,14 +99,8 @@ export type TeamMemberProfile = {
   tasksCompleted: number | null;
 };
 const toCleanString = (value: unknown, maxLength = 128): string | null => {
-  if (typeof value !== 'string') {
-    return null;
-  }
-  const trimmed = value.trim();
-  if (trimmed.length === 0) {
-    return null;
-  }
-  return trimmed.slice(0, maxLength);
+  const trimmed = typeof value === 'string' ? value.trim() : '';
+  return trimmed.length > 0 ? trimmed.slice(0, maxLength) : null;
 };
 const truncateAtLeast = (value: number | null, minimum: number): number | null =>
   value === null ? null : Math.max(minimum, Math.trunc(value));
@@ -190,18 +184,12 @@ export const projectStoryReadModel = (
   const storyChapters = effectiveStoryProgress(data?.storyChapters, chapters);
   return data || Object.keys(storyChapters).length ? { ...data, storyChapters } : data;
 };
-const normalizeStatusList = (statuses: unknown): string[] => {
-  if (!Array.isArray(statuses)) {
-    return [];
-  }
-  return statuses
-    .filter((status): status is string => typeof status === 'string')
-    .map((status) => status.toLowerCase());
-};
-const hasCompleteStatus = (statuses: unknown): boolean => {
-  const normalizedStatuses = normalizeStatusList(statuses);
-  return normalizedStatuses.includes('complete') || normalizedStatuses.includes('completed');
-};
+const COMPLETE_STATUSES = ['complete', 'completed'];
+const hasCompleteStatus = (statuses: unknown): boolean =>
+  Array.isArray(statuses) &&
+  statuses.some(
+    (status) => typeof status === 'string' && COMPLETE_STATUSES.includes(status.toLowerCase())
+  );
 const isCompletionFailCondition = (
   condition: JsonFailCondition | null | undefined
 ): condition is JsonFailCondition =>
