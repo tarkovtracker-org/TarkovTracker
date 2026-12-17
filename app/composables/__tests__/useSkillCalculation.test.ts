@@ -338,6 +338,15 @@ describe('useSkillCalculation characterization', () => {
       },
     ]);
   });
+  it('tolerates tasks without objectives or skill rewards', () => {
+    useMetadataStore().tasks = [
+      { id: 'task-a', name: 'Task A' },
+      { id: 'task-b', name: 'Task B', finishRewards: {} },
+      { id: 'task-c', name: 'Task C', finishRewards: { skillLevelReward: [{ name: 'Search' }] } },
+    ] as Task[];
+    const { allGameSkills } = useSkillCalculation();
+    expect(allGameSkills.value.map((skill) => skill.key)).toEqual(['Search']);
+  });
   it('sorts quest-required skills first, then by name, in priority mode', () => {
     useMetadataStore().tasks = [
       rewardTask('task-a', 'Task A', [{ name: 'Alpha', level: 1 }]),
