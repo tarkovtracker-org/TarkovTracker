@@ -4,11 +4,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { computed, nextTick, ref } from 'vue';
 import { createI18n } from 'vue-i18n';
 import { useSkillCalculation } from '@/composables/useSkillCalculation';
+import SkillLevelRow from '@/features/settings/SkillLevelRow.vue';
 import SkillsCard from '@/features/settings/SkillsCard.vue';
 import { MAX_SKILL_LEVEL } from '@/utils/constants';
 import { createTestLocaleMessages } from '#tests/test-helpers/i18nMessages';
-const { preferencesState } = vi.hoisted(() => ({
+const { preferencesState, toastAdd } = vi.hoisted(() => ({
   preferencesState: { sortMode: 'priority' as 'priority' | 'ingame' },
+  toastAdd: vi.fn(),
 }));
 const i18n = createI18n({
   legacy: false,
@@ -27,7 +29,7 @@ vi.mock('@/stores/usePreferences', () => ({
   }),
 }));
 mockNuxtImport('useToast', () => () => ({
-  add: vi.fn(),
+  add: toastAdd,
   remove: vi.fn(),
 }));
 const _GenericCard = { template: '<div><slot name="title-right" /><slot name="content" /></div>' };
@@ -551,5 +553,118 @@ describe('SkillsCard', () => {
   it('hides the reset-all action when nothing is adjusted', () => {
     const wrapper = createWrapper({ getSkillOffset: () => 0 });
     expect(findButton(wrapper, 'settings.skills.reset_all')).toBeUndefined();
+  });
+});
+describe('SkillsCard level keystrokes', () => {
+  type Keystroke = {
+    value: string;
+    key: string;
+    start?: number;
+    end?: number;
+    ctrlKey?: boolean;
+    metaKey?: boolean;
+  };
+  type Outcome = 'allow' | 'block' | 'warn';
+  const MAX = String(MAX_SKILL_LEVEL);
+  const press = (wrapper: ReturnType<typeof createWrapper>, keystroke: Keystroke) => {
+    const { value, key, ctrlKey = false, metaKey = false } = keystroke;
+    const inputEl = findSkillInput(wrapper).element as HTMLInputElement;
+    inputEl.value = value;
+    inputEl.selectionStart = keystroke.start ?? value.length;
+    inputEl.selectionEnd = keystroke.end ?? keystroke.start ?? value.length;
+    const event = new KeyboardEvent('keydown', {
+      key,
+      ctrlKey,
+      metaKey,
+      bubbles: true,
+      cancelable: true,
+    });
+    inputEl.dispatchEvent(event);
+    return event;
+  };
+  const navigationKeys = [
+    'Backspace',
+    'Delete',
+    'ArrowLeft',
+    'ArrowRight',
+    'ArrowUp',
+    'ArrowDown',
+    'Home',
+    'End',
+    'PageUp',
+    'PageDown',
+    'Tab',
+    'Enter',
+  ];
+  const cases: [string, Keystroke, Outcome][] = [
+    ...navigationKeys.map((key): [string, Keystroke, Outcome] => [
+      `lets ${key} through`,
+      { value: '10', key },
+      'allow',
+    ]),
+    ['lets Ctrl shortcuts through', { value: '10', key: 'e', ctrlKey: true }, 'allow'],
+    ['lets Ctrl+minus through', { value: '10', key: '-', ctrlKey: true }, 'allow'],
+    ['lets Meta shortcuts through', { value: MAX, key: '9', metaKey: true }, 'allow'],
+    ['blocks a minus sign silently', { value: '10', key: '-' }, 'block'],
+    ['blocks a plus sign silently', { value: '10', key: '+' }, 'block'],
+    ['blocks an exponent silently', { value: '10', key: 'e' }, 'block'],
+    ['blocks a minus sign even on an empty input', { value: '', key: '-' }, 'block'],
+    ['warns about an uppercase exponent', { value: '10', key: 'E' }, 'warn'],
+    ['warns about letters', { value: '10', key: 'a' }, 'warn'],
+    ['warns about a space', { value: '10', key: ' ' }, 'warn'],
+    ['warns about bare modifier keys', { value: '10', key: 'Shift' }, 'warn'],
+    ['warns about Escape', { value: '10', key: 'Escape' }, 'warn'],
+    ['warns about a comma decimal separator', { value: '10', key: ',' }, 'warn'],
+    ['accepts a first digit', { value: '', key: '0' }, 'allow'],
+    ['accepts leading zeros', { value: '0', key: '0' }, 'allow'],
+    ['accepts the maximum level', { value: MAX.slice(0, -1), key: MAX.slice(-1) }, 'allow'],
+    ['warns past the maximum level', { value: MAX, key: '0' }, 'warn'],
+    ['warns about a lone decimal point', { value: '', key: '.' }, 'warn'],
+    ['accepts a trailing decimal point', { value: '10', key: '.' }, 'allow'],
+    ['warns about a second decimal point', { value: '10.5', key: '.' }, 'warn'],
+    ['accepts two decimals', { value: '10.5', key: '5' }, 'allow'],
+    ['warns about a third decimal', { value: '10.55', key: '5' }, 'warn'],
+    ['accepts the maximum with zero decimals', { value: `${MAX}.0`, key: '0' }, 'allow'],
+    ['warns just past the maximum', { value: `${MAX}.0`, key: '1' }, 'warn'],
+    ['replaces a full selection', { value: '50', key: '7', start: 0, end: 2 }, 'allow'],
+    ['replaces a partial selection', { value: '45', key: '6', start: 0, end: 1 }, 'warn'],
+    ['inserts at the caret', { value: '15', key: '0', start: 1 }, 'warn'],
+    ['inserts a decimal point at the caret', { value: '15', key: '.', start: 1 }, 'allow'],
+  ];
+  beforeEach(() => {
+    preferencesState.sortMode = 'priority';
+    toastAdd.mockClear();
+  });
+  it.each(cases)('%s', (_label, keystroke, outcome) => {
+    const wrapper = createWrapper();
+    const event = press(wrapper, keystroke);
+    expect(event.defaultPrevented).toBe(outcome !== 'allow');
+    expect(toastAdd).toHaveBeenCalledTimes(outcome === 'warn' ? 1 : 0);
+  });
+  it('shows the level limit toast once until the input is focused again', async () => {
+    const wrapper = createWrapper();
+    press(wrapper, { value: MAX, key: '1' });
+    press(wrapper, { value: MAX, key: '2' });
+    expect(toastAdd).toHaveBeenCalledTimes(1);
+    expect(toastAdd).toHaveBeenCalledWith({
+      id: 'skill-limit-error',
+      title: i18n.global.t('settings.skills.limit_exceeded'),
+      description: i18n.global.t(
+        'settings.skills.max_level',
+        `Maximum skill level is ${MAX_SKILL_LEVEL}.`
+      ),
+      color: 'error',
+      icon: 'i-mdi-alert-circle',
+    });
+    await findSkillInput(wrapper).trigger('focus');
+    press(wrapper, { value: MAX, key: '3' });
+    expect(toastAdd).toHaveBeenCalledTimes(2);
+  });
+  it('lets through keystrokes that do not come from a level input', () => {
+    const wrapper = createWrapper();
+    const event = new KeyboardEvent('keydown', { key: 'x', cancelable: true });
+    wrapper.findComponent(SkillLevelRow).vm.$emit('input-keydown', event);
+    expect(event.defaultPrevented).toBe(false);
+    expect(toastAdd).not.toHaveBeenCalled();
   });
 });
