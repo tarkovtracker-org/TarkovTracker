@@ -213,6 +213,7 @@ describe('api protection trusted IP ranges', () => {
     ['10.0.0.5', '10.0.0.0/8/1'],
     ['10.0.0.5', '/8'],
     ['10.0.0.5', '::ffff:10.0.0.0/104'],
+    ['10.0.0.5', '::ffff:10.0.0.0/8'],
     ['2001:db8::1', '10.0.0.0/8'],
     ['10.0.0.5', '2001:db8::/32'],
   ])('blocks %s outside %s without parse errors', async (remoteAddress, ranges) => {

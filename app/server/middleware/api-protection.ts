@@ -25,8 +25,32 @@ export interface ApiProtectionConfig {
     appUrl?: string;
   };
 }
-function parseCommaSeparated(value: string): string[] {
-  return value
+type IpAddress = ipaddr.IPv4 | ipaddr.IPv6;
+type AuthUser = { id: string; email?: string };
+type SupabaseAuthConfig = { supabaseUrl?: unknown; supabaseAnonKey?: unknown };
+type ApiProtectionPolicy = {
+  isDevelopment: boolean;
+  allowedHosts: string[];
+  trustedIpRanges: string[];
+  trustProxy: boolean | undefined;
+  requireAuth: boolean;
+  publicRoutes: string[];
+};
+type RequestLogContext = { pathname: string; clientIp: string | null };
+const DEFAULT_PUBLIC_ROUTES: readonly string[] = [
+  '/api/tarkov/*',
+  '/api/tarkov-dev/profile',
+  '/api/tarkov-dev/account-names',
+  '/api/changelog',
+  '/api/contributors',
+  '/api/profile/*',
+  '/api/streamer/*',
+];
+const DEFAULT_PRODUCTION_HOSTS: readonly string[] = ['tarkovtracker.org', 'www.tarkovtracker.org'];
+const MAX_PREFIX_LENGTH = { ipv4: 32, ipv6: 128 } as const;
+const AUTH_VALIDATION_TIMEOUT_MS = 5000;
+function parseCommaSeparated(value: string | undefined): string[] {
+  return (value || '')
     .split(',')
     .map((s) => s.trim())
     .filter((s) => s.length > 0);
@@ -46,38 +70,46 @@ const INVARIANT_PUBLIC_ROUTES = ['/api/security/tarkov-verify', '/api/tarkov-dev
 function isAlwaysProtectedRoute(_pathname: string): boolean {
   return false;
 }
+// `ip` or `ip/prefix`; more than one slash or an empty address never matches.
+function splitIpRange(range: string): { rangeIp: string; prefix: string | undefined } | null {
+  const [rangeIp, prefix, ...extra] = range.split('/');
+  return extra.length > 0 || !rangeIp ? null : { rangeIp, prefix };
+}
+// Exact entries normalize both sides, so IPv4-mapped IPv6 matches the plain IPv4 address.
+function matchesExactIp(addr: IpAddress, rangeIp: string): boolean {
+  const rangeAddr = ipaddr.process(rangeIp);
+  return addr.toString() === rangeAddr.toString();
+}
+function matchesSameFamily(addr: IpAddress, rangeAddr: IpAddress, prefixLength: number): boolean {
+  if (addr.kind() !== rangeAddr.kind()) {
+    return false;
+  }
+  return addr.kind() === 'ipv4'
+    ? (addr as ipaddr.IPv4).match(rangeAddr as ipaddr.IPv4, prefixLength)
+    : (addr as ipaddr.IPv6).match(rangeAddr as ipaddr.IPv6, prefixLength);
+}
+// CIDR entries keep the range address as written (no IPv4-mapped normalization).
+function matchesCidrRange(addr: IpAddress, rangeIp: string, prefix: string): boolean {
+  if (!/^\d+$/.test(prefix)) {
+    return false;
+  }
+  const rangeAddr = ipaddr.parse(rangeIp);
+  const cidr = parseInt(prefix, 10);
+  if (cidr < 0 || cidr > MAX_PREFIX_LENGTH[rangeAddr.kind()]) {
+    return false;
+  }
+  return matchesSameFamily(addr, rangeAddr, cidr);
+}
 function ipInRange(clientIp: string, range: string): boolean {
   try {
     const addr = ipaddr.process(clientIp);
-    const parts = range.split('/');
-    if (parts.length > 2) {
+    const parts = splitIpRange(range);
+    if (!parts) {
       return false;
     }
-    const rangeIp = parts[0];
-    const cidrStr = parts[1];
-    if (!rangeIp) {
-      return false;
-    }
-    if (!cidrStr) {
-      const rangeAddr = ipaddr.process(rangeIp);
-      return addr.toString() === rangeAddr.toString();
-    }
-    if (!/^\d+$/.test(cidrStr)) {
-      return false;
-    }
-    const rangeAddr = ipaddr.parse(rangeIp);
-    const cidr = parseInt(cidrStr, 10);
-    const maxPrefix = rangeAddr.kind() === 'ipv4' ? 32 : 128;
-    if (cidr < 0 || cidr > maxPrefix) {
-      return false;
-    }
-    if (addr.kind() !== rangeAddr.kind()) {
-      return false;
-    }
-    if (addr.kind() === 'ipv4') {
-      return (addr as ipaddr.IPv4).match(rangeAddr as ipaddr.IPv4, cidr);
-    }
-    return (addr as ipaddr.IPv6).match(rangeAddr as ipaddr.IPv6, cidr);
+    return parts.prefix
+      ? matchesCidrRange(addr, parts.rangeIp, parts.prefix)
+      : matchesExactIp(addr, parts.rangeIp);
   } catch (err) {
     logger.error('Failed to parse IP', { err, clientIp, range });
     return false;
@@ -139,20 +171,32 @@ function resolveAppUrlHosts(appUrl: string | undefined, isDevelopment: boolean):
     return [];
   }
 }
-async function validateAuthToken(
-  authHeader: string | undefined,
+function hasBearerToken(authHeader: string | undefined): authHeader is string {
+  return authHeader?.startsWith('Bearer ') === true;
+}
+function logAuthValidationError(error: unknown): void {
+  if (error instanceof Error && error.name === 'AbortError') {
+    logger.warn(`Auth validation timed out after ${AUTH_VALIDATION_TIMEOUT_MS}ms`);
+    return;
+  }
+  logger.error('Auth validation error', { error });
+}
+async function readAuthUser(response: Response): Promise<AuthUser | null> {
+  if (!response.ok) {
+    logger.warn('Auth validation failed', { status: response.status });
+    return null;
+  }
+  const user = (await response.json()) as AuthUser | null;
+  return user?.id ? user : null;
+}
+// The timeout covers both the Supabase request and reading its body.
+async function fetchAuthUser(
+  authHeader: string,
   supabaseUrl: string,
   supabaseAnonKey: string
-): Promise<{ id: string; email?: string } | null> {
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    return null;
-  }
-  if (!supabaseUrl || !supabaseAnonKey) {
-    logger.error('Supabase configuration missing for auth validation');
-    return null;
-  }
+): Promise<AuthUser | null> {
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 5000);
+  const timeoutId = setTimeout(() => controller.abort(), AUTH_VALIDATION_TIMEOUT_MS);
   try {
     const response = await fetch(`${supabaseUrl}/auth/v1/user`, {
       headers: {
@@ -161,22 +205,27 @@ async function validateAuthToken(
       },
       signal: controller.signal,
     });
-    if (!response.ok) {
-      logger.warn('Auth validation failed', { status: response.status });
-      return null;
-    }
-    const user = (await response.json()) as { id: string; email?: string };
-    return user?.id ? user : null;
+    return await readAuthUser(response);
   } catch (error) {
-    if (error instanceof Error && error.name === 'AbortError') {
-      logger.warn('Auth validation timed out after 5000ms');
-    } else {
-      logger.error('Auth validation error', { error });
-    }
+    logAuthValidationError(error);
     return null;
   } finally {
     clearTimeout(timeoutId);
   }
+}
+async function validateAuthToken(
+  authHeader: string | undefined,
+  supabaseUrl: string,
+  supabaseAnonKey: string
+): Promise<AuthUser | null> {
+  if (!hasBearerToken(authHeader)) {
+    return null;
+  }
+  if (!supabaseUrl || !supabaseAnonKey) {
+    logger.error('Supabase configuration missing for auth validation');
+    return null;
+  }
+  return fetchAuthUser(authHeader, supabaseUrl, supabaseAnonKey);
 }
 function logSecurityEvent(
   level: 'warn' | 'info',
@@ -230,89 +279,119 @@ function applyCorsHeaders(
     });
   }
 }
+// Configured public routes replace the defaults; the invariant browser endpoints stay public.
+function resolvePublicRoutes(publicRoutesSetting: string | undefined): string[] {
+  const configured = publicRoutesSetting?.trim();
+  const routes = configured ? parseCommaSeparated(configured) : DEFAULT_PUBLIC_ROUTES;
+  return [...routes, ...INVARIANT_PUBLIC_ROUTES];
+}
+function resolveAllowedHosts(
+  configuredHosts: string[],
+  appUrl: string | undefined,
+  isDevelopment: boolean
+): string[] {
+  const fallbackHosts =
+    configuredHosts.length === 0 && !isDevelopment ? DEFAULT_PRODUCTION_HOSTS : [];
+  const hosts = [
+    ...configuredHosts,
+    ...fallbackHosts,
+    ...resolveAppUrlHosts(appUrl, isDevelopment),
+  ];
+  return [...new Set(hosts.map((host) => host.toLowerCase()))];
+}
+function resolveApiProtectionPolicy(config: ApiProtectionConfig): ApiProtectionPolicy {
+  const isDevelopment = process.env.NODE_ENV === 'development';
+  const settings: ApiProtectionSettings = config.apiProtection || {};
+  const configuredHosts = parseCommaSeparated(settings.allowedHosts);
+  const trustedIpRanges = parseCommaSeparated(settings.trustedIpRanges);
+  const requireAuth = settings.requireAuth !== false;
+  const publicRoutes = resolvePublicRoutes(settings.publicRoutes);
+  return {
+    isDevelopment,
+    allowedHosts: resolveAllowedHosts(configuredHosts, config.public?.appUrl, isDevelopment),
+    trustedIpRanges,
+    trustProxy: settings.trustProxy,
+    requireAuth,
+    publicRoutes,
+  };
+}
+function assertHostAllowed(event: H3Event, pathname: string, policy: ApiProtectionPolicy): void {
+  const hostHeader = getRequestHeader(event, 'host');
+  if (isHostAllowed(hostHeader, policy.allowedHosts, policy.isDevelopment)) {
+    return;
+  }
+  logSecurityEvent('warn', 'Blocked request - invalid host', {
+    pathname,
+    host: hostHeader || 'none',
+    allowedHosts: policy.allowedHosts,
+  });
+  throw createError({
+    statusCode: 403,
+    statusMessage: 'Forbidden',
+    message: 'Access denied - invalid host',
+  });
+}
+// An empty trusted-range list trusts every client (see isIpTrusted).
+function assertClientIpTrusted(request: RequestLogContext, trustedIpRanges: string[]): void {
+  if (isIpTrusted(request.clientIp, trustedIpRanges)) {
+    return;
+  }
+  logSecurityEvent('warn', 'Blocked request - untrusted IP', {
+    pathname: request.pathname,
+    clientIp: request.clientIp || 'unknown',
+    trustedRanges: trustedIpRanges,
+  });
+  throw createError({
+    statusCode: 403,
+    statusMessage: 'Forbidden',
+    message: 'Access denied - untrusted source',
+  });
+}
+function requiresAuthentication(pathname: string, policy: ApiProtectionPolicy): boolean {
+  const isPublic =
+    !isAlwaysProtectedRoute(pathname) && isPublicRoute(pathname, policy.publicRoutes);
+  return policy.requireAuth && !isPublic;
+}
+async function authenticateRequest(
+  event: H3Event,
+  config: SupabaseAuthConfig,
+  request: RequestLogContext
+): Promise<AuthUser> {
+  const authHeader = getRequestHeader(event, 'authorization');
+  const supabaseUrl = config.supabaseUrl as string;
+  const supabaseAnonKey = config.supabaseAnonKey as string;
+  const user = await validateAuthToken(authHeader, supabaseUrl, supabaseAnonKey);
+  if (user) {
+    return user;
+  }
+  logSecurityEvent('warn', 'Blocked request - authentication required', {
+    pathname: request.pathname,
+    hasAuthHeader: !!authHeader,
+    clientIp: request.clientIp || 'unknown',
+  });
+  throw createError({
+    statusCode: 401,
+    statusMessage: 'Unauthorized',
+    message: 'Authentication required',
+  });
+}
 export default defineEventHandler(async (event) => {
-  const url = getRequestURL(event);
-  const pathname = url.pathname;
+  const pathname = getRequestURL(event).pathname;
   if (!pathname.startsWith('/api/')) {
     return;
   }
   const config = useRuntimeConfig(event);
-  const typedConfig = config as ApiProtectionConfig;
-  const isDevelopment = process.env.NODE_ENV === 'development';
-  const apiProtection: ApiProtectionSettings = typedConfig.apiProtection || {};
-  const allowedHosts = parseCommaSeparated(apiProtection.allowedHosts || '');
-  const trustedIpRanges = parseCommaSeparated(apiProtection.trustedIpRanges || '');
-  const requireAuth = apiProtection.requireAuth !== false;
-  const defaultPublicRoutes = [
-    '/api/tarkov/*',
-    '/api/tarkov-dev/profile',
-    '/api/tarkov-dev/account-names',
-    '/api/changelog',
-    '/api/contributors',
-    '/api/profile/*',
-    '/api/streamer/*',
-  ];
-  const configuredPublicRoutesRaw = apiProtection.publicRoutes?.trim();
-  const publicRoutes =
-    configuredPublicRoutesRaw && configuredPublicRoutesRaw.length > 0
-      ? parseCommaSeparated(configuredPublicRoutesRaw)
-      : defaultPublicRoutes;
-  publicRoutes.push(...INVARIANT_PUBLIC_ROUTES);
-  const effectiveAllowedHosts = [...allowedHosts];
-  if (allowedHosts.length === 0 && !isDevelopment) {
-    effectiveAllowedHosts.push('tarkovtracker.org', 'www.tarkovtracker.org');
-  }
-  effectiveAllowedHosts.push(...resolveAppUrlHosts(typedConfig.public?.appUrl, isDevelopment));
-  const uniqueAllowedHosts = [...new Set(effectiveAllowedHosts.map((host) => host.toLowerCase()))];
-  const hostHeader = getRequestHeader(event, 'host');
-  if (!isHostAllowed(hostHeader, uniqueAllowedHosts, isDevelopment)) {
-    logSecurityEvent('warn', 'Blocked request - invalid host', {
-      pathname,
-      host: hostHeader || 'none',
-      allowedHosts: uniqueAllowedHosts,
-    });
-    throw createError({
-      statusCode: 403,
-      statusMessage: 'Forbidden',
-      message: 'Access denied - invalid host',
-    });
-  }
-  const clientIp = getClientAddress(event, apiProtection.trustProxy);
-  if (trustedIpRanges.length > 0 && !isIpTrusted(clientIp, trustedIpRanges)) {
-    logSecurityEvent('warn', 'Blocked request - untrusted IP', {
-      pathname,
-      clientIp: clientIp || 'unknown',
-      trustedRanges: trustedIpRanges,
-    });
-    throw createError({
-      statusCode: 403,
-      statusMessage: 'Forbidden',
-      message: 'Access denied - untrusted source',
-    });
-  }
-  applyCorsHeaders(event, uniqueAllowedHosts, isDevelopment, pathname, clientIp);
+  const policy = resolveApiProtectionPolicy(config as ApiProtectionConfig);
+  assertHostAllowed(event, pathname, policy);
+  const request = { pathname, clientIp: getClientAddress(event, policy.trustProxy) };
+  assertClientIpTrusted(request, policy.trustedIpRanges);
+  applyCorsHeaders(event, policy.allowedHosts, policy.isDevelopment, pathname, request.clientIp);
   if (event.method === 'OPTIONS') {
     setResponseStatus(event, 204);
     return '';
   }
-  const isPublic = !isAlwaysProtectedRoute(pathname) && isPublicRoute(pathname, publicRoutes);
-  if (requireAuth && !isPublic) {
-    const authHeader = getRequestHeader(event, 'authorization');
-    const supabaseUrl = config.supabaseUrl as string;
-    const supabaseAnonKey = config.supabaseAnonKey as string;
-    const user = await validateAuthToken(authHeader, supabaseUrl, supabaseAnonKey);
-    if (!user) {
-      logSecurityEvent('warn', 'Blocked request - authentication required', {
-        pathname,
-        hasAuthHeader: !!authHeader,
-        clientIp: clientIp || 'unknown',
-      });
-      throw createError({
-        statusCode: 401,
-        statusMessage: 'Unauthorized',
-        message: 'Authentication required',
-      });
-    }
+  if (requiresAuthentication(pathname, policy)) {
+    const user = await authenticateRequest(event, config, request);
     event.context.auth = { user };
   }
 });
