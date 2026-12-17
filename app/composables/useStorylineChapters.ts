@@ -241,7 +241,8 @@ const remainingChapterUnlocks = (
     .filter((unlock) => !placedKeys.has(unlockKey(unlock)))
     .map((unlock) => ({ ...unlock, estimated: false }));
 };
-const buildRouteChoiceGroups = (
+/** Splits objectives into linear steps and groups of mutually exclusive route choices. */
+export const buildRouteChoiceGroups = (
   objectives: StorylineObjectiveProgress[]
 ): {
   linearObjectives: StorylineObjectiveProgress[];
