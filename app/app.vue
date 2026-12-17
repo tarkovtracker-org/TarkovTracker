@@ -87,15 +87,12 @@
       return false;
     }
     try {
-      const lastAttemptAtRaw = window.sessionStorage.getItem(AUTO_RETRY_STORAGE_KEY);
-      if (!lastAttemptAtRaw) {
-        return true;
-      }
-      const lastAttemptAt = Number.parseInt(lastAttemptAtRaw, 10);
-      if (Number.isNaN(lastAttemptAt)) {
-        return true;
-      }
-      return Date.now() - lastAttemptAt > AUTO_RETRY_COOLDOWN_MS;
+      // A missing or unreadable attempt parses as NaN and allows the retry.
+      const lastAttemptAt = Number.parseInt(
+        String(window.sessionStorage.getItem(AUTO_RETRY_STORAGE_KEY)),
+        10
+      );
+      return Number.isNaN(lastAttemptAt) || Date.now() - lastAttemptAt > AUTO_RETRY_COOLDOWN_MS;
     } catch {
       return true;
     }
