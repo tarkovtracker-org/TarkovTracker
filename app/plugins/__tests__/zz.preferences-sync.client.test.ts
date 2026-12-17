@@ -796,6 +796,125 @@ describe('preferences sync plugin', () => {
       expect(clearPendingResetPreferencesSnapshot).not.toHaveBeenCalled();
     }
   );
+  describe('preference loads that finish after the session changes', () => {
+    const USER_A_ROW = {
+      user_id: 'user-a',
+      streamer_mode: true,
+      locale_override: 'de',
+      updated_at: '2026-03-19T15:52:10.000Z',
+    };
+    const MISSING_ROW = { data: null, error: { code: 'PGRST116' } };
+    const createDeferredPreferencesQuery = () => {
+      const pendingLoads: Array<{ userId: string; resolve: (value: unknown) => void }> = [];
+      const from = vi.fn(() => ({
+        select: vi.fn(() => ({
+          eq: vi.fn((_column: string, userId: string) => ({
+            maybeSingle: vi.fn(
+              () => new Promise((resolve) => pendingLoads.push({ userId, resolve }))
+            ),
+          })),
+        })),
+      }));
+      return { from, pendingLoads };
+    };
+    const latestTransform = () => {
+      const options = vi.mocked(useSupabaseSync).mock.calls.at(-1)?.[0] as {
+        transform: (state: Record<string, unknown>) => Record<string, unknown>;
+      };
+      return options.transform;
+    };
+    it("does not apply or sync account A's row after switching to account B", async () => {
+      const syncController = createSyncController();
+      vi.mocked(useSupabaseSync).mockReturnValue(syncController);
+      const preferencesStore = createPreferencesStore({
+        streamerMode: false,
+        localeOverride: 'en',
+      });
+      vi.mocked(usePreferencesStore).mockReturnValue(preferencesStore as never);
+      const { from, pendingLoads } = createDeferredPreferencesQuery();
+      const user = reactive({ id: 'user-a' as string | null, loggedIn: true });
+      await startPlugin(user, from);
+      user.id = 'user-b';
+      await flushPendingWork();
+      expect(pendingLoads.map((load) => load.userId)).toEqual(['user-a', 'user-b']);
+      pendingLoads[1]!.resolve(MISSING_ROW);
+      await flushPendingWork();
+      expect(useSupabaseSync).toHaveBeenCalledTimes(1);
+      pendingLoads[0]!.resolve({ data: USER_A_ROW, error: null });
+      await flushPendingWork();
+      expect(preferencesStore.$state.streamerMode).toBe(false);
+      expect(preferencesStore.$state.localeOverride).toBe('en');
+      expect(useSupabaseSync).toHaveBeenCalledTimes(1);
+      const payload = latestTransform()(preferencesStore.$state);
+      expect(payload.user_id).toBe('user-b');
+      expect(payload.streamer_mode).toBe(false);
+      expect(payload.locale_override).toBe('en');
+      for (const [state] of syncController.syncToSupabase.mock.calls) {
+        expect(state).not.toMatchObject({ streamerMode: true });
+      }
+    });
+    it("leaves the guest store unchanged when account A's row arrives after sign-out", async () => {
+      vi.mocked(useSupabaseSync).mockReturnValue(createSyncController());
+      const preferencesStore = createPreferencesStore({
+        streamerMode: false,
+        localeOverride: 'en',
+      });
+      vi.mocked(usePreferencesStore).mockReturnValue(preferencesStore as never);
+      const { from, pendingLoads } = createDeferredPreferencesQuery();
+      const user = reactive({ id: 'user-a' as string | null, loggedIn: true });
+      await startPlugin(user, from);
+      user.loggedIn = false;
+      user.id = null;
+      await flushPendingWork();
+      const guestState = { ...preferencesStore.$state };
+      pendingLoads[0]!.resolve({ data: USER_A_ROW, error: null });
+      await flushPendingWork();
+      expect(pendingLoads).toHaveLength(1);
+      expect(preferencesStore.$state).toEqual(guestState);
+      expect(useSupabaseSync).not.toHaveBeenCalled();
+    });
+    it('discards the first account A load when it resolves last after an A, B, A switch', async () => {
+      vi.mocked(useSupabaseSync).mockReturnValue(createSyncController());
+      const preferencesStore = createPreferencesStore({
+        streamerMode: false,
+        localeOverride: 'en',
+        showMapExtracts: false,
+      });
+      vi.mocked(usePreferencesStore).mockReturnValue(preferencesStore as never);
+      const { from, pendingLoads } = createDeferredPreferencesQuery();
+      const user = reactive({ id: 'user-a' as string | null, loggedIn: true });
+      await startPlugin(user, from);
+      user.id = 'user-b';
+      await flushPendingWork();
+      user.id = 'user-a';
+      await flushPendingWork();
+      expect(pendingLoads.map((load) => load.userId)).toEqual(['user-a', 'user-b', 'user-a']);
+      pendingLoads[2]!.resolve({
+        data: {
+          user_id: 'user-a',
+          streamer_mode: false,
+          locale_override: 'fr',
+          updated_at: '2026-03-19T15:53:00.000Z',
+        },
+        error: null,
+      });
+      await flushPendingWork();
+      expect(useSupabaseSync).toHaveBeenCalledTimes(1);
+      pendingLoads[1]!.resolve({
+        data: { user_id: 'user-b', show_map_extracts: true },
+        error: null,
+      });
+      pendingLoads[0]!.resolve({ data: USER_A_ROW, error: null });
+      await flushPendingWork();
+      expect(preferencesStore.$state).toMatchObject({
+        streamerMode: false,
+        localeOverride: 'fr',
+        showMapExtracts: false,
+      });
+      expect(useSupabaseSync).toHaveBeenCalledTimes(1);
+      expect(latestTransform()(preferencesStore.$state).user_id).toBe('user-a');
+    });
+  });
   it('logs and stops when loading preferences throws', async () => {
     vi.mocked(useSupabaseSync).mockReturnValue(createSyncController());
     vi.mocked(usePreferencesStore).mockReturnValue(createPreferencesStore() as never);

@@ -43,6 +43,8 @@ function normalizeEnum<T>(value: T, allowed: readonly T[]): T | null {
 }
 let stopUserWatch: (() => void) | null = null;
 let preferencesSyncController: SupabaseSyncReturn<PreferencesState> | null = null;
+/** Incremented on every auth watcher run so a load can tell a newer session change happened. */
+let latestPreferencesLoadRun = 0;
 type SupabasePreferencesClient = {
   from: (table: string) => {
     select: (query: string) => {
@@ -317,12 +319,32 @@ const reconcileRemotePreferencesRow = (
 };
 const isCurrentSession = (user: SupabasePreferencesApi['user'], userId: string): boolean =>
   user.loggedIn && user.id === userId;
-/** Sync starts only after a successful load and while the same account is still signed in. */
+type PreferencesLoadRequest = {
+  $supabase: SupabasePreferencesApi;
+  preferencesStore: PreferencesStore;
+  userId: string;
+  localPlan: LocalRestorePlan;
+  loadRun: number;
+};
+/** A load is stale once a later watcher run started or the signed-in account changed. */
+const isCurrentPreferencesLoad = ({ $supabase, userId, loadRun }: PreferencesLoadRequest) =>
+  loadRun === latestPreferencesLoadRun && isCurrentSession($supabase.user, userId);
+/** Returns null when the load failed or finished after the session changed. */
+const loadRemotePreferences = async (
+  request: PreferencesLoadRequest
+): Promise<RemotePreferencesOutcome | null> => {
+  const response = await queryPreferencesRow(request.$supabase.client, request.userId);
+  if (!isCurrentPreferencesLoad(request)) return null;
+  return reconcileRemotePreferencesRow(request.preferencesStore, response, request.localPlan);
+};
+/** Sync starts only for the latest successful load in the active session. */
 const canActivatePreferencesSync = (
   outcome: RemotePreferencesOutcome | null,
   user: SupabasePreferencesApi['user'],
-  userId: string
-): outcome is RemotePreferencesOutcome => outcome !== null && isCurrentSession(user, userId);
+  userId: string,
+  loadRun: number
+): outcome is RemotePreferencesOutcome =>
+  outcome !== null && loadRun === latestPreferencesLoadRun && isCurrentSession(user, userId);
 const applyPrivateShareVisibilityDefaults = (preferencesStore: PreferencesStore): void => {
   preferencesStore.setProfileSharePvePublic(false);
   preferencesStore.setProfileSharePvpPublic(false);
@@ -370,6 +392,7 @@ export default defineNuxtPlugin((nuxtApp) => {
   stopUserWatch = watch(
     () => [$supabase.user.loggedIn, $supabase.user.id] as const,
     async (current, previous) => {
+      const loadRun = ++latestPreferencesLoadRun;
       const session = describeSessionTransition(current, previous);
       // Read local snapshots before any reset below replaces the pending reset snapshot.
       const localPlan = resolveLocalRestorePlan(session, preferencesStore);
@@ -379,13 +402,19 @@ export default defineNuxtPlugin((nuxtApp) => {
         if (!prepareStoreForSessionTransition(preferencesStore, session, localPlan.restoreState)) {
           return;
         }
-        const response = await queryPreferencesRow($supabase.client, session.activeUserId);
-        outcome = reconcileRemotePreferencesRow(preferencesStore, response, localPlan);
+        outcome = await loadRemotePreferences({
+          $supabase,
+          preferencesStore,
+          userId: session.activeUserId,
+          localPlan,
+          loadRun,
+        });
       } catch (error) {
         logger.error('[PreferencesSyncPlugin] Failed to initialize preferences sync:', error);
         return;
       }
-      if (!canActivatePreferencesSync(outcome, $supabase.user, session.activeUserId)) return;
+      if (!canActivatePreferencesSync(outcome, $supabase.user, session.activeUserId, loadRun))
+        return;
       activatePreferencesSync(preferencesStore, session.activeUserId, localPlan, outcome);
     },
     { immediate: true }
