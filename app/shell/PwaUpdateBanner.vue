@@ -20,6 +20,7 @@
               color="warning"
               variant="outline"
               to="/settings#backup-restore"
+              prefetch-on="interaction"
               trailing-icon="i-mdi-arrow-right"
               data-testid="pwa-update-backup-link"
             >

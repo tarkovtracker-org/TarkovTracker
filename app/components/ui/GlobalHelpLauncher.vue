@@ -52,6 +52,7 @@
             </button>
             <NuxtLink
               to="/setup"
+              prefetch-on="interaction"
               class="border-surface-700/70 bg-surface-950/55 hover:border-info-500/35 hover:bg-surface-800 focus-visible:ring-info-500/50 flex w-full items-center gap-3 rounded-2xl border px-3 py-2.5 text-left transition focus-visible:ring-2 focus-visible:outline-none"
               @click="closeSetupMenu"
             >
