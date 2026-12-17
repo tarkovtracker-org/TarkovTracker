@@ -110,7 +110,7 @@
   import { useProgressStore } from '@/stores/useProgress';
   import { useTarkovStore } from '@/stores/useTarkov';
   import { CARD_HIGHLIGHT_GRADIENTS } from '@/utils/cardHighlights';
-  import { SPECIAL_STATIONS } from '@/utils/constants';
+  import { getEditionStationDefault } from '@/utils/editionHelpers';
   import type { HideoutLevel, HideoutStation, ItemRequirement } from '@/types/tarkov';
   const props = withDefaults(
     defineProps<{
@@ -165,22 +165,17 @@
   const upgradeDisabled = computed(() => {
     return nextLevel.value === null;
   });
+  const selfLevel = computed(() => progressStore.hideoutLevels?.[props.station.id]?.self ?? 0);
+  // Stash and Cultist Circle start at a level set by the game edition; other stations have none.
+  const editionDefaultLevel = computed(() => {
+    const editionId = tarkovStore.getGameEdition();
+    const edition = progressStore.gameEditionData.find((e) => e.value === editionId);
+    // The card compares against the edition default as is, without capping it at the level count.
+    return getEditionStationDefault(props.station.normalizedName, Infinity, edition);
+  });
   const downgradeDisabled = computed(() => {
-    if (props.station.normalizedName === SPECIAL_STATIONS.STASH) {
-      const currentStash = progressStore.hideoutLevels?.[props.station.id]?.self ?? 0;
-      const editionId = tarkovStore.getGameEdition();
-      const editionData = progressStore.gameEditionData.find((e) => e.value === editionId);
-      const defaultStash = editionData?.defaultStashLevel ?? 0;
-      return currentStash <= defaultStash;
-    }
-    if (props.station.normalizedName === SPECIAL_STATIONS.CULTIST_CIRCLE) {
-      const currentLevel = progressStore.hideoutLevels?.[props.station.id]?.self ?? 0;
-      const editionId = tarkovStore.getGameEdition();
-      const editionData = progressStore.gameEditionData.find((e) => e.value === editionId);
-      const defaultCultistCircle = editionData?.defaultCultistCircleLevel ?? 0;
-      return currentLevel <= defaultCultistCircle;
-    }
-    return false;
+    const defaultLevel = editionDefaultLevel.value;
+    return defaultLevel !== null && selfLevel.value <= defaultLevel;
   });
   const nextLevel = computed<HideoutLevel | null>(() => {
     return (
@@ -199,7 +194,7 @@
     );
   });
   const stationBadge = computed(() => {
-    const level = progressStore.hideoutLevels?.[props.station.id]?.self ?? 0;
+    const level = selfLevel.value;
     if (props.inlineMaterials)
       return level ? t('page.hideout.map.level', { level }) : t('page.hideout.map.not_built');
     return prerequisitesMet.value
