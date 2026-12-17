@@ -101,6 +101,23 @@ describe('useSupporter', () => {
     expect(status.activeTier.value).toBeNull();
     expect(status.hasHolidayBadge.value).toBe(false);
   });
+  it('catches a payment between joining and Postgres change delivery', async () => {
+    const { supporter, subscribing, status, nextChannel } = await startInitialSubscription();
+    status('SUBSCRIBED');
+    await subscribing;
+    expect(supporter.activeTier.value).toBeNull();
+    mockMaybeSingle.mockResolvedValueOnce({
+      data: {
+        pass_paid_at: '2026-12-17T00:00:00Z',
+        pass_expires_at: null,
+        season_pass_state: 'paid',
+      },
+      error: null,
+    });
+    const ready = nextChannel.on.mock.calls.find(([event]) => event === 'system');
+    ready?.[2]({ extension: 'postgres_changes', status: 'ok' });
+    await vi.waitFor(() => expect(supporter.activeTier.value).toBe('timmy'));
+  });
   it('reads one account row and refreshes for delayed payment, an extension, and a refund', async () => {
     const { supporter, subscribing, status, nextChannel } = await startInitialSubscription();
     status('SUBSCRIBED');

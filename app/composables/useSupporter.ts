@@ -256,6 +256,10 @@ export function useSupporter() {
         refresh
       );
     }
+    // A channel can join before Postgres changes are streaming. Catch up on that gap.
+    nextChannel.on('system', {}, ({ extension, status }) => {
+      if (initialReadStarted && extension === 'postgres_changes' && status === 'ok') refresh();
+    });
     const readStatus = () => {
       initialReadStarted = true;
       void fetchStatus(userId);
