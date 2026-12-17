@@ -127,72 +127,101 @@ const buildSharedProfileRequestHeaders = (event: H3Event): Record<string, string
   }
   return Object.keys(headers).length > 0 ? headers : undefined;
 };
+type StreamerKappaRequest = {
+  forwardedHeaders: Record<string, string> | undefined;
+  mode: GameMode;
+  userId: string;
+};
+const SHARED_PROFILE_FAILURE_MESSAGES: Partial<Record<number, string>> = {
+  404: 'Profile not found',
+  503: 'Shared profiles unavailable',
+};
+// Legacy private-mode 403s are concealed as not found; any other 403 means sharing is unavailable.
+const resolveSharedProfileFailureStatus = (error: unknown): number => {
+  const statusCode = resolveStatusCode(error);
+  if (statusCode !== 403) {
+    return statusCode;
+  }
+  return resolveStatusMessage(error) === 'Profile is private for this mode' ? 404 : 503;
+};
+const loadSharedProfile = async ({
+  forwardedHeaders,
+  mode,
+  userId,
+}: StreamerKappaRequest): Promise<SharedProfileResponse> => {
+  try {
+    return await $fetch<SharedProfileResponse>(`/api/profile/${userId}/${mode}`, {
+      headers: forwardedHeaders,
+    });
+  } catch (error) {
+    const statusCode = resolveSharedProfileFailureStatus(error);
+    throw createError({
+      statusCode,
+      statusMessage: SHARED_PROFILE_FAILURE_MESSAGES[statusCode] ?? 'Failed to load shared profile',
+    });
+  }
+};
+const mergeTaskObjectiveData = (
+  coreTasks: Task[] | undefined,
+  objectiveTasks: TarkovTaskObjectivesQueryResult['tasks'] | undefined
+): Task[] => {
+  const objectivesByTaskId = new Map(
+    (objectiveTasks ?? []).map((task) => [task.id, task] as const)
+  );
+  return (coreTasks ?? []).map((task) => {
+    const objectiveTask = objectivesByTaskId.get(task.id);
+    return {
+      ...task,
+      failConditions: objectiveTask?.failConditions,
+      objectives: objectiveTask?.objectives,
+    };
+  });
+};
+const buildStreamerKappaResponse = async (
+  sharedProfile: SharedProfileResponse,
+  recordedProgress: SharedProgressData,
+  { forwardedHeaders, mode, userId }: StreamerKappaRequest
+) => {
+  const gameMode = API_GAME_MODES[mode];
+  const [tasksCore, tasksObjectives, editionCatalog] = await fetchLocalizedCatalogs<
+    [TarkovTasksCoreQueryResult, TarkovTaskObjectivesQueryResult, { editions: GameEdition[] }]
+  >(['tasks-core', 'tasks-objectives', 'editions'], (path) =>
+    fetchStreamerCatalog(path, gameMode, forwardedHeaders)
+  );
+  const aliases = readTaskAliasesForMode(tasksCore.taskIdAliases, mode);
+  const profileData = projectTaskIdentityProgress(recordedProgress, aliases);
+  const { processTaskData } = useGraphBuilder();
+  const processedTaskData = processTaskData(
+    mergeTaskObjectiveData(tasksCore.tasks, tasksObjectives.tasks)
+  );
+  const metrics = computeStreamerKappaMetrics({
+    editions: editionCatalog.editions,
+    gameEdition: typeof sharedProfile.gameEdition === 'number' ? sharedProfile.gameEdition : 1,
+    neededItemTaskObjectives: processedTaskData.neededItemTaskObjectives,
+    pmcFaction: profileData.pmcFaction,
+    taskCompletions: profileData.taskCompletions,
+    taskObjectives: profileData.taskObjectives,
+    tasks: processedTaskData.tasks,
+  });
+  return {
+    displayName: profileData.displayName,
+    generatedAt: Date.now(),
+    items: metrics.items,
+    mode,
+    tasks: metrics.tasks,
+    userId,
+    visibility: sharedProfile.visibility,
+  };
+};
 export default defineEventHandler(async (event) => {
   setResponseHeader(event, 'Cache-Control', 'no-store, max-age=0');
   const forwardedHeaders = buildSharedProfileRequestHeaders(event);
   const { userId, mode } = requireStreamerProfileParams(event);
-  let sharedProfile: SharedProfileResponse;
-  try {
-    sharedProfile = await $fetch<SharedProfileResponse>(`/api/profile/${userId}/${mode}`, {
-      headers: forwardedHeaders,
-    });
-  } catch (error) {
-    const statusCode = resolveStatusCode(error);
-    const statusMessage = resolveStatusMessage(error);
-    const isPrivateProfileError =
-      statusCode === 403 && statusMessage === 'Profile is private for this mode';
-    const mappedStatusCode = isPrivateProfileError ? 404 : statusCode === 403 ? 503 : statusCode;
-    throw createError({
-      statusCode: mappedStatusCode,
-      statusMessage:
-        mappedStatusCode === 404
-          ? 'Profile not found'
-          : mappedStatusCode === 503
-            ? 'Shared profiles unavailable'
-            : 'Failed to load shared profile',
-    });
-  }
+  const request: StreamerKappaRequest = { forwardedHeaders, mode, userId };
+  const sharedProfile = await loadSharedProfile(request);
   const recordedProgress = normalizeSharedProgressData(sharedProfile.data);
-  const gameMode = API_GAME_MODES[mode];
   try {
-    const [tasksCore, tasksObjectives, editionCatalog] = await fetchLocalizedCatalogs<
-      [TarkovTasksCoreQueryResult, TarkovTaskObjectivesQueryResult, { editions: GameEdition[] }]
-    >(['tasks-core', 'tasks-objectives', 'editions'], (path) =>
-      fetchStreamerCatalog(path, gameMode, forwardedHeaders)
-    );
-    const aliases = readTaskAliasesForMode(tasksCore.taskIdAliases, mode);
-    const profileData = projectTaskIdentityProgress(recordedProgress, aliases);
-    const objectivesByTaskId = new Map(
-      (tasksObjectives.tasks ?? []).map((task) => [task.id, task] as const)
-    );
-    const mergedTasks: Task[] = (tasksCore.tasks ?? []).map((task) => {
-      const objectiveTask = objectivesByTaskId.get(task.id);
-      return {
-        ...task,
-        failConditions: objectiveTask?.failConditions,
-        objectives: objectiveTask?.objectives,
-      };
-    });
-    const { processTaskData } = useGraphBuilder();
-    const processedTaskData = processTaskData(mergedTasks);
-    const metrics = computeStreamerKappaMetrics({
-      editions: editionCatalog.editions,
-      gameEdition: typeof sharedProfile.gameEdition === 'number' ? sharedProfile.gameEdition : 1,
-      neededItemTaskObjectives: processedTaskData.neededItemTaskObjectives,
-      pmcFaction: profileData.pmcFaction,
-      taskCompletions: profileData.taskCompletions,
-      taskObjectives: profileData.taskObjectives,
-      tasks: processedTaskData.tasks,
-    });
-    return {
-      displayName: profileData.displayName,
-      generatedAt: Date.now(),
-      items: metrics.items,
-      mode,
-      tasks: metrics.tasks,
-      userId,
-      visibility: sharedProfile.visibility,
-    };
+    return await buildStreamerKappaResponse(sharedProfile, recordedProgress, request);
   } catch (error) {
     throwMetricsError(error, mode, userId);
   }
