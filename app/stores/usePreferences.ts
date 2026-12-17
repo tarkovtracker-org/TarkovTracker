@@ -401,6 +401,72 @@ const serializePersistedPreferencesSnapshot = (
     ? serializeUserScopedStorage(state, userId, persistedAt)
     : serializeUserScopedStorage(state, userId);
 };
+const writeLocalPreferencesSnapshot = (
+  persistedState: PersistedPreferencesState,
+  snapshot: PersistedPreferencesSnapshot
+): void => {
+  localStorage.setItem(
+    STORAGE_KEYS.preferences,
+    serializePersistedPreferencesSnapshot(
+      persistedState,
+      snapshot.ownerUserId,
+      snapshot.persistedAt
+    )
+  );
+};
+/** Sets the restored map colors in the new state and its storage copy; true when legacy. */
+const migrateSnapshotMapMarkerColors = (
+  state: PreferencesState,
+  persistedState: PersistedPreferencesState
+): boolean => {
+  if (!('mapMarkerColors' in persistedState)) return false;
+  const migratedMapColors = migrateLegacyMapMarkerColors(persistedState.mapMarkerColors);
+  if (!migratedMapColors) {
+    state.mapMarkerColors = normalizeMapMarkerColors(persistedState.mapMarkerColors);
+    return false;
+  }
+  state.mapMarkerColors = migratedMapColors;
+  persistedState.mapMarkerColors = migratedMapColors;
+  return true;
+};
+/** Replaces the retired omnibar keybind in the new state and its storage copy; true when found. */
+const migrateSnapshotOmnibarKeybind = (
+  state: PreferencesState,
+  persistedState: PersistedPreferencesState
+): boolean => {
+  if (persistedState.keybindOmnibar !== LEGACY_OMNIBAR_KEYBIND) return false;
+  state.keybindOmnibar = DEFAULT_KEYBINDS.omnibar;
+  persistedState.keybindOmnibar = DEFAULT_KEYBINDS.omnibar;
+  return true;
+};
+/**
+ * Upgrades legacy data from the local snapshot that seeded `state`. Each upgrade is written back
+ * before the next one starts, so a failed write leaves the later upgrades unapplied.
+ */
+const applyLocalPreferencesMigrations = (
+  state: PreferencesState,
+  persistedState: PersistedPreferencesState,
+  snapshot: PersistedPreferencesSnapshot
+): void => {
+  const mapColorsMigrated = migrateSnapshotMapMarkerColors(state, persistedState);
+  if (mapColorsMigrated || snapshot.requiresStorageMigration === true) {
+    writeLocalPreferencesSnapshot(persistedState, snapshot);
+  }
+  if (migrateSnapshotOmnibarKeybind(state, persistedState)) {
+    writeLocalPreferencesSnapshot(persistedState, snapshot);
+  }
+};
+const migrateLocalPreferencesSnapshot = (
+  state: PreferencesState,
+  persistedState: PersistedPreferencesState,
+  snapshot: PersistedPreferencesSnapshot
+): void => {
+  try {
+    applyLocalPreferencesMigrations(state, persistedState, snapshot);
+  } catch (_error) {
+    logger.warn('[PreferencesStore] Failed to migrate local preferences:', _error);
+  }
+};
 export const usePreferencesStore = defineStore('preferences', {
   state: (): PreferencesState => {
     const persistedSnapshot = import.meta.client ? readPersistedPreferencesSnapshot() : null;
@@ -408,49 +474,9 @@ export const usePreferencesStore = defineStore('preferences', {
       ? getPersistedPreferencesState(persistedSnapshot.state)
       : {};
     const state = buildPreferencesState(persistedState);
-    if (import.meta.client) {
-      try {
-        if (persistedSnapshot) {
-          let shouldPersistMigratedState = persistedSnapshot.requiresStorageMigration === true;
-          if ('mapMarkerColors' in persistedState) {
-            const migratedMapColors = migrateLegacyMapMarkerColors(persistedState.mapMarkerColors);
-            if (migratedMapColors) {
-              state.mapMarkerColors = migratedMapColors;
-              persistedState.mapMarkerColors = migratedMapColors;
-              shouldPersistMigratedState = true;
-            } else {
-              state.mapMarkerColors = normalizeMapMarkerColors(persistedState.mapMarkerColors);
-            }
-          }
-          if (shouldPersistMigratedState) {
-            localStorage.setItem(
-              STORAGE_KEYS.preferences,
-              serializePersistedPreferencesSnapshot(
-                persistedState,
-                persistedSnapshot.ownerUserId,
-                persistedSnapshot.persistedAt
-              )
-            );
-          }
-          if (
-            typeof persistedState.keybindOmnibar === 'string' &&
-            persistedState.keybindOmnibar === LEGACY_OMNIBAR_KEYBIND
-          ) {
-            state.keybindOmnibar = DEFAULT_KEYBINDS.omnibar;
-            persistedState.keybindOmnibar = DEFAULT_KEYBINDS.omnibar;
-            localStorage.setItem(
-              STORAGE_KEYS.preferences,
-              serializePersistedPreferencesSnapshot(
-                persistedState,
-                persistedSnapshot.ownerUserId,
-                persistedSnapshot.persistedAt
-              )
-            );
-          }
-        }
-      } catch (_error) {
-        logger.warn('[PreferencesStore] Failed to migrate local preferences:', _error);
-      }
+    // Only a client-side read returns a snapshot, so there is nothing to migrate on the server.
+    if (persistedSnapshot) {
+      migrateLocalPreferencesSnapshot(state, persistedState, persistedSnapshot);
     }
     // Always reset saving state on store creation
     state.saving = { ...initialSavingState };
