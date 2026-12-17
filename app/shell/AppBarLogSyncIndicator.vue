@@ -80,6 +80,7 @@
           <span v-else />
           <NuxtLink
             to="/settings#imports"
+            prefetch-on="interaction"
             class="text-info-300 hover:text-info-200 inline-flex min-h-6 items-center gap-1.5 text-xs font-medium hover:underline"
             @click="open = false"
           >
