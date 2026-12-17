@@ -1,4 +1,7 @@
-import { useAnalyticsConsent } from '@/composables/useAnalyticsConsent';
+import {
+  useAnalyticsConsent,
+  type AnalyticsConsentStatus,
+} from '@/composables/useAnalyticsConsent';
 import { logger } from '@/utils/logger';
 import { shouldEnableAnalyticsIntegrations } from '@/utils/runtimeConfig';
 type Gtag = (...args: unknown[]) => void;
@@ -25,44 +28,55 @@ function getConsentPayload(status: 'unknown' | 'accepted' | 'declined') {
     analytics_storage: status === 'accepted' ? 'granted' : 'denied',
   } as const;
 }
-export default defineNuxtPlugin(() => {
-  if (import.meta.env.MODE === 'test') {
-    return;
-  }
-  const runtimeConfig = useRuntimeConfig();
-  const analyticsEnabled = shouldEnableAnalyticsIntegrations({
-    appUrl: runtimeConfig.public.appUrl,
+const readConfigId = (value: unknown): string => String(value || '').trim();
+const isAnalyticsEnabled = (appUrl: string): boolean =>
+  shouldEnableAnalyticsIntegrations({
+    appUrl,
     hostname: import.meta.client ? window.location.hostname : undefined,
     isProduction: import.meta.env.PROD,
   });
-  if (!analyticsEnabled) {
-    return;
+const hasConsentModeTarget = (publicConfig: {
+  googleAnalyticsMeasurementId?: unknown;
+  microsoftClarityProjectId?: unknown;
+}): boolean => {
+  const analyticsMeasurementId = readConfigId(publicConfig.googleAnalyticsMeasurementId);
+  const clarityProjectId = readConfigId(publicConfig.microsoftClarityProjectId);
+  return Boolean(analyticsMeasurementId || clarityProjectId);
+};
+/** Consent mode runs outside tests, with analytics enabled and a GA or Clarity ID set. */
+const shouldInstallConsentMode = (): boolean => {
+  if (import.meta.env.MODE === 'test') {
+    return false;
   }
-  const analyticsMeasurementId = String(
-    runtimeConfig.public.googleAnalyticsMeasurementId || ''
-  ).trim();
-  const clarityProjectId = String(runtimeConfig.public.microsoftClarityProjectId || '').trim();
-  if (!analyticsMeasurementId && !clarityProjectId) {
-    return;
-  }
-  const { state } = useAnalyticsConsent();
-  ensureConsentApi();
+  const runtimeConfig = useRuntimeConfig();
+  return (
+    isAnalyticsEnabled(runtimeConfig.public.appUrl) && hasConsentModeTarget(runtimeConfig.public)
+  );
+};
+const applyDefaultConsent = (): void => {
   window.gtag?.('consent', 'default', {
     ...getConsentPayload('unknown'),
     wait_for_update: 500,
   });
-  const stopConsentWatch = watch(
-    () => state.value.status,
-    (status) => {
-      try {
-        ensureConsentApi();
-        window.gtag?.('consent', 'update', getConsentPayload(status));
-      } catch (error) {
-        logger.error('[Analytics] Failed to update consent mode state', error);
-      }
-    },
-    { immediate: true }
-  );
+};
+const updateConsentMode = (status: AnalyticsConsentStatus): void => {
+  try {
+    ensureConsentApi();
+    window.gtag?.('consent', 'update', getConsentPayload(status));
+  } catch (error) {
+    logger.error('[Analytics] Failed to update consent mode state', error);
+  }
+};
+export default defineNuxtPlugin(() => {
+  if (!shouldInstallConsentMode()) {
+    return;
+  }
+  const { state } = useAnalyticsConsent();
+  ensureConsentApi();
+  applyDefaultConsent();
+  const stopConsentWatch = watch(() => state.value.status, updateConsentMode, {
+    immediate: true,
+  });
   if (import.meta.hot) {
     import.meta.hot.dispose(() => {
       stopConsentWatch();
