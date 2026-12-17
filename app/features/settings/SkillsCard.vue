@@ -188,7 +188,7 @@
     type SkillSortMode,
   } from '@/utils/constants';
   import { getQueryString } from '@/utils/routeHelpers';
-  import { formatSkillName } from '@/utils/skillHelpers';
+  import { classifySkillLevelKeystroke, formatSkillName } from '@/utils/skillHelpers';
   type GameSkill = ReturnType<typeof useSkillCalculation>['allGameSkills']['value'][number];
   type SkillFilter = 'all' | 'needed' | 'adjusted';
   type ButtonVariant = 'solid' | 'outline' | 'soft' | 'ghost';
@@ -343,45 +343,11 @@
     }
   };
   const preventInvalidInput = (e: KeyboardEvent) => {
-    if (e.ctrlKey || e.metaKey) {
-      return;
-    }
-    if (['-', '+', 'e'].includes(e.key)) {
-      e.preventDefault();
-      return;
-    }
-    if (
-      [
-        'Backspace',
-        'Delete',
-        'ArrowLeft',
-        'ArrowRight',
-        'ArrowUp',
-        'ArrowDown',
-        'Home',
-        'End',
-        'PageUp',
-        'PageDown',
-        'Tab',
-        'Enter',
-      ].includes(e.key)
-    ) {
-      return;
-    }
-    const target = e.currentTarget instanceof HTMLInputElement ? e.currentTarget : null;
-    if (!target) {
-      return;
-    }
-    const currentVal = target.value;
-    const selectionStart = target.selectionStart ?? 0;
-    const selectionEnd = target.selectionEnd ?? currentVal.length;
-    const nextValStr = currentVal.slice(0, selectionStart) + e.key + currentVal.slice(selectionEnd);
-    const nextVal = parseFloat(nextValStr);
-    const isNumeric = /^\d*\.?\d{0,2}$/.test(nextValStr);
-    if (!isNumeric || Number.isNaN(nextVal) || nextVal > MAX_SKILL_LEVEL) {
-      e.preventDefault();
-      showSkillLimitToast();
-    }
+    const input = e.currentTarget instanceof HTMLInputElement ? e.currentTarget : null;
+    const outcome = classifySkillLevelKeystroke(e, input);
+    if (outcome === 'allow') return;
+    e.preventDefault();
+    if (outcome === 'warn') showSkillLimitToast();
   };
   const showSkillLimitToast = () => {
     if (skillLimitToastShown.value) return;

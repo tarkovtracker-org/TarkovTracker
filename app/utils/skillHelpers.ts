@@ -1,3 +1,4 @@
+import { MAX_SKILL_LEVEL } from '@/utils/constants';
 import { logger } from '@/utils/logger';
 import type { SkillLevelReward, Task, TaskObjective } from '@/types/tarkov';
 export const normalizeSkillToken = (value: string | null | undefined): string | null => {
@@ -20,6 +21,58 @@ export const formatSkillName = (skillName: string): string =>
  */
 export const getNextRequiredLevel = (requiredLevels: number[], level: number): number | null =>
   requiredLevels.find((requiredLevel) => level < requiredLevel) ?? null;
+const SKILL_LEVEL_TEXT_PATTERN = /^\d*\.?\d{0,2}$/;
+/** Keys that move the caret, delete, or leave a level input without typing a character. */
+const SKILL_LEVEL_EDITING_KEYS = new Set([
+  'Backspace',
+  'Delete',
+  'ArrowLeft',
+  'ArrowRight',
+  'ArrowUp',
+  'ArrowDown',
+  'Home',
+  'End',
+  'PageUp',
+  'PageDown',
+  'Tab',
+  'Enter',
+]);
+/** Sign and exponent keys a level input drops without warning about the level limit. */
+const SKILL_LEVEL_BLOCKED_KEYS = new Set(['-', '+', 'e']);
+type SkillLevelKeystroke = Pick<KeyboardEvent, 'ctrlKey' | 'key' | 'metaKey'>;
+type SkillLevelInputState = Pick<HTMLInputElement, 'selectionEnd' | 'selectionStart' | 'value'>;
+/** `allow` lets the key through, `block` drops it, and `warn` drops it with the level limit warning. */
+type SkillLevelKeystrokeOutcome = 'allow' | 'block' | 'warn';
+const isPassthroughKeystroke = ({ ctrlKey, key, metaKey }: SkillLevelKeystroke): boolean =>
+  ctrlKey || metaKey || SKILL_LEVEL_EDITING_KEYS.has(key);
+const typeIntoSkillLevelInput = (input: SkillLevelInputState, key: string): string => {
+  const { value } = input;
+  const selectionStart = input.selectionStart ?? 0;
+  const selectionEnd = input.selectionEnd ?? value.length;
+  return value.slice(0, selectionStart) + key + value.slice(selectionEnd);
+};
+/** Digits with at most two decimals that parse to a level no higher than the maximum. */
+const isTypableSkillLevel = (text: string): boolean => {
+  const level = parseFloat(text);
+  return SKILL_LEVEL_TEXT_PATTERN.test(text) && !Number.isNaN(level) && level <= MAX_SKILL_LEVEL;
+};
+const classifyTypedKey = (
+  input: SkillLevelInputState | null,
+  key: string
+): SkillLevelKeystrokeOutcome =>
+  !input || isTypableSkillLevel(typeIntoSkillLevelInput(input, key)) ? 'allow' : 'warn';
+/**
+ * Decides a keydown in a skill level input from the value it would produce. Shortcuts and editing
+ * keys pass, and a keystroke outside a level input is never blocked.
+ */
+export const classifySkillLevelKeystroke = (
+  keystroke: SkillLevelKeystroke,
+  input: SkillLevelInputState | null
+): SkillLevelKeystrokeOutcome => {
+  if (isPassthroughKeystroke(keystroke)) return 'allow';
+  if (SKILL_LEVEL_BLOCKED_KEYS.has(keystroke.key)) return 'block';
+  return classifyTypedKey(input, keystroke.key);
+};
 export const getCanonicalSkillKey = (
   skillName: string | null | undefined,
   skillId?: string | null

@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { logger } from '@/utils/logger';
 import {
   buildSkillKeyAliases,
+  classifySkillLevelKeystroke,
   collapseSkillOffsets,
   formatSkillName,
   getCanonicalSkillKey,
@@ -438,5 +439,49 @@ describe('getNextRequiredLevel', () => {
   });
   it('returns null without requirements', () => {
     expect(getNextRequiredLevel([], 3)).toBeNull();
+  });
+});
+describe('classifySkillLevelKeystroke', () => {
+  const key = (value: string, modifiers: { ctrlKey?: boolean; metaKey?: boolean } = {}) => ({
+    key: value,
+    ctrlKey: modifiers.ctrlKey ?? false,
+    metaKey: modifiers.metaKey ?? false,
+  });
+  const input = (
+    value: string,
+    selectionStart: number | null = value.length,
+    selectionEnd = selectionStart
+  ) => ({
+    value,
+    selectionStart,
+    selectionEnd,
+  });
+  it.each([
+    ['Ctrl shortcut', key('e', { ctrlKey: true }), input('10'), 'allow'],
+    ['Meta shortcut over the maximum', key('9', { metaKey: true }), input('51'), 'allow'],
+    ['caret key', key('ArrowLeft'), input('10'), 'allow'],
+    ['Enter', key('Enter'), input('10'), 'allow'],
+    ['minus sign', key('-'), input('10'), 'block'],
+    ['plus sign', key('+'), input(''), 'block'],
+    ['exponent', key('e'), input('10'), 'block'],
+    ['uppercase exponent', key('E'), input('10'), 'warn'],
+    ['named non-editing key', key('Shift'), input('10'), 'warn'],
+    ['digit within the maximum', key('1'), input('5'), 'allow'],
+    ['digit past the maximum', key('2'), input('5'), 'warn'],
+    ['lone decimal point', key('.'), input(''), 'warn'],
+    ['second decimal', key('5'), input('10.5'), 'allow'],
+    ['third decimal', key('5'), input('10.55'), 'warn'],
+    ['replacement of a selection', key('7'), input('50', 0, 2), 'allow'],
+    ['insertion at the caret', key('0'), input('15', 1), 'warn'],
+  ] as const)('classifies a %s', (_label, keystroke, state, outcome) => {
+    expect(classifySkillLevelKeystroke(keystroke, state)).toBe(outcome);
+  });
+  it('replaces the whole value when the input reports no selection', () => {
+    expect(classifySkillLevelKeystroke(key('9'), input('50', null, null))).toBe('allow');
+    expect(classifySkillLevelKeystroke(key('.'), input('5', null, null))).toBe('warn');
+  });
+  it('allows any typed key outside a level input', () => {
+    expect(classifySkillLevelKeystroke(key('x'), null)).toBe('allow');
+    expect(classifySkillLevelKeystroke(key('-'), null)).toBe('block');
   });
 });
