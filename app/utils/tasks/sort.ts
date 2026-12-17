@@ -359,7 +359,7 @@ export function resolveImpactTeamIds(
   visibleTeamStores?: Record<string, unknown>
 ): string[] {
   if (userView === 'all') {
-    return Object.keys(visibleTeamStores || {});
+    return getTeamIds({ visibleTeamStores });
   }
   return [userView];
 }
