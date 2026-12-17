@@ -40,6 +40,21 @@ import {
 } from '@/stores/metadata/loaders';
 import { buildMapsWithSvg, mergeSpawnsIntoMaps } from '@/stores/metadata/mapEnrichment';
 import {
+  beginTaskCoreRefresh,
+  cleanupExpiredStartupCache,
+  createStartupRequest,
+  finishTaskCoreRefresh,
+  hasRenderableCriticalMetadata,
+  hydrateStartupTasks,
+  isStartupCurrent,
+  loadStartupCore,
+  markRenderableInitialized,
+  metadataScope,
+  releaseInitialization,
+  reusableInitialization,
+  runInitialization,
+} from '@/stores/metadata/startup';
+import {
   cachedTaskAliasesNeedVerification,
   canMergeTaskUpdates,
   catalogLists,
@@ -92,7 +107,6 @@ import {
   invalidateGameDataStrings,
   localizeCachedMetadata,
   localizeMetadata,
-  prefetchGameDataStrings,
 } from '@/utils/metadataLocalization';
 import { perfEnd, perfStart } from '@/utils/perf';
 import { buildPrestigeTaskMap } from '@/utils/prestige';
@@ -102,7 +116,6 @@ import { ensureTarkovAccess, tarkovApiFetch } from '@/utils/tarkovApiFetch';
 import {
   CACHE_CONFIG,
   type CacheType,
-  cleanupExpiredCache,
   clearAllCache,
   getCachedData,
   setCachedData,
@@ -222,44 +235,6 @@ export interface MetadataStoreTaskLookup {
   getTaskById?: (id: string) => { name?: string } | undefined;
   tasks?: Array<{ id: string; name?: string }>;
 }
-const hasRenderableCriticalMetadata = (
-  state: Pick<MetadataState, 'hideoutStations' | 'tasks'>
-): boolean => {
-  return state.tasks.length > 0 && state.hideoutStations.length > 0;
-};
-function prepareStartupItems(
-  store: Pick<MetadataState, 'initialized'> & {
-    fetchItemsLiteData: (forceRefresh?: boolean, signal?: AbortSignal) => Promise<void>;
-  },
-  tasksCore: Promise<void>,
-  hints: { prefetchItems?: boolean; forceRefresh: boolean; signal?: AbortSignal }
-): () => Promise<void> {
-  const loadItems = () => store.fetchItemsLiteData(hints.forceRefresh, hints.signal);
-  if (hints.forceRefresh || hints.signal || !canPrefetchStartupItems(store, hints.prefetchItems))
-    return loadItems;
-  // Item data is scoped independently and later objective and reward loads hydrate its references.
-  const prefetch = new AbortController();
-  const items = store.fetchItemsLiteData(false, prefetch.signal);
-  void items.catch(() => {});
-  void tasksCore.catch(() => prefetch.abort());
-  return () => items;
-}
-const canPrefetchStartupItems = (store: Pick<MetadataState, 'initialized'>, enabled = false) =>
-  enabled && !store.initialized && !getPromiseStore(store).itemsLitePromise;
-const prefetchStartupStrings = (
-  store: Pick<MetadataState, 'languageCode'>,
-  cacheApplied: boolean,
-  prioritize: boolean | undefined
-) => {
-  if (prioritize && !cacheApplied) prefetchGameDataStrings(store, store.languageCode);
-};
-const scheduleStartupTaskObjectives = (load: () => void | Promise<void>, prioritize = false) => {
-  if (prioritize) {
-    void load();
-    return;
-  }
-  void queueIdleTask(load, { timeout: 3000, minTime: 8, priority: 'normal' });
-};
 interface MetadataState {
   // Initialization and loading states
   initialized: boolean;
@@ -329,20 +304,6 @@ interface MetadataState {
   currentGameMode: string;
   lastCachePurgeCheckAt: number;
 }
-const beginTaskCoreRefresh = (state: Pick<MetadataState, 'tasksCoreRefreshing'>): symbol => {
-  const token = Symbol('taskCoreRefresh');
-  getPromiseStore(state).taskCoreRefreshes.add(token);
-  state.tasksCoreRefreshing = true;
-  return token;
-};
-const finishTaskCoreRefresh = (
-  state: Pick<MetadataState, 'tasksCoreRefreshing'>,
-  token: symbol
-) => {
-  const promises = getPromiseStore(state);
-  promises.taskCoreRefreshes.delete(token);
-  state.tasksCoreRefreshing = promises.taskCoreRefreshes.size > 0;
-};
 /** Saved progress follows deduplicated objective ids before completed objectives are repaired. */
 const reconcileDedupedObjectiveProgress = (duplicateObjectiveIds: Map<string, string[]>) => {
   if (duplicateObjectiveIds.size > 0) {
@@ -835,46 +796,27 @@ export const useMetadataStore = defineStore('metadata', {
       const perfTimer = perfStart('[Metadata] initialize');
       const promiseStore = getPromiseStore(this);
       this.updateLanguageAndGameMode(useSafeLocale().value, gameMode);
-      const scope = `${this.getApiGameMode()}-${this.languageCode}`;
-      if (promiseStore.initPromise && promiseStore.initScope === scope && !forceRefresh) {
+      const scope = metadataScope(this);
+      const reusable = reusableInitialization(promiseStore, scope, forceRefresh);
+      if (reusable) {
         perfEnd(perfTimer, { reused: true });
-        return promiseStore.initPromise;
+        return reusable;
       }
       const version = ++promiseStore.initVersion;
       promiseStore.initScope = scope;
-      const isCurrent = () =>
-        promiseStore.initVersion === version &&
-        `${this.getApiGameMode()}-${this.languageCode}` === scope;
+      const isCurrent = () => promiseStore.initVersion === version && metadataScope(this) === scope;
       if (!this.initialized) this.initializationFailed = false;
       promiseStore.isInitializing = true;
       promiseStore.initPromise = (async () => {
         const taskCoreRefreshId = beginTaskCoreRefresh(this);
         try {
-          await this.loadStaticMapData();
-          if (!isCurrent()) return;
-          let cachedData: Awaited<ReturnType<typeof this.loadCriticalCacheData>> = null;
-          if (typeof window !== 'undefined' && !forceRefresh) {
-            cachedData = await this.loadCriticalCacheData();
-            if (!isCurrent()) return;
-            if (cachedData) {
-              this.initialized = true;
-              logger.debug('[MetadataStore] Critical cache exists, skipping loading screen');
-            }
-          }
-          const dataRefresh = this.fetchAllData(forceRefresh, {
-            deferHeavy: !forceRefresh,
-            cachedData,
-            isOwner: isCurrent,
+          await runInitialization(this, {
+            forceRefresh,
             prefetchItems,
             prioritizeTaskObjectives,
+            isCurrent,
+            taskCoreRefreshId,
           });
-          // fetchAllData registers its core phase synchronously; release setup ownership now.
-          finishTaskCoreRefresh(this, taskCoreRefreshId);
-          await dataRefresh;
-          if (!isCurrent()) return;
-          this.assertCriticalMetadataReady();
-          this.initialized = true;
-          this.initializationFailed = false;
         } catch (err) {
           if (!isCurrent()) return;
           logger.error('[MetadataStore] Failed to initialize metadata:', err);
@@ -884,10 +826,7 @@ export const useMetadataStore = defineStore('metadata', {
           throw err;
         } finally {
           finishTaskCoreRefresh(this, taskCoreRefreshId);
-          if (promiseStore.initVersion === version) {
-            promiseStore.isInitializing = false;
-            promiseStore.initPromise = null;
-          }
+          releaseInitialization(promiseStore, version);
           perfEnd(perfTimer, {
             initialized: this.initialized,
             failed: this.initializationFailed,
@@ -1084,163 +1023,17 @@ export const useMetadataStore = defineStore('metadata', {
     ) {
       throwIfAborted(options.signal);
       invalidateGameDataStrings(this, forceRefresh);
-      const requestScope = `${this.getApiGameMode()}-${this.languageCode}`;
-      const isCurrent = () =>
-        !options.signal?.aborted &&
-        `${this.getApiGameMode()}-${this.languageCode}` === requestScope &&
-        (options.isOwner?.() ?? true);
-      const { deferHeavy = false, cachedData = null } = options;
-      const perfTimer = perfStart('[Metadata] fetchAllData', { forceRefresh, deferHeavy });
-      // Run cleanup once per session
-      if (typeof window !== 'undefined') {
-        cleanupExpiredCache().catch((err) =>
-          logger.error('[MetadataStore] Error during cache cleanup:', err)
-        );
-      }
-      const promiseStore = getPromiseStore(this);
-      const taskCoreRefreshId = beginTaskCoreRefresh(this);
-      let hideoutPromise: Promise<void> = Promise.resolve();
-      let prestigePromise: Promise<void> = Promise.resolve();
-      let editionsPromise: Promise<void> = Promise.resolve();
-      let tasksCorePromise: Promise<void>;
-      let loadItemsLite = () => this.fetchItemsLiteData(forceRefresh, options.signal);
-      try {
-        await this.checkCachePurge().catch((err) =>
-          logger.warn('[MetadataStore] Cache purge check failed:', err)
-        );
-        throwIfAborted(options.signal);
-        if (!isCurrent()) return;
-        const cacheApplied =
-          !forceRefresh && cachedData !== null && this.applyCriticalCachedData(cachedData);
-        prefetchStartupStrings(this, cacheApplied, options.prioritizeTaskObjectives);
-        await this.fetchBootstrapData(forceRefresh, options.signal);
-        throwIfAborted(options.signal);
-        if (!isCurrent()) return;
-        if (cacheApplied) {
-          hideoutPromise = Promise.resolve();
-          tasksCorePromise = Promise.resolve();
-          void this.revalidateCachedTaskAliases(
-            cachedData.tasksCore.taskIdAliases,
-            options.signal,
-            isCurrent
-          );
-          this.scheduleCachedEditionsRevalidation(isCurrent, options.signal);
-        } else {
-          hideoutPromise = this.fetchHideoutData(forceRefresh, options.signal);
-          void hideoutPromise.catch(() => {});
-          if (deferHeavy) {
-            queueIdleTask(
-              () =>
-                isCurrent()
-                  ? this.fetchPrestigeData(forceRefresh, options.signal).catch((err) =>
-                      options.signal?.aborted
-                        ? undefined
-                        : logger.error(
-                            '[MetadataStore] Error fetching deferred prestige data:',
-                            err
-                          )
-                    )
-                  : undefined,
-              { timeout: 3000, minTime: 8, priority: 'normal' }
-            );
-            const editionsRequestVersion = promiseStore.editionsRequestVersion;
-            queueIdleTask(
-              () => {
-                if (!isCurrent() || promiseStore.editionsRequestVersion !== editionsRequestVersion)
-                  return;
-                return this.fetchEditionsData(forceRefresh, { signal: options.signal }).catch(
-                  (err) =>
-                    options.signal?.aborted
-                      ? undefined
-                      : logger.error('[MetadataStore] Error fetching deferred editions data:', err)
-                );
-              },
-              { timeout: 3500, minTime: 8, priority: 'normal' }
-            );
-          } else {
-            prestigePromise = this.fetchPrestigeData(forceRefresh, options.signal);
-            editionsPromise = this.fetchEditionsData(forceRefresh, { signal: options.signal });
-            void prestigePromise.catch(() => {});
-            void editionsPromise.catch(() => {});
-          }
-          tasksCorePromise = this.fetchTasksCoreData(forceRefresh, options.signal, isCurrent);
-          loadItemsLite = prepareStartupItems(this, tasksCorePromise, {
-            prefetchItems: options.prefetchItems,
-            forceRefresh,
-            signal: options.signal,
-          });
-        }
-        await tasksCorePromise;
-      } catch (error) {
-        await Promise.allSettled([hideoutPromise, prestigePromise, editionsPromise]);
-        throw error;
-      } finally {
-        finishTaskCoreRefresh(this, taskCoreRefreshId);
-      }
-      throwIfAborted(options.signal);
-      if (!isCurrent()) return;
-      // Fetch critical data directly (not deferred) - needed for UI to render
-      const itemsLitePromise = loadItemsLite();
-      void itemsLitePromise.catch(() => {});
-      let taskObjectivesPromise: Promise<void> = Promise.resolve();
-      const deferTaskHydration = this.tasks.length > 0 && deferHeavy;
-      if (deferTaskHydration) {
-        scheduleStartupTaskObjectives(
-          () =>
-            isCurrent()
-              ? this.fetchTaskObjectivesData(forceRefresh, options.signal).catch((err) =>
-                  options.signal?.aborted
-                    ? undefined
-                    : logger.error(
-                        '[MetadataStore] Error fetching deferred task objectives data:',
-                        err
-                      )
-                )
-              : undefined,
-          options.prioritizeTaskObjectives
-        );
-      } else {
-        taskObjectivesPromise = this.fetchTaskObjectivesData(forceRefresh, options.signal);
-        void taskObjectivesPromise.catch(() => {});
-      }
-      // Only defer non-critical task rewards
-      if (deferTaskHydration) {
-        const rewardsRequestVersion = promiseStore.taskRewardsRequestVersion;
-        queueIdleTask(
-          () => {
-            if (!isCurrent() || promiseStore.taskRewardsRequestVersion !== rewardsRequestVersion)
-              return;
-            return this.fetchTaskRewardsData(forceRefresh, options.signal).catch((err) =>
-              options.signal?.aborted
-                ? undefined
-                : logger.error('[MetadataStore] Error fetching deferred data:', err)
-            );
-          },
-          { timeout: 4000, minTime: 8, priority: 'normal' }
-        );
-      } else if (this.tasks.length) {
-        try {
-          await this.fetchTaskRewardsData(forceRefresh, options.signal);
-        } catch (error) {
-          await Promise.allSettled([
-            hideoutPromise,
-            itemsLitePromise,
-            taskObjectivesPromise,
-            prestigePromise,
-            editionsPromise,
-          ]);
-          throw error;
-        }
-      }
-      // Full items are heavy; load on-demand via ensureItemsFullLoaded.
-      await Promise.all([hideoutPromise, itemsLitePromise, taskObjectivesPromise]);
-      await Promise.all([prestigePromise, editionsPromise]);
-      throwIfAborted(options.signal);
-      if (!isCurrent()) return;
-      if (!this.initialized && hasRenderableCriticalMetadata(this)) {
-        this.initialized = true;
-        this.initializationFailed = false;
-      }
+      const request = createStartupRequest(this, forceRefresh, options);
+      const perfTimer = perfStart('[Metadata] fetchAllData', {
+        forceRefresh,
+        deferHeavy: request.deferHeavy,
+      });
+      cleanupExpiredStartupCache();
+      const loads = await loadStartupCore(this, request);
+      if (!loads || !isStartupCurrent(request)) return;
+      await hydrateStartupTasks(this, request, loads);
+      if (!isStartupCurrent(request)) return;
+      markRenderableInitialized(this);
       this.assertCriticalMetadataReady();
       perfEnd(perfTimer, {
         tasks: this.tasks.length,
