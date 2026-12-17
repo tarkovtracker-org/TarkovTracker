@@ -570,4 +570,125 @@ describe('useTaskDeepLink', () => {
       vi.useRealTimers();
     }
   });
+  const appendTaskElement = (taskId: string) => {
+    const element = document.createElement('div');
+    element.id = `task-${taskId}`;
+    element.scrollIntoView = vi.fn();
+    document.body.appendChild(element);
+    return element;
+  };
+  it('ignores links to unknown tasks', async () => {
+    applyRouteQuery({ task: 'missing-task', q: 'mole' });
+    const { useTaskDeepLink } = await import('@/composables/useTaskDeepLink');
+    const link = useTaskDeepLink({ filteredTasks: ref([]), leafletMapRef: ref(null) });
+    await link.handleTaskQueryParam();
+    expect(replace).not.toHaveBeenCalled();
+    expect(setTaskPrimaryView).not.toHaveBeenCalled();
+    expect(link.pinnedTaskId.value).toBeNull();
+  });
+  it.each([
+    {
+      name: 'a Lightkeeper-required task',
+      task: { lightkeeperRequired: true },
+      prefs: { showLightkeeperTasks: false },
+      calls: { setShowLightkeeperTasks: true },
+    },
+    {
+      name: 'a Lightkeeper trader task',
+      task: { trader: { id: 'trader-lk', name: 'Lightkeeper' } },
+      prefs: { showLightkeeperTasks: false, showNonSpecialTasks: false },
+      calls: { setShowLightkeeperTasks: true },
+    },
+    {
+      name: 'a Kappa task',
+      task: { kappaRequired: true },
+      prefs: { hideNonKappaTasks: true, showNonSpecialTasks: false },
+      calls: { setHideNonKappaTasks: false },
+    },
+    {
+      name: 'a non-special task',
+      task: {},
+      prefs: { showNonSpecialTasks: false, hideNonKappaTasks: true },
+      calls: { setShowNonSpecialTasks: true },
+    },
+    {
+      name: 'a Kappa Lightkeeper task',
+      task: { kappaRequired: true, lightkeeperRequired: true },
+      prefs: { showLightkeeperTasks: false, hideNonKappaTasks: true, showNonSpecialTasks: false },
+      calls: { setShowLightkeeperTasks: true, setHideNonKappaTasks: false },
+    },
+    {
+      name: 'an already visible task',
+      task: { kappaRequired: true },
+      prefs: {},
+      calls: {},
+    },
+  ])('reveals $name hidden by task type filters', async ({ task, prefs, calls }) => {
+    Object.assign(preferenceState, prefs);
+    const linked = { id: 'typed-task', name: 'Typed task', requiredKeys: [], ...task } as Task;
+    metadataTasks.value = [linked];
+    applyRouteQuery({ task: linked.id });
+    appendTaskElement(linked.id);
+    const { useTaskDeepLink } = await import('@/composables/useTaskDeepLink');
+    const link = useTaskDeepLink({ filteredTasks: ref([linked]), leafletMapRef: ref(null) });
+    await link.handleTaskQueryParam();
+    const setters = { setShowLightkeeperTasks, setHideNonKappaTasks, setShowNonSpecialTasks };
+    for (const [setterName, setter] of Object.entries(setters)) {
+      if (setterName in calls) {
+        expect(setter).toHaveBeenCalledWith(calls[setterName as keyof typeof calls]);
+      } else {
+        expect(setter).not.toHaveBeenCalled();
+      }
+    }
+    expect(setOnlyTasksWithRequiredKeys).not.toHaveBeenCalled();
+    expect(setTaskSecondaryView).not.toHaveBeenCalled();
+    expect(setTaskPrimaryView).toHaveBeenCalledWith('all');
+    expect(link.pinnedTaskId.value).toBe(linked.id);
+    link.cleanup();
+  });
+  it('keeps the required-keys filter for a hydrated task that has keys', async () => {
+    metadataState.tasksObjectivesHydrated = true;
+    const linked = {
+      id: 'keyed-task',
+      name: 'Keyed task',
+      requiredKeys: [{ keys: [{ id: 'key-1' }] }],
+    } as unknown as Task;
+    metadataTasks.value = [linked];
+    applyRouteQuery({ task: linked.id });
+    appendTaskElement(linked.id);
+    const { useTaskDeepLink } = await import('@/composables/useTaskDeepLink');
+    const link = useTaskDeepLink({ filteredTasks: ref([linked]), leafletMapRef: ref(null) });
+    await link.handleTaskQueryParam();
+    expect(setOnlyTasksWithRequiredKeys).not.toHaveBeenCalled();
+    expect(preferenceState.onlyTasksWithRequiredKeys).toBe(true);
+    link.cleanup();
+  });
+  it('leaves task filters alone for an objective link and opens its map popup', async () => {
+    preferenceState.showNonSpecialTasks = false;
+    preferenceState.taskSecondaryView = 'available';
+    const linked = { id: 'objective-task', name: 'Objective task', requiredKeys: [] } as Task;
+    metadataTasks.value = [linked];
+    applyRouteQuery({ task: linked.id, highlightObjective: 'objective-1' });
+    appendTaskElement(linked.id);
+    const objective = document.createElement('div');
+    objective.id = 'objective-objective-1';
+    objective.scrollIntoView = vi.fn();
+    document.body.appendChild(objective);
+    const activateObjectivePopup = vi.fn(() => true);
+    const { useTaskDeepLink } = await import('@/composables/useTaskDeepLink');
+    const link = useTaskDeepLink({
+      filteredTasks: ref([linked]),
+      leafletMapRef: ref({ activateObjectivePopup, closeActivePopup: vi.fn() }),
+    });
+    await link.handleTaskQueryParam();
+    expect(setShowNonSpecialTasks).not.toHaveBeenCalled();
+    expect(setTaskSecondaryView).not.toHaveBeenCalled();
+    expect(setTaskPrimaryView).not.toHaveBeenCalled();
+    expect(objective.scrollIntoView).toHaveBeenCalled();
+    expect(objective.classList.contains('objective-highlight')).toBe(true);
+    expect(activateObjectivePopup).toHaveBeenCalledWith('objective-1');
+    expect(trackFocusedTaskVisible).toHaveBeenCalledWith(linked.id);
+    expect(replace).toHaveBeenLastCalledWith({ query: { status: 'available' } });
+    link.cleanup();
+  });
 });
