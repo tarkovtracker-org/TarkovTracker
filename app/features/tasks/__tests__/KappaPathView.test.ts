@@ -70,8 +70,13 @@ vi.mock('vue-i18n', async (importOriginal) => ({
 describe('Kappa Path', () => {
   it('keeps verified thresholds and optional contributors separate from required completions', () => {
     const wrapper = mount(KappaPathView, {
-      global: { stubs: { KappaCollectorGates: true, NuxtLink: { template: '<a><slot /></a>' } } },
-      UIcon: true,
+      global: {
+        stubs: {
+          KappaCollectorGates: true,
+          UIcon: true,
+          NuxtLink: { template: '<a><slot /></a>' },
+        },
+      },
     });
     const pool = wrapper.get('[data-testid="kappa-pool"]');
     const group = wrapper.get('[data-testid="kappa-group-ll1"]');
