@@ -1,0 +1,96 @@
+import { describe, expect, it } from 'vitest';
+import { carrierOptions, compatibleArmorPlates } from '@/features/resources/armorPlateFit';
+import { armorPlates, sortArmorPlates } from '@/features/resources/armorPlates';
+import type { TarkovItem } from '@/types/tarkov';
+const plate = (
+  id: string,
+  material: string,
+  overrides: Record<string, unknown> = {}
+): TarkovItem & { weight: number } => ({
+  id,
+  name: id,
+  types: ['armorPlate'],
+  weight: 1,
+  properties: {
+    class: 5,
+    material,
+    durability: 45,
+    speedPenalty: -0.01,
+    turnPenalty: 0,
+    ergoPenalty: -0.01,
+    zones: ['Armor Zone Plate_Granit_SAPI_chest', 'Armor Zone Plate_Granit_SAPI_back'],
+    ...overrides,
+  },
+});
+describe('armor plate tiers', () => {
+  it('takes the game class, not a product name, and excludes fixed inserts', () => {
+    const replica = plate('Tac-Kek Level III+', 'UHMWPE', { class: 1 });
+    const insert = { ...plate('Built-in', 'Aramid', { class: 2 }), types: ['wearable'] };
+    expect(armorPlates([replica, insert, plate('Invalid', 'Ceramic', { class: 7 })])).toMatchObject(
+      [{ name: 'Tac-Kek Level III+', armorClass: 1 }]
+    );
+  });
+  it('ranks GAC ahead of ceramic for repair and adjusted durability, not listed points', () => {
+    const gac = plate('GAC 3s15m', 'UHMWPE');
+    const ceramic = plate('Granit Br4', 'Ceramic', { durability: 55 });
+    const rows = armorPlates([ceramic, gac]);
+    expect(rows[1]).toMatchObject({ kit: [0.005, 0.025], trader: [0.01, 0.03], turn: 0 });
+    expect(rows[1]?.effective).toBeCloseTo(133.3333);
+    expect(sortArmorPlates(rows, 'kit', false, 'en')[0]?.id).toBe(gac.id);
+    expect(sortArmorPlates(rows, 'trader', true, 'en')[0]?.id).toBe(ceramic.id);
+    expect(sortArmorPlates(rows, 'durability', false, 'en')[0]?.id).toBe(ceramic.id);
+    expect(sortArmorPlates(rows, 'effective', false, 'en')[0]?.id).toBe(gac.id);
+  });
+  it('deduplicates side placements and distinguishes unknown coverage', () => {
+    const side = plate('Side', 'Ceramic', {
+      zones: [
+        '@tt:regular:items:Armor Zone Plate_Granit_SSAPI_side_left_high',
+        'Armor Zone Plate_Granit_SSAPI_side_right_low',
+      ],
+    });
+    const unknown = plate('Unknown', 'unknown', { zones: [null, 'unmapped'] });
+    expect(armorPlates([side, unknown]).map((row) => row.positions)).toEqual([['side'], []]);
+  });
+  it('filters exact carrier fit and derives available positions from its removable slots', () => {
+    const carrier = {
+      id: 'carrier',
+      name: 'Carrier',
+      properties: {
+        armorSlots: [
+          { nameId: 'Front_plate', allowedPlates: ['GAC'] },
+          { nameId: 'Back_plate', allowedPlates: ['Ceramic'] },
+          { nameId: 'Soft_armor_front', allowedPlates: [] },
+        ],
+      },
+    };
+    const rows = armorPlates([
+      plate('GAC', 'UHMWPE'),
+      plate('Ceramic', 'Ceramic'),
+      plate('No fit', 'Combined'),
+    ]);
+    expect(carrierOptions([carrier, { id: 'not-carrier' }], 'en')).toEqual([
+      { id: 'carrier', name: 'Carrier' },
+    ]);
+    expect(compatibleArmorPlates(rows, carrier)).toMatchObject([
+      { id: 'GAC', positions: ['front'] },
+      { id: 'Ceramic', positions: ['back'] },
+    ]);
+  });
+  it('sorts movement closest to zero first and puts missing data last both ways', () => {
+    const rows = armorPlates([
+      plate('Unknown', 'unknown', { speedPenalty: null }),
+      plate('Heavy', 'Ceramic', { speedPenalty: -0.03 }),
+      plate('Light', 'UHMWPE', { speedPenalty: 0 }),
+    ]);
+    expect(sortArmorPlates(rows, 'movement', false, 'en').map((row) => row.id)).toEqual([
+      'Light',
+      'Heavy',
+      'Unknown',
+    ]);
+    expect(sortArmorPlates(rows, 'movement', true, 'en').map((row) => row.id)).toEqual([
+      'Heavy',
+      'Light',
+      'Unknown',
+    ]);
+  });
+});
