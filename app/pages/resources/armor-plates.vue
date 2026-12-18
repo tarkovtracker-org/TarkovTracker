@@ -111,7 +111,11 @@
 </template>
 <script setup lang="ts">
   import PageHeader from '@/components/ui/PageHeader.vue';
-  import { carrierOptions, compatibleArmorPlates } from '@/features/resources/armorPlateFit';
+  import {
+    carrierOptions,
+    compatibleArmorPlates,
+    withCatalogPlatePositions,
+  } from '@/features/resources/armorPlateFit';
   import { columnLabels, positionLabels } from '@/features/resources/armorPlateLabels';
   import {
     armorPlates,
@@ -135,7 +139,9 @@
   const reverse = ref(false);
   const pending = ref(true);
   const failed = ref(false);
-  const catalog = computed(() => armorPlates(metadata.items));
+  const catalog = computed(() =>
+    withCatalogPlatePositions(armorPlates(metadata.items), metadata.items)
+  );
   const carriers = computed(() => carrierOptions(metadata.items, locale.value));
   const selectedCarrier = computed(() =>
     metadata.items.find(({ id }) => id === activeCarrier.value)

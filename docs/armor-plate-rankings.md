@@ -7,7 +7,8 @@ Classes 1–6 are shown even when a class has no plates. The product name is not
 
 - Movement, turning and ergonomics are signed fractional modifiers in the catalog, displayed as
   percentages. Weight is per plate in kilograms; armor points are the plate's listed durability.
-- Positions are inferred from the upstream plate-zone identifiers. A front/back result means the
+- Positions come from the catalog's stable carrier slot IDs and allowed-plate lists. Unmapped
+  plates may fall back to raw plate-zone identifiers where available. A front/back result means the
   plate can be used in either position when the carrier is compatible, not that one plate protects
   both. The carrier filter uses each slot's allowed plate list to show exact catalog compatibility;
   the tool does not infer hitbox size or the carrier’s soft armor.

@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { carrierOptions, compatibleArmorPlates } from '@/features/resources/armorPlateFit';
+import {
+  carrierOptions,
+  compatibleArmorPlates,
+  withCatalogPlatePositions,
+} from '@/features/resources/armorPlateFit';
 import { armorPlates, sortArmorPlates } from '@/features/resources/armorPlates';
 import type { TarkovItem } from '@/types/tarkov';
 const plate = (
@@ -75,6 +79,24 @@ describe('armor plate tiers', () => {
       { id: 'GAC', positions: ['front'] },
       { id: 'Ceramic', positions: ['back'] },
     ]);
+  });
+  it('uses stable carrier slot IDs even when a plate zone has been translated', () => {
+    const rows = armorPlates([
+      plate('GAC', 'UHMWPE', { zones: ['Plaque avant', 'Plaque arrière'] }),
+    ]);
+    const items = [
+      {
+        id: 'carrier',
+        properties: {
+          armorSlots: [
+            { nameId: 'Front_plate', allowedPlates: ['GAC'] },
+            { nameId: 'back_plate', allowedPlates: ['GAC'] },
+          ],
+        },
+      },
+    ];
+    expect(rows[0]?.positions).toEqual([]);
+    expect(withCatalogPlatePositions(rows, items)[0]?.positions).toEqual(['front', 'back']);
   });
   it('sorts movement closest to zero first and puts missing data last both ways', () => {
     const rows = armorPlates([
