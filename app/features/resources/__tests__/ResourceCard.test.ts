@@ -34,6 +34,23 @@ const mountCard = (resource: Resource, showCategoryBadge = false) =>
     },
   });
 describe('ResourceCard', () => {
+  it('renders the Team Finder invite with the independent moderation notice below it', () => {
+    const resource = getResourceBySlug('tarkov_team_finder');
+    assert(resource);
+    const wrapper = mountCard(resource, true);
+    const link = wrapper.get('a[href="https://discord.gg/vhDQz3fawe"]');
+    const notice = wrapper.get('#resource-disclaimer-tarkov_team_finder');
+    expect(link.text()).toBe('Join Discord');
+    expect(link.attributes()).toMatchObject({
+      'aria-describedby': 'resource-disclaimer-tarkov_team_finder',
+      rel: 'noopener noreferrer',
+      target: '_blank',
+    });
+    expect(notice.text()).toContain('TarkovTracker does not run this Discord server.');
+    expect(notice.text()).toContain('may remove members');
+    expect(wrapper.get('article').element.lastElementChild).toBe(notice.element);
+    expect(wrapper.findAll('a')).toHaveLength(1);
+  });
   it('renders the translated internal planner action', () => {
     const resource = getResourceBySlug('seasonal_modifiers');
     assert(resource);

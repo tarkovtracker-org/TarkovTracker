@@ -1483,6 +1483,19 @@
       "retired_description": "The standalone checklist is out of date. Use Tasks to track quests and Needed Items to see what you still need."
     },
     "supporter": {
+      "season_pass_title": "Season 2 Supporter Pass",
+      "season_pass_holiday": "Support in December 2026 UTC to earn the Christmas profile badge. Active subscribers already qualify.",
+      "season_pass_description": "Timmy perks on TarkovTracker for at least 90 days, or through the end of Season 2 if it runs longer. One payment. No renewal. Does not include the in-game Battle Pass.",
+      "season_pass_buy": "Get the pass · {price}",
+      "season_pass_owned": "Pass active",
+      "season_pass_included": "Already included in your subscription",
+      "season_pass_confirmation": "Waiting for Stripe to confirm your pass payment.",
+      "season_pass_unconfirmed": "We could not confirm your pass payment yet. Check its status before starting a new checkout.",
+      "season_pass_check_status": "Check payment status",
+      "season_pass_processing": "Stripe is still processing your payment. Your pass will activate once payment is confirmed.",
+      "season_pass_inactive": "Your Season 2 pass is no longer active.",
+      "season_pass_payment_failed": "Checkout ended before Stripe confirmed your pass payment.",
+      "season_pass_checkout_expired": "Your previous checkout expired. Select Get the pass to try again.",
       "title": "Support TarkovTracker",
       "subtitle": "TarkovTracker is free, ad-free, and open source, and is built mostly by one developer. Your support pays for hosting and ongoing development.",
       "billing_monthly": "Monthly",
@@ -2421,6 +2434,7 @@
       "shared_player": "Shared Player",
       "shared_view": "Shared View",
       "badge_supporter": "Supporter",
+      "badge_christmas_2026": "Christmas 2026 Supporter",
       "badge_active_subscriber": "Active Subscriber",
       "loading_shared_profile": "Loading shared profile...",
       "loading_data": "Loading progression metadata...",
@@ -2586,6 +2600,7 @@
       "results_count_one": "1 resource found",
       "filter_label": "Filter resources by category",
       "more_actions": "More actions",
+      "independent_moderation_notice": "TarkovTracker does not run this Discord server. Its staff enforce their own rules and may remove members who break them or disrupt the community.",
       "suggest_title": "Know a useful Tarkov resource?",
       "suggest_description": "Suggest a community tool or guide for inclusion on this page.",
       "suggest_cta": "Suggest a resource",
@@ -2597,13 +2612,15 @@
         "tarkovtracker_guides": "TarkovTracker.org Guides",
         "companion_apps": "Companion Apps",
         "data_and_apis": "Data & Developer Tools",
-        "calculators_and_reference": "Calculators & Reference"
+        "calculators_and_reference": "Calculators & Reference",
+        "community": "Community & LFG"
       },
       "category_badges": {
         "tarkovtracker_guides": "Official Guide",
         "companion_apps": "Desktop App",
         "data_and_apis": "Data Platform",
-        "calculators_and_reference": "Reference"
+        "calculators_and_reference": "Reference",
+        "community": "Discord Community"
       },
       "actions": {
         "setup_guide": "Setup guide",
@@ -2613,9 +2630,11 @@
         "open_tool": "Open tool",
         "download_release": "Download latest release",
         "open_chart": "Open chart",
+        "open_plate_rankings": "Compare plates",
         "open_planner": "Open planner",
         "open_imports": "Open Imports",
-        "create_api_token": "Create API token"
+        "create_api_token": "Create API token",
+        "join_discord": "Join Discord"
       },
       "back_to_hub": "Back to Resources",
       "browse_category": "Browse {category}",
@@ -2673,6 +2692,10 @@
           "name": "Tarkov Changes",
           "description": "Review item, quest, and gameplay changes between Tarkov updates."
         },
+        "armor_plates": {
+          "name": "Armor Plates",
+          "description": "Rank removable plates by armor class, repair loss, durability, weight, and movement penalties."
+        },
         "ammo": {
           "name": "Ammo chart",
           "description": "Compare damage, penetration and trader prices by caliber."
@@ -2680,6 +2703,10 @@
         "seasonal_modifiers": {
           "name": "Seasonal Modifiers",
           "description": "Plan your Season 2 (UNTAR Control) perks and drawbacks while tracking your point budget."
+        },
+        "tarkov_team_finder": {
+          "name": "Tarkov Team Finder",
+          "description": "An unofficial Escape from Tarkov Discord for finding teammates and coordinating raids. A Discord account is required; some extra channels are paid."
         }
       },
       "guides": {
@@ -2809,6 +2836,54 @@
       "perk_summary": "Protection from routine inactivity deletion under the account-retention rules in Section 7.3, including one-time contributors and previous subscribers",
       "liability": "Any exclusion or limitation of liability for data loss or privacy-related incidents applies only to the extent permitted by applicable law. Nothing in this Policy excludes or limits rights or remedies that cannot lawfully be excluded or limited.",
       "liability_label": "Limits permitted by law:"
+    },
+    "armor_plates": {
+      "title": "Armor Plate Tier List",
+      "subtitle": "Compare removable plates in classes 1–6. Change the ranking to see what protects best within a class, moves easiest, or loses the least durability when repaired.",
+      "method_title": "How the rankings work",
+      "repair_note": "Repair columns show each material’s base maximum-durability loss range for kits and trader repairs. Lower is better; rankings use the midpoint. These are not guaranteed points lost on a specific repair.",
+      "protection_note": "Adjusted HP divides listed durability by material destructibility. Use it to compare wear resistance within the same class and position, not as a count of hits stopped or a replacement for armor class.",
+      "coverage_note": "Positions show where a plate may fit, not simultaneous coverage. Choose a carrier to see its compatible slots. The carrier’s built-in armor and exact hitbox coverage are separate. Movement, turn and ergonomics are listed per plate, before the rest of your kit. Scroll the table for every stat.",
+      "source": "Tarkov.dev catalog and material data",
+      "loading": "Loading armor plates…",
+      "error": "The armor plate catalog could not be loaded.",
+      "class_filter": "Armor class",
+      "all_classes": "All classes",
+      "class_name": "Class {value}",
+      "carrier_filter": "Carrier",
+      "all_carriers": "Any carrier",
+      "position_filter": "Plate position",
+      "all_positions": "All positions",
+      "sort": "Rank within class by",
+      "order": "Order",
+      "best_first": "Best first",
+      "best_stat": "Best among matching plates in this class",
+      "best_stat_legend": "Bold shows the best value among matching plates in each class, including ties. For movement, turn speed, and ergonomics, bold marks the smallest penalty or largest bonus.",
+      "worst_first": "Worst first",
+      "results": "No matching plates | One matching plate | {count} matching plates",
+      "empty": "No removable plates match this class and position.",
+      "plate": "Plate and material",
+      "placement": "Positions",
+      "front": "Front",
+      "back": "Back",
+      "side": "Side",
+      "unknown": "—",
+      "effective": "Adjusted HP",
+      "kit": "Kit repair loss",
+      "trader": "Trader repair loss",
+      "weight": "Weight (kg)",
+      "durability": "Listed HP",
+      "movement": "Move speed",
+      "turn": "Turn speed",
+      "ergonomics": "Ergonomics",
+      "aluminium": "Aluminum",
+      "aramid": "Aramid",
+      "steel": "Armor steel",
+      "ceramic": "Ceramic",
+      "combined": "Combined materials",
+      "glass": "Glass",
+      "titanium": "Titanium",
+      "uhmwpe": "UHMWPE"
     },
     "ammo": {
       "title": "Ammo chart",
@@ -4167,6 +4242,10 @@
       "not_found": {
         "title": "Page Not Found",
         "description": "The requested TarkovTracker page could not be found."
+      },
+      "armor_plates": {
+        "title": "Tarkov Armor Plate Tier List · TarkovTracker.org",
+        "description": "Compare Tarkov armor plates by class, repair loss, durability, position, weight, and mobility."
       },
       "ammo": {
         "title": "Ammo chart",

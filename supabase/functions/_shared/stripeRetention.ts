@@ -383,28 +383,17 @@ async function stripeCheckoutInvoicePaymentCount(
   if (latest?.id !== session.id) return null;
   return await stripeInvoicePaymentCount(latest.invoice, lookup);
 }
-/** A grant concurrent with durable chargeback denial must finish by removing the roles. */
-export async function withFreshStripeRoleGrant(
-  lookup: () => Promise<{
-    supporter_disqualified_at?: unknown;
-    has_ever_supported?: unknown;
-  } | null>,
-  grant: () => Promise<void>,
-  revoke: () => Promise<void>
+/** Compensate for a Discord write that finished after a concurrent entitlement change. */
+export async function syncFreshStripeRoles(
+  lookup: () => Promise<string | null>,
+  apply: (tier: string | null) => Promise<void>
 ): Promise<void> {
-  if (isStripeRoleGrantDenied(await lookup())) {
-    await revoke();
-    return;
+  let tier = await lookup();
+  for (let attempt = 0; attempt < 3; attempt++) {
+    await apply(tier);
+    const latest = await lookup();
+    if (latest === tier) return;
+    tier = latest;
   }
-  await grant();
-  if (isStripeRoleGrantDenied(await lookup())) await revoke();
-}
-function isStripeRoleGrantDenied(
-  supporter: { supporter_disqualified_at?: unknown; has_ever_supported?: unknown } | null
-): boolean {
-  return (
-    supporter === null ||
-    supporter.has_ever_supported === false ||
-    isSupporterDisqualified(supporter)
-  );
+  throw new Error('Stripe Discord entitlement changed during reconciliation');
 }

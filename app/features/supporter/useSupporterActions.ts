@@ -26,7 +26,12 @@ export function useSupporterAuth() {
 /** Shared Stripe Checkout and Customer Portal redirects with one loading and error state. */
 export function useSupporterActions() {
   const { t } = useI18n({ useScope: 'global' });
-  const { createCheckout, openBillingPortal, error: requestError } = useSupporter();
+  const {
+    createCheckout,
+    createSeasonPassCheckout,
+    openBillingPortal,
+    error: requestError,
+  } = useSupporter();
   const pendingAction = ref<SupporterAction | null>(null);
   const actionError = ref<{ title: string; description: string } | null>(null);
   const describeFailure = (action: SupporterAction, err?: unknown) => {
@@ -56,6 +61,7 @@ export function useSupporterActions() {
     pendingAction: readonly(pendingAction),
     actionError,
     startCheckout: (params: CheckoutParams) => redirect('checkout', () => createCheckout(params)),
+    startSeasonPassCheckout: () => redirect('checkout', createSeasonPassCheckout),
     openPortal: () => redirect('portal', () => openBillingPortal(window.location.href)),
   };
 }

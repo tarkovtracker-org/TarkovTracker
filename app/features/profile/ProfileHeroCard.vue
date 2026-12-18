@@ -52,7 +52,7 @@
             <UBadge v-if="prestigeLevel > 0" variant="soft" size="sm" :class="accentStyle.chip">
               {{ t('page.profile.prestige_badge', { count: formatNumber(prestigeLevel) }) }}
             </UBadge>
-            <ProfileSupporterBadge :badge="supporterBadge" />
+            <ProfileSupporterBadge :badge="supporterBadge" :holiday="holidayBadge" />
             <UBadge v-if="editionLabel" color="neutral" variant="outline" size="sm">
               {{ editionLabel }}
             </UBadge>
@@ -129,6 +129,7 @@
     prestigeLevel: number;
     editionLabel: string | null;
     supporterBadge: SupporterBadge | null;
+    holidayBadge?: boolean;
     selectedMode: GameMode;
     modeLabel: string;
     modeIcon: string;

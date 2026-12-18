@@ -220,6 +220,8 @@ builds. This is a Vite build-time variable, not Nuxt runtime configuration.
 | `STRIPE_PRICE_CHAD_MONTHLY`                     | Stripe price ID for Chad monthly plan                           | Yes (prod) |
 | `STRIPE_PRICE_CHAD_6MONTH`                      | Stripe price ID for Chad 6-month plan                           | Yes (prod) |
 | `STRIPE_PRICE_CHAD_YEARLY`                      | Stripe price ID for Chad yearly plan                            | Yes (prod) |
+| `NUXT_STRIPE_SEASON_PASS_PRICE`                 | Server-only Stripe Price ID for the one-time Season 2 pass      | With flag  |
+| `NUXT_PUBLIC_SEASON_PASS_ENABLED`               | Enables pass sales; defaults to false and requires a Price ID   | No         |
 | `NUXT_ACCOUNT_IP_HASH_SECRET`                   | HMAC secret for account-level IP audit records                  | Yes (prod) |
 | `NUXT_TARKOV_DEV_PROFILE_CACHE_TTL_MS`          | Tarkov.dev profile shared-cache TTL in milliseconds             | No         |
 | `NUXT_TARKOV_DEV_PROFILE_RATE_LIMIT_PER_MINUTE` | Per-IP profile-import requests per minute                       | No         |
@@ -275,8 +277,8 @@ canonical application URL used by `admin-cache-purge`; it has no alias fallback.
 `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` are shared canonical names used by both Nuxt and
 Edge Functions. `DISCORD_BOT_TOKEN`, `DISCORD_GUILD_ID`, `DISCORD_SUPPORTER_ROLE_ID`,
 `DISCORD_LINKED_ROLE_ID`, `CLOUDFLARE_ZONE_ID`, and `CLOUDFLARE_API_TOKEN` are Edge-only.
-`DISCORD_SCAV_ROLE_ID`, `DISCORD_TIMMY_ROLE_ID`, and `DISCORD_CHAD_ROLE_ID` are optional
-Edge-only tier roles for supporter sync (role sync skips the tier role when one is unset). See
+`DISCORD_SCAV_ROLE_ID`, `DISCORD_TIMMY_ROLE_ID`, and `DISCORD_CHAD_ROLE_ID` are required by
+`season-pass-discord-reconcile`. Other supporter sync paths skip unset tier roles. See
 `supabase/functions/.env.example`.
 
 **Cloudflare Workers** (TarkovTracker-API, set via `wrangler secret put` in that checkout):

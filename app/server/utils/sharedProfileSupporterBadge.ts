@@ -1,6 +1,7 @@
 import { createLogger } from '@/server/utils/logger';
 import { normalizeProfileSupporterBadge, type ProfileSupporterBadge } from '@/utils/profile';
 import type { GameMode } from '@/utils/constants';
+type BadgeResult = { supporterBadge: ProfileSupporterBadge; christmas2026?: true };
 const logger = createLogger('SharedProfileSupporterBadge');
 type RestFetch = (path: string, timeoutMs?: number) => Promise<Response>;
 export const loadSharedProfileSupporterBadge = async (
@@ -8,11 +9,11 @@ export const loadSharedProfileSupporterBadge = async (
   userId: string,
   mode: GameMode,
   seasonNumber: number
-): Promise<ProfileSupporterBadge | null> => {
+): Promise<BadgeResult | null> => {
   try {
     // Consent, Streamer Mode, and mode visibility are checked on every request, even on cache hits.
     const response = await restFetch(
-      `shared_profile_supporter_badges?select=badge&user_id=eq.${userId}&game_mode=eq.${mode}&season_number=eq.${seasonNumber}&limit=1`,
+      `shared_profile_supporter_badges?select=badge,christmas_2026&user_id=eq.${userId}&game_mode=eq.${mode}&season_number=eq.${seasonNumber}&limit=1`,
       1000
     );
     if (!response.ok) {
@@ -23,7 +24,11 @@ export const loadSharedProfileSupporterBadge = async (
     }
     const rows = (await response.json()) as unknown;
     if (!Array.isArray(rows)) throw new TypeError('Unexpected supporter badge response');
-    return normalizeProfileSupporterBadge(rows[0]?.badge);
+    const supporterBadge = normalizeProfileSupporterBadge(rows[0]?.badge);
+    if (!supporterBadge) return null;
+    return rows[0].christmas_2026 === true
+      ? { supporterBadge, christmas2026: true }
+      : { supporterBadge };
   } catch (error) {
     logger.warn('Supporter badge lookup failed', {
       error: error instanceof Error ? error.name : 'unknown',
@@ -34,5 +39,5 @@ export const loadSharedProfileSupporterBadge = async (
 };
 export const withSharedProfileSupporterBadge = <T extends object>(
   payload: T,
-  badge: ProfileSupporterBadge | null
-) => (badge ? { ...payload, supporterBadge: badge } : payload);
+  badge: BadgeResult | null
+) => (badge ? { ...payload, ...badge } : payload);

@@ -16,6 +16,7 @@
         :prestige-level="modeData.prestigeLevel ?? 0"
         :edition-label="editionLabel"
         :supporter-badge="profileSupporterBadge"
+        :holiday-badge="showHolidayBadge"
         :selected-mode="selectedMode"
         :mode-label="modeLabel"
         :mode-icon="modeTheme.icon"
@@ -245,6 +246,7 @@
     profilePublic?: boolean;
     publicModes?: GameMode[];
     supporterBadge?: unknown;
+    christmas2026?: boolean;
     visibility: 'owner' | 'public';
   }
   interface ModeTheme {
@@ -284,7 +286,12 @@
   const tarkovStore = useTarkovStore();
   const { copyToClipboard } = useCopyToClipboard();
   const { $supabase } = useNuxtApp();
-  const { supporter, isActiveSubscriber, loadedUserId: loadedSupporterUserId } = useSupporter();
+  const {
+    hasHolidayBadge,
+    supporter,
+    isActiveSubscriber,
+    loadedUserId: loadedSupporterUserId,
+  } = useSupporter();
   const formatNumber = useLocaleNumberFormatter();
   const customizeOpen = ref(false);
   const shareModalOpen = ref(false);
@@ -435,6 +442,7 @@
   const sharedProfileEdition = ref<number | null>(null);
   const sharedProfileData = ref<UserProgressData | null>(null);
   const sharedSupporterBadge = ref<SupporterBadge | null>(null);
+  const sharedHoliday = ref(false);
   let sharedProfileRequestId = 0;
   const getAuthHeader = async (profileId: string): Promise<string | null> => {
     if (profileId.startsWith('@')) return null;
@@ -460,6 +468,7 @@
     sharedProfileError.value = null;
     sharedProfileData.value = null;
     sharedSupporterBadge.value = null;
+    sharedHoliday.value = false;
     sharedProfileEdition.value = null;
   };
   const startSharedProfileRequest = () => {
@@ -474,6 +483,7 @@
     sharedPublicModes.value = response.publicModes;
     sharedProfileData.value = normalizeSharedProgressData(response.data, DEFAULT_PROGRESS_DATA);
     sharedSupporterBadge.value = normalizeProfileSupporterBadge(response.supporterBadge);
+    sharedHoliday.value = response.christmas2026 === true;
     sharedProfilePublic.value = response.visibility === 'public' || response.profilePublic === true;
     if (mode === 'default') selectedMode.value = response.mode;
     sharedProfileEdition.value =
@@ -566,6 +576,11 @@
     }
     return getOwnProfileSupporterBadge(supporter.value, isActiveSubscriber.value);
   });
+  const showHolidayBadge = computed(() =>
+    isViewingSharedProfile.value
+      ? sharedHoliday.value
+      : !preferencesStore.getStreamerMode && !!hasHolidayBadge?.value
+  );
   const canRenderProfileContent = computed(() => {
     if (!isViewingSharedProfile.value) return true;
     if (sharedProfileLoading.value || sharedProfileError.value) return false;
