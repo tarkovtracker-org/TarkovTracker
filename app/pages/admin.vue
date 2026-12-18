@@ -69,6 +69,29 @@
         <AdminTwitchConfigCard />
         <AdminCacheCard />
         <AdminAuditLog />
+        <GenericCard
+          icon="i-mdi-open-in-new"
+          icon-color="primary"
+          :fill-height="false"
+          :title="t('admin.local_weapon_builder_title')"
+          title-classes="text-lg font-semibold"
+        >
+          <template #content>
+            <div class="space-y-3 px-4 py-4">
+              <p class="text-surface-400 text-sm">
+                {{ t('admin.local_weapon_builder_description') }}
+              </p>
+              <a
+                href="http://127.0.0.1:5173/"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="text-primary-400 hover:text-primary-300 focus-visible:outline-primary-400 inline-block rounded-sm py-2 text-sm font-medium underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2"
+              >
+                {{ t('admin.open_local_weapon_builder') }}
+              </a>
+            </div>
+          </template>
+        </GenericCard>
       </div>
     </div>
   </div>
