@@ -21,6 +21,14 @@ Some domains share the catalog and progress owners below. A dash means no dedica
 | Streamer Tools          | —                                                                                                                                                                 | [`overlayView.ts`](../app/features/streamer-tools/overlayView.ts)                                                                                                                       | [`features/streamer-tools/composables/`](../app/features/streamer-tools/composables/)                                                                  | [`features/streamer-tools/`](../app/features/streamer-tools/)                                                                | [`kappa.get.ts`](../app/server/api/streamer/[userId]/[mode]/kappa.get.ts)                                                                                                                                                 |
 | Admin                   | [`useSystemStore.ts`](../app/stores/useSystemStore.ts)                                                                                                            | [`adminErrors.ts`](../app/utils/adminErrors.ts)                                                                                                                                         | —                                                                                                                                                      | [`features/admin/`](../app/features/admin/), [`admin.vue`](../app/pages/admin.vue)                                           | [`server/api/admin/`](../app/server/api/admin/)                                                                                                                                                                           |
 
+## Admin local tools
+
+The [admin panel](../app/pages/admin.vue) offers a click-only launcher for the local Tarkov Weapon
+Builder. Start the builder server on the same computer first. The launcher opens the fixed
+loopback URL in a new tab without a referrer; TarkovTracker does not host, embed, or proxy the
+builder and never receives its files. The existing admin guard protects the launcher, not the
+separate loopback server.
+
 ## Other feature entry points
 
 | Feature            | Implementation                                            | Start here                                                                                                                           |
