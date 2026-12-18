@@ -4,7 +4,11 @@ import {
   compatibleArmorPlates,
   withCatalogPlatePositions,
 } from '@/features/resources/armorPlateFit';
-import { armorPlates, sortArmorPlates } from '@/features/resources/armorPlates';
+import {
+  armorPlates,
+  isCurrentArmorCatalog,
+  sortArmorPlates,
+} from '@/features/resources/armorPlates';
 import type { TarkovItem } from '@/types/tarkov';
 const plate = (
   id: string,
@@ -27,6 +31,15 @@ const plate = (
   },
 });
 describe('armor plate tiers', () => {
+  it('does not show a previous full catalog when new language or mode data cannot load', () => {
+    const loaded = { itemsFullLoaded: true, itemsLanguage: 'en', itemsGameMode: 'regular' };
+    expect(isCurrentArmorCatalog(loaded, 'en', 'regular')).toBe(true);
+    expect(isCurrentArmorCatalog(loaded, 'de', 'regular')).toBe(false);
+    expect(isCurrentArmorCatalog(loaded, 'en', 'pve')).toBe(false);
+    expect(isCurrentArmorCatalog({ ...loaded, itemsFullLoaded: false }, 'en', 'regular')).toBe(
+      false
+    );
+  });
   it('takes the game class, not a product name, and excludes fixed inserts', () => {
     const replica = plate('Tac-Kek Level III+', 'UHMWPE', { class: 1 });
     const insert = { ...plate('Built-in', 'Aramid', { class: 2 }), types: ['wearable'] };

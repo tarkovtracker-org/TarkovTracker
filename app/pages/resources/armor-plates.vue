@@ -120,6 +120,7 @@
   import {
     armorPlates,
     ARMOR_CLASSES,
+    isCurrentArmorCatalog,
     PLATE_POSITIONS,
     PLATE_SORTS,
     sortArmorPlates,
@@ -177,7 +178,10 @@
   async function fetchCatalog(force: boolean) {
     try {
       await metadata.fetchItemsFullData(force);
-      return metadata.itemsFullLoaded && catalog.value.length > 0;
+      return (
+        isCurrentArmorCatalog(metadata, metadata.languageCode, mode.value) &&
+        catalog.value.length > 0
+      );
     } catch {
       return false;
     }

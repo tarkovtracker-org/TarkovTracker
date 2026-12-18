@@ -85,6 +85,14 @@ function toArmorPlate(item: PlateItem): ArmorPlate | undefined {
 export function armorPlates(items: readonly TarkovItem[]): ArmorPlate[] {
   return items.map(toArmorPlate).filter((plate): plate is ArmorPlate => plate !== undefined);
 }
+interface ArmorCatalogScope {
+  itemsFullLoaded: boolean;
+  itemsLanguage: string | null;
+  itemsGameMode: string | null;
+}
+export function isCurrentArmorCatalog(scope: ArmorCatalogScope, language: string, mode: string) {
+  return scope.itemsFullLoaded && scope.itemsLanguage === language && scope.itemsGameMode === mode;
+}
 export const PLATE_SORTS = [
   'effective',
   'kit',
