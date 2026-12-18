@@ -40,7 +40,8 @@ HTTPS artifact for the corresponding catalog or legacy routes.
 
 Coding standards are documented in [`../AGENTS.md`](../AGENTS.md) (Commands,
 Validation, Invariants sections). That file is the canonical
-source — do not duplicate its rules here. Key reminders for new contributors:
+source — do not duplicate its rules here. See [module conventions](module-conventions.md) for
+where to put new code. Key reminders for new contributors:
 
 - `<script setup lang="ts">` with TypeScript strict
 - Tailwind v4 only — no `<style>` blocks, SCSS, or scoped CSS
