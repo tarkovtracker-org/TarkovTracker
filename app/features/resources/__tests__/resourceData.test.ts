@@ -57,6 +57,15 @@ const expectedGuideKeys = (
   return keys;
 };
 describe('resourceData locale parity', () => {
+  it('links to first-party armor plate rankings from Resources', () => {
+    const resource = RESOURCES.find(({ slug }) => slug === 'armor_plates');
+    expect(resource).toBeDefined();
+    expect(getPrimaryAction(resource!)).toMatchObject({
+      href: '/resources/armor-plates',
+      kind: 'internal',
+      external: false,
+    });
+  });
   it('defines at least one resource', () => {
     expect(RESOURCES.length).toBeGreaterThan(0);
   });

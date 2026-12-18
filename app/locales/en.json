@@ -2570,6 +2570,7 @@
         "open_tool": "Open tool",
         "download_release": "Download latest release",
         "open_chart": "Open chart",
+        "open_plate_rankings": "Compare plates",
         "open_planner": "Open planner",
         "open_imports": "Open Imports",
         "create_api_token": "Create API token",
@@ -2630,6 +2631,10 @@
         "tarkovchanges": {
           "name": "Tarkov Changes",
           "description": "Review item, quest, and gameplay changes between Tarkov updates."
+        },
+        "armor_plates": {
+          "name": "Armor Plates",
+          "description": "Rank removable plates by armor class, repair loss, durability, weight, and movement penalties."
         },
         "ammo": {
           "name": "Ammo chart",
@@ -2771,6 +2776,54 @@
       "perk_summary": "Protection from routine inactivity deletion under the account-retention rules in Section 7.3, including one-time contributors and previous subscribers",
       "liability": "Any exclusion or limitation of liability for data loss or privacy-related incidents applies only to the extent permitted by applicable law. Nothing in this Policy excludes or limits rights or remedies that cannot lawfully be excluded or limited.",
       "liability_label": "Limits permitted by law:"
+    },
+    "armor_plates": {
+      "title": "Armor Plate Tier List",
+      "subtitle": "Compare removable plates in classes 1–6. Change the ranking to see what protects best within a class, moves easiest, or loses the least durability when repaired.",
+      "method_title": "How the rankings work",
+      "repair_note": "Repair columns show each material’s base maximum-durability loss range for kits and trader repairs. Lower is better; rankings use the midpoint. These are not guaranteed points lost on a specific repair.",
+      "protection_note": "Adjusted HP divides listed durability by material destructibility. Use it to compare wear resistance within the same class and position, not as a count of hits stopped or a replacement for armor class.",
+      "coverage_note": "Positions show where a plate may fit, not simultaneous coverage. Choose a carrier to see its compatible slots. The carrier’s built-in armor and exact hitbox coverage are separate. Movement, turn and ergonomics are listed per plate, before the rest of your kit. Scroll the table for every stat.",
+      "source": "Tarkov.dev catalog and material data",
+      "loading": "Loading armor plates…",
+      "error": "The armor plate catalog could not be loaded.",
+      "class_filter": "Armor class",
+      "all_classes": "All classes",
+      "class_name": "Class {value}",
+      "carrier_filter": "Carrier",
+      "all_carriers": "Any carrier",
+      "position_filter": "Plate position",
+      "all_positions": "All positions",
+      "sort": "Rank within class by",
+      "order": "Order",
+      "best_first": "Best first",
+      "best_stat": "Best among matching plates in this class",
+      "best_stat_legend": "Bold shows the best value among matching plates in each class, including ties. For movement, turn speed, and ergonomics, bold marks the smallest penalty or largest bonus.",
+      "worst_first": "Worst first",
+      "results": "No matching plates | One matching plate | {count} matching plates",
+      "empty": "No removable plates match this class and position.",
+      "plate": "Plate and material",
+      "placement": "Positions",
+      "front": "Front",
+      "back": "Back",
+      "side": "Side",
+      "unknown": "—",
+      "effective": "Adjusted HP",
+      "kit": "Kit repair loss",
+      "trader": "Trader repair loss",
+      "weight": "Weight (kg)",
+      "durability": "Listed HP",
+      "movement": "Move speed",
+      "turn": "Turn speed",
+      "ergonomics": "Ergonomics",
+      "aluminium": "Aluminum",
+      "aramid": "Aramid",
+      "steel": "Armor steel",
+      "ceramic": "Ceramic",
+      "combined": "Combined materials",
+      "glass": "Glass",
+      "titanium": "Titanium",
+      "uhmwpe": "UHMWPE"
     },
     "ammo": {
       "title": "Ammo chart",
@@ -4129,6 +4182,10 @@
       "not_found": {
         "title": "Page Not Found",
         "description": "The requested TarkovTracker page could not be found."
+      },
+      "armor_plates": {
+        "title": "Tarkov Armor Plate Tier List · TarkovTracker.org",
+        "description": "Compare Tarkov armor plates by class, repair loss, durability, position, weight, and mobility."
       },
       "ammo": {
         "title": "Ammo chart",

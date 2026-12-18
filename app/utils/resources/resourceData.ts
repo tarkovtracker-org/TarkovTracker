@@ -5,7 +5,8 @@ export type ResourceCategory =
   | 'data_and_apis'
   | 'calculators_and_reference'
   | 'community';
-type ResourcePrimaryAction = 'guide' | 'website' | 'api' | 'planner' | 'ammo' | 'discord';
+type ResourcePrimaryAction =
+  'guide' | 'website' | 'api' | 'planner' | 'ammo' | 'armor_plates' | 'discord';
 interface ResourceLink {
   type: ResourceLinkType;
   url: string;
@@ -146,6 +147,16 @@ export const RESOURCES: Resource[] = [
       'loyalty',
       'unlocks',
     ],
+    links: [],
+  },
+  {
+    slug: 'armor_plates',
+    logo: null,
+    icon: 'i-mdi-shield-outline',
+    category: 'calculators_and_reference',
+    hasGuide: false,
+    primaryAction: 'armor_plates',
+    keywords: ['armor', 'armour', 'plate', 'ceramic', 'repair', 'mobility', 'durability', 'gac'],
     links: [],
   },
   {
@@ -371,6 +382,26 @@ const guideAction = (resource: Resource, useSetupLabel = true): ResourceAction =
     external: false,
   };
 };
+const INTERNAL_RESOURCE_ACTIONS: Partial<Record<ResourcePrimaryAction, ResourceAction>> = {
+  ammo: internalAction(
+    '/resources/ammo',
+    'page.resources.actions.open_chart',
+    'Open chart',
+    'i-mdi-chart-scatter-plot'
+  ),
+  armor_plates: internalAction(
+    '/resources/armor-plates',
+    'page.resources.actions.open_plate_rankings',
+    'Compare plates',
+    'i-mdi-shield-outline'
+  ),
+  planner: internalAction(
+    '/resources/seasonal-modifiers',
+    'page.resources.actions.open_planner',
+    'Open planner',
+    'i-mdi-calculator-variant-outline'
+  ),
+};
 export const getPrimaryAction = (resource: Resource): ResourceAction | null => {
   if (resource.primaryAction === 'discord') {
     const invite = resource.links.find((link) => link.type === 'discord');
@@ -382,22 +413,8 @@ export const getPrimaryAction = (resource: Resource): ResourceAction | null => {
       LINK_ICONS.discord
     );
   }
-  if (resource.primaryAction === 'ammo') {
-    return internalAction(
-      '/resources/ammo',
-      'page.resources.actions.open_chart',
-      'Open chart',
-      'i-mdi-chart-scatter-plot'
-    );
-  }
-  if (resource.primaryAction === 'planner') {
-    return internalAction(
-      '/resources/seasonal-modifiers',
-      'page.resources.actions.open_planner',
-      'Open planner',
-      'i-mdi-calculator-variant-outline'
-    );
-  }
+  const tool = INTERNAL_RESOURCE_ACTIONS[resource.primaryAction];
+  if (tool) return tool;
   if (resource.primaryAction === 'guide' && resource.hasGuide) {
     return guideAction(resource);
   }

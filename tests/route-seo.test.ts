@@ -54,6 +54,14 @@ describe('route SEO registry', () => {
       CLIENT_DOCUMENT_ROUTES.length
     );
   });
+  it('registers the client-rendered armor plate tool with unique metadata', () => {
+    expect(CLIENT_DOCUMENT_ROUTES).toContain('/resources/armor-plates');
+    expect(resolveRouteSeo('/resources/armor-plates')).toMatchObject({
+      title: 'Tarkov Armor Plate Tier List · TarkovTracker.org',
+      canonical: `${SEO_ORIGIN}/resources/armor-plates`,
+      indexable: false,
+    });
+  });
   it('serves the provisional planner as a noindex client document', () => {
     const route = '/resources/seasonal-modifiers';
     expect(CLIENT_DOCUMENT_ROUTES).toContain(route);
