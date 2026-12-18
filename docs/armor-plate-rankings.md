@@ -16,7 +16,8 @@ Classes 1–6 are shown even when a class has no plates. The product name is not
   armor class and position; the proxy does not model rounds stopped, penetration, or blunt damage.
 - Repair rankings use the midpoint of the material's base range; both endpoints are displayed.
   Kit and trader maximum-durability loss ranges are independent, and they do not predict actual points lost in a repair.
-  Missing values sort last in either direction. Rows remain grouped by armor class.
+  Missing values sort last in either direction. Rows remain grouped by armor class. Each stat
+  bolds the best matching value and ties in that class, independent of the sort direction.
 
 The catalog projection does not include the armor material table. When material coefficients change,
 refresh the small lookup in `app/features/resources/armorPlates.ts` from

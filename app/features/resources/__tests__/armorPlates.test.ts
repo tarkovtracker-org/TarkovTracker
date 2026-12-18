@@ -6,6 +6,8 @@ import {
 } from '@/features/resources/armorPlateFit';
 import {
   armorPlates,
+  bestArmorPlateValues,
+  hasBestArmorPlateValue,
   isCurrentArmorCatalog,
   sortArmorPlates,
 } from '@/features/resources/armorPlates';

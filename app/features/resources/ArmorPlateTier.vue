@@ -9,7 +9,7 @@
     <p v-if="!plates.length" class="text-surface-400 text-sm">{{ t('page.armor_plates.empty') }}</p>
     <div
       v-else
-      class="focus-visible:outline-primary-400 max-w-full overflow-x-auto"
+      class="focus-visible:outline-primary-400 relative max-w-full overflow-x-auto"
       role="region"
       :aria-labelledby="heading"
       tabindex="0"
