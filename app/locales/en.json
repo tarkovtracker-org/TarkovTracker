@@ -2797,6 +2797,8 @@
       "sort": "Rank within class by",
       "order": "Order",
       "best_first": "Best first",
+      "best_stat": "Best among matching plates in this class",
+      "best_stat_legend": "Bold shows the best value among matching plates in each class, including ties. For movement, turn speed, and ergonomics, bold marks the smallest penalty or largest bonus.",
       "worst_first": "Worst first",
       "results": "No matching plates | One matching plate | {count} matching plates",
       "empty": "No removable plates match this class and position.",

@@ -51,7 +51,11 @@
               class="px-3 py-2 whitespace-nowrap"
               :class="{ 'text-primary-300': key === metric }"
             >
-              {{ cell(plate, key) }}
+              <strong v-if="hasBestArmorPlateValue(plate, key, best)" class="font-bold">
+                {{ cell(plate, key) }}
+                <span class="sr-only">{{ t('page.armor_plates.best_stat') }}</span>
+              </strong>
+              <span v-else>{{ cell(plate, key) }}</span>
             </td>
           </tr>
         </tbody>
@@ -65,7 +69,12 @@
     materialLabels,
     positionLabels,
   } from '@/features/resources/armorPlateLabels';
-  import { PLATE_SORTS, plateSortAscending } from '@/features/resources/armorPlates';
+  import {
+    bestArmorPlateValues,
+    hasBestArmorPlateValue,
+    PLATE_SORTS,
+    plateSortAscending,
+  } from '@/features/resources/armorPlates';
   import { buildItemPageUrl } from '@/utils/tarkovUrls';
   import type { ArmorClass, ArmorPlate, PlateSort } from '@/features/resources/armorPlates';
   const props = defineProps<{
@@ -76,6 +85,7 @@
   }>();
   const { t, locale } = useI18n({ useScope: 'global' });
   const heading = useId();
+  const best = computed(() => bestArmorPlateValues(props.plates));
   const columns = computed(() => [
     props.metric,
     ...PLATE_SORTS.filter((key) => key !== props.metric),

@@ -132,3 +132,21 @@ export function sortArmorPlates(
       (a.id < b.id ? -1 : Number(a.id !== b.id))
   );
 }
+function bestMetricValue(plates: readonly ArmorPlate[], metric: PlateSort) {
+  const direction = plateSortAscending(metric) ? 1 : -1;
+  return plates.reduce<number | undefined>((best, plate) => {
+    const value = sortValue(plate, metric);
+    return compareStats(value, best, direction) < 0 ? value : best;
+  }, undefined);
+}
+export function bestArmorPlateValues(plates: readonly ArmorPlate[]) {
+  return new Map(PLATE_SORTS.map((metric) => [metric, bestMetricValue(plates, metric)]));
+}
+export function hasBestArmorPlateValue(
+  plate: ArmorPlate,
+  metric: PlateSort,
+  best: ReadonlyMap<PlateSort, number | undefined>
+) {
+  const value = sortValue(plate, metric);
+  return value !== undefined && value === best.get(metric);
+}

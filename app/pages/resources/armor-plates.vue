@@ -98,6 +98,9 @@
       <p class="text-surface-400 text-sm" role="status">
         {{ t('page.armor_plates.results', { count: rows.length }, rows.length) }}
       </p>
+      <p v-if="rows.length" class="text-surface-400 text-sm">
+        {{ t('page.armor_plates.best_stat_legend') }}
+      </p>
       <ArmorPlateTier
         v-for="group in groups"
         :key="group.armorClass"

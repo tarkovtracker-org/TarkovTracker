@@ -111,6 +111,31 @@ describe('armor plate tiers', () => {
     expect(rows[0]?.positions).toEqual([]);
     expect(withCatalogPlatePositions(rows, items)[0]?.positions).toEqual(['front', 'back']);
   });
+  it('highlights the lightest plate, the least slowdown, and all ties independently of sort order', () => {
+    const rows = armorPlates([
+      { ...plate('Slow', 'Ceramic', { speedPenalty: -0.03, durability: 60 }), weight: 3 },
+      { ...plate('Fast', 'UHMWPE', { speedPenalty: -0.01 }), weight: 1 },
+      { ...plate('Tied', 'ArmoredSteel', { speedPenalty: -0.01 }), weight: 2 },
+      plate('Unknown', 'unknown', { speedPenalty: null, turnPenalty: null }),
+    ]);
+    const reversed = sortArmorPlates(rows, 'movement', true, 'en');
+    const best = bestArmorPlateValues(reversed);
+    const winners = (metric: Parameters<typeof hasBestArmorPlateValue>[1]) =>
+      reversed.filter((row) => hasBestArmorPlateValue(row, metric, best)).map((row) => row.id);
+    expect(winners('movement')).toEqual(['Fast', 'Tied']);
+    expect(winners('durability')).toEqual(['Slow']);
+    expect(winners('kit')).toEqual(['Fast', 'Tied']);
+    expect(winners('weight')).toEqual(['Fast', 'Unknown']);
+    expect(winners('turn')).not.toContain('Unknown');
+  });
+  it('recomputes winners from the provided filtered rows and leaves missing values unbolded', () => {
+    const filtered = armorPlates([
+      plate('Visible', 'Ceramic', { speedPenalty: -0.03, turnPenalty: null }),
+    ]);
+    const best = bestArmorPlateValues(filtered);
+    expect(best.get('movement')).toBe(-0.03);
+    expect(hasBestArmorPlateValue(filtered[0]!, 'turn', best)).toBe(false);
+  });
   it('sorts movement closest to zero first and puts missing data last both ways', () => {
     const rows = armorPlates([
       plate('Unknown', 'unknown', { speedPenalty: null }),
