@@ -28,9 +28,10 @@
       <section
         class="border-line bg-surface-900/60 grid gap-3 rounded-xl border p-4 sm:grid-cols-2 lg:grid-cols-5"
       >
-        <label class="flex min-w-0 flex-col gap-1 text-sm">
-          {{ t('page.armor_plates.class_filter') }}
+        <div class="flex min-w-0 flex-col gap-1 text-sm">
+          <label :for="`${filterId}-class-filter`">{{ t('page.armor_plates.class_filter') }}</label>
           <select
+            :id="`${filterId}-class-filter`"
             v-model="activeClass"
             class="border-line bg-surface-800 min-h-10 rounded-md border px-2"
           >
@@ -39,10 +40,13 @@
               {{ t('page.armor_plates.class_name', { value }) }}
             </option>
           </select>
-        </label>
-        <label class="flex min-w-0 flex-col gap-1 text-sm">
-          {{ t('page.armor_plates.carrier_filter') }}
+        </div>
+        <div class="flex min-w-0 flex-col gap-1 text-sm">
+          <label :for="`${filterId}-carrier-filter`">
+            {{ t('page.armor_plates.carrier_filter') }}
+          </label>
           <select
+            :id="`${filterId}-carrier-filter`"
             v-model="activeCarrier"
             class="border-line bg-surface-800 min-h-10 rounded-md border px-2"
           >
@@ -51,10 +55,13 @@
               {{ carrier.name }}
             </option>
           </select>
-        </label>
-        <label class="flex min-w-0 flex-col gap-1 text-sm">
-          {{ t('page.armor_plates.position_filter') }}
+        </div>
+        <div class="flex min-w-0 flex-col gap-1 text-sm">
+          <label :for="`${filterId}-position-filter`">
+            {{ t('page.armor_plates.position_filter') }}
+          </label>
           <select
+            :id="`${filterId}-position-filter`"
             v-model="activePosition"
             class="border-line bg-surface-800 min-h-10 rounded-md border px-2"
           >
@@ -63,10 +70,11 @@
               {{ t(positionLabels[position]) }}
             </option>
           </select>
-        </label>
-        <label class="flex min-w-0 flex-col gap-1 text-sm">
-          {{ t('page.armor_plates.sort') }}
+        </div>
+        <div class="flex min-w-0 flex-col gap-1 text-sm">
+          <label :for="`${filterId}-sort`">{{ t('page.armor_plates.sort') }}</label>
           <select
+            :id="`${filterId}-sort`"
             v-model="metric"
             class="border-line bg-surface-800 min-h-10 rounded-md border px-2"
           >
@@ -74,17 +82,18 @@
               {{ t(columnLabels[key]) }}
             </option>
           </select>
-        </label>
-        <label class="flex min-w-0 flex-col gap-1 text-sm">
-          {{ t('page.armor_plates.order') }}
+        </div>
+        <div class="flex min-w-0 flex-col gap-1 text-sm">
+          <label :for="`${filterId}-order`">{{ t('page.armor_plates.order') }}</label>
           <select
+            :id="`${filterId}-order`"
             v-model="reverse"
             class="border-line bg-surface-800 min-h-10 rounded-md border px-2"
           >
             <option :value="false">{{ t('page.armor_plates.best_first') }}</option>
             <option :value="true">{{ t('page.armor_plates.worst_first') }}</option>
           </select>
-        </label>
+        </div>
       </section>
       <p class="text-surface-400 text-sm" role="status">
         {{ t('page.armor_plates.results', { count: rows.length }, rows.length) }}
@@ -117,6 +126,7 @@
   definePageMeta({ layout: 'default' });
   const { t, locale } = useI18n({ useScope: 'global' });
   const metadata = useMetadataStore();
+  const filterId = useId();
   const mode = computed(() => metadata.getApiGameMode());
   const activeClass = ref<ArmorClass | 'all'>('all');
   const activeCarrier = ref('');
