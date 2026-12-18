@@ -158,18 +158,22 @@
     }))
   );
   let request = 0;
+  async function fetchCatalog(force: boolean) {
+    try {
+      await metadata.fetchItemsFullData(force);
+      return metadata.itemsFullLoaded && catalog.value.length > 0;
+    } catch {
+      return false;
+    }
+  }
   async function load(force = false) {
     const current = ++request;
     pending.value = true;
     failed.value = false;
-    try {
-      await metadata.fetchItemsFullData(force);
-      if (current === request) failed.value = !metadata.itemsFullLoaded || !catalog.value.length;
-    } catch {
-      if (current === request) failed.value = true;
-    } finally {
-      if (current === request) pending.value = false;
-    }
+    const ready = await fetchCatalog(force);
+    if (current !== request) return;
+    failed.value = !ready;
+    pending.value = false;
   }
   onMounted(() =>
     watch([mode, () => metadata.languageCode], () => void load(), { immediate: true })
