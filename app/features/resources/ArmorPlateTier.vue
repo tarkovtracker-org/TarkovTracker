@@ -14,7 +14,7 @@
       :aria-labelledby="heading"
       tabindex="0"
     >
-      <table class="w-full min-w-[58rem] border-collapse text-left text-sm tabular-nums">
+      <table class="w-full min-w-232 border-collapse text-left text-sm tabular-nums">
         <thead class="bg-surface-800/60">
           <tr>
             <th scope="col" class="px-3 py-2">{{ t('page.armor_plates.plate') }}</th>
@@ -25,7 +25,7 @@
               scope="col"
               :aria-sort="sortState(key)"
               class="px-3 py-2"
-              :class="{ 'text-primary-300': key === metric }"
+              :class="statTone(key)"
             >
               {{ t(columnLabels[key]) }}
             </th>
@@ -39,23 +39,17 @@
                 {{ t(materialLabels[plate.material]) }}
               </span>
             </th>
-            <td class="px-3 py-2">
-              {{
-                plate.positions.map((position) => t(positionLabels[position])).join(' / ') ||
-                t('page.armor_plates.unknown')
-              }}
-            </td>
+            <td class="px-3 py-2">{{ positionText(plate) }}</td>
             <td
               v-for="key in columns"
               :key="key"
               class="px-3 py-2 whitespace-nowrap"
-              :class="{ 'text-primary-300': key === metric }"
+              :class="statTone(key)"
             >
-              <strong v-if="hasBestArmorPlateValue(plate, key, best)" class="font-bold">
+              <component :is="statTag(plate, key)">
                 {{ cell(plate, key) }}
-                <span class="sr-only">{{ t('page.armor_plates.best_stat') }}</span>
-              </strong>
-              <span v-else>{{ cell(plate, key) }}</span>
+                <span class="sr-only">{{ bestStatLabel(plate, key) }}</span>
+              </component>
             </td>
           </tr>
         </tbody>
@@ -102,6 +96,18 @@
   const loss = computed(
     () => new Intl.NumberFormat(locale.value, { style: 'percent', maximumFractionDigits: 2 })
   );
+  const statTone = (key: PlateSort) => (key === props.metric ? 'text-primary-300' : undefined);
+  const winsStat = (plate: ArmorPlate, key: PlateSort) =>
+    hasBestArmorPlateValue(plate, key, best.value);
+  const statTag = (plate: ArmorPlate, key: PlateSort) => (winsStat(plate, key) ? 'strong' : 'span');
+  const bestStatLabel = (plate: ArmorPlate, key: PlateSort) =>
+    winsStat(plate, key) ? t('page.armor_plates.best_stat') : '';
+  function positionText(plate: ArmorPlate) {
+    return (
+      plate.positions.map((position) => t(positionLabels[position])).join(' / ') ||
+      t('page.armor_plates.unknown')
+    );
+  }
   function sortState(key: PlateSort) {
     if (key !== props.metric) return undefined;
     return plateSortAscending(key) !== props.reverse ? 'ascending' : 'descending';
