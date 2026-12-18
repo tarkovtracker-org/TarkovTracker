@@ -9,6 +9,7 @@ Merges follow the merge class below.
 ## Project map
 
 - [Domain map](docs/domain-map.md): owning stores, helpers, features, and server endpoints.
+- [Module conventions](docs/module-conventions.md): where code belongs and which layers it may use.
 
 - Nuxt 4 with prerendered public documents and client-rendered trackers/accounts (no server-side personalized fetching), Vue 3 Composition API, strict
   TypeScript, Pinia, Supabase, Tailwind CSS v4, Vitest, Cloudflare Pages/Workers.
