@@ -173,12 +173,13 @@ describe('profileShowcaseHelpers', () => {
       hiddenModules: ['activity'],
     });
   });
+  it('uses the game mode for legacy faction emblems', () => {
+    expect(sanitizeProfileCustomization({ avatarMode: 'faction' }).avatarMode).toBe('mode');
+  });
   it('builds honest operator summary lines across progression states', () => {
     expect(
       buildOperatorSummaryLine(
         {
-          faction: 'USEC',
-          modeLabel: 'PvP',
           completedTasks: 0,
           totalTasks: 100,
           completedKappa: 0,
@@ -190,8 +191,6 @@ describe('profileShowcaseHelpers', () => {
     expect(
       buildOperatorSummaryLine(
         {
-          faction: 'BEAR',
-          modeLabel: 'PvE',
           completedTasks: 50,
           totalTasks: 100,
           completedKappa: 20,
@@ -200,5 +199,11 @@ describe('profileShowcaseHelpers', () => {
         t
       )
     ).toContain('operator_summary_kappa_done');
+    expect(
+      buildOperatorSummaryLine(
+        { completedTasks: 5, totalTasks: 100, completedKappa: 2, totalKappa: 20 },
+        t
+      )
+    ).toBe('page.profile.operator_summary_kappa:{"completed":"2","total":"20"}');
   });
 });

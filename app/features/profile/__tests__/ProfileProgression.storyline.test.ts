@@ -268,7 +268,7 @@ const createWrapper = async (renderOverview = false) => {
           props: ['items', 'modelValue'],
           emits: ['update:model-value'],
           template:
-            '<div data-testid="tabs"><button data-testid="select-tasks-tab" @click="$emit(\'update:model-value\', 1)" /><button data-testid="select-hideout-tab" @click="$emit(\'update:model-value\', 2)" /><button data-testid="select-storyline-tab" @click="$emit(\'update:model-value\', 3)" /></div>',
+            '<div data-testid="tabs"><button data-testid="select-overview-tab" @click="$emit(\'update:model-value\', 0)" /><button data-testid="select-tasks-tab" @click="$emit(\'update:model-value\', 1)" /><button data-testid="select-hideout-tab" @click="$emit(\'update:model-value\', 2)" /><button data-testid="select-storyline-tab" @click="$emit(\'update:model-value\', 3)" /></div>',
         },
         UAlert: true,
         AppTooltip: {
@@ -319,7 +319,104 @@ describe('ProfileProgression storyline chapter toggle', () => {
     expect(nameRow?.contains(icons[0]!.element)).toBe(false);
     expect(nameRow?.contains(icons[1]!.element)).toBe(true);
     expect(icons.map((icon) => icon.text())).toEqual(['', '']);
+    expect(icons[0]?.classes()).toContain('inset-2');
+    expect(icons[0]?.get('img').attributes()).toMatchObject({
+      src: '/img/game-modes/pvp.png',
+      width: '64',
+    });
     expect(icons[1]?.attributes('aria-label')).toBe('USEC');
+    wrapper.unmount();
+  });
+  it.each(['pvp', 'pve', 'seasonal'] as const)('centers the %s mode emblem', async (mode) => {
+    const { default: ProfileHeroAvatar } = await import('@/features/profile/ProfileHeroAvatar.vue');
+    const avatar = mount(ProfileHeroAvatar, {
+      props: {
+        level: 15,
+        levelPercentage: 20,
+        mode,
+        modeLabel: mode,
+        strokeClass: 'stroke-primary-400',
+      },
+      global: { stubs: { UTooltip: { template: '<span><slot /></span>' } } },
+    });
+    const emblem = avatar.get('[role="img"]');
+    expect(emblem.attributes('aria-label')).toBe(mode);
+    expect(emblem.classes()).toContain('inset-2');
+    expect(emblem.get('img').attributes('src')).toBe(`/img/game-modes/${mode}.png`);
+    avatar.unmount();
+  });
+  it('keeps a selected trophy and custom bio without replacing the mode emblem', async () => {
+    const { default: ProfileHeroCard } = await import('@/features/profile/ProfileHeroCard.vue');
+    const wrapper = await createWrapper();
+    const props = wrapper.getComponent(ProfileHeroCard).props();
+    const card = mount(ProfileHeroCard, {
+      props: {
+        ...props,
+        customization: {
+          ...props.customization,
+          avatarMode: 'achievement',
+          avatarAchievementId: 'achievement',
+          bio: 'Custom operator bio',
+        },
+        achievements: [
+          {
+            id: 'achievement',
+            name: 'Earned trophy',
+            description: '',
+            rarity: 'rare',
+            imageLink: '/trophy.png',
+          },
+        ],
+      },
+      global: {
+        stubs: {
+          ProfileHeroControls: true,
+          UBadge: true,
+          UTooltip: { template: '<span><slot /></span>' },
+        },
+      },
+    });
+    const nameRow = card.get('h1').element.parentElement;
+    expect(nameRow?.querySelector('[aria-label="Earned trophy"] img')?.getAttribute('src')).toBe(
+      '/trophy.png'
+    );
+    expect(nameRow?.querySelector('[aria-label="USEC"]')).not.toBeNull();
+    expect(nameRow?.querySelector('img[src^="/img/game-modes/"]')).toBeNull();
+    expect(card.find('img[src="/img/game-modes/pvp.png"]').exists()).toBe(true);
+    expect(card.text()).toContain('Custom operator bio');
+    card.unmount();
+    wrapper.unmount();
+  });
+  it('uses the overview cards for navigation and keeps detail tabs free of duplicate counts', async () => {
+    const wrapper = await createWrapper(true);
+    const tabs = wrapper.get('[data-testid="tabs"]');
+    const tabStrip = tabs.element.parentElement;
+    expect(tabStrip).not.toBeNull();
+    const tasksCard = () =>
+      wrapper.getComponent({ name: 'ProfileProgressStrip' }).findAll('button')[0]!;
+    expect(tabStrip?.style.display).toBe('none');
+    expect(tasksCard().text()).toContain('Tasks');
+    await tasksCard().trigger('click');
+    expect(wrapper.find('[data-testid="tasks-tab"]').exists()).toBe(true);
+    expect(tabStrip?.style.display).not.toBe('none');
+    expect(wrapper.getComponent({ name: 'ProfileTabs' }).props('items')).toHaveLength(5);
+    for (const item of wrapper.getComponent({ name: 'ProfileTabs' }).props('items')) {
+      expect(item).not.toHaveProperty('badge');
+    }
+    await wrapper.get('[data-testid="select-overview-tab"]').trigger('click');
+    expect(tabStrip?.style.display).toBe('none');
+    expect(tasksCard().exists()).toBe(true);
+    wrapper.unmount();
+  });
+  it('keeps all 84 activity days and labels the UTC date range', async () => {
+    const wrapper = await createWrapper(true);
+    const heatmap = wrapper.get('[role="img"][aria-label="page.profile.heatmap_title"]');
+    const days = heatmap.findAll('span[title]');
+    const range = heatmap.element.parentElement?.querySelectorAll('time');
+    expect(days).toHaveLength(84);
+    expect(range).toHaveLength(2);
+    expect(days[0]?.attributes('title')).toContain(range?.[0]?.getAttribute('datetime'));
+    expect(days.at(-1)?.attributes('title')).toContain(range?.[1]?.getAttribute('datetime'));
     wrapper.unmount();
   });
   it('takes the level cap from game metadata instead of a hardcoded level', async () => {
