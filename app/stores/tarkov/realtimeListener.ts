@@ -76,24 +76,23 @@ const stopProgressRecovery = (): void => {
 };
 const mayHaveUnacknowledgedLocalChanges = (): boolean =>
   (getRegisteredSyncController()?.hasPendingChanges?.() ?? true) || hasUnsavedProgressChanges();
-/**
- * A remote reset received while local changes await acknowledgement supersedes them (see
- * `CONTEXT.md`): keep them export-only before the reset replaces them. Returns `false` when
- * that copy could not be saved; the caller must then leave the local changes in place.
- */
+type ResetRetention = 'not_needed' | 'retained' | 'blocked';
+/** Keep unacknowledged edits export-only before a remote reset replaces them. */
 const archiveProgressDisplacedByRemoteReset = (
   ownerId: string,
   mode: GameMode,
   local: UserState,
   remoteProgress: UserProgressData
-): boolean => {
-  if (toProgressEpoch(remoteProgress) <= toProgressEpoch(local[mode])) return true;
-  if (!hasRetainableModeProgress(local[mode]) || !mayHaveUnacknowledgedLocalChanges()) return true;
+): ResetRetention => {
+  if (toProgressEpoch(remoteProgress) <= toProgressEpoch(local[mode])) return 'not_needed';
+  if (!hasRetainableModeProgress(local[mode]) || !mayHaveUnacknowledgedLocalChanges()) {
+    return 'not_needed';
+  }
+  return retainRemoteResetCopy(ownerId, mode, local) ? 'retained' : 'blocked';
+};
+const retainRemoteResetCopy = (ownerId: string, mode: GameMode, local: UserState) => {
   const seasonNumber = mode === 'seasonal' ? (local.seasonalSeasonNumber ?? null) : null;
-  return (
-    saveSupersededProgressCopy(ownerId, mode, seasonNumber, cloneStateSnapshot(local[mode])) !==
-    null
-  );
+  return saveSupersededProgressCopy(ownerId, mode, seasonNumber, cloneStateSnapshot(local[mode]));
 };
 export type SyncControllerHandle = {
   hasPendingChanges?: () => boolean;
@@ -272,6 +271,20 @@ const notifyModeConflict = (
   if (conflicts.hasConflict && !apiUpdateHandled && !isLikelySelfOriginUpdate(updateTime)) {
     toastI18n.showProgressMerged(conflicts.conflictCount);
   }
+};
+const notifyAppliedModeUpdate = (
+  mode: GameMode,
+  retention: ResetRetention,
+  conflicts: ReturnType<typeof detectDataConflicts>,
+  apiUpdateHandled: boolean,
+  updateTime: number,
+  toastI18n: ReturnType<typeof useToastI18n>
+): void => {
+  if (retention === 'retained') {
+    toastI18n.showRemoteResetRecovery(mode, 'retained');
+    return;
+  }
+  notifyModeConflict(conflicts, apiUpdateHandled, updateTime, toastI18n);
 };
 const shouldIgnoreModeProgressUpdate = (
   mode: GameMode,
@@ -507,8 +520,15 @@ async function runSetupRealtimeListener(
     const { mode, progress: remoteProgress, updateTime } = remote;
     if (!acceptOwnedModeUpdate(remote)) return;
     const localState = sanitizeOwnedUserState(tarkovStore.$state);
-    if (!archiveProgressDisplacedByRemoteReset(currentUserId, mode, localState, remoteProgress)) {
+    const retention = archiveProgressDisplacedByRemoteReset(
+      currentUserId,
+      mode,
+      localState,
+      remoteProgress
+    );
+    if (retention === 'blocked') {
       holdUnretainedRemoteReset(mode, currentUserId);
+      toastI18n.showRemoteResetRecovery(mode, 'blocked');
       return;
     }
     const nextProgress = reconcileRealtimeMode(localState[mode], remote, reconcile, taskIdAliases);
@@ -544,7 +564,7 @@ async function runSetupRealtimeListener(
     // reintroduce ids the overlay retired. Reconcile the merged mode before sync resumes.
     tarkovStore.migrateStoryObjectiveIds(mode);
     scheduleSyncResume();
-    notifyModeConflict(conflicts, apiUpdateHandled, updateTime, toastI18n);
+    notifyAppliedModeUpdate(mode, retention, conflicts, apiUpdateHandled, updateTime, toastI18n);
   };
   const acceptOwnedModeUpdate = ({ mode, updateTime }: RealtimeModeProgress): boolean =>
     isCurrentRealtimeUser() && acceptModeUpdate(mode, updateTime);

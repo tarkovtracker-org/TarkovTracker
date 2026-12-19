@@ -41,6 +41,26 @@ describe('useToastI18n', () => {
       title: 'toast.progress_merged.title',
     });
   });
+  it('points to the recovery copy only when one was retained', () => {
+    const toastI18n = useToastI18n(t);
+    toastI18n.showRemoteResetRecovery('seasonal', 'retained');
+    expect(add).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        title: 'toast.remote_reset.retained_title',
+        description:
+          'toast.remote_reset.retained_description:mode=common.seasonal_pvp,backup=common.backup_restore,copies=settings.data_management.recovery_copies_title',
+        color: 'warning',
+      })
+    );
+    toastI18n.showRemoteResetRecovery('pve', 'blocked');
+    expect(add).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        title: 'toast.remote_reset.blocked_title',
+        description: 'toast.remote_reset.blocked_description:mode=common.pve',
+        color: 'error',
+      })
+    );
+  });
   it('shows api updated toast with localized title', () => {
     const toastI18n = useToastI18n(t);
     toastI18n.showApiUpdated('Tasks updated: Setup -> completed.');
