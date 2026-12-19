@@ -53,7 +53,8 @@ jobs:
           if [[ "$RUN_TEAMS" == "true" ]] || {
             [[ "$GITHUB_EVENT_NAME" == "pull_request" ]] && ! git diff --quiet HEAD^1 HEAD -- \
               scripts/signed-in/run.mjs scripts/signed-in/team.signed-in.mjs \
-              app/features/team app/pages/team.vue app/stores/useTeamStore.ts \
+              app/features/team app/pages/team.vue app/stores/useTeamStore.ts app/stores/useSystemStore.ts \
+              app/utils/realtime app/plugins/supabase.client.ts \
               app/composables/api/useEdgeFunctions.ts supabase/config.toml supabase/migrations \
               supabase/functions/_shared supabase/functions/team-create supabase/functions/team-join \
               supabase/functions/team-leave supabase/functions/deno.json supabase/functions/deno.lock \

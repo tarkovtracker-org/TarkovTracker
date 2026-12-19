@@ -7,6 +7,35 @@ test.skip(process.env.SIGNED_IN_TEAMS !== '1', 'Requires disposable team Edge Fu
 const localClient = (key) =>
   createClient(SUPABASE_ORIGIN, key, { auth: { persistSession: false, autoRefreshToken: false } });
 const localOrigins = new Set([APP_ORIGIN, SUPABASE_ORIGIN]);
+async function trackRealtimeNetwork(context) {
+  const sockets = new Set();
+  let offline = false;
+  await context.routeWebSocket('**/*', (socket) => {
+    const url = new URL(socket.url());
+    const origin = url.origin.replace(/^ws:/, 'http:');
+    if (!localOrigins.has(origin)) return void socket.close();
+    if (origin === SUPABASE_ORIGIN) {
+      if (offline) return void socket.close();
+      sockets.add(socket);
+    }
+    socket.connectToServer();
+  });
+  return async (nextOffline) => {
+    offline = nextOffline;
+    await context.setOffline(offline);
+    if (!offline) return;
+    // DevTools offline mode does not guarantee that an existing WebSocket is closed.
+    await Promise.all([...sockets].map((socket) => socket.close({ code: 1001 })));
+    sockets.clear();
+  };
+}
+async function deleteTeamAccounts(admin, accountIds) {
+  // Delete the member before the owner; owner deletion can also cascade the test team.
+  for (const id of accountIds.reverse()) {
+    const { error } = await admin.auth.admin.deleteUser(id);
+    if (error) throw new Error('Disposable team account cleanup failed: ' + error.message);
+  }
+}
 const testWithTeam = test.extend({
   identities: async ({ browser }, use) => {
     const admin = localClient(process.env.SIGNED_IN_SERVICE_ROLE_KEY);
@@ -48,12 +77,8 @@ const testWithTeam = test.extend({
       await context.route('**/*', (route) =>
         localOrigins.has(new URL(route.request().url()).origin) ? route.continue() : route.abort()
       );
-      await context.routeWebSocket('**/*', (socket) => {
-        if (localOrigins.has(new URL(socket.url()).origin.replace(/^ws:/, 'http:')))
-          socket.connectToServer();
-        else void socket.close();
-      });
-      return { page: await context.newPage(), id: data.user.id, client };
+      const setOffline = await trackRealtimeNetwork(context);
+      return { page: await context.newPage(), id: data.user.id, client, setOffline };
     }
     try {
       const owner = await openAccount();
@@ -61,11 +86,7 @@ const testWithTeam = test.extend({
       await use({ owner, member });
     } finally {
       await Promise.all(contexts.map((context) => context.close()));
-      // Delete the member before the owner; owner deletion can also cascade the test team.
-      for (const id of accountIds.reverse()) {
-        const { error } = await admin.auth.admin.deleteUser(id);
-        if (error) throw new Error(`Disposable team account cleanup failed: ${error.message}`);
-      }
+      await deleteTeamAccounts(admin, accountIds);
     }
   },
 });
@@ -80,8 +101,29 @@ async function membership(account, teamId) {
   if (error) throw new Error(`Could not read disposable team membership: ${error.message}`);
   return data?.team_id ?? null;
 }
+const levelBadge = (page, level) =>
+  page.getByRole('img', { name: 'Level ' + level + ' badge', exact: true });
+async function updateLevel(page, value) {
+  const level = page.locator('#progression input[name="player-level"]');
+  await level.fill(String(value));
+  await level
+    .locator('xpath=ancestor::form')
+    .getByRole('button', { name: 'Apply', exact: true })
+    .click();
+}
+async function storedLevel(account) {
+  const { data, error } = await account.client
+    .from('user_game_mode_progress')
+    .select('progress_data')
+    .eq('user_id', account.id)
+    .eq('game_mode', 'pvp')
+    .eq('season_number', 0)
+    .maybeSingle();
+  if (error) throw new Error('Could not read disposable PvP progress: ' + error.message);
+  return data?.progress_data.level ?? null;
+}
 testWithTeam(
-  'creates, joins, updates teammate progress, and leaves a team',
+  'shows live and missed teammate updates without reloading before a teammate leaves',
   async ({ identities }) => {
     const { owner, member } = identities;
     await owner.page.goto('/team');
@@ -102,15 +144,15 @@ testWithTeam(
     // Keep the owner's page open to prove the membership update is visible without a refresh.
     await expect(members(owner.page, 2)).toBeVisible();
     await member.page.goto('/settings#progression');
-    const level = member.page.locator('#progression input[name="player-level"]');
-    await level.fill('12');
-    await level
-      .locator('xpath=ancestor::form')
-      .getByRole('button', { name: 'Apply', exact: true })
-      .click();
-    await expect(
-      owner.page.getByRole('img', { name: 'Level 12 badge', exact: true })
-    ).toBeVisible();
+    await updateLevel(member.page, 12);
+    await expect(levelBadge(owner.page, 12)).toBeVisible();
+    await owner.setOffline(true);
+    await updateLevel(member.page, 17);
+    await expect.poll(() => storedLevel(member)).toBe(17);
+    await expect(levelBadge(owner.page, 12)).toBeVisible();
+    await expect(levelBadge(owner.page, 17)).toHaveCount(0);
+    await owner.setOffline(false);
+    await expect(levelBadge(owner.page, 17)).toBeVisible();
     await member.page.goto('/team');
     await member.page.getByTestId('open-team-danger-confirmation').click();
     await member.page.getByTestId('confirm-team-danger-action').click();
