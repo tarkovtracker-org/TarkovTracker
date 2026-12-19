@@ -43,10 +43,14 @@ async function stageTeamFunctions(project) {
   }
   await writeFile(join(destination, '.env'), `SUPABASE_ALLOWED_ORIGINS=${APP_ORIGIN}\n`);
 }
-async function prepareStack() {
+async function readPostgresMajor() {
   const original = await readFile('supabase/config.toml', 'utf8');
   const major = /^major_version = (\d+)$/m.exec(original)?.[1];
   if (!major) throw new Error('Cannot determine the repository Postgres version');
+  return major;
+}
+async function prepareStack() {
+  const major = await readPostgresMajor();
   const project = join(directory, 'supabase');
   await mkdir(project);
   await cp('supabase/migrations', join(project, 'migrations'), { recursive: true });
