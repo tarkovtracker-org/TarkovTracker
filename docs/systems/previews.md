@@ -233,8 +233,9 @@ still needs current revision evidence.
   A stop, deleted command, or revoked role prevents a queued opted-in upload. Each revision still
   requires fresh CI, manifest and digest verification, and smoke tests; the command grants preview
   intent for the PR, never a reusable CI result. Forks without a live opt-in deploy through
-  `preview-fork`, where manual approval or an administrator override is required. Its self-review
-  rule stays enabled. The exact revision is displayed before approval and rechecked afterward.
+  `preview-fork`, where manual approval or an administrator override is required. Only `main` may deploy
+  through this environment. A listed reviewer can approve a deployment they started.
+  The exact revision is displayed before approval and rechecked afterward.
   Fork CI runs carry no `pull_requests` and the base repository's commit-association lookup omits
   fork-only commits, so a fork candidate's PR is resolved by listing open PRs for its
   `owner:branch` head and then matching head SHA, head repository, and base like any candidate.
