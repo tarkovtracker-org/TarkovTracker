@@ -303,18 +303,26 @@ Deno.test(
           ).status,
           500
         );
-        receipts.get('evt_permanent')!.expires = 0;
-        failOutcome = false;
-        assertEquals(
-          (
-            await handler(
-              await signedRequest('evt_permanent', 'checkout.session.completed', {
-                mode: 'invalid',
-              })
-            )
-          ).status,
-          200
-        );
+        const errors: unknown[][] = [];
+        const originalError = console.error;
+        console.error = (...args) => errors.push(args);
+        try {
+          receipts.get('evt_permanent')!.expires = 0;
+          failOutcome = false;
+          assertEquals(
+            (
+              await handler(
+                await signedRequest('evt_permanent', 'checkout.session.completed', {
+                  mode: 'invalid',
+                })
+              )
+            ).status,
+            200
+          );
+        } finally {
+          console.error = originalError;
+        }
+        assertEquals(errors, [['[monitor] billing_failed:terminal']]);
         assertEquals(receipts.get('evt_permanent')?.state, 'terminal');
       });
       await test.step('mutated body fails signature verification without a receipt', async () => {

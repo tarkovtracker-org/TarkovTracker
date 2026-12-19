@@ -560,6 +560,9 @@ describe('useSupabaseSync', () => {
       await flushSync(5);
       await vi.advanceTimersByTimeAsync(RETRY_DELAYS[0] + RETRY_DELAYS[1]);
       expect(sync.saveStatus.value).toMatchObject({ state: 'failed', failure: 'unknown' });
+      expect(
+        loggerMock.error.mock.calls.filter(([tag]) => tag === '[monitor] sync_failed')
+      ).toEqual([['[monitor] sync_failed', { cause: 'unknown' }]]);
       upsert.mockResolvedValue({ error: null });
       await expect(sync.retryNow()).resolves.toBe(true);
       expect(upsert).toHaveBeenLastCalledWith({ count: 2, user_id: 'user-1' });
