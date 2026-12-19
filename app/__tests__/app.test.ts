@@ -7,7 +7,9 @@ const translations = vi.hoisted(() => ({ current: {} as Record<string, string> }
 const boundary = vi.hoisted(() => ({ error: undefined as unknown, showError: false }));
 vi.mock('@/utils/logger', () => ({ logger }));
 vi.mock('@/composables/useRouteSeo', () => ({ useRouteSeo: () => undefined }));
-vi.mock('@/shell/useAppRaidPosition', () => ({ provideAppRaidPosition: () => undefined }));
+vi.mock('@/features/maps/composables/useAppRaidPosition', () => ({
+  provideAppRaidPosition: () => undefined,
+}));
 vi.mock('@/components/AppInitialization.client.vue', () => ({
   default: { name: 'AppInitialization', render: () => null },
 }));

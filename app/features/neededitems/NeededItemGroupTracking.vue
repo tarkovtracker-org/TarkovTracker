@@ -28,7 +28,7 @@
   </div>
 </template>
 <script setup lang="ts">
-  import ItemCountControls from '@/features/neededitems/ItemCountControls.vue';
+  import ItemCountControls from '@/components/ui/ItemCountControls.vue';
   defineProps<{
     rows: { fir: boolean; current: number; total: number; minimum: number; disabled: boolean }[];
     wide?: boolean;

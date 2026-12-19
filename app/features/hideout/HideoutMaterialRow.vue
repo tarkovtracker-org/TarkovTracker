@@ -37,7 +37,7 @@
   </div>
 </template>
 <script setup lang="ts">
-  import ItemCountControls from '@/features/neededitems/ItemCountControls.vue';
+  import ItemCountControls from '@/components/ui/ItemCountControls.vue';
   defineProps<{
     itemLabel?: string;
     currentCount: number;

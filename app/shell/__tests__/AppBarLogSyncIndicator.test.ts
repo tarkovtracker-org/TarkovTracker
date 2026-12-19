@@ -91,7 +91,7 @@ const mockRaidSession: RaidPositionSession = {
 vi.mock('@/stores/useEftLogLiveSyncStore', () => ({
   useEftLogLiveSyncStore: () => mockStore,
 }));
-vi.mock('@/shell/useAppRaidPosition', () => ({
+vi.mock('@/features/maps/composables/useAppRaidPosition', () => ({
   useOptionalAppRaidPosition: () => mockRaidSession,
 }));
 vi.mock('@/composables/useEftLogAccountNames', () => ({
