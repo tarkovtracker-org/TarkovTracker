@@ -39,6 +39,7 @@ import {
   filterAutoImports,
   stampServiceWorkerVersion,
 } from './scripts/nuxt/buildHooks';
+import { routeSeoLocalePlugin } from './scripts/nuxt/routeSeoLocale';
 const __dirname = fileURLToPath(new URL('.', import.meta.url));
 const appDir = resolve(__dirname, 'app');
 const pagesFunctionRoutes = [
@@ -546,6 +547,7 @@ export default defineNuxtConfig({
   },
   vite: {
     plugins: [
+      routeSeoLocalePlugin(appDir),
       {
         enforce: 'pre',
         name: 'nuxt-ui-use-resizable-options-shim',

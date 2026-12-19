@@ -30,6 +30,9 @@ validates UUID/mode paths and reads the static profile shell without querying a 
 `index.html` stays the prerendered homepage; top-level `404.html` gives unknown paths and invalid
 resource slugs real 404 responses. Legacy aliases remain HTTP 301 redirects.
 
+Production Vite builds include only the `seo` namespace in the route metadata module.
+The full English locale remains the source for i18n and Node prerender validation.
+
 Preview title, card, and image-tag behavior is implemented in
 [`routeSeo.ts`](../app/utils/routeSeo.ts). The global `theme-color` is configured in
 [`nuxt.config.ts`](../nuxt.config.ts). Guide image settings are declared in
