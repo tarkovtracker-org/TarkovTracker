@@ -1,4 +1,4 @@
-import { assertEquals } from 'jsr:@std/assert';
+import { assertEquals } from 'jsr:@std/assert@1.0.19';
 import { kickTeamResponse } from './team-kick-result.ts';
 Deno.test('kicked maps to no failure', () => {
   assertEquals(kickTeamResponse('kicked'), null);
