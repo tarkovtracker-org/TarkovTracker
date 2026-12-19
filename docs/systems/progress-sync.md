@@ -166,7 +166,8 @@ trusted network: the Supabase CLI publishes development ports on the Docker host
 
 The suite checks the saved PvP level in Supabase and reloads it in both the original and
 a clean browser. It also verifies local save while offline and automatic cloud save after
-reconnect, without clicking Retry.
+reconnect, without clicking Retry. A backup round trip exports real PvP progress, confirms
+its restore through Settings, and verifies the restored level in Supabase and a clean browser.
 
 ### Invariants
 
