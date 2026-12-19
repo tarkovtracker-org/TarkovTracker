@@ -1,5 +1,6 @@
 <script setup lang="ts">
   import PageHeader from '@/components/ui/PageHeader.vue';
+  import AdminSeasonPassReview from '@/features/admin/AdminSeasonPassReview.vue';
   import { useSystemStoreWithSupabase } from '@/stores/useSystemStore';
   import { logger } from '@/utils/logger';
   definePageMeta({
@@ -65,6 +66,7 @@
         </template>
       </UAlert>
       <div class="grid gap-6 lg:grid-cols-2">
+        <AdminSeasonPassReview />
         <AdminSupporterAccessCard />
         <AdminTwitchConfigCard />
         <AdminCacheCard />

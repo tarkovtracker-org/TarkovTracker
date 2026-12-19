@@ -1,5 +1,6 @@
 <script setup lang="ts">
   import { useSupporter } from '@/composables/useSupporter';
+  import ProfileSupporterBadge from '@/features/profile/ProfileSupporterBadge.vue';
   import { useSystemStoreWithSupabase } from '@/stores/useSystemStore';
   import {
     ADMIN_ERROR_CODES,
@@ -95,6 +96,7 @@
         <p class="text-surface-300 text-sm">
           {{ t('admin.supporter_override_description') }}
         </p>
+        <ProfileSupporterBadge :badge="null" holiday />
         <UFormField name="targetUserId" :label="t('admin.supporter_target_user_label')">
           <UInput
             v-model="targetUserId"

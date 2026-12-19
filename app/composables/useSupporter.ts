@@ -7,6 +7,7 @@ import {
   useSupporterFunnelAnalytics,
   type SupporterCheckoutSelection,
 } from '@/composables/useSupporterFunnelAnalytics';
+import { seasonPassWarning } from '@/features/supporter/seasonPassDeadline';
 import { logger } from '@/utils/logger';
 import {
   createChannelReleaseLatch,
@@ -43,6 +44,8 @@ interface SupporterBillingRow {
   stripe_subscription_id: string | null;
 }
 type SupporterAccountRow = (SupporterBillingRow | { [K in keyof SupporterBillingRow]: null }) & {
+  pass_capped: boolean | null;
+  pass_cap_at: string | null;
   pass_paid_at: string | null;
   pass_expires_at: string | null;
   season_pass_state: SeasonPassStatus | null;
@@ -70,6 +73,8 @@ const supporterState = ref<SupporterStatus | null>(null);
 const seasonPassState = ref<{ userId: string; expiresAt: string | null; startedAt: string } | null>(
   null
 );
+const capState = ref<string | null>(null);
+const legacyPass = ref(false);
 const holidayState = ref(false);
 const seasonPassStatusState = ref<SeasonPassStatus | null>(null);
 const loading = ref(false);
@@ -212,6 +217,8 @@ export function useSupporter() {
     supporterState.value = null;
     seasonPassState.value = null;
     seasonPassStatusState.value = null;
+    capState.value = null;
+    legacyPass.value = false;
     holidayState.value = false;
   }
   function applyAccountStatus(userId: string, data: SupporterAccountRow | null) {
@@ -220,6 +227,8 @@ export function useSupporter() {
       ? { userId, expiresAt: data.pass_expires_at, startedAt: data.pass_paid_at }
       : null;
     seasonPassStatusState.value = data && data.season_pass_state;
+    capState.value = data?.pass_cap_at ?? null;
+    legacyPass.value = data?.pass_capped === false && data.season_pass_state !== 'failed';
     holidayState.value = data?.christmas_2026 === true;
     statusLoadedForUserId.value = userId;
   }
@@ -228,7 +237,7 @@ export function useSupporter() {
       // Keep billing details raw; effective access is projected separately above.
       .from('supporter_account_status')
       .select(
-        'tier, status, type, has_ever_supported, expires_at, started_at, one_time_tier, one_time_remaining_seconds, one_time_expires_at, stripe_subscription_id, pass_paid_at, pass_expires_at, season_pass_state, christmas_2026'
+        'tier, status, type, has_ever_supported, expires_at, started_at, one_time_tier, one_time_remaining_seconds, one_time_expires_at, stripe_subscription_id, pass_paid_at, pass_expires_at, season_pass_state, christmas_2026, pass_capped, pass_cap_at'
       )
       .eq('user_id', userId)
       .maybeSingle<SupporterAccountRow>();
@@ -334,6 +343,8 @@ export function useSupporter() {
     supporterState.value = null;
     seasonPassState.value = null;
     seasonPassStatusState.value = null;
+    capState.value = null;
+    legacyPass.value = false;
     holidayState.value = false;
     error.value = null;
     checkoutRequest.value?.abort();
@@ -447,6 +458,10 @@ export function useSupporter() {
     createCheckout,
     createSeasonPassCheckout,
     activeSeasonPass,
+    hasLegacyPass: computed(() => hasCurrentStatus.value && legacyPass.value),
+    passWarning: computed(() =>
+      seasonPassWarning(activeSeasonPass.value, capState.value, now.value.getTime())
+    ),
     hasHolidayBadge: computed(() => hasCurrentStatus.value && holidayState.value),
     seasonPassStatus,
     hasCurrentStatus,
