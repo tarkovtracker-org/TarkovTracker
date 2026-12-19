@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 import { createClient } from '@supabase/supabase-js';
 import { APP_ORIGIN, SUPABASE_ORIGIN, assertLocalSupabase } from './targets.mjs';
@@ -136,6 +137,49 @@ testWithAccount(
       await expect(playerLevel(page)).toHaveValue('17');
     } finally {
       await context.close();
+    }
+  }
+);
+async function exportProgressBackup(page) {
+  const pendingDownload = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export Progress Backup', exact: true }).click();
+  const download = await pendingDownload;
+  return {
+    name: download.suggestedFilename(),
+    mimeType: 'application/json',
+    buffer: await readFile(await download.path()),
+  };
+}
+testWithAccount(
+  'confirms a PvP backup restore and reloads it from Supabase',
+  async ({ account }) => {
+    const { context, client } = await account.openBrowser();
+    try {
+      const page = await openProgression(context, 1);
+      await setLevel(page, 12);
+      await expect.poll(() => persistedLevel(client, account.id)).toBe(12);
+      await page.goto(`${APP_ORIGIN}/settings#backup-restore`);
+      const backup = await exportProgressBackup(page);
+      expect(JSON.parse(backup.buffer.toString('utf8')).pvp.level).toBe(12);
+      await page.goto(`${APP_ORIGIN}/settings#progression`);
+      await setLevel(page, 17);
+      await expect.poll(() => persistedLevel(client, account.id)).toBe(17);
+      await page.goto(`${APP_ORIGIN}/settings#backup-restore`);
+      const restore = page.locator('#backup-restore');
+      await restore.locator('input[type="file"][accept=".json"]').setInputFiles(backup);
+      await restore.getByRole('button', { name: 'PvP Only' }).click();
+      expect(await persistedLevel(client, account.id)).toBe(17);
+      await restore.getByRole('button', { name: 'Confirm Import', exact: true }).click();
+      await expect(restore.getByText('Backup Imported', { exact: true })).toBeVisible();
+      await expect.poll(() => persistedLevel(client, account.id)).toBe(12);
+    } finally {
+      await context.close();
+    }
+    const second = await account.openBrowser();
+    try {
+      await openProgression(second.context, 12);
+    } finally {
+      await second.context.close();
     }
   }
 );
