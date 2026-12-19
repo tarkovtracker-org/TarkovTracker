@@ -34,6 +34,8 @@
     "scripts/preview/controller.mjs",
     "scripts/preview/smoke/playwright.config.mjs",
     "scripts/preview/smoke/*.smoke.mjs",
+    "scripts/production/playwright.config.mjs",
+    "scripts/production/*.spec.mjs",
     "scripts/signed-in/playwright.config.mjs",
     "scripts/signed-in/*.signed-in.mjs",
     "app/server/plugins/**/*.ts",
