@@ -1,0 +1,141 @@
+import { randomUUID } from 'node:crypto';
+import { expect, test } from '@playwright/test';
+import { createClient } from '@supabase/supabase-js';
+import { APP_ORIGIN, SUPABASE_ORIGIN, assertLocalSupabase } from './targets.mjs';
+assertLocalSupabase();
+const createLocalClient = (key) =>
+  createClient(SUPABASE_ORIGIN, key, { auth: { persistSession: false, autoRefreshToken: false } });
+async function allowLocalTraffic(context) {
+  const allowed = new Set([APP_ORIGIN, SUPABASE_ORIGIN]);
+  await context.route('**/*', (route) =>
+    allowed.has(new URL(route.request().url()).origin) ? route.continue() : route.abort()
+  );
+  await context.routeWebSocket('**/*', (socket) => {
+    if (allowed.has(new URL(socket.url()).origin.replace(/^ws:/, 'http:')))
+      socket.connectToServer();
+    else void socket.close();
+  });
+}
+const testWithAccount = test.extend({
+  account: async ({ browser }, use) => {
+    const email = `${randomUUID()}@example.test`;
+    const password = randomUUID();
+    const admin = createLocalClient(process.env.SIGNED_IN_SERVICE_ROLE_KEY);
+    const { data, error } = await admin.auth.admin.createUser({
+      email,
+      password,
+      email_confirm: true,
+    });
+    if (error) throw new Error(`Could not create disposable account: ${error.message}`);
+    const openBrowser = async () => {
+      const client = createLocalClient(process.env.SUPABASE_ANON_KEY);
+      const { data: auth, error: loginError } = await client.auth.signInWithPassword({
+        email,
+        password,
+      });
+      if (loginError) throw new Error(`Disposable login failed: ${loginError.message}`);
+      const host = new URL(SUPABASE_ORIGIN).hostname.split('.')[0];
+      const context = await browser.newContext({
+        locale: 'en-US',
+        serviceWorkers: 'block',
+        // Let the real app hydrate a real SDK session, without an OAuth provider in CI.
+        storageState: {
+          cookies: [],
+          origins: [
+            {
+              origin: APP_ORIGIN,
+              localStorage: [
+                { name: `sb-${host}-auth-token`, value: JSON.stringify(auth.session) },
+              ],
+            },
+          ],
+        },
+      });
+      await allowLocalTraffic(context);
+      return { context, client };
+    };
+    try {
+      await use({ id: data.user.id, openBrowser });
+    } finally {
+      const { error: deleteError } = await admin.auth.admin.deleteUser(data.user.id);
+      if (deleteError) throw new Error(`Disposable account cleanup failed: ${deleteError.message}`);
+    }
+  },
+});
+const playerLevel = (page) => page.locator('#progression input[name="player-level"]');
+async function openProgression(context, initialLevel) {
+  const page = await context.newPage();
+  await page.goto(`${APP_ORIGIN}/settings#progression`);
+  await expect(page.getByRole('button', { name: 'Account menu' })).toBeVisible();
+  await expect(playerLevel(page)).toHaveValue(String(initialLevel));
+  return page;
+}
+async function setLevel(page, level) {
+  const input = playerLevel(page);
+  await input.fill(String(level));
+  await input
+    .locator('xpath=ancestor::form')
+    .getByRole('button', { name: 'Apply', exact: true })
+    .click();
+  await expect(page.getByText(new RegExp(`^Your .+ level is now ${level}\\.$`))).toBeVisible();
+}
+async function persistedLevel(client, owner) {
+  const { data, error } = await client
+    .from('user_game_mode_progress')
+    .select('progress_data')
+    .eq('user_id', owner)
+    .eq('game_mode', 'pvp')
+    .eq('season_number', 0)
+    .maybeSingle();
+  if (error) throw new Error(`Could not read persisted PvP progress: ${error.message}`);
+  return data?.progress_data.level ?? null;
+}
+testWithAccount(
+  'saves signed-in progress through reload and a fresh browser',
+  async ({ account }) => {
+    const first = await account.openBrowser();
+    try {
+      const page = await openProgression(first.context, 1);
+      await setLevel(page, 12);
+      await expect.poll(() => persistedLevel(first.client, account.id)).toBe(12);
+      await page.reload();
+      await expect(page.getByRole('button', { name: 'Account menu' })).toBeVisible();
+      await expect(playerLevel(page)).toHaveValue('12');
+    } finally {
+      await first.context.close();
+    }
+    const second = await account.openBrowser();
+    try {
+      await openProgression(second.context, 12);
+    } finally {
+      await second.context.close();
+    }
+  }
+);
+testWithAccount(
+  'keeps a signed-in edit offline and uploads it after reconnect',
+  async ({ account }) => {
+    const { context, client } = await account.openBrowser();
+    try {
+      const page = await openProgression(context, 1);
+      await setLevel(page, 12);
+      await expect.poll(() => persistedLevel(client, account.id)).toBe(12);
+      await expect(
+        page.locator('[data-testid=progress-save-status][data-status^=cloud_]')
+      ).toHaveCount(0);
+      await context.setOffline(true);
+      await setLevel(page, 17);
+      await page.getByTestId('progress-save-status').click();
+      await expect(
+        page.getByText('These changes are saved in this browser.', { exact: true })
+      ).toBeVisible();
+      expect(await persistedLevel(client, account.id)).toBe(12);
+      await context.setOffline(false);
+      await expect.poll(() => persistedLevel(client, account.id)).toBe(17);
+      await page.reload();
+      await expect(playerLevel(page)).toHaveValue('17');
+    } finally {
+      await context.close();
+    }
+  }
+);

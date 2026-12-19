@@ -1,0 +1,132 @@
+import { execFileSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { localDockerEnvironment } from '../checks/check-supabase-ci.mjs';
+import { runChild } from './lifecycle.mjs';
+import { APP_ORIGIN, SUPABASE_ORIGIN } from './targets.mjs';
+if (process.platform === 'win32') throw new Error('Use Linux or WSL for the signed-in suite.');
+const SYSTEM_ENV = ['PATH', 'HOME', 'USER', 'TMPDIR', 'CI', 'PLAYWRIGHT_BROWSERS_PATH'];
+const systemEnv = Object.fromEntries(
+  SYSTEM_ENV.map((name) => [name, process.env[name]]).filter(([, value]) => value !== undefined)
+);
+const dockerEnv = localDockerEnvironment({
+  ...systemEnv,
+  ...Object.fromEntries(Object.entries(process.env).filter(([name]) => name.startsWith('DOCKER_'))),
+  SUPABASE_INTERNAL_IMAGE_REGISTRY: 'docker.io',
+});
+const directory = await mkdtemp(join(tmpdir(), 'tt-signed-in-'));
+const supabaseArgs = (...args) => ['exec', 'supabase', '--workdir', directory, ...args];
+const abort = new AbortController();
+function interrupt(code) {
+  if (abort.signal.aborted) return;
+  process.exitCode = code;
+  abort.abort(new Error('Signed-in suite interrupted'));
+}
+process.on('SIGINT', () => interrupt(130));
+process.on('SIGTERM', () => interrupt(143));
+async function prepareStack() {
+  const original = await readFile('supabase/config.toml', 'utf8');
+  const major = /^major_version = (\d+)$/m.exec(original)?.[1];
+  if (!major) throw new Error('Cannot determine the repository Postgres version');
+  const project = join(directory, 'supabase');
+  await mkdir(project);
+  await cp('supabase/migrations', join(project, 'migrations'), { recursive: true });
+  await writeFile(
+    join(project, 'config.toml'),
+    `project_id = "tt-browser-${randomUUID()}"
+[api]
+port = ${new URL(SUPABASE_ORIGIN).port}
+[db]
+port = 55422
+shadow_port = 55420
+major_version = ${major}
+[db.seed]
+enabled = false
+[auth]
+enabled = true
+site_url = "${APP_ORIGIN}"
+[realtime]
+enabled = true
+[storage]
+enabled = true
+[studio]
+enabled = false
+[inbucket]
+enabled = false
+[edge_runtime]
+enabled = false
+[analytics]
+enabled = false
+`
+  );
+}
+function readLocalCredentials() {
+  let status;
+  try {
+    status = JSON.parse(
+      execFileSync('pnpm', supabaseArgs('status', '--output', 'json'), {
+        env: dockerEnv,
+        stdio: 'pipe',
+        encoding: 'utf8',
+        timeout: 10_000,
+      })
+    );
+  } catch {
+    throw new Error('Could not read disposable Supabase credentials.');
+  }
+  if (status.API_URL !== SUPABASE_ORIGIN) throw new Error('Unexpected disposable Supabase URL');
+  if (![status.ANON_KEY, status.SERVICE_ROLE_KEY].every(Boolean)) {
+    throw new Error('Missing disposable Supabase keys.');
+  }
+  return status;
+}
+let startAttempted = false;
+try {
+  await prepareStack();
+  abort.signal.throwIfAborted();
+  startAttempted = true;
+  // Keep Auth, REST, Realtime and Postgres; migrations also expect Storage's schemas.
+  await runChild(
+    'pnpm',
+    supabaseArgs(
+      'start',
+      '-x',
+      'studio,imgproxy,postgres-meta,edge-runtime,logflare,vector,supavisor'
+    ),
+    { env: dockerEnv, stdio: ['ignore', 'ignore', 'inherit'], signal: abort.signal }
+  );
+  const status = readLocalCredentials();
+  await runChild(
+    'pnpm',
+    [
+      'exec',
+      'playwright',
+      'test',
+      '--config',
+      'scripts/signed-in/playwright.config.mjs',
+      ...process.argv.slice(2),
+    ],
+    {
+      env: {
+        ...systemEnv,
+        APP_URL: APP_ORIGIN,
+        SUPABASE_URL: SUPABASE_ORIGIN,
+        SUPABASE_ANON_KEY: status.ANON_KEY,
+        SIGNED_IN_SERVICE_ROLE_KEY: status.SERVICE_ROLE_KEY,
+      },
+      signal: abort.signal,
+    }
+  );
+} catch (error) {
+  if (!abort.signal.aborted) throw error;
+} finally {
+  try {
+    if (startAttempted) {
+      await runChild('pnpm', supabaseArgs('stop', '--no-backup'), { env: dockerEnv });
+    }
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+}
