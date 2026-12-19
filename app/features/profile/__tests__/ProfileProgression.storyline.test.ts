@@ -254,6 +254,7 @@ const createWrapper = async () => {
         },
         UAlert: true,
         AppTooltip: {
+          name: 'AppTooltip',
           props: ['text', 'open'],
           template: '<span><slot /><span v-if="open" role="tooltip">{{ text }}</span></span>',
         },
@@ -440,6 +441,13 @@ describe('ProfileProgression storyline chapter toggle', () => {
     expect(await visible()).toBe(true);
     const title = 'page.profile.badge_christmas_2026';
     const badge = wrapper.get(`button[aria-label="${title}"]`);
+    expect(wrapper.text()).not.toContain(title);
+    const tooltip = wrapper.getComponent({ name: 'AppTooltip' });
+    tooltip.vm.$emit('update:open', true);
+    await flushPromises();
+    expect(wrapper.get('[role="tooltip"]').text()).toBe(title);
+    tooltip.vm.$emit('update:open', false);
+    await flushPromises();
     expect(wrapper.text()).not.toContain(title);
     await badge.trigger('click');
     expect(wrapper.get('[role="tooltip"]').text()).toBe(title);
