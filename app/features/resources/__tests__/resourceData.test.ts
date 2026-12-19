@@ -57,6 +57,15 @@ const expectedGuideKeys = (
   return keys;
 };
 describe('resourceData locale parity', () => {
+  it('links to first-party armor plate rankings from Resources', () => {
+    const resource = RESOURCES.find(({ slug }) => slug === 'armor_plates');
+    expect(resource).toBeDefined();
+    expect(getPrimaryAction(resource!)).toMatchObject({
+      href: '/resources/armor-plates',
+      kind: 'internal',
+      external: false,
+    });
+  });
   it('defines at least one resource', () => {
     expect(RESOURCES.length).toBeGreaterThan(0);
   });
@@ -236,6 +245,27 @@ describe('resourceData locale parity', () => {
     for (const resource of videoGuides) {
       expect(resource.videoId, `${resource.slug} videoId`).toMatch(/^[\w-]{11}$/);
     }
+  });
+  it('finds the Team Finder under community and does not duplicate its invite', () => {
+    const resource = RESOURCES.find((entry) => entry.slug === 'tarkov_team_finder');
+    if (!resource) throw new Error('tarkov_team_finder missing');
+    expect(resource.category).toBe('community');
+    expect(isResourceCategory('community')).toBe(true);
+    expect(
+      matchesResourceSearch(
+        resource,
+        'lfg',
+        'Tarkov Team Finder',
+        'Find teammates',
+        'Community & LFG'
+      )
+    ).toBe(true);
+    expect(getPrimaryAction(resource)).toMatchObject({
+      kind: 'external',
+      href: 'https://discord.gg/vhDQz3fawe',
+      labelKey: 'page.resources.actions.join_discord',
+    });
+    expect(getSecondaryActions(resource)).toEqual([]);
   });
   it('matches search queries against name, purpose, and keywords', () => {
     const ratScanner = RESOURCES.find((resource) => resource.slug === 'ratscanner');

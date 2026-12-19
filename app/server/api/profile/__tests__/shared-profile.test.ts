@@ -226,15 +226,17 @@ describe('Shared Profile API', () => {
       .mockResolvedValueOnce(preferencesResponse())
       .mockResolvedValueOnce({
         ok: true,
-        json: async () => [{ badge, stripe_customer_id: 'private', amount_total: 123 }],
+        json: async () => [
+          { badge, christmas_2026: true, stripe_customer_id: 'private', amount_total: 123 },
+        ],
       });
     const { default: handler } = await import('@/server/api/profile/[userId]/[mode].get');
     const result = await handler(mockEvent as H3Event);
-    expect(result).toMatchObject({ supporterBadge: badge });
+    expect(result).toMatchObject({ supporterBadge: badge, christmas2026: true });
     expect(JSON.stringify(result)).not.toContain('stripe_customer_id');
     expect(JSON.stringify(result)).not.toContain('amount_total');
     expect(String(mockFetch.mock.calls[3]?.[0])).toContain(
-      '/rest/v1/shared_profile_supporter_badges?select=badge&user_id=eq.11111111-1111-4111-8111-111111111111&game_mode=eq.pvp&season_number=eq.0&limit=1'
+      '/rest/v1/shared_profile_supporter_badges?select=badge,christmas_2026&user_id=eq.11111111-1111-4111-8111-111111111111&game_mode=eq.pvp&season_number=eq.0&limit=1'
     );
   });
   it('projects retired quest progress for public profiles using only aliases for the requested mode', async () => {

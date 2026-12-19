@@ -1,7 +1,12 @@
 type ResourceLinkType = 'website' | 'github' | 'discord' | 'api' | 'download';
 export type ResourceCategory =
-  'tarkovtracker_guides' | 'companion_apps' | 'data_and_apis' | 'calculators_and_reference';
-type ResourcePrimaryAction = 'guide' | 'website' | 'api' | 'planner' | 'ammo';
+  | 'tarkovtracker_guides'
+  | 'companion_apps'
+  | 'data_and_apis'
+  | 'calculators_and_reference'
+  | 'community';
+type ResourcePrimaryAction =
+  'guide' | 'website' | 'api' | 'planner' | 'ammo' | 'armor_plates' | 'discord';
 interface ResourceLink {
   type: ResourceLinkType;
   url: string;
@@ -28,6 +33,7 @@ interface ResourceBase {
   icon?: string;
   category: ResourceCategory;
   videoId?: string;
+  hasIndependentModeration?: boolean;
   links: ResourceLink[];
   primaryAction: ResourcePrimaryAction;
   keywords: string[];
@@ -58,6 +64,7 @@ export const RESOURCE_CATEGORIES: ResourceCategory[] = [
   'companion_apps',
   'data_and_apis',
   'calculators_and_reference',
+  'community',
 ];
 export const isResourceCategory = (value: unknown): value is ResourceCategory =>
   typeof value === 'string' && RESOURCE_CATEGORIES.includes(value as ResourceCategory);
@@ -66,12 +73,14 @@ export const CATEGORY_LABEL_FALLBACKS: Record<ResourceCategory, string> = {
   companion_apps: 'Companion Apps',
   data_and_apis: 'Data & Developer Tools',
   calculators_and_reference: 'Calculators & Reference',
+  community: 'Community & LFG',
 };
 export const CATEGORY_BADGE_FALLBACKS: Record<ResourceCategory, string> = {
   tarkovtracker_guides: 'Official Guide',
   companion_apps: 'Desktop App',
   data_and_apis: 'Data Platform',
   calculators_and_reference: 'Reference',
+  community: 'Discord Community',
 };
 export const RESOURCE_META_ITEMS: Record<ResourceCategory, ResourceMetaItem[]> = {
   tarkovtracker_guides: [
@@ -92,6 +101,7 @@ export const RESOURCE_META_ITEMS: Record<ResourceCategory, ResourceMetaItem[]> =
     { labelKey: 'page.resources.meta.web_tool', labelFallback: 'Web tool' },
     { labelKey: 'page.resources.meta.no_account', labelFallback: 'No account required' },
   ],
+  community: [],
 };
 const internalAction = (
   href: string,
@@ -137,6 +147,16 @@ export const RESOURCES: Resource[] = [
       'loyalty',
       'unlocks',
     ],
+    links: [],
+  },
+  {
+    slug: 'armor_plates',
+    logo: null,
+    icon: 'i-mdi-shield-outline',
+    category: 'calculators_and_reference',
+    hasGuide: false,
+    primaryAction: 'armor_plates',
+    keywords: ['armor', 'armour', 'plate', 'ceramic', 'repair', 'mobility', 'durability', 'gac'],
     links: [],
   },
   {
@@ -274,6 +294,17 @@ export const RESOURCES: Resource[] = [
     keywords: ['changes', 'patch', 'wipe', 'updates', 'diff', 'reference', 'changelog'],
     links: [{ type: 'website', url: 'https://tarkov-changes.com/' }],
   },
+  {
+    slug: 'tarkov_team_finder',
+    logo: null,
+    icon: 'i-mdi-discord',
+    category: 'community',
+    hasGuide: false,
+    hasIndependentModeration: true,
+    primaryAction: 'discord',
+    keywords: ['discord', 'lfg', 'looking for group', 'teammates', 'squad', 'raids'],
+    links: [{ type: 'discord', url: 'https://discord.gg/vhDQz3fawe' }],
+  },
 ];
 export const getResourceBySlug = (slug: string): Resource | undefined =>
   RESOURCES.find((r) => r.slug === slug);
@@ -378,23 +409,39 @@ const guideAction = (resource: Resource, useSetupLabel = true): ResourceAction =
     external: false,
   };
 };
+const INTERNAL_RESOURCE_ACTIONS: Partial<Record<ResourcePrimaryAction, ResourceAction>> = {
+  ammo: internalAction(
+    '/resources/ammo',
+    'page.resources.actions.open_chart',
+    'Open chart',
+    'i-mdi-chart-scatter-plot'
+  ),
+  armor_plates: internalAction(
+    '/resources/armor-plates',
+    'page.resources.actions.open_plate_rankings',
+    'Compare plates',
+    'i-mdi-shield-outline'
+  ),
+  planner: internalAction(
+    '/resources/seasonal-modifiers',
+    'page.resources.actions.open_planner',
+    'Open planner',
+    'i-mdi-calculator-variant-outline'
+  ),
+};
 export const getPrimaryAction = (resource: Resource): ResourceAction | null => {
-  if (resource.primaryAction === 'ammo') {
-    return internalAction(
-      '/resources/ammo',
-      'page.resources.actions.open_chart',
-      'Open chart',
-      'i-mdi-chart-scatter-plot'
+  if (resource.primaryAction === 'discord') {
+    const invite = resource.links.find((link) => link.type === 'discord');
+    if (!invite) return null;
+    return externalAction(
+      invite.url,
+      'page.resources.actions.join_discord',
+      'Join Discord',
+      LINK_ICONS.discord
     );
   }
-  if (resource.primaryAction === 'planner') {
-    return internalAction(
-      '/resources/seasonal-modifiers',
-      'page.resources.actions.open_planner',
-      'Open planner',
-      'i-mdi-calculator-variant-outline'
-    );
-  }
+  const tool = INTERNAL_RESOURCE_ACTIONS[resource.primaryAction];
+  if (tool) return tool;
   if (resource.primaryAction === 'guide' && resource.hasGuide) {
     return guideAction(resource);
   }

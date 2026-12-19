@@ -7,7 +7,7 @@ Naming: `NUXT_*` = Nuxt private (server-only), `NUXT_PUBLIC_*` = Nuxt public (br
 
 **Nuxt app (Cloudflare Pages):** see the canonical map for `SUPABASE_URL`, `SUPABASE_ANON_KEY`,
 `NUXT_SUPABASE_SERVICE_KEY`, `APP_URL`, `API_ALLOWED_HOSTS`, and `API_TRUST_PROXY`. Plaintext
-`[vars]` stay in `wrangler.toml`; encrypted secrets stay in the Pages dashboard. Previews use
+variables stay in `wrangler.toml`; encrypted secrets stay in the Pages dashboard. Previews use
 `CF_PAGES_URL`. Forwarded headers are trusted only when `API_TRUST_PROXY=true` or `NITRO_PRESET`
 is explicitly set to a `cloudflare*` preset.
 
@@ -18,12 +18,12 @@ See the canonical map for `STRIPE_SECRET_KEY` and the nine `STRIPE_PRICE_*` IDs 
 
 When changing prices for new signups, create replacement recurring Prices on the existing Stripe
 products and set the `tarkovtracker_supporter_tier` metadata on each new Price to `scav`, `timmy`, or
-`chad`. Update the checkout IDs in both Pages configurations in `wrangler.toml` and match the prices
+`chad`. Update the checkout IDs in `[env.production.vars]` in `wrangler.toml` and match the prices
 shown on the supporter page. Keep the original Prices available for existing subscriptions and leave
 those subscriptions on their current Prices.
 
 Prepare a Stripe Customer Portal configuration that offers the same prices as Checkout for voluntary
-plan switches. Set `STRIPE_PORTAL_CONFIGURATION_ID` in both Pages configurations alongside the new
+plan switches. Set `STRIPE_PORTAL_CONFIGURATION_ID` in `[env.production.vars]` alongside the new
 Checkout IDs so the site switches both together. Keep the current live portal configuration in use
 while preparing its replacement. An existing subscription stays on its current Price until the
 supporter chooses a different plan.
@@ -920,3 +920,77 @@ before validating manual level editing. See [manual player levels](systems/progr
 
 [Cleanup #1168](https://github.com/tarkovtracker-org/TarkovTracker/issues/1168) removed stored offsets.
 Do not roll back to automatic-level clients or rerun the retired maintenance script.
+
+### Season 2 Supporter Pass rollout
+
+The $20.00 USD pass does not create a subscription, modify a current plan, or add
+donation credit. Timmy access lasts until the later of 90 days from confirmed
+payment and the official Season 2 end. A null end keeps access open. Record the
+confirmed UTC end promptly and update it if extended. Disable sales at wipe end.
+The pass grants no in-game items or Battle Pass access.
+
+During December UTC, after both migrations, run `scripts/ops/christmas-2026-members.sql`
+once to recognize existing active paid members. The trigger records subsequent active
+subscriptions and one-time support through December 31 UTC. Check members whose
+access ended before rollout separately against verified payment history. December
+Season 2 purchases qualify from paid receipts and lose the award on revocation.
+The badge follows public profile consent and Streamer Mode.
+
+Sales are off by default. Deploy the additive database migration and Stripe webhook
+before enabling the UI. In an isolated Stripe sandbox, create a dedicated active
+one-time USD Price of 2,000 cents, configure `NUXT_STRIPE_SEASON_PASS_PRICE`, and keep the
+webhook signing secret and API key in that environment's secret store. Ensure
+`checkout.session.completed`, `checkout.session.async_payment_succeeded`,
+`checkout.session.async_payment_failed`, `checkout.session.expired`,
+`charge.refunded` and `charge.dispute.created` are delivered. Enable
+`NUXT_PUBLIC_SEASON_PASS_ENABLED` only in the test deployment after setting up
+a test season window. Use a fake account and Stripe test payment instruments to
+verify cross-tab checkout reuse, successful and delayed payment, a refund, and
+expiry with and without an underlying subscription.
+
+For early sales, use the actual checkout opening time as starts_at. Access begins
+on payment. Leave ends_at null until the official end is confirmed. Create
+a separate active one-time USD Price of 2,000 cents in live Stripe and configure its live
+ID as NUXT_STRIPE_SEASON_PASS_PRICE. Never use the sandbox Price in production.
+Deploy `season-pass-discord-reconcile` and configure an authenticated runner to
+POST every minute using the service role secret from the runtime secret store.
+Set `DISCORD_BOT_TOKEN`, `DISCORD_GUILD_ID` and distinct numeric role IDs for
+`DISCORD_SUPPORTER_ROLE_ID`, `DISCORD_SCAV_ROLE_ID`, `DISCORD_TIMMY_ROLE_ID` and
+`DISCORD_CHAD_ROLE_ID`. Incomplete configuration returns 503 before claiming jobs.
+See the [worker](../supabase/functions/_shared/seasonPassDiscord.ts) for batch
+and concurrency limits. For lease recovery, retry timing and role corrections,
+inspect `public.claim_season_pass_discord()` and `public.finish_season_pass_discord(jsonb)`
+in the target database using the [read-only schema checks](#database-migrations).
+On `more: true`, run again after the current call. Alert on persistent 503s or
+growing overdue counts in `private.season_pass_discord_jobs`.
+Verify a grant, unlink during sync, refund,
+expiry and a late season extension in a test guild. Verify that a delayed
+payment updates an open tab through `season_pass_notifications`. Confirm Checkout
+disclosures before enabling the flag. Do not use payment links
+in place of the authenticated checkout. Stripe session funnel reporting tags this
+offer as `season_pass`.
+
+To stop new sales, turn the flag off and expire open pass Checkout Sessions in
+Stripe if they must not settle. Keep the webhook and Discord worker running for
+existing passes and pending settlements. Checkout stops creating Sessions after
+23 hours and searches Stripe for the original attempt. After 24 hours only a
+complete negative lookup in the original Stripe account can release an unbound
+reservation. Investigate ambiguous matches or incomplete scans in Stripe before
+allowing a replacement. A full pass refund revokes only that pass. A dispute
+applies the account-wide [chargeback rule](account-retention.md).
+
+The pass entitlement ends when its account is removed. A detached payment
+receipt retains no account ID and cannot grant access. Billing operators should
+monitor the service-only `public.detached_season_pass_receipts` queue. Reconcile
+the PaymentIntent in Stripe and record the disposition before setting
+`reviewed_at` on that attempt in `public.season_supporter_passes`. Verify the
+queue with sandbox payments before launch. The local database suite races
+settlement and deletion in both orders using separate transactions. The ledger retains the
+season, attempt and Stripe references, state, and timestamps, but no account ID.
+Treat Stripe references as billing data: they still link to Stripe records.
+There is no automatic receipt deletion in this rollout. Before live sales, the billing and
+privacy owners must document how long resolved detached receipts may be kept,
+who can access them, and how they are deleted. Keep unresolved receipts through
+settlement, refund, or dispute review; never delete them as part of application
+rollback. Schema retirement requires a separate forward migration after any
+outstanding settlements, refunds, and retention obligations have been reviewed.

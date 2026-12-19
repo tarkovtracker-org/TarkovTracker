@@ -18,6 +18,7 @@ describe('supporter Checkout Session report', () => {
       yield { ...oneTime, payment_status: 'no_payment_required' };
       yield { ...oneTime, client_reference_id: 'other' };
       yield { ...oneTime, metadata: {} };
+      yield { ...oneTime, metadata: { type: 'season_pass', user_id: 'account' } };
       yield {
         ...oneTime,
         mode: 'subscription',
@@ -26,9 +27,10 @@ describe('supporter Checkout Session report', () => {
     }
     const result = await summarizeSupporterCheckouts(sessions());
     expect(result).toEqual({
-      total: { created: 6, paid: 2, expired: 1, open: 1, completedUnpaid: 2, unknown: 0 },
+      total: { created: 7, paid: 3, expired: 1, open: 1, completedUnpaid: 2, unknown: 0 },
       byOffer: {
         one_time: { created: 5, paid: 1, expired: 1, open: 1, completedUnpaid: 2, unknown: 0 },
+        season_pass: { created: 1, paid: 1, expired: 0, open: 0, completedUnpaid: 0, unknown: 0 },
         'scav:monthly': {
           created: 1,
           paid: 1,
