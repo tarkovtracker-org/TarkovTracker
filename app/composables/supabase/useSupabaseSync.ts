@@ -373,7 +373,7 @@ export function useSupabaseSync<
   let failureReported = false;
   const reportExhaustion = () => {
     retriesExhausted = true;
-    if (failureReported) return;
+    if (lastFailure === null || failureReported) return;
     failureReported = true;
     logger.error('[monitor] sync_failed', { cause: lastFailure });
   };
