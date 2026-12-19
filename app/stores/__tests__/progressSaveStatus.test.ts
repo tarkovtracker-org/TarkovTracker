@@ -11,6 +11,7 @@ import {
   hasUnsavedProgressChanges,
   progressSaveStatus,
   recordLocalSave,
+  recordLocalSavePending,
   registerCloudRetryHandler,
   resetCloudSaveStatus,
   retryCloudSave,
@@ -76,6 +77,31 @@ describe('progress save status', () => {
     expect(hasUnsavedProgressChanges()).toBe(true);
     recordLocalSave(true);
     expect(hasUnsavedProgressChanges()).toBe(false);
+  });
+  it('blocks unloading when progress is queued only in memory', () => {
+    recordLocalSavePending();
+    const event = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+  });
+  it('blocks unloading when both local and cloud saves fail', () => {
+    recordLocalSave(false, 'quota');
+    setCloudSaveStatus({ state: 'failed', failure: 'offline', retryAttempt: 3, nextRetryAt: null });
+    const event = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+  });
+  it('allows unloading once either local or cloud persistence is confirmed', () => {
+    setCloudSaveStatus({ state: 'failed', failure: 'offline', retryAttempt: 3, nextRetryAt: null });
+    recordLocalSave(true);
+    const locallySaved = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(locallySaved);
+    expect(locallySaved.defaultPrevented).toBe(false);
+    setCloudSaveStatus({ state: 'idle', failure: null, retryAttempt: 0, nextRetryAt: null });
+    recordLocalSave(false, 'quota', true);
+    const cloudSaved = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(cloudSaved);
+    expect(cloudSaved.defaultPrevented).toBe(false);
   });
   it('does not mistake a session reset to cloud idle for an acknowledgement', () => {
     recordLocalSave(false, 'unavailable');
