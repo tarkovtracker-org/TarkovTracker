@@ -161,7 +161,8 @@ suite on relevant PRs. It creates a disposable Supabase stack from the repositor
 with a synthetic account per test. No cloud project, OAuth account, repository secret, or
 production data is needed. Sign-in uses real local Supabase sessions; the provider UI is not
 covered. The browser only connects to the loopback app and Supabase. Run one suite at a time
-per machine: it uses app port 3104 and Supabase ports 55421/55422.
+per machine: it uses app port 3104 and Supabase ports 55421/55422. Run locally only on a
+trusted network: the Supabase CLI publishes development ports on the Docker host.
 
 The suite checks the saved PvP level in Supabase and reloads it in both the original and
 a clean browser. It also verifies local save while offline and automatic cloud save after

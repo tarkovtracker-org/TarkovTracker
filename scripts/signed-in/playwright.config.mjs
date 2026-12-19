@@ -22,6 +22,8 @@ export default defineConfig({
     url: APP_ORIGIN,
     reuseExistingServer: false,
     timeout: 180_000,
-    env: { SIGNED_IN_SERVICE_ROLE_KEY: '' },
+    stdout: 'pipe',
+    // The default Pages preset asserts deployable HTML, which a dev server does not emit.
+    env: { NITRO_PRESET: 'node-server', SIGNED_IN_SERVICE_ROLE_KEY: '' },
   },
 });
