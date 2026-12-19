@@ -24,7 +24,7 @@ export interface ResourceGuideConfig {
     src: string;
     width: number;
     height: number;
-    altKey: string;
+    altKey: `seo.${string}`;
   };
 }
 interface ResourceBase {
