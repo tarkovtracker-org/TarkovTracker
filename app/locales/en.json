@@ -259,7 +259,7 @@
     "pass_extended": "Pass limit extended. The season end still applies.",
     "pass_extension_failed": "Unable to extend this pass. Refresh and check the current limit.",
     "supporter_override_title": "Supporter Access",
-    "supporter_override_description": "Test supporter perks without a Stripe payment. The Christmas badge below is a preview. Test access does not award it or add it to a profile.",
+    "supporter_override_description": "Test supporter perks without a Stripe payment. Enable access on your own admin account to preview the Christmas badge on your private profile. Disable access to remove the preview. Earned badges stay visible.",
     "supporter_target_user_label": "User ID",
     "supporter_target_user_placeholder": "Supabase auth user UUID",
     "supporter_tier_label": "Tier",
