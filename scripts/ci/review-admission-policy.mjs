@@ -1,4 +1,5 @@
 import {
+  codexCommentReview,
   codeRabbitCommentReview,
   codeRabbitOutstandingFindings,
 } from './review-admission-coderabbit.mjs';
@@ -285,7 +286,9 @@ function reviewedHead(input, latest) {
   requireCrowdinFindingsResolved(input);
   const human = latest.find((review) => approvedHuman(review, pr.head.sha, pr.user.id, trusted));
   const provider =
-    verifiedProvider(reviews, checks, pr.head.sha, input.comments) ?? exemptProvider(input);
+    verifiedProvider(reviews, checks, pr.head.sha, input.comments) ??
+    codexCommentReview(input.comments, pr.head.sha) ??
+    exemptProvider(input);
   requirePolicy(
     Boolean(provider || human || adminReview(input.adminAttestation, pr.head.sha)),
     reviewRequirement(input)
