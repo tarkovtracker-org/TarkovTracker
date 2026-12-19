@@ -4,7 +4,9 @@ import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { localDockerEnvironment } from '../checks/check-supabase-ci.mjs';
+import { runChild } from './lifecycle.mjs';
 import { APP_ORIGIN, SUPABASE_ORIGIN } from './targets.mjs';
+if (process.platform === 'win32') throw new Error('Use Linux or WSL for the signed-in suite.');
 const SYSTEM_ENV = ['PATH', 'HOME', 'USER', 'TMPDIR', 'CI', 'PLAYWRIGHT_BROWSERS_PATH'];
 const systemEnv = Object.fromEntries(
   SYSTEM_ENV.map((name) => [name, process.env[name]]).filter(([, value]) => value !== undefined)
@@ -15,12 +17,15 @@ const dockerEnv = localDockerEnvironment({
   SUPABASE_INTERNAL_IMAGE_REGISTRY: 'docker.io',
 });
 const directory = await mkdtemp(join(tmpdir(), 'tt-signed-in-'));
-const supabase = (args, stdio = 'inherit') =>
-  execFileSync('pnpm', ['exec', 'supabase', '--workdir', directory, ...args], {
-    env: dockerEnv,
-    stdio,
-    encoding: 'utf8',
-  });
+const supabaseArgs = (...args) => ['exec', 'supabase', '--workdir', directory, ...args];
+const abort = new AbortController();
+function interrupt(code) {
+  if (abort.signal.aborted) return;
+  process.exitCode = code;
+  abort.abort(new Error('Signed-in suite interrupted'));
+}
+process.on('SIGINT', () => interrupt(130));
+process.on('SIGTERM', () => interrupt(143));
 async function prepareStack() {
   const original = await readFile('supabase/config.toml', 'utf8');
   const major = /^major_version = (\d+)$/m.exec(original)?.[1];
@@ -60,7 +65,14 @@ enabled = false
 function readLocalCredentials() {
   let status;
   try {
-    status = JSON.parse(supabase(['status', '--output', 'json'], 'pipe'));
+    status = JSON.parse(
+      execFileSync('pnpm', supabaseArgs('status', '--output', 'json'), {
+        env: dockerEnv,
+        stdio: 'pipe',
+        encoding: 'utf8',
+        timeout: 10_000,
+      })
+    );
   } catch {
     throw new Error('Could not read disposable Supabase credentials.');
   }
@@ -73,14 +85,20 @@ function readLocalCredentials() {
 let startAttempted = false;
 try {
   await prepareStack();
+  abort.signal.throwIfAborted();
   startAttempted = true;
   // Keep Auth, REST, Realtime and Postgres; migrations also expect Storage's schemas.
-  supabase(
-    ['start', '-x', 'studio,imgproxy,postgres-meta,edge-runtime,logflare,vector,supavisor'],
-    ['ignore', 'ignore', 'inherit']
+  await runChild(
+    'pnpm',
+    supabaseArgs(
+      'start',
+      '-x',
+      'studio,imgproxy,postgres-meta,edge-runtime,logflare,vector,supavisor'
+    ),
+    { env: dockerEnv, stdio: ['ignore', 'ignore', 'inherit'], signal: abort.signal }
   );
   const status = readLocalCredentials();
-  execFileSync(
+  await runChild(
     'pnpm',
     [
       'exec',
@@ -98,12 +116,16 @@ try {
         SUPABASE_ANON_KEY: status.ANON_KEY,
         SIGNED_IN_SERVICE_ROLE_KEY: status.SERVICE_ROLE_KEY,
       },
-      stdio: 'inherit',
+      signal: abort.signal,
     }
   );
+} catch (error) {
+  if (!abort.signal.aborted) throw error;
 } finally {
   try {
-    if (startAttempted) supabase(['stop', '--no-backup']);
+    if (startAttempted) {
+      await runChild('pnpm', supabaseArgs('stop', '--no-backup'), { env: dockerEnv });
+    }
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
