@@ -28,7 +28,8 @@ export default defineNuxtPlugin({
       logger.error('[PiniaPlugin] Progress observer unavailable', error);
     }
     try {
-      await supabase.ready();
+      // A cold guest needs local progress, not the background SDK/session read.
+      if (!supabase.canStartGuestProgress) await supabase.ready();
       await initializeProgressAuthority(supabase.user.id || null);
     } catch (error) {
       logger.error('[PiniaPlugin] Progress authority unavailable', error);

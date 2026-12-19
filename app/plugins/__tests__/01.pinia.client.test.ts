@@ -1,4 +1,6 @@
+import { flushPromises } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { createDeferred } from '#tests/test-helpers/createDeferred';
 const mocks = vi.hoisted(() => {
   const stop = vi.fn();
   return {
@@ -16,12 +18,18 @@ vi.mock('@/stores/tarkov/progressAuthority', () => ({
 }));
 vi.mock('@/stores/tarkov/progressSaveStatus', () => ({ recordLocalSave: mocks.recordLocalSave }));
 vi.mock('@/utils/logger', () => ({ logger: { error: vi.fn() } }));
-const runPlugin = async () => {
+const runPlugin = async (
+  supabase = {
+    canStartGuestProgress: false,
+    ready: async () => {},
+    user: { id: 'user-1' as string | null },
+  }
+) => {
   const onUnmount = vi.fn();
   const use = vi.fn();
   const plugin = (await import('@/plugins/01.pinia.client')).default;
   await plugin.setup?.({
-    $supabase: { ready: async () => {}, user: { id: 'user-1' } },
+    $supabase: supabase,
     $pinia: { use },
     vueApp: { onUnmount },
   } as unknown as Parameters<NonNullable<typeof plugin.setup>>[0]);
@@ -30,6 +38,28 @@ const runPlugin = async () => {
 describe('progress persistence plugin', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+  it('installs guest persistence while the session read is still pending', async () => {
+    const ready = vi.fn(() => new Promise<void>(() => {}));
+    const setup = runPlugin({ canStartGuestProgress: true, ready, user: { id: null } });
+    await flushPromises();
+    expect(ready).not.toHaveBeenCalled();
+    const { use } = await setup;
+    expect(mocks.initializeProgressAuthority).toHaveBeenCalledExactlyOnceWith(null);
+    expect(use).toHaveBeenCalledOnce();
+  });
+  it('waits for the restored owner before activating progress on other starts', async () => {
+    const user: { id: string | null } = { id: null };
+    const { promise, resolve } = createDeferred<undefined>();
+    const ready = vi.fn(() => promise);
+    const setup = runPlugin({ canStartGuestProgress: false, ready, user });
+    await flushPromises();
+    expect(ready).toHaveBeenCalledOnce();
+    expect(mocks.initializeProgressAuthority).not.toHaveBeenCalled();
+    user.id = 'restored-user';
+    resolve(undefined);
+    await setup;
+    expect(mocks.initializeProgressAuthority).toHaveBeenCalledExactlyOnceWith('restored-user');
   });
   it('still activates and installs persistence when the observer cannot start', async () => {
     mocks.observeProgressAuthority.mockImplementationOnce(() => {

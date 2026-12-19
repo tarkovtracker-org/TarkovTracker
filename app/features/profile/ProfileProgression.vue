@@ -244,6 +244,7 @@
 </template>
 <script setup lang="ts">
   import { computeInvalidProgress } from '@tarkovtracker/progress-contracts/progressInvalidation';
+  import { useEventListener } from '@vueuse/core';
   import GameModeBadge from '@/components/GameModeBadge.vue';
   import { computeCriticalPathFloor } from '@/features/profile/kappaProjectionHelpers';
   import ProfileAchievementsTab from '@/features/profile/ProfileAchievementsTab.vue';
@@ -1160,7 +1161,26 @@
       t
     )
   );
-  const days = computed(() => dailyActivity(timelineAllEvents.value, Date.now()));
+  const activityClock = ref(Date.now());
+  let midnightTimer: ReturnType<typeof setTimeout> | undefined;
+  function refreshActivityClock() {
+    clearTimeout(midnightTimer);
+    const now = Date.now();
+    activityClock.value = now;
+    const tomorrow = new Date(now);
+    tomorrow.setHours(24, 0, 0, 0);
+    midnightTimer = setTimeout(refreshActivityClock, tomorrow.getTime() - now);
+  }
+  onMounted(refreshActivityClock);
+  useEventListener('pageshow', refreshActivityClock);
+  useEventListener('focus', refreshActivityClock);
+  useEventListener(
+    () => (import.meta.client ? document : null),
+    'visibilitychange',
+    refreshActivityClock
+  );
+  onUnmounted(() => clearTimeout(midnightTimer));
+  const days = computed(() => dailyActivity(timelineAllEvents.value, activityClock.value));
   const timelineEvents = computed(() =>
     groupedActivity(timelineAllEvents.value, relevantTasks.value).slice(0, TIMELINE_LIMIT)
   );
@@ -1177,7 +1197,7 @@
     return timelineAllEvents.value[0]?.timestamp ?? null;
   });
   const recentCompletedTasks = computed(() => {
-    const threshold = Date.now() - 7 * DAY_MS;
+    const threshold = activityClock.value - 7 * DAY_MS;
     return relevantTasks.value.reduce((count, task) => {
       if (!isTaskSuccessful(task.id)) {
         return count;

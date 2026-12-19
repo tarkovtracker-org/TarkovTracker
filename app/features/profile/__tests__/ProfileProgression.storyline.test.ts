@@ -223,8 +223,9 @@ const createWrapper = async () => {
       plugins: [createPinia()],
       stubs: {
         ProfileOverviewTab: {
-          props: ['kappaProjection'],
-          template: '<div data-testid="overview-tab" :data-state="kappaProjection.state" />',
+          props: ['kappaProjection', 'days'],
+          template:
+            '<div data-testid="overview-tab" :data-state="kappaProjection.state" :data-last-day="days.at(-1).date" />',
         },
         ProfileTasksTab: {
           name: 'ProfileTasksTab',
@@ -253,6 +254,11 @@ const createWrapper = async () => {
             '<div data-testid="tabs"><button data-testid="select-tasks-tab" @click="$emit(\'update:model-value\', 1)" /><button data-testid="select-hideout-tab" @click="$emit(\'update:model-value\', 2)" /><button data-testid="select-storyline-tab" @click="$emit(\'update:model-value\', 3)" /></div>',
         },
         UAlert: true,
+        AppTooltip: {
+          name: 'AppTooltip',
+          props: ['text', 'open'],
+          template: '<span><slot /><span v-if="open" role="tooltip">{{ text }}</span></span>',
+        },
         UBadge: { template: '<span><slot /></span>' },
         UButton: { template: '<button><slot /></button>' },
         UTooltip: { template: '<span><slot /></span>' },
@@ -269,6 +275,25 @@ const expectNoStoryStoreWrites = () => {
   expect(setStoryObjectiveUncompleteMock).not.toHaveBeenCalled();
 };
 describe('ProfileProgression storyline chapter toggle', () => {
+  it('rolls the activity chart forward at local midnight and after sleep', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+    vi.setSystemTime(new Date(2026, 11, 19, 23, 59, 59));
+    const wrapper = await createWrapper();
+    const lastDay = () =>
+      Number(wrapper.get('[data-testid="overview-tab"]').attributes('data-last-day'));
+    try {
+      expect(lastDay()).toBe(new Date(2026, 11, 19).getTime());
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(lastDay()).toBe(new Date(2026, 11, 20).getTime());
+      vi.setSystemTime(new Date(2026, 11, 22, 10));
+      window.dispatchEvent(new Event('pageshow'));
+      await flushPromises();
+      expect(lastDay()).toBe(new Date(2026, 11, 22).getTime());
+    } finally {
+      wrapper.unmount();
+      vi.useRealTimers();
+    }
+  });
   it('labels the two profile icons without repeating the labels as text', async () => {
     const wrapper = await createWrapper();
     const icons = wrapper.findAll('section span[role="img"][tabindex="0"]');
@@ -433,6 +458,24 @@ describe('ProfileProgression storyline chapter toggle', () => {
     ]);
     wrapper.unmount();
   });
+  it.each(['pvp', 'pve', 'seasonal'])(
+    'uses the sidebar artwork for the %s profile',
+    async (mode) => {
+      routeState.params = { handle: 'rat_one', mode };
+      vi.stubGlobal('$fetch', sharedProfileFetch);
+      sharedProfileFetch.mockResolvedValueOnce({
+        data: createProgressData(),
+        mode,
+        visibility: 'public',
+      });
+      const wrapper = await createWrapper();
+      await flushPromises();
+      expect(wrapper.get('img[src*="/game-modes/"]').attributes('src')).toBe(
+        `/img/game-modes/${mode}.png`
+      );
+      wrapper.unmount();
+    }
+  );
   it('previews admin access privately and keeps earned Christmas badges', async () => {
     viewer.loggedIn = true;
     viewer.id = 'admin';
@@ -446,6 +489,20 @@ describe('ProfileProgression storyline chapter toggle', () => {
     expect(await visible()).toBe(false);
     admin.value = true;
     expect(await visible()).toBe(true);
+    const title = 'page.profile.badge_christmas_2026';
+    const badge = wrapper.get(`button[aria-label="${title}"]`);
+    expect(wrapper.text()).not.toContain(title);
+    const tooltip = wrapper.getComponent({ name: 'AppTooltip' });
+    tooltip.vm.$emit('update:open', true);
+    await flushPromises();
+    expect(wrapper.get('[role="tooltip"]').text()).toBe(title);
+    tooltip.vm.$emit('update:open', false);
+    await flushPromises();
+    expect(wrapper.text()).not.toContain(title);
+    await badge.trigger('click');
+    expect(wrapper.get('[role="tooltip"]').text()).toBe(title);
+    await badge.trigger('click');
+    expect(wrapper.text()).not.toContain(title);
     // A longer pass can mask the real subscription in the effective supporter state.
     account.billingSubscription.value.stripeSubscriptionId = 'sub_real';
     expect(await visible()).toBe(false);
@@ -478,10 +535,20 @@ describe('ProfileProgression storyline chapter toggle', () => {
       const wrapper = await createWrapper();
       await flushPromises();
       expect(wrapper.find('img[src="/img/christmas-2026.webp"]').exists()).toBe(false);
-      expect(wrapper.text().includes('Supporter')).toBe(supporterBadge === 'supporter');
-      expect(wrapper.text().includes('Active Subscriber')).toBe(
-        supporterBadge === 'active_subscriber'
-      );
+      expect(wrapper.text()).not.toContain('Supporter');
+      expect(wrapper.text()).not.toContain('Active Subscriber');
+      const subscriber = supporterBadge === 'active_subscriber';
+      const label = subscriber ? 'Active Subscriber' : 'Supporter';
+      const icon = wrapper.find(`button[aria-label="${label}"]`);
+      expect(icon.exists()).toBe(Boolean(supporterBadge));
+      if (supporterBadge) {
+        const name = subscriber ? 'i-lucide-crown' : 'i-lucide-heart-handshake';
+        expect(icon.find(`[name="${name}"]`).exists()).toBe(true);
+        await icon.trigger('click');
+        expect(wrapper.get('[role="tooltip"]').text()).toBe(label);
+        await icon.trigger('click');
+        expect(wrapper.text()).not.toContain(label);
+      }
       wrapper.unmount();
     }
   );

@@ -43,9 +43,6 @@ lock recovery, and command cleanup live in
 1. Verify automatic Codex reviews are disabled in the repository/dashboard settings.
 2. Keep automatic initial CodeRabbit reviews enabled and incremental reviews disabled as configured
    in `.coderabbit.yaml`. Verify exclusions on translation-only and mixed translation/code PRs.
-   `greptile.json` skips PRs whose title or description contains "update translations from
-   Crowdin" (narrower than CodeRabbit's `Crowdin` title keyword; only Crowdin Sync uses that
-   title, and any PR using it loses Greptile review) and ignores the non-English locale files.
    Fix translation wording in Crowdin; review threads on a Crowdin PR hold Review Admission, and
    each sync rebuilds `locales`, so in-repo edits do not persist.
 3. Retain manual reviewer access. Record representative PR links and observed dashboard settings;
