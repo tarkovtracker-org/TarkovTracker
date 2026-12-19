@@ -247,6 +247,10 @@ generation and failed account intent survives retry.
   fails, skip the final native purge. If native removal then aborts, deleted legacy bytes may
   already be gone while native data remains. Keep unattributable bytes and report incomplete
   removal. An older tab can still write later recovery candidates.
+- Cold guests with no stored session hint or OAuth callback initialize local progress
+  without waiting for Supabase. Stored sessions, callback flows and unreadable hints
+  retain the session readiness check. If an account appears later, the existing auth
+  watcher activates its owner-scoped progress.
 - Database opening has a five-second deadline. A stale late success closes its connection.
   Transient activation uses three fenced attempts, while open timeouts release initial rendering
   after the first deadline. Failed current transitions block progress writes. Superseded failures

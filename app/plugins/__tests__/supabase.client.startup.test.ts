@@ -97,6 +97,7 @@ describe('supabase plugin start-up', () => {
     runtimeConfig.public.supabaseAnonKey = supabaseAnonKey;
     const supabase = await (await startPlugin()).setup;
     expect(supabase?.isOfflineMode).toBe(true);
+    expect(supabase?.canStartGuestProgress).toBe(true);
     expect(mocks.createClient).not.toHaveBeenCalled();
     expect(mocks.offlineFallback).toHaveBeenCalledWith({
       hostname: window.location.hostname,
@@ -149,7 +150,7 @@ describe('supabase plugin start-up', () => {
     const { isResolved, setup } = await startPlugin();
     expect(isResolved()).toBe(false);
     session.resolve({ data: { session: null }, error: null });
-    await setup;
+    await expect(setup).resolves.toMatchObject({ canStartGuestProgress: false });
     expect(mocks.hasSupabaseAuthSessionHint).not.toHaveBeenCalled();
   });
   it('waits for the session when a stored session hint exists', async () => {
@@ -159,7 +160,10 @@ describe('supabase plugin start-up', () => {
     const { isResolved, setup } = await startPlugin();
     expect(isResolved()).toBe(false);
     session.resolve({ data: { session: null }, error: null });
-    await expect(setup).resolves.toMatchObject({ sessionHydrated: true });
+    await expect(setup).resolves.toMatchObject({
+      sessionHydrated: true,
+      canStartGuestProgress: false,
+    });
     expect(mocks.hasSupabaseAuthSessionHint).toHaveBeenCalledTimes(1);
   });
   it('initializes in the background without callback parameters or a session hint', async () => {
@@ -167,9 +171,24 @@ describe('supabase plugin start-up', () => {
     installClient(vi.fn(() => session.promise));
     const { isResolved, setup } = await startPlugin();
     expect(isResolved()).toBe(true);
-    await expect(setup).resolves.toMatchObject({ sessionHydrated: false });
+    await expect(setup).resolves.toMatchObject({
+      sessionHydrated: false,
+      canStartGuestProgress: true,
+    });
     expect(mocks.hasSupabaseAuthSessionHint).toHaveBeenCalledTimes(1);
     session.resolve({ data: { session: null }, error: null });
+  });
+  it('still hydrates a session that appears after guest startup', async () => {
+    const session = createDeferred<{
+      data: { session: ReturnType<typeof createSession> };
+      error: null;
+    }>();
+    installClient(vi.fn(() => session.promise));
+    const supabase = await (await startPlugin()).setup;
+    expect(supabase).toMatchObject({ canStartGuestProgress: true, sessionHydrated: false });
+    session.resolve({ data: { session: createSession('late-user') }, error: null });
+    await flushPromises();
+    expect(supabase).toMatchObject({ sessionHydrated: true, user: { id: 'late-user' } });
   });
   it('initializes in the background when the session hint cannot be read', async () => {
     const error = new Error('storage denied');
@@ -177,8 +196,9 @@ describe('supabase plugin start-up', () => {
       throw error;
     });
     installClient(vi.fn(() => new Promise(() => {})));
-    const { isResolved } = await startPlugin();
+    const { isResolved, setup } = await startPlugin();
     expect(isResolved()).toBe(true);
+    await expect(setup).resolves.toMatchObject({ canStartGuestProgress: false });
     expect(mocks.logger.warn).toHaveBeenCalledWith(
       '[Supabase] Could not inspect localStorage for session hint',
       error
@@ -192,8 +212,9 @@ describe('supabase plugin start-up', () => {
     async (_label, url) => {
       window.history.replaceState(null, '', url);
       installClient(vi.fn(() => new Promise(() => {})));
-      const { isResolved } = await startPlugin();
+      const { isResolved, setup } = await startPlugin();
       expect(isResolved()).toBe(true);
+      await expect(setup).resolves.toMatchObject({ canStartGuestProgress: false });
       expect(mocks.hasSupabaseAuthSessionHint).not.toHaveBeenCalled();
     }
   );
