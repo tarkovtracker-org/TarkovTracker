@@ -214,8 +214,6 @@ export const groupTimelineEvents = (
   return grouped;
 };
 export interface OperatorSummaryContext {
-  faction: string;
-  modeLabel: string;
   completedTasks: number;
   totalTasks: number;
   completedKappa: number;
@@ -227,29 +225,19 @@ export const buildOperatorSummaryLine = (
   t: ProfileTranslate
 ): string => {
   if (context.completedTasks <= 0) {
-    return t('page.profile.operator_summary_fresh', {
-      faction: context.faction,
-      mode: context.modeLabel,
-    });
+    return t('page.profile.operator_summary_fresh', {});
   }
   if (context.totalKappa > 0 && context.completedKappa >= context.totalKappa) {
-    return t('page.profile.operator_summary_kappa_done', {
-      faction: context.faction,
-      mode: context.modeLabel,
-    });
+    return t('page.profile.operator_summary_kappa_done', {});
   }
   if (context.totalKappa > 0) {
     return t('page.profile.operator_summary_kappa', {
       completed: String(context.completedKappa),
-      faction: context.faction,
-      mode: context.modeLabel,
       total: String(context.totalKappa),
     });
   }
   return t('page.profile.operator_summary_tasks', {
     completed: String(context.completedTasks),
-    faction: context.faction,
-    mode: context.modeLabel,
     total: String(context.totalTasks),
   });
 };

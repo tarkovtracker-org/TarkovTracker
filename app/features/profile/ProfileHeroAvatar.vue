@@ -22,21 +22,14 @@
         :class="strokeClass"
       />
     </svg>
-    <div
-      v-if="avatarImage"
-      class="bg-surface-850 border-line absolute inset-2 flex items-center justify-center overflow-hidden rounded-full border"
-    >
-      <img :src="avatarImage" alt="" class="h-12 w-12 object-contain" />
-    </div>
     <UTooltip :text="modeLabel">
       <span
         tabindex="0"
         role="img"
         :aria-label="modeLabel"
-        class="bg-surface-850 border-line absolute flex cursor-help items-center justify-center overflow-hidden rounded-full border"
-        :class="avatarImage ? 'top-0 right-0 size-6' : 'inset-2'"
+        class="bg-surface-850 border-line absolute inset-2 flex cursor-help items-center justify-center overflow-hidden rounded-full border"
       >
-        <GameModeBadge :mode="mode" :size="avatarImage ? 24 : 64" class="size-full" />
+        <GameModeBadge :mode="mode" :size="64" class="size-full" />
       </span>
     </UTooltip>
     <span
@@ -53,7 +46,6 @@
   const props = defineProps<{
     level: number;
     levelPercentage: number;
-    avatarImage?: string;
     mode: GameMode;
     modeLabel: string;
     strokeClass: string;

@@ -26,7 +26,6 @@
         <ProfileHeroAvatar
           :level="level"
           :level-percentage="levelPercentage"
-          :avatar-image="avatarImage"
           :mode="selectedMode"
           :mode-label="modeLabel"
           :stroke-class="accentStyle.stroke"
@@ -47,6 +46,16 @@
             <UTooltip :text="faction">
               <span tabindex="0" role="img" :aria-label="faction" class="inline-flex cursor-help">
                 <FactionBadge :faction="faction" :size="28" />
+              </span>
+            </UTooltip>
+            <UTooltip v-if="achievementEmblem?.imageLink" :text="achievementEmblem.name">
+              <span
+                tabindex="0"
+                role="img"
+                :aria-label="achievementEmblem.name"
+                class="inline-flex cursor-help"
+              >
+                <img :src="achievementEmblem.imageLink" alt="" class="size-7 object-contain" />
               </span>
             </UTooltip>
           </div>
@@ -164,17 +173,11 @@
   const factionEmblem = computed(() =>
     props.faction === 'BEAR' ? '/img/factions/BEAR.webp' : '/img/factions/USEC.webp'
   );
-  const achievementAvatar = computed(() => {
-    const id = props.customization.avatarAchievementId;
-    return id ? props.achievements.find((entry) => entry.id === id)?.imageLink : undefined;
-  });
-  const avatarImage = computed(() => {
-    if (props.customization.avatarMode === 'mode') return undefined;
-    if (props.customization.avatarMode === 'achievement' && achievementAvatar.value) {
-      return achievementAvatar.value;
-    }
-    return factionEmblem.value;
-  });
+  const achievementEmblem = computed(() =>
+    props.customization.avatarMode === 'achievement'
+      ? props.achievements.find((entry) => entry.id === props.customization.avatarAchievementId)
+      : undefined
+  );
   const bioText = computed(() => props.customization.bio || props.summaryLine);
   const showMetaLinks = computed(
     () => props.customization.tags.length > 0 || Boolean(props.tarkovDevProfileUrl)

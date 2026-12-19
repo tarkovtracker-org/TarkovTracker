@@ -32,7 +32,7 @@ export const PROFILE_PLAYSTYLE_TAGS = [
 export type ProfilePlaystyleTag = (typeof PROFILE_PLAYSTYLE_TAGS)[number];
 export const PROFILE_MODULE_KEYS = ['endgame', 'trophies', 'traders', 'activity'] as const;
 export type ProfileModuleKey = (typeof PROFILE_MODULE_KEYS)[number];
-export const PROFILE_AVATAR_MODES = ['faction', 'mode', 'achievement'] as const;
+export const PROFILE_AVATAR_MODES = ['mode', 'achievement'] as const;
 export type ProfileAvatarMode = (typeof PROFILE_AVATAR_MODES)[number];
 export const PROFILE_BIO_MAX_LENGTH = 120;
 export const PROFILE_MAX_TAGS = 3;
@@ -51,7 +51,7 @@ export const DEFAULT_PROFILE_CUSTOMIZATION: ProfileCustomization = {
   accent: 'mode',
   banner: 'auto',
   bio: '',
-  avatarMode: 'faction',
+  avatarMode: 'mode',
   avatarAchievementId: null,
   tags: [],
   pinnedAchievementIds: [],

@@ -46,18 +46,18 @@
         variant="soft"
         :title="statusAlert.title"
       />
-      <UTabs
-        v-if="canRenderProfileContent"
-        :items="profileTabItems"
-        :ui="{
-          label: 'max-md:sr-only',
-          trailingBadge: 'max-xl:hidden',
-          trigger: 'justify-center',
-        }"
-        :model-value="String(selectedTabIndex)"
-        class="w-full"
-        @update:model-value="onTabChange"
-      />
+      <div v-if="canRenderProfileContent" v-show="visibleProfileTab !== 'overview'">
+        <UTabs
+          :items="profileTabItems"
+          :ui="{
+            label: 'max-md:sr-only',
+            trigger: 'justify-center',
+          }"
+          :model-value="String(selectedTabIndex)"
+          class="w-full"
+          @update:model-value="onTabChange"
+        />
+      </div>
       <ProfileTabPanel
         :visible-tab="visibleProfileTab"
         :progress-tiles="progressStripTiles"
@@ -1133,8 +1133,6 @@
   const operatorSummaryLine = computed(() =>
     buildOperatorSummaryLine(
       {
-        faction: modeFaction.value,
-        modeLabel: modeLabel.value,
         completedTasks: completedTasks.value,
         totalTasks: totalTasks.value,
         completedKappa: completedKappaTasks.value,
@@ -1367,20 +1365,14 @@
     {
       label: t('common.tasks', 'Tasks'),
       icon: 'i-mdi-clipboard-check-outline',
-      badge: `${formatNumber(completedTasks.value)}/${formatNumber(totalTasks.value)}`,
     },
     {
       label: t('common.hideout', 'Hideout'),
       icon: 'i-mdi-home-city-outline',
-      badge: hideoutProgressLabel.value,
     },
     {
       label: t('common.storyline', 'Storyline'),
       icon: 'i-mdi-book-open-variant',
-      badge:
-        totalStoryMainObjectives.value > 0
-          ? `${formatNumber(completedStoryMainObjectives.value)}/${formatNumber(totalStoryMainObjectives.value)}`
-          : undefined,
     },
     { label: t('page.profile.achievements'), icon: 'i-mdi-trophy-outline' },
   ]);
