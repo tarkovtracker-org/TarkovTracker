@@ -22,16 +22,17 @@ GitHub's native **Issue Types** feature replaces type labels. Each issue must ha
 
 ### Area Labels (Technical boundaries - which systems are affected)
 
-All area labels use `#c2e0c6` (light green) for visual grouping.
+Use `#c2e0c6` (light green) for visual grouping when configuring area labels.
 
-| Label           | Description                                 | Examples                                                               |
-| --------------- | ------------------------------------------- | ---------------------------------------------------------------------- |
-| `area:ui`       | Vue components, pages, styling              | Component bugs, layout issues, Tailwind CSS, responsive design         |
-| `area:api`      | Nitro server routes, workers, API endpoints | Server routes in `app/server/api/`, Cloudflare Workers, JSON API proxy |
-| `area:database` | Supabase schema, migrations, queries        | Database schema, Postgres queries, migrations, RLS policies            |
-| `area:auth`     | Authentication and authorization            | Login/logout, Supabase Auth, permissions, session management           |
-| `area:realtime` | Team sync, Supabase broadcasts              | Team features, real-time sync, Supabase Realtime, broadcasts           |
-| `area:i18n`     | Translations and localization               | Language files, translation keys, i18n system, locale switching        |
+| Label            | Description                                 | Examples                                                               |
+| ---------------- | ------------------------------------------- | ---------------------------------------------------------------------- |
+| `area:ui`        | Vue components, pages, styling              | Component bugs, layout issues, Tailwind CSS, responsive design         |
+| `area:api`       | Nitro server routes, workers, API endpoints | Server routes in `app/server/api/`, Cloudflare Workers, JSON API proxy |
+| `area:database`  | Supabase schema, migrations, queries        | Database schema, Postgres queries, migrations, RLS policies            |
+| `area:auth`      | Authentication and authorization            | Login/logout, Supabase Auth, permissions, session management           |
+| `area:realtime`  | Team sync, Supabase broadcasts              | Team features, real-time sync, Supabase Realtime, broadcasts           |
+| `area:i18n`      | Translations and localization               | Language files, translation keys, i18n system, locale switching        |
+| `area:resources` | External resource submissions and listings  | Third-party tools, guides, data sources, and API integrations          |
 
 **Note:** Issues can have multiple area labels if they affect multiple systems (e.g., `area:ui` + `area:realtime` for team page display issues).
 
@@ -192,11 +193,11 @@ When someone reports incorrect quest requirements, missing items, wrong item pro
 
 ## Quick Reference
 
-**Total Labels: 13** (down from 31!)
+**14 labels documented across the categories below.**
 
 ### By Category
 
-- Area: 6 labels (area:ui, area:api, area:database, area:auth, area:realtime, area:i18n)
+- Area: 7 labels (area:ui, area:api, area:database, area:auth, area:realtime, area:i18n, area:resources)
 - Priority: 3 labels (priority:high, priority:medium, priority:low)
 - Special: 4 labels (good-first-issue, help-wanted, never-stale, upstream)
 
