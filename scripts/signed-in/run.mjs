@@ -64,8 +64,9 @@ function readLocalCredentials() {
   } catch {
     throw new Error('Could not read disposable Supabase credentials.');
   }
-  if (status.API_URL !== SUPABASE_ORIGIN || !status.ANON_KEY || !status.SERVICE_ROLE_KEY) {
-    throw new Error('Unexpected disposable Supabase URL or missing local keys.');
+  if (status.API_URL !== SUPABASE_ORIGIN) throw new Error('Unexpected disposable Supabase URL');
+  if (![status.ANON_KEY, status.SERVICE_ROLE_KEY].every(Boolean)) {
+    throw new Error('Missing disposable Supabase keys.');
   }
   return status;
 }
