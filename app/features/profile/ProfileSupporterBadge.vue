@@ -11,7 +11,7 @@
       <svg viewBox="0 0 44 44" class="absolute inset-0 size-full">
         <path
           d="M22 2 40 8v16q0 9-18 18Q4 33 4 24V8Z"
-          fill="#171b1d"
+          class="fill-zinc-900"
           stroke="currentColor"
           stroke-width="2"
         />
