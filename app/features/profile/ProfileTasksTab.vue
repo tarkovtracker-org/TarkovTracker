@@ -8,48 +8,55 @@
       :title="t('page.profile.no_tasks')"
     />
     <div v-else class="space-y-4">
-      <div v-for="section in sections" :key="section.key">
-        <button
-          v-if="section.rows.length"
-          type="button"
-          class="mb-2 flex w-full items-center gap-2 text-left"
-          @click="toggleSection(section.key)"
-        >
-          <div
-            class="flex h-8 w-8 items-center justify-center rounded-md"
-            :class="section.chipClass"
+      <div class="flex flex-wrap items-center gap-2">
+        <UInput
+          v-model="searchQuery"
+          type="search"
+          icon="i-mdi-magnify"
+          :aria-label="t('page.profile.tasks_search')"
+          :placeholder="t('page.profile.tasks_search')"
+          class="w-full sm:w-64"
+        />
+        <div class="flex flex-wrap gap-1">
+          <UButton
+            v-for="item in statusFilterOptions"
+            :key="item.key"
+            size="sm"
+            :aria-pressed="statusFilter === item.key"
+            :color="statusFilter === item.key ? 'primary' : 'neutral'"
+            :variant="statusFilter === item.key ? 'soft' : 'ghost'"
+            @click="statusFilter = item.key"
           >
-            <UIcon :name="section.icon" class="h-5 w-5" :class="section.iconClass" />
-          </div>
-          <span class="text-surface-100 text-sm font-semibold">{{ section.label }}</span>
-          <UBadge color="neutral" variant="soft" size="xs">
-            {{ section.rows.length }}
-          </UBadge>
-          <UIcon
-            name="i-mdi-chevron-down"
-            class="text-surface-400 ml-auto h-5 w-5 transition-transform duration-200"
-            :class="sectionChevronClass(section.key)"
-          />
-        </button>
-        <div v-if="showsSectionRows(section)" class="bg-surface-900 border-line rounded-lg border">
-          <ProfileTaskRow
-            v-for="(row, idx) in section.rows"
-            :key="row.task.id"
-            :task="row.task"
-            :status="row.status"
-            :dimmed="row.dimmed"
-            :last="idx === section.rows.length - 1"
-            :expanded="expandedTasks.has(row.task.id)"
-            :objective-completions="objectiveCompletions"
-            @toggle="toggleTask"
-          />
+            {{ item.label }}
+          </UButton>
         </div>
       </div>
+      <UAlert
+        v-if="!hasVisibleRows"
+        icon="i-mdi-filter-off-outline"
+        color="neutral"
+        variant="soft"
+        :title="t('page.profile.tasks_filter_empty')"
+      />
+      <ProfileTaskSection
+        v-for="section in sections"
+        :key="section.key"
+        :label="section.label"
+        :icon="section.icon"
+        :chip-class="section.chipClass"
+        :icon-class="section.iconClass"
+        :rows="section.rows"
+        :collapsed="collapsedSections.has(section.key)"
+        :expanded-tasks="expandedTasks"
+        :objective-completions="objectiveCompletions"
+        @toggle-section="toggleSection(section.key)"
+        @toggle-task="toggleTask"
+      />
     </div>
   </div>
 </template>
 <script setup lang="ts">
-  import ProfileTaskRow from '@/features/profile/ProfileTaskRow.vue';
+  import ProfileTaskSection from '@/features/profile/ProfileTaskSection.vue';
   import type { Task } from '@/types/tarkov';
   const TASK_STATUS_PRESENTATION = {
     failed: { icon: 'i-mdi-close-circle', color: 'text-error-400' },
@@ -82,22 +89,27 @@
   const { t } = useI18n({ useScope: 'global' });
   const collapsedSections = ref(new Set<string>());
   const expandedTasks = ref(new Set<string>());
+  const searchQuery = ref('');
+  const statusFilter = ref<'all' | SectionKey>('all');
+  const statusFilterOptions = computed(
+    () =>
+      [
+        { key: 'all', label: t('common.all', 'All') },
+        { key: 'available', label: t('common.available', 'Available') },
+        { key: 'locked', label: t('common.locked', 'Locked') },
+        { key: 'completed', label: t('common.completed', 'Completed') },
+      ] as const
+  );
   const toggleSection = (key: string) => {
     const next = new Set(collapsedSections.value);
-    if (next.has(key)) {
-      next.delete(key);
-    } else {
-      next.add(key);
-    }
+    if (next.has(key)) next.delete(key);
+    else next.add(key);
     collapsedSections.value = next;
   };
   const toggleTask = (taskId: string) => {
     const next = new Set(expandedTasks.value);
-    if (next.has(taskId)) {
-      next.delete(taskId);
-    } else {
-      next.add(taskId);
-    }
+    if (next.has(taskId)) next.delete(taskId);
+    else next.add(taskId);
     expandedTasks.value = next;
   };
   interface TaskRow {
@@ -119,11 +131,19 @@
     if (props.isTaskSuccessful(taskId)) return 'complete';
     return props.isTaskLocked(taskId) ? 'locked' : 'available';
   };
+  const matchesTaskFilter = (task: Task, sectionKey: SectionKey, term: string): boolean => {
+    if (statusFilter.value !== 'all' && statusFilter.value !== sectionKey) return false;
+    if (!term) return true;
+    return [task.name ?? '', task.trader?.name ?? ''].join(' ').toLocaleLowerCase().includes(term);
+  };
   const rowsBySection = (): Record<SectionKey, TaskRow[]> => {
     const rows: Record<SectionKey, TaskRow[]> = { available: [], locked: [], completed: [] };
+    const term = searchQuery.value.trim().toLocaleLowerCase();
     for (const task of props.countedTasks) {
       const status = taskStatus(task.id);
-      rows[SECTION_BY_STATUS[status]].push({
+      const sectionKey = SECTION_BY_STATUS[status];
+      if (!matchesTaskFilter(task, sectionKey, term)) continue;
+      rows[sectionKey].push({
         task,
         status: TASK_STATUS_PRESENTATION[status],
         dimmed: props.isTaskSuccessful(task.id),
@@ -160,8 +180,5 @@
       },
     ];
   });
-  const sectionChevronClass = (key: SectionKey): string =>
-    collapsedSections.value.has(key) ? '-rotate-90' : '';
-  const showsSectionRows = (section: StatusSection): boolean =>
-    section.rows.length > 0 && !collapsedSections.value.has(section.key);
+  const hasVisibleRows = computed(() => sections.value.some((section) => section.rows.length > 0));
 </script>

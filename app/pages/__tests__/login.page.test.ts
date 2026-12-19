@@ -6,12 +6,21 @@ import { nextTick } from 'vue';
 import LoginPage from '@/pages/login.vue';
 import { STORAGE_KEYS } from '@/utils/storageKeys';
 import type { OAuthProvider } from '@/composables/useOAuthLogin';
-const { authState, navigateToMock } = vi.hoisted(() => ({
-  authState: { loggedIn: false },
-  navigateToMock: vi.fn(),
-}));
+const { authState, navigateToMock, supabaseMock } = vi.hoisted(() => {
+  const authState = { loggedIn: false };
+  return {
+    authState,
+    navigateToMock: vi.fn(),
+    supabaseMock: {
+      isOfflineMode: false,
+      ready: async () => {},
+      user: authState,
+      signInAsPreviewAccount: vi.fn().mockResolvedValue(undefined),
+    },
+  };
+});
 mockNuxtImport('useNuxtApp', () => () => ({
-  $supabase: { isOfflineMode: false, ready: async () => {}, user: authState },
+  $supabase: supabaseMock,
 }));
 mockNuxtImport('navigateTo', () => navigateToMock);
 mockNuxtImport('useRoute', () => () => ({ query: {} }));
@@ -51,6 +60,9 @@ describe('last used sign-in badge', () => {
     });
   beforeEach(() => {
     authState.loggedIn = false;
+    supabaseMock.isOfflineMode = false;
+    supabaseMock.signInAsPreviewAccount.mockClear();
+    navigateToMock.mockClear();
     localStorage.removeItem(STORAGE_KEYS.lastUsedSignIn);
     sessionStorage.removeItem(STORAGE_KEYS.redirectSignInCandidate);
   });
@@ -110,4 +122,20 @@ describe('last used sign-in badge', () => {
       wrapper.unmount();
     }
   );
+  it('shows the preview test account button only in offline mode and signs in', async () => {
+    const onlineWrapper = mountPage();
+    expect(onlineWrapper.text()).not.toContain('page.login.preview_account_button');
+    onlineWrapper.unmount();
+    supabaseMock.isOfflineMode = true;
+    const offlineWrapper = mountPage();
+    const previewBtn = offlineWrapper
+      .findAll('button')
+      .find((btn) => btn.text().includes('page.login.preview_account_button'));
+    expect(previewBtn).toBeDefined();
+    await previewBtn!.trigger('click');
+    await flushPromises();
+    expect(supabaseMock.signInAsPreviewAccount).toHaveBeenCalledOnce();
+    expect(navigateToMock).toHaveBeenCalledWith('/profile', { replace: true });
+    offlineWrapper.unmount();
+  });
 });

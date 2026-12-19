@@ -28,6 +28,7 @@ import type {
   StoryChapter,
   PrestigeLevel,
   GameEdition,
+  Trader,
 } from '@/types/tarkov';
 import type { GameMode } from '@/utils/constants';
 import type { TaskIdAliasMapping } from '@tarkovtracker/progress-contracts/taskIdAliases';
@@ -268,6 +269,7 @@ const loadProfileCatalogs = async (
   return {
     taskAliases: readTaskAliasesForMode(core.data.taskIdAliases, gameMode),
     tasks: useGraphBuilder().processTaskData(normalized.tasks).tasks,
+    traders: core.data.traders ?? [],
     duplicateObjectiveIds: normalized.duplicateObjectiveIds,
     chapters: optionalResult(chaptersResult) ?? [],
     editions: optionalResult(editionsResult) ?? [],
@@ -316,6 +318,7 @@ export function useProfileTaskMetadata(mode: Ref<GameMode>, language: Ref<string
     scope: string;
     taskAliases?: TaskIdAliasMapping;
     tasks: Task[];
+    traders: Trader[];
     duplicateObjectiveIds: Map<string, string[]>;
     chapters: StoryChapter[];
     editions: GameEdition[];
@@ -377,6 +380,7 @@ export function useProfileTaskMetadata(mode: Ref<GameMode>, language: Ref<string
     hideoutStations: computed(() => activeSnapshot.value?.hideoutStations),
     neededItemHideoutModules: computed(() => activeSnapshot.value?.neededItemHideoutModules ?? []),
     tasks: computed(() => activeSnapshot.value?.tasks ?? []),
+    traders: computed(() => activeSnapshot.value?.traders ?? []),
     taskAliases: computed(() => activeSnapshot.value?.taskAliases),
     loading: computed(() => !activeSnapshot.value && !error.value),
     error,

@@ -7,16 +7,6 @@ export interface TimelineEvent {
   title: string;
   tone: TimelineTone;
 }
-export interface AchievementRow {
-  barClass: string;
-  completed: number;
-  icon: string;
-  iconClass: string;
-  id: string;
-  percentage: number;
-  title: string;
-  total: number;
-}
 export interface KappaProjection {
   confidence: 'high' | 'low' | 'medium' | null;
   daysRemaining: number | null;
