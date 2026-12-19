@@ -155,6 +155,20 @@ const datasets = ['tasks-core', 'tasks-objectives', 'tasks-rewards', 'editions',
 type Catalog = Parameters<typeof mapAvailableQuestIds>[1];
 // One public snapshot per isolate. Never cache preferences, progress or evaluated IDs.
 let prepared: { identity: string; catalog: Catalog } | undefined;
+function rememberCatalog(
+  batch: Awaited<ReturnType<typeof readCatalogBatch>>,
+  parts: Awaited<ReturnType<typeof readParts>>,
+  catalog: Catalog
+) {
+  if (
+    batch &&
+    batch.size <= 8 * 1024 * 1024 &&
+    parts.core.release === String(batch.manifest.completedAt) &&
+    !parts.stale
+  ) {
+    prepared = { identity: batch.identity, catalog };
+  }
+}
 async function loadAvailabilityCatalog(event: H3Event, mode: GameMode, gameEdition: number) {
   const catalogMode = API_GAME_MODES[mode];
   const batch = await readCatalogBatch(
@@ -167,14 +181,7 @@ async function loadAvailabilityCatalog(event: H3Event, mode: GameMode, gameEditi
   }
   const parts = await readParts(event, catalogMode, batch?.manifest);
   const catalog = assembleCatalog(parts, gameEdition);
-  if (
-    batch &&
-    batch.size <= 8 * 1024 * 1024 &&
-    parts.core.release === String(batch.manifest.completedAt) &&
-    !parts.stale
-  ) {
-    prepared = { identity: batch.identity, catalog };
-  }
+  rememberCatalog(batch, parts, catalog);
   return catalog;
 }
 export default defineEventHandler(async (event) => {
