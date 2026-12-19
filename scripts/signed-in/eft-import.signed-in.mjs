@@ -3,12 +3,11 @@ import { expect, test } from '@playwright/test';
 import { createClient } from '@supabase/supabase-js';
 import { APP_ORIGIN, SUPABASE_ORIGIN, assertLocalSupabase } from './targets.mjs';
 assertLocalSupabase();
-
 const TASK_ID = '61604635c725987e815b1a46';
+const task = { id: TASK_ID, name: 'Synthetic quest', objectives: [], failConditions: [] };
 const OBSERVED_AT = Date.parse('2026-02-21T10:14:24.222Z');
 const localClient = (key) =>
   createClient(SUPABASE_ORIGIN, key, { auth: { persistSession: false, autoRefreshToken: false } });
-
 function syntheticLog() {
   const notification = {
     type: 'new_message',
@@ -30,7 +29,6 @@ function syntheticLog() {
     '',
   ].join('\n');
 }
-
 test('confirms an EFT log import and persists the quest in signed-in PvP progress', async ({
   browser,
 }) => {
@@ -69,8 +67,13 @@ test('confirms an EFT log import and persists the quest in signed-in PvP progres
         socket.connectToServer();
       else void socket.close();
     });
-    // The dev stack has no deployed KV catalog. Keep the real import parser and save path;
-    // make only the versioned metadata response deterministic.
+    // The import preview requires the core task catalog first. The local dev stack has no
+    // deployed KV, so fixture those two metadata responses, not the parser or cloud save.
+    const isCoreCatalog = (url) =>
+      url.origin === APP_ORIGIN && url.pathname === '/api/tarkov/tasks-core';
+    await context.route(isCoreCatalog, (route) =>
+      route.fulfill({ json: { data: { tasks: [task], maps: [], traders: [] } } })
+    );
     await context.route(
       (url) =>
         url.origin === APP_ORIGIN &&
@@ -80,7 +83,7 @@ test('confirms an EFT log import and persists the quest in signed-in PvP progres
         route.fulfill({
           json: {
             data: {
-              tasks: [{ id: TASK_ID, name: 'Synthetic quest', objectives: [], failConditions: [] }],
+              tasks: [task],
             },
             dataOverlay: { version: 'signed-in-fixture', sha256: '0'.repeat(64) },
             catalog: { lang: 'en', gameMode: 'regular' },
@@ -98,19 +101,28 @@ test('confirms an EFT log import and persists the quest in signed-in PvP progres
       if (error) throw new Error(`Could not read disposable PvP progress: ${error.message}`);
       return data?.progress_data.taskCompletions?.[TASK_ID] ?? null;
     };
-
     const page = await context.newPage();
+    const catalogReady = page.waitForResponse(
+      (response) => isCoreCatalog(new URL(response.url())) && response.ok()
+    );
     await page.goto(`${APP_ORIGIN}/settings#imports`);
+    await (await catalogReady).finished();
     await expect(page.getByRole('button', { name: 'Account menu' })).toBeVisible();
     const card = page.locator('#eft-logs');
-    const chooser = card.locator('input[type="file"][accept=".log,.zip"]');
+    const browse = card.getByRole('button', { name: 'choose .log / .zip files', exact: true });
+    await expect(browse).toBeEnabled();
     expect(await storedCompletion()).toBeNull();
-    await chooser.setInputFiles({
+    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), browse.click()]);
+    await chooser.setFiles({
       name: 'output.log',
       mimeType: 'text/plain',
       buffer: Buffer.from(syntheticLog()),
     });
     const confirm = card.getByRole('button', { name: 'Confirm Import', exact: true });
+    await expect(
+      confirm.or(card.getByText('EFT Logs Import Failed', { exact: true }))
+    ).toBeVisible();
+    expect(await card.innerText()).not.toContain('EFT Logs Import Failed');
     await expect(confirm).toBeEnabled();
     expect(await storedCompletion()).toBeNull();
     await confirm.click();
