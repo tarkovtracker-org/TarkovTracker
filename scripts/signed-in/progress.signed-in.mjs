@@ -140,7 +140,6 @@ testWithAccount(
     }
   }
 );
-
 async function exportProgressBackup(page) {
   const pendingDownload = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Export Progress Backup', exact: true }).click();
@@ -162,7 +161,6 @@ testWithAccount(
       await page.goto(`${APP_ORIGIN}/settings#backup-restore`);
       const backup = await exportProgressBackup(page);
       expect(JSON.parse(backup.buffer.toString('utf8')).pvp.level).toBe(12);
-
       await page.goto(`${APP_ORIGIN}/settings#progression`);
       await setLevel(page, 17);
       await expect.poll(() => persistedLevel(client, account.id)).toBe(17);
@@ -177,7 +175,6 @@ testWithAccount(
     } finally {
       await context.close();
     }
-
     const second = await account.openBrowser();
     try {
       await openProgression(second.context, 12);
