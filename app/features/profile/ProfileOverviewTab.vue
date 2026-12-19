@@ -33,9 +33,13 @@
                 </div>
                 <div class="text-surface-100 mt-1 text-sm font-medium">
                   {{
-                    t('page.profile.recent_momentum_value', {
-                      count: formatNumber(recentCompletedTasks),
-                    })
+                    t(
+                      'page.profile.recent_momentum_value',
+                      {
+                        count: formatNumber(recentCompletedTasks),
+                      },
+                      recentCompletedTasks
+                    )
                   }}
                 </div>
               </div>

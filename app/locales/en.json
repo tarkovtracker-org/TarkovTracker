@@ -2507,7 +2507,7 @@
       "started": "Started",
       "latest_activity": "Latest Activity",
       "recent_momentum": "7-Day Momentum",
-      "recent_momentum_value": "{count} tasks completed",
+      "recent_momentum_value": "{count} task completed | {count} tasks completed",
       "no_timeline": "No timestamped activity yet for this mode.",
       "progress_overview": "Progress Overview",
       "progress_overview_subtitle": "Daily completions · Last 14 days",
