@@ -216,17 +216,20 @@ vi.mock('vue-i18n', async (importOriginal) => ({
     locale: { value: 'en' },
   }),
 }));
-const createWrapper = async () => {
+const createWrapper = async (renderOverview = false) => {
   const { default: ProfileProgression } = await import('@/features/profile/ProfileProgression.vue');
   return mount(ProfileProgression, {
     global: {
       plugins: [createPinia()],
       stubs: {
-        ProfileOverviewTab: {
-          props: ['kappaProjection', 'days'],
-          template:
-            '<div data-testid="overview-tab" :data-state="kappaProjection.state" :data-last-day="days.at(-1).date" />',
-        },
+        GenericCard: { template: '<div><slot name="content" /></div>' },
+        ProfileOverviewTab: renderOverview
+          ? false
+          : {
+              props: ['kappaProjection', 'days'],
+              template:
+                '<div data-testid="overview-tab" :data-state="kappaProjection.state" :data-last-day="days.at(-1).date" />',
+            },
         ProfileTasksTab: {
           name: 'ProfileTasksTab',
           props: ['countedTasks', 'isTaskLocked', 'objectiveCompletions'],
@@ -836,6 +839,36 @@ describe('ProfileProgression storyline chapter toggle', () => {
     const [mode, language] = profileMetadataScopes.mock.calls.at(-1)!;
     expect(mode.value).toBe('pve');
     expect(language.value).toBe('en');
+    wrapper.unmount();
+  });
+  it('renders completed objectives inside their task and counts them in the daily chart', async () => {
+    const timestamp = Date.now();
+    profileMetadataTasks.value = [
+      {
+        id: 'done',
+        name: 'Completed task',
+        trader: { id: 'trader', name: 'Trader', imageLink: '/trader.png' },
+        objectives: [{ id: 'a', description: 'Nested objective' }],
+      },
+      {
+        id: 'open',
+        name: 'Open task',
+        objectives: [{ id: 'b', description: 'Standalone objective' }],
+      },
+    ] as Task[];
+    const progress = { complete: true, timestamp };
+    pvpOverrides = {
+      taskCompletions: { done: progress },
+      taskObjectives: { a: progress, b: progress },
+    };
+    const wrapper = await createWrapper(true);
+    expect(wrapper.findAll('article details')).toHaveLength(1);
+    expect(wrapper.get('details li').text()).toBe('Nested objective');
+    expect(wrapper.get('article img').attributes('src')).toBe('/trader.png');
+    expect(wrapper.text()).toContain('Standalone objective');
+    const bars = wrapper.findAll('figure button');
+    expect(bars).toHaveLength(14);
+    expect(bars.at(-1)?.attributes('aria-label')).toMatch(/1 .* 2$/);
     wrapper.unmount();
   });
   it('projects remaining Kappa progress using the isolated task graph', async () => {

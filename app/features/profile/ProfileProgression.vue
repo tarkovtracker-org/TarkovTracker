@@ -1197,7 +1197,7 @@
     return timelineAllEvents.value[0]?.timestamp ?? null;
   });
   const recentCompletedTasks = computed(() => {
-    const threshold = activityClock.value - 7 * DAY_MS;
+    const threshold = Date.now() - 7 * DAY_MS;
     return relevantTasks.value.reduce((count, task) => {
       if (!isTaskSuccessful(task.id)) {
         return count;
