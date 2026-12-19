@@ -42,6 +42,7 @@ const mountShell = async () => {
         NuxtImg: true,
         NuxtLink: { template: '<a><slot /></a>' },
         OlderTabRecoveryNotice: true,
+        SeasonPassNotice: true,
         PromotedTwitchEmbed: true,
         PwaUpdateBanner: true,
         UIcon: true,
