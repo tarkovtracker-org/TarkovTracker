@@ -1,12 +1,22 @@
 name: Signed-in browser tests
 on:
   workflow_dispatch:
+    inputs:
+      teams:
+        description: Run team browser checks with disposable Edge Functions
+        type: boolean
+        default: false
   pull_request:
     branches: [main]
     paths:
       - 'app/**'
       - 'supabase/config.toml'
       - 'supabase/migrations/**'
+      - 'supabase/functions/_shared/**'
+      - 'supabase/functions/team-create/**'
+      - 'supabase/functions/team-join/**'
+      - 'supabase/functions/team-leave/**'
+      - 'supabase/functions/deno.*'
       - 'scripts/signed-in/**'
       - 'scripts/checks/check-supabase-ci.mjs'
       - 'nuxt.config.ts'
@@ -30,10 +40,28 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2
       - uses: ./.github/actions/setup-project
         with:
           prepare-nuxt: 'false'
       - name: Install Chromium
         run: pnpm exec playwright install --with-deps --only-shell chromium
+      - name: Opt in to disposable team Edge Functions when relevant files change
+        env:
+          RUN_TEAMS: ${{ inputs.teams || false }}
+        run: |
+          if [[ "$RUN_TEAMS" == "true" ]] || {
+            [[ "$GITHUB_EVENT_NAME" == "pull_request" ]] && ! git diff --quiet HEAD^1 HEAD -- \
+              scripts/signed-in/run.mjs scripts/signed-in/team.signed-in.mjs \
+              app/features/team app/pages/team.vue app/stores/team \
+              app/stores/useTeamStore.ts app/stores/useSystemStore.ts \
+              app/utils/realtime app/plugins/supabase.client.ts \
+              app/composables/api/useEdgeFunctions.ts supabase/config.toml supabase/migrations \
+              supabase/functions/_shared supabase/functions/team-create supabase/functions/team-join \
+              supabase/functions/team-leave supabase/functions/deno.json supabase/functions/deno.lock \
+              .github/workflows/signed-in-browser.yml
+          }; then
+            echo 'SIGNED_IN_TEAMS=1' >> "$GITHUB_ENV"
+          fi
       - name: Run signed-in checks against disposable Supabase
         run: pnpm run test:signed-in
