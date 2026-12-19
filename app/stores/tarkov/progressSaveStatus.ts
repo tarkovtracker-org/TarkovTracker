@@ -115,7 +115,7 @@ export const hasUnsavedProgressChanges = (): boolean =>
     (unacknowledgedLocalFailure || hasPendingCloudChanges()));
 if (typeof window !== 'undefined') {
   window.addEventListener('beforeunload', (event) => {
-    if (status.local !== 'pending' || !hasUnsavedProgressChanges()) return;
+    if (!hasUnsavedProgressChanges()) return;
     event.preventDefault();
     event.returnValue = '';
   });
