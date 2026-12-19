@@ -11,7 +11,7 @@ import {
   validMapAvailabilityToken,
 } from '@/server/utils/mapAvailabilityRequest';
 import { mapAvailableQuestIds } from '@/server/utils/mapQuestAvailability';
-import { readNeutralCatalog } from '@/server/utils/serveCatalog';
+import { readCatalogBatch, readNeutralCatalog } from '@/server/utils/serveCatalog';
 import { API_GAME_MODES, GAME_MODE_VALUES, type GameMode } from '@/utils/constants';
 import { sanitizeOwnedProgressData } from '@/utils/progressSanitizers';
 import type {
@@ -99,18 +99,46 @@ function mergeAvailabilityTasks(
     };
   });
 }
+const datasets = ['tasks-core', 'tasks-objectives', 'tasks-rewards', 'editions', 'prestige'];
+type Catalog = Parameters<typeof mapAvailableQuestIds>[1];
+// One public snapshot per isolate. Never cache preferences, progress or evaluated IDs.
+let prepared: { identity: string; catalog: Catalog } | undefined;
 async function loadAvailabilityCatalog(event: H3Event, mode: GameMode, gameEdition: number) {
   const catalogMode = API_GAME_MODES[mode];
+  const batch = await readCatalogBatch(
+    event,
+    datasets.map((name) => name + '/' + catalogMode)
+  );
+  if (batch && prepared?.identity === batch.identity) {
+    if (!prepared.catalog.editions.some(({ value }) => value === gameEdition)) throw unavailable();
+    return prepared.catalog;
+  }
   const [core, objectives, rewards, editions, prestige] = await Promise.all([
-    readNeutralCatalog<TarkovTasksCoreQueryResult>(event, 'tasks-core', catalogMode),
-    readNeutralCatalog<TarkovTaskObjectivesQueryResult>(event, 'tasks-objectives', catalogMode),
-    readNeutralCatalog<TarkovTaskRewardsQueryResult>(event, 'tasks-rewards', catalogMode),
+    readNeutralCatalog<TarkovTasksCoreQueryResult>(
+      event,
+      'tasks-core',
+      catalogMode,
+      batch?.manifest
+    ),
+    readNeutralCatalog<TarkovTaskObjectivesQueryResult>(
+      event,
+      'tasks-objectives',
+      catalogMode,
+      batch?.manifest
+    ),
+    readNeutralCatalog<TarkovTaskRewardsQueryResult>(
+      event,
+      'tasks-rewards',
+      catalogMode,
+      batch?.manifest
+    ),
     readNeutralCatalog<{ editions: GameEdition[]; storyChapters?: StoryChapter[] }>(
       event,
       'editions',
-      catalogMode
+      catalogMode,
+      batch?.manifest
     ),
-    readNeutralCatalog<TarkovPrestigeQueryResult>(event, 'prestige', catalogMode),
+    readNeutralCatalog<TarkovPrestigeQueryResult>(event, 'prestige', catalogMode, batch?.manifest),
   ]);
   if (
     !core.release ||
@@ -122,7 +150,7 @@ async function loadAvailabilityCatalog(event: H3Event, mode: GameMode, gameEditi
   if (!tasks.length || !traders.length) throw unavailable();
   const gameEditions = requireCatalogArray(editions.data.editions);
   if (!gameEditions.some(({ value }) => value === gameEdition)) throw unavailable();
-  return {
+  const catalog = {
     tasks: mergeAvailabilityTasks(
       tasks,
       requireCatalogArray(objectives.data.tasks),
@@ -133,6 +161,15 @@ async function loadAvailabilityCatalog(event: H3Event, mode: GameMode, gameEditi
     storyChapters: editions.data.storyChapters ?? [],
     prestige: requireCatalogArray(prestige.data.prestige),
   };
+  if (
+    batch &&
+    batch.size <= 8 * 1024 * 1024 &&
+    core.release === String(batch.manifest.completedAt) &&
+    ![core, objectives, rewards, editions, prestige].some((part) => part.stale)
+  ) {
+    prepared = { identity: batch.identity, catalog };
+  }
+  return catalog;
 }
 export default defineEventHandler(async (event) => {
   setHeader(event, 'Cache-Control', 'private, no-store');

@@ -6,13 +6,16 @@ import apiProtection from '@/server/middleware/api-protection';
 import availability from '@/server/routes/_internal/map-quest-availability.post';
 import { adminSupabaseFetch } from '@/server/utils/adminSupabase';
 import { guardMapAvailabilityRequest } from '@/server/utils/mapAvailabilityRequest';
-import { readNeutralCatalog } from '@/server/utils/serveCatalog';
+import { readCatalogBatch, readNeutralCatalog } from '@/server/utils/serveCatalog';
 import { normalizeTraderRequirements } from '@/utils/tasks/requirements';
 vi.mock('@/server/utils/adminSupabase', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/server/utils/adminSupabase')>()),
   adminSupabaseFetch: vi.fn(),
 }));
-vi.mock('@/server/utils/serveCatalog', () => ({ readNeutralCatalog: vi.fn() }));
+vi.mock('@/server/utils/serveCatalog', () => ({
+  readCatalogBatch: vi.fn(),
+  readNeutralCatalog: vi.fn(),
+}));
 mockNuxtImport('useRuntimeConfig', () => () => ({
   mapAvailabilityServiceToken: 'fixture-map-token',
   supabaseUrl: 'https://example.supabase.co',
@@ -132,6 +135,31 @@ describe('Tracker map availability service', () => {
   it('returns unavailable for an edition absent from the published catalog', async () => {
     const unknownEdition = JSON.stringify({ ...JSON.parse(input), gameEdition: 99 });
     expect((await call(unknownEdition)).status).toBe(503);
+  });
+  it('reuses only the current catalog and rechecks preferences and edition on hits', async () => {
+    const read = vi.mocked(readNeutralCatalog);
+    const original = read.getMockImplementation()!;
+    let release = 101;
+    vi.mocked(readCatalogBatch).mockImplementation(async () => ({
+      manifest: { completedAt: release, overlaySha: 'test', entries: {} },
+      identity: String(release),
+      size: 1024,
+    }));
+    read.mockImplementation(async (...args) => ({
+      ...(await original(...args)),
+      release: String(release),
+    }));
+    expect((await call(input)).status).toBe(200);
+    vi.mocked(adminSupabaseFetch).mockResolvedValue([{ tasks_require_trader_levels: false }]);
+    const second = await call(input);
+    expect((await second.json()).activeTaskIds).toContain('loyalty-gated');
+    expect(adminSupabaseFetch).toHaveBeenCalledTimes(2);
+    const unknown = JSON.stringify({ ...JSON.parse(input), gameEdition: 99 });
+    expect((await call(unknown)).status).toBe(503);
+    expect(read).toHaveBeenCalledTimes(5);
+    release++;
+    expect((await call(input)).status).toBe(200);
+    expect(read).toHaveBeenCalledTimes(10);
   });
   it('rejects a same-release objectives snapshot that omits a core quest', async () => {
     const read = vi.mocked(readNeutralCatalog);
