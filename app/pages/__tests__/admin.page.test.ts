@@ -54,6 +54,7 @@ describe('admin page', () => {
         stubs: {
           AdminAuditLog: { template: '<div data-testid="audit-log" />' },
           AdminCacheCard: { template: '<div data-testid="cache-card" />' },
+          AdminSeasonPassReview: true,
           AdminSupporterAccessCard: { template: '<div data-testid="supporter-card" />' },
           AdminTwitchConfigCard: { template: '<div data-testid="twitch-config-card" />' },
           UAlert: true,
@@ -79,6 +80,7 @@ describe('admin page', () => {
         stubs: {
           AdminAuditLog: true,
           AdminCacheCard: true,
+          AdminSeasonPassReview: true,
           AdminSupporterAccessCard: true,
           AdminTwitchConfigCard: true,
           UAlert: true,

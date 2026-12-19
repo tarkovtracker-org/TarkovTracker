@@ -25,6 +25,7 @@
       <ClientOnly>
         <OlderTabRecoveryNotice />
         <PwaUpdateBanner />
+        <SeasonPassNotice />
       </ClientOnly>
       <div :class="contentWrapperClass">
         <slot />
@@ -50,6 +51,7 @@
 <script setup lang="ts">
   import { useScrollRoot } from '@/composables/useScrollRoot';
   import { useSharedBreakpoints } from '@/composables/useSharedBreakpoints';
+  import SeasonPassNotice from '@/features/supporter/SeasonPassNotice.vue';
   import AppBar from '@/shell/AppBar.vue';
   import AppFooter from '@/shell/AppFooter.vue';
   import NavDrawer from '@/shell/NavDrawer.vue';

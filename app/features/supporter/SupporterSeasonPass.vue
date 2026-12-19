@@ -3,7 +3,31 @@
     <div class="flex flex-wrap items-center justify-between gap-4">
       <div class="space-y-1">
         <h2 class="text-lg font-semibold">{{ t('page.supporter.season_pass_title') }}</h2>
-        <p class="text-surface-400 text-sm">{{ t('page.supporter.season_pass_description') }}</p>
+        <p v-if="showTarget" class="text-sm">
+          {{ t('page.supporter.season_pass_target') }}
+          <a
+            href="https://x.com/nikgeneburn/status/2133523998432735443"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="underline"
+          >
+            {{ t('page.supporter.season_pass_source') }}
+          </a>
+        </p>
+        <p class="text-surface-400 text-sm">
+          {{
+            hasLegacyPass
+              ? t('page.supporter.season_pass_original')
+              : t('page.supporter.season_pass_description')
+          }}
+        </p>
+        <p v-if="activeSeasonPass?.expiresAt" class="text-sm">
+          {{
+            t('page.supporter.season_pass_deadline', {
+              date: new Date(activeSeasonPass.expiresAt).toLocaleDateString(locale),
+            })
+          }}
+        </p>
         <div v-if="holidayOffer" class="mt-2 flex items-center gap-2 text-sm">
           <img src="/img/christmas-2026.webp" width="48" height="48" alt="" />
           {{ t('page.supporter.season_pass_holiday') }}
@@ -42,10 +66,12 @@
   const props = defineProps<{ auth: SupporterAuthState; confirming: boolean }>();
   const { t, locale } = useI18n({ useScope: 'global' });
   const clock = useNow({ interval: 60000 });
+  const showTarget = computed(() => clock.value.getTime() < Date.UTC(2026, 11, 26));
   const holidayOffer = computed(() => clock.value.toISOString().startsWith('2026-12'));
   const { seasonPassEnabled } = useRuntimeConfig().public;
   const {
     activeSeasonPass,
+    hasLegacyPass,
     billingSubscription,
     isActiveSubscriber,
     checkoutPending,

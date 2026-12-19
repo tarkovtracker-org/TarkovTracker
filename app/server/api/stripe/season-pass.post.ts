@@ -35,7 +35,7 @@ async function stripeCall<T>(operation: () => Promise<T>, unavailable = false): 
 }
 export default defineEventHandler(async (event) => {
   const config = useRuntimeConfig(event);
-  const priceId = config.stripeSeasonPassPrice;
+  const priceId = config.stripeCappedPassPrice;
   if (!config.public.seasonPassEnabled || !priceId) {
     throw createError({ statusCode: 404, message: 'Season pass unavailable' });
   }
@@ -84,7 +84,7 @@ async function findOrReservePassAttempt(
   return { attempt, validatedPriceId };
 }
 function reservePassAttempt(rpc: PassRpc, userId: string, priceId: string | null) {
-  return rpc<PassLookup>('reserve_season_supporter_pass', {
+  return rpc<PassLookup>('reserve_capped_season_supporter_pass', {
     p_user_id: userId,
     p_season: SEASON,
     p_price_id: priceId,
