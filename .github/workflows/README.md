@@ -193,7 +193,9 @@ edit the title to re-run it.
 ### PR Checks (`pr-checks.yml`)
 
 **Trigger:** PR opened/updated/reopened
-**Jobs:** `PR Meta` (labels, size), `Lighthouse scope` (lightweight detection), `Lighthouse` (same-repository PRs).
+**Jobs:** `PR Meta` (labels, size, scoped assignment), `Lighthouse scope` (lightweight detection), `Lighthouse` (same-repository PRs).
+PR Meta assigns DysektAI only when they open an unassigned same-repository PR. Existing assignees
+are left in place; forks, other authors, and PR updates are not assigned by the workflow.
 Lighthouse runs for component or feature changes outside `__tests__` and test/spec files, or for
 changes to its config or the PR Checks workflow. The `ui` label also opts in PRs with other changes,
 and the `performance` label can opt in test-only PRs.
