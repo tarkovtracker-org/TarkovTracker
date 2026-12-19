@@ -2,14 +2,11 @@ import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 import { createClient } from '@supabase/supabase-js';
 import { APP_ORIGIN, SUPABASE_ORIGIN, assertLocalSupabase } from './targets.mjs';
-
 assertLocalSupabase();
 test.skip(process.env.SIGNED_IN_TEAMS !== '1', 'Requires disposable team Edge Functions.');
-
 const localClient = (key) =>
   createClient(SUPABASE_ORIGIN, key, { auth: { persistSession: false, autoRefreshToken: false } });
 const localOrigins = new Set([APP_ORIGIN, SUPABASE_ORIGIN]);
-
 const testWithTeam = test.extend({
   identities: async ({ browser }, use) => {
     const admin = localClient(process.env.SIGNED_IN_SERVICE_ROLE_KEY);
@@ -72,9 +69,7 @@ const testWithTeam = test.extend({
     }
   },
 });
-
 const members = (page, count) => page.getByRole('heading', { name: `Members (${count})` });
-
 async function membership(account, teamId) {
   const { data, error } = await account.client
     .from('team_memberships')
@@ -85,7 +80,6 @@ async function membership(account, teamId) {
   if (error) throw new Error(`Could not read disposable team membership: ${error.message}`);
   return data?.team_id ?? null;
 }
-
 testWithTeam(
   'creates, joins, updates teammate progress, and leaves a team',
   async ({ identities }) => {
@@ -102,13 +96,11 @@ testWithTeam(
     const teamId = invite.searchParams.get('team');
     expect(teamId).toMatch(/^[\da-f-]{36}$/i);
     await expect.poll(() => membership(owner, teamId)).toBe(teamId);
-
     await member.page.goto(invite.href);
     await member.page.getByRole('button', { name: 'Accept', exact: true }).click();
     await expect.poll(() => membership(member, teamId)).toBe(teamId);
     // Keep the owner's page open to prove the membership update is visible without a refresh.
     await expect(members(owner.page, 2)).toBeVisible();
-
     await member.page.goto('/settings#progression');
     const level = member.page.locator('#progression input[name="player-level"]');
     await level.fill('12');
@@ -119,7 +111,6 @@ testWithTeam(
     await expect(
       owner.page.getByRole('img', { name: 'Level 12 badge', exact: true })
     ).toBeVisible();
-
     await member.page.goto('/team');
     await member.page.getByTestId('open-team-danger-confirmation').click();
     await member.page.getByTestId('confirm-team-danger-action').click();
