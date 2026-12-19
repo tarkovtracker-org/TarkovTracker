@@ -27,6 +27,7 @@ export default defineVitestConfig({
     setupFiles: ['./tests/test-setup.ts'],
     exclude: [
       ...configDefaults.exclude,
+      'scripts/production/*.spec.mjs',
       ...(versionedApi ? [] : ['workers/contract-tests/**']),
       '**/*.deno.test.ts',
       '**/node_modules/**',
