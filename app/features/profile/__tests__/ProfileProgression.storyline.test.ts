@@ -216,16 +216,20 @@ vi.mock('vue-i18n', async (importOriginal) => ({
     locale: { value: 'en' },
   }),
 }));
-const createWrapper = async () => {
+const createWrapper = async (renderOverview = false) => {
   const { default: ProfileProgression } = await import('@/features/profile/ProfileProgression.vue');
   return mount(ProfileProgression, {
     global: {
       plugins: [createPinia()],
       stubs: {
-        ProfileOverviewTab: {
-          props: ['kappaProjection'],
-          template: '<div data-testid="overview-tab" :data-state="kappaProjection.state" />',
-        },
+        GenericCard: { template: '<div><slot name="content" /></div>' },
+        ProfileOverviewTab: renderOverview
+          ? false
+          : {
+              props: ['kappaProjection', 'days'],
+              template:
+                '<div data-testid="overview-tab" :data-state="kappaProjection.state" :data-last-day="days.at(-1).date" />',
+            },
         ProfileTasksTab: {
           name: 'ProfileTasksTab',
           props: ['countedTasks', 'isTaskLocked', 'objectiveCompletions'],
@@ -260,6 +264,7 @@ const createWrapper = async () => {
         },
         UBadge: { template: '<span><slot /></span>' },
         UButton: { template: '<button><slot /></button>' },
+        UTooltip: { template: '<span><slot /></span>' },
         UIcon: true,
         NuxtLink: { template: '<a><slot /></a>' },
       },
@@ -273,6 +278,36 @@ const expectNoStoryStoreWrites = () => {
   expect(setStoryObjectiveUncompleteMock).not.toHaveBeenCalled();
 };
 describe('ProfileProgression storyline chapter toggle', () => {
+  it('rolls the activity chart forward at local midnight and after sleep', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+    vi.setSystemTime(new Date(2026, 11, 19, 23, 59, 59));
+    const wrapper = await createWrapper();
+    const lastDay = () =>
+      Number(wrapper.get('[data-testid="overview-tab"]').attributes('data-last-day'));
+    try {
+      expect(lastDay()).toBe(new Date(2026, 11, 19).getTime());
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(lastDay()).toBe(new Date(2026, 11, 20).getTime());
+      vi.setSystemTime(new Date(2026, 11, 22, 10));
+      window.dispatchEvent(new Event('pageshow'));
+      await flushPromises();
+      expect(lastDay()).toBe(new Date(2026, 11, 22).getTime());
+    } finally {
+      wrapper.unmount();
+      vi.useRealTimers();
+    }
+  });
+  it('labels the two profile icons without repeating the labels as text', async () => {
+    const wrapper = await createWrapper();
+    const icons = wrapper.findAll('section span[role="img"][tabindex="0"]');
+    expect(icons).toHaveLength(2);
+    const nameRow = wrapper.get('h1').element.parentElement;
+    expect(nameRow?.contains(icons[0]!.element)).toBe(false);
+    expect(nameRow?.contains(icons[1]!.element)).toBe(true);
+    expect(icons.map((icon) => icon.text())).toEqual(['', '']);
+    expect(icons[1]?.attributes('aria-label')).toBe('USEC');
+    wrapper.unmount();
+  });
   it('takes the level cap from game metadata instead of a hardcoded level', async () => {
     metadataMaxPlayerLevel.mockClear().mockReturnValue(80);
     calculatePercentageCalls.length = 0;
@@ -691,7 +726,7 @@ describe('ProfileProgression storyline chapter toggle', () => {
     const wrapper = await createWrapper();
     await wrapper.get('[data-testid="select-hideout-tab"]').trigger('click');
     expect(wrapper.text()).toContain('PvE station');
-    expect(wrapper.text()).toContain('1/1 hideout upgrades');
+    expect(wrapper.text()).not.toContain('1/1 hideout upgrades');
     expect(wrapper.text()).toContain('Level 1/1');
     wrapper.unmount();
   });
@@ -804,6 +839,36 @@ describe('ProfileProgression storyline chapter toggle', () => {
     const [mode, language] = profileMetadataScopes.mock.calls.at(-1)!;
     expect(mode.value).toBe('pve');
     expect(language.value).toBe('en');
+    wrapper.unmount();
+  });
+  it('renders completed objectives inside their task and counts them in the daily chart', async () => {
+    const timestamp = Date.now();
+    profileMetadataTasks.value = [
+      {
+        id: 'done',
+        name: 'Completed task',
+        trader: { id: 'trader', name: 'Trader', imageLink: '/trader.png' },
+        objectives: [{ id: 'a', description: 'Nested objective' }],
+      },
+      {
+        id: 'open',
+        name: 'Open task',
+        objectives: [{ id: 'b', description: 'Standalone objective' }],
+      },
+    ] as Task[];
+    const progress = { complete: true, timestamp };
+    pvpOverrides = {
+      taskCompletions: { done: progress },
+      taskObjectives: { a: progress, b: progress },
+    };
+    const wrapper = await createWrapper(true);
+    expect(wrapper.findAll('article details')).toHaveLength(1);
+    expect(wrapper.get('details li').text()).toBe('Nested objective');
+    expect(wrapper.get('article img').attributes('src')).toBe('/trader.png');
+    expect(wrapper.text()).toContain('Standalone objective');
+    const bars = wrapper.findAll('figure button');
+    expect(bars).toHaveLength(14);
+    expect(bars.at(-1)?.attributes('aria-label')).toMatch(/1 .* 2$/);
     wrapper.unmount();
   });
   it('projects remaining Kappa progress using the isolated task graph', async () => {

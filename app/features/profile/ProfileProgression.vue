@@ -8,25 +8,36 @@
         <div class="pointer-events-none absolute inset-0" :class="modeTheme.heroBackdrop"></div>
         <div class="relative flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div class="flex items-start gap-3 sm:gap-4">
-            <div
-              class="ring-default bg-surface-800 flex h-14 w-14 shrink-0 items-center justify-center rounded-lg ring-1 sm:h-16 sm:w-16"
-            >
-              <GameModeBadge :mode="selectedMode" :size="48" class="size-10 sm:size-12" />
-            </div>
-            <div class="space-y-1">
+            <UTooltip :content="{ side: 'top' }" :text="modeLabel">
+              <span
+                tabindex="0"
+                role="img"
+                :aria-label="modeLabel"
+                class="ring-default bg-surface-800 flex size-14 shrink-0 cursor-help items-center justify-center rounded-lg ring-1 sm:size-16"
+              >
+                <GameModeBadge :mode="selectedMode" :size="64" class="size-full" />
+              </span>
+            </UTooltip>
+            <div class="min-w-0 space-y-1">
               <div class="flex flex-wrap items-center gap-2">
-                <h1 class="light:text-surface-50 text-xl font-bold text-white sm:text-2xl">
+                <h1
+                  class="light:text-surface-50 text-xl font-bold break-all text-white sm:text-2xl"
+                >
                   {{ displayName }}
                 </h1>
-                <UBadge variant="soft" size="sm" :class="modeTheme.modeBadgeClass">
-                  {{ modeLabel }}
-                </UBadge>
+                <UTooltip :content="{ side: 'top' }" :text="modeFaction">
+                  <span
+                    tabindex="0"
+                    role="img"
+                    :aria-label="modeFaction"
+                    class="text-surface-100 inline-flex cursor-help rounded-sm"
+                  >
+                    <FactionBadge :faction="modeFaction" :size="28" />
+                  </span>
+                </UTooltip>
                 <ProfileSupporterBadge :badge="profileSupporterBadge" :holiday="showHolidayBadge" />
                 <UBadge v-if="isViewingSharedProfile" color="info" variant="soft" size="sm">
                   {{ t('page.profile.shared_view', 'Shared View') }}
-                </UBadge>
-                <UBadge color="neutral" variant="soft" size="sm">
-                  {{ modeFaction }}
                 </UBadge>
                 <NuxtLink
                   v-if="tarkovDevProfileUrl"
@@ -42,9 +53,6 @@
               </div>
               <p class="text-surface-300 text-sm sm:text-base">
                 {{ storyHeadline }}
-              </p>
-              <p class="text-surface-400 text-xs sm:text-sm">
-                {{ storySubline }}
               </p>
             </div>
           </div>
@@ -150,7 +158,9 @@
                 />
               </div>
             </div>
-            <div class="light:text-surface-50 text-xl font-bold text-white">{{ card.value }}</div>
+            <div class="light:text-surface-50 text-xl font-bold break-all text-white">
+              {{ card.value }}
+            </div>
             <div class="text-surface-400 mt-0.5 text-xs">{{ card.meta }}</div>
             <div class="bg-surface-800/60 mt-3 h-1.5 overflow-hidden rounded-full">
               <div
@@ -182,7 +192,9 @@
         :recent-completed-tasks="recentCompletedTasks"
         :timeline-events="timelineEvents"
         :timeline-tone-classes="timelineToneClasses"
-        :story-paragraph="storyParagraph"
+        :days="days"
+        :current="taskCompletionPct"
+        :target="nextTaskMilestone ?? 100"
         :next-milestone-copy="nextMilestoneCopy"
         :total-tracked-actions="totalTrackedActions"
         :achievement-rows="achievementRows"
@@ -232,6 +244,7 @@
 </template>
 <script setup lang="ts">
   import { computeInvalidProgress } from '@tarkovtracker/progress-contracts/progressInvalidation';
+  import { useEventListener } from '@vueuse/core';
   import GameModeBadge from '@/components/GameModeBadge.vue';
   import { computeCriticalPathFloor } from '@/features/profile/kappaProjectionHelpers';
   import ProfileAchievementsTab from '@/features/profile/ProfileAchievementsTab.vue';
@@ -240,7 +253,6 @@
   import {
     DAY_MS,
     buildKappaProjection,
-    countDaysInclusive,
     kappaEtaSnapshotLine,
     normalizeMode,
     normalizeSharedProgressData,
@@ -261,6 +273,8 @@
     buildHideoutPartLabelById,
     buildObjectiveMetaById,
     buildTimelineEvents,
+    dailyActivity,
+    groupedActivity,
   } from '@/features/profile/profileTimeline';
   import { useProfileTaskMetadata } from '@/features/profile/useProfileTaskMetadata';
   import { buildTaskEvaluations } from '@/stores/taskAvailability';
@@ -348,7 +362,6 @@
   }
   interface ModeTheme {
     heroBackdrop: string;
-    modeBadgeClass: string;
     storyHighlight: 'info' | 'pve' | 'pvp';
     timelineHighlight: 'info' | 'pve' | 'pvp';
   }
@@ -356,24 +369,18 @@
     pvp: {
       heroBackdrop:
         'bg-gradient-to-r from-pvp-900 via-primary-900/35 to-surface-900 light:from-pvp-100/80 light:via-primary-100/40 light:to-surface-850',
-      modeBadgeClass:
-        'border border-pvp-500/30 bg-pvp-700/25 text-pvp-200 light:border-pvp-600/40 light:text-pvp-900',
       storyHighlight: 'pvp',
       timelineHighlight: 'pvp',
     },
     pve: {
       heroBackdrop:
         'bg-gradient-to-r from-pve-900 via-secondary-900/35 to-surface-900 light:from-pve-100/80 light:via-secondary-100/40 light:to-surface-850',
-      modeBadgeClass:
-        'border border-pve-500/30 bg-pve-700/25 text-pve-200 light:border-pve-600/40 light:text-pve-900',
       storyHighlight: 'pve',
       timelineHighlight: 'pve',
     },
     seasonal: {
       heroBackdrop:
         'bg-gradient-to-r from-warning-950 via-warning-900/25 to-surface-900 light:from-warning-100/80 light:via-warning-100/40 light:to-surface-850',
-      modeBadgeClass:
-        'border border-warning-500/30 bg-warning-700/20 text-warning-200 light:border-warning-600/40 light:text-warning-800',
       storyHighlight: 'pvp',
       timelineHighlight: 'pvp',
     },
@@ -1154,7 +1161,29 @@
       t
     )
   );
-  const timelineEvents = computed(() => timelineAllEvents.value.slice(0, TIMELINE_LIMIT));
+  const activityClock = ref(Date.now());
+  let midnightTimer: ReturnType<typeof setTimeout> | undefined;
+  function refreshActivityClock() {
+    clearTimeout(midnightTimer);
+    const now = Date.now();
+    activityClock.value = now;
+    const tomorrow = new Date(now);
+    tomorrow.setHours(24, 0, 0, 0);
+    midnightTimer = setTimeout(refreshActivityClock, tomorrow.getTime() - now);
+  }
+  onMounted(refreshActivityClock);
+  useEventListener('pageshow', refreshActivityClock);
+  useEventListener('focus', refreshActivityClock);
+  useEventListener(
+    () => (import.meta.client ? document : null),
+    'visibilitychange',
+    refreshActivityClock
+  );
+  onUnmounted(() => clearTimeout(midnightTimer));
+  const days = computed(() => dailyActivity(timelineAllEvents.value, activityClock.value));
+  const timelineEvents = computed(() =>
+    groupedActivity(timelineAllEvents.value, relevantTasks.value).slice(0, TIMELINE_LIMIT)
+  );
   const firstProgressTimestamp = computed(() => {
     if (!timelineAllEvents.value.length) {
       return null;
@@ -1166,18 +1195,6 @@
       return null;
     }
     return timelineAllEvents.value[0]?.timestamp ?? null;
-  });
-  const journeyDays = computed(() => {
-    if (!firstProgressTimestamp.value || !latestProgressTimestamp.value) {
-      return 0;
-    }
-    return countDaysInclusive(firstProgressTimestamp.value, latestProgressTimestamp.value);
-  });
-  const activeDays = computed(() => {
-    if (!firstProgressTimestamp.value) {
-      return 0;
-    }
-    return countDaysInclusive(firstProgressTimestamp.value, Date.now());
   });
   const recentCompletedTasks = computed(() => {
     const threshold = Date.now() - 7 * DAY_MS;
@@ -1292,28 +1309,6 @@
       ? t('page.profile.loading_data', 'Loading progression metadata...')
       : t('page.profile.hideout_catalog_unavailable', 'Hideout data is unavailable for this mode.')
   );
-  const storySubline = computed(() => {
-    const overview = `${formatNumber(completedTasks.value)}/${formatNumber(totalTasks.value)} tasks, ${formatNumber(
-      completedObjectives.value
-    )}/${formatNumber(totalObjectives.value)} objectives`;
-    return hideoutProgressLabel.value
-      ? `${overview}, ${hideoutProgressLabel.value} hideout upgrades.`
-      : `${overview}.`;
-  });
-  const storyParagraph = computed(() => {
-    if (!firstProgressTimestamp.value) {
-      return t('page.profile.story_paragraph_empty', {
-        mode: modeLabel.value,
-        name: displayName.value,
-      });
-    }
-    return t('page.profile.story_paragraph', {
-      active_days: formatNumber(activeDays.value),
-      journey_days: formatNumber(journeyDays.value),
-      mode: modeLabel.value,
-      name: displayName.value,
-    });
-  });
   const nextMilestoneCopy = computed(() => {
     if (!nextTaskMilestone.value) {
       return t('page.profile.next_milestone_done', 'All task completion milestones reached.');
@@ -1333,7 +1328,6 @@
   const dateTimeFormatter = computed(
     () =>
       new Intl.DateTimeFormat(locale.value, {
-        dateStyle: 'medium',
         timeStyle: 'short',
       })
   );
@@ -1460,51 +1454,49 @@
       value: hideoutProgressLabel.value ?? '—',
     },
   ]);
-  const achievementRows = computed<AchievementRow[]>(() => [
-    {
-      barClass: 'bg-success-500/70',
-      completed: completedTasks.value,
-      icon: 'i-mdi-flag-checkered',
-      iconClass: 'text-success-300',
-      id: 'main_tasks',
-      percentage: taskCompletionPct.value,
-      title: t('page.profile.achievement_mainline', 'Mainline Task Progress'),
-      total: totalTasks.value,
-    },
-    {
-      barClass: 'bg-kappa-500/70',
-      completed: completedKappaTasks.value,
-      icon: 'i-mdi-trophy',
-      iconClass: 'text-kappa-300',
-      id: 'kappa',
-      percentage: calculatePercentageNum(completedKappaTasks.value, totalKappaTasks.value),
-      title: t('common.kappa_tasks', 'Kappa Tasks'),
-      total: totalKappaTasks.value,
-    },
-    {
-      barClass: 'bg-lightkeeper-500/70',
-      completed: completedLightkeeperTasks.value,
-      icon: 'i-mdi-lighthouse',
-      iconClass: 'text-lightkeeper-300',
-      id: 'lightkeeper',
-      percentage: calculatePercentageNum(
-        completedLightkeeperTasks.value,
-        totalLightkeeperTasks.value
-      ),
-      title: t('common.lightkeeper', 'Lightkeeper'),
-      total: totalLightkeeperTasks.value,
-    },
-    {
-      barClass: 'bg-info-500/70',
-      completed: completedObjectives.value,
-      icon: 'i-mdi-bullseye-arrow',
-      iconClass: 'text-info-300',
-      id: 'objectives',
-      percentage: objectiveCompletionPct.value,
-      title: t('page.profile.achievement_objectives', 'Objective Completion'),
-      total: totalObjectives.value,
-    },
-  ]);
+  const prestigeCap = computed(() =>
+    Math.max(
+      0,
+      ...(profilePrestige.value ?? []).map((level) => level.prestigeLevel ?? level.level ?? 0)
+    )
+  );
+  const achievementRows = computed<AchievementRow[]>(() =>
+    [
+      {
+        barClass: 'bg-kappa-500/70',
+        completed: completedKappaTasks.value,
+        icon: 'i-mdi-trophy',
+        iconClass: 'text-kappa-300',
+        id: 'kappa',
+        percentage: calculatePercentageNum(completedKappaTasks.value, totalKappaTasks.value),
+        title: t('common.kappa_tasks', 'Kappa Tasks'),
+        total: totalKappaTasks.value,
+      },
+      {
+        barClass: 'bg-lightkeeper-500/70',
+        completed: completedLightkeeperTasks.value,
+        icon: 'i-mdi-lighthouse',
+        iconClass: 'text-lightkeeper-300',
+        id: 'lightkeeper',
+        percentage: calculatePercentageNum(
+          completedLightkeeperTasks.value,
+          totalLightkeeperTasks.value
+        ),
+        title: t('common.lightkeeper', 'Lightkeeper'),
+        total: totalLightkeeperTasks.value,
+      },
+      {
+        barClass: 'bg-info-500/70',
+        completed: modeData.value.prestigeLevel ?? 0,
+        icon: 'i-mdi-chevron-triple-up',
+        iconClass: 'text-info-300',
+        id: 'prestige',
+        percentage: calculatePercentageNum(modeData.value.prestigeLevel ?? 0, prestigeCap.value),
+        title: t('page.profile.prestige_goal'),
+        total: prestigeCap.value,
+      },
+    ].filter((row) => row.total > 0)
+  );
   const showMetadataHint = computed(
     () => canRenderProfileContent.value && profileMetadataLoading.value
   );
