@@ -61,6 +61,18 @@ describe('useToastI18n', () => {
       })
     );
   });
+  it('does not interrupt reset recovery when the notification fails', () => {
+    add.mockImplementationOnce(() => {
+      throw new Error('toast unavailable');
+    });
+    const toastI18n = useToastI18n(t);
+    expect(() => toastI18n.showRemoteResetRecovery('pvp', 'blocked')).not.toThrow();
+    toastI18n.showRemoteResetRecovery('pvp', 'retained');
+    expect(add.mock.calls.map(([toast]) => toast.id)).toEqual([
+      'remote-reset-recovery-pvp',
+      'remote-reset-recovery-pvp',
+    ]);
+  });
   it('shows api updated toast with localized title', () => {
     const toastI18n = useToastI18n(t);
     toastI18n.showApiUpdated('Tasks updated: Setup -> completed.');

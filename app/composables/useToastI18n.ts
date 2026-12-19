@@ -75,24 +75,28 @@ export const useToastI18n = (translate?: ToastTranslate): UseToastI18nReturn => 
     mode,
     outcome
   ) => {
-    const label = t(RECOVERY_MODE_LABELS[mode]);
-    const notice =
-      outcome === 'retained'
-        ? {
-            title: t('toast.remote_reset.retained_title'),
-            description: t('toast.remote_reset.retained_description', {
-              mode: label,
-              backup: t('common.backup_restore'),
-              copies: t('settings.data_management.recovery_copies_title'),
-            }),
-            color: 'warning' as const,
-          }
-        : {
-            title: t('toast.remote_reset.blocked_title'),
-            description: t('toast.remote_reset.blocked_description', { mode: label }),
-            color: 'error' as const,
-          };
-    toast?.add({ ...notice, duration: 12000 });
+    try {
+      const label = t(RECOVERY_MODE_LABELS[mode]);
+      const notice =
+        outcome === 'retained'
+          ? {
+              title: t('toast.remote_reset.retained_title'),
+              description: t('toast.remote_reset.retained_description', {
+                mode: label,
+                backup: t('common.backup_restore'),
+                copies: t('settings.data_management.recovery_copies_title'),
+              }),
+              color: 'warning' as const,
+            }
+          : {
+              title: t('toast.remote_reset.blocked_title'),
+              description: t('toast.remote_reset.blocked_description', { mode: label }),
+              color: 'error' as const,
+            };
+      toast?.add({ ...notice, id: `remote-reset-recovery-${mode}`, duration: 12000 });
+    } catch (error) {
+      logger.warn('[useToastI18n] Could not show remote reset recovery notice', error);
+    }
   };
   const showTarkovUidConflict = (uid: number) => {
     toast?.add({
