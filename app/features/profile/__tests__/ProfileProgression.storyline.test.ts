@@ -426,6 +426,24 @@ describe('ProfileProgression storyline chapter toggle', () => {
     ]);
     wrapper.unmount();
   });
+  it.each(['pvp', 'pve', 'seasonal'])(
+    'uses the sidebar artwork for the %s profile',
+    async (mode) => {
+      routeState.params = { handle: 'rat_one', mode };
+      vi.stubGlobal('$fetch', sharedProfileFetch);
+      sharedProfileFetch.mockResolvedValueOnce({
+        data: createProgressData(),
+        mode,
+        visibility: 'public',
+      });
+      const wrapper = await createWrapper();
+      await flushPromises();
+      expect(wrapper.get('img[src*="/game-modes/"]').attributes('src')).toBe(
+        `/img/game-modes/${mode}.png`
+      );
+      wrapper.unmount();
+    }
+  );
   it('previews admin access privately and keeps earned Christmas badges', async () => {
     viewer.loggedIn = true;
     viewer.id = 'admin';
@@ -485,10 +503,20 @@ describe('ProfileProgression storyline chapter toggle', () => {
       const wrapper = await createWrapper();
       await flushPromises();
       expect(wrapper.find('img[src="/img/christmas-2026.webp"]').exists()).toBe(false);
-      expect(wrapper.text().includes('Supporter')).toBe(supporterBadge === 'supporter');
-      expect(wrapper.text().includes('Active Subscriber')).toBe(
-        supporterBadge === 'active_subscriber'
-      );
+      expect(wrapper.text()).not.toContain('Supporter');
+      expect(wrapper.text()).not.toContain('Active Subscriber');
+      const subscriber = supporterBadge === 'active_subscriber';
+      const label = subscriber ? 'Active Subscriber' : 'Supporter';
+      const icon = wrapper.find(`button[aria-label="${label}"]`);
+      expect(icon.exists()).toBe(Boolean(supporterBadge));
+      if (supporterBadge) {
+        const name = subscriber ? 'i-lucide-crown' : 'i-lucide-heart-handshake';
+        expect(icon.find(`[name="${name}"]`).exists()).toBe(true);
+        await icon.trigger('click');
+        expect(wrapper.get('[role="tooltip"]').text()).toBe(label);
+        await icon.trigger('click');
+        expect(wrapper.text()).not.toContain(label);
+      }
       wrapper.unmount();
     }
   );

@@ -10,9 +10,8 @@
           <div class="flex items-start gap-3 sm:gap-4">
             <div
               class="ring-default bg-surface-800 flex h-14 w-14 shrink-0 items-center justify-center rounded-lg ring-1 sm:h-16 sm:w-16"
-              :class="modeTheme.iconTint"
             >
-              <UIcon :name="modeTheme.icon" class="h-7 w-7 sm:h-8 sm:w-8" />
+              <GameModeBadge :mode="selectedMode" :size="48" class="size-10 sm:size-12" />
             </div>
             <div class="space-y-1">
               <div class="flex flex-wrap items-center gap-2">
@@ -349,8 +348,6 @@
   }
   interface ModeTheme {
     heroBackdrop: string;
-    icon: string;
-    iconTint: string;
     modeBadgeClass: string;
     storyHighlight: 'info' | 'pve' | 'pvp';
     timelineHighlight: 'info' | 'pve' | 'pvp';
@@ -359,8 +356,6 @@
     pvp: {
       heroBackdrop:
         'bg-gradient-to-r from-pvp-900 via-primary-900/35 to-surface-900 light:from-pvp-100/80 light:via-primary-100/40 light:to-surface-850',
-      icon: 'i-mdi-sword-cross',
-      iconTint: 'text-pvp-300 light:text-pvp-700',
       modeBadgeClass:
         'border border-pvp-500/30 bg-pvp-700/25 text-pvp-200 light:border-pvp-600/40 light:text-pvp-900',
       storyHighlight: 'pvp',
@@ -369,8 +364,6 @@
     pve: {
       heroBackdrop:
         'bg-gradient-to-r from-pve-900 via-secondary-900/35 to-surface-900 light:from-pve-100/80 light:via-secondary-100/40 light:to-surface-850',
-      icon: 'i-mdi-account-group',
-      iconTint: 'text-pve-300 light:text-pve-700',
       modeBadgeClass:
         'border border-pve-500/30 bg-pve-700/25 text-pve-200 light:border-pve-600/40 light:text-pve-900',
       storyHighlight: 'pve',
@@ -379,8 +372,6 @@
     seasonal: {
       heroBackdrop:
         'bg-gradient-to-r from-warning-950 via-warning-900/25 to-surface-900 light:from-warning-100/80 light:via-warning-100/40 light:to-surface-850',
-      icon: 'i-mdi-calendar-star',
-      iconTint: 'text-warning-300 light:text-warning-700',
       modeBadgeClass:
         'border border-warning-500/30 bg-warning-700/20 text-warning-200 light:border-warning-600/40 light:text-warning-800',
       storyHighlight: 'pvp',
