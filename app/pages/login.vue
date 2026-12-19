@@ -33,19 +33,10 @@
             />
             <div>
               <p class="light:text-amber-800 font-medium text-amber-200">
-                {{ $t('page.login.offline_mode_title', 'Running in Offline Mode') }}
+                {{ $t('page.login.offline_mode_title') }}
               </p>
               <p class="light:text-amber-700 mt-1 text-sm text-amber-300/80">
-                {{
-                  $t(
-                    'page.login.offline_mode_description',
-                    'Supabase is not configured. Login and sync features are disabled, but you can still use all tracking features locally. See'
-                  )
-                }}
-                <code class="light:text-amber-800 rounded bg-amber-500/20 px-1 text-amber-200">
-                  .env.example
-                </code>
-                {{ $t('page.login.offline_mode_suffix', 'to enable login.') }}
+                {{ $t('page.login.offline_mode_description') }}
               </p>
               <template v-if="canUsePreviewAccount">
                 <p class="light:text-amber-700 mt-3 text-sm text-amber-300/80">
