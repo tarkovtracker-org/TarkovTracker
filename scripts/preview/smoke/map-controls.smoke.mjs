@@ -9,11 +9,11 @@ async function expectHitTarget(control) {
   await expect(control).toBeVisible();
   await expect
     .poll(
-      async () => {
-        // Late layout shifts (map tiles, task cards) can move the control under the fixed app bar
-        // after a single scroll, so re-center before every hit-test sample.
-        await control.evaluate((element) => element.scrollIntoView({ block: 'center' }));
-        return control.evaluate((element) => {
+      () =>
+        control.evaluate((element) => {
+          // This is a hit test, not a scroll animation test. Re-center on every sample for late
+          // layout shifts, but do not restart CSS smooth scrolling on each poll.
+          element.scrollIntoView({ block: 'center', behavior: 'instant' });
           const rect = element.getBoundingClientRect();
           return (
             rect.left >= 0 &&
@@ -27,8 +27,7 @@ async function expectHitTarget(control) {
               )
             )
           );
-        });
-      },
+        }),
       { message: (await control.getAttribute('aria-label')) || (await control.textContent()) }
     )
     .toBe(true);
