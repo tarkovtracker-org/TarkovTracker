@@ -113,6 +113,9 @@ vi.mock('@/stores/useTarkov', () => ({
     getTarkovUid: () => null,
   }),
 }));
+vi.mock('@/features/profile/useAchievements', () => ({
+  useAchievements: () => ({ achievements: ref([]), status: ref('success'), refresh: vi.fn() }),
+}));
 vi.mock('@/features/profile/useProfileTaskMetadata', () => ({
   useProfileTaskMetadata: (mode: Ref<string>, language: Ref<string>) => {
     profileMetadataScopes(mode, language);
@@ -123,6 +126,7 @@ vi.mock('@/features/profile/useProfileTaskMetadata', () => ({
       chapters: ref(storyChaptersMetadata),
       editions: ref([]),
       prestige: ref([]),
+      traders: ref([]),
       hideoutStations: profileHideoutStations,
       neededItemHideoutModules: ref([]),
       error: profileMetadataError,
@@ -222,6 +226,16 @@ const createWrapper = async (renderOverview = false) => {
     global: {
       plugins: [createPinia()],
       stubs: {
+        ProfileShareModal: {
+          name: 'ProfileShareModal',
+          props: ['canShareProfile', 'open', 'shareIsPrivate', 'shareUrl', 'cardPayload'],
+          template: '<div data-testid="share-modal" />',
+        },
+        ProfileCustomizeDrawer: {
+          name: 'ProfileCustomizeDrawer',
+          props: ['open', 'modelValue', 'earnedAchievements', 'isPreviewTestAccount'],
+          template: '<div data-testid="customize-drawer" />',
+        },
         GenericCard: { template: '<div><slot name="content" /></div>' },
         ProfileOverviewTab: renderOverview
           ? false
@@ -473,9 +487,11 @@ describe('ProfileProgression storyline chapter toggle', () => {
       });
       const wrapper = await createWrapper();
       await flushPromises();
-      expect(wrapper.get('img[src*="/game-modes/"]').attributes('src')).toBe(
-        `/img/game-modes/${mode}.png`
-      );
+      expect(
+        wrapper
+          .get('section span[role="img"][tabindex="0"] img[src*="/game-modes/"]')
+          .attributes('src')
+      ).toBe(`/img/game-modes/${mode}.png`);
       wrapper.unmount();
     }
   );
@@ -569,9 +585,9 @@ describe('ProfileProgression storyline chapter toggle', () => {
       const wrapper = await createWrapper();
       await flushPromises();
       expect(wrapper.text()).toContain('Rat One');
-      expect(
-        wrapper.findComponent({ name: 'ProfileSharingActions' }).props('canShareProfile')
-      ).toBe(profilePublic);
+      expect(wrapper.findComponent({ name: 'ProfileShareModal' }).props('canShareProfile')).toBe(
+        profilePublic
+      );
       wrapper.unmount();
     }
   );
@@ -737,8 +753,13 @@ describe('ProfileProgression storyline chapter toggle', () => {
     profileMetadataError.value = new Error('Hideout unavailable');
     const wrapper = await createWrapper();
     await wrapper.get('[data-testid="select-hideout-tab"]').trigger('click');
-    expect(wrapper.text()).toContain('Hideout data is unavailable for this mode.');
-    expect(wrapper.text()).not.toContain('0/0 hideout upgrades');
+    expect(wrapper.findComponent({ name: 'ProfileHideoutTab' }).props('hideoutCatalogStatus')).toBe(
+      'Hideout data is unavailable for this mode.'
+    );
+    expect(
+      wrapper.find('u-alert-stub[title="Hideout data is unavailable for this mode."]').exists()
+    ).toBe(true);
+    expect(wrapper.text()).not.toContain('0/0');
     expect(wrapper.text()).not.toContain('Level 0/0');
     wrapper.unmount();
   });

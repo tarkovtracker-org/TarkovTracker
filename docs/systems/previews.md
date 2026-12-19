@@ -243,6 +243,9 @@ still needs current revision evidence.
   analytics, Turnstile, Stripe, and log-forwarding values; the anonymous build sets `APP_URL` to the
   controlled branch alias so host trust covers the unique deployment URL, and the app's offline
   Supabase fallback activates on `pages.dev`. Public game data still flows through `/api/tarkov/*`.
+  The optional preview test account uses synthetic progress in that browser only. It does not authenticate
+  with Supabase, make a real profile public, or validate cloud sync. The separate signed-in browser suite
+  uses disposable Supabase to verify persistence and sync.
 - Preview `TARKOV_DATA` binds a dedicated namespace shared by all preview branches,
   separate from production. After each complete production precompute, the trusted
   12-hour schedule copies the published release into preview. It checks the

@@ -18,9 +18,16 @@ const tasks: Task[] = [
   { id: 'completed', name: 'Gamma' },
 ];
 const stubs = {
-  UAlert: true,
+  UAlert: { props: ['title'], template: '<u-alert-stub>{{ title }}</u-alert-stub>' },
   UBadge: { template: '<span><slot /></span>' },
+  UButton: { template: '<button @click="$emit(\'click\')"><slot /></button>' },
   UIcon: true,
+  UInput: {
+    props: ['modelValue'],
+    emits: ['update:modelValue'],
+    template:
+      '<input :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" />',
+  },
 };
 describe('ProfileTasksTab', () => {
   it('renders title-cased common section labels', () => {
@@ -121,5 +128,23 @@ describe('ProfileTasksTab', () => {
     await wrapper.setProps({ countedTasks: [] });
     expect(wrapper.find('u-alert-stub').exists()).toBe(true);
     expect(wrapper.find('button').exists()).toBe(false);
+  });
+  it('updates aria-expanded on section toggle and shows empty-filter alert when no tasks match', async () => {
+    const wrapper = mount(ProfileTasksTab, {
+      props: {
+        countedTasks: tasks,
+        isTaskSuccessful: (id: string) => id === 'completed',
+        isTaskFailed: () => false,
+        isTaskLocked: (id: string) => id === 'locked',
+        objectiveCompletions: {},
+      },
+      global: { stubs },
+    });
+    const header = wrapper.get('button.mb-2');
+    expect(header.attributes('aria-expanded')).toBe('true');
+    await header.trigger('click');
+    expect(header.attributes('aria-expanded')).toBe('false');
+    await wrapper.get('input').setValue('zzzz-no-match');
+    expect(wrapper.find('u-alert-stub').text()).toBe('page.profile.tasks_filter_empty');
   });
 });

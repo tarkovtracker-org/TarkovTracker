@@ -1,243 +1,127 @@
 <template>
   <div class="min-h-[calc(100vh-250px)] px-3 py-6 sm:px-6">
     <div class="mx-auto max-w-350 space-y-4 sm:space-y-6">
+      <ProfilePreviewBanner
+        v-if="showPreviewBanner"
+        :pending="previewSignInPending"
+        @activate="activatePreviewTestAccount"
+      />
       <UAlert v-if="profileMetadataError" color="error" :title="t('app_bar.error_loading')" />
-      <section
-        class="bg-surface-900 border-line relative overflow-hidden rounded-xl border p-4 shadow-md sm:p-6"
-      >
-        <div class="pointer-events-none absolute inset-0" :class="modeTheme.heroBackdrop"></div>
-        <div class="relative flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-          <div class="flex items-start gap-3 sm:gap-4">
-            <UTooltip :content="{ side: 'top' }" :text="modeLabel">
-              <span
-                tabindex="0"
-                role="img"
-                :aria-label="modeLabel"
-                class="ring-default bg-surface-800 flex size-14 shrink-0 cursor-help items-center justify-center rounded-lg ring-1 sm:size-16"
-              >
-                <GameModeBadge :mode="selectedMode" :size="64" class="size-full" />
-              </span>
-            </UTooltip>
-            <div class="min-w-0 space-y-1">
-              <div class="flex flex-wrap items-center gap-2">
-                <h1
-                  class="light:text-surface-50 text-xl font-bold break-all text-white sm:text-2xl"
-                >
-                  {{ displayName }}
-                </h1>
-                <UTooltip :content="{ side: 'top' }" :text="modeFaction">
-                  <span
-                    tabindex="0"
-                    role="img"
-                    :aria-label="modeFaction"
-                    class="text-surface-100 inline-flex cursor-help rounded-sm"
-                  >
-                    <FactionBadge :faction="modeFaction" :size="28" />
-                  </span>
-                </UTooltip>
-                <ProfileSupporterBadge :badge="profileSupporterBadge" :holiday="showHolidayBadge" />
-                <UBadge v-if="isViewingSharedProfile" color="info" variant="soft" size="sm">
-                  {{ t('page.profile.shared_view', 'Shared View') }}
-                </UBadge>
-                <NuxtLink
-                  v-if="tarkovDevProfileUrl"
-                  :to="tarkovDevProfileUrl"
-                  external
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="bg-info-700/25 text-info-200 border-info-500/30 hover:bg-info-700/40 light:border-info-600/40 light:text-info-800 light:hover:bg-info-100/70 inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-medium transition-colors"
-                >
-                  <UIcon name="i-mdi-open-in-new" class="h-3 w-3" />
-                  {{ t('common.view_on_tarkov_dev', 'View on Tarkov.dev') }}
-                </NuxtLink>
-              </div>
-              <p class="text-surface-300 text-sm sm:text-base">
-                {{ storyHeadline }}
-              </p>
-            </div>
-          </div>
-          <div class="flex w-full flex-col gap-3 lg:w-auto lg:min-w-[340px]">
-            <div
-              class="border-line flex overflow-hidden rounded-md border"
-              role="group"
-              :aria-label="t('page.profile.mode_toggle_label')"
-            >
-              <button
-                type="button"
-                :aria-pressed="selectedMode === GAME_MODES.PVP"
-                :disabled="!canSelectProfileMode(GAME_MODES.PVP)"
-                data-profile-mode="pvp"
-                class="focus:ring-pvp-400 flex min-h-8 flex-1 items-center justify-center gap-1.5 px-2 py-2 text-xs font-semibold uppercase transition-colors focus:z-10 focus:ring-2 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
-                :class="pvpToggleClass"
-                @click="selectProfileMode(GAME_MODES.PVP)"
-              >
-                <GameModeBadge :mode="GAME_MODES.PVP" class="-my-1" />
-                <span class="leading-none">{{ t('common.pvp', 'PvP') }}</span>
-              </button>
-              <button
-                type="button"
-                :aria-pressed="selectedMode === GAME_MODES.PVE"
-                :disabled="!canSelectProfileMode(GAME_MODES.PVE)"
-                data-profile-mode="pve"
-                class="focus:ring-pve-400 flex min-h-8 flex-1 items-center justify-center gap-1.5 px-2 py-2 text-xs font-semibold uppercase transition-colors focus:z-10 focus:ring-2 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
-                :class="pveToggleClass"
-                @click="selectProfileMode(GAME_MODES.PVE)"
-              >
-                <GameModeBadge :mode="GAME_MODES.PVE" class="-my-1" />
-                <span class="leading-none">{{ t('common.pve', 'PvE') }}</span>
-              </button>
-              <button
-                type="button"
-                :aria-pressed="selectedMode === GAME_MODES.SEASONAL"
-                :disabled="!canSelectProfileMode(GAME_MODES.SEASONAL)"
-                data-profile-mode="seasonal"
-                class="focus:ring-warning-400 flex min-h-8 flex-1 items-center justify-center gap-1.5 px-2 py-2 text-xs font-semibold uppercase transition-colors focus:z-10 focus:ring-2 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
-                :class="seasonalToggleClass"
-                @click="selectProfileMode(GAME_MODES.SEASONAL)"
-              >
-                <GameModeBadge :mode="GAME_MODES.SEASONAL" class="-my-1" />
-                <span class="leading-none">
-                  {{ t('profile.season_short', { season: ACTIVE_SEASON_NUMBER }, 'S{season}') }}
-                </span>
-              </button>
-            </div>
-            <ProfileSharingActions
-              :can-share-profile="canShareProfile"
-              :can-copy-snapshot="canRenderProfileContent"
-              :is-viewing-shared-profile="isViewingSharedProfile"
-              :share-url="shareUrl"
-              :share-is-private="shareIsPrivate"
-              :share-access-label="shareAccessLabel"
-              @copy-link="copyToClipboard(shareUrl)"
-              @copy-snapshot="copyProfileSnapshot"
-              @open-tasks="router.push('/tasks')"
-            />
-          </div>
-        </div>
-      </section>
-      <UAlert
-        v-if="showSharedProfileLoading"
-        icon="i-mdi-loading"
-        color="info"
-        variant="soft"
-        :title="t('page.profile.loading_shared_profile', 'Loading shared profile...')"
+      <ProfileHeroCard
+        :display-name="displayName"
+        :handle="displayedHandle"
+        :level="profileLevel"
+        :level-percentage="levelPercentage"
+        :faction="modeFaction"
+        :prestige-level="modeData.prestigeLevel ?? 0"
+        :edition-label="editionLabel"
+        :supporter-badge="profileSupporterBadge"
+        :holiday-badge="showHolidayBadge"
+        :selected-mode="selectedMode"
+        :mode-label="modeLabel"
+        :pvp-toggle-class="pvpToggleClass"
+        :pve-toggle-class="pveToggleClass"
+        :seasonal-toggle-class="seasonalToggleClass"
+        :can-select-mode="canSelectProfileMode"
+        :is-viewing-shared-profile="isViewingSharedProfile"
+        :can-customize="!isViewingSharedProfile"
+        :can-share="canRenderProfileContent && (canShareProfile || !isViewingSharedProfile)"
+        :can-share-profile="canShareProfile"
+        :share-url="shareUrl"
+        :share-is-private="shareIsPrivate"
+        :visibility-label="shareAccessLabel"
+        :tarkov-dev-profile-url="tarkovDevProfileUrl"
+        :customization="activeCustomization"
+        :summary-line="operatorSummaryLine"
+        :achievements="achievementsList"
+        @select-mode="selectProfileMode"
+        @open-customize="customizeOpen = true"
+        @open-share="shareModalOpen = true"
+        @copy-link="copyToClipboard(shareUrl)"
       />
       <UAlert
-        v-else-if="sharedProfileError"
-        icon="i-mdi-lock-alert-outline"
-        color="warning"
+        v-if="statusAlert"
+        :icon="statusAlert.icon"
+        :color="statusAlert.color"
         variant="soft"
-        :title="sharedProfileError"
+        :title="statusAlert.title"
       />
-      <UAlert
-        v-else-if="showMetadataHint"
-        icon="i-mdi-database-sync"
-        color="info"
-        variant="soft"
-        :title="t('page.profile.loading_data', 'Loading progression metadata...')"
+      <UTabs
+        v-if="canRenderProfileContent"
+        :items="profileTabItems"
+        :ui="{
+          label: 'max-md:sr-only',
+          trailingBadge: 'max-xl:hidden',
+          trigger: 'justify-center',
+        }"
+        :model-value="String(selectedTabIndex)"
+        class="w-full"
+        @update:model-value="onTabChange"
       />
-      <template v-if="canRenderProfileContent">
-        <section class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <article
-            v-for="card in statCards"
-            :key="card.id"
-            class="bg-surface-900 border-line rounded-lg border p-4"
-          >
-            <div class="mb-3 flex items-center justify-between gap-2">
-              <div class="text-surface-400 text-xs font-semibold tracking-wider uppercase">
-                {{ card.label }}
-              </div>
-              <div
-                class="flex h-8 w-8 items-center justify-center rounded-md"
-                :class="statToneClasses[card.tone].chip"
-              >
-                <UIcon
-                  :name="card.icon"
-                  class="h-4.5 w-4.5"
-                  :class="statToneClasses[card.tone].icon"
-                />
-              </div>
-            </div>
-            <div class="light:text-surface-50 text-xl font-bold break-all text-white">
-              {{ card.value }}
-            </div>
-            <div class="text-surface-400 mt-0.5 text-xs">{{ card.meta }}</div>
-            <div class="bg-surface-800/60 mt-3 h-1.5 overflow-hidden rounded-full">
-              <div
-                class="h-full rounded-full transition-[width] duration-300"
-                :class="statToneClasses[card.tone].bar"
-                :style="{ width: `${card.percentage.toFixed(2)}%` }"
-              ></div>
-            </div>
-          </article>
-        </section>
-        <UTabs
-          :items="profileTabItems"
-          :ui="{
-            label: 'max-md:sr-only',
-            trailingBadge: 'max-xl:hidden',
-            trigger: 'justify-center',
-          }"
-          :model-value="String(selectedTabIndex)"
-          class="w-full"
-          @update:model-value="onTabChange"
-        />
-      </template>
-      <ProfileOverviewTab
-        v-if="visibleProfileTab === 'overview'"
-        :timeline-highlight="modeTheme.timelineHighlight"
-        :story-highlight="modeTheme.storyHighlight"
+      <ProfileTabPanel
+        :visible-tab="visibleProfileTab"
+        :progress-tiles="progressStripTiles"
+        :showcase-achievements="showcaseAchievements"
+        :earned-achievements-count="earnedAchievements.length"
+        :total-achievements-count="achievementsList.length"
+        :trader-standings="traderStandings"
+        :heatmap="activityHeatmap"
+        :days="days"
+        :hidden-modules="activeCustomization.hiddenModules"
         :first-progress-label="firstProgressLabel"
         :latest-progress-label="latestProgressLabel"
         :recent-completed-tasks="recentCompletedTasks"
         :timeline-events="timelineEvents"
         :timeline-tone-classes="timelineToneClasses"
-        :days="days"
-        :current="taskCompletionPct"
-        :target="nextTaskMilestone ?? 100"
-        :next-milestone-copy="nextMilestoneCopy"
-        :total-tracked-actions="totalTrackedActions"
-        :achievement-rows="achievementRows"
         :kappa-projection="kappaProjection"
         :kappa-confidence-class="kappaConfidenceClass"
         :kappa-confidence-label="kappaConfidenceLabel"
         :completed-kappa-tasks="completedKappaTasks"
         :total-kappa-tasks="totalKappaTasks"
+        :completed-lightkeeper-tasks="completedLightkeeperTasks"
+        :total-lightkeeper-tasks="totalLightkeeperTasks"
+        :prestige-level="modeData.prestigeLevel ?? 0"
         :format-date="formatDate"
         :format-date-time="formatDateTime"
-      />
-      <ProfileTasksTab
-        v-else-if="visibleProfileTab === 'tasks'"
         :counted-tasks="countedTasks"
         :is-task-successful="isTaskSuccessful"
         :is-task-failed="isTaskFailed"
         :is-task-locked="isTaskLocked"
         :objective-completions="objectiveCompletions"
-      />
-      <ProfileHideoutTab
-        v-else-if="visibleProfileTab === 'hideout'"
         :hideout-stations="profileHideoutStations"
         :hideout-module-completion-state="hideoutModuleCompletionState"
         :hideout-catalog-status="hideoutCatalogStatus"
-      />
-      <ProfileStorylineTab
-        v-else-if="visibleProfileTab === 'storyline'"
         :chapters="profileChapters"
         :story-chapter-completion-state="storyChapterCompletionState"
         :story-objective-completion-state="storyObjectiveCompletionState"
-        :read-only="!isViewingCurrentMode"
-        :completed-objective-ids="storyCompletedObjectiveIds"
+        :is-viewing-current-mode="isViewingCurrentMode"
+        :story-completed-objective-ids="storyCompletedObjectiveIds"
+        :selected-mode="selectedMode"
+        :achievement-progress="modeData.achievements"
+        :is-inactive-own-mode="isInactiveOwnMode"
+        @jump-tab="selectedTabIndex = $event"
         @toggle-chapter="handleStoryChapterToggle"
         @toggle-objective="handleStoryObjectiveToggle"
+        @change-achievement="handleAchievementChange"
       />
-      <ProfileAchievementsTab
-        v-else-if="visibleProfileTab === 'achievements'"
-        :key="selectedMode"
-        :mode="selectedMode"
-        :progress="modeData.achievements"
-        :inactive="isInactiveOwnMode"
-        :read-only="!isViewingCurrentMode"
-        @change="handleAchievementChange"
+      <ProfileCustomizeDrawer
+        v-if="!isViewingSharedProfile"
+        v-model:open="customizeOpen"
+        :model-value="customization"
+        :earned-achievements="earnedAchievements"
+        :is-preview-test-account="isPreviewAccount"
+        @update="updateCustomization"
+        @reset="resetCustomization"
+        @reset-preview-progress="resetPreviewSampleProgress"
+      />
+      <ProfileShareModal
+        v-model:open="shareModalOpen"
+        :can-share-profile="canShareProfile"
+        :share-is-private="shareIsPrivate"
+        :share-url="shareUrl"
+        :card-payload="operatorCardPayload"
+        @copy-link="copyToClipboard(shareUrl)"
+        @copy-snapshot="copyProfileSnapshot"
       />
     </div>
   </div>
@@ -245,11 +129,14 @@
 <script setup lang="ts">
   import { computeInvalidProgress } from '@tarkovtracker/progress-contracts/progressInvalidation';
   import { useEventListener } from '@vueuse/core';
-  import GameModeBadge from '@/components/GameModeBadge.vue';
   import { computeCriticalPathFloor } from '@/features/profile/kappaProjectionHelpers';
-  import ProfileAchievementsTab from '@/features/profile/ProfileAchievementsTab.vue';
-  import ProfileHideoutTab from '@/features/profile/ProfileHideoutTab.vue';
-  import ProfileOverviewTab from '@/features/profile/ProfileOverviewTab.vue';
+  import {
+    DEFAULT_PROFILE_CUSTOMIZATION,
+    useProfileCustomization,
+  } from '@/features/profile/profileCustomization';
+  import ProfileCustomizeDrawer from '@/features/profile/ProfileCustomizeDrawer.vue';
+  import ProfileHeroCard from '@/features/profile/ProfileHeroCard.vue';
+  import ProfilePreviewBanner from '@/features/profile/ProfilePreviewBanner.vue';
   import {
     DAY_MS,
     buildKappaProjection,
@@ -260,14 +147,19 @@
     normalizeUserId,
     sharedProfileStatusCode,
   } from '@/features/profile/profileProgressionHelpers';
-  import ProfileSharingActions from '@/features/profile/ProfileSharingActions.vue';
+  import ProfileShareModal from '@/features/profile/ProfileShareModal.vue';
+  import {
+    buildActivityHeatmap,
+    buildOperatorSummaryLine,
+    buildTraderStandings,
+    groupTimelineEvents,
+    selectShowcaseAchievements,
+  } from '@/features/profile/profileShowcaseHelpers';
   import {
     buildHideoutModuleCompletionState,
     getCountedTasks,
   } from '@/features/profile/profileStats';
-  import ProfileStorylineTab from '@/features/profile/ProfileStorylineTab.vue';
-  import ProfileSupporterBadge from '@/features/profile/ProfileSupporterBadge.vue';
-  import ProfileTasksTab from '@/features/profile/ProfileTasksTab.vue';
+  import ProfileTabPanel from '@/features/profile/ProfileTabPanel.vue';
   import {
     buildHideoutModuleLabelById,
     buildHideoutPartLabelById,
@@ -276,6 +168,7 @@
     dailyActivity,
     groupedActivity,
   } from '@/features/profile/profileTimeline';
+  import { useAchievements } from '@/features/profile/useAchievements';
   import { useProfileTaskMetadata } from '@/features/profile/useProfileTaskMetadata';
   import { buildTaskEvaluations } from '@/stores/taskAvailability';
   import { useMetadataStore } from '@/stores/useMetadata';
@@ -288,6 +181,15 @@
   import { calculatePercentageNum, useLocaleNumberFormatter } from '@/utils/formatters';
   import { logger } from '@/utils/logger';
   import { buildPrestigeTaskMap } from '@/utils/prestige';
+  import {
+    buildPreviewSampleProgress,
+    hasSeededPreviewProgress,
+  } from '@/utils/previewSampleProgress';
+  import {
+    PREVIEW_TEST_USER_ID,
+    buildPreviewSharedProfile,
+    readPreviewTestDb,
+  } from '@/utils/previewTestAccount';
   import {
     getOwnProfileSupporterBadge,
     normalizeProfileSupporterBadge,
@@ -312,15 +214,16 @@
   import { projectDuplicateObjectiveProgress } from '@/utils/taskNormalization';
   import { getCompletionFlags, isTaskActive, type RawTaskCompletion } from '@/utils/taskStatus';
   import { filterTasksByTypeSettings, type TaskTypeFilterOptions } from '@/utils/taskTypeFilters';
+  import type { OperatorCardPayload } from '@/features/profile/profileCardCanvas';
+  import type { ProgressStripTile } from '@/features/profile/ProfileProgressStrip.vue';
   import type {
-    AchievementRow,
     KappaProjection,
     TimelineEvent,
     TimelineTone,
   } from '@/features/profile/profileTypes';
   import type { UserProgressData } from '@/stores/progressState';
   import type { Task } from '@/types/tarkov';
-  const TIMELINE_LIMIT = 12;
+  const TIMELINE_LIMIT = 24;
   /** Panels in tab order; any later tab index shows the achievements panel. */
   const PROFILE_TAB_PANELS = ['overview', 'tasks', 'hideout', 'storyline'] as const;
   type ProfileTabPanel = (typeof PROFILE_TAB_PANELS)[number] | 'achievements';
@@ -338,7 +241,6 @@
     traders: {},
     storyChapters: {},
   };
-  type StatTone = 'info' | 'primary' | 'success' | 'warning';
   /** `default` asks the server for the profile's default public mode. */
   type SharedProfileMode = GameMode | 'default';
   interface SharedProfileResponse {
@@ -351,93 +253,12 @@
     christmas2026?: boolean;
     visibility: 'owner' | 'public';
   }
-  interface StatCard {
-    id: string;
-    icon: string;
-    label: string;
-    meta: string;
-    percentage: number;
-    tone: StatTone;
-    value: string;
-  }
-  interface ModeTheme {
-    heroBackdrop: string;
-    storyHighlight: 'info' | 'pve' | 'pvp';
-    timelineHighlight: 'info' | 'pve' | 'pvp';
-  }
-  const MODE_THEMES: Record<GameMode, ModeTheme> = {
-    pvp: {
-      heroBackdrop:
-        'bg-gradient-to-r from-pvp-900 via-primary-900/35 to-surface-900 light:from-pvp-100/80 light:via-primary-100/40 light:to-surface-850',
-      storyHighlight: 'pvp',
-      timelineHighlight: 'pvp',
-    },
-    pve: {
-      heroBackdrop:
-        'bg-gradient-to-r from-pve-900 via-secondary-900/35 to-surface-900 light:from-pve-100/80 light:via-secondary-100/40 light:to-surface-850',
-      storyHighlight: 'pve',
-      timelineHighlight: 'pve',
-    },
-    seasonal: {
-      heroBackdrop:
-        'bg-gradient-to-r from-warning-950 via-warning-900/25 to-surface-900 light:from-warning-100/80 light:via-warning-100/40 light:to-surface-850',
-      storyHighlight: 'pvp',
-      timelineHighlight: 'pvp',
-    },
-  };
-  const statToneClasses = {
-    primary: {
-      bar: 'bg-primary-500/70',
-      chip: 'bg-primary-700/25',
-      icon: 'text-primary-300',
-    },
-    info: {
-      bar: 'bg-info-500/70',
-      chip: 'bg-info-700/25',
-      icon: 'text-info-300',
-    },
-    success: {
-      bar: 'bg-success-500/70',
-      chip: 'bg-success-700/25',
-      icon: 'text-success-300',
-    },
-    warning: {
-      bar: 'bg-warning-500/70',
-      chip: 'bg-warning-700/25',
-      icon: 'text-warning-300',
-    },
-  } as const satisfies Record<
-    StatTone,
-    {
-      bar: string;
-      chip: string;
-      icon: string;
-    }
-  >;
   const timelineToneClasses = {
-    primary: {
-      chip: 'bg-primary-700/25',
-      icon: 'text-primary-300',
-    },
-    info: {
-      chip: 'bg-info-700/25',
-      icon: 'text-info-300',
-    },
-    success: {
-      chip: 'bg-success-700/25',
-      icon: 'text-success-300',
-    },
-    error: {
-      chip: 'bg-error-700/25',
-      icon: 'text-error-300',
-    },
-  } as const satisfies Record<
-    TimelineTone,
-    {
-      chip: string;
-      icon: string;
-    }
-  >;
+    primary: { chip: 'bg-primary-700/25', icon: 'text-primary-300' },
+    info: { chip: 'bg-info-700/25', icon: 'text-info-300' },
+    success: { chip: 'bg-success-700/25', icon: 'text-success-300' },
+    error: { chip: 'bg-error-700/25', icon: 'text-error-300' },
+  } as const satisfies Record<TimelineTone, { chip: string; icon: string }>;
   const route = useRoute();
   const router = useRouter();
   const { t, locale } = useI18n({ useScope: 'global' });
@@ -458,6 +279,10 @@
     loadedUserId: loadedSupporterUserId,
   } = useSupporter();
   const formatNumber = useLocaleNumberFormatter();
+  const customizeOpen = ref(false);
+  const shareModalOpen = ref(false);
+  const previewSignInPending = ref(false);
+  const isPreviewAccount = computed(() => $supabase.isPreviewTestAccount === true);
   const routeSharedUserId = computed(() => normalizeUserId(route.params.userId));
   const querySharedUserId = computed(() => normalizeUserId(route.query.user));
   const sharedHandle = computed(() =>
@@ -474,6 +299,10 @@
       normalizeMode(route.query.mode) ??
       tarkovStore.getCurrentGameMode()
   );
+  const metadataResult = useProfileTaskMetadata(
+    selectedMode,
+    computed(() => metadataStore.languageCode)
+  );
   const {
     tasks: profileTasks,
     taskAliases: profileTaskAliases,
@@ -485,15 +314,12 @@
     neededItemHideoutModules: profileHideoutRequirements,
     error: profileMetadataError,
     loading: profileMetadataLoading,
-  } = useProfileTaskMetadata(
-    selectedMode,
-    computed(() => metadataStore.languageCode)
+  } = metadataResult;
+  const profileTraders = computed(() => metadataResult.traders?.value ?? []);
+  const { achievements: achievementsList, status: achievementsStatus } = useAchievements(
+    () => selectedMode.value
   );
-  // Prefer the selected mode's catalog and fall back to the active mode's while
-  // the mode-scoped request is pending or has failed. An empty catalog would
-  // otherwise remove every edition restriction and drop edition-granted hideout
-  // levels. The published overlay carries no mode-scoped editions today, so the
-  // two agree in practice.
+  // Prefer the selected mode's catalog and fall back to the active mode's while pending/failed.
   const effectiveEditions = computed(() =>
     profileEditions.value.length > 0 ? profileEditions.value : metadataStore.editions
   );
@@ -537,7 +363,7 @@
     applyLoadedProfileVisibility(result, userId);
   };
   watch(
-    () => ($supabase.user.loggedIn ? $supabase.user.id : null),
+    () => [$supabase.user.loggedIn, $supabase.user.id] as const,
     () => void loadProfileVisibility(),
     { immediate: true }
   );
@@ -556,28 +382,15 @@
     if (sharedId) {
       const currentMode = normalizeMode(route.params.mode);
       const currentUserId = normalizeUserId(route.params.userId);
-      if (currentMode === mode && currentUserId === sharedId) {
-        return;
-      }
+      if (currentMode === mode && currentUserId === sharedId) return;
       const nextQuery = { ...route.query };
       delete nextQuery.mode;
       delete nextQuery.user;
-      void router.replace({
-        path: `/profile/${sharedId}/${mode}`,
-        query: nextQuery,
-      });
+      void router.replace({ path: `/profile/${sharedId}/${mode}`, query: nextQuery });
       return;
     }
-    const queryMode = normalizeMode(route.query.mode);
-    if (queryMode === mode) {
-      return;
-    }
-    void router.replace({
-      query: {
-        ...route.query,
-        mode,
-      },
-    });
+    if (normalizeMode(route.query.mode) === mode) return;
+    void router.replace({ query: { ...route.query, mode } });
   });
   const retryFailedSharedMode = (mode: GameMode): boolean => {
     const profileId = sharedUserId.value;
@@ -622,20 +435,14 @@
     try {
       const sessionResult = await $supabase.client.auth.getSession();
       const accessToken = sessionResult.data?.session?.access_token;
-      if (!accessToken) {
-        return null;
-      }
-      return `Bearer ${accessToken}`;
+      return accessToken ? `Bearer ${accessToken}` : null;
     } catch (error) {
       logger.warn('[Profile] Failed to fetch auth session for shared profile request:', error);
       return null;
     }
   };
   const sharedProfileErrorMessage = (statusCode: number | undefined) => {
-    // Private and missing profiles both answer 404, so the copy must not distinguish them.
-    if (statusCode === 404) {
-      return t('page.profile.shared_not_found', 'Shared profile not found.');
-    }
+    if (statusCode === 404) return t('page.profile.shared_not_found', 'Shared profile not found.');
     if (statusCode === 503) {
       return t('page.profile.shared_unavailable', 'Shared profile is unavailable right now.');
     }
@@ -650,7 +457,6 @@
     sharedHoliday.value = false;
     sharedProfileEdition.value = null;
   };
-  /** Starts a shared-profile load; the returned guard runs an action only while it is the latest. */
   const startSharedProfileRequest = () => {
     const requestId = ++sharedProfileRequestId;
     resetSharedProfileState(true);
@@ -672,31 +478,41 @@
   const failSharedProfileLoad = (error: unknown, userId: string, mode: SharedProfileMode) => {
     const statusCode = sharedProfileStatusCode(error);
     sharedProfileError.value = sharedProfileErrorMessage(statusCode);
-    logger.warn('[Profile] Shared profile request failed:', {
-      error,
-      mode,
-      statusCode,
-      userId,
-    });
+    logger.warn('[Profile] Shared profile request failed:', { error, mode, statusCode, userId });
   };
-  const finishSharedProfileLoad = () => {
-    sharedProfileLoading.value = false;
+  const isLocalPreviewTarget = (userId: string): boolean => {
+    if ($supabase.isOfflineMode !== true || !isPreviewAccount.value) return false;
+    if (userId === PREVIEW_TEST_USER_ID) return true;
+    return userId === `@${readPreviewTestDb().handle}`;
+  };
+  const fetchSharedProfilePayload = async (
+    userId: string,
+    mode: SharedProfileMode
+  ): Promise<SharedProfileResponse> => {
+    if (isLocalPreviewTarget(userId)) {
+      const local = buildPreviewSharedProfile(mode);
+      if (!local) throw { statusCode: 404 };
+      return local;
+    }
+    const authHeader = await getAuthHeader(userId);
+    return await $fetch<SharedProfileResponse>(`/api/profile/${userId}/${mode}`, {
+      headers: {
+        [SHARED_PROFILE_MODES_HEADER]: '1',
+        ...(authHeader ? { Authorization: authHeader } : {}),
+      },
+    });
   };
   const loadSharedProfile = async (userId: string, mode: SharedProfileMode) => {
     const whenCurrent = startSharedProfileRequest();
     try {
-      const authHeader = await getAuthHeader(userId);
-      const response = await $fetch<SharedProfileResponse>(`/api/profile/${userId}/${mode}`, {
-        headers: {
-          [SHARED_PROFILE_MODES_HEADER]: '1',
-          ...(authHeader ? { Authorization: authHeader } : {}),
-        },
-      });
+      const response = await fetchSharedProfilePayload(userId, mode);
       whenCurrent(() => applySharedProfileResponse(response, mode));
     } catch (error) {
       whenCurrent(() => failSharedProfileLoad(error, userId, mode));
     } finally {
-      whenCurrent(finishSharedProfileLoad);
+      whenCurrent(() => {
+        sharedProfileLoading.value = false;
+      });
     }
   };
   const sharedMode = computed(() =>
@@ -719,14 +535,31 @@
     { immediate: true }
   );
   const isViewingSharedProfile = computed(() => Boolean(sharedUserId.value));
+  const showPreviewBanner = computed(
+    () =>
+      $supabase.isOfflineMode === true &&
+      !$supabase.user.loggedIn &&
+      !isViewingSharedProfile.value &&
+      typeof $supabase.signInAsPreviewAccount === 'function'
+  );
+  const activatePreviewTestAccount = async () => {
+    if (!$supabase.signInAsPreviewAccount || previewSignInPending.value) return;
+    previewSignInPending.value = true;
+    try {
+      await $supabase.signInAsPreviewAccount();
+    } finally {
+      previewSignInPending.value = false;
+    }
+  };
   const profileSupporterBadge = computed(() => {
     if (isViewingSharedProfile.value) return sharedSupporterBadge.value;
     if (
       preferencesStore.getStreamerMode ||
       loadedSupporterUserId.value !== $supabase.user.id ||
       !$supabase.user.loggedIn
-    )
+    ) {
       return null;
+    }
     return getOwnProfileSupporterBadge(supporter.value, isActiveSubscriber.value);
   });
   // The admin override is active subscription access without a Stripe subscription.
@@ -743,18 +576,13 @@
     return !!hasHolidayBadge?.value || previewHolidayBadge.value;
   });
   const canRenderProfileContent = computed(() => {
-    if (!isViewingSharedProfile.value) {
-      return true;
-    }
-    if (sharedProfileLoading.value || sharedProfileError.value) {
-      return false;
-    }
+    if (!isViewingSharedProfile.value) return true;
+    if (sharedProfileLoading.value || sharedProfileError.value) return false;
     return sharedProfileData.value !== null;
   });
   const showSharedProfileLoading = computed(
     () => isViewingSharedProfile.value && sharedProfileLoading.value
   );
-  const modeTheme = computed(() => MODE_THEMES[selectedMode.value]);
   const modeLabel = computed(() => {
     if (selectedMode.value === GAME_MODES.PVE) return t('common.pve', 'PvE');
     if (selectedMode.value === GAME_MODES.SEASONAL) {
@@ -783,28 +611,93 @@
       : tarkovStore.getModeProgressData(selectedMode.value);
     return projectTaskIdentityProgress(progress, profileTaskAliases.value);
   });
+  const previewAchievementsSeeded = new Set<GameMode>();
+  const patchPreviewMode = (mode: GameMode, patch: Record<string, unknown>) => {
+    tarkovStore.$patch?.((state: Record<string, unknown>) => {
+      const current = (state[mode] as Record<string, unknown>) ?? {};
+      state[mode] = { ...current, ...patch };
+    });
+  };
+  const buildCurrentSample = () =>
+    buildPreviewSampleProgress({
+      tasks: profileTasks.value,
+      hideoutStations: profileHideoutStations.value ?? [],
+      traders: profileTraders.value,
+      chapters: profileChapters.value,
+      achievements: achievementsList.value,
+      now: Date.now(),
+    });
+  const canSeedPreview = () => {
+    if (!isPreviewAccount.value || isViewingSharedProfile.value) return false;
+    return profileTasks.value.length > 0;
+  };
+  const hasSeededAchievements = (rawCurrent: UserProgressData): boolean =>
+    Object.keys(rawCurrent.achievements ?? {}).length > 0;
+  const canSeedAchievements = (mode: GameMode, rawCurrent: UserProgressData): boolean => {
+    if (previewAchievementsSeeded.has(mode) || hasSeededAchievements(rawCurrent)) return false;
+    return achievementsStatus.value === 'success' && achievementsList.value.length > 0;
+  };
+  const backfillPreviewAchievements = (mode: GameMode, rawCurrent: UserProgressData) => {
+    if (!canSeedAchievements(mode, rawCurrent)) return;
+    patchPreviewMode(mode, { achievements: buildCurrentSample().achievements });
+    previewAchievementsSeeded.add(mode);
+  };
+  const markAchievementsSeeded = (mode: GameMode) => {
+    if (achievementsStatus.value === 'success' && achievementsList.value.length > 0) {
+      previewAchievementsSeeded.add(mode);
+    }
+  };
+  const applyPreviewSampleProgress = (force: boolean) => {
+    if (!canSeedPreview()) return;
+    const mode = selectedMode.value;
+    const rawCurrent = tarkovStore.getModeProgressData(mode);
+    if (!force && hasSeededPreviewProgress(rawCurrent)) {
+      backfillPreviewAchievements(mode, rawCurrent);
+      return;
+    }
+    patchPreviewMode(mode, buildCurrentSample());
+    markAchievementsSeeded(mode);
+  };
+  watch(
+    [
+      isPreviewAccount,
+      selectedMode,
+      () => profileTasks.value.length,
+      () => profileHideoutStations.value?.length ?? 0,
+      () => achievementsList.value.length,
+      achievementsStatus,
+    ],
+    () => applyPreviewSampleProgress(false),
+    { immediate: true }
+  );
+  const resetPreviewSampleProgress = () => {
+    previewAchievementsSeeded.delete(selectedMode.value);
+    applyPreviewSampleProgress(true);
+  };
   const isViewingCurrentMode = computed(
     () => !isViewingSharedProfile.value && selectedMode.value === tarkovStore.getCurrentGameMode()
   );
-  const profileGameEdition = computed(() => {
-    if (isViewingSharedProfile.value) {
-      return sharedProfileEdition.value ?? 1;
-    }
-    return tarkovStore.getGameEdition();
+  const profileGameEdition = computed(() =>
+    isViewingSharedProfile.value ? (sharedProfileEdition.value ?? 1) : tarkovStore.getGameEdition()
+  );
+  const editionLabel = computed(() => {
+    const match = effectiveEditions.value.find(
+      (edition) => edition.value === profileGameEdition.value
+    );
+    return match?.title ?? null;
   });
   const displayName = computed(() => {
     const modeDisplayName = modeData.value.displayName;
-    if (modeDisplayName && modeDisplayName.trim() !== '') {
-      return modeDisplayName;
-    }
-    if (isViewingSharedProfile.value) {
-      return t('page.profile.shared_player', 'Shared Player');
-    }
+    if (modeDisplayName && modeDisplayName.trim() !== '') return modeDisplayName;
+    if (isViewingSharedProfile.value) return t('page.profile.shared_player', 'Shared Player');
     const fallbackName = tarkovStore.getDisplayName();
-    if (fallbackName && fallbackName.trim() !== '') {
-      return fallbackName;
-    }
+    if (fallbackName && fallbackName.trim() !== '') return fallbackName;
     return t('app_bar.user_label', 'User');
+  });
+  const displayedHandle = computed(() => {
+    if (sharedHandle.value) return sharedHandle.value;
+    if (!isViewingSharedProfile.value && !preferencesStore.getStreamerMode) return ownHandle.value;
+    return null;
   });
   const modeFaction = computed(() => modeData.value.pmcFaction ?? 'USEC');
   const tarkovDevProfileUrl = computed(() => {
@@ -812,16 +705,26 @@
     return buildTarkovDevProfileUrl(tarkovStore.getTarkovUid(), selectedMode.value);
   });
   const profileLevel = computed(() => modeData.value.level ?? 1);
+  const levelPercentage = computed(() =>
+    Math.min(100, calculatePercentageNum(profileLevel.value, maxPlayerLevel.value))
+  );
+  const customizationOwnerKey = computed(() =>
+    $supabase.user.loggedIn && $supabase.user.id ? $supabase.user.id : 'guest'
+  );
+  const {
+    customization,
+    update: updateCustomization,
+    reset: resetCustomization,
+  } = useProfileCustomization(customizationOwnerKey);
+  const activeCustomization = computed(() =>
+    isViewingSharedProfile.value ? DEFAULT_PROFILE_CUSTOMIZATION : customization.value
+  );
   const relevantTasks = computed<Task[]>(() => {
     const faction = modeFaction.value;
     const factionFiltered = profileTasks.value.filter((task) => {
-      if (!task?.id) {
-        return false;
-      }
+      if (!task?.id) return false;
       const taskFaction = task.factionName ?? 'Any';
-      if (taskFaction !== 'Any' && taskFaction !== faction) {
-        return false;
-      }
+      if (taskFaction !== 'Any' && taskFaction !== faction) return false;
       return checkTaskEdition(task.id, profileGameEdition.value, effectiveEditions.value);
     });
     const options: TaskTypeFilterOptions = {
@@ -837,9 +740,7 @@
   const allTasksById = computed(() => {
     const lookup = new Map<string, Task>();
     for (const task of profileTasks.value) {
-      if (task?.id) {
-        lookup.set(task.id, task);
-      }
+      if (task?.id) lookup.set(task.id, task);
     }
     return lookup;
   });
@@ -854,20 +755,15 @@
   const hideoutPartCompletions = computed(() => modeData.value.hideoutParts ?? {});
   const getTaskTimestamp = (taskId: string): number | null => {
     const completion = taskCompletions.value[taskId] as RawTaskCompletion;
-    if (!completion || typeof completion === 'boolean') {
-      return null;
-    }
+    if (!completion || typeof completion === 'boolean') return null;
     return normalizeTimestamp(completion.timestamp);
   };
   const isTaskSuccessful = (taskId: string): boolean => {
-    const completion = taskCompletions.value[taskId] as RawTaskCompletion;
-    const flags = getCompletionFlags(completion);
+    const flags = getCompletionFlags(taskCompletions.value[taskId] as RawTaskCompletion);
     return flags.complete && !flags.failed;
   };
-  const isTaskFailed = (taskId: string): boolean => {
-    const completion = taskCompletions.value[taskId] as RawTaskCompletion;
-    return getCompletionFlags(completion).failed;
-  };
+  const isTaskFailed = (taskId: string): boolean =>
+    getCompletionFlags(taskCompletions.value[taskId] as RawTaskCompletion).failed;
   const profileTaskEvaluations = computed(() =>
     buildTaskEvaluations(
       profileTasks.value,
@@ -902,8 +798,9 @@
       isTaskSuccessful(taskId) ||
       isTaskFailed(taskId) ||
       isTaskActive(taskCompletions.value[taskId] as RawTaskCompletion)
-    )
+    ) {
       return false;
+    }
     return profileTaskEvaluations.value[taskId]?.profile?.available !== true;
   };
   const normalizedTaskCompletions = computed<
@@ -912,10 +809,7 @@
     const normalized: Record<string, { complete?: boolean; failed?: boolean }> = {};
     for (const [taskId, completion] of Object.entries(taskCompletions.value)) {
       const flags = getCompletionFlags(completion as RawTaskCompletion);
-      normalized[taskId] = {
-        complete: flags.complete,
-        failed: flags.failed,
-      };
+      normalized[taskId] = { complete: flags.complete, failed: flags.failed };
     }
     return normalized;
   });
@@ -935,30 +829,14 @@
   );
   const totalTasks = computed(() => countedTasks.value.length);
   const completedTasks = computed(() =>
-    countedTasks.value.reduce((count, task) => {
-      if (isTaskSuccessful(task.id)) {
-        return count + 1;
-      }
-      return count;
-    }, 0)
+    countedTasks.value.reduce((count, task) => (isTaskSuccessful(task.id) ? count + 1 : count), 0)
   );
-  const failedTasks = computed(() =>
-    relevantTasks.value.reduce((count, task) => {
-      if (isTaskFailed(task.id)) {
-        return count + 1;
-      }
-      return count;
-    }, 0)
-  );
-  const remainingTasks = computed(() => Math.max(totalTasks.value - completedTasks.value, 0));
   const objectiveMetaById = computed(() => buildObjectiveMetaById(countedTasks.value, t));
   const totalObjectives = computed(() => objectiveMetaById.value.size);
   const completedObjectives = computed(() => {
     let count = 0;
     for (const objectiveId of objectiveMetaById.value.keys()) {
-      if (objectiveCompletions.value[objectiveId]?.complete === true) {
-        count++;
-      }
+      if (objectiveCompletions.value[objectiveId]?.complete === true) count++;
     }
     return count;
   });
@@ -979,9 +857,7 @@
   const completedHideoutModules = computed(() => {
     let count = 0;
     for (const moduleId of hideoutModuleLabelById.value.keys()) {
-      if (hideoutModuleCompletionState.value[moduleId] === true) {
-        count++;
-      }
+      if (hideoutModuleCompletionState.value[moduleId] === true) count++;
     }
     return count;
   });
@@ -1013,11 +889,8 @@
     return state;
   });
   const canEditStoryProgress = () => !isViewingSharedProfile.value && isViewingCurrentMode.value;
-  // Own progress only: a shared profile's stranded marks are not the viewer's to act on.
   const storyCompletedObjectiveIds = (chapterId: string): string[] => {
-    if (!canEditStoryProgress()) {
-      return [];
-    }
+    if (!canEditStoryProgress()) return [];
     const stored = modeData.value.storyChapters?.[chapterId]?.objectives ?? {};
     return Object.entries(stored)
       .filter(([, objective]) => objective?.complete === true)
@@ -1045,16 +918,6 @@
     );
     storyToggles.toggleObjective(chapterId, objectiveId, objective);
   };
-  const totalStoryChapters = computed(() => profileChapters.value.length);
-  const completedStoryChapters = computed(() => {
-    let count = 0;
-    for (const chapterId of Object.keys(storyChapterCompletionState.value)) {
-      if (storyChapterCompletionState.value[chapterId] === true) {
-        count++;
-      }
-    }
-    return count;
-  });
   const totalStoryMainObjectives = computed(() => {
     let count = 0;
     for (const chapter of profileChapters.value) {
@@ -1075,9 +938,7 @@
       for (const obj of orderedStoryObjectives(chapter.objectives).filter(
         (o) => o.type === 'main'
       )) {
-        if (chapterProgress?.objectives?.[obj.id]?.complete === true) {
-          count++;
-        }
+        if (chapterProgress?.objectives?.[obj.id]?.complete === true) count++;
       }
     }
     return count;
@@ -1085,44 +946,20 @@
   const hideoutPartLabelById = computed(() =>
     buildHideoutPartLabelById(profileHideoutRequirements.value, t)
   );
-  const completedHideoutParts = computed(() =>
-    Object.values(hideoutPartCompletions.value).reduce((count, part) => {
-      if (part?.complete === true) {
-        return count + 1;
-      }
-      return count;
-    }, 0)
-  );
-  const objectiveProgressCount = computed(() =>
-    Object.values(objectiveCompletions.value).reduce((count, objective) => {
-      return count + Math.max(0, objective?.count ?? 0);
-    }, 0)
-  );
-  const hideoutProgressCount = computed(() =>
-    Object.values(hideoutPartCompletions.value).reduce((count, part) => {
-      return count + Math.max(0, part?.count ?? 0);
-    }, 0)
-  );
-  const totalTrackedActions = computed(
-    () => objectiveProgressCount.value + hideoutProgressCount.value
-  );
   const totalKappaTasks = computed(
     () => countedTasks.value.filter((task) => task.kappaRequired === true).length
   );
   const completedKappaTasks = computed(() =>
-    countedTasks.value.reduce((count, task) => {
-      if (task.kappaRequired === true && isTaskSuccessful(task.id)) {
-        return count + 1;
-      }
-      return count;
-    }, 0)
+    countedTasks.value.reduce(
+      (count, task) =>
+        task.kappaRequired === true && isTaskSuccessful(task.id) ? count + 1 : count,
+      0
+    )
   );
   const completedTaskIdSet = computed(() => {
     const ids = new Set<string>();
     for (const task of relevantTasks.value) {
-      if (isTaskSuccessful(task.id)) {
-        ids.add(task.id);
-      }
+      if (isTaskSuccessful(task.id)) ids.add(task.id);
     }
     return ids;
   });
@@ -1130,12 +967,11 @@
     () => countedTasks.value.filter((task) => task.lightkeeperRequired === true).length
   );
   const completedLightkeeperTasks = computed(() =>
-    countedTasks.value.reduce((count, task) => {
-      if (task.lightkeeperRequired === true && isTaskSuccessful(task.id)) {
-        return count + 1;
-      }
-      return count;
-    }, 0)
+    countedTasks.value.reduce(
+      (count, task) =>
+        task.lightkeeperRequired === true && isTaskSuccessful(task.id) ? count + 1 : count,
+      0
+    )
   );
   const taskCompletionPct = computed(() =>
     calculatePercentageNum(completedTasks.value, totalTasks.value)
@@ -1180,64 +1016,51 @@
     refreshActivityClock
   );
   onUnmounted(() => clearTimeout(midnightTimer));
+  const activityHeatmap = computed(() =>
+    buildActivityHeatmap(
+      timelineAllEvents.value.map((event) => event.timestamp),
+      undefined,
+      activityClock.value
+    )
+  );
   const days = computed(() => dailyActivity(timelineAllEvents.value, activityClock.value));
   const timelineEvents = computed(() =>
-    groupedActivity(timelineAllEvents.value, relevantTasks.value).slice(0, TIMELINE_LIMIT)
+    groupedActivity(groupTimelineEvents(timelineAllEvents.value, t), relevantTasks.value).slice(
+      0,
+      TIMELINE_LIMIT
+    )
   );
   const firstProgressTimestamp = computed(() => {
-    if (!timelineAllEvents.value.length) {
-      return null;
-    }
+    if (!timelineAllEvents.value.length) return null;
     return timelineAllEvents.value[timelineAllEvents.value.length - 1]?.timestamp ?? null;
   });
   const latestProgressTimestamp = computed(() => {
-    if (!timelineAllEvents.value.length) {
-      return null;
-    }
+    if (!timelineAllEvents.value.length) return null;
     return timelineAllEvents.value[0]?.timestamp ?? null;
   });
   const recentCompletedTasks = computed(() => {
-    const threshold = Date.now() - 7 * DAY_MS;
+    const threshold = activityClock.value - 7 * DAY_MS;
     return relevantTasks.value.reduce((count, task) => {
-      if (!isTaskSuccessful(task.id)) {
-        return count;
-      }
+      if (!isTaskSuccessful(task.id)) return count;
       const timestamp = getTaskTimestamp(task.id);
-      if (!timestamp || timestamp < threshold) {
-        return count;
-      }
-      return count + 1;
+      return timestamp && timestamp >= threshold ? count + 1 : count;
     }, 0);
-  });
-  const nextTaskMilestone = computed(() => {
-    const milestones = [25, 50, 75, 100];
-    return milestones.find((milestone) => taskCompletionPct.value < milestone) ?? null;
   });
   const completedTaskTimestamps = computed(() => {
     const timestamps: number[] = [];
     for (const task of relevantTasks.value) {
-      if (!isTaskSuccessful(task.id)) {
-        continue;
-      }
+      if (!isTaskSuccessful(task.id)) continue;
       const timestamp = getTaskTimestamp(task.id);
-      if (!timestamp) {
-        continue;
-      }
-      timestamps.push(timestamp);
+      if (timestamp) timestamps.push(timestamp);
     }
     return timestamps;
   });
   const completedKappaTaskTimestamps = computed(() => {
     const timestamps: number[] = [];
     for (const task of relevantTasks.value) {
-      if (task.kappaRequired !== true || !isTaskSuccessful(task.id)) {
-        continue;
-      }
+      if (task.kappaRequired !== true || !isTaskSuccessful(task.id)) continue;
       const timestamp = getTaskTimestamp(task.id);
-      if (!timestamp) {
-        continue;
-      }
-      timestamps.push(timestamp);
+      if (timestamp) timestamps.push(timestamp);
     }
     return timestamps;
   });
@@ -1281,24 +1104,6 @@
     }
     return 'border border-warning-500/30 bg-warning-700/25 text-warning-200';
   });
-  const storyHeadline = computed(() => {
-    if (totalTasks.value <= 0) {
-      return t('page.profile.story_no_tasks', 'Waiting for task metadata to build your story.');
-    }
-    if (completedTasks.value <= 0) {
-      return t('page.profile.story_start', { mode: modeLabel.value });
-    }
-    if (taskCompletionPct.value >= 100) {
-      return t('page.profile.story_complete', 'Main task storyline completed.');
-    }
-    if (taskCompletionPct.value >= 75) {
-      return t('page.profile.story_late', 'Entering late-wipe progression arc.');
-    }
-    if (taskCompletionPct.value >= 50) {
-      return t('page.profile.story_mid', 'Mid-wipe momentum is building.');
-    }
-    return t('page.profile.story_early', 'Early progression with steady momentum.');
-  });
   const hideoutProgressLabel = computed(() =>
     profileHideoutStations.value
       ? `${formatNumber(completedHideoutModules.value)}/${formatNumber(totalHideoutModules.value)}`
@@ -1309,21 +1114,104 @@
       ? t('page.profile.loading_data', 'Loading progression metadata...')
       : t('page.profile.hideout_catalog_unavailable', 'Hideout data is unavailable for this mode.')
   );
-  const nextMilestoneCopy = computed(() => {
-    if (!nextTaskMilestone.value) {
-      return t('page.profile.next_milestone_done', 'All task completion milestones reached.');
-    }
-    const remainingPct = Math.max(0, nextTaskMilestone.value - taskCompletionPct.value);
-    return t('page.profile.next_milestone_value', {
-      milestone: nextTaskMilestone.value.toFixed(0),
-      remaining: remainingPct.toFixed(1),
-    });
-  });
+  const earnedAchievements = computed(() =>
+    achievementsList.value.filter(
+      (entry) => modeData.value.achievements?.[entry.id]?.complete === true
+    )
+  );
+  const showcaseAchievements = computed(() =>
+    selectShowcaseAchievements(
+      achievementsList.value,
+      modeData.value.achievements,
+      activeCustomization.value.pinnedAchievementIds,
+      locale.value
+    )
+  );
+  const traderStandings = computed(() =>
+    buildTraderStandings(profileTraders.value, modeData.value.traders)
+  );
+  const operatorSummaryLine = computed(() =>
+    buildOperatorSummaryLine(
+      {
+        faction: modeFaction.value,
+        modeLabel: modeLabel.value,
+        completedTasks: completedTasks.value,
+        totalTasks: totalTasks.value,
+        completedKappa: completedKappaTasks.value,
+        totalKappa: totalKappaTasks.value,
+      },
+      t
+    )
+  );
+  const progressStripTiles = computed<ProgressStripTile[]>(() => [
+    {
+      id: 'tasks',
+      tabIndex: 1,
+      label: t('common.tasks', 'Tasks'),
+      value: `${formatNumber(completedTasks.value)}/${formatNumber(totalTasks.value)}`,
+      caption: t('page.profile.strip_objectives_caption', {
+        completed: formatNumber(completedObjectives.value),
+        total: formatNumber(totalObjectives.value),
+      }),
+      percentage: taskCompletionPct.value,
+      icon: 'i-mdi-clipboard-check-outline',
+      iconClass: 'text-success-400',
+      pctClass: 'text-success-300 light:text-success-700',
+      barClass: 'bg-success-500/80',
+    },
+    {
+      id: 'hideout',
+      tabIndex: 2,
+      label: t('common.hideout', 'Hideout'),
+      value: hideoutProgressLabel.value ?? '—',
+      caption: hideoutProgressLabel.value
+        ? t('page.profile.strip_hideout_caption')
+        : hideoutCatalogStatus.value,
+      percentage: hideoutCompletionPct.value,
+      icon: 'i-mdi-home-city-outline',
+      iconClass: 'text-warning-400',
+      pctClass: 'text-warning-300 light:text-warning-700',
+      barClass: 'bg-warning-500/80',
+    },
+    {
+      id: 'storyline',
+      tabIndex: 3,
+      label: t('common.storyline', 'Storyline'),
+      value:
+        totalStoryMainObjectives.value > 0
+          ? `${formatNumber(completedStoryMainObjectives.value)}/${formatNumber(totalStoryMainObjectives.value)}`
+          : '—',
+      caption: t('page.profile.strip_storyline_caption'),
+      percentage: calculatePercentageNum(
+        completedStoryMainObjectives.value,
+        totalStoryMainObjectives.value
+      ),
+      icon: 'i-mdi-book-open-variant',
+      iconClass: 'text-info-400',
+      pctClass: 'text-info-300 light:text-info-700',
+      barClass: 'bg-info-500/80',
+    },
+    {
+      id: 'achievements',
+      tabIndex: 4,
+      label: t('page.profile.achievements'),
+      value:
+        achievementsList.value.length > 0
+          ? `${formatNumber(earnedAchievements.value.length)}/${formatNumber(achievementsList.value.length)}`
+          : '—',
+      caption: t('page.profile.strip_achievements_caption'),
+      percentage: calculatePercentageNum(
+        earnedAchievements.value.length,
+        achievementsList.value.length
+      ),
+      icon: 'i-mdi-trophy-outline',
+      iconClass: 'text-primary-400',
+      pctClass: 'text-primary-300 light:text-primary-700',
+      barClass: 'bg-primary-500/80',
+    },
+  ]);
   const dateFormatter = computed(
-    () =>
-      new Intl.DateTimeFormat(locale.value, {
-        dateStyle: 'medium',
-      })
+    () => new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium' })
   );
   const dateTimeFormatter = computed(
     () =>
@@ -1331,15 +1219,9 @@
         timeStyle: 'short',
       })
   );
-  const formatDate = (timestamp: number | null): string => {
-    if (!timestamp) {
-      return t('page.profile.no_date', 'No data yet');
-    }
-    return dateFormatter.value.format(timestamp);
-  };
-  const formatDateTime = (timestamp: number): string => {
-    return dateTimeFormatter.value.format(timestamp);
-  };
+  const formatDate = (timestamp: number | null): string =>
+    timestamp ? dateFormatter.value.format(timestamp) : t('page.profile.no_date', 'No data yet');
+  const formatDateTime = (timestamp: number): string => dateTimeFormatter.value.format(timestamp);
   const firstProgressLabel = computed(() => formatDate(firstProgressTimestamp.value));
   const latestProgressLabel = computed(() => formatDate(latestProgressTimestamp.value));
   const profileShareUserId = computed(
@@ -1357,18 +1239,16 @@
     }
     return `/profile?mode=${selectedMode.value}`;
   });
-  const shareUrl = computed(() => {
-    if (import.meta.client && typeof window !== 'undefined') {
-      return `${window.location.origin}${sharePath.value}`;
-    }
-    return sharePath.value;
-  });
+  const shareUrl = computed(() =>
+    import.meta.client && typeof window !== 'undefined'
+      ? `${window.location.origin}${sharePath.value}`
+      : sharePath.value
+  );
   const shareIsPrivate = computed(() => {
     if (isViewingSharedProfile.value) {
       return Boolean(sharedProfileData.value) && !sharedProfilePublic.value;
     }
-    const modeIsPublic = profileVisibility[selectedMode.value];
-    return !modeIsPublic;
+    return !profileVisibility[selectedMode.value];
   });
   const canShareProfile = computed(() => canRenderProfileContent.value && !shareIsPrivate.value);
   const shareAccessLabel = computed(() => {
@@ -1404,102 +1284,70 @@
   const copyProfileSnapshot = async () => {
     await copyToClipboard(shareSnapshot.value);
   };
-  const statCards = computed<StatCard[]>(() => [
-    {
-      id: 'level',
-      icon: 'i-mdi-account-star-outline',
-      label: t('common.level', 'Level'),
-      meta: t('page.profile.level_meta', {
-        faction: modeFaction.value,
-        mode: modeLabel.value,
-      }),
-      percentage: Math.min(100, calculatePercentageNum(profileLevel.value, maxPlayerLevel.value)),
-      tone: 'primary',
-      value: formatNumber(profileLevel.value),
-    },
-    {
-      id: 'tasks',
-      icon: 'i-mdi-clipboard-check-outline',
-      label: t('common.tasks', 'Tasks'),
-      meta: t('page.profile.tasks_meta', {
-        failed: formatNumber(failedTasks.value),
-        remaining: formatNumber(remainingTasks.value),
-      }),
-      percentage: taskCompletionPct.value,
-      tone: 'success',
-      value: `${formatNumber(completedTasks.value)}/${formatNumber(totalTasks.value)}`,
-    },
-    {
-      id: 'objectives',
-      icon: 'i-mdi-target',
-      label: t('common.objectives', 'Objectives'),
-      meta: t('page.profile.objectives_meta', {
-        completion_pct: objectiveCompletionPct.value.toFixed(1),
-      }),
-      percentage: objectiveCompletionPct.value,
-      tone: 'info',
-      value: `${formatNumber(completedObjectives.value)}/${formatNumber(totalObjectives.value)}`,
-    },
-    {
-      id: 'hideout',
-      icon: 'i-mdi-home-city-outline',
-      label: t('common.hideout', 'Hideout'),
-      meta: hideoutProgressLabel.value
-        ? t('page.profile.hideout_meta', {
-            completed_parts: formatNumber(completedHideoutParts.value),
-          })
-        : hideoutCatalogStatus.value,
-      percentage: hideoutCompletionPct.value,
-      tone: 'warning',
-      value: hideoutProgressLabel.value ?? '—',
-    },
-  ]);
-  const prestigeCap = computed(() =>
-    Math.max(
-      0,
-      ...(profilePrestige.value ?? []).map((level) => level.prestigeLevel ?? level.level ?? 0)
-    )
-  );
-  const achievementRows = computed<AchievementRow[]>(() =>
-    [
+  const operatorCardPayload = computed<OperatorCardPayload>(() => ({
+    displayName: displayName.value,
+    handle: displayedHandle.value,
+    modeLabel: modeLabel.value,
+    faction: modeFaction.value,
+    level: profileLevel.value,
+    prestigeLevel: modeData.value.prestigeLevel ?? 0,
+    supporterLabel:
+      profileSupporterBadge.value === 'active_subscriber'
+        ? t('page.profile.badge_active_subscriber', 'Active Subscriber')
+        : profileSupporterBadge.value === 'supporter'
+          ? t('page.profile.badge_supporter', 'Supporter')
+          : null,
+    bio: activeCustomization.value.bio || operatorSummaryLine.value,
+    accent: activeCustomization.value.accent,
+    stats: [
       {
-        barClass: 'bg-kappa-500/70',
-        completed: completedKappaTasks.value,
-        icon: 'i-mdi-trophy',
-        iconClass: 'text-kappa-300',
-        id: 'kappa',
-        percentage: calculatePercentageNum(completedKappaTasks.value, totalKappaTasks.value),
-        title: t('common.kappa_tasks', 'Kappa Tasks'),
-        total: totalKappaTasks.value,
+        label: t('common.tasks', 'Tasks'),
+        value: `${formatNumber(completedTasks.value)}/${formatNumber(totalTasks.value)}`,
+        sub: `${taskCompletionPct.value.toFixed(1)}%`,
+        percent: taskCompletionPct.value,
       },
       {
-        barClass: 'bg-lightkeeper-500/70',
-        completed: completedLightkeeperTasks.value,
-        icon: 'i-mdi-lighthouse',
-        iconClass: 'text-lightkeeper-300',
-        id: 'lightkeeper',
-        percentage: calculatePercentageNum(
-          completedLightkeeperTasks.value,
-          totalLightkeeperTasks.value
-        ),
-        title: t('common.lightkeeper', 'Lightkeeper'),
-        total: totalLightkeeperTasks.value,
+        label: t('common.hideout', 'Hideout'),
+        value: hideoutProgressLabel.value ?? '—',
+        sub: `${hideoutCompletionPct.value.toFixed(1)}%`,
+        percent: hideoutCompletionPct.value,
       },
       {
-        barClass: 'bg-info-500/70',
-        completed: modeData.value.prestigeLevel ?? 0,
-        icon: 'i-mdi-chevron-triple-up',
-        iconClass: 'text-info-300',
-        id: 'prestige',
-        percentage: calculatePercentageNum(modeData.value.prestigeLevel ?? 0, prestigeCap.value),
-        title: t('page.profile.prestige_goal'),
-        total: prestigeCap.value,
+        label: t('common.kappa_tasks', 'Kappa Tasks'),
+        value: `${formatNumber(completedKappaTasks.value)}/${formatNumber(totalKappaTasks.value)}`,
+        sub: `${calculatePercentageNum(completedKappaTasks.value, totalKappaTasks.value).toFixed(1)}%`,
+        percent: calculatePercentageNum(completedKappaTasks.value, totalKappaTasks.value),
       },
-    ].filter((row) => row.total > 0)
-  );
+    ],
+    footerUrl: canShareProfile.value ? shareUrl.value : 'tarkovtracker.org',
+  }));
   const showMetadataHint = computed(
     () => canRenderProfileContent.value && profileMetadataLoading.value
   );
+  const statusAlert = computed(() => {
+    if (showSharedProfileLoading.value) {
+      return {
+        icon: 'i-mdi-loading',
+        color: 'info' as const,
+        title: t('page.profile.loading_shared_profile', 'Loading shared profile...'),
+      };
+    }
+    if (sharedProfileError.value) {
+      return {
+        icon: 'i-mdi-lock-alert-outline',
+        color: 'warning' as const,
+        title: sharedProfileError.value,
+      };
+    }
+    if (showMetadataHint.value) {
+      return {
+        icon: 'i-mdi-database-sync',
+        color: 'info' as const,
+        title: t('page.profile.loading_data', 'Loading progression metadata...'),
+      };
+    }
+    return null;
+  });
   const isInactiveOwnMode = computed(
     () => !isViewingSharedProfile.value && !isViewingCurrentMode.value
   );
@@ -1507,7 +1355,6 @@
     if (isViewingCurrentMode.value) tarkovStore.setAchievement(id, complete);
   };
   const selectedTabIndex = ref(0);
-  /** The panel below the tabs, or null while a shared profile cannot render. */
   const visibleProfileTab = computed<ProfileTabPanel | null>(() => {
     if (!canRenderProfileContent.value) return null;
     return PROFILE_TAB_PANELS[selectedTabIndex.value] ?? 'achievements';

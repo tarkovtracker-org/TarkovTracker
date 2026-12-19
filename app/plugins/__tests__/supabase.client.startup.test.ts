@@ -117,6 +117,24 @@ describe('supabase plugin start-up', () => {
     });
     expect(mocks.logger.warn).toHaveBeenCalledWith(offlineNotice('this preview deployment'));
   });
+  it('exposes preview sign-in only on the allowed offline fallback', async () => {
+    runtimeConfig.public.supabaseUrl = '';
+    const offline = await (await startPlugin()).setup;
+    expect(offline?.user.loggedIn).toBe(false);
+    try {
+      expect(offline?.signInAsPreviewAccount).toBeTypeOf('function');
+      await offline?.signInAsPreviewAccount?.();
+      expect(offline?.user.loggedIn).toBe(true);
+      runtimeConfig.public.supabaseUrl = 'https://test.supabase.co';
+      installClient(vi.fn().mockResolvedValue({ data: { session: null }, error: null }));
+      const configured = await (await startPlugin()).setup;
+      expect(configured?.user.loggedIn).toBe(false);
+      expect(configured?.signInAsPreviewAccount).toBeUndefined();
+      expect(configured?.resetPreviewAccountData).toBeUndefined();
+    } finally {
+      await offline?.signOut();
+    }
+  });
   it('logs and throws when the offline fallback is not allowed', async () => {
     mocks.offlineFallback.mockReturnValue(false);
     runtimeConfig.public.supabaseAnonKey = '';

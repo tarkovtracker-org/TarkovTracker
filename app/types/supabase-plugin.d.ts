@@ -27,6 +27,12 @@ export interface SupabasePlugin {
   client: SupabaseClient;
   user: SupabaseUser;
   isOfflineMode: boolean;
+  /** Offline deployments only: a browser-local test account is currently signed in. */
+  isPreviewTestAccount?: boolean;
+  /** Offline deployments only: signs in the browser-local test account. */
+  signInAsPreviewAccount?: () => Promise<void>;
+  /** Offline deployments only: forgets everything the test account stored locally. */
+  resetPreviewAccountData?: () => void;
   /** Startup can activate guest progress without waiting for the SDK in this tab. */
   readonly canStartGuestProgress: boolean;
   /** A successful local session read or definitive auth event has applied the current owner. */

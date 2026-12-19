@@ -3,6 +3,14 @@ import type { Session, SupabaseClient, User } from '@supabase/supabase-js';
 import { hasSupabaseAuthSessionHint } from '@/utils/clientStorage';
 import { rememberSuccessfulSignIn, takeRedirectSignIn } from '@/utils/lastUsedSignIn';
 import { logger } from '@/utils/logger';
+import {
+  buildPreviewStubClient,
+  createPreviewTestUser,
+  isPreviewTestAccountActive,
+  resetPreviewTestDb,
+  setPreviewTestAccountActive,
+  signedOutPreviewUser,
+} from '@/utils/previewTestAccount';
 import { installRealtimeVisibility, isRealtimeSuspended } from '@/utils/realtime/channel';
 import { shouldUseOfflineSupabaseFallback } from '@/utils/runtimeConfig';
 import {
@@ -216,14 +224,31 @@ const buildStubClient = (): SupabaseClient => {
     },
   } as unknown as SupabaseClient;
 };
-const buildStub = () => {
+const buildStub = (allowPreviewAccount = false) => {
   const stubUser = createSupabaseUserState();
+  const previewActive = ref(allowPreviewAccount && isPreviewTestAccountActive());
+  if (previewActive.value) Object.assign(stubUser, createPreviewTestUser());
+  const baseClient = buildStubClient();
+  const endPreviewSession = (): void => {
+    setPreviewTestAccountActive(false);
+    previewActive.value = false;
+    Object.assign(stubUser, signedOutPreviewUser());
+  };
   return {
-    client: buildStubClient(),
+    client: allowPreviewAccount
+      ? buildPreviewStubClient(baseClient, () => previewActive.value)
+      : baseClient,
     user: stubUser,
     isOfflineMode: true,
+    isPreviewTestAccount: previewActive,
     canStartGuestProgress: true,
     sessionHydrated: true,
+    signInAsPreviewAccount: async (): Promise<void> => {
+      setPreviewTestAccountActive(true);
+      previewActive.value = true;
+      Object.assign(stubUser, createPreviewTestUser());
+    },
+    resetPreviewAccountData: (): void => resetPreviewTestDb(),
     signInWithOAuth: async (
       _provider: OAuthProvider,
       _options?: { skipBrowserRedirect?: boolean; redirectTo?: string }
@@ -237,8 +262,13 @@ const buildStub = () => {
     signOut: async (
       _expectedUserId?: string,
       _scope?: 'global' | 'local'
-    ): Promise<SupabaseSignOutOutcome> => 'signed_out',
-    signOutThisDevice: async (_expectedUserId: string): Promise<void> => {},
+    ): Promise<SupabaseSignOutOutcome> => {
+      endPreviewSession();
+      return 'signed_out';
+    },
+    signOutThisDevice: async (_expectedUserId: string): Promise<void> => {
+      endPreviewSession();
+    },
     ready: async (): Promise<Session | null> => null,
   };
 };
@@ -262,8 +292,8 @@ const provideOfflineSupabase = () => {
       import.meta.env.PROD ? ' for this preview deployment' : ' for development'
     }. Set SUPABASE_URL and SUPABASE_ANON_KEY to enable auth and sync.`
   );
-  const stub = buildStub();
-  return { provide: { supabase: stub } };
+  const stub = buildStub(true);
+  return { provide: { supabase: reactive(stub) } };
 };
 /** The session's access token, only while the session belongs to `ownerId`. */
 const readOwnedAccessToken = (session: Session | null, ownerId: string | null): string | null => {
