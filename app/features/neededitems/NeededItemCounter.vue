@@ -36,7 +36,7 @@
   />
 </template>
 <script setup lang="ts">
-  import ItemCountControls from '@/features/neededitems/ItemCountControls.vue';
+  import ItemCountControls from '@/components/ui/ItemCountControls.vue';
   import NeededItemCollectButton from '@/features/neededitems/NeededItemCollectButton.vue';
   import { useLocaleNumberFormatter } from '@/utils/formatters';
   /**

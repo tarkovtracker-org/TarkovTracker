@@ -2,10 +2,13 @@ import { webcrypto } from 'node:crypto';
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, nextTick, ref, shallowRef } from 'vue';
+import {
+  provideAppRaidPosition,
+  useAppRaidPosition,
+} from '@/features/maps/composables/useAppRaidPosition';
 import { useRaidPosition } from '@/features/maps/composables/useRaidPosition';
 import { createRaidScreenshotProof } from '@/features/maps/utils/raidScreenshotHandoff';
 import { parseRaidScreenshotPosition } from '@/features/maps/utils/raidScreenshotPosition';
-import { provideAppRaidPosition, useAppRaidPosition } from '@/shell/useAppRaidPosition';
 import { STORAGE_KEYS } from '@/utils/storageKeys';
 import type { RaidPositionSession } from '@/features/maps/composables/useRaidPosition';
 import type { ScreenshotDirectory } from '@/features/maps/composables/useRememberedRaidFolder';

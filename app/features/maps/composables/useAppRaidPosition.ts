@@ -1,10 +1,10 @@
+import { useRaidMapNavigation } from '@/features/maps/composables/useRaidMapNavigation';
 import {
   useRaidPosition,
   type RaidPositionSession,
 } from '@/features/maps/composables/useRaidPosition';
+import { useRaidScreenshotHandoff } from '@/features/maps/composables/useRaidScreenshotHandoff';
 import { resolveRaidMap } from '@/features/maps/utils/raidMapFollow';
-import { useRaidMapNavigation } from '@/shell/useRaidMapNavigation';
-import { useRaidScreenshotHandoff } from '@/shell/useRaidScreenshotHandoff';
 import { useEftLogLiveSyncStore } from '@/stores/useEftLogLiveSyncStore';
 import { useMetadataStore } from '@/stores/useMetadata';
 const key = Symbol('app-raid-position');

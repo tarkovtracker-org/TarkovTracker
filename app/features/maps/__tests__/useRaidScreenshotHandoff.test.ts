@@ -2,11 +2,11 @@ import { mount } from '@vue/test-utils';
 import { describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, nextTick, reactive, ref, shallowRef } from 'vue';
 import { createMemoryHistory, createRouter } from 'vue-router';
+import { useRaidScreenshotHandoff } from '@/features/maps/composables/useRaidScreenshotHandoff';
 import {
   saveRaidScreenshotHandoff,
   takeRaidScreenshotHandoff,
 } from '@/features/maps/utils/raidScreenshotHandoff';
-import { useRaidScreenshotHandoff } from '@/shell/useRaidScreenshotHandoff';
 import type { useRaidPosition } from '@/features/maps/composables/useRaidPosition';
 import type { RaidPosition } from '@/features/maps/composables/useRaidScreenshotCleanup';
 const makeGuestHandoffFixture = async () => {

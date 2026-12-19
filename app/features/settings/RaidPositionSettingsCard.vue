@@ -29,10 +29,10 @@
 </template>
 <script setup lang="ts">
   import GenericCard from '@/components/ui/GenericCard.vue';
+  import AppBarMapAutoSwitchSection from '@/features/maps/AppBarMapAutoSwitchSection.vue';
+  import AppBarRaidPositionSection from '@/features/maps/AppBarRaidPositionSection.vue';
+  import { useOptionalAppRaidPosition } from '@/features/maps/composables/useAppRaidPosition';
   import RaidScreenshotCleanupSettings from '@/features/settings/RaidScreenshotCleanupSettings.vue';
-  import AppBarMapAutoSwitchSection from '@/shell/AppBarMapAutoSwitchSection.vue';
-  import AppBarRaidPositionSection from '@/shell/AppBarRaidPositionSection.vue';
-  import { useOptionalAppRaidPosition } from '@/shell/useAppRaidPosition';
   import { useEftLogLiveSyncStore } from '@/stores/useEftLogLiveSyncStore';
   const DEFAULT_SCREENSHOTS_PATH = String.raw`%USERPROFILE%\Documents\Escape from Tarkov\Screenshots`;
   const session = useOptionalAppRaidPosition();

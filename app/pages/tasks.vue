@@ -173,6 +173,7 @@
   import { useTaskFiltering } from '@/composables/useTaskFiltering';
   import { useTaskNotification } from '@/composables/useTaskNotification';
   import { useTaskRouteSync } from '@/composables/useTaskRouteSync';
+  import { useAppRaidPosition } from '@/features/maps/composables/useAppRaidPosition';
   import { useMapTaskHighlight } from '@/features/maps/composables/useMapTaskHighlight';
   import RaidServerDetails from '@/features/maps/RaidServerDetails.vue';
   import { storyLayerKey, useStoryMapLayer } from '@/features/maps/storyLayer';
@@ -210,7 +211,6 @@
     orderTasksByTraderSection,
   } from '@/features/tasks/traderTaskGroups';
   import { tradersWithTasks } from '@/features/traders/traderPlan';
-  import { useAppRaidPosition } from '@/shell/useAppRaidPosition';
   import { useMetadataStore } from '@/stores/useMetadata';
   import { usePreferencesStore } from '@/stores/usePreferences';
   import { useProgressStore } from '@/stores/useProgress';

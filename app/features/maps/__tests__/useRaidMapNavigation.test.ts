@@ -2,7 +2,7 @@ import { flushPromises } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { effectScope, nextTick, ref, shallowRef, type EffectScope } from 'vue';
 import { createMemoryHistory, createRouter, type Router } from 'vue-router';
-import { useRaidMapNavigation } from '@/shell/useRaidMapNavigation';
+import { useRaidMapNavigation } from '@/features/maps/composables/useRaidMapNavigation';
 import { queueQueryWrite } from '@/utils/routeHelpers';
 import { STORAGE_KEYS } from '@/utils/storageKeys';
 import type { RaidPositionSession } from '@/features/maps/composables/useRaidPosition';

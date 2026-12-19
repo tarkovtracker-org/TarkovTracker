@@ -86,8 +86,8 @@
 <script setup lang="ts">
   import GameItemContextMenu from '@/components/ui/GameItemContextMenu.vue';
   import GameItemHoverActions from '@/components/ui/GameItemHoverActions.vue';
+  import ItemCountControls from '@/components/ui/ItemCountControls.vue';
   import { useWikiLink } from '@/composables/useWikiLink';
-  import ItemCountControls from '@/features/neededitems/ItemCountControls.vue';
   import { toTrustedGameLinkUrl } from '@/utils/externalUrl';
   import { useLocaleNumberFormatter } from '@/utils/formatters';
   import { logger } from '@/utils/logger';

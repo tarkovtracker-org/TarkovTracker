@@ -143,37 +143,19 @@
       },
       {
         "from": "stores",
-        "allow": ["types", "utils", "composables", "plugins"]
+        "allow": ["types", "utils", "composables"]
       },
       {
         "from": "composables",
-        "allow": ["types", "utils", "stores", "components", "features", "shell", "pages", "plugins"]
+        "allow": ["types", "utils", "stores", "features"]
       },
       {
         "from": "components",
-        "allow": [
-          "types",
-          "utils",
-          "stores",
-          "composables",
-          "features",
-          "shell",
-          "pages",
-          "plugins"
-        ]
+        "allow": ["types", "utils", "stores", "composables"]
       },
       {
         "from": "features",
-        "allow": [
-          "types",
-          "utils",
-          "stores",
-          "composables",
-          "components",
-          "shell",
-          "pages",
-          "plugins"
-        ]
+        "allow": ["types", "utils", "stores", "composables", "components", "pages"]
       },
       {
         "from": "shell",
