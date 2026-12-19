@@ -222,6 +222,7 @@ const buildStub = () => {
     client: buildStubClient(),
     user: stubUser,
     isOfflineMode: true,
+    canStartGuestProgress: true,
     sessionHydrated: true,
     signInWithOAuth: async (
       _provider: OAuthProvider,
@@ -264,14 +265,6 @@ const provideOfflineSupabase = () => {
   const stub = buildStub();
   return { provide: { supabase: stub } };
 };
-/**
- * Start-up waits for the session only for OAuth callback parameters or a stored session.
- * A pending OAuth code is exchanged in the background, without reading the session hint.
- */
-const shouldAwaitStartupSession = (
-  hasOAuthCallbackCode: boolean,
-  hasStoredSession: () => boolean
-): boolean => !hasOAuthCallbackCode && (hasOAuthCallbackParams() || hasStoredSession());
 /** The session's access token, only while the session belongs to `ownerId`. */
 const readOwnedAccessToken = (session: Session | null, ownerId: string | null): string | null => {
   if (!session?.access_token || session.user.id !== ownerId) return null;
@@ -299,14 +292,16 @@ export default defineNuxtPlugin({
     let authInvalidationToken = 0;
     let oauthCallbackCode = readOAuthCallbackCode();
     const hasCodeQueryParam = currentSearchParams().has('code');
-    const hasStoredSession = () => {
+    const readStoredSessionHint = (): boolean | null => {
       try {
         return hasSupabaseAuthSessionHint();
       } catch (error) {
         logger.warn('[Supabase] Could not inspect localStorage for session hint', error);
       }
-      return false;
+      return null;
     };
+    const isAuthCallback = hasOAuthCallbackParams();
+    const storedSessionHint = isAuthCallback ? null : readStoredSessionHint();
     const hydrateFromSession = (session: { user?: User } | null, definitive = true) => {
       if (!definitive) return;
       currentSession = session as Session | null;
@@ -638,13 +633,15 @@ export default defineNuxtPlugin({
       client: stub.client,
       user,
       isOfflineMode: false,
+      canStartGuestProgress: storedSessionHint === false,
       sessionHydrated,
       signInWithOAuth,
       signOut,
       signOutThisDevice,
       ready,
     });
-    if (shouldAwaitStartupSession(Boolean(oauthCallbackCode), hasStoredSession)) {
+    // OAuth code exchange remains owned by the callback flow and ready().
+    if (!oauthCallbackCode && (isAuthCallback || storedSessionHint === true)) {
       await awaitSessionWithinBudget(ready);
     } else {
       initializeClientInBackground();
