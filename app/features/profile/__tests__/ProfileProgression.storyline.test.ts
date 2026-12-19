@@ -426,6 +426,24 @@ describe('ProfileProgression storyline chapter toggle', () => {
     ]);
     wrapper.unmount();
   });
+  it.each(['pvp', 'pve', 'seasonal'])(
+    'uses the sidebar artwork for the %s profile',
+    async (mode) => {
+      routeState.params = { handle: 'rat_one', mode };
+      vi.stubGlobal('$fetch', sharedProfileFetch);
+      sharedProfileFetch.mockResolvedValueOnce({
+        data: createProgressData(),
+        mode,
+        visibility: 'public',
+      });
+      const wrapper = await createWrapper();
+      await flushPromises();
+      expect(wrapper.get('img[src*="/game-modes/"]').attributes('src')).toBe(
+        `/img/game-modes/${mode}.png`
+      );
+      wrapper.unmount();
+    }
+  );
   it('previews admin access privately and keeps earned Christmas badges', async () => {
     viewer.loggedIn = true;
     viewer.id = 'admin';
