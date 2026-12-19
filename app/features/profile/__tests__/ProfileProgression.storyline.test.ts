@@ -485,10 +485,20 @@ describe('ProfileProgression storyline chapter toggle', () => {
       const wrapper = await createWrapper();
       await flushPromises();
       expect(wrapper.find('img[src="/img/christmas-2026.webp"]').exists()).toBe(false);
-      expect(wrapper.text().includes('Supporter')).toBe(supporterBadge === 'supporter');
-      expect(wrapper.text().includes('Active Subscriber')).toBe(
-        supporterBadge === 'active_subscriber'
-      );
+      expect(wrapper.text()).not.toContain('Supporter');
+      expect(wrapper.text()).not.toContain('Active Subscriber');
+      const subscriber = supporterBadge === 'active_subscriber';
+      const label = subscriber ? 'Active Subscriber' : 'Supporter';
+      const icon = wrapper.find(`button[aria-label="${label}"]`);
+      expect(icon.exists()).toBe(Boolean(supporterBadge));
+      if (supporterBadge) {
+        const name = subscriber ? 'i-lucide-crown' : 'i-lucide-heart-handshake';
+        expect(icon.find(`[name="${name}"]`).exists()).toBe(true);
+        await icon.trigger('click');
+        expect(wrapper.get('[role="tooltip"]').text()).toBe(label);
+        await icon.trigger('click');
+        expect(wrapper.text()).not.toContain(label);
+      }
       wrapper.unmount();
     }
   );
