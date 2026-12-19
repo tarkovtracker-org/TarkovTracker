@@ -253,6 +253,10 @@ const createWrapper = async () => {
             '<div data-testid="tabs"><button data-testid="select-tasks-tab" @click="$emit(\'update:model-value\', 1)" /><button data-testid="select-hideout-tab" @click="$emit(\'update:model-value\', 2)" /><button data-testid="select-storyline-tab" @click="$emit(\'update:model-value\', 3)" /></div>',
         },
         UAlert: true,
+        AppTooltip: {
+          props: ['text', 'open'],
+          template: '<span><slot /><span v-if="open" role="tooltip">{{ text }}</span></span>',
+        },
         UBadge: { template: '<span><slot /></span>' },
         UButton: { template: '<button><slot /></button>' },
         UIcon: true,
@@ -434,6 +438,13 @@ describe('ProfileProgression storyline chapter toggle', () => {
     expect(await visible()).toBe(false);
     admin.value = true;
     expect(await visible()).toBe(true);
+    const title = 'page.profile.badge_christmas_2026';
+    const badge = wrapper.get(`button[aria-label="${title}"]`);
+    expect(wrapper.text()).not.toContain(title);
+    await badge.trigger('click');
+    expect(wrapper.get('[role="tooltip"]').text()).toBe(title);
+    await badge.trigger('click');
+    expect(wrapper.text()).not.toContain(title);
     // A longer pass can mask the real subscription in the effective supporter state.
     account.billingSubscription.value.stripeSubscriptionId = 'sub_real';
     expect(await visible()).toBe(false);
