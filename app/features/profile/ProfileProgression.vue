@@ -268,6 +268,7 @@
   import { useMetadataStore } from '@/stores/useMetadata';
   import { usePreferencesStore } from '@/stores/usePreferences';
   import { useProgressStore } from '@/stores/useProgress';
+  import { useSystemStore } from '@/stores/useSystemStore';
   import { useTarkovStore } from '@/stores/useTarkov';
   import { ACTIVE_SEASON_NUMBER, GAME_MODES, type GameMode } from '@/utils/constants';
   import { isTaskAvailableForEdition as checkTaskEdition } from '@/utils/editionHelpers';
@@ -446,11 +447,13 @@
   // Level cap comes from game data so the bar follows the game instead of a hardcoded level.
   const maxPlayerLevel = computed(() => metadataStore.maxPlayerLevel);
   const preferencesStore = usePreferencesStore();
+  const systemStore = useSystemStore();
   const progressStore = useProgressStore();
   const tarkovStore = useTarkovStore();
   const { copyToClipboard } = useCopyToClipboard();
   const { $supabase } = useNuxtApp();
   const {
+    billingSubscription,
     hasHolidayBadge,
     supporter,
     isActiveSubscriber,
@@ -728,11 +731,19 @@
       return null;
     return getOwnProfileSupporterBadge(supporter.value, isActiveSubscriber.value);
   });
-  const showHolidayBadge = computed(() =>
-    isViewingSharedProfile.value
-      ? sharedHoliday.value
-      : !preferencesStore.getStreamerMode && !!hasHolidayBadge?.value
+  // The admin override is active subscription access without a Stripe subscription.
+  const previewHolidayBadge = computed(
+    () =>
+      systemStore.isAdmin &&
+      profileSupporterBadge.value === 'supporter' &&
+      isActiveSubscriber.value &&
+      !billingSubscription.value?.stripeSubscriptionId
   );
+  const showHolidayBadge = computed(() => {
+    if (isViewingSharedProfile.value) return sharedHoliday.value;
+    if (preferencesStore.getStreamerMode) return false;
+    return !!hasHolidayBadge?.value || previewHolidayBadge.value;
+  });
   const canRenderProfileContent = computed(() => {
     if (!isViewingSharedProfile.value) {
       return true;

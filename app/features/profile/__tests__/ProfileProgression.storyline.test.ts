@@ -12,6 +12,24 @@ import type { HideoutStation, Task } from '@/types/tarkov';
 const profileMetadataTasks = ref<Task[]>([]);
 const profileHideoutStations = ref<HideoutStation[]>();
 const viewerRequiresTraderLevels = ref(true);
+const admin = ref(false);
+const streaming = ref(false);
+const viewer = { loggedIn: false, id: null as string | null };
+const account = {
+  billingSubscription: ref({ stripeSubscriptionId: '' }),
+  hasHolidayBadge: ref(false),
+  loadedUserId: ref<string | null>(null),
+  isActiveSubscriber: ref(false),
+  supporter: ref({ hasEverSupported: true, status: 'active', stripeSubscriptionId: '' }),
+};
+vi.mock('@/stores/useSystemStore', () => ({
+  useSystemStore: () => ({
+    get isAdmin() {
+      return admin.value;
+    },
+  }),
+}));
+mockNuxtImport('useSupporter', () => () => account);
 const profileTaskAliases = ref<TaskIdAliasMapping>();
 const sharedProfileFetch = vi.fn();
 const metadataMaxPlayerLevel = vi.fn(() => 79);
@@ -127,6 +145,9 @@ vi.mock('@/stores/useMetadata', () => ({
 }));
 vi.mock('@/stores/usePreferences', () => ({
   usePreferencesStore: () => ({
+    get getStreamerMode() {
+      return streaming.value;
+    },
     get getTasksRequireTraderLevels() {
       return viewerRequiresTraderLevels.value;
     },
@@ -179,7 +200,7 @@ mockNuxtImport('useI18n', () => () => ({
 mockNuxtImport('useSeoMeta', () => () => {});
 mockNuxtImport('useNuxtApp', () => () => ({
   $supabase: {
-    user: { loggedIn: false, id: null },
+    user: viewer,
     client: {
       auth: {
         getSession: vi.fn().mockResolvedValue({ data: { session: null } }),
@@ -400,9 +421,40 @@ describe('ProfileProgression storyline chapter toggle', () => {
     ]);
     wrapper.unmount();
   });
+  it('previews admin access privately and keeps earned Christmas badges', async () => {
+    viewer.loggedIn = true;
+    viewer.id = 'admin';
+    account.loadedUserId.value = viewer.id;
+    account.isActiveSubscriber.value = true;
+    const wrapper = await createWrapper();
+    const visible = async () => {
+      await flushPromises();
+      return wrapper.find('img[src="/img/christmas-2026.webp"]').exists();
+    };
+    expect(await visible()).toBe(false);
+    admin.value = true;
+    expect(await visible()).toBe(true);
+    // A longer pass can mask the real subscription in the effective supporter state.
+    account.billingSubscription.value.stripeSubscriptionId = 'sub_real';
+    expect(await visible()).toBe(false);
+    account.billingSubscription.value.stripeSubscriptionId = '';
+    streaming.value = true;
+    expect(await visible()).toBe(false);
+    streaming.value = false;
+    account.isActiveSubscriber.value = false;
+    expect(await visible()).toBe(false);
+    account.hasHolidayBadge.value = true;
+    expect(await visible()).toBe(true);
+    wrapper.unmount();
+  });
   it.each(['supporter', 'active_subscriber', undefined])(
     'renders only the supplied shared profile badge (%s)',
     async (supporterBadge) => {
+      admin.value = true;
+      viewer.loggedIn = true;
+      viewer.id = 'admin';
+      account.loadedUserId.value = viewer.id;
+      account.isActiveSubscriber.value = true;
       routeState.params = { handle: 'rat_one', mode: 'pve' };
       vi.stubGlobal('$fetch', sharedProfileFetch);
       sharedProfileFetch.mockResolvedValueOnce({
@@ -413,6 +465,7 @@ describe('ProfileProgression storyline chapter toggle', () => {
       });
       const wrapper = await createWrapper();
       await flushPromises();
+      expect(wrapper.find('img[src="/img/christmas-2026.webp"]').exists()).toBe(false);
       expect(wrapper.text().includes('Supporter')).toBe(supporterBadge === 'supporter');
       expect(wrapper.text().includes('Active Subscriber')).toBe(
         supporterBadge === 'active_subscriber'
@@ -529,6 +582,14 @@ describe('ProfileProgression storyline chapter toggle', () => {
     vi.restoreAllMocks();
   });
   beforeEach(() => {
+    viewer.loggedIn = false;
+    viewer.id = null;
+    admin.value = false;
+    streaming.value = false;
+    account.loadedUserId.value = null;
+    account.billingSubscription.value.stripeSubscriptionId = '';
+    account.isActiveSubscriber.value = false;
+    account.hasHolidayBadge.value = false;
     vi.clearAllMocks();
     setActivePinia(createPinia());
     profileMetadataTasks.value = [];
