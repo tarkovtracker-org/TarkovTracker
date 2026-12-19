@@ -382,7 +382,7 @@ describe('ProfileProgression storyline chapter toggle', () => {
     );
     expect(nameRow?.querySelector('[aria-label="USEC"]')).not.toBeNull();
     expect(nameRow?.querySelector('img[src^="/img/game-modes/"]')).toBeNull();
-    expect(card.get('img[src="/img/game-modes/pvp.png"]').exists()).toBe(true);
+    expect(card.find('img[src="/img/game-modes/pvp.png"]').exists()).toBe(true);
     expect(card.text()).toContain('Custom operator bio');
     card.unmount();
     wrapper.unmount();
@@ -397,7 +397,7 @@ describe('ProfileProgression storyline chapter toggle', () => {
     expect(tabStrip?.style.display).toBe('none');
     expect(tasksCard().text()).toContain('Tasks');
     await tasksCard().trigger('click');
-    expect(wrapper.get('[data-testid="tasks-tab"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="tasks-tab"]').exists()).toBe(true);
     expect(tabStrip?.style.display).not.toBe('none');
     expect(wrapper.getComponent({ name: 'ProfileTabs' }).props('items')).toHaveLength(5);
     for (const item of wrapper.getComponent({ name: 'ProfileTabs' }).props('items')) {
@@ -406,6 +406,17 @@ describe('ProfileProgression storyline chapter toggle', () => {
     await wrapper.get('[data-testid="select-overview-tab"]').trigger('click');
     expect(tabStrip?.style.display).toBe('none');
     expect(tasksCard().exists()).toBe(true);
+    wrapper.unmount();
+  });
+  it('keeps all 84 activity days and labels the UTC date range', async () => {
+    const wrapper = await createWrapper(true);
+    const heatmap = wrapper.get('[role="img"][aria-label="page.profile.heatmap_title"]');
+    const days = heatmap.findAll('span[title]');
+    const range = heatmap.element.parentElement?.querySelectorAll('time');
+    expect(days).toHaveLength(84);
+    expect(range).toHaveLength(2);
+    expect(days[0]?.attributes('title')).toContain(range?.[0]?.getAttribute('datetime'));
+    expect(days.at(-1)?.attributes('title')).toContain(range?.[1]?.getAttribute('datetime'));
     wrapper.unmount();
   });
   it('takes the level cap from game metadata instead of a hardcoded level', async () => {
