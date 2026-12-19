@@ -35,7 +35,6 @@
     "scripts/preview/smoke/playwright.config.mjs",
     "scripts/preview/smoke/*.smoke.mjs",
     "app/server/plugins/**/*.ts",
-    "app/features/seo-pages/*.vue",
     "scripts/checks/precomputed-response-benchmark.mjs",
     "scripts/checks/precomputed-response-worker.ts"
   ],
@@ -46,7 +45,6 @@
     "@nuxtjs/i18n",
     "@nuxtjs/sitemap",
     "@pinia/nuxt",
-    "@codecov/nuxt-plugin",
     "@nuxt/eslint",
     "vue-tsc"
   ],
@@ -68,7 +66,7 @@
   },
   "overrides": [
     {
-      "files": ["**/__tests__/**", "**/*.test.ts", "**/*.spec.ts"],
+      "files": ["**/__tests__/**", "**/*.test.ts"],
       "rules": {
         "unprovided-injects": "off"
       }
