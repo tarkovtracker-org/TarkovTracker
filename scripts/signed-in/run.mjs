@@ -31,7 +31,14 @@ async function stageTeamFunctions(project) {
   const source = 'supabase/functions';
   const destination = join(project, 'functions');
   await mkdir(destination);
-  for (const path of ['_shared', 'deno.json', 'deno.lock', 'team-create', 'team-join', 'team-leave']) {
+  for (const path of [
+    '_shared',
+    'deno.json',
+    'deno.lock',
+    'team-create',
+    'team-join',
+    'team-leave',
+  ]) {
     await cp(join(source, path), join(destination, path), { recursive: true });
   }
   await writeFile(join(destination, '.env'), `SUPABASE_ALLOWED_ORIGINS=${APP_ORIGIN}\n`);
