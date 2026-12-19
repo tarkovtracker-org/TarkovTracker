@@ -2627,6 +2627,10 @@
           "name": "RatScanner",
           "description": "Scan in-game item tooltips to see market value, barter uses, and quest relevance."
         },
+        "keeporsell": {
+          "name": "Keep or Sell",
+          "description": "Scan your stash to see what to keep and whether a trader or the flea pays more."
+        },
         "cultistcircle": {
           "name": "CultistCircle",
           "description": "Calculate possible Cultist Circle rewards from the items you contribute."
