@@ -27,6 +27,15 @@ function interrupt(code) {
 }
 process.on('SIGINT', () => interrupt(130));
 process.on('SIGTERM', () => interrupt(143));
+async function stageTeamFunctions(project) {
+  const source = 'supabase/functions';
+  const destination = join(project, 'functions');
+  await mkdir(destination);
+  for (const path of ['_shared', 'deno.json', 'deno.lock', 'team-create', 'team-join', 'team-leave']) {
+    await cp(join(source, path), join(destination, path), { recursive: true });
+  }
+  await writeFile(join(destination, '.env'), `SUPABASE_ALLOWED_ORIGINS=${APP_ORIGIN}\n`);
+}
 async function prepareStack() {
   const original = await readFile('supabase/config.toml', 'utf8');
   const major = /^major_version = (\d+)$/m.exec(original)?.[1];
@@ -34,22 +43,7 @@ async function prepareStack() {
   const project = join(directory, 'supabase');
   await mkdir(project);
   await cp('supabase/migrations', join(project, 'migrations'), { recursive: true });
-  if (enableTeams) {
-    const source = 'supabase/functions';
-    const destination = join(project, 'functions');
-    await mkdir(destination);
-    for (const path of [
-      '_shared',
-      'deno.json',
-      'deno.lock',
-      'team-create',
-      'team-join',
-      'team-leave',
-    ]) {
-      await cp(join(source, path), join(destination, path), { recursive: true });
-    }
-    await writeFile(join(destination, '.env'), `SUPABASE_ALLOWED_ORIGINS=${APP_ORIGIN}\n`);
-  }
+  if (enableTeams) await stageTeamFunctions(project);
   const teamFunctions = enableTeams
     ? `[functions.team-create]
 verify_jwt = false
