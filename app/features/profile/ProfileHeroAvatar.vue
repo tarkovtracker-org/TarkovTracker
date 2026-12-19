@@ -23,16 +23,22 @@
       />
     </svg>
     <div
+      v-if="avatarImage"
       class="bg-surface-850 border-line absolute inset-2 flex items-center justify-center overflow-hidden rounded-full border"
     >
-      <img
-        v-if="avatarImage"
-        :src="avatarImage"
-        :alt="displayName"
-        class="h-12 w-12 object-contain"
-      />
-      <UIcon v-else :name="modeIcon" class="h-8 w-8" :class="textClass" />
+      <img :src="avatarImage" alt="" class="h-12 w-12 object-contain" />
     </div>
+    <UTooltip :text="modeLabel">
+      <span
+        tabindex="0"
+        role="img"
+        :aria-label="modeLabel"
+        class="bg-surface-850 border-line absolute flex cursor-help items-center justify-center overflow-hidden rounded-full border"
+        :class="avatarImage ? 'top-0 right-0 size-6' : 'inset-2'"
+      >
+        <GameModeBadge :mode="mode" :size="avatarImage ? 24 : 64" class="size-full" />
+      </span>
+    </UTooltip>
     <span
       class="bg-surface-950 border-line text-surface-100 absolute -bottom-1.5 left-1/2 -translate-x-1/2 rounded-full border px-2 py-0.5 font-mono text-[11px] font-bold whitespace-nowrap tabular-nums"
     >
@@ -41,15 +47,16 @@
   </div>
 </template>
 <script setup lang="ts">
+  import GameModeBadge from '@/components/GameModeBadge.vue';
   import { useLocaleNumberFormatter } from '@/utils/formatters';
+  import type { GameMode } from '@/utils/constants';
   const props = defineProps<{
-    displayName: string;
     level: number;
     levelPercentage: number;
     avatarImage?: string;
-    modeIcon: string;
+    mode: GameMode;
+    modeLabel: string;
     strokeClass: string;
-    textClass: string;
   }>();
   const { t } = useI18n({ useScope: 'global' });
   const formatNumber = useLocaleNumberFormatter();

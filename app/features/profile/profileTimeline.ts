@@ -192,3 +192,41 @@ export const buildHideoutPartLabelById = (
   }
   return lookup;
 };
+export function groupedActivity(events: TimelineEvent[], tasks: readonly Task[]) {
+  const byKey = new Map(events.map((event) => [event.key, event]));
+  const nested = new Set<string>();
+  const parents = new Map<string, { portrait?: string; children: TimelineEvent[] }>();
+  for (const task of tasks) {
+    const key = 'task:' + task.id;
+    if (!byKey.has(key)) continue;
+    const children = (task.objectives ?? []).flatMap((objective) => {
+      const child = byKey.get('objective:' + objective.id);
+      if (!child) return [];
+      nested.add(child.key);
+      return [child];
+    });
+    parents.set(key, { portrait: task.trader?.imageLink ?? undefined, children });
+  }
+  return events
+    .filter((event) => !nested.has(event.key))
+    .map((event) => ({ ...event, ...parents.get(event.key) }));
+}
+function localDay(timestamp: number, offset = 0) {
+  const date = new Date(timestamp);
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate() + offset).getTime();
+}
+export function dailyActivity(events: TimelineEvent[], now: number) {
+  const days = Array.from({ length: 14 }, (_, index) => ({
+    date: localDay(now, index - 13),
+    tasks: 0,
+    objectives: 0,
+  }));
+  const lookup = new Map(days.map((day) => [day.date, day]));
+  for (const event of events) {
+    const day = lookup.get(localDay(event.timestamp));
+    if (!day) continue;
+    if (event.key.startsWith('task:')) day.tasks++;
+    if (event.key.startsWith('objective:')) day.objectives++;
+  }
+  return days;
+}

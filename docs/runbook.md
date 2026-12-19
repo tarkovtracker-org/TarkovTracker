@@ -924,12 +924,25 @@ Do not roll back to automatic-level clients or rerun the retired maintenance scr
 ### Season 2 Supporter Pass rollout
 
 The $20.00 USD pass does not create a subscription, modify a current plan, or add
-donation credit. Timmy access lasts until the later of 90 days from confirmed
-payment and the official Season 2 end. A null end keeps access open. Record the
-confirmed UTC end promptly and update it if extended. Disable sales at wipe end.
+donation credit. Access starts at confirmed payment. The original Stripe price
+and open checkouts keep the later of 90 days and the official season end, including
+open coverage while that end is unknown. New offers have a 365-day ceiling,
+even with no known end. Record the confirmed UTC end promptly and disable sales at wipe end.
 The pass grants no in-game items or Battle Pass access.
 
-During December UTC, after both migrations, run `scripts/ops/christmas-2026-members.sql`
+Create a separate one-time $20 Stripe product and price with the new wording.
+Never register the original price. After applying the ceiling migration, insert
+the new price ID in `public.capped_pass_prices(price_id)` with a privileged connection.
+Set `NUXT_STRIPE_CAPPED_PASS_PRICE` to that ID. Reservations fail closed if the
+price is unregistered. A failed payment that restarts checkout gets current terms.
+
+The admin page alerts staff after nine months when the cap limits effective access.
+Admins can raise the ceiling by 1–365 days per audited action before expiry.
+Confirm the new date and enter a reason. Stale submissions cannot double-extend
+a pass. A confirmed earlier wipe end still applies. The app warns buyers at eleven
+months or 30 days before a revised ceiling. Notices clear on expiry or revocation.
+
+During December UTC, after the pass migrations, run `scripts/ops/christmas-2026-members.sql`
 once to recognize existing active paid members. The trigger records subsequent active
 subscriptions and one-time support through December 31 UTC. Check members whose
 access ended before rollout separately against verified payment history. December
@@ -938,7 +951,7 @@ The badge follows public profile consent and Streamer Mode.
 
 Sales are off by default. Deploy the additive database migration and Stripe webhook
 before enabling the UI. In an isolated Stripe sandbox, create a dedicated active
-one-time USD Price of 2,000 cents, configure `NUXT_STRIPE_SEASON_PASS_PRICE`, and keep the
+one-time USD Price of 2,000 cents, configure `NUXT_STRIPE_CAPPED_PASS_PRICE`, and keep the
 webhook signing secret and API key in that environment's secret store. Ensure
 `checkout.session.completed`, `checkout.session.async_payment_succeeded`,
 `checkout.session.async_payment_failed`, `checkout.session.expired`,
@@ -951,7 +964,7 @@ expiry with and without an underlying subscription.
 For early sales, use the actual checkout opening time as starts_at. Access begins
 on payment. Leave ends_at null until the official end is confirmed. Create
 a separate active one-time USD Price of 2,000 cents in live Stripe and configure its live
-ID as NUXT_STRIPE_SEASON_PASS_PRICE. Never use the sandbox Price in production.
+ID as NUXT_STRIPE_CAPPED_PASS_PRICE. Never use the sandbox Price in production.
 Deploy `season-pass-discord-reconcile` and configure an authenticated runner to
 POST every minute using the service role secret from the runtime secret store.
 Set `DISCORD_BOT_TOKEN`, `DISCORD_GUILD_ID` and distinct numeric role IDs for

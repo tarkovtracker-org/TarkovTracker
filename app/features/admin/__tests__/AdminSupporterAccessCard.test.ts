@@ -40,7 +40,7 @@ vi.mock('vue-i18n', async (importOriginal) => ({
 const mountCard = () =>
   mount(AdminSupporterAccessCard, {
     global: {
-      stubs: ADMIN_CARD_STUBS,
+      stubs: { ...ADMIN_CARD_STUBS, ProfileSupporterBadge: true },
     },
   });
 describe('AdminSupporterAccessCard', () => {

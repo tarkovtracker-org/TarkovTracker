@@ -1,14 +1,21 @@
 import { useSafeToast } from '@/composables/useSafeToast';
 import { logger } from '@/utils/logger';
+import type { GameMode } from '@/utils/constants';
 export type LocalIgnoredReason = 'other_account' | 'unsaved' | 'guest';
 export type ToastTranslate = (key: string, params?: Record<string, unknown>) => string;
 const LOAD_FAILED_TOAST_DURATION = 10000;
+const RECOVERY_MODE_LABELS = {
+  pvp: 'common.pvp',
+  pve: 'common.pve',
+  seasonal: 'common.seasonal_pvp',
+} satisfies Record<GameMode, string>;
 export interface UseToastI18nReturn {
   showApiUpdated: (description: string) => void;
   showHideoutUpdated: (removedCount: number) => void;
   showLocalIgnored: (reason: LocalIgnoredReason) => void;
   showLoadFailed: () => void;
   showProgressMerged: (count: number) => void;
+  showRemoteResetRecovery: (mode: GameMode, outcome: 'retained' | 'blocked') => void;
   showTarkovUidConflict: (uid: number) => void;
 }
 export const useToastI18n = (translate?: ToastTranslate): UseToastI18nReturn => {
@@ -64,6 +71,33 @@ export const useToastI18n = (translate?: ToastTranslate): UseToastI18nReturn => 
       duration: 5000,
     });
   };
+  const showRemoteResetRecovery: UseToastI18nReturn['showRemoteResetRecovery'] = (
+    mode,
+    outcome
+  ) => {
+    try {
+      const label = t(RECOVERY_MODE_LABELS[mode]);
+      const notice =
+        outcome === 'retained'
+          ? {
+              title: t('toast.remote_reset.retained_title'),
+              description: t('toast.remote_reset.retained_description', {
+                mode: label,
+                backup: t('common.backup_restore'),
+                copies: t('settings.data_management.recovery_copies_title'),
+              }),
+              color: 'warning' as const,
+            }
+          : {
+              title: t('toast.remote_reset.blocked_title'),
+              description: t('toast.remote_reset.blocked_description', { mode: label }),
+              color: 'error' as const,
+            };
+      toast?.add({ ...notice, id: `remote-reset-recovery-${mode}`, duration: 12000 });
+    } catch (error) {
+      logger.warn('[useToastI18n] Could not show remote reset recovery notice', error);
+    }
+  };
   const showTarkovUidConflict = (uid: number) => {
     toast?.add({
       title: t('toast.tarkov_uid_conflict.title'),
@@ -78,6 +112,7 @@ export const useToastI18n = (translate?: ToastTranslate): UseToastI18nReturn => 
     showLocalIgnored,
     showLoadFailed,
     showProgressMerged,
+    showRemoteResetRecovery,
     showTarkovUidConflict,
   };
 };

@@ -47,7 +47,7 @@ output). For `test:workflow`, set `NODE_OPTIONS=--test-reporter=dot`; failures s
   unless the hook was bypassed.
 - Fix Fallow findings instead of suppressing them; keep new functions at cyclomatic 4 or less
   ([suppression rules](docs/workflow-automation.md#resolving-findings-instead-of-suppressing-them)).
-- Mock Supabase and network calls in tests.
+- Mock Supabase and network calls in unit tests. The [signed-in browser suite](docs/systems/progress-sync.md#signed-in-browser-validation) uses disposable local Supabase.
 
 ## Invariants
 

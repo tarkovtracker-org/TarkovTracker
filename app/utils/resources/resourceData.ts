@@ -24,7 +24,7 @@ export interface ResourceGuideConfig {
     src: string;
     width: number;
     height: number;
-    altKey: string;
+    altKey: `seo.${string}`;
   };
 }
 interface ResourceBase {
@@ -231,6 +231,29 @@ export const RESOURCES: Resource[] = [
     ],
   },
   {
+    slug: 'keeporsell',
+    logo: '/img/logos/keeporsell.png',
+    category: 'companion_apps',
+    hasGuide: false,
+    primaryAction: 'website',
+    keywords: [
+      'stash',
+      'sell',
+      'keep',
+      'flea',
+      'trader',
+      'price',
+      'scanner',
+      'overlay',
+      'quest',
+      'hideout',
+    ],
+    links: [
+      { type: 'website', url: 'https://github.com/ErlandssonA/Keep-or-Sell#download' },
+      { type: 'download', url: 'https://github.com/ErlandssonA/Keep-or-Sell/releases/latest' },
+    ],
+  },
+  {
     slug: 'tarkovdev',
     logo: '/img/logos/tarkovdevlogo.webp',
     category: 'data_and_apis',
@@ -307,6 +330,10 @@ const PRIMARY_WEBSITE_LABELS: Record<string, { key: string; fallback: string }> 
   tarkovchanges: {
     key: 'page.resources.actions.view_changes',
     fallback: 'View changes',
+  },
+  keeporsell: {
+    key: 'page.resources.actions.setup_guide',
+    fallback: 'Setup guide',
   },
 };
 const externalAction = (

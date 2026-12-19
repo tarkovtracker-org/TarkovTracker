@@ -233,8 +233,9 @@ still needs current revision evidence.
   A stop, deleted command, or revoked role prevents a queued opted-in upload. Each revision still
   requires fresh CI, manifest and digest verification, and smoke tests; the command grants preview
   intent for the PR, never a reusable CI result. Forks without a live opt-in deploy through
-  `preview-fork`, where manual approval or an administrator override is required. Its self-review
-  rule stays enabled. The exact revision is displayed before approval and rechecked afterward.
+  `preview-fork`, where manual approval or an administrator override is required. Only `main` may deploy
+  through this environment. A listed reviewer can approve a deployment they started.
+  The exact revision is displayed before approval and rechecked afterward.
   Fork CI runs carry no `pull_requests` and the base repository's commit-association lookup omits
   fork-only commits, so a fork candidate's PR is resolved by listing open PRs for its
   `owner:branch` head and then matching head SHA, head repository, and base like any candidate.
@@ -242,6 +243,9 @@ still needs current revision evidence.
   analytics, Turnstile, Stripe, and log-forwarding values; the anonymous build sets `APP_URL` to the
   controlled branch alias so host trust covers the unique deployment URL, and the app's offline
   Supabase fallback activates on `pages.dev`. Public game data still flows through `/api/tarkov/*`.
+  The optional preview test account uses synthetic progress in that browser only. It does not authenticate
+  with Supabase, make a real profile public, or validate cloud sync. The separate signed-in browser suite
+  uses disposable Supabase to verify persistence and sync.
 - Preview `TARKOV_DATA` binds a dedicated namespace shared by all preview branches,
   separate from production. After each complete production precompute, the trusted
   12-hour schedule copies the published release into preview. It checks the

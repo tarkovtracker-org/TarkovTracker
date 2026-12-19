@@ -30,6 +30,9 @@ validates UUID/mode paths and reads the static profile shell without querying a 
 `index.html` stays the prerendered homepage; top-level `404.html` gives unknown paths and invalid
 resource slugs real 404 responses. Legacy aliases remain HTTP 301 redirects.
 
+Production Vite builds include only the `seo` namespace in the route metadata module.
+The full English locale remains the source for i18n and Node prerender validation.
+
 Preview title, card, and image-tag behavior is implemented in
 [`routeSeo.ts`](../app/utils/routeSeo.ts). The global `theme-color` is configured in
 [`nuxt.config.ts`](../nuxt.config.ts). Guide image settings are declared in
@@ -220,7 +223,7 @@ builds. This is a Vite build-time variable, not Nuxt runtime configuration.
 | `STRIPE_PRICE_CHAD_MONTHLY`                     | Stripe price ID for Chad monthly plan                           | Yes (prod) |
 | `STRIPE_PRICE_CHAD_6MONTH`                      | Stripe price ID for Chad 6-month plan                           | Yes (prod) |
 | `STRIPE_PRICE_CHAD_YEARLY`                      | Stripe price ID for Chad yearly plan                            | Yes (prod) |
-| `NUXT_STRIPE_SEASON_PASS_PRICE`                 | Server-only Stripe Price ID for the one-time Season 2 pass      | With flag  |
+| `NUXT_STRIPE_CAPPED_PASS_PRICE`                 | Server-only Stripe Price ID for the one-time Season 2 pass      | With flag  |
 | `NUXT_PUBLIC_SEASON_PASS_ENABLED`               | Enables pass sales; defaults to false and requires a Price ID   | No         |
 | `NUXT_ACCOUNT_IP_HASH_SECRET`                   | HMAC secret for account-level IP audit records                  | Yes (prod) |
 | `NUXT_TARKOV_DEV_PROFILE_CACHE_TTL_MS`          | Tarkov.dev profile shared-cache TTL in milliseconds             | No         |

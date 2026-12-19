@@ -29,11 +29,13 @@
     <ProfileActivityCard
       v-if="showActivity"
       :heatmap="heatmap"
+      :days="days"
       :events="timelineEvents"
       :timeline-tone-classes="timelineToneClasses"
       :first-progress-label="firstProgressLabel"
       :latest-progress-label="latestProgressLabel"
       :recent-completed-tasks="recentCompletedTasks"
+      :format-date="formatDate"
       :format-date-time="formatDateTime"
     />
   </div>
@@ -52,11 +54,8 @@
     ShowcaseAchievement,
     TraderStanding,
   } from '@/features/profile/profileShowcaseHelpers';
-  import type {
-    KappaProjection,
-    TimelineEvent,
-    TimelineTone,
-  } from '@/features/profile/profileTypes';
+  import type { dailyActivity, groupedActivity } from '@/features/profile/profileTimeline';
+  import type { KappaProjection, TimelineTone } from '@/features/profile/profileTypes';
   interface Props {
     progressTiles: readonly ProgressStripTile[];
     showcaseAchievements: readonly ShowcaseAchievement[];
@@ -64,11 +63,12 @@
     totalAchievementsCount: number;
     traderStandings: readonly TraderStanding[];
     heatmap: readonly (readonly HeatmapCell[])[];
+    days: ReturnType<typeof dailyActivity>;
     hiddenModules: readonly ProfileModuleKey[];
     firstProgressLabel: string;
     latestProgressLabel: string;
     recentCompletedTasks: number;
-    timelineEvents: TimelineEvent[];
+    timelineEvents: ReturnType<typeof groupedActivity>;
     timelineToneClasses: Record<TimelineTone, { chip: string; icon: string }>;
     kappaProjection: KappaProjection;
     kappaConfidenceClass: string;

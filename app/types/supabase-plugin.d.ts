@@ -33,6 +33,8 @@ export interface SupabasePlugin {
   signInAsPreviewAccount?: () => Promise<void>;
   /** Offline deployments only: forgets everything the test account stored locally. */
   resetPreviewAccountData?: () => void;
+  /** Startup can activate guest progress without waiting for the SDK in this tab. */
+  readonly canStartGuestProgress: boolean;
   /** A successful local session read or definitive auth event has applied the current owner. */
   readonly sessionHydrated: boolean;
   signInWithOAuth: (

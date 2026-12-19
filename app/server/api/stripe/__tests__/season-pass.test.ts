@@ -21,7 +21,7 @@ vi.mock('stripe', () => ({
   },
 }));
 const config = {
-  stripeSeasonPassPrice: 'price_test_pass',
+  stripeCappedPassPrice: 'price_test_pass',
   supabaseUrl: 'https://db.example.test',
   supabaseServiceKey: 'fixture-credential',
   stripeSecretKey: 'fixture-stripe',
@@ -66,7 +66,7 @@ function expectLastRpc(name: string, body: Record<string, unknown>) {
 describe('season pass Stripe checkout', () => {
   beforeEach(() => {
     vi.resetAllMocks();
-    config.stripeSeasonPassPrice = attempt.stripe_price_id;
+    config.stripeCappedPassPrice = attempt.stripe_price_id;
     config.public.seasonPassEnabled = true;
     vi.stubGlobal('defineEventHandler', (handler: unknown) => handler);
   });
@@ -99,7 +99,7 @@ describe('season pass Stripe checkout', () => {
   );
   it('reuses an existing chargeable session even if its Price is unavailable', async () => {
     rpc.mockResolvedValue({ ...attempt, state: 'open', stripe_session_id: 'cs_fixture' });
-    config.stripeSeasonPassPrice = 'price_changed';
+    config.stripeCappedPassPrice = 'price_changed';
     getPrice.mockRejectedValue({ code: 'resource_missing' });
     getSession.mockResolvedValue({
       id: 'cs_fixture',
@@ -107,7 +107,7 @@ describe('season pass Stripe checkout', () => {
       url: 'https://checkout.example.test',
     });
     await expect(checkout()).resolves.toEqual({ url: 'https://checkout.example.test' });
-    expectLastRpc('reserve_season_supporter_pass', {
+    expectLastRpc('reserve_capped_season_supporter_pass', {
       p_user_id: 'fixture-user',
       p_season: 2,
       p_price_id: null,
@@ -393,10 +393,10 @@ describe('season pass Stripe checkout', () => {
   });
   it('leaves a new attempt unreserved until the configured Price is corrected and validated', async () => {
     const invalidPriceId = 'price_incorrect';
-    config.stripeSeasonPassPrice = invalidPriceId;
+    config.stripeCappedPassPrice = invalidPriceId;
     let reserved: typeof attempt | null = null;
     rpc.mockImplementation(async (_db, _key, path, options) => {
-      if (!path.endsWith('reserve_season_supporter_pass')) return 'fixture-user';
+      if (!path.endsWith('reserve_capped_season_supporter_pass')) return 'fixture-user';
       const { p_price_id: priceId } = JSON.parse(options.body);
       if (priceId && !reserved) reserved = { ...attempt, stripe_price_id: priceId };
       return reserved ?? { user_id: attempt.user_id, attempt_id: null };
@@ -410,7 +410,7 @@ describe('season pass Stripe checkout', () => {
     await expect(checkout()).rejects.toMatchObject({ statusCode: 503 });
     expect(reserved).toBeNull();
     expect(createSession).not.toHaveBeenCalled();
-    config.stripeSeasonPassPrice = attempt.stripe_price_id;
+    config.stripeCappedPassPrice = attempt.stripe_price_id;
     await expect(checkout()).resolves.toEqual({ url: openSession.url });
     expect(reserved).toEqual(attempt);
     expect(getPrice.mock.calls).toEqual([[invalidPriceId], [attempt.stripe_price_id]]);
@@ -441,7 +441,9 @@ describe('season pass Stripe checkout', () => {
   });
   it('uses the database reservation as the Stripe retry key', async () => {
     rpc.mockImplementation((_url, _key, path) =>
-      Promise.resolve(path.endsWith('reserve_season_supporter_pass') ? attempt : 'fixture-user')
+      Promise.resolve(
+        path.endsWith('reserve_capped_season_supporter_pass') ? attempt : 'fixture-user'
+      )
     );
     getPrice.mockResolvedValue({
       id: 'price_test_pass',
@@ -470,7 +472,9 @@ describe('season pass Stripe checkout', () => {
   });
   it('reuses the same key and original inputs for a Checkout created before disclosure', async () => {
     rpc.mockImplementation((_url, _key, path) =>
-      Promise.resolve(path.endsWith('reserve_season_supporter_pass') ? attempt : 'fixture-user')
+      Promise.resolve(
+        path.endsWith('reserve_capped_season_supporter_pass') ? attempt : 'fixture-user'
+      )
     );
     getPrice.mockResolvedValue({
       id: 'price_test_pass',

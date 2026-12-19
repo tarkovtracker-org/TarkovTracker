@@ -12,6 +12,24 @@ import type { HideoutStation, Task } from '@/types/tarkov';
 const profileMetadataTasks = ref<Task[]>([]);
 const profileHideoutStations = ref<HideoutStation[]>();
 const viewerRequiresTraderLevels = ref(true);
+const admin = ref(false);
+const streaming = ref(false);
+const viewer = { loggedIn: false, id: null as string | null };
+const account = {
+  billingSubscription: ref({ stripeSubscriptionId: '' }),
+  hasHolidayBadge: ref(false),
+  loadedUserId: ref<string | null>(null),
+  isActiveSubscriber: ref(false),
+  supporter: ref({ hasEverSupported: true, status: 'active', stripeSubscriptionId: '' }),
+};
+vi.mock('@/stores/useSystemStore', () => ({
+  useSystemStore: () => ({
+    get isAdmin() {
+      return admin.value;
+    },
+  }),
+}));
+mockNuxtImport('useSupporter', () => () => account);
 const profileTaskAliases = ref<TaskIdAliasMapping>();
 const sharedProfileFetch = vi.fn();
 const metadataMaxPlayerLevel = vi.fn(() => 79);
@@ -131,6 +149,9 @@ vi.mock('@/stores/useMetadata', () => ({
 }));
 vi.mock('@/stores/usePreferences', () => ({
   usePreferencesStore: () => ({
+    get getStreamerMode() {
+      return streaming.value;
+    },
     get getTasksRequireTraderLevels() {
       return viewerRequiresTraderLevels.value;
     },
@@ -183,7 +204,7 @@ mockNuxtImport('useI18n', () => () => ({
 mockNuxtImport('useSeoMeta', () => () => {});
 mockNuxtImport('useNuxtApp', () => () => ({
   $supabase: {
-    user: { loggedIn: false, id: null },
+    user: viewer,
     client: {
       auth: {
         getSession: vi.fn().mockResolvedValue({ data: { session: null } }),
@@ -199,16 +220,12 @@ vi.mock('vue-i18n', async (importOriginal) => ({
     locale: { value: 'en' },
   }),
 }));
-const createWrapper = async () => {
+const createWrapper = async (renderOverview = false) => {
   const { default: ProfileProgression } = await import('@/features/profile/ProfileProgression.vue');
   return mount(ProfileProgression, {
     global: {
       plugins: [createPinia()],
       stubs: {
-        ProfileOverviewTab: {
-          props: ['kappaProjection'],
-          template: '<div data-testid="overview-tab" :data-state="kappaProjection.state" />',
-        },
         ProfileShareModal: {
           name: 'ProfileShareModal',
           props: ['canShareProfile', 'open', 'shareIsPrivate', 'shareUrl', 'cardPayload'],
@@ -219,13 +236,14 @@ const createWrapper = async () => {
           props: ['open', 'modelValue', 'earnedAchievements', 'isPreviewTestAccount'],
           template: '<div data-testid="customize-drawer" />',
         },
-        ProfileHeroCard: {
-          name: 'ProfileHeroCard',
-          props: ['displayName', 'canSelectMode', 'supporterBadge', 'selectedMode'],
-          emits: ['select-mode', 'open-customize', 'open-share'],
-          template:
-            '<section><span>{{ displayName }}</span><span v-if="supporterBadge === \'supporter\'">Supporter</span><span v-if="supporterBadge === \'active_subscriber\'">Active Subscriber</span><button data-profile-mode="pvp" :disabled="!canSelectMode(\'pvp\')" :aria-pressed="selectedMode === \'pvp\'" @click="$emit(\'select-mode\', \'pvp\')" /><button data-profile-mode="pve" :disabled="!canSelectMode(\'pve\')" :aria-pressed="selectedMode === \'pve\'" @click="$emit(\'select-mode\', \'pve\')" /><button data-profile-mode="seasonal" :disabled="!canSelectMode(\'seasonal\')" :aria-pressed="selectedMode === \'seasonal\'" @click="$emit(\'select-mode\', \'seasonal\')" /></section>',
-        },
+        GenericCard: { template: '<div><slot name="content" /></div>' },
+        ProfileOverviewTab: renderOverview
+          ? false
+          : {
+              props: ['kappaProjection', 'days'],
+              template:
+                '<div data-testid="overview-tab" :data-state="kappaProjection.state" :data-last-day="days.at(-1).date" />',
+            },
         ProfileTasksTab: {
           name: 'ProfileTasksTab',
           props: ['countedTasks', 'isTaskLocked', 'objectiveCompletions'],
@@ -253,8 +271,14 @@ const createWrapper = async () => {
             '<div data-testid="tabs"><button data-testid="select-tasks-tab" @click="$emit(\'update:model-value\', 1)" /><button data-testid="select-hideout-tab" @click="$emit(\'update:model-value\', 2)" /><button data-testid="select-storyline-tab" @click="$emit(\'update:model-value\', 3)" /></div>',
         },
         UAlert: true,
+        AppTooltip: {
+          name: 'AppTooltip',
+          props: ['text', 'open'],
+          template: '<span><slot /><span v-if="open" role="tooltip">{{ text }}</span></span>',
+        },
         UBadge: { template: '<span><slot /></span>' },
         UButton: { template: '<button><slot /></button>' },
+        UTooltip: { template: '<span><slot /></span>' },
         UIcon: true,
         NuxtLink: { template: '<a><slot /></a>' },
       },
@@ -268,6 +292,36 @@ const expectNoStoryStoreWrites = () => {
   expect(setStoryObjectiveUncompleteMock).not.toHaveBeenCalled();
 };
 describe('ProfileProgression storyline chapter toggle', () => {
+  it('rolls the activity chart forward at local midnight and after sleep', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+    vi.setSystemTime(new Date(2026, 11, 19, 23, 59, 59));
+    const wrapper = await createWrapper();
+    const lastDay = () =>
+      Number(wrapper.get('[data-testid="overview-tab"]').attributes('data-last-day'));
+    try {
+      expect(lastDay()).toBe(new Date(2026, 11, 19).getTime());
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(lastDay()).toBe(new Date(2026, 11, 20).getTime());
+      vi.setSystemTime(new Date(2026, 11, 22, 10));
+      window.dispatchEvent(new Event('pageshow'));
+      await flushPromises();
+      expect(lastDay()).toBe(new Date(2026, 11, 22).getTime());
+    } finally {
+      wrapper.unmount();
+      vi.useRealTimers();
+    }
+  });
+  it('labels the two profile icons without repeating the labels as text', async () => {
+    const wrapper = await createWrapper();
+    const icons = wrapper.findAll('section span[role="img"][tabindex="0"]');
+    expect(icons).toHaveLength(2);
+    const nameRow = wrapper.get('h1').element.parentElement;
+    expect(nameRow?.contains(icons[0]!.element)).toBe(false);
+    expect(nameRow?.contains(icons[1]!.element)).toBe(true);
+    expect(icons.map((icon) => icon.text())).toEqual(['', '']);
+    expect(icons[1]?.attributes('aria-label')).toBe('USEC');
+    wrapper.unmount();
+  });
   it('takes the level cap from game metadata instead of a hardcoded level', async () => {
     metadataMaxPlayerLevel.mockClear().mockReturnValue(80);
     calculatePercentageCalls.length = 0;
@@ -421,9 +475,74 @@ describe('ProfileProgression storyline chapter toggle', () => {
     ]);
     wrapper.unmount();
   });
+  it.each(['pvp', 'pve', 'seasonal'])(
+    'uses the sidebar artwork for the %s profile',
+    async (mode) => {
+      routeState.params = { handle: 'rat_one', mode };
+      vi.stubGlobal('$fetch', sharedProfileFetch);
+      sharedProfileFetch.mockResolvedValueOnce({
+        data: createProgressData(),
+        mode,
+        visibility: 'public',
+      });
+      const wrapper = await createWrapper();
+      await flushPromises();
+      expect(
+        wrapper
+          .get('section span[role="img"][tabindex="0"] img[src*="/game-modes/"]')
+          .attributes('src')
+      ).toBe(`/img/game-modes/${mode}.png`);
+      wrapper.unmount();
+    }
+  );
+  it('previews admin access privately and keeps earned Christmas badges', async () => {
+    viewer.loggedIn = true;
+    viewer.id = 'admin';
+    account.loadedUserId.value = viewer.id;
+    account.isActiveSubscriber.value = true;
+    const wrapper = await createWrapper();
+    const visible = async () => {
+      await flushPromises();
+      return wrapper.find('img[src="/img/christmas-2026.webp"]').exists();
+    };
+    expect(await visible()).toBe(false);
+    admin.value = true;
+    expect(await visible()).toBe(true);
+    const title = 'page.profile.badge_christmas_2026';
+    const badge = wrapper.get(`button[aria-label="${title}"]`);
+    expect(wrapper.text()).not.toContain(title);
+    const tooltip = wrapper.getComponent({ name: 'AppTooltip' });
+    tooltip.vm.$emit('update:open', true);
+    await flushPromises();
+    expect(wrapper.get('[role="tooltip"]').text()).toBe(title);
+    tooltip.vm.$emit('update:open', false);
+    await flushPromises();
+    expect(wrapper.text()).not.toContain(title);
+    await badge.trigger('click');
+    expect(wrapper.get('[role="tooltip"]').text()).toBe(title);
+    await badge.trigger('click');
+    expect(wrapper.text()).not.toContain(title);
+    // A longer pass can mask the real subscription in the effective supporter state.
+    account.billingSubscription.value.stripeSubscriptionId = 'sub_real';
+    expect(await visible()).toBe(false);
+    account.billingSubscription.value.stripeSubscriptionId = '';
+    streaming.value = true;
+    expect(await visible()).toBe(false);
+    streaming.value = false;
+    account.isActiveSubscriber.value = false;
+    expect(await visible()).toBe(false);
+    account.hasHolidayBadge.value = true;
+    expect(await visible()).toBe(true);
+    wrapper.unmount();
+  });
   it.each(['supporter', 'active_subscriber', undefined])(
     'renders only the supplied shared profile badge (%s)',
     async (supporterBadge) => {
+      admin.value = true;
+      viewer.loggedIn = true;
+      viewer.id = 'admin';
+      account.loadedUserId.value = viewer.id;
+      account.isActiveSubscriber.value = true;
       routeState.params = { handle: 'rat_one', mode: 'pve' };
       vi.stubGlobal('$fetch', sharedProfileFetch);
       sharedProfileFetch.mockResolvedValueOnce({
@@ -434,10 +553,21 @@ describe('ProfileProgression storyline chapter toggle', () => {
       });
       const wrapper = await createWrapper();
       await flushPromises();
-      expect(wrapper.text().includes('Supporter')).toBe(supporterBadge === 'supporter');
-      expect(wrapper.text().includes('Active Subscriber')).toBe(
-        supporterBadge === 'active_subscriber'
-      );
+      expect(wrapper.find('img[src="/img/christmas-2026.webp"]').exists()).toBe(false);
+      expect(wrapper.text()).not.toContain('Supporter');
+      expect(wrapper.text()).not.toContain('Active Subscriber');
+      const subscriber = supporterBadge === 'active_subscriber';
+      const label = subscriber ? 'Active Subscriber' : 'Supporter';
+      const icon = wrapper.find(`button[aria-label="${label}"]`);
+      expect(icon.exists()).toBe(Boolean(supporterBadge));
+      if (supporterBadge) {
+        const name = subscriber ? 'i-lucide-crown' : 'i-lucide-heart-handshake';
+        expect(icon.find(`[name="${name}"]`).exists()).toBe(true);
+        await icon.trigger('click');
+        expect(wrapper.get('[role="tooltip"]').text()).toBe(label);
+        await icon.trigger('click');
+        expect(wrapper.text()).not.toContain(label);
+      }
       wrapper.unmount();
     }
   );
@@ -550,6 +680,14 @@ describe('ProfileProgression storyline chapter toggle', () => {
     vi.restoreAllMocks();
   });
   beforeEach(() => {
+    viewer.loggedIn = false;
+    viewer.id = null;
+    admin.value = false;
+    streaming.value = false;
+    account.loadedUserId.value = null;
+    account.billingSubscription.value.stripeSubscriptionId = '';
+    account.isActiveSubscriber.value = false;
+    account.hasHolidayBadge.value = false;
     vi.clearAllMocks();
     setActivePinia(createPinia());
     profileMetadataTasks.value = [];
@@ -604,6 +742,7 @@ describe('ProfileProgression storyline chapter toggle', () => {
     const wrapper = await createWrapper();
     await wrapper.get('[data-testid="select-hideout-tab"]').trigger('click');
     expect(wrapper.text()).toContain('PvE station');
+    expect(wrapper.text()).not.toContain('1/1 hideout upgrades');
     expect(wrapper.text()).toContain('Level 1/1');
     wrapper.unmount();
   });
@@ -721,6 +860,36 @@ describe('ProfileProgression storyline chapter toggle', () => {
     const [mode, language] = profileMetadataScopes.mock.calls.at(-1)!;
     expect(mode.value).toBe('pve');
     expect(language.value).toBe('en');
+    wrapper.unmount();
+  });
+  it('renders completed objectives inside their task and counts them in the daily chart', async () => {
+    const timestamp = Date.now();
+    profileMetadataTasks.value = [
+      {
+        id: 'done',
+        name: 'Completed task',
+        trader: { id: 'trader', name: 'Trader', imageLink: '/trader.png' },
+        objectives: [{ id: 'a', description: 'Nested objective' }],
+      },
+      {
+        id: 'open',
+        name: 'Open task',
+        objectives: [{ id: 'b', description: 'Standalone objective' }],
+      },
+    ] as Task[];
+    const progress = { complete: true, timestamp };
+    pvpOverrides = {
+      taskCompletions: { done: progress },
+      taskObjectives: { a: progress, b: progress },
+    };
+    const wrapper = await createWrapper(true);
+    expect(wrapper.findAll('article details')).toHaveLength(1);
+    expect(wrapper.get('details li').text()).toBe('Nested objective');
+    expect(wrapper.get('article img').attributes('src')).toBe('/trader.png');
+    expect(wrapper.text()).toContain('Standalone objective');
+    const bars = wrapper.findAll('figure button');
+    expect(bars).toHaveLength(14);
+    expect(bars.at(-1)?.attributes('aria-label')).toMatch(/1 .* 2$/);
     wrapper.unmount();
   });
   it('projects remaining Kappa progress using the isolated task graph', async () => {

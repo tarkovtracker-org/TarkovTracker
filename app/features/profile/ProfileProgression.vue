@@ -19,8 +19,6 @@
         :holiday-badge="showHolidayBadge"
         :selected-mode="selectedMode"
         :mode-label="modeLabel"
-        :mode-icon="modeTheme.icon"
-        :mode-badge-class="modeTheme.modeBadgeClass"
         :pvp-toggle-class="pvpToggleClass"
         :pve-toggle-class="pveToggleClass"
         :seasonal-toggle-class="seasonalToggleClass"
@@ -68,6 +66,7 @@
         :total-achievements-count="achievementsList.length"
         :trader-standings="traderStandings"
         :heatmap="activityHeatmap"
+        :days="days"
         :hidden-modules="activeCustomization.hiddenModules"
         :first-progress-label="firstProgressLabel"
         :latest-progress-label="latestProgressLabel"
@@ -129,6 +128,7 @@
 </template>
 <script setup lang="ts">
   import { computeInvalidProgress } from '@tarkovtracker/progress-contracts/progressInvalidation';
+  import { useEventListener } from '@vueuse/core';
   import { computeCriticalPathFloor } from '@/features/profile/kappaProjectionHelpers';
   import {
     DEFAULT_PROFILE_CUSTOMIZATION,
@@ -165,12 +165,16 @@
     buildHideoutPartLabelById,
     buildObjectiveMetaById,
     buildTimelineEvents,
+    dailyActivity,
+    groupedActivity,
   } from '@/features/profile/profileTimeline';
   import { useAchievements } from '@/features/profile/useAchievements';
   import { useProfileTaskMetadata } from '@/features/profile/useProfileTaskMetadata';
   import { buildTaskEvaluations } from '@/stores/taskAvailability';
   import { useMetadataStore } from '@/stores/useMetadata';
   import { usePreferencesStore } from '@/stores/usePreferences';
+  import { useProgressStore } from '@/stores/useProgress';
+  import { useSystemStore } from '@/stores/useSystemStore';
   import { useTarkovStore } from '@/stores/useTarkov';
   import { ACTIVE_SEASON_NUMBER, GAME_MODES, type GameMode } from '@/utils/constants';
   import { isTaskAvailableForEdition as checkTaskEdition } from '@/utils/editionHelpers';
@@ -249,27 +253,6 @@
     christmas2026?: boolean;
     visibility: 'owner' | 'public';
   }
-  interface ModeTheme {
-    icon: string;
-    modeBadgeClass: string;
-  }
-  const MODE_THEMES: Record<GameMode, ModeTheme> = {
-    pvp: {
-      icon: 'i-mdi-sword-cross',
-      modeBadgeClass:
-        'border border-pvp-500/30 bg-pvp-700/25 text-pvp-200 light:border-pvp-600/40 light:text-pvp-900',
-    },
-    pve: {
-      icon: 'i-mdi-account-group',
-      modeBadgeClass:
-        'border border-pve-500/30 bg-pve-700/25 text-pve-200 light:border-pve-600/40 light:text-pve-900',
-    },
-    seasonal: {
-      icon: 'i-mdi-calendar-star',
-      modeBadgeClass:
-        'border border-warning-500/30 bg-warning-700/20 text-warning-200 light:border-warning-600/40 light:text-warning-800',
-    },
-  };
   const timelineToneClasses = {
     primary: { chip: 'bg-primary-700/25', icon: 'text-primary-300' },
     info: { chip: 'bg-info-700/25', icon: 'text-info-300' },
@@ -283,10 +266,13 @@
   // Level cap comes from game data so the bar follows the game instead of a hardcoded level.
   const maxPlayerLevel = computed(() => metadataStore.maxPlayerLevel);
   const preferencesStore = usePreferencesStore();
+  const systemStore = useSystemStore();
+  const progressStore = useProgressStore();
   const tarkovStore = useTarkovStore();
   const { copyToClipboard } = useCopyToClipboard();
   const { $supabase } = useNuxtApp();
   const {
+    billingSubscription,
     hasHolidayBadge,
     supporter,
     isActiveSubscriber,
@@ -576,11 +562,19 @@
     }
     return getOwnProfileSupporterBadge(supporter.value, isActiveSubscriber.value);
   });
-  const showHolidayBadge = computed(() =>
-    isViewingSharedProfile.value
-      ? sharedHoliday.value
-      : !preferencesStore.getStreamerMode && !!hasHolidayBadge?.value
+  // The admin override is active subscription access without a Stripe subscription.
+  const previewHolidayBadge = computed(
+    () =>
+      systemStore.isAdmin &&
+      profileSupporterBadge.value === 'supporter' &&
+      isActiveSubscriber.value &&
+      !billingSubscription.value?.stripeSubscriptionId
   );
+  const showHolidayBadge = computed(() => {
+    if (isViewingSharedProfile.value) return sharedHoliday.value;
+    if (preferencesStore.getStreamerMode) return false;
+    return !!hasHolidayBadge?.value || previewHolidayBadge.value;
+  });
   const canRenderProfileContent = computed(() => {
     if (!isViewingSharedProfile.value) return true;
     if (sharedProfileLoading.value || sharedProfileError.value) return false;
@@ -589,7 +583,6 @@
   const showSharedProfileLoading = computed(
     () => isViewingSharedProfile.value && sharedProfileLoading.value
   );
-  const modeTheme = computed(() => MODE_THEMES[selectedMode.value]);
   const modeLabel = computed(() => {
     if (selectedMode.value === GAME_MODES.PVE) return t('common.pve', 'PvE');
     if (selectedMode.value === GAME_MODES.SEASONAL) {
@@ -1004,11 +997,38 @@
       t
     )
   );
-  const timelineEvents = computed(() =>
-    groupTimelineEvents(timelineAllEvents.value, t).slice(0, TIMELINE_LIMIT)
+  const activityClock = ref(Date.now());
+  let midnightTimer: ReturnType<typeof setTimeout> | undefined;
+  function refreshActivityClock() {
+    clearTimeout(midnightTimer);
+    const now = Date.now();
+    activityClock.value = now;
+    const tomorrow = new Date(now);
+    tomorrow.setHours(24, 0, 0, 0);
+    midnightTimer = setTimeout(refreshActivityClock, tomorrow.getTime() - now);
+  }
+  onMounted(refreshActivityClock);
+  useEventListener('pageshow', refreshActivityClock);
+  useEventListener('focus', refreshActivityClock);
+  useEventListener(
+    () => (import.meta.client ? document : null),
+    'visibilitychange',
+    refreshActivityClock
   );
+  onUnmounted(() => clearTimeout(midnightTimer));
   const activityHeatmap = computed(() =>
-    buildActivityHeatmap(timelineAllEvents.value.map((event) => event.timestamp))
+    buildActivityHeatmap(
+      timelineAllEvents.value.map((event) => event.timestamp),
+      undefined,
+      activityClock.value
+    )
+  );
+  const days = computed(() => dailyActivity(timelineAllEvents.value, activityClock.value));
+  const timelineEvents = computed(() =>
+    groupedActivity(groupTimelineEvents(timelineAllEvents.value, t), relevantTasks.value).slice(
+      0,
+      TIMELINE_LIMIT
+    )
   );
   const firstProgressTimestamp = computed(() => {
     if (!timelineAllEvents.value.length) return null;
@@ -1019,7 +1039,7 @@
     return timelineAllEvents.value[0]?.timestamp ?? null;
   });
   const recentCompletedTasks = computed(() => {
-    const threshold = Date.now() - 7 * DAY_MS;
+    const threshold = activityClock.value - 7 * DAY_MS;
     return relevantTasks.value.reduce((count, task) => {
       if (!isTaskSuccessful(task.id)) return count;
       const timestamp = getTaskTimestamp(task.id);
@@ -1194,7 +1214,10 @@
     () => new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium' })
   );
   const dateTimeFormatter = computed(
-    () => new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium', timeStyle: 'short' })
+    () =>
+      new Intl.DateTimeFormat(locale.value, {
+        timeStyle: 'short',
+      })
   );
   const formatDate = (timestamp: number | null): string =>
     timestamp ? dateFormatter.value.format(timestamp) : t('page.profile.no_date', 'No data yet');

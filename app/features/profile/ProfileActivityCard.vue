@@ -26,14 +26,17 @@
           </span>
           <span class="text-surface-100 font-mono font-medium tabular-nums">
             {{
-              t('page.profile.recent_momentum_value', {
-                count: formatNumber(recentCompletedTasks),
-              })
+              t(
+                'page.profile.recent_momentum_value',
+                { count: formatNumber(recentCompletedTasks) },
+                recentCompletedTasks
+              )
             }}
           </span>
         </div>
       </div>
     </header>
+    <ProfileDailyActivity :days="days" :format-date="formatDate" class="mb-4" />
     <div class="grid gap-5 xl:grid-cols-12">
       <div
         class="bg-surface-950/50 border-line-subtle flex flex-col justify-between rounded-lg border p-3.5 xl:col-span-5"
@@ -91,53 +94,28 @@
         </div>
       </div>
       <div class="xl:col-span-7">
-        <div v-if="events.length" class="space-y-2">
-          <article
-            v-for="event in events"
-            :key="event.key"
-            class="bg-surface-950/50 border-line-subtle flex items-center gap-3 rounded-lg border px-3 py-2.5"
-          >
-            <div
-              class="flex h-8 w-8 shrink-0 items-center justify-center rounded-md"
-              :class="timelineToneClasses[event.tone].chip"
-            >
-              <UIcon
-                :name="event.icon"
-                class="h-4 w-4"
-                :class="timelineToneClasses[event.tone].icon"
-              />
-            </div>
-            <div class="min-w-0 flex-1">
-              <div class="font-ui text-surface-100 truncate text-sm font-medium">
-                {{ event.title }}
-              </div>
-              <div class="font-ui text-surface-400 truncate text-xs">
-                {{ event.subtitle }}
-              </div>
-            </div>
-            <div class="text-surface-500 shrink-0 font-mono text-[11px] tabular-nums">
-              {{ formatDateTime(event.timestamp) }}
-            </div>
-          </article>
-        </div>
-        <UAlert
-          v-else
-          icon="i-mdi-map-marker-question"
-          color="neutral"
-          variant="soft"
-          :title="t('page.profile.no_timeline')"
+        <ProfileActivityTimeline
+          :timeline-events="events"
+          :timeline-tone-classes="timelineToneClasses"
+          :format-date="formatDate"
+          :format-date-time="formatDateTime"
         />
       </div>
     </div>
   </section>
 </template>
 <script setup lang="ts">
+  import ProfileActivityTimeline from '@/features/profile/ProfileActivityTimeline.vue';
+  import ProfileDailyActivity from '@/features/profile/ProfileDailyActivity.vue';
   import { useLocaleNumberFormatter } from '@/utils/formatters';
   import type { HeatmapCell } from '@/features/profile/profileShowcaseHelpers';
-  import type { TimelineEvent, TimelineTone } from '@/features/profile/profileTypes';
+  import type { dailyActivity, groupedActivity } from '@/features/profile/profileTimeline';
+  import type { TimelineTone } from '@/features/profile/profileTypes';
   const props = defineProps<{
     heatmap: readonly (readonly HeatmapCell[])[];
-    events: readonly TimelineEvent[];
+    events: ReturnType<typeof groupedActivity>;
+    days: ReturnType<typeof dailyActivity>;
+    formatDate: (timestamp: number | null) => string;
     timelineToneClasses: Record<TimelineTone, { chip: string; icon: string }>;
     firstProgressLabel: string;
     latestProgressLabel: string;

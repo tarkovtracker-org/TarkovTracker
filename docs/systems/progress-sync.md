@@ -95,7 +95,10 @@ record fresh pre/post-release aggregate rejection windows and deployed RPC/app r
   fully denied storage can still run cloud-only when no local copy can be read.
 - Preserve pending or memory-only progress before a deliberate reset, including selected-mode
   resets and older Seasonal progress before sanitization. Signed-in clear verifies after
-  removal and reports failure when unconfirmed. Superseded copies never merge automatically.
+  removal and reports failure when unconfirmed. For a remote reset on startup or during live sync,
+  name the displaced mode and direct the player to Recovery copies only after retention and
+  application succeed. If retention fails, explain why the reset was held without overwriting the
+  local progress. Superseded copies never merge automatically.
   Settings permits export, discard or owner-confirmed restore with a fresh reset epoch, after
   retaining the target mode's current progress. Reject other-season restore and mutation while
   writes or import confirmation are blocked. Import a valid 16 MiB-or-smaller recovery file
@@ -148,6 +151,22 @@ record fresh pre/post-release aggregate rejection windows and deployed RPC/app r
   `app/stores/tarkov/deviceData.ts`, `app/features/settings/DeviceDataCard.vue`,
   `app/utils/supabaseAuth.ts` — confirmed sign-out for memory-only changes, owner-fenced and
   device-only sign-out, and explicit device-data removal
+
+### Signed-in browser validation
+
+Run `pnpm run test:signed-in` from Linux or WSL with a local Docker engine and Chromium
+(`pnpm exec playwright install --with-deps --only-shell chromium`). The
+[Signed-in browser workflow](../../.github/workflows/signed-in-browser.yml) runs the same
+suite on relevant PRs. It creates a disposable Supabase stack from the repository migrations,
+with a synthetic account per test. No cloud project, OAuth account, repository secret, or
+production data is needed. Sign-in uses real local Supabase sessions; the provider UI is not
+covered. The browser only connects to the loopback app and Supabase. Run one suite at a time
+per machine: it uses app port 3104 and Supabase ports 55421/55422. Run locally only on a
+trusted network: the Supabase CLI publishes development ports on the Docker host.
+
+The suite checks the saved PvP level in Supabase and reloads it in both the original and
+a clean browser. It also verifies local save while offline and automatic cloud save after
+reconnect, without clicking Retry.
 
 ### Invariants
 

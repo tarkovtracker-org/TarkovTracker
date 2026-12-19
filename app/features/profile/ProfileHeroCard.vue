@@ -24,13 +24,12 @@
     >
       <div class="flex min-w-0 items-start gap-4 sm:gap-5">
         <ProfileHeroAvatar
-          :display-name="displayName"
           :level="level"
           :level-percentage="levelPercentage"
           :avatar-image="avatarImage"
-          :mode-icon="modeIcon"
+          :mode="selectedMode"
+          :mode-label="modeLabel"
           :stroke-class="accentStyle.stroke"
-          :text-class="accentStyle.text"
         />
         <div class="min-w-0 flex-1 space-y-2 pt-0.5">
           <div class="flex flex-wrap items-center gap-2">
@@ -45,10 +44,13 @@
             >
               @{{ handle }}
             </span>
+            <UTooltip :text="faction">
+              <span tabindex="0" role="img" :aria-label="faction" class="inline-flex cursor-help">
+                <FactionBadge :faction="faction" :size="28" />
+              </span>
+            </UTooltip>
           </div>
           <div class="flex flex-wrap items-center gap-1.5">
-            <UBadge variant="soft" size="sm" :class="modeBadgeClass">{{ modeLabel }}</UBadge>
-            <UBadge color="neutral" variant="soft" size="sm">{{ faction }}</UBadge>
             <UBadge v-if="prestigeLevel > 0" variant="soft" size="sm" :class="accentStyle.chip">
               {{ t('page.profile.prestige_badge', { count: formatNumber(prestigeLevel) }) }}
             </UBadge>
@@ -132,8 +134,6 @@
     holidayBadge?: boolean;
     selectedMode: GameMode;
     modeLabel: string;
-    modeIcon: string;
-    modeBadgeClass: string;
     pvpToggleClass: string;
     pveToggleClass: string;
     seasonalToggleClass: string;

@@ -10,6 +10,7 @@ const state = {
   loadError: null as Error | null,
 };
 const pushMock = vi.fn();
+const localLauncher = 'a[href="http://127.0.0.1:5173/"]';
 mockNuxtImport('definePageMeta', () => () => {});
 mockNuxtImport('useSeoMeta', () => () => {});
 mockNuxtImport('useRouter', () => () => ({
@@ -53,6 +54,7 @@ describe('admin page', () => {
         stubs: {
           AdminAuditLog: { template: '<div data-testid="audit-log" />' },
           AdminCacheCard: { template: '<div data-testid="cache-card" />' },
+          AdminSeasonPassReview: true,
           AdminSupporterAccessCard: { template: '<div data-testid="supporter-card" />' },
           AdminTwitchConfigCard: { template: '<div data-testid="twitch-config-card" />' },
           UAlert: true,
@@ -65,14 +67,20 @@ describe('admin page', () => {
     expect(wrapper.find('[data-testid="audit-log"]').exists()).toBe(true);
     expect(wrapper.find('[data-testid="supporter-card"]').exists()).toBe(true);
     expect(wrapper.find('[data-testid="twitch-config-card"]').exists()).toBe(true);
+    const launcher = wrapper.get(localLauncher);
+    expect(launcher.text()).toBe('admin.open_local_weapon_builder');
+    expect(launcher.attributes('target')).toBe('_blank');
+    expect(launcher.attributes('rel')).toBe('noopener noreferrer');
+    expect(wrapper.find('iframe').exists()).toBe(false);
   });
   it('redirects non-admin users to home', async () => {
     state.isAdmin = false;
-    mount(AdminPage, {
+    const wrapper = mount(AdminPage, {
       global: {
         stubs: {
           AdminAuditLog: true,
           AdminCacheCard: true,
+          AdminSeasonPassReview: true,
           AdminSupporterAccessCard: true,
           AdminTwitchConfigCard: true,
           UAlert: true,
@@ -82,5 +90,16 @@ describe('admin page', () => {
     });
     await nextTick();
     expect(pushMock).toHaveBeenCalledWith('/');
+    expect(wrapper.find(localLauncher).exists()).toBe(false);
+  });
+  it('hides the launcher while admin status is loading or failed', () => {
+    state.hasInitiallyLoaded = false;
+    const loading = mount(AdminPage, { global: { stubs: { UIcon: true } } });
+    expect(loading.find(localLauncher).exists()).toBe(false);
+    loading.unmount();
+    state.hasInitiallyLoaded = true;
+    state.loadError = new Error('Unable to check admin access');
+    const failed = mount(AdminPage, { global: { stubs: { UAlert: true } } });
+    expect(failed.find(localLauncher).exists()).toBe(false);
   });
 });

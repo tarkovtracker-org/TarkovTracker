@@ -8,6 +8,7 @@ import { logger } from '@/utils/logger';
 import { installRealtimeVisibility, type SupabaseRealtimeChannel } from '@/utils/realtime/channel';
 import type { WithRemoteSnapshot } from '@/utils/pendingState';
 const showProgressMerged = vi.fn();
+const showRemoteResetRecovery = vi.fn();
 type FakeChannel = {
   topic: string;
   subscribed: boolean;
@@ -110,7 +111,7 @@ const releaseDeferredRemovals = (): void => {
   resolveRemovals();
 };
 vi.mock('@/composables/useToastI18n', () => ({
-  useToastI18n: () => ({ showProgressMerged }),
+  useToastI18n: () => ({ showProgressMerged, showRemoteResetRecovery }),
 }));
 vi.mock('@/stores/tarkov/apiUpdateNotifier', () => ({
   maybeNotifyApiUpdate: vi.fn(() => false),
@@ -649,11 +650,13 @@ describe('seasonal progress realtime synchronization', () => {
       const copies = listSupersededProgressCopies(supabaseContext.user.id);
       expect(copies).toHaveLength(1);
       expect(copies[0]).toMatchObject({ mode: 'pvp', progress: { level: 30 } });
+      expect(showRemoteResetRecovery).toHaveBeenCalledExactlyOnceWith('pvp', 'retained');
       // Acknowledged progress is already cloud-saved, so a later reset keeps no extra copy.
       pending = false;
       state.pvp.level = 12;
       emitReset('2026-09-06T12:01:00Z', 2);
       expect(listSupersededProgressCopies(supabaseContext.user.id)).toHaveLength(1);
+      expect(showRemoteResetRecovery).toHaveBeenCalledTimes(1);
     } finally {
       registerSyncControllerGetter(() => null);
       localStorage.clear();
@@ -681,6 +684,7 @@ describe('seasonal progress realtime synchronization', () => {
       });
       expect(state.pvp).toMatchObject({ level: 30, displayName: 'offline edit', progressEpoch: 0 });
       expect(pause).toHaveBeenCalled();
+      expect(showRemoteResetRecovery).toHaveBeenCalledExactlyOnceWith('pvp', 'blocked');
       // A later metadata event must not resume the held sync and upload the displaced edits.
       handlers.get('user_progress')?.({
         new: { current_game_mode: 'pvp', game_edition: 3, updated_at: '2026-09-06T12:01:00Z' },
