@@ -1,4 +1,4 @@
-import { assertEquals } from 'jsr:@std/assert';
+import { assertEquals } from 'jsr:@std/assert@1.0.19';
 import { isMembershipConflict } from './team-create-error.ts';
 Deno.test('recognizes the already-member race raised by create_team_with_owner', () => {
   assertEquals(

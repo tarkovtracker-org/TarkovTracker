@@ -1,4 +1,4 @@
-import { assertEquals } from 'jsr:@std/assert';
+import { assertEquals } from 'jsr:@std/assert@1.0.19';
 import { isTeamGameMode, teamIdColumnForMode } from './team-mode.ts';
 Deno.test('maps every supported game mode to its user_system team column', () => {
   assertEquals(teamIdColumnForMode('pvp'), 'pvp_team_id');

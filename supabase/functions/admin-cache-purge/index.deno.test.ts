@@ -30,7 +30,7 @@ Deno.test('admin-cache-purge reports the cache and audit outcomes', async (t) =>
       case 'https://supabase.invalid/auth/v1/user':
         operations.push('authenticate');
         return json({ id: userId });
-      case 'https://api.cloudflare.com/client/v4/zones/isolated-test-value/purge_cache':
+      case 'https://api.cloudflare.com/client/v4/zones/isolated-test-value/purge_cache': {
         operations.push('purge');
         const payload = await req.json();
         if (expectedPayload) assertEquals(payload, expectedPayload);
@@ -39,6 +39,7 @@ Deno.test('admin-cache-purge reports the cache and audit outcomes', async (t) =>
           files.push(...payload.files);
         }
         return json({ success: purgeSucceeds, result: { id: 'mock-purge' } });
+      }
       case 'https://supabase.invalid/rest/v1/admin_audit_log': {
         operations.push('audit');
         const record = await req.json();
