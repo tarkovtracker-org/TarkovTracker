@@ -152,6 +152,21 @@ record fresh pre/post-release aggregate rejection windows and deployed RPC/app r
   `app/utils/supabaseAuth.ts` — confirmed sign-out for memory-only changes, owner-fenced and
   device-only sign-out, and explicit device-data removal
 
+### Signed-in browser validation
+
+Run `pnpm run test:signed-in` from Linux or WSL with a local Docker engine and Chromium
+(`pnpm exec playwright install --with-deps --only-shell chromium`). The
+[Signed-in browser workflow](../../.github/workflows/signed-in-browser.yml) runs the same
+suite on relevant PRs. It creates a disposable Supabase stack from the repository migrations,
+with a synthetic account per test. No cloud project, OAuth account, repository secret, or
+production data is needed. Sign-in uses real local Supabase sessions; the provider UI is not
+covered. The browser only connects to the loopback app and Supabase. Run one suite at a time
+per machine: it uses app port 3104 and Supabase ports 55421/55422.
+
+The suite checks the saved PvP level in Supabase and reloads it in both the original and
+a clean browser. It also verifies local save while offline and automatic cloud save after
+reconnect, without clicking Retry.
+
 ### Invariants
 
 #### Merge and acknowledgement

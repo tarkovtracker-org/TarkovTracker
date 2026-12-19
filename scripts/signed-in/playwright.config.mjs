@@ -1,0 +1,27 @@
+import { fileURLToPath } from 'node:url';
+import { defineConfig } from '@playwright/test';
+import { APP_ORIGIN, assertLocalSupabase } from './targets.mjs';
+assertLocalSupabase();
+export default defineConfig({
+  testDir: '.',
+  testMatch: '**/*.signed-in.mjs',
+  workers: 1,
+  timeout: 120_000,
+  expect: { timeout: 30_000 },
+  use: {
+    baseURL: APP_ORIGIN,
+    browserName: 'chromium',
+    locale: 'en-US',
+    serviceWorkers: 'block',
+    trace: 'off',
+    screenshot: 'off',
+  },
+  webServer: {
+    command: 'pnpm exec nuxt dev --host 127.0.0.1 --port 3104 --dotenv /dev/null',
+    cwd: fileURLToPath(new URL('../..', import.meta.url)),
+    url: APP_ORIGIN,
+    reuseExistingServer: false,
+    timeout: 180_000,
+    env: { SIGNED_IN_SERVICE_ROLE_KEY: '' },
+  },
+});
