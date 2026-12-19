@@ -16,6 +16,7 @@ const admin = ref(false);
 const streaming = ref(false);
 const viewer = { loggedIn: false, id: null as string | null };
 const account = {
+  billingSubscription: ref({ stripeSubscriptionId: '' }),
   hasHolidayBadge: ref(false),
   loadedUserId: ref<string | null>(null),
   isActiveSubscriber: ref(false),
@@ -433,6 +434,10 @@ describe('ProfileProgression storyline chapter toggle', () => {
     expect(await visible()).toBe(false);
     admin.value = true;
     expect(await visible()).toBe(true);
+    // A longer pass can mask the real subscription in the effective supporter state.
+    account.billingSubscription.value.stripeSubscriptionId = 'sub_real';
+    expect(await visible()).toBe(false);
+    account.billingSubscription.value.stripeSubscriptionId = '';
     streaming.value = true;
     expect(await visible()).toBe(false);
     streaming.value = false;
@@ -582,6 +587,7 @@ describe('ProfileProgression storyline chapter toggle', () => {
     admin.value = false;
     streaming.value = false;
     account.loadedUserId.value = null;
+    account.billingSubscription.value.stripeSubscriptionId = '';
     account.isActiveSubscriber.value = false;
     account.hasHolidayBadge.value = false;
     vi.clearAllMocks();

@@ -453,6 +453,7 @@
   const { copyToClipboard } = useCopyToClipboard();
   const { $supabase } = useNuxtApp();
   const {
+    billingSubscription,
     hasHolidayBadge,
     supporter,
     isActiveSubscriber,
@@ -736,7 +737,7 @@
       systemStore.isAdmin &&
       profileSupporterBadge.value === 'supporter' &&
       isActiveSubscriber.value &&
-      !supporter.value?.stripeSubscriptionId
+      !billingSubscription.value?.stripeSubscriptionId
   );
   const showHolidayBadge = computed(() => {
     if (isViewingSharedProfile.value) return sharedHoliday.value;
