@@ -4,6 +4,8 @@ import {
   buildHideoutPartLabelById,
   buildObjectiveMetaById,
   buildTimelineEvents,
+  dailyActivity,
+  groupedActivity,
 } from '@/features/profile/profileTimeline';
 import type { HideoutStation, NeededItemHideoutModule, Task } from '@/types/tarkov';
 const t = (key: string, value: string | Record<string, string>) =>
@@ -303,4 +305,32 @@ describe('buildHideoutPartLabelById', () => {
     );
     expect([...lookup]).toEqual([['part', 'First']]);
   });
+});
+it('groups completed tasks without moving earlier objectives to the task completion day', () => {
+  const tasks = [
+    task('done', { objectives: [{ id: 'a' }] as Task['objectives'] }),
+    task('open', { objectives: [{ id: 'b' }] as Task['objectives'] }),
+  ];
+  const now = new Date(2026, 11, 17, 12).getTime();
+  const yesterday = new Date(2026, 11, 16, 12).getTime();
+  const events = buildTimelineEvents(
+    {
+      ...emptySources,
+      tasks,
+      taskCompletions: { done: { complete: true, timestamp: now } },
+      objectiveMetaById: buildObjectiveMetaById(tasks, t),
+      objectiveCompletions: {
+        a: { complete: true, timestamp: yesterday },
+        b: { complete: true, timestamp: now },
+      },
+    },
+    t
+  );
+  const rows = groupedActivity(events, tasks);
+  expect(rows.map((row) => row.key)).toEqual(['task:done', 'objective:b']);
+  expect(rows[0]?.children?.[0]?.key).toBe('objective:a');
+  const days = dailyActivity(events, now);
+  expect(days).toHaveLength(14);
+  expect(days.at(-2)).toMatchObject({ tasks: 0, objectives: 1 });
+  expect(days.at(-1)).toMatchObject({ tasks: 1, objectives: 1 });
 });

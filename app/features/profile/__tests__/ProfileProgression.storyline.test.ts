@@ -255,6 +255,7 @@ const createWrapper = async () => {
         UAlert: true,
         UBadge: { template: '<span><slot /></span>' },
         UButton: { template: '<button><slot /></button>' },
+        UTooltip: { template: '<span><slot /></span>' },
         UIcon: true,
         NuxtLink: { template: '<a><slot /></a>' },
       },
@@ -268,6 +269,17 @@ const expectNoStoryStoreWrites = () => {
   expect(setStoryObjectiveUncompleteMock).not.toHaveBeenCalled();
 };
 describe('ProfileProgression storyline chapter toggle', () => {
+  it('labels the two profile icons without repeating the labels as text', async () => {
+    const wrapper = await createWrapper();
+    const icons = wrapper.findAll('section span[role="img"][tabindex="0"]');
+    expect(icons).toHaveLength(2);
+    const nameRow = wrapper.get('h1').element.parentElement;
+    expect(nameRow?.contains(icons[0]!.element)).toBe(false);
+    expect(nameRow?.contains(icons[1]!.element)).toBe(true);
+    expect(icons.map((icon) => icon.text())).toEqual(['', '']);
+    expect(icons[1]?.attributes('aria-label')).toBe('USEC');
+    wrapper.unmount();
+  });
   it('takes the level cap from game metadata instead of a hardcoded level', async () => {
     metadataMaxPlayerLevel.mockClear().mockReturnValue(80);
     calculatePercentageCalls.length = 0;
@@ -644,7 +656,7 @@ describe('ProfileProgression storyline chapter toggle', () => {
     const wrapper = await createWrapper();
     await wrapper.get('[data-testid="select-hideout-tab"]').trigger('click');
     expect(wrapper.text()).toContain('PvE station');
-    expect(wrapper.text()).toContain('1/1 hideout upgrades');
+    expect(wrapper.text()).not.toContain('1/1 hideout upgrades');
     expect(wrapper.text()).toContain('Level 1/1');
     wrapper.unmount();
   });
