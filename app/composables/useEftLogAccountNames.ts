@@ -8,6 +8,9 @@ export interface ResolvedEftLogAccountName {
 const MAX_LOOKUP_IDS = 10;
 /** Found names are stable enough to share between components for the page session. */
 const foundNames = new Map<string, string>();
+type Names = Record<string, string | null>;
+// Only share identical public lookups while pending in the same browser page.
+const pendingNames = new Map<string, Promise<Names>>();
 const isNumericAccountId = (id: string) => id !== UNIDENTIFIED_LOG_ACCOUNT && /^\d{1,12}$/.test(id);
 /** Shows only the last four digits so full account identifiers never reach the UI. */
 export const eftLogAccountSuffix = (accountId: string) => accountId.slice(-4);
@@ -41,16 +44,26 @@ export function useEftLogAccountNames(aliases: () => Record<string, string> = ()
     !aliases()[id]?.trim() &&
     !(id in remote.value) &&
     !foundNames.has(id);
-  async function fetchNames(ids: string[]) {
+  async function fetchNames(ids: string) {
     try {
-      const response = await $fetch<{ names?: Record<string, string | null> }>(
-        '/api/tarkov-dev/account-names',
-        { query: { ids: ids.join(',') } }
-      );
+      const response = await $fetch<{ names?: Names }>('/api/tarkov-dev/account-names', {
+        query: { ids },
+      });
       return response?.names ?? {};
     } catch {
       return {};
     }
+  }
+  function lookupBatch(ids: string[]) {
+    const key = ids.join(',');
+    if (!import.meta.client) return fetchNames(key);
+    const pending = pendingNames.get(key);
+    if (pending) return pending;
+    const request = fetchNames(key).finally(() => {
+      if (pendingNames.get(key) === request) pendingNames.delete(key);
+    });
+    pendingNames.set(key, request);
+    return request;
   }
   function rememberNames(ids: string[], names: Record<string, string | null>) {
     const next = { ...remote.value };
@@ -72,7 +85,7 @@ export function useEftLogAccountNames(aliases: () => Record<string, string> = ()
     try {
       for (let offset = 0; offset < pending.length; offset += MAX_LOOKUP_IDS) {
         const batch = pending.slice(offset, offset + MAX_LOOKUP_IDS);
-        const names = await fetchNames(batch);
+        const names = await lookupBatch(batch);
         if (current !== requestId) return;
         rememberNames(batch, names);
       }
@@ -83,5 +96,6 @@ export function useEftLogAccountNames(aliases: () => Record<string, string> = ()
   return { resolve, resolveAccounts, loading };
 }
 export function clearEftLogAccountNameCache(): void {
+  pendingNames.clear();
   foundNames.clear();
 }
