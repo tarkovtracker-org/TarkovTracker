@@ -1,6 +1,6 @@
 import { createApp, defineEventHandler, toWebHandler } from 'h3';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { readNeutralCatalog } from '@/server/utils/serveCatalog';
+import { readCatalogBatch, readNeutralCatalog } from '@/server/utils/serveCatalog';
 import { CATALOG_MANIFEST_KEY } from '@/utils/catalogDatasets';
 const SCOPE = 'tasks-core/regular';
 const KEY = `neutral-catalog-v1/${SCOPE}/immutable-digest`;
@@ -35,6 +35,22 @@ const readCatalog = async (store: ReturnType<typeof createStore> | null): Promis
 };
 describe('readNeutralCatalog', () => {
   afterEach(() => vi.restoreAllMocks());
+  it('pins multiple reads to one validated manifest per batch', async () => {
+    const store = createStore(JSON.stringify({ data: { tasks: [] } }));
+    const app = createApp().use(
+      defineEventHandler(async (event) => {
+        event.context.cloudflare = { env: { TARKOV_DATA: store } };
+        const batch = await readCatalogBatch(event, [SCOPE]);
+        if (!batch) throw new Error('Expected a catalog batch');
+        await readNeutralCatalog(event, 'tasks-core', 'regular', batch.manifest);
+        await readNeutralCatalog(event, 'tasks-core', 'regular', batch.manifest);
+        return 'done';
+      })
+    );
+    const response = await toWebHandler(app)(new Request('https://example.test/'));
+    expect(response.status).toBe(200);
+    expect(store.get.mock.calls.filter(([key]) => key === CATALOG_MANIFEST_KEY)).toHaveLength(1);
+  });
   it('returns the snapshot data with its release', async () => {
     const store = createStore(JSON.stringify({ data: { tasks: [{ id: 'task' }] } }));
     await expect(readCatalog(store)).resolves.toEqual({

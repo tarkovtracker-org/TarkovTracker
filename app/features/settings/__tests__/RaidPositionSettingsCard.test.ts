@@ -58,7 +58,7 @@ const mockSession: RaidPositionSession = {
   forgetFolder: vi.fn(async () => null),
 };
 let injectedSession: RaidPositionSession | undefined = mockSession;
-vi.mock('@/shell/useAppRaidPosition', () => ({
+vi.mock('@/features/maps/composables/useAppRaidPosition', () => ({
   useOptionalAppRaidPosition: () => injectedSession,
 }));
 vi.mock('@/stores/useEftLogLiveSyncStore', () => ({

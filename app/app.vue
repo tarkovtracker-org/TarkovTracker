@@ -28,7 +28,7 @@
 <script setup lang="ts">
   import AppInitialization from '@/components/AppInitialization.client.vue';
   import { useRouteSeo } from '@/composables/useRouteSeo';
-  import { provideAppRaidPosition } from '@/shell/useAppRaidPosition';
+  import { provideAppRaidPosition } from '@/features/maps/composables/useAppRaidPosition';
   import { listErrorTextCandidates, readErrorText } from '@/utils/errorDiagnostics';
   import { logger } from '@/utils/logger';
   const CHUNK_ERROR_PATTERNS = [

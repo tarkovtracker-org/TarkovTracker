@@ -30,7 +30,7 @@
   </div>
 </template>
 <script setup lang="ts">
-  import ItemCountControls from '@/features/neededitems/ItemCountControls.vue';
+  import ItemCountControls from '@/components/ui/ItemCountControls.vue';
   import type { RouteLocationRaw } from 'vue-router';
   // One task objective or hideout module row of the grouped item modal.
   const props = defineProps<{

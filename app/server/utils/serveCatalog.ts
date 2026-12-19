@@ -69,8 +69,34 @@ function catalogEntry(manifest: CatalogRelease | null, scope: string) {
   }
   return entry;
 }
-async function readCatalogSnapshot(store: CatalogKvReader, scope: string, cached?: Response) {
-  const manifest = (await store.get(CATALOG_MANIFEST_KEY, 'json')) as CatalogRelease | null;
+// A single availability calculation consumes several datasets from the same publication.
+export async function readCatalogBatch(event: H3Event, scopes: string[]) {
+  const store = getPrecomputedStore(event);
+  if (!store || shouldBypassCache(event)) return;
+  try {
+    const manifest = (await store.get(CATALOG_MANIFEST_KEY, 'json')) as CatalogRelease | null;
+    if (!manifest || !Number.isSafeInteger(manifest.completedAt)) return;
+    let size = 0;
+    const entries = scopes.map((scope) => {
+      const entry = catalogEntry(manifest, scope);
+      size += validateCatalogBytes(entry.bytes, scope);
+      return [scope, entry.key, entry.bytes];
+    });
+    const identity = JSON.stringify([manifest.completedAt, manifest.overlaySha, entries]);
+    return { manifest, identity, size };
+  } catch {
+    // Preserve the individual readers' stale fallback when the manifest is unavailable.
+    return;
+  }
+}
+async function readCatalogSnapshot(
+  store: CatalogKvReader,
+  scope: string,
+  cached?: Response,
+  batch?: CatalogRelease
+) {
+  const manifest =
+    batch ?? ((await store.get(CATALOG_MANIFEST_KEY, 'json')) as CatalogRelease | null);
   const entry = catalogEntry(manifest, scope);
   const bytes = validateCatalogBytes(entry.bytes, scope);
   if (
@@ -141,7 +167,8 @@ async function serveSnapshot(
   event: H3Event,
   store: CatalogKvReader | null,
   scope: string,
-  allowGzip = true
+  allowGzip = true,
+  batch?: CatalogRelease
 ) {
   const cache = (globalThis.caches as (CacheStorage & { default?: EdgeStorage }) | undefined)
     ?.default;
@@ -151,7 +178,7 @@ async function serveSnapshot(
     : await cache?.match(key).catch(() => undefined);
   try {
     if (!store) throw new Error('Missing catalog store');
-    const value = await readCatalogSnapshot(store, scope, cached);
+    const value = await readCatalogSnapshot(store, scope, cached, batch);
     if (value === cached) {
       if (allowGzip) return await serveCachedSnapshot(event, value, scope);
       return (await responseFromStored(value, 'PRECOMPUTE', scope)).response;
@@ -184,12 +211,16 @@ async function readSnapshotCatalogData<T>(
 export async function readNeutralCatalog<T>(
   event: H3Event,
   dataset: CatalogDataset,
-  mode: ReturnType<typeof validateGameMode>
-): Promise<{ data: T; release: string | null }> {
+  mode: ReturnType<typeof validateGameMode>,
+  batch?: CatalogRelease
+): Promise<{ data: T; release: string | null; stale?: boolean }> {
   const store = getPrecomputedStore(event);
   if (import.meta.dev && !store) return readDevNeutralCatalog<T>(dataset, mode);
-  const response = await serveSnapshot(event, store, dataset + '/' + mode, false);
-  return readSnapshotCatalogData<T>(response);
+  const response = await serveSnapshot(event, store, dataset + '/' + mode, false, batch);
+  const result = await readSnapshotCatalogData<T>(response);
+  if (batch && response.headers.get('X-Cache-Status') === 'STALE')
+    return { ...result, stale: true };
+  return result;
 }
 export function catalogHandler(dataset: CatalogDataset | 'strings') {
   return defineEventHandler(async (event) => {

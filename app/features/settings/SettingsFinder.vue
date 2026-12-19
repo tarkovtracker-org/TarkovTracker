@@ -34,7 +34,7 @@
   </UModal>
 </template>
 <script setup lang="ts">
-  import { useOptionalAppRaidPosition } from '@/shell/useAppRaidPosition';
+  import { useOptionalAppRaidPosition } from '@/features/maps/composables/useAppRaidPosition';
   const props = defineProps<{
     tabs: { value: string; label: string; icon: string }[];
   }>();

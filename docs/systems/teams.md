@@ -164,3 +164,10 @@ path.
   only with the Auth user; the table has RLS enabled and no client grants. Deployment prerequisites,
   postchecks, and forward-migration recovery are in the
   [durable cooldown rollout runbook](../runbook.md#durable-leave-and-kick-cooldown-rollout-1031).
+
+## Browser validation
+
+Use `SIGNED_IN_TEAMS=1 pnpm run test:signed-in` to opt in to disposable team Edge Functions.
+The two-account check covers an invite, join, live level update, offline catch-up without a
+reload, and leave. See [signed-in browser validation](progress-sync.md#signed-in-browser-validation)
+for local prerequisites and isolation.

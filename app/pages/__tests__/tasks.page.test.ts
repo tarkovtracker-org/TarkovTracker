@@ -384,7 +384,7 @@ vi.mock('@/features/maps/LeafletMap.vue', () => ({
   }),
 }));
 // Direct page mounts use the screenshot session; the real provider is exercised in useRaidPosition.test.ts.
-vi.mock('@/shell/useAppRaidPosition', async () => {
+vi.mock('@/features/maps/composables/useAppRaidPosition', async () => {
   const { useRaidPosition } = await import('@/features/maps/composables/useRaidPosition');
   return { useAppRaidPosition: useRaidPosition };
 });

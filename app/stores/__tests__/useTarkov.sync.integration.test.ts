@@ -725,6 +725,59 @@ describe('useTarkov sync integration', () => {
       db.close();
     }
   });
+  it.each(GAME_MODE_VALUES)(
+    'drops queued pre-reset edits but saves other modes and edits made during the reset pause: %s',
+    async (mode) => {
+      const actual = await vi.importActual<typeof import('@/composables/supabase/useSupabaseSync')>(
+        '@/composables/supabase/useSupabaseSync'
+      );
+      useSupabaseSyncMock.mockImplementation(
+        (options) =>
+          actual.useSupabaseSync(
+            options as Parameters<typeof actual.useSupabaseSync>[0]
+          ) as unknown as ReturnType<typeof useSupabaseSyncMock>
+      );
+      await initializeTarkovSync();
+      await flushPromises();
+      const store = useTarkovStore();
+      const controller = useSupabaseSyncMock.mock.results.at(-1)?.value as ReturnType<
+        typeof actual.useSupabaseSync
+      >;
+      const other = mode === 'pvp' ? 'pve' : 'pvp';
+      vi.useFakeTimers();
+      rpc.mockClear();
+      store[mode].level = 42;
+      store[other].level = 17;
+      await nextTick();
+      expect(controller.hasPendingChanges?.()).toBe(true);
+      const timestamp = new Date(Date.now() + 1000).toISOString();
+      getModeProgressCallback()!({
+        new: {
+          game_mode: mode,
+          season_number: getGameModeSeasonNumber(mode),
+          progress_data: { ...progressWithLevel(1), progressEpoch: 1 },
+          updated_at: timestamp,
+          progress_updated_at: timestamp,
+        },
+        old: null,
+      });
+      await nextTick();
+      expect(controller.isPaused.value).toBe(true);
+      expect(store[mode]).toMatchObject({ level: 1, progressEpoch: 1 });
+      store[mode].displayName = 'After reset';
+      await nextTick();
+      expect(rpc).not.toHaveBeenCalled();
+      // Let the listener resume and the queued save debounce expire without forcing a sync.
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(controller.isPaused.value).toBe(false);
+      expect(rpc).toHaveBeenCalledOnce();
+      expect(getLastSyncPayload().p_modes).toMatchObject({
+        [mode]: { level: 1, progressEpoch: 1, displayName: 'After reset' },
+        [other]: { level: 17 },
+      });
+      expect(controller.hasPendingChanges?.()).toBe(false);
+    }
+  );
   it('holds cloud startup when the authoritative repository is unavailable', async () => {
     const authority = await import('@/stores/tarkov/progressAuthority');
     const ready = vi.spyOn(authority, 'isProgressAuthorityReady').mockReturnValue(false);

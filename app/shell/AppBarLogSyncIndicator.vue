@@ -100,11 +100,11 @@
 </template>
 <script setup lang="ts">
   import { useMounted } from '@vueuse/core';
+  import AppBarMapAutoSwitchSection from '@/features/maps/AppBarMapAutoSwitchSection.vue';
+  import AppBarRaidPositionSection from '@/features/maps/AppBarRaidPositionSection.vue';
+  import { useOptionalAppRaidPosition } from '@/features/maps/composables/useAppRaidPosition';
   import EftFolderAccessHint from '@/features/settings/EftFolderAccessHint.vue';
   import AppBarLogsSection from '@/shell/AppBarLogsSection.vue';
-  import AppBarMapAutoSwitchSection from '@/shell/AppBarMapAutoSwitchSection.vue';
-  import AppBarRaidPositionSection from '@/shell/AppBarRaidPositionSection.vue';
-  import { useOptionalAppRaidPosition } from '@/shell/useAppRaidPosition';
   import {
     useEftLogLiveSyncStore,
     type EftLogLiveSyncStatus,
