@@ -512,6 +512,25 @@ describe('useSupabaseSync', () => {
       });
       return { store, sync, onSaveStatusChange };
     };
+    it('reports the first actual failure after reconciliation without scheduled retries', async () => {
+      const { useSupabaseSync } = await import('@/composables/supabase/useSupabaseSync');
+      const store = createMockStore({ count: 0 });
+      const sync = useSupabaseSync({
+        store,
+        table: 'user_progress',
+        reconcileBeforeRetry: vi.fn(),
+      });
+      store.$state.count = 1;
+      store.notifySubscriber();
+      sync.requireReconciliation!();
+      const reports = () =>
+        loggerMock.error.mock.calls.filter(([tag]) => tag === '[monitor] sync_failed');
+      expect(reports()).toEqual([]);
+      upsert.mockResolvedValue({ error: { message: 'boom' } });
+      await sync.retryNow();
+      expect(reports()).toEqual([['[monitor] sync_failed', { cause: 'unknown' }]]);
+      sync.cleanup();
+    });
     it('marks changes pending until the cloud acknowledges them', async () => {
       const { store, sync, onSaveStatusChange } = await createRetryingSync();
       store.$state.count = 1;
@@ -560,6 +579,9 @@ describe('useSupabaseSync', () => {
       await flushSync(5);
       await vi.advanceTimersByTimeAsync(RETRY_DELAYS[0] + RETRY_DELAYS[1]);
       expect(sync.saveStatus.value).toMatchObject({ state: 'failed', failure: 'unknown' });
+      expect(
+        loggerMock.error.mock.calls.filter(([tag]) => tag === '[monitor] sync_failed')
+      ).toEqual([['[monitor] sync_failed', { cause: 'unknown' }]]);
       upsert.mockResolvedValue({ error: null });
       await expect(sync.retryNow()).resolves.toBe(true);
       expect(upsert).toHaveBeenLastCalledWith({ count: 2, user_id: 'user-1' });

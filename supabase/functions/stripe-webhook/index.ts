@@ -1553,10 +1553,10 @@ async function respondToFailure(
     return jsonResponse({ error: 'Event outcome not recorded' }, 500, req);
   }
   if (err instanceof PermanentError) {
-    console.error(`[stripe-webhook] Permanent failure for ${event.type}:`, err.message);
+    console.error('[monitor] billing_failed:terminal');
     return jsonResponse({ received: true, error: 'permanent' }, 200, req);
   }
-  console.error(`[stripe-webhook] Transient failure for ${event.type}:`, err);
+  console.error('[monitor] billing_failed:retryable');
   return jsonResponse({ error: 'Processing failed' }, 500, req);
 }
 Deno.serve(async (req: Request) => {
