@@ -1,0 +1,79 @@
+name: Suggest an external resource
+description: Nominate a free tool, guide, or site for the TarkovTracker Resources page
+title: '[Resource]: '
+type: enhancement
+labels:
+  - 'area:resources'
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Propose a third-party resource for the [Resources page](https://tarkovtracker.org/resources).
+        It must be useful for free, without a paywall or intrusive ads. We prefer open source;
+        a free closed-source resource can be considered if it fills a clear need and is transparent.
+        TarkovTracker API integration is a plus, not a requirement.
+        Never paste API tokens, credentials, personal data, or private screenshots.
+  - type: input
+    id: resource-name
+    attributes:
+      label: Resource name
+    validations:
+      required: true
+  - type: input
+    id: resource-link
+    attributes:
+      label: Official website or repository
+      description: Link to the official HTTPS page, not a third-party download or affiliate link.
+      placeholder: 'https://'
+    validations:
+      required: true
+  - type: textarea
+    id: usefulness
+    attributes:
+      label: What does it help players do?
+      description: Describe the use case, supported platforms or game modes, and what sets it apart.
+    validations:
+      required: true
+  - type: textarea
+    id: source-license
+    attributes:
+      label: Source and license
+      description: Link to source and its license, or say it is closed source and why it is worth including.
+    validations:
+      required: true
+  - type: textarea
+    id: monetization
+    attributes:
+      label: Cost, ads, and account requirements
+      description: Disclose ads, paid tiers, donations, and sign-in requirements, or say none. What can players do for free?
+    validations:
+      required: true
+  - type: dropdown
+    id: tracker-api
+    attributes:
+      label: Does it integrate with the TarkovTracker API?
+      options:
+        - 'Yes'
+        - 'No'
+        - Not sure
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Integration, privacy, and download details
+      description: Link to relevant docs. If it uses our API, name the permissions and explain how it handles tokens. For downloads, link the official releases and build or verification instructions.
+  - type: input
+    id: affiliation
+    attributes:
+      label: Your relationship to the resource
+      description: For example, maintainer, contributor, or unaffiliated user.
+    validations:
+      required: true
+  - type: checkboxes
+    id: eligibility
+    attributes:
+      label: Before submitting
+      options:
+        - label: I checked for an existing listing or issue and read the eligibility summary above.
+          required: true

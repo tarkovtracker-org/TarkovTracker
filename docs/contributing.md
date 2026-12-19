@@ -7,6 +7,11 @@ The agent contract lives in [AGENTS.md](../AGENTS.md).
 Search existing issues, use the matching issue template, and request assignment before starting.
 Look for `good-first-issue`, consult [labels](../.github/LABELS.md) and the [project board](../.github/PROJECT_BOARD.md), or ask in [Discord](https://discord.gg/M8nBgA2sT6). See [support](../SUPPORT.md), [security reporting](../SECURITY.md), and the [code of conduct](../CODE_OF_CONDUCT.md) for the appropriate private channels.
 
+## Suggesting an external resource
+
+For third-party tools, guides, and references, see the
+[external resource submission policy](./external-resources.md) and use the dedicated issue form.
+
 ## Development setup
 
 ### Prerequisites
