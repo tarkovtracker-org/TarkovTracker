@@ -512,6 +512,12 @@
       "unsaved": "This tab had temporary progress in memory but no saved browser copy (usually after refresh/crash), so cloud progress was kept.",
       "guest": "This browser still had guest-mode progress from before sign-in, so your cloud progress was kept."
     },
+    "remote_reset": {
+      "retained_title": "Progress from before the reset was kept",
+      "retained_description": "A reset from another device replaced your previous {mode} progress. Find the copy on this device under {copies} in {backup}.",
+      "blocked_title": "Remote reset not applied",
+      "blocked_description": "The browser could not save a recovery copy of your {mode} progress. Your changes are still here. Keep this tab open while you resolve the storage issue."
+    },
     "progress_merged": {
       "title": "Cloud progress synced",
       "description": "Synced progress from another tab/device and merged {count} local differences."

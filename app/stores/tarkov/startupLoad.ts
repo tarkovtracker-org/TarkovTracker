@@ -55,7 +55,7 @@ import {
 import { STORAGE_KEYS } from '@/utils/storageKeys';
 import { mergeTaskAvailability, type ConfirmationMap } from '@/utils/taskAvailabilityConfirmation';
 import { parseUserScopedStorage } from '@/utils/userScopedStorage';
-import type { LocalIgnoredReason } from '@/composables/useToastI18n';
+import type { LocalIgnoredReason, UseToastI18nReturn } from '@/composables/useToastI18n';
 import type { StartupOwnershipGuard } from '@/stores/tarkov/startupOwnership';
 import type { SupabaseUser } from '@/types/supabase-plugin';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -83,6 +83,7 @@ export type StartupLoadContext = {
   preservedSnapshots: readonly (PersistedProgressSnapshot | null)[];
   selectPreservedSnapshot: (ledger?: TaskIdAliases | null) => PersistedProgressSnapshot | null;
   notifyLocalIgnored: (reason: LocalIgnoredReason) => void;
+  notifyRemoteResetRecovery: UseToastI18nReturn['showRemoteResetRecovery'];
   showLoadFailed: () => void;
   readTaskIdAliases: (
     needsAliases: () => boolean
@@ -469,16 +470,23 @@ const archiveModeCopy = (userId: string, local: UserState, mode: GameMode): bool
   logger.error('[TarkovStore] Could not retain progress displaced by a remote reset', { mode });
   return false;
 };
-/** Keep a copy of each local mode a newer remote reset replaced; false blocks the startup. */
+/** Keep a copy of each displaced mode before applying any part of the remote reset. */
 const archiveDisplacedProgress = (
-  userId: string,
+  ctx: StartupLoadContext,
   local: UserState,
   remote: UserState,
   resolved: UserState
-): boolean =>
-  GAME_MODE_VALUES.filter((mode) => wasDisplacedByRemote(mode, local, remote, resolved)).every(
-    (mode) => archiveModeCopy(userId, local, mode)
+): GameMode[] | null => {
+  const displaced = GAME_MODE_VALUES.filter((mode) =>
+    wasDisplacedByRemote(mode, local, remote, resolved)
   );
+  for (const mode of displaced) {
+    if (archiveModeCopy(ctx.userId, local, mode)) continue;
+    ctx.notifyRemoteResetRecovery(mode, 'blocked');
+    return null;
+  }
+  return displaced;
+};
 const localModeConfirmationEvidence = (local: LocalProgress, mode: GameMode): ConfirmationMap =>
   local.confirmationCandidates?.[mode] ?? local.state[mode].taskAvailability ?? {};
 const candidateClock = (confirmations: ConfirmationMap, taskId: string): number =>
@@ -546,6 +554,19 @@ const uploadReconciledProgress = async (
 };
 const remoteHadDeprecatedData = (remote: RemoteProgress): boolean =>
   hasDeprecatedTarkovDevProfileData(remote.modes.data);
+const applyStartupMerge = (
+  ctx: StartupLoadContext,
+  local: UserState,
+  remote: RemoteProgress,
+  resolved: UserState,
+  displaced: GameMode[]
+): void => {
+  ensureCurrent(ctx);
+  acknowledgeHistoricalReconciliation(ctx.userId);
+  acceptRemote(ctx, remote, local, resolved);
+  if (!deepEqual(resolved, local)) assignProgress(ctx.store, resolved);
+  for (const mode of displaced) ctx.notifyRemoteResetRecovery(mode, 'retained');
+};
 /** Merge this user's own local progress with remote; upload when the result differs. */
 const mergeWithRemote = async (
   ctx: StartupResolutionContext,
@@ -554,7 +575,8 @@ const mergeWithRemote = async (
 ): Promise<Resolution | null> => {
   const merged = resolveAgainstRemote(local, remote, ctx.taskIdAliases);
   const resolved = { ...merged, currentGameMode: getTrackingGameMode(merged.currentGameMode) };
-  if (!archiveDisplacedProgress(ctx.userId, local.state, remote.state, resolved)) return null;
+  const displaced = archiveDisplacedProgress(ctx, local.state, remote.state, resolved);
+  if (!displaced) return null;
   const evictions = startupEvictionPass(local, remote, resolved, ctx.taskIdAliases);
   let needsRemoteCleanup = remoteHadDeprecatedData(remote);
   if (deepEqual(resolved, remote.state) && !evictions) {
@@ -564,9 +586,7 @@ const mergeWithRemote = async (
     if (!(await uploadReconciledProgress(ctx, evictions, resolved))) return null;
     needsRemoteCleanup = false;
   }
-  acknowledgeHistoricalReconciliation(ctx.userId);
-  acceptRemote(ctx, remote, local.state, resolved);
-  if (!deepEqual(resolved, local.state)) assignProgress(ctx.store, resolved);
+  applyStartupMerge(ctx, local.state, remote, resolved, displaced);
   return { state: resolved, needsRemoteCleanup };
 };
 const adoptRemote = (ctx: StartupResolutionContext, remote: RemoteProgress): Resolution => {

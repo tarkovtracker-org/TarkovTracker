@@ -1125,6 +1125,7 @@ export async function initializeTarkovSync() {
       return snapshot;
     },
     notifyLocalIgnored: createLocalIgnoreNotifier(toastI18n),
+    notifyRemoteResetRecovery: toastI18n.showRemoteResetRecovery,
     showLoadFailed: () => toastI18n.showLoadFailed(),
     readTaskIdAliases: (needsAliases) =>
       metadata.taskIdAliases === undefined && needsAliases()

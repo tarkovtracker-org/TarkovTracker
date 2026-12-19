@@ -95,7 +95,10 @@ record fresh pre/post-release aggregate rejection windows and deployed RPC/app r
   fully denied storage can still run cloud-only when no local copy can be read.
 - Preserve pending or memory-only progress before a deliberate reset, including selected-mode
   resets and older Seasonal progress before sanitization. Signed-in clear verifies after
-  removal and reports failure when unconfirmed. Superseded copies never merge automatically.
+  removal and reports failure when unconfirmed. For a remote reset on startup or during live sync,
+  name the displaced mode and direct the player to Recovery copies only after retention and
+  application succeed. If retention fails, explain why the reset was held without overwriting the
+  local progress. Superseded copies never merge automatically.
   Settings permits export, discard or owner-confirmed restore with a fresh reset epoch, after
   retaining the target mode's current progress. Reject other-season restore and mutation while
   writes or import confirmation are blocked. Import a valid 16 MiB-or-smaller recovery file

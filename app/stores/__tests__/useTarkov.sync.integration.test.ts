@@ -78,6 +78,7 @@ const {
   showLoadFailed,
   showLocalIgnored,
   showProgressMerged,
+  showRemoteResetRecovery,
   select,
   single,
   supabaseContext,
@@ -131,6 +132,7 @@ const {
   const showLoadFailed = vi.fn();
   const showLocalIgnored = vi.fn();
   const showProgressMerged = vi.fn();
+  const showRemoteResetRecovery = vi.fn();
   const cleanupSync = vi.fn();
   const syncInitialState = vi.fn(async (): Promise<Record<string, unknown> | null> => ({}));
   const pauseSync = vi.fn();
@@ -368,6 +370,7 @@ const {
     showLoadFailed,
     showLocalIgnored,
     showProgressMerged,
+    showRemoteResetRecovery,
     select,
     single,
     supabaseContext,
@@ -396,6 +399,7 @@ vi.mock('@/composables/useToastI18n', () => ({
     showLoadFailed,
     showLocalIgnored,
     showProgressMerged,
+    showRemoteResetRecovery,
   }),
 }));
 vi.mock('@/stores/useMetadata', () => ({
@@ -5838,6 +5842,8 @@ describe('useTarkov sync integration', () => {
       ]);
       expect(useTarkovStore().pvp.progressEpoch).toBe(localEpoch + 1);
       expect(localStorage.getItem(recoveryKey('user-1'))).toBeNull();
+      expect(showRemoteResetRecovery).toHaveBeenCalledExactlyOnceWith('pvp', 'retained');
+      expect(rpc).not.toHaveBeenCalled();
     });
     it('retains displaced Seasonal progress with its active season before a remote reset', async () => {
       const localEpoch = 1;
@@ -5867,6 +5873,7 @@ describe('useTarkov sync integration', () => {
         }),
       ]);
       expect(useTarkovStore().seasonal.progressEpoch).toBe(localEpoch + 1);
+      expect(showRemoteResetRecovery).toHaveBeenCalledExactlyOnceWith('seasonal', 'retained');
     });
     it('keeps recovery-only progress and aborts reconciliation when reset archival fails', async () => {
       const raw = JSON.stringify({
@@ -5891,8 +5898,11 @@ describe('useTarkov sync integration', () => {
       expect(listSupersededProgressCopies('user-1')).toEqual([]);
       expect(useTarkovStore().pvp.progressEpoch).toBe(1);
       expect(useSupabaseSyncMock).not.toHaveBeenCalled();
+      expect(showRemoteResetRecovery).toHaveBeenCalledExactlyOnceWith('pvp', 'blocked');
+      expect(rpc).not.toHaveBeenCalled();
       setItem.mockRestore();
       await initializeTarkovSync();
+      expect(showRemoteResetRecovery).toHaveBeenLastCalledWith('pvp', 'retained');
       expect(listSupersededProgressCopies('user-1')).toEqual([
         expect.objectContaining({
           mode: 'pvp',
