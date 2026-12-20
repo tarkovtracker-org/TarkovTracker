@@ -1,5 +1,5 @@
 <template>
-  <ProfileBadgeIcon v-if="holiday" :label="holidayTitle">
+  <ProfileBadgeIcon v-if="holiday || founderHoliday" :label="holidayTitle">
     <img src="/img/christmas-2026.webp" width="48" height="48" alt="" />
   </ProfileBadgeIcon>
   <ProfileBadgeIcon v-if="badge" :key="badge" :label="label">
@@ -27,12 +27,19 @@
 <script setup lang="ts">
   import ProfileBadgeIcon from '@/features/profile/ProfileBadgeIcon.vue';
   import type { ProfileSupporterBadge } from '@/utils/profile';
-  const { badge, holiday } = defineProps<{
+  const { badge, holiday, founderHoliday } = defineProps<{
     holiday?: boolean;
+    founderHoliday?: boolean;
     badge: ProfileSupporterBadge | null;
   }>();
   const { t } = useI18n({ useScope: 'global' });
-  const holidayTitle = computed(() => t('page.profile.badge_christmas_2026'));
+  const holidayTitle = computed(() =>
+    t(
+      founderHoliday
+        ? 'page.profile.badge_christmas_founder_2026'
+        : 'page.profile.badge_christmas_2026'
+    )
+  );
   const current = computed(() => badge === 'active_subscriber');
   const label = computed(() =>
     current.value

@@ -155,6 +155,7 @@ export default defineNuxtConfig({
     stripePriceChad6month: (process.env.STRIPE_PRICE_CHAD_6MONTH ?? '').trim(),
     stripePriceChadYearly: (process.env.STRIPE_PRICE_CHAD_YEARLY ?? '').trim(),
     accountIpHashSecret: (process.env.NUXT_ACCOUNT_IP_HASH_SECRET ?? '').trim(),
+    profileChristmasFounderUserId: '',
     sharedProfileCacheTtlMs:
       Number(process.env.NUXT_SHARED_PROFILE_CACHE_TTL_MS || '15000') || 15000,
     sharedProfileRateLimitPerMinute:

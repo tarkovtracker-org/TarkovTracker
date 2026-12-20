@@ -696,6 +696,25 @@ describe('ProfileProgression storyline chapter toggle', () => {
     expect(await visible()).toBe(true);
     wrapper.unmount();
   });
+  it('shows the supplied Founder award with its own label on a shared profile', async () => {
+    routeState.params = { handle: 'rat_one', mode: 'pve' };
+    vi.stubGlobal('$fetch', sharedProfileFetch);
+    sharedProfileFetch.mockResolvedValueOnce({
+      data: createProgressData({ displayName: 'Rat One' }),
+      mode: 'pve',
+      supporterBadge: 'supporter',
+      founderChristmas2026: true,
+      visibility: 'public',
+    });
+    const wrapper = await createWrapper();
+    await flushPromises();
+    const founder = wrapper.get('button[aria-label="page.profile.badge_christmas_founder_2026"]');
+    expect(founder.find('img[src="/img/christmas-2026.webp"]').exists()).toBe(true);
+    expect(wrapper.find('button[aria-label="page.profile.badge_christmas_2026"]').exists()).toBe(
+      false
+    );
+    wrapper.unmount();
+  });
   it.each(['supporter', 'active_subscriber', undefined])(
     'renders only the supplied shared profile badge (%s)',
     async (supporterBadge) => {
