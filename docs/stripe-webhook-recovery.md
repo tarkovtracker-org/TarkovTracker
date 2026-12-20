@@ -88,6 +88,16 @@ This change does not promise transactional or exactly-once Discord delivery.
 Unhandled event types still complete without billing effects. Raw request text is verified before
 parsing or claiming. The existing secret and API version contract are unchanged.
 
+## Receipt monitoring
+
+The `operational-signals` cron job samples receipts every ten minutes. `retryable` counts
+receipts first received at least 15 minutes ago; `expired` counts processing leases past
+due (five minutes from receipt if missing). `terminal` covers the last hour, so the same
+receipt can appear in six snapshots. Do not sum snapshots or infer recovery from a terminal
+count aging out. `legacy_unknown` is excluded. The monitor neither claims nor retries events.
+Use the [production signals runbook](runbook.md#production-signals) for notification rules
+and reconcile affected receipts below before taking action.
+
 ## Recovery
 
 For a failed delivery, start with [receipt reconciliation](#receipt-reconciliation).
