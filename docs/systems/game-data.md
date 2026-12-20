@@ -163,8 +163,8 @@ Game data passes through four layers; each consumer should state which one it re
   endpoints.
 - **Application-derived** — fields TarkovTracker computes after loading, not served by upstream.
   Task `alternatives` is one: upstream removed the field, and
-  `app/composables/useGraphBuilder.ts` derives it from completion-triggered `failConditions`
-  (`app/composables/__tests__/useGraphBuilder.test.ts`). The API gateway reads tasks without this
+  `app/utils/graphBuilder.ts` derives it from completion-triggered `failConditions`
+  (`app/utils/__tests__/graphBuilder.test.ts`). The API gateway reads tasks without this
   derivation. See the [roadmap](../roadmap.md#data-and-progress) for the remaining cutover.
 
 The `/api/tarkov/*` routes serve the app's game catalogs. The public progress API

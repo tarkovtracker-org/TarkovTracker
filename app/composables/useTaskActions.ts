@@ -1,5 +1,4 @@
 import { useProductAnalytics } from '@/composables/useProductAnalytics';
-import { hasStoryUnlockProgress, type TaskBlocker } from '@/stores/taskAvailability';
 import { useMetadataStore } from '@/stores/useMetadata';
 import { usePreferencesStore } from '@/stores/usePreferences';
 import { useProgressStore } from '@/stores/useProgress';
@@ -7,6 +6,7 @@ import { useTarkovStore } from '@/stores/useTarkov';
 import { strictAcceptancePredecessor } from '@/utils/shiftingBalanceAcceptance';
 import { effectiveStoryProgress, storyCatalogForMode } from '@/utils/storyline/objectives';
 import { hasUnconfirmableStatusClock } from '@/utils/taskAvailabilityConfirmation';
+import { hasStoryUnlockProgress, type TaskBlocker } from '@/utils/tasks/availability';
 import {
   applyTaskAvailabilityRequirements,
   canApplyTaskAvailabilityRequirements,

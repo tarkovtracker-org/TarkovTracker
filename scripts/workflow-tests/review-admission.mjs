@@ -90,6 +90,48 @@ function fixture() {
     [queueRulesRoute]: queueRules(),
   };
 }
+test('Codex requires one authenticated clean exact-head summary', () => {
+  const f = fixture();
+  f.reviews = [];
+  const summary = (change = {}) => {
+    const state = {
+      commit_sha: head,
+      has_any_findings: false,
+      has_unresolved_findings: false,
+      status: 'completed',
+      ...change,
+    };
+    return `<!-- codex-pull-request-review-summary -->\n<!-- codex-review-state:v1 ${JSON.stringify({ code_review: state })} -->`;
+  };
+  const comment = {
+    id: 42,
+    node_id: 'node',
+    user: { id: 199175422, type: 'Bot', login: 'chatgpt-codex-connector[bot]' },
+    lastEditedAt: null,
+    editor: null,
+    body: summary(),
+  };
+  f.comments = [comment];
+  assert.equal(admissionDecision(f).review.provider, 'Codex');
+  for (const change of [
+    { commit_sha: base },
+    { status: 'running' },
+    { has_any_findings: true },
+    { has_unresolved_findings: null },
+  ]) {
+    f.comments = [{ ...comment, body: summary(change) }];
+    assert.throws(() => admissionDecision(f), /independent review/);
+  }
+  for (const comments of [
+    [comment, comment],
+    [{ ...comment, user: { ...comment.user, id: 1 } }],
+    [{ ...comment, editor: { __typename: 'User' } }],
+    [{ ...comment, body: summary() + summary() }],
+  ]) {
+    f.comments = comments;
+    assert.throws(() => admissionDecision(f), /independent review/);
+  }
+});
 function human(state = 'APPROVED', change = {}) {
   return {
     id: 20,

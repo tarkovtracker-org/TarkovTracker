@@ -60,6 +60,13 @@ describe('warm gzip catalog responses', () => {
     ['items', 'regular'],
     ['tasks-objectives', 'regular'],
     ['tasks-core', 'regular'],
+    ['hideout', 'regular'],
+    ['tasks-rewards', 'regular'],
+    ['editions', 'regular'],
+    ['prestige', 'regular'],
+    ['map-spawns', 'regular'],
+    ['bootstrap', 'regular'],
+    ['achievements', 'regular'],
   ] as const)(
     'reuses the verified gzip body and strips the internal marker for %s',
     async (dataset, variant) => {

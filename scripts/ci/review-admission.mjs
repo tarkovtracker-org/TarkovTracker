@@ -14,7 +14,11 @@ import {
   trustedActors,
 } from './review-admission-api.mjs';
 import { readAdmissionArchive } from './review-admission-binding.mjs';
-import { codeRabbitCommentEvent, readCodeRabbitComments } from './review-admission-coderabbit.mjs';
+import {
+  codeRabbitCommentEvent,
+  codexCommentEvent,
+  readCodeRabbitComments,
+} from './review-admission-coderabbit.mjs';
 import { crowdinEligibility } from './review-admission-crowdin.mjs';
 import { dependencyEligibility } from './review-admission-dependencies.mjs';
 import { requireQueueIssuer, requireReceiptIssuer } from './review-admission-issuer.mjs';
@@ -505,7 +509,11 @@ function approvalComment(payload) {
   return [payload.comment?.body, payload.changes?.body?.from].some(approvalCommandPrefix);
 }
 export function relevantComment(payload) {
-  return [approvalComment(payload), codeRabbitCommentEvent(payload)].some(Boolean);
+  return [
+    approvalComment(payload),
+    codeRabbitCommentEvent(payload),
+    codexCommentEvent(payload),
+  ].some(Boolean);
 }
 function relevantPrComment(payload) {
   return Boolean(payload.issue?.pull_request) && relevantComment(payload);

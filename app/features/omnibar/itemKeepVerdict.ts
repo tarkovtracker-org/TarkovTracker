@@ -1,4 +1,4 @@
-import { getNeededItemId, neededCountOf } from '@/features/neededitems/neededItemFilters';
+import { getNeededItemId, neededCountOf } from '@/utils/neededItems/filters';
 import type { NeededItemTaskObjective, NeededItemHideoutModule } from '@/types/tarkov';
 export type ItemNeed = NeededItemTaskObjective | NeededItemHideoutModule;
 export interface ItemDemand {

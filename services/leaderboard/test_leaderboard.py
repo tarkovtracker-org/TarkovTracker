@@ -117,6 +117,58 @@ class SyncCycleTests(unittest.TestCase):
 
 
 class LeaderboardTests(unittest.TestCase):
+    def test_freshness_ranks_before_limit_and_preserves_all_time(self):
+        now = 2_000_000_000_000
+        for player_id, days, kills in [(1, 31, 9000), (2, 30, 30), (3, 1, 20),
+                                       (4, 91, 10000), (5, 181, 11000), (6, 366, 12000)]:
+            updated = now - days * lb.DAY_MS
+            self.db.execute(
+                "INSERT OR REPLACE INTO players (mode,id,indexed_at,source_at) VALUES ('pvp',?,?,?)",
+                (player_id, now, updated),
+            )
+            self.db.execute(
+                "INSERT INTO stats (mode,id,side,raids,kills) VALUES ('pvp',?,'pmc',100,?)",
+                (player_id, kills),
+            )
+        with patch.object(lb, "TOP", 2):
+            boards, _ = lb.build_snapshot(self.db, now)
+
+        def ranked(path):
+            return [(row["id"], row["rank"]) for row in boards[path]]
+
+        self.assertEqual(ranked("pvp/pmc/kills"), [(6, 1), (5, 2)])
+        self.assertEqual(ranked("fresh/30d/pvp/pmc/kills"), [(2, 1), (3, 2)])
+        self.assertEqual(ranked("fresh/30d/pvp/pmc/kills/asc"), [(3, 1), (2, 2)])
+        self.assertEqual(ranked("fresh/3mo/pvp/pmc/kills"), [(1, 1), (2, 2)])
+        self.assertEqual(ranked("fresh/6mo/pvp/pmc/kills"), [(4, 1), (1, 2)])
+        self.assertEqual(ranked("fresh/1y/pvp/pmc/kills"), [(5, 1), (4, 2)])
+
+    def test_outlier_counters_are_excluded_without_removing_the_account(self):
+        self.db.execute("INSERT OR REPLACE INTO players (mode,id,indexed_at,source_at) VALUES ('pvp',1,10,10)")
+        self.db.executemany(
+            "INSERT INTO stats (mode,id,side,raids,kills,pmc_kills,deaths) VALUES ('pvp',1,?,?,?,?,1)",
+            [("pmc", 1, 2_147_483_650, 0), ("scav", 9_593, 72_865, 0)],
+        )
+        self.assertEqual(list(lb.leaderboard_rows(self.db, "pvp", "pmc", "kills")), [])
+        self.assertEqual(list(lb.leaderboard_rows(self.db, "pvp", "total", "kd")), [])
+        self.assertEqual(len(list(lb.leaderboard_rows(self.db, "pvp", "scav", "kills"))), 1)
+        self.assertEqual(self.db.execute("SELECT count(*) FROM stats").fetchone(), (2,))
+
+    def test_snapshot_manifest_keeps_existing_paths_and_publishes_recent_pages(self):
+        now = 2_000_000_000_000
+        self.db.execute(
+            "INSERT OR REPLACE INTO players (mode,id,indexed_at,source_at) VALUES ('pvp',1,?,?)", (now, now)
+        )
+        self.db.execute("INSERT INTO stats (mode,id,side,raids,kills) VALUES ('pvp',1,'pmc',1,2)")
+        with tempfile.TemporaryDirectory() as tmp, patch.object(lb.time, "time", return_value=now / 1000):
+            root = Path(tmp)
+            lb.publish_snapshot(self.db, root)
+            manifest = json.loads((root / "manifest.json").read_bytes())
+            for key in ("pvp/pmc/kills", "fresh/30d/pvp/pmc/kills"):
+                self.assertEqual(manifest["pages"][key], 1)
+                page = root / "snapshots" / manifest["version"] / key / "1.json"
+                self.assertEqual(json.loads(page.read_bytes())[0]["id"], 1)
+
     def setUp(self):
         self.db = sqlite3.connect(":memory:")
         self.addCleanup(self.db.close)
@@ -187,7 +239,7 @@ class LeaderboardTests(unittest.TestCase):
             "INSERT INTO players (mode, id, indexed_at) VALUES ('pvp', ?, 10)",
             [(2,), (3,), (4,), (5,)],
         )
-        self.db.executemany("INSERT INTO stats (mode, id, side, kills) VALUES ('pvp', ?, 'scav', ?)",
+        self.db.executemany("INSERT INTO stats (mode, id, side, raids, kills) VALUES ('pvp', ?, 'scav', 1, ?)",
                             [(1, 10), (2, 20), (3, 20), (4, 30), (5, 40)])
         with tempfile.TemporaryDirectory() as output, patch.multiple(lb, TOP=3, PAGE_SIZE=2):
             directory = Path(output)

@@ -1,92 +1,56 @@
 {
-  "$schema": "https://raw.githubusercontent.com/fallow-rs/fallow/main/schema.json",
-  "autoImports": true,
+  "$schema": "./node_modules/fallow/schema.json",
   "entry": [
     "scripts/ops/prod-db.mjs",
-    "scripts/checks/legacy-api-pages.mjs",
     "scripts/checks/legacy-api-pages-worker.mjs",
     "app/server/pages-entry.ts",
     "public/sw.js",
-    "scripts/precompute/__tests__/*.test.ts",
-    "supabase/functions/**/*.test.ts",
-    "tests/**/*.test.ts",
-    "eslint.config.mjs",
     "app/i18n.config.ts",
     "app/server/api/**/*.ts",
     "app/server/routes/**/*.ts",
     "app/server/middleware/**/*.ts",
-    "app/**/*.test.ts",
     "scripts/**/*.test.mjs",
     "scripts/workflow-tests/**/*.mjs",
     "scripts/codex-review/codex-review.mjs",
     "scripts/codex-review/*-tests.mjs",
     "scripts/ci/workflow-metrics.mjs",
-    "scripts/ci/check-ci-result.mjs",
-    "scripts/ci/actionlint-queue.mjs",
     "scripts/ci/render-merge-queue-ruleset.mjs",
-    "scripts/ci/review-admission.mjs",
-    "scripts/ci/review-admission-cli.mjs",
     "scripts/release/release-promotion-recovery.mjs",
     "scripts/release/release-promotion-queue.mjs",
-    "scripts/preview/build-profile.mjs",
-    "scripts/preview/write-manifest.mjs",
-    "scripts/preview/verify-deployment.mjs",
     "scripts/preview/controller.mjs",
-    "scripts/preview/smoke/playwright.config.mjs",
     "scripts/preview/smoke/*.smoke.mjs",
-    "scripts/production/playwright.config.mjs",
     "scripts/production/*.spec.mjs",
     "scripts/signed-in/playwright.config.mjs",
     "scripts/signed-in/*.signed-in.mjs",
     "app/server/plugins/**/*.ts",
-    "scripts/checks/precomputed-response-benchmark.mjs",
     "scripts/checks/precomputed-response-worker.ts"
   ],
   "ignoreDependencies": [
-    "@iconify-json/heroicons",
-    "@iconify-json/lucide",
     "@nuxt/image",
     "@nuxtjs/i18n",
     "@nuxtjs/sitemap",
-    "@pinia/nuxt",
     "@nuxt/eslint",
     "vue-tsc"
   ],
-  "ignoreUnresolvedImports": [
-    "@/data/maps.json",
-    "./.nuxt/eslint.config.mjs",
-    "nitropack/presets/cloudflare/runtime/cloudflare-pages"
-  ],
+  "ignoreUnresolvedImports": ["nitropack/presets/cloudflare/runtime/cloudflare-pages"],
   "rules": {
     "circular-dependency": "warn"
   },
   "duplicates": {
-    "mode": "mild",
     "minTokens": 80,
     "minLines": 8,
-    "minOccurrences": 2,
-    "skipLocal": true,
-    "ignoreImports": true
+    "skipLocal": true
   },
   "overrides": [
     {
-      "files": ["**/__tests__/**", "**/*.test.ts"],
+      "files": ["**/__tests__/**"],
       "rules": {
         "unprovided-injects": "off"
-      }
-    },
-    {
-      "files": ["app/features/neededitems/NeededItemsFilterBar.vue"],
-      "rules": {
-        "unused-component-emits": "off"
       }
     }
   ],
   "health": {
     "ignore": ["**/*.test.ts", "**/__tests__/**", "**/*.spec.ts", ".nuxt/**"]
-  },
-  "audit": {
-    "gate": "new-only"
   },
   "boundaries": {
     "zones": [
@@ -115,10 +79,6 @@
         "patterns": ["app/features/**"]
       },
       {
-        "name": "shell",
-        "patterns": ["app/shell/**"]
-      },
-      {
         "name": "pages",
         "patterns": ["app/pages/**"]
       },
@@ -129,6 +89,14 @@
       {
         "name": "server",
         "patterns": ["app/server/**"]
+      },
+      {
+        "name": "workers",
+        "patterns": ["app/workers/**"]
+      },
+      {
+        "name": "shell",
+        "patterns": ["app/**"]
       }
     ],
     "rules": [
@@ -139,7 +107,7 @@
       },
       {
         "from": "utils",
-        "allow": ["types", "stores", "composables"]
+        "allow": ["types", "stores", "composables", "workers"]
       },
       {
         "from": "stores",
@@ -195,6 +163,14 @@
           "shell",
           "pages"
         ]
+      },
+      {
+        "from": "workers",
+        "allow": ["types", "utils"]
+      },
+      {
+        "from": "server",
+        "allow": ["types", "utils"]
       }
     ]
   }

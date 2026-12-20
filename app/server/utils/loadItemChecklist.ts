@@ -1,6 +1,6 @@
-import { useGraphBuilder } from '@/composables/useGraphBuilder';
-import { neededCountOf } from '@/features/neededitems/neededItemFilters';
 import { isCurrencyItemId } from '@/utils/constants';
+import { createGraphBuilder } from '@/utils/graphBuilder';
+import { neededCountOf } from '@/utils/neededItems/filters';
 import { inferNewBeginningPrestigeLevel } from '@/utils/prestige';
 import { normalizeTaskObjectives } from '@/utils/taskNormalization';
 import type {
@@ -73,7 +73,9 @@ function taskChecklist(
   objectives: TarkovTaskObjectivesQueryResult,
   itemName: ItemName
 ): Group[] {
-  const needs = useGraphBuilder().processTaskRelationships(objectives.tasks).tempNeededObjectives;
+  const needs = createGraphBuilder().processTaskRelationships(
+    objectives.tasks
+  ).tempNeededObjectives;
   const byTask = Map.groupBy(needs, (need) => need.taskId);
   const details = new Map(
     objectives.tasks.map((task) => [
@@ -98,7 +100,7 @@ function hideoutChecklist(hideout: TarkovHideoutQueryResult, itemName: ItemName)
   const stationNames = new Map(
     hideout.hideoutStations.map((station) => [station.id, station.name])
   );
-  const needs = useGraphBuilder().processHideoutData(
+  const needs = createGraphBuilder().processHideoutData(
     hideout.hideoutStations
   ).neededItemHideoutModules;
   const byLevel = Map.groupBy(needs, (need) => need.hideoutModule.id);

@@ -1,5 +1,7 @@
 <template>
-  <div class="grid grid-cols-1 items-end gap-3 sm:flex sm:flex-wrap">
+  <div
+    class="bg-surface-900 border-line grid grid-cols-1 items-end gap-3 rounded-lg border p-3 sm:flex sm:flex-wrap"
+  >
     <div class="flex min-w-0 flex-col gap-1.5">
       <span :id="modeLabelId" :class="[FIELD_LABEL_CLASS, 'sr-only sm:not-sr-only']">
         {{ t('page.leaderboards.mode') }}
@@ -63,6 +65,20 @@
       <USelect v-model="metric" :items="metricItems" class="w-full" size="sm" />
     </UFormField>
     <UFormField
+      v-if="freshnessOptions.length > 1"
+      :label="t('page.leaderboards.profile_updated')"
+      class="min-w-0 sm:w-36"
+      :ui="{ label: FIELD_LABEL_CLASS }"
+    >
+      <USelect
+        v-model="freshness"
+        :items="freshnessItems"
+        class="w-full"
+        size="sm"
+        data-testid="leaderboard-freshness"
+      />
+    </UFormField>
+    <UFormField
       :label="t('page.leaderboards.search')"
       class="min-w-0 sm:ml-auto sm:w-64"
       :ui="{ label: FIELD_LABEL_CLASS }"
@@ -94,12 +110,14 @@
 <script setup lang="ts">
   import {
     LEADERBOARD_SIDES,
+    type LeaderboardFreshness,
     type LeaderboardMetric,
     type LeaderboardSide,
   } from '@/features/leaderboards/boards';
   import { GAME_MODE_VALUES, type GameMode } from '@/utils/constants';
   const props = defineProps<{
     metrics: LeaderboardMetric[];
+    freshnessOptions: LeaderboardFreshness[];
     /** The combined scope stays visible but inert until the manifest publishes it. */
     totalAvailable: boolean;
   }>();
@@ -107,6 +125,7 @@
   const side = defineModel<LeaderboardSide>('side', { required: true });
   const metric = defineModel<LeaderboardMetric>('metric', { required: true });
   const query = defineModel<string>('query', { required: true });
+  const freshness = defineModel<LeaderboardFreshness>('freshness', { required: true });
   const { t } = useI18n({ useScope: 'global' });
   const FIELD_LABEL_CLASS = 'text-muted text-xs font-medium';
   const modeLabelId = useId();
@@ -123,6 +142,12 @@
       value,
       active: side.value === value,
       disabled: value === 'total' && !props.totalAvailable,
+    }))
+  );
+  const freshnessItems = computed(() =>
+    props.freshnessOptions.map((value) => ({
+      value,
+      label: t(`page.leaderboards.freshness_options.range_${value}`),
     }))
   );
   const metricItems = computed(() =>
