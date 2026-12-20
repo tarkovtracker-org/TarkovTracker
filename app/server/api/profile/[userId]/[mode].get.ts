@@ -32,6 +32,10 @@ import {
   type SharedCacheHandle,
 } from '@/server/utils/sharedEdgeStore';
 import {
+  loadSharedProfileAppearance,
+  projectSharedProfileAppearance,
+} from '@/server/utils/sharedProfileAppearance';
+import {
   loadOtherPublicProfileModes,
   loadSharedProfileModeVisibility,
   resolveDefaultSharedMode,
@@ -570,16 +574,18 @@ type CachedProfileVerification = {
 const verifyCachedProfile = async (
   cached: SharedProfilePayload,
   verification: CachedProfileVerification
-): Promise<SharedProfilePayload> => {
-  const needsPreferences =
-    verification.isHandle || (cached.visibility === 'public' && Boolean(cached.data?.displayName));
+) => {
+  const needsPreferences = verification.isHandle || cached.visibility === 'public';
   const [profilePublic, preferences] = await Promise.all([
     verification.loadVisibility(),
     needsPreferences
       ? readCachedPreferencesState(verification.loadPreferences, verification.userId)
       : UNLOADED_PREFERENCES,
   ]);
-  return resolveVerifiedProfile(cached, profilePublic, preferences, verification.isHandle);
+  return {
+    payload: resolveVerifiedProfile(cached, profilePublic, preferences, verification.isHandle),
+    preferences,
+  };
 };
 // Short links must never expose the account id, even when the cached payload carries it.
 const toProfileResponse = (payload: SharedProfilePayload, isHandle: boolean) =>
@@ -651,6 +657,13 @@ export default defineEventHandler(async (event) => {
           userId === profileChristmasFounderUserId
         )
       : null;
+  const loadAppearance = async ({ available, row }: CachedPreferencesState) => {
+    if (visibility !== 'public' || !available || row?.streamer_mode !== false) return {};
+    return projectSharedProfileAppearance(
+      await loadSharedProfileAppearance(restFetch, userId),
+      mode
+    );
+  };
   const isHandle = Boolean(handle);
   // Progress is cached per visibility, never per viewer, so shared links fan out to one read.
   const sharedProfileCacheKey = `${userId}:${mode}:${seasonNumber}:${visibility}`;
@@ -671,7 +684,11 @@ export default defineEventHandler(async (event) => {
       loadPublicModes(),
     ]);
     return withSharedProfileSupporterBadge(
-      { ...toProfileResponse(verified, isHandle), ...modeOptions },
+      {
+        ...toProfileResponse(verified.payload, isHandle),
+        ...modeOptions,
+        ...(await loadAppearance(verified.preferences)),
+      },
       badge
     );
   }
@@ -691,12 +708,13 @@ export default defineEventHandler(async (event) => {
     isOwner,
     isHandle,
   });
-  const [data, badge, modeOptions] = await Promise.all([
+  const [data, badge, modeOptions, appearance] = await Promise.all([
     projectSharedProfile(recordedProgress, mode).then((progress) =>
       enrichProgressTaskFailures(progress, mode)
     ),
     loadSupporterBadge(),
     loadPublicModes(),
+    loadAppearance({ available: preferencesAvailable, row: preferencesRow }),
   ]);
   const payload: SharedProfilePayload = {
     data,
@@ -715,7 +733,7 @@ export default defineEventHandler(async (event) => {
     );
   }
   return withSharedProfileSupporterBadge(
-    { ...toProfileResponse(payload, isHandle), ...modeOptions },
+    { ...toProfileResponse(payload, isHandle), ...modeOptions, ...appearance },
     badge
   );
 });

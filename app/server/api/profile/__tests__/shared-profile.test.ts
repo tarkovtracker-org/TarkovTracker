@@ -79,6 +79,7 @@ const VIEWER_IDS: Record<string, string> = {
   'Bearer viewer-two': '33333333-3333-4333-8333-333333333333',
 };
 type CachedProfileState = {
+  appearance?: Record<string, unknown>;
   defaultMode: string;
   handleLookups: number;
   handleUserId: string;
@@ -123,6 +124,9 @@ const createCachedProfileFetch =
     }
     if (url.includes('/rest/v1/user_progress?')) return progressResponse();
     if (url.includes('/rest/v1/user_preferences?')) return preferencesResponse(state.streamerMode);
+    if (url.includes('/rest/v1/user_profile_appearance?')) {
+      return { ok: true, json: async () => (state.appearance ? [state.appearance] : []) };
+    }
     if (url.includes('/shared_profile_supporter_badges?')) {
       return { ok: true, json: async () => [] };
     }
@@ -220,6 +224,51 @@ describe('Shared Profile API', () => {
     const { default: handler } = await import('@/server/api/profile/[userId]/[mode].get');
     await expect(handler(mockEvent as H3Event)).rejects.toThrow('Invalid profile id');
     expect(mockOverlay).not.toHaveBeenCalled();
+  });
+  it('publishes only the selected appearance and revokes it on a cached profile', async () => {
+    await withSharedProfileCache(async () => {
+      const state = createCachedProfileState({
+        appearance: {
+          appearance: { accent: 'labs', bio: 'Test profile', tags: ['sherpa'], private: 'hidden' },
+          tarkov_uid: 1234,
+          raw_prefs: 'private',
+        },
+      });
+      vi.stubGlobal('fetch', createCachedProfileFetch(state));
+      requestShortLink('pvp');
+      const { default: handler } = await import('@/server/api/profile/[userId]/[mode].get');
+      const event = mockEvent as H3Event;
+      const profile = await handler(event);
+      expect(profile).toMatchObject({
+        appearance: { accent: 'labs', bio: 'Test profile', tags: ['sherpa'] },
+        tarkovDevProfileUrl: 'https://tarkov.dev/players/regular/1234',
+      });
+      expect(profile).not.toHaveProperty('appearance.private');
+      expect(profile).not.toHaveProperty('raw_prefs');
+      expect(profile).not.toHaveProperty('userId');
+      state.appearance = undefined;
+      expect(await handler(event)).not.toHaveProperty('appearance');
+      expect(state.profileReads).toBe(1);
+    });
+  });
+  it('suppresses published appearance for anonymous ID links in Streamer Mode', async () => {
+    await withSharedProfileCache(async () => {
+      const state = createCachedProfileState({
+        appearance: { appearance: { bio: 'Test profile' }, tarkov_uid: 1234 },
+      });
+      vi.stubGlobal('fetch', createCachedProfileFetch(state));
+      mockGetRouterParam.mockImplementation((_, key: string) =>
+        key === 'userId' ? PROFILE_ID : 'pvp'
+      );
+      const { default: handler } = await import('@/server/api/profile/[userId]/[mode].get');
+      const event = mockEvent as H3Event;
+      expect(await handler(event)).toHaveProperty('appearance');
+      state.streamerMode = true;
+      const profile = await handler(event);
+      expect(profile).not.toHaveProperty('appearance');
+      expect(profile).not.toHaveProperty('tarkovDevProfileUrl');
+      expect(state.profileReads).toBe(1);
+    });
   });
   it.each(['supporter', 'active_subscriber'])('only exposes the %s badge label', async (badge) => {
     mockFetch
@@ -711,6 +760,7 @@ describe('Shared Profile API', () => {
             { game_mode: 'seasonal', season_number: 1 },
           ],
         })
+        .mockResolvedValueOnce({ ok: true, json: async () => [] })
         .mockResolvedValueOnce({ ok: true, json: async () => active });
       const { default: handler } = await import('@/server/api/profile/[userId]/[mode].get');
       const result = await handler(mockEvent as H3Event);
@@ -793,7 +843,7 @@ describe('Shared Profile API', () => {
     const restCalls = mockFetch.mock.calls
       .map(([url]) => new URL(String(url)))
       .filter((url) => url.pathname.includes('/rest/v1/'));
-    expect(restCalls).toHaveLength(4);
+    expect(restCalls).toHaveLength(5);
     expect(
       restCalls.find((url) => url.pathname.endsWith('/user_progress'))?.searchParams.get('select')
     ).toBe('user_id,game_edition');
@@ -821,7 +871,7 @@ describe('Shared Profile API', () => {
       .mockResolvedValueOnce({ ok: true, json: async () => [{ pvp_data: { level: 39 } }] });
     const { default: handler } = await import('@/server/api/profile/[userId]/[mode].get');
     expect(await handler(mockEvent as H3Event)).toMatchObject({ data: {}, gameEdition: 3 });
-    expect(mockFetch).toHaveBeenCalledTimes(4);
+    expect(mockFetch).toHaveBeenCalledTimes(5);
     expect(String(mockFetch.mock.calls[3]?.[0])).toContain('/shared_profile_supporter_badges?');
   });
   it('loads Seasonal profiles from the active season row', async () => {
@@ -913,6 +963,7 @@ describe('Shared Profile API', () => {
         })
       )
       .mockResolvedValueOnce(preferencesResponse())
+      .mockResolvedValueOnce({ ok: true, json: async () => [] })
       .mockResolvedValueOnce({ ok: true, json: async () => [] })
       .mockResolvedValueOnce(
         new Response(

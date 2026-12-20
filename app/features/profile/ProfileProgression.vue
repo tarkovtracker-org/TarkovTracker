@@ -125,6 +125,16 @@
         :model-value="customization"
         :earned-achievements="earnedAchievements"
         :is-preview-test-account="isPreviewAccount"
+        :publication-enabled="Boolean(publicationOwner)"
+        :can-publish="canPublishAppearance"
+        :publication-state="publicationState"
+        :appearance-published="Boolean(publishedAppearance)"
+        :public-preview-url="publicAppearancePreviewUrl"
+        :can-share-tarkov-link="Boolean(ownTarkovDevProfileUrl)"
+        :share-tarkov-link="shareTarkovLink"
+        @update:share-tarkov-link="shareTarkovLink = $event"
+        @publish="publishCurrentAppearance"
+        @unpublish="unpublishAppearance"
         @update="updateCustomization"
         @reset="resetCustomization"
         @reset-preview-progress="resetPreviewSampleProgress"
@@ -147,6 +157,7 @@
   import { computeCriticalPathFloor } from '@/features/profile/kappaProjectionHelpers';
   import {
     DEFAULT_PROFILE_CUSTOMIZATION,
+    sanitizeProfileCustomization,
     useProfileCustomization,
   } from '@/features/profile/profileCustomization';
   import ProfileCustomizeDrawer from '@/features/profile/ProfileCustomizeDrawer.vue';
@@ -186,6 +197,7 @@
   import { PROFILE_TAB_PANELS } from '@/features/profile/profileTypes';
   import { useAchievements } from '@/features/profile/useAchievements';
   import { useProfileTaskMetadata } from '@/features/profile/useProfileTaskMetadata';
+  import { usePublishedProfileAppearance } from '@/features/profile/usePublishedProfileAppearance';
   import { useMetadataStore } from '@/stores/useMetadata';
   import { usePreferencesStore } from '@/stores/usePreferences';
   import { useProgressStore } from '@/stores/useProgress';
@@ -262,6 +274,8 @@
     gameEdition: number | null;
     mode: GameMode;
     profilePublic?: boolean;
+    appearance?: unknown;
+    tarkovDevProfileUrl?: string;
     publicModes?: GameMode[];
     supporterBadge?: unknown;
     christmas2026?: boolean;
@@ -439,6 +453,8 @@
     canSwitchOwnedProfile.value ||
     (sharedPublicModes.value?.includes(mode) ?? !sharedProfileLoading.value);
   const sharedProfileError = ref<string | null>(null);
+  const sharedAppearance = shallowRef(DEFAULT_PROFILE_CUSTOMIZATION);
+  const sharedTarkovDevProfileUrl = ref<string>();
   const sharedProfileEdition = ref<number | null>(null);
   const sharedProfileData = ref<UserProgressData | null>(null);
   const sharedSupporterBadge = ref<SupporterBadge | null>(null);
@@ -471,6 +487,8 @@
     sharedSupporterBadge.value = null;
     sharedHoliday.value = false;
     sharedFounderHoliday.value = false;
+    sharedAppearance.value = DEFAULT_PROFILE_CUSTOMIZATION;
+    sharedTarkovDevProfileUrl.value = undefined;
     sharedProfileEdition.value = null;
   };
   const startSharedProfileRequest = () => {
@@ -487,6 +505,8 @@
     sharedSupporterBadge.value = normalizeProfileSupporterBadge(response.supporterBadge);
     sharedHoliday.value = response.christmas2026 === true;
     sharedFounderHoliday.value = response.founderChristmas2026 === true;
+    sharedAppearance.value = sanitizeProfileCustomization(response.appearance);
+    sharedTarkovDevProfileUrl.value = response.tarkovDevProfileUrl;
     sharedProfilePublic.value = response.visibility === 'public' || response.profilePublic === true;
     if (mode === 'default') selectedMode.value = response.mode;
     sharedProfileEdition.value =
@@ -511,7 +531,7 @@
       if (!local) throw { statusCode: 404 };
       return local;
     }
-    const authHeader = await getAuthHeader(userId);
+    const authHeader = route.query.publicPreview === '1' ? undefined : await getAuthHeader(userId);
     return await $fetch<SharedProfileResponse>(`/api/profile/${userId}/${mode}`, {
       headers: {
         [SHARED_PROFILE_MODES_HEADER]: '1',
@@ -717,10 +737,9 @@
     return null;
   });
   const modeFaction = computed(() => modeData.value.pmcFaction ?? 'USEC');
-  const tarkovDevProfileUrl = computed(() => {
-    if (isViewingSharedProfile.value) return undefined;
-    return buildTarkovDevProfileUrl(tarkovStore.getTarkovUid(), selectedMode.value);
-  });
+  const ownTarkovDevProfileUrl = computed(() =>
+    buildTarkovDevProfileUrl(tarkovStore.getTarkovUid(), selectedMode.value)
+  );
   const profileLevel = computed(() => modeData.value.level ?? 1);
   const levelPercentage = computed(() =>
     Math.min(100, calculatePercentageNum(profileLevel.value, maxPlayerLevel.value))
@@ -732,9 +751,40 @@
     customization,
     update: updateCustomization,
     reset: resetCustomization,
+    seedDraft,
   } = useProfileCustomization(customizationOwnerKey);
+  const publicationOwner = computed(() =>
+    isViewingSharedProfile.value || isPreviewAccount.value ? null : currentProfileUserId()
+  );
+  const {
+    published: publishedAppearance,
+    state: publicationState,
+    publish: publishAppearance,
+    unpublish: unpublishAppearance,
+  } = usePublishedProfileAppearance($supabase.client, publicationOwner, seedDraft);
+  const shareTarkovLink = ref(false);
+  watch(publishedAppearance, (value) => {
+    shareTarkovLink.value = value?.tarkovUid != null;
+  });
+  const canPublishAppearance = computed(
+    () =>
+      Boolean(publicationOwner.value) &&
+      profileVisibility[selectedMode.value] &&
+      !preferencesStore.getStreamerMode
+  );
+  const publishCurrentAppearance = () => {
+    if (!canPublishAppearance.value) return;
+    const tarkovUid = shareTarkovLink.value ? tarkovStore.getTarkovUid() : null;
+    void publishAppearance(customization.value, tarkovUid);
+  };
+  const tarkovDevProfileUrl = computed(() => {
+    if (isViewingSharedProfile.value) return sharedTarkovDevProfileUrl.value;
+    return shareTarkovLink.value || !canPublishAppearance.value
+      ? ownTarkovDevProfileUrl.value
+      : undefined;
+  });
   const activeCustomization = computed(() =>
-    isViewingSharedProfile.value ? DEFAULT_PROFILE_CUSTOMIZATION : customization.value
+    isViewingSharedProfile.value ? sharedAppearance.value : customization.value
   );
   const relevantTasks = computed<Task[]>(() => {
     const faction = modeFaction.value;
@@ -1254,6 +1304,11 @@
     import.meta.client && typeof window !== 'undefined'
       ? `${window.location.origin}${sharePath.value}`
       : sharePath.value
+  );
+  const publicAppearancePreviewUrl = computed(() =>
+    canPublishAppearance.value
+      ? `${sharePath.value}${sharePath.value.includes('?') ? '&' : '?'}publicPreview=1`
+      : undefined
   );
   const shareIsPrivate = computed(() => {
     if (isViewingSharedProfile.value) {

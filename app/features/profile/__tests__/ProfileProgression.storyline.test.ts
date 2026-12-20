@@ -533,6 +533,22 @@ describe('ProfileProgression storyline chapter toggle', () => {
     expect(wrapper.find('[data-testid="tabs"]').exists()).toBe(true);
     wrapper.unmount();
   });
+  it('renders a published appearance and its chosen link for signed-out visitors', async () => {
+    routeState.params = { handle: 'rat_one', mode: 'pvp' };
+    vi.stubGlobal('$fetch', sharedProfileFetch);
+    sharedProfileFetch.mockResolvedValueOnce({
+      data: createProgressData(),
+      visibility: 'public',
+      appearance: { accent: 'labs', bio: 'Published operator bio', tags: ['sherpa'] },
+      tarkovDevProfileUrl: 'https://tarkov.dev/players/regular/1234',
+    });
+    const wrapper = await createWrapper();
+    await flushPromises();
+    expect(wrapper.text()).toContain('Published operator bio');
+    expect(wrapper.text()).toContain('page.profile.tag_sherpa');
+    expect(wrapper.findComponent({ name: 'ProfileCustomizeDrawer' }).exists()).toBe(false);
+    wrapper.unmount();
+  });
   it('renders no tab panel while a shared profile cannot be shown', async () => {
     routeState.params = { userId: '11111111-1111-4111-8111-111111111111', mode: 'pvp' };
     sharedProfileFetch.mockRejectedValueOnce({ statusCode: 404 });
