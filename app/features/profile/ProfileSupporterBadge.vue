@@ -34,11 +34,9 @@
   }>();
   const { t } = useI18n({ useScope: 'global' });
   const holidayTitle = computed(() =>
-    t(
-      founderHoliday
-        ? 'page.profile.badge_christmas_founder_2026'
-        : 'page.profile.badge_christmas_2026'
-    )
+    founderHoliday
+      ? t('page.profile.badge_christmas_founder_2026', 'Christmas 2026 · Founder')
+      : t('page.profile.badge_christmas_2026', 'Christmas 2026 Supporter')
   );
   const current = computed(() => badge === 'active_subscriber');
   const label = computed(() =>
