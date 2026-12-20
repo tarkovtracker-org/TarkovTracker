@@ -421,11 +421,6 @@ export function useLeafletMap(options: UseLeafletMapOptions): UseLeafletMapRetur
     }
     idleTimer = setTimeout(() => {
       isIdle.value = true;
-      // Disable some interactions when idle to reduce CPU
-      if (mapInstance.value) {
-        // Keep zoom available but reduce update frequency
-        mapInstance.value.options.zoomSnap = 1;
-      }
     }, idleTimeout);
   }
   /** Fetch and parse the drawing; null when the load was superseded or the drawing is unusable. */

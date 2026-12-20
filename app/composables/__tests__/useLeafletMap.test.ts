@@ -264,6 +264,57 @@ describe('useLeafletMap', () => {
       expect(result.selectedFloor.value).toBe('parking');
       wrapper.unmount();
     });
+    it('keeps wheel zoom directional after the map goes idle', async () => {
+      const map = {
+        id: 'idle-map',
+        name: 'Idle map',
+        normalizedName: 'idle-map',
+        svg: {
+          file: 'idle-map.svg',
+          floors: ['ground'],
+          defaultFloor: 'ground',
+          coordinateRotation: 0,
+          bounds: [
+            [0, 0],
+            [100, 100],
+          ],
+        },
+      } as TarkovMap;
+      let result!: ReturnType<UseLeafletMapFn>;
+      const wrapper = mount(
+        defineComponent({
+          setup() {
+            result = useLeafletMapForTest({
+              containerRef: containerRefForTest,
+              map: ref(map),
+              idleTimeout: 2000,
+            });
+            return () => null;
+          },
+        })
+      );
+      try {
+        await waitFor(() => !!result.objectiveLayer.value);
+        mockMapInstance.options.zoomSnap = 0.25;
+        mockMapInstance.options.zoomDelta = 0.35;
+        await vi.advanceTimersByTimeAsync(2000);
+        expect(result.isIdle.value).toBe(true);
+        mockMapInstance.getZoom.mockReturnValue(3.125);
+        for (const deltaY of [-100, 100]) {
+          const wheel = new WheelEvent('wheel', { deltaY, cancelable: true });
+          // Happy DOM does not forward keyboard modifiers from WheelEventInit.
+          Object.defineProperty(wheel, 'shiftKey', { value: true });
+          containerRefForTest.value!.dispatchEvent(wheel);
+          expect(wheel.defaultPrevented).toBe(true);
+        }
+        expect(mockMapInstance.setZoomAround.mock.calls.map(([, zoom]) => zoom)).toEqual([
+          3.5, 2.75,
+        ]);
+      } finally {
+        mockMapInstance.getZoom.mockReturnValue(2);
+        wrapper.unmount();
+      }
+    });
     it('restores an initialView instead of fitting bounds when provided', async () => {
       const mapData = {
         id: 'customs',
