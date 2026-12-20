@@ -44,6 +44,10 @@ BOARD_METRICS = {
 SORT_ORDERS = {"desc": "DESC", "asc": "ASC"}
 TOP = 1000
 PAGE_SIZE = 100
+DAY_MS = 86_400_000
+FRESHNESS_DAYS = {"30d": 30, "3mo": 90, "6mo": 180, "1y": 365}
+# A deliberately generous integrity ceiling, not an anti-cheat decision.
+MAX_KILLS_PER_RAID = 1000
 MAX_INDEX_BYTES = 160 * 1024 * 1024
 MAX_PROFILE_BYTES = 2 * 1024 * 1024
 BACKFILL_BATCH = 200
@@ -75,7 +79,7 @@ CREATE TABLE IF NOT EXISTS stats (
 """
 
 TOTAL_STATS = """(
-    SELECT mode, id, raids, pmc_kills, deaths,
+    SELECT mode, id, raids, kills, pmc_kills, deaths,
            CASE WHEN raids >= 50 AND deaths > 0 THEN CAST(kills AS REAL) / deaths END AS kd
     FROM (
         SELECT mode, id, sum(raids) AS raids,
@@ -83,6 +87,8 @@ TOTAL_STATS = """(
                CASE WHEN count(pmc_kills) = count(*) THEN sum(pmc_kills) END AS pmc_kills,
                CASE WHEN count(deaths) = count(*) THEN sum(deaths) END AS deaths
         FROM stats WHERE mode = :mode GROUP BY mode, id
+        HAVING max(coalesce(kills, 0) > raids * :kill_limit
+                   OR coalesce(pmc_kills, 0) > raids * :kill_limit) = 0
     )
 )"""
 
@@ -339,7 +345,7 @@ def backfill_profiles(db, ready):
                 break
 
 
-def leaderboard_rows(db, mode, side, metric, order="desc"):
+def leaderboard_rows(db, mode, side, metric, order="desc", min_updated=None):
     column = METRICS[metric]
     source = TOTAL_STATS if side == "total" else "stats"
     side_filter = "" if side == "total" else "AND stats.side = :side"
@@ -349,12 +355,47 @@ def leaderboard_rows(db, mode, side, metric, order="desc"):
             FROM {source} AS stats JOIN players USING (mode, id)
             WHERE stats.mode = :mode {side_filter}
                   AND ({column}) IS NOT NULL AND players.indexed_at IS NOT NULL
+                  AND (:min_updated IS NULL OR players.source_at >= :min_updated)
+                  AND coalesce(stats.kills, 0) <= stats.raids * :kill_limit
+                  AND coalesce(stats.pmc_kills, 0) <= stats.raids * :kill_limit
             ORDER BY {column} {SORT_ORDERS[order]}, stats.id LIMIT :limit""",
-        {"mode": mode, "side": side, "limit": TOP},
+        {"mode": mode, "side": side, "limit": TOP,
+         "min_updated": min_updated, "kill_limit": MAX_KILLS_PER_RAID},
     )
 
 
-def build_snapshot(db):
+def ranked_board(db, mode, side, metric, order, min_updated):
+    records = leaderboard_rows(db, mode, side, metric, order, min_updated)
+    return [
+        {"id": row[0], "name": row[1], "value": row[2], "raids": row[3],
+         "updated": row[4], "rank": rank}
+        for rank, row in enumerate(records, 1)
+    ]
+
+
+def freshness_cutoffs(now_ms):
+    return {"": None, **{
+        f"fresh/{key}/": max(0, now_ms - days * DAY_MS)
+        for key, days in FRESHNESS_DAYS.items()
+    }}
+
+
+def mode_boards(db, mode, cutoffs):
+    boards = {}
+    for side, metrics in BOARD_METRICS.items():
+        for metric, order in product(metrics, SORT_ORDERS):
+            suffix = "/asc" if order == "asc" else ""
+            for prefix, cutoff in cutoffs.items():
+                boards[f"{prefix}{mode}/{side}/{metric}{suffix}"] = ranked_board(
+                    db, mode, side, metric, order, cutoff
+                )
+    return boards
+
+
+def build_snapshot(db, now_ms=None):
+    if now_ms is None:
+        now_ms = int(time.time() * 1000)
+    cutoffs = freshness_cutoffs(now_ms)
     boards = {}
     totals = {}
     for mode in MODES:
@@ -364,15 +405,7 @@ def build_snapshot(db):
                    AND source_at IS NOT NULL""",
             (mode, mode),
         ))
-        for side, metrics in BOARD_METRICS.items():
-            for metric, order in product(metrics, SORT_ORDERS):
-                suffix = "/asc" if order == "asc" else ""
-                records = leaderboard_rows(db, mode, side, metric, order)
-                boards[f"{mode}/{side}/{metric}{suffix}"] = [
-                    {"id": row[0], "name": row[1], "value": row[2], "raids": row[3],
-                     "updated": row[4], "rank": rank}
-                    for rank, row in enumerate(records, 1)
-                ]
+        boards.update(mode_boards(db, mode, cutoffs))
     return boards, totals
 
 
@@ -400,7 +433,8 @@ def write_file(directory, key, payload):
 
 
 def publish_snapshot(db, directory, upload=None, remote_marker=None):
-    boards, totals = build_snapshot(db)
+    now_ms = int(time.time() * 1000)
+    boards, totals = build_snapshot(db, now_ms)
     version = sha256(encode([boards, totals])).hexdigest()[:24]
     manifest_path = directory / "manifest.json"
     marker = remote_marker or manifest_path
@@ -412,7 +446,7 @@ def publish_snapshot(db, directory, upload=None, remote_marker=None):
         for index in range(0, len(rows), PAGE_SIZE):
             key = f"snapshots/{version}/{name}/{index // PAGE_SIZE + 1}.json"
             write_file(directory, key, rows[index:index + PAGE_SIZE])
-    manifest = {"schema": 1, "version": version, "published": int(time.time() * 1000),
+    manifest = {"schema": 1, "version": version, "published": now_ms,
                 "totals": totals, "pages": page_counts}
     if upload:
         if any(page_counts.values()):

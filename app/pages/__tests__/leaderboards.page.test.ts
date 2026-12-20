@@ -303,6 +303,49 @@ describe('leaderboard order and K/D', () => {
     );
   });
 });
+describe('leaderboard profile freshness', () => {
+  it('defaults to 30 days and switches to an unfiltered ranking', async () => {
+    const { wrapper, fetchRankings } = mountLeaderboard(undefined, {
+      'pvp/pmc/kd': 1,
+      'fresh/30d/pvp/pmc/kd': 2,
+      'fresh/3mo/pvp/pmc/kd': 1,
+    });
+    await flushPromises();
+    expect(fetchRankings).toHaveBeenLastCalledWith(
+      `${snapshot}/fresh/30d/pvp/pmc/kd/1.json`,
+      expect.anything()
+    );
+    const selector = wrapper.get('[data-testid="leaderboard-freshness"]');
+    await selector.setValue('3mo');
+    await flushPromises();
+    expect(routeOptions().onStoreToRoute()).toMatchObject({ freshness: '3mo', page: 1 });
+    await selector.setValue('all');
+    await flushPromises();
+    expect(fetchRankings).toHaveBeenLastCalledWith(
+      `${snapshot}/pvp/pmc/kd/1.json`,
+      expect.anything()
+    );
+  });
+  it('honors a shared range with zero rows without falling back to old profiles', async () => {
+    const { wrapper, fetchRankings } = mountLeaderboard(undefined, {
+      'pvp/pmc/kd': 2,
+      'fresh/30d/pvp/pmc/kd': 1,
+      'fresh/6mo/pvp/pmc/kd': 0,
+    });
+    routeOptions().onRouteToStore({
+      mode: 'pvp',
+      side: 'pmc',
+      stat: 'kd',
+      order: 'desc',
+      page: 2,
+      freshness: '6mo',
+    });
+    await flushPromises();
+    expect(wrapper.getComponent(LeaderboardTable).props('state')).toBe('empty');
+    expect(fetchRankings.mock.calls.flat()).not.toContain(`${snapshot}/pvp/pmc/kd/2.json`);
+    expect(routeOptions().onStoreToRoute()).toMatchObject({ freshness: '6mo', page: 1 });
+  });
+});
 describe('leaderboard states', () => {
   it('renders skeleton rows instead of collapsing the page while a board loads', async () => {
     const { wrapper } = mountLeaderboard();
