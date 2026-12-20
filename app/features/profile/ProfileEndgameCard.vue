@@ -68,6 +68,16 @@
       </div>
     </div>
     <div class="space-y-2.5">
+      <UButton
+        v-if="showCollectorLink"
+        :to="{ path: TASK_ROUTE_PATHS.graph, query: { goal: 'kappa' } }"
+        trailing-icon="i-lucide-arrow-right"
+        color="neutral"
+        variant="outline"
+        size="sm"
+      >
+        {{ t('page.profile.view_collector_requirements') }}
+      </UButton>
       <div
         v-if="kappaProjection.etaTimestamp"
         class="bg-surface-950/60 border-line-subtle flex items-center justify-between rounded-lg border px-3 py-2 text-xs"
@@ -114,6 +124,7 @@
 </template>
 <script setup lang="ts">
   import { calculatePercentageNum, useLocaleNumberFormatter } from '@/utils/formatters';
+  import { TASK_ROUTE_PATHS } from '@/utils/taskRouteView';
   import type { KappaProjection } from '@/features/profile/profileTypes';
   interface Props {
     kappaProjection: KappaProjection;
@@ -121,6 +132,7 @@
     kappaConfidenceLabel: string;
     completedKappaTasks: number;
     totalKappaTasks: number;
+    showCollectorLink: boolean;
     completedLightkeeperTasks: number;
     totalLightkeeperTasks: number;
     prestigeLevel: number;
