@@ -307,11 +307,10 @@
       : (routeSharedUserId.value ?? querySharedUserId.value)
   );
   const { handle: ownHandle } = useOwnProfileHandle(computed(() => !sharedUserId.value));
-  const selectedMode = ref<GameMode>(
-    normalizeMode(route.params.mode) ??
-      normalizeMode(route.query.mode) ??
-      tarkovStore.getCurrentGameMode()
+  const routeMode = computed(
+    () => normalizeMode(route.params.mode) ?? normalizeMode(route.query.mode)
   );
+  const selectedMode = ref<GameMode>(routeMode.value ?? tarkovStore.getCurrentGameMode());
   const metadataResult = useProfileTaskMetadata(
     selectedMode,
     computed(() => metadataStore.languageCode)
@@ -380,17 +379,15 @@
     () => void loadProfileVisibility(),
     { immediate: true }
   );
-  watch(
-    () => [route.params.mode, route.query.mode] as const,
-    ([paramMode, queryMode]) => {
-      const normalizedMode = normalizeMode(paramMode) ?? normalizeMode(queryMode);
-      if (normalizedMode && normalizedMode !== selectedMode.value) {
-        selectedMode.value = normalizedMode;
-      }
+  watch([routeMode, sharedUserId], ([mode, userId]) => {
+    if (mode) {
+      selectedMode.value = mode;
+      return;
     }
-  );
-  watch(selectedMode, (mode) => {
-    if (sharedHandle.value) return;
+    // A shared handle without a mode gets its default from the profile response.
+    if (!userId) selectedMode.value = tarkovStore.getCurrentGameMode();
+  });
+  const writeProfileMode = (mode: GameMode) => {
     const sharedId = sharedUserId.value;
     if (sharedId) {
       const currentMode = normalizeMode(route.params.mode);
@@ -404,7 +401,7 @@
     }
     if (normalizeMode(route.query.mode) === mode) return;
     void router.replace({ query: { ...route.query, mode } });
-  });
+  };
   const retryFailedSharedMode = (mode: GameMode): boolean => {
     const profileId = sharedUserId.value;
     if (!profileId || !sharedProfileError.value || sharedMode.value !== mode) return false;
@@ -415,7 +412,9 @@
     if (!canSelectProfileMode(mode) || retryFailedSharedMode(mode)) return;
     const handle = sharedHandle.value;
     if (!handle) {
+      if (selectedMode.value === mode) return;
       selectedMode.value = mode;
+      writeProfileMode(mode);
       return;
     }
     if (selectedMode.value !== mode || sharedProfileError.value) {

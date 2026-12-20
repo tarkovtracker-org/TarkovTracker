@@ -201,7 +201,8 @@ const translate = (key: string, fallbackOrParams?: string | Record<string, unkno
   return key;
 };
 mockNuxtImport('useRoute', () => () => routeState);
-mockNuxtImport('useRouter', () => () => ({ push: pushProfileRoute, replace: vi.fn() }));
+const replaceProfileRoute = vi.fn();
+mockNuxtImport('useRouter', () => () => ({ push: pushProfileRoute, replace: replaceProfileRoute }));
 mockNuxtImport('useI18n', () => () => ({
   t: translate,
   locale: { value: 'en' },
@@ -554,6 +555,24 @@ describe('ProfileProgression storyline chapter toggle', () => {
     await flushPromises();
     expect(wrapper.find('[data-testid="overview-tab"]').exists()).toBe(true);
     expect(pushProfileRoute).not.toHaveBeenCalled();
+    wrapper.unmount();
+  });
+  it('restores the active mode when browser Back removes an explicit personal mode', async () => {
+    const wrapper = await createWrapper();
+    routeState.query = { tab: 'tasks' };
+    await flushPromises();
+    await wrapper.get('button[data-profile-mode="pve"]').trigger('click');
+    expect(replaceProfileRoute).toHaveBeenCalledExactlyOnceWith({
+      query: { tab: 'tasks', mode: 'pve' },
+    });
+    routeState.query = { tab: 'tasks', mode: 'pve' };
+    await flushPromises();
+    expect(wrapper.get('button[data-profile-mode="pve"]').attributes('aria-pressed')).toBe('true');
+    routeState.query = {};
+    await flushPromises();
+    expect(wrapper.find('[data-testid="overview-tab"]').exists()).toBe(true);
+    expect(wrapper.get('button[data-profile-mode="pvp"]').attributes('aria-pressed')).toBe('true');
+    expect(replaceProfileRoute).toHaveBeenCalledTimes(1);
     wrapper.unmount();
   });
   it.each(['active', 'inactive', 'shared'] as const)(
