@@ -299,16 +299,37 @@ function resolveAllowedHosts(
   ];
   return [...new Set(hosts.map((host) => host.toLowerCase()))];
 }
+let lastPolicy: { inputs: unknown[]; policy: ApiProtectionPolicy } | undefined;
 function resolveApiProtectionPolicy(config: ApiProtectionConfig): ApiProtectionPolicy {
   const isDevelopment = process.env.NODE_ENV === 'development';
   const settings: ApiProtectionSettings = config.apiProtection || {};
+  const inputs = [
+    isDevelopment,
+    config.public?.appUrl,
+    settings.allowedHosts,
+    settings.trustedIpRanges,
+    settings.requireAuth,
+    settings.publicRoutes,
+    settings.trustProxy,
+  ];
+  const previous = lastPolicy;
+  if (previous && inputs.every((value, i) => value === previous.inputs[i])) return previous.policy;
+  const policy = buildPolicy(settings, config.public?.appUrl, isDevelopment);
+  lastPolicy = { inputs, policy };
+  return policy;
+}
+function buildPolicy(
+  settings: ApiProtectionSettings,
+  appUrl: string | undefined,
+  isDevelopment: boolean
+): ApiProtectionPolicy {
   const configuredHosts = parseCommaSeparated(settings.allowedHosts);
   const trustedIpRanges = parseCommaSeparated(settings.trustedIpRanges);
   const requireAuth = settings.requireAuth !== false;
   const publicRoutes = resolvePublicRoutes(settings.publicRoutes);
   return {
     isDevelopment,
-    allowedHosts: resolveAllowedHosts(configuredHosts, config.public?.appUrl, isDevelopment),
+    allowedHosts: resolveAllowedHosts(configuredHosts, appUrl, isDevelopment),
     trustedIpRanges,
     trustProxy: settings.trustProxy,
     requireAuth,

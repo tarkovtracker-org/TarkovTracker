@@ -190,7 +190,7 @@ async function serveSnapshot(
   }
 }
 async function readDevNeutralCatalog<T>(
-  dataset: CatalogDataset,
+  dataset: CatalogDataset | 'strings',
   mode: ReturnType<typeof validateGameMode>
 ): Promise<{ data: T; release: string | null }> {
   const { devCatalog } = await import('@/server/utils/devCatalog');
@@ -210,13 +210,14 @@ async function readSnapshotCatalogData<T>(
 }
 export async function readNeutralCatalog<T>(
   event: H3Event,
-  dataset: CatalogDataset,
+  dataset: CatalogDataset | 'strings',
   mode: ReturnType<typeof validateGameMode>,
   batch?: CatalogRelease
 ): Promise<{ data: T; release: string | null; stale?: boolean }> {
   const store = getPrecomputedStore(event);
   if (import.meta.dev && !store) return readDevNeutralCatalog<T>(dataset, mode);
-  const response = await serveSnapshot(event, store, dataset + '/' + mode, false, batch);
+  const scope = dataset === 'strings' ? 'strings/en' : dataset + '/' + mode;
+  const response = await serveSnapshot(event, store, scope, false, batch);
   const result = await readSnapshotCatalogData<T>(response);
   if (batch && response.headers.get('X-Cache-Status') === 'STALE')
     return { ...result, stale: true };

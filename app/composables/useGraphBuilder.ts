@@ -125,6 +125,8 @@ const buildObjectiveNeeds = ({ taskId, objective }: ObjectiveEntry): NeededItemT
   isNeededItemObjective(objective)
     ? [buildObjectiveNeed(taskId, objective), ...buildContainsAllNeeds(taskId, objective)]
     : [];
+export const extractObjectiveNeeds = (tasks: Task[]) =>
+  listObjectiveEntries(tasks).flatMap(buildObjectiveNeeds);
 /** ID of the station level a requirement points at, when that station and level exist. */
 const findRequiredLevelId = (
   stations: HideoutStation[],
@@ -156,6 +158,7 @@ export function useGraphBuilder() {
    * Builds the task graph from task requirements
    */
   function buildTaskGraph(taskList: Task[]): TaskGraph {
+    const taskIds = new Set(taskList.map(({ id }) => id));
     const newGraph = createGraph();
     const activeRequirements: { task: Task; requirement: TaskRequirement }[] = [];
     // Add all tasks as nodes and process non-active requirements
@@ -167,7 +170,7 @@ export function useGraphBuilder() {
             activeRequirements.push({ task, requirement });
           } else {
             // Ensure the required task exists before adding edge
-            if (taskList.some((t) => t.id === requirement.task.id)) {
+            if (taskIds.has(requirement.task.id)) {
               safeAddNode(newGraph, requirement.task.id);
               safeAddEdge(newGraph, requirement.task.id, task.id);
             }
