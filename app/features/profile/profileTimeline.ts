@@ -1,3 +1,4 @@
+import { localActivityDay } from '@/features/profile/profileActivityDays';
 import {
   normalizeTimestamp,
   type ProfileTranslate,
@@ -211,19 +212,15 @@ export function groupedActivity(events: TimelineEvent[], tasks: readonly Task[])
     .filter((event) => !nested.has(event.key))
     .map((event) => ({ ...event, ...parents.get(event.key) }));
 }
-function localDay(timestamp: number, offset = 0) {
-  const date = new Date(timestamp);
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate() + offset).getTime();
-}
 export function dailyActivity(events: TimelineEvent[], now: number) {
   const days = Array.from({ length: 14 }, (_, index) => ({
-    date: localDay(now, index - 13),
+    date: localActivityDay(now, index - 13),
     tasks: 0,
     objectives: 0,
   }));
   const lookup = new Map(days.map((day) => [day.date, day]));
   for (const event of events) {
-    const day = lookup.get(localDay(event.timestamp));
+    const day = lookup.get(localActivityDay(event.timestamp));
     if (!day) continue;
     if (event.key.startsWith('task:')) day.tasks++;
     if (event.key.startsWith('objective:')) day.objectives++;
