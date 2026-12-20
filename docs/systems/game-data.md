@@ -203,7 +203,8 @@ The public projections and streamer Kappa response verify that catalogs and
 strings come from the same release, then retry the whole bundle once on a mismatch.
 Kappa reads the shared profile with the original viewer request, including its IP and authorization,
 before accessing the neutral task, objective and edition snapshots. It reads English strings only
-when the canonical Collector ID is missing, to identify Fence's Collector by name. The manifest is
+when the canonical Collector ID is missing, to identify Fence's Collector by name. Cached fallback
+results also match the English manifest entry's key and size. The manifest is
 reread on each authorized request. Each mode retains at most one prepared release (up to 6 MiB of
 uncompressed source inputs), with only two edition/faction graphs per snapshot. Neither the English
 table nor viewer progress is retained in this catalog cache. Stale fallback results are not admitted.

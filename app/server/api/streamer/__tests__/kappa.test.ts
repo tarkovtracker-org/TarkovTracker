@@ -25,6 +25,7 @@ const call = (mode = 'pvp', ip = '192.0.2.1') =>
   );
 const standard = { id: 'standard', ...testOverlayEditions.standard };
 let release = 0;
+let englishEntry: { key: string; bytes: number };
 let size: number;
 let data: Record<string, unknown>;
 function fixtures(id: string) {
@@ -52,6 +53,7 @@ beforeEach(() => {
   vi.stubGlobal('$fetch', vi.fn());
   release++;
   size = 1024;
+  englishEntry = { key: 'neutral-catalog-v1/strings/en/first', bytes: 1024 };
   data = fixtures(COLLECTOR_TASK_ID);
   profile.mockResolvedValue({
     visibility: 'public',
@@ -59,7 +61,7 @@ beforeEach(() => {
   });
   batch.mockImplementation(async () => ({
     identity: String(release),
-    manifest: { completedAt: release },
+    manifest: { completedAt: release, entries: { 'strings/en': englishEntry } },
     size,
   }));
   neutral.mockImplementation(async (_, name) => ({ release: String(release), data: data[name] }));
@@ -115,6 +117,23 @@ describe('streamer Kappa', () => {
     expect((await (await call()).json()).items.total).toBe(0);
     expect(neutral).toHaveBeenCalledTimes(8);
   });
+  it.each(['key', 'bytes'] as const)(
+    'refreshes fallback when only the English entry %s changes',
+    async (field) => {
+      data = fixtures('fallback');
+      expect((await (await call()).json()).items.total).toBe(3);
+      await call();
+      expect(neutral).toHaveBeenCalledTimes(4);
+      englishEntry =
+        field === 'key'
+          ? { ...englishEntry, key: 'neutral-catalog-v1/strings/en/replacement' }
+          : { ...englishEntry, bytes: englishEntry.bytes + 1 };
+      data.strings = { strings: { '@tt:quest': 'Collector', '@tt:vendor': 'Other' } };
+      expect((await (await call()).json()).items.total).toBe(0);
+      await call();
+      expect(neutral).toHaveBeenCalledTimes(8);
+    }
+  );
   it('projects task and objective aliases before computing metrics', async () => {
     const ledger = emptyTaskIdAliases();
     const objective = '222222222222222222222222';
