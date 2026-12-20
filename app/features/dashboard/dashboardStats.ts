@@ -1,4 +1,4 @@
-import { getNeededItemId } from '@/features/neededitems/neededItemFilters';
+import { getNeededItemId } from '@/utils/neededItems/filters';
 import { isCurrencyItemId } from '@/utils/constants';
 import type { NeededItemHideoutModule, NeededItemTaskObjective, Task } from '@/types/tarkov';
 export type MergedNeededTaskObjective = NeededItemTaskObjective & { objectiveIds: string[] };

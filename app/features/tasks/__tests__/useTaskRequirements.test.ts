@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useTaskRequirements } from '@/features/tasks/composables/useTaskRequirements';
-import { buildTaskEvaluations } from '@/stores/taskAvailability';
+import { buildTaskEvaluations } from '@/utils/tasks/availability';
 import { TASK_ID_REGISTRY } from '@/utils/constants';
 import { otherRequirementsSignature } from '@/utils/tasks/requirements';
-import type { TaskAvailabilityTeamData, TaskBlocker } from '@/stores/taskAvailability';
+import type { TaskAvailabilityTeamData, TaskBlocker } from '@/utils/tasks/availability';
 import type { Task } from '@/types/tarkov';
 const state = vi.hoisted(() => ({
   data: {} as TaskAvailabilityTeamData,

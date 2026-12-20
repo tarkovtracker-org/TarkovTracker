@@ -18,7 +18,7 @@ import {
   buildTaskEvaluations,
   type TaskEvaluationMap,
   type TaskAvailabilityTeamData,
-} from '@/stores/taskAvailability';
+} from '@/utils/tasks/availability';
 import { useMetadataStore } from '@/stores/useMetadata';
 import { usePreferencesStore } from '@/stores/usePreferences';
 import { useTarkovStore } from '@/stores/useTarkov';

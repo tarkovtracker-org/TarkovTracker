@@ -6,8 +6,8 @@ import {
   rankUpNext,
   type UpNextContext,
 } from '@/features/dashboard/upNext';
-import { buildTaskEvaluations } from '@/stores/taskAvailability';
-import type { TaskAvailabilityResult, TaskBlocker } from '@/stores/taskAvailability';
+import { buildTaskEvaluations } from '@/utils/tasks/availability';
+import type { TaskAvailabilityResult, TaskBlocker } from '@/utils/tasks/availability';
 import type { Task } from '@/types/tarkov';
 const task = (id: string, extra: Partial<Task> = {}): Task =>
   ({ id, name: id, objectives: [{ id: `${id}-1` }, { id: `${id}-2` }], ...extra }) as Task;

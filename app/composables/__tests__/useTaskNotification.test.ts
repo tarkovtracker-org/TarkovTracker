@@ -9,8 +9,8 @@ import {
   getters as progressGetters,
 } from '@/stores/progressState';
 import { mergeProgressData } from '@/stores/tarkov/progressMerge';
-import { buildTaskEvaluations } from '@/stores/taskAvailability';
-import { taskServerGateBlockers } from '@/stores/taskServerGates';
+import { buildTaskEvaluations } from '@/utils/tasks/availability';
+import { taskServerGateBlockers } from '@/utils/tasks/serverGates';
 import { TASK_ID_REGISTRY } from '@/utils/constants';
 import { sanitizeOwnedProgressData } from '@/utils/progressSanitizers';
 import {

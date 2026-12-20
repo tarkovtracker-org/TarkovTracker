@@ -6,7 +6,7 @@ Living roadmap for maintainers and agents. Either may update it; keep entries ve
 
 - Harden [team Realtime](systems/teams.md) and the [separately owned API gateway](api-ownership.md).
 - Reduce first-visit loading jank around caching/fetching ([game data](systems/game-data.md), [frontend runtime](systems/frontend.md)).
-- Consolidate task / needed-item filtering so hidden tasks can't leak counted items (`app/stores/taskAvailability.ts`, needed-items views).
+- Consolidate task / needed-item filtering so hidden tasks can't leak counted items (`app/utils/tasks/availability.ts`, needed-items views).
 - Improve offline/error feedback for network and sync failures (toast + retry paths, no silent stalls).
 - Evaluate whether any legacy progress-import path (`.io` / `.org`) is still needed; remove or fix it.
 

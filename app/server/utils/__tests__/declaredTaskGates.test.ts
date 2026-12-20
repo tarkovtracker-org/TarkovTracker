@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { testOverlayEditions } from '@/server/utils/__tests__/overlayFixtures';
 import { adaptTasksCoreResponse } from '@/server/utils/tarkov-json';
-import { buildTaskEvaluations, type TaskAvailabilityTeamData } from '@/stores/taskAvailability';
+import { buildTaskEvaluations, type TaskAvailabilityTeamData } from '@/utils/tasks/availability';
 import { buildPrestigeTaskMap } from '@/utils/prestige';
 import type { Task } from '@/types/tarkov';
 /**

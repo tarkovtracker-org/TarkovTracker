@@ -1,4 +1,4 @@
-import { taskServerGateBlockers } from '@/stores/taskServerGates';
+import { taskServerGateBlockers } from '@/utils/tasks/serverGates';
 import { resolveTraderUnlockTaskIds, type GameMode } from '@/utils/constants';
 import {
   acceptanceBranchClosed,

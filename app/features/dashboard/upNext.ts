@@ -3,7 +3,7 @@ import {
   requiresCompletionOrActive,
 } from '@tarkovtracker/progress-contracts/requirementStatus';
 import type { StorylineTarget } from '@/features/storyline/nextStep';
-import type { TaskAvailabilityResult, TaskBlocker } from '@/stores/taskAvailability';
+import type { TaskAvailabilityResult, TaskBlocker } from '@/utils/tasks/availability';
 import type { Task, TaskObjective, TaskRequirement } from '@/types/tarkov';
 export type UpNextReason =
   | 'unlock-trader'

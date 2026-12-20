@@ -5,7 +5,7 @@ import {
   setResponseHeader,
   type H3Event,
 } from 'h3';
-import { useGraphBuilder } from '@/composables/useGraphBuilder';
+import { createGraphBuilder } from '@/utils/graphBuilder';
 import { fetchLocalizedCatalogs } from '@/server/utils/localizedCatalogs';
 import { createLogger } from '@/server/utils/logger';
 import { requireStreamerProfileParams } from '@/server/utils/sharedProfileHandle';
@@ -190,7 +190,7 @@ const buildStreamerKappaResponse = async (
   );
   const aliases = readTaskAliasesForMode(tasksCore.taskIdAliases, mode);
   const profileData = projectTaskIdentityProgress(recordedProgress, aliases);
-  const { processTaskData } = useGraphBuilder();
+  const { processTaskData } = createGraphBuilder();
   const processedTaskData = processTaskData(
     mergeTaskObjectiveData(tasksCore.tasks, tasksObjectives.tasks)
   );

@@ -242,7 +242,7 @@ Source, attribution, and reproducible updates are documented in
 
 ### Server-side start requirements
 
-`app/utils/tasks/requirements.ts` preserves published start gates. `app/stores/taskServerGates.ts`
+`app/utils/tasks/requirements.ts` preserves published start gates. `app/utils/tasks/serverGates.ts`
 evaluates global-variable comparisons literally, separately from quest edges. Missing or malformed
 values stay unknown, including for `== 0`. Unknown gates stay locked and share explanations
 across cards and recommendations. Finish/fail conditions do not become start gates.
@@ -305,7 +305,7 @@ and diagnostics. An objectives-only merge cannot replace core gates. A malformed
 diagnostic blocks independently of inference. The overlay's supported id-less New Beginning
 gate uses the authoritative prestige task map.
 
-`app/stores/taskAvailability.ts` memoizes per-task/user evaluations with cycle protection.
+`app/utils/tasks/availability.ts` memoizes per-task/user evaluations with cycle protection.
 `useProgress.taskEvaluations` drives locked cards, sorting and recommendations. Known trader
 gates can be disabled; unknown data stays locked. Required status `complete|failed` accepts
 either terminal outcome. A story route permits **independent gates AND (quest prerequisites

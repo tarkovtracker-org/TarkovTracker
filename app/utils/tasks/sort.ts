@@ -1,5 +1,5 @@
 import { getTaskTraderRequirements } from '@/utils/tasks/requirements';
-import type { TaskAvailabilityResult, TaskEvaluationMap } from '@/stores/taskAvailability';
+import type { TaskAvailabilityResult, TaskEvaluationMap } from '@/utils/tasks/availability';
 import type { Task } from '@/types/tarkov';
 import type { TaskSortDirection, TaskSortMode } from '@/types/taskSort';
 /**

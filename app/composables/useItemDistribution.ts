@@ -60,7 +60,7 @@ export function useItemDistribution(): UseItemDistributionReturn {
   function sortTaskObjectives(objectives: NeededItemTaskObjective[]): NeededItemTaskObjective[] {
     const taskKey = (objective: NeededItemTaskObjective) =>
       `${objective.taskId}:${objective.teamId ?? 'self'}`;
-    const evaluations: import('@/stores/taskAvailability').TaskEvaluationMap = {};
+    const evaluations: import('@/utils/tasks/availability').TaskEvaluationMap = {};
     const objectiveTeamIndex = (objective: NeededItemTaskObjective) =>
       objective.teamId ? progressStore.getTeamIndex(objective.teamId) : 'self';
     const tasks = objectives.flatMap((objective) => {

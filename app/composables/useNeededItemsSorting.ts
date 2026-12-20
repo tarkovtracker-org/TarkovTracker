@@ -1,5 +1,5 @@
 import { useHideoutStationStatus } from '@/composables/useHideoutStationStatus';
-import { getNeededItemData } from '@/features/neededitems/neededItemFilters';
+import { getNeededItemData } from '@/utils/neededItems/filters';
 import { useMetadataStore } from '@/stores/useMetadata';
 import { useProgressStore } from '@/stores/useProgress';
 import { TASK_STATE } from '@/utils/constants';

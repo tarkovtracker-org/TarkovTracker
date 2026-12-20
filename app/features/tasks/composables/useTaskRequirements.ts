@@ -19,8 +19,8 @@ import {
   hasStoryUnlockProgress,
   strictAcceptanceBlocker,
   type TaskBlocker,
-} from '@/stores/taskAvailability';
-import { taskServerGateBlockers } from '@/stores/taskServerGates';
+} from '@/utils/tasks/availability';
+import { taskServerGateBlockers } from '@/utils/tasks/serverGates';
 import { useMetadataStore } from '@/stores/useMetadata';
 import { useProgressStore } from '@/stores/useProgress';
 import { useTarkovStore } from '@/stores/useTarkov';

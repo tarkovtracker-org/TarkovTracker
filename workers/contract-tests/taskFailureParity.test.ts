@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { computeInvalidProgress } from '@tarkovtracker/progress-contracts/progressInvalidation';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { useGraphBuilder } from '@/composables/useGraphBuilder';
+import { createGraphBuilder } from '@/utils/graphBuilder';
 import { computeStreamerKappaMetrics } from '@/server/utils/streamerKappa';
 import { adaptTaskObjectivesResponse, adaptTasksCoreResponse } from '@/server/utils/tarkov-json';
 import type { GameMode } from '@/utils/constants';
@@ -31,7 +31,7 @@ const hydrate = (payload: Payload) => {
   const objectives = new Map(
     adaptTaskObjectivesResponse(payload).data.tasks.map((task) => [task.id, task])
   );
-  return useGraphBuilder().processTaskData(
+  return createGraphBuilder().processTaskData(
     core.map((task) => ({ ...task, ...objectives.get(task.id) }))
   ).tasks;
 };
@@ -129,7 +129,7 @@ describe('browser and Worker failure-rule parity', () => {
     const core = adaptTasksCoreResponse(fixture.data, { maps: {} }, {}).data.tasks;
     const state = { pmcFaction: 'USEC', taskCompletions: { [sourceId]: { complete: true } } };
     expect(
-      computeInvalidProgress({ tasks: useGraphBuilder().processTaskData(core).tasks, ...state })
+      computeInvalidProgress({ tasks: createGraphBuilder().processTaskData(core).tasks, ...state })
         .invalidTasks[targetId]
     ).toBeUndefined();
     expect(

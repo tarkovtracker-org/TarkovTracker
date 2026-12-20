@@ -6,7 +6,7 @@ import {
   isNonFirSpecialEquipment,
   itemMatchesQuery,
   neededCountOf,
-} from '@/features/neededitems/neededItemFilters';
+} from '@/utils/neededItems/filters';
 import {
   addAggregatedNeed,
   addGroupedNeedCounts,

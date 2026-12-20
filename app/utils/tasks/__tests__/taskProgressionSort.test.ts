@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { sortTasks, sortTasksByProgression, sortTasksByTrader } from '@/utils/tasks/sort';
-import type { TaskBlocker, TaskEvaluationMap } from '@/stores/taskAvailability';
+import type { TaskBlocker, TaskEvaluationMap } from '@/utils/tasks/availability';
 import type { Task } from '@/types/tarkov';
 const task = (id: string, overrides: Partial<Task> = {}): Task => ({ id, name: id, ...overrides });
 const blocked = (...blockers: TaskBlocker[]) => ({ available: false, blockers });

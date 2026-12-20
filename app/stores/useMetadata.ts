@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia';
 import { extractLanguageCode, useSafeLocale } from '@/composables/i18nHelpers';
-import { useGraphBuilder } from '@/composables/useGraphBuilder';
+import { createGraphBuilder } from '@/utils/graphBuilder';
 import mapsData from '@/data/maps.json';
 import {
   fetchMetadataForCache,
@@ -1528,7 +1528,7 @@ export const useMetadataStore = defineStore('metadata', {
         perfEnd(perfTimer, { tasks: 0, reset: true });
         return;
       }
-      const graphBuilder = useGraphBuilder();
+      const graphBuilder = createGraphBuilder();
       const processedData = graphBuilder.processTaskData(this.tasks);
       this.tasks = markRaw(processedData.tasks);
       this.taskGraph = processedData.taskGraph;
@@ -1735,7 +1735,7 @@ export const useMetadataStore = defineStore('metadata', {
       this.hideoutStations = markRaw(data.hideoutStations || []);
       if (this.hideoutStations.length > 0) {
         this.craftSourcesByItemId = markRaw(this.buildCraftSourcesMap(this.hideoutStations));
-        const graphBuilder = useGraphBuilder();
+        const graphBuilder = createGraphBuilder();
         const processedData = graphBuilder.processHideoutData(this.hideoutStations);
         this.hideoutModules = markRaw(processedData.hideoutModules);
         this.hideoutGraph = processedData.hideoutGraph;

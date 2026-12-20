@@ -1,5 +1,5 @@
 import { useProductAnalytics } from '@/composables/useProductAnalytics';
-import { hasStoryUnlockProgress, type TaskBlocker } from '@/stores/taskAvailability';
+import { hasStoryUnlockProgress, type TaskBlocker } from '@/utils/tasks/availability';
 import { useMetadataStore } from '@/stores/useMetadata';
 import { usePreferencesStore } from '@/stores/usePreferences';
 import { useProgressStore } from '@/stores/useProgress';

@@ -12,7 +12,7 @@
   import { useCyclingItem } from '@/composables/useCyclingItem';
   import { neededItemKey, type NeededItemTeamNeed } from '@/features/neededitems/neededitem-keys';
   import NeededItemEntry from '@/features/neededitems/NeededItemEntry.vue';
-  import { findAcceptedItemMatchIndex } from '@/features/neededitems/neededItemFilters';
+  import { findAcceptedItemMatchIndex } from '@/utils/neededItems/filters';
   import { useCraftableItem } from '@/features/neededitems/useCraftableItem';
   import {
     neededCountOf,

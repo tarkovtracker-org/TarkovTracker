@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { TaskEvaluationMap } from '@/stores/taskAvailability';
+import type { TaskEvaluationMap } from '@/utils/tasks/availability';
 import type { NeededItemHideoutModule, NeededItemTaskObjective, TarkovItem } from '@/types/tarkov';
 const mockStoreState = {
   taskEvaluations: {} as TaskEvaluationMap,

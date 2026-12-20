@@ -12,7 +12,7 @@ import { useTarkovStore } from '@/stores/useTarkov';
 import { isAvailabilityConfirmed } from '@/utils/taskAvailabilityConfirmation';
 import { otherRequirementsSignature } from '@/utils/tasks/requirements';
 import type { TaskRequirementRow } from '@/features/tasks/composables/useTaskRequirements';
-import type { TaskBlocker } from '@/stores/taskAvailability';
+import type { TaskBlocker } from '@/utils/tasks/availability';
 import type { Task, TaskCounterDerivation, TaskOtherRequirement } from '@/types/tarkov';
 type VariableRequirement = Extract<TaskOtherRequirement, { type: 'globalVariable' }>;
 export const useTaskPoolContext = (currentTaskId: () => string) => {

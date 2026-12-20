@@ -1,6 +1,6 @@
 import { computeInvalidProgress } from '@tarkovtracker/progress-contracts/progressInvalidation';
 import { buildTaskFailureAlternatives } from '@tarkovtracker/progress-contracts/taskFailureEdges';
-import { buildTaskEvaluations } from '@/stores/taskAvailability';
+import { buildTaskEvaluations } from '@/utils/tasks/availability';
 import { getExcludedTaskIdsForEdition } from '@/utils/editionHelpers';
 import { buildPrestigeTaskMap } from '@/utils/prestige';
 import { effectiveStoryProgress } from '@/utils/storyline/objectives';

@@ -134,10 +134,10 @@ const findRequiredLevelId = (
     .find((station) => station.id === requirement.station.id)
     ?.levels.find((level) => level.level === requirement.level)?.id;
 /**
- * Composable for building task and hideout dependency graphs
+ * Builds task and hideout dependency graphs
  * Extracts complex graph algorithms from the metadata store
  */
-export function useGraphBuilder() {
+export function createGraphBuilder() {
   const normalizeStatus = (status: string[] | undefined) =>
     (status ?? []).map((entry) => entry.toLowerCase());
   const isActiveOnly = (status: string[] | undefined) => {

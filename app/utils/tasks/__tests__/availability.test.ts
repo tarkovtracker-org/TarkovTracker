@@ -5,7 +5,7 @@ import {
   buildTaskEvaluations,
   type TaskAvailabilityTeamData,
   type TaskEvaluationOptions,
-} from '@/stores/taskAvailability';
+} from '@/utils/tasks/availability';
 import { TASK_ID_REGISTRY, type GameMode } from '@/utils/constants';
 import { importedAcceptanceSignature } from '@/utils/shiftingBalanceAcceptance';
 import {

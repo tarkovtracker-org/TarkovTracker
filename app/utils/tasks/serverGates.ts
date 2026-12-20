@@ -7,7 +7,7 @@ import {
   compareRequirement,
 } from '@/utils/tasks/requirements';
 import { isTaskActive, isTaskComplete } from '@/utils/taskStatus';
-import type { TaskAvailabilityTeamData, TaskBlocker } from '@/stores/taskAvailability';
+import type { TaskAvailabilityTeamData, TaskBlocker } from '@/utils/tasks/availability';
 import type { Task, TaskCounterDerivation, TaskOtherRequirement } from '@/types/tarkov';
 type TaskServerGateData = Pick<
   TaskAvailabilityTeamData,

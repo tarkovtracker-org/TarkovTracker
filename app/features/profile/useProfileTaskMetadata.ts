@@ -1,4 +1,4 @@
-import { useGraphBuilder } from '@/composables/useGraphBuilder';
+import { createGraphBuilder } from '@/utils/graphBuilder';
 import { isFetchError, type FetchSuccess } from '@/stores/tarkov/fetchResponse';
 import { getPromiseStore } from '@/stores/tarkov/promiseStore';
 import { useMetadataStore } from '@/stores/useMetadata';
@@ -99,7 +99,7 @@ const optionalHideout = (response: { data: TarkovHideoutQueryResult }) => {
     validHideoutStations,
     'hideout'
   );
-  const { neededItemHideoutModules } = useGraphBuilder().processHideoutData(hideoutStations);
+  const { neededItemHideoutModules } = createGraphBuilder().processHideoutData(hideoutStations);
   return { hideoutStations, neededItemHideoutModules };
 };
 const optionalPrestige = (response: { data: { prestige: PrestigeLevel[] } }): PrestigeLevel[] => {
@@ -268,7 +268,7 @@ const loadProfileCatalogs = async (
   const normalized = mergeProfileTasks(core, requiredResult(objectivesResult));
   return {
     taskAliases: readTaskAliasesForMode(core.data.taskIdAliases, gameMode),
-    tasks: useGraphBuilder().processTaskData(normalized.tasks).tasks,
+    tasks: createGraphBuilder().processTaskData(normalized.tasks).tasks,
     traders: core.data.traders ?? [],
     duplicateObjectiveIds: normalized.duplicateObjectiveIds,
     chapters: optionalResult(chaptersResult) ?? [],

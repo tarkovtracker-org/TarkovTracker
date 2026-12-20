@@ -31,8 +31,8 @@ vi.mock('h3', async () => {
     setResponseHeader: mockSetResponseHeader,
   };
 });
-vi.mock('@/composables/useGraphBuilder', () => ({
-  useGraphBuilder: () => ({
+vi.mock('@/utils/graphBuilder', () => ({
+  createGraphBuilder: () => ({
     processTaskData: mockProcessTaskData,
   }),
 }));

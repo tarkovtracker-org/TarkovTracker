@@ -185,7 +185,7 @@
   import { PROFILE_TAB_PANELS } from '@/features/profile/profileTypes';
   import { useAchievements } from '@/features/profile/useAchievements';
   import { useProfileTaskMetadata } from '@/features/profile/useProfileTaskMetadata';
-  import { buildTaskEvaluations } from '@/stores/taskAvailability';
+  import { buildTaskEvaluations } from '@/utils/tasks/availability';
   import { useMetadataStore } from '@/stores/useMetadata';
   import { usePreferencesStore } from '@/stores/usePreferences';
   import { useProgressStore } from '@/stores/useProgress';

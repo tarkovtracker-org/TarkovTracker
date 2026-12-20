@@ -1,7 +1,7 @@
 import { formatComparison, formatReputation } from '@/features/tasks/requirement-format';
 import { poolBlockerLabel, poolProgressLabel } from '@/features/tasks/task-pool';
 import { useMetadataStore } from '@/stores/useMetadata';
-import type { TaskBlocker } from '@/stores/taskAvailability';
+import type { TaskBlocker } from '@/utils/tasks/availability';
 export const useTaskBlockerText = () => {
   const { t } = useI18n({ useScope: 'global' });
   const metadata = useMetadataStore();

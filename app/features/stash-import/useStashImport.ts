@@ -1,5 +1,5 @@
 import { useItemDistribution, type ObjectiveUpdate } from '@/composables/useItemDistribution';
-import { getNeededItemId } from '@/features/neededitems/neededItemFilters';
+import { getNeededItemId } from '@/utils/neededItems/filters';
 import { neededCountOf } from '@/features/neededitems/useNeededItemProgress';
 import { defaultState, type UserProgressData } from '@/stores/progressState';
 import { deepEqual } from '@/stores/tarkov/deepEqual';

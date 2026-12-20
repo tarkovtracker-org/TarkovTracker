@@ -5,7 +5,7 @@ import {
   taskStatusTimestamp,
 } from '@/utils/taskAvailabilityConfirmation';
 import { isTaskComplete, isTaskFailed } from '@/utils/taskStatus';
-import type { TaskAvailabilityTeamData } from '@/stores/taskAvailability';
+import type { TaskAvailabilityTeamData } from '@/utils/tasks/availability';
 import type { TaskAvailabilityConfirmation } from '@/types/progress';
 import type { Task } from '@/types/tarkov';
 import type { RawTaskCompletion } from '@/utils/taskStatus';
