@@ -1,3 +1,71 @@
+# [1.94.0](https://github.com/tarkovtracker-org/TarkovTracker/compare/v1.93.0...v1.94.0) (2026-12-20)
+
+
+### Bug Fixes
+
+* **profile:** align activity charts to local calendar days ([#1877](https://github.com/tarkovtracker-org/TarkovTracker/issues/1877)) ([5e4fda5](https://github.com/tarkovtracker-org/TarkovTracker/commit/5e4fda51d2b6580dbfc0fd2e216d8c2fd11d14c2))
+* **settings:** block tarkov.dev preview refetch while an import is saving ([#1809](https://github.com/tarkovtracker-org/TarkovTracker/issues/1809)) ([0d5dcae](https://github.com/tarkovtracker-org/TarkovTracker/commit/0d5dcae78cc4acb2eebe3d9670afafef86f4704b))
+* **ui:** clarify dashboard loading and fit tracker controls on phones ([#1771](https://github.com/tarkovtracker-org/TarkovTracker/issues/1771)) ([f25b778](https://github.com/tarkovtracker-org/TarkovTracker/commit/f25b778c07724302ea7998e59b86afcf2c642c69))
+* **profile:** clarify identity and visibility in the header ([#1885](https://github.com/tarkovtracker-org/TarkovTracker/issues/1885)) ([ae7b99a](https://github.com/tarkovtracker-org/TarkovTracker/commit/ae7b99a4392b5a6dd13c220749a6ea0ea9033063))
+* **profile:** clarify mode badges and tighten the overview ([#1864](https://github.com/tarkovtracker-org/TarkovTracker/issues/1864)) ([06a0945](https://github.com/tarkovtracker-org/TarkovTracker/commit/06a094521c72a5193900a45667ffa83e93026428))
+* **architecture:** close Fallow boundary gaps ([#1875](https://github.com/tarkovtracker-org/TarkovTracker/issues/1875)) ([3430162](https://github.com/tarkovtracker-org/TarkovTracker/commit/34301624e893148abe173073ec6a6eba7ff564d6))
+* **progress:** explain remote reset recovery outcomes ([#1842](https://github.com/tarkovtracker-org/TarkovTracker/issues/1842)) ([3ac9d78](https://github.com/tarkovtracker-org/TarkovTracker/commit/3ac9d789e7aadc992acc2c2c65fe2315dcaab7b9))
+* **tasks:** explain started tasks whose requirements look unmet ([#1799](https://github.com/tarkovtracker-org/TarkovTracker/issues/1799)) ([6532862](https://github.com/tarkovtracker-org/TarkovTracker/commit/6532862b1f938b0aaac564bda3d93ddc439ff761))
+* **preferences:** ignore preference loads that finish after the account changes ([#1819](https://github.com/tarkovtracker-org/TarkovTracker/issues/1819)) ([4b945c9](https://github.com/tarkovtracker-org/TarkovTracker/commit/4b945c92bc4f50843bd174ab6016d562762db671))
+* **settings:** lock tarkov.dev import confirm while a preview refetch verifies ([#1815](https://github.com/tarkovtracker-org/TarkovTracker/issues/1815)) ([e672e45](https://github.com/tarkovtracker-org/TarkovTracker/commit/e672e45bee19e7a1140ac8abc550608931c3a6a9))
+* **profile:** make progress and Collector navigation clearer ([#1866](https://github.com/tarkovtracker-org/TarkovTracker/issues/1866)) ([b2d7ce8](https://github.com/tarkovtracker-org/TarkovTracker/commit/b2d7ce81729e2d1f0b4ca0b9f32b0ac1e15d8d1d))
+* **settings:** mask API token displays and share copy feedback ([#1790](https://github.com/tarkovtracker-org/TarkovTracker/issues/1790)) ([b691fc1](https://github.com/tarkovtracker-org/TarkovTracker/commit/b691fc1bb69ba2691c06f9baff9ca409989c169b))
+* **profile:** pluralize the seven-day task count ([#1854](https://github.com/tarkovtracker-org/TarkovTracker/issues/1854)) ([8b37ab0](https://github.com/tarkovtracker-org/TarkovTracker/commit/8b37ab099b7d004a172a37251833cecc2b6dcbab))
+* **profile:** polish overview cards and daily activity chart ([#1868](https://github.com/tarkovtracker-org/TarkovTracker/issues/1868)) ([c05df35](https://github.com/tarkovtracker-org/TarkovTracker/commit/c05df35210ad6ef62494e5f737fca5f18f627049))
+* **data:** preserve storyline pickup locations in the catalog ([#1797](https://github.com/tarkovtracker-org/TarkovTracker/issues/1797)) ([171df2e](https://github.com/tarkovtracker-org/TarkovTracker/commit/171df2e850abe2bc5a940353baf81f5d1f0caf8b))
+* **maps:** preserve wheel zoom steps after idle ([#1882](https://github.com/tarkovtracker-org/TarkovTracker/issues/1882)) ([05f6eaf](https://github.com/tarkovtracker-org/TarkovTracker/commit/05f6eaf2951020f90bd92a371f3cdd7f1ecda379))
+* **profile:** preview Christmas badge during admin supporter testing ([#1841](https://github.com/tarkovtracker-org/TarkovTracker/issues/1841)) ([92e9c85](https://github.com/tarkovtracker-org/TarkovTracker/commit/92e9c858d458a90401810f93604a0b5ea3a77104))
+* **streamer:** report the overlay clipboard result once ([#1772](https://github.com/tarkovtracker-org/TarkovTracker/issues/1772)) ([12cf0ec](https://github.com/tarkovtracker-org/TarkovTracker/commit/12cf0ecc24b47988b0db37c342dc837c201b719f))
+* **profile:** show the Christmas badge title in a tooltip ([#1847](https://github.com/tarkovtracker-org/TarkovTracker/issues/1847)) ([ff1b378](https://github.com/tarkovtracker-org/TarkovTracker/commit/ff1b378ff67feed9d893b938b5b86dba72704aca))
+* **maps:** show the scroll zoom hint only once ([#1880](https://github.com/tarkovtracker-org/TarkovTracker/issues/1880)) ([db36c6a](https://github.com/tarkovtracker-org/TarkovTracker/commit/db36c6ac89f51f7ce9e4efeff2f2081e012ea282))
+* **progress:** warn before unloading unsaved changes ([#1838](https://github.com/tarkovtracker-org/TarkovTracker/issues/1838)) ([0578d4e](https://github.com/tarkovtracker-org/TarkovTracker/commit/0578d4e53b3a8295f8c0a0267324cad70704ecfe))
+
+
+### Features
+
+* **profile:** add a cosmetic Christmas Founder badge ([#1878](https://github.com/tarkovtracker-org/TarkovTracker/issues/1878)) ([9894f0c](https://github.com/tarkovtracker-org/TarkovTracker/commit/9894f0c6509cdd59968a49274dcbc015e8b2839a))
+* **resources:** add armor plate tier list ([#1833](https://github.com/tarkovtracker-org/TarkovTracker/issues/1833)) ([401ff1a](https://github.com/tarkovtracker-org/TarkovTracker/commit/401ff1a9d50037411bd966e247e75d60d3431e41))
+* **resources:** add Keep or Sell ([#1832](https://github.com/tarkovtracker-org/TarkovTracker/issues/1832)) ([932d3be](https://github.com/tarkovtracker-org/TarkovTracker/commit/932d3bef77ea0dd651c39f0c6eb2ac86298f484d))
+* **observability:** add production runtime and operational signals ([#1867](https://github.com/tarkovtracker-org/TarkovTracker/issues/1867)) ([9e29f1b](https://github.com/tarkovtracker-org/TarkovTracker/commit/9e29f1b636bf1e1d7634022bbc1e29ae6cb940c2))
+* **resources:** add Tarkov Team Finder ([#1829](https://github.com/tarkovtracker-org/TarkovTracker/issues/1829)) ([646502f](https://github.com/tarkovtracker-org/TarkovTracker/commit/646502f25cea9913ccb5cbbfbc1f8daef73607bf))
+* add the Season 2 Supporter Pass ([#1699](https://github.com/tarkovtracker-org/TarkovTracker/issues/1699)) ([a7b655f](https://github.com/tarkovtracker-org/TarkovTracker/commit/a7b655fc0f6dff9582e3fbf25f84b1b9e783ea8f))
+* **traders:** allow trader reputation above 10 ([#1801](https://github.com/tarkovtracker-org/TarkovTracker/issues/1801)) ([db47ed2](https://github.com/tarkovtracker-org/TarkovTracker/commit/db47ed2a3c2161b967702ee5f0edb7460ede01d9))
+* **billing:** cap new Season 2 passes at 365 days ([#1840](https://github.com/tarkovtracker-org/TarkovTracker/issues/1840)) ([a37846b](https://github.com/tarkovtracker-org/TarkovTracker/commit/a37846ba17513793577df369111ddbcc42f34f6d))
+* **maps:** customize wheel and double-click controls ([#1879](https://github.com/tarkovtracker-org/TarkovTracker/issues/1879)) ([ed74aa2](https://github.com/tarkovtracker-org/TarkovTracker/commit/ed74aa2539156ac5548ffac6b6c2b061de802fa2))
+* **maps:** customize your position marker appearance ([#1883](https://github.com/tarkovtracker-org/TarkovTracker/issues/1883)) ([3090fe4](https://github.com/tarkovtracker-org/TarkovTracker/commit/3090fe4e26744fc776a732f08d53c91ccd67b339))
+* **profile:** group activity and chart daily progress ([#1850](https://github.com/tarkovtracker-org/TarkovTracker/issues/1850)) ([1b36fcd](https://github.com/tarkovtracker-org/TarkovTracker/commit/1b36fcd797acf239c5d529c3f2d4dabf68180beb))
+* **maps:** include completed story pickups in the All tab ([#1800](https://github.com/tarkovtracker-org/TarkovTracker/issues/1800)) ([e60c359](https://github.com/tarkovtracker-org/TarkovTracker/commit/e60c359d1825661a7b1cb4e9872ba1ca0a460579))
+* **admin:** launch the local Tarkov weapon builder ([#1835](https://github.com/tarkovtracker-org/TarkovTracker/issues/1835)) ([44b3400](https://github.com/tarkovtracker-org/TarkovTracker/commit/44b34003994db8b8455a7fa4ea44b6855993ffd0))
+* **profile:** publish and preview shared profile appearance ([#1884](https://github.com/tarkovtracker-org/TarkovTracker/issues/1884)) ([ef04779](https://github.com/tarkovtracker-org/TarkovTracker/commit/ef04779841a62be7bfc1fea768d85bcf73e5a0b9))
+* **leaderboards:** rank by profile freshness ([#1870](https://github.com/tarkovtracker-org/TarkovTracker/issues/1870)) ([e5c1f1e](https://github.com/tarkovtracker-org/TarkovTracker/commit/e5c1f1e6d68fd249b7437e85cb46fd3963fa717d))
+* **profile:** redesign operator showcase and add preview test account ([#1830](https://github.com/tarkovtracker-org/TarkovTracker/issues/1830)) ([3e03028](https://github.com/tarkovtracker-org/TarkovTracker/commit/3e030286ff6b592e0d84fd4badf2279f91ba0a76))
+* show Kappa progression by trader loyalty group ([#1826](https://github.com/tarkovtracker-org/TarkovTracker/issues/1826)) ([a4e5c93](https://github.com/tarkovtracker-org/TarkovTracker/commit/a4e5c93757d8a780c6f7b9b53ff5e73b7d9e7e2c))
+* **auth:** show last used sign-in method ([#1821](https://github.com/tarkovtracker-org/TarkovTracker/issues/1821)) ([a0200b3](https://github.com/tarkovtracker-org/TarkovTracker/commit/a0200b37a4952fd236eab28d3272750ad44daa49))
+* **maps:** show storyline objectives by task status ([#1788](https://github.com/tarkovtracker-org/TarkovTracker/issues/1788)) ([a6dead7](https://github.com/tarkovtracker-org/TarkovTracker/commit/a6dead78367b46005657fa156e95becefd4fd2ca))
+* **monitoring:** surface billing processing and cloud sync failures ([#1860](https://github.com/tarkovtracker-org/TarkovTracker/issues/1860)) ([e2da576](https://github.com/tarkovtracker-org/TarkovTracker/commit/e2da576ea91ebb1cccb1571e2b7a400d40d53670))
+* **profile:** unify supporter badges with icon-only shields and tooltips ([#1849](https://github.com/tarkovtracker-org/TarkovTracker/issues/1849)) ([292dfb7](https://github.com/tarkovtracker-org/TarkovTracker/commit/292dfb789aea21198e6c1930f28c36d01b8d3451))
+
+
+### Performance Improvements
+
+* **db:** add atomic gateway accounting and preference-aware progress RPCs ([#1874](https://github.com/tarkovtracker-org/TarkovTracker/issues/1874)) ([a5fd956](https://github.com/tarkovtracker-org/TarkovTracker/commit/a5fd956fa23fbba9cedeb9c8cc04aac8b8532df7))
+* **tasks:** add authenticated manifest-only availability checks ([#1881](https://github.com/tarkovtracker-org/TarkovTracker/issues/1881)) ([98ba0ef](https://github.com/tarkovtracker-org/TarkovTracker/commit/98ba0ef833f4ae036e5c0edfe830f7e43726fe8d))
+* **navigation:** defer settings and import chunks until interaction ([#1814](https://github.com/tarkovtracker-org/TarkovTracker/issues/1814)) ([4188986](https://github.com/tarkovtracker-org/TarkovTracker/commit/4188986628187ced27546094dc072b66b4b0a2ba))
+* **tasks:** index quest counts for the map picker ([#1798](https://github.com/tarkovtracker-org/TarkovTracker/issues/1798)) ([b27a0e0](https://github.com/tarkovtracker-org/TarkovTracker/commit/b27a0e019483b83b734a1938766598aa8841e7c1))
+* **seo:** keep the full locale out of the entry bundle ([#1839](https://github.com/tarkovtracker-org/TarkovTracker/issues/1839)) ([c2226bc](https://github.com/tarkovtracker-org/TarkovTracker/commit/c2226bc930c6544656467556d9658378b4836cf9))
+* **streamer:** prepare neutral Kappa catalogs and reuse viewer profile path ([#1872](https://github.com/tarkovtracker-org/TarkovTracker/issues/1872)) ([38b194d](https://github.com/tarkovtracker-org/TarkovTracker/commit/38b194d9a9b193cd88cf8e19ce256ef65545e457))
+* **tasks:** reuse bounded per-mode availability indexes ([#1871](https://github.com/tarkovtracker-org/TarkovTracker/issues/1871)) ([53e0ffa](https://github.com/tarkovtracker-org/TarkovTracker/commit/53e0ffa44cde46b093eaeb69ca6a997867fbfab3))
+* **supabase:** reuse normalized API history during progress sync ([#1773](https://github.com/tarkovtracker-org/TarkovTracker/issues/1773)) ([a142047](https://github.com/tarkovtracker-org/TarkovTracker/commit/a14204700d199da59f4682651ac3c56e89f8153f))
+* reuse release-validated quest catalogs for map availability ([#1857](https://github.com/tarkovtracker-org/TarkovTracker/issues/1857)) ([22c0fd3](https://github.com/tarkovtracker-org/TarkovTracker/commit/22c0fd3f62a44ae62ad69fdd5d749a4569d4df32))
+* **catalog:** reuse verified gzip responses for seven more datasets ([#1869](https://github.com/tarkovtracker-org/TarkovTracker/issues/1869)) ([226da6e](https://github.com/tarkovtracker-org/TarkovTracker/commit/226da6ecaf02cc37c10eb5d5b3377517723f8924))
+* share pending EFT account-name lookups across views ([#1862](https://github.com/tarkovtracker-org/TarkovTracker/issues/1862)) ([a80937c](https://github.com/tarkovtracker-org/TarkovTracker/commit/a80937ca48368f5bc88f30dea4d5bfee56e8812f))
+* **progress:** unblock cold guest startup ([#1843](https://github.com/tarkovtracker-org/TarkovTracker/issues/1843)) ([856502d](https://github.com/tarkovtracker-org/TarkovTracker/commit/856502de9eff17477f2989e8801eb2892d6e9430))
+
 # [1.93.0](https://github.com/tarkovtracker-org/TarkovTracker/compare/v1.92.0...v1.93.0) (2026-12-13)
 
 
