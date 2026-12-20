@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(27);
+SELECT plan(31);
 
 -- The public API Worker (tarkovtracker-org/TarkovTracker-API) calls these objects through
 -- PostgREST with the service_role key. Its supabase-surface.json is the source list and its own
@@ -51,6 +51,19 @@ CREATE TEMP TABLE api_gateway_function_contract (
   signature TEXT, argument_names TEXT[], result_type TEXT
 );
 INSERT INTO api_gateway_function_contract VALUES
+  (
+    'public.read_api_progress_v2(uuid, text, smallint, text, integer, boolean)',
+    ARRAY['p_user_id', 'p_game_mode', 'p_season_number', 'p_known_revision', 'p_known_game_edition',
+      'p_known_require_trader_levels'],
+    'jsonb'
+  ),
+  (
+    'public.record_api_gateway_accounting(uuid, uuid, text, integer, integer, integer, text, timestamptz, text, text, integer, text, text, integer, integer, bigint)',
+    ARRAY['p_user_id', 'p_token_id', 'p_tier', 'p_reads', 'p_writes', 'p_throttled', 'p_user_agent',
+      'p_occurred_at', 'p_endpoint', 'p_client', 'p_status', 'p_kind', 'p_outcome', 'p_limit',
+      'p_remaining', 'p_reset_at_ms'],
+    'void'
+  ),
   ('public.get_progress_task_id_aliases()', ARRAY[]::TEXT[], 'jsonb'),
   ('public.get_active_season_number()', ARRAY[]::TEXT[], 'smallint'),
   ('public.increment_token_usage(uuid)', ARRAY['p_token_id'], 'void'),

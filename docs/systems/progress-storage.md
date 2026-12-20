@@ -2,6 +2,16 @@
 
 Part of the [systems spec](./README.md): summary, flow, files, and invariants per system.
 
+## Gateway rollout
+
+Deploy the additive database migration before enabling gateway callers. The service-role-only
+`read_api_progress_v2` includes `tasks_require_trader_levels` (default true) in both the result
+and the revision/edition comparison. A preference change therefore returns the full progress row.
+`record_api_gateway_accounting` always increments token usage. Passing any daily counter triggers
+the existing daily upsert; passing `p_occurred_at` triggers the existing guarded activity insert.
+All three operations share one transaction: an exception rolls back the whole call. Do not retry
+ambiguous outcomes. The original four RPCs remain available during rollout and rollback.
+
 ## Game-mode and Seasonal progress storage
 
 **Summary.** Persistent PvP, PvE, and numbered Seasonal PvP progress share one normalized table.
