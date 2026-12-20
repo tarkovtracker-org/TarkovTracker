@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { buildTaskEvaluations } from '@/stores/taskAvailability';
+import { buildTaskEvaluations } from '@/utils/tasks/availability';
 import type { StoryChapter, Task, Trader } from '@/types/tarkov';
 vi.mock('vue-i18n', async (importOriginal) => ({
   ...(await importOriginal<typeof import('vue-i18n')>()),

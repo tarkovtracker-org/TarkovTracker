@@ -3,9 +3,9 @@ import { mockNuxtImport } from '@nuxt/test-utils/runtime';
 import { mount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick, reactive } from 'vue';
-import { useGraphBuilder } from '@/composables/useGraphBuilder';
 import { useNeededItemProgress } from '@/features/neededitems/useNeededItemProgress';
 import QuestObjectives from '@/features/tasks/QuestObjectives.vue';
+import { createGraphBuilder } from '@/utils/graphBuilder';
 import type { Task, TaskObjective as Objective } from '@/types/tarkov';
 mockNuxtImport('useI18n', () => () => ({ t: (key: string) => key }));
 vi.mock('@/stores/useMetadata', () => ({ useMetadataStore: () => metadata }));
@@ -25,7 +25,7 @@ const objective: Objective = {
   item: { id: 'weapon', name: 'Base weapon' },
   containsAll: [{ id: 'part', name: 'Required part' }],
 };
-const needs = useGraphBuilder().processTaskData([
+const needs = createGraphBuilder().processTaskData([
   { id: 'gunsmith', objectives: [objective] } as Task,
 ]).neededItemTaskObjectives;
 const metadata = {

@@ -1,7 +1,7 @@
 import { getTaskTraderRequirements } from '@/utils/tasks/requirements';
-import type { TaskAvailabilityResult, TaskEvaluationMap } from '@/stores/taskAvailability';
 import type { Task } from '@/types/tarkov';
 import type { TaskSortDirection, TaskSortMode } from '@/types/taskSort';
+import type { TaskAvailabilityResult, TaskEvaluationMap } from '@/utils/tasks/availability';
 /**
  * Impact score calculation data.
  * Used to calculate how many incomplete successor tasks each task has.

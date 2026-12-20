@@ -1,4 +1,3 @@
-import { taskServerGateBlockers } from '@/stores/taskServerGates';
 import { resolveTraderUnlockTaskIds, type GameMode } from '@/utils/constants';
 import {
   acceptanceBranchClosed,
@@ -14,6 +13,7 @@ import {
   hasMalformedTaskRequirements,
   isDeclaredGate,
 } from '@/utils/tasks/requirements';
+import { taskServerGateBlockers } from '@/utils/tasks/serverGates';
 import {
   isTaskActive,
   isTaskComplete,

@@ -15,22 +15,22 @@ import {
   type RequirementCurrentStatus,
   type RequirementExpectedStatus,
 } from '@/features/tasks/task-requirement-helpers';
-import {
-  hasStoryUnlockProgress,
-  strictAcceptanceBlocker,
-  type TaskBlocker,
-} from '@/stores/taskAvailability';
-import { taskServerGateBlockers } from '@/stores/taskServerGates';
 import { useMetadataStore } from '@/stores/useMetadata';
 import { useProgressStore } from '@/stores/useProgress';
 import { useTarkovStore } from '@/stores/useTarkov';
 import { strictAcceptancePredecessor } from '@/utils/shiftingBalanceAcceptance';
 import { effectiveStoryProgress, storyCatalogForMode } from '@/utils/storyline/objectives';
 import {
+  hasStoryUnlockProgress,
+  strictAcceptanceBlocker,
+  type TaskBlocker,
+} from '@/utils/tasks/availability';
+import {
   normalizeOtherRequirements,
   compareRequirement,
   getTaskTraderRequirements,
 } from '@/utils/tasks/requirements';
+import { taskServerGateBlockers } from '@/utils/tasks/serverGates';
 import { isTaskActive } from '@/utils/taskStatus';
 import type { TaskRequirementPool } from '@/features/tasks/task-pool';
 import type {

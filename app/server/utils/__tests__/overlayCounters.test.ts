@@ -7,7 +7,7 @@ import {
   SUPPORTED_COUNTER_REVISIONS,
   usableCounterDerivations,
 } from '@/server/utils/overlayCounters';
-import { buildTaskEvaluations, type TaskAvailabilityTeamData } from '@/stores/taskAvailability';
+import { buildTaskEvaluations, type TaskAvailabilityTeamData } from '@/utils/tasks/availability';
 import type { Task, TaskCounterDerivation } from '@/types/tarkov';
 const entry = (overrides: Record<string, unknown> = {}) => ({
   revision: '1.1.0',

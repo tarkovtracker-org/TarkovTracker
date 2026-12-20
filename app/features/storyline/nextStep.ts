@@ -4,7 +4,7 @@ import type {
   StorylineObjectiveProgress,
 } from '@/composables/useStorylineChapters';
 import type { EvaluationLookup } from '@/features/dashboard/upNext';
-import type { TaskBlocker } from '@/stores/taskAvailability';
+import type { TaskBlocker } from '@/utils/tasks/availability';
 export interface StorylineTarget {
   chapter: string;
   objective: string;

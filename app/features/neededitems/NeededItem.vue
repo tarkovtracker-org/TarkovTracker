@@ -12,7 +12,6 @@
   import { useCyclingItem } from '@/composables/useCyclingItem';
   import { neededItemKey, type NeededItemTeamNeed } from '@/features/neededitems/neededitem-keys';
   import NeededItemEntry from '@/features/neededitems/NeededItemEntry.vue';
-  import { findAcceptedItemMatchIndex } from '@/features/neededitems/neededItemFilters';
   import { useCraftableItem } from '@/features/neededitems/useCraftableItem';
   import {
     neededCountOf,
@@ -24,6 +23,7 @@
   import { useProgressStore } from '@/stores/useProgress';
   import { useTarkovStore } from '@/stores/useTarkov';
   import { useLocaleNumberFormatter } from '@/utils/formatters';
+  import { findAcceptedItemMatchIndex } from '@/utils/neededItems/filters';
   import type { NeededItemHideoutModule, NeededItemTaskObjective } from '@/types/tarkov';
   const props = withDefaults(
     defineProps<{

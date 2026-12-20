@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ref } from 'vue';
 import { TASK_ID_REGISTRY } from '@/utils/constants';
-import type { TaskEvaluationMap } from '@/stores/taskAvailability';
 import type { Task } from '@/types/tarkov';
+import type { TaskEvaluationMap } from '@/utils/tasks/availability';
 const { trackEventMock, trackTaskActionMock } = vi.hoisted(() => ({
   trackEventMock: vi.fn(),
   trackTaskActionMock: vi.fn(),

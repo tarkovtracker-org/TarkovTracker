@@ -363,3 +363,37 @@ describe('Fallow audit context', () => {
     expect(readdirSync(scratch)).toEqual([]);
   });
 });
+describe('TarkovTracker architecture boundaries', () => {
+  it('blocks client-to-server and server-to-client imports while allowing shared helpers', () => {
+    const { boundaries } = JSON.parse(readFileSync(join(root, '.fallowrc.json'), 'utf8'));
+    write('.fallowrc.json', JSON.stringify({ boundaries }));
+    write('app/server/handler.ts', "import '../pages/client';\nimport '../utils/shared';");
+    write('app/pages/client.ts', 'export const client = true;');
+    write('app/utils/shared.ts', 'export const shared = true;');
+    for (const source of [
+      'middleware/guard',
+      'layouts/default',
+      'workers/parser',
+      'future/entry',
+    ]) {
+      write('app/' + source + '.ts', "import '../server/handler';");
+    }
+    write('app/app.config.ts', "import './server/handler';");
+    const result = spawnSync(
+      process.execPath,
+      [fallow, 'architecture', '--format', 'json', '--quiet', '--no-cache'],
+      { cwd: repository, encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 }
+    );
+    const output = report(result, 1);
+    expect(
+      output.boundary_violations.map(({ from_path, to_path }) => [from_path, to_path])
+    ).toEqual([
+      ['app/app.config.ts', 'app/server/handler.ts'],
+      ['app/future/entry.ts', 'app/server/handler.ts'],
+      ['app/layouts/default.ts', 'app/server/handler.ts'],
+      ['app/middleware/guard.ts', 'app/server/handler.ts'],
+      ['app/server/handler.ts', 'app/pages/client.ts'],
+      ['app/workers/parser.ts', 'app/server/handler.ts'],
+    ]);
+  });
+});

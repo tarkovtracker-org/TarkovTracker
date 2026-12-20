@@ -1,13 +1,5 @@
 import { useNeededItemsSorting } from '@/composables/useNeededItemsSorting';
 import {
-  findAcceptedItemMatchIndex,
-  getNeededItemData,
-  getNeededItemId,
-  isNonFirSpecialEquipment,
-  itemMatchesQuery,
-  neededCountOf,
-} from '@/features/neededitems/neededItemFilters';
-import {
   addAggregatedNeed,
   addGroupedNeedCounts,
   createGroupAccumulator,
@@ -27,6 +19,14 @@ import { useTarkovStore } from '@/stores/useTarkov';
 import { isCurrencyItemId } from '@/utils/constants';
 import { fuzzyMatch } from '@/utils/fuzzySearch';
 import { logger } from '@/utils/logger';
+import {
+  findAcceptedItemMatchIndex,
+  getNeededItemData,
+  getNeededItemId,
+  isNonFirSpecialEquipment,
+  itemMatchesQuery,
+  neededCountOf,
+} from '@/utils/neededItems/filters';
 import { perfNow, roundPerfMs } from '@/utils/perf';
 import { ALL_TAB_ICON } from '@/utils/statusTones';
 import {
