@@ -24,8 +24,13 @@
   </div>
 </template>
 <script setup lang="ts">
+  import type { MapInputPreferences } from '@/features/maps/utils/mapInput';
   /** Map shortcuts as one action-to-keys table, plus the few things no key does. */
-  const props = defineProps<{ hasMultipleFloors: boolean; resizable: boolean }>();
+  const props = defineProps<{
+    hasMultipleFloors: boolean;
+    resizable: boolean;
+    inputPreferences: MapInputPreferences;
+  }>();
   const { t } = useI18n({ useScope: 'global' });
   type Token = { kind: 'key' | 'joiner' | 'note'; text: string };
   const TOKEN_CLASSES: Record<Token['kind'], string> = {
@@ -44,11 +49,26 @@
     ]);
     return note ? [...tokens, { kind: 'note', text: note }] : tokens;
   };
+  const wheelCombo = (binding: MapInputPreferences['wheelZoom']): string[][] => {
+    if (binding === 'off') return [];
+    const scroll = t('maps.controls.binding.scroll');
+    if (binding === 'scroll') return [[scroll]];
+    return [[t(`maps.controls.modifier.${binding}`), scroll]];
+  };
+  const zoomCombos = computed(() => [
+    ...wheelCombo(props.inputPreferences.wheelZoom),
+    ...(props.inputPreferences.doubleClickZoom ? [[t('maps.controls.double_click')]] : []),
+    ['Q/E'],
+  ]);
   const rows = computed(() =>
     [
       { key: 'pan', combos: [['WASD'], ['←↑↓→']], note: t('maps.help.or_drag') },
-      { key: 'zoom', combos: [['Shift', 'Scroll'], ['Q/E']] },
-      { key: 'floor', combos: [['Ctrl', 'Scroll']], hidden: !props.hasMultipleFloors },
+      { key: 'zoom', combos: zoomCombos.value },
+      {
+        key: 'floor',
+        combos: wheelCombo(props.inputPreferences.wheelFloor),
+        hidden: !props.hasMultipleFloors || props.inputPreferences.wheelFloor === 'off',
+      },
       { key: 'reset', combos: [['R']] },
       { key: 'click_at_cursor', combos: [['F']] },
       { key: 'copy_coordinates', combos: [['C']] },
