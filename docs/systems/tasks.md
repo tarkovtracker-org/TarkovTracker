@@ -134,7 +134,11 @@ an hour and the filename cannot safely establish a fresh capture, the file is ke
 Cleanup does not persist across reloads, folder changes, or stops. Write errors disable it without
 interrupting position tracking. The map's position control shows when cleanup is on and can turn it off.
 
-The **You** marker shows the position and heading from the last detected in-game screenshot. Its halo pulses when motion is enabled. Follow mode centers the map
+The **You** marker shows the position and heading from the last detected in-game screenshot.
+In Map options → View, **Your position marker** adjusts size and switches between Standard
+(the default pulsing halo when motion is enabled) and Arrow only. Arrow only removes the halo
+and label without removing the floor indicator. Appearance is saved in this browser and does
+not change tracking, follow, or screenshot cleanup. Follow mode centers the map
 and switches floors when the position matches one selectable floor. Inline and fullscreen maps
 share the same session.
 

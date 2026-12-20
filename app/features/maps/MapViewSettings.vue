@@ -82,6 +82,7 @@
         :step="0.1"
       />
     </MapPanelSection>
+    <MapRaidMarkerSettings />
     <MapPanelSection :title="t('settings.interface.maps.colors.title')">
       <MapObjectiveColorControls />
       <details class="group/colors" data-testid="map-custom-colors">
@@ -124,6 +125,7 @@
   import MapMarkerColorControls from '@/features/maps/MapMarkerColorControls.vue';
   import MapObjectiveColorControls from '@/features/maps/MapObjectiveColorControls.vue';
   import MapPanelSection from '@/features/maps/MapPanelSection.vue';
+  import MapRaidMarkerSettings from '@/features/maps/MapRaidMarkerSettings.vue';
   import MapRangeSetting from '@/features/maps/MapRangeSetting.vue';
   import { usePreferencesStore } from '@/stores/usePreferences';
   /**
