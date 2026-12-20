@@ -15,6 +15,7 @@ const viewerRequiresTraderLevels = ref(true);
 const admin = ref(false);
 const streaming = ref(false);
 const viewer = { loggedIn: false, id: null as string | null };
+const fetchVisibilityRows = vi.fn();
 const account = {
   billingSubscription: ref({ stripeSubscriptionId: '' }),
   hasHolidayBadge: ref(false),
@@ -215,7 +216,10 @@ mockNuxtImport('useNuxtApp', () => () => ({
       auth: {
         getSession: vi.fn().mockResolvedValue({ data: { session: null } }),
       },
-      from: () => ({ upsert: vi.fn() }),
+      from: () => ({
+        upsert: vi.fn(),
+        select: () => ({ eq: () => ({ in: fetchVisibilityRows }) }),
+      }),
     },
   },
 }));
@@ -321,9 +325,13 @@ describe('ProfileProgression storyline chapter toggle', () => {
     const wrapper = await createWrapper();
     const icons = wrapper.findAll('section span[role="img"][tabindex="0"]');
     expect(icons).toHaveLength(2);
-    const nameRow = wrapper.get('h1').element.parentElement;
-    expect(nameRow?.contains(icons[0]!.element)).toBe(false);
-    expect(nameRow?.contains(icons[1]!.element)).toBe(true);
+    const name = wrapper.get('h1').element;
+    const nameGroup = name.parentElement;
+    expect(nameGroup?.contains(icons[0]!.element)).toBe(false);
+    expect(nameGroup?.contains(icons[1]!.element)).toBe(true);
+    expect(icons[1]!.element.compareDocumentPosition(name) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING
+    );
     expect(icons.map((icon) => icon.text())).toEqual(['', '']);
     expect(icons[0]?.classes()).toContain('inset-2');
     expect(icons[0]?.get('img').attributes()).toMatchObject({
@@ -358,6 +366,7 @@ describe('ProfileProgression storyline chapter toggle', () => {
     const card = mount(ProfileHeroCard, {
       props: {
         ...props,
+        editionLabel: 'Standard',
         customization: {
           ...props.customization,
           avatarMode: 'achievement',
@@ -377,12 +386,12 @@ describe('ProfileProgression storyline chapter toggle', () => {
       global: {
         stubs: {
           ProfileHeroControls: true,
-          UBadge: true,
+          UBadge: { template: '<span><slot /></span>' },
           UTooltip: { template: '<span><slot /></span>' },
         },
       },
     });
-    const nameRow = card.get('h1').element.parentElement;
+    const nameRow = card.get('[data-testid="profile-identity"]').element;
     expect(nameRow?.querySelector('[aria-label="Earned trophy"] img')?.getAttribute('src')).toBe(
       '/trophy.png'
     );
@@ -390,6 +399,7 @@ describe('ProfileProgression storyline chapter toggle', () => {
     expect(nameRow?.querySelector('img[src^="/img/game-modes/"]')).toBeNull();
     expect(card.find('img[src="/img/game-modes/pvp.png"]').exists()).toBe(true);
     expect(card.text()).toContain('Custom operator bio');
+    expect(card.text()).toContain('Game Edition: Standard');
     card.unmount();
     wrapper.unmount();
   });
@@ -782,9 +792,56 @@ describe('ProfileProgression storyline chapter toggle', () => {
       expect(wrapper.findComponent({ name: 'ProfileShareModal' }).props('canShareProfile')).toBe(
         profilePublic
       );
+      expect(wrapper.get('[data-testid="profile-access"]').text()).toBe(
+        profilePublic ? 'Public' : 'Private'
+      );
+      expect(wrapper.text()).not.toContain('Shared View');
+      expect(wrapper.text()).not.toContain('page.profile.customize_button');
       wrapper.unmount();
     }
   );
+  it('labels the confirmed visibility for the profile owner and keeps editing available', async () => {
+    viewer.loggedIn = true;
+    viewer.id = '11111111-1111-4111-8111-111111111111';
+    routeState.query = { mode: 'pve' };
+    fetchVisibilityRows.mockResolvedValueOnce({
+      data: [{ game_mode: 'pve', season_number: 0, profile_public: true }],
+      error: null,
+    });
+    const wrapper = await createWrapper();
+    await flushPromises();
+    expect(wrapper.get('[data-testid="profile-access"]').text()).toBe('Public');
+    expect(wrapper.text()).toContain('page.profile.customize_button');
+    expect(wrapper.text()).toContain('Copy profile link');
+    await wrapper.get('[data-profile-mode="pvp"]').trigger('click');
+    expect(wrapper.get('[data-testid="profile-access"]').text()).toBe('Private');
+    expect(wrapper.text()).toContain('Account Settings');
+    expect(wrapper.text()).not.toContain('Copy profile link');
+    wrapper.unmount();
+  });
+  it('labels a visitor view Public and does not offer customization', async () => {
+    routeState.params = { handle: 'rat_one', mode: 'pve' };
+    sharedProfileFetch.mockResolvedValueOnce({
+      data: createProgressData({ displayName: 'Rat One' }),
+      mode: 'pve',
+      visibility: 'public',
+    });
+    const wrapper = await createWrapper();
+    await flushPromises();
+    expect(wrapper.get('[data-testid="profile-access"]').text()).toBe('Public');
+    expect(wrapper.text()).toContain('Copy profile link');
+    expect(wrapper.text()).not.toContain('page.profile.customize_button');
+    wrapper.unmount();
+  });
+  it('does not guess access for a profile that failed to load', async () => {
+    routeState.params = { handle: 'rat_one', mode: 'pve' };
+    sharedProfileFetch.mockRejectedValueOnce({ statusCode: 404 });
+    const wrapper = await createWrapper();
+    await flushPromises();
+    expect(wrapper.find('[data-testid="profile-access"]').exists()).toBe(false);
+    expect(wrapper.text()).not.toContain('Copy profile link');
+    wrapper.unmount();
+  });
   it('retries an explicit handle mode after a temporary failure', async () => {
     routeState.params = { handle: 'rat_one', mode: 'pve' };
     vi.stubGlobal('$fetch', sharedProfileFetch);
@@ -883,6 +940,8 @@ describe('ProfileProgression storyline chapter toggle', () => {
     account.isActiveSubscriber.value = false;
     account.hasHolidayBadge.value = false;
     vi.clearAllMocks();
+    fetchVisibilityRows.mockReset();
+    fetchVisibilityRows.mockResolvedValue({ data: [], error: null });
     setActivePinia(createPinia());
     profileMetadataTasks.value = [];
     profileHideoutStations.value = [];
