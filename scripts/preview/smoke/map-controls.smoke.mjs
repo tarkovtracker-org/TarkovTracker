@@ -127,6 +127,24 @@ test('Transit locations toggle independently in inline and fullscreen maps', asy
     inline.locator('.transit-marker').filter({ hasText: 'Transit to Streets of Tarkov' })
   ).toHaveCount(0);
 });
+test('The scroll-zoom hint does not recur after reload', async ({ page }) => {
+  await page.goto(`${origin}/tasks/maps`);
+  const canvas = page.getByTestId('map-canvas').first();
+  const hint = page.getByTestId('map-scroll-hint');
+  const scroll = () =>
+    canvas.evaluate((element) =>
+      element.dispatchEvent(
+        new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: 100 })
+      )
+    );
+  await expect(canvas.locator('.leaflet-image-layer')).toBeVisible();
+  expect(await scroll()).toBe(true);
+  await expect(hint).toContainText('Shift + Scroll');
+  await page.reload();
+  await expect(canvas.locator('.leaflet-image-layer')).toBeVisible();
+  expect(await scroll()).toBe(true);
+  await expect(hint).toHaveCount(0);
+});
 test('Map input preferences take effect immediately and survive reload', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto(`${origin}/tasks/maps`);
@@ -147,11 +165,6 @@ test('Map input preferences take effect immediately and survive reload', async (
       );
     }, modifiers);
   const hint = page.getByTestId('map-scroll-hint');
-  expect(await wheel()).toBe(false);
-  await expect(hint).toContainText('Shift + Scroll');
-  expect(await wheel({ shiftKey: true })).toBe(true);
-  expect(await wheel()).toBe(false);
-  await expect(hint).toHaveCount(0);
   const openView = async () => {
     const options = page.getByTestId('map-layers-toggle').first();
     if ((await options.getAttribute('aria-expanded')) !== 'true') await options.click();

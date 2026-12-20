@@ -1035,6 +1035,8 @@ describe('LeafletMap controls', () => {
       const canvas = wrapper.get('[data-testid="map-canvas"]');
       const hint = () => wrapper.find('[data-testid="map-scroll-hint"]');
       expect(hint().exists()).toBe(false);
+      await canvas.trigger('wheel', { deltaX: 100 });
+      expect(hint().exists()).toBe(false);
       const wheel = new WheelEvent('wheel', { deltaY: 100, cancelable: true, bubbles: true });
       canvas.element.dispatchEvent(wheel);
       await nextTick();
