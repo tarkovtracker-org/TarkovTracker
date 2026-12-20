@@ -19,6 +19,7 @@
     :kappa-confidence-label="kappaConfidenceLabel"
     :completed-kappa-tasks="completedKappaTasks"
     :total-kappa-tasks="totalKappaTasks"
+    :show-collector-link="showCollectorLink"
     :completed-lightkeeper-tasks="completedLightkeeperTasks"
     :total-lightkeeper-tasks="totalLightkeeperTasks"
     :prestige-level="prestigeLevel"
@@ -74,12 +75,17 @@
     TraderStanding,
   } from '@/features/profile/profileShowcaseHelpers';
   import type { dailyActivity, groupedActivity } from '@/features/profile/profileTimeline';
-  import type { KappaProjection, TimelineTone } from '@/features/profile/profileTypes';
+  import type {
+    KappaProjection,
+    ProfileDetailTab,
+    ProfileTab,
+    TimelineTone,
+  } from '@/features/profile/profileTypes';
   import type { TaskObjectiveProgress, UserProgressData } from '@/types/progress';
   import type { HideoutStation, StoryChapter, Task } from '@/types/tarkov';
   import type { GameMode } from '@/utils/constants';
   defineProps<{
-    visibleTab: 'overview' | 'tasks' | 'hideout' | 'storyline' | 'achievements' | null;
+    visibleTab: ProfileTab | null;
     progressTiles: readonly ProgressStripTile[];
     showcaseAchievements: readonly ShowcaseAchievement[];
     earnedAchievementsCount: number;
@@ -98,6 +104,7 @@
     kappaConfidenceLabel: string;
     completedKappaTasks: number;
     totalKappaTasks: number;
+    showCollectorLink: boolean;
     completedLightkeeperTasks: number;
     totalLightkeeperTasks: number;
     prestigeLevel: number;
@@ -121,7 +128,7 @@
     isInactiveOwnMode: boolean;
   }>();
   const emit = defineEmits<{
-    jumpTab: [tabIndex: number];
+    jumpTab: [tab: ProfileDetailTab];
     toggleChapter: [chapterId: string];
     toggleObjective: [chapterId: string, objectiveId: string];
     changeAchievement: [id: string, complete: boolean];

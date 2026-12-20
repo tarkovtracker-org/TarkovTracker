@@ -2597,6 +2597,8 @@
       "achievement_percentage": "{percentage} of players earned this achievement (adjusted by tarkov.dev)",
       "achievement_dev": "Open {name} on tarkov.dev",
       "achievement_mode": "Switch your active game mode to edit these achievements.",
+      "back_to_overview": "Back to overview",
+      "view_collector_requirements": "View Collector requirements",
       "kappa_projection_subtitle": "Finished duration or estimated ETA",
       "kappa_unknown": "Kappa timeline unavailable",
       "kappa_unknown_detail": "No Kappa tasks detected for this profile.",
