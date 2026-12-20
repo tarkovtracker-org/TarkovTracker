@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { effectScope, nextTick, ref, shallowRef } from 'vue';
 import maps from '@/data/maps.json';
+import { useRaidMarkerAppearance } from '@/features/maps/composables/useRaidMarkerAppearance';
 import { useRaidPositionMarker } from '@/features/maps/composables/useRaidPositionMarker';
 import type { MapSvgConfig, TarkovMap } from '@/types/tarkov';
 import type L from 'leaflet';
@@ -51,9 +52,11 @@ function setupMarker() {
       elevationLabel: () => elevationLabel.value,
     })
   );
+  const appearance = scope.run(useRaidMarkerAppearance)!;
   const element = () => divIcon.mock.lastCall![0].html as HTMLElement;
   return {
     scope,
+    appearance,
     canCleanup,
     checkVisibility,
     loading,
@@ -100,6 +103,34 @@ describe('raid position marker', () => {
       marker.scope.stop();
     }
     expect(marker.remove).toHaveBeenCalledTimes(3);
+  });
+  it('resizes and switches style without replacing the plotted marker or disturbing follow', async () => {
+    localStorage.removeItem('map_raid_marker_appearance');
+    const marker = setupMarker();
+    try {
+      const element = marker.element();
+      const face = element.querySelector<HTMLElement>('[data-raid-marker-face]')!;
+      const pulse = element.querySelector<HTMLElement>('[data-raid-position-pulse]')!;
+      const heading = element.querySelector('svg')?.style.rotate;
+      expect(face.style.width).toBe('100%');
+      expect(pulse.hidden).toBe(false);
+      marker.appearance.value = { style: 'arrow', size: 75 };
+      await nextTick();
+      expect(marker.element()).toBe(element);
+      expect(face.style.width).toBe('75%');
+      expect(pulse.hidden).toBe(true);
+      expect(element.querySelector('.rounded-full.ring-2')).toBeNull();
+      expect(element.querySelector('svg')?.classList.contains('stroke-black')).toBe(true);
+      expect(element.querySelector('svg')?.style.rotate).toBe(heading);
+      expect(element.querySelector('.map-elevation')).not.toBeNull();
+      expect(marker.remove).not.toHaveBeenCalled();
+      expect(marker.panTo).not.toHaveBeenCalled();
+      expect(marker.setFloor).not.toHaveBeenCalled();
+      expect(marker.onScreenshotPlotted).not.toHaveBeenCalled();
+    } finally {
+      marker.scope.stop();
+      localStorage.removeItem('map_raid_marker_appearance');
+    }
   });
   it('does not plot or follow a capture on a map that differs from the confirmed raid map', async () => {
     const marker = setupMarker();
