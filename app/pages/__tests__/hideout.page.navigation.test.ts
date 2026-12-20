@@ -3,6 +3,7 @@ import { flushPromises } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
 import HideoutPage from '@/pages/hideout.vue';
+import { STORAGE_KEYS } from '@/utils/storageKeys';
 import type { HideoutStation } from '@/types/tarkov';
 const { page } = await vi.hoisted(async () => {
   const { computed, reactive, ref } = await import('vue');
@@ -50,16 +51,25 @@ mockNuxtImport('usePageHelpContent', () => () => ({
   getPageHelpContent: () => ({ title: 'Hideout help' }),
 }));
 mockNuxtImport('useHideoutRouteSync', () => () => {});
-vi.mock('@/composables/useHideoutFiltering', () => ({
-  useHideoutFiltering: () => ({
-    activePrimaryView: page.activePrimaryView,
-    isStoreLoading: page.isStoreLoading,
-    stationCounts: { value: { all: 12, available: 12, locked: 0, maxed: 0 } },
-    stationsForView: (stations: HideoutStation[], view: string) =>
-      view === 'maxed' ? [] : stations,
-    visibleStations: { value: page.stations },
-  }),
-}));
+vi.mock('@/composables/useHideoutFiltering', async () => {
+  const { computed } = await import('vue');
+  return {
+    useHideoutFiltering: (order: { value: string }) => {
+      const sorted = (stations: HideoutStation[]) =>
+        order.value === 'name'
+          ? [...stations].sort((a, b) => a.name.localeCompare(b.name))
+          : stations;
+      return {
+        activePrimaryView: page.activePrimaryView,
+        isStoreLoading: page.isStoreLoading,
+        stationCounts: { value: { all: 12, available: 12, locked: 0, maxed: 0 } },
+        stationsForView: (stations: HideoutStation[], view: string) =>
+          view === 'maxed' ? [] : sorted(stations),
+        visibleStations: computed(() => sorted(page.stations)),
+      };
+    },
+  };
+});
 vi.mock('@/composables/useHideoutStationStatus', () => ({
   useHideoutStationStatus: () => ({
     getStationStatus: (station: HideoutStation) => page.statuses[station.id] ?? 'available',
@@ -113,7 +123,7 @@ const stubs = {
   HideoutStationGrid: {
     props: ['visibleStationsSlice', 'highlightedStationId', 'highlightedModuleId'],
     template:
-      '<div data-stub="grid" :data-count="visibleStationsSlice.length" :data-station="String(highlightedStationId)" :data-module="String(highlightedModuleId)" />',
+      '<div data-stub="grid" :data-count="visibleStationsSlice.length" :data-first-ids="visibleStationsSlice.map(station => station.id).join(\',\')" :data-station="String(highlightedStationId)" :data-module="String(highlightedModuleId)" />',
   },
   PageHelpSpotlight: {
     name: 'PageHelpSpotlight',
@@ -125,12 +135,19 @@ const stubs = {
   SettingsButton: true,
   StatusTabBar: {
     props: ['modelValue'],
-    template: '<div data-stub="tabs" :data-view="modelValue" />',
+    template: '<div data-stub="tabs" :data-view="modelValue"><slot name="actions" /></div>',
   },
   UAlert: true,
   UButton: true,
   UIcon: true,
   UModal: true,
+  USelect: {
+    props: ['modelValue', 'items'],
+    emits: ['update:modelValue'],
+    template: `<select :value="modelValue" @change="$emit('update:modelValue', $event.target.value)">
+      <option v-for="item in items" :key="item.value" :value="item.value">{{ item.label }}</option>
+    </select>`,
+  },
 };
 const mountPage = async () => {
   const wrapper = await mountSuspended(HideoutPage, { global: { stubs } });
@@ -157,6 +174,7 @@ const grid = (wrapper: PageWrapper) => wrapper.find('[data-stub="grid"]').attrib
 const linkClears = () =>
   page.replace.mock.calls.filter(([target]) => (target as { path?: string })?.path === '/hideout');
 beforeEach(() => {
+  localStorage.removeItem(STORAGE_KEYS.hideoutStationSort);
   page.helpOpen.value = false;
   page.isStoreLoading.value = false;
   page.replace.mockClear();
@@ -230,6 +248,29 @@ describe('hideout page help tour', () => {
     });
   });
 });
+describe('hideout station sort', () => {
+  it('defaults to readiness and remembers the selected sort in this browser', async () => {
+    const wrapper = await mountPage();
+    const select = wrapper.get<HTMLSelectElement>('[data-testid="hideout-station-sort"]');
+    expect(select.element.value).toBe('readiness');
+    expect(grid(wrapper)['data-first-ids']).toContain('station-0,station-1,station-2');
+    await select.setValue('name');
+    expect(grid(wrapper)['data-first-ids']).toContain('station-0,station-1,station-10');
+    expect(localStorage.getItem(STORAGE_KEYS.hideoutStationSort)).toBe('name');
+    wrapper.unmount();
+    const remounted = await mountPage();
+    expect(
+      remounted.get<HTMLSelectElement>('[data-testid="hideout-station-sort"]').element.value
+    ).toBe('name');
+  });
+  it('falls back to readiness for an unsupported saved sort', async () => {
+    localStorage.setItem(STORAGE_KEYS.hideoutStationSort, 'unknown');
+    const wrapper = await mountPage();
+    expect(
+      wrapper.get<HTMLSelectElement>('[data-testid="hideout-station-sort"]').element.value
+    ).toBe('readiness');
+  });
+});
 describe('hideout page station deep links', () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
@@ -253,6 +294,13 @@ describe('hideout page station deep links', () => {
       'data-station': 'station-8',
     });
     expect(linkClears()).toEqual([[{ path: '/hideout', query: {} }]]);
+  });
+  it('reveals a deep-linked card beyond the first batch in alphabetical order', async () => {
+    localStorage.setItem(STORAGE_KEYS.hideoutStationSort, 'name');
+    page.route.query = { station: 'station-5' };
+    const wrapper = await mountPage();
+    expect(grid(wrapper)).toMatchObject({ 'data-count': '8', 'data-station': 'station-5' });
+    expect(grid(wrapper)['data-first-ids']?.split(',').at(-1)).toBe('station-5');
   });
   it('uses the first value of repeated query params and drops an empty module', async () => {
     page.route.query = { module: ['', 'station-3-1'], station: ['station-3', 'station-9'] };

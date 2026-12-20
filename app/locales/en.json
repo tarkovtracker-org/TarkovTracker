@@ -2092,6 +2092,11 @@
       "public_requirements": "PvP station requirements",
       "no_listed_requirements": "No requirements listed for this level.",
       "status_tabs_label": "Station status",
+      "sort": {
+        "label": "Sort stations",
+        "readiness": "Ready first",
+        "name": "Name (A–Z)"
+      },
       "map": {
         "title": "Hideout map",
         "layout": "Hideout layout",

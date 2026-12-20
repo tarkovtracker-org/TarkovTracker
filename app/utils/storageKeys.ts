@@ -32,6 +32,7 @@ export const STORAGE_KEYS = {
   sessionDataMigrated: `${STORAGE_PREFIX}tarkovDataMigrated`,
   activityLogManual: `${STORAGE_PREFIX}activity_log_manual`,
   activityLogLastRead: `${STORAGE_PREFIX}activity_log_last_read`,
+  hideoutStationSort: `${STORAGE_PREFIX}hideout_station_sort`,
   tasksMapPanelExpanded: `${STORAGE_PREFIX}tasks_map_panel_expanded`,
   supportBannerDismissedAt: `${STORAGE_PREFIX}support_banner_dismissed_at`,
   changelogLastSeen: `${STORAGE_PREFIX}changelog_last_seen`,
