@@ -9,6 +9,7 @@
           :kappa-confidence-label="kappaConfidenceLabel"
           :completed-kappa-tasks="completedKappaTasks"
           :total-kappa-tasks="totalKappaTasks"
+          :show-collector-link="showCollectorLink"
           :completed-lightkeeper-tasks="completedLightkeeperTasks"
           :total-lightkeeper-tasks="totalLightkeeperTasks"
           :prestige-level="prestigeLevel"
@@ -21,7 +22,7 @@
           :items="showcaseAchievements"
           :earned-count="earnedAchievementsCount"
           :total-count="totalAchievementsCount"
-          @view-all="emit('jumpTab', 4)"
+          @view-all="emit('jumpTab', 'achievements')"
         />
         <ProfileTraderStrip v-if="showTraders" :standings="traderStandings" />
       </div>
@@ -55,7 +56,11 @@
     TraderStanding,
   } from '@/features/profile/profileShowcaseHelpers';
   import type { dailyActivity, groupedActivity } from '@/features/profile/profileTimeline';
-  import type { KappaProjection, TimelineTone } from '@/features/profile/profileTypes';
+  import type {
+    KappaProjection,
+    ProfileDetailTab,
+    TimelineTone,
+  } from '@/features/profile/profileTypes';
   interface Props {
     progressTiles: readonly ProgressStripTile[];
     showcaseAchievements: readonly ShowcaseAchievement[];
@@ -75,6 +80,7 @@
     kappaConfidenceLabel: string;
     completedKappaTasks: number;
     totalKappaTasks: number;
+    showCollectorLink: boolean;
     completedLightkeeperTasks: number;
     totalLightkeeperTasks: number;
     prestigeLevel: number;
@@ -82,7 +88,7 @@
     formatDateTime: (timestamp: number) => string;
   }
   const props = defineProps<Props>();
-  const emit = defineEmits<{ jumpTab: [tabIndex: number] }>();
+  const emit = defineEmits<{ jumpTab: [tab: ProfileDetailTab] }>();
   const isVisible = (key: ProfileModuleKey) => !props.hiddenModules.includes(key);
   const showEndgame = computed(() => isVisible('endgame'));
   const showTrophies = computed(() => isVisible('trophies'));

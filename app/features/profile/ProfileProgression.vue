@@ -46,18 +46,31 @@
         variant="soft"
         :title="statusAlert.title"
       />
-      <UTabs
+      <div
         v-if="canRenderProfileContent"
-        :items="profileTabItems"
-        :ui="{
-          label: 'max-md:sr-only',
-          trailingBadge: 'max-xl:hidden',
-          trigger: 'justify-center',
-        }"
-        :model-value="String(selectedTabIndex)"
-        class="w-full"
-        @update:model-value="onTabChange"
-      />
+        v-show="visibleProfileTab !== 'overview'"
+        class="space-y-2"
+      >
+        <UButton
+          icon="i-lucide-arrow-left"
+          color="neutral"
+          variant="ghost"
+          size="sm"
+          @click="onTabChange('overview')"
+        >
+          {{ t('page.profile.back_to_overview') }}
+        </UButton>
+        <UTabs
+          :items="profileTabItems"
+          :ui="{
+            label: 'max-md:sr-only',
+            trigger: 'justify-center',
+          }"
+          :model-value="selectedProfileTab"
+          class="w-full"
+          @update:model-value="onTabChange"
+        />
+      </div>
       <ProfileTabPanel
         :visible-tab="visibleProfileTab"
         :progress-tiles="progressStripTiles"
@@ -78,6 +91,7 @@
         :kappa-confidence-label="kappaConfidenceLabel"
         :completed-kappa-tasks="completedKappaTasks"
         :total-kappa-tasks="totalKappaTasks"
+        :show-collector-link="isViewingCurrentMode"
         :completed-lightkeeper-tasks="completedLightkeeperTasks"
         :total-lightkeeper-tasks="totalLightkeeperTasks"
         :prestige-level="modeData.prestigeLevel ?? 0"
@@ -99,7 +113,7 @@
         :selected-mode="selectedMode"
         :achievement-progress="modeData.achievements"
         :is-inactive-own-mode="isInactiveOwnMode"
-        @jump-tab="selectedTabIndex = $event"
+        @jump-tab="onTabChange"
         @toggle-chapter="handleStoryChapterToggle"
         @toggle-objective="handleStoryObjectiveToggle"
         @change-achievement="handleAchievementChange"
@@ -168,6 +182,7 @@
     dailyActivity,
     groupedActivity,
   } from '@/features/profile/profileTimeline';
+  import { PROFILE_TAB_PANELS } from '@/features/profile/profileTypes';
   import { useAchievements } from '@/features/profile/useAchievements';
   import { useProfileTaskMetadata } from '@/features/profile/useProfileTaskMetadata';
   import { buildTaskEvaluations } from '@/stores/taskAvailability';
@@ -217,6 +232,7 @@
   import type { OperatorCardPayload } from '@/features/profile/profileCardCanvas';
   import type { ProgressStripTile } from '@/features/profile/ProfileProgressStrip.vue';
   import type {
+    ProfileTab,
     KappaProjection,
     TimelineEvent,
     TimelineTone,
@@ -224,9 +240,6 @@
   import type { UserProgressData } from '@/stores/progressState';
   import type { Task } from '@/types/tarkov';
   const TIMELINE_LIMIT = 24;
-  /** Panels in tab order; any later tab index shows the achievements panel. */
-  const PROFILE_TAB_PANELS = ['overview', 'tasks', 'hideout', 'storyline'] as const;
-  type ProfileTabPanel = (typeof PROFILE_TAB_PANELS)[number] | 'achievements';
   const DEFAULT_PROGRESS_DATA: UserProgressData = {
     displayName: null,
     hideoutModules: {},
@@ -294,11 +307,10 @@
       : (routeSharedUserId.value ?? querySharedUserId.value)
   );
   const { handle: ownHandle } = useOwnProfileHandle(computed(() => !sharedUserId.value));
-  const selectedMode = ref<GameMode>(
-    normalizeMode(route.params.mode) ??
-      normalizeMode(route.query.mode) ??
-      tarkovStore.getCurrentGameMode()
+  const routeMode = computed(
+    () => normalizeMode(route.params.mode) ?? normalizeMode(route.query.mode)
   );
+  const selectedMode = ref<GameMode>(routeMode.value ?? tarkovStore.getCurrentGameMode());
   const metadataResult = useProfileTaskMetadata(
     selectedMode,
     computed(() => metadataStore.languageCode)
@@ -367,17 +379,15 @@
     () => void loadProfileVisibility(),
     { immediate: true }
   );
-  watch(
-    () => [route.params.mode, route.query.mode] as const,
-    ([paramMode, queryMode]) => {
-      const normalizedMode = normalizeMode(paramMode) ?? normalizeMode(queryMode);
-      if (normalizedMode && normalizedMode !== selectedMode.value) {
-        selectedMode.value = normalizedMode;
-      }
+  watch([routeMode, sharedUserId], ([mode, userId]) => {
+    if (mode) {
+      selectedMode.value = mode;
+      return;
     }
-  );
-  watch(selectedMode, (mode) => {
-    if (sharedHandle.value) return;
+    // A shared handle without a mode gets its default from the profile response.
+    if (!userId) selectedMode.value = tarkovStore.getCurrentGameMode();
+  });
+  const writeProfileMode = (mode: GameMode) => {
     const sharedId = sharedUserId.value;
     if (sharedId) {
       const currentMode = normalizeMode(route.params.mode);
@@ -391,7 +401,7 @@
     }
     if (normalizeMode(route.query.mode) === mode) return;
     void router.replace({ query: { ...route.query, mode } });
-  });
+  };
   const retryFailedSharedMode = (mode: GameMode): boolean => {
     const profileId = sharedUserId.value;
     if (!profileId || !sharedProfileError.value || sharedMode.value !== mode) return false;
@@ -402,11 +412,13 @@
     if (!canSelectProfileMode(mode) || retryFailedSharedMode(mode)) return;
     const handle = sharedHandle.value;
     if (!handle) {
+      if (selectedMode.value === mode) return;
       selectedMode.value = mode;
+      writeProfileMode(mode);
       return;
     }
     if (selectedMode.value !== mode || sharedProfileError.value) {
-      void router.replace(profileHandlePath(handle, mode));
+      void router.replace({ path: profileHandlePath(handle, mode), query: route.query });
     }
   };
   const sharedProfileLoading = ref(false);
@@ -1133,8 +1145,6 @@
   const operatorSummaryLine = computed(() =>
     buildOperatorSummaryLine(
       {
-        faction: modeFaction.value,
-        modeLabel: modeLabel.value,
         completedTasks: completedTasks.value,
         totalTasks: totalTasks.value,
         completedKappa: completedKappaTasks.value,
@@ -1146,7 +1156,6 @@
   const progressStripTiles = computed<ProgressStripTile[]>(() => [
     {
       id: 'tasks',
-      tabIndex: 1,
       label: t('common.tasks', 'Tasks'),
       value: `${formatNumber(completedTasks.value)}/${formatNumber(totalTasks.value)}`,
       caption: t('page.profile.strip_objectives_caption', {
@@ -1161,7 +1170,6 @@
     },
     {
       id: 'hideout',
-      tabIndex: 2,
       label: t('common.hideout', 'Hideout'),
       value: hideoutProgressLabel.value ?? '—',
       caption: hideoutProgressLabel.value
@@ -1175,7 +1183,6 @@
     },
     {
       id: 'storyline',
-      tabIndex: 3,
       label: t('common.storyline', 'Storyline'),
       value:
         totalStoryMainObjectives.value > 0
@@ -1193,7 +1200,6 @@
     },
     {
       id: 'achievements',
-      tabIndex: 4,
       label: t('page.profile.achievements'),
       value:
         achievementsList.value.length > 0
@@ -1354,37 +1360,38 @@
   const handleAchievementChange = (id: string, complete: boolean) => {
     if (isViewingCurrentMode.value) tarkovStore.setAchievement(id, complete);
   };
-  const selectedTabIndex = ref(0);
-  const visibleProfileTab = computed<ProfileTabPanel | null>(() => {
-    if (!canRenderProfileContent.value) return null;
-    return PROFILE_TAB_PANELS[selectedTabIndex.value] ?? 'achievements';
-  });
+  const selectedProfileTab = computed(
+    () => PROFILE_TAB_PANELS.find((panel) => panel === route.query.tab) ?? 'overview'
+  );
+  const visibleProfileTab = computed<ProfileTab | null>(() =>
+    canRenderProfileContent.value ? selectedProfileTab.value : null
+  );
   const profileTabItems = computed(() => [
     {
-      label: t('common.overview', 'Overview'),
-      icon: 'i-mdi-view-dashboard-outline',
-    },
-    {
+      value: 'tasks',
       label: t('common.tasks', 'Tasks'),
       icon: 'i-mdi-clipboard-check-outline',
-      badge: `${formatNumber(completedTasks.value)}/${formatNumber(totalTasks.value)}`,
     },
     {
+      value: 'hideout',
       label: t('common.hideout', 'Hideout'),
       icon: 'i-mdi-home-city-outline',
-      badge: hideoutProgressLabel.value,
     },
     {
+      value: 'storyline',
       label: t('common.storyline', 'Storyline'),
       icon: 'i-mdi-book-open-variant',
-      badge:
-        totalStoryMainObjectives.value > 0
-          ? `${formatNumber(completedStoryMainObjectives.value)}/${formatNumber(totalStoryMainObjectives.value)}`
-          : undefined,
     },
-    { label: t('page.profile.achievements'), icon: 'i-mdi-trophy-outline' },
+    {
+      value: 'achievements',
+      label: t('page.profile.achievements'),
+      icon: 'i-mdi-trophy-outline',
+    },
   ]);
-  const onTabChange = (val: string | number) => {
-    selectedTabIndex.value = Number(val);
+  const onTabChange = (value: string | number) => {
+    const panel = PROFILE_TAB_PANELS.find((item) => item === value);
+    if (!panel || panel === selectedProfileTab.value) return;
+    const query = { ...route.query, tab: panel === 'overview' ? undefined : panel };
+    void router.push({ query, hash: route.hash });
   };
 </script>
