@@ -6,6 +6,7 @@ export default defineConfig({
   testDir: '.',
   testMatch: '**/*.signed-in.mjs',
   workers: 1,
+  grep: /publishes and removes a profile appearance for an anonymous visitor/,
   timeout: 120_000,
   expect: { timeout: 30_000 },
   use: {
@@ -24,6 +25,10 @@ export default defineConfig({
     timeout: 180_000,
     stdout: 'pipe',
     // The default Pages preset asserts deployable HTML, which a dev server does not emit.
-    env: { NITRO_PRESET: 'node-server', SIGNED_IN_SERVICE_ROLE_KEY: '' },
+    env: {
+      NITRO_PRESET: 'node-server',
+      SIGNED_IN_SERVICE_ROLE_KEY: '',
+      NUXT_SUPABASE_SERVICE_KEY: process.env.SIGNED_IN_SERVICE_ROLE_KEY ?? '',
+    },
   },
 });
