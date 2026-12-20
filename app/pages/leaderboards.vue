@@ -45,6 +45,7 @@
           :published-exact="publishedExact"
           :published-relative="publishedRelative"
           :eligibility="eligibility"
+          :freshness-label="freshnessLabel"
           :search-summary="searchSummary"
           :ready="manifestReady"
         >
@@ -68,10 +69,13 @@
           :metric="board.metric"
           :query="searchQuery"
           :total-available="totalAvailable"
+          :freshness="effectiveFreshness"
+          :freshness-options="freshnessOptions"
           @update:mode="(value) => setBoard('mode', value)"
           @update:side="(value) => setBoard('side', value)"
           @update:metric="(value) => setBoard('metric', value)"
           @update:query="setQuery"
+          @update:freshness="setFreshness"
         />
         <p role="status" aria-live="polite" class="sr-only">
           {{ tableState === 'loading' ? t('page.leaderboards.loading') : '' }}
@@ -130,12 +134,17 @@
     canSortAscending,
     createBoardLookup,
     DEFAULT_BOARD,
+    DEFAULT_FRESHNESS,
+    freshnessPrefix,
     hasTotalScope,
+    isLeaderboardFreshness,
     isLeaderboardMetric,
     isLeaderboardSide,
     metricsForBoard,
+    publishedFreshness,
     reconcileBoard,
     type LeaderboardBoard,
+    type LeaderboardFreshness,
     type LeaderboardMetric,
     type LeaderboardSide,
   } from '@/features/leaderboards/boards';
@@ -167,6 +176,7 @@
     side: string;
     stat: LeaderboardMetric;
     order: string;
+    freshness: LeaderboardFreshness;
     page: number;
   };
   const ROUTE_CONFIGS: FilterParamConfigs<LeaderboardRouteParams> = {
@@ -174,6 +184,7 @@
     side: { default: 'pmc', validate: isLeaderboardSide },
     stat: { default: 'kd', validate: isLeaderboardMetric },
     order: { default: 'desc', validate: (raw) => raw === 'asc' || raw === 'desc' },
+    freshness: { default: DEFAULT_FRESHNESS, validate: isLeaderboardFreshness },
     page: {
       default: 1,
       validate: (raw) => /^[1-9]\d{0,2}$/.test(raw),
@@ -188,6 +199,7 @@
   const { searchQuery } = useRouteSearchQuery();
   const board = reactive<LeaderboardBoard>({ ...DEFAULT_BOARD });
   const page = ref(1);
+  const freshness = ref<LeaderboardFreshness>(DEFAULT_FRESHNESS);
   const manifest = shallowRef<LeaderboardManifest>();
   const rows = shallowRef<LeaderboardRanking[]>([]);
   const socialLinks = shallowRef(new Map<number, PlayerSocialLink[]>());
@@ -210,9 +222,18 @@
     const published = metricsForBoard(board.mode, board.side, hasBoard.value);
     return published.length > 0 ? published : ['kd'];
   });
+  const freshnessOptions = computed(() => publishedFreshness(manifest.value?.pages));
+  const effectiveFreshness = computed(() =>
+    freshnessOptions.value.includes(freshness.value) ? freshness.value : 'all'
+  );
+  const freshnessLabel = computed(() =>
+    t(`page.leaderboards.freshness_options.range_${effectiveFreshness.value}`)
+  );
   const totalAvailable = computed(() => hasTotalScope(board.mode, hasBoard.value));
   const sortable = computed(() =>
-    canSortAscending(board.mode, board.side, board.metric, hasBoard.value)
+    canSortAscending(board.mode, board.side, board.metric, (path) =>
+      hasBoard.value(freshnessPrefix(effectiveFreshness.value) + path)
+    )
   );
   /** Descending is the only order published for most boards. */
   const sortOrder = computed<LeaderboardSortOrder>(() => (sortable.value ? board.order : 'desc'));
@@ -321,7 +342,7 @@
     };
   });
   function boardKey() {
-    return `${board.mode}/${board.side}/${board.metric}`;
+    return `${freshnessPrefix(effectiveFreshness.value)}${board.mode}/${board.side}/${board.metric}`;
   }
   function rankingUrls(): string[] {
     if (!manifest.value || boardPages.value === 0) return [];
@@ -426,6 +447,11 @@
     page.value = 1;
     applyReconciliation();
   }
+  function setFreshness(value: LeaderboardFreshness) {
+    if (freshness.value === value) return;
+    freshness.value = value;
+    page.value = 1;
+  }
   function setQuery(value: string) {
     if (searchQuery.value === value) return;
     searchQuery.value = value;
@@ -466,6 +492,7 @@
       side: board.side,
       stat: board.metric,
       order: board.order,
+      freshness: freshness.value,
       page: page.value,
     };
   }
@@ -477,13 +504,21 @@
       board.side = values.side as LeaderboardSide;
       board.metric = values.stat;
       board.order = values.order as LeaderboardSortOrder;
+      freshness.value = values.freshness;
       page.value = values.page;
       // Before the manifest arrives every board looks unpublished, so a shared
       // link keeps its values until the first snapshot is known.
       applyReconciliation();
     },
     onStoreToRoute: readBoardRoute,
-    watchSources: [() => board.mode, () => board.side, () => board.metric, () => board.order, page],
+    watchSources: [
+      () => board.mode,
+      () => board.side,
+      () => board.metric,
+      () => board.order,
+      freshness,
+      page,
+    ],
   });
   /** A shared link can name a board this snapshot no longer publishes. */
   watch(manifest, () => applyReconciliation());

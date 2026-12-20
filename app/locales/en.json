@@ -1290,6 +1290,14 @@
     },
     "leaderboards": {
       "title": "Player leaderboards",
+      "freshness_hint": "Filters by the last update to the source profile. Stats are cumulative, not kills or raids earned within that period.",
+      "freshness_options": {
+        "range_30d": "Last 30 days",
+        "range_3mo": "Last 3 months",
+        "range_6mo": "Last 6 months",
+        "range_1y": "Last year",
+        "range_all": "All profiles"
+      },
       "description": "Compare Escape from Tarkov player stats from cached Tarkov.dev profiles.",
       "loading": "Loading rankings…",
       "unavailable": "The player leaderboard is unavailable right now.",
@@ -1339,7 +1347,7 @@
       "rank": "Rank",
       "player": "Player",
       "social_link": "{platform} {handle}",
-      "profile_updated": "Profile synced",
+      "profile_updated": "Profile updated",
       "you": "You",
       "find_my_rank": "Find my rank",
       "find_my_rank_unlinked": "Link a Tarkov profile in Settings to highlight your rank.",

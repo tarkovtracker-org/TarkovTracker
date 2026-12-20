@@ -2,7 +2,7 @@
 
 ## Page behavior
 
-The board selection lives in the URL (`?mode=&side=&stat=&order=&page=&q=`), so a
+The board selection lives in the URL (`?mode=&side=&stat=&order=&freshness=&page=&q=`), so a
 link reproduces the exact board, page, and search a reader shared, and browser
 back and forward move between boards. `app/features/leaderboards/boards.ts`
 reads which scopes, metrics, and orders the manifest actually publishes: a link
@@ -26,6 +26,21 @@ The production Cloudflare Pages build uses the feed configured in
 shows the Leaderboards link under Resources and allows the browser to connect to
 the data origin. Configure R2 CORS for the site origins that serve the
 leaderboard. Profiles link to the corresponding player page on Tarkov.dev.
+
+## Profile freshness
+
+The picker defaults to profiles updated in the last 30 days when the feed
+publishes recent boards. Other ranges cover 90, 180, and 365 days, or all
+eligible profiles. This filters the cached source profile timestamp, not the
+last time a player played; ranked stats remain cumulative. Each range is
+filtered before ranking and pagination. Old feeds hide the picker.
+
+Range boards use `fresh/{30d|3mo|6mo|1y}/` before the existing board path.
+All-profile URLs and manifest schema remain compatible with older clients.
+Profiles must still be present in the source timestamp index. Missing profiles
+and unusually large counters do not prove a ban. The publisher excludes a scope
+if kills or PMC kills exceed 1,000 per raid; Total requires both contributing
+scopes to pass. The filter does not delete cached profiles or stats.
 
 ## Twitch links
 

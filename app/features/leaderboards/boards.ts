@@ -23,6 +23,19 @@ const PMC_METRICS = ['xp', 'play_time'] as const;
 const LEADERBOARD_METRICS = [...RATIO_METRICS, ...SHARED_METRICS, ...PMC_METRICS] as const;
 export type LeaderboardMetric = (typeof LEADERBOARD_METRICS)[number];
 export type BoardLookup = (key: string) => boolean;
+const LEADERBOARD_FRESHNESS = ['30d', '3mo', '6mo', '1y', 'all'] as const;
+export type LeaderboardFreshness = (typeof LEADERBOARD_FRESHNESS)[number];
+export const DEFAULT_FRESHNESS: LeaderboardFreshness = '30d';
+export const isLeaderboardFreshness = (value: unknown): value is LeaderboardFreshness =>
+  typeof value === 'string' && LEADERBOARD_FRESHNESS.includes(value as LeaderboardFreshness);
+export const freshnessPrefix = (freshness: LeaderboardFreshness): string =>
+  freshness === 'all' ? '' : `fresh/${freshness}/`;
+export function publishedFreshness(pages: Record<string, number> | undefined) {
+  const keys = Object.keys(pages ?? {});
+  return LEADERBOARD_FRESHNESS.filter(
+    (range) => range === 'all' || keys.some((key) => key.startsWith(freshnessPrefix(range)))
+  );
+}
 export interface LeaderboardBoard {
   mode: GameMode;
   side: LeaderboardSide;

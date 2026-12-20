@@ -24,10 +24,14 @@
           <UBadge color="neutral" variant="subtle" size="sm">
             {{ t('page.leaderboards.top_cap', { count: cap }) }}
           </UBadge>
+          <UBadge color="neutral" variant="subtle" size="sm">
+            {{ freshnessLabel }}
+          </UBadge>
           <AppTooltip :ui="{ content: 'h-auto items-start' }">
             <template #content>
               <div class="max-w-64 space-y-1 text-left">
                 <p>{{ eligibility }}</p>
+                <p>{{ t('page.leaderboards.freshness_hint') }}</p>
                 <p>{{ t('page.leaderboards.top_cap_hint', { count: cap }) }}</p>
               </div>
             </template>
@@ -77,6 +81,7 @@
       publishedExact: string;
       publishedRelative: string;
       eligibility: string;
+      freshnessLabel: string;
       /** Replaces the coverage line while a player search is active. */
       searchSummary?: string;
       /** False until the snapshot manifest arrives; renders a matching skeleton. */
