@@ -243,6 +243,27 @@ describe('useLeafletMap', () => {
       expect(result.selectedFloor.value).toBe('ground');
       wrapper.unmount();
     });
+    it('uses initialFloor override when provided', async () => {
+      const mapData = {
+        id: 'interchange',
+        name: 'Interchange',
+        normalizedName: 'interchange',
+        svg: {
+          file: 'interchange.svg',
+          floors: ['parking', 'ground', 'second'],
+          defaultFloor: 'ground',
+          coordinateRotation: 0,
+          bounds: [
+            [0, 0],
+            [100, 100],
+          ],
+        },
+      } as TarkovMap;
+      const { result, wrapper } = await mountUseLeafletMap(mapData, 'parking');
+      expect(result.floors.value).toEqual(['parking', 'ground', 'second']);
+      expect(result.selectedFloor.value).toBe('parking');
+      wrapper.unmount();
+    });
     it('keeps wheel zoom directional after the map goes idle', async () => {
       const map = {
         id: 'idle-map',
@@ -293,27 +314,6 @@ describe('useLeafletMap', () => {
         mockMapInstance.getZoom.mockReturnValue(2);
         wrapper.unmount();
       }
-    });
-    it('uses initialFloor override when provided', async () => {
-      const mapData = {
-        id: 'interchange',
-        name: 'Interchange',
-        normalizedName: 'interchange',
-        svg: {
-          file: 'interchange.svg',
-          floors: ['parking', 'ground', 'second'],
-          defaultFloor: 'ground',
-          coordinateRotation: 0,
-          bounds: [
-            [0, 0],
-            [100, 100],
-          ],
-        },
-      } as TarkovMap;
-      const { result, wrapper } = await mountUseLeafletMap(mapData, 'parking');
-      expect(result.floors.value).toEqual(['parking', 'ground', 'second']);
-      expect(result.selectedFloor.value).toBe('parking');
-      wrapper.unmount();
     });
     it('restores an initialView instead of fitting bounds when provided', async () => {
       const mapData = {
