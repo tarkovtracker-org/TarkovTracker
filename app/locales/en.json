@@ -1203,6 +1203,10 @@
       "resize": "Drag the bottom edge of the map to resize.",
       "coordinates": "The bottom-left corner shows the game coordinates (x, z) under the cursor."
     },
+    "hint": {
+      "scroll": "Hold Shift and scroll to zoom the map",
+      "scroll_multi_floor": "Hold Shift and scroll to zoom · Ctrl + Scroll changes floors"
+    },
     "controls": {
       "wheel_zoom": "Wheel zoom",
       "wheel_floor": "Change floors with wheel",

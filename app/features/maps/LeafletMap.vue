@@ -257,11 +257,7 @@
           data-testid="map-scroll-hint"
           class="bg-surface-850/95 border-line text-surface-100 pointer-events-none absolute inset-x-3 bottom-12 z-1001 mx-auto w-fit rounded-md border px-3 py-2 text-center text-xs font-medium shadow-lg"
         >
-          {{
-            t('maps.controls.scroll_tip', {
-              shortcut: t(`maps.controls.binding.${mapInput.wheelZoom}`),
-            })
-          }}
+          {{ scrollHintText }}
         </p>
       </div>
     </template>
@@ -832,6 +828,15 @@
     const { scrollHint, wheelZoom } = mapInput.value;
     if (wheelZoom === 'scroll' || wheelZoom === 'off') return false;
     return scrollHint === 'always' || (scrollHint === 'once' && !scrollHintSeen.value);
+  });
+  const scrollHintText = computed(() => {
+    const { wheelZoom, wheelFloor } = mapInput.value;
+    if (wheelZoom === 'shift') {
+      return hasMultipleFloors.value && wheelFloor === 'ctrl'
+        ? t('maps.hint.scroll_multi_floor')
+        : t('maps.hint.scroll');
+    }
+    return t('maps.controls.scroll_tip', { shortcut: t(`maps.controls.binding.${wheelZoom}`) });
   });
   let scrollHintTimer: ReturnType<typeof setTimeout> | undefined;
   const hideScrollHint = () => {

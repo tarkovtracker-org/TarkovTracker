@@ -1041,7 +1041,7 @@ describe('LeafletMap controls', () => {
       canvas.element.dispatchEvent(wheel);
       await nextTick();
       expect(wheel.defaultPrevented).toBe(false);
-      expect(hint().text()).toContain('Shift + Scroll');
+      expect(hint().text()).toBe('Hold Shift and scroll to zoom the map');
       await canvas.trigger('wheel', { deltaY: 100, shiftKey: true });
       expect(hint().exists()).toBe(false);
       await canvas.trigger('wheel', { deltaY: 100 });
@@ -1112,6 +1112,15 @@ describe('LeafletMap controls', () => {
       wheelFloor: 'off',
       doubleClickZoom: false,
     });
+    wrapper.unmount();
+  });
+  it('explains the remapped zoom shortcut rather than the default', async () => {
+    localStorage.setItem('map_input_preferences', JSON.stringify({ wheelZoom: 'alt' }));
+    const wrapper = await mountMap();
+    await wrapper.get('[data-testid="map-canvas"]').trigger('wheel', { deltaY: 100 });
+    const hint = wrapper.get('[data-testid="map-scroll-hint"]');
+    expect(hint.text()).toContain('Alt + Scroll');
+    expect(hint.text()).not.toContain('Shift');
     wrapper.unmount();
   });
   it('hides hints when requested even with modifier zoom enabled', async () => {

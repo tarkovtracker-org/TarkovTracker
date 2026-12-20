@@ -139,7 +139,7 @@ test('The scroll-zoom hint does not recur after reload', async ({ page }) => {
     );
   await expect(canvas.locator('.leaflet-image-layer')).toBeVisible();
   expect(await scroll()).toBe(true);
-  await expect(hint).toContainText('Shift + Scroll');
+  await expect(hint).toContainText('Hold Shift');
   await page.reload();
   await expect(canvas.locator('.leaflet-image-layer')).toBeVisible();
   expect(await scroll()).toBe(true);
