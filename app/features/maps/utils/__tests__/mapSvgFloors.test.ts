@@ -8,7 +8,6 @@ import {
   getFloorSelection,
   getMapSvgName,
   getMapSvgSources,
-  getWheelAction,
   getWheelFloor,
   getWheelZoom,
   isBottomOverlayFloor,
@@ -477,12 +476,6 @@ describe('applyFloorVisibility', () => {
   });
 });
 describe('wheel input', () => {
-  it('zooms with Shift and changes floors with Ctrl on multi-floor maps', () => {
-    expect(getWheelAction({ shiftKey: true, ctrlKey: true }, true)).toBe('zoom');
-    expect(getWheelAction({ shiftKey: false, ctrlKey: true }, true)).toBe('floor');
-    expect(getWheelAction({ shiftKey: false, ctrlKey: true }, false)).toBeUndefined();
-    expect(getWheelAction({ shiftKey: false, ctrlKey: false }, true)).toBeUndefined();
-  });
   it('steps the zoom by the zoom delta and snaps it', () => {
     expect(getWheelZoom(3, 100, { zoomDelta: 0.5, zoomSnap: 0.5 })).toBe(2.5);
     expect(getWheelZoom(3, -100, { zoomDelta: 0.5, zoomSnap: 0.5 })).toBe(3.5);

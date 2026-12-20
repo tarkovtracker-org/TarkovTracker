@@ -1,14 +1,19 @@
 import { createLogger } from '@/server/utils/logger';
 import { normalizeProfileSupporterBadge, type ProfileSupporterBadge } from '@/utils/profile';
 import type { GameMode } from '@/utils/constants';
-type BadgeResult = { supporterBadge: ProfileSupporterBadge; christmas2026?: true };
+type BadgeResult = {
+  supporterBadge: ProfileSupporterBadge;
+  christmas2026?: true;
+  founderChristmas2026?: true;
+};
 const logger = createLogger('SharedProfileSupporterBadge');
 type RestFetch = (path: string, timeoutMs?: number) => Promise<Response>;
 export const loadSharedProfileSupporterBadge = async (
   restFetch: RestFetch,
   userId: string,
   mode: GameMode,
-  seasonNumber: number
+  seasonNumber: number,
+  founderChristmas2026 = false
 ): Promise<BadgeResult | null> => {
   try {
     // Consent, Streamer Mode, and mode visibility are checked on every request, even on cache hits.
@@ -26,9 +31,10 @@ export const loadSharedProfileSupporterBadge = async (
     if (!Array.isArray(rows)) throw new TypeError('Unexpected supporter badge response');
     const supporterBadge = normalizeProfileSupporterBadge(rows[0]?.badge);
     if (!supporterBadge) return null;
-    return rows[0].christmas_2026 === true
-      ? { supporterBadge, christmas2026: true }
-      : { supporterBadge };
+    const result: BadgeResult = { supporterBadge };
+    if (rows[0].christmas_2026 === true) result.christmas2026 = true;
+    if (founderChristmas2026) result.founderChristmas2026 = true;
+    return result;
   } catch (error) {
     logger.warn('Supporter badge lookup failed', {
       error: error instanceof Error ? error.name : 'unknown',

@@ -669,7 +669,7 @@ describe('ProfileProgression storyline chapter toggle', () => {
     expect(await visible()).toBe(false);
     admin.value = true;
     expect(await visible()).toBe(true);
-    const title = 'page.profile.badge_christmas_2026';
+    const title = 'Christmas 2026 Supporter';
     const badge = wrapper.get(`button[aria-label="${title}"]`);
     expect(wrapper.text()).not.toContain(title);
     const tooltip = wrapper.getComponent({ name: 'AppTooltip' });
@@ -694,6 +694,23 @@ describe('ProfileProgression storyline chapter toggle', () => {
     expect(await visible()).toBe(false);
     account.hasHolidayBadge.value = true;
     expect(await visible()).toBe(true);
+    wrapper.unmount();
+  });
+  it('shows the supplied Founder award with its own label on a shared profile', async () => {
+    routeState.params = { handle: 'rat_one', mode: 'pve' };
+    vi.stubGlobal('$fetch', sharedProfileFetch);
+    sharedProfileFetch.mockResolvedValueOnce({
+      data: createProgressData({ displayName: 'Rat One' }),
+      mode: 'pve',
+      supporterBadge: 'supporter',
+      founderChristmas2026: true,
+      visibility: 'public',
+    });
+    const wrapper = await createWrapper();
+    await flushPromises();
+    const founder = wrapper.get('button[aria-label="Christmas 2026 · Founder"]');
+    expect(founder.find('img[src="/img/christmas-2026.webp"]').exists()).toBe(true);
+    expect(wrapper.find('button[aria-label="Christmas 2026 Supporter"]').exists()).toBe(false);
     wrapper.unmount();
   });
   it.each(['supporter', 'active_subscriber', undefined])(

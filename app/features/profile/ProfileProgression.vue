@@ -17,6 +17,7 @@
         :edition-label="editionLabel"
         :supporter-badge="profileSupporterBadge"
         :holiday-badge="showHolidayBadge"
+        :founder-holiday-badge="sharedFounderHoliday"
         :selected-mode="selectedMode"
         :mode-label="modeLabel"
         :pvp-toggle-class="pvpToggleClass"
@@ -264,6 +265,7 @@
     publicModes?: GameMode[];
     supporterBadge?: unknown;
     christmas2026?: boolean;
+    founderChristmas2026?: boolean;
     visibility: 'owner' | 'public';
   }
   const timelineToneClasses = {
@@ -441,6 +443,7 @@
   const sharedProfileData = ref<UserProgressData | null>(null);
   const sharedSupporterBadge = ref<SupporterBadge | null>(null);
   const sharedHoliday = ref(false);
+  const sharedFounderHoliday = ref(false);
   let sharedProfileRequestId = 0;
   const getAuthHeader = async (profileId: string): Promise<string | null> => {
     if (profileId.startsWith('@')) return null;
@@ -467,6 +470,7 @@
     sharedProfileData.value = null;
     sharedSupporterBadge.value = null;
     sharedHoliday.value = false;
+    sharedFounderHoliday.value = false;
     sharedProfileEdition.value = null;
   };
   const startSharedProfileRequest = () => {
@@ -482,6 +486,7 @@
     sharedProfileData.value = normalizeSharedProgressData(response.data, DEFAULT_PROGRESS_DATA);
     sharedSupporterBadge.value = normalizeProfileSupporterBadge(response.supporterBadge);
     sharedHoliday.value = response.christmas2026 === true;
+    sharedFounderHoliday.value = response.founderChristmas2026 === true;
     sharedProfilePublic.value = response.visibility === 'public' || response.profilePublic === true;
     if (mode === 'default') selectedMode.value = response.mode;
     sharedProfileEdition.value =

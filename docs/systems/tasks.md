@@ -134,7 +134,11 @@ an hour and the filename cannot safely establish a fresh capture, the file is ke
 Cleanup does not persist across reloads, folder changes, or stops. Write errors disable it without
 interrupting position tracking. The map's position control shows when cleanup is on and can turn it off.
 
-The **You** marker shows the position and heading from the last detected in-game screenshot. Its halo pulses when motion is enabled. Follow mode centers the map
+The **You** marker shows the position and heading from the last detected in-game screenshot.
+In Map options → View, **Your position marker** adjusts size and switches between Standard
+(the default pulsing halo when motion is enabled) and Arrow only. Arrow only removes the halo
+and label without removing the floor indicator. Appearance is saved in this browser and does
+not change tracking, follow, or screenshot cleanup. Follow mode centers the map
 and switches floors when the position matches one selectable floor. Inline and fullscreen maps
 share the same session.
 
@@ -393,7 +397,14 @@ Missing objective data asks the player to review the chapter. “Opens” counts
 tasks whose only remaining gate is the exact objective. The unfiltered personal Available
 empty state reuses this guidance. Known story blockers deep-link to their objective.
 
-Tracker’s internal endpoint returns eligible quest IDs as `activeTaskIds`.
+Tracker’s internal endpoint returns eligible quest IDs as `activeTaskIds` and identifies the
+snapshot actually evaluated in `X-Catalog-Release`. It rereads the KV manifest on every request.
+Each isolate keeps at most one public snapshot per mode in a shared least-recently-used cache.
+The 8 MiB admission budget charges the full uncompressed batch plus 1 KiB per task for indexes;
+this is an estimated retention weight, not a measurement of V8 heap usage. Oversized or stale
+snapshots are evaluated without admission. Prestige, failure edges, invalidation, trader unlocks
+and edition exclusions are indexed once per snapshot. Preferences, saves and evaluations stay
+request-local. Browser evaluations still derive indexes from the current mutable inputs.
 The personal progress API returns the unfiltered Available set for the token's
 game mode. Tracker's server evaluates the current catalog and saved progress, including the
 account's trader-level preference. The API marks eligible quests with `active: true`, including
@@ -577,9 +588,12 @@ basemap loads and on floors without imagery. If the basemap has no loaded tiles 
 view after requests settle, the drawing returns. Moving back to a supported floor restores
 the selected style. Both styles use the same map projection, viewport, quest markers and extracts.
 
-The map has no first-visit popup. A plain scroll over it (which scrolls the page) shows a short
-centered hint to hold Shift to zoom, plus Ctrl + Scroll for floors on multi-floor maps. The Help
-button lists every shortcut as one action-to-keys row and keeps its unseen dot until opened once.
+Map options → View changes wheel zoom, the floor-wheel shortcut, double-click zoom, and hint
+frequency for every inline and full-screen map on this browser. Defaults are Shift + Scroll for
+zoom, Ctrl + Scroll on multi-floor maps, and double-click zoom on. Unmodified wheel can be set
+to zoom instead of scrolling the page. The nonblocking hint appears once by default, and only
+when zoom needs a modifier. Help lists active shortcuts; floor buttons and zoom buttons stay
+available when their gestures are disabled.
 
 `app/features/maps/utils/markerGlyphs.ts` draws 30 px pins anchored at their tips. PMC, Scav,
 co-op and transit use distinct glyphs. Shared and unknown extracts share the exit glyph but

@@ -528,6 +528,32 @@ describe('LeafletMap controls', () => {
     expect(localStorage.getItem('map_layers_panel_open')).toBe('false');
     wrapper.unmount();
   });
+  it('saves and resets input preferences from the View tab', async () => {
+    const wrapper = await mountMap();
+    await openLayersPanel(wrapper);
+    await openPanelTab(wrapper, 'View');
+    const zoom = () => wrapper.get('[data-testid="map-input-wheel_zoom"]');
+    const floor = () => wrapper.get('[data-testid="map-input-wheel_floor"]');
+    expect(zoom().get('option[value="ctrl"]').attributes('disabled')).toBeDefined();
+    await zoom().setValue('scroll');
+    await floor().setValue('off');
+    await wrapper.get('[data-testid="map-input-double-click"]').setValue(false);
+    await wrapper.get('[data-testid="map-input-scroll-hint"]').setValue('off');
+    expect(JSON.parse(localStorage.getItem('map_input_preferences')!)).toEqual({
+      wheelZoom: 'scroll',
+      wheelFloor: 'off',
+      doubleClickZoom: false,
+      scrollHint: 'off',
+    });
+    await wrapper.get('[data-testid="map-input-reset"]').trigger('click');
+    expect(JSON.parse(localStorage.getItem('map_input_preferences')!)).toEqual({
+      wheelZoom: 'shift',
+      wheelFloor: 'ctrl',
+      doubleClickZoom: true,
+      scrollHint: 'once',
+    });
+    wrapper.unmount();
+  });
   it('changes zoom, pan, zone opacity and tooltip density from the View tab, clamped', async () => {
     Object.values(viewSpies).forEach((spy) => spy.mockClear());
     resetMapMarkerColorsSpy.mockClear();
@@ -1002,23 +1028,29 @@ describe('LeafletMap controls', () => {
     ).toBe(false);
     wrapper.unmount();
   });
-  it('opens no popup on first visit and explains Shift only after a plain scroll', async () => {
+  it('shows the hint once across visits without consuming normal scrolling', async () => {
     vi.useFakeTimers();
     try {
       const wrapper = await mountMap();
-      const viewport = wrapper.get('[data-testid="map-viewport"]');
+      const canvas = wrapper.get('[data-testid="map-canvas"]');
       const hint = () => wrapper.find('[data-testid="map-scroll-hint"]');
       expect(hint().exists()).toBe(false);
-      await viewport.trigger('wheel', { deltaY: 100 });
-      expect(hint().text()).toBe('Hold Shift and scroll to zoom the map');
-      // Zooming the intended way clears it at once.
-      await viewport.trigger('wheel', { deltaY: 100, shiftKey: true });
+      await canvas.trigger('wheel', { deltaX: 100 });
       expect(hint().exists()).toBe(false);
-      await viewport.trigger('wheel', { deltaY: 100 });
-      vi.advanceTimersByTime(1500);
+      const wheel = new WheelEvent('wheel', { deltaY: 100, cancelable: true, bubbles: true });
+      canvas.element.dispatchEvent(wheel);
       await nextTick();
+      expect(wheel.defaultPrevented).toBe(false);
+      expect(hint().text()).toBe('Hold Shift and scroll to zoom the map');
+      await canvas.trigger('wheel', { deltaY: 100, shiftKey: true });
+      expect(hint().exists()).toBe(false);
+      await canvas.trigger('wheel', { deltaY: 100 });
       expect(hint().exists()).toBe(false);
       wrapper.unmount();
+      const reopened = await mountMap();
+      await reopened.get('[data-testid="map-canvas"]').trigger('wheel', { deltaY: 100 });
+      expect(reopened.find('[data-testid="map-scroll-hint"]').exists()).toBe(false);
+      reopened.unmount();
     } finally {
       vi.useRealTimers();
     }
@@ -1042,16 +1074,12 @@ describe('LeafletMap controls', () => {
     ]);
     expect(keys('pan')).toEqual(['WASD', '←↑↓→']);
     expect(help.get('[data-help-row="pan"]').text()).toContain('or drag');
-    expect(keys('zoom')).toEqual(['Shift', 'Scroll', 'Q/E']);
+    expect(keys('zoom')).toEqual(['Shift', 'Scroll', 'Double-click', 'Q/E']);
     expect(keys('floor')).toEqual(['Ctrl', 'Scroll']);
     expect(keys('reset')).toEqual(['R']);
     expect(keys('click_at_cursor')).toEqual(['F']);
     expect(keys('copy_coordinates')).toEqual(['C']);
     expect(help.text()).toContain('Drag the bottom edge of the map to resize.');
-    await wrapper.get('[data-testid="map-viewport"]').trigger('wheel', { deltaY: 100 });
-    expect(wrapper.get('[data-testid="map-scroll-hint"]').text()).toContain(
-      'Ctrl + Scroll changes floors'
-    );
     wrapper.unmount();
   });
   it('leaves the floor shortcut and resize tip out where they do not apply', async () => {
@@ -1059,8 +1087,47 @@ describe('LeafletMap controls', () => {
     const help = wrapper.get('[data-testid="map-help"]');
     expect(help.find('[data-help-row="floor"]').exists()).toBe(false);
     expect(help.text()).not.toContain('Drag the bottom edge');
-    await wrapper.get('[data-testid="map-viewport"]').trigger('wheel', { deltaY: 100 });
-    expect(wrapper.get('[data-testid="map-scroll-hint"]').text()).not.toContain('Ctrl');
+    wrapper.unmount();
+  });
+  it('applies saved input on mount, including disabled floor and double-click shortcuts', async () => {
+    localStorage.setItem(
+      'map_input_preferences',
+      JSON.stringify({ wheelZoom: 'scroll', wheelFloor: 'off', doubleClickZoom: false })
+    );
+    mapState.hasMultipleFloors = true;
+    const wrapper = await mountMap();
+    const help = wrapper.get('[data-testid="map-help"]');
+    expect(
+      help
+        .get('[data-help-row="zoom"]')
+        .findAll('kbd')
+        .map((key) => key.text())
+    ).toEqual(['Scroll', 'Q/E']);
+    expect(help.find('[data-help-row="floor"]').exists()).toBe(false);
+    const canvas = wrapper.get('[data-testid="map-canvas"]');
+    await canvas.trigger('wheel', { deltaY: 100 });
+    expect(wrapper.find('[data-testid="map-scroll-hint"]').exists()).toBe(false);
+    expect(useLeafletMapOptionsSpy.mock.lastCall?.[0].inputPreferences.value).toMatchObject({
+      wheelZoom: 'scroll',
+      wheelFloor: 'off',
+      doubleClickZoom: false,
+    });
+    wrapper.unmount();
+  });
+  it('explains the remapped zoom shortcut rather than the default', async () => {
+    localStorage.setItem('map_input_preferences', JSON.stringify({ wheelZoom: 'alt' }));
+    const wrapper = await mountMap();
+    await wrapper.get('[data-testid="map-canvas"]').trigger('wheel', { deltaY: 100 });
+    const hint = wrapper.get('[data-testid="map-scroll-hint"]');
+    expect(hint.text()).toContain('Alt + Scroll');
+    expect(hint.text()).not.toContain('Shift');
+    wrapper.unmount();
+  });
+  it('hides hints when requested even with modifier zoom enabled', async () => {
+    localStorage.setItem('map_input_preferences', JSON.stringify({ scrollHint: 'off' }));
+    const wrapper = await mountMap();
+    await wrapper.get('[data-testid="map-canvas"]').trigger('wheel', { deltaY: 100 });
+    expect(wrapper.find('[data-testid="map-scroll-hint"]').exists()).toBe(false);
     wrapper.unmount();
   });
   it('persists the help seen flag so the dot stays hidden after remount', async () => {

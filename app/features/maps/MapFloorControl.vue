@@ -1,5 +1,5 @@
 <template>
-  <AppTooltip :text="t('maps.tooltips.switch_floor')" :content="{ side: 'right' }">
+  <AppTooltip :text="t('maps.help.actions.floor')" :content="{ side: 'right' }">
     <div
       class="bg-surface-850/95 border-line-subtle pointer-events-auto flex max-h-full min-h-0 shrink-0 flex-col gap-1 rounded-lg border p-1.5 shadow-lg @max-[30rem]:w-full"
       :class="{ '@max-[30rem]:flex-row @max-[30rem]:items-center': !activeGroup }"
@@ -74,7 +74,7 @@
     if (group !== activeGroup.value) emit('select', group.defaultFloor);
   }
   // The list scrolls on decks with many floors; keep a floor chosen elsewhere (raid follow,
-  // Ctrl + Scroll) in view.
+  // wheel shortcut) in view.
   const floorList = useTemplateRef<HTMLElement>('floorList');
   watch(
     () => props.selectedFloor,
