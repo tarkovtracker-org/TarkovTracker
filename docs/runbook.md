@@ -784,6 +784,37 @@ disband fallback with other-mode teams and personal progress intact.
 A flag cannot restore expired team rows/events. Use approved recovery if needed. Preserve the
 account-deletion whole-transaction retry behavior for `55P03`.
 
+## Production signals
+
+Log markers do not send notifications. Configure the following starting rules in the approved
+monitoring destination and route to the production on-call owner, including billing operations
+for receipt failures. Send only signal, window, count and build if known; never forward raw
+logs. Group repeats by signal and build. Verify receipt and recovery with a synthetic test
+notification before relying on a rule. Do not trigger live billing failures to test delivery.
+
+- **Availability:** Notify on failed `production-health.yml` runs or no completed run for two
+  hours. This hourly guest browser test exercises rendered startup, not signed-in saves.
+- **Pages:** Investigate five `[monitor] pages_5xx` entries in five minutes. These cover Nitro
+  responses only. Check platform exceptions and edge status metrics separately. The optional
+  `NUXT_LOG_SINK_URL` receives existing server logger calls via request `waitUntil` with a
+  five-second transport timeout, not console markers. Review its data policy before enabling.
+- **Browser:** In the private Worker logs filter `event = runtime_counts`, group by build and
+  sum each counter over 15 minutes. Investigate ten combined Vue, window or rejection signals,
+  any `payload_too_large`, or `failed / (accepted + failed)` above 5% with at least 20 such
+  outcomes. Exclude superseded attempts. [Counters](progress-diagnostics.md#optional-runtime-counters)
+  are opt-in, lossy and client supplied; corroborate before escalating. Silence is not health.
+- **Billing:** Check Stripe Edge Function logs for `[monitor] billing_failed:terminal` immediately
+  or three `[monitor] billing_failed:retryable` in ten minutes. On any nonzero `retryable`,
+  `expired` or `terminal` in Postgres `[monitor] operational_counts`, follow
+  [receipt recovery](stripe-webhook-recovery.md#receipt-monitoring). Deduplicate ongoing incidents.
+- **Database:** Check any nonzero `lock_waits` with the observer below. This samples current
+  database lock waits of at least 30 seconds every ten minutes, not all blocking incidents.
+  Alert if neither `[monitor] operational_ok` nor `[monitor] operational_counts` appears for
+  25 minutes. Verify LOG and WARNING visibility, the `operational-signals` cron owner and run
+  history after migration. Check job failures and log ingestion before assuming a clean run.
+  To suspend a costly monitor, have the database owner pause only this job via an approved
+  forward change and mute its missing-heartbeat rule for the maintenance window.
+
 ## Production database observer
 
 Use `scripts/ops/prod-db` for sanitized, read-only diagnostics. The

@@ -1,6 +1,17 @@
 const modes = ['pvp', 'pve', 'seasonal'] as const;
 type Mode = (typeof modes)[number];
 const outcomes = ['accepted', 'failed', 'superseded', 'payload_too_large'] as const;
+export const runtimeSink = (config: {
+  runtimeDiagnostics?: unknown;
+  progressDiagnosticSinkUrl?: unknown;
+}) =>
+  config.runtimeDiagnostics === true && config.progressDiagnosticSinkUrl === '/api/logs/progress'
+    ? config.progressDiagnosticSinkUrl
+    : null;
+const signalNames = [...outcomes, 'vue', 'window', 'unhandled_rejection'] as const;
+export type RuntimeSignal = (typeof signalNames)[number];
+export const emptyRuntimeCounts = () =>
+  Object.fromEntries(signalNames.map((name) => [name, 0])) as Record<RuntimeSignal, number>;
 const countFields = [
   'taskCompletions',
   'taskObjectives',
@@ -82,8 +93,27 @@ const outcome = (value: unknown): ProgressDiagnosticEvent['outcome'] => {
   return value as ProgressDiagnosticEvent['outcome'];
 };
 /** Reconstruct the allowlist: never spread client objects or retain unknown fields. */
-export const sanitizeProgressDiagnostic = (value: unknown): ProgressDiagnosticEvent => {
-  const input = record(value);
+const runtimeCounts = (value: unknown) => {
+  const raw = record(value);
+  const counts = emptyRuntimeCounts();
+  for (const name of signalNames) {
+    counts[name] = integer(raw[name]);
+    if (counts[name] > 1000) throw new Error('Invalid counter');
+  }
+  return counts;
+};
+const sanitizeDiagnostic = (event: unknown, input: Record<string, unknown>) => {
+  if (event === 'runtime_counts') {
+    return {
+      event: 'runtime_counts' as const,
+      buildCommit: buildCommit(input.buildCommit),
+      counts: runtimeCounts(input.counts),
+    };
+  }
+  if (event !== 'progress_sync_payload') throw new Error('Invalid diagnostic');
+  return sanitizePayload(input);
+};
+const sanitizePayload = (input: Record<string, unknown>): ProgressDiagnosticEvent => {
   const summaries = modeSummaries(input.modes);
   return {
     event: 'progress_sync_payload',
@@ -95,10 +125,14 @@ export const sanitizeProgressDiagnostic = (value: unknown): ProgressDiagnosticEv
     outcome: outcome(input.outcome),
   };
 };
-export const clientProgressDiagnostic = (value: unknown): ProgressDiagnosticEvent => {
+export const sanitizeProgressDiagnostic = (value: unknown) => {
+  const input = record(value);
+  return sanitizeDiagnostic(input.event, input);
+};
+export const clientProgressDiagnostic = (value: unknown) => {
   const args = record(value).args;
-  if (!Array.isArray(args) || args.length !== 2 || args[0] !== 'progress_sync_payload') {
+  if (!Array.isArray(args) || args.length !== 2) {
     throw new Error('Invalid diagnostic');
   }
-  return sanitizeProgressDiagnostic(args[1]);
+  return sanitizeDiagnostic(args[0], record(args[1]));
 };
