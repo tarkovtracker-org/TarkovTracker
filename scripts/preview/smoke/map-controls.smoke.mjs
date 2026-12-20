@@ -127,6 +127,24 @@ test('Transit locations toggle independently in inline and fullscreen maps', asy
     inline.locator('.transit-marker').filter({ hasText: 'Transit to Streets of Tarkov' })
   ).toHaveCount(0);
 });
+test('The scroll-zoom hint does not recur after reload', async ({ page }) => {
+  await page.goto(`${origin}/tasks/maps`);
+  const canvas = page.getByTestId('map-canvas').first();
+  const hint = page.getByTestId('map-scroll-hint');
+  const scroll = () =>
+    canvas.evaluate((element) =>
+      element.dispatchEvent(
+        new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: 100 })
+      )
+    );
+  await expect(canvas.locator('.leaflet-image-layer')).toBeVisible();
+  expect(await scroll()).toBe(true);
+  await expect(hint).toContainText('Hold Shift');
+  await page.reload();
+  await expect(canvas.locator('.leaflet-image-layer')).toBeVisible();
+  expect(await scroll()).toBe(true);
+  await expect(hint).toHaveCount(0);
+});
 function areSeparate(first, second) {
   return (
     first.x + first.width <= second.x ||

@@ -1002,23 +1002,29 @@ describe('LeafletMap controls', () => {
     ).toBe(false);
     wrapper.unmount();
   });
-  it('opens no popup on first visit and explains Shift only after a plain scroll', async () => {
+  it('shows the hint once across visits without consuming normal scrolling', async () => {
     vi.useFakeTimers();
     try {
       const wrapper = await mountMap();
-      const viewport = wrapper.get('[data-testid="map-viewport"]');
+      const canvas = wrapper.get('[data-testid="map-canvas"]');
       const hint = () => wrapper.find('[data-testid="map-scroll-hint"]');
       expect(hint().exists()).toBe(false);
-      await viewport.trigger('wheel', { deltaY: 100 });
-      expect(hint().text()).toBe('Hold Shift and scroll to zoom the map');
-      // Zooming the intended way clears it at once.
-      await viewport.trigger('wheel', { deltaY: 100, shiftKey: true });
+      await canvas.trigger('wheel', { deltaX: 100 });
       expect(hint().exists()).toBe(false);
-      await viewport.trigger('wheel', { deltaY: 100 });
-      vi.advanceTimersByTime(1500);
+      const wheel = new WheelEvent('wheel', { deltaY: 100, cancelable: true, bubbles: true });
+      canvas.element.dispatchEvent(wheel);
       await nextTick();
+      expect(wheel.defaultPrevented).toBe(false);
+      expect(hint().text()).toBe('Hold Shift and scroll to zoom the map');
+      await canvas.trigger('wheel', { deltaY: 100, shiftKey: true });
+      expect(hint().exists()).toBe(false);
+      await canvas.trigger('wheel', { deltaY: 100 });
       expect(hint().exists()).toBe(false);
       wrapper.unmount();
+      const reopened = await mountMap();
+      await reopened.get('[data-testid="map-canvas"]').trigger('wheel', { deltaY: 100 });
+      expect(reopened.find('[data-testid="map-scroll-hint"]').exists()).toBe(false);
+      reopened.unmount();
     } finally {
       vi.useRealTimers();
     }
@@ -1048,7 +1054,7 @@ describe('LeafletMap controls', () => {
     expect(keys('click_at_cursor')).toEqual(['F']);
     expect(keys('copy_coordinates')).toEqual(['C']);
     expect(help.text()).toContain('Drag the bottom edge of the map to resize.');
-    await wrapper.get('[data-testid="map-viewport"]').trigger('wheel', { deltaY: 100 });
+    await wrapper.get('[data-testid="map-canvas"]').trigger('wheel', { deltaY: 100 });
     expect(wrapper.get('[data-testid="map-scroll-hint"]').text()).toContain(
       'Ctrl + Scroll changes floors'
     );
@@ -1059,7 +1065,7 @@ describe('LeafletMap controls', () => {
     const help = wrapper.get('[data-testid="map-help"]');
     expect(help.find('[data-help-row="floor"]').exists()).toBe(false);
     expect(help.text()).not.toContain('Drag the bottom edge');
-    await wrapper.get('[data-testid="map-viewport"]').trigger('wheel', { deltaY: 100 });
+    await wrapper.get('[data-testid="map-canvas"]').trigger('wheel', { deltaY: 100 });
     expect(wrapper.get('[data-testid="map-scroll-hint"]').text()).not.toContain('Ctrl');
     wrapper.unmount();
   });
