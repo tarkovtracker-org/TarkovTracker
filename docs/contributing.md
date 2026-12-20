@@ -122,8 +122,31 @@ Branch naming convention:
 - `docs/topic` - Documentation
 - `chore/task` - Maintenance tasks
 
-Each pull request must focus on a single change (fix, update, documentation, or feature). Unrelated
-changes may be requested to be split or closed.
+### Batch changes before opening a PR
+
+A PR ships **one outcome**, not one commit. Keep small, logical commits on a local branch. Group
+changes that share a purpose, validation, and rollback, including their tests and documentation.
+For example, batch related profile labels and layout fixes; keep a billing migration separate.
+Split work that needs a different reviewer, deployment order, approval, or rollback.
+
+| Guideline      | Default for a normal PR                                                 |
+| -------------- | ----------------------------------------------------------------------- |
+| Target         | 100–350 substantive changed lines and 3–15 files                        |
+| Reassess scope | At 400 lines or 20 files, look for an independently shippable split     |
+| Normal ceiling | 500 substantive lines or 25 files, whichever comes first                |
+| Minimum        | No hard minimum; hold routine polish under 50 lines for a related batch |
+
+Count additions plus deletions across the PR, including substantive tests and docs. Report raw
+lines and file counts separately from generated churn and pure moves. Explain any ceiling
+exception in the PR body, with a review plan for mechanical changes. These are review guidelines,
+not CI limits. Keep urgent fixes, reverts, and independently shippable changes small when needed;
+don’t delay a complete fix indefinitely or add unrelated work to hit a target.
+
+Before the first push and PR, review the complete diff and run the relevant local checks below.
+Open a draft early only when you need feedback, collaboration, or GitHub validation. Drafts still
+run CI even though automatic previews pause. Address in-scope findings on the same PR, then push
+one validated batch per review round rather than one push per finding. Keep the required review
+and protected merge gates unchanged.
 
 ### Before submitting
 
