@@ -566,9 +566,9 @@ basemap loads and on floors without imagery. If the basemap has no loaded tiles 
 view after requests settle, the drawing returns. Moving back to a supported floor restores
 the selected style. Both styles use the same map projection, viewport, quest markers and extracts.
 
-The map has no first-visit popup. A plain scroll over it (which scrolls the page) shows a short
-centered hint to hold Shift to zoom, plus Ctrl + Scroll for floors on multi-floor maps. The Help
-button lists every shortcut as one action-to-keys row and keeps its unseen dot until opened once.
+The first plain scroll over the map canvas shows a short, nonblocking hint once per browser.
+The page still scrolls. The Help button lists the shortcuts, including Ctrl + Scroll on
+multi-floor maps, and keeps its unseen dot until opened once.
 
 `app/features/maps/utils/markerGlyphs.ts` draws 30 px pins anchored at their tips. PMC, Scav,
 co-op and transit use distinct glyphs. Shared and unknown extracts share the exit glyph but
