@@ -7,7 +7,7 @@ import {
 import { useMetadataStore } from '@/stores/useMetadata';
 import { usePreferencesStore } from '@/stores/usePreferences';
 import { useTarkovStore } from '@/stores/useTarkov';
-import type { GameEdition, HideoutStation, Task } from '@/types/tarkov';
+import type { GameEdition, HideoutStation, Task, Trader } from '@/types/tarkov';
 describe('useTarkovStore hideout skill prerequisites', () => {
   beforeEach(() => {
     setActivePinia(createPinia());
@@ -164,6 +164,76 @@ describe('useTarkovStore hideout skill prerequisites', () => {
     store.setHideoutModuleComplete(level.id);
     expect(store.enforceHideoutPrereqsNow()).toBe(0);
     expect(store.isHideoutModuleComplete(level.id)).toBe(true);
+  });
+  describe('effective Mechanic standing for Weapon Rack', () => {
+    const mechanic = {
+      id: 'mechanic',
+      name: 'Mechanic',
+      normalizedName: 'mechanic',
+      levels: [
+        { level: 2, requiredPlayerLevel: 20, requiredReputation: 0.15, requiredCommerce: 0 },
+      ],
+    } as Trader;
+    const weaponRackId = 'weapon-rack-1';
+    const questId = 'mechanic-quest';
+    beforeEach(() => {
+      const metadata = useMetadataStore();
+      metadata.traders = [mechanic];
+      metadata.tasksCoreGameMode = 'pvp';
+      metadata.tasksRewardsGameMode = 'pvp';
+      metadata.tasks = [
+        { id: questId, finishRewards: { traderStanding: [{ trader: mechanic, standing: 0.2 }] } },
+      ] as Task[];
+      const station = metadata.hideoutStations[0]!;
+      station.name = 'Weapon Rack';
+      Object.assign(station.levels[0]!, {
+        id: weaponRackId,
+        skillRequirements: [],
+        traderRequirements: [{ id: 'll2', trader: mechanic, value: 2 }],
+      });
+      useTarkovStore().pvp.level = 20;
+    });
+    it('counts earned LL2 without requiring a saved loyalty override', () => {
+      const store = useTarkovStore();
+      const plan = { moduleIds: [weaponRackId], questIds: [] };
+      expect(store.getTraderLevel('mechanic')).toBe(1);
+      expect(previewBlockedHideoutTiers(store, plan)).toEqual([weaponRackId]);
+      expect(previewBlockedHideoutTiers(store, { ...plan, questIds: [questId] })).toEqual([]);
+      store.setTaskComplete(questId);
+      expect(store.getTraderLevel('mechanic')).toBe(2);
+      expect(store.pvp.traders.mechanic).toBeUndefined();
+      store.setHideoutModuleComplete(weaponRackId);
+      expect(store.enforceHideoutPrereqsNow()).toBe(0);
+      expect(store.isHideoutModuleComplete(weaponRackId)).toBe(true);
+      expect(store.previewTraderLevel('mechanic', 1)).toBe(1);
+    });
+    it('never removes an upgrade using fallback standing while rewards are unloaded or from another mode', () => {
+      const metadata = useMetadataStore();
+      const store = useTarkovStore();
+      store.setTaskComplete(questId);
+      store.setHideoutModuleComplete(weaponRackId);
+      for (const mode of [null, 'pve'] as const) {
+        metadata.tasksRewardsGameMode = mode;
+        expect(store.getTraderLevel('mechanic')).toBe(1);
+        expect(store.enforceHideoutPrereqsNow()).toBe(0);
+        expect(store.isHideoutModuleComplete(weaponRackId)).toBe(true);
+      }
+      metadata.tasksRewardsGameMode = 'pvp';
+      expect(store.getTraderLevel('mechanic')).toBe(2);
+      expect(store.enforceHideoutPrereqsNow()).toBe(0);
+    });
+    it('uses effective reputation, not the numeric loyalty tier, for reputation gates', () => {
+      const store = useTarkovStore();
+      const level = useMetadataStore().hideoutStations[0]!.levels[0]!;
+      level.traderRequirements = [
+        { id: 'rep', trader: mechanic, value: 0.15, requirementType: 'reputation' },
+      ];
+      const plan = { moduleIds: [weaponRackId], questIds: [] };
+      expect(describeBlockedHideoutTiers(store, plan)[0]?.missingTraders).toEqual([
+        expect.objectContaining({ requirementType: 'reputation', currentLevel: 0 }),
+      ]);
+      expect(previewBlockedHideoutTiers(store, { ...plan, questIds: [questId] })).toEqual([]);
+    });
   });
   it('deduplicates localized and canonical offsets during hideout skill checks', () => {
     const tarkovStore = useTarkovStore();

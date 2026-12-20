@@ -2,9 +2,9 @@ import { useSkillCalculation } from '@/composables/useSkillCalculation';
 import { usePreferencesStore } from '@/stores/usePreferences';
 import { useProgressStore } from '@/stores/useProgress';
 import { useTarkovStore } from '@/stores/useTarkov';
+import { hasTraderRequirement, meetsTraderRequirement } from '@/utils/hideoutTraderRequirements';
 import { logger } from '@/utils/logger';
 import { getCanonicalSkillKey } from '@/utils/skillHelpers';
-import { compareRequirement } from '@/utils/tasks/requirements';
 import type {
   HideoutLevel,
   HideoutStation,
@@ -55,20 +55,14 @@ export const useHideoutStationStatus = (): UseHideoutStationStatusReturn => {
   };
   const isTraderReqMet = (requirement: TraderRequirement): boolean => {
     if (!requireTraderLoyalty.value) return true;
-    if (!requirement?.trader?.id || typeof requirement?.value !== 'number') {
+    if (!hasTraderRequirement(requirement)) {
       logger.warn('[useHideoutStationStatus] Invalid TraderRequirement; treating as satisfied', {
         context: 'useHideoutStationStatus.isTraderReqMet',
         requirement,
       });
       return true;
     }
-    const standing = tarkovStore.getCurrentProgressData().traders[requirement.trader.id] ?? {
-      level: 1,
-      reputation: 0,
-    };
-    const currentLevel =
-      requirement.requirementType === 'reputation' ? standing.reputation : standing.level;
-    return compareRequirement(currentLevel, requirement.compareMethod ?? '>=', requirement.value);
+    return meetsTraderRequirement(requirement, tarkovStore.effectiveTraders[requirement.trader.id]);
   };
   const arePrereqsMet = (nextLevel: HideoutLevel | null): boolean => {
     if (!nextLevel) return false;

@@ -193,7 +193,6 @@
     const next = pending.value;
     if (next === null) return;
     const earned = correct ? correctToMinimum() : calculated.value;
-    // Hideout prerequisites read the explicitly saved tier even in automatic mode.
     tarkovStore.setTraderLevel(props.trader.id, next, next > earned);
     if (next === earned) return resume();
     cancel();

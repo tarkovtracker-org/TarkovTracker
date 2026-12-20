@@ -144,6 +144,7 @@ const initHideoutTest = async ({
     }),
     getSkillLevel: (name: string) => skillLevels[name as keyof typeof skillLevels] ?? 0,
     getTraderLevel: (_id: string) => 1,
+    effectiveTraders: {},
   };
   const preferencesStore = {
     getHideoutPrimaryView: view,

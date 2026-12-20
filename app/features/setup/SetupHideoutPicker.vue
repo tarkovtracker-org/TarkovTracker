@@ -89,6 +89,7 @@
   </section>
 </template>
 <script setup lang="ts">
+  import { formatHideoutTraderRequirement } from '@/features/hideout/formatHideoutTraderRequirement';
   import type { BlockedHideoutTierDetail } from '@/stores/tarkov/hideoutPrereqs';
   type Station = {
     id: string;
@@ -149,7 +150,15 @@
         t('setup.hideout_req_station', { station: req.stationName, level: req.requiredLevel })
       ),
       ...detail.missingTraders.map((req) =>
-        t('setup.hideout_req_trader', { trader: req.traderName, level: req.requiredLevel })
+        req.requirementType === 'reputation'
+          ? formatHideoutTraderRequirement(t, {
+              id: req.traderId,
+              trader: { id: req.traderId, name: req.traderName },
+              requirementType: req.requirementType,
+              compareMethod: req.compareMethod,
+              value: req.requiredLevel,
+            })
+          : t('setup.hideout_req_trader', { trader: req.traderName, level: req.requiredLevel })
       ),
       ...detail.missingSkills.map((req) =>
         t('setup.hideout_req_skill', { skill: req.skillName, level: req.requiredLevel })
