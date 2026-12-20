@@ -1,4 +1,8 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { useRuntimeConfig } from '#imports';
+export const serverLogContext = new AsyncLocalStorage<{
+  waitUntil(task: Promise<unknown>): void;
+}>();
 type LogLevel = 'debug' | 'info' | 'warn' | 'error';
 type ServerLogPayload = {
   args: unknown[];
@@ -99,13 +103,17 @@ function sendServerLog(level: LogLevel, source: string, args: unknown[]): void {
     source,
     timestamp: new Date().toISOString(),
   };
-  void fetch(sinkUrl, {
-    body: JSON.stringify(payload),
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    method: 'POST',
-  }).catch(() => undefined);
+  try {
+    const delivery = fetch(sinkUrl, {
+      body: JSON.stringify(payload),
+      headers: { 'Content-Type': 'application/json' },
+      method: 'POST',
+      signal: AbortSignal.timeout(5000),
+    }).catch(() => undefined);
+    serverLogContext.getStore()?.waitUntil(delivery);
+  } catch {
+    // Transport or context failures must never affect the response.
+  }
 }
 export const createLogger = (tag: string) => {
   return {

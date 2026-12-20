@@ -5,8 +5,20 @@ vi.mock('@/utils/logger', () => ({ logger }));
 type ErrorHandler = (error: unknown, instance: unknown, info: string) => void;
 type FakeNuxtApp = { vueApp: { config: { errorHandler?: ErrorHandler } } };
 const listeners: Array<[string, EventListenerOrEventListenerObject]> = [];
-const installPlugin = async (previous?: ErrorHandler): Promise<FakeNuxtApp> => {
-  const nuxtApp: FakeNuxtApp = { vueApp: { config: { errorHandler: previous } } };
+const installPlugin = async (
+  previous?: ErrorHandler,
+  runtimeDiagnostics = false
+): Promise<FakeNuxtApp> => {
+  const nuxtApp = {
+    vueApp: { config: { errorHandler: previous } },
+    $config: {
+      public: {
+        runtimeDiagnostics,
+        progressDiagnosticSinkUrl: '/api/logs/progress',
+        buildCommit: '',
+      },
+    },
+  };
   const plugin = (await import('@/plugins/03.error-monitoring.client')).default;
   await plugin(nuxtApp as unknown as Parameters<typeof plugin>[0]);
   return nuxtApp;
@@ -32,9 +44,45 @@ describe('error monitoring plugin', () => {
     }) as typeof window.addEventListener);
   });
   afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
     for (const [type, listener] of listeners.splice(0)) {
       window.removeEventListener(type, listener);
     }
+  });
+  it('batches only fixed counts including small saves and flushes pending counts once', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
+    const app = await installPlugin(undefined, true);
+    const { reportProgressPayload } = await import('@/utils/progressPayloadDiagnostics');
+    const { clientProgressDiagnostic } = await import('@/utils/progressDiagnosticEvent');
+    vi.useFakeTimers();
+    app.vueApp.config.errorHandler?.(new Error('private'), null, 'private');
+    window.dispatchEvent(new ErrorEvent('error', { filename: 'private.js' }));
+    window.dispatchEvent(Object.assign(new Event('unhandledrejection'), { reason: 'private' }));
+    reportProgressPayload({}, {}, null);
+    reportProgressPayload({}, {}, { message: 'private' });
+    expect(fetch).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(30_000);
+    const [, init] = vi.mocked(fetch).mock.calls[0]!;
+    expect(init).toMatchObject({ credentials: 'omit', referrerPolicy: 'no-referrer' });
+    expect(init!.body).not.toMatch(/private|tasks/);
+    expect(clientProgressDiagnostic(JSON.parse(String(init!.body)))).toEqual({
+      event: 'runtime_counts',
+      buildCommit: '',
+      counts: {
+        vue: 1,
+        window: 1,
+        unhandled_rejection: 1,
+        accepted: 1,
+        failed: 1,
+        superseded: 0,
+        payload_too_large: 0,
+      },
+    });
+    reportProgressPayload({}, {}, null);
+    window.dispatchEvent(new Event('pagehide'));
+    vi.advanceTimersByTime(30_000);
+    expect(fetch).toHaveBeenCalledTimes(2);
   });
   it('logs Vue errors before delegating to the previous handler', async () => {
     const previous = vi.fn<ErrorHandler>();
