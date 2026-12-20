@@ -41,10 +41,22 @@ function parseInput(raw: string) {
     throw badRequest();
   }
   if (!isObject(value)) throw badRequest();
-  const { userId, mode, gameEdition, progress } = value;
+  if ('knownRelease' in value) return parseProbe(value);
+  return parseEvaluation(value);
+}
+function parseProbe({ mode, knownRelease, progress }: Record<string, unknown>) {
+  if (!isGameMode(mode) || progress !== undefined) throw badRequest();
+  if (typeof knownRelease !== 'string' || !knownRelease) throw badRequest();
+  return { mode, knownRelease };
+}
+function parseEvaluation(value: Record<string, unknown>) {
+  const { userId, mode, gameEdition, progress, requireTraderLevels } = value;
+  if (requireTraderLevels !== undefined && typeof requireTraderLevels !== 'boolean')
+    throw badRequest();
   if (!isObject(progress)) throw badRequest();
   return {
     ...parseAccountScope(userId, mode, gameEdition),
+    requireTraderLevels,
     progress: sanitizeOwnedProgressData(progress),
   };
 }
@@ -169,18 +181,30 @@ function rememberCatalog(
     prepared = { identity: batch.identity, catalog };
   }
 }
+function availabilityBatch(event: H3Event, mode: GameMode) {
+  return readCatalogBatch(
+    event,
+    datasets.map((name) => name + '/' + API_GAME_MODES[mode])
+  );
+}
+async function probeRelease(event: H3Event, mode: GameMode, knownRelease: string) {
+  const batch = await availabilityBatch(event, mode);
+  const release = batch ? encodeURIComponent(batch.identity) : null;
+  return { unchanged: release === knownRelease, release };
+}
 async function loadAvailabilityCatalog(event: H3Event, mode: GameMode, gameEdition: number) {
   const catalogMode = API_GAME_MODES[mode];
-  const batch = await readCatalogBatch(
-    event,
-    datasets.map((name) => name + '/' + catalogMode)
-  );
+  const batch = await availabilityBatch(event, mode);
   if (batch && prepared?.identity === batch.identity) {
     if (!prepared.catalog.editions.some(({ value }) => value === gameEdition)) throw unavailable();
+    setHeader(event, 'X-Availability-Release', encodeURIComponent(batch.identity));
     return prepared.catalog;
   }
   const parts = await readParts(event, catalogMode, batch?.manifest);
   const catalog = assembleCatalog(parts, gameEdition);
+  if (batch && !parts.stale && parts.core.release === String(batch.manifest.completedAt)) {
+    setHeader(event, 'X-Availability-Release', encodeURIComponent(batch.identity));
+  }
   rememberCatalog(batch, parts, catalog);
   return catalog;
 }
@@ -189,10 +213,12 @@ export default defineEventHandler(async (event) => {
   const { mapAvailabilityServiceToken } = useRuntimeConfig(event);
   if (!validMapAvailabilityToken(getHeader(event, 'authorization'), mapAvailabilityServiceToken))
     throw createError({ statusCode: 401, statusMessage: 'Unauthorized' });
-  const { userId, mode, gameEdition, progress } = parseInput(await readAvailabilityBody(event));
+  const input = parseInput(await readAvailabilityBody(event));
+  if ('knownRelease' in input) return probeRelease(event, input.mode, input.knownRelease);
+  const { userId, mode, gameEdition, progress } = input;
   const [catalog, requireTraderLevels] = await Promise.all([
     loadAvailabilityCatalog(event, mode, gameEdition),
-    loadTraderPreference(event, userId),
+    input.requireTraderLevels ?? loadTraderPreference(event, userId),
   ]);
   return {
     activeTaskIds: mapAvailableQuestIds(progress, catalog, mode, gameEdition, requireTraderLevels),

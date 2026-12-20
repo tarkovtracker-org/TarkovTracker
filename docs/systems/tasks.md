@@ -413,6 +413,17 @@ filters such as Kappa, map, and search.
   See [overlay release verification](overlay-and-precompute.md#release-verification) for
   incompatible producer/preseed/consumer ordering.
 
+### Internal availability revalidation
+
+Authenticated gateway evaluations may supply a boolean `requireTraderLevels` from the same
+progress snapshot. Omission retains the preference lookup. Only a fresh matching evaluation
+returns `X-Availability-Release`, an opaque URI-encoded manifest batch identity, not a timestamp.
+For a matching progress revision, edition, mode and preference, the gateway can send only
+`{ mode, knownRelease }`. The private, no-store reply is `{ unchanged, release }` and reads
+only the current manifest. Missing evidence yields `false` and `null`. On any mismatch send the
+full evaluation, never reuse IDs from a stale or unverified snapshot. Deploy Pages before enabling
+this gateway path.
+
 ## Map transit layer
 
 The map's independent **Transit** layer shows transit locations from the active mode's
