@@ -39,9 +39,9 @@
     <ProfileDailyActivity :days="days" :format-date="formatDate" class="mb-4" />
     <div class="grid gap-5 xl:grid-cols-12">
       <div
-        class="bg-surface-950/50 border-line-subtle flex flex-col justify-between rounded-lg border p-3.5 xl:col-span-5"
+        class="bg-surface-950/50 border-line-subtle self-start rounded-lg border p-3.5 xl:col-span-5"
       >
-        <div class="mb-2 flex items-center justify-between gap-2">
+        <div class="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
           <span class="font-ui text-surface-300 text-xs font-semibold">
             {{ t('page.profile.heatmap_title') }}
           </span>
@@ -49,9 +49,9 @@
             {{ t('page.profile.heatmap_total', { count: formatNumber(heatmapTotal) }) }}
           </span>
         </div>
-        <div class="overflow-x-auto py-1">
+        <div class="mx-auto w-full max-w-96 space-y-2">
           <div
-            class="inline-grid grid-flow-col gap-1"
+            class="grid auto-cols-fr grid-flow-col gap-1"
             role="img"
             :aria-label="t('page.profile.heatmap_title')"
           >
@@ -64,10 +64,30 @@
                 v-for="cell in week"
                 :key="cell.dateKey"
                 :title="`${cell.dateKey}: ${cell.count}`"
-                class="h-3 w-3 rounded-xs border border-transparent transition-colors"
+                class="aspect-square w-full rounded-xs transition-colors"
                 :class="HEATMAP_CELL_CLASSES[cell.level]"
               ></span>
             </div>
+          </div>
+          <div
+            v-if="heatmapRange.length"
+            class="text-surface-400 flex justify-between font-mono text-[11px] tabular-nums"
+          >
+            <time v-for="date in heatmapRange" :key="date" :datetime="date">
+              {{ heatmapDateFormatter.format(new Date(date)) }}
+            </time>
+          </div>
+          <div class="text-surface-400 flex items-center justify-end gap-2 text-[11px]">
+            <span class="font-ui">{{ t('page.profile.heatmap_less') }}</span>
+            <div class="flex items-center gap-1" aria-hidden="true">
+              <span
+                v-for="level in [0, 1, 2, 3, 4] as const"
+                :key="level"
+                class="size-2.5 rounded-xs"
+                :class="HEATMAP_CELL_CLASSES[level]"
+              ></span>
+            </div>
+            <span class="font-ui">{{ t('page.profile.heatmap_more') }}</span>
           </div>
         </div>
         <div class="sr-only">
@@ -79,18 +99,6 @@
               {{ entry.dateKey }}: {{ formatNumber(entry.count) }}
             </li>
           </ul>
-        </div>
-        <div class="text-surface-500 mt-2 flex items-center justify-between text-[11px]">
-          <span class="font-ui">{{ t('page.profile.heatmap_less') }}</span>
-          <div class="flex items-center gap-1">
-            <span
-              v-for="level in [0, 1, 2, 3, 4] as const"
-              :key="level"
-              class="h-2.5 w-2.5 rounded-xs"
-              :class="HEATMAP_CELL_CLASSES[level]"
-            ></span>
-          </div>
-          <span class="font-ui">{{ t('page.profile.heatmap_more') }}</span>
         </div>
       </div>
       <div class="xl:col-span-7">
@@ -122,13 +130,21 @@
     recentCompletedTasks: number;
     formatDateTime: (timestamp: number) => string;
   }>();
-  const { t } = useI18n({ useScope: 'global' });
+  const { t, locale } = useI18n({ useScope: 'global' });
   const formatNumber = useLocaleNumberFormatter();
   const activeDayEntries = computed(() =>
     props.heatmap.flatMap((week) => week.filter((cell) => cell.count > 0))
   );
   const heatmapTotal = computed(() =>
     activeDayEntries.value.reduce((sum, cell) => sum + cell.count, 0)
+  );
+  const heatmapRange = computed(() => {
+    const first = props.heatmap[0]?.[0]?.dateKey;
+    const last = props.heatmap.at(-1)?.at(-1)?.dateKey;
+    return first && last ? [...new Set([first, last])] : [];
+  });
+  const heatmapDateFormatter = computed(
+    () => new Intl.DateTimeFormat(locale.value, { month: 'short', day: 'numeric', timeZone: 'UTC' })
   );
   const HEATMAP_CELL_CLASSES = {
     0: 'bg-surface-800/70 light:bg-surface-200',

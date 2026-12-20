@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import pagesWorker from '@/server/pages-entry';
+import { serverLogContext } from '@/server/utils/logger';
 const { adapterFetch, adapterScheduled } = vi.hoisted(() => ({
   adapterFetch: vi.fn(),
   adapterScheduled: vi.fn(),
@@ -52,6 +53,18 @@ describe('Pages entry adapter boundary', () => {
     });
     expect(args[0].bodyUsed).toBe(false);
     expect(response.bodyUsed).toBe(false);
+  });
+  it('isolates concurrent log contexts and emits only the 5xx status', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    adapterFetch.mockImplementation(async (_request, _env, context) => {
+      await Promise.resolve();
+      expect(serverLogContext.getStore()).toBe(context);
+      return new Response(null, { status: 503 });
+    });
+    const run = () => pagesWorker.fetch(...requestArgs('https://tarkovtracker.org/private'));
+    await Promise.all([run(), run()]);
+    expect(serverLogContext.getStore()).toBeUndefined();
+    expect(log.mock.calls).toEqual(Array(2).fill(['[monitor] pages_5xx', { status: 503 }]));
   });
   it('preserves the installed adapter scheduled callback', () => {
     expect(pagesWorker.scheduled).toBe(adapterScheduled);

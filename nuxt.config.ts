@@ -214,6 +214,7 @@ export default defineNuxtConfig({
       supabaseUrl: PUBLIC_SUPABASE_URL,
       clientLogSinkUrl,
       progressDiagnosticSinkUrl,
+      runtimeDiagnostics: process.env.NUXT_PUBLIC_RUNTIME_DIAGNOSTICS === 'true',
       turnstileSiteKey: TURNSTILE_SITE_KEY,
       // Tarkov data browser-clearance gate: disabled default. Never flip the flag without
       // the dedicated sitekey/secret/exact-hostname allowlist. The verification endpoint

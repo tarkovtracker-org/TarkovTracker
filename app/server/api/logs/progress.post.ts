@@ -15,7 +15,7 @@ import {
   getRateLimiterBinding,
   type SharedRateLimitStub,
 } from '@/server/utils/sharedEdgeStore';
-import { clientProgressDiagnostic } from '@/utils/progressDiagnosticEvent';
+import { clientProgressDiagnostic, runtimeSink } from '@/utils/progressDiagnosticEvent';
 import type { ApiProtectionConfig } from '@/server/middleware/api-protection';
 const collectorBinding = (event: H3Event): SharedRateLimitStub | null => {
   const binding = event.context.cloudflare?.env?.PROGRESS_DIAGNOSTICS as
@@ -61,6 +61,7 @@ const deliverDiagnostic = async (event: H3Event): Promise<void> => {
   if (!collector || !(await permitDiagnostic(event))) return;
   const body = await readProgressDiagnosticBody(clientLogRequestStream(event));
   const payload = clientProgressDiagnostic(body);
+  if (payload.event === 'runtime_counts' && !runtimeSink(useRuntimeConfig(event).public)) return;
   // Fresh constant URL and headers: never forward the browser Request, cf metadata or headers.
   const response = await collector.fetch('https://progress-diagnostics.internal/', {
     method: 'POST',

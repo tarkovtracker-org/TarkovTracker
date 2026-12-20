@@ -157,14 +157,14 @@ const toTraderStanding = (trader: Trader, progress: TraderProgress | undefined):
     isMax: level >= maxLevel,
   };
 };
-/** Normalizes catalog traders (excluding those with no loyalty tiers) against tracked progress. */
+/** Normalizes catalog traders with loyalty upgrades against tracked progress. */
 export const buildTraderStandings = (
   traders: readonly Trader[],
   progress: Readonly<Record<string, TraderProgress>> | undefined
 ): TraderStanding[] =>
   traders
-    .filter((trader) => (trader.levels?.length ?? 0) > 0)
-    .map((trader) => toTraderStanding(trader, progress?.[trader.id]));
+    .map((trader) => toTraderStanding(trader, progress?.[trader.id]))
+    .filter((standing) => standing.maxLevel > 1);
 const isHideoutPartEvent = (event: TimelineEvent): boolean => event.key.startsWith('hideout-part:');
 const sameDeliveryWindow = (a: TimelineEvent, b: TimelineEvent): boolean =>
   Math.abs(a.timestamp - b.timestamp) <= ONE_HOUR_MS;
@@ -214,8 +214,6 @@ export const groupTimelineEvents = (
   return grouped;
 };
 export interface OperatorSummaryContext {
-  faction: string;
-  modeLabel: string;
   completedTasks: number;
   totalTasks: number;
   completedKappa: number;
@@ -227,29 +225,19 @@ export const buildOperatorSummaryLine = (
   t: ProfileTranslate
 ): string => {
   if (context.completedTasks <= 0) {
-    return t('page.profile.operator_summary_fresh', {
-      faction: context.faction,
-      mode: context.modeLabel,
-    });
+    return t('page.profile.operator_summary_fresh', {});
   }
   if (context.totalKappa > 0 && context.completedKappa >= context.totalKappa) {
-    return t('page.profile.operator_summary_kappa_done', {
-      faction: context.faction,
-      mode: context.modeLabel,
-    });
+    return t('page.profile.operator_summary_kappa_done', {});
   }
   if (context.totalKappa > 0) {
     return t('page.profile.operator_summary_kappa', {
       completed: String(context.completedKappa),
-      faction: context.faction,
-      mode: context.modeLabel,
       total: String(context.totalKappa),
     });
   }
   return t('page.profile.operator_summary_tasks', {
     completed: String(context.completedTasks),
-    faction: context.faction,
-    mode: context.modeLabel,
     total: String(context.totalTasks),
   });
 };

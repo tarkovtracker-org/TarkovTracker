@@ -370,13 +370,17 @@ export function useSupabaseSync<
     });
   };
   /** Transient failures get a bounded schedule; exhaustion keeps the changes pending. */
+  let failureReported = false;
+  const reportExhaustion = () => {
+    retriesExhausted = true;
+    if (lastFailure === null || failureReported) return;
+    failureReported = true;
+    logger.error('[monitor] sync_failed', { cause: lastFailure });
+  };
   const scheduleRetry = () => {
     if (disposed || retryTimer || lastFailure === 'payload_too_large') return;
     const delayMs = retryDelaysMs[retryAttempt];
-    if (delayMs === undefined) {
-      retriesExhausted = true;
-      return;
-    }
+    if (delayMs === undefined) return reportExhaustion();
     retryAttempt += 1;
     nextRetryAt = Date.now() + delayMs;
     retryTimer = setTimeout(runScheduledRetry, delayMs);
@@ -386,14 +390,14 @@ export function useSupabaseSync<
     reconcileRequired = true;
     if (lastFailure === 'payload_too_large') {
       clearRetryTimer();
-      retriesExhausted = true;
-      return;
+      return reportExhaustion();
     }
     scheduleRetry();
   };
   const clearPendingVersion = (syncVersion: number) => {
     if (syncVersion !== localVersion) return;
     pendingLocalChanges = false;
+    failureReported = false;
     resetRetryBudget();
     lastFailure = null;
     reconcileRequired = false;

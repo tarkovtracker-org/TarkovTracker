@@ -30,7 +30,7 @@ fallback), invalid bodies and delivery failures quietly return 204. IP is used o
 the existing limiter key; it is never included in collector payloads or application logs.
 The IP limiter does not replace an edge/WAF rule: it runs after the pre-Nitro body bound.
 
-Only these reconstructed fields reach the collector's custom structured log:
+The original payload diagnostic reconstructs only these fields:
 
 - Constant `event = progress_sync_payload`; build commit (40 lowercase hexadecimal
   characters, or empty when the build did not provide a commit).
@@ -58,6 +58,30 @@ validated custom logs persist: invocation logs and traces are explicitly disable
 Cloudflare still manages platform metadata (for example event time, Worker/version and
 request correlation). Verify the stored event envelope as well as the custom fields
 before enabling browser traffic; do not claim the platform stores no metadata.
+
+## Optional runtime counters
+
+The payload rollout does **not** authorize runtime collection. Both the browser and Pages
+require `NUXT_PUBLIC_RUNTIME_DIAGNOSTICS=true` and the exact existing sink `/api/logs/progress`.
+Leave the switch unset by default. Never enable the general client logger for this purpose.
+
+`runtime_counts` contains only `event`, the same `buildCommit` and `counts`. All seven
+counters are required integers from 0 to 1,000: `vue`, `window`, `unhandled_rejection`,
+`accepted`, `failed`, `superseded`, `payload_too_large`. A pending batch flushes after 30 seconds
+or on `pagehide`, up to 30 batches per plugin installation. Delivery is best effort, shares
+the endpoint limiter and omits credentials and referrer. Sync counters include small reported
+batches and retries, not just sampled payloads. They are not final acknowledgements or unique
+users. Browser error sources may overlap. Never add the large-payload samples to these totals.
+
+Before activation, check the retention and cost gates below against expected additional volume.
+Deploy the private Worker first, then Pages with the switch off. Verify both schemas with
+`pnpm run test:progress-diagnostics`. Check that a synthetic runtime envelope is silently
+dropped while disabled. After approval, enable only in production at build and runtime and
+verify hosted field extraction using `args: ['runtime_counts', { buildCommit, counts }]`
+with synthetic numbers and a distinct synthetic commit. Check the stored envelope, not just
+HTTP 204. Confirm the original payload stream still arrives and verify the
+[alert rules](runbook.md#production-signals). To stop runtime collection, unset the switch
+and redeploy Pages; its gate also rejects late batches from old tabs. Keep the payload sink intact.
 
 ## Retention and query destination
 

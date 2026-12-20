@@ -7,7 +7,7 @@ import {
 import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ref, type Ref } from 'vue';
+import { reactive, ref, type Ref } from 'vue';
 import type { HideoutStation, Task } from '@/types/tarkov';
 const profileMetadataTasks = ref<Task[]>([]);
 const profileHideoutStations = ref<HideoutStation[]>();
@@ -47,10 +47,15 @@ const isStoryChapterCompleteMock = vi.fn(() => false);
 const isStoryObjectiveCompleteMock = vi.fn(() => false);
 let pvpOverrides: Record<string, unknown> = {};
 let pveOverrides: Record<string, unknown> = {};
-const routeState = {
+const routeState = reactive({
   params: {} as Record<string, string | undefined>,
   query: {} as Record<string, string | undefined>,
-};
+  hash: '',
+});
+const pushProfileRoute = vi.fn(({ query }: Pick<typeof routeState, 'query' | 'hash'>) => {
+  routeState.query = query;
+  return Promise.resolve();
+});
 const storyChaptersMetadata = [
   {
     id: 'chapter-1',
@@ -196,7 +201,8 @@ const translate = (key: string, fallbackOrParams?: string | Record<string, unkno
   return key;
 };
 mockNuxtImport('useRoute', () => () => routeState);
-mockNuxtImport('useRouter', () => () => ({ replace: vi.fn() }));
+const replaceProfileRoute = vi.fn();
+mockNuxtImport('useRouter', () => () => ({ push: pushProfileRoute, replace: replaceProfileRoute }));
 mockNuxtImport('useI18n', () => () => ({
   t: translate,
   locale: { value: 'en' },
@@ -268,7 +274,7 @@ const createWrapper = async (renderOverview = false) => {
           props: ['items', 'modelValue'],
           emits: ['update:model-value'],
           template:
-            '<div data-testid="tabs"><button data-testid="select-tasks-tab" @click="$emit(\'update:model-value\', 1)" /><button data-testid="select-hideout-tab" @click="$emit(\'update:model-value\', 2)" /><button data-testid="select-storyline-tab" @click="$emit(\'update:model-value\', 3)" /></div>',
+            '<div data-testid="tabs"><button v-for="item in items" :key="item.value" :data-testid="\'select-\' + item.value + \'-tab\'" @click="$emit(\'update:model-value\', item.value)" /></div>',
         },
         UAlert: true,
         AppTooltip: {
@@ -277,7 +283,7 @@ const createWrapper = async (renderOverview = false) => {
           template: '<span><slot /><span v-if="open" role="tooltip">{{ text }}</span></span>',
         },
         UBadge: { template: '<span><slot /></span>' },
-        UButton: { template: '<button><slot /></button>' },
+        UButton: { name: 'UButton', props: ['to'], template: '<button><slot /></button>' },
         UTooltip: { template: '<span><slot /></span>' },
         UIcon: true,
         NuxtLink: { template: '<a><slot /></a>' },
@@ -319,7 +325,118 @@ describe('ProfileProgression storyline chapter toggle', () => {
     expect(nameRow?.contains(icons[0]!.element)).toBe(false);
     expect(nameRow?.contains(icons[1]!.element)).toBe(true);
     expect(icons.map((icon) => icon.text())).toEqual(['', '']);
+    expect(icons[0]?.classes()).toContain('inset-2');
+    expect(icons[0]?.get('img').attributes()).toMatchObject({
+      src: '/img/game-modes/pvp.png',
+      width: '64',
+    });
     expect(icons[1]?.attributes('aria-label')).toBe('USEC');
+    wrapper.unmount();
+  });
+  it.each(['pvp', 'pve', 'seasonal'] as const)('centers the %s mode emblem', async (mode) => {
+    const { default: ProfileHeroAvatar } = await import('@/features/profile/ProfileHeroAvatar.vue');
+    const avatar = mount(ProfileHeroAvatar, {
+      props: {
+        level: 15,
+        levelPercentage: 20,
+        mode,
+        modeLabel: mode,
+        strokeClass: 'stroke-primary-400',
+      },
+      global: { stubs: { UTooltip: { template: '<span><slot /></span>' } } },
+    });
+    const emblem = avatar.get('[role="img"]');
+    expect(emblem.attributes('aria-label')).toBe(mode);
+    expect(emblem.classes()).toContain('inset-2');
+    expect(emblem.get('img').attributes('src')).toBe(`/img/game-modes/${mode}.png`);
+    avatar.unmount();
+  });
+  it('keeps a selected trophy and custom bio without replacing the mode emblem', async () => {
+    const { default: ProfileHeroCard } = await import('@/features/profile/ProfileHeroCard.vue');
+    const wrapper = await createWrapper();
+    const props = wrapper.getComponent(ProfileHeroCard).props();
+    const card = mount(ProfileHeroCard, {
+      props: {
+        ...props,
+        customization: {
+          ...props.customization,
+          avatarMode: 'achievement',
+          avatarAchievementId: 'achievement',
+          bio: 'Custom operator bio',
+        },
+        achievements: [
+          {
+            id: 'achievement',
+            name: 'Earned trophy',
+            description: '',
+            rarity: 'rare',
+            imageLink: '/trophy.png',
+          },
+        ],
+      },
+      global: {
+        stubs: {
+          ProfileHeroControls: true,
+          UBadge: true,
+          UTooltip: { template: '<span><slot /></span>' },
+        },
+      },
+    });
+    const nameRow = card.get('h1').element.parentElement;
+    expect(nameRow?.querySelector('[aria-label="Earned trophy"] img')?.getAttribute('src')).toBe(
+      '/trophy.png'
+    );
+    expect(nameRow?.querySelector('[aria-label="USEC"]')).not.toBeNull();
+    expect(nameRow?.querySelector('img[src^="/img/game-modes/"]')).toBeNull();
+    expect(card.find('img[src="/img/game-modes/pvp.png"]').exists()).toBe(true);
+    expect(card.text()).toContain('Custom operator bio');
+    card.unmount();
+    wrapper.unmount();
+  });
+  it('uses the overview cards for navigation and keeps detail tabs free of duplicate counts', async () => {
+    routeState.query = { mode: 'pve' };
+    routeState.hash = '#details';
+    const wrapper = await createWrapper(true);
+    const tabs = wrapper.get('[data-testid="tabs"]');
+    const tabStrip = tabs.element.parentElement;
+    expect(tabStrip).not.toBeNull();
+    const tasksCard = () =>
+      wrapper.getComponent({ name: 'ProfileProgressStrip' }).findAll('button')[0]!;
+    expect(tabStrip?.style.display).toBe('none');
+    expect(tasksCard().text()).toContain('Tasks');
+    await tasksCard().trigger('click');
+    expect(pushProfileRoute).toHaveBeenLastCalledWith({
+      query: { mode: 'pve', tab: 'tasks' },
+      hash: '#details',
+    });
+    expect(wrapper.find('[data-testid="tasks-tab"]').exists()).toBe(true);
+    expect(tabStrip?.style.display).not.toBe('none');
+    expect(wrapper.getComponent({ name: 'ProfileTabs' }).props('items')).toHaveLength(4);
+    for (const item of wrapper.getComponent({ name: 'ProfileTabs' }).props('items')) {
+      expect(item).not.toHaveProperty('badge');
+    }
+    const back = wrapper.findAll('button').find((button) => {
+      return button.text() === 'page.profile.back_to_overview';
+    });
+    expect(back).toBeDefined();
+    await back!.trigger('click');
+    expect(pushProfileRoute).toHaveBeenLastCalledWith({
+      query: { mode: 'pve', tab: undefined },
+      hash: '#details',
+    });
+    expect(tabStrip?.style.display).toBe('none');
+    expect(tasksCard().exists()).toBe(true);
+    wrapper.unmount();
+  });
+  it('keeps all 84 activity days and labels the UTC date range', async () => {
+    const wrapper = await createWrapper(true);
+    const heatmap = wrapper.get('[role="img"][aria-label="page.profile.heatmap_title"]');
+    const days = heatmap.findAll('span[title]');
+    const range = heatmap.element.parentElement?.querySelectorAll('time');
+    expect(days).toHaveLength(84);
+    expect(range).toHaveLength(2);
+    expect(days[0]?.attributes('title')).toContain(range?.[0]?.getAttribute('datetime'));
+    expect(days.at(-1)?.attributes('title')).toContain(range?.[1]?.getAttribute('datetime'));
     wrapper.unmount();
   });
   it('takes the level cap from game metadata instead of a hardcoded level', async () => {
@@ -426,16 +543,60 @@ describe('ProfileProgression storyline chapter toggle', () => {
     expect(wrapper.findComponent({ name: 'ProfileAchievementsTab' }).exists()).toBe(false);
     wrapper.unmount();
   });
-  it('shows the achievements panel for any tab index after the storyline', async () => {
+  it('renders deep links and follows browser history without writing back to the router', async () => {
+    routeState.query = { tab: 'achievements' };
     const wrapper = await createWrapper();
     await flushPromises();
-    expect(wrapper.find('[data-testid="overview-tab"]').exists()).toBe(true);
-    wrapper.getComponent({ name: 'ProfileTabs' }).vm.$emit('update:model-value', '9');
-    await flushPromises();
-    expect(wrapper.find('[data-testid="overview-tab"]').exists()).toBe(false);
     expect(wrapper.findComponent({ name: 'ProfileAchievementsTab' }).exists()).toBe(true);
+    routeState.query = { tab: 'tasks' };
+    await flushPromises();
+    expect(wrapper.find('[data-testid="tasks-tab"]').exists()).toBe(true);
+    routeState.query = { tab: 'invalid' };
+    await flushPromises();
+    expect(wrapper.find('[data-testid="overview-tab"]').exists()).toBe(true);
+    expect(pushProfileRoute).not.toHaveBeenCalled();
     wrapper.unmount();
   });
+  it('restores the active mode when browser Back removes an explicit personal mode', async () => {
+    const wrapper = await createWrapper();
+    routeState.query = { tab: 'tasks' };
+    await flushPromises();
+    await wrapper.get('button[data-profile-mode="pve"]').trigger('click');
+    expect(replaceProfileRoute).toHaveBeenCalledExactlyOnceWith({
+      query: { tab: 'tasks', mode: 'pve' },
+    });
+    routeState.query = { tab: 'tasks', mode: 'pve' };
+    await flushPromises();
+    expect(wrapper.get('button[data-profile-mode="pve"]').attributes('aria-pressed')).toBe('true');
+    routeState.query = {};
+    await flushPromises();
+    expect(wrapper.find('[data-testid="overview-tab"]').exists()).toBe(true);
+    expect(wrapper.get('button[data-profile-mode="pvp"]').attributes('aria-pressed')).toBe('true');
+    expect(replaceProfileRoute).toHaveBeenCalledTimes(1);
+    wrapper.unmount();
+  });
+  it.each(['active', 'inactive', 'shared'] as const)(
+    'shows the personal Collector graph link only in the active mode (%s)',
+    async (view) => {
+      if (view === 'inactive') routeState.query = { mode: 'pve' };
+      if (view === 'shared') {
+        routeState.params = { userId: '11111111-1111-4111-8111-111111111111', mode: 'pvp' };
+        sharedProfileFetch.mockResolvedValueOnce({ data: createProgressData(), mode: 'pvp' });
+      }
+      const wrapper = await createWrapper(true);
+      await flushPromises();
+      expect(wrapper.findComponent({ name: 'ProfileEndgameCard' }).exists()).toBe(true);
+      const link = wrapper
+        .findAllComponents({ name: 'UButton' })
+        .find((button) => button.text() === 'page.profile.view_collector_requirements');
+      if (view === 'active') {
+        expect(link?.props('to')).toEqual({ path: '/tasks/graph', query: { goal: 'kappa' } });
+      } else {
+        expect(link).toBeUndefined();
+      }
+      wrapper.unmount();
+    }
+  );
   it('lets a visitor try another mode when their initial private link returns a 404', async () => {
     const userId = '11111111-1111-4111-8111-111111111111';
     routeState.params = { userId, mode: 'pve' };
@@ -699,6 +860,7 @@ describe('ProfileProgression storyline chapter toggle', () => {
     pveOverrides = {};
     routeState.params = {};
     routeState.query = {};
+    routeState.hash = '';
     isStoryChapterCompleteMock.mockReturnValue(false);
     isStoryObjectiveCompleteMock.mockReturnValue(false);
     vi.stubGlobal('$fetch', sharedProfileFetch);
@@ -716,8 +878,8 @@ describe('ProfileProgression storyline chapter toggle', () => {
       const wrapper = await createWrapper();
       await flushPromises();
       const tabs = wrapper.getComponent({ name: 'ProfileTabs' });
-      expect(tabs.props('items')).toHaveLength(5);
-      tabs.vm.$emit('update:model-value', '4');
+      expect(tabs.props('items')).toHaveLength(4);
+      tabs.vm.$emit('update:model-value', 'achievements');
       await flushPromises();
       const tab = wrapper.getComponent({ name: 'ProfileAchievementsTab' });
       expect(tab.props('readOnly')).toBe(view !== 'active');

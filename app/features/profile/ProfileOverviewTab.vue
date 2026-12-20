@@ -1,7 +1,7 @@
 <template>
   <div class="space-y-4">
     <ProfileProgressStrip :tiles="progressTiles" @jump-tab="emit('jumpTab', $event)" />
-    <div v-if="showEndgame || showRightColumn" class="grid gap-4 xl:grid-cols-12">
+    <div v-if="showEndgame || showTrophies" class="grid gap-4 xl:grid-cols-12">
       <div v-if="showEndgame" :class="endgameColClass">
         <ProfileEndgameCard
           :kappa-projection="kappaProjection"
@@ -9,23 +9,23 @@
           :kappa-confidence-label="kappaConfidenceLabel"
           :completed-kappa-tasks="completedKappaTasks"
           :total-kappa-tasks="totalKappaTasks"
+          :show-collector-link="showCollectorLink"
           :completed-lightkeeper-tasks="completedLightkeeperTasks"
           :total-lightkeeper-tasks="totalLightkeeperTasks"
           :prestige-level="prestigeLevel"
           :format-date="formatDate"
         />
       </div>
-      <div v-if="showRightColumn" class="space-y-4" :class="rightColClass">
+      <div v-if="showTrophies" :class="rightColClass">
         <ProfileTrophyCase
-          v-if="showTrophies"
           :items="showcaseAchievements"
           :earned-count="earnedAchievementsCount"
           :total-count="totalAchievementsCount"
-          @view-all="emit('jumpTab', 4)"
+          @view-all="emit('jumpTab', 'achievements')"
         />
-        <ProfileTraderStrip v-if="showTraders" :standings="traderStandings" />
       </div>
     </div>
+    <ProfileTraderStrip v-if="showTraders" :standings="traderStandings" />
     <ProfileActivityCard
       v-if="showActivity"
       :heatmap="heatmap"
@@ -55,7 +55,11 @@
     TraderStanding,
   } from '@/features/profile/profileShowcaseHelpers';
   import type { dailyActivity, groupedActivity } from '@/features/profile/profileTimeline';
-  import type { KappaProjection, TimelineTone } from '@/features/profile/profileTypes';
+  import type {
+    KappaProjection,
+    ProfileDetailTab,
+    TimelineTone,
+  } from '@/features/profile/profileTypes';
   interface Props {
     progressTiles: readonly ProgressStripTile[];
     showcaseAchievements: readonly ShowcaseAchievement[];
@@ -75,6 +79,7 @@
     kappaConfidenceLabel: string;
     completedKappaTasks: number;
     totalKappaTasks: number;
+    showCollectorLink: boolean;
     completedLightkeeperTasks: number;
     totalLightkeeperTasks: number;
     prestigeLevel: number;
@@ -82,15 +87,12 @@
     formatDateTime: (timestamp: number) => string;
   }
   const props = defineProps<Props>();
-  const emit = defineEmits<{ jumpTab: [tabIndex: number] }>();
+  const emit = defineEmits<{ jumpTab: [tab: ProfileDetailTab] }>();
   const isVisible = (key: ProfileModuleKey) => !props.hiddenModules.includes(key);
   const showEndgame = computed(() => isVisible('endgame'));
   const showTrophies = computed(() => isVisible('trophies'));
   const showTraders = computed(() => isVisible('traders'));
   const showActivity = computed(() => isVisible('activity'));
-  const showRightColumn = computed(() => showTrophies.value || showTraders.value);
-  const endgameColClass = computed(() =>
-    showRightColumn.value ? 'xl:col-span-5' : 'xl:col-span-12'
-  );
+  const endgameColClass = computed(() => (showTrophies.value ? 'xl:col-span-5' : 'xl:col-span-12'));
   const rightColClass = computed(() => (showEndgame.value ? 'xl:col-span-7' : 'xl:col-span-12'));
 </script>

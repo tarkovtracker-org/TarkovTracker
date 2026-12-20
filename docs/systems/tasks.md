@@ -64,7 +64,8 @@ overwriting the saved one. Graph also drops the sort control, since its layout f
 The By trader graph canvas needs the `lg` breakpoint (1024px). On narrower screens its scope
 shows a link to Traders carrying the selected trader, saved status, sort and search. The Kappa path
 (`/tasks/graph?goal=kappa`) works at any width. It uses the active mode and personal progress,
-not the selected trader or list filters. It separates known Collector completion prerequisites from
+not the selected trader or list filters. The profile links to it only when showing personal progress
+for the active mode. It separates known Collector completion prerequisites from
 Kappa catalog tags, organizes tasks by their in-game trader sections, and links to the full task
 details. Task-count gates show their source thresholds. Tracked progress requires a counter
 definition; when pool metadata exists, it must be verified and have complete coverage. The group

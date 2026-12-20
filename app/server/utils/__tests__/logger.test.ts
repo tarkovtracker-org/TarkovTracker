@@ -34,6 +34,16 @@ describe('server logger', () => {
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();
   });
+  it('registers guarded delivery with the active Pages request', async () => {
+    const { logger, serverLogContext } = await loadServerLogger();
+    const waitUntil = vi.fn();
+    fetchMock.mockRejectedValueOnce(new Error('offline'));
+    serverLogContext.run({ waitUntil }, () => logger.error('failed'));
+    expect(waitUntil).toHaveBeenCalledOnce();
+    await expect(waitUntil.mock.calls[0]![0]).resolves.toBeUndefined();
+    logger.error('outside request');
+    expect(waitUntil).toHaveBeenCalledOnce();
+  });
   it('normalizes every argument type in the sink payload', async () => {
     const { createLogger } = await loadServerLogger();
     const error = new Error('boom');
@@ -91,6 +101,7 @@ describe('server logger', () => {
     createLogger('Tag').warn('warned', 1);
     expect(fetchMock).toHaveBeenCalledWith(SINK_URL, {
       body: expect.any(String),
+      signal: expect.any(AbortSignal),
       headers: { 'Content-Type': 'application/json' },
       method: 'POST',
     });

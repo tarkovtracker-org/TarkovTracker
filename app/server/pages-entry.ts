@@ -2,6 +2,7 @@ import nitroWorker from 'nitropack/presets/cloudflare/runtime/cloudflare-pages';
 import { sendCatalogGzip } from '@/server/utils/catalogEncoding';
 import { boundedClientLogRequest } from '@/server/utils/clientLogBody';
 import { legacyApiRetirementResponse } from '@/server/utils/legacyApiRetirement';
+import { serverLogContext } from '@/server/utils/logger';
 import { guardMapAvailabilityRequest } from '@/server/utils/mapAvailabilityRequest';
 // Nitro's Pages adapter buffers request bodies before middleware. Retired addresses must
 // terminate before that adapter; all other requests retain Nitro's existing implementation.
@@ -15,6 +16,10 @@ export default {
     const request = await boundedClientLogRequest(guarded);
     if (request instanceof Response) return request;
     args[0] = request;
-    return sendCatalogGzip(await nitroWorker.fetch(...args));
+    return serverLogContext.run(args[2], async () => {
+      const result = await nitroWorker.fetch(...args);
+      if (result.status >= 500) console.error('[monitor] pages_5xx', { status: result.status });
+      return sendCatalogGzip(result);
+    });
   },
 };

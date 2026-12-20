@@ -10,7 +10,32 @@ const request = (value: unknown) =>
     body: JSON.stringify(value),
   });
 describe('private aggregate collector', () => {
-  it('revalidates and reconstructs the only logged event', async () => {
+  const counts = {
+    accepted: 1000,
+    failed: 2,
+    superseded: 3,
+    payload_too_large: 4,
+    vue: 5,
+    window: 6,
+    unhandled_rejection: 7,
+  };
+  const runtime = { event: 'runtime_counts', buildCommit: '', counts };
+  it('logs only fixed runtime counters', async () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const input = { ...runtime, url: 'private', counts: { ...counts, secret: 42 } };
+    expect((await worker.fetch(request(input))).status).toBe(204);
+    expect(log).toHaveBeenCalledExactlyOnceWith(JSON.stringify(runtime));
+  });
+  it.each([undefined, null, -1, 0.5, '1', 1001])(
+    'rejects invalid runtime counters %s',
+    async (vue) => {
+      const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+      const input = { ...runtime, counts: { ...counts, vue } };
+      expect((await worker.fetch(request(input))).status).toBe(400);
+      expect(log).not.toHaveBeenCalled();
+    }
+  );
+  it('revalidates and reconstructs the progress payload event', async () => {
     const log = vi.spyOn(console, 'log').mockImplementation(() => {});
     const input = diagnosticEvent();
     Object.assign(input, { userId: 'private-id', href: 'private-url', args: ['private'] });

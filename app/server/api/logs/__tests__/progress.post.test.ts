@@ -67,6 +67,38 @@ describe('private progress diagnostic delivery', () => {
     mocks.consume.mockResolvedValue(true);
     body(clientDiagnosticBody());
   });
+  it('drops runtime counters unless enabled on Pages and strips extra fields', async () => {
+    const counts = {
+      accepted: 1,
+      failed: 2,
+      superseded: 3,
+      payload_too_large: 4,
+      vue: 5,
+      window: 6,
+      unhandled_rejection: 7,
+    };
+    const input = {
+      args: [
+        'runtime_counts',
+        { buildCommit: '', counts: { ...counts, private: 42 }, route: 'private' },
+      ],
+    };
+    body(input);
+    await handler(event);
+    expect(fetch).not.toHaveBeenCalled();
+    Object.assign(mocks.config().public, {
+      runtimeDiagnostics: true,
+      progressDiagnosticSinkUrl: '/api/logs/progress',
+    });
+    body(input);
+    await handler(event);
+    expect(fetch).toHaveBeenCalledExactlyOnceWith(
+      'https://progress-diagnostics.internal/',
+      expect.objectContaining({
+        body: JSON.stringify({ event: 'runtime_counts', buildCommit: '', counts }),
+      })
+    );
+  });
   it('sends only reconstructed aggregates with fresh constant request metadata', async () => {
     const input = clientDiagnosticBody();
     const payload = input.args[1] as ReturnType<typeof diagnosticEvent>;
