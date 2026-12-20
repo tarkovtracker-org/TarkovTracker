@@ -36,6 +36,9 @@ jobs:
       contains(github.event.comment.body, '/approve-sensitive ') ||
       contains(github.event.changes.body.from, '/approve ') ||
       contains(github.event.changes.body.from, '/approve-sensitive ') ||
+      (github.event.comment.user.id == 199175422 && github.event.comment.user.type == 'Bot' &&
+      (startsWith(github.event.comment.body, '<!-- codex-pull-request-review-summary -->') ||
+      startsWith(github.event.changes.body.from, '<!-- codex-pull-request-review-summary -->'))) ||
       (github.event.comment.user.id == 136622811 && github.event.comment.user.type == 'Bot' &&
       (contains(github.event.comment.body, '<!-- recent_review_start') ||
       contains(github.event.comment.body, '<!-- final_review_risk_coverage:') ||

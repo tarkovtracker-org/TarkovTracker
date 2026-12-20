@@ -1,5 +1,51 @@
 // GitHub-authenticated issue comments, not PR text or an Actions status, own this evidence.
 const BOT_ID = 136622811;
+const CODEX_ID = 199175422;
+const CODEX_LOGIN = 'chatgpt-codex-connector';
+const SUMMARY = '<!-- codex-pull-request-review-summary -->';
+const STATE = '<!-- codex-review-state:';
+function codexIdentity(user) {
+  return [user?.id === CODEX_ID, user?.type === 'Bot', user?.login === `${CODEX_LOGIN}[bot]`].every(
+    Boolean
+  );
+}
+function codexSummary(body) {
+  return typeof body === 'string' && body.startsWith(SUMMARY);
+}
+export function codexCommentEvent({ comment, changes }) {
+  return codexIdentity(comment?.user) && [comment.body, changes?.body?.from].some(codexSummary);
+}
+function codexStateMatch(body) {
+  if (body.indexOf(STATE) !== body.lastIndexOf(STATE)) return false;
+  const line = body.split(/\r?\n/, 2)[1] ?? '';
+  return /^<!-- codex-review-state:v1 (\{.*\}) -->$/.exec(line);
+}
+function cleanCodexState(body, head) {
+  const match = codexStateMatch(body);
+  if (!match) return false;
+  try {
+    const review = JSON.parse(match[1]).code_review;
+    return [
+      review.commit_sha === head,
+      review.status === 'completed',
+      review.has_any_findings === false,
+      review.has_unresolved_findings === false,
+    ].every(Boolean);
+  } catch {
+    return false;
+  }
+}
+export function codexCommentReview(comments, head) {
+  const summaries = comments.filter(codexCommentEventForSnapshot);
+  if (summaries.length !== 1) return null;
+  const [comment] = summaries;
+  if (!editProvenance(comment, CODEX_ID, CODEX_LOGIN)) return null;
+  if (!cleanCodexState(comment.body, head)) return null;
+  return { provider: 'Codex', reviewId: comment.id, commit: head, kind: 'issue-comment' };
+}
+function codexCommentEventForSnapshot(comment) {
+  return codexCommentEvent({ comment });
+}
 const CLEAN_REVIEW = 'No actionable comments were generated in the recent review.';
 function providerIdentity(user = {}) {
   return [user?.id === BOT_ID, user?.type === 'Bot', user?.login === 'coderabbitai[bot]'].every(
@@ -27,7 +73,7 @@ const COMMENT_SNAPSHOT = `query($id: ID!) {
 export async function readCodeRabbitComments(github, comments) {
   return Promise.all(
     comments.map((comment) =>
-      providerIdentity(comment.user) && reviewMarkers(comment.body)
+      codeRabbitCommentEvent({ comment }) || codexCommentEvent({ comment })
         ? commentSnapshot(github, comment)
         : comment
     )
@@ -70,22 +116,20 @@ function snapshotComment(node, restId) {
     editor: node.editor,
   };
 }
-function editProvenance(comment) {
+function editProvenance(comment, id = BOT_ID, login = 'coderabbitai') {
   if (comment.lastEditedAt === null) return comment.editor === null;
   const edited = Date.parse(comment.lastEditedAt);
   return [
     Number.isFinite(edited),
-    graphProviderIdentity(comment.editor),
+    graphProviderIdentity(comment.editor, id, login),
     edited >= Date.parse(comment.created_at),
     edited <= Date.parse(comment.updated_at),
   ].every(Boolean);
 }
-function graphProviderIdentity(actor = {}) {
-  return [
-    actor?.databaseId === BOT_ID,
-    actor?.__typename === 'Bot',
-    actor?.login === 'coderabbitai',
-  ].every(Boolean);
+function graphProviderIdentity(actor, id, login) {
+  return [actor?.databaseId === id, actor?.__typename === 'Bot', actor?.login === login].every(
+    Boolean
+  );
 }
 function authenticated(comment) {
   return [

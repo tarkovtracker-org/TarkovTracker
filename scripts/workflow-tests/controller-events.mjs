@@ -72,12 +72,18 @@ test('unrelated comments allocate no admission-filter runner', () => {
     assert.equal(allows('review-admission', 'filter', github), false, JSON.stringify(github.event));
   }
 });
+function codexEvents() {
+  const user = { id: 199175422, type: 'Bot', login: 'chatgpt-codex-connector[bot]' };
+  const marker = '<!-- codex-pull-request-review-summary -->';
+  return [comment(marker, '', user), comment('withdrawn', marker, user)];
+}
 test('the admission prefilter preserves command and provider withdrawal events', () => {
   for (const github of [
     comment(`/approve-sensitive ${head}`),
     comment(`\r\n\t /approve-sensitive ${head}`),
     comment('withdrawn', `\t/approve-sensitive ${head}`),
     comment(`/approve-sensitive ${head}`, ''),
+    ...codexEvents(),
     comment('<!-- recent_review_start -->', '', bot),
     comment('<!-- final_review_risk_coverage:{} -->', '', bot),
     comment('withdrawn', '<!-- recent_review_start -->', bot),
