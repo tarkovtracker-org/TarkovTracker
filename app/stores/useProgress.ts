@@ -14,11 +14,6 @@ import {
   type TeamProgress,
 } from '@/stores/progress/teamProgress';
 import { registerProgressMetadataHooks } from '@/stores/tarkov/metadataStoreBridge';
-import {
-  buildTaskEvaluations,
-  type TaskEvaluationMap,
-  type TaskAvailabilityTeamData,
-} from '@/utils/tasks/availability';
 import { useMetadataStore } from '@/stores/useMetadata';
 import { usePreferencesStore } from '@/stores/usePreferences';
 import { useTarkovStore } from '@/stores/useTarkov';
@@ -28,6 +23,11 @@ import { logger } from '@/utils/logger';
 import { perfEnd, perfStart } from '@/utils/perf';
 import { createDefaultOwnedProgressData } from '@/utils/progressSanitizers';
 import { effectiveStoryProgress, storyCatalogForMode } from '@/utils/storyline/objectives';
+import {
+  buildTaskEvaluations,
+  type TaskEvaluationMap,
+  type TaskAvailabilityTeamData,
+} from '@/utils/tasks/availability';
 import { getCompletionFlags, getTaskStatusFromFlags, isTaskActive } from '@/utils/taskStatus';
 import type { UserProgressData, UserState } from '@/stores/progressState';
 import type { GameEdition, HideoutStation, Task } from '@/types/tarkov';

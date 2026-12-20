@@ -1,13 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
 import { actions, defaultState } from '@/stores/progressState';
 import { mergeProgressData } from '@/stores/tarkov/progressMerge';
+import { TASK_ID_REGISTRY, type GameMode } from '@/utils/constants';
+import { importedAcceptanceSignature } from '@/utils/shiftingBalanceAcceptance';
 import {
   buildTaskEvaluations,
   type TaskAvailabilityTeamData,
   type TaskEvaluationOptions,
 } from '@/utils/tasks/availability';
-import { TASK_ID_REGISTRY, type GameMode } from '@/utils/constants';
-import { importedAcceptanceSignature } from '@/utils/shiftingBalanceAcceptance';
 import {
   otherRequirementsSignature,
   normalizeTraderRequirements,

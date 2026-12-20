@@ -5,13 +5,13 @@ import {
   setResponseHeader,
   type H3Event,
 } from 'h3';
-import { createGraphBuilder } from '@/utils/graphBuilder';
 import { fetchLocalizedCatalogs } from '@/server/utils/localizedCatalogs';
 import { createLogger } from '@/server/utils/logger';
 import { requireStreamerProfileParams } from '@/server/utils/sharedProfileHandle';
 import { computeStreamerKappaMetrics } from '@/server/utils/streamerKappa';
 import { API_GAME_MODES, type GameMode } from '@/utils/constants';
 import { isGameEdition } from '@/utils/editionHelpers';
+import { createGraphBuilder } from '@/utils/graphBuilder';
 import { projectTaskIdentityProgress, readTaskAliasesForMode } from '@/utils/taskIdentityReadModel';
 import type {
   GameEdition,

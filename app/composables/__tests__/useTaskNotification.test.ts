@@ -9,8 +9,6 @@ import {
   getters as progressGetters,
 } from '@/stores/progressState';
 import { mergeProgressData } from '@/stores/tarkov/progressMerge';
-import { buildTaskEvaluations } from '@/utils/tasks/availability';
-import { taskServerGateBlockers } from '@/utils/tasks/serverGates';
 import { TASK_ID_REGISTRY } from '@/utils/constants';
 import { sanitizeOwnedProgressData } from '@/utils/progressSanitizers';
 import {
@@ -19,7 +17,9 @@ import {
   importedAcceptanceSignature,
 } from '@/utils/shiftingBalanceAcceptance';
 import { MAX_CONFIRMATION_TIMESTAMP } from '@/utils/taskAvailabilityConfirmation';
+import { buildTaskEvaluations } from '@/utils/tasks/availability';
 import { otherRequirementsSignature } from '@/utils/tasks/requirements';
+import { taskServerGateBlockers } from '@/utils/tasks/serverGates';
 import { taskStatusSnapshot } from '@/utils/taskStatus';
 import type { UserProgressData } from '@/stores/progressState';
 import type { TaskStatusWrite } from '@/stores/useActionHistoryStore';

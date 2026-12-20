@@ -1,9 +1,9 @@
-import { createGraphBuilder } from '@/utils/graphBuilder';
 import { isFetchError, type FetchSuccess } from '@/stores/tarkov/fetchResponse';
 import { getPromiseStore } from '@/stores/tarkov/promiseStore';
 import { useMetadataStore } from '@/stores/useMetadata';
 import { API_GAME_MODES } from '@/utils/constants';
 import { isGameEdition } from '@/utils/editionHelpers';
+import { createGraphBuilder } from '@/utils/graphBuilder';
 import { logger } from '@/utils/logger';
 import {
   claimMetadataCacheWrite,

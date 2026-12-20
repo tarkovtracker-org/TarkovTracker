@@ -1,5 +1,4 @@
 import { useItemDistribution, type ObjectiveUpdate } from '@/composables/useItemDistribution';
-import { getNeededItemId } from '@/utils/neededItems/filters';
 import { neededCountOf } from '@/features/neededitems/useNeededItemProgress';
 import { defaultState, type UserProgressData } from '@/stores/progressState';
 import { deepEqual } from '@/stores/tarkov/deepEqual';
@@ -13,6 +12,7 @@ import { recordLocalSyncTime } from '@/stores/tarkov/syncTimeline';
 import { useMetadataStore } from '@/stores/useMetadata';
 import { useTarkovStore } from '@/stores/useTarkov';
 import { getGameModeSeasonNumber, type GameMode } from '@/utils/constants';
+import { getNeededItemId } from '@/utils/neededItems/filters';
 import { isRecord, sanitizeOwnedProgressData } from '@/utils/progressSanitizers';
 import { scanError, type ScanItemImages } from '@/utils/stashScan/types';
 import type { NeededItemHideoutModule, NeededItemTaskObjective } from '@/types/tarkov';

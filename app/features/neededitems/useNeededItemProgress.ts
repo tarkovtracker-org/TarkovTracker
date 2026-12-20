@@ -1,5 +1,5 @@
-import { neededCountOf } from '@/utils/neededItems/filters';
 import { useTarkovStore } from '@/stores/useTarkov';
+import { neededCountOf } from '@/utils/neededItems/filters';
 import type { NeededItemHideoutModule, NeededItemTaskObjective } from '@/types/tarkov';
 type Need = NeededItemTaskObjective | NeededItemHideoutModule;
 export { neededCountOf };

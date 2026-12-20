@@ -185,7 +185,6 @@
   import { PROFILE_TAB_PANELS } from '@/features/profile/profileTypes';
   import { useAchievements } from '@/features/profile/useAchievements';
   import { useProfileTaskMetadata } from '@/features/profile/useProfileTaskMetadata';
-  import { buildTaskEvaluations } from '@/utils/tasks/availability';
   import { useMetadataStore } from '@/stores/useMetadata';
   import { usePreferencesStore } from '@/stores/usePreferences';
   import { useProgressStore } from '@/stores/useProgress';
@@ -227,6 +226,7 @@
   import { buildTarkovDevProfileUrl } from '@/utils/tarkovDevProfileSource';
   import { projectTaskIdentityProgress } from '@/utils/taskIdentityReadModel';
   import { projectDuplicateObjectiveProgress } from '@/utils/taskNormalization';
+  import { buildTaskEvaluations } from '@/utils/tasks/availability';
   import { getCompletionFlags, isTaskActive, type RawTaskCompletion } from '@/utils/taskStatus';
   import { filterTasksByTypeSettings, type TaskTypeFilterOptions } from '@/utils/taskTypeFilters';
   import type { OperatorCardPayload } from '@/features/profile/profileCardCanvas';

@@ -1,6 +1,6 @@
+import { isCurrencyItemId } from '@/utils/constants';
 import { createGraphBuilder } from '@/utils/graphBuilder';
 import { neededCountOf } from '@/utils/neededItems/filters';
-import { isCurrencyItemId } from '@/utils/constants';
 import { inferNewBeginningPrestigeLevel } from '@/utils/prestige';
 import { normalizeTaskObjectives } from '@/utils/taskNormalization';
 import type {

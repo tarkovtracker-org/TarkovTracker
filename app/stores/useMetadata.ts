@@ -1,6 +1,5 @@
 import { defineStore } from 'pinia';
 import { extractLanguageCode, useSafeLocale } from '@/composables/i18nHelpers';
-import { createGraphBuilder } from '@/utils/graphBuilder';
 import mapsData from '@/data/maps.json';
 import {
   fetchMetadataForCache,
@@ -97,6 +96,7 @@ import {
   isGameEdition,
   getExcludedTaskIdsForEdition as getExcludedTaskIds,
 } from '@/utils/editionHelpers';
+import { createGraphBuilder } from '@/utils/graphBuilder';
 import { createGraph, type TaskGraph } from '@/utils/graphHelpers';
 import { queueIdleTask } from '@/utils/idleScheduler';
 import { logger } from '@/utils/logger';

@@ -1,5 +1,5 @@
-import { getNeededItemId } from '@/utils/neededItems/filters';
 import { isCurrencyItemId } from '@/utils/constants';
+import { getNeededItemId } from '@/utils/neededItems/filters';
 import type { NeededItemHideoutModule, NeededItemTaskObjective, Task } from '@/types/tarkov';
 export type MergedNeededTaskObjective = NeededItemTaskObjective & { objectiveIds: string[] };
 /** Player progress reads that decide whether a task objective's items count on the dashboard. */

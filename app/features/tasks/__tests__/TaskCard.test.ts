@@ -7,9 +7,9 @@ import TaskCard from '@/features/tasks/TaskCard.vue';
 import TaskCardAlternatives from '@/features/tasks/TaskCardAlternatives.vue';
 import { otherRequirementsSignature } from '@/utils/tasks/requirements';
 import type { TaskActionPayload } from '@/composables/useTaskActions';
-import type { TaskEvaluationMap } from '@/utils/tasks/availability';
 import type { UserProgressData } from '@/types/progress';
 import type { StoryChapter, Task } from '@/types/tarkov';
+import type { TaskEvaluationMap } from '@/utils/tasks/availability';
 const en = JSON.parse(readFileSync('app/locales/en.json', 'utf8'));
 const resolveEn = (key: string): unknown =>
   key.split('.').reduce<unknown>((value, part) => (value as Record<string, unknown>)?.[part], en);
