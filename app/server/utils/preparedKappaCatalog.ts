@@ -114,15 +114,13 @@ function prepareTasks(
     neededItemTaskObjectives: extractObjectiveNeeds(
       merged.filter(({ id }) => collectorIds.has(id))
     ),
-    tasks: merged.map(
-      ({ id, factionName, kappaRequired, taskRequirements, alternatives: prior }) => ({
-        id,
-        factionName,
-        kappaRequired,
-        taskRequirements,
-        alternatives: alternatives[id] ?? prior,
-      })
-    ),
+    tasks: merged.map(({ id, factionName, kappaRequired, taskRequirements }) => ({
+      id,
+      factionName,
+      kappaRequired,
+      taskRequirements,
+      alternatives: alternatives[id],
+    })),
   };
 }
 type PreparedKappaCatalog = Awaited<ReturnType<typeof readParts>>['catalog'];
