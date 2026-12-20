@@ -29,7 +29,7 @@
       <article
         v-for="item in items"
         :key="item.entry.id"
-        class="flex items-center gap-3 rounded-lg border p-3 transition-colors"
+        class="flex items-center gap-2 rounded-lg border p-2.5 transition-colors"
         :class="showcaseRarityStyles(item.rarity).border"
       >
         <img
@@ -49,7 +49,9 @@
         </div>
         <div class="min-w-0 flex-1">
           <div class="flex items-center gap-1.5">
-            <h3 class="font-ui light:text-surface-50 truncate text-sm font-semibold text-white">
+            <h3
+              class="font-ui light:text-surface-50 text-sm font-semibold wrap-anywhere text-white"
+            >
               {{ item.entry.name }}
             </h3>
             <UIcon
