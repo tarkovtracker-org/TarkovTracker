@@ -1,4 +1,5 @@
-import { DAY_MS, type ProfileTranslate } from '@/features/profile/profileProgressionHelpers';
+import { localActivityDateKey, localActivityDay } from '@/features/profile/profileActivityDays';
+import type { ProfileTranslate } from '@/features/profile/profileProgressionHelpers';
 import type { TimelineEvent } from '@/features/profile/profileTypes';
 import type { Achievement } from '@/types/achievement';
 import type { TraderProgress, UserProgressData } from '@/types/progress';
@@ -97,16 +98,11 @@ export const selectShowcaseAchievements = (
     ...auto.map((entry) => toShowcaseItem(entry, false, locale)),
   ].slice(0, limit);
 };
-const startOfUtcDay = (timestamp: number): number => {
-  const date = new Date(timestamp);
-  return Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
-};
-const toDateKey = (utcDayMs: number): string => new Date(utcDayMs).toISOString().slice(0, 10);
 const countByDay = (timestamps: readonly number[]): Map<number, number> => {
   const counts = new Map<number, number>();
   for (const ts of timestamps) {
     if (!Number.isFinite(ts) || ts <= 0) continue;
-    const day = startOfUtcDay(ts);
+    const day = localActivityDay(ts);
     counts.set(day, (counts.get(day) ?? 0) + 1);
   }
   return counts;
@@ -119,7 +115,7 @@ const intensityLevel = (count: number): 0 | 1 | 2 | 3 | 4 => {
   return 4;
 };
 /**
- * Builds `weeks` columns of 7 UTC days ending today, ready to render as a wipe activity grid.
+ * Builds `weeks` columns of 7 local calendar days ending today, ready to render as a wipe activity grid.
  */
 export const buildActivityHeatmap = (
   timestamps: readonly number[],
@@ -127,16 +123,14 @@ export const buildActivityHeatmap = (
   now = Date.now()
 ): HeatmapCell[][] => {
   const counts = countByDay(timestamps);
-  const today = startOfUtcDay(now);
   const totalDays = Math.max(1, weeks) * 7;
-  const startDay = today - (totalDays - 1) * DAY_MS;
   const columns: HeatmapCell[][] = [];
   for (let week = 0; week < weeks; week++) {
     const column: HeatmapCell[] = [];
     for (let dayOffset = 0; dayOffset < 7; dayOffset++) {
-      const dayMs = startDay + (week * 7 + dayOffset) * DAY_MS;
+      const dayMs = localActivityDay(now, week * 7 + dayOffset - totalDays + 1);
       const count = counts.get(dayMs) ?? 0;
-      column.push({ dateKey: toDateKey(dayMs), count, level: intensityLevel(count) });
+      column.push({ dateKey: localActivityDateKey(dayMs), count, level: intensityLevel(count) });
     }
     columns.push(column);
   }

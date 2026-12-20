@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   DEFAULT_PROFILE_CUSTOMIZATION,
   sanitizeProfileCustomization,
@@ -11,6 +11,7 @@ import {
   groupTimelineEvents,
   selectShowcaseAchievements,
 } from '@/features/profile/profileShowcaseHelpers';
+import { dailyActivity } from '@/features/profile/profileTimeline';
 import type { TimelineEvent } from '@/features/profile/profileTypes';
 import type { Achievement } from '@/types/achievement';
 import type { Trader } from '@/types/tarkov';
@@ -49,8 +50,8 @@ describe('profileShowcaseHelpers', () => {
     expect(classifyAchievementRarity(undefined)).toBe('common');
     expect(classifyAchievementRarity(10)).toBe('rare');
   });
-  it('builds a fixed-width UTC heatmap with intensity buckets', () => {
-    const now = Date.UTC(2026, 11, 17, 12, 0, 0);
+  it('builds a fixed-width local heatmap with intensity buckets', () => {
+    const now = new Date(2026, 11, 17, 12).getTime();
     const day = 86_400_000;
     const timestamps = [
       now,
@@ -68,6 +69,45 @@ describe('profileShowcaseHelpers', () => {
     expect(flat.at(-1)?.level).toBe(2);
     expect(flat.at(-2)?.level).toBe(1);
     expect(flat.at(-3)?.level).toBe(3);
+  });
+  it.each([
+    ['America/New_York', 240],
+    ['Asia/Tokyo', -540],
+  ])('aligns activity dates in %s without dropping hideout events', (zone, offset) => {
+    vi.stubEnv('TZ', zone);
+    try {
+      expect(new Date(2026, 2, 9).getTimezoneOffset()).toBe(offset);
+      const previousEvening = new Date(2026, 2, 8, 23, 59).getTime();
+      const midnight = new Date(2026, 2, 9).getTime();
+      const now = new Date(2026, 2, 9, 12).getTime();
+      const events: TimelineEvent[] = [
+        { key: 'task:1', timestamp: previousEvening },
+        { key: 'objective:1', timestamp: midnight },
+        { key: 'hideout-module:1', timestamp: midnight },
+      ].map((event) => ({ ...event, icon: '', subtitle: '', title: '', tone: 'primary' as const }));
+      const buckets = buildActivityHeatmap(
+        events.map((event) => event.timestamp),
+        1,
+        now
+      ).flat();
+      const days = dailyActivity(events, now);
+      expect(buckets.map((cell) => cell.dateKey)).toEqual([
+        '2026-03-03',
+        '2026-03-04',
+        '2026-03-05',
+        '2026-03-06',
+        '2026-03-07',
+        '2026-03-08',
+        '2026-03-09',
+      ]);
+      expect(buckets.slice(-2).map((cell) => cell.count)).toEqual([1, 2]);
+      expect(days.slice(-2).map(({ tasks, objectives }) => [tasks, objectives])).toEqual([
+        [1, 0],
+        [0, 1],
+      ]);
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
   it('merges trader standings and skips vendors without loyalty upgrades', () => {
     const traders: Trader[] = [
