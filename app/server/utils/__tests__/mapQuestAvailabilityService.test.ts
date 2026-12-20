@@ -161,6 +161,31 @@ describe('Tracker map availability service', () => {
     expect((await call(input)).status).toBe(200);
     expect(read).toHaveBeenCalledTimes(10);
   });
+  it.each([
+    { release: 201, size: 1024, reads: 15 },
+    { release: 202, size: 3 * 1024 * 1024, reads: 20 },
+    { release: 203, size: 9 * 1024 * 1024, reads: 25 },
+  ])('shares the mode LRU budget for $size-byte batches', async ({ release, size, reads }) => {
+    const read = vi.mocked(readNeutralCatalog);
+    const original = read.getMockImplementation()!;
+    vi.mocked(readCatalogBatch).mockImplementation(async (_, scopes) => ({
+      manifest: { completedAt: release, overlaySha: 'test', entries: {} },
+      identity: JSON.stringify([release, scopes]),
+      size,
+    }));
+    read.mockImplementation(async (...args) => ({
+      ...(await original(...args)),
+      release: String(release),
+    }));
+    for (const mode of ['pvp', 'pve', 'pvp', 'seasonal', 'pve']) {
+      const response = await call(JSON.stringify({ ...JSON.parse(input), mode }));
+      expect(response.status).toBe(200);
+      expect(response.headers.get('X-Catalog-Release')).toBe(String(release));
+      expect(response.headers.get('Cache-Control')).toBe('private, no-store');
+    }
+    expect(readCatalogBatch).toHaveBeenCalledTimes(5);
+    expect(read).toHaveBeenCalledTimes(reads);
+  });
   it('rejects a same-release objectives snapshot that omits a core quest', async () => {
     const read = vi.mocked(readNeutralCatalog);
     const completeCatalog = read.getMockImplementation()!;

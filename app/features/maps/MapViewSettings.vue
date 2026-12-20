@@ -65,6 +65,7 @@
       />
     </MapPanelSection>
     <MapPanelSection :title="t('maps.panel.controls')">
+      <MapInputSettings v-model="inputPreferences" />
       <MapRangeSetting
         v-model="zoomSpeed"
         :label="t('common.zoom_speed')"
@@ -82,6 +83,7 @@
         :step="0.1"
       />
     </MapPanelSection>
+    <MapRaidMarkerSettings />
     <MapPanelSection :title="t('settings.interface.maps.colors.title')">
       <MapObjectiveColorControls />
       <details class="group/colors" data-testid="map-custom-colors">
@@ -121,11 +123,14 @@
     ZOOM_SPEED_MAX,
     ZOOM_SPEED_MIN,
   } from '@/features/maps/composables/useLeafletMapControls';
+  import MapInputSettings from '@/features/maps/MapInputSettings.vue';
   import MapMarkerColorControls from '@/features/maps/MapMarkerColorControls.vue';
   import MapObjectiveColorControls from '@/features/maps/MapObjectiveColorControls.vue';
   import MapPanelSection from '@/features/maps/MapPanelSection.vue';
+  import MapRaidMarkerSettings from '@/features/maps/MapRaidMarkerSettings.vue';
   import MapRangeSetting from '@/features/maps/MapRangeSetting.vue';
   import { usePreferencesStore } from '@/stores/usePreferences';
+  import type { MapInputPreferences } from '@/features/maps/utils/mapInput';
   /**
    * View tab: how the map looks and moves. Changes apply to the open map at once, so zoom and pan
    * speed can be tried without leaving it.
@@ -137,6 +142,7 @@
   const zoneOpacity = defineModel<number>('zoneOpacity', { required: true });
   const zoomSpeed = defineModel<number>('zoomSpeed', { required: true });
   const panSpeed = defineModel<number>('panSpeed', { required: true });
+  const inputPreferences = defineModel<MapInputPreferences>('inputPreferences', { required: true });
   const { t } = useI18n({ useScope: 'global' });
   const preferencesStore = usePreferencesStore();
   const densityLabelId = `map-tooltip-density-${useId()}`;

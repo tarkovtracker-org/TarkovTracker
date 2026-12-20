@@ -1,10 +1,14 @@
 import { useDebounceFn } from '@vueuse/core';
 import {
+  DEFAULT_MAP_INPUT,
+  getWheelAction,
+  type MapInputPreferences,
+} from '@/features/maps/utils/mapInput';
+import {
   applyFloorVisibility,
   fetchSvgContent,
   getMapSvgName,
   getMapSvgSources,
-  getWheelAction,
   getWheelFloor,
   getWheelZoom,
   isBottomOverlayFloor,
@@ -43,6 +47,7 @@ export interface UseLeafletMapOptions {
    * every map follows one choice; floors without imagery show the drawing and keep the choice.
    */
   prefersSatellite?: Ref<boolean>;
+  inputPreferences?: Ref<MapInputPreferences>;
 }
 export interface UseLeafletMapReturn {
   /** Leaflet map instance */
@@ -234,6 +239,7 @@ export function useLeafletMap(options: UseLeafletMapOptions): UseLeafletMapRetur
     enableIdleDetection = true,
     idleTimeout = 60000, // 1 minute
     prefersSatellite = ref(false),
+    inputPreferences = ref(DEFAULT_MAP_INPUT),
   } = options;
   // State
   const mapInstance = shallowRef<L.Map | null>(null);
@@ -274,11 +280,10 @@ export function useLeafletMap(options: UseLeafletMapOptions): UseLeafletMapRetur
     const nextFloor = getWheelFloor(floors.value, selectedFloor.value, event.deltaY);
     if (nextFloor !== undefined) setFloor(nextFloor);
   };
-  /** Shift + scroll zooms around the cursor; Ctrl + scroll cycles floors. */
   const onWheel = (event: WheelEvent) => {
     const instance = mapInstance.value;
-    if (!instance) return;
-    const action = getWheelAction(event, hasMultipleFloors.value);
+    if (!instance || event.defaultPrevented) return;
+    const action = getWheelAction(event, hasMultipleFloors.value, inputPreferences.value);
     if (action === 'zoom') zoomWithWheel(instance, event);
     else if (action === 'floor') changeFloorWithWheel(event);
   };
@@ -421,11 +426,6 @@ export function useLeafletMap(options: UseLeafletMapOptions): UseLeafletMapRetur
     }
     idleTimer = setTimeout(() => {
       isIdle.value = true;
-      // Disable some interactions when idle to reduce CPU
-      if (mapInstance.value) {
-        // Keep zoom available but reduce update frequency
-        mapInstance.value.options.zoomSnap = 1;
-      }
     }, idleTimeout);
   }
   /** Fetch and parse the drawing; null when the load was superseded or the drawing is unusable. */
@@ -576,7 +576,10 @@ export function useLeafletMap(options: UseLeafletMapOptions): UseLeafletMapRetur
     crsKey.value = getCrsKey(renderConfig);
     // Create map instance with custom CRS
     const mapOptions = getLeafletMapOptions(leaflet.value, renderConfig);
-    mapInstance.value = leaflet.value.map(container, mapOptions);
+    mapInstance.value = leaflet.value.map(container, {
+      ...mapOptions,
+      doubleClickZoom: inputPreferences.value.doubleClickZoom,
+    });
     // Create a custom pane for the map background to ensure it stays behind markers
     const backgroundPane = mapInstance.value.createPane('mapBackground');
     backgroundPane.style.zIndex = '200'; // Below overlayPane (400) and markerPane (600)
@@ -594,7 +597,15 @@ export function useLeafletMap(options: UseLeafletMapOptions): UseLeafletMapRetur
     transitLayer.value = library.layerGroup().addTo(instance);
     bossLayer.value = library.layerGroup().addTo(instance);
   }
-  /** Reset the idle timer on interaction and take over Shift/Ctrl + scroll. */
+  watch(
+    () => inputPreferences.value.doubleClickZoom,
+    (enabled) => {
+      const handler = mapInstance.value?.doubleClickZoom;
+      if (enabled) handler?.enable();
+      else handler?.disable();
+    }
+  );
+  /** Reset the idle timer on interaction and handle the configured wheel gestures. */
   function attachInteractionHandlers(instance: L.Map): void {
     // Setup idle detection
     if (enableIdleDetection) {

@@ -199,7 +199,8 @@ test('shared profile paths accept normalized mode letters and reject encoded sep
   const malformed = await previewGet(request, `${origin}${profile}%2Fpvp`, origin);
   expect(malformed.status()).toBe(404);
 });
-test('handle links use the private profile shell and load the public mode', async ({
+test('handle links use the private shell, load the public mode, and copy the share URL', async ({
+  context,
   page,
   request,
 }) => {
@@ -221,7 +222,14 @@ test('handle links use the private profile shell and load the public mode', asyn
   expect(await response?.headerValue('cache-control')).toBe('no-store');
   expect(await response?.headerValue('x-robots-tag')).toBe('noindex, nofollow');
   await expect(page.getByRole('heading', { name: 'Preview Player' })).toBeVisible();
-  await expect(page.getByText(`${origin}/@preview_player`, { exact: true })).toBeVisible();
+  await expect(page.locator('[data-profile-mode="pve"]')).toHaveAttribute('aria-pressed', 'true');
+  const shareUrl = `${origin}/@preview_player`;
+  const copyLink = page
+    .getByRole('button', { name: shareUrl, exact: true })
+    .or(page.getByRole('button', { name: english.page.profile.copy_profile_link, exact: true }));
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin });
+  await copyLink.click();
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(shareUrl);
 });
 test('public to private to public navigation restores metadata', async ({ page }) => {
   await page.goto(`${origin}/resources/tarkovmonitor`, { waitUntil: 'networkidle' });

@@ -92,6 +92,7 @@
           v-model:zone-opacity="zoneOpacity"
           v-model:zoom-speed="zoomSpeed"
           v-model:pan-speed="panSpeed"
+          v-model:input-preferences="inputPreferences"
         />
       </template>
     </UTabs>
@@ -117,6 +118,7 @@
     type MapLayerGroup,
     type MapLayerItem,
   } from '@/features/maps/utils/mapLayerGroups';
+  import type { MapInputPreferences } from '@/features/maps/utils/mapInput';
   import type { MapObjectiveGlyphKind } from '@/features/maps/utils/objectiveGlyphs';
   import type { MapBossSpawn } from '@/types/tarkov';
   import type { MapObjectiveColorMode } from '@/utils/maps/objectiveColors';
@@ -155,6 +157,7 @@
   const zoneOpacity = defineModel<number>('zoneOpacity', { required: true });
   const zoomSpeed = defineModel<number>('zoomSpeed', { required: true });
   const panSpeed = defineModel<number>('panSpeed', { required: true });
+  const inputPreferences = defineModel<MapInputPreferences>('inputPreferences', { required: true });
   const { t } = useI18n({ useScope: 'global' });
   const hiddenCount = computed(() => countHiddenLayers(props.groups));
   const tabItems = computed(() => [
