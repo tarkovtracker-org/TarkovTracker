@@ -39,8 +39,9 @@ SELECT public.record_api_gateway_accounting(
 RESET ROLE;
 SELECT is(usage_count, 4, 'one lifetime increment per call, including token-only calls')
 FROM public.api_tokens WHERE token_id = '00000000-0000-0000-0000-00000000b011';
-SELECT ok(reads = 1 AND writes = 1 AND throttled = 0, 'daily counts accumulate'),
-  is(user_agent, repeat('a', 200), 'trim, clamp and preserve the previous agent on blank input')
+SELECT ok(reads = 1 AND writes = 1 AND throttled = 0, 'daily counts accumulate')
+FROM public.api_usage_daily WHERE token_id = '00000000-0000-0000-0000-00000000b011';
+SELECT is(user_agent::text, repeat('a', 200), 'trim, clamp and preserve the previous agent on blank input')
 FROM public.api_usage_daily WHERE token_id = '00000000-0000-0000-0000-00000000b011';
 SELECT is(count(*), 1::bigint, 'old timestamps and mismatched owners are not logged')
 FROM private.api_request_activity WHERE token_id = '00000000-0000-0000-0000-00000000b011';
