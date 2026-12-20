@@ -19,6 +19,7 @@ const runtimeConfig = {
   apiProtection: {
     trustProxy: false,
   },
+  profileChristmasFounderUserId: '',
   sharedProfileCacheTtlMs: 5000,
   sharedProfileRateLimitPerMinute: 120,
   supabaseAnonKey: 'anon-key',
@@ -185,6 +186,7 @@ describe('Shared Profile API', () => {
     mockOverlay.mockReset();
     mockOverlay.mockResolvedValue({ overlay: null });
     runtimeConfig.apiProtection.trustProxy = false;
+    runtimeConfig.profileChristmasFounderUserId = '';
     runtimeConfig.sharedProfileCacheTtlMs = 5000;
     runtimeConfig.sharedProfileRateLimitPerMinute = 120;
     runtimeConfig.supabaseAnonKey = 'anon-key';
@@ -239,6 +241,28 @@ describe('Shared Profile API', () => {
       '/rest/v1/shared_profile_supporter_badges?select=badge,christmas_2026&user_id=eq.11111111-1111-4111-8111-111111111111&game_mode=eq.pvp&season_number=eq.0&limit=1'
     );
   });
+  it.each([
+    ['11111111-1111-4111-8111-111111111111', 'supporter', true],
+    ['22222222-2222-4222-8222-222222222222', 'supporter', undefined],
+    ['11111111-1111-4111-8111-111111111111', null, undefined],
+  ] as const)(
+    'projects the Founder badge only for the configured visible profile',
+    async (founderId, badge, expected) => {
+      runtimeConfig.profileChristmasFounderUserId = founderId;
+      mockFetch
+        .mockResolvedValueOnce(progressResponse())
+        .mockResolvedValueOnce(modeProgressResponse({ displayName: 'Rat One', level: 18 }))
+        .mockResolvedValueOnce(preferencesResponse())
+        .mockResolvedValueOnce({ ok: true, json: async () => (badge ? [{ badge }] : []) });
+      const { default: handler } = await import('@/server/api/profile/[userId]/[mode].get');
+      const result = await handler(mockEvent as H3Event);
+      expect('founderChristmas2026' in result ? result.founderChristmas2026 : undefined).toBe(
+        expected
+      );
+      expect(result).not.toHaveProperty('christmas2026');
+      expect(result).not.toHaveProperty('profileChristmasFounderUserId');
+    }
+  );
   it('projects retired quest progress for public profiles using only aliases for the requested mode', async () => {
     const task = '111111111111111111111111';
     const objective = '222222222222222222222222';

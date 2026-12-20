@@ -420,6 +420,7 @@ const readProfileRuntime = (event: H3Event) => {
     supabaseUrl,
     supabaseAnonKey,
     supabaseServiceKey,
+    profileChristmasFounderUserId: typedConfig.profileChristmasFounderUserId,
     sharedCacheHandle,
     clientIdentifier,
     sharedProfileCacheTtlMs,
@@ -601,6 +602,7 @@ export default defineEventHandler(async (event) => {
     clientIdentifier,
     sharedProfileCacheTtlMs,
     sharedProfileRateLimitPerMinute,
+    profileChristmasFounderUserId,
   } = readProfileRuntime(event);
   const enforceRateLimit = createProfileRateGuard(
     sharedCacheHandle,
@@ -641,7 +643,13 @@ export default defineEventHandler(async (event) => {
     );
   const loadSupporterBadge = () =>
     supabaseServiceKey
-      ? loadSharedProfileSupporterBadge(restFetch, userId, mode, seasonNumber)
+      ? loadSharedProfileSupporterBadge(
+          restFetch,
+          userId,
+          mode,
+          seasonNumber,
+          userId === profileChristmasFounderUserId
+        )
       : null;
   const isHandle = Boolean(handle);
   // Progress is cached per visibility, never per viewer, so shared links fan out to one read.

@@ -979,6 +979,10 @@ subscriptions and one-time support through December 31 UTC. Check members whose
 access ended before rollout separately against verified payment history. December
 Season 2 purchases qualify from paid receipts and lose the award on revocation.
 The badge follows public profile consent and Streamer Mode.
+For the separate cosmetic Founder badge, set the server-only
+`NUXT_PROFILE_CHRISTMAS_FOUNDER_USER_ID` to the approved account UUID in the production Pages
+environment. Leave it blank in other environments unless explicitly testing. The Founder badge
+uses the same artwork and visibility rules, but does not grant the paid award, access, or perks.
 
 Sales are off by default. Deploy the additive database migration and Stripe webhook
 before enabling the UI. In an isolated Stripe sandbox, create a dedicated active
