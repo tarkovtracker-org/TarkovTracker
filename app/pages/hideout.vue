@@ -26,6 +26,15 @@
             data-help-target="hideout-filter-actions"
             class="ml-auto flex items-center gap-2"
           >
+            <USelect
+              v-if="!isHideoutHelpTourActive"
+              v-model="stationSort"
+              :aria-label="t('page.hideout.sort.label')"
+              :items="stationSortItems"
+              data-testid="hideout-station-sort"
+              color="neutral"
+              size="sm"
+            />
             <SettingsButton
               page-key="hideout"
               data-testid="hideout-settings-button"
@@ -156,11 +165,15 @@
   </div>
 </template>
 <script setup lang="ts">
-  import { useBreakpoints, useDebounceFn } from '@vueuse/core';
+  import { useBreakpoints, useDebounceFn, useStorage } from '@vueuse/core';
   import { storeToRefs } from 'pinia';
   import SettingsButton from '@/components/ui/SettingsButton.vue';
   import StatusTabBar from '@/components/ui/StatusTabBar.vue';
-  import { type HideoutPrimaryView, useHideoutFiltering } from '@/composables/useHideoutFiltering';
+  import {
+    type HideoutPrimaryView,
+    type HideoutStationSort,
+    useHideoutFiltering,
+  } from '@/composables/useHideoutFiltering';
   import { useHideoutStationStatus } from '@/composables/useHideoutStationStatus';
   import { useInfiniteScroll } from '@/composables/useInfiniteScroll';
   import { usePageSettingsDrawer } from '@/composables/usePageSettingsDrawer';
@@ -180,6 +193,7 @@
   import { useTarkovStore } from '@/stores/useTarkov';
   import { queueQueryWrite } from '@/utils/routeHelpers';
   import { ALL_TAB_ICON } from '@/utils/statusTones';
+  import { STORAGE_KEYS } from '@/utils/storageKeys';
   import type { HideoutStation } from '@/types/tarkov';
   import type { StatusTabItem, StatusTone } from '@/utils/statusTones';
   const HideoutHelpDemoCard = defineAsyncComponent(
@@ -191,7 +205,7 @@
   );
   const route = useRoute();
   const router = useRouter();
-  const { t } = useI18n({ useScope: 'global' });
+  const { locale, t } = useI18n({ useScope: 'global' });
   const { close: closeHelp, isOpen: isHelpOpen } = usePageHelpState('hideout');
   const { isOpen: isSettingsOpen } = usePageSettingsDrawer('hideout');
   const dockedDrawerBreakpoints = useBreakpoints({ dockedHideoutDrawer: 1768 });
@@ -383,8 +397,19 @@
     },
     setPreference: setPrereqPreference,
   });
+  const storedSort = useStorage<string>(STORAGE_KEYS.hideoutStationSort, 'readiness');
+  const stationSort = computed<HideoutStationSort>({
+    get: () => (storedSort.value === 'name' ? 'name' : 'readiness'),
+    set: (value) => {
+      storedSort.value = value;
+    },
+  });
+  const stationSortItems = computed(() => [
+    { label: t('page.hideout.sort.readiness'), value: 'readiness' },
+    { label: t('page.hideout.sort.name'), value: 'name' },
+  ]);
   const { activePrimaryView, isStoreLoading, visibleStations, stationCounts, stationsForView } =
-    useHideoutFiltering();
+    useHideoutFiltering(stationSort, locale);
   useHideoutRouteSync();
   const isDesktopSettingsDrawerOpen = computed(
     () => isSettingsOpen.value && isWideEnoughForDockedDrawer.value

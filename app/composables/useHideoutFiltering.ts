@@ -3,8 +3,10 @@ import { useHideoutStationStatus } from '@/composables/useHideoutStationStatus';
 import { useMetadataStore } from '@/stores/useMetadata';
 import { usePreferencesStore } from '@/stores/usePreferences';
 import { useProgressStore } from '@/stores/useProgress';
+import type { Ref } from '#imports';
 import type { HideoutStation } from '@/types/tarkov';
 export type HideoutPrimaryView = 'available' | 'maxed' | 'locked' | 'all';
+export type HideoutStationSort = 'readiness' | 'name';
 const STATION_STATUS_VIEWS: readonly HideoutPrimaryView[] = ['available', 'maxed', 'locked'];
 export type HideoutStationCounts = {
   available: number;
@@ -19,7 +21,13 @@ export type UseHideoutFilteringReturn = {
   stationCounts: ComputedRef<HideoutStationCounts>;
   stationsForView: (stations: HideoutStation[], view: HideoutPrimaryView) => HideoutStation[];
 };
-export function useHideoutFiltering(): UseHideoutFilteringReturn {
+export function useHideoutFiltering(
+  sortOrder: Ref<HideoutStationSort>,
+  locale: Ref<string>
+): UseHideoutFilteringReturn {
+  const stationNameCollator = computed(
+    () => new Intl.Collator(locale.value, { sensitivity: 'base' })
+  );
   const metadataStore = useMetadataStore();
   const { hideoutStations, hideoutLoading } = storeToRefs(metadataStore);
   const progressStore = useProgressStore();
@@ -74,13 +82,14 @@ export function useHideoutFiltering(): UseHideoutFilteringReturn {
   const stationsForView = (
     stations: HideoutStation[],
     view: HideoutPrimaryView
-  ): HideoutStation[] =>
+  ): HideoutStation[] => {
     // A stored view that is not a station status (stale or synced from elsewhere) shows every station.
-    sortStationsByReadiness(
-      STATION_STATUS_VIEWS.includes(view)
-        ? stations.filter((s) => getStationStatus(s) === view)
-        : stations
-    );
+    const filtered = STATION_STATUS_VIEWS.includes(view)
+      ? stations.filter((s) => getStationStatus(s) === view)
+      : stations;
+    if (sortOrder.value !== 'name') return sortStationsByReadiness(filtered);
+    return [...filtered].sort((a, b) => stationNameCollator.value.compare(a.name, b.name));
+  };
   const visibleStations = computed(() => {
     if (isStoreLoading.value) return [];
     return stationsForView(hideoutStations.value as HideoutStation[], activePrimaryView.value);
