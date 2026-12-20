@@ -5,9 +5,9 @@ import {
   taskStatusTimestamp,
 } from '@/utils/taskAvailabilityConfirmation';
 import { isTaskComplete, isTaskFailed } from '@/utils/taskStatus';
-import type { TaskAvailabilityTeamData } from '@/stores/taskAvailability';
 import type { TaskAvailabilityConfirmation } from '@/types/progress';
 import type { Task } from '@/types/tarkov';
+import type { TaskAvailabilityTeamData } from '@/utils/tasks/availability';
 import type { RawTaskCompletion } from '@/utils/taskStatus';
 const { CUT_DOWN_TO_THE_ROOT, PRESERVE_A_VALUABLE_PIECE } = TASK_ID_REGISTRY;
 const acceptedStatuses = new Set(['active', 'accept', 'accepted']);

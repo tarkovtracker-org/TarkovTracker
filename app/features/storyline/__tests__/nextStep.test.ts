@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { reactive } from 'vue';
 import { useStorylineChapters } from '@/composables/useStorylineChapters';
 import { nextStorylineStep, storylineBlockerTarget } from '@/features/storyline/nextStep';
-import type { TaskAvailabilityResult, TaskBlocker } from '@/stores/taskAvailability';
 import type { StoryChapter, StoryObjective } from '@/types/tarkov';
+import type { TaskAvailabilityResult, TaskBlocker } from '@/utils/tasks/availability';
 vi.mock('@/stores/useMetadata', () => ({ useMetadataStore: () => metadata }));
 vi.mock('@/stores/useTarkov', () => ({
   useTarkovStore: () => ({

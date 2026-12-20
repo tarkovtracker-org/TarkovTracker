@@ -3,7 +3,7 @@ import {
   getNeededItemData,
   getNeededItemId,
   isNonFirSpecialEquipment,
-} from '@/features/neededitems/neededItemFilters';
+} from '@/utils/neededItems/filters';
 import type { NeededItemTaskObjective, TarkovItem } from '@/types/tarkov';
 const createItem = (overrides: Partial<TarkovItem> = {}): TarkovItem => {
   return {

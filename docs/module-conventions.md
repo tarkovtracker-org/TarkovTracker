@@ -27,6 +27,12 @@ runtime behavior. [AGENTS.md](../AGENTS.md) owns project-wide rules and validati
 include some legacy dependencies. The table is the target for new code and staged cleanup, not a
 claim that all entries are already enforced. Same-layer imports are not a license for cycles.
 
+The final shell zone also covers otherwise unclassified files under `app/`, including the app entry,
+layouts, and route middleware; it must remain last. Server and client zones cannot import each
+other directly. Server code uses shared types and server-safe utils. Workers use shared
+helpers, and the utils that launch them may reference their entry modules. Cross-layer integration
+tests belong in `tests/`, not inside a runtime layer.
+
 | Layer              | Intended dependencies                                                                                                    |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------ |
 | Types              | Other types. Keep shared contracts free of runtime dependencies.                                                         |

@@ -12,8 +12,8 @@ import { useTarkovStore } from '@/stores/useTarkov';
 import { isAvailabilityConfirmed } from '@/utils/taskAvailabilityConfirmation';
 import { otherRequirementsSignature } from '@/utils/tasks/requirements';
 import type { TaskRequirementRow } from '@/features/tasks/composables/useTaskRequirements';
-import type { TaskBlocker } from '@/stores/taskAvailability';
 import type { Task, TaskCounterDerivation, TaskOtherRequirement } from '@/types/tarkov';
+import type { TaskBlocker } from '@/utils/tasks/availability';
 type VariableRequirement = Extract<TaskOtherRequirement, { type: 'globalVariable' }>;
 export const useTaskPoolContext = (currentTaskId: () => string) => {
   const metadata = useMetadataStore();

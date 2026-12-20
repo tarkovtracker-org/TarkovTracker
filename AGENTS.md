@@ -80,6 +80,7 @@ output). For `test:workflow`, set `NODE_OPTIONS=--test-reporter=dot`; failures s
 
 ## Workflow and review
 
+- [Batch related changes locally before opening a PR](docs/contributing.md#batch-changes-before-opening-a-pr).
 - Open, ready same-repository PRs targeting `main` get previews automatically after CI; post
   `/preview` only for forks or after `/preview stop` ([preview spec](docs/systems/previews.md)).
   Keep workflow access checks, artifact validation, and fork protections.

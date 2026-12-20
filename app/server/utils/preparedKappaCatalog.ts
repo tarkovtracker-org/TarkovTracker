@@ -1,6 +1,5 @@
 import { buildTaskFailureAlternatives } from '@tarkovtracker/progress-contracts/taskFailureEdges';
 import { createError, type H3Event } from 'h3';
-import { extractObjectiveNeeds } from '@/composables/useGraphBuilder';
 import { readCatalogBatch, readNeutralCatalog } from '@/server/utils/serveCatalog';
 import {
   COLLECTOR_TASK_ID,
@@ -14,6 +13,7 @@ import {
   MissingGameDataStringError,
   type GameDataStrings,
 } from '@/utils/gameDataStrings';
+import { extractObjectiveNeeds } from '@/utils/graphBuilder';
 import { readTaskAliasesForMode } from '@/utils/taskIdentityReadModel';
 import type {
   GameEdition,
