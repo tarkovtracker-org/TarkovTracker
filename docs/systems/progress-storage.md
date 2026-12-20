@@ -379,3 +379,16 @@ source clocks throughout. Once those paths agree, activate the Worker and verifi
 matching catalog IDs and a reviewed forward migration. Retain activated aliases permanently,
 refresh caches, and verify an old-client write and a fresh read. See
 the [data and progress roadmap](../roadmap.md#data-and-progress).
+
+## Public profile appearance
+
+Profile styling is a device-local draft until the signed-in owner selects **Publish appearance**.
+That action saves an account-wide cosmetic snapshot. A new device loads it when it has no
+local draft; other devices with existing drafts keep them. Publishing applies the same appearance
+to each already-public mode and never changes mode visibility. The optional Tarkov.dev link
+reveals the player's EFT profile only when explicitly included.
+
+Public profile responses pass through the existing per-mode visibility check and suppress the
+appearance while Streamer Mode is on or when preferences cannot be verified. Published appearance
+is never included in the progress cache. **Remove public appearance** clears the snapshot without
+changing private drafts or progress sharing. **View public profile** opens the actual visitor view.
