@@ -133,13 +133,45 @@ testWithAccount(
       expect(await persistedLevel(client, account.id)).toBe(12);
       await context.setOffline(false);
       await expect.poll(() => persistedLevel(client, account.id)).toBe(17);
-      await page.reload();
-      await expect(playerLevel(page)).toHaveValue('17');
+      let phase = 'reload';
+      try {
+        await page.reload();
+        phase = 'level';
+        await expect(playerLevel(page)).toHaveValue('17');
+      } catch (error) {
+        if (process.env.CI === 'true') {
+          await reportReloadFailure(page, phase);
+        }
+        throw error;
+      }
     } finally {
       await context.close();
     }
   }
 );
+async function reportReloadFailure(page, phase) {
+  // Keep CI output structural: no URL, page content, form values or error strings.
+  const prefix = `[signed-in reconnect] phase=${phase}`;
+  try {
+    const state = await page.locator('html').evaluate(
+      () => ({
+        settings: location.pathname === '/settings',
+        progressionHash: location.hash === '#progression',
+        loaded: document.readyState === 'complete',
+        online: navigator.onLine === true,
+        tabs: !!document.querySelector('#settings-tabs'),
+        progression: !!document.querySelector('#progression'),
+        level: !!document.querySelector('input[name="player-level"]'),
+        scopedLevel: !!document.querySelector('#progression input[name="player-level"]'),
+      }),
+      undefined,
+      { timeout: 1000 }
+    );
+    process.stderr.write(`${prefix} ${JSON.stringify(state)}\n`);
+  } catch {
+    process.stderr.write(`${prefix} snapshot=unavailable closed=${page.isClosed()}\n`);
+  }
+}
 async function exportProgressBackup(page) {
   const pendingDownload = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Export Progress Backup', exact: true }).click();
