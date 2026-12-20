@@ -69,7 +69,7 @@ describe('profileShowcaseHelpers', () => {
     expect(flat.at(-2)?.level).toBe(1);
     expect(flat.at(-3)?.level).toBe(3);
   });
-  it('merges trader standings and skips traders without loyalty levels', () => {
+  it('merges trader standings and skips vendors without loyalty upgrades', () => {
     const traders: Trader[] = [
       {
         id: 'prapor',
@@ -86,6 +86,13 @@ describe('profileShowcaseHelpers', () => {
         ],
       },
       { id: 'empty', name: 'Ref', levels: [] },
+      {
+        id: 'lightkeeper',
+        name: 'Lightkeeper',
+        levels: [
+          { id: '1', level: 1, requiredPlayerLevel: 1, requiredReputation: 0, requiredCommerce: 0 },
+        ],
+      },
     ];
     const standings = buildTraderStandings(traders, { prapor: { level: 4, reputation: 0.72 } });
     expect(standings).toEqual([

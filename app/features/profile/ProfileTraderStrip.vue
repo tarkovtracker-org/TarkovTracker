@@ -13,7 +13,7 @@
         {{ t('page.profile.traders_maxed', { count: maxedCount, total: standings.length }) }}
       </span>
     </header>
-    <div v-if="standings.length" class="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+    <div v-if="standings.length" class="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
       <article
         v-for="trader in standings"
         :key="trader.id"
@@ -36,7 +36,9 @@
         </div>
         <div class="min-w-0 flex-1">
           <div class="flex items-center justify-between gap-1">
-            <span class="font-ui light:text-surface-50 truncate text-xs font-semibold text-white">
+            <span
+              class="font-ui light:text-surface-50 text-xs font-semibold wrap-anywhere text-white"
+            >
               {{ trader.name }}
             </span>
             <span

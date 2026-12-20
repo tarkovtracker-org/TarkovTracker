@@ -7,7 +7,7 @@
       <p class="text-surface-400 mb-2 text-xs">
         {{ t('page.profile.progress_overview_subtitle') }}
       </p>
-      <div class="text-surface-300 flex gap-4 text-xs">
+      <div class="text-surface-300 flex flex-wrap gap-x-4 gap-y-1 text-xs">
         <span>
           <span class="bg-success-500 inline-block size-2 rounded-sm"></span>
           {{ t('page.profile.activity_tasks') }}
@@ -15,6 +15,9 @@
         <span>
           <span class="bg-info-500 inline-block size-2 rounded-sm"></span>
           {{ t('page.profile.activity_goals') }}
+        </span>
+        <span v-if="peak" class="text-surface-400 ms-auto tabular-nums">
+          {{ t('page.profile.activity_peak', { count: peak }) }}
         </span>
       </div>
     </figcaption>
@@ -26,13 +29,13 @@
           class="bg-surface-800/50 hover:bg-surface-700 flex flex-1 flex-col justify-end overflow-hidden rounded-sm"
         >
           <span
-            class="bg-info-500 w-full"
-            :style="{ height: (day.objectives / peak) * 100 + '%' }"
-          ></span>
-          <span
-            class="bg-success-500 w-full"
-            :style="{ height: (day.tasks / peak) * 100 + '%' }"
-          ></span>
+            v-if="day.tasks || day.objectives"
+            class="flex min-h-1 w-full flex-col"
+            :style="{ height: ((day.tasks + day.objectives) / peak) * 100 + '%' }"
+          >
+            <span class="bg-info-500" :style="{ flexGrow: day.objectives }"></span>
+            <span class="bg-success-500" :style="{ flexGrow: day.tasks }"></span>
+          </span>
         </button>
       </UTooltip>
     </div>
@@ -49,7 +52,7 @@
     formatDate: (timestamp: number | null) => string;
   }>();
   const { t } = useI18n({ useScope: 'global' });
-  const peak = computed(() => Math.max(1, ...props.days.map((day) => day.tasks + day.objectives)));
+  const peak = computed(() => Math.max(0, ...props.days.map((day) => day.tasks + day.objectives)));
   function dayLabel(day: (typeof props.days)[number]) {
     return [
       props.formatDate(day.date),

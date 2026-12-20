@@ -157,14 +157,14 @@ const toTraderStanding = (trader: Trader, progress: TraderProgress | undefined):
     isMax: level >= maxLevel,
   };
 };
-/** Normalizes catalog traders (excluding those with no loyalty tiers) against tracked progress. */
+/** Normalizes catalog traders with loyalty upgrades against tracked progress. */
 export const buildTraderStandings = (
   traders: readonly Trader[],
   progress: Readonly<Record<string, TraderProgress>> | undefined
 ): TraderStanding[] =>
   traders
-    .filter((trader) => (trader.levels?.length ?? 0) > 0)
-    .map((trader) => toTraderStanding(trader, progress?.[trader.id]));
+    .map((trader) => toTraderStanding(trader, progress?.[trader.id]))
+    .filter((standing) => standing.maxLevel > 1);
 const isHideoutPartEvent = (event: TimelineEvent): boolean => event.key.startsWith('hideout-part:');
 const sameDeliveryWindow = (a: TimelineEvent, b: TimelineEvent): boolean =>
   Math.abs(a.timestamp - b.timestamp) <= ONE_HOUR_MS;
