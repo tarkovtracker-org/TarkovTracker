@@ -2,6 +2,7 @@ import { mount } from '@vue/test-utils';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { defineComponent, nextTick, ref, type Ref } from 'vue';
 import mapsData from '@/data/maps.json';
+import { DEFAULT_MAP_INPUT, type MapInputPreferences } from '@/features/maps/utils/mapInput';
 import { logger } from '@/utils/logger';
 import type { TarkovMap } from '@/types/tarkov';
 import { createDeferred } from '#tests/test-helpers/createDeferred';
@@ -17,6 +18,7 @@ const mockMapInstance = {
   createPane: vi.fn(() => ({ style: {} })),
   options: { zoomDelta: 1, zoomSnap: 1 },
   dragging: { enable: vi.fn(), disable: vi.fn() },
+  doubleClickZoom: { enable: vi.fn(), disable: vi.fn() },
   getZoom: vi.fn(() => 2),
   getContainer: vi.fn(),
   setZoomAround: vi.fn(),
@@ -155,7 +157,8 @@ const mountUseLeafletMap = async (
   mapValue: TarkovMap | null,
   initialFloor?: string,
   initialView?: { center: [number, number]; zoom: number } | null,
-  prefersSatellite?: Ref<boolean>
+  prefersSatellite?: Ref<boolean>,
+  inputPreferences?: Ref<MapInputPreferences>
 ): Promise<{
   result: ReturnType<UseLeafletMapFn>;
   wrapper: ReturnType<typeof mount>;
@@ -174,6 +177,7 @@ const mountUseLeafletMap = async (
           initialView,
           enableIdleDetection: false,
           prefersSatellite,
+          inputPreferences,
         });
         return () => null;
       },
@@ -238,10 +242,61 @@ describe('useLeafletMap', () => {
         leafletModule.default,
         typeof svgConfig === 'string' ? undefined : svgConfig
       );
-      expect(mapSpy).toHaveBeenCalledWith(containerRefForTest.value, expectedOptions);
+      expect(mapSpy).toHaveBeenCalledWith(containerRefForTest.value, {
+        ...expectedOptions,
+        doubleClickZoom: true,
+      });
       expect(result.isLoading.value).toBe(false);
       expect(result.selectedFloor.value).toBe('ground');
       wrapper.unmount();
+    });
+    it('applies input changes to the mounted Leaflet instance and leaves unused wheels alone', async () => {
+      const prefs = ref<MapInputPreferences>({ ...DEFAULT_MAP_INPUT, doubleClickZoom: false });
+      const mapSpy = vi.spyOn((await import('leaflet')).default, 'map');
+      const map = {
+        id: 'test',
+        name: 'Test',
+        normalizedName: 'test',
+        svg: {
+          file: 'test.svg',
+          floors: ['ground', 'roof'],
+          defaultFloor: 'ground',
+          coordinateRotation: 0,
+          bounds: [
+            [0, 0],
+            [100, 100],
+          ],
+        },
+      } as TarkovMap;
+      const { result, wrapper } = await mountUseLeafletMap(map, undefined, null, undefined, prefs);
+      expect(mapSpy.mock.lastCall?.[1]?.doubleClickZoom).toBe(false);
+      const scroll = (options: WheelEventInit = {}) => {
+        const event = new WheelEvent('wheel', { cancelable: true, deltaY: -100, ...options });
+        // Happy DOM does not forward MouseEvent modifiers from WheelEventInit.
+        Object.defineProperty(event, 'ctrlKey', { value: options.ctrlKey ?? false });
+        containerRefForTest.value!.dispatchEvent(event);
+        return event.defaultPrevented;
+      };
+      expect(scroll()).toBe(false);
+      expect(scroll({ ctrlKey: true })).toBe(true);
+      expect(result.selectedFloor.value).toBe('roof');
+      prefs.value = {
+        ...prefs.value,
+        wheelZoom: 'scroll',
+        wheelFloor: 'off',
+        doubleClickZoom: true,
+      };
+      await nextTick();
+      expect(scroll({ ctrlKey: true, deltaY: 100 })).toBe(false);
+      expect(result.selectedFloor.value).toBe('roof');
+      expect(scroll()).toBe(true);
+      expect(mockMapInstance.setZoomAround).toHaveBeenCalledTimes(1);
+      expect(mockMapInstance.doubleClickZoom.enable).toHaveBeenCalledOnce();
+      prefs.value = { ...prefs.value, doubleClickZoom: false };
+      await nextTick();
+      expect(mockMapInstance.doubleClickZoom.disable).toHaveBeenCalledOnce();
+      wrapper.unmount();
+      expect(scroll()).toBe(false);
     });
     it('uses initialFloor override when provided', async () => {
       const mapData = {

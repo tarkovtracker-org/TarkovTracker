@@ -373,15 +373,6 @@ export function applyFloorVisibility(
   const selectedGroup = groups.findLast((group) => group.id === selection.selectedId);
   selectedGroup?.parentNode?.appendChild(selectedGroup);
 }
-export type WheelAction = 'zoom' | 'floor';
-/** Shift+wheel zooms and Ctrl+wheel changes floors; other wheels keep the browser default. */
-export function getWheelAction(
-  event: Pick<WheelEvent, 'shiftKey' | 'ctrlKey'>,
-  hasMultipleFloors: boolean
-): WheelAction | undefined {
-  if (event.shiftKey) return 'zoom';
-  return event.ctrlKey && hasMultipleFloors ? 'floor' : undefined;
-}
 const snapZoom = (zoom: number, snap: number): number =>
   snap > 0 ? Math.round(zoom / snap) * snap : zoom;
 /** One zoom step per wheel event (out when scrolling down), snapped to the map's zoom snap. */

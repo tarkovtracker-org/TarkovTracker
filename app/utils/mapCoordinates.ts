@@ -219,7 +219,7 @@ export function getLeafletMapOptions(
     // Touch support for mobile
     touchZoom: true,
     bounceAtZoomLimits: true,
-    scrollWheelZoom: false, // Disabled default scroll zoom to allow Shift+Scroll interaction
+    scrollWheelZoom: false, // Wheel zoom and floor cycling share the map input handler.
   } as L.MapOptions;
 }
 function isBoundPair(pair: unknown): boolean {

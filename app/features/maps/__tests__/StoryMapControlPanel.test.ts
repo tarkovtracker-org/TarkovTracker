@@ -24,6 +24,12 @@ it('toggles the layer without adding a status picker and locates the shared obje
       zoneOpacity: 0.5,
       zoomSpeed: 1,
       panSpeed: 1,
+      inputPreferences: {
+        wheelZoom: 'shift',
+        wheelFloor: 'ctrl',
+        doubleClickZoom: true,
+        scrollHint: 'once',
+      },
     },
     global: {
       provide: { [storyLayerKey]: { enabled, marks, total: computed(() => 1) } },

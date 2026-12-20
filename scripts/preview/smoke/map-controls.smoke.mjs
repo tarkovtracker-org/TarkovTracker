@@ -145,6 +145,49 @@ test('The scroll-zoom hint does not recur after reload', async ({ page }) => {
   expect(await scroll()).toBe(true);
   await expect(hint).toHaveCount(0);
 });
+test('Map input preferences take effect immediately and survive reload', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(`${origin}/tasks/maps`);
+  const canvas = page.getByTestId('map-canvas').first();
+  await expect(canvas.locator('.leaflet-image-layer')).toBeVisible();
+  const wheel = (modifiers = {}) =>
+    canvas.evaluate((element, keys) => {
+      const rect = element.getBoundingClientRect();
+      return !element.dispatchEvent(
+        new WheelEvent('wheel', {
+          bubbles: true,
+          cancelable: true,
+          deltaY: -100,
+          clientX: rect.left + rect.width / 2,
+          clientY: rect.top + rect.height / 2,
+          ...keys,
+        })
+      );
+    }, modifiers);
+  const hint = page.getByTestId('map-scroll-hint');
+  const openView = async () => {
+    const options = page.getByTestId('map-layers-toggle').first();
+    if ((await options.getAttribute('aria-expanded')) !== 'true') await options.click();
+    await page.getByTestId('map-layers-panel').getByRole('tab', { name: 'View' }).click();
+  };
+  await openView();
+  const zoom = page.getByTestId('map-input-wheel_zoom');
+  const floor = page.getByTestId('map-input-wheel_floor');
+  const doubleClick = page.getByTestId('map-input-double-click');
+  await zoom.selectOption('scroll');
+  await floor.selectOption('off');
+  await doubleClick.uncheck();
+  expect(await wheel()).toBe(true);
+  expect(await wheel({ ctrlKey: true })).toBe(false);
+  await expect(hint).toHaveCount(0);
+  await page.reload();
+  await expect(canvas.locator('.leaflet-image-layer')).toBeVisible();
+  await openView();
+  await expect(zoom).toHaveValue('scroll');
+  await expect(floor).toHaveValue('off');
+  await expect(doubleClick).not.toBeChecked();
+  expect(await wheel()).toBe(true);
+});
 function areSeparate(first, second) {
   return (
     first.x + first.width <= second.x ||

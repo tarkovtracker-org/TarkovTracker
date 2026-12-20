@@ -70,6 +70,7 @@
                   <template #content>
                     <MapHelpContent
                       :has-multiple-floors="hasMultipleFloors"
+                      :input-preferences="mapInput"
                       :resizable="!props.fill"
                     />
                   </template>
@@ -112,6 +113,7 @@
               v-model:zone-opacity="mapZoneOpacity"
               v-model:zoom-speed="mapZoomSpeed"
               v-model:pan-speed="mapPanSpeed"
+              v-model:input-preferences="mapInput"
               class="min-h-0 flex-1"
               :groups="layerGroups"
               :boss-spawns="props.map.bossSpawns"
@@ -306,6 +308,12 @@
     getPositionFloor,
     type MapElevation,
   } from '@/features/maps/utils/mapElevation';
+  import {
+    DEFAULT_MAP_INPUT,
+    isPlainMapWheel,
+    normalizeMapInput,
+    type MapInputPreferences,
+  } from '@/features/maps/utils/mapInput';
   import { applyMapKeyboardFrame } from '@/features/maps/utils/mapKeyboardPanZoom';
   import {
     buildMapLayerGroups,
@@ -476,6 +484,16 @@
     set: (value: boolean) => preferencesStore.setMapShowTeamObjectives(value),
   });
   const mapContainer = ref<HTMLElement | null>(null);
+  const savedMapInput = useStorage<MapInputPreferences>('map_input_preferences', {
+    ...DEFAULT_MAP_INPUT,
+  });
+  const mapInput = computed({
+    get: () => normalizeMapInput(savedMapInput.value),
+    set: (value: MapInputPreferences) => {
+      savedMapInput.value = normalizeMapInput(value);
+    },
+  });
+  const scrollHintSeen = useStorage('map_scroll_hint_seen', false);
   /** Drawn map or satellite imagery; one remembered choice for every map that has imagery. */
   const basemapStyle = useStorage<'drawn' | 'satellite'>('map_basemap_style', 'drawn');
   const prefersSatellite = computed({
@@ -512,6 +530,7 @@
     initialView: props.initialView ?? null,
     initialFloor: props.initialFloor,
     prefersSatellite,
+    inputPreferences: mapInput,
   });
   const basemap = computed(() =>
     satelliteSupported.value
@@ -803,25 +822,36 @@
   const resetMapView = () => {
     refreshView();
   };
-  // Explain the modifier once per browser without obscuring the map or blocking page scrolling.
   const SCROLL_HINT_MS = 2200;
-  const scrollHintSeen = useStorage('map_scroll_hint_seen', false);
   const showScrollHint = ref(false);
-  const scrollHintText = computed(() =>
-    hasMultipleFloors.value ? t('maps.hint.scroll_multi_floor') : t('maps.hint.scroll')
-  );
+  const canShowScrollHint = computed(() => {
+    const { scrollHint, wheelZoom } = mapInput.value;
+    if (wheelZoom === 'scroll' || wheelZoom === 'off') return false;
+    return scrollHint === 'always' || (scrollHint === 'once' && !scrollHintSeen.value);
+  });
+  const scrollHintText = computed(() => {
+    const { wheelZoom, wheelFloor } = mapInput.value;
+    if (wheelZoom === 'shift') {
+      return hasMultipleFloors.value && wheelFloor === 'ctrl'
+        ? t('maps.hint.scroll_multi_floor')
+        : t('maps.hint.scroll');
+    }
+    return t('maps.controls.scroll_tip', { shortcut: t(`maps.controls.binding.${wheelZoom}`) });
+  });
   let scrollHintTimer: ReturnType<typeof setTimeout> | undefined;
   const hideScrollHint = () => {
     clearTimeout(scrollHintTimer);
     showScrollHint.value = false;
   };
   const onMapHintWheel = (event: WheelEvent) => {
-    if (event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return hideScrollHint();
-    if (event.deltaY === 0 || scrollHintSeen.value) return;
-    scrollHintSeen.value = true;
+    if (!isPlainMapWheel(event)) return hideScrollHint();
+    if (event.deltaY === 0 || !canShowScrollHint.value) return;
     showScrollHint.value = true;
+    scrollHintSeen.value = true;
+    clearTimeout(scrollHintTimer);
     scrollHintTimer = setTimeout(hideScrollHint, SCROLL_HINT_MS);
   };
+  watch(mapInput, hideScrollHint);
   let keyboardCursorHoverTarget: Element | null = null;
   const isMapKeyboardActive = (): boolean => {
     if (!mapInstance.value) return false;

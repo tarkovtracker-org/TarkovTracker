@@ -1186,8 +1186,7 @@
       "reset_view": "Reset view",
       "open_fullscreen": "Open map full screen",
       "exit_fullscreen": "Exit full screen",
-      "drag_to_resize": "Drag or use the arrow keys to resize the map. Double-click or press Enter to fit the window again.",
-      "switch_floor": "Switch floor (Ctrl + Scroll)"
+      "drag_to_resize": "Drag or use the arrow keys to resize the map. Double-click or press Enter to fit the window again."
     },
     "help": {
       "title": "Map controls",
@@ -1207,6 +1206,32 @@
     "hint": {
       "scroll": "Hold Shift and scroll to zoom the map",
       "scroll_multi_floor": "Hold Shift and scroll to zoom · Ctrl + Scroll changes floors"
+    },
+    "controls": {
+      "wheel_zoom": "Wheel zoom",
+      "wheel_floor": "Change floors with wheel",
+      "double_click_zoom": "Double-click to zoom",
+      "double_click": "Double-click",
+      "scroll_hint": "Wheel zoom hint",
+      "scroll_tip": "Zoom with {shortcut}. Find this setting in Map options → View.",
+      "reset_input": "Reset input controls",
+      "binding": {
+        "off": "Disabled",
+        "scroll": "Scroll",
+        "shift": "Shift + Scroll",
+        "ctrl": "Ctrl + Scroll",
+        "alt": "Alt + Scroll"
+      },
+      "modifier": {
+        "shift": "Shift",
+        "ctrl": "Ctrl",
+        "alt": "Alt"
+      },
+      "hint_mode": {
+        "once": "Once",
+        "always": "On every scroll",
+        "off": "Never"
+      }
     },
     "basemap": {
       "title": "Map style",
