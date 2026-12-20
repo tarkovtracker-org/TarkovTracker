@@ -47,7 +47,14 @@ async function readProfile(event: H3Event) {
     return await loadSharedProfile(event);
   } catch (error) {
     const statusCode = profileStatus(error);
+    if (statusCode >= 500) {
+      logger.error('Failed to load shared profile', {
+        statusCode,
+        errorType: error instanceof Error ? error.name : typeof error,
+      });
+    }
     throw createError({
+      cause: error,
       statusCode,
       statusMessage: SHARED_PROFILE_FAILURE_MESSAGES[statusCode] ?? 'Failed to load shared profile',
     });
