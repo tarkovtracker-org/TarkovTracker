@@ -157,6 +157,25 @@ describe('/api/tarkov-dev/account-names', () => {
     getQueryMock.mockReturnValue({ ids: '6666' });
     readSharedCacheMock.mockResolvedValue({ nickname: 'Cached' });
     expect((await (await loadHandler())({})).names['6666']).toBe('Cached');
+    expect(consumeSharedRateLimitWithResetMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+  it('charges one hourly request for a mixed batch and only fetches misses', async () => {
+    getQueryMock.mockReturnValue({ ids: '1111,2222' });
+    readSharedCacheMock.mockResolvedValueOnce({ nickname: null });
+    fetchMock.mockResolvedValue(upstream(200, profile('Fresh')));
+    expect((await (await loadHandler())({})).names).toEqual({ '1111': null, '2222': 'Fresh' });
+    expect(consumeSharedRateLimitWithResetMock).toHaveBeenCalledTimes(2);
+    expect(readSharedCacheMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+  it('blocks misses before upstream when the hourly limit is exhausted', async () => {
+    getQueryMock.mockReturnValue({ ids: '1111' });
+    consumeSharedRateLimitWithResetMock
+      .mockResolvedValueOnce({ allowed: true })
+      .mockResolvedValueOnce({ allowed: false, resetAt: null });
+    await expect((await loadHandler())({})).rejects.toMatchObject({ statusCode: 429 });
+    expect(readSharedCacheMock).toHaveBeenCalledTimes(1);
     expect(fetchMock).not.toHaveBeenCalled();
   });
   it.each([[''], ['abc'], ['12,xyz'], ['0'], ['1234567890123'], ['1,2,3,4,5,6,7,8,9,10,11']])(
@@ -174,6 +193,7 @@ describe('/api/tarkov-dev/account-names', () => {
       resetAt: Date.now() + 30_000,
     });
     await expect((await loadHandler())({})).rejects.toMatchObject({ statusCode: 429 });
+    expect(readSharedCacheMock).not.toHaveBeenCalled();
     expect(setResponseHeaderMock).toHaveBeenCalledWith(
       expect.anything(),
       'Retry-After',

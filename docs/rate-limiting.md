@@ -305,6 +305,15 @@ Important:
   `getRateLimiterBinding`; `/api/logs/client` intentionally stays on the Cache API + in-memory
   fallback.
 - Without it, fallback is best-effort in-memory and can under-enforce under concurrency or restarts.
+- Shared profiles always consume the IP bucket (default 120/minute) before authentication.
+  Only resolved authenticated UUID requests also consume the requester/target/mode bucket.
+  Anonymous and handle requests no longer have the second, potentially offset window. This can
+  admit requests previously denied by a drifted window. An aligned boundary burst of roughly
+  240 requests was already possible; the IP limit itself is unchanged.
+- `/api/tarkov-dev/account-names` consumes 20/minute/IP before cache lookup. A batch with any
+  upstream miss also consumes 100/hour/IP before lookup upstream. Fully cached batches (including
+  negative hits) can now reach a nominal 1,200/hour/IP rather than 100. Mixed batches still cost
+  one hourly unit. Hourly denials can now incur cache reads but never upstream requests.
 - When Turnstile is configured, the `tarkov-dev-profile-verification-rate` limit (5/min/IP) runs
   before siteverify and **replaces** the regular per-minute limit for that branch; the two
   per-minute limits never stack. Without Turnstile, the regular per-minute limit applies.
