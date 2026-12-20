@@ -1,7 +1,7 @@
 <template>
   <div class="space-y-4">
     <ProfileProgressStrip :tiles="progressTiles" @jump-tab="emit('jumpTab', $event)" />
-    <div v-if="showEndgame || showRightColumn" class="grid gap-4 xl:grid-cols-12">
+    <div v-if="showEndgame || showTrophies" class="grid gap-4 xl:grid-cols-12">
       <div v-if="showEndgame" :class="endgameColClass">
         <ProfileEndgameCard
           :kappa-projection="kappaProjection"
@@ -15,17 +15,16 @@
           :format-date="formatDate"
         />
       </div>
-      <div v-if="showRightColumn" class="space-y-4" :class="rightColClass">
+      <div v-if="showTrophies" :class="rightColClass">
         <ProfileTrophyCase
-          v-if="showTrophies"
           :items="showcaseAchievements"
           :earned-count="earnedAchievementsCount"
           :total-count="totalAchievementsCount"
           @view-all="emit('jumpTab', 4)"
         />
-        <ProfileTraderStrip v-if="showTraders" :standings="traderStandings" />
       </div>
     </div>
+    <ProfileTraderStrip v-if="showTraders" :standings="traderStandings" />
     <ProfileActivityCard
       v-if="showActivity"
       :heatmap="heatmap"
@@ -88,9 +87,6 @@
   const showTrophies = computed(() => isVisible('trophies'));
   const showTraders = computed(() => isVisible('traders'));
   const showActivity = computed(() => isVisible('activity'));
-  const showRightColumn = computed(() => showTrophies.value || showTraders.value);
-  const endgameColClass = computed(() =>
-    showRightColumn.value ? 'xl:col-span-5' : 'xl:col-span-12'
-  );
+  const endgameColClass = computed(() => (showTrophies.value ? 'xl:col-span-5' : 'xl:col-span-12'));
   const rightColClass = computed(() => (showEndgame.value ? 'xl:col-span-7' : 'xl:col-span-12'));
 </script>

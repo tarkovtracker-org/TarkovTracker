@@ -2588,6 +2588,7 @@
       "activity_objectives": "+{count} objective | +{count} objectives",
       "activity_tasks": "Tasks",
       "activity_goals": "Objectives",
+      "activity_peak": "Max: {count}",
       "achievements": "Achievements",
       "achievement_search": "Search achievements",
       "achievement_remaining": "Remaining",
