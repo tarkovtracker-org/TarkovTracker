@@ -15,18 +15,21 @@ function codexSummary(body) {
 export function codexCommentEvent({ comment, changes }) {
   return codexIdentity(comment?.user) && [comment.body, changes?.body?.from].some(codexSummary);
 }
-function cleanCodexState(body, head) {
+function codexStateMatch(body) {
   if (body.indexOf(STATE) !== body.lastIndexOf(STATE)) return false;
   const line = body.split(/\r?\n/, 2)[1] ?? '';
-  const match = /^<!-- codex-review-state:v1 (\{.*\}) -->$/.exec(line);
+  return /^<!-- codex-review-state:v1 (\{.*\}) -->$/.exec(line);
+}
+function cleanCodexState(body, head) {
+  const match = codexStateMatch(body);
   if (!match) return false;
   try {
-    const review = JSON.parse(match[1])?.code_review;
+    const review = JSON.parse(match[1]).code_review;
     return [
-      review?.commit_sha === head,
-      review?.status === 'completed',
-      review?.has_any_findings === false,
-      review?.has_unresolved_findings === false,
+      review.commit_sha === head,
+      review.status === 'completed',
+      review.has_any_findings === false,
+      review.has_unresolved_findings === false,
     ].every(Boolean);
   } catch {
     return false;

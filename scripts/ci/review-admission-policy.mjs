@@ -281,14 +281,19 @@ function approvalId(human, approval) {
   if (human) return human.id;
   return approval?.id ?? null;
 }
+function reviewProvider(input) {
+  const { pr, checks, reviews, comments } = input;
+  return (
+    verifiedProvider(reviews, checks, pr.head.sha, comments) ??
+    codexCommentReview(comments, pr.head.sha) ??
+    exemptProvider(input)
+  );
+}
 function reviewedHead(input, latest) {
-  const { pr, checks, trusted, reviews } = input;
+  const { pr, trusted } = input;
   requireCrowdinFindingsResolved(input);
   const human = latest.find((review) => approvedHuman(review, pr.head.sha, pr.user.id, trusted));
-  const provider =
-    verifiedProvider(reviews, checks, pr.head.sha, input.comments) ??
-    codexCommentReview(input.comments, pr.head.sha) ??
-    exemptProvider(input);
+  const provider = reviewProvider(input);
   requirePolicy(
     Boolean(provider || human || adminReview(input.adminAttestation, pr.head.sha)),
     reviewRequirement(input)
