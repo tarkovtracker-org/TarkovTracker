@@ -321,9 +321,13 @@ describe('ProfileProgression storyline chapter toggle', () => {
     const wrapper = await createWrapper();
     const icons = wrapper.findAll('section span[role="img"][tabindex="0"]');
     expect(icons).toHaveLength(2);
-    const nameRow = wrapper.get('h1').element.parentElement;
-    expect(nameRow?.contains(icons[0]!.element)).toBe(false);
-    expect(nameRow?.contains(icons[1]!.element)).toBe(true);
+    const name = wrapper.get('h1').element;
+    const nameGroup = name.parentElement;
+    expect(nameGroup?.contains(icons[0]!.element)).toBe(false);
+    expect(nameGroup?.contains(icons[1]!.element)).toBe(true);
+    expect(icons[1]!.element.compareDocumentPosition(name) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING
+    );
     expect(icons.map((icon) => icon.text())).toEqual(['', '']);
     expect(icons[0]?.classes()).toContain('inset-2');
     expect(icons[0]?.get('img').attributes()).toMatchObject({
@@ -358,6 +362,7 @@ describe('ProfileProgression storyline chapter toggle', () => {
     const card = mount(ProfileHeroCard, {
       props: {
         ...props,
+        editionLabel: 'Standard',
         customization: {
           ...props.customization,
           avatarMode: 'achievement',
@@ -377,12 +382,12 @@ describe('ProfileProgression storyline chapter toggle', () => {
       global: {
         stubs: {
           ProfileHeroControls: true,
-          UBadge: true,
+          UBadge: { template: '<span><slot /></span>' },
           UTooltip: { template: '<span><slot /></span>' },
         },
       },
     });
-    const nameRow = card.get('h1').element.parentElement;
+    const nameRow = card.get('[data-testid="profile-identity"]').element;
     expect(nameRow?.querySelector('[aria-label="Earned trophy"] img')?.getAttribute('src')).toBe(
       '/trophy.png'
     );
@@ -390,6 +395,7 @@ describe('ProfileProgression storyline chapter toggle', () => {
     expect(nameRow?.querySelector('img[src^="/img/game-modes/"]')).toBeNull();
     expect(card.find('img[src="/img/game-modes/pvp.png"]').exists()).toBe(true);
     expect(card.text()).toContain('Custom operator bio');
+    expect(card.text()).toContain('Game Edition: Standard');
     card.unmount();
     wrapper.unmount();
   });

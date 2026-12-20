@@ -31,23 +31,30 @@
           :stroke-class="accentStyle.stroke"
         />
         <div class="min-w-0 flex-1 space-y-2 pt-0.5">
-          <div class="flex flex-wrap items-center gap-2">
-            <h1
-              class="font-ui light:text-surface-50 truncate text-2xl font-bold tracking-tight text-white sm:text-3xl"
-            >
-              {{ displayName }}
-            </h1>
+          <div class="flex flex-wrap items-center gap-2" data-testid="profile-identity">
+            <div class="flex max-w-full min-w-0 items-center gap-2">
+              <UTooltip :text="faction">
+                <span
+                  tabindex="0"
+                  role="img"
+                  :aria-label="faction"
+                  class="inline-flex shrink-0 cursor-help"
+                >
+                  <FactionBadge :faction="faction" :size="24" />
+                </span>
+              </UTooltip>
+              <h1
+                class="font-ui light:text-surface-50 truncate text-2xl font-bold tracking-tight text-white sm:text-3xl"
+              >
+                {{ displayName }}
+              </h1>
+            </div>
             <span
               v-if="handle"
               class="text-surface-400 font-mono text-xs font-medium tracking-tight"
             >
               @{{ handle }}
             </span>
-            <UTooltip :text="faction">
-              <span tabindex="0" role="img" :aria-label="faction" class="inline-flex cursor-help">
-                <FactionBadge :faction="faction" :size="28" />
-              </span>
-            </UTooltip>
             <UTooltip v-if="achievementEmblem?.imageLink" :text="achievementEmblem.name">
               <span
                 tabindex="0"
@@ -68,8 +75,17 @@
               :holiday="holidayBadge"
               :founder-holiday="founderHolidayBadge"
             />
-            <UBadge v-if="editionLabel" color="neutral" variant="outline" size="sm">
-              {{ editionLabel }}
+            <UBadge
+              v-if="editionLabel"
+              color="neutral"
+              variant="outline"
+              size="sm"
+              icon="i-mdi-gamepad-variant-outline"
+              class="max-w-full"
+            >
+              <span class="min-w-0 wrap-break-word whitespace-normal">
+                {{ t('common.game_edition', 'Game Edition') }}: {{ editionLabel }}
+              </span>
             </UBadge>
             <UBadge v-if="isViewingSharedProfile" color="info" variant="soft" size="sm">
               {{ t('page.profile.shared_view', 'Shared View') }}
