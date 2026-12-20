@@ -201,7 +201,13 @@ The public item checklist and hideout requirements pages use one English table
 per prerendered projection to resolve all referenced item, task, and station names.
 The public projections and streamer Kappa response verify that catalogs and
 strings come from the same release, then retry the whole bundle once on a mismatch.
-Kappa loads edition exclusions from the same mode and release as tasks and objectives.
+Kappa reads the shared profile with the original viewer request, including its IP and authorization,
+before accessing the neutral task, objective and edition snapshots. It reads English strings only
+when the canonical Collector ID is missing, to identify Fence's Collector by name. Cached fallback
+results also match the English manifest entry's key and size. The manifest is
+reread on each authorized request. Each mode retains at most one prepared release (up to 6 MiB of
+uncompressed source inputs), with only two edition/faction graphs per snapshot. Neither the English
+table nor viewer progress is retained in this catalog cache. Stale fallback results are not admitted.
 A persistent mismatch or unavailable edition catalog produces an unavailable response. During the first deployment,
 prerender can also consume the preceding release's fully localized plaintext data.
 Profile consumers resolve their catalogs before rendering.

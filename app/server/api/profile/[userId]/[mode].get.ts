@@ -591,8 +591,7 @@ const toProfileResponse = (payload: SharedProfilePayload, isHandle: boolean) =>
         visibility: payload.visibility,
       }
     : payload;
-export default defineEventHandler(async (event) => {
-  setResponseHeader(event, 'Cache-Control', 'no-store, max-age=0');
+export async function loadSharedProfile(event: H3Event, includeNavigation = false) {
   const { identifier, handle, requestedMode } = readProfileTarget(event);
   const {
     supabaseUrl,
@@ -630,7 +629,8 @@ export default defineEventHandler(async (event) => {
   const mode = requestedMode ?? (await resolveDefaultSharedMode(restFetch, userId));
   const seasonNumber = await resolveGameModeSeason(mode, { supabaseUrl, supabaseServiceKey });
   const visibility = requesterUserId === userId && !handle ? 'owner' : 'public';
-  const requestedModes = getRequestHeader(event, SHARED_PROFILE_MODES_HEADER) === '1';
+  const requestedModes =
+    includeNavigation && getRequestHeader(event, SHARED_PROFILE_MODES_HEADER) === '1';
   const loadPublicModes = () =>
     loadPublicProfileModeOptions(
       { userId, mode, restFetch, visibility, requested: requestedModes },
@@ -718,4 +718,8 @@ export default defineEventHandler(async (event) => {
     { ...toProfileResponse(payload, isHandle), ...modeOptions },
     badge
   );
+}
+export default defineEventHandler((event) => {
+  setResponseHeader(event, 'Cache-Control', 'no-store, max-age=0');
+  return loadSharedProfile(event, true);
 });

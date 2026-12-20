@@ -1,4 +1,4 @@
-import { computeInvalidProgress } from '@tarkovtracker/progress-contracts/progressInvalidation';
+import { createProgressInvalidator } from '@tarkovtracker/progress-contracts/progressInvalidation';
 import { isTaskAvailableForEdition as checkTaskEdition } from '@/utils/editionHelpers';
 import { getCompletionFlags, type RawTaskCompletion } from '@/utils/taskStatus';
 import type { GameEdition, NeededItemTaskObjective, Task } from '@/types/tarkov';
@@ -21,7 +21,7 @@ type KappaTaskState = {
   successful: boolean;
   task: Task;
 };
-const COLLECTOR_TASK_ID = '5c51aac186f77432ea65c552';
+export const COLLECTOR_TASK_ID = '5c51aac186f77432ea65c552';
 export type StreamerKappaMetricSummary = {
   completed: number;
   percentage: number;
@@ -41,6 +41,8 @@ export type ComputeStreamerKappaMetricsInput = {
   editions: GameEdition[];
   gameEdition: number;
   neededItemTaskObjectives: NeededItemTaskObjective[];
+  collectorIds?: ReadonlySet<string>;
+  graphFor?: ReturnType<typeof createKappaGraphReader>;
   pmcFaction: 'BEAR' | 'USEC';
   taskCompletions: Record<string, RawTaskCompletion>;
   taskObjectives: Record<string, TaskObjectiveProgress>;
@@ -93,7 +95,7 @@ const normalizeTaskCompletionsForInvalidation = (
   }
   return normalized;
 };
-const isCollectorTask = (task: Task): boolean => {
+export const isCollectorTask = (task: Task): boolean => {
   if (!task?.id) {
     return false;
   }
@@ -146,12 +148,28 @@ const isRelevantKappaTask = (task: Task, input: ComputeStreamerKappaMetricsInput
   Boolean(task?.id) &&
   matchesKappaFaction(task.factionName, input.pmcFaction) &&
   checkTaskEdition(task.id, input.gameEdition, input.editions);
-const readKappaTaskStates = (input: ComputeStreamerKappaMetricsInput): KappaTaskState[] => {
+function buildGraph(input: ComputeStreamerKappaMetricsInput) {
   const relevantTasks = input.tasks.filter((task) => isRelevantKappaTask(task, input));
-  const { invalidTasks } = computeInvalidProgress({
+  return { relevantTasks, invalidate: createProgressInvalidator(relevantTasks) };
+}
+// Scoped to one public snapshot. Never retain progress or unbounded client edition keys.
+export function createKappaGraphReader() {
+  const graphs = new Map<string, ReturnType<typeof buildGraph>>();
+  return (input: ComputeStreamerKappaMetricsInput) => {
+    const key = `${input.pmcFaction}:${input.gameEdition}`;
+    const hit = graphs.get(key);
+    if (hit) return hit;
+    const graph = buildGraph(input);
+    if (graphs.size >= 2) graphs.delete(graphs.keys().next().value!);
+    graphs.set(key, graph);
+    return graph;
+  };
+}
+const readKappaTaskStates = (input: ComputeStreamerKappaMetricsInput): KappaTaskState[] => {
+  const { relevantTasks, invalidate } = (input.graphFor ?? buildGraph)(input);
+  const { invalidTasks } = invalidate({
     pmcFaction: input.pmcFaction,
     taskCompletions: normalizeTaskCompletionsForInvalidation(input.taskCompletions),
-    tasks: relevantTasks,
   });
   return relevantTasks.map((task) => ({
     failed: isTaskFailed(input.taskCompletions, task.id),
@@ -163,8 +181,8 @@ const readKappaTaskStates = (input: ComputeStreamerKappaMetricsInput): KappaTask
 // Failed or invalidated branches leave the Kappa totals unless the task was already completed.
 const countsTowardKappa = (state: KappaTaskState): boolean =>
   state.successful || (!state.failed && !state.invalid);
-const isEligibleCollectorTask = (state: KappaTaskState): boolean =>
-  isCollectorTask(state.task) && countsTowardKappa(state);
+const isEligibleCollectorTask = (state: KappaTaskState, ids?: ReadonlySet<string>): boolean =>
+  (ids?.has(state.task.id) ?? isCollectorTask(state.task)) && countsTowardKappa(state);
 const summarizeKappaTasks = (states: KappaTaskState[]): { completed: number; total: number } => {
   const kappaStates = states.filter((state) => state.task.kappaRequired === true);
   return {
@@ -229,7 +247,9 @@ export const computeStreamerKappaMetrics = (
 ): StreamerKappaMetrics => {
   const taskStates = readKappaTaskStates(input);
   const eligibleCollectorTaskIds = new Set(
-    taskStates.filter(isEligibleCollectorTask).map((state) => state.task.id)
+    taskStates
+      .filter((state) => isEligibleCollectorTask(state, input.collectorIds))
+      .map((state) => state.task.id)
   );
   const tasks = summarizeKappaTasks(taskStates);
   const items = summarizeKappaItems(input, eligibleCollectorTaskIds);

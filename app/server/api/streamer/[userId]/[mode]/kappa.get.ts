@@ -1,228 +1,91 @@
-import {
-  createError,
-  defineEventHandler,
-  getRequestHeader,
-  setResponseHeader,
-  type H3Event,
-} from 'h3';
-import { fetchLocalizedCatalogs } from '@/server/utils/localizedCatalogs';
+import { createError, defineEventHandler, setResponseHeader, type H3Event } from 'h3';
+import { loadSharedProfile } from '@/server/api/profile/[userId]/[mode].get';
 import { createLogger } from '@/server/utils/logger';
+import { readKappaCatalog } from '@/server/utils/preparedKappaCatalog';
 import { requireStreamerProfileParams } from '@/server/utils/sharedProfileHandle';
 import { computeStreamerKappaMetrics } from '@/server/utils/streamerKappa';
-import { API_GAME_MODES, type GameMode } from '@/utils/constants';
-import { isGameEdition } from '@/utils/editionHelpers';
-import { createGraphBuilder } from '@/utils/graphBuilder';
-import { projectTaskIdentityProgress, readTaskAliasesForMode } from '@/utils/taskIdentityReadModel';
-import type {
-  GameEdition,
-  TarkovTaskObjectivesQueryResult,
-  TarkovTasksCoreQueryResult,
-  Task,
-} from '@/types/tarkov';
+import { projectTaskIdentityProgress } from '@/utils/taskIdentityReadModel';
 import type { RawTaskCompletion } from '@/utils/taskStatus';
 const logger = createLogger('StreamerKappaApi');
-function throwMetricsError(error: unknown, mode: string, userId: string): never {
-  if (resolveStatusCode(error) === 503) throw error;
-  logger.error('Failed to compute streamer metrics', { error, mode, userId });
-  throw createError({ statusCode: 500, statusMessage: 'Failed to compute streamer metrics' });
-}
-function validEditions(data: unknown): boolean {
-  const editions = (data as { editions?: unknown } | null)?.editions;
-  return Array.isArray(editions) && editions.length > 0 && editions.every(isGameEdition);
-}
-async function fetchStreamerCatalog(
-  path: string,
-  gameMode: string,
-  headers: Record<string, string> | undefined
-) {
-  let release: string | null = null;
-  const response = await $fetch<{ data: unknown }>(`/api/tarkov/${path}`, {
-    headers,
-    query: path === 'strings' ? { lang: 'en' } : { gameMode },
-    onResponse: ({ response }) => {
-      release = response.headers.get('x-catalog-release');
-    },
-  });
-  if (path === 'editions' && !validEditions(response?.data)) {
-    throw createError({ statusCode: 503, statusMessage: 'Catalog snapshot unavailable' });
-  }
-  return { data: response.data, release };
-}
-type TaskObjectiveProgress = {
-  complete?: boolean;
-  count?: number;
-};
-type SharedProfileResponse = {
-  data: unknown;
-  gameEdition: number | null;
-  mode: GameMode;
-  userId: string;
-  visibility: 'owner' | 'public';
-};
-type SharedProgressData = {
-  displayName: string | null;
-  pmcFaction: 'BEAR' | 'USEC';
-  taskCompletions: Record<string, RawTaskCompletion>;
-  taskObjectives: Record<string, TaskObjectiveProgress>;
-};
-const isRecord = (value: unknown): value is Record<string, unknown> => {
-  return Boolean(value && typeof value === 'object' && !Array.isArray(value));
-};
-const normalizeSharedProgressData = (value: unknown): SharedProgressData => {
-  if (!isRecord(value)) {
-    logger.warn('Shared profile data is not a valid record, returning defaults', {
-      valueType: typeof value,
-      isNull: value === null,
-    });
-    return {
-      displayName: null,
-      pmcFaction: 'USEC',
-      taskCompletions: {},
-      taskObjectives: {},
-    };
-  }
+type TaskObjectiveProgress = { complete?: boolean; count?: number };
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  Boolean(value && typeof value === 'object' && !Array.isArray(value));
+const displayName = (value: unknown) =>
+  typeof value === 'string' && value.trim().length ? value : null;
+function normalizeProgress(value: unknown) {
+  const data = isRecord(value) ? value : {};
   return {
-    displayName:
-      typeof value.displayName === 'string' && value.displayName.trim().length > 0
-        ? value.displayName
-        : null,
-    pmcFaction: value.pmcFaction === 'BEAR' ? 'BEAR' : 'USEC',
-    taskCompletions: isRecord(value.taskCompletions)
-      ? (value.taskCompletions as Record<string, RawTaskCompletion>)
+    displayName: displayName(data.displayName),
+    pmcFaction: data.pmcFaction === 'BEAR' ? ('BEAR' as const) : ('USEC' as const),
+    taskCompletions: isRecord(data.taskCompletions)
+      ? (data.taskCompletions as Record<string, RawTaskCompletion>)
       : {},
-    taskObjectives: isRecord(value.taskObjectives)
-      ? (value.taskObjectives as Record<string, TaskObjectiveProgress>)
+    taskObjectives: isRecord(data.taskObjectives)
+      ? (data.taskObjectives as Record<string, TaskObjectiveProgress>)
       : {},
   };
-};
+}
 const resolveStatusCode = (error: unknown): number => {
-  const statusCode =
-    (error as { statusCode?: number }).statusCode ??
-    (error as { status?: number }).status ??
-    (error as { response?: { status?: number } }).response?.status;
-  return typeof statusCode === 'number' ? statusCode : 500;
-};
-const resolveStatusMessage = (error: unknown): string => {
-  const statusMessage =
-    (error as { statusMessage?: string }).statusMessage ??
-    (error as { statusText?: string }).statusText ??
-    (error as { data?: { statusMessage?: string } }).data?.statusMessage ??
-    '';
-  return typeof statusMessage === 'string' ? statusMessage : '';
-};
-const buildSharedProfileRequestHeaders = (event: H3Event): Record<string, string> | undefined => {
-  const headerNames = [
-    'authorization',
-    'cf-connecting-ip',
-    'host',
-    'x-forwarded-for',
-    'x-real-ip',
-  ] as const;
-  const headers: Record<string, string> = {};
-  for (const headerName of headerNames) {
-    const headerValue = getRequestHeader(event, headerName);
-    if (typeof headerValue === 'string' && headerValue.trim().length > 0) {
-      headers[headerName] = headerValue;
-    }
-  }
-  return Object.keys(headers).length > 0 ? headers : undefined;
-};
-type StreamerKappaRequest = {
-  forwardedHeaders: Record<string, string> | undefined;
-  mode: GameMode;
-  userId: string;
+  const { statusCode, status, response } = Object(error);
+  const code = statusCode ?? status ?? response?.status;
+  return typeof code === 'number' ? code : 500;
 };
 const SHARED_PROFILE_FAILURE_MESSAGES: Partial<Record<number, string>> = {
   404: 'Profile not found',
   503: 'Shared profiles unavailable',
 };
-// Legacy private-mode 403s are concealed as not found; any other 403 means sharing is unavailable.
-const resolveSharedProfileFailureStatus = (error: unknown): number => {
-  const statusCode = resolveStatusCode(error);
-  if (statusCode !== 403) {
-    return statusCode;
-  }
-  return resolveStatusMessage(error) === 'Profile is private for this mode' ? 404 : 503;
-};
-const loadSharedProfile = async ({
-  forwardedHeaders,
-  mode,
-  userId,
-}: StreamerKappaRequest): Promise<SharedProfileResponse> => {
+function profileStatus(error: unknown) {
+  const code = resolveStatusCode(error);
+  if (code !== 403) return code;
+  const { statusMessage, statusText, data } = Object(error);
+  const message = statusMessage ?? statusText ?? data?.statusMessage;
+  return message === 'Profile is private for this mode' ? 404 : 503;
+}
+async function readProfile(event: H3Event) {
   try {
-    return await $fetch<SharedProfileResponse>(`/api/profile/${userId}/${mode}`, {
-      headers: forwardedHeaders,
-    });
+    // Preserve the viewer IP, auth and bindings; do not request profile navigation.
+    return await loadSharedProfile(event);
   } catch (error) {
-    const statusCode = resolveSharedProfileFailureStatus(error);
+    const statusCode = profileStatus(error);
+    if (statusCode >= 500) {
+      logger.error('Failed to load shared profile', {
+        statusCode,
+        errorType: error instanceof Error ? error.name : typeof error,
+      });
+    }
     throw createError({
+      cause: error,
       statusCode,
       statusMessage: SHARED_PROFILE_FAILURE_MESSAGES[statusCode] ?? 'Failed to load shared profile',
     });
   }
-};
-const mergeTaskObjectiveData = (
-  coreTasks: Task[] | undefined,
-  objectiveTasks: TarkovTaskObjectivesQueryResult['tasks'] | undefined
-): Task[] => {
-  const objectivesByTaskId = new Map(
-    (objectiveTasks ?? []).map((task) => [task.id, task] as const)
-  );
-  return (coreTasks ?? []).map((task) => {
-    const objectiveTask = objectivesByTaskId.get(task.id);
-    return {
-      ...task,
-      failConditions: objectiveTask?.failConditions,
-      objectives: objectiveTask?.objectives,
-    };
-  });
-};
-const buildStreamerKappaResponse = async (
-  sharedProfile: SharedProfileResponse,
-  recordedProgress: SharedProgressData,
-  { forwardedHeaders, mode, userId }: StreamerKappaRequest
-) => {
-  const gameMode = API_GAME_MODES[mode];
-  const [tasksCore, tasksObjectives, editionCatalog] = await fetchLocalizedCatalogs<
-    [TarkovTasksCoreQueryResult, TarkovTaskObjectivesQueryResult, { editions: GameEdition[] }]
-  >(['tasks-core', 'tasks-objectives', 'editions'], (path) =>
-    fetchStreamerCatalog(path, gameMode, forwardedHeaders)
-  );
-  const aliases = readTaskAliasesForMode(tasksCore.taskIdAliases, mode);
-  const profileData = projectTaskIdentityProgress(recordedProgress, aliases);
-  const { processTaskData } = createGraphBuilder();
-  const processedTaskData = processTaskData(
-    mergeTaskObjectiveData(tasksCore.tasks, tasksObjectives.tasks)
-  );
-  const metrics = computeStreamerKappaMetrics({
-    editions: editionCatalog.editions,
-    gameEdition: typeof sharedProfile.gameEdition === 'number' ? sharedProfile.gameEdition : 1,
-    neededItemTaskObjectives: processedTaskData.neededItemTaskObjectives,
-    pmcFaction: profileData.pmcFaction,
-    taskCompletions: profileData.taskCompletions,
-    taskObjectives: profileData.taskObjectives,
-    tasks: processedTaskData.tasks,
-  });
-  return {
-    displayName: profileData.displayName,
-    generatedAt: Date.now(),
-    items: metrics.items,
-    mode,
-    tasks: metrics.tasks,
-    userId,
-    visibility: sharedProfile.visibility,
-  };
-};
+}
 export default defineEventHandler(async (event) => {
   setResponseHeader(event, 'Cache-Control', 'no-store, max-age=0');
-  const forwardedHeaders = buildSharedProfileRequestHeaders(event);
   const { userId, mode } = requireStreamerProfileParams(event);
-  const request: StreamerKappaRequest = { forwardedHeaders, mode, userId };
-  const sharedProfile = await loadSharedProfile(request);
-  const recordedProgress = normalizeSharedProgressData(sharedProfile.data);
+  const profile = await readProfile(event);
   try {
-    return await buildStreamerKappaResponse(sharedProfile, recordedProgress, request);
+    const { aliases, ...catalog } = await readKappaCatalog(event, mode);
+    const progress = projectTaskIdentityProgress(normalizeProgress(profile.data), aliases);
+    const metrics = computeStreamerKappaMetrics({
+      ...catalog,
+      gameEdition: typeof profile.gameEdition === 'number' ? profile.gameEdition : 1,
+      pmcFaction: progress.pmcFaction,
+      taskCompletions: progress.taskCompletions,
+      taskObjectives: progress.taskObjectives,
+    });
+    return {
+      displayName: progress.displayName,
+      generatedAt: Date.now(),
+      items: metrics.items,
+      mode,
+      tasks: metrics.tasks,
+      userId,
+      visibility: profile.visibility,
+    };
   } catch (error) {
-    throwMetricsError(error, mode, userId);
+    if (resolveStatusCode(error) === 503) throw error;
+    logger.error('Failed to compute streamer metrics', { error, mode, userId });
+    throw createError({ statusCode: 500, statusMessage: 'Failed to compute streamer metrics' });
   }
 });
