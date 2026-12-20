@@ -90,6 +90,52 @@ describe('Tracker map availability service', () => {
     expect(readNeutralCatalog).not.toHaveBeenCalled();
     expect(adminSupabaseFetch).not.toHaveBeenCalled();
   });
+  it.each([true, false])(
+    'uses authenticated preference %s without REST',
+    async (requireTraderLevels) => {
+      const body = JSON.stringify({ ...JSON.parse(input), requireTraderLevels });
+      const response = await call(body);
+      expect((await response.json()).activeTaskIds.includes('loyalty-gated')).toBe(
+        !requireTraderLevels
+      );
+      expect(response.headers.has('X-Availability-Release')).toBe(false);
+      expect(adminSupabaseFetch).not.toHaveBeenCalled();
+    }
+  );
+  it('checks only the current manifest identity after authentication', async () => {
+    const identity = '[42,"overlay",[]]';
+    const release = encodeURIComponent(identity);
+    const body = JSON.stringify({ mode: 'pvp', knownRelease: release });
+    expect((await call(body, 'Bearer invalid')).status).toBe(401);
+    expect(readCatalogBatch).not.toHaveBeenCalled();
+    const batch = {
+      manifest: { completedAt: 42, overlaySha: 'overlay', entries: {} },
+      identity,
+      size: 40,
+    };
+    vi.mocked(readCatalogBatch)
+      .mockResolvedValueOnce(batch)
+      .mockResolvedValueOnce({ ...batch, identity: 'changed' });
+    const response = await call(body);
+    expect(response.headers.get('cache-control')).toBe('private, no-store');
+    expect(await response.json()).toEqual({ unchanged: true, release });
+    expect(await (await call(body)).json()).toEqual({ unchanged: false, release: 'changed' });
+    expect(await (await call(body)).json()).toEqual({ unchanged: false, release: null });
+    expect(readCatalogBatch).toHaveBeenCalledTimes(3);
+    expect(readNeutralCatalog).not.toHaveBeenCalled();
+    expect(adminSupabaseFetch).not.toHaveBeenCalled();
+  });
+  it('rejects non-boolean preferences and mixed or invalid probes', async () => {
+    for (const body of [
+      { ...JSON.parse(input), requireTraderLevels: 'false' },
+      { ...JSON.parse(input), knownRelease: 'abc' },
+      { mode: 'pvp', knownRelease: null },
+      { mode: 'invalid', knownRelease: 'abc' },
+    ])
+      expect((await call(JSON.stringify(body))).status).toBe(400);
+    expect(readCatalogBatch).not.toHaveBeenCalled();
+    expect(adminSupabaseFetch).not.toHaveBeenCalled();
+  });
   it('uses saved preferences for the supplied user and returns the eligible IDs privately', async () => {
     const response = await call(input);
     expect(response.status).toBe(200);
@@ -152,6 +198,7 @@ describe('Tracker map availability service', () => {
     expect((await call(input)).status).toBe(200);
     vi.mocked(adminSupabaseFetch).mockResolvedValue([{ tasks_require_trader_levels: false }]);
     const second = await call(input);
+    expect(second.headers.get('X-Availability-Release')).toBe('101');
     expect((await second.json()).activeTaskIds).toContain('loyalty-gated');
     expect(adminSupabaseFetch).toHaveBeenCalledTimes(2);
     const unknown = JSON.stringify({ ...JSON.parse(input), gameEdition: 99 });
@@ -181,6 +228,10 @@ describe('Tracker map availability service', () => {
       const response = await call(JSON.stringify({ ...JSON.parse(input), mode }));
       expect(response.status).toBe(200);
       expect(response.headers.get('X-Catalog-Release')).toBe(String(release));
+      const scopes = vi.mocked(readCatalogBatch).mock.lastCall![1];
+      expect(response.headers.get('X-Availability-Release')).toBe(
+        encodeURIComponent(JSON.stringify([release, scopes]))
+      );
       expect(response.headers.get('Cache-Control')).toBe('private, no-store');
     }
     expect(readCatalogBatch).toHaveBeenCalledTimes(5);
