@@ -215,9 +215,9 @@ const createTeamEvaluator = (
   tasksById: Map<string, Task>,
   data: TaskAvailabilityTeamData,
   options: TaskEvaluationOptions,
-  rewardUnlocks: ReadonlyMap<string, string[]>
+  rewardUnlocks: ReadonlyMap<string, string[]>,
+  storyTraderGates = storylineTraderUnlocks(data.storyCatalog ?? [])
 ) => {
-  const storyTraderGates = storylineTraderUnlocks(data.storyCatalog ?? []);
   /** Configured unlock tasks plus any task whose finish reward unlocks this trader. */
   const unlockTaskIds = (task: Task, traderName: string) => [
     ...resolveTraderUnlockTaskIds(traderName, data.mode),
@@ -371,16 +371,30 @@ const createTeamEvaluator = (
   };
   return (taskId: string) => evaluate(taskId);
 };
+const taskIndexes = (tasks: Task[]) => ({
+  tasksById: new Map(tasks.map((task) => [task.id, task])),
+  rewardUnlocks: rewardTraderUnlockTasks(tasks),
+});
+export const prepareTaskEvaluation = (tasks: Task[], chapters: readonly StoryChapter[]) => ({
+  ...taskIndexes(tasks),
+  storyTraderGates: storylineTraderUnlocks(chapters),
+});
 export const buildTaskEvaluations = (
   tasks: Task[],
   teams: Map<string, TaskAvailabilityTeamData>,
-  options: TaskEvaluationOptions
+  options: TaskEvaluationOptions,
+  prepared?: ReturnType<typeof prepareTaskEvaluation>
 ): TaskEvaluationMap => {
   const evaluations: TaskEvaluationMap = Object.fromEntries(tasks.map((task) => [task.id, {}]));
-  const tasksById = new Map(tasks.map((task) => [task.id, task]));
-  const rewardUnlocks = rewardTraderUnlockTasks(tasks);
+  const { tasksById, rewardUnlocks } = prepared ?? taskIndexes(tasks);
   for (const [teamId, data] of teams) {
-    const evaluate = createTeamEvaluator(tasksById, data, options, rewardUnlocks);
+    const evaluate = createTeamEvaluator(
+      tasksById,
+      data,
+      options,
+      rewardUnlocks,
+      prepared?.storyTraderGates
+    );
     for (const task of tasks) evaluations[task.id]![teamId] = evaluate(task.id);
   }
   return evaluations;

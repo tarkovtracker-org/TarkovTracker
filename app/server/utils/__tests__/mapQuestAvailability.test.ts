@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mapAvailableQuestIds } from '@/server/utils/mapQuestAvailability';
+import { mapAvailableQuestIds, prepareAvailability } from '@/server/utils/mapQuestAvailability';
 import { TASK_ID_REGISTRY } from '@/utils/constants';
 import { sanitizeOwnedProgressData } from '@/utils/progressSanitizers';
 import { normalizeTraderRequirements } from '@/utils/tasks/requirements';
@@ -71,6 +71,56 @@ describe('Tracker map availability', () => {
       expect(mapAvailableQuestIds(saved, refCatalog, mode, 1, true)).toEqual(
         mode === 'pve' ? [] : ['ref-quest']
       );
+    }
+  );
+  it.each(['pvp', 'pve', 'seasonal'] as const)(
+    'matches fresh full-catalog results across saves and editions in %s',
+    (mode) => {
+      const edition = {
+        id: 'standard',
+        value: 1,
+        title: 'Standard',
+        defaultStashLevel: 1,
+        defaultCultistCircleLevel: 0,
+        traderRepBonus: {},
+        excludedTaskIds: ['starter'],
+      };
+      const full = {
+        ...catalog,
+        tasks: [
+          ...tasks,
+          { id: 'prestige', name: 'New Beginning', wikiLink: '/New_Beginning_(Prestige_2)' },
+          { id: 'intro', finishRewards: { traderUnlock: { id: 'vendor', name: 'Vendor' } } },
+          { id: 'vendor-task', trader: { id: 'vendor', name: 'Vendor' } },
+          {
+            id: 'branch',
+            failConditions: [{ id: 'edge', task: { id: 'complete' }, status: ['complete'] }],
+          },
+        ] as Task[],
+        editions: [edition, { ...edition, id: 'edge', value: 2, excludedTaskIds: [] }],
+      };
+      const prepared = prepareAvailability(full);
+      const first = progress(10, 1);
+      const second = progress(15, 3);
+      second.prestigeLevel = 1;
+      second.taskCompletions.intro = { complete: true };
+      const evaluate = (saved: typeof first, value: number) => {
+        const result = mapAvailableQuestIds(saved, full, mode, value, true, prepared);
+        expect(result).toEqual(
+          mapAvailableQuestIds(saved, structuredClone(full), mode, value, true)
+        );
+        return result;
+      };
+      expect(evaluate(first, 1)).toEqual(['accepted', 'intro']);
+      expect(evaluate(second, 2)).toEqual([
+        'starter',
+        'level-gated',
+        'loyalty-gated',
+        'accepted',
+        'prestige',
+        'vendor-task',
+      ]);
+      expect(evaluate(first, 1)).toEqual(['accepted', 'intro']);
     }
   );
   it('applies the synced trader-level preference without changing progress', () => {

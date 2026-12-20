@@ -1,6 +1,6 @@
-import { computeInvalidProgress } from '@tarkovtracker/progress-contracts/progressInvalidation';
+import { createProgressInvalidator } from '@tarkovtracker/progress-contracts/progressInvalidation';
 import { buildTaskFailureAlternatives } from '@tarkovtracker/progress-contracts/taskFailureEdges';
-import { buildTaskEvaluations } from '@/stores/taskAvailability';
+import { buildTaskEvaluations, prepareTaskEvaluation } from '@/stores/taskAvailability';
 import { getExcludedTaskIdsForEdition } from '@/utils/editionHelpers';
 import { buildPrestigeTaskMap } from '@/utils/prestige';
 import { effectiveStoryProgress } from '@/utils/storyline/objectives';
@@ -17,18 +17,34 @@ type AvailabilityCatalog = {
   prestige: PrestigeLevel[];
   storyChapters: StoryChapter[];
 };
+export function prepareAvailability(catalog: AvailabilityCatalog) {
+  const { tasks, editions, storyChapters } = catalog;
+  const prestigeTaskMap = buildPrestigeTaskMap(tasks, catalog.prestige);
+  const alternatives = buildTaskFailureAlternatives(tasks);
+  const invalidate = createProgressInvalidator(
+    tasks.map((task) => ({ ...task, alternatives: alternatives[task.id] }))
+  );
+  const excludedTaskIdsByEdition = new Map(
+    editions.map(({ value }) => [value, getExcludedTaskIdsForEdition(value, editions)])
+  );
+  return {
+    prestigeTaskMap,
+    invalidate,
+    excludedTaskIdsByEdition,
+    evaluation: prepareTaskEvaluation(tasks, storyChapters),
+  };
+}
 export function mapAvailableQuestIds(
   progress: UserProgressData,
   catalog: AvailabilityCatalog,
   mode: GameMode,
   gameEdition: number,
-  requireTraderLevels: boolean
+  requireTraderLevels: boolean,
+  prepared = prepareAvailability(catalog)
 ): string[] {
   const completions = progress.taskCompletions;
-  const prestigeTaskMap = buildPrestigeTaskMap(catalog.tasks, catalog.prestige);
-  const alternatives = buildTaskFailureAlternatives(catalog.tasks);
-  const { invalidTasks } = computeInvalidProgress({
-    tasks: catalog.tasks.map((task) => ({ ...task, alternatives: alternatives[task.id] })),
+  const { prestigeTaskMap, invalidate, excludedTaskIdsByEdition } = prepared;
+  const { invalidTasks } = invalidate({
     taskCompletions: completions,
     pmcFaction: progress.pmcFaction,
   });
@@ -50,7 +66,8 @@ export function mapAvailableQuestIds(
         },
       ],
     ]),
-    { requireTraderLevels, prestigeTaskMap }
+    { requireTraderLevels, prestigeTaskMap },
+    prepared.evaluation
   );
   const visibleTasks = filterTasksByTypeSettings(catalog.tasks, {
     showKappa: false,
@@ -58,7 +75,7 @@ export function mapAvailableQuestIds(
     showNonSpecial: false,
     userPrestigeLevel: progress.prestigeLevel,
     prestigeTaskMap,
-    excludedTaskIds: getExcludedTaskIdsForEdition(gameEdition, catalog.editions),
+    excludedTaskIds: excludedTaskIdsByEdition.get(gameEdition) ?? new Set<string>(),
   });
   return visibleTasks
     .filter(
