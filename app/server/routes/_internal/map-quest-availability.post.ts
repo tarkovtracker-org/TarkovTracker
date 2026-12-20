@@ -10,7 +10,7 @@ import {
   MAX_AVAILABILITY_REQUEST_BYTES,
   validMapAvailabilityToken,
 } from '@/server/utils/mapAvailabilityRequest';
-import { mapAvailableQuestIds } from '@/server/utils/mapQuestAvailability';
+import { mapAvailableQuestIds, prepareAvailability } from '@/server/utils/mapQuestAvailability';
 import { readCatalogBatch, readNeutralCatalog } from '@/server/utils/serveCatalog';
 import { API_GAME_MODES, GAME_MODE_VALUES, type GameMode } from '@/utils/constants';
 import { sanitizeOwnedProgressData } from '@/utils/progressSanitizers';
@@ -153,21 +153,41 @@ function assembleCatalog(
 }
 const datasets = ['tasks-core', 'tasks-objectives', 'tasks-rewards', 'editions', 'prestige'];
 type Catalog = Parameters<typeof mapAvailableQuestIds>[1];
-// One public snapshot per isolate. Never cache preferences, progress or evaluated IDs.
-let prepared: { identity: string; catalog: Catalog } | undefined;
-function rememberCatalog(
-  batch: Awaited<ReturnType<typeof readCatalogBatch>>,
-  parts: Awaited<ReturnType<typeof readParts>>,
-  catalog: Catalog
-) {
-  if (
-    batch &&
-    batch.size <= 8 * 1024 * 1024 &&
-    parts.core.release === String(batch.manifest.completedAt) &&
-    !parts.stale
-  ) {
-    prepared = { identity: batch.identity, catalog };
+// Charge the entire uncompressed source (including discarded rows) plus graph overhead.
+// This bounds retained cache weight, not transient allocations or exact V8 heap usage.
+const MAX_WEIGHT = 8 * 1024 * 1024;
+type PreparedAvailabilityEntry = {
+  identity: string;
+  weight: number;
+  catalog: Catalog;
+  indexes: ReturnType<typeof prepareAvailability>;
+  release: string;
+};
+const prepared = new Map<GameMode, PreparedAvailabilityEntry>();
+function rememberCatalog(mode: GameMode, entry: PreparedAvailabilityEntry) {
+  prepared.delete(mode);
+  if (entry.weight > MAX_WEIGHT) return;
+  prepared.set(mode, entry);
+  let total = Array.from(prepared.values()).reduce((sum, item) => sum + item.weight, 0);
+  for (const [key, item] of prepared) {
+    if (total <= MAX_WEIGHT) break;
+    prepared.delete(key);
+    total -= item.weight;
   }
+}
+function cachedCatalog(mode: GameMode, identity: string, gameEdition: number) {
+  const hit = prepared.get(mode);
+  if (hit?.identity !== identity) return;
+  if (!hit.indexes.excludedTaskIdsByEdition.has(gameEdition)) throw unavailable();
+  prepared.delete(mode);
+  prepared.set(mode, hit);
+  return hit;
+}
+function canRetain(
+  batch: Awaited<ReturnType<typeof readCatalogBatch>>,
+  parts: Awaited<ReturnType<typeof readParts>>
+): batch is NonNullable<typeof batch> {
+  return !!batch && !parts.stale && parts.core.release === String(batch.manifest.completedAt);
 }
 async function loadAvailabilityCatalog(event: H3Event, mode: GameMode, gameEdition: number) {
   const catalogMode = API_GAME_MODES[mode];
@@ -175,14 +195,20 @@ async function loadAvailabilityCatalog(event: H3Event, mode: GameMode, gameEditi
     event,
     datasets.map((name) => name + '/' + catalogMode)
   );
-  if (batch && prepared?.identity === batch.identity) {
-    if (!prepared.catalog.editions.some(({ value }) => value === gameEdition)) throw unavailable();
-    return prepared.catalog;
-  }
+  const hit = batch && cachedCatalog(mode, batch.identity, gameEdition);
+  if (hit) return hit;
   const parts = await readParts(event, catalogMode, batch?.manifest);
   const catalog = assembleCatalog(parts, gameEdition);
-  rememberCatalog(batch, parts, catalog);
-  return catalog;
+  const release = parts.core.release!;
+  const snapshot = { catalog, indexes: prepareAvailability(catalog), release };
+  if (canRetain(batch, parts)) {
+    rememberCatalog(mode, {
+      ...snapshot,
+      identity: batch.identity,
+      weight: batch.size + catalog.tasks.length * 1024,
+    });
+  }
+  return snapshot;
 }
 export default defineEventHandler(async (event) => {
   setHeader(event, 'Cache-Control', 'private, no-store');
@@ -190,11 +216,19 @@ export default defineEventHandler(async (event) => {
   if (!validMapAvailabilityToken(getHeader(event, 'authorization'), mapAvailabilityServiceToken))
     throw createError({ statusCode: 401, statusMessage: 'Unauthorized' });
   const { userId, mode, gameEdition, progress } = parseInput(await readAvailabilityBody(event));
-  const [catalog, requireTraderLevels] = await Promise.all([
+  const [{ catalog, indexes, release }, requireTraderLevels] = await Promise.all([
     loadAvailabilityCatalog(event, mode, gameEdition),
     loadTraderPreference(event, userId),
   ]);
+  setHeader(event, 'X-Catalog-Release', release);
   return {
-    activeTaskIds: mapAvailableQuestIds(progress, catalog, mode, gameEdition, requireTraderLevels),
+    activeTaskIds: mapAvailableQuestIds(
+      progress,
+      catalog,
+      mode,
+      gameEdition,
+      requireTraderLevels,
+      indexes
+    ),
   };
 });

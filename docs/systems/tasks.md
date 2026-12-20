@@ -397,7 +397,14 @@ Missing objective data asks the player to review the chapter. “Opens” counts
 tasks whose only remaining gate is the exact objective. The unfiltered personal Available
 empty state reuses this guidance. Known story blockers deep-link to their objective.
 
-Tracker’s internal endpoint returns eligible quest IDs as `activeTaskIds`.
+Tracker’s internal endpoint returns eligible quest IDs as `activeTaskIds` and identifies the
+snapshot actually evaluated in `X-Catalog-Release`. It rereads the KV manifest on every request.
+Each isolate keeps at most one public snapshot per mode in a shared least-recently-used cache.
+The 8 MiB admission budget charges the full uncompressed batch plus 1 KiB per task for indexes;
+this is an estimated retention weight, not a measurement of V8 heap usage. Oversized or stale
+snapshots are evaluated without admission. Prestige, failure edges, invalidation, trader unlocks
+and edition exclusions are indexed once per snapshot. Preferences, saves and evaluations stay
+request-local. Browser evaluations still derive indexes from the current mutable inputs.
 The personal progress API returns the unfiltered Available set for the token's
 game mode. Tracker's server evaluates the current catalog and saved progress, including the
 account's trader-level preference. The API marks eligible quests with `active: true`, including
