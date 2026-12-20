@@ -15,6 +15,7 @@ const viewerRequiresTraderLevels = ref(true);
 const admin = ref(false);
 const streaming = ref(false);
 const viewer = { loggedIn: false, id: null as string | null };
+const fetchVisibilityRows = vi.fn();
 const account = {
   billingSubscription: ref({ stripeSubscriptionId: '' }),
   hasHolidayBadge: ref(false),
@@ -215,7 +216,10 @@ mockNuxtImport('useNuxtApp', () => () => ({
       auth: {
         getSession: vi.fn().mockResolvedValue({ data: { session: null } }),
       },
-      from: () => ({ upsert: vi.fn() }),
+      from: () => ({
+        upsert: vi.fn(),
+        select: () => ({ eq: () => ({ in: fetchVisibilityRows }) }),
+      }),
     },
   },
 }));
@@ -772,9 +776,56 @@ describe('ProfileProgression storyline chapter toggle', () => {
       expect(wrapper.findComponent({ name: 'ProfileShareModal' }).props('canShareProfile')).toBe(
         profilePublic
       );
+      expect(wrapper.get('[data-testid="profile-access"]').text()).toBe(
+        profilePublic ? 'Public' : 'Private'
+      );
+      expect(wrapper.text()).not.toContain('Shared View');
+      expect(wrapper.text()).not.toContain('page.profile.customize_button');
       wrapper.unmount();
     }
   );
+  it('labels the confirmed visibility for the profile owner and keeps editing available', async () => {
+    viewer.loggedIn = true;
+    viewer.id = '11111111-1111-4111-8111-111111111111';
+    routeState.query = { mode: 'pve' };
+    fetchVisibilityRows.mockResolvedValueOnce({
+      data: [{ game_mode: 'pve', season_number: 0, profile_public: true }],
+      error: null,
+    });
+    const wrapper = await createWrapper();
+    await flushPromises();
+    expect(wrapper.get('[data-testid="profile-access"]').text()).toBe('Public');
+    expect(wrapper.text()).toContain('page.profile.customize_button');
+    expect(wrapper.text()).toContain('Copy profile link');
+    await wrapper.get('[data-profile-mode="pvp"]').trigger('click');
+    expect(wrapper.get('[data-testid="profile-access"]').text()).toBe('Private');
+    expect(wrapper.text()).toContain('Account Settings');
+    expect(wrapper.text()).not.toContain('Copy profile link');
+    wrapper.unmount();
+  });
+  it('labels a visitor view Public and does not offer customization', async () => {
+    routeState.params = { handle: 'rat_one', mode: 'pve' };
+    sharedProfileFetch.mockResolvedValueOnce({
+      data: createProgressData({ displayName: 'Rat One' }),
+      mode: 'pve',
+      visibility: 'public',
+    });
+    const wrapper = await createWrapper();
+    await flushPromises();
+    expect(wrapper.get('[data-testid="profile-access"]').text()).toBe('Public');
+    expect(wrapper.text()).toContain('Copy profile link');
+    expect(wrapper.text()).not.toContain('page.profile.customize_button');
+    wrapper.unmount();
+  });
+  it('does not guess access for a profile that failed to load', async () => {
+    routeState.params = { handle: 'rat_one', mode: 'pve' };
+    sharedProfileFetch.mockRejectedValueOnce({ statusCode: 404 });
+    const wrapper = await createWrapper();
+    await flushPromises();
+    expect(wrapper.find('[data-testid="profile-access"]').exists()).toBe(false);
+    expect(wrapper.text()).not.toContain('Copy profile link');
+    wrapper.unmount();
+  });
   it('retries an explicit handle mode after a temporary failure', async () => {
     routeState.params = { handle: 'rat_one', mode: 'pve' };
     vi.stubGlobal('$fetch', sharedProfileFetch);
@@ -873,6 +924,8 @@ describe('ProfileProgression storyline chapter toggle', () => {
     account.isActiveSubscriber.value = false;
     account.hasHolidayBadge.value = false;
     vi.clearAllMocks();
+    fetchVisibilityRows.mockReset();
+    fetchVisibilityRows.mockResolvedValue({ data: [], error: null });
     setActivePinia(createPinia());
     profileMetadataTasks.value = [];
     profileHideoutStations.value = [];

@@ -24,13 +24,10 @@
         :pve-toggle-class="pveToggleClass"
         :seasonal-toggle-class="seasonalToggleClass"
         :can-select-mode="canSelectProfileMode"
-        :is-viewing-shared-profile="isViewingSharedProfile"
         :can-customize="!isViewingSharedProfile"
         :can-share="canRenderProfileContent && (canShareProfile || !isViewingSharedProfile)"
         :can-share-profile="canShareProfile"
-        :share-url="shareUrl"
-        :share-is-private="shareIsPrivate"
-        :visibility-label="shareAccessLabel"
+        :profile-access="profileAccess"
         :tarkov-dev-profile-url="tarkovDevProfileUrl"
         :customization="activeCustomization"
         :summary-line="operatorSummaryLine"
@@ -341,6 +338,7 @@
     buildPrestigeTaskMap(profileTasks.value, profilePrestige.value)
   );
   const profileVisibility = reactive(createProfileVisibility());
+  const visibilityLoadedFor = ref<string | null>(null);
   let profileVisibilityLoadId = 0;
   const currentProfileUserId = () => ($supabase.user.loggedIn ? $supabase.user.id : null);
   const applyLoadedProfileVisibility = (
@@ -353,9 +351,11 @@
       return;
     }
     Object.assign(profileVisibility, result.visibility);
+    visibilityLoadedFor.value = userId;
   };
   const loadProfileVisibility = async () => {
     const requestId = ++profileVisibilityLoadId;
+    visibilityLoadedFor.value = null;
     Object.assign(profileVisibility, createProfileVisibility());
     const userId = currentProfileUserId();
     if (!userId) return;
@@ -1262,17 +1262,17 @@
     return !profileVisibility[selectedMode.value];
   });
   const canShareProfile = computed(() => canRenderProfileContent.value && !shareIsPrivate.value);
-  const shareAccessLabel = computed(() => {
+  const profileAccess = computed(() => {
     if (isViewingSharedProfile.value) {
-      return t('page.profile.shared_mode_notice', 'Viewing shared progression for this mode.');
+      return canRenderProfileContent.value
+        ? sharedProfilePublic.value
+          ? 'public'
+          : 'private'
+        : null;
     }
-    if (!shareIsPrivate.value) {
-      return t(
-        'page.profile.share_public_enabled',
-        'This mode is public. Anyone with the link can view it.'
-      );
-    }
-    return t('page.profile.share_private_enabled', 'This mode is private.');
+    if (!visibilityLoadedFor.value || visibilityLoadedFor.value !== currentProfileUserId())
+      return null;
+    return shareIsPrivate.value ? 'private' : 'public';
   });
   const shareSnapshot = computed(() => {
     const lines = [

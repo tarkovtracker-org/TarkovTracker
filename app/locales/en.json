@@ -2467,7 +2467,6 @@
     },
     "profile": {
       "shared_player": "Shared Player",
-      "shared_view": "Shared View",
       "badge_supporter": "Supporter",
       "badge_christmas_2026": "Christmas 2026 Supporter",
       "badge_christmas_founder_2026": "Christmas 2026 · Founder",
@@ -2477,7 +2476,6 @@
       "shared_not_found": "Shared profile not found.",
       "shared_unavailable": "Shared profile is unavailable right now.",
       "shared_load_failed": "Failed to load shared profile.",
-      "shared_mode_notice": "Viewing shared progression for this mode.",
       "share_private_intro": "This mode is private. Enable sharing in ",
       "account_settings_link": "Account Settings",
       "share_private_outro": " to make this link public.",
@@ -2493,7 +2491,6 @@
       "prestige_label": "Prestige",
       "customize_button": "Customize",
       "share_button": "Share",
-      "visibility_private_short": "Private · Enable in",
       "preview_banner_title": "Preview Test Account Available",
       "preview_banner_description": "Try the showcase, customization, and card export with sample progress saved only in this browser.",
       "preview_banner_cta": "Load Test Account",

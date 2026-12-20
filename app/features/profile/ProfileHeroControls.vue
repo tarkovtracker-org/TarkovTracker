@@ -41,31 +41,33 @@
         {{ t('page.profile.share_button') }}
       </UButton>
     </div>
-    <div class="text-surface-400 flex max-w-full items-center gap-1.5 text-[11px]">
+    <div
+      v-if="profileAccess"
+      class="text-surface-400 flex max-w-full flex-wrap items-center gap-x-2 gap-y-1 text-[11px] lg:justify-end"
+    >
+      <span
+        :title="accessDescription"
+        class="text-surface-300 inline-flex items-center gap-1.5 font-medium"
+        data-testid="profile-access"
+      >
+        <UIcon :name="statusIcon" class="size-3.5 shrink-0" aria-hidden="true" />
+        {{ accessLabel }}
+      </span>
       <button
         v-if="canShareProfile"
         type="button"
-        class="hover:text-surface-200 inline-flex max-w-full items-center gap-1.5 transition-colors"
-        :title="t('page.profile.copy_profile_link')"
+        class="hover:text-surface-200 focus-visible:ring-primary-500 rounded-sm underline underline-offset-2 focus:outline-hidden focus-visible:ring-2"
         @click="emit('copyLink')"
       >
-        <UIcon name="i-lucide-globe" class="h-3.5 w-3.5 shrink-0" />
-        <span class="truncate font-mono">{{ shareUrl }}</span>
+        {{ t('page.profile.copy_profile_link', 'Copy profile link') }}
       </button>
-      <template v-else-if="showPrivateSettingsLink">
-        <UIcon name="i-lucide-lock" class="h-3.5 w-3.5 shrink-0" />
-        <span>{{ t('page.profile.visibility_private_short') }}</span>
-        <NuxtLink
-          to="/settings#account"
-          class="text-primary-300 hover:text-primary-200 light:text-primary-700 underline underline-offset-2"
-        >
-          {{ t('page.profile.account_settings_link', 'Account Settings') }}
-        </NuxtLink>
-      </template>
-      <template v-else>
-        <UIcon :name="statusIcon" class="h-3.5 w-3.5 shrink-0" />
-        <span>{{ visibilityLabel }}</span>
-      </template>
+      <NuxtLink
+        v-else-if="canCustomize"
+        to="/settings#account"
+        class="text-primary-300 hover:text-primary-200 light:text-primary-700 underline underline-offset-2"
+      >
+        {{ t('page.profile.account_settings_link', 'Account Settings') }}
+      </NuxtLink>
     </div>
   </div>
 </template>
@@ -81,10 +83,7 @@
     canCustomize: boolean;
     canShare: boolean;
     canShareProfile: boolean;
-    shareUrl: string;
-    shareIsPrivate: boolean;
-    isViewingSharedProfile: boolean;
-    visibilityLabel: string;
+    profileAccess: 'public' | 'private' | null;
   }>();
   const emit = defineEmits<{
     selectMode: [mode: GameMode];
@@ -93,10 +92,21 @@
     copyLink: [];
   }>();
   const { t } = useI18n({ useScope: 'global' });
-  const showPrivateSettingsLink = computed(
-    () => props.shareIsPrivate && !props.isViewingSharedProfile
+  const isPublic = computed(() => props.profileAccess === 'public');
+  const statusIcon = computed(() => (isPublic.value ? 'i-lucide-globe' : 'i-lucide-lock'));
+  const accessLabel = computed(() =>
+    isPublic.value
+      ? t('settings.profile_sharing.public', 'Public')
+      : t('settings.profile_sharing.private', 'Private')
   );
-  const statusIcon = computed(() => (props.shareIsPrivate ? 'i-lucide-lock' : 'i-lucide-globe'));
+  const accessDescription = computed(() =>
+    isPublic.value
+      ? t(
+          'page.profile.share_public_enabled',
+          'This mode is public. Anyone with the link can view it.'
+        )
+      : t('page.profile.share_private_enabled', 'This mode is private.')
+  );
   const modeOptions = computed(() => [
     {
       mode: GAME_MODES.PVP,

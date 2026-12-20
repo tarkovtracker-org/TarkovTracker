@@ -87,9 +87,6 @@
                 {{ t('common.game_edition', 'Game Edition') }}: {{ editionLabel }}
               </span>
             </UBadge>
-            <UBadge v-if="isViewingSharedProfile" color="info" variant="soft" size="sm">
-              {{ t('page.profile.shared_view', 'Shared View') }}
-            </UBadge>
           </div>
           <p class="font-ui text-surface-300 max-w-2xl text-sm leading-relaxed">{{ bioText }}</p>
           <div v-if="showMetaLinks" class="flex flex-wrap items-center gap-1.5">
@@ -126,10 +123,7 @@
         :can-customize="canCustomize"
         :can-share="canShare"
         :can-share-profile="canShareProfile"
-        :share-url="shareUrl"
-        :share-is-private="shareIsPrivate"
-        :is-viewing-shared-profile="isViewingSharedProfile"
-        :visibility-label="visibilityLabel"
+        :profile-access="profileAccess"
         @select-mode="emit('selectMode', $event)"
         @open-customize="emit('openCustomize')"
         @open-share="emit('openShare')"
@@ -168,13 +162,10 @@
     pveToggleClass: string;
     seasonalToggleClass: string;
     canSelectMode: (mode: GameMode) => boolean;
-    isViewingSharedProfile: boolean;
     canCustomize: boolean;
     canShare: boolean;
     canShareProfile: boolean;
-    shareUrl: string;
-    shareIsPrivate: boolean;
-    visibilityLabel: string;
+    profileAccess: 'public' | 'private' | null;
     tarkovDevProfileUrl?: string;
     customization: ProfileCustomization;
     summaryLine: string;
