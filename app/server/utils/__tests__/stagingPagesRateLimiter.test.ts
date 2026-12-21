@@ -4,7 +4,6 @@ import {
   createSharedCacheHandle,
   getRateLimiterBinding,
 } from '@/server/utils/sharedEdgeStore';
-
 const app = 'https://preview-pr-999.tarkovtrackernuxt.pages.dev';
 const db = 'https://abcdefghijklmnopqrst.supabase.co';
 const reset = '2026-12-21T09:00:00Z';
@@ -22,12 +21,10 @@ const options = {
   PAGES_QUOTA_STAGE_HMAC_HEX: '01'.repeat(32),
 };
 const event = (env: Record<string, unknown>) => ({ context: { cloudflare: { env } } });
-
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.clearAllMocks();
 });
-
 describe('Pages staging quota selection', () => {
   it('keeps the production Durable Object as authority even if staging secrets exist', () => {
     expect(getRateLimiterBinding(event({ API_GATEWAY_LIMITER: durable }))).toBe(durable);
@@ -38,7 +35,6 @@ describe('Pages staging quota selection', () => {
       durable
     );
   });
-
   it('fails explicit preview opt-in rather than silently falling back to a live binding', () => {
     expect(() =>
       getRateLimiterBinding(
@@ -67,7 +63,6 @@ describe('Pages staging quota selection', () => {
     ).toThrow('Pages quota preview configuration is invalid');
     expect(stub.fetch).not.toHaveBeenCalled();
   });
-
   it.each([
     ['shared-profile-rate', 'shared-profile:requester:fixture:some-profile:pvp', 120, 60_000],
     ['team-members-rate', 'team-members:user:fixture-team:fixture-user', 120, 60_000],
@@ -109,7 +104,6 @@ describe('Pages staging quota selection', () => {
       expect(stub.fetch).not.toHaveBeenCalled();
     }
   );
-
   it('never consumes against the live counter after a potentially committed staging RPC', async () => {
     const transport = vi.fn<typeof fetch>().mockRejectedValue(new Error('connection lost'));
     vi.stubGlobal('fetch', transport);

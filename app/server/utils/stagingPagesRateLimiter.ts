@@ -1,6 +1,5 @@
 import { createPostgrestRateLimiter } from '@/server/utils/postgresRateLimitBackend';
 import type { SharedRateLimitNamespace } from '@/server/utils/sharedEdgeStore';
-
 type RuntimeBindings = Record<string, unknown>;
 const PRODUCTION_APP_ORIGIN = 'https://tarkovtracker.org';
 const PRODUCTION_DB_HOST = 'knptqelvsodccnoehmbj.supabase.co';
@@ -9,7 +8,6 @@ const PROJECT_ORIGIN = /^https:\/\/[a-z0-9]{20}\.supabase\.co$/;
 const HMAC_KEY = /^[a-f0-9]{64}$/;
 const TOKEN = /^[A-Za-z0-9._-]+$/;
 const nonEmpty = (value: unknown): value is string => typeof value === 'string' && value.length > 0;
-
 function readStagingOrigin(env: RuntimeBindings): URL | null {
   const app = env.PAGES_QUOTA_STAGE_APP_ORIGIN;
   const database = env.PAGES_QUOTA_STAGE_DB_ORIGIN;
@@ -19,7 +17,6 @@ function readStagingOrigin(env: RuntimeBindings): URL | null {
   const url = new URL(database);
   return url.hostname === PRODUCTION_DB_HOST ? null : url;
 }
-
 function readStagingCredentials(env: RuntimeBindings) {
   const token = env.PAGES_QUOTA_STAGE_ROLE_TOKEN;
   const apiKey = env.PAGES_QUOTA_STAGE_API_KEY;
@@ -29,7 +26,6 @@ function readStagingCredentials(env: RuntimeBindings) {
   const bytes = Uint8Array.from(hmacKey.match(/../g) ?? [], (part) => Number.parseInt(part, 16));
   return { token, apiKey, bytes };
 }
-
 export function resolveStagingPagesRateLimiter(
   env: RuntimeBindings
 ): SharedRateLimitNamespace | null {

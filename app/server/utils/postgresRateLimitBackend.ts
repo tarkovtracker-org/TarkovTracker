@@ -1,5 +1,4 @@
 import type { SharedRateLimitNamespace } from '@/server/utils/sharedEdgeStore';
-
 type RateLimitTransportOptions = {
   rpcUrl: URL;
   headers: Headers;
@@ -8,7 +7,6 @@ type RateLimitTransportOptions = {
 };
 type LimitInput = { limit: number; windowSec: number };
 type RpcVerdict = { allowed: boolean; remaining: number; reset_at: string };
-
 const scopes = new Set([
   'progress-diagnostics-rate',
   'shared-profile-rate',
@@ -61,7 +59,6 @@ const parseKey = (id: unknown): { scope: string; subject: string } | null => {
   const subject = id.slice(separator + 1);
   return scopes.has(scope) && subject.length > 0 ? { scope, subject } : null;
 };
-
 export function createPostgrestRateLimiter(
   options: RateLimitTransportOptions
 ): SharedRateLimitNamespace {
