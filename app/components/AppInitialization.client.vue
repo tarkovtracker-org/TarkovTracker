@@ -1,5 +1,5 @@
 <template>
-  <span hidden></span>
+  <span hidden :data-progress-ready="progressReady"></span>
 </template>
 <script setup lang="ts">
   import { useAppInitialization } from '@/composables/useAppInitialization';

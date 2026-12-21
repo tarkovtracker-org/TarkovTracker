@@ -1,10 +1,22 @@
 import { describe, expect, it, vi } from 'vitest';
+import { useDashboardUpNext, useTraderNextStep } from '@/composables/useDashboardUpNext';
 import { buildTaskEvaluations } from '@/utils/tasks/availability';
 import type { StoryChapter, Task, Trader } from '@/types/tarkov';
 vi.mock('vue-i18n', async (importOriginal) => ({
   ...(await importOriginal<typeof import('vue-i18n')>()),
   useI18n: () => ({ t: (key: string) => key }),
 }));
+// Keep one module graph. Each scenario supplies all four stores together.
+const stores = vi.hoisted(() => ({
+  metadata: vi.fn(),
+  preferences: vi.fn(),
+  progress: vi.fn(),
+  tarkov: vi.fn(),
+}));
+vi.mock('@/stores/useMetadata', () => ({ useMetadataStore: stores.metadata }));
+vi.mock('@/stores/usePreferences', () => ({ usePreferencesStore: stores.preferences }));
+vi.mock('@/stores/useProgress', () => ({ useProgressStore: stores.progress }));
+vi.mock('@/stores/useTarkov', () => ({ useTarkovStore: stores.tarkov }));
 const createPreferencesStore = (
   overrides: {
     getHideNonKappaTasks?: boolean;
@@ -72,7 +84,7 @@ interface SetupOptions {
   traders?: Trader[];
   storyChapters?: StoryChapter[];
 }
-const setup = async (options: SetupOptions = {}) => {
+const setup = (options: SetupOptions = {}) => {
   const tasks = options.tasks ?? [];
   const traders = options.traders ?? [];
   const progressStore = options.progressStore ?? createProgressStore();
@@ -124,27 +136,16 @@ const setup = async (options: SetupOptions = {}) => {
       { self: byTeam.self?.available === true },
     ])
   );
-  vi.resetModules();
-  vi.doMock('@/stores/useMetadata', () => ({
-    useMetadataStore: () => metadataStore,
-  }));
-  vi.doMock('@/stores/usePreferences', () => ({
-    usePreferencesStore: () => preferencesStore,
-  }));
-  vi.doMock('@/stores/useProgress', () => ({
-    useProgressStore: () => ({ ...progressStore, taskEvaluations, unlockedTasks }),
-  }));
-  vi.doMock('@/stores/useTarkov', () => ({
-    useTarkovStore: () => tarkovStore,
-  }));
-  const { useDashboardUpNext, useTraderNextStep } =
-    await import('@/composables/useDashboardUpNext');
+  stores.metadata.mockReturnValue(metadataStore);
+  stores.preferences.mockReturnValue(preferencesStore);
+  stores.progress.mockReturnValue({ ...progressStore, taskEvaluations, unlockedTasks });
+  stores.tarkov.mockReturnValue(tarkovStore);
   return { ...useDashboardUpNext(), traderStep: (id: string) => useTraderNextStep(() => id).value };
 };
 const flags = (ids: string[], value = false) =>
   Object.fromEntries(ids.map((id) => [id, { self: value }]));
 describe('useDashboardUpNext', () => {
-  it('explains Tour for a level 26 Therapist player even with quests available elsewhere', async () => {
+  it('explains Tour for a level 26 Therapist player even with quests available elsewhere', () => {
     const trader = { id: 'therapist', name: 'Therapist' };
     const tasks: Task[] = [
       { id: 'done', trader },
@@ -207,7 +208,7 @@ describe('useDashboardUpNext', () => {
       storyChapters,
       progressStore: createProgressStore({ getLevel: () => 26 }),
     };
-    const view = await setup({
+    const view = setup({
       ...options,
       tarkovStore: createTarkovStore({ completedTasks: new Set(['done']) }),
     });
@@ -216,7 +217,7 @@ describe('useDashboardUpNext', () => {
       storylineTarget: { chapter: 'tour', objective: 'talk' },
     });
     expect(view.traderStep('ragman')).toBeUndefined();
-    const available = await setup(options);
+    const available = setup(options);
     expect(available.traderStep('therapist')).toMatchObject({
       state: 'story',
       step: {
@@ -224,13 +225,13 @@ describe('useDashboardUpNext', () => {
         storylineTarget: { chapter: 'tour', objective: 'talk' },
       },
     });
-    const onlyUnstartedChapterBlocksTasks = await setup({
+    const onlyUnstartedChapterBlocksTasks = setup({
       ...options,
       tasks: tasks.filter((task) => !['supply', 'another'].includes(task.id)),
     });
     expect(onlyUnstartedChapterBlocksTasks.traderStep('therapist')).toBeUndefined();
   });
-  it('distinguishes hidden work from completion and ignores ineligible branches', async () => {
+  it('distinguishes hidden work from completion and ignores ineligible branches', () => {
     const trader = { id: 'keeper', name: 'Lightkeeper' };
     const tasks: Task[] = [
       { id: 'done', trader },
@@ -238,18 +239,18 @@ describe('useDashboardUpNext', () => {
     ];
     const tarkovStore = createTarkovStore({ completedTasks: new Set(['done']) });
     const preferencesStore = createPreferencesStore({ getShowNonSpecialTasks: false });
-    const filtered = await setup({ tasks, tarkovStore, preferencesStore });
+    const filtered = setup({ tasks, tarkovStore, preferencesStore });
     expect(filtered.traderStep('keeper')).toMatchObject({ state: 'filtered' });
-    const finished = await setup({ tasks, tarkovStore, excludedTaskIds: ['extra'] });
+    const finished = setup({ tasks, tarkovStore, excludedTaskIds: ['extra'] });
     expect(finished.traderStep('keeper')).toMatchObject({ state: 'complete' });
     expect(finished.traderStep('missing')).toBeUndefined();
-    const failed = await setup({
+    const failed = setup({
       tasks,
       tarkovStore: createTarkovStore({ failedTasks: new Set(['extra', 'done']) }),
     });
     expect(failed.traderStep('keeper')).toBeUndefined();
   });
-  it('connects a canonical trader story blocker to its catalog objective', async () => {
+  it('connects a canonical trader story blocker to its catalog objective', () => {
     const storyChapters: StoryChapter[] = [
       {
         id: 'tour',
@@ -269,7 +270,7 @@ describe('useDashboardUpNext', () => {
         },
       },
     ];
-    const upNext = await setup({
+    const upNext = setup({
       storyChapters,
       tasks: [{ id: 'task', name: 'Task', trader: { id: 'skier', name: 'Skier' } }],
     });
@@ -284,7 +285,7 @@ describe('useDashboardUpNext', () => {
       storylineTarget: { chapter: 'tour', objective: 'unlock' },
     });
   });
-  it('ranks by follow-ups that completing the task actually opens', async () => {
+  it('ranks by follow-ups that completing the task actually opens', () => {
     const tasks: Task[] = [
       {
         id: 'task-impact',
@@ -327,7 +328,7 @@ describe('useDashboardUpNext', () => {
       tasksFailed: flags(ids),
     });
     const tarkovStore = createTarkovStore({ completedObjectives: new Set(['close-1']) });
-    const upNext = await setup({ progressStore, tasks, tarkovStore });
+    const upNext = setup({ progressStore, tasks, tarkovStore });
     expect(upNext.state.value).toBe('actionable');
     expect(upNext.items.value.map((item) => item.taskId)).toEqual(['task-impact', 'task-close']);
     expect(upNext.items.value[0]).toMatchObject({ reason: 'opens', opens: 2 });
@@ -337,7 +338,7 @@ describe('useDashboardUpNext', () => {
     { gate: 'edition', excludedTaskIds: ['child'], prestigeTaskMap: new Map<string, number>() },
     { gate: 'prestige', excludedTaskIds: [], prestigeTaskMap: new Map([['child', 1]]) },
     { gate: 'faction', excludedTaskIds: [], prestigeTaskMap: new Map<string, number>() },
-  ])('excludes $gate-ineligible follow-ups from counts and ranking', async (options) => {
+  ])('excludes $gate-ineligible follow-ups from counts and ranking', (options) => {
     const tasks: Task[] = [
       { id: 'parent', name: 'Parent', children: ['child'], kappaRequired: true },
       {
@@ -347,7 +348,7 @@ describe('useDashboardUpNext', () => {
         taskRequirements: [{ task: { id: 'parent' } }],
       },
     ];
-    const excluded = await setup({ ...options, tasks });
+    const excluded = setup({ ...options, tasks });
     expect(excluded.items.value).toHaveLength(1);
     expect(excluded.items.value[0]).toMatchObject({
       taskId: 'parent',
@@ -355,7 +356,7 @@ describe('useDashboardUpNext', () => {
       reason: 'kappa',
       score: 94,
     });
-    const eligible = await setup({ tasks: tasks.map((task) => ({ ...task, factionName: 'Any' })) });
+    const eligible = setup({ tasks: tasks.map((task) => ({ ...task, factionName: 'Any' })) });
     expect(eligible.items.value[0]).toMatchObject({
       taskId: 'parent',
       opens: 1,
@@ -363,7 +364,7 @@ describe('useDashboardUpNext', () => {
       score: 214,
     });
   });
-  it('counts eligible follow-ups even when dashboard preferences hide them', async () => {
+  it('counts eligible follow-ups even when dashboard preferences hide them', () => {
     const tasks: Task[] = [
       { id: 'parent', name: 'Parent', children: ['child'], lightkeeperRequired: true },
       { id: 'child', name: 'Child', taskRequirements: [{ task: { id: 'parent' } }] },
@@ -372,10 +373,10 @@ describe('useDashboardUpNext', () => {
       getHideNonKappaTasks: true,
       getShowNonSpecialTasks: false,
     });
-    const upNext = await setup({ tasks, preferencesStore });
+    const upNext = setup({ tasks, preferencesStore });
     expect(upNext.items.value[0]).toMatchObject({ taskId: 'parent', opens: 1, reason: 'opens' });
   });
-  it('flags reward-based trader unlock tasks while the trader is still locked', async () => {
+  it('flags reward-based trader unlock tasks while the trader is still locked', () => {
     const tasks: Task[] = [
       {
         id: 'task-reward',
@@ -397,14 +398,14 @@ describe('useDashboardUpNext', () => {
       tasksCompletions: flags(['task-reward', 'task-plain']),
       tasksFailed: flags(['task-reward', 'task-plain']),
     });
-    const upNext = await setup({ progressStore, tasks, traders });
+    const upNext = setup({ progressStore, tasks, traders });
     expect(upNext.items.value[0]).toMatchObject({
       taskId: 'task-reward',
       reason: 'unlock-trader',
       traderName: 'Jaeger',
     });
   });
-  it('reports the filtered state when filters hide every available task', async () => {
+  it('reports the filtered state when filters hide every available task', () => {
     const tasks: Task[] = [
       {
         id: 'task-kappa',
@@ -422,12 +423,12 @@ describe('useDashboardUpNext', () => {
       getHideNonKappaTasks: true,
       getShowNonSpecialTasks: false,
     });
-    const upNext = await setup({ preferencesStore, progressStore, tasks });
+    const upNext = setup({ preferencesStore, progressStore, tasks });
     expect(upNext.state.value).toBe('filtered');
     expect(upNext.hiddenAvailableCount.value).toBe(1);
     expect(upNext.items.value).toEqual([]);
   });
-  it('does not count edition-excluded tasks as hidden by filters', async () => {
+  it('does not count edition-excluded tasks as hidden by filters', () => {
     const tasks: Task[] = ['task-kappa', 'task-edition'].map((id) => ({
       id,
       name: id,
@@ -444,7 +445,7 @@ describe('useDashboardUpNext', () => {
       getHideNonKappaTasks: true,
       getShowNonSpecialTasks: false,
     });
-    const upNext = await setup({
+    const upNext = setup({
       excludedTaskIds: ['task-edition'],
       preferencesStore,
       progressStore,
@@ -452,7 +453,7 @@ describe('useDashboardUpNext', () => {
     });
     expect(upNext.hiddenAvailableCount.value).toBe(1);
   });
-  it('applies the required-keys filter once objectives are hydrated', async () => {
+  it('applies the required-keys filter once objectives are hydrated', () => {
     const tasks: Task[] = [
       {
         id: 'task-keys',
@@ -472,9 +473,9 @@ describe('useDashboardUpNext', () => {
     const preferencesStore = createPreferencesStore({ getOnlyTasksWithRequiredKeys: true });
     const progress = () =>
       createProgressStore({ tasksCompletions: flags(ids), tasksFailed: flags(ids) });
-    const hydrated = await setup({ preferencesStore, progressStore: progress(), tasks });
+    const hydrated = setup({ preferencesStore, progressStore: progress(), tasks });
     expect(hydrated.items.value.map((item) => item.taskId)).toEqual(['task-keys']);
-    const loading = await setup({
+    const loading = setup({
       objectivesHydrated: false,
       preferencesStore,
       progressStore: progress(),
@@ -482,7 +483,7 @@ describe('useDashboardUpNext', () => {
     });
     expect(loading.items.value).toHaveLength(2);
   });
-  it('reports zero remaining when all counted objectives are complete but hand-in is still pending', async () => {
+  it('reports zero remaining when all counted objectives are complete but hand-in is still pending', () => {
     const tasks: Task[] = [
       {
         id: 'task-hand-in',
@@ -496,14 +497,14 @@ describe('useDashboardUpNext', () => {
       tasksFailed: flags(['task-hand-in']),
     });
     const tarkovStore = createTarkovStore({ completedObjectives: new Set(['hand-in-1']) });
-    const upNext = await setup({ progressStore, tasks, tarkovStore });
+    const upNext = setup({ progressStore, tasks, tarkovStore });
     expect(upNext.state.value).toBe('actionable');
     expect(upNext.items.value[0]).toMatchObject({
       reason: 'almost-done',
       progress: { completed: 1, remaining: 0, total: 1 },
     });
   });
-  it('lists single-gate locked tasks when nothing is available', async () => {
+  it('lists single-gate locked tasks when nothing is available', () => {
     const tasks: Task[] = [
       {
         id: 'task-level',
@@ -526,7 +527,7 @@ describe('useDashboardUpNext', () => {
       tasksCompletions: flags(['task-level', 'task-double']),
       tasksFailed: flags(['task-level', 'task-double']),
     });
-    const upNext = await setup({ progressStore, tasks });
+    const upNext = setup({ progressStore, tasks });
     expect(upNext.state.value).toBe('blocked');
     expect(upNext.items.value).toHaveLength(1);
     expect(upNext.items.value[0]).toMatchObject({
@@ -535,7 +536,7 @@ describe('useDashboardUpNext', () => {
       blocker: { type: 'player_level', required: 15 },
     });
   });
-  it('returns a complete state when every visible task is done', async () => {
+  it('returns a complete state when every visible task is done', () => {
     const tasks: Task[] = [
       {
         id: 'task-done',
@@ -552,11 +553,11 @@ describe('useDashboardUpNext', () => {
       completedObjectives: new Set(['done-1']),
       completedTasks: new Set(['task-done']),
     });
-    const upNext = await setup({ progressStore, tasks, tarkovStore });
+    const upNext = setup({ progressStore, tasks, tarkovStore });
     expect(upNext.state.value).toBe('complete');
     expect(upNext.items.value).toEqual([]);
   });
-  it('does not report complete when the visible branch only contains failed tasks', async () => {
+  it('does not report complete when the visible branch only contains failed tasks', () => {
     const tasks: Task[] = [
       {
         id: 'task-failed',
@@ -570,7 +571,7 @@ describe('useDashboardUpNext', () => {
       tasksFailed: flags(['task-failed'], true),
     });
     const tarkovStore = createTarkovStore({ failedTasks: new Set(['task-failed']) });
-    const upNext = await setup({ progressStore, tasks, tarkovStore });
+    const upNext = setup({ progressStore, tasks, tarkovStore });
     expect(upNext.state.value).toBe('empty');
     expect(upNext.items.value).toEqual([]);
   });

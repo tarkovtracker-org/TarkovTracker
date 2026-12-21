@@ -250,9 +250,9 @@ const createWrapper = async (renderOverview = false) => {
         ProfileOverviewTab: renderOverview
           ? false
           : {
-              props: ['kappaProjection', 'days'],
+              props: ['kappaProjection', 'days', 'recentCompletedTasks'],
               template:
-                '<div data-testid="overview-tab" :data-state="kappaProjection.state" :data-last-day="days.at(-1).date" />',
+                '<div data-testid="overview-tab" :data-state="kappaProjection.state" :data-recent="recentCompletedTasks" :data-last-day="days.at(-1).date" />',
             },
         ProfileTasksTab: {
           name: 'ProfileTasksTab',
@@ -302,6 +302,44 @@ const expectNoStoryStoreWrites = () => {
   expect(setStoryObjectiveUncompleteMock).not.toHaveBeenCalled();
 };
 describe('ProfileProgression storyline chapter toggle', () => {
+  it('updates the rolling week on edits, midnight and resume', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+    vi.setSystemTime(new Date(2026, 11, 19, 10));
+    const completion = (day: number, hour: number, minute = 0) => ({
+      complete: true,
+      timestamp: new Date(2026, 11, day, hour, minute).getTime(),
+    });
+    const tasks = reactive({
+      morning: completion(12, 10, 30),
+      evening: completion(12, 23, 59),
+      tomorrow: completion(13, 8),
+      boundary: completion(12, 12, 1),
+    });
+    profileMetadataTasks.value = Object.keys(tasks).map((id) => ({ id, name: id }));
+    pvpOverrides = { taskCompletions: tasks };
+    const wrapper = await createWrapper();
+    const recent = () =>
+      Number(wrapper.get('[data-testid="overview-tab"]').attributes('data-recent'));
+    try {
+      expect(recent()).toBe(4);
+      vi.setSystemTime(new Date(2026, 11, 19, 12));
+      // A timestamp correction invalidates progress. Exactly seven days still counts.
+      tasks.boundary = completion(12, 12);
+      await flushPromises();
+      expect(recent()).toBe(3);
+      window.dispatchEvent(new Event('focus'));
+      await flushPromises();
+      await vi.advanceTimersByTimeAsync(12 * 60 * 60 * 1000);
+      expect(recent()).toBe(1);
+      vi.setSystemTime(new Date(2026, 11, 20, 10));
+      window.dispatchEvent(new Event('pageshow'));
+      await flushPromises();
+      expect(recent()).toBe(0);
+    } finally {
+      wrapper.unmount();
+      vi.useRealTimers();
+    }
+  });
   it('rolls the activity chart forward at local midnight and after sleep', async () => {
     vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
     vi.setSystemTime(new Date(2026, 11, 19, 23, 59, 59));

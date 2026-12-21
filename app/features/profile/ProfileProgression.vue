@@ -1106,7 +1106,9 @@
     return timelineAllEvents.value[0]?.timestamp ?? null;
   });
   const recentCompletedTasks = computed(() => {
-    const threshold = activityClock.value - 7 * DAY_MS;
+    // Midnight and resume invalidate the count even when progress has not changed.
+    void activityClock.value;
+    const threshold = Date.now() - 7 * DAY_MS;
     return relevantTasks.value.reduce((count, task) => {
       if (!isTaskSuccessful(task.id)) return count;
       const timestamp = getTaskTimestamp(task.id);
