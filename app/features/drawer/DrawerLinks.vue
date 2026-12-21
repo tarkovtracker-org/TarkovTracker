@@ -8,7 +8,6 @@
         :icon-src="item.iconSrc"
         :locale-key="item.localeKey"
         :to="item.to"
-        :badge="item.badge"
         :is-collapsed="props.isCollapsed"
       />
     </ul>
@@ -114,7 +113,6 @@
       iconSrc: '/img/sidebar/storyline.svg',
       localeKey: 'common.storyline',
       to: '/storyline',
-      badge: t('page.storyline.wip_badge'),
     },
     { iconSrc: '/img/sidebar/tasks.svg', localeKey: 'common.tasks', to: '/tasks' },
     { icon: 'i-mdi-account-group-outline', localeKey: 'common.traders', to: '/traders' },

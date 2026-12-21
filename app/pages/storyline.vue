@@ -18,11 +18,12 @@
         </span>
       </div>
       <UAlert
-        icon="i-mdi-hammer-wrench"
-        color="warning"
+        v-if="storylineChapters.length"
+        icon="i-mdi-information-outline"
+        color="neutral"
         variant="soft"
-        :title="t('page.storyline.wip_title')"
-        :description="t('page.storyline.wip_description')"
+        :title="t('page.storyline.coverage_title')"
+        :description="t('page.storyline.coverage_description')"
       />
       <UAlert
         v-if="!storylineChapters.length"
