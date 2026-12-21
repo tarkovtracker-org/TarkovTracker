@@ -1,0 +1,45 @@
+# Portable Pages quota proof
+
+Disposable SQL proof only. Nothing in this directory is installed by an app,
+migration, release job, or worker. It has no credentials or production grants.
+
+`consume` models first request + window length, not wall-clock minute/hour
+buckets. It preserves a current window when only the limit changes. A
+concurrent first request cannot admit extra traffic; current rows serialize
+only same-scope, same-subject decisions. `reset_at` is the server-side instant
+for existing Retry-After calculations. The input key must be a lowercase,
+64-hex pseudonym derived by the trusted app; shape validation does not make
+an unkeyed or maliciously chosen value private. Do not grant direct table
+access. The production API adapter, role grants, key derivation, and cleanup
+scheduler are deliberately not supplied by this proof.
+
+`prune_expired` removes one indexed batch of already-expired rows and skips
+locked rows. It needs a bounded operator-owned schedule if a production
+adapter adopts this design. Expired rows are harmless to enforcement even
+if pruning has not caught up. Use monitoring and a pre-database abuse gate
+to bound anonymous key creation before adding database-dependent limits.
+
+Run from this directory with a stock PostgreSQL 16 installation:
+
+```sh
+bash ./verify-local.sh
+```
+
+Or use an already-installed Docker image with no networking and a read-only
+checkout mount:
+
+```sh
+docker run --rm --pull never --network none --user postgres \
+  -v "$PWD:/suite:ro" --entrypoint bash postgres:16 /suite/verify-local.sh
+```
+
+The tests verify rolling minute/hour behavior, active-reset return, distinct
+keys and scopes, limit/window changes, expiry, bounded cleanup, public
+privilege denial, and concurrent first requests and denials. The pgbench
+test requires exactly 120 admissions across 500 requests, counts outcomes
+in the database and verifies that the 120 remaining values are distinct.
+Its output is local socket/fixture performance, not deployed Pages,
+PostgREST, production database capacity, or spend.
+
+Do not replace the Pages binding until route-level compatibility, failure
+policies, safe cutover/rollback, and realistic staged latency/load are proven.
