@@ -11,6 +11,7 @@ import {
 import { useRaidPosition } from '@/features/maps/composables/useRaidPosition';
 import { createRaidScreenshotProof } from '@/features/maps/utils/raidScreenshotHandoff';
 import { parseRaidScreenshotPosition } from '@/features/maps/utils/raidScreenshotPosition';
+import { queueQueryWrite } from '@/utils/routeHelpers';
 import { STORAGE_KEYS } from '@/utils/storageKeys';
 import type { RaidPositionSession } from '@/features/maps/composables/useRaidPosition';
 import type { ScreenshotDirectory } from '@/features/maps/composables/useRememberedRaidFolder';
@@ -387,7 +388,9 @@ describe('read-only raid position session', () => {
         expect(router.currentRoute.value.fullPath).toBe(path);
         entries.push(fakeFile(firstName));
         await vi.advanceTimersByTimeAsync(500);
-        await flushPromises();
+        await nextTick();
+        // Entering Maps from Settings can await the screenshot handoff in this queue.
+        await queueQueryWrite(() => undefined);
         expect(router.currentRoute.value.query.map).toBe('customs');
         expect(session.position.value).toMatchObject({ x: -31.94, y: -1.16, z: 30.08 });
       } finally {
