@@ -47,6 +47,7 @@ SELECT ok(
 );
 
 -- PostgREST resolves RPCs by argument name, so names, types and order are all part of the API.
+-- read_api_team_progress(uuid, text) is pinned alongside its ACL in read_api_team_progress.test.sql.
 CREATE TEMP TABLE api_gateway_function_contract (
   signature TEXT, argument_names TEXT[], result_type TEXT
 );
