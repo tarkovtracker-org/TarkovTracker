@@ -9,8 +9,10 @@ const ADMISSION_EVENTS = [
   'pull_request_target',
   'workflow_dispatch',
 ];
-const LOOKBACK = 6 * 60 * 60 * 1000;
-const SWEEP_INTERVAL = 15 * 60 * 1000;
+// Rotate one batch per scheduled run. Keep 24 recovery opportunities within
+// the one-day marker retention window, including after a busy admission queue.
+const SWEEP_INTERVAL = 30 * 60 * 1000;
+const LOOKBACK = 24 * SWEEP_INTERVAL;
 const MAX_ACTIVE_RUNS = 20;
 const MAX_DISPATCHES = 4;
 const MAX_SCANNED_PRS = 25;

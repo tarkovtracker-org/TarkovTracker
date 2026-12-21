@@ -235,12 +235,22 @@ test('does not miss a trusted marker on a later artifact page', async () => {
   await recoverDroppedAdmissions(f.input);
   assert.equal(f.sent[0]?.inputs.pull_request, '73');
 });
-test('rotates bounded marker searches across consecutive sweeps', async () => {
-  const open = Array.from({ length: 30 }, (_, index) => index + 1);
+test('keeps 24 scheduled recovery opportunities before a marker ages out', async () => {
+  for (const minutes of [720, 721]) {
+    const f = fixture({ open: [73] });
+    f.input.now = Date.parse(recent) + minutes * 60 * 1000;
+    await recoverDroppedAdmissions(f.input);
+    assert.equal(f.sent.length, minutes === 720 ? 1 : 0);
+  }
+});
+test('rotates every batch across four consecutive scheduled sweeps', async () => {
+  const workflow = readFileSync('.github/workflows/review-admission-recovery.yml', 'utf8');
+  assert.match(workflow, /^    - cron: '7,37 \* \* \* \*'$/m);
+  const open = Array.from({ length: 82 }, (_, index) => index + 1);
   const searched = [];
-  for (let sweep = 0; sweep < 2; sweep++) {
+  for (let sweep = 0; sweep < 4; sweep++) {
     const f = fixture({ open });
-    f.input.now = now + sweep * 15 * 60 * 1000;
+    f.input.now = Date.parse('2026-12-12T05:07:00Z') + sweep * 30 * 60 * 1000;
     await recoverDroppedAdmissions(f.input);
     assert.ok(f.scanned.length <= 25);
     searched.push(...f.scanned);
