@@ -13,7 +13,6 @@ registerHooks({
   },
 });
 const { createLocalPostgrestLimiter } = await import('./local-postgrest-limiter.ts');
-
 const { consumeSharedRateLimitWithReset, createSharedCacheHandle } = await import(
   pathToFileURL(resolve('app/server/utils/sharedEdgeStore.ts')).href
 );
@@ -21,7 +20,6 @@ const origin = process.env.PAGES_LAB_ORIGIN;
 const fixtureSecret = process.env.PAGES_LAB_FIXTURE_SECRET;
 assert.equal(new URL(origin).hostname, '127.0.0.1');
 assert.equal(fixtureSecret.length, 64);
-
 const jwtHeader = Buffer.from('{"alg":"HS256","typ":"JWT"}').toString('base64url');
 const claims = Buffer.from(
   JSON.stringify({
@@ -55,7 +53,6 @@ const prune = await fetch(origin + '/rpc/prune_expired', {
 });
 assert.ok([401, 403, 404].includes(prune.status), 'quota caller unexpectedly reached pruning');
 await prune.body?.cancel();
-
 const errors = [];
 const rows = [];
 const bodies = [];

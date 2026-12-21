@@ -5,7 +5,6 @@ import {
   type SharedRateLimitNamespace,
 } from '@/server/utils/sharedEdgeStore';
 import { createLocalPostgrestLimiter } from './local-postgrest-limiter';
-
 const reset = '2026-12-21T09:00:00.000Z';
 const opts = {
   origin: 'http://127.0.0.1:3000',
@@ -49,7 +48,6 @@ describe('disposable PostgREST Pages quota transport', () => {
     });
     expect(String(init?.body)).not.toContain('192.0.2.5');
   });
-
   it('reports ambiguous response to the facade before its local-only compatibility fallback', async () => {
     const transport = vi.fn<typeof fetch>().mockRejectedValue(new Error('sensitive fixture error'));
     const limiter = await createLocalPostgrestLimiter({ ...opts, transport });
@@ -62,7 +60,6 @@ describe('disposable PostgREST Pages quota transport', () => {
     expect(onError.mock.calls[0]?.[0]?.error?.message).toBe('rate limiter responded 503');
     expect(transport).toHaveBeenCalledTimes(1);
   });
-
   it('rejects non-loopback targets and anomalous response without retry', async () => {
     const transport = vi
       .fn<typeof fetch>()

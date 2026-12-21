@@ -27,20 +27,25 @@ const isInput = (input: unknown): input is LimitInput => {
   const value = input as Partial<LimitInput>;
   return isPositiveInteger(value.limit) && isPositiveInteger(value.windowSec);
 };
+const isResetTimestamp = (value: unknown): value is string =>
+  typeof value === 'string' && Number.isFinite(Date.parse(value));
+const isRemaining = (value: unknown, limit: number): value is number =>
+  typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && value < limit;
+const parseValues = (
+  allowed: boolean,
+  remaining: unknown,
+  reset: unknown,
+  limit: number
+): RpcVerdict | null => {
+  if (!isResetTimestamp(reset) || !isRemaining(remaining, limit)) return null;
+  if (!allowed && remaining !== 0) return null;
+  return { allowed, remaining, reset_at: reset };
+};
 const toVerdict = (value: unknown, limit: number): RpcVerdict | null => {
   if (!value || typeof value !== 'object') return null;
-  const verdict = value as Partial<RpcVerdict>;
-  const { allowed, remaining, reset_at: reset } = verdict;
-  if (
-    typeof allowed !== 'boolean' ||
-    typeof reset !== 'string' ||
-    !Number.isFinite(Date.parse(reset))
-  ) {
-    return null;
-  }
-  if (typeof remaining !== 'number' || !Number.isSafeInteger(remaining)) return null;
-  if (remaining < 0 || remaining >= limit || (!allowed && remaining !== 0)) return null;
-  return { allowed, remaining, reset_at: reset };
+  const { allowed, remaining, reset_at: reset } = value as Partial<RpcVerdict>;
+  if (typeof allowed !== 'boolean') return null;
+  return parseValues(allowed, remaining, reset, limit);
 };
 const decodeResponse = async (response: Response, limit: number): Promise<RpcVerdict | null> => {
   if (!response.ok) return null;

@@ -1,6 +1,5 @@
 import { createPostgrestRateLimiter } from '@/server/utils/postgresRateLimitBackend';
 import type { SharedRateLimitNamespace } from '@/server/utils/sharedEdgeStore';
-
 type LocalPostgrestOptions = {
   origin: string;
   authorization: string;
@@ -17,7 +16,6 @@ const localRpcUrl = (origin: string): URL => {
   }
   return new URL('/rpc/consume_pages_quota', url);
 };
-
 // Explicit injection into the existing limiter facade for disposable tests only.
 export async function createLocalPostgrestLimiter(
   options: LocalPostgrestOptions
