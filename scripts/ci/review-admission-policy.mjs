@@ -109,25 +109,27 @@ const SENSITIVE_PATCH =
   /(?:supabase|stripe|service.role|secret|credential|authorization|authentication|permission|access.check|session|process\.env|runtimeConfig|localStorage|indexedDB|persist|defineEventHandler|fetch\b|sendBeacon|XMLHttpRequest|WebSocket|EventSource|useFetch|useLazyFetch|https?:\/\/)/i;
 const REVIEW_ONLY_PATH =
   /^(?:docs\/|[^/]+\.md$|app\/locales\/)|(?:^|\/)__tests__\/|\.(?:test|spec)\.[cm]?[jt]s$|^scripts\/workflow-tests\//;
-function ordinaryFile(file) {
+function ordinaryFile(file, verifiedCrowdin) {
   if (SENSITIVE_PATH.test(file.filename)) return false;
   if (!LOW_RISK_PATH.test(file.filename)) return false;
-  return ordinaryPatch(file);
+  return ordinaryPatch(file, verifiedCrowdin);
 }
-function ordinaryPatch(file) {
-  if (!file.patch) return false;
+function ordinaryPatch(file, verifiedCrowdin) {
+  // GitHub can omit large inline patches. Only the trusted Crowdin receipt and immutable
+  // locale-blob checks may substitute for a missing patch; other PRs still fail closed.
+  if (!file.patch) return verifiedCrowdin && translationFile(file);
   if (/^(?:docs\/|app\/locales\/|[^/]+\.md$)/.test(file.filename)) return true;
   // Context can contain the capability whose arguments or guards changed. Diff-looking
   // prefixes are also valid source content, so scan the complete supplied hunk.
   return !SENSITIVE_PATCH.test(file.patch);
 }
-export function classifyRisk(files, metadataSafe = false) {
+export function classifyRisk(files, metadataSafe = false, verifiedCrowdin = false) {
   requireEvidence(Array.isArray(files), 'Changed files must be a list.');
   requireEvidence(files.length > 0, 'Complete changed files are required.');
   if (metadataSafe && files.every(safeMetadataFile))
     return { sensitive: false, paths: files.map((file) => file.filename) };
   const names = files.flatMap((file) => [file.filename, file.previous_filename].filter(Boolean));
-  const sensitive = files.some((file) => !ordinaryFile(file));
+  const sensitive = files.some((file) => !ordinaryFile(file, verifiedCrowdin));
   const renamedSensitive = names.some((name) => SENSITIVE_PATH.test(name));
   const large = largeRuntimeDiff(files);
   return { sensitive: [sensitive, renamedSensitive, large].some(Boolean), paths: names };
@@ -393,7 +395,11 @@ export function admissionDecision(input) {
   const latest = latestReviews(reviews);
   requireFindingsResolved(threads, latest);
   const { human, provider } = reviewedHead(input, latest);
-  const risk = classifyRisk(files, [input.dependencySafe, input.releaseSafe].some(Boolean));
+  const risk = classifyRisk(
+    files,
+    [input.dependencySafe, input.releaseSafe].some(Boolean),
+    Boolean(crowdinExemption(input))
+  );
   const approval = comments.findLast((comment) => explicitComment(comment, pr.head.sha, trusted));
   requireSensitiveApproval(risk.sensitive, human, approval);
   return {
