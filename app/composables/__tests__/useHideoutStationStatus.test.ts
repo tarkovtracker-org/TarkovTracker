@@ -38,14 +38,14 @@ vi.mock('@/stores/useProgress', () => ({
 }));
 vi.mock('@/stores/useTarkov', () => ({
   useTarkovStore: () => ({
-    getCurrentProgressData: () => ({
-      traders: Object.fromEntries(
+    get effectiveTraders() {
+      return Object.fromEntries(
         Object.entries(mockState.traderLevels).map(([id, level]) => [
           id,
           { level, reputation: 0.25 },
         ])
-      ),
-    }),
+      );
+    },
   }),
 }));
 vi.mock('@/composables/useSkillCalculation', () => ({
@@ -168,6 +168,17 @@ describe('useHideoutStationStatus', () => {
     };
     expect(isTraderReqMet(req)).toBe(false);
     expect(isTraderReqMet({ ...req, value: 0.25 })).toBe(true);
+  });
+  it('updates the Weapon Rack trader gate and station status when effective loyalty changes', () => {
+    const { traderRequirement } = createRequirements();
+    const mechanic = { ...traderRequirement, trader: { id: 'mechanic', name: 'Mechanic' } };
+    const rack = createStation([createLevel(1, { traderRequirements: [mechanic] })]);
+    const { getStationStatus, isTraderReqMet } = useHideoutStationStatus();
+    expect(isTraderReqMet(mechanic)).toBe(false);
+    expect(getStationStatus(rack)).toBe('locked');
+    mockState.traderLevels.mechanic = 2;
+    expect(isTraderReqMet(mechanic)).toBe(true);
+    expect(getStationStatus(rack)).toBe('available');
   });
   it('returns locked when a trader requirement is unmet', () => {
     const { stationRequirement, skillRequirement, traderRequirement } = createRequirements();

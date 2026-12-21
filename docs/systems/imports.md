@@ -35,6 +35,10 @@ The ready summary shows configured progress,
 offers optional cloud sign-in for guests, and links to Dashboard, Tasks, Needed Items, and
 TarkovMonitor.
 
+Hideout and Trader Overview use the same effective standing for the active mode. Setup
+evaluates planned quest reputation and manual loyalty together without saving the draft.
+Saved upgrades are not removed based on unresolved automatic standing during catalog loading.
+
 ## Stash screenshot import
 
 Needed Items → Import items from a screenshot reads one PNG, JPEG, or WebP on the device. Players

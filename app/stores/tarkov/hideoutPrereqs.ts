@@ -4,6 +4,11 @@ import { coerceGameMode } from '@/stores/tarkov/progressMerge';
 import { useMetadataStore } from '@/stores/useMetadata';
 import { usePreferencesStore } from '@/stores/usePreferences';
 import { SPECIAL_STATIONS } from '@/utils/constants';
+import {
+  hasTraderRequirement,
+  meetsTraderRequirement,
+  traderRequirementValue,
+} from '@/utils/hideoutTraderRequirements';
 import { logger } from '@/utils/logger';
 import {
   buildSkillKeyAliases,
@@ -11,8 +16,18 @@ import {
   getCanonicalSkillKey,
   resolveSkillKey,
 } from '@/utils/skillHelpers';
-import { compareRequirement, MAX_TRADER_LEVEL } from '@/utils/tasks/requirements';
-import type { GameEdition, HideoutStation, SkillLevelReward, Task } from '@/types/tarkov';
+import {
+  effectiveTraderStanding,
+  traderCatalogForMode,
+  usesAutomaticTraderLoyalty,
+} from '@/utils/traderProgress';
+import type {
+  GameEdition,
+  HideoutStation,
+  SkillLevelReward,
+  Task,
+  TraderRequirement,
+} from '@/types/tarkov';
 type TarkovStoreInstance = UserState & {
   $state: UserState;
   $patch(partialOrMutator: Partial<UserState> | ((state: UserState) => void)): void;
@@ -59,7 +74,8 @@ type HideoutCheckOptions = {
   requireTraderLoyalty: boolean;
   skills: Record<string, number>;
   skillKeyAliases: ReadonlyMap<string, string>;
-  traders: Record<string, { level?: number }>;
+  traders: UserProgressData['traders'];
+  preserveUnresolvedTraderStanding: boolean;
 };
 const checkStationReqsMet = (
   module: HideoutModuleMeta,
@@ -86,25 +102,27 @@ const checkSkillReqsMet = (module: HideoutModuleMeta, options: HideoutCheckOptio
     }) ?? true
   );
 };
-const loyaltyLevels = Array.from({ length: MAX_TRADER_LEVEL }, (_, index) => index + 1);
-const checkTraderReqsMet = (module: HideoutModuleMeta, options: HideoutCheckOptions): boolean => {
-  if (!options.requireTraderLoyalty) return true;
-  return (
-    module.traderRequirements?.every((req) => {
-      if (!req?.trader?.id || typeof req?.value !== 'number') return true;
-      const playerTraderLevel = options.traders?.[req.trader.id]?.level ?? 1;
-      // Building is permanent when loyalty increases past an upper-bound requirement.
-      const compareMethod = req.compareMethod ?? '>=';
-      return (
-        compareRequirement(playerTraderLevel, compareMethod, req.value) ||
-        loyaltyLevels.some(
-          (level) =>
-            level <= playerTraderLevel && compareRequirement(level, compareMethod, req.value)
-        )
-      );
-    }) ?? true
-  );
+const isUnresolvedStanding = (
+  requirement: TraderRequirement,
+  standing: UserProgressData['traders'][string] | undefined
+) =>
+  requirement.requirementType === 'reputation' ||
+  usesAutomaticTraderLoyalty(standing) ||
+  standing?.resumeOnEligibility === true;
+const canRetainTraderRequirement = (
+  requirement: TraderRequirement,
+  options: HideoutCheckOptions
+): boolean => {
+  if (!hasTraderRequirement(requirement)) return true;
+  const standing = options.traders[requirement.trader.id];
+  // Never revoke saved upgrades based on a fallback while the current mode's catalog loads.
+  if (options.preserveUnresolvedTraderStanding && isUnresolvedStanding(requirement, standing))
+    return true;
+  return meetsTraderRequirement(requirement, standing, true);
 };
+const checkTraderReqsMet = (module: HideoutModuleMeta, options: HideoutCheckOptions): boolean =>
+  !options.requireTraderLoyalty ||
+  module.traderRequirements.every((req) => canRetainTraderRequirement(req, options));
 type TierValidationContext = {
   baseLevels: Map<string, number>;
   completedModuleIds: Set<string>;
@@ -301,6 +319,7 @@ type HideoutEnforcementContext = {
   completedModuleIds: Set<string>;
   currentData: UserProgressData;
   metadataStore: ReturnType<typeof useMetadataStore>;
+  mode: UserState['currentGameMode'];
   modules: HideoutModuleMeta[];
   options: Pick<
     HideoutCheckOptions,
@@ -336,6 +355,8 @@ export type BlockedHideoutTierDetail = {
   missingTraders: Array<{
     traderId: string;
     traderName: string;
+    requirementType?: 'reputation';
+    compareMethod?: TraderRequirement['compareMethod'];
     requiredLevel: number;
     currentLevel: number;
   }>;
@@ -353,8 +374,13 @@ const withPlannedProgress = (
   if (planned.traderLevels) {
     for (const [traderId, level] of Object.entries(planned.traderLevels)) {
       nextTraders[traderId] = {
-        ...(nextTraders[traderId] ?? { reputation: 0 }),
+        ...(nextTraders[traderId] ?? {
+          reputation: 0,
+          reputationCheckpoint: { completedTaskIds: [], timestamp: 0 },
+        }),
         level,
+        automaticLoyalty: false,
+        resumeOnEligibility: undefined,
       };
     }
   }
@@ -374,14 +400,15 @@ const buildProgressEnforcementContext = (
   options: HideoutEnforcementContext['options'],
   planned?: PlannedHideoutProgress
 ): HideoutEnforcementContext | null => {
-  const progress = store[coerceGameMode(store.currentGameMode)];
+  const mode = coerceGameMode(store.currentGameMode);
+  const progress = store[mode];
   const currentData = planned ? withPlannedProgress(progress, planned) : progress;
   const completedModuleIds = collectCompletedModuleIds(currentData);
   planned?.moduleIds.forEach((id) => completedModuleIds.add(id));
   if (!completedModuleIds.size) return null;
   const modules = buildHideoutModuleMeta(stations);
   if (!modules.length) return null;
-  return { completedModuleIds, currentData, metadataStore, modules, options, stations };
+  return { completedModuleIds, currentData, metadataStore, mode, modules, options, stations };
 };
 const buildHideoutEnforcementContext = (
   store: TarkovStoreInstance,
@@ -403,20 +430,31 @@ export const notifyHideoutPrereqEnforcement = (removedCount: number) => {
     logger.warn('[TarkovStore] Could not show hideout enforcement toast:', error);
   }
 };
-const buildCheckOptions = (context: HideoutEnforcementContext): HideoutCheckOptions => {
-  const { currentData, metadataStore, options } = context;
+const buildCheckOptions = (
+  context: HideoutEnforcementContext,
+  preserveUnresolved: boolean
+): HideoutCheckOptions => {
+  const { currentData, metadataStore, mode, options } = context;
+  const traderCatalog = traderCatalogForMode(metadataStore, mode);
   const skillKeyAliases = buildSkillKeyAliases(metadataStore.tasks);
   return {
     ...options,
     skills: computeTotalSkills(currentData, metadataStore.tasks, skillKeyAliases),
     skillKeyAliases,
-    traders: currentData.traders ?? {},
+    traders: options.requireTraderLoyalty
+      ? effectiveTraderStanding(currentData, traderCatalog)
+      : {},
+    preserveUnresolvedTraderStanding: preserveUnresolved && !traderCatalog,
   };
 };
-const resolveValidationResult = (context: HideoutEnforcementContext, gameEdition: number) => {
+const resolveValidationResult = (
+  context: HideoutEnforcementContext,
+  gameEdition: number,
+  preserveUnresolved = false
+) => {
   const { completedModuleIds, metadataStore, modules, stations } = context;
   const edition = metadataStore.editions.find((entry) => entry.value === gameEdition);
-  const checkOptions = buildCheckOptions(context);
+  const checkOptions = buildCheckOptions(context, preserveUnresolved);
   const { validModules, stationLevels } = resolveValidHideoutModules(modules, stations, {
     completedModuleIds,
     edition,
@@ -448,23 +486,16 @@ const describeBlockedModule = (
     : [];
   const missingTraders = options.requireTraderLoyalty
     ? (module.traderRequirements ?? [])
-        .filter((req) => {
-          if (!req?.trader?.id || typeof req?.value !== 'number') return false;
-          const playerTraderLevel = options.traders?.[req.trader.id]?.level ?? 1;
-          const compareMethod = req.compareMethod ?? '>=';
-          return !(
-            compareRequirement(playerTraderLevel, compareMethod, req.value) ||
-            loyaltyLevels.some(
-              (level) =>
-                level <= playerTraderLevel && compareRequirement(level, compareMethod, req.value)
-            )
-          );
-        })
+        .filter((req) => !canRetainTraderRequirement(req, options))
         .map((req) => ({
           traderId: req.trader.id,
           traderName: tradersById.get(req.trader.id) ?? req.trader.name ?? req.trader.id,
           requiredLevel: req.value,
-          currentLevel: options.traders?.[req.trader.id]?.level ?? 1,
+          currentLevel: traderRequirementValue(req, options.traders[req.trader.id]),
+          ...(req.requirementType === 'reputation' && {
+            requirementType: req.requirementType,
+            compareMethod: req.compareMethod,
+          }),
         }))
     : [];
   const missingSkills = options.requireSkillLevels
@@ -541,12 +572,14 @@ export function previewTraderLevel(store: TarkovStoreInstance, traderId: string,
     questIds: [],
     traderLevels: { [traderId]: level },
   });
-  return context ? resolveValidationResult(context, store.gameEdition).removedModules.size : 0;
+  return context
+    ? resolveValidationResult(context, store.gameEdition, true).removedModules.size
+    : 0;
 }
 export const enforceHideoutPrereqs = (store: TarkovStoreInstance): string[] => {
   const context = buildHideoutEnforcementContext(store);
   if (!context) return [];
-  const { removedModules } = resolveValidationResult(context, store.gameEdition);
+  const { removedModules } = resolveValidationResult(context, store.gameEdition, true);
   if (!removedModules.size) return [];
   resetHideoutPartItems(store, uncompleteModules(store, removedModules, context.modules));
   return Array.from(removedModules);
