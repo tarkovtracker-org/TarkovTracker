@@ -284,11 +284,7 @@ export function useAppInitialization() {
     if (!authenticatedUserId) return;
     if (supporterLoadedForUserId === authenticatedUserId) return;
     try {
-      let loaded = await supporter.subscribe(authenticatedUserId);
-      if (!isCurrentSessionRequest(expectedUserId, expectedToken)) return;
-      // An unclean channel leave can decline the subscription before any status
-      // request runs. Supporter status remains available over the normal read.
-      if (!loaded) loaded = await supporter.fetchStatus(authenticatedUserId);
+      const loaded = await supporter.fetchStatus(authenticatedUserId);
       if (!isCurrentSessionRequest(expectedUserId, expectedToken)) return;
       if (loaded) supporterLoadedForUserId = authenticatedUserId;
     } catch (error) {

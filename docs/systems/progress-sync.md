@@ -221,6 +221,10 @@ its restore through Settings, and verifies the restored level in Supabase and a 
   the winning membership refresh can hydrate, after the replacement joins. Failed reads
   retain previous teammate progress. Leaving or disposing clears the hydration request.
   Owner/teammate snapshots ignore unmaterialized rows. Treat SDK callbacks as payload-only.
-- Supporter status refreshes after first join and rejoin. Initial callers share the latest
-  result, with fallback when subscription declines or join fails. Mark loaded after a
-  successful read, release waiters on session reset, and retry failures on the existing channel.
+- Sign-in reads supporter status without opening a channel. Only mounted `/supporter` and
+  settings pages (including aliases) share the account's `supporters` and
+  `season_pass_notifications` subscription. First join and rejoins refresh the snapshot;
+  a declined or failed join falls back to a read. Checkout-return polling remains independent.
+  Leaving the last page stops callbacks but keeps the badge and same-session reads. Elsewhere,
+  expiry still follows the clock, but remote changes wait for a refresh or the next visit.
+  Logout and account replacement clear the snapshot and invalidate outstanding reads and joins.

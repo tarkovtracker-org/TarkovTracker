@@ -162,6 +162,7 @@
 </template>
 <script setup lang="ts">
   import PageHeader from '@/components/ui/PageHeader.vue';
+  import { useSupporterRealtime } from '@/composables/useSupporter';
   import ApiTokensCard from '@/features/settings/ApiTokensCard.vue';
   import AppPreferencesCard from '@/features/settings/AppPreferencesCard.vue';
   import DataManagementCard from '@/features/settings/DataManagementCard.vue';
@@ -187,6 +188,7 @@
   const { t } = useI18n({ useScope: 'global' });
   const route = useRoute();
   const router = useRouter();
+  useSupporterRealtime();
   const tarkovStore = useTarkovStore();
   type SettingsTabId =
     | 'progression'

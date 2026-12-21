@@ -20,9 +20,11 @@ const { fetchStatus, replace, add, query, user, pass } = vi.hoisted(() => ({
 const { getUser } = vi.hoisted(() => ({
   getUser: vi.fn(async () => ({ data: { user: user.id ? { id: user.id } : null } })),
 }));
+const livePage = vi.hoisted(() => vi.fn());
 const currentPass = reactive(pass);
 const currentUser = reactive(user);
 vi.mock('@/composables/useSupporter', () => ({
+  useSupporterRealtime: livePage,
   useSupporter: () => ({
     fetchStatus,
     activeSeasonPass: toRef(currentPass, 'owned'),
@@ -115,6 +117,14 @@ describe('supporter sign-in notice', () => {
   });
 });
 describe('supporter return flow', () => {
+  it('keeps both checkout reads alongside page-scoped updates', async () => {
+    vi.useFakeTimers();
+    const wrapper = await mountPage();
+    expect(livePage).toHaveBeenCalledOnce();
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(fetchStatus.mock.calls).toEqual([['test-user'], ['test-user']]);
+    wrapper.unmount();
+  });
   it('cancels return polling when navigating away', async () => {
     vi.useFakeTimers();
     const wrapper = await mountPage();
@@ -140,6 +150,7 @@ describe('supporter return flow', () => {
     delete query.thanks;
     const wrapper = await mountPage();
     expect(fetchStatus).not.toHaveBeenCalled();
+    expect(livePage).toHaveBeenCalledOnce();
     expect(add).not.toHaveBeenCalled();
     expect(replace).not.toHaveBeenCalled();
     wrapper.unmount();

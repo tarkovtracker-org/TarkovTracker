@@ -131,6 +131,48 @@ function prefersBillingAccess(
     (passExpiry !== null && Date.parse(billing.expiresAt) >= Date.parse(passExpiry))
   );
 }
+// Nuxt can mount the incoming page before the outgoing page is disposed.
+// Only the last owner of the current account may release its channel.
+let livePages: { userId: string; count: number } | null = null;
+export function useSupporterRealtime() {
+  const { $supabase } = useNuxtApp();
+  const supporter = useSupporter();
+  const account = () => ($supabase.user?.loggedIn ? $supabase.user.id : null);
+  const start = async (owner: NonNullable<typeof livePages>) => {
+    try {
+      const loaded = await supporter.subscribe(owner.userId);
+      if (loaded || livePages !== owner || account() !== owner.userId) return;
+      // A failed leave can prevent a join before any read was started.
+      await supporter.fetchStatus(owner.userId);
+    } catch (cause) {
+      logger.warn('[Supporter] Live status unavailable', cause);
+    }
+  };
+  const acquire = (userId: string) => {
+    if (livePages?.userId !== userId) {
+      livePages = { userId, count: 0 };
+      void start(livePages);
+    }
+    const owner = livePages;
+    owner.count += 1;
+    return () => {
+      owner.count -= 1;
+      if (owner !== livePages || owner.count > 0) return;
+      livePages = null;
+      supporter.unsubscribe();
+    };
+  };
+  // Run after application initialization has reset the previous session.
+  onMounted(() => {
+    watch(
+      account,
+      (userId, _, onCleanup) => {
+        if (userId) onCleanup(acquire(userId));
+      },
+      { immediate: true, flush: 'post' }
+    );
+  });
+}
 export function useSupporter() {
   const { $supabase, $i18n } = useNuxtApp();
   const { track } = useSupporterFunnelAnalytics();
@@ -295,7 +337,6 @@ export function useSupporter() {
     }
     initialRead?.resolve(false);
     initialRead = null;
-    statusLoadedForUserId.value = null;
     const requestVersion = ++subscriptionRequestVersion;
     const previousChannel = channel;
     channel = null;
@@ -325,12 +366,10 @@ export function useSupporter() {
     return promise;
   }
   function unsubscribe() {
+    // Stop channel callbacks, not same-session reads (including checkout returns).
     subscriptionRequestVersion += 1;
-    statusRequestVersion += 1;
-    loading.value = false;
     initialRead?.resolve(false);
     initialRead = null;
-    statusLoadedForUserId.value = null;
     const channelToRemove = channel;
     channel = null;
     channelUserId = null;
@@ -340,6 +379,9 @@ export function useSupporter() {
   }
   function reset() {
     unsubscribe();
+    statusRequestVersion += 1;
+    loading.value = false;
+    statusLoadedForUserId.value = null;
     supporterState.value = null;
     seasonPassState.value = null;
     seasonPassStatusState.value = null;

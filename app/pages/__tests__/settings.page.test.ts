@@ -6,6 +6,8 @@ import { nextTick, ref } from 'vue';
 import DisplayNameCard from '@/features/settings/DisplayNameCard.vue';
 import SettingsPage from '@/pages/settings.vue';
 import type { PMCFaction } from '@/utils/constants';
+const livePage = vi.hoisted(() => vi.fn());
+vi.mock('@/composables/useSupporter', () => ({ useSupporterRealtime: livePage }));
 const currentFaction = ref<PMCFaction>('USEC');
 const metadataLoading = ref(false);
 const { mockFns, mockState } = vi.hoisted(() => ({
@@ -210,6 +212,12 @@ describe('settings page', () => {
       $t: (key: string, fallback?: string) => fallback ?? key,
     },
   };
+  it('requests live supporter updates while settings is mounted', async () => {
+    configureMockState({ isLoggedIn: true });
+    const wrapper = await mountSuspended(SettingsPage, { global: globalConfig });
+    expect(livePage).toHaveBeenCalledOnce();
+    wrapper.unmount();
+  });
   function mockMobileTabScroll(mobile = true) {
     const tab = document.createElement('button');
     const scrollTab = vi.fn();
