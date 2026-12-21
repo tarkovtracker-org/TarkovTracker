@@ -1,9 +1,9 @@
 import { useStorage } from '@vueuse/core';
-import { raidMapTrigger } from '@/features/maps/utils/raidMapFollow';
+import { raidMapTrigger, type RaidMapFollowMode } from '@/features/maps/utils/raidMapFollow';
 import { logger } from '@/utils/logger';
 import { getQueryString, queueQueryWrite } from '@/utils/routeHelpers';
 import { STORAGE_KEYS } from '@/utils/storageKeys';
-import { resolveTaskRouteView, TASK_ROUTE_PATHS } from '@/utils/taskRouteView';
+import { isTaskRoute, resolveTaskRouteView, TASK_ROUTE_PATHS } from '@/utils/taskRouteView';
 import type { RaidPositionSession } from '@/features/maps/composables/useRaidPosition';
 import type { EftLiveRaid } from '@/utils/eft-logs/raid';
 import type { RouteLocationNormalizedLoaded, Router } from 'vue-router';
@@ -17,14 +17,15 @@ function openRaidMap(router: Router, route: RouteLocationNormalizedLoaded, map: 
   if (getQueryString(route.query.map) === map) return;
   return router.replace({ path, query: { ...route.query, map }, hash: route.hash });
 }
-function allowsRaidNavigation(path: string) {
-  return path === '/' || resolveTaskRouteView(path) === 'maps';
+function allowsRaidNavigation(path: string, mode: RaidMapFollowMode) {
+  if (path === '/' || resolveTaskRouteView(path) === 'maps') return true;
+  return mode === 'screenshot' && isTaskRoute(path);
 }
 export function useRaidMapNavigation(
   router: Router,
   session: RaidMapSession,
   activeRaid: () => EftLiveRaid | null,
-  prepareDashboardNavigation?: (mapId: string) => Promise<(() => void) | undefined>
+  prepareMapEntry?: (mapId: string) => Promise<(() => void) | undefined>
 ) {
   const mapPanelExpanded = useStorage(STORAGE_KEYS.tasksMapPanelExpanded, true, undefined, {
     writeDefaults: false,
@@ -51,8 +52,9 @@ export function useRaidMapNavigation(
     id: string,
     stillCurrent: () => boolean
   ) {
-    // Expand before a guarded Dashboard navigation, which can replace the entire document.
-    const clearHandoff = route.path === '/' ? await prepareDashboardNavigation?.(id) : undefined;
+    // Navigation into Maps can replace the document to protect screenshot privacy.
+    const clearHandoff =
+      resolveTaskRouteView(route.path) === 'maps' ? undefined : await prepareMapEntry?.(id);
     if (!stillCurrent()) {
       clearHandoff?.();
       return;
@@ -72,7 +74,10 @@ export function useRaidMapNavigation(
   }
   function navigateIfAllowed(event: string, id: string) {
     const { path } = router.currentRoute.value;
-    if (allowsRaidNavigation(path) && session.consumeMapTrigger(event)) {
+    if (
+      allowsRaidNavigation(path, session.autoSwitchMode.value) &&
+      session.consumeMapTrigger(event)
+    ) {
       enqueueNavigation(path, event, id);
     }
   }

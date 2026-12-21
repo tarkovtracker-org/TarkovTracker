@@ -223,6 +223,37 @@ describe('useTaskRouteSync', () => {
     expect(routeState.query.status).toBe('completed');
     wrapper.unmount();
   });
+  it('keeps a map navigation when a filter write is queued behind it', async () => {
+    setRoute('/tasks/maps', { map: 'woods' });
+    const maps = ref<TarkovMap[]>([
+      { id: 'woods', name: 'Woods' } as TarkovMap,
+      { id: 'customs', name: 'Customs' } as TarkovMap,
+    ]);
+    const { useTaskRouteSync } = await import('@/composables/useTaskRouteSync');
+    const { queueQueryWrite } = await import('@/utils/routeHelpers');
+    const wrapper = mount(
+      defineComponent({
+        setup() {
+          useTaskRouteSync({ maps, traders: ref([]) });
+          return () => h('div');
+        },
+      })
+    );
+    const release = Promise.withResolvers<undefined>();
+    const mapNavigation = queueQueryWrite(async () => {
+      await release.promise;
+      applyRouteQuery({ ...routeState.query, map: 'customs' });
+      await nextTick();
+    });
+    storeState.taskSecondaryView = 'completed';
+    await nextTick();
+    release.resolve(undefined);
+    await mapNavigation;
+    await queueQueryWrite(() => undefined);
+    expect(routeState.query).toMatchObject({ map: 'customs', status: 'completed' });
+    expect(storeState.taskMapView).toBe('customs');
+    wrapper.unmount();
+  });
   it('preserves pending map query and resolves merged ids once maps load', async () => {
     const maps = ref<TarkovMap[]>([]);
     const traders = ref<Trader[]>([]);

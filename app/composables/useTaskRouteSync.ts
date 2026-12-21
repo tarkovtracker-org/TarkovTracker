@@ -136,13 +136,13 @@ export function useTaskRouteSync({
     getTaskSortDirection,
   } = storeToRefs(preferencesStore);
   const routeView = computed(() => resolveTaskRouteView(route.path));
+  const routeMap = computed(() => getQueryString(route.query.map));
   watch(
     // A late preference restore must not override the view selected by the URL.
-    [routeView, getTaskPrimaryView],
-    ([view]) => {
-      const mapParam = getQueryString(route.query.map);
-      // Entering Maps schedules a filter write as soon as the primary view changes.
-      // Apply an explicit map first so that write cannot replace it with the previous selection.
+    [routeView, getTaskPrimaryView, routeMap],
+    ([view, , mapParam]) => {
+      // A screenshot can change the map while a filter write is already queued.
+      // Apply the explicit map even if the generic route sync is waiting on that write.
       if (view === 'maps' && mapParam) {
         syncMapFromRoute(preferencesStore, maps.value, 'maps', mapParam);
       }

@@ -13,7 +13,10 @@ const point = { x: 1, y: 2, z: 3, heading: 0, capturedAt: 110 };
 describe('shell raid map navigation', () => {
   let router: Router;
   let scope: EffectScope;
-  function begin(mode: RaidMapFollowMode = 'screenshot') {
+  function begin(
+    mode: RaidMapFollowMode = 'screenshot',
+    prepareMapEntry?: Parameters<typeof useRaidMapNavigation>[3]
+  ) {
     const activeRaid = shallowRef<EftLiveRaid | null>(raid);
     const session = {
       autoSwitchMode: ref(mode),
@@ -21,7 +24,7 @@ describe('shell raid map navigation', () => {
       position: shallowRef<RaidPositionSession['position']['value']>(null),
       consumeMapTrigger: vi.fn(() => true),
     };
-    scope.run(() => useRaidMapNavigation(router, session, () => activeRaid.value));
+    scope.run(() => useRaidMapNavigation(router, session, () => activeRaid.value, prepareMapEntry));
     return { activeRaid, session };
   }
   async function settleNavigation() {
@@ -33,7 +36,10 @@ describe('shell raid map navigation', () => {
     const component = { template: '<div />' };
     router = createRouter({
       history: createMemoryHistory(),
-      routes: ['/', '/tasks/maps', '/settings'].map((path) => ({ path, component })),
+      routes: ['/', '/tasks', '/tasks/maps', '/tasks/graph', '/settings'].map((path) => ({
+        path,
+        component,
+      })),
     });
     scope = effectScope();
     localStorage.setItem(STORAGE_KEYS.tasksMapPanelExpanded, 'false');
@@ -60,6 +66,30 @@ describe('shell raid map navigation', () => {
     await settleNavigation();
     expect(router.currentRoute.value.fullPath).toBe('/tasks/maps?map=factory&status=completed#map');
     expect(session.position.value).toBe(point);
+  });
+  it.each(['/tasks', '/tasks/graph'])(
+    'opens the raid map from %s on a fresh screenshot',
+    async (path) => {
+      await router.push(path);
+      const { session } = begin();
+      await settleNavigation();
+      expect(router.currentRoute.value.path).toBe(path);
+      session.position.value = point;
+      await settleNavigation();
+      expect(router.currentRoute.value.fullPath).toBe('/tasks/maps?map=factory');
+      expect(session.position.value).toBe(point);
+    }
+  );
+  it('keeps the screenshot handoff if entering Maps requires a new document', async () => {
+    await router.push('/tasks');
+    router.beforeEach((to) => (to.path === '/tasks/maps' ? false : undefined));
+    const clearHandoff = vi.fn();
+    const prepareMapEntry = vi.fn(async () => clearHandoff);
+    const { session } = begin('screenshot', prepareMapEntry);
+    session.position.value = point;
+    await settleNavigation();
+    expect(prepareMapEntry).toHaveBeenCalledExactlyOnceWith('factory');
+    expect(clearHandoff).not.toHaveBeenCalled();
   });
   it('only opens a collapsed panel when already on the raid map', async () => {
     await router.push('/tasks/maps?map=factory');
