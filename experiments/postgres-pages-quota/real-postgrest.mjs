@@ -2,7 +2,17 @@ import assert from 'node:assert/strict';
 import { createHmac, randomBytes } from 'node:crypto';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { createLocalPostgrestLimiter } from './local-postgrest-limiter.ts';
+import { registerHooks } from 'node:module';
+registerHooks({
+  resolve(specifier, context, nextResolve) {
+    if (specifier.startsWith('@/')) {
+      const path = resolve('app', specifier.slice(2) + (specifier.endsWith('.ts') ? '' : '.ts'));
+      return nextResolve(pathToFileURL(path).href, context);
+    }
+    return nextResolve(specifier, context);
+  },
+});
+const { createLocalPostgrestLimiter } = await import('./local-postgrest-limiter.ts');
 
 const { consumeSharedRateLimitWithReset, createSharedCacheHandle } = await import(
   pathToFileURL(resolve('app/server/utils/sharedEdgeStore.ts')).href
@@ -23,10 +33,10 @@ const input = jwtHeader + '.' + claims;
 const signature = createHmac('sha256', fixtureSecret).update(input).digest('base64url');
 const auth = 'Bearer ' + input + '.' + signature;
 const headers = {
-  'content-profile': 'pages_quota_lab',
+  'content-profile': 'public',
   'content-type': 'application/json',
 };
-const anon = await fetch(origin + '/rpc/consume', {
+const anon = await fetch(origin + '/rpc/consume_pages_quota', {
   method: 'POST',
   headers,
   body: JSON.stringify({

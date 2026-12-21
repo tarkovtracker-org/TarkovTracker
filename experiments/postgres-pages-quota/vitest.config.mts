@@ -8,6 +8,7 @@ export default defineConfig({
     include: [
       'experiments/postgres-pages-quota/*.test.ts',
       'app/server/utils/__tests__/sharedEdgeStore.test.ts',
+      'app/server/utils/__tests__/stagingPagesRateLimiter.test.ts',
     ],
   },
 });

@@ -1,3 +1,4 @@
+import { resolveStagingPagesRateLimiter } from '@/server/utils/stagingPagesRateLimiter';
 export type SharedCacheOrigin = {
   host: string;
   protocol: string;
@@ -6,6 +7,7 @@ export type SharedRateLimitStub = {
   fetch: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
 };
 export type SharedRateLimitNamespace = {
+  redactFailureKey?: true;
   idFromName: (name: string) => unknown;
   get: (id: unknown) => SharedRateLimitStub;
 };
@@ -214,7 +216,10 @@ export const getRateLimiterBinding = (event: unknown): SharedRateLimitNamespace 
   if (!env || typeof env !== 'object') {
     return null;
   }
-  return resolveSharedRateLimitNamespace(env[RATE_LIMITER_BINDING_NAME]);
+  return (
+    resolveStagingPagesRateLimiter(env) ??
+    resolveSharedRateLimitNamespace(env[RATE_LIMITER_BINDING_NAME])
+  );
 };
 export const createSharedCacheHandle = (appUrl: unknown, limiter?: unknown): SharedCacheHandle => ({
   cache: getSharedCache(),
@@ -366,6 +371,9 @@ export const consumeSharedRateLimitWithReset = async (
   if (!Number.isFinite(limit) || limit <= 0 || !Number.isFinite(windowMs) || windowMs <= 0) {
     return { allowed: true, resetAt: null };
   }
+  const reportError: SharedCacheErrorHandler | undefined = handle.limiter?.redactFailureKey
+    ? (context) => onError?.({ ...context, key: '[redacted]' })
+    : onError;
   if (handle.limiter) {
     const durableResult = await consumeDurableRateLimit(
       handle.limiter,
@@ -373,7 +381,7 @@ export const consumeSharedRateLimitWithReset = async (
       key,
       limit,
       windowMs,
-      onError
+      reportError
     );
     if (durableResult !== null) {
       return durableResult;
@@ -384,7 +392,7 @@ export const consumeSharedRateLimitWithReset = async (
     return consumeInMemoryRateLimit(inMemoryKey, limit, windowMs);
   }
   const now = Date.now();
-  const existing = await readSharedCache<unknown>(handle, prefix, key, onError);
+  const existing = await readSharedCache<unknown>(handle, prefix, key, reportError);
   const hasActiveSharedEntry = isRateLimitEntry(existing) && now < existing.resetAt;
   const sharedEntry = !hasActiveSharedEntry
     ? {
@@ -407,6 +415,6 @@ export const consumeSharedRateLimitWithReset = async (
   };
   setInMemoryRateLimitEntry(inMemoryKey, nextEntry);
   const ttlMs = Math.max(1, nextEntry.resetAt - now);
-  await writeSharedCache(handle, prefix, key, nextEntry, ttlMs, onError);
+  await writeSharedCache(handle, prefix, key, nextEntry, ttlMs, reportError);
   return { allowed: true, resetAt: nextEntry.resetAt };
 };

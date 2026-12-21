@@ -27,7 +27,7 @@ docker exec -i "$db" psql -X -v ON_ERROR_STOP=1 -U postgres < "$here/postgrest-f
 fixture_secret="$(python3 -c 'import secrets; print(secrets.token_hex(32))')"
 docker run --pull never -d --name "$rest" --network "$name" -p 127.0.0.1::3000 \
   -e PGRST_DB_URI=postgres://authenticator:pages-quota-lab-only@pages-db:5432/postgres \
-  -e PGRST_DB_SCHEMAS=pages_quota_lab -e PGRST_DB_ANON_ROLE=pages_lab_anon \
+  -e PGRST_DB_SCHEMAS=public -e PGRST_DB_ANON_ROLE=pages_lab_anon \
   -e "PGRST_JWT_SECRET=$fixture_secret" postgrest/postgrest:v16.5 >/dev/null
 base="http://$(docker port "$rest" 3000/tcp)"
 ready=0

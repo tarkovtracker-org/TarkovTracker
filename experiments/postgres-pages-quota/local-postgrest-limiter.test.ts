@@ -34,7 +34,7 @@ describe('disposable PostgREST Pages quota transport', () => {
     expect(onError).not.toHaveBeenCalled();
     expect(transport).toHaveBeenCalledTimes(1);
     const [url, init] = transport.mock.calls[0]!;
-    expect(String(url)).toBe('http://127.0.0.1:3000/rpc/consume');
+    expect(String(url)).toBe('http://127.0.0.1:3000/rpc/consume_pages_quota');
     expect(init).toMatchObject({
       method: 'POST',
       redirect: 'error',
