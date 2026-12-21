@@ -1,3 +1,4 @@
+import catalog from './factory.json' with { type: 'json' };
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 import { createClient } from '@supabase/supabase-js';
@@ -83,7 +84,7 @@ const testWithTeam = test.extend({
     try {
       const owner = await openAccount();
       const member = await openAccount();
-      await use({ owner, member });
+      await use({ owner, member, admin });
     } finally {
       await Promise.all(contexts.map((context) => context.close()));
       await deleteTeamAccounts(admin, accountIds);
@@ -153,6 +154,9 @@ testWithTeam(
     await expect(levelBadge(owner.page, 17)).toHaveCount(0);
     await owner.setOffline(false);
     await expect(levelBadge(owner.page, 17)).toBeVisible();
+    await verifyFactory(identities);
+    await owner.page.goto('/team');
+    await expect(members(owner.page, 2)).toBeVisible();
     await member.page.goto('/team');
     await member.page.getByTestId('open-team-danger-confirmation').click();
     await member.page.getByTestId('confirm-team-danger-action').click();
@@ -160,3 +164,101 @@ testWithTeam(
     await expect(members(owner.page, 1)).toBeVisible();
   }
 );
+async function verifyFactory({ owner, member, admin }) {
+  const objectives = ['669fb4a56e66d3d79183a5c9', '669fb647a5be751be095da27'];
+  const state = (page) =>
+    page.evaluate(
+      (ids) =>
+        ids.map((id) =>
+          [...window.factoryMaps].some((m) => {
+            const l = m.get(id)?.layer;
+            return l?._map?.hasLayer(l) && l.getElement()?.isConnected;
+          })
+        ),
+      objectives
+    );
+  const tasks = ['669fa399033a3ce9870338a8', '669fa39b91b0a8c9680fc467'];
+  for (const account of [owner, member]) {
+    const { page, id } = account;
+    await page.goto('about:blank');
+    const table = admin.from('user_game_mode_progress');
+    const { data, error } = await table
+      .select('progress_data')
+      .eq('user_id', id)
+      .eq('game_mode', 'pvp')
+      .eq('season_number', 0)
+      .maybeSingle();
+    if (error) throw error;
+    const saved = await table.upsert(
+      {
+        user_id: id,
+        game_mode: 'pvp',
+        season_number: 0,
+        progress_data: {
+          ...data?.progress_data,
+          level: account === owner ? 55 : 22,
+          traders: { '5a7c2eca46aef81a7ca2145d': { level: 2 } },
+          taskCompletions:
+            account === owner
+              ? Object.fromEntries(tasks.map((t) => [t, { complete: true, timestamp: Date.now() }]))
+              : {},
+        },
+      },
+      { onConflict: 'user_id,game_mode,season_number' }
+    );
+    if (saved.error) throw saved.error;
+    for (const [key, data] of Object.entries(catalog)) {
+      await page.route(
+        (url) => url.origin === APP_ORIGIN && url.pathname === '/api/tarkov/' + key,
+        (r) => r.fulfill({ json: { data } })
+      );
+    }
+  }
+  for (const { page } of [owner, member]) {
+    await page.addInitScript(() => {
+      window.factoryMaps = new Set();
+      const set = Map.prototype.set;
+      Map.prototype.set = function (key, value) {
+        const result = set.call(this, key, value);
+        if (typeof key === 'string' && key.startsWith('669fb') && value?.layer && value.showPopup)
+          window.factoryMaps.add(this);
+        return result;
+      };
+    });
+    await page.goto('/tasks/maps?map=55f2d3fd4bdc2d5f408b4567');
+    const filter = page.locator('[aria-label^="Show progress for"]:visible').first();
+    await filter.click({ timeout: 15000 });
+    await page.getByText('Whole team', { exact: true }).last().click();
+    await expect(filter).toHaveAttribute('aria-label', 'Show progress for Whole team');
+    await expect.poll(() => state(page)).toEqual([true, true]);
+    for (const t of tasks) await expect(page.locator(`[data-task-id="${t}"]`)).toBeVisible();
+  }
+  for (const account of [owner, member])
+    await account.page.evaluate(() => (window.liveCheck = true));
+  for (const [i, id] of objectives.entries()) {
+    for (const account of [owner, member]) {
+      const page = account.page;
+      await page.evaluate((id) => {
+        const entry = [...window.factoryMaps]
+          .map((m) => m.get(id))
+          .find((e) => e?.layer.getElement()?.isConnected);
+        entry.showPopup(true);
+      }, id);
+      const popup = page.locator('.map-objective-popup:visible').last();
+      await expect(popup).toBeVisible({ timeout: 5000 });
+      await expect(popup).toContainText(['Possessor', 'Black Swan'][i], { timeout: 3000 });
+      const toggle = popup.getByTestId('objective-complete-toggle');
+      if (account === owner) {
+        await expect(toggle).toBeDisabled({ timeout: 3000 });
+        continue;
+      }
+      await expect(toggle).toBeEnabled();
+      await toggle.click({ timeout: 5000 });
+    }
+    for (const account of [member, owner]) {
+      const expected = [false, i === 0];
+      await expect.poll(() => state(account.page), { timeout: 12000 }).toEqual(expected);
+      expect(await account.page.evaluate(() => window.liveCheck)).toBe(true);
+    }
+  }
+}
