@@ -64,3 +64,17 @@ This runs against a fake PostgREST transport, not hosted Supabase or a
 deployed Pages app. No runtime selector, role binding, or schema exposure
 is installed. A real rollout must expose only a narrow server-owned
 adapter endpoint, not open the lab schema to client roles.
+
+For actual loopback HTTP → PostgreSQL parity, use Node 24, Docker, curl, Python 3,
+and locally cached `postgres:16` / `postgrest/postgrest:v16.5`:
+
+```sh
+bash ./experiments/postgres-pages-quota/run-postgrest.sh
+```
+
+The temporary PostgREST starts on an ephemeral loopback port, uses a synthetic
+role and process-scoped signing key, and is deleted with the disposable database
+and network on exit. It verifies the production Pages limiter facade through
+the lab adapter: anonymous consume and caller prune are denied; two admitted
+calls and one denial share the exact rolling reset, with one RPC per request
+and no raw IP in the body. This is not a hosted latency, load, or cost test.
