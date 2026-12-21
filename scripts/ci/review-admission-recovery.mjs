@@ -9,8 +9,9 @@ const ADMISSION_EVENTS = [
   'pull_request_target',
   'workflow_dispatch',
 ];
-// Rotate one batch per scheduled run. Keep 24 recovery opportunities within
-// the one-day marker retention window, including after a busy admission queue.
+// Rotate one batch per scheduled run. The lookback spans 24 nominal repository-wide
+// sweeps and stays within the one-day marker retention. Checks per marker depend on
+// batch rotation and admission availability.
 const SWEEP_INTERVAL = 30 * 60 * 1000;
 const LOOKBACK = 24 * SWEEP_INTERVAL;
 const MAX_ACTIVE_RUNS = 20;

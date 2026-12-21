@@ -235,7 +235,7 @@ test('does not miss a trusted marker on a later artifact page', async () => {
   await recoverDroppedAdmissions(f.input);
   assert.equal(f.sent[0]?.inputs.pull_request, '73');
 });
-test('keeps 24 scheduled recovery opportunities before a marker ages out', async () => {
+test('accepts markers for 24 nominal sweep intervals before they age out', async () => {
   for (const minutes of [720, 721]) {
     const f = fixture({ open: [73] });
     f.input.now = Date.parse(recent) + minutes * 60 * 1000;
