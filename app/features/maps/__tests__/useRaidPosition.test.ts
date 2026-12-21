@@ -359,41 +359,44 @@ describe('read-only raid position session', () => {
     await session.restoreScreenshotAt({ capturedAt: mtime, proof }, () => false);
     expect(session.position.value).toBeNull();
   });
-  it('switches Woods to Customs after the screenshot watcher detects a fresh EFT capture', async () => {
-    wrapper.unmount();
-    const component = { template: '<div />' };
-    const router = createRouter({
-      history: createMemoryHistory(),
-      routes: [{ path: '/tasks/maps', component }],
-    });
-    await router.push('/tasks/maps?map=woods');
-    testRouter = router;
-    wrapper = mount(
-      defineComponent({
-        setup() {
-          session = provideAppRaidPosition();
-          return () => h('div');
-        },
-      }),
-      { global: { plugins: [router] } }
-    );
-    try {
-      session.setAutoSwitchMode('screenshot');
-      await session.start();
-      liveLogs.currentRaid = { location: 'bigmap', raidId: 'ABC123', startedAt: Date.now() };
-      await vi.advanceTimersByTimeAsync(500);
-      expect(router.currentRoute.value.query.map).toBe('woods');
-      entries.push(fakeFile(firstName));
-      await vi.advanceTimersByTimeAsync(500);
-      await flushPromises();
-      expect(router.currentRoute.value.query.map).toBe('customs');
-      expect(session.position.value).toMatchObject({ x: -31.94, y: -1.16, z: 30.08 });
-    } finally {
-      testRouter = undefined;
-      liveLogs.currentRaid = null;
-      session.setAutoSwitchMode('off');
+  it.each(['/tasks/maps?map=woods', '/settings'])(
+    'opens Customs from %s after detecting a fresh EFT capture',
+    async (path) => {
+      wrapper.unmount();
+      const component = { template: '<div />' };
+      const router = createRouter({
+        history: createMemoryHistory(),
+        routes: ['/tasks/maps', '/settings'].map((path) => ({ path, component })),
+      });
+      await router.push(path);
+      testRouter = router;
+      wrapper = mount(
+        defineComponent({
+          setup() {
+            session = provideAppRaidPosition();
+            return () => h('div');
+          },
+        }),
+        { global: { plugins: [router] } }
+      );
+      try {
+        session.setAutoSwitchMode('screenshot');
+        await session.start();
+        liveLogs.currentRaid = { location: 'bigmap', raidId: 'ABC123', startedAt: Date.now() };
+        await vi.advanceTimersByTimeAsync(500);
+        expect(router.currentRoute.value.fullPath).toBe(path);
+        entries.push(fakeFile(firstName));
+        await vi.advanceTimersByTimeAsync(500);
+        await flushPromises();
+        expect(router.currentRoute.value.query.map).toBe('customs');
+        expect(session.position.value).toMatchObject({ x: -31.94, y: -1.16, z: 30.08 });
+      } finally {
+        testRouter = undefined;
+        liveLogs.currentRaid = null;
+        session.setAutoSwitchMode('off');
+      }
     }
-  });
+  );
   it('keeps one connected session across map-page remounts and clears a different map', async () => {
     wrapper.unmount();
     const mapMounted = ref(true);

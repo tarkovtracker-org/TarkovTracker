@@ -3,7 +3,7 @@ import { raidMapTrigger, type RaidMapFollowMode } from '@/features/maps/utils/ra
 import { logger } from '@/utils/logger';
 import { getQueryString, queueQueryWrite } from '@/utils/routeHelpers';
 import { STORAGE_KEYS } from '@/utils/storageKeys';
-import { isTaskRoute, resolveTaskRouteView, TASK_ROUTE_PATHS } from '@/utils/taskRouteView';
+import { resolveTaskRouteView, TASK_ROUTE_PATHS } from '@/utils/taskRouteView';
 import type { RaidPositionSession } from '@/features/maps/composables/useRaidPosition';
 import type { EftLiveRaid } from '@/utils/eft-logs/raid';
 import type { RouteLocationNormalizedLoaded, Router } from 'vue-router';
@@ -18,8 +18,9 @@ function openRaidMap(router: Router, route: RouteLocationNormalizedLoaded, map: 
   return router.replace({ path, query: { ...route.query, map }, hash: route.hash });
 }
 function allowsRaidNavigation(path: string, mode: RaidMapFollowMode) {
-  if (path === '/' || resolveTaskRouteView(path) === 'maps') return true;
-  return mode === 'screenshot' && isTaskRoute(path);
+  // Visibility, not focus: the tracker can be visible on a second monitor during play.
+  if (mode === 'screenshot') return !document.hidden;
+  return path === '/' || resolveTaskRouteView(path) === 'maps';
 }
 export function useRaidMapNavigation(
   router: Router,
@@ -67,7 +68,8 @@ export function useRaidMapNavigation(
     const stillCurrent = () =>
       router.currentRoute.value.path === path &&
       trigger.value === expectedTrigger &&
-      mapId.value === targetMapId;
+      mapId.value === targetMapId &&
+      allowsRaidNavigation(path, session.autoSwitchMode.value);
     void queueQueryWrite(async () => {
       if (stillCurrent()) await revealRaidMap(router.currentRoute.value, targetMapId, stillCurrent);
     }).catch((error) => logger.error('[Raid map] Failed to open the active map:', error));

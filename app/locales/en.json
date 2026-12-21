@@ -363,7 +363,7 @@
         "change_folder": "Change folder"
       },
       "auto_switch": {
-        "help": "Opens the raid map from Dashboard or Maps.",
+        "help": "On screenshot switches the visible Tracker tab from any page. At raid start works from Dashboard or Maps.",
         "needs_logs": "Map detection requires Live Auto-Sync.",
         "needs_screenshots": "This mode requires the screenshot watcher.",
         "needs_both": "This mode requires both Live Auto-Sync and the screenshot watcher."
@@ -1135,7 +1135,7 @@
       "auto_switch_off": "Off",
       "auto_switch_raid_start": "When a raid starts",
       "auto_switch_screenshot": "When I take a screenshot",
-      "auto_switch_help": "Opens the raid map from Dashboard or switches the current map. Screenshot mode also works from other Tasks tabs and needs the screenshot watcher. Both modes require Live Auto-Sync.",
+      "auto_switch_help": "On screenshot opens the raid map in the visible Tracker tab from any page and needs the screenshot watcher. At raid start works from Dashboard or Maps. Both modes require Live Auto-Sync.",
       "stop": "Stop tracking",
       "marker": "Your last screenshot position",
       "you": "You"

@@ -36,16 +36,20 @@ describe('shell raid map navigation', () => {
     const component = { template: '<div />' };
     router = createRouter({
       history: createMemoryHistory(),
-      routes: ['/', '/tasks', '/tasks/maps', '/tasks/graph', '/settings'].map((path) => ({
-        path,
-        component,
-      })),
+      routes: ['/', '/tasks', '/tasks/maps', '/tasks/graph', '/settings', '/hideout'].map(
+        (path) => ({
+          path,
+          component,
+        })
+      ),
     });
     scope = effectScope();
+    vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
     localStorage.setItem(STORAGE_KEYS.tasksMapPanelExpanded, 'false');
   });
   afterEach(() => {
     scope.stop();
+    vi.restoreAllMocks();
     localStorage.removeItem(STORAGE_KEYS.tasksMapPanelExpanded);
   });
   it('opens the raid map from Dashboard and keeps the screenshot for the marker', async () => {
@@ -67,10 +71,11 @@ describe('shell raid map navigation', () => {
     expect(router.currentRoute.value.fullPath).toBe('/tasks/maps?map=factory&status=completed#map');
     expect(session.position.value).toBe(point);
   });
-  it.each(['/tasks', '/tasks/graph'])(
+  it.each(['/tasks', '/tasks/graph', '/settings', '/hideout'])(
     'opens the raid map from %s on a fresh screenshot',
     async (path) => {
       await router.push(path);
+      vi.spyOn(document, 'hasFocus').mockReturnValue(false);
       const { session } = begin();
       await settleNavigation();
       expect(router.currentRoute.value.path).toBe(path);
@@ -100,15 +105,34 @@ describe('shell raid map navigation', () => {
     expect(replace).not.toHaveBeenCalled();
     expect(localStorage.getItem(STORAGE_KEYS.tasksMapPanelExpanded)).toBe('true');
   });
-  it('does not leave Settings or replay the screenshot on returning to Dashboard', async () => {
-    await router.push('/settings');
+  it('does not navigate a hidden Tracker tab', async () => {
+    await router.push('/tasks/maps?map=woods');
+    vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
     const { session } = begin();
     session.position.value = point;
     await settleNavigation();
-    expect(router.currentRoute.value.path).toBe('/settings');
+    expect(router.currentRoute.value.query.map).toBe('woods');
+    expect(session.consumeMapTrigger).not.toHaveBeenCalled();
+  });
+  it('cancels navigation when the tab becomes hidden during the handoff', async () => {
     await router.push('/');
+    const clearHandoff = vi.fn();
+    const prepareMapEntry = vi.fn(async () => {
+      vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+      return clearHandoff;
+    });
+    const { session } = begin('screenshot', prepareMapEntry);
+    session.position.value = point;
     await settleNavigation();
     expect(router.currentRoute.value.path).toBe('/');
+    expect(clearHandoff).toHaveBeenCalledOnce();
+  });
+  it('keeps the raid-start mode scoped to Dashboard or Maps', async () => {
+    await router.push('/settings');
+    const { activeRaid } = begin('raid_start');
+    activeRaid.value = { ...raid, startedAt: 105 };
+    await settleNavigation();
+    expect(router.currentRoute.value.path).toBe('/settings');
   });
   it('waits for an active matched raid and ignores a screenshot older than the raid', async () => {
     await router.push('/');
