@@ -1,0 +1,508 @@
+{
+  "tasks-core": {
+    "tasks": [
+      {
+        "id": "669fa39b91b0a8c9680fc467",
+        "name": "Black Swan",
+        "trader": {
+          "id": "5a7c2eca46aef81a7ca2145d",
+          "name": "Mechanic",
+          "normalizedName": "mechanic",
+          "imageLink": "https://assets.tarkov.dev/5a7c2eca46aef81a7ca2145d.webp"
+        },
+        "map": {
+          "id": "55f2d3fd4bdc2d5f408b4567",
+          "name": "Factory"
+        },
+        "kappaRequired": false,
+        "lightkeeperRequired": false,
+        "experience": 10000,
+        "wikiLink": "https://escapefromtarkov.fandom.com/wiki/Black_Swan",
+        "minPlayerLevel": 12,
+        "taskRequirements": [],
+        "objectives": [],
+        "failConditions": [],
+        "traderLevelRequirements": [
+          {
+            "id": "6a3cedd1bcb002ca9700efbd",
+            "trader": {
+              "id": "5a7c2eca46aef81a7ca2145d",
+              "name": "Mechanic",
+              "normalizedName": "mechanic",
+              "imageLink": "https://assets.tarkov.dev/5a7c2eca46aef81a7ca2145d.webp"
+            },
+            "level": 2,
+            "requirementType": "level",
+            "compareMethod": ">="
+          }
+        ],
+        "normalizedTraderRequirements": [
+          {
+            "id": "6a3cedd1bcb002ca9700efbd",
+            "requirementType": "level",
+            "compareMethod": ">=",
+            "value": 2,
+            "trader": {
+              "id": "5a7c2eca46aef81a7ca2145d",
+              "name": "Mechanic"
+            }
+          }
+        ],
+        "factionName": "Any",
+        "storyUnlocks": [],
+        "traderTaskGroup": 2
+      },
+      {
+        "id": "669fa399033a3ce9870338a8",
+        "name": "Possessor",
+        "trader": {
+          "id": "54cb50c76803fa8b248b4571",
+          "name": "Prapor",
+          "normalizedName": "prapor",
+          "imageLink": "https://assets.tarkov.dev/54cb50c76803fa8b248b4571.webp"
+        },
+        "map": {
+          "id": "55f2d3fd4bdc2d5f408b4567",
+          "name": "Factory"
+        },
+        "kappaRequired": false,
+        "lightkeeperRequired": false,
+        "experience": 10000,
+        "wikiLink": "https://escapefromtarkov.fandom.com/wiki/Possessor",
+        "minPlayerLevel": 0,
+        "taskRequirements": [],
+        "objectives": [],
+        "failConditions": [],
+        "normalizedTraderRequirements": [
+          {
+            "id": "overlay.669fa399033a3ce9870338a8.54cb50c76803fa8b248b4571.level.>=.2",
+            "requirementType": "level",
+            "compareMethod": ">=",
+            "value": 2,
+            "trader": {
+              "id": "54cb50c76803fa8b248b4571",
+              "name": "Prapor"
+            }
+          }
+        ],
+        "factionName": "Any",
+        "traderLevelRequirements": [
+          {
+            "id": "overlay.669fa399033a3ce9870338a8.54cb50c76803fa8b248b4571.level.>=.2",
+            "requirementType": "level",
+            "compareMethod": ">=",
+            "trader": {
+              "id": "54cb50c76803fa8b248b4571",
+              "name": "Prapor"
+            },
+            "value": 2,
+            "level": 2
+          }
+        ],
+        "storyUnlocks": [],
+        "traderTaskGroup": 2
+      }
+    ],
+    "maps": [
+      {
+        "id": "55f2d3fd4bdc2d5f408b4567",
+        "name": "Factory",
+        "normalizedName": "factory",
+        "nameId": "factory4_day",
+        "description": "The industrial estate and facilities of Chemical Plant No. 16 were rented out illegally to the TerraGroup corporation. During the advent of the Contract Wars, the plant became the scene of numerous firefights between BEAR and USEC that ultimately determined control over the industrial district of Tarkov.\n\nLater on, in the wake of the chaos, the plant facilities became a shelter for the remaining civilians, Scavs, and military operatives, including the scattered remains of the BEAR and USEC contingents.",
+        "scenePath": "maps/factory_day_preset.bundle",
+        "wiki": "https://escapefromtarkov.fandom.com/wiki/Factory",
+        "enemies": ["Scavs", "Tagilla"],
+        "raidDuration": 20,
+        "players": "7-8",
+        "coordinateToCardinalRotation": 90,
+        "hazards": [],
+        "switches": [],
+        "stationaryWeapons": [],
+        "btrStops": [],
+        "minPlayerLevel": 0,
+        "maxPlayerLevel": 100,
+        "accessKeys": [],
+        "accessKeysMinPlayerLevel": 0
+      }
+    ],
+    "traders": [
+      {
+        "id": "5a7c2eca46aef81a7ca2145d",
+        "name": "Mechanic",
+        "normalizedName": "mechanic",
+        "imageLink": "https://assets.tarkov.dev/5a7c2eca46aef81a7ca2145d.webp"
+      },
+      {
+        "id": "54cb50c76803fa8b248b4571",
+        "name": "Prapor",
+        "normalizedName": "prapor",
+        "imageLink": "https://assets.tarkov.dev/54cb50c76803fa8b248b4571.webp"
+      }
+    ]
+  },
+  "tasks-objectives": {
+    "tasks": [
+      {
+        "id": "669fa39b91b0a8c9680fc467",
+        "objectives": [
+          {
+            "id": "669fb647a5be751be095da27",
+            "description": "Locate and mark any of the heat exchangers with an MS2000 Marker on Factory",
+            "type": "mark",
+            "count": 1,
+            "optional": false,
+            "zones": [
+              {
+                "id": "nf2024_6_beacon_1",
+                "map": {
+                  "id": "55f2d3fd4bdc2d5f408b4567"
+                },
+                "position": {
+                  "x": -16.99,
+                  "y": -1.6,
+                  "z": 34.81
+                },
+                "outline": [
+                  {
+                    "x": -20.34,
+                    "y": -2.6,
+                    "z": 34.06
+                  },
+                  {
+                    "x": -20.34,
+                    "y": -2.6,
+                    "z": 35.56
+                  },
+                  {
+                    "x": -13.65,
+                    "y": -2.6,
+                    "z": 35.56
+                  },
+                  {
+                    "x": -13.65,
+                    "y": -2.6,
+                    "z": 34.06
+                  }
+                ],
+                "top": -0.6,
+                "bottom": -2.6
+              },
+              {
+                "id": "nf2024_6_beacon_1",
+                "map": {
+                  "id": "59fc81d786f774390775787e"
+                },
+                "position": {
+                  "x": -16.994,
+                  "y": -1.596,
+                  "z": 34.808
+                },
+                "size": {
+                  "x": 6.69,
+                  "y": 2,
+                  "z": 1.5
+                },
+                "outline": [
+                  {
+                    "x": -20.3389988,
+                    "y": -1.596,
+                    "z": 34.058
+                  },
+                  {
+                    "x": -13.6489992,
+                    "y": -1.596,
+                    "z": 34.058
+                  },
+                  {
+                    "x": -13.6489992,
+                    "y": -1.596,
+                    "z": 35.558
+                  },
+                  {
+                    "x": -20.3389988,
+                    "y": -1.596,
+                    "z": 35.558
+                  }
+                ],
+                "top": -0.595999956,
+                "bottom": -2.596,
+                "terrainElevation": -1.596
+              },
+              {
+                "id": "nf2024_6_beacon_2",
+                "map": {
+                  "id": "55f2d3fd4bdc2d5f408b4567"
+                },
+                "position": {
+                  "x": 34.43,
+                  "y": -1.48,
+                  "z": -4.45
+                },
+                "outline": [
+                  {
+                    "x": 33.68,
+                    "y": -2.48,
+                    "z": -1.1
+                  },
+                  {
+                    "x": 35.18,
+                    "y": -2.48,
+                    "z": -1.1
+                  },
+                  {
+                    "x": 35.18,
+                    "y": -2.48,
+                    "z": -7.79
+                  },
+                  {
+                    "x": 33.68,
+                    "y": -2.48,
+                    "z": -7.79
+                  }
+                ],
+                "top": -0.48,
+                "bottom": -2.48
+              },
+              {
+                "id": "nf2024_6_beacon_2",
+                "map": {
+                  "id": "59fc81d786f774390775787e"
+                },
+                "position": {
+                  "x": 34.428,
+                  "y": -1.476,
+                  "z": -4.445
+                },
+                "size": {
+                  "x": 6.69,
+                  "y": 2,
+                  "z": 1.5
+                },
+                "outline": [
+                  {
+                    "x": 33.678,
+                    "y": -1.476,
+                    "z": -7.79000044
+                  },
+                  {
+                    "x": 35.178,
+                    "y": -1.476,
+                    "z": -7.79
+                  },
+                  {
+                    "x": 35.178,
+                    "y": -1.476,
+                    "z": -1.0999999
+                  },
+                  {
+                    "x": 33.678,
+                    "y": -1.476,
+                    "z": -1.10000014
+                  }
+                ],
+                "top": -0.475999951,
+                "bottom": -2.47599983,
+                "terrainElevation": -1.476
+              },
+              {
+                "id": "nf2024_6_beacon_3",
+                "map": {
+                  "id": "55f2d3fd4bdc2d5f408b4567"
+                },
+                "position": {
+                  "x": 45.62,
+                  "y": -1.6,
+                  "z": -36.13
+                },
+                "outline": [
+                  {
+                    "x": 41.87,
+                    "y": -2.6,
+                    "z": -36.88
+                  },
+                  {
+                    "x": 41.87,
+                    "y": -2.6,
+                    "z": -35.38
+                  },
+                  {
+                    "x": 49.37,
+                    "y": -2.6,
+                    "z": -35.38
+                  },
+                  {
+                    "x": 49.37,
+                    "y": -2.6,
+                    "z": -36.88
+                  }
+                ],
+                "top": -0.6,
+                "bottom": -2.6
+              },
+              {
+                "id": "nf2024_6_beacon_3",
+                "map": {
+                  "id": "59fc81d786f774390775787e"
+                },
+                "position": {
+                  "x": 45.615,
+                  "y": -1.596,
+                  "z": -36.126
+                },
+                "size": {
+                  "x": 7.5,
+                  "y": 2,
+                  "z": 1.5
+                },
+                "outline": [
+                  {
+                    "x": 41.865,
+                    "y": -1.596,
+                    "z": -36.876
+                  },
+                  {
+                    "x": 49.365,
+                    "y": -1.596,
+                    "z": -36.876
+                  },
+                  {
+                    "x": 49.365,
+                    "y": -1.596,
+                    "z": -35.376
+                  },
+                  {
+                    "x": 41.865,
+                    "y": -1.596,
+                    "z": -35.376
+                  }
+                ],
+                "top": -0.595999956,
+                "bottom": -2.596,
+                "terrainElevation": -1.596
+              }
+            ],
+            "maps": [
+              {
+                "id": "55f2d3fd4bdc2d5f408b4567"
+              },
+              {
+                "id": "59fc81d786f774390775787e"
+              }
+            ],
+            "markerItem": {
+              "id": "5991b51486f77447b112d44f"
+            }
+          }
+        ],
+        "failConditions": [],
+        "storyUnlocks": [],
+        "traderTaskGroup": 2
+      },
+      {
+        "id": "669fa399033a3ce9870338a8",
+        "objectives": [
+          {
+            "id": "669fb4a56e66d3d79183a5c9",
+            "description": "Locate and obtain the helicopter logbook on Factory",
+            "type": "findQuestItem",
+            "count": 1,
+            "optional": false,
+            "possibleLocations": [
+              {
+                "map": {
+                  "id": "55f2d3fd4bdc2d5f408b4567"
+                },
+                "positions": [
+                  {
+                    "x": 26.2490044,
+                    "y": 7.864,
+                    "z": -3.60200047
+                  }
+                ]
+              },
+              {
+                "map": {
+                  "id": "59fc81d786f774390775787e"
+                },
+                "positions": [
+                  {
+                    "x": 26.2490044,
+                    "y": 7.864,
+                    "z": -3.60200047
+                  }
+                ]
+              }
+            ],
+            "maps": [
+              {
+                "id": "55f2d3fd4bdc2d5f408b4567"
+              },
+              {
+                "id": "59fc81d786f774390775787e"
+              }
+            ],
+            "questItem": {
+              "id": "66c0b90c8398582e4b0c2e27",
+              "shortName": "Logbook",
+              "name": "Pilot logbook",
+              "normalizedName": "pilot-logbook",
+              "image512pxLink": "https://assets.tarkov.dev/66c0b90c8398582e4b0c2e27-512.webp",
+              "image8xLink": "https://assets.tarkov.dev/66c0b90c8398582e4b0c2e27-8x.webp",
+              "gridImageLink": "https://assets.tarkov.dev/66c0b90c8398582e4b0c2e27-grid-image.webp",
+              "baseImageLink": "https://assets.tarkov.dev/66c0b90c8398582e4b0c2e27-base-image.webp",
+              "iconLink": "https://assets.tarkov.dev/66c0b90c8398582e4b0c2e27-icon.webp"
+            }
+          },
+          {
+            "id": "669fb4b21f2e5268651cc96a",
+            "description": "Hand over the found information",
+            "type": "giveQuestItem",
+            "count": 1,
+            "optional": false,
+            "maps": [],
+            "questItem": {
+              "id": "66c0b90c8398582e4b0c2e27",
+              "shortName": "Logbook",
+              "name": "Pilot logbook",
+              "normalizedName": "pilot-logbook",
+              "image512pxLink": "https://assets.tarkov.dev/66c0b90c8398582e4b0c2e27-512.webp",
+              "image8xLink": "https://assets.tarkov.dev/66c0b90c8398582e4b0c2e27-8x.webp",
+              "gridImageLink": "https://assets.tarkov.dev/66c0b90c8398582e4b0c2e27-grid-image.webp",
+              "baseImageLink": "https://assets.tarkov.dev/66c0b90c8398582e4b0c2e27-base-image.webp",
+              "iconLink": "https://assets.tarkov.dev/66c0b90c8398582e4b0c2e27-icon.webp"
+            }
+          }
+        ],
+        "failConditions": [],
+        "normalizedTraderRequirements": [
+          {
+            "id": "overlay.669fa399033a3ce9870338a8.54cb50c76803fa8b248b4571.level.>=.2",
+            "requirementType": "level",
+            "compareMethod": ">=",
+            "value": 2,
+            "trader": {
+              "id": "54cb50c76803fa8b248b4571",
+              "name": "Prapor"
+            }
+          }
+        ],
+        "traderLevelRequirements": [
+          {
+            "id": "overlay.669fa399033a3ce9870338a8.54cb50c76803fa8b248b4571.level.>=.2",
+            "requirementType": "level",
+            "compareMethod": ">=",
+            "trader": {
+              "id": "54cb50c76803fa8b248b4571",
+              "name": "Prapor"
+            },
+            "value": 2,
+            "level": 2
+          }
+        ],
+        "storyUnlocks": [],
+        "traderTaskGroup": 2
+      }
+    ]
+  }
+}

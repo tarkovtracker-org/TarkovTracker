@@ -285,6 +285,44 @@ describe('useMapObjectiveMarks', () => {
       expect(result.mapTaskColors.value.size).toBe(0);
     });
   });
+  it('shows Factory objectives only the beginner needs until their progress updates', async () => {
+    const { useMapObjectiveMarks } = await setup();
+    visibleTeamStores.value = { self: {}, beginner: {} };
+    const factory = '55f2d3fd4bdc2d5f408b4567';
+    const possessor = '669fa399033a3ce9870338a8';
+    const blackSwan = '669fa39b91b0a8c9680fc467';
+    const logbook = '669fb4a56e66d3d79183a5c9';
+    const exchanger = '669fb647a5be751be095da27';
+    const quests = [
+      { id: possessor, name: 'Possessor', objective: logbook },
+      { id: blackSwan, name: 'Black Swan', objective: exchanger },
+    ];
+    const tasks: Task[] = quests.map(({ id, name, objective }) => ({
+      id,
+      name,
+      objectives: [objectiveWithLocation(objective, factory)],
+    }));
+    for (const { id, objective } of quests) {
+      completedTaskIds.value.add(id);
+      completedObjectiveIds.value.add(objective);
+      unlockedTasks.value[id] = { self: true, beginner: true };
+      tasksCompletions.value[id] = { self: true, beginner: false };
+      objectiveCompletions.value[objective] = { self: true, beginner: false };
+    }
+    const result = useMapObjectiveMarks({
+      mapId: computed(() => factory),
+      shouldShowCompletedObjectives: computed(() => false),
+      shouldShowLockedObjectives: computed(() => false),
+      tasks: computed(() => tasks),
+    });
+    expect(result.mapObjectiveMarks.value).toEqual(
+      quests.map(({ objective }) => expect.objectContaining({ id: objective, users: ['beginner'] }))
+    );
+    tasksCompletions.value[possessor] = { self: true, beginner: true };
+    expect(result.mapTaskIds.value).toEqual([blackSwan]);
+    objectiveCompletions.value[exchanger] = { self: true, beginner: true };
+    expect(result.mapObjectiveMarks.value).toEqual([]);
+  });
   describe('locked tasks under the Locked and All filters', () => {
     const lockedTasks: Task[] = [
       {

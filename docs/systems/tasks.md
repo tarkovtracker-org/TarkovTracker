@@ -165,6 +165,9 @@ combines them in `app/features/tasks/TaskOptionsMenu.vue`.
   overlaid otherwise. Needed Items keeps its appearance options in the toolbar.
 - Navigation stays in the toolbar, including task status tabs, the team view selector on Tasks,
   and the All, Tasks and Hideout scope tabs on Needed Items.
+- The team selector flags settings that hide team tasks or map objectives. Its restore action
+  returns to Whole team and removes the broad visibility restrictions, without changing which
+  individual teammates you have hidden or what they share.
 - **Sort** (`SortControl`): the sort select plus a direction button.
 
 Task types (`useTaskContentFilters`) are additive: a task shows when it belongs to any selected type.
