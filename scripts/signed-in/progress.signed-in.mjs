@@ -242,11 +242,12 @@ testWithAccount(
       await owner.getByRole('button', { name: 'Customize', exact: true }).click();
       const bio = 'Disposable public appearance check';
       await owner.getByRole('textbox', { name: 'Operator Bio' }).fill(bio);
-      const { data: original } = await client
+      const { data: original, error: readError } = await client
         .from('user_profile_appearance')
         .select('appearance')
         .eq('user_id', account.id)
         .maybeSingle();
+      expect(readError).toBeNull();
       expect(original).toBeNull();
       await owner.getByRole('button', { name: 'Publish appearance', exact: true }).click();
       await expect(owner.getByText('A public appearance is saved.', { exact: true })).toBeVisible();
