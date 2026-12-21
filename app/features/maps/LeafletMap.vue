@@ -343,9 +343,12 @@
     type ObjectiveHitShape,
   } from '@/features/maps/utils/objectiveHitTest';
   import {
+    createObjectiveStackButton,
     focusStackWhenPopupAttached as scheduleStackFocus,
+    groupObjectiveChips,
     restoreMapFocusAfterPopupClose,
     selectStackedObjective,
+    uniqueStackEntries,
     type ObjectivePopupControl,
     type ObjectiveStackEntry,
   } from '@/features/maps/utils/objectiveStack';
@@ -1082,7 +1085,7 @@
     { layer: L.Layer; getLatLng: () => L.LatLngExpression; showPopup: (pinned: boolean) => void }
   >();
   const lastMarksHash = ref('');
-  type ObjectiveHitSource =
+  type ObjectiveHitSource = (
     | {
         kind: 'zone';
         objectiveId: string;
@@ -1097,8 +1100,82 @@
         objectiveId: string;
         marker: L.CircleMarker;
         control: ObjectivePopupControl;
-      };
+      }
+  ) & { chip: HTMLElement | null; taskId: string | undefined };
   let objectiveHitSources: ObjectiveHitSource[] = [];
+  let objectiveStackLayer: L.LayerGroup | null = null;
+  const objectiveStackTasks = new Map<HTMLElement, Set<string>>();
+  const objectiveCenter = (source: ObjectiveHitSource) =>
+    source.kind === 'zone' ? source.centerMarker : source.marker;
+  function showObjectiveOccurrence(source: ObjectiveHitSource, visible: boolean): void {
+    source.chip?.classList.toggle('hidden!', !visible);
+    objectiveCenter(source).getTooltip()?.getElement()?.classList.toggle('hidden!', !visible);
+  }
+  function addObjectiveStack(group: ObjectiveHitSource[], layer: L.LayerGroup): void {
+    const api = leaflet.value;
+    const anchor = group[0];
+    if (!api || !anchor) return;
+    if (group.length < 2) return;
+    const entries = uniqueStackEntries(group);
+    group.forEach((entry) =>
+      showObjectiveOccurrence(entry, entry === anchor && entries.length === 1)
+    );
+    if (entries.length > 1) addObjectiveStackButton(api, layer, anchor, entries);
+  }
+  function toStackEntry(source: ObjectiveHitSource): ObjectiveStackEntry {
+    const badge = objectiveCenter(source).getTooltip()?.getContent();
+    const floorLabel = badge instanceof HTMLElement ? badge.getAttribute('aria-label') : null;
+    return {
+      objectiveId: source.objectiveId,
+      control: source.control,
+      ...(floorLabel && { floorLabel }),
+    };
+  }
+  function addObjectiveStackButton(
+    api: NonNullable<typeof leaflet.value>,
+    layer: L.LayerGroup,
+    anchor: ObjectiveHitSource,
+    entries: ObjectiveHitSource[]
+  ): void {
+    const count = entries.length;
+    const button = createObjectiveStackButton(
+      count,
+      t('maps.tooltip.stacked_objectives', { count }),
+      () => anchor.control.showPopup(true, entries.map(toStackEntry))
+    );
+    objectiveStackTasks.set(
+      button,
+      new Set(entries.flatMap(({ taskId }) => (taskId ? [taskId] : [])))
+    );
+    api.DomEvent.disableClickPropagation(button);
+    const size = OBJECTIVE_CHIP_SIZE;
+    const icon = api.divIcon({
+      className: 'map-objective-stack-icon',
+      html: button,
+      iconSize: [size, size],
+      iconAnchor: [size / 2, size / 2],
+    });
+    layer.addLayer(api.marker(objectiveCenter(anchor).getLatLng(), { icon, keyboard: false }));
+  }
+  function refreshObjectiveStacks(): void {
+    const map = mapInstance.value;
+    const layer = objectiveStackLayer;
+    if (!map || !layer) return;
+    const active = document.activeElement;
+    const hadFocus =
+      map.getContainer().contains(active) && active?.matches('.map-objective-stack-button');
+    layer.clearLayers();
+    objectiveStackTasks.clear();
+    if (hadFocus) mapSurfaceRef.value?.focus({ preventScroll: true });
+    const candidates = objectiveHitSources.map((entry) => {
+      showObjectiveOccurrence(entry, true);
+      return { point: map.latLngToContainerPoint(objectiveCenter(entry).getLatLng()), entry };
+    });
+    groupObjectiveChips(candidates, OBJECTIVE_CHIP_SIZE + 4).forEach((group) =>
+      addObjectiveStack(group, layer)
+    );
+    applyStackHighlight();
+  }
   const toHitShape = (map: L.Map, source: ObjectiveHitSource): ObjectiveHitShape => {
     const project = (latLng: L.LatLngExpression) => map.latLngToContainerPoint(latLng);
     if (source.kind === 'zone') {
@@ -1192,12 +1269,17 @@
     });
   };
   const mountObjectiveStack = (
-    objectiveIds: string[],
+    entries: ObjectiveStackEntry[],
     onSelect: (objectiveId: string) => void,
     onClose: () => void
   ): MountedPopupContent =>
     mountPopupContent(LeafletObjectiveStack, {
-      objectiveIds,
+      objectiveIds: entries.map(({ objectiveId }) => objectiveId),
+      floorLabels: new Map(
+        entries.flatMap(({ objectiveId, floorLabel }) =>
+          floorLabel ? [[objectiveId, floorLabel]] : []
+        )
+      ),
       stories: storyById.value,
       onSelect,
       onClose,
@@ -1270,15 +1352,13 @@
       }
     };
     let showPopup = (_pinned: boolean, _entries?: ObjectiveStackEntry[]) => {};
-    const control: ObjectivePopupControl = { showPopup: (pinned) => showPopup(pinned) };
+    const control: ObjectivePopupControl = {
+      showPopup: (pinned, entries) => showPopup(pinned, entries),
+    };
     const mountLayerPopup = (pinned: boolean, entries: ObjectiveStackEntry[]) => {
       if (entries.length < 2) return mountObjectiveTooltip(objectiveId, unpinAndHide);
       const onSelect = (id: string) => selectStackedObjective(entries, id, unpinAndHide);
-      return mountObjectiveStack(
-        entries.map((entry) => entry.objectiveId),
-        onSelect,
-        unpinAndHide
-      );
+      return mountObjectiveStack(entries, onSelect, unpinAndHide);
     };
     const focusStackWhenPopupAttached = (
       pinned: boolean,
@@ -1429,6 +1509,7 @@
       activePinnedPopupCleanup = null;
     }
     objectiveLayer.value.clearLayers();
+    objectiveStackLayer = L.layerGroup().addTo(objectiveLayer.value);
     objectiveMarkers.clear();
     objectiveHitSources = [];
     zoneOutlines = [];
@@ -1569,6 +1650,8 @@
               polygon,
               centerMarker,
               control: zoneControl,
+              chip,
+              taskId,
             });
           }
         }
@@ -1581,13 +1664,15 @@
     pointEntries.forEach(({ marker, chip, objectiveId, taskId }) => {
       if (objectiveId) {
         const control = attachHoverPinPopup(marker, objectiveId, () => marker.getLatLng(), chip);
-        if (control) objectiveHitSources.push({ kind: 'point', objectiveId, marker, control });
+        if (control)
+          objectiveHitSources.push({ kind: 'point', objectiveId, marker, control, chip, taskId });
       }
       liftChipOnHover(marker, chip, taskId);
       objectiveLayer.value!.addLayer(marker);
     });
     glyphMarkers.forEach((glyph) => objectiveLayer.value!.addLayer(glyph));
     applyTaskHighlight();
+    refreshObjectiveStacks();
   }
   type ZoneOutline = {
     polygon: L.Polygon;
@@ -1673,7 +1758,17 @@
         chip.classList.toggle('is-task-dimmed', active && taskId !== highlighted);
       });
     });
+    applyStackHighlight();
     refreshZoneOutlines();
+  }
+  function applyStackHighlight(): void {
+    const taskId = props.highlightedTaskId;
+    const active = Boolean(taskId && taskChips.has(taskId));
+    objectiveStackTasks.forEach((ids, button) => {
+      const highlighted = Boolean(taskId && ids.has(taskId));
+      button.classList.toggle('scale-115', active && highlighted);
+      button.classList.toggle('opacity-30', active && !highlighted);
+    });
   }
   function createExtractMarkers(): void {
     if (!leaflet.value || !extractLayer.value || !props.map) return;
@@ -2057,6 +2152,7 @@
       if (oldInstance && oldInstance !== instance) {
         oldInstance.off('zoomend', updateCurrentMapZoom);
         oldInstance.off('zoomend', refreshZoneOutlines);
+        oldInstance.off('zoomend', refreshObjectiveStacks);
         oldInstance.off('resize', updateCurrentMapZoom);
         oldInstance.off('click', closeOpenPin);
       }
@@ -2073,6 +2169,8 @@
       instance.on('zoomend', updateCurrentMapZoom);
       instance.off('zoomend', refreshZoneOutlines);
       instance.on('zoomend', refreshZoneOutlines);
+      instance.off('zoomend', refreshObjectiveStacks);
+      instance.on('zoomend', refreshObjectiveStacks);
       // A resize changes the whole-map fit zoom that the names threshold is measured from.
       instance.off('resize', updateCurrentMapZoom);
       instance.on('resize', updateCurrentMapZoom);
@@ -2158,6 +2256,7 @@
     if (mapInstance.value) {
       mapInstance.value.off('zoomend', updateCurrentMapZoom);
       mapInstance.value.off('zoomend', refreshZoneOutlines);
+      mapInstance.value.off('zoomend', refreshObjectiveStacks);
       mapInstance.value.off('resize', updateCurrentMapZoom);
       mapInstance.value.off('click', closeOpenPin);
     }

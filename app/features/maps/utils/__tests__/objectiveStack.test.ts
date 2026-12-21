@@ -1,9 +1,12 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  createObjectiveStackButton,
   focusStackWhenPopupAttached,
+  groupObjectiveChips,
   restoreMapFocusAfterPopupClose,
   selectStackedObjective,
+  uniqueStackEntries,
   type ObjectiveStackEntry,
 } from '@/features/maps/utils/objectiveStack';
 afterEach(() => {
@@ -61,5 +64,34 @@ describe('stacked objective popup interactions', () => {
     unrelatedButton.focus();
     expect(restoreMapFocusAfterPopupClose(popup, mapSurface, document.activeElement)).toBe(false);
     expect(document.activeElement).toBe(unrelatedButton);
+  });
+});
+describe('visible objective groups', () => {
+  const entry = (objectiveId: string) => ({ objectiveId, control: { showPopup: vi.fn() } });
+  it('groups nearby screenspace chips and separates them when zoomed in', () => {
+    const first = entry('first');
+    const second = entry('second');
+    const third = entry('third');
+    const projected = (scale: number) =>
+      [first, second, third].map((entry, index) => ({ point: { x: index * scale, y: 0 }, entry }));
+    expect(groupObjectiveChips(projected(20), 30)).toEqual([[first, second], [third]]);
+    expect(groupObjectiveChips(projected(31), 30)).toEqual([[first], [second], [third]]);
+  });
+  it('counts each objective once without changing the active occurrence', () => {
+    const first = entry('first');
+    const second = entry('second');
+    expect(uniqueStackEntries([first, entry('first'), second])).toEqual([first, second]);
+  });
+  it('uses a native button with a visible count, translated name and action', () => {
+    const show = vi.fn();
+    const button = createObjectiveStackButton(3, '3 objectives here', show);
+    document.body.append(button);
+    button.focus();
+    expect(document.activeElement).toBe(button);
+    expect(button.tagName).toBe('BUTTON');
+    expect(button.textContent).toBe('3');
+    expect(button.getAttribute('aria-label')).toBe('3 objectives here');
+    button.click();
+    expect(show).toHaveBeenCalledOnce();
   });
 });

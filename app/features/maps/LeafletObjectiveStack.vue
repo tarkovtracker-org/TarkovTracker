@@ -38,6 +38,9 @@
             <span class="text-surface-100 w-full truncate text-xs font-semibold">
               {{ entry.taskName }}
             </span>
+            <span v-if="floorLabels?.has(entry.id)" class="text-surface-300 text-xs">
+              {{ floorLabels.get(entry.id) }}
+            </span>
             <span
               v-if="!isCompact || hasDuplicateTaskNames || stories?.has(entry.id)"
               class="text-surface-400 line-clamp-2 w-full text-xs leading-snug"
@@ -68,6 +71,7 @@
   import type { Composer } from 'vue-i18n';
   const props = defineProps<{
     objectiveIds: string[];
+    floorLabels?: Map<string, string>;
     stories?: Map<string, StoryPoint>;
     t: Composer['t'];
   }>();

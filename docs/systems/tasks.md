@@ -614,7 +614,9 @@ name, floor direction and requirements.
 `app/features/maps/utils/objectiveGlyphs.ts` draws high-contrast 26 px chips by upstream type.
 The transparent same-size dot or zone owns hover, click and stacked hit-testing. Keep the chip
 above its zone and below extract pins. Distant-floor chips fade and regain contrast on hover.
-Zone outlines appear at two chip widths/heights or on hover at any size.
+Zone outlines appear at two chip widths/heights or on hover at any size. Close objective chips
+and their floor arrows share a numbered marker. Click, tap, or focus it and press Enter to
+choose an objective; zooming in separates markers as space becomes available.
 
 `app/utils/maps/objectiveColors.ts` owns category, quest and objective-type colors,
 color-blind-safe palettes and overrides. Stable automatic colors use pre-hide `mapTaskIds`.
