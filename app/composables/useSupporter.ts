@@ -80,7 +80,9 @@ const seasonPassStatusState = ref<SeasonPassStatus | null>(null);
 const loading = ref(false);
 const error = ref<string | null>(null);
 const checkoutRequest = shallowRef<AbortController | null>(null);
-const checkoutPending = computed(() => checkoutRequest.value !== null);
+// Retain the badge across navigation, but don't offer checkout against a stale snapshot.
+const pageRefreshPending = ref(false);
+const checkoutPending = computed(() => pageRefreshPending.value || checkoutRequest.value !== null);
 const CHECKOUT_RETRY_WINDOW_MS = 24 * 60 * 60 * 1000;
 let checkoutAttempt: { scope: string; id: string; expiresAt: number } | null = null;
 function getCheckoutAttemptId(scope: string) {
@@ -138,14 +140,23 @@ export function useSupporterRealtime() {
   const { $supabase } = useNuxtApp();
   const supporter = useSupporter();
   const account = () => ($supabase.user?.loggedIn ? $supabase.user.id : null);
-  const start = async (owner: NonNullable<typeof livePages>) => {
+  const join = async (userId: string) => {
     try {
-      const loaded = await supporter.subscribe(owner.userId);
-      if (loaded || livePages !== owner || account() !== owner.userId) return;
-      // A failed leave can prevent a join before any read was started.
-      await supporter.fetchStatus(owner.userId);
+      return await supporter.subscribe(userId);
     } catch (cause) {
       logger.warn('[Supporter] Live status unavailable', cause);
+      return false;
+    }
+  };
+  const start = async (owner: NonNullable<typeof livePages>) => {
+    pageRefreshPending.value = true;
+    try {
+      const loaded = await join(owner.userId);
+      if (loaded || livePages !== owner) return;
+      // A failed leave can prevent a join before any read was started.
+      await supporter.fetchStatus(owner.userId);
+    } finally {
+      if (livePages === owner) pageRefreshPending.value = false;
     }
   };
   const acquire = (userId: string) => {
@@ -159,6 +170,7 @@ export function useSupporterRealtime() {
       owner.count -= 1;
       if (owner !== livePages || owner.count > 0) return;
       livePages = null;
+      pageRefreshPending.value = false;
       supporter.unsubscribe();
     };
   };

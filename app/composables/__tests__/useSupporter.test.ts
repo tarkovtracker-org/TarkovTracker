@@ -104,6 +104,43 @@ describe('useSupporter', () => {
     live.on.mock.calls[0]![2]();
     expect(mockMaybeSingle).toHaveBeenCalledTimes(2);
   });
+  it('holds purchase controls until the page refresh replaces cached non-ownership', async () => {
+    const { useSupporter } = await import('@/composables/useSupporter');
+    const supporter = useSupporter();
+    const live = fakeChannel();
+    mockChannel.mockReturnValue(live);
+    mockMaybeSingle.mockResolvedValueOnce({ data: null, error: null });
+    await supporter.fetchStatus(userState.id);
+    const page = await mountLivePage();
+    await flushPromises();
+    expect(supporter.hasCurrentStatus.value).toBe(true);
+    expect(supporter.checkoutPending.value).toBe(true);
+    mockMaybeSingle.mockResolvedValueOnce({ data: { season_pass_state: 'paid' }, error: null });
+    live.subscribe.mock.calls[0]![0]('SUBSCRIBED');
+    await flushPromises();
+    expect(supporter.seasonPassStatus.value).toBe('paid');
+    expect(supporter.checkoutPending.value).toBe(false);
+    page.unmount();
+  });
+  it.each([false, true])(
+    'keeps a checkout read after page exit unless reset: %s',
+    async (reset) => {
+      const { useSupporter } = await import('@/composables/useSupporter');
+      const supporter = useSupporter();
+      mockChannel.mockReturnValue(fakeChannel());
+      const page = await mountLivePage();
+      await flushPromises();
+      const pending = createDeferred<{ data: { pass_paid_at: string }; error: null }>();
+      mockMaybeSingle.mockReturnValueOnce(pending.promise);
+      const read = supporter.fetchStatus(userState.id);
+      page.unmount();
+      if (reset) supporter.reset();
+      pending.resolve({ data: { pass_paid_at: '2026-12-01' }, error: null });
+      await expect(read).resolves.toBe(!reset);
+      expect(supporter.badgeLabel.value).toBe(reset ? null : 'Timmy');
+      expect(supporter.checkoutPending.value).toBe(false);
+    }
+  );
   it('drops late joins and change notifications on account switch and logout', async () => {
     const first = fakeChannel();
     const second = fakeChannel();
