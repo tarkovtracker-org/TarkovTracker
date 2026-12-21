@@ -191,8 +191,7 @@ const state = (page) =>
     objectives
   );
 const tasks = ['669fa399033a3ce9870338a8', '669fa39b91b0a8c9680fc467'];
-async function seedFactory(admin, account, owner) {
-  const { page, id } = account;
+async function resetFactoryCatalog(page) {
   await page.goto('about:blank');
   // Earlier routes can populate the catalog cache before fixture interception.
   const session = await page.context().newCDPSession(page);
@@ -205,6 +204,23 @@ async function seedFactory(admin, account, owner) {
     await session.detach();
   }
   await installFactoryCatalog(page);
+}
+function factoryProgress(previous, isOwner) {
+  return {
+    ...previous,
+    level: isOwner ? 55 : 22,
+    traders: {
+      '5a7c2eca46aef81a7ca2145d': { level: 2 }, // Mechanic: Black Swan
+      '54cb50c76803fa8b248b4571': { level: 2 }, // Prapor: Possessor
+    },
+    taskCompletions: isOwner
+      ? Object.fromEntries(tasks.map((t) => [t, { complete: true, timestamp: Date.now() }]))
+      : {},
+  };
+}
+async function seedFactory(admin, account, owner) {
+  const { page, id } = account;
+  await resetFactoryCatalog(page);
   const table = admin.from('user_game_mode_progress');
   const { data, error } = await table
     .select('progress_data')
@@ -218,18 +234,7 @@ async function seedFactory(admin, account, owner) {
       user_id: id,
       game_mode: 'pvp',
       season_number: 0,
-      progress_data: {
-        ...data?.progress_data,
-        level: account === owner ? 55 : 22,
-        traders: {
-          '5a7c2eca46aef81a7ca2145d': { level: 2 }, // Mechanic: Black Swan
-          '54cb50c76803fa8b248b4571': { level: 2 }, // Prapor: Possessor
-        },
-        taskCompletions:
-          account === owner
-            ? Object.fromEntries(tasks.map((t) => [t, { complete: true, timestamp: Date.now() }]))
-            : {},
-      },
+      progress_data: factoryProgress(data?.progress_data, account === owner),
     },
     { onConflict: 'user_id,game_mode,season_number' }
   );

@@ -10,6 +10,9 @@ const UPopoverStub = { template: '<div><slot /><slot name="content" /></div>' };
 type SetupOptions = {
   userView?: string;
   taskTeamAllHidden?: boolean;
+  mapTeamAllHidden?: boolean;
+  mapShowTeamObjectives?: boolean;
+  sharedByAllOnly?: boolean;
   teammates?: string[];
   teamMembers?: string[];
   hiddenTeammates?: Record<string, boolean>;
@@ -21,6 +24,9 @@ const setup = async (options: SetupOptions = {}) => {
   const preferencesStore = {
     getTaskUserView: options.userView ?? 'self',
     taskTeamAllHidden: options.taskTeamAllHidden ?? false,
+    mapTeamAllHidden: options.mapTeamAllHidden ?? false,
+    getMapShowTeamObjectives: options.mapShowTeamObjectives ?? true,
+    getTaskSharedByAllOnly: options.sharedByAllOnly ?? false,
     teamHide: { ...(options.hiddenTeammates ?? {}) } as Record<string, boolean>,
     teamIsHidden: vi.fn(
       (teamId: string) =>
@@ -95,20 +101,41 @@ describe('TaskTeamFilter', () => {
     });
     expect(preferencesStore.setTaskUserView).toHaveBeenCalledWith('self');
   });
-  it('restores team tasks and markers explicitly without clearing individual exclusions', async () => {
-    const { wrapper, preferencesStore } = await setup({
+  it.each([
+    ['team tasks hidden', { taskTeamAllHidden: true }],
+    ['team markers hidden', { mapTeamAllHidden: true }],
+    ['team objectives disabled', { mapShowTeamObjectives: false }],
+    ['shared-by-all only', { sharedByAllOnly: true }],
+  ] as const)(
+    'restores the whole team when %s without clearing individual exclusions',
+    async (_, restriction) => {
+      const { wrapper, preferencesStore } = await setup({
+        teammates: ['friend', 'excluded'],
+        userView: 'self',
+        hiddenTeammates: { excluded: true },
+        ...restriction,
+      });
+      expect(wrapper.get('button[aria-label]').attributes('aria-description')).toBe(
+        'team_restricted'
+      );
+      expect(preferencesStore.setQuestTeamHideAll).not.toHaveBeenCalled();
+      await findRow(wrapper, 'restore_team')!.trigger('click');
+      expect(preferencesStore.setQuestTeamHideAll).toHaveBeenCalledWith(false);
+      expect(preferencesStore.setMapTeamHideAll).toHaveBeenCalledWith(false);
+      expect(preferencesStore.setMapShowTeamObjectives).toHaveBeenCalledWith(true);
+      expect(preferencesStore.setTaskSharedByAllOnly).toHaveBeenCalledWith(false);
+      expect(preferencesStore.setTaskUserView).toHaveBeenCalledWith('all');
+      expect(preferencesStore.toggleHidden).not.toHaveBeenCalled();
+      expect(preferencesStore.teamHide).toEqual({ excluded: true });
+    }
+  );
+  it('does not offer restore without restrictive filters', async () => {
+    const { wrapper } = await setup({
       teammates: ['friend', 'excluded'],
-      userView: 'all',
-      taskTeamAllHidden: true,
       hiddenTeammates: { excluded: true },
     });
-    expect(preferencesStore.setQuestTeamHideAll).not.toHaveBeenCalled();
-    await findRow(wrapper, 'restore_team')!.trigger('click');
-    expect(preferencesStore.setQuestTeamHideAll).toHaveBeenCalledWith(false);
-    expect(preferencesStore.setMapTeamHideAll).toHaveBeenCalledWith(false);
-    expect(preferencesStore.setMapShowTeamObjectives).toHaveBeenCalledWith(true);
-    expect(preferencesStore.setTaskSharedByAllOnly).toHaveBeenCalledWith(false);
-    expect(preferencesStore.toggleHidden).not.toHaveBeenCalled();
+    expect(wrapper.get('button[aria-label]').attributes('aria-description')).toBeUndefined();
+    expect(findRow(wrapper, 'restore_team')).toBeUndefined();
   });
   it('toggles teammate visibility', async () => {
     const { wrapper, preferencesStore } = await setup({
