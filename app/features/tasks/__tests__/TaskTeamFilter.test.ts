@@ -27,6 +27,10 @@ const setup = async (options: SetupOptions = {}) => {
         teamId !== 'self' &&
         (preferencesStore.taskTeamAllHidden || preferencesStore.teamHide[teamId] === true)
     ),
+    setQuestTeamHideAll: vi.fn(),
+    setMapTeamHideAll: vi.fn(),
+    setMapShowTeamObjectives: vi.fn(),
+    setTaskSharedByAllOnly: vi.fn(),
     setTaskUserView: vi.fn(),
     toggleHidden: vi.fn((teamId: string) => {
       preferencesStore.teamHide[teamId] = !preferencesStore.teamHide[teamId];
@@ -90,6 +94,21 @@ describe('TaskTeamFilter', () => {
       hasTeam: true,
     });
     expect(preferencesStore.setTaskUserView).toHaveBeenCalledWith('self');
+  });
+  it('restores team tasks and markers explicitly without clearing individual exclusions', async () => {
+    const { wrapper, preferencesStore } = await setup({
+      teammates: ['friend', 'excluded'],
+      userView: 'all',
+      taskTeamAllHidden: true,
+      hiddenTeammates: { excluded: true },
+    });
+    expect(preferencesStore.setQuestTeamHideAll).not.toHaveBeenCalled();
+    await findRow(wrapper, 'restore_team')!.trigger('click');
+    expect(preferencesStore.setQuestTeamHideAll).toHaveBeenCalledWith(false);
+    expect(preferencesStore.setMapTeamHideAll).toHaveBeenCalledWith(false);
+    expect(preferencesStore.setMapShowTeamObjectives).toHaveBeenCalledWith(true);
+    expect(preferencesStore.setTaskSharedByAllOnly).toHaveBeenCalledWith(false);
+    expect(preferencesStore.toggleHidden).not.toHaveBeenCalled();
   });
   it('toggles teammate visibility', async () => {
     const { wrapper, preferencesStore } = await setup({

@@ -12,6 +12,7 @@
       <span class="hidden max-w-28 truncate text-xs leading-none uppercase sm:inline">
         {{ selectedLabel }}
       </span>
+      <UIcon v-if="teamRestricted" name="i-mdi-filter-alert" class="size-4" />
     </UButton>
     <template #content>
       <div class="w-64 space-y-0.5 p-1.5">
@@ -26,6 +27,14 @@
           <UBadge size="sm" color="primary" variant="solid" class="uppercase">
             {{ t('page.tasks.user_views.yourself') }}
           </UBadge>
+        </button>
+        <button
+          v-if="teamRestricted"
+          type="button"
+          class="text-primary w-full p-2 text-left text-xs"
+          @click="showTeamTasks"
+        >
+          {{ t('page.tasks.filters.restore_team') }}
         </button>
         <div v-for="teamId in teammates" :key="teamId" class="flex items-center gap-1">
           <button
@@ -100,6 +109,21 @@
     if (!hasSystemInitiallyLoaded.value) return false;
     return !hasTeam();
   });
+  const teamRestricted = computed(
+    () =>
+      preferencesStore.taskTeamAllHidden ||
+      preferencesStore.mapTeamAllHidden ||
+      preferencesStore.getMapShowTeamObjectives === false ||
+      preferencesStore.getTaskSharedByAllOnly
+  );
+  const showTeamTasks = () => {
+    // Restore display filters only; keep individual exclusions and sharing permissions.
+    preferencesStore.setQuestTeamHideAll(false);
+    preferencesStore.setMapTeamHideAll(false);
+    preferencesStore.setMapShowTeamObjectives(true);
+    preferencesStore.setTaskSharedByAllOnly(false);
+    preferencesStore.setTaskUserView('all');
+  };
   const isTeammateHidden = (teamId: string): boolean => preferencesStore.teamIsHidden(teamId);
   const isTeammateIndividuallyHidden = (teamId: string): boolean =>
     preferencesStore.teamHide?.[teamId] === true;
