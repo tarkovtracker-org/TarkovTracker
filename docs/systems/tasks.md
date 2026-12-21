@@ -428,7 +428,9 @@ filters such as Kappa, map, and search.
 
 Authenticated gateway evaluations may supply a boolean `requireTraderLevels` from the same
 progress snapshot. Omission retains the preference lookup. Only a fresh matching evaluation
-returns `X-Availability-Release`, an opaque URI-encoded manifest batch identity, not a timestamp.
+returns `X-Availability-Release` when the evaluator build commit is known. The opaque token is
+`v2:<full lowercase build SHA>:<URI-encoded manifest batch identity>`. An evaluator-only deploy
+therefore invalidates saved tokens even when the catalog has not changed.
 For a matching progress revision, edition, mode and preference, the gateway can send only
 `{ mode, knownRelease }`. The private, no-store reply is `{ unchanged, release }` and reads
 only the current manifest. Missing evidence yields `false` and `null`. On any mismatch send the

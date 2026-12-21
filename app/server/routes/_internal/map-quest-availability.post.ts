@@ -12,6 +12,7 @@ import {
 } from '@/server/utils/mapAvailabilityRequest';
 import { mapAvailableQuestIds, prepareAvailability } from '@/server/utils/mapQuestAvailability';
 import { readCatalogBatch, readNeutralCatalog } from '@/server/utils/serveCatalog';
+import { normalizeBuildCommit } from '@/utils/buildCommit';
 import { API_GAME_MODES, GAME_MODE_VALUES, type GameMode } from '@/utils/constants';
 import { sanitizeOwnedProgressData } from '@/utils/progressSanitizers';
 import type {
@@ -193,9 +194,17 @@ function availabilityBatch(event: H3Event, mode: GameMode) {
     datasets.map((name) => name + '/' + API_GAME_MODES[mode])
   );
 }
+function availabilityRelease(event: H3Event, identity: string | undefined) {
+  const build = normalizeBuildCommit(useRuntimeConfig(event).public.buildCommit);
+  return build && identity ? 'v2:' + build + ':' + encodeURIComponent(identity) : null;
+}
+function setAvailabilityRelease(event: H3Event, identity: string) {
+  const release = availabilityRelease(event, identity);
+  if (release) setHeader(event, 'X-Availability-Release', release);
+}
 async function probeRelease(event: H3Event, mode: GameMode, knownRelease: string) {
   const batch = await availabilityBatch(event, mode);
-  const release = batch ? encodeURIComponent(batch.identity) : null;
+  const release = availabilityRelease(event, batch?.identity);
   return { unchanged: release === knownRelease, release };
 }
 function cachedCatalog(mode: GameMode, identity: string, gameEdition: number) {
@@ -217,7 +226,7 @@ async function loadAvailabilityCatalog(event: H3Event, mode: GameMode, gameEditi
   const batch = await availabilityBatch(event, mode);
   const hit = batch && cachedCatalog(mode, batch.identity, gameEdition);
   if (hit) {
-    setHeader(event, 'X-Availability-Release', encodeURIComponent(hit.identity));
+    setAvailabilityRelease(event, hit.identity);
     return hit;
   }
   const parts = await readParts(event, catalogMode, batch?.manifest);
@@ -225,7 +234,7 @@ async function loadAvailabilityCatalog(event: H3Event, mode: GameMode, gameEditi
   const release = parts.core.release!;
   const snapshot = { catalog, indexes: prepareAvailability(catalog), release };
   if (canRetain(batch, parts)) {
-    setHeader(event, 'X-Availability-Release', encodeURIComponent(batch.identity));
+    setAvailabilityRelease(event, batch.identity);
     rememberCatalog(mode, {
       ...snapshot,
       identity: batch.identity,

@@ -16,11 +16,14 @@ vi.mock('@/server/utils/serveCatalog', () => ({
   readCatalogBatch: vi.fn(),
   readNeutralCatalog: vi.fn(),
 }));
+const { publicConfig } = vi.hoisted(() => ({ publicConfig: { buildCommit: '' } }));
 mockNuxtImport('useRuntimeConfig', () => () => ({
+  public: publicConfig,
   mapAvailabilityServiceToken: 'fixture-map-token',
   supabaseUrl: 'https://example.supabase.co',
   supabaseServiceKey: 'fixture-service-key',
 }));
+const buildCommit = 'a'.repeat(40);
 const token = 'fixture-map-token';
 const userId = 'c0fe3f73-2b60-4039-bd00-7a912b249e55';
 const request = toWebHandler(createApp().use(apiProtection).use(availability));
@@ -35,6 +38,7 @@ const call = (body: string, authorization = 'Bearer ' + token) =>
   );
 describe('Tracker map availability service', () => {
   beforeEach(() => {
+    publicConfig.buildCommit = buildCommit;
     vi.mocked(adminSupabaseFetch).mockResolvedValue([{ tasks_require_trader_levels: true }]);
     const data = {
       'tasks-core': {
@@ -104,7 +108,7 @@ describe('Tracker map availability service', () => {
   );
   it('checks only the current manifest identity after authentication', async () => {
     const identity = '[42,"overlay",[]]';
-    const release = encodeURIComponent(identity);
+    const release = 'v2:' + buildCommit + ':' + encodeURIComponent(identity);
     const body = JSON.stringify({ mode: 'pvp', knownRelease: release });
     expect((await call(body, 'Bearer invalid')).status).toBe(401);
     expect(readCatalogBatch).not.toHaveBeenCalled();
@@ -119,11 +123,47 @@ describe('Tracker map availability service', () => {
     const response = await call(body);
     expect(response.headers.get('cache-control')).toBe('private, no-store');
     expect(await response.json()).toEqual({ unchanged: true, release });
-    expect(await (await call(body)).json()).toEqual({ unchanged: false, release: 'changed' });
+    expect(await (await call(body)).json()).toEqual({
+      unchanged: false,
+      release: 'v2:' + buildCommit + ':changed',
+    });
     expect(await (await call(body)).json()).toEqual({ unchanged: false, release: null });
     expect(readCatalogBatch).toHaveBeenCalledTimes(3);
     expect(readNeutralCatalog).not.toHaveBeenCalled();
     expect(adminSupabaseFetch).not.toHaveBeenCalled();
+  });
+  it('invalidates a previous evaluator build without changing the catalog release', async () => {
+    const identity = '[300,"overlay",[]]';
+    const previous = 'v2:' + buildCommit + ':' + encodeURIComponent(identity);
+    vi.mocked(readCatalogBatch).mockResolvedValue({
+      manifest: { completedAt: 300, overlaySha: 'overlay', entries: {} },
+      identity,
+      size: 1024,
+    });
+    const read = vi.mocked(readNeutralCatalog);
+    const original = read.getMockImplementation()!;
+    read.mockImplementation(async (...args) => ({
+      ...(await original(...args)),
+      release: '300',
+    }));
+    const evaluate = async (expected: string | null) => {
+      const response = await call(input);
+      expect(response.status).toBe(200);
+      expect(response.headers.get('X-Catalog-Release')).toBe('300');
+      expect(response.headers.get('X-Availability-Release')).toBe(expected);
+    };
+    await evaluate(previous);
+    publicConfig.buildCommit = 'B'.repeat(40);
+    const release = 'v2:' + 'b'.repeat(40) + ':' + encodeURIComponent(identity);
+    const probe = async (knownRelease: string) =>
+      (await call(JSON.stringify({ mode: 'pvp', knownRelease }))).json();
+    expect(await probe(previous)).toEqual({ unchanged: false, release });
+    expect(await probe(encodeURIComponent(identity))).toEqual({ unchanged: false, release });
+    await evaluate(release);
+    publicConfig.buildCommit = 'unknown';
+    expect(await probe(release)).toEqual({ unchanged: false, release: null });
+    await evaluate(null);
+    expect(read).toHaveBeenCalledTimes(5);
   });
   it('rejects non-boolean preferences and mixed or invalid probes', async () => {
     for (const body of [
@@ -198,7 +238,7 @@ describe('Tracker map availability service', () => {
     expect((await call(input)).status).toBe(200);
     vi.mocked(adminSupabaseFetch).mockResolvedValue([{ tasks_require_trader_levels: false }]);
     const second = await call(input);
-    expect(second.headers.get('X-Availability-Release')).toBe('101');
+    expect(second.headers.get('X-Availability-Release')).toBe('v2:' + buildCommit + ':101');
     expect((await second.json()).activeTaskIds).toContain('loyalty-gated');
     expect(adminSupabaseFetch).toHaveBeenCalledTimes(2);
     const unknown = JSON.stringify({ ...JSON.parse(input), gameEdition: 99 });
@@ -230,7 +270,7 @@ describe('Tracker map availability service', () => {
       expect(response.headers.get('X-Catalog-Release')).toBe(String(release));
       const scopes = vi.mocked(readCatalogBatch).mock.lastCall![1];
       expect(response.headers.get('X-Availability-Release')).toBe(
-        encodeURIComponent(JSON.stringify([release, scopes]))
+        'v2:' + buildCommit + ':' + encodeURIComponent(JSON.stringify([release, scopes]))
       );
       expect(response.headers.get('Cache-Control')).toBe('private, no-store');
     }
