@@ -43,3 +43,24 @@ PostgREST, production database capacity, or spend.
 
 Do not replace the Pages binding until route-level compatibility, failure
 policies, safe cutover/rollback, and realistic staged latency/load are proven.
+
+## Disposable Pages facade adapter
+
+After the normal dependency setup and Nuxt prepare, run from the repo root:
+
+```sh
+pnpm exec vitest run --config experiments/postgres-pages-quota/vitest.config.mts
+```
+
+These tests inject a loopback-only PostgREST transport into the existing
+`createSharedCacheHandle` and `consumeSharedRateLimitWithReset` facade.
+A synthetic response verifies exact denial/reset and pseudonymized input.
+Malformed replies, transport failures, and configuration errors do not
+retry the RPC or call a Durable Object. The existing facade retains its
+local fallback and failure callback; diagnostics depend on that callback
+to drop the event rather than use the fallback decision.
+
+This runs against a fake PostgREST transport, not hosted Supabase or a
+deployed Pages app. No runtime selector, role binding, or schema exposure
+is installed. A real rollout must expose only a narrow server-owned
+adapter endpoint, not open the lab schema to client roles.
