@@ -55,6 +55,13 @@ describe('LeafletObjectiveStack', () => {
       'maps.objective_icons.kinds.other'
     );
   });
+  it('shows the floor direction beside the matching objective', async () => {
+    const { wrapper } = await setup();
+    await wrapper.setProps({ floorLabels: new Map([['obj-zone', '1 floor above']]) });
+    const entries = wrapper.findAll('li button');
+    expect(entries[0]!.text()).not.toContain('1 floor above');
+    expect(entries[1]!.text()).toContain('1 floor above');
+  });
   it('selects the clicked objective', async () => {
     const { wrapper, onSelect } = await setup();
     await wrapper.findAll('li button')[1]!.trigger('click');
