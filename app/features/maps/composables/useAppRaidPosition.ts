@@ -32,8 +32,8 @@ export function provideAppRaidPosition() {
   const supabase = useNuxtApp().$supabase;
   watch(() => supabase?.user.id, session.resetPosition, { flush: 'sync' });
   const router = useRouter();
-  const prepareDashboardNavigation = useRaidScreenshotHandoff(router, session, metadata, supabase);
-  useRaidMapNavigation(router, session, () => liveLogs.currentRaid, prepareDashboardNavigation);
+  const prepareMapEntry = useRaidScreenshotHandoff(router, session, metadata, supabase);
+  useRaidMapNavigation(router, session, () => liveLogs.currentRaid, prepareMapEntry);
   return session;
 }
 export function useOptionalAppRaidPosition() {
