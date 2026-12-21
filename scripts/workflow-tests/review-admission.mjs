@@ -1212,6 +1212,25 @@ test('only authenticated pending/missing status or incomplete trusted publisher 
     (error) => !(error instanceof AdmissionPending)
   );
 });
+test('a completed dispatch explains known policy holds without retrying or echoing arbitrary text', async () => {
+  const f = bindingFixture();
+  f.run.event = 'workflow_dispatch';
+  f.status.state = 'failure';
+  for (const reason of [
+    'Completed exact-head independent review is required.',
+    'Sensitive or unclassified change needs exact-head collaborator approval.',
+  ]) {
+    f.status.description = reason;
+    await assert.rejects(admissionRun(f.github, repo, head, 9), (error) => {
+      assert.equal(error.message, reason);
+      return !(error instanceof AdmissionPending);
+    });
+  }
+  f.status.description = '::warning::untrusted status detail';
+  await assert.rejects(admissionRun(f.github, repo, head, 9), {
+    message: 'Review Admission did not succeed.',
+  });
+});
 test('expected dispatch blocks stale green/failure and authenticates the exact completed publisher', async () => {
   for (const state of ['success', 'failure']) {
     const f = bindingFixture();

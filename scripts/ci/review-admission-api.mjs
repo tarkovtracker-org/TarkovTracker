@@ -1,7 +1,14 @@
 import { expectedPublisherBot, requireReceiptIssuer } from './review-admission-issuer.mjs';
 import { approvalCommand } from './review-admission-attestation.mjs';
 import { requireQueueConfiguration } from './queue-configuration.mjs';
-import { AdmissionPending, CONTEXT, SHA, requireEvidence } from './review-admission-policy.mjs';
+import {
+  AdmissionPending,
+  CONTEXT,
+  INDEPENDENT_REVIEW_REQUIRED,
+  SENSITIVE_APPROVAL_REQUIRED,
+  SHA,
+  requireEvidence,
+} from './review-admission-policy.mjs';
 export async function allPages(github, endpoint, params) {
   const result = await github.paginate(endpoint, { ...params, per_page: 100 });
   requireEvidence(Array.isArray(result), 'GitHub pagination did not return a complete list.');
@@ -188,6 +195,16 @@ async function queueCommit(github, repo, group) {
     'Queue commit is not exactly one commit ahead of main.'
   );
 }
+function requireAdmissionState(status) {
+  // Only log known policy text, never arbitrary status descriptions in an Actions runner.
+  const hold = [INDEPENDENT_REVIEW_REQUIRED, SENSITIVE_APPROVAL_REQUIRED].find(
+    (reason) => reason === status.description
+  );
+  requireEvidence(
+    ['pending', 'success'].includes(status.state),
+    hold ?? 'Review Admission did not succeed.'
+  );
+}
 export async function admissionRun(github, repo, head, expectedRunId) {
   const expectedBot = expectedPublisherBot();
   await requireExpectedPublisher(github, repo, expectedRunId);
@@ -199,10 +216,6 @@ export async function admissionRun(github, repo, head, expectedRunId) {
   const status = statuses.find((item) => item.context === CONTEXT);
   if (!status) throw new AdmissionPending('Review Admission has not published a status yet.');
   requireEvidence(
-    ['pending', 'success'].includes(status.state),
-    'Review Admission did not succeed.'
-  );
-  requireEvidence(
     status.creator.id === expectedBot && status.creator.type === 'Bot',
     'Admission status was not created by the configured publisher.'
   );
@@ -211,6 +224,7 @@ export async function admissionRun(github, repo, head, expectedRunId) {
   const runId = Number(status.target_url.slice(prefix.length));
   requireEvidence(Number.isSafeInteger(runId) && runId > 0, 'Invalid admission run ID.');
   requireExpectedRun(runId, expectedRunId);
+  requireAdmissionState(status);
   const { data: run } = await github.rest.actions.getWorkflowRun({ ...repo, run_id: runId });
   requireEvidence(
     run.path === '.github/workflows/review-admission.yml',
