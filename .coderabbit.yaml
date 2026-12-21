@@ -6,6 +6,11 @@ knowledge_base:
 reviews:
   auto_review:
     enabled: true
+    drafts: false
+    # Source-branch filters are not supported. Match Dependabot's login and the locales sync title.
+    ignore_usernames:
+      - 'dependabot[bot]'
+      - 'dependabot'
     # Disable automatic per-push reviews; request follow-up reviews explicitly.
     auto_incremental_review: false
     ignore_title_keywords:

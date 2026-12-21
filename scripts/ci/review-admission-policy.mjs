@@ -65,6 +65,8 @@ export function crowdinCandidate(pr, files) {
   ].every(Boolean);
 }
 export const INDEPENDENT_REVIEW_REQUIRED = 'Completed exact-head independent review is required.';
+export const SENSITIVE_APPROVAL_REQUIRED =
+  'Sensitive or unclassified change needs exact-head collaborator approval.';
 const PROVIDERS = Object.freeze([
   {
     name: 'CodeRabbit',
@@ -272,10 +274,7 @@ function requireFindingsResolved(threads, reviews) {
 }
 function requireSensitiveApproval(sensitive, human, approval) {
   if (!sensitive) return;
-  requirePolicy(
-    Boolean(human || approval),
-    'Sensitive or unclassified change needs exact-head collaborator approval.'
-  );
+  requirePolicy(Boolean(human || approval), SENSITIVE_APPROVAL_REQUIRED);
 }
 function approvalId(human, approval) {
   if (human) return human.id;
