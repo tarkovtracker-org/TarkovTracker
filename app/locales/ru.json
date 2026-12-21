@@ -210,6 +210,9 @@
     },
     "access_warning_title": "Доступ администратора",
     "access_warning_description": "Действия здесь применяются ко всем пользователям. Вы вошли как {user}.",
+    "local_weapon_builder_title": "Local Tarkov Weapon Builder",
+    "local_weapon_builder_description": "Start the local builder server on this computer first. TarkovTracker does not host the builder or upload its assets.",
+    "open_local_weapon_builder": "Open local builder (new tab)",
     "cache_management_title": "Управление кешированием",
     "last_purge_description": "Последняя очистка: {type} в {timestamp}",
     "tarkov_data_cache_label": "Кэш данных Tarkov",
@@ -244,6 +247,17 @@
     "audit_log_fetch_failed": "Не удалось получить журнал действий",
     "no_actions_recorded": "Действия администраторов ещё не зафиксированы",
     "audit_log_by": "Автор",
+    "pass_review_title": "Season 2 pass review",
+    "pass_review_summary": "Passes at least nine months old with access limited by the cap: {count}. Review before expiry.",
+    "pass_review_empty": "No passes currently need a cap review.",
+    "pass_review_error": "Could not load pass limits. Try again.",
+    "pass_review_date": "Paid {paid} · Limit {limit}",
+    "pass_extension_days": "Additional days beyond the current limit (1–365)",
+    "pass_extension_reason": "Reason for extension",
+    "pass_extend": "Extend pass",
+    "pass_extend_confirm": "Confirm new limit of {date}",
+    "pass_extended": "Pass limit extended. The season end still applies.",
+    "pass_extension_failed": "Unable to extend this pass. Refresh and check the current limit.",
     "supporter_override_title": "Доступ ",
     "supporter_override_description": "Задайте статус сторонника для пользователя, чтобы протестировать рабочую среду без создания платежа в Stripe.",
     "supporter_target_user_label": "ID пользователя",
@@ -349,7 +363,7 @@
         "change_folder": "Change folder"
       },
       "auto_switch": {
-        "help": "Opens the raid map from Dashboard or Maps.",
+        "help": "On screenshot switches the visible Tracker tab from any page. At raid start works from Dashboard or Maps.",
         "needs_logs": "Map detection requires Live Auto-Sync.",
         "needs_screenshots": "This mode requires the screenshot watcher.",
         "needs_both": "This mode requires both Live Auto-Sync and the screenshot watcher."
@@ -497,6 +511,12 @@
       "other_account": "В этом браузере был сохранён прогресс другого аккаунта; он пропущен, чтобы не перезаписать ваш облачный прогресс.",
       "unsaved": "В этой вкладке был временный прогресс в памяти, но не было сохранённой копии в браузере (обычно после обновления страницы/сбоя), поэтому сохранён облачный прогресс.",
       "guest": "В этом браузере остался гостевой прогресс до входа в аккаунт, поэтому сохранён ваш облачный прогресс."
+    },
+    "remote_reset": {
+      "retained_title": "Progress from before the reset was kept",
+      "retained_description": "A reset from another device replaced your previous {mode} progress. Find the copy on this device under {copies} in {backup}.",
+      "blocked_title": "Remote reset not applied",
+      "blocked_description": "The browser could not save a recovery copy of your {mode} progress. Your changes are still here. Keep this tab open while you resolve the storage issue."
     },
     "progress_merged": {
       "title": "Облачный прогресс синхронизирован",
@@ -968,6 +988,14 @@
     }
   },
   "maps": {
+    "story": {
+      "title": "Show storyline objectives",
+      "hint": "✦ Available · ◆ Locked · ? Availability unknown · ✓ Completed. Use the task status tabs to change which steps appear.",
+      "possible": "Possible spawn",
+      "alternatives": "Pick up at any one of {count} locations.",
+      "browse": "Find a step on this map",
+      "open": "View storyline step"
+    },
     "basemap_credit": "By: {name}",
     "satellite_unavailable": "Satellite imagery is unavailable.",
     "floor_groups": {
@@ -1077,6 +1105,15 @@
       "copy_failed": "Unable to copy IP and port"
     },
     "raid_position": {
+      "appearance": {
+        "title": "Your position marker",
+        "style": "Style",
+        "standard": "Standard",
+        "arrow": "Arrow only",
+        "size": "Marker size",
+        "hint": "Applies to your in-raid screenshot location.",
+        "reset": "Reset marker"
+      },
       "title": "In-raid position",
       "instructions": "Connect Tarkov’s Screenshots folder and use the in-game screenshot key to update your position.",
       "privacy": "TarkovTracker reads filenames and timestamps on this device. Your images stay in the folder.",
@@ -1098,7 +1135,7 @@
       "auto_switch_off": "Off",
       "auto_switch_raid_start": "When a raid starts",
       "auto_switch_screenshot": "When I take a screenshot",
-      "auto_switch_help": "Opens the raid map from Dashboard or Maps. Requires Live Auto-Sync. Screenshot mode also needs the screenshot watcher.",
+      "auto_switch_help": "On screenshot opens the raid map in the visible Tracker tab from any page and needs the screenshot watcher. At raid start works from Dashboard or Maps. Both modes require Live Auto-Sync.",
       "stop": "Stop tracking",
       "marker": "Your last screenshot position",
       "you": "You"
@@ -1158,8 +1195,7 @@
       "reset_view": "Сбросить вид",
       "open_fullscreen": "Открыть весь экран карты",
       "exit_fullscreen": "Выйти из полноэкранного режима",
-      "drag_to_resize": "Перетащите для изменения размера карты",
-      "switch_floor": "Переключатель пола (Ctrl + свиток)"
+      "drag_to_resize": "Перетащите для изменения размера карты"
     },
     "help": {
       "title": "Управление картой",
@@ -1179,6 +1215,32 @@
     "hint": {
       "scroll": "Hold Shift and scroll to zoom the map",
       "scroll_multi_floor": "Hold Shift and scroll to zoom · Ctrl + Scroll changes floors"
+    },
+    "controls": {
+      "wheel_zoom": "Wheel zoom",
+      "wheel_floor": "Change floors with wheel",
+      "double_click_zoom": "Double-click to zoom",
+      "double_click": "Double-click",
+      "scroll_hint": "Wheel zoom hint",
+      "scroll_tip": "Zoom with {shortcut}. Find this setting in Map options → View.",
+      "reset_input": "Reset input controls",
+      "binding": {
+        "off": "Отключено",
+        "scroll": "Scroll",
+        "shift": "Shift + Scroll",
+        "ctrl": "Ctrl + Scroll",
+        "alt": "Alt + Scroll"
+      },
+      "modifier": {
+        "shift": "Shift",
+        "ctrl": "Ctrl",
+        "alt": "Alt"
+      },
+      "hint_mode": {
+        "once": "Once",
+        "always": "On every scroll",
+        "off": "Никогда"
+      }
     },
     "basemap": {
       "title": "Map style",
@@ -1262,6 +1324,14 @@
     },
     "leaderboards": {
       "title": "Player leaderboards",
+      "freshness_hint": "Filters by the last update to the source profile. Stats are cumulative, not kills or raids earned within that period.",
+      "freshness_options": {
+        "range_30d": "Last 30 days",
+        "range_3mo": "Last 3 months",
+        "range_6mo": "Last 6 months",
+        "range_1y": "Last year",
+        "range_all": "All profiles"
+      },
       "description": "Compare Escape from Tarkov player stats from cached Tarkov.dev profiles.",
       "loading": "Loading rankings…",
       "unavailable": "The player leaderboard is unavailable right now.",
@@ -1311,7 +1381,7 @@
       "rank": "Rank",
       "player": "Player",
       "social_link": "{platform} {handle}",
-      "profile_updated": "Profile synced",
+      "profile_updated": "Profile updated",
       "you": "You",
       "find_my_rank": "Find my rank",
       "find_my_rank_unlinked": "Link a Tarkov profile in Settings to highlight your rank.",
@@ -1434,10 +1504,10 @@
       "chapters_complete": "глав завершено",
       "chapter_nav_label": "Story chapters",
       "chapter_eyebrow": "Chapter",
-      "wip_title": "В разработке",
+      "coverage_title": "Storyline tracking coverage",
       "completed_during_tutorial": "Completed during tutorial",
       "wip_badge": "В процессе работы",
-      "wip_description": "Эта функция всё ещё находится в разработке. По мере того как мы продолжаем структурировать данные, контент и функциональность будут расширяться и дорабатываться. Спасибо за терпение!",
+      "coverage_description": "Track chapters and objectives here. Maps show pins only for objectives with known locations. Story progress cannot be imported from in-game screenshots yet.",
       "no_data": "Нет данных по сюжетным главам.",
       "mark_incomplete": "Отметить как невыполнено",
       "endings": "Концовки",
@@ -1475,6 +1545,24 @@
       "retired_description": "The standalone checklist is out of date. Use Tasks to track quests and Needed Items to see what you still need."
     },
     "supporter": {
+      "season_pass_title": "Season 2 Supporter Pass",
+      "season_pass_holiday": "Support in December 2026 UTC to earn the Christmas profile badge. Active subscribers already qualify.",
+      "season_pass_target": "Season 2 is tentatively scheduled for December 26, 2026. Your pass starts when payment is confirmed, even if the season starts later. Recurring subscriptions are separate.",
+      "season_pass_source": "December 17 update",
+      "season_pass_description": "Pay $20 USD once. Timmy perks start at payment confirmation and last through Season 2, with a minimum of 90 days and a maximum of 365 days from payment. No automatic renewal. The in-game Battle Pass is not included.",
+      "season_pass_original": "Your original terms still apply. Timmy perks last for 90 days from payment or through the end of Season 2, whichever is later. The 365-day limit does not apply.",
+      "season_pass_deadline": "Current pass end date: {date}",
+      "season_pass_warning": "Your Season 2 pass reaches its access limit on {date}. It will not renew automatically. Your Christmas badge and any separate subscription are unaffected.",
+      "season_pass_buy": "Get the pass · {price}",
+      "season_pass_owned": "Pass active",
+      "season_pass_included": "Already included in your subscription",
+      "season_pass_confirmation": "Waiting for Stripe to confirm your pass payment.",
+      "season_pass_unconfirmed": "We could not confirm your pass payment yet. Check its status before starting a new checkout.",
+      "season_pass_check_status": "Check payment status",
+      "season_pass_processing": "Stripe is still processing your payment. Your pass will activate once payment is confirmed.",
+      "season_pass_inactive": "Your Season 2 pass is no longer active.",
+      "season_pass_payment_failed": "Checkout ended before Stripe confirmed your pass payment.",
+      "season_pass_checkout_expired": "Your previous checkout expired. Select Get the pass to try again.",
       "title": "Поддержать TarkovTracker",
       "subtitle": "Помогите работать с сайтом. Каждый вклад направлен непосредственно на хостинг, разработку и поддержание света.",
       "billing_monthly": "Ежемесячно",
@@ -1554,6 +1642,17 @@
       "perk_discord_role_upgrade": "{tier} role in Discord, replacing the {previous} role"
     },
     "tasks": {
+      "storyline": {
+        "title": "Storyline objectives",
+        "available_count": "{count} available",
+        "chapter_progress": "{completed}/{total} complete",
+        "available": "Доступно",
+        "locked": "Заблокировано",
+        "uncertain": "Availability unknown",
+        "completed": "Выполнено",
+        "unrecorded": "Not recorded",
+        "excluded": "Excluded by your route"
+      },
       "status_tabs_label": "Task status",
       "auto_tracking_guide": "Automatic quest tracking with TarkovMonitor",
       "shared_link": {
@@ -1566,9 +1665,35 @@
       "primary_views": {
         "aria_label": "Task views",
         "graph": "Схема",
-        "needs_wider_screen": "(needs a wider screen)"
+        "needs_wider_screen": "(trader canvas needs a wider screen)"
       },
       "graph": {
+        "scope_label": "Graph views",
+        "trader_path": "By trader",
+        "kappa_path": "Kappa path",
+        "kappa_intro": "Follow the known path to Collector using your progress in this game mode.",
+        "kappa_unknown_trader": "Unknown trader",
+        "kappa_goal": "Kappa unlock",
+        "kappa_gate_met": "Met",
+        "kappa_gate_not_met": "Not met",
+        "kappa_catalog_missing": "No Kappa path is available in this game mode’s task data.",
+        "kappa_collector_missing": "Collector is missing from this task catalog. Only catalog-tagged tasks are shown.",
+        "kappa_incomplete_data": "Some prerequisites are missing, have alternate routes, or require a status other than completion. Check the individual quest details.",
+        "kappa_pool_short": "Unlock gates",
+        "kappa_pool_target_summary": "Gate for: {tasks}",
+        "kappa_pool_title": "Task-count gates for listed quests",
+        "kappa_pool_hint": "These counts apply to individual quest unlocks, not to earning a trader’s loyalty level. The same completed tasks can count toward more than one gate.",
+        "kappa_pool_targets": "Quests with this gate",
+        "kappa_pool_contributors": "Tasks that can count",
+        "kappa_pool_unverified": "The game’s count or exact contributing tasks can’t be verified from tracker progress.",
+        "kappa_any_one": "Any one of:",
+        "kappa_all_one": "All of these count together:",
+        "kappa_groups_title": "Quests by in-game loyalty group",
+        "kappa_groups_hint": "These totals count known Collector prerequisites. Catalog-tagged quests are listed separately from required completions. A task’s group is not an unlock requirement.",
+        "kappa_prerequisite_count": "{completed}/{total} prerequisites complete",
+        "kappa_catalog_only": "Catalog tags only",
+        "kappa_prerequisite": "Collector prerequisite",
+        "kappa_catalog_tag": "Catalog-tagged for Kappa",
         "focus_mode_active": "Зависимые задания для {taskName}",
         "isolate_chain": "Изолировать цепочку",
         "show_context": "Показать контекст",
@@ -1593,6 +1718,8 @@
       "filters": {
         "team_aria_label": "Show progress for {name}",
         "whole_team": "Whole team",
+        "team_restricted": "Filters are hiding some team tasks or map objectives.",
+        "restore_team": "Show visible members’ tasks and map objectives, including tasks only one member needs",
         "title": "Filter tasks",
         "types": {
           "title": "Task types",
@@ -1929,6 +2056,7 @@
         "story_chapter": "Story chapter: {chapter}",
         "in_game_progression": "Additional in-game progression",
         "availability_hint": "The tracker can't detect this. Use Mark available once the task is available in-game.",
+        "started_unmet_note": "Started in game, so this task is listed as available. Update your level, trader loyalty or completed tasks to match the game.",
         "named_pool_one": "Complete {requirement} LL{level} task for {trader}",
         "named_pool_other": "Complete {requirement} LL{level} tasks for {trader}",
         "task_pool_one": "Complete {requirement} task from the required pool",
@@ -1966,6 +2094,11 @@
       "public_requirements": "PvP station requirements",
       "no_listed_requirements": "No requirements listed for this level.",
       "status_tabs_label": "Station status",
+      "sort": {
+        "label": "Sort stations",
+        "readiness": "Ready first",
+        "name": "Name (A–Z)"
+      },
       "map": {
         "title": "Hideout map",
         "layout": "Hideout layout",
@@ -2357,6 +2490,7 @@
       "continue_discord": "Продолжить с Discord",
       "continue_google": "Продолжить с Google",
       "continue_github": "Продолжить с GitHub",
+      "last_used": "Last used",
       "popup_blocked_title": "Всплывающее окно заблокировано",
       "popup_blocked_description": "Ваш браузер заблокировал окно входа. Перенаправляем...",
       "authenticating": "Авторизация...",
@@ -2365,19 +2499,24 @@
       "error_description": "Авторизация была отменена или не удалась. Пожалуйста, попробуйте снова.",
       "success_title": "Вход выполнен",
       "success_description": "Вы вошли через {provider}.",
-      "login_options": "Варианты входа"
+      "login_options": "Варианты входа",
+      "offline_mode_title": "Offline mode",
+      "offline_mode_description": "Account sign-in and cloud sync are unavailable. You can still track progress in this browser.",
+      "preview_account_hint": "Try the profile with sample progress saved in this browser. No credentials needed.",
+      "preview_account_button": "Sign in with Preview Test Account",
+      "preview_account_success": "Signed in to the Preview Test Account."
     },
     "profile": {
       "shared_player": "Общий игрок",
-      "shared_view": "Общий вид",
       "badge_supporter": "Сторонник",
+      "badge_christmas_2026": "Christmas 2026 Supporter",
+      "badge_christmas_founder_2026": "Christmas 2026 · Founder",
       "badge_active_subscriber": "Active Subscriber",
       "loading_shared_profile": "Загрузка общего профиля...",
       "loading_data": "Загрузка данных о прогрессе...",
       "shared_not_found": "Общий профиль не найден.",
       "shared_unavailable": "Общий профиль сейчас недоступен.",
       "shared_load_failed": "Не удалось загрузить общий профиль.",
-      "shared_mode_notice": "Просмотр общего прогресса в этом режиме.",
       "share_private_intro": "Этот режим приватный. Включите общий доступ в ",
       "account_settings_link": "Настройки аккаунта",
       "share_private_outro": ", чтобы сделать эту ссылку публичной.",
@@ -2386,25 +2525,98 @@
       "mode_toggle_label": "Выберите режим профиля",
       "copy_snapshot": "Копировать снимок",
       "copy_profile_link": "Copy profile link",
-      "view_tasks": "Открыть Задания",
-      "story_no_tasks": "Ожидание данных о заданиях для формирования истории.",
-      "story_start": "Профиль «{mode}» только начинается.",
-      "story_complete": "Основная сюжетная линия заданий завершена.",
-      "story_late": "Начата поздняя стадия прогресса по вайпу.",
-      "story_mid": "В середине вайпа прогресс набирает обороты.",
-      "story_early": "Ранний прогресс с устойчивым темпом.",
-      "story_paragraph_empty": "{name}: в режиме {mode} пока нет зафиксированного прогресса с отметками времени.",
-      "story_paragraph": "{name}: активность в режиме {mode} составляет около {active_days} дн.; между первым и последним отслеженным прогрессом прошло {journey_days} дн.",
-      "next_milestone_done": "Достигнуты все этапы выполнения заданий.",
-      "next_milestone_value": "Осталось {remaining}% до достижения {milestone}% выполнения заданий.",
       "no_date": "Пока нет данных",
-      "level_meta": "Уровень профиля «{mode}» и активная фракция ({faction})",
-      "tasks_meta": "Осталось {remaining}; неуспешных ветвей: {failed}",
-      "objectives_meta": "Выполнено {completion_pct}% отслеживаемых целей",
       "hideout_catalog_unavailable": "Hideout data is unavailable for this mode.",
-      "hideout_meta": "Контрольные этапы улучшения убежища выполнены: {completed_parts}",
-      "achievement_mainline": "Прогресс основной линии заданий",
-      "achievement_objectives": "Выполнение целей",
+      "level_badge": "LVL {level}",
+      "prestige_badge": "Prestige {count}",
+      "prestige_label": "Prestige",
+      "customize_button": "Customize",
+      "share_button": "Share",
+      "preview_banner_title": "Preview Test Account Available",
+      "preview_banner_description": "Try the showcase, customization, and card export with sample progress saved only in this browser.",
+      "preview_banner_cta": "Load Test Account",
+      "preview_reset_sample": "Reset Sample Progress",
+      "operator_summary_fresh": "Fresh wipe",
+      "operator_summary_kappa_done": "Kappa complete",
+      "operator_summary_kappa": "{completed}/{total} Kappa tasks",
+      "operator_summary_tasks": "{completed}/{total} tasks complete",
+      "strip_objectives_caption": "{completed}/{total} objectives",
+      "strip_hideout_caption": "Upgrades completed",
+      "strip_storyline_caption": "Main objectives",
+      "strip_achievements_caption": "Unlocked",
+      "endgame_title": "Endgame Pursuit",
+      "trophy_case_title": "Trophy Case",
+      "trophy_case_subtitle": "{earned} of {total} achievements unlocked",
+      "trophy_case_empty": "Unlock achievements in Tarkov or check them off in the Achievements tab to showcase your rarest trophies here.",
+      "view_all_achievements": "Посмотреть все",
+      "traders_title": "Trader Standing",
+      "traders_subtitle": "Loyalty levels across vendors",
+      "traders_maxed": "{count}/{total} max",
+      "traders_empty": "Trader loyalty data is unavailable for this mode.",
+      "heatmap_title": "12-Week Activity",
+      "heatmap_total": "{count} events in 12 weeks",
+      "heatmap_summary": "Activity across {days} active days in the last 12 weeks.",
+      "heatmap_less": "Less",
+      "heatmap_more": "Ещё",
+      "timeline_hideout_items_grouped": "{count} hideout items delivered",
+      "tasks_search": "Search tasks or traders",
+      "tasks_filter_empty": "No tasks match the current search or filter.",
+      "customize_title": "Customize Profile",
+      "publish_appearance_title": "Public profile appearance",
+      "publish_appearance_help": "Publish your theme, bio, tags and showcase to all your public modes. Edits stay on this device until you publish again.",
+      "publish_tarkov_link": "Include my Tarkov.dev link",
+      "publish_appearance_private": "Make this mode public and turn off Streamer Mode to publish its appearance.",
+      "publish_appearance_error": "Could not sync appearance. Please try again.",
+      "appearance_published": "A public appearance is saved.",
+      "unpublish_appearance": "Remove public appearance",
+      "preview_public_appearance": "View public profile",
+      "publish_appearance": "Publish appearance",
+      "customize_subtitle": "Edit your private draft, then publish it when you are ready.",
+      "customize_accent": "Accent Theme",
+      "customize_banner": "Hero Banner",
+      "customize_avatar": "Profile Badges",
+      "avatar_mode": "Mode only",
+      "avatar_achievement": "Mode + trophy",
+      "customize_avatar_achievement": "Pick an earned achievement",
+      "customize_bio": "Operator Bio",
+      "customize_bio_placeholder": "Labs main · Chasing Kappa",
+      "customize_tags": "Playstyle Tags",
+      "customize_pinned": "Pinned Trophies",
+      "customize_sections": "Overview Modules",
+      "customize_reset": "Reset",
+      "module_endgame": "Endgame Pursuit",
+      "module_trophies": "Trophy Case",
+      "module_traders": "Trader Standing",
+      "module_activity": "Activity & Heatmap",
+      "accent_mode": "Mode",
+      "accent_usec": "USEC Blue",
+      "accent_bear": "BEAR Red",
+      "accent_labs": "Labs Cyan",
+      "accent_kappa": "Kappa",
+      "accent_supporter": "Gold",
+      "banner_auto": "Faction Crest",
+      "banner_tour": "Tour",
+      "banner_falling_skies": "Falling Skies",
+      "banner_the_labyrinth": "The Labyrinth",
+      "banner_blue_fire": "Blue Fire",
+      "banner_the_unheard": "The Unheard",
+      "banner_the_ticket": "The Ticket",
+      "tag_kappa_grinder": "Kappa Grinder",
+      "tag_solo": "Solo",
+      "tag_squad": "Squad",
+      "tag_sherpa": "Sherpa",
+      "tag_chad": "Чад",
+      "tag_rat": "Rat",
+      "tag_completionist": "Completionist",
+      "tag_pve_chill": "PvE Chill",
+      "tag_labs_main": "Labs Main",
+      "share_modal_title": "Share Operator Card",
+      "share_modal_subtitle": "Download or copy a visual card for Discord, or share your live link.",
+      "share_link_label": "Public profile link",
+      "download_card_png": "Download PNG",
+      "copy_card_image": "Copy Card Image",
+      "card_copied": "Operator card image copied to clipboard.",
+      "card_downloaded": "Operator card downloaded as PNG.",
       "no_storyline": "Для этого профиля нет данных по сюжету.",
       "storyline_auto_start": "Автозапуск",
       "storyline_discovered": "Обнаружено",
@@ -2429,10 +2641,10 @@
       "no_timeline": "Для этого режима пока нет активности с временными метками.",
       "progress_overview": "Обзор прогресса",
       "progress_overview_subtitle": "Сводка пути и темпа",
-      "next_milestone": "Следующий рубеж",
-      "total_actions": "Отслеживаемые действия",
-      "total_actions_value": "Зафиксировано приростов целей/предметов: {count}",
-      "milestones": "Milestones",
+      "activity_objectives": "+{count} objective | +{count} objectives",
+      "activity_tasks": "Задачи",
+      "activity_goals": "Цели",
+      "activity_peak": "Max: {count}",
       "achievements": "Достижения",
       "achievement_search": "Search achievements",
       "achievement_remaining": "Remaining",
@@ -2442,8 +2654,8 @@
       "achievement_percentage": "{percentage} of players earned this achievement (adjusted by tarkov.dev)",
       "achievement_dev": "Open {name} on tarkov.dev",
       "achievement_mode": "Switch your active game mode to edit these achievements.",
-      "achievements_subtitle": "Ключевые этапы прогресса",
-      "kappa_projection": "Таймлайн Каппы",
+      "back_to_overview": "Back to overview",
+      "view_collector_requirements": "View Collector requirements",
       "kappa_projection_subtitle": "Завершённая длительность или прогноз ETA",
       "kappa_unknown": "Хронология Kappa недоступна",
       "kappa_unknown_detail": "В этом профиле не обнаружены задания Kappa.",
@@ -2459,8 +2671,7 @@
       "confidence_high": "Высокая точность",
       "confidence_medium": "Средняя точность",
       "confidence_low": "Низкая точность",
-      "estimated_finish": "Ожидаемое завершение",
-      "kappa_remaining": "Осталось: {count}"
+      "estimated_finish": "Ожидаемое завершение"
     },
     "not_found": {
       "not_found_description": "Извините, страница не найдена!"
@@ -2479,6 +2690,7 @@
       "results_count_one": "Найден 1 ресурс",
       "filter_label": "Фильтровать ресурсы по категории",
       "more_actions": "Другие действия",
+      "independent_moderation_notice": "TarkovTracker does not run this Discord server. Its staff enforce their own rules and may remove members who break them or disrupt the community.",
       "suggest_title": "Знаете полезный ресурс, связанный с Tarkov?",
       "suggest_description": "Предложите инструмент из сообщества или руководство для размещения на этой странице.",
       "suggest_cta": "Предложить ресурс",
@@ -2490,13 +2702,15 @@
         "tarkovtracker_guides": "Гиды TarkovTracker.org",
         "companion_apps": "Приложения-помощники",
         "data_and_apis": "Данные и инструменты разработчика",
-        "calculators_and_reference": "Калькуляторы и справочные материалы"
+        "calculators_and_reference": "Калькуляторы и справочные материалы",
+        "community": "Community & LFG"
       },
       "category_badges": {
         "tarkovtracker_guides": "Официальное руководство",
         "companion_apps": "Настольное приложение",
         "data_and_apis": "Платформа данных",
-        "calculators_and_reference": "Справочные материалы"
+        "calculators_and_reference": "Справочные материалы",
+        "community": "Discord Community"
       },
       "actions": {
         "setup_guide": "Руководство по настройке",
@@ -2506,9 +2720,11 @@
         "open_tool": "Открыть инструмент",
         "download_release": "Скачать последнюю версию",
         "open_chart": "Open chart",
+        "open_plate_rankings": "Compare plates",
         "open_planner": "Open planner",
         "open_imports": "Open Imports",
-        "create_api_token": "Create API token"
+        "create_api_token": "Create API token",
+        "join_discord": "Join Discord"
       },
       "back_to_hub": "Назад к ресурсам",
       "browse_category": "Browse {category}",
@@ -2558,6 +2774,10 @@
           "name": "RatScanner",
           "description": "Сканируйте игровые подсказки о предметах, чтобы видеть рыночную стоимость, применение в бартере и связь с заданиями."
         },
+        "keeporsell": {
+          "name": "Keep or Sell",
+          "description": "Scan your stash to see what to keep and whether a trader or the flea pays more."
+        },
         "cultistcircle": {
           "name": "CultistCircle",
           "description": "Рассчитывайте возможные награды Круга культистов за предметы, которые вы предоставляете."
@@ -2566,6 +2786,10 @@
           "name": "Tarkov Изменения",
           "description": "Просматривайте изменения предметов, заданий и игровых механик между обновлениями Tarkov."
         },
+        "armor_plates": {
+          "name": "Armor Plates",
+          "description": "Rank removable plates by armor class, repair loss, durability, weight, and movement penalties."
+        },
         "ammo": {
           "name": "Ammo chart",
           "description": "Compare damage, penetration and trader prices by caliber."
@@ -2573,6 +2797,10 @@
         "seasonal_modifiers": {
           "name": "Seasonal Modifiers",
           "description": "Plan your Season 2 (UNTAR Control) perks and drawbacks while tracking your point budget."
+        },
+        "tarkov_team_finder": {
+          "name": "Tarkov Team Finder",
+          "description": "An unofficial Escape from Tarkov Discord for finding teammates and coordinating raids. A Discord account is required; some extra channels are paid."
         }
       },
       "guides": {
@@ -2702,6 +2930,54 @@
       "perk_summary": "Защита от обычной удаления бездействия в соответствии с положениями раздела7.3 правил удержания счетов, включая единоразовых доноров и предыдущих подписчиков",
       "liability": "Любое исключение или ограничение ответственности за потерю данных или связанные с частной деятельностью инциденты применяются только в той степени, в какой это допускается применимым законодательством. Ничто в данной Политике не исключает или не ограничивает права и средства правовой защиты, которые не могут быть законно исключены или ограничены.",
       "liability_label": "Ограничения, разрешенные законом:"
+    },
+    "armor_plates": {
+      "title": "Armor Plate Tier List",
+      "subtitle": "Compare removable plates in classes 1–6. Change the ranking to see what protects best within a class, moves easiest, or loses the least durability when repaired.",
+      "method_title": "How the rankings work",
+      "repair_note": "Repair columns show each material’s base maximum-durability loss range for kits and trader repairs. Lower is better; rankings use the midpoint. These are not guaranteed points lost on a specific repair.",
+      "protection_note": "Adjusted HP divides listed durability by material destructibility. Use it to compare wear resistance within the same class and position, not as a count of hits stopped or a replacement for armor class.",
+      "coverage_note": "Positions show where a plate may fit, not simultaneous coverage. Choose a carrier to see its compatible slots. The carrier’s built-in armor and exact hitbox coverage are separate. Movement, turn and ergonomics are listed per plate, before the rest of your kit. Scroll the table for every stat.",
+      "source": "Tarkov.dev catalog and material data",
+      "loading": "Loading armor plates…",
+      "error": "The armor plate catalog could not be loaded.",
+      "class_filter": "Armor class",
+      "all_classes": "All classes",
+      "class_name": "Class {value}",
+      "carrier_filter": "Carrier",
+      "all_carriers": "Any carrier",
+      "position_filter": "Plate position",
+      "all_positions": "All positions",
+      "sort": "Rank within class by",
+      "order": "Order",
+      "best_first": "Best first",
+      "best_stat": "Best among matching plates in this class",
+      "best_stat_legend": "Bold shows the best value among matching plates in each class, including ties. For movement, turn speed, and ergonomics, bold marks the smallest penalty or largest bonus.",
+      "worst_first": "Worst first",
+      "results": "No matching plates | One matching plate | {count} matching plates",
+      "empty": "No removable plates match this class and position.",
+      "plate": "Plate and material",
+      "placement": "Positions",
+      "front": "Front",
+      "back": "Back",
+      "side": "Side",
+      "unknown": "—",
+      "effective": "Adjusted HP",
+      "kit": "Kit repair loss",
+      "trader": "Trader repair loss",
+      "weight": "Weight (kg)",
+      "durability": "Listed HP",
+      "movement": "Move speed",
+      "turn": "Turn speed",
+      "ergonomics": "Ergonomics",
+      "aluminium": "Aluminum",
+      "aramid": "Aramid",
+      "steel": "Armor steel",
+      "ceramic": "Ceramic",
+      "combined": "Combined materials",
+      "glass": "Glass",
+      "titanium": "Titanium",
+      "uhmwpe": "UHMWPE"
     },
     "ammo": {
       "title": "Ammo chart",
@@ -4060,6 +4336,10 @@
       "not_found": {
         "title": "Страница не найдена",
         "description": "Запрошенная страница TarkovTracker не найдена."
+      },
+      "armor_plates": {
+        "title": "Tarkov Armor Plate Tier List · TarkovTracker.org",
+        "description": "Compare Tarkov armor plates by class, repair loss, durability, position, weight, and mobility."
       },
       "ammo": {
         "title": "Ammo chart",
