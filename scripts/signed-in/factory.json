@@ -3,16 +3,16 @@
     "tasks": [
       {
         "id": "669fa39b91b0a8c9680fc467",
-        "name": "@tt:regular:tasks:669fa39b91b0a8c9680fc467 name",
+        "name": "Black Swan",
         "trader": {
           "id": "5a7c2eca46aef81a7ca2145d",
-          "name": "@tt:regular:traders:5a7c2eca46aef81a7ca2145d Nickname",
+          "name": "Mechanic",
           "normalizedName": "mechanic",
           "imageLink": "https://assets.tarkov.dev/5a7c2eca46aef81a7ca2145d.webp"
         },
         "map": {
           "id": "55f2d3fd4bdc2d5f408b4567",
-          "name": "@tt:regular:maps:55f2d3fd4bdc2d5f408b4567 Name"
+          "name": "Factory"
         },
         "kappaRequired": false,
         "lightkeeperRequired": false,
@@ -27,7 +27,7 @@
             "id": "6a3cedd1bcb002ca9700efbd",
             "trader": {
               "id": "5a7c2eca46aef81a7ca2145d",
-              "name": "@tt:regular:traders:5a7c2eca46aef81a7ca2145d Nickname",
+              "name": "Mechanic",
               "normalizedName": "mechanic",
               "imageLink": "https://assets.tarkov.dev/5a7c2eca46aef81a7ca2145d.webp"
             },
@@ -44,7 +44,7 @@
             "value": 2,
             "trader": {
               "id": "5a7c2eca46aef81a7ca2145d",
-              "name": "@tt:regular:traders:5a7c2eca46aef81a7ca2145d Nickname"
+              "name": "Mechanic"
             }
           }
         ],
@@ -54,16 +54,16 @@
       },
       {
         "id": "669fa399033a3ce9870338a8",
-        "name": "@tt:regular:tasks:669fa399033a3ce9870338a8 name",
+        "name": "Possessor",
         "trader": {
           "id": "54cb50c76803fa8b248b4571",
-          "name": "@tt:regular:traders:54cb50c76803fa8b248b4571 Nickname",
+          "name": "Prapor",
           "normalizedName": "prapor",
           "imageLink": "https://assets.tarkov.dev/54cb50c76803fa8b248b4571.webp"
         },
         "map": {
           "id": "55f2d3fd4bdc2d5f408b4567",
-          "name": "@tt:regular:maps:55f2d3fd4bdc2d5f408b4567 Name"
+          "name": "Factory"
         },
         "kappaRequired": false,
         "lightkeeperRequired": false,
@@ -81,7 +81,7 @@
             "value": 2,
             "trader": {
               "id": "54cb50c76803fa8b248b4571",
-              "name": "@tt:overlay:/tasks/669fa399033a3ce9870338a8/traderRequirements/overlay.669fa399033a3ce9870338a8.54cb50c76803fa8b248b4571.level.>=.2/trader/name"
+              "name": "Prapor"
             }
           }
         ],
@@ -93,7 +93,7 @@
             "compareMethod": ">=",
             "trader": {
               "id": "54cb50c76803fa8b248b4571",
-              "name": "@tt:overlay:/tasks/669fa399033a3ce9870338a8/traderRequirements/overlay.669fa399033a3ce9870338a8.54cb50c76803fa8b248b4571.level.>=.2/trader/name"
+              "name": "Prapor"
             },
             "value": 2,
             "level": 2
@@ -106,13 +106,13 @@
     "maps": [
       {
         "id": "55f2d3fd4bdc2d5f408b4567",
-        "name": "@tt:regular:maps:55f2d3fd4bdc2d5f408b4567 Name",
+        "name": "Factory",
         "normalizedName": "factory",
         "nameId": "factory4_day",
-        "description": "@tt:regular:maps:55f2d3fd4bdc2d5f408b4567 Description",
+        "description": "The industrial estate and facilities of Chemical Plant No. 16 were rented out illegally to the TerraGroup corporation. During the advent of the Contract Wars, the plant became the scene of numerous firefights between BEAR and USEC that ultimately determined control over the industrial district of Tarkov.\n\nLater on, in the wake of the chaos, the plant facilities became a shelter for the remaining civilians, Scavs, and military operatives, including the scattered remains of the BEAR and USEC contingents.",
         "scenePath": "maps/factory_day_preset.bundle",
         "wiki": "https://escapefromtarkov.fandom.com/wiki/Factory",
-        "enemies": ["@tt:regular:maps:scavs", "@tt:regular:maps:bossTagilla"],
+        "enemies": ["Scavs", "Tagilla"],
         "raidDuration": 20,
         "players": "7-8",
         "coordinateToCardinalRotation": 90,
@@ -129,18 +129,17 @@
     "traders": [
       {
         "id": "5a7c2eca46aef81a7ca2145d",
-        "name": "@tt:regular:traders:5a7c2eca46aef81a7ca2145d Nickname",
+        "name": "Mechanic",
         "normalizedName": "mechanic",
         "imageLink": "https://assets.tarkov.dev/5a7c2eca46aef81a7ca2145d.webp"
       },
       {
         "id": "54cb50c76803fa8b248b4571",
-        "name": "@tt:regular:traders:54cb50c76803fa8b248b4571 Nickname",
+        "name": "Prapor",
         "normalizedName": "prapor",
         "imageLink": "https://assets.tarkov.dev/54cb50c76803fa8b248b4571.webp"
       }
-    ],
-    "taskIdAliases": {}
+    ]
   },
   "tasks-objectives": {
     "tasks": [
@@ -149,7 +148,7 @@
         "objectives": [
           {
             "id": "669fb647a5be751be095da27",
-            "description": "@tt:regular:tasks:669fb647a5be751be095da27",
+            "description": "Locate and mark any of the heat exchangers with an MS2000 Marker on Factory",
             "type": "mark",
             "count": 1,
             "optional": false,
@@ -405,7 +404,7 @@
         "objectives": [
           {
             "id": "669fb4a56e66d3d79183a5c9",
-            "description": "@tt:regular:tasks:669fb4a56e66d3d79183a5c9",
+            "description": "Locate and obtain the helicopter logbook on Factory",
             "type": "findQuestItem",
             "count": 1,
             "optional": false,
@@ -445,8 +444,8 @@
             ],
             "questItem": {
               "id": "66c0b90c8398582e4b0c2e27",
-              "shortName": "@tt:regular:tasks:66c0b90c8398582e4b0c2e27 ShortName",
-              "name": "@tt:regular:tasks:66c0b90c8398582e4b0c2e27 Name",
+              "shortName": "Logbook",
+              "name": "Pilot logbook",
               "normalizedName": "pilot-logbook",
               "image512pxLink": "https://assets.tarkov.dev/66c0b90c8398582e4b0c2e27-512.webp",
               "image8xLink": "https://assets.tarkov.dev/66c0b90c8398582e4b0c2e27-8x.webp",
@@ -457,15 +456,15 @@
           },
           {
             "id": "669fb4b21f2e5268651cc96a",
-            "description": "@tt:regular:tasks:669fb4b21f2e5268651cc96a",
+            "description": "Hand over the found information",
             "type": "giveQuestItem",
             "count": 1,
             "optional": false,
             "maps": [],
             "questItem": {
               "id": "66c0b90c8398582e4b0c2e27",
-              "shortName": "@tt:regular:tasks:66c0b90c8398582e4b0c2e27 ShortName",
-              "name": "@tt:regular:tasks:66c0b90c8398582e4b0c2e27 Name",
+              "shortName": "Logbook",
+              "name": "Pilot logbook",
               "normalizedName": "pilot-logbook",
               "image512pxLink": "https://assets.tarkov.dev/66c0b90c8398582e4b0c2e27-512.webp",
               "image8xLink": "https://assets.tarkov.dev/66c0b90c8398582e4b0c2e27-8x.webp",
@@ -484,7 +483,7 @@
             "value": 2,
             "trader": {
               "id": "54cb50c76803fa8b248b4571",
-              "name": "@tt:overlay:/tasks/669fa399033a3ce9870338a8/traderRequirements/overlay.669fa399033a3ce9870338a8.54cb50c76803fa8b248b4571.level.>=.2/trader/name"
+              "name": "Prapor"
             }
           }
         ],
@@ -495,7 +494,7 @@
             "compareMethod": ">=",
             "trader": {
               "id": "54cb50c76803fa8b248b4571",
-              "name": "@tt:overlay:/tasks/669fa399033a3ce9870338a8/traderRequirements/overlay.669fa399033a3ce9870338a8.54cb50c76803fa8b248b4571.level.>=.2/trader/name"
+              "name": "Prapor"
             },
             "value": 2,
             "level": 2
@@ -505,23 +504,5 @@
         "traderTaskGroup": 2
       }
     ]
-  },
-  "strings": {
-    "strings": {
-      "@tt:regular:traders:54cb50c76803fa8b248b4571 Nickname": "Prapor",
-      "@tt:regular:traders:5a7c2eca46aef81a7ca2145d Nickname": "Mechanic",
-      "@tt:regular:maps:55f2d3fd4bdc2d5f408b4567 Name": "Factory",
-      "@tt:regular:tasks:669fa39b91b0a8c9680fc467 name": "Black Swan",
-      "@tt:regular:tasks:669fa399033a3ce9870338a8 name": "Possessor",
-      "@tt:overlay:/tasks/669fa399033a3ce9870338a8/traderRequirements/overlay.669fa399033a3ce9870338a8.54cb50c76803fa8b248b4571.level.>=.2/trader/name": "Prapor",
-      "@tt:regular:maps:55f2d3fd4bdc2d5f408b4567 Description": "The industrial estate and facilities of Chemical Plant No. 16 were rented out illegally to the TerraGroup corporation. During the advent of the Contract Wars, the plant became the scene of numerous firefights between BEAR and USEC that ultimately determined control over the industrial district of Tarkov.\n\nLater on, in the wake of the chaos, the plant facilities became a shelter for the remaining civilians, Scavs, and military operatives, including the scattered remains of the BEAR and USEC contingents.",
-      "@tt:regular:maps:scavs": "Scavs",
-      "@tt:regular:maps:bossTagilla": "Tagilla",
-      "@tt:regular:tasks:669fb647a5be751be095da27": "Locate and mark any of the heat exchangers with an MS2000 Marker on Factory",
-      "@tt:regular:tasks:669fb4a56e66d3d79183a5c9": "Locate and obtain the helicopter logbook on Factory",
-      "@tt:regular:tasks:66c0b90c8398582e4b0c2e27 ShortName": "Logbook",
-      "@tt:regular:tasks:66c0b90c8398582e4b0c2e27 Name": "Pilot logbook",
-      "@tt:regular:tasks:669fb4b21f2e5268651cc96a": "Hand over the found information"
-    }
   }
 }

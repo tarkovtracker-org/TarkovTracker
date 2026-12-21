@@ -1718,6 +1718,7 @@
       "filters": {
         "team_aria_label": "Show progress for {name}",
         "whole_team": "Whole team",
+        "team_restricted": "Filters are hiding some team tasks or map objectives.",
         "restore_team": "Show visible members’ tasks and map objectives, including tasks only one member needs",
         "title": "Filter tasks",
         "types": {

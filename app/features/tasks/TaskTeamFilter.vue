@@ -7,6 +7,7 @@
       trailing-icon="i-mdi-chevron-down"
       class="text-surface-200 border-line border leading-none"
       :aria-label="t('page.tasks.filters.team_aria_label', { name: selectedLabel })"
+      :aria-description="teamRestricted ? t('page.tasks.filters.team_restricted') : undefined"
     >
       <UIcon :name="selectedIcon" class="h-4 w-4 shrink-0" />
       <span class="hidden max-w-28 truncate text-xs leading-none uppercase sm:inline">
