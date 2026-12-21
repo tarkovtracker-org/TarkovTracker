@@ -205,6 +205,17 @@ const mapStubs = {
   },
   UIcon: { template: '<span />' },
 };
+const createLayerGroup = () => {
+  const group = {
+    clearLayers: vi.fn(),
+    addLayer: vi.fn(),
+    addTo(parent: { addLayer: (layer: unknown) => void }) {
+      parent.addLayer(group);
+      return group;
+    },
+  };
+  return group;
+};
 const mountMap = async (props: Record<string, unknown> = {}) => {
   const LeafletMap = (await import('@/features/maps/LeafletMap.vue')).default;
   return mountSuspended(LeafletMap, {
@@ -662,7 +673,7 @@ describe('LeafletMap controls', () => {
     const marker = vi.fn((_position: unknown, _options: unknown) => markerInstance);
     const divIcon = vi.fn((options) => options);
     const layer = () => ({ clearLayers: vi.fn(), addLayer: vi.fn() });
-    mapState.leaflet = { marker, divIcon };
+    mapState.leaflet = { marker, divIcon, layerGroup: createLayerGroup };
     mapState.objectiveLayer = layer();
     mapState.spawnLayer = layer();
     mapState.extractLayer = {
@@ -743,7 +754,7 @@ describe('LeafletMap controls', () => {
       }),
     }));
     const divIcon = vi.fn((options) => options);
-    mapState.leaflet = { marker, divIcon };
+    mapState.leaflet = { marker, divIcon, layerGroup: createLayerGroup };
     mapState.objectiveLayer = layer();
     mapState.extractLayer = layer();
     mapState.spawnLayer = layer();
@@ -887,7 +898,7 @@ describe('LeafletMap controls', () => {
     const marker = vi.fn(() => ({ on: vi.fn(), bindPopup: vi.fn().mockReturnThis() }));
     const divIcon = vi.fn((options) => options);
     mapState.transitLayer = transitLayer;
-    mapState.leaflet = { marker, divIcon };
+    mapState.leaflet = { marker, divIcon, layerGroup: createLayerGroup };
     const transit = {
       id: '9',
       description: 'Transit to <Reserve>',
@@ -1197,6 +1208,7 @@ describe('LeafletMap controls', () => {
         options,
         setStyle: vi.fn(),
         getLatLng: () => ({ lat: 0, lng: 0 }),
+        getTooltip: () => undefined,
         getRadius: () => 8,
         getBounds: () => ({ getCenter: () => ({ lat: 0, lng: 0 }) }),
         on(name: string, handler: FakeHandler) {
@@ -1207,7 +1219,6 @@ describe('LeafletMap controls', () => {
       createdLayers.push(layer);
       return layer;
     };
-    const createLayerGroup = () => ({ clearLayers: vi.fn(), addLayer: vi.fn() });
     const mapPane = document.createElement('div');
     mapPane.innerHTML = '<svg width="100" height="100"></svg>';
     mockMapInstance.getPane.mockReturnValue(mapPane);
@@ -1272,11 +1283,12 @@ describe('LeafletMap controls', () => {
     const marker = vi.fn((_position: unknown, options: Record<string, unknown>) => ({ options }));
     mapState.leaflet = {
       circleMarker,
+      layerGroup: createLayerGroup,
       divIcon,
       marker,
       polygon: (_positions: unknown, options: Record<string, unknown>) => createLayer(options),
       popup: createPopup,
-      DomEvent: { stop: vi.fn() },
+      DomEvent: { stop: vi.fn(), disableClickPropagation: vi.fn() },
     };
     mapState.objectiveLayer = objectiveLayer;
     mapState.extractLayer = createLayerGroup();
@@ -1330,10 +1342,16 @@ describe('LeafletMap controls', () => {
     expect(objectiveLayer.clearLayers).toHaveBeenCalled();
     expect(circleMarker).toHaveBeenCalled();
     // Each dot carries a pass-through glyph for its objective's action.
-    const glyphs = divIcon.mock.calls.map(([options]) => options.html);
+    const icons = divIcon.mock.calls.map(([options]) => options.html);
+    const glyphs = icons.filter((icon) => icon.dataset.kind);
+    const stackButton = icons.find((icon) => icon.matches('.map-objective-stack-button'));
+    expect(stackButton?.textContent).toBe('2');
+    expect(glyphs.every((glyph) => glyph.classList.contains('hidden!'))).toBe(true);
     expect(glyphs.map((glyph) => glyph.dataset.kind)).toEqual(['plant', 'find']);
     expect(glyphs.every((glyph) => glyph.getAttribute('aria-hidden') === 'true')).toBe(true);
-    expect(marker.mock.calls.map(([, options]) => options.interactive)).toEqual([false, false]);
+    expect(
+      marker.mock.calls.slice(0, glyphs.length).map(([, options]) => options.interactive)
+    ).toEqual([false, false]);
     expect(objectiveLayer.addLayer).toHaveBeenCalledWith(marker.mock.results[0]?.value);
     // The chip is the visible marker in the category color; the dot under it only takes input.
     expect(glyphs.map((glyph) => glyph.style.getPropertyValue('--chip-color'))).toEqual([
@@ -1379,6 +1397,10 @@ describe('LeafletMap controls', () => {
       closeButton?.focus();
       closeButton?.click();
       expect(document.activeElement).toBe(mapSurface);
+      stackButton?.click();
+      expect(popup?.isOpen).toBe(true);
+      expect(popup?.element.querySelectorAll('ul button')).toHaveLength(2);
+      popup?.element.querySelector<HTMLButtonElement>('button')?.click();
       firstMarker?.handlers.get('mouseover')?.[0]?.({ containerPoint: { x: 50, y: 50 } });
       expect(popup?.options.autoPan).toBe(false);
       firstMarker?.handlers.get('mouseout')?.[0]?.();
@@ -1405,7 +1427,10 @@ describe('LeafletMap controls', () => {
       await wrapper.setProps({
         marks: storyMarks(rows as unknown as Parameters<typeof storyMarks>[0], 'customs', ''),
       });
-      const storyChips = divIcon.mock.calls.map(([options]) => options.html).slice(-4);
+      const storyChips = divIcon.mock.calls
+        .map(([options]) => options.html)
+        .filter((icon) => icon.dataset.story)
+        .slice(-4);
       expect(storyChips.map((chip) => chip.dataset.story)).toEqual(storyStatuses);
       // The chip class owns ink so the selected state can switch it.
       expect(storyChips.map((chip) => chip.style.color)).toEqual(['', '', '', '']);
@@ -1431,6 +1456,7 @@ describe('LeafletMap controls', () => {
         options: {},
         setStyle: vi.fn(),
         getLatLng: () => ({ lat: 0, lng: 0 }),
+        getTooltip: () => undefined,
         getRadius: () => 13,
         on(name: string, handler: FakeHandler) {
           handlers.set(name, [...(handlers.get(name) ?? []), handler]);
@@ -1461,17 +1487,17 @@ describe('LeafletMap controls', () => {
       return popup;
     };
     const divIcon = vi.fn((options: { html: HTMLElement }) => options);
-    const createLayerGroup = () => ({ clearLayers: vi.fn(), addLayer: vi.fn() });
     const mapPane = document.createElement('div');
     mapPane.innerHTML = '<svg width="100" height="100"></svg>';
     mockMapInstance.getPane.mockReturnValue(mapPane);
     mockMapInstance.getContainer.mockReturnValue(mapPane);
     mapState.leaflet = {
       circleMarker: createLayer,
+      layerGroup: createLayerGroup,
       divIcon,
       marker: (_position: unknown, options: Record<string, unknown>) => ({ options }),
       popup: createPopup,
-      DomEvent: { stop: vi.fn() },
+      DomEvent: { stop: vi.fn(), disableClickPropagation: vi.fn() },
     };
     mapState.objectiveLayer = createLayerGroup();
     mapState.extractLayer = createLayerGroup();
@@ -1515,7 +1541,10 @@ describe('LeafletMap controls', () => {
     try {
       await wrapper.setProps({ marks: [...marks] });
       await nextTick();
-      const chips = divIcon.mock.calls.map(([options]) => options.html).slice(-3);
+      const chips = divIcon.mock.calls
+        .map(([options]) => options.html)
+        .filter((icon) => icon.dataset.kind)
+        .slice(-3);
       // The mark's quest color replaces the category color; the light yellow gets a dark glyph.
       expect(chips.map((chip) => chip.style.getPropertyValue('--chip-color'))).toEqual([
         '#f0e442',
