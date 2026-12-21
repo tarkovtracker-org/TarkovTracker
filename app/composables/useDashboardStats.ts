@@ -84,12 +84,16 @@ export function useDashboardStats(): {
   const neededItemTaskObjectives = computed<NeededItemTaskObjective[]>(
     () => metadataStore.neededItemTaskObjectives ?? []
   );
-  const taskById = computed(
-    () => new Map((metadataStore.tasks ?? []).map((task) => [task.id, task]))
-  );
-  // Objectives count toward item totals only for tasks this player can still progress
+  // Match Needed Items: hiding a task removes outstanding needs, not earned progress.
+  const itemTasksById = computed(() => {
+    const hidden = new Set(preferencesStore.getHiddenTaskIds);
+    const tasks = relevantTasks.value.filter(
+      (task) => !hidden.has(task.id) || isTaskSuccessful(task.id)
+    );
+    return new Map(tasks.map((task) => [task.id, task]));
+  });
   const objectiveRelevance: ObjectiveRelevanceContext = {
-    findTask: (taskId) => taskById.value.get(taskId),
+    findTask: (taskId) => itemTasksById.value.get(taskId),
     isAvailableForEdition: isTaskAvailableForEdition,
     isFailed: (taskId) => tarkovStore.isTaskFailed(taskId),
     isSuccessful: isTaskSuccessful,

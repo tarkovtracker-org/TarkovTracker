@@ -121,6 +121,7 @@ const createTarkovStore = (
   };
 };
 const createPreferencesStore = () => ({
+  getHiddenTaskIds: [] as string[],
   getHideNonKappaTasks: false,
   getShowLightkeeperTasks: true,
   getShowNonSpecialTasks: true,
@@ -818,6 +819,35 @@ describe('useDashboardStats progress filters', () => {
     });
     expect(dashboardStats.completedObjectives.value).toBe(3);
     expect(dashboardStats.totalObjectives.value).toBe(5);
+  });
+  it('excludes hidden unfinished needs and reacts to task visibility without losing completions', () => {
+    const preferencesStore = reactive({
+      ...createPreferencesStore(),
+      getHiddenTaskIds: ['open', 'done', 'failed'],
+    });
+    const { dashboardStats } = setup({
+      preferencesStore,
+      tasks: [task('open'), task('done', [], { kappaRequired: true }), task('failed')],
+      neededItemTaskObjectives: [
+        taskNeed('partial', 'open', 'shared', 4),
+        taskNeed('complete', 'done', 'shared', 2),
+        taskNeed('lost', 'failed', 'shared', 8),
+      ],
+      tarkovStore: createTarkovStore({
+        completedTasks: new Set(['done', 'failed']),
+        failedTasks: new Set(['failed']),
+        getObjectiveCount: (id) => (id === 'partial' ? 1 : 0),
+      }),
+    });
+    const counts = () => [
+      dashboardStats.completedTaskItems.value,
+      dashboardStats.totalTaskItems.value,
+    ];
+    expect(counts()).toEqual([2, 2]);
+    preferencesStore.getHiddenTaskIds = [];
+    expect(counts()).toEqual([3, 6]);
+    preferencesStore.getShowNonSpecialTasks = false;
+    expect(counts()).toEqual([2, 2]);
   });
   it('counts needed task items only from tasks relevant to the player', () => {
     const { dashboardStats } = setup({
