@@ -1,7 +1,9 @@
 import { webcrypto } from 'node:crypto';
+import { mockNuxtImport } from '@nuxt/test-utils/runtime';
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { defineComponent, h, nextTick, ref, shallowRef } from 'vue';
+import { defineComponent, h, nextTick, reactive, ref, shallowRef } from 'vue';
+import { createMemoryHistory, createRouter, type Router } from 'vue-router';
 import {
   provideAppRaidPosition,
   useAppRaidPosition,
@@ -12,11 +14,17 @@ import { parseRaidScreenshotPosition } from '@/features/maps/utils/raidScreensho
 import { STORAGE_KEYS } from '@/utils/storageKeys';
 import type { RaidPositionSession } from '@/features/maps/composables/useRaidPosition';
 import type { ScreenshotDirectory } from '@/features/maps/composables/useRememberedRaidFolder';
+import type { TarkovMap } from '@/types/tarkov';
+import type { EftLiveRaid } from '@/utils/eft-logs/raid';
+let testRouter: Router | undefined;
+mockNuxtImport('useRouter', () => () => testRouter ?? useNuxtApp().$router);
+const liveLogs = reactive({ currentRaid: null as EftLiveRaid | null });
+const customs = { id: 'customs', nameId: 'bigmap', name: 'Customs' } as TarkovMap;
 vi.mock('@/stores/useEftLogLiveSyncStore', () => ({
-  useEftLogLiveSyncStore: () => ({ currentRaid: null }),
+  useEftLogLiveSyncStore: () => liveLogs,
 }));
 vi.mock('@/stores/useMetadata', () => ({
-  useMetadataStore: () => ({ maps: [], mapsWithSvg: [], currentGameMode: 'pvp' }),
+  useMetadataStore: () => ({ maps: [customs], mapsWithSvg: [customs], currentGameMode: 'pvp' }),
 }));
 const stored = vi.hoisted(() => ({
   folder: null as ScreenshotDirectory | null,
@@ -351,6 +359,44 @@ describe('read-only raid position session', () => {
     await session.restoreScreenshotAt({ capturedAt: mtime, proof }, () => false);
     expect(session.position.value).toBeNull();
   });
+  it.each(['/tasks/maps?map=woods', '/settings'])(
+    'opens Customs from %s after detecting a fresh EFT capture',
+    async (path) => {
+      wrapper.unmount();
+      const component = { template: '<div />' };
+      const router = createRouter({
+        history: createMemoryHistory(),
+        routes: ['/tasks/maps', '/settings'].map((path) => ({ path, component })),
+      });
+      await router.push(path);
+      testRouter = router;
+      wrapper = mount(
+        defineComponent({
+          setup() {
+            session = provideAppRaidPosition();
+            return () => h('div');
+          },
+        }),
+        { global: { plugins: [router] } }
+      );
+      try {
+        session.setAutoSwitchMode('screenshot');
+        await session.start();
+        liveLogs.currentRaid = { location: 'bigmap', raidId: 'ABC123', startedAt: Date.now() };
+        await vi.advanceTimersByTimeAsync(500);
+        expect(router.currentRoute.value.fullPath).toBe(path);
+        entries.push(fakeFile(firstName));
+        await vi.advanceTimersByTimeAsync(500);
+        await flushPromises();
+        expect(router.currentRoute.value.query.map).toBe('customs');
+        expect(session.position.value).toMatchObject({ x: -31.94, y: -1.16, z: 30.08 });
+      } finally {
+        testRouter = undefined;
+        liveLogs.currentRaid = null;
+        session.setAutoSwitchMode('off');
+      }
+    }
+  );
   it('keeps one connected session across map-page remounts and clears a different map', async () => {
     wrapper.unmount();
     const mapMounted = ref(true);
