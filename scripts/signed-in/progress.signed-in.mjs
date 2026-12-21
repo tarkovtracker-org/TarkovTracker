@@ -237,7 +237,6 @@ testWithAccount(
         p_profile_public: true,
       });
       expect(visibilityError).toBeNull();
-
       const owner = await context.newPage();
       await owner.goto(`${APP_ORIGIN}/profile`);
       await owner.getByRole('button', { name: 'Customize', exact: true }).click();
@@ -251,13 +250,11 @@ testWithAccount(
       expect(original).toBeNull();
       await owner.getByRole('button', { name: 'Publish appearance', exact: true }).click();
       await expect(owner.getByText('A public appearance is saved.', { exact: true })).toBeVisible();
-
       const visitor = await guest.newPage();
       const publicUrl = `${APP_ORIGIN}/profile/${account.id}/pvp`;
       await visitor.goto(publicUrl);
       await expect(visitor.getByText(bio, { exact: true })).toBeVisible();
       await expect(visitor.getByRole('button', { name: 'Customize', exact: true })).toHaveCount(0);
-
       await owner.getByRole('button', { name: 'Remove public appearance', exact: true }).click();
       await expect(owner.getByText('A public appearance is saved.', { exact: true })).toHaveCount(
         0
