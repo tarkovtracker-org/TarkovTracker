@@ -52,7 +52,7 @@
   </div>
 </template>
 <script setup lang="ts">
-  import { useSupporter } from '@/composables/useSupporter';
+  import { useSupporter, useSupporterRealtime } from '@/composables/useSupporter';
   import SupporterBillingToggle from '@/features/supporter/SupporterBillingToggle.vue';
   import SupporterOneTime from '@/features/supporter/SupporterOneTime.vue';
   import { TIERS } from '@/features/supporter/supporterPricing';
@@ -66,6 +66,7 @@
   const router = useRouter();
   const toast = useToast();
   const { $supabase } = useNuxtApp();
+  useSupporterRealtime();
   const { fetchStatus, activeSeasonPass, seasonPassStatus, loading } = useSupporter();
   const { seasonPassEnabled } = useRuntimeConfig().public;
   const auth = useSupporterAuth();

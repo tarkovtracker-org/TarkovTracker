@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { mockNuxtImport } from '@nuxt/test-utils/runtime';
+import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { effectScope, reactive } from 'vue';
 import { resolveSupportBanner } from '@/features/dashboard/supportBanner';
@@ -67,6 +68,128 @@ describe('useSupporter', () => {
     createdChannels.length = 0;
     const { useSupporter } = await import('@/composables/useSupporter');
     useSupporter().reset();
+  });
+  const mountLivePage = async () => {
+    const { useSupporterRealtime } = await import('@/composables/useSupporter');
+    return mount({
+      setup() {
+        useSupporterRealtime();
+        return () => null;
+      },
+    });
+  };
+  const fakeChannel = () => ({ on: vi.fn().mockReturnThis(), subscribe: vi.fn().mockReturnThis() });
+  it('shares one pending join across overlapping pages and retains the badge on exit', async () => {
+    const { useSupporter } = await import('@/composables/useSupporter');
+    const supporter = useSupporter();
+    const live = fakeChannel();
+    mockChannel.mockReturnValue(live);
+    mockMaybeSingle.mockResolvedValue({
+      data: { pass_paid_at: '2026-12-01', pass_expires_at: null },
+      error: null,
+    });
+    await supporter.fetchStatus(userState.id);
+    const first = await mountLivePage();
+    const second = await mountLivePage();
+    await flushPromises();
+    expect(mockChannel).toHaveBeenCalledOnce();
+    expect(supporter.badgeLabel.value).toBe('Timmy');
+    first.unmount();
+    expect(mockRemoveChannel).not.toHaveBeenCalled();
+    live.subscribe.mock.calls[0]![0]('SUBSCRIBED');
+    await flushPromises();
+    second.unmount();
+    expect(mockRemoveChannel).toHaveBeenCalledExactlyOnceWith(live);
+    expect(supporter.badgeLabel.value).toBe('Timmy');
+    live.on.mock.calls[0]![2]();
+    expect(mockMaybeSingle).toHaveBeenCalledTimes(2);
+  });
+  it('holds purchase controls until the page refresh replaces cached non-ownership', async () => {
+    const { useSupporter } = await import('@/composables/useSupporter');
+    const supporter = useSupporter();
+    const live = fakeChannel();
+    mockChannel.mockReturnValue(live);
+    mockMaybeSingle.mockResolvedValueOnce({ data: null, error: null });
+    await supporter.fetchStatus(userState.id);
+    const page = await mountLivePage();
+    await flushPromises();
+    expect(supporter.hasCurrentStatus.value).toBe(true);
+    expect(supporter.checkoutPending.value).toBe(true);
+    mockMaybeSingle.mockResolvedValueOnce({ data: { season_pass_state: 'paid' }, error: null });
+    live.subscribe.mock.calls[0]![0]('SUBSCRIBED');
+    await flushPromises();
+    expect(supporter.seasonPassStatus.value).toBe('paid');
+    expect(supporter.checkoutPending.value).toBe(false);
+    page.unmount();
+  });
+  it.each([false, true])(
+    'keeps a checkout read after page exit unless reset: %s',
+    async (reset) => {
+      const { useSupporter } = await import('@/composables/useSupporter');
+      const supporter = useSupporter();
+      mockChannel.mockReturnValue(fakeChannel());
+      const page = await mountLivePage();
+      await flushPromises();
+      const pending = createDeferred<{ data: { pass_paid_at: string }; error: null }>();
+      mockMaybeSingle.mockReturnValueOnce(pending.promise);
+      const read = supporter.fetchStatus(userState.id);
+      page.unmount();
+      if (reset) supporter.reset();
+      pending.resolve({ data: { pass_paid_at: '2026-12-01' }, error: null });
+      await expect(read).resolves.toBe(!reset);
+      expect(supporter.badgeLabel.value).toBe(reset ? null : 'Timmy');
+      expect(supporter.checkoutPending.value).toBe(false);
+    }
+  );
+  it('drops late joins and change notifications on account switch and logout', async () => {
+    const first = fakeChannel();
+    const second = fakeChannel();
+    mockChannel.mockReturnValueOnce(first).mockReturnValueOnce(second);
+    userState.loggedIn = false;
+    const page = await mountLivePage();
+    await flushPromises();
+    expect(mockChannel).not.toHaveBeenCalled();
+    userState.loggedIn = true;
+    await flushPromises();
+    userState.id = 'user-2';
+    await flushPromises();
+    expect(mockChannel.mock.calls).toEqual([['supporters:user-1'], ['supporters:user-2']]);
+    first.subscribe.mock.calls[0]![0]('SUBSCRIBED');
+    userState.loggedIn = false;
+    await flushPromises();
+    second.subscribe.mock.calls[0]![0]('CHANNEL_ERROR');
+    second.on.mock.calls[1]![2]();
+    page.unmount();
+    expect(mockRemoveChannel.mock.calls).toEqual([[first], [second]]);
+    expect(mockMaybeSingle).not.toHaveBeenCalled();
+  });
+  it('does not rejoin or fall back after leaving during pending topic release', async () => {
+    const leaving = createDeferred<string>();
+    mockRemoveChannel.mockReturnValueOnce(leaving.promise);
+    mockChannel.mockReturnValue(fakeChannel());
+    const first = await mountLivePage();
+    await flushPromises();
+    first.unmount();
+    const next = await mountLivePage();
+    await flushPromises();
+    next.unmount();
+    leaving.resolve('ok');
+    await flushPromises();
+    expect(mockChannel).toHaveBeenCalledOnce();
+    expect(mockMaybeSingle).not.toHaveBeenCalled();
+  });
+  it('refreshes by read when an unclean leave prevents a new join', async () => {
+    mockRemoveChannel.mockResolvedValueOnce('error');
+    mockChannel.mockReturnValue(fakeChannel());
+    mockMaybeSingle.mockResolvedValue({ data: null, error: null });
+    const first = await mountLivePage();
+    await flushPromises();
+    first.unmount();
+    const next = await mountLivePage();
+    await flushPromises();
+    expect(mockChannel).toHaveBeenCalledOnce();
+    expect(mockMaybeSingle).toHaveBeenCalledOnce();
+    next.unmount();
   });
   const startInitialSubscription = async () => {
     const nextChannel = { on: vi.fn(), subscribe: vi.fn() };

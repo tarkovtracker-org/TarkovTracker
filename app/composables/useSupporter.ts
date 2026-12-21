@@ -80,7 +80,9 @@ const seasonPassStatusState = ref<SeasonPassStatus | null>(null);
 const loading = ref(false);
 const error = ref<string | null>(null);
 const checkoutRequest = shallowRef<AbortController | null>(null);
-const checkoutPending = computed(() => checkoutRequest.value !== null);
+// Retain the badge across navigation, but don't offer checkout against a stale snapshot.
+const pageRefreshPending = ref(false);
+const checkoutPending = computed(() => pageRefreshPending.value || checkoutRequest.value !== null);
 const CHECKOUT_RETRY_WINDOW_MS = 24 * 60 * 60 * 1000;
 let checkoutAttempt: { scope: string; id: string; expiresAt: number } | null = null;
 function getCheckoutAttemptId(scope: string) {
@@ -130,6 +132,58 @@ function prefersBillingAccess(
     billing.expiresAt === null ||
     (passExpiry !== null && Date.parse(billing.expiresAt) >= Date.parse(passExpiry))
   );
+}
+// Nuxt can mount the incoming page before the outgoing page is disposed.
+// Only the last owner of the current account may release its channel.
+let livePages: { userId: string; count: number } | null = null;
+export function useSupporterRealtime() {
+  const { $supabase } = useNuxtApp();
+  const supporter = useSupporter();
+  const account = () => ($supabase.user?.loggedIn ? $supabase.user.id : null);
+  const join = async (userId: string) => {
+    try {
+      return await supporter.subscribe(userId);
+    } catch (cause) {
+      logger.warn('[Supporter] Live status unavailable', cause);
+      return false;
+    }
+  };
+  const start = async (owner: NonNullable<typeof livePages>) => {
+    pageRefreshPending.value = true;
+    try {
+      const loaded = await join(owner.userId);
+      if (loaded || livePages !== owner) return;
+      // A failed leave can prevent a join before any read was started.
+      await supporter.fetchStatus(owner.userId);
+    } finally {
+      if (livePages === owner) pageRefreshPending.value = false;
+    }
+  };
+  const acquire = (userId: string) => {
+    if (livePages?.userId !== userId) {
+      livePages = { userId, count: 0 };
+      void start(livePages);
+    }
+    const owner = livePages;
+    owner.count += 1;
+    return () => {
+      owner.count -= 1;
+      if (owner !== livePages || owner.count > 0) return;
+      livePages = null;
+      pageRefreshPending.value = false;
+      supporter.unsubscribe();
+    };
+  };
+  // Run after application initialization has reset the previous session.
+  onMounted(() => {
+    watch(
+      account,
+      (userId, _, onCleanup) => {
+        if (userId) onCleanup(acquire(userId));
+      },
+      { immediate: true, flush: 'post' }
+    );
+  });
 }
 export function useSupporter() {
   const { $supabase, $i18n } = useNuxtApp();
@@ -295,7 +349,6 @@ export function useSupporter() {
     }
     initialRead?.resolve(false);
     initialRead = null;
-    statusLoadedForUserId.value = null;
     const requestVersion = ++subscriptionRequestVersion;
     const previousChannel = channel;
     channel = null;
@@ -325,12 +378,10 @@ export function useSupporter() {
     return promise;
   }
   function unsubscribe() {
+    // Stop channel callbacks, not same-session reads (including checkout returns).
     subscriptionRequestVersion += 1;
-    statusRequestVersion += 1;
-    loading.value = false;
     initialRead?.resolve(false);
     initialRead = null;
-    statusLoadedForUserId.value = null;
     const channelToRemove = channel;
     channel = null;
     channelUserId = null;
@@ -340,6 +391,9 @@ export function useSupporter() {
   }
   function reset() {
     unsubscribe();
+    statusRequestVersion += 1;
+    loading.value = false;
+    statusLoadedForUserId.value = null;
     supporterState.value = null;
     seasonPassState.value = null;
     seasonPassStatusState.value = null;
