@@ -171,7 +171,9 @@ exact size errors among 2,374 PostgreSQL log entries. Closure did not disable co
       explicit owner approval for a production configuration PR; do not reopen the issue just
       to repeat the completed rollout.
 - [ ] Clear only `NUXT_PUBLIC_PROGRESS_DIAGNOSTIC_SINK_URL` in `wrangler.toml` production vars
-      and any corresponding build override. Keep preview, local and general client logging off.
+      and any corresponding build override. In that same PR, change the production expectation in
+      `workers/progress-diagnostics/src/configuration.test.ts` to the empty string and run the
+      test. Keep the preview assertion unchanged and preview, local and general client logging off.
       Leave the database guards, recovery UI, collector, shared rate limits and binding in place.
 - [ ] After approved Pages rebuild and deploy, check the served commit and both empty public
       settings. Exercise a supported large save in an isolated fixture: no diagnostic POST,

@@ -99,6 +99,10 @@ invocation. Compare equal-volume windows across at least two producer cycles. Re
 cost, no cross-release reads and no regression in errors, p95 or freshness before expansion.
 
 On a mismatch or cost regression, switch the API consumers back first, then the browser to the
-existing reader. Restore the previous verified pointer if needed; keep prior objects reachable.
+existing reader. The normal publisher rejects older releases. To restore a previous verified
+release, require separate operator authorization and serialize the rollback through the same
+writer as activations. Pause new activations, drain pending publishes and verify the active
+pointer still matches the release being rolled back. Abort on mismatch. Verify the restored
+pointer through the delivery path before resuming publication. Keep prior objects reachable.
 Do not purge shared immutable objects to roll back a pointer. Record releases and aggregate results
 before considering another trial.
