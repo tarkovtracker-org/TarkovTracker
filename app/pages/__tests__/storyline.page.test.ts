@@ -139,12 +139,26 @@ describe('storyline page', () => {
               </div>
             `,
           },
-          UAlert: true,
+          UAlert: {
+            props: ['title', 'description'],
+            template: '<section>{{ title }} {{ description }}</section>',
+          },
           UTooltip: { template: '<slot />' },
           UIcon: true,
         },
       },
     });
+  it('explains coverage only when storyline data is available', async () => {
+    const wrapper = createWrapper();
+    onTestFinished(() => wrapper.unmount());
+    expect(wrapper.text()).toContain('page.storyline.coverage_title');
+    expect(wrapper.text()).toContain('page.storyline.coverage_description');
+    expect(wrapper.text()).not.toContain('page.storyline.wip_title');
+    storyline.normalizedChapters.value = [];
+    await nextTick();
+    expect(wrapper.text()).not.toContain('page.storyline.coverage_title');
+    expect(wrapper.text()).toContain('page.storyline.no_data');
+  });
   it('reports only completed objective marks to the storyline view', () => {
     const wrapper = createWrapper();
     const options = storylineOptions.mock.calls.at(-1)?.[0] as {
