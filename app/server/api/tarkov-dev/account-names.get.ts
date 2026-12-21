@@ -17,6 +17,7 @@ import {
   type SharedCacheHandle,
 } from '@/server/utils/sharedEdgeStore';
 import { logSharedStoreFailure } from '@/server/utils/sharedStoreFailureLogger';
+import { toPositiveInteger } from '@/server/utils/tarkovAccessConfig';
 import { TARKOVTRACKER_USER_AGENT } from '@/server/utils/userAgent';
 import { GAME_MODES, type GameMode } from '@/utils/constants';
 import { buildTarkovDevProfileSource } from '@/utils/tarkovDevProfileSource';
@@ -136,7 +137,11 @@ export default defineEventHandler(async (event) => {
   }
   const config = useRuntimeConfig(event) as ReturnType<typeof useRuntimeConfig> &
     ApiProtectionConfig;
-  const handle = createSharedCacheHandle(config.public?.appUrl, getRateLimiterBinding(event));
+  const handle = createSharedCacheHandle(
+    config.public?.appUrl,
+    getRateLimiterBinding(event),
+    event
+  );
   const clientIdentifier = getProxyAwareClientIdentifier(
     event,
     Boolean(config.apiProtection?.trustProxy)
@@ -146,7 +151,7 @@ export default defineEventHandler(async (event) => {
     handle,
     RATE_PREFIX,
     rateKey,
-    RATE_LIMIT_PER_MINUTE,
+    toPositiveInteger(config.tarkovDevAccountNamesRateLimitPerMinute, RATE_LIMIT_PER_MINUTE),
     MINUTE_MS,
     logStoreFailure
   );

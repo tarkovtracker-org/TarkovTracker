@@ -160,6 +160,8 @@ export default defineNuxtConfig({
       Number(process.env.NUXT_SHARED_PROFILE_CACHE_TTL_MS || '15000') || 15000,
     sharedProfileRateLimitPerMinute:
       Number(process.env.NUXT_SHARED_PROFILE_RATE_LIMIT_PER_MINUTE || '120') || 120,
+    tarkovDevAccountNamesRateLimitPerMinute:
+      Number(process.env.NUXT_TARKOV_DEV_ACCOUNT_NAMES_RATE_LIMIT_PER_MINUTE || '20') || 20,
     tarkovDevProfileCacheTtlMs:
       Number(process.env.NUXT_TARKOV_DEV_PROFILE_CACHE_TTL_MS || '900000') || 900000,
     tarkovDevProfileRateLimitPerMinute:
