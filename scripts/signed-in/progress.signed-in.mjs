@@ -68,6 +68,8 @@ async function openProgression(context, initialLevel) {
   const page = await context.newPage();
   await page.goto(`${APP_ORIGIN}/settings#progression`);
   await expect(page.getByRole('button', { name: 'Account menu' })).toBeVisible();
+  // The account menu can render before the initial cloud merge and sync subscription.
+  await expect(page.locator('[data-progress-ready="true"]')).toBeAttached();
   await expect(playerLevel(page)).toHaveValue(String(initialLevel));
   return page;
 }
@@ -212,6 +214,63 @@ testWithAccount(
       await openProgression(second.context, 12);
     } finally {
       await second.context.close();
+    }
+  }
+);
+testWithAccount(
+  'publishes and removes a profile appearance for an anonymous visitor',
+  async ({ account, browser }) => {
+    const { context, client } = await account.openBrowser();
+    const guest = await browser.newContext({ locale: 'en-US', serviceWorkers: 'block' });
+    await allowLocalTraffic(guest);
+    try {
+      const settings = await openProgression(context, 1);
+      await setLevel(settings, 12);
+      await expect.poll(() => persistedLevel(client, account.id)).toBe(12);
+      const { error: prefsError } = await client
+        .from('user_preferences')
+        .upsert({ user_id: account.id, streamer_mode: false });
+      expect(prefsError).toBeNull();
+      const { error: visibilityError } = await client.rpc('set_game_mode_profile_visibility', {
+        p_game_mode: 'pvp',
+        p_season_number: 0,
+        p_profile_public: true,
+      });
+      expect(visibilityError).toBeNull();
+
+      const owner = await context.newPage();
+      await owner.goto(`${APP_ORIGIN}/profile`);
+      await owner.getByRole('button', { name: 'Customize', exact: true }).click();
+      const bio = 'Disposable public appearance check';
+      await owner.getByRole('textbox', { name: 'Operator Bio' }).fill(bio);
+      const { data: original } = await client
+        .from('user_profile_appearance')
+        .select('appearance')
+        .eq('user_id', account.id)
+        .maybeSingle();
+      expect(original).toBeNull();
+      await owner.getByRole('button', { name: 'Publish appearance', exact: true }).click();
+      await expect(owner.getByText('A public appearance is saved.', { exact: true })).toBeVisible();
+
+      const visitor = await guest.newPage();
+      const publicUrl = `${APP_ORIGIN}/profile/${account.id}/pvp`;
+      await visitor.goto(publicUrl);
+      await expect(visitor.getByText(bio, { exact: true })).toBeVisible();
+      await expect(visitor.getByRole('button', { name: 'Customize', exact: true })).toHaveCount(0);
+
+      await owner.getByRole('button', { name: 'Remove public appearance', exact: true }).click();
+      await expect(owner.getByText('A public appearance is saved.', { exact: true })).toHaveCount(
+        0
+      );
+      const result = await guest.request.get(`${APP_ORIGIN}/api/profile/${account.id}/pvp`);
+      expect(result.ok()).toBe(true);
+      expect(await result.json()).not.toHaveProperty('appearance');
+      await visitor.reload();
+      await expect(visitor.getByRole('button', { name: 'Share', exact: true })).toBeVisible();
+      await expect(visitor.getByText(bio, { exact: true })).toHaveCount(0);
+      await expect(owner.getByRole('textbox', { name: 'Operator Bio' })).toHaveValue(bio);
+    } finally {
+      await Promise.all([context.close(), guest.close()]);
     }
   }
 );
