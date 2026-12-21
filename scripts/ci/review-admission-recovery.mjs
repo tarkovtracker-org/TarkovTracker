@@ -9,8 +9,11 @@ const ADMISSION_EVENTS = [
   'pull_request_target',
   'workflow_dispatch',
 ];
-const LOOKBACK = 6 * 60 * 60 * 1000;
-const SWEEP_INTERVAL = 15 * 60 * 1000;
+// Rotate one batch per scheduled run. The lookback spans 24 nominal repository-wide
+// sweeps and stays within the one-day marker retention. Checks per marker depend on
+// batch rotation and admission availability.
+const SWEEP_INTERVAL = 30 * 60 * 1000;
+const LOOKBACK = 24 * SWEEP_INTERVAL;
 const MAX_ACTIVE_RUNS = 20;
 const MAX_DISPATCHES = 4;
 const MAX_SCANNED_PRS = 25;
