@@ -1,7 +1,6 @@
 import type { SemanticColor } from '@/types/theme';
-/** Shared literal gradient classes for card headers and hideout avatar panels. */
+/** Shared literal gradient classes for hideout avatar panels. */
 export const CARD_HIGHLIGHT_GRADIENTS = {
-  accent: 'bg-gradient-to-br from-accent-800 via-accent-700 to-accent-600',
   error: 'bg-gradient-to-br from-error-800 via-error-700 to-error-600',
   info: 'bg-gradient-to-br from-info-800 via-info-700 to-info-600',
   kappa: 'bg-gradient-to-br from-kappa-800 via-kappa-700 to-kappa-600',

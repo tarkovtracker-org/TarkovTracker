@@ -89,18 +89,6 @@ html.no-smooth-scroll {
   --color-supporter-500: #e5b356;
   --color-supporter-600: #e2b355;
   --color-supporter-ink: #141416;
-  /* Accent — deep forest/teal drawn from legacy UI */
-  --color-accent-50: hsl(180 14% 94%);
-  --color-accent-100: hsl(180 14% 86%);
-  --color-accent-200: hsl(184 16% 72%);
-  --color-accent-300: hsl(186 18% 58%);
-  --color-accent-400: hsl(187 22% 44%);
-  --color-accent-500: hsl(189 28% 32%);
-  --color-accent-600: hsl(189 30% 26%);
-  --color-accent-700: hsl(190 32% 20%);
-  --color-accent-800: hsl(190 34% 15%);
-  --color-accent-900: hsl(192 38% 11%);
-  --color-accent-950: hsl(192 42% 8%);
   /* Surface ladder: Tailwind Neutral (pure gray, no tint) */
   /* bg(950) → chrome(900) → content(850) → raised(800) → state(700) */
   --color-surface-50: hsl(0 0% 98%);
@@ -1038,9 +1026,6 @@ summary {
   --color-primary-200: var(--color-primary-950);
   --color-primary-300: var(--color-primary-900);
   --color-primary-400: var(--color-primary-800);
-  --color-accent-200: var(--color-accent-950);
-  --color-accent-300: var(--color-accent-900);
-  --color-accent-400: var(--color-accent-800);
   --color-secondary-200: var(--color-secondary-950);
   --color-secondary-300: var(--color-secondary-900);
   --color-secondary-400: var(--color-secondary-800);
@@ -1075,7 +1060,6 @@ summary {
   --color-supporter-500: var(--color-primary-700);
   /* Bare Nuxt UI accent aliases back `text-primary`, `bg-primary/10`, `ring-primary`, ... */
   --ui-primary: var(--color-primary-800);
-  --ui-accent: var(--color-accent-800);
   --ui-secondary: var(--color-secondary-800);
   --ui-success: var(--color-success-800);
   --ui-warning: var(--color-warning-800);

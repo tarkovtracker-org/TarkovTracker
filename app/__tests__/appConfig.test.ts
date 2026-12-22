@@ -19,6 +19,11 @@ describe('app config theme guards', () => {
     slots: Record<string, string>;
     compoundVariants: { color?: string; class: Record<string, string> }[];
   };
+  type MenuTheme = {
+    compoundVariants: { color?: string; variant?: string[]; class: string }[];
+  };
+  let select: MenuTheme;
+  let selectMenu: MenuTheme;
   let uiRaw: Record<string, unknown>;
   beforeAll(async () => {
     vi.stubGlobal('defineAppConfig', (config: Record<string, unknown>) => config);
@@ -29,18 +34,22 @@ describe('app config theme guards', () => {
       badge: typeof badge;
       button: typeof button;
       checkbox: typeof checkbox;
+      select: typeof select;
+      selectMenu: typeof selectMenu;
     };
     colors = ui.colors;
     badge = ui.badge;
     button = ui.button;
     checkbox = ui.checkbox;
+    select = ui.select;
+    selectMenu = ui.selectMenu;
   });
   afterAll(() => {
     vi.unstubAllGlobals();
   });
   it('maps semantic info directly to the info palette and defines AA info button/badge variants', () => {
     expect(colors.info).toBe('info');
-    expect(colors.accent).toBe('accent');
+    expect(colors).not.toHaveProperty('accent');
     const infoSoftButton = button.compoundVariants.find(
       (entry) => entry.color === 'info' && entry.variant === 'soft'
     );
@@ -51,6 +60,19 @@ describe('app config theme guards', () => {
     expect(infoSubtleBadge?.class).toContain('text-info-300');
     expect(badge.variants.size.xs?.base).toContain('text-xs');
     expect(badge.variants.size.sm?.base).toContain('text-xs');
+  });
+  it('keeps the dropdown focus ring on primary-400 and info links on the link colour', () => {
+    for (const menu of [select, selectMenu]) {
+      expect(menu.compoundVariants).toContainEqual({
+        color: 'primary',
+        variant: ['outline', 'subtle'],
+        class: 'focus-visible:ring-primary-400',
+      });
+    }
+    const infoLink = button.compoundVariants.find(
+      (entry) => entry.color === 'info' && entry.variant === 'link'
+    );
+    expect(infoLink?.class).toContain('text-link hover:text-link-hover');
   });
   it('pairs the pale success indicator with a dark tick in light mode', () => {
     const successOverride = checkbox.compoundVariants.find((entry) => entry.color === 'success');

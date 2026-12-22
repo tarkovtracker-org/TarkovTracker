@@ -262,7 +262,6 @@
       </GenericCard>
       <GenericCard
         icon="i-mdi-broadcast"
-        highlight-color="info"
         :fill-height="false"
         :title="t('streamer_tools.setup_title', 'Platform Setup')"
         :subtitle="

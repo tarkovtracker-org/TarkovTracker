@@ -59,7 +59,7 @@
               class="text-surface-400 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs leading-relaxed"
             >
               <span>{{ t('analytics_consent.change_anytime') }}</span>
-              <router-link to="/privacy" class="text-info-300 hover:text-info-200 underline">
+              <router-link to="/privacy" class="text-link hover:text-link-hover underline">
                 {{ t('analytics_consent.review_details') }}
               </router-link>
             </div>

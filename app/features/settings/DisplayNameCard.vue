@@ -1,8 +1,6 @@
 <template>
   <GenericCard
     icon="mdi-gamepad-variant"
-    icon-color="accent"
-    highlight-color="accent"
     :title="$t('common.game_settings')"
     title-classes="text-lg font-semibold"
   >
