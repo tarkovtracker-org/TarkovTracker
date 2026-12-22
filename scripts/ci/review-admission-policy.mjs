@@ -54,13 +54,18 @@ function botAuthor(user) {
   );
 }
 /** Bot names, titles and labels alone never select the exemption. */
+function crowdinSource(pr) {
+  return [
+    botAuthor(pr.user),
+    sourceBranch(pr.head, 'locales'),
+    sourceBranch(pr.base, 'main'),
+  ].every(Boolean);
+}
 export function crowdinCandidate(pr, files) {
   return [
     pr.state === 'open',
     pr.draft === false,
-    botAuthor(pr.user),
-    sourceBranch(pr.head, 'locales'),
-    sourceBranch(pr.base, 'main'),
+    crowdinSource(pr),
     completeFiles(pr, files),
   ].every(Boolean);
 }
@@ -107,27 +112,39 @@ function requirePolicy(condition, message) {
 // Keep this list in step with the sensitive-area table in docs/merge-queue-rollout.md.
 const SENSITIVE_LOCATIONS = [
   // Database: migrations, RLS, SQL functions, Edge Functions and their tests.
-  /^supabase\//,
+  /^(?:supabase|workers|shared)\//,
   // The gate itself, trusted previews, production operations, and the scheduled data pipeline.
   /^\.github\//,
-  /^scripts\/(?:ci|ops|precompute|preview|production|release)\//,
-  /^scripts\/checks\/(?:audit-dependencies|dependency-|release-age-exceptions|review-release-source)/,
+  /^scripts\/(?:ci|ops|precompute|preview|production|release|codex-review|checks|signed-in)\//,
+  /^scripts\/workflow-tests\/review-admission[^/]*\.mjs$/,
+  /(?:^|\/)(?:AGENTS|CLAUDE|SECURITY|code_review)\.md$/,
+  /^docs\/(?:code-review|workflow-automation|merge-queue-rollout)\.md$/,
+  /^(?:nuxt|eslint|vitest|commitlint)\.config\.[^/]+$/,
+  /^(?:tsconfig\.json|\.fallowrc\.json|\.releaserc\.json|\.gitleaksignore|\.coderabbit\.yaml|socket\.yml)$/,
+  /^patches\//,
   /(?:^|\/)wrangler[^/]*\.(?:toml|jsonc?)$/,
   // Dependency manifests, unless proven safe below: an upgrade can reach auth, database or billing.
   /(?:^|\/)(?:package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|\.npmrc)$/,
   // Access checks and supporter entitlements whose names carry no sensitive word.
-  /^app\/server\/middleware\/api-protection\.ts$/,
+  /^app\/server\/middleware\//,
+  /^app\/middleware\/(?:auth|admin)\.ts$/,
   /^app\/server\/.*supporter/i,
-  /^app\/server\/api\/(?:profile|security|team)\//,
-  /^app\/server\/utils\/requestIdentity\.ts$/,
+  /^app\/server\/api\/(?:profile|security|team|streamer|tarkov-dev)\//,
+  /^app\/server\/utils\/(?:requestIdentity|tarkovAccessConfig|sharedEdgeStore|sharedProfile[^/]*|serveProfileShell|seasonalPerks)\.ts$/,
+  /^app\/stores\/(?:team\/|useTeamStore\.ts$|useSystemStore\.ts$)/,
+  /^app\/utils\/(?:teamMemberships|seasonalPerks|profile|profileHandle|csp)\.ts$/,
+  /^app\/features\/team\/(?:useTeamInviteLink\.ts|TeamDangerZone\.vue|TeamVisibilitySwitch\.vue)$/,
   // Server code that uses the admin database key. A workflow test scans for new ones.
   /^app\/server\/routes\/_internal\//,
   /^app\/server\/api\/twitch\/config\.get\.ts$/,
   /^app\/server\/utils\/(?:gameModeSeason|tarkovCachePurge)\.ts$/,
   // Where user progress is stored, merged, migrated and synced.
-  /^app\/stores\/(?:tarkov\/|progressState\.ts$|useProgress\.ts$|useTarkov\.ts$)/,
+  /^app\/stores\/(?:tarkov\/|progress\/|progressState\.ts$|useProgress\.ts$|useTarkov\.ts$|useEftLogLiveSyncStore\.ts$|useActionHistoryStore\.ts$)/,
+  /^app\/utils\/(?:backup\/|storyline\/migration\.ts$|eft-logs\/|stash-import\/)/,
+  /^app\/composables\/(?:useAppInitialization|useDataBackup|useGameModeSwitch|useSupporter|useSupporterActivity|useOwnProfileHandle)\.ts$/,
   /^app\/utils\/(?:storage\/|(?:clientStorage|preferencesStorage|progressSanitizers|storageKeys|userScopedStorage)\.ts$)/,
-  /^app\/plugins\/[^/]*storage[^/]*\.ts$/,
+  /^app\/features\/(?:settings\/useEftLogsImport|stash-import\/useStashImport|profile\/usePublishedProfileAppearance)\.ts$/,
+  /^app\/plugins\/(?:[^/]*storage[^/]*|01\.pinia\.client|zz\.preferences-sync\.client)\.ts$/,
 ];
 const SENSITIVE_WORD =
   /^(?:o?auth|authentication|authorization|login|sessions?|permissions?|tokens?|credentials?|secrets?|accounts?|admin|turnstile|supabase|billing|payments?|stripe|entitlements?)$/;
@@ -445,7 +462,11 @@ export function admissionDecision(input) {
     files,
     [input.dependencySafe, input.releaseSafe].some(Boolean)
   );
-  // Crowdin sync PRs are bot-authored, so they still need their trusted validation proof.
-  if (sensitive || crowdinCandidate(pr, files)) return reviewedDecision(input, latest, sensitive);
+  // A canonical Crowdin sync may use its validated proof, but malformed scope or a
+  // missing receipt must never fall through to the ordinary exemption.
+  if (crowdinSource(pr)) {
+    return reviewedDecision(input, latest, sensitive || !crowdinExemption(input));
+  }
+  if (sensitive) return reviewedDecision(input, latest, true);
   return ordinaryDecision(input);
 }

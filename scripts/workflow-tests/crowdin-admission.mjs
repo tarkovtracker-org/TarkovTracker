@@ -173,6 +173,14 @@ test('an exact trusted Crowdin receipt can cover an omitted large locale patch',
     reviewId: 1,
   };
   assert.throws(() => admissionDecision(unverified), /needs exact-head collaborator approval/);
+  unverified.trusted.add('maintainer');
+  unverified.comments = [
+    { id: 1, body: `/approve ${head}`, user: { id: 1, type: 'User', login: 'maintainer' } },
+  ];
+  const manuallyReviewed = admissionDecision(unverified);
+  assert.equal(manuallyReviewed.risk, 'sensitive');
+  assert.equal(manuallyReviewed.review.provider, 'admin-attestation');
+  assert.equal(manuallyReviewed.sensitiveApprovalId, 1);
 });
 test('spoofed Crowdin title/labels/author or repository identity cannot select the exemption', async () => {
   const changes = [
@@ -234,9 +242,7 @@ test('mixed, renamed, deleted, English, nested or incomplete inventories never u
     f.files.push({ ...f.files[0], filename: path });
     f.pr.changed_files = 2;
     assert.equal(await crowdinEligibility(f.github, f.pr, f.files), null);
-    if (path.startsWith('.github/'))
-      assert.throws(() => admissionDecision(input(f, null)), /independent review/);
-    else assert.equal(admissionDecision(input(f, null)).review.provider, 'ordinary-policy');
+    assert.throws(() => admissionDecision(input(f, null)), /independent review/, path);
   }
   for (const change of [
     (f) => {
@@ -256,6 +262,7 @@ test('mixed, renamed, deleted, English, nested or incomplete inventories never u
     const f = fixture();
     change(f);
     assert.equal(await crowdinEligibility(f.github, f.pr, f.files), null);
+    assert.throws(() => admissionDecision(input(f, null)), /independent review/);
   }
 });
 test('immutable comparison and regular-blob tree proof reject truncated, stale or executable scopes', async () => {

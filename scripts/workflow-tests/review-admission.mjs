@@ -314,6 +314,35 @@ test('sensitive paths require human head-bound approval plus independent review'
     'app/server/utils/requestIdentity.ts',
     'app/stores/progressState.ts',
     'app/stores/tarkov/actions.ts',
+    'app/stores/progress/teamProgress.ts',
+    'app/stores/useTeamStore.ts',
+    'app/stores/team/membership.ts',
+    'app/utils/teamMemberships.ts',
+    'app/stores/useEftLogLiveSyncStore.ts',
+    'app/stores/useActionHistoryStore.ts',
+    'app/utils/storyline/migration.ts',
+    'app/utils/backup/transfer.ts',
+    'app/utils/eft-logs/questParser.ts',
+    'app/composables/useAppInitialization.ts',
+    'app/composables/useDataBackup.ts',
+    'app/server/utils/tarkovAccessConfig.ts',
+    'app/server/utils/sharedProfileAppearance.ts',
+    'app/server/middleware/profile-handle-shell.ts',
+    'app/server/utils/seasonalPerks.ts',
+    'app/utils/seasonalPerks.ts',
+    'app/composables/useSupporter.ts',
+    'app/composables/useSupporterActivity.ts',
+    'app/features/settings/useEftLogsImport.ts',
+    'app/features/stash-import/useStashImport.ts',
+    'app/features/profile/usePublishedProfileAppearance.ts',
+    'app/server/api/streamer/[userId]/[mode]/kappa.get.ts',
+    'app/server/api/tarkov-dev/profile.get.ts',
+    'app/server/utils/sharedEdgeStore.ts',
+    'app/utils/profile.ts',
+    'app/utils/profileHandle.ts',
+    'app/utils/csp.ts',
+    'app/plugins/01.pinia.client.ts',
+    'app/plugins/zz.preferences-sync.client.ts',
     'app/utils/clientStorage.ts',
     '.github/workflows/ci.yml',
     'scripts/ci/review-admission-policy.mjs',
@@ -325,6 +354,15 @@ test('sensitive paths require human head-bound approval plus independent review'
     'scripts/checks/dependency-reviews.json',
     'scripts/checks/release-age-exceptions.mjs',
     'scripts/checks/review-release-source.mjs',
+    'scripts/checks/lint-i18n.mjs',
+    'scripts/codex-review/codex-review.mjs',
+    'scripts/workflow-tests/review-admission.mjs',
+    'nuxt.config.ts',
+    'eslint.config.mjs',
+    'vitest.config.ts',
+    '.fallowrc.json',
+    'AGENTS.md',
+    'docs/merge-queue-rollout.md',
     'scripts/release/release-promotion-queue.mjs',
     'wrangler.toml',
     'package.json',
@@ -382,15 +420,11 @@ test('ordinary changes pass on CI alone whatever their size or patch content', (
     { patch: '+fetch(url)' },
     { patch: "+localStorage.setItem('key', value)" },
     { patch: undefined },
-    { filename: 'app/composables/useAppInitialization.ts', patch: '-if (staleUser) return;' },
     { filename: 'app/stores/useUiStore.ts' },
     { filename: 'app/server/api/thing.get.ts' },
     { filename: 'app/features/__tests__/auth.test.ts' },
     { filename: 'docs/authentication.md' },
     { filename: 'app/locales/en.json' },
-    { filename: 'nuxt.config.ts' },
-    { filename: 'scripts/checks/lint-i18n.mjs' },
-    { filename: 'AGENTS.md' },
   ]) {
     const f = fixture();
     f.reviews = [];
@@ -425,6 +459,17 @@ test('a late review does not change an ordinary decision and invalidate its rece
   const before = fixture();
   before.reviews = [];
   assert.deepEqual(admissionDecision(fixture()), admissionDecision(before));
+});
+test('ordinary PRs ignore an unthreaded provider finding, while sensitive PRs still need real review', () => {
+  const f = fixture();
+  f.reviews[0].user.id = 136622811;
+  f.reviews[0].body = '**Actionable comments posted: 1**';
+  assert.equal(admissionDecision(f).review.provider, 'ordinary-policy');
+  f.files[0].filename = 'app/utils/storyline/migration.ts';
+  f.comments = [sensitiveApproval];
+  assert.throws(() => admissionDecision(f), /independent review/);
+  f.reviews.push(human());
+  assert.equal(admissionDecision(f).review.provider, 'human');
 });
 test('dependency manifests need approval unless the bump or release was verified', () => {
   const files = ['package.json', 'pnpm-lock.yaml'].map((filename) => ({
@@ -475,7 +520,7 @@ test('ordinary UI code and review-only volume stay low risk', () => {
     classifyRisk([{ filename: 'app/components/A.vue', changes: 501, patch: '+<div />' }]).sensitive,
     false
   );
-  assert.equal(classifyRisk([{ filename: 'AGENTS.md', changes: 1, patch: '+x' }]).sensitive, false);
+  assert.equal(classifyRisk([{ filename: 'AGENTS.md', changes: 1, patch: '+x' }]).sensitive, true);
 });
 test('explicit sensitive command authenticates permission and immutable SHA', () => {
   const f = fixture();
@@ -2322,6 +2367,8 @@ test('signal regression controls detect synthetic-SHA targeting and provider ide
   );
   const wrong = suiteSignalFixture();
   wrong.suite.app.id = 15368;
+  // A sensitive PR still must not publish from a forged provider signal.
+  wrong.f.files[0].filename = 'supabase/migrations/new.sql';
   wrong.f.reviews = [];
   await assert.rejects(
     forged.runReviewAdmission({ github: wrong.github, context: wrong.context, core: wrong.core })

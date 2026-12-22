@@ -33,14 +33,14 @@ Trusted main verifies the current PR head and its native queue integration separ
 reports on every PR, but it requires review and approval only when a changed file, or the previous
 path of a renamed one, is in a sensitive area:
 
-| Sensitive area      | Covers                                                                                                                                                                                                              |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Database            | `supabase/`                                                                                                                                                                                                         |
-| Sign-in and access  | Files named for auth, login, sessions, permissions, tokens, credentials, secrets, accounts or admin; server team, shared-profile, bot-check and request-identity code; server files that use the admin database key |
-| Billing             | Files named for billing, payments, Stripe or entitlements; server supporter code                                                                                                                                    |
-| User progress       | Progress stores, storage helpers and storage plugins                                                                                                                                                                |
-| Gate and production | `.github/`, `scripts/ci`, `scripts/ops`, `scripts/precompute`, `scripts/preview`, `scripts/production`, `scripts/release`, Wrangler config                                                                          |
-| Dependencies        | `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `.npmrc`, except verified Dependabot minor/patch bumps and generated releases; the dependency-audit scripts in `scripts/checks`                            |
+| Sensitive area      | Covers                                                                                                                                                                                                                                                             |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Database            | `supabase/`, Worker contracts and shared code                                                                                                                                                                                                                      |
+| Sign-in and access  | Files named for auth, login, sessions, permissions, tokens, credentials, secrets, accounts or admin; server middleware, team, shared-profile, access configuration, bot-check and request-identity code; server files that use the admin database key              |
+| Billing             | Files named for billing, payments, Stripe or entitlements; server supporter and seasonal entitlement code                                                                                                                                                          |
+| User progress       | Progress and team stores; storage, storyline migration, backup and import helpers; progress initialization and mode-switch owners                                                                                                                                  |
+| Gate and production | `.github/`, `scripts/ci`, `scripts/ops`, `scripts/precompute`, `scripts/preview`, `scripts/production`, `scripts/release`, check and review scripts, signed-in evidence, review policy docs, root runtime/test/lint config, Wrangler config and dependency patches |
+| Dependencies        | `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `.npmrc`, except verified Dependabot minor/patch bumps and generated releases                                                                                                                             |
 
 A sensitive PR needs both an exact-head review (completed CodeRabbit/Cubic evidence, an independent
 collaborator review, or an admin attestation) and exact-head approval. Every other PR is admitted as
@@ -52,7 +52,7 @@ it to the policy and this table together. A workflow test fails if a server file
 database key is not covered.
 
 For every PR, unresolved review threads, changes requested, drafts and unmerged closed PRs hold
-admission. A bot finding reported without a thread holds only sensitive PRs.
+admission. A bot finding without a thread does not itself hold an ordinary PR. For sensitive PRs it cannot count as clean provider review; independent human review or an admin attestation remains an alternative. Crowdin retains the stricter substantive-finding hold.
 Delayed events for a confirmed completed merge leave statuses untouched. A lingering queue
 ref must match the live PR's merge commit exactly. Incomplete evidence still blocks admission.
 A green provider check alone is insufficient. The authenticated CodeRabbit summary may report a
@@ -60,7 +60,7 @@ clean result inline or in its dedicated status section. In both formats, the sou
 commit IDs must match the current head and the result must report no actionable findings.
 Scope and provider provenance are enforced in
 [`review-admission-policy.mjs`](../scripts/ci/review-admission-policy.mjs). Crowdin sync PRs keep
-their own [validation proof](#crowdin-translation-admission).
+their own [validation proof](#crowdin-translation-admission); a canonical sync with malformed scope or missing proof needs independent review and exact-head approval rather than the ordinary exemption.
 
 A policy hold publishes failure on the head and live queue commit while the controller run can
 succeed. Integrity, identity and API failures fail the run. Consumers require the successful
