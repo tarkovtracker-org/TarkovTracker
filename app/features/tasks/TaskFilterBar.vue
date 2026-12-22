@@ -2,28 +2,34 @@
   <div class="mb-6 space-y-3">
     <StatusTabBar
       :tabs="statusTabs"
-      :model-value="selectedStatusView"
+      :model-value="selectedTab"
       :group-label="t('page.tasks.status_tabs_label')"
       :inert-when-selected="!isSearchActive"
       @update:model-value="setSecondaryView"
     >
       <template #actions>
-        <TaskTeamFilter />
-        <!-- The graph lays tasks out by dependency, so sorting only applies to list views. -->
-        <SortControl
-          v-if="!isGraphView"
-          v-model="taskSortMode"
-          :items="sortOptions"
-          :label="t('page.tasks.sort.aria_label')"
-          :leading-icon="currentSortIcon"
-          :direction="taskSortDirection"
-          select-class="min-w-0 flex-1 sm:w-40 sm:flex-none 2xl:w-44"
-          @toggle-direction="toggleSortDirection"
-        />
-        <TaskFiltersPopover v-model:trader-ids="traderIds" :trader-options="listTraderOptions" />
+        <div :class="auditControlsClass">
+          <TaskTeamFilter />
+          <!-- The graph lays tasks out by dependency, so sorting only applies to list views. -->
+          <SortControl
+            v-if="!isGraphView"
+            v-model="taskSortMode"
+            :items="sortOptions"
+            :label="t('page.tasks.sort.aria_label')"
+            :leading-icon="currentSortIcon"
+            :direction="taskSortDirection"
+            select-class="min-w-0 flex-1 sm:w-40 sm:flex-none 2xl:w-44"
+            @toggle-direction="toggleSortDirection"
+          />
+          <TaskFiltersPopover v-model:trader-ids="traderIds" :trader-options="listTraderOptions" />
+        </div>
       </template>
     </StatusTabBar>
-    <ActiveFilterChips test-id-prefix="task-active-filters" :filters="activeFilters" />
+    <ActiveFilterChips
+      :class="auditChipsClass"
+      test-id-prefix="task-active-filters"
+      :filters="activeFilters"
+    />
     <!-- Phones keep one scrolling row (the selected map is scrolled into view); wider screens wrap
          so every map and its count is visible at once. -->
     <div
@@ -140,10 +146,14 @@
     /** Status the list currently filters by; `all` while a search spans every status. */
     activeStatusView?: TaskSecondaryView;
     searchStatusCounts?: TaskStatusCounts | null;
+    /** Undefined means the administrator-only diagnostic tab is unavailable. */
+    invalidCount?: number | null;
+    invalidActive?: boolean;
   }>();
   const traderIds = defineModel<string[]>('traderIds', { default: () => [] });
   const emit = defineEmits<{
     'pin-status': [status: TaskSecondaryView];
+    'select-invalid': [active: boolean];
   }>();
   const { t } = useI18n({ useScope: 'global' });
   const preferencesStore = usePreferencesStore();
@@ -184,6 +194,14 @@
     getTaskSecondaryViewForPrimaryView(primaryView.value, preferencesStore.getTaskSecondaryView)
   );
   const selectedStatusView = computed(() => props.activeStatusView ?? secondaryView.value);
+  const auditControlsClass = computed(() => (props.invalidActive ? 'hidden' : 'contents'));
+  const auditChipsClass = computed(() => (props.invalidActive ? 'hidden' : undefined));
+  const showInvalid = computed(
+    () => primaryView.value === 'all' && props.invalidCount !== undefined
+  );
+  const selectedTab = computed(() =>
+    showInvalid.value && props.invalidActive ? 'invalid' : selectedStatusView.value
+  );
   const traderCounts = computed(() => {
     const userView = preferencesStore.getTaskUserView;
     return calculateTraderCounts(userView, selectedStatusView.value);
@@ -252,8 +270,8 @@
     if (view === selectedStatusView.value) return true;
     return ['completed', 'failed'].includes(view) ? displayStatusCounts.value[view] > 0 : true;
   };
-  const statusTabs = computed<StatusTabItem<TaskSecondaryView>[]>(() =>
-    STATUS_TABS.filter(
+  const statusTabs = computed<StatusTabItem<TaskSecondaryView | 'invalid'>[]>(() => {
+    const tabs: StatusTabItem<TaskSecondaryView | 'invalid'>[] = STATUS_TABS.filter(
       (tab) => statusViewVisibility.value[tab.value] && hasVisibleCount(tab.value)
     ).map((tab) => ({
       value: tab.value,
@@ -261,8 +279,18 @@
       icon: tab.icon,
       tone: tab.tone,
       count: displayStatusCounts.value[tab.value],
-    }))
-  );
+    }));
+    if (showInvalid.value)
+      tabs.push({
+        value: 'invalid',
+        label: t('page.tasks.catalog_audit.tab'),
+        icon: 'i-mdi-alert-circle-outline',
+        tone: 'error',
+        count: props.invalidCount ?? 0,
+        countPending: props.invalidCount === null,
+      });
+    return tabs;
+  });
   type SortOption = {
     value: TaskSortMode;
     label: string;
@@ -332,6 +360,11 @@
   // A tab picked during a search only narrows that search; the saved tab is left alone. While
   // searching every tab stays clickable so it can pin the search; otherwise the shown tab is inert.
   const setSecondaryView = (view: string) => {
+    if (view === 'invalid') {
+      if (showInvalid.value) emit('select-invalid', true);
+      return;
+    }
+    emit('select-invalid', false);
     const normalizedView = getTaskSecondaryViewForPrimaryView(primaryView.value, view);
     emit('pin-status', normalizedView);
     if (props.isSearchActive) return;

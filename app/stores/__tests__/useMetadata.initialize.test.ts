@@ -206,6 +206,7 @@ describe('critical mode cache ownership', () => {
       store.seasonalPerks,
     ]).toEqual([[], [], [], []]);
     expect(store.prestigeError).toBeNull();
+    expect(store.prestigeCatalogReady).toBe(true);
   });
   it('rejects a cache read that resolves after its mode was replaced', async () => {
     const store = useMetadataStore();

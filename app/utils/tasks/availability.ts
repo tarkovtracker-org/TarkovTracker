@@ -110,7 +110,7 @@ const normalizeStatuses = (requirement: TaskRequirement): string[] =>
   requirementStatuses(requirement).map((status) =>
     typeof status === 'string' ? status.toLowerCase() : 'unknown'
   );
-const isValidRequirement = (
+export const isValidRequirement = (
   requirement: TaskRequirement | null | undefined
 ): requirement is TaskRequirement =>
   Boolean(requirement?.task?.id) &&

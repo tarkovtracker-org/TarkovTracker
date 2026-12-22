@@ -136,6 +136,25 @@ const findTraderButton = (wrapper: FilterBarWrapper, name: string) =>
 const traderButtonNames = (wrapper: FilterBarWrapper) =>
   wrapper.findAll('button img').map((image) => image.attributes('alt'));
 describe('TaskFilterBar', () => {
+  it('only exposes Invalid when given the admin-only count, and never persists it as a status', async () => {
+    const { TaskFilterBar, preferencesStore } = await setup();
+    const ordinary = mountTaskFilterBar(TaskFilterBar);
+    expect(ordinary.findAll('button').some((button) => button.text().includes('tab'))).toBe(false);
+    ordinary.unmount();
+    const emit = vi.fn();
+    const admin = mountTaskFilterBar(TaskFilterBar, false, {
+      invalidCount: 3,
+      onSelectInvalid: emit,
+    });
+    const invalid = admin.findAll('button').find((button) => button.text().includes('tab3'))!;
+    expect(invalid.exists()).toBe(true);
+    await invalid.trigger('click');
+    expect(emit).toHaveBeenCalledWith(true);
+    expect(preferencesStore.setTaskSecondaryView).not.toHaveBeenCalledWith('invalid');
+    await admin.setProps({ invalidCount: undefined });
+    expect(admin.findAll('button').some((button) => button.text().includes('tab3'))).toBe(false);
+    admin.unmount();
+  });
   it('lands the maps route on the first map when none is picked', async () => {
     const { TaskFilterBar, preferencesStore } = await setup({
       preferencesStore: { getTaskPrimaryView: 'maps' },
