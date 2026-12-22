@@ -4,6 +4,7 @@ import {
   clampViewportToBounds,
   clampViewportToGraph,
   coversMostOfGraph,
+  graphLayoutBounds,
   hasMeasuredWidth,
   isMeasuredNode,
   isSameViewport,
@@ -25,6 +26,21 @@ const directions = (x: -1 | 0 | 1, y: -1 | 0 | 1, zoom: -1 | 0 | 1): PanZoomDire
 /** One 16 ms frame pans 1000 px/s * 16 ms = 16 px and zooms by 1.7/s * 16 ms. */
 const PAN_STEP = 1000 * (16 / 1000);
 const ZOOM_FACTOR = 1 + 1.7 * (16 / 1000);
+describe('graphLayoutBounds', () => {
+  it('clamps to upright cards after rotating the ranks', () => {
+    expect(graphLayoutBounds([])).toBeNull();
+    const bounds = graphLayoutBounds([
+      { position: { x: 0, y: 150 } },
+      { position: { x: 300, y: 0 } },
+    ]);
+    expect(bounds).toEqual({ minX: 0, minY: 0, maxX: 480, maxY: 220 });
+    expect(clampViewportToBounds({ x: -900, y: -900, zoom: 1 }, bounds!, SURFACE)).toEqual({
+      x: -456,
+      y: -196,
+      zoom: 1,
+    });
+  });
+});
 describe('clampViewportToBounds', () => {
   it('keeps a viewport that shows the graph', () => {
     expect(clampViewportToBounds({ x: 0, y: 0, zoom: 1 }, BOUNDS, SURFACE)).toEqual({

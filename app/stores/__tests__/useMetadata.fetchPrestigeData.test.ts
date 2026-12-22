@@ -27,6 +27,7 @@ describe('useMetadataStore fetchPrestigeData', () => {
     async (scope) => {
       const store = useMetadataStore();
       store.prestigeLevels = [{ id: 'retained', level: 1 }];
+      store.prestigeCatalogScope = 'regular-en';
       const fetch = vi.spyOn(store, 'fetchWithCache').mockResolvedValue();
       await store.fetchPrestigeData();
       const config = fetch.mock.calls[0]![0];
@@ -35,15 +36,50 @@ describe('useMetadataStore fetchPrestigeData', () => {
       config.processData({ prestige: [] });
       config.onEmpty?.();
       expect(store.prestigeLevels).toEqual([{ id: 'retained', level: 1 }]);
+      expect(store.prestigeCatalogReady).toBe(false);
     }
   );
   it('clears prestige after an empty response in the active scope', async () => {
     const store = useMetadataStore();
     store.prestigeLevels = [{ id: 'old', level: 1 }];
+    store.prestigeCatalogScope = 'regular-en';
     const fetch = vi.spyOn(store, 'fetchWithCache').mockResolvedValue();
     await store.fetchPrestigeData();
     fetch.mock.calls[0]![0].onEmpty?.();
     expect(store.prestigeLevels).toEqual([]);
+    expect(store.prestigeCatalogReady).toBe(false);
+  });
+  it('marks a successful empty catalog loaded, but not pending or malformed data', async () => {
+    const store = useMetadataStore();
+    const fetch = vi.spyOn(store, 'fetchWithCache').mockResolvedValue();
+    expect(store.prestigeCatalogReady).toBe(false);
+    await store.fetchPrestigeData();
+    const config = fetch.mock.calls[0]![0];
+    expect(store.prestigeCatalogReady).toBe(false);
+    expect(() => config.processData({})).toThrow('Invalid prestige catalog');
+    expect(store.prestigeCatalogReady).toBe(false);
+    config.processData({ prestige: [] });
+    expect(store.prestigeLevels).toEqual([]);
+    expect(store.prestigeCatalogReady).toBe(true);
+    store.prestigeError = new Error('Offline');
+    expect(store.prestigeCatalogReady).toBe(false);
+    store.prestigeError = null;
+    store.prestigeLoading = true;
+    expect(store.prestigeCatalogReady).toBe(false);
+  });
+  it('invalidates successful readiness when the selected mode changes, including a return to the prior mode', async () => {
+    const store = useMetadataStore();
+    const fetch = vi.spyOn(store, 'fetchWithCache').mockResolvedValue();
+    await store.fetchPrestigeData();
+    fetch.mock.calls[0]![0].processData({ prestige: [] });
+    expect(store.prestigeCatalogReady).toBe(true);
+    store.updateLanguageAndGameMode(undefined, 'pve');
+    expect(store.prestigeCatalogReady).toBe(false);
+    store.updateLanguageAndGameMode(undefined, 'pvp');
+    expect(store.prestigeCatalogReady).toBe(false);
+    await store.fetchPrestigeData();
+    fetch.mock.calls[1]![0].processData({ prestige: [] });
+    expect(store.prestigeCatalogReady).toBe(true);
   });
   it('hydrates prestige item conditions from cached items', async () => {
     const store = useMetadataStore();

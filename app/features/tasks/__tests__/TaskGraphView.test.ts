@@ -8,6 +8,7 @@ import type { TaskNodeData } from '@/features/tasks/composables/useTaskGraphData
 const isLgAndUp = ref(false);
 const searchQuery = ref('');
 const savedStatus = ref<string | null>('locked');
+const horizontal = ref(false);
 mockNuxtImport('useSharedBreakpoints', () => () => ({ lgAndUp: computed(() => isLgAndUp.value) }));
 const push = vi.fn();
 const setTaskPrimaryView = vi.fn();
@@ -38,11 +39,13 @@ vi.mock('@/features/tasks/composables/useTaskGraphData', async () => {
     useTaskGraphData: () => ({
       nodes: ref([{ id: 'available-task', type: 'taskNode', position: { x: 0, y: 0 }, data }]),
       edges: ref([]),
+      selectedTask: ref({ id: 'available-task' }),
     }),
   };
 });
 const flow = vi.hoisted(() => ({
   findNode: vi.fn(),
+  updateNodeInternals: vi.fn(),
   fitView: vi.fn(async () => undefined),
   setCenter: vi.fn(async () => undefined),
   setViewport: vi.fn(async () => undefined),
@@ -54,6 +57,7 @@ vi.mock('@vue-flow/core', async (importOriginal) => {
     ...actual,
     useVueFlow: () => ({
       findNode: flow.findNode,
+      updateNodeInternals: flow.updateNodeInternals,
       fitBounds: vi.fn(async () => undefined),
       fitView: flow.fitView,
       getViewport: () => ({ x: 0, y: 0, zoom: 1 }),
@@ -63,11 +67,14 @@ vi.mock('@vue-flow/core', async (importOriginal) => {
     }),
   };
 });
-vi.mock('@/features/tasks/taskGraphLayout', () => ({
-  layoutTaskGraph: (nodes: unknown[]) => nodes,
-}));
 vi.mock('@/stores/usePreferences', () => ({
   usePreferencesStore: () => ({
+    get taskGraphHorizontal() {
+      return horizontal.value;
+    },
+    set taskGraphHorizontal(value: boolean) {
+      horizontal.value = value;
+    },
     getTaskTraderView: '54cb57776803fa99248b456e',
     getTaskSecondaryView: 'all',
     get taskSecondaryView() {
@@ -112,7 +119,11 @@ const mountGraph = (options: { attachTo?: HTMLElement } = {}) =>
           template: '<a v-bind="$attrs" :data-to="JSON.stringify(to)"><slot /></a>',
         },
         VueFlow: { template: '<div><slot /><slot name="node-taskNode" :data="{}" /></div>' },
-        TaskGraphNode: true,
+        TaskGraphNode: {
+          name: 'TaskGraphNode',
+          emits: ['focus', 'navigate'],
+          template: `<button data-graph-task="available-task" @click="$emit('focus', 'available-task', $event.detail ? 'pointer' : 'keyboard')" />`,
+        },
         MiniMap: MiniMapProbe,
         Controls: true,
       },
@@ -125,7 +136,9 @@ describe('TaskGraphView narrow screens', () => {
     savedStatus.value = 'locked';
   });
   it('explains the width requirement under a labelled heading', () => {
-    const notice = mountGraph().get('[data-testid="task-graph-narrow"]');
+    const wrapper = mountGraph();
+    expect(wrapper.find('[data-testid="graph-orientation"]').exists()).toBe(false);
+    const notice = wrapper.get('[data-testid="task-graph-narrow"]');
     const heading = notice.get('h2');
     expect(notice.attributes('aria-labelledby')).toBe(heading.attributes('id'));
     expect(heading.text()).toBe('page.tasks.graph.narrow_title');
@@ -180,6 +193,23 @@ describe('TaskGraphView navigation', () => {
   });
 });
 describe('TaskGraphView keyboard', () => {
+  it('moves focus into the inspector and returns it to the stable node on Escape', async () => {
+    isLgAndUp.value = true;
+    const wrapper = mountGraph({ attachTo: document.body });
+    try {
+      const node = wrapper.get('[data-graph-task]');
+      await node.trigger('click');
+      await flushPromises();
+      const inspector = wrapper.get('#graph-inspector');
+      expect(document.activeElement).toBe(inspector.element);
+      await inspector.trigger('keydown', { key: 'Escape' });
+      await flushPromises();
+      expect(wrapper.find('#graph-inspector').exists()).toBe(false);
+      expect(document.activeElement).toBe(node.element);
+    } finally {
+      wrapper.unmount();
+    }
+  });
   it('pans with printed keys only, opposite to the held key, and resets the view with R', async () => {
     isLgAndUp.value = true;
     const frames: FrameRequestCallback[] = [];
@@ -191,7 +221,12 @@ describe('TaskGraphView keyboard', () => {
     const press = (type: 'keydown' | 'keyup', key: string, code: string) =>
       window.dispatchEvent(new KeyboardEvent(type, { key, code, bubbles: true, cancelable: true }));
     try {
-      wrapper.findAll<HTMLElement>('[tabindex="0"]')[0]!.element.focus();
+      const node = wrapper.get('[data-graph-task]');
+      await node.trigger('pointerdown');
+      await node.trigger('click', { detail: 1 });
+      await flushPromises();
+      expect(wrapper.find('#graph-inspector').exists()).toBe(true);
+      expect(document.activeElement?.contains(node.element)).toBe(true);
       press('keydown', 'd', 'KeyD');
       frames.shift()?.(1000);
       expect(flow.setViewport).toHaveBeenCalledWith({ x: -(1000 * (16 / 1000)), y: 0, zoom: 1 });
@@ -216,6 +251,35 @@ describe('TaskGraphView focus framing', () => {
     wrapper.getComponent({ name: 'TaskGraphNode' }).vm.$emit('focus', 'available-task');
     await flushPromises();
   };
+  it('refreshes handles, retains selection and fits the current chain on rotation', async () => {
+    isLgAndUp.value = true;
+    flow.findNode.mockReturnValue(undefined);
+    const wrapper = mountGraph();
+    try {
+      const toggle = wrapper.get('[data-testid="graph-orientation"]');
+      expect(toggle.attributes('aria-pressed')).toBe('false');
+      await focusTask(wrapper);
+      flow.fitView.mockClear();
+      await toggle.trigger('click');
+      await flushPromises();
+      expect(toggle.attributes('aria-pressed')).toBe('true');
+      expect(wrapper.text()).toContain('page.tasks.graph.flow_horizontal');
+      expect(wrapper.find('#graph-inspector').exists()).toBe(true);
+      expect(flow.updateNodeInternals).toHaveBeenCalledWith(['available-task']);
+      expect(flow.fitView).toHaveBeenLastCalledWith(
+        expect.objectContaining({ nodes: ['available-task'] })
+      );
+      await wrapper.get('#graph-inspector').trigger('keydown', { key: 'Escape' });
+      await flushPromises();
+      flow.fitView.mockClear();
+      await toggle.trigger('click');
+      await flushPromises();
+      expect(flow.fitView).toHaveBeenLastCalledWith(expect.objectContaining({ padding: 0.2 }));
+    } finally {
+      wrapper.unmount();
+      horizontal.value = false;
+    }
+  });
   it('fits an unmeasured focus chain by node id, then the whole graph once focus clears', async () => {
     isLgAndUp.value = true;
     flow.findNode.mockReturnValue(undefined);

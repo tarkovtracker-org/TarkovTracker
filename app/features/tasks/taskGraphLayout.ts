@@ -1,6 +1,6 @@
 import type { Edge, Node } from '@vue-flow/core';
-const NODE_WIDTH = 180;
-const NODE_HEIGHT = 70;
+export const NODE_WIDTH = 180;
+export const NODE_HEIGHT = 70;
 const NODE_SEP = 80;
 const RANK_SEP = 120;
 const MIN_SPACING = NODE_WIDTH + NODE_SEP;
@@ -332,7 +332,9 @@ function positionLayers(graph: LayeredGraph): Map<string, number> {
   return xPositions;
 }
 function orientPosition(primary: number, cross: number, direction: 'TB' | 'LR') {
-  return direction === 'TB' ? { x: cross, y: primary } : { x: primary, y: cross };
+  // The layer solver works in vertical-layout units. Rotate the ranks, not the cards.
+  if (direction === 'TB') return { x: cross, y: primary };
+  return { x: primary, y: (cross * (NODE_HEIGHT + NODE_SEP)) / MIN_SPACING };
 }
 /** Final positions of the real (non-dummy) nodes, shifted so the leftmost node sits at zero. */
 function nodePositions(
@@ -340,11 +342,12 @@ function nodePositions(
   xPositions: Map<string, number>,
   direction: 'TB' | 'LR'
 ): Map<string, { x: number; y: number }> {
+  const rankStride = (direction === 'TB' ? NODE_HEIGHT : NODE_WIDTH) + RANK_SEP;
   const minX = Math.min(...xPositions.values());
   const positions = new Map<string, { x: number; y: number }>();
   for (const [id, x] of xPositions) {
     if (graph.dummySet.has(id)) continue;
-    const primary = graph.layers.get(id)! * (NODE_HEIGHT + RANK_SEP);
+    const primary = graph.layers.get(id)! * rankStride;
     positions.set(id, orientPosition(primary, x - minX, direction));
   }
   return positions;

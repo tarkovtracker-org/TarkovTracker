@@ -9,6 +9,8 @@ export interface StatusTabItem<V extends string = string> {
   label: string;
   icon: string;
   count: number;
+  /** Display an unknown count while a tab-specific catalog is not ready. */
+  countPending?: boolean;
   tone: StatusTone;
   /** Help tour anchor for this tab. */
   helpTarget?: string;

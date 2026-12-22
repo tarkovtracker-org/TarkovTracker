@@ -207,26 +207,37 @@ export const metadataLoaderActions: {
     });
   },
   async fetchPrestigeData(this: Store, forceRefresh = false, signal?: AbortSignal) {
+    throwIfAborted(signal);
     const language = this.languageCode;
     const mode = this.getApiGameMode();
+    const scope = `${mode}-${language}`;
+    const generation = this.getCachePurgeGeneration();
+    const canApply = () => generation === this.getCachePurgeGeneration();
+    const matchesScope = () =>
+      mode === this.getApiGameMode() && language === this.languageCode && canApply();
+    if (forceRefresh) this.prestigeCatalogScope = null;
     await this.fetchWithCache<TarkovPrestigeQueryResult>({
       ...datasetConfig(this, 'prestige', mode, forceRefresh, signal),
       cacheKey: `${PRESTIGE_CACHE_VERSION}-${mode}`,
       cacheTTL: CACHE_CONFIG.MAX_TTL,
       loadingKey: 'prestigeLoading',
       errorKey: 'prestigeError',
+      canApply,
       processData: (data) => {
-        if (mode !== this.getApiGameMode() || language !== this.languageCode) return;
-        this.prestigeLevels = markRaw(data.prestige || []);
+        if (!matchesScope()) return;
+        if (!Array.isArray(data.prestige)) throw new Error('Invalid prestige catalog');
+        this.prestigeLevels = markRaw(data.prestige);
         this.hydratePrestigeItems();
+        this.prestigeCatalogScope = scope;
       },
       onEmpty: () => {
-        if (mode !== this.getApiGameMode() || language !== this.languageCode) return;
+        if (!matchesScope()) return;
         this.prestigeLevels = markRaw([]);
+        this.prestigeCatalogScope = null;
       },
       logName: 'Prestige',
       promiseKey: 'prestigePromise',
-      promiseRequestKey: `${mode}-${language}`,
+      promiseRequestKey: scope,
     });
   },
   async fetchItemsLiteData(this: Store, forceRefresh = false, signal?: AbortSignal) {

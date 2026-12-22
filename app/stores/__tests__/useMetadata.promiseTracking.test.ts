@@ -112,6 +112,35 @@ describe('useMetadataStore promise tracking', () => {
       expect.any(Function)
     );
   });
+  it('tracks actual delayed prestige fetch success and failure without treating an empty fallback as loaded', async () => {
+    const store = useMetadataStore();
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let fail = false;
+    const fetch = vi.fn(async () => {
+      await gate;
+      if (fail) throw new Error('Prestige offline');
+      return { data: { prestige: [] } };
+    });
+    vi.stubGlobal('$fetch', fetch);
+    const pending = store.fetchPrestigeData(true);
+    await vi.waitFor(() => expect(store.prestigeLoading).toBe(true));
+    expect(store.prestigeCatalogReady).toBe(false);
+    release();
+    await pending;
+    expect(store.prestigeCatalogReady).toBe(true);
+    expect(store.prestigeLevels).toEqual([]);
+    fail = true;
+    await store.fetchPrestigeData(true);
+    expect(store.prestigeError).toBeInstanceOf(Error);
+    expect(store.prestigeCatalogReady).toBe(false);
+    expect(store.prestigeCatalogScope).toBeNull();
+    fail = false;
+    await store.fetchPrestigeData(true);
+    expect(store.prestigeCatalogReady).toBe(true);
+  });
   it('keeps tasks-core hydration working when each action call sees a fresh `this` proxy (Pinia devtools wrapping)', async () => {
     const store = useMetadataStore();
     type StoreRecord = Record<string, (...args: unknown[]) => unknown>;
