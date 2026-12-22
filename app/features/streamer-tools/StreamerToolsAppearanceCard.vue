@@ -1,7 +1,6 @@
 <template>
   <GenericCard
     icon="i-mdi-palette-outline"
-    highlight-color="accent"
     :fill-height="false"
     :title="t('common.appearance', 'Appearance')"
     title-classes="text-lg font-semibold"

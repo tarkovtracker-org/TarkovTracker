@@ -2,7 +2,6 @@ import { mount } from '@vue/test-utils';
 import { describe, expect, it } from 'vitest';
 import { defineComponent, h, nextTick, ref } from 'vue';
 import GenericCard from '@/components/ui/GenericCard.vue';
-import { CARD_HIGHLIGHT_GRADIENTS } from '@/utils/cardHighlights';
 type CardProps = InstanceType<typeof GenericCard>['$props'];
 type CardSlots = Record<string, string | (() => ReturnType<typeof h>[])>;
 const mountCard = (props: CardProps = {}, slots: CardSlots = {}) =>
@@ -11,8 +10,8 @@ const mountCard = (props: CardProps = {}, slots: CardSlots = {}) =>
     slots,
     global: { stubs: { NuxtImg: true, UIcon: true } },
   });
-const DIVIDER = 'div.border-surface-700.mx-4.border-b';
-const MEDIA = 'span.rounded-br-lg';
+const DIVIDER = 'div.border-surface-700.border-b';
+const MEDIA = 'span.-mb-px';
 const RIGHT_SIDE = 'div.max-w-full.text-right';
 describe('GenericCard', () => {
   it('renders only the provided content and footer sections without a header', () => {
@@ -65,25 +64,36 @@ describe('GenericCard', () => {
     expect(wrapper.find('span.leading-6').exists()).toBe(false);
   });
   it.each([
-    [{}, 'text-white'],
-    [{ iconColor: 'info', highlightColor: 'info' }, 'text-white'],
     [{ iconColor: 'info' }, 'text-info-400'],
     [{ iconColor: 'surface', highlightColor: 'primary' }, 'text-surface-200'],
   ] as const)('colors the icon from %o with %s', (colors, colorClass) => {
     const icon = mountCard({ icon: 'mdi-star', ...colors }).get('u-icon-stub');
     expect(icon.classes()).toEqual(expect.arrayContaining([colorClass, 'h-6', 'w-6']));
   });
-  it('uses the highlight gradient for the media badge and falls back to accent', () => {
-    const media = (props: CardProps) => mountCard({ icon: 'mdi-star', ...props }).get(MEDIA);
-    expect(media({}).classes()).toEqual(
-      expect.arrayContaining(CARD_HIGHLIGHT_GRADIENTS.accent.split(' '))
+  it.each([{}, { iconColor: 'info', highlightColor: 'info' }] as const)(
+    'lets the icon inherit the tile colour for %o',
+    (colors) => {
+      const icon = mountCard({ icon: 'mdi-star', ...colors }).get('u-icon-stub');
+      expect(icon.classes()).toEqual(['h-6', 'w-6']);
+    }
+  );
+  it('tints the media tile with the highlight colour and falls back to primary', () => {
+    const tile = (highlightColor?: CardProps['highlightColor']) =>
+      mountCard({ icon: 'mdi-star', highlightColor }).get(MEDIA).classes();
+    const primary = ['bg-primary-400/16', 'text-primary-300'];
+    expect(tile()).toEqual(expect.arrayContaining(primary));
+    expect(tile('success')).toEqual(
+      expect.arrayContaining(['bg-success-400/16', 'text-success-300'])
     );
-    expect(media({ highlightColor: 'success' }).classes()).toEqual(
-      expect.arrayContaining(CARD_HIGHLIGHT_GRADIENTS.success.split(' '))
-    );
-    expect(media({ highlightColor: 'unknown' as CardProps['highlightColor'] }).classes()).toEqual(
-      expect.arrayContaining(CARD_HIGHLIGHT_GRADIENTS.accent.split(' '))
-    );
+    expect(tile('unknown' as CardProps['highlightColor'])).toEqual(expect.arrayContaining(primary));
+  });
+  it('keeps the media tile beside the wrapping row so it reaches the divider', () => {
+    const wrapper = mountCard({ icon: 'mdi-home', title: 'Title', subtitle: 'Long subtitle' });
+    const tile = wrapper.find(MEDIA).element;
+    const row = tile.nextElementSibling!;
+    expect(row.classList).toContain('flex-wrap');
+    expect(row.textContent).toContain('Long subtitle');
+    expect(tile.parentElement!.classList).not.toContain('flex-wrap');
   });
   it('prefers the avatar image over the icon and uses the title as alt text', () => {
     const wrapper = mountCard({

@@ -4,8 +4,6 @@
     id="eft-logs"
     class="scroll-mt-32 lg:scroll-mt-24"
     icon="mdi-folder-upload-outline"
-    icon-color="info"
-    highlight-color="info"
     :fill-height="false"
     :title="$t('settings.data_management.eft_logs_section_title')"
     title-classes="text-lg font-semibold"

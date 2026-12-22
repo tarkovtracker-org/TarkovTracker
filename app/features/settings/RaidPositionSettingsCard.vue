@@ -2,8 +2,6 @@
   <GenericCard
     v-if="session?.supported.value"
     icon="mdi-crosshairs-gps"
-    icon-color="info"
-    highlight-color="info"
     :fill-height="false"
     :title="$t('maps.raid_position.title')"
     title-classes="text-lg font-semibold"

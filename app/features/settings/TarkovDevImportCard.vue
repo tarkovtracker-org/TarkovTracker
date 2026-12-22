@@ -2,8 +2,6 @@
   <GenericCard
     v-if="visible"
     icon="mdi-account-arrow-up"
-    icon-color="info"
-    highlight-color="info"
     :fill-height="false"
     :title="$t('settings.tarkov_dev_import.title')"
     title-classes="text-lg font-semibold"

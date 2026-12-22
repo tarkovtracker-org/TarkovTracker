@@ -13,7 +13,6 @@ colors:
   primary: '#9a8866'
   primary-strong: '#a99366'
   secondary: '#1e7777'
-  accent: '#3b6268'
   success: '#009365'
   warning: '#bc9200'
   error: '#b13346'
@@ -83,11 +82,6 @@ components:
     textColor: '#ffffff'
     rounded: '{rounded.sm}'
     padding: '{spacing.xs}'
-  badge-accent:
-    backgroundColor: '{colors.accent}'
-    textColor: '{colors.text}'
-    rounded: '{rounded.sm}'
-    padding: '{spacing.xs}'
   status-success:
     backgroundColor: '{colors.success}'
     textColor: '{colors.canvas}'
@@ -137,7 +131,7 @@ perceptually tuned production colors. Modern browsers use the OKLCH values, whic
 uniformity across hues (equal chroma steps look equal) and more natural desaturation at low
 lightness. The front matter hex values represent the rendered OKLCH output, not the HSL fallbacks.
 
-Primary actions use the golden-tan `primary` palette. Secondary accents use `secondary` or `accent`.
+Primary actions use the golden-tan `primary` palette. Secondary accents use `secondary`.
 Surfaces follow the `surface` ladder: page canvas at `surface-950`, shell chrome at `surface-900`,
 content panels at `surface-850` or `surface-900`, raised controls at `surface-800`, hover states at
 `surface-700`, and dividers at `surface-600`.
@@ -159,15 +153,18 @@ Focus rings and outlines use solid `primary-400`, which the light theme remaps t
 `primary-500` does not reach 3:1 on light surfaces.
 
 Status count badges use `app/utils/statusTones.ts`; white info/success numerals use deeper fills
-that meet AA in both HSL and OKLCH palettes. Card header and hideout avatar gradients share the
-complete `SemanticColor` mapping in `app/utils/cardHighlights.ts`. Keep its classes literal so
-Tailwind can discover every stop.
+that meet AA in both HSL and OKLCH palettes.
+
+`GenericCard` headers put the icon or image in a flat tinted tile (the highlight color at 16%, with
+a `300` icon) set into the card's top-left corner, its bottom edge sitting on a full-width divider.
+Hideout avatar panels keep gradients from the `SemanticColor` mapping in
+`app/utils/cardHighlights.ts`. Keep these classes literal so Tailwind can discover them.
 
 Note: Nuxt UI maps its semantic `info` color directly to the `info` (blue) palette in
 `app.config.ts` so `<UButton color="info">`, `<UBadge color="info">`, `<UAlert color="info">`, and
 Tailwind `info-*` utilities stay visually consistent and meet WCAG AA contrast in both dark and
-light themes. The muted teal `accent` palette remains available explicitly via `color="accent"` and
-`accent-*`.
+light themes. That palette is for status fills and icons: text links use `text-link` with
+`hover:text-link-hover`.
 
 ## Typography
 
@@ -228,8 +225,8 @@ confirm, accept, continue, or primary submit actions on the **right**.
 
 ## Do's and Don'ts
 
-Do keep UI changes consistent with the current dark surface ladder, tan primary action color, teal
-accent language, and compact app ergonomics.
+Do keep UI changes consistent with the current dark surface ladder, tan primary action color, sparing teal
+`secondary` accents, and compact app ergonomics.
 
 Do run `pnpm run design:lint` after editing this file and `pnpm run format:check` before leaving
 code (the pre-commit hook already formats staged files; use `pnpm run format` only if bypassing hooks).
