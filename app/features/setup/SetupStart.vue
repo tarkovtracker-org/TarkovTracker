@@ -3,7 +3,7 @@
     <button
       type="button"
       data-testid="setup-start-import"
-      class="bg-surface-900/90 hover:border-primary-400/55 hover:bg-surface-850 focus-visible:ring-primary-500/60 group border-primary-500/35 flex w-full cursor-pointer items-start gap-2 rounded-lg border p-3 text-left shadow-sm transition focus-visible:ring-2 focus-visible:outline-none sm:gap-4 sm:p-5"
+      class="bg-surface-900/90 hover:border-primary-400/55 hover:bg-surface-850 focus-visible:ring-primary-400 group border-primary-500/35 flex w-full cursor-pointer items-start gap-2 rounded-lg border p-3 text-left shadow-sm transition focus-visible:ring-2 focus-visible:outline-none sm:gap-4 sm:p-5"
       @click="emit('select', 'import')"
     >
       <span
@@ -45,7 +45,7 @@
       <button
         type="button"
         data-testid="setup-start-manual"
-        class="bg-surface-900/90 hover:border-surface-500 hover:bg-surface-850 focus-visible:ring-primary-500/60 group border-line flex cursor-pointer items-start gap-2 rounded-lg border p-3 text-left shadow-sm transition focus-visible:ring-2 focus-visible:outline-none sm:gap-3.5 sm:p-4"
+        class="bg-surface-900/90 hover:border-surface-500 hover:bg-surface-850 focus-visible:ring-primary-400 group border-line flex cursor-pointer items-start gap-2 rounded-lg border p-3 text-left shadow-sm transition focus-visible:ring-2 focus-visible:outline-none sm:gap-3.5 sm:p-4"
         @click="emit('select', 'manual')"
       >
         <span
@@ -69,7 +69,7 @@
       <button
         type="button"
         data-testid="setup-start-backup"
-        class="bg-surface-900/90 hover:border-surface-500 hover:bg-surface-850 focus-visible:ring-primary-500/60 group border-line flex cursor-pointer items-start gap-2 rounded-lg border p-3 text-left shadow-sm transition focus-visible:ring-2 focus-visible:outline-none sm:gap-3.5 sm:p-4"
+        class="bg-surface-900/90 hover:border-surface-500 hover:bg-surface-850 focus-visible:ring-primary-400 group border-line flex cursor-pointer items-start gap-2 rounded-lg border p-3 text-left shadow-sm transition focus-visible:ring-2 focus-visible:outline-none sm:gap-3.5 sm:p-4"
         @click="emit('select', 'backup')"
       >
         <span

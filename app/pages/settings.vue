@@ -44,7 +44,7 @@
                     :key="item.value"
                     type="button"
                     :data-testid="`desktop-tab-${item.value}`"
-                    class="focus-visible:ring-primary-500/60 flex min-h-11 w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none"
+                    class="focus-visible:ring-primary-400 flex min-h-11 w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none"
                     :class="desktopTabClass(item.value)"
                     role="tab"
                     :aria-controls="mountedPanelId(item.value)"

@@ -7,7 +7,7 @@
       <button
         type="button"
         :data-testid="`${testIdPrefix}-toggle`"
-        class="focus-visible:ring-primary-500 flex min-w-0 flex-1 items-center gap-2 rounded-md text-left focus:outline-none focus-visible:ring-2"
+        class="focus-visible:ring-primary-400 flex min-w-0 flex-1 items-center gap-2 rounded-md text-left focus:outline-none focus-visible:ring-2"
         :aria-expanded="isExpanded"
         :aria-label="isExpanded ? t(copy.collapse) : t(copy.expand)"
         @click="isExpanded = !isExpanded"

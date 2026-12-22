@@ -159,8 +159,10 @@ and [Pages Function billing](https://developers.cloudflare.com/pages/functions/p
 
 ### Cloudflare cache rule
 
-Verify that the Pages deployment with the admin `?fresh=1` read is live before applying the rule.
-Create a zone Cache Rule for this public route on `tarkovtracker.org`. Use the default cache key
+**Owner approval required.** In the `tarkovtracker.org` zone, inspect Caching → Cache Rules,
+rule order and the current deployment first. Save the prior rules and version. Do not duplicate
+an existing config rule or expand eligibility to `/api/*`. Verify that the Pages deployment
+with the admin `?fresh=1` read is live. For **Twitch config**, use the default cache key
 and set cache eligibility to **Eligible for cache**. For Edge TTL, use the origin cache-control
 header and bypass caching when the header is missing. Leave Browser TTL governed by the origin.
 Keep existing rules in place.
@@ -189,7 +191,67 @@ GETs carrying `Cache-Control` also stay outside the rule, including explicit byp
 older admin tabs. The existing admin save purges the tag with a fallback to the two exact public URLs.
 The separate `PURGE` branch supports the internal method used by
 [Cloudflare's single-file purge API](https://developers.cloudflare.com/cache/how-to/purge-cache/purge-by-single-file/#cache-rules-that-match-on-request-properties).
-Disable this rule to roll back edge caching.
+Disable only a newly introduced rule or restore the prior version to roll back edge caching.
+
+#### Twitch live candidate and verification
+
+For **Twitch live**, propose a separate zone rule for the canonical client request. Use the
+[Cache Rules settings](https://developers.cloudflare.com/cache/how-to/cache-rules/settings/)
+above for both rules: **Eligible for cache**, Edge TTL **Use cache-control header if present,
+bypass cache if not** (`bypass_by_default`), Browser TTL **Respect origin**, no status TTL
+overrides. Keep the full query in the default key; never merge channels. Do not override
+`no-store`, or include the admin endpoint. Confirm no later rule reverses these settings.
+
+```text
+(http.host eq "tarkovtracker.org" and ssl
+ and http.request.method eq "GET"
+ and http.request.uri.path eq "/api/twitch/live"
+ and starts_with(http.request.uri.query, "channel=")
+ and http.request.uri.query ne "channel="
+ and not (http.request.uri.query contains "&")
+ and not http.request.headers.truncated
+ and not any(lower(http.request.headers.names[*])[*] in {
+   "authorization" "cache-control" "origin" "forwarded" "x-forwarded-host"
+   "x-forwarded-scheme" "x-host" "x-original-url" "x-rewrite-url"
+   "x-http-method" "x-http-method-override" "x-method-override"
+ }))
+```
+
+Use the expression editor and validate against the actual plan before activation. The handler
+validates the channel; malformed values and upstream exceptions return HTTP 200 with `no-store`.
+Config queries and failed override reads also return `no-store`. Test failures with mocks.
+**Hold live activation:** an HTTP 200 Twitch GraphQL error without a stream currently looks
+like a cacheable offline result. First distinguish errors and malformed envelopes from a valid
+offline response in the handler, and prove they bypass both the LRU and CDN in tests.
+Public successes set these headers:
+
+| Route                | Cache-Control                        | Cloudflare-CDN-Cache-Control at source |
+| -------------------- | ------------------------------------ | -------------------------------------- |
+| config (no query)    | `public, max-age=300, s-maxage=3600` | `public, max-age=3600`                 |
+| live (valid channel) | `public, max-age=30, s-maxage=60`    | `public, max-age=30`                   |
+
+Record UTC time, response headers and colo before and after approval. Run ordinary GETs twice
+within 30 seconds from the same colo, then once after expiry. Cloudflare may consume the CDN
+header; verify it in handler tests. Do not send a bypass header when measuring warm traffic.
+
+```sh
+for path in config 'live?channel=honeyxxo' 'config?fresh=1' live; do
+  for attempt in 1 2; do
+    printf '%s #%s\n' "$path" "$attempt"
+    curl -fsS --max-time 10 -o /dev/null -D - "https://tarkovtracker.org/api/twitch/$path" |
+      grep -Ei '^(HTTP/|date:|cache-control:|cf-cache-status:|age:|cf-ray:)'
+  done
+done
+```
+
+Look for `HIT` and a nondecreasing `Age` on warm traffic, no `HIT` on the last two cases.
+Verify distinct channel bodies with controlled online/offline fixtures in staging and config
+purge with an approved staging edit. Stop and restore prior rules on stale or cross-channel data,
+cached failures or a failed purge. If live remains `DYNAMIC`, check the effective rule and route;
+do not force a TTL. [Workers execute before cache](https://developers.cloudflare.com/cache/interaction-cloudflare-products/workers/)
+and a generated response need not traverse a cacheable origin fetch. Compare Pages invocations,
+CPU and upstream calls per equal traffic window before claiming savings. A `HIT` alone is not
+proof of fewer billable invocations.
 
 ### Files
 

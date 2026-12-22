@@ -12,7 +12,7 @@
           type="button"
           role="checkbox"
           :aria-checked="getLayerGroupState(group)"
-          class="focus-visible:ring-primary-500 hover:bg-state-hover flex min-h-8 min-w-0 flex-1 items-center gap-2 rounded-md px-2 text-left transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-inset"
+          class="focus-visible:ring-primary-400 hover:bg-state-hover flex min-h-8 min-w-0 flex-1 items-center gap-2 rounded-md px-2 text-left transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-inset"
           @click="emit('toggle-group', group)"
         >
           <MapCheckboxMark :state="getLayerGroupState(group)" />
@@ -48,7 +48,7 @@
                 type="button"
                 data-testid="map-boss-spawn-info"
                 :aria-label="t('maps.boss_spawns.show_chances')"
-                class="focus-visible:ring-primary-500 text-surface-300 hover:text-surface-100 mr-1 flex size-7 shrink-0 items-center justify-center rounded-md transition-colors focus:outline-hidden focus-visible:ring-2"
+                class="focus-visible:ring-primary-400 text-surface-300 hover:text-surface-100 mr-1 flex size-7 shrink-0 items-center justify-center rounded-md transition-colors focus:outline-hidden focus-visible:ring-2"
               >
                 <UIcon name="i-mdi-information-outline" class="size-4" />
               </button>

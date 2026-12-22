@@ -49,7 +49,7 @@
         <AppTooltip v-if="rowHasMapLocation(row)" :text="t('page.tasks.questcard.jump_to_map')">
           <button
             type="button"
-            class="focus-visible:ring-primary-500 focus-visible:ring-offset-surface-900 text-surface-300 border-line flex h-7 w-7 items-center justify-center rounded-md border bg-white/5 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+            class="focus-visible:ring-primary-400 focus-visible:ring-offset-surface-900 text-surface-300 border-line flex h-7 w-7 items-center justify-center rounded-md border bg-white/5 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
             :class="jumpToMapButtonClass(row)"
             :aria-label="t('page.tasks.questcard.jump_to_map')"
             :disabled="isJumpToMapDisabledForRow(row)"

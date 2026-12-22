@@ -14,7 +14,7 @@
           :key="style"
           type="button"
           :aria-pressed="appearance.style === style"
-          class="focus-visible:ring-primary-500 aria-pressed:bg-surface-600 aria-pressed:text-surface-50 text-surface-400 hover:text-surface-200 hover:bg-state-hover min-h-7 rounded px-2 py-1 text-[11px] font-medium focus:outline-hidden focus-visible:ring-2"
+          class="focus-visible:ring-primary-400 aria-pressed:bg-surface-600 aria-pressed:text-surface-50 text-surface-400 hover:text-surface-200 hover:bg-state-hover min-h-7 rounded px-2 py-1 text-[11px] font-medium focus:outline-hidden focus-visible:ring-2"
           @click="appearance = { ...appearance, style }"
         >
           {{

@@ -31,7 +31,7 @@
               <label
                 v-for="option in themeOptions"
                 :key="option.value"
-                class="focus-within:outline-primary-500 light:focus-within:outline-surface-50 relative flex min-h-9 flex-1 cursor-pointer items-center justify-center gap-1 rounded-md px-2 py-1.5 text-sm font-medium transition-colors focus-within:outline-2 focus-within:outline-offset-2 sm:px-3"
+                class="focus-within:outline-primary-400 light:focus-within:outline-surface-50 relative flex min-h-9 flex-1 cursor-pointer items-center justify-center gap-1 rounded-md px-2 py-1.5 text-sm font-medium transition-colors focus-within:outline-2 focus-within:outline-offset-2 sm:px-3"
                 :class="
                   themeMode === option.value
                     ? 'bg-surface-700 text-surface-50 light:ring-surface-300 light:ring-2 light:ring-inset shadow-sm'
@@ -85,7 +85,7 @@
               :disabled="pending"
               :aria-busy="pending"
               aria-describedby="settings-appearance-locale-status"
-              class="bg-surface-800 border-surface-700 text-surface-200 focus-visible:ring-primary-500 focus-visible:ring-offset-surface-900 block min-h-9 max-w-full rounded-md border px-3 text-sm focus:outline-hidden focus-visible:ring-2 focus-visible:ring-offset-2 disabled:opacity-50"
+              class="bg-surface-800 border-surface-700 text-surface-200 focus-visible:ring-primary-400 focus-visible:ring-offset-surface-900 block min-h-9 max-w-full rounded-md border px-3 text-sm focus:outline-hidden focus-visible:ring-2 focus-visible:ring-offset-2 disabled:opacity-50"
               @change="handleLocaleChange"
             >
               <option

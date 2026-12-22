@@ -2,7 +2,7 @@
   <div
     ref="mapSurfaceRef"
     tabindex="0"
-    class="focus-visible:ring-primary-500 focus-visible:ring-offset-surface-900 @container relative isolate w-full focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+    class="focus-visible:ring-primary-400 focus-visible:ring-offset-surface-900 @container relative isolate w-full focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
     :class="{ 'flex h-full min-h-0 flex-col': props.fill }"
     @pointerdown.capture="focusMapSurface"
   >
@@ -57,7 +57,7 @@
                     type="button"
                     data-testid="map-help-toggle"
                     :aria-label="t('maps.help.title')"
-                    class="focus-visible:ring-primary-500 focus-visible:ring-offset-surface-850 relative flex h-8 w-8 items-center justify-center rounded-md border transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-offset-2"
+                    class="focus-visible:ring-primary-400 focus-visible:ring-offset-surface-850 relative flex h-8 w-8 items-center justify-center rounded-md border transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-offset-2"
                     :class="helpToggleClass"
                   >
                     <span
@@ -89,7 +89,7 @@
               data-testid="map-layers-toggle"
               :aria-expanded="isLayersPanelOpen"
               :aria-controls="layersPanelId"
-              class="focus-visible:ring-primary-500 text-surface-100 hover:bg-state-hover flex h-10 w-full shrink-0 items-center gap-2 px-3 text-left text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset"
+              class="focus-visible:ring-primary-400 text-surface-100 hover:bg-state-hover flex h-10 w-full shrink-0 items-center gap-2 px-3 text-left text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset"
               :class="{ 'border-line-subtle border-b': isLayersPanelOpen }"
               @click="isLayersPanelOpen = !isLayersPanelOpen"
             >
@@ -206,7 +206,7 @@
               data-testid="map-zoom-in"
               :disabled="!canZoomIn"
               :aria-label="t('maps.tooltips.zoom_in')"
-              class="focus-visible:ring-primary-500 text-surface-200 hover:text-surface-50 focus-visible:ring-offset-surface-850 disabled:hover:text-surface-200 hover:bg-state-hover flex h-9 w-9 items-center justify-center transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
+              class="focus-visible:ring-primary-400 text-surface-200 hover:text-surface-50 focus-visible:ring-offset-surface-850 disabled:hover:text-surface-200 hover:bg-state-hover flex h-9 w-9 items-center justify-center transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
               @click="zoomMapIn"
             >
               <UIcon name="i-mdi-plus" class="h-4.5 w-4.5" />
@@ -218,7 +218,7 @@
               data-testid="map-zoom-out"
               :disabled="!canZoomOut"
               :aria-label="t('maps.tooltips.zoom_out')"
-              class="focus-visible:ring-primary-500 text-surface-200 hover:text-surface-50 focus-visible:ring-offset-surface-850 disabled:hover:text-surface-200 hover:bg-state-hover flex h-9 w-9 items-center justify-center transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
+              class="focus-visible:ring-primary-400 text-surface-200 hover:text-surface-50 focus-visible:ring-offset-surface-850 disabled:hover:text-surface-200 hover:bg-state-hover flex h-9 w-9 items-center justify-center transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
               @click="zoomMapOut"
             >
               <UIcon name="i-mdi-minus" class="h-4.5 w-4.5" />
@@ -230,7 +230,7 @@
               type="button"
               data-testid="map-reset-view"
               :aria-label="t('maps.tooltips.reset_view')"
-              class="focus-visible:ring-primary-500 text-surface-200 hover:text-surface-50 focus-visible:ring-offset-surface-850 hover:bg-state-hover flex h-9 w-9 items-center justify-center transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+              class="focus-visible:ring-primary-400 text-surface-200 hover:text-surface-50 focus-visible:ring-offset-surface-850 hover:bg-state-hover flex h-9 w-9 items-center justify-center transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
               @click="resetMapView"
             >
               <UIcon name="i-mdi-restore" class="h-4.5 w-4.5" />
@@ -243,7 +243,7 @@
                 type="button"
                 data-testid="map-fullscreen-toggle"
                 :aria-label="fullscreenToggleLabel"
-                class="focus-visible:ring-primary-500 text-surface-200 hover:text-surface-50 focus-visible:ring-offset-surface-850 hover:bg-state-hover flex h-9 w-9 items-center justify-center transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+                class="focus-visible:ring-primary-400 text-surface-200 hover:text-surface-50 focus-visible:ring-offset-surface-850 hover:bg-state-hover flex h-9 w-9 items-center justify-center transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
                 @click="emit('toggle-fullscreen')"
               >
                 <UIcon :name="fullscreenToggleIcon" class="h-4.5 w-4.5" />

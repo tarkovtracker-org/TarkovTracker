@@ -5,7 +5,7 @@
       <li v-for="entry in entries" :key="`${entry.kind}:${entry.id}`">
         <NuxtLink
           :to="entryRoute(entry)"
-          class="hover:bg-state-hover focus-visible:ring-primary-500 flex min-h-11 items-center justify-between gap-3 rounded-md px-2 py-2 focus-visible:ring-2"
+          class="hover:bg-state-hover focus-visible:ring-primary-400 flex min-h-11 items-center justify-between gap-3 rounded-md px-2 py-2 focus-visible:ring-2"
         >
           <span class="grid min-w-0 gap-0.5">
             <span class="text-surface-100 font-medium">{{ entryLabel(entry) }}</span>

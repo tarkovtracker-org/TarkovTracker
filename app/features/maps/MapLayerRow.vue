@@ -5,7 +5,7 @@
       role="checkbox"
       :aria-checked="visible"
       :data-layer="item.key"
-      class="focus-visible:ring-primary-500 flex min-h-8 min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1 text-left text-xs focus:outline-hidden focus-visible:ring-2 focus-visible:ring-inset"
+      class="focus-visible:ring-primary-400 flex min-h-8 min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1 text-left text-xs focus:outline-hidden focus-visible:ring-2 focus-visible:ring-inset"
       @click="emit('toggle', item)"
     >
       <MapCheckboxMark :state="visible" />

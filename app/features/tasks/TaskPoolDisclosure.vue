@@ -4,7 +4,7 @@
   </span>
   <button
     type="button"
-    class="text-primary-400 focus-visible:ring-primary-500/40 ml-2 rounded underline underline-offset-2 focus-visible:ring-2"
+    class="text-primary-400 focus-visible:ring-primary-400 ml-2 rounded underline underline-offset-2 focus-visible:ring-2"
     :aria-expanded="open"
     :aria-controls="id"
     @click="open = !open"

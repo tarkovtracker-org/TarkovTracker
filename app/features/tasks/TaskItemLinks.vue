@@ -6,7 +6,7 @@
         :href="primaryUrl"
         target="_blank"
         rel="noopener noreferrer"
-        class="text-link hover:text-link-hover focus-visible:ring-primary-500 flex min-w-0 items-center gap-0.5 rounded-sm text-xs font-bold no-underline focus:outline-none focus-visible:ring-2"
+        class="text-link hover:text-link-hover focus-visible:ring-primary-400 flex min-w-0 items-center gap-0.5 rounded-sm text-xs font-bold no-underline focus:outline-none focus-visible:ring-2"
       >
         <span class="truncate">{{ label }}</span>
         <UIcon

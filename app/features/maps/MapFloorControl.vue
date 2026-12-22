@@ -18,7 +18,7 @@
           :key="group.labelKey"
           type="button"
           :aria-pressed="group === activeGroup"
-          class="focus-visible:ring-primary-500 text-surface-300/65 aria-pressed:bg-primary-500/15 aria-pressed:text-surface-50 aria-[pressed=false]:hover:text-surface-100 aria-[pressed=false]:hover:bg-state-hover rounded-md px-2 py-1.5 text-xs font-medium focus:outline-none focus-visible:ring-2"
+          class="focus-visible:ring-primary-400 text-surface-300/65 aria-pressed:bg-primary-500/15 aria-pressed:text-surface-50 aria-[pressed=false]:hover:text-surface-100 aria-[pressed=false]:hover:bg-state-hover rounded-md px-2 py-1.5 text-xs font-medium focus:outline-none focus-visible:ring-2"
           @click="selectGroup(group)"
         >
           {{ t(group.labelKey) }}
@@ -35,7 +35,7 @@
           :key="floor"
           type="button"
           :aria-pressed="floor === selectedFloor"
-          class="focus-visible:ring-primary-500 focus-visible:ring-offset-surface-850 relative flex min-h-8 w-full shrink-0 items-center rounded-md px-2.5 text-left text-xs font-medium whitespace-nowrap transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 @max-[30rem]:w-auto"
+          class="focus-visible:ring-primary-400 focus-visible:ring-offset-surface-850 relative flex min-h-8 w-full shrink-0 items-center rounded-md px-2.5 text-left text-xs font-medium whitespace-nowrap transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 @max-[30rem]:w-auto"
           :class="
             floor === selectedFloor
               ? 'bg-primary-500/15 text-surface-50'

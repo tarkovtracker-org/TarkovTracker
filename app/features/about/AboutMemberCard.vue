@@ -39,7 +39,7 @@
       :href="link.href"
       target="_blank"
       rel="noopener noreferrer"
-      class="text-info-400 hover:text-info-300 focus-visible:ring-primary-500 inline-flex min-h-11 items-center gap-1.5 self-start rounded text-sm transition-colors focus-visible:ring-2 focus-visible:outline-none"
+      class="text-info-400 hover:text-info-300 focus-visible:ring-primary-400 inline-flex min-h-11 items-center gap-1.5 self-start rounded text-sm transition-colors focus-visible:ring-2 focus-visible:outline-none"
     >
       <UIcon :name="link.icon" aria-hidden="true" class="h-4 w-4 shrink-0" />
       <span>{{ t(link.labelKey) }}</span>

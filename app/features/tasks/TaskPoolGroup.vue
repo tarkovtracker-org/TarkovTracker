@@ -11,7 +11,7 @@
       <component
         :is="task.tag"
         :to="task.to"
-        class="text-surface-200 focus-visible:ring-primary-500/40 rounded underline decoration-white/30 underline-offset-2 hover:decoration-white/60 focus-visible:ring-2"
+        class="text-surface-200 focus-visible:ring-primary-400 rounded underline decoration-white/30 underline-offset-2 hover:decoration-white/60 focus-visible:ring-2"
       >
         {{ task.name }}
       </component>

@@ -13,7 +13,7 @@
         :aria-label="
           t('page.tasks.map.raid_plan.legend_highlight_named', { name: entry.task.name })
         "
-        class="focus-visible:ring-primary-500 flex h-6 max-w-48 items-center gap-1.5 rounded-full border px-2 text-xs transition-colors focus:outline-hidden focus-visible:ring-2"
+        class="focus-visible:ring-primary-400 flex h-6 max-w-48 items-center gap-1.5 rounded-full border px-2 text-xs transition-colors focus:outline-hidden focus-visible:ring-2"
         :class="entryClass(entry.task.id)"
         @mouseenter="setPointer(entry.task.id)"
         @mouseleave="setPointer(null)"

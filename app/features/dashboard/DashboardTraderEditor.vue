@@ -4,7 +4,7 @@
       {{ $t('page.dashboard.traders.loyalty_level') }}
       <select
         :value="pending ?? level"
-        class="bg-surface-900 border-surface-600 focus-visible:ring-primary-500 min-h-11 rounded-md border px-2 text-base focus-visible:ring-2 focus-visible:outline-none"
+        class="bg-surface-900 border-surface-600 focus-visible:ring-primary-400 min-h-11 rounded-md border px-2 text-base focus-visible:ring-2 focus-visible:outline-none"
         @keydown.esc="cancel"
         @change="updateLevel"
       >
@@ -19,7 +19,7 @@
         v-model="draft"
         type="text"
         inputmode="decimal"
-        class="bg-surface-900 border-surface-600 focus-visible:ring-primary-500 aria-invalid:border-error-500 min-h-11 w-full min-w-0 rounded-md border px-2 text-base tabular-nums focus-visible:ring-2 focus-visible:outline-none"
+        class="bg-surface-900 border-surface-600 focus-visible:ring-primary-400 aria-invalid:border-error-500 min-h-11 w-full min-w-0 rounded-md border px-2 text-base tabular-nums focus-visible:ring-2 focus-visible:outline-none"
         :aria-invalid="Boolean(error)"
         :aria-describedby="error ? feedbackId : undefined"
         @keydown.esc.prevent="discardDraft"

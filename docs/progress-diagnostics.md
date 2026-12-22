@@ -157,3 +157,28 @@ To stop collection, clear the progress sink setting and rebuild/redeploy Pages; 
 the production service binding if immediate server-side suspension is needed. Never
 enable the general client logger as a fallback. Retained events expire on the platform's
 plan-specific schedule; disabling the sink does not delete existing logs.
+
+## Retire collection after verification
+
+[#960 closed on 2026-12-03](https://github.com/tarkovtracker-org/TarkovTracker/issues/960#issuecomment-7379528575).
+The final 24-hour window showed 138 aggregate events (134 accepted, four superseded) and zero
+exact size errors among 2,374 PostgreSQL log entries. Closure did not disable collection.
+
+- [ ] Check `NUXT_PUBLIC_RUNTIME_DIAGNOSTICS` at build and runtime. Clearing the shared sink also
+      stops runtime counters. Defer retirement if their owners still depend on them.
+- [ ] Confirm no current investigation or alert still needs the sink. Record the current build,
+      aggregate event volume and exact size errors for a comparable 24-hour UTC window. Get
+      explicit owner approval for a production configuration PR; do not reopen the issue just
+      to repeat the completed rollout.
+- [ ] Clear only `NUXT_PUBLIC_PROGRESS_DIAGNOSTIC_SINK_URL` in `wrangler.toml` production vars
+      and any corresponding build override. In that same PR, change the production expectation in
+      `workers/progress-diagnostics/src/configuration.test.ts` to the empty string and run the
+      test. Keep the preview assertion unchanged and preview, local and general client logging off.
+      Leave the database guards, recovery UI, collector, shared rate limits and binding in place.
+- [ ] After approved Pages rebuild and deploy, check the served commit and both empty public
+      settings. Exercise a supported large save in an isolated fixture: no diagnostic POST,
+      progress still acknowledged. Check collector aggregates by build after 24 hours, separating
+      old tabs from the new build. Track exact size errors independently of collector silence.
+- [ ] Record results and owner decision. Retire an unused binding or collector only in a separate
+      approved change after old clients drain. To resume, recheck the protection and privacy gates
+      above before restoring the dedicated URL and rebuilding. Never enable general client logs.

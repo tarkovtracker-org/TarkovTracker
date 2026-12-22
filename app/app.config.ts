@@ -60,7 +60,7 @@ const uiConfig = {
   // USelect configuration (Nuxt UI v4 slots aligned with selectMenu)
   select: {
     slots: {
-      base: 'bg-surface-900 min-w-0 max-w-full border border-surface-700 rounded-md py-2 cursor-pointer ring-0 outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 focus-visible:ring-offset-surface-900',
+      base: 'bg-surface-900 min-w-0 max-w-full border border-surface-700 rounded-md py-2 cursor-pointer ring-0 outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2 focus-visible:ring-offset-surface-900',
       leading: 'shrink-0 text-surface-300',
       trailing: 'shrink-0 text-surface-400',
       value: 'text-surface-100',
@@ -83,7 +83,7 @@ const uiConfig = {
   selectMenu: {
     slots: {
       // Nuxt UI reserves horizontal space for the leading and trailing icons.
-      base: 'bg-surface-900 min-w-0 max-w-full border border-surface-700 rounded-md py-2 cursor-pointer ring-0 outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 focus-visible:ring-offset-surface-900',
+      base: 'bg-surface-900 min-w-0 max-w-full border border-surface-700 rounded-md py-2 cursor-pointer ring-0 outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2 focus-visible:ring-offset-surface-900',
       leading: 'shrink-0 text-surface-300',
       trailing: 'shrink-0 text-surface-400',
       value: 'text-surface-100',
@@ -445,7 +445,7 @@ const uiConfig = {
   // Button configuration - neutral default, tan only for CTAs
   button: {
     slots: {
-      base: 'focus-visible:ring-primary-500 focus-visible:ring-offset-surface-900 focus-visible:ring-2 focus-visible:ring-offset-2 focus:outline-none',
+      base: 'focus-visible:ring-primary-400 focus-visible:ring-offset-surface-900 focus-visible:ring-2 focus-visible:ring-offset-2 focus:outline-none',
     },
     defaultVariants: {
       color: 'neutral',
@@ -747,7 +747,7 @@ const uiConfig = {
   // A disabled or saving switch keeps its thumb position but loses its active color.
   switch: {
     slots: {
-      base: 'data-[state=unchecked]:bg-switch-off focus-visible:ring-primary-500 focus-visible:ring-offset-surface-900 focus-visible:ring-2 focus-visible:ring-offset-2 focus:outline-none',
+      base: 'data-[state=unchecked]:bg-switch-off focus-visible:ring-primary-400 focus-visible:ring-offset-surface-900 focus-visible:ring-2 focus-visible:ring-offset-2 focus:outline-none',
       thumb: 'bg-white',
     },
     variants: {

@@ -45,7 +45,7 @@
                   icon="i-mdi-download"
                   block
                   :ui="{
-                    base: 'bg-primary-900 light:bg-primary-50 hover:bg-primary-800 light:hover:bg-primary-100 active:bg-primary-700 light:active:bg-primary-100 text-primary-200 focus-visible:ring focus-visible:ring-primary-500',
+                    base: 'bg-primary-900 light:bg-primary-50 hover:bg-primary-800 light:hover:bg-primary-100 active:bg-primary-700 light:active:bg-primary-100 text-primary-200 focus-visible:ring focus-visible:ring-primary-400',
                   }"
                   :disabled="isAnyImportActive"
                   @click="handleExportProgress"
@@ -74,7 +74,7 @@
                   icon="i-mdi-file-upload-outline"
                   block
                   :ui="{
-                    base: 'bg-primary-900 light:bg-primary-50 hover:bg-primary-800 light:hover:bg-primary-100 active:bg-primary-700 light:active:bg-primary-100 text-primary-200 focus-visible:ring focus-visible:ring-primary-500',
+                    base: 'bg-primary-900 light:bg-primary-50 hover:bg-primary-800 light:hover:bg-primary-100 active:bg-primary-700 light:active:bg-primary-100 text-primary-200 focus-visible:ring focus-visible:ring-primary-400',
                   }"
                   :disabled="isAnyImportActive"
                   @click="backupFileInputRef?.click()"

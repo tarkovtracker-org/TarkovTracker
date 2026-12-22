@@ -10,7 +10,7 @@
         <input
           v-if="neededCountOf(need) === 1"
           type="checkbox"
-          class="accent-primary-500 focus-visible:ring-primary-500 h-4 w-4 cursor-pointer rounded focus-visible:ring-2 disabled:cursor-not-allowed disabled:opacity-60"
+          class="accent-primary-500 focus-visible:ring-primary-400 h-4 w-4 cursor-pointer rounded focus-visible:ring-2 disabled:cursor-not-allowed disabled:opacity-60"
           :aria-label="`${t('needed_items.mark_collected')}: ${need.item?.name}`"
           :checked="progress.storedCountOf(need) >= 1"
           :disabled="isParentTaskLocked"

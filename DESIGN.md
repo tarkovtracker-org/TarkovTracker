@@ -155,6 +155,9 @@ Surface token mapping:
 State colors are semantic: `success`, `warning`, `error`, and `info`. Game-mode colors should use
 `pvp` and `pve`, not ad hoc tan or blue classes.
 
+Focus rings and outlines use solid `primary-400`, which the light theme remaps to a deep tan;
+`primary-500` does not reach 3:1 on light surfaces.
+
 Status count badges use `app/utils/statusTones.ts`; white info/success numerals use deeper fills
 that meet AA in both HSL and OKLCH palettes. Card header and hideout avatar gradients share the
 complete `SemanticColor` mapping in `app/utils/cardHighlights.ts`. Keep its classes literal so

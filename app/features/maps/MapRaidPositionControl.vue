@@ -8,7 +8,7 @@
       type="button"
       data-testid="map-raid-position-toggle"
       :aria-label="triggerLabel"
-      class="focus-visible:ring-primary-500 focus-visible:ring-offset-surface-850 flex h-8 items-center gap-1.5 rounded-md px-2 text-xs font-medium transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-offset-2"
+      class="focus-visible:ring-primary-400 focus-visible:ring-offset-surface-850 flex h-8 items-center gap-1.5 rounded-md px-2 text-xs font-medium transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-offset-2"
       :class="active ? MAP_BUTTON_ACTIVE_CLASS : MAP_BUTTON_INACTIVE_CLASS"
     >
       <span class="relative flex size-4 shrink-0 items-center justify-center">

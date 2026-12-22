@@ -28,7 +28,7 @@
       >
         <button
           type="button"
-          class="focus-visible:ring-primary-500/60 flex shrink-0 items-center gap-1.5 rounded-lg px-1.5 py-1 text-left whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:outline-none"
+          class="focus-visible:ring-primary-400 flex shrink-0 items-center gap-1.5 rounded-lg px-1.5 py-1 text-left whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:outline-none"
           :class="stepButtonClass(index)"
           :disabled="disabled || index >= currentIndex"
           :aria-current="index === currentIndex ? 'step' : undefined"

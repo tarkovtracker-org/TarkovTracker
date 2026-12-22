@@ -2,7 +2,7 @@
   <NuxtLink
     v-if="roster.length"
     to="/traders"
-    class="border-line bg-surface-900 hover:bg-surface-800 focus-visible:ring-primary-500 mb-6 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border px-4 py-3 focus-visible:ring-2"
+    class="border-line bg-surface-900 hover:bg-surface-800 focus-visible:ring-primary-400 mb-6 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border px-4 py-3 focus-visible:ring-2"
   >
     <span class="flex items-center gap-2 font-semibold">
       <UIcon name="i-mdi-account-group-outline" class="text-primary-400 size-5" />

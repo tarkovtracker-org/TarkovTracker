@@ -33,7 +33,7 @@
           :href="toWikiUrl(getKeyPrimaryUrl(item))"
           target="_blank"
           rel="noopener noreferrer"
-          class="text-link hover:text-link-hover focus-visible:ring-primary-500 inline-flex items-center gap-0.5 rounded-sm text-xs font-bold no-underline focus:outline-none focus-visible:ring-2"
+          class="text-link hover:text-link-hover focus-visible:ring-primary-400 inline-flex items-center gap-0.5 rounded-sm text-xs font-bold no-underline focus:outline-none focus-visible:ring-2"
           @click.stop
         >
           {{ itemShortLabel(item) }}
@@ -78,7 +78,7 @@
     <AppTooltip :text="$t(variantDisclaimerKey)">
       <button
         type="button"
-        class="text-surface-500 focus-visible:ring-primary-500 focus-visible:ring-offset-surface-900 hover:text-surface-300 inline-flex items-center self-center rounded-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+        class="text-surface-500 focus-visible:ring-primary-400 focus-visible:ring-offset-surface-900 hover:text-surface-300 inline-flex items-center self-center rounded-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
         :aria-label="$t(variantAriaKey)"
         @click.stop
       >
