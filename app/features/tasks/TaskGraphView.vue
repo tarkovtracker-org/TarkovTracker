@@ -393,7 +393,7 @@
       ref="inspector"
       tabindex="-1"
       aria-labelledby="graph-inspector-title"
-      class="focus-visible:ring-primary-500 mb-3 rounded-lg focus-visible:ring-2"
+      class="focus-visible:ring-primary-400 mb-3 rounded-lg focus-visible:ring-2"
     >
       <div
         class="bg-primary-500/10 border-primary-500/30 mb-3 flex items-center gap-2 rounded-lg border px-4 py-2"
@@ -419,7 +419,7 @@
     <div
       ref="graphSurfaceRef"
       tabindex="0"
-      class="bg-surface-900 focus-visible:ring-primary-500 border-line relative rounded-lg border focus:outline-none focus-visible:ring-2"
+      class="bg-surface-900 focus-visible:ring-primary-400 border-line relative rounded-lg border focus:outline-none focus-visible:ring-2"
       :style="graphContainerStyle"
       @pointerdown="focusGraphSurface"
     >
@@ -532,8 +532,8 @@
       :aria-valuemax="graphHeightMax"
       :aria-valuenow="graphHeight"
       tabindex="0"
-      class="bg-surface-900/60 border-surface-700 text-surface-400 hover:text-surface-200 focus-visible:ring-primary-500 focus-visible:ring-offset-surface-900 mt-3 flex h-8 w-full cursor-row-resize touch-none items-center justify-center rounded-md border transition focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
-      :class="{ 'ring-primary-500 text-surface-200 ring-1': isResizing }"
+      class="bg-surface-900/60 border-surface-700 text-surface-400 hover:text-surface-200 focus-visible:ring-primary-400 focus-visible:ring-offset-surface-900 mt-3 flex h-8 w-full cursor-row-resize touch-none items-center justify-center rounded-md border transition focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+      :class="{ 'ring-primary-400 text-surface-200 ring-1': isResizing }"
       @pointerdown="startResize"
       @keydown="onResizeKeydown"
     >
