@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { layoutTaskGraph } from '@/features/tasks/taskGraphLayout';
 import type { Edge, Node } from '@vue-flow/core';
-const fixtures = [
+const fixtures: Array<{
+  name: string;
+  ids: string[];
+  pairs: [string, string][];
+  positions: [number, number][];
+}> = [
   { name: 'empty', ids: [], pairs: [], positions: [] },
   {
     name: 'isolated',
@@ -134,6 +139,25 @@ const fixtures = [
   },
 ];
 describe('layoutTaskGraph', () => {
+  it('lays out a large trader graph with upright, separated cards on every rank', () => {
+    const nodes: Node[] = Array.from({ length: 600 }, (_, i) => ({
+      id: String(i),
+      position: { x: 0, y: 0 },
+    }));
+    const edges: Edge[] = nodes
+      .slice(12)
+      .map(({ id }, i) => ({ id, source: String(i), target: id }));
+    const result = layoutTaskGraph(nodes, edges, 'LR');
+    expect(result).toHaveLength(nodes.length);
+    for (let i = 0; i < result.length; i += 12) {
+      const rank = result
+        .slice(i, i + 12)
+        .map((node) => node.position)
+        .sort((a, b) => a.y - b.y);
+      expect(rank.every((position) => position.x === (i / 12) * 300)).toBe(true);
+      expect(rank.slice(1).every(({ y }, index) => y - rank[index]!.y >= 150)).toBe(true);
+    }
+  });
   for (const direction of ['TB', 'LR'] as const) {
     it.each(fixtures)('$name ' + direction, ({ ids, pairs, positions }) => {
       const nodes = ids.map((id) => ({
@@ -149,7 +173,9 @@ describe('layoutTaskGraph', () => {
       const before = structuredClone({ nodes, edges });
       const result = layoutTaskGraph(nodes, edges, direction);
       expect(result.map((node) => node.position)).toEqual(
-        positions.map(([x, y]) => (direction === 'TB' ? { x, y } : { x: y, y: x }))
+        positions.map(([x, y]) =>
+          direction === 'TB' ? { x, y } : { x: (y / 190) * 300, y: (x * 150) / 260 }
+        )
       );
       expect(result.map(({ position, ...node }) => node)).toEqual(
         nodes.map(({ position, ...node }) => node)

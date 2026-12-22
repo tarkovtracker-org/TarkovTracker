@@ -17,6 +17,7 @@
   import {
     clampViewportToGraph,
     coversMostOfGraph,
+    graphLayoutBounds as getLayoutBounds,
     type GraphViewport,
     hasMeasuredWidth,
     isMeasuredNode,
@@ -72,9 +73,10 @@
       (edge) => visibleNodeIds.value.has(edge.source) && visibleNodeIds.value.has(edge.target)
     )
   );
+  const horizontal = computed(() => preferencesStore.taskGraphHorizontal === true);
   const layoutNodes = computed<Node<TaskNodeData>[]>(() => {
     if (!visibleNodes.value.length) return [];
-    return layoutTaskGraph(visibleNodes.value, visibleEdges.value, 'TB');
+    return layoutTaskGraph(visibleNodes.value, visibleEdges.value, horizontal.value ? 'LR' : 'TB');
   });
   const {
     findNode,
@@ -83,12 +85,11 @@
     getViewport,
     setCenter,
     setViewport,
+    updateNodeInternals,
     viewport: flowViewport,
   } = useVueFlow('task-graph');
   const isGraphMounted = ref(false);
   const graphSurfaceRef = ref<HTMLElement | null>(null);
-  const GRAPH_NODE_WIDTH = 180;
-  const GRAPH_NODE_HEIGHT = 70;
   const isApplyingViewportClamp = ref(false);
   const hasNodes = computed(() => visibleNodes.value.length > 0);
   const {
@@ -118,17 +119,7 @@
     const edgeIds = visibleEdges.value.map((edge) => edge.id).sort((a, b) => a.localeCompare(b));
     return `${nodeIds.join('|')}::${edgeIds.join('|')}`;
   });
-  const graphLayoutBounds = computed(() => {
-    if (!layoutNodes.value.length) return null;
-    const xs = layoutNodes.value.map((node) => node.position.x);
-    const ys = layoutNodes.value.map((node) => node.position.y);
-    return {
-      maxX: Math.max(...xs) + GRAPH_NODE_WIDTH,
-      maxY: Math.max(...ys) + GRAPH_NODE_HEIGHT,
-      minX: Math.min(...xs),
-      minY: Math.min(...ys),
-    };
-  });
+  const graphLayoutBounds = computed(() => getLayoutBounds(layoutNodes.value));
   const focusChainNodeIds = computed(() =>
     layoutNodes.value.filter((node) => node.data?.isInFocusChain).map((node) => node.id)
   );
@@ -296,6 +287,18 @@
     },
     { flush: 'post' }
   );
+  watch(
+    horizontal,
+    async () => {
+      graphKeyboard.stop(true);
+      await nextTick();
+      if (!isGraphMounted.value || !graphSurfaceRef.value || !hasNodes.value) return;
+      updateNodeInternals([...visibleNodeIds.value]);
+      await nextTick();
+      if (graphSurfaceRef.value) await frameFocusTarget(focusedTaskId.value);
+    },
+    { flush: 'post' }
+  );
   const legendItems = computed(() => [
     { label: t('common.completed'), colorClass: 'bg-success-500' },
     { label: t('common.available'), colorClass: 'bg-info-500' },
@@ -361,6 +364,17 @@
       <span class="text-surface-300 text-xs">
         {{ t('page.tasks.graph.alpha_notice') }}
       </span>
+      <UButton
+        class="ml-auto shrink-0"
+        size="xs"
+        variant="soft"
+        color="neutral"
+        data-testid="graph-orientation"
+        :aria-pressed="horizontal"
+        @click="preferencesStore.taskGraphHorizontal = !horizontal"
+      >
+        {{ t('page.tasks.graph.horizontal_layout') }}
+      </UButton>
     </div>
     <section
       v-if="focusedTaskId"
@@ -425,7 +439,12 @@
         class="h-full w-full"
       >
         <template #node-taskNode="{ data }">
-          <TaskGraphNode :data="data" @focus="onNodeFocus" @navigate="onNodeNavigate" />
+          <TaskGraphNode
+            :data="data"
+            :horizontal="horizontal"
+            @focus="onNodeFocus"
+            @navigate="onNodeNavigate"
+          />
         </template>
         <Controls position="bottom-right" :show-interactive="false" />
         <MiniMap
@@ -445,9 +464,16 @@
       <div
         class="border-line-subtle absolute top-3 right-3 z-10 flex items-center gap-1.5 rounded-md border bg-black/40 px-2.5 py-1.5 backdrop-blur-sm"
       >
-        <UIcon name="i-mdi-arrow-down" class="text-surface-400 h-3.5 w-3.5" />
+        <UIcon
+          :name="horizontal ? 'i-mdi-arrow-right' : 'i-mdi-arrow-down'"
+          class="text-surface-400 h-3.5 w-3.5"
+        />
         <span class="text-surface-400 text-[10px] font-medium tracking-wide">
-          {{ t('page.tasks.graph.flow_direction') }}
+          {{
+            horizontal
+              ? t('page.tasks.graph.flow_horizontal')
+              : t('page.tasks.graph.flow_direction')
+          }}
         </span>
       </div>
       <div

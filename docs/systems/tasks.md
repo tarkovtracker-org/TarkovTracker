@@ -65,6 +65,9 @@ The By trader graph canvas needs the `lg` breakpoint (1024px). Click a node or p
 Space to inspect it. The personal Tasks page supplies the same task card, objective controls and
 Undo handler as the list, never a second progress store. Other scopes do not mount the controls.
 Escape returns focus to the selected node; Open in Tasks and double-click navigate to the list.
+The canvas flows top to bottom by default. Horizontal layout is a local, user-scoped preference
+(`taskGraphHorizontal`); only boolean `true` opts in. Switching rotates the handles, preserves
+selection and isolation, then frames the focused chain or fits the whole graph.
 On narrower screens its scope
 shows a link to Traders carrying the selected trader, saved status, sort and search. The Kappa path
 (`/tasks/graph?goal=kappa`) works at any width. It uses the active mode and personal progress,

@@ -1713,6 +1713,8 @@
         "flow_start": "Start (no prereqs)",
         "flow_end": "End (no follow-ups)",
         "flow_direction": "Tasks flow top → bottom",
+        "flow_horizontal": "Tasks flow left → right",
+        "horizontal_layout": "Horizontal layout",
         "keyboard_controls_title": "Keyboard controls",
         "keyboard_pan": "Pan",
         "keyboard_zoom": "Zoom",

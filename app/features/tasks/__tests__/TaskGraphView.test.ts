@@ -8,6 +8,7 @@ import type { TaskNodeData } from '@/features/tasks/composables/useTaskGraphData
 const isLgAndUp = ref(false);
 const searchQuery = ref('');
 const savedStatus = ref<string | null>('locked');
+const horizontal = ref(false);
 mockNuxtImport('useSharedBreakpoints', () => () => ({ lgAndUp: computed(() => isLgAndUp.value) }));
 const push = vi.fn();
 const setTaskPrimaryView = vi.fn();
@@ -44,6 +45,7 @@ vi.mock('@/features/tasks/composables/useTaskGraphData', async () => {
 });
 const flow = vi.hoisted(() => ({
   findNode: vi.fn(),
+  updateNodeInternals: vi.fn(),
   fitView: vi.fn(async () => undefined),
   setCenter: vi.fn(async () => undefined),
   setViewport: vi.fn(async () => undefined),
@@ -55,6 +57,7 @@ vi.mock('@vue-flow/core', async (importOriginal) => {
     ...actual,
     useVueFlow: () => ({
       findNode: flow.findNode,
+      updateNodeInternals: flow.updateNodeInternals,
       fitBounds: vi.fn(async () => undefined),
       fitView: flow.fitView,
       getViewport: () => ({ x: 0, y: 0, zoom: 1 }),
@@ -64,11 +67,14 @@ vi.mock('@vue-flow/core', async (importOriginal) => {
     }),
   };
 });
-vi.mock('@/features/tasks/taskGraphLayout', () => ({
-  layoutTaskGraph: (nodes: unknown[]) => nodes,
-}));
 vi.mock('@/stores/usePreferences', () => ({
   usePreferencesStore: () => ({
+    get taskGraphHorizontal() {
+      return horizontal.value;
+    },
+    set taskGraphHorizontal(value: boolean) {
+      horizontal.value = value;
+    },
     getTaskTraderView: '54cb57776803fa99248b456e',
     getTaskSecondaryView: 'all',
     get taskSecondaryView() {
@@ -130,7 +136,9 @@ describe('TaskGraphView narrow screens', () => {
     savedStatus.value = 'locked';
   });
   it('explains the width requirement under a labelled heading', () => {
-    const notice = mountGraph().get('[data-testid="task-graph-narrow"]');
+    const wrapper = mountGraph();
+    expect(wrapper.find('[data-testid="graph-orientation"]').exists()).toBe(false);
+    const notice = wrapper.get('[data-testid="task-graph-narrow"]');
     const heading = notice.get('h2');
     expect(notice.attributes('aria-labelledby')).toBe(heading.attributes('id'));
     expect(heading.text()).toBe('page.tasks.graph.narrow_title');
@@ -238,6 +246,35 @@ describe('TaskGraphView focus framing', () => {
     wrapper.getComponent({ name: 'TaskGraphNode' }).vm.$emit('focus', 'available-task');
     await flushPromises();
   };
+  it('refreshes handles, retains selection and fits the current chain on rotation', async () => {
+    isLgAndUp.value = true;
+    flow.findNode.mockReturnValue(undefined);
+    const wrapper = mountGraph();
+    try {
+      const toggle = wrapper.get('[data-testid="graph-orientation"]');
+      expect(toggle.attributes('aria-pressed')).toBe('false');
+      await focusTask(wrapper);
+      flow.fitView.mockClear();
+      await toggle.trigger('click');
+      await flushPromises();
+      expect(toggle.attributes('aria-pressed')).toBe('true');
+      expect(wrapper.text()).toContain('page.tasks.graph.flow_horizontal');
+      expect(wrapper.find('#graph-inspector').exists()).toBe(true);
+      expect(flow.updateNodeInternals).toHaveBeenCalledWith(['available-task']);
+      expect(flow.fitView).toHaveBeenLastCalledWith(
+        expect.objectContaining({ nodes: ['available-task'] })
+      );
+      await wrapper.get('#graph-inspector').trigger('keydown', { key: 'Escape' });
+      await flushPromises();
+      flow.fitView.mockClear();
+      await toggle.trigger('click');
+      await flushPromises();
+      expect(flow.fitView).toHaveBeenLastCalledWith(expect.objectContaining({ padding: 0.2 }));
+    } finally {
+      wrapper.unmount();
+      horizontal.value = false;
+    }
+  });
   it('fits an unmeasured focus chain by node id, then the whole graph once focus clears', async () => {
     isLgAndUp.value = true;
     flow.findNode.mockReturnValue(undefined);

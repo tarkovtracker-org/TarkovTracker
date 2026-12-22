@@ -894,6 +894,20 @@ describe('usePreferencesStore', () => {
       expect(store.getTaskSecondaryView).toBe('all');
       expect(store.taskSecondaryView).toBe('available');
     });
+    it('restores horizontal graphs only from a valid saved opt-in', () => {
+      const store = usePreferencesStore();
+      expect(store.taskGraphHorizontal).toBe(false);
+      store.taskGraphHorizontal = true;
+      const snapshot = getPersistedPreferencesState(store.$state);
+      store.replacePersistedState({});
+      expect(store.taskGraphHorizontal).toBe(false);
+      store.replacePersistedState(snapshot);
+      expect(store.taskGraphHorizontal).toBe(true);
+      for (const invalid of ['true', 'LR', 1, null, {}]) {
+        store.replacePersistedState({ taskGraphHorizontal: invalid as never });
+        expect(store.taskGraphHorizontal).toBe(false);
+      }
+    });
     it('should return default "self" for null taskUserView', () => {
       const store = usePreferencesStore();
       expect(store.getTaskUserView).toBe('self');

@@ -34,11 +34,26 @@ const mountNode = (data: TaskNodeData) =>
       stubs: {
         // vue-flow handles are positional SVG anchors; stub them so the node
         // template renders without the flow runtime.
-        Handle: { template: '<div />' },
+        Handle: {
+          props: ['type', 'position'],
+          template: '<div :data-handle="type" :data-side="position" />',
+        },
       },
     },
   });
 describe('TaskGraphNode selection', () => {
+  it('rotates target and source handles without replacing the node', async () => {
+    const wrapper = mountNode(buildData());
+    const sides = () =>
+      ['target', 'source'].map((type) =>
+        wrapper.get(`[data-handle="${type}"]`).attributes('data-side')
+      );
+    expect(sides()).toEqual(['top', 'bottom']);
+    await wrapper.setProps({ horizontal: true });
+    expect(sides()).toEqual(['left', 'right']);
+    await wrapper.setProps({ horizontal: false });
+    expect(sides()).toEqual(['top', 'bottom']);
+  });
   it.each(['Enter', ' '])('opens the inspector with %j without navigating', async (key) => {
     const wrapper = mountNode(buildData());
     const button = wrapper.get('[role="button"]');

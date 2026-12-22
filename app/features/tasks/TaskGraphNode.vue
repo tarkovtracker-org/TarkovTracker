@@ -3,6 +3,7 @@
   import type { TaskNodeData, TaskNodeStatus } from '@/features/tasks/composables/useTaskGraphData';
   const props = defineProps<{
     data: TaskNodeData;
+    horizontal?: boolean;
   }>();
   const emit = defineEmits<{
     focus: [taskId: string];
@@ -70,16 +71,20 @@
     :aria-label="
       t('page.tasks.graph.inspect', { name: data.taskName, status: t(`common.${data.status}`) })
     "
-    class="relative max-w-48 min-w-36 cursor-pointer rounded-lg border px-3 py-2 shadow-sm transition-all select-none"
+    class="relative w-45 cursor-pointer rounded-lg border px-3 py-2 shadow-sm transition-all select-none"
     :class="[
       statusClasses,
       focusRingClass,
       crossTraderClass,
       positionIndicator === 'root' || positionIndicator === 'standalone'
-        ? 'border-t-primary-400 border-t-2'
+        ? horizontal
+          ? 'border-l-primary-400 border-l-2'
+          : 'border-t-primary-400 border-t-2'
         : '',
       positionIndicator === 'leaf' || positionIndicator === 'standalone'
-        ? 'border-b-warning-400 border-b-2'
+        ? horizontal
+          ? 'border-r-warning-400 border-r-2'
+          : 'border-b-warning-400 border-b-2'
         : '',
     ]"
     @click.stop="onClick"
@@ -88,7 +93,11 @@
     @blur="onBlur"
     @keydown="onKeydown"
   >
-    <Handle type="target" :position="Position.Top" class="!bg-surface-500 !h-2 !w-2" />
+    <Handle
+      type="target"
+      :position="horizontal ? Position.Left : Position.Top"
+      class="!bg-surface-500 !h-2 !w-2"
+    />
     <div
       v-if="positionIndicator === 'root' || positionIndicator === 'standalone'"
       class="absolute -top-6 left-1/2 -translate-x-1/2"
@@ -138,6 +147,10 @@
         {{ data.traderName }}
       </span>
     </div>
-    <Handle type="source" :position="Position.Bottom" class="!bg-surface-500 !h-2 !w-2" />
+    <Handle
+      type="source"
+      :position="horizontal ? Position.Right : Position.Bottom"
+      class="!bg-surface-500 !h-2 !w-2"
+    />
   </div>
 </template>
