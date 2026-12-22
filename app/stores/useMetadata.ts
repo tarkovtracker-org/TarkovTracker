@@ -89,6 +89,7 @@ import {
   GAME_MODES,
   LIMITS,
   LOCALE_TO_API_MAPPING,
+  isGameMode,
   sortTradersByGameOrder,
   type GameMode,
 } from '@/utils/constants';
@@ -208,7 +209,10 @@ const lastPurgeCheckTime = (sessionCheckAt: number) => {
 };
 async function updateObservedPurge(
   lastPurgeAt: string,
-  state: Pick<MetadataState, 'tasksObjectivesHydrated' | 'objectiveModeCountDifferencesHydrated'>
+  state: Pick<
+    MetadataState,
+    'tasksObjectivesHydrated' | 'objectiveModeCountDifferencesHydrated' | 'prestigeCatalogScope'
+  >
 ) {
   const purgeTime = Date.parse(lastPurgeAt);
   if (!Number.isFinite(purgeTime) || purgeTime <= storedObjectivePurgeTime()) return;
@@ -217,6 +221,7 @@ async function updateObservedPurge(
   if (purgeTime > promises.observedCachePurgeTime) {
     promises.observedCachePurgeTime = purgeTime;
     state.tasksObjectivesHydrated = false;
+    state.prestigeCatalogScope = null;
     state.objectiveModeCountDifferencesHydrated = false;
     promises.modeObjectiveCounts.clear();
   }
@@ -263,6 +268,8 @@ interface MetadataState {
   itemsFullLoaded: boolean;
   mapSpawnsLoaded: boolean;
   prestigeLoading: boolean;
+  /** Mode/language of the last successfully applied prestige dataset, even when it is empty. */
+  prestigeCatalogScope: string | null;
   editionsLoading: boolean;
   error: Error | null;
   tasksObjectivesError: Error | null;
@@ -357,6 +364,7 @@ const isCompleteCriticalCache = (
   candidate: CriticalCacheCandidate
 ): candidate is CriticalCacheData & { purgeGeneration: number } =>
   [candidate.tasksCore, candidate.hideout, candidate.prestige].every(Boolean) &&
+  Array.isArray(candidate.prestige?.prestige) &&
   isProgressionCatalog(candidate.editions);
 type CachedEditions = {
   editions?: GameEdition[];
@@ -583,6 +591,15 @@ const loadCurrentProgressionCatalog = async (
   state.editionsError = new Error('Progression catalog changed during cache purge');
   return false;
 };
+function applyCachedPrestige(
+  state: Pick<MetadataState, 'prestigeLevels' | 'prestigeCatalogScope'>,
+  prestige: PrestigeLevel[],
+  scope: string
+) {
+  const loaded = Array.isArray(prestige);
+  state.prestigeLevels = markRaw(loaded ? prestige : []);
+  state.prestigeCatalogScope = loaded ? scope : null;
+}
 export const useMetadataStore = defineStore('metadata', {
   state: (): MetadataState => ({
     initialized: false,
@@ -605,6 +622,7 @@ export const useMetadataStore = defineStore('metadata', {
     itemsFullLoaded: false,
     mapSpawnsLoaded: false,
     prestigeLoading: false,
+    prestigeCatalogScope: null,
     editionsLoading: false,
     error: null,
     tasksObjectivesError: null,
@@ -704,6 +722,12 @@ export const useMetadataStore = defineStore('metadata', {
     // Utility getters
     hasInitialized: (state): boolean => state.initialized,
     // Prestige getters
+    prestigeCatalogReady: (state): boolean =>
+      isGameMode(state.currentGameMode) &&
+      state.prestigeCatalogScope ===
+        `${API_GAME_MODES[state.currentGameMode]}-${state.languageCode}` &&
+      !state.prestigeLoading &&
+      !state.prestigeError,
     /**
      * Build a mapping of task IDs to the user prestige level that should see them.
      * This is derived from prestige conditions - if prestige N requires completing task X,
@@ -806,6 +830,7 @@ export const useMetadataStore = defineStore('metadata', {
         perfEnd(perfTimer, { reused: true });
         return reusable;
       }
+      if (forceRefresh) this.prestigeCatalogScope = null;
       const version = ++promiseStore.initVersion;
       promiseStore.initScope = scope;
       const isCurrent = () => promiseStore.initVersion === version && metadataScope(this) === scope;
@@ -841,12 +866,17 @@ export const useMetadataStore = defineStore('metadata', {
     },
     /** Update the catalog scope, preserving the active language for mode-only refreshes. */
     updateLanguageAndGameMode(locale?: string, gameModeOverride?: GameMode) {
+      const previousScope = metadataScope(this);
       if (locale) {
         this.languageCode =
           LOCALE_TO_API_MAPPING[locale] ??
           extractLanguageCode(locale, [...API_SUPPORTED_LANGUAGES]);
       }
       this.currentGameMode = gameModeOverride ?? getMetadataGameMode();
+      if (metadataScope(this) !== previousScope) {
+        this.prestigeCatalogScope = null;
+        this.prestigeError = null;
+      }
       this.seasonalPerks = perksForMode(this.seasonalPerks, this.getApiGameMode());
     },
     setLoading(isLoading: boolean) {
@@ -1356,7 +1386,7 @@ export const useMetadataStore = defineStore('metadata', {
       this.processTasksCoreData(cachedData.tasksCore);
       this.processHideoutData(cachedData.hideout);
       this.hydrateHideoutItems();
-      this.prestigeLevels = markRaw(cachedData.prestige.prestige || []);
+      applyCachedPrestige(this, cachedData.prestige.prestige, scope);
       this.hydratePrestigeItems();
       if (!preserveLiveCatalog) {
         applyProgressionCatalog(

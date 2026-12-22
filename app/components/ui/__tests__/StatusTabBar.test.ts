@@ -77,6 +77,14 @@ describe('StatusTabBar', () => {
     expect(badge('Completed').classes()).toContain('bg-surface-600');
     expect(badge('Completed').classes()).not.toContain('bg-success-700');
   });
+  it('distinguishes a pending count from a confirmed zero', () => {
+    const tabs = TABS.map((tab) =>
+      tab.value === 'completed' ? { ...tab, countPending: true } : tab
+    );
+    const wrapper = mountBar({ tabs });
+    expect(tabButton(wrapper, 'Completed').text()).toContain('—');
+    expect(tabButton(wrapper, 'Completed').text()).not.toContain('0');
+  });
   it('outlines idle tabs as buttons and gives the selected tab its status color', () => {
     const wrapper = mountBar({ modelValue: 'locked' });
     expect(tabButton(wrapper, 'Locked').classes()).toContain('border-locked-500/45');

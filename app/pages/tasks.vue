@@ -22,21 +22,22 @@
             :is-search-active="hasSearchQuery"
             :active-status-view="effectiveTaskSecondaryView"
             :search-status-counts="searchStatusCounts"
+            :invalid-count="invalidCount"
+            :invalid-active="invalidActive"
+            @select-invalid="selectInvalid"
             @pin-status="pinSearchStatus"
           />
           <TaskSearchScopeHint
-            :visible="showSearchScopeHint"
+            :visible="showTaskSearchHint"
             :query="normalizedSearch"
             :pinned-status="pinnedSearchStatus"
             :return-status="savedTaskSecondaryView"
             @clear="clearSearch"
           />
-          <TaskGraphScope
-            v-if="showGraphView"
-            :goal="graphGoal"
-            :allowed-task-ids="graphVisibleTaskIds"
-            :can-edit="canEditGraphTask"
-            @on-task-action="handleTaskAction"
+          <component
+            :is="alternateTaskView"
+            v-if="showAlternateTaskView"
+            v-bind="alternateTaskViewProps"
           />
           <template v-else>
             <div v-if="showMapDisplay" ref="mapContainerRef" class="mb-6">
@@ -179,6 +180,7 @@
   import { useMapTaskHighlight } from '@/features/maps/composables/useMapTaskHighlight';
   import RaidServerDetails from '@/features/maps/RaidServerDetails.vue';
   import { storyLayerKey, useStoryMapLayer } from '@/features/maps/storyLayer';
+  import { useAdminTaskAuditAccess } from '@/features/tasks/composables/useAdminTaskAuditAccess';
   import {
     mapTaskExpansionKey,
     useMapTaskExpansion,
@@ -200,6 +202,8 @@
     mapTaskVisibilityKey,
     trackTaskProgressInteractionKey,
   } from '@/features/tasks/task-context';
+  import { auditTaskCatalog } from '@/features/tasks/taskCatalogAudit';
+  import TaskCatalogAudit from '@/features/tasks/TaskCatalogAudit.vue';
   import TaskEmptyState from '@/features/tasks/TaskEmptyState.vue';
   import TaskLinkUnavailable from '@/features/tasks/TaskLinkUnavailable.vue';
   import TaskListSections from '@/features/tasks/TaskListSections.vue';
@@ -309,7 +313,7 @@
   });
   const { lgAndUp } = useSharedBreakpoints();
   // Below lg the Graph route explains its width requirement, and the toolbar has nothing to act on.
-  const graphGoal = computed(() => {
+  const graphGoal = computed<'kappa' | 'lightkeeper' | 'trader'>(() => {
     const goal = getQueryString(route.query.goal);
     return goal === 'kappa' || goal === 'lightkeeper' ? goal : 'trader';
   });
@@ -751,11 +755,72 @@
     const mode = metadataStore.currentGameMode;
     return isGameMode(mode) ? mode : undefined;
   });
+  const adminAuditAccess = useAdminTaskAuditAccess();
+  const canViewInvalid = computed(
+    () => adminAuditAccess.value && getTaskPrimaryView.value === 'all'
+  );
+  const invalidRequested = ref(false);
+  const invalidActive = computed(() => canViewInvalid.value && invalidRequested.value);
+  const selectInvalid = (active: boolean) => {
+    invalidRequested.value = active && canViewInvalid.value;
+  };
+  watch(
+    canViewInvalid,
+    (allowed) => {
+      if (!allowed) invalidRequested.value = false;
+    },
+    { flush: 'sync' }
+  );
+  const taskCatalogModeReady = computed(
+    () =>
+      Boolean(catalogMode.value) &&
+      metadataStore.tasksCoreGameMode === catalogMode.value &&
+      metadataStore.tasksRewardsGameMode === catalogMode.value &&
+      metadataStore.tasksRewardsHydrated
+  );
+  const catalogAuditReady = computed(
+    () =>
+      taskCatalogModeReady.value &&
+      canRefreshVisibleTasks.value &&
+      metadataStore.prestigeCatalogReady &&
+      !dataLoading.value
+  );
+  const catalogIssues = computed(() => {
+    if (!canViewInvalid.value || !catalogAuditReady.value || !catalogMode.value) return [];
+    return auditTaskCatalog(tasks.value, catalogMode.value, metadataStore.prestigeTaskMap);
+  });
+  const alternateTaskView = computed(() =>
+    invalidActive.value ? TaskCatalogAudit : TaskGraphScope
+  );
+  const showAlternateTaskView = computed(() => invalidActive.value || showGraphView.value);
+  const alternateTaskViewProps = computed(() =>
+    invalidActive.value
+      ? {
+          issues: catalogIssues.value,
+          ready: catalogAuditReady.value,
+          unavailable: Boolean(metadataStore.prestigeError),
+        }
+      : {
+          goal: graphGoal.value,
+          allowedTaskIds: graphVisibleTaskIds.value,
+          canEdit: canEditGraphTask.value,
+          'onOn-task-action': handleTaskAction,
+        }
+  );
+  const showTaskSearchHint = computed(() => showSearchScopeHint.value && !invalidActive.value);
+  const availableInvalidCount = computed(() =>
+    catalogAuditReady.value ? catalogIssues.value.length : null
+  );
+  const invalidCount = computed(() =>
+    canViewInvalid.value ? availableInvalidCount.value : undefined
+  );
   watch(catalogMode, () => {
     selectedTraderIds.value = [];
   });
   watch(linkedTaskId, (id) => {
-    if (id && selectedTraderIds.value.length) selectedTraderIds.value = [];
+    if (!id) return;
+    invalidRequested.value = false;
+    if (selectedTraderIds.value.length) selectedTraderIds.value = [];
   });
   const unavailableTaskId = computed(() => {
     const id = linkedTaskId.value;

@@ -68,6 +68,10 @@ describe('useMetadataStore checkCachePurge', () => {
     store.objectiveModeCountDifferencesHydrated = true;
     const clear = vi.spyOn(cacheUtils, 'clearAllCache').mockResolvedValue();
     const catalogFetch = vi.spyOn(store, 'fetchWithCache').mockResolvedValue();
+    store.prestigeCatalogScope = 'regular-en';
+    expect(store.prestigeCatalogReady).toBe(true);
+    await store.fetchPrestigeData();
+    const oldPrestige = catalogFetch.mock.calls[0]![0];
     const lastPurgeAt = '2025-01-03T00:00:00Z';
     const storage = localStorage;
     vi.stubGlobal('localStorage', {
@@ -83,6 +87,9 @@ describe('useMetadataStore checkCachePurge', () => {
     expect(clear).toHaveBeenCalledOnce();
     expect(store.tasksObjectivesHydrated).toBe(false);
     expect(store.objectiveModeCountDifferencesHydrated).toBe(false);
+    expect(store.prestigeCatalogReady).toBe(false);
+    oldPrestige.processData({ prestige: [] });
+    expect(store.prestigeCatalogReady).toBe(false);
     expect(storage.getItem(STORAGE_KEYS.cachePurgeAt)).toBeNull();
     await store.fetchTaskObjectivesData();
     expect(catalogFetch).toHaveBeenCalledWith(
