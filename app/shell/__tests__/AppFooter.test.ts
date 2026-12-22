@@ -2,7 +2,10 @@
 import { mockNuxtImport } from '@nuxt/test-utils/runtime';
 import { mount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-const { openPreferences, runtimeConfig } = vi.hoisted(() => ({
+import { ref } from 'vue';
+const { openPreferences, runtimeConfig, observe, stopObserver } = vi.hoisted(() => ({
+  observe: vi.fn(),
+  stopObserver: vi.fn(),
   openPreferences: vi.fn(),
   runtimeConfig: {
     public: {
@@ -14,6 +17,15 @@ const { openPreferences, runtimeConfig } = vi.hoisted(() => ({
       googleAnalyticsMeasurementId: 'G-TEST',
       microsoftClarityProjectId: '',
     },
+  },
+}));
+vi.mock('@vueuse/core', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@vueuse/core')>()),
+  useIntersectionObserver: (_target: unknown, callback: IntersectionObserverCallback) => {
+    observe.mockImplementation((isIntersecting: boolean) =>
+      callback([{ isIntersecting } as IntersectionObserverEntry], {} as IntersectionObserver)
+    );
+    return { isSupported: ref(true), stop: stopObserver };
   },
 }));
 mockNuxtImport('useRuntimeConfig', () => () => runtimeConfig);
@@ -35,8 +47,9 @@ const mountFooter = async () => {
           template:
             '<section :data-title="title"><button v-for="item in items" :key="item.label" @click="item.onClick?.()">{{ item.label }}</button></section>',
         },
+        ContributorPreview: { template: '<div data-testid="contributor-preview" />' },
         NuxtImg: true,
-        NuxtLink: { template: '<a><slot /></a>' },
+        NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' },
       },
     },
   });
@@ -44,6 +57,8 @@ const mountFooter = async () => {
 describe('AppFooter', () => {
   beforeEach(() => {
     openPreferences.mockReset();
+    observe.mockReset();
+    stopObserver.mockReset();
     // Restore default runtime config; individual tests mutate it to exercise
     // the release-link fallback branches.
     runtimeConfig.public.appVersion = '1.2.3';
@@ -69,6 +84,18 @@ describe('AppFooter', () => {
     expect(analyticsButton).toBeDefined();
     await analyticsButton?.trigger('click');
     expect(openPreferences).toHaveBeenCalledOnce();
+  });
+  it('defers contributor fetching until the footer enters the viewport', async () => {
+    const wrapper = await mountFooter();
+    expect(wrapper.get('a[href="/credits"]').text()).toBe('footer.view_all_contributors');
+    expect(wrapper.find('[data-testid="contributor-preview"]').exists()).toBe(false);
+    observe(false);
+    await wrapper.vm.$nextTick();
+    expect(wrapper.find('[data-testid="contributor-preview"]').exists()).toBe(false);
+    observe(true);
+    await wrapper.vm.$nextTick();
+    expect(wrapper.find('[data-testid="contributor-preview"]').exists()).toBe(true);
+    expect(stopObserver).toHaveBeenCalledOnce();
   });
   it.each(['', 'dev'])('renders no release link for the unversioned %j build', async (version) => {
     runtimeConfig.public.appVersion = version;

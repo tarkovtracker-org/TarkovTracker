@@ -13,6 +13,7 @@ export const useContributors = () => {
     key: `credits-contributors-${cacheVersion}`,
     default: () => ({ items: [] }),
     server: false,
+    dedupe: 'defer',
   });
   const contributors = computed<CreditMember[]>(() =>
     (request.data.value?.items ?? []).map(mapContributorToMember)
