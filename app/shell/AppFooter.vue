@@ -22,16 +22,7 @@
           <p class="text-surface-400 mt-3 max-w-sm text-xs leading-relaxed">
             {{ t('footer.tagline') }}
           </p>
-          <div ref="contributor-preview" class="mt-4 min-h-11">
-            <ContributorPreview v-if="showContributorPreview" />
-            <NuxtLink
-              v-else
-              to="/credits"
-              class="text-surface-300 hover:text-primary-300 focus-visible:ring-primary-400 inline-flex min-h-11 items-center rounded text-xs focus-visible:ring-2 focus-visible:outline-none"
-            >
-              {{ t('footer.view_all_contributors') }}
-            </NuxtLink>
-          </div>
+          <ContributorPreview class="mt-4 min-h-11" />
         </div>
         <AppFooterColumn :title="t('footer.sections.explore')" :items="exploreItems" />
         <AppFooterColumn :title="t('footer.sections.project')" :items="projectItems" />
@@ -76,7 +67,6 @@
   </footer>
 </template>
 <script setup lang="ts">
-  import { useIntersectionObserver } from '@vueuse/core';
   import { isAnalyticsConfigured } from '@/composables/useAnalyticsConsent';
   import ContributorPreview from '@/features/credits/ContributorPreview.vue';
   import AppFooterColumn from '@/shell/AppFooterColumn.vue';
@@ -84,17 +74,6 @@
   import { logger } from '@/utils/logger';
   import type { FooterNavItem } from '@/shell/footerNavigation';
   const { t } = useI18n({ useScope: 'global' });
-  const contributorPreview = useTemplateRef('contributor-preview');
-  const showContributorPreview = ref(false);
-  // Avoid a global contributor request until the footer is actually visible.
-  const { stop, isSupported } = useIntersectionObserver(contributorPreview, ([entry]) => {
-    if (!entry?.isIntersecting) return;
-    showContributorPreview.value = true;
-    stop();
-  });
-  onMounted(() => {
-    if (!isSupported.value) showContributorPreview.value = true;
-  });
   const runtimeConfig = useRuntimeConfig();
   const appVersion = runtimeConfig.public.appVersion || 'dev';
   // Identifies the exact deploy between releases; empty for local builds.

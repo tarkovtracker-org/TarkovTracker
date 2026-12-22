@@ -39,6 +39,8 @@ import {
   filterAutoImports,
   stampServiceWorkerVersion,
 } from './scripts/nuxt/buildHooks';
+import { buildContributorsSnapshot } from './scripts/nuxt/contributorsSnapshot';
+import contributorsSeed from './scripts/nuxt/data/contributors.json';
 import { routeSeoLocalePlugin } from './scripts/nuxt/routeSeoLocale';
 const __dirname = fileURLToPath(new URL('.', import.meta.url));
 const appDir = resolve(__dirname, 'app');
@@ -129,6 +131,9 @@ export default defineNuxtConfig({
     mapAvailabilityServiceToken: '',
     supabaseAnonKey: PRIVATE_SUPABASE_ANON_KEY,
     githubToken: process.env.NUXT_GITHUB_TOKEN?.trim() || '',
+    githubContributorsSnapshot: IS_BUILD_COMMAND
+      ? await buildContributorsSnapshot()
+      : contributorsSeed,
     githubContributorsExclude:
       process.env.NUXT_GITHUB_CONTRIBUTORS_EXCLUDE ||
       'claude,claude[bot],semantic-release-bot,semantic-release[bot]',

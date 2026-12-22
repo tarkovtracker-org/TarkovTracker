@@ -7,8 +7,22 @@ import type { CreditMember } from '@/features/credits/types';
 const contributors = ref<CreditMember[]>([]);
 const pending = ref(false);
 const showError = ref(false);
+const { observe, stopObserver, load } = vi.hoisted(() => ({
+  observe: vi.fn(),
+  stopObserver: vi.fn(),
+  load: vi.fn(),
+}));
+vi.mock('@vueuse/core', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@vueuse/core')>()),
+  useIntersectionObserver: (_target: unknown, callback: IntersectionObserverCallback) => {
+    observe.mockImplementation((isIntersecting: boolean) =>
+      callback([{ isIntersecting } as IntersectionObserverEntry], {} as IntersectionObserver)
+    );
+    return { isSupported: ref(true), stop: stopObserver };
+  },
+}));
 vi.mock('@/features/credits/useContributors', () => ({
-  useContributors: () => ({ contributors, pending, showError }),
+  useContributors: () => ({ contributors, load, pending, showError }),
 }));
 vi.mock('vue-i18n', async (importOriginal) => ({
   ...(await importOriginal<typeof import('vue-i18n')>()),
@@ -40,6 +54,21 @@ describe('ContributorPreview', () => {
     contributors.value = [];
     pending.value = false;
     showError.value = false;
+    load.mockClear();
+    stopObserver.mockClear();
+  });
+  it('defers loading and retains the same link across reveal', async () => {
+    const wrapper = mountPreview();
+    const anchor = wrapper.get('a[href="/credits"]').element;
+    observe(false);
+    expect(load).not.toHaveBeenCalled();
+    observe(true);
+    expect(load).toHaveBeenCalledOnce();
+    expect(stopObserver).toHaveBeenCalledOnce();
+    contributors.value = makeContributors(2);
+    await wrapper.vm.$nextTick();
+    expect(wrapper.get('a[href="/credits"]').element).toBe(anchor);
+    expect(wrapper.findAll('li')).toHaveLength(2);
   });
   it('shows at most six accessible profile links and the full contributor count', () => {
     contributors.value = makeContributors(12);

@@ -52,6 +52,30 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 describe('contributors endpoint request', () => {
+  it('serves the build snapshot without GitHub traffic and preserves configured exclusions', async () => {
+    mocks.config = {
+      githubContributorsSnapshot: {
+        repository: 'tarkovtracker-org/TarkovTracker',
+        items: [item('alice', 3), item('bob', 2)],
+      },
+      githubContributorsExclude: 'BOB',
+      public: { githubOwner: 'TarkovTracker-Org', githubRepo: 'tarkovtracker' },
+    };
+    expect(await (await loadHandler())(event)).toEqual({ items: [item('alice', 3)] });
+    expect(mocks.fetch).not.toHaveBeenCalled();
+  });
+  it('does not serve the official snapshot for a different configured repository', async () => {
+    mocks.config = {
+      githubContributorsSnapshot: {
+        repository: 'tarkovtracker-org/TarkovTracker',
+        items: [item('alice', 3)],
+      },
+      public: { githubOwner: 'other' },
+    };
+    respond({ 1: () => json([user('bob', 2)]) });
+    expect(await (await loadHandler())(event)).toEqual({ items: [item('bob', 2)] });
+    expect(mocks.fetch).toHaveBeenCalledOnce();
+  });
   it('requests the default repository anonymously with default caching', async () => {
     const timeout = vi.spyOn(AbortSignal, 'timeout');
     respond({ 1: () => json([user('alice', 3)]) });

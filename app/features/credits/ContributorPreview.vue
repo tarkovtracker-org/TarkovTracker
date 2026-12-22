@@ -1,5 +1,5 @@
 <template>
-  <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+  <div ref="preview" class="flex flex-wrap items-center gap-x-3 gap-y-1">
     <ul v-if="visibleContributors.length" class="flex items-center -space-x-1">
       <li v-for="member in visibleContributors" :key="member.name">
         <a
@@ -36,9 +36,19 @@
   </div>
 </template>
 <script setup lang="ts">
+  import { useIntersectionObserver } from '@vueuse/core';
   import { useContributors } from '@/features/credits/useContributors';
   const { t } = useI18n({ useScope: 'global' });
-  const { contributors, pending, showError } = useContributors();
+  const { contributors, load, pending, showError } = useContributors(false);
+  const preview = useTemplateRef('preview');
+  const { stop, isSupported } = useIntersectionObserver(preview, ([entry]) => {
+    if (!entry?.isIntersecting) return;
+    void load();
+    stop();
+  });
+  onMounted(() => {
+    if (!isSupported.value) void load();
+  });
   const PREVIEW_LIMIT = 6;
   const count = computed(() => contributors.value.length);
   const visibleContributors = computed(() =>
