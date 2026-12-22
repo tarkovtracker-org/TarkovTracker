@@ -6,7 +6,7 @@
     <span
       aria-hidden="true"
       class="relative grid size-11 place-items-center"
-      :class="current ? 'text-emerald-300' : 'text-supporter-500'"
+      :class="current ? 'text-emerald-300' : 'text-supporter-300 light:text-supporter-500'"
     >
       <svg viewBox="0 0 44 44" class="absolute inset-0 size-full">
         <path

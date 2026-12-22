@@ -9,7 +9,9 @@ describe('ProfileSupporterBadge', () => {
     });
     const shield = wrapper.get('path.fill-zinc-900');
     const foreground = shield.element.closest('span[aria-hidden="true"]');
-    // supporter-300 flips to a dark tone in the light theme; supporter-500 does not.
-    expect(foreground?.classList.contains('text-supporter-500')).toBe(true);
+    // supporter-300 flips to a dark tone in the light theme, so light mode needs supporter-500.
+    expect([...(foreground?.classList ?? [])]).toEqual(
+      expect.arrayContaining(['text-supporter-300', 'light:text-supporter-500'])
+    );
   });
 });
