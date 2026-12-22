@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { generateKeyPairSync, verify } from 'node:crypto';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
@@ -90,8 +90,20 @@ function fixture() {
     [queueRulesRoute]: queueRules(),
   };
 }
-test('Codex requires one authenticated clean exact-head summary', () => {
+const sensitiveApproval = {
+  id: 22,
+  body: `/approve-sensitive ${head}`,
+  user: { id: 7, login: 'maintainer', type: 'User' },
+};
+/** A sensitive change whose approval exists, so only its independent review decides admission. */
+function sensitiveFixture() {
   const f = fixture();
+  f.files[0].filename = 'supabase/migrations/new.sql';
+  f.comments = [{ ...sensitiveApproval }];
+  return f;
+}
+test('Codex requires one authenticated clean exact-head summary', () => {
+  const f = sensitiveFixture();
   f.reviews = [];
   const summary = (change = {}) => {
     const state = {
@@ -111,7 +123,7 @@ test('Codex requires one authenticated clean exact-head summary', () => {
     editor: null,
     body: summary(),
   };
-  f.comments = [comment];
+  f.comments = [comment, sensitiveApproval];
   assert.equal(admissionDecision(f).review.provider, 'Codex');
   for (const change of [
     { commit_sha: base },
@@ -119,7 +131,7 @@ test('Codex requires one authenticated clean exact-head summary', () => {
     { has_any_findings: true },
     { has_unresolved_findings: null },
   ]) {
-    f.comments = [{ ...comment, body: summary(change) }];
+    f.comments = [{ ...comment, body: summary(change) }, sensitiveApproval];
     assert.throws(() => admissionDecision(f), /independent review/);
   }
   for (const comments of [
@@ -128,7 +140,7 @@ test('Codex requires one authenticated clean exact-head summary', () => {
     [{ ...comment, editor: { __typename: 'User' } }],
     [{ ...comment, body: summary() + summary() }],
   ]) {
-    f.comments = comments;
+    f.comments = [...comments, sensitiveApproval];
     assert.throws(() => admissionDecision(f), /independent review/);
   }
 });
@@ -151,7 +163,7 @@ Confidence score: **5/5**
 - No files require special attention.
 <!-- cubic:review-summary:end -->`;
 test('Cubic admission requires one clean overall summary instead of quoted or conflicting results', () => {
-  const f = fixture();
+  const f = sensitiveFixture();
   for (const result of [
     '**No issues found** across 1 file',
     '**0 issues found**',
@@ -189,7 +201,7 @@ test('Cubic admission requires one clean overall summary instead of quoted or co
   }
 });
 test('live Cubic clean summary admits the reviewed head while preserving admission guards', () => {
-  const f = fixture();
+  const f = sensitiveFixture();
   f.reviews[0].body = cubicCleanSummary;
   f.checks = [{ app: { id: 1082092 }, head_sha: head, status: 'completed', conclusion: 'success' }];
   assert.equal(admissionDecision(f).review.provider, 'Cubic');
@@ -201,16 +213,19 @@ test('live Cubic clean summary admits the reviewed head while preserving admissi
     { body: cubicCleanSummary.replace('**No issues found**', '**1 issue found**') },
     { body: cubicCleanSummary.replace('**No issues found**', 'Review skipped') },
   ]) {
-    assert.throws(() => admissionDecision({ ...f, reviews: [{ ...f.reviews[0], ...change }] }));
+    assert.throws(
+      () => admissionDecision({ ...f, reviews: [{ ...f.reviews[0], ...change }] }),
+      /independent review/
+    );
   }
   f.threads = [{ isResolved: false, isOutdated: false }];
   assert.throws(() => admissionDecision(f), /Unresolved review findings/);
   f.threads = [];
-  f.files[0].filename = '.github/workflows/ci.yml';
+  f.comments = [];
   assert.throws(() => admissionDecision(f), /exact-head collaborator approval/);
 });
-test('only completed authenticated exact-head provider review admits ordinary fixes', () => {
-  assert.equal(admissionDecision(fixture()).risk, 'low');
+test('only completed authenticated exact-head provider review admits sensitive changes', () => {
+  assert.equal(admissionDecision(sensitiveFixture()).risk, 'sensitive');
   for (const change of [
     { commit_id: base },
     { body: '' },
@@ -219,14 +234,14 @@ test('only completed authenticated exact-head provider review admits ordinary fi
     { submitted_at: null },
     { user: { id: 55, type: 'Bot' } },
   ]) {
-    const f = fixture();
+    const f = sensitiveFixture();
     f.reviews = [{ ...f.reviews[0], ...change }];
-    assert.throws(() => admissionDecision(f));
+    assert.throws(() => admissionDecision(f), /independent review/);
   }
-  const f = fixture();
+  const f = sensitiveFixture();
   f.reviews = [];
   f.checks = [{ status: 'completed', conclusion: 'success' }];
-  assert.throws(() => admissionDecision(f));
+  assert.throws(() => admissionDecision(f), /independent review/);
 });
 test('provider check app identity and exact-head completion cannot be substituted', () => {
   for (const change of [
@@ -235,7 +250,7 @@ test('provider check app identity and exact-head completion cannot be substitute
     { conclusion: 'failure' },
     { conclusion: 'skipped' },
   ]) {
-    const f = fixture();
+    const f = sensitiveFixture();
     f.checks = [
       {
         app: { id: 1082092 },
@@ -245,14 +260,14 @@ test('provider check app identity and exact-head completion cannot be substitute
         ...change,
       },
     ];
-    assert.throws(() => admissionDecision(f));
+    assert.throws(() => admissionDecision(f), /independent review/);
   }
 });
 test('CodeRabbit empty inline replies and unresolved outside findings are not completion', () => {
-  const f = fixture();
+  const f = sensitiveFixture();
   f.reviews[0].user.id = 136622811;
   f.reviews[0].body = '**Actionable comments posted: 1**';
-  assert.throws(() => admissionDecision(f));
+  assert.throws(() => admissionDecision(f), /independent review/);
   f.reviews[0].body = '**Actionable comments posted: 0**';
   assert.equal(admissionDecision(f).review.provider, 'CodeRabbit');
 });
@@ -273,74 +288,206 @@ test('approval on another revision or by author/non-collaborator cannot admit', 
     { user: { id: 3, login: 'maintainer', type: 'User' } },
     { user: { id: 99, login: 'stranger', type: 'User' } },
   ]) {
-    const f = fixture();
+    const f = sensitiveFixture();
     f.reviews = [human('APPROVED', change)];
-    assert.throws(() => admissionDecision(f));
+    assert.throws(() => admissionDecision(f), /independent review/);
   }
 });
 test('sensitive paths require human head-bound approval plus independent review', () => {
   for (const filename of [
     'supabase/migrations/new.sql',
+    'supabase/functions/team/index.ts',
     'app/plugins/supabase.client.ts',
-    'app/stores/progressState.ts',
+    'app/server/middleware/api-protection.ts',
+    'app/pages/login.vue',
     'app/pages/account.vue',
+    'app/features/auth/OAuthConsent.vue',
+    'app/composables/useSessionRefresh.ts',
+    'app/utils/apiToken.ts',
+    'app/server/api/stripe/webhook.post.ts',
+    'app/features/billing/PlanPicker.vue',
+    'app/server/utils/entitlements.ts',
+    'app/server/api/supporters.get.ts',
+    'app/server/api/team/members.ts',
+    'app/server/api/profile/[userId]/[mode].get.ts',
+    'app/server/api/security/tarkov-verify.post.ts',
+    'app/server/utils/requestIdentity.ts',
+    'app/stores/progressState.ts',
+    'app/stores/tarkov/actions.ts',
+    'app/stores/progress/teamProgress.ts',
+    'app/stores/useTeamStore.ts',
+    'app/stores/team/membership.ts',
+    'app/utils/teamMemberships.ts',
+    'app/stores/useEftLogLiveSyncStore.ts',
+    'app/stores/useActionHistoryStore.ts',
+    'app/utils/storyline/migration.ts',
+    'app/utils/backup/transfer.ts',
+    'app/utils/eft-logs/questParser.ts',
+    'app/composables/useAppInitialization.ts',
+    'app/composables/useDataBackup.ts',
+    'app/server/utils/tarkovAccessConfig.ts',
+    'app/server/utils/sharedProfileAppearance.ts',
+    'app/server/middleware/profile-handle-shell.ts',
+    'app/server/utils/seasonalPerks.ts',
+    'app/utils/seasonalPerks.ts',
+    'app/composables/useSupporter.ts',
+    'app/composables/useSupporterActivity.ts',
+    'app/features/settings/useEftLogsImport.ts',
+    'app/features/stash-import/useStashImport.ts',
+    'app/features/profile/usePublishedProfileAppearance.ts',
+    'app/server/api/streamer/[userId]/[mode]/kappa.get.ts',
+    'app/server/api/tarkov-dev/profile.get.ts',
+    'app/server/utils/sharedEdgeStore.ts',
+    'app/utils/profile.ts',
+    'app/utils/profileHandle.ts',
+    'app/utils/csp.ts',
+    'app/plugins/01.pinia.client.ts',
+    'app/plugins/zz.preferences-sync.client.ts',
+    'app/utils/clientStorage.ts',
     '.github/workflows/ci.yml',
+    'scripts/ci/review-admission-policy.mjs',
     'scripts/ops/prod-db.mjs',
+    'scripts/precompute/index.ts',
+    'scripts/preview/controller.mjs',
+    'scripts/production/deploy.mjs',
+    'scripts/checks/audit-dependencies.mjs',
+    'scripts/checks/dependency-reviews.json',
+    'scripts/checks/release-age-exceptions.mjs',
+    'scripts/checks/review-release-source.mjs',
+    'scripts/checks/lint-i18n.mjs',
+    'scripts/codex-review/codex-review.mjs',
+    'scripts/workflow-tests/review-admission.mjs',
     'nuxt.config.ts',
-    'workers/contract-tests/client.ts',
-    'CLAUDE.md',
-    'app/features/CLAUDE.md',
-    'code_review.md',
-    'unknown/file.js',
+    'eslint.config.mjs',
+    'vitest.config.ts',
+    '.fallowrc.json',
+    'AGENTS.md',
+    'docs/merge-queue-rollout.md',
+    'scripts/release/release-promotion-queue.mjs',
+    'wrangler.toml',
+    'package.json',
+    'workers/contract-tests/package.json',
+    'pnpm-lock.yaml',
+    'pnpm-workspace.yaml',
+    '.npmrc',
   ]) {
     const f = fixture();
     f.files[0].filename = filename;
-    assert.throws(() => admissionDecision(f), filename);
+    assert.throws(() => admissionDecision(f), /exact-head collaborator approval/, filename);
     f.reviews.push(human());
     assert.equal(admissionDecision(f).risk, 'sensitive', filename);
   }
 });
-test('renamed paths, large patches and hidden credential operations remain sensitive', () => {
+test('every server file that uses the admin database key is sensitive', () => {
+  const root = new URL('../../app/server/', import.meta.url);
+  const users = readdirSync(root, { recursive: true })
+    .map((path) => path.replaceAll('\\', '/'))
+    .filter((path) => path.endsWith('.ts') && !path.includes('__tests__/'))
+    .filter((path) =>
+      /adminSupabase|supabaseServiceKey|SERVICE_ROLE/i.test(
+        readFileSync(new URL(path, root), 'utf8')
+      )
+    )
+    .map((path) => `app/server/${path}`);
+  assert.ok(users.includes('app/server/utils/adminSupabase.ts'), 'the scan must find real files');
+  assert.deepEqual(
+    users.filter((filename) => !classifyRisk([{ filename }]).sensitive),
+    [],
+    'Add these files to SENSITIVE_LOCATIONS in scripts/ci/review-admission-policy.mjs.'
+  );
+});
+test('moving a file out of a sensitive area remains sensitive', () => {
+  for (const previous_filename of ['app/pages/account.vue', 'supabase/migrations/old.sql']) {
+    const f = fixture();
+    Object.assign(f.files[0], { previous_filename });
+    assert.throws(
+      () => admissionDecision(f),
+      /exact-head collaborator approval/,
+      previous_filename
+    );
+    f.comments = [sensitiveApproval];
+    assert.equal(admissionDecision(f).risk, 'sensitive', previous_filename);
+  }
+  // One sensitive file is enough, wherever it sits in the inventory.
+  const f = fixture();
+  f.files.push({ filename: 'supabase/migrations/new.sql', changes: 1, patch: '+select 1;' });
+  f.pr.changed_files = 2;
+  assert.throws(() => admissionDecision(f), /exact-head collaborator approval/);
+});
+test('ordinary changes pass on CI alone whatever their size or patch content', () => {
   for (const change of [
-    { previous_filename: 'app/pages/account.vue' },
-    { changes: 501 },
-    { patch: '+localStorage.setItem()' },
+    { changes: 5000 },
     { patch: '+fetch(url)' },
-    { filename: 'app/composables/useThing.ts', patch: '+const t = process.env.TOKEN' },
-    { filename: 'app/stores/useProgressStore.ts' },
-    { filename: 'app/utils/guard.ts', patch: '-if (!session) throw new Error()' },
-    { patch: "+navigator.sendBeacon('https://example.invalid', body)" },
-    { patch: '+new WebSocket(url)' },
+    { patch: "+localStorage.setItem('key', value)" },
+    { patch: undefined },
+    { filename: 'app/stores/useUiStore.ts' },
     { filename: 'app/server/api/thing.get.ts' },
-    { filename: 'app/plugins/thing.client.ts' },
+    { filename: 'app/features/__tests__/auth.test.ts' },
+    { filename: 'docs/authentication.md' },
+    { filename: 'app/locales/en.json' },
   ]) {
     const f = fixture();
+    f.reviews = [];
     Object.assign(f.files[0], change);
-    assert.throws(() => admissionDecision(f), JSON.stringify(change));
+    assert.deepEqual(
+      admissionDecision(f),
+      {
+        approved: true,
+        risk: 'low',
+        review: { provider: 'ordinary-policy', kind: 'review-exempt', commit: head },
+        sensitiveApprovalId: null,
+      },
+      JSON.stringify(change)
+    );
   }
 });
-test('network context, callable references and mixed helpers keep sensitive approval', () => {
-  for (const change of [
-    { patch: ' fetch(\n-  oldEndpoint,\n+  newEndpoint,\n   options\n )' },
-    { patch: '+fetch (endpoint)' },
-    { patch: '+fetch?.(endpoint)' },
-    { patch: '+fetch<Response>(endpoint)' },
-    { patch: '+tarkovApiFetch<FetchResponse<T>>(query)' },
-    { patch: '+const send = fetch;\n+send(endpoint)' },
-    { patch: '+send("https://example.invalid")' },
-    { patch: ' if (!session) return;\n-apply(oldValue);\n+apply(newValue);' },
-    { patch: '+++ session.retries;' },
-    { patch: '--- session.retries;' },
-    { filename: 'app/utils/profileVisibility.ts', patch: "-.eq('user_id', userId)\n+.limit(100)" },
-    { filename: 'app/composables/useAppInitialization.ts', patch: '-if (staleUser) return;' },
-    { filename: 'app/stores/useUiStore.ts', patch: '+const state = ref()' },
+test('ordinary changes still wait for open findings, requested changes and draft state', () => {
+  for (const [change, reason] of [
+    [(f) => (f.threads = [{ isResolved: false, isOutdated: false }]), /Unresolved review findings/],
+    [(f) => (f.reviews = [human('CHANGES_REQUESTED')]), /Changes requested remain/],
+    [(f) => (f.pr.draft = true), /PR must be open and ready/],
+    [(f) => (f.pr.state = 'closed'), /PR must be open and ready/],
+    [(f) => (f.files = []), undefined],
   ]) {
     const f = fixture();
-    Object.assign(f.files[0], change);
-    assert.equal(classifyRisk(f.files).sensitive, true, JSON.stringify(change));
-    assert.throws(() => admissionDecision(f), JSON.stringify(change));
-    f.reviews.push(human());
-    assert.equal(admissionDecision(f).risk, 'sensitive', JSON.stringify(change));
+    f.reviews = [];
+    change(f);
+    assert.throws(() => admissionDecision(f), reason);
+  }
+});
+test('a late review does not change an ordinary decision and invalidate its receipt', () => {
+  const before = fixture();
+  before.reviews = [];
+  assert.deepEqual(admissionDecision(fixture()), admissionDecision(before));
+});
+test('ordinary PRs ignore an unthreaded provider finding, while sensitive PRs still need real review', () => {
+  const f = fixture();
+  f.reviews[0].user.id = 136622811;
+  f.reviews[0].body = '**Actionable comments posted: 1**';
+  assert.equal(admissionDecision(f).review.provider, 'ordinary-policy');
+  f.files[0].filename = 'app/utils/storyline/migration.ts';
+  f.comments = [sensitiveApproval];
+  assert.throws(() => admissionDecision(f), /independent review/);
+  f.reviews.push(human());
+  assert.equal(admissionDecision(f).review.provider, 'human');
+});
+test('dependency manifests need approval unless the bump or release was verified', () => {
+  const files = ['package.json', 'pnpm-lock.yaml'].map((filename) => ({
+    filename,
+    status: 'modified',
+    changes: 2,
+  }));
+  const manifest = () => Object.assign(fixture(), { files: structuredClone(files), reviews: [] });
+  assert.throws(() => admissionDecision(manifest()), /independent review/);
+  for (const proof of ['dependencySafe', 'releaseSafe']) {
+    const f = Object.assign(manifest(), { [proof]: true });
+    assert.equal(admissionDecision(f).risk, 'low', proof);
+    // The proof covers only the metadata; it never excuses another sensitive file.
+    f.files.push({ filename: 'supabase/migrations/new.sql', changes: 1 });
+    assert.throws(() => admissionDecision(f), /independent review|Sensitive change/, proof);
+    // Only edits to existing manifests qualify; an added or renamed one still needs approval.
+    f.files = [{ ...files[0], status: 'added' }];
+    assert.throws(() => admissionDecision(f), /independent review|Sensitive change/, proof);
   }
 });
 test('ordinary UI code and review-only volume stay low risk', () => {
@@ -371,7 +518,7 @@ test('ordinary UI code and review-only volume stay low risk', () => {
   }
   assert.equal(
     classifyRisk([{ filename: 'app/components/A.vue', changes: 501, patch: '+<div />' }]).sensitive,
-    true
+    false
   );
   assert.equal(classifyRisk([{ filename: 'AGENTS.md', changes: 1, patch: '+x' }]).sensitive, true);
 });
@@ -385,10 +532,23 @@ test('explicit sensitive command authenticates permission and immutable SHA', ()
   };
   f.comments = [command];
   assert.equal(admissionDecision(f).sensitiveApprovalId, 22);
+  for (const body of [
+    `/approve ${head}`,
+    `/approve-sensitive ${head}\n`,
+    `\r\n/approve ${head}  \r\n`,
+  ]) {
+    f.comments = [{ ...command, body }];
+    assert.equal(admissionDecision(f).sensitiveApprovalId, 22, JSON.stringify(body));
+  }
   for (const change of [
     { body: `/approve-sensitive ${base}` },
     { user: { type: 'Bot', login: 'maintainer' } },
-    { body: `/approve-sensitive ${head}\n` },
+    { body: `/approve-sensitive ${head} later` },
+    { body: `Do not run this:\n/approve-sensitive ${head}` },
+    { body: `> /approve-sensitive ${head}` },
+    { body: `/approve-sensitive\n${head}` },
+    { body: `/approve-sensitive ${head.slice(0, 7)}` },
+    { body: null },
     { user: { type: 'User', login: 'stranger' } },
   ]) {
     f.comments = [{ ...command, ...change }];
@@ -1218,7 +1378,7 @@ test('a completed dispatch explains known policy holds without retrying or echoi
   f.status.state = 'failure';
   for (const reason of [
     'Completed exact-head independent review is required.',
-    'Sensitive or unclassified change needs exact-head collaborator approval.',
+    'Sensitive change needs exact-head collaborator approval.',
   ]) {
     f.status.description = reason;
     await assert.rejects(admissionRun(f.github, repo, head, 9), (error) => {
@@ -1868,9 +2028,11 @@ test('review signals bind service-owned PR identity independently of signal comm
   for (const event of ['pull_request_review', 'pull_request_review_comment']) {
     for (const change of [
       (f) => {
+        f.f.files[0].filename = 'supabase/migrations/new.sql';
         f.f.reviews = [];
       },
       (f) => {
+        f.f.files[0].filename = 'supabase/migrations/new.sql';
         f.f.reviews = [
           human('APPROVED', { submitted_at: '2026-11-14T00:00:00Z' }),
           human('DISMISSED', { id: 21, submitted_at: '2026-11-14T00:01:00Z' }),
@@ -2019,7 +2181,13 @@ test('workflow step ends green for policy holds after failing every scope status
   for (const hold of [
     [(f) => f.f.reviews.push(human('CHANGES_REQUESTED')), /Changes requested remain/],
     [(f) => (f.f.threads = [{ isResolved: false, isOutdated: false }]), /Unresolved review/],
-    [(f) => (f.f.reviews = []), /Completed exact-head independent review/],
+    [
+      (f) => {
+        f.f.files[0].filename = 'supabase/migrations/new.sql';
+        f.f.reviews = [];
+      },
+      /Completed exact-head independent review/,
+    ],
     [(f) => (f.f.pr.draft = true), /PR must be open and ready/],
   ]) {
     const f = signalFixture(queuedControlFixture());
@@ -2068,6 +2236,7 @@ test('workflow step still fails for integrity errors and for holds after a recei
     'throw error;'
   );
   const held = signalFixture(queuedControlFixture());
+  held.f.files[0].filename = 'supabase/migrations/new.sql';
   held.f.reviews = [];
   await assert.rejects(
     mutant.runReviewAdmissionStep({ github: held.github, context: held.context, core: stepCore() })
@@ -2198,6 +2367,8 @@ test('signal regression controls detect synthetic-SHA targeting and provider ide
   );
   const wrong = suiteSignalFixture();
   wrong.suite.app.id = 15368;
+  // A sensitive PR still must not publish from a forged provider signal.
+  wrong.f.files[0].filename = 'supabase/migrations/new.sql';
   wrong.f.reviews = [];
   await assert.rejects(
     forged.runReviewAdmission({ github: wrong.github, context: wrong.context, core: wrong.core })
@@ -2329,6 +2500,7 @@ test('withdrawn approvals and reviews invalidate an already-green queue group', 
   edit.context.payload.comment.body = 'Approval withdrawn.';
   await assertQueueRevoked(edit, /exact-head collaborator approval/);
   const dismissal = signalFixture(queuedControlFixture());
+  dismissal.f.files[0].filename = 'supabase/migrations/important.sql';
   dismissal.f.reviews = [human('DISMISSED')];
   await assertQueueRevoked(dismissal, /exact-head independent review/);
   const requested = queuedControlFixture();
@@ -2541,7 +2713,7 @@ test('original admission assertions reject reintroduced review, thread and sensi
       before: 'if (!sensitive) return;',
       after: 'return;',
       change: (f) => {
-        f.files[0].filename = 'supabase/migrations/new.sql';
+        f.comments = [];
       },
     },
     {
@@ -2562,7 +2734,7 @@ async function admissionMutation(original, mutation) {
     mutation.before,
     mutation.after
   );
-  const f = fixture();
+  const f = sensitiveFixture();
   mutation.change(f);
   assert.throws(() => admissionDecision(f));
   assert.throws(() => assert.throws(() => mutant.admissionDecision(f)), assert.AssertionError);
@@ -3763,13 +3935,14 @@ const codeRabbitComment = JSON.parse(
   readFileSync(new URL('./fixtures/coderabbit-clean-comment.json', import.meta.url), 'utf8')
 );
 function commentReviewFixture() {
-  const f = fixture();
+  const f = sensitiveFixture();
   f.reviews = [];
   f.comments = [
     {
       ...codeRabbitComment,
       body: codeRabbitComment.body.replaceAll('97ee413a714f39e94ee8aaba7e22c8c86e70e5c3', head),
     },
+    { ...sensitiveApproval },
   ];
   return f;
 }
@@ -3965,7 +4138,7 @@ test('CodeRabbit comment identity, completion and unambiguous coverage fail clos
   const f = commentReviewFixture();
   f.comments.push(structuredClone(f.comments[0]));
   assert.throws(() => admissionDecision(f), /Completed exact-head independent review/);
-  f.comments[1].body = '<!-- recent_review_start -->\nReview in progress';
+  f.comments.at(-1).body = '<!-- recent_review_start -->\nReview in progress';
   assert.throws(() => admissionDecision(f), /Completed exact-head independent review/);
 });
 test('CodeRabbit comment completion cannot bypass findings, review checks or sensitive approval', () => {
@@ -3988,6 +4161,7 @@ test('CodeRabbit comment completion cannot bypass findings, review checks or sen
   assert.throws(() => admissionDecision(f), /Completed exact-head independent review/);
   f.checks = [];
   f.files[0].filename = 'scripts/ci/review-admission-policy.mjs';
+  f.comments = f.comments.slice(0, 1);
   assert.throws(() => admissionDecision(f), /exact-head collaborator approval/);
   f.comments.push({
     user: { login: 'maintainer', type: 'User' },
@@ -4042,7 +4216,7 @@ test('comment evidence reaches the receipt and a withdrawn completion revokes pu
     f.github.rest.actions = { listWorkflowRunArtifacts: 'artifacts' };
     await publishReviewAdmission({ github: f.github, context: f.context, sha: head });
     assert.equal(f.statuses.at(-1).state, 'success');
-    f.f.comments = [];
+    f.f.comments = [{ ...sensitiveApproval }];
     await assert.rejects(
       publishReviewAdmission({ github: f.github, context: f.context, sha: head }),
       /Completed exact-head independent review/
