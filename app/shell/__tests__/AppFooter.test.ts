@@ -35,8 +35,9 @@ const mountFooter = async () => {
           template:
             '<section :data-title="title"><button v-for="item in items" :key="item.label" @click="item.onClick?.()">{{ item.label }}</button></section>',
         },
+        ContributorPreview: { template: '<a href="/credits">Credits</a>' },
         NuxtImg: true,
-        NuxtLink: { template: '<a><slot /></a>' },
+        NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' },
       },
     },
   });
@@ -69,6 +70,10 @@ describe('AppFooter', () => {
     expect(analyticsButton).toBeDefined();
     await analyticsButton?.trigger('click');
     expect(openPreferences).toHaveBeenCalledOnce();
+  });
+  it('renders a single permanent Credits link', async () => {
+    const wrapper = await mountFooter();
+    expect(wrapper.findAll('a[href="/credits"]')).toHaveLength(1);
   });
   it.each(['', 'dev'])('renders no release link for the unversioned %j build', async (version) => {
     runtimeConfig.public.appVersion = version;

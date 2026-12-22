@@ -6,13 +6,17 @@ const mapContributorToMember = (item: ContributorApiItem): CreditMember => ({
   link: item.url,
   name: item.login,
 });
-export const useContributors = () => {
+export const useContributors = (immediate = true) => {
   const runtimeConfig = useRuntimeConfig();
-  const cacheVersion = String(runtimeConfig.public.appVersion ?? '').trim() || '0.0.0-dev';
+  const cacheVersion =
+    String(runtimeConfig.public.buildCommit || runtimeConfig.public.appVersion || '').trim() ||
+    '0.0.0-dev';
   const request = useFetch<ContributorsResponse>(`/api/contributors?v=${cacheVersion}`, {
     key: `credits-contributors-${cacheVersion}`,
     default: () => ({ items: [] }),
     server: false,
+    immediate,
+    dedupe: 'defer',
   });
   const contributors = computed<CreditMember[]>(() =>
     (request.data.value?.items ?? []).map(mapContributorToMember)
@@ -20,5 +24,8 @@ export const useContributors = () => {
   const showError = computed(
     () => Boolean(request.error.value) || Boolean(request.data.value?.error)
   );
-  return { contributors, pending: request.pending, refresh: request.refresh, showError };
+  const load = () => {
+    if (request.status.value === 'idle') return request.execute();
+  };
+  return { contributors, load, pending: request.pending, refresh: request.refresh, showError };
 };

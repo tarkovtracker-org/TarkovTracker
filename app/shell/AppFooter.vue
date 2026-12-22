@@ -22,6 +22,7 @@
           <p class="text-surface-400 mt-3 max-w-sm text-xs leading-relaxed">
             {{ t('footer.tagline') }}
           </p>
+          <ContributorPreview class="mt-4 min-h-11" />
         </div>
         <AppFooterColumn :title="t('footer.sections.explore')" :items="exploreItems" />
         <AppFooterColumn :title="t('footer.sections.project')" :items="projectItems" />
@@ -67,6 +68,7 @@
 </template>
 <script setup lang="ts">
   import { isAnalyticsConfigured } from '@/composables/useAnalyticsConsent';
+  import ContributorPreview from '@/features/credits/ContributorPreview.vue';
   import AppFooterColumn from '@/shell/AppFooterColumn.vue';
   import { normalizeBuildCommit } from '@/utils/buildCommit';
   import { logger } from '@/utils/logger';
@@ -115,7 +117,6 @@
     { label: t('common.supporter'), to: '/supporter' },
     { label: t('navigation_drawer.resources'), to: '/resources' },
     { label: t('footer.links.org_vs_io'), to: '/resources/tarkovtracker_org_vs_io' },
-    { label: t('common.credits'), to: '/credits' },
     { label: t('page.changelog.title'), to: '/changelog' },
     {
       label: t('footer.call_to_action.github'),

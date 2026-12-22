@@ -110,3 +110,43 @@ for (const width of widths) {
     }
   });
 }
+test.describe('footer contributor credits', () => {
+  test.use({ locale: 'en-US', serviceWorkers: 'block' });
+  for (const viewport of [
+    { width: 1280, height: 650 },
+    { width: 390, height: 700 },
+  ]) {
+    test(`credits preview at ${viewport.width}px loads once and fits`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      let requests = 0;
+      page.on('request', (request) => {
+        if (new URL(request.url()).pathname === '/api/contributors') requests++;
+      });
+      await page.goto(`${origin}/about`, { waitUntil: 'networkidle' });
+      const footer = page.locator('footer').last();
+      const creditsLink = footer.locator('a[href="/credits"]');
+      expect(requests).toBe(0);
+      const responsePromise = page.waitForResponse(
+        (response) => new URL(response.url()).pathname === '/api/contributors'
+      );
+      await creditsLink.focus();
+      await creditsLink.scrollIntoViewIfNeeded();
+      const response = await responsePromise;
+      expect(response.ok()).toBe(true);
+      const data = await response.json();
+      expect(data.error).toBeUndefined();
+      expect(data.items.length).toBeGreaterThan(0);
+      const countLabel = `${data.items.length} ${data.items.length === 1 ? 'contributor' : 'contributors'}`;
+      await expect(creditsLink).toContainText(countLabel);
+      await expect(creditsLink).toBeFocused();
+      const profiles = footer.locator('ul li a[title][href^="https://github.com/"]');
+      await expect(profiles).toHaveCount(Math.min(6, data.items.length));
+      await expect(profiles.first()).toHaveAttribute('href', data.items[0].url);
+      expect(await footer.evaluate((node) => node.scrollWidth - node.clientWidth)).toBe(0);
+      await creditsLink.press('Enter');
+      await expect(page).toHaveURL(/\/credits$/);
+      await expect(page.getByText(countLabel, { exact: true }).first()).toBeVisible();
+      expect(requests).toBe(1);
+    });
+  }
+});
