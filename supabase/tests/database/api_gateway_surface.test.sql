@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(31);
+SELECT plan(33);
 
 -- The public API Worker (tarkovtracker-org/TarkovTracker-API) calls these objects through
 -- PostgREST with the service_role key. Its supabase-surface.json is the source list and its own
@@ -51,6 +51,7 @@ CREATE TEMP TABLE api_gateway_function_contract (
   signature TEXT, argument_names TEXT[], result_type TEXT
 );
 INSERT INTO api_gateway_function_contract VALUES
+  ('public.authenticate_api_token(text)', ARRAY['p_token_hash'], 'jsonb'),
   (
     'public.read_api_progress_v2(uuid, text, smallint, text, integer, boolean)',
     ARRAY['p_user_id', 'p_game_mode', 'p_season_number', 'p_known_revision', 'p_known_game_edition',
