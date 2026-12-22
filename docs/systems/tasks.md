@@ -61,7 +61,11 @@ page header (`app/features/tasks/TaskViewTabs.vue`) switch views and carry the s
 including a search still being debounced into the URL; sort, trader and map come back from
 preferences, and so does status everywhere except Graph, which always shows every status without
 overwriting the saved one. Graph also drops the sort control, since its layout follows dependencies.
-The By trader graph canvas needs the `lg` breakpoint (1024px). On narrower screens its scope
+The By trader graph canvas needs the `lg` breakpoint (1024px). Click a node or press Enter or
+Space to inspect it. The personal Tasks page supplies the same task card, objective controls and
+Undo handler as the list, never a second progress store. Other scopes do not mount the controls.
+Escape returns focus to the selected node; Open in Tasks and double-click navigate to the list.
+On narrower screens its scope
 shows a link to Traders carrying the selected trader, saved status, sort and search. The Kappa path
 (`/tasks/graph?goal=kappa`) works at any width. It uses the active mode and personal progress,
 not the selected trader or list filters. The profile links to it only when showing personal progress

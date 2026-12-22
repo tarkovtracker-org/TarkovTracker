@@ -35,7 +35,17 @@
             v-if="showGraphView"
             :goal="graphGoal"
             :allowed-task-ids="graphVisibleTaskIds"
-          />
+          >
+            <template #inspector="{ task }">
+              <TaskCard
+                v-if="canEditGraphTask && !task.disabled"
+                :key="task.id"
+                :task="task"
+                @on-task-action="handleTaskAction"
+              />
+              <p v-else class="text-surface-300 text-sm">{{ t('page.tasks.graph.read_only') }}</p>
+            </template>
+          </TaskGraphScope>
           <template v-else>
             <div v-if="showMapDisplay" ref="mapContainerRef" class="mb-6">
               <TaskMapDisplayCard
@@ -198,6 +208,7 @@
     mapTaskVisibilityKey,
     trackTaskProgressInteractionKey,
   } from '@/features/tasks/task-context';
+  import TaskCard from '@/features/tasks/TaskCard.vue';
   import TaskEmptyState from '@/features/tasks/TaskEmptyState.vue';
   import TaskLinkUnavailable from '@/features/tasks/TaskLinkUnavailable.vue';
   import TaskListSections from '@/features/tasks/TaskListSections.vue';
@@ -885,6 +896,17 @@
     showMapDisplay,
     tasks,
     visibleTasks,
+  });
+  // Only this personal page supplies editing controls. Other graph consumers are read-only.
+  const canEditGraphTask = computed(
+    () =>
+      getTaskUserView.value === 'self' &&
+      !metadataStore.tasksCoreRefreshing &&
+      metadataStore.tasksCoreGameMode === tarkovStore.getCurrentGameMode()
+  );
+  // A pending personal Undo must not survive a change of character or viewing scope.
+  watch([getTaskUserView, () => tarkovStore.getCurrentGameMode()], () => {
+    if (showGraphView.value) closeNotification();
   });
   const graphVisibleTaskIds = computed(() => new Set(visibleTasks.value.map((task) => task.id)));
   const {

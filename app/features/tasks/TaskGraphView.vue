@@ -56,11 +56,12 @@
   const isFocusChainIsolated = ref(false);
   const traderId = computed(() => getTaskTraderView.value || '');
   const allowedTaskIds = computed(() => props.allowedTaskIds ?? null);
-  const { nodes: rawNodes, edges: rawEdges } = useTaskGraphData(
-    traderId,
-    focusedTaskId,
-    allowedTaskIds
-  );
+  const inspector = ref<HTMLElement | null>(null);
+  const {
+    nodes: rawNodes,
+    edges: rawEdges,
+    selectedTask,
+  } = useTaskGraphData(traderId, focusedTaskId, allowedTaskIds);
   const visibleNodes = computed<Node<TaskNodeData>[]>(() => {
     if (!focusedTaskId.value || !isFocusChainIsolated.value) return rawNodes.value;
     return rawNodes.value.filter((node) => node.data?.isInFocusChain);
@@ -131,19 +132,28 @@
   const focusChainNodeIds = computed(() =>
     layoutNodes.value.filter((node) => node.data?.isInFocusChain).map((node) => node.id)
   );
-  const onNodeFocus = (taskId: string) => {
-    if (focusedTaskId.value === taskId) return;
+  const onNodeFocus = async (taskId: string) => {
     if (!focusedTaskId.value) {
       isFocusChainIsolated.value = false;
     }
     focusedTaskId.value = taskId;
+    await nextTick();
+    inspector.value?.focus();
   };
   const onNodeNavigate = (taskId: string) => {
     router.push({ path: '/tasks', query: { task: taskId } });
   };
-  const clearFocus = () => {
+  const clearFocus = async () => {
+    const id = focusedTaskId.value;
+    if (!id) return;
     focusedTaskId.value = null;
     isFocusChainIsolated.value = false;
+    await nextTick();
+    const surface = graphSurfaceRef.value;
+    const trigger = Array.from(
+      surface?.querySelectorAll<HTMLElement>('[data-graph-task]') ?? []
+    ).find((node) => node.dataset.graphTask === id);
+    (trigger ?? surface)?.focus({ preventScroll: true });
   };
   const toggleFocusIsolation = () => {
     isFocusChainIsolated.value = !isFocusChainIsolated.value;
@@ -343,7 +353,7 @@
     <UIcon name="i-mdi-graph-outline" class="text-surface-400 mx-auto mb-3 h-10 w-10" />
     <p class="text-surface-400 text-sm">{{ t('page.tasks.graph.no_tasks') }}</p>
   </div>
-  <div v-else class="relative">
+  <div v-else class="relative" @keydown.esc="clearFocus">
     <div
       class="bg-warning-500/10 border-warning-500/30 mb-3 flex items-center gap-2 rounded-lg border px-4 py-2"
     >
@@ -352,31 +362,45 @@
         {{ t('page.tasks.graph.alpha_notice') }}
       </span>
     </div>
-    <div
+    <section
       v-if="focusedTaskId"
-      class="bg-primary-500/10 border-primary-500/30 mb-3 flex items-center gap-2 rounded-lg border px-4 py-2"
+      id="graph-inspector"
+      ref="inspector"
+      tabindex="-1"
+      aria-labelledby="graph-inspector-title"
+      class="focus-visible:ring-primary-500 mb-3 rounded-lg focus-visible:ring-2"
     >
-      <UIcon name="i-mdi-target" class="text-primary-400 h-4 w-4 shrink-0" />
-      <span class="text-surface-200 text-sm">
-        {{ t('page.tasks.graph.focus_mode_active', { taskName: focusedTaskName }) }}
-      </span>
-      <UButton
-        size="xs"
-        variant="soft"
-        color="neutral"
-        class="ml-auto"
-        @click="toggleFocusIsolation"
+      <div
+        class="bg-primary-500/10 border-primary-500/30 mb-3 flex items-center gap-2 rounded-lg border px-4 py-2"
       >
-        {{
-          isFocusChainIsolated
-            ? t('page.tasks.graph.show_context')
-            : t('page.tasks.graph.isolate_chain')
-        }}
-      </UButton>
-      <UButton size="xs" variant="soft" color="primary" @click="clearFocus">
-        {{ t('common.clear_focus') }}
-      </UButton>
-    </div>
+        <UIcon name="i-mdi-target" class="text-primary-400 h-4 w-4 shrink-0" />
+        <h3 id="graph-inspector-title" class="text-surface-200 text-sm">
+          {{ t('page.tasks.graph.focus_mode_active', { taskName: focusedTaskName }) }}
+        </h3>
+        <UButton
+          size="xs"
+          variant="soft"
+          color="neutral"
+          class="ml-auto"
+          @click="toggleFocusIsolation"
+        >
+          {{
+            isFocusChainIsolated
+              ? t('page.tasks.graph.show_context')
+              : t('page.tasks.graph.isolate_chain')
+          }}
+        </UButton>
+        <UButton size="xs" variant="outline" color="neutral" @click="onNodeNavigate(focusedTaskId)">
+          {{ t('page.tasks.graph.open_list') }}
+        </UButton>
+        <UButton size="xs" variant="soft" color="primary" @click="clearFocus">
+          {{ t('common.clear_focus') }}
+        </UButton>
+      </div>
+      <div v-if="selectedTask" class="max-h-96 overflow-y-auto">
+        <slot name="inspector" :task="selectedTask" />
+      </div>
+    </section>
     <div
       ref="graphSurfaceRef"
       tabindex="0"

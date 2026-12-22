@@ -38,6 +38,7 @@ vi.mock('@/features/tasks/composables/useTaskGraphData', async () => {
     useTaskGraphData: () => ({
       nodes: ref([{ id: 'available-task', type: 'taskNode', position: { x: 0, y: 0 }, data }]),
       edges: ref([]),
+      selectedTask: ref({ id: 'available-task' }),
     }),
   };
 });
@@ -112,7 +113,11 @@ const mountGraph = (options: { attachTo?: HTMLElement } = {}) =>
           template: '<a v-bind="$attrs" :data-to="JSON.stringify(to)"><slot /></a>',
         },
         VueFlow: { template: '<div><slot /><slot name="node-taskNode" :data="{}" /></div>' },
-        TaskGraphNode: true,
+        TaskGraphNode: {
+          name: 'TaskGraphNode',
+          emits: ['focus', 'navigate'],
+          template: `<button data-graph-task="available-task" @click="$emit('focus', 'available-task')" />`,
+        },
         MiniMap: MiniMapProbe,
         Controls: true,
       },
@@ -180,6 +185,23 @@ describe('TaskGraphView navigation', () => {
   });
 });
 describe('TaskGraphView keyboard', () => {
+  it('moves focus into the inspector and returns it to the stable node on Escape', async () => {
+    isLgAndUp.value = true;
+    const wrapper = mountGraph({ attachTo: document.body });
+    try {
+      const node = wrapper.get('[data-graph-task]');
+      await node.trigger('click');
+      await flushPromises();
+      const inspector = wrapper.get('#graph-inspector');
+      expect(document.activeElement).toBe(inspector.element);
+      await inspector.trigger('keydown', { key: 'Escape' });
+      await flushPromises();
+      expect(wrapper.find('#graph-inspector').exists()).toBe(false);
+      expect(document.activeElement).toBe(node.element);
+    } finally {
+      wrapper.unmount();
+    }
+  });
   it('pans with printed keys only, opposite to the held key, and resets the view with R', async () => {
     isLgAndUp.value = true;
     const frames: FrameRequestCallback[] = [];

@@ -38,6 +38,19 @@ const mountNode = (data: TaskNodeData) =>
       },
     },
   });
+describe('TaskGraphNode selection', () => {
+  it.each(['Enter', ' '])('opens the inspector with %j without navigating', async (key) => {
+    const wrapper = mountNode(buildData());
+    const button = wrapper.get('[role="button"]');
+    expect(button.attributes('aria-expanded')).toBe('false');
+    await button.trigger('keydown', { key });
+    expect(wrapper.emitted('focus')).toEqual([['task-1']]);
+    expect(wrapper.emitted('navigate')).toBeUndefined();
+    await wrapper.setProps({ data: buildData({ isFocused: true }) });
+    expect(button.attributes('aria-controls')).toBe('graph-inspector');
+    expect(button.attributes('aria-expanded')).toBe('true');
+  });
+});
 describe('TaskGraphNode light-theme labels', () => {
   it('keeps the flow_start indicator label readable in light mode', () => {
     const wrapper = mountNode(buildData({ isRoot: true }));

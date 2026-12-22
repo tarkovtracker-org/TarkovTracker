@@ -35,5 +35,10 @@ export function useTaskGraphData(
     const scopedTasks = scopeGraphTasks(metadataStore.tasks as Task[]);
     return scopedTasks?.length ? buildTaskGraphEdges(scopedTasks, nodes.value) : [];
   });
-  return { nodes, edges };
+  const selectedTask = computed(() => {
+    const id = focusedTaskId.value;
+    if (!id || !nodes.value.some((node) => node.id === id)) return undefined;
+    return metadataStore.tasks.find((task) => task.id === id);
+  });
+  return { nodes, edges, selectedTask };
 }

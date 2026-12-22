@@ -64,6 +64,12 @@
   <div
     role="button"
     tabindex="0"
+    :data-graph-task="data.taskId"
+    :aria-expanded="data.isFocused"
+    :aria-controls="data.isFocused ? 'graph-inspector' : undefined"
+    :aria-label="
+      t('page.tasks.graph.inspect', { name: data.taskName, status: t(`common.${data.status}`) })
+    "
     class="relative max-w-48 min-w-36 cursor-pointer rounded-lg border px-3 py-2 shadow-sm transition-all select-none"
     :class="[
       statusClasses,

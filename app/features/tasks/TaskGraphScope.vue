@@ -43,5 +43,9 @@
   </nav>
   <KappaPathView v-if="goal === 'kappa'" />
   <LightkeeperPathView v-else-if="goal === 'lightkeeper'" />
-  <TaskGraphView v-else :allowed-task-ids="allowedTaskIds" />
+  <TaskGraphView v-else :allowed-task-ids="allowedTaskIds">
+    <template #inspector="{ task }">
+      <slot name="inspector" :task="task" />
+    </template>
+  </TaskGraphView>
 </template>

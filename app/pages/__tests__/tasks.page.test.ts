@@ -54,6 +54,7 @@ const TASK_SEARCH_DEBOUNCE_MS = 180;
 const TASK_REFRESH_DEBOUNCE_MS = 50;
 // Nuxt's navigation-repaint hook holds each route change for up to 100ms.
 const ROUTE_NAVIGATION_MS = 100;
+const taskUserView = ref('self');
 const preferencesStoreMock = {
   getTaskPrimaryView: 'all',
   setTaskPrimaryView: (view: string) => {
@@ -63,7 +64,9 @@ const preferencesStoreMock = {
   setTaskSecondaryView: (status: string) => {
     preferencesStoreMock.getTaskSecondaryView = status;
   },
-  getTaskUserView: 'self',
+  get getTaskUserView() {
+    return taskUserView.value;
+  },
   getTaskMapView: 'all',
   getTaskTraderView: 'all',
   setTaskMapView: vi.fn(),
@@ -107,6 +110,7 @@ const metadataStoreMock = reactive({
   languageCode: 'en',
   tasksCoreRevision: 0,
   tasksCoreRefreshing: false,
+  tasksCoreGameMode: 'pvp' as GameMode,
   tasksRewardsHydrated: true,
   editionsLoading: false,
   objectiveModeCountDifferencesHydrated: true,
@@ -433,6 +437,10 @@ const defaultGlobalStubs = {
       '<div data-testid="task-empty-state"><button v-if="reputationFiltered" data-testid="clear-map-reputation" @click="$emit(\'clear-reputation\')" /></div>',
   },
   TaskLoadingState: true,
+  TaskGraphView: {
+    setup: () => ({ task: defaultTask }),
+    template: '<div data-testid="trader-graph"><slot name="inspector" :task="task" /></div>',
+  },
   KappaPathView: { template: '<div data-testid="kappa-path" />' },
   LightkeeperPathView: { template: '<div data-testid="lightkeeper-path" />' },
   Teleport: true,
@@ -556,6 +564,35 @@ describe('tasks page', () => {
     await nextTick();
   };
   const getTaskToast = () => taskToasts.value.find((toast) => toast['onUpdate:open']);
+  it('routes graph card actions through list Undo and unmounts controls outside the personal scope', async () => {
+    await mountPage('/tasks/graph');
+    await vi.waitFor(() =>
+      expect(wrapper.find('[data-testid="trader-graph"] [data-testid="task-card"]').exists()).toBe(
+        true
+      )
+    );
+    await emitTaskAction('complete', 'task.completed.graph');
+    getTaskToast()!.actions?.[0]?.onClick();
+    await flushPromises();
+    expect(setTaskAcceptanceUnknownMock).toHaveBeenCalledExactlyOnceWith(defaultTask.id);
+    await emitTaskAction('uncomplete', 'task.uncompleted.graph');
+    expect(getTaskToast()?.title).toBe('task.uncompleted.graph');
+    try {
+      for (const scope of ['all', 'teammate', 'preview']) {
+        taskUserView.value = scope;
+        await nextTick();
+        expect(wrapper.find('[data-testid="task-card"]').exists()).toBe(false);
+        expect(wrapper.text()).toContain('page.tasks.graph.read_only');
+      }
+      taskUserView.value = 'self';
+      metadataStoreMock.tasksCoreGameMode = 'pve';
+      await nextTick();
+      expect(wrapper.find('[data-testid="task-card"]').exists()).toBe(false);
+    } finally {
+      taskUserView.value = 'self';
+      metadataStoreMock.tasksCoreGameMode = 'pvp';
+    }
+  });
   it('keeps the latest Undo available for its own five-second window', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     try {

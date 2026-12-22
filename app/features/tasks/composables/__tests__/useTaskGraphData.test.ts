@@ -77,7 +77,7 @@ describe('useTaskGraphData', () => {
       createTask({ id: 'excluded-parent', trader: { id: 'other-trader' } }),
       createTask({ id: 'other-trader-task', trader: { id: 'trader-1' } }),
     ]);
-    const tasksState = { 'trader-task': TASK_STATE.ACTIVE };
+    const state = ref<Record<string, string>>({ 'trader-task': TASK_STATE.ACTIVE });
     vi.resetModules();
     vi.doMock('@/stores/useMetadata', () => ({
       useMetadataStore: () => ({
@@ -87,12 +87,35 @@ describe('useTaskGraphData', () => {
       }),
     }));
     vi.doMock('@/stores/useProgress', () => ({
-      useProgressStore: () => ({ tasksState }),
+      useProgressStore: () => ({
+        get tasksState() {
+          return state.value;
+        },
+      }),
     }));
     const { useTaskGraphData } = await import('@/features/tasks/composables/useTaskGraphData');
-    const graph = useTaskGraphData(ref('trader-1'), ref(null), ref(new Set(['trader-task'])));
+    const selected = ref('trader-task');
+    const allowed = ref(new Set(['trader-task']));
+    const graph = useTaskGraphData(ref('trader-1'), selected, allowed);
     expect(graph.nodes.value.map(({ id }) => id)).toEqual(['trader-task']);
     expect(graph.nodes.value[0]?.data).toMatchObject({ status: 'available', isRoot: true });
     expect(graph.edges.value).toEqual([]);
+    for (const [status, expected] of [
+      [TASK_STATE.COMPLETE, 'completed'],
+      [TASK_STATE.AVAILABLE, 'available'],
+      [TASK_STATE.FAILED, 'failed'],
+    ] as const) {
+      state.value = { 'trader-task': status };
+      tasks.value = tasks.value.map((task) => ({ ...task }));
+      expect(graph.selectedTask.value).toBe(tasks.value[1]);
+      expect(graph.nodes.value[0]).toMatchObject({
+        id: selected.value,
+        data: { status: expected, isFocused: true },
+      });
+      const remounted = useTaskGraphData(ref('trader-1'), ref(null), allowed);
+      expect(remounted.nodes.value[0]?.data?.status).toBe(expected);
+    }
+    allowed.value = new Set();
+    expect(graph.selectedTask.value).toBeUndefined();
   });
 });
