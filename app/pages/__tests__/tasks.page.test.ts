@@ -54,8 +54,15 @@ const TASK_SEARCH_DEBOUNCE_MS = 180;
 const TASK_REFRESH_DEBOUNCE_MS = 50;
 // Nuxt's navigation-repaint hook holds each route change for up to 100ms.
 const ROUTE_NAVIGATION_MS = 100;
+const taskUserView = ref('self');
+const taskPrimaryView = ref('all');
 const preferencesStoreMock = {
-  getTaskPrimaryView: 'all',
+  get getTaskPrimaryView() {
+    return taskPrimaryView.value;
+  },
+  set getTaskPrimaryView(view: string) {
+    taskPrimaryView.value = view;
+  },
   setTaskPrimaryView: (view: string) => {
     preferencesStoreMock.getTaskPrimaryView = view;
   },
@@ -63,7 +70,9 @@ const preferencesStoreMock = {
   setTaskSecondaryView: (status: string) => {
     preferencesStoreMock.getTaskSecondaryView = status;
   },
-  getTaskUserView: 'self',
+  get getTaskUserView() {
+    return taskUserView.value;
+  },
   getTaskMapView: 'all',
   getTaskTraderView: 'all',
   setTaskMapView: vi.fn(),
@@ -442,7 +451,12 @@ const defaultGlobalStubs = {
       '<div data-testid="task-empty-state"><button v-if="reputationFiltered" data-testid="clear-map-reputation" @click="$emit(\'clear-reputation\')" /></div>',
   },
   TaskLoadingState: true,
+  TaskGraphView: {
+    setup: () => ({ task: defaultTask }),
+    template: '<div data-testid="trader-graph"><slot name="inspector" :task="task" /></div>',
+  },
   KappaPathView: { template: '<div data-testid="kappa-path" />' },
+  LightkeeperPathView: { template: '<div data-testid="lightkeeper-path" />' },
   Teleport: true,
   Transition: false,
   UAlert: {
@@ -570,6 +584,36 @@ describe('tasks page', () => {
     await nextTick();
   };
   const getTaskToast = () => taskToasts.value.find((toast) => toast['onUpdate:open']);
+  it('routes graph card actions through list Undo and unmounts controls outside the personal scope', async () => {
+    await mountPage('/tasks/graph');
+    await vi.waitFor(() =>
+      expect(wrapper.find('[data-testid="trader-graph"] [data-testid="task-card"]').exists()).toBe(
+        true
+      )
+    );
+    await emitTaskAction('complete', 'task.completed.graph');
+    getTaskToast()!.actions?.[0]?.onClick();
+    await flushPromises();
+    expect(setTaskAcceptanceUnknownMock).toHaveBeenCalledExactlyOnceWith(defaultTask.id);
+    await emitTaskAction('uncomplete', 'task.uncompleted.graph');
+    expect(getTaskToast()?.title).toBe('task.uncompleted.graph');
+    try {
+      for (const scope of ['all', 'teammate', 'preview']) {
+        taskUserView.value = scope;
+        await nextTick();
+        expect(wrapper.find('[data-testid="task-card"]').exists()).toBe(false);
+        expect(wrapper.text()).toContain('page.tasks.graph.read_only');
+        expect(getTaskToast()).toBeUndefined();
+      }
+      taskUserView.value = 'self';
+      metadataStoreMock.tasksCoreGameMode = 'pve';
+      await nextTick();
+      expect(wrapper.find('[data-testid="task-card"]').exists()).toBe(false);
+    } finally {
+      taskUserView.value = 'self';
+      metadataStoreMock.tasksCoreGameMode = 'pvp';
+    }
+  });
   it('renders Invalid diagnostics only for the current admin, even when an unprivileged component requests them', async () => {
     metadataStoreMock.tasks = [
       createDefaultTask({ id: 'broken', taskRequirements: [{ task: { id: 'missing' } }] }),
@@ -648,6 +692,25 @@ describe('tasks page', () => {
     expect(wrapper.get('[data-testid="task-filter"]').attributes('data-invalid-count')).toBe('2');
     expect(audit().text()).toContain('prestige-parent');
     expect(audit().text()).toContain('prestige-child');
+  });
+  it('keeps the admin Invalid list separate from the Lightkeeper graph and clears it when navigating away', async () => {
+    adminAuditAccess.value = true;
+    await nextTick();
+    await wrapper.get('[data-testid="request-invalid"]').trigger('click');
+    expect(wrapper.find('[data-testid="task-catalog-audit"]').exists()).toBe(true);
+    await wrapper.vm.$router.replace({ path: '/tasks/graph', query: { goal: 'lightkeeper' } });
+    await vi.waitFor(() =>
+      expect(wrapper.find('[data-testid="lightkeeper-path"]').exists()).toBe(true)
+    );
+    expect(wrapper.find('[data-testid="task-catalog-audit"]').exists()).toBe(false);
+    expect(wrapper.get('[data-testid="task-filter"]').attributes('data-invalid-count')).toBe(
+      'undefined'
+    );
+    await wrapper.vm.$router.replace({ path: '/tasks', query: {} });
+    await vi.waitFor(() =>
+      expect(wrapper.find('[data-testid="lightkeeper-path"]').exists()).toBe(false)
+    );
+    expect(wrapper.find('[data-testid="task-catalog-audit"]').exists()).toBe(false);
   });
   it('keeps the latest Undo available for its own five-second window', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
@@ -917,23 +980,28 @@ describe('tasks page', () => {
     });
     expect(preferencesStoreMock.getTaskSecondaryView).toBe('available');
   });
-  it('opens a shareable Kappa graph path without the trader toolbar', async () => {
-    expect(preferencesStoreMock.getTaskPrimaryView).toBe('all');
-    await mountPage('/tasks/graph?goal=kappa&q=food');
-    await vi.waitFor(() => expect(wrapper.find('[data-testid="kappa-path"]').exists()).toBe(true));
-    expect(wrapper.get('[data-testid="task-filter"]').attributes('style')).toContain(
-      'display: none'
-    );
-    expect(wrapper.get('nav[aria-label="page.tasks.graph.scope_label"]').text()).toContain(
-      'page.tasks.graph.kappa_path'
-    );
-    expect(wrapper.find('[data-testid="task-graph-narrow"]').exists()).toBe(false);
-  });
+  it.each(['kappa', 'lightkeeper'])(
+    'opens a shareable %s graph path without the trader toolbar',
+    async (goal) => {
+      expect(preferencesStoreMock.getTaskPrimaryView).toBe('all');
+      await mountPage(`/tasks/graph?goal=${goal}&q=food`);
+      await vi.waitFor(() =>
+        expect(wrapper.find(`[data-testid="${goal}-path"]`).exists()).toBe(true)
+      );
+      expect(wrapper.get('[data-testid="task-filter"]').attributes('style')).toContain(
+        'display: none'
+      );
+      expect(wrapper.get('nav[aria-label="page.tasks.graph.scope_label"]').text()).toContain(
+        `page.tasks.graph.${goal}_path`
+      );
+      expect(wrapper.find('[data-testid="task-graph-narrow"]').exists()).toBe(false);
+    }
+  );
   it('keeps graph search but clears a previous task focus when switching scopes', async () => {
     await mountPage('/tasks/graph?q=food&task=old&focus=map&highlightObjective=old-objective');
     const nav = () => wrapper.find('nav[aria-label="page.tasks.graph.scope_label"]');
     await vi.waitFor(() => expect(nav().exists()).toBe(true));
-    const button = nav().get('button:last-child');
+    const button = nav().get('button:nth-child(2)');
     expect(button.text()).toBe('page.tasks.graph.kappa_path');
     expect(JSON.parse(button.attributes('data-destination')!)).toEqual({
       path: '/tasks/graph',

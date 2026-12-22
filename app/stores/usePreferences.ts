@@ -181,6 +181,8 @@ export interface PreferencesState {
   mapLayerVisibility: SavedMapLayerVisibility;
   // Objective chip coloring (#920): category, quest or objective type; local only, like the above
   mapObjectiveColorMode: MapObjectiveColorMode;
+  // Browser-local display option; not part of the synced progress contract.
+  taskGraphHorizontal: boolean;
   mapObjectivePalette: MapObjectivePaletteKey;
   // Per-quest chip colors the user picked, keyed by task ID; local only
   mapTaskColors: Record<string, string>;
@@ -275,6 +277,7 @@ export const preferencesDefaultState: PreferencesState = {
   mapHiddenTaskIds: [],
   mapLayerVisibility: {},
   mapObjectiveColorMode: DEFAULT_MAP_OBJECTIVE_COLOR_MODE,
+  taskGraphHorizontal: false,
   mapObjectivePalette: DEFAULT_MAP_OBJECTIVE_PALETTE,
   mapTaskColors: {},
   hiddenTaskIds: [],
@@ -1148,6 +1151,7 @@ export const usePreferencesStore = defineStore('preferences', {
       'mapHiddenTaskIds',
       'mapLayerVisibility',
       'mapObjectiveColorMode',
+      'taskGraphHorizontal',
       'mapObjectivePalette',
       'mapTaskColors',
       'hiddenTaskIds',

@@ -3,9 +3,10 @@
   import type { TaskNodeData, TaskNodeStatus } from '@/features/tasks/composables/useTaskGraphData';
   const props = defineProps<{
     data: TaskNodeData;
+    horizontal?: boolean;
   }>();
   const emit = defineEmits<{
-    focus: [taskId: string];
+    focus: [taskId: string, activation: 'pointer' | 'keyboard'];
     navigate: [taskId: string];
   }>();
   const { t } = useI18n({ useScope: 'global' });
@@ -29,14 +30,15 @@
   const crossTraderClass = computed(() => {
     return props.data.isCrossTrader ? 'border-dashed scale-90' : '';
   });
-  const positionIndicator = computed(() => {
-    if (props.data.isRoot && props.data.isLeaf) return 'standalone';
-    if (props.data.isRoot) return 'root';
-    if (props.data.isLeaf) return 'leaf';
-    return null;
-  });
-  const onClick = () => {
-    emit('focus', props.data.taskId);
+  const startClass = computed(() =>
+    props.horizontal ? 'border-l-primary-400 border-l-2' : 'border-t-primary-400 border-t-2'
+  );
+  const endClass = computed(() =>
+    props.horizontal ? 'border-r-warning-400 border-r-2' : 'border-b-warning-400 border-b-2'
+  );
+  const onClick = (event: MouseEvent) => {
+    // Assistive technology may dispatch a click without a pointer click count.
+    emit('focus', props.data.taskId, event.detail > 0 ? 'pointer' : 'keyboard');
   };
   const onDblClick = () => {
     emit('navigate', props.data.taskId);
@@ -48,33 +50,29 @@
     isKeyboardFocused.value = false;
   };
   const onKeydown = (event: KeyboardEvent) => {
-    if (event.key === 'Enter') {
-      event.stopPropagation();
-      onClick();
-      return;
-    }
-    if (event.key === ' ' || event.key === 'Spacebar') {
-      event.preventDefault();
-      event.stopPropagation();
-      onClick();
-    }
+    if (!['Enter', ' ', 'Spacebar'].includes(event.key)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    emit('focus', props.data.taskId, 'keyboard');
   };
 </script>
 <template>
   <div
     role="button"
     tabindex="0"
-    class="relative max-w-48 min-w-36 cursor-pointer rounded-lg border px-3 py-2 shadow-sm transition-all select-none"
+    :data-graph-task="data.taskId"
+    :aria-expanded="data.isFocused"
+    :aria-controls="data.isFocused ? 'graph-inspector' : undefined"
+    :aria-label="
+      t('page.tasks.graph.inspect', { name: data.taskName, status: t(`common.${data.status}`) })
+    "
+    class="relative w-45 cursor-pointer rounded-lg border px-3 py-2 shadow-sm transition-all select-none"
     :class="[
       statusClasses,
       focusRingClass,
       crossTraderClass,
-      positionIndicator === 'root' || positionIndicator === 'standalone'
-        ? 'border-t-primary-400 border-t-2'
-        : '',
-      positionIndicator === 'leaf' || positionIndicator === 'standalone'
-        ? 'border-b-warning-400 border-b-2'
-        : '',
+      data.isRoot && startClass,
+      data.isLeaf && endClass,
     ]"
     @click.stop="onClick"
     @dblclick.stop="onDblClick"
@@ -82,11 +80,12 @@
     @blur="onBlur"
     @keydown="onKeydown"
   >
-    <Handle type="target" :position="Position.Top" class="!bg-surface-500 !h-2 !w-2" />
-    <div
-      v-if="positionIndicator === 'root' || positionIndicator === 'standalone'"
-      class="absolute -top-6 left-1/2 -translate-x-1/2"
-    >
+    <Handle
+      type="target"
+      :position="horizontal ? Position.Left : Position.Top"
+      class="!bg-surface-500 !h-2 !w-2"
+    />
+    <div v-if="data.isRoot" class="absolute -top-6 left-1/2 -translate-x-1/2">
       <span
         :title="t('page.tasks.graph.flow_start')"
         class="text-primary-400/70 light:text-primary-900 text-[9px] leading-none font-semibold tracking-wide whitespace-nowrap uppercase"
@@ -94,10 +93,7 @@
         {{ t('page.tasks.graph.flow_start') }}
       </span>
     </div>
-    <div
-      v-if="positionIndicator === 'leaf' || positionIndicator === 'standalone'"
-      class="absolute -bottom-6 left-1/2 -translate-x-1/2"
-    >
+    <div v-if="data.isLeaf" class="absolute -bottom-6 left-1/2 -translate-x-1/2">
       <span
         :title="t('page.tasks.graph.flow_end')"
         class="text-warning-400/70 light:text-warning-900 text-[9px] leading-none font-semibold tracking-wide whitespace-nowrap uppercase"
@@ -132,6 +128,10 @@
         {{ data.traderName }}
       </span>
     </div>
-    <Handle type="source" :position="Position.Bottom" class="!bg-surface-500 !h-2 !w-2" />
+    <Handle
+      type="source"
+      :position="horizontal ? Position.Right : Position.Bottom"
+      class="!bg-surface-500 !h-2 !w-2"
+    />
   </div>
 </template>

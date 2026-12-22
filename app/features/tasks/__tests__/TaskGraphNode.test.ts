@@ -34,10 +34,48 @@ const mountNode = (data: TaskNodeData) =>
       stubs: {
         // vue-flow handles are positional SVG anchors; stub them so the node
         // template renders without the flow runtime.
-        Handle: { template: '<div />' },
+        Handle: {
+          props: ['type', 'position'],
+          template: '<div :data-handle="type" :data-side="position" />',
+        },
       },
     },
   });
+describe('TaskGraphNode selection', () => {
+  it('rotates target and source handles without replacing the node', async () => {
+    const wrapper = mountNode(buildData());
+    const sides = () =>
+      ['target', 'source'].map((type) =>
+        wrapper.get(`[data-handle="${type}"]`).attributes('data-side')
+      );
+    expect(sides()).toEqual(['top', 'bottom']);
+    await wrapper.setProps({ horizontal: true });
+    expect(sides()).toEqual(['left', 'right']);
+    await wrapper.setProps({ horizontal: false });
+    expect(sides()).toEqual(['top', 'bottom']);
+  });
+  it('distinguishes pointer clicks from assistive activation', async () => {
+    const wrapper = mountNode(buildData());
+    const button = wrapper.get('[role="button"]');
+    await button.trigger('click', { detail: 1 });
+    await button.trigger('click', { detail: 0 });
+    expect(wrapper.emitted('focus')).toEqual([
+      ['task-1', 'pointer'],
+      ['task-1', 'keyboard'],
+    ]);
+  });
+  it.each(['Enter', ' '])('opens the inspector with %j without navigating', async (key) => {
+    const wrapper = mountNode(buildData());
+    const button = wrapper.get('[role="button"]');
+    expect(button.attributes('aria-expanded')).toBe('false');
+    await button.trigger('keydown', { key });
+    expect(wrapper.emitted('focus')).toEqual([['task-1', 'keyboard']]);
+    expect(wrapper.emitted('navigate')).toBeUndefined();
+    await wrapper.setProps({ data: buildData({ isFocused: true }) });
+    expect(button.attributes('aria-controls')).toBe('graph-inspector');
+    expect(button.attributes('aria-expanded')).toBe('true');
+  });
+});
 describe('TaskGraphNode light-theme labels', () => {
   it('keeps the flow_start indicator label readable in light mode', () => {
     const wrapper = mountNode(buildData({ isRoot: true }));

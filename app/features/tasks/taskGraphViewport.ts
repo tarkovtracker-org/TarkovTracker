@@ -4,6 +4,7 @@ import {
   stepPanAxis,
   type PanZoomDirections,
 } from '@/composables/useKeyboardPanZoom';
+import { NODE_HEIGHT, NODE_WIDTH } from '@/features/tasks/taskGraphLayout';
 import type { GraphNode } from '@vue-flow/core';
 /** A Vue Flow viewport: the screen offset of the flow origin in px, and the zoom. */
 export interface GraphViewport {
@@ -17,6 +18,22 @@ export interface GraphBounds {
   minY: number;
   maxX: number;
   maxY: number;
+}
+/** Cards stay upright in either layout, including before Vue Flow measures the nodes. */
+export function graphLayoutBounds(
+  nodes: readonly Pick<GraphNode, 'position'>[]
+): GraphBounds | null {
+  if (!nodes.length) return null;
+  const bounds = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
+  for (const {
+    position: { x, y },
+  } of nodes) {
+    bounds.minX = Math.min(bounds.minX, x);
+    bounds.minY = Math.min(bounds.minY, y);
+    bounds.maxX = Math.max(bounds.maxX, x + NODE_WIDTH);
+    bounds.maxY = Math.max(bounds.maxY, y + NODE_HEIGHT);
+  }
+  return bounds;
 }
 /** One keyboard frame on the graph surface. */
 export interface GraphKeyboardFrame {

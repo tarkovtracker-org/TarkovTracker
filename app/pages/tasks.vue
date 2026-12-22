@@ -313,9 +313,12 @@
   });
   const { lgAndUp } = useSharedBreakpoints();
   // Below lg the Graph route explains its width requirement, and the toolbar has nothing to act on.
-  const showKappaPath = computed(() => getQueryString(route.query.goal) === 'kappa');
+  const graphGoal = computed<'kappa' | 'lightkeeper' | 'trader'>(() => {
+    const goal = getQueryString(route.query.goal);
+    return goal === 'kappa' || goal === 'lightkeeper' ? goal : 'trader';
+  });
   const hideTaskToolbar = computed(
-    () => showGraphView.value && (!lgAndUp.value || showKappaPath.value)
+    () => showGraphView.value && (!lgAndUp.value || graphGoal.value !== 'trader')
   );
   const showStorylineProgress = computed(
     () => getTaskPrimaryView.value !== 'maps' && !isSearchActive.value
@@ -797,7 +800,12 @@
           ready: catalogAuditReady.value,
           unavailable: Boolean(metadataStore.prestigeError),
         }
-      : { kappa: showKappaPath.value, allowedTaskIds: graphVisibleTaskIds.value }
+      : {
+          goal: graphGoal.value,
+          allowedTaskIds: graphVisibleTaskIds.value,
+          canEdit: canEditGraphTask.value,
+          'onOn-task-action': handleTaskAction,
+        }
   );
   const showTaskSearchHint = computed(() => showSearchScopeHint.value && !invalidActive.value);
   const availableInvalidCount = computed(() =>
@@ -944,6 +952,17 @@
     showMapDisplay,
     tasks,
     visibleTasks,
+  });
+  // Only this personal page supplies editing controls. Other graph consumers are read-only.
+  const canEditGraphTask = computed(
+    () =>
+      getTaskUserView.value === 'self' &&
+      !metadataStore.tasksCoreRefreshing &&
+      metadataStore.tasksCoreGameMode === tarkovStore.getCurrentGameMode()
+  );
+  // A pending personal Undo must not survive a change of character or viewing scope.
+  watch([getTaskUserView, () => tarkovStore.getCurrentGameMode()], () => {
+    if (showGraphView.value) closeNotification();
   });
   const graphVisibleTaskIds = computed(() => new Set(visibleTasks.value.map((task) => task.id)));
   const {

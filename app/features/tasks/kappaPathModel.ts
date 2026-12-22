@@ -1,22 +1,20 @@
 import {
+  completionPrerequisiteIds,
+  hasNonStrictPrerequisites,
+} from '@/features/tasks/pathPrerequisites';
+import {
   groupTasksByTraderSection,
   type TraderTaskSection,
 } from '@/features/tasks/traderTaskGroups';
-import {
-  counterValue,
-  hasMalformedTaskRequirements,
-  normalizeOtherRequirements,
-} from '@/utils/tasks/requirements';
+import { counterValue, normalizeOtherRequirements } from '@/utils/tasks/requirements';
 import type {
   RequirementComparison,
   Task,
   TaskCounterDerivation,
   TaskOtherRequirement,
   TaskProgressionPool,
-  TaskRequirement,
 } from '@/types/tarkov';
 const COLLECTOR_TASK_ID = '5c51aac186f77432ea65c552';
-const COMPLETION_STATES = new Set(['complete', 'completed']);
 type VariableGate = Extract<TaskOtherRequirement, { type: 'globalVariable' }>;
 type IsComplete = (id: string) => boolean;
 interface KappaPathTask {
@@ -56,27 +54,6 @@ interface KappaPath {
   unlistedPrerequisiteIds: string[];
   hasAlternativePrerequisites: boolean;
 }
-const completionStatus = (status: unknown): boolean =>
-  typeof status === 'string' && COMPLETION_STATES.has(status.toLowerCase());
-const completionOnly = ({ status }: TaskRequirement): boolean =>
-  status === undefined || (Array.isArray(status) && status.every(completionStatus));
-const hasStoryRoute = (task: Task): boolean => Boolean(task.storyUnlocks?.length);
-const hasUnknownPrerequisites = (task: Task): boolean =>
-  hasMalformedTaskRequirements(task.taskRequirements) ||
-  (task.requirementDiagnostics ?? []).includes('task_requirement');
-const hasNoncompletionPrerequisite = (task: Task): boolean =>
-  (task.taskRequirements ?? []).some(
-    (requirement) => !requirement?.task?.id || !completionOnly(requirement)
-  );
-const completionPrerequisiteIds = (task: Task): string[] => {
-  // A story route can bypass the quest requirements. Do not present that branch as compulsory.
-  if (hasStoryRoute(task) || hasUnknownPrerequisites(task)) return [];
-  return (task.taskRequirements ?? []).flatMap((requirement) =>
-    requirement?.task?.id && completionOnly(requirement) ? [requirement.task.id] : []
-  );
-};
-const hasNonStrictPrerequisites = (task: Task): boolean =>
-  hasUnknownPrerequisites(task) || hasStoryRoute(task) || hasNoncompletionPrerequisite(task);
 interface CollectorPrerequisites {
   ids: Set<string>;
   unlisted: Set<string>;

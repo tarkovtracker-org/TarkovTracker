@@ -212,6 +212,7 @@ const PERSISTED_FIELD_SANITIZERS: Partial<PersistedFieldSanitizers> = {
   taskTraderView: normalizeOptionalStringSelection,
   taskSecondaryView: keepUndefined(normalizeSecondaryView),
   taskUserView: normalizeOptionalStringSelection,
+  taskGraphHorizontal: (value) => value === true,
   taskSortMode: keepUndefined(normalizeSortMode),
   taskSortDirection: normalizeOptionalTaskSortDirection,
   neededTypeView: normalizeOptionalNeededItemsFilterType,
