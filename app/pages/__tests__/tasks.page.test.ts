@@ -107,7 +107,11 @@ const metadataStoreMock = reactive({
   languageCode: 'en',
   tasksCoreRevision: 0,
   tasksCoreRefreshing: false,
+  tasksCoreGameMode: 'pvp' as GameMode | null,
+  tasksRewardsGameMode: 'pvp' as GameMode | null,
   tasksRewardsHydrated: true,
+  prestigeCatalogReady: true,
+  prestigeError: null as Error | null,
   prestigeTaskMap: new Map<string, number>(),
   editionsLoading: false,
   objectiveModeCountDifferencesHydrated: true,
@@ -425,7 +429,7 @@ const defaultGlobalStubs = {
     props: ['activeStatusView', 'searchStatusCounts', 'invalidCount', 'invalidActive'],
     emits: ['pin-status', 'select-invalid'],
     template:
-      '<div data-testid="task-filter" :data-active-status="activeStatusView"><button data-testid="pin-status" @click="$emit(\'pin-status\', \'locked\')" /><button data-testid="request-invalid" @click="$emit(\'select-invalid\', true)" /></div>',
+      '<div data-testid="task-filter" :data-active-status="activeStatusView" :data-invalid-count="String(invalidCount)"><button data-testid="pin-status" @click="$emit(\'pin-status\', \'locked\')" /><button data-testid="request-invalid" @click="$emit(\'select-invalid\', true)" /></div>',
   },
   TraderNextStep: {
     props: { traderId: String, storyOnly: Boolean },
@@ -490,6 +494,11 @@ describe('tasks page', () => {
     metadataStoreMock.hasInitialized = true;
     metadataStoreMock.loading = false;
     metadataStoreMock.currentGameMode = 'pvp';
+    metadataStoreMock.tasksCoreGameMode = 'pvp';
+    metadataStoreMock.tasksRewardsGameMode = 'pvp';
+    metadataStoreMock.prestigeCatalogReady = true;
+    metadataStoreMock.prestigeError = null;
+    metadataStoreMock.prestigeTaskMap = new Map();
     fetchCatalogMock.mockReset();
     setTaskAcceptanceUnknownMock.mockClear();
     taskToasts.value = [];
@@ -574,6 +583,8 @@ describe('tasks page', () => {
     await wrapper.get('[data-testid="request-invalid"]').trigger('click');
     expect(wrapper.get('[data-testid="task-catalog-audit"]').text()).toContain('missing');
     metadataStoreMock.currentGameMode = 'pve';
+    metadataStoreMock.tasksCoreGameMode = 'pve';
+    metadataStoreMock.tasksRewardsGameMode = 'pve';
     metadataStoreMock.tasks = [createDefaultTask({ id: 'valid' })];
     await nextTick();
     expect(wrapper.get('[data-testid="task-catalog-audit"]').text()).not.toContain('missing');
@@ -585,6 +596,58 @@ describe('tasks page', () => {
     adminAuditAccess.value = false;
     await nextTick();
     expect(wrapper.find('[data-testid="task-catalog-audit"]').exists()).toBe(false);
+  });
+  it('withholds invalid prestige-dependent tasks until successful matching metadata arrives', async () => {
+    metadataStoreMock.tasks = [
+      createDefaultTask({ id: 'prestige-parent', requiredPrestige: { id: 'prestige-1' } }),
+      createDefaultTask({
+        id: 'prestige-child',
+        taskRequirements: [{ task: { id: 'prestige-parent' } }],
+      }),
+    ];
+    metadataStoreMock.prestigeCatalogReady = false;
+    await nextTick();
+    expect(wrapper.get('[data-testid="task-filter"]').attributes('data-invalid-count')).toBe(
+      'undefined'
+    );
+    adminAuditAccess.value = true;
+    await nextTick();
+    await wrapper.get('[data-testid="request-invalid"]').trigger('click');
+    const audit = () => wrapper.get('[data-testid="task-catalog-audit"]');
+    expect(wrapper.get('[data-testid="task-filter"]').attributes('data-invalid-count')).toBe(
+      'null'
+    );
+    expect(audit().text()).not.toContain('prestige-parent');
+    metadataStoreMock.prestigeError = new Error('Offline');
+    await nextTick();
+    expect(audit().text()).toContain('unavailable');
+    expect(audit().text()).not.toContain('prestige-parent');
+    metadataStoreMock.prestigeError = null;
+    metadataStoreMock.prestigeTaskMap = new Map([['prestige-parent', 0]]);
+    metadataStoreMock.prestigeCatalogReady = true;
+    await nextTick();
+    expect(audit().text()).not.toContain('prestige-parent');
+    expect(wrapper.get('[data-testid="task-filter"]').attributes('data-invalid-count')).toBe('0');
+    metadataStoreMock.currentGameMode = 'pve';
+    metadataStoreMock.prestigeCatalogReady = false;
+    metadataStoreMock.prestigeTaskMap = new Map();
+    await nextTick();
+    expect(wrapper.get('[data-testid="task-filter"]').attributes('data-invalid-count')).toBe(
+      'null'
+    );
+    expect(audit().text()).not.toContain('prestige-parent');
+    // Empty but successfully loaded prestige data can expose a genuinely unresolved requirement.
+    metadataStoreMock.prestigeCatalogReady = true;
+    await nextTick();
+    expect(wrapper.get('[data-testid="task-filter"]').attributes('data-invalid-count')).toBe(
+      'null'
+    );
+    metadataStoreMock.tasksCoreGameMode = 'pve';
+    metadataStoreMock.tasksRewardsGameMode = 'pve';
+    await nextTick();
+    expect(wrapper.get('[data-testid="task-filter"]').attributes('data-invalid-count')).toBe('2');
+    expect(audit().text()).toContain('prestige-parent');
+    expect(audit().text()).toContain('prestige-child');
   });
   it('keeps the latest Undo available for its own five-second window', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });

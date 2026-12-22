@@ -147,7 +147,7 @@
     activeStatusView?: TaskSecondaryView;
     searchStatusCounts?: TaskStatusCounts | null;
     /** Undefined means the administrator-only diagnostic tab is unavailable. */
-    invalidCount?: number;
+    invalidCount?: number | null;
     invalidActive?: boolean;
   }>();
   const traderIds = defineModel<string[]>('traderIds', { default: () => [] });
@@ -287,6 +287,7 @@
         icon: 'i-mdi-alert-circle-outline',
         tone: 'error',
         count: props.invalidCount ?? 0,
+        countPending: props.invalidCount === null,
       });
     return tabs;
   });

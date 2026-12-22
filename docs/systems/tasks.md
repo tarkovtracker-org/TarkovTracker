@@ -26,13 +26,14 @@ the focused task remains visible after route preferences synchronize.
 ## Task views
 
 The List status bar offers an **Invalid** tab to a loaded, signed-in administrator only.
-It is a read-only, page-local audit of the entire selected-mode task catalog after reward
-hydration, not a saved task filter or personal progress state. It reports enabled tasks whose
+It is a read-only, page-local audit of the entire selected-mode task catalog after matching core, reward and successfully loaded prestige metadata
+(including an empty prestige catalog), not a saved task filter or personal progress state. It reports enabled tasks whose
 prerequisite references, requirement shapes or trader unlock paths cannot be resolved, including
 circular or blocked prerequisite chains. It optimistically treats supported level, faction,
 edition, prestige, manual confirmation and story alternatives as attainable, so normal progress
 locks and intentionally disabled quests are not invalid findings. It is a potential data-quality
-signal, not proof of in-game availability. Normal list filters do not apply, and non-admins never
+signal, not proof of in-game availability. While metadata is pending or has failed, the audit
+withholds findings and shows an unknown count rather than treating missing data as invalid. Normal list filters do not apply, and non-admins never
 run the audit.
 
 The Tasks header switches between List at `/tasks`, By trader at `/tasks/traders`, Maps at

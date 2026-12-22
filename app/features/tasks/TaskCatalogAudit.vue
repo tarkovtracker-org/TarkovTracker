@@ -6,7 +6,7 @@
     <h2 class="text-lg font-semibold">{{ t('page.tasks.catalog_audit.title') }}</h2>
     <p class="text-surface-400 mt-1 text-sm">{{ t('page.tasks.catalog_audit.description') }}</p>
     <p v-if="!ready" class="text-surface-400 mt-4 text-sm">
-      {{ t('page.tasks.catalog_audit.waiting') }}
+      {{ t(pendingMessageKey) }}
     </p>
     <p v-else-if="!issues.length" class="text-surface-400 mt-4 text-sm">
       {{ t('page.tasks.catalog_audit.empty') }}
@@ -34,6 +34,13 @@
 </template>
 <script setup lang="ts">
   import type { TaskCatalogIssue } from '@/features/tasks/taskCatalogAudit';
-  defineProps<{ issues: TaskCatalogIssue[]; ready: boolean }>();
+  const props = defineProps<{
+    issues: TaskCatalogIssue[];
+    ready: boolean;
+    unavailable?: boolean;
+  }>();
+  const pendingMessageKey = computed(() =>
+    props.unavailable ? 'page.tasks.catalog_audit.unavailable' : 'page.tasks.catalog_audit.waiting'
+  );
   const { t } = useI18n({ useScope: 'global' });
 </script>

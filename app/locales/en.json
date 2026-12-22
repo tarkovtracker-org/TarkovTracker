@@ -1658,7 +1658,8 @@
         "tab": "Invalid",
         "title": "Invalid quest data",
         "description": "Admin-only catalog diagnostics for the current game mode. These quests may be unreachable due to missing, malformed, or circular requirements. Unknown or unsupported gates are potential data problems, not proof of an impossible quest. Normal player progress, faction, edition and loyalty locks are not counted. Intentionally disabled quests are excluded. List filters do not apply.",
-        "waiting": "Waiting for the complete quest catalog and rewards before running the audit.",
+        "waiting": "Waiting for the complete quest, reward and prestige catalogs for this mode before running the audit.",
+        "unavailable": "Prestige data is unavailable. No results are shown until the selected-mode catalog is loaded successfully. Reload the page to try again.",
         "empty": "No structural quest-data issues found.",
         "reasons": {
           "malformed_prerequisite": "Malformed quest prerequisite",

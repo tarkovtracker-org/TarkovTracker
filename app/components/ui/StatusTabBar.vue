@@ -30,7 +30,7 @@
               getStatusBadgeClass(tab.tone, tab.count),
             ]"
           >
-            {{ tab.count }}
+            {{ tab.countPending ? '—' : tab.count }}
           </span>
         </UButton>
         <span

@@ -768,11 +768,18 @@
     },
     { flush: 'sync' }
   );
-  const catalogAuditReady = computed(
+  const taskCatalogModeReady = computed(
     () =>
       Boolean(catalogMode.value) &&
+      metadataStore.tasksCoreGameMode === catalogMode.value &&
+      metadataStore.tasksRewardsGameMode === catalogMode.value &&
+      metadataStore.tasksRewardsHydrated
+  );
+  const catalogAuditReady = computed(
+    () =>
+      taskCatalogModeReady.value &&
       canRefreshVisibleTasks.value &&
-      metadataStore.tasksRewardsHydrated &&
+      metadataStore.prestigeCatalogReady &&
       !dataLoading.value
   );
   const catalogIssues = computed(() => {
@@ -785,12 +792,19 @@
   const showAlternateTaskView = computed(() => invalidActive.value || showGraphView.value);
   const alternateTaskViewProps = computed(() =>
     invalidActive.value
-      ? { issues: catalogIssues.value, ready: catalogAuditReady.value }
+      ? {
+          issues: catalogIssues.value,
+          ready: catalogAuditReady.value,
+          unavailable: Boolean(metadataStore.prestigeError),
+        }
       : { kappa: showKappaPath.value, allowedTaskIds: graphVisibleTaskIds.value }
   );
   const showTaskSearchHint = computed(() => showSearchScopeHint.value && !invalidActive.value);
+  const availableInvalidCount = computed(() =>
+    catalogAuditReady.value ? catalogIssues.value.length : null
+  );
   const invalidCount = computed(() =>
-    canViewInvalid.value ? catalogIssues.value.length : undefined
+    canViewInvalid.value ? availableInvalidCount.value : undefined
   );
   watch(catalogMode, () => {
     selectedTraderIds.value = [];
