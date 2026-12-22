@@ -27,13 +27,20 @@
       metadata.tasksRewardsHydrated ? trader?.id : undefined
     );
   });
-  const details = (id: string) => {
-    const status = getTaskStatusFromFlags(tarkov.getCurrentProgressData().taskCompletions?.[id]);
-    if (status !== 'incomplete') return t(`common.${status}`);
+  const routeLabel = (reward: boolean) =>
+    reward
+      ? t('page.tasks.graph.lightkeeper_reward')
+      : t('page.tasks.graph.lightkeeper_configured');
+  const availabilityText = (id: string) => {
     const evaluation = progress.taskEvaluations[id]?.self;
     if (!evaluation) return t('common.unknown');
     if (evaluation.available) return t('common.available');
     return evaluation.blockers.map(blockerText).join(' ') || t('common.unknown');
+  };
+  const traderLabel = (name?: string) => (name ? ` · ${name}` : '');
+  const details = (id: string) => {
+    const status = getTaskStatusFromFlags(tarkov.getCurrentProgressData().taskCompletions?.[id]);
+    return status === 'incomplete' ? availabilityText(id) : t(`common.${status}`);
   };
 </script>
 <template>
@@ -47,13 +54,7 @@
     <div v-for="path in paths" :key="path.goal" class="space-y-2">
       <p v-if="!path.tasks.length">{{ t('page.tasks.graph.lightkeeper_missing') }}</p>
       <template v-else>
-        <h3 class="font-semibold">
-          {{
-            path.reward
-              ? t('page.tasks.graph.lightkeeper_reward')
-              : t('page.tasks.graph.lightkeeper_configured')
-          }}
-        </h3>
+        <h3 class="font-semibold">{{ routeLabel(path.reward) }}</h3>
         <p v-if="path.incomplete" class="text-warning-400 text-sm">
           {{ t('page.tasks.graph.kappa_incomplete_data') }}
         </p>
@@ -65,9 +66,7 @@
             >
               {{ task.name || task.id }}
             </NuxtLink>
-            <span v-if="task.trader?.name" class="text-surface-400 text-sm">
-              · {{ task.trader.name }}
-            </span>
+            <span class="text-surface-400 text-sm">{{ traderLabel(task.trader?.name) }}</span>
             <p class="text-surface-300 text-sm">{{ details(task.id) }}</p>
           </li>
         </ol>

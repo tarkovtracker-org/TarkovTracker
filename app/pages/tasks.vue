@@ -35,17 +35,9 @@
             v-if="showGraphView"
             :goal="graphGoal"
             :allowed-task-ids="graphVisibleTaskIds"
-          >
-            <template #inspector="{ task }">
-              <TaskCard
-                v-if="canEditGraphTask && !task.disabled"
-                :key="task.id"
-                :task="task"
-                @on-task-action="handleTaskAction"
-              />
-              <p v-else class="text-surface-300 text-sm">{{ t('page.tasks.graph.read_only') }}</p>
-            </template>
-          </TaskGraphScope>
+            :can-edit="canEditGraphTask"
+            @on-task-action="handleTaskAction"
+          />
           <template v-else>
             <div v-if="showMapDisplay" ref="mapContainerRef" class="mb-6">
               <TaskMapDisplayCard
@@ -208,7 +200,6 @@
     mapTaskVisibilityKey,
     trackTaskProgressInteractionKey,
   } from '@/features/tasks/task-context';
-  import TaskCard from '@/features/tasks/TaskCard.vue';
   import TaskEmptyState from '@/features/tasks/TaskEmptyState.vue';
   import TaskLinkUnavailable from '@/features/tasks/TaskLinkUnavailable.vue';
   import TaskListSections from '@/features/tasks/TaskListSections.vue';

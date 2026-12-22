@@ -583,6 +583,7 @@ describe('tasks page', () => {
         await nextTick();
         expect(wrapper.find('[data-testid="task-card"]').exists()).toBe(false);
         expect(wrapper.text()).toContain('page.tasks.graph.read_only');
+        expect(getTaskToast()).toBeUndefined();
       }
       taskUserView.value = 'self';
       metadataStoreMock.tasksCoreGameMode = 'pve';

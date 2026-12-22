@@ -30,12 +30,12 @@
   const crossTraderClass = computed(() => {
     return props.data.isCrossTrader ? 'border-dashed scale-90' : '';
   });
-  const positionIndicator = computed(() => {
-    if (props.data.isRoot && props.data.isLeaf) return 'standalone';
-    if (props.data.isRoot) return 'root';
-    if (props.data.isLeaf) return 'leaf';
-    return null;
-  });
+  const startClass = computed(() =>
+    props.horizontal ? 'border-l-primary-400 border-l-2' : 'border-t-primary-400 border-t-2'
+  );
+  const endClass = computed(() =>
+    props.horizontal ? 'border-r-warning-400 border-r-2' : 'border-b-warning-400 border-b-2'
+  );
   const onClick = () => {
     emit('focus', props.data.taskId);
   };
@@ -76,16 +76,8 @@
       statusClasses,
       focusRingClass,
       crossTraderClass,
-      positionIndicator === 'root' || positionIndicator === 'standalone'
-        ? horizontal
-          ? 'border-l-primary-400 border-l-2'
-          : 'border-t-primary-400 border-t-2'
-        : '',
-      positionIndicator === 'leaf' || positionIndicator === 'standalone'
-        ? horizontal
-          ? 'border-r-warning-400 border-r-2'
-          : 'border-b-warning-400 border-b-2'
-        : '',
+      data.isRoot && startClass,
+      data.isLeaf && endClass,
     ]"
     @click.stop="onClick"
     @dblclick.stop="onDblClick"
@@ -98,10 +90,7 @@
       :position="horizontal ? Position.Left : Position.Top"
       class="!bg-surface-500 !h-2 !w-2"
     />
-    <div
-      v-if="positionIndicator === 'root' || positionIndicator === 'standalone'"
-      class="absolute -top-6 left-1/2 -translate-x-1/2"
-    >
+    <div v-if="data.isRoot" class="absolute -top-6 left-1/2 -translate-x-1/2">
       <span
         :title="t('page.tasks.graph.flow_start')"
         class="text-primary-400/70 light:text-primary-900 text-[9px] leading-none font-semibold tracking-wide whitespace-nowrap uppercase"
@@ -109,10 +98,7 @@
         {{ t('page.tasks.graph.flow_start') }}
       </span>
     </div>
-    <div
-      v-if="positionIndicator === 'leaf' || positionIndicator === 'standalone'"
-      class="absolute -bottom-6 left-1/2 -translate-x-1/2"
-    >
+    <div v-if="data.isLeaf" class="absolute -bottom-6 left-1/2 -translate-x-1/2">
       <span
         :title="t('page.tasks.graph.flow_end')"
         class="text-warning-400/70 light:text-warning-900 text-[9px] leading-none font-semibold tracking-wide whitespace-nowrap uppercase"

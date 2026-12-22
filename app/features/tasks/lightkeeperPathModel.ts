@@ -20,20 +20,33 @@ export function buildLightkeeperPaths(
     const ordered = new Map<string, Task>();
     const visiting = new Set<string>();
     let incomplete = false;
+    const eligibleTask = (id: string) => {
+      const task = byId.get(id);
+      if (!task || task.disabled || !isTaskRelevant(task, eligibility)) return;
+      return task;
+    };
     const visit = (id: string) => {
       if (ordered.has(id)) return;
-      const task = byId.get(id);
-      if (!task || visiting.has(id) || task.disabled || !isTaskRelevant(task, eligibility)) {
+      const task = visiting.has(id) ? undefined : eligibleTask(id);
+      if (!task) {
         incomplete = true;
         return;
       }
       visiting.add(id);
-      if (hasNonStrictPrerequisites(task) || task.requirementDiagnostics?.length) incomplete = true;
-      for (const parent of completionPrerequisiteIds(task)) visit(parent);
+      completionPrerequisiteIds(task).forEach(visit);
       visiting.delete(id);
       ordered.set(id, task);
     };
     visit(goal);
-    return { goal, tasks: [...ordered.values()], incomplete, reward: rewards.includes(goal) };
+    const route = [...ordered.values()];
+    const hasGaps = route.some(
+      (task) => hasNonStrictPrerequisites(task) || Boolean(task.requirementDiagnostics?.length)
+    );
+    return {
+      goal,
+      tasks: route,
+      incomplete: incomplete || hasGaps,
+      reward: rewards.includes(goal),
+    };
   });
 }

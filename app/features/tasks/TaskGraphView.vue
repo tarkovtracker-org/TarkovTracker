@@ -74,6 +74,16 @@
     )
   );
   const horizontal = computed(() => preferencesStore.taskGraphHorizontal === true);
+  const direction = computed(() =>
+    horizontal.value
+      ? { icon: 'i-mdi-arrow-right', label: t('page.tasks.graph.flow_horizontal') }
+      : { icon: 'i-mdi-arrow-down', label: t('page.tasks.graph.flow_direction') }
+  );
+  const isolationLabel = computed(() =>
+    isFocusChainIsolated.value
+      ? t('page.tasks.graph.show_context')
+      : t('page.tasks.graph.isolate_chain')
+  );
   const layoutNodes = computed<Node<TaskNodeData>[]>(() => {
     if (!visibleNodes.value.length) return [];
     return layoutTaskGraph(visibleNodes.value, visibleEdges.value, horizontal.value ? 'LR' : 'TB');
@@ -391,24 +401,14 @@
         <h3 id="graph-inspector-title" class="text-surface-200 text-sm">
           {{ t('page.tasks.graph.focus_mode_active', { taskName: focusedTaskName }) }}
         </h3>
-        <UButton
-          size="xs"
-          variant="soft"
-          color="neutral"
-          class="ml-auto"
-          @click="toggleFocusIsolation"
-        >
-          {{
-            isFocusChainIsolated
-              ? t('page.tasks.graph.show_context')
-              : t('page.tasks.graph.isolate_chain')
-          }}
-        </UButton>
-        <UButton size="xs" variant="outline" color="neutral" @click="onNodeNavigate(focusedTaskId)">
-          {{ t('page.tasks.graph.open_list') }}
-        </UButton>
-        <UButton size="xs" variant="soft" color="primary" @click="clearFocus">
+        <UButton size="xs" variant="soft" color="neutral" class="ml-auto" @click="clearFocus">
           {{ t('common.clear_focus') }}
+        </UButton>
+        <UButton size="xs" variant="soft" color="neutral" @click="toggleFocusIsolation">
+          {{ isolationLabel }}
+        </UButton>
+        <UButton size="xs" variant="soft" color="primary" @click="onNodeNavigate(focusedTaskId)">
+          {{ t('page.tasks.graph.open_list') }}
         </UButton>
       </div>
       <div v-if="selectedTask" class="max-h-96 overflow-y-auto">
@@ -464,16 +464,9 @@
       <div
         class="border-line-subtle absolute top-3 right-3 z-10 flex items-center gap-1.5 rounded-md border bg-black/40 px-2.5 py-1.5 backdrop-blur-sm"
       >
-        <UIcon
-          :name="horizontal ? 'i-mdi-arrow-right' : 'i-mdi-arrow-down'"
-          class="text-surface-400 h-3.5 w-3.5"
-        />
+        <UIcon :name="direction.icon" class="text-surface-400 h-3.5 w-3.5" />
         <span class="text-surface-400 text-[10px] font-medium tracking-wide">
-          {{
-            horizontal
-              ? t('page.tasks.graph.flow_horizontal')
-              : t('page.tasks.graph.flow_direction')
-          }}
+          {{ direction.label }}
         </span>
       </div>
       <div

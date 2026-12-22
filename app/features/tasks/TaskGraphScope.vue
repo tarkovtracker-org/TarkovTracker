@@ -1,6 +1,10 @@
 <script setup lang="ts">
   import { useRouteSearchQuery } from '@/composables/useRouteSearchQuery';
+  import TaskCard from '@/features/tasks/TaskCard.vue';
+  import type { TaskActionPayload } from '@/composables/useTaskActions';
+  const emit = defineEmits<{ 'on-task-action': [payload: TaskActionPayload] }>();
   const props = defineProps<{
+    canEdit?: boolean;
     goal: 'kappa' | 'lightkeeper' | 'trader';
     allowedTaskIds: Set<string>;
   }>();
@@ -45,7 +49,13 @@
   <LightkeeperPathView v-else-if="goal === 'lightkeeper'" />
   <TaskGraphView v-else :allowed-task-ids="allowedTaskIds">
     <template #inspector="{ task }">
-      <slot name="inspector" :task="task" />
+      <TaskCard
+        v-if="canEdit && !task.disabled"
+        :key="task.id"
+        :task="task"
+        @on-task-action="emit('on-task-action', $event)"
+      />
+      <p v-else class="text-surface-300 text-sm">{{ t('page.tasks.graph.read_only') }}</p>
     </template>
   </TaskGraphView>
 </template>
