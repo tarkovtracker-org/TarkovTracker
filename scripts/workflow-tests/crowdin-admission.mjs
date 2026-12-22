@@ -152,6 +152,28 @@ test('only validated trusted Crowdin translations receive an explicitly labeled 
   assert.equal(decision.review.kind, 'review-exempt');
   assert.equal(f.calls.filter((call) => call.endpoint === 'compare').length, 2);
 });
+test('an exact trusted Crowdin receipt can cover an omitted large locale patch', async () => {
+  const f = fixture();
+  f.files[0].filename = 'app/locales/zh.json';
+  f.files[0].changes = 1888;
+  delete f.files[0].patch;
+  f.comparison = structuredClone(f.files);
+  f.tree[0].path = f.files[0].filename;
+  const proof = await crowdinEligibility(f.github, f.pr, f.files);
+  const result = admissionDecision(input(f, proof));
+  assert.equal(result.risk, 'low');
+  assert.equal(result.review.provider, 'crowdin-policy');
+  assert.equal(result.sensitiveApprovalId, null);
+  assert.throws(() => admissionDecision(input(f, null)), /Trusted Crowdin validation/);
+  const unverified = input(f, null);
+  unverified.adminAttestation = {
+    provider: 'admin-attestation',
+    commit: head,
+    actorId: 1,
+    reviewId: 1,
+  };
+  assert.throws(() => admissionDecision(unverified), /needs exact-head collaborator approval/);
+});
 test('spoofed Crowdin title/labels/author or repository identity cannot select the exemption', async () => {
   const changes = [
     (f) => {
