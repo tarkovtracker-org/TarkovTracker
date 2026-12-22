@@ -21,31 +21,33 @@ const chain = [
   'the_other_side',
 ].map((name) => `placeholder_to_the_light_${name}`);
 const ids = [...chain, goal];
+const mechanic = 'fixture-mechanic';
+const loyaltyGates = {
+  Therapist: 'fixture-therapist',
+  Skier: 'fixture-skier',
+  Peacekeeper: 'fixture-peacekeeper',
+  Mechanic: mechanic,
+  Ragman: 'fixture-ragman',
+  Jaeger: 'fixture-jaeger',
+};
 const tasks: Task[] = ids.map((id, index) =>
   index
     ? { id, taskRequirements: [requires(ids[index - 1]!)] }
     : {
         id,
-        normalizedTraderRequirements: [
-          'prapor',
-          'therapist',
-          'skier',
-          'mechanic',
-          'peacekeeper',
-          'jaeger',
-        ].map((name) => ({
+        normalizedTraderRequirements: Object.entries(loyaltyGates).map(([name, traderId]) => ({
           id: name,
           requirementType: 'level',
           compareMethod: '>=',
           value: 3,
-          trader: { id: name, name },
+          trader: { id: traderId, name },
         })),
-        otherRequirements: [{ id: 'talk', type: 'dialogue', traders: ['mechanic'] }],
+        otherRequirements: [{ id: 'talk', type: 'dialogue', traders: [mechanic] }],
       }
 );
 tasks.push(
-  { id: 'someone-called', taskRequirements: [requires(chain[1]!)] },
-  { id: 'dangerous-ambitions', taskRequirements: [requires(chain[3]!)] },
+  { id: 'placeholder_to_the_light_someone_called', taskRequirements: [requires(chain[1]!)] },
+  { id: 'placeholder_to_the_light_dangerous_ambitions', taskRequirements: [requires(chain[3]!)] },
   { id: 'after', trader }
 );
 const editions = [1, 2, 3, 4, 5].map((value) => ({
