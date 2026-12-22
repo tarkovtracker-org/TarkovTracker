@@ -7,6 +7,8 @@ import { TASK_ID_REGISTRY } from '@/utils/constants';
 const goal = TASK_ID_REGISTRY.GETTING_ACQUAINTED;
 const mode = ref('pvp');
 const complete = ref(false);
+const hydrated = ref(false);
+const trader = { id: 'lk', normalizedName: 'lightkeeper' };
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }));
 vi.mock('@/composables/useTaskBlockerText', () => ({
   useTaskBlockerText: () => () => 'Talk to Mechanic',
@@ -14,10 +16,14 @@ vi.mock('@/composables/useTaskBlockerText', () => ({
 vi.mock('@/stores/useMetadata', () => ({
   useMetadataStore: () => ({
     tasksCoreGameMode: 'pvp',
-    traders: [],
+    get tasksRewardsHydrated() {
+      return hydrated.value;
+    },
+    traders: [trader],
     editions: [],
     tasks: [
       { id: goal, name: 'Getting Acquainted', taskRequirements: [{ task: { id: 'missing' } }] },
+      { id: 'reward', name: 'Reward route', finishRewards: { traderUnlock: trader } },
     ],
   }),
 }));
@@ -43,6 +49,11 @@ it('shows known personal blockers, preserves uncertainty after completion and dr
   });
   expect(wrapper.get('a').attributes('href')).toBe(goal);
   expect(wrapper.text()).toContain('Talk to Mechanic');
+  expect(wrapper.findAll('a')).toHaveLength(1);
+  hydrated.value = true;
+  await nextTick();
+  expect(wrapper.findAll('a').map((link) => link.attributes('href'))).toEqual([goal, 'reward']);
+  expect(wrapper.text()).toContain('page.tasks.graph.lightkeeper_reward');
   complete.value = true;
   await nextTick();
   expect(wrapper.text()).toContain('common.completed');

@@ -24,7 +24,7 @@
         prestigeLevel: tarkov.getPrestigeLevel(),
         prestigeTaskMap: metadata.prestigeTaskMap,
       },
-      trader?.id
+      metadata.tasksRewardsHydrated ? trader?.id : undefined
     );
   });
   const details = (id: string) => {
@@ -33,7 +33,7 @@
     const evaluation = progress.taskEvaluations[id]?.self;
     if (!evaluation) return t('common.unknown');
     if (evaluation.available) return t('common.available');
-    return evaluation.blockers.map(blockerText).join(' ');
+    return evaluation.blockers.map(blockerText).join(' ') || t('common.unknown');
   };
 </script>
 <template>
