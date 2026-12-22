@@ -92,6 +92,9 @@ store player progress.
 
 ### Producer and reader
 
+For a proposed alternative to per-request manifest reads, see the
+[release-pinned catalog and API rules design](../catalog-edge-delivery.md). It is not deployed.
+
 ```mermaid
 flowchart LR
     Upstream["json.tarkov.dev base envelopes"] --> Producer["Neutral catalog builder"]

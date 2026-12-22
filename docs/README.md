@@ -24,7 +24,7 @@ instead of restating it.
 | Deployments and incidents                                                                 | [Runbook](runbook.md), [progress diagnostics](progress-diagnostics.md), [Stripe webhook recovery](stripe-webhook-recovery.md)                          |
 | CI, merge queue, repository scripts, and test coverage                                    | [Workflow automation](workflow-automation.md), [merge queue](merge-queue-rollout.md), [scripts](../scripts/README.md), [coverage](testing-coverage.md) |
 | Account inactivity and cleanup                                                            | [Account retention](account-retention.md)                                                                                                              |
-| Proposed game-data browser verification                                                   | [Tarkov clearance rollout](tarkov-clearance-rollout.md)                                                                                                |
+| Proposed game-data delivery and browser verification                                      | [Release-pinned catalogs](catalog-edge-delivery.md), [Tarkov clearance rollout](tarkov-clearance-rollout.md)                                           |
 | Design rules                                                                              | [Design contract](../DESIGN.md)                                                                                                                        |
 
 ## Conventions for new docs
