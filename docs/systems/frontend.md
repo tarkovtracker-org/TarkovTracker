@@ -396,7 +396,7 @@ future quest updates. See [trader standing](tasks.md) for calculation and overri
 and Auto, which follows the system color scheme. The light theme flips the
 neutral `surface` ladder plus companion text/state/border tokens under `[data-theme='light']` on
 `<html>`, so every `surface-*` utility, Nuxt UI `neutral` alias, and the semantic
-`--color-text/-link` tokens re-render on a warm paper scale. Gameplay accent palettes keep
+`--color-text*` tokens re-render on a warm paper scale. Gameplay accent palettes keep
 their identity: accent _backgrounds_, rings, borders and gradient stops (steps 500-950) and the
 pale tint steps (50-100) are byte-identical in both themes. Only the accent _foreground_ range
 (steps 200-400, plus the bare Nuxt UI accent aliases) is re-pointed at the deep end of the same
@@ -427,12 +427,10 @@ App boot
 ### Step-by-step
 
 1. `app/assets/css/tailwind.css` ends with `:root[data-theme='light'] { ... }`, which overrides
-   only the neutral tokens (surface ladder role-mapped to parchment canvas → snow cards → dark
-   ink; `--color-text*`, `--state-*`, `--border-*`, `--color-link`,
-   `--color-checker-*`, three hardcoded Nuxt UI `--ui-*` aliases, and light-tinted `.vue-flow`
-   `--vf-*` text vars) plus the accent foreground range described above: for every accent family
+   only the neutral tokens (see the stylesheet for the list)
+   plus the accent foreground range described above: for every accent family
    `200 → 950`, `300 → 900`, `400 → 800` (pvp/pve take one extra step because their ladders sit
-   near the neutral end, and `accent` follows primary's steps), and the bare `--ui-<accent>`
+   near the neutral end), and the bare `--ui-<accent>`
    aliases resolve to step 800/900 so
    `text-primary`, `bg-primary/10` and `ring-primary/25` stay legible together.
    `@custom-variant light` enables per-spot `light:` utilities where a specific component needs a
