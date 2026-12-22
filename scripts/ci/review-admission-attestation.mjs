@@ -1,20 +1,15 @@
-// Exact-head approval commands. A single-line `/approve <head>` (or the older
+// Exact-head approval commands. A comment holding only `/approve <head>` (or the older
 // `/approve-sensitive <head>`) from a write collaborator approves sensitive paths; from a current
 // repository admin it is also the exact-head review attestation. Editing or deleting the comment
 // withdraws it: admission rereads live comments, and consumers recheck the comment itself.
 // Edited comments never attest: a write collaborator can edit another user's comment, so an
 // edited body cannot be attributed to its admin author.
-import { requireEvidence } from './review-admission-policy.mjs';
-const COMMANDS = ['/approve', '/approve-sensitive'];
-/** True when `body` is exactly one approval command naming `head`. */
-export function approvalCommand(body, head) {
-  if (typeof body !== 'string' || body.includes('\n')) return false;
-  return COMMANDS.some((command) => body.trim() === `${command} ${head}`);
-}
+import { APPROVAL_COMMANDS, approvalCommand, requireEvidence } from './review-admission-policy.mjs';
+export { approvalCommand };
 /** Coarse event filter: the body starts with an approval command for any revision. */
 export function approvalCommandPrefix(body) {
   if (typeof body !== 'string') return false;
-  return COMMANDS.some((command) => body.trimStart().startsWith(`${command} `));
+  return APPROVAL_COMMANDS.some((command) => body.trimStart().startsWith(`${command} `));
 }
 function userComment(comment) {
   return [comment?.user?.type === 'User', Number.isSafeInteger(comment?.user?.id)].every(Boolean);

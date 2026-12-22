@@ -211,10 +211,17 @@ test('spoofed Crowdin title/labels/author or repository identity cannot select t
     change(f);
     assert.equal(await crowdinEligibility(f.github, f.pr, f.files), null);
     assert.equal(f.calls.length, 0);
-    assert.throws(() => admissionDecision(input(f, null)));
+    if (f.pr.draft) {
+      assert.throws(() => admissionDecision(input(f, null)), /open and ready/);
+      continue;
+    }
+    // Translations alone are ordinary; the spoof gains nothing for a sensitive file.
+    assert.equal(admissionDecision(input(f, null)).review.provider, 'ordinary-policy');
+    f.files.push({ filename: 'supabase/migrations/new.sql', changes: 1 });
+    assert.throws(() => admissionDecision(input(f, null)), /independent review/);
   }
 });
-test('mixed, renamed, deleted, English, nested or incomplete inventories require normal review', async () => {
+test('mixed, renamed, deleted, English, nested or incomplete inventories never use the exemption', async () => {
   for (const path of [
     '.github/workflows/ci.yml',
     'app/locales/en.json',
@@ -227,7 +234,9 @@ test('mixed, renamed, deleted, English, nested or incomplete inventories require
     f.files.push({ ...f.files[0], filename: path });
     f.pr.changed_files = 2;
     assert.equal(await crowdinEligibility(f.github, f.pr, f.files), null);
-    assert.throws(() => admissionDecision(input(f, null)), /independent review/);
+    if (path.startsWith('.github/'))
+      assert.throws(() => admissionDecision(input(f, null)), /independent review/);
+    else assert.equal(admissionDecision(input(f, null)).review.provider, 'ordinary-policy');
   }
   for (const change of [
     (f) => {
