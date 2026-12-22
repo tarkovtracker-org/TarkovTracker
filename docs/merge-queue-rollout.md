@@ -51,8 +51,8 @@ harmless file, which costs one approval. Put new sensitive code under a listed p
 it to the policy and this table together. A workflow test fails if a server file that uses the admin
 database key is not covered.
 
-For every PR, unresolved findings or threads, changes requested, drafts and unmerged closed PRs hold
-admission.
+For every PR, unresolved review threads, changes requested, drafts and unmerged closed PRs hold
+admission. A bot finding reported without a thread holds only sensitive PRs.
 Delayed events for a confirmed completed merge leave statuses untouched. A lingering queue
 ref must match the live PR's merge commit exactly. Incomplete evidence still blocks admission.
 A green provider check alone is insufficient. The authenticated CodeRabbit summary may report a
