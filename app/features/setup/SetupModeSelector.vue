@@ -10,7 +10,7 @@
         :key="option.value"
         type="button"
         :data-testid="`setup-mode-${option.value}`"
-        class="focus-visible:ring-primary-500/60 flex cursor-pointer items-center gap-3 rounded-xl border p-3 text-left transition focus-visible:ring-2 focus-visible:outline-none"
+        class="focus-visible:ring-primary-400 flex cursor-pointer items-center gap-3 rounded-xl border p-3 text-left transition focus-visible:ring-2 focus-visible:outline-none"
         :class="option.cardClass"
         :aria-pressed="option.selected"
         @click="emit('toggle', option.value)"

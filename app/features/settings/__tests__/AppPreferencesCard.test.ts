@@ -186,7 +186,7 @@ describe('AppPreferencesCard', () => {
       expect(label.classes()).toContain('focus-within:outline-2');
       expect(label.classes()).toContain('focus-within:outline-offset-2');
       expect(label.classes()).toContain('light:focus-within:outline-surface-50');
-      expect(label.classes()).not.toContain('focus-within:ring-primary-500');
+      expect(label.classes()).not.toContain('focus-within:ring-primary-400');
     }
   });
   it('marks the current mode as checked', () => {

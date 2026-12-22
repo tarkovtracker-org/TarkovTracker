@@ -5,7 +5,7 @@
         <button
           type="button"
           data-testid="map-legend-change-colors"
-          class="text-primary-300 hover:text-primary-200 light:text-primary-800 focus-visible:ring-primary-500 rounded-sm text-[11px] font-medium underline-offset-2 hover:underline focus:outline-hidden focus-visible:ring-2"
+          class="text-primary-300 hover:text-primary-200 light:text-primary-800 focus-visible:ring-primary-400 rounded-sm text-[11px] font-medium underline-offset-2 hover:underline focus:outline-hidden focus-visible:ring-2"
           @click="emit('change-colors')"
         >
           {{ t('maps.panel.change_colors') }}

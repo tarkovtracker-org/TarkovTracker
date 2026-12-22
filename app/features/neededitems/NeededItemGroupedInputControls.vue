@@ -30,7 +30,7 @@
               :min="0"
               :max="row.needed"
               step="1"
-              class="bg-surface-900 focus:ring-primary-500 light:text-surface-50 h-full w-full px-2 text-center text-sm font-semibold text-white focus:ring-2 focus:outline-none focus:ring-inset"
+              class="bg-surface-900 focus:ring-primary-400 light:text-surface-50 h-full w-full px-2 text-center text-sm font-semibold text-white focus:ring-2 focus:outline-none focus:ring-inset"
               @blur="row.controller.commitEdit"
               @keydown.enter="row.controller.commitEdit"
               @keydown.escape="row.controller.cancelEdit"

@@ -58,7 +58,7 @@
               <li v-for="quest in group.tasks" :key="quest.id">
                 <router-link
                   :to="{ path: '/tasks', query: { task: quest.id } }"
-                  class="text-link hover:text-link-hover hover:bg-surface-800 focus-visible:ring-primary-500 flex min-h-8 items-center justify-between gap-2 rounded-sm py-1.5 ps-5 pe-1 text-start font-medium focus-visible:ring-2 focus-visible:ring-inset pointer-coarse:min-h-11"
+                  class="text-link hover:text-link-hover hover:bg-surface-800 focus-visible:ring-primary-400 flex min-h-8 items-center justify-between gap-2 rounded-sm py-1.5 ps-5 pe-1 text-start font-medium focus-visible:ring-2 focus-visible:ring-inset pointer-coarse:min-h-11"
                   @click="closeAfterLink"
                 >
                   <span class="min-w-0 wrap-anywhere">{{ quest.name || quest.id }}</span>

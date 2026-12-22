@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { getStatusBadgeClass, type StatusTone } from '@/utils/statusTones';
 /**
@@ -169,4 +169,34 @@ it('checks the OKLCH conversion against black, white and red reference colors', 
     0.2126,
     5
   );
+});
+describe.each(['hsl', 'oklch'])('%s link and focus ring contrast', (palette) => {
+  const light = (name: string) => {
+    const match = new RegExp(`--color-${name}:\\s*hsl\\(([^)]+)\\)`).exec(lightBlock);
+    return luminance(hslToRgb(match![1]!.match(/[\d.]+/g)!.map(Number)));
+  };
+  it('keeps dark links at AA on the raised surface', () => {
+    const link = luminance(hslToRgb(hslToken('link')!));
+    expect(ratio(link, tokenLuminance('surface-800', palette))).toBeGreaterThanOrEqual(4.5);
+  });
+  it('keeps the focus ring visible on light and dark surfaces', () => {
+    const lightRing = tokenLuminance(`primary-${remap('primary', 400)}`, palette);
+    const darkRing = tokenLuminance('primary-400', palette);
+    for (const step of [950, 900] as const) {
+      expect(ratio(lightRing, light(`surface-${step}`))).toBeGreaterThanOrEqual(3);
+      expect(ratio(darkRing, tokenLuminance(`surface-${step}`, palette))).toBeGreaterThanOrEqual(3);
+    }
+  });
+});
+it('never draws a focus ring with primary-500, which fails 3:1 on light surfaces', () => {
+  const sources = readdirSync(`${process.cwd()}/app`, { recursive: true, encoding: 'utf8' }).filter(
+    (file) => /\.(vue|ts)$/.test(file) && !/__tests__|node_modules/.test(file)
+  );
+  const offenders = sources.filter((file) =>
+    /focus(-visible|-within)?:(ring|outline)-primary-500/.test(
+      readFileSync(`${process.cwd()}/app/${file}`, 'utf8')
+    )
+  );
+  expect(sources.length).toBeGreaterThan(100);
+  expect(offenders).toEqual([]);
 });

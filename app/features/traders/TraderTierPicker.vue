@@ -7,7 +7,7 @@
       :data-tier="step.level"
       :aria-pressed="step.level === selected"
       :aria-current="step.level === level ? 'step' : undefined"
-      class="focus-visible:ring-primary-500 flex min-h-11 flex-1 cursor-pointer items-center justify-center gap-1 rounded-md border text-sm font-semibold tabular-nums focus-visible:ring-2"
+      class="focus-visible:ring-primary-400 flex min-h-11 flex-1 cursor-pointer items-center justify-center gap-1 rounded-md border text-sm font-semibold tabular-nums focus-visible:ring-2"
       :class="
         step.level === selected
           ? 'border-primary-500 bg-primary-500/10 text-primary-400 light:text-primary-800'

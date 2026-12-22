@@ -121,7 +121,7 @@
       : 'text-link hover:text-link-hover flex min-w-0 items-center gap-2 no-underline'
   );
   const ICON_BUTTON_CLASS = [
-    'focus-visible:ring-primary-500',
+    'focus-visible:ring-primary-400',
     'focus-visible:ring-offset-surface-900',
     'text-surface-400',
     'hover:text-surface-200',

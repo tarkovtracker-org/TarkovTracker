@@ -50,7 +50,7 @@
             type="text"
             readonly
             :aria-describedby="'team-invite-url-help'"
-            class="bg-surface-800 border-surface-700 focus-visible:ring-primary-500 min-h-11 min-w-0 flex-1 rounded-lg border px-3 font-mono text-sm transition outline-none focus-visible:ring-2"
+            class="bg-surface-800 border-surface-700 focus-visible:ring-primary-400 min-h-11 min-w-0 flex-1 rounded-lg border px-3 font-mono text-sm transition outline-none focus-visible:ring-2"
           />
           <div class="flex flex-col gap-3 sm:flex-row">
             <UButton

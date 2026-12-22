@@ -17,7 +17,7 @@
       <button
         v-if="toggleLabel"
         type="button"
-        class="text-surface-400 hover:text-surface-200 focus-visible:ring-primary-500/40 rounded px-1 focus:outline-none focus-visible:ring-2"
+        class="text-surface-400 hover:text-surface-200 focus-visible:ring-primary-400 rounded px-1 focus:outline-none focus-visible:ring-2"
         :aria-expanded="expanded"
         @click="expanded = !expanded"
       >

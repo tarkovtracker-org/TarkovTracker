@@ -56,7 +56,7 @@
       <button
         v-if="canShareProfile"
         type="button"
-        class="hover:text-surface-200 focus-visible:ring-primary-500 rounded-sm underline underline-offset-2 focus:outline-hidden focus-visible:ring-2"
+        class="hover:text-surface-200 focus-visible:ring-primary-400 rounded-sm underline underline-offset-2 focus:outline-hidden focus-visible:ring-2"
         @click="emit('copyLink')"
       >
         {{ t('page.profile.copy_profile_link', 'Copy profile link') }}

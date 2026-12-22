@@ -1,7 +1,7 @@
 <template>
   <NuxtLink
     :to="{ path: '/tasks', query: { task: reward.task.id } }"
-    class="hover:bg-state-hover focus-visible:ring-primary-500 flex min-h-12 items-center justify-between gap-3 rounded-md px-2 py-2 focus-visible:ring-2"
+    class="hover:bg-state-hover focus-visible:ring-primary-400 flex min-h-12 items-center justify-between gap-3 rounded-md px-2 py-2 focus-visible:ring-2"
   >
     <span class="grid gap-0.5">
       <span class="text-surface-100 text-sm font-medium">{{ reward.task.name }}</span>

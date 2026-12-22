@@ -23,7 +23,7 @@
       <button
         v-if="row.pool"
         type="button"
-        class="text-primary-400 focus-visible:ring-primary-500/40 rounded underline underline-offset-2 focus-visible:ring-2"
+        class="text-primary-400 focus-visible:ring-primary-400 rounded underline underline-offset-2 focus-visible:ring-2"
         @click="emit('showPool', row.pool.id)"
       >
         {{ t('page.tasks.requirements.pool_show_tasks') }}

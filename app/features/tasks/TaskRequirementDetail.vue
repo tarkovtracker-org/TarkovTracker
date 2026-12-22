@@ -2,7 +2,7 @@
   <UPopover :open="open" :content="contentOptions" @update:open="setOpen">
     <button
       type="button"
-      class="text-surface-500 hover:text-surface-300 focus-visible:ring-primary-500 focus-visible:ring-offset-surface-900 ml-1 inline-flex shrink-0 items-center rounded-sm align-middle focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+      class="text-surface-500 hover:text-surface-300 focus-visible:ring-primary-400 focus-visible:ring-offset-surface-900 ml-1 inline-flex shrink-0 items-center rounded-sm align-middle focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
       :aria-label="text"
       data-testid="task-requirement-detail"
       @pointerenter="openOnHover"

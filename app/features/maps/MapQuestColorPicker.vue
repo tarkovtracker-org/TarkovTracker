@@ -12,7 +12,7 @@
       @click="emit('reset')"
     />
     <label
-      class="focus-within:ring-primary-500 relative size-5 shrink-0 cursor-pointer rounded-full border border-white/40 focus-within:ring-2"
+      class="focus-within:ring-primary-400 relative size-5 shrink-0 cursor-pointer rounded-full border border-white/40 focus-within:ring-2"
       :style="{ backgroundColor: color }"
     >
       <input

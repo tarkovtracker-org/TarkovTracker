@@ -5,7 +5,7 @@
   >
     <button
       type="button"
-      class="focus-visible:ring-primary-500/40 focus-visible:ring-offset-surface-900 flex min-w-0 flex-1 cursor-pointer items-baseline gap-1.5 rounded-sm py-1.5 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+      class="focus-visible:ring-primary-400 focus-visible:ring-offset-surface-900 flex min-w-0 flex-1 cursor-pointer items-baseline gap-1.5 rounded-sm py-1.5 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
       :aria-expanded="expanded"
       :aria-controls="controls"
       @click="emit('toggle')"

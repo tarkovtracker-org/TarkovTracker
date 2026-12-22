@@ -35,7 +35,7 @@
         <select
           :id="reputationFilterId"
           v-model="minimumReputation"
-          class="bg-surface-800 border-surface-700 text-surface-100 focus-visible:ring-primary-500 min-h-7 rounded-md border px-2 text-xs focus-visible:ring-2"
+          class="bg-surface-800 border-surface-700 text-surface-100 focus-visible:ring-primary-400 min-h-7 rounded-md border px-2 text-xs focus-visible:ring-2"
         >
           <option :value="null">
             {{ t('page.tasks.map.raid_plan.any_reward', 'Any reward') }}
@@ -105,7 +105,7 @@
                   role="checkbox"
                   data-testid="map-raid-plan-row-toggle"
                   :aria-checked="row.isShown"
-                  class="focus-visible:ring-primary-500 flex h-full min-w-0 flex-1 items-center gap-2 rounded-md px-1.5 text-left focus:outline-none focus-visible:ring-2"
+                  class="focus-visible:ring-primary-400 flex h-full min-w-0 flex-1 items-center gap-2 rounded-md px-1.5 text-left focus:outline-none focus-visible:ring-2"
                   @click="preferencesStore.toggleMapHiddenTask(row.task.id)"
                 >
                   <UIcon

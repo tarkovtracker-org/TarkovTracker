@@ -53,7 +53,7 @@
           :key="tab.path"
           :to="{ path: tab.path, query: tab.query }"
           :aria-current="currentPath === tab.path ? 'page' : undefined"
-          class="focus-visible:ring-primary-500 flex min-h-11 min-w-0 items-center justify-center gap-2 rounded-md border px-1.5 py-1.5 text-center text-xs leading-tight font-semibold wrap-break-word transition-colors focus:outline-none focus-visible:ring-2 sm:px-3 sm:text-sm"
+          class="focus-visible:ring-primary-400 flex min-h-11 min-w-0 items-center justify-center gap-2 rounded-md border px-1.5 py-1.5 text-center text-xs leading-tight font-semibold wrap-break-word transition-colors focus:outline-none focus-visible:ring-2 sm:px-3 sm:text-sm"
           :class="
             currentPath === tab.path
               ? 'border-primary-500/45 bg-primary-500/12 ring-primary-500/25 light:text-primary-700 text-white ring-1'

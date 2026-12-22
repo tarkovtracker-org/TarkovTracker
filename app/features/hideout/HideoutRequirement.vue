@@ -99,7 +99,7 @@
               type="number"
               :min="0"
               :max="requirement.count"
-              class="border-surface-600 focus:ring-primary-500/30 bg-surface-700 w-20 rounded border px-2 py-1 text-center text-sm font-bold focus:ring-1 focus:outline-none"
+              class="border-surface-600 focus:ring-primary-400 bg-surface-700 w-20 rounded border px-2 py-1 text-center text-sm font-bold focus:ring-1 focus:outline-none"
               :class="countTone"
               @input="handleInput"
               @click.stop

@@ -289,7 +289,7 @@ html.no-smooth-scroll {
   --color-complete: var(--color-success-700);
   --color-failed: var(--color-error-300);
   --color-tasklink: var(--color-info-500);
-  --color-link: hsl(208 93% 52%);
+  --color-link: hsl(208 93% 54%);
   --color-link-hover: hsl(208 93% 65%);
   --color-enough: var(--color-info-900);
   --color-questlink: var(--color-surface-50);

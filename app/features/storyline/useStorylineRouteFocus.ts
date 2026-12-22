@@ -1,7 +1,7 @@
 import { storylineObjectiveInputId } from '@/features/storyline/objectiveInputId';
 import { getQueryString } from '@/utils/routeHelpers';
 import type { Ref } from '#imports';
-const FOCUS_CLASSES = ['ring-2', 'ring-primary-500', 'ring-offset-2', 'ring-offset-surface-950'];
+const FOCUS_CLASSES = ['ring-2', 'ring-primary-400', 'ring-offset-2', 'ring-offset-surface-950'];
 const DISMISS_EVENTS = ['pointerdown', 'keydown'] as const;
 const objectiveElement = (chapterId: string, objectiveId: string | undefined) => {
   if (!objectiveId) return null;

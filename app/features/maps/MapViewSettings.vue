@@ -6,7 +6,7 @@
         role="switch"
         :aria-checked="alwaysShowNames"
         data-testid="map-layers-always-names"
-        class="focus-visible:ring-primary-500 hover:bg-state-hover -mx-2 flex min-h-8 w-[calc(100%+1rem)] items-center gap-2.5 rounded-md px-2 py-1 text-left text-xs transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-inset"
+        class="focus-visible:ring-primary-400 hover:bg-state-hover -mx-2 flex min-h-8 w-[calc(100%+1rem)] items-center gap-2.5 rounded-md px-2 py-1 text-left text-xs transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-inset"
         @click="alwaysShowNames = !alwaysShowNames"
       >
         <span class="flex min-w-0 flex-1 flex-col">
@@ -43,7 +43,7 @@
             type="button"
             :data-testid="`map-tooltip-density-${density}`"
             :aria-pressed="tooltipDensity === density"
-            class="focus-visible:ring-primary-500 rounded px-2 py-1 text-[11px] font-medium transition-colors focus:outline-hidden focus-visible:ring-2"
+            class="focus-visible:ring-primary-400 rounded px-2 py-1 text-[11px] font-medium transition-colors focus:outline-hidden focus-visible:ring-2"
             :class="
               tooltipDensity === density
                 ? 'bg-surface-600 text-surface-50'

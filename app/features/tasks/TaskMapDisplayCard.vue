@@ -8,7 +8,7 @@
             data-testid="map-panel-toggle"
             :aria-expanded="expanded"
             aria-controls="tasks-map-panel-content"
-            class="group hover:bg-surface-700/40 focus-visible:ring-primary-500 focus-visible:ring-offset-surface-800 -m-1.5 flex max-w-full cursor-pointer items-center gap-2.5 rounded-lg p-1.5 text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+            class="group hover:bg-surface-700/40 focus-visible:ring-primary-400 focus-visible:ring-offset-surface-800 -m-1.5 flex max-w-full cursor-pointer items-center gap-2.5 rounded-lg p-1.5 text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
             @click="$emit('toggle')"
           >
             <span
@@ -95,7 +95,7 @@
               :aria-valuemax="mapHeightMax"
               :aria-valuenow="mapHeight"
               tabindex="0"
-              class="group hover:border-primary-500/40 focus-visible:ring-primary-500 focus-visible:ring-offset-surface-900 mt-3 flex h-3.5 w-full cursor-ns-resize touch-none items-center justify-center rounded-md border border-transparent transition focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+              class="group hover:border-primary-500/40 focus-visible:ring-primary-400 focus-visible:ring-offset-surface-900 mt-3 flex h-3.5 w-full cursor-ns-resize touch-none items-center justify-center rounded-md border border-transparent transition focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
               :class="{ 'ring-primary-500 ring-1': isResizing }"
               @pointerdown="startResize"
               @dblclick="resetHeight"
