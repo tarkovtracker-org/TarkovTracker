@@ -11,7 +11,7 @@
         :is-collapsed="props.isCollapsed"
       />
     </ul>
-    <div class="bg-divider mx-3 my-2 h-px" aria-hidden="true"></div>
+    <div class="mx-3 my-2 h-px bg-(--border-default)" aria-hidden="true"></div>
     <ul class="flex flex-col gap-0.5 px-1 pb-2">
       <DrawerItem
         v-if="props.isCollapsed"

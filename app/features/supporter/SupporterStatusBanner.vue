@@ -64,9 +64,9 @@
   const NEUTRAL_GLYPH = 'text-white light:text-surface-50';
   const TIER_TONES: Record<string, BannerTone> = {
     chad: {
-      border: 'border-amber-400/40 bg-amber-500/5',
-      icon: 'bg-amber-600',
-      glyph: 'text-white',
+      border: 'border-supporter-500/40 bg-supporter-500/5',
+      icon: 'bg-supporter-500',
+      glyph: 'text-supporter-ink',
     },
     timmy: {
       border: 'border-primary-400/40 bg-primary-500/5',

@@ -170,7 +170,8 @@ describe.each(['hsl', 'oklch'])('%s link and focus ring contrast', (palette) => 
     return luminance(hslToRgb(match![1]!.match(/[\d.]+/g)!.map(Number)));
   };
   it('keeps dark links at AA on the raised surface', () => {
-    const link = luminance(hslToRgb(hslToken('link')!));
+    expect(tailwindCss).toContain('--color-link: var(--color-info-400);');
+    const link = tokenLuminance('info-400', palette);
     expect(ratio(link, tokenLuminance('surface-800', palette))).toBeGreaterThanOrEqual(4.5);
   });
   it('keeps the focus ring visible on light and dark surfaces', () => {

@@ -36,9 +36,9 @@ export const MAP_MARKER_COLORS = {
   PMC_EXTRACT: '#2ba86a',
   /** Scav extracts - matches --color-info-400 */
   SCAV_EXTRACT: '#3c9add',
-  /** Shared extracts - matches --color-secondary-400 */
+  /** Shared extracts - teal map marker */
   SHARED_EXTRACT: '#40b5bf',
-  /** Co-op extracts - matches --color-secondary-600 */
+  /** Co-op extracts - dark teal map marker */
   COOP_EXTRACT: '#2b7b82',
   /** PMC spawns - --color-info-500 */
   PMC_SPAWN: '#2280c3',
@@ -46,7 +46,7 @@ export const MAP_MARKER_COLORS = {
   BOSS_SPAWN: '#b23434',
   /** Transit locations - matches --color-error-400 */
   TRANSIT: '#cf5959',
-  /** Default extract - --color-secondary-500 */
+  /** Default extract - teal map marker */
   DEFAULT_EXTRACT: '#339199',
   /** Marker border - white */
   MARKER_BORDER: '#ffffff',

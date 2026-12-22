@@ -24,22 +24,22 @@
       <div class="px-8 pb-8">
         <div
           v-if="isOfflineMode"
-          class="mb-6 rounded-lg bg-amber-500/10 p-4 ring-1 ring-amber-500/30"
+          class="bg-warning-500/10 ring-warning-500/30 mb-6 rounded-lg p-4 ring-1"
         >
           <div class="flex items-start gap-3">
             <UIcon
               name="i-heroicons-information-circle"
-              class="light:text-amber-600 mt-0.5 h-5 w-5 shrink-0 text-amber-400"
+              class="light:text-warning-600 text-warning-400 mt-0.5 h-5 w-5 shrink-0"
             />
             <div>
-              <p class="light:text-amber-800 font-medium text-amber-200">
+              <p class="light:text-warning-800 text-warning-200 font-medium">
                 {{ $t('page.login.offline_mode_title') }}
               </p>
-              <p class="light:text-amber-700 mt-1 text-sm text-amber-300/80">
+              <p class="light:text-warning-700 text-warning-300/80 mt-1 text-sm">
                 {{ $t('page.login.offline_mode_description') }}
               </p>
               <template v-if="canUsePreviewAccount">
-                <p class="light:text-amber-700 mt-3 text-sm text-amber-300/80">
+                <p class="light:text-warning-700 text-warning-300/80 mt-3 text-sm">
                   {{ $t('page.login.preview_account_hint') }}
                 </p>
                 <UButton

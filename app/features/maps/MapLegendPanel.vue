@@ -58,7 +58,7 @@
       <ul class="grid grid-cols-2 gap-x-3 gap-y-1.5">
         <li v-for="key in MAP_REQUIREMENT_LEGEND_KEYS" :key="key" class="flex items-center gap-2">
           <span
-            class="inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-black/85 text-amber-300 ring-1 ring-white/25"
+            class="text-warning-500 inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-black/85 ring-1 ring-white/25"
             aria-hidden="true"
           >
             <svg viewBox="0 0 24 24" class="size-3">
