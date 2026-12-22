@@ -27,5 +27,5 @@
     items: FooterNavItem[];
   }>();
   const linkClass =
-    'text-info-400 hover:text-info-300 focus-visible:ring-primary-500 inline-flex min-h-8 items-center rounded text-sm transition-colors focus-visible:ring-2 focus-visible:outline-none';
+    'text-info-400 hover:text-info-300 focus-visible:ring-primary-400 inline-flex min-h-8 items-center rounded text-sm transition-colors focus-visible:ring-2 focus-visible:outline-none';
 </script>

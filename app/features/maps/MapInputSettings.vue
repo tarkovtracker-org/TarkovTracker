@@ -23,7 +23,7 @@
         v-model="doubleClickZoom"
         type="checkbox"
         data-testid="map-input-double-click"
-        class="accent-primary-500 focus-visible:ring-primary-500 size-4 rounded focus-visible:ring-2"
+        class="accent-primary-500 focus-visible:ring-primary-400 size-4 rounded focus-visible:ring-2"
       />
     </label>
     <label class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
@@ -58,7 +58,7 @@
   const preferences = defineModel<MapInputPreferences>({ required: true });
   const { t } = useI18n({ useScope: 'global' });
   const selectClass =
-    'bg-surface-900 text-surface-100 border-line focus-visible:ring-primary-500 min-h-8 max-w-full rounded border px-2 focus-visible:ring-2';
+    'bg-surface-900 text-surface-100 border-line focus-visible:ring-primary-400 min-h-8 max-w-full rounded border px-2 focus-visible:ring-2';
   const field = <K extends keyof MapInputPreferences>(key: K) =>
     computed({
       get: () => preferences.value[key],

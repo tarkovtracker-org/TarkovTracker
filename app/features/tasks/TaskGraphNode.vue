@@ -23,7 +23,7 @@
     return STATUS_NODE_CLASSES[props.data.status];
   });
   const focusRingClass = computed(() => {
-    if (props.data.isFocused || isKeyboardFocused.value) return 'ring-2 ring-primary-500';
+    if (props.data.isFocused || isKeyboardFocused.value) return 'ring-2 ring-primary-400';
     return '';
   });
   const crossTraderClass = computed(() => {

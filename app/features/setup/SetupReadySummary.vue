@@ -112,7 +112,7 @@
           v-for="card in guideCards"
           :key="card.to"
           :to="card.to"
-          class="bg-surface-900/90 hover:border-primary-500/40 hover:bg-surface-850 focus-visible:ring-primary-500/60 group border-line flex flex-col gap-2 rounded-xl border p-4 transition focus-visible:ring-2 focus-visible:outline-none"
+          class="bg-surface-900/90 hover:border-primary-500/40 hover:bg-surface-850 focus-visible:ring-primary-400 group border-line flex flex-col gap-2 rounded-xl border p-4 transition focus-visible:ring-2 focus-visible:outline-none"
         >
           <div class="flex items-center justify-between gap-2">
             <span

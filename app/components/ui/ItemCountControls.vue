@@ -24,7 +24,7 @@
             :min="minimumCount"
             :max="neededCount"
             :aria-label="countLabel ?? $t('needed_items.aria.enter_count')"
-            class="bg-surface-900 focus:ring-primary-500 light:text-surface-50 h-full w-full text-center font-semibold text-white tabular-nums focus:ring-2 focus:outline-none focus:ring-inset"
+            class="bg-surface-900 focus:ring-primary-400 light:text-surface-50 h-full w-full text-center font-semibold text-white tabular-nums focus:ring-2 focus:outline-none focus:ring-inset"
             :class="sizeClasses.text"
             @blur="commitEdit"
             @keydown.enter="commitEdit"

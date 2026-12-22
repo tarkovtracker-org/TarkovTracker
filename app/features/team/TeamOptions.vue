@@ -17,7 +17,7 @@
         >
           <button
             type="button"
-            class="text-surface-200 focus-visible:outline-primary-500 min-h-11 flex-1 cursor-pointer text-left text-sm font-medium focus-visible:outline-3 focus-visible:outline-offset-2"
+            class="text-surface-200 focus-visible:outline-primary-400 min-h-11 flex-1 cursor-pointer text-left text-sm font-medium focus-visible:outline-3 focus-visible:outline-offset-2"
             data-testid="task-toggle"
             @click="showTasks = !showTasks"
           >
@@ -42,7 +42,7 @@
           >
             <button
               type="button"
-              class="text-surface-200 focus-visible:outline-primary-500 min-h-11 flex-1 cursor-pointer text-left text-sm font-medium focus-visible:outline-3 focus-visible:outline-offset-2"
+              class="text-surface-200 focus-visible:outline-primary-400 min-h-11 flex-1 cursor-pointer text-left text-sm font-medium focus-visible:outline-3 focus-visible:outline-offset-2"
               @click="showItems = !showItems"
             >
               {{ $t('page.team.visibility.show_items') }}
@@ -64,7 +64,7 @@
           >
             <button
               type="button"
-              class="text-surface-200 focus-visible:outline-primary-500 min-h-11 flex-1 cursor-pointer text-left text-sm font-medium focus-visible:outline-3 focus-visible:outline-offset-2 disabled:cursor-not-allowed"
+              class="text-surface-200 focus-visible:outline-primary-400 min-h-11 flex-1 cursor-pointer text-left text-sm font-medium focus-visible:outline-3 focus-visible:outline-offset-2 disabled:cursor-not-allowed"
               :disabled="itemsHideAll"
               @click="toggleNonFIR"
             >
@@ -88,7 +88,7 @@
           >
             <button
               type="button"
-              class="text-surface-200 focus-visible:outline-primary-500 min-h-11 flex-1 cursor-pointer text-left text-sm font-medium focus-visible:outline-3 focus-visible:outline-offset-2 disabled:cursor-not-allowed"
+              class="text-surface-200 focus-visible:outline-primary-400 min-h-11 flex-1 cursor-pointer text-left text-sm font-medium focus-visible:outline-3 focus-visible:outline-offset-2 disabled:cursor-not-allowed"
               :disabled="itemsHideAll"
               @click="toggleHideout"
             >
@@ -114,7 +114,7 @@
         >
           <button
             type="button"
-            class="text-surface-200 focus-visible:outline-primary-500 min-h-11 flex-1 cursor-pointer text-left text-sm font-medium focus-visible:outline-3 focus-visible:outline-offset-2"
+            class="text-surface-200 focus-visible:outline-primary-400 min-h-11 flex-1 cursor-pointer text-left text-sm font-medium focus-visible:outline-3 focus-visible:outline-offset-2"
             @click="showMaps = !showMaps"
           >
             {{ $t('page.team.visibility.show_maps') }}

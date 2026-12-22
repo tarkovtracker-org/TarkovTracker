@@ -1,7 +1,7 @@
 <template>
   <button
     type="button"
-    class="hover:bg-surface-800 focus-visible:ring-primary-500 flex min-h-14 w-full cursor-pointer items-center gap-2 rounded-lg border px-2.5 py-2 text-start focus-visible:ring-2 focus-visible:outline-none"
+    class="hover:bg-surface-800 focus-visible:ring-primary-400 flex min-h-14 w-full cursor-pointer items-center gap-2 rounded-lg border px-2.5 py-2 text-start focus-visible:ring-2 focus-visible:outline-none"
     :class="borderClass"
     :aria-pressed="selected"
     @click="emit('select')"

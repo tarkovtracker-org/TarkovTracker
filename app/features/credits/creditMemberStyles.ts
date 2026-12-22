@@ -21,7 +21,7 @@ export const creditMemberClasses = (variant: CreditMemberVariant, linked: boolea
   linked
     ? [
         LINK_HOVER_CLASSES[variant],
-        'focus-visible:ring-primary-500 transition-colors focus-visible:ring-2 focus-visible:outline-none',
+        'focus-visible:ring-primary-400 transition-colors focus-visible:ring-2 focus-visible:outline-none',
       ].join(' ')
     : '',
 ];

@@ -100,7 +100,7 @@
       v-if="tab === 'layers' && hiddenCount > 0"
       type="button"
       data-testid="map-layers-show-all"
-      class="text-primary-300 hover:text-primary-200 light:text-primary-800 focus-visible:ring-primary-500 border-line-subtle hover:bg-state-hover shrink-0 border-t px-3 py-2 text-left text-xs font-medium transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-inset"
+      class="text-primary-300 hover:text-primary-200 light:text-primary-800 focus-visible:ring-primary-400 border-line-subtle hover:bg-state-hover shrink-0 border-t px-3 py-2 text-left text-xs font-medium transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-inset"
       @click="emit('show-all')"
     >
       {{ t('maps.layers.show_all') }}

@@ -2,7 +2,7 @@
   <button
     type="button"
     role="switch"
-    class="focus-visible:outline-primary-500 inline-flex min-h-11 min-w-11 items-center justify-center rounded-full p-1 transition-colors duration-200 focus-visible:outline-3 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+    class="focus-visible:outline-primary-400 inline-flex min-h-11 min-w-11 items-center justify-center rounded-full p-1 transition-colors duration-200 focus-visible:outline-3 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
     :aria-label="label"
     :aria-checked="modelValue"
     :disabled="disabled"

@@ -5,7 +5,7 @@
         <div class="min-w-0 lg:col-span-2">
           <NuxtLink
             to="/"
-            class="focus-visible:ring-primary-500 inline-flex items-center gap-2.5 rounded focus-visible:ring-2 focus-visible:outline-none"
+            class="focus-visible:ring-primary-400 inline-flex items-center gap-2.5 rounded focus-visible:ring-2 focus-visible:outline-none"
           >
             <NuxtImg
               src="/img/logos/tarkovtrackerlogo-light.webp"
@@ -37,7 +37,7 @@
             :href="releaseUrl"
             target="_blank"
             rel="noopener noreferrer"
-            class="text-info-400 hover:text-info-300 focus-visible:ring-primary-500 rounded font-mono focus-visible:ring-2 focus-visible:outline-none"
+            class="text-info-400 hover:text-info-300 focus-visible:ring-primary-400 rounded font-mono focus-visible:ring-2 focus-visible:outline-none"
             :title="t('footer.version_release_link', { version: appVersion })"
           >
             v{{ appVersion }}
@@ -50,7 +50,7 @@
               :href="buildCommitUrl"
               target="_blank"
               rel="noopener noreferrer"
-              class="text-surface-400 hover:text-surface-300 focus-visible:ring-primary-500 rounded font-mono focus-visible:ring-2 focus-visible:outline-none"
+              class="text-surface-400 hover:text-surface-300 focus-visible:ring-primary-400 rounded font-mono focus-visible:ring-2 focus-visible:outline-none"
               :title="t('footer.build_commit_link', { commit: shortBuildCommit })"
             >
               {{ shortBuildCommit }}

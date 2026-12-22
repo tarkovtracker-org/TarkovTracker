@@ -8,7 +8,7 @@
       <button
         type="button"
         :aria-label="t('page.tasks.questcard.preview_reward', { reward: name })"
-        class="text-surface-400 bg-surface-800/40 focus-visible:ring-primary-500 relative grid size-8 shrink-0 cursor-pointer place-items-center rounded-sm hover:opacity-80 focus-visible:ring-2 focus-visible:outline-none pointer-coarse:size-9"
+        class="text-surface-400 bg-surface-800/40 focus-visible:ring-primary-400 relative grid size-8 shrink-0 cursor-pointer place-items-center rounded-sm hover:opacity-80 focus-visible:ring-2 focus-visible:outline-none pointer-coarse:size-9"
         @pointerenter="openOnHover"
         @pointerleave="scheduleHoverClose"
         @focus="openOnFocus"

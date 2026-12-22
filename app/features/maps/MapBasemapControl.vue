@@ -15,7 +15,7 @@
         :data-testid="`map-basemap-${option.value}`"
         :aria-pressed="selected === option.value"
         :disabled="option.disabled"
-        class="focus-visible:ring-primary-500 flex items-center justify-center gap-1.5 rounded px-2 py-1.5 text-xs font-medium transition-colors focus:outline-hidden focus-visible:ring-2 disabled:cursor-not-allowed disabled:opacity-50"
+        class="focus-visible:ring-primary-400 flex items-center justify-center gap-1.5 rounded px-2 py-1.5 text-xs font-medium transition-colors focus:outline-hidden focus-visible:ring-2 disabled:cursor-not-allowed disabled:opacity-50"
         :class="
           selected === option.value
             ? 'bg-surface-600 text-surface-50'

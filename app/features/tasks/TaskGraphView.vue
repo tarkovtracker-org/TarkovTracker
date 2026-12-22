@@ -380,7 +380,7 @@
     <div
       ref="graphSurfaceRef"
       tabindex="0"
-      class="bg-surface-900 focus-visible:ring-primary-500 border-line relative rounded-lg border focus:outline-none focus-visible:ring-2"
+      class="bg-surface-900 focus-visible:ring-primary-400 border-line relative rounded-lg border focus:outline-none focus-visible:ring-2"
       :style="graphContainerStyle"
       @pointerdown="focusGraphSurface"
     >
@@ -488,7 +488,7 @@
       :aria-valuemax="graphHeightMax"
       :aria-valuenow="graphHeight"
       tabindex="0"
-      class="bg-surface-900/60 border-surface-700 text-surface-400 hover:text-surface-200 focus-visible:ring-primary-500 focus-visible:ring-offset-surface-900 mt-3 flex h-8 w-full cursor-row-resize touch-none items-center justify-center rounded-md border transition focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+      class="bg-surface-900/60 border-surface-700 text-surface-400 hover:text-surface-200 focus-visible:ring-primary-400 focus-visible:ring-offset-surface-900 mt-3 flex h-8 w-full cursor-row-resize touch-none items-center justify-center rounded-md border transition focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
       :class="{ 'ring-primary-500 text-surface-200 ring-1': isResizing }"
       @pointerdown="startResize"
       @keydown="onResizeKeydown"

@@ -67,7 +67,7 @@ export function createObjectiveStackButton(
   const button = document.createElement('button');
   button.type = 'button';
   button.className =
-    'map-objective-stack-button border-line bg-surface-900 text-surface-100 focus-visible:ring-primary-500 flex size-full cursor-pointer items-center justify-center rounded-full border-2 text-xs font-bold shadow-md focus-visible:ring-2';
+    'map-objective-stack-button border-line bg-surface-900 text-surface-100 focus-visible:ring-primary-400 flex size-full cursor-pointer items-center justify-center rounded-full border-2 text-xs font-bold shadow-md focus-visible:ring-2';
   button.textContent = String(count);
   button.setAttribute('aria-label', label);
   button.addEventListener('click', onSelect);

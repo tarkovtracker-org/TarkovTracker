@@ -3,7 +3,7 @@
     <button
       type="button"
       :class="[
-        'focus-visible:ring-primary-500 hover:bg-state-pressed inline-flex shrink-0 cursor-pointer items-center gap-0.5 rounded transition-colors focus:outline-none focus-visible:ring-2',
+        'focus-visible:ring-primary-400 hover:bg-state-pressed inline-flex shrink-0 cursor-pointer items-center gap-0.5 rounded transition-colors focus:outline-none focus-visible:ring-2',
         triggerClass,
       ]"
       :aria-label="
@@ -30,7 +30,7 @@
           type="search"
           :aria-label="t('needed_items.search_accepted_items')"
           :placeholder="t('needed_items.search_accepted_items')"
-          class="border-surface-600 bg-surface-900 text-surface-100 focus-visible:ring-primary-500 mb-2 w-full rounded-md border px-2 py-1.5 text-sm focus:outline-none focus-visible:ring-2"
+          class="border-surface-600 bg-surface-900 text-surface-100 focus-visible:ring-primary-400 mb-2 w-full rounded-md border px-2 py-1.5 text-sm focus:outline-none focus-visible:ring-2"
         />
         <ul ref="itemList" class="max-h-72 space-y-1 overflow-y-auto pr-1">
           <li v-for="{ entry, icon } in pageItems" :key="entry.id">
@@ -38,7 +38,7 @@
               :href="toWikiUrl(getKeyPrimaryUrl(entry))"
               target="_blank"
               rel="noopener noreferrer"
-              class="hover:bg-surface-800 focus-visible:ring-primary-500 group flex items-center gap-2 rounded-md p-1.5 transition-colors focus:outline-none focus-visible:ring-2"
+              class="hover:bg-surface-800 focus-visible:ring-primary-400 group flex items-center gap-2 rounded-md p-1.5 transition-colors focus:outline-none focus-visible:ring-2"
             >
               <span
                 class="bg-surface-900 flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded ring-1 ring-white/10"
@@ -74,7 +74,7 @@
             type="button"
             :disabled="page === 1"
             :aria-label="t('common.previous')"
-            class="text-surface-200 hover:bg-surface-800 focus-visible:ring-primary-500 rounded p-1.5 focus:outline-none focus-visible:ring-2 disabled:cursor-not-allowed disabled:opacity-40"
+            class="text-surface-200 hover:bg-surface-800 focus-visible:ring-primary-400 rounded p-1.5 focus:outline-none focus-visible:ring-2 disabled:cursor-not-allowed disabled:opacity-40"
             @click="page--"
           >
             <UIcon name="i-mdi-chevron-left" class="h-4 w-4" />
@@ -92,7 +92,7 @@
             type="button"
             :disabled="page === pageCount"
             :aria-label="t('common.next')"
-            class="text-surface-200 hover:bg-surface-800 focus-visible:ring-primary-500 rounded p-1.5 focus:outline-none focus-visible:ring-2 disabled:cursor-not-allowed disabled:opacity-40"
+            class="text-surface-200 hover:bg-surface-800 focus-visible:ring-primary-400 rounded p-1.5 focus:outline-none focus-visible:ring-2 disabled:cursor-not-allowed disabled:opacity-40"
             @click="page++"
           >
             <UIcon name="i-mdi-chevron-right" class="h-4 w-4" />

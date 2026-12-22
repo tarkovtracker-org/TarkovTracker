@@ -71,7 +71,7 @@
         <AppTooltip v-if="hasMapLocation" :text="t('page.tasks.questcard.jump_to_map')">
           <button
             type="button"
-            class="focus-visible:ring-primary-500 focus-visible:ring-offset-surface-900 text-surface-300 border-line flex h-7 w-7 items-center justify-center rounded-md border bg-white/5 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+            class="focus-visible:ring-primary-400 focus-visible:ring-offset-surface-900 text-surface-300 border-line flex h-7 w-7 items-center justify-center rounded-md border bg-white/5 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
             :class="jumpToMapButtonClass"
             :aria-label="t('page.tasks.questcard.jump_to_map')"
             :disabled="isJumpToMapDisabled"
@@ -93,7 +93,7 @@
         <AppTooltip v-else :text="completionActionLabel">
           <button
             type="button"
-            class="focus-visible:ring-primary-500 focus-visible:ring-offset-surface-900 flex h-7 w-7 items-center justify-center rounded-md border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:cursor-not-allowed"
+            class="focus-visible:ring-primary-400 focus-visible:ring-offset-surface-900 flex h-7 w-7 items-center justify-center rounded-md border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:cursor-not-allowed"
             :aria-label="toggleObjectiveLabel"
             :aria-pressed="isComplete"
             :disabled="isParentTaskLocked"
@@ -283,7 +283,7 @@
   const rowClasses = computed(() => [
     isComplete.value ? 'bg-success-500/10' : '',
     isRowInteractive.value
-      ? 'focus-visible:ring-primary-500 focus-visible:ring-offset-surface-900 cursor-pointer hover:bg-state-hover focus-visible:ring-2 focus-visible:ring-offset-2'
+      ? 'focus-visible:ring-primary-400 focus-visible:ring-offset-surface-900 cursor-pointer hover:bg-state-hover focus-visible:ring-2 focus-visible:ring-offset-2'
       : 'opacity-80',
   ]);
   const userNeeds = computed(() => {
