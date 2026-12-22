@@ -54,12 +54,22 @@ describe('TaskGraphNode selection', () => {
     await wrapper.setProps({ horizontal: false });
     expect(sides()).toEqual(['top', 'bottom']);
   });
+  it('distinguishes pointer clicks from assistive activation', async () => {
+    const wrapper = mountNode(buildData());
+    const button = wrapper.get('[role="button"]');
+    await button.trigger('click', { detail: 1 });
+    await button.trigger('click', { detail: 0 });
+    expect(wrapper.emitted('focus')).toEqual([
+      ['task-1', 'pointer'],
+      ['task-1', 'keyboard'],
+    ]);
+  });
   it.each(['Enter', ' '])('opens the inspector with %j without navigating', async (key) => {
     const wrapper = mountNode(buildData());
     const button = wrapper.get('[role="button"]');
     expect(button.attributes('aria-expanded')).toBe('false');
     await button.trigger('keydown', { key });
-    expect(wrapper.emitted('focus')).toEqual([['task-1']]);
+    expect(wrapper.emitted('focus')).toEqual([['task-1', 'keyboard']]);
     expect(wrapper.emitted('navigate')).toBeUndefined();
     await wrapper.setProps({ data: buildData({ isFocused: true }) });
     expect(button.attributes('aria-controls')).toBe('graph-inspector');

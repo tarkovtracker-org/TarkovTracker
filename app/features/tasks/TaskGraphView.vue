@@ -133,11 +133,12 @@
   const focusChainNodeIds = computed(() =>
     layoutNodes.value.filter((node) => node.data?.isInFocusChain).map((node) => node.id)
   );
-  const onNodeFocus = async (taskId: string) => {
+  const onNodeFocus = async (taskId: string, activation: 'pointer' | 'keyboard') => {
     if (!focusedTaskId.value) {
       isFocusChainIsolated.value = false;
     }
     focusedTaskId.value = taskId;
+    if (activation === 'pointer') return;
     await nextTick();
     inspector.value?.focus();
   };

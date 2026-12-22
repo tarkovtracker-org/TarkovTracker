@@ -6,7 +6,7 @@
     horizontal?: boolean;
   }>();
   const emit = defineEmits<{
-    focus: [taskId: string];
+    focus: [taskId: string, activation: 'pointer' | 'keyboard'];
     navigate: [taskId: string];
   }>();
   const { t } = useI18n({ useScope: 'global' });
@@ -36,8 +36,9 @@
   const endClass = computed(() =>
     props.horizontal ? 'border-r-warning-400 border-r-2' : 'border-b-warning-400 border-b-2'
   );
-  const onClick = () => {
-    emit('focus', props.data.taskId);
+  const onClick = (event: MouseEvent) => {
+    // Assistive technology may dispatch a click without a pointer click count.
+    emit('focus', props.data.taskId, event.detail > 0 ? 'pointer' : 'keyboard');
   };
   const onDblClick = () => {
     emit('navigate', props.data.taskId);
@@ -49,16 +50,10 @@
     isKeyboardFocused.value = false;
   };
   const onKeydown = (event: KeyboardEvent) => {
-    if (event.key === 'Enter') {
-      event.stopPropagation();
-      onClick();
-      return;
-    }
-    if (event.key === ' ' || event.key === 'Spacebar') {
-      event.preventDefault();
-      event.stopPropagation();
-      onClick();
-    }
+    if (!['Enter', ' ', 'Spacebar'].includes(event.key)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    emit('focus', props.data.taskId, 'keyboard');
   };
 </script>
 <template>

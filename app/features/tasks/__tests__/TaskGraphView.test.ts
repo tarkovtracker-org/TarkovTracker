@@ -122,7 +122,7 @@ const mountGraph = (options: { attachTo?: HTMLElement } = {}) =>
         TaskGraphNode: {
           name: 'TaskGraphNode',
           emits: ['focus', 'navigate'],
-          template: `<button data-graph-task="available-task" @click="$emit('focus', 'available-task')" />`,
+          template: `<button data-graph-task="available-task" @click="$emit('focus', 'available-task', $event.detail ? 'pointer' : 'keyboard')" />`,
         },
         MiniMap: MiniMapProbe,
         Controls: true,
@@ -221,7 +221,12 @@ describe('TaskGraphView keyboard', () => {
     const press = (type: 'keydown' | 'keyup', key: string, code: string) =>
       window.dispatchEvent(new KeyboardEvent(type, { key, code, bubbles: true, cancelable: true }));
     try {
-      wrapper.findAll<HTMLElement>('[tabindex="0"]')[0]!.element.focus();
+      const node = wrapper.get('[data-graph-task]');
+      await node.trigger('pointerdown');
+      await node.trigger('click', { detail: 1 });
+      await flushPromises();
+      expect(wrapper.find('#graph-inspector').exists()).toBe(true);
+      expect(document.activeElement?.contains(node.element)).toBe(true);
       press('keydown', 'd', 'KeyD');
       frames.shift()?.(1000);
       expect(flow.setViewport).toHaveBeenCalledWith({ x: -(1000 * (16 / 1000)), y: 0, zoom: 1 });
