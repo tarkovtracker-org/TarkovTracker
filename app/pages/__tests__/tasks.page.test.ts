@@ -108,6 +108,7 @@ const metadataStoreMock = reactive({
   tasksCoreRevision: 0,
   tasksCoreRefreshing: false,
   tasksRewardsHydrated: true,
+  prestigeTaskMap: new Map<string, number>(),
   editionsLoading: false,
   objectiveModeCountDifferencesHydrated: true,
   getApiGameMode: () => 'regular',
@@ -126,6 +127,10 @@ const metadataStoreMock = reactive({
   getTaskById: (taskId: string): Task | undefined =>
     metadataStoreMock.tasks.find((task) => task.id === taskId),
 });
+const adminAuditAccess = ref(false);
+vi.mock('@/features/tasks/composables/useAdminTaskAuditAccess', () => ({
+  useAdminTaskAuditAccess: () => adminAuditAccess,
+}));
 const mapTaskCountsMock = {
   withHide: 0,
   withoutHide: 1,
@@ -417,10 +422,10 @@ const defaultGlobalStubs = {
       '<button data-testid="task-card" :data-accent="accentVariant" :aria-expanded="taskExpanded" @click="toggleTaskVisibility">{{ task.id }}</button>',
   }),
   TaskFilterBar: {
-    props: ['activeStatusView', 'searchStatusCounts'],
-    emits: ['pin-status'],
+    props: ['activeStatusView', 'searchStatusCounts', 'invalidCount', 'invalidActive'],
+    emits: ['pin-status', 'select-invalid'],
     template:
-      '<div data-testid="task-filter" :data-active-status="activeStatusView"><button data-testid="pin-status" @click="$emit(\'pin-status\', \'locked\')" /></div>',
+      '<div data-testid="task-filter" :data-active-status="activeStatusView"><button data-testid="pin-status" @click="$emit(\'pin-status\', \'locked\')" /><button data-testid="request-invalid" @click="$emit(\'select-invalid\', true)" /></div>',
   },
   TraderNextStep: {
     props: { traderId: String, storyOnly: Boolean },
@@ -481,6 +486,7 @@ describe('tasks page', () => {
     return false;
   };
   beforeEach(async () => {
+    adminAuditAccess.value = false;
     metadataStoreMock.hasInitialized = true;
     metadataStoreMock.loading = false;
     metadataStoreMock.currentGameMode = 'pvp';
@@ -555,6 +561,31 @@ describe('tasks page', () => {
     await nextTick();
   };
   const getTaskToast = () => taskToasts.value.find((toast) => toast['onUpdate:open']);
+  it('renders Invalid diagnostics only for the current admin, even when an unprivileged component requests them', async () => {
+    metadataStoreMock.tasks = [
+      createDefaultTask({ id: 'broken', taskRequirements: [{ task: { id: 'missing' } }] }),
+    ];
+    await wrapper.vm.$router.replace({ query: { status: 'invalid' } });
+    await nextTick();
+    await wrapper.get('[data-testid="request-invalid"]').trigger('click');
+    expect(wrapper.find('[data-testid="task-catalog-audit"]').exists()).toBe(false);
+    adminAuditAccess.value = true;
+    await nextTick();
+    await wrapper.get('[data-testid="request-invalid"]').trigger('click');
+    expect(wrapper.get('[data-testid="task-catalog-audit"]').text()).toContain('missing');
+    metadataStoreMock.currentGameMode = 'pve';
+    metadataStoreMock.tasks = [createDefaultTask({ id: 'valid' })];
+    await nextTick();
+    expect(wrapper.get('[data-testid="task-catalog-audit"]').text()).not.toContain('missing');
+    await wrapper.vm.$router.replace({ query: { task: 'valid' } });
+    await nextTick();
+    expect(wrapper.find('[data-testid="task-catalog-audit"]').exists()).toBe(false);
+    await wrapper.get('[data-testid="request-invalid"]').trigger('click');
+    expect(wrapper.find('[data-testid="task-catalog-audit"]').exists()).toBe(true);
+    adminAuditAccess.value = false;
+    await nextTick();
+    expect(wrapper.find('[data-testid="task-catalog-audit"]').exists()).toBe(false);
+  });
   it('keeps the latest Undo available for its own five-second window', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     try {

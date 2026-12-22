@@ -22,19 +22,22 @@
             :is-search-active="hasSearchQuery"
             :active-status-view="effectiveTaskSecondaryView"
             :search-status-counts="searchStatusCounts"
+            :invalid-count="invalidCount"
+            :invalid-active="invalidActive"
+            @select-invalid="selectInvalid"
             @pin-status="pinSearchStatus"
           />
           <TaskSearchScopeHint
-            :visible="showSearchScopeHint"
+            :visible="showTaskSearchHint"
             :query="normalizedSearch"
             :pinned-status="pinnedSearchStatus"
             :return-status="savedTaskSecondaryView"
             @clear="clearSearch"
           />
-          <TaskGraphScope
-            v-if="showGraphView"
-            :kappa="showKappaPath"
-            :allowed-task-ids="graphVisibleTaskIds"
+          <component
+            :is="alternateTaskView"
+            v-if="showAlternateTaskView"
+            v-bind="alternateTaskViewProps"
           />
           <template v-else>
             <div v-if="showMapDisplay" ref="mapContainerRef" class="mb-6">
@@ -177,6 +180,7 @@
   import { useMapTaskHighlight } from '@/features/maps/composables/useMapTaskHighlight';
   import RaidServerDetails from '@/features/maps/RaidServerDetails.vue';
   import { storyLayerKey, useStoryMapLayer } from '@/features/maps/storyLayer';
+  import { useAdminTaskAuditAccess } from '@/features/tasks/composables/useAdminTaskAuditAccess';
   import {
     mapTaskExpansionKey,
     useMapTaskExpansion,
@@ -198,6 +202,8 @@
     mapTaskVisibilityKey,
     trackTaskProgressInteractionKey,
   } from '@/features/tasks/task-context';
+  import { auditTaskCatalog } from '@/features/tasks/taskCatalogAudit';
+  import TaskCatalogAudit from '@/features/tasks/TaskCatalogAudit.vue';
   import TaskEmptyState from '@/features/tasks/TaskEmptyState.vue';
   import TaskLinkUnavailable from '@/features/tasks/TaskLinkUnavailable.vue';
   import TaskListSections from '@/features/tasks/TaskListSections.vue';
@@ -746,11 +752,53 @@
     const mode = metadataStore.currentGameMode;
     return isGameMode(mode) ? mode : undefined;
   });
+  const adminAuditAccess = useAdminTaskAuditAccess();
+  const canViewInvalid = computed(
+    () => adminAuditAccess.value && getTaskPrimaryView.value === 'all'
+  );
+  const invalidRequested = ref(false);
+  const invalidActive = computed(() => canViewInvalid.value && invalidRequested.value);
+  const selectInvalid = (active: boolean) => {
+    invalidRequested.value = active && canViewInvalid.value;
+  };
+  watch(
+    canViewInvalid,
+    (allowed) => {
+      if (!allowed) invalidRequested.value = false;
+    },
+    { flush: 'sync' }
+  );
+  const catalogAuditReady = computed(
+    () =>
+      Boolean(catalogMode.value) &&
+      canRefreshVisibleTasks.value &&
+      metadataStore.tasksRewardsHydrated &&
+      !dataLoading.value
+  );
+  const catalogIssues = computed(() => {
+    if (!canViewInvalid.value || !catalogAuditReady.value || !catalogMode.value) return [];
+    return auditTaskCatalog(tasks.value, catalogMode.value, metadataStore.prestigeTaskMap);
+  });
+  const alternateTaskView = computed(() =>
+    invalidActive.value ? TaskCatalogAudit : TaskGraphScope
+  );
+  const showAlternateTaskView = computed(() => invalidActive.value || showGraphView.value);
+  const alternateTaskViewProps = computed(() =>
+    invalidActive.value
+      ? { issues: catalogIssues.value, ready: catalogAuditReady.value }
+      : { kappa: showKappaPath.value, allowedTaskIds: graphVisibleTaskIds.value }
+  );
+  const showTaskSearchHint = computed(() => showSearchScopeHint.value && !invalidActive.value);
+  const invalidCount = computed(() =>
+    canViewInvalid.value ? catalogIssues.value.length : undefined
+  );
   watch(catalogMode, () => {
     selectedTraderIds.value = [];
   });
   watch(linkedTaskId, (id) => {
-    if (id && selectedTraderIds.value.length) selectedTraderIds.value = [];
+    if (!id) return;
+    invalidRequested.value = false;
+    if (selectedTraderIds.value.length) selectedTraderIds.value = [];
   });
   const unavailableTaskId = computed(() => {
     const id = linkedTaskId.value;
