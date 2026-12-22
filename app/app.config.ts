@@ -2,7 +2,7 @@ const uiConfig = {
   // ✅ Nuxt UI v4: Map semantic color names to palette names defined in @theme (tailwind.css)
   colors: {
     primary: 'primary', // brand tan
-    secondary: 'secondary', // brand dark
+    secondary: 'secondary', // neutral grey
     neutral: 'surface', // dark grays for neutral UI elements
     // Game mode colors - map to in-game color palettes
     pvp: 'pvp', // in-game PvP tan (#DBD5C1)

@@ -26,7 +26,7 @@
     const base = icon.value;
     return base.startsWith('mdi-') ? `i-${base}` : base;
   });
-  const iconColor = computed(() => stateVisual.value?.color ?? 'text-brand-200');
+  const iconColor = computed(() => stateVisual.value?.color ?? 'text-primary-200');
   const iconOpacity = computed(() => {
     if (props.isComplete && !props.isFailed) return 'opacity-[0.12]';
     if (props.isLocked) return 'opacity-20';

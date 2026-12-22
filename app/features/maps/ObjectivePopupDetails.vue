@@ -54,7 +54,7 @@
       </span>
       <span
         v-if="foundInRaid"
-        class="shrink-0 rounded bg-amber-500/20 px-1 py-0.5 text-[10px] font-bold text-amber-300"
+        class="bg-warning-500/20 text-warning-300 shrink-0 rounded px-1 py-0.5 text-[10px] font-bold"
         :title="translate('common.found_in_raid_required')"
       >
         {{ translate('common.fir') }}
@@ -64,7 +64,7 @@
       v-for="key in keyLabels"
       :key="key"
       data-testid="objective-key"
-      class="mt-1.5 flex items-start gap-1.5 text-xs text-amber-200"
+      class="text-warning-200 mt-1.5 flex items-start gap-1.5 text-xs"
     >
       <UIcon name="i-mdi-key-variant" class="mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true" />
       <span class="min-w-0">{{ translate('maps.tooltip.key', { key }) }}</span>

@@ -12,7 +12,7 @@
       type="button"
       :aria-label="triggerLabel"
       data-testid="app-bar-supporter"
-      class="font-ui border-supporter-500/48 bg-supporter-500/10 text-supporter-300 hover:border-supporter-500/75 hover:bg-supporter-500/16 focus-visible:outline-supporter-400 flex h-[34px] w-[34px] shrink-0 items-center justify-center gap-1.5 rounded-md border text-[13px] font-semibold whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 md:w-auto md:px-3"
+      class="font-ui border-supporter-500/48 bg-supporter-500/10 text-supporter-300 hover:border-supporter-500/75 hover:bg-supporter-500/16 focus-visible:outline-supporter-500 flex h-[34px] w-[34px] shrink-0 items-center justify-center gap-1.5 rounded-md border text-[13px] font-semibold whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 md:w-auto md:px-3"
     >
       <UIcon :name="icon" class="size-3.5 shrink-0" />
       <span class="hidden md:inline">{{ tierLabel || t('common.supporter') }}</span>
@@ -40,7 +40,7 @@
         <ul :class="tierLabel ? 'mt-4 space-y-3' : 'space-y-3'">
           <li v-for="perk in perks" :key="perk.title" class="flex items-start gap-3">
             <span
-              class="border-supporter-500/28 bg-supporter-500/8 text-supporter-500 flex size-7 shrink-0 items-center justify-center rounded-[6px] border"
+              class="border-supporter-500/28 bg-supporter-500/8 text-supporter-300 flex size-7 shrink-0 items-center justify-center rounded-[6px] border"
             >
               <UIcon :name="perk.icon" class="size-3.5" />
             </span>
@@ -65,11 +65,11 @@
         </div>
         <NuxtLink
           to="/supporter"
-          class="font-ui focus-visible:outline-supporter-400 mt-4 flex h-10 w-full items-center justify-center gap-1.5 rounded-md text-[13px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
+          class="font-ui focus-visible:outline-supporter-500 mt-4 flex h-10 w-full items-center justify-center gap-1.5 rounded-md text-[13px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
           :class="
             tierLabel
               ? 'border-supporter-500/35 bg-supporter-500/12 text-supporter-300 hover:bg-supporter-500/20 border'
-              : 'bg-supporter-600 text-supporter-ink hover:bg-supporter-400'
+              : 'bg-supporter-500 text-supporter-ink hover:brightness-110'
           "
           @click="openSupporterPage"
         >

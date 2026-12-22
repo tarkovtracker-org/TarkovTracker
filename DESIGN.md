@@ -12,7 +12,7 @@ colors:
   text-muted: '#9da2aa'
   primary: '#9a8866'
   primary-strong: '#a99366'
-  secondary: '#1e7777'
+  secondary: '#525252'
   success: '#009365'
   warning: '#bc9200'
   error: '#b13346'
@@ -131,10 +131,11 @@ perceptually tuned production colors. Modern browsers use the OKLCH values, whic
 uniformity across hues (equal chroma steps look equal) and more natural desaturation at low
 lightness. The front matter hex values represent the rendered OKLCH output, not the HSL fallbacks.
 
-Primary actions use the golden-tan `primary` palette. Secondary accents use `secondary`.
+Primary actions use the golden-tan `primary` palette. `secondary` is a neutral grey for
+low-emphasis controls; it is not an accent hue.
 Surfaces follow the `surface` ladder: page canvas at `surface-950`, shell chrome at `surface-900`,
 content panels at `surface-850` or `surface-900`, raised controls at `surface-800`, hover states at
-`surface-700`, and dividers at `surface-600`.
+`surface-700`. Dividers and borders use `border-line`.
 
 Surface token mapping:
 
@@ -144,10 +145,22 @@ Surface token mapping:
   panels
 - `raised` -> `surface-800`
 - hover states -> `surface-700`
-- dividers -> `surface-600`
+- dividers -> `border-line`
 
 State colors are semantic: `success`, `warning`, `error`, and `info`. Game-mode colors should use
 `pvp` and `pve`, not ad hoc tan or blue classes.
+
+### Naming colors
+
+A color name says what the color is for, not what it looks like. Two names may share a value when
+their meanings differ, so either one can change without affecting the other.
+
+- `link` is for text links; it shares its value with `info`.
+- `completed` is task completion state; it shares its values with `success`.
+- `lightkeeper` and `kappa` are game concepts. Use their own tokens, never `warning` or a generic
+  hue, even where the values look close.
+- `supporter` is for supporter recognition: `300` for text, `500` for fills and outlines.
+- `warning` covers cautions such as found-in-raid and required keys. Do not reach for raw `amber-*`.
 
 Focus rings and outlines use solid `primary-400`, which the light theme remaps to a deep tan;
 `primary-500` does not reach 3:1 on light surfaces.
@@ -225,8 +238,8 @@ confirm, accept, continue, or primary submit actions on the **right**.
 
 ## Do's and Don'ts
 
-Do keep UI changes consistent with the current dark surface ladder, tan primary action color, sparing teal
-`secondary` accents, and compact app ergonomics.
+Do keep UI changes consistent with the current dark surface ladder, tan primary action color, neutral grey
+`secondary` controls, and compact app ergonomics.
 
 Do run `pnpm run design:lint` after editing this file and `pnpm run format:check` before leaving
 code (the pre-commit hook already formats staged files; use `pnpm run format` only if bypassing hooks).

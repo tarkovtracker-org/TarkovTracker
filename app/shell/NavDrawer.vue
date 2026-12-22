@@ -60,7 +60,7 @@
       <template v-else>
         <DrawerLevel :is-collapsed="true" />
       </template>
-      <div class="bg-divider mx-3 my-2 h-px shrink-0" aria-hidden="true" />
+      <div class="mx-3 my-2 h-px shrink-0 bg-(--border-default)" aria-hidden="true" />
       <DrawerLinks :is-collapsed="isCollapsed" />
     </div>
   </nav>

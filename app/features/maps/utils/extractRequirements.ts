@@ -230,7 +230,7 @@ export function describeExtractSource(
     detail: detail.join(' '),
   };
 }
-const POPUP_ICON_CLASS = 'mt-px size-4 shrink-0 text-amber-300 light:text-amber-700';
+const POPUP_ICON_CLASS = 'mt-px size-4 shrink-0 text-warning-300';
 /** Leaflet styles `p` inside popups with large margins, so popup text uses plain blocks. */
 function textBlock(className: string, content: string): HTMLDivElement {
   const element = document.createElement('div');
@@ -283,7 +283,7 @@ function overflowCount(hidden: number): HTMLElement[] {
 function requirementIcons(tags: ExtractRequirementTag[]): HTMLElement {
   const strip = document.createElement('span');
   strip.className =
-    'map-extract-requirements inline-flex h-4.5 shrink-0 items-center gap-0.5 rounded-full bg-black/85 px-1 text-amber-300 shadow-[0_1px_3px_rgba(0,0,0,0.7)] ring-1 ring-white/25';
+    'map-extract-requirements inline-flex h-4.5 shrink-0 items-center gap-0.5 rounded-full bg-black/85 px-1 text-warning-500 shadow-[0_1px_3px_rgba(0,0,0,0.7)] ring-1 ring-white/25';
   strip.dataset.tags = tags.map((tag) => tag.key).join(' ');
   strip.title = tags.map((tag) => tag.label).join(', ');
   const icons = tags
