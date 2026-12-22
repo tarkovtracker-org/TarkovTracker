@@ -434,6 +434,7 @@ const defaultGlobalStubs = {
   },
   TaskLoadingState: true,
   KappaPathView: { template: '<div data-testid="kappa-path" />' },
+  LightkeeperPathView: { template: '<div data-testid="lightkeeper-path" />' },
   Teleport: true,
   Transition: false,
   UAlert: {
@@ -823,23 +824,28 @@ describe('tasks page', () => {
     });
     expect(preferencesStoreMock.getTaskSecondaryView).toBe('available');
   });
-  it('opens a shareable Kappa graph path without the trader toolbar', async () => {
-    expect(preferencesStoreMock.getTaskPrimaryView).toBe('all');
-    await mountPage('/tasks/graph?goal=kappa&q=food');
-    await vi.waitFor(() => expect(wrapper.find('[data-testid="kappa-path"]').exists()).toBe(true));
-    expect(wrapper.get('[data-testid="task-filter"]').attributes('style')).toContain(
-      'display: none'
-    );
-    expect(wrapper.get('nav[aria-label="page.tasks.graph.scope_label"]').text()).toContain(
-      'page.tasks.graph.kappa_path'
-    );
-    expect(wrapper.find('[data-testid="task-graph-narrow"]').exists()).toBe(false);
-  });
+  it.each(['kappa', 'lightkeeper'])(
+    'opens a shareable %s graph path without the trader toolbar',
+    async (goal) => {
+      expect(preferencesStoreMock.getTaskPrimaryView).toBe('all');
+      await mountPage(`/tasks/graph?goal=${goal}&q=food`);
+      await vi.waitFor(() =>
+        expect(wrapper.find(`[data-testid="${goal}-path"]`).exists()).toBe(true)
+      );
+      expect(wrapper.get('[data-testid="task-filter"]').attributes('style')).toContain(
+        'display: none'
+      );
+      expect(wrapper.get('nav[aria-label="page.tasks.graph.scope_label"]').text()).toContain(
+        `page.tasks.graph.${goal}_path`
+      );
+      expect(wrapper.find('[data-testid="task-graph-narrow"]').exists()).toBe(false);
+    }
+  );
   it('keeps graph search but clears a previous task focus when switching scopes', async () => {
     await mountPage('/tasks/graph?q=food&task=old&focus=map&highlightObjective=old-objective');
     const nav = () => wrapper.find('nav[aria-label="page.tasks.graph.scope_label"]');
     await vi.waitFor(() => expect(nav().exists()).toBe(true));
-    const button = nav().get('button:last-child');
+    const button = nav().get('button:nth-child(2)');
     expect(button.text()).toBe('page.tasks.graph.kappa_path');
     expect(JSON.parse(button.attributes('data-destination')!)).toEqual({
       path: '/tasks/graph',

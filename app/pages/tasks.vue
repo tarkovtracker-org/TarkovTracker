@@ -33,7 +33,7 @@
           />
           <TaskGraphScope
             v-if="showGraphView"
-            :kappa="showKappaPath"
+            :goal="graphGoal"
             :allowed-task-ids="graphVisibleTaskIds"
           />
           <template v-else>
@@ -307,9 +307,12 @@
   });
   const { lgAndUp } = useSharedBreakpoints();
   // Below lg the Graph route explains its width requirement, and the toolbar has nothing to act on.
-  const showKappaPath = computed(() => getQueryString(route.query.goal) === 'kappa');
+  const graphGoal = computed(() => {
+    const goal = getQueryString(route.query.goal);
+    return goal === 'kappa' || goal === 'lightkeeper' ? goal : 'trader';
+  });
   const hideTaskToolbar = computed(
-    () => showGraphView.value && (!lgAndUp.value || showKappaPath.value)
+    () => showGraphView.value && (!lgAndUp.value || graphGoal.value !== 'trader')
   );
   const showStorylineProgress = computed(
     () => getTaskPrimaryView.value !== 'maps' && !isSearchActive.value

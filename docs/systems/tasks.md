@@ -70,7 +70,13 @@ Kappa catalog tags, organizes tasks by their in-game trader sections, and links 
 details. Task-count gates show their source thresholds. Tracked progress requires a counter
 definition; when pool metadata exists, it must be verified and have complete coverage. The group
 label is not a loyalty requirement, and the task totals aren't a minimum required for earning
-loyalty. Below `sm` the tabs hide their primary icons; Graph keeps its monitor hint and
+loyalty. The Lightkeeper path (`/tasks/graph?goal=lightkeeper`) also works at any width.
+It shows the configured Getting Acquainted route separately from any additional reward routes,
+using only completion prerequisites and personal availability blockers. The three mode catalogs
+reviewed for #1658 have eight To the Light prerequisites, starting with Trust but Verify (six
+loyalty level 3 gates and a dialogue), but no Lightkeeper unlock reward. Tags, side branches and
+completion totals do not establish access. Missing or alternate prerequisites remain unverified.
+Below `sm` the tabs hide their primary icons; Graph keeps its monitor hint and
 screen-reader note below `lg`. Labels can wrap within a tab. The sidebar highlights
 Tasks on List, By trader and Graph, Traders on the trader hub, and Maps for `/tasks/maps`
 (`DrawerLinks.vue` and `navigation.ts`).
