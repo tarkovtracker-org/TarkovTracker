@@ -159,6 +159,23 @@ describe('Lightkeeper evidence', () => {
     expect(paths.map((path) => path.reward)).toEqual([false, true]);
     expect(paths.every((path) => path.incomplete)).toBe(true);
   });
+  it('marks unsupported non-task gates incomplete even when all task dependencies are known', () => {
+    const unknownGates: Task[] = [
+      { id: goal, otherRequirements: [{ type: 'unknown', upstreamType: 'unsupported' }] },
+      {
+        id: goal,
+        normalizedTraderRequirements: [
+          { id: 'unknown-trader', requirementType: 'unknown', reason: 'type' },
+        ],
+      },
+    ];
+    for (const task of unknownGates) {
+      expect(buildLightkeeperPaths([task], 'pvp', base)[0]).toMatchObject({
+        tasks: [task],
+        incomplete: true,
+      });
+    }
+  });
   it('marks missing, disabled, ineligible, cyclic and malformed gates unknown', () => {
     const eligibility = {
       ...base,

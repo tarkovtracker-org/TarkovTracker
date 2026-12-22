@@ -3,9 +3,16 @@ import {
   hasNonStrictPrerequisites,
 } from '@/features/tasks/pathPrerequisites';
 import { resolveTraderUnlockTaskIds, type GameMode } from '@/utils/constants';
+import {
+  getTaskTraderRequirements,
+  hasUnsupportedOtherRequirement,
+} from '@/utils/tasks/requirements';
 import { isTaskRelevant, type TaskRelevanceOptions } from '@/utils/taskStatus';
 import { rewardTraderUnlockTasks } from '@/utils/traderUnlockRewards';
 import type { Task } from '@/types/tarkov';
+const hasUnknownNonTaskGate = (task: Task): boolean =>
+  hasUnsupportedOtherRequirement(task) ||
+  getTaskTraderRequirements(task).some((requirement) => requirement.requirementType === 'unknown');
 /** Each configured or reward unlock is an alternative, never part of a combined checklist. */
 export function buildLightkeeperPaths(
   tasks: Task[],
@@ -40,7 +47,10 @@ export function buildLightkeeperPaths(
     visit(goal);
     const route = [...ordered.values()];
     const hasGaps = route.some(
-      (task) => hasNonStrictPrerequisites(task) || Boolean(task.requirementDiagnostics?.length)
+      (task) =>
+        hasNonStrictPrerequisites(task) ||
+        Boolean(task.requirementDiagnostics?.length) ||
+        hasUnknownNonTaskGate(task)
     );
     return {
       goal,
