@@ -1,2 +1,5 @@
 # Synthetic numeric Discord ID in the original regression fixture; not a credential.
 e6cc19ba2825e9d22c7e2dde38569efd509fe715:app/features/settings/__tests__/DiscordLinkCard.test.ts:discord-client-id:149
+
+# Public EFT quest ID in a Lightkeeper catalog-matching test; not a credential.
+03d6f934c801353e11840ee80bea2ad92fac365b:app/features/tasks/__tests__/lightkeeperPathModel.test.ts:generic-api-key:26
