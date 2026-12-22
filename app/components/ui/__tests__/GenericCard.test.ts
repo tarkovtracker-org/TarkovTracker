@@ -87,6 +87,14 @@ describe('GenericCard', () => {
     );
     expect(tile('unknown' as CardProps['highlightColor'])).toEqual(expect.arrayContaining(primary));
   });
+  it('keeps the media tile beside the wrapping row so it reaches the divider', () => {
+    const wrapper = mountCard({ icon: 'mdi-home', title: 'Title', subtitle: 'Long subtitle' });
+    const tile = wrapper.find(MEDIA).element;
+    const row = tile.nextElementSibling!;
+    expect(row.classList).toContain('flex-wrap');
+    expect(row.textContent).toContain('Long subtitle');
+    expect(tile.parentElement!.classList).not.toContain('flex-wrap');
+  });
   it('prefers the avatar image over the icon and uses the title as alt text', () => {
     const wrapper = mountCard({
       avatar: '/avatar.webp',

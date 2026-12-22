@@ -10,30 +10,25 @@
           <!-- Slot for custom header content -->
           <slot name="header">
             <!-- Default header with icon and title -->
-            <div
-              v-if="hasDefaultHeader"
-              class="flex flex-wrap items-center justify-between gap-y-2 text-xl"
-              :class="headerClasses"
-            >
-              <!-- Left side content (icon and title) -->
-              <div class="flex min-w-0 items-center gap-3 self-stretch">
-                <!-- Icon or Image -->
-                <span
-                  v-if="hasHeaderMedia"
-                  :class="tileClasses"
-                  class="border-surface-700 relative -mb-px flex min-h-10 shrink-0 items-center self-stretch rounded-tl-[7px] rounded-br-[7px] border-r border-b px-3 py-1"
-                >
-                  <NuxtImg
-                    v-if="props.avatar"
-                    :src="props.avatar"
-                    :alt="avatarAlt"
-                    :width="avatarHeight"
-                    :height="avatarHeight"
-                    class="block pt-0"
-                    :class="avatarClass"
-                  />
-                  <UIcon v-else :name="iconName" :class="iconColorClass" class="h-6 w-6" />
-                </span>
+            <div v-if="hasDefaultHeader" class="flex gap-3 text-xl" :class="headerClasses">
+              <!-- Icon or image: outside the wrapping row so it always reaches the divider -->
+              <span
+                v-if="hasHeaderMedia"
+                :class="tileClasses"
+                class="border-surface-700 relative -mb-px flex min-h-10 shrink-0 items-center rounded-tl-[7px] rounded-br-[7px] border-r border-b px-3 py-1"
+              >
+                <NuxtImg
+                  v-if="props.avatar"
+                  :src="props.avatar"
+                  :alt="avatarAlt"
+                  :width="avatarHeight"
+                  :height="avatarHeight"
+                  class="block pt-0"
+                  :class="avatarClass"
+                />
+                <UIcon v-else :name="iconName" :class="iconColorClass" class="h-6 w-6" />
+              </span>
+              <div class="flex min-w-0 grow flex-wrap items-center justify-between gap-y-2">
                 <!-- Title -->
                 <span
                   v-if="props.title"
@@ -42,17 +37,17 @@
                 >
                   {{ props.title }}
                 </span>
-              </div>
-              <!-- Right side content -->
-              <div
-                v-if="showTitleRight()"
-                class="flex max-w-full flex-wrap items-center gap-2 px-4 py-1 text-right"
-              >
-                <slot name="title-right">
-                  <span v-if="props.subtitle" class="text-surface-300 text-xs">
-                    {{ props.subtitle }}
-                  </span>
-                </slot>
+                <!-- Right side content -->
+                <div
+                  v-if="showTitleRight()"
+                  class="flex max-w-full flex-wrap items-center gap-2 px-4 py-1 text-right"
+                >
+                  <slot name="title-right">
+                    <span v-if="props.subtitle" class="text-surface-300 text-xs">
+                      {{ props.subtitle }}
+                    </span>
+                  </slot>
+                </div>
               </div>
             </div>
           </slot>
