@@ -23,7 +23,8 @@
     "scripts/signed-in/playwright.config.mjs",
     "scripts/signed-in/*.signed-in.mjs",
     "app/server/plugins/**/*.ts",
-    "scripts/checks/precomputed-response-worker.ts"
+    "scripts/checks/precomputed-response-worker.ts",
+    "experiments/postgres-pages-quota/real-postgrest.mjs"
   ],
   "ignoreDependencies": [
     "@nuxt/image",
