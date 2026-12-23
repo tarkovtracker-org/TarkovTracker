@@ -236,6 +236,13 @@ builds. This is a Vite build-time variable, not Nuxt runtime configuration.
 | `NUXT_SHARED_PROFILE_CACHE_TTL_MS`              | Shared-profile shared-cache TTL in milliseconds                 | No         |
 | `NUXT_TURNSTILE_SECRET_KEY`                     | Server-side Turnstile secret for profile imports                | No²        |
 
+Contributor attribution for the official repository is refreshed from public GitHub data at build
+time and bundled in the server's public contributor response; the Credits page and footer use the
+same endpoint. When GitHub is unavailable or pagination is incomplete, the build uses the
+checked-in last-known public snapshot in `scripts/nuxt/data/contributors.json` (refresh it from a
+verified complete contributor list if the fallback becomes stale). Runtime exclusion settings
+still apply; custom repository overrides retain live GitHub fetching.
+
 The Siteverify relay and `/api/tarkov-dev/account-names` stay public when
 `API_PUBLIC_ROUTES` is overridden. Both routes enforce their own rate limits.
 

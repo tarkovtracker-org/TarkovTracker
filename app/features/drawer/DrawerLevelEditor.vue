@@ -102,7 +102,7 @@
   /** Level badge, click-to-edit level, and stepper for the expanded sidebar profile card. */
   const { t } = useI18n({ useScope: 'global' });
   const STEPPER_BUTTON_CLASS =
-    'flex size-7 items-center justify-center rounded-sm border border-divider/60 bg-surface-800 text-surface-300 transition-colors hover:bg-surface-700 hover:text-surface-50 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-surface-800 disabled:hover:text-surface-300';
+    'flex size-7 items-center justify-center rounded-sm border border-line bg-surface-800 text-surface-300 transition-colors hover:bg-surface-700 hover:text-surface-50 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-surface-800 disabled:hover:text-surface-300';
   const editing = ref<boolean>(false);
   // A mode switch or hydration while editing discards the draft instead of saving it elsewhere.
   const { applyDraft, draft, errorMessage, maxLevel, minLevel, resetDraft, savedLevel, stepLevel } =

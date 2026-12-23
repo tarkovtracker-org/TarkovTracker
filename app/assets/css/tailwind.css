@@ -59,48 +59,22 @@ html.no-smooth-scroll {
   --color-primary-800: hsl(32 42% 24%);
   --color-primary-900: hsl(30 35% 16%);
   --color-primary-950: hsl(28 30% 10%);
-  /* Secondary (muted cyan/teal - general UI accent) */
-  --color-secondary-50: hsl(185 50% 96%);
-  --color-secondary-100: hsl(185 50% 90%);
-  --color-secondary-200: hsl(185 50% 78%);
-  --color-secondary-300: hsl(185 50% 65%);
-  --color-secondary-400: hsl(185 50% 50%);
-  --color-secondary-500: hsl(185 50% 40%);
-  --color-secondary-600: hsl(185 50% 34%);
-  --color-secondary-700: hsl(185 50% 28%);
-  --color-secondary-800: hsl(185 50% 22%);
-  --color-secondary-900: hsl(185 50% 16%);
-  --color-secondary-950: hsl(185 50% 10%);
-  /* Brand aliases — keep a single source of truth (primary) */
-  --color-brand-50: var(--color-primary-50);
-  --color-brand-100: var(--color-primary-100);
-  --color-brand-200: var(--color-primary-200);
-  --color-brand-300: var(--color-primary-300);
-  --color-brand-400: var(--color-primary-400);
-  --color-brand-500: var(--color-primary-500);
-  --color-brand-600: var(--color-primary-600);
-  --color-brand-700: var(--color-primary-700);
-  --color-brand-800: var(--color-primary-800);
-  --color-brand-900: var(--color-primary-900);
-  --color-brand-950: var(--color-primary-950);
-  /* Supporter tactical gold accent */
+  /* Secondary (neutral grey for supporting actions; matches the surface ladder) */
+  --color-secondary-50: hsl(0 0% 98%);
+  --color-secondary-100: hsl(0 0% 96%);
+  --color-secondary-200: hsl(0 0% 90%);
+  --color-secondary-300: hsl(0 0% 83%);
+  --color-secondary-400: hsl(0 0% 64%);
+  --color-secondary-500: hsl(0 0% 45%);
+  --color-secondary-600: hsl(0 0% 32%);
+  --color-secondary-700: hsl(0 0% 25%);
+  --color-secondary-800: hsl(0 0% 15%);
+  --color-secondary-900: hsl(0 0% 9%);
+  --color-secondary-950: hsl(0 0% 4%);
+  /* Supporter gold: 300 for text, 500 for fills and outlines */
   --color-supporter-300: #efc46c;
-  --color-supporter-400: #ecc16b;
   --color-supporter-500: #e5b356;
-  --color-supporter-600: #e2b355;
   --color-supporter-ink: #141416;
-  /* Accent — deep forest/teal drawn from legacy UI */
-  --color-accent-50: hsl(180 14% 94%);
-  --color-accent-100: hsl(180 14% 86%);
-  --color-accent-200: hsl(184 16% 72%);
-  --color-accent-300: hsl(186 18% 58%);
-  --color-accent-400: hsl(187 22% 44%);
-  --color-accent-500: hsl(189 28% 32%);
-  --color-accent-600: hsl(189 30% 26%);
-  --color-accent-700: hsl(190 32% 20%);
-  --color-accent-800: hsl(190 34% 15%);
-  --color-accent-900: hsl(192 38% 11%);
-  --color-accent-950: hsl(192 42% 8%);
   /* Surface ladder: Tailwind Neutral (pure gray, no tint) */
   /* bg(950) → chrome(900) → content(850) → raised(800) → state(700) */
   --color-surface-50: hsl(0 0% 98%);
@@ -159,13 +133,9 @@ html.no-smooth-scroll {
   --color-success-800: hsl(158 64% 22%);
   --color-success-900: hsl(158 60% 15%);
   --color-success-950: hsl(158 55% 9%);
-  /* Completed state (muted olive-green, military/tactical feel) */
-  /* Low saturation, yellow-gray bias, near-background luminance */
-  --color-completed-400: hsl(95 18% 42%);
-  --color-completed-600: hsl(95 15% 28%);
-  --color-completed-800: hsl(95 12% 18%);
-  --color-completed-900: hsl(95 10% 12%);
-  --color-completed-950: hsl(95 8% 8%);
+  /* Completed state: its own name, same value as success */
+  --color-completed-400: var(--color-success-400);
+  --color-completed-600: var(--color-success-600);
   /* Locked (orange): the task lock watermark accent, extended into a full ladder
      so status badges, tabs, graph nodes, and hideout cards share one Locked color */
   --color-locked-50: hsl(20 100% 96%);
@@ -243,36 +213,15 @@ html.no-smooth-scroll {
   --color-lightkeeper-900: hsl(45 90% 16%);
   --color-lightkeeper-950: hsl(45 90% 10%);
   /* Rarity colors for loot game */
-  --color-rarity-common-100: hsl(0 0% 90%);
-  --color-rarity-common-200: hsl(0 0% 82%);
-  --color-rarity-common-400: hsl(0 0% 62%);
-  --color-rarity-uncommon-100: hsl(208 60% 88%);
-  --color-rarity-uncommon-400: hsl(208 60% 60%);
-  --color-rarity-rare-100: hsl(270 65% 88%);
-  --color-rarity-rare-400: hsl(270 65% 60%);
-  --color-rarity-epic-100: hsl(270 65% 88%);
-  --color-rarity-epic-400: hsl(270 65% 60%);
-  --color-rarity-legendary-100: hsl(45 70% 88%);
-  --color-rarity-legendary-400: hsl(45 70% 56%);
   --color-rarity-violet: hsl(271 12% 16%);
   --color-rarity-grey: hsl(0 0% 17%);
   --color-rarity-yellow: hsl(44 17% 26%);
   --color-rarity-orange: hsl(28 36% 22%);
-  --color-rarity-orange-400: hsl(28 65% 55%);
   --color-rarity-green: hsl(120 10% 14%);
-  --color-rarity-green-400: hsl(120 35% 50%);
   --color-rarity-red: hsl(0 25% 18%);
-  --color-rarity-red-400: hsl(0 55% 50%);
   --color-rarity-black: hsl(0 0% 7%);
-  --color-rarity-black-400: hsl(0 0% 35%);
   --color-rarity-blue: hsl(195 20% 13%);
   --color-rarity-default: hsl(0 0% 13%);
-  /* Extract marker colors */
-  --color-extract-pmc: hsl(0 75% 55%);
-  --color-extract-scav: var(--color-info-400);
-  --color-extract-shared-primary: var(--color-info-400);
-  --color-extract-shared-secondary: var(--color-secondary-400);
-  --color-extract-shared-coop: var(--color-secondary-600);
   /* Twitch brand color */
   --color-twitch: hsl(264 100% 64%);
   --color-twitch-hover: hsl(264 100% 70%);
@@ -286,34 +235,14 @@ html.no-smooth-scroll {
   --color-switch-on: var(--color-success-500);
   --color-switch-off: color-mix(in srgb, var(--color-error-400) 80%, var(--color-surface-500));
   --color-switch-disabled: var(--color-surface-500);
-  --color-complete: var(--color-success-700);
-  --color-failed: var(--color-error-300);
-  --color-tasklink: var(--color-info-500);
-  --color-link: hsl(208 93% 54%);
-  --color-link-hover: hsl(208 93% 65%);
-  --color-enough: var(--color-info-900);
-  --color-questlink: var(--color-surface-50);
-  --color-objectiveahead: var(--color-success-900);
-  --color-objectivecomplete: var(--color-success-800);
-  --color-objectiveuncomplete: var(--color-error-900);
-  --color-objectiveenough: var(--color-info-800);
-  --color-chartbase: var(--color-surface-50);
-  --color-sitebackground: var(--color-surface-950);
-  --color-contentbackground: var(--color-surface-900);
-  --color-border: var(--color-surface-600);
+  --color-link: var(--color-info-400);
+  --color-link-hover: var(--color-info-300);
   --color-checker-dark: hsl(240 27% 14%);
   --color-checker-bg: hsl(240 27% 10%);
-  /* Surface ladder: bg(950) → panel(900) → card(800) → hover(700) → border(600) */
-  --color-bg: var(--color-surface-950);
-  --color-panel: var(--color-surface-900);
-  --color-raised: var(--color-surface-800);
-  --color-hover: var(--color-surface-700);
-  --color-divider: var(--color-surface-600);
-  /* Text hierarchy: primary (90%) → secondary (74%) → tertiary (64%) → disabled (44%) */
+  /* Text hierarchy: primary (90%) → secondary (74%) → tertiary (64%) */
   --color-text: hsl(0 0% 90%);
   --color-text-secondary: hsl(216 8% 74%);
   --color-text-muted: hsl(216 7% 64%);
-  --color-text-disabled: hsl(215 6% 44%);
 }
 /* Modern override: use OKLCH where supported for better perceptual consistency */
 @supports (color: oklch(0 0 0)) {
@@ -329,28 +258,17 @@ html.no-smooth-scroll {
     --color-primary-800: oklch(0.395258 0.025655 78.78);
     --color-primary-900: oklch(0.291603 0.010623 73.5);
     --color-primary-950: oklch(0.209826 0.008289 84.59);
-    --color-secondary-50: oklch(0.96 0.02 195);
-    --color-secondary-100: oklch(0.91 0.04 195);
-    --color-secondary-200: oklch(0.82 0.06 195);
-    --color-secondary-300: oklch(0.72 0.08 195);
-    --color-secondary-400: oklch(0.6 0.09 195);
-    --color-secondary-500: oklch(0.52 0.08 195);
-    --color-secondary-600: oklch(0.46 0.07 195);
-    --color-secondary-700: oklch(0.4 0.06 195);
-    --color-secondary-800: oklch(0.34 0.05 195);
-    --color-secondary-900: oklch(0.28 0.04 195);
-    --color-secondary-950: oklch(0.22 0.03 195);
-    --color-brand-50: var(--color-primary-50);
-    --color-brand-100: var(--color-primary-100);
-    --color-brand-200: var(--color-primary-200);
-    --color-brand-300: var(--color-primary-300);
-    --color-brand-400: var(--color-primary-400);
-    --color-brand-500: var(--color-primary-500);
-    --color-brand-600: var(--color-primary-600);
-    --color-brand-700: var(--color-primary-700);
-    --color-brand-800: var(--color-primary-800);
-    --color-brand-900: var(--color-primary-900);
-    --color-brand-950: var(--color-primary-950);
+    --color-secondary-50: oklch(0.985 0 0);
+    --color-secondary-100: oklch(0.97 0 0);
+    --color-secondary-200: oklch(0.92 0 0);
+    --color-secondary-300: oklch(0.87 0 0);
+    --color-secondary-400: oklch(0.71 0 0);
+    --color-secondary-500: oklch(0.55 0 0);
+    --color-secondary-600: oklch(0.44 0 0);
+    --color-secondary-700: oklch(0.37 0 0);
+    --color-secondary-800: oklch(0.27 0 0);
+    --color-secondary-900: oklch(0.2 0 0);
+    --color-secondary-950: oklch(0.14 0 0);
     /* Accent: fall back to HSL values when OKLCH is unsupported; no override needed */
     /* Surface ladder (OKLCH) - proper elevation steps */
     --color-surface-50: oklch(0.985 0 0);
@@ -398,11 +316,8 @@ html.no-smooth-scroll {
     --color-success-800: oklch(0.38 0.09 165);
     --color-success-900: oklch(0.3 0.07 165);
     --color-success-950: oklch(0.22 0.05 165);
-    --color-completed-400: oklch(0.52 0.04 130);
-    --color-completed-600: oklch(0.38 0.03 130);
-    --color-completed-800: oklch(0.28 0.02 130);
-    --color-completed-900: oklch(0.22 0.015 130);
-    --color-completed-950: oklch(0.18 0.01 130);
+    --color-completed-400: var(--color-success-400);
+    --color-completed-600: var(--color-success-600);
     --color-warning-50: oklch(0.98 0.04 90);
     --color-warning-100: oklch(0.94 0.06 90);
     --color-warning-200: oklch(0.88 0.1 90);
@@ -997,7 +912,6 @@ summary {
   --color-text: var(--color-surface-50);
   --color-text-secondary: var(--color-surface-200);
   --color-text-muted: var(--color-surface-400);
-  --color-text-disabled: hsl(30 8% 56%);
   /* State overlays + borders become warm dark alphas */
   --state-hover: rgba(49, 37, 24, 0.05);
   --state-pressed: rgba(49, 37, 24, 0.09);
@@ -1007,10 +921,6 @@ summary {
   --border-strong: rgba(49, 37, 24, 0.22);
   --color-switch-off: color-mix(in srgb, var(--color-error-500) 80%, var(--color-surface-500));
   /* Links and status colors tuned for light backgrounds */
-  --color-link: hsl(208 80% 36%);
-  --color-link-hover: hsl(208 85% 30%);
-  --color-tasklink: var(--color-info-700);
-  --color-failed: var(--color-error-600);
   /* Transparent-image checkerboard */
   --color-checker-dark: hsl(36 10% 76%);
   --color-checker-bg: hsl(40 16% 86%);
@@ -1038,9 +948,6 @@ summary {
   --color-primary-200: var(--color-primary-950);
   --color-primary-300: var(--color-primary-900);
   --color-primary-400: var(--color-primary-800);
-  --color-accent-200: var(--color-accent-950);
-  --color-accent-300: var(--color-accent-900);
-  --color-accent-400: var(--color-accent-800);
   --color-secondary-200: var(--color-secondary-950);
   --color-secondary-300: var(--color-secondary-900);
   --color-secondary-400: var(--color-secondary-800);
@@ -1072,10 +979,8 @@ summary {
   --color-pve-300: var(--color-pve-900);
   --color-pve-400: var(--color-pve-900);
   --color-supporter-300: var(--color-primary-800);
-  --color-supporter-500: var(--color-primary-700);
   /* Bare Nuxt UI accent aliases back `text-primary`, `bg-primary/10`, `ring-primary`, ... */
   --ui-primary: var(--color-primary-800);
-  --ui-accent: var(--color-accent-800);
   --ui-secondary: var(--color-secondary-800);
   --ui-success: var(--color-success-800);
   --ui-warning: var(--color-warning-800);

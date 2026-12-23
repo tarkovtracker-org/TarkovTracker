@@ -27,7 +27,7 @@
     <p
       v-for="hint in hints"
       :key="hint"
-      class="light:text-warning-900 flex items-start gap-1 text-[11px] text-amber-400/80"
+      class="light:text-warning-900 text-warning-400/80 flex items-start gap-1 text-[11px]"
     >
       <UIcon name="i-mdi-information-outline" aria-hidden="true" class="mt-0.5 h-3 w-3 shrink-0" />
       <span>{{ hint }}</span>

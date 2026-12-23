@@ -85,8 +85,6 @@
   <div v-if="isLoggedIn" :class="rootClass">
     <GenericCard
       icon="mdi-account-circle"
-      icon-color="info"
-      highlight-color="info"
       :title="$t('settings.account_data.title')"
       title-classes="text-lg font-semibold"
     >

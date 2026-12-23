@@ -2,8 +2,6 @@
   <div id="skills" class="scroll-mt-32 lg:scroll-mt-24">
     <GenericCard
       icon="mdi-brain"
-      icon-color="info"
-      highlight-color="info"
       :fill-height="false"
       :title="$t('settings.skills.title')"
       title-classes="text-lg font-semibold"

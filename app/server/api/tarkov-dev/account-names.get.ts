@@ -17,6 +17,7 @@ import {
   type SharedCacheHandle,
 } from '@/server/utils/sharedEdgeStore';
 import { logSharedStoreFailure } from '@/server/utils/sharedStoreFailureLogger';
+import { toPositiveInteger } from '@/server/utils/tarkovAccessConfig';
 import { TARKOVTRACKER_USER_AGENT } from '@/server/utils/userAgent';
 import { GAME_MODES, type GameMode } from '@/utils/constants';
 import { buildTarkovDevProfileSource } from '@/utils/tarkovDevProfileSource';
@@ -109,9 +110,11 @@ async function lookupNickname(
   }
   return { nickname: null, transient };
 }
-async function resolveName(handle: SharedCacheHandle, accountId: string) {
+async function cachedName(handle: SharedCacheHandle, accountId: string) {
   const cached = await readSharedCache<unknown>(handle, CACHE_PREFIX, accountId, logStoreFailure);
-  if (isCachedName(cached)) return { nickname: cached.nickname, transient: false };
+  return isCachedName(cached) ? { nickname: cached.nickname, transient: false } : null;
+}
+async function resolveName(handle: SharedCacheHandle, accountId: string) {
   const { nickname, transient } = await lookupNickname(accountId);
   if (!transient || nickname) {
     await writeSharedCache(
@@ -136,7 +139,11 @@ export default defineEventHandler(async (event) => {
   }
   const config = useRuntimeConfig(event) as ReturnType<typeof useRuntimeConfig> &
     ApiProtectionConfig;
-  const handle = createSharedCacheHandle(config.public?.appUrl, getRateLimiterBinding(event));
+  const handle = createSharedCacheHandle(
+    config.public?.appUrl,
+    getRateLimiterBinding(event),
+    event
+  );
   const clientIdentifier = getProxyAwareClientIdentifier(
     event,
     Boolean(config.apiProtection?.trustProxy)
@@ -146,22 +153,25 @@ export default defineEventHandler(async (event) => {
     handle,
     RATE_PREFIX,
     rateKey,
-    RATE_LIMIT_PER_MINUTE,
+    toPositiveInteger(config.tarkovDevAccountNamesRateLimitPerMinute, RATE_LIMIT_PER_MINUTE),
     MINUTE_MS,
     logStoreFailure
   );
   if (!minute.allowed) throw createRateLimitError(event, minute.resetAt, MINUTE_MS);
-  const hour = await consumeSharedRateLimitWithReset(
-    handle,
-    HOURLY_RATE_PREFIX,
-    rateKey,
-    RATE_LIMIT_PER_HOUR,
-    HOUR_MS,
-    logStoreFailure
-  );
-  if (!hour.allowed) throw createRateLimitError(event, hour.resetAt, HOUR_MS);
+  const cached = await Promise.all(ids.map((id) => cachedName(handle, id)));
+  if (cached.includes(null)) {
+    const hour = await consumeSharedRateLimitWithReset(
+      handle,
+      HOURLY_RATE_PREFIX,
+      rateKey,
+      RATE_LIMIT_PER_HOUR,
+      HOUR_MS,
+      logStoreFailure
+    );
+    if (!hour.allowed) throw createRateLimitError(event, hour.resetAt, HOUR_MS);
+  }
   const results = await Promise.all(
-    ids.map(async (id) => [id, await resolveName(handle, id)] as const)
+    ids.map(async (id, index) => [id, cached[index] ?? (await resolveName(handle, id))] as const)
   );
   if (!results.some(([, result]) => result.transient))
     setResponseHeader(event, 'Cache-Control', 'private, max-age=300');

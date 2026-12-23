@@ -173,6 +173,14 @@ test('an exact trusted Crowdin receipt can cover an omitted large locale patch',
     reviewId: 1,
   };
   assert.throws(() => admissionDecision(unverified), /needs exact-head collaborator approval/);
+  unverified.trusted.add('maintainer');
+  unverified.comments = [
+    { id: 1, body: `/approve ${head}`, user: { id: 1, type: 'User', login: 'maintainer' } },
+  ];
+  const manuallyReviewed = admissionDecision(unverified);
+  assert.equal(manuallyReviewed.risk, 'sensitive');
+  assert.equal(manuallyReviewed.review.provider, 'admin-attestation');
+  assert.equal(manuallyReviewed.sensitiveApprovalId, 1);
 });
 test('spoofed Crowdin title/labels/author or repository identity cannot select the exemption', async () => {
   const changes = [
@@ -211,10 +219,17 @@ test('spoofed Crowdin title/labels/author or repository identity cannot select t
     change(f);
     assert.equal(await crowdinEligibility(f.github, f.pr, f.files), null);
     assert.equal(f.calls.length, 0);
-    assert.throws(() => admissionDecision(input(f, null)));
+    if (f.pr.draft) {
+      assert.throws(() => admissionDecision(input(f, null)), /open and ready/);
+      continue;
+    }
+    // Translations alone are ordinary; the spoof gains nothing for a sensitive file.
+    assert.equal(admissionDecision(input(f, null)).review.provider, 'ordinary-policy');
+    f.files.push({ filename: 'supabase/migrations/new.sql', changes: 1 });
+    assert.throws(() => admissionDecision(input(f, null)), /independent review/);
   }
 });
-test('mixed, renamed, deleted, English, nested or incomplete inventories require normal review', async () => {
+test('mixed, renamed, deleted, English, nested or incomplete inventories never use the exemption', async () => {
   for (const path of [
     '.github/workflows/ci.yml',
     'app/locales/en.json',
@@ -227,7 +242,7 @@ test('mixed, renamed, deleted, English, nested or incomplete inventories require
     f.files.push({ ...f.files[0], filename: path });
     f.pr.changed_files = 2;
     assert.equal(await crowdinEligibility(f.github, f.pr, f.files), null);
-    assert.throws(() => admissionDecision(input(f, null)), /independent review/);
+    assert.throws(() => admissionDecision(input(f, null)), /independent review/, path);
   }
   for (const change of [
     (f) => {
@@ -247,6 +262,7 @@ test('mixed, renamed, deleted, English, nested or incomplete inventories require
     const f = fixture();
     change(f);
     assert.equal(await crowdinEligibility(f.github, f.pr, f.files), null);
+    assert.throws(() => admissionDecision(input(f, null)), /independent review/);
   }
 });
 test('immutable comparison and regular-blob tree proof reject truncated, stale or executable scopes', async () => {

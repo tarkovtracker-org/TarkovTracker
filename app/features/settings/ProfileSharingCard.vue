@@ -1,8 +1,6 @@
 <template>
   <GenericCard
     icon="mdi-share-variant"
-    icon-color="info"
-    highlight-color="info"
     :fill-height="false"
     :title="t('settings.profile_sharing.title', 'Profile Sharing')"
     title-classes="text-lg font-semibold"

@@ -277,17 +277,20 @@ Used for browser/app read endpoints served by Cloudflare Pages Functions.
 flowchart TB
   B[Browser] --> R["/api/team/members<br/>/api/profile/*<br/>/api/tarkov-dev/profile<br/>/api/logs/client"]
   R --> S[sharedEdgeStore.consumeSharedRateLimit]
-  S -->|preferred| DO[API_GATEWAY_LIMITER DO binding]
+  S -->|selected IP guards at 120/min| N[Private PAGES_ABUSE service]
+  N -->|unavailable or invalid| DO[API_GATEWAY_LIMITER DO binding]
+  S -->|other bound guards| DO
   S -->|fallback| MEM[In-memory Map in isolate]
   R --> DATA[Supabase REST / app data]
 ```
 
-| Endpoint                       | Prefix / key style                                                                                          | Default                                                      | Env override                                                                                   |
-| ------------------------------ | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
-| `/api/team/members`            | `team-members-rate:*`                                                                                       | 120 / min                                                    | `NUXT_TEAM_MEMBERS_RATE_LIMIT_PER_MINUTE`                                                      |
-| `/api/profile/[userId]/[mode]` | `shared-profile-rate:*`                                                                                     | 120 / min                                                    | `NUXT_SHARED_PROFILE_RATE_LIMIT_PER_MINUTE`                                                    |
-| `/api/tarkov-dev/profile`      | `tarkov-dev-profile-verification-rate:*` + `tarkov-dev-profile-rate:*` + `tarkov-dev-profile-hourly-rate:*` | 5 / min / IP (verification) or 5 / min / IP + 20 / hour / IP | `NUXT_TARKOV_DEV_PROFILE_RATE_LIMIT_PER_MINUTE`, `NUXT_TARKOV_DEV_PROFILE_RATE_LIMIT_PER_HOUR` |
-| `/api/logs/client`             | `client-logs-rate:ip:...`                                                                                   | 10 / min / IP                                                | fixed in route                                                                                 |
+| Endpoint                        | Prefix / key style                                                                                          | Default                                                      | Env override                                                                                   |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
+| `/api/team/members`             | `team-members-rate:*`                                                                                       | 120 / min                                                    | `NUXT_TEAM_MEMBERS_RATE_LIMIT_PER_MINUTE`                                                      |
+| `/api/profile/[userId]/[mode]`  | `shared-profile-rate:*`                                                                                     | 120 / min                                                    | `NUXT_SHARED_PROFILE_RATE_LIMIT_PER_MINUTE`                                                    |
+| `/api/tarkov-dev/profile`       | `tarkov-dev-profile-verification-rate:*` + `tarkov-dev-profile-rate:*` + `tarkov-dev-profile-hourly-rate:*` | 5 / min / IP (verification) or 5 / min / IP + 20 / hour / IP | `NUXT_TARKOV_DEV_PROFILE_RATE_LIMIT_PER_MINUTE`, `NUXT_TARKOV_DEV_PROFILE_RATE_LIMIT_PER_HOUR` |
+| `/api/tarkov-dev/account-names` | `tarkov-dev-account-names-rate:*` + `tarkov-dev-account-names-hourly-rate:*`                                | 20 / min (A4 production: 120) + 100 / hour                   | `NUXT_TARKOV_DEV_ACCOUNT_NAMES_RATE_LIMIT_PER_MINUTE`                                          |
+| `/api/logs/client`              | `client-logs-rate:ip:...`                                                                                   | 10 / min / IP                                                | fixed in route                                                                                 |
 
 Client log bodies are limited to 128 KiB of actual streamed bytes before Nitro's Pages adapter
 buffers them and again at the route boundary. The 10/minute quota counts requests admitted to the
@@ -300,11 +303,20 @@ Implementation: `app/server/utils/sharedEdgeStore.ts`
 
 Important:
 
-- When the DO binding is present, enforcement is shared across isolates. `/api/team/members`,
+- Except for the native IP decisions below, the DO binding shares enforcement across isolates. `/api/team/members`,
   `/api/profile/[userId]/[mode]`, and `/api/tarkov-dev/profile` pass the binding via
   `getRateLimiterBinding`; `/api/logs/client` intentionally stays on the Cache API + in-memory
   fallback.
 - Without it, fallback is best-effort in-memory and can under-enforce under concurrency or restarts.
+- Shared profiles always consume the IP bucket (default 120/minute) before authentication.
+  Only resolved authenticated UUID requests also consume the requester/target/mode bucket.
+  Anonymous and handle requests no longer have the second, potentially offset window. This can
+  admit requests previously denied by a drifted window. An aligned boundary burst of roughly
+  240 requests was already possible; the IP limit itself is unchanged.
+- `/api/tarkov-dev/account-names` consumes 20/minute/IP before cache lookup. A batch with any
+  upstream miss also consumes 100/hour/IP before lookup upstream. Fully cached batches (including
+  negative hits) can now reach a nominal 1,200/hour/IP rather than 100. Mixed batches still cost
+  one hourly unit. Hourly denials can now incur cache reads but never upstream requests.
 - When Turnstile is configured, the `tarkov-dev-profile-verification-rate` limit (5/min/IP) runs
   before siteverify and **replaces** the regular per-minute limit for that branch; the two
   per-minute limits never stack. Without Turnstile, the regular per-minute limit applies.
@@ -319,6 +331,45 @@ Important:
   from catalog snapshots with CDN/WAF abuse protection and have no route-specific rate limit. The
   `/api/tarkov/cache-meta` endpoint is an exception — it queries Supabase directly and relies on its
   own `Cache-Control` headers.
+
+### A4: private Pages abuse service (approval required)
+
+Wrangler 4.152.0 rejects `[[ratelimits]]` in a Pages project. Local `pages functions build`
+accepted both default and named `services` entrypoints; compilation alone does not verify remote
+named-entrypoint routing. Use the default `fetch` entrypoint of `workers/pages-abuse` through
+`env.production.services` only. No public routes, Workers.dev or preview URLs. Keep the existing
+DO binding, diagnostics service and preview isolation. No new database traffic.
+
+- Only IP keys for shared profiles, team members and account names at exactly 120 per 60 seconds
+  reach the service. Respectively they use proposed namespace IDs `1002`, `1003`, `1004`;
+  `1001` belongs to `api-gateway`. [Native counts](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/)
+  are approximate per location, not global quotas. Shared IPs can still see false positives.
+- An explicit `success: false` is final, never retried against the DO. Native responses lack a
+  reset timestamp; account names returns a conservative 60-second `Retry-After`. Missing bindings,
+  errors, timeouts and malformed replies use the existing DO then Cache API/local fallback.
+  These counters are independent; switching or failing over can temporarily grant another window.
+- Non-120 overrides, profile requester and team user keys, and the account-name hourly cap retain
+  the old path. Verification and progress diagnostics never use this service. The production
+  account-name override deliberately increases the old 20/min burst to 120/min; the unchanged
+  100/hour guard may reject earlier. Remove that override to retain 20/min on the DO.
+
+**Rollout and rollback**
+
+1. Before merge, obtain owner sign-off on the PR, burst change and deployment order. Verify IDs
+   are unused across the account's Worker configs, and check existing Pages overrides. Record the
+   previous Pages deployment ID, DO requests, 429 rate, upstream lookups, CPU and p95 latency.
+2. Run `pnpm exec wrangler deploy --dry-run --config workers/pages-abuse/wrangler.toml` and
+   `pnpm exec vitest run workers/pages-abuse`. Expect three distinct 120/60 bindings. After
+   approval only, deploy the private Worker first with that Wrangler command without `--dry-run`.
+   A missing target can prevent a Pages deployment even though runtime errors have a fallback.
+3. Before production, verify default service routing in an isolated staging pair with separate
+   IDs and synthetic traffic. Check allow and deny responses, custom budgets, hourly accounting,
+   and transport-error fallback. Do not bind ordinary PR previews to production. After approval,
+   release Pages through the normal pipeline. Compare the recorded metrics plus service requests
+   and fallback errors over 24 hours. Confirm savings net of Worker CPU; no strict global cap is implied.
+4. For elevated errors, unexpected 429s, upstream pressure or cost regression, restore the previous
+   Pages deployment **and** its service bindings and variables first. Verify the DO path and old
+   20/min behavior before retiring the private Worker. Do not remove the shared DO or change state.
 
 ---
 

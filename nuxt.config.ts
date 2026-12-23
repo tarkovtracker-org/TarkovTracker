@@ -39,6 +39,8 @@ import {
   filterAutoImports,
   stampServiceWorkerVersion,
 } from './scripts/nuxt/buildHooks';
+import { buildContributorsSnapshot } from './scripts/nuxt/contributorsSnapshot';
+import contributorsSeed from './scripts/nuxt/data/contributors.json';
 import { routeSeoLocalePlugin } from './scripts/nuxt/routeSeoLocale';
 const __dirname = fileURLToPath(new URL('.', import.meta.url));
 const appDir = resolve(__dirname, 'app');
@@ -129,6 +131,9 @@ export default defineNuxtConfig({
     mapAvailabilityServiceToken: '',
     supabaseAnonKey: PRIVATE_SUPABASE_ANON_KEY,
     githubToken: process.env.NUXT_GITHUB_TOKEN?.trim() || '',
+    githubContributorsSnapshot: IS_BUILD_COMMAND
+      ? await buildContributorsSnapshot()
+      : contributorsSeed,
     githubContributorsExclude:
       process.env.NUXT_GITHUB_CONTRIBUTORS_EXCLUDE ||
       'claude,claude[bot],semantic-release-bot,semantic-release[bot]',
@@ -160,6 +165,8 @@ export default defineNuxtConfig({
       Number(process.env.NUXT_SHARED_PROFILE_CACHE_TTL_MS || '15000') || 15000,
     sharedProfileRateLimitPerMinute:
       Number(process.env.NUXT_SHARED_PROFILE_RATE_LIMIT_PER_MINUTE || '120') || 120,
+    tarkovDevAccountNamesRateLimitPerMinute:
+      Number(process.env.NUXT_TARKOV_DEV_ACCOUNT_NAMES_RATE_LIMIT_PER_MINUTE || '20') || 20,
     tarkovDevProfileCacheTtlMs:
       Number(process.env.NUXT_TARKOV_DEV_PROFILE_CACHE_TTL_MS || '900000') || 900000,
     tarkovDevProfileRateLimitPerMinute:

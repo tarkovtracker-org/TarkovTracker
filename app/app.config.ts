@@ -2,14 +2,13 @@ const uiConfig = {
   // ✅ Nuxt UI v4: Map semantic color names to palette names defined in @theme (tailwind.css)
   colors: {
     primary: 'primary', // brand tan
-    secondary: 'secondary', // brand dark
+    secondary: 'secondary', // neutral grey
     neutral: 'surface', // dark grays for neutral UI elements
     // Game mode colors - map to in-game color palettes
     pvp: 'pvp', // in-game PvP tan (#DBD5C1)
     pve: 'pve', // in-game PvE blue (#73ADC3)
     // Semantic colors - keep Nuxt UI aligned with Tailwind tokens in tailwind.css
     info: 'info',
-    accent: 'accent',
     success: 'success',
     warning: 'warning',
     error: 'error',
@@ -59,6 +58,14 @@ const uiConfig = {
   },
   // USelect configuration (Nuxt UI v4 slots aligned with selectMenu)
   select: {
+    // Nuxt UI's primary focus ring would otherwise override the slot's primary-400 ring.
+    compoundVariants: [
+      {
+        color: 'primary' as const,
+        variant: ['outline' as const, 'subtle' as const],
+        class: 'focus-visible:ring-primary-400',
+      },
+    ],
     slots: {
       base: 'bg-surface-900 min-w-0 max-w-full border border-surface-700 rounded-md py-2 cursor-pointer ring-0 outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2 focus-visible:ring-offset-surface-900',
       leading: 'shrink-0 text-surface-300',
@@ -81,6 +88,14 @@ const uiConfig = {
   },
   // SelectMenu configuration (Nuxt UI v4 slots)
   selectMenu: {
+    // Nuxt UI's primary focus ring would otherwise override the slot's primary-400 ring.
+    compoundVariants: [
+      {
+        color: 'primary' as const,
+        variant: ['outline' as const, 'subtle' as const],
+        class: 'focus-visible:ring-primary-400',
+      },
+    ],
     slots: {
       // Nuxt UI reserves horizontal space for the leading and trailing icons.
       base: 'bg-surface-900 min-w-0 max-w-full border border-surface-700 rounded-md py-2 cursor-pointer ring-0 outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2 focus-visible:ring-offset-surface-900',
@@ -274,26 +289,6 @@ const uiConfig = {
         color: 'secondary',
         variant: 'outline',
         class: 'ring ring-inset ring-secondary-400/50 text-secondary-300',
-      },
-      {
-        color: 'accent',
-        variant: 'solid',
-        class: 'bg-accent-600 text-white',
-      },
-      {
-        color: 'accent',
-        variant: 'soft',
-        class: 'bg-accent-500/15 text-accent-300',
-      },
-      {
-        color: 'accent',
-        variant: 'subtle',
-        class: 'bg-accent-500/15 text-accent-300 ring ring-inset ring-accent-400/35',
-      },
-      {
-        color: 'accent',
-        variant: 'outline',
-        class: 'ring ring-inset ring-accent-400/50 text-accent-300',
       },
       {
         color: 'success',
@@ -585,7 +580,7 @@ const uiConfig = {
       {
         color: 'info',
         variant: 'link',
-        class: 'text-info-300 hover:text-info-200 underline-offset-4 hover:underline',
+        class: 'text-link hover:text-link-hover underline-offset-4 hover:underline',
       },
       {
         color: 'secondary',
@@ -618,37 +613,6 @@ const uiConfig = {
         color: 'secondary',
         variant: 'link',
         class: 'text-secondary-300 hover:text-secondary-200 underline-offset-4 hover:underline',
-      },
-      {
-        color: 'accent',
-        variant: 'solid',
-        class: 'bg-accent-600 hover:bg-accent-500 active:bg-accent-700 text-white font-medium',
-      },
-      {
-        color: 'accent',
-        variant: 'soft',
-        class: 'bg-accent-500/15 hover:bg-accent-500/25 text-accent-300',
-      },
-      {
-        color: 'accent',
-        variant: 'subtle',
-        class:
-          'bg-accent-500/15 hover:bg-accent-500/25 text-accent-300 ring ring-inset ring-accent-400/35',
-      },
-      {
-        color: 'accent',
-        variant: 'ghost',
-        class: 'text-accent-300 hover:bg-accent-500/15',
-      },
-      {
-        color: 'accent',
-        variant: 'outline',
-        class: 'ring ring-inset ring-accent-400/50 text-accent-300 hover:bg-accent-500/15',
-      },
-      {
-        color: 'accent',
-        variant: 'link',
-        class: 'text-accent-300 hover:text-accent-200 underline-offset-4 hover:underline',
       },
       {
         color: 'warning',

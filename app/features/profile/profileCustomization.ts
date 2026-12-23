@@ -64,12 +64,12 @@ export const PROFILE_ACCENT_STYLES: Record<ProfileAccentTheme, ProfileAccentStyl
     swatch: 'bg-kappa-400',
   },
   supporter: {
-    topBar: 'bg-supporter-400',
+    topBar: 'bg-supporter-500',
     wash: 'from-warning-900/50 via-surface-900/80 to-surface-900 light:from-warning-100 light:via-surface-100 light:to-surface-50',
-    stroke: 'stroke-supporter-400',
-    text: 'text-supporter-400 light:text-warning-700',
+    stroke: 'stroke-supporter-500',
+    text: 'text-supporter-300 light:text-warning-700',
     chip: 'border-supporter-500/30 bg-warning-700/20 text-supporter-300 light:border-warning-600/40 light:text-warning-800',
-    swatch: 'bg-supporter-400',
+    swatch: 'bg-supporter-500',
   },
 };
 export const PROFILE_BANNERS: Record<ProfileBannerId, string | null> = {

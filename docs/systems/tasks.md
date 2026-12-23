@@ -25,6 +25,17 @@ the focused task remains visible after route preferences synchronize.
 
 ## Task views
 
+The List status bar offers an **Invalid** tab to a loaded, signed-in administrator only.
+It is a read-only, page-local audit of the entire selected-mode task catalog after matching core, reward and successfully loaded prestige metadata
+(including an empty prestige catalog), not a saved task filter or personal progress state. It reports enabled tasks whose
+prerequisite references, requirement shapes or trader unlock paths cannot be resolved, including
+circular or blocked prerequisite chains. It optimistically treats supported level, faction,
+edition, prestige, manual confirmation and story alternatives as attainable, so normal progress
+locks and intentionally disabled quests are not invalid findings. It is a potential data-quality
+signal, not proof of in-game availability. While metadata is pending or has failed, the audit
+withholds findings and shows an unknown count rather than treating missing data as invalid. Normal list filters do not apply, and non-admins never
+run the audit.
+
 The Tasks header switches between List at `/tasks`, By trader at `/tasks/traders`, Maps at
 `/tasks/maps`, and Graph at `/tasks/graph`. The list supports a page-local multi-select trader
 filter. Its chips, status counts and search respect that selection. Changing game mode or
@@ -61,7 +72,14 @@ page header (`app/features/tasks/TaskViewTabs.vue`) switch views and carry the s
 including a search still being debounced into the URL; sort, trader and map come back from
 preferences, and so does status everywhere except Graph, which always shows every status without
 overwriting the saved one. Graph also drops the sort control, since its layout follows dependencies.
-The By trader graph canvas needs the `lg` breakpoint (1024px). On narrower screens its scope
+The By trader graph canvas needs the `lg` breakpoint (1024px). Click a node or press Enter or
+Space to inspect it. The personal Tasks page supplies the same task card, objective controls and
+Undo handler as the list, never a second progress store. Other scopes do not mount the controls.
+Escape returns focus to the selected node; Open in Tasks and double-click navigate to the list.
+The canvas flows top to bottom by default. Horizontal layout is a local, user-scoped preference
+(`taskGraphHorizontal`); only boolean `true` opts in. Switching rotates the handles, preserves
+selection and isolation, then frames the focused chain or fits the whole graph.
+On narrower screens its scope
 shows a link to Traders carrying the selected trader, saved status, sort and search. The Kappa path
 (`/tasks/graph?goal=kappa`) works at any width. It uses the active mode and personal progress,
 not the selected trader or list filters. The profile links to it only when showing personal progress
@@ -70,7 +88,13 @@ Kappa catalog tags, organizes tasks by their in-game trader sections, and links 
 details. Task-count gates show their source thresholds. Tracked progress requires a counter
 definition; when pool metadata exists, it must be verified and have complete coverage. The group
 label is not a loyalty requirement, and the task totals aren't a minimum required for earning
-loyalty. Below `sm` the tabs hide their primary icons; Graph keeps its monitor hint and
+loyalty. The Lightkeeper path (`/tasks/graph?goal=lightkeeper`) also works at any width.
+It shows the configured Getting Acquainted route separately from any additional reward routes,
+using only completion prerequisites and personal availability blockers. The three mode catalogs
+reviewed for #1658 have eight To the Light prerequisites, starting with Trust but Verify (six
+loyalty level 3 gates and a dialogue), but no Lightkeeper unlock reward. Tags, side branches and
+completion totals do not establish access. Missing or alternate prerequisites remain unverified.
+Below `sm` the tabs hide their primary icons; Graph keeps its monitor hint and
 screen-reader note below `lg`. Labels can wrap within a tab. The sidebar highlights
 Tasks on List, By trader and Graph, Traders on the trader hub, and Maps for `/tasks/maps`
 (`DrawerLinks.vue` and `navigation.ts`).

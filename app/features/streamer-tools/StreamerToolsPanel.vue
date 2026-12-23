@@ -262,7 +262,6 @@
       </GenericCard>
       <GenericCard
         icon="i-mdi-broadcast"
-        highlight-color="info"
         :fill-height="false"
         :title="t('streamer_tools.setup_title', 'Platform Setup')"
         :subtitle="
@@ -362,15 +361,15 @@
               </ol>
             </details>
             <div
-              class="light:bg-warning-100 rounded-md border border-amber-500/30 bg-amber-950/30 px-3 py-2"
+              class="light:bg-warning-100 border-warning-500/30 bg-warning-950/30 rounded-md border px-3 py-2"
             >
               <div class="flex gap-2">
                 <UIcon
                   name="i-mdi-alert-outline"
-                  class="light:text-warning-900 mt-0.5 shrink-0 text-amber-400"
+                  class="light:text-warning-900 text-warning-400 mt-0.5 shrink-0"
                 />
                 <div class="space-y-1">
-                  <p class="light:text-warning-900 text-xs font-semibold text-amber-300">
+                  <p class="light:text-warning-900 text-warning-300 text-xs font-semibold">
                     {{
                       t(
                         'streamer_tools.setup_scaling_warning_title',
@@ -378,7 +377,7 @@
                       )
                     }}
                   </p>
-                  <p class="light:text-warning-900 text-xs text-amber-400/80">
+                  <p class="light:text-warning-900 text-warning-400/80 text-xs">
                     {{
                       t(
                         'streamer_tools.setup_scaling_warning',

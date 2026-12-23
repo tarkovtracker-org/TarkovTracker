@@ -223,6 +223,7 @@ function requireSameDecision(result, decision) {
   );
 }
 const EXEMPTION_SUMMARIES = {
+  'ordinary-policy': 'No sensitive area changed; required CI checks gate this change.',
   'crowdin-policy': 'Verified Crowdin translation policy exemption; low risk admission approved.',
   'release-policy': 'Verified generated release assets exemption; low risk admission approved.',
 };

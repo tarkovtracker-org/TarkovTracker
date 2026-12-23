@@ -89,11 +89,12 @@ output). For `test:workflow`, set `NODE_OPTIONS=--test-reporter=dot`; failures s
   unavailable or rate-limited.
 - `main` merges only through the native merge queue, which builds each entry on current main; do
   not update a behind branch merely to enqueue it. Review Admission verifies the immutable PR head
-  and resolved findings; sensitive changes also need exact-head approval. When the merge class
-  below allows merging, run `gh pr merge <PR> --auto --match-head-commit <reviewed-head>` right
+  and resolved findings. Only [sensitive areas](docs/merge-queue-rollout.md#review-admission)
+  (database, auth, billing, user progress, gate/production, dependencies) also need exact-head
+  review and approval; other PRs pass on CI. When the merge class below allows merging, run `gh pr merge <PR> --auto --match-head-commit <reviewed-head>` right
   after pushing the reviewed head and end the turn; GitHub enqueues it once the required checks
-  pass. If no provider or collaborator review will cover that head, post the self-admission
-  below before ending the turn so `Review Admission` can pass. Report `QUEUED` if GitHub queued it
+  pass. If a sensitive PR will get no provider or collaborator review of that head, post the
+  self-admission below before ending the turn so `Review Admission` can pass. Report `QUEUED` if GitHub queued it
   at once, otherwise `AUTO-MERGE ON`. High-risk PRs stop at `READY` with the reason instead. Actions owns integration/merge. State, lifecycle and
   rollback: `docs/merge-queue-rollout.md`.
 - Review bots (CodeRabbit, cubic, Codex) are best-effort: use them when available, never wait on
@@ -103,8 +104,8 @@ output). For `test:workflow`, set `NODE_OPTIONS=--test-reporter=dot`; failures s
 - Codex only via `node scripts/codex-review/codex-review.mjs <PR> --request --wait-seconds 600`
   (omit `--request` to check status); never post raw `@codex review`, repost, or run it locally.
   It is optional: an unavailable or usage-limited Codex is noted, not awaited.
-- When no provider review covers the exact head, an agent with merge authority and repo admin
-  access self-admits after its own review by posting `/approve <40-char head SHA>` alone in a
+- When no provider review covers a sensitive PR's exact head, an agent with merge authority and
+  repo admin access self-admits after its own review by posting `/approve <40-char head SHA>` alone in a
   comment ([approval commands](docs/merge-queue-rollout.md#approval-commands)). From an admin that
   one comment is both the review attestation and the sensitive-change approval; CI and preview
   stay gated by the required checks, so it need not wait for them. Without admin access, a

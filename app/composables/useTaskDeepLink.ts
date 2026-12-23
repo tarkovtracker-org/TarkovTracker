@@ -78,7 +78,7 @@ export function useTaskDeepLink({
   const highlightTask = (taskElement: HTMLElement) => {
     taskElement.classList.add(
       'ring-2',
-      'ring-primary-500',
+      'ring-primary-400',
       'ring-offset-2',
       'ring-offset-surface-900'
     );
@@ -88,7 +88,7 @@ export function useTaskDeepLink({
     highlightTimeout.value = setTimeout(() => {
       taskElement.classList.remove(
         'ring-2',
-        'ring-primary-500',
+        'ring-primary-400',
         'ring-offset-2',
         'ring-offset-surface-900'
       );

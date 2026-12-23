@@ -18,6 +18,9 @@ overrides:
   '@nuxt/kit': '4.7.1'
   '@nuxt/schema': '4.7.1'
   aggregate-error: 'npm:@socketregistry/aggregate-error@^1'
+  # GHSA-6746-99mh-37fc: patched floor for the optional axios peer of @vueuse/integrations
+  # (via @nuxt/ui). Nothing imports axios, so pnpm now leaves it uninstalled.
+  'axios@<1.21.0': '1.21.0'
   brace-expansion: '^5.0.12'
   'cross-spawn@^7': '7.1.1'
   # Vetted deepmerge 4-compatible fix; upstream 4.3.1 has no patched release.

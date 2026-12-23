@@ -21,7 +21,6 @@ const remap = (family: string, step: number) =>
   )?.[1];
 const FOREGROUND_FAMILIES = [
   'primary',
-  'accent',
   'secondary',
   'success',
   'warning',
@@ -56,11 +55,6 @@ describe('light theme accent foreground remap', () => {
     expect(targets[0]).toBeGreaterThanOrEqual(900);
     expect(targets[1]).toBeGreaterThanOrEqual(900);
     expect(targets[2]).toBeGreaterThanOrEqual(800);
-  });
-  it('keeps the accent family aligned with primary steps', () => {
-    expect(remap('accent', 200)).toBe(remap('primary', 200));
-    expect(remap('accent', 300)).toBe(remap('primary', 300));
-    expect(remap('accent', 400)).toBe(remap('primary', 400));
   });
 });
 const LADDER_STEPS = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950] as const;
@@ -176,7 +170,8 @@ describe.each(['hsl', 'oklch'])('%s link and focus ring contrast', (palette) => 
     return luminance(hslToRgb(match![1]!.match(/[\d.]+/g)!.map(Number)));
   };
   it('keeps dark links at AA on the raised surface', () => {
-    const link = luminance(hslToRgb(hslToken('link')!));
+    expect(tailwindCss).toContain('--color-link: var(--color-info-400);');
+    const link = tokenLuminance('info-400', palette);
     expect(ratio(link, tokenLuminance('surface-800', palette))).toBeGreaterThanOrEqual(4.5);
   });
   it('keeps the focus ring visible on light and dark surfaces', () => {

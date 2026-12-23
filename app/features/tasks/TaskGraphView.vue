@@ -17,6 +17,7 @@
   import {
     clampViewportToGraph,
     coversMostOfGraph,
+    graphLayoutBounds as getLayoutBounds,
     type GraphViewport,
     hasMeasuredWidth,
     isMeasuredNode,
@@ -56,11 +57,12 @@
   const isFocusChainIsolated = ref(false);
   const traderId = computed(() => getTaskTraderView.value || '');
   const allowedTaskIds = computed(() => props.allowedTaskIds ?? null);
-  const { nodes: rawNodes, edges: rawEdges } = useTaskGraphData(
-    traderId,
-    focusedTaskId,
-    allowedTaskIds
-  );
+  const inspector = ref<HTMLElement | null>(null);
+  const {
+    nodes: rawNodes,
+    edges: rawEdges,
+    selectedTask,
+  } = useTaskGraphData(traderId, focusedTaskId, allowedTaskIds);
   const visibleNodes = computed<Node<TaskNodeData>[]>(() => {
     if (!focusedTaskId.value || !isFocusChainIsolated.value) return rawNodes.value;
     return rawNodes.value.filter((node) => node.data?.isInFocusChain);
@@ -71,9 +73,20 @@
       (edge) => visibleNodeIds.value.has(edge.source) && visibleNodeIds.value.has(edge.target)
     )
   );
+  const horizontal = computed(() => preferencesStore.taskGraphHorizontal === true);
+  const direction = computed(() =>
+    horizontal.value
+      ? { icon: 'i-mdi-arrow-right', label: t('page.tasks.graph.flow_horizontal') }
+      : { icon: 'i-mdi-arrow-down', label: t('page.tasks.graph.flow_direction') }
+  );
+  const isolationLabel = computed(() =>
+    isFocusChainIsolated.value
+      ? t('page.tasks.graph.show_context')
+      : t('page.tasks.graph.isolate_chain')
+  );
   const layoutNodes = computed<Node<TaskNodeData>[]>(() => {
     if (!visibleNodes.value.length) return [];
-    return layoutTaskGraph(visibleNodes.value, visibleEdges.value, 'TB');
+    return layoutTaskGraph(visibleNodes.value, visibleEdges.value, horizontal.value ? 'LR' : 'TB');
   });
   const {
     findNode,
@@ -82,12 +95,11 @@
     getViewport,
     setCenter,
     setViewport,
+    updateNodeInternals,
     viewport: flowViewport,
   } = useVueFlow('task-graph');
   const isGraphMounted = ref(false);
   const graphSurfaceRef = ref<HTMLElement | null>(null);
-  const GRAPH_NODE_WIDTH = 180;
-  const GRAPH_NODE_HEIGHT = 70;
   const isApplyingViewportClamp = ref(false);
   const hasNodes = computed(() => visibleNodes.value.length > 0);
   const {
@@ -117,33 +129,33 @@
     const edgeIds = visibleEdges.value.map((edge) => edge.id).sort((a, b) => a.localeCompare(b));
     return `${nodeIds.join('|')}::${edgeIds.join('|')}`;
   });
-  const graphLayoutBounds = computed(() => {
-    if (!layoutNodes.value.length) return null;
-    const xs = layoutNodes.value.map((node) => node.position.x);
-    const ys = layoutNodes.value.map((node) => node.position.y);
-    return {
-      maxX: Math.max(...xs) + GRAPH_NODE_WIDTH,
-      maxY: Math.max(...ys) + GRAPH_NODE_HEIGHT,
-      minX: Math.min(...xs),
-      minY: Math.min(...ys),
-    };
-  });
+  const graphLayoutBounds = computed(() => getLayoutBounds(layoutNodes.value));
   const focusChainNodeIds = computed(() =>
     layoutNodes.value.filter((node) => node.data?.isInFocusChain).map((node) => node.id)
   );
-  const onNodeFocus = (taskId: string) => {
-    if (focusedTaskId.value === taskId) return;
+  const onNodeFocus = async (taskId: string, activation: 'pointer' | 'keyboard') => {
     if (!focusedTaskId.value) {
       isFocusChainIsolated.value = false;
     }
     focusedTaskId.value = taskId;
+    if (activation === 'pointer') return;
+    await nextTick();
+    inspector.value?.focus();
   };
   const onNodeNavigate = (taskId: string) => {
     router.push({ path: '/tasks', query: { task: taskId } });
   };
-  const clearFocus = () => {
+  const clearFocus = async () => {
+    const id = focusedTaskId.value;
+    if (!id) return;
     focusedTaskId.value = null;
     isFocusChainIsolated.value = false;
+    await nextTick();
+    const surface = graphSurfaceRef.value;
+    const trigger = Array.from(
+      surface?.querySelectorAll<HTMLElement>('[data-graph-task]') ?? []
+    ).find((node) => node.dataset.graphTask === id);
+    (trigger ?? surface)?.focus({ preventScroll: true });
   };
   const toggleFocusIsolation = () => {
     isFocusChainIsolated.value = !isFocusChainIsolated.value;
@@ -286,6 +298,18 @@
     },
     { flush: 'post' }
   );
+  watch(
+    horizontal,
+    async () => {
+      graphKeyboard.stop(true);
+      await nextTick();
+      if (!isGraphMounted.value || !graphSurfaceRef.value || !hasNodes.value) return;
+      updateNodeInternals([...visibleNodeIds.value]);
+      await nextTick();
+      if (graphSurfaceRef.value) await frameFocusTarget(focusedTaskId.value);
+    },
+    { flush: 'post' }
+  );
   const legendItems = computed(() => [
     { label: t('common.completed'), colorClass: 'bg-success-500' },
     { label: t('common.available'), colorClass: 'bg-info-500' },
@@ -343,7 +367,7 @@
     <UIcon name="i-mdi-graph-outline" class="text-surface-400 mx-auto mb-3 h-10 w-10" />
     <p class="text-surface-400 text-sm">{{ t('page.tasks.graph.no_tasks') }}</p>
   </div>
-  <div v-else class="relative">
+  <div v-else class="relative" @keydown.esc="clearFocus">
     <div
       class="bg-warning-500/10 border-warning-500/30 mb-3 flex items-center gap-2 rounded-lg border px-4 py-2"
     >
@@ -351,32 +375,47 @@
       <span class="text-surface-300 text-xs">
         {{ t('page.tasks.graph.alpha_notice') }}
       </span>
-    </div>
-    <div
-      v-if="focusedTaskId"
-      class="bg-primary-500/10 border-primary-500/30 mb-3 flex items-center gap-2 rounded-lg border px-4 py-2"
-    >
-      <UIcon name="i-mdi-target" class="text-primary-400 h-4 w-4 shrink-0" />
-      <span class="text-surface-200 text-sm">
-        {{ t('page.tasks.graph.focus_mode_active', { taskName: focusedTaskName }) }}
-      </span>
       <UButton
+        class="ml-auto shrink-0"
         size="xs"
         variant="soft"
         color="neutral"
-        class="ml-auto"
-        @click="toggleFocusIsolation"
+        data-testid="graph-orientation"
+        :aria-pressed="horizontal"
+        @click="preferencesStore.taskGraphHorizontal = !horizontal"
       >
-        {{
-          isFocusChainIsolated
-            ? t('page.tasks.graph.show_context')
-            : t('page.tasks.graph.isolate_chain')
-        }}
-      </UButton>
-      <UButton size="xs" variant="soft" color="primary" @click="clearFocus">
-        {{ t('common.clear_focus') }}
+        {{ t('page.tasks.graph.horizontal_layout') }}
       </UButton>
     </div>
+    <section
+      v-if="focusedTaskId"
+      id="graph-inspector"
+      ref="inspector"
+      tabindex="-1"
+      aria-labelledby="graph-inspector-title"
+      class="focus-visible:ring-primary-400 mb-3 rounded-lg focus-visible:ring-2"
+    >
+      <div
+        class="bg-primary-500/10 border-primary-500/30 mb-3 flex items-center gap-2 rounded-lg border px-4 py-2"
+      >
+        <UIcon name="i-mdi-target" class="text-primary-400 h-4 w-4 shrink-0" />
+        <h3 id="graph-inspector-title" class="text-surface-200 text-sm">
+          {{ t('page.tasks.graph.focus_mode_active', { taskName: focusedTaskName }) }}
+        </h3>
+        <UButton size="xs" variant="soft" color="neutral" class="ml-auto" @click="clearFocus">
+          {{ t('common.clear_focus') }}
+        </UButton>
+        <UButton size="xs" variant="soft" color="neutral" @click="toggleFocusIsolation">
+          {{ isolationLabel }}
+        </UButton>
+        <UButton size="xs" variant="soft" color="primary" @click="onNodeNavigate(focusedTaskId)">
+          {{ t('page.tasks.graph.open_list') }}
+        </UButton>
+      </div>
+      <div v-if="selectedTask" class="max-h-96 overflow-y-auto">
+        <slot name="inspector" :task="selectedTask" />
+      </div>
+    </section>
     <div
       ref="graphSurfaceRef"
       tabindex="0"
@@ -401,7 +440,12 @@
         class="h-full w-full"
       >
         <template #node-taskNode="{ data }">
-          <TaskGraphNode :data="data" @focus="onNodeFocus" @navigate="onNodeNavigate" />
+          <TaskGraphNode
+            :data="data"
+            :horizontal="horizontal"
+            @focus="onNodeFocus"
+            @navigate="onNodeNavigate"
+          />
         </template>
         <Controls position="bottom-right" :show-interactive="false" />
         <MiniMap
@@ -421,9 +465,9 @@
       <div
         class="border-line-subtle absolute top-3 right-3 z-10 flex items-center gap-1.5 rounded-md border bg-black/40 px-2.5 py-1.5 backdrop-blur-sm"
       >
-        <UIcon name="i-mdi-arrow-down" class="text-surface-400 h-3.5 w-3.5" />
+        <UIcon :name="direction.icon" class="text-surface-400 h-3.5 w-3.5" />
         <span class="text-surface-400 text-[10px] font-medium tracking-wide">
-          {{ t('page.tasks.graph.flow_direction') }}
+          {{ direction.label }}
         </span>
       </div>
       <div
@@ -489,7 +533,7 @@
       :aria-valuenow="graphHeight"
       tabindex="0"
       class="bg-surface-900/60 border-surface-700 text-surface-400 hover:text-surface-200 focus-visible:ring-primary-400 focus-visible:ring-offset-surface-900 mt-3 flex h-8 w-full cursor-row-resize touch-none items-center justify-center rounded-md border transition focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
-      :class="{ 'ring-primary-500 text-surface-200 ring-1': isResizing }"
+      :class="{ 'ring-primary-400 text-surface-200 ring-1': isResizing }"
       @pointerdown="startResize"
       @keydown="onResizeKeydown"
     >

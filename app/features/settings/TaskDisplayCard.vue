@@ -1,8 +1,6 @@
 <template>
   <GenericCard
     icon="mdi-checkbox-marked-outline"
-    icon-color="info"
-    highlight-color="info"
     :fill-height="false"
     :title="$t('settings.interface.tasks.title')"
     title-classes="text-lg font-semibold"

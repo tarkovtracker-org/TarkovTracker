@@ -36,10 +36,7 @@
       </span>
       <span class="text-surface-300 text-xs wrap-anywhere" data-testid="trader-unlock-message">
         {{ $t(link.labelKey, link.labelParams) }}
-        <span
-          v-if="link.target"
-          class="text-info-400 light:text-info-800 block group-hover:underline"
-        >
+        <span v-if="link.target" class="text-link block group-hover:underline">
           {{ link.target }}
         </span>
       </span>

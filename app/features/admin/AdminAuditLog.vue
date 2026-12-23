@@ -116,7 +116,6 @@
 <template>
   <GenericCard
     icon="i-mdi-history"
-    icon-color="info"
     highlight-color="secondary"
     :fill-height="false"
     :title="t('admin.audit_log_title')"

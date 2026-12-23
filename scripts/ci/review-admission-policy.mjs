@@ -54,19 +54,24 @@ function botAuthor(user) {
   );
 }
 /** Bot names, titles and labels alone never select the exemption. */
+function crowdinSource(pr) {
+  return [
+    botAuthor(pr.user),
+    sourceBranch(pr.head, 'locales'),
+    sourceBranch(pr.base, 'main'),
+  ].every(Boolean);
+}
 export function crowdinCandidate(pr, files) {
   return [
     pr.state === 'open',
     pr.draft === false,
-    botAuthor(pr.user),
-    sourceBranch(pr.head, 'locales'),
-    sourceBranch(pr.base, 'main'),
+    crowdinSource(pr),
     completeFiles(pr, files),
   ].every(Boolean);
 }
 export const INDEPENDENT_REVIEW_REQUIRED = 'Completed exact-head independent review is required.';
 export const SENSITIVE_APPROVAL_REQUIRED =
-  'Sensitive or unclassified change needs exact-head collaborator approval.';
+  'Sensitive change needs exact-head collaborator approval.';
 const PROVIDERS = Object.freeze([
   {
     name: 'CodeRabbit',
@@ -103,38 +108,70 @@ export function pendingWhileMissing(read) {
 function requirePolicy(condition, message) {
   if (!condition) throw new AdmissionHeld(message);
 }
-const SENSITIVE_PATH =
-  /(?:^supabase\/|^workers\/|^shared\/|^scripts\/(?:ops|precompute|release|codex-review|preview|ci)\/|^\.github\/|(?:^|\/)(?:AGENTS|CLAUDE|SECURITY|code_review)\.md$|^docs\/(?:code-review|workflow-automation)\.md$|(?:auth|session|permission|supabase|billing|stripe|token|credential|entitlement|migration|contract|wrangler|nuxt\.config|progressState|progress-storage|useProgress|useTarkov|storage|persist|team|account)(?:[./_-]|[A-Z]|$))/i;
-const LOW_RISK_PATH =
-  /^(?:docs\/|[^/]+\.md$|app\/locales\/|app\/(?:components|pages|features|layouts|assets)\/|(?:app|scripts)\/.*(?:\.test\.[cm]?[jt]s|\.spec\.[cm]?[jt]s)$|scripts\/workflow-tests\/)/;
-const SENSITIVE_PATCH =
-  /(?:supabase|stripe|service.role|secret|credential|authorization|authentication|permission|access.check|session|process\.env|runtimeConfig|localStorage|indexedDB|persist|defineEventHandler|fetch\b|sendBeacon|XMLHttpRequest|WebSocket|EventSource|useFetch|useLazyFetch|https?:\/\/)/i;
-const REVIEW_ONLY_PATH =
-  /^(?:docs\/|[^/]+\.md$|app\/locales\/)|(?:^|\/)__tests__\/|\.(?:test|spec)\.[cm]?[jt]s$|^scripts\/workflow-tests\//;
-function ordinaryFile(file, verifiedCrowdin) {
-  if (SENSITIVE_PATH.test(file.filename)) return false;
-  if (!LOW_RISK_PATH.test(file.filename)) return false;
-  return ordinaryPatch(file, verifiedCrowdin);
+// Changes that need exact-head review and approval. Everything else is gated by CI alone.
+// Keep this list in step with the sensitive-area table in docs/merge-queue-rollout.md.
+const SENSITIVE_LOCATIONS = [
+  // Database: migrations, RLS, SQL functions, Edge Functions and their tests.
+  /^(?:supabase|workers|shared)\//,
+  // The gate itself, trusted previews, production operations, and the scheduled data pipeline.
+  /^\.github\//,
+  /^scripts\/(?:ci|ops|precompute|preview|production|release|codex-review|checks|signed-in)\//,
+  /^scripts\/workflow-tests\/review-admission[^/]*\.mjs$/,
+  /(?:^|\/)(?:AGENTS|CLAUDE|SECURITY|code_review)\.md$/,
+  /^docs\/(?:code-review|workflow-automation|merge-queue-rollout)\.md$/,
+  /^(?:nuxt|eslint|vitest|commitlint)\.config\.[^/]+$/,
+  /^(?:tsconfig\.json|\.fallowrc\.json|\.releaserc\.json|\.gitleaksignore|\.coderabbit\.yaml|socket\.yml)$/,
+  /^patches\//,
+  /(?:^|\/)wrangler[^/]*\.(?:toml|jsonc?)$/,
+  // Dependency manifests, unless proven safe below: an upgrade can reach auth, database or billing.
+  /(?:^|\/)(?:package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|\.npmrc)$/,
+  // Access checks and supporter entitlements whose names carry no sensitive word.
+  /^app\/server\/middleware\//,
+  /^app\/middleware\/(?:auth|admin)\.ts$/,
+  /^app\/server\/.*supporter/i,
+  /^app\/server\/api\/(?:profile|security|team|streamer|tarkov-dev)\//,
+  /^app\/server\/utils\/(?:requestIdentity|tarkovAccessConfig|sharedEdgeStore|sharedProfile[^/]*|serveProfileShell|seasonalPerks)\.ts$/,
+  /^app\/stores\/(?:team\/|useTeamStore\.ts$|useSystemStore\.ts$)/,
+  /^app\/utils\/(?:teamMemberships|seasonalPerks|profile|profileHandle|csp)\.ts$/,
+  /^app\/features\/team\/(?:useTeamInviteLink\.ts|TeamDangerZone\.vue|TeamVisibilitySwitch\.vue)$/,
+  // Server code that uses the admin database key. A workflow test scans for new ones.
+  /^app\/server\/routes\/_internal\//,
+  /^app\/server\/api\/twitch\/config\.get\.ts$/,
+  /^app\/server\/utils\/(?:gameModeSeason|tarkovCachePurge)\.ts$/,
+  // Where user progress is stored, merged, migrated and synced.
+  /^app\/stores\/(?:tarkov\/|progress\/|progressState\.ts$|useProgress\.ts$|useTarkov\.ts$|useEftLogLiveSyncStore\.ts$|useActionHistoryStore\.ts$)/,
+  /^app\/utils\/(?:backup\/|storyline\/migration\.ts$|eft-logs\/|stash-import\/)/,
+  /^app\/composables\/(?:useAppInitialization|useDataBackup|useGameModeSwitch|useSupporter|useSupporterActivity|useOwnProfileHandle)\.ts$/,
+  /^app\/utils\/(?:storage\/|(?:clientStorage|preferencesStorage|progressSanitizers|storageKeys|userScopedStorage)\.ts$)/,
+  /^app\/features\/(?:settings\/useEftLogsImport|stash-import\/useStashImport|profile\/usePublishedProfileAppearance)\.ts$/,
+  /^app\/plugins\/(?:[^/]*storage[^/]*|01\.pinia\.client|zz\.preferences-sync\.client)\.ts$/,
+];
+const SENSITIVE_WORD =
+  /^(?:o?auth|authentication|authorization|login|sessions?|permissions?|tokens?|credentials?|secrets?|accounts?|admin|turnstile|supabase|billing|payments?|stripe|entitlements?)$/;
+// Sensitive words in a test or document name do not change what ships. Locations still apply.
+const NAME_EXEMPT =
+  /\.md$|^app\/locales\/|(?:^|\/)__tests__\/|\.(?:test|spec)\.[cm]?[jt]s$|^scripts\/workflow-tests\//;
+/** Splits a path into lowercase words: `useOAuthLogin.ts` yields `use`, `oauth`, `login`, `ts`. */
+function pathWords(path) {
+  return path
+    .replaceAll('OAuth', 'Oauth')
+    .replaceAll(/([a-z\d])([A-Z])|([A-Z])(?=[A-Z][a-z])/g, '$1$3 $2')
+    .toLowerCase()
+    .split(/[^a-z\d]+/);
 }
-function ordinaryPatch(file, verifiedCrowdin) {
-  // GitHub can omit large inline patches. Only the trusted Crowdin receipt and immutable
-  // locale-blob checks may substitute for a missing patch; other PRs still fail closed.
-  if (!file.patch) return verifiedCrowdin && translationFile(file);
-  if (/^(?:docs\/|app\/locales\/|[^/]+\.md$)/.test(file.filename)) return true;
-  // Context can contain the capability whose arguments or guards changed. Diff-looking
-  // prefixes are also valid source content, so scan the complete supplied hunk.
-  return !SENSITIVE_PATCH.test(file.patch);
+function sensitiveName(path) {
+  return !NAME_EXEMPT.test(path) && pathWords(path).some((word) => SENSITIVE_WORD.test(word));
 }
-export function classifyRisk(files, metadataSafe = false, verifiedCrowdin = false) {
+function sensitivePath(path) {
+  return SENSITIVE_LOCATIONS.some((location) => location.test(path)) || sensitiveName(path);
+}
+/** A change is sensitive when any current or previous path is in a sensitive area. */
+export function classifyRisk(files, metadataSafe = false) {
   requireEvidence(Array.isArray(files), 'Changed files must be a list.');
   requireEvidence(files.length > 0, 'Complete changed files are required.');
-  if (metadataSafe && files.every(safeMetadataFile))
-    return { sensitive: false, paths: files.map((file) => file.filename) };
-  const names = files.flatMap((file) => [file.filename, file.previous_filename].filter(Boolean));
-  const sensitive = files.some((file) => !ordinaryFile(file, verifiedCrowdin));
-  const renamedSensitive = names.some((name) => SENSITIVE_PATH.test(name));
-  const large = largeRuntimeDiff(files);
-  return { sensitive: [sensitive, renamedSensitive, large].some(Boolean), paths: names };
+  const paths = files.flatMap((file) => [file.filename, file.previous_filename].filter(Boolean));
+  if (metadataSafe && files.every(safeMetadataFile)) return { sensitive: false, paths };
+  return { sensitive: paths.some(sensitivePath), paths };
 }
 function safeMetadataFile(file) {
   return [
@@ -142,10 +179,6 @@ function safeMetadataFile(file) {
     !file.previous_filename,
     ['package.json', 'pnpm-lock.yaml', 'CHANGELOG.md'].includes(file.filename),
   ].every(Boolean);
-}
-function largeRuntimeDiff(files) {
-  const runtime = files.filter((file) => !REVIEW_ONLY_PATH.test(file.filename));
-  return runtime.reduce((sum, file) => sum + file.changes, 0) > 500;
 }
 function latestReviews(reviews) {
   const latest = new Map();
@@ -251,13 +284,18 @@ function approvedHuman(review, head, authorId, trusted) {
     trusted.has(review.user.login),
   ].every(Boolean);
 }
+export const APPROVAL_COMMANDS = ['/approve', '/approve-sensitive'];
+/** True when `body` is exactly one approval command naming `head`; surrounding whitespace is ignored. */
+export function approvalCommand(body, head) {
+  if (typeof body !== 'string') return false;
+  return APPROVAL_COMMANDS.some((command) => body.trim() === `${command} ${head}`);
+}
 function explicitComment(comment, head, trusted) {
   if (!comment.user) return false;
   return [
     comment.user.type === 'User',
     trusted.has(comment.user.login),
-    [`/approve ${head}`, `/approve-sensitive ${head}`].includes(comment.body.trim()),
-    !comment.body.includes('\n'),
+    approvalCommand(comment.body, head),
   ].every(Boolean);
 }
 function requireReady(pr) {
@@ -388,23 +426,47 @@ function adminReview(review, head) {
 function humanReview(human, head) {
   return human ? { provider: 'human', reviewId: human.id, commit: head } : null;
 }
-export function admissionDecision(input) {
-  const { pr, files, threads, comments, trusted, reviews } = input;
-  requireReady(pr);
-  const latest = latestReviews(reviews);
-  requireFindingsResolved(threads, latest);
-  const { human, provider } = reviewedHead(input, latest);
-  const risk = classifyRisk(
-    files,
-    [input.dependencySafe, input.releaseSafe].some(Boolean),
-    Boolean(crowdinExemption(input))
-  );
-  const approval = comments.findLast((comment) => explicitComment(comment, pr.head.sha, trusted));
-  requireSensitiveApproval(risk.sensitive, human, approval);
+/** Ordinary changes need no review: threads, requested changes and required CI still gate them. */
+function ordinaryDecision(input) {
+  const head = input.pr.head.sha;
   return {
     approved: true,
-    risk: risk.sensitive ? 'sensitive' : 'low',
+    risk: 'low',
+    // Stable across later bot reviews and comments, so the published receipt keeps matching.
+    review: releaseExemption(input) ?? {
+      provider: 'ordinary-policy',
+      kind: 'review-exempt',
+      commit: head,
+    },
+    sensitiveApprovalId: null,
+  };
+}
+function reviewedDecision(input, latest, sensitive) {
+  const { pr, comments, trusted } = input;
+  const { human, provider } = reviewedHead(input, latest);
+  const approval = comments.findLast((comment) => explicitComment(comment, pr.head.sha, trusted));
+  requireSensitiveApproval(sensitive, human, approval);
+  return {
+    approved: true,
+    risk: sensitive ? 'sensitive' : 'low',
     review: provider ?? humanReview(human, pr.head.sha) ?? input.adminAttestation,
     sensitiveApprovalId: approvalId(human, approval),
   };
+}
+export function admissionDecision(input) {
+  const { pr, files, threads, reviews } = input;
+  requireReady(pr);
+  const latest = latestReviews(reviews);
+  requireFindingsResolved(threads, latest);
+  const { sensitive } = classifyRisk(
+    files,
+    [input.dependencySafe, input.releaseSafe].some(Boolean)
+  );
+  // A canonical Crowdin sync may use its validated proof, but malformed scope or a
+  // missing receipt must never fall through to the ordinary exemption.
+  if (crowdinSource(pr)) {
+    return reviewedDecision(input, latest, sensitive || !crowdinExemption(input));
+  }
+  if (sensitive) return reviewedDecision(input, latest, true);
+  return ordinaryDecision(input);
 }

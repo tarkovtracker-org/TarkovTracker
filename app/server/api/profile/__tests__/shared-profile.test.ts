@@ -215,6 +215,31 @@ describe('Shared Profile API', () => {
       return undefined;
     });
   });
+  it.each([
+    { handle: false, requester: null, calls: 1 },
+    { handle: true, requester: 'viewer', calls: 1 },
+    { handle: false, requester: 'viewer', calls: 2 },
+  ])('checks profile buckets for %j', async ({ handle, requester, calls }) => {
+    const { createProfileRateGuard } = await import('@/server/api/profile/[userId]/[mode].get');
+    const consume = vi.fn().mockResolvedValue(true);
+    const resolve = vi.fn().mockResolvedValue(requester);
+    const guard = createProfileRateGuard(consume);
+    expect(await guard('ip', 'target:pvp', handle, resolve)).toBe(handle ? null : requester);
+    expect(consume).toHaveBeenCalledTimes(calls);
+    expect(consume).toHaveBeenNthCalledWith(1, 'shared-profile:ip:ip');
+    expect(resolve).toHaveBeenCalledTimes(handle ? 0 : 1);
+    if (calls === 2)
+      expect(consume).toHaveBeenNthCalledWith(2, 'shared-profile:requester:viewer:target:pvp');
+  });
+  it('denies before resolving authentication when the IP is exhausted', async () => {
+    const { createProfileRateGuard } = await import('@/server/api/profile/[userId]/[mode].get');
+    const resolve = vi.fn();
+    const guard = createProfileRateGuard(async () => false);
+    await expect(guard('ip', 'target:pvp', false, resolve)).rejects.toMatchObject({
+      statusCode: 429,
+    });
+    expect(resolve).not.toHaveBeenCalled();
+  });
   it('rejects invalid UUID', async () => {
     mockGetRouterParam.mockImplementation((_, key: string) => {
       if (key === 'userId') return 'not-a-uuid';

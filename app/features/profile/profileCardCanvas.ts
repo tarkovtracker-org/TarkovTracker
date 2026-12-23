@@ -20,7 +20,7 @@ const ACCENT_TOKEN: Record<ProfileAccentTheme, string> = {
   bear: '--color-error-400',
   labs: '--color-secondary-400',
   kappa: '--color-kappa-400',
-  supporter: '--color-supporter-400',
+  supporter: '--color-supporter-500',
 };
 const readCssToken = (styles: CSSStyleDeclaration | null, token: string, fallback: string) =>
   styles?.getPropertyValue(token).trim() || fallback;

@@ -93,6 +93,28 @@ describe('/api/tarkov-dev/account-names', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
   });
+  it.each([
+    [undefined, 20],
+    ['120', 120],
+    [15, 15],
+    [-1, 20],
+  ])(
+    'uses the configured minute budget %s without changing the hourly cap',
+    async (configured, expected) => {
+      useRuntimeConfigMock.mockReturnValue({ tarkovDevAccountNamesRateLimitPerMinute: configured });
+      getQueryMock.mockReturnValue({ ids: '1111' });
+      fetchMock.mockResolvedValue(upstream(200, profile('Test')));
+      await (
+        await loadHandler()
+      )({});
+      expect(
+        consumeSharedRateLimitWithResetMock.mock.calls.map((call) => call.slice(3, 5))
+      ).toEqual([
+        [expected, 60_000],
+        [100, 3_600_000],
+      ]);
+    }
+  );
   it('returns only the nickname and caches it', async () => {
     getQueryMock.mockReturnValue({ ids: '1111' });
     fetchMock.mockResolvedValue(upstream(200, profile('  Dysekt  ')));
@@ -157,6 +179,25 @@ describe('/api/tarkov-dev/account-names', () => {
     getQueryMock.mockReturnValue({ ids: '6666' });
     readSharedCacheMock.mockResolvedValue({ nickname: 'Cached' });
     expect((await (await loadHandler())({})).names['6666']).toBe('Cached');
+    expect(consumeSharedRateLimitWithResetMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+  it('charges one hourly request for a mixed batch and only fetches misses', async () => {
+    getQueryMock.mockReturnValue({ ids: '1111,2222' });
+    readSharedCacheMock.mockResolvedValueOnce({ nickname: null });
+    fetchMock.mockResolvedValue(upstream(200, profile('Fresh')));
+    expect((await (await loadHandler())({})).names).toEqual({ '1111': null, '2222': 'Fresh' });
+    expect(consumeSharedRateLimitWithResetMock).toHaveBeenCalledTimes(2);
+    expect(readSharedCacheMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+  it('blocks misses before upstream when the hourly limit is exhausted', async () => {
+    getQueryMock.mockReturnValue({ ids: '1111' });
+    consumeSharedRateLimitWithResetMock
+      .mockResolvedValueOnce({ allowed: true })
+      .mockResolvedValueOnce({ allowed: false, resetAt: null });
+    await expect((await loadHandler())({})).rejects.toMatchObject({ statusCode: 429 });
+    expect(readSharedCacheMock).toHaveBeenCalledTimes(1);
     expect(fetchMock).not.toHaveBeenCalled();
   });
   it.each([[''], ['abc'], ['12,xyz'], ['0'], ['1234567890123'], ['1,2,3,4,5,6,7,8,9,10,11']])(
@@ -167,6 +208,15 @@ describe('/api/tarkov-dev/account-names', () => {
       expect(fetchMock).not.toHaveBeenCalled();
     }
   );
+  it('stops before hourly accounting on a native denial without a reset timestamp', async () => {
+    getQueryMock.mockReturnValue({ ids: '1111' });
+    useRuntimeConfigMock.mockReturnValue({ tarkovDevAccountNamesRateLimitPerMinute: 120 });
+    consumeSharedRateLimitWithResetMock.mockResolvedValue({ allowed: false, resetAt: null });
+    await expect((await loadHandler())({})).rejects.toMatchObject({ statusCode: 429 });
+    expect(setResponseHeaderMock).toHaveBeenCalledWith(expect.anything(), 'Retry-After', 60);
+    expect(consumeSharedRateLimitWithResetMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
   it('returns 429 when rate limited', async () => {
     getQueryMock.mockReturnValue({ ids: '1111' });
     consumeSharedRateLimitWithResetMock.mockResolvedValue({
@@ -174,6 +224,7 @@ describe('/api/tarkov-dev/account-names', () => {
       resetAt: Date.now() + 30_000,
     });
     await expect((await loadHandler())({})).rejects.toMatchObject({ statusCode: 429 });
+    expect(readSharedCacheMock).not.toHaveBeenCalled();
     expect(setResponseHeaderMock).toHaveBeenCalledWith(
       expect.anything(),
       'Retry-After',
