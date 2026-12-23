@@ -259,12 +259,24 @@ const resolveRequesterUserId = async (
     timeoutMs: REST_FETCH_TIMEOUT_MS,
   });
 };
-const createProfileRateGuard = (cache: SharedCacheHandle, limit: number) => async (key: string) => {
-  if (isTestEnvironment) return;
-  if (!(await consumeRateLimit(cache, key, limit))) {
-    throw createError({ statusCode: 429, statusMessage: 'Too many requests' });
-  }
-};
+export function createProfileRateGuard(consume: (key: string) => Promise<boolean>) {
+  return async (
+    client: string,
+    target: string,
+    handle: boolean,
+    resolve: () => Promise<string | null>
+  ) => {
+    if (!(await consume(`shared-profile:ip:${client}`))) throw profileRateError();
+    const requester = handle ? null : await resolve();
+    if (requester === null) return null;
+    if (!(await consume(`shared-profile:requester:${requester}:${target}`)))
+      throw profileRateError();
+    return requester;
+  };
+}
+function profileRateError() {
+  return createError({ statusCode: 429, statusMessage: 'Too many requests' });
+}
 const readProfilePreferences = async (preferencesResponse: Response, userId: string) => {
   let preferencesRow: PreferencesRow | null = null;
   if (preferencesResponse.ok) {
@@ -609,19 +621,17 @@ export async function loadSharedProfile(event: H3Event, includeNavigation = fals
     sharedProfileRateLimitPerMinute,
     profileChristmasFounderUserId,
   } = readProfileRuntime(event);
-  const enforceRateLimit = createProfileRateGuard(
-    sharedCacheHandle,
-    sharedProfileRateLimitPerMinute
+  const enforceRateLimit = createProfileRateGuard((key) =>
+    isTestEnvironment
+      ? Promise.resolve(true)
+      : consumeRateLimit(sharedCacheHandle, key, sharedProfileRateLimitPerMinute)
   );
-  await enforceRateLimit(`shared-profile:ip:${clientIdentifier}`);
   const authHeader = getRequestHeader(event, 'authorization');
-  // Short links never return owner-only fields, so they skip requester auth resolution.
-  const requesterUserId = handle
-    ? null
-    : await resolveRequesterUserId(authHeader, supabaseAnonKey, supabaseUrl);
-  const requesterKey = requesterUserId ?? clientIdentifier;
-  await enforceRateLimit(
-    `shared-profile:requester:${requesterKey}:${identifier}:${requestedMode ?? 'default'}`
+  const requesterUserId = await enforceRateLimit(
+    clientIdentifier,
+    `${identifier}:${requestedMode ?? 'default'}`,
+    Boolean(handle),
+    () => resolveRequesterUserId(authHeader, supabaseAnonKey, supabaseUrl)
   );
   const { restFetch, abortResources } = createProfileRestClient({
     supabaseUrl,
