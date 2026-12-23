@@ -23,6 +23,11 @@ id = "6034d8d7b7534946bf04110c33ac3b88"
 binding = "PROGRESS_DIAGNOSTICS"
 service = "tarkovtracker-progress-diagnostics"
 
+# Private default fetch entrypoint. Deploy workers/pages-abuse before binding.
+[[env.production.services]]
+binding = "PAGES_ABUSE"
+service = "tarkovtracker-pages-abuse"
+
 [[env.production.durable_objects.bindings]]
 name = "API_GATEWAY_LIMITER"
 class_name = "ApiGatewayRateLimiter"
@@ -35,6 +40,8 @@ id = "6034d8d7b7534946bf04110c33ac3b88"
 [env.production.vars]
 NODE_ENV = "production"
 APP_URL = "https://tarkovtracker.org"
+# A4 opt-in; unset to restore the existing 20/minute account-name guard.
+NUXT_TARKOV_DEV_ACCOUNT_NAMES_RATE_LIMIT_PER_MINUTE = "120"
 
 # Analytics and diagnostics. Rate-limit /api/logs/client before enabling it.
 GA_MEASUREMENT_ID = "G-T1EESKHZPE"

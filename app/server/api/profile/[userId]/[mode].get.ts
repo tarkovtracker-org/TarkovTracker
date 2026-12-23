@@ -429,7 +429,8 @@ const readProfileRuntime = (event: H3Event) => {
   const trustProxy = Boolean(typedConfig.apiProtection?.trustProxy);
   const sharedCacheHandle = createSharedCacheHandle(
     typedConfig.public?.appUrl,
-    getRateLimiterBinding(event)
+    getRateLimiterBinding(event),
+    event
   );
   const clientIdentifier = getProxyAwareClientIdentifier(event, trustProxy);
   return {

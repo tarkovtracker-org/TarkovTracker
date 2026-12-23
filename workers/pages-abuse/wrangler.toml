@@ -1,0 +1,21 @@
+name = "tarkovtracker-pages-abuse"
+main = "src/index.ts"
+compatibility_date = "2026-01-09"
+workers_dev = false
+preview_urls = false
+
+# Private service binding only. 1001 belongs to api-gateway.
+[[ratelimits]]
+name = "PROFILE"
+namespace_id = "1002"
+simple = { limit = 120, period = 60 }
+
+[[ratelimits]]
+name = "TEAM"
+namespace_id = "1003"
+simple = { limit = 120, period = 60 }
+
+[[ratelimits]]
+name = "NAMES"
+namespace_id = "1004"
+simple = { limit = 120, period = 60 }

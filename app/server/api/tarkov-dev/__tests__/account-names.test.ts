@@ -93,6 +93,28 @@ describe('/api/tarkov-dev/account-names', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
   });
+  it.each([
+    [undefined, 20],
+    ['120', 120],
+    [15, 15],
+    [-1, 20],
+  ])(
+    'uses the configured minute budget %s without changing the hourly cap',
+    async (configured, expected) => {
+      useRuntimeConfigMock.mockReturnValue({ tarkovDevAccountNamesRateLimitPerMinute: configured });
+      getQueryMock.mockReturnValue({ ids: '1111' });
+      fetchMock.mockResolvedValue(upstream(200, profile('Test')));
+      await (
+        await loadHandler()
+      )({});
+      expect(
+        consumeSharedRateLimitWithResetMock.mock.calls.map((call) => call.slice(3, 5))
+      ).toEqual([
+        [expected, 60_000],
+        [100, 3_600_000],
+      ]);
+    }
+  );
   it('returns only the nickname and caches it', async () => {
     getQueryMock.mockReturnValue({ ids: '1111' });
     fetchMock.mockResolvedValue(upstream(200, profile('  Dysekt  ')));
@@ -186,6 +208,15 @@ describe('/api/tarkov-dev/account-names', () => {
       expect(fetchMock).not.toHaveBeenCalled();
     }
   );
+  it('stops before hourly accounting on a native denial without a reset timestamp', async () => {
+    getQueryMock.mockReturnValue({ ids: '1111' });
+    useRuntimeConfigMock.mockReturnValue({ tarkovDevAccountNamesRateLimitPerMinute: 120 });
+    consumeSharedRateLimitWithResetMock.mockResolvedValue({ allowed: false, resetAt: null });
+    await expect((await loadHandler())({})).rejects.toMatchObject({ statusCode: 429 });
+    expect(setResponseHeaderMock).toHaveBeenCalledWith(expect.anything(), 'Retry-After', 60);
+    expect(consumeSharedRateLimitWithResetMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
   it('returns 429 when rate limited', async () => {
     getQueryMock.mockReturnValue({ ids: '1111' });
     consumeSharedRateLimitWithResetMock.mockResolvedValue({

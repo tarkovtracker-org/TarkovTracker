@@ -173,7 +173,8 @@ const readTeamMembersStore = (
     trustProxy: Boolean(typedConfig.apiProtection?.trustProxy),
     sharedCacheHandle: createSharedCacheHandle(
       typedConfig.public?.appUrl,
-      getRateLimiterBinding(event)
+      getRateLimiterBinding(event),
+      event
     ),
   };
 };
