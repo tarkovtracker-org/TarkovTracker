@@ -1,7 +1,7 @@
 import { logger } from '@/utils/logger';
-// AccountDeletionCard helpers: deletion failure messages (including reading the failed response
-// body), account field masking, and sign-in provider badges. Session fencing, dialogs, and toasts
-// stay in the component.
+// Account deletion helpers: deletion failure messages (including reading the failed response
+// body), account field masking, and sign-in provider badges. Session fencing and toasts live in
+// useAccountDeletion; the dialogs are AccountDeletionConfirmModal and AccountDeletionCompleteModal.
 type Translate = (key: string) => string;
 /** Shown when a failed account deletion carries no usable detail. */
 export const ACCOUNT_DELETION_FALLBACK_ERROR = 'Failed to delete account. Please try again.';
