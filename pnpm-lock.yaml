@@ -21,6 +21,7 @@ overrides:
   esbuild: ^0.28.1
   fast-uri@3: ^3.1.8
   fast-xml-parser: 5.12.1
+  fflate@<0.8.4: 0.8.4
   follow-redirects: 1.16.2
   glob: 14.0.6
   handlebars: ^4.7.10
@@ -115,8 +116,8 @@ importers:
         specifier: ^14.2.1
         version: 14.4.0(vue@3.5.47(typescript@6.0.3))
       fflate:
-        specifier: ^0.8.3
-        version: 0.8.3
+        specifier: 0.8.4
+        version: 0.8.4
       h3:
         specifier: ^1.15.11
         version: 1.15.11
@@ -5003,8 +5004,8 @@ packages:
   fetchdts@0.2.0:
     resolution: {integrity: sha512-PJb4ZTGT2/wK78RmVrxZITStWabhZlKBsL52VOgq+c7clEkdHdEB+0rtzrXCbZJqeYJj+IwNWYqB5/G6vouA6A==}
 
-  fflate@0.8.3:
-    resolution: {integrity: sha512-tbZNuJrLwGUp3zshBtdy4W+ORxZuIh8a5ilyIEQDC5rY1f3U20JMry0Ll3WBzU58EZKsEuJFXhb5gwv8CsPvgA==}
+  fflate@0.8.4:
+    resolution: {integrity: sha512-31zLjOeUJqsPvFbeH42HtJbWsD1yuoqmx8qkBr34rC7FbWbN8R8wdFydoXLcT2zM+LjOdXZxUQ6e7lcub5vuoQ==}
 
   figures@2.0.0:
     resolution: {integrity: sha512-Oa2M9atig69ZkfwiApY8F2Yy+tzMbazyvqv21R0NsSC8floSOC09BbT1ITWAdoMGQvJ/aZnR1KMwdx9tvHnTNA==}
@@ -11875,7 +11876,7 @@ snapshots:
   '@vitest/ui@4.1.12(vitest@4.1.12)':
     dependencies:
       '@vitest/utils': 4.1.12
-      fflate: 0.8.3
+      fflate: 0.8.4
       flatted: 3.6.1
       pathe: 2.0.3
       sirv: 3.0.2
@@ -13266,7 +13267,7 @@ snapshots:
 
   fetchdts@0.2.0: {}
 
-  fflate@0.8.3: {}
+  fflate@0.8.4: {}
 
   figures@2.0.0:
     dependencies:
