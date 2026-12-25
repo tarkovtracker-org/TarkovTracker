@@ -1,7 +1,5 @@
 <template>
-  <div
-    class="flex scrollbar-none flex-wrap items-center gap-1.5 sm:flex-nowrap sm:justify-end sm:overflow-x-auto"
-  >
+  <div class="flex min-w-0 flex-wrap items-center gap-1.5 sm:justify-end">
     <TaskCardLocationBadge :task="task" :location-tooltip="locationTooltip" />
     <UBadge
       v-if="showProgressBadge"
