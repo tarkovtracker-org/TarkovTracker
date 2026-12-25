@@ -1,8 +1,9 @@
+import { isPlainObject } from './deepMerge';
 import { logger } from './logger';
 import { overlayEntries, scopedOverlay } from './overlayProjectors';
 import { adaptHideoutResponse, adaptItemsResponse } from './tarkov-json';
 import type { OverlayData } from './overlayTypes';
-import type { HideoutStation, TarkovItem } from '@/types/tarkov';
+import type { Craft, HideoutStation, TarkovItem } from '@/types/tarkov';
 export const addFallbackItems = (
   items: TarkovItem[],
   overlay: OverlayData,
@@ -63,4 +64,32 @@ export const addFallbackCrafts = (
       return { ...level, crafts: [...(level.crafts ?? []), ...adapted] };
     }),
   }));
+};
+const patchFor = (patches: unknown, id: string): Record<string, unknown> => {
+  const patch = isPlainObject(patches) ? patches[id] : undefined;
+  return isPlainObject(patch) ? patch : {};
+};
+const flagUnlessReplaced = (flag: true | undefined, list: unknown): true | undefined =>
+  Array.isArray(list) ? undefined : flag;
+const unflagCraft = (craft: Craft, patch: Record<string, unknown>): Craft => ({
+  ...craft,
+  inputsUnreadable: flagUnlessReplaced(craft.inputsUnreadable, patch.requiredItems),
+  questInputsUnreadable: flagUnlessReplaced(craft.questInputsUnreadable, patch.requiredQuestItems),
+});
+/** A list an overlay patch replaces is no longer the one the adapter had to fill in. */
+export const clearRepairedCraftFlags = (
+  station: HideoutStation,
+  patch: Record<string, unknown>
+): HideoutStation => {
+  if (!isPlainObject(patch.levels)) return station;
+  return {
+    ...station,
+    levels: station.levels.map((level) => {
+      const patches = patchFor(patch.levels, level.id).crafts;
+      return {
+        ...level,
+        crafts: level.crafts?.map((craft) => unflagCraft(craft, patchFor(patches, craft.id))),
+      };
+    }),
+  };
 };

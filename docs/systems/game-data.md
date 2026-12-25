@@ -68,7 +68,8 @@ where a view asks.
 - Missing data gives `unknown`, which is neither an offer nor a confirmed restriction. A craft with
   no declared task unlock is `unknown`, matching the catalog's `unlockState`.
 - A recipe with an unreadable or zero-count ingredient is left out of the snapshot. An unreadable
-  edition or quest item list stays absent and gives `unknown`.
+  edition or quest item list stays absent and gives `unknown`. A list that an overlay patch replaces
+  counts as read.
 
 Verdicts cover an option's own gates. They do not price a recipe or check that its inputs can be
 obtained. The snapshot carries `globalMaxTraders`, but no rule applies it: the caller supplies

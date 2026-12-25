@@ -195,6 +195,25 @@ describe('market catalog', () => {
     expect(data.crafts[1]).not.toHaveProperty('gameEditions');
     expect(data.crafts[1]).not.toHaveProperty('questInputs');
   });
+  it('trusts a craft list that an overlay patch replaces', async () => {
+    const crafts = [
+      { ...rawCraft, id: 'repaired', requiredItems: undefined, requiredQuestItems: undefined },
+      { ...rawCraft, id: 'untouched', requiredItems: undefined },
+    ];
+    const { options } = upstream(responses('regular', [rawBarter], crafts));
+    const repair = { requiredItems: [{ item: { id: 'input' }, count: 3 }], requiredQuestItems: [] };
+    const levels = { 'station-1': { crafts: { repaired: repair, untouched: { duration: 30 } } } };
+    const payload = await buildNeutralCatalog('market', 'regular', {
+      snapshot: { ...snapshot, overlay: { hideout: { station: { levels } } } },
+      upstream: options,
+    });
+    const data = payload.data as unknown as MarketSnapshot;
+    expect(data.crafts.map(({ id }) => id)).toEqual(['repaired']);
+    expect(data.crafts[0]).toMatchObject({
+      inputs: [{ item: 'input', count: 3 }],
+      questInputs: [],
+    });
+  });
   it('drops a barter whose inputs are only partly readable', async () => {
     const partial = {
       ...rawBarter,
