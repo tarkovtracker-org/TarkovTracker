@@ -83,7 +83,7 @@
         />
         <TaskCardStatusReason :task="task" :is-failed="isFailed" :is-invalid="isInvalid" />
         <div v-if="showNeededBy" class="text-surface-400 text-xs">
-          <span class="text-surface-500">
+          <span>
             <UIcon name="i-mdi-account-multiple-outline" class="mr-1 inline h-4 w-4" />
             {{
               t(

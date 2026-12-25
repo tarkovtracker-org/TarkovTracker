@@ -58,7 +58,7 @@
           aria-hidden="true"
         >
           <template v-for="(part, index) in props.shortcutParts" :key="index">
-            <span v-if="index > 0" class="text-surface-500 text-[10px]">+</span>
+            <span v-if="index > 0" class="text-surface-400 text-xs">+</span>
             <UKbd size="sm" class="max-w-24 truncate">{{ part }}</UKbd>
           </template>
         </span>

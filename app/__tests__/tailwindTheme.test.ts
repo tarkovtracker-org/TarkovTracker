@@ -183,6 +183,32 @@ describe.each(['hsl', 'oklch'])('%s link and focus ring contrast', (palette) => 
     }
   });
 });
+it('keeps muted card/input ink and active light tabs at AA contrast', () => {
+  const lightShell = /--color-surface-900:\s*hsl\(([^)]+)\)/
+    .exec(lightBlock)![1]!
+    .match(/[\d.]+/g)!
+    .map(Number);
+  for (const palette of ['hsl', 'oklch'] as const) {
+    const muted = tokenLuminance('surface-400', palette);
+    expect(ratio(muted, tokenLuminance('surface-900', palette))).toBeGreaterThanOrEqual(4.5);
+    expect(ratio(muted, tokenLuminance('surface-800', palette))).toBeGreaterThanOrEqual(4.5);
+    expect(
+      ratio(tokenLuminance('primary-800', palette), luminance(hslToRgb(lightShell)))
+    ).toBeGreaterThanOrEqual(4.5);
+  }
+});
+it('does not register removed Nuxt UI palettes or reference undefined surface-450', () => {
+  const nuxtConfig = readFileSync(`${process.cwd()}/nuxt.config.ts`, 'utf8');
+  const uiColors = /ui:\s*\{\s*theme:\s*\{\s*colors:\s*\[([^\]]+)\]/s.exec(nuxtConfig)?.[1] ?? '';
+  expect(uiColors).not.toMatch(/['"](?:brand|accent)['"]/);
+  const sources = readdirSync(`${process.cwd()}/app`, { recursive: true, encoding: 'utf8' }).filter(
+    (file) => /\.(vue|ts)$/.test(file) && !/__tests__|node_modules/.test(file)
+  );
+  const undefinedSurface = sources.filter((file) =>
+    /\bsurface-450\b/.test(readFileSync(`${process.cwd()}/app/${file}`, 'utf8'))
+  );
+  expect(undefinedSurface).toEqual([]);
+});
 it('never draws a focus ring with primary-500, which fails 3:1 on light surfaces', () => {
   const sources = readdirSync(`${process.cwd()}/app`, { recursive: true, encoding: 'utf8' }).filter(
     (file) => /\.(vue|ts)$/.test(file) && !/__tests__|node_modules/.test(file)
