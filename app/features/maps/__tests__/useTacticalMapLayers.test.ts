@@ -1,0 +1,174 @@
+// @vitest-environment happy-dom
+import L from 'leaflet';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { effectScope, nextTick, reactive, ref, shallowRef, type EffectScope } from 'vue';
+import { useTacticalMapLayers } from '@/features/maps/composables/useTacticalMapLayers';
+import { MAP_TACTICAL_COLORS } from '@/utils/theme-colors';
+import type { MapMark } from '@/features/maps/utils/marksHash';
+import type { TarkovMap } from '@/types/tarkov';
+const NEEDED = '#123456';
+const store = reactive({
+  itemsById: new Map([
+    [
+      'key-1',
+      {
+        id: 'key-1',
+        name: 'Dorm <b>314</b> key',
+        link: 'https://tarkov.dev/item/dorm-314',
+        wikiLink: 'https://evil.example/wiki',
+      },
+    ],
+  ]),
+  getTaskById: (id: string) =>
+    id === 'task-1'
+      ? { name: 'Chemical', objectives: [{ id: 'obj-1', requiredKeys: [[{ id: 'key-1' }]] }] }
+      : undefined,
+});
+vi.mock('@/stores/useMetadata', () => ({ useMetadataStore: () => store }));
+vi.mock('@/stores/usePreferences', () => ({
+  usePreferencesStore: () => ({ getWikiUseAntifandom: false }),
+}));
+const at = (x: number, z: number, y = 0) => ({ x, y, z });
+const fullMap = {
+  id: 'customs',
+  name: 'Customs',
+  hazards: [
+    { hazardType: 'minefield', position: at(5, 5), outline: [at(0, 0), at(10, 0), at(10, 10)] },
+    { hazardType: 'sniper', position: at(NaN, 5), outline: [] },
+  ],
+  switches: [{ id: 's1', name: 'switch_00409_power', position: at(20, 20) }],
+  locks: [
+    { lockType: 'door', key: 'key-1', position: at(30, 30) },
+    { lockType: 'door', key: 'gone', needsPower: true, position: at(40, 40) },
+  ],
+} as unknown as TarkovMap;
+const mark = { id: 'obj-1', taskId: 'task-1', zones: [], users: ['self'] } as MapMark;
+let scope: EffectScope;
+let host: HTMLElement;
+let instance: L.Map;
+const setup = (map = fullMap) => {
+  const layer = L.layerGroup().addTo(instance);
+  const visible = { hazards: ref(false), switches: ref(false), locks: ref(false) };
+  const marks = shallowRef<MapMark[]>([]);
+  const floor = ref('1');
+  const delta = ref(0);
+  scope = effectScope();
+  const { available } = scope.run(() =>
+    useTacticalMapLayers({
+      map: () => map,
+      drawable: () => true,
+      instance: shallowRef(instance),
+      leaflet: shallowRef(L),
+      layer: shallowRef(layer),
+      floor,
+      visible,
+      visibleMarks: () => marks.value,
+      neededColor: () => NEEDED,
+      popupClass: 'test-popup',
+      fitPopup: vi.fn(),
+      markElevation: vi.fn(),
+      floorDelta: () => delta.value,
+      t: (key, params) => (params ? `${key} ${Object.values(params).join()}` : key),
+    })
+  )!;
+  return { layer, visible, marks, floor, delta, available };
+};
+const pins = (kind: string) => [...host.querySelectorAll<HTMLElement>(`.map-pin--${kind}`)];
+const popupText = () => host.querySelector('.leaflet-popup-content')?.textContent;
+describe('useTacticalMapLayers', () => {
+  beforeEach(() => {
+    host = document.createElement('div');
+    document.body.append(host);
+    instance = L.map(host, { center: [0, 0], zoom: 1, zoomAnimation: false, fadeAnimation: false });
+  });
+  afterEach(() => {
+    scope.stop();
+    instance.remove();
+    host.remove();
+  });
+  it('draws nothing until a layer is switched on, and clears it when switched off', async () => {
+    const { layer, visible } = setup();
+    expect(layer.getLayers()).toHaveLength(0);
+    visible.locks.value = true;
+    await nextTick();
+    expect(layer.getLayers()).toHaveLength(2);
+    visible.locks.value = false;
+    await nextTick();
+    expect(layer.getLayers()).toHaveLength(0);
+  });
+  it('reports only the layers the map has usable data for', () => {
+    expect(setup().available.value).toEqual({ hazards: true, switches: true, locks: true });
+    scope.stop();
+    const sparse = { ...fullMap, hazards: [fullMap.hazards![1]!], switches: undefined, locks: [] };
+    expect(setup(sparse).available.value).toEqual({
+      hazards: false,
+      switches: false,
+      locks: false,
+    });
+  });
+  it('draws hazard areas below objectives, faded off the selected floor', async () => {
+    const { layer, visible, floor, delta } = setup();
+    visible.hazards.value = true;
+    await nextTick();
+    const area = () => layer.getLayers()[0] as L.Polygon;
+    expect(layer.getLayers()).toHaveLength(1);
+    expect(area().options.color).toBe(MAP_TACTICAL_COLORS.minefield);
+    expect(Number(instance.getPane(area().options.pane!)!.style.zIndex)).toBeLessThan(400);
+    const onFloor = area().options.fillOpacity!;
+    area().openPopup();
+    expect(popupText()).toBe('maps.tactical.hazards.minefield');
+    delta.value = 1;
+    floor.value = '2';
+    await nextTick();
+    expect(area().options.fillOpacity).toBeLessThan(onFloor);
+  });
+  it('opens a switch from the keyboard without showing its internal name', async () => {
+    const { visible } = setup();
+    visible.switches.value = true;
+    await nextTick();
+    const button = pins('switch')[0]!.parentElement!;
+    expect(button.tabIndex).toBe(0);
+    const press = new KeyboardEvent('keypress', { bubbles: true });
+    Object.defineProperty(press, 'keyCode', { value: 13 });
+    button.dispatchEvent(press);
+    expect(popupText()).toBe('maps.tactical.switches.power');
+    expect(host.innerHTML).not.toContain('switch_00409');
+  });
+  it('names the key as text, with trusted links only', async () => {
+    const { layer, visible } = setup();
+    visible.locks.value = true;
+    await nextTick();
+    expect(pins('lock').map((pin) => pin.getAttribute('aria-label'))).toEqual([
+      'maps.tactical.locked_door Dorm <b>314</b> key',
+      'maps.tactical.locked_door maps.tactical.unknown_key',
+    ]);
+    const [known, unknown] = layer.getLayers() as [L.Marker, L.Marker];
+    known.openPopup();
+    const popup = host.querySelector('.leaflet-popup-content')!;
+    expect(popup.querySelector('b')).toBeNull();
+    expect([...popup.querySelectorAll('a')].map((link) => link.href)).toEqual([
+      'https://tarkov.dev/item/dorm-314',
+    ]);
+    unknown.openPopup();
+    expect(popupText()).toContain('maps.tactical.needs_power');
+  });
+  it('highlights doors a visible task needs, keeping popups when nothing changed', async () => {
+    const { layer, visible, marks } = setup();
+    visible.locks.value = true;
+    marks.value = [mark];
+    await nextTick();
+    const colors = () => pins('lock').map((pin) => pin.style.getPropertyValue('--pin-color'));
+    expect(colors()).toEqual([NEEDED, MAP_TACTICAL_COLORS.lock]);
+    expect(pins('lock')[0]!.getAttribute('aria-label')).toContain('needed_for Chemical');
+    const before = layer.getLayers()[0] as L.Marker;
+    before.openPopup();
+    expect(host.querySelector('.leaflet-popup-content h3')!.textContent).not.toContain('Chemical');
+    expect(popupText()).toContain('needed_for Chemical');
+    marks.value = [{ ...mark }];
+    await nextTick();
+    expect(layer.getLayers()[0]).toBe(before);
+    marks.value = [];
+    await nextTick();
+    expect(colors()).toEqual([MAP_TACTICAL_COLORS.lock, MAP_TACTICAL_COLORS.lock]);
+  });
+});

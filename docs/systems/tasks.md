@@ -608,6 +608,24 @@ and the Factory emergency exit key beside ZB-013's activation requirement. Smoke
 availability signal, not a flare the player must bring. Additional activation steps and cues are
 not invented when data is missing. Refresh both sections in the overlay; the app keeps no copy.
 
+## Map detail layers
+
+Three opt-in layers show hazards, switches and locked doors from the map's own `hazards`,
+`switches` and `locks` lists in `tasks-core`. All start off, have no account sync, and get no
+Layers row on a map without usable data. `app/utils/maps/tacticalLocations.ts` validates the
+lists, and `app/features/maps/composables/useTacticalMapLayers.ts` draws them.
+
+- An outline needs at least three finite points; otherwise the hazard falls back to a pin at its
+  position. An entry without a drawable position is dropped.
+- Areas sit in their own pane below objectives, so an objective always takes the click. Areas on
+  another floor fade; pins get the usual floor badge and fade.
+- Switch names upstream are internal scene names. They only select a translated kind and are never
+  shown. Every upstream extract link on Customs and The Lab points at the same switch, so the app does
+  not claim which extract a switch opens.
+- Only `door` locks are shown. `trunk` locks (cars and safes) often carry a placeholder key.
+- A door whose key a visible objective requires takes the regular objective color and names the
+  task. Doors may already be unlocked in a raid; the layer is not live status.
+
 ## Map markers, legend, and sizing
 
 The map links to the creator of the active artwork using the credits in
@@ -668,7 +686,8 @@ the In-raid position and Help toolbar. The panel covers the map's right side, op
 on maps at least 768 px wide, and moves the zoom controls to its left edge while open.
 
 `app/features/maps/utils/mapLayerGroups.ts` owns the Layers rows. Task rows are always
-listed; extract/location rows depend on drawable markers. Hidden rows remain listed.
+listed; extract/location/detail rows depend on drawable markers. Hidden rows remain listed.
+The opt-in Map details group is left out of the hidden count and Show all layers.
 Shared/unknown and co-op start visible when either faction's extracts starts visible.
 The shared row shows “unknown” only when the map contains unclassified markers. Local
 `mapLayerVisibility` overrides defaults across refresh, navigation and fullscreen. Changing

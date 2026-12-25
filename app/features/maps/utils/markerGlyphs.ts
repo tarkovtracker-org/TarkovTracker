@@ -5,6 +5,9 @@ import type { MapMarkerColorKey } from '@/utils/theme-colors';
 /** Marker categories that render an icon chip on the map and in the legend. */
 export type MapMarkerGlyphKind =
   'pmc' | 'scav' | 'shared' | 'coop' | 'transit' | 'extract' | 'boss' | 'spawn';
+/** Pins of the opt-in map detail layers, which have fixed colors. */
+export type MapTacticalGlyphKind = 'hazard' | 'switch' | 'lock';
+export type MapPinGlyphKind = MapMarkerGlyphKind | MapTacticalGlyphKind;
 /** Running through a doorway: the familiar extraction cue, without a faction restriction. */
 const EXIT_GLYPH_PATH =
   'M13.34 8.17c-.93 0-1.69-.77-1.69-1.7a1.69 1.69 0 0 1 1.69-1.69c.94 0 1.7.76 1.7 1.69s-.76 1.7-1.7 1.7M10.3 19.93l-5.93-1.18l.34-1.7l4.15.85l1.35-6.86l-1.52.6v2.86H7v-3.96l4.4-1.87l.67-.08c.6 0 1.1.34 1.43.85l.86 1.35c.68 1.21 2.03 2.03 3.64 2.03v1.68c-1.86 0-3.56-.83-4.66-2.1l-.5 2.54l1.77 1.69V23h-1.69v-5.1l-1.78-1.69zM21 23h-2V3H6v13.11l-2-.42V1h17zM6 23H4v-3.22l2 .42z';
@@ -12,7 +15,7 @@ const EXIT_GLYPH_PATH =
  * 24x24 Material Design Icons path data (Apache-2.0, @iconify-json/mdi). Leaflet markers are
  * plain DOM, so the map and the legend share these paths instead of rendering UIcon per marker.
  */
-export const MAP_MARKER_GLYPH_PATHS: Record<MapMarkerGlyphKind, string> = {
+export const MAP_MARKER_GLYPH_PATHS: Record<MapPinGlyphKind, string> = {
   pmc: 'M12 1L3 5v6c0 5.55 3.84 10.74 9 12c5.16-1.26 9-6.45 9-12V5zm0 4a3 3 0 0 1 3 3a3 3 0 0 1-3 3a3 3 0 0 1-3-3a3 3 0 0 1 3-3m5.13 12A9.7 9.7 0 0 1 12 20.92A9.7 9.7 0 0 1 6.87 17c-.34-.5-.63-1-.87-1.53c0-1.65 2.71-3 6-3s6 1.32 6 3c-.24.53-.53 1.03-.87 1.53',
   scav: 'M12 2a9 9 0 0 0-9 9a8.99 8.99 0 0 0 4 7.47V22h2v-3h2v3h2v-3h2v3h2v-3.54c2.47-1.65 4-4.46 4-7.46a9 9 0 0 0-9-9m-4 9a2 2 0 0 1 2 2a2 2 0 0 1-2 2a2 2 0 0 1-2-2a2 2 0 0 1 2-2m8 0a2 2 0 0 1 2 2a2 2 0 0 1-2 2a2 2 0 0 1-2-2a2 2 0 0 1 2-2m-4 3l1.5 3h-3z',
   shared: EXIT_GLYPH_PATH,
@@ -24,6 +27,13 @@ export const MAP_MARKER_GLYPH_PATHS: Record<MapMarkerGlyphKind, string> = {
   // mdi:account-group - a squad spawns together at one location
   spawn:
     'M12 5.5A3.5 3.5 0 0 1 15.5 9a3.5 3.5 0 0 1-3.5 3.5A3.5 3.5 0 0 1 8.5 9A3.5 3.5 0 0 1 12 5.5M5 8c.56 0 1.08.15 1.53.42c-.15 1.43.27 2.85 1.13 3.96C7.16 13.34 6.16 14 5 14a3 3 0 0 1-3-3a3 3 0 0 1 3-3m14 0a3 3 0 0 1 3 3a3 3 0 0 1-3 3c-1.16 0-2.16-.66-2.66-1.62a5.54 5.54 0 0 0 1.13-3.96c.45-.27.97-.42 1.53-.42M5.5 18.25c0-2.07 2.91-3.75 6.5-3.75s6.5 1.68 6.5 3.75V20h-13zM0 20v-1.5c0-1.39 1.89-2.56 4.45-2.9c-.59.68-.95 1.62-.95 2.65V20zm24 0h-3.5v-1.75c0-1.03-.36-1.97-.95-2.65c2.56.34 4.45 1.51 4.45 2.9z',
+  // mdi:alert
+  hazard: 'M13 14h-2V9h2m0 9h-2v-2h2M1 21h22L12 2z',
+  // mdi:toggle-switch
+  switch:
+    'M17 7H7a5 5 0 0 0-5 5a5 5 0 0 0 5 5h10a5 5 0 0 0 5-5a5 5 0 0 0-5-5m0 8a3 3 0 0 1-3-3a3 3 0 0 1 3-3a3 3 0 0 1 3 3a3 3 0 0 1-3 3',
+  // mdi:lock
+  lock: 'M12 17a2 2 0 0 0 2-2a2 2 0 0 0-2-2a2 2 0 0 0-2 2a2 2 0 0 0 2 2m6-9a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2h1V6a5 5 0 0 1 5-5a5 5 0 0 1 5 5v2zm-6-5a3 3 0 0 0-3 3v2h6V6a3 3 0 0 0-3-3',
 };
 /** The user-customizable color that fills each glyph chip. */
 export const MAP_MARKER_GLYPH_COLOR_KEYS: Record<MapMarkerGlyphKind, MapMarkerColorKey> = {
@@ -72,8 +82,13 @@ const PIN_LABEL_CLASS =
   'map-pin-label absolute top-1.5 left-0 hidden -translate-x-1/2 rounded-full border-2 border-(--pin-color) bg-surface-900 px-2 py-1 text-xs leading-none font-semibold whitespace-nowrap text-surface-100 shadow-md group-hover/pin:block group-[.is-open]/pin:block';
 /** Shows the label while the map shows all names. */
 const ALL_NAMES_LABEL_CLASS = 'in-[.map-names-visible]:block';
-/** Pins whose name is the same on every marker, so it only shows on hover and tap. */
-const HOVER_ONLY_NAME_KINDS: ReadonlySet<MapMarkerGlyphKind> = new Set(['spawn']);
+/** Pins with repeated names, or too many to label at once: names only show on hover and tap. */
+const HOVER_ONLY_NAME_KINDS: ReadonlySet<MapPinGlyphKind> = new Set([
+  'spawn',
+  'hazard',
+  'switch',
+  'lock',
+]);
 /**
  * A pin whose marker is on another floor fades and desaturates so the selected floor reads first;
  * its floor arrow stays fully opaque. Hovering or opening the pin restores it.
@@ -93,7 +108,7 @@ export const MAP_PIN_ICON_CLASS = 'hover:z-100000! has-[.is-open]:z-100000!';
  * and a name label beside it. The accessible name is always the label.
  */
 export function createMapPinElement(
-  kind: MapMarkerGlyphKind,
+  kind: MapPinGlyphKind,
   color: string,
   label: string
 ): HTMLElement {

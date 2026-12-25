@@ -64,6 +64,7 @@ const { mapState, mockMapInstance, resetMapMarkerColorsSpy } = vi.hoisted(() => 
       spawnLayer: null as unknown,
       transitLayer: null as unknown,
       bossLayer: null as unknown,
+      tacticalLayer: null as unknown,
       artworkAttribution: undefined as { name: string; url: string } | undefined,
     },
   };
@@ -107,6 +108,7 @@ vi.mock('@/composables/useLeafletMap', () => ({
       spawnLayer: shallowRef(mapState.spawnLayer),
       transitLayer: shallowRef(mapState.transitLayer),
       bossLayer: shallowRef(mapState.bossLayer),
+      tacticalLayer: shallowRef(mapState.tacticalLayer),
       satelliteSupported: ref(mapState.satelliteSupported),
       satelliteAvailable: ref(mapState.satelliteAvailable),
       satelliteToggleDisabled: ref(false),
@@ -165,6 +167,7 @@ vi.mock('@/stores/usePreferences', () => ({
 }));
 vi.mock('@/stores/useMetadata', () => ({
   useMetadataStore: () => ({
+    getTaskById: () => undefined,
     objectives: [
       { id: 'objective-a', taskId: 'task-a', description: 'Objective A' },
       { id: 'objective-b', taskId: 'task-b', description: 'Objective B' },
@@ -242,6 +245,7 @@ describe('LeafletMap controls', () => {
     mapState.spawnLayer = null;
     mapState.transitLayer = null;
     mapState.bossLayer = null;
+    mapState.tacticalLayer = null;
     mapState.fitZoom = null;
     mapState.artworkAttribution = undefined;
     localStorage.clear();
@@ -301,6 +305,41 @@ describe('LeafletMap controls', () => {
     first.unmount();
     const second = await mountMap({ map });
     expect(second.get('[data-layer="bosses"]').attributes('aria-checked')).toBe('true');
+    second.unmount();
+  });
+  it('offers map details only with data, off by default, and remembers them', async () => {
+    const plain = await mountMap();
+    const plainRow = await openLayersPanel(plain);
+    ['hazards', 'switches', 'locks'].forEach((key) => expect(plainRow(key).exists()).toBe(false));
+    const hiddenBefore = plain.get('[data-testid="map-layers-toggle"]').text();
+    plain.unmount();
+    localStorage.clear();
+    const position = { x: 1, y: 0, z: 1 };
+    const map = {
+      ...mapData,
+      svg: maps.groundzero.svg as unknown as MapSvgConfig,
+      hazards: [{ hazardType: 'minefield', position }],
+      switches: [{ id: 's', name: 'switch_1_power', position }],
+      locks: [
+        { lockType: 'trunk', key: 'k', position },
+        { lockType: 'door', key: 'k', position: { ...position, x: Number.NaN } },
+      ],
+    };
+    const first = await mountMap({ map });
+    const row = await openLayersPanel(first);
+    expect(row('hazards').attributes('aria-checked')).toBe('false');
+    expect(row('switches').attributes('aria-checked')).toBe('false');
+    expect(row('locks').exists()).toBe(false);
+    expect(first.get('[data-testid="map-layers-toggle"]').text()).toBe(hiddenBefore);
+    await first.get('[data-testid="map-layers-show-all"]').trigger('click');
+    expect(row('hazards').attributes('aria-checked')).toBe('false');
+    expect(savedLayers.value).not.toHaveProperty('hazards');
+    await row('hazards').trigger('click');
+    expect(savedLayers.value).toMatchObject({ hazards: true });
+    first.unmount();
+    const second = await mountMap({ map });
+    expect(second.get('[data-layer="hazards"]').attributes('aria-checked')).toBe('true');
+    expect(second.get('[data-layer="switches"]').attributes('aria-checked')).toBe('false');
     second.unmount();
   });
   it('refits an open boss popup when the map viewport shrinks', async () => {

@@ -6,6 +6,7 @@ import {
   getLayerGroupState,
   getLayerGroupToggleTargets,
   NEUTRAL_OBJECTIVE_SWATCH,
+  standardLayerGroups,
   type MapLayerGroupsInput,
 } from '@/features/maps/utils/mapLayerGroups';
 import { MAP_MARKER_COLORS } from '@/utils/theme-colors';
@@ -19,6 +20,9 @@ const createInput = (available: Partial<MapLayerGroupsInput['available']> = {}) 
     transit: toggle(true),
     spawns: toggle(false),
     bosses: toggle(false),
+    hazards: toggle(false),
+    switches: toggle(false),
+    locks: toggle(false),
     available: {
       pmc: true,
       scav: true,
@@ -28,6 +32,9 @@ const createInput = (available: Partial<MapLayerGroupsInput['available']> = {}) 
       transit: true,
       spawns: true,
       bosses: false,
+      hazards: false,
+      switches: false,
+      locks: false,
       ...available,
     },
   }) satisfies MapLayerGroupsInput;
@@ -64,6 +71,14 @@ describe('buildMapLayerGroups', () => {
   it('counts hidden rows', () => {
     expect(countHiddenLayers(buildMapLayerGroups(createInput()))).toBe(3);
     expect(countHiddenLayers(buildMapLayerGroups(createInput({ spawns: false })))).toBe(2);
+  });
+  it('lists the opt-in map details last, only with data, without counting them as hidden', () => {
+    const input = createInput({ hazards: true, locks: true });
+    expect(keysOf(input).at(-1)).toEqual(['details', ['hazards', 'locks']]);
+    const all = buildMapLayerGroups(createInput({ hazards: true, switches: true, locks: true }));
+    expect(all.at(-1)!.items.map((item) => item.swatch)).toEqual(['hazard', 'switch', 'lock']);
+    expect(countHiddenLayers(all)).toBe(countHiddenLayers(buildMapLayerGroups(createInput())));
+    expect(standardLayerGroups(all).map((group) => group.key)).not.toContain('details');
   });
   it('reads a group checkbox from its rows and shows hidden rows before hiding all', () => {
     const [tasks, extracts, locations] = buildMapLayerGroups(createInput());

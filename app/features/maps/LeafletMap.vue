@@ -284,6 +284,7 @@
     useLeafletMapControls,
   } from '@/features/maps/composables/useLeafletMapControls';
   import { useRaidPositionMarker } from '@/features/maps/composables/useRaidPositionMarker';
+  import { useTacticalMapLayers } from '@/features/maps/composables/useTacticalMapLayers';
   import LeafletObjectiveStack from '@/features/maps/LeafletObjectiveStack.vue';
   import LeafletObjectiveTooltip from '@/features/maps/LeafletObjectiveTooltip.vue';
   import MapBossSpawnDetails from '@/features/maps/MapBossSpawnDetails.vue';
@@ -319,6 +320,7 @@
     buildMapLayerGroups,
     countHiddenLayers,
     getLayerGroupToggleTargets,
+    standardLayerGroups,
     type MapLayerGroup,
     type MapLayerItem,
   } from '@/features/maps/utils/mapLayerGroups';
@@ -523,6 +525,7 @@
     spawnLayer,
     transitLayer,
     bossLayer,
+    tacticalLayer,
     setFloor,
     refreshView,
     getFitZoom,
@@ -581,6 +584,9 @@
     mapTransits,
     showTransits,
     showBossSpawns,
+    showHazards,
+    showSwitches,
+    showLocks,
     hasCoopExtracts,
     hasPmcExtracts,
     hasPmcSpawns,
@@ -638,17 +644,39 @@
   const bossPins = computed(() =>
     showBossSpawns.value && hasRenderConfig.value ? getBossPins(props.map) : []
   );
+  const LOCATION_POPUP_CLASS =
+    '[&_.leaflet-popup-content-wrapper]:border [&_.leaflet-popup-content-wrapper]:border-line';
+  const objectiveVisibility: Record<MapObjectiveCategory, Ref<boolean>> = {
+    self: mapShowSelfObjectives,
+    pinned: mapShowPinnedObjectives,
+    team: mapShowTeamObjectives,
+  };
+  const { available: tacticalAvailable } = useTacticalMapLayers({
+    map: () => props.map,
+    drawable: () => hasRenderConfig.value,
+    instance: mapInstance,
+    leaflet,
+    layer: tacticalLayer,
+    floor: selectedFloor,
+    visible: { hazards: showHazards, switches: showSwitches, locks: showLocks },
+    visibleMarks: () => props.marks.filter(isObjectiveMarkVisible),
+    neededColor: () => mapColors.value.SELF_OBJECTIVE,
+    popupClass: LOCATION_POPUP_CLASS,
+    fitPopup: fitLocationPopup,
+    markElevation: addPinElevation,
+    floorDelta: (elevation) => getMapFloorDelta(props.map, selectedFloor.value, elevation),
+    t,
+  });
+  function isObjectiveMarkVisible(mark: MapMark): boolean {
+    return objectiveVisibility[mapObjectiveCategory(mark.pinned === true, mark.users ?? [])].value;
+  }
   const appContext = getCurrentInstance()!.appContext;
   const layerGroups = computed(() =>
     buildMapLayerGroups({
       t,
       colors: mapColors.value,
       objectiveColorMode: preferencesStore.getMapObjectiveColorMode,
-      objectives: {
-        self: mapShowSelfObjectives,
-        pinned: mapShowPinnedObjectives,
-        team: mapShowTeamObjectives,
-      },
+      objectives: objectiveVisibility,
       extracts: {
         pmc: showPmcExtracts,
         scav: showScavExtracts,
@@ -658,6 +686,9 @@
       transit: showTransits,
       spawns: showPmcSpawns,
       bosses: showBossSpawns,
+      hazards: showHazards,
+      switches: showSwitches,
+      locks: showLocks,
       available: {
         pmc: props.showExtractToggle && hasPmcExtracts.value,
         scav: props.showExtractToggle && hasScavExtracts.value,
@@ -668,6 +699,7 @@
         transit: hasTransits.value,
         spawns: props.showSpawnToggle && hasPmcSpawns.value,
         bosses: Boolean(props.map.bossSpawns?.length),
+        ...tacticalAvailable.value,
       },
     })
   );
@@ -727,7 +759,7 @@
     rememberLayer(item);
   };
   const showAllLayers = () => {
-    layerGroups.value.forEach((group) => group.items.forEach(showLayer));
+    standardLayerGroups(layerGroups.value).forEach((group) => group.items.forEach(showLayer));
   };
   /** A group checkbox shows the group's hidden rows, or hides every row once all are shown. */
   const toggleLayerGroup = (group: MapLayerGroup) => {
@@ -787,7 +819,10 @@
     fitZoom.value = getFitZoom();
     refitLocationPopups(extractLayer.value);
     // Resize can refit the whole map after the Leaflet resize event and override popup auto-pan.
-    void nextTick(() => refitLocationPopups(bossLayer.value));
+    void nextTick(() => {
+      refitLocationPopups(bossLayer.value);
+      refitLocationPopups(tacticalLayer.value);
+    });
   };
   function refitLocationPopups(group: L.LayerGroup | null): void {
     group?.eachLayer?.((layer) => {
@@ -1558,16 +1593,11 @@
       pinned: mapColors.value.PINNED_OBJECTIVE,
       team: mapColors.value.TEAM_OBJECTIVE,
     };
-    const categoryEnabled: Record<MapObjectiveCategory, boolean> = {
-      self: mapShowSelfObjectives.value,
-      pinned: mapShowPinnedObjectives.value,
-      team: mapShowTeamObjectives.value,
-    };
     props.marks.forEach((mark) => {
       const objectiveId = mark.id;
       if (!objectiveId) return;
       const category = mapObjectiveCategory(mark.pinned === true, mark.users ?? []);
-      if (!mark.story && !categoryEnabled[category]) return;
+      if (!mark.story && !isObjectiveMarkVisible(mark)) return;
       const markerColor = mark.color ?? categoryColors[category];
       const taskId = mark.taskId;
       const glyphKind = getObjectiveGlyphKind(mark.type);
@@ -1820,6 +1850,10 @@
     element.appendChild(indicator);
     return true;
   }
+  /** Badge and fade a pin on another floor. */
+  function addPinElevation(pin: HTMLElement, elevation: MapElevation): void {
+    if (appendElevation(pin, elevation)) dimOffFloorPin(pin);
+  }
   /**
    * An objective on another floor gets a floor badge beside it; its chip fades like an
    * off-floor pin. Returns whether the objective is off the selected floor.
@@ -1963,8 +1997,6 @@
     });
     marker.on('popupopen', (event: L.PopupEvent) => fitLocationPopup(event.popup));
   }
-  const LOCATION_POPUP_CLASS =
-    '[&_.leaflet-popup-content-wrapper]:border [&_.leaflet-popup-content-wrapper]:border-line';
   const visibleTransits = computed(() =>
     showTransits.value && hasRenderConfig.value ? mapTransits.value : []
   );

@@ -1157,9 +1157,15 @@
       "coop": "Co-op",
       "coop_hint": "PMC and Scav together",
       "groups": {
+        "details": "Map details",
         "extracts": "Extracts",
         "locations": "Locations"
       },
+      "hazards": "Hazards",
+      "hazards_hint": "Minefields, sniper zones, and other dangerous areas",
+      "locks": "Locked doors",
+      "switches": "Switches",
+      "switches_hint": "Power, alarms, valves, and buttons",
       "hidden_count": "{count} hidden",
       "names_hint": "Otherwise names show when zoomed in, on hover, or on tap. Spawn pins and pins on other floors name themselves on hover or tap only.",
       "pmc_spawns": "PMC Spawns",
@@ -1171,6 +1177,27 @@
       "show_all": "Show all layers",
       "title": "Layers",
       "transit": "Transit"
+    },
+    "tactical": {
+      "hazards": {
+        "minefield": "Minefield",
+        "sniper": "Sniper zone",
+        "other": "Hazard"
+      },
+      "locked_door": "Locked door: {key}",
+      "needed_for": "Key needed for: {tasks}",
+      "needs_power": "Needs power",
+      "switches": {
+        "alarm": "Alarm switch",
+        "button": "Button",
+        "other": "Switch",
+        "power": "Power switch",
+        "trap": "Trap switch",
+        "valve": "Valve"
+      },
+      "unknown_key": "key name unavailable",
+      "unlocks": "Unlocks: {names}",
+      "use_first": "Use first: {names}"
     },
     "legend": {
       "regular": "Regular",
