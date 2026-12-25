@@ -46,7 +46,9 @@ the official provisional values change.
 mode. Trader offers keep their native `price` and `currency` beside `priceRUB`. It contains no
 translatable text, so it needs no strings bundle. Crafts are derived from the
 corrected hideout catalog. It is produced with the other catalogs, so prices are as old as the last
-successful precompute run (normally up to 12 hours), and `scannedAt` records when upstream last saw
+successful precompute run (normally up to 12 hours). If its sources fail or are empty, the release is
+published without that mode's market entry and the run fails, so the other catalogs stay current.
+`scannedAt` records when upstream last saw
 each item on the flea market. Upstream can stop rescanning a mode, so check that timestamp before
 presenting a flea price as current.
 
@@ -60,11 +62,13 @@ where a view asks.
   Raid ([wiki](https://escapefromtarkov.fandom.com/wiki/Found_in_raid)).
 - A `noFlea` item has no flea offer even when upstream reports a price. The flea level is the higher
   of the global and per-item levels. The snapshot omits flea prices for banned items.
-- Traders often sell a weapon or armor only as its default preset. Those offers are listed for the
-  base item and name the `preset`.
+- Traders often sell, barter or craft a weapon or armor only as its default preset. Those sources
+  are listed for the base item and name the `preset`. Upstream gives a preset reward no base item, so
+  the item's `defaultPreset` is the only link.
 - Missing data gives `unknown`, which is neither an offer nor a confirmed restriction. A craft with
   no declared task unlock is `unknown`, matching the catalog's `unlockState`.
-- A recipe with an unreadable or zero-count ingredient is left out of the snapshot.
+- A recipe with an unreadable or zero-count ingredient is left out of the snapshot. An unreadable
+  edition or quest item list stays absent and gives `unknown`.
 
 Verdicts cover an option's own gates. They do not price a recipe or check that its inputs can be
 obtained. The snapshot carries `globalMaxTraders`, but no rule applies it: the caller supplies
@@ -280,6 +284,7 @@ preview. See [preview data setup](./previews.md).
 All browser game-data requests use `/api/tarkov/*`. The retired GraphQL API is outside
 this data path. Production catalog handlers read prepared snapshots, and upstream
 work stays in reviewed producers. The manifest is activated only after every
-required scope passes its storage and provenance checks. The verifier requires all
-52 scopes to be current and preserves failure evidence for each import mode.
+required scope passes its storage and provenance checks; the market scopes are
+optional. The verifier requires all 52 scopes to be current and preserves failure
+evidence for each import mode.
 See the [task objectives API](../api.md#get-apitarkovtasks-objectives) for the counts view.

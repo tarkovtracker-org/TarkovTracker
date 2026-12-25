@@ -86,18 +86,18 @@ function adaptIngredient(raw: unknown): MarketIngredient | undefined {
   return compactObject({
     item,
     count,
-    baseItem: textOrUndefined(raw.baseId),
     tool: flag(attributes.tool),
     functional: flag(attributes.functional),
     minLevel: priceOrUndefined(Number(attributes.minLevel)),
   });
 }
-/** A partly readable list would understate a recipe, so the whole list is rejected. */
-function adaptIngredients(value: unknown): MarketIngredient[] | undefined {
+/** A partly readable list would understate a recipe, so the whole list is unreadable. */
+function readableList<T>(value: unknown, read: (entry: unknown) => T | undefined): T[] | undefined {
   if (!Array.isArray(value)) return undefined;
-  const ingredients = value.map(adaptIngredient).filter((entry) => entry !== undefined);
-  return ingredients.length === value.length ? ingredients : undefined;
+  const list = value.map(read).filter((entry) => entry !== undefined);
+  return list.length === value.length ? list : undefined;
 }
+const adaptIngredients = (value: unknown) => readableList(value, adaptIngredient);
 const nonEmpty = <T>(value: T[] | undefined): T[] | undefined =>
   value?.length ? value : undefined;
 function adaptBarter(raw: JsonRecord): MarketBarter | undefined {
@@ -116,13 +116,14 @@ function adaptBarter(raw: JsonRecord): MarketBarter | undefined {
     outputs,
   });
 }
-const stringList = (value: unknown): string[] =>
-  Array.isArray(value) ? value.filter((entry) => typeof entry === 'string') : [];
-const questInputIds = (value: unknown): string[] =>
-  toRecordArray(value).map((entry) => stringId(entry.item) ?? '');
+const questInputId = (entry: unknown): string | undefined =>
+  isJsonRecord(entry) ? stringId(entry.item) : undefined;
+/** The hideout catalog fills in unreadable lists and flags that it did. */
+const unlessFlagged = <T>(flagged: unknown, value: T): T | undefined =>
+  flagged ? undefined : value;
 function adaptCraft(station: string, level: number, raw: JsonRecord): MarketCraft | undefined {
   const id = stringId(raw);
-  const inputs = adaptIngredients(raw.requiredItems);
+  const inputs = unlessFlagged(raw.inputsUnreadable, adaptIngredients(raw.requiredItems));
   const outputs = nonEmpty(adaptIngredients(raw.rewardItems));
   if (!id || !inputs || !outputs) return undefined;
   return compactObject({
@@ -132,9 +133,12 @@ function adaptCraft(station: string, level: number, raw: JsonRecord): MarketCraf
     duration: numberOrUndefined(raw.duration),
     // The catalog leaves a recipe without a declared task unlock unverified, not unlocked.
     taskUnlock: stringId(raw.taskUnlock),
-    gameEditions: stringList(raw.gameEditions),
+    gameEditions: readableList(raw.gameEditions, textOrUndefined),
     inputs,
-    questInputs: questInputIds(raw.requiredQuestItems),
+    questInputs: unlessFlagged(
+      raw.questInputsUnreadable,
+      readableList(raw.requiredQuestItems, questInputId)
+    ),
     outputs,
   });
 }

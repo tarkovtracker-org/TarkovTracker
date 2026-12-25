@@ -32,8 +32,6 @@ export interface MarketItem {
 export interface MarketIngredient {
   item: string;
   count: number;
-  /** Base item of a preset reward. */
-  baseItem?: string;
   /** Required for the craft but not consumed. */
   tool?: boolean;
   functional?: boolean;
@@ -55,10 +53,11 @@ export interface MarketCraft {
   level: number;
   duration?: number;
   taskUnlock?: string;
-  gameEditions: string[];
+  /** Empty when the recipe is open to every edition. */
+  gameEditions?: string[];
   inputs: MarketIngredient[];
   /** Quest items the recipe needs. */
-  questInputs: string[];
+  questInputs?: string[];
   outputs: MarketIngredient[];
 }
 export interface MarketSnapshot {

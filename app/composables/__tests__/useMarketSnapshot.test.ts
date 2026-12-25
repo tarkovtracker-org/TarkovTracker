@@ -15,26 +15,26 @@ it('never shows one mode prices for another, including when a load fails', async
   const wrapper = await mountSuspended(
     defineComponent({
       setup() {
-        const { snapshot } = useMarketSnapshot(() => mode.value);
-        return () => h('div', String(snapshot.value?.items[0]?.avg24hPrice ?? 'none'));
+        const { snapshot, status } = useMarketSnapshot(() => mode.value);
+        return () => h('div', `${status.value} ${snapshot.value?.items[0]?.avg24hPrice ?? 'none'}`);
       },
     })
   );
   try {
-    await vi.waitFor(() => expect(wrapper.text()).toBe('100'));
+    await vi.waitFor(() => expect(wrapper.text()).toBe('success 100'));
     expect(tarkovApiFetch).toHaveBeenLastCalledWith(
       '/api/tarkov/market',
       expect.objectContaining({ query: { gameMode: 'regular' } })
     );
     mode.value = 'pve';
     await nextTick();
-    expect(wrapper.text()).toBe('none');
+    expect(wrapper.text()).toBe('pending none');
     expect(tarkovApiFetch).toHaveBeenLastCalledWith(
       '/api/tarkov/market',
       expect.objectContaining({ query: { gameMode: 'pve' } })
     );
     pve.reject(new Error('unavailable'));
-    await vi.waitFor(() => expect(wrapper.text()).toBe('none'));
+    await vi.waitFor(() => expect(wrapper.text()).toBe('error none'));
   } finally {
     wrapper.unmount();
   }

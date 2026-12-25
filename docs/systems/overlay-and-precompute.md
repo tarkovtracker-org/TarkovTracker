@@ -335,7 +335,10 @@ produced and validated separately by the same trusted runner.
   52 entries, including three objective count views. Each entry records its
   immutable key, uncompressed byte length, and overlay response headers.
 - The manifest is replaced only after all required objects and references pass.
-  Failed staging preserves the previous manifest. Readers use one complete release
+  Failed staging preserves the previous manifest. The exception is `market`: no page
+  depends on it, so a mode whose market catalog cannot be built is left out of the
+  new manifest, the run fails, and `verify:overlay` reports the incomplete release.
+  The preview mirror does not run for that release. Readers use one complete release
   pointer, with the usual KV replication behavior. Old immutable objects remain
   readable within their seven-day retention.
 - Whole English imports keep `tasks-import-json-v1-en-<mode>` keys and their

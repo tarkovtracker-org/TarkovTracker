@@ -39,8 +39,8 @@ type Check = [AcquisitionReason, Outcome];
 export type AcquisitionSource =
   | { source: 'flea'; priceRUB?: number; scannedAt?: string }
   | { source: 'trader'; offer: MarketTraderOffer; preset?: string }
-  | { source: 'barter'; barter: MarketBarter }
-  | { source: 'craft'; craft: MarketCraft };
+  | { source: 'barter'; barter: MarketBarter; preset?: string }
+  | { source: 'craft'; craft: MarketCraft; preset?: string };
 /** Only `eligible` is a valid offer. `unknown` is neither valid nor a confirmed restriction. */
 export type AcquisitionOption = AcquisitionSource & {
   status: 'eligible' | 'ineligible' | 'unknown';
@@ -106,24 +106,29 @@ const traderOption = (offer: MarketTraderOffer, context: AcquisitionContext, pre
     taskCheck(offer.taskUnlock, context),
     ['price', known(offer.priceRUB)],
   ]);
-const barterOption = (barter: MarketBarter, context: AcquisitionContext) =>
-  verdict({ source: 'barter', barter }, [
+const barterOption = (barter: MarketBarter, context: AcquisitionContext, preset?: string) =>
+  verdict({ source: 'barter', barter, ...(preset && { preset }) }, [
     notFoundInRaid(context),
     traderCheck(barter.trader, barter.minTraderLevel, context),
     taskCheck(barter.taskUnlock, context),
   ]);
-function editionCheck(editions: string[], context: AcquisitionContext): Check {
-  if (!editions.length) return ['edition', 'pass'];
+function editionCheck(editions: string[] | undefined, context: AcquisitionContext): Check {
+  if (editions?.length === 0) return ['edition', 'pass'];
   const owned = context.gameEdition;
-  return ['edition', outcome(owned === undefined ? undefined : editions.includes(owned))];
+  const listed = owned === undefined ? undefined : editions?.includes(owned);
+  return ['edition', outcome(listed)];
 }
-const craftOption = (craft: MarketCraft, context: AcquisitionContext) =>
-  verdict({ source: 'craft', craft }, [
+/** Quest item possession is not tracked, so only a declared empty list passes. */
+const questCheck = (questInputs: string[] | undefined): Check => [
+  'quest_item',
+  questInputs?.length === 0 ? 'pass' : 'unknown',
+];
+const craftOption = (craft: MarketCraft, context: AcquisitionContext, preset?: string) =>
+  verdict({ source: 'craft', craft, ...(preset && { preset }) }, [
     ['station_level', atLeast(context.stationLevel?.(craft.station), craft.level)],
     taskCheck(craft.taskUnlock, context),
     editionCheck(craft.gameEditions, context),
-    // Quest item possession is not tracked.
-    ['quest_item', craft.questInputs.length ? 'unknown' : 'pass'],
+    questCheck(craft.questInputs),
   ]);
 /** The item's own trader offers, then those for its default preset, which contains it. */
 function traderOptions(
@@ -138,8 +143,21 @@ function traderOptions(
   const viaPreset = preset.buyFromTrader.map((offer) => traderOption(offer, context, preset.id));
   return [...own, ...viaPreset];
 }
-const produces = (outputs: MarketIngredient[], item: string) =>
-  outputs.some((output) => output.item === item || output.baseItem === item);
+/**
+ * Judges the recipes that yield the item or its default preset, which contains it. Upstream names no
+ * base item on a preset reward, so the preset link is the only one.
+ */
+function recipeOptions<T extends { outputs: MarketIngredient[] }>(
+  recipes: T[],
+  item: { id: string; preset?: string },
+  judge: (recipe: T, preset?: string) => AcquisitionOption
+): AcquisitionOption[] {
+  const yields = (recipe: T, id: string) => recipe.outputs.some((output) => output.item === id);
+  return recipes.flatMap((recipe) => {
+    if (yields(recipe, item.id)) return [judge(recipe)];
+    return item.preset && yields(recipe, item.preset) ? [judge(recipe, item.preset)] : [];
+  });
+}
 /** Every known source for one item, including the unusable ones so they can be explained. */
 export function listAcquisitionOptions(
   snapshot: MarketSnapshot,
@@ -147,14 +165,15 @@ export function listAcquisitionOptions(
   context: AcquisitionContext
 ): AcquisitionOption[] {
   const item = snapshot.items.find((entry) => entry.id === itemId);
+  const wanted = { id: itemId, preset: item?.defaultPreset };
   return [
     fleaOption(snapshot, item, context),
     ...traderOptions(snapshot, item, context),
-    ...snapshot.barters
-      .filter((barter) => produces(barter.outputs, itemId))
-      .map((barter) => barterOption(barter, context)),
-    ...snapshot.crafts
-      .filter((craft) => produces(craft.outputs, itemId))
-      .map((craft) => craftOption(craft, context)),
+    ...recipeOptions(snapshot.barters, wanted, (barter, preset) =>
+      barterOption(barter, context, preset)
+    ),
+    ...recipeOptions(snapshot.crafts, wanted, (craft, preset) =>
+      craftOption(craft, context, preset)
+    ),
   ];
 }

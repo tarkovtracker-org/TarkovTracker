@@ -21,7 +21,7 @@ const snapshot = (patch: Partial<MarketSnapshot> = {}): MarketSnapshot => ({
       minTraderLevel: 1,
       taskUnlock: null,
       inputs: [{ item: 'input', count: 1 }],
-      outputs: [{ item: 'wanted-preset', baseItem: 'wanted', count: 1 }],
+      outputs: [{ item: 'wanted', count: 1 }],
     },
   ],
   crafts: [
@@ -52,7 +52,7 @@ const verdictOf = (source: string, ...args: Parameters<typeof options>) => {
   return [option.status, option.reasons];
 };
 describe('listAcquisitionOptions', () => {
-  it('lists every usable source, matching preset rewards by their base item', () => {
+  it('lists every usable source', () => {
     expect(options().map(({ source, status }) => [source, status])).toEqual([
       ['flea', 'eligible'],
       ['trader', 'eligible'],
@@ -74,6 +74,38 @@ describe('listAcquisitionOptions', () => {
     expect(traders({ traderLevel: () => 2 })).toMatchObject([
       { preset: 'wanted-preset', status: 'ineligible', reasons: ['trader_level'] },
     ]);
+  });
+  it('lists recipes that yield the default preset, and names the preset', () => {
+    const data = snapshot({
+      items: [item({ defaultPreset: 'wanted-preset' }), item({ id: 'wanted-preset' })],
+    });
+    const outputs = [{ item: 'wanted-preset', count: 1 }];
+    data.barters = [{ ...data.barters[0]!, outputs }];
+    data.crafts = [{ ...data.crafts[0]!, outputs }];
+    const recipes = options(data).filter((o) => o.source === 'barter' || o.source === 'craft');
+    expect(recipes).toMatchObject([
+      { source: 'barter', preset: 'wanted-preset', status: 'eligible' },
+      { source: 'craft', preset: 'wanted-preset', status: 'eligible' },
+    ]);
+  });
+  it('gates barters on loyalty level and task unlock', () => {
+    expect(verdictOf('barter', snapshot(), { traderLevel: () => 0 })).toEqual([
+      'ineligible',
+      ['trader_level'],
+    ]);
+    const barter = { ...snapshot().barters[0]!, taskUnlock: 'quest' };
+    const data = snapshot({ barters: [barter] });
+    expect(verdictOf('barter', data, { taskCompleted: () => false })).toEqual([
+      'ineligible',
+      ['task'],
+    ]);
+  });
+  it.each([
+    ['edition list', { gameEditions: undefined }, 'edition'],
+    ['quest item list', { questInputs: undefined }, 'quest_item'],
+  ])('treats a craft with an unreadable %s as unknown', (_name, patch, reason) => {
+    const data = snapshot({ crafts: [{ ...snapshot().crafts[0]!, ...patch }] });
+    expect(verdictOf('craft', data, { gameEdition: 'standard' })).toEqual(['unknown', [reason]]);
   });
   it('accepts only crafting for a Found in Raid requirement', () => {
     expect(options(snapshot(), { foundInRaid: true }).map((o) => [o.source, o.status])).toEqual([

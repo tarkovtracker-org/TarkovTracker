@@ -1,4 +1,5 @@
 import { adaptMarketSnapshot } from '@/server/tarkov-json/adapters/market';
+import { toRecordArray } from '@/server/tarkov-json/records';
 import { adaptAchievementCatalog } from '@/server/utils/achievementCatalog';
 import { handOverDescription } from '@/server/utils/catalogTemplates';
 import { isPlainObject } from '@/server/utils/deepMerge';
@@ -122,7 +123,8 @@ async function marketCatalog(
     buildNeutralCatalog('hideout', gameMode, { snapshot, upstream: options }),
   ]);
   const items = await applyOverlay(
-    { data: { items: sources.items as TarkovItem[] } },
+    // Upstream keys items by ID, and the overlay only applies to an array.
+    { data: { items: toRecordArray(sources.items) as unknown as TarkovItem[] } },
     { gameMode, locale: 'en', snapshot }
   );
   return {

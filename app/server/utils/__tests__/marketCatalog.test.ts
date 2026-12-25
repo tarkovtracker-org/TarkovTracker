@@ -51,7 +51,7 @@ const rawBarter = {
   minTraderLevel: 1,
   taskUnlock: 'quest',
   requiredItems: [{ item: 'input', count: 2, attributes: { minLevel: 15 } }],
-  offeredItem: { item: 'preset', baseId: 'wanted', count: 1, attributes: {} },
+  offeredItem: { item: 'preset', count: 1, attributes: {} },
 };
 const rawCraft = {
   id: 'upstream-craft',
@@ -63,10 +63,14 @@ const rawCraft = {
   requiredQuestItems: [{ item: 'drive', count: 1, consumed: true }],
   productItem: { item: 'wanted', count: 2, attributes: {} },
 };
-const responses = (mode: string, barters: unknown[] = [rawBarter]) => ({
+const responses = (
+  mode: string,
+  barters: unknown[] = [rawBarter],
+  crafts: unknown[] = [rawCraft]
+) => ({
   [`https://json.tarkov.dev/${mode}/items`]: {
     data: {
-      items: rawItems,
+      items: Object.fromEntries(rawItems.map((entry) => [entry.id, entry])),
       fleaMarket: { enabled: true, minPlayerLevel: 15 },
       settings: { globalMaxTraders: false },
     },
@@ -76,7 +80,7 @@ const responses = (mode: string, barters: unknown[] = [rawBarter]) => ({
   [`https://json.tarkov.dev/${mode}/hideout`]: {
     data: [{ id: 'station', levels: [{ id: 'station-1', level: 1 }] }],
   },
-  [`https://json.tarkov.dev/${mode}/crafts`]: { data: [rawCraft] },
+  [`https://json.tarkov.dev/${mode}/crafts`]: { data: crafts },
   [`https://json.tarkov.dev/${mode}/traders`]: { data: [] },
   [`https://json.tarkov.dev/${mode}/tasks`]: { data: { tasks: [], questItems: [] } },
 });
@@ -143,7 +147,7 @@ describe('market catalog', () => {
         minTraderLevel: 1,
         taskUnlock: 'quest',
         inputs: [{ item: 'input', count: 2, minLevel: 15 }],
-        outputs: [{ item: 'preset', count: 1, baseItem: 'wanted' }],
+        outputs: [{ item: 'preset', count: 1 }],
       },
     ]);
     expect(data.crafts.map(({ id }) => id).sort()).toEqual(['overlay-craft', 'upstream-craft']);
@@ -157,6 +161,39 @@ describe('market catalog', () => {
       questInputs: ['drive'],
       outputs: [{ item: 'wanted', count: 2 }],
     });
+  });
+  it('applies overlay item corrections and additions', async () => {
+    const { options } = upstream(responses('regular'));
+    const payload = await buildNeutralCatalog('market', 'regular', {
+      snapshot: {
+        ...snapshot,
+        overlay: {
+          ...snapshot.overlay,
+          items: { unflagged: { minLevelForFlea: 30 } },
+          itemsAdd: { added: { id: 'added', name: 'Added' } },
+        },
+      },
+      upstream: options,
+    });
+    const { items } = payload.data as unknown as MarketSnapshot;
+    expect(items.map(({ id }) => id)).toEqual(['wanted', 'unflagged', 'added']);
+    expect(items.find(({ id }) => id === 'unflagged')?.fleaMinLevel).toBe(30);
+  });
+  it('never turns an unreadable craft list into no restriction', async () => {
+    const crafts = [
+      { ...rawCraft, id: 'no-inputs', requiredItems: [] },
+      { ...rawCraft, id: 'unreadable-inputs', requiredItems: undefined },
+      { ...rawCraft, id: 'unreadable-lists', gameEditions: undefined, requiredQuestItems: [null] },
+    ];
+    const { options } = upstream(responses('regular', [rawBarter], crafts));
+    const payload = await buildNeutralCatalog('market', 'regular', {
+      snapshot: { ...snapshot, overlay: {} },
+      upstream: options,
+    });
+    const data = payload.data as unknown as MarketSnapshot;
+    expect(data.crafts.map(({ id }) => id)).toEqual(['no-inputs', 'unreadable-lists']);
+    expect(data.crafts[1]).not.toHaveProperty('gameEditions');
+    expect(data.crafts[1]).not.toHaveProperty('questInputs');
   });
   it('drops a barter whose inputs are only partly readable', async () => {
     const partial = {
