@@ -409,7 +409,7 @@ html.no-smooth-scroll {
   /* Text hierarchy: avoid pure white, use warm off-whites */
   --ui-text: var(--color-text);
   --ui-text-muted: var(--color-text-secondary);
-  --ui-text-highlighted: var(--color-primary-400);
+  --ui-text-highlighted: var(--color-surface-50);
   --ui-text-dimmed: var(--color-text-muted);
   --ui-text-inverted: var(--color-surface-950);
   /* Borders: clear separation */
@@ -925,7 +925,6 @@ summary {
   --color-checker-dark: hsl(36 10% 76%);
   --color-checker-bg: hsl(40 16% 86%);
   /* Nuxt UI aliases that are hardcoded to white in the upstream dark block */
-  --ui-text-highlighted: var(--color-primary-800);
   --ui-bg-inverted: var(--color-surface-50);
   --ui-border-inverted: var(--color-surface-50);
   /*

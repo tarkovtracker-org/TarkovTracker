@@ -4,6 +4,7 @@ import { mockNuxtImport } from '@nuxt/test-utils/runtime';
 import { mount } from '@vue/test-utils';
 import ts from 'typescript';
 import { describe, expect, it, vi } from 'vitest';
+import CompactChoiceButton from '@/components/ui/CompactChoiceButton.vue';
 import TaskCardSectionHeader from '@/features/tasks/TaskCardSectionHeader.vue';
 import TaskViewTabs from '@/features/tasks/TaskViewTabs.vue';
 import { getStatusBadgeClass, type StatusTone } from '@/utils/statusTones';
@@ -377,6 +378,94 @@ it('does not register removed Nuxt UI palettes or reference undefined surface-45
     /\bsurface-450\b/.test(readFileSync(`${process.cwd()}/app/${file}`, 'utf8'))
   );
   expect(undefinedSurface).toEqual([]);
+});
+it('maps --ui-text-highlighted to the neutral surface-50 ink role with strict hierarchy in both themes', () => {
+  const rootUiBlock = /:root\s*\{[^}]*--ui-text-highlighted:[^}]*\}/.exec(withoutComments)?.[0];
+  expect(rootUiBlock, ':root Nuxt UI token block').toBeDefined();
+  expect(rootUiBlock).toContain('--ui-text-highlighted: var(--color-surface-50);');
+  // Light mode flips --color-surface-50 directly, so it must not override --ui-text-highlighted to an accent.
+  expect(lightBlock).not.toMatch(/--ui-text-highlighted:/);
+  const darkBody = luminance(hslToRgb(hslToken('text')!));
+  const darkMuted = luminance(hslToRgb(hslToken('text-secondary')!));
+  const darkDimmed = luminance(hslToRgb(hslToken('text-muted')!));
+  for (const palette of ['hsl', 'oklch'] as const) {
+    const darkHighlighted = tokenLuminance('surface-50', palette);
+    for (const surface of [
+      'surface-950',
+      'surface-900',
+      'surface-850',
+      'surface-800',
+      'surface-700',
+    ] as const) {
+      const bg = tokenLuminance(surface, palette);
+      expect(
+        ratio(darkHighlighted, bg),
+        `${palette} dark highlighted on ${surface}`
+      ).toBeGreaterThanOrEqual(4.5);
+      expect(ratio(darkHighlighted, bg)).toBeGreaterThan(ratio(darkBody, bg));
+      expect(ratio(darkBody, bg)).toBeGreaterThan(ratio(darkMuted, bg));
+      expect(ratio(darkMuted, bg)).toBeGreaterThan(ratio(darkDimmed, bg));
+    }
+    const lightHighlighted = luminance(lightSrgb('surface-50'));
+    const lightMuted = luminance(lightSrgb('surface-200'));
+    const lightDimmed = luminance(lightSrgb('surface-400'));
+    for (const surface of [
+      'surface-950',
+      'surface-900',
+      'surface-850',
+      'surface-800',
+      'surface-700',
+    ] as const) {
+      const bg = luminance(lightSrgb(surface));
+      expect(
+        ratio(lightHighlighted, bg),
+        `${palette} light highlighted on ${surface}`
+      ).toBeGreaterThanOrEqual(4.5);
+      expect(ratio(lightHighlighted, bg)).toBeGreaterThan(ratio(lightMuted, bg));
+      expect(ratio(lightMuted, bg)).toBeGreaterThan(ratio(lightDimmed, bg));
+    }
+  }
+});
+it('keeps CompactChoiceButton primary pressed text on an explicit AA brand token rather than neutral highlighted ink', () => {
+  const button = mount(CompactChoiceButton, {
+    attrs: { 'aria-pressed': 'true' },
+    slots: { default: 'USEC' },
+  });
+  const classes = button.get('button').classes();
+  const pressedTextToken = extractClassMatch(
+    classes,
+    /^aria-pressed:text-(primary-\d+)$/,
+    'CompactChoiceButton pressed brand text color'
+  )[1]!;
+  const pressedBgMatch = extractClassMatch(
+    classes,
+    /^aria-pressed:bg-(primary)(?:\/(\d+))?$/,
+    'CompactChoiceButton pressed brand tint'
+  );
+  const tintAlpha = pressedBgMatch[2] ? Number(pressedBgMatch[2]) / 100 : 1;
+  const lightPressedToken = resolveLightToken(pressedTextToken);
+  for (const palette of ['hsl', 'oklch'] as const) {
+    const darkBg = compositeOver(
+      tokenSrgb('primary-500', palette),
+      tintAlpha,
+      tokenSrgb('surface-950', palette)
+    );
+    const lightBg = compositeOver(
+      tokenSrgb('primary-800', palette),
+      tintAlpha,
+      lightSrgb('surface-950')
+    );
+    expect(
+      ratio(tokenLuminance(pressedTextToken, palette), luminance(darkBg)),
+      `${palette} dark CompactChoiceButton pressed (${pressedTextToken}) on surface-950 + primary/${tintAlpha * 100}`
+    ).toBeGreaterThanOrEqual(4.5);
+    expect(
+      ratio(tokenLuminance(lightPressedToken, palette), luminance(lightBg)),
+      `${palette} light CompactChoiceButton pressed (${lightPressedToken}) on light surface-950 + primary/${tintAlpha * 100}`
+    ).toBeGreaterThanOrEqual(4.5);
+    expect(tokenSrgb(pressedTextToken, palette)).not.toEqual(tokenSrgb('surface-50', palette));
+    expect(tokenSrgb(lightPressedToken, palette)).not.toEqual(lightSrgb('surface-50'));
+  }
 });
 it('never draws a focus ring with primary-500, which fails 3:1 on light surfaces', () => {
   const sources = readdirSync(`${process.cwd()}/app`, { recursive: true, encoding: 'utf8' }).filter(
