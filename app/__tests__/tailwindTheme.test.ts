@@ -1,7 +1,25 @@
 // @vitest-environment happy-dom
 import { readdirSync, readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { mockNuxtImport } from '@nuxt/test-utils/runtime';
+import { mount } from '@vue/test-utils';
+import ts from 'typescript';
+import { describe, expect, it, vi } from 'vitest';
+import TaskCardSectionHeader from '@/features/tasks/TaskCardSectionHeader.vue';
+import TaskViewTabs from '@/features/tasks/TaskViewTabs.vue';
 import { getStatusBadgeClass, type StatusTone } from '@/utils/statusTones';
+mockNuxtImport('useRoute', () => () => ({ path: '/tasks', query: {} }));
+vi.mock('@/composables/useRouteSearchQuery', async () => {
+  const { computed } = await import('vue');
+  return {
+    useRouteSearchQuery: () => ({
+      searchQuery: computed(() => ''),
+    }),
+  };
+});
+vi.mock('vue-i18n', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('vue-i18n')>()),
+  useI18n: () => ({ t: (key: string) => key }),
+}));
 /**
  * The light theme remaps the accent foreground range (steps 200-400) so labels
  * and links that were authored for dark surfaces stay legible on the paper
@@ -183,27 +201,178 @@ describe.each(['hsl', 'oklch'])('%s link and focus ring contrast', (palette) => 
     }
   });
 });
-it('keeps muted card/input ink and active light tabs at AA contrast', () => {
-  const lightShell = /--color-surface-900:\s*hsl\(([^)]+)\)/
-    .exec(lightBlock)![1]!
-    .match(/[\d.]+/g)!
-    .map(Number);
+const linearToSrgb = (channel: number) =>
+  channel <= 0.0031308 ? 12.92 * channel : 1.055 * channel ** (1 / 2.4) - 0.055;
+const tokenSrgb = (name: string, palette: string) =>
+  palette === 'oklch'
+    ? oklchToLinearRgb(oklchToken(name)).map(linearToSrgb)
+    : hslToRgb(hslToken(name)!);
+const lightSrgb = (name: string) => {
+  const match = new RegExp(`--color-${name}:\\s*hsl\\(([^)]+)\\)`).exec(lightBlock);
+  expect(match, `light ${name}`).not.toBeNull();
+  return hslToRgb(match![1]!.match(/[\d.]+/g)!.map(Number));
+};
+const resolveLightToken = (name: string) => {
+  const match = /^([a-z]+)-(\d+)$/.exec(name);
+  if (!match) return name;
+  const remapped = remap(match[1]!, Number(match[2]));
+  return remapped ? `${match[1]}-${remapped}` : name;
+};
+const compositeOver = (foreground: number[], alpha: number, background: number[]) =>
+  foreground.map((channel, index) => alpha * channel + (1 - alpha) * background[index]!);
+const extractClassMatch = (classes: string[], pattern: RegExp, description: string) => {
+  for (const className of classes) {
+    const match = pattern.exec(className);
+    if (match) return match;
+  }
+  expect.fail(`Expected ${description} class in: ${classes.join(' ')}`);
+};
+const getObjectProperty = (
+  object: ts.ObjectLiteralExpression,
+  propertyName: string
+): ts.Expression | undefined => {
+  for (const prop of object.properties) {
+    if (!ts.isPropertyAssignment(prop)) continue;
+    const name =
+      ts.isIdentifier(prop.name) || ts.isStringLiteral(prop.name) ? prop.name.text : undefined;
+    if (name === propertyName) return prop.initializer;
+  }
+  return undefined;
+};
+const readNuxtUiThemeColors = (): string[] => {
+  const nuxtConfig = readFileSync(`${process.cwd()}/nuxt.config.ts`, 'utf8');
+  const sourceFile = ts.createSourceFile(
+    'nuxt.config.ts',
+    nuxtConfig,
+    ts.ScriptTarget.Latest,
+    true
+  );
+  const exportAssignment = sourceFile.statements.find(ts.isExportAssignment);
+  expect(exportAssignment, 'nuxt.config.ts default export').toBeDefined();
+  let configExpr = exportAssignment!.expression;
+  if (ts.isCallExpression(configExpr)) {
+    expect(configExpr.arguments.length, 'defineNuxtConfig argument').toBeGreaterThan(0);
+    configExpr = configExpr.arguments[0]!;
+  }
+  if (!ts.isObjectLiteralExpression(configExpr)) {
+    expect.fail('nuxt.config.ts default export must be an object literal');
+  }
+  const uiExpr = getObjectProperty(configExpr, 'ui');
+  if (!uiExpr || !ts.isObjectLiteralExpression(uiExpr)) {
+    expect.fail('nuxt.config.ts must declare an object literal for ui');
+  }
+  const themeExpr = getObjectProperty(uiExpr, 'theme');
+  if (!themeExpr || !ts.isObjectLiteralExpression(themeExpr)) {
+    expect.fail('nuxt.config.ts must declare an object literal for ui.theme');
+  }
+  const colorsExpr = getObjectProperty(themeExpr, 'colors');
+  if (!colorsExpr || !ts.isArrayLiteralExpression(colorsExpr)) {
+    expect.fail('nuxt.config.ts must declare an array literal for ui.theme.colors');
+  }
+  expect(colorsExpr.elements.length, 'ui.theme.colors must not be empty').toBeGreaterThan(0);
+  return colorsExpr.elements.map((element) => {
+    if (!ts.isStringLiteralLike(element)) {
+      expect.fail('ui.theme.colors entries must be string literals');
+    }
+    return element.text;
+  });
+};
+it('keeps TaskCardSectionHeader count ink and TaskViewTabs active light tab at AA contrast', () => {
+  const header = mount(TaskCardSectionHeader, {
+    props: {
+      label: 'Objectives',
+      meta: '2/5',
+      expanded: true,
+      controls: 'task-section-objectives',
+    },
+    global: {
+      stubs: { UIcon: true },
+    },
+  });
+  const headerSpans = header.findAll('button span');
+  const labelSpan = headerSpans.find((span) => span.text() === 'Objectives');
+  const countSpan = headerSpans.find((span) => span.text() === '2/5');
+  expect(labelSpan, 'TaskCardSectionHeader label span').toBeDefined();
+  expect(countSpan, 'TaskCardSectionHeader count span').toBeDefined();
+  const labelClasses = labelSpan!.classes();
+  const countClasses = countSpan!.classes();
+  expect(labelClasses).toContain('text-xs');
+  expect(countClasses).toContain('text-xs');
+  const labelToken = extractClassMatch(
+    labelClasses,
+    /^text-([a-z]+-\d+)$/,
+    'TaskCardSectionHeader label text color'
+  )[1]!;
+  const countToken = extractClassMatch(
+    countClasses,
+    /^text-([a-z]+-\d+)$/,
+    'TaskCardSectionHeader count text color'
+  )[1]!;
+  const tabs = mount(TaskViewTabs, {
+    global: {
+      stubs: {
+        UIcon: true,
+        NuxtLink: {
+          props: ['to'],
+          template: '<a v-bind="$attrs"><slot /></a>',
+        },
+      },
+    },
+  });
+  const navBgToken = extractClassMatch(
+    tabs.get('nav').classes(),
+    /^bg-([a-z]+-\d+)$/,
+    'TaskViewTabs nav background'
+  )[1]!;
+  const activeTabClasses = tabs.get('[aria-current="page"]').classes();
+  expect(activeTabClasses).toContain('text-xs');
+  const activeLightTextToken = extractClassMatch(
+    activeTabClasses,
+    /^light:text-([a-z]+-\d+)$/,
+    'TaskViewTabs active light text'
+  )[1]!;
+  const activeBgMatch = extractClassMatch(
+    activeTabClasses,
+    /^bg-([a-z]+-\d+)(?:\/(\d+))?$/,
+    'TaskViewTabs active background'
+  );
+  const activeTintToken = activeBgMatch[1]!;
+  const activeTintAlpha = activeBgMatch[2] ? Number(activeBgMatch[2]) / 100 : 1;
+  const lightNavSrgb = lightSrgb(navBgToken);
   for (const palette of ['hsl', 'oklch'] as const) {
-    const muted = tokenLuminance('surface-400', palette);
-    expect(ratio(muted, tokenLuminance('surface-900', palette))).toBeGreaterThanOrEqual(4.5);
-    expect(ratio(muted, tokenLuminance('surface-800', palette))).toBeGreaterThanOrEqual(4.5);
+    for (const surface of ['surface-900', 'surface-850', 'surface-800'] as const) {
+      expect(
+        ratio(tokenLuminance(labelToken, palette), tokenLuminance(surface, palette)),
+        `${palette} TaskCardSectionHeader label (${labelToken}) on ${surface}`
+      ).toBeGreaterThanOrEqual(4.5);
+      expect(
+        ratio(tokenLuminance(countToken, palette), tokenLuminance(surface, palette)),
+        `${palette} TaskCardSectionHeader count (${countToken}) on ${surface}`
+      ).toBeGreaterThanOrEqual(4.5);
+    }
+    const tintedLightBg = compositeOver(
+      tokenSrgb(resolveLightToken(activeTintToken), palette),
+      activeTintAlpha,
+      lightNavSrgb
+    );
     expect(
-      ratio(tokenLuminance('primary-800', palette), luminance(hslToRgb(lightShell)))
+      ratio(
+        tokenLuminance(resolveLightToken(activeLightTextToken), palette),
+        luminance(tintedLightBg)
+      ),
+      `${palette} TaskViewTabs active light text (${activeLightTextToken}) on ${navBgToken} + ${activeTintToken}/${activeTintAlpha * 100}`
     ).toBeGreaterThanOrEqual(4.5);
   }
 });
 it('does not register removed Nuxt UI palettes or reference undefined surface-450', () => {
-  const nuxtConfig = readFileSync(`${process.cwd()}/nuxt.config.ts`, 'utf8');
-  const uiColors = /ui:\s*\{\s*theme:\s*\{\s*colors:\s*\[([^\]]+)\]/s.exec(nuxtConfig)?.[1] ?? '';
-  expect(uiColors).not.toMatch(/['"](?:brand|accent)['"]/);
+  const uiColors = readNuxtUiThemeColors();
+  expect(uiColors).toContain('primary');
+  expect(uiColors).not.toContain('brand');
+  expect(uiColors).not.toContain('accent');
   const sources = readdirSync(`${process.cwd()}/app`, { recursive: true, encoding: 'utf8' }).filter(
     (file) => /\.(vue|ts)$/.test(file) && !/__tests__|node_modules/.test(file)
   );
+  expect(sources.length).toBeGreaterThan(100);
   const undefinedSurface = sources.filter((file) =>
     /\bsurface-450\b/.test(readFileSync(`${process.cwd()}/app/${file}`, 'utf8'))
   );
