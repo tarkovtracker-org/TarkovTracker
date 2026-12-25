@@ -465,7 +465,7 @@ export interface MapHazard {
 }
 export interface MapSwitch {
   id: string;
-  /** Internal scene name; never show it to players. */
+  /** Translated name; an untranslated one is an internal scene name players must not see. */
   name?: string;
   activates?: Array<{ operation?: string; switch?: string }>;
   position?: MapPosition;

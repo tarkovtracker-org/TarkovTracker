@@ -1,4 +1,5 @@
 import { mountSuspended } from '@nuxt/test-utils/runtime';
+import L from 'leaflet';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick, shallowRef } from 'vue';
 import maps from '@/data/maps.json';
@@ -167,7 +168,10 @@ vi.mock('@/stores/usePreferences', () => ({
 }));
 vi.mock('@/stores/useMetadata', () => ({
   useMetadataStore: () => ({
-    getTaskById: () => undefined,
+    getTaskById: (id: string) =>
+      id === 'task-key'
+        ? { name: 'Key Task', objectives: [{ id: 'obj-key', requiredKeys: [[{ id: 'k' }]] }] }
+        : undefined,
     objectives: [
       { id: 'objective-a', taskId: 'task-a', description: 'Objective A' },
       { id: 'objective-b', taskId: 'task-b', description: 'Objective B' },
@@ -341,6 +345,50 @@ describe('LeafletMap controls', () => {
     expect(second.get('[data-layer="hazards"]').attributes('aria-checked')).toBe('true');
     expect(second.get('[data-layer="switches"]').attributes('aria-checked')).toBe('false');
     second.unmount();
+  });
+  it('keeps every map detail off by default, then places, fades and highlights it', async () => {
+    mapState.leaflet = L;
+    const layer = L.layerGroup();
+    mapState.tacticalLayer = layer;
+    const position = { x: 151.63, y: 24.66, z: -97.46 };
+    const outline = [position, { ...position, x: 160 }, { ...position, z: -90 }];
+    const map = {
+      id: '653e6760052c01c1c805532f',
+      name: 'Ground Zero',
+      svg: maps.groundzero.svg as unknown as MapSvgConfig,
+      hazards: [{ hazardType: 'minefield', position, outline }],
+      switches: [{ id: 's', name: 'Alarm Switch', position }],
+      locks: [{ lockType: 'door', key: 'k', position }],
+    };
+    const keyMark = { id: 'obj-key', taskId: 'task-key', zones: [], selfNeedsObjective: true };
+    const mark = (pinned: boolean) => ({ ...keyMark, users: ['self'], pinned });
+    const wrapper = await mountMap({ map, marks: [mark(false)] });
+    const row = await openLayersPanel(wrapper);
+    for (const key of ['hazards', 'switches', 'locks'])
+      expect(row(key).attributes('aria-checked')).toBe('false');
+    expect(layer.getLayers()).toHaveLength(0);
+    for (const key of ['hazards', 'switches', 'locks']) await row(key).trigger('click');
+    const drawn = () => layer.getLayers() as [L.Polygon, L.Marker, L.Marker];
+    const pin = (index: 1 | 2) =>
+      (drawn()[index].options.icon!.options as L.DivIconOptions).html as HTMLElement;
+    const { setFloor } = wrapper.vm as unknown as { setFloor: (floor: string) => void };
+    setFloor('Ground_Level');
+    await nextTick();
+    expect(drawn()[2].getLatLng()).toMatchObject({ lat: position.z, lng: position.x });
+    expect(pin(2).classList).not.toContain('map-pin--off-floor');
+    expect(pin(2).getAttribute('aria-label')).toContain('Key Task');
+    const onFloor = drawn()[0].options.fillOpacity!;
+    setFloor('3rd Floor');
+    await nextTick();
+    expect(drawn()[0].options.fillOpacity).toBeLessThan(onFloor);
+    for (const index of [1, 2] as const) {
+      expect(pin(index).classList).toContain('map-pin--off-floor');
+      expect(pin(index).getAttribute('aria-label')).toMatch(/Go down 2 levels/);
+    }
+    // The preferences mock hides pinned objectives, so this mark is not drawn.
+    await wrapper.setProps({ marks: [mark(true)] });
+    expect(pin(2).getAttribute('aria-label')).not.toContain('Key Task');
+    wrapper.unmount();
   });
   it('refits an open boss popup when the map viewport shrinks', async () => {
     const popup = { options: {}, isOpen: () => true, update: vi.fn() };

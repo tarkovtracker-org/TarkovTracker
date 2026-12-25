@@ -19,7 +19,7 @@ import { MAP_TACTICAL_COLORS } from '@/utils/theme-colors';
 import type { MapElevation } from '@/features/maps/utils/mapElevation';
 import type { MapTacticalGlyphKind } from '@/features/maps/utils/markerGlyphs';
 import type { MapMark } from '@/features/maps/utils/marksHash';
-import type { TarkovMap } from '@/types/tarkov';
+import type { TarkovItem, TarkovMap } from '@/types/tarkov';
 import type L from 'leaflet';
 interface TacticalMapLayersOptions {
   map: () => TarkovMap;
@@ -38,12 +38,23 @@ interface TacticalMapLayersOptions {
   fitPopup: (popup: L.Popup) => void;
   /** Add the floor badge and fade when the location is off the selected floor. */
   markElevation: (pin: HTMLElement, elevation: MapElevation) => void;
-  floorDelta: (elevation: MapElevation) => number;
+  /** "Go up 1 level" while the location is off the selected floor. */
+  floorHint: (elevation: MapElevation) => string | null;
   t: (key: string, params?: Record<string, unknown>) => string;
 }
 type DetailLines = () => TacticalDetailLine[];
 /** `notes` join the accessible name, for what the pin otherwise says with color alone. */
 type PinDetails = { label: string; notes?: string[]; color: string; lines: DetailLines };
+/** Tasks that require a key, and tasks that accept it as one of several. */
+type KeyUse = { required: Set<string>; alternative: Set<string> };
+function addKeyGroup(uses: Map<string, KeyUse>, group: TarkovItem[], taskName = ''): void {
+  if (!taskName) return;
+  group.forEach(({ id }) => {
+    const use = uses.get(id) ?? { required: new Set(), alternative: new Set() };
+    use[group.length > 1 ? 'alternative' : 'required'].add(taskName);
+    uses.set(id, use);
+  });
+}
 const noLines: DetailLines = () => [];
 const HAZARD_PANE = 'mapHazards';
 const drawnWhen = <T>(visible: Ref<boolean>, entries: Ref<T[]>): T[] =>
@@ -55,6 +66,24 @@ function hazardPane(instance: L.Map): string {
   }
   return HAZARD_PANE;
 }
+/** Leaflet removes the focus outline from areas; a solid white edge replaces it. */
+const HAZARD_FOCUS_CLASS =
+  'focus-visible:[stroke:white] focus-visible:[stroke-width:4] focus-visible:[stroke-dasharray:none]';
+/**
+ * Leaflet makes pins focusable buttons but leaves areas to the mouse. Give areas the same role,
+ * name and tab stop; Leaflet already opens a popup when Enter reaches its layer.
+ */
+function makeAreaFocusable(area: L.Polygon, instance: L.Map, label: string): void {
+  const element = area.getElement();
+  if (!element || element.hasAttribute('role')) return;
+  element.setAttribute('role', 'button');
+  element.setAttribute('tabindex', '0');
+  element.setAttribute('aria-label', label);
+  element.addEventListener('focus', () => {
+    // A click focuses too, and must not move the map under the pointer.
+    if (element.matches(':focus-visible')) instance.panInside(area.getBounds().getCenter());
+  });
+}
 /** Opt-in hazards, switches and locked doors. */
 export function useTacticalMapLayers(options: TacticalMapLayersOptions) {
   const { visible, t } = options;
@@ -65,18 +94,23 @@ export function useTacticalMapLayers(options: TacticalMapLayersOptions) {
   const hazards = listOf(getTacticalHazards);
   const switches = listOf(getTacticalSwitches);
   const locks = listOf(getTacticalLocks);
-  /** Task names by the ID of a key one of their visible objectives needs. */
+  /**
+   * Task names by the ID of a key the player still needs. Marks also cover completed, locked and
+   * teammate objectives, so only `selfNeedsObjective` counts. A key from a group with
+   * alternatives is one way in, not a requirement.
+   */
   const tasksByKey = computed(() => {
-    const names = new Map<string, Set<string>>();
-    if (!visible.locks.value) return names;
-    options.visibleMarks().forEach(({ id, taskId }) => {
-      const task = metadataStore.getTaskById(taskId ?? '');
-      const objective = task?.objectives?.find((candidate) => candidate.id === id);
-      objective?.requiredKeys?.flat().forEach((key) => {
-        names.set(key.id, (names.get(key.id) ?? new Set()).add(task?.name ?? ''));
+    const uses = new Map<string, KeyUse>();
+    if (!visible.locks.value) return uses;
+    options
+      .visibleMarks()
+      .filter((mark) => mark.selfNeedsObjective)
+      .forEach(({ id, taskId }) => {
+        const task = metadataStore.getTaskById(taskId ?? '');
+        const objective = task?.objectives?.find((candidate) => candidate.id === id);
+        objective?.requiredKeys?.forEach((group) => addKeyGroup(uses, group, task?.name));
       });
-    });
-    return names;
+    return uses;
   });
   /** Built when it opens, so its links follow the current wiki preference. */
   function bindDetails(target: L.Layer, title: string, lines: DetailLines, lift: number): L.Layer {
@@ -116,9 +150,10 @@ export function useTacticalMapLayers(options: TacticalMapLayersOptions) {
     if (!hazard.outline) {
       return createPin(leafletApi, 'hazard', hazard.elevation, { label, color, lines: noLines });
     }
-    const fade = options.floorDelta(hazard.elevation) === 0 ? 1 : 0.4;
+    const hint = options.floorHint(hazard.elevation);
+    const fade = hint ? 0.4 : 1;
     const area = leafletApi.polygon(outlineToLatLngArray(hazard.outline), {
-      className: `map-hazard map-hazard--${hazard.kind}`,
+      className: `map-hazard map-hazard--${hazard.kind} ${HAZARD_FOCUS_CLASS}`,
       pane: hazardPane(instance),
       color,
       weight: 1.5,
@@ -126,17 +161,18 @@ export function useTacticalMapLayers(options: TacticalMapLayersOptions) {
       opacity: 0.9 * fade,
       fillOpacity: 0.22 * fade,
     });
+    area.on('add', () => makeAreaFocusable(area, instance, hint ? `${label}, ${hint}` : label));
     return bindDetails(area, label, noLines, 0);
   }
-  /** "Unlocks: Power switch, Alarm switch"; empty lists add no line. */
-  function switchLine(key: string, kinds: TacticalSwitch['kind'][]): TacticalDetailLine[] {
-    if (!kinds.length) return [];
-    const names = [...new Set(kinds)].map((kind) => t(`maps.tactical.switches.${kind}`)).join(', ');
-    return [{ text: t(key, { names }) }];
+  const switchLabel = (name: string | null): string => name ?? t('maps.tactical.switch');
+  /** "Unlocks: Saferoom Exfil Switch"; empty lists add no line. */
+  function switchLine(key: string, names: (string | null)[]): TacticalDetailLine[] {
+    if (!names.length) return [];
+    return [{ text: t(key, { names: [...new Set(names.map(switchLabel))].join(', ') }) }];
   }
   const createSwitch = (leafletApi: typeof L, entry: TacticalSwitch): L.Layer =>
     createPin(leafletApi, 'switch', entry.elevation, {
-      label: t(`maps.tactical.switches.${entry.kind}`),
+      label: switchLabel(entry.name),
       color: MAP_TACTICAL_COLORS.switch,
       lines: () => [
         ...switchLine('maps.tactical.use_first', entry.requires),
@@ -152,13 +188,19 @@ export function useTacticalMapLayers(options: TacticalMapLayersOptions) {
   }
   const keyName = (keyId: string | null): string =>
     metadataStore.itemsById?.get(keyId ?? '')?.name || t('maps.tactical.unknown_key');
-  function neededLine(keyId: string | null): TacticalDetailLine[] {
-    const names = [...(tasksByKey.value.get(keyId ?? '') ?? [])].filter(Boolean);
-    if (!names.length) return [];
-    return [{ text: t('maps.tactical.needed_for', { tasks: names.join(', ') }), highlight: true }];
+  function neededLine(key: string, names: Set<string> | undefined): TacticalDetailLine[] {
+    if (!names?.size) return [];
+    return [{ text: t(key, { tasks: [...names].join(', ') }), highlight: true }];
+  }
+  function neededLines(keyId: string | null): TacticalDetailLine[] {
+    const use = tasksByKey.value.get(keyId ?? '');
+    return [
+      ...neededLine('maps.tactical.needed_for', use?.required),
+      ...neededLine('maps.tactical.one_of_keys_for', use?.alternative),
+    ];
   }
   function createLock(leafletApi: typeof L, { keyId, needsPower, elevation }: TacticalLock) {
-    const needed = neededLine(keyId);
+    const needed = neededLines(keyId);
     const label = t('maps.tactical.locked_door', { key: keyName(keyId) });
     const power = needsPower ? [{ text: t('maps.tactical.needs_power') }] : [];
     const color = needed.length ? options.neededColor() : MAP_TACTICAL_COLORS.lock;
@@ -185,7 +227,7 @@ export function useTacticalMapLayers(options: TacticalMapLayersOptions) {
   }
   /** Redraw only when the highlighted doors change, so a task update keeps an open popup. */
   const neededSignature = computed(() =>
-    JSON.stringify([...tasksByKey.value].map(([key, names]) => [key, ...names]).sort())
+    JSON.stringify([...tasksByKey.value.keys()].sort().map((key) => [key, neededLines(key)]))
   );
   watch(
     [

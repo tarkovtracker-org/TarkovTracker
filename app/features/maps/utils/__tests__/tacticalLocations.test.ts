@@ -58,27 +58,36 @@ describe('getTacticalHazards', () => {
 });
 describe('getTacticalSwitches', () => {
   const read = (...switches: unknown[]) => getTacticalSwitches(mapWith({ switches }));
-  it('classifies internal names without exposing them', () => {
-    const names = {
-      switch_00409_power: 'power',
-      'electric_switcher (2)': 'power',
-      Alarm_button_1: 'alarm',
-      Trap_switch: 'trap',
-      water_valve: 'valve',
-      call_button: 'button',
-      'urinal (3)': 'other',
-    };
-    const found = read(
-      ...Object.keys(names).map((name) => ({ id: name, name, position: at(1, 2) }))
-    );
-    expect(found.map(({ kind }) => kind)).toEqual(Object.values(names));
-    Object.keys(names).forEach((name) => expect(JSON.stringify(found)).not.toContain(name));
+  // Names as json.tarkov.dev publishes them, which is what the map receives.
+  it.each([
+    ['en', 'D-2 Power Switch', 'Saferoom Exfil Switch', 'Med Elevator Call Button'],
+    [
+      'ru',
+      'Выключатель питания Д-2',
+      'Выключатель эксфила бункера',
+      'Кнопка вызова медицинского лифта',
+    ],
+    ['de', 'D-2-Stromschalter', 'Saferoom-Exfil-Schalter', 'Med-Aufzug-Rufknopf'],
+  ])('keeps the upstream %s names', (_language, ...names) => {
+    const found = read(...names.map((name) => ({ id: name, name, position: at(1, 2) })));
+    expect(found.map(({ name }) => name)).toEqual(names);
+  });
+  it('drops internal names and translation tokens', () => {
+    const names = [
+      'switch_00453_Node_GatesButton',
+      '@tt:regular:maps:switch_00409_power',
+      ' ',
+      undefined,
+      7,
+    ];
+    const found = read(...names.map((name) => ({ id: 'a', name, position: at(1, 2) })));
+    expect(found.map(({ name }) => name)).toEqual(names.map(() => null));
   });
   it('links the switches that unlock each other, both ways', () => {
-    const [power, button] = read(
+    const [unlock, exfil] = read(
       {
         id: 'a',
-        name: 'main_power',
+        name: 'Saferoom Exfil Unlock Switch',
         position: at(1, 1),
         activates: [
           { operation: 'Unlock', switch: 'b' },
@@ -87,17 +96,23 @@ describe('getTacticalSwitches', () => {
           null,
         ],
       },
-      { id: 'b', name: 'exit_button', position: at(2, 2), activates: 'none' }
+      { id: 'b', name: 'Saferoom Exfil Switch', position: at(2, 2), activates: 'none' }
     );
-    expect(power).toMatchObject({ unlocks: ['button'], requires: [] });
-    expect(button).toMatchObject({ unlocks: [], requires: ['power'] });
+    expect(unlock).toMatchObject({ unlocks: ['Saferoom Exfil Switch'], requires: [] });
+    expect(exfil).toMatchObject({ unlocks: [], requires: ['Saferoom Exfil Unlock Switch'] });
   });
-  it('drops moved scenery and switches with bad coordinates', () => {
+  it.each(['Water Level Switch', 'Переключатель уровня воды', 'Wasserstandsschalter'])(
+    'drops the Lab water surface in any language (%s)',
+    (name) => {
+      const id = 'e7096cec97efb58f59f78f048792235f89318a94';
+      expect(read({ id, name, position: at(-129.5, -244.8) })).toEqual([]);
+    }
+  );
+  it('drops switches with bad coordinates', () => {
     expect(
       read(
-        { id: 'a', name: 'switch_00414_Water_plane', position: at(1, 1) },
-        { id: 'b', name: 'power', position: { x: null, y: 0, z: 1 } },
-        { id: 'c', name: 'power' },
+        { id: 'b', name: 'Alarm Switch', position: { x: null, y: 0, z: 1 } },
+        { id: 'c', name: 'Alarm Switch' },
         null
       )
     ).toEqual([]);

@@ -619,12 +619,17 @@ lists, and `app/features/maps/composables/useTacticalMapLayers.ts` draws them.
   position. An entry without a drawable position is dropped.
 - Areas sit in their own pane below objectives, so an objective always takes the click. Areas on
   another floor fade; pins get the usual floor badge and fade.
-- Switch names upstream are internal scene names. They only select a translated kind and are never
-  shown. Every upstream extract link on Customs and The Lab points at the same switch, so the app does
-  not claim which extract a switch opens.
+- Switches show their translated upstream name ("D-2 Power Switch"). A missing translation leaves
+  the internal scene name (`switch_…`); it reads "Switch" instead. The Lab's water surface is
+  dropped by ID, since the pump button is its control.
+- Upstream links every Customs extract, and every switched Lab extract, to the same switches, so the
+  app does not claim which extract a switch opens.
 - Only `door` locks are shown. `trunk` locks (cars and safes) often carry a placeholder key.
-- A door whose key a visible objective requires takes the regular objective color and names the
-  task. Doors may already be unlocked in a raid; the layer is not live status.
+- Doors may already be unlocked in a raid; the layer is not live status.
+- A door takes the regular objective color and names the task when a visible objective the player
+  still needs (`selfNeedsObjective`) uses its key. Completed, locked and teammate-only objectives do
+  not count. When a task accepts any of several keys, the text says so.
+- Pins and hazard areas are named buttons in the tab order, and Enter opens their details.
 
 ## Map markers, legend, and sizing
 

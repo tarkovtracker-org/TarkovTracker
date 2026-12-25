@@ -1187,14 +1187,8 @@
       "locked_door": "Locked door: {key}",
       "needed_for": "Key needed for: {tasks}",
       "needs_power": "Needs power",
-      "switches": {
-        "alarm": "Alarm switch",
-        "button": "Button",
-        "other": "Switch",
-        "power": "Power switch",
-        "trap": "Trap switch",
-        "valve": "Valve"
-      },
+      "one_of_keys_for": "One of the keys that work for: {tasks}",
+      "switch": "Switch",
       "unknown_key": "key name unavailable",
       "unlocks": "Unlocks: {names}",
       "use_first": "Use first: {names}"

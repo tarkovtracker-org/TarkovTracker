@@ -22,7 +22,12 @@ const store = reactive({
   getTaskById: (id: string) =>
     id === 'task-1'
       ? { name: 'Chemical', objectives: [{ id: 'obj-1', requiredKeys: [[{ id: 'key-1' }]] }] }
-      : undefined,
+      : id === 'task-2'
+        ? {
+            name: 'I Need More Power',
+            objectives: [{ id: 'obj-2', requiredKeys: [[{ id: 'key-1' }, { id: 'gone' }]] }],
+          }
+        : undefined,
 });
 vi.mock('@/stores/useMetadata', () => ({ useMetadataStore: () => store }));
 vi.mock('@/stores/usePreferences', () => ({
@@ -36,13 +41,22 @@ const fullMap = {
     { hazardType: 'minefield', position: at(5, 5), outline: [at(0, 0), at(10, 0), at(10, 10)] },
     { hazardType: 'sniper', position: at(NaN, 5), outline: [] },
   ],
-  switches: [{ id: 's1', name: 'switch_00409_power', position: at(20, 20) }],
+  switches: [
+    { id: 's1', name: 'switch_00409_power', position: at(20, 25) },
+    { id: 's2', name: 'Главный выключатель питания ТЦ', position: at(21, 26) },
+  ],
   locks: [
     { lockType: 'door', key: 'key-1', position: at(30, 30) },
     { lockType: 'door', key: 'gone', needsPower: true, position: at(40, 40) },
   ],
 } as unknown as TarkovMap;
-const mark = { id: 'obj-1', taskId: 'task-1', zones: [], users: ['self'] } as MapMark;
+const mark = {
+  id: 'obj-1',
+  taskId: 'task-1',
+  zones: [],
+  users: ['self'],
+  selfNeedsObjective: true,
+} as MapMark;
 let scope: EffectScope;
 let host: HTMLElement;
 let instance: L.Map;
@@ -51,7 +65,7 @@ const setup = (map = fullMap) => {
   const visible = { hazards: ref(false), switches: ref(false), locks: ref(false) };
   const marks = shallowRef<MapMark[]>([]);
   const floor = ref('1');
-  const delta = ref(0);
+  const hint = ref<string | null>(null);
   scope = effectScope();
   const { available } = scope.run(() =>
     useTacticalMapLayers({
@@ -67,13 +81,18 @@ const setup = (map = fullMap) => {
       popupClass: 'test-popup',
       fitPopup: vi.fn(),
       markElevation: vi.fn(),
-      floorDelta: () => delta.value,
+      floorHint: () => hint.value,
       t: (key, params) => (params ? `${key} ${Object.values(params).join()}` : key),
     })
   )!;
-  return { layer, visible, marks, floor, delta, available };
+  return { layer, visible, marks, floor, hint, available };
 };
 const pins = (kind: string) => [...host.querySelectorAll<HTMLElement>(`.map-pin--${kind}`)];
+const pressEnter = (target: Element) => {
+  const press = new KeyboardEvent('keypress', { bubbles: true });
+  Object.defineProperty(press, 'keyCode', { value: 13 });
+  target.dispatchEvent(press);
+};
 const popupText = () => host.querySelector('.leaflet-popup-content')?.textContent;
 describe('useTacticalMapLayers', () => {
   beforeEach(() => {
@@ -107,7 +126,7 @@ describe('useTacticalMapLayers', () => {
     });
   });
   it('draws hazard areas below objectives, faded off the selected floor', async () => {
-    const { layer, visible, floor, delta } = setup();
+    const { layer, visible, floor, hint } = setup();
     visible.hazards.value = true;
     await nextTick();
     const area = () => layer.getLayers()[0] as L.Polygon;
@@ -117,10 +136,24 @@ describe('useTacticalMapLayers', () => {
     const onFloor = area().options.fillOpacity!;
     area().openPopup();
     expect(popupText()).toBe('maps.tactical.hazards.minefield');
-    delta.value = 1;
+    hint.value = 'up 1';
     floor.value = '2';
     await nextTick();
     expect(area().options.fillOpacity).toBeLessThan(onFloor);
+    expect(area().getElement()!.getAttribute('aria-label')).toBe(
+      'maps.tactical.hazards.minefield, up 1'
+    );
+  });
+  it('makes a hazard area a named button that Enter opens', async () => {
+    const { visible } = setup();
+    visible.hazards.value = true;
+    await nextTick();
+    const area = host.querySelector('path.map-hazard')!;
+    expect(area.getAttribute('role')).toBe('button');
+    expect(area.getAttribute('tabindex')).toBe('0');
+    expect(area.getAttribute('aria-label')).toBe('maps.tactical.hazards.minefield');
+    pressEnter(area);
+    expect(popupText()).toBe('maps.tactical.hazards.minefield');
   });
   it('opens a switch from the keyboard without showing its internal name', async () => {
     const { visible } = setup();
@@ -128,10 +161,9 @@ describe('useTacticalMapLayers', () => {
     await nextTick();
     const button = pins('switch')[0]!.parentElement!;
     expect(button.tabIndex).toBe(0);
-    const press = new KeyboardEvent('keypress', { bubbles: true });
-    Object.defineProperty(press, 'keyCode', { value: 13 });
-    button.dispatchEvent(press);
-    expect(popupText()).toBe('maps.tactical.switches.power');
+    pressEnter(button);
+    expect(popupText()).toBe('maps.tactical.switch');
+    expect(pins('switch')[1]!.getAttribute('aria-label')).toBe('Главный выключатель питания ТЦ');
     expect(host.innerHTML).not.toContain('switch_00409');
   });
   it('names the key as text, with trusted links only', async () => {
@@ -170,5 +202,26 @@ describe('useTacticalMapLayers', () => {
     marks.value = [];
     await nextTick();
     expect(colors()).toEqual([MAP_TACTICAL_COLORS.lock, MAP_TACTICAL_COLORS.lock]);
+  });
+  it('ignores marks the player does not need: completed, locked or teammate-only', async () => {
+    const { visible, marks } = setup();
+    visible.locks.value = true;
+    marks.value = [
+      { ...mark, selfNeedsObjective: false },
+      { ...mark, users: ['teammate'], selfNeedsObjective: undefined },
+    ];
+    await nextTick();
+    expect(pins('lock')[0]!.getAttribute('aria-label')).not.toContain('needed_for');
+    expect(pins('lock')[0]!.style.getPropertyValue('--pin-color')).toBe(MAP_TACTICAL_COLORS.lock);
+  });
+  it('says when a key is only one of several that work', async () => {
+    const { visible, marks } = setup();
+    visible.locks.value = true;
+    marks.value = [{ ...mark, id: 'obj-2', taskId: 'task-2' }];
+    await nextTick();
+    pins('lock').forEach((pin) => {
+      expect(pin.getAttribute('aria-label')).toContain('one_of_keys_for I Need More Power');
+      expect(pin.getAttribute('aria-label')).not.toContain('needed_for');
+    });
   });
 });

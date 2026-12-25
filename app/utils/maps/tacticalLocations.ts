@@ -1,7 +1,6 @@
 import { isDrawableMapPosition } from '@/utils/maps/mapLocations';
 import type { MapHazard, MapPosition, MapSwitch, TarkovMap } from '@/types/tarkov';
 export type MapHazardKind = 'minefield' | 'sniper' | 'other';
-export type MapSwitchKind = 'power' | 'alarm' | 'trap' | 'valve' | 'button' | 'other';
 /** Height range used for floor badges; the position is always drawable. */
 type TacticalElevation = { position: MapPosition; top?: number; bottom?: number };
 export type TacticalHazard = {
@@ -11,10 +10,11 @@ export type TacticalHazard = {
   elevation: TacticalElevation;
 };
 export type TacticalSwitch = {
-  kind: MapSwitchKind;
-  /** Kinds of the switches this one unlocks, and of those that must be used before it. */
-  unlocks: MapSwitchKind[];
-  requires: MapSwitchKind[];
+  /** Translated name, or null when upstream has none. */
+  name: string | null;
+  /** Names of the switches this one unlocks, and of those that must be used before it. */
+  unlocks: (string | null)[];
+  requires: (string | null)[];
   elevation: TacticalElevation;
 };
 export type TacticalLock = {
@@ -48,37 +48,36 @@ function toHazard(map: TarkovMap, hazard: MapHazard): TacticalHazard[] {
 export const getTacticalHazards = (map: TarkovMap): TacticalHazard[] =>
   entriesOf(map.hazards).flatMap((hazard) => toHazard(map, hazard));
 /**
- * Upstream switch names are internal scene names ("switch_00409_power"). They only pick a kind
- * here and are never shown; a name that matches nothing reads as a plain switch.
+ * Switch names reach the map already translated ("D-2 Power Switch"). Without a translation the
+ * internal scene name or its token is left over; those are never shown to players.
  */
-const SWITCH_KIND_PATTERNS: ReadonlyArray<[MapSwitchKind, RegExp]> = [
-  ['alarm', /alarm/i],
-  ['trap', /trap/i],
-  ['valve', /valve/i],
-  ['power', /power|electric_switcher/i],
-  ['button', /button/i],
-];
-const switchKind = (name: unknown): MapSwitchKind =>
-  SWITCH_KIND_PATTERNS.find(([, pattern]) => pattern.test(String(name ?? '')))?.[0] ?? 'other';
-/** Scene objects a switch moves, such as The Lab's water surface, are listed as switches too. */
-const isUsableSwitch = ({ name }: MapSwitch): boolean => !/water_plane/i.test(String(name ?? ''));
+const switchName = (name: unknown): string | null =>
+  typeof name !== 'string' || !name.trim() || /^(switch_|@tt:)/i.test(name) ? null : name;
+/**
+ * The Lab's water surface is listed as a switch, but it is what the pump button moves. Matched by
+ * ID because its translated name ("Water Level Switch") reads like a real control.
+ */
+const SCENERY_SWITCH_IDS: ReadonlySet<string> = new Set([
+  'e7096cec97efb58f59f78f048792235f89318a94',
+]);
+const isUsableSwitch = ({ id }: MapSwitch): boolean => !SCENERY_SWITCH_IDS.has(id);
 const unlockedIds = (entry: MapSwitch): string[] =>
   entriesOf(entry.activates)
     .filter(({ operation }) => operation === 'Unlock')
     .flatMap((target) => (target.switch ? [target.switch] : []));
 export function getTacticalSwitches(map: TarkovMap): TacticalSwitch[] {
   const switches = entriesOf(map.switches).filter(isUsableSwitch);
-  const kindsWhere = (matches: (other: MapSwitch) => boolean) =>
-    switches.filter(matches).map(({ name }) => switchKind(name));
+  const namesWhere = (matches: (other: MapSwitch) => boolean) =>
+    switches.filter(matches).map(({ name }) => switchName(name));
   return switches.flatMap((entry) => {
     const { position, top, bottom, name } = entry;
     if (!position || !isDrawableMapPosition(map, position)) return [];
     const targets = unlockedIds(entry);
     return [
       {
-        kind: switchKind(name),
-        unlocks: kindsWhere(({ id }) => targets.includes(id)),
-        requires: kindsWhere((other) => unlockedIds(other).includes(entry.id)),
+        name: switchName(name),
+        unlocks: namesWhere(({ id }) => targets.includes(id)),
+        requires: namesWhere((other) => unlockedIds(other).includes(entry.id)),
         elevation: { position, top, bottom },
       },
     ];

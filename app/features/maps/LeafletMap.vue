@@ -664,7 +664,7 @@
     popupClass: LOCATION_POPUP_CLASS,
     fitPopup: fitLocationPopup,
     markElevation: addPinElevation,
-    floorDelta: (elevation) => getMapFloorDelta(props.map, selectedFloor.value, elevation),
+    floorHint: (elevation) => elevationIndicator(elevation)?.getAttribute('aria-label') ?? null,
     t,
   });
   function isObjectiveMarkVisible(mark: MapMark): boolean {
