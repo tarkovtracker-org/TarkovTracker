@@ -38,7 +38,7 @@ function drawableOutline(map: TarkovMap, outline: MapHazard['outline']): MapPosi
 }
 function toHazard(map: TarkovMap, hazard: MapHazard): TacticalHazard[] {
   const outline = drawableOutline(map, hazard.outline);
-  const position = [hazard.position, outline?.[0]].find((point) =>
+  const position = [hazard.position, ...(outline ?? [])].find((point) =>
     isDrawableMapPosition(map, point)
   );
   if (!position) return [];

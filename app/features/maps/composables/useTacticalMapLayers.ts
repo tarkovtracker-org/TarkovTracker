@@ -71,7 +71,7 @@ const HAZARD_FOCUS_CLASS =
   'focus-visible:[stroke:white] focus-visible:[stroke-width:4] focus-visible:[stroke-dasharray:none]';
 /**
  * Leaflet makes pins focusable buttons but leaves areas to the mouse. Give areas the same role,
- * name and tab stop; Leaflet already opens a popup when Enter reaches its layer.
+ * name and tab stop; Leaflet already opens a popup when Enter reaches its layer, but not Space.
  */
 function makeAreaFocusable(area: L.Polygon, instance: L.Map, label: string): void {
   const element = area.getElement();
@@ -82,6 +82,11 @@ function makeAreaFocusable(area: L.Polygon, instance: L.Map, label: string): voi
   element.addEventListener('focus', () => {
     // A click focuses too, and must not move the map under the pointer.
     if (element.matches(':focus-visible')) instance.panInside(area.getBounds().getCenter());
+  });
+  element.addEventListener('keydown', (event) => {
+    if ((event as KeyboardEvent).key !== ' ') return;
+    event.preventDefault();
+    area.openPopup();
   });
 }
 /** Opt-in hazards, switches and locked doors. */

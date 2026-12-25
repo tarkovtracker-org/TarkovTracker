@@ -55,6 +55,23 @@ describe('getTacticalHazards', () => {
     expect(getTacticalHazards(mapWith({ hazards: { a: 1 } }))).toEqual([]);
     expect(getTacticalHazards(mapWith({}))).toEqual([]);
   });
+  it('places a hazard by the first outline point inside the map', () => {
+    const groundZero = mapWith({
+      id: '653e6760052c01c1c805532f',
+      svg: {
+        file: 'GroundZero.svg',
+        floors: ['1'],
+        defaultFloor: '1',
+        coordinateRotation: 0,
+        bounds: [
+          [9, 9],
+          [-1, -1],
+        ],
+      },
+      hazards: [hazard({ position: undefined, outline: [at(99, 99), at(1, 2), at(3, 4)] })],
+    });
+    expect(getTacticalHazards(groundZero)[0]?.elevation.position).toEqual(at(1, 2));
+  });
 });
 describe('getTacticalSwitches', () => {
   const read = (...switches: unknown[]) => getTacticalSwitches(mapWith({ switches }));

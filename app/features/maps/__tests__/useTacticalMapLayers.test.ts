@@ -155,6 +155,21 @@ describe('useTacticalMapLayers', () => {
     pressEnter(area);
     expect(popupText()).toBe('maps.tactical.hazards.minefield');
   });
+  it('opens a hazard area with Space without scrolling the page', async () => {
+    const { visible } = setup();
+    visible.hazards.value = true;
+    await nextTick();
+    const area = host.querySelector('path.map-hazard')!;
+    const press = (key: string) => {
+      const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+      area.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    expect(press('a')).toBe(false);
+    expect(popupText()).toBeUndefined();
+    expect(press(' ')).toBe(true);
+    expect(popupText()).toBe('maps.tactical.hazards.minefield');
+  });
   it('opens a switch from the keyboard without showing its internal name', async () => {
     const { visible } = setup();
     visible.switches.value = true;
