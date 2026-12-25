@@ -55,4 +55,27 @@ describe('TaskMapRaidClock', () => {
       'tabular-nums text-surface-200/85'
     );
   });
+  it('omits Cultist markers when entries carry no Cultist flag', () => {
+    const wrapper = mountClock();
+    expect(wrapper.findAll('[data-testid="cultist-marker"]')).toHaveLength(0);
+  });
+  it('reserves Cultist marker space on eligible maps and activates only Cultist-window slots', () => {
+    const wrapper = mount(TaskMapRaidClock, {
+      props: {
+        entries: [
+          { icon: 'i-day', period: 'day', label: 'Day', value: '11:00:00', cultist: false },
+          { icon: 'i-night', period: 'night', label: 'Night', value: '23:00:00', cultist: true },
+        ],
+        separatorClass: 'clock-separator',
+      },
+      global: {
+        stubs: {
+          AppTooltip: { props: ['text'], template: '<div :data-tooltip="text"><slot /></div>' },
+          UIcon: { props: ['name'], template: '<i :data-icon="name" />' },
+        },
+      },
+    });
+    const markers = wrapper.findAll('[data-testid="cultist-marker"]');
+    expect(markers.map((marker) => marker.classes('invisible'))).toEqual([true, false]);
+  });
 });

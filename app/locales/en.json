@@ -284,7 +284,7 @@
   },
   "app_bar": {
     "raid_clock_toggle": "Show raid clock",
-    "raid_clock_tooltip": "In-game raid times. The knife marks the Cultist window (22:00–07:00), not a guaranteed spawn.",
+    "raid_clock_tooltip": "In-game raid times. The knife marks the Cultist window (22:00–07:00) on eligible maps, not a guaranteed spawn.",
     "error_loading": "Error Loading Tarkov Data",
     "loading": "Loading Tarkov Data",
     "logout_failed": "Unable to log out. Please try again.",

@@ -58,3 +58,22 @@ describe('map tooltip density persistence', () => {
     expect(createPersistedStore().getMapTooltipDensity).toBe(density);
   });
 });
+describe('app bar raid clock preference persistence', () => {
+  beforeEach(() => localStorage.clear());
+  it('defaults to off when never saved, even alongside other stored preferences', () => {
+    expect(createPersistedStore().getShowAppBarClock).toBe(false);
+    localStorage.setItem(
+      STORAGE_KEYS.preferences,
+      serializeUserScopedStorage({ mapTooltipDensity: 'compact' }, null)
+    );
+    expect(createPersistedStore().getShowAppBarClock).toBe(false);
+  });
+  it.each([true, false])('persists and restores %s in a fresh store', (enabled) => {
+    const store = createPersistedStore();
+    store.setShowAppBarClock(enabled);
+    store.$persist();
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEYS.preferences) || '{}');
+    expect(saved.data.showAppBarClock).toBe(enabled);
+    expect(createPersistedStore().getShowAppBarClock).toBe(enabled);
+  });
+});

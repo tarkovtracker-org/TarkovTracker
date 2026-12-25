@@ -1,4 +1,9 @@
-import { STATIC_TIME_MAPS, isCultistWindow, resolveStaticDisplayTime } from '@/utils/mapTime';
+import {
+  STATIC_TIME_MAPS,
+  isCultistWindow,
+  isCultistWindowMap,
+  resolveStaticDisplayTime,
+} from '@/utils/mapTime';
 import type { ComputedRef, Ref } from '#imports';
 type MapTimePeriod = 'dawn' | 'day' | 'dusk' | 'night' | 'default';
 type MapTimeStyle = {
@@ -11,7 +16,7 @@ interface MapTimeEntry extends MapTimeStyle {
   icon: string;
   period: MapTimePeriod;
   value: string;
-  /** Inside the Cultist window; omitted where the map's time is static. */
+  /** Inside the Cultist window on verified live-clock Cultist maps; omitted otherwise. */
   cultist?: boolean;
 }
 const MAP_TIME_ICONS: Record<MapTimePeriod, string> = {
@@ -78,7 +83,7 @@ export function useMapTime(
     return t(`page.tasks.map.time_period.${period}`);
   };
   const mapTimeEntries = computed<MapTimeEntry[]>(() => {
-    const isStaticMap = Boolean(mapId.value && STATIC_TIME_MAPS[mapId.value]);
+    const showCultistWindow = isCultistWindowMap(mapId.value);
     return displayTime.value
       .split('/')
       .map((part) => part.trim())
@@ -98,7 +103,7 @@ export function useMapTime(
           Number.isInteger(hour) && hour >= 0 && hour <= 23
             ? resolveMapTimePeriod(hour)
             : 'default';
-        const cultist = isStaticMap ? undefined : isCultistWindow(hour);
+        const cultist = showCultistWindow ? isCultistWindow(hour) : undefined;
         return {
           value,
           period,

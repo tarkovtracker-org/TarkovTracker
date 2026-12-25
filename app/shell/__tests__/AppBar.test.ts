@@ -188,6 +188,12 @@ const mountAppBar = async () => {
             '<div data-dropdown-menu :data-modal="String(modal)"><slot /><template v-for="(group, gi) in (items || [])" :key="gi"><button v-for="item in group" :key="item.label" type="button" :data-menu-item="item.label" :data-to="item.to" @click="selectItem(item, content)">{{ item.label }}</button></template></div>',
         },
         UIcon: { props: ['name'], template: '<i :class="name" />' },
+        USwitch: {
+          props: ['modelValue', 'label'],
+          emits: ['update:modelValue'],
+          template:
+            '<button type="button" role="switch" :aria-checked="String(Boolean(modelValue))" @click="$emit(\'update:modelValue\', !modelValue)">{{ label }}</button>',
+        },
         UPopover: {
           props: ['open', 'content'],
           emits: ['update:open'],
@@ -219,6 +225,15 @@ describe('AppBar raid clock', () => {
     await flushPromises();
     expect(wrapper.find('[data-testid="raid-clock-stub"]').exists()).toBe(enabled);
     mockPreferencesStore.getShowAppBarClock = false;
+    wrapper.unmount();
+  });
+  it('toggles the saved raid clock preference from the preferences menu', async () => {
+    mockPreferencesStore.getShowAppBarClock = false;
+    mockPreferencesStore.setShowAppBarClock.mockClear();
+    const wrapper = await mountAppBar();
+    await openPreferences(wrapper);
+    await wrapper.get('[data-testid="raid-clock-toggle"]').trigger('click');
+    expect(mockPreferencesStore.setShowAppBarClock).toHaveBeenCalledWith(true);
     wrapper.unmount();
   });
 });
