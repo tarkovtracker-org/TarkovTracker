@@ -228,17 +228,38 @@ const extractClassMatch = (classes: string[], pattern: RegExp, description: stri
   }
   expect.fail(`Expected ${description} class in: ${classes.join(' ')}`);
 };
+const getPropertyName = (name: ts.PropertyName): string | undefined =>
+  ts.isIdentifier(name) || ts.isStringLiteral(name) ? name.text : undefined;
 const getObjectProperty = (
   object: ts.ObjectLiteralExpression,
   propertyName: string
 ): ts.Expression | undefined => {
-  for (const prop of object.properties) {
-    if (!ts.isPropertyAssignment(prop)) continue;
-    const name =
-      ts.isIdentifier(prop.name) || ts.isStringLiteral(prop.name) ? prop.name.text : undefined;
-    if (name === propertyName) return prop.initializer;
+  const match = object.properties.find(
+    (prop): prop is ts.PropertyAssignment =>
+      ts.isPropertyAssignment(prop) && getPropertyName(prop.name) === propertyName
+  );
+  return match?.initializer;
+};
+const expectAstNode = <T extends ts.Node>(
+  node: ts.Node | undefined,
+  guard: (candidate: ts.Node) => candidate is T,
+  message: string
+): T => {
+  if (!node || !guard(node)) {
+    expect.fail(message);
   }
-  return undefined;
+  return node;
+};
+const readDefaultExportConfig = (sourceFile: ts.SourceFile): ts.ObjectLiteralExpression => {
+  const exportAssignment = sourceFile.statements.find(ts.isExportAssignment);
+  expect(exportAssignment, 'nuxt.config.ts default export').toBeDefined();
+  const raw = exportAssignment!.expression;
+  const configExpr = ts.isCallExpression(raw) ? raw.arguments[0] : raw;
+  return expectAstNode(
+    configExpr,
+    ts.isObjectLiteralExpression,
+    'nuxt.config.ts default export must be an object literal'
+  );
 };
 const readNuxtUiThemeColors = (): string[] => {
   const nuxtConfig = readFileSync(`${process.cwd()}/nuxt.config.ts`, 'utf8');
@@ -248,35 +269,31 @@ const readNuxtUiThemeColors = (): string[] => {
     ts.ScriptTarget.Latest,
     true
   );
-  const exportAssignment = sourceFile.statements.find(ts.isExportAssignment);
-  expect(exportAssignment, 'nuxt.config.ts default export').toBeDefined();
-  let configExpr = exportAssignment!.expression;
-  if (ts.isCallExpression(configExpr)) {
-    expect(configExpr.arguments.length, 'defineNuxtConfig argument').toBeGreaterThan(0);
-    configExpr = configExpr.arguments[0]!;
-  }
-  if (!ts.isObjectLiteralExpression(configExpr)) {
-    expect.fail('nuxt.config.ts default export must be an object literal');
-  }
-  const uiExpr = getObjectProperty(configExpr, 'ui');
-  if (!uiExpr || !ts.isObjectLiteralExpression(uiExpr)) {
-    expect.fail('nuxt.config.ts must declare an object literal for ui');
-  }
-  const themeExpr = getObjectProperty(uiExpr, 'theme');
-  if (!themeExpr || !ts.isObjectLiteralExpression(themeExpr)) {
-    expect.fail('nuxt.config.ts must declare an object literal for ui.theme');
-  }
-  const colorsExpr = getObjectProperty(themeExpr, 'colors');
-  if (!colorsExpr || !ts.isArrayLiteralExpression(colorsExpr)) {
-    expect.fail('nuxt.config.ts must declare an array literal for ui.theme.colors');
-  }
+  const configExpr = readDefaultExportConfig(sourceFile);
+  const uiExpr = expectAstNode(
+    getObjectProperty(configExpr, 'ui'),
+    ts.isObjectLiteralExpression,
+    'nuxt.config.ts must declare an object literal for ui'
+  );
+  const themeExpr = expectAstNode(
+    getObjectProperty(uiExpr, 'theme'),
+    ts.isObjectLiteralExpression,
+    'nuxt.config.ts must declare an object literal for ui.theme'
+  );
+  const colorsExpr = expectAstNode(
+    getObjectProperty(themeExpr, 'colors'),
+    ts.isArrayLiteralExpression,
+    'nuxt.config.ts must declare an array literal for ui.theme.colors'
+  );
   expect(colorsExpr.elements.length, 'ui.theme.colors must not be empty').toBeGreaterThan(0);
-  return colorsExpr.elements.map((element) => {
-    if (!ts.isStringLiteralLike(element)) {
-      expect.fail('ui.theme.colors entries must be string literals');
-    }
-    return element.text;
-  });
+  return colorsExpr.elements.map(
+    (element) =>
+      expectAstNode(
+        element,
+        ts.isStringLiteralLike,
+        'ui.theme.colors entries must be string literals'
+      ).text
+  );
 };
 it('keeps TaskCardSectionHeader count ink and TaskViewTabs active light tab at AA contrast', () => {
   const header = mount(TaskCardSectionHeader, {
