@@ -32,6 +32,8 @@ const translations: Record<string, string> = {
   'recommended_maps.score_summary_solo': 'Score: {total} pts ({details})',
   'recommended_maps.score_summary_squad':
     'Score: {total} pts ({base} + {overlap} + {coverage}, {multiplier}x)',
+  'recommended_maps.empty_solo':
+    'No active solo map objectives right now. Switch to Squad to see teammate maps.',
   'recommended_maps.empty_squad': 'No active map objectives across visible teammates right now.',
 };
 const formatTranslation = (key: string, param?: number | Record<string, string | number>) => {
@@ -90,6 +92,9 @@ const mountCard = async (
   useRecommendedMapsMock.mockImplementation(
     (modeInput: MaybeRefOrGetter<MapRecommendationMode>) => ({
       items: computed(() => (toValue(modeInput) === 'squad' ? squadItems : soloItems)),
+      hasAnyItems: computed(
+        () => soloItems.length > 0 || (hasVisibleTeammates.value && squadItems.length > 0)
+      ),
       hasVisibleTeammates,
       visibleMemberCount: ref(hasVisibleTeammates.value ? 2 : 1),
       filtersActive,
@@ -194,6 +199,20 @@ describe('RecommendedMapsCard', () => {
     expect(wrapper.find('[data-testid="recommended-map-squad-summary"]').text()).toContain(
       '2 players · 2 shared'
     );
+  });
+  it('keeps the dashboard card and mode switch visible when solo is empty but squad has results', async () => {
+    const squadItem = createItem({ mapId: 'woods', mapName: 'Woods', mode: 'squad' });
+    const wrapper = await mountCard(
+      { variant: 'dashboard', mode: 'solo' },
+      { soloItems: [], squadItems: [squadItem], hasVisibleTeammates: true }
+    );
+    expect(wrapper.find('[data-testid="recommended-maps-card"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="recommended-maps-mode-toggle"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="recommended-maps-empty"]').text()).toContain(
+      'No active solo map objectives right now.'
+    );
+    await wrapper.find('[data-testid="recommended-maps-mode-squad"]').trigger('click');
+    expect(wrapper.find('[data-testid="recommended-map-woods"]').exists()).toBe(true);
   });
   it('renders squad empty state on the team page when no visible teammate has map objectives', async () => {
     const wrapper = await mountCard(

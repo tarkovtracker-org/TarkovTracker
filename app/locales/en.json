@@ -4415,6 +4415,7 @@
     "factor_kappa": "1 Kappa | {count} Kappa",
     "score_summary_solo": "Score: {total} pts ({details})",
     "score_summary_squad": "Score: {total} pts (base {base} + overlap {overlap} + coverage {coverage}, {multiplier}× squad multiplier).",
+    "empty_solo": "No active solo map objectives right now. Switch to Squad to see teammate maps.",
     "empty_squad": "No active map objectives across visible teammates right now."
   }
 }

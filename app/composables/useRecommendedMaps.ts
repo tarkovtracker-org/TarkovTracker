@@ -12,12 +12,21 @@ import {
   type RecommenderMap,
   type RecommenderMember,
 } from '@/utils/mapRecommender';
-import { buildTaskTypeFilterOptions, filterTasksByTypeSettings } from '@/utils/taskTypeFilters';
+import { filterTasksByTypeSettings } from '@/utils/taskTypeFilters';
 import { rewardTraderUnlockTasks } from '@/utils/traderUnlockRewards';
 import type { ComputedRef, MaybeRefOrGetter } from '#imports';
 import type { TarkovMap, Task } from '@/types/tarkov';
 const DEFAULT_LIMIT = 3;
 type MapWithMergedIds = TarkovMap & { mergedIds?: string[] };
+type TeamStoreStateLike = {
+  $state?: {
+    gameEdition?: number;
+    currentGameMode?: GameMode;
+    pvp?: { prestigeLevel?: number };
+    pve?: { prestigeLevel?: number };
+    seasonal?: { prestigeLevel?: number };
+  };
+};
 const toRecommenderMap = (map: TarkovMap): RecommenderMap => {
   const mergedIds = (map as MapWithMergedIds).mergedIds ?? [];
   const normalizedIds = mergedIds.includes(map.id) ? mergedIds : [map.id, ...mergedIds];
@@ -39,19 +48,43 @@ const readTeamFlag = (
   itemId: string,
   teamId: string
 ): boolean => table?.[itemId]?.[teamId] === true;
-const isMemberTaskAvailable = (
-  progressStore: ReturnType<typeof useProgressStore>,
-  teamId: string,
-  taskId: string
-): boolean => progressStore.taskEvaluations?.[taskId]?.[teamId]?.available === true;
 const isMemberTaskReady = (
   progressStore: ReturnType<typeof useProgressStore>,
   teamId: string,
   taskId: string
 ): boolean =>
-  isMemberTaskAvailable(progressStore, teamId, taskId) &&
+  readTeamFlag(progressStore.unlockedTasks, taskId, teamId) &&
   !readTeamFlag(progressStore.tasksCompletions, taskId, teamId) &&
   !readTeamFlag(progressStore.tasksFailed, taskId, teamId);
+const EMPTY_PRESTIGE_MAP = new Map<string, number>();
+const EMPTY_EXCLUDED_TASKS = new Set<string>();
+const filterTasksByDisplayPreferences = (
+  tasks: Task[],
+  preferencesStore: ReturnType<typeof usePreferencesStore>
+): Task[] =>
+  filterTasksByTypeSettings(tasks, {
+    showKappa: !preferencesStore.getHideNonKappaTasks,
+    showLightkeeper: preferencesStore.getShowLightkeeperTasks,
+    showNonSpecial: preferencesStore.getShowNonSpecialTasks,
+    userPrestigeLevel: 0,
+    prestigeTaskMap: EMPTY_PRESTIGE_MAP,
+    excludedTaskIds: EMPTY_EXCLUDED_TASKS,
+  });
+const isTaskInMemberAccountScope = (
+  taskId: string,
+  excludedTaskIds: ReadonlySet<string>,
+  prestigeTaskMap: ReadonlyMap<string, number>,
+  prestigeLevel: number
+): boolean => {
+  if (excludedTaskIds.has(taskId)) return false;
+  const requiredPrestige = prestigeTaskMap.get(taskId);
+  return requiredPrestige === undefined || requiredPrestige === prestigeLevel;
+};
+const readStorePrestigeLevel = (store: TeamStoreStateLike | undefined, mode: GameMode): number => {
+  const state = store?.$state;
+  const activeMode = state?.currentGameMode ?? mode;
+  return state?.[activeMode]?.prestigeLevel ?? 0;
+};
 const buildTraderUnlockSources = (
   metadataStore: ReturnType<typeof useMetadataStore>,
   mode: GameMode
@@ -77,6 +110,7 @@ export function useRecommendedMaps(
   limit = DEFAULT_LIMIT
 ): {
   items: ComputedRef<RecommendedMapItem[]>;
+  hasAnyItems: ComputedRef<boolean>;
   hasVisibleTeammates: ComputedRef<boolean>;
   visibleMemberCount: ComputedRef<number>;
   filtersActive: ComputedRef<boolean>;
@@ -86,8 +120,14 @@ export function useRecommendedMaps(
   const progressStore = useProgressStore();
   const tarkovStore = useTarkovStore();
   const { hasDashboardFiltersActive: filtersActive } = useDashboardFilters(preferencesStore);
-  const currentMode = computed(() => tarkovStore.getCurrentGameMode?.() ?? GAME_MODES.PVP);
-  const maps = computed<RecommenderMap[]>(() => (metadataStore.maps ?? []).map(toRecommenderMap));
+  const currentMode = computed<GameMode>(
+    () => tarkovStore.getCurrentGameMode?.() ?? GAME_MODES.PVP
+  );
+  const maps = computed<RecommenderMap[]>(() => {
+    const merged = metadataStore.mapsWithSvg;
+    const source = merged.length > 0 ? merged : (metadataStore.maps ?? []);
+    return source.map(toRecommenderMap);
+  });
   const traderUnlockSources = computed(() =>
     buildTraderUnlockSources(metadataStore, currentMode.value)
   );
@@ -96,56 +136,80 @@ export function useRecommendedMaps(
   );
   const visibleMemberCount = computed(() => visibleTeamIds.value.length);
   const hasVisibleTeammates = computed(() => visibleTeamIds.value.some((id) => id !== 'self'));
-  const typeFilterOptions = computed(() =>
-    buildTaskTypeFilterOptions(preferencesStore, tarkovStore, metadataStore)
-  );
   const filteredTasks = computed<Task[]>(() => {
-    const baseTasks = filterTasksByTypeSettings(metadataStore.tasks ?? [], typeFilterOptions.value);
+    const typed = filterTasksByDisplayPreferences(metadataStore.tasks ?? [], preferencesStore);
     const onlyKeyTasks =
       preferencesStore.getOnlyTasksWithRequiredKeys && metadataStore.tasksObjectivesHydrated;
-    return onlyKeyTasks
-      ? baseTasks.filter((task) => (task.requiredKeys?.length ?? 0) > 0)
-      : baseTasks;
+    return onlyKeyTasks ? typed.filter((task) => (task.requiredKeys?.length ?? 0) > 0) : typed;
   });
   const hiddenTaskIds = computed(
     () => new Set([...preferencesStore.getHiddenTaskIds, ...preferencesStore.getMapHiddenTaskIds])
   );
   const pinnedTaskIds = computed(() => new Set(preferencesStore.getPinnedTaskIds));
-  const buildSelfMember = (): RecommenderMember => ({
-    id: 'self',
-    displayName: progressStore.getDisplayName('self'),
-    faction: tarkovStore.getPMCFaction(),
-    isTaskAvailable: (taskId) => isMemberTaskReady(progressStore, 'self', taskId),
-    isTaskInvalid: (taskId) => readTeamFlag(progressStore.invalidTasks, taskId, 'self'),
-    isObjectiveComplete: (objectiveId) => tarkovStore.isTaskObjectiveComplete(objectiveId),
-    hiddenTaskIds: hiddenTaskIds.value,
-    pinnedTaskIds: pinnedTaskIds.value,
-    unlockTraderTaskIds: buildMemberUnlockSet(traderUnlockSources.value, (taskId) =>
-      tarkovStore.isTaskComplete(taskId)
-    ),
-  });
-  const buildTeammateMember = (teamId: string): RecommenderMember => ({
-    id: teamId,
-    displayName: progressStore.getDisplayName(teamId),
-    faction: progressStore.playerFaction?.[teamId],
-    isTaskAvailable: (taskId) => isMemberTaskReady(progressStore, teamId, taskId),
-    isTaskInvalid: (taskId) => readTeamFlag(progressStore.invalidTasks, taskId, teamId),
-    isObjectiveComplete: (objectiveId) =>
-      readTeamFlag(progressStore.objectiveCompletions, objectiveId, teamId),
-    unlockTraderTaskIds: buildMemberUnlockSet(traderUnlockSources.value, (taskId) =>
-      readTeamFlag(progressStore.tasksCompletions, taskId, teamId)
-    ),
-  });
+  const createAccountScopeFilter = (edition: number | undefined, prestigeLevel: number) => {
+    const excludedTaskIds = metadataStore.getExcludedTaskIdsForEdition(edition);
+    const prestigeTaskMap = metadataStore.prestigeTaskMap ?? new Map<string, number>();
+    return (taskId: string) =>
+      isTaskInMemberAccountScope(taskId, excludedTaskIds, prestigeTaskMap, prestigeLevel);
+  };
+  const buildSelfMember = (): RecommenderMember => {
+    const inAccountScope = createAccountScopeFilter(
+      tarkovStore.getGameEdition(),
+      tarkovStore.getPrestigeLevel()
+    );
+    return {
+      id: 'self',
+      displayName: progressStore.getDisplayName('self'),
+      faction: tarkovStore.getPMCFaction(),
+      isTaskAvailable: (taskId) =>
+        inAccountScope(taskId) && isMemberTaskReady(progressStore, 'self', taskId),
+      isTaskInvalid: (taskId) => readTeamFlag(progressStore.invalidTasks, taskId, 'self'),
+      isObjectiveComplete: (objectiveId) => tarkovStore.isTaskObjectiveComplete(objectiveId),
+      hiddenTaskIds: hiddenTaskIds.value,
+      pinnedTaskIds: pinnedTaskIds.value,
+      unlockTraderTaskIds: buildMemberUnlockSet(traderUnlockSources.value, (taskId) =>
+        tarkovStore.isTaskComplete(taskId)
+      ),
+    };
+  };
+  const buildTeammateMember = (teamId: string): RecommenderMember => {
+    const store = progressStore.visibleTeamStores?.[teamId] as TeamStoreStateLike | undefined;
+    const inAccountScope = createAccountScopeFilter(
+      store?.$state?.gameEdition,
+      readStorePrestigeLevel(store, currentMode.value)
+    );
+    return {
+      id: teamId,
+      displayName: progressStore.getDisplayName(teamId),
+      faction: progressStore.playerFaction?.[teamId],
+      isTaskAvailable: (taskId) =>
+        inAccountScope(taskId) && isMemberTaskReady(progressStore, teamId, taskId),
+      isTaskInvalid: (taskId) => readTeamFlag(progressStore.invalidTasks, taskId, teamId),
+      isObjectiveComplete: (objectiveId) =>
+        readTeamFlag(progressStore.objectiveCompletions, objectiveId, teamId),
+      unlockTraderTaskIds: buildMemberUnlockSet(traderUnlockSources.value, (taskId) =>
+        readTeamFlag(progressStore.tasksCompletions, taskId, teamId)
+      ),
+    };
+  };
   const buildMember = (teamId: string): RecommenderMember =>
     teamId === 'self' ? buildSelfMember() : buildTeammateMember(teamId);
-  const items = computed<RecommendedMapItem[]>(() => {
-    const mode = toValue(modeInput);
-    const memberIds = mode === 'squad' ? visibleTeamIds.value : ['self'];
-    const members = memberIds.map(buildMember);
-    return recommendBestMaps(maps.value, filteredTasks.value, members, { mode, limit });
+  const soloItems = computed<RecommendedMapItem[]>(() =>
+    recommendBestMaps(maps.value, filteredTasks.value, [buildSelfMember()], { mode: 'solo', limit })
+  );
+  const squadItems = computed<RecommendedMapItem[]>(() => {
+    const members = visibleTeamIds.value.map(buildMember);
+    return recommendBestMaps(maps.value, filteredTasks.value, members, { mode: 'squad', limit });
   });
+  const items = computed<RecommendedMapItem[]>(() =>
+    toValue(modeInput) === 'squad' ? squadItems.value : soloItems.value
+  );
+  const hasAnyItems = computed(
+    () => soloItems.value.length > 0 || (hasVisibleTeammates.value && squadItems.value.length > 0)
+  );
   return {
     items,
+    hasAnyItems,
     hasVisibleTeammates,
     visibleMemberCount,
     filtersActive,

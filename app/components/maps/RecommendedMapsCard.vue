@@ -67,7 +67,7 @@
       class="text-surface-400 border-line-subtle border-t px-4 py-3 text-sm"
       data-testid="recommended-maps-empty"
     >
-      {{ t('recommended_maps.empty_squad') }}
+      {{ emptyMessage }}
     </p>
   </section>
 </template>
@@ -92,7 +92,7 @@
   const requestedMode = computed<MapRecommendationMode>(() =>
     props.variant === 'dashboard' ? selectedMode.value : props.mode
   );
-  const { items, hasVisibleTeammates, filtersActive } = useRecommendedMaps(
+  const { items, hasAnyItems, hasVisibleTeammates, filtersActive } = useRecommendedMaps(
     requestedMode,
     props.limit
   );
@@ -105,7 +105,12 @@
     showModeSwitch.value ? selectedMode.value : props.mode
   );
   const hasItems = computed(() => items.value.length > 0);
-  const isVisible = computed(() => props.variant === 'team' || hasItems.value);
+  const isVisible = computed(() => props.variant === 'team' || hasAnyItems.value);
+  const emptyMessage = computed(() =>
+    activeMode.value === 'solo'
+      ? t('recommended_maps.empty_solo')
+      : t('recommended_maps.empty_squad')
+  );
   const sectionSpacing = computed(() => (props.variant === 'dashboard' ? 'mb-4' : ''));
   const heading = computed(() =>
     activeMode.value === 'squad' ? t('recommended_maps.squad_title') : t('recommended_maps.title')
