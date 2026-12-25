@@ -11,12 +11,14 @@
           <span class="tabular-nums" :class="entry.style.value">
             {{ entry.value }}
           </span>
+          <CultistMarker v-if="entry.cultist !== undefined" :active="entry.cultist" />
         </span>
       </template>
     </span>
   </AppTooltip>
 </template>
 <script setup lang="ts">
+  import CultistMarker from '@/components/ui/CultistMarker.vue';
   import type { TaskMapClockEntry } from '@/features/tasks/taskMapView';
   defineOptions({ inheritAttrs: false });
   const props = defineProps<{

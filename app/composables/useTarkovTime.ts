@@ -1,4 +1,4 @@
-import { useNow } from '@vueuse/core';
+import { useDocumentVisibility, useNow } from '@vueuse/core';
 /**
  * Calculates Escape from Tarkov in-game time.
  *
@@ -18,7 +18,18 @@ const MOSCOW_OFFSET = 3 * ONE_HOUR;
 const SECONDARY_OFFSET = 12;
 const pad = (value: number) => value.toString().padStart(2, '0');
 export function useTarkovTime(intervalMs = 1000) {
-  const now = useNow({ interval: intervalMs });
+  const { now, pause, resume } = useNow({ controls: true, interval: intervalMs });
+  const visibility = useDocumentVisibility();
+  // No ticking in a hidden tab; resync at once on return instead of waiting for the next tick.
+  watch(
+    visibility,
+    (state) => {
+      if (state === 'hidden') return pause();
+      now.value = new Date();
+      resume();
+    },
+    { immediate: true }
+  );
   const tarkovTime = computed(() => {
     const tarkovMs = (now.value.getTime() * TARKOV_RATE + MOSCOW_OFFSET) % (24 * ONE_HOUR);
     const tarkovDate = new Date(tarkovMs);

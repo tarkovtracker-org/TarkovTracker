@@ -14,6 +14,7 @@ export interface TaskMapClockEntry {
   period: string;
   label: string;
   value: string;
+  cultist?: boolean;
 }
 /** Map state that the inline Tasks map card and its fullscreen overlay both render. */
 export interface TaskMapView {

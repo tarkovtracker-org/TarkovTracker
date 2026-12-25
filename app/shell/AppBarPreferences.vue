@@ -65,6 +65,12 @@
             :set-mode="setThemeMode"
           />
           <AppBarLocalePicker v-if="open" />
+          <USwitch
+            :model-value="preferencesStore.getShowAppBarClock"
+            :label="t('app_bar.raid_clock_toggle')"
+            data-testid="raid-clock-toggle"
+            @update:model-value="preferencesStore.setShowAppBarClock"
+          />
         </div>
         <div class="light:border-surface-700/50 border-t border-white/[0.07] p-2">
           <UButton
@@ -100,6 +106,7 @@
   import AppBarLocalePicker from '@/shell/AppBarLocalePicker.vue';
   import AppBarPreferencesTrigger from '@/shell/AppBarPreferencesTrigger.vue';
   import AppBarThemePicker from '@/shell/AppBarThemePicker.vue';
+  import { usePreferencesStore } from '@/stores/usePreferences';
   const props = withDefaults(
     defineProps<{
       loggedIn: boolean;
@@ -121,6 +128,7 @@
   defineEmits<{ avatarError: [] }>();
   const open = defineModel<boolean>('open', { required: true });
   const { t } = useI18n({ useScope: 'global' });
+  const preferencesStore = usePreferencesStore();
   const { themeMode, isLightTheme, setThemeMode } = useTheme();
   const { requestSignOut } = useSignOut();
   const triggerLabel = computed(() =>

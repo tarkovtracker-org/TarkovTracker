@@ -1,4 +1,4 @@
-import { STATIC_TIME_MAPS, resolveStaticDisplayTime } from '@/utils/mapTime';
+import { STATIC_TIME_MAPS, isCultistWindow, resolveStaticDisplayTime } from '@/utils/mapTime';
 import type { ComputedRef, Ref } from '#imports';
 type MapTimePeriod = 'dawn' | 'day' | 'dusk' | 'night' | 'default';
 type MapTimeStyle = {
@@ -11,6 +11,8 @@ interface MapTimeEntry extends MapTimeStyle {
   icon: string;
   period: MapTimePeriod;
   value: string;
+  /** Inside the Cultist window; omitted where the map's time is static. */
+  cultist?: boolean;
 }
 const MAP_TIME_ICONS: Record<MapTimePeriod, string> = {
   dawn: 'i-mdi-weather-sunset-up',
@@ -75,7 +77,8 @@ export function useMapTime(
   const getMapTimeLabel = (period: MapTimePeriod): string => {
     return t(`page.tasks.map.time_period.${period}`);
   };
-  const mapTimeEntries = computed(() => {
+  const mapTimeEntries = computed<MapTimeEntry[]>(() => {
+    const isStaticMap = Boolean(mapId.value && STATIC_TIME_MAPS[mapId.value]);
     return displayTime.value
       .split('/')
       .map((part) => part.trim())
@@ -95,7 +98,14 @@ export function useMapTime(
           Number.isInteger(hour) && hour >= 0 && hour <= 23
             ? resolveMapTimePeriod(hour)
             : 'default';
-        return { value, period, icon: MAP_TIME_ICONS[period], ...MAP_TIME_STYLES[period] };
+        const cultist = isStaticMap ? undefined : isCultistWindow(hour);
+        return {
+          value,
+          period,
+          cultist,
+          icon: MAP_TIME_ICONS[period],
+          ...MAP_TIME_STYLES[period],
+        };
       });
   });
   return {

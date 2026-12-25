@@ -41,6 +41,8 @@ const createMetadataStore = () =>
 let mockMetadataStore = createMetadataStore();
 const mockPreferencesStore = {
   getStreamerMode: false,
+  getShowAppBarClock: false,
+  setShowAppBarClock: vi.fn(),
   getLocaleOverride: 'en' as string | null,
   setLocaleOverride: vi.fn(),
 };
@@ -207,6 +209,19 @@ const chooseLocale = async (wrapper: AppBarWrapper, name: string) => {
   if (language.attributes('aria-expanded') === 'false') await language.trigger('click');
   await findButton(wrapper, name).trigger('click');
 };
+vi.mock('@/shell/AppBarRaidClock.vue', () => ({
+  default: { name: 'AppBarRaidClock', template: '<div data-testid="raid-clock-stub" />' },
+}));
+describe('AppBar raid clock', () => {
+  it.each([false, true])('renders only when the preference is on (%s)', async (enabled) => {
+    mockPreferencesStore.getShowAppBarClock = enabled;
+    const wrapper = await mountAppBar();
+    await flushPromises();
+    expect(wrapper.find('[data-testid="raid-clock-stub"]').exists()).toBe(enabled);
+    mockPreferencesStore.getShowAppBarClock = false;
+    wrapper.unmount();
+  });
+});
 describe('AppBar locale switching', () => {
   beforeEach(async () => {
     mockMetadataStore = createMetadataStore();

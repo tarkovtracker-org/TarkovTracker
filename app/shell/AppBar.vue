@@ -24,6 +24,7 @@
           :on-close-auto-focus="restorePanelFocus"
         />
         <ProgressStorageIndicator v-if="!saveStatusKind" :logged-in="isLoggedIn" />
+        <AppBarRaidClock v-if="showRaidClock" />
         <AppBarLogSyncIndicator
           v-model:open="logSyncOpen"
           :on-close-auto-focus="restorePanelFocus"
@@ -137,7 +138,7 @@
   </header>
 </template>
 <script setup lang="ts">
-  import { useWindowSize } from '@vueuse/core';
+  import { useMounted, useWindowSize } from '@vueuse/core';
   import { useKeybinds } from '@/composables/useKeybinds';
   import { useLocaleSwitch } from '@/composables/useLocaleSwitch';
   import { useProgressSaveStatus } from '@/composables/useProgressSaveStatus';
@@ -148,6 +149,7 @@
   import AppBarLogSyncIndicator from '@/shell/AppBarLogSyncIndicator.vue';
   import AppBarOverflowMenu from '@/shell/AppBarOverflowMenu.vue';
   import AppBarPreferences from '@/shell/AppBarPreferences.vue';
+  import AppBarRaidClock from '@/shell/AppBarRaidClock.vue';
   import AppBarSupporter from '@/shell/AppBarSupporter.vue';
   import ProgressStorageIndicator from '@/shell/ProgressStorageIndicator.vue';
   import WinterLights from '@/shell/WinterLights.vue';
@@ -212,6 +214,9 @@
       })
       .join('+')
   );
+  // Saved preferences exist only in the browser, so wait for mount to keep hydration consistent.
+  const isMounted = useMounted();
+  const showRaidClock = computed(() => isMounted.value && preferencesStore.getShowAppBarClock);
   const currentMode = computed(() => tarkovStore.getCurrentGameMode());
   const modeHeaderClass = computed(() => {
     if (currentMode.value === GAME_MODES.PVE) return 'border-pve-700/60';
