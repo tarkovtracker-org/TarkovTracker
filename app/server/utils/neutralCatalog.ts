@@ -1,3 +1,4 @@
+import { adaptMarketSnapshot } from '@/server/tarkov-json/adapters/market';
 import { adaptAchievementCatalog } from '@/server/utils/achievementCatalog';
 import { handOverDescription } from '@/server/utils/catalogTemplates';
 import { isPlainObject } from '@/server/utils/deepMerge';
@@ -20,6 +21,7 @@ import {
   createTarkovJsonHideoutFetcher,
   createTarkovJsonItemsFetcher,
   createTarkovJsonMapSpawnsFetcher,
+  createTarkovJsonMarketFetcher,
   createTarkovJsonPrestigeFetcher,
   createTarkovJsonTaskObjectivesFetcher,
   createTarkovJsonTaskRewardsFetcher,
@@ -40,6 +42,7 @@ import type {
   TarkovJsonEndpoint,
   TarkovJsonOptions,
 } from '@/server/utils/tarkov-json';
+import type { TarkovItem } from '@/types/tarkov';
 import type { CatalogDataset } from '@/utils/catalogDatasets';
 export type NeutralCatalogPayload = {
   data: Record<string, unknown>;
@@ -58,6 +61,7 @@ const DATASET_ROWS: Record<CatalogDataset, string[]> = {
   prestige: ['prestige'],
   editions: ['editions', 'storyChapters'],
   achievements: ['achievements'],
+  market: ['items', 'barters', 'crafts'],
 };
 function assertCatalogRows(
   dataset: CatalogDataset,
@@ -107,6 +111,31 @@ async function editionsCatalog(
     dataOverlay: snapshot.meta,
   };
 }
+/** Crafts come from the corrected hideout catalog so both datasets describe the same recipes. */
+async function marketCatalog(
+  snapshot: NeutralOverlaySnapshot,
+  gameMode: ValidGameMode,
+  options: TarkovJsonOptions
+): Promise<NeutralCatalogPayload> {
+  const [sources, hideout] = await Promise.all([
+    createTarkovJsonMarketFetcher(options)(),
+    buildNeutralCatalog('hideout', gameMode, { snapshot, upstream: options }),
+  ]);
+  const items = await applyOverlay(
+    { data: { items: sources.items as TarkovItem[] } },
+    { gameMode, locale: 'en', snapshot }
+  );
+  return {
+    data: {
+      ...adaptMarketSnapshot({
+        ...sources,
+        items: items.data.items,
+        hideoutStations: hideout.data.hideoutStations,
+      }),
+    },
+    dataOverlay: snapshot.meta,
+  };
+}
 function withCatalogTaskAliases(
   dataset: CatalogDataset,
   mode: ValidGameMode,
@@ -136,6 +165,11 @@ export async function buildNeutralCatalog(
     const response = await editionsCatalog(snapshot, gameMode, options);
     if (snapshot.meta.status !== 'missing') assertCatalogRows(dataset, response);
     return bindOverlayLocaleTargets(response, snapshot, gameMode, true);
+  }
+  if (dataset === 'market') {
+    const response = await marketCatalog(snapshot, gameMode, options);
+    assertCatalogRows(dataset, response);
+    return response;
   }
   if (dataset === 'prestige') {
     const response = await createTarkovJsonPrestigeFetcher({

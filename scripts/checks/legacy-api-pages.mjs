@@ -285,7 +285,7 @@ async function assertCatalogObject(scope, entry, manifest) {
     assert.equal(response.headers.get(name), value, `${scope}: ${name}`);
   assert.ok(JSON.parse(bytes.toString('utf8')).data, scope);
 }
-test('compiled production readers serve all 49 immutable catalog objects with exact bytes and provenance', async () => {
+test('compiled production readers serve all 52 immutable catalog objects with exact bytes and provenance', async () => {
   const response = await harness.fetch('https://tarkovtracker.org/api/tarkov/overlay-status');
   assert.equal(response.status, 200);
   const manifest = await response.json();
@@ -301,6 +301,7 @@ test('compiled production readers serve all 49 immutable catalog objects with ex
     'editions',
     'map-spawns',
     'achievements',
+    'market',
   ];
   const modes = ['regular', 'pve', 'pvp-season'];
   const languages = ['cs', 'de', 'en', 'es', 'fr', 'it', 'ja', 'ko', 'pl', 'pt', 'ru', 'tr', 'zh'];
