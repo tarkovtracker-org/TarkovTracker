@@ -65,12 +65,17 @@
             :set-mode="setThemeMode"
           />
           <AppBarLocalePicker v-if="open" />
-          <USwitch
-            :model-value="preferencesStore.getShowAppBarClock"
-            :label="t('app_bar.raid_clock_toggle')"
-            data-testid="raid-clock-toggle"
-            @update:model-value="preferencesStore.setShowAppBarClock"
-          />
+          <div class="flex items-center justify-between gap-2">
+            <USwitch
+              :model-value="preferencesStore.getShowAppBarClock"
+              :label="t('app_bar.raid_clock_toggle')"
+              data-testid="raid-clock-toggle"
+              @update:model-value="preferencesStore.setShowAppBarClock"
+            />
+            <AppBarRaidClock
+              v-if="open && showClockInMenu && preferencesStore.getShowAppBarClock"
+            />
+          </div>
         </div>
         <div class="light:border-surface-700/50 border-t border-white/[0.07] p-2">
           <UButton
@@ -105,6 +110,7 @@
   import { useTheme } from '@/composables/useTheme';
   import AppBarLocalePicker from '@/shell/AppBarLocalePicker.vue';
   import AppBarPreferencesTrigger from '@/shell/AppBarPreferencesTrigger.vue';
+  import AppBarRaidClock from '@/shell/AppBarRaidClock.vue';
   import AppBarThemePicker from '@/shell/AppBarThemePicker.vue';
   import { usePreferencesStore } from '@/stores/usePreferences';
   const props = withDefaults(
@@ -114,6 +120,7 @@
       avatarSrc?: string;
       tierLabel?: string;
       showTrigger?: boolean;
+      showClockInMenu?: boolean;
       reference?: HTMLElement;
       onCloseAutoFocus: (event: Event) => void;
     }>(),
@@ -122,6 +129,7 @@
       avatarSrc: undefined,
       tierLabel: undefined,
       showTrigger: true,
+      showClockInMenu: false,
       reference: undefined,
     }
   );

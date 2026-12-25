@@ -3,6 +3,7 @@ import { useMapTime } from '@/composables/useMapTime';
 import {
   CULTIST_WINDOW_MAPS,
   STATIC_TIME_MAPS,
+  getCultistWindowScope,
   isCultistWindow,
   isCultistWindowMap,
 } from '@/utils/mapTime';
@@ -11,12 +12,12 @@ vi.mock('vue-i18n', async (importOriginal) => ({
   useI18n: () => ({ t: (key: string) => key }),
 }));
 const CUSTOMS_ID = '56f40101d2720b2a4d8b45d6';
-const PERMITTED_MAPS: Array<[string, string]> = [
-  ['Customs', '56f40101d2720b2a4d8b45d6'],
-  ['Woods', '5704e3c2d2720bac5b8b4567'],
-  ['Shoreline', '5704e554d2720bac5b8b456e'],
-  ['Ground Zero (merged with 21+)', '653e6760052c01c1c805532f'],
-  ['Ground Zero 21+', '65b8d6f5cdde2479cb2a3125'],
+const PERMITTED_MAPS: Array<[string, string, 'standard' | 'ground-zero-21']> = [
+  ['Customs', '56f40101d2720b2a4d8b45d6', 'standard'],
+  ['Woods', '5704e3c2d2720bac5b8b4567', 'standard'],
+  ['Shoreline', '5704e554d2720bac5b8b456e', 'standard'],
+  ['Ground Zero (merged with 21+)', '653e6760052c01c1c805532f', 'ground-zero-21'],
+  ['Ground Zero 21+', '65b8d6f5cdde2479cb2a3125', 'ground-zero-21'],
 ];
 const EXCLUDED_MAPS: Array<[string, string]> = [
   ['Lighthouse', '5704e4dad2720bb55b8b4567'],
@@ -58,16 +59,23 @@ describe('useMapTime Cultist window', () => {
     const flags = entriesFor(CUSTOMS_ID, '11:00:00 / 23:00:00').map((entry) => entry.cultist);
     expect(flags).toEqual([false, true]);
   });
-  it.each(PERMITTED_MAPS)('shows the Cultist window on permitted map %s (%s)', (_, mapId) => {
-    expect(isCultistWindowMap(mapId)).toBe(true);
-    expect(CULTIST_WINDOW_MAPS.has(mapId)).toBe(true);
-    const flags = entriesFor(mapId, '23:00:00 / 11:00:00').map((entry) => entry.cultist);
-    expect(flags).toEqual([true, false]);
-  });
+  it.each(PERMITTED_MAPS)(
+    'shows the Cultist window on permitted map %s (%s) with scope %s',
+    (_, mapId, expectedScope) => {
+      expect(isCultistWindowMap(mapId)).toBe(true);
+      expect(CULTIST_WINDOW_MAPS.has(mapId)).toBe(true);
+      expect(getCultistWindowScope(mapId)).toBe(expectedScope);
+      const entries = entriesFor(mapId, '23:00:00 / 11:00:00');
+      expect(entries.map((entry) => entry.cultist)).toEqual([true, false]);
+      expect(entries.map((entry) => entry.cultistScope)).toEqual([expectedScope, expectedScope]);
+    }
+  );
   it.each(EXCLUDED_MAPS)('omits the Cultist window on excluded map %s (%s)', (_, mapId) => {
     expect(isCultistWindowMap(mapId)).toBe(false);
-    const flags = entriesFor(mapId, '23:00:00 / 11:00:00').map((entry) => entry.cultist);
-    expect(flags).toEqual([undefined, undefined]);
+    expect(getCultistWindowScope(mapId)).toBeUndefined();
+    const entries = entriesFor(mapId, '23:00:00 / 11:00:00');
+    expect(entries.map((entry) => entry.cultist)).toEqual([undefined, undefined]);
+    expect(entries.map((entry) => entry.cultistScope)).toEqual([undefined, undefined]);
   });
   it.each(Object.keys(STATIC_TIME_MAPS))('omits the window on static-time map %s', (mapId) => {
     expect(isCultistWindowMap(mapId)).toBe(false);

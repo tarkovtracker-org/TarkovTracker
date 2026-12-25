@@ -11,7 +11,7 @@
   </span>
 </template>
 <script setup lang="ts">
-  defineProps<{ active: boolean }>();
+  const props = defineProps<{ active: boolean; label?: string }>();
   const { t } = useI18n({ useScope: 'global' });
-  const label = computed(() => t('page.tasks.map.cultist_window'));
+  const label = computed(() => props.label ?? t('page.tasks.map.cultist_window'));
 </script>

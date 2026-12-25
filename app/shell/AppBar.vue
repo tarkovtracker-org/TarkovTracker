@@ -82,6 +82,7 @@
           v-model:open="preferencesOpen"
           :logged-in="false"
           :show-trigger="!compactUtilities"
+          :show-clock-in-menu="!hasRoomForBarRaidClock"
           :reference="overflowAnchor"
           :on-close-auto-focus="restorePanelFocus"
         />
@@ -108,6 +109,7 @@
           v-if="isLoggedIn"
           v-model:open="preferencesOpen"
           :logged-in="true"
+          :show-clock-in-menu="!hasRoomForBarRaidClock"
           :display-name="userDisplayName"
           :avatar-src="effectiveAvatarSrc"
           :tier-label="supporterBadgeLabel"
@@ -161,6 +163,8 @@
   import { GAME_MODES } from '@/utils/constants';
   import { DEFAULT_KEYBINDS } from '@/utils/keybinds';
   const COMPACT_UTILITIES_BREAKPOINT_PX = 440;
+  // Matches Tailwind `sm:` so narrow bars never squeeze search or login controls.
+  const RAID_CLOCK_BAR_MIN_WIDTH_PX = 640;
   const { t, te } = useI18n({ useScope: 'global' });
   type Panel = 'activity' | 'help' | 'log-sync' | 'preferences' | 'support' | 'sync';
   const openPanel = ref<Panel | null>(null);
@@ -216,7 +220,12 @@
   );
   // Saved preferences exist only in the browser, so wait for mount to keep hydration consistent.
   const isMounted = useMounted();
-  const showRaidClock = computed(() => isMounted.value && preferencesStore.getShowAppBarClock);
+  const { width } = useWindowSize();
+  const compactUtilities = computed(() => width.value < COMPACT_UTILITIES_BREAKPOINT_PX);
+  const hasRoomForBarRaidClock = computed(() => width.value >= RAID_CLOCK_BAR_MIN_WIDTH_PX);
+  const showRaidClock = computed(
+    () => isMounted.value && preferencesStore.getShowAppBarClock && hasRoomForBarRaidClock.value
+  );
   const currentMode = computed(() => tarkovStore.getCurrentGameMode());
   const modeHeaderClass = computed(() => {
     if (currentMode.value === GAME_MODES.PVE) return 'border-pve-700/60';
@@ -284,8 +293,6 @@
     }
     return $supabase.user.displayName || $supabase.user.username || fallbackLabel;
   });
-  const { width } = useWindowSize();
-  const compactUtilities = computed(() => width.value < COMPACT_UTILITIES_BREAKPOINT_PX);
   const { belowMd } = useSharedBreakpoints();
   const isDrawerCollapsed = computed(() => {
     if (belowMd.value) {

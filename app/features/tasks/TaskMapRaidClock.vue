@@ -1,5 +1,5 @@
 <template>
-  <AppTooltip :text="t('page.tasks.map.raid_time_tooltip')" :content="{ side: 'bottom' }">
+  <AppTooltip :text="tooltipText" :content="{ side: 'bottom' }">
     <span v-bind="$attrs">
       <template v-for="(entry, index) in styledEntries" :key="`${entry.value}-${index}`">
         <span v-if="index > 0" :class="separatorClass" />
@@ -11,7 +11,11 @@
           <span class="tabular-nums" :class="entry.style.value">
             {{ entry.value }}
           </span>
-          <CultistMarker v-if="entry.cultist !== undefined" :active="entry.cultist" />
+          <CultistMarker
+            v-if="entry.cultist !== undefined"
+            :active="entry.cultist"
+            :label="cultistMarkerLabel"
+          />
         </span>
       </template>
     </span>
@@ -27,6 +31,27 @@
     separatorClass: string;
   }>();
   const { t } = useI18n({ useScope: 'global' });
+  const cultistScope = computed(() => {
+    const explicit = props.entries.find((entry) => entry.cultistScope)?.cultistScope;
+    if (explicit) return explicit;
+    return props.entries.some((entry) => entry.cultist !== undefined) ? 'standard' : undefined;
+  });
+  const tooltipText = computed(() => {
+    if (cultistScope.value === 'ground-zero-21') {
+      return t('page.tasks.map.raid_time_cultist_ground_zero_tooltip');
+    }
+    if (cultistScope.value === 'standard') {
+      return t('page.tasks.map.raid_time_cultist_tooltip');
+    }
+    return t('page.tasks.map.raid_time_tooltip');
+  });
+  const cultistMarkerLabel = computed(() =>
+    t(
+      cultistScope.value === 'ground-zero-21'
+        ? 'page.tasks.map.cultist_window_ground_zero'
+        : 'page.tasks.map.cultist_window'
+    )
+  );
   type MapClockPeriod = 'dawn' | 'day' | 'dusk' | 'night' | 'default';
   interface ClockEntryStyle {
     icon: string;

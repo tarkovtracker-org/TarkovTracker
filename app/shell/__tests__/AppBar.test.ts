@@ -219,15 +219,59 @@ vi.mock('@/shell/AppBarRaidClock.vue', () => ({
   default: { name: 'AppBarRaidClock', template: '<div data-testid="raid-clock-stub" />' },
 }));
 describe('AppBar raid clock', () => {
-  it.each([false, true])('renders only when the preference is on (%s)', async (enabled) => {
-    mockPreferencesStore.getShowAppBarClock = enabled;
-    const wrapper = await mountAppBar();
-    await flushPromises();
-    expect(wrapper.find('[data-testid="raid-clock-stub"]').exists()).toBe(enabled);
-    mockPreferencesStore.getShowAppBarClock = false;
-    wrapper.unmount();
-  });
+  it.each([false, true])(
+    'renders in the bar only when enabled on wide viewports (%s)',
+    async (enabled) => {
+      windowWidthRef.value = 1280;
+      mockPreferencesStore.getShowAppBarClock = enabled;
+      const wrapper = await mountAppBar();
+      await flushPromises();
+      expect(wrapper.find('[data-testid="raid-clock-stub"]').exists()).toBe(enabled);
+      mockPreferencesStore.getShowAppBarClock = false;
+      wrapper.unmount();
+    }
+  );
+  it.each([320, 360, 375, 390, 440])(
+    'omits the bar clock at narrow viewport %dpx and shows it inside Preferences when enabled',
+    async (width) => {
+      windowWidthRef.value = width;
+      mockPreferencesStore.getShowAppBarClock = true;
+      const wrapper = await mountAppBar();
+      await flushPromises();
+      expect(wrapper.find('[data-testid="raid-clock-stub"]').exists()).toBe(false);
+      if (width < 440) {
+        await wrapper.get('[data-menu-item="app_bar.preferences"]').trigger('click');
+      } else {
+        await openPreferences(wrapper);
+      }
+      await flushPromises();
+      expect(wrapper.get('[role="dialog"]').find('[data-testid="raid-clock-stub"]').exists()).toBe(
+        true
+      );
+      mockPreferencesStore.getShowAppBarClock = false;
+      windowWidthRef.value = 1280;
+      wrapper.unmount();
+    }
+  );
+  it.each([640, 768, 1280])(
+    'shows the clock in the bar at %dpx without duplicating it in Preferences',
+    async (width) => {
+      windowWidthRef.value = width;
+      mockPreferencesStore.getShowAppBarClock = true;
+      const wrapper = await mountAppBar();
+      await openPreferences(wrapper);
+      await flushPromises();
+      expect(wrapper.findAll('[data-testid="raid-clock-stub"]')).toHaveLength(1);
+      expect(wrapper.get('[role="dialog"]').find('[data-testid="raid-clock-stub"]').exists()).toBe(
+        false
+      );
+      mockPreferencesStore.getShowAppBarClock = false;
+      windowWidthRef.value = 1280;
+      wrapper.unmount();
+    }
+  );
   it('toggles the saved raid clock preference from the preferences menu', async () => {
+    windowWidthRef.value = 1280;
     mockPreferencesStore.getShowAppBarClock = false;
     mockPreferencesStore.setShowAppBarClock.mockClear();
     const wrapper = await mountAppBar();
