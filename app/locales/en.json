@@ -4392,5 +4392,29 @@
     "install_title": "Install app",
     "install_hint": "Install TarkovTracker as a standalone app for quick second-monitor and mobile access.",
     "install_button": "Install App"
+  },
+  "recommended_maps": {
+    "title": "Recommended maps",
+    "squad_title": "Recommended squad maps",
+    "open_maps": "Open maps",
+    "mode_toggle_label": "Recommendation scope",
+    "mode_solo": "Solo",
+    "mode_squad": "Squad",
+    "score_badge": "{score} pts",
+    "tasks_count": "1 task | {count} tasks",
+    "objectives_count": "1 objective | {count} objectives",
+    "members_count": "1 player | {count} players",
+    "shared_tasks": "1 shared | {count} shared",
+    "badge_trader_unlock": "Trader unlock",
+    "badge_pinned": "Pinned",
+    "badge_lightkeeper": "Lightkeeper",
+    "badge_kappa": "Kappa",
+    "factor_trader_unlock": "1 trader unlock | {count} trader unlocks",
+    "factor_pinned": "1 pinned | {count} pinned",
+    "factor_lightkeeper": "1 Lightkeeper | {count} Lightkeeper",
+    "factor_kappa": "1 Kappa | {count} Kappa",
+    "score_summary_solo": "Score: {total} pts ({details})",
+    "score_summary_squad": "Score: {total} pts (base {base} + overlap {overlap} + coverage {coverage}, {multiplier}× squad multiplier).",
+    "empty_squad": "No active map objectives across visible teammates right now."
   }
 }
