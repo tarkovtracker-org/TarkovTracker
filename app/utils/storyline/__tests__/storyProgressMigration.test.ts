@@ -168,4 +168,44 @@ describe('storyProgressMigration', () => {
     }
     expect(new Set(Object.values(ticketAliases)).size).toBe(Object.keys(ticketAliases).length);
   });
+  describe('Boreas marine repair kit change', () => {
+    const BOARD = '69ba8d651b499fbada0cd5ae';
+    const ARRIVE = '69ba8dcbd7922704ff3ed3e2';
+    const ROUBLES = [
+      '69e7871c5088efad039bac2a',
+      '69e7888de4ffa7159fc3ec35',
+      '69e78b09e728378a9d0f4925',
+    ];
+    const KITS = [
+      '6a8d6e17412e94fdc8d6fbc8',
+      '6a8d72f7290811fd686f9500',
+      '6a8d7347f014415a1b8742d7',
+    ];
+    const unrelated = '69e787cf1a8e0d067c803580';
+    const mark = { complete: true, timestamp: 1000 };
+    const stored = () =>
+      Object.fromEntries([BOARD, ...ROUBLES, unrelated].map((id) => [id, { ...mark }]));
+    const before = chapter([BOARD, ARRIVE, ...ROUBLES, unrelated], 'boreas');
+    const after = chapter([ARRIVE, ...KITS, unrelated], 'boreas');
+    it('changes nothing while the overlay still publishes the old ids', () => {
+      const result = migrateStoryChapterObjectives(stored(), before);
+      expect(result).toMatchObject({ migrated: 0, dropped: 0, changed: false });
+      expect(result.objectives).toEqual(stored());
+    });
+    it('moves boarding to arrival and retires the Roubles marks without marking a kit', () => {
+      const result = migrateStoryChapterObjectives(stored(), after);
+      expect(result).toMatchObject({ migrated: 1, dropped: 3, changed: true });
+      expect(result.objectives).toEqual({ [ARRIVE]: mark, [unrelated]: mark });
+    });
+    it('keeps the arrival mark the player already made', () => {
+      const arrival = { complete: false, timestamp: 2000 };
+      const result = migrateStoryChapterObjectives({ [BOARD]: mark, [ARRIVE]: arrival }, after);
+      expect(result.objectives).toEqual({ [ARRIVE]: arrival });
+    });
+    it('retires the Roubles ids only in Boreas', () => {
+      const other = { [ROUBLES[0]!]: mark };
+      const result = migrateStoryChapterObjectives(other, chapter([CURRENT_ID]));
+      expect(result.objectives).toEqual(other);
+    });
+  });
 });

@@ -5,7 +5,8 @@ import type { StoryChapter } from '@/types/tarkov';
  * The overlay owns objective identity. When it replaces an ID, a saved mark stops resolving: the
  * player sees the objective as untracked while the record stays in their progress blob forever, is
  * re-uploaded on every sync, and is re-saved beside the mark they make against the new ID. This
- * module moves a mark when the change is proven and drops it when the ID can no longer exist.
+ * module moves a mark along a recorded re-key and drops it when the objective was retired or the ID
+ * can no longer exist.
  */
 type StoredObjective = { complete?: boolean; count?: number; timestamp?: number };
 type StoredObjectives = Record<string, StoredObjective>;
@@ -31,6 +32,10 @@ const CLIENT_OBJECTIVE_ID = /^[0-9a-f]{24}$/;
  * the new data) and `the-ticket-opt-5` ("Talk to Lightkeeper", two candidates) are ambiguous, and
  * the other 34 retired IDs have no counterpart at all. Guessing at those would record progress the
  * player never made, so they are dropped instead.
+ *
+ * Boreas (tarkov-data-overlay #610) removes "Board the smuggler hovercraft on Shoreline". Its alias
+ * is a judgement rather than an identical-text proof: the old mark meant the player had boarded,
+ * which implies the arrival that the surviving objective counts.
  */
 export const STORY_OBJECTIVE_ID_ALIASES: Readonly<
   Record<string, Readonly<Record<string, string>>>
@@ -51,6 +56,19 @@ export const STORY_OBJECTIVE_ID_ALIASES: Readonly<
     // "Gain access to Lightkeeper"
     'the-ticket-opt-4': '692eb8a5997e309c890d4ac1',
   },
+  boreas: {
+    // "Board the smuggler hovercraft on Shoreline" -> "Arrive at the icebreaker"
+    '69ba8d651b499fbada0cd5ae': '69ba8dcbd7922704ff3ed3e2',
+  },
+};
+/**
+ * Client-shaped objective IDs the game removed with no equivalent. Listed explicitly because an
+ * unknown client ID is otherwise kept. A listed ID the catalog still publishes is left alone.
+ */
+const RETIRED_STORY_OBJECTIVE_IDS: Readonly<Record<string, readonly string[]>> = {
+  // "Bring Roubles to pay for the insertion onto the icebreaker" (tarkov-data-overlay #610). The
+  // marine repair kit objectives that replace them ask for a different item, so they are no alias.
+  boreas: ['69e7871c5088efad039bac2a', '69e7888de4ffa7159fc3ec35', '69e78b09e728378a9d0f4925'],
 };
 export interface StoryObjectiveMigrationResult {
   objectives: StoredObjectives;
@@ -69,6 +87,7 @@ interface MigrationContext {
   /** The chapter's objective list is a projection, so an absent ID may still exist. */
   coveragePartial: boolean;
   published: ReadonlySet<string>;
+  retired: ReadonlySet<string>;
   stored: StoredObjectives;
 }
 type Disposition = { kind: 'keep' } | { kind: 'move'; to: string } | { kind: 'drop' };
@@ -99,20 +118,26 @@ const classifyAliasedObjective = (alias: string, context: MigrationContext): Dis
   if (Object.hasOwn(context.stored, alias)) return { kind: 'drop' };
   return { kind: 'move', to: alias };
 };
+const aliasFor = (objectiveId: string, context: MigrationContext): string | undefined =>
+  Object.hasOwn(context.aliases, objectiveId) ? context.aliases[objectiveId] : undefined;
+/** An ID nothing publishes or re-keys: gone if retired or if the contract can never accept it. */
+const classifyUnknownObjective = (objectiveId: string, context: MigrationContext): Disposition => {
+  if (context.retired.has(objectiveId)) return { kind: 'drop' };
+  return CLIENT_OBJECTIVE_ID.test(objectiveId) ? { kind: 'keep' } : { kind: 'drop' };
+};
 /**
  * What to do with one saved objective ID.
  *
  * An unknown ID that still matches the client shape is kept: `referenceCoverage.partial` means the
  * published objective list is a projection of the overlay's capture, so a real objective can be
- * absent from it today and present tomorrow. Only an ID the contract can never accept is dropped.
+ * absent from it today and present tomorrow. Only a retired ID, or one the contract can never
+ * accept, is dropped.
  */
-const aliasFor = (objectiveId: string, context: MigrationContext): string | undefined =>
-  Object.hasOwn(context.aliases, objectiveId) ? context.aliases[objectiveId] : undefined;
 const classifyStoredObjective = (objectiveId: string, context: MigrationContext): Disposition => {
   if (context.published.has(objectiveId)) return { kind: 'keep' };
   const alias = aliasFor(objectiveId, context);
   if (alias) return classifyAliasedObjective(alias, context);
-  return CLIENT_OBJECTIVE_ID.test(objectiveId) ? { kind: 'keep' } : { kind: 'drop' };
+  return classifyUnknownObjective(objectiveId, context);
 };
 const collectObjective = (
   result: { objectives: StoredObjectives; migrated: number; dropped: number },
@@ -149,10 +174,17 @@ const chapterAliases = (chapterId: string): Readonly<Record<string, string>> =>
   Object.hasOwn(STORY_OBJECTIVE_ID_ALIASES, chapterId)
     ? (STORY_OBJECTIVE_ID_ALIASES[chapterId] ?? {})
     : {};
+const chapterRetiredIds = (chapterId: string): ReadonlySet<string> =>
+  new Set(
+    Object.hasOwn(RETIRED_STORY_OBJECTIVE_IDS, chapterId)
+      ? RETIRED_STORY_OBJECTIVE_IDS[chapterId]
+      : []
+  );
 const migrationContext = (chapter: StoryChapter, stored: StoredObjectives): MigrationContext => ({
   aliases: chapterAliases(chapter.id),
   coveragePartial: chapter.referenceCoverage?.partial === true,
   published: new Set(publishedObjectiveIds(chapter)),
+  retired: chapterRetiredIds(chapter.id),
   stored,
 });
 const reconcileObjectives = (
@@ -217,7 +249,8 @@ const withProgressTotals = (
  * `chapters` may be the catalog loaded for a different mode, which a realtime merge for an inactive
  * mode produces. That stays sound because every decision is either mode-independent or validated
  * against a published ID: the drop rule rests on the schema's objective-ID shape, which no chapter in
- * any mode scope may publish otherwise, and an alias only moves onto an ID this catalog publishes.
+ * any mode scope may publish otherwise, a retired or aliased ID is left alone while this catalog
+ * publishes it, and an alias only moves onto an ID this catalog publishes.
  * A chapter the other mode scopes differently therefore loses a mark at worst, never gains one.
  */
 export const migrateStoryProgress = (

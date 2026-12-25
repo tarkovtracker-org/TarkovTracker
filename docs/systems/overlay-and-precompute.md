@@ -277,12 +277,15 @@ a chapter to one mode, so a catalog is evidence about its own mode only. A merge
 deferred to that mode's own catalog load, which a mode switch or the next start performs. The pass is idempotent and acts
 only on proof: a mark moves when `STORY_OBJECTIVE_ID_ALIASES` records a re-key the published data
 proves (identical unique objective text, or the overlay re-anchoring its own prestige requirement),
+or a documented judgement (the removed Boreas boarding objective moves to the arrival objective),
 the catalog publishes that successor, and the successor carries no mark of its own; a mark whose
 successor a partial chapter omits is kept until the successor appears, because that objective list is a
 projection, while a complete chapter that omits it settles the question and the mark is dropped; a mark
 is also dropped when no alias names it and its ID cannot satisfy the story schema's client-ID shape, so
 it can never resolve again and would otherwise be re-synced forever, and when the successor already
-carries the player's own mark; an unrecognized client ID is kept for the projection reason. Lookups use own properties, so an
+carries the player's own mark; a client ID in `RETIRED_STORY_OBJECTIVE_IDS` (removed by the game
+with no equivalent) is dropped once the catalog stops publishing it; any other unrecognized client ID
+is kept for the projection reason. Lookups use own properties, so an
 inherited key such as `constructor` is treated as saved data rather than as a published objective. Nothing is dropped unless the loaded chapter itself proves the client-ID contract, so a
 stale, curated, or failed catalog load cannot delete progress. Ambiguous re-keys are left unmapped
 rather than guessed. Task and hideout IDs have no equivalent pass: the overlay still publishes
