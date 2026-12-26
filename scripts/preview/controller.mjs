@@ -26,6 +26,7 @@ import {
   requireQueueCi,
   queueRequiresPreview,
 } from './merge-queue.mjs';
+import { recordedMerge } from './merge-record.mjs';
 import {
   MANIFEST_FILE,
   PREVIEW_PROFILE_VERSION,
@@ -493,12 +494,36 @@ function bindsTestMerge(candidate, pull) {
     SHA_PATTERN.test(String(pull?.merge_commit_sha)),
   ].every(Boolean);
 }
+function changedReadinessBase(candidate, merge, claimed) {
+  return candidate.readiness && merge && claimed && claimed.parents[0] !== merge.parents[0];
+}
+async function recordedReadinessMerge(github, context, run, pull, sha) {
+  if (!(await recordedMerge(github, context, run, pull, sha))) return null;
+  const pinned = await readinessMerge(github, context, pull, sha);
+  if (!pinned) return null;
+  return { checkedOutSha: sha, treeSha: pinned.tree, readinessBase: pinned.parents[0] };
+}
 // Planning authenticates GitHub's test merge. Recheck that immutable commit before upload,
 // even if GitHub has since regenerated the PR ref on a newer main.
-async function mergeBoundExpectation({ github, context, candidate, pull, manifest, expected }) {
+async function mergeBoundExpectation({
+  github,
+  context,
+  candidate,
+  pull,
+  manifest,
+  expected,
+  run,
+}) {
   if (!bindsTestMerge(candidate, pull)) return expected;
   const merge = await expectedMerge(github, context, pull, candidate);
   const claimed = await claimedMerge(github, context, manifest.checkedOutSha, expected, merge);
+  if (changedReadinessBase(candidate, merge, claimed)) {
+    const pinned = await recordedReadinessMerge(github, context, run, pull, manifest.checkedOutSha);
+    if (pinned) return { ...expected, ...pinned };
+  }
+  return currentMergeExpectation(expected, candidate, pull, manifest, claimed, merge);
+}
+function currentMergeExpectation(expected, candidate, pull, manifest, claimed, merge) {
   return {
     ...expected,
     // The PR API base snapshot belongs to the artifact claim. Only the verified
@@ -528,6 +553,7 @@ async function verifiedArtifact({ github, context, candidate, pull, run, destina
     candidate,
     pull,
     manifest,
+    run,
     expected: expectedManifest(context, candidate, pull, run),
   });
   const errors = verifyManifest(manifest, expected, digestDirectory(destination));
@@ -913,6 +939,7 @@ async function deployDecision({ github, context, state, workspace }) {
   const previewRequest = commandBound ? enabledRequest(previewGrant(state.previewRequest)) : null;
   const common = {
     ...decisionBase(state),
+    ...(candidate.readiness && { mergeSha: manifest.checkedOutSha }),
     readinessBase,
     readinessTree: candidate.readiness ? manifest.treeSha : undefined,
     artifactId: artifact.id,
