@@ -4,6 +4,7 @@
       <div class="mx-auto max-w-350 xl:max-w-400 2xl:max-w-450">
         <slot name="header" />
         <ClientOnly><SetupDashboardPrompt /></ClientOnly>
+        <ClientOnly><DashboardSeasonBanner /></ClientOnly>
         <DashboardSupportBanner :completed-tasks="dashboardStats.completedTasks.value" />
         <div
           v-if="!metadata.tasks.length || !metadata.hideoutStations.length"

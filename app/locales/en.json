@@ -1482,6 +1482,25 @@
         "returning_title": "Thanks for supporting TarkovTracker before",
         "returning_body": "Support is always optional. It's what keeps the tracker running, updated, and free of paywalls and ads for everyone.",
         "returning_cta": "Support again"
+      },
+      "season_banner": {
+        "region_label": "Season 2 status",
+        "region_label_holiday": "Season 2 status and holiday notice",
+        "merry_christmas": "Merry Christmas",
+        "countdown_prefix": "Season 2: UNTAR Control — Patch 1.4.0.0 maintenance starts in",
+        "countdown_days": "{days}d {hours}h {minutes}m",
+        "countdown_hours": "{hours}h {minutes}m",
+        "countdown_minutes": "{minutes}m",
+        "countdown_body": "Scheduled maintenance starts {startTime} (07:00 UTC) and is estimated at 7–9 hours (may extend). Season 2 opens after maintenance.",
+        "scheduled_title": "Season 2: UNTAR Control — Scheduled Patch 1.4.0.0 maintenance window",
+        "scheduled_body": "Scheduled for {startTime} (07:00 UTC), estimated 7–9 hours (may extend). Awaiting official launch confirmation and the Season 2 catalog.",
+        "active_title": "Season 2: UNTAR Control is active",
+        "active_body_switch": "Switch to Seasonal PvP in the mode selector or review your UNTAR Control modifier plan.",
+        "active_body_current": "You are tracking Season 2 progress. Review your UNTAR Control modifier plan anytime.",
+        "bsg_update": "BSG update",
+        "planner_cta": "Modifier Planner",
+        "switch_seasonal_cta": "Switch to Seasonal",
+        "dismiss_label": "Dismiss Season 2 notice"
       }
     },
     "changelog": {
