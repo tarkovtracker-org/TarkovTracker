@@ -4,8 +4,8 @@ import type { MapObjectiveColorMode } from '@/utils/maps/objectiveColors';
 import type { MapMarkerColors } from '@/utils/theme-colors';
 type TranslateFn = (key: string) => string;
 type Toggle = { value: boolean };
-/** How a layer row draws its swatch: the map's pin glyph, or the objective chip. */
-export type MapLayerSwatch = MapPinGlyphKind | 'objective';
+/** How a layer row draws its swatch: a pin glyph, objective chip or text icon. */
+export type MapLayerSwatch = MapPinGlyphKind | 'objective' | 'label';
 export interface MapLayerItem {
   key: string;
   label: string;
@@ -31,6 +31,7 @@ export interface MapLayerGroupsInput {
   transit: Toggle;
   spawns: Toggle;
   bosses: Toggle;
+  landmarks: Toggle;
   hazards: Toggle;
   switches: Toggle;
   locks: Toggle;
@@ -44,6 +45,7 @@ export interface MapLayerGroupsInput {
     transit: boolean;
     spawns: boolean;
     bosses: boolean;
+    landmarks: boolean;
     hazards: boolean;
     switches: boolean;
     locks: boolean;
@@ -164,8 +166,23 @@ function locationItems({
     },
   ];
 }
-function detailItems({ t, hazards, switches, locks, available }: MapLayerGroupsInput): Candidate[] {
+function detailItems({
+  t,
+  landmarks,
+  hazards,
+  switches,
+  locks,
+  available,
+}: MapLayerGroupsInput): Candidate[] {
   return [
+    {
+      key: 'landmarks',
+      label: t('maps.layers.landmarks'),
+      color: 'currentColor',
+      swatch: 'label',
+      visible: landmarks,
+      available: available.landmarks,
+    },
     {
       key: 'hazards',
       label: t('maps.layers.hazards'),

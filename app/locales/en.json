@@ -1174,6 +1174,7 @@
       "names_hint": "Spawn and off-floor names still appear only on hover or tap.",
       "pmc_spawns": "PMC Spawns",
       "boss_spawns": "Boss Spawns",
+      "landmarks": "Landmarks",
       "shared": "Shared",
       "shared_hint": "Either faction",
       "shared_or_unknown": "Shared / unknown",

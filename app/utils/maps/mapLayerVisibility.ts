@@ -9,6 +9,7 @@ const SAVED_MAP_LAYER_KEYS = [
   'coop',
   'transit',
   'spawns',
+  'landmarks',
   'bosses',
   'hazards',
   'switches',

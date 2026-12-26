@@ -24,6 +24,7 @@ const { mapState, mockMapInstance, resetMapMarkerColorsSpy } = vi.hoisted(() => 
     hasLayer: vi.fn((layer?: { isOpen?: boolean }) => Boolean(layer?.isOpen)),
     getPane: vi.fn(() => document.createElement('div')),
     getContainer: vi.fn(() => document.createElement('div')),
+    latLngToLayerPoint: vi.fn(() => ({ x: 50, y: 50 })),
     latLngToContainerPoint: vi.fn(() => ({ x: 50, y: 50 })),
     getMinZoom: vi.fn(() => -2),
     getMaxZoom: vi.fn(() => 10),
@@ -289,6 +290,27 @@ describe('LeafletMap controls', () => {
     await tab!.trigger('mousedown', { button: 0 });
     await nextTick();
   };
+  it('offers landmarks only on supported maps and saves an explicit opt-in', async () => {
+    const wrapper = await mountMap();
+    const row = await openLayersPanel(wrapper);
+    expect(row('landmarks').exists()).toBe(false);
+    await wrapper.setProps({
+      map: { ...mapData, svg: maps.customs.svg as unknown as MapSvgConfig },
+    });
+    const landmarks = row('landmarks');
+    expect(landmarks.element.closest('[data-layer-group]')?.getAttribute('data-layer-group')).toBe(
+      'details'
+    );
+    expect(landmarks.attributes('role')).toBe('checkbox');
+    expect(landmarks.attributes('aria-checked')).toBe('false');
+    await landmarks.trigger('click');
+    expect(landmarks.attributes('aria-checked')).toBe('true');
+    expect(savedLayers.value).toEqual({ landmarks: true });
+    await landmarks.trigger('click');
+    expect(landmarks.attributes('aria-checked')).toBe('false');
+    expect(savedLayers.value).toEqual({ landmarks: false });
+    wrapper.unmount();
+  });
   it('shows and remembers the boss layer, with raid chances one tap away from its row', async () => {
     const map = {
       ...mapData,
