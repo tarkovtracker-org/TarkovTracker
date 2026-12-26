@@ -31,6 +31,7 @@ import {
   hasDeprecatedTarkovDevProfileData,
   sanitizeOwnedUserState,
 } from '@/utils/progressSanitizers';
+import { resolveSeasonStamp } from '@/utils/season';
 import { STORAGE_KEYS } from '@/utils/storageKeys';
 import {
   taskAvailabilityCandidatesBeforeAliases,
@@ -48,8 +49,8 @@ export type PersistedProgressSnapshot = {
   /** Count-bounded evidence for reconciliation only; never serialized or applied to Pinia. */
   confirmationCandidates?: Partial<Record<GameMode, ConfirmationMap>>;
   isSessionHandoff?: boolean;
-  /** Original season attached to the seasonal payload before migration/sanitization. */
-  seasonalSourceSeasonNumber?: number;
+  /** Season of the seasonal payload before migration/sanitization; null when it is unknown. */
+  seasonalSourceSeasonNumber?: number | null;
 };
 const metadataKeys = ['currentGameMode', 'gameEdition', 'tarkovUid'] as const;
 const sameMetadata = (left: Partial<UserState>, right: Partial<UserState>) =>
@@ -1875,7 +1876,8 @@ const rawStructuredModeEvidence = (data: Record<string, unknown>, mode: GameMode
   if (!('currentGameMode' in data)) return mode === 'pvp' ? data : undefined;
   return mode in data ? data[mode] : legacyModeEvidence(data, mode);
 };
-const rawModeEvidence = (data: unknown, mode: GameMode): unknown =>
+/** One mode's stored progress before migration, wherever that format kept it. */
+export const rawModeEvidence = (data: unknown, mode: GameMode): unknown =>
   isRecord(data) ? rawStructuredModeEvidence(data, mode) : undefined;
 const modeConfirmationCandidates = (data: unknown, mode: GameMode): ConfirmationMap => {
   const progress = rawModeEvidence(data, mode);
@@ -1911,7 +1913,7 @@ export const parsePersistedProgressState = (
       timestamp: wrapped._timestamp ?? null,
       metadataTimestamp: wrapped._metadataTimestamp,
       modeTimestamps: wrapped._modeTimestamps,
-      seasonalSourceSeasonNumber: wrapped.data.seasonalSeasonNumber ?? ACTIVE_SEASON_NUMBER,
+      seasonalSourceSeasonNumber: resolveSeasonStamp(wrapped.data.seasonalSeasonNumber),
     };
   }
   try {
@@ -1921,7 +1923,7 @@ export const parsePersistedProgressState = (
       ...persistedModeEvidence(parsed),
       storedUserId: null,
       timestamp: null,
-      seasonalSourceSeasonNumber: parsed.seasonalSeasonNumber ?? ACTIVE_SEASON_NUMBER,
+      seasonalSourceSeasonNumber: resolveSeasonStamp(parsed.seasonalSeasonNumber),
     };
   } catch {
     return null;

@@ -6,7 +6,7 @@ import {
   parseEftLogsForQuestImport,
   parseEftNotificationLogText,
 } from '@/utils/eft-logs/questParser';
-const seasonStart = Date.parse(ACTIVE_SEASON.startsOn);
+const seasonStart = Date.parse(ACTIVE_SEASON.startsAt!);
 const seasonDate = (millis: number) =>
   new Date(millis).toISOString().replace('T', ' ').replace('Z', '');
 const seasonDay = new Date(seasonStart + 86400000).toISOString().slice(0, 10);
