@@ -1914,6 +1914,7 @@
       "global_tasks_section": "Global Tasks",
       "trader_sections": {
         "loyalty_level": "Loyalty Level {level}",
+        "task_count": "{count} task | {count} tasks",
         "essential": "Essential Tasks",
         "essential_hint": "These tasks can require trader loyalty, a player level or earlier quests. They don't count toward LL1–LL4 task unlocks.",
         "other": "Other Tasks",

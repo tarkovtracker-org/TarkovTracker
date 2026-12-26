@@ -34,6 +34,7 @@ export const STORAGE_KEYS = {
   activityLogLastRead: `${STORAGE_PREFIX}activity_log_last_read`,
   hideoutStationSort: `${STORAGE_PREFIX}hideout_station_sort`,
   tasksMapPanelExpanded: `${STORAGE_PREFIX}tasks_map_panel_expanded`,
+  tasksCollapsedTraderSections: `${STORAGE_PREFIX}tasks_collapsed_trader_sections`,
   supportBannerDismissedAt: `${STORAGE_PREFIX}support_banner_dismissed_at`,
   changelogLastSeen: `${STORAGE_PREFIX}changelog_last_seen`,
   raidPositionFollow: `${STORAGE_PREFIX}raid_position_follow`,

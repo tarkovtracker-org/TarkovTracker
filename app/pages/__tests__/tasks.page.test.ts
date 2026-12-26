@@ -556,12 +556,14 @@ describe('tasks page', () => {
     selfCompletedTaskIds.clear();
     selfFailedTaskIds.clear();
     metadataStoreMock.tasks = [defaultTask];
+    metadataStoreMock.currentGameMode = 'pvp';
     metadataStoreMock.tasksRewardsHydrated = true;
     metadataStoreMock.mapsWithSvg = [];
     metadataStoreMock.fetchMapSpawnsData.mockClear();
     mapTaskCountsMock.withHide = 0;
     mapTaskCountsMock.withoutHide = 1;
     localStorage.removeItem(STORAGE_KEYS.tasksMapPanelExpanded);
+    localStorage.removeItem(STORAGE_KEYS.tasksCollapsedTraderSections);
     const module = await import('@/pages/tasks.vue');
     TasksPage = module.default;
     await mountPage();
@@ -1618,6 +1620,148 @@ describe('tasks page', () => {
         .findAll('[data-testid="task-card"]')
         .map((item: { text: () => string }) => item.text())
     ).toEqual(['task-ll1', 'task-ll2', 'task-essential', 'task-unknown']);
+  });
+  it('collapses loyalty tiers independently to reveal essential tasks and remembers state per mode and trader', async () => {
+    visibleTasksRef.value = [
+      ...Array.from({ length: 4 }, (_, index) => ({
+        ...mapTask,
+        id: `task-ll3-${index + 1}`,
+        traderTaskGroup: 3 as const,
+      })),
+      ...Array.from({ length: 4 }, (_, index) => ({
+        ...mapTask,
+        id: `task-ll4-${index + 1}`,
+        traderTaskGroup: 4 as const,
+      })),
+      { ...mapTask, id: 'task-essential', traderTaskGroup: 0 as const },
+    ];
+    preferencesStoreMock.getTaskPrimaryView = 'traders';
+    preferencesStoreMock.getTaskTraderView = 'prapor';
+    metadataStoreMock.currentGameMode = 'pvp';
+    await mountPage();
+    // Initial batch (8) fills LL3 + LL4; Essential is paginated until tiers collapse or load more.
+    expect(wrapper.find('[data-testid="trader-task-section-essential"]').exists()).toBe(false);
+    const ll3Toggle = wrapper.get('[data-testid="trader-section-toggle-ll3"]');
+    const ll4Toggle = wrapper.get('[data-testid="trader-section-toggle-ll4"]');
+    expect(ll3Toggle.attributes('aria-expanded')).toBe('true');
+    expect(ll4Toggle.attributes('aria-expanded')).toBe('true');
+    await ll3Toggle.trigger('click');
+    await ll4Toggle.trigger('click');
+    expect(ll3Toggle.attributes('aria-expanded')).toBe('false');
+    expect(ll4Toggle.attributes('aria-expanded')).toBe('false');
+    expect(wrapper.find('[data-testid="trader-task-section-essential"]').exists()).toBe(true);
+    expect(
+      wrapper
+        .findAll('[data-testid="task-card"]')
+        .map((item: { text: () => string }) => item.text())
+    ).toEqual(['task-essential']);
+    // Switching to another mode or trader starts expanded with no cross-mode surprise.
+    metadataStoreMock.currentGameMode = 'pve';
+    await nextTick();
+    expect(
+      wrapper.get('[data-testid="trader-section-toggle-ll3"]').attributes('aria-expanded')
+    ).toBe('true');
+    metadataStoreMock.currentGameMode = 'seasonal';
+    await nextTick();
+    expect(
+      wrapper.get('[data-testid="trader-section-toggle-ll3"]').attributes('aria-expanded')
+    ).toBe('true');
+    metadataStoreMock.currentGameMode = 'pvp';
+    await nextTick();
+    expect(
+      wrapper.get('[data-testid="trader-section-toggle-ll3"]').attributes('aria-expanded')
+    ).toBe('false');
+    // Expanding LL3 immediately reveals its cards.
+    await wrapper.get('[data-testid="trader-section-toggle-ll3"]').trigger('click');
+    expect(
+      wrapper.get('[data-testid="trader-section-toggle-ll3"]').attributes('aria-expanded')
+    ).toBe('true');
+    expect(
+      wrapper
+        .findAll('[data-testid="task-card"]')
+        .map((item: { text: () => string }) => item.text())
+    ).toEqual(['task-ll3-1', 'task-ll3-2', 'task-ll3-3', 'task-ll3-4', 'task-essential']);
+  });
+  it('keeps focused deep-linked tasks visible even when their loyalty tier is collapsed', async () => {
+    const focused = createDefaultTask({ id: 'task-ll4-focus', traderTaskGroup: 4 });
+    visibleTasksRef.value = [
+      focused,
+      createDefaultTask({ id: 'task-ll4-other', traderTaskGroup: 4 }),
+      createDefaultTask({ id: 'task-essential', traderTaskGroup: 0 }),
+    ];
+    focusedTaskRef.value = focused;
+    preferencesStoreMock.getTaskPrimaryView = 'traders';
+    preferencesStoreMock.getTaskTraderView = 'prapor';
+    metadataStoreMock.currentGameMode = 'pvp';
+    localStorage.setItem(
+      STORAGE_KEYS.tasksCollapsedTraderSections,
+      JSON.stringify({ 'pvp:prapor': ['ll4'] })
+    );
+    await mountPage();
+    expect(wrapper.find('[data-testid="focused-task-section"]').exists()).toBe(true);
+    expect(
+      wrapper.get('[data-testid="trader-section-toggle-ll4"]').attributes('aria-expanded')
+    ).toBe('false');
+    expect(
+      wrapper
+        .findAll('[data-testid="task-card"]')
+        .map((item: { text: () => string }) => item.text())
+    ).toEqual(['task-ll4-focus', 'task-essential']);
+  });
+  it('shows matches from collapsed loyalty tiers during search and restores collapse when cleared', async () => {
+    const ll3Task = createDefaultTask({
+      id: 'task-ll3-match',
+      name: 'Unique Sniper Target',
+      traderTaskGroup: 3,
+    });
+    const essentialTask = createDefaultTask({
+      id: 'task-essential',
+      name: 'Essential Task',
+      traderTaskGroup: 0,
+    });
+    visibleTasksRef.value = [ll3Task, essentialTask];
+    metadataStoreMock.tasks = [ll3Task, essentialTask];
+    preferencesStoreMock.getTaskPrimaryView = 'traders';
+    preferencesStoreMock.getTaskTraderView = 'prapor';
+    metadataStoreMock.currentGameMode = 'pvp';
+    localStorage.setItem(
+      STORAGE_KEYS.tasksCollapsedTraderSections,
+      JSON.stringify({ 'pvp:prapor': ['ll3'] })
+    );
+    await mountPage('/traders/tasks');
+    expect(
+      wrapper.get('[data-testid="trader-section-toggle-ll3"]').attributes('aria-expanded')
+    ).toBe('false');
+    expect(
+      wrapper
+        .findAll('[data-testid="task-card"]')
+        .map((item: { text: () => string }) => item.text())
+    ).toEqual(['task-essential']);
+    vi.useFakeTimers();
+    try {
+      void setSearch('Unique Sniper');
+      await vi.advanceTimersByTimeAsync(ROUTE_NAVIGATION_MS + TASK_SEARCH_DEBOUNCE_MS);
+      await nextTick();
+      expect(wrapper.find('[data-testid^="trader-task-section-"]').exists()).toBe(false);
+      expect(
+        wrapper
+          .findAll('[data-testid="task-card"]')
+          .map((item: { text: () => string }) => item.text())
+      ).toContain('task-ll3-match');
+      void setSearch('');
+      await vi.advanceTimersByTimeAsync(ROUTE_NAVIGATION_MS + TASK_SEARCH_DEBOUNCE_MS);
+      await nextTick();
+      expect(
+        wrapper.get('[data-testid="trader-section-toggle-ll3"]').attributes('aria-expanded')
+      ).toBe('false');
+      expect(
+        wrapper
+          .findAll('[data-testid="task-card"]')
+          .map((item: { text: () => string }) => item.text())
+      ).toEqual(['task-essential']);
+    } finally {
+      vi.useRealTimers();
+    }
   });
   it('keeps the trader view flat when no task has a known group', async () => {
     visibleTasksRef.value = [mapTask, globalTask];

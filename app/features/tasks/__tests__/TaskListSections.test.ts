@@ -33,10 +33,16 @@ const stubs = {
   },
   TraderTaskSections: {
     components: { TaskCard: TaskCardStub },
-    props: { tasks: Array, grouped: Boolean, sectionGapClass: String, cardGapClass: String },
-    emits: ['on-task-action'],
+    props: {
+      tasks: Array,
+      grouped: Boolean,
+      sections: Array,
+      sectionGapClass: String,
+      cardGapClass: String,
+    },
+    emits: ['on-task-action', 'toggle-section'],
     template:
-      '<div data-testid="trader-task-sections" :data-grouped="String(grouped)" :data-section-gap="sectionGapClass" :data-card-gap="cardGapClass"><TaskCard v-for="entry in tasks" :key="entry.id" :task="entry" @on-task-action="$emit(\'on-task-action\', $event)" /></div>',
+      '<div data-testid="trader-task-sections" :data-grouped="String(grouped)" :data-sections-count="sections ? String(sections.length) : \'\'" :data-section-gap="sectionGapClass" :data-card-gap="cardGapClass"><button data-testid="stub-toggle-ll3" @click="$emit(\'toggle-section\', \'ll3\')" /><TaskCard v-for="entry in tasks" :key="entry.id" :task="entry" @on-task-action="$emit(\'on-task-action\', $event)" /></div>',
   },
   UIcon: true,
   UButton: {
@@ -99,12 +105,18 @@ describe('TaskListSections', () => {
     expect(trader.attributes('data-section-gap')).toBe('mb-4');
     expect(trader.attributes('data-card-gap')).toBe('pb-2');
   });
-  it('passes the trader grouping flag to the map quest sections', async () => {
+  it('passes the trader grouping flag, pre-sliced sections, and section toggle events', async () => {
     const wrapper = mountSections({ mapSpecificTasks: [task('map')] });
     const trader = () => wrapper.get('[data-testid="trader-task-sections"]');
     expect(trader().attributes('data-grouped')).toBe('false');
-    await wrapper.setProps({ groupTraderTasks: true });
+    await wrapper.setProps({
+      groupTraderTasks: true,
+      traderSections: [{ section: 'll3', tasks: [], totalCount: 2, collapsed: true }],
+    });
     expect(trader().attributes('data-grouped')).toBe('true');
+    expect(trader().attributes('data-sections-count')).toBe('1');
+    await wrapper.get('[data-testid="stub-toggle-ll3"]').trigger('click');
+    expect(wrapper.emitted('toggle-trader-section')).toEqual([['ll3']]);
   });
   it('omits empty sections', () => {
     const wrapper = mountSections();
