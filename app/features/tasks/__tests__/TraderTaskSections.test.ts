@@ -1,6 +1,6 @@
 import { mount } from '@vue/test-utils';
 import { describe, expect, it, vi } from 'vitest';
-import { defineComponent, type PropType } from 'vue';
+import { defineComponent, nextTick, type PropType } from 'vue';
 import TraderTaskSections from '@/features/tasks/TraderTaskSections.vue';
 import type { RenderedTraderTaskSectionGroup } from '@/features/tasks/traderTaskGroups';
 import type { Task, TraderTaskGroup } from '@/types/tarkov';
@@ -69,6 +69,36 @@ describe('TraderTaskSections', () => {
     await ll3Toggle.trigger('click');
     await ll1Toggle.trigger('click');
     expect(wrapper.emitted('toggle-section')).toEqual([['ll3'], ['ll1']]);
+  });
+  it('anchors a focused lower toggle when another batch inserts cards above it', async () => {
+    const sections: [RenderedTraderTaskSectionGroup, RenderedTraderTaskSectionGroup] = [
+      { section: 'll1', tasks: [task('a', 1)], totalCount: 2, collapsed: false },
+      { section: 'll4', tasks: [], totalCount: 3, collapsed: true },
+    ];
+    const wrapper = mount(TraderTaskSections, {
+      attachTo: document.body,
+      props: { tasks: [], grouped: true, sections },
+      global: { stubs },
+    });
+    const scroll = vi.spyOn(window, 'scrollBy').mockImplementation(() => {});
+    try {
+      const button = wrapper.get<HTMLButtonElement>(
+        '[data-testid="trader-section-toggle-ll4"]'
+      ).element;
+      button.focus();
+      vi.spyOn(button, 'getBoundingClientRect').mockImplementation(
+        () => new DOMRect(0, wrapper.findAll('[data-testid="task-card"]').length * 200, 100, 40)
+      );
+      await wrapper.setProps({
+        sections: [{ ...sections[0], tasks: [task('a', 1), task('b', 1)] }, sections[1]],
+      });
+      await nextTick();
+      expect(document.activeElement).toBe(button);
+      expect(scroll).toHaveBeenCalledWith({ top: 200, behavior: 'instant' });
+    } finally {
+      scroll.mockRestore();
+      wrapper.unmount();
+    }
   });
   it('renders a flat list without section headers when grouped is false', async () => {
     const wrapper = mountComponent({

@@ -2,6 +2,7 @@
   <h3 v-if="collapsible" :class="collapsed ? 'mb-0' : 'mb-3'">
     <button
       type="button"
+      data-trader-toggle
       :data-testid="`trader-section-toggle-${section}`"
       :aria-expanded="!collapsed"
       :aria-controls="panelId"

@@ -99,7 +99,6 @@ export const sliceTraderTaskSections = (
     hasMore: false,
   };
   for (const group of groupTasksByTraderSection(tasks)) {
-    if (state.hasMore) break;
     if (isSectionCollapsed(group.section, collapsedSections)) appendCollapsedGroup(state, group);
     else appendExpandedGroup(state, group);
   }

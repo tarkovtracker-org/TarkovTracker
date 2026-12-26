@@ -1739,6 +1739,45 @@ describe('tasks page', () => {
     ).toEqual(pinned.map((entry) => entry.id));
     expect(latestInfiniteScrollEnabled?.value).toBe(false);
   });
+  it('keeps collapsed controls reachable beyond a partially loaded loyalty tier', async () => {
+    const ll1 = Array.from({ length: 9 }, (_, index) =>
+      createDefaultTask({ id: `ll1-${index}`, traderTaskGroup: 1 })
+    );
+    visibleTasksRef.value = [
+      ...ll1,
+      createDefaultTask({ id: 'll2', traderTaskGroup: 2 }),
+      createDefaultTask({ id: 'll3', traderTaskGroup: 3 }),
+      createDefaultTask({ id: 'll4', traderTaskGroup: 4 }),
+      createDefaultTask({ id: 'essential', traderTaskGroup: 0 }),
+    ];
+    preferencesStoreMock.getTaskPrimaryView = 'traders';
+    preferencesStoreMock.getTaskTraderView = 'prapor';
+    metadataStoreMock.currentGameMode = 'pvp';
+    localStorage.setItem(
+      STORAGE_KEYS.tasksCollapsedTraderSections,
+      JSON.stringify({ 'pvp:prapor': ['ll2', 'll4'] })
+    );
+    await mountPage();
+    const cards = () =>
+      wrapper
+        .findAll('[data-testid="task-card"]')
+        .map((item: { text: () => string }) => item.text());
+    expect(cards()).toEqual(ll1.slice(0, 8).map((entry) => entry.id));
+    expect(latestInfiniteScrollEnabled?.value).toBe(true);
+    const ll2 = wrapper.get('[data-testid="trader-section-toggle-ll2"]');
+    const ll4 = wrapper.get('[data-testid="trader-section-toggle-ll4"]');
+    expect(ll2.attributes('aria-expanded')).toBe('false');
+    expect(ll4.attributes('aria-expanded')).toBe('false');
+    expect(wrapper.find('[data-testid="trader-section-toggle-ll3"]').exists()).toBe(false);
+    await ll4.trigger('click');
+    expect(ll4.attributes('aria-expanded')).toBe('true');
+    expect(cards()).toEqual([...ll1.map((entry) => entry.id), 'll3', 'll4']);
+    expect(latestInfiniteScrollEnabled?.value).toBe(true);
+    latestLoadMoreTasks?.();
+    await nextTick();
+    expect(cards()).toEqual([...ll1.map((entry) => entry.id), 'll3', 'll4', 'essential']);
+    expect(latestInfiniteScrollEnabled?.value).toBe(false);
+  });
   it('loads all 9+ pinned tasks before rendering collapsed-only unpinned loyalty tiers', async () => {
     const pinned = Array.from({ length: 9 }, (_, index) =>
       createDefaultTask({ id: `pin-${index + 1}`, traderTaskGroup: 1 })

@@ -1,5 +1,5 @@
 <template>
-  <div>
+  <div ref="sectionList">
     <div
       v-for="group in groups"
       :key="group.section ?? 'flat'"
@@ -71,6 +71,26 @@
     'toggle-section': [section: TraderLoyaltySection];
   }>();
   const { t } = useI18n({ useScope: 'global' });
+  const sectionList = useTemplateRef('sectionList');
+  const visibleToggle = () => {
+    const toggle = sectionList.value?.querySelector('button[data-trader-toggle]:focus');
+    if (!toggle) return;
+    const { top, bottom } = toggle.getBoundingClientRect();
+    if (bottom > 0 && top < window.innerHeight) return { toggle, top };
+  };
+  // Loading earlier cards can push a focused disclosure off screen before the next keypress.
+  watch(
+    () => props.sections,
+    async () => {
+      const anchor = visibleToggle();
+      if (!anchor) return;
+      const { toggle, top } = anchor;
+      await nextTick();
+      if (document.activeElement !== toggle) return;
+      const shift = toggle.getBoundingClientRect().top - top;
+      if (shift > 0) window.scrollBy({ top: shift, behavior: 'instant' });
+    }
+  );
   const sectionIdPrefix = useId();
   const SECTION_ICONS: Record<TraderTaskSection, string> = {
     ll1: 'i-mdi-roman-numeral-1',
