@@ -49,22 +49,14 @@ export type TaskLinkTraits = {
   canEvaluateRequiredKeys: boolean;
   hasRequiredKeys: boolean;
 };
-// Without a resolved Lightkeeper trader id, fall back to the trader name.
-const isLightkeeperTraderTask = (task: Task, lightkeeperTraderId: string | undefined): boolean =>
-  lightkeeperTraderId !== undefined
-    ? task.trader?.id === lightkeeperTraderId
-    : task.trader?.name?.toLowerCase() === 'lightkeeper';
-const isLightkeeperLinkTask = (task: Task, lightkeeperTraderId: string | undefined): boolean =>
-  task.lightkeeperRequired === true || isLightkeeperTraderTask(task, lightkeeperTraderId);
 const hasTaskRequiredKeys = (task: Task): boolean => (task.requiredKeys?.length ?? 0) > 0;
-/** Required keys only count once task objectives have hydrated. */
-export const classifyTaskLinkTraits = (
-  task: Task,
-  lightkeeperTraderId: string | undefined,
-  objectivesHydrated: boolean
-): TaskLinkTraits => {
+/**
+ * Types follow the catalog tags `filterTasksByTypeSettings` uses, never the issuing trader.
+ * Required keys only count once task objectives have hydrated.
+ */
+export const classifyTaskLinkTraits = (task: Task, objectivesHydrated: boolean): TaskLinkTraits => {
   const isKappaRequired = task.kappaRequired === true;
-  const isLightkeeperTask = isLightkeeperLinkTask(task, lightkeeperTraderId);
+  const isLightkeeperTask = task.lightkeeperRequired === true;
   return {
     isKappaRequired,
     isLightkeeperTask,
