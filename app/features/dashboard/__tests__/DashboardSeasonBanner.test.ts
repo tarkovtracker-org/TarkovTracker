@@ -131,7 +131,7 @@ describe('DashboardSeasonBanner', () => {
     wrapper.unmount();
   });
   it.each([
-    [true, 'pt-6'],
+    [true, 'pt-8'],
     [false, 'pt-1.5'],
   ])('clears the winter lights when they are shown (%s)', async (enabled, padding) => {
     vi.useFakeTimers();
@@ -175,6 +175,19 @@ describe('DashboardSeasonBanner', () => {
     expect(wrapper.find('[data-testid="dashboard-season-banner"]').exists()).toBe(false);
     wrapper.unmount();
   });
+  it('shows the data notice after a launch-copy dismissal, then remembers it', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-26T19:00:00.000Z'));
+    seasonConfig.activeSeasonNumber = 2;
+    seasonConfig.trackingGameModes = [GAME_MODES.PVP, GAME_MODES.PVE, GAME_MODES.SEASONAL];
+    localStorage.setItem(STORAGE_KEYS.seasonTwoBannerDismissed, 'active');
+    const wrapper = await mountBanner();
+    expect(wrapper.find('[data-testid="dashboard-season-banner"]').exists()).toBe(true);
+    await wrapper.get('[data-testid="dashboard-season-banner-dismiss"]').trigger('click');
+    expect(localStorage.getItem(STORAGE_KEYS.seasonTwoBannerDismissed)).toBe('data_update');
+    expect(wrapper.find('[data-testid="dashboard-season-banner"]').exists()).toBe(false);
+    wrapper.unmount();
+  });
   it('links to Seasonal switch and planner when Season 2 is active and enabled', async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-12-26T18:00:00.000Z'));
@@ -182,6 +195,7 @@ describe('DashboardSeasonBanner', () => {
     seasonConfig.trackingGameModes = [GAME_MODES.PVP, GAME_MODES.PVE, GAME_MODES.SEASONAL];
     const wrapper = await mountBanner();
     expect(wrapper.text()).toContain('page.dashboard.season_banner.active_title');
+    expect(wrapper.text()).toContain('page.dashboard.season_banner.active_body');
     expect(wrapper.find('[data-testid="dashboard-season-patch-notes"]').exists()).toBe(false);
     expect(wrapper.get('[data-testid="dashboard-season-planner"]').attributes('data-to')).toBe(
       SEASON_TWO_PLANNER_PATH

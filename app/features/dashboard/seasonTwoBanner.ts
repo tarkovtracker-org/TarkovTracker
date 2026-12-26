@@ -14,7 +14,8 @@ const ACTIVE_SUNSET_MS = Date.parse(SEASON_TWO_ACTIVE_SUNSET_UTC);
 const MINUTE_MS = 60_000;
 const MINUTES_PER_HOUR = 60;
 export type SeasonTwoBannerPhase = 'maintenance' | 'awaiting_launch' | 'active';
-export type SeasonTwoDismissBucket = 'pre_launch' | 'active';
+/** Renamed from `active` so visitors who dismissed the launch copy still see the data notice. */
+export type SeasonTwoDismissBucket = 'pre_launch' | 'data_update';
 export interface MaintenanceCountdown {
   hours: number;
   minutes: number;
@@ -69,7 +70,7 @@ function buildBannerState(
   const isActive = phase === 'active';
   return {
     phase,
-    dismissBucket: isActive ? 'active' : 'pre_launch',
+    dismissBucket: isActive ? 'data_update' : 'pre_launch',
     countdown: phase === 'maintenance' ? getMaintenanceCountdown(nowMs) : null,
     canSwitchToSeasonal: isActive && currentGameMode !== GAME_MODES.SEASONAL,
   };
