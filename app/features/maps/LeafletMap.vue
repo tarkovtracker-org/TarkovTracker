@@ -1146,6 +1146,7 @@
       }
     | {
         kind: 'point';
+        locationIndex: number;
         objectiveId: string;
         marker: L.CircleMarker;
         control: ObjectivePopupControl;
@@ -1577,6 +1578,7 @@
       taskId: string | undefined;
     }> = [];
     const pointEntries: Array<{
+      locationIndex: number;
       marker: L.CircleMarker;
       chip: HTMLElement | null;
       objectiveId: string;
@@ -1618,7 +1620,7 @@
       const markerColor = mark.color ?? categoryColors[category];
       const taskId = mark.taskId;
       const glyphKind = getObjectiveGlyphKind(mark.type);
-      mark.possibleLocations?.forEach((location) => {
+      mark.possibleLocations?.forEach((location, locationIndex) => {
         if (location.map.id !== props.map.id) return;
         const positions = location.positions;
         if (!positions || positions.length === 0) return;
@@ -1640,7 +1642,7 @@
           chip.classList.add('font-extrabold');
         }
         registerTaskChip(taskId, chip);
-        pointEntries.push({ marker, chip, objectiveId, taskId });
+        pointEntries.push({ locationIndex, marker, chip, objectiveId, taskId });
       });
       objectiveAreas(props.map, mark.zones).forEach((zone) => {
         if (!floorFilter.value(zone.elevation)) return;
@@ -1715,11 +1717,19 @@
         objectiveLayer.value!.addLayer(polygon);
         objectiveLayer.value!.addLayer(centerMarker);
       });
-    pointEntries.forEach(({ marker, chip, objectiveId, taskId }) => {
+    pointEntries.forEach(({ locationIndex, marker, chip, objectiveId, taskId }) => {
       if (objectiveId) {
         const control = attachHoverPinPopup(marker, objectiveId, () => marker.getLatLng(), chip);
         if (control)
-          objectiveHitSources.push({ kind: 'point', objectiveId, marker, control, chip, taskId });
+          objectiveHitSources.push({
+            kind: 'point',
+            locationIndex,
+            objectiveId,
+            marker,
+            control,
+            chip,
+            taskId,
+          });
       }
       liftChipOnHover(marker, chip, taskId);
       objectiveLayer.value!.addLayer(marker);
@@ -2235,10 +2245,6 @@
     },
     { immediate: true, flush: 'post' }
   );
-  const storyPoints = (id: string) =>
-    objectiveHitSources.flatMap((source) =>
-      source.kind === 'point' && source.objectiveId === id ? [source] : []
-    );
   const nextStoryPoint = new Map<string, number>();
   const storyTarget = (id: string) => {
     const mark = props.marks.find((candidate) => candidate.id === id);
@@ -2252,10 +2258,14 @@
     if (floor) setFloor(floor);
     isLayersPanelOpen.value = false;
     await nextTick();
-    const point = storyPoints(id)[index];
+    // Off-floor locations may be absent from the rendered list.
+    const point = objectiveHitSources.find(
+      (source) =>
+        source.kind === 'point' && source.objectiveId === id && source.locationIndex === index
+    );
     if (!point) return;
     nextStoryPoint.set(id, index + 1);
-    mapInstance.value?.panTo(point.marker.getLatLng(), { animate: false });
+    mapInstance.value?.panTo(objectiveCenter(point).getLatLng(), { animate: false });
     point.control.showPopup(true);
   };
   const activateObjectivePopup = (objectiveId: string): boolean => {

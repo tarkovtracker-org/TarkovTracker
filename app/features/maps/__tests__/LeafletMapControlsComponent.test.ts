@@ -1460,6 +1460,8 @@ describe('LeafletMap controls', () => {
         possibleLocations: [{ map: { id: 'customs' }, positions: [{ x: 10, z: 10 }] }],
       },
     ];
+    mapState.hasMultipleFloors = true;
+    localStorage.setItem('map_current_floor_only', 'true');
     const wrapper = await mountMap({
       map: {
         ...mapData,
@@ -1582,6 +1584,29 @@ describe('LeafletMap controls', () => {
         MAP_MARKER_COLORS.PINNED_OBJECTIVE,
         MAP_MARKER_COLORS.PMC_EXTRACT,
       ]);
+      // The next story spawn on another floor must still be reachable after filtering.
+      rows[0]!.objective.possibleLocations.push({
+        map: { id: 'customs' },
+        positions: [{ x: 12, y: -3, z: 10 }],
+      });
+      const story = storyMarks(
+        rows.slice(0, 1) as unknown as Parameters<typeof storyMarks>[0],
+        'customs',
+        ''
+      );
+      await wrapper.setProps({
+        map: { ...mapData, svg: maps.factory.svg as unknown as MapSvgConfig },
+        marks: story,
+      });
+      for (const floor of ['Ground_Floor', 'Tunnels']) {
+        await openLayersPanel(wrapper);
+        mockMapInstance.panTo.mockClear();
+        wrapper.getComponent({ name: 'MapControlPanel' }).vm.$emit('locate-story', story[0]!.id);
+        await nextTick();
+        await nextTick();
+        expect(setFloorSpy).toHaveBeenLastCalledWith(floor);
+        expect(mockMapInstance.panTo).toHaveBeenCalledOnce();
+      }
     } finally {
       wrapper.unmount();
       popups.forEach((popup) => popup.element.remove());

@@ -553,8 +553,9 @@ on another floor stay visible but fade (pins also desaturate and return to full 
 or tap); their floor badge keeps full contrast. Counts describe displayed levels, not stair routes
 or guaranteed in-game access. Raw coordinates and their upstream provenance remain unchanged.
 
-Off-floor task zones use 25% of the configured fill opacity and 40% of the normal outline
-opacity, including during hover and task highlighting.
+Off-floor task zones use 25% of the fill and 40% of the outline opacity that the same zone
+would have on its own floor. [Zone styles](../../app/features/maps/utils/objectiveZoneOutline.ts)
+apply this reduction after hover and task highlighting.
 
 On multi-floor maps, **Map options → View → Hide off-floor pins and zones** filters
 task points, zones and location markers before rendering and stacking. The option defaults to off and is saved locally as
