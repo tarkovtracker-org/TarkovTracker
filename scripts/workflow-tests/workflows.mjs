@@ -26,6 +26,20 @@ test('Lighthouse audits main weekly or on dispatch and never runs on pull reques
   assert.match(jobBlock(workflow, 'lighthouse'), /configPath: \.github\/lighthouserc\.json/);
   assert.doesNotMatch(read(prChecks), /lighthouse/i);
 });
+test('coverage thresholds run on main pushes and dispatches, not on pull requests or the queue', () => {
+  const coverage = jobBlock(read('.github/workflows/ci.yml'), 'coverage');
+  const condition = coverage.match(/^ {4}if: (.*)$/m)?.[1];
+  const runs = (event, full = 'true') =>
+    new Function('needs', 'github', `return ${condition}`)(
+      { changes: { outputs: { full } } },
+      { event_name: event }
+    );
+  assert.equal(runs('push'), true);
+  assert.equal(runs('workflow_dispatch'), true);
+  assert.equal(runs('pull_request'), false);
+  assert.equal(runs('merge_group'), false);
+  assert.equal(runs('push', 'false'), false);
+});
 test('automatic ui labeling ignores test-only component and feature changes', () => {
   const config = read('.github/labeler.yml').match(/^ui:\n([\s\S]*?)(?=^\S)/m)?.[1];
   assert.ok(config?.includes('all-globs-to-any-file:'), 'require a UI match on a single file');
@@ -330,8 +344,10 @@ test('CI job-level full gates match the classifier manifest', () => {
   const reduced = classifyPaths(['README.md']).jobs;
   const alphabetical = (left, right) => left.localeCompare(right);
   // `validate` is gated on full OR preview so translation-only pull requests still build.
+  // `coverage` and `supabase-db` add their own conditions, which have their own assertions.
+  const separate = ['validate', 'supabase-db', 'coverage'];
   const expected = fullJobs
-    .filter((job) => !reduced.includes(job) && !['validate', 'supabase-db'].includes(job))
+    .filter((job) => !reduced.includes(job) && !separate.includes(job))
     .toSorted(alphabetical);
   assert.deepEqual(gated.toSorted(alphabetical), expected);
   const database = jobs.find((match) => match[1] === 'supabase-db')[2];

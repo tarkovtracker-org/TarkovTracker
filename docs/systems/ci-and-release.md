@@ -101,9 +101,9 @@ CodeQL) is selected on every CI run. See the [workflow inventory](../../.github/
 - Queue reuse accepts a source PR's skipped `Supabase DB` job only when main's classifier, reading
   the queue commit's own change, also finds that it cannot affect the database. Full queue runs
   that reuse nothing, and main pushes without full queue evidence, still run the job.
-- `Coverage thresholds` is required on main pushes and dispatches. On pull request and queue runs the
-  aggregate accepts a skipped coverage job, but one that runs must pass. Queue and main reuse
-  never depend on it.
+- `Coverage thresholds` runs, and is required, only on main pushes and dispatches. A drop below a
+  threshold therefore turns main red and holds the release rather than blocking the merge; see
+  [coverage gates](../testing-coverage.md#gates) for checking a branch first. Queue and main reuse never depend on it.
 - Missing classifier output or selected jobs that fail, cancel, or unexpectedly skip fail CI Result.
 - Only deliberately unselected jobs may report skipped; systems drift and security always run.
   Scanner errors, cancellation, or a missing security result fail `CI Result`; the
