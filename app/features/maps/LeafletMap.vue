@@ -327,7 +327,12 @@
     type MapLayerGroup,
     type MapLayerItem,
   } from '@/features/maps/utils/mapLayerGroups';
-  import { objectiveAreas, zoneCenterX, zoneRings } from '@/features/maps/utils/mapZoneUnion';
+  import {
+    objectiveAreas,
+    objectivePieces,
+    zoneCenterX,
+    zoneRings,
+  } from '@/features/maps/utils/mapZoneUnion';
   import {
     createMapPinElement,
     dimOffFloorPin,
@@ -336,7 +341,11 @@
     MAP_PIN_ICON_CLASS,
     type MapMarkerGlyphKind,
   } from '@/features/maps/utils/markerGlyphs';
-  import { getMarksHash, type MapMark } from '@/features/maps/utils/marksHash';
+  import {
+    getMarksHash,
+    type MapMark,
+    type MapMarkLocation,
+  } from '@/features/maps/utils/marksHash';
   import {
     createObjectiveGlyphElement,
     getObjectiveGlyphKind,
@@ -666,7 +675,7 @@
     layer: tacticalLayer,
     floorFilter,
     visible: { hazards: showHazards, switches: showSwitches, locks: showLocks },
-    visibleMarks: () => props.marks.filter(isObjectiveMarkVisible),
+    visibleMarks: () => props.marks.filter(isObjectiveMarkVisible).filter(hasVisibleLocation),
     neededColor: () => mapColors.value.SELF_OBJECTIVE,
     popupClass: LOCATION_POPUP_CLASS,
     fitPopup: fitLocationPopup,
@@ -674,6 +683,17 @@
     floorHint: (elevation) => elevationIndicator(elevation)?.getAttribute('aria-label') ?? null,
     t,
   });
+  function visiblePoint(location: MapMarkLocation) {
+    if (location.map.id !== props.map.id) return;
+    const position = location.positions?.[0];
+    if (position && floorFilter.value({ position })) return position;
+  }
+  function hasVisibleLocation(mark: MapMark): boolean {
+    if (mark.possibleLocations?.some(visiblePoint)) return true;
+    return objectivePieces(props.map, mark.zones).some(({ elevation }) =>
+      floorFilter.value(elevation)
+    );
+  }
   function isObjectiveMarkVisible(mark: MapMark): boolean {
     return objectiveVisibility[mapObjectiveCategory(mark.pinned === true, mark.users ?? [])].value;
   }
@@ -1621,11 +1641,8 @@
       const taskId = mark.taskId;
       const glyphKind = getObjectiveGlyphKind(mark.type);
       mark.possibleLocations?.forEach((location, locationIndex) => {
-        if (location.map.id !== props.map.id) return;
-        const positions = location.positions;
-        if (!positions || positions.length === 0) return;
-        const pos = positions[0];
-        if (!pos || !floorFilter.value({ position: pos })) return;
+        const pos = visiblePoint(location);
+        if (!pos) return;
         const latLng = gameToLatLng(pos.x, pos.z);
         const marker = L.circleMarker([latLng.lat, latLng.lng], {
           radius: OBJECTIVE_DOT_RADIUS,

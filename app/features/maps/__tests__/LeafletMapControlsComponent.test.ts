@@ -360,7 +360,15 @@ describe('LeafletMap controls', () => {
       switches: [{ id: 's', name: 'Alarm Switch', position }],
       locks: [{ lockType: 'door', key: 'k', position }],
     };
-    const keyMark = { id: 'obj-key', taskId: 'task-key', zones: [], selfNeedsObjective: true };
+    mapState.hasMultipleFloors = true;
+    const here = { map: { id: map.id }, positions: [position] };
+    const keyMark = {
+      id: 'obj-key',
+      taskId: 'task-key',
+      zones: [],
+      possibleLocations: [here],
+      selfNeedsObjective: true,
+    };
     const mark = (pinned: boolean) => ({ ...keyMark, users: ['self'], pinned });
     const wrapper = await mountMap({ map, marks: [mark(false)] });
     const row = await openLayersPanel(wrapper);
@@ -385,6 +393,28 @@ describe('LeafletMap controls', () => {
       expect(pin(index).classList).toContain('map-pin--off-floor');
       expect(pin(index).getAttribute('aria-label')).toMatch(/Go down 2 levels/);
     }
+    setFloor('Ground_Level');
+    await openPanelTab(wrapper, 'View');
+    await wrapper.get('[data-testid="map-current-floor-only"]').trigger('click');
+    const above = { ...position, y: 32.34, x: 56.6, z: 130.6 };
+    const elsewhere = { map: { id: 'other' }, positions: [position] };
+    const upstairs = { ...here, positions: [above] };
+    const keyLabel = () => pin(2).getAttribute('aria-label');
+    await wrapper.setProps({
+      marks: [{ ...mark(false), possibleLocations: [upstairs, elsewhere] }],
+    });
+    expect(keyLabel()).not.toContain('Key Task');
+    await wrapper.setProps({ marks: [{ ...mark(false), possibleLocations: [upstairs, here] }] });
+    expect(keyLabel()).toContain('Key Task');
+    const zoneMark = { ...mark(false), possibleLocations: [] };
+    await wrapper.setProps({
+      marks: [{ ...zoneMark, zones: [{ map: here.map, outline, position: above }] }],
+    });
+    expect(keyLabel()).not.toContain('Key Task');
+    await wrapper.setProps({
+      marks: [{ ...zoneMark, zones: [{ map: here.map, outline, position }] }],
+    });
+    expect(keyLabel()).toContain('Key Task');
     // The preferences mock hides pinned objectives, so this mark is not drawn.
     await wrapper.setProps({ marks: [mark(true)] });
     expect(pin(2).getAttribute('aria-label')).not.toContain('Key Task');

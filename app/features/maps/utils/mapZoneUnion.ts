@@ -50,14 +50,17 @@ function mergeAreas<T extends MapElevation>(map: TarkovMap, areas: Area<T>[]): A
   return [...groups.values()].flatMap(mergeGroup);
 }
 export function objectiveAreas(map: TarkovMap, zones: MapZone[]): Area[] {
-  const areas = zones
+  return mergeAreas(map, objectivePieces(map, zones));
+}
+/** Check visibility on the same normalized pieces without running a polygon union. */
+export function objectivePieces(map: TarkovMap, zones: MapZone[]): Area[] {
+  return zones
     .filter((zone) => zone.map.id === map.id && zone.outline.length >= 3)
     .map((zone) => ({
       outline: zone.outline,
       holes: [],
       elevation: objectiveElevation(map, zone),
     }));
-  return mergeAreas(map, areas);
 }
 export function hazardAreas(map: TarkovMap, hazards: TacticalHazard[]): HazardArea[] {
   const pins = hazards
