@@ -985,9 +985,10 @@ const persistPostLoadChanges = async (
     logger.error('[TarkovStore] Failed to persist post-load data migration/repair:', error);
     throw error;
   }
-  return sameSyncedProgress(uploaded, store.$state)
-    ? { hasUnsavedEdits: false }
-    : { hasUnsavedEdits: true, initialAcknowledgedState: uploaded };
+  return {
+    hasUnsavedEdits: !sameSyncedProgress(uploaded, store.$state),
+    initialAcknowledgedState: uploaded,
+  };
 };
 let stopTarkovUidConflictWatch: (() => void) | null = null;
 /** A UID another account owns is dropped locally so later syncs stop resubmitting it. */
@@ -1162,8 +1163,7 @@ export async function initializeTarkovSync() {
   }
   const syncStart = {
     hadRemoteData: loadResult.hadRemoteData,
-    initialAcknowledgedState:
-      unsaved.initialAcknowledgedState ?? loadResult.initialAcknowledgedState,
+    initialAcknowledgedState: unsaved.initialAcknowledgedState,
     hasUnsavedHandoff: [
       unsaved.hasUnsavedEdits,
       checkpoints > 0,

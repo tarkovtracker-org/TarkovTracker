@@ -4218,6 +4218,48 @@ describe('useTarkov sync integration', () => {
     expect(store.pvp.level).toBe(12);
     await vi.waitFor(() => expect(uploadedPvpLevels()).toEqual([5, 12]), { timeout: 7000 });
   }, 15_000);
+  it('replaces a stale cloud failure with a completion made during the cloud load', async () => {
+    seedOwnedEnvelope('user-1', { pvp: progressWithTaskState('edited-task', false) });
+    const cloud = progressWithTaskState('edited-task', false);
+    cloud.taskCompletions['edited-task'] = { complete: false, failed: true, timestamp: 2000 };
+    cloud.taskCompletions['cloud-task'] = { complete: true, failed: true, timestamp: 2000 };
+    const store = await editDuringCloudLoad(
+      { data: createRemoteRow({ pvp_data: cloud }), error: null },
+      (state) => {
+        state.pvp.taskCompletions['edited-task'] = {
+          complete: true,
+          failed: false,
+          timestamp: Date.now(),
+        };
+      }
+    );
+    expect(store.pvp.taskCompletions['edited-task']).toMatchObject({
+      complete: true,
+      failed: false,
+    });
+    expect(store.pvp.taskCompletions['cloud-task']).toMatchObject({ complete: true, failed: true });
+  });
+  it('starts sync from the uploaded state when a startup repair already saved the edit', async () => {
+    // The trader checkpoint starts the controller at once; the old profile field forces the repair.
+    const deprecated = {
+      ...progressWithLevel(5),
+      traders: { prapor: { level: 1, reputation: 0 } },
+      tarkovDevProfile: { aid: 1 },
+    };
+    // Without browser saves, nothing replaces the store while the repair upload runs.
+    setActiveProgressWritesBlocked(true);
+    await editDuringCloudLoad(
+      { data: createRemoteRow({ pvp_data: deprecated }), error: null },
+      (state) => {
+        state.pvp.level = 12;
+      }
+    );
+    expect(uploadedPvpLevels()[0]).toBe(12);
+    const options = useSupabaseSyncMock.mock.calls.at(-1)?.[0] as {
+      initialAcknowledgedState?: UserState;
+    };
+    expect(options.initialAcknowledgedState?.pvp.level).toBe(12);
+  });
   it('does not upload when nothing was edited during the cloud load', async () => {
     const store = await editDuringCloudLoad(
       { data: createRemoteRow({ pvp_data: progressWithLevel(5) }), error: null },

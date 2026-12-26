@@ -927,6 +927,17 @@ const rebaseGuestValue = (accepted: unknown, before: unknown, after: unknown): u
   if (pair.every(Array.isArray)) return rebaseGuestHistory(accepted, pair[0]!, pair[1]!);
   return cloneStateSnapshot(after);
 };
+/** A task's status fields only make sense together, so an edited status replaces the whole entry. */
+const replayEditedTaskStatuses = (
+  next: UserState[GameMode],
+  before: UserState[GameMode],
+  after: UserState[GameMode]
+): void => {
+  for (const [taskId, completion] of Object.entries(after.taskCompletions ?? {})) {
+    if (deepEqual(before.taskCompletions?.[taskId], completion)) continue;
+    next.taskCompletions[taskId] = cloneStateSnapshot(completion);
+  }
+};
 const rebaseGuestMode = (
   accepted: UserState[GameMode],
   before: UserState[GameMode],
@@ -938,6 +949,7 @@ const rebaseGuestMode = (
   if (toProgressEpoch(after) > Math.max(toProgressEpoch(before), toProgressEpoch(accepted)))
     return cloneStateSnapshot(after);
   const next = cloneStateSnapshot(rebaseGuestValue(accepted, before, after)) as UserState[GameMode];
+  replayEditedTaskStatuses(next, before, after);
   next.progressEpoch = Math.max(toProgressEpoch(accepted), toProgressEpoch(after));
   rebaseGuestManualHistory(next, accepted, before, after, live);
   return next;
