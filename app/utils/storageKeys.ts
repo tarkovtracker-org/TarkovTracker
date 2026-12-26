@@ -36,6 +36,7 @@ export const STORAGE_KEYS = {
   tasksMapPanelExpanded: `${STORAGE_PREFIX}tasks_map_panel_expanded`,
   tasksCollapsedTraderSections: `${STORAGE_PREFIX}tasks_collapsed_trader_sections`,
   supportBannerDismissedAt: `${STORAGE_PREFIX}support_banner_dismissed_at`,
+  modifiersCollapsedGroups: `${STORAGE_PREFIX}modifiers_collapsed_groups`,
   seasonTwoBannerDismissed: `${STORAGE_PREFIX}season_2_banner_dismissed`,
   changelogLastSeen: `${STORAGE_PREFIX}changelog_last_seen`,
   raidPositionFollow: `${STORAGE_PREFIX}raid_position_follow`,
