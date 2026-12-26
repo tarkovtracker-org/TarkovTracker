@@ -408,7 +408,9 @@ so the pre-paint boot script and the in-app `useTheme` composable read the same 
 Winter decorations are enabled by default, independently of the color scheme. The snowflake
 switch in the navigation drawer and Settings > Preferences both update `useAppStore.winterEnabled`.
 The device remembers the choice in `tt_winter` across reloads and sign-ins. Reduced motion keeps
-the static lights and logo artwork while hiding the snowfall.
+the static lights and logo artwork while hiding the snowfall. The task map view does the same,
+because snow repaints the viewport every frame. Flakes fade out inside the `winter-snow` keyframes;
+do not mask the snow layer, which multiplies that cost in Firefox.
 
 ### Flow
 
