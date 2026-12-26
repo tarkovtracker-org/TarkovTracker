@@ -187,6 +187,7 @@ describe('AppBarLogSyncIndicator', () => {
     expect(wrapper.get('a[href="/settings#imports"]').text()).toBe(
       'app_bar.log_sync.manage_in_settings'
     );
+    expect(wrapper.text()).toContain('app_bar.log_sync.screenshots.position_hint');
     expect(mockStore.linkFolder).not.toHaveBeenCalled();
     expect(mockRaidSession.start).not.toHaveBeenCalled();
     await wrapper.get('[data-testid="app-bar-log-sync-choose"]').trigger('click');
@@ -208,7 +209,7 @@ describe('AppBarLogSyncIndicator', () => {
     expect(trigger.find('[data-testid="app-bar-logs-indicator"]').exists()).toBe(true);
     expect(trigger.find('[data-testid="app-bar-raid-position-indicator"]').exists()).toBe(true);
     expect(wrapper.text()).toContain('settings.log_import.live_sync.unsupported_hint');
-    expect(wrapper.text()).toContain('settings.log_import.live_sync.supported_browsers');
+    expect(wrapper.text()).toContain('settings.log_import.live_sync.folder_browser_hint');
     expect(wrapper.find('a[href="/resources/tarkovmonitor"]').exists()).toBe(true);
     expect(wrapper.find('[data-testid="app-bar-log-sync-choose"]').exists()).toBe(false);
     expect(wrapper.find('[data-testid="app-bar-raid-position-choose"]').exists()).toBe(false);

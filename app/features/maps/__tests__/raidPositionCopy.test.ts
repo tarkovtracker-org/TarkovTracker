@@ -10,12 +10,13 @@ describe('screenshot position copy', () => {
     expect(position.status_watching).toBe('Watching folder');
     expect(raidStatusLabelKey('paused')).toBe('app_bar.log_sync.status.paused');
   });
-  it.each([position.instructions, position.update_note, en.settings.raid_position.description])(
-    'says updates need a new screenshot: %s',
-    (copy) => {
-      expect(copy).toMatch(/only when you take a new screenshot; (it’s )?not automatic tracking/i);
-    }
-  );
+  it.each([
+    position.screenshot_instructions,
+    position.update_note,
+    en.settings.raid_position.screenshot_description,
+  ])('says updates need a new screenshot: %s', (copy) => {
+    expect(copy).toMatch(/only when you take a new screenshot; (it’s )?not automatic tracking/i);
+  });
   it('never describes the position as live or in-raid tracking', () => {
     const copy = [
       ...Object.values(position).filter((value) => typeof value === 'string'),

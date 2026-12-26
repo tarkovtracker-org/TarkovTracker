@@ -78,7 +78,7 @@
     </div>
     <template v-if="watcherStatus === 'unlinked'">
       <p class="text-surface-400 text-xs">
-        {{ t('app_bar.log_sync.screenshots.unlinked_hint') }}
+        {{ t('app_bar.log_sync.screenshots.position_hint') }}
       </p>
       <div class="flex justify-end">
         <UButton

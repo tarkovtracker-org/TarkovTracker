@@ -94,6 +94,7 @@ describe('raid position control', () => {
       expect(wrapper.get('select').element.value).toBe('raid_start');
       await wrapper.get('select').setValue('screenshot');
       expect(session.setAutoSwitchMode).toHaveBeenCalledExactlyOnceWith('screenshot');
+      expect(wrapper.text()).toContain('maps.raid_position.screenshot_instructions');
       await wrapper.findAll('button').at(-1)!.trigger('click');
       expect(session.start).toHaveBeenCalledExactlyOnceWith(true);
       await wrapper.get('input[type="checkbox"]').setValue(false);

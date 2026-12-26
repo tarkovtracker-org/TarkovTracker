@@ -9,7 +9,7 @@
     <template #content>
       <div class="space-y-3 px-4 py-4" data-testid="raid-position-settings">
         <p class="text-surface-500 text-sm">
-          {{ $t('settings.raid_position.description') }}
+          {{ $t('settings.raid_position.screenshot_description') }}
         </p>
         <AppBarRaidPositionSection :session="session" embedded />
         <div class="border-surface-800 border-t" />

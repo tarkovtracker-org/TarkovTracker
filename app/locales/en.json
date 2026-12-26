@@ -357,7 +357,7 @@
       "screenshots": {
         "permission_required_body": "Folder access needs a quick confirmation to resume reading new screenshots.",
         "resume_button": "Resume screenshot position",
-        "unlinked_hint": "Connect your Tarkov Screenshots folder to show your screenshot position on maps.",
+        "position_hint": "Connect your Tarkov Screenshots folder to show your screenshot position on maps.",
         "toggle_label": "Screenshot watcher",
         "manage_folder": "Manage folder",
         "change_folder": "Change folder"
@@ -1115,7 +1115,7 @@
         "reset": "Reset marker"
       },
       "title": "Screenshot position",
-      "instructions": "Connect Tarkov’s Screenshots folder, then use the in-game screenshot key. Your position updates only when you take a new screenshot; it’s not automatic tracking.",
+      "screenshot_instructions": "Connect Tarkov’s Screenshots folder, then use the in-game screenshot key. Your position updates only when you take a new screenshot; it’s not automatic tracking.",
       "privacy": "TarkovTracker reads filenames and timestamps on this device. Your images stay in the folder.",
       "screenshots_folder": "Screenshots folder",
       "choose_folder": "Choose screenshots folder",
@@ -3306,7 +3306,7 @@
         "disable": "Turn off cleanup",
         "error": "Cleanup is off. TarkovTracker could not get write access or remove a screenshot. Screenshot position is still on."
       },
-      "description": "Show your position and heading on maps from screenshots in your Tarkov Screenshots folder. It updates only when you take a new screenshot; it’s not automatic tracking. Optionally auto-switch maps with Live Auto-Sync.",
+      "screenshot_description": "Show your position and heading on maps from screenshots in your Tarkov Screenshots folder. It updates only when you take a new screenshot; it’s not automatic tracking. Optionally auto-switch maps with Live Auto-Sync.",
       "default_path_label": "Default folder:"
     },
     "app_preferences": {
@@ -3941,7 +3941,7 @@
       "scan_details_label": "Scan details",
       "live_sync": {
         "unsupported_hint": "Live folder sync is unavailable. Firefox doesn’t support it; Brave disables it by default.",
-        "supported_browsers": "Use desktop Chrome or Edge for live logs and map position on TarkovTracker.",
+        "folder_browser_hint": "Use desktop Chrome or Edge for live log sync and screenshot-based map position on TarkovTracker.",
         "unsupported_alternatives": "On Windows, {monitor} syncs supported quest completions with a TarkovTracker.org read-write API token. Pair it with Tarkov.dev for position there.",
         "save_failed": "Quest progress could not be saved. Live sync will retry.",
         "sync_failed": "Couldn’t sync the logs. Try again.",
