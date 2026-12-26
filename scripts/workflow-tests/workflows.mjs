@@ -344,8 +344,10 @@ test('CI job-level full gates match the classifier manifest', () => {
   const reduced = classifyPaths(['README.md']).jobs;
   const alphabetical = (left, right) => left.localeCompare(right);
   // `validate` is gated on full OR preview so translation-only pull requests still build.
+  // `coverage` and `supabase-db` add their own conditions, which have their own assertions.
+  const separate = ['validate', 'supabase-db', 'coverage'];
   const expected = fullJobs
-    .filter((job) => !reduced.includes(job) && !['validate', 'supabase-db'].includes(job))
+    .filter((job) => !reduced.includes(job) && !separate.includes(job))
     .toSorted(alphabetical);
   assert.deepEqual(gated.toSorted(alphabetical), expected);
   const database = jobs.find((match) => match[1] === 'supabase-db')[2];
