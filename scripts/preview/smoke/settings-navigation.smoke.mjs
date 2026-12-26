@@ -133,9 +133,11 @@ for (const viewport of [
       const modes = page.getByRole('group', { name: 'Select game mode' });
       await expect(modes.getByRole('button', { name: 'PvP', exact: true })).toBeVisible();
       await expect(modes.getByRole('button', { name: 'PvE', exact: true })).toBeVisible();
-      const seasonalOffered = await modes
-        .getByRole('button', { name: 'Seasonal', exact: true })
-        .isVisible();
+      // Loading disables every mode, so wait for PvP before reading whether Seasonal is available.
+      await expect(modes.getByRole('button', { name: 'PvP', exact: true })).toBeEnabled();
+      // Between seasons the button can be hidden or shown disabled; both mean it is paused.
+      const seasonal = modes.getByRole('button', { name: 'Seasonal', exact: true });
+      const seasonalOffered = (await seasonal.isVisible()) && (await seasonal.isEnabled());
       await page.getByRole('button', { name: 'Close menu', exact: true }).press('Escape');
       await expect(modes).toBeHidden();
       await page.evaluate(() => {
