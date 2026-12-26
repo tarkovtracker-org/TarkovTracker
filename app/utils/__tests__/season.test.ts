@@ -1,7 +1,7 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ACTIVE_SEASON } from '@/utils/constants';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ACTIVE_SEASON, TRACKING_GAME_MODES } from '@/utils/constants';
 import { isCurrentSeasonLogEvent } from '@/utils/eft-logs/questParser';
 import {
   getActiveSeasonTimeRemaining,
@@ -24,33 +24,47 @@ vi.mock('@/utils/constants', async (importOriginal) => {
     },
   };
 });
-const seasonMigration = readFileSync(
-  resolve(
-    process.cwd(),
-    'supabase/migrations/20260804043342_normalize_game_mode_progress_and_add_seasonal.sql'
-  ),
-  'utf8'
-);
-const seasonEndMigration = readFileSync(
-  resolve(
-    process.cwd(),
-    'supabase/migrations/20261204235523_align_season_one_end_with_official_cutoff.sql'
-  ),
-  'utf8'
-);
+const migrationDirectory = resolve(process.cwd(), 'supabase/migrations');
+const migrations = readdirSync(migrationDirectory)
+  .filter((file) => file.endsWith('.sql'))
+  .sort()
+  .map((file) => readFileSync(resolve(migrationDirectory, file), 'utf8'));
+/** The value a constant `private` function returns after every migration has run. */
+const databaseValue = (name: string): string | undefined => {
+  const definition = new RegExp(
+    String.raw`FUNCTION private\.${name}\(\)\s+RETURNS[\s\S]*?AS \$\$\s*SELECT ([^;]*?);?\s*\$\$`,
+    'g'
+  );
+  return migrations.flatMap((sql) => [...sql.matchAll(definition)]).at(-1)?.[1];
+};
 describe('active season metadata', () => {
-  it('tracks the Season 1 boundaries', () => {
-    expect(ACTIVE_SEASON).toEqual({
+  it('tracks Season 2 with only announced boundaries', () => {
+    expect(ACTIVE_SEASON).toEqual({ number: 2, startsAt: null, endsAt: null });
+    expect(TRACKING_GAME_MODES).toContain('seasonal');
+  });
+  it('matches the database season metadata and its open write gate', () => {
+    const { number, startsAt, endsAt } = ACTIVE_SEASON;
+    const databaseEnd = endsAt?.replace('T', ' ').replace('.000Z', '+00');
+    expect(databaseValue('active_season_number')).toBe(`${number}::SMALLINT`);
+    expect(databaseValue('active_season_starts_on')).toBe(
+      startsAt ? `DATE '${startsAt.slice(0, 10)}'` : 'NULL::DATE'
+    );
+    expect(databaseValue('active_season_ends_at')).toBe(
+      databaseEnd ? `TIMESTAMPTZ '${databaseEnd}'` : 'NULL::TIMESTAMPTZ'
+    );
+    expect(databaseValue('seasonal_tracking_open')).toBe('true');
+  });
+});
+describe('season countdown', () => {
+  beforeEach(() => {
+    active.override = {
       number: 1,
       startsAt: '2026-08-03T00:00:00.000Z',
       endsAt: '2026-12-07T12:00:00.000Z',
-    });
+    };
   });
-  it('matches the database season metadata', () => {
-    expect(seasonMigration).toContain(`SELECT ${ACTIVE_SEASON.number}::SMALLINT;`);
-    expect(seasonMigration).toContain(`SELECT DATE '${ACTIVE_SEASON.startsAt!.slice(0, 10)}';`);
-    const databaseEndTimestamp = ACTIVE_SEASON.endsAt!.replace('T', ' ').replace('.000Z', '+00');
-    expect(seasonEndMigration).toContain(`SELECT TIMESTAMPTZ '${databaseEndTimestamp}';`);
+  afterEach(() => {
+    active.override = null;
   });
   it('keeps the season active at the former cutoff', () => {
     expect(getActiveSeasonTimeRemaining(Date.parse('2026-12-07T09:00:00.000Z'))).toEqual({
@@ -124,14 +138,15 @@ describe('stored season stamps', () => {
     active.override = null;
   });
   it('reads a missing stamp as Season 1 only while Season 1 is active', () => {
+    active.override = { number: 1, startsAt: null, endsAt: null };
     expect(resolveSeasonStamp(undefined)).toBe(1);
     expect(resolveSeasonStamp(null)).toBe(1);
-    active.override = { number: 2, startsAt: null, endsAt: null };
+    active.override = null;
     expect(resolveSeasonStamp(undefined)).toBeNull();
     expect(resolveSeasonStamp(null)).toBeNull();
   });
   it('keeps other seasons and never treats an invalid stamp as current', () => {
-    expect([1, 2].map(isActiveSeasonStamp)).toEqual([true, false]);
+    expect([1, 2].map(isActiveSeasonStamp)).toEqual([false, true]);
     expect(resolveSeasonStamp(2)).toBe(2);
     for (const stamp of ['1', 0, -1, 1.5, Number.NaN, Infinity, true, {}]) {
       expect(resolveSeasonStamp(stamp)).toBeNull();

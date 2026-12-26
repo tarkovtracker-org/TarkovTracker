@@ -1,10 +1,22 @@
 // @vitest-environment happy-dom
 import { mockNuxtImport } from '@nuxt/test-utils/runtime';
 import { flushPromises, mount } from '@vue/test-utils';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { nextTick, reactive, ref } from 'vue';
 import { ACTIVE_SEASON_NUMBER } from '@/utils/constants';
 import type { UseDataBackupReturn } from '@/composables/useDataBackup';
+const tracking = vi.hoisted(() => ({ seasonalOpen: true }));
+vi.mock('@/utils/constants', async (importOriginal) => {
+  const constants = await importOriginal<typeof import('@/utils/constants')>();
+  return {
+    ...constants,
+    get TRACKING_GAME_MODES() {
+      return tracking.seasonalOpen
+        ? constants.GAME_MODE_VALUES
+        : [constants.GAME_MODES.PVP, constants.GAME_MODES.PVE];
+    },
+  };
+});
 const { toastAdd, user } = vi.hoisted(() => ({
   toastAdd: vi.fn(),
   user: { id: 'user-1' as string | null, loggedIn: true },
@@ -228,7 +240,19 @@ describe('RecoveryCopiesPanel', () => {
     await item.get('[data-testid="superseded-confirm"]').trigger('click');
     expect(backup.discardSupersededProgress).toHaveBeenCalledWith(copy.id);
   });
+  it('offers restoring the current Seasonal copy while tracking is open', async () => {
+    const copy = await saveCopy('seasonal', ACTIVE_SEASON_NUMBER);
+    const wrapper = await mountPanel();
+    const item = wrapper.get(`[data-testid="superseded-copy-${copy.id}"]`);
+    expect(item.find('[data-testid="superseded-restore"]').exists()).toBe(true);
+    expect(item.text()).not.toContain('settings.data_management.superseded_seasonal_paused');
+    wrapper.unmount();
+  });
   it('allows downloading the current Seasonal copy during the break', async () => {
+    tracking.seasonalOpen = false;
+    onTestFinished(() => {
+      tracking.seasonalOpen = true;
+    });
     const copy = await saveCopy('seasonal', ACTIVE_SEASON_NUMBER);
     const wrapper = await mountPanel();
     const item = wrapper.get(`[data-testid="superseded-copy-${copy.id}"]`);

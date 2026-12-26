@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { ACTIVE_SEASON_NUMBER } from '@/utils/constants';
 import {
   collectProfileVisibility,
   fetchProfileVisibilityRows,
@@ -24,8 +25,8 @@ describe('profile visibility loading', () => {
       collectProfileVisibility([
         { game_mode: 'pvp', profile_public: true, season_number: 0 },
         { game_mode: 'pve', profile_public: true, season_number: 0 },
-        { game_mode: 'seasonal', profile_public: true, season_number: 1 },
-        { game_mode: 'seasonal', profile_public: false, season_number: 2 },
+        { game_mode: 'seasonal', profile_public: true, season_number: ACTIVE_SEASON_NUMBER },
+        { game_mode: 'seasonal', profile_public: false, season_number: ACTIVE_SEASON_NUMBER - 1 },
         { game_mode: 'arena', profile_public: true, season_number: 0 },
       ])
     ).toEqual({ pvp: true, pve: true, seasonal: true });

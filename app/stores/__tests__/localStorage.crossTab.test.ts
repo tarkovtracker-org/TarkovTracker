@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { defaultState, type UserState } from '@/stores/progressState';
-import { GAME_MODE_VALUES } from '@/utils/constants';
+import { GAME_MODE_VALUES, type GameMode } from '@/utils/constants';
 import { LEGACY_STORAGE_KEYS, STORAGE_KEYS } from '@/utils/storageKeys';
 const envelope = (owner: string, level: number) =>
   JSON.stringify({
@@ -68,7 +68,25 @@ describe('active progress across tabs', () => {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
-  it('hydrates a guest Seasonal selection as PvP and keeps the archived data', async () => {
+  it.each([
+    ['open', 'seasonal'],
+    ['paused', 'pvp'],
+  ])('hydrates a guest Seasonal selection while tracking is %s', async (tracking, mode) => {
+    vi.resetModules();
+    vi.doMock('@/utils/constants', async (importOriginal) => {
+      const constants = await importOriginal<typeof import('@/utils/constants')>();
+      const paused = [constants.GAME_MODES.PVP, constants.GAME_MODES.PVE];
+      const modes = tracking === 'open' ? constants.GAME_MODE_VALUES : paused;
+      return {
+        ...constants,
+        TRACKING_GAME_MODES: modes,
+        getTrackingGameMode: (value: GameMode) => (modes.includes(value) ? value : 'pvp'),
+      };
+    });
+    onTestFinished(() => {
+      vi.doUnmock('@/utils/constants');
+      vi.resetModules();
+    });
     const { progressStorePersist } = await import('@/stores/tarkov/progressStorePersist');
     const archived = { ...structuredClone(defaultState.seasonal), level: 17 };
     const restored = progressStorePersist.serializer.deserialize(
@@ -78,7 +96,7 @@ describe('active progress across tabs', () => {
         seasonal: archived,
       })
     );
-    expect(restored.currentGameMode).toBe('pvp');
+    expect(restored.currentGameMode).toBe(mode);
     expect(restored.seasonal.level).toBe(17);
   });
   it('preserves failed account intent through a later unrelated save and queued undo', async () => {
