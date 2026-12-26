@@ -108,12 +108,14 @@
               v-if="isLayersPanelOpen"
               :id="layersPanelId"
               v-model:tab="panelTab"
+              v-model:current-floor-only="currentFloorOnly"
               v-model:always-show-names="alwaysShowNames"
               v-model:tooltip-density="mapTooltipDensity"
               v-model:zone-opacity="mapZoneOpacity"
               v-model:zoom-speed="mapZoomSpeed"
               v-model:pan-speed="mapPanSpeed"
               v-model:input-preferences="mapInput"
+              :has-multiple-floors="hasMultipleFloors"
               class="min-h-0 flex-1"
               :groups="layerGroups"
               :boss-spawns="props.map.bossSpawns"
@@ -648,13 +650,21 @@
     pinned: mapShowPinnedObjectives,
     team: mapShowTeamObjectives,
   };
+  const currentFloorOnly = useStorage('map_current_floor_only', false);
+  // Rebuild on floor changes even with filtering off so arrows and fades stay current.
+  const floorFilter = computed(() => {
+    const floor = selectedFloor.value;
+    const enabled = currentFloorOnly.value && hasMultipleFloors.value;
+    return (elevation: MapElevation) =>
+      !enabled || getMapFloorDelta(props.map, floor, elevation) === 0;
+  });
   const { available: tacticalAvailable } = useTacticalMapLayers({
     map: () => props.map,
     drawable: () => hasRenderConfig.value,
     instance: mapInstance,
     leaflet,
     layer: tacticalLayer,
-    floor: selectedFloor,
+    floorFilter,
     visible: { hazards: showHazards, switches: showSwitches, locks: showLocks },
     visibleMarks: () => props.marks.filter(isObjectiveMarkVisible),
     neededColor: () => mapColors.value.SELF_OBJECTIVE,
@@ -1556,6 +1566,7 @@
     taskChips.clear();
     releaseMarkerHover();
     const zoneEntries: Array<{
+      offFloor: boolean;
       polygon: L.Polygon;
       centerMarker: L.CircleMarker;
       chip: HTMLElement | null;
@@ -1612,7 +1623,7 @@
         const positions = location.positions;
         if (!positions || positions.length === 0) return;
         const pos = positions[0];
-        if (!pos) return;
+        if (!pos || !floorFilter.value({ position: pos })) return;
         const latLng = gameToLatLng(pos.x, pos.z);
         const marker = L.circleMarker([latLng.lat, latLng.lng], {
           radius: OBJECTIVE_DOT_RADIUS,
@@ -1632,12 +1643,12 @@
         pointEntries.push({ marker, chip, objectiveId, taskId });
       });
       objectiveAreas(props.map, mark.zones).forEach((zone) => {
+        if (!floorFilter.value(zone.elevation)) return;
         const rings = zoneRings(zone.outline, zone.holes);
         const zoneColor = markerColor;
         const polygon = L.polygon(rings, {
           color: zoneColor,
           fillColor: zoneColor,
-          ...zoneOutlineStyle(Number.POSITIVE_INFINITY, false, mapZoneOpacity.value),
         });
         const center = polygon.getBounds().getCenter();
         center.lng = zoneCenterX(zone, center.lng, center.lat);
@@ -1655,6 +1666,7 @@
           calculateZoneArea(zone.outline) -
           zone.holes.reduce((sum, hole) => sum + calculateZoneArea(hole), 0);
         zoneEntries.push({
+          offFloor,
           polygon,
           centerMarker,
           chip,
@@ -1668,7 +1680,9 @@
     });
     zoneEntries
       .sort((a, b) => b.area - a.area)
-      .forEach(({ polygon, centerMarker, chip, latLngs, holes, area, objectiveId, taskId }) => {
+      .forEach((entry) => {
+        const { polygon, centerMarker, chip, latLngs, holes, area, objectiveId, taskId, offFloor } =
+          entry;
         if (objectiveId) {
           const zoneControl = attachHoverPinPopup(
             polygon,
@@ -1692,7 +1706,10 @@
             });
           }
         }
-        trackZoneOutline(polygon, latLngs, [polygon, centerMarker], taskId);
+        trackZoneOutline({ polygon, ring: latLngs, hovered: false, taskId, offFloor }, [
+          polygon,
+          centerMarker,
+        ]);
         liftChipOnHover(polygon, chip, taskId);
         liftChipOnHover(centerMarker, chip, taskId);
         objectiveLayer.value!.addLayer(polygon);
@@ -1712,6 +1729,7 @@
     refreshObjectiveStacks();
   }
   type ZoneOutline = {
+    offFloor: boolean;
     polygon: L.Polygon;
     ring: L.LatLngExpression[];
     hovered: boolean;
@@ -1725,19 +1743,14 @@
       ? zoneScreenSize(zone.ring.map((latLng) => map.latLngToContainerPoint(latLng)))
       : Number.POSITIVE_INFINITY;
     const highlighted = zone.hovered || isHighlightedTask(zone.taskId);
-    zone.polygon.setStyle(zoneOutlineStyle(size, highlighted, mapZoneOpacity.value));
+    zone.polygon.setStyle(zoneOutlineStyle(size, highlighted, mapZoneOpacity.value, zone.offFloor));
   }
   function refreshZoneOutlines(): void {
     zoneOutlines.forEach(applyZoneOutline);
   }
   /** Hovering the zone or the chip at its centre shows the outline, even on a small zone. */
-  function trackZoneOutline(
-    polygon: L.Polygon,
-    ring: L.LatLngExpression[],
-    hoverTargets: L.Layer[],
-    taskId: string | undefined
-  ): void {
-    const zone: ZoneOutline = { polygon, ring, hovered: false, taskId };
+  function trackZoneOutline(zone: ZoneOutline, hoverTargets: L.Layer[]): void {
+    applyZoneOutline(zone);
     zoneOutlines.push(zone);
     const setHovered = (hovered: boolean) => {
       zone.hovered = hovered;
@@ -1813,7 +1826,7 @@
     if (!isValidMapSvgConfig(props.map.svg) && !isValidMapTileConfig(props.map.tile)) return;
     extractLayer.value.clearLayers();
     mapExtracts.value.forEach((extract) => {
-      if (!extract.position) return;
+      if (!extract.position || !floorFilter.value(extract)) return;
       const kind = getExtractGlyphKind(extract, currentGameMode.value);
       if (!extractVisibility.value[kind]) return;
       const extractName = extract.nameKey ? t(extract.nameKey, extract.name) : extract.name;
@@ -2029,7 +2042,9 @@
     const leafletApi = leaflet.value;
     if (!layer || !leafletApi) return;
     layer.clearLayers();
-    bossPins.value.forEach((pin) => layer.addLayer(createBossMarker(leafletApi, pin)));
+    bossPins.value
+      .filter((pin) => floorFilter.value({ position: pin.position }))
+      .forEach((pin) => layer.addLayer(createBossMarker(leafletApi, pin)));
   }
   /** Rebuild source-map transit labels, clearing stale markers when none are visible. */
   function createTransitMarkers(): void {
@@ -2037,7 +2052,7 @@
     const L = leaflet.value;
     if (!layer || !L) return;
     layer.clearLayers();
-    visibleTransits.value.forEach((transit) => {
+    visibleTransits.value.filter(floorFilter.value).forEach((transit) => {
       layer.addLayer(
         createPinMarker(
           L,
@@ -2064,6 +2079,7 @@
     const floorOf = ({ x, y, z }: { x: number; y?: number; z: number }) =>
       y === undefined ? undefined : getPositionFloor(props.map, { x, y, z });
     groupSpawnLocations(mapPmcSpawns.value, floorOf).forEach(({ position }) => {
+      if (!floorFilter.value({ position })) return;
       layer.addLayer(createPinMarker(L, 'spawn', label, position, 'extract-marker spawn-marker'));
     });
   }
@@ -2145,7 +2161,7 @@
   );
   watch(showPmcSpawns, () => createPmcSpawnMarkers());
   watch([leaflet, transitLayer, visibleTransits], () => createTransitMarkers());
-  watch([leaflet, bossLayer, bossPins, selectedFloor, mapColors], createBossMarkers);
+  watch([leaflet, bossLayer, bossPins, floorFilter, mapColors], createBossMarkers);
   watch(
     () => props.showPmcSpawns,
     (value) => {
@@ -2161,7 +2177,7 @@
       updateMarkers();
     }
   );
-  watch(selectedFloor, () => {
+  watch(floorFilter, () => {
     lastMarksHash.value = '';
     updateMarkers();
   });

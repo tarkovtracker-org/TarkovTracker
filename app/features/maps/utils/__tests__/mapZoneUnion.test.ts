@@ -31,7 +31,7 @@ describe('objectiveAreas', () => {
       box(-55, 22, 150, 50),
     ].map((zone, index) => ({
       ...zone,
-      position: { ...zone.position, y: index === 0 ? -2.56 : -2.99 },
+      position: { ...zone.position!, y: index === 0 ? -2.56 : -2.99 },
       bottom: index === 0 ? -5.06 : -5.49,
       top: index === 0 ? -0.06 : -0.49,
     }));

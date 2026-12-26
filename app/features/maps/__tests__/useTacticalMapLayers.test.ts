@@ -64,7 +64,7 @@ const setup = (map = fullMap) => {
   const layer = L.layerGroup().addTo(instance);
   const visible = { hazards: ref(false), switches: ref(false), locks: ref(false) };
   const marks = shallowRef<MapMark[]>([]);
-  const floor = ref('1');
+  const floorFilter = shallowRef<() => boolean>(() => true);
   const hint = ref<string | null>(null);
   scope = effectScope();
   const { available } = scope.run(() =>
@@ -74,7 +74,7 @@ const setup = (map = fullMap) => {
       instance: shallowRef(instance),
       leaflet: shallowRef(L),
       layer: shallowRef(layer),
-      floor,
+      floorFilter,
       visible,
       visibleMarks: () => marks.value,
       neededColor: () => NEEDED,
@@ -85,7 +85,7 @@ const setup = (map = fullMap) => {
       t: (key, params) => (params ? `${key} ${Object.values(params).join()}` : key),
     })
   )!;
-  return { layer, visible, marks, floor, hint, available };
+  return { layer, visible, marks, floorFilter, hint, available };
 };
 const pins = (kind: string) => [...host.querySelectorAll<HTMLElement>(`.map-pin--${kind}`)];
 const pressEnter = (target: Element) => {
@@ -104,6 +104,19 @@ describe('useTacticalMapLayers', () => {
     scope.stop();
     instance.remove();
     host.remove();
+  });
+  it('removes off-floor tactical layers without changing the enabled layers', async () => {
+    const { layer, visible, floorFilter } = setup();
+    visible.hazards.value = visible.switches.value = visible.locks.value = true;
+    await nextTick();
+    const initial = layer.getLayers().length;
+    expect(initial).toBeGreaterThan(0);
+    floorFilter.value = () => false;
+    await nextTick();
+    expect(layer.getLayers()).toHaveLength(0);
+    floorFilter.value = () => true;
+    await nextTick();
+    expect(layer.getLayers()).toHaveLength(initial);
   });
   it('draws nothing until a layer is switched on, and clears it when switched off', async () => {
     const { layer, visible } = setup();
@@ -145,7 +158,7 @@ describe('useTacticalMapLayers', () => {
     expect(host.querySelectorAll('path.map-hazard--sniper[role="button"]')).toHaveLength(2);
   });
   it('draws hazard areas below objectives, faded off the selected floor', async () => {
-    const { layer, visible, floor, hint } = setup();
+    const { layer, visible, floorFilter, hint } = setup();
     visible.hazards.value = true;
     await nextTick();
     const area = () => layer.getLayers()[0] as L.Polygon;
@@ -156,7 +169,7 @@ describe('useTacticalMapLayers', () => {
     area().openPopup();
     expect(popupText()).toBe('maps.tactical.hazards.minefield');
     hint.value = 'up 1';
-    floor.value = '2';
+    floorFilter.value = () => true;
     await nextTick();
     expect(area().options.fillOpacity).toBeLessThan(onFloor);
     expect(area().getElement()!.getAttribute('aria-label')).toBe(

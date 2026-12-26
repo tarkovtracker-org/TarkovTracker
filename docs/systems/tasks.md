@@ -545,13 +545,22 @@ arrow. Before grouping task zones, the map treats a small overlap with one adjac
 as part of the center floor when that floor covers at least 70% of the trigger height and
 the overlap is at most one meter. This keeps Factory tunnel objectives below Ground Floor.
 Unknown and ambiguous ranges keep their original coverage. Pin arrows and requirement
-icons scale with the pin and sit on its left and right shoulders. Task-zone positions and vertical bounds survive mark construction and participate in
-mark hashes. Legacy two-dimensional GPS has unknown height, never a fabricated zero.
+icons scale with the pin and sit on its left and right shoulders. Task-zone positions and
+vertical bounds survive mark construction and participate in mark hashes. Legacy two-dimensional GPS has unknown height, never a fabricated zero.
 Extract/transit pins and task markers update floor badges on floor changes: a solid up/down arrow,
 plus the level count when it is more than one, with translated accessible descriptions. Markers
 on another floor stay visible but fade (pins also desaturate and return to full strength on hover
 or tap); their floor badge keeps full contrast. Counts describe displayed levels, not stair routes
 or guaranteed in-game access. Raw coordinates and their upstream provenance remain unchanged.
+
+Off-floor task zones use 25% of the configured fill opacity and 40% of the normal outline
+opacity, including during hover and task highlighting.
+
+On multi-floor maps, **Map options → View → Hide off-floor pins and zones** filters
+task points, zones and location markers before rendering and stacking. The option defaults to off and is saved locally as
+`map_current_floor_only`. Unknown heights remain visible. The filter follows the selected
+floor, including changes from raid Follow when the position resolves to one floor. The
+player marker stays visible so users can return to their position.
 
 ## Extract requirement cues and details
 

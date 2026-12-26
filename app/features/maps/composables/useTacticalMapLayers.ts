@@ -30,7 +30,7 @@ interface TacticalMapLayersOptions {
   instance: Ref<L.Map | null>;
   leaflet: Ref<typeof L | null>;
   layer: Ref<L.LayerGroup | null>;
-  floor: Ref<string>;
+  floorFilter: Ref<(elevation: MapElevation) => boolean>;
   visible: { hazards: Ref<boolean>; switches: Ref<boolean>; locks: Ref<boolean> };
   /** Objective marks currently drawn; their keys highlight the doors they open. */
   visibleMarks: () => MapMark[];
@@ -59,8 +59,6 @@ function addKeyGroup(uses: Map<string, KeyUse>, group: TarkovItem[], taskName = 
 }
 const noLines = (): TacticalDetailLine[] => [];
 const HAZARD_PANE = 'mapHazards';
-const drawnWhen = <T>(visible: Ref<boolean>, entries: Ref<T[]>): T[] =>
-  visible.value ? entries.value : [];
 /** Hazard areas under the objective zones and dots, which must stay the first thing a tap hits. */
 function hazardPane(instance: L.Map): string {
   if (!instance.getPane(HAZARD_PANE)) {
@@ -226,6 +224,14 @@ export function useTacticalMapLayers(options: TacticalMapLayersOptions) {
       lines: () => [...needed, ...power],
     });
   }
+  function drawnWhen<T extends { elevation: MapElevation }>(
+    enabled: Ref<boolean>,
+    entries: Ref<T[]>
+  ): T[] {
+    return enabled.value
+      ? entries.value.filter((entry) => options.floorFilter.value(entry.elevation))
+      : [];
+  }
   function draw(): void {
     const { layer, leaflet, instance } = options;
     layer.value?.clearLayers();
@@ -250,7 +256,7 @@ export function useTacticalMapLayers(options: TacticalMapLayersOptions) {
       options.leaflet,
       options.instance,
       options.layer,
-      options.floor,
+      options.floorFilter,
       ...Object.values(visible),
       hazards,
       switches,

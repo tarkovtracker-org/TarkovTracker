@@ -935,6 +935,7 @@ describe('LeafletMap controls', () => {
     expect(row('pmc').attributes('aria-checked')).toBe('true');
     await openPanelTab(wrapper, 'View');
     const names = wrapper.get('[data-testid="map-layers-always-names"]');
+    expect(names.text()).toBe('Always show names');
     expect(names.attributes('aria-checked')).toBe('false');
     expect(names.find('.bg-switch-off').exists()).toBe(true);
     await names.trigger('click');
@@ -945,6 +946,7 @@ describe('LeafletMap controls', () => {
     wrapper.unmount();
   });
   it('redraws extract and transit arrows with accessible directions when the selected floor changes', async () => {
+    mapState.hasMultipleFloors = true;
     const divIcon = vi.fn((options) => options);
     const marker = vi.fn(() => ({ on: vi.fn(), bindPopup: vi.fn().mockReturnThis() }));
     mapState.leaflet = { divIcon, marker };
@@ -1006,6 +1008,21 @@ describe('LeafletMap controls', () => {
       expect(pin.querySelector('.map-elevation')).toBeNull();
       expect(pin.classList).not.toContain('map-pin--off-floor');
     }
+    await openLayersPanel(wrapper);
+    await openPanelTab(wrapper, 'View');
+    const only = wrapper.get(
+      '[data-testid="map-view-settings"] [data-testid="map-current-floor-only"]'
+    );
+    expect(only.text()).toBe('Hide off-floor pins and zones');
+    expect(only.attributes('aria-checked')).toBe('false');
+    await only.trigger('click');
+    expect(localStorage.getItem('map_current_floor_only')).toBe('true');
+    divIcon.mockClear();
+    vm.setFloor('Garage');
+    await nextTick();
+    expect(pins()).toHaveLength(0);
+    await only.trigger('click');
+    expect(pins()).toHaveLength(2);
     wrapper.unmount();
   });
   it('renders transit locations safely, toggles independently, and clears on map changes', async () => {

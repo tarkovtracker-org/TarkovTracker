@@ -73,7 +73,7 @@ function intervalSamples(bottom: number, top: number, config: FloorConfig): numb
   if (bottom > top) return [];
   if (bottom === top) return [bottom];
   const edges = heightEdges(bottom, top, config);
-  return edges.slice(1).flatMap((edge, i) => (edge > edges[i]! ? [(edge + edges[i]!) / 2] : []));
+  return heightIntervals(edges).map(([low, high]) => (low + high) / 2);
 }
 function heightEdges(bottom: number, top: number, config: FloorConfig): number[] {
   return [
@@ -92,40 +92,51 @@ function floorIndices(config: FloorConfig, marker: MapElevation): number[] {
   if (floors.some((names) => !names.length)) return [-1];
   return floors.flat().map((floor) => config.order.indexOf(floor));
 }
+type TaskVolume = { position: { x: number; y: number; z: number }; bottom: number; top: number };
+function taskVolume({ position, bottom = NaN, top = NaN }: MapElevation): TaskVolume | undefined {
+  if (position?.y === undefined) return;
+  const { x, y, z } = position;
+  if (!(bottom < y && y < top)) return;
+  return { position: { x, y, z }, bottom, top };
+}
 /** Only task trigger volumes get a spill allowance. Keep uncertain or multi-level ranges intact. */
 export function objectiveElevation(map: TarkovMap, zone: MapElevation): MapElevation {
-  const { position, bottom, top } = zone;
-  if (!position || bottom === undefined || top === undefined) return zone;
-  const y = position.y;
-  if (y === undefined || !(bottom < y && y < top)) return zone;
+  const volume = taskVolume(zone);
   const config = getConfig(map);
-  if (!config) return zone;
-  const center = getPositionFloor(map, { ...position, y });
-  if (!center) return zone;
-  const spill = adjacentSpill(config, position, bottom, top, center);
-  return spill <= Math.min(1, (top - bottom) * 0.3) ? { position } : zone;
+  if (!volume || !config) return zone;
+  return resolveTaskFloor(map, config, volume) ?? zone;
 }
-function adjacentSpill(
-  config: FloorConfig,
-  position: NonNullable<MapElevation['position']>,
-  bottom: number,
-  top: number,
-  center: string
-): number {
+function resolveTaskFloor(map: TarkovMap, config: FloorConfig, volume: TaskVolume) {
+  const center = getPositionFloor(map, volume.position);
+  if (!center) return;
+  return hasMinorSpill(config, volume, center) ? { position: volume.position } : undefined;
+}
+function hasMinorSpill(config: FloorConfig, volume: TaskVolume, center: string) {
+  const { position, bottom, top } = volume;
   const edges = heightEdges(bottom, top, config);
-  const levels = new Set<number>();
+  const centerIndex = config.order.indexOf(center);
+  const levels = new Set([centerIndex]);
   let spill = 0;
-  for (let i = 1; i < edges.length; i++) {
-    const low = edges[i - 1]!;
-    const high = edges[i]!;
-    if (low === high) continue;
-    const floors = floorsAtHeight(config, position, (low + high) / 2);
-    if (floors.length !== 1) return Infinity;
-    const floor = floors[0]!;
+  for (const [low, high] of heightIntervals(edges)) {
+    const floors = new Set(floorsAtHeight(config, position, (low + high) / 2));
+    if (floors.size !== 1) return false;
+    const floor = floors.values().next().value!;
     levels.add(config.order.indexOf(floor));
     if (floor !== center) spill += high - low;
   }
-  return Math.max(...levels) - Math.min(...levels) === 1 ? spill : Infinity;
+  return isSmallOverlap(levels, spill, top - bottom);
+}
+function isSmallOverlap(levels: Set<number>, spill: number, height: number) {
+  return (
+    !levels.has(-1) &&
+    Math.max(...levels) - Math.min(...levels) === 1 &&
+    spill <= Math.min(1, height * 0.3)
+  );
+}
+function heightIntervals(edges: number[]): [number, number][] {
+  return edges
+    .slice(1)
+    .flatMap((edge, i) => (edge > edges[i]! ? [[edges[i]!, edge] as [number, number]] : []));
 }
 /** Match every floor covered by the height range, including zones that span levels. */
 export function zoneFloorKey(map: TarkovMap, marker: MapElevation): string {

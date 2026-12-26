@@ -1156,6 +1156,8 @@
     },
     "layers": {
       "always_show_names": "Always show names",
+      "current_floor_only": "Hide off-floor pins and zones",
+      "current_floor_only_hint": "Follows the selected floor, including during raid tracking. Unknown floors stay visible.",
       "coop": "Co-op",
       "coop_hint": "PMC and Scav together",
       "groups": {
@@ -1169,7 +1171,7 @@
       "switches": "Switches",
       "switches_hint": "Power, alarms, valves, and buttons",
       "hidden_count": "{count} hidden",
-      "names_hint": "Otherwise names show when zoomed in, on hover, or on tap. Spawn pins and pins on other floors name themselves on hover or tap only.",
+      "names_hint": "Spawn and off-floor names still appear only on hover or tap.",
       "pmc_spawns": "PMC Spawns",
       "boss_spawns": "Boss Spawns",
       "shared": "Shared",
