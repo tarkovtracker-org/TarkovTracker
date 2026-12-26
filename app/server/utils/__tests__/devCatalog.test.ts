@@ -33,6 +33,14 @@ it('shares only the in-flight inventory between concurrent language requests', a
     VALID_GAME_MODES.flatMap((mode) => CATALOG_DATASETS.map((dataset) => [dataset, mode]))
   );
 });
+it('starts every inventory build together so they share upstream downloads', async () => {
+  let release!: (value: unknown) => void;
+  build.mockReturnValue(new Promise((resolve) => (release = resolve)));
+  const pending = devCatalog('strings', 'regular', 'en');
+  expect(build).toHaveBeenCalledTimes(VALID_GAME_MODES.length * CATALOG_DATASETS.length);
+  release({ data: { name: '@tt:current' } });
+  expect(await pending).toEqual(['@tt:current']);
+});
 it('does not retain a failed inventory', async () => {
   build.mockRejectedValueOnce(new Error('Source unavailable'));
   await expect(devCatalog('strings', 'regular', 'en')).rejects.toThrow('Source unavailable');

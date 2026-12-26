@@ -1,6 +1,6 @@
 import { useItemDistribution, type ObjectiveUpdate } from '@/composables/useItemDistribution';
 import { neededCountOf } from '@/features/neededitems/useNeededItemProgress';
-import { defaultState, type UserProgressData } from '@/stores/progressState';
+import { defaultState } from '@/stores/progressState';
 import { deepEqual } from '@/stores/tarkov/deepEqual';
 import { executeProgressMutation } from '@/stores/tarkov/progressPersistence';
 import { hasPendingCloudChanges } from '@/stores/tarkov/progressSaveStatus';
@@ -15,6 +15,7 @@ import { getGameModeSeasonNumber, type GameMode } from '@/utils/constants';
 import { getNeededItemId } from '@/utils/neededItems/filters';
 import { isRecord, sanitizeOwnedProgressData } from '@/utils/progressSanitizers';
 import { scanError, type ScanItemImages } from '@/utils/stashScan/types';
+import type { UserProgressData } from '@/types/progress';
 import type { NeededItemHideoutModule, NeededItemTaskObjective } from '@/types/tarkov';
 import type { ObservedTotals } from '@/utils/stashScan/review';
 type Need = NeededItemTaskObjective | NeededItemHideoutModule;

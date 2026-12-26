@@ -1,4 +1,4 @@
-import { defaultState, type UserProgressData, type UserState } from '@/stores/progressState';
+import { defaultState, type UserState } from '@/stores/progressState';
 import { deepEqual } from '@/stores/tarkov/deepEqual';
 import {
   parsePersistedProgressState,
@@ -9,6 +9,7 @@ import {
   safeGetItem,
   safeRemoveItem,
   safeSetItem,
+  rawModeEvidence,
   setActiveProgressRetentionGuard,
   type PersistedProgressSnapshot,
   setActiveProgressWritesBlocked,
@@ -18,13 +19,17 @@ import {
   mergePreferringSingleValues,
   toProgressEpoch,
 } from '@/stores/tarkov/progressMerge';
-import { saveSupersededProgressCopy } from '@/stores/tarkov/supersededProgress';
+import {
+  saveSupersededProgressCopy,
+  supersededCopyOwner,
+} from '@/stores/tarkov/supersededProgress';
 import {
   retainRecoveryTaskIdentitySources,
   taskAliasesForMode,
 } from '@/stores/tarkov/taskIdentityProgress';
 import { GAME_MODE_VALUES, ACTIVE_SEASON_NUMBER, type GameMode } from '@/utils/constants';
 import { logger } from '@/utils/logger';
+import { resolveSeasonStamp } from '@/utils/season';
 import { STORAGE_KEYS } from '@/utils/storageKeys';
 import {
   mergeTaskAvailabilityCandidatesWithAllowance,
@@ -33,6 +38,7 @@ import {
   type ConfirmationMap,
 } from '@/utils/taskAvailabilityConfirmation';
 import { parseUserScopedStorage } from '@/utils/userScopedStorage';
+import type { UserProgressData } from '@/types/progress';
 import type {
   TaskIdAliases,
   TaskIdAliasMapping,
@@ -54,35 +60,38 @@ const writeRecoveryCopy = (ownerId: string, raw: string): boolean => {
 };
 const isRetainable = (raw: string | null, ownerId: string | null): ownerId is string =>
   Boolean(raw && ownerId && isOwnedBy(raw, ownerId));
-const staleSeasonalData = (
-  data: Record<string, unknown> | undefined
-): { seasonNumber: number; progress: UserProgressData } | null => {
-  const seasonNumber = data?.seasonalSeasonNumber;
-  const progress = data?.seasonal;
-  if (typeof seasonNumber !== 'number') return null;
+type StoredProgress = Record<string, unknown>;
+type OtherSeasonProgress = { seasonNumber: number | null; progress: UserProgressData };
+const otherSeasonProgress = (data: StoredProgress | undefined): OtherSeasonProgress | null => {
+  const seasonNumber = resolveSeasonStamp(data?.seasonalSeasonNumber);
   if (seasonNumber === ACTIVE_SEASON_NUMBER) return null;
-  if (!hasRetainableModeProgress(progress as UserProgressData)) return null;
-  return { seasonNumber, progress: progress as UserProgressData };
+  const progress = rawModeEvidence(data, 'seasonal') as UserProgressData;
+  return hasRetainableModeProgress(progress) ? { seasonNumber, progress } : null;
 };
-const archiveStaleSeasonalData = (
-  userId: string,
-  stale: { seasonNumber: number; progress: UserProgressData }
+const archiveOtherSeasonProgress = (
+  ownerId: string | null,
+  { seasonNumber, progress }: OtherSeasonProgress
 ): boolean => {
-  const retained = saveSupersededProgressCopy(
-    userId,
-    'seasonal',
-    stale.seasonNumber,
-    stale.progress
-  );
-  if (!retained) blockAccountRecoveryRetentionForOwner(userId);
-  return retained !== null;
+  const owner = supersededCopyOwner(ownerId);
+  if (saveSupersededProgressCopy(owner, 'seasonal', seasonNumber, progress)) return true;
+  if (ownerId) blockAccountRecoveryRetentionForOwner(ownerId);
+  return false;
 };
-function preserveRawMismatchedSeason(userId: string, raw: string): boolean {
-  const wrapped = parseUserScopedStorage<Record<string, unknown>>(raw);
-  if (!wrapped || wrapped._userId !== userId) return false;
-  const stale = staleSeasonalData(wrapped.data);
-  return stale ? archiveStaleSeasonalData(userId, stale) : true;
-}
+/** Envelopes written before user scoping hold the progress itself and have no owner. */
+const readStoredProgress = (raw: string): { ownerId: string | null; data: StoredProgress } => {
+  const wrapped = parseUserScopedStorage<StoredProgress>(raw);
+  if (wrapped) return { ownerId: wrapped._userId, data: wrapped.data };
+  return { ownerId: null, data: JSON.parse(raw) as StoredProgress };
+};
+/**
+ * Keeps Seasonal progress from another or unknown season as a superseded copy before a load or
+ * write drops it. False means it could not be kept, so the stored progress must not be replaced.
+ */
+export const retainOtherSeasonProgress = (raw: string): boolean => {
+  const { ownerId, data } = readStoredProgress(raw);
+  const other = otherSeasonProgress(data);
+  return other === null || archiveOtherSeasonProgress(ownerId, other);
+};
 const validClock = (value: number | null | undefined): number =>
   typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : 0;
 const snapshotMetadataClock = (snapshot: PersistedProgressSnapshot): number =>
@@ -92,8 +101,9 @@ const snapshotModeClock = (snapshot: PersistedProgressSnapshot, mode: GameMode):
     ? 0
     : validClock(snapshot.modeTimestamps?.[mode] ?? snapshot.timestamp);
 const isCurrentSeasonalSnapshot = (snapshot: PersistedProgressSnapshot): boolean =>
-  (snapshot.seasonalSourceSeasonNumber ?? snapshot.state.seasonalSeasonNumber) ===
-  ACTIVE_SEASON_NUMBER;
+  (snapshot.seasonalSourceSeasonNumber === undefined
+    ? snapshot.state.seasonalSeasonNumber
+    : snapshot.seasonalSourceSeasonNumber) === ACTIVE_SEASON_NUMBER;
 const currentSeasonSnapshots = (
   snapshots: PersistedProgressSnapshot[]
 ): PersistedProgressSnapshot[] => snapshots.filter(isCurrentSeasonalSnapshot);
@@ -268,7 +278,7 @@ const parseOwnedRecoverySnapshot = (
 ): PersistedProgressSnapshot | null => {
   const wrapped = parseUserScopedStorage<UserState>(raw);
   if (!wrapped || wrapped._userId !== ownerId) return null;
-  if (!preserveRawMismatchedSeason(ownerId, raw)) return null;
+  if (!retainOtherSeasonProgress(raw)) return null;
   return parsePersistedProgressState(raw, ownerId);
 };
 const readRecoveryStorage = (ownerId: string): { ok: boolean; raw: string | null } => {
@@ -574,6 +584,8 @@ const retainActiveProgressBeforeChange = (
   if (isUnparseableProgressStorageValue(current)) {
     return preserveUnparseableActiveProgress(current);
   }
-  return retainParseableActiveProgress(current, next, cloudHeld);
+  return (
+    retainOtherSeasonProgress(current) && retainParseableActiveProgress(current, next, cloudHeld)
+  );
 };
 setActiveProgressRetentionGuard(retainActiveProgressBeforeChange);

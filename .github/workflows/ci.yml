@@ -183,12 +183,6 @@ jobs:
       - name: Test blank-line scanners with coverage
         if: needs.changes.outputs.tooling == 'true'
         run: pnpm run test:blank-lines
-      - name: Test workflow tooling
-        if: needs.changes.outputs.tooling == 'true'
-        env:
-          WORKFLOW_TEST_PLAN: ${{ needs.changes.outputs.plan }}
-          WORKFLOW_TEST_EVENT: ${{ github.event_name }}
-        run: pnpm run test:workflow
       - name: Lint GitHub Actions workflows
         if: needs.changes.outputs.workflows == 'true'
         # Pinned, checksum-verified actionlint (syntax, expressions, shellcheck) and zizmor
@@ -286,9 +280,11 @@ jobs:
           flags: unittests-shard-${{ matrix.shard }}
           fail_ci_if_error: false
   # Shards skip thresholds; merging their blob reports applies the vitest.config.ts thresholds.
+  # Merging the shards takes about a minute after the slowest one, so it gates main (and therefore
+  # releases) instead of every pull request and queue entry.
   coverage:
     needs: [changes, test]
-    if: needs.changes.outputs.full == 'true'
+    if: needs.changes.outputs.full == 'true' && github.event_name != 'pull_request' && github.event_name != 'merge_group'
     name: Coverage thresholds
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -385,20 +381,31 @@ jobs:
           prepare-nuxt: 'false'
       - name: Validate Supabase migrations
         run: node scripts/checks/check-supabase-ci.mjs
+  # Also runs the workflow tooling tests, which would otherwise make `Lint & Format` the slowest
+  # job. Confirmed main pushes skip them with the rest of the queue-covered checks.
   systems-drift:
+    needs: changes
     name: Systems drift check
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 10
+    env:
+      RUN_TOOLING_TESTS: ${{ needs.changes.outputs.tooling == 'true' && needs.changes.outputs.main_evidence == '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Setup Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: ./.github/actions/setup-project
         with:
-          node-version-file: .nvmrc
+          install-dependencies: ${{ env.RUN_TOOLING_TESTS }}
+          prepare-nuxt: 'false'
       - name: Systems drift check
         run: node scripts/checks/check-systems-drift.mjs
+      - name: Test workflow tooling
+        if: env.RUN_TOOLING_TESTS == 'true'
+        env:
+          WORKFLOW_TEST_PLAN: ${{ needs.changes.outputs.plan }}
+          WORKFLOW_TEST_EVENT: ${{ github.event_name }}
+        run: pnpm run test:workflow
   workers:
     needs: changes
     if: needs.changes.outputs.full == 'true' && needs.changes.outputs.main_evidence == ''

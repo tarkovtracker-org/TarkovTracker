@@ -16,9 +16,13 @@
     <div class="relative z-10 flex h-full flex-col" :class="{ 'opacity-80': isSuccessful }">
       <!-- 1) Identity + Header (Padded) -->
       <div data-testid="task-card-header" class="flex flex-col" :class="compactClasses.header">
-        <div class="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-2">
-          <TaskCardHeader :task="task" class="min-w-0 sm:flex-1" />
-          <div class="flex items-center justify-between gap-2 sm:ml-auto sm:justify-end">
+        <div
+          class="flex flex-col gap-1.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-2 sm:gap-y-1.5"
+        >
+          <TaskCardHeader :task="task" class="max-w-full" />
+          <div
+            class="flex max-w-full min-w-0 items-center justify-between gap-2 sm:ml-auto sm:justify-end"
+          >
             <TaskCardBadges
               :task="task"
               :is-pinned="isPinned"
@@ -83,7 +87,7 @@
         />
         <TaskCardStatusReason :task="task" :is-failed="isFailed" :is-invalid="isInvalid" />
         <div v-if="showNeededBy" class="text-surface-400 text-xs">
-          <span class="text-surface-500">
+          <span>
             <UIcon name="i-mdi-account-multiple-outline" class="mr-1 inline h-4 w-4" />
             {{
               t(

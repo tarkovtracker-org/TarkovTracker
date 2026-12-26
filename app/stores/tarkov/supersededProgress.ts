@@ -2,7 +2,7 @@ import { safeGetItem, safeRemoveItem, safeSetItem } from '@/stores/tarkov/localS
 import { ACTIVE_SEASON_NUMBER, GAME_MODES, type GameMode } from '@/utils/constants';
 import { logger } from '@/utils/logger';
 import { STORAGE_KEYS } from '@/utils/storageKeys';
-import type { UserProgressData } from '@/stores/progressState';
+import type { UserProgressData } from '@/types/progress';
 export type SupersededProgressCopy = {
   id: string;
   ownerId: string;
@@ -11,6 +11,11 @@ export type SupersededProgressCopy = {
   supersededAt: number;
   progress: UserProgressData;
 };
+/** Signed-out progress has no account; the reserved owner cannot match an account's UUID. */
+const GUEST_COPY_OWNER = 'guest';
+/** Owner that a session's copies are stored under and listed for. */
+export const supersededCopyOwner = (userId: string | null | undefined): string =>
+  userId || GUEST_COPY_OWNER;
 const ownerPrefix = (ownerId: string): string =>
   `${STORAGE_KEYS.progressSupersededPrefix}${ownerId}_`;
 const copyKey = (copy: SupersededProgressCopy): string => `${ownerPrefix(copy.ownerId)}${copy.id}`;
@@ -117,7 +122,7 @@ export const saveSupersededProgressCopies = (
   if (results.some((result) => result?.written)) notifyCopyChange();
   return results.filter((result) => result === null).length;
 };
-/** Superseded copies are listed only for their owning account. */
+/** Superseded copies are listed only for their owning account, or for signed-out sessions. */
 export const listSupersededProgressCopies = (ownerId: string): SupersededProgressCopy[] =>
   (storageKeys() ?? [])
     .filter((key) => key.startsWith(ownerPrefix(ownerId)))

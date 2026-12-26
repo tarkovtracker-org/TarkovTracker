@@ -45,6 +45,8 @@ output). For `test:workflow`, set `NODE_OPTIONS=--test-reporter=dot`; failures s
   in `tarkovtracker-org/TarkovTracker-API`.
 - Formatting is enforced by the hook and CI `format:check`; do not run the broad format command
   unless the hook was bypassed.
+- Fix warnings you detect in dev, build, lint or test output at the root cause; do not silence them.
+  Report, with evidence, any that are out of scope or come from a dependency.
 - Fix Fallow findings instead of suppressing them; keep new functions at cyclomatic 4 or less
   ([suppression rules](docs/workflow-automation.md#resolving-findings-instead-of-suppressing-them)).
 - Mock Supabase and network calls in unit tests. The [signed-in browser suite](docs/systems/progress-sync.md#signed-in-browser-validation) uses disposable local Supabase.

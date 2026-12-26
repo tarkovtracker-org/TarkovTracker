@@ -54,7 +54,9 @@ the objective in the current game mode. When no tasks are available, the unfilte
 also explains other unmet requirements, hidden tasks or completion.
 The trader hub's Overview, Trader tasks and Unlocks tabs keep the selected trader.
 By trader and `/traders/tasks?trader=<id>` use the shared Tasks list and group by in-game task
-section outside search. `/traders/unlocks` lists unmet trader requirements for tasks and hideout levels,
+section outside search. Loyalty Level sections collapse independently and start expanded; the choice
+is browser-local per game mode and trader (`useTraderSectionCollapse.ts`). Focused, pinned and searched
+tasks stay visible. `/traders/unlocks` lists unmet trader requirements for tasks and hideout levels,
 plus purchases unlocked by completing quests. Filter by unlock type or use `?tier=<level>`
 to show the corresponding loyalty level. Browsing Overview and Unlocks preserves the saved
 task graph selection.
@@ -104,15 +106,19 @@ No default-view selection is saved; the stored
 `taskPrimaryView` preference follows the route and is kept for compatibility. Legacy `/tasks?view=<view>` links are replaced by the matching route with the other
 params kept (`app/middleware/tasks-legacy-view.global.ts`).
 
-### In-raid position
+### Screenshot position
 
-On desktop browsers with `showDirectoryPicker`, **In-raid position** requests read-only access to
+The position updates only when the player takes a new in-game screenshot. It is not automatic or
+live tracking, so UI copy must not call it that. Its watcher status reads **Watching folder**; **Live**
+belongs to log sync.
+
+On desktop browsers with `showDirectoryPicker`, **Screenshot position** requests read-only access to
 the player's Tarkov Screenshots folder. While the page is visible, the watcher waits 500 ms after
 each scan before checking again. It waits 1,500 ms when a scan finds 1,000 or more entries. It reads
 coordinates and heading from the filename and uses the file's modified time to order captures
 created since folder access was granted. Image contents, filenames, and position stay on the
 device. The Maps document runs without [session replay](../architecture.md#environment-variables).
-The app shell keeps one watcher across tracker pages. **Follow my position** is saved in this
+The app shell keeps one watcher across tracker pages. **Center on new screenshots** is saved in this
 browser and survives reloads, pauses, and reconnects. It only pans to an active raid position and
 does not start the watcher. Switching game modes clears the marker
 without disconnecting the folder. With Live Log Sync, the current raid capture is hidden on other
@@ -127,12 +133,12 @@ Maps toolbar, and Settings → Imports.
 Players can opt into **Remember this folder in this browser** (enabled by default in the map
 control and always used by the app bar and Settings → Imports) before choosing their screenshots
 folder. TarkovTracker stores the browser's directory handle in local IndexedDB. **Reconnect** /
-**Resume position tracking** checks or requests read permission when clicked. **Stop tracking** /
+**Resume screenshot position** checks or requests read permission when clicked. **Stop watching** /
 toggling the Screenshot watcher off pauses scanning and clears `v2_raid_position_watch_enabled`
 while keeping the saved folder handle. **Forget folder** stops tracking, clears the toggle, and
 removes the saved handle.
 
-Pick the raid map manually or opt into **Auto-switch map** under **In-raid position**, the unified
+Pick the raid map manually or opt into **Auto-switch map** under **Screenshot position**, the unified
 app-bar Live Sync popover, or Settings → Imports. Live Log Sync must be connected to detect the map
 from a confirmed raid start. Choose to switch at the start or on the next in-raid screenshot, which
 also requires the Screenshots folder. Both the app bar and Settings surface readiness hints when the
@@ -148,7 +154,7 @@ capture only if the remembered folder is still authorized and the file fingerpri
 The cursor expires after 30 seconds and contains no screenshot name or coordinates.
 No logs, images, or coordinates are uploaded for this feature.
 
-In Settings → Imports → In-raid position, **Screenshot cleanup** is off by default. Leave it off
+In Settings → Imports → Screenshot position, **Screenshot cleanup** is off by default. Leave it off
 to review screenshots in Explorer. You can explicitly allow permanent deletion for the current
 tab's tracking session; the browser asks for write access separately. This does not use the Windows
 Recycle Bin. It applies only to fresh screenshots captured after opt-in and successfully plotted on
@@ -535,13 +541,27 @@ for those variants. Each variant keeps its own boss rates, locations and extract
 `mapElevation.ts` classifies points and vertical volumes using half-open height intervals and
 scoped spatial exceptions before the base layer. A volume spanning several levels uses the
 nearest supported level toward the selected floor; a selected floor within that span needs no
-arrow. Task-zone positions and vertical bounds survive mark construction and participate in
-mark hashes. Legacy two-dimensional GPS has unknown height, never a fabricated zero.
+arrow. Before grouping task zones, the map treats a small overlap with one adjacent level
+as part of the center floor when that floor covers at least 70% of the trigger height and
+the overlap is at most one meter. This keeps Factory tunnel objectives below Ground Floor.
+Unknown and ambiguous ranges keep their original coverage. Pin arrows and requirement
+icons scale with the pin and sit on its left and right shoulders. Task-zone positions and
+vertical bounds survive mark construction and participate in mark hashes. Legacy two-dimensional GPS has unknown height, never a fabricated zero.
 Extract/transit pins and task markers update floor badges on floor changes: a solid up/down arrow,
 plus the level count when it is more than one, with translated accessible descriptions. Markers
 on another floor stay visible but fade (pins also desaturate and return to full strength on hover
 or tap); their floor badge keeps full contrast. Counts describe displayed levels, not stair routes
 or guaranteed in-game access. Raw coordinates and their upstream provenance remain unchanged.
+
+Off-floor task zones use 25% of the fill and 40% of the outline opacity that the same zone
+would have on its own floor. [Zone styles](../../app/features/maps/utils/objectiveZoneOutline.ts)
+apply this reduction after hover and task highlighting.
+
+On multi-floor maps, **Map options → View → Hide off-floor pins and zones** filters
+task points, zones and location markers before rendering and stacking. The option defaults to off and is saved locally as
+`map_current_floor_only`. Unknown heights remain visible. The filter follows the selected
+floor, including changes from raid Follow when the position resolves to one floor. The
+player marker stays visible so users can return to their position.
 
 ## Extract requirement cues and details
 
@@ -608,6 +628,41 @@ and the Factory emergency exit key beside ZB-013's activation requirement. Smoke
 availability signal, not a flare the player must bring. Additional activation steps and cues are
 not invented when data is missing. Refresh both sections in the overlay; the app keeps no copy.
 
+## Overlapping map zones
+
+The map combines overlapping polygons within one task objective or one hazard type when they
+cover the same rendered floors. Each connected area gets one outline and one fill. Separate
+objectives remain selectable even when their boundaries match. Interior gaps stay clear and
+are excluded from hit testing. Point markers and the underlying artwork are unchanged.
+
+`app/features/maps/utils/mapZoneUnion.ts` uses `polygon-clipping` in game coordinates before
+projecting the rings into Leaflet. If clipping fails, the original areas remain visible.
+
+## Map detail layers
+
+Three opt-in layers show hazards, switches and locked doors from the map's own `hazards`,
+`switches` and `locks` lists in `tasks-core`. All start off, have no account sync, and get no
+Layers row on a map without usable data. `app/utils/maps/tacticalLocations.ts` validates the
+lists, and `app/features/maps/composables/useTacticalMapLayers.ts` draws them.
+
+- An outline needs at least three finite points; otherwise the hazard falls back to a pin at its
+  position. An entry without a drawable position is dropped.
+- Areas sit in their own pane below objectives, so an objective always takes the click. Areas on
+  another floor fade; pins get the usual floor badge and fade.
+- Switches show their translated upstream name ("D-2 Power Switch"). A missing translation leaves
+  the internal scene name (`switch_…`); it reads "Switch" instead. The Lab's water surface is
+  dropped by ID, since the pump button is its control.
+- Upstream links every Customs extract, and every switched Lab extract, to the same switches, so the
+  app does not claim which extract a switch opens.
+- Only `door` locks are shown. `trunk` locks (cars and safes) often carry a placeholder key.
+- Door pins name the key. The popup shows its image, a wiki-linked name when available and a
+  Tarkov.dev icon linking to the item.
+- Doors may already be unlocked in a raid; the layer is not live status.
+- A door takes the regular objective color and names the task when a visible objective the player
+  still needs (`selfNeedsObjective`) uses its key. Completed, locked and teammate-only objectives do
+  not count. When a task accepts any of several keys, the text says so.
+- Pins and hazard areas are named buttons in the tab order, and Enter or Space opens their details.
+
 ## Map markers, legend, and sizing
 
 The map links to the creator of the active artwork using the credits in
@@ -626,7 +681,9 @@ to zoom instead of scrolling the page. The nonblocking hint appears once by defa
 when zoom needs a modifier. Help lists active shortcuts; floor buttons and zoom buttons stay
 available when their gestures are disabled.
 
-`app/features/maps/utils/markerGlyphs.ts` draws 30 px pins anchored at their tips. PMC, Scav,
+`app/features/maps/utils/markerGlyphs.ts` anchors pins at their tips. Over the first two zoom
+levels above the fitted view, doors grow from about 20 to 24 px wide and other location pins
+from 24 to about 29 px. The 30 × 36 px hit area and text size stay constant. PMC, Scav,
 co-op and transit use distinct glyphs. Shared and unknown extracts share the exit glyph but
 keep their classification and colors. Names show on hover, tap, zoom or Always show names.
 Zoom and Always show names skip spawn pins (every one reads "PMC Spawn") and pins on other
@@ -664,11 +721,12 @@ the open map at once, so zoom and pan speed can be tried in place). A group chec
 while some rows are hidden; clicking it shows the hidden rows, or hides the group once all show.
 Legend explains chip colors for the current color mode and lists only objective icons present in
 the map's marks. Map options is its own card: its header button opens the panel directly under it, apart from
-the In-raid position and Help toolbar. The panel covers the map's right side, opens by default only
+the Screenshot position and Help toolbar. The panel covers the map's right side, opens by default only
 on maps at least 768 px wide, and moves the zoom controls to its left edge while open.
 
 `app/features/maps/utils/mapLayerGroups.ts` owns the Layers rows. Task rows are always
-listed; extract/location rows depend on drawable markers. Hidden rows remain listed.
+listed; extract/location/detail rows depend on drawable markers. Hidden rows remain listed.
+The opt-in Map details group is left out of the hidden count and Show all layers.
 Shared/unknown and co-op start visible when either faction's extracts starts visible.
 The shared row shows “unknown” only when the map contains unclassified markers. Local
 `mapLayerVisibility` overrides defaults across refresh, navigation and fullscreen. Changing

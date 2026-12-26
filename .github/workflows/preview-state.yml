@@ -19,11 +19,11 @@ on:
     - cron: '17 * * * *'
   workflow_run:
     workflows: [CI]
-    types: [completed]
+    types: [requested, completed]
   pull_request_target:
     types: [ready_for_review, converted_to_draft, reopened, auto_merge_enabled, closed]
 concurrency:
-  group: preview-state-${{ inputs.pull_request || format('{0}@{1}', github.event.pull_request.head.repo.full_name || github.event.workflow_run.head_repository.full_name, github.event.pull_request.head.ref || github.event.workflow_run.head_branch) }}
+  group: preview-state-${{ github.event.action == 'requested' && github.event.workflow_run.id || 'refresh' }}-${{ inputs.pull_request || format('{0}@{1}', github.event.pull_request.head.repo.full_name || github.event.workflow_run.head_repository.full_name, github.event.pull_request.head.ref || github.event.workflow_run.head_branch) }}
   cancel-in-progress: false
 permissions: {}
 env:
@@ -35,6 +35,8 @@ jobs:
   state:
     name: Refresh preview state
     if: >-
+      (github.event.action != 'requested' || (github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.head_repository.full_name == github.repository)) &&
       (github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main') &&
       (github.event_name != 'workflow_run' ||
       github.event.workflow_run.event == 'pull_request' ||
@@ -59,6 +61,7 @@ jobs:
         with:
           node-version-file: .nvmrc
       - name: Refresh Preview Result
+        if: github.event.action != 'requested'
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
@@ -77,3 +80,20 @@ jobs:
               await publishControllerFailure({ github, context, core });
               throw error;
             }
+      - name: Observe PR test merge
+        id: merge
+        if: github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request'
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const { mergeRecordName } = await import(`${process.env.GITHUB_WORKSPACE}/scripts/preview/merge-record.mjs`);
+            const name = await mergeRecordName(github, context);
+            if (name) core.setOutput('name', name);
+      - name: Retain trusted merge record
+        if: steps.merge.outputs.name
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.merge.outputs.name }}
+          # Only the run-owned name is used. Archive the trusted recorder for audit.
+          path: scripts/preview/merge-record.mjs
+          retention-days: 7
