@@ -2,7 +2,7 @@
   <section
     v-if="showPrompt"
     data-testid="setup-dashboard-prompt"
-    class="border-primary-500/40 mb-3 flex flex-col gap-x-4 gap-y-1 rounded-md border px-3 py-2 sm:flex-row sm:items-center sm:justify-between sm:px-4"
+    class="border-primary-500/40 bg-primary-500/10 mb-3 flex flex-col gap-x-4 gap-y-1 rounded-md border px-3 py-2 sm:flex-row sm:items-center sm:justify-between sm:px-4"
   >
     <div class="min-w-0">
       <div class="flex flex-wrap items-center gap-2">
