@@ -48,20 +48,29 @@ const TASK_TYPE_RULES: readonly TaskTypeRule[] = [
   },
 ];
 /** Edition exclusions and prestige-specific tasks apply whatever types are selected. */
-const isTaskInAccountScope = (task: Task, options: TaskTypeFilterOptions): boolean =>
-  !options.excludedTaskIds.has(task.id) &&
-  (!options.prestigeTaskMap.has(task.id) ||
-    options.prestigeTaskMap.get(task.id) === options.userPrestigeLevel);
+export const isTaskInAccountScope = (
+  taskId: string,
+  options: Pick<TaskTypeFilterOptions, 'excludedTaskIds' | 'prestigeTaskMap' | 'userPrestigeLevel'>
+): boolean =>
+  !options.excludedTaskIds.has(taskId) &&
+  (!options.prestigeTaskMap.has(taskId) ||
+    options.prestigeTaskMap.get(taskId) === options.userPrestigeLevel);
 /** Types are additive; an empty selection shows every type. */
 const matchesSelectedTypes = (task: Task, selectedRules: readonly TaskTypeRule[]): boolean =>
   selectedRules.length === 0 || selectedRules.some((rule) => rule.includes(task));
+export function filterTasksByDisplaySettings(
+  taskList: Task[],
+  options: Pick<TaskTypeFilterOptions, TaskTypeSetting>
+): Task[] {
+  const selectedRules = TASK_TYPE_RULES.filter((rule) => options[rule.setting]);
+  return taskList.filter((task) => matchesSelectedTypes(task, selectedRules));
+}
 export function filterTasksByTypeSettings(
   taskList: Task[],
   options: TaskTypeFilterOptions
 ): Task[] {
-  const selectedRules = TASK_TYPE_RULES.filter((rule) => options[rule.setting]);
-  return taskList.filter(
-    (task) => isTaskInAccountScope(task, options) && matchesSelectedTypes(task, selectedRules)
+  return filterTasksByDisplaySettings(taskList, options).filter((task) =>
+    isTaskInAccountScope(task.id, options)
   );
 }
 export function buildTaskTypeFilterOptions(

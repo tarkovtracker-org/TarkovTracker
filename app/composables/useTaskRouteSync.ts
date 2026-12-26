@@ -37,6 +37,7 @@ const resolveMapIdFromRoute = (
   return mergedMapMatch?.id ?? firstMapId;
 };
 type TaskRouteParams = {
+  recommendation: string;
   status: string;
   map: string;
   trader: string;
@@ -44,11 +45,26 @@ type TaskRouteParams = {
   sortDir: string;
 };
 const TASK_ROUTE_CONFIGS: FilterParamConfigs<TaskRouteParams> = {
+  recommendation: { default: '', validate: (value) => value === 'solo' || value === 'squad' },
   status: { default: 'available', validate: isValidSecondaryView },
   map: { default: 'all', validate: () => true },
   trader: { default: 'all', validate: () => true },
   sort: { default: 'impact', validate: isValidSortMode },
   sortDir: { default: 'desc', validate: isValidSortDirection },
+};
+const isRecommendationMap = (maps: TarkovMap[], id: string) => {
+  if (!id || id === 'all') return false;
+  // Until the catalog arrives, keep route filters out of the saved preferences.
+  return maps.length === 0 || maps.some((map) => getMergedMapIds(map).includes(id));
+};
+const syncRecommendation = (store: PreferencesStore, value: string) => {
+  if (value !== 'solo' && value !== 'squad') {
+    store.mapRecommendation = null;
+    return;
+  }
+  if (store.mapRecommendation?.mode !== value) {
+    store.mapRecommendation = { mode: value, sharedOnly: false, status: 'available' };
+  }
 };
 const isTraderView = (view: string) => view === 'traders' || view === 'graph';
 const setIfChanged = <T extends string>(
@@ -137,10 +153,14 @@ export function useTaskRouteSync({
   } = storeToRefs(preferencesStore);
   const routeView = computed(() => resolveTaskRouteView(route.path));
   const routeMap = computed(() => getQueryString(route.query.map));
+  onScopeDispose(() => {
+    preferencesStore.mapRecommendation = null;
+  });
   watch(
     // A late preference restore must not override the view selected by the URL.
     [routeView, getTaskPrimaryView, routeMap],
     ([view, , mapParam]) => {
+      if (view !== 'maps' || !mapParam) preferencesStore.mapRecommendation = null;
       // A screenshot can change the map while a filter write is already queued.
       // Apply the explicit map even if the generic route sync is waiting on that write.
       if (view === 'maps' && mapParam) {
@@ -163,6 +183,8 @@ export function useTaskRouteSync({
     extraRouteSources: [routeView],
     onRouteToStore: (values) => {
       const primaryView = resolvePrimaryViewFromRoute(routeView.value);
+      const isMapLink = primaryView === 'maps' && isRecommendationMap(maps.value, values.map);
+      syncRecommendation(preferencesStore, isMapLink ? values.recommendation : '');
       syncViewsFromRoute(preferencesStore, primaryView, values.status);
       syncMapFromRoute(preferencesStore, maps.value, primaryView, values.map);
       const trader =
@@ -170,11 +192,12 @@ export function useTaskRouteSync({
           ? getTaskTraderView.value
           : values.trader;
       syncTraderFromRoute(preferencesStore, traders.value, primaryView, trader);
-      syncSortFromRoute(preferencesStore, values);
+      if (!preferencesStore.mapRecommendation) syncSortFromRoute(preferencesStore, values);
     },
     onStoreToRoute: () => {
       const primaryView = getTaskPrimaryView.value;
       return {
+        recommendation: preferencesStore.mapRecommendation?.mode,
         status: getTaskSecondaryViewForPrimaryView(primaryView, getTaskSecondaryView.value),
         map: pendingRouteParam(
           primaryView === 'maps',
@@ -193,6 +216,7 @@ export function useTaskRouteSync({
       };
     },
     watchSources: [
+      () => preferencesStore.mapRecommendation?.mode,
       getTaskPrimaryView,
       getTaskSecondaryView,
       getTaskMapView,

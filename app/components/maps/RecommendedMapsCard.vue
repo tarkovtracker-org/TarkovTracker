@@ -105,7 +105,9 @@
     showModeSwitch.value ? selectedMode.value : props.mode
   );
   const hasItems = computed(() => items.value.length > 0);
-  const isVisible = computed(() => props.variant === 'team' || hasAnyItems.value);
+  const isVisible = computed(() =>
+    props.variant === 'team' ? hasVisibleTeammates.value : hasAnyItems.value
+  );
   const emptyMessage = computed(() =>
     activeMode.value === 'solo'
       ? t('recommended_maps.empty_solo')

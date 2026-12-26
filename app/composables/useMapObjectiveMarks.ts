@@ -1,4 +1,5 @@
 import { storeToRefs } from 'pinia';
+import { useTaskAccountScope } from '@/composables/useTaskAccountScope';
 import { getObjectiveGlyphKind } from '@/features/maps/utils/objectiveGlyphs';
 import { useMetadataStore } from '@/stores/useMetadata';
 import { usePreferencesStore } from '@/stores/usePreferences';
@@ -282,6 +283,7 @@ export function useMapObjectiveMarks({
   mapTaskColors: ComputedRef<ReadonlyMap<string, string>>;
 } {
   const metadataStore = useMetadataStore();
+  const { isTeamMap, matchesMember } = useTaskAccountScope();
   const preferencesStore = usePreferencesStore();
   const progressStore = useProgressStore();
   const tarkovStore = useTarkovStore();
@@ -301,13 +303,18 @@ export function useMapObjectiveMarks({
     if (!mapId.value) return [];
     const selectedMapId = mapId.value;
     const entries: MapObjectiveEntry[] = [];
-    const includeTeammates = !preferencesStore.mapTeamAllHidden;
+    const includeTeammates =
+      !preferencesStore.mapTeamAllHidden && preferencesStore.mapRecommendation?.mode !== 'solo';
     const teammateIds = includeTeammates
       ? Object.keys(progressStore.visibleTeamStores).filter((id) => id !== 'self')
       : [];
     const pinnedTaskIds = new Set(preferencesStore.getPinnedTaskIds);
     tasks.value.forEach((task) => {
       if (!task.objectives) return;
+      const includeSelf = !isTeamMap.value || matchesMember(task, 'self');
+      const eligibleTeammates = isTeamMap.value
+        ? teammateIds.filter((id) => matchesMember(task, id))
+        : teammateIds;
       const objectiveMaps = metadataStore.objectiveMaps?.[task.id] ?? [];
       const objectiveGps = metadataStore.objectiveGPS?.[task.id] ?? [];
       task.objectives.forEach((obj) => {
@@ -315,10 +322,11 @@ export function useMapObjectiveMarks({
         const users = getObjectiveUsers({
           taskId: task.id,
           objectiveId: obj.id,
-          teammateIds,
+          teammateIds: eligibleTeammates,
           ...selfState,
-          shouldShowCompletedObjectives: shouldShowCompletedObjectives.value,
-          shouldShowLockedObjectives: showLockedObjectives.value,
+          selfNeedsObjective: includeSelf && selfState.selfNeedsObjective,
+          shouldShowCompletedObjectives: includeSelf && shouldShowCompletedObjectives.value,
+          shouldShowLockedObjectives: includeSelf && showLockedObjectives.value,
           unlockedTasks: unlockedTasks.value,
           objectiveCompletions: objectiveCompletions.value,
           tasksCompletions: tasksCompletions.value,
@@ -338,7 +346,7 @@ export function useMapObjectiveMarks({
           objectiveId: obj.id,
           visibility: {
             category: mapObjectiveCategory(pinned, users),
-            selfNeedsObjective: selfState.selfNeedsObjective,
+            selfNeedsObjective: includeSelf && selfState.selfNeedsObjective,
           },
           mark: hasLocation
             ? { id: obj.id, type: obj.type, zones, possibleLocations, users, pinned }

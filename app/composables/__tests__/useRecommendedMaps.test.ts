@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { ref } from 'vue';
+import { reactive, ref } from 'vue';
 import { useRecommendedMaps } from '@/composables/useRecommendedMaps';
 import type { TarkovMap, Task } from '@/types/tarkov';
 const mockStores = vi.hoisted(() => ({
@@ -13,6 +13,7 @@ const mockStores = vi.hoisted(() => ({
     getExcludedTaskIdsForEdition: (_edition?: number) => new Set<string>(),
   },
   preferencesStore: {
+    mapTeamAllHidden: false,
     getHiddenTaskIds: [] as string[],
     getMapHiddenTaskIds: [] as string[],
     getPinnedTaskIds: [] as string[],
@@ -44,7 +45,7 @@ vi.mock('@/stores/useMetadata', () => ({
   useMetadataStore: () => mockStores.metadataStore,
 }));
 vi.mock('@/stores/usePreferences', () => ({
-  usePreferencesStore: () => mockStores.preferencesStore,
+  usePreferencesStore: () => reactive(mockStores.preferencesStore),
 }));
 vi.mock('@/stores/useProgress', () => ({
   useProgressStore: () => mockStores.progressStore,
@@ -83,6 +84,7 @@ describe('useRecommendedMaps', () => {
     mockStores.metadataStore.sortedTraders = [];
     mockStores.metadataStore.prestigeTaskMap = new Map<string, number>();
     mockStores.metadataStore.getExcludedTaskIdsForEdition = () => new Set<string>();
+    mockStores.preferencesStore.mapTeamAllHidden = false;
     mockStores.preferencesStore.getHiddenTaskIds = [];
     mockStores.preferencesStore.getMapHiddenTaskIds = [];
     mockStores.preferencesStore.getPinnedTaskIds = [];
@@ -105,10 +107,54 @@ describe('useRecommendedMaps', () => {
     mockStores.tarkovStore.isTaskComplete = () => false;
     mockStores.tarkovStore.isTaskObjectiveComplete = () => false;
   });
-  it('excludes tasks hidden via either hiddenTaskIds or mapHiddenTaskIds', () => {
-    mockStores.preferencesStore.getMapHiddenTaskIds = ['t-customs'];
-    const { items } = useRecommendedMaps('solo');
+  it('excludes both list-hidden and map-hidden tasks for every member until unhidden', () => {
+    mockStores.progressStore.visibleTeamStores = { self: {}, mate: {} };
+    mockStores.progressStore.unlockedTasks = {
+      't-customs': { self: true, mate: true },
+      't-woods': { self: true, mate: true },
+    };
+    const preferences = reactive(mockStores.preferencesStore);
+    preferences.getMapHiddenTaskIds = ['t-customs'];
+    preferences.getHiddenTaskIds = ['t-woods'];
+    const mode = ref<'solo' | 'squad'>('solo');
+    const { items, hasAnyItems } = useRecommendedMaps(mode);
+    expect(items.value).toEqual([]);
+    mode.value = 'squad';
+    expect(items.value).toEqual([]);
+    expect(hasAnyItems.value).toBe(false);
+    preferences.getHiddenTaskIds = [];
     expect(items.value.map((item) => item.mapId)).toEqual(['woods']);
+    expect(items.value[0]?.breakdown).toMatchObject({
+      activeMemberCount: 2,
+      sharedTaskCount: 1,
+      totalScore: 66,
+    });
+    preferences.getMapHiddenTaskIds = ['t-customs', 't-woods'];
+    expect(items.value).toEqual([]);
+    expect(hasAnyItems.value).toBe(false);
+  });
+  it('removes teammate maps and shared bonuses when team map objectives are hidden', () => {
+    mockStores.progressStore.visibleTeamStores = { self: {}, mate: {} };
+    mockStores.progressStore.unlockedTasks = {
+      't-customs': { self: true, mate: true },
+      't-woods': { mate: true },
+    };
+    const preferences = reactive(mockStores.preferencesStore);
+    const { items, hasVisibleTeammates, visibleMemberCount } = useRecommendedMaps('squad');
+    expect(items.value.map((item) => item.mapId)).toEqual(['customs', 'woods']);
+    preferences.mapTeamAllHidden = true;
+    expect(hasVisibleTeammates.value).toBe(false);
+    expect(visibleMemberCount.value).toBe(1);
+    expect(items.value.map((item) => item.mapId)).toEqual(['customs']);
+    expect(items.value[0]?.breakdown).toMatchObject({
+      activeMemberCount: 1,
+      sharedTaskCount: 0,
+      totalScore: 10,
+    });
+    preferences.mapTeamAllHidden = false;
+    expect(hasVisibleTeammates.value).toBe(true);
+    expect(items.value[0]?.breakdown.totalScore).toBe(66);
+    expect(items.value).toHaveLength(2);
   });
   it('uses merged mapsWithSvg entries so Factory day and night combine into one slot', () => {
     mockStores.metadataStore.maps = [

@@ -1,6 +1,6 @@
 import { mountSuspended } from '@nuxt/test-utils/runtime';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { ref, toValue, type MaybeRefOrGetter } from 'vue';
+import { ref, toValue, type MaybeRefOrGetter, type Ref } from 'vue';
 import type { MapRecommendationMode, RecommendedMapItem } from '@/utils/mapRecommender';
 const { useRecommendedMapsMock } = vi.hoisted(() => ({
   useRecommendedMapsMock: vi.fn(),
@@ -81,7 +81,7 @@ const mountCard = async (
   mockState: {
     soloItems?: RecommendedMapItem[];
     squadItems?: RecommendedMapItem[];
-    hasVisibleTeammates?: boolean;
+    hasVisibleTeammates?: boolean | Ref<boolean>;
     filtersActive?: boolean;
   } = {}
 ) => {
@@ -109,7 +109,7 @@ const mountCard = async (
         NuxtLink: {
           props: ['to'],
           template:
-            "<a :href=\"typeof to === 'string' ? to : to.path\" :data-map=\"typeof to === 'string' ? '' : to?.query?.map\"><slot /></a>",
+            '<a :href="typeof to === \'string\' ? to : to.path" :data-map="to?.query?.map" :data-scope="to?.query?.recommendation"><slot /></a>',
         },
         AppTooltip: {
           props: ['text'],
@@ -144,6 +144,7 @@ describe('RecommendedMapsCard', () => {
     const customsLink = wrapper.find('[data-testid="recommended-map-customs"]');
     expect(customsLink.attributes('href')).toBe('/tasks/maps');
     expect(customsLink.attributes('data-map')).toBe('customs');
+    expect(customsLink.attributes('data-scope')).toBe('solo');
     expect(wrapper.text()).toContain('Customs');
     expect(wrapper.text()).toContain('3 tasks · 4 objectives');
     expect(wrapper.text()).toContain('Pinned');
@@ -162,6 +163,7 @@ describe('RecommendedMapsCard', () => {
     );
   });
   it('allows switching between solo and squad on dashboard when teammates are visible', async () => {
+    const hasVisibleTeammates = ref(true);
     const squadItem = createItem({
       mapId: 'interchange',
       mapName: 'Interchange',
@@ -182,23 +184,31 @@ describe('RecommendedMapsCard', () => {
         activeMemberCount: 2,
         sharedTaskCount: 2,
       },
-      highlights: ['squad-overlap'],
+      highlights: [],
     });
     const wrapper = await mountCard(
       { variant: 'dashboard', mode: 'solo' },
       {
         soloItems: [createItem({ mapId: 'customs', mapName: 'Customs' })],
         squadItems: [squadItem],
-        hasVisibleTeammates: true,
+        hasVisibleTeammates,
       }
     );
     expect(wrapper.find('[data-testid="recommended-maps-mode-toggle"]').exists()).toBe(true);
     expect(wrapper.find('[data-testid="recommended-map-customs"]').exists()).toBe(true);
     await wrapper.find('[data-testid="recommended-maps-mode-squad"]').trigger('click');
-    expect(wrapper.find('[data-testid="recommended-map-interchange"]').exists()).toBe(true);
+    expect(
+      wrapper.get('[data-testid="recommended-map-interchange"]').attributes('data-scope')
+    ).toBe('squad');
     expect(wrapper.find('[data-testid="recommended-map-squad-summary"]').text()).toContain(
       '2 players · 2 shared'
     );
+    expect(wrapper.text().match(/2 shared/g)).toHaveLength(1);
+    hasVisibleTeammates.value = false;
+    await nextTick();
+    expect(wrapper.find('[data-testid="recommended-maps-mode-toggle"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="recommended-map-customs"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="recommended-map-interchange"]').exists()).toBe(false);
   });
   it('keeps the dashboard card and mode switch visible when solo is empty but squad has results', async () => {
     const squadItem = createItem({ mapId: 'woods', mapName: 'Woods', mode: 'squad' });
@@ -213,6 +223,17 @@ describe('RecommendedMapsCard', () => {
     );
     await wrapper.find('[data-testid="recommended-maps-mode-squad"]').trigger('click');
     expect(wrapper.find('[data-testid="recommended-map-woods"]').exists()).toBe(true);
+  });
+  it('hides the team card when only the local player remains visible', async () => {
+    const hasVisibleTeammates = ref(true);
+    const wrapper = await mountCard(
+      { variant: 'team', mode: 'squad' },
+      { squadItems: [createItem({ mode: 'squad' })], hasVisibleTeammates }
+    );
+    expect(wrapper.find('[data-testid="recommended-maps-card"]').exists()).toBe(true);
+    hasVisibleTeammates.value = false;
+    await nextTick();
+    expect(wrapper.find('[data-testid="recommended-maps-card"]').exists()).toBe(false);
   });
   it('renders squad empty state on the team page when no visible teammate has map objectives', async () => {
     const wrapper = await mountCard(

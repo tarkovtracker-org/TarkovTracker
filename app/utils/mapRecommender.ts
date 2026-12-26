@@ -1,9 +1,9 @@
 import { normalizeTaskObjectives } from '@/utils/taskNormalization';
+import { isMapObjectiveType } from '@/utils/tasks/objectiveTypes';
 import { matchesTaskFaction } from '@/utils/traderTaskCounts';
 import type { Task, TaskObjective } from '@/types/tarkov';
 export type MapRecommendationMode = 'solo' | 'squad';
-export type MapHighlightKey =
-  'trader-unlock' | 'pinned' | 'squad-overlap' | 'lightkeeper' | 'kappa';
+export type MapHighlightKey = 'trader-unlock' | 'pinned' | 'lightkeeper' | 'kappa';
 export interface RecommenderMap {
   id: string;
   name: string;
@@ -63,19 +63,6 @@ export const MAP_RECOMMENDER_WEIGHTS = Object.freeze({
   squadMultiplierStep: 0.2,
 });
 const DEFAULT_RECOMMENDATION_LIMIT = 3;
-const MAP_BOUND_OBJECTIVE_TYPES: ReadonlySet<string> = new Set([
-  'mark',
-  'zone',
-  'extract',
-  'visit',
-  'findItem',
-  'findQuestItem',
-  'plantItem',
-  'plantQuestItem',
-  'shoot',
-  'useItem',
-  'place',
-]);
 interface TaskMapContribution {
   task: Task;
   objectiveCount: number;
@@ -92,13 +79,11 @@ const getNormalizedObjectives = (task: Task): TaskObjective[] =>
   Array.isArray(task.objectives)
     ? task.objectives
     : normalizeTaskObjectives<TaskObjective>(task.objectives);
-const isMapBoundObjectiveType = (type: string | null | undefined): boolean =>
-  typeof type === 'string' && MAP_BOUND_OBJECTIVE_TYPES.has(type);
 const isObjectiveOnMapSet = (
   objective: TaskObjective | null | undefined,
   mapIdSet: ReadonlySet<string>
 ): boolean => {
-  if (!objective || !isMapBoundObjectiveType(objective.type)) return false;
+  if (!objective || !isMapObjectiveType(objective.type)) return false;
   return Array.isArray(objective.maps) && objective.maps.some((map) => mapIdSet.has(map.id));
 };
 const countIncompleteMapObjectives = (
@@ -239,14 +224,10 @@ const computeSquadTotals = (
   const totalScore = Math.round((baseScore + synergyBonus) * squadMultiplier);
   return { overlapBonus, coverageBonus, synergyBonus, squadMultiplier, totalScore };
 };
-const buildHighlights = (
-  breakdown: MapScoreBreakdown,
-  mode: MapRecommendationMode
-): MapHighlightKey[] => {
+const buildHighlights = (breakdown: MapScoreBreakdown): MapHighlightKey[] => {
   const candidates: Array<[MapHighlightKey, boolean]> = [
     ['trader-unlock', breakdown.traderUnlockCount > 0],
     ['pinned', breakdown.pinnedCount > 0],
-    ['squad-overlap', mode === 'squad' && breakdown.sharedTaskCount > 0],
     ['lightkeeper', breakdown.lightkeeperCount > 0],
     ['kappa', breakdown.kappaCount > 0],
   ];
@@ -282,7 +263,7 @@ const buildMapRecommendation = (
     normalizedName: map.normalizedName,
     mode,
     breakdown,
-    highlights: buildHighlights(breakdown, mode),
+    highlights: buildHighlights(breakdown),
   };
 };
 const compareMapIdentity = (left: RecommendedMapItem, right: RecommendedMapItem): number =>

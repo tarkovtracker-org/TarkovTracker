@@ -1,6 +1,6 @@
 <template>
   <NuxtLink
-    :to="{ path: '/tasks/maps', query: { map: item.mapId } }"
+    :to="{ path: '/tasks/maps', query: { map: item.mapId, recommendation: item.mode } }"
     class="border-line-subtle bg-surface-800/40 hover:border-primary-500/40 hover:bg-surface-800/80 focus-visible:ring-primary-400 flex h-full flex-col gap-2 rounded-lg border p-3 transition-colors focus-visible:ring-2 focus-visible:outline-none"
     :data-testid="`recommended-map-${item.mapId}`"
   >
@@ -58,18 +58,16 @@
   const HIGHLIGHT_ICONS: Record<MapHighlightKey, string> = {
     'trader-unlock': 'i-mdi-lock-open-variant',
     pinned: 'i-mdi-pin',
-    'squad-overlap': 'i-mdi-account-group',
     lightkeeper: 'i-mdi-lighthouse',
     kappa: 'i-mdi-trophy',
   };
   const HIGHLIGHT_TONES: Record<MapHighlightKey, string> = {
     'trader-unlock': 'bg-primary-500/15 text-primary-300 light:text-primary-800',
     pinned: 'bg-warning-500/15 text-warning-300 light:text-warning-800',
-    'squad-overlap': 'bg-success-500/15 text-success-300 light:text-success-700',
     lightkeeper: 'bg-lightkeeper/15 text-lightkeeper-400 light:text-lightkeeper-700',
     kappa: 'bg-kappa/15 text-kappa-400 light:text-kappa-700',
   };
-  const STATIC_BADGE_KEYS: Record<Exclude<MapHighlightKey, 'squad-overlap'>, string> = {
+  const BADGE_KEYS: Record<MapHighlightKey, string> = {
     'trader-unlock': 'recommended_maps.badge_trader_unlock',
     pinned: 'recommended_maps.badge_pinned',
     lightkeeper: 'recommended_maps.badge_lightkeeper',
@@ -89,16 +87,12 @@
     const shared = t('recommended_maps.shared_tasks', sharedTaskCount);
     return `${members} · ${shared}`;
   });
-  const highlightLabel = (key: MapHighlightKey) =>
-    key === 'squad-overlap'
-      ? t('recommended_maps.shared_tasks', props.item.breakdown.sharedTaskCount)
-      : t(STATIC_BADGE_KEYS[key]);
   const badges = computed(() =>
     props.item.highlights.slice(0, 3).map((key) => ({
       key,
       icon: HIGHLIGHT_ICONS[key],
       tone: HIGHLIGHT_TONES[key],
-      label: highlightLabel(key),
+      label: t(BADGE_KEYS[key]),
     }))
   );
   const soloBonusFactors = computed(() => {

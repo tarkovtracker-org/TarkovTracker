@@ -202,7 +202,7 @@ describe('recommendBestMaps', () => {
       activeMemberCount: 1,
     });
   });
-  it('rewards shared overlapping quests in squad mode and highlights squad-overlap', () => {
+  it('rewards shared quests in squad mode without repeating the summary as a badge', () => {
     const tasks = [
       createTask('shared-1', [createObjective('co1', ['customs'])]),
       createTask('shared-2', [createObjective('co2', ['customs'])]),
@@ -227,7 +227,7 @@ describe('recommendBestMaps', () => {
       activeMemberCount: 2,
       sharedTaskCount: 2,
     });
-    expect(results[0]?.highlights).toContain('squad-overlap');
+    expect(results[0]?.highlights).toEqual([]);
     expect(results[1]?.breakdown.totalScore).toBe(72);
   });
   it('breaks ties deterministically regardless of input map order', () => {
