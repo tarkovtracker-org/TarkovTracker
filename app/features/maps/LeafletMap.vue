@@ -116,7 +116,7 @@
               v-model:input-preferences="mapInput"
               class="min-h-0 flex-1"
               :groups="layerGroups"
-              :landmarks="hasLandmarks ? showLandmarks : null"
+              :landmarks="landmarkVisibility"
               :boss-spawns="props.map.bossSpawns"
               :color-mode="preferencesStore.getMapObjectiveColorMode"
               :category-colors="categoryColors"
@@ -645,6 +645,7 @@
     selectedFloor,
     showLandmarks
   );
+  const landmarkVisibility = computed(() => (hasLandmarks.value ? showLandmarks.value : null));
   const bossPins = computed(() =>
     showBossSpawns.value && hasRenderConfig.value ? getBossPins(props.map) : []
   );

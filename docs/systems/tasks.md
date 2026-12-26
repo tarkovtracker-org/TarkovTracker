@@ -499,7 +499,7 @@ entries at the current zoom. The source is the interactive maps' `labels` in
 [tarkov.dev maps.json](https://github.com/the-hideout/tarkov-dev/blob/1ad8184dd784a878235ce7be2445e0b1e0c49934/src/data/maps.json)
 ([MIT notice](../../public/licenses/tarkov-dev.txt)). To refresh, review the upstream license and
 revision, update the pin in `scripts/import-map-landmarks.mjs` and this link, then run
-`node scripts/import-map-landmarks.mjs`. Review the generated `app/data/mapLandmarks.json` against
+`pnpm run maps:import-landmarks`. Review the generated `app/data/mapLandmarks.json` against
 the artwork keys and floor extents below. Positions are game [x, z], with optional bottom/top
 heights. Check any new position dimensions before accepting an update.
 
