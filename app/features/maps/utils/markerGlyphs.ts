@@ -123,7 +123,17 @@ export function createMapPinElement(
   head.className = PIN_HEAD_CLASS;
   const body = document.createElement('span');
   body.className = PIN_BODY_CLASS;
-  head.append(body, createMapIconSvg(MAP_MARKER_GLYPH_PATHS[kind], PIN_GLYPH_CLASS));
+  // Scale only the artwork around its tip. The outer head remains a 30 × 36 px hit target.
+  const artwork = document.createElement('span');
+  artwork.className =
+    'absolute inset-0 origin-bottom transition-transform duration-150 motion-reduce:transition-none';
+  const scale = kind === 'lock' ? 'var(--map-lock-scale, 0.65)' : 'var(--map-pin-scale, 0.8)';
+  artwork.style.scale = scale;
+  shadow.style.scale = scale;
+  const glyph = createMapIconSvg(MAP_MARKER_GLYPH_PATHS[kind], PIN_GLYPH_CLASS);
+  if (kind === 'lock') glyph.classList.add('scale-115');
+  artwork.append(body, glyph);
+  head.append(artwork);
   const side = document.createElement('span');
   side.className = PIN_SIDE_CLASS;
   const text = document.createElement('span');

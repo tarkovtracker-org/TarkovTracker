@@ -831,6 +831,32 @@ describe('LeafletMap controls', () => {
     expect(popup.update).toHaveBeenCalled();
     wrapper.unmount();
   });
+  it('scales location pins relative to the fitted map and keeps doors smaller', async () => {
+    mockMapInstance.on.mockClear();
+    mapState.objectiveLayer = createLayerGroup();
+    mapState.extractLayer = createLayerGroup();
+    mapState.spawnLayer = createLayerGroup();
+    mapState.fitZoom = mockMapInstance.zoom;
+    const wrapper = await mountMap();
+    const viewport = wrapper.get('[data-testid="map-viewport"]').element as HTMLElement;
+    const sizes = () =>
+      ['--map-pin-scale', '--map-lock-scale'].map((name) =>
+        Number(viewport.style.getPropertyValue(name))
+      );
+    const zoom = mockMapInstance.on.mock.calls.find(
+      ([event]) => event === 'zoomend'
+    )![1] as () => void;
+    expect(sizes()).toEqual([0.8, 0.65]);
+    mockMapInstance.zoom += 1;
+    zoom();
+    await nextTick();
+    expect(sizes()).toEqual([0.875, 0.725]);
+    mockMapInstance.zoom += 3;
+    zoom();
+    await nextTick();
+    expect(sizes()).toEqual([0.95, 0.8]);
+    wrapper.unmount();
+  });
   it('shows pin names on tap, past the whole-map zoom, or with the always-names switch', async () => {
     const layer = () => ({ clearLayers: vi.fn(), addLayer: vi.fn() });
     const pinClicks: Array<() => void> = [];

@@ -140,6 +140,7 @@
       <div
         class="relative"
         :class="{ 'min-h-0 flex-1': props.fill, 'map-names-visible': showAllNames }"
+        :style="pinScaleStyle"
         data-testid="map-viewport"
       >
         <div
@@ -834,6 +835,12 @@
   // for them; hover and tap show a single name at any zoom.
   const NAMES_ZOOM_DELTA = 1;
   const fitZoom = ref<number | null>(null);
+  // Grow pins over the first two zoom levels relative to each map's fitted view.
+  const pinScaleStyle = computed(() => {
+    const delta = currentMapZoom.value - (fitZoom.value ?? currentMapZoom.value);
+    const growth = Math.min(2, Math.max(0, delta)) * 7.5;
+    return { '--map-pin-scale': (80 + growth) / 100, '--map-lock-scale': (65 + growth) / 100 };
+  });
   const alwaysShowNames = useStorage<boolean>('map_always_show_names', false);
   const showAllNames = computed(
     () =>
