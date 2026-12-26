@@ -1851,6 +1851,26 @@ describe('tasks page', () => {
       ...essential.map((entry) => entry.id),
     ]);
   });
+  it('loads every trader task when the focused task is outside the selected trader list', async () => {
+    const listed = Array.from({ length: 9 }, (_, index) =>
+      createDefaultTask({ id: `ll1-${index + 1}`, traderTaskGroup: 1 })
+    );
+    visibleTasksRef.value = listed;
+    focusedTaskRef.value = createDefaultTask({ id: 'map-focus', traderTaskGroup: 1 });
+    preferencesStoreMock.getTaskPrimaryView = 'traders';
+    preferencesStoreMock.getTaskTraderView = 'prapor';
+    await mountPage();
+    latestLoadMoreTasks?.();
+    await nextTick();
+    latestLoadMoreTasks?.();
+    await nextTick();
+    expect(
+      wrapper
+        .findAll('[data-testid="task-card"]')
+        .map((item: { text: () => string }) => item.text())
+    ).toEqual(['map-focus', ...listed.map((entry) => entry.id)]);
+    expect(latestInfiniteScrollEnabled?.value).toBe(false);
+  });
   it('shows matches from collapsed loyalty tiers during search and restores collapse when cleared', async () => {
     const ll3Task = createDefaultTask({
       id: 'task-ll3-match',

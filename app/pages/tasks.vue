@@ -1164,17 +1164,18 @@
     if (!shouldGroupGlobalTasks.value) return [];
     return unpinnedTasksInSlice.value.filter((task) => isGlobalTask(task));
   });
+  // A map-focused task can sit outside the list, yet still takes one of the visible slots.
+  const loadableTaskCount = computed(
+    () => unpinnedListedTasks.value.length + fixedPrefixTotal.value
+  );
   const hasMoreTasks = computed(() =>
     traderTaskSectionSlice.value
       ? traderTaskSectionSlice.value.hasMore
-      : visibleTaskCount.value < listedTasks.value.length
+      : visibleTaskCount.value < loadableTaskCount.value
   );
   const loadMoreTasks = () => {
     if (!hasMoreTasks.value) return;
-    visibleTaskCount.value = Math.min(
-      visibleTaskCount.value + BATCH_SIZE,
-      listedTasks.value.length
-    );
+    visibleTaskCount.value = Math.min(visibleTaskCount.value + BATCH_SIZE, loadableTaskCount.value);
   };
   const { checkAndLoadMore } = useInfiniteScroll(loadMoreSentinel, loadMoreTasks, {
     autoLoadOnReady: false,
