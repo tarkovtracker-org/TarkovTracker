@@ -50,7 +50,8 @@ export interface SeasonWindow {
 }
 export const ACTIVE_SEASON: SeasonWindow = {
   number: 2,
-  startsAt: null,
+  // Servers closed for the 1.4.0.0 update at this instant, so no Season 2 event can precede it.
+  startsAt: '2026-12-26T07:00:00.000Z',
   endsAt: null,
 };
 export const ACTIVE_SEASON_NUMBER = ACTIVE_SEASON.number;

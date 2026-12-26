@@ -9,7 +9,7 @@ AS $$ SELECT true $$;
 SELECT plan(19);
 
 SELECT is(private.active_season_number(), 2::SMALLINT, 'Season 2 is the active season');
-SELECT is(private.active_season_starts_on(), NULL::DATE, 'the Season 2 start is not announced');
+SELECT is(private.active_season_starts_on(), DATE '2026-12-26', 'Season 2 starts on December 26, 2026');
 SELECT is(private.active_season_ends_at(), NULL::TIMESTAMPTZ, 'the Season 2 end is not announced');
 
 -- Put only the end metadata in the past so an end-time write gate would fail this test.
