@@ -5,6 +5,7 @@ import {
   lowestNetCost,
   matchesSearch,
   suggestBalance,
+  suggestPicks,
   type Modifier,
   type ModifierDisplay,
 } from '@/features/seasonal-modifiers/planner';
@@ -73,6 +74,21 @@ describe('seasonal modifier balance', () => {
     });
     expect(suggestBalance(-4, [modifier('cost', 7)])).toEqual({ closest: -4, additions: [] });
     expect(suggestBalance(0, [closest])).toEqual({ closest: 0, additions: [] });
+  });
+  it('spends leftover points on perks alone before mixing in drawbacks', () => {
+    const [big, drawback, two, three] = [
+      modifier('big', 6),
+      modifier('drawback', -1),
+      modifier('two', 2),
+      modifier('three', 3),
+    ];
+    const one = modifier('one', 1);
+    expect(suggestPicks(-6, [modifier('seven', 7), drawback, two, three, one]).additions).toEqual([
+      two,
+      three,
+      one,
+    ]);
+    expect(suggestPicks(-5, [big, drawback])).toEqual({ closest: 0, additions: [big, drawback] });
   });
   it.each([0, 1, 2, 3, 4])('matches every subset for catalogs of %i modifiers', (size) => {
     for (const catalog of catalogsOfSize(size)) {

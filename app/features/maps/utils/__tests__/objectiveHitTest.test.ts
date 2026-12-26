@@ -23,6 +23,24 @@ describe('findObjectivesAtPoint', () => {
     ];
     expect(findObjectivesAtPoint(shapes, { x: 52, y: 49 })).toEqual(['point-a', 'zone-big']);
   });
+  it('excludes the interior of a projected zone hole but keeps its boundary clickable', () => {
+    const shape = projectObjectiveHitShape(
+      {
+        kind: 'zone',
+        objectiveId: 'zone',
+        ring: square(0, 0, 100),
+        holes: [square(20, 20, 60)],
+        area: 6400,
+        center: { x: 10, y: 10 },
+        radius: 2,
+        strokeWidth: 2,
+      },
+      ({ x, y }) => ({ x: x + 100, y })
+    );
+    expect(findObjectivesAtPoint([shape], { x: 150, y: 50 })).toEqual([]);
+    expect(findObjectivesAtPoint([shape], { x: 120.5, y: 50 })).toEqual(['zone']);
+    expect(findObjectivesAtPoint([shape], { x: 190, y: 50 })).toEqual(['zone']);
+  });
   it('orders overlapping zones from smallest to largest after points', () => {
     const shapes: ObjectiveHitShape[] = [
       { kind: 'zone', objectiveId: 'zone-big', ring: square(0, 0, 200), area: 40000 },

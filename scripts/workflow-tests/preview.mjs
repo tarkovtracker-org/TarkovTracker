@@ -18,6 +18,7 @@ import {
 } from '../preview/controller.mjs';
 import { deploymentRecordErrors, parseWranglerOutput } from '../preview/deployment.mjs';
 import { buildManifest, digestDirectory, manifestShapeErrors } from '../preview/manifest.mjs';
+import { mergeRecordName } from '../preview/merge-record.mjs';
 import {
   ARTIFACT_NAME,
   MANIFEST_FILE,
@@ -614,6 +615,9 @@ function actionEndpoints(state, zipEntries, options) {
         state.dispatches.push(input);
         return { data: {} };
       },
+      listArtifactsForRepo: async ({ name }) => ({
+        data: { artifacts: (options.mergeProofs ?? []).filter((item) => item.name === name) },
+      }),
       listWorkflowRunArtifacts: 'artifacts',
       listJobsForWorkflowRun: 'jobs',
       listJobsForWorkflowRunAttempt: 'ciJobs',
@@ -911,6 +915,77 @@ test('automatic readiness keeps a verified preview when main advances before pla
   const f = await plan(t, workflowDispatchContext(), { ...options, inputs: readyInputs });
   assert.equal(f.decision.action, 'deploy', f.decision.description);
   await verifyForDeploy({ ...f, context: workflowDispatchContext(), destination: tempDir(t) });
+});
+function replacedMergeOptions() {
+  const next = sha('9');
+  return {
+    mainSha: sha('e'),
+    mainComparison: queueDocsComparison(),
+    pull: { merge_commit_sha: next },
+    commits: {
+      [MERGE]: { tree: { sha: TREE }, parents: [{ sha: BASE }, { sha: HEAD }] },
+      [next]: { tree: { sha: sha('8') }, parents: [{ sha: sha('e') }, { sha: HEAD }] },
+    },
+    mergeProofs: [
+      {
+        name: `preview-merge-900-1-42-${MERGE}`,
+        expired: false,
+        workflow_run: { id: PREVIOUS_PREVIEW_RUN_ID },
+      },
+    ],
+    previousRun: { path: '.github/workflows/preview-state.yml', event: 'workflow_run' },
+  };
+}
+test('only local PR CI can record the observed merge for a draft', async (t) => {
+  const { github, state } = fakeGithub(t, { pull: { draft: true } });
+  const context = workflowRunContext(runFixture(), 'requested');
+  assert.equal(await mergeRecordName(github, context), replacedMergeOptions().mergeProofs[0].name);
+  for (const change of [
+    { head_repository: { full_name: FORK_NAME } },
+    { event: 'workflow_dispatch' },
+    { head_sha: sha('9') },
+    { pull_requests: [] },
+  ]) {
+    assert.equal(await mergeRecordName(github, workflowRunContext(runFixture(change))), null);
+  }
+  state.pull.merge_commit_sha = null;
+  assert.equal(await mergeRecordName(github, context), null);
+});
+test('replaced merge needs trusted evidence, ancestry, matching tree and readiness', async (t) => {
+  const options = replacedMergeOptions();
+  const [proof] = options.mergeProofs;
+  for (const change of [
+    { mergeProofs: [] },
+    { mergeProofs: [{ ...proof, expired: true }] },
+    { mergeProofs: [{ ...proof, name: proof.name.replace('900-1', '900-2') }] },
+    { previousRun: { ...options.previousRun, event: 'pull_request' } },
+    { previousRun: { ...options.previousRun, head_branch: 'feature' } },
+    { previousRun: { ...options.previousRun, conclusion: 'failure' } },
+    { previousRun: { ...options.previousRun, path: '.github/workflows/ci.yml' } },
+    { mainComparison: { ...queueDocsComparison(), behind_by: 1 } },
+    { manifest: { treeSha: sha('7') } },
+    { comments: [previewRequestComment()] },
+  ]) {
+    const f = await plan(t, workflowRunContext(), { ...options, ...change });
+    assert.equal(f.decision.action, 'fail', JSON.stringify(change));
+    assert.equal(f.state.dispatches.length, 0);
+  }
+});
+test('ready after draft CI uses the recorded merge even after GitHub replaces the ref', async (t) => {
+  const options = replacedMergeOptions();
+  const ready = await plan(
+    t,
+    pullTargetContext(pullFixture(options.pull), 'ready_for_review'),
+    options
+  );
+  assert.equal(ready.decision.action, 'request', ready.decision.description);
+  const context = workflowDispatchContext();
+  const f = await plan(t, context, { ...options, inputs: readyInputs });
+  assert.equal(f.decision.action, 'deploy', f.decision.description);
+  assert.equal(f.decision.mergeSha, MERGE);
+  await verifyForDeploy({ ...f, context, destination: tempDir(t) });
+  assert.equal(f.core.outputs.smoke_ref, BASE);
+  assert.equal(await lateResult(f, context, fakeCore()), 'success');
 });
 test('readiness refuses a smoke ref other than the verified first parent', async (t) => {
   const context = workflowDispatchContext();

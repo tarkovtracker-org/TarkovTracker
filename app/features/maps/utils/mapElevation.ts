@@ -72,15 +72,18 @@ function heightSamples(marker: MapElevation, config: FloorConfig): number[] {
 function intervalSamples(bottom: number, top: number, config: FloorConfig): number[] {
   if (bottom > top) return [];
   if (bottom === top) return [bottom];
-  const edges = [
+  const edges = heightEdges(bottom, top, config);
+  return heightIntervals(edges).map(([low, high]) => (low + high) / 2);
+}
+function heightEdges(bottom: number, top: number, config: FloorConfig): number[] {
+  return [
     bottom,
     top,
     ...config.layers.flatMap((layer) => layer.extents.flatMap((extent) => extent.height)),
     ...config.height,
   ]
-    .filter((y) => y >= bottom! && y <= top!)
+    .filter((y) => y >= bottom && y <= top)
     .sort((a, b) => a - b);
-  return edges.slice(1).flatMap((edge, i) => (edge > edges[i]! ? [(edge + edges[i]!) / 2] : []));
 }
 function floorIndices(config: FloorConfig, marker: MapElevation): number[] {
   const samples = heightSamples(marker, config);
@@ -88,6 +91,60 @@ function floorIndices(config: FloorConfig, marker: MapElevation): number[] {
   const floors = samples.map((y) => floorsAtHeight(config, marker.position!, y));
   if (floors.some((names) => !names.length)) return [-1];
   return floors.flat().map((floor) => config.order.indexOf(floor));
+}
+type TaskVolume = { position: { x: number; y: number; z: number }; bottom: number; top: number };
+function taskVolume({ position, bottom = NaN, top = NaN }: MapElevation): TaskVolume | undefined {
+  if (position?.y === undefined) return;
+  const { x, y, z } = position;
+  if (!(bottom < y && y < top)) return;
+  return { position: { x, y, z }, bottom, top };
+}
+/** Only task trigger volumes get a spill allowance. Keep uncertain or multi-level ranges intact. */
+export function objectiveElevation(map: TarkovMap, zone: MapElevation): MapElevation {
+  const volume = taskVolume(zone);
+  const config = getConfig(map);
+  if (!volume || !config) return zone;
+  return resolveTaskFloor(map, config, volume) ?? zone;
+}
+function resolveTaskFloor(map: TarkovMap, config: FloorConfig, volume: TaskVolume) {
+  const center = getPositionFloor(map, volume.position);
+  if (!center) return;
+  return hasMinorSpill(config, volume, center) ? { position: volume.position } : undefined;
+}
+function hasMinorSpill(config: FloorConfig, volume: TaskVolume, center: string) {
+  const { position, bottom, top } = volume;
+  const edges = heightEdges(bottom, top, config);
+  const centerIndex = config.order.indexOf(center);
+  const levels = new Set([centerIndex]);
+  let spill = 0;
+  for (const [low, high] of heightIntervals(edges)) {
+    const floors = new Set(floorsAtHeight(config, position, (low + high) / 2));
+    if (floors.size !== 1) return false;
+    const floor = floors.values().next().value!;
+    levels.add(config.order.indexOf(floor));
+    if (floor !== center) spill += high - low;
+  }
+  return isSmallOverlap(levels, spill, top - bottom);
+}
+function isSmallOverlap(levels: Set<number>, spill: number, height: number) {
+  return (
+    !levels.has(-1) &&
+    Math.max(...levels) - Math.min(...levels) === 1 &&
+    spill <= Math.min(1, height * 0.3)
+  );
+}
+function heightIntervals(edges: number[]): [number, number][] {
+  return edges
+    .slice(1)
+    .flatMap((edge, i) => (edge > edges[i]! ? [[edges[i]!, edge] as [number, number]] : []));
+}
+/** Match every floor covered by the height range, including zones that span levels. */
+export function zoneFloorKey(map: TarkovMap, marker: MapElevation): string {
+  const config = getConfig(map);
+  if (!config) return 'flat';
+  const floors = marker.position ? floorIndices(config, marker) : [-1];
+  if (floors.includes(-1)) return JSON.stringify([marker.bottom, marker.top, marker.position?.y]);
+  return [...new Set(floors)].sort().join(',');
 }
 function floorDistance(selected: number, indices: number[]): number {
   if (selected < 0 || indices.includes(-1)) return 0;
@@ -105,7 +162,8 @@ export function getMapFloorDelta(
   return floorDistance(config.order.indexOf(selectedFloor), floorIndices(config, marker));
 }
 /** Floor badge position on a pin: on the head's upper-left shoulder, growing away from the head. */
-const PIN_BADGE_POSITION_CLASS = 'absolute -top-11 right-2';
+const PIN_BADGE_POSITION_CLASS =
+  'absolute -top-1.5 right-5.5 origin-bottom-right group-[.map-pin--lock]/pin:scale-115';
 /** One level is clear from the arrow alone; more levels add the count beside it. */
 function levelCount(delta: number): HTMLElement[] {
   if (Math.abs(delta) < 2) return [];
