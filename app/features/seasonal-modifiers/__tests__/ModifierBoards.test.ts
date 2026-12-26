@@ -19,7 +19,7 @@ function show(showAll = false) {
       },
       selected: new Set(['Crafting']),
       order: 'category',
-      floor: -9,
+      blocked: new Set<string>(),
       showAll,
     },
     global: {

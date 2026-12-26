@@ -4,11 +4,10 @@
     class="light:mix-blend-multiply flex size-12 shrink-0 items-center justify-center mix-blend-screen"
   >
     <img
-      v-if="art.src && !failed"
+      v-if="!failed"
       :src="art.src"
       alt=""
-      class="light:invert size-full object-contain grayscale"
-      :class="art.src.startsWith('/') ? 'scale-88 brightness-88 contrast-164' : 'brightness-100'"
+      class="light:invert size-full object-contain brightness-100 grayscale"
       loading="lazy"
       @error="failed = true"
     />

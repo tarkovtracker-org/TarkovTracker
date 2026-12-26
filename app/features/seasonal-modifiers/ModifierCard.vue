@@ -1,22 +1,22 @@
 <template>
   <component
-    :is="entry.archiveConflicts ? 'article' : 'label'"
+    :is="entry.archived ? 'article' : 'label'"
     class="bg-modifier-base relative isolate mb-1.5 flex items-center gap-2.5 rounded-md border px-2.5 py-2 has-[input:focus-visible]:ring-2"
     :class="[
       selected ? selectedClass : cardClass,
-      !entry.archiveConflicts && 'cursor-pointer',
+      !entry.archived && 'cursor-pointer',
       blocked && 'cursor-not-allowed opacity-65',
     ]"
   >
     <ModifierIcon :id="entry.id" />
     <input
-      v-if="!entry.archiveConflicts"
+      v-if="!entry.archived"
       type="checkbox"
       class="absolute end-3.5 bottom-3 size-4 scroll-mt-24 scroll-mb-40"
       :class="checkboxClass"
       :checked="selected"
       :aria-label="entry.name"
-      :aria-describedby="`${pointsId} ${effectId}${entry.unchanged ? ` ${unchangedId}` : ''}`"
+      :aria-describedby="describedBy"
       :aria-disabled="blocked || undefined"
       @change="emit('toggle', $event)"
     />
@@ -39,14 +39,22 @@
         </UBadge>
         <ModifierChangedBadge v-else-if="entry.previous" :previous="entry.previous" />
       </span>
-      <span :id="effectId" class="text-surface-300 mt-0.5 block text-sm leading-snug wrap-anywhere">
+      <span
+        :id="effectId"
+        class="text-surface-300 mt-0.5 block text-sm leading-snug wrap-anywhere"
+        :class="!entry.archived && 'whitespace-pre-line'"
+      >
         <template v-for="(part, index) in entry.effect.split(/\*\*(.+?)\*\*/g)" :key="index">
           <strong v-if="index % 2" class="text-surface-50 font-semibold">{{ part }}</strong>
           <template v-else>{{ part }}</template>
         </template>
       </span>
-      <span v-if="entry.archiveConflicts?.length" class="text-warning-200 mt-1 block text-xs">
-        {{ $t('page.seasonal_modifiers.conflicts', { names: entry.archiveConflicts.join(', ') }) }}
+      <span
+        v-if="entry.conflicts?.length"
+        :id="conflictsId"
+        class="text-warning-200 mt-1 block text-xs"
+      >
+        {{ $t('page.seasonal_modifiers.conflicts', { names: entry.conflicts.join(', ') }) }}
       </span>
     </span>
     <span
@@ -73,6 +81,17 @@
   const effectId = useId();
   const pointsId = useId();
   const unchangedId = useId();
+  const conflictsId = useId();
+  const describedBy = computed(() =>
+    [
+      pointsId,
+      effectId,
+      props.entry.unchanged && unchangedId,
+      props.entry.conflicts?.length && conflictsId,
+    ]
+      .filter(Boolean)
+      .join(' ')
+  );
   const cardClass = computed(() =>
     positive.value
       ? 'border-perk-line bg-perk-card hover:border-perk-hover has-[input:focus-visible]:ring-primary-400'

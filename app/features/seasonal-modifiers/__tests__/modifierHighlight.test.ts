@@ -31,3 +31,42 @@ describe('effect highlighting stays linear on hostile input', () => {
     expect(highlightEffect('12.5 days later', 'en')).toBe('**12.5 days later**');
   });
 });
+describe('effect highlight phrases', () => {
+  it.each([
+    [
+      'heavy bleeding, Fresh Wounds, heavy bleed, Fresh Wound',
+      'heavy bleeding, Fresh Wounds, **heavy bleed**, **Fresh Wound**',
+    ],
+    ['+2%,-5%,\u221210%', '**+2%**,**-5%**,**\u221210%**'],
+  ])('highlights whole English terms in %s', (input, expected) => {
+    expect(highlightEffect(input, 'en')).toBe(expected);
+  });
+  it.each([
+    ['Stufe 40 und doppelt so schnell', '**Stufe 40** und **doppelt so schnell**'],
+    [
+      '25 % schneller, 25\u00a0% weniger, 5 kg später',
+      '**25 % schneller**, **25\u00a0% weniger**, **5 kg später**',
+    ],
+    [
+      '600 Sekunden lang +1 Gesundheitsregeneration',
+      '**600 Sekunden** lang **+1 Gesundheitsregeneration**',
+    ],
+    ['Ansehen von \u22127,0 bei Fence', 'Ansehen von **\u22127,0** bei Fence'],
+    [
+      'im Solospiel; schweren Blutung; Frische Wunde',
+      'im **Solospiel**; **schweren Blutung**; **Frische Wunde**',
+    ],
+    ['Status „In einem Raid gefunden“', 'Status „**In einem Raid gefunden**“'],
+    [
+      'Frische Wundversorgung, Solospielern, 30 Tageslicht',
+      'Frische Wundversorgung, Solospielern, 30 Tageslicht',
+    ],
+  ])('highlights whole German terms in %s', (input, expected) => {
+    expect(highlightEffect(input, 'de')).toBe(expected);
+  });
+  it('highlights only numbers in other languages', () => {
+    expect(highlightEffect('Niveau 40, 25 % de plus, 3,5', 'fr')).toBe(
+      'Niveau **40**, **25 %** de plus, **3,5**'
+    );
+  });
+});

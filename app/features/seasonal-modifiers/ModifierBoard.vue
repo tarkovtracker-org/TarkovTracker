@@ -28,7 +28,7 @@
           :entry="entry"
           :positive="positive"
           :selected="selected.has(entry.id)"
-          :blocked="blocked(entry)"
+          :blocked="blocked.has(entry.id)"
           @toggle="emit('toggle', entry, $event)"
         />
       </ModifierGroup>
@@ -48,7 +48,7 @@
     items: ModifierDisplay[];
     selected: ReadonlySet<string>;
     order: ModifierOrder;
-    floor: number;
+    blocked: ReadonlySet<string>;
     collapsed: ReadonlySet<string>;
     /** Filtered results ignore collapsed groups, so matches are never hidden. */
     showAll: boolean;
@@ -66,11 +66,6 @@
       ? 'border-perk-line bg-perk-banner/55 text-perk-heading'
       : 'border-drawback-line bg-drawback-banner/55 text-drawback-heading'
   );
-  const blocked = (entry: ModifierDisplay) =>
-    !entry.archiveConflicts &&
-    positive.value &&
-    !props.selected.has(entry.id) &&
-    props.floor + entry.netCost > 0;
   const groups = computed(() =>
     groupModifiers(props.items, props.order, locale.value)
       .filter((group) => group.entries.length)

@@ -1,4 +1,4 @@
-import { UNTAR_CONTROL_PREVIEW_ID } from '@/types/seasonPreview';
+import { isModifierId, liveModifierPlan } from '@/features/seasonal-modifiers/modifierIds';
 import { seasonTwoModifiersStorageKey } from '@/utils/storageKeys';
 import type { SupabaseClient } from '@supabase/supabase-js';
 const table = 'season_two_modifier_plans';
@@ -7,7 +7,9 @@ const requestTimeout = 15_000;
 export function readLocalModifierPlan(key = guestKey): string[] {
   try {
     const value: unknown = JSON.parse(localStorage.getItem(key) ?? '[]');
-    return Array.isArray(value) ? value.filter((id) => typeof id === 'string') : [];
+    return Array.isArray(value)
+      ? liveModifierPlan(value.filter((id) => typeof id === 'string'))
+      : [];
   } catch {
     return [];
   }
@@ -17,12 +19,7 @@ export function writeGuestModifierPlan(ids: string[]) {
   else localStorage.removeItem(guestKey);
 }
 export function readModifierPlanCandidate(owner: string): string[] {
-  const eligible = (ids: string[]) =>
-    [
-      ...new Set(
-        ids.filter((id) => id.startsWith(UNTAR_CONTROL_PREVIEW_ID + ':') && id.length <= 80)
-      ),
-    ].slice(0, 256);
+  const eligible = (ids: string[]) => ids.filter(isModifierId).slice(0, 256);
   const previous = eligible(readLocalModifierPlan(seasonTwoModifiersStorageKey(owner)));
   return previous.length ? previous : eligible(readLocalModifierPlan());
 }
@@ -35,7 +32,7 @@ export function createModifierPlanRepository(getClient: () => SupabaseClient) {
       .abortSignal(AbortSignal.timeout(requestTimeout))
       .maybeSingle();
     if (error) throw error;
-    return data?.modifier_ids ?? null;
+    return data ? liveModifierPlan(data.modifier_ids) : null;
   }
   async function initialize(owner: string, ids: string[]) {
     const { error } = await getClient()

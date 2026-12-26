@@ -1,27 +1,77 @@
 // @vitest-environment nuxt
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime';
 import { flushPromises } from '@vue/test-utils';
-import { expect, it } from 'vitest';
+import { beforeEach, expect, it, vi } from 'vitest';
 import { ref } from 'vue';
 import ModifierBoards from '@/features/seasonal-modifiers/ModifierBoards.vue';
+import { liveModifierIds } from '@/features/seasonal-modifiers/modifierIds';
 import ModifierSeasonHeader from '@/features/seasonal-modifiers/ModifierSeasonHeader.vue';
 import SeasonalModifiersPage from '@/pages/resources/seasonal-modifiers.vue';
 import archive from '@/server/utils/kordBreach.json';
-const perk = {
-  id: 'preview:untar-control:prodigy',
-  name: 'p name',
-  description: 'p desc',
-  points: -4,
-};
-const preview = {
-  season: { data: { perks: { common: [], personal: [perk] } } },
-  season_en: { data: { 'p name': 'Prodigy', 'p desc': 'x' } },
-};
-mockNuxtImport('useLazyFetch', () => (url: string) => ({
-  data: ref(url.endsWith('kord-breach') ? archive : preview),
+const { fetchCatalog } = vi.hoisted(() => ({ fetchCatalog: vi.fn() }));
+vi.mock('@/utils/tarkovApiFetch', async (original) => ({
+  ...(await original<typeof import('@/utils/tarkovApiFetch')>()),
+  tarkovApiFetch: fetchCatalog,
+}));
+mockNuxtImport('useLazyFetch', () => () => ({
+  data: ref(archive),
   status: ref('success'),
   execute: async () => {},
 }));
+const { lucky, unlucky, prodigy } = liveModifierIds;
+const perk = (id: string, name: string, points: number, excludes: string[] = []) => ({
+  id,
+  type: 'personal',
+  name,
+  description: 'Effect',
+  points,
+  mutuallyExclusiveSeasonalPerkIds: excludes,
+  effects: [],
+});
+beforeEach(() => {
+  localStorage.clear();
+  clearNuxtData();
+  fetchCatalog.mockReset().mockResolvedValue({
+    data: {
+      seasonalPerks: [
+        perk(prodigy, 'Prodigy', -3),
+        perk(lucky, 'Lucky', -1, [unlucky]),
+        perk(unlucky, 'Unlucky', 1),
+      ],
+    },
+  });
+});
+it('loads the live Seasonal catalog and flags incompatible picks from an old shared link', async () => {
+  const wrapper = await mountSuspended(SeasonalModifiersPage, {
+    route: '/resources/seasonal-modifiers?untar=lucky,unlucky',
+  });
+  try {
+    await flushPromises();
+    expect(fetchCatalog).toHaveBeenCalledWith(
+      '/api/tarkov/editions',
+      expect.objectContaining({ query: { gameMode: 'pvp-season', cacheBust: undefined } })
+    );
+    expect(wrapper.findComponent(ModifierBoards).props('selected')).toEqual(
+      new Set([lucky, unlucky])
+    );
+    expect(wrapper.text()).toContain('Lucky + Unlucky');
+    expect(wrapper.text()).not.toContain('Provisional');
+  } finally {
+    wrapper.unmount();
+  }
+});
+it('reports an unavailable catalog', async () => {
+  fetchCatalog.mockRejectedValue(new Error('offline'));
+  const wrapper = await mountSuspended(SeasonalModifiersPage, {
+    route: '/resources/seasonal-modifiers',
+  });
+  try {
+    await flushPromises();
+    expect(wrapper.text()).toContain('temporarily unavailable');
+  } finally {
+    wrapper.unmount();
+  }
+});
 it('keeps the Season 1 list full when navigation opens an unknown shared build', async () => {
   const wrapper = await mountSuspended(SeasonalModifiersPage, {
     route: '/resources/seasonal-modifiers',
@@ -34,7 +84,7 @@ it('keeps the Season 1 list full when navigation opens an unknown shared build',
   };
   try {
     await flushPromises();
-    expect(shown()).toBe(1);
+    expect(shown()).toBe(3);
     wrapper.findComponent(ModifierSeasonHeader).vm.$emit('update:archive', true);
     await flushPromises();
     const full = archive.filter((row) => row.points !== null).length;

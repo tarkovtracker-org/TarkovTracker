@@ -3108,13 +3108,14 @@
       "untar": "UNTAR Control",
       "archive_note": "Archived rules and points from Season 1. Browsing here leaves your Season 2 build unchanged.",
       "conflicts": "Incompatible with {names}",
+      "blocked_conflict": "{name} can’t be combined with {others}. Remove the conflicting pick first.",
+      "saved_conflicts": "These picks can’t be combined in Season 2: {pairs}. Remove one of each pair.",
       "archive_error": "Couldn’t load Season 1.",
       "archive_loading": "Loading Season 1…",
       "archive_source": "Season 1 data",
       "filter": "Search personal modifiers",
-      "provisional": "Provisional",
-      "notice": "These preview values and effects may change. Empty exclusion lists mean compatibility is unknown.",
-      "source": "Season 2 poster",
+      "season_note": "Season 2 points, effects and exclusions as published by Tarkov.dev.",
+      "season_source": "Tarkov.dev",
       "global_rules": "Global rules",
       "gained": "Points gained",
       "cost": "Points spent",
@@ -3125,9 +3126,10 @@
       "status_balanced": "Balanced",
       "status_spare": "Valid · {count} unspent",
       "status_over": "Over by {count}",
+      "status_conflict": "Incompatible picks",
       "suggestion_result": "Add these to finish with a balance of {total}:",
       "balance_note": "Drawbacks grant points and perks spend them. Finish with a balance of zero or more. Zero uses every point.",
-      "impossible_balance": "{name} would leave a balance of {attempted}. Even with all remaining drawbacks, your balance would be {minimum}. Remove a perk to make room.",
+      "impossible_balance": "{name} would leave a balance of {attempted}. Even with the best remaining compatible drawbacks, your balance would be {minimum}. Remove a perk to make room.",
       "shared_note": "Shared selection. Changes here stay separate from your saved build.",
       "my_build": "Return to my build",
       "balanced": "Balanced at zero",
@@ -3135,7 +3137,6 @@
       "spare": "Your build is valid, but {count} point is unspent | Your build is valid, but {count} points are unspent",
       "suggestion_item": "{name} ({points})",
       "add_suggestions": "Add suggested picks",
-      "suggestion_scope": "Suggestions check points only. Compatibility is unverified.",
       "no_suggestion": "No additions get closer to zero. Try swapping or removing a pick.",
       "all_categories": "All categories",
       "filter_category": "Filter by category",
@@ -3170,7 +3171,7 @@
         "general": "General"
       },
       "catalog_pending": "The Season 2 modifier catalog is temporarily unavailable.",
-      "catalog_loading": "Loading provisional Season 2 modifiers…",
+      "season_loading": "Loading Season 2 modifiers…",
       "perks_short": "Perks",
       "drawbacks_short": "Drawbacks"
     }
@@ -4438,7 +4439,7 @@
       },
       "seasonal_modifiers": {
         "title": "Seasonal Modifiers Planner",
-        "description": "Plan a Season 2 UNTAR Control build with provisional perks, drawbacks, and a live point calculator."
+        "description": "Plan a Season 2 UNTAR Control build with current perks, drawbacks, exclusions, and a live point calculator."
       }
     }
   },
