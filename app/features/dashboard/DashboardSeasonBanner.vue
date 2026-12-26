@@ -2,12 +2,12 @@
   <section
     v-if="banner"
     :aria-label="t('page.dashboard.season_banner.region_label')"
-    class="bg-surface-900 border-line flex flex-wrap items-center gap-x-3 gap-y-1 border-b px-3 pb-1.5 sm:px-6"
+    class="bg-surface-900 border-line flex flex-wrap items-center gap-x-3 gap-y-1 border-b px-4 pb-1.5 sm:px-6"
     :class="appStore.winterEnabled ? 'pt-8' : 'pt-1.5'"
     data-testid="dashboard-season-banner"
   >
     <UIcon :name="phaseIcon" class="text-warning-400 size-4 shrink-0" aria-hidden="true" />
-    <p class="text-surface-300 min-w-0 flex-1 basis-56 text-xs leading-relaxed">
+    <p class="text-surface-300 min-w-0 flex-1 basis-48 text-xs leading-relaxed">
       <span class="text-surface-50 font-semibold">
         {{ headlineText }}
         <time
