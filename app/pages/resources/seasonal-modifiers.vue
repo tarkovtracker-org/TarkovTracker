@@ -183,7 +183,8 @@
       } else {
         const slugs = typeof value === 'string' ? value.split(',', 100) : [];
         // Links shared before launch use preview slugs; newer links use live IDs.
-        sharedIds.value = [...new Set(slugs.map(liveModifierId))];
+        const valid = slugs.filter((slug) => /^[a-z0-9_]+$/.test(slug));
+        sharedIds.value = [...new Set(valid.map(liveModifierId))];
       }
       onlySelected.value = !!sharedIds.value?.length;
       query.value = '';

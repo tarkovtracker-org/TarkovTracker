@@ -60,6 +60,18 @@ it('loads the live Seasonal catalog and flags incompatible picks from an old sha
     wrapper.unmount();
   }
 });
+it('ignores empty and malformed values in a shared link', async () => {
+  const wrapper = await mountSuspended(SeasonalModifiersPage, {
+    route: '/resources/seasonal-modifiers?untar=,No%20such!',
+  });
+  try {
+    await flushPromises();
+    const { perks, drawbacks } = wrapper.findComponent(ModifierBoards).props('visible');
+    expect([...perks, ...drawbacks]).toHaveLength(3);
+  } finally {
+    wrapper.unmount();
+  }
+});
 it('reports an unavailable catalog', async () => {
   fetchCatalog.mockRejectedValue(new Error('offline'));
   const wrapper = await mountSuspended(SeasonalModifiersPage, {
