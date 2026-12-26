@@ -977,12 +977,56 @@ describe('useDataBackup', () => {
         'settings.data_management.superseded_archive_too_large'
       );
     });
-    it('requires a signed-in account', async () => {
+    it('adds a file to the signed-out copies only, without applying it', async () => {
       supabaseUser.id = '';
       const backup = await loadComposable();
+      await backup.parseBackupFile(supersededFile([fileCopy(), fileCopy({ mode: 'pve' })]));
+      expect(backup.importError.value).toBeNull();
+      expect(backup.recoveryCopiesImport.value).toEqual({ added: 2, alreadyPresent: 0 });
+      expect(tarkovStore.$patch).not.toHaveBeenCalled();
+      const { listSupersededProgressCopies } = await import('@/stores/tarkov/supersededProgress');
+      expect(listSupersededProgressCopies('guest').map(({ mode }) => mode)).toEqual(['pvp', 'pve']);
+      expect(listSupersededProgressCopies('user-123')).toEqual([]);
       await backup.parseBackupFile(supersededFile([fileCopy()]));
-      expect(backup.importState.value).toBe('error');
-      expect(backup.importError.value).toBe('settings.data_management.recovery_copies_sign_in');
+      expect(backup.recoveryCopiesImport.value).toEqual({ added: 0, alreadyPresent: 1 });
+      supabaseUser.id = 'user-123';
+      await expect(backup.restoreSupersededProgress('exported-pvp-500')).rejects.toThrow(
+        'unavailable'
+      );
+    });
+    it.each([
+      ['another season', ACTIVE_SEASON_NUMBER + 1],
+      ['an unknown season', null],
+    ])('never restores a signed-out Seasonal copy from %s', async (_label, seasonNumber) => {
+      supabaseUser.id = '';
+      const before = JSON.stringify(tarkovStore.$state);
+      const backup = await loadComposable();
+      await backup.parseBackupFile(supersededFile([fileCopy({ mode: 'seasonal', seasonNumber })]));
+      expect(backup.recoveryCopiesImport.value).toEqual({ added: 1, alreadyPresent: 0 });
+      await expect(backup.restoreSupersededProgress('exported-seasonal-500')).rejects.toThrow(
+        'superseded_other_season'
+      );
+      expect(tarkovStore.$patch).not.toHaveBeenCalled();
+      expect(JSON.stringify(tarkovStore.$state)).toBe(before);
+    });
+    it('ignores an owner named inside a file and never writes to that account', async () => {
+      supabaseUser.id = '';
+      const { listSupersededProgressCopies } = await import('@/stores/tarkov/supersededProgress');
+      const backup = await loadComposable();
+      await backup.parseBackupFile(supersededFile([fileCopy({ ownerId: 'user-123' })]));
+      expect(listSupersededProgressCopies('user-123')).toEqual([]);
+      expect(listSupersededProgressCopies('guest')).toMatchObject([{ ownerId: 'guest' }]);
+    });
+    it('adds nothing when an account signs in while a signed-out file is read', async () => {
+      supabaseUser.id = '';
+      const { listSupersededProgressCopies } = await import('@/stores/tarkov/supersededProgress');
+      const backup = await loadComposable();
+      const pending = backup.parseBackupFile(supersededFile([fileCopy()]));
+      supabaseUser.id = 'user-123';
+      await pending;
+      expect(backup.importError.value).toBe('settings.data_management.import_owner_changed');
+      expect(listSupersededProgressCopies('user-123')).toEqual([]);
+      expect(listSupersededProgressCopies('guest')).toEqual([]);
     });
     it.each([
       ['an empty copy list', []],

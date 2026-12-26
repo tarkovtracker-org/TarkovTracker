@@ -158,8 +158,8 @@ retained device recovery copies are not rewritten or discarded by import.
   season and never load as the current one. Before a load or write drops Seasonal progress from
   another or unknown season, it is saved as a superseded copy. If that copy cannot be saved, the
   stored value is not replaced. PvP and PvE load either way when signed out; an account's load stops.
-- Signed-out copies use the reserved owner `guest`. They are listed, exported, discarded and
-  restored only while signed out, and are never attached to an account.
+- Signed-out copies use the reserved owner `guest`. They are listed, exported, imported,
+  discarded and restored only while signed out, and are never attached to an account automatically.
 - `app/server/utils/gameModeSeason.ts` resolves Seasonal through the service-role
   `get_active_season_number` before cache lookup, then uses that number for the entire request.
   The API Worker also resolves it from the database. Only positive JSON integers are accepted.

@@ -740,6 +740,120 @@ describe('useTarkovDevImport', () => {
         expect(tarkovStore.switchGameMode).not.toHaveBeenCalledWith('seasonal');
       }
     );
+    describe('when the server reports the snapshot as stale', () => {
+      const pvpUrl = 'https://tarkov.dev/players/regular/8560316';
+      const staleError = (updatedAt?: number) =>
+        Object.assign(new Error('stale'), {
+          data: { data: { ageDays: 140, code: 'profile_stale', updatedAt } },
+          statusCode: 422,
+        });
+      const staleEntry = (updatedAt: number) => ({
+        status: 'stale',
+        ageDays: 140,
+        maxUpdatedAgeDays: 7,
+        updatedAt,
+      });
+      it.each([
+        ['from another season', SEASON_START - 1],
+        ['without a capture time', undefined],
+      ])('offers a fresh retry but no override for a URL %s', async (_label, updatedAt) => {
+        mockFetch.mockRejectedValue(staleError(updatedAt));
+        const composable = await loadComposable();
+        expect(await composable.parseProfileUrl(url)).toBeNull();
+        expect(composable.importErrorCode.value).toBe('profile_other_season');
+        expect(composable.importErrorMeta.value).toBeNull();
+        expect(mockFetch).toHaveBeenCalledTimes(1);
+        await composable.parseProfileUrl(url);
+        expect(mockFetch).toHaveBeenCalledTimes(2);
+        expect(mockFetch.mock.lastCall?.[1].query).toEqual({
+          fresh: '1',
+          url: 'https://players.tarkov.dev/pvp-season/8560316.json',
+        });
+      });
+      it('keeps asking for a fresh copy after a retry fails for another reason', async () => {
+        mockFetch.mockRejectedValueOnce(staleError(SEASON_START - 1));
+        mockFetch.mockRejectedValue(Object.assign(new Error('busy'), { statusCode: 503 }));
+        const composable = await loadComposable();
+        for (let attempt = 0; attempt < 3; attempt += 1) await composable.parseProfileUrl(url);
+        expect(composable.importErrorCode.value).toBe('fetch_failed');
+        expect(mockFetch.mock.calls.map(([, options]) => options.query.fresh)).toEqual([
+          undefined,
+          '1',
+          '1',
+        ]);
+      });
+      it('asks for a fresh copy after a current response from another season', async () => {
+        parsedAt(SEASON_START - 1);
+        const composable = await loadComposable();
+        await composable.parseProfileUrl(url);
+        await composable.parseProfileUrl(url);
+        expect(mockFetch.mock.calls.map(([, options]) => options.query.fresh)).toEqual([
+          undefined,
+          '1',
+        ]);
+      });
+      it.each([
+        ['Seasonal from the active season', url, IN_SEASON],
+        ['PvP from any time', pvpUrl, SEASON_START - 1],
+        ['PvE from any time', 'https://tarkov.dev/players/pve/8560316', SEASON_START - 1],
+      ])('keeps the stale override for %s', async (_label, staleUrl, updatedAt) => {
+        mockFetch.mockRejectedValueOnce(staleError(updatedAt));
+        const composable = await loadComposable();
+        await composable.parseProfileUrl(staleUrl);
+        expect(composable.importErrorCode.value).toBe('profile_stale');
+        expect(composable.importErrorMeta.value).toEqual({ days: 140 });
+        parsedAt(updatedAt);
+        expect(await composable.parseProfileUrl(staleUrl, { allowStale: true })).not.toBeNull();
+        expect(composable.importState.value).toBe('preview');
+      });
+      it.each([
+        ['ready', { status: 'ok', profile: {} }, 'ok'],
+        ['stale', staleEntry(SEASON_START - 1), 'stale'],
+        ['missing', { status: 'not_found' }, 'not_found'],
+      ])(
+        'separates seasons in one request beside a %s PvP profile',
+        async (_label, pvp, status) => {
+          parsedAt(IN_SEASON);
+          mockFetch.mockResolvedValue({
+            tarkovUid: 8560316,
+            profiles: { pvp, seasonal: staleEntry(SEASON_START - 1) },
+          });
+          const composable = await loadComposable();
+          const preview = await composable.parseProfileModes(pvpUrl, ['pvp', 'seasonal']);
+          expect(composable.importState.value).toBe('preview');
+          expect(preview?.modes).toMatchObject({
+            pvp: { status },
+            seasonal: { status: 'other_season' },
+          });
+          expect(mockFetch).toHaveBeenCalledTimes(1);
+        }
+      );
+      it('keeps the override for a stale Seasonal profile from the active season', async () => {
+        mockFetch.mockResolvedValue({
+          tarkovUid: 8560316,
+          profiles: { pvp: { status: 'not_found' }, seasonal: staleEntry(IN_SEASON) },
+        });
+        const composable = await loadComposable();
+        const preview = await composable.parseProfileModes(pvpUrl, ['pvp', 'seasonal']);
+        expect(preview?.modes.seasonal?.status).toBe('stale');
+      });
+      it.each([
+        ['seasonal', SEASON_START - 1, 'other_season'],
+        ['seasonal', IN_SEASON, 'stale'],
+        ['pve', SEASON_START - 1, 'stale'],
+      ] as const)('classifies a stale %s recheck captured at %i', async (mode, at, status) => {
+        parsedAt(IN_SEASON);
+        mockFetch.mockResolvedValueOnce({
+          tarkovUid: 8560316,
+          profiles: { pvp: { status: 'ok', profile: {} }, [mode]: { status: 'not_found' } },
+        });
+        const composable = await loadComposable();
+        await composable.parseProfileModes(pvpUrl, ['pvp', mode]);
+        mockFetch.mockRejectedValueOnce(staleError(at));
+        expect(await composable.refetchPreviewMode(mode, { fresh: true })).toBe(false);
+        expect(composable.multiPreview.value?.modes[mode]?.status).toBe(status);
+      });
+    });
     it('explains the refusal when Seasonal is the only requested mode', async () => {
       parsedAt(SEASON_START - 1);
       mockFetch.mockResolvedValue({

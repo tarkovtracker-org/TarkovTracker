@@ -102,8 +102,9 @@ record fresh pre/post-release aggregate rejection windows and deployed RPC/app r
   Settings permits export, discard or owner-confirmed restore with a fresh reset epoch, after
   retaining the target mode's current progress. Reject other-season restore and mutation while
   writes or import confirmation are blocked. Import a valid 16 MiB-or-smaller recovery file
-  only for a signed-in owner. Add ID-deduplicated entries to the recovery list without applying
-  them. Only explicit discard/removal deletes unrecovered copies.
+  into the current account's list, or the signed-out list when signed out; files name no owner.
+  Add ID-deduplicated entries to that list without applying them. Only explicit discard/removal
+  deletes unrecovered copies.
 - Storage pressure can prune only byte-identical redundant backups. Local export does not
   require a successful save. The status indicator prioritizes memory-only changes and never
   recommends clearing site data or reloading as recovery.

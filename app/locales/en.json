@@ -3527,7 +3527,6 @@
       "superseded_discard_failed": "Could not discard this recovery copy.",
       "recovery_copies_added": "Added {count} recovery copy. Restore it under Recovery copies. | Added {count} recovery copies. Restore them under Recovery copies.",
       "recovery_copies_already_present": "The copies in this file are already listed under Recovery copies.",
-      "recovery_copies_sign_in": "Sign in to restore recovery copies. They are kept for a signed-in account.",
       "recovery_copies_add_failed": "Only {added} of {total} recovery copies could be saved in this browser. Free up browser storage and restore the file again.",
       "invalid_superseded_archive": "This recovery copy file is invalid or uses an unsupported version. Nothing was imported.",
       "superseded_archive_too_large": "This recovery copy file is too large (maximum 16 MiB).",
