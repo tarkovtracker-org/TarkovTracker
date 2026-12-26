@@ -4193,6 +4193,7 @@
   },
   "game_settings": {
     "seasonal_label": "Seasonal",
+    "seasonal_paused": "Seasonal unlocks once the new season is live",
     "select_game_mode_label": "Select game mode",
     "select_faction_label": "Select faction",
     "season_ends_in": "Season {season} ends in {days}d {hours}h {minutes}m",
