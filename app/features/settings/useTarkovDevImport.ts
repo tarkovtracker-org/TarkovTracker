@@ -10,6 +10,7 @@ import { useMetadataStore } from '@/stores/useMetadata';
 import { useTarkovStore } from '@/stores/useTarkov';
 import { isGameMode, TRACKING_GAME_MODES, type GameMode } from '@/utils/constants';
 import { logger } from '@/utils/logger';
+import { isImportableForMode } from '@/utils/season';
 import {
   getImportCooldownRemainingMs,
   recordImportCompletion,
@@ -30,6 +31,7 @@ export type ImportState = 'idle' | 'loading' | 'preview' | 'success' | 'error';
 export type ImportErrorCode =
   | 'cooldown_active'
   | 'profile_stale'
+  | 'profile_other_season'
   | 'profile_not_generated'
   | 'rate_limited'
   | 'verification_failed'
@@ -53,6 +55,7 @@ export type TarkovDevModeFetchStatus =
       updatedAt: number;
       source: TarkovDevProfileSource;
     }
+  | { status: 'other_season'; source: TarkovDevProfileSource }
   | { status: 'not_found'; source: TarkovDevProfileSource }
   | { status: 'cooldown'; expiresAt: number; source: TarkovDevProfileSource }
   | { status: 'error'; source: TarkovDevProfileSource };
@@ -132,13 +135,19 @@ const readErrorCode = (data: Record<string, unknown> | null): string | null =>
 const toMinutes = (seconds: number): number => Math.max(1, Math.ceil(seconds / 60));
 type ProfileUrlErrorRule = (
   code: string | null,
-  data: Record<string, unknown> | null
+  data: Record<string, unknown> | null,
+  mode: GameMode
 ) => CodedImportError | null;
+/** A stale snapshot can be accepted only for a mode that could import it. */
+const classifyStaleProfile = (
+  data: Record<string, unknown> | null,
+  mode: GameMode
+): CodedImportError =>
+  isImportableForMode(mode, readNumericField(data, 'updatedAt'))
+    ? { code: 'profile_stale', meta: { days: readNumericField(data, 'ageDays') ?? 0 } }
+    : { code: 'profile_other_season', meta: null };
 const PROFILE_URL_ERROR_RULES: Record<string, ProfileUrlErrorRule> = {
-  '422': (code, data) =>
-    code === 'profile_stale'
-      ? { code: 'profile_stale', meta: { days: readNumericField(data, 'ageDays') ?? 0 } }
-      : null,
+  '422': (code, data, mode) => (code === 'profile_stale' ? classifyStaleProfile(data, mode) : null),
   '404': () => ({ code: 'profile_not_generated', meta: null }),
   '429': (_code, data) => ({
     code: 'rate_limited',
@@ -147,16 +156,22 @@ const PROFILE_URL_ERROR_RULES: Record<string, ProfileUrlErrorRule> = {
   '403': (code) =>
     code === 'turnstile_failed' ? { code: 'verification_failed', meta: null } : null,
 };
-function classifyProfileUrlError(error: unknown): CodedImportError {
+function classifyProfileUrlError(error: unknown, mode: GameMode): CodedImportError {
   const data = readErrorData(error);
   const rule = PROFILE_URL_ERROR_RULES[String(readErrorStatus(error))];
-  return rule?.(readErrorCode(data), data) ?? { code: 'fetch_failed', meta: null };
+  return rule?.(readErrorCode(data), data, mode) ?? { code: 'fetch_failed', meta: null };
 }
+/** Failures a refreshed profile can fix, so the next request must bypass cached copies. */
+const FRESH_RETRY_CODES = new Set<ImportErrorCode | null>([
+  'profile_stale',
+  'profile_other_season',
+]);
 const IMPORT_FAILURE_OVERRIDES = {
   save_failed: 'save_unconfirmed',
   tarkov_uid_conflict: 'account_conflict',
   archived_import_failed: 'apply_failed',
   prestige_changed: 'apply_failed',
+  profile_other_season: 'outside_active_season',
 } as const;
 type OverriddenImportErrorCode = keyof typeof IMPORT_FAILURE_OVERRIDES;
 function importFailureReason(code: ImportErrorCode | null) {
@@ -317,12 +332,22 @@ export function useTarkovDevImport(
     importErrorMeta.value = meta;
     analytics.failed(reason);
   }
-  function applyProfilePayload(json: unknown): boolean {
+  /**
+   * Seasonal accepts only profiles captured during the active season. Accepting a stale snapshot
+   * never overrides this, because another season's progress cannot be told apart afterwards.
+   */
+  function rejectOtherSeason(mode: GameMode, data: TarkovDevImportResult): boolean {
+    if (isImportableForMode(mode, data.updatedAt)) return false;
+    setCodedError('Profile is not from the active season', 'profile_other_season', null);
+    return true;
+  }
+  function applyProfilePayload(json: unknown, sourceMode: GameMode = 'pvp'): boolean {
     const result = parseTarkovDevProfile(json);
     if (!result.ok) {
       setCodedError(result.error, null, null);
       return false;
     }
+    if (rejectOtherSeason(sourceMode, result.data)) return false;
     previewData.value = result.data;
     importState.value = 'preview';
     analytics.preview();
@@ -331,8 +356,8 @@ export function useTarkovDevImport(
     importErrorMeta.value = null;
     return true;
   }
-  function applyProfileUrlError(error: unknown): void {
-    const { code, meta } = classifyProfileUrlError(error);
+  function applyProfileUrlError(error: unknown, mode: GameMode): void {
+    const { code, meta } = classifyProfileUrlError(error, mode);
     setCodedError(GENERIC_FETCH_ERROR, code, meta);
   }
   async function parseFile(file: File): Promise<void> {
@@ -378,14 +403,19 @@ export function useTarkovDevImport(
       retry: 0,
     });
   }
+  function rememberFreshRetry(source: TarkovDevProfileSource): void {
+    if (FRESH_RETRY_CODES.has(importErrorCode.value)) staleRetryJsonUrl = source.profileJsonUrl;
+  }
   function acceptProfileJson(
     requestId: number,
     source: TarkovDevProfileSource,
     json: unknown
   ): TarkovDevProfileSource | null {
     if (!isCurrentRequest(requestId)) return null;
+    const accepted = applyProfilePayload(json, source.mode ?? undefined);
     staleRetryJsonUrl = null;
-    if (!applyProfilePayload(json)) return null;
+    rememberFreshRetry(source);
+    if (!accepted) return null;
     lastFetchedSource = source;
     return source;
   }
@@ -395,8 +425,8 @@ export function useTarkovDevImport(
     error: unknown
   ): null {
     if (!isCurrentRequest(requestId)) return null;
-    applyProfileUrlError(error);
-    if (importErrorCode.value === 'profile_stale') staleRetryJsonUrl = source.profileJsonUrl;
+    applyProfileUrlError(error, source.mode ?? 'pvp');
+    rememberFreshRetry(source);
     logger.error('[TarkovDevImport] Profile URL fetch error:', error);
     return null;
   }
@@ -557,17 +587,20 @@ export function useTarkovDevImport(
       if (ownsSession()) await restoreGameMode(originalMode);
     }
   }
+  function confirmableImport(targetMode: GameMode): TarkovDevImportResult | null {
+    const data = previewData.value;
+    if (isImporting.value || !data || !TRACKING_GAME_MODES.includes(targetMode)) return null;
+    return data;
+  }
   async function confirmImport(
     targetMode: GameMode,
     editionOverride?: number | null
   ): Promise<void> {
-    const data = previewData.value;
-    if (isImporting.value) return;
-    if (!data || !TRACKING_GAME_MODES.includes(targetMode)) return;
-    if (hasUnresolvedPrestige([{ mode: targetMode, data }])) return;
+    const data = confirmableImport(targetMode);
+    if (!data || hasUnresolvedPrestige([{ mode: targetMode, data }])) return;
     const requestId = profileUrlRequestId;
     const isCurrent = () => isCurrentRequest(requestId);
-    if (!isCurrent()) return;
+    if (!isCurrent() || rejectOtherSeason(targetMode, data)) return;
     const releaseImport = claimImport();
     if (!releaseImport) return;
     const ownsSession = ownsPreview;
@@ -584,15 +617,46 @@ export function useTarkovDevImport(
       releaseImport();
     }
   }
+  type StaleServerEntry = {
+    status: 'stale';
+    ageDays: number;
+    maxUpdatedAgeDays: number;
+    updatedAt: number;
+  };
   type MultiModeServerEntry =
     | { status: 'ok'; profile: unknown }
-    | { status: 'stale'; ageDays: number; maxUpdatedAgeDays: number; updatedAt: number }
+    | StaleServerEntry
     | { status: 'not_found' }
     | { status: 'error' };
   type MultiModeServerResponse = {
     tarkovUid?: number;
     profiles?: Partial<Record<GameMode, MultiModeServerEntry>>;
   };
+  function toPreviewEntry(
+    json: unknown,
+    mode: GameMode,
+    source: TarkovDevProfileSource,
+    staleAccepted: boolean
+  ): TarkovDevModeFetchStatus {
+    const parsed = parseTarkovDevProfile(json);
+    if (!parsed.ok) return { status: 'error', source };
+    if (!isImportableForMode(mode, parsed.data.updatedAt))
+      return { status: 'other_season', source };
+    return {
+      status: 'ok',
+      data: parsed.data,
+      source,
+      ...(staleAccepted ? { staleAccepted } : {}),
+    };
+  }
+  function toStaleEntry(
+    { status, ageDays, maxUpdatedAgeDays, updatedAt }: StaleServerEntry,
+    mode: GameMode,
+    source: TarkovDevProfileSource
+  ): TarkovDevModeFetchStatus {
+    if (!isImportableForMode(mode, updatedAt)) return { status: 'other_season', source };
+    return { status, ageDays, maxUpdatedAgeDays, updatedAt, source };
+  }
   function parseServerModeEntry(
     tarkovUid: number,
     mode: GameMode,
@@ -601,26 +665,8 @@ export function useTarkovDevImport(
   ): TarkovDevModeFetchStatus {
     const source = buildTarkovDevProfileSource(tarkovUid, mode);
     if (!entry) return { status: 'error', source };
-    if (entry.status === 'ok') {
-      const parsed = parseTarkovDevProfile(entry.profile);
-      return parsed.ok
-        ? {
-            status: 'ok',
-            data: parsed.data,
-            source,
-            ...(allowStale ? { staleAccepted: true } : {}),
-          }
-        : { status: 'error', source };
-    }
-    if (entry.status === 'stale') {
-      return {
-        status: 'stale',
-        ageDays: entry.ageDays,
-        maxUpdatedAgeDays: entry.maxUpdatedAgeDays,
-        updatedAt: entry.updatedAt,
-        source,
-      };
-    }
+    if (entry.status === 'ok') return toPreviewEntry(entry.profile, mode, source, allowStale);
+    if (entry.status === 'stale') return toStaleEntry(entry, mode, source);
     if (entry.status === 'not_found') return { status: 'not_found', source };
     return { status: 'error', source };
   }
@@ -653,6 +699,13 @@ export function useTarkovDevImport(
       retry: 0,
     });
   }
+  function unavailableModesError(entries: (TarkovDevModeFetchStatus | undefined)[]) {
+    const statuses = new Set(entries.map((entry) => entry?.status));
+    if (statuses.has('other_season')) return 'profile_other_season';
+    statuses.delete('not_found');
+    statuses.delete('cooldown');
+    return statuses.size === 0 ? 'profile_not_generated' : 'fetch_failed';
+  }
   function finalizeMultiModeResult(
     requestId: number,
     preview: TarkovDevMultiModePreview
@@ -660,11 +713,10 @@ export function useTarkovDevImport(
     if (!isCurrentRequest(requestId)) return null;
     const entries = preview.requestedModes.map((mode) => preview.modes[mode]);
     const hasOk = entries.some((entry) => entry?.status === 'ok');
-    const staleEntries = entries.filter(
-      (entry): entry is Extract<TarkovDevModeFetchStatus, { status: 'stale' }> =>
-        entry?.status === 'stale'
+    const refreshable = entries.find(
+      (entry) => entry?.status === 'stale' || entry?.status === 'other_season'
     );
-    if (hasOk || (preview.requestedModes.length > 1 && staleEntries.length > 0)) {
+    if (hasOk || (preview.requestedModes.length > 1 && refreshable)) {
       multiPreview.value = preview;
       syncPreviewDataFromMulti(preview);
       importState.value = 'preview';
@@ -674,19 +726,12 @@ export function useTarkovDevImport(
       importErrorMeta.value = null;
       return preview;
     }
-    if (staleEntries.length === 1) {
-      staleRetryJsonUrl = staleEntries[0]!.source.profileJsonUrl;
-      setCodedError(GENERIC_FETCH_ERROR, 'profile_stale', { days: staleEntries[0]!.ageDays });
+    if (refreshable) staleRetryJsonUrl = refreshable.source.profileJsonUrl;
+    if (refreshable?.status === 'stale') {
+      setCodedError(GENERIC_FETCH_ERROR, 'profile_stale', { days: refreshable.ageDays });
       return null;
     }
-    const allNotFound = entries.every(
-      (entry) => entry?.status === 'not_found' || entry?.status === 'cooldown'
-    );
-    setCodedError(
-      GENERIC_FETCH_ERROR,
-      allNotFound ? 'profile_not_generated' : 'fetch_failed',
-      null
-    );
+    setCodedError(GENERIC_FETCH_ERROR, unavailableModesError(entries), null);
     return null;
   }
   function partitionCooldownModes(tarkovUid: number, requestedModes: GameMode[]) {
@@ -758,9 +803,11 @@ export function useTarkovDevImport(
   }
   function classifyPreviewRefetchError(
     error: unknown,
+    mode: GameMode,
     source: TarkovDevProfileSource
   ): TarkovDevModeFetchStatus {
-    const classified = classifyProfileUrlError(error);
+    const classified = classifyProfileUrlError(error, mode);
+    if (classified.code === 'profile_other_season') return { status: 'other_season', source };
     if (classified.code === 'profile_stale') {
       return {
         status: 'stale',
@@ -806,27 +853,20 @@ export function useTarkovDevImport(
       });
       return false;
     }
-    const entry = await fetchPreviewEntry(modeSource, options);
+    const entry = await fetchPreviewEntry(mode, modeSource, options);
     return updateMultiPreviewMode(requestId, mode, entry) && entry.status === 'ok';
   }
   async function fetchPreviewEntry(
+    mode: GameMode,
     source: TarkovDevProfileSource,
     options: TarkovDevProfileFetchOptions
   ): Promise<TarkovDevModeFetchStatus> {
     try {
       const json = await fetchProfileJson(source, options);
-      const parsed = parseTarkovDevProfile(json);
-      return parsed.ok
-        ? {
-            status: 'ok',
-            data: parsed.data,
-            source,
-            ...(options.allowStale ? { staleAccepted: true } : {}),
-          }
-        : { status: 'error', source };
+      return toPreviewEntry(json, mode, source, options.allowStale === true);
     } catch (error) {
       logger.error('[TarkovDevImport] Single-mode preview refetch error:', error);
-      return classifyPreviewRefetchError(error, source);
+      return classifyPreviewRefetchError(error, mode, source);
     }
   }
   async function ensureLevelThresholdsLoaded(isCurrent: () => boolean): Promise<boolean> {

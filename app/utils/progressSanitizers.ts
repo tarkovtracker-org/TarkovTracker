@@ -14,6 +14,7 @@ import {
   MAX_SKILL_LEVEL,
   type GameMode,
 } from '@/utils/constants';
+import { isActiveSeasonStamp } from '@/utils/season';
 import { sanitizeTaskAvailabilityMap } from '@/utils/taskAvailabilityConfirmation';
 import type { ApiUpdateMeta, UserState } from '@/stores/progressState';
 type UserProgressData = UserState['pvp'];
@@ -497,13 +498,12 @@ export const sanitizeOwnedProgressData = (value: unknown): UserProgressData => {
   }
   return sanitized;
 };
-const isStaleSeasonNumber = (value: unknown): boolean =>
-  typeof value === 'number' && Number.isFinite(value) && value !== ACTIVE_SEASON_NUMBER;
+/** Progress not proven to be from the active season is dropped here; callers retain it first. */
 export const reconcileSeasonalProgressSeason = (
   seasonal: UserProgressData,
   storedSeasonNumber: unknown
 ): { seasonal: UserProgressData; seasonalSeasonNumber: number } => ({
-  seasonal: isStaleSeasonNumber(storedSeasonNumber) ? createDefaultOwnedProgressData() : seasonal,
+  seasonal: isActiveSeasonStamp(storedSeasonNumber) ? seasonal : createDefaultOwnedProgressData(),
   seasonalSeasonNumber: ACTIVE_SEASON_NUMBER,
 });
 export const sanitizeOwnedUserState = (value: unknown): UserState => {
