@@ -1421,6 +1421,15 @@ describe('LeafletMap controls', () => {
               { x: 0, z: 20 },
             ],
           },
+          // An overlapping part of the same objective must not add another chip.
+          {
+            map: { id: 'customs' },
+            outline: [
+              { x: 1, z: 1 },
+              { x: 21, z: 1 },
+              { x: 1, z: 21 },
+            ],
+          },
         ],
         possibleLocations: [],
       },

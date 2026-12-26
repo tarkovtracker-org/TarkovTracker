@@ -89,6 +89,14 @@ function floorIndices(config: FloorConfig, marker: MapElevation): number[] {
   if (floors.some((names) => !names.length)) return [-1];
   return floors.flat().map((floor) => config.order.indexOf(floor));
 }
+/** Match every floor covered by the height range, including zones that span levels. */
+export function zoneFloorKey(map: TarkovMap, marker: MapElevation): string {
+  const config = getConfig(map);
+  if (!config) return 'flat';
+  const floors = marker.position ? floorIndices(config, marker) : [-1];
+  if (floors.includes(-1)) return JSON.stringify([marker.bottom, marker.top, marker.position?.y]);
+  return [...new Set(floors)].sort().join(',');
+}
 function floorDistance(selected: number, indices: number[]): number {
   if (selected < 0 || indices.includes(-1)) return 0;
   return Math.min(Math.max(selected, Math.min(...indices)), Math.max(...indices)) - selected;

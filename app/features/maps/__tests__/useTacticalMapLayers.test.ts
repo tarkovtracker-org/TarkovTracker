@@ -125,6 +125,25 @@ describe('useTacticalMapLayers', () => {
       locks: false,
     });
   });
+  it('joins overlapping sniper areas while preserving minefields and separate sniper areas', async () => {
+    const zone = (x: number, hazardType = 'sniper') => ({
+      hazardType,
+      position: at(x, 0),
+      outline: [at(x, 0), at(x + 10, 0), at(x + 10, 10), at(x, 10)],
+    });
+    const { layer, visible } = setup({
+      ...fullMap,
+      hazards: [zone(0), zone(5), zone(30), zone(0, 'minefield')],
+    });
+    visible.hazards.value = true;
+    await nextTick();
+    expect(layer.getLayers()).toHaveLength(3);
+    const areas = layer.getLayers() as L.Polygon[];
+    expect(areas.map((area) => area.getBounds().getEast()).sort((a, b) => a - b)).toEqual([
+      10, 15, 40,
+    ]);
+    expect(host.querySelectorAll('path.map-hazard--sniper[role="button"]')).toHaveLength(2);
+  });
   it('draws hazard areas below objectives, faded off the selected floor', async () => {
     const { layer, visible, floor, hint } = setup();
     visible.hazards.value = true;

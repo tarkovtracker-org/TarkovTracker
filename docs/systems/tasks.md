@@ -614,6 +614,16 @@ and the Factory emergency exit key beside ZB-013's activation requirement. Smoke
 availability signal, not a flare the player must bring. Additional activation steps and cues are
 not invented when data is missing. Refresh both sections in the overlay; the app keeps no copy.
 
+## Overlapping map zones
+
+The map combines overlapping polygons within one task objective or one hazard type when they
+cover the same rendered floors. Each connected area gets one outline and one fill. Separate
+objectives remain selectable even when their boundaries match. Interior gaps stay clear and
+are excluded from hit testing. Point markers and the underlying artwork are unchanged.
+
+`app/features/maps/utils/mapZoneUnion.ts` uses `polygon-clipping` in game coordinates before
+projecting the rings into Leaflet. If clipping fails, the original areas remain visible.
+
 ## Map detail layers
 
 Three opt-in layers show hazards, switches and locked doors from the map's own `hazards`,

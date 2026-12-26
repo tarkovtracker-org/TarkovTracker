@@ -1,4 +1,5 @@
 import { useWikiLink } from '@/composables/useWikiLink';
+import { hazardAreas, zoneRings, type HazardArea } from '@/features/maps/utils/mapZoneUnion';
 import { createMapPinElement, MAP_PIN_ICON_CLASS } from '@/features/maps/utils/markerGlyphs';
 import {
   createTacticalDetails,
@@ -7,12 +8,11 @@ import {
 } from '@/features/maps/utils/tacticalDetails';
 import { useMetadataStore } from '@/stores/useMetadata';
 import { toTrustedGameLinkUrl } from '@/utils/externalUrl';
-import { outlineToLatLngArray, gameToLatLng } from '@/utils/mapCoordinates';
+import { gameToLatLng } from '@/utils/mapCoordinates';
 import {
   getTacticalHazards,
   getTacticalLocks,
   getTacticalSwitches,
-  type TacticalHazard,
   type TacticalLock,
   type TacticalSwitch,
 } from '@/utils/maps/tacticalLocations';
@@ -94,6 +94,7 @@ export function useTacticalMapLayers(options: TacticalMapLayersOptions) {
   const listOf = <T>(read: (map: TarkovMap) => T[]) =>
     computed(() => (options.drawable() ? read(options.map()) : []));
   const hazards = listOf(getTacticalHazards);
+  const mergedHazards = computed(() => hazardAreas(options.map(), hazards.value));
   const switches = listOf(getTacticalSwitches);
   const locks = listOf(getTacticalLocks);
   /**
@@ -136,7 +137,7 @@ export function useTacticalMapLayers(options: TacticalMapLayersOptions) {
   function createPin(
     leafletApi: typeof L,
     kind: MapTacticalGlyphKind,
-    elevation: TacticalHazard['elevation'],
+    elevation: HazardArea['elevation'],
     details: PinDetails
   ): L.Layer {
     const { label, notes = [], color } = details;
@@ -157,7 +158,7 @@ export function useTacticalMapLayers(options: TacticalMapLayersOptions) {
     });
     return bindDetails(marker, details, -28);
   }
-  function createHazard(leafletApi: typeof L, instance: L.Map, hazard: TacticalHazard): L.Layer {
+  function createHazard(leafletApi: typeof L, instance: L.Map, hazard: HazardArea): L.Layer {
     const label = t(`maps.tactical.hazards.${hazard.kind}`);
     const color = MAP_TACTICAL_COLORS[hazard.kind];
     if (!hazard.outline) {
@@ -165,7 +166,7 @@ export function useTacticalMapLayers(options: TacticalMapLayersOptions) {
     }
     const hint = options.floorHint(hazard.elevation);
     const fade = hint ? 0.4 : 1;
-    const area = leafletApi.polygon(outlineToLatLngArray(hazard.outline), {
+    const area = leafletApi.polygon(zoneRings(hazard.outline, hazard.holes), {
       className: `map-hazard map-hazard--${hazard.kind} ${HAZARD_FOCUS_CLASS}`,
       pane: hazardPane(instance),
       color,
@@ -232,7 +233,9 @@ export function useTacticalMapLayers(options: TacticalMapLayersOptions) {
     const leafletApi = leaflet.value;
     const map = instance.value;
     const entries = [
-      ...drawnWhen(visible.hazards, hazards).map((entry) => createHazard(leafletApi, map, entry)),
+      ...drawnWhen(visible.hazards, mergedHazards).map((entry) =>
+        createHazard(leafletApi, map, entry)
+      ),
       ...drawnWhen(visible.switches, switches).map((entry) => createSwitch(leafletApi, entry)),
       ...drawnWhen(visible.locks, locks).map((entry) => createLock(leafletApi, entry)),
     ];

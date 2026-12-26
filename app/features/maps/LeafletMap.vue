@@ -325,6 +325,7 @@
     type MapLayerGroup,
     type MapLayerItem,
   } from '@/features/maps/utils/mapLayerGroups';
+  import { objectiveAreas, zoneCenterX, zoneRings } from '@/features/maps/utils/mapZoneUnion';
   import {
     createMapPinElement,
     dimOffFloorPin,
@@ -362,12 +363,7 @@
   import { isWebUrl } from '@/utils/externalUrl';
   import { useLocaleNumberFormatter } from '@/utils/formatters';
   import { logger } from '@/utils/logger';
-  import {
-    gameToLatLng,
-    outlineToLatLngArray,
-    isValidMapSvgConfig,
-    isValidMapTileConfig,
-  } from '@/utils/mapCoordinates';
+  import { gameToLatLng, isValidMapSvgConfig, isValidMapTileConfig } from '@/utils/mapCoordinates';
   import { getBossPins, type BossPin } from '@/utils/maps/bossSpawnLocations';
   import { isSavedMapLayerKey } from '@/utils/maps/mapLayerVisibility';
   import { getObjectiveTypeColors, MAP_OBJECTIVE_PALETTES } from '@/utils/maps/objectiveColors';
@@ -1132,6 +1128,7 @@
         kind: 'zone';
         objectiveId: string;
         latLngs: L.LatLngExpression[];
+        holes: L.LatLngExpression[][];
         area: number;
         polygon: L.Polygon;
         centerMarker: L.CircleMarker;
@@ -1226,6 +1223,7 @@
           kind: 'zone',
           objectiveId: source.objectiveId,
           ring: source.latLngs,
+          holes: source.holes,
           area: source.area,
           center: source.centerMarker.getLatLng(),
           radius: source.centerMarker.getRadius(),
@@ -1562,6 +1560,7 @@
       centerMarker: L.CircleMarker;
       chip: HTMLElement | null;
       latLngs: L.LatLngExpression[];
+      holes: L.LatLngExpression[][];
       area: number;
       objectiveId: string;
       taskId: string | undefined;
@@ -1632,19 +1631,16 @@
         registerTaskChip(taskId, chip);
         pointEntries.push({ marker, chip, objectiveId, taskId });
       });
-      mark.zones.forEach((zone) => {
-        if (zone.map.id !== props.map.id) return;
-        if (zone.outline.length < 3) return;
-        const latLngs = outlineToLatLngArray(zone.outline);
-        if (latLngs.length < 3) return;
+      objectiveAreas(props.map, mark.zones).forEach((zone) => {
+        const rings = zoneRings(zone.outline, zone.holes);
         const zoneColor = markerColor;
-        const polygonLatLngs = latLngs.map((ll) => [ll.lat, ll.lng]) as L.LatLngExpression[];
-        const polygon = L.polygon(polygonLatLngs, {
+        const polygon = L.polygon(rings, {
           color: zoneColor,
           fillColor: zoneColor,
           ...zoneOutlineStyle(Number.POSITIVE_INFINITY, false, mapZoneOpacity.value),
         });
         const center = polygon.getBounds().getCenter();
+        center.lng = zoneCenterX(zone, center.lng, center.lat);
         const centerMarker = L.circleMarker([center.lat, center.lng], {
           radius: OBJECTIVE_DOT_RADIUS,
           fillColor: zoneColor,
@@ -1652,15 +1648,18 @@
           weight: 1.5,
           ...OBJECTIVE_HIT_DOT_STYLE,
         });
-        const offFloor = addObjectiveElevation(centerMarker, zone);
+        const offFloor = addObjectiveElevation(centerMarker, zone.elevation);
         const chip = addGlyph(center, glyphKind, zoneColor, offFloor);
         registerTaskChip(taskId, chip);
-        const area = calculateZoneArea(zone.outline);
+        const area =
+          calculateZoneArea(zone.outline) -
+          zone.holes.reduce((sum, hole) => sum + calculateZoneArea(hole), 0);
         zoneEntries.push({
           polygon,
           centerMarker,
           chip,
-          latLngs: polygonLatLngs,
+          latLngs: rings[0]!,
+          holes: rings.slice(1),
           area,
           objectiveId,
           taskId,
@@ -1669,12 +1668,12 @@
     });
     zoneEntries
       .sort((a, b) => b.area - a.area)
-      .forEach(({ polygon, centerMarker, chip, latLngs, area, objectiveId, taskId }) => {
+      .forEach(({ polygon, centerMarker, chip, latLngs, holes, area, objectiveId, taskId }) => {
         if (objectiveId) {
           const zoneControl = attachHoverPinPopup(
             polygon,
             objectiveId,
-            () => polygon.getBounds().getCenter(),
+            () => centerMarker.getLatLng(),
             chip
           );
           attachHoverPinPopup(centerMarker, objectiveId, () => centerMarker.getLatLng(), chip);
@@ -1683,6 +1682,7 @@
               kind: 'zone',
               objectiveId,
               latLngs,
+              holes,
               area,
               polygon,
               centerMarker,
