@@ -539,11 +539,15 @@ describe('useDataBackup', () => {
     });
   });
   describe('exportSupersededProgress', () => {
-    it('requires a signed-in owner and an available copy', async () => {
-      const { exportSupersededProgress } = await loadComposable();
-      await expect(exportSupersededProgress()).rejects.toThrow('No superseded progress');
+    it('requires a copy that belongs to the current session', async () => {
+      const { saveSupersededProgressCopy } = await import('@/stores/tarkov/supersededProgress');
+      const guest = saveSupersededProgressCopy('guest', 'pvp', null, tarkovStore.$state.pvp, 1)!;
+      const { discardSupersededProgress, exportSupersededProgress } = await loadComposable();
+      await expect(exportSupersededProgress(guest.id)).rejects.toThrow('No superseded progress');
+      expect(() => discardSupersededProgress(guest.id)).toThrow('superseded_copy_unavailable');
       supabaseUser.id = '';
-      await expect(exportSupersededProgress()).rejects.toThrow('Sign in');
+      discardSupersededProgress(guest.id);
+      await expect(exportSupersededProgress(guest.id)).rejects.toThrow('No superseded progress');
     });
     it('downloads only the current owner copies without owner identifiers', async () => {
       const { saveSupersededProgressCopy } = await import('@/stores/tarkov/supersededProgress');
@@ -610,6 +614,19 @@ describe('useDataBackup', () => {
         revoke.mockRestore();
         click.mockRestore();
       }
+    });
+    it('restores a signed-out copy only while signed out', async () => {
+      const { listSupersededProgressCopies, saveSupersededProgressCopy } =
+        await import('@/stores/tarkov/supersededProgress');
+      const progress = { ...tarkovStore.$state.pvp, level: 33 };
+      const guest = saveSupersededProgressCopy('guest', 'pvp', null, progress, 1)!;
+      applyPatches();
+      const { restoreSupersededProgress } = await loadComposable();
+      await expect(restoreSupersededProgress(guest.id)).rejects.toThrow('unavailable');
+      supabaseUser.id = '';
+      await restoreSupersededProgress(guest.id);
+      expect(tarkovStore.$state.pvp.level).toBe(33);
+      expect(listSupersededProgressCopies('user-123')).toEqual([]);
     });
     it('restores a retained copy under the new quest IDs and keeps the archived IDs', async () => {
       applyPatches();
@@ -845,6 +862,15 @@ describe('useDataBackup', () => {
       progress: { ...tarkovStore.$state.pvp, level: 21 },
       ...overrides,
     });
+    it('adds a Seasonal copy of unknown season without making it restorable', async () => {
+      const backup = await loadComposable();
+      await backup.parseBackupFile(supersededFile([fileCopy({ mode: 'seasonal' })]));
+      const { isRestorableSupersededCopy, listSupersededProgressCopies } =
+        await import('@/stores/tarkov/supersededProgress');
+      const copies = listSupersededProgressCopies('user-123');
+      expect(copies).toMatchObject([{ mode: 'seasonal', seasonNumber: null }]);
+      expect(copies.some(isRestorableSupersededCopy)).toBe(false);
+    });
     it('adds every copy to this browser for review instead of applying it', async () => {
       const gtag = vi.fn();
       vi.stubGlobal('gtag', gtag);
@@ -961,7 +987,7 @@ describe('useDataBackup', () => {
     it.each([
       ['an empty copy list', []],
       ['an unknown mode', [fileCopy({ mode: 'arena' })]],
-      ['a Seasonal copy without a season', [fileCopy({ mode: 'seasonal' })]],
+      ['a Seasonal copy with an invalid season', [fileCopy({ mode: 'seasonal', seasonNumber: 0 })]],
       ['invalid progress', [fileCopy({ progress: { pmcFaction: 'SCAV' } })]],
       ['a capture time past the Date range', [fileCopy({ supersededAt: 8_640_000_000_000_001 })]],
       ['a fractional capture time', [fileCopy({ supersededAt: 1.5 })]],

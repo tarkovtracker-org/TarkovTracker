@@ -388,6 +388,11 @@ through the Nitro proxy `/api/tarkov-dev/profile`, which layers cost and abuse c
 - Ordinary success responses are browser-cacheable (`private`); explicit `fresh=1` responses and
   error responses never are.
 - The client accepts the verified Tarkov.dev `pvp-season` profile source for Seasonal progress.
+- A Seasonal profile, from a URL or a file, is importable only when its `updated` time falls inside
+  the `ACTIVE_SEASON` window. An earlier, later or missing time returns `profile_other_season`, is
+  checked again at confirmation, and is not overridable with `allowStale`. `updated` records when
+  Tarkov.dev refreshed the profile, so it is the best available evidence rather than proof of season.
+  PvP and PvE imports ignore the window.
   Seasonal EFT-log imports use the event and active-season safeguards specified in [EFT log import](#eft-log-import).
 
 ## EFT log import

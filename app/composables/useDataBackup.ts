@@ -26,6 +26,7 @@ import {
   removeSupersededProgressCopy,
   saveSupersededProgressCopies,
   saveSupersededProgressCopy,
+  supersededCopyOwner,
   type SupersededCopyInput,
   type SupersededProgressCopy,
 } from '@/stores/tarkov/supersededProgress';
@@ -944,8 +945,7 @@ export function useDataBackup(surface: ProgressImportSurface = 'settings'): UseD
     recoveryExportPending.value = false;
   }
   function ownedSupersededCopy(copyId: string): { ownerId: string; copy: SupersededProgressCopy } {
-    const ownerId = $supabase.user.id;
-    if (!ownerId) throw new Error('settings.data_management.recovery_copies_sign_in');
+    const ownerId = supersededCopyOwner($supabase.user.id);
     const copy = listSupersededProgressCopies(ownerId).find((candidate) => candidate.id === copyId);
     if (!copy) throw new Error('settings.data_management.superseded_copy_unavailable');
     return { ownerId, copy };
@@ -972,7 +972,7 @@ export function useDataBackup(surface: ProgressImportSurface = 'settings'): UseD
     ownerId: string,
     generation: number
   ): void {
-    if (ownerId !== currentImportOwner())
+    if (ownerId !== supersededCopyOwner(currentImportOwner()))
       throw new Error('settings.data_management.import_owner_changed');
     if (generation !== importGeneration) throw new Error(BACKUP_RESTORE_UNAVAILABLE);
     if (JSON.stringify(ownedSupersededCopy(copy.id).copy) !== JSON.stringify(copy))
@@ -1006,8 +1006,7 @@ export function useDataBackup(surface: ProgressImportSurface = 'settings'): UseD
       throw new Error('settings.data_management.superseded_discard_failed');
   }
   async function exportSupersededProgress(copyId?: string): Promise<void> {
-    const ownerId = $supabase.user.id;
-    if (!ownerId) throw new Error('Sign in to export superseded progress');
+    const ownerId = supersededCopyOwner($supabase.user.id);
     const copies = listSupersededProgressCopies(ownerId).filter(
       (copy) => copyId === undefined || copy.id === copyId
     );

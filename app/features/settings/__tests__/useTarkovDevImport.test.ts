@@ -3,7 +3,7 @@ import { mockNuxtImport } from '@nuxt/test-utils/runtime';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { ref, type Ref } from 'vue';
 import { invalidateStartupOwnership } from '@/stores/tarkov/startupOwnership';
-import type { GameMode } from '@/utils/constants';
+import { ACTIVE_SEASON, type GameMode } from '@/utils/constants';
 import type { TarkovDevImportResult } from '@/utils/tarkovDevProfileParser';
 const tracking = vi.hoisted(() => ({ seasonalOpen: false }));
 vi.mock('@/utils/constants', async (importOriginal) => {
@@ -109,6 +109,8 @@ const createImportData = (
   updatedAt: null,
   ...overrides,
 });
+const SEASON_START = Date.parse(ACTIVE_SEASON.startsAt!);
+const IN_SEASON = SEASON_START + 86_400_000;
 const createFile = (text: string): File =>
   ({
     text: vi.fn().mockResolvedValue(text),
@@ -649,7 +651,7 @@ describe('useTarkovDevImport', () => {
     });
     mockFetch.mockResolvedValue({ aid: 8560316 });
     mockParseTarkovDevProfile.mockReturnValue({
-      data: createImportData({ tarkovUid: 8560316 }),
+      data: createImportData({ tarkovUid: 8560316, updatedAt: IN_SEASON }),
       ok: true,
     });
     const composable = await loadComposable();
@@ -670,6 +672,91 @@ describe('useTarkovDevImport', () => {
     expect(mockRecordImportCompletion).toHaveBeenCalledWith(8560316, 'seasonal', 60 * 60_000);
     expect(tarkovStore.switchGameMode).toHaveBeenNthCalledWith(2, 'pvp');
     expect(composable.importState.value).toBe('success');
+  });
+  describe('Seasonal profiles without proof they are from the active season', () => {
+    const url = 'https://tarkov.dev/players/pvp-season/8560316';
+    const expectNothingApplied = () => {
+      expect(tarkovStore.switchGameMode).not.toHaveBeenCalled();
+      expect(tarkovStore.setTarkovUid).not.toHaveBeenCalled();
+      expect(tarkovStore.setPMCFaction).not.toHaveBeenCalled();
+      expect(tarkovStore.mergeImportedAchievements).not.toHaveBeenCalled();
+      expect(tarkovStore.saveProgressNow).not.toHaveBeenCalled();
+      expect(mockRecordImportCompletion).not.toHaveBeenCalled();
+    };
+    const parsedAt = (updatedAt: number | null) =>
+      mockParseTarkovDevProfile.mockReturnValue({
+        data: createImportData({ tarkovUid: 8560316, updatedAt }),
+        ok: true,
+      });
+    beforeEach(() => {
+      tracking.seasonalOpen = true;
+      mockFetch.mockResolvedValue({ aid: 8560316 });
+    });
+    afterEach(() => {
+      tracking.seasonalOpen = false;
+    });
+    const outside: [string, number | null][] = [
+      ['captured before the season', SEASON_START - 1],
+      ['without a capture time', null],
+      ['captured after the season', Date.parse(ACTIVE_SEASON.endsAt!)],
+    ];
+    it.each(outside)('refuses a file %s', async (_label, updatedAt) => {
+      parsedAt(updatedAt);
+      const composable = await loadComposable();
+      await composable.parseFile(createFile('{}'));
+      expect(composable.importState.value).toBe('preview');
+      await composable.confirmImport('seasonal');
+      expect(composable.importErrorCode.value).toBe('profile_other_season');
+      expectNothingApplied();
+    });
+    it.each(outside)('refuses a URL profile %s even with allowStale', async (_label, updatedAt) => {
+      parsedAt(updatedAt);
+      const composable = await loadComposable();
+      expect(await composable.parseProfileUrl(url, { allowStale: true })).toBeNull();
+      expect(composable.importErrorCode.value).toBe('profile_other_season');
+      await composable.confirmImport('seasonal');
+      expectNothingApplied();
+    });
+    it.each(outside)(
+      'leaves a profile %s out of a multi-mode import',
+      async (_label, updatedAt) => {
+        parsedAt(updatedAt);
+        mockFetch.mockResolvedValue({
+          tarkovUid: 8560316,
+          profiles: { pvp: { status: 'ok', profile: {} }, seasonal: { status: 'ok', profile: {} } },
+        });
+        const composable = await loadComposable();
+        const preview = await composable.parseProfileModes(url, ['pvp', 'seasonal'], {
+          allowStale: true,
+        });
+        expect(preview?.modes).toMatchObject({
+          pvp: { status: 'ok' },
+          seasonal: { status: 'other_season' },
+        });
+        mockFetch.mockResolvedValue({ aid: 8560316 });
+        expect(await composable.refetchPreviewMode('seasonal', { allowStale: true })).toBe(false);
+        expect(composable.multiPreview.value?.modes.seasonal?.status).toBe('other_season');
+        expect(await composable.confirmMultiImport(['pvp', 'seasonal'])).toEqual(['pvp']);
+        expect(tarkovStore.switchGameMode).not.toHaveBeenCalledWith('seasonal');
+      }
+    );
+    it('explains the refusal when Seasonal is the only requested mode', async () => {
+      parsedAt(SEASON_START - 1);
+      mockFetch.mockResolvedValue({
+        tarkovUid: 8560316,
+        profiles: { seasonal: { status: 'ok', profile: {} } },
+      });
+      const composable = await loadComposable();
+      expect(await composable.parseProfileModes(url, ['seasonal'])).toBeNull();
+      expect(composable.importErrorCode.value).toBe('profile_other_season');
+    });
+    it.each(['pvp', 'pve'] as const)('still imports the same file into %s', async (mode) => {
+      parsedAt(null);
+      const composable = await loadComposable();
+      await composable.parseFile(createFile('{}'));
+      await composable.confirmImport(mode);
+      expect(composable.importState.value).toBe('success');
+    });
   });
   it('reports a UID owned by another account instead of success', async () => {
     mockFetch.mockResolvedValue({ aid: 8560316 });
