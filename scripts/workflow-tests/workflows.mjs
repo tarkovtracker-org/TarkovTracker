@@ -26,6 +26,20 @@ test('Lighthouse audits main weekly or on dispatch and never runs on pull reques
   assert.match(jobBlock(workflow, 'lighthouse'), /configPath: \.github\/lighthouserc\.json/);
   assert.doesNotMatch(read(prChecks), /lighthouse/i);
 });
+test('coverage thresholds run on main pushes and dispatches, not on pull requests or the queue', () => {
+  const coverage = jobBlock(read('.github/workflows/ci.yml'), 'coverage');
+  const condition = coverage.match(/^ {4}if: (.*)$/m)?.[1];
+  const runs = (event, full = 'true') =>
+    new Function('needs', 'github', `return ${condition}`)(
+      { changes: { outputs: { full } } },
+      { event_name: event }
+    );
+  assert.equal(runs('push'), true);
+  assert.equal(runs('workflow_dispatch'), true);
+  assert.equal(runs('pull_request'), false);
+  assert.equal(runs('merge_group'), false);
+  assert.equal(runs('push', 'false'), false);
+});
 test('automatic ui labeling ignores test-only component and feature changes', () => {
   const config = read('.github/labeler.yml').match(/^ui:\n([\s\S]*?)(?=^\S)/m)?.[1];
   assert.ok(config?.includes('all-globs-to-any-file:'), 'require a UI match on a single file');
