@@ -1,4 +1,10 @@
 BEGIN;
+
+-- Exercise the between-seasons contract inside this test transaction.
+CREATE OR REPLACE FUNCTION private.seasonal_tracking_open()
+RETURNS boolean LANGUAGE sql STABLE SET search_path = ''
+AS $$ SELECT false $$;
+
 SELECT plan(18);
 SELECT set_config('test.pause_season', private.active_season_number()::text, true);
 
