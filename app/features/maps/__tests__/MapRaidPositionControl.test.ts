@@ -94,6 +94,7 @@ describe('raid position control', () => {
       expect(wrapper.get('select').element.value).toBe('raid_start');
       await wrapper.get('select').setValue('screenshot');
       expect(session.setAutoSwitchMode).toHaveBeenCalledExactlyOnceWith('screenshot');
+      expect(wrapper.text()).toContain('maps.raid_position.screenshot_instructions');
       await wrapper.findAll('button').at(-1)!.trigger('click');
       expect(session.start).toHaveBeenCalledExactlyOnceWith(true);
       await wrapper.get('input[type="checkbox"]').setValue(false);
@@ -128,7 +129,16 @@ describe('raid position control', () => {
         'bg-success-400'
       );
       const trigger = wrapper.get('[data-testid="map-raid-position-toggle"]');
-      expect(trigger.attributes('aria-label')).toContain('app_bar.log_sync.status.watching');
+      expect
+        .soft(trigger.attributes('aria-label'))
+        .toContain('maps.raid_position.screenshot_title');
+      expect
+        .soft(wrapper.findAll('button').at(-2)!.attributes('label'))
+        .toBe('maps.raid_position.center_on_screenshots');
+      expect
+        .soft(wrapper.findAll('button').at(-1)!.text())
+        .toBe('maps.raid_position.stop_watching');
+      expect(trigger.attributes('aria-label')).toContain('maps.raid_position.status_watching');
       expect(wrapper.get('[role="status"]').text()).toContain('maps.raid_position.waiting');
       position.value = { x: 0, y: 0, z: 0, heading: 0, capturedAt: 1 };
       await wrapper.vm.$nextTick();
@@ -146,7 +156,9 @@ describe('raid position control', () => {
       expect(session.disableScreenshotCleanup).toHaveBeenCalledOnce();
       session.screenshotCleanupStatus.value = 'error';
       await wrapper.vm.$nextTick();
-      expect(wrapper.get('[role="alert"]').text()).toBe('settings.raid_position.cleanup.error');
+      expect(wrapper.get('[role="alert"]').text()).toBe(
+        'settings.raid_position.cleanup.cleanup_failed'
+      );
       session.screenshotCleanupStatus.value = 'off';
       status.value = 'error';
       await wrapper.vm.$nextTick();
