@@ -968,25 +968,40 @@ const rebaseGuestManualHistory = (
 };
 const rebasedEditClock = (same: boolean, accepted: number, incoming: number): number =>
   same ? accepted : Math.max(Date.now(), accepted + 1, incoming);
+const rebaseProgressState = (
+  accepted: UserState,
+  before: UserState,
+  after: UserState,
+  live: boolean
+): UserState => ({
+  ...(rebaseGuestRecord(
+    accepted,
+    before as unknown as Record<string, unknown>,
+    after as unknown as Record<string, unknown>
+  ) as unknown as UserState),
+  ...Object.fromEntries(
+    GAME_MODE_VALUES.map((mode) => [
+      mode,
+      rebaseGuestMode(accepted[mode], before[mode], after[mode], live),
+    ])
+  ),
+});
+/** Replay the edits between two in-memory states onto a newly accepted state. */
+export const rebaseLiveProgressEdits = (
+  accepted: UserState,
+  before: UserState,
+  after: UserState
+): UserState => rebaseProgressState(accepted, before, after, true);
+/** Compares the fields the cloud stores; local-only markers are not edits. */
+export const sameSyncedProgress = (left: UserState, right: UserState): boolean =>
+  sameMetadata(left, right) && GAME_MODE_VALUES.every((mode) => deepEqual(left[mode], right[mode]));
 const rebaseGuestSnapshot = (
   accepted: PersistedProgressSnapshot,
   before: PersistedProgressSnapshot,
   after: PersistedProgressSnapshot,
   live = false
 ): PersistedProgressSnapshot => {
-  const state = {
-    ...(rebaseGuestRecord(
-      accepted.state,
-      before.state as unknown as Record<string, unknown>,
-      after.state as unknown as Record<string, unknown>
-    ) as unknown as UserState),
-    ...Object.fromEntries(
-      GAME_MODE_VALUES.map((mode) => [
-        mode,
-        rebaseGuestMode(accepted.state[mode], before.state[mode], after.state[mode], live),
-      ])
-    ),
-  };
+  const state = rebaseProgressState(accepted.state, before.state, after.state, live);
   return {
     ...after,
     state,

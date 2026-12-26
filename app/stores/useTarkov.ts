@@ -41,6 +41,7 @@ import {
   parsePersistedProgressState,
   progressStorageSerializer,
   readPersistedProgressState,
+  sameSyncedProgress,
   persistActiveProgressValue,
   invalidateActiveProgressWrites,
   setActiveProgressWritesBlocked,
@@ -101,7 +102,7 @@ import {
   performReset,
   retainPausedSeasonalBeforeReset,
 } from '@/stores/tarkov/resetEngine';
-import { loadInitialProgress } from '@/stores/tarkov/startupLoad';
+import { loadInitialProgress, type StartupLoadResult } from '@/stores/tarkov/startupLoad';
 import {
   beginStartupOwnership,
   invalidateStartupOwnership,
@@ -967,21 +968,26 @@ const applyPostLoadRepairs = (store: TarkovStore): number =>
   countStoryIdChanges(store.migrateStoryObjectiveIds()) +
   store.repairFailedTaskStates() +
   store.repairCompletedTaskObjectives();
+type UnsavedStartupEdits = Pick<StartupLoadResult, 'hasUnsavedEdits' | 'initialAcknowledgedState'>;
+/** Uploads repairs with any edits made so far; reports the edits made while the upload ran. */
 const persistPostLoadChanges = async (
   store: TarkovStore,
   userId: string,
   isStartupCurrent: StartupOwnershipGuard
-): Promise<void> => {
+): Promise<UnsavedStartupEdits> => {
   const { $supabase } = useNuxtApp();
+  const uploaded = cloneStateSnapshot(store.$state);
   try {
     recordLocalSyncTime();
-    const { error } = await syncProgressState($supabase.client, userId, store.$state);
-    if (!isStartupCurrent()) return;
-    if (error) throw error;
+    const { error } = await syncProgressState($supabase.client, userId, uploaded);
+    if (error && isStartupCurrent()) throw error;
   } catch (error) {
     logger.error('[TarkovStore] Failed to persist post-load data migration/repair:', error);
     throw error;
   }
+  return sameSyncedProgress(uploaded, store.$state)
+    ? { hasUnsavedEdits: false }
+    : { hasUnsavedEdits: true, initialAcknowledgedState: uploaded };
 };
 let stopTarkovUidConflictWatch: (() => void) | null = null;
 /** A UID another account owns is dropped locally so later syncs stop resubmitting it. */
@@ -1149,15 +1155,21 @@ export async function initializeTarkovSync() {
     (count, mode) => count + checkpointLegacyTraderStanding(tarkovStore[mode]),
     0
   );
+  let unsaved: UnsavedStartupEdits = loadResult;
   if (repaired > 0 || loadResult.needsRemoteCleanup) {
-    await persistPostLoadChanges(tarkovStore, userId, isStartupCurrent);
+    unsaved = await persistPostLoadChanges(tarkovStore, userId, isStartupCurrent);
     if (!isStartupCurrent()) return;
   }
   const syncStart = {
     hadRemoteData: loadResult.hadRemoteData,
-    initialAcknowledgedState: loadResult.initialAcknowledgedState,
-    hasUnsavedHandoff:
-      checkpoints > 0 || hasUnsavedProgressChanges() || startupCloudState.awaitsUpload,
+    initialAcknowledgedState:
+      unsaved.initialAcknowledgedState ?? loadResult.initialAcknowledgedState,
+    hasUnsavedHandoff: [
+      unsaved.hasUnsavedEdits,
+      checkpoints > 0,
+      hasUnsavedProgressChanges(),
+      startupCloudState.awaitsUpload,
+    ].some(Boolean),
     onSynced: retireRecoveryCopyOnFirstSync(userId, startupCloudState.retirementPending),
   };
   startProgressSync(tarkovStore, userId, syncStart, isStartupCurrent);
