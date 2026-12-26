@@ -139,7 +139,7 @@ const uiConfig = {
   toaster: {
     slots: {
       viewport:
-        'fixed flex flex-col w-[calc(100%-2rem)] sm:w-96 z-(--z-toast) data-[expanded=true]:h-(--height) focus:outline-none',
+        'fixed flex flex-col mb-(--bottom-bar-h) w-[calc(100%-2rem)] sm:w-96 z-(--z-toast) data-[expanded=true]:h-(--height) focus:outline-none',
     },
   },
   // Card configuration - matches TarkovTracker panel elevation and theme-aware borders

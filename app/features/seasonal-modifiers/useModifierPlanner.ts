@@ -6,7 +6,7 @@ import {
 import {
   lowestNetCost,
   netCostOf,
-  suggestBalance,
+  suggestPicks,
   type ModifierDisplay,
 } from '@/features/seasonal-modifiers/planner';
 import { logger } from '@/utils/logger';
@@ -21,9 +21,12 @@ export function useModifierPlanner(
   userId: Readonly<Ref<string | null>>,
   account: AccountPlan
 ) {
+  const sharedIds = shallowRef<string[] | null>(null);
   const guestIds = shallowRef<string[]>([]);
   const guestSaveFailed = ref(false);
-  const selectedIds = computed(() => new Set(userId.value ? account.modifierIds : guestIds.value));
+  const selectedIds = computed(
+    () => new Set(sharedIds.value ?? (userId.value ? account.modifierIds : guestIds.value))
+  );
   const status = computed(() => (userId.value ? account.status : 'ready'));
   const saving = computed(() => !!userId.value && account.saving);
   const saveFailed = computed(() => (userId.value ? account.saveFailed : guestSaveFailed.value));
@@ -34,7 +37,7 @@ export function useModifierPlanner(
   const earned = computed(() => -netCostOf(picked.value.filter((item) => item.netCost < 0)));
   const net = computed(() => spent.value - earned.value);
   const floor = computed(() => lowestNetCost(net.value, available.value));
-  const suggestion = computed(() => suggestBalance(net.value, available.value));
+  const suggestion = computed(() => suggestPicks(net.value, available.value));
   // Only the id is stored; the name is read from the current items so a language switch updates it.
   const blockedPick = ref<{ id: string; attempted: number; minimum: number } | null>(null);
   const blocked = computed(() => {
@@ -75,6 +78,10 @@ export function useModifierPlanner(
     }
   }
   function saveSelection(ids: Set<string>) {
+    if (sharedIds.value !== null) {
+      sharedIds.value = [...ids];
+      return;
+    }
     if (userId.value) account.save([...ids]);
     else saveGuest([...ids]);
   }
@@ -109,6 +116,7 @@ export function useModifierPlanner(
     blockedPick.value = null;
   }
   return {
+    sharedIds,
     selected,
     spent,
     earned,

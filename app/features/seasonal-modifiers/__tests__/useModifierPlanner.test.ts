@@ -72,6 +72,19 @@ const localizedPreview = {
 } as unknown as SeasonPreview;
 describe('seasonal modifier selection persistence', () => {
   beforeEach(() => localStorage.clear());
+  it('isolates shared selections, edits and resets from personal picks', () => {
+    const planner = openPlanner();
+    toggle(planner, perk);
+    planner.sharedIds.value = [drawback.id];
+    expect([...planner.selected.value]).toEqual([drawback.id]);
+    toggle(planner, perk);
+    expect(planner.net.value).toBe(0);
+    planner.clear();
+    expect(planner.selected.value.size).toBe(0);
+    planner.sharedIds.value = null;
+    expect([...planner.selected.value]).toEqual([perk.id]);
+    planner.close();
+  });
   it('keeps selections, budget and suggestion when the displayed language changes', () => {
     const locale = ref('en');
     const catalog = computed(() => previewModifiers(localizedPreview, locale.value));
