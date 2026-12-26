@@ -87,7 +87,7 @@ describe('seasonTwoBanner', () => {
         })
       ).toEqual({
         phase: 'active',
-        dismissBucket: 'active',
+        dismissBucket: 'data_update',
         countdown: null,
         canSwitchToSeasonal: true,
       });
@@ -100,7 +100,7 @@ describe('seasonTwoBanner', () => {
         })
       ).toEqual({
         phase: 'active',
-        dismissBucket: 'active',
+        dismissBucket: 'data_update',
         countdown: null,
         canSwitchToSeasonal: false,
       });
@@ -151,6 +151,15 @@ describe('seasonTwoBanner', () => {
           trackingGameModes: OPEN_MODES,
           currentGameMode: GAME_MODES.PVP,
           dismissedBucket: 'active',
+        })?.phase
+      ).toBe('active');
+      expect(
+        resolveSeasonTwoBanner({
+          nowMs: utc('2026-12-26T18:00:00.000Z'),
+          activeSeasonNumber: 2,
+          trackingGameModes: OPEN_MODES,
+          currentGameMode: GAME_MODES.PVP,
+          dismissedBucket: 'data_update',
         })
       ).toBeNull();
     });

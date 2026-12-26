@@ -2,12 +2,12 @@
   <section
     v-if="banner"
     :aria-label="t('page.dashboard.season_banner.region_label')"
-    class="bg-surface-900 border-line flex flex-wrap items-center gap-x-3 gap-y-1 border-b px-3 pb-1.5 sm:px-6"
-    :class="appStore.winterEnabled ? 'pt-6' : 'pt-1.5'"
+    class="bg-surface-900 border-line flex flex-wrap items-center gap-x-3 gap-y-1 border-b px-4 pb-1.5 sm:px-6"
+    :class="appStore.winterEnabled ? 'pt-8' : 'pt-1.5'"
     data-testid="dashboard-season-banner"
   >
     <UIcon :name="phaseIcon" class="text-warning-400 size-4 shrink-0" aria-hidden="true" />
-    <p class="text-surface-300 min-w-0 flex-1 basis-56 text-xs leading-relaxed">
+    <p class="text-surface-300 min-w-0 flex-1 basis-48 text-xs leading-relaxed">
       <span class="text-surface-50 font-semibold">
         {{ headlineText }}
         <time
@@ -21,7 +21,7 @@
       </span>
       {{ bodyText }}
     </p>
-    <div class="ml-auto flex shrink-0 items-center gap-1">
+    <div class="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-1">
       <UButton
         size="xs"
         color="neutral"
@@ -37,7 +37,7 @@
         size="xs"
         color="neutral"
         variant="ghost"
-        class="motion-reduce:transition-none"
+        class="hidden motion-reduce:transition-none sm:inline-flex"
         :to="SEASON_TWO_PLANNER_PATH"
         data-testid="dashboard-season-planner"
       >
@@ -100,9 +100,10 @@
   const BODY_KEY_BY_PHASE = {
     maintenance: 'page.dashboard.season_banner.maintenance_body',
     awaiting_launch: 'page.dashboard.season_banner.awaiting_body',
+    active: 'page.dashboard.season_banner.active_body',
   } as const;
   const { t } = useI18n({ useScope: 'global' });
-  // The winter string lights hang over the top of this strip.
+  // The winter string lights hang 2rem (h-8) over the top of this strip.
   const appStore = useAppStore();
   const tarkovStore = useTarkovStore();
   const { dataLoading, switchMode } = useGameModeSwitch();
@@ -137,14 +138,8 @@
   const countdownText = computed(() =>
     banner.value?.countdown ? formatCountdown(banner.value.countdown) : ''
   );
-  const activeBodyKey = computed(() =>
-    banner.value?.canSwitchToSeasonal
-      ? 'page.dashboard.season_banner.active_body_switch'
-      : 'page.dashboard.season_banner.active_body_current'
-  );
   const bodyText = computed(() => {
     if (!banner.value) return '';
-    if (banner.value.phase === 'active') return t(activeBodyKey.value);
     return t(BODY_KEY_BY_PHASE[banner.value.phase], { window: estimateWindow });
   });
   function dismiss() {
