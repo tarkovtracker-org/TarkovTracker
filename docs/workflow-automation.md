@@ -5,10 +5,11 @@
 owns preview policy, and [contributing](contributing.md) owns local setup and PR conventions.
 [AGENTS.md](../AGENTS.md) defines required checks and review authority.
 
-## Lighthouse PR checks
+## Lighthouse audits
 
-See the [PR Checks workflow inventory](../.github/workflows/README.md#pr-checks-pr-checksyml)
-for the Lighthouse trigger rules.
+Lighthouse audits main weekly and is not a merge gate. Dispatch it on a branch to measure
+performance or accessibility work: `gh workflow run lighthouse.yml --ref <branch>`. See the
+[Lighthouse workflow inventory](../.github/workflows/README.md#lighthouse-lighthouseyml).
 
 The local Pages server uses verified production catalog snapshots for the anonymous
 English PvP session on `/`, `/tasks`, and `/hideout`. The seed includes the PvE
@@ -145,7 +146,7 @@ generate both reports in this checkout, the base one at `git merge-base HEAD <re
 one from a clean working tree, then pass `--base <ref>`, `--base-coverage` and `--coverage`.
 Model and CLI tests live in `scripts/ci/metrics*.test.mjs`.
 
-## Pre-commit Hooks
+## Git Hooks
 
 Git hooks via Husky enforce quality standards. They are a local convenience; CI
 `pnpm run format:check` remains the merge gate.
@@ -176,6 +177,13 @@ impossible, format staged paths yourself before committing (for example
 **commit-msg (`.husky/commit-msg`):**
 
 - Runs commitlint, which only checks for an allowed conventional type prefix
+
+**pre-push (`.husky/pre-push`):**
+
+- Runs the [Fallow gate](#fallow-changed-file-gate) against `origin/main` (about 20 seconds) and
+  blocks the push only when Fallow reports new findings
+- Skips branch deletions, documentation-only changes, CI, and checkouts without dependencies or
+  `origin/main`; `HUSKY=0 git push` bypasses it, and CI still enforces the gate
 
 ## Dependency updates
 

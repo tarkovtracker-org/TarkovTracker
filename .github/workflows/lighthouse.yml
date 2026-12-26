@@ -1,0 +1,90 @@
+name: Lighthouse
+# Weekly audit of main. Dispatch it on a branch to measure performance or accessibility work before
+# merging. It is not a merge gate.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '30 5 * * 1' # Weekly on Monday at 05:30 UTC
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  lighthouse:
+    name: Lighthouse
+    permissions:
+      contents: read
+      checks: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    if: github.repository == 'tarkovtracker-org/TarkovTracker'
+    env:
+      API_ALLOWED_HOSTS: localhost,127.0.0.1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-project
+        with:
+          check-dependency-security: 'true'
+      - name: Build Cloudflare Pages app
+        run: pnpm run build
+        env:
+          NODE_ENV: production
+          APP_URL: http://localhost:3000
+          SUPABASE_URL: ${{ vars.SUPABASE_URL || secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY || secrets.SUPABASE_ANON_KEY }}
+          # Disable the promoted Twitch embed so audits measure the app itself.
+          # The embed loads a heavy third-party iframe whose impact (script eval,
+          # layout shift, third-party cookies) varies with the streamer's live
+          # status, which made the Lighthouse gate non-deterministic.
+          NUXT_PUBLIC_PROMOTED_TWITCH_ENABLED: 'false'
+      - name: Seed local Lighthouse catalogs
+        run: node scripts/checks/seed-lighthouse-catalog.mjs "$RUNNER_TEMP/lighthouse-kv"
+      - name: Start preview server
+        run: |
+          pnpm exec wrangler pages dev dist \
+            --persist-to "$RUNNER_TEMP/lighthouse-kv" \
+            --port 3000 \
+            --ip 127.0.0.1 \
+            --local-protocol http \
+            --show-interactive-dev-session=false \
+            --log-level error &
+          echo $! > /tmp/server.pid
+          deadline=$((SECONDS + 120))
+          for url in \
+            http://localhost:3000 \
+            http://localhost:3000/api/tarkov/cache-meta \
+            'http://localhost:3000/api/tarkov/bootstrap?lang=en' \
+            http://localhost:3000/tasks \
+            http://localhost:3000/hideout; do
+            while :; do
+              remaining=$((deadline - SECONDS))
+              if (( remaining <= 0 )); then
+                echo "::error::Timed out waiting for $url"
+                exit 1
+              fi
+              if curl -fsS -o /dev/null --max-time $((remaining < 20 ? remaining : 20)) "$url"; then
+                break
+              fi
+              sleep 2
+            done
+          done
+      - name: Lighthouse CI
+        uses: treosh/lighthouse-ci-action@3e7e23fb74242897f95c0ba9cabad3d0227b9b18 # 12.6.2
+        with:
+          configPath: .github/lighthouserc.json
+          urls: |
+            http://localhost:3000
+            http://localhost:3000/tasks
+            http://localhost:3000/hideout
+          uploadArtifacts: true
+          temporaryPublicStorage: true
+      - name: Stop preview server
+        if: always()
+        run: |
+          if [ -f /tmp/server.pid ]; then
+            kill "$(cat /tmp/server.pid)" 2>/dev/null || true
+            rm -f /tmp/server.pid
+          fi

@@ -1,0 +1,33 @@
+// @vitest-environment node
+import { describe, expect, it } from 'vitest';
+import { pushesCommits, skipReason } from './pre-push.mjs';
+const sha = 'a'.repeat(40);
+const zero = '0'.repeat(40);
+const update = `refs/heads/topic ${sha} refs/heads/topic ${zero}\n`;
+const deletion = `(delete) ${zero} refs/heads/topic ${sha}\n`;
+const ready = {
+  input: update,
+  ci: false,
+  prepared: true,
+  changes: { paths: ['app/stores/tarkov.ts'] },
+};
+describe('pre-push Fallow gate', () => {
+  it('audits a push that contains code', () => {
+    expect(skipReason(ready)).toBeNull();
+  });
+  it('distinguishes commits from branch deletions and empty pushes', () => {
+    expect(pushesCommits(update)).toBe(true);
+    expect(pushesCommits(deletion + update)).toBe(true);
+    expect(pushesCommits(deletion)).toBe(false);
+    expect(pushesCommits('')).toBe(false);
+  });
+  it.each([
+    ['CI', { ci: true }, /CI runs/],
+    ['branch deletions', { input: deletion }, /no commits/],
+    ['unprepared checkouts', { prepared: false }, /pnpm install/],
+    ['a missing base', { changes: { paths: [], error: 'no base' } }, /git fetch/],
+    ['documentation', { changes: { paths: ['docs/topic.md'] } }, /documentation/],
+  ])('skips %s', (_name, override, reason) => {
+    expect(skipReason({ ...ready, ...override })).toMatch(reason);
+  });
+});
