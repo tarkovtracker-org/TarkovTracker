@@ -629,8 +629,7 @@ lists, and `app/features/maps/composables/useTacticalMapLayers.ts` draws them.
 - A door takes the regular objective color and names the task when a visible objective the player
   still needs (`selfNeedsObjective`) uses its key. Completed, locked and teammate-only objectives do
   not count. When a task accepts any of several keys, the text says so.
-- Pins and hazard areas are named buttons in the tab order, and Enter opens their details. Space
-  also opens an area.
+- Pins and hazard areas are named buttons in the tab order, and Enter or Space opens their details.
 
 ## Map markers, legend, and sizing
 

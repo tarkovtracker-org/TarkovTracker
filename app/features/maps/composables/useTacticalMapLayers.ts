@@ -83,11 +83,6 @@ function makeAreaFocusable(area: L.Polygon, instance: L.Map, label: string): voi
     // A click focuses too, and must not move the map under the pointer.
     if (element.matches(':focus-visible')) instance.panInside(area.getBounds().getCenter());
   });
-  element.addEventListener('keydown', (event) => {
-    if ((event as KeyboardEvent).key !== ' ') return;
-    event.preventDefault();
-    area.openPopup();
-  });
 }
 /** Opt-in hazards, switches and locked doors. */
 export function useTacticalMapLayers(options: TacticalMapLayersOptions) {
@@ -122,6 +117,12 @@ export function useTacticalMapLayers(options: TacticalMapLayersOptions) {
     target.bindPopup(() => createTacticalDetails(title, lines()), {
       className: options.popupClass,
       offset: [0, lift],
+    });
+    // Leaflet handles Enter for both markers and polygons, but leaves Space to page scrolling.
+    target.on('keydown', ({ originalEvent }: L.LeafletKeyboardEvent) => {
+      if (originalEvent.key !== ' ') return;
+      originalEvent.preventDefault();
+      target.openPopup();
     });
     target.on('popupopen', (event: L.PopupEvent) => options.fitPopup(event.popup));
     return target;

@@ -170,6 +170,17 @@ describe('useTacticalMapLayers', () => {
     expect(press(' ')).toBe(true);
     expect(popupText()).toBe('maps.tactical.hazards.minefield');
   });
+  it('opens a focused pin with Space without scrolling the page', async () => {
+    const { visible } = setup();
+    visible.locks.value = true;
+    await nextTick();
+    const button = pins('lock')[0]!.parentElement!;
+    button.focus();
+    const event = new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true });
+    button.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+    expect(popupText()).toContain('Dorm <b>314</b> key');
+  });
   it('opens a switch from the keyboard without showing its internal name', async () => {
     const { visible } = setup();
     visible.switches.value = true;
