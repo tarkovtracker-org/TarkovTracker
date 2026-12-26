@@ -3,7 +3,7 @@
     v-if="session?.supported.value"
     icon="mdi-crosshairs-gps"
     :fill-height="false"
-    :title="$t('maps.raid_position.title')"
+    :title="$t('maps.raid_position.screenshot_title')"
     title-classes="text-lg font-semibold"
   >
     <template #content>

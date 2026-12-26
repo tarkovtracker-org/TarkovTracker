@@ -168,7 +168,7 @@
       t('app_bar.log_sync.summary_logs', {
         status: t(`app_bar.log_sync.status.${logsStatus.value}`),
       }),
-      t('app_bar.log_sync.summary_position', {
+      t('app_bar.log_sync.summary_screenshot_position', {
         status: t(raidStatusLabelKey(raidStatus.value)),
       }),
     ].join(' · ')

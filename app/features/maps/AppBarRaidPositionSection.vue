@@ -3,7 +3,7 @@
     <div class="flex items-center justify-between gap-2">
       <h3 v-if="!embedded" class="text-surface-100 flex items-center gap-2 font-semibold">
         <UIcon name="i-mdi-crosshairs-gps" class="text-surface-400 size-4 shrink-0" />
-        {{ t('maps.raid_position.title') }}
+        {{ t('maps.raid_position.screenshot_title') }}
       </h3>
       <p v-else class="text-surface-400 min-w-0 truncate text-xs">
         {{ folderLabel }}
@@ -55,7 +55,7 @@
       class="bg-warning-500/10 border-warning-500/30 space-y-2 rounded-md border p-2.5 text-xs"
     >
       <p class="text-warning-200">
-        {{ t('app_bar.log_sync.screenshots.permission_required_body') }}
+        {{ t('app_bar.log_sync.screenshots.read_permission_hint') }}
       </p>
       <UButton
         size="xs"
@@ -66,7 +66,7 @@
         :disabled="busy || session.status.value === 'connecting'"
         @click="session.resumeWithPermission()"
       >
-        {{ t('app_bar.log_sync.screenshots.resume_button') }}
+        {{ t('app_bar.log_sync.screenshots.resume_watching') }}
       </UButton>
     </div>
     <div
@@ -107,7 +107,7 @@
         v-if="watcherStatus === 'watching'"
         v-model="follow"
         size="sm"
-        :label="t('maps.raid_position.follow')"
+        :label="t('maps.raid_position.center_on_screenshots')"
         data-testid="app-bar-raid-position-follow"
       />
     </template>

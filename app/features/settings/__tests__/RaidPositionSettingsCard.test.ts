@@ -138,12 +138,12 @@ describe('RaidPositionSettingsCard', () => {
     const prefix = 'settings.raid_position.cleanup.';
     expect(wrapper.text()).toContain(prefix + 'off');
     await click(prefix + 'setup');
-    expect(wrapper.text()).toContain(prefix + 'warning');
+    expect(wrapper.text()).toContain(prefix + 'deletion_warning');
     expect(mockSession.enableScreenshotCleanup).not.toHaveBeenCalled();
     await click('common.cancel');
     expect(mockSession.disableScreenshotCleanup).toHaveBeenCalledOnce();
     vi.mocked(mockSession.disableScreenshotCleanup).mockClear();
-    expect(wrapper.text()).not.toContain(prefix + 'warning');
+    expect(wrapper.text()).not.toContain(prefix + 'deletion_warning');
     await click(prefix + 'setup');
     await click(prefix + 'enable');
     expect(mockSession.enableScreenshotCleanup).toHaveBeenCalledOnce();

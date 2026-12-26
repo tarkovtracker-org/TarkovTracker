@@ -327,7 +327,7 @@
       "combined_title": "EFT Live Sync",
       "indicator_aria": "EFT Live Sync: {status}",
       "summary_logs": "Logs: {status}",
-      "summary_position": "Screenshot position: {status}",
+      "summary_screenshot_position": "Screenshot position: {status}",
       "active_raid": "In raid: {map}",
       "unlinked_hint": "Link your EFT Logs folder to auto-sync quests and detect your active raid map.",
       "choose_logs_folder": "Choose logs folder",
@@ -355,8 +355,8 @@
         "error": "Error"
       },
       "screenshots": {
-        "permission_required_body": "Folder access needs a quick confirmation to resume reading new screenshots.",
-        "resume_button": "Resume screenshot position",
+        "read_permission_hint": "Folder access needs a quick confirmation to resume reading new screenshots.",
+        "resume_watching": "Resume screenshot position",
         "position_hint": "Connect your Tarkov Screenshots folder to show your screenshot position on maps.",
         "toggle_label": "Screenshot watcher",
         "manage_folder": "Manage folder",
@@ -1114,7 +1114,7 @@
         "hint": "Applies to your in-raid screenshot location.",
         "reset": "Reset marker"
       },
-      "title": "Screenshot position",
+      "screenshot_title": "Screenshot position",
       "screenshot_instructions": "Connect Tarkov’s Screenshots folder, then use the in-game screenshot key. Your position updates only when you take a new screenshot; it’s not automatic tracking.",
       "privacy": "TarkovTracker reads filenames and timestamps on this device. Your images stay in the folder.",
       "screenshots_folder": "Screenshots folder",
@@ -1132,13 +1132,13 @@
       "update_note": "Updates only when you take a new screenshot; not automatic tracking.",
       "last_screenshot": "Last screenshot at {time}",
       "folder_error": "Couldn’t read the screenshots folder. Check access and try again.",
-      "follow": "Center on new screenshots",
+      "center_on_screenshots": "Center on new screenshots",
       "auto_switch": "Auto-switch map",
       "auto_switch_off": "Off",
       "auto_switch_raid_start": "When a raid starts",
       "auto_switch_screenshot": "When I take a screenshot",
       "auto_switch_help": "On screenshot opens the raid map in the visible Tracker tab from any page and needs the screenshot watcher. At raid start works from Dashboard or Maps. Both modes require Live Auto-Sync.",
-      "stop": "Stop watching",
+      "stop_watching": "Stop watching",
       "marker": "Your last screenshot position",
       "you": "You"
     },
@@ -3300,11 +3300,11 @@
         "title": "Screenshot cleanup",
         "off": "Off. Screenshots stay in your folder so you can review them.",
         "setup": "Set up automatic cleanup",
-        "warning": "Any new screenshot used to show your position on the map can be deleted, even a photo you wanted to keep. Deleted files do not go to the Recycle Bin. This setting turns off when you stop watching, change folders, or reload.",
+        "deletion_warning": "Any new screenshot used to show your position on the map can be deleted, even a photo you wanted to keep. Deleted files do not go to the Recycle Bin. This setting turns off when you stop watching, change folders, or reload.",
         "enable": "Allow permanent deletion",
         "active": "Automatic cleanup is on for this session. Leave the map open and visible. Starting next minute, new screenshots used on the map may be permanently deleted.",
         "disable": "Turn off cleanup",
-        "error": "Cleanup is off. TarkovTracker could not get write access or remove a screenshot. Screenshot position is still on."
+        "cleanup_failed": "Cleanup is off. TarkovTracker could not get write access or remove a screenshot. Screenshot position is still on."
       },
       "screenshot_description": "Show your position and heading on maps from screenshots in your Tarkov Screenshots folder. It updates only when you take a new screenshot; it’s not automatic tracking. Optionally auto-switch maps with Live Auto-Sync.",
       "default_path_label": "Default folder:"

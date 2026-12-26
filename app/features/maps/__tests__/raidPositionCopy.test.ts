@@ -21,9 +21,9 @@ describe('screenshot position copy', () => {
     const copy = [
       ...Object.values(position).filter((value) => typeof value === 'string'),
       ...Object.values<string>(en.app_bar.log_sync.screenshots),
-      en.app_bar.log_sync.summary_position,
+      en.app_bar.log_sync.summary_screenshot_position,
     ].join('\n');
     expect(copy).not.toMatch(/\blive (in-raid )?(position|location|tracking)|position tracking/i);
-    expect(position.title).toBe('Screenshot position');
+    expect(position.screenshot_title).toBe('Screenshot position');
   });
 });

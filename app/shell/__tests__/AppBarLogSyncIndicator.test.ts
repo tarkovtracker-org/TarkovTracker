@@ -182,7 +182,7 @@ describe('AppBarLogSyncIndicator', () => {
     expect(logs.get('.rounded-full').classes()).toContain('bg-surface-500');
     expect(screenshots.get('.rounded-full').classes()).toContain('bg-surface-500');
     expect(trigger.attributes('aria-label')).toMatch(
-      /summary_logs[^·]*unlinked[^·]*·.*summary_position.*unlinked/
+      /summary_logs[^·]*unlinked[^·]*·.*summary_screenshot_position.*unlinked/
     );
     expect(wrapper.get('a[href="/settings#imports"]').text()).toBe(
       'app_bar.log_sync.manage_in_settings'
@@ -225,6 +225,9 @@ describe('AppBarLogSyncIndicator', () => {
     raidState.rememberedFolder = 'Screenshots';
     const wrapper = createWrapper(true);
     expect(wrapper.find('[data-testid="app-bar-log-sync"]').exists()).toBe(true);
+    expect(
+      wrapper.get('[data-testid="app-bar-raid-position-follow"]').attributes('aria-label')
+    ).toBe('maps.raid_position.center_on_screenshots');
     expect(wrapper.find('[data-testid="app-bar-raid-position-indicator"]').exists()).toBe(true);
     await wrapper.get('[data-testid="app-bar-log-sync-choose"]').trigger('click');
     expect(mockStore.linkFolder).toHaveBeenCalledWith({ remember: true, enableLive: true });
@@ -250,6 +253,10 @@ describe('AppBarLogSyncIndicator', () => {
     raidState.watchEnabled = true;
     raidState.rememberedFolder = 'Screenshots';
     const wrapper = createWrapper(true);
+    expect.soft(wrapper.text()).toContain('app_bar.log_sync.screenshots.read_permission_hint');
+    expect(wrapper.get('[data-testid="app-bar-raid-position-resume"]').text()).toBe(
+      'app_bar.log_sync.screenshots.resume_watching'
+    );
     await wrapper.get('[data-testid="app-bar-log-sync-resume"]').trigger('click');
     expect(mockStore.resumeWithPermission).toHaveBeenCalledTimes(1);
     await wrapper.get('[data-testid="app-bar-raid-position-resume"]').trigger('click');
