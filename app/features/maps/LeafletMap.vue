@@ -286,6 +286,7 @@
     MAP_BUTTON_INACTIVE_CLASS,
     useLeafletMapControls,
   } from '@/features/maps/composables/useLeafletMapControls';
+  import { useMapLandmarks } from '@/features/maps/composables/useMapLandmarks';
   import { useRaidPositionMarker } from '@/features/maps/composables/useRaidPositionMarker';
   import { useTacticalMapLayers } from '@/features/maps/composables/useTacticalMapLayers';
   import LeafletObjectiveStack from '@/features/maps/LeafletObjectiveStack.vue';
@@ -591,6 +592,7 @@
     hasTransits,
     mapTransits,
     showTransits,
+    showLandmarks,
     showBossSpawns,
     showHazards,
     showSwitches,
@@ -648,6 +650,12 @@
   const panelTab = useStorage<MapPanelTab>('map_panel_tab', 'layers');
   const hasRenderConfig = computed(
     () => isValidMapSvgConfig(props.map.svg) || isValidMapTileConfig(props.map.tile)
+  );
+  const hasLandmarks = useMapLandmarks(
+    mapInstance,
+    toRef(props, 'map'),
+    selectedFloor,
+    showLandmarks
   );
   const bossPins = computed(() =>
     showBossSpawns.value && hasRenderConfig.value ? getBossPins(props.map) : []
@@ -713,6 +721,7 @@
       transit: showTransits,
       spawns: showPmcSpawns,
       bosses: showBossSpawns,
+      landmarks: showLandmarks,
       hazards: showHazards,
       switches: showSwitches,
       locks: showLocks,
@@ -726,6 +735,7 @@
         transit: hasTransits.value,
         spawns: props.showSpawnToggle && hasPmcSpawns.value,
         bosses: Boolean(props.map.bossSpawns?.length),
+        landmarks: hasLandmarks.value,
         ...tacticalAvailable.value,
       },
     })
