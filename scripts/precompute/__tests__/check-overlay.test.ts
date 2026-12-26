@@ -142,10 +142,10 @@ function stubRelease(fleet: ReturnType<typeof release>, unavailableImport = fals
   vi.stubGlobal('fetch', fetcher);
   return fetcher;
 }
-it('certifies exactly 33 mode catalogs, 3 counts views, and 13 language bundles, preserving import failure evidence', async () => {
+it('certifies exactly 36 mode catalogs, 3 counts views, and 13 language bundles, preserving import failure evidence', async () => {
   const fetcher = stubRelease(release(), true);
   await import('../check-overlay');
-  expect(report.value?.rows).toHaveLength(49);
+  expect(report.value?.rows).toHaveLength(52);
   expect(report.value?.rows.every((row) => row.status === 'current')).toBe(true);
   expect(report.value?.imports.filter((row) => row.status === 'current')).toHaveLength(2);
   expect(report.value?.imports.filter((row) => row.status === 'unverified')).toHaveLength(1);
@@ -293,7 +293,7 @@ it('keeps import evidence and fails certification for an incomplete manifest', a
   delete fleet.manifest.entries['strings/tr'];
   stubRelease(fleet);
   await import('../check-overlay');
-  expect(report.value?.rows.filter((row) => row.status === 'unverified')).toHaveLength(49);
+  expect(report.value?.rows.filter((row) => row.status === 'unverified')).toHaveLength(52);
   expect(report.value?.imports.every((row) => row.status === 'current')).toBe(true);
   expect(process.exitCode).toBe(1);
 });

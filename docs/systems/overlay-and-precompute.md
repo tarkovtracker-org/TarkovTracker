@@ -327,7 +327,7 @@ retirement, and a future retirement needs the overlay to declare the replacement
 The GitHub Actions producer performs upstream fetch, adaptation, overlay merging,
 reference collection, and language fallback off the Pages request path. It runs
 on the 12-hour schedule and through the existing manual dispatch. A full release
-contains eleven neutral datasets and an objective count view per mode, plus one bundle for each
+contains twelve neutral datasets and an objective count view per mode, plus one bundle for each
 of the 13 selectable API languages. The three whole English import snapshots are
 produced and validated separately by the same trusted runner.
 
@@ -341,10 +341,13 @@ produced and validated separately by the same trusted runner.
   bytes, enforces the KV object-size limit, and reads the compressed object back
   byte-for-byte before including it in the release.
 - `neutral-catalog-v1-manifest` records `completedAt`, `overlaySha`, and exactly
-  49 entries, including three objective count views. Each entry records its
+  52 entries, including three objective count views. Each entry records its
   immutable key, uncompressed byte length, and overlay response headers.
 - The manifest is replaced only after all required objects and references pass.
-  Failed staging preserves the previous manifest. Readers use one complete release
+  Failed staging preserves the previous manifest. The exception is `market`: no page
+  depends on it, so a mode whose market catalog cannot be built is left out of the
+  new manifest, the run fails, and `verify:overlay` reports the incomplete release.
+  The preview mirror does not run for that release. Readers use one complete release
   pointer, with the usual KV replication behavior. Old immutable objects remain
   readable within their seven-day retention.
 - Whole English imports keep `tasks-import-json-v1-en-<mode>` keys and their
@@ -352,7 +355,7 @@ produced and validated separately by the same trusted runner.
   that all three import snapshots are ready.
 - Filtered maintenance runs do not activate a neutral manifest. Initial migration
   releases also refreshed the earlier localized fleet while old readers were live.
-  Those 48 legacy entries are outside the neutral release's 49-scope contract.
+  Those 48 legacy entries are outside the neutral release's 52-scope contract.
 
 ### Reader behavior
 
@@ -395,11 +398,11 @@ catalog cache and does not read these Pages catalog objects.
    the intended legacy-overlay digest and both filters empty. Production
    credentials remain inside the `production-precompute` environment.
 4. Inspect `precompute-manifest.json` from the run. Require the intended
-   `catalogRelease.overlaySha`, all 49 scopes (33 mode catalogs, 3 counts views, and 13 language bundles),
+   `catalogRelease.overlaySha`, all 52 scopes (36 mode catalogs, 3 counts views, and 13 language bundles),
    successful immutable-object readbacks, and all three successful English imports.
 5. Promote the Tracker reader only after those objects are available in the
    production namespace. Run `pnpm run verify:overlay` against production and
-   require all 49 scopes and three imports to be current.
+   require all 52 scopes and three imports to be current.
 6. Allow at least 90 seconds after the producer confirms the active pointer write
    before purging browser metadata. This covers the default 60-second KV read cache
    in other colos. Recheck the intended manifest immediately before the Tarkov data
@@ -460,7 +463,7 @@ precompute readiness.
 
 Production and preview namespaces are separate. A complete scheduled precompute
 mirrors the published production release into preview after production succeeds.
-The trusted mirror checks all 49 immutable objects and three English imports,
+The trusted mirror checks all 52 immutable objects and three English imports,
 verifies the preview readbacks, and publishes the preview manifest last. The
 production writer and the mirror both upload up to four objects at once. The mirror
 writes the in-place import keys only after every catalog object is staged. The

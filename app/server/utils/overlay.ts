@@ -19,7 +19,7 @@ import {
 } from '@/utils/tasks/requirements';
 import { deepMerge, isPlainObject } from './deepMerge';
 import { createLogger } from './logger';
-import { addFallbackCrafts, addFallbackItems } from './overlayAdditions';
+import { addFallbackCrafts, addFallbackItems, clearRepairedCraftFlags } from './overlayAdditions';
 import {
   attachCounterDerivations,
   progressionPools,
@@ -327,6 +327,11 @@ function applyLocaleOverlays(target: OverlayTargetData, localeOverlay: LocaleOve
     return merged;
   });
 }
+type PatchNormalizer = NonNullable<ApplyEntityOverlayOptions<{ id: string }>['normalize']>;
+const PATCH_NORMALIZERS: Partial<Record<keyof OverlayTargetData, PatchNormalizer>> = {
+  maps: applyMapExtractAdditions as PatchNormalizer,
+  hideoutStations: clearRepairedCraftFlags as unknown as PatchNormalizer,
+};
 function applyEntityCollectionOverlay(
   target: OverlayTargetData,
   collection: 'hideoutStations' | 'items' | 'traders' | 'maps',
@@ -334,10 +339,7 @@ function applyEntityCollectionOverlay(
 ): void {
   const entities = target[collection];
   if (!patches || !Array.isArray(entities)) return;
-  const normalize =
-    collection === 'maps'
-      ? (applyMapExtractAdditions as (map: { id: string }) => { id: string })
-      : undefined;
+  const normalize = PATCH_NORMALIZERS[collection];
   target[collection] = applyEntityOverlay(entities, patches, { normalize });
 }
 const chapterTaskIds = (chapter: Record<string, unknown>): string[] => {

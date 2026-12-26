@@ -73,6 +73,24 @@ async function fetchItemsLitePayload(options: TarkovJsonOptions): Promise<JsonIt
     options
   );
 }
+/** Prices and restrictions are not translatable, so the market sources skip translation. */
+export function createTarkovJsonMarketFetcher(options: TarkovJsonOptions) {
+  return async () => {
+    const [items, barters] = await Promise.all([
+      fetchEnvelope<JsonItemsPayload & { fleaMarket?: unknown; settings?: unknown }>(
+        buildPath('items', options),
+        options
+      ),
+      fetchEnvelope<unknown>(buildPath('barters', options), options),
+    ]);
+    return {
+      items: items.data.items,
+      fleaMarket: items.data.fleaMarket,
+      settings: items.data.settings,
+      barters: barters.data,
+    };
+  };
+}
 export function createTarkovJsonItemsFetcher(
   options: TarkovJsonOptions,
   adapterOptions: { lite?: boolean } = {}

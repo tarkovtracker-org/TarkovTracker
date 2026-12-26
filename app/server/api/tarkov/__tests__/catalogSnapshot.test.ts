@@ -280,6 +280,35 @@ describe('catalog snapshot routes', () => {
       vi.unstubAllEnvs();
     }
   });
+  it('serves the last-good market snapshot per mode without any upstream fetch', async () => {
+    const kept = new Map<string, Response>();
+    const writes: Promise<void>[] = [];
+    vi.stubGlobal('caches', {
+      default: {
+        match: async (key: string) => kept.get(key)?.clone(),
+        put(key: string, value: Response) {
+          const write = value.arrayBuffer().then((bytes) => {
+            kept.set(key, new Response(bytes, { headers: value.headers }));
+          });
+          writes.push(write);
+          return write;
+        },
+      },
+    });
+    const upstream = vi.fn();
+    vi.stubGlobal('fetch', upstream);
+    const { request, get } = serve('market', 'market/pve');
+    const url = 'https://example.test/?gameMode=pve';
+    expect(await (await request(new Request(url))).text()).toBe(body);
+    await Promise.all(writes);
+    get.mockRejectedValue(new Error('KV unavailable'));
+    const stale = await request(new Request(url));
+    expect(stale.headers.get('X-Cache-Status')).toBe('STALE');
+    expect(await stale.text()).toBe(body);
+    const otherMode = await request(new Request('https://example.test/?gameMode=regular'));
+    expect(otherMode.status).toBe(503);
+    expect(upstream).not.toHaveBeenCalled();
+  });
   it.each(CATALOG_DATASETS)('reads the same %s snapshot in every language', async (dataset) => {
     const { get, request, key } = serve(dataset, dataset + '/pve');
     for (const lang of CATALOG_LANGUAGES) {

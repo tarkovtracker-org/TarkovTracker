@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { CATALOG_DATASETS, CATALOG_LANGUAGES, CATALOG_MANIFEST_KEY } from '@/utils/catalogDatasets';
 import { catalogReleaseReport, publishCatalogRelease } from '../catalog-release';
 import { KV_UPLOAD_CONCURRENCY } from '../upload-queue';
+import { CATALOG_SCOPES, catalogManifestProblems } from '../verify-catalog-release';
 vi.mock('node:timers/promises', () => {
   const setTimeout = vi.fn(async () => {});
   return { default: { setTimeout }, setTimeout };
@@ -168,6 +169,27 @@ describe('neutral catalog publication', () => {
       dataOverlay: { sha256: 'sha', version: 'v1' },
     });
   });
+  it.each(['regular', 'pve', 'pvp-season'])(
+    'publishes the other catalogs and fails the run when the %s market cannot be built',
+    async (failing) => {
+      const kv = memoryStore();
+      const build = builders();
+      const healthy = build.buildNeutralCatalog.getMockImplementation()!;
+      build.buildNeutralCatalog.mockImplementation(async (dataset, mode) => {
+        if (dataset === 'market' && mode === failing) throw new Error('barters are empty');
+        return healthy(dataset, mode);
+      });
+      const report = await catalogReleaseReport(kv, build, 'sha');
+      expect(report.catalogReleaseError).toBe(`market/${failing}: barters are empty`);
+      const scopes = Object.keys(report.catalogRelease!.entries);
+      expect(scopes).not.toContain(`market/${failing}`);
+      expect(scopes).toHaveLength(CATALOG_SCOPES.length - 1);
+      expect(kv.put.mock.calls.at(-1)?.[0]).toBe(CATALOG_MANIFEST_KEY);
+      expect(catalogManifestProblems({}, report.catalogRelease, 'sha')).toContain(
+        'Manifest does not contain the exact complete catalog scope set'
+      );
+    }
+  );
   it('rejects oversized uncompressed catalog data before any KV write', async () => {
     const kv = memoryStore();
     const build = builders();

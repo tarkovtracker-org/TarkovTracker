@@ -55,6 +55,41 @@ This preview remains separate from the active-season `seasonalPerks` in
 flow into live season metadata. Update the overlay revision in the route when
 the official provisional values change.
 
+### Market snapshot
+
+`/api/tarkov/market` holds flea and trader prices, flea restrictions, barters and crafts for one
+mode. Trader offers keep their native `price` and `currency` beside `priceRUB`. It contains no
+translatable text, so it needs no strings bundle. Crafts are derived from the
+corrected hideout catalog. It is produced with the other catalogs, so prices are as old as the last
+successful precompute run (normally up to 12 hours). If its sources fail or are empty, the release is
+published without that mode's market entry and the run fails, so the other catalogs stay current.
+`scannedAt` records when upstream last saw
+each item on the flea market. Upstream can stop rescanning a mode, so check that timestamp before
+presenting a flea price as current.
+
+No startup path loads it. [`useMarketSnapshot`](../../app/composables/useMarketSnapshot.ts) loads it
+where a view asks.
+
+[`listAcquisitionOptions`](../../app/utils/marketAcquisition.ts) applies the acquisition rules. Only
+`eligible` is a usable source:
+
+- A Found in Raid requirement accepts crafts only. Flea, trader and barter items are not Found in
+  Raid ([wiki](https://escapefromtarkov.fandom.com/wiki/Found_in_raid)).
+- A `noFlea` item has no flea offer even when upstream reports a price. The flea level is the higher
+  of the global and per-item levels. The snapshot omits flea prices for banned items.
+- Traders often sell, barter or craft a weapon or armor only as its default preset. Those sources
+  are listed for the base item and name the `preset`. Upstream gives a preset reward no base item, so
+  the item's `defaultPreset` is the only link.
+- Missing data gives `unknown`, which is neither an offer nor a confirmed restriction. A craft with
+  no declared task unlock is `unknown`, matching the catalog's `unlockState`.
+- A recipe with an unreadable or zero-count ingredient is left out of the snapshot. An unreadable
+  edition or quest item list stays absent and gives `unknown`. A list that an overlay patch replaces
+  counts as read.
+
+Verdicts cover an option's own gates. They do not price a recipe or check that its inputs can be
+obtained. The snapshot carries `globalMaxTraders`, but no rule applies it: the caller supplies
+trader levels.
+
 ### Supported languages
 
 `cs`, `de`, `en`, `es`, `fr`, `it`, `ja`, `ko`, `pl`, `pt`, `ru`, `tr`, `uk`, and `zh`.
@@ -76,6 +111,7 @@ the official provisional values change.
 | `/api/tarkov/kord-breach`          | frozen, English  | Read-only Season 1 modifier archive                      |
 | `/api/tarkov/map-spawns`           | mode             | Map spawn points                                         |
 | `/api/tarkov/achievements`         | mode             | In-game achievement text and artwork for player profiles |
+| `/api/tarkov/market`               | mode             | [Market prices, barters and crafts](#market-snapshot)    |
 | `/api/tarkov/strings`              | API language     | Referenced strings for every mode, with English fallback |
 | `/api/tarkov/tasks-import`         | mode, English    | Whole validated EFT import catalog                       |
 | `/api/tarkov/extract-requirements` | all modes        | Overlay extract rules and cues                           |
@@ -86,7 +122,7 @@ the official provisional values change.
 `/api/tarkov/cache-meta` reads the durable timestamp of the last successful game-data purge.
 During rollout, it can read the legacy audit log when the settings row is absent.
 
-The eleven neutral datasets accept `gameMode`; their release keys have no language
+The twelve neutral datasets accept `gameMode`; their release keys have no language
 component. `strings?lang=` covers all modes in one response. Fresh production catalog and strings responses carry
 `Cache-Control: no-store`, `X-Cache-Status: PRECOMPUTE`, and `X-Catalog-Release`.
 A last-good response carries `X-Cache-Status: STALE`. The development builder
@@ -115,7 +151,7 @@ For a proposed alternative to per-request manifest reads, see the
 flowchart LR
     Upstream["json.tarkov.dev base envelopes"] --> Producer["Neutral catalog builder"]
     Overlay["Versioned neutral overlay"] --> Producer
-    Producer --> Objects["33 mode catalogs and 3 objective count views"]
+    Producer --> Objects["36 mode catalogs and 3 objective count views"]
     Dictionaries["Upstream dictionaries and overlay strings"] --> Strings["13 referenced-key language bundles"]
     Objects --> Manifest["Complete release manifest"]
     Strings --> Manifest
@@ -136,7 +172,7 @@ field correction to its mode-specific fallback.
 
 The producer gzips each JSON object, stores it under
 `neutral-catalog-v1/<scope>/<sha256-of-uncompressed-JSON>`, and reads it back before
-activation. `neutral-catalog-v1-manifest` names all 33 mode catalogs, three objective count
+activation. `neutral-catalog-v1-manifest` names all 36 mode catalogs, three objective count
 views, and 13 language objects. The reader fetches that manifest and streams the selected object
 through decompression. A successful active release can reuse its compressed per-colo Cache API copy.
 During a KV failure, an eligible last-good copy is served with
@@ -265,6 +301,7 @@ preview. See [preview data setup](./previews.md).
 All browser game-data requests use `/api/tarkov/*`. The retired GraphQL API is outside
 this data path. Production catalog handlers read prepared snapshots, and upstream
 work stays in reviewed producers. The manifest is activated only after every
-required scope passes its storage and provenance checks. The verifier requires all
-49 scopes to be current and preserves failure evidence for each import mode.
+required scope passes its storage and provenance checks; the market scopes are
+optional. The verifier requires all 52 scopes to be current and preserves failure
+evidence for each import mode.
 See the [task objectives API](../api.md#get-apitarkovtasks-objectives) for the counts view.

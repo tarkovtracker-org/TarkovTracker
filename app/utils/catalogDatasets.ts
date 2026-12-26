@@ -12,6 +12,7 @@ export const CATALOG_DATASETS = [
   'editions',
   'map-spawns',
   'achievements',
+  'market',
 ] as const;
 export type CatalogDataset = (typeof CATALOG_DATASETS)[number];
 const UPSTREAM_ONLY_CATALOGS = ['bootstrap', 'map-spawns', 'achievements'] as const;
@@ -35,6 +36,7 @@ const EXPANDED_BYTE_LIMITS: Record<CatalogDataset | 'strings', number> = {
   editions: MIB,
   'map-spawns': MIB,
   achievements: 128 * KIB,
+  market: 8 * MIB,
   strings: 24 * MIB,
 };
 export function catalogByteLimit(scope: string): number {

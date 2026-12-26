@@ -285,7 +285,7 @@ describe('atomic all-mode precompute readiness across season transitions', () =>
     );
     return { imports, releasePromise, kv, manifestKey: CATALOG_MANIFEST_KEY };
   }
-  it('publishes all 49 manifest scopes and 3 English imports for active Season 1 with verified S1 effects', async () => {
+  it('publishes all 52 manifest scopes and 3 English imports for active Season 1 with verified S1 effects', async () => {
     const { gunzipSync } = await import('node:zlib');
     const { imports, releasePromise, kv } = await runAtomicPrecompute(
       {
@@ -299,7 +299,7 @@ describe('atomic all-mode precompute readiness across season transitions', () =>
     expect(imports.failures).toEqual([]);
     expect(imports.successes).toHaveLength(3);
     const manifest = await releasePromise;
-    expect(Object.keys(manifest.entries)).toHaveLength(49);
+    expect(Object.keys(manifest.entries)).toHaveLength(52);
     const seasonalEditions = JSON.parse(
       gunzipSync(await kv.read(manifest.entries['editions/pvp-season']!.key)).toString()
     );
@@ -316,7 +316,7 @@ describe('atomic all-mode precompute readiness across season transitions', () =>
       expect(modeEditions.data.seasonalPerks).toEqual([]);
     }
   });
-  it('publishes all 49 manifest scopes and 3 imports when upstream switches to a valid new season before S2 effects exist', async () => {
+  it('publishes all 52 manifest scopes and 3 imports when upstream switches to a valid new season before S2 effects exist', async () => {
     const { gunzipSync } = await import('node:zlib');
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     try {
@@ -335,7 +335,7 @@ describe('atomic all-mode precompute readiness across season transitions', () =>
       expect(imports.failures).toEqual([]);
       expect(imports.successes).toHaveLength(3);
       const manifest = await releasePromise;
-      expect(Object.keys(manifest.entries)).toHaveLength(49);
+      expect(Object.keys(manifest.entries)).toHaveLength(52);
       const seasonalEditions = JSON.parse(
         gunzipSync(await kv.read(manifest.entries['editions/pvp-season']!.key)).toString()
       );
