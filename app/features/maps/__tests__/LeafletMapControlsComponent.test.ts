@@ -298,6 +298,9 @@ describe('LeafletMap controls', () => {
       map: { ...mapData, svg: maps.customs.svg as unknown as MapSvgConfig },
     });
     const landmarks = row('landmarks');
+    expect(landmarks.element.closest('[data-layer-group]')?.getAttribute('data-layer-group')).toBe(
+      'details'
+    );
     expect(landmarks.attributes('role')).toBe('checkbox');
     expect(landmarks.attributes('aria-checked')).toBe('false');
     await landmarks.trigger('click');

@@ -499,7 +499,7 @@ Transits belong to their containing source map; their `map` field identifies the
 Other maps retain edge extracts outside artwork bounds. Existing cached catalogs receive the
 same presentation validation, without waiting for a server cache refresh.
 
-**Map options → Layers → Landmarks** remembers an opt-in separately from Show all and the hidden
+**Map options → Layers → Map details → Landmarks** remembers an opt-in separately from Show all and the hidden
 count. Upstream place names sit below pins on both basemaps. Overlapping names yield to earlier
 entries at the current zoom. The source is the interactive maps' `labels` in
 [tarkov.dev maps.json](https://github.com/the-hideout/tarkov-dev/blob/1ad8184dd784a878235ce7be2445e0b1e0c49934/src/data/maps.json)

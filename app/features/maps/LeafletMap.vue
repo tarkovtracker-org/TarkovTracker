@@ -118,14 +118,12 @@
               :has-multiple-floors="hasMultipleFloors"
               class="min-h-0 flex-1"
               :groups="layerGroups"
-              :landmarks="landmarkVisibility"
               :boss-spawns="props.map.bossSpawns"
               :color-mode="preferencesStore.getMapObjectiveColorMode"
               :category-colors="categoryColors"
               :objective-kind-colors="objectiveKindColors"
               :objective-kinds="objectiveKinds"
               :basemap="basemap"
-              @toggle-landmarks="preferencesStore.setMapLayerVisible('landmarks', !showLandmarks)"
               @locate-story="locateStory"
               @toggle="toggleLayer"
               @toggle-group="toggleLayerGroup"
@@ -659,7 +657,6 @@
     selectedFloor,
     showLandmarks
   );
-  const landmarkVisibility = computed(() => (hasLandmarks.value ? showLandmarks.value : null));
   const bossPins = computed(() =>
     showBossSpawns.value && hasRenderConfig.value ? getBossPins(props.map) : []
   );
@@ -724,6 +721,7 @@
       transit: showTransits,
       spawns: showPmcSpawns,
       bosses: showBossSpawns,
+      landmarks: showLandmarks,
       hazards: showHazards,
       switches: showSwitches,
       locks: showLocks,
@@ -737,6 +735,7 @@
         transit: hasTransits.value,
         spawns: props.showSpawnToggle && hasPmcSpawns.value,
         bosses: Boolean(props.map.bossSpawns?.length),
+        landmarks: hasLandmarks.value,
         ...tacticalAvailable.value,
       },
     })
