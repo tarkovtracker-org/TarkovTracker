@@ -1,4 +1,4 @@
-import { defaultState, type UserProgressData, type UserState } from '@/stores/progressState';
+import { defaultState, type UserState } from '@/stores/progressState';
 import {
   acknowledgeHistoricalReconciliation,
   blockAccountRecoveryRetentionForOwner,
@@ -39,6 +39,7 @@ import {
 } from '@/stores/tarkov/taskIdentityProgress';
 import { delay } from '@/utils/async';
 import {
+  ACTIVE_SEASON_NUMBER,
   GAME_MODES,
   GAME_MODE_VALUES,
   getTrackingGameMode,
@@ -57,6 +58,7 @@ import { mergeTaskAvailability, type ConfirmationMap } from '@/utils/taskAvailab
 import { parseUserScopedStorage } from '@/utils/userScopedStorage';
 import type { LocalIgnoredReason, UseToastI18nReturn } from '@/composables/useToastI18n';
 import type { StartupOwnershipGuard } from '@/stores/tarkov/startupOwnership';
+import type { UserProgressData } from '@/types/progress';
 import type { SupabaseUser } from '@/types/supabase-plugin';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { TaskIdAliases } from '@tarkovtracker/progress-contracts/taskIdAliases';
@@ -296,6 +298,8 @@ const toRemoteState = (
     gameEdition: sanitizeGameEdition(row?.game_edition),
     tarkovUid: sanitizeTarkovUid(row?.tarkov_uid),
     ...modes.data,
+    // Seasonal rows are only requested for the active season, so the loaded payload belongs to it.
+    seasonalSeasonNumber: ACTIVE_SEASON_NUMBER,
   } as UserState);
 };
 /**

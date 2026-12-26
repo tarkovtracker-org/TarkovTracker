@@ -343,7 +343,7 @@
     list: 'bg-surface-900 flex w-full gap-1 overflow-x-auto rounded-lg border border-line p-1',
     indicator: 'hidden',
     trigger:
-      'text-surface-300 data-[state=active]:bg-surface-800 data-[state=active]:text-white light:data-[state=active]:text-surface-50 flex shrink-0 scroll-mx-1 items-center gap-2 rounded-md px-2 py-2 text-sm font-medium whitespace-nowrap transition-colors',
+      'text-surface-300 data-[state=active]:bg-surface-800 flex shrink-0 scroll-mx-1 items-center gap-2 rounded-md px-2 py-2 text-sm font-medium whitespace-nowrap transition-colors',
     leadingIcon: 'hidden sm:block h-4 w-4',
   };
   const scrollToHashTarget = async (hash: string) => {

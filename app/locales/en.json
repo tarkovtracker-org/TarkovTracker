@@ -327,7 +327,7 @@
       "combined_title": "EFT Live Sync",
       "indicator_aria": "EFT Live Sync: {status}",
       "summary_logs": "Logs: {status}",
-      "summary_position": "Position: {status}",
+      "summary_screenshot_position": "Screenshot position: {status}",
       "active_raid": "In raid: {map}",
       "unlinked_hint": "Link your EFT Logs folder to auto-sync quests and detect your active raid map.",
       "choose_logs_folder": "Choose logs folder",
@@ -355,9 +355,9 @@
         "error": "Error"
       },
       "screenshots": {
-        "permission_required_body": "Folder access needs a quick confirmation to resume screenshot position tracking.",
-        "resume_button": "Resume position tracking",
-        "unlinked_hint": "Connect your Tarkov Screenshots folder to track your live in-raid position on maps.",
+        "read_permission_hint": "Folder access needs a quick confirmation to resume reading new screenshots.",
+        "resume_watching": "Resume screenshot position",
+        "position_hint": "Connect your Tarkov Screenshots folder to show your screenshot position on maps.",
         "toggle_label": "Screenshot watcher",
         "manage_folder": "Manage folder",
         "change_folder": "Change folder"
@@ -561,9 +561,9 @@
     "progress_label": "Setup progress",
     "step_counter": "Step {current} of {total}",
     "dashboard_welcome_title": "New to TarkovTracker? Get set up in under a minute",
-    "dashboard_welcome_description": "Import your Tarkov.dev profile and EFT game logs to skip manual entry, or configure your mode, faction, and edition directly.",
+    "dashboard_welcome_description": "Import your Tarkov.dev profile and game logs, or enter your details yourself.",
     "dashboard_resume_title": "Finish setting up TarkovTracker",
-    "dashboard_resume_description": "Pick up where you left off to finish importing progress or catching up your quests and hideout.",
+    "dashboard_resume_description": "Pick up where you left off.",
     "dashboard_cta": "Start setup",
     "dashboard_dismiss": "Dismiss setup prompt",
     "stepper": {
@@ -1114,8 +1114,8 @@
         "hint": "Applies to your in-raid screenshot location.",
         "reset": "Reset marker"
       },
-      "title": "In-raid position",
-      "instructions": "Connect Tarkov’s Screenshots folder and use the in-game screenshot key to update your position.",
+      "screenshot_title": "Screenshot position",
+      "screenshot_instructions": "Connect Tarkov’s Screenshots folder, then use the in-game screenshot key. Your position updates only when you take a new screenshot; it’s not automatic tracking.",
       "privacy": "TarkovTracker reads filenames and timestamps on this device. Your images stay in the folder.",
       "screenshots_folder": "Screenshots folder",
       "choose_folder": "Choose screenshots folder",
@@ -1128,15 +1128,17 @@
       "remember_folder_error": "This browser couldn’t remember the folder.",
       "forget_folder_error": "This browser couldn’t forget the folder. Try again.",
       "waiting": "Waiting for an in-game screenshot…",
+      "status_watching": "Watching folder",
+      "update_note": "Updates only when you take a new screenshot; not automatic tracking.",
       "last_screenshot": "Last screenshot at {time}",
       "folder_error": "Couldn’t read the screenshots folder. Check access and try again.",
-      "follow": "Follow my position",
+      "center_on_screenshots": "Center on new screenshots",
       "auto_switch": "Auto-switch map",
       "auto_switch_off": "Off",
       "auto_switch_raid_start": "When a raid starts",
       "auto_switch_screenshot": "When I take a screenshot",
       "auto_switch_help": "On screenshot opens the raid map in the visible Tracker tab from any page and needs the screenshot watcher. At raid start works from Dashboard or Maps. Both modes require Live Auto-Sync.",
-      "stop": "Stop tracking",
+      "stop_watching": "Stop watching",
       "marker": "Your last screenshot position",
       "you": "You"
     },
@@ -1503,6 +1505,22 @@
         "returning_title": "Thanks for supporting TarkovTracker before",
         "returning_body": "Support is always optional. It's what keeps the tracker running, updated, and free of paywalls and ads for everyone.",
         "returning_cta": "Support again"
+      },
+      "season_banner": {
+        "region_label": "Season 2 status",
+        "maintenance_title": "Season 2 update installing:",
+        "countdown_hours": "up to {hours}h {minutes}m left",
+        "countdown_minutes": "up to {minutes}m left",
+        "maintenance_body": "Expected {window} your time; may run longer.",
+        "awaiting_title": "Season 2: waiting for launch confirmation",
+        "awaiting_body": "The estimated install time for Patch 1.4.0.0 has passed. Season 2 opens once the servers are back up.",
+        "active_title": "Season 2: UNTAR Control is active",
+        "active_body_switch": "Switch to Seasonal PvP in the mode selector or review your UNTAR Control modifier plan.",
+        "active_body_current": "You are tracking Season 2 progress. Review your UNTAR Control modifier plan anytime.",
+        "patch_notes": "Patch notes",
+        "planner_cta": "Modifier Planner",
+        "switch_seasonal_cta": "Switch to Seasonal",
+        "dismiss_label": "Dismiss Season 2 notice"
       }
     },
     "changelog": {
@@ -1935,6 +1953,7 @@
       "global_tasks_section": "Global Tasks",
       "trader_sections": {
         "loyalty_level": "Loyalty Level {level}",
+        "task_count": "{count} task | {count} tasks",
         "essential": "Essential Tasks",
         "essential_hint": "These tasks can require trader loyalty, a player level or earlier quests. They don't count toward LL1–LL4 task unlocks.",
         "other": "Other Tasks",
@@ -3319,13 +3338,13 @@
         "title": "Screenshot cleanup",
         "off": "Off. Screenshots stay in your folder so you can review them.",
         "setup": "Set up automatic cleanup",
-        "warning": "Any new screenshot used to show your position on the map can be deleted, even a photo you wanted to keep. Deleted files do not go to the Recycle Bin. This setting turns off when you stop tracking, change folders, or reload.",
+        "deletion_warning": "Any new screenshot used to show your position on the map can be deleted, even a photo you wanted to keep. Deleted files do not go to the Recycle Bin. This setting turns off when you stop watching, change folders, or reload.",
         "enable": "Allow permanent deletion",
         "active": "Automatic cleanup is on for this session. Leave the map open and visible. Starting next minute, new screenshots used on the map may be permanently deleted.",
         "disable": "Turn off cleanup",
-        "error": "Cleanup is off. TarkovTracker could not get write access or remove a screenshot. Position tracking is still on."
+        "cleanup_failed": "Cleanup is off. TarkovTracker could not get write access or remove a screenshot. Screenshot position is still on."
       },
-      "description": "Watch your Tarkov Screenshots folder to show your in-raid position and heading on maps, and optionally auto-switch maps with Live Auto-Sync.",
+      "screenshot_description": "Show your position and heading on maps from screenshots in your Tarkov Screenshots folder. It updates only when you take a new screenshot; it’s not automatic tracking. Optionally auto-switch maps with Live Auto-Sync.",
       "default_path_label": "Default folder:"
     },
     "app_preferences": {
@@ -3530,6 +3549,7 @@
       "superseded_copy_label_season": "{mode} season {season} · replaced {date}",
       "superseded_copy_summary": "Level {level} · {count} task | Level {level} · {count} tasks",
       "superseded_other_season": "This copy is from an earlier season, so it can be downloaded but not restored into the current season.",
+      "superseded_unknown_season": "This copy doesn't record which season it came from, so it can be downloaded but not restored.",
       "superseded_seasonal_paused": "You can download this copy while Seasonal tracking is paused.",
       "superseded_restore": "Restore",
       "superseded_restore_confirmation": "Replace your current {mode} progress ({current}) with this copy? Your current {mode} progress will be kept here as a recovery copy, and other modes are not changed.",
@@ -3547,7 +3567,6 @@
       "superseded_discard_failed": "Could not discard this recovery copy.",
       "recovery_copies_added": "Added {count} recovery copy. Restore it under Recovery copies. | Added {count} recovery copies. Restore them under Recovery copies.",
       "recovery_copies_already_present": "The copies in this file are already listed under Recovery copies.",
-      "recovery_copies_sign_in": "Sign in to restore recovery copies. They are kept for a signed-in account.",
       "recovery_copies_add_failed": "Only {added} of {total} recovery copies could be saved in this browser. Free up browser storage and restore the file again.",
       "invalid_superseded_archive": "This recovery copy file is invalid or uses an unsupported version. Nothing was imported.",
       "superseded_archive_too_large": "This recovery copy file is too large (maximum 16 MiB).",
@@ -3960,7 +3979,7 @@
       "scan_details_label": "Scan details",
       "live_sync": {
         "unsupported_hint": "Live folder sync is unavailable. Firefox doesn’t support it; Brave disables it by default.",
-        "supported_browsers": "Use desktop Chrome or Edge for live logs and map position on TarkovTracker.",
+        "folder_browser_hint": "Use desktop Chrome or Edge for live log sync and screenshot-based map position on TarkovTracker.",
         "unsupported_alternatives": "On Windows, {monitor} syncs supported quest completions with a TarkovTracker.org read-write API token. Pair it with Tarkov.dev for position there.",
         "save_failed": "Quest progress could not be saved. Live sync will retry.",
         "sync_failed": "Couldn’t sync the logs. Try again.",
@@ -4016,6 +4035,7 @@
       "mode_status_aging": "Older snapshot",
       "mode_status_stale_ok": "Stale (included)",
       "mode_status_stale": "{days}d old",
+      "mode_status_other_season": "Other season",
       "mode_status_not_cached": "Not cached",
       "mode_status_cooldown": "Cooldown",
       "mode_status_fetchable": "Ready to check",
@@ -4063,6 +4083,7 @@
         "unexpected_profile_flow": "Something went wrong while fetching the Tarkov.dev profile. Try again.",
         "cooldown_active": "You imported this profile recently. You can re-import it in about {minutes} min.",
         "profile_stale": "Tarkov.dev last refreshed this profile {days} days ago, which is too old to import. Open the profile page on Tarkov.dev, let it load, then fetch again.",
+        "profile_other_season": "This profile has no Tarkov.dev refresh from the current season, so it can't be imported into Seasonal. Open the Seasonal profile on Tarkov.dev, let it load, then try again.",
         "profile_not_generated": "Tarkov.dev has no snapshot for this profile yet. Open the profile page on Tarkov.dev once, let it load, then fetch again.",
         "rate_limited": "Too many import attempts. Wait about {minutes} min, then try again.",
         "verification_failed": "Human verification failed. Reload the page and try again.",

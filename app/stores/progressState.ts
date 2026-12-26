@@ -47,12 +47,6 @@ import {
 } from '@/utils/traderProgress';
 import type { ManualActivityEntry, TaskCompletion, UserProgressData } from '@/types/progress';
 import type { _GettersTree } from 'pinia';
-export type {
-  ApiTaskUpdate,
-  ApiUpdateMeta,
-  ManualActivityEntry,
-  UserProgressData,
-} from '@/types/progress';
 export interface UserState {
   currentGameMode: GameMode;
   gameEdition: number;

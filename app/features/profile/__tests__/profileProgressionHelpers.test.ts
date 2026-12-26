@@ -12,7 +12,7 @@ import {
 } from '@/features/profile/profileProgressionHelpers';
 import { GAME_MODES } from '@/utils/constants';
 import type { KappaProjection } from '@/features/profile/profileTypes';
-import type { UserProgressData } from '@/stores/progressState';
+import type { UserProgressData } from '@/types/progress';
 const defaultProgressData: UserProgressData = {
   displayName: null,
   hideoutModules: {},

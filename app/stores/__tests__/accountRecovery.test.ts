@@ -463,14 +463,13 @@ describe('account recovery copies', () => {
     expect(selected?.state.pvp.displayName).toBeNull();
     expect(selected?.state.pvp.skillOffsets).toEqual({});
   });
-  it('archives an unknown numeric season before allowing current-season progress to win', () => {
-    const unknownSeason = 0;
+  it('archives an invalid season stamp as unknown before allowing current-season progress to win', () => {
     const staleRaw = progressEnvelope(
       'user-1',
       1_000,
       {
         ...structuredClone(defaultState),
-        seasonalSeasonNumber: unknownSeason,
+        seasonalSeasonNumber: 0,
         seasonal: { ...defaultState.seasonal, level: 70 },
       },
       { modeTimestamps: { seasonal: 1_000 } }
@@ -488,9 +487,9 @@ describe('account recovery copies', () => {
     const recovery = readAccountRecoveryCopy('user-1');
     const selected = selectFreshestOwnerProgressSnapshot(recovery, active);
     expect(selected?.state.seasonal.level).toBe(20);
-    expect(listSupersededProgressCopies('user-1').map((copy) => copy.seasonNumber)).toContain(
-      unknownSeason
-    );
+    expect(listSupersededProgressCopies('user-1')).toMatchObject([
+      { seasonNumber: null, progress: { level: 70 } },
+    ]);
   });
   it('does not export stale seasonal data when the raw seasonal payload has no progress', () => {
     const raw = JSON.stringify({

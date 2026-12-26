@@ -23,7 +23,7 @@
       {{ t(switchModeError) }}
     </div>
     <p
-      v-if="currentGameMode === GAME_MODES.SEASONAL"
+      v-if="currentGameMode === GAME_MODES.SEASONAL && seasonEnd"
       class="text-surface-400 -mt-0.5 flex items-center justify-center gap-1.5 text-[11px] leading-none"
     >
       <UIcon
@@ -31,8 +31,8 @@
         class="text-warning-400 size-3.5 shrink-0"
         aria-hidden="true"
       />
-      <time :datetime="ACTIVE_SEASON.endsAt" :title="seasonEndDate">
-        {{ seasonCountdownLabel }}
+      <time :datetime="seasonEnd.iso" :title="seasonEnd.date">
+        {{ seasonEnd.label }}
       </time>
     </p>
     <FactionPicker v-model="currentFaction" :disabled="dataLoading" />
@@ -45,22 +45,15 @@
   import { useCurrentFaction } from '@/composables/useCurrentFaction';
   import { useGameModeSwitch } from '@/composables/useGameModeSwitch';
   import { useTarkovStore } from '@/stores/useTarkov';
-  import {
-    ACTIVE_SEASON,
-    GAME_MODE_UI,
-    GAME_MODES,
-    TRACKING_GAME_MODES,
-    getActiveSeasonTimeRemaining,
-  } from '@/utils/constants';
+  import { ACTIVE_SEASON, GAME_MODE_UI, GAME_MODES, TRACKING_GAME_MODES } from '@/utils/constants';
+  import { getActiveSeasonTimeRemaining, type SeasonTimeRemaining } from '@/utils/season';
   const tarkovStore = useTarkovStore();
   const { t } = useI18n({ useScope: 'global' });
   const { dataLoading, switchMode, switchModeError } = useGameModeSwitch();
   const seasonCountdownNow = ref(Date.now());
   const currentFaction = useCurrentFaction();
   const currentGameMode = computed(() => tarkovStore.getCurrentGameMode());
-  const seasonEndDate = computed(() => new Date(ACTIVE_SEASON.endsAt).toLocaleString());
-  const seasonCountdownLabel = computed(() => {
-    const remaining = getActiveSeasonTimeRemaining(seasonCountdownNow.value);
+  const seasonCountdownLabel = (remaining: SeasonTimeRemaining): string => {
     if (remaining.expired) {
       return t(
         'game_settings.season_ended',
@@ -78,6 +71,13 @@
       },
       'Season {season} ends in {days}d {hours}h {minutes}m'
     );
+  };
+  /** Null while the season has no announced end, which hides the countdown. */
+  const seasonEnd = computed(() => {
+    const iso = ACTIVE_SEASON.endsAt;
+    const remaining = getActiveSeasonTimeRemaining(seasonCountdownNow.value);
+    if (!iso || !remaining) return null;
+    return { iso, date: new Date(iso).toLocaleString(), label: seasonCountdownLabel(remaining) };
   });
   watch(
     currentGameMode,

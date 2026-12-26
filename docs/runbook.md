@@ -191,8 +191,10 @@ backups, prestige, realtime, and public API reads.
 Stage and verify each rollover during the no-write gap between seasons:
 
 1. Prepare the next `ACTIVE_SEASON` values, matching database functions, metadata assertions, and
-   displayed season copy on separate application and database branches. Run the normal pre-deploy
-   validation plus the Supabase DB and API gateway suites for both final states.
+   displayed season copy on separate application and database branches. Set `startsAt` to the
+   exact announced UTC instant and leave `endsAt` as `null` until an end is announced; never
+   estimate one. Run the normal pre-deploy validation plus the Supabase DB and API gateway suites
+   for both final states.
 2. At the cutoff, close the write gate with a forward migration that makes
    `private.seasonal_tracking_open()` return `false`. Verify that legacy writes are blocked, then
    remove Seasonal from the app's `TRACKING_GAME_MODES`. Handle any approved data retention cleanup

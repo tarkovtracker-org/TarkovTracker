@@ -1,6 +1,6 @@
 import { hasMaterializedProgress } from '@tarkovtracker/progress-contracts/modeProgress';
 import { useToastI18n } from '@/composables/useToastI18n';
-import { patchProgressState, type UserProgressData, type UserState } from '@/stores/progressState';
+import { patchProgressState, type UserState } from '@/stores/progressState';
 import { blockAccountRecoveryRetentionForOwner } from '@/stores/tarkov/accountRecovery';
 import {
   noteRemoteProgressApplied,
@@ -66,6 +66,7 @@ import {
 } from '@/utils/realtime/channel';
 import { startRealtimeRecovery } from '@/utils/realtime/recovery';
 import { mergeTaskAvailability } from '@/utils/taskAvailabilityConfirmation';
+import type { UserProgressData } from '@/types/progress';
 import type { TaskIdAliases } from '@tarkovtracker/progress-contracts/taskIdAliases';
 const SYNC_RESUME_DELAY_MS = 1000;
 let stopLiveUpdates: (() => void) | null = null;

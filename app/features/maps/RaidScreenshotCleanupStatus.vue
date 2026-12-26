@@ -8,7 +8,7 @@
     </UButton>
   </div>
   <p v-else-if="status === 'error'" class="text-warning-400 text-xs" role="alert">
-    {{ $t('settings.raid_position.cleanup.error') }}
+    {{ $t('settings.raid_position.cleanup.cleanup_failed') }}
   </p>
 </template>
 <script setup lang="ts">

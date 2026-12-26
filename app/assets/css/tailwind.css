@@ -409,7 +409,7 @@ html.no-smooth-scroll {
   /* Text hierarchy: avoid pure white, use warm off-whites */
   --ui-text: var(--color-text);
   --ui-text-muted: var(--color-text-secondary);
-  --ui-text-highlighted: var(--color-primary-400);
+  --ui-text-highlighted: var(--color-surface-50);
   --ui-text-dimmed: var(--color-text-muted);
   --ui-text-inverted: var(--color-surface-950);
   /* Borders: clear separation */
@@ -685,6 +685,7 @@ summary {
 .page-help-highlight {
   animation: page-help-highlight-pulse 1.6s ease-in-out infinite;
 }
+/* Fade each flake here: a mask on the snow layer makes Firefox re-rasterize the viewport every frame. */
 @keyframes winter-snow {
   0% {
     transform: translate3d(0, -1rem, 0);
@@ -692,7 +693,11 @@ summary {
   45% {
     transform: translate3d(var(--drift), 45vh, 0);
   }
+  75% {
+    opacity: var(--flake-opacity);
+  }
   100% {
+    opacity: 0;
     transform: translate3d(0, 100vh, 0);
   }
 }
@@ -925,7 +930,6 @@ summary {
   --color-checker-dark: hsl(36 10% 76%);
   --color-checker-bg: hsl(40 16% 86%);
   /* Nuxt UI aliases that are hardcoded to white in the upstream dark block */
-  --ui-text-highlighted: var(--color-primary-800);
   --ui-bg-inverted: var(--color-surface-50);
   --ui-border-inverted: var(--color-surface-50);
   /*

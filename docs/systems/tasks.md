@@ -54,7 +54,9 @@ the objective in the current game mode. When no tasks are available, the unfilte
 also explains other unmet requirements, hidden tasks or completion.
 The trader hub's Overview, Trader tasks and Unlocks tabs keep the selected trader.
 By trader and `/traders/tasks?trader=<id>` use the shared Tasks list and group by in-game task
-section outside search. `/traders/unlocks` lists unmet trader requirements for tasks and hideout levels,
+section outside search. Loyalty Level sections collapse independently and start expanded; the choice
+is browser-local per game mode and trader (`useTraderSectionCollapse.ts`). Focused, pinned and searched
+tasks stay visible. `/traders/unlocks` lists unmet trader requirements for tasks and hideout levels,
 plus purchases unlocked by completing quests. Filter by unlock type or use `?tier=<level>`
 to show the corresponding loyalty level. Browsing Overview and Unlocks preserves the saved
 task graph selection.
@@ -104,15 +106,19 @@ No default-view selection is saved; the stored
 `taskPrimaryView` preference follows the route and is kept for compatibility. Legacy `/tasks?view=<view>` links are replaced by the matching route with the other
 params kept (`app/middleware/tasks-legacy-view.global.ts`).
 
-### In-raid position
+### Screenshot position
 
-On desktop browsers with `showDirectoryPicker`, **In-raid position** requests read-only access to
+The position updates only when the player takes a new in-game screenshot. It is not automatic or
+live tracking, so UI copy must not call it that. Its watcher status reads **Watching folder**; **Live**
+belongs to log sync.
+
+On desktop browsers with `showDirectoryPicker`, **Screenshot position** requests read-only access to
 the player's Tarkov Screenshots folder. While the page is visible, the watcher waits 500 ms after
 each scan before checking again. It waits 1,500 ms when a scan finds 1,000 or more entries. It reads
 coordinates and heading from the filename and uses the file's modified time to order captures
 created since folder access was granted. Image contents, filenames, and position stay on the
 device. The Maps document runs without [session replay](../architecture.md#environment-variables).
-The app shell keeps one watcher across tracker pages. **Follow my position** is saved in this
+The app shell keeps one watcher across tracker pages. **Center on new screenshots** is saved in this
 browser and survives reloads, pauses, and reconnects. It only pans to an active raid position and
 does not start the watcher. Switching game modes clears the marker
 without disconnecting the folder. With Live Log Sync, the current raid capture is hidden on other
@@ -127,12 +133,12 @@ Maps toolbar, and Settings → Imports.
 Players can opt into **Remember this folder in this browser** (enabled by default in the map
 control and always used by the app bar and Settings → Imports) before choosing their screenshots
 folder. TarkovTracker stores the browser's directory handle in local IndexedDB. **Reconnect** /
-**Resume position tracking** checks or requests read permission when clicked. **Stop tracking** /
+**Resume screenshot position** checks or requests read permission when clicked. **Stop watching** /
 toggling the Screenshot watcher off pauses scanning and clears `v2_raid_position_watch_enabled`
 while keeping the saved folder handle. **Forget folder** stops tracking, clears the toggle, and
 removes the saved handle.
 
-Pick the raid map manually or opt into **Auto-switch map** under **In-raid position**, the unified
+Pick the raid map manually or opt into **Auto-switch map** under **Screenshot position**, the unified
 app-bar Live Sync popover, or Settings → Imports. Live Log Sync must be connected to detect the map
 from a confirmed raid start. Choose to switch at the start or on the next in-raid screenshot, which
 also requires the Screenshots folder. Both the app bar and Settings surface readiness hints when the
@@ -148,7 +154,7 @@ capture only if the remembered folder is still authorized and the file fingerpri
 The cursor expires after 30 seconds and contains no screenshot name or coordinates.
 No logs, images, or coordinates are uploaded for this feature.
 
-In Settings → Imports → In-raid position, **Screenshot cleanup** is off by default. Leave it off
+In Settings → Imports → Screenshot position, **Screenshot cleanup** is off by default. Leave it off
 to review screenshots in Explorer. You can explicitly allow permanent deletion for the current
 tab's tracking session; the browser asks for write access separately. This does not use the Windows
 Recycle Bin. It applies only to fresh screenshots captured after opt-in and successfully plotted on
@@ -687,7 +693,7 @@ the open map at once, so zoom and pan speed can be tried in place). A group chec
 while some rows are hidden; clicking it shows the hidden rows, or hides the group once all show.
 Legend explains chip colors for the current color mode and lists only objective icons present in
 the map's marks. Map options is its own card: its header button opens the panel directly under it, apart from
-the In-raid position and Help toolbar. The panel covers the map's right side, opens by default only
+the Screenshot position and Help toolbar. The panel covers the map's right side, opens by default only
 on maps at least 768 px wide, and moves the zoom controls to its left edge while open.
 
 `app/features/maps/utils/mapLayerGroups.ts` owns the Layers rows. Task rows are always

@@ -1,15 +1,19 @@
 import {
   listSupersededProgressCopies,
+  supersededCopyOwner,
   type SupersededProgressCopy,
 } from '@/stores/tarkov/supersededProgress';
 import { logger } from '@/utils/logger';
 import { STORAGE_KEYS } from '@/utils/storageKeys';
 import type { UseDataBackupReturn } from '@/composables/useDataBackup';
-/** The signed-in owner's superseded copies, kept current across sign-in changes and other tabs. */
+/**
+ * The account's superseded copies, or this browser's signed-out copies. Kept current across sign-in
+ * changes and other tabs.
+ */
 export function useSupersededCopies() {
   const { $supabase } = useNuxtApp();
   const read = (): SupersededProgressCopy[] =>
-    $supabase.user.id ? listSupersededProgressCopies($supabase.user.id) : [];
+    listSupersededProgressCopies(supersededCopyOwner($supabase.user.id));
   const copies = shallowRef(read());
   const refresh = () => {
     copies.value = read();
