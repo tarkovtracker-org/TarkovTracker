@@ -182,8 +182,8 @@ impossible, format staged paths yourself before committing (for example
 
 - Runs the [Fallow gate](#fallow-changed-file-gate) against `origin/main` (about 20 seconds) and
   blocks the push only when Fallow reports new findings
-- Skips branch deletions, documentation-only changes, CI, and checkouts without dependencies or
-  `origin/main`; `HUSKY=0 git push` bypasses it, and CI still enforces the gate
+- Skips branch deletions, documentation-only changes, commits other than the checked-out one, CI,
+  and checkouts without working dependencies or `origin/main`; `HUSKY=0 git push` bypasses it, and CI still enforces the gate
 
 ## Dependency updates
 
