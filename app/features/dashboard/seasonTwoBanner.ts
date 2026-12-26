@@ -49,23 +49,36 @@ function isSeasonTwoEnabled(
 ): boolean {
   return activeSeasonNumber >= 2 && trackingGameModes.includes(GAME_MODES.SEASONAL);
 }
-function resolvePhase(nowMs: number, seasonTwoEnabled: boolean): SeasonTwoBannerPhase | null {
-  if (!Number.isFinite(nowMs) || nowMs < MAINTENANCE_START_MS) return null;
-  if (seasonTwoEnabled) return nowMs < ACTIVE_SUNSET_MS ? 'active' : null;
+function resolvePreLaunchPhase(nowMs: number): SeasonTwoBannerPhase | null {
   if (nowMs < ESTIMATE_LATEST_MS) return 'maintenance';
   return nowMs < MAINTENANCE_SUNSET_MS ? 'awaiting_launch' : null;
+}
+function resolveActivePhase(nowMs: number): SeasonTwoBannerPhase | null {
+  return nowMs < ACTIVE_SUNSET_MS ? 'active' : null;
+}
+function resolvePhase(nowMs: number, seasonTwoEnabled: boolean): SeasonTwoBannerPhase | null {
+  // Negated so an invalid clock (NaN) also hides the banner.
+  if (!(nowMs >= MAINTENANCE_START_MS)) return null;
+  return seasonTwoEnabled ? resolveActivePhase(nowMs) : resolvePreLaunchPhase(nowMs);
+}
+function buildBannerState(
+  phase: SeasonTwoBannerPhase,
+  nowMs: number,
+  currentGameMode: GameMode
+): SeasonTwoBannerState {
+  const isActive = phase === 'active';
+  return {
+    phase,
+    dismissBucket: isActive ? 'active' : 'pre_launch',
+    countdown: phase === 'maintenance' ? getMaintenanceCountdown(nowMs) : null,
+    canSwitchToSeasonal: isActive && currentGameMode !== GAME_MODES.SEASONAL,
+  };
 }
 export function resolveSeasonTwoBanner(input: SeasonTwoBannerInput): SeasonTwoBannerState | null {
   const nowMs = input.nowMs ?? Date.now();
   const seasonTwoEnabled = isSeasonTwoEnabled(input.activeSeasonNumber, input.trackingGameModes);
   const phase = resolvePhase(nowMs, seasonTwoEnabled);
   if (!phase) return null;
-  const dismissBucket: SeasonTwoDismissBucket = phase === 'active' ? 'active' : 'pre_launch';
-  if (input.dismissedBucket === dismissBucket) return null;
-  return {
-    phase,
-    dismissBucket,
-    countdown: phase === 'maintenance' ? getMaintenanceCountdown(nowMs) : null,
-    canSwitchToSeasonal: phase === 'active' && input.currentGameMode !== GAME_MODES.SEASONAL,
-  };
+  const state = buildBannerState(phase, nowMs, input.currentGameMode);
+  return input.dismissedBucket === state.dismissBucket ? null : state;
 }
