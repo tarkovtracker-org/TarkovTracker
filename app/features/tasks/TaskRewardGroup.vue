@@ -5,7 +5,7 @@
     :aria-label="label"
   >
     <span
-      class="text-surface-300 shrink-0 text-[11px] font-medium @md:w-32 @md:pt-0.5"
+      class="text-surface-300 shrink-0 text-xs font-medium @md:w-32 @md:pt-0.5"
       aria-hidden="true"
     >
       {{ label }}

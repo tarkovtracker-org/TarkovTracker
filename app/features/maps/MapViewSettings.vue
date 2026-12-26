@@ -1,33 +1,19 @@
 <template>
   <div class="space-y-3" data-testid="map-view-settings">
     <MapPanelSection :title="t('maps.panel.display')">
-      <button
-        type="button"
-        role="switch"
-        :aria-checked="alwaysShowNames"
+      <MapDisplaySwitch
+        v-model="alwaysShowNames"
         data-testid="map-layers-always-names"
-        class="focus-visible:ring-primary-400 hover:bg-state-hover -mx-2 flex min-h-8 w-[calc(100%+1rem)] items-center gap-2.5 rounded-md px-2 py-1 text-left text-xs transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-inset"
-        @click="alwaysShowNames = !alwaysShowNames"
-      >
-        <span class="flex min-w-0 flex-1 flex-col">
-          <span class="text-surface-200 font-medium">
-            {{ t('maps.layers.always_show_names') }}
-          </span>
-          <span class="text-surface-400 text-[11px] leading-snug">
-            {{ t('maps.layers.names_hint') }}
-          </span>
-        </span>
-        <span
-          class="relative h-4 w-7 shrink-0 rounded-full transition-colors"
-          :class="alwaysShowNames ? 'bg-switch-on' : 'bg-switch-off'"
-          aria-hidden="true"
-        >
-          <span
-            class="absolute top-0.5 left-0.5 h-3 w-3 rounded-full bg-white transition-transform"
-            :class="alwaysShowNames ? 'translate-x-3' : ''"
-          />
-        </span>
-      </button>
+        :label="t('maps.layers.always_show_names')"
+        :hint="t('maps.layers.names_hint')"
+      />
+      <MapDisplaySwitch
+        v-if="hasMultipleFloors"
+        v-model="currentFloorOnly"
+        data-testid="map-current-floor-only"
+        :label="t('maps.layers.current_floor_only')"
+        :hint="t('maps.layers.current_floor_only_hint')"
+      />
       <div class="flex items-center justify-between gap-3 text-xs">
         <span :id="densityLabelId" class="text-surface-200 font-medium">
           {{ t('maps.aria.tooltip_density') }}
@@ -123,6 +109,7 @@
     ZOOM_SPEED_MAX,
     ZOOM_SPEED_MIN,
   } from '@/features/maps/composables/useLeafletMapControls';
+  import MapDisplaySwitch from '@/features/maps/MapDisplaySwitch.vue';
   import MapInputSettings from '@/features/maps/MapInputSettings.vue';
   import MapMarkerColorControls from '@/features/maps/MapMarkerColorControls.vue';
   import MapObjectiveColorControls from '@/features/maps/MapObjectiveColorControls.vue';
@@ -137,6 +124,8 @@
    */
   type TooltipDensity = 'default' | 'compact';
   const DENSITIES: readonly TooltipDensity[] = ['default', 'compact'];
+  defineProps<{ hasMultipleFloors?: boolean }>();
+  const currentFloorOnly = defineModel<boolean>('currentFloorOnly', { default: false });
   const alwaysShowNames = defineModel<boolean>('alwaysShowNames', { required: true });
   const tooltipDensity = defineModel<TooltipDensity>('tooltipDensity', { required: true });
   const zoneOpacity = defineModel<number>('zoneOpacity', { required: true });

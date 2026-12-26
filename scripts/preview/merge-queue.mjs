@@ -121,7 +121,7 @@ function comparisonPaths(files) {
   const paths = files.map(comparisonFilePaths);
   return paths.includes(null) ? [] : paths.flat();
 }
-async function comparisonRequiresPreview(github, context, data, candidate, revision) {
+async function comparisonChange(github, context, data, candidate, revision) {
   const paths = exactQueueComparison(data ?? {}, candidate, revision)
     ? comparisonPaths(data.files)
     : [];
@@ -132,9 +132,10 @@ async function comparisonRequiresPreview(github, context, data, candidate, revis
     candidate.headSha,
     paths
   );
-  return classifyQueuePaths(paths, { formatterOnly }).previewRequired;
+  return { paths, formatterOnly };
 }
-export async function queueRequiresPreview(github, context, candidate, revision) {
+/** The queue commit's change against main. `paths` is empty when it cannot be read completely. */
+export async function queueChange(github, context, candidate, revision) {
   try {
     const { data } = await github.rest.repos.compareCommits({
       ...context.repo,
@@ -143,7 +144,7 @@ export async function queueRequiresPreview(github, context, candidate, revision)
       per_page: 100,
       page: 1,
     });
-    return await comparisonRequiresPreview(github, context, data, candidate, revision);
+    return await comparisonChange(github, context, data, candidate, revision);
   } catch (error) {
     if ([404, 422].includes(error.status))
       throw new QueueValidationError(
@@ -151,4 +152,8 @@ export async function queueRequiresPreview(github, context, candidate, revision)
       );
     throw error;
   }
+}
+export async function queueRequiresPreview(github, context, candidate, revision) {
+  const { paths, formatterOnly } = await queueChange(github, context, candidate, revision);
+  return classifyQueuePaths(paths, { formatterOnly }).previewRequired;
 }

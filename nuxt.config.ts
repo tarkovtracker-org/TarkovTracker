@@ -510,8 +510,6 @@ export default defineNuxtConfig({
         'primary',
         'secondary',
         'neutral',
-        'brand',
-        'accent',
         'pvp',
         'pve',
         'info',

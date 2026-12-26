@@ -8,6 +8,7 @@ export type ObjectiveHitShape =
       kind: 'zone';
       objectiveId: string;
       ring: HitPoint[];
+      holes?: HitPoint[][];
       area: number;
       center?: HitPoint;
       radius?: number;
@@ -26,6 +27,7 @@ export type ObjectiveHitGeometry<TPosition> =
       kind: 'zone';
       objectiveId: string;
       ring: readonly TPosition[];
+      holes?: readonly TPosition[][];
       area: number;
       center: TPosition;
       radius: number;
@@ -50,6 +52,7 @@ export const projectObjectiveHitShape = <TPosition>(
       kind: 'zone',
       objectiveId: geometry.objectiveId,
       ring: geometry.ring.map(project),
+      holes: geometry.holes?.map((hole) => hole.map(project)),
       area: geometry.area,
       center: project(geometry.center),
       radius: geometry.radius,
@@ -108,13 +111,19 @@ const isZoneCenterHit = (
   shape.radius !== undefined &&
   Math.hypot(shape.center.x - point.x, shape.center.y - point.y) <=
     shape.radius + (shape.centerHitTolerance ?? 0);
+function insideZone(shape: Extract<ObjectiveHitShape, { kind: 'zone' }>, point: HitPoint): boolean {
+  return isInsideRing(shape.ring, point) && !shape.holes?.some((hole) => isInsideRing(hole, point));
+}
+function onZoneEdge(shape: Extract<ObjectiveHitShape, { kind: 'zone' }>, point: HitPoint): boolean {
+  const width = shape.strokeWidth ?? 0;
+  return (
+    isWithinRingStroke(shape.ring, point, width) ||
+    Boolean(shape.holes?.some((hole) => isWithinRingStroke(hole, point, width)))
+  );
+}
 const isHit = (shape: ObjectiveHitShape, point: HitPoint): boolean => {
   if (shape.kind === 'zone') {
-    return (
-      isInsideRing(shape.ring, point) ||
-      isWithinRingStroke(shape.ring, point, shape.strokeWidth ?? 0) ||
-      isZoneCenterHit(shape, point)
-    );
+    return insideZone(shape, point) || onZoneEdge(shape, point) || isZoneCenterHit(shape, point);
   }
   return (
     Math.hypot(shape.center.x - point.x, shape.center.y - point.y) <=

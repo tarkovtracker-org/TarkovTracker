@@ -103,6 +103,24 @@ describe('isolated recovery parsing', () => {
   });
 });
 describe('bounded selected-snapshot transfer', () => {
+  it.each([['owner'], [null]])('opens superseded copies for owner %s', async (owner) => {
+    const progress = { ...defaultState.seasonal, level: 7 };
+    const copy = { id: 'kept', mode: 'seasonal', seasonNumber: 1, supersededAt: 1, progress };
+    const file = new File(
+      [
+        JSON.stringify({
+          _format: 'tarkovtracker-superseded-progress',
+          _version: 1,
+          copies: [copy],
+        }),
+      ],
+      'superseded.json'
+    );
+    const run = createBackupImportSession();
+    expect(await run({ op: 'open', file, owner })).toMatchObject({
+      supersededCopies: [{ id: 'kept', seasonNumber: 1, progress: { level: 7 } }],
+    });
+  });
   it('round-trips nested progress, long keys, strings, empty objects, arrays and prototype-looking keys in bounded batches', () => {
     const long = '😀'.repeat(BACKUP_TRANSFER_TEXT * 3);
     const value = {

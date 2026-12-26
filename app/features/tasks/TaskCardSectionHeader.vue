@@ -10,10 +10,10 @@
       :aria-controls="controls"
       @click="emit('toggle')"
     >
-      <span class="text-surface-400 text-[10px] font-bold tracking-wider uppercase">
+      <span class="text-surface-400 text-xs font-semibold tracking-wider uppercase">
         {{ label }}
       </span>
-      <span v-if="meta" class="text-surface-500 truncate text-[11px]">{{ meta }}</span>
+      <span v-if="meta" class="text-surface-400 truncate text-xs">{{ meta }}</span>
     </button>
     <slot name="actions" />
     <span

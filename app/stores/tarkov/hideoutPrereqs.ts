@@ -1,5 +1,5 @@
 import { useToastI18n } from '@/composables/useToastI18n';
-import { actions, type UserProgressData, type UserState } from '@/stores/progressState';
+import { actions, type UserState } from '@/stores/progressState';
 import { coerceGameMode } from '@/stores/tarkov/progressMerge';
 import { useMetadataStore } from '@/stores/useMetadata';
 import { usePreferencesStore } from '@/stores/usePreferences';
@@ -21,6 +21,7 @@ import {
   traderCatalogForMode,
   usesAutomaticTraderLoyalty,
 } from '@/utils/traderProgress';
+import type { UserProgressData } from '@/types/progress';
 import type {
   GameEdition,
   HideoutStation,

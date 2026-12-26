@@ -333,8 +333,12 @@ is available; successful responses use `Cache-Control: no-cache`. Shapes:
 
 Fetches mode-scoped game editions and story chapters from the overlay. In `pvp-season`, seasonal
 perk metadata comes from the neutral `json.tarkov.dev/pvp-season/season` catalog, augmented by
-overlay effects matched by perk ID. All upstream perks are retained, including perks without an
-effect patch. Other modes return an empty seasonal perk list.
+season-bound overlay effects matched by validated live season ID and perk ID (`seasonalPerksBySeason`,
+or legacy `seasonalPerks` for Season 1 `69e232a764dfe95549003f0f` only). All upstream perks are
+retained, including perks without an effect patch; for a verified new live season without bound
+corrections yet, upstream metadata is served with empty (`effects: []`) unverified effects rather
+than leaking prior-season effects or aborting all-mode precompute. Other modes return an empty
+seasonal perk list.
 
 **Query Parameters:**
 
@@ -342,10 +346,11 @@ effect patch. Other modes return an empty seasonal perk list.
 | ---------- | ------ | --------- | --------------------------------------------- |
 | `gameMode` | string | `regular` | Game mode (`regular`, `pve`, or `pvp-season`) |
 
-Seasonal membership and metadata are validated during precompute, and effect
-patches augment existing perk IDs. The neutral snapshot retains mode-scoped text
-references. An incompatible source prevents release activation and retains the
-previous complete manifest. Responses follow the shared neutral snapshot policy.
+Seasonal identity, membership, and metadata are validated during precompute (rejecting missing,
+malformed, or provisional `preview:*` IDs), and matched-season effect patches must target existing
+upstream perk IDs. The neutral snapshot retains mode-scoped text references. An incompatible source
+or malformed/mismatched patch prevents release activation and retains the previous complete
+manifest. Responses follow the shared neutral snapshot policy.
 
 ---
 

@@ -229,10 +229,20 @@ vi.mock('@/composables/useTaskFiltering', () => ({
     },
   }),
 }));
+let latestLoadMoreTasks: (() => void) | null = null;
+let latestInfiniteScrollEnabled: { value: boolean } | null = null;
 vi.mock('@/composables/useInfiniteScroll', () => ({
-  useInfiniteScroll: () => ({
-    checkAndLoadMore: vi.fn(),
-  }),
+  useInfiniteScroll: (
+    _sentinel: unknown,
+    onLoadMore: () => void,
+    options?: { enabled?: { value: boolean } }
+  ) => {
+    latestLoadMoreTasks = onLoadMore;
+    latestInfiniteScrollEnabled = options?.enabled ?? null;
+    return {
+      checkAndLoadMore: vi.fn(),
+    };
+  },
 }));
 vi.mock('@/composables/useTarkovTime', () => ({
   useTarkovTime: () => ({
@@ -556,12 +566,14 @@ describe('tasks page', () => {
     selfCompletedTaskIds.clear();
     selfFailedTaskIds.clear();
     metadataStoreMock.tasks = [defaultTask];
+    metadataStoreMock.currentGameMode = 'pvp';
     metadataStoreMock.tasksRewardsHydrated = true;
     metadataStoreMock.mapsWithSvg = [];
     metadataStoreMock.fetchMapSpawnsData.mockClear();
     mapTaskCountsMock.withHide = 0;
     mapTaskCountsMock.withoutHide = 1;
     localStorage.removeItem(STORAGE_KEYS.tasksMapPanelExpanded);
+    localStorage.removeItem(STORAGE_KEYS.tasksCollapsedTraderSections);
     const module = await import('@/pages/tasks.vue');
     TasksPage = module.default;
     await mountPage();
@@ -1618,6 +1630,340 @@ describe('tasks page', () => {
         .findAll('[data-testid="task-card"]')
         .map((item: { text: () => string }) => item.text())
     ).toEqual(['task-ll1', 'task-ll2', 'task-essential', 'task-unknown']);
+  });
+  it('collapses loyalty tiers independently to reveal essential tasks and remembers state per mode and trader', async () => {
+    visibleTasksRef.value = [
+      ...Array.from({ length: 4 }, (_, index) => ({
+        ...mapTask,
+        id: `task-ll3-${index + 1}`,
+        traderTaskGroup: 3 as const,
+      })),
+      ...Array.from({ length: 4 }, (_, index) => ({
+        ...mapTask,
+        id: `task-ll4-${index + 1}`,
+        traderTaskGroup: 4 as const,
+      })),
+      { ...mapTask, id: 'task-essential', traderTaskGroup: 0 as const },
+    ];
+    preferencesStoreMock.getTaskPrimaryView = 'traders';
+    preferencesStoreMock.getTaskTraderView = 'prapor';
+    metadataStoreMock.currentGameMode = 'pvp';
+    await mountPage();
+    // Initial batch (8) fills LL3 + LL4; Essential is paginated until tiers collapse or load more.
+    expect(wrapper.find('[data-testid="trader-task-section-essential"]').exists()).toBe(false);
+    const ll3Toggle = wrapper.get('[data-testid="trader-section-toggle-ll3"]');
+    const ll4Toggle = wrapper.get('[data-testid="trader-section-toggle-ll4"]');
+    expect(ll3Toggle.attributes('aria-expanded')).toBe('true');
+    expect(ll4Toggle.attributes('aria-expanded')).toBe('true');
+    await ll3Toggle.trigger('click');
+    await ll4Toggle.trigger('click');
+    expect(ll3Toggle.attributes('aria-expanded')).toBe('false');
+    expect(ll4Toggle.attributes('aria-expanded')).toBe('false');
+    expect(wrapper.find('[data-testid="trader-task-section-essential"]').exists()).toBe(true);
+    expect(
+      wrapper
+        .findAll('[data-testid="task-card"]')
+        .map((item: { text: () => string }) => item.text())
+    ).toEqual(['task-essential']);
+    // Switching to another mode or trader starts expanded with no cross-mode surprise.
+    metadataStoreMock.currentGameMode = 'pve';
+    await nextTick();
+    expect(
+      wrapper.get('[data-testid="trader-section-toggle-ll3"]').attributes('aria-expanded')
+    ).toBe('true');
+    metadataStoreMock.currentGameMode = 'seasonal';
+    await nextTick();
+    expect(
+      wrapper.get('[data-testid="trader-section-toggle-ll3"]').attributes('aria-expanded')
+    ).toBe('true');
+    metadataStoreMock.currentGameMode = 'pvp';
+    await nextTick();
+    expect(
+      wrapper.get('[data-testid="trader-section-toggle-ll3"]').attributes('aria-expanded')
+    ).toBe('false');
+    // Expanding LL3 immediately reveals its cards.
+    await wrapper.get('[data-testid="trader-section-toggle-ll3"]').trigger('click');
+    expect(
+      wrapper.get('[data-testid="trader-section-toggle-ll3"]').attributes('aria-expanded')
+    ).toBe('true');
+    expect(
+      wrapper
+        .findAll('[data-testid="task-card"]')
+        .map((item: { text: () => string }) => item.text())
+    ).toEqual(['task-ll3-1', 'task-ll3-2', 'task-ll3-3', 'task-ll3-4', 'task-essential']);
+  });
+  it('keeps focused deep-linked tasks visible even when their loyalty tier is collapsed', async () => {
+    const focused = createDefaultTask({ id: 'task-ll4-focus', traderTaskGroup: 4 });
+    visibleTasksRef.value = [
+      focused,
+      createDefaultTask({ id: 'task-ll4-other', traderTaskGroup: 4 }),
+      createDefaultTask({ id: 'task-essential', traderTaskGroup: 0 }),
+    ];
+    focusedTaskRef.value = focused;
+    preferencesStoreMock.getTaskPrimaryView = 'traders';
+    preferencesStoreMock.getTaskTraderView = 'prapor';
+    metadataStoreMock.currentGameMode = 'pvp';
+    localStorage.setItem(
+      STORAGE_KEYS.tasksCollapsedTraderSections,
+      JSON.stringify({ 'pvp:prapor': ['ll4'] })
+    );
+    await mountPage();
+    expect(wrapper.find('[data-testid="focused-task-section"]').exists()).toBe(true);
+    expect(
+      wrapper.get('[data-testid="trader-section-toggle-ll4"]').attributes('aria-expanded')
+    ).toBe('false');
+    expect(
+      wrapper
+        .findAll('[data-testid="task-card"]')
+        .map((item: { text: () => string }) => item.text())
+    ).toEqual(['task-ll4-focus', 'task-essential']);
+  });
+  it('keeps loading past the first batch when 9+ pinned tasks have no unpinned trader tasks', async () => {
+    const pinned = Array.from({ length: 9 }, (_, index) =>
+      createDefaultTask({ id: `pin-${index + 1}`, traderTaskGroup: 1 })
+    );
+    visibleTasksRef.value = pinned;
+    preferencesStoreMock.getTaskPrimaryView = 'traders';
+    preferencesStoreMock.getTaskTraderView = 'prapor';
+    preferencesStoreMock.getPinnedTaskIds = pinned.map((entry) => entry.id);
+    metadataStoreMock.currentGameMode = 'pvp';
+    await mountPage();
+    expect(wrapper.findAll('[data-testid="task-card"]')).toHaveLength(8);
+    expect(latestInfiniteScrollEnabled?.value).toBe(true);
+    latestLoadMoreTasks?.();
+    await nextTick();
+    expect(
+      wrapper
+        .findAll('[data-testid="task-card"]')
+        .map((item: { text: () => string }) => item.text())
+    ).toEqual(pinned.map((entry) => entry.id));
+    expect(latestInfiniteScrollEnabled?.value).toBe(false);
+  });
+  it('keeps collapsed controls reachable beyond a partially loaded loyalty tier', async () => {
+    const ll1 = Array.from({ length: 9 }, (_, index) =>
+      createDefaultTask({ id: `ll1-${index}`, traderTaskGroup: 1 })
+    );
+    visibleTasksRef.value = [
+      ...ll1,
+      createDefaultTask({ id: 'll2', traderTaskGroup: 2 }),
+      createDefaultTask({ id: 'll3', traderTaskGroup: 3 }),
+      createDefaultTask({ id: 'll4', traderTaskGroup: 4 }),
+      createDefaultTask({ id: 'essential', traderTaskGroup: 0 }),
+    ];
+    preferencesStoreMock.getTaskPrimaryView = 'traders';
+    preferencesStoreMock.getTaskTraderView = 'prapor';
+    metadataStoreMock.currentGameMode = 'pvp';
+    localStorage.setItem(
+      STORAGE_KEYS.tasksCollapsedTraderSections,
+      JSON.stringify({ 'pvp:prapor': ['ll2', 'll4'] })
+    );
+    await mountPage();
+    const cards = () =>
+      wrapper
+        .findAll('[data-testid="task-card"]')
+        .map((item: { text: () => string }) => item.text());
+    expect(cards()).toEqual(ll1.slice(0, 8).map((entry) => entry.id));
+    expect(latestInfiniteScrollEnabled?.value).toBe(true);
+    const ll2 = wrapper.get('[data-testid="trader-section-toggle-ll2"]');
+    const ll4 = wrapper.get('[data-testid="trader-section-toggle-ll4"]');
+    expect(ll2.attributes('aria-expanded')).toBe('false');
+    expect(ll4.attributes('aria-expanded')).toBe('false');
+    expect(wrapper.find('[data-testid="trader-section-toggle-ll3"]').exists()).toBe(false);
+    await ll4.trigger('click');
+    expect(ll4.attributes('aria-expanded')).toBe('true');
+    expect(cards()).toEqual([...ll1.map((entry) => entry.id), 'll3', 'll4']);
+    expect(latestInfiniteScrollEnabled?.value).toBe(true);
+    latestLoadMoreTasks?.();
+    await nextTick();
+    expect(cards()).toEqual([...ll1.map((entry) => entry.id), 'll3', 'll4', 'essential']);
+    expect(latestInfiniteScrollEnabled?.value).toBe(false);
+  });
+  it('loads all 9+ pinned tasks before rendering collapsed-only unpinned loyalty tiers', async () => {
+    const pinned = Array.from({ length: 9 }, (_, index) =>
+      createDefaultTask({ id: `pin-${index + 1}`, traderTaskGroup: 1 })
+    );
+    const collapsedLl3 = Array.from({ length: 3 }, (_, index) =>
+      createDefaultTask({ id: `ll3-${index + 1}`, traderTaskGroup: 3 })
+    );
+    visibleTasksRef.value = [...pinned, ...collapsedLl3];
+    preferencesStoreMock.getTaskPrimaryView = 'traders';
+    preferencesStoreMock.getTaskTraderView = 'prapor';
+    preferencesStoreMock.getPinnedTaskIds = pinned.map((entry) => entry.id);
+    metadataStoreMock.currentGameMode = 'pvp';
+    localStorage.setItem(
+      STORAGE_KEYS.tasksCollapsedTraderSections,
+      JSON.stringify({ 'pvp:prapor': ['ll3'] })
+    );
+    await mountPage();
+    expect(wrapper.findAll('[data-testid="task-card"]')).toHaveLength(8);
+    expect(wrapper.find('[data-testid="trader-section-toggle-ll3"]').exists()).toBe(false);
+    expect(latestInfiniteScrollEnabled?.value).toBe(true);
+    latestLoadMoreTasks?.();
+    await nextTick();
+    expect(
+      wrapper
+        .findAll('[data-testid="task-card"]')
+        .map((item: { text: () => string }) => item.text())
+    ).toEqual(pinned.map((entry) => entry.id));
+    expect(
+      wrapper.get('[data-testid="trader-section-toggle-ll3"]').attributes('aria-expanded')
+    ).toBe('false');
+    expect(latestInfiniteScrollEnabled?.value).toBe(false);
+  });
+  it('paginates 9+ pinned tasks with mixed collapsed and expanded trader groups without hiding pinned tasks', async () => {
+    const pinned = Array.from({ length: 9 }, (_, index) =>
+      createDefaultTask({ id: `pin-${index + 1}`, traderTaskGroup: 1 })
+    );
+    const ll2 = Array.from({ length: 4 }, (_, index) =>
+      createDefaultTask({ id: `ll2-${index + 1}`, traderTaskGroup: 2 })
+    );
+    const ll3 = Array.from({ length: 5 }, (_, index) =>
+      createDefaultTask({ id: `ll3-${index + 1}`, traderTaskGroup: 3 })
+    );
+    const ll4 = Array.from({ length: 4 }, (_, index) =>
+      createDefaultTask({ id: `ll4-${index + 1}`, traderTaskGroup: 4 })
+    );
+    const essential = Array.from({ length: 4 }, (_, index) =>
+      createDefaultTask({ id: `ess-${index + 1}`, traderTaskGroup: 0 })
+    );
+    visibleTasksRef.value = [...pinned, ...ll2, ...ll3, ...ll4, ...essential];
+    preferencesStoreMock.getTaskPrimaryView = 'traders';
+    preferencesStoreMock.getTaskTraderView = 'prapor';
+    preferencesStoreMock.getPinnedTaskIds = pinned.map((entry) => entry.id);
+    metadataStoreMock.currentGameMode = 'pvp';
+    localStorage.setItem(
+      STORAGE_KEYS.tasksCollapsedTraderSections,
+      JSON.stringify({ 'pvp:prapor': ['ll2', 'll4'] })
+    );
+    await mountPage();
+    // Batch 1 (8): first 8 pinned tasks only; unpinned collapsed tiers wait for remaining pinned tasks.
+    expect(wrapper.findAll('[data-testid="task-card"]')).toHaveLength(8);
+    expect(wrapper.find('[data-testid="trader-section-toggle-ll2"]').exists()).toBe(false);
+    expect(latestInfiniteScrollEnabled?.value).toBe(true);
+    // Batch 2 (16): all 9 pinned + collapsed LL2 (0) + 5 LL3 + collapsed LL4 (0) + 2 of 4 Essential.
+    latestLoadMoreTasks?.();
+    await nextTick();
+    expect(
+      wrapper
+        .findAll('[data-testid="task-card"]')
+        .map((item: { text: () => string }) => item.text())
+    ).toEqual([
+      ...pinned.map((entry) => entry.id),
+      ...ll3.map((entry) => entry.id),
+      'ess-1',
+      'ess-2',
+    ]);
+    expect(
+      wrapper.get('[data-testid="trader-section-toggle-ll2"]').attributes('aria-expanded')
+    ).toBe('false');
+    expect(
+      wrapper.get('[data-testid="trader-section-toggle-ll4"]').attributes('aria-expanded')
+    ).toBe('false');
+    expect(latestInfiniteScrollEnabled?.value).toBe(true);
+    // Batch 3 (24): remaining 2 Essential cards load and pagination finishes.
+    latestLoadMoreTasks?.();
+    await nextTick();
+    expect(
+      wrapper
+        .findAll('[data-testid="task-card"]')
+        .map((item: { text: () => string }) => item.text())
+    ).toEqual([
+      ...pinned.map((entry) => entry.id),
+      ...ll3.map((entry) => entry.id),
+      ...essential.map((entry) => entry.id),
+    ]);
+    expect(latestInfiniteScrollEnabled?.value).toBe(false);
+    // Expanding LL2 keeps all 9 pinned tasks visible and immediately reveals LL2's 4 cards.
+    await wrapper.get('[data-testid="trader-section-toggle-ll2"]').trigger('click');
+    await nextTick();
+    expect(
+      wrapper.get('[data-testid="trader-section-toggle-ll2"]').attributes('aria-expanded')
+    ).toBe('true');
+    expect(
+      wrapper
+        .findAll('[data-testid="task-card"]')
+        .map((item: { text: () => string }) => item.text())
+    ).toEqual([
+      ...pinned.map((entry) => entry.id),
+      ...ll2.map((entry) => entry.id),
+      ...ll3.map((entry) => entry.id),
+      ...essential.map((entry) => entry.id),
+    ]);
+  });
+  it('loads every trader task when the focused task is outside the selected trader list', async () => {
+    const listed = Array.from({ length: 9 }, (_, index) =>
+      createDefaultTask({ id: `ll1-${index + 1}`, traderTaskGroup: 1 })
+    );
+    visibleTasksRef.value = listed;
+    focusedTaskRef.value = createDefaultTask({ id: 'map-focus', traderTaskGroup: 1 });
+    preferencesStoreMock.getTaskPrimaryView = 'traders';
+    preferencesStoreMock.getTaskTraderView = 'prapor';
+    await mountPage();
+    latestLoadMoreTasks?.();
+    await nextTick();
+    latestLoadMoreTasks?.();
+    await nextTick();
+    expect(
+      wrapper
+        .findAll('[data-testid="task-card"]')
+        .map((item: { text: () => string }) => item.text())
+    ).toEqual(['map-focus', ...listed.map((entry) => entry.id)]);
+    expect(latestInfiniteScrollEnabled?.value).toBe(false);
+  });
+  it('shows matches from collapsed loyalty tiers during search and restores collapse when cleared', async () => {
+    const ll3Task = createDefaultTask({
+      id: 'task-ll3-match',
+      name: 'Unique Sniper Target',
+      traderTaskGroup: 3,
+    });
+    const essentialTask = createDefaultTask({
+      id: 'task-essential',
+      name: 'Essential Task',
+      traderTaskGroup: 0,
+    });
+    visibleTasksRef.value = [ll3Task, essentialTask];
+    metadataStoreMock.tasks = [ll3Task, essentialTask];
+    preferencesStoreMock.getTaskPrimaryView = 'traders';
+    preferencesStoreMock.getTaskTraderView = 'prapor';
+    metadataStoreMock.currentGameMode = 'pvp';
+    localStorage.setItem(
+      STORAGE_KEYS.tasksCollapsedTraderSections,
+      JSON.stringify({ 'pvp:prapor': ['ll3'] })
+    );
+    await mountPage('/traders/tasks');
+    expect(
+      wrapper.get('[data-testid="trader-section-toggle-ll3"]').attributes('aria-expanded')
+    ).toBe('false');
+    expect(
+      wrapper
+        .findAll('[data-testid="task-card"]')
+        .map((item: { text: () => string }) => item.text())
+    ).toEqual(['task-essential']);
+    vi.useFakeTimers();
+    try {
+      void setSearch('Unique Sniper');
+      await vi.advanceTimersByTimeAsync(ROUTE_NAVIGATION_MS + TASK_SEARCH_DEBOUNCE_MS);
+      await nextTick();
+      expect(wrapper.find('[data-testid^="trader-task-section-"]').exists()).toBe(false);
+      expect(
+        wrapper
+          .findAll('[data-testid="task-card"]')
+          .map((item: { text: () => string }) => item.text())
+      ).toContain('task-ll3-match');
+      void setSearch('');
+      await vi.advanceTimersByTimeAsync(ROUTE_NAVIGATION_MS + TASK_SEARCH_DEBOUNCE_MS);
+      await nextTick();
+      expect(
+        wrapper.get('[data-testid="trader-section-toggle-ll3"]').attributes('aria-expanded')
+      ).toBe('false');
+      expect(
+        wrapper
+          .findAll('[data-testid="task-card"]')
+          .map((item: { text: () => string }) => item.text())
+      ).toEqual(['task-essential']);
+    } finally {
+      vi.useRealTimers();
+    }
   });
   it('keeps the trader view flat when no task has a known group', async () => {
     visibleTasksRef.value = [mapTask, globalTask];

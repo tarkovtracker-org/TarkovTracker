@@ -11,7 +11,7 @@ import {
   taskAliasesForMode,
 } from '@/stores/tarkov/taskIdentityProgress';
 import { taskAvailabilityCandidatesBeforeAliases } from '@/utils/taskAvailabilityConfirmation';
-import type { UserProgressData } from '@/stores/progressState';
+import type { UserProgressData } from '@/types/progress';
 const ledger = parseTaskIdAliases(fixture);
 const aliases = ledger.modes.regular;
 const retiredTask = 'placeholder_honest_review';

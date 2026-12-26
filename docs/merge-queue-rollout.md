@@ -188,17 +188,22 @@ The queue then reuses that work instead of repeating it
 
 - the live queue ref and its single parent (current main) as for any queue candidate;
 - an open, same-repository, non-release member PR named by the canonical queue branch;
-- that PR head's newest `Preview Result` is a success from the trusted `preview.yml` run on
-  main, with a successful `Publish preview result` job and retained `preview-deployment-<head>`
-  evidence whose verified `treeSha` equals the queue tree;
-- the evidence's source CI run is the latest attempt of this repository's `pull_request` CI for
-  that head, and every full-validation job in it succeeded.
+- the source CI run is the latest attempt of this repository's `pull_request` CI for that head,
+  and every full-validation job in it succeeded. A skipped `Supabase DB` counts only when main's
+  classifier finds that the queue commit's change cannot affect the database;
+- proof that the source run tested the queue tree. When main's classifier says the queue change
+  needs a preview, that is the PR head's newest `Preview Result`: a success from the trusted
+  `preview.yml` run on main, with a successful `Publish preview result` job and retained
+  `preview-deployment-<head>` evidence whose verified `treeSha` equals the queue tree. When no
+  preview is needed, it is GitHub's CodeQL record for that CI attempt, whose test merge commit
+  must have the queue tree, the same base and the same PR head.
 
 Main's code decides: the CI `Queue validation reuse` job checks out the default branch into
 `.trusted-main` for this lookup, and the preview controller repeats it before publishing. A reused
 entry runs only the always-selected jobs (`Lint & Format`, `Systems drift check`, `Security`) and
 publishes `Preview Result` on the queue commit pointing at the PR's preview run, with no new
-deployment. Any missing, mismatched or unreadable evidence validates the entry in full. Release
+deployment. A change that needs no preview publishes the usual not-applicable result. Any missing,
+mismatched or unreadable evidence validates the entry in full. Release
 version PRs are excluded because finalization needs a queue preview deployment on the merged SHA.
 Previews deployed before deployment evidence recorded `treeSha` are not reusable.
 

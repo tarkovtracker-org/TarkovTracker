@@ -20,18 +20,19 @@ await against context invalidation.
 ## App bar
 
 `app/shell/AppBar.vue` uses equal outer tracks on large screens to center search in the 56 px app bar.
+When either side needs more than its equal share, search moves off center, then narrows, so the controls stay on screen.
 The left groups the sidebar toggle with cloud or local save status and the unified EFT Live Sync
 indicator (`AppBarLogSyncIndicator.vue`). It always shows both watcher icons, muted until linked.
 The shared popover offers read-only folder setup where supported. When the browser doesn't provide
 folder access (Brave disables it by default), the popover and Settings → Imports name both
-missing features, automatic quest sync and live map position. They suggest desktop Chrome or
+missing features, automatic quest sync and screenshot-based map position. They suggest desktop Chrome or
 another browser with folder access. They also offer manual log import and link to the
 [TarkovMonitor guide](https://tarkovtracker.org/resources/tarkovmonitor) for quest sync only on Windows. A compact `Resume` label appears when either
 linked folder needs permission.
 The log section pairs **Sync now** with Live Auto-Sync and shows the detected raid map.
 Routine checks leave the Live badge and toolbar indicator steady. The button shows progress
 during a manual sync. When another tab is watching the logs, the button waits for a status
-update and allows retry after eight seconds without a response. In-raid position groups the screenshot watcher, Follow, and map
+update and allows retry after eight seconds without a response. Screenshot position groups the screenshot watcher, Follow, and map
 auto-switch settings (`AppBarMapAutoSwitchSection.vue`). Expand the screenshot folder name
 to change or forget it. The right zone groups utility
 controls (Discord, Activity for signed-in players, Help, and guest Preferences) to the left of a
@@ -408,7 +409,9 @@ so the pre-paint boot script and the in-app `useTheme` composable read the same 
 Winter decorations are enabled by default, independently of the color scheme. The snowflake
 switch in the navigation drawer and Settings > Preferences both update `useAppStore.winterEnabled`.
 The device remembers the choice in `tt_winter` across reloads and sign-ins. Reduced motion keeps
-the static lights and logo artwork while hiding the snowfall.
+the static lights and logo artwork while hiding the snowfall. The task map view does the same,
+because snow repaints the viewport every frame. Flakes fade out inside the `winter-snow` keyframes;
+do not mask the snow layer, which multiplies that cost in Firefox.
 
 ### Flow
 

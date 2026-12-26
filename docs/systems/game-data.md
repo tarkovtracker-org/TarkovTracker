@@ -27,11 +27,26 @@ table for the active UI language (region variants use their base language) and f
 English per key, and the server drops unusable tables and entries instead of rejecting the
 preview. The browser loads it from a noindex
 client-rendered document. Point suggestions only balance the published preview values.
+The read-only Season 1 tab loads `/api/tarkov/kord-breach`, a frozen English snapshot
+of Tarkov.dev's `pvp-season/season` and `season_en` from 2026-12-26. Its costs and
+exclusions never enter the Season 2 planner. Returning modifiers reuse Season 1
+artwork by explicit ID mapping. The S1 badge marks only modifiers whose cost and effect are
+both unchanged (`unchangedPoints` in `seasonTwo.ts`). Other returning modifiers get an
+S1 · changed badge that shows their Season 1 cost and effect. The 28 new icons in `public/img/seasonal-modifiers/untar-control/`
+are 88×88 extracts from the [official Japanese UNTAR Control poster](https://x.com/jp_tarkov/status/2123415190238896212)
+(Battlestate Games, November 19, 2026). The [original sheet](https://pbs.twimg.com/media/HXfin6oaEAA8P5h.jpg?name=orig)
+is 2514×3506. Column centers are 119, 917 and 1715 pixels. Row centers start at
+485 (global), 809 (positive) and 2214 (negative), spaced 119 pixels apart.
+Only the art comes from this poster. Values and text still come from the preview.
+Material Design Icons are fallbacks for unavailable artwork.
+
 Guest Season 2 modifier plans are saved in the current browser. Signed-in
 plans follow the account across browsers. When the account has never saved a
 plan, the planner can copy a previous browser plan. An explicitly cleared
 account plan stays empty. The planner shows saved modifiers that are present in
 the current catalog and offers a retry if it cannot save a change.
+Collapsed modifier groups are a display preference saved only in the current browser.
+Search and filters show matches from collapsed groups.
 Empty exclusions leave compatibility unknown. The fetch uses the existing server-only,
 read-only overlay credential and rejects redirects. The isolate shares a pending read
 and retains the validated immutable catalog for reuse.
@@ -93,6 +108,7 @@ trader levels.
 | `/api/tarkov/prestige`             | mode             | Prestige levels                                          |
 | `/api/tarkov/editions`             | mode             | Editions, story chapters, seasonal perks                 |
 | `/api/tarkov/season-preview`       | provisional      | Standalone UNTAR Control modifier preview                |
+| `/api/tarkov/kord-breach`          | frozen, English  | Read-only Season 1 modifier archive                      |
 | `/api/tarkov/map-spawns`           | mode             | Map spawn points                                         |
 | `/api/tarkov/achievements`         | mode             | In-game achievement text and artwork for player profiles |
 | `/api/tarkov/market`               | mode             | [Market prices, barters and crafts](#market-snapshot)    |
@@ -259,9 +275,9 @@ catalog cache and contracts.
 ## Local development and previews
 
 A Nuxt development server without a KV binding uses `devCatalog` to run the same
-neutral builders locally. Its strings request inventories every dataset and mode,
-so a cold local strings build can take substantially longer than a production KV
-read. See [development setup](../contributing.md#development-setup) for using public
+neutral builders locally. Its strings request inventories every dataset and mode
+concurrently so the builds share upstream downloads, but it still takes longer than
+a production KV read. See [development setup](../contributing.md#development-setup) for using public
 data or opting into overlay corrections.
 
 Deployed previews use their dedicated `TARKOV_DATA` namespace. Seed a complete

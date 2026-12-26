@@ -75,6 +75,15 @@ const categories = new Map(
     ids.map((id) => [UNTAR_CONTROL_PREVIEW_ID + ':' + id, category as ModifierCategory] as const)
   )
 );
+export function modifierCategory(id: string) {
+  return categories.get(id) ?? 'general';
+}
+// Season 1 points of the modifiers whose effect also carried over as is. Most returning modifiers
+// were rebalanced; review this list when the catalog revision changes.
+export const unchangedPoints = new Map([
+  [UNTAR_CONTROL_PREVIEW_ID + ':lucky', -1],
+  [UNTAR_CONTROL_PREVIEW_ID + ':unlucky', 1],
+]);
 const ENGLISH = 'en';
 const LANGUAGE = /^[a-z]{2,3}$/;
 // `de-AT` and `de_AT` read the German table; anything that is not a language code reads English.
@@ -117,8 +126,9 @@ export function previewModifiers(preview: SeasonPreview, locale = ENGLISH): Modi
     const { effectLanguage, ...text } = displayText(perk, preview, language);
     return {
       ...text,
-      category: categories.get(perk.id) ?? 'general',
+      category: modifierCategory(perk.id),
       netCost: -perk.points,
+      unchanged: unchangedPoints.get(perk.id) === perk.points,
       effect: highlightEffect(text.effect, effectLanguage),
     };
   });

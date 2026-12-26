@@ -1,4 +1,4 @@
-import { defaultState, type UserProgressData } from '@/stores/progressState';
+import { defaultState } from '@/stores/progressState';
 import { getNextProgressEpoch } from '@/stores/tarkov/progressMerge';
 import { GAME_MODES, type GameMode } from '@/utils/constants';
 import { getEditionStationDefault } from '@/utils/editionHelpers';
@@ -13,7 +13,7 @@ import {
 } from '@/utils/skillHelpers';
 import { effectiveStoryProgress } from '@/utils/storyline/objectives';
 import { getCompletionFlags } from '@/utils/taskStatus';
-import type { TaskCompletion } from '@/types/progress';
+import type { TaskCompletion, UserProgressData } from '@/types/progress';
 import type {
   GameEdition,
   HideoutStation,
