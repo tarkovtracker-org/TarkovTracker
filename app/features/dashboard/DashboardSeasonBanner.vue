@@ -21,7 +21,7 @@
       </span>
       {{ bodyText }}
     </p>
-    <div class="ml-auto flex shrink-0 items-center gap-1">
+    <div class="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-1">
       <UButton
         size="xs"
         color="neutral"
@@ -37,7 +37,7 @@
         size="xs"
         color="neutral"
         variant="ghost"
-        class="motion-reduce:transition-none"
+        class="hidden motion-reduce:transition-none sm:inline-flex"
         :to="SEASON_TWO_PLANNER_PATH"
         data-testid="dashboard-season-planner"
       >
