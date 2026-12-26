@@ -20,6 +20,7 @@ await against context invalidation.
 ## App bar
 
 `app/shell/AppBar.vue` uses equal outer tracks on large screens to center search in the 56 px app bar.
+When either side needs more than its equal share, search moves off center, then narrows, so the controls stay on screen.
 The left groups the sidebar toggle with cloud or local save status and the unified EFT Live Sync
 indicator (`AppBarLogSyncIndicator.vue`). It always shows both watcher icons, muted until linked.
 The shared popover offers read-only folder setup where supported. When the browser doesn't provide
