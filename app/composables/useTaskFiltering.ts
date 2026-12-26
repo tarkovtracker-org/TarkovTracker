@@ -312,10 +312,7 @@ export function useTaskFiltering() {
       case 'all':
         break;
     }
-    const withFaction = filtered.filter(
-      (task) =>
-        task.factionName === 'Any' || task.factionName === progressStore.playerFaction[userView]
-    );
+    const withFaction = filtered.filter((task) => matchesMember(task, userView));
     logger.debug('[TaskFiltering] Filtered results:', {
       userView,
       beforeFaction: filtered.length,
@@ -541,6 +538,10 @@ export function useTaskFiltering() {
       });
     return [...applySort(pinnedTasks), ...applySort(unpinnedTasks)];
   };
+  const needsSharedTask = (task: Task, teamId: string) =>
+    matchesMember(task, teamId) &&
+    !isUserTaskInvalid(task.id, teamId) &&
+    isAvailableTeamTask(getTaskStatus(task.id, teamId));
   const filterSharedByAllTasks = (
     taskList: Task[],
     userView: string,
@@ -553,15 +554,10 @@ export function useTaskFiltering() {
     ) {
       return taskList;
     }
-    const teamIds = Object.keys(progressStore.visibleTeamStores || {});
-    return taskList.filter((task) => {
-      const relevantTeamIds = getRelevantTeamIds(task, teamIds);
-      if (relevantTeamIds.length === 0) return false;
-      return relevantTeamIds.every((teamId) => {
-        const status = getTaskStatus(task.id, teamId);
-        return status.isUnlocked && !status.isCompleted && !status.isFailed;
-      });
-    });
+    // Test the entire visible roster. Dropping ineligible players first makes exclusive tasks look shared.
+    const teamIds = allVisibleTeamIds();
+    if (teamIds.length === 0) return [];
+    return taskList.filter((task) => teamIds.every((teamId) => needsSharedTask(task, teamId)));
   };
   const calculateFilteredTasksForOptions = (
     taskList: Task[],

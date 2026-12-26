@@ -94,12 +94,8 @@ const countIncompleteMapObjectives = (
   getNormalizedObjectives(task).filter(
     (objective) => isObjectiveOnMapSet(objective, mapIdSet) && !isObjectiveComplete(objective.id)
   ).length;
-const matchesMemberFaction = (
-  taskFaction: string | undefined,
-  memberFaction: string | undefined
-): boolean => !taskFaction || matchesTaskFaction(taskFaction, memberFaction);
 const isMemberTaskEligible = (task: Task, member: RecommenderMember): boolean => {
-  if (!matchesMemberFaction(task.factionName, member.faction)) return false;
+  if (!matchesTaskFaction(task.factionName, member.faction)) return false;
   if (member.hiddenTaskIds?.has(task.id)) return false;
   return member.isTaskAvailable(task.id) && !member.isTaskInvalid(task.id);
 };

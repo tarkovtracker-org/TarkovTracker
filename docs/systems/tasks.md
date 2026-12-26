@@ -684,7 +684,10 @@ refit via ResizeObserver with Leaflet native resize disabled.
 ## Recommended maps
 
 The dashboard and Team page rank up to three maps by incomplete objectives on unlocked
-tasks. Map variants share one ranking entry. The dashboard starts in Solo and offers Squad
+tasks. Map variants share one ranking entry. The task map draws zones, points and GPS
+markers from all of its variants on the selected map. Identical locations for one objective
+appear once. Locations on different floors stay separate.
+The dashboard starts in Solo and offers Squad
 when teammates are visible, even if only teammates have objectives.
 
 Hiding a task in the list or on the map excludes it from every member's contribution to
@@ -702,7 +705,13 @@ Ordinary map links use the saved player selection.
 Whole-team maps evaluate edition and prestige together for each visible member before
 building the task list, counts and marker users. A teammate can qualify for a task that the
 viewer cannot. Changing a teammate's edition or prestige refreshes the list on the open
-map. Other task views keep their existing account filters.
+map. A missing or empty task faction allows either faction. Other task views keep their
+existing edition and prestige filters.
+
+**Shared by whole team** requires every visible member to qualify for the task and still
+need it. If even one visible member cannot take a quest, it stays out of this filtered
+view. Restoring team tasks from the player picker exits the recommendation and clears
+the saved shared-only filter. Individually hidden teammates stay hidden.
 
 `app/composables/useRecommendedMaps.ts` selects tasks and members using the account rules
 in `app/composables/useTaskAccountScope.ts`.

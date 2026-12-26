@@ -8,6 +8,7 @@ import { useRecommendedMaps } from '@/composables/useRecommendedMaps';
 import { useTaskFiltering } from '@/composables/useTaskFiltering';
 import { useTaskRouteSync } from '@/composables/useTaskRouteSync';
 import { getListHiddenTaskIds } from '@/features/tasks/hiddenTasks';
+import TaskTeamFilter from '@/features/tasks/TaskTeamFilter.vue';
 import {
   getPersistedPreferencesState,
   resetPreferencesStoreForSessionTransition,
@@ -30,6 +31,7 @@ const task: Task = {
     },
   ],
 };
+const defaultObjectives = task.objectives;
 const metadata = {
   tasks: [task],
   mapsWithSvg: [woods],
@@ -58,6 +60,13 @@ const useProgress = defineStore('handoffProgress', {
   },
 });
 vi.mock('@/stores/useProgress', () => ({ useProgressStore: () => useProgress() }));
+vi.mock('@/stores/useTeamStore', () => ({
+  useTeamStore: () => ({ teammates: ['mate'], teamMembers: ['self', 'mate'] }),
+}));
+vi.mock('@/stores/useSystemStore', () => ({
+  useSystemStoreWithSupabase: () => ({ hasInitiallyLoaded: ref(true), hasTeam: () => true }),
+}));
+mockNuxtImport('useI18n', () => () => ({ t: (key: string) => key }));
 vi.mock('@/stores/useMetadata', () => ({ useMetadataStore: () => metadata }));
 vi.mock('@/stores/useTarkov', () => ({
   useTarkovStore: () => ({
@@ -125,6 +134,7 @@ const readMap = async () => {
     ids: tasks.value.map((entry) => entry.id),
     neededBy: tasks.value[0]?.neededBy,
     users: marks.mapObjectiveMarks.value[0]?.users,
+    selfNeedsObjective: marks.mapObjectiveVisibility.value.get('objective')?.selfNeedsObjective,
     count: filters.calculateMapTaskTotals(
       [woods],
       metadata.tasks,
@@ -142,6 +152,8 @@ describe('recommended map navigation', () => {
     setActivePinia(createPinia());
     route.path = '/tasks/maps';
     task.factionName = 'Any';
+    task.objectives = defaultObjectives;
+    woods.mergedIds = [woods.id];
     metadata.prestigeTaskMap.clear();
     metadata.getExcludedTaskIdsForEdition = () => new Set();
   });
@@ -149,21 +161,26 @@ describe('recommended map navigation', () => {
     page?.unmount();
     page = undefined;
   });
-  it.each(['ordinary', 'edition', 'prestige', 'faction'])(
+  const restrictToTeammate = {
+    edition: () => {
+      metadata.getExcludedTaskIdsForEdition = (edition) => new Set(edition === 1 ? ['quest'] : []);
+    },
+    prestige: () => metadata.prestigeTaskMap.set('quest', 1),
+    faction: () => {
+      task.factionName = 'BEAR';
+      useProgress().playerFaction.mate = 'BEAR';
+    },
+  };
+  it.each(['ordinary', 'edition', 'prestige', 'faction'] as const)(
     'shows a teammate’s %s objective in the list, counts and markers',
     async (kind) => {
       const prefs = usePreferencesStore();
       prefs.setTaskUserView('self');
       prefs.setTaskSharedByAllOnly(true);
-      if (kind === 'edition')
-        metadata.getExcludedTaskIdsForEdition = (edition) =>
-          new Set(edition === 1 ? ['quest'] : []);
-      if (kind === 'prestige') metadata.prestigeTaskMap.set('quest', 1);
-      if (kind === 'faction') {
-        task.factionName = 'BEAR';
-        useProgress().playerFaction.mate = 'BEAR';
+      if (kind !== 'ordinary') {
+        useProgress().unlockedTasks.quest.self = true;
+        restrictToTeammate[kind]();
       }
-      if (kind !== 'ordinary') useProgress().unlockedTasks.quest.self = true;
       const [item] = useRecommendedMaps('squad').items.value;
       expect(item?.breakdown.totalScore).toBe(10);
       page = openMap({ map: item!.mapId, recommendation: item!.mode });
@@ -173,6 +190,7 @@ describe('recommended map navigation', () => {
         ids: ['quest'],
         neededBy: ['mate'],
         users: ['mate'],
+        selfNeedsObjective: false,
         count: 1,
         available: 1,
         trader: 1,
@@ -315,6 +333,103 @@ describe('recommended map navigation', () => {
     expect(useRecommendedMaps('squad').items.value).toEqual([]);
     page = openMap({ map: 'woods', recommendation: 'squad' });
     expect(await readMap()).toMatchObject({ ids: [], count: 0, available: 0, users: undefined });
+  });
+  it('shows a variant-only marker on the map opened by the squad recommendation', async () => {
+    const variant = { id: 'woods-variant' };
+    woods.mergedIds.push(variant.id);
+    task.objectives = [
+      {
+        id: 'objective',
+        type: 'mark',
+        maps: [variant],
+        possibleLocations: [{ map: variant, positions: [{ x: 1, y: 0, z: 2 }] }],
+      },
+    ];
+    const [item] = useRecommendedMaps('squad').items.value;
+    expect(item?.mapId).toBe(woods.id);
+    page = openMap({ map: item!.mapId, recommendation: item!.mode });
+    expect(await readMap()).toMatchObject({
+      ids: ['quest'],
+      count: 1,
+      neededBy: ['mate'],
+      users: ['mate'],
+    });
+  });
+  it.each(['solo', 'squad'] as const)(
+    'keeps tasks without a faction in the %s map and counts',
+    async (mode) => {
+      delete task.factionName;
+      useProgress().unlockedTasks.quest.self = true;
+      const [item] = useRecommendedMaps(mode).items.value;
+      expect(item?.mapId).toBe(woods.id);
+      page = openMap({ map: item!.mapId, recommendation: item!.mode });
+      expect(await readMap()).toMatchObject({
+        ids: ['quest'],
+        count: 1,
+        available: 1,
+        trader: 1,
+        users: mode === 'solo' ? ['self'] : ['self', 'mate'],
+        selfNeedsObjective: true,
+      });
+    }
+  );
+  it.each(['edition', 'prestige', 'faction', 'invalid'] as const)(
+    'requires every visible member to qualify for shared-only maps (%s)',
+    async (kind) => {
+      const prefs = usePreferencesStore();
+      const progress = useProgress();
+      progress.unlockedTasks.quest.self = true;
+      if (kind === 'invalid') progress.invalidTasks = { quest: { self: true } };
+      else restrictToTeammate[kind]();
+      prefs.setTaskUserView('all');
+      prefs.setTaskSharedByAllOnly(true);
+      page = openMap({ map: woods.id });
+      expect(await readMap()).toMatchObject({ ids: [], count: 0, users: undefined });
+      prefs.setTaskSharedByAllOnly(false);
+      expect((await readMap()).ids).toEqual(['quest']);
+    }
+  );
+  it('keeps tasks everyone needs when shared-only is enabled', async () => {
+    const prefs = usePreferencesStore();
+    useProgress().unlockedTasks.quest.self = true;
+    prefs.setTaskUserView('all');
+    prefs.setTaskSharedByAllOnly(true);
+    page = openMap({ map: woods.id });
+    expect(await readMap()).toMatchObject({ ids: ['quest'], count: 1, users: ['self', 'mate'] });
+  });
+  it('restores teammate-only tasks when exiting a restricted squad link via the team picker', async () => {
+    const prefs = usePreferencesStore();
+    prefs.setTaskSharedByAllOnly(true);
+    prefs.setMapTeamHideAll(true);
+    prefs.teamHide = { hidden: true };
+    page = openMap({ map: woods.id, recommendation: 'squad' });
+    await flushPromises();
+    expect((await readMap()).ids).toEqual([]);
+    const picker = mount(TaskTeamFilter, {
+      global: {
+        stubs: {
+          UPopover: { template: '<div><slot name="content" /></div>' },
+          UButton: true,
+          UIcon: true,
+          UBadge: true,
+        },
+      },
+    });
+    try {
+      const restore = picker
+        .findAll('button')
+        .find((button) => button.text() === 'page.tasks.filters.restore_team');
+      expect(restore).toBeDefined();
+      await restore!.trigger('click');
+      await flushPromises();
+      expect(route.query.recommendation).toBeUndefined();
+      expect(prefs.getTaskUserView).toBe('all');
+      expect(prefs.teamHide).toEqual({ hidden: true });
+      expect(prefs.getTaskSharedByAllOnly).toBe(false);
+      expect(await readMap()).toMatchObject({ ids: ['quest'], count: 1, users: ['mate'] });
+    } finally {
+      picker.unmount();
+    }
   });
   it('leaves a normal whole-team map in the saved scope and honors shared-only', async () => {
     const prefs = usePreferencesStore();

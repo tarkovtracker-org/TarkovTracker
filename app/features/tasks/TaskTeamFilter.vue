@@ -122,8 +122,9 @@
     preferencesStore.setQuestTeamHideAll(false);
     preferencesStore.setMapTeamHideAll(false);
     preferencesStore.setMapShowTeamObjectives(true);
-    preferencesStore.setTaskSharedByAllOnly(false);
+    // Exit any route-local recommendation before clearing the saved shared-only filter.
     preferencesStore.setTaskUserView('all');
+    preferencesStore.setTaskSharedByAllOnly(false);
   };
   const isTeammateHidden = (teamId: string): boolean => preferencesStore.teamIsHidden(teamId);
   const isTeammateIndividuallyHidden = (teamId: string): boolean =>

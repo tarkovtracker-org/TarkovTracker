@@ -26,4 +26,4 @@ export const matchesUserTraderView = (view: TaskSecondaryView, state: UserTaskSt
 export const matchesTaskFaction = (
   taskFaction: string | undefined,
   teamFaction: string | undefined
-): boolean => taskFaction === 'Any' || taskFaction === teamFaction;
+): boolean => !taskFaction || taskFaction === 'Any' || taskFaction === teamFaction;

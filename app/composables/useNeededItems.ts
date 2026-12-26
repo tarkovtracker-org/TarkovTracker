@@ -181,7 +181,7 @@ export function useNeededItems(options: UseNeededItemsOptions = {}): UseNeededIt
       metadataStore.tasks || [],
       taskTypeFilterOptions.value
     )) {
-      if (task.factionName === 'Any' || task.factionName === userFaction.value) {
+      if (matchesTaskFaction(task.factionName, userFaction.value)) {
         visibleIds.add(task.id);
       }
     }
