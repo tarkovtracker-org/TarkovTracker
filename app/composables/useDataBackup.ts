@@ -4,11 +4,7 @@ import {
   useProgressImportAnalytics,
   type ProgressImportSurface,
 } from '@/composables/useProgressImportAnalytics';
-import {
-  migrateToGameModeStructure,
-  type UserProgressData,
-  type UserState,
-} from '@/stores/progressState';
+import { migrateToGameModeStructure, type UserState } from '@/stores/progressState';
 import { areActiveProgressWritesBlocked, cloneStateSnapshot } from '@/stores/tarkov/localStorage';
 import {
   readCommittedProgressAuthority,
@@ -77,6 +73,7 @@ import { logger } from '@/utils/logger';
 import { sanitizeOwnedProgressData, sanitizeOwnedUserState } from '@/utils/progressSanitizers';
 import { LEGACY_STORAGE_KEYS, STORAGE_KEYS } from '@/utils/storageKeys';
 import { parseUserScopedStorage } from '@/utils/userScopedStorage';
+import type { UserProgressData } from '@/types/progress';
 import type { BackupReply, SelectedBackup } from '@/utils/backup/importSession';
 import type { TaskIdAliases } from '@tarkovtracker/progress-contracts/taskIdAliases';
 export type {

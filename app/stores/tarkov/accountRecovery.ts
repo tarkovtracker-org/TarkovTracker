@@ -1,4 +1,4 @@
-import { defaultState, type UserProgressData, type UserState } from '@/stores/progressState';
+import { defaultState, type UserState } from '@/stores/progressState';
 import { deepEqual } from '@/stores/tarkov/deepEqual';
 import {
   parsePersistedProgressState,
@@ -38,6 +38,7 @@ import {
   type ConfirmationMap,
 } from '@/utils/taskAvailabilityConfirmation';
 import { parseUserScopedStorage } from '@/utils/userScopedStorage';
+import type { UserProgressData } from '@/types/progress';
 import type {
   TaskIdAliases,
   TaskIdAliasMapping,

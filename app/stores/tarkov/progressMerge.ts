@@ -3,13 +3,7 @@ import {
   isApiTaskUpdateEntry,
 } from '@tarkovtracker/progress-contracts/apiTaskUpdates';
 import { hasMaterializedProgress } from '@tarkovtracker/progress-contracts/modeProgress';
-import {
-  defaultState,
-  type ApiTaskUpdate,
-  type ApiUpdateMeta,
-  type UserProgressData,
-  type UserState,
-} from '@/stores/progressState';
+import { defaultState, type UserState } from '@/stores/progressState';
 import { deepEqual } from '@/stores/tarkov/deepEqual';
 import { GAME_MODES, type GameMode } from '@/utils/constants';
 import { logger } from '@/utils/logger';
@@ -21,7 +15,14 @@ import {
   sanitizePrestigeStartedAt,
 } from '@/utils/progressSanitizers';
 import { mergeTaskAvailability } from '@/utils/taskAvailabilityConfirmation';
-import type { ManualActivityEntry, TaskCompletion, TraderProgress } from '@/types/progress';
+import type {
+  ApiTaskUpdate,
+  ApiUpdateMeta,
+  ManualActivityEntry,
+  TaskCompletion,
+  TraderProgress,
+  UserProgressData,
+} from '@/types/progress';
 import type { RawTaskCompletion } from '@/utils/taskStatus';
 const API_UPDATE_HISTORY_LIMIT = 50;
 type CountableEntry = { count?: number; complete?: boolean; timestamp?: number };

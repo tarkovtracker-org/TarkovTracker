@@ -5,7 +5,7 @@
         ? { path: '/storyline', query: { ...item.storylineTarget } }
         : { path: '/tasks', query: { task: item.taskId } }
     "
-    class="flex min-w-0 items-center gap-3 px-4 py-2.5 transition-colors hover:bg-white/4"
+    class="flex min-w-0 items-center gap-3 px-4 py-2 transition-colors hover:bg-white/4"
     :data-testid="`up-next-item-${item.taskId}`"
     @click="onClick"
   >

@@ -12,7 +12,8 @@ import { createBackupImportSession } from '@/utils/backup/importSession';
 import { backupWorkerError } from '@/utils/backup/transfer';
 import { ACTIVE_SEASON_NUMBER } from '@/utils/constants';
 import { LEGACY_STORAGE_KEYS, STORAGE_KEYS } from '@/utils/storageKeys';
-import type { UserProgressData, UserState } from '@/stores/progressState';
+import type { UserState } from '@/stores/progressState';
+import type { UserProgressData } from '@/types/progress';
 import type { BackupCommand } from '@/utils/backup/importSession';
 const tracking = vi.hoisted(() => ({ seasonalOpen: true }));
 vi.mock('@/utils/constants', async (importOriginal) => {

@@ -3,7 +3,7 @@ import {
   buildHideoutModuleCompletionState,
   getCountedTasks,
 } from '@/features/profile/profileStats';
-import type { UserProgressData } from '@/stores/progressState';
+import type { UserProgressData } from '@/types/progress';
 import type { GameEdition, HideoutStation, Task } from '@/types/tarkov';
 describe('profileStats', () => {
   it('counts tasks with canonical invalid/failed logic', () => {
