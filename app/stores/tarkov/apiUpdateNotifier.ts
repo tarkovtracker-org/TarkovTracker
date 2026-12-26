@@ -6,8 +6,8 @@ import {
 import { GAME_MODE_VALUES, type GameMode } from '@/utils/constants';
 import { logger } from '@/utils/logger';
 import type { ToastTranslate, useToastI18n } from '@/composables/useToastI18n';
-import type { ApiTaskUpdate, ApiUpdateMeta, UserProgressData } from '@/stores/progressState';
 import type { useMetadataStore } from '@/stores/useMetadata';
+import type { ApiTaskUpdate, ApiUpdateMeta, UserProgressData } from '@/types/progress';
 const API_UPDATE_FRESHNESS_MS = 30000;
 const lastApiUpdateIds: Record<GameMode, string | null> = {
   pvp: null,

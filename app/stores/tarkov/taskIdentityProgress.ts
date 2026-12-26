@@ -11,7 +11,8 @@ import {
   sanitizeTaskAvailabilityMap,
   taskAvailabilityCandidates,
 } from '@/utils/taskAvailabilityConfirmation';
-import type { UserProgressData, UserState } from '@/stores/progressState';
+import type { UserState } from '@/stores/progressState';
+import type { UserProgressData } from '@/types/progress';
 export const taskAliasesForMode = (
   ledger: TaskIdAliases | null | undefined,
   mode: GameMode

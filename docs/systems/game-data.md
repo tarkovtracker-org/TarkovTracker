@@ -223,9 +223,9 @@ catalog cache and contracts.
 ## Local development and previews
 
 A Nuxt development server without a KV binding uses `devCatalog` to run the same
-neutral builders locally. Its strings request inventories every dataset and mode,
-so a cold local strings build can take substantially longer than a production KV
-read. See [development setup](../contributing.md#development-setup) for using public
+neutral builders locally. Its strings request inventories every dataset and mode
+concurrently so the builds share upstream downloads, but it still takes longer than
+a production KV read. See [development setup](../contributing.md#development-setup) for using public
 data or opting into overlay corrections.
 
 Deployed previews use their dedicated `TARKOV_DATA` namespace. Seed a complete
