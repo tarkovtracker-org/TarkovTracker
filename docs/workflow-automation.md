@@ -41,10 +41,12 @@ lock recovery, and command cleanup live in
 ### Reviewer settings: external verification pending
 
 1. Verify automatic Codex reviews are disabled in the repository/dashboard settings.
-2. Keep automatic initial CodeRabbit reviews enabled and incremental reviews disabled as configured
-   in `.coderabbit.yaml`. Everything else uses CodeRabbit's defaults: drafts are skipped, bot
-   authors without an assigned review seat (Dependabot, release and Crowdin sync PRs) are skipped,
-   and `AGENTS.md` files are read as review guidelines. Do not assign those bots a seat.
+2. Keep automatic initial CodeRabbit reviews enabled and incremental reviews disabled. This is set
+   for TarkovTracker in the CodeRabbit dashboard (Review settings, All Settings, Auto review), not in
+   the repository; adding a `.coderabbit.yaml` would override every dashboard setting. CodeRabbit's
+   defaults skip drafts and bot authors without an assigned review seat (Dependabot, release and
+   Crowdin sync PRs), and read `AGENTS.md` files as review guidelines. Do not assign those bots a
+   seat.
    A skipped review is not admission evidence. The bot workflows wait for the trusted publisher;
    a final exact-head review or approval hold requires review, not a longer polling timeout.
    Fix translation wording in Crowdin; review threads on a Crowdin PR hold Review Admission, and

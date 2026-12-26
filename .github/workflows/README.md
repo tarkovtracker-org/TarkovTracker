@@ -283,7 +283,7 @@ Workflow-specific secrets are not required for the Gitleaks step anymore. The wo
 The root `AGENTS.md` owns review requirements. See
 [workflow automation](../../docs/workflow-automation.md#push-cadence) for push batching.
 Dashboard settings must be verified separately; checked-in documentation does not prove them.
-`.coderabbit.yaml` only disables incremental reviews; everything else uses CodeRabbit's defaults
+CodeRabbit has no config file here; its settings live in the CodeRabbit dashboard
 ([reviewer settings](../../docs/workflow-automation.md#reviewer-settings-external-verification-pending)).
 
 ## Commands

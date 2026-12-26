@@ -1,4 +1,0 @@
-reviews:
-  auto_review:
-    # Review once automatically; request follow-ups with `@coderabbitai review`.
-    auto_incremental_review: false
