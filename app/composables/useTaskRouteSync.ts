@@ -57,13 +57,13 @@ const isRecommendationMap = (maps: TarkovMap[], id: string) => {
   // Until the catalog arrives, keep route filters out of the saved preferences.
   return maps.length === 0 || maps.some((map) => getMergedMapIds(map).includes(id));
 };
-const syncRecommendation = (store: PreferencesStore, value: string) => {
+const syncRecommendation = (store: PreferencesStore, value: string | undefined, mapId: string) => {
   if (value !== 'solo' && value !== 'squad') {
     store.mapRecommendation = null;
     return;
   }
   if (store.mapRecommendation?.mode !== value) {
-    store.mapRecommendation = { mode: value, sharedOnly: false, status: 'available' };
+    store.mapRecommendation = { mode: value, mapId, sharedOnly: false, status: 'available' };
   }
 };
 const isTraderView = (view: string) => view === 'traders' || view === 'graph';
@@ -157,10 +157,23 @@ export function useTaskRouteSync({
     preferencesStore.mapRecommendation = null;
   });
   watch(
+    // Establish the route-local map before the eager map sync can write a saved preference.
+    [
+      routeView,
+      routeMap,
+      () => getQueryString(route.query.recommendation),
+      () => maps.value.length,
+    ],
+    ([view, map = '', mode]) => {
+      const isMapLink = view === 'maps' && isRecommendationMap(maps.value, map);
+      syncRecommendation(preferencesStore, isMapLink ? mode : undefined, map);
+    },
+    { immediate: true }
+  );
+  watch(
     // A late preference restore must not override the view selected by the URL.
     [routeView, getTaskPrimaryView, routeMap],
     ([view, , mapParam]) => {
-      if (view !== 'maps' || !mapParam) preferencesStore.mapRecommendation = null;
       // A screenshot can change the map while a filter write is already queued.
       // Apply the explicit map even if the generic route sync is waiting on that write.
       if (view === 'maps' && mapParam) {
@@ -183,8 +196,6 @@ export function useTaskRouteSync({
     extraRouteSources: [routeView],
     onRouteToStore: (values) => {
       const primaryView = resolvePrimaryViewFromRoute(routeView.value);
-      const isMapLink = primaryView === 'maps' && isRecommendationMap(maps.value, values.map);
-      syncRecommendation(preferencesStore, isMapLink ? values.recommendation : '');
       syncViewsFromRoute(preferencesStore, primaryView, values.status);
       syncMapFromRoute(preferencesStore, maps.value, primaryView, values.map);
       const trader =

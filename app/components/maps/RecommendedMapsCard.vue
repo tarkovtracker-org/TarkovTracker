@@ -22,13 +22,18 @@
           data-testid="recommended-maps-filter-badge"
         >
           <UIcon name="i-mdi-filter-variant" class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          {{ t('page.dashboard.up_next.filtered_badge') }}
+          {{
+            t(
+              'page.dashboard.up_next.filtered_badge',
+              rt(english.page.dashboard.up_next.filtered_badge)
+            )
+          }}
         </span>
       </div>
       <div
         v-if="showModeSwitch"
         role="group"
-        :aria-label="t('recommended_maps.mode_toggle_label')"
+        :aria-label="t('recommended_maps.mode_toggle_label', rt(defaults.mode_toggle_label))"
         class="border-line bg-surface-950/60 inline-flex items-center rounded-md border p-0.5 text-xs"
         data-testid="recommended-maps-mode-toggle"
       >
@@ -50,7 +55,7 @@
         class="text-primary-400 hover:text-primary-300 light:text-primary-800 ml-auto flex items-center gap-1 font-medium transition-colors hover:underline"
         data-testid="recommended-maps-open-all"
       >
-        {{ t('recommended_maps.open_maps') }}
+        {{ t('recommended_maps.open_maps', rt(defaults.open_maps)) }}
         <UIcon name="i-mdi-arrow-right" class="h-4 w-4" aria-hidden="true" />
       </NuxtLink>
     </header>
@@ -74,6 +79,7 @@
 <script setup lang="ts">
   import RecommendedMapTile from '@/components/maps/RecommendedMapTile.vue';
   import { useRecommendedMaps } from '@/composables/useRecommendedMaps';
+  import english from '@/locales/en.json';
   import type { MapRecommendationMode } from '@/utils/mapRecommender';
   const props = withDefaults(
     defineProps<{
@@ -87,7 +93,8 @@
       limit: 3,
     }
   );
-  const { t } = useI18n({ useScope: 'global' });
+  const { t, rt } = useI18n({ useScope: 'global' });
+  const defaults = english.recommended_maps;
   const selectedMode = ref<MapRecommendationMode>(props.mode);
   const requestedMode = computed<MapRecommendationMode>(() =>
     props.variant === 'dashboard' ? selectedMode.value : props.mode
@@ -110,12 +117,14 @@
   );
   const emptyMessage = computed(() =>
     activeMode.value === 'solo'
-      ? t('recommended_maps.empty_solo')
-      : t('recommended_maps.empty_squad')
+      ? t('recommended_maps.empty_solo', rt(defaults.empty_solo))
+      : t('recommended_maps.empty_squad', rt(defaults.empty_squad))
   );
   const sectionSpacing = computed(() => (props.variant === 'dashboard' ? 'mb-4' : ''));
   const heading = computed(() =>
-    activeMode.value === 'squad' ? t('recommended_maps.squad_title') : t('recommended_maps.title')
+    activeMode.value === 'squad'
+      ? t('recommended_maps.squad_title', rt(defaults.squad_title))
+      : t('recommended_maps.title', rt(defaults.title))
   );
   const modeButtonClass = (active: boolean) =>
     active
@@ -127,7 +136,7 @@
       return {
         value,
         active,
-        label: t(`recommended_maps.mode_${value}`),
+        label: t(`recommended_maps.mode_${value}`, rt(defaults[`mode_${value}`])),
         buttonClass: modeButtonClass(active),
       };
     })

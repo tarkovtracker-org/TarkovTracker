@@ -1,6 +1,7 @@
 import { mountSuspended } from '@nuxt/test-utils/runtime';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ref, toValue, type MaybeRefOrGetter, type Ref } from 'vue';
+import { createI18n } from 'vue-i18n';
 import type { MapRecommendationMode, RecommendedMapItem } from '@/utils/mapRecommender';
 const { useRecommendedMapsMock } = vi.hoisted(() => ({
   useRecommendedMapsMock: vi.fn(),
@@ -8,49 +9,17 @@ const { useRecommendedMapsMock } = vi.hoisted(() => ({
 vi.mock('@/composables/useRecommendedMaps', () => ({
   useRecommendedMaps: useRecommendedMapsMock,
 }));
-const translations: Record<string, string> = {
-  'page.dashboard.up_next.filtered_badge': 'Filtered',
-  'recommended_maps.title': 'Recommended maps',
-  'recommended_maps.squad_title': 'Recommended squad maps',
-  'recommended_maps.open_maps': 'Open maps',
-  'recommended_maps.mode_toggle_label': 'Recommendation scope',
-  'recommended_maps.mode_solo': 'Solo',
-  'recommended_maps.mode_squad': 'Squad',
-  'recommended_maps.score_badge': '{score} pts',
-  'recommended_maps.tasks_count': '1 task | {count} tasks',
-  'recommended_maps.objectives_count': '1 objective | {count} objectives',
-  'recommended_maps.members_count': '1 player | {count} players',
-  'recommended_maps.shared_tasks': '1 shared | {count} shared',
-  'recommended_maps.badge_trader_unlock': 'Trader unlock',
-  'recommended_maps.badge_pinned': 'Pinned',
-  'recommended_maps.badge_lightkeeper': 'Lightkeeper',
-  'recommended_maps.badge_kappa': 'Kappa',
-  'recommended_maps.factor_trader_unlock': '1 trader unlock | {count} trader unlocks',
-  'recommended_maps.factor_pinned': '1 pinned | {count} pinned',
-  'recommended_maps.factor_lightkeeper': '1 Lightkeeper | {count} Lightkeeper',
-  'recommended_maps.factor_kappa': '1 Kappa | {count} Kappa',
-  'recommended_maps.score_summary_solo': 'Score: {total} pts ({details})',
-  'recommended_maps.score_summary_squad':
-    'Score: {total} pts ({base} + {overlap} + {coverage}, {multiplier}x)',
-  'recommended_maps.empty_solo':
-    'No active solo map objectives right now. Switch to Squad to see teammate maps.',
-  'recommended_maps.empty_squad': 'No active map objectives across visible teammates right now.',
-};
-const formatTranslation = (key: string, param?: number | Record<string, string | number>) => {
-  const raw = translations[key] ?? key;
-  if (typeof param === 'number') {
-    const parts = raw.split(' | ');
-    const chosen = parts.length > 1 ? (param === 1 ? parts[0] : parts[1]) : raw;
-    return (chosen ?? raw).replaceAll('{count}', String(param));
-  }
-  const values = param ?? {};
-  return raw.replaceAll(/\{(\w+)\}/g, (_, token) => String(values[token] ?? `{${token}}`));
-};
+// Use the real plural and interpolation logic with no catalog fallback.
+const composer = createI18n({
+  legacy: false,
+  locale: 'en',
+  fallbackLocale: false,
+  missingWarn: false,
+  fallbackWarn: false,
+}).global;
 vi.mock('vue-i18n', async (importOriginal) => ({
   ...(await importOriginal<typeof import('vue-i18n')>()),
-  useI18n: () => ({
-    t: formatTranslation,
-  }),
+  useI18n: () => composer,
 }));
 const createItem = (overrides: Partial<RecommendedMapItem> = {}): RecommendedMapItem => ({
   mapId: 'customs',
@@ -153,6 +122,18 @@ describe('RecommendedMapsCard', () => {
       'Score: 42 pts (3 tasks · 4 objectives · 1 pinned · 1 Kappa)'
     );
   });
+  it('prefers a translated label and falls back for missing score and plural messages', async () => {
+    composer.setLocaleMessage('en', { recommended_maps: { title: 'Local title' } });
+    try {
+      const wrapper = await mountCard({}, { soloItems: [createItem()] });
+      expect(wrapper.get('h2').text()).toBe('Local title');
+      expect(wrapper.get('[data-testid="recommended-map-score"]').text()).toBe('42 pts');
+      expect(wrapper.text()).toContain('3 tasks · 4 objectives');
+      expect(wrapper.text()).toContain('Open maps');
+    } finally {
+      composer.setLocaleMessage('en', {});
+    }
+  });
   it('shows the filtered indicator on dashboard when task filters are active', async () => {
     const wrapper = await mountCard(
       { variant: 'dashboard', mode: 'solo' },
@@ -204,6 +185,9 @@ describe('RecommendedMapsCard', () => {
       '2 players · 2 shared'
     );
     expect(wrapper.text().match(/2 shared/g)).toHaveLength(1);
+    expect(wrapper.get('[data-tooltip]').attributes('data-tooltip')).toBe(
+      'Score: 108 pts (base 40 + overlap 30 + coverage 20, 1.2× squad multiplier).'
+    );
     hasVisibleTeammates.value = false;
     await nextTick();
     expect(wrapper.find('[data-testid="recommended-maps-mode-toggle"]').exists()).toBe(false);

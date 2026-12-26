@@ -112,6 +112,7 @@ export interface PreferencesState {
   // Route-local view. Opening a recommendation must not replace saved team filters.
   mapRecommendation: {
     mode: MapRecommendationMode;
+    mapId: string;
     sharedOnly: boolean;
     status: TaskSecondaryView;
   } | null;
@@ -339,6 +340,8 @@ const buildPreferencesState = (
   return state;
 };
 const replacePreferencesState = (state: PreferencesState, nextState: PreferencesState): void => {
+  // Session hydration replaces account preferences, but the active link belongs to the route.
+  nextState.mapRecommendation = state.mapRecommendation;
   for (const key of Object.keys(state) as (keyof PreferencesState)[]) {
     Reflect.deleteProperty(state, key);
   }
@@ -535,7 +538,11 @@ export const usePreferencesStore = defineStore('preferences', {
       return normalizeOptionalTaskPrimaryView(state.taskPrimaryView) ?? 'all';
     },
     getTaskMapView: (state) => {
-      return normalizeOptionalStringSelection(state.taskMapView) ?? 'all';
+      return (
+        state.mapRecommendation?.mapId ??
+        normalizeOptionalStringSelection(state.taskMapView) ??
+        'all'
+      );
     },
     getTaskTraderView: (state) => {
       return normalizeOptionalStringSelection(state.taskTraderView) ?? 'all';
@@ -825,7 +832,12 @@ export const usePreferencesStore = defineStore('preferences', {
       this.mapTooltipDensity = density;
     },
     setTaskMapView(view: string) {
-      this.taskMapView = normalizeOptionalStringSelection(view) ?? 'all';
+      const mapId = normalizeOptionalStringSelection(view) ?? 'all';
+      if (this.mapRecommendation) {
+        this.mapRecommendation.mapId = mapId;
+        return;
+      }
+      this.taskMapView = mapId;
     },
     setTaskTraderView(view: string) {
       this.taskTraderView = normalizeOptionalStringSelection(view) ?? 'all';
@@ -838,6 +850,8 @@ export const usePreferencesStore = defineStore('preferences', {
       this.taskSecondaryView = normalizeSecondaryView(view);
     },
     setTaskUserView(view: string) {
+      // Leaving the recommendation via the player picker keeps the map on screen.
+      if (this.mapRecommendation) this.taskMapView = this.mapRecommendation.mapId;
       this.mapRecommendation = null;
       this.taskUserView = normalizeOptionalStringSelection(view) ?? 'self';
     },

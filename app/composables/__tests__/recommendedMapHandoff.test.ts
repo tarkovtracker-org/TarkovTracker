@@ -8,7 +8,11 @@ import { useRecommendedMaps } from '@/composables/useRecommendedMaps';
 import { useTaskFiltering } from '@/composables/useTaskFiltering';
 import { useTaskRouteSync } from '@/composables/useTaskRouteSync';
 import { getListHiddenTaskIds } from '@/features/tasks/hiddenTasks';
-import { getPersistedPreferencesState, usePreferencesStore } from '@/stores/usePreferences';
+import {
+  getPersistedPreferencesState,
+  resetPreferencesStoreForSessionTransition,
+  usePreferencesStore,
+} from '@/stores/usePreferences';
 import type { Task } from '@/types/tarkov';
 import type { TaskFilterAndSortOptions } from '@/types/taskFilter';
 const woods = { id: 'woods', name: 'Woods', mergedIds: ['woods'] };
@@ -182,6 +186,21 @@ describe('recommended map navigation', () => {
       expect(prefs.getTaskSharedByAllOnly).toBe(true);
     }
   );
+  it('removes and restores the same teammate across recommendations, tasks, counts and markers', async () => {
+    metadata.getExcludedTaskIdsForEdition = (edition) => new Set(edition === 1 ? ['quest'] : []);
+    const mate = useProgress().visibleTeamStores.mate.$state;
+    const { items } = useRecommendedMaps('squad');
+    page = openMap({ map: 'woods', recommendation: 'squad' });
+    const visible = { ids: ['quest'], neededBy: ['mate'], count: 1, users: ['mate'] };
+    expect(items.value).toHaveLength(1);
+    expect(await readMap()).toMatchObject(visible);
+    mate.gameEdition = 1;
+    expect(items.value).toEqual([]);
+    expect(await readMap()).toMatchObject({ ids: [], count: 0, users: undefined });
+    mate.gameEdition = 5;
+    expect(items.value).toHaveLength(1);
+    expect(await readMap()).toMatchObject(visible);
+  });
   it('uses solo temporarily, and restores a saved teammate when the route is reused', async () => {
     const prefs = usePreferencesStore();
     prefs.setTaskUserView('mate');
@@ -193,6 +212,77 @@ describe('recommended map navigation', () => {
     route.query = { map: 'woods' };
     await nextTick();
     expect(prefs.getTaskUserView).toBe('mate');
+  });
+  it.each(['solo', 'squad'] as const)(
+    'keeps the %s route through delayed sign-in and preference restoration',
+    async (mode) => {
+      const prefs = usePreferencesStore();
+      prefs.setTaskMapView('factory');
+      page = openMap({ map: 'woods', recommendation: mode });
+      expect(prefs.taskMapView).toBe('factory');
+      await flushPromises();
+      resetPreferencesStoreForSessionTransition();
+      await flushPromises();
+      expect(route.query.recommendation).toBe(mode);
+      prefs.replacePersistedState({
+        taskPrimaryView: 'maps',
+        taskMapView: 'customs',
+        taskUserView: 'mate',
+        taskSecondaryView: 'completed',
+        taskSharedByAllOnly: true,
+      });
+      await flushPromises();
+      expect(route.query).toMatchObject({ map: 'woods', recommendation: mode });
+      expect(prefs.getTaskMapView).toBe('woods');
+      expect(prefs.getTaskUserView).toBe(mode === 'solo' ? 'self' : 'all');
+      expect(prefs.getTaskSecondaryView).toBe('available');
+      expect(prefs.getTaskSharedByAllOnly).toBe(false);
+      const saved = getPersistedPreferencesState(prefs.$state);
+      expect(saved).not.toHaveProperty('mapRecommendation');
+      expect(saved.taskMapView).toBe('customs');
+      page.unmount();
+      page = undefined;
+      expect(prefs.getTaskMapView).toBe('customs');
+      expect(prefs.getTaskUserView).toBe('mate');
+      expect(prefs.getTaskSecondaryView).toBe('completed');
+      expect(prefs.getTaskSharedByAllOnly).toBe(true);
+    }
+  );
+  it('keeps the new account’s saved map when the catalog loads after sign-in', async () => {
+    const prefs = usePreferencesStore();
+    prefs.setTaskMapView('factory');
+    const maps = ref<(typeof woods)[]>([]);
+    page = openMap({ map: 'woods', recommendation: 'squad' }, maps);
+    await flushPromises();
+    resetPreferencesStoreForSessionTransition();
+    prefs.replacePersistedState({ taskMapView: 'customs' });
+    await flushPromises();
+    expect(prefs.taskMapView).toBe('customs');
+    maps.value = [woods];
+    await flushPromises();
+    expect(route.query).toMatchObject({ map: 'woods', recommendation: 'squad' });
+    expect(prefs.getTaskMapView).toBe('woods');
+    expect(prefs.taskMapView).toBe('customs');
+    prefs.setTaskUserView('self');
+    await flushPromises();
+    expect(route.query.recommendation).toBeUndefined();
+    expect(route.query.map).toBe('woods');
+  });
+  it('keeps map changes local until leaving a recommendation', async () => {
+    const prefs = usePreferencesStore();
+    prefs.setTaskMapView('factory');
+    const maps = ref([woods, { id: 'customs', name: 'Customs', mergedIds: ['customs'] }]);
+    page = openMap({ map: 'woods', recommendation: 'squad' }, maps);
+    await flushPromises();
+    prefs.setTaskMapView('customs');
+    await flushPromises();
+    expect(route.query).toMatchObject({ map: 'customs', recommendation: 'squad' });
+    expect(prefs.getTaskMapView).toBe('customs');
+    expect(prefs.taskMapView).toBe('factory');
+    route.query = { map: 'woods', recommendation: 'squad' };
+    await flushPromises();
+    expect(prefs.getTaskMapView).toBe('woods');
+    expect(prefs.taskMapView).toBe('factory');
   });
   it('does not reapply a recommendation after a manual selection', async () => {
     const prefs = usePreferencesStore();

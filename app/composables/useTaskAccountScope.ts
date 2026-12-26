@@ -36,5 +36,6 @@ export function useTaskAccountScope() {
   const matchesMember = (task: Task, teamId: string) =>
     matchesTaskFaction(task.factionName, progress.playerFaction[teamId]) &&
     (!isTeamMap.value || matchesAccount(task.id, teamId));
-  return { isTeamMap, matchesAccount, matchesMember };
+  const teamMapAccounts = computed(() => (isTeamMap.value ? teammates.value : null));
+  return { isTeamMap, matchesAccount, matchesMember, teamMapAccounts };
 }

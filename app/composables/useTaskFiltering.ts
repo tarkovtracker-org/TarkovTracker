@@ -53,7 +53,7 @@ type MapFilterOptions = {
   hideGlobalTasksOverride?: boolean;
 };
 export function useTaskFiltering() {
-  const { isTeamMap, matchesMember } = useTaskAccountScope();
+  const { isTeamMap, matchesMember, teamMapAccounts } = useTaskAccountScope();
   const progressStore = useProgressStore();
   const metadataStore = useMetadataStore();
   const preferencesStore = usePreferencesStore();
@@ -720,6 +720,7 @@ export function useTaskFiltering() {
   const { calculateStatusCounts, calculateTraderCounts } = useTaskCounts();
   return {
     visibleTasks,
+    teamMapAccounts,
     reloadingTasks,
     filterTasksByView,
     filterTasksByStatus,

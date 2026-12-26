@@ -694,12 +694,15 @@ Marker layer toggles only affect the map display.
 
 Links to `/tasks/maps?map=<id>&recommendation=solo` open the player's available objectives.
 `recommendation=squad` opens the whole team, including tasks needed by only one member.
-This temporary scope leaves the saved player, status and shared-only filters intact.
-Selecting another player ends the override. Ordinary map links use the saved player selection.
+The linked map and scope stay active if sign-in finishes after the page opens.
+Opening the link leaves the saved map, player, status and shared-only filters intact.
+Selecting another player ends the override and keeps the current map on screen.
+Ordinary map links use the saved player selection.
 
 Whole-team maps evaluate edition and prestige together for each visible member before
 building the task list, counts and marker users. A teammate can qualify for a task that the
-viewer cannot. Other task views keep their existing account filters.
+viewer cannot. Changing a teammate's edition or prestige refreshes the list on the open
+map. Other task views keep their existing account filters.
 
 `app/composables/useRecommendedMaps.ts` selects tasks and members using the account rules
 in `app/composables/useTaskAccountScope.ts`.

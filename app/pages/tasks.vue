@@ -272,8 +272,13 @@
   const progressStore = useProgressStore();
   const { tasksCompletions, unlockedTasks, tasksFailed, objectiveCompletions } =
     storeToRefs(progressStore);
-  const { isGlobalTask, visibleTasks, updateVisibleTasks, calculateFilteredTasksForOptions } =
-    useTaskFiltering();
+  const {
+    isGlobalTask,
+    visibleTasks,
+    teamMapAccounts,
+    updateVisibleTasks,
+    calculateFilteredTasksForOptions,
+  } = useTaskFiltering();
   const {
     cleanup: cleanupTaskSearch,
     hasQuery: hasSearchQuery,
@@ -909,6 +914,7 @@
       unlockedTasks,
       tasksFailed,
       objectiveCompletions,
+      teamMapAccounts,
       userGameEdition,
       editions,
     ],

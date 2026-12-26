@@ -20,7 +20,7 @@
           class="text-surface-300 inline-flex shrink-0 items-center gap-1 text-xs tabular-nums"
           data-testid="recommended-map-score"
         >
-          {{ t('recommended_maps.score_badge', { score: item.breakdown.totalScore }) }}
+          {{ scoreBadge }}
           <UIcon name="i-mdi-information-outline" class="h-3.5 w-3.5" aria-hidden="true" />
         </span>
       </AppTooltip>
@@ -50,6 +50,7 @@
 </template>
 <script setup lang="ts">
   import AppTooltip from '@/components/ui/AppTooltip.vue';
+  import english from '@/locales/en.json';
   import type { MapHighlightKey, RecommendedMapItem } from '@/utils/mapRecommender';
   const props = defineProps<{
     item: RecommendedMapItem;
@@ -67,24 +68,39 @@
     lightkeeper: 'bg-lightkeeper/15 text-lightkeeper-400 light:text-lightkeeper-700',
     kappa: 'bg-kappa/15 text-kappa-400 light:text-kappa-700',
   };
-  const BADGE_KEYS: Record<MapHighlightKey, string> = {
-    'trader-unlock': 'recommended_maps.badge_trader_unlock',
-    pinned: 'recommended_maps.badge_pinned',
-    lightkeeper: 'recommended_maps.badge_lightkeeper',
-    kappa: 'recommended_maps.badge_kappa',
-  };
-  const { t } = useI18n({ useScope: 'global' });
+  const defaults = english.recommended_maps;
+  const { t, rt } = useI18n({ useScope: 'global' });
+  // Nuxt precompiles English messages. Resolve them before passing a string fallback to t().
+  const scoreBadge = computed(() => {
+    const values = { score: props.item.breakdown.totalScore };
+    return t('recommended_maps.score_badge', values, rt(defaults.score_badge, values));
+  });
+  const BADGE_KEYS = {
+    'trader-unlock': 'badge_trader_unlock',
+    pinned: 'badge_pinned',
+    lightkeeper: 'badge_lightkeeper',
+    kappa: 'badge_kappa',
+  } as const;
   const countsSummary = computed(() => {
-    const tasks = t('recommended_maps.tasks_count', props.item.breakdown.taskCount);
-    const objectives = t('recommended_maps.objectives_count', props.item.breakdown.objectiveCount);
+    const { taskCount, objectiveCount } = props.item.breakdown;
+    const tasks = t('recommended_maps.tasks_count', taskCount, {
+      default: rt(defaults.tasks_count, taskCount),
+    });
+    const objectives = t('recommended_maps.objectives_count', objectiveCount, {
+      default: rt(defaults.objectives_count, objectiveCount),
+    });
     return `${tasks} · ${objectives}`;
   });
   const squadSummary = computed(() => {
     const { activeMemberCount, sharedTaskCount } = props.item.breakdown;
     if (props.item.mode !== 'squad' || activeMemberCount < 2) return '';
-    const members = t('recommended_maps.members_count', activeMemberCount);
+    const members = t('recommended_maps.members_count', activeMemberCount, {
+      default: rt(defaults.members_count, activeMemberCount),
+    });
     if (sharedTaskCount === 0) return members;
-    const shared = t('recommended_maps.shared_tasks', sharedTaskCount);
+    const shared = t('recommended_maps.shared_tasks', sharedTaskCount, {
+      default: rt(defaults.shared_tasks, sharedTaskCount),
+    });
     return `${members} · ${shared}`;
   });
   const badges = computed(() =>
@@ -92,32 +108,46 @@
       key,
       icon: HIGHLIGHT_ICONS[key],
       tone: HIGHLIGHT_TONES[key],
-      label: t(BADGE_KEYS[key]),
+      label: t(`recommended_maps.${BADGE_KEYS[key]}`, rt(defaults[BADGE_KEYS[key]])),
     }))
   );
   const soloBonusFactors = computed(() => {
     const { traderUnlockCount, pinnedCount, lightkeeperCount, kappaCount } = props.item.breakdown;
-    const entries: Array<[number, string]> = [
-      [traderUnlockCount, 'recommended_maps.factor_trader_unlock'],
-      [pinnedCount, 'recommended_maps.factor_pinned'],
-      [lightkeeperCount, 'recommended_maps.factor_lightkeeper'],
-      [kappaCount, 'recommended_maps.factor_kappa'],
-    ];
-    return entries.filter(([count]) => count > 0).map(([count, key]) => t(key, count));
+    const entries = [
+      [traderUnlockCount, 'factor_trader_unlock'],
+      [pinnedCount, 'factor_pinned'],
+      [lightkeeperCount, 'factor_lightkeeper'],
+      [kappaCount, 'factor_kappa'],
+    ] as const;
+    return entries
+      .filter(([count]) => count > 0)
+      .map(([count, key]) =>
+        t(`recommended_maps.${key}`, count, { default: rt(defaults[key], count) })
+      );
   });
   const scoreTooltip = computed(() => {
     const { baseScore, overlapBonus, coverageBonus, squadMultiplier, totalScore } =
       props.item.breakdown;
     if (props.item.mode === 'squad' && props.item.breakdown.activeMemberCount >= 2) {
-      return t('recommended_maps.score_summary_squad', {
+      const values = {
         base: baseScore,
         overlap: overlapBonus,
         coverage: coverageBonus,
         multiplier: squadMultiplier,
         total: totalScore,
-      });
+      };
+      return t(
+        'recommended_maps.score_summary_squad',
+        values,
+        rt(defaults.score_summary_squad, values)
+      );
     }
     const details = [countsSummary.value, ...soloBonusFactors.value].join(' · ');
-    return t('recommended_maps.score_summary_solo', { total: totalScore, details });
+    const values = { total: totalScore, details };
+    return t(
+      'recommended_maps.score_summary_solo',
+      values,
+      rt(defaults.score_summary_solo, values)
+    );
   });
 </script>
