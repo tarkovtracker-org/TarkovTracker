@@ -12,7 +12,7 @@ const barProblems = (header) => {
   const controlName = (el) => el.getAttribute('aria-label') ?? el.textContent.trim();
   const isOutside = (box) => box.left < bounds.left - 1 || box.right > rightEdge + 1;
   const overlapsNext = (box, next) => Boolean(next) && box.right > next.box.left + 1;
-  const boxes = [...header.querySelectorAll('a, button')]
+  const boxes = [...header.querySelectorAll('a, button, input')]
     .filter((el) => el.checkVisibility({ visibilityProperty: true }))
     .map((el) => ({ name: controlName(el), box: el.getBoundingClientRect() }))
     .sort((a, b) => a.box.left - b.box.left);
@@ -41,6 +41,7 @@ for (const locale of ['en-US', 'pl-PL']) {
       for (const width of [320, 640, 1024, 1280, 1440]) {
         await test.step(`${width}px`, async () => {
           await page.setViewportSize({ width, height: 800 });
+          await expect(page.getByTestId('app-search-input')).toBeVisible();
           await expect
             .poll(() => bar.evaluate(barProblems), { message: `${width}px`, timeout: 5000 })
             .toEqual([]);
