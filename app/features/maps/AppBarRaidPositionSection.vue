@@ -114,6 +114,7 @@
   </div>
 </template>
 <script setup lang="ts">
+  import { raidStatusLabelKey } from '@/features/maps/utils/raidStatusLabelKey';
   import type { RaidPositionSession } from '@/features/maps/composables/useRaidPosition';
   const { session, embedded = false } = defineProps<{
     session: RaidPositionSession;
@@ -131,7 +132,7 @@
     error: 'error',
   } as const;
   const badgeColor = computed(() => BADGE_COLORS[watcherStatus.value]);
-  const statusLabel = computed(() => t(`app_bar.log_sync.status.${watcherStatus.value}`));
+  const statusLabel = computed(() => t(raidStatusLabelKey(watcherStatus.value)));
   const folderLabel = computed(
     () =>
       session.rememberedFolder.value ??

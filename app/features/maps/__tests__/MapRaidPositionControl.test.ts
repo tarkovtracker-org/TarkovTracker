@@ -128,7 +128,7 @@ describe('raid position control', () => {
         'bg-success-400'
       );
       const trigger = wrapper.get('[data-testid="map-raid-position-toggle"]');
-      expect(trigger.attributes('aria-label')).toContain('app_bar.log_sync.status.watching');
+      expect(trigger.attributes('aria-label')).toContain('maps.raid_position.status_watching');
       expect(wrapper.get('[role="status"]').text()).toContain('maps.raid_position.waiting');
       position.value = { x: 0, y: 0, z: 0, heading: 0, capturedAt: 1 };
       await wrapper.vm.$nextTick();

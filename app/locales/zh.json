@@ -327,7 +327,7 @@
       "combined_title": "EFT 实时同步",
       "indicator_aria": "EFT 日志同步：{status}",
       "summary_logs": "日志：{status}",
-      "summary_position": "位置：{status}",
+      "summary_position": "截图位置：{status}",
       "active_raid": "战局中：{map}",
       "unlinked_hint": "关联您的 EFT 日志文件夹，以自动同步任务并检测您当前的战局地图。",
       "choose_logs_folder": "选择日志文件夹",
@@ -355,9 +355,9 @@
         "error": "错误"
       },
       "screenshots": {
-        "permission_required_body": "文件夹访问需要快速确认，以恢复截图位置追踪。",
-        "resume_button": "恢复位置追踪",
-        "unlinked_hint": "关联您的 Tarkov 截图文件夹，以在地图上追踪您的实时战局位置。",
+        "permission_required_body": "文件夹访问需要快速确认，以继续读取新截图。",
+        "resume_button": "恢复截图位置",
+        "unlinked_hint": "关联您的 Tarkov 截图文件夹，以在地图上显示您的截图位置。",
         "toggle_label": "截图监视器",
         "manage_folder": "管理文件夹",
         "change_folder": "更改文件夹"
@@ -1114,7 +1114,7 @@
         "hint": "Applies to your in-raid screenshot location.",
         "reset": "Reset marker"
       },
-      "title": "战局内位置",
+      "title": "截图位置",
       "instructions": "Connect Tarkov’s Screenshots folder and use the in-game screenshot key to update your position.",
       "privacy": "TarkovTracker reads filenames and timestamps on this device. Your images stay in the folder.",
       "screenshots_folder": "截图文件夹",
@@ -1128,15 +1128,17 @@
       "remember_folder_error": "此浏览器无法记住该文件夹。",
       "forget_folder_error": "此浏览器无法忘记该文件夹。请重试。",
       "waiting": "Waiting for an in-game screenshot…",
+      "status_watching": "监视文件夹中",
+      "update_note": "仅在您拍摄新截图时更新，并非自动追踪。",
       "last_screenshot": "Last screenshot at {time}",
       "folder_error": "Couldn’t read the screenshots folder. Check access and try again.",
-      "follow": "跟随我的位置",
+      "follow": "以新截图位置居中",
       "auto_switch": "自动切换地图",
       "auto_switch_off": "关闭",
       "auto_switch_raid_start": "When a raid starts",
       "auto_switch_screenshot": "When I take a screenshot",
       "auto_switch_help": "On screenshot opens the raid map in the visible Tracker tab from any page and needs the screenshot watcher. At raid start works from Dashboard or Maps. Both modes require Live Auto-Sync.",
-      "stop": "停止追踪",
+      "stop": "停止监视",
       "marker": "Your last screenshot position",
       "you": "You"
     },
@@ -3267,13 +3269,13 @@
         "title": "截图清理",
         "off": "关闭。截图会保留在您的文件夹中，方便您查看。",
         "setup": "设置自动清理",
-        "warning": "任何用于在地图上显示您位置的新截图都可能被删除，即使是您想保留的照片。已删除的文件不会进入回收站。停止追踪、更改文件夹或重新加载时，此设置会关闭。",
+        "warning": "任何用于在地图上显示您位置的新截图都可能被删除，即使是您想保留的照片。已删除的文件不会进入回收站。停止监视、更改文件夹或重新加载时，此设置会关闭。",
         "enable": "允许永久删除",
         "active": "本次会话已开启自动清理。请保持地图打开并可见。从下一分钟开始，用于地图的新截图可能会被永久删除。",
         "disable": "关闭清理",
-        "error": "清理已关闭。TarkovTracker 无法获得写入权限或移除截图。位置追踪仍处于开启状态。"
+        "error": "清理已关闭。TarkovTracker 无法获得写入权限或移除截图。截图位置功能仍处于开启状态。"
       },
-      "description": "监视您的 Tarkov 截图文件夹，在地图上显示您的战局位置和朝向，并可选通过实时自动同步自动切换地图。",
+      "description": "根据 Tarkov 截图文件夹中的截图，在地图上显示您的位置和朝向。仅在您拍摄新截图时更新，并非自动追踪。可选通过实时自动同步自动切换地图。",
       "default_path_label": "默认文件夹："
     },
     "app_preferences": {

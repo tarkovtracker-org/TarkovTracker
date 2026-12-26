@@ -229,6 +229,20 @@ describe('AppBarLogSyncIndicator', () => {
     expect(mockStore.linkFolder).toHaveBeenCalledWith({ remember: true, enableLive: true });
     wrapper.unmount();
   });
+  it('explains screenshot updates and never labels the position watcher as live', async () => {
+    mockStore.status = 'watching';
+    raidState.watcherStatus = 'watching';
+    const wrapper = createWrapper(true);
+    await flushPromises();
+    expect(wrapper.text()).toContain('maps.raid_position.update_note');
+    const label = wrapper.get('[data-testid="app-bar-log-sync"]').attributes('aria-label');
+    expect(label).toContain('app_bar.log_sync.status.watching');
+    expect(label).toContain('maps.raid_position.status_watching');
+    expect(wrapper.get('[data-testid="app-bar-raid-position"]').text()).toContain(
+      'maps.raid_position.status_watching'
+    );
+    wrapper.unmount();
+  });
   it('offers 1-click resume for logs and screenshots permission prompts', async () => {
     mockStore.status = 'needs_permission';
     raidState.watcherStatus = 'needs_permission';

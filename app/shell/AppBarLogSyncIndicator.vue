@@ -59,6 +59,7 @@
         </div>
         <div v-if="raidSupported" class="border-surface-800 space-y-3 border-t px-4 py-3">
           <AppBarRaidPositionSection :session="raidPosition!" />
+          <p class="text-surface-400 text-xs">{{ t('maps.raid_position.update_note') }}</p>
           <AppBarMapAutoSwitchSection
             compact
             :session="raidPosition!"
@@ -103,6 +104,7 @@
   import AppBarMapAutoSwitchSection from '@/features/maps/AppBarMapAutoSwitchSection.vue';
   import AppBarRaidPositionSection from '@/features/maps/AppBarRaidPositionSection.vue';
   import { useOptionalAppRaidPosition } from '@/features/maps/composables/useAppRaidPosition';
+  import { raidStatusLabelKey } from '@/features/maps/utils/raidStatusLabelKey';
   import EftFolderAccessHint from '@/features/settings/EftFolderAccessHint.vue';
   import AppBarLogsSection from '@/shell/AppBarLogsSection.vue';
   import {
@@ -167,7 +169,7 @@
         status: t(`app_bar.log_sync.status.${logsStatus.value}`),
       }),
       t('app_bar.log_sync.summary_position', {
-        status: t(`app_bar.log_sync.status.${raidStatus.value}`),
+        status: t(raidStatusLabelKey(raidStatus.value)),
       }),
     ].join(' · ')
   );

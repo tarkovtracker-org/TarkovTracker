@@ -327,7 +327,7 @@
       "combined_title": "EFT Live Sync",
       "indicator_aria": "EFT Live Sync: {status}",
       "summary_logs": "Logs: {status}",
-      "summary_position": "Position: {status}",
+      "summary_position": "Screenshot position: {status}",
       "active_raid": "In raid: {map}",
       "unlinked_hint": "Link your EFT Logs folder to auto-sync quests and detect your active raid map.",
       "choose_logs_folder": "Choose logs folder",
@@ -355,9 +355,9 @@
         "error": "Error"
       },
       "screenshots": {
-        "permission_required_body": "Folder access needs a quick confirmation to resume screenshot position tracking.",
-        "resume_button": "Resume position tracking",
-        "unlinked_hint": "Connect your Tarkov Screenshots folder to track your live in-raid position on maps.",
+        "permission_required_body": "Folder access needs a quick confirmation to resume reading new screenshots.",
+        "resume_button": "Resume screenshot position",
+        "unlinked_hint": "Connect your Tarkov Screenshots folder to show your screenshot position on maps.",
         "toggle_label": "Screenshot watcher",
         "manage_folder": "Manage folder",
         "change_folder": "Change folder"
@@ -1114,8 +1114,8 @@
         "hint": "Applies to your in-raid screenshot location.",
         "reset": "Reset marker"
       },
-      "title": "In-raid position",
-      "instructions": "Connect Tarkov’s Screenshots folder and use the in-game screenshot key to update your position.",
+      "title": "Screenshot position",
+      "instructions": "Connect Tarkov’s Screenshots folder, then use the in-game screenshot key. Your position updates only when you take a new screenshot; it’s not automatic tracking.",
       "privacy": "TarkovTracker reads filenames and timestamps on this device. Your images stay in the folder.",
       "screenshots_folder": "Screenshots folder",
       "choose_folder": "Choose screenshots folder",
@@ -1128,15 +1128,17 @@
       "remember_folder_error": "This browser couldn’t remember the folder.",
       "forget_folder_error": "This browser couldn’t forget the folder. Try again.",
       "waiting": "Waiting for an in-game screenshot…",
+      "status_watching": "Watching folder",
+      "update_note": "Updates only when you take a new screenshot; not automatic tracking.",
       "last_screenshot": "Last screenshot at {time}",
       "folder_error": "Couldn’t read the screenshots folder. Check access and try again.",
-      "follow": "Follow my position",
+      "follow": "Center on new screenshots",
       "auto_switch": "Auto-switch map",
       "auto_switch_off": "Off",
       "auto_switch_raid_start": "When a raid starts",
       "auto_switch_screenshot": "When I take a screenshot",
       "auto_switch_help": "On screenshot opens the raid map in the visible Tracker tab from any page and needs the screenshot watcher. At raid start works from Dashboard or Maps. Both modes require Live Auto-Sync.",
-      "stop": "Stop tracking",
+      "stop": "Stop watching",
       "marker": "Your last screenshot position",
       "you": "You"
     },
@@ -3298,13 +3300,13 @@
         "title": "Screenshot cleanup",
         "off": "Off. Screenshots stay in your folder so you can review them.",
         "setup": "Set up automatic cleanup",
-        "warning": "Any new screenshot used to show your position on the map can be deleted, even a photo you wanted to keep. Deleted files do not go to the Recycle Bin. This setting turns off when you stop tracking, change folders, or reload.",
+        "warning": "Any new screenshot used to show your position on the map can be deleted, even a photo you wanted to keep. Deleted files do not go to the Recycle Bin. This setting turns off when you stop watching, change folders, or reload.",
         "enable": "Allow permanent deletion",
         "active": "Automatic cleanup is on for this session. Leave the map open and visible. Starting next minute, new screenshots used on the map may be permanently deleted.",
         "disable": "Turn off cleanup",
-        "error": "Cleanup is off. TarkovTracker could not get write access or remove a screenshot. Position tracking is still on."
+        "error": "Cleanup is off. TarkovTracker could not get write access or remove a screenshot. Screenshot position is still on."
       },
-      "description": "Watch your Tarkov Screenshots folder to show your in-raid position and heading on maps, and optionally auto-switch maps with Live Auto-Sync.",
+      "description": "Show your position and heading on maps from screenshots in your Tarkov Screenshots folder. It updates only when you take a new screenshot; it’s not automatic tracking. Optionally auto-switch maps with Live Auto-Sync.",
       "default_path_label": "Default folder:"
     },
     "app_preferences": {

@@ -65,6 +65,7 @@
   } from '@/features/maps/composables/useLeafletMapControls';
   import MapRaidPositionConnect from '@/features/maps/MapRaidPositionConnect.vue';
   import RaidScreenshotCleanupStatus from '@/features/maps/RaidScreenshotCleanupStatus.vue';
+  import { raidStatusLabelKey } from '@/features/maps/utils/raidStatusLabelKey';
   import type { RaidPositionSession } from '@/features/maps/composables/useRaidPosition';
   const { session } = defineProps<{ session: RaidPositionSession | undefined }>();
   const { t, locale } = useI18n({ useScope: 'global' });
@@ -78,7 +79,7 @@
   const triggerLabel = computed(() => {
     const title = t('maps.raid_position.title');
     if (!session || !statusDotClass.value) return title;
-    return `${title}: ${t(`app_bar.log_sync.status.${session.watcherStatus.value}`)}`;
+    return `${title}: ${t(raidStatusLabelKey(session.watcherStatus.value))}`;
   });
   const position = computed(() => session?.position.value);
   const folderStorageError = computed(() => {
