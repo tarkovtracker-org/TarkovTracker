@@ -631,6 +631,8 @@ lists, and `app/features/maps/composables/useTacticalMapLayers.ts` draws them.
 - Upstream links every Customs extract, and every switched Lab extract, to the same switches, so the
   app does not claim which extract a switch opens.
 - Only `door` locks are shown. `trunk` locks (cars and safes) often carry a placeholder key.
+- Door pins name the key. The popup shows its image, a wiki-linked name when available and a
+  Tarkov.dev icon linking to the item.
 - Doors may already be unlocked in a raid; the layer is not live status.
 - A door takes the regular objective color and names the task when a visible objective the player
   still needs (`selfNeedsObjective`) uses its key. Completed, locked and teammate-only objectives do

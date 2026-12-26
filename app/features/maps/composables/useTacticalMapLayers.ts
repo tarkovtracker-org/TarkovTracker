@@ -2,6 +2,7 @@ import { useWikiLink } from '@/composables/useWikiLink';
 import { createMapPinElement, MAP_PIN_ICON_CLASS } from '@/features/maps/utils/markerGlyphs';
 import {
   createTacticalDetails,
+  type KeyDetails,
   type TacticalDetailLine,
 } from '@/features/maps/utils/tacticalDetails';
 import { useMetadataStore } from '@/stores/useMetadata';
@@ -15,6 +16,7 @@ import {
   type TacticalLock,
   type TacticalSwitch,
 } from '@/utils/maps/tacticalLocations';
+import { buildItemImageUrl, buildItemPageUrl } from '@/utils/tarkovUrls';
 import { MAP_TACTICAL_COLORS } from '@/utils/theme-colors';
 import type { MapElevation } from '@/features/maps/utils/mapElevation';
 import type { MapTacticalGlyphKind } from '@/features/maps/utils/markerGlyphs';
@@ -42,9 +44,9 @@ interface TacticalMapLayersOptions {
   floorHint: (elevation: MapElevation) => string | null;
   t: (key: string, params?: Record<string, unknown>) => string;
 }
-type DetailLines = () => TacticalDetailLine[];
+type PopupDetails = { label: string; lines: () => TacticalDetailLine[]; key?: () => KeyDetails };
 /** `notes` join the accessible name, for what the pin otherwise says with color alone. */
-type PinDetails = { label: string; notes?: string[]; color: string; lines: DetailLines };
+type PinDetails = PopupDetails & { notes?: string[]; color: string };
 /** Tasks that require a key, and tasks that accept it as one of several. */
 type KeyUse = { required: Set<string>; alternative: Set<string> };
 function addKeyGroup(uses: Map<string, KeyUse>, group: TarkovItem[], taskName = ''): void {
@@ -55,7 +57,7 @@ function addKeyGroup(uses: Map<string, KeyUse>, group: TarkovItem[], taskName = 
     uses.set(id, use);
   });
 }
-const noLines: DetailLines = () => [];
+const noLines = (): TacticalDetailLine[] => [];
 const HAZARD_PANE = 'mapHazards';
 const drawnWhen = <T>(visible: Ref<boolean>, entries: Ref<T[]>): T[] =>
   visible.value ? entries.value : [];
@@ -113,8 +115,12 @@ export function useTacticalMapLayers(options: TacticalMapLayersOptions) {
     return uses;
   });
   /** Built when it opens, so its links follow the current wiki preference. */
-  function bindDetails(target: L.Layer, title: string, lines: DetailLines, lift: number): L.Layer {
-    target.bindPopup(() => createTacticalDetails(title, lines()), {
+  function bindDetails(
+    target: L.Layer,
+    { label, lines, key }: PopupDetails,
+    lift: number
+  ): L.Layer {
+    target.bindPopup(() => createTacticalDetails(label, lines(), key?.()), {
       className: options.popupClass,
       offset: [0, lift],
     });
@@ -131,8 +137,9 @@ export function useTacticalMapLayers(options: TacticalMapLayersOptions) {
     leafletApi: typeof L,
     kind: MapTacticalGlyphKind,
     elevation: TacticalHazard['elevation'],
-    { label, notes = [], color, lines }: PinDetails
+    details: PinDetails
   ): L.Layer {
+    const { label, notes = [], color } = details;
     const pin = createMapPinElement(kind, color, label);
     pin.setAttribute('aria-label', [label, ...notes].join('. '));
     options.markElevation(pin, elevation);
@@ -148,7 +155,7 @@ export function useTacticalMapLayers(options: TacticalMapLayersOptions) {
       // Above objectives, below the extract, spawn and boss pins that are on by request too.
       zIndexOffset: 500,
     });
-    return bindDetails(marker, label, lines, -28);
+    return bindDetails(marker, details, -28);
   }
   function createHazard(leafletApi: typeof L, instance: L.Map, hazard: TacticalHazard): L.Layer {
     const label = t(`maps.tactical.hazards.${hazard.kind}`);
@@ -168,7 +175,7 @@ export function useTacticalMapLayers(options: TacticalMapLayersOptions) {
       fillOpacity: 0.22 * fade,
     });
     area.on('add', () => makeAreaFocusable(area, instance, hint ? `${label}, ${hint}` : label));
-    return bindDetails(area, label, noLines, 0);
+    return bindDetails(area, { label, lines: noLines }, 0);
   }
   const switchLabel = (name: string | null): string => name ?? t('maps.tactical.switch');
   /** "Unlocks: Saferoom Exfil Switch"; empty lists add no line. */
@@ -185,15 +192,15 @@ export function useTacticalMapLayers(options: TacticalMapLayersOptions) {
         ...switchLine('maps.tactical.unlocks', entry.unlocks),
       ],
     });
-  function keyLinks(keyId: string | null): TacticalDetailLine[] {
-    const key = metadataStore.itemsById?.get(keyId ?? '');
-    return [
-      { text: t('common.view_on_tarkov_dev'), href: toTrustedGameLinkUrl(key?.link) },
-      { text: t('common.view_on_wiki'), href: toWikiUrl(key?.wikiLink) },
-    ].filter(({ href }) => href);
+  function keyDetails(item: TarkovItem): KeyDetails {
+    return {
+      image: buildItemImageUrl(item.id, 'icon'),
+      wikiUrl: toWikiUrl(item.wikiLink),
+      wikiLabel: t('common.view_on_wiki'),
+      devUrl: toTrustedGameLinkUrl(item.link) ?? buildItemPageUrl(item.id),
+      devLabel: t('common.view_on_tarkov_dev'),
+    };
   }
-  const keyName = (keyId: string | null): string =>
-    metadataStore.itemsById?.get(keyId ?? '')?.name || t('maps.tactical.unknown_key');
   function neededLine(key: string, names: Set<string> | undefined): TacticalDetailLine[] {
     if (!names?.size) return [];
     return [{ text: t(key, { tasks: [...names].join(', ') }), highlight: true }];
@@ -207,15 +214,15 @@ export function useTacticalMapLayers(options: TacticalMapLayersOptions) {
   }
   function createLock(leafletApi: typeof L, { keyId, needsPower, elevation }: TacticalLock) {
     const needed = neededLines(keyId);
-    const label = t('maps.tactical.locked_door', { key: keyName(keyId) });
+    const item = metadataStore.itemsById?.get(keyId ?? '');
     const power = needsPower ? [{ text: t('maps.tactical.needs_power') }] : [];
     const color = needed.length ? options.neededColor() : MAP_TACTICAL_COLORS.lock;
-    const lines = () => [...needed, ...power, ...keyLinks(keyId)];
     return createPin(leafletApi, 'lock', elevation, {
-      label,
+      label: item?.name || t('maps.tactical.unknown_key'),
+      key: item ? () => keyDetails(item) : undefined,
       notes: needed.map(({ text }) => text),
       color,
-      lines,
+      lines: () => [...needed, ...power],
     });
   }
   function draw(): void {

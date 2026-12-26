@@ -192,13 +192,33 @@ describe('useTacticalMapLayers', () => {
     expect(pins('switch')[1]!.getAttribute('aria-label')).toBe('Главный выключатель питания ТЦ');
     expect(host.innerHTML).not.toContain('switch_00409');
   });
+  it('links the key name to the wiki and places the Tarkov.dev logo beside it', async () => {
+    const key = store.itemsById.get('key-1')!;
+    const original = key.wikiLink;
+    try {
+      key.wikiLink = 'https://escapefromtarkov.fandom.com/wiki/Dorm_314';
+      const { layer, visible } = setup();
+      visible.locks.value = true;
+      await nextTick();
+      layer.getLayers()[0]!.openPopup();
+      const panel = host.querySelector('[data-testid="map-tactical-details"]')!;
+      expect(panel.querySelector('h3 a')?.getAttribute('href')).toBe(key.wikiLink);
+      expect(panel.textContent).toBe(key.name);
+      expect(panel.querySelector('img')?.src).toBe('https://assets.tarkov.dev/key-1-icon.webp');
+      const dev = panel.querySelector('a[aria-label="common.view_on_tarkov_dev"]');
+      expect(dev?.getAttribute('href')).toBe(key.link);
+      expect(dev?.querySelector('img')?.getAttribute('src')).toBe('/img/logos/tarkovdevlogo.webp');
+    } finally {
+      key.wikiLink = original;
+    }
+  });
   it('names the key as text, with trusted links only', async () => {
     const { layer, visible } = setup();
     visible.locks.value = true;
     await nextTick();
     expect(pins('lock').map((pin) => pin.getAttribute('aria-label'))).toEqual([
-      'maps.tactical.locked_door Dorm <b>314</b> key',
-      'maps.tactical.locked_door maps.tactical.unknown_key',
+      'Dorm <b>314</b> key',
+      'maps.tactical.unknown_key',
     ]);
     const [known, unknown] = layer.getLayers() as [L.Marker, L.Marker];
     known.openPopup();
