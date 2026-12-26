@@ -35,6 +35,7 @@ export const STORAGE_KEYS = {
   hideoutStationSort: `${STORAGE_PREFIX}hideout_station_sort`,
   tasksMapPanelExpanded: `${STORAGE_PREFIX}tasks_map_panel_expanded`,
   supportBannerDismissedAt: `${STORAGE_PREFIX}support_banner_dismissed_at`,
+  seasonTwoBannerDismissed: `${STORAGE_PREFIX}season_2_banner_dismissed`,
   changelogLastSeen: `${STORAGE_PREFIX}changelog_last_seen`,
   raidPositionFollow: `${STORAGE_PREFIX}raid_position_follow`,
   raidPositionWatchEnabled: `${STORAGE_PREFIX}raid_position_watch_enabled`,

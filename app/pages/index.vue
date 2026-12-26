@@ -1,7 +1,8 @@
 <template>
   <div class="flex min-h-[calc(100vh-250px)] overflow-x-hidden">
-    <div class="min-w-0 flex-1 px-3 pt-6 pb-4 sm:px-6">
-      <div class="mx-auto max-w-350 xl:max-w-400 2xl:max-w-450">
+    <div class="min-w-0 flex-1">
+      <ClientOnly><DashboardSeasonBanner /></ClientOnly>
+      <div class="mx-auto max-w-350 px-3 pt-6 pb-4 sm:px-6 xl:max-w-400 2xl:max-w-450">
         <slot name="header" />
         <ClientOnly><SetupDashboardPrompt /></ClientOnly>
         <DashboardSupportBanner :completed-tasks="dashboardStats.completedTasks.value" />
