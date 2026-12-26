@@ -19,9 +19,9 @@
               {{ headlineText }}
               <time
                 v-if="countdownText"
-                :datetime="SEASON_TWO_MAINTENANCE_START_UTC"
-                :title="maintenanceStartLocal"
-                class="text-warning-300 tabular-nums"
+                :datetime="SEASON_TWO_ESTIMATE_LATEST_UTC"
+                :title="estimateLatestLocal"
+                class="text-warning-300 whitespace-nowrap tabular-nums"
                 data-testid="dashboard-season-countdown"
               >
                 {{ countdownText }}
@@ -104,7 +104,8 @@
   import { useGameModeSwitch } from '@/composables/useGameModeSwitch';
   import {
     SEASON_TWO_ANNOUNCEMENT_URL,
-    SEASON_TWO_MAINTENANCE_START_UTC,
+    SEASON_TWO_ESTIMATE_EARLIEST_UTC,
+    SEASON_TWO_ESTIMATE_LATEST_UTC,
     SEASON_TWO_PLANNER_PATH,
     resolveSeasonTwoBanner,
     type MaintenanceCountdown,
@@ -113,18 +114,18 @@
   import { ACTIVE_SEASON_NUMBER, GAME_MODES, TRACKING_GAME_MODES } from '@/utils/constants';
   import { STORAGE_KEYS } from '@/utils/storageKeys';
   const PHASE_ICONS = {
-    countdown: 'i-mdi-timer-sand',
-    scheduled_window: 'i-mdi-calendar-clock',
+    maintenance: 'i-mdi-timer-sand',
+    awaiting_launch: 'i-mdi-calendar-clock',
     active: 'i-mdi-calendar-star',
   } as const;
   const HEADLINE_KEYS = {
-    countdown: 'page.dashboard.season_banner.countdown_prefix',
-    scheduled_window: 'page.dashboard.season_banner.scheduled_title',
+    maintenance: 'page.dashboard.season_banner.maintenance_title',
+    awaiting_launch: 'page.dashboard.season_banner.awaiting_title',
     active: 'page.dashboard.season_banner.active_title',
   } as const;
   const BODY_KEY_BY_PHASE = {
-    countdown: 'page.dashboard.season_banner.countdown_body',
-    scheduled_window: 'page.dashboard.season_banner.scheduled_body',
+    maintenance: 'page.dashboard.season_banner.maintenance_body',
+    awaiting_launch: 'page.dashboard.season_banner.awaiting_body',
   } as const;
   const { t } = useI18n({ useScope: 'global' });
   const tarkovStore = useTarkovStore();
@@ -146,15 +147,17 @@
   const showAnnouncementLink = computed(() => banner.value?.phase !== 'active');
   const plannerColor = computed(() => (banner.value?.canSwitchToSeasonal ? 'neutral' : 'primary'));
   const plannerVariant = computed(() => (banner.value?.canSwitchToSeasonal ? 'outline' : 'soft'));
-  const maintenanceStartLocal = computed(() =>
-    new Date(SEASON_TWO_MAINTENANCE_START_UTC).toLocaleString(undefined, {
-      dateStyle: 'medium',
-      timeStyle: 'short',
-    })
-  );
+  /** Browser time zone; the weekday matters where the estimate crosses midnight. */
+  const toLocalTime = (iso: string): string =>
+    new Date(iso).toLocaleString(undefined, {
+      weekday: 'short',
+      hour: 'numeric',
+      minute: '2-digit',
+    });
+  const estimateEarliestLocal = toLocalTime(SEASON_TWO_ESTIMATE_EARLIEST_UTC);
+  const estimateLatestLocal = toLocalTime(SEASON_TWO_ESTIMATE_LATEST_UTC);
   const formatCountdown = (countdown: MaintenanceCountdown): string => {
     const params = { ...countdown };
-    if (countdown.days > 0) return t('page.dashboard.season_banner.countdown_days', params);
     if (countdown.hours > 0) return t('page.dashboard.season_banner.countdown_hours', params);
     return t('page.dashboard.season_banner.countdown_minutes', params);
   };
@@ -174,7 +177,10 @@
   const bodyText = computed(() => {
     if (!banner.value) return '';
     if (banner.value.phase === 'active') return t(activeBodyKey.value);
-    return t(BODY_KEY_BY_PHASE[banner.value.phase], { startTime: maintenanceStartLocal.value });
+    return t(BODY_KEY_BY_PHASE[banner.value.phase], {
+      earliest: estimateEarliestLocal,
+      latest: estimateLatestLocal,
+    });
   });
   function dismiss() {
     if (banner.value) dismissedBucket.value = banner.value.dismissBucket;

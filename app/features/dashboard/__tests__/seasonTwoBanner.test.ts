@@ -3,7 +3,7 @@ import {
   HOLIDAY_GREETING_END_UTC,
   HOLIDAY_GREETING_START_UTC,
   SEASON_TWO_ACTIVE_SUNSET_UTC,
-  SEASON_TWO_BANNER_START_UTC,
+  SEASON_TWO_ESTIMATE_LATEST_UTC,
   SEASON_TWO_MAINTENANCE_START_UTC,
   SEASON_TWO_MAINTENANCE_SUNSET_UTC,
   getMaintenanceCountdown,
@@ -30,58 +30,31 @@ describe('seasonTwoBanner', () => {
     });
   });
   describe('getMaintenanceCountdown', () => {
-    it('computes non-negative days, hours, and minutes before maintenance start', () => {
-      expect(getMaintenanceCountdown(utc('2026-12-24T05:15:00.000Z'))).toEqual({
-        days: 2,
-        hours: 1,
-        minutes: 45,
-      });
-      expect(getMaintenanceCountdown(utc('2026-12-26T01:45:34.000Z'))).toEqual({
-        days: 0,
-        hours: 5,
-        minutes: 15,
-      });
-      expect(getMaintenanceCountdown(utc('2026-12-26T06:59:59.000Z'))).toEqual({
-        days: 0,
-        hours: 0,
-        minutes: 1,
-      });
+    it.each([
+      [SEASON_TWO_MAINTENANCE_START_UTC, { hours: 9, minutes: 0 }],
+      ['2026-12-26T07:45:34.000Z', { hours: 8, minutes: 15 }],
+      ['2026-12-26T15:59:59.000Z', { hours: 0, minutes: 1 }],
+    ])('counts down to the latest estimate at %s', (iso, expected) => {
+      expect(getMaintenanceCountdown(utc(iso))).toEqual(expected);
     });
-    it('returns null at and after maintenance start so countdown is never zero or negative', () => {
-      expect(getMaintenanceCountdown(utc(SEASON_TWO_MAINTENANCE_START_UTC))).toBeNull();
-      expect(getMaintenanceCountdown(utc('2026-12-26T07:00:00.001Z'))).toBeNull();
-      expect(getMaintenanceCountdown(utc('2026-12-26T16:00:00.000Z'))).toBeNull();
+    it('returns null once the estimate has passed so it is never zero or negative', () => {
+      expect(getMaintenanceCountdown(utc(SEASON_TWO_ESTIMATE_LATEST_UTC))).toBeNull();
+      expect(getMaintenanceCountdown(utc('2026-12-26T18:00:00.000Z'))).toBeNull();
       expect(getMaintenanceCountdown(Number.NaN)).toBeNull();
     });
   });
   describe('resolveSeasonTwoBanner', () => {
-    it('returns null off-window before Dec 24 UTC', () => {
+    it('returns null before maintenance starts', () => {
       expect(
         resolveSeasonTwoBanner({
-          nowMs: utc('2026-12-23T23:59:59.999Z'),
+          nowMs: utc('2026-12-26T06:59:59.999Z'),
           activeSeasonNumber: 1,
           trackingGameModes: PAUSED_MODES,
           currentGameMode: GAME_MODES.PVP,
         })
       ).toBeNull();
     });
-    it('resolves countdown phase with holiday greeting before 2026-12-26T07:00:00Z', () => {
-      expect(
-        resolveSeasonTwoBanner({
-          nowMs: utc(SEASON_TWO_BANNER_START_UTC),
-          activeSeasonNumber: 1,
-          trackingGameModes: PAUSED_MODES,
-          currentGameMode: GAME_MODES.PVP,
-        })
-      ).toEqual({
-        phase: 'countdown',
-        dismissBucket: 'pre_launch',
-        showHolidayGreeting: true,
-        countdown: { days: 2, hours: 7, minutes: 0 },
-        canSwitchToSeasonal: false,
-      });
-    });
-    it('switches cleanly to scheduled_window at 2026-12-26T07:00:00Z with no countdown', () => {
+    it('counts down with the holiday greeting from maintenance start', () => {
       expect(
         resolveSeasonTwoBanner({
           nowMs: utc(SEASON_TWO_MAINTENANCE_START_UTC),
@@ -90,14 +63,30 @@ describe('seasonTwoBanner', () => {
           currentGameMode: GAME_MODES.PVP,
         })
       ).toEqual({
-        phase: 'scheduled_window',
+        phase: 'maintenance',
+        dismissBucket: 'pre_launch',
+        showHolidayGreeting: true,
+        countdown: { hours: 9, minutes: 0 },
+        canSwitchToSeasonal: false,
+      });
+    });
+    it('switches to awaiting_launch with no countdown when the estimate passes', () => {
+      expect(
+        resolveSeasonTwoBanner({
+          nowMs: utc(SEASON_TWO_ESTIMATE_LATEST_UTC),
+          activeSeasonNumber: 1,
+          trackingGameModes: PAUSED_MODES,
+          currentGameMode: GAME_MODES.PVP,
+        })
+      ).toEqual({
+        phase: 'awaiting_launch',
         dismissBucket: 'pre_launch',
         showHolidayGreeting: true,
         countdown: null,
         canSwitchToSeasonal: false,
       });
     });
-    it('auto-sunsets holiday greeting at Dec 27 UTC while keeping scheduled_window until sunset', () => {
+    it('auto-sunsets holiday greeting at Dec 27 UTC while keeping awaiting_launch until sunset', () => {
       expect(
         resolveSeasonTwoBanner({
           nowMs: utc(HOLIDAY_GREETING_END_UTC),
@@ -106,14 +95,14 @@ describe('seasonTwoBanner', () => {
           currentGameMode: GAME_MODES.PVP,
         })
       ).toEqual({
-        phase: 'scheduled_window',
+        phase: 'awaiting_launch',
         dismissBucket: 'pre_launch',
         showHolidayGreeting: false,
         countdown: null,
         canSwitchToSeasonal: false,
       });
     });
-    it('auto-sunsets scheduled_window at Dec 29 UTC with no extra release', () => {
+    it('auto-sunsets awaiting_launch at Dec 29 UTC with no extra release', () => {
       expect(
         resolveSeasonTwoBanner({
           nowMs: utc(SEASON_TWO_MAINTENANCE_SUNSET_UTC),
@@ -171,12 +160,12 @@ describe('seasonTwoBanner', () => {
           trackingGameModes: PAUSED_MODES,
           currentGameMode: GAME_MODES.PVP,
         })?.phase
-      ).toBe('scheduled_window');
+      ).toBe('maintenance');
     });
     it('honors per-bucket dismissal without suppressing active launch after pre-launch dismiss', () => {
       expect(
         resolveSeasonTwoBanner({
-          nowMs: utc('2026-12-26T02:00:00.000Z'),
+          nowMs: utc('2026-12-26T09:00:00.000Z'),
           activeSeasonNumber: 1,
           trackingGameModes: PAUSED_MODES,
           currentGameMode: GAME_MODES.PVP,

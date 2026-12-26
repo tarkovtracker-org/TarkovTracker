@@ -5,7 +5,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { nextTick, ref } from 'vue';
 import {
   SEASON_TWO_ANNOUNCEMENT_URL,
-  SEASON_TWO_MAINTENANCE_START_UTC,
+  SEASON_TWO_ESTIMATE_EARLIEST_UTC,
+  SEASON_TWO_ESTIMATE_LATEST_UTC,
   SEASON_TWO_PLANNER_PATH,
 } from '@/features/dashboard/seasonTwoBanner';
 import { GAME_MODES, type GameMode } from '@/utils/constants';
@@ -74,18 +75,18 @@ afterEach(() => {
   vi.useRealTimers();
 });
 describe('DashboardSeasonBanner', () => {
-  it('renders maintenance countdown, decorative holiday greeting, and links before 2026-12-26T07:00:00Z', async () => {
+  it('renders maintenance countdown, decorative holiday greeting, and links during maintenance', async () => {
     vi.useFakeTimers();
-    vi.setSystemTime(new Date('2026-12-26T01:45:34.000Z'));
+    vi.setSystemTime(new Date('2026-12-26T07:45:34.000Z'));
     const wrapper = await mountBanner();
     const region = wrapper.get('[data-testid="dashboard-season-banner"]');
     expect(region.attributes('aria-label')).toBe(
       'page.dashboard.season_banner.region_label_holiday'
     );
     const countdown = wrapper.get('[data-testid="dashboard-season-countdown"]');
-    expect(countdown.attributes('datetime')).toBe(SEASON_TWO_MAINTENANCE_START_UTC);
+    expect(countdown.attributes('datetime')).toBe(SEASON_TWO_ESTIMATE_LATEST_UTC);
     expect(countdown.text()).toContain('page.dashboard.season_banner.countdown_hours');
-    expect(countdown.text()).toContain('"hours":5,"minutes":15');
+    expect(countdown.text()).toContain('"hours":8,"minutes":15');
     const greeting = wrapper.get('[data-testid="dashboard-holiday-greeting"]');
     expect(greeting.element.tagName).toBe('SPAN');
     expect(greeting.find('button, a').exists()).toBe(false);
@@ -101,16 +102,41 @@ describe('DashboardSeasonBanner', () => {
     );
     wrapper.unmount();
   });
-  it('transitions to scheduled window without negative countdown at 2026-12-26T07:00:00Z', async () => {
+  it.each(Object.values(GAME_MODES))(
+    'shows the countdown and local finish window in %s mode',
+    async (mode) => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date('2026-12-26T09:00:00.000Z'));
+      currentGameMode.value = mode;
+      const local = (iso: string) =>
+        new Date(iso).toLocaleString(undefined, {
+          weekday: 'short',
+          hour: 'numeric',
+          minute: '2-digit',
+        });
+      const wrapper = await mountBanner();
+      expect(wrapper.get('[data-testid="dashboard-season-countdown"]').text()).toContain(
+        '"hours":7,"minutes":0'
+      );
+      expect(wrapper.text()).toContain(
+        JSON.stringify({
+          earliest: local(SEASON_TWO_ESTIMATE_EARLIEST_UTC),
+          latest: local(SEASON_TWO_ESTIMATE_LATEST_UTC),
+        })
+      );
+      wrapper.unmount();
+    }
+  );
+  it('drops the countdown without going negative when the estimate passes', async () => {
     vi.useFakeTimers();
-    vi.setSystemTime(new Date('2026-12-26T06:59:30.000Z'));
+    vi.setSystemTime(new Date('2026-12-26T15:59:30.000Z'));
     const wrapper = await mountBanner();
     expect(wrapper.find('[data-testid="dashboard-season-countdown"]').exists()).toBe(true);
     await vi.advanceTimersByTimeAsync(60_000);
     await nextTick();
     expect(wrapper.find('[data-testid="dashboard-season-countdown"]').exists()).toBe(false);
-    expect(wrapper.text()).toContain('page.dashboard.season_banner.scheduled_title');
-    expect(wrapper.text()).toContain('page.dashboard.season_banner.scheduled_body');
+    expect(wrapper.text()).toContain('page.dashboard.season_banner.awaiting_title');
+    expect(wrapper.text()).toContain('page.dashboard.season_banner.awaiting_body');
     wrapper.unmount();
   });
   it('hides holiday greeting at Dec 27 UTC and unmounts completely after sunset', async () => {
@@ -126,16 +152,16 @@ describe('DashboardSeasonBanner', () => {
     expect(expiredWrapper.find('[data-testid="dashboard-season-banner"]').exists()).toBe(false);
     expiredWrapper.unmount();
   });
-  it('renders nothing before the Dec 24 UTC window', async () => {
+  it('renders nothing before maintenance starts', async () => {
     vi.useFakeTimers();
-    vi.setSystemTime(new Date('2026-12-23T23:59:59.000Z'));
+    vi.setSystemTime(new Date('2026-12-26T06:59:59.000Z'));
     const wrapper = await mountBanner();
     expect(wrapper.find('[data-testid="dashboard-season-banner"]').exists()).toBe(false);
     wrapper.unmount();
   });
   it('persists dismissal and orders dismiss left of primary actions', async () => {
     vi.useFakeTimers();
-    vi.setSystemTime(new Date('2026-12-25T20:00:00.000Z'));
+    vi.setSystemTime(new Date('2026-12-26T09:00:00.000Z'));
     const wrapper = await mountBanner();
     const actionNodes = wrapper.findAll(
       '[data-testid="dashboard-season-banner-dismiss"], [data-testid="dashboard-season-announcement"], [data-testid="dashboard-season-planner"]'
