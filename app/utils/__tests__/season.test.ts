@@ -38,8 +38,12 @@ const databaseValue = (name: string): string | undefined => {
   return migrations.flatMap((sql) => [...sql.matchAll(definition)]).at(-1)?.[1];
 };
 describe('active season metadata', () => {
-  it('tracks Season 2 with only announced boundaries', () => {
-    expect(ACTIVE_SEASON).toEqual({ number: 2, startsAt: null, endsAt: null });
+  it('tracks Season 2 from the 1.4.0.0 update with no announced end', () => {
+    expect(ACTIVE_SEASON).toEqual({
+      number: 2,
+      startsAt: '2026-12-26T07:00:00.000Z',
+      endsAt: null,
+    });
     expect(TRACKING_GAME_MODES).toContain('seasonal');
   });
   it('matches the database season metadata and its open write gate', () => {

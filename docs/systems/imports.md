@@ -479,7 +479,11 @@ Destination catalogs determine task eligibility and objective counts, and the or
 mode is restored. Application is not transactional across modes:
 failures explicitly warn that some progress may remain applied. Users can select the same logs
 to retry; state-setting operations preserve successful completions.
-Season 1 ends at 12:00 UTC on December 7, 2026, per [Battlestate’s shutdown announcement](https://t.me/escapefromtarkovEN/7033).
+Season 1 ended at 12:00 UTC on December 7, 2026, per [Battlestate’s shutdown announcement](https://t.me/escapefromtarkovEN/7033).
+The Season 2 window starts at 07:00 UTC on December 26, 2026, when [Battlestate took the servers down for 1.4.0.0](https://t.me/escapefromtarkovEN/7079).
+The exact opening hour was not announced; no Seasonal play was possible between those two times, so
+this cutoff rejects all Season 1 history without dropping Season 2 events. Do not use `start` from
+the json.tarkov.dev `pvp-season/season` payload: it predates the end of Season 1.
 Seasonal events outside the active season are skipped; assigning unresolved out-of-season
 events to Seasonal is blocked. Preview counts exclude those events and the shared confirmation
 guard shows the date warning and disables confirmation immediately for an invalid selection.
