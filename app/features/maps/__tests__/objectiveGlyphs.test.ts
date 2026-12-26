@@ -6,8 +6,8 @@ import {
   MAP_OBJECTIVE_GLYPH_LEGEND_KINDS,
   MAP_OBJECTIVE_GLYPH_PATHS,
 } from '@/features/maps/utils/objectiveGlyphs';
-import { MAP_OBJECTIVE_TYPES } from '@/features/tasks/taskObjectiveTypes';
 import { DARK_GLYPH_INK, LIGHT_GLYPH_INK } from '@/utils/maps/colorContrast';
+import { MAP_OBJECTIVE_TYPES } from '@/utils/tasks/objectiveTypes';
 describe('objective glyphs', () => {
   it.each([
     ['visit', 'visit'],

@@ -36,6 +36,7 @@
             </template>
           </DashboardProgressSummary>
           <DashboardUpNext />
+          <RecommendedMapsCard variant="dashboard" mode="solo" />
           <DashboardTraderSummary />
         </template>
       </div>

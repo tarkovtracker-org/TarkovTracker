@@ -1,3 +1,4 @@
+import { useTaskAccountScope } from '@/composables/useTaskAccountScope';
 import { useTaskCounts } from '@/composables/useTaskCounts';
 import {
   appendMissingTasks,
@@ -32,6 +33,7 @@ import {
 } from '@/utils/tasks/sort';
 import {
   buildTaskTypeFilterOptions,
+  filterTasksByDisplaySettings,
   filterTasksByTypeSettings as filterTasksByTypeSettingsUtil,
 } from '@/utils/taskTypeFilters';
 import type { Task } from '@/types/tarkov';
@@ -51,6 +53,7 @@ type MapFilterOptions = {
   hideGlobalTasksOverride?: boolean;
 };
 export function useTaskFiltering() {
+  const { isTeamMap, matchesMember, teamMapAccounts } = useTaskAccountScope();
   const progressStore = useProgressStore();
   const metadataStore = useMetadataStore();
   const preferencesStore = usePreferencesStore();
@@ -87,11 +90,7 @@ export function useTaskFiltering() {
     if (mapObjectives.length === 0) return false;
     if (isAllUsersView(userView)) {
       const teamIds = Object.keys(progressStore.visibleTeamStores || {});
-      let relevantTeamIds = teamIds.filter((teamId) => {
-        const userFaction = progressStore.playerFaction[teamId];
-        const taskFaction = task.factionName;
-        return taskFaction === 'Any' || taskFaction === userFaction;
-      });
+      let relevantTeamIds = getRelevantTeamIds(task, teamIds);
       if (secondaryView === 'available') {
         relevantTeamIds = relevantTeamIds.filter((teamId) => {
           const status = progressStore.getTaskStatus(teamId, task.id);
@@ -187,16 +186,8 @@ export function useTaskFiltering() {
     }
     return filterTasksForUser(taskList, secondaryView, userView);
   };
-  /**
-   * Helper to get relevant team members for a task based on faction
-   */
-  const getRelevantTeamIds = (task: Task, teamIds: string[]): string[] => {
-    return teamIds.filter((teamId) => {
-      const userFaction = progressStore.playerFaction[teamId];
-      const taskFaction = task.factionName;
-      return taskFaction === 'Any' || taskFaction === userFaction;
-    });
-  };
+  const getRelevantTeamIds = (task: Task, teamIds: string[]): string[] =>
+    teamIds.filter((teamId) => matchesMember(task, teamId));
   /**
    * Helper to get task status for a team member
    */
@@ -321,10 +312,7 @@ export function useTaskFiltering() {
       case 'all':
         break;
     }
-    const withFaction = filtered.filter(
-      (task) =>
-        task.factionName === 'Any' || task.factionName === progressStore.playerFaction[userView]
-    );
+    const withFaction = filtered.filter((task) => matchesMember(task, userView));
     logger.debug('[TaskFiltering] Filtered results:', {
       userView,
       beforeFaction: filtered.length,
@@ -341,7 +329,9 @@ export function useTaskFiltering() {
   const getTaskTypeOptions = () =>
     buildTaskTypeFilterOptions(preferencesStore, tarkovStore, metadataStore);
   const filterTasksByTypeSettings = (taskList: Task[]): Task[] =>
-    filterTasksByTypeSettingsUtil(taskList, getTaskTypeOptions());
+    isTeamMap.value
+      ? filterTasksByDisplaySettings(taskList, getTaskTypeOptions())
+      : filterTasksByTypeSettingsUtil(taskList, getTaskTypeOptions());
   const taskHasRequiredKeys = (task: Task): boolean => (task.requiredKeys?.length ?? 0) > 0;
   const shouldApplyRequiredKeysFilter = (): boolean =>
     preferencesStore.getOnlyTasksWithRequiredKeys && metadataStore.tasksObjectivesHydrated;
@@ -548,6 +538,10 @@ export function useTaskFiltering() {
       });
     return [...applySort(pinnedTasks), ...applySort(unpinnedTasks)];
   };
+  const needsSharedTask = (task: Task, teamId: string) =>
+    matchesMember(task, teamId) &&
+    !isUserTaskInvalid(task.id, teamId) &&
+    isAvailableTeamTask(getTaskStatus(task.id, teamId));
   const filterSharedByAllTasks = (
     taskList: Task[],
     userView: string,
@@ -560,15 +554,10 @@ export function useTaskFiltering() {
     ) {
       return taskList;
     }
-    const teamIds = Object.keys(progressStore.visibleTeamStores || {});
-    return taskList.filter((task) => {
-      const relevantTeamIds = getRelevantTeamIds(task, teamIds);
-      if (relevantTeamIds.length === 0) return false;
-      return relevantTeamIds.every((teamId) => {
-        const status = getTaskStatus(task.id, teamId);
-        return status.isUnlocked && !status.isCompleted && !status.isFailed;
-      });
-    });
+    // Test the entire visible roster. Dropping ineligible players first makes exclusive tasks look shared.
+    const teamIds = allVisibleTeamIds();
+    if (teamIds.length === 0) return [];
+    return taskList.filter((task) => teamIds.every((teamId) => needsSharedTask(task, teamId)));
   };
   const calculateFilteredTasksForOptions = (
     taskList: Task[],
@@ -727,6 +716,7 @@ export function useTaskFiltering() {
   const { calculateStatusCounts, calculateTraderCounts } = useTaskCounts();
   return {
     visibleTasks,
+    teamMapAccounts,
     reloadingTasks,
     filterTasksByView,
     filterTasksByStatus,

@@ -23,7 +23,7 @@ const mapTaskColors = ref<Record<string, string>>({});
 const completedObjectiveIds = ref<Set<string>>(new Set());
 const completedTaskIds = ref<Set<string>>(new Set());
 const failedTaskIds = ref<Set<string>>(new Set());
-const setup = async () => {
+const setup = async (mapsWithSvg: { id: string; mergedIds: string[] }[] = []) => {
   vi.resetModules();
   objectiveCompletions.value = {};
   tasksCompletions.value = {};
@@ -58,6 +58,7 @@ const setup = async () => {
   });
   vi.doMock('@/stores/useMetadata', () => ({
     useMetadataStore: () => ({
+      mapsWithSvg,
       objectiveMaps: objectiveMaps.value,
       objectiveGPS: objectiveGPS.value,
     }),
@@ -117,6 +118,66 @@ const objectiveWithLocation = (id: string, mapId: string) => ({
   ],
 });
 describe('useMapObjectiveMarks', () => {
+  it('projects variant zones, points and GPS onto the selected map without duplicate markers', async () => {
+    const { useMapObjectiveMarks } = await setup([{ id: 'factory', mergedIds: ['night'] }]);
+    unlockedTasks.value = { task: { self: true } };
+    objectiveMaps.value = { task: [{ objectiveID: 'gps', mapID: 'night' }] };
+    objectiveGPS.value = { task: [{ objectiveID: 'gps', x: 8, y: 9 }] };
+    const outline = [
+      { x: 0, y: 1, z: 0 },
+      { x: 0, y: 1, z: 2 },
+      { x: 2, y: 1, z: 2 },
+    ];
+    const position = { x: 2, y: 1, z: 4 };
+    const zones = ['night', 'factory'].map((id) => ({
+      map: { id },
+      outline,
+      top: 3,
+      bottom: 0,
+    }));
+    const tasks: Task[] = [
+      {
+        id: 'task',
+        name: 'Task',
+        objectives: [
+          {
+            id: 'area',
+            zones: [
+              ...zones,
+              { map: { id: 'night' }, outline, top: 7, bottom: 4 },
+              { map: { id: 'another' }, outline, top: 11, bottom: 8 },
+            ],
+          },
+          {
+            id: 'points',
+            zones: [{ map: { id: 'night' }, position }],
+            possibleLocations: [
+              { map: { id: 'factory' }, positions: [position] },
+              { map: { id: 'night' }, positions: [{ ...position, y: 5 }] },
+              { map: { id: 'another' }, positions: [{ ...position, x: 100 }] },
+            ],
+          },
+          { id: 'gps' },
+        ],
+      },
+    ];
+    const { mapObjectiveMarks } = useMapObjectiveMarks({
+      mapId: computed(() => 'factory'),
+      tasks: computed(() => tasks),
+      shouldShowCompletedObjectives: computed(() => false),
+    });
+    const map = { id: 'factory' };
+    const byId = (id: string) => mapObjectiveMarks.value.find((mark) => mark.id === id);
+    expect(byId('area')?.zones).toMatchObject([
+      { map, top: 3, bottom: 0 },
+      { map, top: 7, bottom: 4 },
+    ]);
+    expect(byId('points')?.possibleLocations).toEqual([
+      { map, positions: [position] },
+      { map, positions: [{ ...position, y: 5 }] },
+    ]);
+    expect(byId('gps')?.possibleLocations).toEqual([{ map, positions: [{ x: 8, z: 9 }] }]);
+  });
   it('preserves zone height and keeps legacy GPS elevation unknown', async () => {
     const { useMapObjectiveMarks } = await setup();
     unlockedTasks.value = { task: { self: true } };

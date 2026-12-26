@@ -1,3 +1,4 @@
+import { useTaskAccountScope } from '@/composables/useTaskAccountScope';
 import { useMetadataStore } from '@/stores/useMetadata';
 import { usePreferencesStore } from '@/stores/usePreferences';
 import { useProgressStore } from '@/stores/useProgress';
@@ -5,10 +6,10 @@ import { useTarkovStore } from '@/stores/useTarkov';
 import { isAllUsersView } from '@/types/taskFilter';
 import { matchesAllUsersView, type TeamTaskStatus } from '@/utils/allUsersTaskStatus';
 import { perfEnd, perfStart } from '@/utils/perf';
+import { isTaskInAccountScope } from '@/utils/taskTypeFilters';
 import {
   countsHiddenTasksInView,
   excludesInvalidTasksInView,
-  matchesTaskFaction,
   matchesUserTraderView,
 } from '@/utils/traderTaskCounts';
 import type { Task } from '@/types/tarkov';
@@ -18,6 +19,7 @@ type TaskStatusCounts = Record<'all' | TaskCountStatus, number>;
 type TaskCountResult = { statuses: readonly TaskCountStatus[] };
 type TaskLifecycleStatus = 'completed' | 'failed' | 'incomplete';
 type TaskCountFilterContext = {
+  isTeamMap: boolean;
   showKappa: boolean;
   showLightkeeper: boolean;
   showNonSpecial: boolean;
@@ -58,18 +60,12 @@ const isTaskTypeVisible = (task: Task, context: TaskCountFilterContext): boolean
   if (isLightkeeperTaskVisible(task, context)) return true;
   return isNonSpecialTaskVisible(task, context);
 };
-const isTaskAtUserPrestigeLevel = (task: Task, context: TaskCountFilterContext): boolean => {
-  const taskPrestigeLevel = context.prestigeTaskMap.get(task.id);
-  if (taskPrestigeLevel === undefined) return true;
-  return taskPrestigeLevel === context.userPrestigeLevel;
-};
 const passesRequiredKeysFilter = (task: Task, context: TaskCountFilterContext): boolean => {
   if (!context.onlyTasksWithRequiredKeys) return true;
   return taskHasRequiredKeys(task);
 };
 const isTaskIncluded = (task: Task, context: TaskCountFilterContext): boolean => {
-  if (context.excludedTaskIds.has(task.id)) return false;
-  if (!isTaskAtUserPrestigeLevel(task, context)) return false;
+  if (!context.isTeamMap && !isTaskInAccountScope(task.id, context)) return false;
   if (!isTaskTypeVisible(task, context)) return false;
   return passesRequiredKeysFilter(task, context);
 };
@@ -96,6 +92,7 @@ const resolveUserTaskStatus = (
   return resolveUnstartedTaskStatus(isUnlocked, isInvalid);
 };
 export function useTaskCounts() {
+  const { isTeamMap, matchesMember } = useTaskAccountScope();
   const progressStore = useProgressStore();
   const metadataStore = useMetadataStore();
   const preferencesStore = usePreferencesStore();
@@ -114,6 +111,7 @@ export function useTaskCounts() {
     const showLightkeeper = preferencesStore.getShowLightkeeperTasks;
     const showNonSpecial = preferencesStore.getShowNonSpecialTasks;
     return {
+      isTeamMap: isTeamMap.value,
       showKappa,
       showLightkeeper,
       showNonSpecial,
@@ -135,10 +133,8 @@ export function useTaskCounts() {
       isFailed: status === 'failed',
     };
   };
-  const matchesViewFaction = (task: Task, teamId: string): boolean =>
-    matchesTaskFaction(task.factionName, progressStore.playerFaction[teamId]);
   const getAllUsersTaskCount = (task: Task, visibleTeamIds: string[]): TaskCountResult | null => {
-    const relevantTeamIds = visibleTeamIds.filter((teamId) => matchesViewFaction(task, teamId));
+    const relevantTeamIds = visibleTeamIds.filter((teamId) => matchesMember(task, teamId));
     if (relevantTeamIds.length === 0) return null;
     const statuses = relevantTeamIds.map((teamId) => getTeamTaskStatus(task.id, teamId));
     const isInvalid = isTaskInvalid(task.id, 'all', relevantTeamIds);
@@ -149,7 +145,7 @@ export function useTaskCounts() {
     };
   };
   const getUserTaskCount = (task: Task, userView: string): TaskCountResult | null => {
-    if (!matchesViewFaction(task, userView)) return null;
+    if (!matchesMember(task, userView)) return null;
     const resolved = resolveUserTaskStatus(
       progressStore.getTaskStatus(userView, task.id),
       progressStore.unlockedTasks?.[task.id]?.[userView] === true,
@@ -233,9 +229,7 @@ export function useTaskCounts() {
     };
   };
   const shouldCountAllUsersTraderTask = (task: Task, context: TraderCountContext): boolean => {
-    const relevantTeamIds = context.visibleTeamIds.filter((teamId) =>
-      matchesViewFaction(task, teamId)
-    );
+    const relevantTeamIds = context.visibleTeamIds.filter((teamId) => matchesMember(task, teamId));
     if (relevantTeamIds.length === 0) return false;
     const taskStatuses = relevantTeamIds.map((teamId) => getTeamTaskStatus(task.id, teamId));
     if (context.secondaryView === 'all') return true;
@@ -247,7 +241,7 @@ export function useTaskCounts() {
   };
   const shouldCountUserTraderTask = (task: Task, context: TraderCountContext): boolean => {
     const { userView, secondaryView } = context;
-    if (!matchesViewFaction(task, userView)) return false;
+    if (!matchesMember(task, userView)) return false;
     const state = getTeamTaskStatus(task.id, userView);
     if (excludesInvalidTasksInView(secondaryView) && isTaskInvalid(task.id, userView)) {
       return false;

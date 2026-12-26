@@ -47,7 +47,9 @@ describe('traderTaskCounts', () => {
     ['USEC', 'USEC', true],
     ['BEAR', 'USEC', false],
     [undefined, undefined, true],
-    [undefined, 'USEC', false],
+    [undefined, 'USEC', true],
+    ['', 'BEAR', true],
+    ['BEAR', undefined, false],
   ] as const)('matches task faction %s against team faction %s', (task, team, expected) => {
     expect(matchesTaskFaction(task, team)).toBe(expected);
   });
