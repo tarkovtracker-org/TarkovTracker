@@ -10,6 +10,9 @@ const SAVED_MAP_LAYER_KEYS = [
   'transit',
   'spawns',
   'bosses',
+  'hazards',
+  'switches',
+  'locks',
 ] as const;
 export type SavedMapLayerKey = (typeof SAVED_MAP_LAYER_KEYS)[number];
 /** Only rows the user changed are stored; a missing row follows its default. */

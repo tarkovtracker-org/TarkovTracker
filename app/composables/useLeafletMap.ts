@@ -86,6 +86,8 @@ export interface UseLeafletMapReturn {
   /** Transit location markers layer group */
   transitLayer: ShallowRef<L.LayerGroup | null>;
   bossLayer: ShallowRef<L.LayerGroup | null>;
+  /** Opt-in hazards, switches and locked doors */
+  tacticalLayer: ShallowRef<L.LayerGroup | null>;
   /** Set the current floor */
   setFloor: (floor: string) => void;
   /** Zoom at which the whole map fits the container, or null before the map exists */
@@ -260,6 +262,7 @@ export function useLeafletMap(options: UseLeafletMapOptions): UseLeafletMapRetur
   const spawnLayer = shallowRef<L.LayerGroup | null>(null);
   const transitLayer = shallowRef<L.LayerGroup | null>(null);
   const bossLayer = shallowRef<L.LayerGroup | null>(null);
+  const tacticalLayer = shallowRef<L.LayerGroup | null>(null);
   const crsKey = ref('');
   const renderKey = ref('');
   let hasAppliedInitialView = false;
@@ -596,6 +599,7 @@ export function useLeafletMap(options: UseLeafletMapOptions): UseLeafletMapRetur
     spawnLayer.value = library.layerGroup().addTo(instance);
     transitLayer.value = library.layerGroup().addTo(instance);
     bossLayer.value = library.layerGroup().addTo(instance);
+    tacticalLayer.value = library.layerGroup().addTo(instance);
   }
   watch(
     () => inputPreferences.value.doubleClickZoom,
@@ -817,6 +821,7 @@ export function useLeafletMap(options: UseLeafletMapOptions): UseLeafletMapRetur
   function clearMarkers(): void {
     transitLayer.value?.clearLayers();
     bossLayer.value?.clearLayers();
+    tacticalLayer.value?.clearLayers();
     if (objectiveLayer.value) {
       objectiveLayer.value.clearLayers();
     }
@@ -855,6 +860,7 @@ export function useLeafletMap(options: UseLeafletMapOptions): UseLeafletMapRetur
     spawnLayer.value = null;
     transitLayer.value = null;
     bossLayer.value = null;
+    tacticalLayer.value = null;
     fittedView = null;
     leaflet.value = null;
   }
@@ -956,6 +962,7 @@ export function useLeafletMap(options: UseLeafletMapOptions): UseLeafletMapRetur
     spawnLayer,
     transitLayer,
     bossLayer,
+    tacticalLayer,
     setFloor,
     refreshView,
     getFitZoom,

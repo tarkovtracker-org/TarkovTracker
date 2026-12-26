@@ -1,10 +1,11 @@
-import type { MapMarkerGlyphKind } from '@/features/maps/utils/markerGlyphs';
+import { MAP_TACTICAL_COLORS } from '@/utils/theme-colors';
+import type { MapPinGlyphKind } from '@/features/maps/utils/markerGlyphs';
 import type { MapObjectiveColorMode } from '@/utils/maps/objectiveColors';
 import type { MapMarkerColors } from '@/utils/theme-colors';
 type TranslateFn = (key: string) => string;
 type Toggle = { value: boolean };
 /** How a layer row draws its swatch: the map's pin glyph, or the objective chip. */
-export type MapLayerSwatch = MapMarkerGlyphKind | 'objective';
+export type MapLayerSwatch = MapPinGlyphKind | 'objective';
 export interface MapLayerItem {
   key: string;
   label: string;
@@ -17,6 +18,8 @@ export interface MapLayerGroup {
   key: string;
   label: string;
   items: MapLayerItem[];
+  /** Extras that start off: they are not counted as hidden, and Show all leaves them alone. */
+  optIn?: true;
 }
 export interface MapLayerGroupsInput {
   t: TranslateFn;
@@ -28,6 +31,9 @@ export interface MapLayerGroupsInput {
   transit: Toggle;
   spawns: Toggle;
   bosses: Toggle;
+  hazards: Toggle;
+  switches: Toggle;
+  locks: Toggle;
   /** Whether the selected map has each marker type (task rows are always listed). */
   available: {
     pmc: boolean;
@@ -38,6 +44,9 @@ export interface MapLayerGroupsInput {
     transit: boolean;
     spawns: boolean;
     bosses: boolean;
+    hazards: boolean;
+    switches: boolean;
+    locks: boolean;
   };
 }
 type Candidate = MapLayerItem & { available: boolean };
@@ -155,6 +164,36 @@ function locationItems({
     },
   ];
 }
+function detailItems({ t, hazards, switches, locks, available }: MapLayerGroupsInput): Candidate[] {
+  return [
+    {
+      key: 'hazards',
+      label: t('maps.layers.hazards'),
+      hint: t('maps.layers.hazards_hint'),
+      color: MAP_TACTICAL_COLORS.hazard,
+      swatch: 'hazard',
+      visible: hazards,
+      available: available.hazards,
+    },
+    {
+      key: 'switches',
+      label: t('maps.layers.switches'),
+      hint: t('maps.layers.switches_hint'),
+      color: MAP_TACTICAL_COLORS.switch,
+      swatch: 'switch',
+      visible: switches,
+      available: available.switches,
+    },
+    {
+      key: 'locks',
+      label: t('maps.layers.locks'),
+      color: MAP_TACTICAL_COLORS.lock,
+      swatch: 'lock',
+      visible: locks,
+      available: available.locks,
+    },
+  ];
+}
 /**
  * One list for both the legend and the layer toggles: every row toggles exactly one marker type
  * and shows it as the map draws it, except that the Regular, Pinned and Team rows show a neutral
@@ -174,15 +213,27 @@ export function buildMapLayerGroups(input: MapLayerGroupsInput): MapLayerGroup[]
       label: input.t('maps.layers.groups.locations'),
       items: keepAvailable(locationItems(input)),
     },
+    {
+      key: 'details',
+      label: input.t('maps.layers.groups.details'),
+      items: keepAvailable(detailItems(input)),
+      optIn: true,
+    },
   ];
   return groups.filter((group) => group.items.length > 0);
 }
 /** Number of rows in a group whose markers are drawn. */
 export const countVisibleLayers = (group: MapLayerGroup): number =>
   group.items.filter((item) => item.visible.value).length;
-/** Number of rows currently hidden, shown on the collapsed Layers button. */
+/** Groups the hidden count and Show all layers cover: every group except the opt-in extras. */
+export const standardLayerGroups = (groups: MapLayerGroup[]): MapLayerGroup[] =>
+  groups.filter((group) => !group.optIn);
+/** Number of standard rows currently hidden, shown on the collapsed Layers button. */
 export function countHiddenLayers(groups: MapLayerGroup[]): number {
-  return groups.reduce((total, group) => total + group.items.length - countVisibleLayers(group), 0);
+  return standardLayerGroups(groups).reduce(
+    (total, group) => total + group.items.length - countVisibleLayers(group),
+    0
+  );
 }
 /** A group checkbox reads checked, unchecked, or mixed from its rows. */
 export type MapLayerGroupState = boolean | 'mixed';
