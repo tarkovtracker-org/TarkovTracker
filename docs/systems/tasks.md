@@ -494,7 +494,7 @@ Other maps retain edge extracts outside artwork bounds. Existing cached catalogs
 same presentation validation, without waiting for a server cache refresh.
 
 **Map options → Layers → Landmarks** remembers an opt-in separately from Show all and the hidden
-count. English place names sit below pins on both basemaps. Overlapping names yield to earlier
+count. Upstream place names sit below pins on both basemaps. Overlapping names yield to earlier
 entries at the current zoom. The source is the interactive maps' `labels` in
 [tarkov.dev maps.json](https://github.com/the-hideout/tarkov-dev/blob/1ad8184dd784a878235ce7be2445e0b1e0c49934/src/data/maps.json)
 ([MIT notice](../../public/licenses/tarkov-dev.txt)). To refresh, review the upstream license and

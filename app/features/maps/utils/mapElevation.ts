@@ -137,7 +137,8 @@ export function createElevationIndicator(
   indicator.title = label;
   return indicator;
 }
-/** Unbounded place names span floors. Match a bounded label against the selected artwork only. */
+/** Resolve each height band separately. A mall shop can sit inside the broad base range
+ * but belong exclusively to an upper floor within that floor's spatial bounds. */
 export function isLandmarkOnFloor(
   map: TarkovMap,
   floor: string,
@@ -145,21 +146,7 @@ export function isLandmarkOnFloor(
 ): boolean {
   const config = getConfig(map);
   if (!config) return true;
-  const extents =
-    floor === config.base
-      ? [{ height: config.height }]
-      : config.layers.find((layer) => layer.floor === floor)?.extents;
   const position = { x: label.position[0]!, z: label.position[1]! };
-  return (
-    extents?.some(
-      (extent: Extent) =>
-        matchesLabelHeight(extent, label) &&
-        (!extent.bounds || extent.bounds.some((bounds) => inBounds(position, bounds)))
-    ) ?? false
-  );
-}
-function matchesLabelHeight(extent: Extent, label: { bottom?: number; top?: number }) {
-  return (
-    (label.top ?? Infinity) >= extent.height[0]! && (label.bottom ?? -Infinity) < extent.height[1]!
-  );
+  const samples = intervalSamples(label.bottom ?? -Infinity, label.top ?? Infinity, config);
+  return samples.some((y) => floorsAtHeight(config, position, y).includes(floor));
 }

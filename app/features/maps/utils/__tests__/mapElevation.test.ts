@@ -188,3 +188,9 @@ it('limits Factory Main Office to the third floor and keeps Office Building acro
   expect(floors('Main Office')).toEqual(['3rd Floor']);
   expect(floors('Office Building')).toEqual(['Ground_Floor', '2nd Floor', '3rd Floor']);
 });
+it('excludes upper shops from the broad Interchange base height range', () => {
+  const map = { ...groundZero, svg: maps.interchange.svg as unknown as MapSvgConfig };
+  const shop = labels.interchange.find((item) => item.text === 'Father & Sons')!;
+  expect(isLandmarkOnFloor(map, 'Ground_Level', shop)).toBe(false);
+  expect(isLandmarkOnFloor(map, '3rd Floor', shop)).toBe(true);
+});
