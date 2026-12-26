@@ -10,7 +10,15 @@ import type { DataManagementSession } from '@/features/settings/useDataManagemen
 /** The card, import flow and Turnstile widget are real; only Cloudflare's API and fetch are not. */
 vi.mock('@/utils/constants', async (importOriginal) => {
   const constants = await importOriginal<typeof import('@/utils/constants')>();
-  return { ...constants, TRACKING_GAME_MODES: constants.GAME_MODE_VALUES };
+  return {
+    ...constants,
+    ACTIVE_SEASON: {
+      ...constants.ACTIVE_SEASON,
+      startsAt: '2026-08-03T00:00:00.000Z',
+      endsAt: '2026-12-07T12:00:00.000Z',
+    },
+    TRACKING_GAME_MODES: constants.GAME_MODE_VALUES,
+  };
 });
 mockNuxtImport('useRuntimeConfig', () => () => ({
   public: { turnstileSiteKey: 'test-key', tarkovDevImportCooldownMinutes: 60 },

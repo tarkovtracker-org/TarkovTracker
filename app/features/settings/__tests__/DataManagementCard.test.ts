@@ -2,7 +2,7 @@ import { mockNuxtImport } from '@nuxt/test-utils/runtime';
 import { flushPromises, mount } from '@vue/test-utils';
 import { IDBFactory } from 'fake-indexeddb';
 import { createPinia, setActivePinia } from 'pinia';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { ref, type Ref } from 'vue';
 import { clearEftLogAccountNameCache } from '@/composables/useEftLogAccountNames';
 import { useRememberedEftLogsFolder } from '@/composables/useRememberedEftLogsFolder';
@@ -23,6 +23,24 @@ import {
   isTarkovDevPrestigeChoiceResolved,
   type TarkovDevPrestigeChoice,
 } from '@/utils/tarkovDevProfileParser';
+/** Paused by default: most cases below cover the break between seasons. */
+const tracking = vi.hoisted(() => ({ seasonalOpen: false }));
+vi.mock('@/utils/constants', async (importOriginal) => {
+  const constants = await importOriginal<typeof import('@/utils/constants')>();
+  return {
+    ...constants,
+    ACTIVE_SEASON: {
+      ...constants.ACTIVE_SEASON,
+      startsAt: '2026-08-03T00:00:00.000Z',
+      endsAt: '2026-12-07T12:00:00.000Z',
+    },
+    get TRACKING_GAME_MODES() {
+      return tracking.seasonalOpen
+        ? constants.GAME_MODE_VALUES
+        : [constants.GAME_MODES.PVP, constants.GAME_MODES.PVE];
+    },
+  };
+});
 const {
   backupFns,
   backupState,
@@ -896,7 +914,11 @@ describe('DataManagementCard', () => {
     await button('common.cancel').trigger('click');
     expect(backupFns.resetImport).toHaveBeenCalledOnce();
   });
-  it('confirms backup import and shows success toast', async () => {
+  it.each([true, false])('confirms backup import when Seasonal is open: %s', async (open) => {
+    tracking.seasonalOpen = open;
+    onTestFinished(() => {
+      tracking.seasonalOpen = false;
+    });
     backupState.importState.value = 'preview';
     backupFns.confirmBackupImport.mockImplementation(async () => {
       backupState.importState.value = 'success';
@@ -908,7 +930,7 @@ describe('DataManagementCard', () => {
     expect(backupFns.confirmBackupImport).toHaveBeenCalledWith({
       pve: true,
       pvp: true,
-      seasonal: false,
+      seasonal: open,
     });
     expect(toastAddMock).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -917,7 +939,14 @@ describe('DataManagementCard', () => {
       })
     );
   });
-  it('checks both permanent modes by default when submitting a tarkov.dev profile url', async () => {
+  it.each([
+    [false, ['pvp', 'pve']],
+    [true, ['pvp', 'pve', 'seasonal']],
+  ])('checks every tracked mode by default when Seasonal is open: %s', async (open, modes) => {
+    tracking.seasonalOpen = open;
+    onTestFinished(() => {
+      tracking.seasonalOpen = false;
+    });
     tarkovDevFns.parseProfileModes.mockResolvedValue({
       tarkovUid: 8560316,
       requestedModes: ['pvp', 'pve', 'seasonal'],
@@ -937,7 +966,7 @@ describe('DataManagementCard', () => {
     await vm.handleTarkovDevProfileUrlSubmit();
     expect(tarkovDevFns.parseProfileModes).toHaveBeenCalledWith(
       'https://tarkov.dev/players/pve/8560316',
-      ['pvp', 'pve'],
+      modes,
       { fresh: false, turnstileToken: null }
     );
     expect(vm.tarkovDevTargetMode).toBe('pve');
@@ -1213,10 +1242,14 @@ describe('DataManagementCard', () => {
     );
     expect(wrapper.text()).not.toContain('settings.tarkov_dev_import.import_to_mode');
   });
-  it('offers permanent tracking modes and shows arena as disabled for linked refetches', () => {
+  it.each([true, false])('offers linked refetches when Seasonal is open: %s', (open) => {
+    tracking.seasonalOpen = open;
+    onTestFinished(() => {
+      tracking.seasonalOpen = false;
+    });
     tarkovStoreState.tarkovUid = 123456;
     const wrapper = createWrapper();
-    expect(findButtonByText(wrapper, 'common.seasonal_pvp')).toBeUndefined();
+    expect(findButtonByText(wrapper, 'common.seasonal_pvp') !== undefined).toBe(open);
     const arenaButton = findButtonByText(wrapper, 'settings.tarkov_dev_import.refetch_mode_arena');
     expect(arenaButton?.attributes('disabled')).toBeDefined();
   });

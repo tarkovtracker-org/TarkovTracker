@@ -10,8 +10,15 @@ vi.mock('@/utils/constants', async (importOriginal) => {
   const constants = await importOriginal<typeof import('@/utils/constants')>();
   return {
     ...constants,
+    ACTIVE_SEASON: {
+      ...constants.ACTIVE_SEASON,
+      startsAt: '2026-08-03T00:00:00.000Z',
+      endsAt: '2026-12-07T12:00:00.000Z',
+    },
     get TRACKING_GAME_MODES() {
-      return tracking.seasonalOpen ? constants.GAME_MODE_VALUES : constants.TRACKING_GAME_MODES;
+      return tracking.seasonalOpen
+        ? constants.GAME_MODE_VALUES
+        : [constants.GAME_MODES.PVP, constants.GAME_MODES.PVE];
     },
   };
 });

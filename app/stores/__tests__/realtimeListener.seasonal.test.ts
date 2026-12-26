@@ -3,7 +3,7 @@ import { mockNuxtImport } from '@nuxt/test-utils/runtime';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defaultState, type UserState } from '@/stores/progressState';
 import { recordLocalSyncTime, resetSyncTimeline } from '@/stores/tarkov/syncTimeline';
-import { GAME_MODE_VALUES, getGameModeSeasonNumber } from '@/utils/constants';
+import { ACTIVE_SEASON_NUMBER, GAME_MODE_VALUES, getGameModeSeasonNumber } from '@/utils/constants';
 import { logger } from '@/utils/logger';
 import { installRealtimeVisibility, type SupabaseRealtimeChannel } from '@/utils/realtime/channel';
 import type { WithRemoteSnapshot } from '@/utils/pendingState';
@@ -1049,7 +1049,7 @@ describe('seasonal progress realtime synchronization', () => {
         new: {
           game_mode: 'seasonal',
           progress_data: { level: 44 },
-          season_number: 1,
+          season_number: ACTIVE_SEASON_NUMBER,
           updated_at: new Date().toISOString(),
         },
       });
@@ -1483,7 +1483,7 @@ describe('seasonal progress realtime synchronization', () => {
             legacy: { complete: false, failed: false },
           },
         },
-        season_number: 1,
+        season_number: ACTIVE_SEASON_NUMBER,
         updated_at: new Date().toISOString(),
       },
     });
@@ -1512,7 +1512,7 @@ describe('seasonal progress realtime synchronization', () => {
       new: {
         game_mode: 'seasonal',
         progress_data: { level: 12, taskCompletions: { task: remoteTask } },
-        season_number: 1,
+        season_number: ACTIVE_SEASON_NUMBER,
         updated_at: new Date().toISOString(),
       },
     });
@@ -1530,7 +1530,7 @@ describe('seasonal progress realtime synchronization', () => {
       new: {
         game_mode: 'seasonal',
         progress_data: { level: 44 },
-        season_number: 2,
+        season_number: ACTIVE_SEASON_NUMBER - 1,
         updated_at: new Date().toISOString(),
       },
     });
@@ -1544,7 +1544,7 @@ describe('seasonal progress realtime synchronization', () => {
       new: {
         game_mode: 'seasonal',
         progress_data: { displayName: 'newer', level: 30, skillOffsets: { Endurance: 300 } },
-        season_number: 1,
+        season_number: ACTIVE_SEASON_NUMBER,
         updated_at: '2026-08-04T12:00:00.000Z',
       },
     });
@@ -1552,7 +1552,7 @@ describe('seasonal progress realtime synchronization', () => {
       new: {
         game_mode: 'seasonal',
         progress_data: { displayName: 'older', level: 20, skillOffsets: { Endurance: 200 } },
-        season_number: 1,
+        season_number: ACTIVE_SEASON_NUMBER,
         updated_at: '2026-08-04T11:00:00.000Z',
       },
     });
@@ -1572,7 +1572,7 @@ describe('seasonal progress realtime synchronization', () => {
         new: {
           game_mode: 'seasonal',
           progress_data: { level: 22 },
-          season_number: 1,
+          season_number: ACTIVE_SEASON_NUMBER,
           updated_at: '2026-08-04T12:00:01.000Z',
         },
       });

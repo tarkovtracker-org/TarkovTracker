@@ -2,16 +2,14 @@ import { mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { ref } from 'vue';
 import DrawerGameSettings from '@/features/drawer/DrawerGameSettings.vue';
-import { ACTIVE_SEASON, GAME_MODES, type GameMode } from '@/utils/constants';
-const season = vi.hoisted(() => ({ endsAt: undefined as string | null | undefined }));
+import { ACTIVE_SEASON_NUMBER, GAME_MODES, type GameMode } from '@/utils/constants';
+const season = vi.hoisted(() => ({ endsAt: null as string | null }));
 vi.mock('@/utils/constants', async (importOriginal) => {
   const constants = await importOriginal<typeof import('@/utils/constants')>();
   return {
     ...constants,
     get ACTIVE_SEASON() {
-      return season.endsAt === undefined
-        ? constants.ACTIVE_SEASON
-        : { ...constants.ACTIVE_SEASON, endsAt: season.endsAt };
+      return { ...constants.ACTIVE_SEASON, endsAt: season.endsAt };
     },
   };
 });
@@ -67,14 +65,15 @@ describe('DrawerGameSettings', () => {
   afterEach(() => {
     vi.useRealTimers();
   });
-  it('offers only permanent tracking modes and switches to PvE', async () => {
+  it('offers every tracked mode and switches to PvE', async () => {
     const wrapper = mount(DrawerGameSettings);
     const group = wrapper.get('[role="group"][aria-label="Select game mode"]');
     const buttons = group.findAll('button');
-    expect(buttons.map((button) => button.text())).toEqual(['PvP', 'PvE']);
+    expect(buttons.map((button) => button.text())).toEqual(['PvP', 'PvE', 'Seasonal']);
     expect(buttons.map((button) => button.get('img').attributes('src'))).toEqual([
       '/img/game-modes/pvp.png',
       '/img/game-modes/pve.png',
+      '/img/game-modes/seasonal.png',
     ]);
     expect(group.get('[aria-pressed="true"]').text()).toBe('PvP');
     expect(buttons[1]!.attributes('aria-pressed')).toBe('false');
@@ -115,24 +114,24 @@ describe('DrawerGameSettings', () => {
     wrapper.unmount();
   });
   it('shows the active-season countdown and exact end timestamp', () => {
+    season.endsAt = '2026-12-07T12:00:00.000Z';
+    onTestFinished(() => {
+      season.endsAt = null;
+    });
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-12-07T09:00:00.000Z'));
     currentGameMode.value = GAME_MODES.SEASONAL;
     const wrapper = mount(DrawerGameSettings);
     const countdown = wrapper.get('time');
-    expect(countdown.text()).toBe('Season 1 ends in 0d 3h 0m');
-    expect(countdown.attributes('datetime')).toBe(ACTIVE_SEASON.endsAt);
+    expect(countdown.text()).toBe(`Season ${ACTIVE_SEASON_NUMBER} ends in 0d 3h 0m`);
+    expect(countdown.attributes('datetime')).toBe('2026-12-07T12:00:00.000Z');
     wrapper.unmount();
   });
   it('hides the countdown when the season has no announced end', () => {
-    season.endsAt = null;
-    onTestFinished(() => {
-      season.endsAt = undefined;
-    });
     currentGameMode.value = GAME_MODES.SEASONAL;
     const wrapper = mount(DrawerGameSettings);
     expect(wrapper.find('time').exists()).toBe(false);
-    expect(wrapper.text()).not.toMatch(/NaN|Invalid|Season 1/);
+    expect(wrapper.text()).not.toMatch(/NaN|Invalid|Season \d/);
     wrapper.unmount();
   });
   it('runs the countdown timer only while Seasonal mode is active', async () => {
