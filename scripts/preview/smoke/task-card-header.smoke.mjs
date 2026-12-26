@@ -43,7 +43,8 @@ test('task card titles and controls stay fully visible and fit at 640/768/1024px
   page,
 }) => {
   await page.setViewportSize({ width: 640, height: 900 });
-  await page.goto(`${origin}/tasks`);
+  // A fresh profile may have only one available task. Exercise the full list for layout coverage.
+  await page.goto(`${origin}/tasks?status=all`);
   const headers = page.getByTestId('task-card-header');
   await expect(headers.first()).toBeVisible();
   await expect.poll(() => headers.count()).toBeGreaterThanOrEqual(4);
