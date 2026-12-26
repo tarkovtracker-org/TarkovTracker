@@ -38,7 +38,7 @@
   const { t } = useI18n({ useScope: 'global' });
   const route = useRoute();
   const badgeClass =
-    'inline-flex max-w-40 shrink-0 items-center gap-1 text-[11px] leading-none transition-colors';
+    'inline-flex max-w-40 shrink-0 items-center gap-1 leading-none transition-colors';
   const mapName = computed(() => props.task.map?.name);
   /** Off the Maps view, a quest's map badge opens that map with the quest focused. */
   const mapLink = computed(() => {

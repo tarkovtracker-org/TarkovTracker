@@ -1,7 +1,5 @@
 <template>
-  <div
-    class="flex scrollbar-none flex-wrap items-center gap-1.5 sm:flex-nowrap sm:justify-end sm:overflow-x-auto"
-  >
+  <div class="flex min-w-0 flex-wrap items-center gap-1.5 sm:justify-end">
     <TaskCardLocationBadge :task="task" :location-tooltip="locationTooltip" />
     <UBadge
       v-if="showProgressBadge"
@@ -9,7 +7,7 @@
       size="xs"
       color="neutral"
       variant="soft"
-      class="inline-flex shrink-0 cursor-help items-center gap-1 text-[11px] leading-none"
+      class="inline-flex shrink-0 cursor-help items-center gap-1 leading-none"
     >
       <UIcon name="i-mdi-check-circle-outline" aria-hidden="true" class="h-3 w-3 shrink-0" />
       <span class="truncate leading-none">
@@ -21,7 +19,7 @@
         }}
       </span>
     </UBadge>
-    <UBadge v-if="isFailed" size="xs" color="error" variant="soft" class="shrink-0 text-[11px]">
+    <UBadge v-if="isFailed" size="xs" color="error" variant="soft" class="shrink-0">
       {{ t('common.failed', 'Failed') }}
     </UBadge>
     <AppTooltip
@@ -33,7 +31,7 @@
         )
       "
     >
-      <UBadge size="xs" color="neutral" variant="soft" class="shrink-0 cursor-help text-[11px]">
+      <UBadge size="xs" color="neutral" variant="soft" class="shrink-0 cursor-help">
         {{ t('common.blocked', 'Blocked') }}
       </UBadge>
     </AppTooltip>
@@ -62,7 +60,7 @@
         )
       "
     >
-      <UBadge size="xs" color="primary" variant="soft" class="shrink-0 cursor-help text-[11px]">
+      <UBadge size="xs" color="primary" variant="soft" class="shrink-0 cursor-help">
         {{ exclusiveEditionBadge }}
       </UBadge>
     </AppTooltip>
