@@ -725,13 +725,14 @@ async function evaluateQueue({ github, context, state, workspace }) {
   state.candidate.queueBaseSha = revision.baseSha;
   state.candidate.queueTreeSha = revision.treeSha;
   await queueProof(() => requireQueueCi(github, context, state.run));
-  // Lookup outages propagate like other queue API outages; only absent proof falls through.
-  const reuse = await findQueueReuse({ github, context, candidate: state.candidate });
-  if (reuse.reused) return queueReuseDecision(github, context, state, reuse);
   const previewRequired = await queueProof(() =>
     queueRequiresPreview(github, context, state.candidate, revision)
   );
+  // Decided before reuse: a change that needs no preview has no deployment to reuse.
   if (!previewRequired) return queueDocumentationDecision(github, context, state);
+  // Lookup outages propagate like other queue API outages; only absent proof falls through.
+  const reuse = await findQueueReuse({ github, context, candidate: state.candidate });
+  if (reuse.reused) return queueReuseDecision(github, context, state, reuse);
   await requireQueueBuild(github, context, state.run, reuse);
   state.previewAuthorization = 'queue';
   return deployDecision({ github, context, state, workspace });

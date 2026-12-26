@@ -1,8 +1,7 @@
 #!/usr/bin/env node
-import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { pathToFileURL } from 'node:url';
 import { stripVTControlCharacters } from 'node:util';
+import { runNuxtDev } from './nuxt-dev.mjs';
 // Consola prints ` WARN ` badges in a terminal and `[warn]` in CI.
 const WARNING = /^\s*(?:WARN\s|\[warn\])/;
 export function findWarnings(output) {
@@ -11,15 +10,6 @@ export function findWarnings(output) {
     .filter((line) => WARNING.test(line))
     .map((line) => line.trim());
 }
-function prepare() {
-  const manifest = new URL(import.meta.resolve('nuxt/package.json'));
-  const { bin } = JSON.parse(readFileSync(manifest, 'utf8'));
-  return spawnSync(process.execPath, [fileURLToPath(new URL(bin.nuxt, manifest)), 'prepare'], {
-    encoding: 'utf8',
-    // Development mode also generates the ESLint config that `pnpm run lint` needs.
-    env: { ...process.env, NODE_ENV: 'development' },
-  });
-}
 function reportWarnings(output) {
   const warnings = findWarnings(output);
   if (!warnings.length) return 0;
@@ -27,7 +17,8 @@ function reportWarnings(output) {
   return 1;
 }
 function main() {
-  const { error, status, stdout, stderr } = prepare();
+  // Development mode also generates the ESLint config that `pnpm run lint` needs.
+  const { error, status, stdout, stderr } = runNuxtDev(['prepare'], { encoding: 'utf8' });
   if (error) throw error;
   process.stdout.write(stdout);
   process.stderr.write(stderr);

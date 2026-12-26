@@ -82,7 +82,7 @@ CodeQL) is selected on every CI run. See the [workflow inventory](../../.github/
 
 - Pushes and dispatches retain full validation. Pull requests receive path-based selection;
   merge-group candidates reduce only for inert documentation, a verified formatter lock, or a
-  tree identical to a fully validated and previewed PR revision, which main's
+  tree identical to a fully validated PR revision, which main's
   `scripts/preview/queue-reuse.mjs` proves before the candidate classifier runs.
 - Queue integration support, live queue state and rollback are specified in
   [merge queue rollout](../merge-queue-rollout.md#current-state). The production queue is active
@@ -90,14 +90,20 @@ CodeQL) is selected on every CI run. See the [workflow inventory](../../.github/
 - Reduced selection never applies to `app/locales/en.json`; only non-English translations qualify.
 - Nested `AGENTS.md`/`CLAUDE.md` instruction files count as documentation, except under `public/`,
   where they would ship as site assets. `format:check` covers them at every depth.
-- Ordinary PRs skip only `Supabase DB` when every path in a complete, nonempty Git diff is an
-  approved Vue or CSS file under `app/assets/`, `app/components/`, `app/features/`,
-  `app/layouts/`, `app/pages/`, or `app/shell/`. Mixed frontend and other changes select the DB
-  job. Empty, unreadable, or malformed diffs select full validation, workflow linting, and a
+- Full-profile PRs skip only `Supabase DB`, and only when every path in a complete, nonempty Git
+  diff is on the `databaseFreePrefixes`/`databaseFreeRootFiles` allowlist in
+  `scripts/ci/validation-plan.mjs` or is documentation. Dependencies, `.github/`, `supabase/`,
+  `scripts/checks/`, `scripts/ci/`, `scripts/setup/` and unknown paths keep the job. When a
+  database check starts reading an allowlisted location, remove that location in the same change.
+  Empty, unreadable, or malformed diffs select full validation, workflow linting, and a
   preview. Before accepting a PR database skip, CI Result independently recomputes the plan
   from the event's exact base and head Git commits.
-- Queue reuse requires a successful source PR `Supabase DB` job. A queued frontend change whose PR
-  skipped it runs full validation.
+- Queue reuse accepts a source PR's skipped `Supabase DB` job only when main's classifier, reading
+  the queue commit's own change, also finds that it cannot affect the database. Full queue runs
+  that reuse nothing, and main pushes without full queue evidence, still run the job.
+- `Coverage thresholds` is required on main pushes and dispatches. On pull request and queue runs the
+  aggregate accepts a skipped coverage job, but one that runs must pass. Queue and main reuse
+  never depend on it.
 - Missing classifier output or selected jobs that fail, cancel, or unexpectedly skip fail CI Result.
 - Only deliberately unselected jobs may report skipped; systems drift and security always run.
   Scanner errors, cancellation, or a missing security result fail `CI Result`; the
