@@ -1113,6 +1113,10 @@
   const pinnedListTaskIdSet = computed(
     () => new Set(getPinnedTaskIds.value.filter((id) => id !== focusTaskId.value))
   );
+  const pinnedListedTaskCount = computed(() => {
+    if (!pinnedListTaskIdSet.value.size) return 0;
+    return listedTasks.value.filter((task) => pinnedListTaskIdSet.value.has(task.id)).length;
+  });
   const pinnedTasksInSlice = computed(() => {
     if (!pinnedListTaskIdSet.value.size) return [];
     return visibleTasksSlice.value.filter((task) => pinnedListTaskIdSet.value.has(task.id));
@@ -1130,21 +1134,25 @@
       (task) => task.id !== focusTaskId.value && !pinnedListTaskIdSet.value.has(task.id)
     )
   );
+  const fixedPrefixTotal = computed(
+    () => focusedTaskInSlice.value.length + pinnedListedTaskCount.value
+  );
+  const hasMorePinnedTasks = computed(
+    () => pinnedTasksInSlice.value.length < pinnedListedTaskCount.value
+  );
   const traderExpandedBudget = computed(() =>
-    Math.max(
-      visibleTaskCount.value - focusedTaskInSlice.value.length - pinnedTasksInSlice.value.length,
-      0
-    )
+    Math.max(visibleTaskCount.value - fixedPrefixTotal.value, 0)
   );
-  const traderTaskSectionSlice = computed(() =>
-    shouldGroupTraderTasks.value
-      ? sliceTraderTaskSections(
-          unpinnedListedTasks.value,
-          collapsedTraderSections.value,
-          traderExpandedBudget.value
-        )
-      : null
-  );
+  // Pinned tasks load first: sections wait so their headers never sit above an unloaded pin.
+  const traderTaskSectionSlice = computed(() => {
+    if (!shouldGroupTraderTasks.value) return null;
+    if (hasMorePinnedTasks.value) return { groups: [], hasMore: true };
+    return sliceTraderTaskSections(
+      unpinnedListedTasks.value,
+      collapsedTraderSections.value,
+      traderExpandedBudget.value
+    );
+  });
   const shouldGroupGlobalTasks = computed(() => {
     return showMapDisplay.value && !getHideGlobalTasks.value;
   });
@@ -1177,14 +1185,13 @@
   const toggleTraderSection = (section: TraderLoyaltySection) => {
     const collapsed = toggleCollapsedTraderSection(section);
     if (!collapsed && shouldGroupTraderTasks.value) {
-      const fixedPrefix = focusedTaskInSlice.value.length + pinnedTasksInSlice.value.length;
       const required = expandedBudgetForTraderSection(
         unpinnedListedTasks.value,
         collapsedTraderSections.value,
         section,
         BATCH_SIZE
       );
-      visibleTaskCount.value = Math.max(visibleTaskCount.value, fixedPrefix + required);
+      visibleTaskCount.value = Math.max(visibleTaskCount.value, fixedPrefixTotal.value + required);
     }
     void nextTick(() => {
       void checkAndLoadMore();
