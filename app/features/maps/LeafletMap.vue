@@ -1854,7 +1854,7 @@
       'aria-label',
       `${element.getAttribute('aria-label')}, ${indicator.getAttribute('aria-label')}`
     );
-    element.appendChild(indicator);
+    element.querySelector('.map-pin-artwork')!.appendChild(indicator);
     return true;
   }
   /** Badge and fade a pin on another floor. */
@@ -1871,9 +1871,8 @@
     layer.bindTooltip(indicator, {
       permanent: true,
       direction: 'left',
-      // Leaflet anchors the badge at the dot's centre, 6 px left of it for a left tooltip; this
-      // puts its right edge 2 px clear of the chip's edge.
-      offset: [4 - OBJECTIVE_DOT_RADIUS, 0],
+      // Leaflet adds 6 px on the left. Overlap the chip's upper-left rim.
+      offset: [1, 3 - OBJECTIVE_DOT_RADIUS],
       className: 'map-elevation-tooltip border-0! bg-transparent! p-0! shadow-none! before:hidden',
       opacity: 1,
     });

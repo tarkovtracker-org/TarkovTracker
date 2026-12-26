@@ -541,7 +541,11 @@ for those variants. Each variant keeps its own boss rates, locations and extract
 `mapElevation.ts` classifies points and vertical volumes using half-open height intervals and
 scoped spatial exceptions before the base layer. A volume spanning several levels uses the
 nearest supported level toward the selected floor; a selected floor within that span needs no
-arrow. Task-zone positions and vertical bounds survive mark construction and participate in
+arrow. Before grouping task zones, the map treats a small overlap with one adjacent level
+as part of the center floor when that floor covers at least 70% of the trigger height and
+the overlap is at most one meter. This keeps Factory tunnel objectives below Ground Floor.
+Unknown and ambiguous ranges keep their original coverage. Pin arrows and requirement
+icons scale with the pin and sit on its left and right shoulders. Task-zone positions and vertical bounds survive mark construction and participate in
 mark hashes. Legacy two-dimensional GPS has unknown height, never a fabricated zero.
 Extract/transit pins and task markers update floor badges on floor changes: a solid up/down arrow,
 plus the level count when it is more than one, with translated accessible descriptions. Markers

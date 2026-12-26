@@ -798,6 +798,7 @@ describe('LeafletMap controls', () => {
     await nextTick();
     const pin = divIcon.mock.calls.at(-1)![0].html as HTMLElement;
     const strip = pin.querySelector<HTMLElement>('.map-pin-side > .map-extract-requirements');
+    expect(strip?.closest('.map-pin-artwork')).not.toBeNull();
     expect(strip?.dataset.tags).toBe('money conditional');
     // The name sits under the tip, apart from the icons beside the head.
     expect(pin.querySelector('.map-pin-side .map-pin-label')).toBeNull();
@@ -979,12 +980,13 @@ describe('LeafletMap controls', () => {
     expect(pins()).toHaveLength(2);
     for (const pin of pins()) {
       const badge = pin.querySelector<HTMLElement>('.map-elevation');
+      expect(badge?.closest('.map-pin-artwork')).not.toBeNull();
       expect(badge?.dataset.direction).toBe('down');
       expect(badge?.textContent).toBe('2');
       expect(pin.getAttribute('aria-label')).toMatch(/Go down 2 levels/);
       // Off-floor pins fade their head; the floor badge itself is not faded.
       expect(pin.classList).toContain('map-pin--off-floor');
-      expect(pin.querySelector('.map-pin-head')?.classList).toContain('opacity-55');
+      expect(pin.querySelector('.map-pin-face')?.classList).toContain('opacity-55');
       expect(badge?.className).not.toContain('opacity-55');
     }
     divIcon.mockClear();

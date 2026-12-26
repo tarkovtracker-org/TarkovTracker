@@ -77,7 +77,7 @@ const PIN_HEAD_CLASS =
   'map-pin-head absolute -top-9 -left-3.75 h-9 w-7.5 origin-bottom drop-shadow-[0_3px_3px_rgba(0,0,0,0.6)] transition-transform duration-150 group-hover/pin:scale-115 group-[.is-open]/pin:scale-115';
 const PIN_BODY_CLASS = `map-pin-body absolute top-0 left-0 size-7.5 border-2 ${MAP_PIN_BODY_SKIN_CLASS}`;
 const PIN_GLYPH_CLASS = `absolute top-1.5 left-1.5 size-4.5 ${MAP_PIN_GLYPH_SKIN_CLASS}`;
-const PIN_SIDE_CLASS = 'map-pin-side absolute -top-8 left-4.5 flex h-6 items-center gap-1';
+const PIN_SIDE_CLASS = 'map-pin-side absolute -top-1.5 left-5.5 flex items-center';
 const PIN_LABEL_CLASS =
   'map-pin-label absolute top-1.5 left-0 hidden -translate-x-1/2 rounded-full border-2 border-(--pin-color) bg-surface-900 px-2 py-1 text-xs leading-none font-semibold whitespace-nowrap text-surface-100 shadow-md group-hover/pin:block group-[.is-open]/pin:block';
 /** Shows the label while the map shows all names. */
@@ -126,13 +126,16 @@ export function createMapPinElement(
   // Scale only the artwork around its tip. The outer head remains a 30 × 36 px hit target.
   const artwork = document.createElement('span');
   artwork.className =
-    'absolute inset-0 origin-bottom transition-transform duration-150 motion-reduce:transition-none';
+    'map-pin-artwork absolute inset-0 origin-bottom transition-transform duration-150 motion-reduce:transition-none';
   const scale = kind === 'lock' ? 'var(--map-lock-scale, 0.65)' : 'var(--map-pin-scale, 0.8)';
   artwork.style.scale = scale;
   shadow.style.scale = scale;
   const glyph = createMapIconSvg(MAP_MARKER_GLYPH_PATHS[kind], PIN_GLYPH_CLASS);
   if (kind === 'lock') glyph.classList.add('scale-115');
-  artwork.append(body, glyph);
+  const face = document.createElement('span');
+  face.className = 'map-pin-face absolute inset-0';
+  face.append(body, glyph);
+  artwork.append(face);
   head.append(artwork);
   const side = document.createElement('span');
   side.className = PIN_SIDE_CLASS;
@@ -145,7 +148,8 @@ export function createMapPinElement(
     .filter(Boolean)
     .join(' ');
   text.textContent = label;
-  pin.append(shadow, head, side, text);
+  artwork.append(side);
+  pin.append(shadow, head, text);
   return pin;
 }
 /** Fade a pin's body, shadow and requirement icons; added indicators such as the floor arrow
@@ -154,6 +158,6 @@ export function dimOffFloorPin(pin: HTMLElement): void {
   pin.classList.add('map-pin--off-floor');
   pin.querySelector('.map-pin-label')?.classList.remove(ALL_NAMES_LABEL_CLASS);
   pin
-    .querySelectorAll('.map-pin-head, .map-pin-shadow, .map-extract-requirements')
+    .querySelectorAll('.map-pin-face, .map-pin-shadow, .map-extract-requirements')
     .forEach((part) => part.classList.add(...OFF_FLOOR_CLASSES));
 }

@@ -1,5 +1,9 @@
 import clipping, { type Polygon, type Ring } from 'polygon-clipping';
-import { zoneFloorKey, type MapElevation } from '@/features/maps/utils/mapElevation';
+import {
+  objectiveElevation,
+  zoneFloorKey,
+  type MapElevation,
+} from '@/features/maps/utils/mapElevation';
 import { outlineToLatLngArray } from '@/utils/mapCoordinates';
 import type { MapZone } from '@/features/maps/utils/marksHash';
 import type { TarkovMap } from '@/types/tarkov';
@@ -48,7 +52,11 @@ function mergeAreas<T extends MapElevation>(map: TarkovMap, areas: Area<T>[]): A
 export function objectiveAreas(map: TarkovMap, zones: MapZone[]): Area[] {
   const areas = zones
     .filter((zone) => zone.map.id === map.id && zone.outline.length >= 3)
-    .map((zone) => ({ outline: zone.outline, holes: [], elevation: zone }));
+    .map((zone) => ({
+      outline: zone.outline,
+      holes: [],
+      elevation: objectiveElevation(map, zone),
+    }));
   return mergeAreas(map, areas);
 }
 export function hazardAreas(map: TarkovMap, hazards: TacticalHazard[]): HazardArea[] {

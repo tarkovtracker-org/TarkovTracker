@@ -72,15 +72,18 @@ function heightSamples(marker: MapElevation, config: FloorConfig): number[] {
 function intervalSamples(bottom: number, top: number, config: FloorConfig): number[] {
   if (bottom > top) return [];
   if (bottom === top) return [bottom];
-  const edges = [
+  const edges = heightEdges(bottom, top, config);
+  return edges.slice(1).flatMap((edge, i) => (edge > edges[i]! ? [(edge + edges[i]!) / 2] : []));
+}
+function heightEdges(bottom: number, top: number, config: FloorConfig): number[] {
+  return [
     bottom,
     top,
     ...config.layers.flatMap((layer) => layer.extents.flatMap((extent) => extent.height)),
     ...config.height,
   ]
-    .filter((y) => y >= bottom! && y <= top!)
+    .filter((y) => y >= bottom && y <= top)
     .sort((a, b) => a - b);
-  return edges.slice(1).flatMap((edge, i) => (edge > edges[i]! ? [(edge + edges[i]!) / 2] : []));
 }
 function floorIndices(config: FloorConfig, marker: MapElevation): number[] {
   const samples = heightSamples(marker, config);
@@ -88,6 +91,41 @@ function floorIndices(config: FloorConfig, marker: MapElevation): number[] {
   const floors = samples.map((y) => floorsAtHeight(config, marker.position!, y));
   if (floors.some((names) => !names.length)) return [-1];
   return floors.flat().map((floor) => config.order.indexOf(floor));
+}
+/** Only task trigger volumes get a spill allowance. Keep uncertain or multi-level ranges intact. */
+export function objectiveElevation(map: TarkovMap, zone: MapElevation): MapElevation {
+  const { position, bottom, top } = zone;
+  if (!position || bottom === undefined || top === undefined) return zone;
+  const y = position.y;
+  if (y === undefined || !(bottom < y && y < top)) return zone;
+  const config = getConfig(map);
+  if (!config) return zone;
+  const center = getPositionFloor(map, { ...position, y });
+  if (!center) return zone;
+  const spill = adjacentSpill(config, position, bottom, top, center);
+  return spill <= Math.min(1, (top - bottom) * 0.3) ? { position } : zone;
+}
+function adjacentSpill(
+  config: FloorConfig,
+  position: NonNullable<MapElevation['position']>,
+  bottom: number,
+  top: number,
+  center: string
+): number {
+  const edges = heightEdges(bottom, top, config);
+  const levels = new Set<number>();
+  let spill = 0;
+  for (let i = 1; i < edges.length; i++) {
+    const low = edges[i - 1]!;
+    const high = edges[i]!;
+    if (low === high) continue;
+    const floors = floorsAtHeight(config, position, (low + high) / 2);
+    if (floors.length !== 1) return Infinity;
+    const floor = floors[0]!;
+    levels.add(config.order.indexOf(floor));
+    if (floor !== center) spill += high - low;
+  }
+  return Math.max(...levels) - Math.min(...levels) === 1 ? spill : Infinity;
 }
 /** Match every floor covered by the height range, including zones that span levels. */
 export function zoneFloorKey(map: TarkovMap, marker: MapElevation): string {
@@ -113,7 +151,8 @@ export function getMapFloorDelta(
   return floorDistance(config.order.indexOf(selectedFloor), floorIndices(config, marker));
 }
 /** Floor badge position on a pin: on the head's upper-left shoulder, growing away from the head. */
-const PIN_BADGE_POSITION_CLASS = 'absolute -top-11 right-2';
+const PIN_BADGE_POSITION_CLASS =
+  'absolute -top-1.5 right-5.5 origin-bottom-right group-[.map-pin--lock]/pin:scale-115';
 /** One level is clear from the arrow alone; more levels add the count beside it. */
 function levelCount(delta: number): HTMLElement[] {
   if (Math.abs(delta) < 2) return [];
