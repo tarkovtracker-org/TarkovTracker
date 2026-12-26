@@ -37,6 +37,7 @@
     "parse5": "8.1.1",
     "pinia": "^4.0.2",
     "pinia-plugin-persistedstate": "^4.7.1",
+    "polygon-clipping": "0.15.7",
     "stripe": "^22.3.1",
     "vue": "^3.5.44",
     "vue-i18n": "catalog:",

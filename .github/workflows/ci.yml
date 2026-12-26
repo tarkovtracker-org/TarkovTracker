@@ -280,9 +280,11 @@ jobs:
           flags: unittests-shard-${{ matrix.shard }}
           fail_ci_if_error: false
   # Shards skip thresholds; merging their blob reports applies the vitest.config.ts thresholds.
+  # Merging the shards takes about a minute after the slowest one, so it gates main (and therefore
+  # releases) instead of every pull request and queue entry.
   coverage:
     needs: [changes, test]
-    if: needs.changes.outputs.full == 'true'
+    if: needs.changes.outputs.full == 'true' && github.event_name != 'pull_request' && github.event_name != 'merge_group'
     name: Coverage thresholds
     runs-on: ubuntu-24.04
     timeout-minutes: 10

@@ -4107,6 +4107,167 @@ describe('useTarkov sync integration', () => {
     await Promise.resolve();
     expect(useSupabaseSyncMock).toHaveBeenCalledTimes(1);
   });
+  /** Runs the real sync controller and persistence, with `edit` landing inside the cloud read. */
+  const editDuringCloudLoad = async (
+    row: Awaited<ReturnType<typeof single>>,
+    edit: (state: ReturnType<typeof useTarkovStore>['$state']) => void
+  ) => {
+    const actual = await vi.importActual<typeof import('@/composables/supabase/useSupabaseSync')>(
+      '@/composables/supabase/useSupabaseSync'
+    );
+    useSupabaseSyncMock.mockImplementationOnce(actual.useSupabaseSync as never);
+    const pinia = createPinia().use(piniaPluginPersistedstate);
+    createApp({}).use(pinia);
+    setActivePinia(pinia);
+    const read = Promise.withResolvers<undefined>();
+    single.mockImplementation(async () => {
+      await read.promise;
+      return row;
+    });
+    const startup = initializeTarkovSync();
+    await vi.waitFor(() => expect(single).toHaveBeenCalled());
+    const store = useTarkovStore();
+    store.$patch(edit);
+    await nextTick();
+    // A confirmed browser copy is the case startup used to mistake for acknowledged progress.
+    await flushActiveProgressWrites();
+    read.resolve(undefined);
+    await startup;
+    return store;
+  };
+  const uploadedPvpLevels = () =>
+    rpc.mock.calls.map(
+      ([, args]) => (args as { p_modes?: { pvp?: { level?: number } } })?.p_modes?.pvp?.level
+    );
+  it('uploads an edit a new account makes while the cloud load is pending', async () => {
+    const store = await editDuringCloudLoad(
+      { data: null, error: { code: 'PGRST116', message: 'No rows found' } },
+      (state) => {
+        state.pvp.level = 12;
+      }
+    );
+    expect(store.pvp.level).toBe(12);
+    await vi.waitFor(() => expect(uploadedPvpLevels()).toContain(12), { timeout: 7000 });
+  }, 15_000);
+  it('keeps and uploads an edit an existing account makes while the cloud load is pending', async () => {
+    const store = await editDuringCloudLoad(
+      { data: createRemoteRow({ pvp_data: progressWithLevel(5) }), error: null },
+      (state) => {
+        state.pvp.level = 12;
+      }
+    );
+    expect(store.pvp.level).toBe(12);
+    await vi.waitFor(() => expect(uploadedPvpLevels()).toContain(12), { timeout: 7000 });
+  }, 15_000);
+  it('replays only the edited fields onto progress the cloud load returns', async () => {
+    const manual = (id: string) => ({
+      id,
+      timestamp: 1000,
+      type: 'task' as const,
+      action: 'complete' as const,
+      title: id,
+    });
+    const cloud = {
+      ...progressWithTaskState('cloud-task', true),
+      level: 5,
+      progressEpoch: 2,
+      manualActivityHistory: [manual('cloud-entry')],
+    };
+    const store = await editDuringCloudLoad(
+      { data: createRemoteRow({ pvp_data: cloud }), error: null },
+      (state) => {
+        state.pvp.level = 12;
+        state.pvp.manualActivityHistory = [manual('edit-entry')];
+      }
+    );
+    expect(store.pvp).toMatchObject({ level: 12, progressEpoch: 2 });
+    expect(store.pvp.taskCompletions['cloud-task']?.complete).toBe(true);
+    expect(store.pvp.manualActivityHistory?.map(({ id }) => id).sort()).toEqual([
+      'cloud-entry',
+      'edit-entry',
+    ]);
+  });
+  it('keeps a pending edit when owned local progress merges with the cloud', async () => {
+    seedOwnedEnvelope('user-1', { pvp: progressWithTaskState('local-task', true) });
+    const store = await editDuringCloudLoad(
+      { data: createRemoteRow({ pvp_data: progressWithLevel(5) }), error: null },
+      (state) => {
+        state.pvp.level = 12;
+      }
+    );
+    expect(store.pvp.level).toBe(12);
+    await vi.waitFor(() => expect(uploadedPvpLevels()).toContain(12), { timeout: 7000 });
+  }, 15_000);
+  it('uploads an edit made while the startup repair upload is pending', async () => {
+    const actual = await vi.importActual<typeof import('@/composables/supabase/useSupabaseSync')>(
+      '@/composables/supabase/useSupabaseSync'
+    );
+    useSupabaseSyncMock.mockImplementationOnce(actual.useSupabaseSync as never);
+    const deprecated = { ...progressWithLevel(5), tarkovDevProfile: { aid: 1 } };
+    single.mockResolvedValue({ data: createRemoteRow({ pvp_data: deprecated }), error: null });
+    const repair = Promise.withResolvers<{ error: null }>();
+    rpc.mockImplementationOnce(() => repair.promise);
+    const startup = initializeTarkovSync();
+    await vi.waitFor(() => expect(rpc).toHaveBeenCalledOnce());
+    const store = useTarkovStore();
+    store.$patch((state) => {
+      state.pvp.level = 12;
+    });
+    repair.resolve({ error: null });
+    await startup;
+    expect(store.pvp.level).toBe(12);
+    await vi.waitFor(() => expect(uploadedPvpLevels()).toEqual([5, 12]), { timeout: 7000 });
+  }, 15_000);
+  it('replaces a stale cloud failure with a completion made during the cloud load', async () => {
+    seedOwnedEnvelope('user-1', { pvp: progressWithTaskState('edited-task', false) });
+    const cloud = progressWithTaskState('edited-task', false);
+    cloud.taskCompletions['edited-task'] = { complete: false, failed: true, timestamp: 2000 };
+    cloud.taskCompletions['cloud-task'] = { complete: true, failed: true, timestamp: 2000 };
+    const store = await editDuringCloudLoad(
+      { data: createRemoteRow({ pvp_data: cloud }), error: null },
+      (state) => {
+        state.pvp.taskCompletions['edited-task'] = {
+          complete: true,
+          failed: false,
+          timestamp: Date.now(),
+        };
+      }
+    );
+    expect(store.pvp.taskCompletions['edited-task']).toMatchObject({
+      complete: true,
+      failed: false,
+    });
+    expect(store.pvp.taskCompletions['cloud-task']).toMatchObject({ complete: true, failed: true });
+  });
+  it('starts sync from the uploaded state when a startup repair already saved the edit', async () => {
+    // The trader checkpoint starts the controller at once; the old profile field forces the repair.
+    const deprecated = {
+      ...progressWithLevel(5),
+      traders: { prapor: { level: 1, reputation: 0 } },
+      tarkovDevProfile: { aid: 1 },
+    };
+    // Without browser saves, nothing replaces the store while the repair upload runs.
+    setActiveProgressWritesBlocked(true);
+    await editDuringCloudLoad(
+      { data: createRemoteRow({ pvp_data: deprecated }), error: null },
+      (state) => {
+        state.pvp.level = 12;
+      }
+    );
+    expect(uploadedPvpLevels()[0]).toBe(12);
+    const options = useSupabaseSyncMock.mock.calls.at(-1)?.[0] as {
+      initialAcknowledgedState?: UserState;
+    };
+    expect(options.initialAcknowledgedState?.pvp.level).toBe(12);
+  });
+  it('does not upload when nothing was edited during the cloud load', async () => {
+    const store = await editDuringCloudLoad(
+      { data: createRemoteRow({ pvp_data: progressWithLevel(5) }), error: null },
+      () => {}
+    );
+    expect(store.pvp.level).toBe(5);
+    expect(uploadedPvpLevels()).toEqual([]);
+  });
   it('persists manual-only progress that starts a deferred subscription', async () => {
     single.mockResolvedValue({ data: null, error: { code: 'PGRST116', message: 'No rows found' } });
     await initializeTarkovSync();

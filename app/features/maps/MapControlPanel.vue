@@ -87,12 +87,14 @@
       </template>
       <template #view>
         <MapViewSettings
+          v-model:current-floor-only="currentFloorOnly"
           v-model:always-show-names="alwaysShowNames"
           v-model:tooltip-density="tooltipDensity"
           v-model:zone-opacity="zoneOpacity"
           v-model:zoom-speed="zoomSpeed"
           v-model:pan-speed="panSpeed"
           v-model:input-preferences="inputPreferences"
+          :has-multiple-floors="props.hasMultipleFloors"
         />
       </template>
     </UTabs>
@@ -129,6 +131,7 @@
    * and View sets how the map looks and moves; each tab uses one kind of control.
    */
   const props = defineProps<{
+    hasMultipleFloors?: boolean;
     id: string;
     groups: MapLayerGroup[];
     bossSpawns?: MapBossSpawn[];
@@ -152,6 +155,7 @@
     'select-basemap': [satellite: boolean];
   }>();
   const tab = defineModel<MapPanelTab>('tab', { required: true });
+  const currentFloorOnly = defineModel<boolean>('currentFloorOnly', { default: false });
   const alwaysShowNames = defineModel<boolean>('alwaysShowNames', { required: true });
   const tooltipDensity = defineModel<'default' | 'compact'>('tooltipDensity', { required: true });
   const zoneOpacity = defineModel<number>('zoneOpacity', { required: true });
