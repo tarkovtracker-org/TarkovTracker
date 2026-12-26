@@ -13,7 +13,7 @@ import {
   assertCatalogTaskAliases,
   readCatalogTaskIdAliases,
 } from '@/server/utils/overlayTaskIdAliases';
-import { adaptSeasonalPerks, projectSeasonalPerks } from '@/server/utils/seasonalPerks';
+import { adaptSeasonalCatalog, projectSeasonalPerks } from '@/server/utils/seasonalPerks';
 import { VALID_GAME_MODES } from '@/server/utils/tarkov-cache-config';
 import {
   createTarkovJsonBootstrapFetcher,
@@ -94,15 +94,15 @@ async function editionsCatalog(
   gameMode: ValidGameMode,
   options: TarkovJsonOptions
 ): Promise<NeutralCatalogPayload> {
-  const perks =
+  const season =
     gameMode === 'pvp-season'
-      ? adaptSeasonalPerks(await fetchTarkovJsonEndpoint('season', options))
-      : [];
+      ? adaptSeasonalCatalog(await fetchTarkovJsonEndpoint('season', options))
+      : null;
   return {
     data: {
       editions: projectEditions(snapshot.overlay, gameMode),
       storyChapters: projectStoryChapters(snapshot.overlay, gameMode, 'en'),
-      seasonalPerks: projectSeasonalPerks(snapshot.overlay, gameMode, perks),
+      seasonalPerks: projectSeasonalPerks(snapshot.overlay, gameMode, season),
     },
     dataOverlay: snapshot.meta,
   };
