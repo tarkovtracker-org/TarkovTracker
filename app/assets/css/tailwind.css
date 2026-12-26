@@ -685,6 +685,7 @@ summary {
 .page-help-highlight {
   animation: page-help-highlight-pulse 1.6s ease-in-out infinite;
 }
+/* Fade each flake here: a mask on the snow layer makes Firefox re-rasterize the viewport every frame. */
 @keyframes winter-snow {
   0% {
     transform: translate3d(0, -1rem, 0);
@@ -692,7 +693,11 @@ summary {
   45% {
     transform: translate3d(var(--drift), 45vh, 0);
   }
+  75% {
+    opacity: var(--flake-opacity);
+  }
   100% {
+    opacity: 0;
     transform: translate3d(0, 100vh, 0);
   }
 }

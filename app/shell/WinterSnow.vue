@@ -1,7 +1,7 @@
 <template>
   <div
     aria-hidden="true"
-    class="pointer-events-none fixed inset-x-0 top-(--shell-bar-h) bottom-0 z-10 overflow-hidden mask-b-from-75% select-none motion-reduce:hidden print:hidden"
+    class="pointer-events-none fixed inset-x-0 top-(--shell-bar-h) bottom-0 z-10 overflow-hidden select-none motion-reduce:hidden print:hidden"
   >
     <span
       v-for="(flake, index) in flakes"
@@ -24,7 +24,8 @@
       left: `${(i * 61.8) % 100}%`,
       width: `${size}px`,
       height: `${size}px`,
-      opacity: 0.2 + (i % 4) * 0.11,
+      opacity: 'var(--flake-opacity)',
+      '--flake-opacity': 0.2 + (i % 4) * 0.11,
       animationDuration: `${duration}s`,
       animationDelay: `-${duration * ((i * 0.37) % 1)}s`,
       '--drift': `${((i * 31) % 97) - 48}px`,

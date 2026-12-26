@@ -8,6 +8,7 @@ import DefaultLayout from '@/layouts/default.vue';
 import { useAppStore } from '@/stores/useApp';
 const belowMd = ref(false);
 mockNuxtImport('useHead', () => vi.fn());
+mockNuxtImport('useRoute', () => () => ({ path: '/tasks' }));
 // The layout preloads this module on the client even when its rendered banner is stubbed.
 vi.mock('@/components/analytics/AnalyticsConsentBanner.vue', () => ({
   default: { render: () => null },
