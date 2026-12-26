@@ -1,7 +1,7 @@
 # TarkovTracker — Code Review Policy
 
-Repo-specific review policy loaded by the `review-production` skill and by CodeRabbit
-(`.coderabbit.yaml` knowledge base). Its validation commands and risk areas override skill defaults.
+Repo-specific review policy loaded by the `review-production` skill and named in `AGENTS.md`,
+which CodeRabbit reads by default. Its validation commands and risk areas override skill defaults.
 
 ## Table of Contents
 
