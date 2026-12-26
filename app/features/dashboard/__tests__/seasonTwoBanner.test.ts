@@ -1,13 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
-  HOLIDAY_GREETING_END_UTC,
-  HOLIDAY_GREETING_START_UTC,
   SEASON_TWO_ACTIVE_SUNSET_UTC,
   SEASON_TWO_ESTIMATE_LATEST_UTC,
   SEASON_TWO_MAINTENANCE_START_UTC,
   SEASON_TWO_MAINTENANCE_SUNSET_UTC,
   getMaintenanceCountdown,
-  isHolidayGreetingWindow,
   resolveSeasonTwoBanner,
 } from '@/features/dashboard/seasonTwoBanner';
 import { GAME_MODES } from '@/utils/constants';
@@ -15,20 +12,6 @@ const PAUSED_MODES = [GAME_MODES.PVP, GAME_MODES.PVE] as const;
 const OPEN_MODES = [GAME_MODES.PVP, GAME_MODES.PVE, GAME_MODES.SEASONAL] as const;
 const utc = (iso: string) => Date.parse(iso);
 describe('seasonTwoBanner', () => {
-  describe('isHolidayGreetingWindow', () => {
-    it.each([
-      ['just before Dec 24 UTC', '2026-12-23T23:59:59.999Z', false],
-      ['at Dec 24 00:00 UTC', HOLIDAY_GREETING_START_UTC, true],
-      ['on Dec 25 UTC', '2026-12-25T15:30:00.000Z', true],
-      ['just before Dec 27 UTC', '2026-12-26T23:59:59.999Z', true],
-      ['at Dec 27 00:00 UTC sunset', HOLIDAY_GREETING_END_UTC, false],
-    ])('evaluates %s (%s) -> %s', (_, iso, expected) => {
-      expect(isHolidayGreetingWindow(utc(iso))).toBe(expected);
-    });
-    it('returns false for non-finite timestamps', () => {
-      expect(isHolidayGreetingWindow(Number.NaN)).toBe(false);
-    });
-  });
   describe('getMaintenanceCountdown', () => {
     it.each([
       [SEASON_TWO_MAINTENANCE_START_UTC, { hours: 9, minutes: 0 }],
@@ -54,7 +37,7 @@ describe('seasonTwoBanner', () => {
         })
       ).toBeNull();
     });
-    it('counts down with the holiday greeting from maintenance start', () => {
+    it('counts down from maintenance start', () => {
       expect(
         resolveSeasonTwoBanner({
           nowMs: utc(SEASON_TWO_MAINTENANCE_START_UTC),
@@ -65,7 +48,6 @@ describe('seasonTwoBanner', () => {
       ).toEqual({
         phase: 'maintenance',
         dismissBucket: 'pre_launch',
-        showHolidayGreeting: true,
         countdown: { hours: 9, minutes: 0 },
         canSwitchToSeasonal: false,
       });
@@ -81,23 +63,6 @@ describe('seasonTwoBanner', () => {
       ).toEqual({
         phase: 'awaiting_launch',
         dismissBucket: 'pre_launch',
-        showHolidayGreeting: true,
-        countdown: null,
-        canSwitchToSeasonal: false,
-      });
-    });
-    it('auto-sunsets holiday greeting at Dec 27 UTC while keeping awaiting_launch until sunset', () => {
-      expect(
-        resolveSeasonTwoBanner({
-          nowMs: utc(HOLIDAY_GREETING_END_UTC),
-          activeSeasonNumber: 1,
-          trackingGameModes: PAUSED_MODES,
-          currentGameMode: GAME_MODES.PVP,
-        })
-      ).toEqual({
-        phase: 'awaiting_launch',
-        dismissBucket: 'pre_launch',
-        showHolidayGreeting: false,
         countdown: null,
         canSwitchToSeasonal: false,
       });
@@ -123,7 +88,6 @@ describe('seasonTwoBanner', () => {
       ).toEqual({
         phase: 'active',
         dismissBucket: 'active',
-        showHolidayGreeting: true,
         countdown: null,
         canSwitchToSeasonal: true,
       });
@@ -137,7 +101,6 @@ describe('seasonTwoBanner', () => {
       ).toEqual({
         phase: 'active',
         dismissBucket: 'active',
-        showHolidayGreeting: false,
         countdown: null,
         canSwitchToSeasonal: false,
       });
