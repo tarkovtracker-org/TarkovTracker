@@ -56,6 +56,8 @@ const mountShell = async () => {
     },
   });
   await nextTick();
+  // The layout also starts a client-side preload outside the Vue render cycle.
+  await vi.dynamicImportSettled();
   return { app, wrapper };
 };
 describe('responsive shell drawer', () => {

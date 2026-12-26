@@ -39,29 +39,37 @@ const headerProblems = (headers) => {
   };
   return headers.flatMap(checkHeader);
 };
-test('task card titles and controls stay fully visible and fit at 640/768/1024px', async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 640, height: 900 });
-  await page.goto(`${origin}/tasks`);
-  const headers = page.getByTestId('task-card-header');
-  await expect(headers.first()).toBeVisible();
-  await expect.poll(() => headers.count()).toBeGreaterThanOrEqual(4);
-  for (const width of [640, 768, 1024]) {
-    await test.step(`${width}px`, async () => {
-      await page.setViewportSize({ width, height: 900 });
-      await expect
-        .poll(() => headers.evaluateAll(headerProblems), { message: `${width}px`, timeout: 5000 })
-        .toEqual([]);
-      await expect
-        .poll(
-          () =>
-            page.evaluate(
-              () => document.documentElement.scrollWidth - document.documentElement.clientWidth
-            ),
-          { message: `${width}px document horizontal overflow`, timeout: 5000 }
-        )
-        .toBe(0);
-    });
-  }
-});
+// Live game data decides how many tasks a new player can start, so Available only needs one card (it
+// has the Complete button) and All supplies the variety of titles.
+const LISTS = [
+  { status: 'available', minCards: 1 },
+  { status: 'all', minCards: 4 },
+];
+for (const { status, minCards } of LISTS) {
+  test(`${status} task card titles and controls stay fully visible and fit at 640/768/1024px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 640, height: 900 });
+    await page.goto(`${origin}/tasks?status=${status}`);
+    const headers = page.getByTestId('task-card-header');
+    await expect(headers.first()).toBeVisible();
+    await expect.poll(() => headers.count()).toBeGreaterThanOrEqual(minCards);
+    for (const width of [640, 768, 1024]) {
+      await test.step(`${width}px`, async () => {
+        await page.setViewportSize({ width, height: 900 });
+        await expect
+          .poll(() => headers.evaluateAll(headerProblems), { message: `${width}px`, timeout: 5000 })
+          .toEqual([]);
+        await expect
+          .poll(
+            () =>
+              page.evaluate(
+                () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+              ),
+            { message: `${width}px document horizontal overflow`, timeout: 5000 }
+          )
+          .toBe(0);
+      });
+    }
+  });
+}

@@ -26,28 +26,28 @@ Automated CI/CD and maintenance workflows for TarkovTracker.
   the same run and attempt before CI Result accepts exactly those skips. Manual dispatch always runs all jobs.
   See [narrow formatter validation](../../docs/workflow-automation.md#narrow-formatter-validation).
   Merge-group runs first ask main's `scripts/preview/queue-reuse.mjs` whether the queue tree is
-  identical to a fully validated and previewed PR revision; if so they run only the always-selected
+  identical to a fully validated PR revision; if so they run only the always-selected
   jobs ([queue reuse](../../docs/merge-queue-rollout.md#reusing-identical-pr-validation-in-the-queue)).
 - `CI Result` — strict aggregate of selected jobs; missing data or unexpected skips fail
-- `Lint & Format` — ESLint + Prettier, i18n, Node workflow fixtures, and (for non-Markdown
+- `Lint & Format` — ESLint + Prettier, i18n, and (for non-Markdown
   automation paths and unreadable diffs) checksum-verified `actionlint` plus `zizmor`
   (`.github/zizmor.yml` records accepted findings)
 - `Fallow audit` — changed-file dead code, duplication, and complexity gate
 - `Type Check` — `vue-tsc` / Nuxt type checking
 - `Test (shard 1/6)` … `Test (shard 6/6)` — Vitest with coverage, sharded across 6 parallel jobs. The `github-actions` reporter annotates failed tests directly on the PR diff so the failing test name and assertion are visible without digging into logs. Shards report imported files only and skip thresholds; Codecov merges their lcov uploads.
-- `Coverage thresholds` — merges the shard blob reports with the full `app/**/*.{ts,vue}` denominator (`scripts/ci/vitest-merged-coverage.mjs`) and enforces the `vitest.config.ts` thresholds.
+- `Coverage thresholds` — merges the shard blob reports with the full `app/**/*.{ts,vue}` denominator (`scripts/ci/vitest-merged-coverage.mjs`) and enforces the `vitest.config.ts` thresholds. Main pushes and dispatches only.
 - `Validate` — Nuxt build for full or preview-required validation, including forks; preview builds export a validated artifact and main builds export the production artifact
 - `Supabase DB` — Reset + pgTAP regressions + lint local migrations. Full-profile pull requests
-  with a complete diff of approved frontend Vue/CSS paths can skip this job
+  whose complete diff cannot affect the database skip this job
   ([selection rules](../../docs/systems/ci-and-release.md#ci-validation-selection)).
-- `Systems drift check` — verifies `docs/systems/` invariants against the codebase
+- `Systems drift check` — verifies `docs/systems/` invariants against the codebase, then runs the
+  workflow tooling tests (`pnpm run test:workflow`) on full and formatter plans
 - `Workers` - Verify immutable frontend contracts pins, then fetch the exact tagged API source,
   compare compiled contracts, run its standalone types/schema/API/workerd/dry-run checks, and
   run all-mode frontend integration tests. It also runs the Supabase Edge Function Deno tests and
   the progress-diagnostics workerd check, which keeps the Vitest shards evenly loaded. No local gateway workspace remains.
 
-Heavy jobs run in parallel after classification; systems drift runs independently.
-Lighthouse scope detection runs independently of PR metadata.
+Jobs run in parallel after classification.
 
 ### Crowdin Sync (`.github/crowdin.yml`)
 
@@ -193,12 +193,15 @@ edit the title to re-run it.
 ### PR Checks (`pr-checks.yml`)
 
 **Trigger:** PR opened/updated/reopened
-**Jobs:** `PR Meta` (labels, size, scoped assignment), `Lighthouse scope` (lightweight detection), `Lighthouse` (same-repository PRs).
+**Jobs:** `PR Meta` (labels, size, scoped assignment)
 PR Meta assigns DysektAI only when they open an unassigned same-repository PR. Existing assignees
 are left in place; forks, other authors, and PR updates are not assigned by the workflow.
-Lighthouse runs for component or feature changes outside `__tests__` and test/spec files, or for
-changes to its config or the PR Checks workflow. The `ui` label also opts in PRs with other changes,
-and the `performance` label can opt in test-only PRs.
+
+### Lighthouse (`lighthouse.yml`)
+
+**Triggers:** weekly on Mondays at 05:30 UTC; manual dispatch on any branch
+**Jobs:** `Lighthouse` audits `/`, `/tasks` and `/hideout`. It never runs on pull requests and is not a
+merge gate; dispatch it on a branch to check performance or accessibility work before merging.
 **Lighthouse server:** Builds the Cloudflare Pages app and serves it with `wrangler pages dev`
 so `/api/*` routes are available during audits. Setup checks dependency security before
 installing the frozen workspace. The build sets
@@ -206,8 +209,7 @@ installing the frozen workspace. The build sets
 promoted Twitch embed, whose heavy third-party iframe (script eval, layout shift, third-party
 cookies) loads only when the streamer is live and previously made scores non-deterministic.
 **Lighthouse collection:** Each selected URL is audited once per Lighthouse job. A single run keeps
-the UI regression gate useful without making nine full audits block each update. Investigate
-failures with local repeated runs when runner variance is suspected.
+the audit short. Investigate failures with local repeated runs when runner variance is suspected.
 **Lighthouse thresholds:** Calibrated to the real full-data Pages preview baseline with the
 promoted Twitch embed disabled (see above). Best-practices, SEO, and accessibility floors are
 `error`-level at 0.9 since the embed-free audits clear them comfortably (best-practices and SEO

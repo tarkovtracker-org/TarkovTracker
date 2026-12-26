@@ -6,13 +6,11 @@ RETURNS boolean LANGUAGE sql STABLE SET search_path = ''
 AS $$ SELECT true $$;
 
 
-SELECT plan(17);
+SELECT plan(19);
 
-SELECT is(
-  private.active_season_ends_at(),
-  TIMESTAMPTZ '2026-12-07 12:00:00+00',
-  'the Season 1 end metadata matches the announced shutdown time'
-);
+SELECT is(private.active_season_number(), 2::SMALLINT, 'Season 2 is the active season');
+SELECT is(private.active_season_starts_on(), NULL::DATE, 'the Season 2 start is not announced');
+SELECT is(private.active_season_ends_at(), NULL::TIMESTAMPTZ, 'the Season 2 end is not announced');
 
 -- Put only the end metadata in the past so an end-time write gate would fail this test.
 CREATE OR REPLACE FUNCTION private.active_season_ends_at()

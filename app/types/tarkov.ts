@@ -454,6 +454,34 @@ export interface MapBossSpawn {
   locations: MapBossSpawnLocation[];
   mapName?: string;
 }
+/** A dangerous area; upstream sends `minefield`, `sniper` and `hazard`. */
+export interface MapHazard {
+  id?: string;
+  hazardType?: string;
+  position?: MapPosition;
+  outline?: MapPosition[];
+  top?: number;
+  bottom?: number;
+}
+export interface MapSwitch {
+  id: string;
+  /** Translated name; an untranslated one is an internal scene name players must not see. */
+  name?: string;
+  activates?: Array<{ operation?: string; switch?: string }>;
+  position?: MapPosition;
+  top?: number;
+  bottom?: number;
+}
+export interface MapLock {
+  id?: string;
+  lockType?: string;
+  /** Item ID of the key. */
+  key?: string;
+  needsPower?: boolean;
+  position?: MapPosition;
+  top?: number;
+  bottom?: number;
+}
 export interface TarkovMap {
   id: string;
   name: string;
@@ -467,6 +495,9 @@ export interface TarkovMap {
   /** Extraction points available on this map */
   extracts?: MapExtract[];
   transits?: MapTransit[];
+  hazards?: MapHazard[];
+  switches?: MapSwitch[];
+  locks?: MapLock[];
   /** Whether the map is unavailable for display */
   unavailable?: boolean;
   svg?: string | MapSvgConfig;

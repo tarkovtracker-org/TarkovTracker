@@ -34,7 +34,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # CI's `Lint & Format` already runs this suite on Linux through `pnpm run test:workflow`.
+        # CI's `Systems drift check` already runs this suite on Linux through `pnpm run test:workflow`.
         os: [windows-2025]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
