@@ -12,7 +12,8 @@
         class="flex flex-col items-center gap-1 px-0.5 pt-1.5 pb-1.5 leading-none"
         :tone="GAME_MODE_UI[option.value].color"
         :aria-pressed="selectedMode === option.value"
-        :disabled="dataLoading"
+        :aria-describedby="option.available ? undefined : seasonalPausedId"
+        :disabled="dataLoading || !option.available"
         @click="switchMode(option.value)"
       >
         <GameModeBadge :mode="option.value" :size="36" class="size-9 max-w-full" />
@@ -22,6 +23,13 @@
     <div v-if="switchModeError" class="text-error-400 text-xs" role="alert">
       {{ t(switchModeError) }}
     </div>
+    <p
+      v-if="!seasonalAvailable"
+      :id="seasonalPausedId"
+      class="text-surface-400 text-center text-xs leading-tight"
+    >
+      {{ t('game_settings.seasonal_paused', 'Seasonal unlocks once the new season is live') }}
+    </p>
     <p
       v-if="currentGameMode === GAME_MODES.SEASONAL && seasonEnd"
       class="text-surface-400 -mt-0.5 flex items-center justify-center gap-1.5 text-[11px] leading-none"
@@ -91,19 +99,19 @@
     },
     { immediate: true }
   );
-  const modeOptions = computed(() =>
-    [
-      { label: t('common.pvp', 'PvP'), value: GAME_MODES.PVP },
-      { label: t('common.pve', 'PvE'), value: GAME_MODES.PVE },
-      {
-        label: t('game_settings.seasonal_label', 'Seasonal'),
-        value: GAME_MODES.SEASONAL,
-      },
-    ].filter((option) => TRACKING_GAME_MODES.includes(option.value))
-  );
-  const selectedMode = computed(
-    () =>
-      modeOptions.value.find((option) => option.value === currentGameMode.value)?.value ??
-      GAME_MODES.PVP
+  const seasonalPausedId = useId();
+  /** Seasonal stays listed between seasons, but only a tracked mode can be selected. */
+  const seasonalAvailable = TRACKING_GAME_MODES.includes(GAME_MODES.SEASONAL);
+  const modeOptions = computed(() => [
+    { label: t('common.pvp', 'PvP'), value: GAME_MODES.PVP, available: true },
+    { label: t('common.pve', 'PvE'), value: GAME_MODES.PVE, available: true },
+    {
+      label: t('game_settings.seasonal_label', 'Seasonal'),
+      value: GAME_MODES.SEASONAL,
+      available: seasonalAvailable,
+    },
+  ]);
+  const selectedMode = computed(() =>
+    TRACKING_GAME_MODES.includes(currentGameMode.value) ? currentGameMode.value : GAME_MODES.PVP
   );
 </script>

@@ -197,7 +197,8 @@ Stage and verify each rollover during the no-write gap between seasons:
    for both final states.
 2. At the cutoff, close the write gate with a forward migration that makes
    `private.seasonal_tracking_open()` return `false`. Verify that legacy writes are blocked, then
-   remove Seasonal from the app's `TRACKING_GAME_MODES`. Handle any approved data retention cleanup
+   remove Seasonal from the app's `TRACKING_GAME_MODES`. The sidebar keeps Seasonal visible but
+   disabled; other mode selectors hide it. Handle any approved data retention cleanup
    separately while writes are paused.
 3. With the gate still closed, deploy the database migration that replaces
    `private.active_season_number()`, `private.active_season_starts_on()`, and
