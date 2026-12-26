@@ -1,5 +1,6 @@
 BEGIN;
 SELECT plan(18);
+SELECT set_config('test.pause_season', private.active_season_number()::text, true);
 
 INSERT INTO auth.users (id, email)
 VALUES ('00000000-0000-0000-0000-000000000771', 'seasonal-pause@example.invalid');
@@ -10,23 +11,23 @@ VALUES ('00000000-0000-0000-0000-000000000771', 'subscription', 'active');
 -- Seed a historical row as it existed before the migration. Ordinary writes use the live guard.
 ALTER TABLE public.user_game_mode_progress DISABLE TRIGGER guard_seasonal_tracking_write;
 INSERT INTO public.user_game_mode_progress (user_id, game_mode, season_number, progress_data, profile_public)
-VALUES ('00000000-0000-0000-0000-000000000771', 'seasonal', 1, '{"level":18}', true);
+VALUES ('00000000-0000-0000-0000-000000000771', 'seasonal', private.active_season_number(), '{"level":18}', true);
 ALTER TABLE public.user_game_mode_progress ENABLE TRIGGER guard_seasonal_tracking_write;
 
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000771', true);
 SELECT lives_ok($$SELECT public.sync_user_game_mode_progress(
-  'seasonal', 1, NULL, '{"pvp":{"level":12},"pve":{"level":13},"seasonal":{"level":30}}', 1::smallint
-)$$, 'a Season 1 browser can still sync a mixed payload');
-SELECT lives_ok($$SELECT public.set_game_mode_profile_visibility('seasonal', 1::smallint, false)$$,
+  'seasonal', 1, NULL, '{"pvp":{"level":12},"pve":{"level":13},"seasonal":{"level":30}}', current_setting('test.pause_season')::smallint
+)$$, 'a current-season browser can still sync a mixed payload');
+SELECT lives_ok($$SELECT public.set_game_mode_profile_visibility('seasonal', current_setting('test.pause_season')::smallint, false)$$,
   'a player can make their archived Seasonal profile private');
 SELECT throws_ok($$SELECT private.sync_user_game_mode_progress_impl(
-  'pvp', 1, NULL, '{}', 1::smallint
+  'pvp', 1, NULL, '{}', current_setting('test.pause_season')::smallint
 )$$, '42501', 'permission denied for function sync_user_game_mode_progress_impl',
   'authenticated callers cannot invoke the implementation directly');
 SELECT lives_ok($$SELECT public.sync_game_profile_progress(
   (public.add_game_profile('Alt', '2222')->'profile'->>'id')::uuid,
-  1, '{"pve":{"level":15},"seasonal":{"level":30}}', 1::smallint
+  1, '{"pve":{"level":15},"seasonal":{"level":30}}', current_setting('test.pause_season')::smallint
 )$$, 'an old client can still sync a mixed extra-profile payload');
 RESET ROLE;
 
@@ -68,11 +69,11 @@ DELETE FROM public.user_game_mode_progress
 WHERE user_id = '00000000-0000-0000-0000-000000000771' AND game_mode = 'seasonal';
 SET LOCAL ROLE authenticated;
 SELECT lives_ok($$SELECT public.sync_user_game_mode_progress(
-  'seasonal', 1, NULL, '{"seasonal":{"level":30}}', 1::smallint
-)$$, 'a Season 1 browser can still sync after cleanup');
-SELECT lives_ok($$SELECT public.set_game_mode_profile_visibility('seasonal', 1::smallint, false)$$,
+  'seasonal', 1, NULL, '{"seasonal":{"level":30}}', current_setting('test.pause_season')::smallint
+)$$, 'a current-season browser can still sync after cleanup');
+SELECT lives_ok($$SELECT public.set_game_mode_profile_visibility('seasonal', current_setting('test.pause_season')::smallint, false)$$,
   'making an absent Seasonal profile private is idempotent');
-SELECT throws_ok($$SELECT public.set_game_mode_profile_visibility('seasonal', 1::smallint, true)$$,
+SELECT throws_ok($$SELECT public.set_game_mode_profile_visibility('seasonal', current_setting('test.pause_season')::smallint, true)$$,
   'PT409', 'Seasonal tracking is paused', 'publishing an absent profile cannot create a Seasonal row');
 RESET ROLE;
 SET LOCAL ROLE service_role;
