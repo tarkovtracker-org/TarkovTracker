@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { mount } from '@vue/test-utils';
 import { describe, expect, it, vi } from 'vitest';
 import TaskMapRaidClock from '@/features/tasks/TaskMapRaidClock.vue';
@@ -54,5 +56,92 @@ describe('TaskMapRaidClock', () => {
     expect(unknown!.element.nextElementSibling?.nextElementSibling?.className).toBe(
       'tabular-nums text-surface-200/85'
     );
+  });
+  it('omits Cultist markers when entries carry no Cultist flag', () => {
+    const wrapper = mountClock();
+    expect(wrapper.findAll('[data-testid="cultist-marker"]')).toHaveLength(0);
+  });
+  it('reserves Cultist marker space on eligible maps and activates only Cultist-window slots', () => {
+    const wrapper = mount(TaskMapRaidClock, {
+      props: {
+        entries: [
+          {
+            icon: 'i-day',
+            period: 'day',
+            label: 'Day',
+            value: '11:00:00',
+            cultist: false,
+            cultistScope: 'standard',
+          },
+          {
+            icon: 'i-night',
+            period: 'night',
+            label: 'Night',
+            value: '23:00:00',
+            cultist: true,
+            cultistScope: 'standard',
+          },
+        ],
+        separatorClass: 'clock-separator',
+      },
+      global: {
+        stubs: {
+          AppTooltip: { props: ['text'], template: '<div :data-tooltip="text"><slot /></div>' },
+          UIcon: { props: ['name'], template: '<i :data-icon="name" />' },
+        },
+      },
+    });
+    expect(wrapper.get('[data-tooltip]').attributes('data-tooltip')).toBe(
+      'page.tasks.map.raid_time_cultist_tooltip'
+    );
+    const markers = wrapper.findAll('[data-testid="cultist-marker"]');
+    expect(markers.map((marker) => marker.classes('invisible'))).toEqual([true, false]);
+    expect(markers.map((marker) => marker.attributes('title'))).toEqual([
+      'page.tasks.map.cultist_window',
+      'page.tasks.map.cultist_window',
+    ]);
+  });
+  it('labels combined Ground Zero Cultist markers and tooltips as Level 21+ only', () => {
+    const wrapper = mount(TaskMapRaidClock, {
+      props: {
+        entries: [
+          {
+            icon: 'i-night',
+            period: 'night',
+            label: 'Night',
+            value: '23:00:00',
+            cultist: true,
+            cultistScope: 'ground-zero-21',
+          },
+        ],
+        separatorClass: 'clock-separator',
+      },
+      global: {
+        stubs: {
+          AppTooltip: { props: ['text'], template: '<div :data-tooltip="text"><slot /></div>' },
+          UIcon: { props: ['name'], template: '<i :data-icon="name" />' },
+        },
+      },
+    });
+    expect(wrapper.get('[data-tooltip]').attributes('data-tooltip')).toBe(
+      'page.tasks.map.raid_time_cultist_ground_zero_tooltip'
+    );
+    const marker = wrapper.get('[data-testid="cultist-marker"]');
+    expect(marker.attributes('title')).toBe('page.tasks.map.cultist_window_ground_zero');
+    expect(marker.text()).toContain('page.tasks.map.cultist_window_ground_zero');
+  });
+  it('states not a guaranteed spawn in English Cultist copy and Level 21+ on Ground Zero', () => {
+    const enMessages = JSON.parse(
+      readFileSync(resolve(process.cwd(), 'app/locales/en.json'), 'utf8')
+    );
+    const mapCopy = enMessages.page.tasks.map;
+    expect(mapCopy.cultist_window).toMatch(/not a guaranteed spawn/i);
+    expect(mapCopy.raid_time_cultist_tooltip).toMatch(/not a guaranteed spawn/i);
+    expect(mapCopy.cultist_window_ground_zero).toMatch(/level 21\+ only/i);
+    expect(mapCopy.cultist_window_ground_zero).toMatch(/not a guaranteed spawn/i);
+    expect(mapCopy.raid_time_cultist_ground_zero_tooltip).toMatch(/level 21\+ only/i);
+    expect(mapCopy.raid_time_cultist_ground_zero_tooltip).toMatch(/not a guaranteed spawn/i);
+    expect(enMessages.app_bar.raid_clock_tooltip).toMatch(/not a guaranteed spawn/i);
+    expect(enMessages.app_bar.raid_clock_tooltip).toMatch(/ground zero level 21\+ only/i);
   });
 });

@@ -41,6 +41,8 @@ const createMetadataStore = () =>
 let mockMetadataStore = createMetadataStore();
 const mockPreferencesStore = {
   getStreamerMode: false,
+  getShowAppBarClock: false,
+  setShowAppBarClock: vi.fn(),
   getLocaleOverride: 'en' as string | null,
   setLocaleOverride: vi.fn(),
 };
@@ -186,6 +188,12 @@ const mountAppBar = async () => {
             '<div data-dropdown-menu :data-modal="String(modal)"><slot /><template v-for="(group, gi) in (items || [])" :key="gi"><button v-for="item in group" :key="item.label" type="button" :data-menu-item="item.label" :data-to="item.to" @click="selectItem(item, content)">{{ item.label }}</button></template></div>',
         },
         UIcon: { props: ['name'], template: '<i :class="name" />' },
+        USwitch: {
+          props: ['modelValue', 'label'],
+          emits: ['update:modelValue'],
+          template:
+            '<button type="button" role="switch" :aria-checked="String(Boolean(modelValue))" @click="$emit(\'update:modelValue\', !modelValue)">{{ label }}</button>',
+        },
         UPopover: {
           props: ['open', 'content'],
           emits: ['update:open'],
@@ -207,6 +215,72 @@ const chooseLocale = async (wrapper: AppBarWrapper, name: string) => {
   if (language.attributes('aria-expanded') === 'false') await language.trigger('click');
   await findButton(wrapper, name).trigger('click');
 };
+vi.mock('@/shell/AppBarRaidClock.vue', () => ({
+  default: { name: 'AppBarRaidClock', template: '<div data-testid="raid-clock-stub" />' },
+}));
+describe('AppBar raid clock', () => {
+  it.each([false, true])(
+    'renders in the bar only when enabled on wide viewports (%s)',
+    async (enabled) => {
+      windowWidthRef.value = 1280;
+      mockPreferencesStore.getShowAppBarClock = enabled;
+      const wrapper = await mountAppBar();
+      await flushPromises();
+      expect(wrapper.find('[data-testid="raid-clock-stub"]').exists()).toBe(enabled);
+      mockPreferencesStore.getShowAppBarClock = false;
+      wrapper.unmount();
+    }
+  );
+  it.each([320, 360, 375, 390, 440])(
+    'omits the bar clock at narrow viewport %dpx and shows it inside Preferences when enabled',
+    async (width) => {
+      windowWidthRef.value = width;
+      mockPreferencesStore.getShowAppBarClock = true;
+      const wrapper = await mountAppBar();
+      await flushPromises();
+      expect(wrapper.find('[data-testid="raid-clock-stub"]').exists()).toBe(false);
+      if (width < 440) {
+        await wrapper.get('[data-menu-item="app_bar.preferences"]').trigger('click');
+      } else {
+        await openPreferences(wrapper);
+      }
+      await flushPromises();
+      expect(wrapper.get('[role="dialog"]').find('[data-testid="raid-clock-stub"]').exists()).toBe(
+        true
+      );
+      mockPreferencesStore.getShowAppBarClock = false;
+      windowWidthRef.value = 1280;
+      wrapper.unmount();
+    }
+  );
+  it.each([640, 768, 1280])(
+    'shows the clock in the bar at %dpx without duplicating it in Preferences',
+    async (width) => {
+      windowWidthRef.value = width;
+      mockPreferencesStore.getShowAppBarClock = true;
+      const wrapper = await mountAppBar();
+      await openPreferences(wrapper);
+      await flushPromises();
+      expect(wrapper.findAll('[data-testid="raid-clock-stub"]')).toHaveLength(1);
+      expect(wrapper.get('[role="dialog"]').find('[data-testid="raid-clock-stub"]').exists()).toBe(
+        false
+      );
+      mockPreferencesStore.getShowAppBarClock = false;
+      windowWidthRef.value = 1280;
+      wrapper.unmount();
+    }
+  );
+  it('toggles the saved raid clock preference from the preferences menu', async () => {
+    windowWidthRef.value = 1280;
+    mockPreferencesStore.getShowAppBarClock = false;
+    mockPreferencesStore.setShowAppBarClock.mockClear();
+    const wrapper = await mountAppBar();
+    await openPreferences(wrapper);
+    await wrapper.get('[data-testid="raid-clock-toggle"]').trigger('click');
+    expect(mockPreferencesStore.setShowAppBarClock).toHaveBeenCalledWith(true);
+    wrapper.unmount();
+  });
+});
 describe('AppBar locale switching', () => {
   beforeEach(async () => {
     mockMetadataStore = createMetadataStore();

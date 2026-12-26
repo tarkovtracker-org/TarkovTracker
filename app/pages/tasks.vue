@@ -361,7 +361,9 @@
   );
   const { getMapTimeLabel, mapTimeEntries } = useMapTime(getTaskMapView, tarkovTime);
   const mapClockEntries = computed<TaskMapClockEntry[]>(() =>
-    mapTimeEntries.value.map(({ icon, period, value }) => ({
+    mapTimeEntries.value.map(({ cultist, cultistScope, icon, period, value }) => ({
+      cultist,
+      cultistScope,
       icon,
       period,
       value,
