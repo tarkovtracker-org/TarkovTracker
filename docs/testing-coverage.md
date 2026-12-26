@@ -64,9 +64,9 @@ complete coverage of every team behavior.
 CI runs six shards without thresholds and uploads their Vitest blob reports.
 The `Coverage thresholds` job merges them with `vitest run --merge-reports
 --coverage`, which applies every gate in `vitest.config.ts` and fails `CI
-Result` when one fails. It runs on main pushes and dispatches, not on pull
-requests or the merge queue, so run `pnpm run test:coverage` before merging a
-change that could lower coverage. Merging uses `scripts/ci/vitest-merged-coverage.mjs`
+Result` when one fails. [CI validation selection](systems/ci-and-release.md#ci-validation-selection)
+owns when it runs. It does not run before merge, so run `pnpm run test:coverage`
+on a branch that could lower coverage. Merging uses `scripts/ci/vitest-merged-coverage.mjs`
 to apply the `include` filter, zero-fill application files no test imports,
 and sum shard hits per file, so CI reports the same denominator and per-file
 numbers as the local unsharded run, except for
