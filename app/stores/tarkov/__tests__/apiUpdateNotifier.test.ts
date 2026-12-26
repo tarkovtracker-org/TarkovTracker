@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { maybeNotifyApiUpdate, resetApiUpdateState } from '@/stores/tarkov/apiUpdateNotifier';
 import type { useToastI18n } from '@/composables/useToastI18n';
-import type { UserProgressData } from '@/stores/progressState';
 import type { useMetadataStore } from '@/stores/useMetadata';
+import type { UserProgressData } from '@/types/progress';
 const metadataStore = { getTaskById: () => undefined } as unknown as ReturnType<
   typeof useMetadataStore
 >;

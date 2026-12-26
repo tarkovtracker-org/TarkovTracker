@@ -2,7 +2,7 @@ import { safeGetItem, safeRemoveItem, safeSetItem } from '@/stores/tarkov/localS
 import { ACTIVE_SEASON_NUMBER, GAME_MODES, type GameMode } from '@/utils/constants';
 import { logger } from '@/utils/logger';
 import { STORAGE_KEYS } from '@/utils/storageKeys';
-import type { UserProgressData } from '@/stores/progressState';
+import type { UserProgressData } from '@/types/progress';
 export type SupersededProgressCopy = {
   id: string;
   ownerId: string;

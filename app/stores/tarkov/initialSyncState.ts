@@ -1,4 +1,4 @@
-import { defaultState, type UserProgressData, type UserState } from '@/stores/progressState';
+import { defaultState, type UserState } from '@/stores/progressState';
 import {
   mergeManualActivityHistory,
   mergePreferringSingleValues,
@@ -13,6 +13,7 @@ import {
 } from '@/stores/tarkov/taskIdentityProgress';
 import { ACTIVE_SEASON_NUMBER, GAME_MODES, type GameMode } from '@/utils/constants';
 import { mergeTaskAvailability, type ConfirmationMap } from '@/utils/taskAvailabilityConfirmation';
+import type { UserProgressData } from '@/types/progress';
 import type { TaskIdAliases } from '@tarkovtracker/progress-contracts/taskIdAliases';
 const shouldPreferLocalStartupMetadata = (
   localTimestamp: number | null,

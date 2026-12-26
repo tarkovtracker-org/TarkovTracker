@@ -5,7 +5,7 @@ import { isGameMode, type GameMode } from '@/utils/constants';
 import { sanitizeTaskAvailabilityMap } from '@/utils/taskAvailabilityConfirmation';
 import { isUuid } from '@/utils/uuid';
 import type { KappaProjection } from '@/features/profile/profileTypes';
-import type { ApiUpdateMeta, UserProgressData } from '@/stores/progressState';
+import type { ApiUpdateMeta, UserProgressData } from '@/types/progress';
 export const DAY_MS = 24 * 60 * 60 * 1000;
 const MIN_ESTIMATE_SAMPLE = 3;
 /**

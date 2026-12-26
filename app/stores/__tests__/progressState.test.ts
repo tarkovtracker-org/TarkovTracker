@@ -4,7 +4,6 @@ import {
   actions,
   getters,
   migrateToGameModeStructure,
-  type ManualActivityEntry,
   type UserState,
 } from '@/stores/progressState';
 import { ACTIVE_SEASON_NUMBER, TASK_ID_REGISTRY } from '@/utils/constants';
@@ -15,6 +14,7 @@ import {
 } from '@/utils/shiftingBalanceAcceptance';
 import { MAX_CONFIRMATION_TIMESTAMP } from '@/utils/taskAvailabilityConfirmation';
 import { otherRequirementsSignature } from '@/utils/tasks/requirements';
+import type { ManualActivityEntry } from '@/types/progress';
 import type { Task } from '@/types/tarkov';
 const createBaseState = (): UserState =>
   ({

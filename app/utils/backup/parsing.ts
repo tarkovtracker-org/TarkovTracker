@@ -1,4 +1,4 @@
-import { migrateToGameModeStructure, type UserProgressData } from '@/stores/progressState';
+import { migrateToGameModeStructure } from '@/stores/progressState';
 import {
   ACTIVE_SEASON_NUMBER,
   GAME_MODES,
@@ -13,6 +13,7 @@ import {
   taskAvailabilityCandidatesBeforeAliases,
   type ConfirmationMap,
 } from '@/utils/taskAvailabilityConfirmation';
+import type { UserProgressData } from '@/types/progress';
 export const BACKUP_FORMAT = 'tarkovtracker-backup' as const;
 export const MAX_BACKUP_SIZE = 5 * 1024 * 1024;
 // Current, original, captured recovery and one pending copy: 20 Mi characters

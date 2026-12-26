@@ -14,8 +14,8 @@ import type {
   CloudSaveState,
   CloudSaveStatus,
 } from '@/stores/tarkov/progressSaveStatus';
+import type { UserProgressData } from '@/types/progress';
 import type { StateTree, Store } from 'pinia';
-import type { UserProgressData } from '~/stores/progressState';
 type SupabaseErrorLike = {
   code?: string | null;
   message?: string | null;

@@ -6,7 +6,6 @@ import {
   getters,
   migrateToGameModeStructure,
   type UserActions,
-  type UserProgressData,
   type UserState,
 } from '@/stores/progressState';
 import {
@@ -131,6 +130,7 @@ import {
   traderCatalogForMode,
 } from '@/utils/traderProgress';
 import { getCurrentSupabaseUserId, parseUserScopedStorage } from '@/utils/userScopedStorage';
+import type { UserProgressData } from '@/types/progress';
 export type { PrestigeRunRecord } from '@/stores/tarkov/prestige';
 type TarkovStoreInstance = UserState & {
   $state: UserState;

@@ -4,7 +4,7 @@ import {
   summarizePrestigeRequirementRows,
 } from '@/stores/tarkov/prestige';
 import { logger } from '@/utils/logger';
-import type { UserProgressData } from '@/stores/progressState';
+import type { UserProgressData } from '@/types/progress';
 import type {
   GameEdition,
   HideoutStation,
