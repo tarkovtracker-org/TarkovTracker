@@ -1,0 +1,4 @@
+#!/bin/sh
+# CI runs the same audit, so a shell without Node must not block the push.
+command -v node >/dev/null 2>&1 || exit 0
+node scripts/checks/pre-push.mjs

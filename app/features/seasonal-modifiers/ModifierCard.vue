@@ -1,38 +1,66 @@
 <template>
-  <label
-    class="mb-1.5 flex cursor-pointer items-start gap-2.5 rounded-lg border border-s-3 px-3 py-2.5 focus-within:ring-2"
-    :class="[cardClass, selected && selectedClass, blocked && 'cursor-not-allowed opacity-65']"
+  <component
+    :is="entry.archiveConflicts ? 'article' : 'label'"
+    class="bg-modifier-base relative isolate mb-1.5 flex items-center gap-2.5 rounded-md border px-2.5 py-2 has-[input:focus-visible]:ring-2"
+    :class="[
+      selected ? selectedClass : cardClass,
+      !entry.archiveConflicts && 'cursor-pointer',
+      blocked && 'cursor-not-allowed opacity-65',
+    ]"
   >
+    <ModifierIcon :id="entry.id" />
     <input
+      v-if="!entry.archiveConflicts"
       type="checkbox"
-      class="mt-0.5 size-4 shrink-0"
+      class="absolute end-3.5 bottom-3 size-4 scroll-mt-24 scroll-mb-40"
       :class="checkboxClass"
       :checked="selected"
       :aria-label="entry.name"
-      :aria-describedby="`${pointsId} ${effectId}`"
+      :aria-describedby="`${pointsId} ${effectId}${entry.unchanged ? ` ${unchangedId}` : ''}`"
       :aria-disabled="blocked || undefined"
       @change="emit('toggle', $event)"
     />
     <span class="min-w-0 flex-1">
-      <span class="text-surface-50 block text-sm font-semibold">{{ entry.name }}</span>
+      <span
+        class="text-surface-50 flex flex-wrap items-center gap-x-1.5 gap-y-1 pe-1 text-sm font-semibold"
+      >
+        {{ entry.name }}
+        <UBadge
+          v-if="entry.unchanged"
+          color="neutral"
+          variant="outline"
+          size="xs"
+          :title="$t('page.seasonal_modifiers.unchanged')"
+        >
+          <span aria-hidden="true">{{ $t('page.seasonal_modifiers.unchanged_badge') }}</span>
+          <span :id="unchangedId" class="sr-only">
+            {{ $t('page.seasonal_modifiers.unchanged') }}
+          </span>
+        </UBadge>
+        <ModifierChangedBadge v-else-if="entry.previous" :previous="entry.previous" />
+      </span>
       <span :id="effectId" class="text-surface-300 mt-0.5 block text-sm leading-snug wrap-anywhere">
         <template v-for="(part, index) in entry.effect.split(/\*\*(.+?)\*\*/g)" :key="index">
           <strong v-if="index % 2" class="text-surface-50 font-semibold">{{ part }}</strong>
           <template v-else>{{ part }}</template>
         </template>
       </span>
+      <span v-if="entry.archiveConflicts?.length" class="text-warning-200 mt-1 block text-xs">
+        {{ $t('page.seasonal_modifiers.conflicts', { names: entry.archiveConflicts.join(', ') }) }}
+      </span>
     </span>
-    <UBadge
+    <span
       :id="pointsId"
-      :color="positive ? 'success' : 'error'"
-      variant="soft"
-      class="tabular-nums"
+      class="min-w-6 self-start text-center text-sm font-bold tabular-nums"
+      :class="positive ? 'text-perk-points' : 'text-drawback-points'"
     >
-      {{ signedPoints(entry.netCost) }}
-    </UBadge>
-  </label>
+      {{ signedPoints(-entry.netCost) }}
+    </span>
+  </component>
 </template>
 <script setup lang="ts">
+  import ModifierChangedBadge from '@/features/seasonal-modifiers/ModifierChangedBadge.vue';
+  import ModifierIcon from '@/features/seasonal-modifiers/ModifierIcon.vue';
   import type { ModifierDisplay } from '@/features/seasonal-modifiers/planner';
   const props = defineProps<{
     entry: ModifierDisplay;
@@ -44,16 +72,17 @@
   const positive = computed(() => props.positive);
   const effectId = useId();
   const pointsId = useId();
+  const unchangedId = useId();
   const cardClass = computed(() =>
     positive.value
-      ? 'border-success-500/20 border-s-success-500/60 from-success-500/15 to-success-500/5 hover:border-success-400/60 focus-within:ring-success-400/60 bg-linear-to-r'
-      : 'border-error-500/20 border-s-error-500/60 from-error-500/15 to-error-500/5 hover:border-error-400/60 focus-within:ring-error-400/60 bg-linear-to-r'
+      ? 'border-perk-line bg-perk-card hover:border-perk-hover has-[input:focus-visible]:ring-primary-400'
+      : 'border-drawback-line bg-drawback-card hover:border-drawback-hover has-[input:focus-visible]:ring-primary-400'
   );
   const selectedClass = computed(() =>
-    positive.value ? 'ring-1 ring-success-400/80' : 'ring-1 ring-error-400/80'
+    positive.value
+      ? 'border-perk bg-perk-selected inset-shadow-perk ring-1 ring-perk/50 has-[input:focus-visible]:ring-primary-400'
+      : 'border-drawback bg-drawback-selected inset-shadow-drawback ring-1 ring-drawback/50 has-[input:focus-visible]:ring-primary-400'
   );
-  const checkboxClass = computed(() =>
-    positive.value ? 'accent-success-500' : 'accent-error-500'
-  );
+  const checkboxClass = computed(() => (positive.value ? 'accent-perk' : 'accent-drawback'));
   const signedPoints = (value: number) => (value > 0 ? `+${value}` : `−${Math.abs(value)}`);
 </script>

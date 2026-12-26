@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { actions, defaultState, type UserProgressData } from '@/stores/progressState';
+import { actions, defaultState } from '@/stores/progressState';
 import {
   buildPrestigeResetData,
   isFuturePrestigeStart,
@@ -9,6 +9,7 @@ import {
   resolveNextPrestige,
 } from '@/stores/tarkov/prestige';
 import { mergePreferringSingleValues, mergeProgressData } from '@/stores/tarkov/progressMerge';
+import type { UserProgressData } from '@/types/progress';
 const START = Date.UTC(2026, 11, 1, 18, 30, 0);
 const mode = (overrides: Partial<UserProgressData> = {}): UserProgressData => ({
   ...structuredClone(defaultState.pvp),

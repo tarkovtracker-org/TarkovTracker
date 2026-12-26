@@ -6,7 +6,18 @@ import {
   parseEftLogsForQuestImport,
   parseEftNotificationLogText,
 } from '@/utils/eft-logs/questParser';
-const seasonStart = Date.parse(ACTIVE_SEASON.startsOn);
+vi.mock('@/utils/constants', async (importOriginal) => {
+  const constants = await importOriginal<typeof import('@/utils/constants')>();
+  return {
+    ...constants,
+    ACTIVE_SEASON: {
+      ...constants.ACTIVE_SEASON,
+      startsAt: '2026-08-03T00:00:00.000Z',
+      endsAt: '2026-12-07T12:00:00.000Z',
+    },
+  };
+});
+const seasonStart = Date.parse(ACTIVE_SEASON.startsAt!);
 const seasonDate = (millis: number) =>
   new Date(millis).toISOString().replace('T', ' ').replace('Z', '');
 const seasonDay = new Date(seasonStart + 86400000).toISOString().slice(0, 10);

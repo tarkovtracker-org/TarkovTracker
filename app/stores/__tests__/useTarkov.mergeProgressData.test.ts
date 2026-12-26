@@ -4,7 +4,8 @@ import {
   hasRetainableModeProgress,
   mergeProgressData,
 } from '@/stores/tarkov/progressMerge';
-import type { ManualActivityEntry, UserProgressData, UserState } from '@/stores/progressState';
+import type { UserState } from '@/stores/progressState';
+import type { ManualActivityEntry, UserProgressData } from '@/types/progress';
 const createProgressData = (
   storyChapters: UserProgressData['storyChapters']
 ): UserProgressData => ({

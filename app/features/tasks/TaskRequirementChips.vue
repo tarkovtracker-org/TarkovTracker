@@ -5,7 +5,7 @@
     data-testid="task-requirements-blocking"
   >
     <div class="flex flex-wrap items-center gap-1.5">
-      <span class="text-surface-500 text-[10px] font-bold tracking-wider uppercase">
+      <span class="text-surface-400 text-xs font-semibold tracking-wider uppercase">
         {{ t('page.tasks.requirements.title') }}
       </span>
       <TaskRequirementChip
@@ -27,7 +27,7 @@
     <p
       v-for="hint in hints"
       :key="hint"
-      class="light:text-warning-900 text-warning-400/80 flex items-start gap-1 text-[11px]"
+      class="light:text-warning-900 text-warning-400/80 flex items-start gap-1 text-xs"
     >
       <UIcon name="i-mdi-information-outline" aria-hidden="true" class="mt-0.5 h-3 w-3 shrink-0" />
       <span>{{ hint }}</span>

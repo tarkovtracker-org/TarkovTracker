@@ -89,6 +89,7 @@
                 :map-specific-tasks="mapSpecificTasksInSlice"
                 :global-tasks="globalTasksInSlice"
                 :group-trader-tasks="shouldGroupTraderTasks"
+                :trader-sections="traderTaskSectionSlice?.groups"
                 :group-global-tasks="shouldGroupGlobalTasks"
                 :is-global-task="isGlobalTask"
                 :show-visibility-notice="showMapTaskVisibilityNotice"
@@ -100,6 +101,7 @@
                 @show-hidden="showHiddenListTasks"
                 @clear-focus="clearPinnedTask"
                 @toggle-visibility-notice="toggleMapTaskVisibilityFilter"
+                @toggle-trader-section="toggleTraderSection"
               />
             </div>
           </template>
@@ -191,6 +193,7 @@
     useTaskSearchQuery,
   } from '@/features/tasks/composables/useTaskSearchQuery';
   import { useTasksPageEffects } from '@/features/tasks/composables/useTasksPageEffects';
+  import { useTraderSectionCollapse } from '@/features/tasks/composables/useTraderSectionCollapse';
   import { getListHiddenTaskIds } from '@/features/tasks/hiddenTasks';
   import MapTaskExpansionToggle from '@/features/tasks/MapTaskExpansionToggle.vue';
   import MapTaskVisibilityNotice from '@/features/tasks/MapTaskVisibilityNotice.vue';
@@ -213,8 +216,11 @@
   import TaskSearchScopeHint from '@/features/tasks/TaskSearchScopeHint.vue';
   import TaskStorylineProgress from '@/features/tasks/TaskStorylineProgress.vue';
   import {
+    expandedBudgetForTraderSection,
     hasTraderTaskGroups,
     orderTasksByTraderSection,
+    sliceTraderTaskSections,
+    type TraderLoyaltySection,
   } from '@/features/tasks/traderTaskGroups';
   import { tradersWithTasks } from '@/features/traders/traderPlan';
   import { useMetadataStore } from '@/stores/useMetadata';
@@ -1089,6 +1095,13 @@
     return [pinnedTask.value];
   });
   const focusTaskId = computed(() => pinnedTask.value?.id ?? null);
+  const traderSectionScope = computed(() =>
+    getTaskPrimaryView.value === 'traders' && catalogMode.value && getTaskTraderView.value
+      ? `${catalogMode.value}:${getTaskTraderView.value}`
+      : null
+  );
+  const { collapsedSections: collapsedTraderSections, toggle: toggleCollapsedTraderSection } =
+    useTraderSectionCollapse(traderSectionScope);
   const mapCardScope = computed(() =>
     getTaskPrimaryView.value === 'maps' ? [catalogMode.value, getTaskMapView.value].join(':') : null
   );
@@ -1099,20 +1112,47 @@
     toggleAll: toggleMapCards,
   } = useMapTaskExpansion(listedTasks, focusTaskId, linkedTaskId, mapCardScope);
   provide(mapTaskExpansionKey, cards);
+  const pinnedListTaskIdSet = computed(
+    () => new Set(getPinnedTaskIds.value.filter((id) => id !== focusTaskId.value))
+  );
+  const pinnedListedTaskCount = computed(() => {
+    if (!pinnedListTaskIdSet.value.size) return 0;
+    return listedTasks.value.filter((task) => pinnedListTaskIdSet.value.has(task.id)).length;
+  });
   const pinnedTasksInSlice = computed(() => {
-    const pinnedIds = getPinnedTaskIds.value.filter((id) => id !== focusTaskId.value);
-    if (!pinnedIds.length) return [];
-    const pinnedIdSet = new Set(pinnedIds);
-    return visibleTasksSlice.value.filter((task) => pinnedIdSet.has(task.id));
+    if (!pinnedListTaskIdSet.value.size) return [];
+    return visibleTasksSlice.value.filter((task) => pinnedListTaskIdSet.value.has(task.id));
   });
   const unpinnedTasksInSlice = computed(() => {
-    const pinnedIds = getPinnedTaskIds.value.filter((id) => id !== focusTaskId.value);
-    if (!pinnedIds.length) {
+    if (!pinnedListTaskIdSet.value.size) {
       return visibleTasksSlice.value.filter((task) => task.id !== focusTaskId.value);
     }
-    const pinnedIdSet = new Set(pinnedIds);
     return visibleTasksSlice.value.filter(
-      (task) => task.id !== focusTaskId.value && !pinnedIdSet.has(task.id)
+      (task) => task.id !== focusTaskId.value && !pinnedListTaskIdSet.value.has(task.id)
+    );
+  });
+  const unpinnedListedTasks = computed(() =>
+    listedTasks.value.filter(
+      (task) => task.id !== focusTaskId.value && !pinnedListTaskIdSet.value.has(task.id)
+    )
+  );
+  const fixedPrefixTotal = computed(
+    () => focusedTaskInSlice.value.length + pinnedListedTaskCount.value
+  );
+  const hasMorePinnedTasks = computed(
+    () => pinnedTasksInSlice.value.length < pinnedListedTaskCount.value
+  );
+  const traderExpandedBudget = computed(() =>
+    Math.max(visibleTaskCount.value - fixedPrefixTotal.value, 0)
+  );
+  // Pinned tasks load first: sections wait so their headers never sit above an unloaded pin.
+  const traderTaskSectionSlice = computed(() => {
+    if (!shouldGroupTraderTasks.value) return null;
+    if (hasMorePinnedTasks.value) return { groups: [], hasMore: true };
+    return sliceTraderTaskSections(
+      unpinnedListedTasks.value,
+      collapsedTraderSections.value,
+      traderExpandedBudget.value
     );
   });
   const shouldGroupGlobalTasks = computed(() => {
@@ -1126,13 +1166,18 @@
     if (!shouldGroupGlobalTasks.value) return [];
     return unpinnedTasksInSlice.value.filter((task) => isGlobalTask(task));
   });
-  const hasMoreTasks = computed(() => visibleTaskCount.value < listedTasks.value.length);
+  // A map-focused task can sit outside the list, yet still takes one of the visible slots.
+  const loadableTaskCount = computed(
+    () => unpinnedListedTasks.value.length + fixedPrefixTotal.value
+  );
+  const hasMoreTasks = computed(() =>
+    traderTaskSectionSlice.value
+      ? traderTaskSectionSlice.value.hasMore
+      : visibleTaskCount.value < loadableTaskCount.value
+  );
   const loadMoreTasks = () => {
     if (!hasMoreTasks.value) return;
-    visibleTaskCount.value = Math.min(
-      visibleTaskCount.value + BATCH_SIZE,
-      listedTasks.value.length
-    );
+    visibleTaskCount.value = Math.min(visibleTaskCount.value + BATCH_SIZE, loadableTaskCount.value);
   };
   const { checkAndLoadMore } = useInfiniteScroll(loadMoreSentinel, loadMoreTasks, {
     autoLoadOnReady: false,
@@ -1140,6 +1185,21 @@
     maxAutoLoads: 8,
     rootMargin: '700px',
   });
+  const toggleTraderSection = (section: TraderLoyaltySection) => {
+    const collapsed = toggleCollapsedTraderSection(section);
+    if (!collapsed && shouldGroupTraderTasks.value) {
+      const required = expandedBudgetForTraderSection(
+        unpinnedListedTasks.value,
+        collapsedTraderSections.value,
+        section,
+        BATCH_SIZE
+      );
+      visibleTaskCount.value = Math.max(visibleTaskCount.value, fixedPrefixTotal.value + required);
+    }
+    void nextTick(() => {
+      void checkAndLoadMore();
+    });
+  };
   useTasksPageEffects({
     batchSize: BATCH_SIZE,
     checkAndLoadMore,

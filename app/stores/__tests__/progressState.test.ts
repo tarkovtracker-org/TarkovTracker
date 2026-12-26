@@ -4,7 +4,6 @@ import {
   actions,
   getters,
   migrateToGameModeStructure,
-  type ManualActivityEntry,
   type UserState,
 } from '@/stores/progressState';
 import { ACTIVE_SEASON_NUMBER, TASK_ID_REGISTRY } from '@/utils/constants';
@@ -15,6 +14,7 @@ import {
 } from '@/utils/shiftingBalanceAcceptance';
 import { MAX_CONFIRMATION_TIMESTAMP } from '@/utils/taskAvailabilityConfirmation';
 import { otherRequirementsSignature } from '@/utils/tasks/requirements';
+import type { ManualActivityEntry } from '@/types/progress';
 import type { Task } from '@/types/tarkov';
 const createBaseState = (): UserState =>
   ({
@@ -438,19 +438,20 @@ describe('migrateToGameModeStructure', () => {
     expect(migrated.seasonal.level).toBe(20);
     expect(migrated.seasonalSeasonNumber).toBe(ACTIVE_SEASON_NUMBER);
   });
-  it('keeps seasonal progress when no stored season number is present', () => {
+  it('discards seasonal progress when no stored season number is present', () => {
     const migrated = migrateToGameModeStructure({
       currentGameMode: 'seasonal',
       pvp: { level: 5 },
       pve: { level: 3 },
       seasonal: { level: 20 },
     });
-    expect(migrated.seasonal.level).toBe(20);
+    expect(migrated.seasonal.level).toBe(1);
     expect(migrated.seasonalSeasonNumber).toBe(ACTIVE_SEASON_NUMBER);
   });
   it('does not reuse a seasonal legacy payload as PvP compatibility data', () => {
     const migrated = migrateToGameModeStructure({
       currentGameMode: 'seasonal',
+      seasonalSeasonNumber: ACTIVE_SEASON_NUMBER,
       level: 27,
       taskCompletions: { 'task-1': { complete: true } },
     });
@@ -533,6 +534,7 @@ describe('migrateToGameModeStructure input shapes', () => {
       currentGameMode: 'seasonal',
       pvp: { level: 4 },
       level: 11,
+      seasonalSeasonNumber: ACTIVE_SEASON_NUMBER,
     });
     expect([seasonal.pvp.level, seasonal.pve.level, seasonal.seasonal.level]).toEqual([4, 1, 11]);
     const stored = migrateToGameModeStructure({
@@ -540,6 +542,7 @@ describe('migrateToGameModeStructure input shapes', () => {
       pvp: { level: 2 },
       seasonal: { level: 6 },
       level: 40,
+      seasonalSeasonNumber: ACTIVE_SEASON_NUMBER,
     });
     expect([stored.pvp.level, stored.pve.level, stored.seasonal.level]).toEqual([2, 1, 6]);
     const stale = migrateToGameModeStructure({

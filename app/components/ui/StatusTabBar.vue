@@ -1,12 +1,12 @@
 <template>
   <div
-    class="bg-surface-900 border-line flex flex-wrap items-center gap-2 rounded-lg border p-2 shadow-sm sm:gap-x-3 sm:px-4 sm:py-2.5"
+    class="bg-surface-900 border-line @container flex flex-wrap items-center justify-between gap-2 rounded-lg border p-2 shadow-sm sm:gap-x-3 sm:px-4 sm:py-2.5"
   >
     <div
       role="group"
       :aria-label="groupLabel"
       :data-help-target="tabsHelpTarget"
-      class="flex max-w-full min-w-0 flex-1 items-center gap-1 sm:flex-none sm:flex-wrap sm:gap-1.5"
+      class="flex max-w-full min-w-0 flex-1 items-center gap-1 sm:flex-none sm:flex-wrap @2xl:gap-1.5"
     >
       <template v-for="tab in orderedTabs" :key="tab.value">
         <UButton
@@ -14,7 +14,7 @@
           color="neutral"
           size="sm"
           :class="[
-            'min-w-0 flex-1 flex-col justify-center gap-1 px-0.5 py-1.5 sm:flex-none sm:flex-row sm:gap-1.5 sm:px-2.5',
+            'min-w-0 flex-1 flex-col justify-center gap-1 px-0.5 py-1.5 sm:flex-none sm:flex-row sm:gap-1.5 sm:px-1.5 @2xl:px-2.5',
             ...getTabClass(tab.tone, tab.value === modelValue),
             { 'cursor-default!': inertWhenSelected && tab.value === modelValue },
           ]"
@@ -43,7 +43,7 @@
     </div>
     <div
       v-if="$slots.actions"
-      class="ml-auto flex max-w-full min-w-0 flex-wrap items-center gap-2 sm:shrink-0"
+      class="flex max-w-full min-w-0 flex-wrap items-center gap-2 sm:shrink-0"
       :class="{ 'max-sm:w-full': !compactActions }"
     >
       <slot name="actions" />

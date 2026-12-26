@@ -15,12 +15,11 @@ const uiConfig = {
     kappa: 'kappa',
     lightkeeper: 'lightkeeper',
   },
-  // Tooltip configuration - neutral colors for readability
-  // IMPORTANT: content must set text color explicitly to prevent inheritance from trigger
+  // Tooltip configuration - neutral colors for readability (Nuxt UI's text-highlighted prevents trigger inheritance)
   tooltip: {
     slots: {
       content:
-        'z-(--z-tooltip) bg-surface-800 text-surface-100 px-2.5 py-1.5 rounded-md shadow-lg border border-surface-700',
+        'z-(--z-tooltip) bg-surface-800 px-2.5 py-1.5 rounded-md shadow-lg border border-surface-700',
       text: 'font-normal',
       arrow: 'fill-surface-800',
     },
@@ -40,7 +39,7 @@ const uiConfig = {
       group: 'p-1',
       label: 'px-2 py-1.5 text-xs font-semibold text-surface-400',
       separator: '-mx-1 my-1 h-px bg-surface-700',
-      item: 'px-3 py-2 text-sm cursor-pointer transition-colors rounded text-surface-300 data-[highlighted]:bg-surface-800 data-[highlighted]:text-white light:data-[highlighted]:text-surface-50',
+      item: 'px-3 py-2 text-sm cursor-pointer transition-colors rounded text-surface-300 data-[highlighted]:bg-surface-800',
       itemLeadingIcon: 'text-surface-400 shrink-0 size-4',
       itemTrailingIcon: 'text-surface-400 shrink-0 size-4',
     },
@@ -70,7 +69,6 @@ const uiConfig = {
       base: 'bg-surface-900 min-w-0 max-w-full border border-surface-700 rounded-md py-2 cursor-pointer ring-0 outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2 focus-visible:ring-offset-surface-900',
       leading: 'shrink-0 text-surface-300',
       trailing: 'shrink-0 text-surface-400',
-      value: 'text-surface-100',
       placeholder: 'text-surface-500',
       content:
         'bg-surface-900 border border-surface-700 rounded-lg shadow-xl z-(--z-popover) max-w-[90vw] min-w-fit overflow-auto',
@@ -79,7 +77,7 @@ const uiConfig = {
       empty: 'px-3 py-2 text-sm text-surface-500 text-center',
       label: 'px-2 py-1.5 text-xs font-semibold text-surface-400',
       separator: '-mx-1 my-1 h-px bg-surface-700',
-      item: 'px-3 py-2 text-sm cursor-pointer transition-colors rounded text-surface-300 data-[highlighted]:bg-surface-800 data-[highlighted]:text-white light:data-[highlighted]:text-surface-50 data-[state=checked]:bg-surface-700 data-[state=checked]:text-white light:data-[state=checked]:text-surface-50 data-[state=checked]:font-medium',
+      item: 'px-3 py-2 text-sm cursor-pointer transition-colors rounded text-surface-300 data-[highlighted]:bg-surface-800 data-[state=checked]:bg-surface-700 data-[state=checked]:text-highlighted data-[state=checked]:font-medium',
       itemLeadingIcon: 'text-surface-400 shrink-0',
       itemLabel: 'break-words whitespace-normal',
       itemTrailing: 'ms-auto',
@@ -101,7 +99,6 @@ const uiConfig = {
       base: 'bg-surface-900 min-w-0 max-w-full border border-surface-700 rounded-md py-2 cursor-pointer ring-0 outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2 focus-visible:ring-offset-surface-900',
       leading: 'shrink-0 text-surface-300',
       trailing: 'shrink-0 text-surface-400',
-      value: 'text-surface-100',
       placeholder: 'text-surface-500',
       content:
         'bg-surface-900 border border-surface-700 rounded-lg shadow-xl z-(--z-popover) max-w-[90vw] min-w-fit overflow-auto',
@@ -110,7 +107,7 @@ const uiConfig = {
       empty: 'px-3 py-2 text-sm text-surface-500 text-center',
       label: 'px-2 py-1.5 text-xs font-semibold text-surface-400',
       separator: '-mx-1 my-1 h-px bg-surface-700',
-      item: 'px-3 py-2 text-sm cursor-pointer transition-colors rounded text-surface-300 data-[highlighted]:bg-surface-800 data-[highlighted]:text-white light:data-[highlighted]:text-surface-50 data-[state=checked]:bg-surface-700 data-[state=checked]:text-white light:data-[state=checked]:text-surface-50 data-[state=checked]:font-medium',
+      item: 'px-3 py-2 text-sm cursor-pointer transition-colors rounded text-surface-300 data-[highlighted]:bg-surface-800 data-[state=checked]:bg-surface-700 data-[state=checked]:text-highlighted data-[state=checked]:font-medium',
       itemLeadingIcon: 'text-surface-400 shrink-0',
       itemLeadingAvatar: 'shrink-0',
       itemLeadingChip: 'shrink-0',
@@ -129,7 +126,6 @@ const uiConfig = {
       wrapper: 'min-w-0 flex-1',
       body: 'flex-1 p-4 sm:p-6',
       footer: 'flex items-center gap-2 p-4 sm:px-6',
-      title: 'text-surface-50 font-semibold',
       description: 'mt-1 text-surface-400 text-sm',
     },
   },
@@ -137,21 +133,19 @@ const uiConfig = {
   toast: {
     slots: {
       root: 'relative group overflow-hidden bg-surface-900 border border-surface-700 shadow-xl rounded-lg ring-0 p-4 flex gap-2.5',
-      title: 'text-sm font-medium text-surface-50',
       description: 'text-sm text-surface-300',
     },
   },
   toaster: {
     slots: {
       viewport:
-        'fixed flex flex-col w-[calc(100%-2rem)] sm:w-96 z-(--z-toast) data-[expanded=true]:h-(--height) focus:outline-none',
+        'fixed flex flex-col mb-(--bottom-bar-h) w-[calc(100%-2rem)] sm:w-96 z-(--z-toast) data-[expanded=true]:h-(--height) focus:outline-none',
     },
   },
   // Card configuration - matches TarkovTracker panel elevation and theme-aware borders
   card: {
     slots: {
       root: 'rounded-lg overflow-hidden',
-      title: 'text-surface-50 font-semibold',
       description: 'mt-1 text-surface-400 text-sm',
     },
     variants: {
@@ -172,7 +166,7 @@ const uiConfig = {
   tabs: {
     slots: {
       list: 'bg-surface-900 border border-surface-700/70 rounded-lg',
-      trigger: 'text-surface-300 data-[state=active]:text-surface-50',
+      trigger: 'text-surface-300',
     },
   },
   // Kbd configuration - crisp keycap contrast

@@ -28,8 +28,12 @@ export const GAME_MODE_UI = {
   [GAME_MODES.SEASONAL]: { color: 'warning' },
 } as const satisfies Record<GameMode, { color: 'pvp' | 'pve' | 'warning' }>;
 export const GAME_MODE_VALUES = Object.values(GAME_MODES) as GameMode[];
-// Between seasons, the Season 2 planner and Seasonal teams still use GAME_MODES.
-export const TRACKING_GAME_MODES: readonly GameMode[] = [GAME_MODES.PVP, GAME_MODES.PVE];
+// Between seasons, remove Seasonal here; the modifier planner and Seasonal teams still use GAME_MODES.
+export const TRACKING_GAME_MODES: readonly GameMode[] = [
+  GAME_MODES.PVP,
+  GAME_MODES.PVE,
+  GAME_MODES.SEASONAL,
+];
 export const getTrackingGameMode = (mode: GameMode): GameMode =>
   TRACKING_GAME_MODES.includes(mode) ? mode : GAME_MODES.PVP;
 export const API_TOKEN_PREFIXES = {
@@ -37,29 +41,20 @@ export const API_TOKEN_PREFIXES = {
   [GAME_MODES.PVE]: 'PVE_',
   [GAME_MODES.SEASONAL]: 'SZN_',
 } as const satisfies Record<GameMode, string>;
-export const ACTIVE_SEASON = {
-  number: 1,
-  startsOn: '2026-08-03',
-  endsAt: '2026-12-07T12:00:00.000Z',
-} as const;
-export const ACTIVE_SEASON_NUMBER = ACTIVE_SEASON.number;
-export interface SeasonTimeRemaining {
-  days: number;
-  hours: number;
-  minutes: number;
-  expired: boolean;
+export interface SeasonWindow {
+  readonly number: number;
+  /** Exact UTC launch time; null until it is officially announced. */
+  readonly startsAt: string | null;
+  /** Exact UTC end time; null until it is officially announced. */
+  readonly endsAt: string | null;
 }
-export const getActiveSeasonTimeRemaining = (currentTime = Date.now()): SeasonTimeRemaining => {
-  const remainingMs = Date.parse(ACTIVE_SEASON.endsAt) - currentTime;
-  if (remainingMs <= 0) return { days: 0, hours: 0, minutes: 0, expired: true };
-  const totalMinutes = Math.ceil(remainingMs / 60_000);
-  return {
-    days: Math.floor(totalMinutes / 1_440),
-    hours: Math.floor((totalMinutes % 1_440) / 60),
-    minutes: totalMinutes % 60,
-    expired: false,
-  };
+export const ACTIVE_SEASON: SeasonWindow = {
+  number: 2,
+  // Servers closed for the 1.4.0.0 update at this instant, so no Season 2 event can precede it.
+  startsAt: '2026-12-26T07:00:00.000Z',
+  endsAt: null,
 };
+export const ACTIVE_SEASON_NUMBER = ACTIVE_SEASON.number;
 export const API_GAME_MODES = {
   [GAME_MODES.PVP]: 'regular',
   [GAME_MODES.PVE]: 'pve',

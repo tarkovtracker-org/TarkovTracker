@@ -50,7 +50,7 @@
     v-if="showDismissedNotice"
     role="status"
     data-testid="tarkov-access-dismissed"
-    class="bg-surface-900 border-surface-700 fixed right-4 bottom-4 left-4 z-50 mx-auto flex max-w-md items-center justify-between gap-3 rounded-lg border p-3 shadow-lg sm:left-auto"
+    class="bg-surface-900 border-surface-700 fixed right-4 bottom-[calc(var(--bottom-bar-h,0px)+1rem)] left-4 z-50 mx-auto flex max-w-md items-center justify-between gap-3 rounded-lg border p-3 shadow-lg sm:left-auto"
   >
     <p class="text-surface-200 text-sm">{{ t('tarkov_access.dismissed_notice') }}</p>
     <UButton

@@ -54,6 +54,9 @@ record fresh pre/post-release aggregate rejection windows and deployed RPC/app r
   plus live identity, even across A→B→A. A stale RPC can settle without affecting the replacement
   session. Apply the same fence before dispatching deferred metadata loads. In-flight public
   catalog work keeps its own mode/language/request guard and repairs current progress only.
+- Progress stays editable while startup awaits the cloud. Replay edits made after the local copy
+  was captured onto every state startup accepts, by field, history entry and reset epoch. Start
+  the controller from the accepted cloud state, not the edited store, and upload the difference.
 - Startup retries preserve memory-only edits relative to this tab's original serializer baseline.
   A later shared-slot write cannot become that baseline. A validated unwrapped legacy baseline
   adopts the current owner internally. With no persisted baseline, use unknown or explicit zero
@@ -102,8 +105,9 @@ record fresh pre/post-release aggregate rejection windows and deployed RPC/app r
   Settings permits export, discard or owner-confirmed restore with a fresh reset epoch, after
   retaining the target mode's current progress. Reject other-season restore and mutation while
   writes or import confirmation are blocked. Import a valid 16 MiB-or-smaller recovery file
-  only for a signed-in owner. Add ID-deduplicated entries to the recovery list without applying
-  them. Only explicit discard/removal deletes unrecovered copies.
+  into the current account's list, or the signed-out list when signed out; files name no owner.
+  Add ID-deduplicated entries to that list without applying them. Only explicit discard/removal
+  deletes unrecovered copies.
 - Storage pressure can prune only byte-identical redundant backups. Local export does not
   require a successful save. The status indicator prioritizes memory-only changes and never
   recommends clearing site data or reloading as recovery.
@@ -165,7 +169,8 @@ per machine: it uses app port 3104 and Supabase ports 55421/55422. Run locally o
 trusted network: the Supabase CLI publishes development ports on the Docker host.
 
 The suite checks the saved PvP level in Supabase and reloads it in both the original and
-a clean browser. It also verifies local save while offline and automatic cloud save after
+a clean browser. It holds the initial cloud load open to verify that an edit made meanwhile is uploaded for new and
+existing accounts. It also verifies local save while offline and automatic cloud save after
 reconnect, without clicking Retry. A backup round trip exports real PvP progress, confirms
 its restore through Settings, and verifies the restored level in Supabase and a clean browser.
 
