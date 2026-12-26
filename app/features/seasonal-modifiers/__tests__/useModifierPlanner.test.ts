@@ -18,7 +18,11 @@ const modifier = (id: string, netCost: number): ModifierDisplay => ({
 const perk = modifier('perk', 5);
 const drawback = modifier('drawback', -5);
 const replacement = modifier('replacement', 3);
-function openPlanner(owner = ref<string | null>(null), catalog = ref([perk, drawback])) {
+function openPlanner(
+  owner = ref<string | null>(null),
+  catalog = ref([perk, drawback]),
+  read?: () => Promise<string[] | null>
+) {
   let planner!: ReturnType<typeof useModifierPlanner>;
   const cloud = new Map<string, string[]>();
   const wrapper = mount(
@@ -28,7 +32,7 @@ function openPlanner(owner = ref<string | null>(null), catalog = ref([perk, draw
           createAccountModifierPlan(
             owner,
             {
-              read: async (id) => cloud.get(id) ?? null,
+              read: read ?? (async (id) => cloud.get(id) ?? null),
               initialize: async () => null,
               save: async (id, picks) => {
                 cloud.set(id, picks);
@@ -83,6 +87,42 @@ describe('seasonal modifier selection persistence', () => {
     expect(planner.selected.value.size).toBe(0);
     planner.sharedIds.value = null;
     expect([...planner.selected.value]).toEqual([perk.id]);
+    planner.close();
+  });
+  it('keeps a shared build usable when the account plan cannot load', async () => {
+    const planner = openPlanner(ref('user'), undefined, () => Promise.reject(new Error('offline')));
+    await flushPromises();
+    expect(planner.status.value).toBe('error');
+    planner.sharedIds.value = [];
+    expect(planner.status.value).toBe('ready');
+    toggle(planner, perk);
+    expect([...planner.selected.value]).toEqual([perk.id]);
+    planner.sharedIds.value = null;
+    expect(planner.status.value).toBe('error');
+    planner.close();
+  });
+  it('does not report a failed personal save on a shared build', () => {
+    const planner = openPlanner();
+    const write = vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
+      throw new Error('full');
+    });
+    toggle(planner, perk);
+    write.mockRestore();
+    expect(planner.saveFailed.value).toBe(true);
+    planner.sharedIds.value = [];
+    expect(planner.saveFailed.value).toBe(false);
+    planner.close();
+  });
+  it('drops a blocked-pick message when leaving the shared build', async () => {
+    const costly = modifier('costly', 6);
+    const planner = openPlanner(undefined, ref([perk, drawback, costly]));
+    planner.sharedIds.value = [perk.id];
+    await nextTick();
+    toggle(planner, costly);
+    expect(planner.blocked.value?.name).toBe(costly.name);
+    planner.sharedIds.value = null;
+    await nextTick();
+    expect(planner.blocked.value).toBeNull();
     planner.close();
   });
   it('keeps selections, budget and suggestion when the displayed language changes', () => {

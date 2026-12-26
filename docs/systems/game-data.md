@@ -73,6 +73,7 @@ the official provisional values change.
 | `/api/tarkov/prestige`             | mode             | Prestige levels                                          |
 | `/api/tarkov/editions`             | mode             | Editions, story chapters, seasonal perks                 |
 | `/api/tarkov/season-preview`       | provisional      | Standalone UNTAR Control modifier preview                |
+| `/api/tarkov/kord-breach`          | frozen, English  | Read-only Season 1 modifier archive                      |
 | `/api/tarkov/map-spawns`           | mode             | Map spawn points                                         |
 | `/api/tarkov/achievements`         | mode             | In-game achievement text and artwork for player profiles |
 | `/api/tarkov/strings`              | API language     | Referenced strings for every mode, with English fallback |

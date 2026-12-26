@@ -75,13 +75,13 @@
   const unchangedId = useId();
   const cardClass = computed(() =>
     positive.value
-      ? 'border-perk-line bg-perk-card hover:border-perk-hover has-[input:focus-visible]:ring-perk'
-      : 'border-drawback-line bg-drawback-card hover:border-drawback-hover has-[input:focus-visible]:ring-drawback'
+      ? 'border-perk-line bg-perk-card hover:border-perk-hover has-[input:focus-visible]:ring-primary-400'
+      : 'border-drawback-line bg-drawback-card hover:border-drawback-hover has-[input:focus-visible]:ring-primary-400'
   );
   const selectedClass = computed(() =>
     positive.value
-      ? 'border-perk bg-perk-selected inset-shadow-perk ring-1 ring-perk/50 has-[input:focus-visible]:ring-perk'
-      : 'border-drawback bg-drawback-selected inset-shadow-drawback ring-1 ring-drawback/50 has-[input:focus-visible]:ring-drawback'
+      ? 'border-perk bg-perk-selected inset-shadow-perk ring-1 ring-perk/50 has-[input:focus-visible]:ring-primary-400'
+      : 'border-drawback bg-drawback-selected inset-shadow-drawback ring-1 ring-drawback/50 has-[input:focus-visible]:ring-primary-400'
   );
   const checkboxClass = computed(() => (positive.value ? 'accent-perk' : 'accent-drawback'));
   const signedPoints = (value: number) => (value > 0 ? `+${value}` : `−${Math.abs(value)}`);

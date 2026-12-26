@@ -27,9 +27,14 @@ export function useModifierPlanner(
   const selectedIds = computed(
     () => new Set(sharedIds.value ?? (userId.value ? account.modifierIds : guestIds.value))
   );
-  const status = computed(() => (userId.value ? account.status : 'ready'));
-  const saving = computed(() => !!userId.value && account.saving);
-  const saveFailed = computed(() => (userId.value ? account.saveFailed : guestSaveFailed.value));
+  // A shared build is never saved, so the user's own plan state must not hide or annotate it.
+  const planOwner = computed(() => (sharedIds.value ? null : userId.value));
+  const status = computed(() => (planOwner.value ? account.status : 'ready'));
+  const saving = computed(() => !!planOwner.value && account.saving);
+  const saveFailed = computed(() => {
+    if (sharedIds.value) return false;
+    return userId.value ? account.saveFailed : guestSaveFailed.value;
+  });
   const picked = computed(() => items.value.filter((item) => selectedIds.value.has(item.id)));
   const selected = computed(() => new Set(picked.value.map((item) => item.id)));
   const available = computed(() => items.value.filter((item) => !selectedIds.value.has(item.id)));
@@ -40,6 +45,9 @@ export function useModifierPlanner(
   const suggestion = computed(() => suggestPicks(net.value, available.value));
   // Only the id is stored; the name is read from the current items so a language switch updates it.
   const blockedPick = ref<{ id: string; attempted: number; minimum: number } | null>(null);
+  watch(sharedIds, () => {
+    blockedPick.value = null;
+  });
   const blocked = computed(() => {
     const pick = blockedPick.value;
     const item = pick && items.value.find((entry) => entry.id === pick.id);

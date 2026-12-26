@@ -1,5 +1,5 @@
 import { mount } from '@vue/test-utils';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createI18n } from 'vue-i18n';
 import ModifierCard from '@/features/seasonal-modifiers/ModifierCard.vue';
 import en from '@/locales/en.json';
@@ -33,6 +33,7 @@ function show(extra: Partial<ModifierDisplay>) {
 const pointer = (type: string, pointerType: string) =>
   Object.assign(new MouseEvent(type, { bubbles: true, cancelable: true }), { pointerType });
 describe('Season 1 badges', () => {
+  afterEach(() => vi.useRealTimers());
   it('shows the earlier cost and effect on tap without selecting the modifier', async () => {
     const card = show({ previous: { netCost: 5, effect: 'Level 15' } });
     const badge = card.get('button');
@@ -45,18 +46,27 @@ describe('Season 1 badges', () => {
     expect(card.emitted('toggle')).toBeUndefined();
     card.unmount();
   });
-  it('opens on mouse hover, stays open on click, and closes on leave', async () => {
+  it('opens on hover, survives a click and a move onto the details, then closes', async () => {
+    vi.useFakeTimers();
     const card = show({ previous: { netCost: 5, effect: 'Level 15' } });
     const badge = card.get('button').element;
-    for (const [type, open] of [
-      ['pointerenter', true],
-      ['click', true],
-      ['pointerleave', false],
-    ] as const) {
-      badge.dispatchEvent(pointer(type, 'mouse'));
+    const send = async (target: Element, type: string) => {
+      target.dispatchEvent(pointer(type, 'mouse'));
+      vi.advanceTimersByTime(100);
       await nextTick();
-      expect(card.text().includes('Level 15')).toBe(open);
-    }
+    };
+    await send(badge, 'pointerenter');
+    await send(badge, 'click');
+    await send(badge, 'pointerleave');
+    const details = card.get('[lang="en"]').element.parentElement!;
+    await send(details, 'pointerenter');
+    vi.advanceTimersByTime(1000);
+    await nextTick();
+    expect(card.text()).toContain('Level 15');
+    await send(details, 'pointerleave');
+    vi.advanceTimersByTime(1000);
+    await nextTick();
+    expect(card.text()).not.toContain('Level 15');
     card.unmount();
   });
   it('separates unchanged and new modifiers', () => {
