@@ -218,12 +218,14 @@
         })
       : null
   );
+  // The archive has no picks and hides this filter, so a shared link must not empty it.
+  const selectedOnly = computed(() => !archive.value && onlySelected.value);
   const filtering = computed(
-    () => onlySelected.value || category.value !== 'all' || !!query.value.trim()
+    () => selectedOnly.value || category.value !== 'all' || !!query.value.trim()
   );
   const matches = computed(() =>
     (archive.value ? historyItems.value : items.value)
-      .filter((item) => !onlySelected.value || selected.value.has(item.id))
+      .filter((item) => !selectedOnly.value || selected.value.has(item.id))
       .filter((item) => category.value === 'all' || item.category === category.value)
       .filter((item) =>
         matchesSearch(

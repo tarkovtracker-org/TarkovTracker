@@ -56,7 +56,7 @@
           :key="channel"
           :channel="channel"
           :title="t('promoted_stream.player_title', { streamer: displayName })"
-          class="h-[360px] w-full min-w-[400px] border-0"
+          class="h-[min(360px,calc(100dvh-var(--bottom-bar-h,0px)-4.5rem))] w-full min-w-[400px] border-0"
           @ready="handlePlayerReady"
           @offline="handlePlayerOffline"
         />
