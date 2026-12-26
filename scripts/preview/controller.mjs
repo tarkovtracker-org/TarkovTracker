@@ -494,6 +494,15 @@ function bindsTestMerge(candidate, pull) {
     SHA_PATTERN.test(String(pull?.merge_commit_sha)),
   ].every(Boolean);
 }
+function changedReadinessBase(candidate, merge, claimed) {
+  return candidate.readiness && merge && claimed && claimed.parents[0] !== merge.parents[0];
+}
+async function recordedReadinessMerge(github, context, run, pull, sha) {
+  if (!(await recordedMerge(github, context, run, pull, sha))) return null;
+  const pinned = await readinessMerge(github, context, pull, sha);
+  if (!pinned) return null;
+  return { checkedOutSha: sha, treeSha: pinned.tree, readinessBase: pinned.parents[0] };
+}
 // Planning authenticates GitHub's test merge. Recheck that immutable commit before upload,
 // even if GitHub has since regenerated the PR ref on a newer main.
 async function mergeBoundExpectation({
@@ -508,19 +517,13 @@ async function mergeBoundExpectation({
   if (!bindsTestMerge(candidate, pull)) return expected;
   const merge = await expectedMerge(github, context, pull, candidate);
   const claimed = await claimedMerge(github, context, manifest.checkedOutSha, expected, merge);
-  if (candidate.readiness && merge && claimed && claimed.parents[0] !== merge.parents[0]) {
-    const sha = manifest.checkedOutSha;
-    if (await recordedMerge(github, context, run, pull, sha)) {
-      const pinned = await readinessMerge(github, context, pull, sha);
-      if (pinned)
-        return {
-          ...expected,
-          checkedOutSha: sha,
-          treeSha: pinned.tree,
-          readinessBase: pinned.parents[0],
-        };
-    }
+  if (changedReadinessBase(candidate, merge, claimed)) {
+    const pinned = await recordedReadinessMerge(github, context, run, pull, manifest.checkedOutSha);
+    if (pinned) return { ...expected, ...pinned };
   }
+  return currentMergeExpectation(expected, candidate, pull, manifest, claimed, merge);
+}
+function currentMergeExpectation(expected, candidate, pull, manifest, claimed, merge) {
   return {
     ...expected,
     // The PR API base snapshot belongs to the artifact claim. Only the verified
