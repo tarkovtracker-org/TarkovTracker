@@ -20,6 +20,7 @@
       class="relative z-0 flex flex-1 flex-col pt-(--shell-bar-h)"
       :style="{
         marginLeft: mainMarginLeft,
+        '--content-left': mainMarginLeft,
       }"
     >
       <ClientOnly>
@@ -44,6 +45,7 @@
       :style="{
         marginLeft: mainMarginLeft,
         width: `calc(100% - ${mainMarginLeft})`,
+        marginBottom: 'var(--bottom-bar-h, 0px)',
       }"
     />
   </div>

@@ -23,6 +23,19 @@ function runJobs(state, params) {
   assert.equal(params.attempt_number, state.runs[params.run_id].run_attempt);
   return state.jobs[params.run_id] ?? [];
 }
+function queueComparison(paths) {
+  const main = { sha: mainSha };
+  return {
+    status: 'ahead',
+    ahead_by: 1,
+    behind_by: 0,
+    total_commits: 1,
+    base_commit: main,
+    merge_base_commit: main,
+    commits: [{ sha: queueSha, parents: [main] }],
+    files: paths.map((filename) => ({ status: 'modified', filename })),
+  };
+}
 function fixture() {
   const state = {
     queueRef: queueSha,
@@ -78,6 +91,7 @@ function fixture() {
       url: 'https://example.pages.dev',
     },
     calls: [],
+    changed: ['supabase/migrations/example.sql'],
   };
   state.latestRuns = [state.runs[400]];
   const github = {
@@ -96,7 +110,13 @@ function fixture() {
           return { data: state.pull };
         },
       },
-      repos: { listCommitStatusesForRef: 'statuses' },
+      repos: {
+        listCommitStatusesForRef: 'statuses',
+        compareCommits: async ({ base, head }) => {
+          assert.deepEqual([base, head], [mainSha, queueSha]);
+          return { data: queueComparison(state.changed) };
+        },
+      },
       actions: {
         getWorkflowRun: async ({ run_id }) => {
           const run = state.runs[run_id];
@@ -343,6 +363,97 @@ for (const [name, [reason, mutate]] of Object.entries(rejected)) {
     assert.match(result.reason, reason);
   });
 }
+const databaseJob = (state) => state.jobs[400].find((job) => job.name === 'Supabase DB');
+test('a source PR that skipped Supabase DB is reused only when main proves the skip', async () => {
+  const f = fixture();
+  databaseJob(f.state).conclusion = 'skipped';
+  f.state.changed = ['app/stores/tarkov.ts', 'docs/topic.md'];
+  assert.equal((await decide(f)).reused, true);
+  const unproven = {
+    'a database input changed too': (s) => s.changed.push('package.json'),
+    'an unknown path changed too': (s) => s.changed.push('unknown/path'),
+    'the comparison is truncated': (s) => (s.changed = Array(300).fill('app/a.ts')),
+    'the job failed': (s) => (databaseJob(s).conclusion = 'failure'),
+    'the job is missing': (s) =>
+      (s.jobs[400] = s.jobs[400].filter((job) => job.name !== 'Supabase DB')),
+  };
+  for (const [reason, mutate] of Object.entries(unproven)) {
+    const g = fixture();
+    databaseJob(g.state).conclusion = 'skipped';
+    g.state.changed = ['app/stores/tarkov.ts'];
+    mutate(g.state);
+    assert.match((await decide(g)).reason ?? '', /full validation: Supabase DB/, reason);
+  }
+});
+function previewExemptFixture() {
+  const f = codeqlFixture();
+  f.state.changed = ['scripts/ci/example.mjs', 'tests/example.test.ts'];
+  // The controller publishes "not applicable" for these heads, so there is no deployment evidence.
+  f.state.status = null;
+  f.state.artifacts = [];
+  return f;
+}
+test('a change that needs no preview reuses PR CI from the recorded test merge tree', async () => {
+  const f = previewExemptFixture();
+  const { codeqlStep, ...result } = await decide(f);
+  assert.equal(codeqlStep, f.step);
+  assert.deepEqual(result, {
+    reused: true,
+    pullRequest: 7,
+    headSha: prHead,
+    treeSha: tree,
+    baseSha: mainSha,
+    ciRunId: 400,
+  });
+  assert.deepEqual(await queueOutputs(f), { reused: 'true', codeql_reused: 'true' });
+});
+const exemptRejections = {
+  'the change needs a preview': [
+    /no current successful preview/,
+    (f) => f.state.changed.push('app/app.vue'),
+  ],
+  'the queue change is unreadable': [
+    /no current successful preview/,
+    (f) => (f.state.changed = Array(300).fill('scripts/ci/example.mjs')),
+  ],
+  'the tested tree differs': [/No CodeQL record/, (f) => (f.analyzedCommit.tree.sha = mainSha)],
+  'the tested base differs': [
+    /No CodeQL record/,
+    (f) => (f.analyzedCommit.parents[0].sha = queueSha),
+  ],
+  'the tested head differs': [
+    /No CodeQL record/,
+    (f) => (f.analyzedCommit.parents[1].sha = mainSha),
+  ],
+  'CodeQL did not run': [/No CodeQL record/, (f) => (f.job.conclusion = 'skipped')],
+  'the analysis is from another attempt': [
+    /No CodeQL record/,
+    (f) => (f.analysis.created_at = '2026-12-11T09:00:00Z'),
+  ],
+  'PR CI failed': [/not the PR head run/, (f) => (f.state.runs[400].conclusion = 'failure')],
+  'PR CI is still running': [
+    /not the PR head run/,
+    (f) => (f.state.runs[400].status = 'in_progress'),
+  ],
+  'PR CI was reduced': [
+    /did not run full validation: Type Check/,
+    (f) => (f.state.jobs[400] = f.state.jobs[400].filter((job) => job.name !== 'Type Check')),
+  ],
+  'the head has no CI run': [/has no CI run/, (f) => (f.state.latestRuns = [])],
+  'the PR comes from a fork': [
+    /ordinary PR/,
+    (f) => (f.state.pull.head.repo.full_name = 'fork/repo'),
+  ],
+};
+for (const [name, [reason, mutate]] of Object.entries(exemptRejections)) {
+  test(`a change without a preview validates in full when ${name}`, async () => {
+    const f = previewExemptFixture();
+    mutate(f);
+    const result = await decide(f);
+    assert.equal(result.reused, false);
+    assert.match(result.reason, reason);
+  });
+}
 test('unexpected API failures fail closed to full validation in the safe entry points', async () => {
   const f = fixture();
   f.github.rest.pulls.get = async () => {
@@ -400,7 +511,6 @@ test('full-validation job names match the CI workflow job names', () => {
     'Fallow audit': 'fallow',
     'Lint & Format': 'lint-format',
     'Type Check': 'typecheck',
-    'Coverage thresholds': 'coverage',
     Validate: 'validate',
     'Supabase DB': 'supabase-db',
     'Systems drift check': 'systems-drift',
@@ -411,6 +521,8 @@ test('full-validation job names match the CI workflow job names', () => {
     if (name.startsWith('Test (shard ')) continue;
     assert.match(jobBlock(ci, jobs[name]), new RegExp(`^ {4}name: ${name}$`, 'm'), name);
   }
+  // Coverage gates main only, so neither queue nor main reuse may depend on it.
+  assert.ok(!FULL_VALIDATION_JOBS.includes('Coverage thresholds'));
   const test = jobBlock(ci, 'test');
   assert.match(
     test,

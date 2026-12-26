@@ -1,7 +1,7 @@
 # scripts/checks/
 
 Formatting, linting, and consistency checks. Each one runs locally through a `pnpm` command and
-most also run in CI or the pre-commit hook.
+most also run in CI or a Git hook.
 
 For manual progress checks, use `pnpm run test:progress-app` for application behavior or
 `pnpm run test:progress-native` for cross-renderer repository checks. Set `W10_CHROMIUM` to the Chromium
@@ -13,8 +13,10 @@ executable path for both commands. The application check requires an isolated lo
 | `format-files.mjs`            | Runs Prettier over tracked files.                                                                                                                                                           | `format:prettier`, `format:check:prettier`                |
 | `lint-blank-lines.mjs`        | Enforces the compact blank-line style; `--fix` rewrites files.                                                                                                                              | `lint:blank-lines`, `format:blank-lines`, pre-commit      |
 | `lint-i18n.mjs`               | Fails on broken locales and unused `en.json` keys; ignores untranslated.                                                                                                                    | `i18n:check`, pre-commit                                  |
+| `nuxt-dev.mjs`                | Runs a Nuxt CLI command in development mode on every platform.                                                                                                                              | `typecheck`, `format`, `lint:fix`                         |
 | `nuxt-prepare.mjs`            | Runs `nuxt prepare` and fails if it prints a warning, such as a duplicated auto-import.                                                                                                     | `lint`                                                    |
 | `fallow-audit.mjs`            | Runs Fallow code-health checks on changes against a base ref.                                                                                                                               | `lint:fallow`                                             |
+| `pre-push.mjs`                | Runs `fallow-audit.mjs` before a push that contains code.                                                                                                                                   | pre-push                                                  |
 | `check-systems-drift.mjs`     | Verifies volatile facts in `docs/systems/` still match the code.                                                                                                                            | `systems:check`, `ci.yml`                                 |
 | `check-pr-title.mjs`          | Requires a conventional type prefix on the PR title.                                                                                                                                        | `pr-title.yml`                                            |
 | `audit-dependencies.mjs`      | Fails on any production advisory not in its reviewed, expiring list.                                                                                                                        | `audit:dependencies`, `security.yml`                      |
@@ -22,7 +24,7 @@ executable path for both commands. The application check requires an isolated lo
 | `commit-types.mjs`            | Allowed conventional types, shared with `commitlint.config.js`.                                                                                                                             | `check-pr-title.mjs`, commitlint                          |
 | `check-supabase-db.sh`        | Rebuilds the **local** Supabase DB from migrations and lints the schema.                                                                                                                    | `supabase:check`                                          |
 | `check-supabase-ci.mjs`       | Gives CI an isolated local project and available port, restores configuration, and records bounded port ownership diagnostics.                                                              | `ci.yml`; startup diagnostics from `check-supabase-db.sh` |
-| `seed-lighthouse-catalog.mjs` | Seeds local KV with a verified public catalog release.                                                                                                                                      | Lighthouse in `pr-checks.yml`                             |
+| `seed-lighthouse-catalog.mjs` | Seeds local KV with a verified public catalog release.                                                                                                                                      | `lighthouse.yml`                                          |
 | `*.test.mjs`                  | Vitest tests for the scripts above.                                                                                                                                                         | `pnpm run test`                                           |
 
 ## Other checks

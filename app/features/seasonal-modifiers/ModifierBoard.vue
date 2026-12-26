@@ -1,29 +1,27 @@
 <template>
   <section
-    class="border-surface-700 bg-surface-950/45 flex min-w-0 flex-col overflow-hidden rounded-xl border"
+    class="border-surface-700 bg-modifier-base flex min-w-0 flex-col overflow-hidden rounded-xl border"
   >
     <header class="flex items-center justify-between gap-3 border-b px-4 py-3" :class="headerClass">
       <div>
         <h2 :id="headingId" class="font-semibold">{{ title }}</h2>
-        <p class="text-surface-300 text-xs">{{ $t(`page.seasonal_modifiers.${side}_hint`) }}</p>
       </div>
       <UBadge color="neutral" variant="outline">{{ items.length }}</UBadge>
     </header>
-    <div
-      tabindex="0"
-      role="region"
-      :aria-labelledby="headingId"
-      class="max-h-112 overflow-y-auto overscroll-contain px-2.5 pb-3"
-    >
+    <div role="region" :aria-labelledby="headingId" class="px-2.5 pb-3">
       <p v-if="!items.length" class="text-surface-300 p-4 text-sm">
         {{ $t('page.seasonal_modifiers.empty') }}
       </p>
-      <section v-for="group in groups" :key="group.key">
-        <h3
-          class="bg-surface-950 text-surface-300 sticky top-0 z-10 px-1 pt-2.5 pb-1.5 text-xs font-semibold uppercase"
-        >
-          {{ group.label }}
-        </h3>
+      <ModifierGroup
+        v-for="group in groups"
+        :key="group.key"
+        :label="group.label"
+        :count="group.entries.length"
+        :selected-count="group.selectedCount"
+        :collapsible="!showAll"
+        :collapsed="!showAll && collapsed.has(group.id)"
+        @toggle="emit('toggleGroup', group.id)"
+      >
         <ModifierCard
           v-for="entry in group.entries"
           :key="entry.id"
@@ -33,12 +31,13 @@
           :blocked="blocked(entry)"
           @toggle="emit('toggle', entry, $event)"
         />
-      </section>
+      </ModifierGroup>
     </div>
   </section>
 </template>
 <script setup lang="ts">
   import ModifierCard from '@/features/seasonal-modifiers/ModifierCard.vue';
+  import ModifierGroup from '@/features/seasonal-modifiers/ModifierGroup.vue';
   import {
     groupModifiers,
     type ModifierDisplay,
@@ -50,24 +49,35 @@
     selected: ReadonlySet<string>;
     order: ModifierOrder;
     floor: number;
+    collapsed: ReadonlySet<string>;
+    /** Filtered results ignore collapsed groups, so matches are never hidden. */
+    showAll: boolean;
   }>();
-  const emit = defineEmits<{ toggle: [modifier: ModifierDisplay, event: Event] }>();
+  const emit = defineEmits<{
+    toggle: [modifier: ModifierDisplay, event: Event];
+    toggleGroup: [id: string];
+  }>();
   const { t, locale } = useI18n({ useScope: 'global' });
   const headingId = useId();
   const positive = computed(() => props.side === 'perks');
   const title = computed(() => t(`page.seasonal_modifiers.${props.side}`));
   const headerClass = computed(() =>
     positive.value
-      ? 'border-success-500/30 bg-success-500/15 text-success-200'
-      : 'border-error-500/30 bg-error-500/15 text-error-200'
+      ? 'border-perk-line bg-perk-banner/55 text-perk-heading'
+      : 'border-drawback-line bg-drawback-banner/55 text-drawback-heading'
   );
   const blocked = (entry: ModifierDisplay) =>
-    positive.value && !props.selected.has(entry.id) && props.floor + entry.netCost > 0;
+    !entry.archiveConflicts &&
+    positive.value &&
+    !props.selected.has(entry.id) &&
+    props.floor + entry.netCost > 0;
   const groups = computed(() =>
     groupModifiers(props.items, props.order, locale.value)
       .filter((group) => group.entries.length)
       .map((group) => ({
         ...group,
+        id: `${props.side}:${group.key}`,
+        selectedCount: group.entries.filter((entry) => props.selected.has(entry.id)).length,
         label:
           typeof group.key === 'number'
             ? t(`page.seasonal_modifiers.${props.side}_points`, group.key)

@@ -3,13 +3,17 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import { ref } from 'vue';
 import DrawerGameSettings from '@/features/drawer/DrawerGameSettings.vue';
 import { ACTIVE_SEASON_NUMBER, GAME_MODES, type GameMode } from '@/utils/constants';
-const season = vi.hoisted(() => ({ endsAt: null as string | null }));
+const season = vi.hoisted(() => ({ endsAt: null as string | null, live: false }));
 vi.mock('@/utils/constants', async (importOriginal) => {
   const constants = await importOriginal<typeof import('@/utils/constants')>();
   return {
     ...constants,
     get ACTIVE_SEASON() {
       return { ...constants.ACTIVE_SEASON, endsAt: season.endsAt };
+    },
+    get TRACKING_GAME_MODES() {
+      const { PVP, PVE, SEASONAL } = constants.GAME_MODES;
+      return season.live ? [PVP, PVE, SEASONAL] : [PVP, PVE];
     },
   };
 });
@@ -60,12 +64,13 @@ describe('DrawerGameSettings', () => {
   beforeEach(() => {
     currentGameMode.value = GAME_MODES.PVP;
     metadataLoading.value = false;
+    season.live = false;
     vi.clearAllMocks();
   });
   afterEach(() => {
     vi.useRealTimers();
   });
-  it('offers every tracked mode and switches to PvE', async () => {
+  it('lists every mode and switches to PvE', async () => {
     const wrapper = mount(DrawerGameSettings);
     const group = wrapper.get('[role="group"][aria-label="Select game mode"]');
     const buttons = group.findAll('button');
@@ -81,6 +86,31 @@ describe('DrawerGameSettings', () => {
     await vi.waitFor(() => expect(switchGameModeMock).toHaveBeenCalledWith(GAME_MODES.PVE));
     expect(fetchAllDataMock).toHaveBeenCalled();
     expect(group.get('[aria-pressed="true"]').text()).toBe('PvE');
+    wrapper.unmount();
+  });
+  it('shows Seasonal disabled with the reason until the season is live', async () => {
+    const wrapper = mount(DrawerGameSettings);
+    const buttons = wrapper.get('[role="group"][aria-label="Select game mode"]').findAll('button');
+    const seasonal = buttons[2]!;
+    expect(buttons.map((button) => button.element.disabled)).toEqual([false, false, true]);
+    expect(wrapper.get(`[id="${seasonal.attributes('aria-describedby')}"]`).text()).toBe(
+      'Seasonal unlocks once the new season is live'
+    );
+    await seasonal.trigger('click');
+    expect(switchGameModeMock).not.toHaveBeenCalled();
+    wrapper.unmount();
+  });
+  it('enables Seasonal once the season is live', async () => {
+    season.live = true;
+    const wrapper = mount(DrawerGameSettings);
+    const group = wrapper.get('[role="group"][aria-label="Select game mode"]');
+    const seasonal = group.findAll('button')[2]!;
+    expect(seasonal.element.disabled).toBe(false);
+    expect(seasonal.attributes('aria-describedby')).toBeUndefined();
+    expect(wrapper.text()).not.toContain('Seasonal unlocks');
+    await seasonal.trigger('click');
+    await vi.waitFor(() => expect(switchGameModeMock).toHaveBeenCalledWith(GAME_MODES.SEASONAL));
+    expect(group.get('[aria-pressed="true"]').text()).toBe('Seasonal');
     wrapper.unmount();
   });
   it('renders BEAR before USEC with their matching emblems', async () => {
