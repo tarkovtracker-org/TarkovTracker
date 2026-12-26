@@ -54,7 +54,9 @@ the objective in the current game mode. When no tasks are available, the unfilte
 also explains other unmet requirements, hidden tasks or completion.
 The trader hub's Overview, Trader tasks and Unlocks tabs keep the selected trader.
 By trader and `/traders/tasks?trader=<id>` use the shared Tasks list and group by in-game task
-section outside search. `/traders/unlocks` lists unmet trader requirements for tasks and hideout levels,
+section outside search. Loyalty Level sections collapse independently and start expanded; the choice
+is browser-local per game mode and trader (`useTraderSectionCollapse.ts`). Focused, pinned and searched
+tasks stay visible. `/traders/unlocks` lists unmet trader requirements for tasks and hideout levels,
 plus purchases unlocked by completing quests. Filter by unlock type or use `?tier=<level>`
 to show the corresponding loyalty level. Browsing Overview and Unlocks preserves the saved
 task graph selection.
