@@ -68,19 +68,18 @@
               </button>
             </details>
           </div>
-          <label
+          <button
             v-if="landmarks != null"
-            class="border-line-subtle flex min-h-9 cursor-pointer items-center justify-between gap-2 border-b px-2 pb-2 text-xs font-semibold"
+            type="button"
+            role="checkbox"
+            data-layer="landmarks"
+            :aria-checked="landmarks"
+            class="border-line-subtle focus-visible:ring-primary-400 hover:bg-state-hover flex min-h-9 w-full items-center gap-2 rounded-md border-b px-2 py-2 text-left text-xs font-semibold focus:outline-hidden focus-visible:ring-2 focus-visible:ring-inset"
+            @click="emit('toggle-landmarks')"
           >
+            <MapCheckboxMark :state="landmarks" />
             {{ t('maps.layers.landmarks') }}
-            <input
-              type="checkbox"
-              data-layer="landmarks"
-              class="accent-warning-400 size-4 shrink-0"
-              :checked="landmarks"
-              @change="emit('toggle-landmarks')"
-            />
-          </label>
+          </button>
           <MapLayerList
             :groups="groups"
             :boss-spawns="bossSpawns"
@@ -122,6 +121,7 @@
 </template>
 <script setup lang="ts">
   import MapBasemapControl from '@/features/maps/MapBasemapControl.vue';
+  import MapCheckboxMark from '@/features/maps/MapCheckboxMark.vue';
   import MapLayerList from '@/features/maps/MapLayerList.vue';
   import MapLegendPanel from '@/features/maps/MapLegendPanel.vue';
   import MapViewSettings from '@/features/maps/MapViewSettings.vue';

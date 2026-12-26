@@ -289,9 +289,15 @@ describe('LeafletMap controls', () => {
     await wrapper.setProps({
       map: { ...mapData, svg: maps.customs.svg as unknown as MapSvgConfig },
     });
-    expect((row('landmarks').element as HTMLInputElement).checked).toBe(false);
-    await row('landmarks').setValue(true);
+    const landmarks = row('landmarks');
+    expect(landmarks.attributes('role')).toBe('checkbox');
+    expect(landmarks.attributes('aria-checked')).toBe('false');
+    await landmarks.trigger('click');
+    expect(landmarks.attributes('aria-checked')).toBe('true');
     expect(savedLayers.value).toEqual({ landmarks: true });
+    await landmarks.trigger('click');
+    expect(landmarks.attributes('aria-checked')).toBe('false');
+    expect(savedLayers.value).toEqual({ landmarks: false });
     wrapper.unmount();
   });
   it('shows and remembers the boss layer, with raid chances one tap away from its row', async () => {
