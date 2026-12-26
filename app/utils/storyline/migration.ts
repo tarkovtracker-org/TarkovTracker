@@ -62,13 +62,18 @@ export const STORY_OBJECTIVE_ID_ALIASES: Readonly<
   },
 };
 /**
- * Client-shaped objective IDs the game removed with no equivalent. Listed explicitly because an
- * unknown client ID is otherwise kept. A listed ID the catalog still publishes is left alone.
+ * Client-shaped objective IDs the game removed with no equivalent, each with the objective that took
+ * its place. Listed explicitly because an unknown client ID is otherwise kept. A partial chapter can
+ * omit an objective that still exists, so a mark is dropped only once the replacement is published.
  */
-const RETIRED_STORY_OBJECTIVE_IDS: Readonly<Record<string, readonly string[]>> = {
+const RETIRED_STORY_OBJECTIVE_IDS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   // "Bring Roubles to pay for the insertion onto the icebreaker" (tarkov-data-overlay #610). The
   // marine repair kit objectives that replace them ask for a different item, so they are no alias.
-  boreas: ['69e7871c5088efad039bac2a', '69e7888de4ffa7159fc3ec35', '69e78b09e728378a9d0f4925'],
+  boreas: {
+    '69e7871c5088efad039bac2a': '6a8d6e17412e94fdc8d6fbc8',
+    '69e7888de4ffa7159fc3ec35': '6a8d72f7290811fd686f9500',
+    '69e78b09e728378a9d0f4925': '6a8d7347f014415a1b8742d7',
+  },
 };
 export interface StoryObjectiveMigrationResult {
   objectives: StoredObjectives;
@@ -87,7 +92,7 @@ interface MigrationContext {
   /** The chapter's objective list is a projection, so an absent ID may still exist. */
   coveragePartial: boolean;
   published: ReadonlySet<string>;
-  retired: ReadonlySet<string>;
+  retired: Readonly<Record<string, string>>;
   stored: StoredObjectives;
 }
 type Disposition = { kind: 'keep' } | { kind: 'move'; to: string } | { kind: 'drop' };
@@ -120,9 +125,12 @@ const classifyAliasedObjective = (alias: string, context: MigrationContext): Dis
 };
 const aliasFor = (objectiveId: string, context: MigrationContext): string | undefined =>
   Object.hasOwn(context.aliases, objectiveId) ? context.aliases[objectiveId] : undefined;
+/** Absence alone is no proof in a partial chapter, but the published replacement is. */
+const isRetired = (objectiveId: string, { published, retired }: MigrationContext): boolean =>
+  Object.hasOwn(retired, objectiveId) && published.has(retired[objectiveId]!);
 /** An ID nothing publishes or re-keys: gone if retired or if the contract can never accept it. */
 const classifyUnknownObjective = (objectiveId: string, context: MigrationContext): Disposition => {
-  if (context.retired.has(objectiveId)) return { kind: 'drop' };
+  if (isRetired(objectiveId, context)) return { kind: 'drop' };
   return CLIENT_OBJECTIVE_ID.test(objectiveId) ? { kind: 'keep' } : { kind: 'drop' };
 };
 /**
@@ -174,12 +182,10 @@ const chapterAliases = (chapterId: string): Readonly<Record<string, string>> =>
   Object.hasOwn(STORY_OBJECTIVE_ID_ALIASES, chapterId)
     ? (STORY_OBJECTIVE_ID_ALIASES[chapterId] ?? {})
     : {};
-const chapterRetiredIds = (chapterId: string): ReadonlySet<string> =>
-  new Set(
-    Object.hasOwn(RETIRED_STORY_OBJECTIVE_IDS, chapterId)
-      ? RETIRED_STORY_OBJECTIVE_IDS[chapterId]
-      : []
-  );
+const chapterRetiredIds = (chapterId: string): Readonly<Record<string, string>> =>
+  Object.hasOwn(RETIRED_STORY_OBJECTIVE_IDS, chapterId)
+    ? (RETIRED_STORY_OBJECTIVE_IDS[chapterId] ?? {})
+    : {};
 const migrationContext = (chapter: StoryChapter, stored: StoredObjectives): MigrationContext => ({
   aliases: chapterAliases(chapter.id),
   coveragePartial: chapter.referenceCoverage?.partial === true,

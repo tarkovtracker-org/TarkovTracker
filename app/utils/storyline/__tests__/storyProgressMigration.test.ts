@@ -202,9 +202,16 @@ describe('storyProgressMigration', () => {
       const result = migrateStoryChapterObjectives({ [BOARD]: mark, [ARRIVE]: arrival }, after);
       expect(result.objectives).toEqual({ [ARRIVE]: arrival });
     });
+    it('keeps Roubles marks a partial catalog omits before their repair kits are published', () => {
+      const omitted = chapter([ARRIVE, KITS[0]!, unrelated], 'boreas');
+      const marks = Object.fromEntries(ROUBLES.map((id) => [id, mark]));
+      const result = migrateStoryChapterObjectives(marks, omitted);
+      expect(result).toMatchObject({ migrated: 0, dropped: 1, changed: true });
+      expect(result.objectives).toEqual({ [ROUBLES[1]!]: mark, [ROUBLES[2]!]: mark });
+    });
     it('retires the Roubles ids only in Boreas', () => {
       const other = { [ROUBLES[0]!]: mark };
-      const result = migrateStoryChapterObjectives(other, chapter([CURRENT_ID]));
+      const result = migrateStoryChapterObjectives(other, chapter([CURRENT_ID, ...KITS]));
       expect(result.objectives).toEqual(other);
     });
   });

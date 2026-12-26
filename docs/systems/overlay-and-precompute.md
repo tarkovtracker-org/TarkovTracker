@@ -293,7 +293,8 @@ projection, while a complete chapter that omits it settles the question and the 
 is also dropped when no alias names it and its ID cannot satisfy the story schema's client-ID shape, so
 it can never resolve again and would otherwise be re-synced forever, and when the successor already
 carries the player's own mark; a client ID in `RETIRED_STORY_OBJECTIVE_IDS` (removed by the game
-with no equivalent) is dropped once the catalog stops publishing it; any other unrecognized client ID
+with no equivalent) is dropped once the catalog stops publishing it and publishes the objective that
+took its place, because a partial chapter can omit an objective that still exists; any other unrecognized client ID
 is kept for the projection reason. Lookups use own properties, so an
 inherited key such as `constructor` is treated as saved data rather than as a published objective. Nothing is dropped unless the loaded chapter itself proves the client-ID contract, so a
 stale, curated, or failed catalog load cannot delete progress. Ambiguous re-keys are left unmapped
