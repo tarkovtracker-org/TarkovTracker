@@ -1,4 +1,4 @@
-import { defaultState, type UserProgressData, type UserState } from '@/stores/progressState';
+import { defaultState, type UserState } from '@/stores/progressState';
 import {
   acknowledgeHistoricalReconciliation,
   blockAccountRecoveryRetentionForOwner,
@@ -13,7 +13,9 @@ import {
   persistActiveProgressValue,
   progressStorageSerializer,
   readPersistedProgressState,
+  rebaseLiveProgressEdits,
   safeGetItem,
+  sameSyncedProgress,
   setActiveProgressWritesBlocked,
   type PersistedProgressSnapshot,
 } from '@/stores/tarkov/localStorage';
@@ -39,6 +41,7 @@ import {
 } from '@/stores/tarkov/taskIdentityProgress';
 import { delay } from '@/utils/async';
 import {
+  ACTIVE_SEASON_NUMBER,
   GAME_MODES,
   GAME_MODE_VALUES,
   getTrackingGameMode,
@@ -57,6 +60,7 @@ import { mergeTaskAvailability, type ConfirmationMap } from '@/utils/taskAvailab
 import { parseUserScopedStorage } from '@/utils/userScopedStorage';
 import type { LocalIgnoredReason, UseToastI18nReturn } from '@/composables/useToastI18n';
 import type { StartupOwnershipGuard } from '@/stores/tarkov/startupOwnership';
+import type { UserProgressData } from '@/types/progress';
 import type { SupabaseUser } from '@/types/supabase-plugin';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { TaskIdAliases } from '@tarkovtracker/progress-contracts/taskIdAliases';
@@ -66,8 +70,10 @@ const LOAD_RETRY_DELAY_MS = 500;
 const NO_ROWS_ERROR_CODE = 'PGRST116';
 export type StartupLoadResult = {
   hadRemoteData: boolean;
-  /** Default baseline for retained startup intent when no cloud metadata or mode rows exist. */
+  /** Baseline for retained intent: cloud defaults without any rows, or the state edits followed. */
   initialAcknowledgedState?: UserState;
+  /** The player edited progress while the load ran; those edits still need an upload. */
+  hasUnsavedEdits: boolean;
   /** Local progress was uploaded to an account with no cloud record. */
   migratedLocalState: boolean;
   needsRemoteCleanup: boolean;
@@ -92,7 +98,10 @@ export type StartupLoadContext = {
 type LocalStartupContext = StartupLoadContext & {
   preservedSnapshot: PersistedProgressSnapshot | null;
 };
-type StartupResolutionContext = StartupLoadContext & { taskIdAliases?: TaskIdAliases | null };
+type StartupResolutionContext = StartupLoadContext & {
+  edits: StartupEdits;
+  taskIdAliases?: TaskIdAliases | null;
+};
 type UserProgressRow = {
   current_game_mode: string | null;
   game_edition: number | null;
@@ -122,6 +131,7 @@ type RemoteProgress = {
 type Resolution = { state: UserState | null; needsRemoteCleanup: boolean; migrated?: boolean };
 const FAILED: StartupLoadResult = {
   hadRemoteData: false,
+  hasUnsavedEdits: false,
   migratedLocalState: false,
   needsRemoteCleanup: false,
   ok: false,
@@ -140,6 +150,35 @@ const assignProgress = (store: ProgressStore, next: UserState): void =>
     state.pve = next.pve;
     state.seasonal = next.seasonal;
   });
+/**
+ * The UI stays editable while startup awaits the cloud, but startup resolves the progress it
+ * captured beforehand. Every accepted state goes through here so later edits are replayed onto
+ * it, and the remaining difference from the accepted state is known to need an upload.
+ */
+const trackStartupEdits = (store: ProgressStore) => {
+  let accepted = cloneStateSnapshot(store.$state);
+  const rebase = (next: UserState): UserState =>
+    rebaseLiveProgressEdits(next, accepted, store.$state);
+  return {
+    rebase,
+    /** `apply` receives the state to store: `next` with any edits made since the last accept. */
+    accept: (next: UserState, apply: (state: UserState) => void): UserState => {
+      const state = rebase(next);
+      apply(state);
+      accepted = cloneStateSnapshot(next);
+      return state;
+    },
+    /** Startup replaced the store with `local`; restore the edits held in `edited`. */
+    replay: (local: UserState, edited: UserState): void => {
+      const state = rebaseLiveProgressEdits(local, accepted, edited);
+      accepted = cloneStateSnapshot(store.$state);
+      if (!sameSyncedProgress(state, store.$state)) assignProgress(store, state);
+    },
+    acceptedState: (): UserState => cloneStateSnapshot(accepted),
+    hasUnsaved: (): boolean => !sameSyncedProgress(accepted, store.$state),
+  };
+};
+type StartupEdits = ReturnType<typeof trackStartupEdits>;
 const resetStoreToDefault = (store: ProgressStore): void =>
   assignProgress(store, structuredClone(defaultState));
 const readLocalMeta = (preserved: PersistedProgressSnapshot | null): LocalMeta => {
@@ -296,6 +335,8 @@ const toRemoteState = (
     gameEdition: sanitizeGameEdition(row?.game_edition),
     tarkovUid: sanitizeTarkovUid(row?.tarkov_uid),
     ...modes.data,
+    // Seasonal rows are only requested for the active season, so the loaded payload belongs to it.
+    seasonalSeasonNumber: ACTIVE_SEASON_NUMBER,
   } as UserState);
 };
 /**
@@ -555,17 +596,19 @@ const uploadReconciledProgress = async (
 const remoteHadDeprecatedData = (remote: RemoteProgress): boolean =>
   hasDeprecatedTarkovDevProfileData(remote.modes.data);
 const applyStartupMerge = (
-  ctx: StartupLoadContext,
-  local: UserState,
+  ctx: StartupResolutionContext,
   remote: RemoteProgress,
   resolved: UserState,
   displaced: GameMode[]
-): void => {
+): UserState => {
   ensureCurrent(ctx);
   acknowledgeHistoricalReconciliation(ctx.userId);
-  acceptRemote(ctx, remote, local, resolved);
-  if (!deepEqual(resolved, local)) assignProgress(ctx.store, resolved);
+  const state = ctx.edits.accept(resolved, (next) => {
+    acceptRemote(ctx, remote, ctx.store.$state, next);
+    if (!deepEqual(next, ctx.store.$state)) assignProgress(ctx.store, next);
+  });
   for (const mode of displaced) ctx.notifyRemoteResetRecovery(mode, 'retained');
+  return state;
 };
 /** Merge this user's own local progress with remote; upload when the result differs. */
 const mergeWithRemote = async (
@@ -586,8 +629,8 @@ const mergeWithRemote = async (
     if (!(await uploadReconciledProgress(ctx, evictions, resolved))) return null;
     needsRemoteCleanup = false;
   }
-  applyStartupMerge(ctx, local.state, remote, resolved, displaced);
-  return { state: resolved, needsRemoteCleanup };
+  const state = applyStartupMerge(ctx, remote, resolved, displaced);
+  return { state, needsRemoteCleanup };
 };
 const adoptRemote = (ctx: StartupResolutionContext, remote: RemoteProgress): Resolution => {
   logger.debug('[TarkovStore] Loading data from Supabase (user exists in DB)');
@@ -597,17 +640,12 @@ const adoptRemote = (ctx: StartupResolutionContext, remote: RemoteProgress): Res
     remoteConfirmationEvidence(remote)
   );
   const next = { ...reconciled, currentGameMode: getTrackingGameMode(reconciled.currentGameMode) };
-  acceptRemote(ctx, remote, ctx.store.$state, next);
-  ctx.store.$patch((state) => {
-    state.currentGameMode = next.currentGameMode;
-    state.gameEdition = next.gameEdition ?? state.gameEdition;
-    if (Object.prototype.hasOwnProperty.call(next, 'tarkovUid')) state.tarkovUid = next.tarkovUid;
-    state.pvp = next.pvp ?? state.pvp;
-    state.pve = next.pve ?? state.pve;
-    state.seasonal = next.seasonal ?? state.seasonal;
+  const applied = ctx.edits.accept(next, (accepted) => {
+    acceptRemote(ctx, remote, ctx.store.$state, accepted);
+    assignProgress(ctx.store, accepted);
   });
   return {
-    state: next,
+    state: applied,
     needsRemoteCleanup: remoteHadDeprecatedData(remote) || !deepEqual(next, remote.state),
   };
 };
@@ -641,13 +679,13 @@ const uploadLocalProgress = async (
     local.confirmationCandidates
   );
   if (!(await upload(ctx, next, failure))) return null;
-  patchIfChanged(ctx.store, next);
+  const state = ctx.edits.accept(next, (accepted) => patchIfChanged(ctx.store, accepted));
   acknowledgeHistoricalReconciliation(ctx.userId);
-  const serialized = progressStorageSerializer.serialize(next, ctx.userId, Date.now());
+  const serialized = progressStorageSerializer.serialize(state, ctx.userId, Date.now());
   await persistActiveProgressValue(serialized, true);
   ensureCurrent(ctx);
   logger.debug('[TarkovStore] Migration complete');
-  return { state: next, needsRemoteCleanup: false, migrated: true };
+  return { state, needsRemoteCleanup: false, migrated: true };
 };
 /**
  * Issue #71: linking a second OAuth provider can race into a false "no data" read. A
@@ -714,8 +752,15 @@ const prepareLocalStartup = (ctx: StartupLoadContext, ledger?: TaskIdAliases | n
   if (local) progressStorageSerializer.retainBaseline(ctx.userId, local.state);
   return local;
 };
+/** Re-resolving the preserved snapshot patches the store, so edits are replayed onto it. */
+const replayLocalForLedger = (ctx: StartupResolutionContext, ledger: TaskIdAliases) => {
+  const edited = cloneStateSnapshot(ctx.store.$state);
+  const local = localProgressForLedger(ctx, ledger);
+  if (local) ctx.edits.replay(local.state, edited);
+  return local;
+};
 const completeStartupAliasLookup = async (
-  ctx: StartupLoadContext,
+  ctx: StartupResolutionContext,
   remote: RemoteProgress | null,
   initial: LocalProgress,
   known?: TaskIdAliases | null
@@ -726,39 +771,51 @@ const completeStartupAliasLookup = async (
       : known;
   ensureCurrent(ctx);
   const replay = ledger && ledger !== known && ctx.preservedSnapshots.some(Boolean);
-  return { ledger, local: replay ? localProgressForLedger(ctx, ledger) : initial };
+  return { ledger, local: replay ? replayLocalForLedger(ctx, ledger) : initial };
 };
 const persistStartupOwnership = async (
-  ctx: StartupLoadContext,
+  ctx: StartupResolutionContext,
   local: LocalProgress,
   resolution: Resolution
 ) => {
   if (!needsOwnershipPersist(local, resolution.state)) return;
-  await persistLocalOwnership(ctx, resolution.state ?? local.state, local.meta?.timestamp ?? null);
+  const state = resolution.state ?? ctx.edits.rebase(local.state);
+  await persistLocalOwnership(ctx, state, local.meta?.timestamp ?? null);
   ensureCurrent(ctx);
+};
+const describeUnsavedEdits = (edits: StartupEdits, resolution: Resolution) => {
+  const hasUnsavedEdits = edits.hasUnsaved();
+  if (resolution.state === null) {
+    return { hasUnsavedEdits, initialAcknowledgedState: cloneStateSnapshot(defaultState) };
+  }
+  return {
+    hasUnsavedEdits,
+    initialAcknowledgedState: hasUnsavedEdits ? edits.acceptedState() : undefined,
+  };
 };
 const loadStartupProgress = async (ctx: StartupLoadContext): Promise<StartupLoadResult> => {
   const lookup = ctx.readTaskIdAliases(() => needsPreservedTaskAliases(ctx));
   const initialLedger = lookup instanceof Promise ? await lookup : lookup;
   const initialLocal = prepareLocalStartup(ctx, initialLedger);
   if (!initialLocal) return FAILED;
+  const edits = trackStartupEdits(ctx.store);
   const loaded = await loadRemoteProgress(ctx);
   if (!loaded.ok) return FAILED;
   const { ledger: taskIdAliases, local } = await completeStartupAliasLookup(
-    ctx,
+    { ...ctx, edits },
     loaded.remote,
     initialLocal,
     initialLedger
   );
   if (!local) return FAILED;
-  const resolution = await resolveStartupProgress({ ...ctx, taskIdAliases }, local, loaded.remote);
+  const resolutionContext = { ...ctx, edits, taskIdAliases };
+  const resolution = await resolveStartupProgress(resolutionContext, local, loaded.remote);
   if (!resolution) return FAILED;
-  await persistStartupOwnership(ctx, local, resolution);
+  await persistStartupOwnership(resolutionContext, local, resolution);
   logger.debug('[TarkovStore] Initial load complete');
   return {
     hadRemoteData: loaded.hadRemoteData,
-    initialAcknowledgedState:
-      resolution.state === null ? cloneStateSnapshot(defaultState) : undefined,
+    ...describeUnsavedEdits(edits, resolution),
     migratedLocalState: resolution.migrated === true,
     needsRemoteCleanup: resolution.needsRemoteCleanup,
     ok: true,

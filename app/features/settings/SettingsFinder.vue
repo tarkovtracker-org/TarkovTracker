@@ -118,7 +118,7 @@
       ? [
           {
             value: 'raid-position',
-            label: t('maps.raid_position.title'),
+            label: t('maps.raid_position.screenshot_title'),
             icon: 'i-mdi-crosshairs-gps',
           },
         ]

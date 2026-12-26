@@ -5,7 +5,7 @@
     aria-modal="true"
     :aria-labelledby="consentTitleId"
     :aria-describedby="consentDescriptionId"
-    class="pointer-events-none fixed inset-x-0 bottom-4 z-[70] px-4"
+    class="pointer-events-none fixed inset-x-0 bottom-[calc(var(--bottom-bar-h,0px)+1rem)] z-[70] px-4"
   >
     <div class="pointer-events-auto mx-auto max-w-5xl">
       <UCard class="border-surface-700/80 bg-surface-900/95 border shadow-xl backdrop-blur">

@@ -53,6 +53,15 @@ export const MAP_MARKER_COLORS = {
   /** Extract dot border - near black */
   EXTRACT_DOT_BORDER: '#0a0a0b',
 } as const;
+/** Fixed colors of the opt-in map detail layers; they are not part of the saved marker palette. */
+export const MAP_TACTICAL_COLORS = {
+  hazard: '#dc2626',
+  minefield: '#dc2626',
+  sniper: '#ea580c',
+  other: '#ca8a04',
+  switch: '#475569',
+  lock: '#8a5a2b',
+} as const;
 export const LEGACY_MAP_MARKER_COLORS = {
   ...MAP_MARKER_COLORS,
   SELF_OBJECTIVE: '#ef4444',

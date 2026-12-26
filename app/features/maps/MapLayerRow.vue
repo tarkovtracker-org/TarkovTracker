@@ -39,12 +39,12 @@
   import MapMarkerGlyph from '@/features/maps/MapMarkerGlyph.vue';
   import { MAP_OBJECTIVE_CHIP_SKIN_CLASS } from '@/features/maps/utils/objectiveGlyphs';
   import type { MapLayerItem, MapLayerSwatch } from '@/features/maps/utils/mapLayerGroups';
-  import type { MapMarkerGlyphKind } from '@/features/maps/utils/markerGlyphs';
+  import type { MapPinGlyphKind } from '@/features/maps/utils/markerGlyphs';
   /** One Layers row: a checkbox, the marker as the map draws it, and its name. */
   const props = defineProps<{ item: MapLayerItem }>();
   const emit = defineEmits<{ toggle: [item: MapLayerItem] }>();
   const visible = computed(() => props.item.visible.value);
-  type DotSwatch = Exclude<MapLayerSwatch, MapMarkerGlyphKind>;
+  type DotSwatch = Exclude<MapLayerSwatch, MapPinGlyphKind>;
   // Objective rows use the map's raised chip; every other row uses its pin glyph.
   const DOT_CLASSES: Record<DotSwatch, string> = {
     objective: `size-4 border-2 ${MAP_OBJECTIVE_CHIP_SKIN_CLASS}`,
@@ -53,7 +53,7 @@
   const dotClass = computed(() =>
     isDotSwatch(props.item.swatch) ? DOT_CLASSES[props.item.swatch] : undefined
   );
-  const glyphKind = computed<MapMarkerGlyphKind>(() =>
+  const glyphKind = computed<MapPinGlyphKind>(() =>
     isDotSwatch(props.item.swatch) ? 'extract' : props.item.swatch
   );
 </script>

@@ -182,11 +182,12 @@ describe('AppBarLogSyncIndicator', () => {
     expect(logs.get('.rounded-full').classes()).toContain('bg-surface-500');
     expect(screenshots.get('.rounded-full').classes()).toContain('bg-surface-500');
     expect(trigger.attributes('aria-label')).toMatch(
-      /summary_logs[^·]*unlinked[^·]*·.*summary_position.*unlinked/
+      /summary_logs[^·]*unlinked[^·]*·.*summary_screenshot_position.*unlinked/
     );
     expect(wrapper.get('a[href="/settings#imports"]').text()).toBe(
       'app_bar.log_sync.manage_in_settings'
     );
+    expect(wrapper.text()).toContain('app_bar.log_sync.screenshots.position_hint');
     expect(mockStore.linkFolder).not.toHaveBeenCalled();
     expect(mockRaidSession.start).not.toHaveBeenCalled();
     await wrapper.get('[data-testid="app-bar-log-sync-choose"]').trigger('click');
@@ -208,7 +209,7 @@ describe('AppBarLogSyncIndicator', () => {
     expect(trigger.find('[data-testid="app-bar-logs-indicator"]').exists()).toBe(true);
     expect(trigger.find('[data-testid="app-bar-raid-position-indicator"]').exists()).toBe(true);
     expect(wrapper.text()).toContain('settings.log_import.live_sync.unsupported_hint');
-    expect(wrapper.text()).toContain('settings.log_import.live_sync.supported_browsers');
+    expect(wrapper.text()).toContain('settings.log_import.live_sync.folder_browser_hint');
     expect(wrapper.find('a[href="/resources/tarkovmonitor"]').exists()).toBe(true);
     expect(wrapper.find('[data-testid="app-bar-log-sync-choose"]').exists()).toBe(false);
     expect(wrapper.find('[data-testid="app-bar-raid-position-choose"]').exists()).toBe(false);
@@ -224,9 +225,26 @@ describe('AppBarLogSyncIndicator', () => {
     raidState.rememberedFolder = 'Screenshots';
     const wrapper = createWrapper(true);
     expect(wrapper.find('[data-testid="app-bar-log-sync"]').exists()).toBe(true);
+    expect(
+      wrapper.get('[data-testid="app-bar-raid-position-follow"]').attributes('aria-label')
+    ).toBe('maps.raid_position.center_on_screenshots');
     expect(wrapper.find('[data-testid="app-bar-raid-position-indicator"]').exists()).toBe(true);
     await wrapper.get('[data-testid="app-bar-log-sync-choose"]').trigger('click');
     expect(mockStore.linkFolder).toHaveBeenCalledWith({ remember: true, enableLive: true });
+    wrapper.unmount();
+  });
+  it('explains screenshot updates and never labels the position watcher as live', async () => {
+    mockStore.status = 'watching';
+    raidState.watcherStatus = 'watching';
+    const wrapper = createWrapper(true);
+    await flushPromises();
+    expect(wrapper.text()).toContain('maps.raid_position.update_note');
+    const label = wrapper.get('[data-testid="app-bar-log-sync"]').attributes('aria-label');
+    expect(label).toContain('app_bar.log_sync.status.watching');
+    expect(label).toContain('maps.raid_position.status_watching');
+    expect(wrapper.get('[data-testid="app-bar-raid-position"]').text()).toContain(
+      'maps.raid_position.status_watching'
+    );
     wrapper.unmount();
   });
   it('offers 1-click resume for logs and screenshots permission prompts', async () => {
@@ -235,6 +253,10 @@ describe('AppBarLogSyncIndicator', () => {
     raidState.watchEnabled = true;
     raidState.rememberedFolder = 'Screenshots';
     const wrapper = createWrapper(true);
+    expect.soft(wrapper.text()).toContain('app_bar.log_sync.screenshots.read_permission_hint');
+    expect(wrapper.get('[data-testid="app-bar-raid-position-resume"]').text()).toBe(
+      'app_bar.log_sync.screenshots.resume_watching'
+    );
     await wrapper.get('[data-testid="app-bar-log-sync-resume"]').trigger('click');
     expect(mockStore.resumeWithPermission).toHaveBeenCalledTimes(1);
     await wrapper.get('[data-testid="app-bar-raid-position-resume"]').trigger('click');

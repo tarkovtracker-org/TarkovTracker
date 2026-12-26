@@ -16,8 +16,8 @@
     MAP_MARKER_GLYPH_PATHS,
     MAP_PIN_BODY_SKIN_CLASS,
     MAP_PIN_GLYPH_SKIN_CLASS,
-    type MapMarkerGlyphKind,
+    type MapPinGlyphKind,
   } from '@/features/maps/utils/markerGlyphs';
   /** Legend copy of a map pin, so the Layers rows match the markers. */
-  defineProps<{ kind: MapMarkerGlyphKind; color: string }>();
+  defineProps<{ kind: MapPinGlyphKind; color: string }>();
 </script>

@@ -138,12 +138,12 @@ describe('RaidPositionSettingsCard', () => {
     const prefix = 'settings.raid_position.cleanup.';
     expect(wrapper.text()).toContain(prefix + 'off');
     await click(prefix + 'setup');
-    expect(wrapper.text()).toContain(prefix + 'warning');
+    expect(wrapper.text()).toContain(prefix + 'deletion_warning');
     expect(mockSession.enableScreenshotCleanup).not.toHaveBeenCalled();
     await click('common.cancel');
     expect(mockSession.disableScreenshotCleanup).toHaveBeenCalledOnce();
     vi.mocked(mockSession.disableScreenshotCleanup).mockClear();
-    expect(wrapper.text()).not.toContain(prefix + 'warning');
+    expect(wrapper.text()).not.toContain(prefix + 'deletion_warning');
     await click(prefix + 'setup');
     await click(prefix + 'enable');
     expect(mockSession.enableScreenshotCleanup).toHaveBeenCalledOnce();
@@ -155,6 +155,7 @@ describe('RaidPositionSettingsCard', () => {
   });
   it('renders choose folder when unlinked and forwards watching controls when linked', async () => {
     const wrapper = createWrapper();
+    expect(wrapper.text()).toContain('settings.raid_position.screenshot_description');
     expect(wrapper.text()).toContain('maps.raid_position.screenshots_folder');
     await wrapper.get('[data-testid="app-bar-raid-position-choose"]').trigger('click');
     expect(mockSession.start).toHaveBeenCalledWith(true);

@@ -14,9 +14,18 @@ export interface Modifier {
   category: ModifierCategory;
   netCost: number;
 }
+export interface PreviousModifier {
+  netCost: number;
+  effect: string;
+}
 export interface ModifierDisplay extends Modifier {
   name: string;
   effect: string;
+  archiveConflicts?: string[];
+  /** Same cost and effect as in Season 1. */
+  unchanged?: boolean;
+  /** Season 1 version of a returning modifier that was rebalanced. */
+  previous?: PreviousModifier;
 }
 export type ModifierOrder = 'category' | 'low' | 'high';
 export const netCostOf = (items: readonly Modifier[]) =>
@@ -48,6 +57,17 @@ export function suggestBalance<T extends Modifier>(total: number, available: rea
     }
   }
   return { closest, additions };
+}
+// Unspent points should buy perks; only mix in drawbacks when perks alone cannot reach zero.
+export function suggestPicks<T extends Modifier>(total: number, available: readonly T[]) {
+  if (total < 0) {
+    const perks = suggestBalance(
+      total,
+      available.filter((item) => item.netCost > 0)
+    );
+    if (perks.closest === 0) return perks;
+  }
+  return suggestBalance(total, available);
 }
 export function groupModifiers(items: ModifierDisplay[], order: ModifierOrder, locale?: string) {
   if (order === 'category') {

@@ -1,11 +1,15 @@
 // Trusted merge-queue reuse. A queue commit whose Git tree is identical to the tree a member PR
 // already validated gains nothing from rebuilding: same files, same build, same tests. Reuse is
 // allowed only when that proof comes from trusted evidence:
-//   - the PR head's newest `Preview Result` is a success published by the trusted preview
-//     workflow on main, whose retained deployment evidence records the verified build tree;
-//   - that tree equals the live queue commit's tree, built on current main;
-//   - the CI run that built the deployed artifact is the latest attempt of a same-repository PR
-//     run for that head, and every full-validation job in it succeeded.
+//   - the source CI run is the latest attempt of a same-repository PR run for the member head, and
+//     every full-validation job in it succeeded. `Supabase DB` may be skipped only when main's
+//     classifier, reading the queue commit's own change, says that change cannot affect it;
+//   - the tree that run validated equals the live queue commit's tree, built on current main.
+// Where the tree comes from depends on main's classification of the queue change:
+//   - preview required: the PR head's newest `Preview Result` is a success published by the
+//     trusted preview workflow on main, whose retained deployment evidence records the tree;
+//   - no preview required: nothing was deployed, so GitHub's CodeQL record for that CI attempt
+//     names the exact test merge commit, whose tree, base and PR head must all match.
 // Anything missing, ambiguous or unreadable returns `reused: false` and the queue validates in
 // full, so this can only skip work, never weaken a result. Release version PRs are excluded
 // because release finalization requires a queue preview deployment on the merged SHA.
@@ -13,7 +17,8 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { extractZip } from './archive.mjs';
-import { hasReusableCodeql, sourceCodeqlStep } from './codeql-reuse.mjs';
+import { classifyPaths, classifyQueuePaths } from '../ci/validation-plan.mjs';
+import { analyzedQueueTree, hasReusableCodeql, sourceCodeqlStep } from './codeql-reuse.mjs';
 import {
   downloadArtifact,
   findLatestPullRun,
@@ -21,7 +26,7 @@ import {
   getRun,
   latestStatus,
 } from './github-api.mjs';
-import { QueueValidationError, queueRevision } from './merge-queue.mjs';
+import { QueueValidationError, queueChange, queueRevision } from './merge-queue.mjs';
 import { CI_WORKFLOW_PATH, PRODUCTION_BRANCH, STATUS_CONTEXT } from './profile.mjs';
 const SHA = /^[0-9a-f]{40}$/;
 const QUEUE_BRANCH = new RegExp(
@@ -30,7 +35,8 @@ const QUEUE_BRANCH = new RegExp(
 const PREVIEW_WORKFLOW_PATH = '.github/workflows/preview.yml';
 const PREVIEW_RESULT_JOB = 'Publish preview result';
 const EVIDENCE_FILE = 'deployment-evidence.json';
-/** Jobs that run only under a full validation plan; all must have succeeded in the source run. */
+/** Jobs a full validation plan requires before merging; all must have succeeded in the source run.
+ * `Coverage thresholds` is absent because it gates main rather than merges. */
 export const FULL_VALIDATION_JOBS = [
   'Fallow audit',
   'Lint & Format',
@@ -41,7 +47,6 @@ export const FULL_VALIDATION_JOBS = [
   'Test (shard 4/6)',
   'Test (shard 5/6)',
   'Test (shard 6/6)',
-  'Coverage thresholds',
   'Validate',
   'Supabase DB',
   'Systems drift check',
@@ -177,35 +182,44 @@ function trustedSourceRun(run, context, pull, evidence) {
     String(run.run_attempt) === String(evidence.sourceCiAttempt),
   ].every(Boolean);
 }
-async function requireLatestSourceRun(github, context, pull, run) {
-  const latest = await findLatestPullRun(github, context.repo, pull.head.sha, (candidate) =>
+async function latestSourceRun(github, context, pull) {
+  return findLatestPullRun(github, context.repo, pull.head.sha, (candidate) =>
     [
       candidate.path === CI_WORKFLOW_PATH,
       candidate.head_repository?.full_name === repoName(context),
     ].every(Boolean)
   );
+}
+async function requireLatestSourceRun(github, context, pull, run) {
+  const latest = await latestSourceRun(github, context, pull);
   ensure(latest?.id === run.id, 'A newer PR CI run exists for this head.');
 }
-async function requireFullSourceCi(github, context, pull, evidence) {
+function skipped(jobs, name) {
+  const matching = jobs.filter((job) => job.name === name);
+  return matching.length === 1 && matching[0].conclusion === 'skipped';
+}
+function validated(jobs, name, scope) {
+  if (succeeded(jobs, name)) return true;
+  return name === 'Supabase DB' && scope.databaseFree && skipped(jobs, name);
+}
+async function requireFullSourceCi(github, context, pull, evidence, scope) {
   const run = await getRun(github, context.repo, Number(evidence.sourceCiRunId));
   ensure(trustedSourceRun(run, context, pull, evidence), 'Source CI run is not the PR head run.');
   await requireLatestSourceRun(github, context, pull, run);
   const jobs = await runJobs(github, context, run);
-  const missing = FULL_VALIDATION_JOBS.filter((name) => !succeeded(jobs, name));
+  const missing = FULL_VALIDATION_JOBS.filter((name) => !validated(jobs, name, scope));
   ensure(!missing.length, `Source CI did not run full validation: ${missing.join(', ')}`);
   return { run, codeqlStep: sourceCodeqlStep(jobs) };
 }
-async function reuseProof(github, context, candidate) {
-  const revision = await queueRevision(github, context, candidate);
-  const pull = await memberPull(github, context, candidate);
-  const preview = await previewRun(github, context, pull.head.sha);
-  await requirePublishedResult(github, context, preview);
-  const evidence = await deploymentEvidence(github, context, preview, pull.head.sha);
-  ensure(
-    evidenceMatches(evidence, pull, revision.treeSha),
-    'Queue tree differs from the PR preview tree.'
-  );
-  const ci = await requireFullSourceCi(github, context, pull, evidence);
+/** Main's classifier decides what the queue change needs; an unreadable change needs everything. */
+async function changeScope(github, context, candidate, revision) {
+  const { paths, formatterOnly } = await queueChange(github, context, candidate, revision);
+  return {
+    previewRequired: classifyQueuePaths(paths, { formatterOnly }).previewRequired,
+    databaseFree: classifyPaths(paths, { formatterOnly, pullRequest: true }).supabaseScoped,
+  };
+}
+function reuseResult(pull, revision, ci) {
   return {
     reused: true,
     pullRequest: pull.number,
@@ -214,9 +228,41 @@ async function reuseProof(github, context, candidate) {
     baseSha: revision.baseSha,
     ciRunId: ci.run.id,
     ...(ci.codeqlStep ? { codeqlStep: ci.codeqlStep } : {}),
+  };
+}
+async function previewedProof(github, context, pull, revision, scope) {
+  const preview = await previewRun(github, context, pull.head.sha);
+  await requirePublishedResult(github, context, preview);
+  const evidence = await deploymentEvidence(github, context, preview, pull.head.sha);
+  ensure(
+    evidenceMatches(evidence, pull, revision.treeSha),
+    'Queue tree differs from the PR preview tree.'
+  );
+  const ci = await requireFullSourceCi(github, context, pull, evidence, scope);
+  return {
+    ...reuseResult(pull, revision, ci),
     previewRunId: preview.id,
     previewUrl: typeof evidence.url === 'string' ? evidence.url : null,
   };
+}
+async function previewExemptProof(github, context, pull, revision, scope) {
+  const latest = await latestSourceRun(github, context, pull);
+  ensure(latest, 'Member PR head has no CI run.');
+  const source = { sourceCiRunId: latest.id, sourceCiAttempt: latest.run_attempt };
+  const ci = await requireFullSourceCi(github, context, pull, source, scope);
+  const result = reuseResult(pull, revision, ci);
+  ensure(
+    await analyzedQueueTree(github, context.repo, result),
+    'No CodeQL record proves the PR CI tree matches the queue tree.'
+  );
+  return result;
+}
+async function reuseProof(github, context, candidate) {
+  const revision = await queueRevision(github, context, candidate);
+  const pull = await memberPull(github, context, candidate);
+  const scope = await changeScope(github, context, candidate, revision);
+  const proof = scope.previewRequired ? previewedProof : previewExemptProof;
+  return proof(github, context, pull, revision, scope);
 }
 function notReusable(error) {
   if ([NotReusable, QueueValidationError].some((type) => error instanceof type))
@@ -276,6 +322,9 @@ async function safeCodeqlReuse(github, context, core, result) {
     return false;
   }
 }
+function previewSource(result) {
+  return result.previewRunId ? `preview run ${result.previewRunId}` : 'no preview (not required)';
+}
 /** CI `Queue validation reuse` entry point for merge_group runs. */
 export async function reportQueueReuse({ github, context, core }) {
   const result = await safeQueueReuse(github, context, core);
@@ -283,7 +332,7 @@ export async function reportQueueReuse({ github, context, core }) {
   core.setOutput('codeql_reused', String(await safeCodeqlReuse(github, context, core, result)));
   if (result.reused)
     core.notice(
-      `Queue tree ${result.treeSha} matches PR #${result.pullRequest} head ${result.headSha}: reusing CI run ${result.ciRunId} and preview run ${result.previewRunId}.`
+      `Queue tree ${result.treeSha} matches PR #${result.pullRequest} head ${result.headSha}: reusing CI run ${result.ciRunId} and ${previewSource(result)}.`
     );
   else core.info(`Validating the queue commit in full: ${result.reason}`);
   return result;

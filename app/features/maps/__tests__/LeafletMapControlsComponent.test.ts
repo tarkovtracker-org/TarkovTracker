@@ -1,4 +1,5 @@
 import { mountSuspended } from '@nuxt/test-utils/runtime';
+import L from 'leaflet';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick, shallowRef } from 'vue';
 import maps from '@/data/maps.json';
@@ -65,6 +66,7 @@ const { mapState, mockMapInstance, resetMapMarkerColorsSpy } = vi.hoisted(() => 
       spawnLayer: null as unknown,
       transitLayer: null as unknown,
       bossLayer: null as unknown,
+      tacticalLayer: null as unknown,
       artworkAttribution: undefined as { name: string; url: string } | undefined,
     },
   };
@@ -108,6 +110,7 @@ vi.mock('@/composables/useLeafletMap', () => ({
       spawnLayer: shallowRef(mapState.spawnLayer),
       transitLayer: shallowRef(mapState.transitLayer),
       bossLayer: shallowRef(mapState.bossLayer),
+      tacticalLayer: shallowRef(mapState.tacticalLayer),
       satelliteSupported: ref(mapState.satelliteSupported),
       satelliteAvailable: ref(mapState.satelliteAvailable),
       satelliteToggleDisabled: ref(false),
@@ -166,6 +169,10 @@ vi.mock('@/stores/usePreferences', () => ({
 }));
 vi.mock('@/stores/useMetadata', () => ({
   useMetadataStore: () => ({
+    getTaskById: (id: string) =>
+      id === 'task-key'
+        ? { name: 'Key Task', objectives: [{ id: 'obj-key', requiredKeys: [[{ id: 'k' }]] }] }
+        : undefined,
     objectives: [
       { id: 'objective-a', taskId: 'task-a', description: 'Objective A' },
       { id: 'objective-b', taskId: 'task-b', description: 'Objective B' },
@@ -243,6 +250,7 @@ describe('LeafletMap controls', () => {
     mapState.spawnLayer = null;
     mapState.transitLayer = null;
     mapState.bossLayer = null;
+    mapState.tacticalLayer = null;
     mapState.fitZoom = null;
     mapState.artworkAttribution = undefined;
     localStorage.clear();
@@ -321,6 +329,115 @@ describe('LeafletMap controls', () => {
     const second = await mountMap({ map });
     expect(second.get('[data-layer="bosses"]').attributes('aria-checked')).toBe('true');
     second.unmount();
+  });
+  it('offers map details only with data, off by default, and remembers them', async () => {
+    const plain = await mountMap();
+    const plainRow = await openLayersPanel(plain);
+    ['hazards', 'switches', 'locks'].forEach((key) => expect(plainRow(key).exists()).toBe(false));
+    const hiddenBefore = plain.get('[data-testid="map-layers-toggle"]').text();
+    plain.unmount();
+    localStorage.clear();
+    const position = { x: 1, y: 0, z: 1 };
+    const map = {
+      ...mapData,
+      svg: maps.groundzero.svg as unknown as MapSvgConfig,
+      hazards: [{ hazardType: 'minefield', position }],
+      switches: [{ id: 's', name: 'switch_1_power', position }],
+      locks: [
+        { lockType: 'trunk', key: 'k', position },
+        { lockType: 'door', key: 'k', position: { ...position, x: Number.NaN } },
+      ],
+    };
+    const first = await mountMap({ map });
+    const row = await openLayersPanel(first);
+    expect(row('hazards').attributes('aria-checked')).toBe('false');
+    expect(row('switches').attributes('aria-checked')).toBe('false');
+    expect(row('locks').exists()).toBe(false);
+    expect(first.get('[data-testid="map-layers-toggle"]').text()).toBe(hiddenBefore);
+    await first.get('[data-testid="map-layers-show-all"]').trigger('click');
+    expect(row('hazards').attributes('aria-checked')).toBe('false');
+    expect(savedLayers.value).not.toHaveProperty('hazards');
+    await row('hazards').trigger('click');
+    expect(savedLayers.value).toMatchObject({ hazards: true });
+    first.unmount();
+    const second = await mountMap({ map });
+    expect(second.get('[data-layer="hazards"]').attributes('aria-checked')).toBe('true');
+    expect(second.get('[data-layer="switches"]').attributes('aria-checked')).toBe('false');
+    second.unmount();
+  });
+  it('keeps every map detail off by default, then places, fades and highlights it', async () => {
+    mapState.leaflet = L;
+    const layer = L.layerGroup();
+    mapState.tacticalLayer = layer;
+    const position = { x: 151.63, y: 24.66, z: -97.46 };
+    const outline = [position, { ...position, x: 160 }, { ...position, z: -90 }];
+    const map = {
+      id: '653e6760052c01c1c805532f',
+      name: 'Ground Zero',
+      svg: maps.groundzero.svg as unknown as MapSvgConfig,
+      hazards: [{ hazardType: 'minefield', position, outline }],
+      switches: [{ id: 's', name: 'Alarm Switch', position }],
+      locks: [{ lockType: 'door', key: 'k', position }],
+    };
+    mapState.hasMultipleFloors = true;
+    const here = { map: { id: map.id }, positions: [position] };
+    const keyMark = {
+      id: 'obj-key',
+      taskId: 'task-key',
+      zones: [],
+      possibleLocations: [here],
+      selfNeedsObjective: true,
+    };
+    const mark = (pinned: boolean) => ({ ...keyMark, users: ['self'], pinned });
+    const wrapper = await mountMap({ map, marks: [mark(false)] });
+    const row = await openLayersPanel(wrapper);
+    for (const key of ['hazards', 'switches', 'locks'])
+      expect(row(key).attributes('aria-checked')).toBe('false');
+    expect(layer.getLayers()).toHaveLength(0);
+    for (const key of ['hazards', 'switches', 'locks']) await row(key).trigger('click');
+    const drawn = () => layer.getLayers() as [L.Polygon, L.Marker, L.Marker];
+    const pin = (index: 1 | 2) =>
+      (drawn()[index].options.icon!.options as L.DivIconOptions).html as HTMLElement;
+    const { setFloor } = wrapper.vm as unknown as { setFloor: (floor: string) => void };
+    setFloor('Ground_Level');
+    await nextTick();
+    expect(drawn()[2].getLatLng()).toMatchObject({ lat: position.z, lng: position.x });
+    expect(pin(2).classList).not.toContain('map-pin--off-floor');
+    expect(pin(2).getAttribute('aria-label')).toContain('Key Task');
+    const onFloor = drawn()[0].options.fillOpacity!;
+    setFloor('3rd Floor');
+    await nextTick();
+    expect(drawn()[0].options.fillOpacity).toBeLessThan(onFloor);
+    for (const index of [1, 2] as const) {
+      expect(pin(index).classList).toContain('map-pin--off-floor');
+      expect(pin(index).getAttribute('aria-label')).toMatch(/Go down 2 levels/);
+    }
+    setFloor('Ground_Level');
+    await openPanelTab(wrapper, 'View');
+    await wrapper.get('[data-testid="map-current-floor-only"]').trigger('click');
+    const above = { ...position, y: 32.34, x: 56.6, z: 130.6 };
+    const elsewhere = { map: { id: 'other' }, positions: [position] };
+    const upstairs = { ...here, positions: [above] };
+    const keyLabel = () => pin(2).getAttribute('aria-label');
+    await wrapper.setProps({
+      marks: [{ ...mark(false), possibleLocations: [upstairs, elsewhere] }],
+    });
+    expect(keyLabel()).not.toContain('Key Task');
+    await wrapper.setProps({ marks: [{ ...mark(false), possibleLocations: [upstairs, here] }] });
+    expect(keyLabel()).toContain('Key Task');
+    const zoneMark = { ...mark(false), possibleLocations: [] };
+    await wrapper.setProps({
+      marks: [{ ...zoneMark, zones: [{ map: here.map, outline, position: above }] }],
+    });
+    expect(keyLabel()).not.toContain('Key Task');
+    await wrapper.setProps({
+      marks: [{ ...zoneMark, zones: [{ map: here.map, outline, position }] }],
+    });
+    expect(keyLabel()).toContain('Key Task');
+    // The preferences mock hides pinned objectives, so this mark is not drawn.
+    await wrapper.setProps({ marks: [mark(true)] });
+    expect(pin(2).getAttribute('aria-label')).not.toContain('Key Task');
+    wrapper.unmount();
   });
   it('refits an open boss popup when the map viewport shrinks', async () => {
     const popup = { options: {}, isOpen: () => true, update: vi.fn() };
@@ -730,6 +847,7 @@ describe('LeafletMap controls', () => {
     await nextTick();
     const pin = divIcon.mock.calls.at(-1)![0].html as HTMLElement;
     const strip = pin.querySelector<HTMLElement>('.map-pin-side > .map-extract-requirements');
+    expect(strip?.closest('.map-pin-artwork')).not.toBeNull();
     expect(strip?.dataset.tags).toBe('money conditional');
     // The name sits under the tip, apart from the icons beside the head.
     expect(pin.querySelector('.map-pin-side .map-pin-label')).toBeNull();
@@ -761,6 +879,32 @@ describe('LeafletMap controls', () => {
     resize();
     expect(popup.options).toMatchObject({ maxWidth: 160, minWidth: 160, maxHeight: 140 });
     expect(popup.update).toHaveBeenCalled();
+    wrapper.unmount();
+  });
+  it('scales location pins relative to the fitted map and keeps doors smaller', async () => {
+    mockMapInstance.on.mockClear();
+    mapState.objectiveLayer = createLayerGroup();
+    mapState.extractLayer = createLayerGroup();
+    mapState.spawnLayer = createLayerGroup();
+    mapState.fitZoom = mockMapInstance.zoom;
+    const wrapper = await mountMap();
+    const viewport = wrapper.get('[data-testid="map-viewport"]').element as HTMLElement;
+    const sizes = () =>
+      ['--map-pin-scale', '--map-lock-scale'].map((name) =>
+        Number(viewport.style.getPropertyValue(name))
+      );
+    const zoom = mockMapInstance.on.mock.calls.find(
+      ([event]) => event === 'zoomend'
+    )![1] as () => void;
+    expect(sizes()).toEqual([0.8, 0.65]);
+    mockMapInstance.zoom += 1;
+    zoom();
+    await nextTick();
+    expect(sizes()).toEqual([0.875, 0.725]);
+    mockMapInstance.zoom += 3;
+    zoom();
+    await nextTick();
+    expect(sizes()).toEqual([0.95, 0.8]);
     wrapper.unmount();
   });
   it('shows pin names on tap, past the whole-map zoom, or with the always-names switch', async () => {
@@ -840,6 +984,7 @@ describe('LeafletMap controls', () => {
     expect(row('pmc').attributes('aria-checked')).toBe('true');
     await openPanelTab(wrapper, 'View');
     const names = wrapper.get('[data-testid="map-layers-always-names"]');
+    expect(names.text()).toBe('Always show names');
     expect(names.attributes('aria-checked')).toBe('false');
     expect(names.find('.bg-switch-off').exists()).toBe(true);
     await names.trigger('click');
@@ -850,6 +995,7 @@ describe('LeafletMap controls', () => {
     wrapper.unmount();
   });
   it('redraws extract and transit arrows with accessible directions when the selected floor changes', async () => {
+    mapState.hasMultipleFloors = true;
     const divIcon = vi.fn((options) => options);
     const marker = vi.fn(() => ({ on: vi.fn(), bindPopup: vi.fn().mockReturnThis() }));
     mapState.leaflet = { divIcon, marker };
@@ -885,12 +1031,13 @@ describe('LeafletMap controls', () => {
     expect(pins()).toHaveLength(2);
     for (const pin of pins()) {
       const badge = pin.querySelector<HTMLElement>('.map-elevation');
+      expect(badge?.closest('.map-pin-artwork')).not.toBeNull();
       expect(badge?.dataset.direction).toBe('down');
       expect(badge?.textContent).toBe('2');
       expect(pin.getAttribute('aria-label')).toMatch(/Go down 2 levels/);
       // Off-floor pins fade their head; the floor badge itself is not faded.
       expect(pin.classList).toContain('map-pin--off-floor');
-      expect(pin.querySelector('.map-pin-head')?.classList).toContain('opacity-55');
+      expect(pin.querySelector('.map-pin-face')?.classList).toContain('opacity-55');
       expect(badge?.className).not.toContain('opacity-55');
     }
     divIcon.mockClear();
@@ -910,6 +1057,21 @@ describe('LeafletMap controls', () => {
       expect(pin.querySelector('.map-elevation')).toBeNull();
       expect(pin.classList).not.toContain('map-pin--off-floor');
     }
+    await openLayersPanel(wrapper);
+    await openPanelTab(wrapper, 'View');
+    const only = wrapper.get(
+      '[data-testid="map-view-settings"] [data-testid="map-current-floor-only"]'
+    );
+    expect(only.text()).toBe('Hide off-floor pins and zones');
+    expect(only.attributes('aria-checked')).toBe('false');
+    await only.trigger('click');
+    expect(localStorage.getItem('map_current_floor_only')).toBe('true');
+    divIcon.mockClear();
+    vm.setFloor('Garage');
+    await nextTick();
+    expect(pins()).toHaveLength(0);
+    await only.trigger('click');
+    expect(pins()).toHaveLength(2);
     wrapper.unmount();
   });
   it('renders transit locations safely, toggles independently, and clears on map changes', async () => {
@@ -1327,6 +1489,15 @@ describe('LeafletMap controls', () => {
               { x: 0, z: 20 },
             ],
           },
+          // An overlapping part of the same objective must not add another chip.
+          {
+            map: { id: 'customs' },
+            outline: [
+              { x: 1, z: 1 },
+              { x: 21, z: 1 },
+              { x: 1, z: 21 },
+            ],
+          },
         ],
         possibleLocations: [],
       },
@@ -1338,6 +1509,8 @@ describe('LeafletMap controls', () => {
         possibleLocations: [{ map: { id: 'customs' }, positions: [{ x: 10, z: 10 }] }],
       },
     ];
+    mapState.hasMultipleFloors = true;
+    localStorage.setItem('map_current_floor_only', 'true');
     const wrapper = await mountMap({
       map: {
         ...mapData,
@@ -1460,6 +1633,29 @@ describe('LeafletMap controls', () => {
         MAP_MARKER_COLORS.PINNED_OBJECTIVE,
         MAP_MARKER_COLORS.PMC_EXTRACT,
       ]);
+      // The next story spawn on another floor must still be reachable after filtering.
+      rows[0]!.objective.possibleLocations.push({
+        map: { id: 'customs' },
+        positions: [{ x: 12, y: -3, z: 10 }],
+      });
+      const story = storyMarks(
+        rows.slice(0, 1) as unknown as Parameters<typeof storyMarks>[0],
+        'customs',
+        ''
+      );
+      await wrapper.setProps({
+        map: { ...mapData, svg: maps.factory.svg as unknown as MapSvgConfig },
+        marks: story,
+      });
+      for (const floor of ['Ground_Floor', 'Tunnels']) {
+        await openLayersPanel(wrapper);
+        mockMapInstance.panTo.mockClear();
+        wrapper.getComponent({ name: 'MapControlPanel' }).vm.$emit('locate-story', story[0]!.id);
+        await nextTick();
+        await nextTick();
+        expect(setFloorSpy).toHaveBeenLastCalledWith(floor);
+        expect(mockMapInstance.panTo).toHaveBeenCalledOnce();
+      }
     } finally {
       wrapper.unmount();
       popups.forEach((popup) => popup.element.remove());

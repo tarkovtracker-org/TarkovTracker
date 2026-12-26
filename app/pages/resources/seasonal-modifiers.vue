@@ -22,125 +22,72 @@
       <UIcon name="i-mdi-chevron-right" class="h-4 w-4 shrink-0 opacity-60" />
       <span class="text-surface-200">{{ t('page.seasonal_modifiers.title') }}</span>
     </nav>
-    <PageHeader
-      :title="t('page.seasonal_modifiers.title')"
-      :description="t('page.seasonal_modifiers.season')"
+    <ModifierSeasonHeader v-model:archive="archive" :wide="wide" />
+    <UAlert
+      v-if="showsSharedBuild"
+      color="info"
+      variant="soft"
+      :title="t('page.seasonal_modifiers.shared_note')"
     >
       <template #actions>
-        <UBadge color="warning" variant="soft">
-          {{ t('page.seasonal_modifiers.provisional') }}
-        </UBadge>
         <UButton
-          :href="posterUrl"
-          target="_blank"
-          rel="noopener noreferrer"
-          color="neutral"
-          variant="outline"
-          trailing-icon="i-mdi-open-in-new"
-          :label="t('page.seasonal_modifiers.source')"
+          :to="{ path: route.path, query: { ...route.query, untar: undefined } }"
+          :label="t('page.seasonal_modifiers.my_build')"
         />
       </template>
-    </PageHeader>
-    <p class="text-warning-200 text-sm">{{ t('page.seasonal_modifiers.notice') }}</p>
+    </UAlert>
     <UAlert
-      v-if="!items.length"
+      v-if="emptyMessage"
       color="neutral"
       variant="soft"
       icon="i-mdi-information-outline"
-      :title="
-        isLoading
-          ? t('page.seasonal_modifiers.catalog_loading')
-          : t('page.seasonal_modifiers.catalog_pending')
-      "
+      :title="t(emptyMessage)"
     />
     <ModifierPlanStatus
       v-else
-      :status="planStatus"
-      :saving="saving"
-      :save-failed="saveFailed"
+      :status="archive ? 'ready' : planStatus"
+      :saving="!archive && saving"
+      :save-failed="!archive && saveFailed"
       @reload="reloadPlan"
       @retry="retrySave"
     >
-      <details
-        v-if="rules.length"
-        class="border-surface-700 bg-surface-900/70 rounded-lg border px-3 py-2 text-sm"
+      <ModifierGlobalRules v-if="rules.length" :rules="rules" :open="wide" />
+      <p
+        v-if="blockedMessage"
+        role="alert"
+        class="border-error-500/40 bg-error-500/10 text-error-200 rounded-lg border p-2.5 text-sm"
       >
-        <summary class="cursor-pointer font-semibold">
-          {{ t('page.seasonal_modifiers.global_rules') }}
-        </summary>
-        <dl class="mt-2 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          <div v-for="rule in rules" :key="rule.id" class="bg-surface-800/60 rounded-lg p-2.5">
-            <dt class="font-semibold">{{ rule.name }}</dt>
-            <dd class="text-surface-300 mt-0.5">{{ rule.effect }}</dd>
-          </div>
-        </dl>
-      </details>
+        {{ blockedMessage }}
+      </p>
+      <ModifierFilters
+        v-model:query="query"
+        v-model:category="category"
+        v-model:order="order"
+        v-model:only-selected="onlySelected"
+        :selected-count="archive ? null : selected.size"
+      />
       <ModifierBudget
+        v-if="!archive"
+        :selected="selected"
         :spent="spent"
         :earned="earned"
         :net="net"
         :suggestion="suggestion"
+        @clear="clear"
         @apply="applySuggestion"
       />
-      <p
-        v-if="blocked"
-        role="alert"
-        class="border-error-500/40 bg-error-500/10 text-error-200 rounded-lg border p-2.5 text-sm"
-      >
-        {{
-          t('page.seasonal_modifiers.impossible', {
-            name: blocked.name,
-            attempted: signed(blocked.attempted),
-            minimum: signed(blocked.minimum),
-          })
-        }}
-      </p>
-      <div class="grid grid-cols-2 gap-2 lg:flex">
-        <UInput
-          v-model="query"
-          class="col-span-2 w-full min-w-0 lg:w-auto lg:flex-1"
-          type="search"
-          icon="i-mdi-magnify"
-          :aria-label="t('page.seasonal_modifiers.search')"
-          :placeholder="t('page.seasonal_modifiers.search')"
-        />
-        <USelect
-          v-model="category"
-          class="w-full min-w-0 lg:w-44 lg:shrink-0"
-          :items="categoryOptions"
-          :aria-label="t('page.seasonal_modifiers.filter_category')"
-        />
-        <USelect
-          v-model="order"
-          class="w-full min-w-0 lg:w-48 lg:shrink-0"
-          :items="orderOptions"
-          :aria-label="t('page.seasonal_modifiers.sort')"
-        />
-        <UButton
-          color="neutral"
-          :variant="onlySelected ? 'soft' : 'outline'"
-          :aria-pressed="onlySelected"
-          :label="t('page.seasonal_modifiers.selected', { count: selected.size })"
-          @click="onlySelected = !onlySelected"
-        />
-        <UButton
-          color="neutral"
-          variant="ghost"
-          :label="t('page.seasonal_modifiers.clear_all')"
-          :disabled="!selected.size"
-          @click="clear"
-        />
-      </div>
       <ModifierBoards
+        :key="String(archive)"
         :visible="visible"
         :selected="selected"
         :order="order"
         :floor="floor"
+        :show-all="filtering"
         @toggle="toggle"
       />
     </ModifierPlanStatus>
     <p class="text-surface-400 text-xs">
-      {{ t('page.seasonal_modifiers.sign_note') }}
+      {{ t('page.seasonal_modifiers.balance_note') }}
       <ULink
         class="text-primary-300 underline"
         to="https://t.me/escapefromtarkovEN/6656"
@@ -153,26 +100,34 @@
   </div>
 </template>
 <script setup lang="ts">
-  import PageHeader from '@/components/ui/PageHeader.vue';
+  import { useMediaQuery } from '@vueuse/core';
   import { useAccountModifierPlanStore } from '@/features/seasonal-modifiers/accountModifierPlan';
   import ModifierBoards from '@/features/seasonal-modifiers/ModifierBoards.vue';
   import ModifierBudget from '@/features/seasonal-modifiers/ModifierBudget.vue';
+  import ModifierFilters from '@/features/seasonal-modifiers/ModifierFilters.vue';
+  import ModifierGlobalRules from '@/features/seasonal-modifiers/ModifierGlobalRules.vue';
   import ModifierPlanStatus from '@/features/seasonal-modifiers/ModifierPlanStatus.vue';
-  import {
-    matchesSearch,
-    modifierCategories,
-    type ModifierOrder,
-  } from '@/features/seasonal-modifiers/planner';
+  import ModifierSeasonHeader from '@/features/seasonal-modifiers/ModifierSeasonHeader.vue';
+  import { matchesSearch, type ModifierOrder } from '@/features/seasonal-modifiers/planner';
+  import { archiveItems, withSeasonOne } from '@/features/seasonal-modifiers/seasonOne';
   import { previewModifiers, previewRules } from '@/features/seasonal-modifiers/seasonTwo';
   import { useModifierPlanner } from '@/features/seasonal-modifiers/useModifierPlanner';
-  import { UNTAR_CONTROL_POSTER_URL as posterUrl } from '@/types/seasonPreview';
+  import { UNTAR_CONTROL_PREVIEW_ID } from '@/types/seasonPreview';
   import { CATEGORY_LABEL_FALLBACKS } from '@/utils/resources/resourceData';
   import type { SeasonPreview } from '@/types/seasonPreview';
   const { t, locale } = useI18n({ useScope: 'global' });
   const { $supabase } = useNuxtApp();
   const userId = computed(() => $supabase.user.id ?? null);
   const accountPlan = useAccountModifierPlanStore();
-  definePageMeta({ layout: 'default' });
+  definePageMeta({ layout: 'default', usesWindowScroll: true });
+  const wide = useMediaQuery('(min-width: 768px)');
+  const archive = ref(false);
+  const {
+    data: historyRows,
+    status: historyStatus,
+    execute: loadHistory,
+  } = await useLazyFetch('/api/tarkov/kord-breach', { server: false });
+  const historyItems = computed(() => archiveItems(historyRows.value ?? []));
   const query = ref('');
   const category = ref('all');
   const order = ref<ModifierOrder>('category');
@@ -182,12 +137,42 @@
     { server: false }
   );
   const items = computed(() =>
-    preview.value ? previewModifiers(preview.value, locale.value) : []
+    preview.value
+      ? withSeasonOne(previewModifiers(preview.value, locale.value), historyRows.value ?? [])
+      : []
   );
-  const rules = computed(() => (preview.value ? previewRules(preview.value, locale.value) : []));
-  const isLoading = computed(() => status.value === 'idle' || status.value === 'pending');
+  watch(archive, (past) => {
+    query.value = '';
+    category.value = 'all';
+    onlySelected.value = false;
+    if (past && historyStatus.value === 'error') void loadHistory();
+  });
+  const rules = computed(() =>
+    archive.value
+      ? (historyRows.value?.filter((row) => row.points === null) ?? [])
+      : currentRules.value
+  );
+  const currentRules = computed(() =>
+    preview.value ? previewRules(preview.value, locale.value) : []
+  );
+  const archiveMessage = computed(() => {
+    if (historyRows.value?.length) return null;
+    return historyStatus.value === 'error'
+      ? 'page.seasonal_modifiers.archive_error'
+      : 'page.seasonal_modifiers.archive_loading';
+  });
+  const previewMessage = computed(() => {
+    if (items.value.length) return null;
+    return status.value === 'idle' || status.value === 'pending'
+      ? 'page.seasonal_modifiers.catalog_loading'
+      : 'page.seasonal_modifiers.catalog_pending';
+  });
+  const emptyMessage = computed(() =>
+    archive.value ? archiveMessage.value : previewMessage.value
+  );
   const {
     selected,
+    sharedIds,
     spent,
     earned,
     net,
@@ -203,24 +188,44 @@
     clear,
     applySuggestion,
   } = useModifierPlanner(items, userId, accountPlan);
+  const route = useRoute();
+  watch(
+    () => route.query.untar,
+    (value) => {
+      if (value === undefined) {
+        sharedIds.value = null;
+      } else {
+        const slugs = typeof value === 'string' ? value.split(',', 100) : [];
+        sharedIds.value = slugs
+          .filter((slug) => /^[a-z0-9_]+$/.test(slug))
+          .map((slug) => UNTAR_CONTROL_PREVIEW_ID + ':' + slug);
+      }
+      onlySelected.value = !!sharedIds.value?.length;
+      query.value = '';
+      category.value = 'all';
+    },
+    { immediate: true }
+  );
   const signed = (value: number) =>
     new Intl.NumberFormat(locale.value, { signDisplay: 'exceptZero' }).format(value);
-  const categoryOptions = computed(() => [
-    { value: 'all', label: t('page.seasonal_modifiers.all_categories') },
-    ...modifierCategories.map((key) => ({
-      value: key,
-      label: t(`page.seasonal_modifiers.categories.${key}`),
-    })),
-  ]);
-  const orderOptions = computed(() =>
-    (['category', 'low', 'high'] as const).map((value) => ({
-      value,
-      label: t(`page.seasonal_modifiers.order_${value}`),
-    }))
+  const showsSharedBuild = computed(() => !archive.value && sharedIds.value !== null);
+  const blockedMessage = computed(() =>
+    !archive.value && blocked.value
+      ? t('page.seasonal_modifiers.impossible_balance', {
+          name: blocked.value.name,
+          attempted: signed(-blocked.value.attempted),
+          minimum: signed(-blocked.value.minimum),
+        })
+      : null
+  );
+  // The archive has no picks and hides this filter, so a shared link must not empty it.
+  const selectedOnly = computed(() => !archive.value && onlySelected.value);
+  const filtering = computed(
+    () => selectedOnly.value || category.value !== 'all' || !!query.value.trim()
   );
   const matches = computed(() =>
-    items.value
-      .filter((item) => !onlySelected.value || selected.value.has(item.id))
+    (archive.value ? historyItems.value : items.value)
+      .filter((item) => !selectedOnly.value || selected.value.has(item.id))
       .filter((item) => category.value === 'all' || item.category === category.value)
       .filter((item) =>
         matchesSearch(
