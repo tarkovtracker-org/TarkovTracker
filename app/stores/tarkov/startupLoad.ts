@@ -39,6 +39,7 @@ import {
 } from '@/stores/tarkov/taskIdentityProgress';
 import { delay } from '@/utils/async';
 import {
+  ACTIVE_SEASON_NUMBER,
   GAME_MODES,
   GAME_MODE_VALUES,
   getTrackingGameMode,
@@ -296,6 +297,8 @@ const toRemoteState = (
     gameEdition: sanitizeGameEdition(row?.game_edition),
     tarkovUid: sanitizeTarkovUid(row?.tarkov_uid),
     ...modes.data,
+    // Seasonal rows are only requested for the active season, so the loaded payload belongs to it.
+    seasonalSeasonNumber: ACTIVE_SEASON_NUMBER,
   } as UserState);
 };
 /**

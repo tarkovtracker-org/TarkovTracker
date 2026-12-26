@@ -447,19 +447,24 @@
       !isTarkovDevRefetchModeSupported.value ||
       tarkovDevRefetchCooldownMinutes.value > 0
   );
-  /** Mode statuses whose multi-mode preview always shows the Turnstile challenge. */
-  const TURNSTILE_RETRY_STATUSES = new Set<TarkovDevModeFetchStatus['status']>([
-    'error',
-    'not_found',
-    'stale',
-  ]);
+  /** Whether a mode that cannot be imported offers a recheck, which needs the Turnstile challenge. */
+  const RECHECK_NEEDS_TURNSTILE: Record<
+    Exclude<TarkovDevModeFetchStatus['status'], 'ok'>,
+    boolean
+  > = {
+    cooldown: false,
+    error: true,
+    not_found: true,
+    other_season: true,
+    stale: true,
+  };
   const isPreviewDataAging = (updatedAt: number | null): boolean =>
     updatedAt !== null &&
     Math.floor((cooldownNow.value - updatedAt) / DAY_MS) >= TARKOV_DEV_AGE_WARNING_DAYS;
   const doesModeEntryNeedTurnstile = (entry: TarkovDevModeFetchStatus | undefined): boolean => {
     if (!entry) return false;
     if (entry.status === 'ok') return isPreviewDataAging(entry.data.updatedAt);
-    return TURNSTILE_RETRY_STATUSES.has(entry.status);
+    return RECHECK_NEEDS_TURNSTILE[entry.status];
   };
   const doesMultiPreviewNeedTurnstile = computed(() => {
     const preview = tarkovDevMultiPreview.value;

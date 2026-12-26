@@ -98,7 +98,7 @@ vi.mock('vue-i18n', async (importOriginal) => ({
 vi.mock('@/utils/logger', () => ({
   logger: mockLogger,
 }));
-const seasonDay = new Date(Date.parse(ACTIVE_SEASON.startsOn) + 86400000)
+const seasonDay = new Date(Date.parse(ACTIVE_SEASON.startsAt!) + 86400000)
   .toISOString()
   .slice(0, 10);
 const completionLog = (questId = '61604635c725987e815b1a46', day = '2026-02-21') => `

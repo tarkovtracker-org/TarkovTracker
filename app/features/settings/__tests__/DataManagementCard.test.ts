@@ -517,7 +517,7 @@ describe('DataManagementCard', () => {
       },
     });
   it('updates preview totals and confirmation when modes, states, and reset history are excluded', async () => {
-    const timestamp = new Date(Date.parse(ACTIVE_SEASON.startsOn) + 86400000)
+    const timestamp = new Date(Date.parse(ACTIVE_SEASON.startsAt!) + 86400000)
       .toISOString()
       .replace('T', ' ')
       .replace('Z', '');
@@ -1751,7 +1751,7 @@ describe('DataManagementCard', () => {
     'keeps Seasonal log imports disabled during the break (%s)',
     async (dateCase) => {
       const questId = '61604635c725987e815b1a46';
-      const oldDate = new Date(Date.parse(ACTIVE_SEASON.startsOn) - 86400000)
+      const oldDate = new Date(Date.parse(ACTIVE_SEASON.startsAt!) - 86400000)
         .toISOString()
         .replace('T', ' ')
         .replace('Z', '');
@@ -2389,7 +2389,7 @@ describe('DataManagementCard', () => {
     tarkovStoreState.pvpCompletions = {
       '61604635c725987e815b1a46': { complete: true },
     };
-    const timestamp = new Date(Date.parse(ACTIVE_SEASON.startsOn) + 86400000)
+    const timestamp = new Date(Date.parse(ACTIVE_SEASON.startsAt!) + 86400000)
       .toISOString()
       .replace('T', ' ')
       .replace('Z', '');

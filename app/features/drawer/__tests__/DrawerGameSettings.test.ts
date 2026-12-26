@@ -1,8 +1,20 @@
 import { mount } from '@vue/test-utils';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { ref } from 'vue';
 import DrawerGameSettings from '@/features/drawer/DrawerGameSettings.vue';
 import { ACTIVE_SEASON, GAME_MODES, type GameMode } from '@/utils/constants';
+const season = vi.hoisted(() => ({ endsAt: undefined as string | null | undefined }));
+vi.mock('@/utils/constants', async (importOriginal) => {
+  const constants = await importOriginal<typeof import('@/utils/constants')>();
+  return {
+    ...constants,
+    get ACTIVE_SEASON() {
+      return season.endsAt === undefined
+        ? constants.ACTIVE_SEASON
+        : { ...constants.ACTIVE_SEASON, endsAt: season.endsAt };
+    },
+  };
+});
 const switchGameModeMock = vi.fn(async (mode: GameMode) => {
   currentGameMode.value = mode;
 });
@@ -110,6 +122,17 @@ describe('DrawerGameSettings', () => {
     const countdown = wrapper.get('time');
     expect(countdown.text()).toBe('Season 1 ends in 0d 3h 0m');
     expect(countdown.attributes('datetime')).toBe(ACTIVE_SEASON.endsAt);
+    wrapper.unmount();
+  });
+  it('hides the countdown when the season has no announced end', () => {
+    season.endsAt = null;
+    onTestFinished(() => {
+      season.endsAt = undefined;
+    });
+    currentGameMode.value = GAME_MODES.SEASONAL;
+    const wrapper = mount(DrawerGameSettings);
+    expect(wrapper.find('time').exists()).toBe(false);
+    expect(wrapper.text()).not.toMatch(/NaN|Invalid|Season 1/);
     wrapper.unmount();
   });
   it('runs the countdown timer only while Seasonal mode is active', async () => {
