@@ -116,12 +116,14 @@
               v-model:input-preferences="mapInput"
               class="min-h-0 flex-1"
               :groups="layerGroups"
+              :landmarks="hasLandmarks ? showLandmarks : null"
               :boss-spawns="props.map.bossSpawns"
               :color-mode="preferencesStore.getMapObjectiveColorMode"
               :category-colors="categoryColors"
               :objective-kind-colors="objectiveKindColors"
               :objective-kinds="objectiveKinds"
               :basemap="basemap"
+              @toggle-landmarks="preferencesStore.setMapLayerVisible('landmarks', !showLandmarks)"
               @locate-story="locateStory"
               @toggle="toggleLayer"
               @toggle-group="toggleLayerGroup"
@@ -283,6 +285,7 @@
     MAP_BUTTON_INACTIVE_CLASS,
     useLeafletMapControls,
   } from '@/features/maps/composables/useLeafletMapControls';
+  import { useMapLandmarks } from '@/features/maps/composables/useMapLandmarks';
   import { useRaidPositionMarker } from '@/features/maps/composables/useRaidPositionMarker';
   import LeafletObjectiveStack from '@/features/maps/LeafletObjectiveStack.vue';
   import LeafletObjectiveTooltip from '@/features/maps/LeafletObjectiveTooltip.vue';
@@ -580,6 +583,7 @@
     hasTransits,
     mapTransits,
     showTransits,
+    showLandmarks,
     showBossSpawns,
     hasCoopExtracts,
     hasPmcExtracts,
@@ -634,6 +638,12 @@
   const panelTab = useStorage<MapPanelTab>('map_panel_tab', 'layers');
   const hasRenderConfig = computed(
     () => isValidMapSvgConfig(props.map.svg) || isValidMapTileConfig(props.map.tile)
+  );
+  const hasLandmarks = useMapLandmarks(
+    mapInstance,
+    toRef(props, 'map'),
+    selectedFloor,
+    showLandmarks
   );
   const bossPins = computed(() =>
     showBossSpawns.value && hasRenderConfig.value ? getBossPins(props.map) : []

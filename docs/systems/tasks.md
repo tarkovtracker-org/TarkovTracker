@@ -493,6 +493,16 @@ Transits belong to their containing source map; their `map` field identifies the
 Other maps retain edge extracts outside artwork bounds. Existing cached catalogs receive the
 same presentation validation, without waiting for a server cache refresh.
 
+**Map options → Layers → Landmarks** remembers an opt-in separately from Show all and the hidden
+count. English place names sit below pins on both basemaps. Overlapping names yield to earlier
+entries at the current zoom. The source is the interactive maps' `labels` in
+[tarkov.dev maps.json](https://github.com/the-hideout/tarkov-dev/blob/1ad8184dd784a878235ce7be2445e0b1e0c49934/src/data/maps.json)
+([MIT notice](../../public/licenses/tarkov-dev.txt)). To refresh, review the upstream license and
+revision, update the pin in `scripts/import-map-landmarks.mjs` and this link, then run
+`node scripts/import-map-landmarks.mjs`. Review the generated `app/data/mapLandmarks.json` against
+the artwork keys and floor extents below. Positions are game [x, z], with optional bottom/top
+heights. Check any new position dimensions before accepting an update.
+
 `app/data/mapFloors.json` contains reviewed height ranges and spatial extents from
 [the-hideout/tarkov-dev maps.json at a7cb849](https://github.com/the-hideout/tarkov-dev/blob/a7cb849a9c881bb1fa12ffb666c20e46aa5d1038/src/data/maps.json).
 The `order` is lowest to highest **selectable** floor, independent of SVG stacking order.

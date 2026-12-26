@@ -68,6 +68,19 @@
               </button>
             </details>
           </div>
+          <label
+            v-if="landmarks != null"
+            class="border-line-subtle flex min-h-9 cursor-pointer items-center justify-between gap-2 border-b px-2 pb-2 text-xs font-semibold"
+          >
+            {{ t('maps.layers.landmarks') }}
+            <input
+              type="checkbox"
+              data-layer="landmarks"
+              class="accent-warning-400 size-4 shrink-0"
+              :checked="landmarks"
+              @change="emit('toggle-landmarks')"
+            />
+          </label>
           <MapLayerList
             :groups="groups"
             :boss-spawns="bossSpawns"
@@ -130,6 +143,7 @@
    */
   const props = defineProps<{
     id: string;
+    landmarks: boolean | null;
     groups: MapLayerGroup[];
     bossSpawns?: MapBossSpawn[];
     colorMode: MapObjectiveColorMode;
@@ -146,6 +160,7 @@
   }>();
   const emit = defineEmits<{
     'locate-story': [id: string];
+    'toggle-landmarks': [];
     toggle: [item: MapLayerItem];
     'toggle-group': [group: MapLayerGroup];
     'show-all': [];

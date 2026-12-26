@@ -1164,6 +1164,7 @@
       "names_hint": "Otherwise names show when zoomed in, on hover, or on tap. Spawn pins and pins on other floors name themselves on hover or tap only.",
       "pmc_spawns": "PMC Spawns",
       "boss_spawns": "Boss Spawns",
+      "landmarks": "Landmarks",
       "shared": "Shared",
       "shared_hint": "Either faction",
       "shared_or_unknown": "Shared / unknown",

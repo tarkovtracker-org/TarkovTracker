@@ -23,7 +23,7 @@ const inBounds = (position: NonNullable<MapElevation['position']>, bounds: Bound
   );
 const inHeight = (height: number, range: number[]): boolean =>
   height >= range[0]! && height < range[1]!;
-function configKey(map: TarkovMap): string {
+export function mapArtworkKey(map: TarkovMap): string {
   if (typeof map.svg === 'object') return map.svg.file.replace(/\.svg$/, '').toLowerCase();
   return map.tile?.elevationKey ?? '';
 }
@@ -33,7 +33,7 @@ function getRenderedFloors(map: TarkovMap): readonly string[] {
 }
 function getConfig(map: TarkovMap): FloorConfig | undefined {
   if (getRenderedFloors(map).length < 2) return undefined;
-  return configs[configKey(map)];
+  return configs[mapArtworkKey(map)];
 }
 function floorsAtHeight(
   config: FloorConfig,
@@ -136,4 +136,30 @@ export function createElevationIndicator(
   indicator.setAttribute('aria-label', label);
   indicator.title = label;
   return indicator;
+}
+/** Unbounded place names span floors. Match a bounded label against the selected artwork only. */
+export function isLandmarkOnFloor(
+  map: TarkovMap,
+  floor: string,
+  label: { position: number[]; bottom?: number; top?: number }
+): boolean {
+  const config = getConfig(map);
+  if (!config) return true;
+  const extents =
+    floor === config.base
+      ? [{ height: config.height }]
+      : config.layers.find((layer) => layer.floor === floor)?.extents;
+  const position = { x: label.position[0]!, z: label.position[1]! };
+  return (
+    extents?.some(
+      (extent: Extent) =>
+        matchesLabelHeight(extent, label) &&
+        (!extent.bounds || extent.bounds.some((bounds) => inBounds(position, bounds)))
+    ) ?? false
+  );
+}
+function matchesLabelHeight(extent: Extent, label: { bottom?: number; top?: number }) {
+  return (
+    (label.top ?? Infinity) >= extent.height[0]! && (label.bottom ?? -Infinity) < extent.height[1]!
+  );
 }

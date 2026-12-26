@@ -9,6 +9,7 @@ const SAVED_MAP_LAYER_KEYS = [
   'coop',
   'transit',
   'spawns',
+  'landmarks',
   'bosses',
 ] as const;
 export type SavedMapLayerKey = (typeof SAVED_MAP_LAYER_KEYS)[number];

@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import labels from '@/data/mapLandmarks.json';
 import maps from '@/data/maps.json';
 import {
   createElevationIndicator,
   getMapFloorDelta,
   getPositionFloor,
+  isLandmarkOnFloor,
 } from '@/features/maps/utils/mapElevation';
 import { isDrawableMapPosition } from '@/utils/maps/mapLocations';
 import type { MapSvgConfig, TarkovMap } from '@/types/tarkov';
@@ -176,4 +178,13 @@ describe('floor-relative elevation', () => {
     expect(getMapFloorDelta(reserve, 'Bunkers', at(-10, 28, 180))).toBe(0);
     expect(getMapFloorDelta(reserve, 'Ground_Level', at(40, -9, -100))).toBe(-1);
   });
+});
+it('limits Factory Main Office to the third floor and keeps Office Building across levels', () => {
+  const factory = { ...groundZero, svg: maps.factory.svg as unknown as MapSvgConfig };
+  const floors = (text: string) => {
+    const label = labels.factory.find((item) => item.text === text)!;
+    return maps.factory.svg.floors.filter((floor) => isLandmarkOnFloor(factory, floor, label));
+  };
+  expect(floors('Main Office')).toEqual(['3rd Floor']);
+  expect(floors('Office Building')).toEqual(['Ground_Floor', '2nd Floor', '3rd Floor']);
 });

@@ -16,6 +16,7 @@ it('toggles the layer without adding a status picker and locates the shared obje
     props: {
       id: 'panel',
       groups: [],
+      landmarks: null,
       categoryColors: [],
       colorMode: 'category',
       tab: 'layers',

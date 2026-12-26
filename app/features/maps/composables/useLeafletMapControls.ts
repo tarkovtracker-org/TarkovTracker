@@ -79,6 +79,7 @@ export function useLeafletMapControls({
   const hasTransits = computed(() => mapTransits.value.length > 0);
   const saved = preferencesStore.getMapLayerVisibility ?? {};
   const showTransits = ref(saved.transit ?? true);
+  const showLandmarks = ref(saved.landmarks ?? false);
   const showBossSpawns = ref(saved.bosses ?? false);
   const mapPmcSpawns = computed<MapSpawn[]>(() => {
     if (!map.value?.spawns) return [];
@@ -105,6 +106,7 @@ export function useLeafletMapControls({
     coop: showCoopExtracts,
     transit: showTransits,
     spawns: showPmcSpawns,
+    landmarks: showLandmarks,
     bosses: showBossSpawns,
   };
   // Another map on the page (the full-screen one) can save a row; follow it so both agree.
@@ -165,6 +167,7 @@ export function useLeafletMapControls({
     hasTransits,
     mapTransits,
     showTransits,
+    showLandmarks,
     showBossSpawns,
     hasCoopExtracts,
     hasPmcExtracts,
