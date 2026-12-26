@@ -561,9 +561,9 @@
     "progress_label": "Setup progress",
     "step_counter": "Step {current} of {total}",
     "dashboard_welcome_title": "New to TarkovTracker? Get set up in under a minute",
-    "dashboard_welcome_description": "Import your Tarkov.dev profile and EFT game logs to skip manual entry, or configure your mode, faction, and edition directly.",
+    "dashboard_welcome_description": "Import your Tarkov.dev profile and game logs, or enter your details yourself.",
     "dashboard_resume_title": "Finish setting up TarkovTracker",
-    "dashboard_resume_description": "Pick up where you left off to finish importing progress or catching up your quests and hideout.",
+    "dashboard_resume_description": "Pick up where you left off.",
     "dashboard_cta": "Start setup",
     "dashboard_dismiss": "Dismiss setup prompt",
     "stepper": {

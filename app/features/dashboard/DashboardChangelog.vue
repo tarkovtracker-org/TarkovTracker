@@ -5,7 +5,7 @@
       color="neutral"
       variant="outline"
       icon="i-mdi-creation"
-      class="text-surface-100 light:text-surface-50 relative"
+      class="bg-surface-850 hover:bg-surface-800 text-surface-100 light:text-surface-50 relative"
       :aria-controls="PANEL_ID"
       :aria-expanded="isOpen"
       data-testid="dashboard-changelog"
