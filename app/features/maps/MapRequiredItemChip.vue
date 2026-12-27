@@ -1,6 +1,6 @@
 <template>
   <span
-    class="bg-surface-700/50 inline-flex max-w-full min-w-0 items-center rounded-sm text-xs"
+    class="bg-surface-700/50 inline-flex max-w-full min-w-0 flex-wrap items-center rounded-sm text-xs"
     :data-item="item.id"
   >
     <AppTooltip :text="tooltip">
@@ -42,6 +42,20 @@
         />
       </component>
     </AppTooltip>
+    <span
+      v-if="showPlayers"
+      class="text-surface-300 inline-flex min-w-0 flex-wrap gap-x-1.5 px-1 py-0.5"
+    >
+      <template v-for="(player, index) in players" :key="player.id">
+        <span v-if="index > 0" aria-hidden="true">·</span>
+        <span class="min-w-0 break-words" :data-player="player.id">
+          {{ player.name }}
+          <span v-if="showAmounts" class="text-surface-100 font-semibold tabular-nums">
+            {{ player.count }}
+          </span>
+        </span>
+      </template>
+    </span>
     <AcceptedItemsPopover
       v-if="item.options.length > 1"
       :items="item.options"
@@ -52,16 +66,27 @@
 <script setup lang="ts">
   import { jumpToMapObjectiveKey } from '@/features/tasks/task-context';
   import { itemFullLabel } from '@/features/tasks/taskCardView';
+  import { useProgressStore } from '@/stores/useProgress';
   import { getItemDisplayIcon } from '@/utils/tasks/equipment';
   import type { RequiredItem } from '@/features/maps/composables/useMapRequiredItems';
-  const props = defineProps<{ item: RequiredItem }>();
+  const props = defineProps<{ item: RequiredItem; showPlayers: boolean }>();
   const { t } = useI18n({ useScope: 'global' });
+  const progressStore = useProgressStore();
   const jumpToMapObjective = inject(jumpToMapObjectiveKey, null);
   const clicks = ref(0);
   const locationCount = computed(() => props.item.objectiveIds.length);
   const canShowOnMap = computed(() => jumpToMapObjective !== null && locationCount.value > 0);
   const label = computed(() => itemFullLabel(props.item.options[0]!));
   const icon = computed(() => getItemDisplayIcon(props.item.options[0]));
+  const players = computed(() =>
+    props.item.players.map(({ id, count }) => ({
+      id,
+      count,
+      name: id === 'self' ? t('page.tasks.map.you') : progressStore.getDisplayName(id),
+    }))
+  );
+  // A key can be shared, and one player's amount is already the total.
+  const showAmounts = computed(() => props.item.kind === 'item' && players.value.length > 1);
   /** Each click moves on to the next objective that uses this item. */
   const nextIndex = computed(() => clicks.value % Math.max(locationCount.value, 1));
   const tooltip = computed(() => {

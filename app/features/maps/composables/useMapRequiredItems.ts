@@ -11,12 +11,19 @@ interface MapRequiredItemsOptions {
   tasks: ComputedRef<Task[]>;
   objectiveVisibility: ComputedRef<ReadonlyMap<string, MapObjectiveVisibility>>;
 }
+export interface PlayerNeed {
+  id: string;
+  count: number;
+}
 export interface RequiredItem {
   id: string;
   kind: 'item' | 'key';
   /** Any one of these is enough. */
   options: TarkovItem[];
+  /** What the whole squad needs: every player's items added up, or one key for everyone. */
   count: number;
+  /** Everyone who still needs it and their own amount, local player first. */
+  players: PlayerNeed[];
   /** Objectives with a marker on this map where the item is used. */
   objectiveIds: string[];
   /** Places to choose from when one objective accepts any of several. */
@@ -30,12 +37,13 @@ export interface TaskRequirement {
   objectiveId: string;
   items: RequiredItem[];
 }
-export interface RequirementGroup {
-  /** Everyone who still needs exactly these items, local player first. */
-  playerIds: string[];
-  tasks: TaskRequirement[];
-}
+/** What one player needs for one objective. */
 type Need = Pick<RequiredItem, 'kind' | 'options' | 'count'>;
+interface NeededObjective {
+  objective: TaskObjective;
+  playerIds: string[];
+  needs: Need[];
+}
 const getItemChoices = (objective: TaskObjective): TarkovItem[][] => {
   const { equipment, choice } = getObjectiveBringRequirement(objective);
   return [...equipment.map((item) => [item]), choice].filter((options) => options.length > 0);
@@ -56,37 +64,49 @@ const getKeyNeeds = (objective: TaskObjective): Need[] =>
     .filter((options) => options.length > 0)
     .map((options) => ({ kind: 'key', options, count: 1 }));
 const needId = (need: Need): string => `${need.kind}:${itemChoiceKey(need.options)}`;
+/** Items are used up at each objective. One key opens every door it fits. */
+const addPlayerNeed = (item: RequiredItem, playerId: string, count: number) => {
+  const player = item.players.find(({ id }) => id === playerId);
+  if (!player) item.players.push({ id: playerId, count });
+  else if (item.kind === 'item') player.count += count;
+};
+/** Everyone uses up their own items, but a squad can share one key. */
+const getSquadCount = ({ kind, players }: RequiredItem): number =>
+  kind === 'key' ? 1 : players.reduce((total, player) => total + player.count, 0);
 const addNeed = (
   items: RequiredItem[],
   need: Need,
+  playerIds: string[],
   markedObjectiveIds: string[],
   spotChoices: number | undefined
 ) => {
   const id = needId(need);
-  const existing = items.find((item) => item.id === id);
-  if (!existing) {
-    items.push({ id, ...need, objectiveIds: [...markedObjectiveIds], spotChoices });
-    return;
+  let item = items.find((existing) => existing.id === id);
+  if (item) {
+    // Each objective has its own places, so one number would be wrong for the row.
+    item.spotChoices = undefined;
+  } else {
+    item = { id, ...need, players: [], objectiveIds: [], spotChoices };
+    items.push(item);
   }
-  // One key opens every door it fits; items are used up at each objective.
-  if (need.kind === 'item') existing.count += need.count;
-  existing.objectiveIds.push(...markedObjectiveIds);
-  // Each objective has its own places, so one number would be wrong for the row.
-  existing.spotChoices = undefined;
+  for (const playerId of playerIds) addPlayerNeed(item, playerId, need.count);
+  item.objectiveIds.push(...markedObjectiveIds);
+  item.count = getSquadCount(item);
 };
-const compareGroups = (a: RequirementGroup, b: RequirementGroup): number =>
-  Number(b.playerIds.includes('self')) - Number(a.playerIds.includes('self')) ||
-  b.playerIds.length - a.playerIds.length;
+const isNeededBySelf = (row: TaskRequirement): boolean =>
+  row.items.some((item) => item.players.some(({ id }) => id === 'self'));
+const compareRows = (a: TaskRequirement, b: TaskRequirement): number =>
+  Number(b.pinned) - Number(a.pinned) || Number(isNeededBySelf(b)) - Number(isNeededBySelf(a));
 /**
- * Lists what players still have to bring to the selected map, by task. Items the same players need
- * share one group, so a squad on the same quests reads one list. Rows follow the same Pinned, Self
- * and Team toggles as the map markers.
+ * Lists what the squad still has to bring to the selected map, by task. Each item is listed once
+ * with the squad's total and every player's share. Players follow the same Pinned, Self and Team
+ * toggles as the map markers, so hidden teammates do not count.
  */
 export function useMapRequiredItems({
   mapId,
   tasks,
   objectiveVisibility,
-}: MapRequiredItemsOptions): ComputedRef<RequirementGroup[]> {
+}: MapRequiredItemsOptions): ComputedRef<TaskRequirement[]> {
   const metadataStore = useMetadataStore();
   const preferencesStore = usePreferencesStore();
   const mapIds = computed(() => resolveSelectedMapIds(mapId.value, metadataStore.mapsWithSvg));
@@ -112,67 +132,40 @@ export function useMapRequiredItems({
     const neededBy = objectiveVisibility.value.get(objective.id)?.neededBy ?? [];
     return isOnMap(objective) ? neededBy.filter((playerId) => isShown(task, playerId)) : [];
   };
-  /** Everyone who needs each of the task's keys for any objective, by need id. */
-  const getKeyPlayers = (task: Task): Map<string, string[]> => {
-    const keyPlayers = new Map<string, string[]>();
-    for (const objective of task.objectives ?? []) {
-      for (const id of getKeyNeeds(objective).map(needId)) {
-        const players = new Set([...(keyPlayers.get(id) ?? []), ...getPlayers(task, objective)]);
-        keyPlayers.set(
-          id,
-          [...players].sort((a, b) => Number(b === 'self') - Number(a === 'self'))
-        );
+  /** Objectives to bring something for, the local player's first so links and jumps start there. */
+  const getNeededObjectives = (task: Task): NeededObjective[] =>
+    (task.objectives ?? [])
+      .map((objective) => ({
+        objective,
+        playerIds: getPlayers(task, objective),
+        needs: [...getItemNeeds(objective), ...getKeyNeeds(objective)],
+      }))
+      .filter(({ playerIds, needs }) => playerIds.length > 0 && needs.length > 0)
+      .sort((a, b) => Number(b.playerIds.includes('self')) - Number(a.playerIds.includes('self')));
+  const getItems = (neededObjectives: NeededObjective[]): RequiredItem[] => {
+    const items: RequiredItem[] = [];
+    for (const { objective, playerIds, needs } of neededObjectives) {
+      const visibility = objectiveVisibility.value.get(objective.id);
+      const markedIds = isDrawn(visibility) ? [objective.id] : [];
+      for (const need of needs) {
+        addNeed(items, need, playerIds, markedIds, visibility?.spotChoices);
       }
     }
-    return keyPlayers;
+    return items;
   };
-  const getTaskRow = (group: RequirementGroup, task: Task, objective: TaskObjective) => {
-    const existing = group.tasks.find((row) => row.taskId === task.id);
-    if (existing) return existing;
-    const row: TaskRequirement = {
-      taskId: task.id,
-      taskName: task.name ?? '',
-      pinned: pinnedTaskIds.value.has(task.id),
-      objectiveId: objective.id,
-      items: [],
-    };
-    group.tasks.push(row);
-    return row;
+  const getTaskRows = (task: Task): TaskRequirement[] => {
+    const neededObjectives = getNeededObjectives(task);
+    const first = neededObjectives[0];
+    if (!first) return [];
+    return [
+      {
+        taskId: task.id,
+        taskName: task.name ?? '',
+        pinned: pinnedTaskIds.value.has(task.id),
+        objectiveId: first.objective.id,
+        items: getItems(neededObjectives),
+      },
+    ];
   };
-  const addNeeds = (
-    groups: Map<string, RequirementGroup>,
-    task: Task,
-    objective: TaskObjective,
-    playerIds: string[],
-    needs: Need[]
-  ) => {
-    if (playerIds.length === 0 || needs.length === 0) return;
-    const key = playerIds.toSorted().join();
-    const group = groups.get(key) ?? { playerIds, tasks: [] };
-    groups.set(key, group);
-    const row = getTaskRow(group, task, objective);
-    const visibility = objectiveVisibility.value.get(objective.id);
-    const markedIds = isDrawn(visibility) ? [objective.id] : [];
-    for (const need of needs) addNeed(row.items, need, markedIds, visibility?.spotChoices);
-  };
-  /** Items are used up at each objective. One key opens every door, so its players share one row. */
-  const addTask = (groups: Map<string, RequirementGroup>, task: Task) => {
-    const keyPlayers = getKeyPlayers(task);
-    for (const objective of task.objectives ?? []) {
-      const players = getPlayers(task, objective);
-      if (players.length === 0) continue;
-      addNeeds(groups, task, objective, players, getItemNeeds(objective));
-      for (const need of getKeyNeeds(objective)) {
-        addNeeds(groups, task, objective, keyPlayers.get(needId(need)) ?? [], [need]);
-      }
-    }
-  };
-  return computed(() => {
-    const groups = new Map<string, RequirementGroup>();
-    for (const task of tasks.value) addTask(groups, task);
-    for (const group of groups.values()) {
-      group.tasks.sort((a, b) => Number(b.pinned) - Number(a.pinned));
-    }
-    return [...groups.values()].sort(compareGroups);
-  });
+  return computed(() => tasks.value.flatMap(getTaskRows).sort(compareRows));
 }

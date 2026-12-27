@@ -820,15 +820,17 @@ in `app/composables/useTaskAccountScope.ts`.
 `app/composables/useMapObjectiveMarks.ts` derives marks and shared objective visibility from the
 same selected-map tasks. Pin by task ID before self/team classification. Locked/All may show
 unowned locked objectives as self markers, never failed tasks. Pinned, self and team preferences
-control markers separately. The summary lists required equipment and keys by task, using `neededBy`
-from the same visibility records, and groups items needed by exactly the same players. Quantities stay
+control markers separately. The summary lists each task once with its required equipment and keys,
+using `neededBy` from the same visibility records. Items are used up, so an item shows the squad's
+total across all players and objectives, then each player's share. Quantities stay
 at each objective's full amount until it is complete: its saved count also goes up when an item is
-only collected in Needed Items, so it cannot say how many are placed. A quest's key is listed once
-for everyone who needs it for any of its objectives. Groups with the
-local player come first and pinned tasks lead each list. Task names link to the task card. Items
-with a marker on the map open it, moving to the next objective on each click. Pinned tasks follow
-the Pinned toggle, other rows follow Self or Team, so hidden teammates and Solo recommendations
-leave only the player's own items. Player names appear only when a teammate has items to bring.
+only collected in Needed Items, so it cannot say how many are placed. A key can be shared, so a
+quest's key is listed once, without a count, with everyone who needs it for any of its objectives.
+Pinned tasks lead, then tasks the local player needs items for. Task names link to the task card.
+Items with a marker on the map open it, moving to the next objective on each click. Both start at an
+objective the local player still needs. Pinned tasks follow the Pinned toggle, other players' shares
+follow Self or Team, so hidden teammates and Solo recommendations leave only the player's own items.
+Player names appear only when a teammate has items to bring.
 [Objective equipment](../../app/features/tasks/task-objective-equipment.ts)
 owns which items count as bring items and which are alternatives.
 
@@ -859,8 +861,9 @@ the popup without moving the map. A pinned popup can pan the map to fit.
 - `app/features/maps/LeafletMap.vue` — marker category filtering and map rendering.
 - `app/features/maps/utils/objectiveHitTest.ts` and `LeafletObjectiveStack.vue` — stacked
   objective hover list.
-- `app/features/maps/MapRequiredItemsSummary.vue` — pinned/active grouping and preference gates.
-- `app/features/maps/composables/useMapRequiredItems.ts` — selected-map item/key aggregation.
+- `app/features/maps/MapRequiredItemsSummary.vue` — required item list and player name gate.
+- `app/features/maps/composables/useMapRequiredItems.ts` — selected-map item/key totals per task,
+  player shares and preference gates.
 - `app/features/tasks/task-objective-equipment.ts` — canonical bring-mode equipment extraction.
 - `app/pages/tasks.vue` — passes filtered tasks and shared visibility into the map components.
 - `app/utils/maps/mapTaskVisibility.ts` — hidden-quest helpers and popup action type.
