@@ -958,7 +958,7 @@ why and offers to switch to any mode where the quest ID matches. The link stays 
 the quest opens or the player dismisses the notice.
 
 The dedicated chevron controls card expansion in both views. When rewards are visible, the footer
-shows rewards in labeled rows for progression, items and cash, and purchase unlocks. Only
+shows rewards in labeled rows for progression with cash, items, and purchase unlocks. Only
 categories with rewards appear. Items use the same thumbnail and links as objective items.
 Short labels use catalog names with variant qualifiers where available, and full names when
 the short labels would be ambiguous.

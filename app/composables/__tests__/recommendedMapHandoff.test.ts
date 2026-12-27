@@ -512,6 +512,10 @@ describe('recommended map navigation', () => {
             AppTooltip: { props: ['text'], template: '<div :data-hint="text"><slot /></div>' },
             ObjectiveRequiredItems: true,
             ObjectiveCountControls: true,
+            ObjectiveNeedsBadge: {
+              props: ['userIds'],
+              template: '<b :data-needs="userIds.join()" />',
+            },
           },
         },
       });
@@ -524,9 +528,7 @@ describe('recommended map navigation', () => {
       expect(toggleObjective).toHaveBeenCalledTimes(eligible ? 3 : 0);
       const { users } = await readMap();
       expect(users).toEqual(eligible ? ['self', 'mate'] : ['mate']);
-      expect(wrapper.findAll('[data-hint]').map((node) => node.attributes('data-hint'))).toContain(
-        users?.join(', ')
-      );
+      expect(wrapper.get('[data-needs]').attributes('data-needs')).toBe(users?.join());
       wrapper.unmount();
     }
   );

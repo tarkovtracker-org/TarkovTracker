@@ -54,7 +54,9 @@
           class="border-surface-700/50 bg-surface-800/30 mt-1.5 flex items-center gap-1.5 rounded-md border px-2 py-1.5"
           data-objective-display
         >
-          <ObjectiveItemDisplay v-bind="objectiveItemDisplayProps" />
+          <div class="flex min-w-0 items-center gap-1.5">
+            <ObjectiveItemDisplay v-bind="objectiveItemDisplayProps" />
+          </div>
           <ObjectiveNeedsBadge v-if="needsPlacement === 'items'" v-bind="needsBadge" />
         </div>
         <ObjectiveRequiredItems

@@ -1,5 +1,5 @@
 <template>
-  <TaskRewardGroup :label="t('page.tasks.questcard.reward_progression')">
+  <TaskRewardGroup :label="label">
     <div
       v-if="experience > 0"
       class="bg-warning-900 light:bg-warning-100 inline-flex items-center gap-1 rounded px-1.5 py-0.5 leading-none"
@@ -9,6 +9,7 @@
         {{ formatNumber(experience) }} XP
       </span>
     </div>
+    <slot />
     <div
       v-for="standing in standingRows"
       :key="standing.key"
@@ -55,13 +56,13 @@
   import { formatSkillName } from '@/utils/skillHelpers';
   import type { SkillLevelReward, TraderStandingReward, TraderUnlock } from '@/types/tarkov';
   const props = defineProps<{
+    label: string;
     /** Experience to show; 0 hides the XP badge. */
     experience: number;
     traderStandingRewards: TraderStandingReward[];
     skillRewards: SkillLevelReward[];
     traderUnlocks: TraderUnlock[];
   }>();
-  const { t } = useI18n({ useScope: 'global' });
   const formatNumber = useLocaleNumberFormatter();
   const standingRows = computed(() =>
     props.traderStandingRewards.map((standing) => ({
