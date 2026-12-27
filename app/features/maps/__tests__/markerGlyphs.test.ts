@@ -21,11 +21,12 @@ describe('markerGlyphs', () => {
     expect(getExtractGlyphKind(extract(null))).toBe('extract');
     expect(getExtractGlyphKind(extract(undefined))).toBe('extract');
   });
-  it('gives every glyph path data and a customizable color', () => {
+  it('gives every glyph path data, and every standard marker a customizable color', () => {
+    Object.values(MAP_MARKER_GLYPH_PATHS).forEach((path) => expect(path).toMatch(/^M/));
     for (const kind of Object.keys(MAP_MARKER_GLYPH_PATHS) as Array<
-      keyof typeof MAP_MARKER_GLYPH_PATHS
+      keyof typeof MAP_MARKER_GLYPH_COLOR_KEYS
     >) {
-      expect(MAP_MARKER_GLYPH_PATHS[kind]).toMatch(/^M/);
+      if (['hazard', 'switch', 'lock'].includes(kind)) continue;
       expect(MAP_MARKER_GLYPH_COLOR_KEYS[kind]).toBeTruthy();
     }
   });

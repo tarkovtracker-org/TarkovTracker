@@ -9,7 +9,7 @@
     </a>
     <!-- Navigation Drawer (fixed) -->
     <ClientOnly>
-      <WinterSnow v-if="appStore.winterEnabled" />
+      <WinterSnow v-if="showSnow" />
       <NavDrawer />
       <AppBar :style="{ left: mainMarginLeft }" />
     </ClientOnly>
@@ -20,9 +20,12 @@
       class="relative z-0 flex flex-1 flex-col pt-(--shell-bar-h)"
       :style="{
         marginLeft: mainMarginLeft,
+        '--content-left': mainMarginLeft,
       }"
     >
       <ClientOnly>
+        <!-- First, so its winter padding always sits directly under the string lights. -->
+        <DashboardSeasonBanner />
         <OlderTabRecoveryNotice />
         <PwaUpdateBanner />
         <SeasonPassNotice />
@@ -44,6 +47,7 @@
       :style="{
         marginLeft: mainMarginLeft,
         width: `calc(100% - ${mainMarginLeft})`,
+        marginBottom: 'var(--bottom-bar-h, 0px)',
       }"
     />
   </div>
@@ -51,6 +55,7 @@
 <script setup lang="ts">
   import { useScrollRoot } from '@/composables/useScrollRoot';
   import { useSharedBreakpoints } from '@/composables/useSharedBreakpoints';
+  import DashboardSeasonBanner from '@/features/dashboard/DashboardSeasonBanner.vue';
   import SeasonPassNotice from '@/features/supporter/SeasonPassNotice.vue';
   import AppBar from '@/shell/AppBar.vue';
   import AppFooter from '@/shell/AppFooter.vue';
@@ -61,6 +66,7 @@
   import { useAppStore } from '@/stores/useApp';
   import { logger } from '@/utils/logger';
   import { SHELL_DRAWER_COLLAPSED_WIDTH, SHELL_DRAWER_EXPANDED_WIDTH } from '@/utils/shellConfig';
+  import { resolveTaskRouteView } from '@/utils/taskRouteView';
   const consentBannerImport = () => import('@/components/analytics/AnalyticsConsentBanner.vue');
   const AnalyticsConsentBanner = defineAsyncComponent(consentBannerImport);
   if (import.meta.client) {
@@ -69,6 +75,11 @@
     });
   }
   const appStore = useAppStore();
+  const route = useRoute();
+  // Snow repaints the viewport every frame, so keep it off the map workspace.
+  const showSnow = computed(
+    () => appStore.winterEnabled && resolveTaskRouteView(route.path) !== 'maps'
+  );
   const { belowMd } = useSharedBreakpoints();
   const { usesWindowScroll } = useScrollRoot();
   const isMounted = ref(false);

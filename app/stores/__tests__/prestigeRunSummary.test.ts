@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { defaultState, type UserProgressData } from '@/stores/progressState';
+import { defaultState } from '@/stores/progressState';
 import { buildPrestigeRunSummary } from '@/stores/tarkov/prestige';
+import type { UserProgressData } from '@/types/progress';
 const progress = (overrides: Record<string, unknown>): UserProgressData =>
   ({ ...structuredClone(defaultState.pvp), ...overrides }) as UserProgressData;
 describe('buildPrestigeRunSummary', () => {

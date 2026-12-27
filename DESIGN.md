@@ -163,7 +163,11 @@ their meanings differ, so either one can change without affecting the other.
 - `warning` covers cautions such as found-in-raid and required keys. Do not reach for raw `amber-*`.
 
 Focus rings and outlines use solid `primary-400`, which the light theme remaps to a deep tan;
-`primary-500` does not reach 3:1 on light surfaces.
+`primary-500` does not reach 3:1 on light surfaces. For runtime light/dark token remapping and
+contrast invariants, see `docs/systems/frontend.md#lightdark-theme-system`.
+
+Use `text-surface-400` as the muted text floor on dark panels, cards, and inputs (`surface-900`,
+`surface-850`, `surface-800`); `text-surface-500` falls below 4.5:1 on those surfaces.
 
 Status count badges use `app/utils/statusTones.ts`; white info/success numerals use deeper fills
 that meet AA in both HSL and OKLCH palettes.
@@ -181,9 +185,12 @@ light themes. That palette is for status fills and icons: text links use `text-l
 
 ## Typography
 
-The app uses a monospace stack for both interface and display text. Keep text compact and readable.
-Reserve large headings for page-level hierarchy; controls, cards, drawers, and dense task surfaces
-should use tighter text sizes.
+The app uses a monospace stack for both interface and display text, with `font-ui` reserved for
+explicit proportional-UI surfaces such as app-bar popovers and operator profiles. Keep text compact
+and readable: use `text-xs` (12px) as the minimum size for interactive labels, badges, counts, and
+card metadata. Let `app/app.config.ts` govern `UBadge` and `UButton` sizes instead of adding inline
+`text-[10px]` or `text-[11px]` overrides. Reserve large headings for page-level hierarchy; controls,
+cards, drawers, and dense task surfaces should use tighter text sizes.
 
 User-facing copy belongs in `app/locales/en.json` unless it is an existing technical identifier,
 data value, or intentionally non-localized game content.

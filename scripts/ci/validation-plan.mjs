@@ -17,15 +17,35 @@ export const fullJobs = [
   'security',
 ];
 const reducedJobs = ['lint-format', 'systems-drift', 'security'];
-const frontendJobs = fullJobs.filter((job) => job !== 'supabase-db');
-const frontendPath =
-  /^app\/(?:assets|components|features|layouts|pages|shell)\/(?:[\w@-][\w.@-]*\/)*[\w@-][\w.@-]*\.(?:css|vue)$/u;
-function frontendOnly(paths) {
-  return (
-    Array.isArray(paths) &&
-    paths.length > 0 &&
-    paths.every((path) => typeof path === 'string' && frontendPath.test(path))
-  );
+const databaseFreeJobs = fullJobs.filter((job) => job !== 'supabase-db');
+// `Supabase DB` replays migrations, runs pgTAP and the SQL concurrency scripts, and lints the
+// schema. Nothing below feeds it. This is an allowlist on purpose: dependencies, `.github/`,
+// `scripts/checks/`, `scripts/ci/`, `scripts/setup/`, `supabase/` and any unknown path keep the job.
+const databaseFreePrefixes = [
+  ...['.cubic/', '.husky/', '.vscode/', 'app/', 'docs/', 'public/', 'services/', 'shared/'],
+  ...['tests/', 'workers/', 'scripts/codex-review/', 'scripts/nuxt/', 'scripts/precompute/'],
+  ...['scripts/preview/', 'scripts/release/', 'scripts/stash-scan/', 'scripts/workflow-tests/'],
+];
+const databaseFreeRootFiles = new Set([
+  '.fallowrc.json',
+  '.prettierignore',
+  'eslint.config.mjs',
+  'nuxt.config.ts',
+  'vitest.config.ts',
+]);
+function databaseFreeLocation(path) {
+  return [
+    docsPath(path),
+    databaseFreeRootFiles.has(path),
+    databaseFreePrefixes.some((prefix) => path.startsWith(prefix)),
+  ].some(Boolean);
+}
+function databaseFreePath(path) {
+  if (typeof path !== 'string' || unsafePath(path)) return false;
+  return databaseFreeLocation(path);
+}
+function databaseFree(paths) {
+  return Array.isArray(paths) && paths.length > 0 && paths.every(databaseFreePath);
 }
 // Agent instruction files (root or nested AGENTS.md/CLAUDE.md) are
 // documentation. Under `public/` they would ship as site assets, so they stay full.
@@ -136,7 +156,7 @@ export function classifyPaths(
   const formatter = [!forceFull, formatterOnly, formatterPaths(paths)].every(Boolean);
   const full = [!formatter, requiresFullValidation(paths, categories, forceFull)].every(Boolean);
   const previewRequired = [!formatter, requiresPreview(paths, forceFull)].every(Boolean);
-  const supabaseScoped = pullRequest && !forceFull && frontendOnly(paths);
+  const supabaseScoped = [full, pullRequest, !forceFull, databaseFree(paths)].every(Boolean);
   return {
     full,
     formatter,
@@ -177,8 +197,9 @@ function queueReducedPaths(paths, options) {
 }
 /**
  * The trusted queue reuse check (scripts/preview/queue-reuse.mjs) proved this queue tree is the
- * one a member PR already passed full CI and a deployed preview on. Only the always-selected
- * jobs run again; the preview controller repeats the same proof before publishing its result.
+ * one a member PR already passed full CI on, with a deployed preview when the change needs one.
+ * Only the always-selected jobs run again; the preview controller repeats the proof before it
+ * publishes a reused preview.
  */
 export function reusedQueuePlan(paths) {
   return {
@@ -190,7 +211,7 @@ export function reusedQueuePlan(paths) {
     previewRequired: false,
     jobs: selectExpectedJobs(false, false),
     reused: true,
-    reason: 'Queue tree is identical to a fully validated and previewed PR revision',
+    reason: 'Queue tree is identical to a fully validated PR revision',
   };
 }
 function queueComparisonBase(git, base, head, baseSha, headSha) {
@@ -287,7 +308,7 @@ function hasPlanShape(plan) {
   ].every(Boolean);
 }
 function selectExpectedJobs(full, previewRequired, supabaseScoped = false) {
-  if (supabaseScoped) return [...frontendJobs];
+  if (supabaseScoped) return [...databaseFreeJobs];
   if (full) return [...fullJobs];
   const withPreview = previewRequired ? ['validate'] : [];
   return [...reducedJobs, ...withPreview];
@@ -297,18 +318,13 @@ export function isValidPlan(plan) {
   const scoped = plan.supabaseScoped === true;
   const expected = selectExpectedJobs(plan.full, plan.previewRequired, scoped);
   return [
-    !scoped || isScopedFrontendPlan(plan),
+    !scoped || isDatabaseFreePlan(plan),
     expected.every((job) => plan.jobs.includes(job)),
     plan.jobs.every(isKnownJob),
   ].every(Boolean);
 }
-function isScopedFrontendPlan(plan) {
-  return [
-    plan.full,
-    plan.previewRequired,
-    frontendOnly(plan.paths),
-    !plan.jobs.includes('supabase-db'),
-  ].every(Boolean);
+function isDatabaseFreePlan(plan) {
+  return [plan.full, databaseFree(plan.paths), !plan.jobs.includes('supabase-db')].every(Boolean);
 }
 function isKnownJob(job) {
   return fullJobs.includes(job);
@@ -317,7 +333,17 @@ function outcomeError(needs, job, expected) {
   const result = needs[job]?.result;
   return result === expected ? null : `${job}: expected ${expected}, received ${String(result)}`;
 }
-function jobOutcomeError(plan, needs, job) {
+// Coverage thresholds gate main, not merges. Pull request and queue runs may skip the job; a run
+// that does execute it must still pass.
+function skippedUntilMain(needs, job, eventName) {
+  return [
+    job === 'coverage',
+    ['pull_request', 'merge_group'].includes(eventName),
+    needs[job]?.result === 'skipped',
+  ].every(Boolean);
+}
+function jobOutcomeError(plan, needs, job, eventName) {
+  if (skippedUntilMain(needs, job, eventName)) return null;
   return outcomeError(needs, job, plan.jobs.includes(job) ? 'success' : 'skipped');
 }
 // The trusted default-branch aggregator must not silently ignore validation jobs it does not know;
@@ -360,7 +386,7 @@ export function aggregateResults(plan, needs, eventName, trustedPrPlan, confirme
   if (planError) return [planError];
   const selected = selectedJobs(plan, eventName, confirmed);
   return [
-    ...fullJobs.map((job) => jobOutcomeError(selected, needs, job)),
+    ...fullJobs.map((job) => jobOutcomeError(selected, needs, job, eventName)),
     classifierError(needs),
     unexpectedJobsError(needs),
   ].filter(Boolean);

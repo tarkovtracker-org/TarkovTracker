@@ -11,8 +11,15 @@ vi.mock('@/utils/constants', async (importOriginal) => {
   const constants = await importOriginal<typeof import('@/utils/constants')>();
   return {
     ...constants,
+    ACTIVE_SEASON: {
+      ...constants.ACTIVE_SEASON,
+      startsAt: '2026-08-03T00:00:00.000Z',
+      endsAt: '2026-12-07T12:00:00.000Z',
+    },
     get TRACKING_GAME_MODES() {
-      return tracking.seasonalOpen ? constants.GAME_MODE_VALUES : constants.TRACKING_GAME_MODES;
+      return tracking.seasonalOpen
+        ? constants.GAME_MODE_VALUES
+        : [constants.GAME_MODES.PVP, constants.GAME_MODES.PVE];
     },
   };
 });
@@ -98,7 +105,7 @@ vi.mock('vue-i18n', async (importOriginal) => ({
 vi.mock('@/utils/logger', () => ({
   logger: mockLogger,
 }));
-const seasonDay = new Date(Date.parse(ACTIVE_SEASON.startsOn) + 86400000)
+const seasonDay = new Date(Date.parse(ACTIVE_SEASON.startsAt!) + 86400000)
   .toISOString()
   .slice(0, 10);
 const completionLog = (questId = '61604635c725987e815b1a46', day = '2026-02-21') => `

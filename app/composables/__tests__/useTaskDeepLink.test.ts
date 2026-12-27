@@ -11,6 +11,7 @@ import {
   ref,
   watch,
 } from 'vue';
+import { filterTasksByTypeSettings } from '@/utils/taskTypeFilters';
 import type { TarkovMap, Task } from '@/types/tarkov';
 type QueryRecord = Record<string, string | string[] | undefined>;
 const routeState = reactive({
@@ -124,7 +125,6 @@ describe('useTaskDeepLink', () => {
         get tasksObjectivesHydrated() {
           return metadataState.tasksObjectivesHydrated;
         },
-        getTraderByName: () => undefined,
       }),
     }));
     vi.doMock('@/stores/usePreferences', () => ({
@@ -594,10 +594,10 @@ describe('useTaskDeepLink', () => {
       calls: { setShowLightkeeperTasks: true },
     },
     {
-      name: 'a Lightkeeper trader task',
+      name: 'an untagged Lightkeeper trader task',
       task: { trader: { id: 'trader-lk', name: 'Lightkeeper' } },
       prefs: { showLightkeeperTasks: false, showNonSpecialTasks: false },
-      calls: { setShowLightkeeperTasks: true },
+      calls: { setShowNonSpecialTasks: true },
     },
     {
       name: 'a Kappa task',
@@ -645,6 +645,68 @@ describe('useTaskDeepLink', () => {
     expect(setTaskPrimaryView).toHaveBeenCalledWith('all');
     expect(link.pinnedTaskId.value).toBe(linked.id);
     link.cleanup();
+  });
+  describe('with the real task type filter', () => {
+    const lightkeeper = { id: 'trader-lk', name: 'Lightkeeper' };
+    const kappaOnly = { kappa: true, lightkeeper: false, regular: false };
+    const lightkeeperOnly = { kappa: false, lightkeeper: true, regular: false };
+    const kappaAndLightkeeper = { kappa: true, lightkeeper: true, regular: false };
+    const regularOnly = { kappa: false, lightkeeper: false, regular: true };
+    const untagged = { trader: lightkeeper };
+    const tagged = { trader: lightkeeper, lightkeeperRequired: true };
+    const kappa = { trader: lightkeeper, kappaRequired: true };
+    it.each([
+      ['untagged', 'Kappa only', untagged, kappaOnly, { ...kappaOnly, regular: true }],
+      [
+        'untagged',
+        'Lightkeeper only',
+        untagged,
+        lightkeeperOnly,
+        { ...lightkeeperOnly, regular: true },
+      ],
+      [
+        'untagged',
+        'Kappa and Lightkeeper',
+        untagged,
+        kappaAndLightkeeper,
+        { ...kappaAndLightkeeper, regular: true },
+      ],
+      ['untagged', 'Regular only', untagged, regularOnly, regularOnly],
+      ['tagged', 'Kappa only', tagged, kappaOnly, kappaAndLightkeeper],
+      ['tagged', 'Lightkeeper only', tagged, lightkeeperOnly, lightkeeperOnly],
+      ['Kappa', 'Lightkeeper only', kappa, lightkeeperOnly, kappaAndLightkeeper],
+      ['Kappa', 'Kappa only', kappa, kappaOnly, kappaOnly],
+    ])('focuses a Lightkeeper-issued %s task from %s', async (_kind, _from, task, from, to) => {
+      preferenceState.hideNonKappaTasks = !from.kappa;
+      preferenceState.showLightkeeperTasks = from.lightkeeper;
+      preferenceState.showNonSpecialTasks = from.regular;
+      const linked: Task = { id: 'lk-task', name: 'Lightkeeper task', requiredKeys: [], ...task };
+      metadataTasks.value = [linked];
+      applyRouteQuery({ task: linked.id });
+      const element = appendTaskElement(linked.id);
+      const filteredTasks = computed(() =>
+        filterTasksByTypeSettings(metadataTasks.value, {
+          showKappa: !preferenceState.hideNonKappaTasks,
+          showLightkeeper: preferenceState.showLightkeeperTasks,
+          showNonSpecial: preferenceState.showNonSpecialTasks,
+          userPrestigeLevel: 0,
+          prestigeTaskMap: new Map(),
+          excludedTaskIds: new Set(),
+        })
+      );
+      const { useTaskDeepLink } = await import('@/composables/useTaskDeepLink');
+      const link = useTaskDeepLink({ filteredTasks, leafletMapRef: ref(null) });
+      await link.handleTaskQueryParam();
+      expect(filteredTasks.value.map(({ id }) => id)).toEqual([linked.id]);
+      expect({
+        kappa: !preferenceState.hideNonKappaTasks,
+        lightkeeper: preferenceState.showLightkeeperTasks,
+        regular: preferenceState.showNonSpecialTasks,
+      }).toEqual(to);
+      expect(element.scrollIntoView).toHaveBeenCalledOnce();
+      expect(element.classList.contains('ring-2')).toBe(true);
+      link.cleanup();
+    });
   });
   it('keeps the required-keys filter for a hydrated task that has keys', async () => {
     metadataState.tasksObjectivesHydrated = true;

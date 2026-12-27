@@ -3,11 +3,15 @@ import { flushPromises } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { effectScope, ref } from 'vue';
 import { createAccountModifierPlan } from '@/features/seasonal-modifiers/accountModifierPlan';
-import { readModifierPlanCandidate } from '@/features/seasonal-modifiers/modifierPlanStorage';
+import { liveModifierIds } from '@/features/seasonal-modifiers/modifierIds';
+import {
+  createModifierPlanRepository,
+  readModifierPlanCandidate,
+} from '@/features/seasonal-modifiers/modifierPlanStorage';
 import { seasonTwoModifiersStorageKey } from '@/utils/storageKeys';
+import type { SupabaseClient } from '@supabase/supabase-js';
 let effects: ReturnType<typeof effectScope>;
-const perk = 'preview:untar-control:prodigy';
-const drawback = 'preview:untar-control:deadline';
+const { prodigy: perk, deadline: drawback } = liveModifierIds;
 function openAccount(owner = ref<string | null>('owner')) {
   const repo = {
     read: vi.fn<(id: string) => Promise<string[] | null>>().mockResolvedValue(null),
@@ -130,5 +134,31 @@ describe('account modifier plans', () => {
     expect(plan.modifierIds.value).toEqual([perk]);
     expect(plan.saveFailed.value).toBe(false);
     expect(plan.saving.value).toBe(false);
+  });
+});
+describe('plans saved with preview IDs', () => {
+  const saved = ['preview:untar-control:prodigy', 'preview:untar-control:deadline'];
+  it('imports a guest plan as live IDs and skips unrelated values', () => {
+    localStorage.setItem(
+      seasonTwoModifiersStorageKey(null),
+      JSON.stringify([...saved, perk, 'not-a-modifier', 7])
+    );
+    expect(readModifierPlanCandidate('owner')).toEqual([perk, drawback]);
+  });
+  it.each([
+    ['maps a stored account plan', { modifier_ids: saved }, [perk, drawback]],
+    ['keeps an explicitly empty plan', { modifier_ids: [] }, []],
+    ['reports a plan that was never saved', null, null],
+  ])('%s without writing it back', async (_label, data, expected) => {
+    const query = {
+      select: () => query,
+      eq: () => query,
+      abortSignal: () => query,
+      maybeSingle: async () => ({ data, error: null }),
+      upsert: vi.fn(),
+    };
+    const client = { from: () => query } as unknown as SupabaseClient;
+    expect(await createModifierPlanRepository(() => client).read('owner')).toEqual(expected);
+    expect(query.upsert).not.toHaveBeenCalled();
   });
 });

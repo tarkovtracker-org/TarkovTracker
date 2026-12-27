@@ -64,7 +64,6 @@ export function useTaskDeepLink({
     pinnedTaskId.value = null;
     linkedMapTask.value = null;
   };
-  const lightkeeperTraderId = computed(() => metadataStore.getTraderByName('lightkeeper')?.id);
   const getTaskStatus = (taskId: string): TaskSecondaryView => {
     const userView = preferencesStore.getTaskUserView;
     if (userView === 'all') {
@@ -281,11 +280,7 @@ export function useTaskDeepLink({
   // Objective links keep the current filters; plain task links relax any filter hiding the task.
   const applyTaskLinkFilters = (link: TaskLink, focusOnMap: boolean) => {
     if (link.objectiveId) return;
-    const traits = classifyTaskLinkTraits(
-      link.task,
-      lightkeeperTraderId.value,
-      metadataStore.tasksObjectivesHydrated
-    );
+    const traits = classifyTaskLinkTraits(link.task, metadataStore.tasksObjectivesHydrated);
     revealLightkeeperTasks(traits);
     revealKappaTasks(traits);
     revealNonSpecialTasks(traits);

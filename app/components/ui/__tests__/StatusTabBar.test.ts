@@ -125,4 +125,15 @@ describe('StatusTabBar', () => {
     const label = tabButton(mountBar(), 'Locked').get('.sr-only');
     expect(label.classes()).toContain('sm:not-sr-only');
   });
+  it('uses left-aligns wrapped actions and keeps the bar padding out of its own container query', () => {
+    const wrapper = mountBar();
+    const barClasses = wrapper.classes();
+    const actionsWrapper = wrapper.get('[data-testid="settings"]').element.parentElement!;
+    expect(barClasses).toContain('@container');
+    expect(barClasses).toContain('justify-between');
+    // An element cannot query itself, so container variants on the bar never apply.
+    expect(barClasses).toContain('sm:px-4');
+    expect(barClasses.filter((name) => /^@.+:/.test(name))).toEqual([]);
+    expect(actionsWrapper.classList.contains('ml-auto')).toBe(false);
+  });
 });

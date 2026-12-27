@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { detectDataConflicts } from '@/stores/tarkov/conflictDetection';
-import type { UserProgressData } from '@/stores/progressState';
+import type { UserProgressData } from '@/types/progress';
 const withTask = (completion: unknown): UserProgressData =>
   ({ taskCompletions: { task: completion } }) as unknown as UserProgressData;
 const LEGACY_UNKNOWN = { complete: false, failed: false };

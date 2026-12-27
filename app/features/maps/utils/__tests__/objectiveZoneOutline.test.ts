@@ -39,4 +39,11 @@ describe('objective zone outlines', () => {
     expect(zoneOutlineStyle(3, true, 0.24)).toEqual({ opacity: 0.95, fillOpacity: 0.4, weight: 3 });
     expect(zoneOutlineStyle(300, true, 0.5).fillOpacity).toBe(0.6);
   });
+  it.each([false, true])('fades the fill and stroke on another floor (hover %s)', (hovered) => {
+    const normal = zoneOutlineStyle(200, hovered, 0.24);
+    const faded = zoneOutlineStyle(200, hovered, 0.24, true);
+    expect(faded.fillOpacity).toBeCloseTo(normal.fillOpacity * 0.25);
+    expect(faded.opacity).toBeCloseTo(normal.opacity * 0.4);
+    expect(zoneOutlineStyle(3, false, 0.24, true).fillOpacity).toBe(0);
+  });
 });

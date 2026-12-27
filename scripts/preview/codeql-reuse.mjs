@@ -54,6 +54,13 @@ async function matchesAnalyzedCommit(github, repo, analysis, result) {
     head === result.headSha,
   ].every(Boolean);
 }
+/** GitHub recorded an analysis of the exact PR test merge this source CI attempt checked out, and
+ * that commit has the queue tree, base and PR head. */
+export async function analyzedQueueTree(github, repo, result) {
+  if (!result.codeqlStep) return false;
+  const analysis = await matchingAnalysis(github, repo, result);
+  return Boolean(analysis) && matchesAnalyzedCommit(github, repo, analysis, result);
+}
 async function workflowBlobSha(github, repo, path, ref) {
   const { data } = await github.rest.repos.getContent({ ...repo, path, ref });
   return data.type === 'file' && SHA.test(data.sha) ? data.sha : null;
@@ -65,9 +72,7 @@ async function sameWorkflow(github, repo, path, baseSha, queueSha) {
   return base !== null && base === queue;
 }
 export async function hasReusableCodeql(github, repo, result, queueSha) {
-  if (!result.codeqlStep) return false;
-  const analysis = await matchingAnalysis(github, repo, result);
-  if (!analysis || !(await matchesAnalyzedCommit(github, repo, analysis, result))) return false;
+  if (!(await analyzedQueueTree(github, repo, result))) return false;
   // Changes to the scan recipe must exercise it on the queue even when the source tree matches.
   const recipe = await Promise.all(
     RECIPE.map((path) => sameWorkflow(github, repo, path, result.baseSha, queueSha))

@@ -105,9 +105,14 @@
   const restoreButton = ref<FocusableButton>(null);
   const discardButton = ref<FocusableButton>(null);
   const labelId = computed(() => `superseded-copy-${props.copy.id}-label`);
+  const isUnknownSeason = computed(
+    () => props.copy.mode === GAME_MODES.SEASONAL && props.copy.seasonNumber === null
+  );
   const restoreUnavailableReason = computed(() => {
     if (!isRestorableSupersededCopy(props.copy))
-      return 'settings.data_management.superseded_other_season';
+      return isUnknownSeason.value
+        ? 'settings.data_management.superseded_unknown_season'
+        : 'settings.data_management.superseded_other_season';
     if (!TRACKING_GAME_MODES.includes(props.copy.mode))
       return 'settings.data_management.superseded_seasonal_paused';
     return '';
@@ -121,7 +126,7 @@
     })
   );
   const label = computed(() =>
-    props.copy.mode === GAME_MODES.SEASONAL
+    props.copy.seasonNumber !== null
       ? t('settings.data_management.superseded_copy_label_season', {
           mode: modeLabel.value,
           season: props.copy.seasonNumber,

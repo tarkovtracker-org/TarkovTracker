@@ -151,6 +151,63 @@ testWithAccount(
     }
   }
 );
+/** Hold the first account read so an edit deterministically lands during the initial cloud load. */
+async function holdInitialCloudLoad(page) {
+  const started = Promise.withResolvers();
+  const release = Promise.withResolvers();
+  await page.route(`${SUPABASE_ORIGIN}/rest/v1/user_progress?*`, async (route) => {
+    started.resolve();
+    await release.promise;
+    await route.fallback();
+  });
+  return { started: started.promise, release: release.resolve };
+}
+async function editDuringInitialLoad(context) {
+  const page = await context.newPage();
+  const load = await holdInitialCloudLoad(page);
+  try {
+    await page.goto(`${APP_ORIGIN}/settings#progression`);
+    await load.started;
+    await expect(page.locator('[data-progress-ready="false"]')).toBeAttached();
+    await setLevel(page, 12);
+  } finally {
+    load.release();
+  }
+  await expect(page.locator('[data-progress-ready="true"]')).toBeAttached();
+  return page;
+}
+async function seedCloudLevel(account, level) {
+  const { context, client } = await account.openBrowser();
+  try {
+    await setLevel(await openProgression(context, 1), level);
+    await expect.poll(() => persistedLevel(client, account.id)).toBe(level);
+  } finally {
+    await context.close();
+  }
+}
+async function expectEditDuringLoadUploaded(account) {
+  const { context, client } = await account.openBrowser();
+  try {
+    const page = await editDuringInitialLoad(context);
+    await expect.poll(() => persistedLevel(client, account.id)).toBe(12);
+    await expect(playerLevel(page)).toHaveValue('12');
+  } finally {
+    await context.close();
+  }
+}
+testWithAccount(
+  'uploads an edit a new account makes during the initial cloud load',
+  async ({ account }) => {
+    await expectEditDuringLoadUploaded(account);
+  }
+);
+testWithAccount(
+  'uploads an edit an existing account makes during the initial cloud load',
+  async ({ account }) => {
+    await seedCloudLevel(account, 5);
+    await expectEditDuringLoadUploaded(account);
+  }
+);
 async function reportReloadFailure(page, phase) {
   // Keep CI output structural: no URL, page content, form values or error strings.
   const prefix = `[signed-in reconnect] phase=${phase}`;

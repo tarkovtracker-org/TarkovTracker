@@ -8,11 +8,11 @@
             <router-link
               :to="`/tasks?task=${source.id}`"
               :class="tone.link"
-              class="text-[11px] underline underline-offset-2"
+              class="underline underline-offset-2"
             >
               {{ source.name }}
             </router-link>
-            <span :class="tone.status" class="text-[11px]">
+            <span :class="tone.status">
               {{ source.statusText }}
             </span>
           </span>
@@ -52,8 +52,8 @@
     },
     blocked: {
       container: 'text-surface-300',
-      label: 'text-surface-500',
-      link: 'text-surface-200 decoration-white/30 hover:decoration-white/60',
+      label: 'text-surface-400',
+      link: 'text-surface-200 decoration-surface-400/50 hover:decoration-surface-200',
       status: 'text-surface-400',
       unknown: 'text-surface-400',
     },

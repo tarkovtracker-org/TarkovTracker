@@ -8,10 +8,10 @@
       :key="tab.view"
       :to="tab.to"
       :aria-current="tab.isActive ? 'page' : undefined"
-      class="focus-visible:ring-primary-400 flex min-w-0 flex-auto items-center justify-center gap-1 rounded-md border px-1.5 py-1.5 text-[11px] font-medium uppercase transition-colors duration-150 focus:outline-none focus-visible:ring-2 sm:flex-none sm:gap-1.5 sm:px-3 sm:text-xs"
+      class="focus-visible:ring-primary-400 flex min-w-0 flex-auto items-center justify-center gap-1 rounded-md border px-1.5 py-1.5 text-xs font-medium uppercase transition-colors duration-150 focus:outline-none focus-visible:ring-2 sm:flex-none sm:gap-1.5 sm:px-3"
       :class="
         tab.isActive
-          ? 'border-primary-500/45 bg-primary-500/12 ring-primary-500/25 light:text-primary-700 text-white ring-1'
+          ? 'border-primary-500/45 bg-primary-500/12 ring-primary-500/25 light:text-primary-800 text-white ring-1'
           : 'text-surface-400 light:hover:text-surface-50 hover:border-line hover:bg-state-hover border-transparent hover:text-white'
       "
       :data-testid="`task-view-tab-${tab.view}`"

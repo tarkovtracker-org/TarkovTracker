@@ -51,6 +51,9 @@ See [legacy retirement](../runbook.md#legacy-pvppve-storage-retirement) for the 
 6. Align app `ACTIVE_SEASON` with the database. A new season uses a fresh row and keeps history
    isolated. Verify the database flip before deploying matching app constants in the no-write gap.
    Backup v2 preserves the season stamp and can restore persistent modes from an older backup.
+   `startsAt` and `endsAt` are exact UTC instants, start inclusive and end exclusive. Leave either
+   `null` until it is announced: a null start accepts no dated Seasonal import, and a null end keeps
+   the season open and hides the countdown.
 7. Prestige is persistent PvP/PvE only. Archive writes use the account queue, acknowledge their
    written modes and supersede pending captures based on pre-archive state. A committed archive
    reconciles newer same-owner local work. Outside-scope mode changes do not stop it. Session
@@ -148,8 +151,15 @@ retained device recovery copies are not rewritten or discarded by import.
 ### Invariants
 
 - Persistent modes use season 0. Seasonal uses the active positive season. Stored off-season
-  data is retained for recovery before current-state reset. Unstamped local legacy data follows the
-  current season, but the RPC requires a matching caller stamp for Seasonal writes.
+  data is retained for recovery before current-state reset. The RPC requires a matching caller stamp
+  for Seasonal writes.
+- `resolveSeasonStamp` (`app/utils/season.ts`) reads local season stamps. A missing stamp counts as
+  Season 1 only while Season 1 is active; afterwards, missing or invalid stamps mean an unknown
+  season and never load as the current one. Before a load or write drops Seasonal progress from
+  another or unknown season, it is saved as a superseded copy. If that copy cannot be saved, the
+  stored value is not replaced. PvP and PvE load either way when signed out; an account's load stops.
+- Signed-out copies use the reserved owner `guest`. They are listed, exported, imported,
+  discarded and restored only while signed out, and are never attached to an account automatically.
 - `app/server/utils/gameModeSeason.ts` resolves Seasonal through the service-role
   `get_active_season_number` before cache lookup, then uses that number for the entire request.
   The API Worker also resolves it from the database. Only positive JSON integers are accepted.

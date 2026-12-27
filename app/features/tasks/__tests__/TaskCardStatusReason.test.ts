@@ -76,11 +76,11 @@ describe('TaskCardStatusReason', () => {
     const link = tooltip.get('a');
     expect(link.attributes('href')).toBe('/tasks?task=a');
     expect(link.attributes('class')).toBe(
-      'text-error-200 decoration-error-400/40 hover:decoration-error-400/70 text-[11px] underline underline-offset-2'
+      'text-error-200 decoration-error-400/40 hover:decoration-error-400/70 underline underline-offset-2'
     );
     expect(link.element.textContent).toBe('Task A');
     const status = tooltip.get('a + span');
-    expect(status.attributes('class')).toBe('text-error-300 text-[11px]');
+    expect(status.attributes('class')).toBe('text-error-300');
     expect(status.element.textContent).toBe(
       `common.was_status({"status":"${COMPLETED}"}|was ${COMPLETED})`
     );
@@ -99,7 +99,7 @@ describe('TaskCardStatusReason', () => {
     );
     expect(wrapper.get('div').attributes('class')).toBe('text-xs text-surface-300');
     const label = wrapper.get('div > span');
-    expect(label.attributes('class')).toBe('text-surface-500');
+    expect(label.attributes('class')).toBe('text-surface-400');
     expect(label.element.textContent).toBe(
       'page.tasks.questcard.blocked_because(Blocked because): '
     );
@@ -109,9 +109,9 @@ describe('TaskCardStatusReason', () => {
       `page.tasks.questcard.blocked_because_status_tooltip({"name":"Alternative","status":"${COMPLETED}"}|Permanently blocked — "Alternative" was ${COMPLETED})`
     );
     expect(tooltips[1]!.get('a').attributes('class')).toBe(
-      'text-surface-200 decoration-white/30 hover:decoration-white/60 text-[11px] underline underline-offset-2'
+      'text-surface-200 decoration-surface-400/50 hover:decoration-surface-200 underline underline-offset-2'
     );
-    expect(tooltips[1]!.get('a + span').attributes('class')).toBe('text-surface-400 text-[11px]');
+    expect(tooltips[1]!.get('a + span').attributes('class')).toBe('text-surface-400');
     wrapper.unmount();
   });
   it.each([

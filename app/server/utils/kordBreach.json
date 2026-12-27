@@ -1,0 +1,287 @@
+[
+  {
+    "id": "69c41a19cd28c936320a7523",
+    "name": "No Insurance",
+    "effect": "Cannot insure items before raid",
+    "points": null,
+    "excludes": []
+  },
+  {
+    "id": "69c41a86383fc5c9ad03f3d5",
+    "name": "Handyman",
+    "effect": "Item crafting time is reduced by 50%\nCrafting skill starts at level 51",
+    "points": null,
+    "excludes": []
+  },
+  {
+    "id": "69c41adf883efd5e3b09ccae",
+    "name": "Seasoned PMCs",
+    "effect": "Your character gains 25% more experience",
+    "points": null,
+    "excludes": []
+  },
+  {
+    "id": "69ce5d9296f3b267fa08f137",
+    "name": "Armor Shortage",
+    "effect": "Traders across Tarkov are experiencing an armor shortage",
+    "points": null,
+    "excludes": []
+  },
+  {
+    "id": "69ce5e104e0a1c7ca20781c9",
+    "name": "Black Division",
+    "effect": "Black Division operatives can be encountered on specific locations",
+    "points": null,
+    "excludes": []
+  },
+  {
+    "id": "69ce5eb3e4b79de94a0d78c8",
+    "name": "No FiR for Hideout",
+    "effect": "Hideout zones don't require the Found in Raid status",
+    "points": null,
+    "excludes": []
+  },
+  {
+    "id": "69c3cd003ffdba4e68086bd7",
+    "name": "Hemophilia",
+    "effect": "Bleeding chance is increased by 25%",
+    "points": 2,
+    "excludes": ["69c4116a383fc5c9ad03f3d1"]
+  },
+  {
+    "id": "69c3cddcfb79911cf20022d6",
+    "name": "Osteoporosis",
+    "effect": "Limb fracture chance is increased by 25%\nFalling from heights deals 20% more damage",
+    "points": 3,
+    "excludes": ["69c41632d7a7b2ca660e0c59"]
+  },
+  {
+    "id": "69c3d036042c81ad9209eeae",
+    "name": "Well That Hurt!",
+    "effect": "All medkit uses consume 25% more resource",
+    "points": 2,
+    "excludes": []
+  },
+  {
+    "id": "69c3d21749d7d7c520026425",
+    "name": "Incompetent",
+    "effect": "All character skills are leveled 25% slower (Excluding Bolt-action Rifles)\nAll character skills can only be increased up to level 30 (Excluding Crafting)",
+    "points": 10,
+    "excludes": ["69ce64064e0a1c7ca20781d3", "6a578102e7737aa469066518"]
+  },
+  {
+    "id": "69c3d2acfe3c5632e4045fe8",
+    "name": "Polydipsia",
+    "effect": "Hydration is consumed 15% faster",
+    "points": 2,
+    "excludes": ["69c411d8883efd5e3b09ccab"]
+  },
+  {
+    "id": "69c3d35feaf97663fb0bb367",
+    "name": "Chronic Fatigue Syndrome",
+    "effect": "Energy is consumed 20% faster",
+    "points": 2,
+    "excludes": ["69c412519b5263783d0fe520", "69c40c0f5e9ce5a8970f6be9"]
+  },
+  {
+    "id": "69c3d43030f896ebef0ed357",
+    "name": "Personality Vacuum",
+    "effect": "Charisma skill cannot be increased\nAll trader items cost 20% more",
+    "points": 2,
+    "excludes": ["69ce62886e199f4bbe0ab19b"]
+  },
+  {
+    "id": "69c3d4e949d7d7c52002642a",
+    "name": "Dr. Jekyll",
+    "effect": "After gaining the Fresh Wound status, it cannot be removed until the end of the raid",
+    "points": 1,
+    "excludes": []
+  },
+  {
+    "id": "69c3d6a9af28f094100fe128",
+    "name": "Allergic",
+    "effect": "Become allergic to 3 random items from the Provisions or Medication category",
+    "points": 3,
+    "excludes": []
+  },
+  {
+    "id": "69c3da8fc0e4deb02605f3c9",
+    "name": "No Flea Market",
+    "effect": "Trading with players on the Flea Market is disabled",
+    "points": 10,
+    "excludes": []
+  },
+  {
+    "id": "69c3e8d8af28f094100fe130",
+    "name": "Marathon Runner",
+    "effect": "Arm and leg stamina is consumed 20% slower",
+    "points": -3,
+    "excludes": ["69c3ce913ffdba4e68086bdb", "69c41111cd28c936320a7520"]
+  },
+  {
+    "id": "69c405a9d7a7b2ca660e0c56",
+    "name": "Bushborne",
+    "effect": "Walking in vegetation generates 75% less noise and movement slowdown",
+    "points": -5,
+    "excludes": []
+  },
+  {
+    "id": "69c406731d8aec4a2b0551bd",
+    "name": "Juice Time",
+    "effect": "Consuming a juice drink grants the Painkiller effect for 60 seconds",
+    "points": -2,
+    "excludes": []
+  },
+  {
+    "id": "69c40cb782362c4aff041510",
+    "name": "Street Tax",
+    "effect": "Once per week, some Scavs pay you protection money",
+    "points": -1,
+    "excludes": []
+  },
+  {
+    "id": "69c40e131f8903ce7a06984c",
+    "name": "The Tarkov Shooter",
+    "effect": "Bolt-action Rifles skill leveling speed is increased by 100%\nBolt-action Rifles skill starts at level 25",
+    "points": -2,
+    "excludes": ["69ce64064e0a1c7ca20781d3"]
+  },
+  {
+    "id": "69c40f9f9b5263783d0fe51d",
+    "name": "Diet",
+    "effect": "All provisions consume 50% less resource",
+    "points": -2,
+    "excludes": []
+  },
+  {
+    "id": "69c4116a383fc5c9ad03f3d1",
+    "name": "Thrombophilia",
+    "effect": "Bleeding chance is decreased by 25%",
+    "points": -2,
+    "excludes": ["69c3cd003ffdba4e68086bd7"]
+  },
+  {
+    "id": "69c411d8883efd5e3b09ccab",
+    "name": "Hypodipsia",
+    "effect": "Hydration is consumed 20% slower",
+    "points": -2,
+    "excludes": ["69c3d2acfe3c5632e4045fe8"]
+  },
+  {
+    "id": "69c412519b5263783d0fe520",
+    "name": "Polyphagia",
+    "effect": "Energy is consumed 20% slower",
+    "points": -2,
+    "excludes": ["69c3d35feaf97663fb0bb367", "69c40c0f5e9ce5a8970f6be9"]
+  },
+  {
+    "id": "69c41632d7a7b2ca660e0c59",
+    "name": "Sturdy Bones",
+    "effect": "Limb fracture chance is decreased by 25%\nFalling from heights deals 20% less damage",
+    "points": -3,
+    "excludes": ["69c3cddcfb79911cf20022d6"]
+  },
+  {
+    "id": "69ce62886e199f4bbe0ab19b",
+    "name": "Third Leg",
+    "effect": "Movement speed is decreased by 1%\nBuying items at Therapist is 5% cheaper",
+    "points": 1,
+    "excludes": ["69c41111cd28c936320a7520", "69c3d43030f896ebef0ed357"]
+  },
+  {
+    "id": "69ce64fe6e199f4bbe0ab1a1",
+    "name": "Kappa Protocol",
+    "effect": "Immediately receive Secure container Kappa",
+    "points": -12,
+    "excludes": []
+  },
+  {
+    "id": "6a578102e7737aa469066518",
+    "name": "Prodigy",
+    "effect": "Skill experience gain is increased by 30%",
+    "points": -5,
+    "excludes": ["69ce64064e0a1c7ca20781d3", "69c3d21749d7d7c520026425"]
+  },
+  {
+    "id": "6a5789f713792e2c7c0d2a5b",
+    "name": "Lucky",
+    "effect": "Audentes fortuna iuvat!",
+    "points": -1,
+    "excludes": ["6a578ac032cea863f505beed"]
+  },
+  {
+    "id": "6a578ac032cea863f505beed",
+    "name": "Unlucky",
+    "effect": "Your bad luck can sometimes have dire consequences",
+    "points": 1,
+    "excludes": ["6a5789f713792e2c7c0d2a5b"]
+  },
+  {
+    "id": "69c3ce913ffdba4e68086bdb",
+    "name": "Exhaustion",
+    "effect": "Arm and leg stamina recovers 20% slower\nArm and leg stamina is reduced by 10",
+    "points": 5,
+    "excludes": ["69c3e8d8af28f094100fe130", "69c40c0f5e9ce5a8970f6be9"]
+  },
+  {
+    "id": "69c405332f253132020be099",
+    "name": "Safecracker",
+    "effect": "Mechanical keys have a 25% chance not to lose durability when used",
+    "points": -5,
+    "excludes": []
+  },
+  {
+    "id": "69c40ae21d8aec4a2b0551c2",
+    "name": "Sailor's Nostalgia",
+    "effect": "Consuming canned fish grants the Health Regeneration (+2) effect for 30 seconds",
+    "points": -2,
+    "excludes": []
+  },
+  {
+    "id": "69c40c0f5e9ce5a8970f6be9",
+    "name": "Youth",
+    "effect": "Energy is consumed 20% slower\nArm and leg stamina is increased by 10",
+    "points": -5,
+    "excludes": ["69c3ce913ffdba4e68086bdb", "69c3d35feaf97663fb0bb367", "69c412519b5263783d0fe520"]
+  },
+  {
+    "id": "69c410831f8903ce7a06984f",
+    "name": "Hercules",
+    "effect": "Strength and Endurance skills start at level 15",
+    "points": -5,
+    "excludes": ["69ce64064e0a1c7ca20781d3"]
+  },
+  {
+    "id": "69c41111cd28c936320a7520",
+    "name": "Sprinter",
+    "effect": "Running speed is increased by 5%",
+    "points": -3,
+    "excludes": ["69c3e8d8af28f094100fe130", "69ce62886e199f4bbe0ab19b"]
+  },
+  {
+    "id": "69ce64064e0a1c7ca20781d3",
+    "name": "Average",
+    "effect": "All character skills are set to level 25 but cannot be leveled further (Excluding Crafting skill)",
+    "points": -12,
+    "excludes": [
+      "69c40e131f8903ce7a06984c",
+      "69c410831f8903ce7a06984f",
+      "69c3d21749d7d7c520026425",
+      "6a578102e7737aa469066518"
+    ]
+  },
+  {
+    "id": "6a578b8c5372fb646802e5fa",
+    "name": "Underdog",
+    "effect": "You started the season later than everyone else, but it’s too early to count you out.\n+4 additional Modifier Points.",
+    "points": 4,
+    "excludes": []
+  },
+  {
+    "id": "69c3da13eaf97663fb0bb36d",
+    "name": "Broken Secure Container",
+    "effect": "Secure container can only be filled with cash, keys, dogtags, special equipment, certain containers and Battle Pass documents",
+    "points": 6,
+    "excludes": []
+  }
+]

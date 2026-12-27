@@ -247,7 +247,7 @@
     TimelineEvent,
     TimelineTone,
   } from '@/features/profile/profileTypes';
-  import type { UserProgressData } from '@/stores/progressState';
+  import type { UserProgressData } from '@/types/progress';
   import type { Task } from '@/types/tarkov';
   const TIMELINE_LIMIT = 24;
   const DEFAULT_PROGRESS_DATA: UserProgressData = {

@@ -21,6 +21,8 @@ export interface MapMark {
   possibleLocations?: MapMarkLocation[];
   users?: string[];
   pinned?: boolean;
+  /** The local player still needs this objective; see `MapObjectiveVisibility`. */
+  selfNeedsObjective?: boolean;
 }
 const FNV1A_OFFSET_BASIS = 0x811c9dc5;
 const FNV1A_PRIME = 0x01000193;

@@ -16,29 +16,35 @@ route defaults an unrecognized locale to `en`. The 14 UI locales map to 13 API
 languages, with Ukrainian using the English game-data bundle. Both lists derive
 from `SUPPORTED_LOCALES` and `LOCALE_TO_API_MAPPING`.
 
-### Provisional season modifier catalog
+### Seasonal Modifiers planner
 
-`/api/tarkov/season-preview` reads a revision-pinned standalone UNTAR Control
-catalog from the overlay repository for the Seasonal Modifiers planner. The
-artifact mirrors Tarkov.dev's `season` and `season_en` envelopes and carries
-Battlestate's provisional source link. It may also carry optional `season_<language>`
-tables (for example `season_de`) with the same keys as `season_en`; the planner reads the
-table for the active UI language (region variants use their base language) and falls back to
-English per key, and the server drops unusable tables and entries instead of rejecting the
-preview. The browser loads it from a noindex
-client-rendered document. Point suggestions only balance the published preview values.
+The Season 2 tab reads `seasonalPerks` from `/api/tarkov/editions?gameMode=pvp-season`, whichever
+mode is being tracked, and resolves text from the strings bundle for the UI language. Points, text,
+global rules and exclusions therefore follow Tarkov.dev without a planner release. Exclusions apply
+in both directions even when upstream lists them on only one modifier. An incompatible modifier
+cannot be picked, and suggestions and the reachable balance count only compatible picks.
+
+The read-only Season 1 tab loads `/api/tarkov/kord-breach`, a frozen English snapshot
+of Tarkov.dev's `pvp-season/season` and `season_en` from 2026-12-26. Its costs and
+exclusions never enter the Season 2 planner. The S1 badge marks only modifiers whose cost and
+effect are both unchanged (`unchangedPoints` in `seasonTwo.ts`). Other returning modifiers get an
+S1 · changed badge that shows their Season 1 cost and effect. Artwork loads from
+`assets.tarkov.dev` by modifier ID, with Material Design Icons as the fallback.
+Planner categories are maintained in `seasonTwo.ts`; an unlisted modifier appears under General.
+
 Guest Season 2 modifier plans are saved in the current browser. Signed-in
 plans follow the account across browsers. When the account has never saved a
 plan, the planner can copy a previous browser plan. An explicitly cleared
 account plan stays empty. The planner shows saved modifiers that are present in
 the current catalog and offers a retry if it cannot save a change.
-Empty exclusions leave compatibility unknown. The fetch uses the existing server-only,
-read-only overlay credential and rejects redirects. The isolate shares a pending read
-and retains the validated immutable catalog for reuse.
-This preview remains separate from the active-season `seasonalPerks` in
-`/api/tarkov/editions`. Preview identifiers and unconfirmed exclusions never
-flow into live season metadata. Update the overlay revision in the route when
-the official provisional values change.
+
+Plans and shared links from before launch store `preview:untar-control:*` IDs or their slugs.
+`modifierIds.ts` maps them to live IDs whenever a plan or link is read. Stored rows are not
+migrated; a plan is rewritten with live IDs the next time the user changes it. Keep every entry in
+that map. A saved plan whose picks are now incompatible stays intact, and the planner names the pairs to fix.
+
+Collapsed modifier groups are a display preference saved only in the current browser.
+Search and filters show matches from collapsed groups.
 
 ### Supported languages
 
@@ -57,7 +63,7 @@ the official provisional values change.
 | `/api/tarkov/items`                | mode             | Full items                                               |
 | `/api/tarkov/prestige`             | mode             | Prestige levels                                          |
 | `/api/tarkov/editions`             | mode             | Editions, story chapters, seasonal perks                 |
-| `/api/tarkov/season-preview`       | provisional      | Standalone UNTAR Control modifier preview                |
+| `/api/tarkov/kord-breach`          | frozen, English  | Read-only Season 1 modifier archive                      |
 | `/api/tarkov/map-spawns`           | mode             | Map spawn points                                         |
 | `/api/tarkov/achievements`         | mode             | In-game achievement text and artwork for player profiles |
 | `/api/tarkov/strings`              | API language     | Referenced strings for every mode, with English fallback |
@@ -223,9 +229,9 @@ catalog cache and contracts.
 ## Local development and previews
 
 A Nuxt development server without a KV binding uses `devCatalog` to run the same
-neutral builders locally. Its strings request inventories every dataset and mode,
-so a cold local strings build can take substantially longer than a production KV
-read. See [development setup](../contributing.md#development-setup) for using public
+neutral builders locally. Its strings request inventories every dataset and mode
+concurrently so the builds share upstream downloads, but it still takes longer than
+a production KV read. See [development setup](../contributing.md#development-setup) for using public
 data or opting into overlay corrections.
 
 Deployed previews use their dedicated `TARKOV_DATA` namespace. Seed a complete

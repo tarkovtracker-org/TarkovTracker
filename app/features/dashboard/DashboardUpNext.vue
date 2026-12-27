@@ -2,11 +2,11 @@
   <section
     v-if="isVisible"
     class="bg-surface-900 border-line rounded-lg border text-sm"
-    :class="inTaskList ? 'mb-8' : 'mb-4'"
+    :class="inTaskList ? 'mb-8' : 'mb-2'"
     data-testid="dashboard-up-next"
     :data-state="state"
   >
-    <header class="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 pt-3 pb-2">
+    <header class="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2">
       <h2 class="text-surface-100 light:text-surface-50 text-base font-semibold">{{ title }}</h2>
       <span
         v-if="filtersActive"

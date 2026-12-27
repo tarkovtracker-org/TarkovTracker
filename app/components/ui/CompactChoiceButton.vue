@@ -12,7 +12,7 @@
   /** Selected-state colors; kept literal so Tailwind can discover every class. */
   const TONE_CLASSES: Record<ChoiceTone, string> = {
     primary:
-      'aria-pressed:border-primary/70 aria-pressed:bg-primary/10 aria-pressed:text-highlighted',
+      'aria-pressed:border-primary/70 aria-pressed:bg-primary/10 aria-pressed:text-primary-400',
     pvp: 'aria-pressed:border-pvp-500/70 aria-pressed:bg-pvp-500/10 aria-pressed:text-pvp-300',
     pve: 'aria-pressed:border-pve-500/70 aria-pressed:bg-pve-500/10 aria-pressed:text-pve-300',
     warning:

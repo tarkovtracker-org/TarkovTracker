@@ -4,10 +4,12 @@ import { mount } from '@vue/test-utils';
 import { createPinia } from 'pinia';
 import { describe, expect, it, vi } from 'vitest';
 import { nextTick, ref } from 'vue';
+import DashboardSeasonBanner from '@/features/dashboard/DashboardSeasonBanner.vue';
 import DefaultLayout from '@/layouts/default.vue';
 import { useAppStore } from '@/stores/useApp';
 const belowMd = ref(false);
 mockNuxtImport('useHead', () => vi.fn());
+mockNuxtImport('useRoute', () => () => ({ path: '/tasks' }));
 // The layout preloads this module on the client even when its rendered banner is stubbed.
 vi.mock('@/components/analytics/AnalyticsConsentBanner.vue', () => ({
   default: { render: () => null },
@@ -40,6 +42,7 @@ const mountShell = async () => {
         AppFooter: true,
         BackToTop: true,
         ClientOnly: { template: '<slot />' },
+        DashboardSeasonBanner: true,
         DrawerGameSettings: true,
         DrawerLevel: true,
         DrawerLinks: { props: ['isCollapsed'], template: '<span v-if="!isCollapsed">Tasks</span>' },
@@ -55,9 +58,17 @@ const mountShell = async () => {
     },
   });
   await nextTick();
+  // The layout also starts a client-side preload outside the Vue render cycle.
+  await vi.dynamicImportSettled();
   return { app, wrapper };
 };
 describe('responsive shell drawer', () => {
+  it('puts the season banner directly under the app bar outside the dashboard', async () => {
+    const { wrapper } = await mountShell();
+    const banner = wrapper.getComponent(DashboardSeasonBanner);
+    expect(wrapper.get('main').element.firstElementChild).toBe(banner.element);
+    wrapper.unmount();
+  });
   it('switches drawer width, shell offsets and labels without a geometry transition', async () => {
     const { wrapper } = await mountShell();
     const nav = wrapper.get('nav');

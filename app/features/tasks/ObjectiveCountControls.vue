@@ -20,7 +20,7 @@
       </AppTooltip>
       <div
         v-if="!isEditing"
-        class="text-surface-100 hover:bg-state-pressed flex h-7 min-w-14 items-center justify-center px-2 text-[11px] font-semibold tabular-nums"
+        class="text-surface-100 hover:bg-state-pressed flex h-7 min-w-14 items-center justify-center px-2 text-xs font-semibold tabular-nums"
         :title="t('page.tasks.questcard.click_to_edit')"
         @click="startEditing"
       >
@@ -33,14 +33,12 @@
           type="number"
           :min="0"
           :max="neededCount"
-          class="focus:border-surface-400 text-surface-100 border-line-strong h-6 w-10 rounded border bg-white/10 px-1 text-center text-[11px] font-semibold tabular-nums focus:outline-none"
+          class="focus:border-surface-400 text-surface-100 border-line-strong h-6 w-10 rounded border bg-white/10 px-1 text-center text-xs font-semibold tabular-nums focus:outline-none"
           @blur="commitEdit"
           @keydown.enter="commitEdit"
           @keydown.escape="cancelEdit"
         />
-        <span class="text-surface-100 text-[11px] font-semibold">
-          /{{ formatNumber(neededCount) }}
-        </span>
+        <span class="text-surface-100 text-xs font-semibold">/{{ formatNumber(neededCount) }}</span>
       </div>
       <AppTooltip :text="t('page.tasks.questcard.increase')">
         <span class="inline-flex">

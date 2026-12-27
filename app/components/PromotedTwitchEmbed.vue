@@ -2,7 +2,7 @@
   <ClientOnly>
     <aside
       v-if="isVisible"
-      class="border-surface-700 fixed right-3 bottom-3 z-50 overflow-hidden rounded-lg border bg-black sm:right-5 sm:bottom-5"
+      class="border-surface-700 fixed right-3 bottom-[calc(var(--bottom-bar-h,0px)+0.75rem)] z-50 overflow-hidden rounded-lg border bg-black sm:right-5 sm:bottom-[calc(var(--bottom-bar-h,0px)+1.25rem)]"
       :class="
         isExpanded ? 'w-[min(calc(100vw-1.5rem),40rem)]' : 'w-[min(calc(100vw-1.5rem),25rem)]'
       "
@@ -56,7 +56,7 @@
           :key="channel"
           :channel="channel"
           :title="t('promoted_stream.player_title', { streamer: displayName })"
-          class="h-[360px] w-full min-w-[400px] border-0"
+          class="h-[min(360px,calc(100dvh-var(--bottom-bar-h,0px)-4.5rem))] w-full min-w-[400px] border-0"
           @ready="handlePlayerReady"
           @offline="handlePlayerOffline"
         />
@@ -68,7 +68,7 @@
       color="primary"
       variant="solid"
       size="sm"
-      class="fixed right-3 bottom-3 z-50 shadow-lg sm:right-5 sm:bottom-5"
+      class="fixed right-3 bottom-[calc(var(--bottom-bar-h,0px)+0.75rem)] z-50 shadow-lg sm:right-5 sm:bottom-[calc(var(--bottom-bar-h,0px)+1.25rem)]"
       :aria-label="t('promoted_stream.reopen', 'Reopen stream')"
       @click="undismiss"
     />

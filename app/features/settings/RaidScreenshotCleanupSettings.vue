@@ -8,7 +8,9 @@
     </p>
     <RaidScreenshotCleanupStatus :session="session" />
     <template v-if="confirming || authorizing">
-      <p class="text-warning-400 text-xs">{{ $t('settings.raid_position.cleanup.warning') }}</p>
+      <p class="text-warning-400 text-xs">
+        {{ $t('settings.raid_position.cleanup.deletion_warning') }}
+      </p>
       <div class="flex flex-wrap gap-2">
         <UButton color="neutral" size="xs" variant="ghost" @click="cancel">
           {{ $t('common.cancel') }}

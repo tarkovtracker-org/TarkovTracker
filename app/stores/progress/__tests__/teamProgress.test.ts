@@ -14,7 +14,7 @@ import {
   type TeamProgress,
 } from '@/stores/progress/teamProgress';
 import { createDefaultOwnedProgressData } from '@/utils/progressSanitizers';
-import type { UserProgressData } from '@/stores/progressState';
+import type { UserProgressData } from '@/types/progress';
 import type { GameEdition, HideoutStation, Task, TaskObjective } from '@/types/tarkov';
 const member = (teamId: string, data: Partial<UserProgressData> = {}): TeamProgress => ({
   teamId,

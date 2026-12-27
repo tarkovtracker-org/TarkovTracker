@@ -1,7 +1,7 @@
 <template>
   <NuxtLink
     :to="{ path: '/storyline', query: { chapter: item.chapterId, objective: item.objectiveId } }"
-    class="focus-visible:ring-primary-400 flex min-w-0 items-start gap-3 px-4 py-3 transition-colors hover:bg-white/4 focus-visible:ring-2 focus-visible:ring-inset"
+    class="focus-visible:ring-primary-400 flex min-w-0 items-start gap-3 px-4 py-2 transition-colors hover:bg-white/4 focus-visible:ring-2 focus-visible:ring-inset"
     data-testid="up-next-storyline"
     @click="onClick"
   >
@@ -14,11 +14,13 @@
       <span class="text-primary-400 block text-xs font-medium">
         {{ t('page.dashboard.up_next.storyline.chapter', { chapter: item.chapterName }) }}
       </span>
-      <span class="text-surface-100 light:text-surface-50 mt-1 block font-medium">{{ label }}</span>
-      <span class="text-surface-400 mt-1 block text-xs">{{ detail }}</span>
+      <span class="text-surface-100 light:text-surface-50 mt-0.5 block font-medium">
+        {{ label }}
+      </span>
+      <span class="text-surface-400 mt-0.5 block text-xs">{{ detail }}</span>
       <span
         v-if="benefit"
-        class="text-success-400 light:text-success-700 mt-1 block text-xs"
+        class="text-success-400 light:text-success-700 mt-0.5 block text-xs"
         data-testid="storyline-benefit"
       >
         {{ benefit }}

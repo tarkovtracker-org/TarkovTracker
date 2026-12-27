@@ -889,34 +889,115 @@ describe('neutral catalogs', () => {
       })
     ).rejects.toThrow('Invalid prestige source');
   });
-  it('rejects seasonal perk corrections that reference an absent upstream perk', async () => {
-    const options = upstream({
-      'https://json.tarkov.dev/pvp-season/season': {
-        data: {
-          perks: {
-            common: [
-              {
-                id: 'present',
-                name: 'name',
-                description: 'description',
-                points: null,
-                exclusiveToPerks: [],
-              },
-            ],
-          },
+  it('enforces season-bound seasonal perk corrections for Season 1, new live seasons, and invalid envelopes', async () => {
+    const seasonOneId = '69e232a764dfe95549003f0f';
+    const syntheticNewSeasonId = '6a0000000000000000000002';
+    const seasonPayload = (id: unknown, perkId = 'present') => ({
+      data: {
+        id,
+        perks: {
+          common: [
+            {
+              id: perkId,
+              name: `${perkId} name`,
+              description: `${perkId} description`,
+              points: null,
+              exclusiveToPerks: [],
+            },
+          ],
         },
-        translations: ['$.data.perks.*[*].name', '$.data.perks.*[*].description'],
       },
+      translations: ['$.data.perks.*[*].name', '$.data.perks.*[*].description'],
     });
+    const seasonOneOverlay = {
+      ...snapshot,
+      overlay: {
+        ...snapshot.overlay,
+        storyChapters: { c1: { id: 'c1', name: 'Chapter 1', order: 1, objectives: [] } },
+        seasonalPerks: { present: { id: 'present', effects: [{ effectId: 's1_effect' }] } },
+      },
+    };
+    const seasonOneResult = await buildNeutralCatalog('editions', 'pvp-season', {
+      snapshot: seasonOneOverlay,
+      upstream: upstream({
+        'https://json.tarkov.dev/pvp-season/season': seasonPayload(seasonOneId),
+      }),
+    });
+    expect(seasonOneResult.data.seasonalPerks).toEqual([
+      expect.objectContaining({ id: 'present', effects: [{ effectId: 's1_effect' }] }),
+    ]);
     await expect(
       buildNeutralCatalog('editions', 'pvp-season', {
         snapshot: {
-          ...snapshot,
-          overlay: { ...snapshot.overlay, seasonalPerks: { absent: { effects: [] } } },
+          ...seasonOneOverlay,
+          overlay: { ...seasonOneOverlay.overlay, seasonalPerks: { absent: { effects: [] } } },
         },
-        upstream: options,
+        upstream: upstream({
+          'https://json.tarkov.dev/pvp-season/season': seasonPayload(seasonOneId),
+        }),
       })
     ).rejects.toThrow('Seasonal perk corrections incompatible');
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    try {
+      const nextSeasonUpstream = upstream({
+        'https://json.tarkov.dev/pvp-season/season': seasonPayload(
+          syntheticNewSeasonId,
+          'new_season_perk'
+        ),
+        'https://json.tarkov.dev/pvp-season/season_en': {
+          data: {
+            'new_season_perk name': 'New Season Perk',
+            'new_season_perk description': 'New Season Description',
+          },
+        },
+      });
+      const nextSeasonResult = await buildNeutralCatalog('editions', 'pvp-season', {
+        snapshot: seasonOneOverlay,
+        upstream: nextSeasonUpstream,
+      });
+      expect(nextSeasonResult.data.seasonalPerks).toEqual([
+        expect.objectContaining({
+          id: 'new_season_perk',
+          name: '@tt:pvp-season:season:new_season_perk name',
+          description: '@tt:pvp-season:season:new_season_perk description',
+          effects: [],
+        }),
+      ]);
+      expect(warn).toHaveBeenCalledOnce();
+      const strings = await buildCatalogStrings(
+        'en',
+        new Set([
+          '@tt:pvp-season:season:new_season_perk name',
+          '@tt:pvp-season:season:new_season_perk description',
+        ]),
+        { snapshot: seasonOneOverlay, upstream: nextSeasonUpstream }
+      );
+      expect(strings.data.strings).toEqual({
+        '@tt:pvp-season:season:new_season_perk name': 'New Season Perk',
+        '@tt:pvp-season:season:new_season_perk description': 'New Season Description',
+      });
+    } finally {
+      warn.mockRestore();
+    }
+    for (const invalidId of [undefined, 'preview:untar-control', 'unknown']) {
+      await expect(
+        buildNeutralCatalog('editions', 'pvp-season', {
+          snapshot: seasonOneOverlay,
+          upstream: upstream({
+            'https://json.tarkov.dev/pvp-season/season': seasonPayload(invalidId),
+          }),
+        })
+      ).rejects.toThrow('Invalid upstream seasonal perk catalog');
+    }
+    for (const mode of ['regular', 'pve'] as const) {
+      const modeUpstream = upstream({});
+      const result = await buildNeutralCatalog('editions', mode, {
+        snapshot: seasonOneOverlay,
+        upstream: modeUpstream,
+      });
+      expect(result.data.seasonalPerks).toEqual([]);
+      expect(modeUpstream.deps?.fetcher).not.toHaveBeenCalled();
+    }
   });
   it('sanitizes translated links after resolving their table values', async () => {
     const options = upstream({

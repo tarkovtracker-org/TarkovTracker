@@ -277,6 +277,12 @@
         label: t('settings.tarkov_dev_import.mode_status_stale', { days: entry.ageDays }),
       };
     }
+    if (entry.status === 'other_season') {
+      return {
+        color: 'warning',
+        label: t('settings.tarkov_dev_import.mode_status_other_season'),
+      };
+    }
     if (entry.status === 'not_found') {
       return { color: 'neutral', label: t('settings.tarkov_dev_import.mode_status_not_cached') };
     }
@@ -291,6 +297,9 @@
   function buildNonReadyMessage(entry: Exclude<DisplayModeStatus, { status: 'ok' }>): string {
     if (entry.status === 'stale') {
       return t('settings.tarkov_dev_import.multi_mode_stale_hint');
+    }
+    if (entry.status === 'other_season') {
+      return t('settings.tarkov_dev_import.errors.profile_other_season');
     }
     if (entry.status === 'not_found') {
       return t('settings.tarkov_dev_import.multi_mode_not_found_hint');
@@ -364,7 +373,11 @@
       badgeColor: badge.color,
       badgeLabel: badge.label,
       ready: null,
-      nonReady: { status: entry.status, message: buildNonReadyMessage(entry) },
+      nonReady: {
+        // Both need the profile loaded on Tarkov.dev again, so they offer the same actions.
+        status: entry.status === 'other_season' ? 'not_found' : entry.status,
+        message: buildNonReadyMessage(entry),
+      },
     };
   }
   const modeRows = computed(() =>

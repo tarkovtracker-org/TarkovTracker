@@ -1,19 +1,12 @@
 <template>
   <section
-    class="bg-surface-900 border-line mb-4 flex flex-wrap items-center gap-x-5 gap-y-3 rounded-lg border px-3 py-3 text-sm sm:px-4"
+    class="mb-3 flex flex-wrap items-center gap-x-5 gap-y-1 px-1 text-sm"
     data-testid="dashboard-progress-summary"
   >
-    <dl class="grid w-full grid-cols-3 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:gap-x-5">
-      <div
-        v-for="stat in stats"
-        :key="stat.key"
-        class="flex min-w-0 flex-col justify-between gap-1 sm:flex-row sm:items-baseline sm:gap-1.5"
-      >
+    <dl class="flex w-full flex-wrap gap-x-4 gap-y-1 sm:w-auto sm:gap-x-5">
+      <div v-for="stat in stats" :key="stat.key" class="flex min-w-0 items-baseline gap-1.5">
         <dt class="text-surface-400 text-xs wrap-anywhere sm:text-sm">{{ stat.label }}</dt>
-        <dd
-          class="text-surface-50 text-base font-semibold tabular-nums sm:text-sm"
-          :data-testid="`summary-${stat.key}`"
-        >
+        <dd class="text-surface-50 font-semibold tabular-nums" :data-testid="`summary-${stat.key}`">
           {{ stat.value }}
         </dd>
       </div>
@@ -32,7 +25,7 @@
     </AppTooltip>
     <NuxtLink
       to="/profile"
-      class="text-primary-400 hover:text-primary-300 light:text-primary-800 flex items-center gap-1 font-medium transition-colors hover:underline"
+      class="text-primary-400 hover:text-primary-300 light:text-primary-800 flex min-h-8 items-center gap-1 text-xs font-medium transition-colors hover:underline sm:text-sm"
       :class="{ 'ml-auto': !$slots.actions }"
     >
       {{ $t('page.dashboard.progress.view_full_progress') }}
@@ -40,7 +33,7 @@
     </NuxtLink>
     <div
       v-if="$slots.actions"
-      class="border-line-subtle ml-auto flex flex-wrap items-center gap-2 max-sm:w-full max-sm:justify-between max-sm:border-t max-sm:pt-3"
+      class="flex flex-wrap items-center gap-2 sm:ml-auto"
       data-testid="dashboard-summary-actions"
     >
       <slot name="actions" />

@@ -8,7 +8,7 @@ import {
 import { useMetadataStore } from '@/stores/useMetadata';
 import { logger } from '@/utils/logger';
 import { createDefaultOwnedProgressData } from '@/utils/progressSanitizers';
-import type { UserProgressData } from '@/stores/progressState';
+import type { UserProgressData } from '@/types/progress';
 import type { GameEdition, HideoutLevel, HideoutStation, Task } from '@/types/tarkov';
 type PrereqStore = Parameters<typeof previewBlockedHideoutTiers>[0];
 const tier = (

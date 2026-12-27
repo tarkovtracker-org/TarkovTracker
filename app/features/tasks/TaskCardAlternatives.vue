@@ -6,7 +6,7 @@
       color="warning"
       variant="soft"
       icon="i-mdi-swap-horizontal"
-      class="min-h-6 shrink-0 gap-1 px-1.5 py-0 text-[11px]"
+      class="min-h-6 shrink-0 gap-1 px-1.5 py-0"
       :ui="{ leadingIcon: 'size-3' }"
       :aria-label="t('page.tasks.questcard.quest_links')"
       data-testid="task-alternatives-trigger"
@@ -83,7 +83,7 @@
   <AppTooltip v-else-if="impactCount" :text="t('page.tasks.questcard.impact_tooltip')">
     <span
       tabindex="0"
-      class="text-surface-400 border-surface-600 inline-flex shrink-0 cursor-help items-center gap-1 border-b border-dotted text-[11px]"
+      class="text-surface-400 border-surface-600 inline-flex shrink-0 cursor-help items-center gap-1 border-b border-dotted text-xs"
     >
       <UIcon name="i-mdi-sitemap" class="size-3 shrink-0" aria-hidden="true" />
       {{ t('common.impact') }}: {{ impactCount }}

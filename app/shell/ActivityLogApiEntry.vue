@@ -41,7 +41,7 @@
 <script setup lang="ts">
   import { countApiTaskUpdates } from '@tarkovtracker/progress-contracts/apiTaskUpdates';
   import { useMetadataStore } from '@/stores/useMetadata';
-  import type { ApiTaskUpdate, ApiUpdateMeta } from '@/stores/progressState';
+  import type { ApiTaskUpdate, ApiUpdateMeta } from '@/types/progress';
   const props = defineProps<{ metadata: unknown }>();
   const emit = defineEmits<{ navigate: [taskId: string] }>();
   const metadataStore = useMetadataStore();

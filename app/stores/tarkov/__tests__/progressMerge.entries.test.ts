@@ -4,7 +4,7 @@ import {
   mergeProgressData,
   mergeStoryChapterProgress,
 } from '@/stores/tarkov/progressMerge';
-import type { UserProgressData } from '@/stores/progressState';
+import type { UserProgressData } from '@/types/progress';
 type CompletionEntry = { complete?: boolean; timestamp?: number; extra?: number };
 type CompletionMap = Record<string, CompletionEntry>;
 type StoryChapters = UserProgressData['storyChapters'];

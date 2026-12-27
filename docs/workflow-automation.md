@@ -5,10 +5,11 @@
 owns preview policy, and [contributing](contributing.md) owns local setup and PR conventions.
 [AGENTS.md](../AGENTS.md) defines required checks and review authority.
 
-## Lighthouse PR checks
+## Lighthouse audits
 
-See the [PR Checks workflow inventory](../.github/workflows/README.md#pr-checks-pr-checksyml)
-for the Lighthouse trigger rules.
+Lighthouse audits main weekly and is not a merge gate. Dispatch it on a branch to measure
+performance or accessibility work: `gh workflow run lighthouse.yml --ref <branch>`. See the
+[Lighthouse workflow inventory](../.github/workflows/README.md#lighthouse-lighthouseyml).
 
 The local Pages server uses verified production catalog snapshots for the anonymous
 English PvP session on `/`, `/tasks`, and `/hideout`. The seed includes the PvE
@@ -41,10 +42,12 @@ lock recovery, and command cleanup live in
 ### Reviewer settings: external verification pending
 
 1. Verify automatic Codex reviews are disabled in the repository/dashboard settings.
-2. Keep automatic initial CodeRabbit reviews enabled and incremental reviews disabled as configured
-   in `.coderabbit.yaml`. Skip drafts, Dependabot authors and titles containing `Crowdin` (the
-   `locales` sync). These are author/title filters, not source-branch patterns; `base_branches`
-   matches merge targets. Verify exclusions on translation-only and mixed translation/code PRs.
+2. Keep automatic initial CodeRabbit reviews enabled and incremental reviews disabled. This is set
+   for TarkovTracker in the CodeRabbit dashboard (Review settings, All Settings, Auto review), not in
+   the repository; adding a `.coderabbit.yaml` would override every dashboard setting. CodeRabbit's
+   defaults skip drafts and bot authors without an assigned review seat (Dependabot, release and
+   Crowdin sync PRs), and read `AGENTS.md` files as review guidelines. Do not assign those bots a
+   seat.
    A skipped review is not admission evidence. The bot workflows wait for the trusted publisher;
    a final exact-head review or approval hold requires review, not a longer polling timeout.
    Fix translation wording in Crowdin; review threads on a Crowdin PR hold Review Admission, and
@@ -143,7 +146,7 @@ generate both reports in this checkout, the base one at `git merge-base HEAD <re
 one from a clean working tree, then pass `--base <ref>`, `--base-coverage` and `--coverage`.
 Model and CLI tests live in `scripts/ci/metrics*.test.mjs`.
 
-## Pre-commit Hooks
+## Git Hooks
 
 Git hooks via Husky enforce quality standards. They are a local convenience; CI
 `pnpm run format:check` remains the merge gate.
@@ -174,6 +177,13 @@ impossible, format staged paths yourself before committing (for example
 **commit-msg (`.husky/commit-msg`):**
 
 - Runs commitlint, which only checks for an allowed conventional type prefix
+
+**pre-push (`.husky/pre-push`):**
+
+- Runs the [Fallow gate](#fallow-changed-file-gate) against `origin/main` (about 20 seconds) and
+  blocks the push only when Fallow reports new findings
+- Skips branch deletions, documentation-only changes, commits other than the checked-out one, CI,
+  and checkouts without working dependencies or `origin/main`; `HUSKY=0 git push` bypasses it, and CI still enforces the gate
 
 ## Dependency updates
 

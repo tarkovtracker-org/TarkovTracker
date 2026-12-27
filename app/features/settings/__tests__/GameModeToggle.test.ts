@@ -1,8 +1,20 @@
 // @vitest-environment happy-dom
 import { mount } from '@vue/test-utils';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import GameModeToggle from '@/features/settings/GameModeToggle.vue';
 import { GAME_MODES } from '@/utils/constants';
+const tracking = vi.hoisted(() => ({ seasonalOpen: true }));
+vi.mock('@/utils/constants', async (importOriginal) => {
+  const constants = await importOriginal<typeof import('@/utils/constants')>();
+  return {
+    ...constants,
+    get TRACKING_GAME_MODES() {
+      return tracking.seasonalOpen
+        ? constants.GAME_MODE_VALUES
+        : [constants.GAME_MODES.PVP, constants.GAME_MODES.PVE];
+    },
+  };
+});
 vi.mock('vue-i18n', async (importOriginal) => ({
   ...(await importOriginal<typeof import('vue-i18n')>()),
   useI18n: () => ({
@@ -10,17 +22,23 @@ vi.mock('vue-i18n', async (importOriginal) => ({
   }),
 }));
 describe('GameModeToggle', () => {
-  it('renders permanent modes and applies active and inactive classes', () => {
+  it.each([
+    [true, ['pvp', 'pve', 'seasonal']],
+    [false, ['pvp', 'pve']],
+  ])('renders tracked modes when Seasonal is open: %s', (open, modes) => {
+    tracking.seasonalOpen = open;
+    onTestFinished(() => {
+      tracking.seasonalOpen = true;
+    });
     const wrapper = mount(GameModeToggle, {
       props: {
         modelValue: GAME_MODES.PVP,
       },
     });
     const buttons = wrapper.findAll('button');
-    expect(buttons.map((button) => button.get('img').attributes('src'))).toEqual([
-      '/img/game-modes/pvp.png',
-      '/img/game-modes/pve.png',
-    ]);
+    expect(buttons.map((button) => button.get('img').attributes('src'))).toEqual(
+      modes.map((mode) => `/img/game-modes/${mode}.png`)
+    );
     expect(buttons.every((button) => button.get('img').attributes('alt') === '')).toBe(true);
     const pvpBtn = buttons[0]!;
     const pveBtn = buttons[1]!;

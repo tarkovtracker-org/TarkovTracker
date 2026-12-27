@@ -32,6 +32,8 @@ export interface OverlayData extends OverlaySections {
   extractRequirements?: unknown;
   /** Curated extract cues; validated and served with `extractRequirements`. */
   extractCues?: unknown;
+  /** Season-bound raw perk effect patches keyed by live 24-hex BSG season ID. */
+  seasonalPerksBySeason?: unknown;
   modes?: Record<string, OverlaySections>;
   locales?: Record<string, OverlayLocaleData>;
   $meta?: { version: string; generated: string; sha256: string };

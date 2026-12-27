@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { mergeProgressData } from '@/stores/tarkov/progressMerge';
-import type { UserProgressData } from '@/stores/progressState';
+import type { UserProgressData } from '@/types/progress';
 const tasks = Array.from({ length: 25 }, (_, index) => ({
   id: `task-${index}`,
   state: 'completed' as const,

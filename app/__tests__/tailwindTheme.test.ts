@@ -1,7 +1,26 @@
 // @vitest-environment happy-dom
 import { readdirSync, readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { mockNuxtImport } from '@nuxt/test-utils/runtime';
+import { mount } from '@vue/test-utils';
+import ts from 'typescript';
+import { describe, expect, it, vi } from 'vitest';
+import CompactChoiceButton from '@/components/ui/CompactChoiceButton.vue';
+import TaskCardSectionHeader from '@/features/tasks/TaskCardSectionHeader.vue';
+import TaskViewTabs from '@/features/tasks/TaskViewTabs.vue';
 import { getStatusBadgeClass, type StatusTone } from '@/utils/statusTones';
+mockNuxtImport('useRoute', () => () => ({ path: '/tasks', query: {} }));
+vi.mock('@/composables/useRouteSearchQuery', async () => {
+  const { computed } = await import('vue');
+  return {
+    useRouteSearchQuery: () => ({
+      searchQuery: computed(() => ''),
+    }),
+  };
+});
+vi.mock('vue-i18n', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('vue-i18n')>()),
+  useI18n: () => ({ t: (key: string) => key }),
+}));
 /**
  * The light theme remaps the accent foreground range (steps 200-400) so labels
  * and links that were authored for dark surfaces stay legible on the paper
@@ -182,6 +201,288 @@ describe.each(['hsl', 'oklch'])('%s link and focus ring contrast', (palette) => 
       expect(ratio(darkRing, tokenLuminance(`surface-${step}`, palette))).toBeGreaterThanOrEqual(3);
     }
   });
+});
+const linearToSrgb = (channel: number) =>
+  channel <= 0.0031308 ? 12.92 * channel : 1.055 * channel ** (1 / 2.4) - 0.055;
+const tokenSrgb = (name: string, palette: string) =>
+  palette === 'oklch'
+    ? oklchToLinearRgb(oklchToken(name)).map(linearToSrgb)
+    : hslToRgb(hslToken(name)!);
+const lightSrgb = (name: string) => {
+  const match = new RegExp(`--color-${name}:\\s*hsl\\(([^)]+)\\)`).exec(lightBlock);
+  expect(match, `light ${name}`).not.toBeNull();
+  return hslToRgb(match![1]!.match(/[\d.]+/g)!.map(Number));
+};
+const resolveLightToken = (name: string) => {
+  const match = /^([a-z]+)-(\d+)$/.exec(name);
+  if (!match) return name;
+  const remapped = remap(match[1]!, Number(match[2]));
+  return remapped ? `${match[1]}-${remapped}` : name;
+};
+const compositeOver = (foreground: number[], alpha: number, background: number[]) =>
+  foreground.map((channel, index) => alpha * channel + (1 - alpha) * background[index]!);
+const extractClassMatch = (classes: string[], pattern: RegExp, description: string) => {
+  for (const className of classes) {
+    const match = pattern.exec(className);
+    if (match) return match;
+  }
+  expect.fail(`Expected ${description} class in: ${classes.join(' ')}`);
+};
+const getPropertyName = (name: ts.PropertyName): string | undefined =>
+  ts.isIdentifier(name) || ts.isStringLiteral(name) ? name.text : undefined;
+const getObjectProperty = (
+  object: ts.ObjectLiteralExpression,
+  propertyName: string
+): ts.Expression | undefined => {
+  const match = object.properties.find(
+    (prop): prop is ts.PropertyAssignment =>
+      ts.isPropertyAssignment(prop) && getPropertyName(prop.name) === propertyName
+  );
+  return match?.initializer;
+};
+const expectAstNode = <T extends ts.Node>(
+  node: ts.Node | undefined,
+  guard: (candidate: ts.Node) => candidate is T,
+  message: string
+): T => {
+  if (!node || !guard(node)) {
+    expect.fail(message);
+  }
+  return node;
+};
+const readDefaultExportConfig = (sourceFile: ts.SourceFile): ts.ObjectLiteralExpression => {
+  const exportAssignment = sourceFile.statements.find(ts.isExportAssignment);
+  expect(exportAssignment, 'nuxt.config.ts default export').toBeDefined();
+  const raw = exportAssignment!.expression;
+  const configExpr = ts.isCallExpression(raw) ? raw.arguments[0] : raw;
+  return expectAstNode(
+    configExpr,
+    ts.isObjectLiteralExpression,
+    'nuxt.config.ts default export must be an object literal'
+  );
+};
+const readNuxtUiThemeColors = (): string[] => {
+  const nuxtConfig = readFileSync(`${process.cwd()}/nuxt.config.ts`, 'utf8');
+  const sourceFile = ts.createSourceFile(
+    'nuxt.config.ts',
+    nuxtConfig,
+    ts.ScriptTarget.Latest,
+    true
+  );
+  const configExpr = readDefaultExportConfig(sourceFile);
+  const uiExpr = expectAstNode(
+    getObjectProperty(configExpr, 'ui'),
+    ts.isObjectLiteralExpression,
+    'nuxt.config.ts must declare an object literal for ui'
+  );
+  const themeExpr = expectAstNode(
+    getObjectProperty(uiExpr, 'theme'),
+    ts.isObjectLiteralExpression,
+    'nuxt.config.ts must declare an object literal for ui.theme'
+  );
+  const colorsExpr = expectAstNode(
+    getObjectProperty(themeExpr, 'colors'),
+    ts.isArrayLiteralExpression,
+    'nuxt.config.ts must declare an array literal for ui.theme.colors'
+  );
+  expect(colorsExpr.elements.length, 'ui.theme.colors must not be empty').toBeGreaterThan(0);
+  return colorsExpr.elements.map(
+    (element) =>
+      expectAstNode(
+        element,
+        ts.isStringLiteralLike,
+        'ui.theme.colors entries must be string literals'
+      ).text
+  );
+};
+it('keeps TaskCardSectionHeader count ink and TaskViewTabs active light tab at AA contrast', () => {
+  const header = mount(TaskCardSectionHeader, {
+    props: {
+      label: 'Objectives',
+      meta: '2/5',
+      expanded: true,
+      controls: 'task-section-objectives',
+    },
+    global: {
+      stubs: { UIcon: true },
+    },
+  });
+  const headerSpans = header.findAll('button span');
+  const labelSpan = headerSpans.find((span) => span.text() === 'Objectives');
+  const countSpan = headerSpans.find((span) => span.text() === '2/5');
+  expect(labelSpan, 'TaskCardSectionHeader label span').toBeDefined();
+  expect(countSpan, 'TaskCardSectionHeader count span').toBeDefined();
+  const labelClasses = labelSpan!.classes();
+  const countClasses = countSpan!.classes();
+  expect(labelClasses).toContain('text-xs');
+  expect(countClasses).toContain('text-xs');
+  const labelToken = extractClassMatch(
+    labelClasses,
+    /^text-([a-z]+-\d+)$/,
+    'TaskCardSectionHeader label text color'
+  )[1]!;
+  const countToken = extractClassMatch(
+    countClasses,
+    /^text-([a-z]+-\d+)$/,
+    'TaskCardSectionHeader count text color'
+  )[1]!;
+  const tabs = mount(TaskViewTabs, {
+    global: {
+      stubs: {
+        UIcon: true,
+        NuxtLink: {
+          props: ['to'],
+          template: '<a v-bind="$attrs"><slot /></a>',
+        },
+      },
+    },
+  });
+  const navBgToken = extractClassMatch(
+    tabs.get('nav').classes(),
+    /^bg-([a-z]+-\d+)$/,
+    'TaskViewTabs nav background'
+  )[1]!;
+  const activeTabClasses = tabs.get('[aria-current="page"]').classes();
+  expect(activeTabClasses).toContain('text-xs');
+  const activeLightTextToken = extractClassMatch(
+    activeTabClasses,
+    /^light:text-([a-z]+-\d+)$/,
+    'TaskViewTabs active light text'
+  )[1]!;
+  const activeBgMatch = extractClassMatch(
+    activeTabClasses,
+    /^bg-([a-z]+-\d+)(?:\/(\d+))?$/,
+    'TaskViewTabs active background'
+  );
+  const activeTintToken = activeBgMatch[1]!;
+  const activeTintAlpha = activeBgMatch[2] ? Number(activeBgMatch[2]) / 100 : 1;
+  const lightNavSrgb = lightSrgb(navBgToken);
+  for (const palette of ['hsl', 'oklch'] as const) {
+    for (const surface of ['surface-900', 'surface-850', 'surface-800'] as const) {
+      expect(
+        ratio(tokenLuminance(labelToken, palette), tokenLuminance(surface, palette)),
+        `${palette} TaskCardSectionHeader label (${labelToken}) on ${surface}`
+      ).toBeGreaterThanOrEqual(4.5);
+      expect(
+        ratio(tokenLuminance(countToken, palette), tokenLuminance(surface, palette)),
+        `${palette} TaskCardSectionHeader count (${countToken}) on ${surface}`
+      ).toBeGreaterThanOrEqual(4.5);
+    }
+    const tintedLightBg = compositeOver(
+      tokenSrgb(resolveLightToken(activeTintToken), palette),
+      activeTintAlpha,
+      lightNavSrgb
+    );
+    expect(
+      ratio(
+        tokenLuminance(resolveLightToken(activeLightTextToken), palette),
+        luminance(tintedLightBg)
+      ),
+      `${palette} TaskViewTabs active light text (${activeLightTextToken}) on ${navBgToken} + ${activeTintToken}/${activeTintAlpha * 100}`
+    ).toBeGreaterThanOrEqual(4.5);
+  }
+});
+it('does not register removed Nuxt UI palettes or reference undefined surface-450', () => {
+  const uiColors = readNuxtUiThemeColors();
+  expect(uiColors).toContain('primary');
+  expect(uiColors).not.toContain('brand');
+  expect(uiColors).not.toContain('accent');
+  const sources = readdirSync(`${process.cwd()}/app`, { recursive: true, encoding: 'utf8' }).filter(
+    (file) => /\.(vue|ts)$/.test(file) && !/__tests__|node_modules/.test(file)
+  );
+  expect(sources.length).toBeGreaterThan(100);
+  const undefinedSurface = sources.filter((file) =>
+    /\bsurface-450\b/.test(readFileSync(`${process.cwd()}/app/${file}`, 'utf8'))
+  );
+  expect(undefinedSurface).toEqual([]);
+});
+it('maps --ui-text-highlighted to the neutral surface-50 ink role with strict hierarchy in both themes', () => {
+  const rootUiBlock = /:root\s*\{[^}]*--ui-text-highlighted:[^}]*\}/.exec(withoutComments)?.[0];
+  expect(rootUiBlock, ':root Nuxt UI token block').toBeDefined();
+  expect(rootUiBlock).toContain('--ui-text-highlighted: var(--color-surface-50);');
+  // Light mode flips --color-surface-50 directly, so it must not override --ui-text-highlighted to an accent.
+  expect(lightBlock).not.toMatch(/--ui-text-highlighted:/);
+  const darkBody = luminance(hslToRgb(hslToken('text')!));
+  const darkMuted = luminance(hslToRgb(hslToken('text-secondary')!));
+  const darkDimmed = luminance(hslToRgb(hslToken('text-muted')!));
+  for (const palette of ['hsl', 'oklch'] as const) {
+    const darkHighlighted = tokenLuminance('surface-50', palette);
+    for (const surface of [
+      'surface-950',
+      'surface-900',
+      'surface-850',
+      'surface-800',
+      'surface-700',
+    ] as const) {
+      const bg = tokenLuminance(surface, palette);
+      expect(
+        ratio(darkHighlighted, bg),
+        `${palette} dark highlighted on ${surface}`
+      ).toBeGreaterThanOrEqual(4.5);
+      expect(ratio(darkHighlighted, bg)).toBeGreaterThan(ratio(darkBody, bg));
+      expect(ratio(darkBody, bg)).toBeGreaterThan(ratio(darkMuted, bg));
+      expect(ratio(darkMuted, bg)).toBeGreaterThan(ratio(darkDimmed, bg));
+    }
+    const lightHighlighted = luminance(lightSrgb('surface-50'));
+    const lightMuted = luminance(lightSrgb('surface-200'));
+    const lightDimmed = luminance(lightSrgb('surface-400'));
+    for (const surface of [
+      'surface-950',
+      'surface-900',
+      'surface-850',
+      'surface-800',
+      'surface-700',
+    ] as const) {
+      const bg = luminance(lightSrgb(surface));
+      expect(
+        ratio(lightHighlighted, bg),
+        `${palette} light highlighted on ${surface}`
+      ).toBeGreaterThanOrEqual(4.5);
+      expect(ratio(lightHighlighted, bg)).toBeGreaterThan(ratio(lightMuted, bg));
+      expect(ratio(lightMuted, bg)).toBeGreaterThan(ratio(lightDimmed, bg));
+    }
+  }
+});
+it('keeps CompactChoiceButton primary pressed text on an explicit AA brand token rather than neutral highlighted ink', () => {
+  const button = mount(CompactChoiceButton, {
+    attrs: { 'aria-pressed': 'true' },
+    slots: { default: 'USEC' },
+  });
+  const classes = button.get('button').classes();
+  const pressedTextToken = extractClassMatch(
+    classes,
+    /^aria-pressed:text-(primary-\d+)$/,
+    'CompactChoiceButton pressed brand text color'
+  )[1]!;
+  const pressedBgMatch = extractClassMatch(
+    classes,
+    /^aria-pressed:bg-(primary)(?:\/(\d+))?$/,
+    'CompactChoiceButton pressed brand tint'
+  );
+  const tintAlpha = pressedBgMatch[2] ? Number(pressedBgMatch[2]) / 100 : 1;
+  const lightPressedToken = resolveLightToken(pressedTextToken);
+  for (const palette of ['hsl', 'oklch'] as const) {
+    const darkBg = compositeOver(
+      tokenSrgb('primary-500', palette),
+      tintAlpha,
+      tokenSrgb('surface-950', palette)
+    );
+    const lightBg = compositeOver(
+      tokenSrgb('primary-800', palette),
+      tintAlpha,
+      lightSrgb('surface-950')
+    );
+    expect(
+      ratio(tokenLuminance(pressedTextToken, palette), luminance(darkBg)),
+      `${palette} dark CompactChoiceButton pressed (${pressedTextToken}) on surface-950 + primary/${tintAlpha * 100}`
+    ).toBeGreaterThanOrEqual(4.5);
+    expect(
+      ratio(tokenLuminance(lightPressedToken, palette), luminance(lightBg)),
+      `${palette} light CompactChoiceButton pressed (${lightPressedToken}) on light surface-950 + primary/${tintAlpha * 100}`
+    ).toBeGreaterThanOrEqual(4.5);
+    expect(tokenSrgb(pressedTextToken, palette)).not.toEqual(tokenSrgb('surface-50', palette));
+    expect(tokenSrgb(lightPressedToken, palette)).not.toEqual(lightSrgb('surface-50'));
+  }
 });
 it('never draws a focus ring with primary-500, which fails 3:1 on light surfaces', () => {
   const sources = readdirSync(`${process.cwd()}/app`, { recursive: true, encoding: 'utf8' }).filter(

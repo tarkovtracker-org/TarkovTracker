@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { repairModeFailedTasks } from '@/stores/tarkov/progressRepair';
 import { useMetadataStore } from '@/stores/useMetadata';
 import { useTarkovStore } from '@/stores/useTarkov';
-import type { UserProgressData } from '@/stores/progressState';
+import type { UserProgressData } from '@/types/progress';
 import type { Task, TaskObjective } from '@/types/tarkov';
 const createProgressData = (
   taskCompletions: UserProgressData['taskCompletions']

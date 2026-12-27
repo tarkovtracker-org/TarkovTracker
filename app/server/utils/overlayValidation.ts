@@ -85,8 +85,28 @@ const validPerk = (perk: Record<string, unknown>): boolean =>
   (perk.mutuallyExclusiveSeasonalPerkIds === undefined ||
     stringList(perk.mutuallyExclusiveSeasonalPerkIds)) &&
   perk.effects.every(validEffect);
-export const validSeasonalPerkPatch = (perk: unknown): boolean =>
-  isPlainObject(perk) && validPerk(perk);
+const validSeasonalPerkPatch = (perk: unknown): boolean => isPlainObject(perk) && validPerk(perk);
+const LIVE_SEASON_ID = /^[0-9a-f]{24}$/;
+export const isLiveSeasonId = (value: unknown): value is string =>
+  typeof value === 'string' && LIVE_SEASON_ID.test(value);
+export const isLiveSeasonalPerkId = (value: unknown): value is string =>
+  nonEmptyString(value) && !(value as string).trim().startsWith('preview:');
+const matchingSeasonalPerkId = (id: string, patch: Record<string, unknown>): boolean =>
+  patch.id === undefined || patch.id === id;
+export const validSeasonalPerkEntry = ([id, patch]: [string, unknown]): boolean =>
+  isLiveSeasonalPerkId(id) &&
+  validSeasonalPerkPatch(patch) &&
+  matchingSeasonalPerkId(id, patch as Record<string, unknown>);
+const validSeasonPerkMap = (patches: unknown): patches is OverlayRecords =>
+  isPlainObject(patches) && Object.entries(patches).every(validSeasonalPerkEntry);
+/** Root-only season-bound perk effect patches keyed by live 24-hex BSG season ID. */
+export const validSeasonalPerksBySeason = (
+  value: unknown
+): value is Record<string, OverlayRecords> =>
+  isPlainObject(value) &&
+  Object.entries(value).every(
+    ([seasonId, patches]) => isLiveSeasonId(seasonId) && validSeasonPerkMap(patches)
+  );
 const validTaskReference = (value: unknown): boolean =>
   isPlainObject(value) && typeof value.id === 'string';
 const validCraftUnlock = (unlock: unknown): boolean =>
@@ -235,17 +255,22 @@ const scopedUnknownSections = (
       ? [`${prefix}.${scope}`]
       : unknownSectionNames(sections, `${prefix}.${scope}.`, allowed)
   );
-// A valid registry is consumed by `overlayCounters.ts`; a malformed one is applied nowhere and
+const VALIDATED_ROOT_SECTIONS: ReadonlyArray<[keyof OverlayData, (value: unknown) => boolean]> = [
+  ['progressionCounters', validProgressionCounters],
+  ['traderTaskGroups', validTraderTaskGroups],
+  ['taskIdAliases', isSupportedTaskIdAliases],
+  ['extractRequirements', isExtractRequirementsSection],
+  ['extractCues', isExtractCuesSection],
+  ['seasonalPerksBySeason', validSeasonalPerksBySeason],
+];
+// A valid registry is consumed by its owning helper; a malformed one is applied nowhere and
 // stays unconsumed so precompute refuses to certify it. Extract rules and cues follow the same
 // rule: `extract-requirements.get.ts` serves them only when they are valid.
 export const unknownOverlaySections = (overlay: OverlayData): string[] => {
-  const rootNames = new Set([...sectionNames, '$meta', 'modes', 'locales']);
-  if (validProgressionCounters(overlay.progressionCounters)) rootNames.add('progressionCounters');
-  if (validTraderTaskGroups(overlay.traderTaskGroups)) rootNames.add('traderTaskGroups');
-  if (isSupportedTaskIdAliases(overlay.taskIdAliases)) rootNames.add('taskIdAliases');
-  if (isExtractRequirementsSection(overlay.extractRequirements))
-    rootNames.add('extractRequirements');
-  if (isExtractCuesSection(overlay.extractCues)) rootNames.add('extractCues');
+  const validRoots = VALIDATED_ROOT_SECTIONS.filter(([key, valid]) => valid(overlay[key])).map(
+    ([key]) => key
+  );
+  const rootNames = new Set([...sectionNames, '$meta', 'modes', 'locales', ...validRoots]);
   const localeNames = new Set(['tasks', 'items', 'traders', 'maps', 'prestige', 'storyChapters']);
   return [
     ...unknownSectionNames(overlay, '', rootNames),

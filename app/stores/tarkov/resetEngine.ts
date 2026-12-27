@@ -1,4 +1,4 @@
-import { defaultState, type UserProgressData, type UserState } from '@/stores/progressState';
+import { defaultState, type UserState } from '@/stores/progressState';
 import { clearActiveProgressStorage, resetGuestProgress } from '@/stores/tarkov/localStorage';
 import { getNextProgressEpoch, hasRetainableModeProgress } from '@/stores/tarkov/progressMerge';
 import { syncProgressState } from '@/stores/tarkov/progressPersistence';
@@ -15,6 +15,7 @@ import { delay } from '@/utils/async';
 import { GAME_MODE_VALUES, TRACKING_GAME_MODES, type GameMode } from '@/utils/constants';
 import { logger } from '@/utils/logger';
 import { getCurrentSupabaseUserId } from '@/utils/userScopedStorage';
+import type { UserProgressData } from '@/types/progress';
 export { resolveInitialSyncState } from '@/stores/tarkov/initialSyncState';
 const RESET_SETTLE_DELAY_MS = 100;
 export type ResetMode = GameMode | 'all';

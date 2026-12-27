@@ -5,8 +5,8 @@ import {
   isTaskFailed,
   type RawTaskCompletion,
 } from '@/utils/taskStatus';
-import type { UserProgressData, UserState } from '@/stores/progressState';
-import type { TaskObjectiveProgress } from '@/types/progress';
+import type { UserState } from '@/stores/progressState';
+import type { TaskObjectiveProgress, UserProgressData } from '@/types/progress';
 import type { HideoutStation, Task, TaskRequirement } from '@/types/tarkov';
 import type { PMCFaction } from '@/utils/constants';
 type QuestSelection = 'active' | 'completed';

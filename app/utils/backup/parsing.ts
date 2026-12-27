@@ -1,4 +1,4 @@
-import { migrateToGameModeStructure, type UserProgressData } from '@/stores/progressState';
+import { migrateToGameModeStructure } from '@/stores/progressState';
 import {
   ACTIVE_SEASON_NUMBER,
   GAME_MODES,
@@ -7,11 +7,13 @@ import {
   type GameMode,
 } from '@/utils/constants';
 import { sanitizeOwnedProgressData, sanitizeOwnedUserState } from '@/utils/progressSanitizers';
+import { resolveSeasonStamp } from '@/utils/season';
 import { parseUserScopedStorage, isOwnedProgressRecovery } from '@/utils/storage/envelope';
 import {
   taskAvailabilityCandidatesBeforeAliases,
   type ConfirmationMap,
 } from '@/utils/taskAvailabilityConfirmation';
+import type { UserProgressData } from '@/types/progress';
 export const BACKUP_FORMAT = 'tarkovtracker-backup' as const;
 export const MAX_BACKUP_SIZE = 5 * 1024 * 1024;
 // Current, original, captured recovery and one pending copy: 20 Mi characters
@@ -291,6 +293,8 @@ function normalizeOlderTabSource(source: Record<string, unknown>): Record<string
   );
   return { ...migrated, ...metadata };
 }
+/** Never an active season, so progress of unknown origin stays out of the reviewed backup. */
+const UNKNOWN_SEASON_NUMBER = Number.MAX_SAFE_INTEGER;
 function buildOlderTabBackup(raw: string): TarkovTrackerExport {
   const source: unknown = parseOlderTabRaw(raw);
   if (!isBackupObject(source)) throw new Error('Invalid older edit');
@@ -300,7 +304,7 @@ function buildOlderTabBackup(raw: string): TarkovTrackerExport {
     _version: 2,
     exportedAt: Date.now(),
     appVersion: 'older-tab',
-    seasonNumber: source.seasonalSeasonNumber ?? ACTIVE_SEASON_NUMBER,
+    seasonNumber: resolveSeasonStamp(source.seasonalSeasonNumber) ?? UNKNOWN_SEASON_NUMBER,
   };
   const checked = validateBackup(candidate);
   if (!checked.ok) throw new Error(checked.error);
@@ -408,8 +412,10 @@ export type SupersededArchiveCopy = {
 export function isSupersededArchive(json: unknown): json is Record<string, unknown> {
   return isBackupObject(json) && json._format === SUPERSEDED_ARCHIVE_FORMAT;
 }
+/** A null season marks a Seasonal copy whose original season is unknown. */
 const hasValidCopySeason = (mode: GameMode, seasonNumber: unknown): boolean =>
-  mode === GAME_MODES.SEASONAL ? isValidBackupSeasonNumber(seasonNumber) : seasonNumber === null;
+  seasonNumber === null ||
+  (mode === GAME_MODES.SEASONAL && isValidBackupSeasonNumber(seasonNumber));
 // The largest time value a Date can represent; later values cannot be shown as a capture date.
 const MAX_DATE_MS = 8_640_000_000_000_000;
 const isValidCopyTime = (value: unknown): value is number =>
@@ -433,7 +439,7 @@ function parseSupersededArchiveCopy(raw: unknown): SupersededArchiveCopy | null 
   return {
     id: copyIdOf(raw.id),
     mode: raw.mode,
-    seasonNumber: raw.mode === GAME_MODES.SEASONAL ? (raw.seasonNumber as number) : null,
+    seasonNumber: raw.mode === GAME_MODES.SEASONAL ? (raw.seasonNumber as number | null) : null,
     supersededAt: raw.supersededAt,
     progress: {
       ...progress.data,

@@ -1,14 +1,18 @@
 // @vitest-environment happy-dom
 import { mockNuxtImport } from '@nuxt/test-utils/runtime';
-import { mount } from '@vue/test-utils';
+import { mount, shallowMount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { describe, expect, it, vi } from 'vitest';
-import { nextTick } from 'vue';
+import { nextTick, reactive } from 'vue';
+import DefaultLayout from '@/layouts/default.vue';
 import NavDrawer from '@/shell/NavDrawer.vue';
 import WinterForest from '@/shell/WinterForest.vue';
 import WinterHat from '@/shell/WinterHat.vue';
 import WinterSnow from '@/shell/WinterSnow.vue';
 import { useAppStore } from '@/stores/useApp';
+const route = reactive({ path: '/tasks' });
+mockNuxtImport('useRoute', () => () => route);
+mockNuxtImport('useHead', () => () => undefined);
 mockNuxtImport('useSharedBreakpoints', () => () => ({ belowMd: ref(false) }));
 vi.mock('@/stores/useTarkov', () => ({
   useTarkovStore: () => ({ getCurrentGameMode: () => 'pvp' }),
@@ -59,5 +63,34 @@ describe('winter decorations', () => {
     expect(snow.classes()).toContain('pointer-events-none');
     expect(snow.classes()).toContain('motion-reduce:hidden');
     expect(snow.element.children.length).toBeGreaterThan(0);
+  });
+  it('drops snowfall on the map view without changing the winter preference', async () => {
+    setActivePinia(createPinia());
+    const app = useAppStore();
+    app.winterEnabled = true;
+    route.path = '/tasks';
+    const layout = shallowMount(DefaultLayout, {
+      global: { stubs: { ClientOnly: { template: '<slot />' } } },
+    });
+    const hasSnow = () => layout.findComponent(WinterSnow).exists();
+    expect(hasSnow()).toBe(true);
+    route.path = '/tasks/maps';
+    await nextTick();
+    expect(hasSnow()).toBe(false);
+    expect(app.winterEnabled).toBe(true);
+    route.path = '/tasks/graph';
+    await nextTick();
+    expect(hasSnow()).toBe(true);
+    app.winterEnabled = false;
+    await nextTick();
+    expect(hasSnow()).toBe(false);
+    layout.unmount();
+  });
+  it('fades flakes individually instead of masking the animated layer', () => {
+    const snow = mount(WinterSnow, { global: { stubs: { UIcon: true } } });
+    expect(snow.classes().filter((name) => name.startsWith('mask-'))).toEqual([]);
+    for (const flake of snow.element.children) {
+      expect((flake as HTMLElement).style.getPropertyValue('--flake-opacity')).not.toBe('');
+    }
   });
 });

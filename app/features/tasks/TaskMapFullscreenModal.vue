@@ -22,6 +22,7 @@
           {{ t('page.tasks.map.fullscreen_label') }}
         </span>
         <TaskMapRaidClock
+          data-testid="map-fullscreen-raid-clock"
           class="bg-surface-950/60 border-line-subtle hidden items-center gap-1.5 rounded-full border px-2.5 py-1 md:inline-flex"
           separator-class="h-3 w-px bg-white/10"
           :entries="view.clockEntries"

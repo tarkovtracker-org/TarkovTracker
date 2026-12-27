@@ -25,6 +25,16 @@ export type ZoneOutlineStyle = { opacity: number; fillOpacity: number; weight: n
 export function zoneOutlineStyle(
   screenSize: number,
   hovered: boolean,
+  fillOpacity: number,
+  offFloor = false
+): ZoneOutlineStyle {
+  const style = baseZoneStyle(screenSize, hovered, fillOpacity);
+  if (!offFloor) return style;
+  return { ...style, opacity: style.opacity * 0.4, fillOpacity: style.fillOpacity * 0.25 };
+}
+function baseZoneStyle(
+  screenSize: number,
+  hovered: boolean,
   fillOpacity: number
 ): ZoneOutlineStyle {
   if (hovered) {

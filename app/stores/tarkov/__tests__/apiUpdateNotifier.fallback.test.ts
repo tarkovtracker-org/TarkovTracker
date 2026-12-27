@@ -8,8 +8,8 @@ import {
 } from '@/stores/tarkov/apiUpdateNotifier';
 import { logger } from '@/utils/logger';
 import type { useToastI18n } from '@/composables/useToastI18n';
-import type { UserProgressData } from '@/stores/progressState';
 import type { useMetadataStore } from '@/stores/useMetadata';
+import type { UserProgressData } from '@/types/progress';
 const { nuxtApp } = vi.hoisted(() => ({
   nuxtApp: { resolve: (): unknown => ({ $i18n: undefined }) },
 }));

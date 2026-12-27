@@ -6,7 +6,8 @@ import {
   recordMetadataEcho,
 } from '@/stores/tarkov/metadataEchoes';
 import { GAME_MODE_VALUES, type GameMode } from '@/utils/constants';
-import type { UserProgressData, UserState } from '@/stores/progressState';
+import type { UserState } from '@/stores/progressState';
+import type { UserProgressData } from '@/types/progress';
 export type ModeProgressMap = Partial<Record<GameMode, UserProgressData>>;
 export type ProgressSyncSnapshot = Partial<
   Pick<UserState, GameMode | 'currentGameMode' | 'gameEdition' | 'tarkovUid'>

@@ -1,4 +1,5 @@
-import { ACTIVE_SEASON, GAME_MODES, type GameMode } from '@/utils/constants';
+import { GAME_MODES, type GameMode } from '@/utils/constants';
+import { isActiveSeasonTime } from '@/utils/season';
 import type { EftLogImportBudget } from '@/utils/eft-logs/sources';
 const CHAT_MESSAGE_MARKER = 'Got notification | ChatMessageReceived';
 const BACKEND_URL_PATTERN =
@@ -181,11 +182,7 @@ export function eftLogTimestampMillis(timestamp: string | null): number | null {
 /** Checks the original event time against the active season, including its start but excluding its end. */
 export function isCurrentSeasonLogEvent(event: EftQuestEvent): boolean {
   const time = event.occurredAt ?? eftLogTimestampMillis(event.timestamp);
-  return (
-    time !== null &&
-    time >= Date.parse(ACTIVE_SEASON.startsOn) &&
-    time < Date.parse(ACTIVE_SEASON.endsAt)
-  );
+  return time !== null && isActiveSeasonTime(time);
 }
 /** Rejects arrays and null when validating notification payload objects. */
 function isPlainObject(value: unknown): value is Record<string, unknown> {

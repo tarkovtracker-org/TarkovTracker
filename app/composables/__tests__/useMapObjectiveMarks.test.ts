@@ -405,7 +405,7 @@ describe('useMapObjectiveMarks', () => {
     it('draws a locked task objective as a self marker the player does not yet need', async () => {
       const result = await run(true);
       expect(result.mapObjectiveMarks.value).toEqual([
-        expect.objectContaining({ id: 'obj-l', users: ['self'] }),
+        expect.objectContaining({ id: 'obj-l', users: ['self'], selfNeedsObjective: false }),
       ]);
       expect(result.mapObjectiveVisibility.value.get('obj-l')).toEqual({
         category: 'self',
@@ -429,7 +429,11 @@ describe('useMapObjectiveMarks', () => {
         tasks: computed(() => lockedTasks),
       });
       expect(result.mapObjectiveMarks.value).toEqual([
-        expect.objectContaining({ id: 'obj-l', users: ['teammate-a'] }),
+        expect.objectContaining({
+          id: 'obj-l',
+          users: ['teammate-a'],
+          selfNeedsObjective: false,
+        }),
       ]);
     });
     it.each([
@@ -476,6 +480,7 @@ describe('useMapObjectiveMarks', () => {
     const pinnedMark = mapObjectiveMarks.value.find((mark) => mark.id === 'obj-pinned');
     const unpinnedMark = mapObjectiveMarks.value.find((mark) => mark.id === 'obj-unpinned');
     expect(pinnedMark?.pinned).toBe(true);
+    expect(unpinnedMark?.selfNeedsObjective).toBe(true);
     expect(unpinnedMark?.pinned).toBe(false);
     expect(mapObjectiveVisibility.value.get('obj-pinned')).toEqual({
       category: 'pinned',

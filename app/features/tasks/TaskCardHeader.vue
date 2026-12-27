@@ -23,7 +23,7 @@
           sizes="20px"
           class="h-5 w-5 shrink-0 object-contain invert"
         />
-        <span class="min-w-0 text-sm font-semibold sm:truncate sm:text-base">
+        <span class="min-w-0 text-sm font-semibold sm:text-base">
           {{ task?.name }}
         </span>
         <UIcon

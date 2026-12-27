@@ -1,5 +1,5 @@
 import { getCompletionFlags, isTaskActive } from '@/utils/taskStatus';
-import type { UserProgressData } from '@/stores/progressState';
+import type { UserProgressData } from '@/types/progress';
 type TaskCompletion = UserProgressData['taskCompletions'][string];
 type ObjectiveProgress = UserProgressData['taskObjectives'][string];
 const taskEntriesConflict = (

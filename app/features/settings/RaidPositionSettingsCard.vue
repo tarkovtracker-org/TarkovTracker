@@ -3,13 +3,13 @@
     v-if="session?.supported.value"
     icon="mdi-crosshairs-gps"
     :fill-height="false"
-    :title="$t('maps.raid_position.title')"
+    :title="$t('maps.raid_position.screenshot_title')"
     title-classes="text-lg font-semibold"
   >
     <template #content>
       <div class="space-y-3 px-4 py-4" data-testid="raid-position-settings">
         <p class="text-surface-500 text-sm">
-          {{ $t('settings.raid_position.description') }}
+          {{ $t('settings.raid_position.screenshot_description') }}
         </p>
         <AppBarRaidPositionSection :session="session" embedded />
         <div class="border-surface-800 border-t" />

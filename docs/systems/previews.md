@@ -20,7 +20,9 @@ already-passed current CI; they do not request another build. Drafts pause and `
 revokes automatic readiness until a fresh maintainer `/preview`. Forks retain their command
 or protected environment approval gates. Dependabot, Crowdin and release staging retain
 their dedicated owners; non-deployable paths still skip deployment. The state
-workflow handles CI completion and metadata events; ordinary pushes wait for CI. Before CI
+workflow records the GitHub test merge when same-repository PR CI is requested and again
+at completion, including for drafts. The request event only records the ref. Preview decisions
+still wait for CI completion or metadata events. Before CI
 finishes the status may be absent, or pending if a metadata event has already run. Main-push
 CI completions do not start a state job. The deployment workflow remains dispatch-only.
 Queued, running, and approval-waiting requests from the trusted `main` preview workflow are
@@ -167,8 +169,13 @@ still needs current revision evidence.
   commit comparison. The controller pins this merge and tree through upload and final publication.
   A later merge on main alone does not require a branch sync. Missing ancestry proof, a changed
   head, superseded attempt, retarget, or changed tree cannot authorize upload. If GitHub has
-  already replaced the test merge before planning, the artifact still needs equivalent parents
-  and tree. Queue validation always uses live main and only reuses an identical tree.
+  already replaced the test merge before planning, equivalent parents and tree still qualify.
+  For a changed first parent, readiness also accepts the original merge only with a retained
+  `preview-merge-<run>-<attempt>-<pr>-<sha>` record from a successful Preview State
+  `workflow_run` on main in this repository. The run-owned artifact name records the observed
+  ref for seven days. Its contents are never executed or downloaded. The original merge still
+  needs matching parents, tree and main ancestry. Missing records (including pre-rollout builds)
+  require fresh CI when the base changed. Queue validation always uses live main and only reuses an identical tree.
 - Commands, forks and independent dispatches associated with a PR retain live-main validation.
   Standalone branch previews bind to their own revision. If main moves after
   a live-main PR upload, the controller reports failure while it owns the latest status. A temporarily

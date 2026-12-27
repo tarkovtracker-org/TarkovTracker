@@ -12,7 +12,7 @@
       >
         <div
           :id="`${props.listboxId}-${group.id}`"
-          class="text-surface-450 px-2 py-1 text-[10px] font-semibold tracking-wider uppercase"
+          class="text-surface-400 px-2 py-1 text-xs font-semibold tracking-wider uppercase"
         >
           {{ group.label }}
         </div>
@@ -40,14 +40,14 @@
           </span>
           <span
             v-if="option.suffix"
-            class="text-surface-450 max-w-1/4 shrink-0 self-start truncate text-[10px]"
+            class="text-surface-400 max-w-1/4 shrink-0 self-start truncate text-xs"
           >
             {{ option.suffix }}
           </span>
         </div>
       </div>
     </div>
-    <p v-if="props.emptyMessage" class="text-surface-450 px-3 py-6 text-center text-xs">
+    <p v-if="props.emptyMessage" class="text-surface-400 px-3 py-6 text-center text-xs">
       {{ props.emptyMessage }}
     </p>
   </div>

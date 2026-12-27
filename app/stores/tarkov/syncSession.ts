@@ -29,7 +29,8 @@ import { GAME_MODES, GAME_MODE_VALUES, type GameMode } from '@/utils/constants';
 import { logger } from '@/utils/logger';
 import { sanitizeOwnedUserState } from '@/utils/progressSanitizers';
 import type { LocalIgnoredReason } from '@/composables/useToastI18n';
-import type { UserProgressData, UserState } from '@/stores/progressState';
+import type { UserState } from '@/stores/progressState';
+import type { UserProgressData } from '@/types/progress';
 const SYNC_DEBOUNCE_MS = 5000;
 type UserProgressSyncPayload = {
   current_game_mode: GameMode;

@@ -68,9 +68,11 @@
   <TraderTaskSections
     :tasks="mapSpecificTasks"
     :grouped="groupTraderTasks"
+    :sections="traderSections"
     :section-gap-class="TASK_SECTION_GAP_CLASS"
     card-gap-class="pb-2"
     @on-task-action="emitTaskAction"
+    @toggle-section="$emit('toggle-trader-section', $event)"
   />
   <TaskListGroup
     v-if="globalTasks.length > 0"
@@ -99,6 +101,10 @@
   import TaskListGroup from '@/features/tasks/TaskListGroup.vue';
   import TraderTaskSections from '@/features/tasks/TraderTaskSections.vue';
   import type { TaskActionPayload } from '@/composables/useTaskActions';
+  import type {
+    RenderedTraderTaskSectionGroup,
+    TraderLoyaltySection,
+  } from '@/features/tasks/traderTaskGroups';
   import type { Task } from '@/types/tarkov';
   const props = defineProps<{
     /** Quests the user hid from task lists, in their own collapsed section. */
@@ -113,6 +119,8 @@
     /** Global quests, grouped after the map quests on the Maps view. */
     globalTasks: Task[];
     groupTraderTasks: boolean;
+    /** Pre-sliced grouped trader sections with totals and collapse state. */
+    traderSections?: RenderedTraderTaskSectionGroup[];
     /** Global quests get the global accent in the focused and pinned sections. */
     groupGlobalTasks: boolean;
     isGlobalTask: (task: Task) => boolean;
@@ -128,6 +136,7 @@
     'show-hidden': [];
     'clear-focus': [];
     'toggle-visibility-notice': [];
+    'toggle-trader-section': [section: TraderLoyaltySection];
   }>();
   const { t } = useI18n({ useScope: 'global' });
   const TASK_SECTION_GAP_CLASS = 'mb-4';

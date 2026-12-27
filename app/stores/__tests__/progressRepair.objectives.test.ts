@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { repairCompletedProgress, repairFailedProgress } from '@/stores/tarkov/progressRepair';
-import type { UserProgressData } from '@/stores/progressState';
+import type { UserProgressData } from '@/types/progress';
 import type { Task, TaskObjective } from '@/types/tarkov';
 const NOW = 1_700_000_000_000;
 const progress = (overrides: Record<string, unknown>): UserProgressData =>

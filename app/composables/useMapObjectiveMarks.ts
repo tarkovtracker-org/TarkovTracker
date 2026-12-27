@@ -31,6 +31,7 @@ export type MapObjectiveMark = {
   possibleLocations?: MapObjectiveLocation[];
   users?: string[];
   pinned?: boolean;
+  selfNeedsObjective?: boolean;
 };
 export type MapObjectiveCategory = 'self' | 'pinned' | 'team';
 export type MapObjectiveVisibility = {
@@ -369,7 +370,15 @@ export function useMapObjectiveMarks({
             selfNeedsObjective: selfState.selfNeedsObjective,
           },
           mark: hasLocation
-            ? { id: obj.id, type: obj.type, zones, possibleLocations, users, pinned }
+            ? {
+                id: obj.id,
+                type: obj.type,
+                zones,
+                possibleLocations,
+                users,
+                pinned,
+                selfNeedsObjective: selfState.selfNeedsObjective,
+              }
             : null,
         });
       });

@@ -29,7 +29,8 @@ import {
   type TaskAvailabilityTeamData,
 } from '@/utils/tasks/availability';
 import { getCompletionFlags, getTaskStatusFromFlags, isTaskActive } from '@/utils/taskStatus';
-import type { UserProgressData, UserState } from '@/stores/progressState';
+import type { UserState } from '@/stores/progressState';
+import type { UserProgressData } from '@/types/progress';
 import type { GameEdition, HideoutStation, Task } from '@/types/tarkov';
 import type { Store } from 'pinia';
 function getGameModeData(store: Store<string, UserState> | undefined): UserProgressData {

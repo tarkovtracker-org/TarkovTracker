@@ -29,6 +29,8 @@ overrides:
   esbuild: '^0.28.1'
   'fast-uri@3': '^3.1.8'
   fast-xml-parser: '5.12.1'
+  # SNYK-JS-FFLATE-23401432: 0.8.4 fixes unzip hangs and bounds DEFLATE expansion (app EFT log import).
+  'fflate@<0.8.4': '0.8.4'
   follow-redirects: '1.16.2'
   glob: '14.0.6'
   handlebars: '^4.7.10'
@@ -46,6 +48,8 @@ overrides:
   npm: '^11.18.0'
   # Source-verified backport for GHSA-fc5q-39xc-vjpf. Covers both transitive major lines.
   picomatch: 'npm:@ryotsu/picomatch@4.0.7-a'
+  # GHSA-67xj-gfww-g738 (quadratic selector parsing): patched floor for eslint-plugin-vue's parser.
+  'postcss-selector-parser@>=7.0.0 <7.1.8': '7.1.8'
   object-assign: 'npm:@socketregistry/object-assign@^1'
   path-parse: 'npm:@socketregistry/path-parse@^1'
   safe-buffer: 'npm:@socketregistry/safe-buffer@^1'
@@ -58,9 +62,10 @@ overrides:
   shell-quote: '1.11.0'
   tar: '8.0.2'
   terser: '5.51.3'
-  'undici@6': '^6.29.1'
-  'undici@7': '^7.30.1'
-  'undici@8': '^8.12.2'
+  # Floors for the undici advisories published 2026-11-05 and 2026-12-04 (e.g. GHSA-5p8q-mfqp-v63m).
+  'undici@6': '^6.29.2'
+  'undici@7': '^7.30.4'
+  'undici@8': '^8.14.1'
   vite: '8.4.0'
   vue-i18n: 'catalog:'
   ws: '8.23.0'

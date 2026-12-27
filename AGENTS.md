@@ -45,6 +45,8 @@ output). For `test:workflow`, set `NODE_OPTIONS=--test-reporter=dot`; failures s
   in `tarkovtracker-org/TarkovTracker-API`.
 - Formatting is enforced by the hook and CI `format:check`; do not run the broad format command
   unless the hook was bypassed.
+- Fix warnings you detect in dev, build, lint or test output at the root cause; do not silence them.
+  Report, with evidence, any that are out of scope or come from a dependency.
 - Fix Fallow findings instead of suppressing them; keep new functions at cyclomatic 4 or less
   ([suppression rules](docs/workflow-automation.md#resolving-findings-instead-of-suppressing-them)).
 - Mock Supabase and network calls in unit tests. The [signed-in browser suite](docs/systems/progress-sync.md#signed-in-browser-validation) uses disposable local Supabase.
@@ -60,6 +62,10 @@ output). For `test:workflow`, set `NODE_OPTIONS=--test-reporter=dot`; failures s
 - Game data comes only from `json.tarkov.dev` via `/api/tarkov/*`; never add the `api.tarkov.dev`
   GraphQL API. Keep upstream `type` discriminators; no synthetic `__typename`; no new runtime use
   of the removed task `alternatives` field.
+- The game-data source exception covers only static map landmark labels and their rendering
+  metadata. Import them manually from a commit-pinned, MIT-licensed copy of `the-hideout/tarkov-dev`'s
+  `src/data/maps.json` using `pnpm run maps:import-landmarks`. Preserve the MIT notice and
+  attribution. Bundle the snapshot with the app and never fetch landmarks at runtime.
 - Modes are `pvp`, `pve`, `seasonal` (upstream `pvp-season`). Keep `ACTIVE_SEASON` synchronized
   with the database functions and preserve Seasonal history.
 - Secrets stay in runtime env or platform secret stores under canonical names; never commit

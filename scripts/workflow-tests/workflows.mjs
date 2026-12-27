@@ -17,60 +17,30 @@ const uiTestFiles = [
   'app/components/GameModeBadge.spec.ts',
 ];
 const uiFiles = ['app/components/GameModeBadge.vue', 'app/features/team/TeamCard.vue'];
-async function lighthouseScope(filenames, labels = []) {
-  const step = workflowStep(
-    jobBlock(read(prChecks), 'lighthouse-scope'),
-    'Detect Lighthouse scope'
-  );
-  const body = step.split('          script: |\n')[1];
-  assert.ok(body?.trim(), 'missing Lighthouse gate script');
-  const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
-  const execute = new AsyncFunction('context', 'github', 'core', 'console', body);
-  const context = {
-    issue: { number: 1 },
-    repo: { owner: 'test', repo: 'test' },
-    payload: { pull_request: { labels: labels.map((name) => ({ name })) } },
-  };
-  const listFiles = () => assert.fail('listFiles must be paginated');
-  const github = {
-    rest: { pulls: { listFiles } },
-    paginate: async (method) => {
-      assert.equal(method, listFiles);
-      return filenames.map((file) => (typeof file === 'string' ? { filename: file } : file));
-    },
-  };
-  const outputs = [];
-  await execute(context, github, { setOutput: (...args) => outputs.push(args) }, { log() {} });
-  assert.equal(outputs.length, 1);
-  assert.equal(outputs[0][0], 'run_lighthouse');
-  return outputs[0][1];
-}
-test('Lighthouse skips test-only component and feature changes', async () => {
-  for (const file of uiTestFiles) assert.equal(await lighthouseScope([file]), 'false', file);
-  assert.equal(await lighthouseScope(uiTestFiles), 'false');
+test('Lighthouse audits main weekly or on dispatch and never runs on pull requests', () => {
+  const workflow = read('.github/workflows/lighthouse.yml');
+  const triggers = workflow.slice(workflow.indexOf('\non:\n'), workflow.indexOf('\nconcurrency:'));
+  assert.match(triggers, /^ {2}workflow_dispatch:$/m);
+  assert.match(triggers, /^ {4}- cron: '\d+ \d+ \* \* [0-6]'/m);
+  assert.doesNotMatch(triggers, /pull_request|push|merge_group/);
+  assert.match(jobBlock(workflow, 'lighthouse'), /configPath: \.github\/lighthouserc\.json/);
+  assert.doesNotMatch(read(prChecks), /lighthouse/i);
 });
-test('a stale UI label cannot opt a test-only PR into Lighthouse', async () => {
-  assert.equal(await lighthouseScope(uiTestFiles, ['ui']), 'false');
-  assert.equal(await lighthouseScope(uiTestFiles, ['ui', 'performance']), 'true');
-  assert.equal(await lighthouseScope(['app/pages/settings.test.ts'], ['ui']), 'false');
-  assert.equal(await lighthouseScope(['app/pages/settings.vue'], ['ui']), 'true');
-  assert.equal(
-    await lighthouseScope([
-      { filename: 'app/components/Badge.test.ts', previous_filename: 'app/components/Badge.vue' },
-    ]),
-    'true'
-  );
+test('coverage thresholds run on main pushes and dispatches, not on pull requests or the queue', () => {
+  const coverage = jobBlock(read('.github/workflows/ci.yml'), 'coverage');
+  const condition = coverage.match(/^ {4}if: (.*)$/m)?.[1];
+  const runs = (event, full = 'true') =>
+    new Function('needs', 'github', `return ${condition}`)(
+      { changes: { outputs: { full } } },
+      { event_name: event }
+    );
+  assert.equal(runs('push'), true);
+  assert.equal(runs('workflow_dispatch'), true);
+  assert.equal(runs('pull_request'), false);
+  assert.equal(runs('merge_group'), false);
+  assert.equal(runs('push', 'false'), false);
 });
-test('Lighthouse keeps mixed UI changes, config changes, and label overrides in scope', async () => {
-  for (const file of [...uiFiles, '.github/lighthouserc.json', prChecks]) {
-    assert.equal(await lighthouseScope([...uiTestFiles, file]), 'true', file);
-  }
-  assert.equal(await lighthouseScope(uiTestFiles, ['performance']), 'true');
-  const job = jobBlock(read(prChecks), 'lighthouse');
-  assert.match(job, /github\.event\.pull_request\.head\.repo\.full_name == github\.repository &&/);
-  assert.match(job, /needs\.lighthouse-scope\.outputs\.run_lighthouse == 'true'/);
-});
-test('automatic ui labeling follows the Lighthouse UI path exclusions', () => {
+test('automatic ui labeling ignores test-only component and feature changes', () => {
   const config = read('.github/labeler.yml').match(/^ui:\n([\s\S]*?)(?=^\S)/m)?.[1];
   assert.ok(config?.includes('all-globs-to-any-file:'), 'require a UI match on a single file');
   const globs = [...config.matchAll(/^ {10}- '(.+)'$/gm)].map(([, glob]) => glob);
@@ -374,8 +344,10 @@ test('CI job-level full gates match the classifier manifest', () => {
   const reduced = classifyPaths(['README.md']).jobs;
   const alphabetical = (left, right) => left.localeCompare(right);
   // `validate` is gated on full OR preview so translation-only pull requests still build.
+  // `coverage` and `supabase-db` add their own conditions, which have their own assertions.
+  const separate = ['validate', 'supabase-db', 'coverage'];
   const expected = fullJobs
-    .filter((job) => !reduced.includes(job) && !['validate', 'supabase-db'].includes(job))
+    .filter((job) => !reduced.includes(job) && !separate.includes(job))
     .toSorted(alphabetical);
   assert.deepEqual(gated.toSorted(alphabetical), expected);
   const database = jobs.find((match) => match[1] === 'supabase-db')[2];
@@ -742,7 +714,7 @@ test('only independently confirmed main pushes may reuse the exact set of queue 
 test('workflow suppresses exactly the covered jobs and verifies the evidence again', () => {
   const yaml = read('.github/workflows/ci.yml');
   const gated = plan.jobs.filter((job) =>
-    jobBlock(yaml, job).includes("needs.changes.outputs.main_evidence == ''")
+    /^ {4}if: .*needs\.changes\.outputs\.main_evidence == ''$/m.test(jobBlock(yaml, job))
   );
   assert.deepEqual(gated.sort(), [...skipped].sort());
   assert.match(

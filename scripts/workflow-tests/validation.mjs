@@ -20,22 +20,8 @@ const resultCli = resolve('scripts/ci/check-ci-result.mjs');
 const reducedDocsJobs = ['lint-format', 'systems-drift', 'security'];
 const reducedPreviewJobs = ['lint-format', 'systems-drift', 'security', 'validate'];
 const frontendPath = 'app/features/tasks/TaskRow.vue';
-const frontendJobs = fullJobs.filter((job) => job !== 'supabase-db');
-test('only complete approved frontend PRs omit Supabase DB from the full job set', () => {
-  const plan = classifyPaths(
-    [
-      frontendPath,
-      'app/assets/css/main.css',
-      'app/components/Example.vue',
-      'app/layouts/default.vue',
-      'app/pages/tasks.vue',
-      'app/shell/AppBar.vue',
-    ],
-    { pullRequest: true }
-  );
-  assert.equal(plan.full, true);
-  assert.equal(plan.previewRequired, true);
-  assert.deepEqual(plan.jobs, frontendJobs);
+const databaseFreeJobs = fullJobs.filter((job) => job !== 'supabase-db');
+function assertDatabaseSkipIsStrict(plan) {
   const needs = passingNeeds(plan);
   assert.deepEqual(aggregateResults(plan, needs, 'pull_request', plan), []);
   for (const result of ['success', 'failure', 'cancelled', undefined]) {
@@ -44,24 +30,48 @@ test('only complete approved frontend PRs omit Supabase DB from the full job set
       ['supabase-db: expected skipped, received ' + String(result)]
     );
   }
-  for (const event of ['push', 'workflow_dispatch', 'merge_group']) {
-    assert.deepEqual(aggregateResults(plan, needs, event), ['Missing or invalid validation plan']);
-  }
-  for (const paths of [[], undefined, [frontendPath, 'supabase/migrations/example.sql']]) {
-    assert.deepEqual(aggregateResults({ ...plan, paths }, needs, 'pull_request'), [
-      'Missing or invalid validation plan',
-    ]);
+}
+function assertDatabaseSkipIsScoped(plan) {
+  const needs = passingNeeds(plan);
+  const invalid = ['Missing or invalid validation plan'];
+  for (const event of ['push', 'workflow_dispatch', 'merge_group'])
+    assert.deepEqual(aggregateResults(plan, needs, event), invalid);
+  for (const paths of [[], undefined, [...plan.paths, 'supabase/migrations/example.sql']])
+    assert.deepEqual(aggregateResults({ ...plan, paths }, needs, 'pull_request'), invalid);
+}
+test('PRs whose complete diff cannot affect the database omit Supabase DB', () => {
+  for (const paths of [
+    [frontendPath, 'app/assets/css/main.css'],
+    ['app/stores/tarkov.ts', 'app/server/api/tarkov/items.get.ts'],
+    ['app/locales/en.json'],
+    [frontendPath, 'README.md', 'supabase/AGENTS.md'],
+    ['tests/example.test.ts', 'vitest.config.ts'],
+    ['scripts/preview/controller.mjs', 'scripts/workflow-tests/preview.mjs'],
+    ['workers/pages-abuse/index.ts', 'public/robots.txt', 'nuxt.config.ts'],
+  ]) {
+    const plan = classifyPaths(paths, { pullRequest: true });
+    assert.equal(plan.full, true, paths.join());
+    assert.deepEqual(plan.jobs, databaseFreeJobs, paths.join());
+    assertDatabaseSkipIsStrict(plan);
+    assertDatabaseSkipIsScoped(plan);
   }
 });
-test('mixed, uncertain, and forced frontend PR plans still require Supabase DB', () => {
+test('database inputs, uncertain paths, and forced plans still require Supabase DB', () => {
   for (const paths of [
     [],
-    [frontendPath, 'README.md'],
     [frontendPath, 'supabase/migrations/example.sql'],
+    [frontendPath, 'supabase/config.toml'],
     [frontendPath, 'pnpm-lock.yaml'],
+    [frontendPath, 'package.json'],
+    [frontendPath, '.nvmrc'],
+    [frontendPath, '.github/workflows/ci.yml'],
+    [frontendPath, '.github/actions/setup-project/action.yml'],
+    [frontendPath, 'scripts/checks/check-supabase-db.sh'],
+    [frontendPath, 'scripts/checks/stripe-event-concurrency.mjs'],
+    [frontendPath, 'scripts/ci/validation-plan.mjs'],
+    [frontendPath, 'scripts/setup/ensure-pnpm.sh'],
     [frontendPath, 'unknown/path'],
-    [frontendPath, 'app/server/Hidden.vue'],
-    [frontendPath, 'app/pages/../server/Hidden.vue'],
+    [frontendPath, 'app/pages/../../supabase/config.toml'],
     [frontendPath, null],
     parseNameStatus('R100\0supabase/config.toml\0app/pages/new.vue\0'),
   ]) {
@@ -77,6 +87,28 @@ test('mixed, uncertain, and forced frontend PR plans still require Supabase DB',
     classifyPaths([frontendPath], { pullRequest: true, forceFull: true }).jobs,
     fullJobs
   );
+  // Reduced documentation plans never gain the full job set through the database rule.
+  assert.deepEqual(classifyPaths(['README.md'], { pullRequest: true }).jobs, reducedDocsJobs);
+});
+test('coverage may be skipped before main but never fail, and main still requires it', () => {
+  const plan = classifyPaths(['package.json']);
+  const needs = passingNeeds(plan);
+  const outcome = (result, event) =>
+    aggregateResults(plan, { ...needs, coverage: { result } }, event);
+  for (const event of ['pull_request', 'merge_group']) {
+    assert.deepEqual(outcome('success', event), []);
+    assert.deepEqual(outcome('skipped', event), []);
+    for (const result of ['failure', 'cancelled', undefined])
+      assert.deepEqual(outcome(result, event), [
+        'coverage: expected success, received ' + String(result),
+      ]);
+    // The allowance is for coverage alone.
+    assert.deepEqual(aggregateResults(plan, { ...needs, test: { result: 'skipped' } }, event), [
+      'test: expected success, received skipped',
+    ]);
+  }
+  for (const event of ['push', 'workflow_dispatch'])
+    assert.deepEqual(outcome('skipped', event), ['coverage: expected success, received skipped']);
 });
 test('CI efficiency matrix preserves selected jobs and a resolving aggregate', () => {
   const cases = [
@@ -583,7 +615,7 @@ test('frontend CI CLI scopes only ordinary PRs and reuses the queue only with tr
     );
     return plan;
   };
-  assert.deepEqual(prCli('--pull-request').jobs, frontendJobs);
+  assert.deepEqual(prCli('--pull-request').jobs, databaseFreeJobs);
   assert.deepEqual(prCli('--full').jobs, fullJobs);
   assert.deepEqual(prCli('--pull-request', '--base', 'missing').jobs, fullJobs);
   assert.deepEqual(prCli('--pull-request', '--bad-option').jobs, fullJobs);

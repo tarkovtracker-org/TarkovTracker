@@ -22,7 +22,8 @@ import {
   reportProgressPayload,
 } from '@/utils/progressPayloadDiagnostics';
 import { isRecord, sanitizeTarkovUid } from '@/utils/progressSanitizers';
-import type { UserProgressData, UserState } from '@/stores/progressState';
+import type { UserState } from '@/stores/progressState';
+import type { UserProgressData } from '@/types/progress';
 type SupabaseError = { code?: string; message: string };
 export type ProgressRpcClient = {
   rpc: (

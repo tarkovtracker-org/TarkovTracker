@@ -36,7 +36,7 @@ function assertTrustedBoundary(workflow) {
   assert.doesNotMatch(workflow, /ref: \$\{\{ github\.event\.workflow_run\.head/);
   assert.doesNotMatch(workflow, /repository: \$\{\{ github\.event\.pull_request\.head\.repo/);
   const deploy = jobBlock(workflow, 'deploy');
-  assert.match(deploy, /^      smoke_ref: \$\{\{ steps\.verify\.outputs\.smoke_ref \}\}$/m);
+  assert.match(deploy, /^ {6}smoke_ref: \$\{\{ steps\.verify\.outputs\.smoke_ref \}\}$/m);
   assert.match(deploy, /^ {6}name: \$\{\{ needs\.plan\.outputs\.environment \}\}$/m);
   assert.match(
     workflowStep(deploy, 'Install pinned deployment tooling'),
@@ -111,7 +111,17 @@ test('preview controller runs trusted code only and isolates credentials per job
   );
   assert.match(
     workflowEvent(stateWorkflow, 'workflow_run'),
-    /workflows: \[CI\]\n\s+types: \[completed\]/
+    /workflows: \[CI\]\n\s+types: \[requested, completed\]/
+  );
+  const state = jobBlock(stateWorkflow, 'state');
+  assert.match(workflowStep(state, 'Observe PR test merge'), /mergeRecordName\(github, context\)/);
+  assert.match(
+    workflowStep(state, 'Retain trusted merge record'),
+    /name: \$\{\{ steps\.merge\.outputs\.name \}\}/
+  );
+  assert.match(
+    workflowStep(state, 'Refresh Preview Result'),
+    /if: github\.event\.action != 'requested'/
   );
   assert.match(workflowEvent(stateWorkflow, 'schedule'), /cron: '17 \* \* \* \*'/);
   assert.match(stateWorkflow, /cancel-in-progress: false/);

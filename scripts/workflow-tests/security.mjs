@@ -73,11 +73,12 @@ test('every ordinary CI installer is gated by the pre-install dependency policy,
     'coverage',
     'validate',
     'supabase-db',
+    'systems-drift',
     'workers',
   ]) {
     assert.match(jobBlock(ci, job), /needs: (?:changes\s*$|\[changes,)/m);
   }
-  const lighthouse = jobBlock(read('.github/workflows/pr-checks.yml'), 'lighthouse');
+  const lighthouse = jobBlock(read('.github/workflows/lighthouse.yml'), 'lighthouse');
   assert.match(
     lighthouse,
     /uses: \.\/\.github\/actions\/setup-project\n\s+with:\n\s+check-dependency-security: 'true'/

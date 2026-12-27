@@ -142,18 +142,14 @@ describe('local mode freshness', () => {
     expect(parsed.state.seasonalSeasonNumber).toBe(ACTIVE_SEASON_NUMBER);
     expect(parsed.state.seasonal.level).toBe(defaultState.seasonal.level);
   });
-  it('defaults missing season metadata to the active season in snapshots and legacy data', () => {
+  it('treats missing season metadata as unknown in snapshots and legacy data', () => {
     const stateWithoutSeason = structuredClone(defaultState);
     delete stateWithoutSeason.seasonalSeasonNumber;
     const serializer = createProgressStorageSerializer(() => null);
     const wrapped = serializer.serialize(stateWithoutSeason, 'user-1', 10);
-    expect(parsePersistedProgressState(wrapped, 'user-1')?.seasonalSourceSeasonNumber).toBe(
-      ACTIVE_SEASON_NUMBER
-    );
+    expect(parsePersistedProgressState(wrapped, 'user-1')?.seasonalSourceSeasonNumber).toBeNull();
     const legacy = JSON.stringify(stateWithoutSeason);
-    expect(parsePersistedProgressState(legacy, null)?.seasonalSourceSeasonNumber).toBe(
-      ACTIVE_SEASON_NUMBER
-    );
+    expect(parsePersistedProgressState(legacy, null)?.seasonalSourceSeasonNumber).toBeNull();
   });
   it('does not write through the persistence adapter when window is unavailable', () => {
     vi.stubGlobal('window', undefined);

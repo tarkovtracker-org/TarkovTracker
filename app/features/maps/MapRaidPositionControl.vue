@@ -22,13 +22,17 @@
         />
       </span>
       <span class="hidden whitespace-nowrap @min-[44rem]:inline">
-        {{ t('maps.raid_position.title') }}
+        {{ t('maps.raid_position.screenshot_title') }}
       </span>
     </button>
     <template #content>
       <div class="w-72 max-w-[calc(100vw-2rem)] space-y-3 p-3">
-        <p class="text-surface-100 text-sm font-semibold">{{ t('maps.raid_position.title') }}</p>
-        <p class="text-surface-400 text-xs">{{ t('maps.raid_position.instructions') }}</p>
+        <p class="text-surface-100 text-sm font-semibold">
+          {{ t('maps.raid_position.screenshot_title') }}
+        </p>
+        <p class="text-surface-400 text-xs">
+          {{ t('maps.raid_position.screenshot_instructions') }}
+        </p>
         <p v-if="alertMessage" role="alert" class="text-error-400 text-xs">
           {{ alertMessage }}
         </p>
@@ -47,9 +51,13 @@
           >
             {{ captureStatusText }}
           </p>
-          <USwitch v-model="follow" size="sm" :label="t('maps.raid_position.follow')" />
+          <USwitch
+            v-model="follow"
+            size="sm"
+            :label="t('maps.raid_position.center_on_screenshots')"
+          />
           <UButton color="neutral" size="xs" variant="soft" @click="session?.disableWatching()">
-            {{ t('maps.raid_position.stop') }}
+            {{ t('maps.raid_position.stop_watching') }}
           </UButton>
           <RaidScreenshotCleanupStatus v-if="session" :session="session" />
         </template>
@@ -65,6 +73,7 @@
   } from '@/features/maps/composables/useLeafletMapControls';
   import MapRaidPositionConnect from '@/features/maps/MapRaidPositionConnect.vue';
   import RaidScreenshotCleanupStatus from '@/features/maps/RaidScreenshotCleanupStatus.vue';
+  import { raidStatusLabelKey } from '@/features/maps/utils/raidStatusLabelKey';
   import type { RaidPositionSession } from '@/features/maps/composables/useRaidPosition';
   const { session } = defineProps<{ session: RaidPositionSession | undefined }>();
   const { t, locale } = useI18n({ useScope: 'global' });
@@ -76,9 +85,9 @@
   };
   const statusDotClass = computed(() => STATUS_DOT_CLASSES[session?.watcherStatus.value ?? '']);
   const triggerLabel = computed(() => {
-    const title = t('maps.raid_position.title');
+    const title = t('maps.raid_position.screenshot_title');
     if (!session || !statusDotClass.value) return title;
-    return `${title}: ${t(`app_bar.log_sync.status.${session.watcherStatus.value}`)}`;
+    return `${title}: ${t(raidStatusLabelKey(session.watcherStatus.value))}`;
   });
   const position = computed(() => session?.position.value);
   const folderStorageError = computed(() => {

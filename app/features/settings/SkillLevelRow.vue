@@ -86,7 +86,7 @@
         @update:model-value="(value: string | number) => emit('update-level', value)"
       >
         <template #trailing>
-          <span class="text-surface-500 text-xs tabular-nums" aria-hidden="true">
+          <span class="text-surface-400 text-xs tabular-nums" aria-hidden="true">
             /{{ MAX_SKILL_LEVEL }}
           </span>
         </template>

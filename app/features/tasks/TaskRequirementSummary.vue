@@ -16,7 +16,7 @@
       <p
         v-if="startedInGame"
         data-testid="task-requirements-started-note"
-        class="text-info-300 light:text-info-800 flex items-start gap-1 px-3 pb-1 text-[11px]"
+        class="text-info-300 light:text-info-800 flex items-start gap-1 px-3 pb-1 text-xs"
       >
         <UIcon
           name="i-mdi-play-circle-outline"
@@ -37,7 +37,7 @@
       <p
         v-for="hint in hints"
         :key="hint"
-        class="light:text-warning-900 text-warning-400/80 flex items-start gap-1 px-3 pt-1 text-[11px]"
+        class="light:text-warning-900 text-warning-400/80 flex items-start gap-1 px-3 pt-1 text-xs"
       >
         <UIcon
           name="i-mdi-information-outline"

@@ -126,8 +126,12 @@ function assertWorkflowContracts(workflow) {
   );
   assert.match(scanners, /^ {8}if: needs.changes.outputs.tooling == 'true'$/m);
   assert.match(scanners, /^ {8}run: pnpm run test:blank-lines$/m);
-  const tooling = workflowStep(jobBlock(workflow, 'lint-format'), 'Test workflow tooling');
-  assert.match(tooling, /^ {8}if: needs.changes.outputs.tooling == 'true'$/m);
+  const tooling = workflowStep(jobBlock(workflow, 'systems-drift'), 'Test workflow tooling');
+  assert.match(tooling, /^ {8}if: env\.RUN_TOOLING_TESTS == 'true'$/m);
+  assert.match(
+    jobBlock(workflow, 'systems-drift'),
+    /^ {6}RUN_TOOLING_TESTS: \$\{\{ needs\.changes\.outputs\.tooling == 'true' && needs\.changes\.outputs\.main_evidence == '' \}\}$/m
+  );
   assert.match(tooling, /^ {10}WORKFLOW_TEST_PLAN: \$\{\{ needs.changes.outputs.plan \}\}$/m);
   assert.match(tooling, /^ {10}WORKFLOW_TEST_EVENT: \$\{\{ github.event_name \}\}$/m);
   assert.match(tooling, /^ {8}run: pnpm run test:workflow$/m);
@@ -138,8 +142,8 @@ function assertWorkflowContracts(workflow) {
 }
 test('workflow contracts reject decoys but allow step key reordering', () => {
   const workflow = readFileSync('.github/workflows/ci.yml', 'utf8');
-  const tooling = workflowStep(jobBlock(workflow, 'lint-format'), 'Test workflow tooling');
-  const guard = "        if: needs.changes.outputs.tooling == 'true'\n";
+  const tooling = workflowStep(jobBlock(workflow, 'systems-drift'), 'Test workflow tooling');
+  const guard = "        if: env.RUN_TOOLING_TESTS == 'true'\n";
   const reordered = tooling.replace(guard, '') + '\n' + guard.trimEnd();
   assertWorkflowContracts(workflow.replace(tooling, reordered));
   const broken = tooling.replace('run: pnpm run test:workflow', 'run: echo disabled');

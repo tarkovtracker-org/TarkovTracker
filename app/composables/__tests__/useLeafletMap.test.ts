@@ -1339,23 +1339,34 @@ describe('useLeafletMap', () => {
       const extractLayer = result.extractLayer.value;
       const spawnLayer = result.spawnLayer.value;
       const transitLayer = result.transitLayer.value;
+      const tacticalLayer = result.tacticalLayer.value;
       const leaflet = result.leaflet.value;
-      if (!objectiveLayer || !extractLayer || !spawnLayer || !transitLayer || !leaflet) {
+      if (
+        !objectiveLayer ||
+        !extractLayer ||
+        !spawnLayer ||
+        !transitLayer ||
+        !tacticalLayer ||
+        !leaflet
+      ) {
         throw new Error('Marker layers or Leaflet were not initialized');
       }
       objectiveLayer.addLayer(leaflet.layerGroup());
       extractLayer.addLayer(leaflet.layerGroup());
       spawnLayer.addLayer(leaflet.layerGroup());
       transitLayer.addLayer(leaflet.layerGroup());
+      tacticalLayer.addLayer(leaflet.layerGroup());
       expect(objectiveLayer.getLayers()).toHaveLength(1);
       expect(extractLayer.getLayers()).toHaveLength(1);
       expect(spawnLayer.getLayers()).toHaveLength(1);
       expect(transitLayer.getLayers()).toHaveLength(1);
+      expect(tacticalLayer.getLayers()).toHaveLength(1);
       result.clearMarkers();
       expect(objectiveLayer.getLayers()).toHaveLength(0);
       expect(extractLayer.getLayers()).toHaveLength(0);
       expect(spawnLayer.getLayers()).toHaveLength(0);
       expect(transitLayer.getLayers()).toHaveLength(0);
+      expect(tacticalLayer.getLayers()).toHaveLength(0);
       wrapper.unmount();
     });
   });

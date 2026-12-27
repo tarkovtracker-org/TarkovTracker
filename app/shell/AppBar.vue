@@ -4,7 +4,7 @@
     :class="modeHeaderClass"
   >
     <div
-      class="grid h-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-1 px-1.5 sm:px-2 lg:grid-cols-[minmax(0,1fr)_clamp(200px,calc(100%_-_580px),520px)_minmax(0,1fr)] lg:gap-2 lg:px-3"
+      class="grid h-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-1 px-1.5 sm:px-2 lg:grid-cols-[1fr_minmax(0,clamp(200px,calc(100%_-_580px),520px))_1fr] lg:gap-2 lg:px-3"
     >
       <div class="flex items-center gap-0.5 justify-self-start sm:gap-1.5">
         <AppTooltip :text="t('navigation_drawer.toggle')">
@@ -46,7 +46,8 @@
       </div>
       <div
         ref="rightControls"
-        class="flex max-w-full min-w-0 items-center gap-0.5 justify-self-end sm:gap-1"
+        class="flex max-w-full items-center gap-0.5 justify-self-end sm:gap-1"
+        :class="{ 'xl:min-w-0': isLoggedIn }"
       >
         <AppTooltip v-if="!compactUtilities" :text="t('footer.call_to_action.discord')">
           <UButton

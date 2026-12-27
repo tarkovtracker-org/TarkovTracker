@@ -106,8 +106,11 @@ const canSendClientLog = (): boolean => {
   clientLogSessionCount++;
   return true;
 };
-const canSendToClientSink = (level: LogLevel): boolean =>
-  import.meta.env.MODE !== 'test' && typeof window !== 'undefined' && shouldClientLog(level);
+const canSendToClientSink = (level: LogLevel): boolean => {
+  // Nitro folds `typeof window` to a constant, and esbuild warns when it leads a logical chain.
+  if (typeof window === 'undefined') return false;
+  return import.meta.env.MODE !== 'test' && shouldClientLog(level);
+};
 const buildClientLogPayload = (level: LogLevel, args: unknown[]): ClientLogPayload => ({
   args: args.map((arg) => normalizeLogArg(arg)),
   href: window.location.href || null,
