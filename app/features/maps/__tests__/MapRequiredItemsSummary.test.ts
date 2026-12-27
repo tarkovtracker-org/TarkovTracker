@@ -263,6 +263,20 @@ describe('MapRequiredItemsSummary', () => {
     const wrapper = mountSummary([task], { kills: ['self', 'mate'] });
     expect(readRows(wrapper)).toEqual({ 'self,mate': ['hunt key:key'] });
   });
+  it('lists a shared key once when players have different item quantities left', () => {
+    useTarkovStore().setObjectiveCount('mark', 2);
+    mateProgress.taskObjectives = { mark: { count: 1 } };
+    const task = makeTask(
+      'marks',
+      plant('mark', [item('marker')], { count: 3, requiredKeys: [[item('key')]] })
+    );
+    const wrapper = mountSummary([task], { mark: ['self', 'mate'] });
+    expect(readChips(wrapper)).toEqual({
+      'self,mate': ['key'],
+      self: ['marker'],
+      mate: ['marker x2'],
+    });
+  });
   it('keeps the keys of an unfinished objective when its item count is full', () => {
     useTarkovStore().setObjectiveCount('mark', 1);
     const task = makeTask(

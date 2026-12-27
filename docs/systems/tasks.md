@@ -722,7 +722,8 @@ objective from a task card or the required items summary scrolls the page only a
 whole map needs, centers the objective and zooms in until its marker
 stands alone. If another objective shares its spot, such as one directly above on another floor, the
 marker shows the jump target instead of the number while the popup is open.
-An objective with several places is framed with all of them in view and highlighted. When a plant or
+An objective with several places is framed with all of them in view and highlighted, clear of the
+popup and an open options panel (small maps close the panel). When a plant or
 mark objective needs one item and has several places, `objectiveSpots.ts` counts the choices, and the
 summary and popup say that any one works. Copies of one place count once.
 
@@ -820,7 +821,8 @@ control markers separately. The summary lists required equipment and keys by tas
 from the same visibility records, and groups items needed by exactly the same players in the same
 quantity. Each player's recorded count in their current mode is subtracted from each objective's
 required quantity before summing, so extra progress on one objective never covers another. A full
-count drops the item but keeps the objective's keys and does not mark it complete. Groups with the
+count drops the item but keeps the objective's keys and does not mark it complete. Everyone who
+needs a key shares one row for it, whatever quantities they have left. Groups with the
 local player come first and pinned tasks lead each list. Task names link to the task card. Items
 with a marker on the map open it, moving to the next objective on each click. Pinned tasks follow
 the Pinned toggle, other rows follow Self or Team, so hidden teammates and Solo recommendations

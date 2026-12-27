@@ -38,6 +38,13 @@ describe('ObjectiveNeedsBadge', () => {
   ])('colors %s like its map marker', (_case, taskId, userIds, color) => {
     expect(mountBadge(taskId, userIds).get('i').attributes('style')).toContain(color);
   });
+  it('keeps its clicks from reaching the row, which would change progress', async () => {
+    const badge = mountBadge('task', ['mate']);
+    const onRowClick = vi.fn();
+    badge.element.addEventListener('click', onRowClick);
+    await badge.get('[role="img"]').trigger('click');
+    expect(onRowClick).not.toHaveBeenCalled();
+  });
   it('names who needs it and counts only when several do', () => {
     const one = mountBadge('task', ['mate']);
     expect(one.get('[role="img"]').attributes('aria-label')).toBe(

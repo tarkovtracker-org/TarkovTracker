@@ -2010,6 +2010,10 @@
     openPin?.classList.remove('is-open');
     openPin = null;
   }
+  /** Height the popup's frame, tip and chip offset add around its content. */
+  const POPUP_FRAME_HEIGHT = 60;
+  /** Room above the topmost place while a jump opens its popup; null for any other popup. */
+  let jumpPopupSpace: number | null = null;
   /** Objective popups are 320 px wide, narrowing (and scrolling) inside small maps. */
   function fitObjectivePopup(popup: L.Popup): void {
     const size = mapInstance.value?.getSize();
@@ -2018,7 +2022,7 @@
     Object.assign(popup.options, {
       maxWidth,
       minWidth: Math.min(256, maxWidth),
-      maxHeight: Math.max(160, size.y - 60),
+      maxHeight: Math.max(100, (jumpPopupSpace ?? size.y) - POPUP_FRAME_HEIGHT),
     });
     if (mapInstance.value?.hasLayer(popup)) popup.update();
   }
@@ -2368,19 +2372,29 @@
       map.latLngToContainerPoint(objectiveCenter(source).getLatLng()).y;
     return [...places.values()].sort((a, b) => screenY(a) - screenY(b));
   };
-  const JUMP_POPUP_HEIGHT = 280;
+  const JUMP_POPUP_SPACE = 340;
+  /** The open options panel, its margin and half a chip. */
+  const OPTIONS_PANEL_SPACE = 352;
+  /** Room the open options panel takes on the right. Small maps close it to show the places. */
+  const reserveOptionsPanel = (mapWidth: number): number => {
+    if (panelCoversMap.value && mapWidth < LAYERS_PANEL_MIN_WIDTH) isLayersPanelOpen.value = false;
+    return panelCoversMap.value ? OPTIONS_PANEL_SPACE : 0;
+  };
   /** Fit all places below the popup, which opens above the topmost one. */
   const fitObjectivePlaces = (map: L.Map, places: ObjectiveHitSource[]) => {
     const { x, y } = map.getSize();
     const side = x * 0.22;
+    const popupSpace = Math.min(JUMP_POPUP_SPACE, y * 0.6);
+    const right = Math.max(side, reserveOptionsPanel(x));
+    jumpPopupSpace = popupSpace;
     const bounds = places.map((place) => {
       const { lat, lng } = objectiveCenter(place).getLatLng();
       return [lat, lng] as L.LatLngTuple;
     });
     withoutZoomSnap(map, () =>
       map.fitBounds(bounds, {
-        paddingTopLeft: [side, Math.min(JUMP_POPUP_HEIGHT, y * 0.6)],
-        paddingBottomRight: [side, OBJECTIVE_CHIP_SPACING * 2],
+        paddingTopLeft: [side, popupSpace],
+        paddingBottomRight: [right, OBJECTIVE_CHIP_SPACING * 2],
         animate: false,
       })
     );
@@ -2405,6 +2419,7 @@
     const map = mapInstance.value;
     const target = zoom && map ? frameObjective(map, objectiveId, markerData) : markerData;
     target.showPopup(true);
+    jumpPopupSpace = null;
     // Opening the popup closes the previous one, which clears the previous jump.
     if (zoom) setJumpedObjective(objectiveId);
     return true;

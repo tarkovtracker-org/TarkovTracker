@@ -42,14 +42,15 @@ const getItemChoices = (objective: TaskObjective): TarkovItem[][] => {
   const { equipment, choice } = getObjectiveBringRequirement(objective);
   return [...equipment.map((item) => [item]), choice].filter((options) => options.length > 0);
 };
-const getObjectiveNeeds = (objective: TaskObjective, remaining: number): Need[] => {
-  const items = remaining > 0 ? getItemChoices(objective) : [];
-  const keys = (objective.requiredKeys ?? []).map(distinctObjectiveItems);
-  return [
-    ...items.map((options): Need => ({ kind: 'item', options, count: remaining })),
-    ...keys.map((options): Need => ({ kind: 'key', options, count: 1 })),
-  ].filter((need) => need.options.length > 0);
-};
+const getItemNeeds = (objective: TaskObjective, remaining: number): Need[] =>
+  remaining > 0
+    ? getItemChoices(objective).map((options) => ({ kind: 'item', options, count: remaining }))
+    : [];
+const getKeyNeeds = (objective: TaskObjective): Need[] =>
+  (objective.requiredKeys ?? [])
+    .map(distinctObjectiveItems)
+    .filter((options) => options.length > 0)
+    .map((options) => ({ kind: 'key', options, count: 1 }));
 const addNeed = (
   items: RequiredItem[],
   need: Need,
@@ -127,15 +128,14 @@ export function useMapRequiredItems({
     group.tasks.push(row);
     return row;
   };
-  const addObjective = (
+  const addNeeds = (
     groups: Map<string, RequirementGroup>,
     task: Task,
     objective: TaskObjective,
     playerIds: string[],
-    remaining: number
+    needs: Need[]
   ) => {
-    const needs = getObjectiveNeeds(objective, remaining);
-    if (needs.length === 0) return;
+    if (playerIds.length === 0 || needs.length === 0) return;
     const key = playerIds.join();
     const group = groups.get(key) ?? { playerIds, tasks: [] };
     groups.set(key, group);
@@ -144,25 +144,24 @@ export function useMapRequiredItems({
     const markedIds = isDrawn(visibility) ? [objective.id] : [];
     for (const need of needs) addNeed(row.items, need, markedIds, visibility?.spotChoices);
   };
-  /** Players with different item quantities left get separate rows; keys alone never split them. */
-  const addObjectiveByRemaining = (
+  /** Players with different quantities left get separate item rows, but always share key rows. */
+  const addObjective = (
     groups: Map<string, RequirementGroup>,
     task: Task,
     objective: TaskObjective
   ) => {
-    const usesItems = getItemChoices(objective).length > 0;
-    const byRemaining = Map.groupBy(getPlayers(task, objective), (playerId) =>
-      usesItems ? getRemaining(playerId, objective) : 0
-    );
+    const players = getPlayers(task, objective);
+    const byRemaining = Map.groupBy(players, (playerId) => getRemaining(playerId, objective));
     for (const [remaining, playerIds] of byRemaining) {
-      addObjective(groups, task, objective, playerIds, remaining);
+      addNeeds(groups, task, objective, playerIds, getItemNeeds(objective, remaining));
     }
+    addNeeds(groups, task, objective, players, getKeyNeeds(objective));
   };
   return computed(() => {
     const groups = new Map<string, RequirementGroup>();
     for (const task of tasks.value) {
       for (const objective of task.objectives ?? []) {
-        addObjectiveByRemaining(groups, task, objective);
+        addObjective(groups, task, objective);
       }
     }
     for (const group of groups.values()) {

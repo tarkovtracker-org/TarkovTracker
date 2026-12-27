@@ -6,6 +6,7 @@
       :aria-label="label"
       class="text-surface-300 focus-visible:ring-primary-400 inline-flex shrink-0 items-center gap-0.5 rounded-sm align-middle text-xs tabular-nums focus:outline-none focus-visible:ring-2"
       data-testid="objective-needs"
+      @click.stop
     >
       <UIcon :name="icon" aria-hidden="true" class="h-4 w-4" :style="{ color }" />
       <span v-if="userIds.length > 1" aria-hidden="true">{{ userIds.length }}</span>

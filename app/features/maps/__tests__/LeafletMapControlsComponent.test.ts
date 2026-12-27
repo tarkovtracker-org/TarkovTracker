@@ -1581,6 +1581,19 @@ describe('LeafletMap controls', () => {
     ];
     mapState.hasMultipleFloors = true;
     localStorage.setItem('map_current_floor_only', 'true');
+    // Wide enough for the options panel to sit over the map, but not to open by default.
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(private readonly report: ResizeObserverCallback) {}
+        observe() {
+          const entry = { contentRect: { width: 500, height: 600 } } as ResizeObserverEntry;
+          this.report([entry], this);
+        }
+        unobserve() {}
+        disconnect() {}
+      }
+    );
     const wrapper = await mountMap({
       map: {
         ...mapData,
@@ -1731,6 +1744,25 @@ describe('LeafletMap controls', () => {
       expect(placeGlyphs.every((glyph) => glyph.classList.contains('is-selected'))).toBe(true);
       placesPopup?.element.querySelector<HTMLButtonElement>('button')?.click();
       expect(placeGlyphs.some((glyph) => glyph.classList.contains('is-selected'))).toBe(false);
+      // The popup is no taller than the room above the places, so opening it moves nothing.
+      const lastPadding = () => mockMapInstance.fitBounds.mock.lastCall![1];
+      expect(lastPadding()).toMatchObject({
+        paddingTopLeft: [176, 340],
+        paddingBottomRight: [176, 60],
+      });
+      expect(placesPopup?.options.maxHeight).toBe(340 - 60);
+      expect(mapVm.activateObjectivePopup('objective-a')).toBe(true);
+      expect(popups.findLast((entry) => entry.isOpen)?.options.maxHeight).toBe(600 - 60);
+      // The places stay clear of an open options panel, which closes on a map too small for both.
+      await openLayersPanel(wrapper);
+      mapVm.activateObjectivePopup('objective-a', { zoom: true });
+      expect(lastPadding()).toMatchObject({ paddingBottomRight: [352, 60] });
+      mockMapInstance.size = { x: 500, y: 600 };
+      mapVm.activateObjectivePopup('objective-a', { zoom: true });
+      mockMapInstance.size = { x: 800, y: 600 };
+      expect(lastPadding()).toMatchObject({ paddingBottomRight: [110, 60] });
+      await nextTick();
+      expect(wrapper.find('[data-testid="map-layers-panel"]').exists()).toBe(false);
       const storyStatuses = ['available', 'locked', 'uncertain', 'completed'] as const;
       const rows = storyStatuses.map((status, index) => ({
         chapter: { id: 'tour', name: 'Tour' },
@@ -1785,6 +1817,7 @@ describe('LeafletMap controls', () => {
         expect(mockMapInstance.panTo).toHaveBeenCalledOnce();
       }
     } finally {
+      vi.unstubAllGlobals();
       wrapper.unmount();
       popups.forEach((popup) => popup.element.remove());
     }
