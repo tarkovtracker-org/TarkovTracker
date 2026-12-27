@@ -83,5 +83,6 @@ allowBuilds:
 minimumReleaseAge: 10080
 patchedDependencies:
   '@mapbox/node-pre-gyp@2.0.3': patches/@mapbox__node-pre-gyp@2.0.3.patch
+  '@types/leaflet@1.9.23': patches/@types__leaflet@1.9.23.patch
   eslint-plugin-import-x@4.17.1: patches/eslint-plugin-import-x@4.17.1.patch
   glob@14.0.6: patches/glob@14.0.6.patch
