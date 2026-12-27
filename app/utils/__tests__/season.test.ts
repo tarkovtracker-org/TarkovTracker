@@ -46,6 +46,19 @@ describe('active season metadata', () => {
     });
     expect(TRACKING_GAME_MODES).toContain('seasonal');
   });
+  it('accepts Seasonal imports until the exact scheduled end, without affecting other modes', () => {
+    const end = Date.parse(ACTIVE_SEASON.endsAt!);
+    const logEvent = (occurredAt: number) =>
+      ({ occurredAt, timestamp: null }) as Parameters<typeof isCurrentSeasonLogEvent>[0];
+    expect(isActiveSeasonTime(end - 1)).toBe(true);
+    expect(isActiveSeasonTime(end)).toBe(false);
+    expect(isCurrentSeasonLogEvent(logEvent(end - 1))).toBe(true);
+    expect(isCurrentSeasonLogEvent(logEvent(end))).toBe(false);
+    expect(isImportableForMode('seasonal', end - 1)).toBe(true);
+    expect(isImportableForMode('seasonal', end)).toBe(false);
+    expect(isImportableForMode('pvp', end)).toBe(true);
+    expect(isImportableForMode('pve', end)).toBe(true);
+  });
   it('matches the database season metadata and its open write gate', () => {
     const { number, startsAt, endsAt } = ACTIVE_SEASON;
     const databaseEnd = endsAt?.replace('T', ' ').replace('.000Z', '+00');

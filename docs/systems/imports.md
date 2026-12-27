@@ -484,7 +484,12 @@ The Season 2 window starts at 07:00 UTC on December 26, 2026, when [Battlestate 
 The exact opening hour was not announced; no Seasonal play was possible between those two times, so
 this cutoff rejects all Season 1 history without dropping Season 2 events. Do not use `start` from
 the json.tarkov.dev `pvp-season/season` payload: it predates the end of Season 1.
-The window ends at 09:00 UTC on June 30, 2027, when the in-game season countdown runs out.
+The currently scheduled window ends at 09:00 UTC on June 30, 2027. This matches the
+[Season 2 API end timestamp](https://json.tarkov.dev/pvp-season/season) (`1814346000000`)
+and the [reported in-game countdown](https://outputlag.com/guides/tarkov-wipe-date/), checked
+December 27, 2026. The end is not a separate BSG announcement and may change; use the
+[active-season end correction procedure](../runbook.md#correcting-an-end-time-within-the-active-season)
+if the schedule changes. Do not derive the start from this API response.
 Seasonal events outside the active season are skipped; assigning unresolved out-of-season
 events to Seasonal is blocked. Preview counts exclude those events and the shared confirmation
 guard shows the date warning and disables confirmation immediately for an invalid selection.
