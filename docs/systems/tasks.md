@@ -862,6 +862,7 @@ the popup without moving the map. A pinned popup can pan the map to fit.
 - `app/features/maps/utils/objectiveHitTest.ts` and `LeafletObjectiveStack.vue` — stacked
   objective hover list.
 - `app/features/maps/MapRequiredItemsSummary.vue` — required item list and player name gate.
+- `app/features/maps/MapRequiredItemPlayers.vue` — each player's share beside an item.
 - `app/features/maps/composables/useMapRequiredItems.ts` — selected-map item/key totals per task,
   player shares and preference gates.
 - `app/features/tasks/task-objective-equipment.ts` — canonical bring-mode equipment extraction.

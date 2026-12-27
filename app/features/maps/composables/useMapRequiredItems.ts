@@ -11,7 +11,7 @@ interface MapRequiredItemsOptions {
   tasks: ComputedRef<Task[]>;
   objectiveVisibility: ComputedRef<ReadonlyMap<string, MapObjectiveVisibility>>;
 }
-export interface PlayerNeed {
+interface PlayerNeed {
   id: string;
   count: number;
 }
