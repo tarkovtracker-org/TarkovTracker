@@ -60,6 +60,14 @@ vi.mock('vue-i18n', async (importOriginal) => ({
     },
   }),
 }));
+const setSeasonEnd = (endsAt: string, now: string) => {
+  season.endsAt = endsAt;
+  onTestFinished(() => {
+    season.endsAt = null;
+  });
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date(now));
+};
 describe('DrawerGameSettings', () => {
   beforeEach(() => {
     currentGameMode.value = GAME_MODES.PVP;
@@ -143,37 +151,33 @@ describe('DrawerGameSettings', () => {
     expect(group.get('[aria-pressed="true"]').text()).toBe('PvP');
     wrapper.unmount();
   });
-  it('shows the active-season countdown and exact end timestamp', () => {
-    season.endsAt = '2026-12-07T12:00:00.000Z';
-    onTestFinished(() => {
-      season.endsAt = null;
-    });
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date('2026-12-07T09:00:00.000Z'));
-    currentGameMode.value = GAME_MODES.SEASONAL;
-    const wrapper = mount(DrawerGameSettings);
-    const countdown = wrapper.get('time');
-    expect(countdown.text()).toBe(`Season ${ACTIVE_SEASON_NUMBER} ends in 0d 3h 0m`);
-    expect(countdown.attributes('datetime')).toBe('2026-12-07T12:00:00.000Z');
-    wrapper.unmount();
-  });
+  it.each(Object.values(GAME_MODES))(
+    'shows the season countdown and exact end timestamp in %s mode',
+    (mode) => {
+      setSeasonEnd('2026-12-07T12:00:00.000Z', '2026-12-07T09:00:00.000Z');
+      currentGameMode.value = mode;
+      const wrapper = mount(DrawerGameSettings);
+      const countdown = wrapper.get('time');
+      expect(countdown.text()).toBe(`Season ${ACTIVE_SEASON_NUMBER} ends in 0d 3h 0m`);
+      expect(countdown.attributes('datetime')).toBe('2026-12-07T12:00:00.000Z');
+      wrapper.unmount();
+    }
+  );
   it('hides the countdown when the season has no announced end', () => {
-    currentGameMode.value = GAME_MODES.SEASONAL;
     const wrapper = mount(DrawerGameSettings);
     expect(wrapper.find('time').exists()).toBe(false);
     expect(wrapper.text()).not.toMatch(/NaN|Invalid|Season \d/);
     wrapper.unmount();
   });
-  it('runs the countdown timer only while Seasonal mode is active', async () => {
-    vi.useFakeTimers();
+  it('counts down each minute to the end and stops its timer on unmount', async () => {
+    setSeasonEnd('2026-12-07T12:00:00.000Z', '2026-12-07T11:58:00.000Z');
     const wrapper = mount(DrawerGameSettings);
-    expect(vi.getTimerCount()).toBe(0);
-    currentGameMode.value = GAME_MODES.SEASONAL;
-    await wrapper.vm.$nextTick();
-    expect(vi.getTimerCount()).toBe(1);
-    currentGameMode.value = GAME_MODES.PVE;
-    await wrapper.vm.$nextTick();
-    expect(vi.getTimerCount()).toBe(0);
+    expect(wrapper.get('time').text()).toBe(`Season ${ACTIVE_SEASON_NUMBER} ends in 0d 0h 2m`);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(wrapper.get('time').text()).toBe(`Season ${ACTIVE_SEASON_NUMBER} ends in 0d 0h 1m`);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(wrapper.get('time').text()).toBe(`Season ${ACTIVE_SEASON_NUMBER} has ended`);
     wrapper.unmount();
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

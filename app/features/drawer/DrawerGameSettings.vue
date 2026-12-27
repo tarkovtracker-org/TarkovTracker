@@ -31,7 +31,7 @@
       {{ t('game_settings.seasonal_paused', 'Seasonal unlocks once the new season is live') }}
     </p>
     <p
-      v-if="currentGameMode === GAME_MODES.SEASONAL && seasonEnd"
+      v-if="seasonEnd"
       class="text-surface-400 -mt-0.5 flex items-center justify-center gap-1.5 text-[11px] leading-none"
     >
       <UIcon
@@ -47,6 +47,7 @@
   </div>
 </template>
 <script setup lang="ts">
+  import { useNow } from '@vueuse/core';
   import FactionPicker from '@/components/FactionPicker.vue';
   import GameModeBadge from '@/components/GameModeBadge.vue';
   import CompactChoiceButton from '@/components/ui/CompactChoiceButton.vue';
@@ -58,7 +59,7 @@
   const tarkovStore = useTarkovStore();
   const { t } = useI18n({ useScope: 'global' });
   const { dataLoading, switchMode, switchModeError } = useGameModeSwitch();
-  const seasonCountdownNow = ref(Date.now());
+  const seasonCountdownNow = useNow({ interval: 60_000 });
   const currentFaction = useCurrentFaction();
   const currentGameMode = computed(() => tarkovStore.getCurrentGameMode());
   const seasonCountdownLabel = (remaining: SeasonTimeRemaining): string => {
@@ -83,22 +84,10 @@
   /** Null while the season has no announced end, which hides the countdown. */
   const seasonEnd = computed(() => {
     const iso = ACTIVE_SEASON.endsAt;
-    const remaining = getActiveSeasonTimeRemaining(seasonCountdownNow.value);
+    const remaining = getActiveSeasonTimeRemaining(seasonCountdownNow.value.getTime());
     if (!iso || !remaining) return null;
     return { iso, date: new Date(iso).toLocaleString(), label: seasonCountdownLabel(remaining) };
   });
-  watch(
-    currentGameMode,
-    (mode, _, onCleanup) => {
-      if (mode !== GAME_MODES.SEASONAL) return;
-      seasonCountdownNow.value = Date.now();
-      const timer = setInterval(() => {
-        seasonCountdownNow.value = Date.now();
-      }, 60_000);
-      onCleanup(() => clearInterval(timer));
-    },
-    { immediate: true }
-  );
   const seasonalPausedId = useId();
   /** Seasonal stays listed between seasons, but only a tracked mode can be selected. */
   const seasonalAvailable = TRACKING_GAME_MODES.includes(GAME_MODES.SEASONAL);
