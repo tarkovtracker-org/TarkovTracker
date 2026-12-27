@@ -409,7 +409,7 @@ describe('useMapObjectiveMarks', () => {
       ]);
       expect(result.mapObjectiveVisibility.value.get('obj-l')).toEqual({
         category: 'self',
-        selfNeedsObjective: false,
+        neededBy: [],
       });
       expect(result.mapTaskIds.value).toEqual(['task-locked']);
     });
@@ -484,7 +484,7 @@ describe('useMapObjectiveMarks', () => {
     expect(unpinnedMark?.pinned).toBe(false);
     expect(mapObjectiveVisibility.value.get('obj-pinned')).toEqual({
       category: 'pinned',
-      selfNeedsObjective: true,
+      neededBy: ['self'],
     });
   });
   // A pinned task keeps `category: 'pinned'` even when the local player has no stake in the
@@ -505,7 +505,7 @@ describe('useMapObjectiveMarks', () => {
       },
     },
   ])(
-    'reports selfNeedsObjective:false on a pinned objective only a teammate needs when $route',
+    'names only the teammate on a pinned objective the player does not need when $route',
     async ({ apply }) => {
       const { useMapObjectiveMarks } = await setup();
       visibleTeamStores.value = { self: {}, 'teammate-a': {} };
@@ -525,7 +525,7 @@ describe('useMapObjectiveMarks', () => {
       });
       expect(mapObjectiveVisibility.value.get('obj-pinned')).toEqual({
         category: 'pinned',
-        selfNeedsObjective: false,
+        neededBy: ['teammate-a'],
       });
     }
   );

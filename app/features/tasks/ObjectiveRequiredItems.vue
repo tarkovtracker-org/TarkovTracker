@@ -36,7 +36,7 @@
           class="text-link hover:text-link-hover focus-visible:ring-primary-400 inline-flex items-center gap-0.5 rounded-sm text-xs font-bold no-underline focus:outline-none focus-visible:ring-2"
           @click.stop
         >
-          {{ itemShortLabel(item) }}
+          {{ itemLabel(item) }}
           <UIcon name="i-mdi-open-in-new" class="text-surface-400 h-2.5 w-2.5 shrink-0" />
         </a>
       </AppTooltip>
@@ -74,6 +74,12 @@
         :fallback-name="group[0]!.id"
         :paused="paused"
       />
+      <span
+        v-if="getItemCount(id) > 1"
+        class="bg-surface-700 text-surface-200/90 inline-block min-w-5 rounded px-1 text-center text-[10px] leading-relaxed font-bold tabular-nums"
+      >
+        x{{ getItemCount(id) }}
+      </span>
     </span>
     <AppTooltip :text="$t(variantDisclaimerKey)">
       <button
@@ -132,6 +138,7 @@
     getKeyIconSrc,
     getKeyPreviewSrc,
     getKeyPrimaryUrl,
+    itemChoiceKey,
   } from '@/utils/tasks/equipment';
   import type ContextMenu from '@/components/ui/ContextMenu.vue';
   import type { TarkovItem } from '@/types/tarkov';
@@ -142,9 +149,14 @@
     requiredKeys?: TarkovItem[][];
     equipment?: TarkovItem[];
     acceptedEquipment?: TarkovItem[][];
+    /** Quantities by item ID, or by `itemChoiceKey` for a group of alternatives. */
     counts?: Record<string, number>;
     paused?: boolean;
+    /** Short names repeat across items ("DVL-10", "Poster"); use full names where space allows. */
+    fullNames?: boolean;
   }>();
+  const itemLabel = (item: TarkovItem) =>
+    props.fullNames ? itemFullLabel(item) : itemShortLabel(item);
   const { copyToClipboard } = useCopyToClipboard();
   const contextMenu = ref<InstanceType<typeof ContextMenu>>();
   const activeItem = ref<TarkovItem>();
@@ -182,13 +194,7 @@
     const choices = new Map<string, TarkovItem[]>();
     for (const group of groups) {
       if (group.length < 2) continue;
-      choices.set(
-        group
-          .map((item) => item.id)
-          .sort()
-          .join(','),
-        group
-      );
+      choices.set(itemChoiceKey(group), group);
     }
     return Array.from(choices);
   });

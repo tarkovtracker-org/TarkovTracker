@@ -121,3 +121,9 @@ export const buildRequiredKeysFromObjectives = (
   });
   return [...requiredGroups, ...Array.from(optionalGroupsBySignature.values())];
 };
+/** Stable identity for a group of alternative items, whatever order they are listed in. */
+export const itemChoiceKey = (group: readonly TarkovItem[]): string =>
+  group
+    .map((item) => item.id)
+    .sort()
+    .join(',');

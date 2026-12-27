@@ -1,122 +1,118 @@
-import { getObjectiveEquipmentItems } from '@/features/tasks/task-objective-equipment';
+import { getObjectiveBringRequirement } from '@/features/tasks/task-objective-equipment';
 import { resolveSelectedMapIds } from '@/features/tasks/taskCardHelpers';
 import { useMetadataStore } from '@/stores/useMetadata';
-import { useProgressStore } from '@/stores/useProgress';
+import { usePreferencesStore } from '@/stores/usePreferences';
+import { distinctObjectiveItems, itemChoiceKey } from '@/utils/tasks/equipment';
 import type { ComputedRef } from '#imports';
+import type { MapObjectiveVisibility } from '@/composables/useMapObjectiveMarks';
 import type { TarkovItem, Task, TaskObjective } from '@/types/tarkov';
 interface MapRequiredItemsOptions {
   mapId: ComputedRef<string>;
   tasks: ComputedRef<Task[]>;
-  objectiveFilter?: (objective: TaskObjective, selfComplete: boolean) => boolean;
+  objectiveVisibility: ComputedRef<ReadonlyMap<string, MapObjectiveVisibility>>;
 }
-interface EquipmentCount {
-  item: TarkovItem;
-  count: number;
+export interface TaskRequirement {
+  taskId: string;
+  taskName: string;
+  pinned: boolean;
+  equipment: TarkovItem[];
+  /** Groups where any one item is enough. */
+  choices: TarkovItem[][];
+  counts: Record<string, number>;
+  keyGroups: TarkovItem[][];
 }
-const itemDisplayName = (item: TarkovItem | undefined): string => {
-  if (!item) return '';
-  if (item.shortName) return item.shortName;
-  return item.name ?? '';
-};
-const compareByDisplayName = (a: TarkovItem | undefined, b: TarkovItem | undefined): number =>
+export interface PlayerRequirements {
+  playerId: string;
+  tasks: TaskRequirement[];
+}
+const itemDisplayName = (item: TarkovItem | undefined): string =>
+  item?.shortName || item?.name || '';
+const compareItems = (a: TarkovItem | undefined, b: TarkovItem | undefined): number =>
   itemDisplayName(a).localeCompare(itemDisplayName(b));
-const compareByShortName = (a: TarkovItem, b: TarkovItem): number =>
-  (a.shortName ?? '').localeCompare(b.shortName ?? '');
-const bumpEquipmentCount = (
-  itemCounts: Map<string, EquipmentCount>,
-  key: string,
-  item: TarkovItem,
-  addCount: number
-): void => {
-  const existing = itemCounts.get(key);
-  if (existing) {
-    existing.count += addCount;
-    return;
-  }
-  itemCounts.set(key, { item, count: addCount });
-};
-const addObjectiveEquipment = (
-  itemCounts: Map<string, EquipmentCount>,
-  objective: TaskObjective
-): void => {
-  const addCount = objective.count ?? 1;
-  for (const item of getObjectiveEquipmentItems(objective, 'bring')) {
-    if (item.id) {
-      bumpEquipmentCount(itemCounts, item.id, item, addCount);
-    }
-  }
-};
-const aggregateEquipment = (objectives: TaskObjective[]): EquipmentCount[] => {
-  const itemCounts = new Map<string, EquipmentCount>();
-  for (const objective of objectives) {
-    addObjectiveEquipment(itemCounts, objective);
-  }
-  return Array.from(itemCounts.values()).sort((a, b) => compareByShortName(a.item, b.item));
-};
-const dedupeKeyGroup = (group: TarkovItem[]): TarkovItem[] =>
-  group.filter((key, index, groupItems) => {
-    if (!key.id) return false;
-    return groupItems.findIndex((candidate) => candidate.id === key.id) === index;
-  });
-const normalizeKeyGroup = (group: TarkovItem[]): TarkovItem[] =>
-  dedupeKeyGroup(group).sort(compareByDisplayName);
-const compareCodeUnits = (a: string, b: string): number => {
-  if (a < b) return -1;
-  if (a > b) return 1;
-  return 0;
-};
-const keyGroupId = (group: TarkovItem[]): string =>
-  group
-    .map((key) => key.id ?? '')
-    .sort(compareCodeUnits)
-    .join('|');
-const collectKeyGroups = (objective: TaskObjective): TarkovItem[][] =>
-  (objective.requiredKeys ?? []).map(normalizeKeyGroup).filter((group) => group.length > 0);
-const addKeyGroup = (groups: Map<string, TarkovItem[]>, group: TarkovItem[]): void => {
-  const groupId = keyGroupId(group);
-  if (!groups.has(groupId)) {
-    groups.set(groupId, group);
-  }
-};
-const aggregateKeyGroups = (objectives: TaskObjective[]): TarkovItem[][] => {
-  const groups = new Map<string, TarkovItem[]>();
-  for (const objective of objectives) {
-    for (const group of collectKeyGroups(objective)) {
-      addKeyGroup(groups, group);
-    }
-  }
-  return Array.from(groups.values()).sort((a, b) => compareByDisplayName(a[0], b[0]));
-};
-export function useMapRequiredItems({ mapId, objectiveFilter, tasks }: MapRequiredItemsOptions): {
-  equipment: ComputedRef<TarkovItem[]>;
-  equipmentCounts: ComputedRef<Record<string, number>>;
-  keyGroups: ComputedRef<TarkovItem[][]>;
-  hasContent: ComputedRef<boolean>;
-} {
-  const progressStore = useProgressStore();
-  const metadata = useMetadataStore();
-  const mapIds = computed(() => resolveSelectedMapIds(mapId.value, metadata.mapsWithSvg));
-  const eligibleObjectives = computed(() =>
-    tasks.value.flatMap((task) =>
-      (task.objectives ?? []).filter((objective) => {
-        if (!objective.maps?.some((map) => mapIds.value.includes(map.id))) return false;
-        const selfComplete = progressStore.objectiveCompletions[objective.id]?.['self'] === true;
-        return objectiveFilter ? objectiveFilter(objective, selfComplete) : !selfComplete;
-      })
-    )
+const uniqueGroups = (groups: TarkovItem[][]): TarkovItem[][] =>
+  [...new Map(groups.map((group) => [itemChoiceKey(group), group])).values()].sort((a, b) =>
+    compareItems(a[0], b[0])
   );
-  const aggregatedItems = computed(() => aggregateEquipment(eligibleObjectives.value));
-  const equipment = computed(() => aggregatedItems.value.map((entry) => entry.item));
-  const equipmentCounts = computed(() => {
-    const counts: Record<string, number> = {};
-    for (const entry of aggregatedItems.value) {
-      if (entry.item.id) {
-        counts[entry.item.id] = entry.count;
-      }
-    }
-    return counts;
+const collectKeyGroups = (objectives: TaskObjective[]): TarkovItem[][] =>
+  uniqueGroups(
+    objectives
+      .flatMap((objective) => objective.requiredKeys ?? [])
+      .map((group) => distinctObjectiveItems(group).sort(compareItems))
+      .filter((group) => group.length > 0)
+  );
+const collectEquipment = (objectives: TaskObjective[]) => {
+  const counts: Record<string, number> = {};
+  const equipment: TarkovItem[] = [];
+  const choices: TarkovItem[][] = [];
+  const addCount = (key: string, objective: TaskObjective) => {
+    counts[key] = (counts[key] ?? 0) + (objective.count ?? 1);
+  };
+  for (const objective of objectives) {
+    const requirement = getObjectiveBringRequirement(objective);
+    for (const item of requirement.equipment) addCount(item.id, objective);
+    equipment.push(...requirement.equipment);
+    if (requirement.choice.length === 0) continue;
+    addCount(itemChoiceKey(requirement.choice), objective);
+    choices.push(requirement.choice);
+  }
+  return {
+    counts,
+    equipment: distinctObjectiveItems(equipment).sort(compareItems),
+    choices: uniqueGroups(choices),
+  };
+};
+const hasRequirements = (task: TaskRequirement): boolean =>
+  [task.equipment, task.choices, task.keyGroups].some((entries) => entries.length > 0);
+/**
+ * Lists what each player still has to bring to the selected map, by task. The local player comes
+ * first and pinned tasks lead each list. Rows follow the same Pinned, Self and Team toggles as the
+ * map markers.
+ */
+export function useMapRequiredItems({
+  mapId,
+  tasks,
+  objectiveVisibility,
+}: MapRequiredItemsOptions): ComputedRef<PlayerRequirements[]> {
+  const metadataStore = useMetadataStore();
+  const preferencesStore = usePreferencesStore();
+  const mapIds = computed(() => resolveSelectedMapIds(mapId.value, metadataStore.mapsWithSvg));
+  const pinnedTaskIds = computed(() => new Set(preferencesStore.getPinnedTaskIds));
+  const isShown = (task: Task, playerId: string): boolean => {
+    if (pinnedTaskIds.value.has(task.id)) return preferencesStore.getMapShowPinnedObjectives;
+    return playerId === 'self'
+      ? preferencesStore.getMapShowSelfObjectives
+      : preferencesStore.getMapShowTeamObjectives;
+  };
+  const isOnMap = (objective: TaskObjective): boolean =>
+    objective.maps?.some((map) => mapIds.value.includes(map.id)) === true;
+  const isNeededBy = (objective: TaskObjective, playerId: string): boolean =>
+    objectiveVisibility.value.get(objective.id)?.neededBy.includes(playerId) === true;
+  const toRequirement = (task: Task, playerId: string): TaskRequirement => {
+    const objectives = (task.objectives ?? []).filter(
+      (objective) => isOnMap(objective) && isNeededBy(objective, playerId)
+    );
+    return {
+      taskId: task.id,
+      taskName: task.name ?? '',
+      pinned: pinnedTaskIds.value.has(task.id),
+      keyGroups: collectKeyGroups(objectives),
+      ...collectEquipment(objectives),
+    };
+  };
+  const playerIds = computed(() => {
+    const ids = [...objectiveVisibility.value.values()].flatMap((entry) => entry.neededBy);
+    return [...new Set(['self', ...ids])];
   });
-  const keyGroups = computed(() => aggregateKeyGroups(eligibleObjectives.value));
-  const hasContent = computed(() => equipment.value.length > 0 || keyGroups.value.length > 0);
-  return { equipment, equipmentCounts, keyGroups, hasContent };
+  return computed(() =>
+    playerIds.value
+      .map((playerId) => ({
+        playerId,
+        tasks: tasks.value
+          .filter((task) => isShown(task, playerId))
+          .map((task) => toRequirement(task, playerId))
+          .filter(hasRequirements)
+          .sort((a, b) => Number(b.pinned) - Number(a.pinned)),
+      }))
+      .filter((player) => player.tasks.length > 0)
+  );
 }

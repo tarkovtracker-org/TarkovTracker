@@ -16,6 +16,16 @@
         <h2 class="text-surface-100 light:text-surface-50 text-base font-semibold">
           {{ heading }}
         </h2>
+        <AppTooltip :text="rankingHint">
+          <button
+            type="button"
+            class="text-surface-400 hover:text-surface-200 focus-visible:ring-primary-400 inline-flex shrink-0 items-center rounded-sm focus:outline-none focus-visible:ring-2"
+            :aria-label="rankingHint"
+            data-testid="recommended-maps-ranking-hint"
+          >
+            <UIcon name="i-mdi-information-outline" class="h-4 w-4" aria-hidden="true" />
+          </button>
+        </AppTooltip>
         <span
           v-if="showFilteredBadge"
           class="text-warning-300 light:text-warning-800 flex items-center gap-1 text-xs"
@@ -78,6 +88,7 @@
 </template>
 <script setup lang="ts">
   import RecommendedMapTile from '@/components/maps/RecommendedMapTile.vue';
+  import AppTooltip from '@/components/ui/AppTooltip.vue';
   import { useRecommendedMaps } from '@/composables/useRecommendedMaps';
   import english from '@/locales/en.json';
   import type { MapRecommendationMode } from '@/utils/mapRecommender';
@@ -120,6 +131,7 @@
       ? t('recommended_maps.empty_solo', rt(defaults.empty_solo))
       : t('recommended_maps.empty_squad', rt(defaults.empty_squad))
   );
+  const rankingHint = computed(() => t('recommended_maps.ranking_hint', rt(defaults.ranking_hint)));
   const sectionSpacing = computed(() => (props.variant === 'dashboard' ? 'mb-4' : ''));
   const heading = computed(() =>
     activeMode.value === 'squad'

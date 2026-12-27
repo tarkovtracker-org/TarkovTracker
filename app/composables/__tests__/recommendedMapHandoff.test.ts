@@ -150,7 +150,7 @@ const readMap = async () => {
     ids: tasks.value.map((entry) => entry.id),
     neededBy: tasks.value[0]?.neededBy,
     users: marks.mapObjectiveMarks.value[0]?.users,
-    selfNeedsObjective: marks.mapObjectiveVisibility.value.get('objective')?.selfNeedsObjective,
+    selfNeedsObjective: marks.mapObjectiveMarks.value[0]?.selfNeedsObjective,
     count: filters.calculateMapTaskTotals(
       [woods],
       metadata.tasks,
@@ -373,7 +373,7 @@ describe('recommended map navigation', () => {
     page = openMap({ map: 'woods', recommendation: 'squad' });
     expect(await readMap()).toMatchObject({ ids: [], count: 0, available: 0, users: undefined });
   });
-  it('includes only the selected map group in the personal equipment and key summary', async () => {
+  it('includes only the selected map group in the required items summary', async () => {
     const variant = { id: 'woods-variant' };
     woods.mergedIds.push(variant.id);
     useProgress().unlockedTasks.quest.self = true;
@@ -402,12 +402,22 @@ describe('recommended map navigation', () => {
       users: ['self'],
       selfNeedsObjective: true,
     });
-    const summary = useMapRequiredItems({
+    const source = {
       mapId: computed(() => item!.mapId),
       tasks: computed(() => metadata.tasks),
+    };
+    const { mapObjectiveVisibility } = useMapObjectiveMarks({
+      ...source,
+      shouldShowCompletedObjectives: computed(() => false),
     });
-    expect(summary.keyGroups.value).toEqual([[key]]);
-    expect(summary.equipment.value).toEqual([marker]);
+    const summary = useMapRequiredItems({ ...source, objectiveVisibility: mapObjectiveVisibility });
+    // The teammate needs this task too, but a Solo recommendation lists only the player's items.
+    expect(summary.value).toEqual([
+      {
+        playerId: 'self',
+        tasks: [expect.objectContaining({ equipment: [marker], keyGroups: [[key]] })],
+      },
+    ]);
   });
   it('shows a variant-only marker on the map opened by the squad recommendation', async () => {
     const variant = { id: 'woods-variant' };

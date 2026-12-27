@@ -1,14 +1,15 @@
 import { distinctObjectiveItems, objectiveEquipmentItems } from '@/utils/tasks/equipment';
 import type { ObjectiveEquipment, TarkovItem, TaskObjective } from '@/types/tarkov';
 export const MAX_RENDERED_OBJECTIVE_ITEMS = 24;
+const BRING_TYPES = new Set(['plantItem', 'plantQuestItem', 'place', 'useItem', 'sellItem']);
+const isBringObjective = (objective: TaskObjective): boolean =>
+  BRING_TYPES.has(objective.type ?? '');
 export const getObjectiveEquipmentItems = (
   objective: TaskObjective,
   mode: 'all' | 'bring' = 'all'
 ): TarkovItem[] => {
   const items: TarkovItem[] = [];
-  const isBringType =
-    objective.type &&
-    ['plantItem', 'plantQuestItem', 'place', 'useItem', 'sellItem'].includes(objective.type);
+  const isBringType = isBringObjective(objective);
   if (objective.markerItem?.id) items.push(objective.markerItem);
   // Bring-mode callers (the map required-items summary) need the canonical singular `item`,
   // which upstream populates for bring objectives that expose no `items` array. Task-card
@@ -30,6 +31,26 @@ export const getObjectiveEquipmentItems = (
     items.push(...objectiveEquipmentItems(objective.wearing));
   }
   return distinctObjectiveItems(items);
+};
+/**
+ * What to bring for an objective. Several `items` on one objective are alternatives ("any
+ * 7.62x51 ammo pack"), so they come back as one choice instead of a list of required items.
+ */
+export const getObjectiveBringRequirement = (
+  objective: TaskObjective
+): { equipment: TarkovItem[]; choice: TarkovItem[] } => {
+  const accepted = isBringObjective(objective) ? distinctObjectiveItems(objective.items ?? []) : [];
+  if (accepted.length < 2) {
+    return { equipment: getObjectiveEquipmentItems(objective, 'bring'), choice: [] };
+  }
+  const withoutAccepted = { ...objective, item: undefined, items: undefined };
+  return {
+    equipment: getObjectiveEquipmentItems(withoutAccepted, 'bring'),
+    choice: accepted.slice(
+      0,
+      objective.type === 'sellItem' ? MAX_RENDERED_OBJECTIVE_ITEMS : undefined
+    ),
+  };
 };
 const equipmentBundles = (value: ObjectiveEquipment | undefined): TarkovItem[][] => {
   if (!Array.isArray(value) || !value.every(Array.isArray)) return [];

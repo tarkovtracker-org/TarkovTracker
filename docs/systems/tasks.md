@@ -759,9 +759,11 @@ refit via ResizeObserver with Leaflet native resize disabled.
 The dashboard and Team page rank up to three maps by incomplete objectives on unlocked
 tasks. Map variants share one ranking entry. The task map draws zones, points and GPS
 markers from all of its variants on the selected map. Identical locations for one objective
-appear once. Locations on different floors stay separate. The personal equipment and key summary
+appear once. Locations on different floors stay separate. The required items summary
 includes requirements from every variant on the selected map, subject to the same
-visibility and personal progress rules.
+visibility and progress rules.
+Cards show shared and remaining tasks instead of the ranking score. Squad cards leave out
+objective totals, which count each player's copy.
 The dashboard starts in Solo and offers Squad
 when teammates are visible, even if only teammates have objectives.
 
@@ -803,10 +805,13 @@ in `app/composables/useTaskAccountScope.ts`.
 `app/composables/useMapObjectiveMarks.ts` derives marks and shared objective visibility from the
 same selected-map tasks. Pin by task ID before self/team classification. Locked/All may show
 unowned locked objectives as self markers, never failed tasks. Pinned, self and team preferences
-control markers separately. The summary uses `selfNeedsObjective` and includes only required
-equipment/alternative key groups that the player still needs. Aggregate pinned and active
-separately, following their own toggles. Team visibility never changes the summary.
-Bring-mode includes canonical `objective.item` for bring objectives without `items`.
+control markers separately. The summary lists required equipment and keys by player, then by
+task, using `neededBy` from the same visibility records. The local player comes first and pinned
+tasks lead each list. Pinned tasks follow the Pinned toggle, other rows follow Self or Team, so
+hidden teammates and Solo recommendations leave only the player's own items. Player names appear
+only when a teammate has items to bring. Several `items` on one bring objective are alternatives
+and show as one choice. Bring-mode includes canonical `objective.item` for bring objectives
+without `items`.
 
 Apply local hidden task IDs after filters and categories. Hidden tasks leave visible marks and
 summaries and move into a collapsed list, without being dropped from the filtered task set.
