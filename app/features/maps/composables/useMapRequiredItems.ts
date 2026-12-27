@@ -205,7 +205,7 @@ export function useMapRequiredItems({
    * still has to bring everything.
    */
   const getRemaining = (playerId: string, objective: TaskObjective): number => {
-    const store = progressStore.teamStores[playerId];
+    const store = progressStore.teamStores?.[playerId];
     const count = store ? getters.getObjectiveCount(store.$state)(objective.id) : 0;
     const recorded = Number.isFinite(count) ? Math.max(0, count) : 0;
     const required = objective.count ?? 1;
@@ -300,7 +300,7 @@ export function useMapRequiredItems({
   return computed(() => {
     const groups = new Map<string, RequirementGroup>();
     const playerRank = buildPlayerRank(
-      Object.keys(progressStore.teamStores),
+      Object.keys(progressStore.teamStores ?? {}),
       objectiveVisibility.value
     );
     for (const task of tasks.value) {
