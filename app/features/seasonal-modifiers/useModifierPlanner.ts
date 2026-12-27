@@ -4,7 +4,9 @@ import {
   writeGuestModifierPlan,
 } from '@/features/seasonal-modifiers/modifierPlanStorage';
 import {
+  conflictingPairs,
   lowestNetCost,
+  lowestNetCostWith,
   netCostOf,
   suggestPicks,
   type ModifierDisplay,
@@ -16,6 +18,10 @@ type AccountPlan = Pick<
   ReturnType<typeof useAccountModifierPlanStore>,
   'modifierIds' | 'status' | 'saving' | 'saveFailed' | 'load' | 'save' | 'retrySave'
 >;
+/** Why a pick was refused: it is incompatible with current picks, or leaves no valid balance. */
+type BlockedReason = { conflicts: string[] } | { attempted: number; minimum: number };
+type BlockedPick = BlockedReason & { id: string };
+export type BlockedMessage = BlockedReason & { name: string };
 export function useModifierPlanner(
   items: ComputedRef<ModifierDisplay[]>,
   userId: Readonly<Ref<string | null>>,
@@ -37,23 +43,46 @@ export function useModifierPlanner(
   });
   const picked = computed(() => items.value.filter((item) => selectedIds.value.has(item.id)));
   const selected = computed(() => new Set(picked.value.map((item) => item.id)));
-  const available = computed(() => items.value.filter((item) => !selectedIds.value.has(item.id)));
+  const pickedConflicts = (item: ModifierDisplay) =>
+    picked.value.filter((other) => item.excludes?.includes(other.id)).map((other) => other.id);
+  const available = computed(() =>
+    items.value.filter((item) => !selected.value.has(item.id) && !pickedConflicts(item).length)
+  );
+  const conflicts = computed(() => conflictingPairs(picked.value));
   const spent = computed(() => netCostOf(picked.value.filter((item) => item.netCost > 0)));
   const earned = computed(() => -netCostOf(picked.value.filter((item) => item.netCost < 0)));
   const net = computed(() => spent.value - earned.value);
   const floor = computed(() => lowestNetCost(net.value, available.value));
   const suggestion = computed(() => suggestPicks(net.value, available.value));
-  // Only the id is stored; the name is read from the current items so a language switch updates it.
-  const blockedPick = ref<{ id: string; attempted: number; minimum: number } | null>(null);
+  function blockedReason(item: ModifierDisplay): BlockedPick | null {
+    const incompatible = pickedConflicts(item);
+    if (incompatible.length) return { id: item.id, conflicts: incompatible };
+    const minimum = lowestNetCostWith(item, net.value, available.value);
+    // A saved plan can already be out of reach; still allow the drawbacks that help repair it.
+    if (minimum <= Math.max(floor.value, 0)) return null;
+    return { id: item.id, attempted: net.value + item.netCost, minimum };
+  }
+  const blockedIds = computed(
+    () =>
+      new Set(
+        items.value
+          .filter((item) => !selected.value.has(item.id) && blockedReason(item))
+          .map((item) => item.id)
+      )
+  );
+  // Only ids are stored; names are read from the current items so a language switch updates them.
+  const blockedPick = ref<BlockedPick | null>(null);
   watch(sharedIds, () => {
     blockedPick.value = null;
   });
-  const blocked = computed(() => {
+  const nameOf = (id: string) => items.value.find((item) => item.id === id)?.name;
+  const blocked = computed((): BlockedMessage | null => {
     const pick = blockedPick.value;
-    const item = pick && items.value.find((entry) => entry.id === pick.id);
-    return pick && item
-      ? { name: item.name, attempted: pick.attempted, minimum: pick.minimum }
-      : null;
+    const name = pick && nameOf(pick.id);
+    if (!pick || !name) return null;
+    if ('conflicts' in pick)
+      return { name, conflicts: pick.conflicts.map((id) => nameOf(id) ?? id) };
+    return { name, attempted: pick.attempted, minimum: pick.minimum };
   });
   function restoreGuest() {
     guestIds.value = readLocalModifierPlan();
@@ -104,11 +133,10 @@ export function useModifierPlanner(
       saveSelection(next);
       return;
     }
-    const input = event.target as HTMLInputElement;
-    const minimum = floor.value + Math.max(item.netCost, 0);
-    if (minimum > 0) {
-      input.checked = false;
-      blockedPick.value = { id: item.id, attempted: net.value + item.netCost, minimum };
+    const reason = blockedReason(item);
+    if (reason) {
+      (event.target as HTMLInputElement).checked = false;
+      blockedPick.value = reason;
       return;
     }
     next.add(item.id);
@@ -129,9 +157,10 @@ export function useModifierPlanner(
     spent,
     earned,
     net,
-    floor,
+    conflicts,
     suggestion,
     blocked,
+    blockedIds,
     status,
     saving,
     saveFailed,

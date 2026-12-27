@@ -19,15 +19,11 @@
               size="sm"
               variant="soft"
               :label="t('page.seasonal_modifiers.add_suggestions')"
-              :aria-describedby="scopeId"
               @click="
                 emit('apply');
                 close();
               "
             />
-            <p :id="scopeId" class="text-surface-300 mt-2 text-xs">
-              {{ t('page.seasonal_modifiers.suggestion_scope') }}
-            </p>
           </template>
         </div>
       </template>
@@ -43,11 +39,12 @@
   const props = defineProps<{
     net: number;
     empty: boolean;
+    /** The picks include modifiers that cannot be combined. */
+    conflicted: boolean;
     suggestion: { closest: number; additions: ModifierDisplay[] };
   }>();
   const emit = defineEmits<{ apply: [] }>();
   const { t, locale } = useI18n({ useScope: 'global' });
-  const scopeId = useId();
   const pill =
     'flex items-center gap-1.5 rounded-md border px-2 py-2 text-xs font-bold tracking-wide uppercase sm:gap-2 sm:px-4 sm:py-2.5 sm:text-sm';
   const dot = 'size-2 shrink-0 rounded-full bg-current shadow-[0_0_10px_currentColor]';
@@ -72,8 +69,14 @@
       message: 'page.seasonal_modifiers.over_budget',
       tone: 'border-drawback text-drawback-points bg-drawback/15',
     },
+    conflict: {
+      label: 'page.seasonal_modifiers.status_conflict',
+      message: 'page.seasonal_modifiers.status_conflict',
+      tone: 'border-warning-500 text-warning-300 bg-warning-500/15',
+    },
   } as const;
   const state = computed(() => {
+    if (props.conflicted) return states.conflict;
     if (props.net > 0) return states.over;
     if (props.net < 0) return states.spare;
     return props.empty ? states.empty : states.balanced;
